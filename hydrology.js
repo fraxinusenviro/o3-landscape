@@ -292,6 +292,6 @@ function rasterizePolygons(polys,N,mask){mask=mask||new Uint8Array(N*N);
       xs.sort((p,q)=>p-q);for(let q=0;q+1<xs.length;q+=2)for(let x=Math.max(0,Math.ceil(xs[q]));x<=Math.min(N-1,Math.floor(xs[q+1]));x++)mask[y*N+x]=1;}}
   return mask;}
 
-const api={compute,selectiveBreach,candidates,contourLines,rasterizeLines,rasterizePolygons,transferMu,gateFactor,WEI_PROFILE};
+const api={compute,priorityFlood,selectiveBreach,candidates,contourLines,rasterizeLines,rasterizePolygons,transferMu,gateFactor,WEI_PROFILE};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HRDEMHydro=api;
 })(typeof self!=='undefined'?self:this);

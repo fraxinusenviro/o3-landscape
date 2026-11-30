@@ -25,7 +25,7 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
     if (typeof PAINT === 'undefined' || !PAINT.grid || !PAINT.cells || !PAINT.stands.some((st) => st.water)) return;
     const P = PAINT.n, g = PAINT.grid, depth = new Float32Array(P * P);
     for (let k = 0; k < P * P; k++) { const v = g[k]; if (v) depth[k] = PAINT.stands[v - 1].water || 0; }
-    const base = S.carved || S.surf || { values: S.heights, w: N, h: N }, pw = S.width / P, pd = S.depth / P;
+    const base = S.carved || S.design || S.surf || { values: S.heights, w: N, h: N }, pw = S.width / P, pd = S.depth / P;
     const ground = (x, z) => sampleGrid(base, x, z), cx = (i) => (i + 0.5) * pw - S.width / 2, cz = (j) => (j + 0.5) * pd - S.depth / 2;
     // Connected ponds (4-neighbour), each with its level: the lower third of the ground it covers.
     const comp = new Int32Array(P * P).fill(-1), levels = [];

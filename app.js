@@ -60,7 +60,7 @@ function computeStats(){let min=Infinity,max=-Infinity;for(const h of S.heights)
 // The terrain SURFACE. `S.detail` is the elevation grid at the resolution it was delivered (1 m cells for a
 // 500 m HRDEM square) and `S.surf` is that grid after the chosen smoothing; both are absent for the demo and
 // for sources with nothing finer than the N×N analysis grid, where the surface is `S.heights`.
-function surfaceGrid(){return S.ponded||S.carved||S.surf||{values:S.heights,w:N,h:N};} // ponded: painted water dug in (water.js) // carved: the watercourse channels cut into it (channel.js)
+function surfaceGrid(){if(S.viewSource)return sourceGrid();return S.ponded||S.carved||S.design||S.surf||{values:S.heights,w:N,h:N};} // ponded: painted water dug in (water.js) // carved: the watercourse channels cut into it (channel.js) // design: the earthworks design surface (earthworks.js); S.surf, the source, is never written
 // TRUE elevation (m). `heightAt` below is the DISPLAY height: the true one stretched about the lowest point by the vertical exaggeration.
 function rawHeightAt(x,z){const g=surfaceGrid(),w=g.w,v=g.values;let sx=clamp((x/S.width+.5)*(w-1),0,w-1.00001),sz=clamp((z/S.depth+.5)*(g.h-1),0,g.h-1.00001);let i=Math.floor(sx),j=Math.floor(sz),u=sx-i,t=sz-j,k=j*w+i;return lerp(lerp(v[k],v[k+1],u),lerp(v[k+w],v[k+w+1],u),t);}
 function heightAt(x,z){return S.ve===1?rawHeightAt(x,z):S.min+(rawHeightAt(x,z)-S.min)*S.ve;}
@@ -110,7 +110,7 @@ uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;u
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform vec4 uLineCol;
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
 // the coarse one turned. With distance the photo gives way to its own average colour: a 2–10 m photo seen from 100 m is only
@@ -137,7 +137,7 @@ void main(){
       c=lit(mix(deep,shallow,smoothstep(.3,.75,mix(r0,.5,smoothstep(60.,300.,dist)))),n)*1.15;
       float fres=.05+.95*pow(1.-max(dot(V,n),0.),4.);c=mix(c,uSky,clamp(fres,0.,.85));
       c+=vec3(1.,.93,.78)*pow(max(dot(reflect(-L,n),V),0.),160.)*1.1+vec3(1.,.95,.85)*pow(max(dot(reflect(-L,n),V),0.),18.)*.06;}}
-  else if(uKind==3){c=uHydro==1?vec3(1.,.25,.55):vec3(1.,.88,.42);}
+  else if(uKind==3){c=uLineCol.a>.5?uLineCol.rgb:uHydro==1?vec3(1.,.25,.55):vec3(1.,.88,.42);}
   else if(uKind==2){float n=groundNoise(vWorld.xz*.6);c=lit(mix(vec3(.23,.21,.14),vec3(.35,.29,.19),n),normalize(vNorm));}
   else{
     // Ground: leaf litter, moss and grass in patches at three scales, bedrock on steep ground, peat and sphagnum
@@ -240,6 +240,11 @@ void main(){
       vec2 a0=abs(vec2(dot(q,cr),dot(q,cf)))-uCarAxes.zw;float under=1.-smoothstep(-.55,.2,length(max(a0,0.))+min(max(a0.x,a0.y),0.));
       c*=1.-max(thrown*.52*uSunPower*mix(.2,1.,sunShadow(vWorld,.0012)),under*.5)*(1.-smoothstep(.6,2.6,abs(vWorld.y-uCar.y)));}
     c+=vec3(.75,.8,.72)*pow(max(dot(reflect(-L,n),V),0.),50.)*.45*w;                             // wet sheen
+    if(uEarthOn.x>.5){ // earthworks (earthworks.js): design minus source, metres — cut warm, fill cool, deeper is darker; a line every lift
+      float ez=texture(uEarth,p/uExtent+.5).r,ea=abs(ez);
+      if(ea>.02){vec3 ec=ez<0.?mix(vec3(.98,.62,.36),vec3(.55,.09,.08),clamp(ea/uEarthOn.w,0.,1.)):mix(vec3(.50,.80,.96),vec3(.08,.20,.62),clamp(ea/uEarthOn.w,0.,1.));
+        if(uEarthOn.y>0.){float ef=ea/uEarthOn.y,ew=fwidth(ef);ec=mix(ec,vec3(.04,.05,.06),(1.-smoothstep(.6,1.6,abs(fract(ef-.5)-.5)/max(ew,1e-5)))*.7*(1.-smoothstep(.3,.6,ew)));}
+        c=mix(c,ec*(.55+.45*max(dot(n,L),0.)),uEarthOn.z*smoothstep(.02,.07,ea));}}
     if(uBrush.w>.5){ // the brush (paint.js): its outline on the ground in its own shape (round, square, diamond), a faint wash inside it, and a thin line round its hard core
       vec2 bq=abs(p-uBrush.xy);float bd=uBrushShape.x<.5?length(bq):uBrushShape.x<1.5?max(bq.x,bq.y):bq.x+bq.y,bw=max(fwidth(bd)*1.6,.06);c=mix(c,uBrushCol,(1.-smoothstep(0.,bw,abs(bd-uBrush.z)))*.95+(1.-smoothstep(uBrush.z-bw,uBrush.z,bd))*.16);
       if(uBrushShape.y<.97)c=mix(c,uBrushCol,(1.-smoothstep(0.,bw*.7,abs(bd-uBrush.z*uBrushShape.y)))*.45);
@@ -515,7 +520,19 @@ function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.w
     const ao=clamp(1+(v[k]-broad[k])*1.4*S.hollowShade,.5,1.3),si=ao/Math.hypot(sx,1,sz);
     verts[o++]=x;verts[o++]=y;verts[o++]=z;verts[o++]=sx*si;verts[o++]=si;verts[o++]=sz*si;verts[o++]=moist;verts[o++]=clamp((1-inv)*5,0,1);
     if(j<h-1&&i<w-1){indices[q++]=k;indices[q++]=k+w;indices[q++]=k+1;indices[q++]=k+1;indices[q++]=k+w;indices[q++]=k+w+1;}}
-  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
+  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
+// Re-make the terrain vertices of a window of the surface grid (cells i0..i1 × j0..j1) in place: heights and normals from
+// the surface as it now is. For sculpting (earthworks.js): a brush stroke or a preview must not rebuild the whole mesh. The
+// broad trend and the wetness stay as they were at the last full build, which follows when the edit is committed.
+function patchTerrainMesh(i0,j0,i1,j1){const m=terrainMesh,g=surfaceGrid();if(!m||!m.verts||m.w!==g.w||m.h!==g.h)return false;
+  const w=g.w,h=g.h,v=g.values,cx=S.width/(w-1),cz=S.depth/(h-1),ve=S.ve,zr=S.min,em=S.detail?S.relief:1,broad=m.broad,V=m.verts;
+  i0=Math.max(0,i0-1);j0=Math.max(0,j0-1);i1=Math.min(w-1,i1+1);j1=Math.min(h-1,j1+1);gl.bindBuffer(gl.ARRAY_BUFFER,m.v);
+  for(let j=j0;j<=j1;j++){for(let i=i0;i<=i1;i++){const k=j*w+i,o=k*8,a0=Math.max(0,i-1),a1=Math.min(w-1,i+1),b0=Math.max(0,j-1),b1=Math.min(h-1,j+1);
+      const nx=(v[j*w+a0]-v[j*w+a1])/((a1-a0)*cx),nz=(v[b0*w+i]-v[b1*w+i])/((b1-b0)*cz),inv=1/Math.hypot(nx,1,nz);
+      const tx=(broad[j*w+a0]-broad[j*w+a1])/((a1-a0)*cx),tz=(broad[b0*w+i]-broad[b1*w+i])/((b1-b0)*cz),sx=(tx+(nx-tx)*em)*ve,sz=(tz+(nz-tz)*em)*ve,si=1/Math.hypot(sx,1,sz);
+      V[o+1]=zr+(v[k]-zr)*ve;V[o+3]=sx*si;V[o+4]=si;V[o+5]=sz*si;V[o+7]=clamp((1-inv)*5,0,1);}
+    gl.bufferSubData(gl.ARRAY_BUFFER,(j*w+i0)*32,V.subarray((j*w+i0)*8,(j*w+i1+1)*8));}
+  gl.bindBuffer(gl.ARRAY_BUFFER,null);SHADOW.dirty=true;return true;}
 function makeRibbon(fn,widthFn,offset){let verts=[],indices=[],steps=170;for(let i=0;i<=steps;i++){
   const x=-S.width*.5+S.width*(i/steps),z=fn(x),w=widthFn(x);for(let side of [-1,1]){let zz=clamp(z+side*w*.5,-S.depth*.5,S.depth*.5);verts.push(x,heightAt(x,zz)+offset,zz,0,1,0,0,0);}
   if(i<steps){let k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}}
@@ -523,7 +540,7 @@ function makeRibbon(fn,widthFn,offset){let verts=[],indices=[],steps=170;for(let
 /* Hydrology (hydrology.js) on real terrain: channels, wet areas, open water. */
 function computeHydro(){S.hydro=null;if(S.source==='demo'||!window.HRDEMHydro)return;
   // The model runs on the square plus its analysis halo (when the loader supplied one); every product is then cropped to the square.
-  const g=S.hgrid||{z:S.heights,n:N,hc:0},cx=S.width/(N-1),cz=S.depth/(N-1),NH=g.n,hc=g.hc;
+  const g0=S.hgrid||{z:S.heights,n:N,hc:0},g=(typeof earthHydroGrid==='function'&&earthHydroGrid(g0))||g0,cx=S.width/(N-1),cz=S.depth/(N-1),NH=g.n,hc=g.hc;
   const F=HRDEMHydro.compute(g.z,NH,cx,cz,{channelAreaM2:S.hyd.channelHa*1e4,waterMask:g.nodata,mappedLine:g.mappedLine,mappedWater:g.mappedWater});
   const crop=(src,T)=>{const o=new T(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)o[j*N+i]=src[(j+hc)*NH+i+hc];return o;};
   const H={filled:crop(F.filled,Float32Array),wei:crop(F.wei,Float32Array),support:crop(F.support,Float32Array),water:crop(F.water,Uint8Array),waterKind:crop(F.waterKind,Uint8Array),
@@ -595,7 +612,9 @@ function buildRibbons(){destroyMesh(waterMesh);destroyMesh(trailMesh);waterMesh=
  * communities (bare active channel, sedges and rushes at the water, grasses and ferns on the banks, shrubs above). */
 const CHAN={net:null,mesh:{},field:null,inst:null,summary:null,ms:0};
 const CHAN_STAGE={spring:.6,summer:.24,autumn:.38};
-function baseGrid(){return S.surf||{values:S.heights,w:N,h:N};}
+function baseGrid(){return S.design||S.surf||{values:S.heights,w:N,h:N};}
+// The SOURCE surface: the terrain as delivered (and smoothed), before any earthworks. Never written by an edit.
+function sourceGrid(){return S.surf||{values:S.heights,w:N,h:N};}
 function sampleGrid(g,x,z){const w=g.w,v=g.values;let sx=clamp((x/S.width+.5)*(w-1),0,w-1.00001),sz=clamp((z/S.depth+.5)*(g.h-1),0,g.h-1.00001);const i=Math.floor(sx),j=Math.floor(sz),u=sx-i,t=sz-j,k=j*w+i;return lerp(lerp(v[k],v[k+1],u),lerp(v[k+w],v[k+w+1],u),t);}
 function chanStage(){return S.chan.stage!=null?S.chan.stage:CHAN_STAGE[(window.VegApp&&VegApp.state.settings.season)||'summer']||.3;}
 function channelLines(){
@@ -1237,9 +1256,9 @@ function renderThumbnail(name,px=96){const g=forestGroups.find(q=>q.name===name&
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);gl.enable(gl.CULL_FACE);gl.bindVertexArray(null);lodAnchor=null; // the instance buffer is refilled on the next frame
   const cv=document.createElement('canvas');cv.width=cv.height=px;const x2=cv.getContext('2d'),im=x2.createImageData(px,px);
   for(let y=0;y<px;y++)im.data.set(raw.subarray((px-1-y)*px*4,(px-y)*px*4),y*px*4);x2.putImageData(im,0,0);return cv.toDataURL('image/png');}
-function rebuildWorld(){if(typeof layersNewTerrain==='function')layersNewTerrain();tourStop();S.tour.pts=[];tourBuild();computeHydro();buildCover();buildChannels();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();showToast(S.source==='demo'?'Procedural environment ready · elevation is illustrative':S.chm&&S.canopy==='chm'?'Real terrain ready · canopy cover and heights from the DSM':'Imported elevation terrain ready · vegetation remains procedurally generated');}
+function rebuildWorld(){if(typeof earthNewTerrain==='function')earthNewTerrain();if(typeof layersNewTerrain==='function')layersNewTerrain();tourStop();S.tour.pts=[];tourBuild();computeHydro();buildCover();buildChannels();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();showToast(S.source==='demo'?'Procedural environment ready · elevation is illustrative':S.chm&&S.canopy==='chm'?'Real terrain ready · canopy cover and heights from the DSM':'Imported elevation terrain ready · vegetation remains procedurally generated');}
 function refreshHydro(){computeHydro();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();}
-function resurface(){smoothSurface();buildChannels();if(S.tour.pts.length)tourBuild();uploadCloud();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();}
+function resurface(){smoothSurface();if(typeof earthResurface==='function')earthResurface();buildChannels();if(S.tour.pts.length)tourBuild();uploadCloud();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();}
 function refreshThreshold(){applyWeiThreshold();buildHydroMeshes();buildForest();buildMiniBackground();}
 function updateCameraToGround(){S.camera.x=clamp(S.camera.x,-S.width*.47,S.width*.47);S.camera.z=clamp(S.camera.z,-S.depth*.47,S.depth*.47);if(S.mode==='walk')S.camera.y=heightAt(S.camera.x,S.camera.z)+2.1;if(S.mode==='drive'&&typeof driveReseat==='function')driveReseat();}
 function drawMesh(mesh,kind,mode=gl.TRIANGLES){if(!mesh)return;gl.uniform1i(gl.getUniformLocation(terrainProgram,'uKind'),kind);gl.bindVertexArray(mesh.vao);gl.drawElements(mode,mesh.count,gl.UNSIGNED_INT,0);}
@@ -1275,7 +1294,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
-  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);
+  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);
   drawMesh(terrainMesh,0);
   if(S.hydro){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
@@ -1284,6 +1303,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   if(S.source==='demo'){
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
     drawMesh(trailMesh,2);if(S.showWater)drawMesh(waterMesh,1);gl.disable(gl.POLYGON_OFFSET_FILL);}
+  if(typeof earthDraw==='function')earthDraw(proj,view,time);
   if(!S.bare)drawChannels(proj,view,time);
   if(!S.bare)drawForest(proj,view,time);
   if(!S.bare&&S.canopy==='cloud')drawCloud(proj,view);
@@ -1766,6 +1786,7 @@ $('expandPanel').addEventListener('click',()=>{$('sidePanel').classList.remove('
 document.querySelectorAll('.mode-button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 // A click (or a tap) on the scene. A press that became a drag (orbiting, panning) is not a click.
 function canvasTap(e){if(!$('helpModal').hidden)return;
+  if(typeof earthClick==='function'&&earthClick(e))return;
   if(typeof paintClick==='function'&&paintClick(e))return;
   if(window.VegApp&&VegApp.onCanvasClick(e))return;
   if(typeof identifyClick==='function'&&identifyClick(e))return;
@@ -1781,7 +1802,7 @@ function orbitMpp(){return S.orbit.dist*2*Math.tan(rad(35))/Math.max(1,canvas.cl
 function orbitPan(dx,dy){const c=S.camera,m=orbitMpp(),side=-dx*m,front=dy*m/Math.max(.35,Math.sin(-c.pitch));
   S.orbit.x=clamp(S.orbit.x+(-Math.sin(c.yaw)*front+Math.cos(c.yaw)*side),-S.width*.48,S.width*.48);S.orbit.z=clamp(S.orbit.z+(-Math.cos(c.yaw)*front-Math.sin(c.yaw)*side),-S.depth*.48,S.depth*.48);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+22;}
 function orbitZoom(f){S.orbit.dist=clamp(S.orbit.dist*f,12,Math.max(S.width,S.depth)*2.2);}
-canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];if(typeof paintPointerDown==='function'&&paintPointerDown(e))return;if(e.pointerType==='mouse'&&S.mode==='orbit'){if(e.button===1||e.shiftKey&&e.button===0){S.panning=true;e.preventDefault();}else S.dragging=true;S.clicked=true;$('centerPrompt').classList.add('hidden');}});
+canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];if(typeof earthPointerDown==='function'&&earthPointerDown(e))return;if(typeof paintPointerDown==='function'&&paintPointerDown(e))return;if(e.pointerType==='mouse'&&S.mode==='orbit'){if(e.button===1||e.shiftKey&&e.button===0){S.panning=true;e.preventDefault();}else S.dragging=true;S.clicked=true;$('centerPrompt').classList.add('hidden');}});
 window.addEventListener('pointerup',()=>{S.dragging=false;S.panning=false;});
 canvas.addEventListener('wheel',e=>{if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
 const ignored=new Set(['input','textarea','select','button']);
@@ -1796,7 +1817,7 @@ const twoOf=()=>{const [a,b]=[...TOUCH.pts.values()];return{span:Math.hypot(b.x-
 canvas.addEventListener('touchstart',e=>{e.preventDefault();S.clicked=true;$('centerPrompt').classList.add('hidden');
   for(const t of e.changedTouches)TOUCH.pts.set(t.identifier,{x:t.clientX,y:t.clientY});
   TOUCH.tap=TOUCH.pts.size===1?{x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY,t:e.timeStamp}:null;
-  if(TOUCH.pts.size>=2){if(typeof paintCancelStroke==='function')paintCancelStroke();TOUCH.two=twoOf();}},{passive:false});
+  if(TOUCH.pts.size>=2){if(typeof paintCancelStroke==='function')paintCancelStroke();if(typeof earthCancelStroke==='function')earthCancelStroke();TOUCH.two=twoOf();}},{passive:false});
 canvas.addEventListener('touchmove',e=>{e.preventDefault();const prev=new Map(TOUCH.pts);
   for(const t of e.changedTouches)if(TOUCH.pts.has(t.identifier))TOUCH.pts.set(t.identifier,{x:t.clientX,y:t.clientY});
   if(TOUCH.tap){const p=[...TOUCH.pts.values()][0];if(p&&Math.hypot(p.x-TOUCH.tap.x,p.y-TOUCH.tap.y)>9)TOUCH.tap=null;}
@@ -1804,7 +1825,7 @@ canvas.addEventListener('touchmove',e=>{e.preventDefault();const prev=new Map(TO
     if(S.mode==='orbit'){orbitZoom(o.span/Math.max(n.span,1));orbitPan(n.mx-o.mx,n.my-o.my);let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;S.camera.yaw+=da;}
     else if(S.mode==='fly'){const f=forwardVector(),d=(n.span-o.span)*.08*Math.max(1,S.speed/4);S.camera.x=clamp(S.camera.x+f[0]*d,-S.width*.485,S.width*.485);S.camera.z=clamp(S.camera.z+f[2]*d,-S.depth*.485,S.depth*.485);S.camera.y=Math.max(heightAt(S.camera.x,S.camera.z)+2.1,S.camera.y+f[1]*d);setMouseLook(0,0);}
     TOUCH.two=n;return;}
-  if(typeof PAINT!=='undefined'&&PAINT.active)return; // one finger paints (pointer events, paint.js)
+  if(typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
   for(const t of e.changedTouches){const p=prev.get(t.identifier);if(p)setMouseLook((t.clientX-p.x)*1.3,(t.clientY-p.y)*1.3);}},{passive:false});
 const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier);if(TOUCH.pts.size<2)TOUCH.two=null;
   const tap=TOUCH.tap;TOUCH.tap=null;if(e.type==='touchend'&&tap&&!TOUCH.pts.size&&e.timeStamp-tap.t<500){ // by the events' own times: a busy frame does not turn a tap into a hold

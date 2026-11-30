@@ -185,7 +185,7 @@
     if (Lr.models && S.placed.length) { ctx.fillStyle = '#f3ffd9'; ctx.strokeStyle = '#132219'; ctx.lineWidth = 0.8; const r = clamp(PV.scale * 0.5, 1.2, 4), n = Math.min(S.placed.length, 30000);
       for (let k = 0; k < n; k++) { const p = S.placed[k], [x, z] = toScreen(p.x, p.z); if (x < -5 || z < -5 || x > W + 5 || z > H + 5) continue; ctx.beginPath(); ctx.arc(x, z, r, 0, TAU); ctx.fill(); if (r > 2) ctx.stroke(); } }
     ctx.strokeStyle = '#d9f2e2aa'; ctx.lineWidth = 1; ctx.strokeRect(sx0 + 0.5, sz0 + 0.5, sw - 1, sh - 1);
-    drawViewer(); drawOp(); drawScale();
+    drawViewer(); { const OV = overlay(); if (OV) { OV.draw(ctx, toScreen, PV.scale, W, H); cv.dataset.overlay = '1'; $p('pvStatus').textContent = OV.hint(PV.pointer); } else { delete cv.dataset.overlay; drawOp(); } } drawScale();
     $p('pvZoomValue').textContent = Math.round(PV.scale / fitScale() * 100) + '%';
   }
   function drawStreams() {
@@ -256,11 +256,16 @@
   function credit() { const parts = []; if (PV.layers.imagery) parts.push('Imagery © Esri, Maxar, Earthstar Geographics' + (S.source === 'demo' ? ' (the real place; this terrain is illustrative)' : '')); $p('pvCredit').textContent = parts.join(' · '); $p('pvCredit').hidden = !parts.length; }
 
   /* ---------------------------------------------------------------- pointer */
+  // An OVERLAY is another tool that works on this map (earthworks.js): while it is in hand it takes the pointer and the keys
+  // and draws over the layers; panning and zooming stay the pane's. { active(), down, move, up, dbl, key, draw, hint }.
+  const overlay = () => (PlanView.overlay && PlanView.overlay.active() ? PlanView.overlay : null);
   function down(e) {
     PV.pointers.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
     if (PV.pointers.size === 2) { // a second finger: this is a pinch, not a stroke
-      if (PAINT.stroke && typeof paintCancelStroke === 'function') paintCancelStroke(); PV.op = null; const [a, b] = [...PV.pointers.values()]; PV.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; draw(); return; }
+      if (PAINT.stroke && typeof paintCancelStroke === 'function') paintCancelStroke(); if (PlanView.overlay && PlanView.overlay.cancel) PlanView.overlay.cancel(); PV.op = null; const [a, b] = [...PV.pointers.values()]; PV.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; draw(); return; }
     const w = evWorld(e); PV.pointer = w;
+    { const OV = overlay(); if (OV) { if (e.button === 1 || e.button === 2 || PV.space) { PV.op = { kind: 'pan', last: [e.clientX, e.clientY] }; cv.classList.add('panning'); e.preventDefault(); return; }
+      if (e.button !== 0) return; e.preventDefault(); PV.op = { kind: 'overlay' }; OV.down(w, e, PV.scale); draw(); return; } }
     if (!(PAINT.active && PAINT.tool === 'biome') && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint');
     if (e.button === 1 || e.button === 2 || PV.space || PV.tool === 'pan') { PV.op = { kind: 'pan', last: [e.clientX, e.clientY] }; cv.classList.add('panning'); e.preventDefault(); return; }
     if (e.button !== 0) return; e.preventDefault();
@@ -280,6 +285,7 @@
       PV.cx -= (m[0] - PV.pinch.m[0]) / PV.scale; PV.cz -= (m[1] - PV.pinch.m[1]) / PV.scale; zoomAt(d / Math.max(1, PV.pinch.d), m[0] - r.left, m[1] - r.top); PV.pinch = { d, m }; return; }
     const w = evWorld(e); PV.pointer = w; const op = PV.op;
     if (op && op.kind === 'pan') { PV.cx -= (e.clientX - op.last[0]) / PV.scale; PV.cz -= (e.clientY - op.last[1]) / PV.scale; op.last = [e.clientX, e.clientY]; clampView(); }
+    else if (overlay()) { overlay().move(w, e, !!(op && op.kind === 'overlay'), PV.scale); $p('pvStatus').textContent = overlay().hint(w); draw(); return; }
     else if (op && op.kind === 'stroke' && PAINT.stroke) PaintBiomes.strokeTo(w[0], w[1]);
     else if (op && (op.kind === 'line' || op.kind === 'rect' || op.kind === 'ellipse')) { let b = w; if (e.shiftKey && op.kind !== 'line') { const s = Math.max(Math.abs(w[0] - op.a[0]), Math.abs(w[1] - op.a[1])); b = [op.a[0] + Math.sign(w[0] - op.a[0]) * s, op.a[1] + Math.sign(w[1] - op.a[1]) * s]; } op.b = b; }
     else if (op && op.kind === 'lasso') { const l = op.pts[op.pts.length - 1]; if (Math.hypot(w[0] - l[0], w[1] - l[1]) * PV.scale > 3) op.pts.push(w); }
@@ -288,6 +294,7 @@
   function up(e) {
     PV.pointers.delete(e.pointerId); if (PV.pinch) { if (PV.pointers.size < 2) PV.pinch = null; return; }
     const op = PV.op; PV.op = null; cv.classList.remove('panning'); if (!op) return;
+    if (op.kind === 'overlay') { if (PlanView.overlay) PlanView.overlay.up(evWorld(e), e, PV.scale); draw(); return; }
     if (op.kind === 'stroke') { PaintBiomes.endStroke(); PAINT.erasing = false; }
     else if (op.kind === 'line' && op.b) { act(() => { PaintBiomes.beginStroke(); PaintBiomes.strokeTo(op.a[0], op.a[1]); PaintBiomes.strokeTo(op.b[0], op.b[1]); PaintBiomes.endStroke(); }); }
     else if ((op.kind === 'rect' || op.kind === 'ellipse') && op.b) {
@@ -300,7 +307,7 @@
   }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { PV.pointers.delete(e.pointerId); PV.pinch = null; if (PV.op && PV.op.kind === 'stroke' && typeof paintCancelStroke === 'function') paintCancelStroke(); PV.op = null; draw(); });
   cv.addEventListener('pointerleave', () => { if (!PV.op) { PV.pointer = null; hint(); draw(); } });
-  cv.addEventListener('dblclick', (e) => { if (PV.tool === 'polygon' && PV.poly) { e.preventDefault(); const pts = PV.poly.slice(0, -1); PV.poly = null; polygonDone(pts, 'Polygon'); } });
+  cv.addEventListener('dblclick', (e) => { if (overlay()) { e.preventDefault(); overlay().dbl(evWorld(e), e); draw(); return; } if (PV.tool === 'polygon' && PV.poly) { e.preventDefault(); const pts = PV.poly.slice(0, -1); PV.poly = null; polygonDone(pts, 'Polygon'); } });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); if (e.shiftKey && (PV.tool === 'brush' || PV.tool === 'eraser' || PV.tool === 'line')) { PaintBiomes.setRadius(PAINT.radius * Math.exp(-(e.deltaY || e.deltaX) * 0.0015)); draw(); return; } zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 
@@ -329,6 +336,7 @@
   function onKey(e) {
     if (!PV.open || e.ozoneForwarded) return; const ae = pane.ownerDocument.activeElement, tag = (ae?.tagName || '').toLowerCase(), typing = (tag === 'input' && !['range', 'checkbox'].includes(ae.type)) || tag === 'textarea' || tag === 'select'; if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase(); let used = true;
+    if (k !== ' ' && k !== 'm' && k !== '+' && k !== '=' && k !== '-' && overlay()) { if (overlay().key(e)) { e.preventDefault(); e.stopImmediatePropagation(); draw(); } return; }
     if (k === ' ') { PV.space = true; cv.classList.add('pan-ready'); }
     else if (k === 'escape') { if (PV.poly || PV.op) { PV.poly = null; PV.op = null; draw(); } else if (!popped()) planShow(false); }
     else if (k === 'enter' && PV.poly) { const pts = PV.poly; PV.poly = null; polygonDone(pts, 'Polygon'); }
@@ -353,8 +361,8 @@
   window.planShow = function (on) {
     on = !!on; if (on === PV.open) return; PV.open = on; pane.hidden = !on; document.body.classList.toggle('planning', on); const b = $p('bdPlan'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if (on) {
-      if (typeof builderShow === 'function' && $p('buildDock')?.hidden) builderShow(true);
-      if (window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && PAINT.tool === 'biome')) TerrainExplorer.setTool('paint');
+      if (!overlay() && typeof builderShow === 'function' && $p('buildDock')?.hidden) builderShow(true);
+      if (!overlay() && window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && PAINT.tool === 'biome')) TerrainExplorer.setTool('paint');
       fitAboveDock(); setTool(PV.tool); setErase(PV.erase); credit(); syncBrush(); hostWin().requestAnimationFrame(() => { fitAboveDock(); if (!PV.seen) fit(); draw(); });
     }
     else { PV.op = null; PV.poly = null; if (PAINT.stroke) PaintBiomes.endStroke(); }
@@ -364,7 +372,7 @@
   if (typeof createTerrainMesh === 'function') { const f = createTerrainMesh; createTerrainMesh = function () { const r = f.apply(this, arguments); PV.terrainVer++; draw(); return r; }; }
   let lastSig = '';
   setInterval(() => { if (!PV.open) return; fitAboveDock(); const c = S.camera, sig = [PAINT.cells, PAINT.undo.length, PAINT.redo.length, S.placed.length, Math.round(c.x), Math.round(c.z), Math.round(c.yaw * 20), PAINT.biome, PAINT.radius].join('|'); if (sig !== lastSig) { lastSig = sig; syncBrush(); hint(); draw(); } }, 250);
-  window.addEventListener('ozone-brush', () => { if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !(PAINT.active && PAINT.tool === 'biome')) planShow(false); });
+  window.addEventListener('ozone-brush', () => { if (overlay()) return; if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !(PAINT.active && PAINT.tool === 'biome')) planShow(false); });
   // A way in from the small plan view too.
   { const top = document.querySelector('.minimap-top'); if (top) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-open-mini'; b.title = 'Open the full-size plan view (M)'; b.setAttribute('aria-label', b.title); b.innerHTML = svg('plan', 13); b.addEventListener('click', (e) => { e.stopPropagation(); planShow(true); }); top.append(b); } }
   // Moving the pane to another window (popout.js): watch its size and keys there, and draw at its pixel ratio.
@@ -376,5 +384,5 @@
     pane.style.top = pane.style.bottom = ''; raf = 0; const pb = $p('pvPop'); pb.innerHTML = svg(w !== window ? 'dock' : 'popout', 15); pb.title = w !== window ? 'Put the plan view back in the main window' : 'Pop the plan view out into a window of its own'; pb.setAttribute('aria-label', pb.title);
     $p('pvClose').hidden = w !== window; onResize(); fitAboveDock(); draw();
   }
-  window.PlanView = { state: PV, rehost, pane: () => pane, draw, show: (on) => planShow(on), setTool, setErase, fit, zoomAt, toScreen, toWorld };
+  window.PlanView = { overlay: (window.PlanView && window.PlanView.overlay) || null, state: PV, rehost, pane: () => pane, draw, show: (on) => planShow(on), setTool, setErase, fit, zoomAt, toScreen, toWorld };
 })();

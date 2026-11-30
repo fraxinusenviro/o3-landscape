@@ -98,7 +98,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Terrain · Vegetation · Water · Models · Analysis · View**, each a row of labelled groups. The
+- **Ribbon** — tabs **Home · Terrain · Vegetation · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
   Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
@@ -174,6 +174,96 @@ into it, so one explorer drives both and a stroke in one shows in the other at o
 explorer; its frames come from its own window, so it keeps drawing when the main window is behind it. Closing the window, or
 DOCK, puts everything back; the window's size and place are remembered (`ozone.popout.plan`, `ozone.popout.scene`).
 Browsers open these windows only from a click, and only if pop-ups are allowed for the site.
+
+## Earthworks: sculpting a design surface (Terrain ▸ Earthworks)
+
+A **design surface** laid over the terrain: cuts, fills, grades, channels, berms and basins drawn in the 3D view or on the plan
+view, each previewed with its volumes before it is applied, and the drainage routed again on the result. The cut/fill model is
+Fraxinus OZONE's (`lib/cutFillEngine.ts`: a footprint brought to a target and tied back to existing grade by H : V side slopes
+that daylight), restated for this engine and extended to a family of operations (`sculpt.js`).
+
+**Three surfaces, kept apart**
+
+- **Source** — the terrain as delivered (the LiDAR grid at its own resolution, smoothed as the Terrain tab says). Never written.
+- **Design** — the source plus the committed operations, applied in order. The mesh, walking, the watercourse channels, standing
+  water and the hydrology all read it. **Design | Source** in the panel switches which is drawn; the cut/fill colouring shows
+  where they differ.
+- **Conditioned** — the analytical surface flow is routed on (depressions filled, breached then filled, or left as they are).
+  Made per run, never drawn as terrain, its method and parameters recorded.
+
+**Working.** *Terrain ▸ Earthworks* opens the panel (it is a sheet along the bottom on a narrow viewport, and folds to its tool
+row). Take up a tool, then draw: click corners or points on the ground in 3D or on the plan view (the panel's map button opens
+it), or drag a freehand outline or line on the plan; double-click, Enter or the first corner finishes a shape. The operation is
+then **previewed** in both views — affected area, deepest cut and fill, cut, fill and net volume, and everything it could not do
+as asked — and follows the settings as you change them and the corners as you drag them on the plan. **Apply** commits it;
+**Cancel** drops it. Ctrl+Z / Ctrl+Y undo and redo a commit; **History** lists the operations (select, edit, delete; *Reset to
+source* removes them all and can itself be undone). Editing or deleting an operation replays the ones after it.
+
+**Tools**
+
+| Tool | What it does | Settings |
+|---|---|---|
+| Brush | Raise · lower · smooth · flatten, dragged in either view. One stroke is one operation. | diameter, depth per pass, strength, edge falloff, smoothing, target elevation |
+| Grade | An area to an elevation, or by an offset from the ground | cut and fill / cut only / fill only, tie-in slope, tie-in limit |
+| Slope | An area to a plane along a grade line (two points, or the outline's first edge) | a slope and direction, or start and end elevations; tie-in |
+| Platform | A level or cross-falling pad | elevation (or *Balance cut and fill*), crossfall and bearing, separate cut and fill slopes |
+| Channel | A channel or trench along a centreline | trapezoid · V · parabolic · rectangular; bed width at start and end; depth, a constant grade, or between two elevations; continuous fall; left and right bank slopes |
+| Berm | A berm or ridge along a centreline | crest height or elevation, crest width, left and right slopes, tapered · rounded · blunt ends |
+| Pond | A basin that is real terrain | floor and overflow elevations, inside slopes, a rim embankment with freeboard and an outer slope, a spillway (placed, or at the lowest ground) |
+| Breakline | A line the surface is held to | divide · crest (only raise), drain (only lowers), channel edge · road edge · generic; follow the ground or run between two elevations; blend width; protected from smoothing |
+| Smooth | Smooth an area · **blend** it (interpolated from its edges and any protected breakline inside it) · restore the source | radius, strength, feather |
+| Section | A line across the terrain: source and design, with cut, fill and the display layers | — |
+| Catchment | A point: what drains to it on the source and on the design | — |
+| Select | A committed feature, in either view | edit, go to, delete |
+
+Side slopes are **horizontal : vertical** (2 = 2 m across per 1 m up). Left and right of a channel or berm are as you look from
+the start of the line to its end. A line feature shows its profile and a cross-section at any station.
+
+**Nothing is clipped quietly.** A result says, in plain words, where a side slope does not meet existing grade inside the tie-in
+limit or the terrain's edge; where a basin's slopes meet above its floor or its ground stands above its rim; where a channel bed
+is at or above the ground or rises in the direction of flow; where a bed is narrower than a terrain cell; where an edit lies on
+NoData that was filled at a level; where it would leave a closed depression that did not exist; where a berm or fill crosses a
+drainage path. A self-crossing outline, geometry outside the square and a slope of zero or less are refused.
+
+**Layers.** Cut and fill are coloured on the terrain and the plan (warm cut, cool fill, darker with depth), with a line every
+**lift** — a display band thickness you set. **Conceptual material layers** (a name, a thickness, a colour) are counted down
+from the finished surface within fill, are drawn in the sections, and get a volume each; fill and cut are also summed by lift
+from the existing ground. These are a way to read the earthwork in slices — **not a geotechnical or construction
+specification**: nothing here knows the soil, how it bulks, shrinks or compacts, or how the work is built.
+
+**Volumes** are the prism method on the surface grid: Σ |design − source| × cell area (1 m² for a 500 m HRDEM square). Elevations
+are metres; HRDEM is CGVD2013, an imported file is taken as metres with its datum unstated, and the panel and every export say
+which. Horizontal positions are metres on the square's local plane.
+
+**Drainage** (the Drainage tab; also *Analysis ▸ Drainage*). After each commit the explorer's own hydrology (channels, the wet
+index, open water, the channel cut) runs on the **design**, and a comparison is routed on the source and the design alike:
+drainage paths, divides, closed depressions with their area, deepest point, **storage to spill**, spill elevation and overflow
+path, the largest flow leaving the square, mean slope, the wet-index area, and the catchment of a chosen point — drawn on the
+plan and in 3D, source dashed, design solid. **How depressions are treated is your choice and is recorded**: *breach, then fill*
+(OZONE's standard conditioning), *fill*, or *preserve* (the surface routed as it is — a pond, a wetland basin or a closed hollow
+keeps its water). Nothing is filled or breached on the terrain itself.
+
+- A result marked **FULL SQUARE RUN** covers the whole square and its analysis halo on the ~2 m analysis grid. An edit reaches
+  that grid by its largest change within each cell, so a ditch or a berm narrower than a cell still acts as one.
+- The **LOCAL DRAINAGE PREVIEW** of an operation not yet applied routes only a window round it, at the surface's resolution and
+  with nothing filled. It shows where water goes inside the window and circles where a path ends in a hollow; it cannot see
+  water arriving from outside. The full square is routed again on Apply.
+- Effects downstream of the square are beyond any run here: load a wider area.
+
+**This is terrain-based flow routing, not a hydrologic or hydraulic model.** It says where water would run, collect and spill
+over a surface by its shape alone. Rainfall, runoff volumes and peaks, infiltration, discharge, water levels, flood depths and
+extents, erosion, culverts and pipes are **not computed and not shown**; "storage to spill" is a geometric capacity, not a
+predicted water level. Those need a model and inputs this app does not hold.
+
+**Kept and exported.** The operations are kept per terrain in this browser (`ozone.earth.<terrain>`) and replayed when the
+terrain is opened. Export: the **design surface** and the **cut/fill depth** as ESRI ASCII grids on the surface grid; an
+**operation log** (JSON: the terrain's origin, cell size and vertical datum, every operation with its settings, geometry, volumes
+and notes, the layer volumes, and the drainage comparison with its conditioning) — which *Open an operation log…* replays to the
+same design on the same source; and the features as GeoJSON (WGS 84) where the terrain is georeferenced.
+
+**Limits.** The surface is a regular grid, not a TIN: a breakline is held by fixing the cells on it, not by re-triangulating
+round it. One square at a time, so nothing crosses a tile seam, and an edit cannot extend past the square. Trees are regrown
+after an edit (it can be switched off) but are not cleared from a footprint. A flow-routing change is not a flood assessment.
 
 ## GIS layers, buildings and pins (Map tab)
 
@@ -630,6 +720,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
+- `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
 - `canopy.js` — canopy height model sampling
 - `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it

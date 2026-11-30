@@ -167,7 +167,7 @@
   const EDIT = { label: 'Edit', items: [bd('bdUndo', 'Undo', 'reset'), bd('bdClear', 'Clear', 'close')] };
   const hstyle = (v, label, icon) => fn(label, icon, () => document.querySelector('[data-hstyle="' + v + '"]')?.click(), () => !!document.querySelector('[data-hstyle="' + v + '"].active') && !$s('hydroSection')?.classList.contains('disabled'), 'Draw drainage and wet areas ' + (v === 'natural' ? 'as they look' : 'by class'));
   const TABS = [
-    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points')] }, SETTINGS, WINDOWS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
+    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
     { id: 'terrain', label: 'Terrain', sec: 'terrain', groups: [NAV(true), { label: 'Source', items: [tb('map', 'From map'), go('importButton', 'Import file', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), go('resetDemo', 'Demo', 'reset', 'Restore the demonstration terrain')] },
       { label: 'Surface', items: [sw('photoGroundToggle', 'Photo ground', 'image'), sw('coverToggle', 'Land cover', 'cover'), tb('relief', 'Bare earth')] }, { label: 'Overlay', items: [tb('contours')] }] },
     { id: 'vegetation', label: 'Vegetation', sec: 'forest', groups: [NAV(true), { label: 'Paint', items: [tb('paint'), bd('bdSpray', 'Scatter', 'points'), tb('place')] }, EDIT,
@@ -180,7 +180,7 @@
       { label: 'Pins', items: [go('pinCsv', 'CSV', 'file', 'Export the pins as CSV'), go('pinGeojson', 'GeoJSON', 'file', 'Export the pins as GeoJSON')] }] },
     { id: 'view', label: 'View', sec: 'sky', groups: [NAV(true), VIEWS, { label: 'Atmosphere', items: [tb('shadows'), tb('haze')] }, { label: 'Camera', items: [tb('capture'), go('fullscreenButton', 'Full screen', 'full', 'Full screen'), sw('telemetryToggle', 'Telemetry', 'gauge'), fn('Mini map', 'map', () => setMini(!P.mini), () => P.mini, 'Show or fold the small plan view on the viewport')] },
       { label: 'Flight path', items: [go('tourAddCam', 'Add point', 'plus', 'Add the camera position to the flight path'), go('tourCircle', 'Circle', 'circle', 'A circular path round the view'), go('tourPlay', 'Play', 'play', 'Fly the path'), go('tourStop', 'Stop', 'stop', 'Stop the flight')] },
-      SETTINGS, WINDOWS,
+      WINDOWS, SETTINGS,
       { label: 'Workspace', items: [fn('Contents', 'panelL', () => reveal('left', true), () => isOpen('left')), fn('Editor', 'panelR', () => reveal('right', true), () => isOpen('right')), fn('Assets', 'panelB', () => reveal('bottom', true), () => isOpen('bottom')), fn('Assets at side', 'panelR', () => assetSide(!P.bottom.side), () => P.bottom.side, 'The asset browser as a column beside the viewport, or along the bottom'), fn('Reset', 'reset', () => resetWorkspace(), null, 'Put every panel back where it started')] }] },
   ];
   const tabRow = make('div', 'stu-tabs'), tabList = make('div', 'stu-tablist'), rbody = make('div', 'stu-rbody'); tabList.setAttribute('role', 'tablist'); tabList.setAttribute('aria-label', 'Ribbon');
@@ -372,7 +372,7 @@
   function placeAssets() {
     const want = sideAssets() ? 'side' : 'bottom'; if (app.dataset.assets === want && bottom.parentNode) return; app.dataset.assets = want;
     if (want === 'side') splitR.before(splitA, bottom); else { splitA.remove(); center.append(splitB, bottom); }
-    edgeB.title = want === 'side' ? 'Open the asset browser' : 'Open the asset browser'; edgeB.classList.toggle('side', want === 'side');
+    edgeB.classList.toggle('side', want === 'side'); aClose.innerHTML = svg(want === 'side' ? 'chevR' : 'chev', 16);
   }
   function assetSide(on) { P.bottom.side = !!on; save(); placeAssets(); applyDocks(); ribbonSync(); showToast(on ? 'The asset browser is docked at the side' : 'The asset browser is docked along the bottom'); }
   // The plan view (planview.js): over the viewport, or brought forward if it is in a window of its own.
@@ -412,7 +412,7 @@
   /* ---------------------------------------------------------------- the plan view folds */
   const mini = app.querySelector('.minimap-wrap'), miniBtn = make('button', 'stu-mini-btn', svg('chev', 13)); miniBtn.type = 'button';
   function setMini(on) { P.mini = !!on; mini?.classList.toggle('shut', !P.mini); miniBtn.title = P.mini ? 'Fold the plan view' : 'Open the plan view'; miniBtn.setAttribute('aria-label', miniBtn.title); miniBtn.setAttribute('aria-expanded', P.mini); save(); }
-  if (mini) { mini.querySelector('.minimap-top')?.append(miniBtn); miniBtn.addEventListener('click', (e) => { e.stopPropagation(); setMini(!P.mini); }); }
+  if (mini) { const cap = mini.querySelector('.minimap-top span'); if (cap) cap.textContent = 'MINI MAP'; mini.querySelector('.minimap-top')?.append(miniBtn); miniBtn.addEventListener('click', (e) => { e.stopPropagation(); setMini(!P.mini); }); }
 
   // Field telemetry is one strip on the viewport; its captions are shortened to fit it (the values are the engine's own nodes).
   { const names = { elevValue: 'Elevation', bearingValue: 'Bearing', posX: 'East', posZ: 'North', treeCount: 'Trees', fpsValue: 'FPS' };

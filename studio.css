@@ -349,6 +349,7 @@ body[data-layout=mobile][data-orient=land] .stu-ctx{flex-basis:36px}
 #app.stu[data-assets=side] .stu-bottom .stu-dock-head{flex-wrap:wrap;flex-basis:auto;padding:6px 6px 8px 12px;row-gap:6px}
 #app.stu[data-assets=side] .stu-bottom .stu-chips{order:5;flex:1 1 100%;flex-wrap:wrap;overflow:visible}
 #app.stu[data-assets=side] .stu-bottom .stu-search{flex:1 1 120px}
+#app.stu[data-assets=side] .stu-bottom .stu-dock-head h3{flex:1 1 auto}
 #app.stu[data-assets=side] .stu-assets .bd-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
 #app.stu[data-assets=side] .stu-assets .bd-item{width:auto;min-width:0}#app.stu[data-assets=side] .stu-assets .bd-item img,#app.stu[data-assets=side] .stu-assets .bd-item>i{width:100%;height:auto;aspect-ratio:1.2}
 #app.stu[data-assets=side] .stu-assets .stu-biome-head{grid-column:1/-1}
@@ -359,7 +360,7 @@ body[data-layout=mobile][data-orient=land] .stu-ctx{flex-basis:36px}
 #app.stu .stu-view-hold{background:#0e1a19}
 #app.stu .pv-open-mini{padding-left:4px}
 /* The ribbon's Settings group: compact sliders */
-.stu-rg{padding:2px 6px}.stu-rg .range{width:96px}
+.stu-rg{padding:2px 4px;gap:5px}.stu-rg .range{width:74px}.stu-rg .rb-name{display:none}.stu-rg .rb-top{justify-content:flex-start}.stu-rg svg{width:16px;height:16px}
 body[data-layout=mobile] .stu-rg .range{width:120px}
 /* A viewport in a window of its own (popout.js), under its navigation ribbon */
 body.popout-scene #app>.stu-view{flex:1 1 0}

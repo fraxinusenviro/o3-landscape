@@ -1,0 +1,484 @@
+/* OZONE — the Studio workspace (classic script after builder.js; shares the explorer's globals). Drawn by studio.css.
+ *
+ * The arrangement of GPS2026felt's Studio mode, for this engine: a compact header, a tabbed RIBBON, a CONTENTS tree of what
+ * the scene holds on the left, the viewport in the middle over an ASSET BROWSER, a contextual EDITOR on the right and a thin
+ * status bar. On a phone the same pieces are a drawer and three sheets round a full-width viewport.
+ *
+ * NOTHING HERE IS A SECOND COPY OF A CONTROL. The shell MOVES the nodes the page already has — the canvas and what floats on
+ * it, the old side panel's sections (now the editor's Properties), the brush and scatter options and the model preview from
+ * the build toolbar (the editor's Tool pane), the model strip (the asset browser) — so every listener and every id survives.
+ * A ribbon button PRESSES the control it stands for (a button bar button, a switch, a panel button) and reads its lit state
+ * back from it, the way toolbar.js already did; an eye in Contents is the same switch the editor shows. So the ribbon, the
+ * tree and the editor cannot disagree: there is one piece of state, and it is the engine's.
+ *
+ *  LAYOUT      Chosen from the room the app has (not the device): desktop ≥ 1180 px wide, hybrid ≥ 760, else mobile (also any
+ *              window under 500 px tall — a phone on its side). body[data-layout] says which; studio.css does the rest.
+ *  WORKSPACE   Dock sizes, which docks are open, the ribbon's tab and fold, the plan view and the tree's folds are kept in
+ *              this browser (localStorage `ozone.workspace`). They apply to the desktop arrangement only — a phone never
+ *              inherits a desk's panels — and are clamped to the window they are restored into. View ▸ Reset puts them back.
+ *  THE CANVAS  resizes itself each frame from its own box (app.js resize()), and every pick reads its bounding box, so a dock
+ *              opening, closing or being dragged needs nothing more than the box changing. */
+(function () {
+  const $s = (id) => document.getElementById(id), app = $s('app'), canvas = $s('world');
+  if (!app || !canvas) return;
+  const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const ICON = {
+    terrain: '<path d="M2 19l6-10 4 6 3-4 7 8z"/>', grid: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>', image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+    cover: '<path d="M3 17c3-4 6 1 9-3s6-1 9-4"/><path d="M3 21h18"/><path d="M7 14v-3M12 13V9M17 11V8"/>', contours: '<path d="M3 17c3-4 6 1 9-3s6-1 9-4"/><path d="M3 12c3-4 6 1 9-3s6-1 9-4" opacity=".6"/><path d="M3 21c3-3 6 0 9-2s6 0 9-2" opacity=".6"/>',
+    veg: '<path d="M12 21V11"/><path d="M12 11c-5 0-7-4-7-7 4 0 7 2 7 7zM12 13c4 0 7-3 7-6-4 0-7 2-7 6z"/>', tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>', fern: '<path d="M5 20C9 16 14 10 19 4"/><path d="M8 17l-3-1M10 14.500l-4-1.500M12.500 12l-4-2M15 9l-3-2M9 16l1 3M11.500 13.500l1.500 3.500M14 10.500l2 3M16.500 7.500l2 2"/>',
+    log: '<ellipse cx="6" cy="14" rx="3" ry="4"/><path d="M6 10h12a3 4 0 010 8H6"/><path d="M11 6l2 4"/>', brush: '<path d="M15 3l6 6-8.5 8.5-6-6z"/><path d="M6.5 11.5L3 15c-1 2 0 5 0 6 2 0 4 0 6-1l3.5-3.5"/>', points: '<circle cx="6" cy="7" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="18" cy="8" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="6" cy="19" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="18" cy="18" r="1.2"/>',
+    water: '<path d="M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>', stream: '<path d="M6 3c0 5 6 5 6 9s-6 4-6 9"/><path d="M13 3c0 5 6 5 6 9s-6 4-6 9" opacity=".6"/>', drop: '<path d="M12 3s6 6.500 6 11a6 6 0 01-12 0c0-4.500 6-11 6-11z"/>',
+    wet: '<path d="M4 18h16"/><path d="M7 18v-6M7 12l-2-3M7 13l2-3M13 18v-8M13 10l-2-3M13 11l2-3M18 18v-5M18 13l-1.500-2M18 14l1.500-2"/>', dash: '<path d="M4 16c3-8 13-8 16 0" stroke-dasharray="3 2.5"/>', flood: '<path d="M3 10l9-6 9 6"/><path d="M6 9v5M18 9v5"/><path d="M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/>', building: '<path d="M4 21V9l6-3v15M10 21V4l8 3v14M3 21h18"/>', pin: '<path d="M12 21s-6-6.200-6-11a6 6 0 0112 0c0 4.800-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+    cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>', rock: '<path d="M4 18l2-8 5-4 6 2 3 7-2 3z"/><path d="M11 6l1 6 8 3M12 12l-6-2"/>', egg: '<path d="M12 3c4 0 7 6 7 10a7 7 0 01-14 0c0-4 3-10 7-10z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', haze: '<path d="M4 9h12M2 13h17M5 17h14"/>', sky: '<path d="M6 18a4 4 0 010-8 6 6 0 0111.500-1.500A4.500 4.500 0 0118 18z"/>',
+    camera: '<path d="M4 7h3l2-2.500h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/>', person: '<circle cx="12" cy="4.500" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10l4-3 4 3"/>', path: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18c6 0 4-12 10-12"/>', truck: '<path d="M3 16v-4l2-5h9l3 5h3a1 1 0 011 1v3"/><circle cx="7.500" cy="16.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/>',
+    eye: '<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>', eyeOff: '<path d="M4 4l16 16"/><path d="M9.500 6A10 10 0 0112 5.500C18.500 5.500 22 12 22 12a17 17 0 01-3 3.800M6.200 7.700A17 17 0 002 12s3.500 6.500 10 6.500a10 10 0 003.700-.700"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>', chevUp: '<path d="M6 15l6-6 6 6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>', chevR: '<path d="M9 6l6 6-6 6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>', reset: '<path d="M4 12a8 8 0 108-8H7"/><path d="M10 1L7 4l3 3"/>', refresh: '<path d="M20 12a8 8 0 11-2.500-5.800"/><path d="M20 4v5h-5"/>',
+    panelL: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', panelR: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>', panelB: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 114 2c-1 .700-1.500 1.200-1.500 2.500"/><circle cx="12" cy="17" r=".8" fill="currentColor"/>', play: '<path d="M7 4l12 8-12 8z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>', circle: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2.500"/><circle cx="12" cy="12" r="1.500"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', gauge: '<path d="M4 16a8 8 0 0116 0"/><path d="M12 16l4-5"/>', tools: '<path d="M14 6a4 4 0 005 5l-9 9-3-3 9-9"/><path d="M5 5l4 4"/>', natural: '<path d="M5 12h14M12 5v14" opacity=".001"/><path d="M4 12h6l2-4 2 8 2-4h4"/>',
+  };
+  const svg = (k, px = 18) => `<svg class="stu-svg" viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
+  const setInput = (id, on) => { const e = $s(id); if (!e || e.checked === on) return; e.checked = on; e.dispatchEvent(new Event('change', { bubbles: true })); };
+  const press = (id) => $s(id)?.click();
+  const txt = (id) => ($s(id)?.textContent || '').trim();
+  const selText = (id) => { const s = $s(id); return s && s.selectedOptions[0] ? s.selectedOptions[0].textContent : ''; };
+
+  /* ---------------------------------------------------------------- what is kept */
+  const KEY = 'ozone.workspace';
+  const DEFAULTS = () => ({ left: { open: true, w: 272 }, right: { open: true, w: 320 }, bottom: { open: true, h: 190 }, ribbon: { tab: 'home', collapsed: false }, mini: true, shut: {} });
+  let P = DEFAULTS();
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (const k of Object.keys(P)) if (s[k] != null && typeof s[k] === typeof P[k]) P[k] = typeof P[k] === 'object' ? Object.assign(P[k], s[k]) : s[k]; } catch (e) { /* a private window: the defaults */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* not kept */ } };
+
+  /* ---------------------------------------------------------------- the shell */
+  app.classList.add('stu');
+  const topbar = app.querySelector('.topbar'), footer = app.querySelector('.footer'), oldPanel = $s('sidePanel');
+  const ribbon = make('div', 'stu-ribbon'); ribbon.id = 'stuRibbon';
+  const main = make('div', 'stu-main'), left = make('aside', 'stu-dock stu-left'), right = make('aside', 'stu-dock stu-right'), center = make('div', 'stu-center'), view = make('div', 'stu-view'), bottom = make('section', 'stu-dock stu-bottom');
+  left.id = 'stuLeft'; right.id = 'stuRight'; bottom.id = 'stuBottom'; view.id = 'stuView';
+  left.setAttribute('aria-label', 'Contents'); right.setAttribute('aria-label', 'Editor'); bottom.setAttribute('aria-label', 'Asset browser');
+  const split = (cls, label, vertical) => { const s = make('div', 'stu-split ' + cls); s.setAttribute('role', 'separator'); s.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal'); s.setAttribute('aria-label', label); s.tabIndex = 0; s.title = label + ' (drag, or the arrow keys; double-click resets)'; return s; };
+  const splitL = split('v l', 'Resize Contents', true), splitR = split('v r', 'Resize the editor', true), splitB = split('h b', 'Resize the asset browser', false);
+  const scrim = make('div', 'stu-scrim'), ctx = make('div', 'stu-ctx'), mbar = make('nav', 'stu-mbar'); mbar.setAttribute('aria-label', 'Panels');
+  // The canvas and everything that floats on it go into the viewport, so they keep to the ground whatever the docks do.
+  view.append(canvas);
+  for (const sel of ['#pinLayer', '#probeLayer', '.reticle', '#centerPrompt', '#telemetry', '.minimap-wrap', '#navigator', '.xray-legend', '#driveBar', '#driveHud', '#mobilePad', '#toast']) { const n = app.querySelector(sel); if (n) view.append(n); }
+  const edge = (cls, label, icon, text) => { const b = make('button', 'stu-edge ' + cls, svg(icon, 14) + (text ? `<span>${text}</span>` : '')); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); view.append(b); return b; };
+  const edgeL = edge('l', 'Open Contents', 'chevR'), edgeR = edge('r', 'Open the editor', 'chevL'), edgeB = edge('b', 'Open the asset browser', 'chevUp', 'Assets');
+  center.append(view, ctx, splitB, bottom); main.append(left, splitL, center, splitR, right, scrim);
+  topbar.after(ribbon, main); main.after(mbar); app.insertBefore(footer, mbar.nextSibling);
+
+  /* ---------------------------------------------------------------- menus */
+  let menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  function openMenu(anchor, items) {
+    closeMenu(); menu = make('div', 'stu-menu'); menu.setAttribute('role', 'menu');
+    for (const it of items) {
+      if (!it) continue; if (it === '-') { menu.append(make('hr')); continue; } if (typeof it === 'string') { const h = make('small'); h.textContent = it; menu.append(h); continue; }
+      const b = make('button', '', svg(it.icon || 'natural', 16)); b.type = 'button'; b.setAttribute('role', 'menuitem'); const s = make('span'); s.textContent = it.label; b.append(s); if (it.state) { const st = make('b'); st.textContent = it.state; b.append(st); } b.disabled = !!it.disabled;
+      b.addEventListener('click', () => { closeMenu(); it.act(); }); menu.append(b);
+    }
+    document.body.append(menu);
+    const r = anchor.getBoundingClientRect(), m = menu.getBoundingClientRect(); let x = Math.min(r.left, innerWidth - m.width - 8), y = r.bottom + 4; if (y + m.height > innerHeight - 8) y = Math.max(8, r.top - m.height - 4);
+    menu.style.left = Math.max(8, x) + 'px'; menu.style.top = y + 'px'; menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  }
+  document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+
+  /* ---------------------------------------------------------------- header */
+  const actions = topbar.querySelector('.top-actions');
+  const openBtn = make('button', 'stu-open', svg('map', 16) + '<span>Open area</span>'); openBtn.type = 'button'; openBtn.title = 'Open or load an area: the map of projects and HRDEM terrain'; openBtn.setAttribute('aria-label', 'Open an area'); openBtn.addEventListener('click', () => press('mapLoadButton'));
+  const gearBtn = make('button', 'stu-ic', svg('gear')); gearBtn.type = 'button'; gearBtn.title = 'Workspace and scene'; gearBtn.setAttribute('aria-label', 'Workspace and scene menu'); gearBtn.setAttribute('aria-haspopup', 'menu');
+  $s('helpButton').innerHTML = svg('help'); $s('fullscreenButton').innerHTML = svg('full');
+  $s('helpButton').before(openBtn); actions.append(gearBtn);
+  gearBtn.addEventListener('click', () => openMenu(gearBtn, [
+    'Scene', { label: 'Open or load an area…', icon: 'map', act: () => press('mapLoadButton') }, { label: 'Import an elevation file…', icon: 'upload', act: () => press('importButton') }, { label: 'Capture the view', icon: 'camera', act: () => press('captureButton') },
+    { label: 'Help and controls', icon: 'help', act: () => press('helpButton') }, { label: document.fullscreenElement ? 'Leave full screen' : 'Full screen', icon: 'full', act: () => press('fullscreenButton') }, '-',
+    'Workspace', ...(layout === 'desktop' || layout === 'hybrid' ? [{ label: 'Contents', icon: 'panelL', state: isOpen('left') ? 'shown' : '', act: () => toggleDock('left') }, { label: 'Editor', icon: 'panelR', state: isOpen('right') ? 'shown' : '', act: () => toggleDock('right') }, { label: 'Asset browser', icon: 'panelB', state: isOpen('bottom') ? 'shown' : '', act: () => toggleDock('bottom') },
+      { label: P.ribbon.collapsed ? 'Show the ribbon' : 'Fold the ribbon to its tabs', icon: 'chevUp', act: () => foldRibbon(!P.ribbon.collapsed) }] : []),
+    { label: 'Plan view', icon: 'map', state: P.mini ? 'shown' : '', act: () => setMini(!P.mini) }, { label: 'Reset workspace', icon: 'reset', act: resetWorkspace },
+  ]));
+
+  /* ---------------------------------------------------------------- the editor (right) */
+  const SECTIONS = { terrain: ['Terrain', 'terrain'], move: ['Camera and navigation', 'person'], forest: ['Vegetation', 'veg'], water: ['Water', 'water'], map: ['Map layers and pins', 'layers'], models: ['Models', 'cube'], sky: ['Sky and atmosphere', 'sun'] };
+  const edHead = make('div', 'stu-dock-head'), edTitle = make('div', 'stu-ed-title'), panes = make('div', 'stu-panes'), toolPane = make('div', 'stu-tool');
+  const grabR = make('button', 'stu-grab'); grabR.type = 'button'; grabR.setAttribute('aria-label', 'Make the editor taller or shorter');
+  const edClose = make('button', 'stu-ic', svg('close', 16)); edClose.type = 'button'; edClose.title = 'Close the editor'; edClose.setAttribute('aria-label', 'Close the editor');
+  edHead.append(edTitle, edClose);
+  panes.setAttribute('role', 'tablist');
+  const paneBtn = (id, label) => { const b = make('button', 'stu-pane-tab'); b.type = 'button'; b.dataset.pane = id; b.setAttribute('role', 'tab'); b.textContent = label; b.addEventListener('click', () => setPane(id)); panes.append(b); return b; };
+  const paneProps = paneBtn('props', 'Properties'), paneTool = paneBtn('tool', 'Tool');
+  const content = oldPanel.querySelector('.panel-content'), tabStrip = $s('tabStrip');
+  const toolName = make('div', 'stu-tool-name'), toolNote = make('small', 'bb-hint');
+  toolPane.append(toolName, $s('bdHint') || make('span'), toolNote, $s('bdOpts') || make('span'), app.querySelector('.bd-preview') || make('span'));
+  right.append(grabR, edHead, panes, tabStrip, content, toolPane);
+  let pane = 'props', selected = null, selTitle = null;
+  function setPane(p) { pane = p; right.dataset.pane = p; paneProps.classList.toggle('on', p === 'props'); paneTool.classList.toggle('on', p === 'tool'); paneProps.setAttribute('aria-selected', p === 'props'); paneTool.setAttribute('aria-selected', p === 'tool'); editorHead(); }
+  const section = () => tabStrip.querySelector('button.active')?.dataset.tab || 'terrain';
+  function editorHead() {
+    const t = tool(); let title, sub, icon;
+    if (pane === 'tool') { title = TOOLS[t]?.[0] || 'No tool in hand'; sub = t ? 'Tool options' : 'Pick one from the ribbon'; icon = TOOLS[t]?.[1] || 'tools'; }
+    else { const sec = SECTIONS[section()]; title = selTitle || sec[0]; sub = selTitle && selTitle !== sec[0] ? sec[0] : 'Properties'; icon = sec[1]; }
+    const sig = icon + '|' + title + '|' + sub; if (edTitle.dataset.sig === sig) return; edTitle.dataset.sig = sig;
+    edTitle.innerHTML = svg(icon, 18) + '<div><b></b><small></small></div>'; edTitle.querySelector('b').textContent = title; edTitle.querySelector('small').textContent = sub;
+  }
+  // Show a section of the editor, optionally scrolled to (and flashing) one control in it.
+  function showSection(tab, focus) {
+    if (SECTIONS[tab] && section() !== tab) showTab(tab); setPane('props');
+    if (focus) requestAnimationFrame(() => { const el = $s(focus); if (!el) return; const d = el.closest('details'); if (d) d.open = true;
+      const row = el.closest('.switch-row,.select-row,.cloud-load') || (el.previousElementSibling?.classList.contains('slider-label') ? el.previousElementSibling : el), a = row.getBoundingClientRect(), b = content.getBoundingClientRect(); if (!a.height) return;
+      content.scrollTop += a.top - b.top - Math.max(20, b.height / 3); row.classList.remove('stu-flash'); void row.offsetWidth; row.classList.add('stu-flash'); });
+  }
+  tabStrip.addEventListener('click', () => { selected = null; selTitle = null; editorHead(); tocRender(); });
+  edClose.addEventListener('click', () => (layout === 'mobile' ? setSheet(null) : toggleDock('right', false)));
+
+  /* ---------------------------------------------------------------- tools: which is in hand (read from the buttons that own them) */
+  const TOOLS = { paint: ['Biome brush', 'brush'], scatter: ['Scatter models', 'points'], place: ['Place a model', 'cube'], identify: ['Identify', 'help'], pin: ['Drop pins', 'pin'] };
+  const tbBtn = (k) => document.querySelector('#toolBar [data-tool="' + k + '"]');
+  const isOn = (el) => !!el && el.classList.contains('on');
+  function tool() { if (isOn($s('bdSpray')) || (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'scatter')) return 'scatter'; for (const k of ['paint', 'place', 'identify', 'pin']) if (isOn(tbBtn(k))) return k; return null; }
+  const setTool = (k) => window.TerrainExplorer?.setTool?.(k);
+  const dropTool = () => { const t = tool(); if (t) setTool(t); };
+
+  /* ---------------------------------------------------------------- the ribbon */
+  const LABEL = { walk: 'Walk', fly: 'Fly', orbit: 'Orbit', drive: 'Drive', natural: 'Natural', xray: 'X-ray', stands: 'Stands', relief: 'Relief', identify: 'Identify', pin: 'Pins', place: 'Place', paint: 'Biomes', buildings: 'Buildings', contours: 'Contours', shadows: 'Shadows', haze: 'Haze', map: 'Open area', studio: 'Plant Studio', capture: 'Capture' };
+  const tb = (k, label) => ({ kind: 'tb', k, label: label || LABEL[k] });                     // a button of the button bar (toolbar.js)
+  const bd = (id, label, icon) => ({ kind: 'bd', id, label, icon });                            // a button of the build toolbar (builder.js)
+  const sw = (id, label, icon, title) => ({ kind: 'sw', id, label, icon, title });              // a switch in the editor
+  const go = (id, label, icon, title) => ({ kind: 'go', id, label, icon, title });              // a button in the editor
+  const fn = (label, icon, act, lit, title) => ({ kind: 'fn', label, icon, act, lit, title });  // the shell's own
+  const NAV = (compact) => ({ label: 'Navigate', compact, items: [tb('walk'), tb('fly'), tb('orbit'), tb('drive'), ...(compact ? [] : [fn('Options', 'sliders', () => { select('cam'); reveal('right'); }, null, 'Speed, the walking figure, vehicles and flight paths')])] });
+  const VIEWS = { label: 'View', items: [tb('natural'), tb('xray'), tb('stands'), tb('relief')] };
+  const EDIT = { label: 'Edit', items: [bd('bdUndo', 'Undo', 'reset'), bd('bdClear', 'Clear', 'close')] };
+  const hstyle = (v, label, icon) => fn(label, icon, () => document.querySelector('[data-hstyle="' + v + '"]')?.click(), () => !!document.querySelector('[data-hstyle="' + v + '"].active') && !$s('hydroSection')?.classList.contains('disabled'), 'Draw drainage and wet areas ' + (v === 'natural' ? 'as they look' : 'by class'));
+  const TABS = [
+    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points')] }, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
+    { id: 'terrain', label: 'Terrain', sec: 'terrain', groups: [NAV(true), { label: 'Source', items: [tb('map', 'From map'), go('importButton', 'Import file', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), go('resetDemo', 'Demo', 'reset', 'Restore the demonstration terrain')] },
+      { label: 'Surface', items: [sw('photoGroundToggle', 'Photo ground', 'image'), sw('coverToggle', 'Land cover', 'cover'), tb('relief', 'Bare earth')] }, { label: 'Overlay', items: [tb('contours')] }] },
+    { id: 'vegetation', label: 'Vegetation', sec: 'forest', groups: [NAV(true), { label: 'Paint', items: [tb('paint'), bd('bdSpray', 'Scatter', 'points'), tb('place')] }, EDIT,
+      { label: 'Forest', items: [go('regenButton', 'Regenerate', 'refresh', 'Regrow the vegetation from a new seed'), sw('understoreyToggle', 'Ground veg', 'fern'), sw('deadwoodToggle', 'Deadwood', 'log')] }, { label: 'Sources', items: [go('cloudButton', 'LiDAR cloud', 'points', 'Read the classified LiDAR returns for this square'), tb('studio')] }, { label: 'View', items: [tb('xray'), tb('stands')] }] },
+    { id: 'water', label: 'Water', sec: 'water', groups: [NAV(true), { label: 'Watercourses', items: [sw('chanToggle', 'Channels', 'stream'), sw('mappedToggle', 'Mapped', 'map'), sw('channelToggle', 'Modelled', 'water')] }, { label: 'Wetlands', items: [sw('wetToggle', 'Wet areas', 'wet'), sw('boundaryToggle', 'Boundary', 'dash')] },
+      { label: 'Style', items: [hstyle('natural', 'Natural', 'drop'), hstyle('classified', 'Classified', 'grid')] }, { label: 'Flood', items: [sw('floodToggle', 'Flood', 'flood'), sw('waterToggle', 'Demo stream', 'stream')] }] },
+    { id: 'models', label: 'Models', sec: 'models', groups: [NAV(true), { label: 'Place', items: [tb('place'), bd('bdSpray', 'Scatter', 'points')] }, EDIT, { label: 'Library', items: [go('glbButton', 'Import .glb', 'upload', 'Add your own 3D model (.glb)'), sw('wackyToggle', 'Wacky', 'egg')] },
+      { label: 'Assets', items: [fn('Browser', 'panelB', () => reveal('bottom', true), () => isOpen('bottom'), 'Show or hide the asset browser')] }] },
+    { id: 'analysis', label: 'Analysis', sec: 'map', groups: [NAV(true), { label: 'Inspect', items: [tb('identify'), tb('pin')] }, { label: 'Layers', items: [go('gisLoad', 'Load layers', 'layers', 'Read the ticked GIS layers for this square'), tb('buildings'), tb('contours')] }, { label: 'Read', items: [tb('stands'), tb('xray'), hstyle('classified', 'Wetness', 'wet')] },
+      { label: 'Pins', items: [go('pinCsv', 'CSV', 'file', 'Export the pins as CSV'), go('pinGeojson', 'GeoJSON', 'file', 'Export the pins as GeoJSON')] }] },
+    { id: 'view', label: 'View', sec: 'sky', groups: [NAV(true), VIEWS, { label: 'Atmosphere', items: [tb('shadows'), tb('haze')] }, { label: 'Camera', items: [tb('capture'), go('fullscreenButton', 'Full screen', 'full', 'Full screen'), sw('telemetryToggle', 'Telemetry', 'gauge'), fn('Plan view', 'map', () => setMini(!P.mini), () => P.mini, 'Show or fold the plan view')] },
+      { label: 'Flight path', items: [go('tourAddCam', 'Add point', 'plus', 'Add the camera position to the flight path'), go('tourCircle', 'Circle', 'circle', 'A circular path round the view'), go('tourPlay', 'Play', 'play', 'Fly the path'), go('tourStop', 'Stop', 'stop', 'Stop the flight')] },
+      { label: 'Workspace', items: [fn('Contents', 'panelL', () => reveal('left', true), () => isOpen('left')), fn('Editor', 'panelR', () => reveal('right', true), () => isOpen('right')), fn('Assets', 'panelB', () => reveal('bottom', true), () => isOpen('bottom')), fn('Reset', 'reset', () => resetWorkspace(), null, 'Put every panel back where it started')] }] },
+  ];
+  const tabRow = make('div', 'stu-tabs'), tabList = make('div', 'stu-tablist'), rbody = make('div', 'stu-rbody'); tabList.setAttribute('role', 'tablist'); tabList.setAttribute('aria-label', 'Ribbon');
+  const grabT = make('button', 'stu-grab'); grabT.type = 'button'; grabT.setAttribute('aria-label', 'Close the tools');
+  const foldBtn = make('button', 'stu-ic stu-fold', svg('chevUp', 16)); foldBtn.type = 'button';
+  tabRow.append(tabList, make('div', 'stu-tabs-space'), foldBtn); ribbon.append(grabT, tabRow, rbody);
+  const live = [];   // [button, lit(), disabled(), tab id]
+  const hiddenInPanel = (el) => { for (let n = el; n && !n.classList.contains('control-section'); n = n.parentElement) if (getComputedStyle(n).display === 'none') return true; return false; };
+  for (const T of TABS) {
+    const t = make('button', 'stu-tab'); t.type = 'button'; t.dataset.tab = T.id; t.setAttribute('role', 'tab'); t.textContent = T.label; t.addEventListener('click', () => setTab(T.id, true)); t.addEventListener('dblclick', () => { if (layout !== 'mobile') foldRibbon(!P.ribbon.collapsed); }); tabList.append(t);
+    T.tabEl = t; T.groupEls = [];
+    for (const G of T.groups) {
+      const g = make('div', 'stu-group' + (G.compact ? ' compact' : '')); g.setAttribute('role', 'group'); g.setAttribute('aria-label', G.label); g.dataset.tab = T.id; const row = make('div', 'stu-group-row');
+      for (const it of G.items) {
+        const src = it.kind === 'tb' ? tbBtn(it.k) : it.id ? $s(it.id) : null; if ((it.kind === 'tb' || it.kind === 'bd' || it.kind === 'go' || it.kind === 'sw') && !src) continue;
+        const title = it.title || (it.kind === 'sw' ? (document.querySelector('label[for="' + it.id + '"]')?.title || document.querySelector('label[for="' + it.id + '"]')?.textContent) : src?.title) || it.label;
+        const glyph = it.icon ? svg(it.icon, 20) : src?.querySelector('svg')?.outerHTML || svg('natural', 20);
+        const b = make('button', 'stu-rb', glyph + '<span></span>'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.lastChild.textContent = it.label;
+        const act = it.kind === 'sw' ? () => setInput(it.id, !src.checked) : it.kind === 'fn' ? it.act : () => src.click();
+        const lit = it.kind === 'sw' ? () => src.checked : it.kind === 'tb' || it.kind === 'bd' ? () => isOn(src) : it.lit;
+        const inPanel = !!src?.closest('.control-section');
+        const dis = it.kind === 'fn' ? null : it.kind === 'tb' ? null : () => src.disabled || (inPanel && (hiddenInPanel(src) || (!!src.closest('#hydroSection.disabled') && !src.closest('#chanBox,#floodBox'))));
+        b.addEventListener('click', (e) => { act(); if (e.detail) b.blur(); if (layout === 'mobile' && it.kind !== 'sw' && !(it.kind === 'tb' && ['shadows', 'haze', 'buildings', 'contours'].includes(it.k))) setSheet(null); ribbonSync(); afterTool(); });
+        row.append(b); live.push([b, lit, dis, T.id]);
+      }
+      const cap = make('small'); cap.textContent = G.label; g.append(row, cap); rbody.append(g); T.groupEls.push(g);
+    }
+  }
+  function setTab(id, byUser) {
+    const T = TABS.find((x) => x.id === id) || TABS[0]; P.ribbon.tab = T.id; if (byUser && P.ribbon.collapsed && layout !== 'mobile') foldRibbon(false);
+    for (const X of TABS) { const on = X === T; X.tabEl.classList.toggle('on', on); X.tabEl.setAttribute('aria-selected', on); for (const g of X.groupEls) g.hidden = !on; }
+    rbody.scrollLeft = 0; if (byUser) { save(); if (T.sec && pane === 'props' && layout !== 'mobile') { selected = null; selTitle = null; showSection(T.sec); tocRender(); } }
+    ribbonSync();
+  }
+  function foldRibbon(on) { P.ribbon.collapsed = !!on; ribbon.classList.toggle('collapsed', P.ribbon.collapsed); foldBtn.title = P.ribbon.collapsed ? 'Show the ribbon' : 'Fold the ribbon to its tabs'; foldBtn.setAttribute('aria-label', foldBtn.title); foldBtn.setAttribute('aria-expanded', !P.ribbon.collapsed); save(); }
+  foldBtn.addEventListener('click', () => foldRibbon(!P.ribbon.collapsed));
+  function ribbonSync() { for (const [b, lit, dis, tab] of live) { if (tab !== P.ribbon.tab) continue; if (lit) { const on = !!lit(); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } } if (dis) { const d = !!dis(); if (b.disabled !== d) b.disabled = d; } } }
+
+  /* ---------------------------------------------------------------- Contents: the scene, as the engine holds it */
+  const chk = (id, inverted) => ({ get: () => { const e = $s(id); return e ? e.checked !== !!inverted : null; }, set: (on) => setInput(id, inverted ? !on : on) });
+  const hydro = () => !!S.hydro, real = () => S.source !== 'demo';
+  const area = (m2) => (m2 >= 10000 ? (m2 / 10000).toFixed(m2 >= 1e5 ? 0 : 1) + ' ha' : Math.round(m2).toLocaleString() + ' m²');
+  const pinVis = { get: () => !$s('pinLayer').classList.contains('stu-hidden'), set: (on) => $s('pinLayer').classList.toggle('stu-hidden', !on) };
+  const gisItems = () => { const out = []; if (typeof LAYER_DEFS !== 'function') return out; for (const d of LAYER_DEFS()) { const st = LAYERS.status[d.id]; if (!st) continue;
+    out.push({ id: 'gis:' + d.id, label: d.name, swatch: d.color, focus: 'gisList', meta: () => (st.state === 'ok' ? st.count.toLocaleString() + ' feature' + (st.count === 1 ? '' : 's') : st.state === 'loading' ? 'reading…' : 'unavailable') }); } return out; };
+  const importedItems = () => (typeof IMPORTED === 'undefined' ? [] : IMPORTED.map((m) => ({ id: 'glb:' + m.id, label: m.name, icon: 'cube', focus: 'modelItem', meta: () => 'imported model', pick: () => { const s = $s('modelItem'); if (s.value !== m.id) { s.value = m.id; s.dispatchEvent(new Event('change', { bubbles: true })); } } })));
+  const TOC = [
+    { id: 'terrain', label: 'Terrain', icon: 'terrain', tab: 'terrain', items: () => [
+      { id: 'dem', label: real() ? 'Elevation surface' : 'Demonstration terrain', icon: 'grid', focus: 'sourceName', meta: () => txt('sourceName') },
+      { id: 'photo', label: 'Ground photographs', icon: 'image', focus: 'photoGroundToggle', vis: chk('photoGroundToggle') },
+      { id: 'cover', label: 'Ground by land cover', icon: 'cover', focus: 'coverToggle', vis: chk('coverToggle') },
+      { id: 'contours', label: 'Elevation contours', icon: 'contours', tab: 'map', focus: 'contourToggle', vis: chk('contourToggle'), meta: () => selText('contourSelect') + ' interval' }] },
+    { id: 'veg', label: 'Vegetation', icon: 'veg', tab: 'forest', vis: chk('bareToggle', true), visTitle: 'vegetation and ground cover (off is the bare-earth view)', items: () => [
+      S.projectMode !== 'blank' && { id: 'forest', label: selText('canopySelect') || 'Forest', icon: 'tree', focus: 'canopySelect', meta: () => (S.cloud && S.canopy === 'cloud' ? 'LiDAR returns' : S.trees ? S.trees.toLocaleString() + ' trees' : '') },
+      S.projectMode !== 'blank' && { id: 'under', label: 'Ground vegetation', icon: 'fern', focus: 'understoreyToggle', vis: chk('understoreyToggle') },
+      { id: 'dead', label: 'Deadwood', icon: 'log', focus: 'deadwoodToggle', vis: chk('deadwoodToggle') },
+      { id: 'biomes', label: 'Painted biomes', icon: 'brush', focus: 'paintOpen', meta: () => (typeof PAINT !== 'undefined' && PAINT.cells ? area(PAINT.cells / (PAINT.n * PAINT.n) * S.width * S.depth) + ' painted' : 'none painted') },
+      S.cloud && { id: 'cloud', label: 'LiDAR point cloud', icon: 'points', focus: 'cloudColor', meta: () => (S.cloud.count / 1e6).toFixed(2) + ' M returns' }] },
+    { id: 'water', label: 'Water', icon: 'water', tab: 'water', group: true, items: () => [
+      !real() && { id: 'stream', label: 'Demonstration stream', icon: 'stream', tab: 'forest', focus: 'waterToggle', vis: chk('waterToggle') },
+      { id: 'chan', label: 'Watercourse channels', icon: 'stream', focus: 'chanToggle', vis: chk('chanToggle') },
+      hydro() && S.mapped && { id: 'mapped', label: 'Mapped water (NSTDB)', icon: 'map', focus: 'mappedToggle', vis: chk('mappedToggle') },
+      hydro() && { id: 'modelled', label: 'Modelled watercourses', icon: 'water', focus: 'channelToggle', vis: chk('channelToggle') },
+      hydro() && { id: 'wet', label: 'Wet areas', icon: 'wet', focus: 'wetToggle', vis: chk('wetToggle'), meta: () => 'evidence index' },
+      hydro() && { id: 'boundary', label: 'Potential wetland boundary', icon: 'dash', focus: 'boundaryToggle', vis: chk('boundaryToggle') },
+      { id: 'flood', label: 'Flood water', icon: 'flood', focus: 'floodToggle', vis: chk('floodToggle'), meta: () => ($s('floodToggle')?.checked ? 'level ' + txt('floodValue') : '') }] },
+    { id: 'gis', label: 'Map layers', icon: 'layers', tab: 'map', none: () => (real() ? 'No GIS layers read for this square yet.' : 'GIS layers need an HRDEM square.'), items: () => [...gisItems(),
+      (LAYERS.bmesh || LAYERS.buildings.length) && { id: 'buildings', label: 'Buildings', icon: 'building', focus: 'buildingToggle', vis: chk('buildingToggle'), meta: () => txt('buildingCount') },
+      { id: 'pins', label: 'Pins', icon: 'pin', focus: 'pinToggle', vis: pinVis, meta: () => { const n = $s('pinList')?.querySelectorAll('.pin-row').length || 0; return n ? n + ' pin' + (n === 1 ? '' : 's') : 'none dropped'; } }] },
+    { id: 'models', label: 'Models', icon: 'cube', tab: 'models', items: () => [
+      { id: 'rocks', label: 'Rocks and boulders', icon: 'rock', focus: 'rockSlider', meta: () => txt('rockValue') },
+      { id: 'placed', label: 'Placed models', icon: 'cube', focus: 'modelItem', meta: () => (S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed') },
+      ...importedItems(),
+      { id: 'library', label: 'Plant library', icon: 'fern', focus: 'libraryList', meta: () => { const n = $s('libraryList')?.querySelectorAll('.library-row').length || 0; return n ? n + ' scanned plant' + (n === 1 ? '' : 's') : ''; } },
+      $s('wackyToggle') && { id: 'wacky', label: 'Wacky objects', icon: 'egg', focus: 'wackyToggle', vis: chk('wackyToggle') }] },
+    { id: 'sky', label: 'Sky and light', icon: 'sun', tab: 'sky', items: () => [
+      { id: 'skymodel', label: 'Sky', icon: 'sky', focus: 'skySelect', meta: () => selText('skySelect') + ' · ' + txt('sunValue') },
+      { id: 'shadows', label: 'Sun shadows', icon: 'sun', focus: 'shadowToggle', vis: chk('shadowToggle') },
+      { id: 'haze', label: 'Atmospheric haze', icon: 'haze', focus: 'hazeToggle', vis: chk('hazeToggle'), meta: () => txt('fogValue') + ' view' }] },
+    { id: 'cam', label: 'Camera and navigation', icon: 'person', tab: 'move', items: () => [
+      { id: 'figure', label: 'Walking figure', icon: 'person', focus: 'avatarToggle', vis: chk('avatarToggle'), meta: () => selText('avatarFigure') },
+      { id: 'vehicle', label: 'Vehicle', icon: 'truck', focus: 'driveVehicle', meta: () => selText('driveVehicle') },
+      { id: 'tour', label: 'Flight path', icon: 'path', focus: 'tourAdd', meta: () => (S.tour.pts.length ? S.tour.pts.length + ' point' + (S.tour.pts.length === 1 ? '' : 's') : 'no points') }] },
+  ];
+  const lHead = make('div', 'stu-dock-head', '<h3>Contents</h3><span class="stu-sp"></span>'), lClose = make('button', 'stu-ic', svg('panelL', 16)); lClose.type = 'button'; lClose.title = 'Close Contents'; lClose.setAttribute('aria-label', 'Close Contents'); lHead.append(lClose);
+  const lSearch = make('label', 'stu-search', svg('search', 14) + '<input type="search" placeholder="Search the scene…" aria-label="Search the scene contents" />'), tocEl = make('div', 'stu-toc'); tocEl.setAttribute('role', 'tree'); tocEl.setAttribute('aria-label', 'Scene contents');
+  const lFoot = make('div', 'stu-toc-foot'), addBtn = make('button', 'stu-btn', svg('plus', 14) + '<span>Add data</span>' + svg('chev', 12)); addBtn.type = 'button'; addBtn.setAttribute('aria-haspopup', 'menu'); const lNote = make('small'); lFoot.append(addBtn, lNote);
+  left.append(lHead, lSearch, tocEl, lFoot);
+  addBtn.addEventListener('click', () => openMenu(addBtn, [
+    { label: 'Terrain from the map…', icon: 'map', act: () => press('mapLoadButton') }, { label: 'Elevation file…', icon: 'upload', act: () => press('importButton') }, '-',
+    { label: 'GIS layers for this square', icon: 'layers', disabled: !S.georef, act: () => { select('gis'); press('gisLoad'); } }, { label: 'LiDAR point cloud', icon: 'points', disabled: !S.georef || S.projectMode === 'blank', act: () => { select('veg', 'cloudButton'); press('cloudButton'); } }, '-',
+    { label: '3D model (.glb)…', icon: 'upload', act: () => press('glbButton') }, { label: 'A pin, by clicking the ground', icon: 'pin', act: () => { if (tool() !== 'pin') setTool('pin'); afterTool(); } }]));
+  let tocSig = '', tocIndex = new Map();
+  function tocModel() {
+    const q = lSearch.querySelector('input').value.trim().toLowerCase(), out = [];
+    for (const G of TOC) {
+      const items = G.items().filter(Boolean).map((it) => ({ ...it, tab: it.tab || G.tab, m: it.meta ? it.meta() || '' : '', v: it.vis ? it.vis.get() : null })), hit = (s) => !q || s.toLowerCase().includes(q), gHit = hit(G.label);
+      const shown = items.filter((it) => gHit || hit(it.label)); if (q && !shown.length && !gHit) continue;
+      let gv = G.vis ? G.vis.get() : null, mixed = false; if (G.group) { const vs = items.filter((i) => i.v != null).map((i) => i.v); gv = vs.length ? vs.some(Boolean) : null; mixed = vs.some(Boolean) && !vs.every(Boolean); }
+      out.push({ G, items: shown, all: items, gv, mixed, none: !items.length && G.none ? G.none() : '' });
+    }
+    return out;
+  }
+  function tocRender(force) {
+    const model = tocModel(), sig = JSON.stringify(model.map((g) => [g.G.id, g.gv, g.mixed, !!P.shut[g.G.id], g.none, g.items.map((i) => [i.id, i.label, i.m, i.v])])) + '|' + selected;
+    if (!force && sig === tocSig) return; tocSig = sig; tocIndex = new Map(); const keep = tocEl.scrollTop, focus = document.activeElement?.dataset?.toc;
+    tocEl.textContent = '';
+    const eye = (v, mixed, what, set) => { const b = make('button', 'stu-eye' + (mixed ? ' mixed' : ''), svg(v ? 'eye' : 'eyeOff', 16)); b.type = 'button'; b.setAttribute('aria-pressed', v ? 'true' : 'false'); b.title = (v ? 'Hide ' : 'Show ') + what; b.setAttribute('aria-label', b.title); b.dataset.toc = 'eye:' + what;
+      b.addEventListener('click', (e) => { e.stopPropagation(); set(!v); tocRender(); ribbonSync(); }); return b; };
+    for (const g of model) {
+      const G = g.G, box = make('div', 'stu-tg' + (P.shut[G.id] && !lSearch.querySelector('input').value ? ' shut' : '')), head = make('div', 'stu-row head' + (selected === G.id ? ' sel' : '') + (g.gv === false ? ' off' : ''));
+      head.setAttribute('role', 'treeitem'); head.setAttribute('aria-expanded', !P.shut[G.id]); head.setAttribute('aria-selected', selected === G.id); head.tabIndex = 0; head.dataset.toc = G.id;
+      const caret = make('button', 'stu-caret', svg('chev', 14)); caret.type = 'button'; caret.tabIndex = -1; caret.setAttribute('aria-label', (P.shut[G.id] ? 'Expand ' : 'Collapse ') + G.label); caret.addEventListener('click', (e) => { e.stopPropagation(); P.shut[G.id] = !P.shut[G.id]; save(); tocRender(); });
+      const lab = make('span', 'stu-rl', '<b></b>'); lab.firstChild.textContent = G.label; head.append(caret, make('span', 'stu-ri', svg(G.icon, 16)), lab, make('span'));
+      head.append(g.gv == null ? make('span') : eye(g.gv, g.mixed, G.visTitle || 'everything in ' + G.label, (on) => (G.group ? g.all.forEach((i) => i.vis && i.vis.set(on)) : G.vis.set(on))));
+      tocIndex.set(G.id, { tab: G.tab, title: G.label }); head.addEventListener('click', () => select(G.id)); box.append(head);
+      const kids = make('div', 'stu-kids'); kids.setAttribute('role', 'group');
+      for (const it of g.items) {
+        const row = make('div', 'stu-row child' + (selected === it.id ? ' sel' : '') + (it.v === false ? ' off' : '')); row.setAttribute('role', 'treeitem'); row.setAttribute('aria-selected', selected === it.id); row.tabIndex = 0; row.dataset.toc = it.id;
+        const ic = make('span', 'stu-ri'); if (it.swatch) { const i = make('i'); i.style.background = it.swatch; ic.append(i); } else ic.innerHTML = svg(it.icon || 'layers', 15);
+        const l = make('span', 'stu-rl', '<b></b>'); l.firstChild.textContent = it.label; if (it.m) { const s = make('small'); s.textContent = it.m; l.append(s); }
+        row.append(make('span'), ic, l, make('span'), it.v == null ? make('span') : eye(it.v, false, it.label, it.vis.set));
+        tocIndex.set(it.id, { tab: it.tab, focus: it.focus, title: it.label, pick: it.pick }); row.addEventListener('click', () => select(it.id)); kids.append(row);
+      }
+      if (g.none) { const n = make('div', 'stu-none'); n.textContent = g.none; kids.append(n); }
+      box.append(kids); tocEl.append(box);
+    }
+    if (!model.length) { const n = make('div', 'stu-none'); n.style.paddingLeft = '10px'; n.textContent = 'Nothing in the scene matches.'; tocEl.append(n); }
+    tocEl.scrollTop = keep; if (focus) tocEl.querySelector('[data-toc="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
+    lNote.textContent = txt('mapSize').toLowerCase();
+  }
+  // Selecting names what the editor shows. It never changes what is drawn: that is the eye's job.
+  function select(id, focus) {
+    const e = tocIndex.get(id) || (tocRender(true), tocIndex.get(id)); if (!e) return; selected = id; selTitle = e.title; if (e.pick) e.pick();
+    showSection(e.tab, focus || e.focus); tocRender(); if (layout === 'hybrid') setSheet(null); reveal('right');
+  }
+  tocEl.addEventListener('keydown', (e) => {
+    const row = e.target.closest?.('.stu-row'); if (!row || e.target !== row) return; const rows = [...tocEl.querySelectorAll('.stu-tg:not(.shut) .stu-row, .stu-tg.shut .stu-row.head')], i = rows.indexOf(row), id = row.dataset.toc, head = row.classList.contains('head');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); rows[i + (e.key === 'ArrowDown' ? 1 : -1)]?.focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id); }
+    else if (head && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); P.shut[id] = e.key === 'ArrowLeft'; save(); tocRender(); }
+  });
+  lSearch.querySelector('input').addEventListener('input', () => tocRender());
+  lClose.addEventListener('click', () => (layout === 'desktop' ? toggleDock('left', false) : setSheet(null)));
+
+  /* ---------------------------------------------------------------- the asset browser (bottom) */
+  const aHead = make('div', 'stu-dock-head', '<h3>Asset browser</h3>'), chips = make('div', 'stu-chips'); chips.setAttribute('role', 'tablist'); chips.setAttribute('aria-label', 'Asset categories');
+  const aSearch = make('label', 'stu-search', svg('search', 14) + '<input type="search" placeholder="Search assets…" aria-label="Search the assets shown" />'), aClose = make('button', 'stu-ic', svg('chev', 16)); aClose.type = 'button'; aClose.title = 'Close the asset browser'; aClose.setAttribute('aria-label', 'Close the asset browser');
+  const grabB = make('button', 'stu-grab'); grabB.type = 'button'; grabB.setAttribute('aria-label', 'Close the asset browser');
+  const assets = make('div', 'stu-assets'), biomeGrid = make('div', 'bd-strip'), aNote = make('div', 'stu-assets-note'), strip = $s('bdStrip'), groupSel = $s('bdGroup'); biomeGrid.setAttribute('role', 'listbox'); biomeGrid.setAttribute('aria-label', 'Biomes');
+  aHead.append(chips, aSearch, aClose); assets.append(biomeGrid, strip || make('span'), aNote); bottom.append(grabB, aHead, assets);
+  let aMode = 'models', chipSig = '', lastTool = null;
+  const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
+  if (window.PaintBiomes) {
+    let g = null;
+    const add = (id, B) => { const b = make('button', 'bd-item'); b.type = 'button'; b.dataset.biome = id; b.setAttribute('role', 'option'); b.title = B ? B.label + ': ' + B.note : 'Removes paint: the land goes back to what the layers and the site say'; const sw2 = make('i', B ? '' : 'erase'); if (B) sw2.style.background = rgb(B.color); const t = make('span'); t.textContent = B ? B.label : 'Eraser'; b.append(sw2, t);
+      b.addEventListener('click', () => { const s = $s('bpBiome'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); if (tool() !== 'paint') setTool('paint'); afterTool(); assetSync(); }); biomeGrid.append(b); };
+    for (const [id, B] of Object.entries(PaintBiomes.BIOMES)) { if (B.group !== g) { g = B.group; const h = make('div', 'stu-biome-head'); h.textContent = g || 'Other'; biomeGrid.append(h); } add(id, B); }
+    const eraser = [...($s('bpBiome')?.options || [])].find((o) => !PaintBiomes.BIOMES[o.value]); if (eraser) add(eraser.value, null);
+  }
+  function setAssetMode(m) { aMode = m; assetSync(); }
+  function assetSync() {
+    const opts = [...(groupSel?.options || [])], sig = opts.map((o) => o.value + o.textContent).join('|');
+    if (sig !== chipSig) { chipSig = sig; chips.textContent = '';
+      const chip = (id, label, title, act) => { const b = make('button', 'stu-chip'); b.type = 'button'; b.dataset.chip = id; b.setAttribute('role', 'tab'); b.textContent = label; b.title = title; b.addEventListener('click', act); chips.append(b); };
+      if (window.PaintBiomes) chip('biomes', 'Biomes', 'Vegetation types to paint onto the land', () => setAssetMode('biomes'));
+      for (const o of opts) chip('g:' + o.value, o.textContent.replace(/\s*\(\d+\)$/, ''), o.textContent, () => { if (tool() === 'paint') setTool('paint'); groupSel.value = o.value; groupSel.dispatchEvent(new Event('change', { bubbles: true })); setAssetMode('models'); }); }
+    const t = tool(); if (t !== lastTool) { if (t === 'paint') aMode = 'biomes'; else if ((t === 'place' || t === 'scatter') && aMode === 'biomes') aMode = 'models'; lastTool = t; }
+    const biomes = aMode === 'biomes' && !!window.PaintBiomes; biomeGrid.hidden = !biomes; if (strip) strip.hidden = biomes;
+    for (const c of chips.children) { const on = biomes ? c.dataset.chip === 'biomes' : c.dataset.chip === 'g:' + groupSel?.value; c.classList.toggle('on', on); c.setAttribute('aria-selected', on); }
+    const q = aSearch.querySelector('input').value.trim().toLowerCase(); let n = 0, total = 0;
+    for (const b of (biomes ? biomeGrid : strip)?.querySelectorAll('.bd-item') || []) { const hit = !q || (b.title || b.textContent).toLowerCase().includes(q); b.classList.toggle('gone', !hit); total++; if (hit) n++;
+      if (biomes) { const on = typeof PAINT !== 'undefined' && PAINT.biome === b.dataset.biome; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); } }
+    for (const h of biomeGrid.querySelectorAll('.stu-biome-head')) h.hidden = !!q;
+    aNote.textContent = total && !n ? 'Nothing here matches “' + q + '”. The search looks through the category shown.' : !total && !biomes ? 'The models are still arriving…' : '';
+  }
+  aSearch.querySelector('input').addEventListener('input', assetSync);
+  if (strip) { new MutationObserver(assetSync).observe(strip, { childList: true }); strip.addEventListener('click', () => setTimeout(() => { afterTool(); assetSync(); }, 0)); }
+  aClose.addEventListener('click', () => (layout === 'mobile' ? setSheet(null) : toggleDock('bottom', false)));
+  // The build toolbar's own box is not drawn, but its logic runs on: it must believe it is out, in every project mode.
+  if (typeof window.builderShow === 'function') { const show = window.builderShow; window.builderShow = () => show(true); show(true); }
+
+  /* ---------------------------------------------------------------- docks: open, closed, resized */
+  let layout = 'desktop';
+  const LIMIT = { left: [200, 440], right: [260, 500], bottom: [110, 460] }, MIN_VIEW = [380, 200];
+  const isOpen = (d) => (layout === 'mobile' ? document.body.dataset.sheet === { left: 'contents', right: 'editor', bottom: 'assets' }[d] : layout === 'hybrid' && d === 'left' ? document.body.dataset.sheet === 'contents' : P[d].open);
+  function applyDocks() {
+    const W = main.clientWidth || innerWidth, H = main.clientHeight || innerHeight, hy = layout === 'hybrid';
+    let lw = clamp(P.left.w, ...LIMIT.left), rw = clamp(P.right.w, LIMIT.right[0], hy ? 320 : LIMIT.right[1]), bh = clamp(P.bottom.h, ...LIMIT.bottom);
+    const lOn = P.left.open && !hy, rOn = P.right.open, room = W - MIN_VIEW[0];
+    // a window smaller than the one the sizes were set in: the docks give way, the viewport keeps its minimum (what is stored is not changed)
+    if ((lOn ? lw : 0) + (rOn ? rw : 0) > room) { const over = (lOn ? lw : 0) + (rOn ? rw : 0) - room; if (lOn) lw = Math.max(LIMIT.left[0], lw - over * (rOn ? 0.5 : 1)); if (rOn) rw = Math.max(LIMIT.right[0], room - (lOn ? lw : 0)); }
+    bh = Math.min(bh, Math.max(LIMIT.bottom[0], H - MIN_VIEW[1]));
+    app.style.setProperty('--stu-lw', lw + 'px'); app.style.setProperty('--stu-rw', rw + 'px'); app.style.setProperty('--stu-bh', bh + 'px');
+    app.dataset.left = P.left.open ? 'open' : 'closed'; app.dataset.right = P.right.open ? 'open' : 'closed'; app.dataset.bottom = P.bottom.open ? 'open' : 'closed';
+    for (const [s, v, lim] of [[splitL, lw, LIMIT.left], [splitR, rw, LIMIT.right], [splitB, bh, LIMIT.bottom]]) { s.setAttribute('aria-valuenow', Math.round(v)); s.setAttribute('aria-valuemin', lim[0]); s.setAttribute('aria-valuemax', lim[1]); }
+  }
+  function toggleDock(d, on) {
+    if (layout === 'mobile' || (layout === 'hybrid' && d === 'left')) { const name = { left: 'contents', right: 'editor', bottom: 'assets' }[d]; setSheet(on === false || (on == null && document.body.dataset.sheet === name) ? null : name); return; }
+    P[d].open = on == null ? !P[d].open : !!on; save(); applyDocks(); ribbonSync();
+  }
+  // Bring a panel into view (toggle = true also puts it away again if it is already there).
+  function reveal(d, toggle) { if (toggle) return toggleDock(d); if (!isOpen(d)) toggleDock(d, true); }
+  edgeL.addEventListener('click', () => toggleDock('left', true)); edgeR.addEventListener('click', () => toggleDock('right', true)); edgeB.addEventListener('click', () => toggleDock('bottom', true));
+  function drag(sp, d, axis, sign) {
+    const key = axis === 'x' ? 'w' : 'h', def = DEFAULTS()[d][key];
+    sp.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add('drag'); document.body.classList.add('stu-resizing'); document.body.classList.toggle('h', axis === 'y');
+      const from = axis === 'x' ? e.clientX : e.clientY, was = parseFloat(getComputedStyle(app).getPropertyValue(axis === 'x' ? (d === 'left' ? '--stu-lw' : '--stu-rw') : '--stu-bh')) || P[d][key];
+      const move = (ev) => { P[d][key] = clamp(was + sign * ((axis === 'x' ? ev.clientX : ev.clientY) - from), ...LIMIT[d]); applyDocks(); };
+      const up = () => { sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.classList.remove('drag'); document.body.classList.remove('stu-resizing', 'h'); P[d][key] = parseFloat(getComputedStyle(app).getPropertyValue(axis === 'x' ? (d === 'left' ? '--stu-lw' : '--stu-rw') : '--stu-bh')) || P[d][key]; save(); };
+      sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up); });
+    sp.addEventListener('dblclick', () => { P[d][key] = def; save(); applyDocks(); });
+    sp.addEventListener('keydown', (e) => { const k = e.key, step = (axis === 'x' ? (k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0) : (k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0)) * 16; if (!step) return; e.preventDefault(); P[d][key] = clamp(P[d][key] + sign * step, ...LIMIT[d]); save(); applyDocks(); });
+  }
+  drag(splitL, 'left', 'x', 1); drag(splitR, 'right', 'x', -1); drag(splitB, 'bottom', 'y', -1);
+  function resetWorkspace() { P = DEFAULTS(); save(); setSheet(null); right.classList.remove('full'); foldRibbon(false); setTab('home'); setMini(true); applyDocks(); tocRender(true); showToast('Workspace reset'); }
+
+  /* ---------------------------------------------------------------- the plan view folds */
+  const mini = app.querySelector('.minimap-wrap'), miniBtn = make('button', 'stu-mini-btn', svg('chev', 13)); miniBtn.type = 'button';
+  function setMini(on) { P.mini = !!on; mini?.classList.toggle('shut', !P.mini); miniBtn.title = P.mini ? 'Fold the plan view' : 'Open the plan view'; miniBtn.setAttribute('aria-label', miniBtn.title); miniBtn.setAttribute('aria-expanded', P.mini); save(); }
+  if (mini) { mini.querySelector('.minimap-top')?.append(miniBtn); miniBtn.addEventListener('click', (e) => { e.stopPropagation(); setMini(!P.mini); }); }
+
+  // Field telemetry is one strip on the viewport; its captions are shortened to fit it (the values are the engine's own nodes).
+  { const names = { elevValue: 'Elevation', bearingValue: 'Bearing', posX: 'East', posZ: 'North', treeCount: 'Trees', fpsValue: 'FPS' };
+    for (const id in names) { const cap = $s(id)?.closest('.instrument-secondary, .two-columns > div, .instrument-primary > div')?.querySelector('small'); if (cap) cap.textContent = names[id]; } }
+  /* ---------------------------------------------------------------- status bar */
+  const status = make('div', 'stu-status'); for (const n of [content.querySelector('.panel-bottom .status-pip'), $s('engineStatus')]) if (n) status.append(n);
+  footer.prepend(status); const fr = footer.querySelector('.footer-right'); for (const n of [$s('versionTag'), ...content.querySelectorAll('.panel-bottom .render-tag')]) if (n && fr) fr.append(n);
+  footer.querySelector('.footer-left')?.before(make('span', 'footer-divider'));
+
+  /* ---------------------------------------------------------------- mobile: sheets, the context strip, the panel bar */
+  function setSheet(name) {
+    const was = document.body.dataset.sheet || ''; if ((name || '') === was) return; closeMenu();
+    if (name) document.body.dataset.sheet = name; else delete document.body.dataset.sheet;
+    if (name !== 'editor') right.classList.remove('full');
+    for (const b of mbar.children) { const on = b.dataset.sheet === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (name === 'contents') tocRender(true); if (name === 'assets') assetSync(); ribbonSync();
+    if (!name && document.activeElement && (left.contains(document.activeElement) || right.contains(document.activeElement) || bottom.contains(document.activeElement) || ribbon.contains(document.activeElement))) document.activeElement.blur(); // let the keyboard go with the sheet
+  }
+  for (const [name, label, icon] of [['contents', 'Contents', 'layers'], ['tools', 'Tools', 'tools'], ['editor', 'Editor', 'sliders'], ['assets', 'Assets', 'cube']]) {
+    const b = make('button', '', svg(icon, 20) + '<span></span>'); b.type = 'button'; b.dataset.sheet = name; b.lastChild.textContent = label; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => setSheet(document.body.dataset.sheet === name ? null : name)); mbar.append(b);
+  }
+  scrim.addEventListener('click', () => setSheet(null));
+  // A sheet's handle: tap or pull down to close; the editor's also stands tall (tap, or pull up).
+  function handle(grab, el, tall) {
+    let from = null;
+    grab.addEventListener('pointerdown', (e) => { from = e.clientY; grab.setPointerCapture(e.pointerId); e.preventDefault(); });
+    grab.addEventListener('pointermove', (e) => { if (from == null) return; const dy = e.clientY - from; el.style.transition = 'none'; el.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; });
+    const end = (e) => { if (from == null) return; const dy = e.clientY - from; from = null; el.style.transition = ''; el.style.transform = '';
+      if (dy > 70) { if (tall && el.classList.contains('full')) el.classList.remove('full'); else setSheet(null); } else if (tall && (dy < -40 || Math.abs(dy) < 6)) el.classList.toggle('full', dy < -40 ? true : !el.classList.contains('full')); else if (!tall && Math.abs(dy) < 6) setSheet(null); };
+    grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+  }
+  handle(grabR, right, true); handle(grabB, bottom, false); handle(grabT, ribbon, false);
+  // The strip: how you are moving, what is in hand (and of what), undo, and putting the tool away.
+  const MODES = ['walk', 'fly', 'orbit'];
+  const modeChip = make('button', 'stu-ctx-chip'), toolChip = make('button', 'stu-ctx-chip tool'), undoChip = make('button', 'stu-ic', svg('reset', 18)), dropChip = make('button', 'stu-ic', svg('close', 18));
+  for (const b of [modeChip, toolChip, undoChip, dropChip]) b.type = 'button';
+  modeChip.title = 'How you move: tap for the next'; undoChip.title = 'Undo'; undoChip.setAttribute('aria-label', 'Undo'); dropChip.title = 'Put the tool away'; dropChip.setAttribute('aria-label', 'Put the tool away');
+  ctx.append(modeChip, toolChip, undoChip, dropChip);
+  modeChip.addEventListener('click', () => { setMode(MODES[(MODES.indexOf(S.mode) + 1) % MODES.length]); ctxSync(); });
+  toolChip.addEventListener('click', () => { if (tool()) { setPane('tool'); setSheet('editor'); } else setSheet('tools'); });
+  undoChip.addEventListener('click', () => { press('bdUndo'); ctxSync(); });
+  dropChip.addEventListener('click', () => { dropTool(); afterTool(); });
+  function assetName() { const t = tool(); if (t === 'paint') return selText('bpBiome'); if (t === 'place' || t === 'scatter') return txt('bdName'); return ''; }
+  function ctxSync() {
+    if (layout !== 'mobile') return; const t = tool(), sig = S.mode + '|' + t + '|' + assetName() + '|' + ($s('bdUndo')?.disabled ? 1 : 0); if (ctx.dataset.sig === sig) return; ctx.dataset.sig = sig;
+    const m = tbBtn(S.mode); modeChip.innerHTML = (m?.querySelector('svg')?.outerHTML || svg('person', 18)) + '<span></span>'; modeChip.lastChild.textContent = LABEL[S.mode] || S.mode; modeChip.setAttribute('aria-label', 'Moving by ' + (LABEL[S.mode] || S.mode) + '. Tap for the next');
+    toolChip.classList.toggle('on', !!t); toolChip.innerHTML = svg(t ? TOOLS[t][1] : 'tools', 18) + '<span></span><small></small>'; toolChip.children[1].textContent = t ? TOOLS[t][0] : 'Choose a tool'; toolChip.children[2].textContent = assetName(); toolChip.setAttribute('aria-label', t ? TOOLS[t][0] + (assetName() ? ', ' + assetName() : '') + '. Open its options' : 'Choose a tool');
+    undoChip.hidden = !(t === 'paint' || t === 'place' || t === 'scatter'); undoChip.disabled = !!$s('bdUndo')?.disabled; dropChip.hidden = !t;
+  }
+
+  /* ---------------------------------------------------------------- following the tool in hand */
+  let toolWas = null;
+  function afterTool() {
+    const t = tool(); right.dataset.tool = t === 'paint' ? 'biome' : t || '';
+    if (t !== toolWas) {
+      const hadOptions = toolWas === 'paint' || toolWas === 'scatter' || toolWas === 'place'; toolWas = t;
+      if (t === 'paint' || t === 'scatter' || t === 'place') { setPane('tool'); if (layout !== 'mobile') reveal('right'); }   // a tool with options: show them
+      else if (pane === 'tool' && hadOptions) setPane('props');
+      paneTool.innerHTML = 'Tool' + (t ? '<i></i>' : '');
+    }
+    if (toolName.dataset.t !== String(t)) { toolName.dataset.t = String(t);   // only on a change: the button must not be replaced under a press
+      toolName.innerHTML = svg(t ? TOOLS[t][1] : 'tools', 18) + '<span></span>'; toolName.lastChild.textContent = t ? TOOLS[t][0] : 'No tool in hand';
+      if (t) { const b = make('button', 'stu-btn'); b.type = 'button'; b.textContent = 'Put away'; b.addEventListener('click', () => { dropTool(); afterTool(); }); toolName.append(b); } }
+    toolNote.textContent = t === 'identify' ? 'Click the ground to read what is there: coordinates, elevation, canopy height and what each loaded layer says.' : t === 'pin' ? 'Click the ground to drop a pin. The pins are listed under Map layers ▸ Pins, where they can be renamed and exported.' : t === 'paint' ? 'Choose the biome here or in the asset browser.' : t === 'place' || t === 'scatter' ? 'Choose the model in the asset browser.' : '';
+    toolNote.hidden = !toolNote.textContent; editorHead(); assetSync(); ctxSync();
+  }
+  window.addEventListener('ozone-brush', () => setTimeout(afterTool, 0)); window.addEventListener('ozone-placed', () => { tocRender(); ctxSync(); }); window.addEventListener('ozone-mode', () => setTimeout(() => { tocRender(true); ribbonSync(); }, 0));
+
+  /* ---------------------------------------------------------------- which arrangement, from the room there is */
+  function arrange() {
+    const w = app.clientWidth || innerWidth, h = app.clientHeight || innerHeight, next = w < 760 || h < 500 ? 'mobile' : w < 1180 ? 'hybrid' : 'desktop';
+    document.body.dataset.orient = w > h ? 'land' : 'port';
+    if (next !== layout || !document.body.dataset.layout) {
+      const sheet = document.body.dataset.sheet; layout = next; document.body.dataset.layout = next;
+      if (next === 'desktop' || (next === 'hybrid' && sheet !== 'contents')) setSheet(null);   // a sheet has no meaning at a desk; the panels themselves stay as they were
+      ribbon.classList.toggle('collapsed', next !== 'mobile' && P.ribbon.collapsed); ctx.dataset.sig = ''; tocRender(true);
+    }
+    applyDocks(); ctxSync();
+  }
+  new ResizeObserver(arrange).observe(app);
+  // Where the viewport is, for what is laid over the whole app but belongs to it (the Plant Studio).
+  new ResizeObserver(() => { const r = view.getBoundingClientRect(), a = app.getBoundingClientRect(); for (const [k, v] of [['vx', r.left - a.left], ['vy', r.top - a.top], ['vw', r.width], ['vh', r.height]]) app.style.setProperty('--stu-' + k, Math.round(v) + 'px'); }).observe(view);
+  // The on-screen keyboard: the sheets keep inside what is left of the screen.
+  if (window.visualViewport) { const vv = () => app.style.setProperty('--stu-vvh', Math.round(visualViewport.height) + 'px'); visualViewport.addEventListener('resize', vv); vv(); }
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (menu) { closeMenu(); e.stopPropagation(); } else if (document.body.dataset.sheet) setSheet(null); });
+  // A press that starts on a panel, a sheet or the ribbon is the panel's: it never reaches the ground beneath.
+  for (const n of [left, right, bottom, ribbon, ctx, mbar, scrim, topbar]) for (const ev of ['pointerdown', 'touchstart', 'wheel']) n.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+
+  /* ---------------------------------------------------------------- start */
+  foldRibbon(P.ribbon.collapsed); setTab(TABS.some((t) => t.id === P.ribbon.tab) ? P.ribbon.tab : 'home'); setMini(P.mini); setPane('props'); arrange(); tocRender(true); afterTool();
+  setInterval(() => { ribbonSync(); tocRender(); afterTool(); }, 450);
+  window.OzoneStudio = { layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace };
+})();

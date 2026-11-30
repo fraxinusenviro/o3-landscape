@@ -1,0 +1,342 @@
+/* OZONE — the Studio workspace (studio.js builds it; this file draws it).
+ *
+ * One shell, three arrangements, chosen by studio.js from the space the app actually has (body[data-layout]):
+ *   desktop  header · tabbed ribbon · Contents | viewport over the asset browser | editor · status bar
+ *   hybrid   the same, with Contents as a drawer over the viewport
+ *   mobile   the viewport first: a compact header, a context strip and a tool bar; Contents is a drawer and the
+ *            tools, the editor and the assets are sheets, one at a time
+ * Every panel is the SAME node in all three; only its box changes, so nothing is lost when the window is resized or a phone is
+ * turned. The docks are real columns and rows beside the viewport, never overlays, so the canvas is exactly the ground you see.
+ * Colours follow GPS2026felt's Studio: charcoal-forest surfaces, hairline rules, lime kept for what is live or selected. */
+:root{--stu-0:#091412;--stu-1:#0d1a18;--stu-2:#12221f;--stu-3:#19302b;--stu-line:rgba(210,232,226,.12);--stu-line2:rgba(210,232,226,.2);--stu-ink:#e6efe9;--stu-mute:#93a8a0;--stu-lime:#c9ee9d;--stu-on:#14271e;
+  --stu-head:44px;--stu-status:24px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+#app.stu{pointer-events:auto;display:flex;flex-direction:column;background:var(--stu-0);color:var(--stu-ink);font-size:12px;padding:var(--sat) var(--sar) 0 var(--sal)}
+#app.stu [hidden]{display:none!important}
+#app.stu button{font-family:inherit}
+#app.stu button:focus-visible,#app.stu input:focus-visible,#app.stu select:focus-visible,#app.stu [tabindex]:focus-visible{outline:2px solid var(--stu-lime);outline-offset:1px}
+/* what the shell replaces: the floating button bar, the floating side panel and the floating build toolbar stay in the page
+   (their buttons are the ones the ribbon presses) but are not drawn */
+#app.stu>.tool-bar,#app.stu>.side-panel,#app.stu>.expand-control,#app.stu>.build-dock{display:none!important}
+
+/* ---------------------------------------------------------------- header */
+#app.stu .topbar{position:static;flex:0 0 var(--stu-head);height:var(--stu-head);padding:0 10px 0 12px;gap:14px;background:var(--stu-1);border-bottom:1px solid var(--stu-line)}
+#app.stu .brand{min-width:0;gap:9px;flex:0 0 auto}
+#app.stu .oz-brand-logo{width:28px;height:28px;box-shadow:none}
+#app.stu .oz-brand-word{width:76px}
+#app.stu .brand-copy small{font-size:6.5px;letter-spacing:1.9px;margin-top:3px;color:var(--stu-mute);white-space:nowrap}
+#app.stu .location{display:flex;gap:9px;min-width:0;flex:0 1 auto;padding-left:14px;border-left:1px solid var(--stu-line);height:26px}
+#app.stu .location>div{display:flex;align-items:baseline;gap:9px;min-width:0}
+#app.stu .location b{font-size:13px;font-weight:600;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+#app.stu .location small{font-size:10px;letter-spacing:.6px;margin:0;color:var(--stu-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app.stu .location .signal{width:7px;height:7px;flex:0 0 auto}
+#app.stu .top-actions{gap:6px;flex:0 0 auto}
+#app.stu .data-badge{height:26px;padding:0 10px;font-size:9px;border-radius:13px;background:transparent;white-space:nowrap}
+#app.stu .icon-button,.stu-ic{width:30px;height:30px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--stu-mute);display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:15px;flex:0 0 auto}
+#app.stu .icon-button:hover,.stu-ic:hover{color:var(--stu-ink);background:#ffffff10}
+.stu-ic.on{color:var(--stu-lime)}
+.stu-open{height:30px;padding:0 12px;border:0;border-radius:6px;background:var(--stu-lime);color:var(--stu-on);font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.stu-open:hover{background:#dffab9}
+#app.stu .update-button{height:28px}
+.stu-svg{display:block;flex:0 0 auto}
+
+/* ---------------------------------------------------------------- ribbon */
+.stu-ribbon{flex:0 0 auto;background:var(--stu-1);border-bottom:1px solid var(--stu-line);min-width:0}
+.stu-tabs{display:flex;align-items:stretch;height:30px;padding:0 6px;gap:0;min-width:0}
+.stu-tablist{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none}.stu-tablist::-webkit-scrollbar{display:none}
+.stu-tab{position:relative;border:0;background:transparent;color:var(--stu-mute);font-size:12.5px;font-weight:500;padding:0 14px;white-space:nowrap}
+.stu-tab:hover{color:var(--stu-ink)}
+.stu-tab.on{color:var(--stu-lime);font-weight:600}
+.stu-tab.on::after{content:'';position:absolute;left:10px;right:10px;bottom:0;height:2px;border-radius:2px;background:var(--stu-lime)}
+.stu-tabs-space{flex:1 1 auto}
+.stu-tabs .stu-ic{align-self:center;width:26px;height:26px}
+.stu-rbody{display:flex;align-items:stretch;gap:0;height:74px;padding:5px 8px 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3d524b transparent;border-top:1px solid var(--stu-line)}
+.stu-ribbon.collapsed .stu-rbody{display:none}
+.stu-ribbon.collapsed .stu-fold svg{transform:rotate(180deg)}
+.stu-group{display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:0 0 auto;padding:0 10px;border-right:1px solid var(--stu-line)}
+.stu-group:last-child{border-right:0}
+.stu-group-row{display:flex;gap:2px;align-items:center;flex:1 1 auto}
+.stu-group small{font-size:9.5px;letter-spacing:.3px;color:var(--stu-mute);white-space:nowrap;line-height:1.3}
+.stu-group.compact .stu-group-row{display:grid;grid-template-columns:repeat(2,28px);grid-auto-rows:22px;gap:2px;align-content:center}
+.stu-rb{min-width:50px;height:48px;padding:5px 6px 3px;border:1px solid transparent;border-radius:6px;background:transparent;color:#cfdcd5;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px;font-size:10.5px;line-height:1.1;white-space:nowrap}
+.stu-rb svg{width:20px;height:20px}
+.stu-rb:hover{background:#ffffff0f;color:#fff}
+.stu-rb.on{background:var(--stu-lime);color:var(--stu-on);font-weight:600}
+.stu-rb:disabled{opacity:.35;cursor:default}.stu-rb:disabled:hover{background:transparent;color:#cfdcd5}
+.stu-group.compact .stu-rb{min-width:0;width:28px;height:22px;padding:0;justify-content:center;border-radius:4px}
+.stu-group.compact .stu-rb span{display:none}.stu-group.compact .stu-rb svg{width:16px;height:16px}
+
+/* ---------------------------------------------------------------- the workspace: docks round the viewport */
+.stu-main{position:relative;flex:1 1 0;min-height:0;display:flex;min-width:0}
+.stu-dock{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--stu-1)}
+.stu-left{flex:0 0 var(--stu-lw,272px);border-right:1px solid var(--stu-line)}
+.stu-right{flex:0 0 var(--stu-rw,320px);border-left:1px solid var(--stu-line)}
+.stu-center{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column}
+.stu-bottom{flex:0 0 var(--stu-bh,190px);border-top:1px solid var(--stu-line)}
+.stu-view{position:relative;flex:1 1 0;min-height:0;min-width:0;overflow:hidden;background:#172a35}
+.stu-view>#world{position:absolute;inset:0;width:100%;height:100%}
+.stu-split{flex:0 0 5px;background:transparent;position:relative;z-index:6;touch-action:none}
+.stu-split.v{cursor:col-resize;margin:0 -3px;width:5px}.stu-split.h{cursor:row-resize;margin:-3px 0;height:5px}
+.stu-split::after{content:'';position:absolute;inset:0;background:var(--stu-lime);opacity:0;transition:opacity .12s}
+.stu-split:hover::after,.stu-split.drag::after,.stu-split:focus-visible::after{opacity:.55}
+body.stu-resizing{user-select:none;cursor:col-resize}body.stu-resizing.h{cursor:row-resize}body.stu-resizing .stu-view{pointer-events:none}
+#app.stu[data-left=closed] .stu-left,#app.stu[data-left=closed] .stu-split.l,#app.stu[data-right=closed] .stu-right,#app.stu[data-right=closed] .stu-split.r,#app.stu[data-bottom=closed] .stu-bottom,#app.stu[data-bottom=closed] .stu-split.b{display:none}
+.stu-dock-head{flex:0 0 36px;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid var(--stu-line)}
+.stu-dock-head h3{margin:0;font:600 13px 'DM Sans',system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 0 auto}
+.stu-dock-head .stu-sp{flex:1 1 auto}
+.stu-dock-head .stu-ic{width:26px;height:26px}
+.stu-grab{display:none}
+/* the tabs that bring a closed dock back, on the viewport's own edges */
+.stu-edge{position:absolute;z-index:7;border:1px solid var(--stu-line2);background:rgba(13,26,24,.9);color:var(--stu-ink);font-size:10.5px;display:none;align-items:center;gap:5px;padding:0;backdrop-filter:blur(8px)}
+.stu-edge:hover{border-color:var(--stu-lime);color:var(--stu-lime)}
+.stu-edge.l{left:0;top:10px;width:22px;height:44px;border-left:0;border-radius:0 6px 6px 0;justify-content:center}
+.stu-edge.r{right:0;top:10px;width:22px;height:44px;border-right:0;border-radius:6px 0 0 6px;justify-content:center}
+.stu-edge.b{left:50%;transform:translateX(-50%);bottom:0;height:22px;padding:0 12px;border-bottom:0;border-radius:6px 6px 0 0}
+#app.stu[data-left=closed] .stu-edge.l,#app.stu[data-right=closed] .stu-edge.r,#app.stu[data-bottom=closed] .stu-edge.b{display:flex}
+
+/* ---------------------------------------------------------------- Contents (the scene's table of contents) */
+.stu-search{display:flex;align-items:center;gap:7px;margin:8px 10px;padding:0 9px;height:30px;border:1px solid var(--stu-line2);border-radius:6px;background:var(--stu-0);color:var(--stu-mute)}
+.stu-search:focus-within{border-color:var(--stu-lime)}
+.stu-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--stu-ink);font:inherit;font-size:12px;height:100%}
+.stu-search input::placeholder{color:#6f867d}
+.stu-toc{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3d524b transparent;padding:0 6px 8px}
+.stu-tg{border-top:1px solid var(--stu-line);padding:3px 0}
+.stu-tg:first-child{border-top:0}
+.stu-row{display:grid;grid-template-columns:18px 18px minmax(0,1fr) auto 26px;align-items:center;gap:6px;width:100%;min-height:28px;padding:0 2px 0 4px;border:1px solid transparent;border-radius:5px;background:transparent;color:#d3dfd8;text-align:left;font-size:12px;cursor:pointer}
+.stu-row:hover{background:#ffffff0b}
+.stu-row.sel{background:rgba(201,238,157,.16);border-color:rgba(201,238,157,.45);color:#f1f8ec}
+.stu-row.head{font-weight:600;color:var(--stu-ink)}
+.stu-row.child{padding-left:20px}
+.stu-row.off .stu-rl,.stu-row.off .stu-ri{opacity:.5}
+.stu-caret{width:18px;height:22px;border:0;background:transparent;color:var(--stu-mute);padding:0;display:flex;align-items:center;justify-content:center;border-radius:4px}
+.stu-caret:hover{color:var(--stu-ink)}.stu-caret svg{transition:transform .12s}.stu-tg.shut .stu-caret svg{transform:rotate(-90deg)}
+.stu-tg.shut .stu-kids{display:none}
+.stu-ri{display:flex;align-items:center;justify-content:center;color:#a9c0b6}
+.stu-ri i{width:11px;height:11px;border-radius:2px;display:block;box-shadow:0 0 0 1px #0007}
+.stu-rl{min-width:0;display:flex;flex-direction:column;line-height:1.2;padding:3px 0}
+.stu-rl b{font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-rl small{font-size:10px;color:var(--stu-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-eye{width:26px;height:24px;border:0;border-radius:4px;background:transparent;color:#b9cdc3;padding:0;display:flex;align-items:center;justify-content:center}
+.stu-eye:hover{background:#ffffff14;color:#fff}.stu-eye[aria-pressed=false]{color:#5f766d}.stu-eye.mixed{color:#8fa79b}
+.stu-none{padding:4px 8px 6px 46px;font-size:10.5px;color:var(--stu-mute);line-height:1.4}
+.stu-toc-foot{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--stu-line)}
+.stu-btn{height:28px;padding:0 10px;border:1px solid var(--stu-line2);border-radius:6px;background:transparent;color:var(--stu-ink);font-size:11.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.stu-btn:hover{border-color:var(--stu-lime);color:var(--stu-lime)}
+.stu-toc-foot small{margin-left:auto;font-size:10px;color:var(--stu-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------------------------------------------------------------- the contextual editor */
+.stu-ed-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;color:var(--stu-lime)}
+.stu-ed-title div{min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.stu-ed-title b{font-size:13px;font-weight:600;color:var(--stu-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-ed-title small{font-size:10px;color:var(--stu-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-panes{flex:0 0 auto;display:flex;padding:0 8px;border-bottom:1px solid var(--stu-line)}
+.stu-pane-tab{position:relative;border:0;background:transparent;color:var(--stu-mute);font-size:12px;font-weight:500;height:30px;padding:0 12px}
+.stu-pane-tab:hover{color:var(--stu-ink)}.stu-pane-tab.on{color:var(--stu-lime);font-weight:600}
+.stu-pane-tab.on::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--stu-lime);border-radius:2px}
+.stu-pane-tab i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--stu-lime);margin-left:6px;vertical-align:1px}
+.stu-right .tab-strip{display:none;flex:0 0 auto;padding:4px 6px 0}
+.stu-right .panel-content{flex:1 1 0;min-height:0}
+.stu-right .control-section{padding:12px 14px 16px}
+.stu-right .panel-bottom{display:none}
+.stu-right[data-pane=tool] .panel-content,.stu-right[data-pane=props] .stu-tool{display:none}
+.stu-tool{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3d524b transparent;padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px}
+.stu-tool-name{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.stu-tool-name .stu-btn{margin-left:auto;height:24px;font-size:10.5px;font-weight:500}
+.stu-tool .bb-hint{display:block;max-width:none;flex:0 0 auto;font-size:11px;line-height:1.45}
+.stu-tool .bd-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;border:0;padding:0;order:0;flex:0 0 auto;align-items:end}
+.stu-tool .bb-f{grid-template-columns:minmax(0,1fr) auto;min-width:0}
+.stu-tool .bb-f .range{width:100%}
+.stu-tool .bb-biome,.stu-tool .bb-acts,.stu-tool .bb-stats,.stu-tool .bb-checks,.stu-tool .bb-age{grid-column:1/-1}
+.stu-tool .bb-f select{max-width:none;width:100%;min-width:0}.stu-tool .bb-pick{min-width:0}
+.stu-tool .bb-checks{flex-direction:row;flex-wrap:wrap;gap:6px 16px}
+.stu-tool .bb-acts{flex-wrap:wrap}.stu-tool .bb-acts .hstyle-button{flex:1 1 auto}
+.stu-tool .bb-stats{max-width:none}
+.stu-tool .bb-row{flex-wrap:wrap}
+.stu-tool .bd-preview{border:0;border-top:1px solid var(--stu-line);padding:12px 0 0;gap:12px;align-items:flex-start;flex:0 0 auto}
+.stu-tool .bd-props{width:auto;flex:1 1 0;min-width:0}
+.stu-right[data-tool=biome] .bd-preview{display:none}
+.stu-flash{animation:stu-flash 1.3s ease-out}
+@keyframes stu-flash{0%,45%{background:rgba(201,238,157,.2);box-shadow:0 0 0 5px rgba(201,238,157,.2)}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
+/* the two switches whose job the shell does itself */
+#app.stu .switch-row:has(#buildToolsToggle){display:none}
+
+/* ---------------------------------------------------------------- the asset browser */
+.stu-chips{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;flex:1 1 auto}.stu-chips::-webkit-scrollbar{display:none}
+.stu-chip{flex:0 0 auto;height:26px;padding:0 11px;border:1px solid var(--stu-line2);border-radius:5px;background:transparent;color:#cfdcd5;font-size:11.5px;white-space:nowrap}
+.stu-chip:hover{border-color:#9ecf7c;color:#fff}
+.stu-chip.on{background:var(--stu-lime);border-color:var(--stu-lime);color:var(--stu-on);font-weight:600}
+.stu-bottom .stu-search{margin:0;height:26px;flex:0 1 190px;min-width:90px}
+.stu-assets{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3d524b transparent;padding:10px 12px}
+.stu-assets .bd-strip{flex-wrap:wrap;overflow:visible;align-content:flex-start;gap:8px}
+.stu-assets .bd-item{width:92px;padding:5px 4px 6px;font-size:10.5px;gap:5px;border-radius:6px;background:var(--stu-2)}
+.stu-assets .bd-item img,.stu-assets .bd-item>i{width:80px;height:66px;border-radius:4px}
+.stu-assets .bd-item>i{display:block;box-shadow:inset 0 0 0 1px #0005}
+.stu-assets .bd-item>i.erase{background:repeating-linear-gradient(45deg,#2a3636 0 5px,#f2b0a8 5px 10px)}
+.stu-assets .bd-item span{max-width:84px}
+.stu-assets .bd-item.gone{display:none}
+.stu-assets-note{font-size:11px;color:var(--stu-mute);padding:6px 2px}
+.stu-biome-head{flex:1 1 100%;font-size:9.5px;letter-spacing:1.2px;font-weight:700;color:#8fb19c;margin:4px 0 -2px;text-transform:uppercase}
+.stu-biome-head:first-child{margin-top:0}
+
+/* ---------------------------------------------------------------- status bar */
+#app.stu .footer{position:static;flex:0 0 var(--stu-status);height:var(--stu-status);padding:0 10px;background:var(--stu-1);border-top:1px solid var(--stu-line);font-size:10px;letter-spacing:.3px;color:var(--stu-mute);gap:14px}
+#app.stu .footer-left,#app.stu .footer-right{gap:4px;min-width:0}
+#app.stu .footer .keycap{min-width:16px;height:15px;font-size:8.5px;border-radius:2px}
+#app.stu .footer-divider{height:11px;margin:0 8px!important}
+#app.stu .footer #captureButton{display:none}
+#app.stu .footer .cruise-badge{padding:1px 6px}
+.stu-status{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:0 0 auto}
+.stu-status .render-tag{margin:0}.stu-status #versionTag{margin:0}
+.stu-status #engineStatus{color:#cfe1d6;letter-spacing:.8px}
+#app.stu .footer-right{flex:0 0 auto;gap:12px}
+#app.stu .footer-right #frameLabel{letter-spacing:.8px}
+
+/* ---------------------------------------------------------------- what floats on the viewport */
+.stu-view>#pinLayer,.stu-view>#probeLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.stu-view>#pinLayer.stu-hidden{display:none}
+.stu-view>.reticle,.stu-view>.center-prompt{pointer-events:none}
+/* field telemetry: one compact strip instead of a card */
+#app.stu .telemetry-panel{position:absolute;left:10px;bottom:10px;top:auto;right:auto;width:auto;max-width:calc(100% - 20px);padding:0 4px;height:30px;display:flex;align-items:center;border-radius:6px;background:rgba(10,22,20,.86);z-index:4;white-space:nowrap;overflow:hidden}
+#app.stu .telemetry-panel>.eyebrow,#app.stu .telemetry-rule{display:none}
+#app.stu .instrument-primary,#app.stu .two-columns,#app.stu .instrument-value,#app.stu .instrument-primary>div,#app.stu .two-columns>div{display:flex;align-items:baseline;gap:6px;margin:0;padding:0;text-align:left}
+#app.stu .instrument-primary>div,#app.stu .two-columns>div{padding:0 10px;border-right:1px solid var(--stu-line)}
+#app.stu .bottom-stats>div:last-child{border-right:0}
+#app.stu .telemetry-panel small{font-size:9.5px;letter-spacing:.2px;font-weight:500;color:var(--stu-mute)}
+#app.stu .telemetry-panel b,#app.stu .telemetry-panel strong{font:500 12.5px 'Space Grotesk',sans-serif;margin:0;display:inline;color:var(--stu-ink)}
+#app.stu .instrument-value span{font-size:10px}
+#app.stu .minimap-wrap{right:10px;bottom:10px;width:176px;padding:7px;z-index:4;background:rgba(10,22,20,.88)}
+#app.stu .minimap-top{align-items:center;margin-bottom:6px;font-size:9px;letter-spacing:.6px;gap:6px}
+#app.stu .minimap-top span:last-of-type{margin-left:auto}
+.stu-mini-btn{width:18px;height:18px;border:0;border-radius:3px;background:transparent;color:var(--stu-mute);padding:0;display:flex;align-items:center;justify-content:center}
+.stu-mini-btn:hover{color:#fff;background:#ffffff14}
+#app.stu .minimap-wrap.shut{width:auto}#app.stu .minimap-wrap.shut #minimap,#app.stu .minimap-wrap.shut .minimap-footer,#app.stu .minimap-wrap.shut #mapSize{display:none}
+#app.stu .minimap-wrap.shut .minimap-top{margin:0}#app.stu .minimap-wrap.shut .stu-mini-btn svg{transform:rotate(180deg)}
+#app.stu .minimap-footer{margin-top:5px;font-size:7.5px}
+#app.stu .navigator{right:200px;bottom:14px;transform:scale(.86);transform-origin:bottom right;z-index:4}
+#app.stu .toast{bottom:54px;z-index:9;max-width:min(470px,calc(100% - 24px))}
+#app.stu .drive-hud{bottom:52px}#app.stu .drive-bar{bottom:106px}
+#app.stu .xray-legend{left:10px;top:10px}
+#app.stu .center-prompt{top:60%}
+/* the Plant Studio opens over the viewport, wherever the docks have put it */
+#app.stu>.veg-studio{left:calc(var(--stu-vx,0px) + 10px);top:calc(var(--stu-vy,0px) + 10px);width:min(980px,calc(var(--stu-vw,800px) - 20px));min-width:min(560px,calc(var(--stu-vw,800px) - 20px));height:min(660px,calc(var(--stu-vh,600px) - 20px));z-index:22}
+#app.stu>.veg-studio.veg-studio-full{left:calc(var(--stu-vx,0px) + 6px)!important;top:calc(var(--stu-vy,0px) + 6px)!important;right:auto;bottom:auto;width:calc(var(--stu-vw,800px) - 12px)!important;height:calc(var(--stu-vh,600px) - 12px)!important}
+#app.stu .map-picker,#app.stu .modal-backdrop{position:fixed;z-index:70}
+
+/* ---------------------------------------------------------------- menus */
+.stu-menu{position:fixed;z-index:80;min-width:200px;max-width:min(320px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:4px;border:1px solid var(--stu-line2);border-radius:8px;background:var(--stu-2);box-shadow:0 14px 40px #000a}
+.stu-menu button{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:5px;background:transparent;color:var(--stu-ink);font-size:12px;text-align:left}
+.stu-menu button:hover,.stu-menu button:focus-visible{background:rgba(201,238,157,.14)}
+.stu-menu button:disabled{opacity:.4;cursor:default}
+.stu-menu button svg{color:var(--stu-mute);flex:0 0 auto}
+.stu-menu button b{margin-left:auto;font-weight:500;color:var(--stu-lime);font-size:11px}
+.stu-menu hr{border:0;border-top:1px solid var(--stu-line);margin:4px 2px}
+.stu-menu small{display:block;padding:5px 10px 3px;font-size:9.5px;letter-spacing:1px;color:var(--stu-mute);text-transform:uppercase}
+
+/* ---------------------------------------------------------------- pieces only the smaller arrangements use */
+.stu-scrim,.stu-mbar,.stu-ctx,.stu-menu-btn{display:none}
+.stu-scrim{position:fixed;inset:0;z-index:23;background:#040d0c99;touch-action:none}
+
+/* ================================================================ HYBRID: Contents is a drawer */
+body[data-layout=hybrid] .stu-left{position:absolute;left:0;top:0;bottom:0;width:min(300px,82%);z-index:24;transform:translateX(-102%);transition:transform .2s ease;box-shadow:12px 0 40px #0009;display:flex!important;visibility:hidden}
+body[data-layout=hybrid][data-sheet=contents] .stu-left{transform:none;visibility:visible}
+body[data-layout=hybrid] .stu-split.l{display:none!important}
+body[data-layout=hybrid] .stu-edge.l{display:flex!important}
+body[data-layout=hybrid][data-sheet=contents] .stu-scrim{display:block;position:absolute;inset:0}
+body[data-layout=hybrid] .stu-right .tab-strip{display:grid}
+body[data-layout=hybrid] #app.stu .brand-copy small,body[data-layout=hybrid] #app.stu .location small{display:none}
+body[data-layout=hybrid] #app.stu .footer-left .keycap,body[data-layout=hybrid] #app.stu .footer-left>span:not(.cruise-badge){display:none}
+body[data-layout=hybrid] #app.stu .navigator{right:10px;bottom:238px}
+body[data-layout=hybrid] .stu-rb{min-height:44px}
+
+/* ================================================================ MOBILE: the viewport first, panels on demand */
+body[data-layout=mobile]{--stu-head:44px}
+body[data-layout=mobile] #app.stu{padding-bottom:0}
+body[data-layout=mobile] #app.stu .brand-copy,body[data-layout=mobile] #app.stu .data-badge,body[data-layout=mobile] #app.stu #fullscreenButton,body[data-layout=mobile] #app.stu #helpButton,body[data-layout=mobile] .stu-open span,body[data-layout=mobile] #app.stu .location small{display:none}
+body[data-layout=mobile] #app.stu .topbar{gap:10px;padding:0 6px 0 10px}
+body[data-layout=mobile] #app.stu .location{flex:1 1 0;border-left:0;padding-left:0}
+body[data-layout=mobile] .stu-open{padding:0;width:40px;height:40px;justify-content:center;background:transparent;color:var(--stu-ink)}
+body[data-layout=mobile] #app.stu .icon-button,body[data-layout=mobile] .stu-ic{width:40px;height:40px}
+body[data-layout=mobile] .stu-menu-btn{display:inline-flex}
+body[data-layout=mobile] #app.stu .footer{display:none}
+body[data-layout=mobile] .stu-split,body[data-layout=mobile] .stu-edge{display:none!important}
+body[data-layout=mobile] .stu-main{flex-direction:column}
+/* the context strip: what is in hand, and the two things done most with it */
+body[data-layout=mobile] .stu-ctx{display:flex;flex:0 0 40px;align-items:center;gap:6px;padding:0 6px;background:var(--stu-1);border-top:1px solid var(--stu-line);min-width:0}
+.stu-ctx-chip{height:32px;min-width:44px;padding:0 10px;border:1px solid var(--stu-line2);border-radius:16px;background:transparent;color:var(--stu-ink);font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.stu-ctx-chip span{overflow:hidden;text-overflow:ellipsis}
+.stu-ctx-chip.tool{flex:1 1 0;justify-content:flex-start}
+.stu-ctx-chip.tool.on{border-color:var(--stu-lime);color:var(--stu-lime)}
+.stu-ctx-chip.tool small{color:var(--stu-mute);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.stu-ctx .stu-ic{width:40px;height:36px;border:1px solid var(--stu-line2);border-radius:16px}
+body[data-layout=mobile] .stu-mbar{display:grid;grid-template-columns:repeat(4,1fr);flex:0 0 auto;height:calc(54px + var(--sab));padding:0 var(--sar) var(--sab) var(--sal);margin:0 calc(-1 * var(--sar)) 0 calc(-1 * var(--sal));background:var(--stu-1);border-top:1px solid var(--stu-line)}
+.stu-mbar button{border:0;background:transparent;color:var(--stu-mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;min-height:48px}
+.stu-mbar button.on{color:var(--stu-lime)}
+/* drawers and sheets: one at a time */
+body[data-layout=mobile] .stu-dock,body[data-layout=mobile] .stu-ribbon{position:fixed;z-index:24;display:flex!important;flex-direction:column;visibility:hidden;transition:transform .22s ease,visibility 0s .22s;box-shadow:0 -10px 40px #000a;border:0;background:var(--stu-1);overscroll-behavior:contain;touch-action:pan-y}
+body[data-layout=mobile] .stu-left{left:0;top:0;bottom:0;width:min(330px,86vw);padding:var(--sat) 0 var(--sab) var(--sal);transform:translateX(-102%);box-shadow:12px 0 40px #000a}
+body[data-layout=mobile] .stu-right,body[data-layout=mobile] .stu-bottom,body[data-layout=mobile] .stu-ribbon{left:0;right:0;bottom:0;height:min(52dvh,var(--stu-vvh,100dvh) - 60px);max-height:calc(var(--stu-vvh,100dvh) - 50px);padding:0 var(--sar) var(--sab) var(--sal);transform:translateY(102%);border-radius:14px 14px 0 0;border-top:1px solid var(--stu-line2)}
+body[data-layout=mobile] .stu-right.full{height:calc(var(--stu-vvh,100dvh) - 50px - var(--sat))}
+body[data-layout=mobile] .stu-ribbon{height:auto;max-height:min(70dvh,var(--stu-vvh,100dvh) - 50px)}
+body[data-layout=mobile][data-sheet=contents] .stu-left,body[data-layout=mobile][data-sheet=editor] .stu-right,body[data-layout=mobile][data-sheet=assets] .stu-bottom,body[data-layout=mobile][data-sheet=tools] .stu-ribbon{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
+body[data-layout=mobile][data-sheet=contents] .stu-scrim,body[data-layout=mobile][data-sheet=tools] .stu-scrim{display:block}
+body[data-layout=mobile] .stu-grab{display:flex;flex:0 0 22px;align-items:center;justify-content:center;border:0;background:transparent;width:100%;padding:0;touch-action:none;cursor:grab}
+body[data-layout=mobile] .stu-grab::before{content:'';width:42px;height:4px;border-radius:2px;background:#5b726a}
+body[data-layout=mobile] .stu-dock-head{flex-basis:44px;padding-left:14px}
+body[data-layout=mobile] .stu-dock-head .stu-ic{width:44px;height:44px}
+body[data-layout=mobile] .stu-right .tab-strip{display:grid}
+body[data-layout=mobile] .stu-right .tab-strip button{min-height:36px;font-size:9.5px}
+body[data-layout=mobile] .stu-pane-tab{height:40px;padding:0 16px;font-size:13px}
+body[data-layout=mobile] .stu-row{min-height:44px;font-size:13.5px}
+body[data-layout=mobile] .stu-eye{width:44px;height:44px}body[data-layout=mobile] .stu-row{grid-template-columns:26px 20px minmax(0,1fr) auto 44px}
+body[data-layout=mobile] .stu-caret{width:26px;height:44px}
+body[data-layout=mobile] .stu-search{height:40px}
+body[data-layout=mobile] .stu-search input,body[data-layout=mobile] #app.stu .stu-dock select,body[data-layout=mobile] #app.stu .stu-dock input[type=number],body[data-layout=mobile] #app.stu .stu-dock input[type=text]{font-size:16px} /* iOS zooms the page for anything smaller */
+body[data-layout=mobile] .stu-btn{height:40px;padding:0 14px;font-size:13px}
+body[data-layout=mobile] .stu-chip{height:36px;padding:0 14px;font-size:13px}
+body[data-layout=mobile] .stu-bottom .stu-dock-head{flex-wrap:wrap;flex-basis:auto;padding:4px 4px 6px 12px;row-gap:6px}
+body[data-layout=mobile] .stu-bottom .stu-chips{order:5;flex:1 1 100%}
+body[data-layout=mobile] .stu-bottom .stu-search{flex:1 1 120px}
+body[data-layout=mobile] .stu-assets .bd-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+body[data-layout=mobile] .stu-assets .bd-item{width:auto}body[data-layout=mobile] .stu-assets .bd-item img,body[data-layout=mobile] .stu-assets .bd-item>i{width:100%}
+body[data-layout=mobile] #app.stu .switch-row{min-height:32px}
+body[data-layout=mobile] #app.stu .switch-row input{width:40px;height:24px}
+body[data-layout=mobile] #app.stu .switch-row input:before{width:18px;height:18px}
+body[data-layout=mobile] #app.stu .switch-row input:checked:before{transform:translateX(16px)}
+body[data-layout=mobile] #app.stu .range{height:5px;margin:8px 0 14px}
+body[data-layout=mobile] #app.stu .range::-webkit-slider-thumb{width:22px;height:22px}
+body[data-layout=mobile] #app.stu .range::-moz-range-thumb{width:20px;height:20px}
+body[data-layout=mobile] #app.stu .hstyle-button,body[data-layout=mobile] #app.stu .mode-button,body[data-layout=mobile] #app.stu .outlined-button{min-height:40px}
+body[data-layout=mobile] .stu-tool .bb-shape{width:44px;height:40px}
+/* the ribbon, as the Tools sheet */
+body[data-layout=mobile] .stu-tabs{height:44px;flex:0 0 44px}body[data-layout=mobile] .stu-tab{font-size:13.5px;padding:0 14px}
+body[data-layout=mobile] .stu-fold{display:none}
+body[data-layout=mobile] .stu-ribbon .stu-rbody{display:flex;flex-direction:column;height:auto;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 10px 12px;gap:0}
+body[data-layout=mobile] .stu-group{flex-direction:column-reverse;align-items:flex-start;border-right:0;border-bottom:1px solid var(--stu-line);padding:8px 0 10px;gap:6px}
+body[data-layout=mobile] .stu-group:last-child{border-bottom:0}
+body[data-layout=mobile] .stu-group small{font-size:10px;letter-spacing:1px;text-transform:uppercase}
+body[data-layout=mobile] .stu-group-row,body[data-layout=mobile] .stu-group.compact .stu-group-row{display:flex;flex-wrap:wrap;gap:6px}
+body[data-layout=mobile] .stu-rb,body[data-layout=mobile] .stu-group.compact .stu-rb{min-width:68px;width:auto;height:54px;padding:7px 8px 5px;font-size:11.5px;border-color:var(--stu-line);justify-content:space-between;border-radius:8px}
+body[data-layout=mobile] .stu-group.compact .stu-rb span{display:inline}body[data-layout=mobile] .stu-group.compact .stu-rb svg{width:20px;height:20px}
+body[data-layout=mobile] .stu-close{display:inline-flex}
+/* the viewport's own furniture, smaller */
+body[data-layout=mobile] #app.stu .telemetry-panel{left:6px;top:6px;bottom:auto;height:26px}
+body[data-layout=mobile] #app.stu .two-columns:not(.bottom-stats),body[data-layout=mobile] #app.stu .bottom-stats>div:first-child{display:none}
+body[data-layout=mobile] #app.stu .minimap-wrap{width:124px;right:6px;bottom:6px;padding:5px}
+body[data-layout=mobile] #app.stu .minimap-footer{display:none}
+body[data-layout=mobile] #app.stu .navigator{right:auto;left:6px;bottom:104px;transform:scale(.72);transform-origin:bottom left}
+#app.stu .mobile-pad{display:none}
+body[data-layout=mobile] #app.stu .mobile-pad{display:flex;left:8px;right:8px;bottom:8px;z-index:4;pointer-events:none}
+body[data-layout=mobile] #app.stu .mobile-pad button{pointer-events:auto;width:48px;height:44px}
+body[data-layout=mobile] #app.stu .vertical-controls{margin-right:132px}
+body[data-layout=mobile] #app.stu .mobile-hint{display:none}
+body[data-layout=mobile] #app.stu .toast{bottom:auto;top:40px;width:calc(100% - 24px)}
+body[data-layout=mobile] #app.stu .drive-hud{bottom:auto;top:38px}body[data-layout=mobile] #app.stu .drive-bar{bottom:auto;top:88px}
+body[data-layout=mobile] #app.stu .xray-legend{top:38px;left:6px;max-height:40%;overflow:auto}
+body[data-layout=mobile] #app.stu>.veg-studio{left:0!important;top:var(--sat)!important;width:100%!important;height:calc(100dvh - var(--sat))!important;min-width:0;resize:none;border-radius:0;z-index:40}
+/* with a sheet up, the movement pad and the plan view give it the room */
+body[data-layout=mobile][data-sheet=editor] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=assets] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=editor] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=assets] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=editor] #app.stu .navigator,body[data-layout=mobile][data-sheet=assets] #app.stu .navigator{display:none}
+/* a phone on its side: the sheets stand at the right instead of covering the ground from below */
+body[data-layout=mobile][data-orient=land] .stu-right,body[data-layout=mobile][data-orient=land] .stu-bottom,body[data-layout=mobile][data-orient=land] .stu-ribbon{left:auto;top:0;width:min(380px,56vw);height:auto!important;max-height:none;padding:var(--sat) var(--sar) var(--sab) 0;border-radius:0;border-top:0;border-left:1px solid var(--stu-line2);transform:translateX(102%)}
+body[data-layout=mobile][data-orient=land] .stu-grab{display:none}
+body[data-layout=mobile][data-orient=land] .stu-mbar{height:calc(46px + var(--sab))}body[data-layout=mobile][data-orient=land] .stu-mbar button{flex-direction:row;gap:7px}
+body[data-layout=mobile][data-orient=land] .stu-ctx{flex-basis:36px}
+@media (prefers-reduced-motion:reduce){.stu-dock,.stu-ribbon,.stu-split::after{transition:none!important}.stu-flash{animation:none}}

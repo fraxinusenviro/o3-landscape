@@ -21,7 +21,7 @@ fonts need a connection.
 
 ## Version and updates
 
-The splash and the side panel's foot show the running build's version (`version.js`). When a newer build has been published
+The splash and the status bar show the running build's version (`version.js`). When a newer build has been published
 — the page asks the server for `version.js`, uncached, at start, every 20 minutes and when the tab is shown again — an
 **UPDATE AVAILABLE** button appears at the top; clicking it drops the app's cached files and reloads. Projects, pins, paint and
 edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
@@ -91,9 +91,49 @@ changes it at any time. Areas are remembered in this browser (`localStorage`, ke
 OpenStreetMap buildings in 3D, the NS forest inventory, NS wetlands, NS roads and, optionally, NS Topographic Database building
 footprints. The choice is remembered with the area; *Map ▸ GIS layers* changes and reloads them.
 
-## The button bar
+## The Studio workspace
 
-A row of tools under the header, in groups; each button drives the same control as the side panel, so the two always agree.
+The interface is arranged as the Studio mode of the core OZONE application (GPS2026felt) is: docked panels round the
+viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css`).
+
+- **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
+  help, full screen and the workspace menu.
+- **Ribbon** — tabs **Home · Terrain · Vegetation · Water · Models · Analysis · View**, each a row of labelled groups. The
+  Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
+  lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
+  right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
+- **Contents** (left) — what the scene holds, as the engine holds it: terrain (surface, ground photographs, land cover,
+  contours), vegetation (forest, ground vegetation, deadwood, painted biomes, the LiDAR point cloud once read), water, the
+  GIS layers read for the square with buildings and pins, models, sky and light, camera and navigation. **Selecting** a row
+  shows its settings in the editor and never changes what is drawn; the **eye** is the same switch the editor has. A group's
+  eye switches everything in it (Vegetation's is the bare-earth view). Search filters the tree; **Add data** loads terrain,
+  layers, a point cloud or a model.
+- **Viewport** (centre) — the canvas, with the plan view (it folds), the navigator, the pins and one strip of field
+  telemetry. The docks take their room beside it, so the canvas is exactly the ground you see and a click lands where it looks.
+- **Editor** (right) — **Properties** for what is selected in Contents or on the ribbon (the former side panel's sections),
+  and **Tool** for the tool in hand: the brush's size, hardness, shape, biome, density and edges; the scatter amount; the
+  chosen model with its size.
+- **Asset browser** (under the viewport) — biomes, and every model group (stones, deadwood, ground plants, shrubs, trees,
+  scanned plants, the wacky library, your imported models) as rendered thumbnails, with a search of the category shown.
+  Choosing a biome takes up the brush; choosing a model takes up Place (or keeps Scatter).
+- **Status bar** — engine state, the movement keys, the terrain kind and the build.
+
+Each dock closes from its header and comes back from the tab on the viewport's edge, the View tab or the workspace menu, and
+is resized by the bar between it and the viewport (drag, arrow keys, double-click to reset). Sizes, which docks are open, the
+ribbon's tab and fold, the plan view and the tree's folds are kept in this browser (`ozone.workspace`); **View ▸ Reset**
+puts them back. They apply at a desk only, and are fitted to the window they are restored into.
+
+**Smaller windows.** The arrangement follows the room the app has, not the device: under 1180 px wide Contents becomes a
+drawer over the viewport; under 760 px wide (or 500 px tall — a phone on its side) the viewport takes the screen, with a
+strip saying how you are moving and what is in hand (tool and asset, undo, put away) and a bar of four panels —
+**Contents** (a drawer), **Tools** (the ribbon, as a sheet), **Editor** and **Assets** (sheets; the editor's also stands
+tall) — one at a time, each closed by its handle, its close button, a tap outside or Esc. A phone on its side stands the
+sheets at the right. The panels are the same ones at every size, so the tool, its settings and the selection survive a
+resize or a turn of the phone.
+
+### The ribbon's tools
+
+Each button drives the same control as the editor, so the two always agree.
 
 - **Move** — walk · fly · orbit · drive (keys 1 2 3 4).
 - **View** — the view mode, exactly one at a time (keys 5–8): **Natural**; **X-ray** (X) — foliage thinned by an ordered
@@ -105,7 +145,7 @@ A row of tools under the header, in groups; each button drives the same control 
   height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
   closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B).
 - **Show** — buildings, contours, shadows, haze.
-- Load an area, the Plant Studio, capture view, and show or hide the side panel.
+- Open an area, import an elevation file, the Plant Studio and capture view (Home ▸ Scene).
 
 ## GIS layers, buildings and pins (Map tab)
 
@@ -151,7 +191,7 @@ per terrain in this browser.
 
 ## Controls
 
-The panel is organised in **tabs**: Terrain, Move, Vegetation, Water, Map, Models and Sky.
+The editor's Properties are organised by subject — Terrain, Move, Vegetation, Water, Map, Models and Sky — reached from Contents or the ribbon ("the Move tab" below is Contents ▸ Camera and navigation, or Home ▸ Navigate ▸ Options; "the Map tab" is the Analysis tab).
 
 **Walk** (`1`)
 - Click inside the landscape to capture your mouse (ESC to release); drag to look on touch screens.
@@ -559,7 +599,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 ## Architecture
 
 - `index.html` — interface and data controls; the OZONE splash; `brand/` holds the OZONE mark, wordmarks and icons (from Fraxinus OZONE)
-- `styles.css` — immersive HUD / responsive design
+- `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
@@ -568,7 +608,9 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `gis.js` — the GIS layer catalogue (NS GeoNOVA), the forest-inventory reading (species codes, land classes), rasterising to the land model, UTM (pure; `test/gis.test.js`)
 - `osm.js` — OpenStreetMap buildings: a vector-tile decoder, footprints, triangulation and the extrusion mesh (pure; `test/gis.test.js`)
 - `layers.js` — GIS layers, buildings and pins in the explorer (the Map tab), the Stands view and Identify
-- `toolbar.js` — the button bar, the view modes and the x-ray legend
+- `toolbar.js` — the tool and view-mode logic and the x-ray legend (its own button row is no longer drawn: the ribbon presses its buttons)
+- `studio.js`, `studio.css` — the Studio workspace: header, ribbon, Contents, the docked editor and asset browser, the status bar, and the drawer and sheets of the smaller arrangements. It moves the existing controls into place; it does not copy them
+- `builder.js`, `paint.js` — the build tools (biome brush, scatter, place) and the model picker; their controls are shown in the editor's Tool pane and the asset browser
 - `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
 - `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio

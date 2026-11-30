@@ -1,0 +1,308 @@
+# Procedural Vegetation Engine
+
+Botanically informed, procedurally generated 3D trees and ferns for the OZONE Terrain & Vegetation Engine — the one
+generator behind every tree and fern in the explorer (its forest, plant communities, added plants and the Plant Studio). The engine is
+dependency-free JavaScript that runs in the browser and in Node, and it never touches the DOM or WebGL. The
+explorer plugs it into its renderer through `../vegapp.js`. Any other host can do the same by supplying a
+height function and receiving packed instance data.
+
+It works at three levels, kept apart:
+
+| Level | Question | Module |
+|---|---|---|
+| **Plant morphology** | What does *this* tree or fern look like? | `trees.js`, `ferns.js` |
+| **Vegetation assemblages** | Which plants grow together, at what density and size? | `ecology.js` (`COMMUNITIES`) |
+| **Ecological landscape** | What grows *where* on this terrain? | `ecology.js` (sampler, suitability, placement), `engine.js` |
+
+## Files
+
+| File | Role |
+|---|---|
+| `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
+| `atlas.js` | The foliage atlas: one painted 2048² texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (spruce, flat fir/hemlock and white pine sprays; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
+| `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
+| `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
+| `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
+| `engine.js` | `VegetationEngine`: the prototype library, chunk streaming, user edits (`EditStore`) and instance packing |
+| `glb.js` | Binary glTF export of one plant or a bounded selection; a minimal reader used by the tests |
+| `preview.js` | A WebGL2 orbit viewer for one specimen, with the foliage atlas (the Plant Studio) |
+| `worker.js` | Builds prototypes off the main thread |
+
+Every file loads as a classic browser script (`window.VegCore`, `window.VegTrees` …) and as a CommonJS module.
+
+## Geometry format
+
+A plant model is a **non-indexed triangle list at unit height**: y = 0 at the ground, y = 1 at the top. Each
+instance is scaled by its height in metres. That is the explorer's existing vegetation layout, so procedural
+plants share its instancing, LOD buckets, wind, shadows and fog. Each vertex is 10 floats: position xyz,
+normal xyz, uv, part, ambient occlusion.
+
+| Part | Meaning | Drawn as |
+|---|---|---|
+| 0 | bark | the explorer's bark texture array (layer per species) |
+| 1 | dead wood | weathered deadwood texture |
+| 2 | solid foliage mass | crown clumps projected with the foliage atlas, recoloured to the species' leaf colour |
+| 3 | atlas card | **tree foliage**: alpha-cut cards textured from the foliage atlas, recoloured to the species' and season's leaf colour |
+| 4 | untextured blade | not used by this engine |
+| 5 | **vertex-coloured leaf** | fern fronds: `uv.x` blends the material's colour A → B (new growth, fertile fronds), `uv.y` is brightness |
+
+**Determinism.** `(species, parameters, stage, seed)` always produces the same arrays, and the level of
+detail never changes the skeleton. The level-of-detail meshes are made from one grown skeleton. Every random
+draw comes from a stream forked by a stable id (a branch id, a frond index), so adding a twig never reshuffles
+a limb.
+
+## Trees
+
+Each tree is grown as a skeleton of polylines with radii: trunk, primaries, secondaries, terminal twigs. It is
+then meshed three times.
+
+- **Excurrent (conifers).** One leader. Primaries grow in **whorls** (spruces, fir, pine: 3–6 per node, at the
+  annual internode spacing) or **alternately** (hemlock). Branch length follows the crown profile, and
+  inclination runs from the base angle to the top angle. Branches droop with weight and turn up at the tips,
+  or are pendulous (hemlock). Lower branches die and persist as stubs below the live crown. Secondaries lie in
+  flat sprays.
+- **Decurrent (broadleaves).** The trunk divides at the fork height into codominant stems. Laterals are
+  **opposite and decussate** (maples) or **alternate** on a 2/5 spiral (birches). Growth is stopped at the
+  crown envelope, so the crown shape *emerges* from the branching.
+- **Foliage: textured cards over a crown mass.** The crown is read the way the eye reads one: alpha-cut CARDS
+  textured from the shared foliage atlas (`atlas.js`) carried on the real skeleton, over an inner crown MASS
+  (part 2, the atlas projected onto it in the shader) that gives depth and carries the crown at a distance.
+  - Conifers: **shoot sprays** set round each primary branch at ~50° to it, then flattened toward the horizontal
+    with tips turned up — about a metre long on a mature spruce, overlapping along the branch, shorter on short
+    branches and small trees, and a leader tuft at the top. Spruces and tamarack use the bottle-brush spray, fir
+    and hemlock the flat two-ranked spray (fir held level, hemlock drooping), white pine long five-needle
+    **tufts** held upward at the outer ends of the shoots. A dark inner cone shows through the sprays.
+  - Broadleaves: **leaf clusters** (sugar maple five-lobed, red maple three-lobed, birch ovate and toothed) on
+    the outer twigs, standing out on every side and turned to the light, over a solid core shaped to where the
+    clusters actually are.
+  - Card normals follow the crown's shape and their light falls off inward (ambient occlusion from the crown
+    envelope), so a crown shades as a volume, not as a pile of planes.
+- **Levels of detail from one card set.** The cards are collected once from the skeleton; near draws every card
+  crossed in pairs (up to the budget: 2,400 conifer sprays, 1,900 broadleaf clusters × quality), mid every
+  second card, single and larger, over a fuller crown mass; far a sixth of them over the mass. Fine twigs are
+  carried by the texture, so only branches thick enough to see are geometry.
+- **Season**: the painted foliage takes the species' and season's colour (luminance kept): red maple scarlet,
+  sugar maple orange, birches and tamarack gold in autumn; conifers stay green.
+
+### Species presets
+
+| Id | Species | Architecture | What makes it itself |
+|---|---|---|---|
+| `rspruce` | Red Spruce (*Picea rubens*) | whorls of 4–6 + interwhorl branches | narrow conical crown, branches droop then turn up, bottle-brush shoots, persistent dead stubs |
+| `bfir` | Balsam Fir (*Abies balsamea*) | regular whorls | narrow pyramidal crown and spire top, level branches, flat cupped sprays, smooth grey bark |
+| `wpine` | Eastern White Pine (*Pinus strobus*) | widely spaced whorls of 3–5, many missing | irregular layered crown that flattens with age (weak apical dominance), long upswept limbs, fascicle tufts |
+| `hemlock` | Eastern Hemlock (*Tsuga canadensis*) | **alternate**, not whorled | broad cone, drooping branches with pendulous tips, nodding leader, short two-ranked needles |
+| `bspruce` | Black Spruce (*Picea mariana*) | short whorls | very narrow spire, skirt of low branches, dense "club" near the top |
+| `wspruce` | White Spruce (*Picea glauca*) | whorls of 4–6 | broader cone, crown low on the stem, bluish foliage |
+| `tamarack` | Tamarack (*Larix laricina*) | open whorls, many missing | airy, irregular, light green; golden in autumn (deciduous conifer) |
+| `smaple` | Sugar Maple (*Acer saccharum*) | decurrent, **opposite** | clear bole to ~half its height, steep ascending limbs, rounded crown, orange in autumn |
+| `rmaple` | Red Maple (*Acer rubrum*) | decurrent, **opposite** | oval crown, two or three codominant stems, three-lobed leaves, scarlet in autumn |
+| `ybirch` | Yellow Birch (*Betula alleghaniensis*) | decurrent, alternate | broad irregular crown, crooked branching, bronze bark, golden autumn |
+| `wbirch` | White Birch (*Betula papyrifera*) | weakly decurrent, alternate | slender stem, open narrow crown, white bark, finer twigs |
+
+Heights per stage (metres) are in `TREE_PRESETS[id].height`. DBH follows height by allometry
+(DBH ∝ H^1.35 from the species' mature size) unless overridden.
+
+### Growth stages
+
+`sapling` (crowned to the ground, one branch order fewer) · `juvenile` · `mature` · `senescent` (higher crown
+base, thicker stem, more dead limbs, sparse foliage, often a broken top).
+
+### Growth forms (`GROWTH_FORMS`, option `form`)
+
+How the tree grew where it stands, applied after the stage and before the user's overrides: `forest`
+(stand-grown, the default) · `open` (crown nearly to the ground, wider, stouter) · `spire` (conifers: narrow,
+drooping, dense stands) · `suppressed` (understorey: short sparse crown high on a wandering stem, thinner) ·
+`slender` (broadleaves: long bole, small high crown) · `forked` (broadleaves: low fork into co-dominant stems) ·
+`crooked` (sweeping, leaning, irregular). `formsFor(type)` lists the ones that apply. A plant's form is part of
+its prototype key and is stored with an edit or an added plant.
+
+### Tree parameter schema (`TREE_SCHEMA`)
+
+Paths into the resolved parameters. An override wins over the preset, the stage and the random envelope.
+
+| Key | Meaning | Unit |
+|---|---|---|
+| `heightM` | height of this prototype | m |
+| `trunk.dbh` | diameter at breast height (1.3 m) | m |
+| `trunk.taper` | taper exponent (radius ∝ (1 − h)^taper) | – |
+| `trunk.flare` | root flare at the base | – |
+| `trunk.curvature`, `trunk.irregularity` | sweep and wander of the stem | 0–1 |
+| `trunk.lean` | lean off vertical | ° |
+| `crown.base` | branch initiation (live-crown base) height | × height |
+| `crown.width` | crown diameter | × height |
+| `crown.asymmetry` | one-sided crown (light) | 0–1 |
+| `branching.internode` | whorl / node spacing (conifers) | m |
+| `branching.childDensity.1` | branching frequency | per m |
+| `branching.lengthRatio.1` | branch length relative to the parent | – |
+| `branching.inclBase`, `branching.inclTop` | lower and upper branch angle from vertical (conifers) | ° |
+| `branching.childAngle.1` | branch inclination off the parent | ° |
+| `branching.droop`, `branching.upturn` | weight droop and tip upturn | 0–1 |
+| `branching.apical` | apical dominance (1 = single leader to the top) | 0–1 |
+| `branching.forkHeight` | where the stem divides (broadleaves) | × height |
+| `branching.radiusRatio` | branch thickness relative to the parent | – |
+| `branching.mortality` | missing and dead branches | 0–1 |
+| `branching.gnarl` | branch irregularity | – |
+| `foliage.density`, `foliage.needle`, `foliage.leaf` | foliage density, needle length, leaf size | –, m, m |
+| `variation` | randomization strength of the individual envelope | 0–1 |
+
+## Ferns
+
+Built as the plant is built:
+
+```
+Fern
+ └── crown / rhizome   (a vase-shaped crown, a creeping rhizome with tufts, or fronds scattered singly)
+      └── frond        (stipe → rachis, an arching curve with a slow twist)
+           └── pinna   (placed by the blade outline; opposite or alternate; curling)
+                └── pinnule / lobe   (or a further division for bi- and tri-pinnate blades)
+```
+
+Every lobe is real geometry. Species differ in their **geometry rules**:
+
+- the blade outline: `oblanceolate`, `bothEnds`, `lanceolate`, `deltoid`, `triangle`;
+- the division: pinnatifid (lobes on a winged costa), `lobed` (once-pinnate with wavy margins), `tripinnate`;
+- the crown type;
+- the blade tilt;
+- the fertile fronds.
+
+| Id | Species | Rules |
+|---|---|---|
+| `ostrich` | Ostrich Fern (*Matteuccia struthiopteris*) | upright shuttlecock crown; oblanceolate blade, pinnae dwindling gradually to the base; stiff brown fertile fronds with pod-like pinnae |
+| `nyfern` | New York Fern (*Parathelypteris noveboracensis*) | creeping rhizome in tufts; delicate blades tapering to **both** ends; yellow-green |
+| `cinnamon` | Cinnamon Fern (*Osmundastrum cinnamomeum*) | large erect crown; woolly tufts at the pinna bases; separate erect cinnamon fertile spikes (spring–summer) |
+| `sensitive` | Sensitive Fern (*Onoclea sensibilis*) | fronds arise singly; long stipe, broad deltoid blade of few, broad, wavy-lobed pinnae; **winged rachis**; beaded fertile stalks |
+| `bracken` | Bracken (*Pteridium aquilinum*) | scattered fronds; tall stipe carrying a broad triangular, **tri-pinnate** blade held nearly horizontal |
+| `interrupted` | Interrupted Fern (*Claytosmunda claytoniana*) | arching vase; on some fronds, two to five pairs of brown fertile pinnae "interrupt" the middle of the blade |
+
+Stages: `fiddlehead` (spring croziers and part-unfurled fronds) · `juvenile` · `mature` · `senescent` (autumn
+colour, flopping fronds). Seasons (`spring`, `summer`, `autumn`) choose colours and whether fertile fronds are
+present.
+
+### Fern parameter schema (`FERN_SCHEMA`)
+
+`frond.count`, `frond.length` (m), `frond.width` (× length), `frond.stipe` (× length), `frond.arch` (rachis
+curvature), `frond.incl` (°, from vertical), `frond.inclSpread` (°), `pinna.pairs`, `pinna.angle` (°),
+`pinna.lobes` (pinnule count), `pinna.curl`, `detail` (pinnule detail), `symmetry`, `scale`, `variation`.
+
+The near level is fitted to a triangle budget by lowering the *effective* pinnule detail (reported as
+`params.effectiveDetail`). Frond and pinna counts are never reduced.
+
+## Ecology
+
+**`TerrainSampler`** describes a site. The host gives `height(x, z)`; slope, aspect (northness), and
+topographic position (height above the mean of a 15 m ring) are derived from it. Optional layers are used
+when the host has them:
+
+| Layer | Meaning |
+|---|---|
+| `moisture` | 0 dry … 1 saturated |
+| `canopy` | canopy height (m) |
+| `distWater` | distance to water (m) |
+| `dtw` | depth to water (m) |
+| `water` | open-water mask |
+| any other | e.g. land cover, wetland polygons, soils |
+
+**A layer the host does not have is absent**, never invented. `inputs()` lists what a run used and where each
+input came from. Without a moisture layer, an optional **terrain-position proxy** is used (hollows and flats
+wetter, ridges and steep slopes drier). It is labelled as a proxy everywhere and is never treated as evidence
+of a wetland.
+
+**Suitability** is a weighted geometric mean of trapezoidal response curves per species (`HABITAT`). A missing
+variable is neutral for every species. These are **simplified demonstration rules, not predictive habitat
+models**. Examples: ostrich fern favours moist, sheltered stream sides; black spruce favours wet flats; white
+pine favours dry, convex ground; hemlock favours cool hollows and ravines.
+
+**Communities** (`COMMUNITIES`) each define:
+
+- canopy, understorey and ground layers: species composition, density per hectare, and a stage mix;
+- spatial structure: cluster scale, clustering, gap frequency;
+- site preferences.
+
+The communities are: Acadian mixed forest · Red Spruce–Balsam Fir · Hemlock · Mixed hardwood · Forested
+swamp · Riparian forest · Fern-rich understorey · the demonstration assemblage. `community: 'mosaic'` chooses
+a community at each place by its site. A community defined by an input the site lacks (riparian forest
+without any water layer) is not guessed at.
+
+**Placement** is a *global jittered lattice*, one per stratum (canopy 3.2 m, understorey 2.6 m, ground
+0.95 m pitch). A cell's fate is a pure function of `(seed, stratum, i, j)` and the environment at its point:
+
+- its jittered position;
+- acceptance by density × spatially correlated clustering × gaps × site fit;
+- species by composition × suitability;
+- stage, height, variant, rotation.
+
+Canopy and understorey are thinned by **dominance**: a stem is dropped when a taller neighbour stands within
+its crown radius. That test reads the neighbour's own cell evaluation, so it is order-independent too. A cell
+belongs to the chunk containing its origin, so chunks partition the lattice exactly. Consequences:
+
+- a chunk generated in any order, or streamed out and back in, is identical;
+- a plant's id (`canopy:i:j`) is stable, which is what user edits are keyed by;
+- *Regenerate area* gives the cells in a rectangle their own seed, and nothing outside it changes.
+
+**LiDAR canopy constraint.** With a canopy height model (DSM − DTM), canopy trees stand only where it shows
+canopy (≥ 5 m), at its measured height, with the stage following from that height. The understorey thins
+under dense canopy.
+
+## Engine
+
+`VegetationEngine({ sampler, config, storage, terrainKey, onEvict })`:
+
+- `plantsNear(x, z, { viewDistance, maxChunks })` returns the placements in view (32 m chunks, nearest first),
+  with edits applied and capped at `maxInstances` (canopy and nearest kept first).
+- `pack(plants)` groups them by prototype into `[x, y, z, height, yaw, c1, c2, lean]` instance arrays. `y` comes
+  from `sampler.renderHeight` (the renderer's own surface, vertical exaggeration included) with a small sink.
+- `PrototypeLibrary` is bounded and least-recently-used. A forest reuses a few variations per species and
+  stage (`variants`) instead of unique geometry per tree. Evicted prototypes call `onEvict` so the host frees
+  GPU buffers.
+- Edits are stored per terrain (`EditStore`, `veg.edits.<terrainKey>`) as **procedural parameters**:
+  overrides by id (deleted, x, z, height, yaw, seed), user-added plants (species, stage, seed, parameters,
+  position) and regenerated regions. Geometry is never stored.
+
+## GLB export
+
+`exportPlant(plant, material, { lod })` writes one plant. `exportSelection(items)` writes a bounded selection
+(≤ 400 plants) with one node per plant and one shared mesh per prototype. The output is:
+
+- metres, Y up, origin at the plant base;
+- a root node per plant with *Stem and branches* and *Foliage* children (ferns have foliage only: their
+  stipes are leaf tissue);
+- *Bark*, *Deadwood*, *Foliage cards* and *Foliage* (double-sided) materials. The cards carry the foliage
+  texture: the species' atlas region cropped and embedded as a PNG (`opts.texture(rect, material)` paints it —
+  the page passes one that bakes in the season's colour), alpha-masked at 0.5, card UVs remapped into the crop.
+  Without a painter (headless) the cards export as opaque average colour;
+- per-vertex `COLOR_0` on the other foliage (crown masses, fronds), divided by the material's base colour, so
+  viewers that ignore vertex colours still show green leaves;
+- species, seed, stage, generator version and every parameter in `extras`.
+
+Validated with the Khronos glTF Validator: no errors or warnings.
+
+## Tests
+
+```bash
+npm test                         # node:test suites: generators, ecology, engine, edits, export
+node test/drive-paint.mjs out/   # with Playwright: the stand's structure, driving the truck, painting biomes
+node test/drive-app.mjs out/     # the app in Chromium: demo scene, streaming, selection, editing, exports
+```
+
+## Simplifications and limits
+
+- **Not a habitat model.** Suitability curves and community preferences are simplified demonstration rules.
+  Species placement is plausible, not predicted. Species are not observed from any inventory.
+- **Foliage is textured cards, not individual needles or leaves.** A crown is a few thousand painted sprays or
+  leaf clusters over a crown mass — the established real-time technique, and what lets a forest of them draw.
+  Up close a card can be seen edge-on; individual needles or leaves everywhere would cost hundreds of thousands of
+  triangles per tree.
+- **Species within a growth form share generators.** All conifers use one excurrent grower and all
+  broadleaves one decurrent grower, with species rules (arrangement, crown profile, droop, fork, foliage
+  kind) and their own painted foliage (six spray and cluster paintings in the atlas).
+- **One terrain square.** The explorer loads a single square (250 m – 2 km), not streamed terrain tiles.
+  The engine still places and streams by 32 m chunks around the camera, so it is ready for tiled terrain:
+  chunk ids depend only on world position.
+- **Level 3 (landscape distance)** is plain distance culling at the vegetation view distance. Beyond it the
+  explorer's ground cover and fog carry the landscape.
+- **Frustum ordering** is a generous view cone, re-sorted when the view turns about 7°. Shadows are still
+  cast by plants outside the view.
+- **Wind** is the explorer's existing GPU vertex sway (trunk sway, leaf and frond flutter). Switching it off
+  removes it; it has no separate cost setting.
+- **WebGL 2** is required, as for the rest of the explorer. There is no WebGPU path.

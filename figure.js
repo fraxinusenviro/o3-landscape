@@ -1,0 +1,163 @@
+/* OZONE — the walking figure from a model file (classic script after app.js; shares the explorer's globals).
+ *
+ * The explorer's own walking figure (the field surveyor, drawAvatar in app.js) is modelled and posed in code. This draws a
+ * RIGGED CHARACTER in its place: a glTF binary with a skeleton, a skin and animation clips (figures/, packed by
+ * tools/pack-figure.py), chosen under "Figure" in the Move tab.
+ *
+ *  THE SKELETON  The file's nodes are a tree of joints. Each frame the clips are sampled into a pose (a translation, rotation
+ *                and scale per node), the tree is multiplied out, and every vertex is moved by the joints it is weighted to
+ *                (up to four). The skinning is done here on the processor, into the one vertex buffer the model shader draws,
+ *                so the figure is lit, fogged and shaded like everything else, with no second shader.
+ *  THE CLIPS     Idle, walk and run, blended by what the walker is doing: idle when standing; walk and run by the travel
+ *                speed. Walk and run are driven by the distance covered (the same stride the surveyor uses), not by the clock,
+ *                so the feet keep pace with the ground at any speed and stop when you stop; the two are lined up to step
+ *                on the same foot, so a blend of them is still a gait.
+ *  THE COLOURS   The usual low-poly character has one flat colour per material and no textures: each is drawn in its colour.
+ *
+ * The figure stands on the terrain under the walker and faces the way it walks. If the file cannot be read the surveyor is
+ * drawn as before. */
+(function () {
+  // name · file · height (m, the model is scaled to it) · clips (the file's clip names; the part after any "|")
+  const FIGURES = {
+    surveyor: { name: 'Field surveyor' },
+    adventurer: { name: 'Adventurer', glb: 'figures/adventurer.glb', height: 1.78, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+  };
+  const FIG = { id: 'surveyor', want: 'surveyor', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
+
+  /* ---------------------------------------------------------------- reading the file */
+  const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const GET = { 5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16', 5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32' }, NORM = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+  function readFile(buf) {
+    const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a .glb file');
+    let off = 12, json = null, bin = null;
+    while (off < buf.byteLength) { const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true); if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len))); else if (type === 0x004E4942) bin = new DataView(buf, off + 8, len); off += 8 + len; }
+    if (!json || !bin) throw new Error('the file has no embedded geometry');
+    if ((json.extensionsRequired || []).length) throw new Error('uses ' + json.extensionsRequired.join(', ') + ', which this reader does not decode');
+    // An accessor as a Float32Array (normalised integers divided out), or as integers when `ints`.
+    const read = (i, ints) => { const a = json.accessors[i], bv = json.bufferViews[a.bufferView], nc = COMPS[a.type], size = TYPES[a.componentType].BYTES_PER_ELEMENT, stride = bv.byteStride || size * nc, base = (bv.byteOffset || 0) + (a.byteOffset || 0);
+      const out = new (ints ? Uint32Array : Float32Array)(a.count * nc), get = GET[a.componentType], div = !ints && a.normalized ? NORM[a.componentType] || 1 : 1;
+      for (let k = 0; k < a.count; k++) for (let c = 0; c < nc; c++) out[k * nc + c] = bin[get](base + k * stride + c * size, true) / div; return out; };
+    return { json, read };
+  }
+  const srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
+  // How each material is lit (uMat: specular, gloss, reflectivity, self-lit), by what its name says it is.
+  const finish = (name) => (/skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
+
+  async function loadFigure(id) {
+    const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const { json, read } = readFile(await r.arrayBuffer()), nodes = json.nodes, N = nodes.length;
+    // The tree: each node's parent, an order with parents first, and its rest pose.
+    const parent = new Int32Array(N).fill(-1); nodes.forEach((n, i) => { for (const c of n.children || []) parent[c] = i; });
+    const order = [], visit = (i) => { order.push(i); for (const c of nodes[i].children || []) visit(c); }; for (let i = 0; i < N; i++) if (parent[i] < 0) visit(i);
+    const rest = { t: new Float32Array(N * 3), r: new Float32Array(N * 4), s: new Float32Array(N * 3) };
+    nodes.forEach((n, i) => { if (n.matrix) throw new Error('a node is given as a matrix, which this reader does not animate'); rest.t.set(n.translation || [0, 0, 0], i * 3); rest.r.set(n.rotation || [0, 0, 0, 1], i * 4); rest.s.set(n.scale || [1, 1, 1], i * 3); });
+    // The skins: every skinned mesh's joints go into one list of bones (node, inverse bind matrix); meshes that share a skeleton share them.
+    const boneNode = [], boneInv = [], seen = {}, skinBase = (json.skins || []).map((sk) => { const same = sk.joints.join() + '|' + sk.inverseBindMatrices; if (same in seen) return seen[same]; const base = seen[same] = boneNode.length, inv = sk.inverseBindMatrices != null ? read(sk.inverseBindMatrices) : null;
+      sk.joints.forEach((j, k) => { boneNode.push(j); boneInv.push(inv ? inv.subarray(k * 16, k * 16 + 16) : new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])); }); return base; });
+    // The geometry: every skinned triangle mesh, one after another, with a draw range per material.
+    const P = [], Nn = [], J = [], Wt = [], idx = [], ranges = []; let nv = 0;
+    nodes.forEach((n) => { if (n.mesh == null || n.skin == null) return;
+      for (const pr of json.meshes[n.mesh].primitives) { if ((pr.mode != null && pr.mode !== 4) || pr.attributes.JOINTS_0 == null) continue;
+        const p = read(pr.attributes.POSITION), cnt = p.length / 3, nn = pr.attributes.NORMAL != null ? read(pr.attributes.NORMAL) : new Float32Array(cnt * 3), j = read(pr.attributes.JOINTS_0, true), w = read(pr.attributes.WEIGHTS_0);
+        const ix = pr.indices != null ? read(pr.indices, true) : Uint32Array.from({ length: cnt }, (_, k) => k), m = (json.materials || [])[pr.material] || {}, c = (m.pbrMetallicRoughness || {}).baseColorFactor || [1, 1, 1, 1];
+        ranges.push({ start: idx.length, count: ix.length, color: [srgb(c[0]), srgb(c[1]), srgb(c[2]), 1], mat: finish(m.name || ''), material: m.name || '' });
+        for (let k = 0; k < cnt; k++) { P.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); Nn.push(nn[k * 3], nn[k * 3 + 1], nn[k * 3 + 2]); let sum = 0; for (let q = 0; q < 4; q++) sum += w[k * 4 + q];
+          for (let q = 0; q < 4; q++) { J.push(j[k * 4 + q] + skinBase[n.skin]); Wt.push(sum > 0 ? w[k * 4 + q] / sum : q ? 0 : 1); } }
+        for (let k = 0; k < ix.length; k++) idx.push(ix[k] + nv); nv += cnt; } });
+    if (!nv) throw new Error('no skinned mesh found in the file');
+    // The clips: per animated node, its key times and values for translation, rotation and scale.
+    const clips = {};
+    for (const a of json.animations || []) { const tracks = []; let dur = 0;
+      for (const ch of a.channels) { const sm = a.samplers[ch.sampler], path = ch.target.path, key = path[0]; if (ch.target.node == null || !'trs'.includes(key) || path === 'weights') continue;
+        if (sm.interpolation === 'CUBICSPLINE') throw new Error('cubic-spline animation is not read');
+        const t = read(sm.input); dur = Math.max(dur, t[t.length - 1]); tracks.push({ node: ch.target.node, key: path === 'translation' ? 't' : path === 'rotation' ? 'r' : 's', t, v: read(sm.output), step: sm.interpolation === 'STEP' }); }
+      clips[(a.name || '').split('|').pop()] = { tracks, dur }; }
+    const use = {}; for (const k in spec.clips) { use[k] = clips[spec.clips[k]]; if (!use[k]) throw new Error('the file has no "' + spec.clips[k] + '" clip'); }
+    const M = { spec, N, names: nodes.map((n) => n.name || ''), parent, order, rest, boneNode, boneInv, clips: use, nv, ranges, triangles: idx.length / 3,
+      pos: Float32Array.from(P), nrm: Float32Array.from(Nn), joint: Uint16Array.from(J), weight: Float32Array.from(Wt), out: new Float32Array(nv * 8),
+      pose: [0, 1, 2].map(() => ({ t: new Float32Array(N * 3), r: new Float32Array(N * 4), s: new Float32Array(N * 3) })), world: new Float32Array(N * 16), bones: new Float32Array(boneNode.length * 16) };
+    M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao); M.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
+    for (const [nm, cnt, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aUV', 2, 24]]) { const loc = gl.getAttribLocation(modelProgram, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, cnt, gl.FLOAT, false, 32, o); }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(idx), gl.STATIC_DRAW); gl.bindVertexArray(null);
+    // Its size standing idle: the scale that makes it the stated height, and where its feet are.
+    skin(M, [[M.clips.idle, 0, 1]]); let lo = 1e9, hi = -1e9; for (let k = 0; k < nv; k++) { const y = M.out[k * 8 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
+    M.scale = (spec.height || 1.78) / Math.max(1e-6, hi - lo); M.foot = lo; M.tall = hi - lo;
+    // Walk and run are blended, so they must step together: each clip's `lead` is the point in its cycle where the left foot
+    // is furthest ahead of the right (found from the foot joints, by name), and both are played from there.
+    const fl = M.names.findIndex((n) => /foot[._ ]?l(eft)?$|l(eft)?[._ ]?foot$/i.test(n)), fr = M.names.findIndex((n) => /foot[._ ]?r(ight)?$|r(ight)?[._ ]?foot$/i.test(n));
+    for (const k of ['walk', 'run']) { const C = M.clips[k]; C.lead = 0; if (fl < 0 || fr < 0) continue; let best = -1e9;
+      for (let q = 0; q < 32; q++) { skin(M, [[C, q / 32 * C.dur, 1]], true); const d = M.world[fl * 16 + 14] - M.world[fr * 16 + 14]; if (d > best) { best = d; C.lead = q / 32; } } }
+    return (FIG.models[id] = M);
+  }
+
+  /* ---------------------------------------------------------------- posing and skinning */
+  // One clip at a time (s) into a pose: nodes it does not animate keep their rest value.
+  function sample(M, clip, time, pose) {
+    pose.t.set(M.rest.t); pose.r.set(M.rest.r); pose.s.set(M.rest.s);
+    for (const tr of clip.tracks) { const t = tr.t, n = t.length, nc = tr.key === 'r' ? 4 : 3, out = pose[tr.key], o = tr.node * nc; let i = 0;
+      if (time <= t[0] || n === 1) i = -1; else if (time >= t[n - 1]) i = -2; else { let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (t[m] <= time) a = m; else b = m; } i = a; }
+      if (i < 0) { const k = (i === -1 ? 0 : n - 1) * nc; for (let c = 0; c < nc; c++) out[o + c] = tr.v[k + c]; continue; }
+      const f = tr.step ? 0 : (time - t[i]) / (t[i + 1] - t[i]), a = i * nc, b = a + nc;
+      if (nc === 4) { let d = 0; for (let c = 0; c < 4; c++) d += tr.v[a + c] * tr.v[b + c]; const sg = d < 0 ? -1 : 1; let l = 0;
+        for (let c = 0; c < 4; c++) { out[o + c] = tr.v[a + c] * (1 - f) + tr.v[b + c] * f * sg; l += out[o + c] * out[o + c]; } l = Math.sqrt(l) || 1; for (let c = 0; c < 4; c++) out[o + c] /= l; }
+      else for (let c = 0; c < 3; c++) out[o + c] = tr.v[a + c] * (1 - f) + tr.v[b + c] * f; }
+  }
+  // The pose from a blend of clips ([clip, time, weight]…), then the joints' matrices, then every vertex into M.out.
+  function skin(M, blend, jointsOnly) {
+    const N = M.N, live = blend.filter((b) => b[2] > 1e-3), total = live.reduce((s, b) => s + b[2], 0) || 1, A = M.pose[0];
+    live.forEach((b, k) => sample(M, b[0], b[1], M.pose[k]));
+    if (live.length > 1) { const w0 = live[0][2] / total;
+      for (let i = 0; i < N * 3; i++) { let t = A.t[i] * w0, s = A.s[i] * w0; for (let k = 1; k < live.length; k++) { const w = live[k][2] / total; t += M.pose[k].t[i] * w; s += M.pose[k].s[i] * w; } A.t[i] = t; A.s[i] = s; }
+      for (let i = 0; i < N; i++) { const o = i * 4, q0 = [A.r[o], A.r[o + 1], A.r[o + 2], A.r[o + 3]], q = [q0[0] * w0, q0[1] * w0, q0[2] * w0, q0[3] * w0];
+        for (let k = 1; k < live.length; k++) { const B = M.pose[k].r, w = live[k][2] / total, sg = q0[0] * B[o] + q0[1] * B[o + 1] + q0[2] * B[o + 2] + q0[3] * B[o + 3] < 0 ? -w : w; for (let c = 0; c < 4; c++) q[c] += B[o + c] * sg; }
+        const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; for (let c = 0; c < 4; c++) A.r[o + c] = q[c] / l; } }
+    // World matrices (column-major), parents first.
+    const Wm = M.world, L = new Float32Array(16);
+    for (const i of M.order) { const x = A.r[i * 4], y = A.r[i * 4 + 1], z = A.r[i * 4 + 2], w = A.r[i * 4 + 3], sx = A.s[i * 3], sy = A.s[i * 3 + 1], sz = A.s[i * 3 + 2];
+      L[0] = (1 - 2 * (y * y + z * z)) * sx; L[1] = 2 * (x * y + z * w) * sx; L[2] = 2 * (x * z - y * w) * sx; L[4] = 2 * (x * y - z * w) * sy; L[5] = (1 - 2 * (x * x + z * z)) * sy; L[6] = 2 * (y * z + x * w) * sy;
+      L[8] = 2 * (x * z + y * w) * sz; L[9] = 2 * (y * z - x * w) * sz; L[10] = (1 - 2 * (x * x + y * y)) * sz; L[12] = A.t[i * 3]; L[13] = A.t[i * 3 + 1]; L[14] = A.t[i * 3 + 2]; L[15] = 1;
+      const p = M.parent[i], o = i * 16; if (p < 0) { Wm.set(L, o); continue; } const q = p * 16;
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) Wm[o + c * 4 + r] = Wm[q + r] * L[c * 4] + Wm[q + 4 + r] * L[c * 4 + 1] + Wm[q + 8 + r] * L[c * 4 + 2] + (c === 3 ? Wm[q + 12 + r] : 0);
+      Wm[o + 3] = Wm[o + 7] = Wm[o + 11] = 0; Wm[o + 15] = 1; }
+    const Bm = M.bones; for (let b = 0; b < M.boneNode.length; b++) { const q = M.boneNode[b] * 16, I = M.boneInv[b], o = b * 16;
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) Bm[o + c * 4 + r] = Wm[q + r] * I[c * 4] + Wm[q + 4 + r] * I[c * 4 + 1] + Wm[q + 8 + r] * I[c * 4 + 2] + (c === 3 ? Wm[q + 12 + r] : 0); }
+    if (jointsOnly) return;
+    const out = M.out, pos = M.pos, nrm = M.nrm, jt = M.joint, wt = M.weight;
+    for (let k = 0; k < M.nv; k++) { const px = pos[k * 3], py = pos[k * 3 + 1], pz = pos[k * 3 + 2], nx = nrm[k * 3], ny = nrm[k * 3 + 1], nz = nrm[k * 3 + 2]; let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0;
+      for (let q = 0; q < 4; q++) { const w = wt[k * 4 + q]; if (w === 0) continue; const o = jt[k * 4 + q] * 16;
+        x += w * (Bm[o] * px + Bm[o + 4] * py + Bm[o + 8] * pz + Bm[o + 12]); y += w * (Bm[o + 1] * px + Bm[o + 5] * py + Bm[o + 9] * pz + Bm[o + 13]); z += w * (Bm[o + 2] * px + Bm[o + 6] * py + Bm[o + 10] * pz + Bm[o + 14]);
+        a += w * (Bm[o] * nx + Bm[o + 4] * ny + Bm[o + 8] * nz); b += w * (Bm[o + 1] * nx + Bm[o + 5] * ny + Bm[o + 9] * nz); c += w * (Bm[o + 2] * nx + Bm[o + 6] * ny + Bm[o + 10] * nz); }
+      const l = Math.hypot(a, b, c) || 1, o = k * 8; out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = a / l; out[o + 4] = b / l; out[o + 5] = c / l; }
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  // Called by drawAvatar (app.js) when the walking figure is shown. Returns false if the surveyor should be drawn instead.
+  window.drawModelFigure = function (proj, view, dt) {
+    const M = FIG.models[FIG.id]; if (!M) return false;
+    const c = S.camera, h = S.facing, moving = Math.abs(S.stride - FIG.last) > 1e-5; FIG.last = S.stride; FIG.amp = lerp(FIG.amp, moving ? 1 : 0, Math.min(1, dt * 8)); FIG.idleT += dt;
+    const amp = FIG.amp, run = clamp((S.speed - 2) / 5, 0, 1), cycle = S.stride * 2 / (Math.PI * 2), ph = cycle - Math.floor(cycle), C = M.clips;
+    skin(M, [[C.idle, FIG.idleT % C.idle.dur, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp * (1 - run)], [C.run, (ph + C.run.lead) % 1 * C.run.dur, amp * run]]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
+    // The model's +z is forward and (glTF being right-handed) its +x is its left.
+    const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = heightAt(c.x, c.z) + S.air - M.foot * k, U = (n) => gl.getUniformLocation(modelProgram, n);
+    commonUniforms(modelProgram, proj, view, 0); gl.uniform1f(U('uHasTex'), 0); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(U('uModel'), false, new Float32Array([-R[0] * k, 0, -R[2] * k, 0, 0, k, 0, 0, F[0] * k, 0, F[2] * k, 0, c.x, y, c.z, 1]));
+    gl.bindVertexArray(M.vao);
+    for (const g of M.ranges) { gl.uniform4fv(U('uColor'), g.color); gl.uniform4fv(U('uMat'), g.mat); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.start * 4); }
+    gl.uniform4f(U('uMat'), 0, 0, 0, 0); gl.bindVertexArray(null); gl.enable(gl.CULL_FACE);
+    return true;
+  };
+
+  /* ---------------------------------------------------------------- choosing the figure */
+  // A model figure is read first (once): the current figure stays until it is ready. Returns a promise then.
+  function setFigure(id) {
+    if (!FIGURES[id]) id = 'surveyor'; FIG.want = id; const el = document.getElementById('avatarFigure');
+    if (FIGURES[id].glb && !FIG.models[id]) { if (el) el.value = FIG.id;
+      return (FIG.loading[id] = FIG.loading[id] || loadFigure(id)).then(() => { if (FIG.want === id) setFigure(id); return FIG.want === id; }, (e) => { delete FIG.loading[id]; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); showToast(FIGURES[id].name + ' could not be loaded'); return false; }); }
+    FIG.id = id; if (el) el.value = id; return true;
+  }
+  const el = document.getElementById('avatarFigure');
+  if (el) { el.textContent = ''; for (const id in FIGURES) { const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
+    el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
+  if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
+})();

@@ -1,0 +1,36 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # The app is static files served as they are: publish the repository, less what the site never loads.
+      - run: |
+          mkdir _site
+          tar -c --exclude=./_site --exclude=./.git --exclude=./.github --exclude=./tools --exclude='*.md' . | tar -x -C _site
+      # Stamp the build into the published version.js: the app shows it, names its cache after it, and offers
+      # "Update available" to anyone running an older build.
+      - run: |
+          V=$(sed -n "s/^self.OZONE_VERSION = '\(.*\)';/\1/p" version.js)
+          printf "self.OZONE_VERSION = '%s';\nself.OZONE_BUILT = '%s · %s';\n" "$V" "$(date -u +%Y-%m-%d)" "${GITHUB_SHA::7}" > _site/version.js
+          cat _site/version.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "about": "The plant library: scanned models the explorer draws in place of its generated plants. One entry per model; see library.js and the README's Plant library section.",
+  "models": [
+    {
+      "id": "fern_02",
+      "file": "fern_02.glb",
+      "name": "Fern (scanned)",
+      "role": "fern",
+      "share": 1,
+      "height": [
+        0.4,
+        1.0
+      ],
+      "variants": "roots",
+      "view": 45,
+      "source": "Poly Haven \u00b7 fern_02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "licence": "CC0",
+      "triangles": 6232
+    },
+    {
+      "id": "fern_02_tall",
+      "file": "fern_02.glb",
+      "name": "Tall fern (scanned)",
+      "role": "tallfern",
+      "share": 1,
+      "height": [
+        0.8,
+        1.4
+      ],
+      "variants": "roots",
+      "view": 60,
+      "tint": [
+        [
+          0.74,
+          0.84,
+          0.7
+        ],
+        [
+          0.95,
+          1.0,
+          0.86
+        ]
+      ],
+      "source": "Poly Haven \u00b7 fern_02, drawn taller and darker for cinnamon, ostrich and interrupted fern",
+      "url": "https://polyhaven.com/a/fern_02",
+      "licence": "CC0",
+      "triangles": 6232
+    },
+    {
+      "id": "fern_rosette",
+      "file": "fern_rosette.glb",
+      "far": "fern_rosette_far.glb",
+      "near": 14,
+      "name": "Fern rosette (reference frond)",
+      "role": "fern",
+      "share": 1,
+      "height": [
+        0.45,
+        0.85
+      ],
+      "variants": "roots",
+      "view": 45,
+      "source": "Fraxinus fern frond (fern_02_2k), set as rosettes of 6-9 fronds by tools/build-rosette.py",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 6644
+    },
+    {
+      "id": "grass_medium_02",
+      "file": "grass_medium_02.glb",
+      "name": "Grass tuft, green (scanned)",
+      "role": "grass",
+      "share": 0.7,
+      "height": [
+        0.25,
+        0.5
+      ],
+      "variants": "roots",
+      "view": 50,
+      "source": "Poly Haven \u00b7 grass_medium_02 (2k textures, packed at 1k)",
+      "url": "https://polyhaven.com/a/grass_medium_02",
+      "licence": "CC0",
+      "triangles": 7842
+    },
+    {
+      "id": "grass_dry",
+      "file": "grass_dry.glb",
+      "name": "Grass tuft, dry (scanned)",
+      "role": "grass",
+      "share": 0.3,
+      "height": [
+        0.25,
+        0.5
+      ],
+      "variants": "roots",
+      "view": 50,
+      "source": "Poly Haven \u00b7 grass_medium_02, its dry-grass colour map",
+      "url": "https://polyhaven.com/a/grass_medium_02",
+      "licence": "CC0",
+      "triangles": 7842
+    },
+    {
+      "id": "sedge_tuft",
+      "file": "grass_medium_02.glb",
+      "name": "Sedge tuft (scanned grass)",
+      "role": "sedge",
+      "share": 1,
+      "height": [
+        0.3,
+        0.6
+      ],
+      "variants": "roots",
+      "view": 50,
+      "tint": [
+        [
+          0.62,
+          0.78,
+          0.62
+        ],
+        [
+          0.82,
+          0.95,
+          0.78
+        ]
+      ],
+      "source": "Poly Haven \u00b7 grass_medium_02, darker and bluer for sedges",
+      "url": "https://polyhaven.com/a/grass_medium_02",
+      "licence": "CC0",
+      "triangles": 7842
+    },
+    {
+      "id": "shrub_sorrel_01",
+      "file": "shrub_sorrel_01.glb",
+      "name": "Wood sorrel (scanned)",
+      "role": "forb",
+      "share": 0.6,
+      "height": [
+        0.12,
+        0.25
+      ],
+      "variants": "roots",
+      "view": 32,
+      "source": "Poly Haven \u00b7 shrub_sorrel_01 (wood sorrel, Oxalis)",
+      "url": "https://polyhaven.com/a/shrub_sorrel_01",
+      "licence": "CC0",
+      "triangles": 3319
+    },
+    {
+      "id": "celandine_01",
+      "file": "celandine_01.glb",
+      "name": "Celandine (scanned)",
+      "role": "forb",
+      "share": 0.4,
+      "height": [
+        0.15,
+        0.3
+      ],
+      "variants": "roots",
+      "view": 32,
+      "source": "Poly Haven \u00b7 celandine_01",
+      "url": "https://polyhaven.com/a/celandine_01",
+      "licence": "CC0",
+      "triangles": 8966
+    },
+    {
+      "id": "rush_cards",
+      "file": "rush_cards.glb",
+      "name": "Rush (scanned blades)",
+      "role": "rush",
+      "share": 1,
+      "height": [
+        0.45,
+        0.9
+      ],
+      "variants": "roots",
+      "view": 60,
+      "source": "ambientCG \u00b7 Foliage001 blade scans on cards (tools/build-card-plant.py)",
+      "url": "https://ambientcg.com/view?id=Foliage001",
+      "licence": "CC0",
+      "triangles": 624
+    },
+    {
+      "id": "cattail_cards",
+      "file": "cattail_cards.glb",
+      "name": "Cattail (scanned blades)",
+      "role": "cattail",
+      "share": 1,
+      "height": [
+        1.3,
+        2.3
+      ],
+      "variants": "roots",
+      "view": 110,
+      "source": "ambientCG \u00b7 Foliage008 leaf scans on cards, painted spikes (tools/build-card-plant.py)",
+      "url": "https://ambientcg.com/view?id=Foliage008",
+      "licence": "CC0",
+      "triangles": 864
+    },
+    {
+      "id": "moss_clump",
+      "file": "moss_clump.glb",
+      "name": "Moss cushion (scanned)",
+      "role": "moss",
+      "share": 1,
+      "height": [
+        0.05,
+        0.1
+      ],
+      "variants": "roots",
+      "view": 30,
+      "source": "Poly Haven \u00b7 moss_01 sprigs packed into cushions (tools/build-clump.py)",
+      "url": "https://polyhaven.com/a/moss_01",
+      "licence": "CC0",
+      "triangles": 2600
+    }
+  ]
+}

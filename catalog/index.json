@@ -1,0 +1,791 @@
+{
+ "provider": "Natural Resources Canada \u2014 CanElevation Series, LiDAR Point Clouds (COPC)",
+ "licence": "Open Government Licence \u2013 Canada",
+ "baseUrl": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/",
+ "projects": [
+  {
+   "id": "NB/Aboujagane",
+   "label": "Aboujagane",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 50,
+   "points": 129081115,
+   "bbox": [
+    385869,
+    5103612,
+    394014,
+    5110529
+   ],
+   "file": "nb_aboujagane.json"
+  },
+  {
+   "id": "NB/Aroostook",
+   "label": "Aroostook",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 742,
+   "points": 1192172580,
+   "bbox": [
+    488099,
+    5207399,
+    551004,
+    5247234
+   ],
+   "file": "nb_aroostook.json"
+  },
+  {
+   "id": "NB/3_BATHURST",
+   "label": "BATHURST",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 499,
+   "points": 1657837535,
+   "bbox": [
+    287627,
+    5269528,
+    313869,
+    5306572
+   ],
+   "file": "nb_3_bathurst.json"
+  },
+  {
+   "id": "NB/4_22_23_BLACKS_HARBOUR",
+   "label": "BLACKS HARBOUR",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 11,
+   "points": 13069488,
+   "bbox": [
+    673047,
+    4990488,
+    676578,
+    4993914
+   ],
+   "file": "nb_4_22_23_blacks_harbour.json"
+  },
+  {
+   "id": "NB/9_Bath_Florenceville_LiDAR",
+   "label": "Bath Florenceville LiDAR",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 105,
+   "points": 228860735,
+   "bbox": [
+    603519,
+    5139286,
+    612112,
+    5155189
+   ],
+   "file": "nb_9_bath_florenceville_lidar.json"
+  },
+  {
+   "id": "NB/Bay_of_Fundy",
+   "label": "Bay of Fundy",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 220,
+   "points": 275383993,
+   "bbox": [
+    347317,
+    5051263,
+    440486,
+    5112862
+   ],
+   "file": "nb_bay_of_fundy.json"
+  },
+  {
+   "id": "NB/4_Blacks_Harbour_Poly_4-LiDAR",
+   "label": "Blacks Harbour Poly 4-LiDAR",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 18,
+   "points": 22936557,
+   "bbox": [
+    674344,
+    4989735,
+    678583,
+    4994032
+   ],
+   "file": "nb_4_blacks_harbour_poly_4_lidar.json"
+  },
+  {
+   "id": "NB/5_Charlo_to_Bathurst_LiDAR",
+   "label": "Charlo to Bathurst LiDAR",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 233,
+   "points": 614329754,
+   "bbox": [
+    693240,
+    5305806,
+    742080,
+    5323979
+   ],
+   "file": "nb_5_charlo_to_bathurst_lidar.json"
+  },
+  {
+   "id": "NB/ERD_2017_Refly",
+   "label": "ERD 2017 Refly",
+   "jurisdiction": "New Brunswick",
+   "year": 2017,
+   "crs": "EPSG:2960",
+   "tiles": 688,
+   "points": 14383636156,
+   "bbox": [
+    608424,
+    5011306,
+    650175,
+    5069979
+   ],
+   "file": "nb_erd_2017_refly.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi1",
+   "label": "ERD 2018 aoi1",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 15624,
+   "points": 342728551369,
+   "bbox": [
+    639052,
+    4965136,
+    818939,
+    5113929
+   ],
+   "file": "nb_erd_2018_aoi1.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi2",
+   "label": "ERD 2018 aoi2",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2961",
+   "tiles": 3517,
+   "points": 84520389984,
+   "bbox": [
+    294828,
+    5249639,
+    391355,
+    5320958
+   ],
+   "file": "nb_erd_2018_aoi2.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi3",
+   "label": "ERD 2018 aoi3",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 1682,
+   "points": 36875846496,
+   "bbox": [
+    569241,
+    5204102,
+    622477,
+    5274245
+   ],
+   "file": "nb_erd_2018_aoi3.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi4",
+   "label": "ERD 2018 aoi4",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 2184,
+   "points": 50787270441,
+   "bbox": [
+    635093,
+    5139886,
+    692763,
+    5204950
+   ],
+   "file": "nb_erd_2018_aoi4.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi5",
+   "label": "ERD 2018 aoi5",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 395,
+   "points": 3353050170,
+   "bbox": [
+    664775,
+    4936284,
+    684936,
+    4964243
+   ],
+   "file": "nb_erd_2018_aoi5.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi6",
+   "label": "ERD 2018 aoi6",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 211,
+   "points": 5026903504,
+   "bbox": [
+    495019,
+    5230509,
+    520088,
+    5245099
+   ],
+   "file": "nb_erd_2018_aoi6.json"
+  },
+  {
+   "id": "NB/ERD_2018_aoi7",
+   "label": "ERD 2018 aoi7",
+   "jurisdiction": "New Brunswick",
+   "year": 2018,
+   "crs": "EPSG:2960",
+   "tiles": 69,
+   "points": 151248116,
+   "bbox": [
+    649776,
+    4927327,
+    683080,
+    4985012
+   ],
+   "file": "nb_erd_2018_aoi7.json"
+  },
+  {
+   "id": "NB/Fredericton_2024",
+   "label": "Fredericton",
+   "jurisdiction": "New Brunswick",
+   "year": 2024,
+   "crs": "EPSG:2960",
+   "tiles": 9957,
+   "points": 529903884425,
+   "bbox": [
+    637663,
+    5084912,
+    779203,
+    5204451
+   ],
+   "file": "nb_fredericton_2024.json"
+  },
+  {
+   "id": "NB/Fundy_Trail",
+   "label": "Fundy Trail",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 164,
+   "points": 489636595,
+   "bbox": [
+    314373,
+    5037502,
+    335402,
+    5061215
+   ],
+   "file": "nb_fundy_trail.json"
+  },
+  {
+   "id": "NB/16_GRAND_MANAN",
+   "label": "GRAND MANAN",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 27,
+   "points": 25176155,
+   "bbox": [
+    676029,
+    4951859,
+    679539,
+    4959895
+   ],
+   "file": "nb_16_grand_manan.json"
+  },
+  {
+   "id": "NB/10_Hartland_LiDAR",
+   "label": "Hartland LiDAR",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 34,
+   "points": 60679030,
+   "bbox": [
+    611522,
+    5125659,
+    618364,
+    5131140
+   ],
+   "file": "nb_10_hartland_lidar.json"
+  },
+  {
+   "id": "NB/12_MEDUCTIC",
+   "label": "MEDUCTIC",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 19,
+   "points": 33574956,
+   "bbox": [
+    615541,
+    5092032,
+    620267,
+    5095712
+   ],
+   "file": "nb_12_meductic.json"
+  },
+  {
+   "id": "NB/NBDNR-2015",
+   "label": "NBDNR-",
+   "jurisdiction": "New Brunswick",
+   "year": 2015,
+   "crs": "EPSG:2960",
+   "tiles": 9955,
+   "points": 146727428120,
+   "bbox": [
+    637663,
+    5084912,
+    779018,
+    5204438
+   ],
+   "file": "nb_nbdnr_2015.json"
+  },
+  {
+   "id": "NB/NBDNR-2016",
+   "label": "NBDNR-",
+   "jurisdiction": "New Brunswick",
+   "year": 2016,
+   "crs": "EPSG:2960",
+   "tiles": 18904,
+   "points": 371510200958,
+   "bbox": [
+    627107,
+    5143923,
+    821788,
+    5329950
+   ],
+   "file": "nb_nbdnr_2016.json"
+  },
+  {
+   "id": "NB/0_NORTHUMBERLAND_STRAIT_1",
+   "label": "NORTHUMBERLAND STRAIT 1",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 759,
+   "points": 1480973906,
+   "bbox": [
+    355229,
+    5108868,
+    437458,
+    5158317
+   ],
+   "file": "nb_0_northumberland_strait_1.json"
+  },
+  {
+   "id": "NB/13_Nackawic",
+   "label": "Nackawic",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 38,
+   "points": 51580029,
+   "bbox": [
+    634824,
+    5090674,
+    639050,
+    5099137
+   ],
+   "file": "nb_13_nackawic.json"
+  },
+  {
+   "id": "NB/19_21_ST_ANDREW",
+   "label": "ST ANDREW",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 21,
+   "points": 26342162,
+   "bbox": [
+    650202,
+    4992038,
+    654947,
+    4996246
+   ],
+   "file": "nb_19_21_st_andrew.json"
+  },
+  {
+   "id": "NB/17_ST_GEORGE",
+   "label": "ST GEORGE",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 55,
+   "points": 104066566,
+   "bbox": [
+    666986,
+    4996475,
+    674354,
+    5005268
+   ],
+   "file": "nb_17_st_george.json"
+  },
+  {
+   "id": "NB/7_ST_GEORGE",
+   "label": "ST GEORGE",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 85,
+   "points": 105568252,
+   "bbox": [
+    666667,
+    4999444,
+    676792,
+    5011679
+   ],
+   "file": "nb_7_st_george.json"
+  },
+  {
+   "id": "NB/18_ST_STEPHEN",
+   "label": "ST STEPHEN",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 210,
+   "points": 375041588,
+   "bbox": [
+    629930,
+    5002884,
+    644096,
+    5025818
+   ],
+   "file": "nb_18_st_stephen.json"
+  },
+  {
+   "id": "NB/24_STANLEY_FREDERICTON",
+   "label": "STANLEY FREDERICTON",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 303,
+   "points": 674630292,
+   "bbox": [
+    669445,
+    5094110,
+    694477,
+    5131375
+   ],
+   "file": "nb_24_stanley_fredericton.json"
+  },
+  {
+   "id": "NB/1_SUSSEX_CORNER",
+   "label": "SUSSEX CORNER",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 64,
+   "points": 118767873,
+   "bbox": [
+    301813,
+    5062153,
+    312374,
+    5069576
+   ],
+   "file": "nb_1_sussex_corner.json"
+  },
+  {
+   "id": "NB/Shediac",
+   "label": "Shediac",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 18,
+   "points": 24694182,
+   "bbox": [
+    379487,
+    5116709,
+    385406,
+    5118267
+   ],
+   "file": "nb_shediac.json"
+  },
+  {
+   "id": "NB/Stoney_Creek1",
+   "label": "Stoney Creek1",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 30,
+   "points": 33335094,
+   "bbox": [
+    364046,
+    5094380,
+    368887,
+    5102699
+   ],
+   "file": "nb_stoney_creek1.json"
+  },
+  {
+   "id": "NB/Sussex_Fundy",
+   "label": "Sussex Fundy",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 7228,
+   "points": 16966845146,
+   "bbox": [
+    257288,
+    5005898,
+    353876,
+    5109405
+   ],
+   "file": "nb_sussex_fundy.json"
+  },
+  {
+   "id": "NB/TB_SouthCoast_2025",
+   "label": "TB SouthCoast",
+   "jurisdiction": "New Brunswick",
+   "year": 2025,
+   "crs": "EPSG:2961",
+   "tiles": 728,
+   "points": 27636987371,
+   "bbox": [
+    355276,
+    5107060,
+    442828,
+    5156453
+   ],
+   "file": "nb_tb_southcoast_2025.json"
+  },
+  {
+   "id": "NB/2_TRACADIE",
+   "label": "TRACADIE",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2961",
+   "tiles": 448,
+   "points": 1016067308,
+   "bbox": [
+    344835,
+    5251007,
+    366421,
+    5284534
+   ],
+   "file": "nb_2_tracadie.json"
+  },
+  {
+   "id": "NB/11_WOODSTOCK",
+   "label": "WOODSTOCK",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 75,
+   "points": 183543769,
+   "bbox": [
+    603828,
+    5106939,
+    613068,
+    5115481
+   ],
+   "file": "nb_11_woodstock.json"
+  },
+  {
+   "id": "NB/fundy_gagetown_lidar",
+   "label": "fundy gagetown lidar",
+   "jurisdiction": "New Brunswick",
+   "year": null,
+   "crs": "EPSG:2960",
+   "tiles": 8744,
+   "points": 20946726433,
+   "bbox": [
+    638248,
+    4984709,
+    735384,
+    5114929
+   ],
+   "file": "nb_fundy_gagetown_lidar.json"
+  },
+  {
+   "id": "UNIV_SHERBROOKE/Harrys_River_Watershed_UTM21_2016",
+   "label": "Harrys River Watershed UTM21",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2016,
+   "crs": "EPSG:2962",
+   "tiles": 1076,
+   "points": 14258655139,
+   "bbox": [
+    387049,
+    5380701,
+    437785,
+    5424661
+   ],
+   "file": "univ_sherbrooke_harrys_river_watershed_utm21_2016.json"
+  },
+  {
+   "id": "NL/Humber_2019",
+   "label": "Humber",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2019,
+   "crs": "EPSG:2962",
+   "tiles": 379,
+   "points": 2231424394,
+   "bbox": [
+    432452,
+    5421081,
+    489602,
+    5469951
+   ],
+   "file": "nl_humber_2019.json"
+  },
+  {
+   "id": "NRCAN/FHIMP_PICAI_NL_Newfoundland_UTM21_2024",
+   "label": "NL Newfoundland UTM21",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2024,
+   "crs": "EPSG:2962",
+   "tiles": 6548,
+   "points": 102063147112,
+   "bbox": [
+    558156,
+    5187670,
+    723885,
+    5484602
+   ],
+   "file": "nrcan_fhimp_picai_nl_newfoundland_utm21_2024.json"
+  },
+  {
+   "id": "NRCAN/FHIMP_PICAI_NL_Newfoundland_UTM22_2024",
+   "label": "NL Newfoundland UTM22",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2024,
+   "crs": "EPSG:3761",
+   "tiles": 8717,
+   "points": 134662349243,
+   "bbox": [
+    276114,
+    5164949,
+    363534,
+    5483164
+   ],
+   "file": "nrcan_fhimp_picai_nl_newfoundland_utm22_2024.json"
+  },
+  {
+   "id": "NRCAN/FHIMP_PICAI_NL_NorthWestCoast_2024",
+   "label": "NL NorthWestCoast",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2024,
+   "crs": "EPSG:2962",
+   "tiles": 868,
+   "points": 16468793211,
+   "bbox": [
+    413258,
+    5458769,
+    471833,
+    5549875
+   ],
+   "file": "nrcan_fhimp_picai_nl_northwestcoast_2024.json"
+  },
+  {
+   "id": "NRCAN/FHIMP_PICAI_NL_SouthCoast_2023",
+   "label": "NL SouthCoast",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2023,
+   "crs": "EPSG:2962",
+   "tiles": 370,
+   "points": 2920233345,
+   "bbox": [
+    439718,
+    5260558,
+    522213,
+    5285371
+   ],
+   "file": "nrcan_fhimp_picai_nl_southcoast_2023.json"
+  },
+  {
+   "id": "NRCAN/FHIMP_PICAI_NL_WestCoast_2023",
+   "label": "NL WestCoast",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2023,
+   "crs": "EPSG:2962",
+   "tiles": 2711,
+   "points": 40365549356,
+   "bbox": [
+    321255,
+    5269073,
+    446995,
+    5444113
+   ],
+   "file": "nrcan_fhimp_picai_nl_westcoast_2023.json"
+  },
+  {
+   "id": "NRCAN/St_Johns_2020_2",
+   "label": "St Johns",
+   "jurisdiction": "Newfoundland and Labrador",
+   "year": 2020,
+   "crs": "EPSG:3761",
+   "tiles": 3225,
+   "points": 40815048194,
+   "bbox": [
+    266947,
+    5199680,
+    378197,
+    5322926
+   ],
+   "file": "nrcan_st_johns_2020_2.json"
+  },
+  {
+   "id": "HC/Halifax_County_Coastal_2018",
+   "label": "Halifax County Coastal",
+   "jurisdiction": "Nova Scotia",
+   "year": 2018,
+   "crs": "EPSG:2961",
+   "tiles": 2465,
+   "points": 50686183115,
+   "bbox": [
+    415244,
+    4917002,
+    574636,
+    4982207
+   ],
+   "file": "hc_halifax_county_coastal_2018.json"
+  },
+  {
+   "id": "HC/Halifax_County_Inland_2018",
+   "label": "Halifax County Inland",
+   "jurisdiction": "Nova Scotia",
+   "year": 2018,
+   "crs": "EPSG:2961",
+   "tiles": 6351,
+   "points": 87827692793,
+   "bbox": [
+    401558,
+    4920094,
+    566558,
+    5014094
+   ],
+   "file": "hc_halifax_county_inland_2018.json"
+  },
+  {
+   "id": "PEI/Prince_Edward_Island_2020",
+   "label": "Prince Edward Island",
+   "jurisdiction": "Prince Edward Island",
+   "year": 2020,
+   "crs": "EPSG:2961",
+   "tiles": 6650,
+   "points": 72692903223,
+   "bbox": [
+    391605,
+    5088139,
+    579202,
+    5212658
+   ],
+   "file": "pei_prince_edward_island_2020.json"
+  }
+ ]
+}

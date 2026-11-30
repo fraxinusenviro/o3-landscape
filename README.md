@@ -1,0 +1,584 @@
+# OZONE Terrain & Vegetation Engine
+
+NRCan HRDEM terrain of Atlantic Canada in 3D — modelled hydrology and wet areas, watercourses cut into the ground as real
+channels, and procedural vegetation communities — as a standalone WebGL2 site with no framework or 3D engine. It opens on
+a **start screen**: open a recent project, or start a new one by placing an area of interest on the map. A synthetic
+demonstration landscape (inspired by the Wentworth Valley / Cobequid Hills, Nova Scotia; **not** surveyed) is one click
+away and works offline. A bare-earth DTM can also be imported as a GeoTIFF or an ESRI ASCII grid.
+
+## Quick start
+
+Open `index.html` in a current desktop browser, or (preferably) start a local HTTP server:
+
+```bash
+python3 -m http.server 8000
+```
+
+Navigate to `http://localhost:8000/`. The OZONE splash shows while the engine starts (the foliage atlas is painted and the
+trees and ferns are grown in background workers), then the start screen opens. `index.html?demo` (or `#demo`) skips the start
+screen and opens the demonstration landscape directly. The demonstration landscape works offline; the map, HRDEM and the
+fonts need a connection.
+
+## Version and updates
+
+The splash and the side panel's foot show the running build's version (`version.js`). When a newer build has been published
+— the page asks the server for `version.js`, uncached, at start, every 20 minutes and when the tab is shown again — an
+**UPDATE AVAILABLE** button appears at the top; clicking it drops the app's cached files and reloads. Projects, pins, paint and
+edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
+deploy is a new build; raise the number in `version.js` for a release.
+
+## Project modes
+
+A project opens in one of three **modes**, chosen with the MODE cards when it is created and changeable at any time at the top
+of the Vegetation tab. The panel shows only what the mode uses.
+
+- **Procedural** — a forest grown on the site: species, structure and ground flora from slope, wetness, the DSM and the GIS
+  layers. Its vegetation source is the procedural forest, the forest on DSM canopy heights or the LiDAR point cloud.
+- **Ecological** — the **community forest**: the vegetation engine's ecology decides *what* grows — which plant community holds
+  each place (one chosen, or *Mosaic by site*), and within it each species' share weighted by its habitat suitability there;
+  the community's canopy and understorey densities and gap frequency set how full the stand is — and the procedural forest's
+  structure decides *how* it stands (spacing by height, stand-age patches, gaps with regeneration, groves, growth forms,
+  sapling models). Its ferns are the community's ground layer, each species drawn as itself, with the library's scanned ferns
+  among them. *Community* and *Site fit* (how strongly suitability weighs) are in the Vegetation tab, and the species line
+  lists the communities found. On terrain with a DSM it stands on the measured canopy. The streamed engine (editable plants,
+  per-species sliders) is still there as the source *Plant communities · streamed, editable*.
+- **Blank** — bare terrain to design on. Nothing grows until a biome is painted, and then only where it is painted (the
+  painted ground grows as the procedural forest would); models are placed and scattered by hand. The **build toolbar** comes
+  out along the bottom and the view switches to Orbit.
+
+- **Wacky** — a modifier for any of the three, ticked when a project is created: the site is seeded with a mix from the wacky
+  library (below), the same objects in the same places each time the project is opened. *Models ▸ Wacky objects over the site*
+  turns them off and on, and works on the demonstration terrain too.
+
+**The build toolbar** (`builder.js`; always out in Blank, with the brush (`B`), and from *Models ▸ Build tools* in the others) is
+one bar with three tools, and shows the controls of the one in hand:
+- **BIOMES** — the biome brush. The biome is a **dropdown** (grouped, with its colour beside it); with it the brush's **size**,
+  **hardness** and **shape**, density, stand age, natural edges, and undo, redo, fill and clear.
+- **SCATTER** — the same brush, dropping **models** as it is dragged: the chosen model, or with *Mix the whole group* any of the
+  group shown, at an **amount** per 100 m² of ground covered, thinner toward a soft edge. *All at once* drops a number round
+  the middle of the view (DROP) or spreads them over the whole square (SEED SITE).
+- **PLACE** — click or tap the ground to place the chosen model.
+- **UNDO** and **CLEAR** act on what the tool in hand makes: paint for BIOMES; placed models for the others (a scatter stroke
+  is undone in one step).
+- The **model picker** (SCATTER and PLACE): a group dropdown — stones, deadwood, ground plants, shrubs, trees, scanned plants,
+  the wacky groups, your imported models — and that group's models as thumbnails drawn by the renderer itself, with a larger
+  preview of the chosen one and its size. Choosing a model takes up PLACE unless the scatter brush is in hand.
+
+**The wacky library** (`wacky.js`): about 150 objects that have no business in a forest, in six groups — eggs; garbage and
+street furniture (dumpster, garbage can, wheelie bin, traffic cone, hydrant, phone booth, shopping cart…); household (toilet,
+bathtub, couch, piano, vending machine…); food, mostly too big (donut, burger, pizza slice, toadstool…); animals (cow, moose,
+elephant, giraffe, penguin, a giant rubber duck, a tyrannosaurus…); and oddities (snowman, gnome, crashed saucer, lighthouse,
+disco ball, treasure chest…). None is a file: each is a few lines of solid modelling, built the first time it is wanted, in
+flat colours from one shared palette texture (one draw each). They are placed, scattered and seeded like any model, are
+drawn out to 1.1 km, and are solid to the vehicles. They are generated here, not surveyed, mapped or meant.
+
+
+The start screen is the map picker with a **projects sidebar**:
+
+- **Recent areas** — every area you have loaded, newest first: its name, size, how it is vegetated and when it was last
+  opened. *Open* loads it; ✎ renames it; ✕ removes it from the list (nothing else is deleted). Moving a recent area's square
+  makes it a new area.
+- **＋ New project / AOI** — name the project, place the square on LiDAR coverage (the HRDEM hillshade shows where), choose how
+  it is **vegetated** when it opens, and load it.
+- **Explore the demonstration terrain** — the synthetic landscape.
+
+Default vegetation for a new area: *Ecological plant communities* (the vegetation engine's mosaic by site), *General forest*
+(species and growth form inferred from the site), *Forest on measured canopy* (trees where the DSM shows canopy, at its
+height), *Open woodland and shrubs*, *Ground vegetation only*, or *Unvegetated*. It is a starting point: the Vegetation tab
+changes it at any time. Areas are remembered in this browser (`localStorage`, key `ozone.aois`).
+
+**Layers** on the start screen are read for the square once the terrain is up (so the scene is usable while they arrive):
+OpenStreetMap buildings in 3D, the NS forest inventory, NS wetlands, NS roads and, optionally, NS Topographic Database building
+footprints. The choice is remembered with the area; *Map ▸ GIS layers* changes and reloads them.
+
+## The button bar
+
+A row of tools under the header, in groups; each button drives the same control as the side panel, so the two always agree.
+
+- **Move** — walk · fly · orbit · drive (keys 1 2 3 4).
+- **View** — the view mode, exactly one at a time (keys 5–8): **Natural**; **X-ray** (X) — foliage thinned by an ordered
+  dither so the ground, stems and stand structure read through the crowns, and every plant drawn in its species' colour, with a
+  legend counting the plants of each species and a slider for how much foliage is kept; **Stands** — the forest inventory draped
+  on the ground: forest stands in their leading species' x-ray colour, other land by class, stand boundaries darker, mapped
+  wetland tinted (it reads the inventory for the square first if needed); **Relief** — bare earth.
+- **Tools** — one click tool at a time: **Identify** (I) — click the ground to read latitude/longitude, UTM, elevation, canopy
+  height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
+  closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B).
+- **Show** — buildings, contours, shadows, haze.
+- Load an area, the Plant Studio, capture view, and show or hide the side panel.
+
+## GIS layers, buildings and pins (Map tab)
+
+**GIS layers** (`gis.js`, `layers.js`) are read from NS GeoNOVA (ArcGIS REST) for the square and burnt into a 256² *land model*
+over it. What each is used for, and why:
+
+| Layer | Source | Used for |
+|---|---|---|
+| Forest inventory (stands) | NS DNRR Forest Inventory (`FOR_Forest`) | Each stand's species composition in tenths (SP1–SP4), crown closure and height set the **species mix, density and height** of the trees; its land class (`FORNON`) decides whether trees grow at all |
+| Wetlands | NSHN wet features | Peat and moss ground; black spruce and tamarack where there are trees |
+| Roads | NS Road Network | A cleared strip, paved (asphalt) or gravel by class and surface; trees, shrubs and boulders kept off |
+| Buildings | NSTDB 1:10 000 (optional) | Footprints at a nominal storey count; OSM is preferred where it has heights |
+
+**Ground by land class.** Where the layers are loaded, each class has its own ground surface: **forest** floors are needle
+litter under conifers (dark, red-brown, mossy where damp) and leaf litter under hardwoods, split by the stand's conifer share
+(from its species, or its softwood/mixedwood/hardwood cover type when none are listed); **agriculture, meadows, old fields,
+corridors** are field grass and lawn; **brush** shrubby regrowth; **barrens** red-brown heath over rock; **harvests** slash;
+**bogs** peat and sphagnum; **urban land** cool grey hardstanding with lawn patches; **unpaved roads, shores and beaches**
+gravel; **paved roads** asphalt. Building footprints keep trees off but are not painted (with buildings hidden, the ground
+shows). The six land-class photographs are listed and replaceable in *Terrain ▸ Ground textures* like the rest.
+
+Land classes from the forest inventory, and what they do to vegetation (trees · shrubs · ground plants, relative to forest) and
+ground: **forest** (stand species, density from crown closure) · **harvest** (few trees, many shrubs; litter and slash) ·
+**brush** (regeneration and shrubs; grass and litter) · **windthrow/dead** · **treated stand** · **moose meadow** (grass) ·
+**barren/blueberry** (heath; rock and moss) · **bog/wetland** (black spruce and tamarack; peat and moss) · **old field** (grass,
+scattered young trees) · **agriculture** (no trees; grass) · **coastal** (rock) · **urban, quarry, transport** (no trees;
+lawn and stony ground) · **utility corridor** (shrubs, no trees). NS species codes without a model in the engine go to the
+nearest equivalent (beech and tolerant hardwoods → sugar maple, poplar and intolerant hardwoods → white birch, red and jack pine
+→ white pine); the stand keeps its codes. With a DSM, the measured canopy still decides *where* trees stand (but never over a
+road or a roof) and the stand decides *which*. In plant-community mode the stand's composition replaces 85 % of the community's
+for trees and the habitat model only nudges it; ferns keep the community's. *Vegetation follows the layers* and *Ground
+textures follow the layers* switch each half off; the panel lists the land classes found and the stands' species.
+
+**Buildings** come from **OpenStreetMap** through OpenFreeMap's vector tiles (OpenMapTiles schema; `osm.js` decodes them):
+footprints with `render_height` — OSM's height, or its building levels × ~3.7 m, or a nominal height. Each stands on the lowest
+ground under its outline and rises to the mean ground plus its height, with storeys of windows, lit and shadowed with the scene.
+*Extrude in 3D* off lays the footprints flat; *Height scale* multiplies every height.
+
+**Pins**: turn on *Drop pins*, click the terrain. A pin shows its **latitude/longitude** (decimal and DMS), **UTM** (zone, easting,
+northing) and ground **elevation**; the datum is NAD83(CSRS) and heights are CGVD2013, as HRDEM is (on the demonstration
+terrain the coordinates are illustrative). Pins can be renamed, walked to, copied and exported as CSV or GeoJSON; they are kept
+per terrain in this browser.
+
+## Controls
+
+The panel is organised in **tabs**: Terrain, Move, Vegetation, Water, Map, Models and Sky.
+
+**Walk** (`1`)
+- Click inside the landscape to capture your mouse (ESC to release); drag to look on touch screens.
+- `W A S D` move, `Q E` turn, `SHIFT` sprint, `SPACE` jump.
+- Pace presets: Stroll (1.4 m/s), Hike (2.5), Jog (4), Run (9), or the speed slider.
+- **Walking figure** (`V`): a third-person view that follows a jointed figure in field gear (hi-vis vest with reflective bands, pack with straps and a bottle, cap, boots). Its feet are placed on the ground where they fall and roll through each step (heel strike, flat, toe-off); the pelvis turns with the stride and the shoulders against it; it leans into its speed and into the slope, breathes when standing, turns its head toward where you look, and casts a soft shadow.
+- **Figure** (Move tab): the walking figure can instead be a rigged character read from a model file (`figure.js`;
+  `figures/adventurer.glb`, "Adventurer" by Quaternius). Its skeleton is posed each frame from its idle, walk and run clips,
+  blended by what you are doing, and the mesh is skinned to it; walk and run follow the distance covered, so the feet keep
+  pace with the ground. It stands on the terrain under you but does not yet place each foot on a slope as the surveyor does.
+  `tools/pack-figure.py` packs another character the same way (it keeps the clips the explorer plays); add it to `FIGURES`.
+- **Cruise control** (`R`): keeps walking forward at the travel speed; steer with the mouse or `A` and `D`; `S` stops.
+- **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.
+
+**Fly** (`2`) and **Orbit** (`3`)
+- Orbit with a mouse: drag to turn, **Shift-drag** or middle-drag to pan, the **wheel** to zoom. On a touch screen: one finger
+  turns; **two fingers pinch to zoom, drag to pan and twist to turn**; a tap is a click (place, identify, pins). With the biome
+  brush out, one finger paints and two navigate. In Fly, a two-finger pinch moves forward and back.
+- Fly: `W A S D` move, `SPACE` ascend, `CTRL`/`C` descend. Orbit: drag to rotate, wheel to zoom, `W A S D` pans the target.
+- The on-screen **navigator** appears in both: drag the compass ring to turn (N stays pointing north), drag the centre pad to move, and hold the round buttons to rise and descend, move in and out, and tilt. **N** faces north; **⌂** gives an overview of the whole area.
+
+**Drive** (`4`)
+- Five vehicles (`drive.js`; *Vehicle* in the Move tab): a **field pickup**, a **trail 4×4**, an **ATV** with its rider, a
+  **monster truck** and a **classic pickup**, each with its own wheelbase, track, wheels, suspension travel, power and grip, modelled from smooth-shaded
+  parts (bodies with rounded, bevelled edges; tubes; lathed tyres with tread lugs; spoked rims) and drawn with clear-coated paint,
+  glass and chrome that reflect the sky and catch the sun.
+- The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
+  Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
+  finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,
+  steers and rides the ground. Another low-poly model with separate wheel nodes is added the same way: an entry in `VEHICLES`
+  with its file, scale, the palette colour that is paint, and its measured wheelbase and track.
+- **Wacky physics** (`G`, or the Move tab): low gravity, a much bigger engine, bouncy everything. It flies off crests and off its
+  own jump (`SPACE`), turns in the air (`W S` pitch, `A D` roll), bounces when it lands hard, ricochets off trees and can land on
+  its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
+- The vehicles `W` throttle, `S` brake and then reverse, `A D` steer, `SPACE` handbrake, `SHIFT` more
+  power, `V` cab or chase view; the mouse looks around. A **vehicle bar** above the read-out switches vehicle on the fly: a
+  button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed, gear, the slope under the wheels and the surface.
+- It reads the ground: it climbs slowly and runs away downhill (it cannot climb much past 27°), is fastest on paved and gravel
+  roads (GIS roads, the demonstration trail), slow on wet ground and peat, and very slow in water. The body rides its four
+  wheel contacts on a sprung, damped pose, so it pitches and rolls over the LiDAR's own relief; each wheel follows the ground
+  within its suspension travel.
+- Tree stems and snags over 3.5 m, large boulders and building footprints are solid (the truck is pushed off them); saplings,
+  shrubs and ferns are driven over. *Trees, boulders and buildings are solid* (Move tab) switches that off. Top speed (15–110
+  km/h) and the truck's colour are there too.
+- Leaving Drive parks the truck and stands you beside it; it stays where it is, and Drive from within 18 m gets back in.
+  Clicking the plan view moves the truck there. The physics is a simple arcade model, not a vehicle simulation.
+
+**Plan view** (bottom right): click it to jump there.
+
+**Flight paths** (Move tab): turn on *Add points by clicking the plan view* and click to lay out a path, or add the camera's current position. Each point has its own **height above ground**, editable in the list. The camera flies a smooth curve through the points, holding each height above the terrain it passes over. Choose where the camera looks (along the path, at the path's centre, or ahead and down), the speed, and whether it loops. *Circle round view* makes a ready orbit path. *Record video* saves the flight as a WebM file. Any movement key stops a flight. Paths last for the session and are cleared when new terrain is loaded.
+
+Other: *Capture view* downloads a screenshot.
+
+## Ground colour, shrubs and scatter
+
+- **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).
+- **Shrubs** come in three kinds: broad-leaved understorey shrubs in shade, **alder/willow clumps** (tall, crooked, many-stemmed) on wet and open ground, and low twiggy **heath** in the open. Tall-shrub cover also carries young trees, and low cover carries conifer seedlings.
+- **Foliage** is painted at life size (a sugar maple leaf about 12 cm, a few hundred leaves to a spray) and lit leaf by leaf: the
+  atlas carries a relief texture — each leaf's tilt and depth — so a flat card catches the sun unevenly and shows a sheen. It varies in brightness and hue within a crown, is darker and bluer inside than on its sunlit surface, glows when backlit, and no two crowns have the same outline.
+- **Scatter** (Models tab) places any number from 1 to 500 of the chosen item; larger numbers spread over a wider area.
+
+## Plant library
+
+`library/` holds scanned plant models drawn **as vegetation**: instanced with the generated plants through the same shader (sun,
+sky light, shadows, wind, distance thinning) and placed by the same rules. Each model has a **role** — the generated plant it
+stands in for — and takes a **share** of that plant's places (shares of one role add up; 1 replaces it outright), so it follows
+wetness, shade, the land model, painted biomes and the community forest exactly as the plant it replaces.
+
+**All ferns and ground vegetation are now scans:**
+
+| Role | Model | Source |
+|---|---|---|
+| fern | Fern | Poly Haven `fern_02` (four plants) |
+| tallfern (cinnamon, ostrich, interrupted) | the same fern, drawn taller and darker | Poly Haven `fern_02` |
+| grass | Grass tufts, green (70 %) and dry (30 %) | Poly Haven `grass_medium_02` and its dry colour map (five tufts) |
+| moss | Moss cushions on the shaded, moist forest floor and wet ground | Poly Haven `moss_01` sprigs packed into cushions by `tools/build-clump.py` |
+| sedge | the same tufts, darker and bluer | Poly Haven `grass_medium_02` |
+| forb | Wood sorrel (60 %), celandine (40 %) | Poly Haven `shrub_sorrel_01`, `celandine_01` |
+| rush | Blade scans on curved cards | ambientCG `Foliage001`, built by `tools/build-card-plant.py` |
+| cattail | Leaf scans on curved cards, with spikes | ambientCG `Foliage008`, built by `tools/build-card-plant.py` |
+
+All CC0. The scans are of the plants' **forms**: they are not Acadian species (one fern stands for all six ferns; celandine and wood
+sorrel for the forest-floor forbs). Shrubs, trees and stones are still generated. The streamed engine
+(*Plant communities · streamed*) keeps its own plants. The Models tab lists the library with its sources and a count of each in
+the scene, and places any of them by hand.
+
+| Field (`index.json`) | Meaning |
+|---|---|
+| `file` | a single-file `.glb`: triangle meshes and one base-colour texture whose alpha is the cut-out (optionally a normal map); meshopt compression is read |
+| `role`, `share` | as above; `sapling` (with `species`) replaces the smallest trees of those species |
+| `height` | `[min, max]` m, for placing by hand (in the vegetation each plant takes the generated plant's size) |
+| `variants` | `roots`: each root node of the file is its own plant |
+| `view` | how far it is drawn, metres |
+| `tint` | optional `[[r,g,b],[r,g,b]]` colour range (one model can serve two roles in two colours) |
+| `source`, `url`, `licence` | where it came from and under what terms — keep these for every model |
+
+To add a model: `python3 tools/pack-library-model.py model.gltf library/name.glb --alpha <material>=alpha.jpg [--only <material>]`
+(folds a separate alpha map into the colour texture, keeps the normal map and drops the rest), or
+`python3 tools/build-card-plant.py rush|cattail <ambientCG folder> library/name.glb` for card plants; `python3 tools/build-clump.py model.gltf diffuse alpha normal library/name.glb [pieces] [radius] [dome]` for carpets
+(moss) whose single pieces are too small to place one by one; then add its entry to
+`index.json` and to `sw.js`.
+
+Poly Haven's `fir_sapling` and `pine_sapling_small` were tried and removed: they model every needle as geometry (~400,000
+triangles each) and, simplified to an instancable size, are bare twigs. **Scanned trees** are planned in
+[`library/SCANNED-TREES-PLAN.md`](library/SCANNED-TREES-PLAN.md).
+
+## Standing water and flooding
+
+All still water — the hydrology model's lakes, painted water and a flood — is one smooth surface (`water.js`): a flat plane
+at each water body's level, cut by the terrain itself, so the shoreline follows the ground's contours exactly rather than a grid's
+cells. Each pixel knows the depth beneath it: clear and bed-coloured in the shallows, dark in the deep, a thin bright line at the
+shore. Shallow vegetated water is tea-brown with duckweed; flood water is silty.
+
+- **Painted water** (biome brush: *Open water*, *Shallow vegetated water*) digs its own basin: each painted pond takes the level of
+  the median ground it covers, and the ground inside is lowered to shelve from the shore to ~1.8 m (open) or ~0.4 m (shallow) —
+  by no more than that depth and two metres, so on a slope the pond fills the lower part and the upper part stays a bank. Erasing it gives the ground back. Shallow water grows cattails, sedges and rushes; open water nothing.
+- **Flood** (Water tab): fills everything below a chosen elevation; the panel reports the area under water.
+- Vegetation keeps out of the water (emergent plants in the shallows), the vehicles slow in it, and the plan view shows it.
+  Watercourses keep their own channels and water (`channel.js`).
+
+## Painting biomes
+
+*Paint biomes* (the brush in the button bar, `B`, or the Vegetation tab) brings out the build toolbar with the brush in hand.
+Pick a biome from its dropdown and drag on the ground —
+or on the plan view — and the land is repainted: the ground surface changes at once and the vegetation is regrown when the
+stroke ends, in every vegetation source (procedural forest, forest on DSM canopy heights, plant communities).
+
+| Biome | What grows |
+|---|---|
+| Spruce–fir forest · Acadian mixedwood · Tolerant hardwood · Hemlock grove · White pine stand · Birch and maple (young) | Forest of that composition, on needle or leaf litter, each with its own understorey (heath under pine, almost nothing under hemlock, ferns under hardwood) |
+| Treed swamp | Black spruce, tamarack and red maple on wet peat; cinnamon fern, sedge, alder |
+| Open bog | Sphagnum and peat, heath shrubs and sedge, a few stunted black spruce and tamarack |
+| Marsh | Cattail stands, sedges and rushes; no trees |
+| Alder thicket | Dense alder and willow clumps, a few young trees |
+| Regenerating cut | Dense young fir, spruce and birch over slash |
+| Meadow, old field | Tall grass and forbs, scattered shrubs and young spruce |
+| Pasture, lawn | Short grass only |
+| Heath barren | Blueberry heath over rock, a few stunted conifers |
+| Bare ground, gravel | Nothing |
+| Open water · Shallow vegetated water | A dug pond, ~1.8 m or ~0.4 m deep; cattails, sedges and rushes in the shallows |
+| Salt marsh | Cordgrass and salt hay on tidal mud |
+| Mudflat | Bare mud, a few sedges |
+| Sand beach · Gravel beach · Cobble beach | Sand with a little beach grass; shingle; rounded cobbles and boulders (placed as stones) |
+| Lichen barren (Cladonia) | Reindeer-lichen mats over thin soil and rock, low heath, a few stunted conifers |
+| Rock outcrop | Bedrock and boulders, lichen on the rock, heath in the cracks |
+| Wildflower meadow | Grass thick with flowers (forbs, and flecks of colour in the ground) |
+| Burnt forest | Standing charred snags over burnt ground; fireweed and grasses coming in |
+
+- **Brush**: size 2–80 m (`[` `]`, or Shift + wheel); **shape** (round, square or diamond; the outline on the ground shows
+  it); **hardness** (100% paints the whole shape; lower, the outer part thins out toward the edge, cell by cell, so the biome
+  feathers into what is there — a thin inner line shows where the solid core ends); **density** (a forest's crown closure;
+  cover for the rest); **stand age**
+  for forest biomes (regenerating, young, mature, old growth — the stand height); **natural edges** roughen the outline.
+  Right-drag or Alt-drag looks around while the brush is out; `W A S D` still move. **Eraser** removes paint.
+- **Undo / Redo** by stroke (`Ctrl+Z`, `Ctrl+Y`), **Fill** the whole square, **Clear**. *Show biome colours* tints the ground
+  by biome (and by inventory stand) while the brush is out. The bar lists the area painted in each biome (all of them in
+  its tooltip).
+- **How it works** (`paint.js`): a painted biome is a stand in the same land model the GIS layers fill — a land class (the
+  ground surface), a species composition, a crown closure and a height — plus how wet the ground is and the biome's own
+  palette of shrubs and ground plants. Paint lies over what the layers say: erasing gives the mapped stand back, reloading
+  the layers keeps the paint, and Identify reads it. Under a canopy height model the paint decides what stands on painted
+  ground, not the LiDAR. It works on the demonstration terrain too.
+- Paint is kept per terrain in this browser (`localStorage`, `ozone.paint.<terrain>`). The biomes are plausible assemblages
+  written as rules, not habitat models.
+
+## Vegetation (Vegetation tab and Plant Studio)
+
+**One generator draws every tree and fern** in the explorer — the forest, plant communities, plants you add, and the Plant
+Studio: the procedural vegetation engine in `veg/` (documented in [`veg/README.md`](veg/README.md)). Trees are grown as
+real branching skeletons and clothed in **textured foliage cards** from one painted atlas (`veg/atlas.js`: bottle-brush
+spruce sprays, flat two-ranked fir and hemlock sprays, five-needle white pine tufts, sugar maple, red maple and birch leaf
+clusters) over shaded crown masses, with near, mid and far levels of detail.
+
+**Source** (top of the tab) chooses where the vegetation comes from, and shows only the controls that apply:
+
+- **Procedural forest** — a stand grown on the site, not a scatter: stand development varies in patches (young, dense and
+  short grading into old, tall and wider-spaced, shorter on steep, wet and exposed ground); canopy trees keep a spacing that
+  grows with their height; gaps hold few canopy trees and fill with saplings, poles and shrubs; suppressed stems and advance
+  regeneration (mostly shade-tolerant conifer) stand beneath the canopy, the youngest drawn with the engine's sapling-stage
+  models; each species gathers in its own groves; conifer and hardwood sort into patches; crowns are fuller at gap and stand
+  edges; and stand and biome boundaries interfinger over a few metres. Density, deciduous mix and ground vegetation below.
+- **Forest on DSM canopy heights** — trees only where the canopy height model shows canopy, at its measured height.
+- **Plant communities** — canopy, understorey and fern layers by community and site suitability, streamed around you:
+  Acadian mixed, Red Spruce–Balsam Fir, Hemlock, Mixed hardwood, Forested swamp, Riparian forest, Fern-rich understorey, or
+  *Mosaic by site*. Density, the weight given to the site (slope, aspect, terrain position, plus the hydrology wetness,
+  channels and depth to water on real terrain), each species' share and the seed are adjustable; *Regenerate area* redraws a
+  patch; with the DSM, *Use LiDAR canopy heights* stands trees on the measured canopy. *Site inputs used* lists every input
+  and its source; missing data is never invented. The species–site rules are simplified demonstrations, not habitat models.
+- **LiDAR point cloud** — the classified returns themselves, in place of generated vegetation.
+
+Deadwood, the demonstration stream and *Regenerate vegetation* apply to every source. **Season** colours every tree and fern
+(and sets the streams' water level, below). *Demonstration scene* sets up spruce, fir and yellow birch of all sizes over
+ostrich and New York fern and stands you among them.
+
+**Plant Studio** (*Plant Studio* button): a large, movable, resizable window over the scene for one plant at a time.
+- Tree (11 species: red, white and black spruce, balsam fir, tamarack, eastern white pine, eastern hemlock, sugar and red
+  maple, yellow and white birch) or fern (ostrich, New York, cinnamon, sensitive, bracken, interrupted); growth stage;
+  **growth form** for trees (stand-grown, open-grown, spire, suppressed, slender pole, low fork, crooked).
+- A large live preview: drag to turn, wheel to zoom, ⟳ turns it slowly, ⌂ resets the view, ⤢ fills the window; *Near*,
+  *Mid* and *Far* show the levels of detail; the statistics give height, DBH, crown, branch and spray counts and triangles.
+- Every geometric parameter is a slider (trunk, crown, branching, foliage; fronds and pinnae for ferns). Identical
+  parameters and seed always give an identical plant.
+- *Add to terrain* (the studio folds to its title bar while you click the ground), *Export .glb* (binary glTF in metres, Y up,
+  origin at the base, the foliage texture embedded with the season's colour, species and parameters in the metadata),
+  *Preset JSON* and *Load JSON*.
+
+**Editing** (*Edit plants*): select a community plant or one you added by clicking it; change its height or orientation,
+move it, give it a new seed, duplicate or delete it; export it, or every plant within 15 m, as a `.glb`. Edits are stored
+as parameters (never geometry) for that terrain, in this browser.
+
+**Rendering and performance**: detail quality, community view distance, full-detail distance, maximum community plants,
+wind (all sources), and *Show level of detail*. Placement is deterministic (every plant comes from a global lattice cell) and
+streamed in 32 m chunks; each species is a few shared, instanced prototypes generated off the main thread.
+
+## Load real HRDEM from the map
+
+Choose **Load HRDEM from map** in the panel. A map of Atlantic Canada opens (Esri imagery, topographic or OSM, with the HRDEM hillshade overlaid to show where LiDAR coverage exists). Click the map to place the square, or drag it; you can also type `latitude, longitude`, jump to your location, or move the square to the map centre. Pick a size (250 m, **500 m** default, 1 km, 2 km) and press **Load terrain**.
+
+The bare-earth DTM is fetched directly from NRCan, in the same order the Fraxinus OZONE app uses:
+
+1. **HRDEM mosaic WCS 1.1.1** (`datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic`, coverage `dtm`) — server-rendered, fastest for a small box.
+2. **HRDEM STAC COGs** (`hrdem-mosaic-1m`, then `hrdem-mosaic-2m` where 1 m is absent) read by HTTP range request and resampled from EPSG:3979 in the browser — the fallback when the WCS is slow or empty.
+
+The *Source* selector forces either one. The square is sized in metres at its centre latitude and requested at 1 m cells (2 m for 2 km), then resampled to the 257 × 257 terrain mesh. Elevations are CGVD2013 metres. HRDEM NoData (some open water) is filled at the lowest elevation in the square and the panel states how much was filled; a square with almost no coverage is refused rather than drawn flat. Leaflet, proj4 and geotiff.js load on demand from jsDelivr, so the map loader needs a connection. The last square is remembered in `localStorage`. From the console: `HRDEMMapLoader.load(lat, lon, size, 'auto'|'wcs'|'stac', dsm, mappedWater)`.
+
+### Real canopy from the DSM
+
+With **DSM canopy heights** ticked in the map loader (default), the HRDEM surface model is fetched on the same grid and the canopy height model is CHM = DSM − DTM. **Cover follows the CHM directly** — there is no treetop detection:
+
+| CHM height | Cover | Drawn as |
+|---|---|---|
+| ≥ 7 m | Trees | Spruce or maple at the canopy height around the stem |
+| 2–7 m | Tall shrubs | Tall shrubs; above 4.5 m, half are young trees |
+| 0.5–2 m | Low vegetation | Low shrubs at the CHM height |
+
+Stems are packed by a minimum spacing that grows with the canopy height at that spot (about 2.2 m for a 7 m stand, 4.5 m for a 22 m one), so local stem density is whatever fills the measured canopy. *Forest density* tightens or loosens that spacing (up to 24,000 trees and 14,000 tall shrubs). **Cover and heights are measured; species are inferred** from crown shape and wetness, and the deciduous-mix slider nudges it. Buildings are tall in a CHM too and are not separated from trees. *Vegetation ▸ Procedural forest* switches to the procedural forest.
+
+### Ground vegetation
+
+Ground plants are placed by wetness (the Wetland Evidence Index, and distance to water): bunchberry and grass tufts on dry ground (grass in the open), wood ferns on moist ground, tall ferns on wet ground under cover, sedges and rushes on wet open ground and banks, and cattail stands at the water's edge and on saturated ground. *Ground vegetation density* scales all of it from 0 to 300%.
+
+### Hydrology, wet areas and mapped water
+
+On any real terrain, `hydrology.js` models drainage and the **Wetland Evidence Index (WEI)**.
+
+**Analysis halo.** The map loader fetches the DTM for the square plus a margin (60% of the square's side, between 150 and 600 m — 300 m for a 500 m square) and the model runs on that whole window, so contributing area, channels and depth to water at the square's edge come from the ground that actually drains into it. Only the square is displayed. A file import has no halo, and the panel says so.
+
+**Mapped water (Nova Scotia).** With *NS mapped water* ticked in the loader, watercourses and waterbodies are read from the NS Topographic Database hydrography (the NSHN service at `nsgiwa.novascotia.ca`, the same layers and feature-code rules Fraxinus OZONE uses; swamp, marsh and bog polygons are left out because those are wetlands, which are modelled here). They are drawn on the terrain and used by the model: mapped watercourses are burned 2 m into the routing surface so modelled flow follows them, and both are water sources for depth to water and height above drainage. Outside Nova Scotia the query returns nothing and the panel says so.
+
+**The model.** OZONE's `standard` conditioning — mapped watercourses burned, then **selective breaching** of barriers up to 30 m long and 5 m deep (road embankments and berms are cut through rather than ponding water behind them; ported from OZONE's `selectiveBreach`), then Priority-Flood fill (with ε) — followed by D8 routing, flow accumulation, modelled channels above a contributing-area threshold with Strahler order, open water (mapped waterbodies, HRDEM NoData, and detected coherent flat surfaces), then the five WEI terms.
+
+**Wet areas = the Wetland Evidence Index**, restated term for term from OZONE (`lib/wetlandEvidence.ts`, profile `ns-hrdem-v1`): a weighted mean of five linear memberships, multiplied by a slope gate.
+
+| Term | Weight | Full evidence at | No evidence at |
+|---|---|---|---|
+| Depth to water (slope-weighted cost distance from water) | 0.30 | 0.10 m | 1.00 m |
+| Height above nearest drainage | 0.20 | 0.5 m | 4.0 m |
+| Topographic wetness index | 0.18 | 12 | 6.5 |
+| Depression depth (pre-burn fill) | 0.17 | 0.50 m | 0.05 m |
+| Topographic position, 15 m radius | 0.15 | −0.30 m | +0.10 m |
+
+Slope gate: ungated to 4% grade, fully suppressed at 15%. Open water is excluded (a lake is not wet ground). Potential wetland is index ≥ the **threshold** (default 0.45, OZONE's candidate threshold; slider 0.25–0.85) in patches of at least 500 m². The **boundary line** (thin and solid) is the level set of the index at the threshold, traced by marching squares, so it sits where the index crosses the threshold rather than on cell edges.
+
+The *Hydrology* panel has Natural / Classified symbology (Classified paints OZONE's index classes: low 0.25–0.45, possible 0.45–0.65, likely 0.65–0.85, very likely ≥ 0.85, in a choice of six colour ramps, as four classes or a continuous blend, with adjustable opacity; mapped watercourses navy, modelled channels by stream order), switches for mapped water, modelled watercourses, wet areas and the wetland boundary, and sliders for the index threshold and channel initiation. Modelled channels are drawn only beyond mapped water, so a mapped reach is not drawn twice. Vegetation follows the model, and the minimap shows all of it.
+
+**What this is not.** The index is terrain evidence only — not a probability and not a delineation; soils and vegetation are not observed. Differences from OZONE: depression depth is measured on the raw surface, flats are routed by the fill's ε gradient, and the grid is the explorer's ~2 m mesh rather than a 1 m study grid. Mapped water is placed with a simple local projection and can sit a metre or two from the LiDAR.
+
+### Watercourse channels
+
+Every watercourse — mapped (NSTDB), modelled from the DEM, or the demonstration stream — is **cut into the terrain as a
+channel** (`channel.js`, Water tab ▸ *Watercourse channels*) instead of being a uniform ribbon laid on the ground. Five
+connected systems:
+
+1. **Channel geometry.** Where the DEM shows a channel (a trough at least 0.25 m deep between two bank tops), its bank tops,
+   width, depth and position are **measured** from cross-sections every metre and the centreline is snapped to it. Where it
+   does not, the channel is **reconstructed**: bankfull width from contributing area by hydraulic geometry
+   (W = 2.9 · A^0.42, A in km²), depth from width, and a meander (wavelength ~11 widths) kept on the valley floor. Either way:
+   width varies along the reach, cross-sections are asymmetric at bends (steep, deep outer bank; gentle inner bank with a
+   point bar), outer banks are undercut, and incision changes gradually. LiDAR rarely reaches a submerged bed, so even a
+   measured channel's bed is set below the DEM's thalweg by an inferred water depth — the DEM constrains the geometry, it
+   does not dictate every feature. The bed never sits more than ~1.8 depths below its own banks: over a rise it rises and
+   water ponds behind it.
+2. **Terrain modification.** The surface grid is carved (only ever lowered) along every channel, so the terrain mesh,
+   walking, plant placement and shadows all follow the channel.
+3. **Bed and bank materials.** Bed substrate by reach type and unit (silt and organic deposits in lowland glides and pools,
+   gravel on pool–riffle reaches, cobble on riffles, boulders on step–pool and cascade reaches), drawn as stones sized by
+   the grain; banks of exposed mineral soil in bands with roots where they are cut, wet gravel at the toe, sod at the top,
+   and an apron that fades into the ground. Cobbles, boulders (lines of them at step lips), large wood across and along the
+   channel, and root wads at undercut banks are placed as instances.
+4. **Hydraulic morphology.** By bed slope: lowland glide (< 0.5 %), pool–riffle (0.5–3 %: pools at bend apexes and below
+   wood, riffles at inflections, ~6 widths apart), step–pool (3–8 %: boulder steps every 2–3 widths, the bed a staircase),
+   cascade (> 8 %). Confined reaches (valley walls close) are narrower with steeper banks.
+5. **Riparian vegetation.** A zone map — water, active bed and bars (scoured: nothing grows), lower bank, bank, bank top,
+   floodplain — with each point's height above the water steers the ground layer: sedges, rushes and cattails at the water's
+   edge, grasses and tall ferns on the banks, alder and willow on the bank tops; trees keep clear of the channel. Plant
+   communities read the same channels as their water and distance-to-water layers.
+
+**Three surfaces, adjustable separately**: the *bed*, the *banks* (with the adjoining terrain apron) and the *water*, each
+switchable. *Incision depth* (0.3–2.2× the measured or reconstructed depth), *Water level* (share of bankfull depth; follows
+the season — spring high, summer low — until set; *Season* returns it), *Bank undercut*, *Meandering* (reconstructed reaches
+only), *Bed material* (finer or coarser than the reach gives) and *Smallest channel* (modelled channels draining less are
+not cut). The water is depth-toned (shallow water shows the bed), ripples faster and foams on riffles and steps, and reflects
+the sky. The panel reports the reaches, the share measured from the DEM, the reach types and units, and the wetted area.
+In the *Classified* hydrology style the analytical ribbons (by stream order) are drawn instead.
+
+### Contours
+
+*Topography ▸ Elevation contours* (off by default; the contour button in the bar) draws fine contour lines at 0.5, **1**, 2, 5 or 10 m. Options: index contour every 2nd, 4th, **5th** or 10th line (or none), line colour, line weight, index line weight (1–2× the regular line, default 1.6×) and opacity. Lines are computed per pixel from the surface elevation, so they are exact at any zoom and fade out where they would merge.
+
+### Terrain surface
+
+The terrain is drawn from the elevation grid **at the resolution it was delivered** — 1 m cells for a 500 m HRDEM square (a 500 × 500 mesh), not the ~2 m analysis grid — so the LiDAR's own micro-topography (hummocks, ruts, banks, old road beds) is in the mesh, and plants and the camera stand on it. Two controls under *Terrain source*:
+
+- **Terrain smoothing** — a Gaussian of 0–4 m applied to that surface. *None* (default) is the LiDAR as delivered.
+- **LiDAR relief emphasis** — strengthens the shading of the surface's departure from its ~5 m trend (1× is true shading, default 2.5×), so fine relief reads without the broad slopes darkening.
+
+Hydrology always runs on the unsmoothed elevations. GeoTIFF and ASCII imports keep their own resolution up to 700 cells a side.
+
+### Shadows, bare earth and vertical exaggeration
+
+- **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the ground and on each other, from a depth map of the whole square drawn from the sun's direction. It is redrawn when the sun, terrain or vegetation changes, not every frame, so swaying leaves keep still shadows.
+- **Bare-earth view** (*Terrain source*): hides vegetation and ground cover and shows the LiDAR surface as a neutral shaded relief lit from three directions. Wetland classes, water, contours and the wetland boundary still draw on it.
+- **Ambient occlusion**: ground below its ~5 m trend (hollows, ruts, channels) is darkened and ground above it lightened, always on, strongest in the bare-earth view.
+- **Vertical exaggeration** (1–6×): stretches elevations for display. Contours, the elevation readout and hydrology keep true elevations; vegetation keeps its true height.
+
+### Species
+
+Eleven tree species, all from the vegetation engine: red, black and white spruce, balsam fir, tamarack, eastern white pine,
+eastern hemlock, sugar and red maple, yellow and white birch — each with its own architecture (whorled or alternate
+branching, excurrent leader or forking stems, crown shape) and its own painted foliage (spruce sprays; flat fir and hemlock
+sprays; long pine tufts; maple, red maple and birch leaf clusters) and bark (birch bark is drawn in code: white, or bronze for
+yellow birch, with dark lenticels). The ground ferns are the engine's New York, sensitive and bracken ferns, and cinnamon,
+ostrich and interrupted ferns on wet ground.
+
+**Species are inferred from the site, not from an inventory**: black spruce and tamarack on wet ground (tamarack where it is
+also open), balsam fir and hemlock in shade on moist ground, white spruce and white pine in the open on dry ground, red
+spruce in stands; red maple where wet, sugar maple and yellow birch on upland, white birch in openings and young stands. The
+panel lists the resulting mix.
+
+### LiDAR point cloud
+
+*Vegetation ▸ Load LiDAR point cloud* reads the classified LiDAR returns for the loaded square from NRCan's CanElevation point clouds (COPC files read by range request) and shows them **in place of the generated vegetation** (*Vegetation ▸ LiDAR point cloud*). Colour by natural tones, classification, height above ground or return intensity; choose the point size; switch vegetation, ground and building returns on and off.
+
+- **Coverage: Halifax County (NS), all of Prince Edward Island, most of New Brunswick, and parts of Newfoundland** — 49 NRCan acquisition projects and about 123,000 tiles. `catalog/index.json` lists the projects with their coordinate system and extent; each project's tile list is its own file, fetched only when the square falls inside that project. The rest of Nova Scotia has no NRCan-hosted point clouds. Elsewhere the loader says there is nothing to load.
+- **Overlapping surveys**: New Brunswick was flown several times. One survey is read per load — the one covering most of the square, the newest among equals — never a mix. Where others exist, a *Survey* selector lists them and reloads from the one you pick.
+- **Vertical datum**: HRDEM heights are CGVD2013 and some point clouds are CGVD28. The median gap between the cloud's own ground returns and the terrain under them is removed, and the panel reports the adjustment when it is 5 cm or more.
+- **Classification varies by survey**: some classify vegetation into low, medium and high; others leave everything that is not ground or building unclassified. Either way, vegetation is taken from height above ground.
+- `tools/build-copc-index.py` (adapted from Fraxinus HabLab) rebuilds or extends the index from the files' own headers: `python3 tools/build-copc-index.py ON/Lake_Simcoe_2019`. Projects in UTM zones 19–22 are recognised; other zones need their projection added to `pointcloud.js`.
+- A point budget (1–12 M) takes whole octree levels, coarsest first, so it thins the cloud evenly rather than cropping it. The panel reports how many of the available returns were read and the class mix.
+- copc.js and laz-perf load on demand from jsDelivr.
+
+### Ground by land cover
+
+The ground texture is chosen from **land cover combined with wetness**: leaf litter and moss under tree canopy, grass and low growth in the open, stony soil where the ground is bare, a plain hard surface on buildings and roads; wet and open reads as bog (sphagnum, pools), wet under canopy as swamp floor. Land cover comes from the canopy height model when that is all there is. Loading the point cloud refines it from the LiDAR classes: canopy and low vegetation as the share of returns at those heights, buildings and road surface from their classes, and bare ground from the brightness of the ground returns. *Terrain source ▸ Ground by land cover* turns it off.
+
+### Model library and imported models
+
+*Models* holds a library of generated natural items — small rocks to large boulders, stumps, logs of three sizes, standing dead trees, grass tufts, sedges, rushes, cattails, ferns, shrubs of three sizes and all nine trees. Pick one, set its size, and either turn on **Place on click** and click the ground, or **Scatter 20** around the view centre; **Undo** and **Clear** remove them. A *Rocks and boulders* slider also scatters stones automatically, thickest on steep ground.
+
+**Import 3D model (.glb)** adds your own model to the list: single-file glTF binary, metres, Y up, triangle meshes with base colour and texture. Meshopt-compressed files (`gltfpack -c` / `-cc`, with quantised attributes) are read; the decoder loads on demand from jsDelivr. Draco and KTX2 compression are not decoded and are refused with a message. Imported models are lit by the scene's sun, cast and receive shadows, and are placed like library items. Placed items last for the session only.
+
+### Tree form
+
+Each species is grown in several **growth forms** by the vegetation engine (the same forms the Plant Studio offers), and a tree's form is chosen from where it stands (with a DSM: how open the canopy is 6 m around it, and whether taller neighbours overtop it):
+
+- Conifers: stand-grown, narrow spire (dense stands, wet ground), open-grown (stout, long branches, crown to the ground), suppressed (thin, sparse, crown high on a wandering stem).
+- Broadleaves: stand-grown, open-grown (short stout bole, wide crown), slender pole, low fork (co-dominant stems), crooked.
+
+On top of the form, every tree gets its own **stem diameter** (0.7–1.55× the model's) and its own **lean and sweep** off vertical: most stand nearly plumb, a few lean noticeably, more of them on wet or steep ground. Standing dead trees lean more.
+
+### Deadwood and bark
+
+*Vegetation ▸ Deadwood* adds standing dead trees (about 3.5% of stems, rising to 15% on wet ground: bare, branch-shedding, broken-topped), and coarse woody debris on the forest floor under tree cover — fallen logs of 3–14 m, mossed on their upper side, and stumps.
+
+### Photographic textures
+
+Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
+
+*Terrain ▸ Ground textures* shows the five ground photographs and where each is used, opens each full size, and lets you **replace** one with your own image (drawn into the same 512² layer; kept in this browser) or reset it. *Texture size* sets the metres one photo covers, *Texture contrast* how strongly its own patches show, *Hollow shading* how much hollows below the local trend darken. They load after start-up; until then, or offline on a first visit, the generated bark and procedural ground are used. *Terrain source ▸ Photo ground textures* switches the ground back to procedural.
+
+### Simulated sky
+
+*Atmosphere ▸ Sky ▸ Simulated* replaces the simple gradient with [@takustaqu/atmosphere](https://www.npmjs.com/package/@takustaqu/atmosphere) (MIT, no dependencies, loaded on demand from jsDelivr, so it needs a connection). Its sky for the site's latitude and longitude, the chosen **date** (June solstice, September equinox, December solstice, or today), the **solar hour** (now 0–24, so night skies work) and the **weather** preset (clear, fair, summer cumulus, dappled, overcast, fog, rain, thunderstorm, snow) is baked into a cubemap whenever one of those changes. The scene is then lit from the model: the sun's (or moon's) direction and strength, and the horizon colour for the haze. Baking rather than running the sky every frame keeps the frame rate unchanged and puts the sky in screenshots; the cost is that clouds do not drift and rain or snow do not fall.
+
+### Surfaces and atmosphere
+
+Ground is shaded procedurally: leaf litter, moss and grass in patches at three scales, bedrock and lichen on steep ground, peat and sphagnum where wet, and fine relief up close. Water has animated ripples, sky reflection and sun glint. *Atmosphere ▸ Atmospheric haze* turns distance haze off for a clear view of the whole area.
+
+## Import actual HRDEM data from a file
+
+1. Obtain NRCan HRDEM bare-earth DTM data through the CanElevation STAC collection `hrdem-mosaic-1m` or `hrdem-mosaic-2m` (https://datacube.services.geo.ca/stac/api/).
+2. In QGIS clip a **roughly 500 × 500 m** AOI (recommended); reproject to a metric projected CRS such as NAD83 / UTM zone 20N (`EPSG:26920`) where needed.
+3. Export a **single-band 32-bit float GeoTIFF** (elevation in metres). Prefer 1 or 2 m pixel spacing.
+4. In the explorer choose **Import HRDEM elevation** and select the file. The WebGL terrain is rebuilt from actual raster values. Vegetation remains illustrative until species, canopy-height or other GIS layers are connected.
+5. GeoTIFF imports require an Internet connection for the on-demand `geotiff.js` decoder. You can alternatively export an ESRI ASCII grid (`.asc`) from QGIS, which can be imported offline.
+
+The viewer resamples up to 257 × 257 terrain vertices, for rendering performance. The importer uses raster pixel spacing to preserve horizontal scale (within the limits of correctly defined CRS metadata) and preserves elevation units. No vertical exaggeration is applied. The current importer supports metre-based projected rasters and can handle dimensions of 20 m–3 km. Missing raster values are replaced with the dataset's valid mean; use a DEM without large NoData holes.
+
+**Data provenance:** The demonstration landscape is invented for demonstrating the engine, not sourced from any geographical DEM (its stream's valley floor is shaped to fall steadily downstream). The selected geographical *theme* is the real Wentworth Valley at approximately 45.607 N, −63.548 W. The map loader downloads NRCan HRDEM only when you ask it to. The demonstration stream is simulated and is intentionally disabled when importing a real DEM.
+
+## GitHub Pages deployment
+
+Upload the contents of this folder to the root of a repository on its `main` branch, then enable **Settings → Pages → Build and deployment → GitHub Actions**. The included `.github/workflows/deploy.yml` workflow will publish the site when you push.
+
+## Architecture
+
+- `index.html` — interface and data controls; the OZONE splash; `brand/` holds the OZONE mark, wordmarks and icons (from Fraxinus OZONE)
+- `styles.css` — immersive HUD / responsive design
+- `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
+- `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
+- `canopy.js` — canopy height model sampling
+- `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it
+- `gis.js` — the GIS layer catalogue (NS GeoNOVA), the forest-inventory reading (species codes, land classes), rasterising to the land model, UTM (pure; `test/gis.test.js`)
+- `osm.js` — OpenStreetMap buildings: a vector-tile decoder, footprints, triangulation and the extrusion mesh (pure; `test/gis.test.js`)
+- `layers.js` — GIS layers, buildings and pins in the explorer (the Map tab), the Stands view and Identify
+- `toolbar.js` — the button bar, the view modes and the x-ray legend
+- `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
+- `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
+- `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
+- `trees.js` — shrubs (hobblebush-like, alder, heath), snags, logs, stumps, rocks and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `textures/` — CC0 bark and ground photographs (Poly Haven)
+- `manifest.webmanifest`, `sw.js` — installability and caching
+- `.github/workflows/deploy.yml` — GitHub Pages static deployment
+
+## Present limits
+
+This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, dense ground vegetation, terrain tiling/LOD or VR. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
+
+Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures from Poly Haven (CC0). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.

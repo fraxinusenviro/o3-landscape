@@ -404,6 +404,7 @@
     if (name) document.body.dataset.sheet = name; else delete document.body.dataset.sheet;
     if (name !== 'editor') right.classList.remove('full');
     for (const b of mbar.children) { const on = b.dataset.sheet === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (name === 'tools') { const t = TABS.find((x) => x.id === P.ribbon.tab); if (t) tabList.scrollLeft = t.tabEl.offsetLeft - 24; }
     if (name === 'contents') tocRender(true); if (name === 'assets') assetSync(); ribbonSync();
     if (!name && document.activeElement && (left.contains(document.activeElement) || right.contains(document.activeElement) || bottom.contains(document.activeElement) || ribbon.contains(document.activeElement))) document.activeElement.blur(); // let the keyboard go with the sheet
   }

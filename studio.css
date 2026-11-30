@@ -174,7 +174,7 @@ body.stu-resizing{user-select:none;cursor:col-resize}body.stu-resizing.h{cursor:
 .stu-assets .bd-item span{max-width:84px}
 .stu-assets .bd-item.gone{display:none}
 .stu-assets-note{font-size:11px;color:var(--stu-mute);padding:6px 2px}
-.stu-biome-head{flex:1 1 100%;font-size:9.5px;letter-spacing:1.2px;font-weight:700;color:#8fb19c;margin:4px 0 -2px;text-transform:uppercase}
+.stu-biome-head{flex:1 1 100%;grid-column:1/-1;font-size:9.5px;letter-spacing:1.2px;font-weight:700;color:#8fb19c;margin:4px 0 -2px;text-transform:uppercase}
 .stu-biome-head:first-child{margin-top:0}
 
 /* ---------------------------------------------------------------- status bar */
@@ -322,8 +322,10 @@ body[data-layout=mobile] #app.stu .telemetry-panel{left:6px;top:6px;bottom:auto;
 body[data-layout=mobile] #app.stu .two-columns:not(.bottom-stats),body[data-layout=mobile] #app.stu .bottom-stats>div:first-child{display:none}
 body[data-layout=mobile] #app.stu .minimap-wrap{width:124px;right:6px;bottom:6px;padding:5px}
 body[data-layout=mobile] #app.stu .minimap-footer{display:none}
-body[data-layout=mobile] #app.stu .navigator{right:auto;left:6px;bottom:104px;transform:scale(.72);transform-origin:bottom left}
+body[data-layout=mobile] #app.stu .navigator{right:auto;left:6px;bottom:112px;transform:scale(.72);transform-origin:bottom left}
 #app.stu .mobile-pad{display:none}
+/* the navigator (fly, orbit) and the movement pad do the same job: on a phone the navigator has the corner to itself */
+body[data-layout=mobile] #app.stu:has(#navigator:not([hidden])) .dpad{visibility:hidden}
 body[data-layout=mobile] #app.stu .mobile-pad{display:flex;left:8px;right:8px;bottom:8px;z-index:4;pointer-events:none}
 body[data-layout=mobile] #app.stu .mobile-pad button{pointer-events:auto;width:48px;height:44px}
 body[data-layout=mobile] #app.stu .vertical-controls{margin-right:132px}
@@ -336,6 +338,7 @@ body[data-layout=mobile] #app.stu>.veg-studio{left:0!important;top:var(--sat)!im
 body[data-layout=mobile][data-sheet=editor] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=assets] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=editor] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=assets] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=editor] #app.stu .navigator,body[data-layout=mobile][data-sheet=assets] #app.stu .navigator{display:none}
 /* a phone on its side: the sheets stand at the right instead of covering the ground from below */
 body[data-layout=mobile][data-orient=land] .stu-right,body[data-layout=mobile][data-orient=land] .stu-bottom,body[data-layout=mobile][data-orient=land] .stu-ribbon{left:auto;top:0;width:min(380px,56vw);height:auto!important;max-height:none;padding:var(--sat) var(--sar) var(--sab) 0;border-radius:0;border-top:0;border-left:1px solid var(--stu-line2);transform:translateX(102%)}
+body[data-layout=mobile][data-orient=land][data-sheet=editor] .stu-right,body[data-layout=mobile][data-orient=land][data-sheet=assets] .stu-bottom,body[data-layout=mobile][data-orient=land][data-sheet=tools] .stu-ribbon{transform:none}
 body[data-layout=mobile][data-orient=land] .stu-grab{display:none}
 body[data-layout=mobile][data-orient=land] .stu-mbar{height:calc(46px + var(--sab))}body[data-layout=mobile][data-orient=land] .stu-mbar button{flex-direction:row;gap:7px}
 body[data-layout=mobile][data-orient=land] .stu-ctx{flex-basis:36px}

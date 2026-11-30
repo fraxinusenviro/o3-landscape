@@ -59,6 +59,9 @@
       document.body.classList.add('scene-popped'); sceneShims(w); forwardKeys(w);
       if (typeof planShow === 'function') { planShow(true); PlanView.rehost(); }
     }
+    // Elements that moved are still found by id from the main window's code (a lookup that missed would be a crash there).
+    const gid = Document.prototype.getElementById; document.getElementById = function (id) { return gid.call(document, id) || (w.closed ? null : gid.call(w.document, id)); };
+    POP.undo.push(() => { delete document.getElementById; });
     on(w, 'pagehide', () => setTimeout(() => { if (POP.win === w) dock(false); }, 0));
     POP.poll = setInterval(() => { if (POP.win !== w) return; if (w.closed) { dock(false); return; } try { localStorage.setItem('ozone.popout.' + kind, JSON.stringify({ x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight })); } catch (e) { /* */ } }, 600);
     on(window, 'pagehide', () => { try { w.close(); } catch (e) { /* gone */ } });

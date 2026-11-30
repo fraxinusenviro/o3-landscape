@@ -345,3 +345,9 @@ body.popout{margin:0;height:100vh;overflow:hidden;background:#0e1a19}
 body.popout-plan .plan-pane{position:fixed;inset:8px;left:8px;right:8px;top:8px;bottom:8px;z-index:1}
 body.popout-scene .tool-bar{top:10px}
 body.popout #popApp{position:fixed;inset:0}
+/* The plan view header's brush and zoom */
+.pv-brush{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;font-size:9px;letter-spacing:1.2px;font-weight:700;color:#8fb19c}
+.pv-brush>i{width:16px;height:16px;border-radius:4px;flex:0 0 auto;box-shadow:0 0 0 1px #0007}.pv-brush>i.bp-erase{background:repeating-linear-gradient(45deg,#2a3636 0 3px,#f2b0a8 3px 6px)!important}
+.pv-brush select{background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;height:24px;padding:0 4px;font:inherit;font-size:11px;font-weight:400;letter-spacing:0;max-width:170px;min-width:0}
+.pv-brush label{display:flex;align-items:center;gap:5px;white-space:nowrap}.pv-brush .range{width:72px;margin:0}.pv-brush output{font-size:10px;font-weight:600;letter-spacing:0;color:#e2ece6;min-width:32px}
+.pv-zoomval{min-width:44px;height:26px;border:1px solid #47665c72;border-radius:4px;background:transparent;color:#d6e4dc;font-size:10px;font-variant-numeric:tabular-nums;padding:0 4px}.pv-zoomval:hover{border-color:#9ecf7c}

@@ -27,7 +27,14 @@
     const d = w.document; d.open();
     d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${location.href.replace(/"/g, '%22')}"><title>OZONE · ${titles[kind]}</title></head><body class="popout popout-${kind}"><div id="popApp"${kind === 'scene' ? ' class="stu"' : ''}></div></body></html>`);
     d.close();
-    for (const l of document.querySelectorAll('link[rel="stylesheet"], link[rel="preconnect"], style')) d.head.append(d.importNode(l, true));
+    // The page's styles, copied in as rules (they are there at once, and need nothing fetched); a sheet that cannot be read
+    // (fonts from another site) goes in as its link.
+    if (!d.querySelector('base')) { const b = d.createElement('base'); b.href = location.href; d.head.prepend(b); }
+    for (const sh of document.styleSheets) {
+      let css = null; try { css = [...sh.cssRules].map((r) => r.cssText).join('\n'); } catch (e) { /* another site's sheet */ }
+      if (css != null) { const st = d.createElement('style'); st.textContent = css; d.head.append(st); } else if (sh.ownerNode) d.head.append(d.importNode(sh.ownerNode, true));
+    }
+    for (const a of ['class', 'style', 'data-theme']) { const v = document.documentElement.getAttribute(a); if (v != null) d.documentElement.setAttribute(a, v); }
     return w;
   }
   // Remember where an element lived, so DOCK can put it back exactly.

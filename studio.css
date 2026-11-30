@@ -343,3 +343,29 @@ body[data-layout=mobile][data-orient=land] .stu-grab{display:none}
 body[data-layout=mobile][data-orient=land] .stu-mbar{height:calc(46px + var(--sab))}body[data-layout=mobile][data-orient=land] .stu-mbar button{flex-direction:row;gap:7px}
 body[data-layout=mobile][data-orient=land] .stu-ctx{flex-basis:36px}
 @media (prefers-reduced-motion:reduce){.stu-dock,.stu-ribbon,.stu-split::after{transition:none!important}.stu-flash{animation:none}}
+/* The asset browser docked at the side (studio.js: View ▸ Workspace ▸ Assets at side) */
+#app.stu[data-assets=side] .stu-bottom{flex:0 0 var(--stu-aw,268px);border-top:0;border-left:1px solid var(--stu-line)}
+#app.stu[data-bottom=closed] .stu-split.a{display:none}
+#app.stu[data-assets=side] .stu-bottom .stu-dock-head{flex-wrap:wrap;flex-basis:auto;padding:6px 6px 8px 12px;row-gap:6px}
+#app.stu[data-assets=side] .stu-bottom .stu-chips{order:5;flex:1 1 100%;flex-wrap:wrap;overflow:visible}
+#app.stu[data-assets=side] .stu-bottom .stu-search{flex:1 1 120px}
+#app.stu[data-assets=side] .stu-assets .bd-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
+#app.stu[data-assets=side] .stu-assets .bd-item{width:auto;min-width:0}#app.stu[data-assets=side] .stu-assets .bd-item img,#app.stu[data-assets=side] .stu-assets .bd-item>i{width:100%;height:auto;aspect-ratio:1.2}
+#app.stu[data-assets=side] .stu-assets .stu-biome-head{grid-column:1/-1}
+.stu-edge.b.side{left:auto;right:0;top:64px;bottom:auto;transform:none;width:22px;height:auto;padding:10px 0;border-bottom:1px solid var(--stu-line2);border-right:0;border-radius:6px 0 0 6px;writing-mode:vertical-rl}
+#app.stu[data-right=closed] .stu-edge.b.side{top:64px}
+/* The plan view (planview.js) lies over the viewport */
+#app.stu .plan-pane,body.planning #app.stu .plan-pane{position:absolute;inset:0;left:0;right:0;top:0;bottom:0;border-radius:0;border:0;z-index:8}
+#app.stu .stu-view-hold{background:#0e1a19}
+#app.stu .pv-open-mini{padding-left:4px}
+/* The ribbon's Settings group: compact sliders */
+.stu-rg{padding:2px 6px}.stu-rg .range{width:96px}
+body[data-layout=mobile] .stu-rg .range{width:120px}
+/* A viewport in a window of its own (popout.js), under its navigation ribbon */
+body.popout-scene #app>.stu-view{flex:1 1 0}
+.pop-ribbon{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;padding:7px 12px 5px;background:var(--stu-1,#13221f);border-bottom:1px solid var(--stu-line,#ffffff1f)}
+.pop-group{display:flex;flex-direction:column;align-items:center;gap:2px}.pop-group small{font-size:8px;letter-spacing:1.4px;font-weight:700;color:#8fb19c}
+.pop-row{display:flex;gap:3px;align-items:center;min-height:34px}
+.pop-btn{min-width:34px;height:32px;border:1px solid transparent;border-radius:5px;background:transparent;color:#cfe0d6;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;font-size:9px;font-weight:700;letter-spacing:1px}
+.pop-btn:hover{background:#2f463e;color:#fff}.pop-btn.on{background:var(--lime,#c9ee9d);color:#14271e}
+.pop-dock{border-color:#47665c72}

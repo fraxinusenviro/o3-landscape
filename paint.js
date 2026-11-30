@@ -24,7 +24,7 @@
  *  THE CONTROLS  A compact bar (the build toolbar, builder.js, shows it): the biome is a dropdown, not a list.
  *
  * The biomes are plausible assemblages for Atlantic Canada, written as rules — not habitat models, and not observations. */
-const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, shape: 'round', hard: 1, amount: 3, density: 0.8, age: 'mature', natural: true, overlay: true, n: 256, drops: [],
+const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, shape: 'round', hard: 1, amount: 3, density: 0.8, age: 'mature', natural: true, overlay: true, erasing: false, over: 'all', n: 256, drops: [],
   grid: null, brushes: [], stands: [], cells: 0, undo: [], redo: [], cursor: null, stroke: null, composeAt: 0, pending: false };
 (function () {
   const BIOMES = {
@@ -149,6 +149,8 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   const reach = (dx, dz) => (PAINT.shape === 'square' ? Math.max(Math.abs(dx), Math.abs(dz)) : PAINT.shape === 'diamond' ? Math.abs(dx) + Math.abs(dz) : Math.hypot(dx, dz));
   const cover = (d, r) => { const h = PAINT.hard; return d <= r * h ? 1 : d >= r ? 0 : 1 - (d - r * h) / (r * (1 - h)); };
   const cellHash = (i, j) => { const q = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return q - Math.floor(q); };
+  // 'Paint over': which cells a stroke or a fill may change — all, the unpainted, the painted, or one biome's.
+  const overOK = (v) => { const o = PAINT.over; return o === 'all' ? true : o === 'empty' ? !v : o === 'painted' ? !!v : !!v && PAINT.brushes[v - 1].b === o; };
   function stamp(x, z, val) {
     const g = PAINT.grid, cw = S.width / N, cd = S.depth / N, r = PAINT.radius, R = r * (PAINT.natural ? 1.2 : 1) + Math.max(cw, cd);
     const i0 = Math.max(0, Math.floor((x - R + S.width / 2) / cw)), i1 = Math.min(N - 1, Math.floor((x + R + S.width / 2) / cw)), j0 = Math.max(0, Math.floor((z - R + S.depth / 2) / cd)), j1 = Math.min(N - 1, Math.floor((z + R + S.depth / 2) / cd));
@@ -157,7 +159,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       const cx = (i + 0.5) * cw - S.width / 2, cz = (j + 0.5) * cd - S.depth / 2, dd = reach(cx - x, cz - z);
       // Natural edges: the outline is roughened by a field fixed to the ground, so overlapping dabs agree where their edges meet.
       const rr = PAINT.natural ? Math.max(Math.min(r, cw * 0.75), r * (1 + 0.24 * fbm(cx * 0.16 + 5.1, cz * 0.16 - 8.3))) : Math.max(r, cw * 0.75);
-      if (dd > rr || (PAINT.hard < 1 && cover(dd, rr) <= cellHash(i, j))) continue; const k = j * N + i; if (g[k] === val) continue;
+      if (dd > rr || (PAINT.hard < 1 && cover(dd, rr) <= cellHash(i, j))) continue; const k = j * N + i; if (g[k] === val || !overOK(g[k])) continue;
       if (!g[k] && val) PAINT.cells++; else if (g[k] && !val) PAINT.cells--; g[k] = val; changed++;
     }
     return changed;
@@ -186,7 +188,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     ensureGrid();
     // Paint is drawn through the land model's two switches; a stroke turns them on.
     if (!LAYERS.useVeg || !LAYERS.useTex) { LAYERS.useVeg = LAYERS.useTex = true; for (const id of ['gisVegToggle', 'gisTexToggle']) { const el = document.getElementById(id); if (el) el.checked = true; } }
-    PAINT.stroke = { before: PAINT.grid.slice(), brushes: PAINT.brushes.length, cells: PAINT.cells, val: PAINT.biome === ERASE ? 0 : brushIndex(), last: null, changed: 0 };
+    PAINT.stroke = { before: PAINT.grid.slice(), brushes: PAINT.brushes.length, cells: PAINT.cells, val: PAINT.biome === ERASE || PAINT.erasing ? 0 : brushIndex(), last: null, changed: 0 };
   }
   function endStroke() {
     const st = PAINT.stroke; PAINT.stroke = null; if (!st) return;
@@ -252,7 +254,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     mapCanvas.addEventListener('pointerdown', (e) => { if (!PAINT.active || e.button !== 0) return; try { mapCanvas.setPointerCapture(e.pointerId); } catch (err) { /* */ } beginStroke(); PAINT.stroke.map = true; const p = mapXZ(e); PAINT.cursor = p; strokeTo(p[0], p[1]); drawMinimap(); e.preventDefault(); });
     mapCanvas.addEventListener('pointermove', (e) => { if (!PAINT.active) return; const p = mapXZ(e); PAINT.cursor = p; if (PAINT.stroke && PAINT.stroke.map) { strokeTo(p[0], p[1]); buildMiniBackground(); drawMinimap(); } }); }
   window.paintUniforms = function (program) {
-    const c = PAINT.active ? PAINT.cursor : null, col = PAINT.tool === 'scatter' ? [0.79, 0.93, 0.62] : PAINT.biome === ERASE ? [1, 0.35, 0.3] : BIOMES[PAINT.biome].color;
+    const c = PAINT.active ? PAINT.cursor : null, col = PAINT.tool === 'scatter' ? [0.79, 0.93, 0.62] : PAINT.biome === ERASE || PAINT.erasing ? [1, 0.35, 0.3] : BIOMES[PAINT.biome].color;
     gl.uniform2f(gl.getUniformLocation(program, 'uBrushShape'), SHAPES.indexOf(PAINT.shape), PAINT.hard);
     gl.uniform4f(gl.getUniformLocation(program, 'uBrush'), c ? c[0] : 0, c ? c[1] : 0, PAINT.radius, c && !S.bare ? 1 : 0); gl.uniform3f(gl.getUniformLocation(program, 'uBrushCol'), col[0], col[1], col[2]);
   };
@@ -281,6 +283,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       <div class="bb-f bb-biome"><span>BIOME</span><div class="bb-pick"><i id="bpSwatch"></i><select id="bpBiome" aria-label="Biome to paint">${GROUPS.map((g) => `<optgroup label="${g}">${Object.entries(BIOMES).filter(([, B]) => B.group === g).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}</optgroup>`).join('')}${Object.entries(BIOMES).filter(([, B]) => !GROUPS.includes(B.group)).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}<option value="${ERASE}">Eraser (remove paint)</option></select></div></div>
       <label class="bb-f" title="Crown closure of a forest biome; how much cover the others carry"><span>DENSITY</span><input id="bpDensity" class="range" type="range" min="10" max="100" step="5" /><output id="bpDensityValue"></output></label>
       <label class="bb-f bb-age" id="bpAgeRow" title="A forest biome's stand height: regenerating, young, mature or old"><span>STAND AGE</span><select id="bpAge">${Object.entries(AGES).map(([k, a]) => `<option value="${k}">${a[0]}</option>`).join('')}</select></label>
+      <label class="bb-f" title="Which cells a stroke or fill may change: everything, only unpainted ground, only painted ground, or one biome (so Erase can lift one biome and leave the rest)"><span>PAINT OVER</span><select id="bpOver"><option value="all">Everything</option><option value="empty">Unpainted only</option><option value="painted">Painted only</option><optgroup label="Only this biome">${Object.entries(BIOMES).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}</optgroup></select></label>
       <div class="bb-f bb-checks"><label title="Roughens the brush outline and lets neighbouring biomes interfinger"><input id="bpNatural" type="checkbox" checked /> Natural edges</label><label title="Tints the ground by biome and stand while the brush is out"><input id="bpOverlay" type="checkbox" checked /> Biome colours</label></div>
       <div class="bb-acts"><button type="button" class="hstyle-button" id="bpUndo" title="Undo the last stroke (Ctrl+Z)">UNDO</button><button type="button" class="hstyle-button" id="bpRedo" title="Redo (Ctrl+Y)">REDO</button><button type="button" class="hstyle-button" id="bpFill" title="Paint the whole square with this biome">FILL</button><button type="button" class="hstyle-button" id="bpClear" title="Remove all paint: the land goes back to what the layers and the site say">CLEAR</button></div>
       <small class="bb-stats" id="bpStats"></small>
@@ -317,6 +320,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   for (const b of el('bpShapes').children) b.addEventListener('click', () => { setShape(b.dataset.shape); b.blur(); });
   el('bpDensity').addEventListener('input', (e) => { PAINT.density = +e.target.value / 100; setRangeBackground(e.target); el('bpDensityValue').textContent = e.target.value + '%'; });
   el('bpAge').addEventListener('change', (e) => { PAINT.age = e.target.value; e.target.blur(); });
+  el('bpOver').addEventListener('change', (e) => { PAINT.over = e.target.value; e.target.blur(); });
   el('bpNatural').addEventListener('change', (e) => { PAINT.natural = e.target.checked; });
   el('bpOverlay').addEventListener('change', (e) => { PAINT.overlay = e.target.checked; });
   el('bpUndo').addEventListener('click', () => swapHistory(PAINT.undo, PAINT.redo)); el('bpRedo').addEventListener('click', () => swapHistory(PAINT.redo, PAINT.undo));
@@ -344,5 +348,44 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   // The paint this terrain already carries (the page's first terrain was built before this script ran).
   load(); if (PAINT.cells) { paintCompose(); regrow(0); } syncButtons(); renderStats();
   const dab = (tool, x, z) => { const was = PAINT.tool; PAINT.tool = tool; beginStroke(); strokeTo(x, z); endStroke(); PAINT.tool = was; };
-  window.PaintBiomes = { BIOMES, AGES, SHAPES, state: PAINT, makeStand, setBiome, setRadius, setHard, setShape, undoDrop, stamp: (x, z, biome) => { ensureGrid(); if (biome) setBiome(biome); dab('biome', x, z); }, scatter: (x, z) => dab('scatter', x, z), clear: () => whole(0) };
+  /* ---------------------------------------------------------------- region tools (the plan view's shapes, fill and picker)
+   * region(inside, box): one undoable step that paints (or, with PAINT.erasing, erases) every cell whose centre is inside,
+   * within the box [x0, z0, x1, z1] in metres; with natural edges the test is made a few metres off, so the outline is ragged. */
+  function landOn() { if (!LAYERS.useVeg || !LAYERS.useTex) { LAYERS.useVeg = LAYERS.useTex = true; for (const id of ['gisVegToggle', 'gisTexToggle']) { const e = document.getElementById(id); if (e) e.checked = true; } } }
+  function commit(before, cells, nb, changed) {
+    if (!changed) { if (PAINT.brushes.length > nb) { PAINT.brushes.length = nb; PAINT.stands.length = nb; } return 0; }
+    PAINT.undo.push({ grid: before, cells }); if (PAINT.undo.length > 24) PAINT.undo.shift(); PAINT.redo.length = 0;
+    recompose(true); regrow(120); save(); syncButtons(); return changed;
+  }
+  function region(inside, box) {
+    ensureGrid(); landOn(); const g = PAINT.grid, before = g.slice(), cells = PAINT.cells, nb = PAINT.brushes.length, val = PAINT.biome === ERASE || PAINT.erasing ? 0 : brushIndex(), cw = S.width / N, cd = S.depth / N;
+    const i0 = clamp(Math.floor((box[0] - 6 + S.width / 2) / cw), 0, N - 1), i1 = clamp(Math.floor((box[2] + 6 + S.width / 2) / cw), 0, N - 1), j0 = clamp(Math.floor((box[1] - 6 + S.depth / 2) / cd), 0, N - 1), j1 = clamp(Math.floor((box[3] + 6 + S.depth / 2) / cd), 0, N - 1);
+    let changed = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      let cx = (i + 0.5) * cw - S.width / 2, cz = (j + 0.5) * cd - S.depth / 2;
+      if (PAINT.natural) { cx += 3.2 * fbm(cx * 0.11 + 3.7, cz * 0.11 - 1.9); cz += 3.2 * fbm(cx * 0.11 - 7.3, cz * 0.11 + 4.4); }
+      if (!inside(cx, cz)) continue; const k = j * N + i; if (g[k] === val || !overOK(g[k])) continue;
+      if (!g[k] && val) PAINT.cells++; else if (g[k] && !val) PAINT.cells--; g[k] = val; changed++;
+    }
+    return commit(before, cells, nb, changed);
+  }
+  const cellOf = (x, z) => [clamp(Math.floor((x + S.width / 2) / S.width * N), 0, N - 1), clamp(Math.floor((z + S.depth / 2) / S.depth * N), 0, N - 1)];
+  // Fill: the connected patch of cells painted alike (or unpainted alike) that the point is in.
+  function flood(x, z) {
+    ensureGrid(); landOn(); const g = PAINT.grid, [si, sj] = cellOf(x, z), seed = g[sj * N + si], val = PAINT.biome === ERASE || PAINT.erasing ? 0 : null;
+    const mask = new Uint8Array(N * N), stack = [sj * N + si]; mask[stack[0]] = 1;
+    while (stack.length) { const k = stack.pop(), i = k % N, j = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const q = jj * N + ii; if (!mask[q] && g[q] === seed) { mask[q] = 1; stack.push(q); } } }
+    const before = g.slice(), cells = PAINT.cells, nb = PAINT.brushes.length, v = val === 0 ? 0 : brushIndex(); let changed = 0;
+    if (!overOK(seed)) return commit(before, cells, nb, 0);
+    for (let k = 0; k < N * N; k++) if (mask[k] && g[k] !== v) { if (!g[k] && v) PAINT.cells++; else if (g[k] && !v) PAINT.cells--; g[k] = v; changed++; }
+    return commit(before, cells, nb, changed);
+  }
+  // Picker: the biome, density and stand age painted at a point become the brush's.
+  function pick(x, z) {
+    const [i, j] = cellOf(x, z), v = PAINT.grid ? PAINT.grid[j * N + i] : 0; if (!v) return null; const b = PAINT.brushes[v - 1];
+    setBiome(b.b); PAINT.density = b.d; const d = el('bpDensity'); d.value = b.d * 100; setRangeBackground(d); el('bpDensityValue').textContent = Math.round(b.d * 100) + '%'; PAINT.age = b.a; el('bpAge').value = b.a; return b;
+  }
+  const valueAt = (x, z) => { const [i, j] = cellOf(x, z), v = PAINT.grid ? PAINT.grid[j * N + i] : 0; return v ? PAINT.brushes[v - 1] : null; };
+  window.PaintBiomes = { BIOMES, AGES, SHAPES, state: PAINT, makeStand, setBiome, setRadius, setHard, setShape, undoDrop, stamp: (x, z, biome) => { ensureGrid(); if (biome) setBiome(biome); dab('biome', x, z); }, scatter: (x, z) => dab('scatter', x, z), clear: () => whole(0),
+    region, flood, pick, valueAt, overOK, beginStroke, strokeTo, endStroke, undo: () => swapHistory(PAINT.undo, PAINT.redo), redo: () => swapHistory(PAINT.redo, PAINT.undo), colorOf: (v) => PAINT.stands[v - 1]?.color, ERASE };
 })();

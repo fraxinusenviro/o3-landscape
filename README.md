@@ -113,7 +113,8 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 - **Editor** (right) — **Properties** for what is selected in Contents or on the ribbon (the former side panel's sections),
   and **Tool** for the tool in hand: the brush's size, hardness, shape, biome, density and edges; the scatter amount; the
   chosen model with its size.
-- **Asset browser** (under the viewport) — biomes, and every model group (stones, deadwood, ground plants, shrubs, trees,
+- **Asset browser** (beside the viewport, between it and the editor; **View ▸ Workspace ▸ Assets at side** puts it back along
+  the bottom) — biomes, and every model group (stones, deadwood, ground plants, shrubs, trees,
   scanned plants, the wacky library, your imported models) as rendered thumbnails, with a search of the category shown.
   Choosing a biome takes up the brush; choosing a model takes up Place (or keeps Scatter).
 - **Status bar** — engine state, the movement keys, the terrain kind and the build.
@@ -145,7 +146,34 @@ Each button drives the same control as the editor, so the two always agree.
   height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
   closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B).
 - **Show** — buildings, contours, shadows, haze.
+- **Settings** (Home and View) — compact sliders for solar hour, view distance, vertical exaggeration, forest density and
+  travel speed; each moves the editor's own slider.
+- **Windows** (Home and View) — **Plan view** (M): the full-size plan view over the viewport; **Plan out**: the plan view in a
+  window of its own; **3D out**: the viewport in a window of its own. Press either again to put it back.
 - Open an area, import an elevation file, the Plant Studio and capture view (Home ▸ Scene).
+
+### The plan view and windows of their own
+
+The **plan view** (`planview.js`) is a full-size map of the square, north up, over the viewport. Its layers are
+**Hillshade** (the terrain lit from the north-west over an elevation tint), **Contours** (automatic interval or 0.5–20 m, every
+fifth heavier and labelled), **Imagery** (Esri World Imagery tiles for the square, with an opacity; on the demonstration
+terrain it is the real place, which the made-up relief does not match), **Water**, **Biomes** (the paint, with an opacity) and
+**Models**. The header has the biome and brush size, the zoom (wheel, pinch, − +, or the percentage, which fits the square)
+and the window buttons. Its tools, in the column at the left: **Brush** (B), **Eraser** (E), **Line** (L), **Rectangle** (R),
+**Ellipse** (O), **Lasso** (A), **Polygon** (G: click the corners; double-click, Enter or the first corner closes it), **Fill**
+(F: the patch painted alike that you click), **Picker** (K: takes up the biome, density and age painted there) and **Pan** (H);
+**Erase** (X) turns any of them into an eraser. Right- or middle-drag, Space-drag or two fingers move the map. The brush's
+size, hardness, shape and natural edges apply to every tool, and each shape is one Undo step. **Paint over** in the brush
+options limits strokes and fills to unpainted ground, painted ground or one biome (so the eraser can lift one biome alone).
+
+**Windows of their own** (`popout.js`, after GPS2026felt's *Move to new window*). **Plan out** moves the plan view into a new
+window; **3D out** moves the viewport — the 3D view with its mini map, navigator, pins and read-outs — into a new window
+under a navigation ribbon of its own (Navigate, View, the Settings sliders, DOCK), and the plan view takes the viewport's
+place in the main window. Nothing is loaded twice: the window is a blank page of the same site and the elements are moved
+into it, so one explorer drives both and a stroke in one shows in the other at once. Keys typed in the 3D window reach the
+explorer; its frames come from its own window, so it keeps drawing when the main window is behind it. Closing the window, or
+DOCK, puts everything back; the window's size and place are remembered (`ozone.popout.plan`, `ozone.popout.scene`).
+Browsers open these windows only from a click, and only if pop-ups are allowed for the site.
 
 ## GIS layers, buildings and pins (Map tab)
 

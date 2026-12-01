@@ -124,6 +124,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
 
   /* ---------------------------------------------------------------- after a change: the explorer follows */
   let reT = 0;
+  function afterVisual() { E.totals = null; keep(); refDesign(); render(); clearTimeout(reT); reT = setTimeout(() => { try { createTerrainMesh(); if (E.regrow) buildForest(); buildMiniBackground(); } catch (err) { console.error('[earthworks] visual sculpt', err); } texUpdate(null); E.linesDirty = true; }, 900); }
   function afterChange() { E.totals = null; keep(); E.hy.stale = true; E.hy.local = null; refDesign(); render(); clearTimeout(reT); E.busy = 'Recalculating drainage…'; status(); reT = setTimeout(recompute, 450); }
   const tick = () => new Promise((r) => setTimeout(r, 16));
   async function recompute() {
@@ -136,7 +137,8 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   let hgCache = { rev: -1, z0: null, out: null };
   window.earthHydroGrid = function (g0) {
     if (!E.ops.length || !E.G) return null; if (hgCache.rev === E.rev && hgCache.z0 === g0.z) return hgCache.out;
-    const d = SC.deltaToAnalysis(E.G, E.source, E.design, N); let out = null;
+    const hard = E.ops.filter((o) => !o.visual), hv = hard.length === E.ops.length ? E.design : hard.length ? SC.replay(E.G, E.source, hard, ctx()).values : null; // visual-only sculpting never reaches the routing
+    const d = hv ? SC.deltaToAnalysis(E.G, E.source, hv, N) : null; let out = null;
     if (d) { const z = Float32Array.from(g0.z), hc = g0.hc || 0, n = g0.n; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) z[(j + hc) * n + i + hc] += d[j * N + i]; out = { ...g0, z }; }
     hgCache = { rev: E.rev, z0: g0.z, out }; return out;
   };
@@ -156,7 +158,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_ALIGNMENT, al);
   }
   window.earthUniforms = function (program) {
-    const on = E.open && E.show.overlay && tex.w > 0 && (E.ops.length || E.pv || E.stroke) && !SHADOW.pass; gl.activeTexture(gl.TEXTURE16);
+    const on = E.open && !E.free && E.show.overlay && tex.w > 0 && (E.ops.length || E.pv || E.stroke) && !SHADOW.pass; gl.activeTexture(gl.TEXTURE16);
     if (!tex.dummy) { tex.dummy = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex.dummy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
     gl.bindTexture(gl.TEXTURE_2D, on ? tex.t : tex.dummy); gl.uniform1i(gl.getUniformLocation(program, 'uEarth'), 16); gl.activeTexture(gl.TEXTURE0);
     gl.uniform4f(gl.getUniformLocation(program, 'uEarthOn'), on ? 1 : 0, E.lift > 0 ? E.lift : 0, E.show.alpha, 4);
@@ -193,6 +195,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function resetDraft() { E.draft = { pts: [], line: [], spill: null }; E.stage = 'draw'; E.hover = null; }
   function clearPreview() { const pv = E.pv; E.pv = null; E.hy.local = null; if (!pv || !E.G) return; if (pv.full) { E.display.set(E.design); paintAll(); } else if (pv.res && pv.res.box) { const b = pv.res.box; for (let j = b[1]; j <= b[3]; j++) E.display.set(E.design.subarray(j * E.G.w + b[0], j * E.G.w + b[2] + 1), j * E.G.w + b[0]); paint(b); } refDesign(); }
   function setTool(t) {
+    if (E.free && t !== 'brush') { E.free = false; panel.classList.remove('ew-free'); if (!t) { show(false); return; } }
     if (E.stroke) strokeCancel(); if (t !== E.tool || E.editing >= 0) { clearPreview(); resetDraft(); if (E.editing >= 0) { E.editing = -1; } }
     E.tool = t; E.cursor = null; if (t && t !== 'select') E.selected = -1;
     if (t) { for (const k of ['identify', 'pin', 'place', 'paint', 'scatter']) { const b = document.querySelector('#toolBar [data-tool="' + k + '"]'); if (b && b.classList.contains('on') && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool(k); } if (typeof paintSetActive === 'function') paintSetActive(false); document.exitPointerLock?.(); if (S.viewSource) viewSource(false); }
@@ -276,9 +279,9 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function strokeEnd() {
     const st = E.stroke; if (!st) return; E.stroke = null; if (!st.pts.length) { refDesign(); return; }
     // The live dabs were a preview. The stroke is committed as ONE operation, evaluated the way a replay will evaluate it.
-    strokeRestore(st); const op = buildOp('brush', { ...E.P.brush, target: st.target }, { pts: st.pts }), res = SC.evaluate(E.G, E.design, op, ctx());
+    strokeRestore(st); const op = buildOp('brush', { ...E.P.brush, target: st.target }, { pts: st.pts }); if (E.free) op.visual = true; const res = SC.evaluate(E.G, E.design, op, ctx());
     if (res.errors.length || !res.box) { paint(st.box); if (res.errors.length) showToast(res.errors[0]); return; }
-    pushUndo(); SC.writeBox(E.G, E.design, res.box, res.out); SC.writeBox(E.G, E.display, res.box, res.out); E.ops = E.ops.concat([op]); E.rev++; E.results.push({ box: res.box, warnings: res.warnings, errors: [], stats: res.stats, meta: res.meta }); E.lastStroke = res; paint(union(st.box, res.box)); afterChange();
+    pushUndo(); SC.writeBox(E.G, E.design, res.box, res.out); SC.writeBox(E.G, E.display, res.box, res.out); E.ops = E.ops.concat([op]); E.rev++; E.results.push({ box: res.box, warnings: res.warnings, errors: [], stats: res.stats, meta: res.meta }); E.lastStroke = res; paint(union(st.box, res.box)); if (op.visual) afterVisual(); else afterChange();
   }
   function strokeCancel() { const st = E.stroke; if (!st) return; E.stroke = null; strokeRestore(st); paint(st.box); }
   window.earthCancelStroke = strokeCancel; window.earthBrushing = () => E.open && E.tool === 'brush';
@@ -470,7 +473,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
 
   /* ================================================================ the panel */
   const panel = make('div', 'ew-panel panel'); panel.id = 'earthPanel'; panel.hidden = true; panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', 'Earthworks');
-  panel.innerHTML = `<div class="ew-head"><b>${svg('platform', 16)} EARTHWORKS</b>
+  panel.innerHTML = `<div class="ew-head"><b>${svg('platform', 16)} <span class="ew-t1">EARTHWORKS</span><span class="ew-t2">SCULPT · VISUAL ONLY</span></b>
       <button type="button" class="ew-ic" id="ewUndo" title="Undo (Ctrl+Z)" aria-label="Undo">${svg('undo', 16)}</button><button type="button" class="ew-ic" id="ewRedo" title="Redo (Ctrl+Y)" aria-label="Redo">${svg('redo', 16)}</button>
       <button type="button" class="ew-ic" id="ewPlan" title="Open or close the plan view (M)" aria-label="Plan view">${svg('plan', 16)}</button><button type="button" class="ew-ic" id="ewFold" title="Fold the panel to its tools" aria-label="Fold the panel">${svg('fold', 16)}</button><button type="button" class="ew-ic" id="ewClose" title="Close earthworks" aria-label="Close earthworks">${svg('close', 16)}</button></div>
     <div class="ew-tools" role="toolbar" aria-label="Earthworks tools">${TOOLS.map(([k, l, t]) => `<button type="button" class="ew-tool" data-tool="${k}" title="${esc(t)}" aria-pressed="false">${svg(k)}<span>${l}</span></button>`).join('')}</div>
@@ -498,6 +501,9 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     return `<table class="ew-stats">${rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>`; }
   const warnHtml = (r) => (r.errors || []).map((t) => `<p class="ew-err">${esc(t)}</p>`).join('') + (r.warnings || []).map((w) => `<p class="ew-warn" data-code="${w.code}">${esc(w.text)}</p>`).join('');
   function toolPane() {
+    if (E.free) { const nv = E.ops.filter((o) => o.visual).length; return `<p class="ew-hint">Drag on the terrain to sculpt it. Shift + wheel or [ ] sizes the brush; right-drag looks around.</p><div class="ew-form" id="ewForm">${formHtml('brush')}</div>
+      <div class="ew-actions"><button type="button" class="ew-btn" data-act="undo"${E.undo.length ? '' : ' disabled'}>Undo</button><button type="button" class="ew-btn" data-act="redo"${E.redo.length ? '' : ' disabled'}>Redo</button><button type="button" class="ew-btn danger" data-act="clearvisual"${nv ? '' : ' disabled'}>Clear sculpting</button></div>
+      <p class="ew-note"><b>Visual only.</b> ${nv} stroke${nv === 1 ? '' : 's'} so far. Free sculpting changes the surface you see and walk on, but the hydrology (channels, wet areas, depth to water, the drainage comparison) keeps reading the terrain without it. For cuts and fills that drainage should follow, with volumes, use <button type="button" class="ew-link" data-act="toearth">Earthworks</button>.</p>`; }
     const t = E.tool; let h = `<p class="ew-hint">${esc(hintText())}</p>`;
     if (!t) return h + `<p class="ew-note">Earthworks edits a <b>design surface</b> laid over the source terrain; the source is never changed. Draw in the 3D view or open the plan view. Every operation is previewed with its volumes before you apply it, and the drainage is routed again on the result.</p>` + datumHtml();
     if (t === 'select') { const op = E.ops[E.selected], r = E.results[E.selected]; if (!op) return h + (E.ops.length ? '' : '<p class="ew-note">Nothing has been committed yet.</p>');
@@ -520,7 +526,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function historyPane() {
     const T = totals(); let h = `<div class="ew-actions"><button type="button" class="ew-btn" data-act="undo"${E.undo.length ? '' : ' disabled'}>Undo</button><button type="button" class="ew-btn" data-act="redo"${E.redo.length ? '' : ' disabled'}>Redo</button><button type="button" class="ew-btn danger" data-act="reset"${E.ops.length ? '' : ' disabled'} title="Remove every operation: the design becomes the source again. Undo brings it back.">Reset to source</button></div>`;
     if (!E.ops.length) return h + '<p class="ew-note">No operations yet. The design surface is the source surface.</p>';
-    h += '<ol class="ew-hist">' + E.ops.map((op, i) => { const r = E.results[i] || {}, s = r.stats, w = (r.warnings || []).length; return `<li class="${i === E.selected ? 'on' : ''}" data-i="${i}"><button type="button" class="ew-hrow" data-act="sel" data-i="${i}"><b>${i + 1}</b><span>${SC.LABEL[op.type]}${op.type === 'brush' ? ' · ' + op.params.mode : ''}</span><small>${s ? `−${vol(s.cutM3)} · +${vol(s.fillM3)}` : 'no change'}${w ? ` · <i class="ew-w">${w} note${w === 1 ? '' : 's'}</i>` : ''}</small></button>${op.type === 'brush' ? '' : `<button type="button" class="ew-ic" data-act="edit" data-i="${i}" title="Edit this operation" aria-label="Edit operation ${i + 1}">✎</button>`}<button type="button" class="ew-ic" data-act="del" data-i="${i}" title="Delete this operation" aria-label="Delete operation ${i + 1}">✕</button></li>`; }).join('') + '</ol>';
+    h += '<ol class="ew-hist">' + E.ops.map((op, i) => { const r = E.results[i] || {}, s = r.stats, w = (r.warnings || []).length; return `<li class="${i === E.selected ? 'on' : ''}" data-i="${i}"><button type="button" class="ew-hrow" data-act="sel" data-i="${i}"><b>${i + 1}</b><span>${SC.LABEL[op.type]}${op.type === 'brush' ? ' · ' + op.params.mode : ''}${op.visual ? ' · visual only' : ''}</span><small>${s ? `−${vol(s.cutM3)} · +${vol(s.fillM3)}` : 'no change'}${w ? ` · <i class="ew-w">${w} note${w === 1 ? '' : 's'}</i>` : ''}</small></button>${op.type === 'brush' ? '' : `<button type="button" class="ew-ic" data-act="edit" data-i="${i}" title="Edit this operation" aria-label="Edit operation ${i + 1}">✎</button>`}<button type="button" class="ew-ic" data-act="del" data-i="${i}" title="Delete this operation" aria-label="Delete operation ${i + 1}">✕</button></li>`; }).join('') + '</ol>';
     return h + `<p class="ew-note">Operations apply in this order, each to the ground the ones before it left. Editing or deleting one replays those after it. Whole design: cut ${vol(T.cutM3)}, fill ${vol(T.fillM3)}, net ${(T.netM3 > 0 ? '+' : '') + vol(T.netM3)} over ${Math.round(T.areaM2).toLocaleString()} m².</p>`;
   }
   function layersPane() {
@@ -586,6 +592,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     if (b.id === 'ewUndo') return undo(); if (b.id === 'ewRedo') return redo(); if (b.id === 'ewClose') return show(false); if (b.id === 'ewFold') { E.collapsed = !E.collapsed; render(); return; } if (b.id === 'ewPlan') { if (typeof planShow === 'function') planShow(!(window.PlanView && PlanView.state.open)); return; }
     if (b.id === 'ewViewDesign' || b.id === 'ewViewSource') return viewSource(b.id === 'ewViewSource');
     switch (b.dataset.act) {
+      case 'clearvisual': cancel(); pushUndo(); setOps(E.ops.filter((o) => !o.visual)); showToast('Free sculpting cleared · Undo brings it back'); break; case 'toearth': E.free = false; panel.classList.remove('ew-free'); E.tool = null; render(); break;
       case 'apply': apply(); break; case 'cancel': cancel(); break; case 'finish': finishShape(); break; case 'back': E.draft.pts.pop(); E.linesDirty = true; render(); planRedraw(); break;
       case 'undo': undo(); break; case 'redo': redo(); break; case 'reset': resetToSource(); break; case 'sel': E.selected = i; E.tool = 'select'; E.tab = 'tool'; E.linesDirty = true; render(); planRedraw(); break; case 'edit': editOp(i); break; case 'del': removeOp(i); break;
       case 'zoom': goTo(E.ops[i]); break; case 'balance': { const el = SC.balancedElevation(E.G, E.design, buildOp('platform', E.P.platform, E.draft)); if (el != null) { E.P.platform.elevation = +el.toFixed(2); render(); preview(true); showToast('Balanced at ' + el.toFixed(2) + ' m'); } break; }
@@ -595,7 +602,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
       case 'x-design': exportAsc('design'); break; case 'x-diff': exportAsc('diff'); break; case 'x-log': download(name('operations', 'json'), JSON.stringify(report(), null, 1), 'application/json'); break; case 'x-geo': download(name('features', 'geojson'), JSON.stringify(geojson()), 'application/geo+json'); break; case 'x-import': $e('ewImport').click(); break;
     } });
   panel.addEventListener('change', async (e) => { if (e.target.id !== 'ewImport') return; const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const o = JSON.parse(await f.text()), ops = Array.isArray(o) ? o : o.operations || o.ops; if (!Array.isArray(ops)) throw new Error('no operations in that file');
-      const clean = ops.map((x) => ({ type: x.type, pts: x.pts, params: x.params, ...(x.line ? { line: x.line } : {}), ...(x.spill ? { spill: x.spill } : {}), ...(x.ui ? { ui: x.ui } : {}) })); bind(); const bad = clean.map((x) => SC.validate(E.G, x)).filter((v) => v.length); if (bad.length) throw new Error(bad.length + ' operation(s) do not fit this terrain: ' + bad[0][0]);
+      const clean = ops.map((x) => ({ type: x.type, pts: x.pts, params: x.params, ...(x.visual ? { visual: true } : {}), ...(x.line ? { line: x.line } : {}), ...(x.spill ? { spill: x.spill } : {}), ...(x.ui ? { ui: x.ui } : {}) })); bind(); const bad = clean.map((x) => SC.validate(E.G, x)).filter((v) => v.length); if (bad.length) throw new Error(bad.length + ' operation(s) do not fit this terrain: ' + bad[0][0]);
       cancel(); pushUndo(); setOps(clean); showToast(`Replayed ${clean.length} operation${clean.length === 1 ? '' : 's'} on this terrain`); } catch (err) { showToast('Could not open that log: ' + err.message); } });
   function viewSource(on) { on = !!on; if (!!S.viewSource === on) return; if (on) cancel(); S.viewSource = on; createTerrainMesh(); if (typeof buildMiniBackground === 'function') buildMiniBackground(); render(); showToast(on ? 'Showing the SOURCE surface (unmodified). Editing is on the design.' : 'Showing the DESIGN surface'); }
   function goXZ(p, dist) { if (typeof setMode === 'function' && S.mode !== 'orbit') setMode('orbit'); S.orbit.x = p[0]; S.orbit.z = p[1]; S.orbit.y = heightAt(p[0], p[1]); S.orbit.dist = clamp(dist, 25, Math.max(S.width, S.depth)); if (window.PlanView && PlanView.state.open) { PlanView.state.cx = p[0]; PlanView.state.cz = p[1]; PlanView.draw(); } }
@@ -625,13 +632,15 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function show(on) {
     on = !!on; if (on === E.open) return; E.open = on; panel.hidden = !on; document.body.classList.toggle('earthworking', on);
     if (on) { bind(); if (!E.results.length && E.ops.length) setOps(E.ops, true); refDesign(); texUpdate(null); E.linesDirty = true; render(); if (!E.hy.des && !E.hy.running) drainage().then(render); }
-    else { if (S.viewSource) viewSource(false); cancel(); E.tool = null; E.cursor = null; for (const k of Object.keys(lineMesh)) { destroyMesh(lineMesh[k]); lineMesh[k] = null; } }
+    else { E.free = false; panel.classList.remove('ew-free'); if (S.viewSource) viewSource(false); cancel(); E.tool = null; E.cursor = null; for (const k of Object.keys(lineMesh)) { destroyMesh(lineMesh[k]); lineMesh[k] = null; } }
     planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
   }
   panel.querySelector('#ewStation').value = 500; panel.querySelector('#ewHalf').value = E.section.half;
   window.addEventListener('resize', () => { if (E.open) drawSections(); });
   if (window.PlanView) PlanView.overlay = overlay; else window.PlanView = { overlay };
-  window.Earthworks = { state: E, show, toggle: () => show(!E.open), setTool, addPoint, finishShape, apply, cancel, undo, redo, reset: resetToSource, setOps: (ops) => { pushUndo(); setOps(ops); }, preview: () => preview(true), report, geojson, drainage, strokeBegin, strokeTo, strokeEnd, render };
+  // Free sculpting: the brush alone, outside the earthworks workflow, for shaping what is SEEN. Its strokes are marked visual.
+  function freeSculpt(on) { on = on == null ? !(E.open && E.free) : !!on; if (!on) { if (E.free) show(false); return; } show(true); E.free = true; panel.classList.add('ew-free'); E.collapsed = false; E.tab = 'tool'; if (E.tool !== 'brush') setTool('brush'); else render(); }
+  window.Earthworks = { state: E, show: (on) => { if (on && E.free) { E.free = false; panel.classList.remove('ew-free'); render(); } show(on); }, freeSculpt, toggle: () => (E.open && E.free ? (E.free = false, panel.classList.remove('ew-free'), E.tool = null, render()) : show(!E.open)), setTool, addPoint, finishShape, apply, cancel, undo, redo, reset: resetToSource, setOps: (ops) => { pushUndo(); setOps(ops); }, preview: () => preview(true), report, geojson, drainage, strokeBegin, strokeTo, strokeEnd, render };
   // The terrain may already be up (this script loads after the first one is built).
   if (typeof sourceGrid === 'function') { try { window.earthNewTerrain(); if (E.ops.length) { refDesign(); setTimeout(recompute, 800); } } catch (err) { console.warn('[earthworks] start', err); } }
 })();

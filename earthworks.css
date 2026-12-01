@@ -75,3 +75,7 @@ body.earthworking.ew-wide #app.stu .plan-pane{left:344px}body.popout-plan .plan-
 .ew-sheet .ew-tools{display:flex;overflow-x:auto;scrollbar-width:none}.ew-sheet .ew-tool{flex:0 0 58px;min-height:46px}
 .ew-sheet .ew-btn{min-height:36px}.ew-sheet .ew-ic{width:34px;height:34px}.ew-sheet .ew-row{min-height:36px}
 @media (pointer:coarse){.ew-tool{min-height:48px}.ew-btn{min-height:40px}.ew-ic{width:38px;height:38px}.ew-num input{width:84px;padding-top:8px;padding-bottom:8px}.ew-row{min-height:40px}}
+/* Free sculpting (visual only): the brush and nothing else. */
+.ew-t2{display:none}.ew-free .ew-t1{display:none}.ew-free .ew-t2{display:inline;color:#ffdf9a}
+.ew-free .ew-tools,.ew-free .ew-tabs,.ew-free .ew-bar,.ew-free #ewPlan{display:none}.ew-panel.ew-free{width:300px}
+.ew-link{border:0;background:none;padding:0;color:#c9ee9d;text-decoration:underline;cursor:pointer}

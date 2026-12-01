@@ -110,7 +110,8 @@ uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;u
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform vec4 uLineCol;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
+vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
 // the coarse one turned. With distance the photo gives way to its own average colour: a 2–10 m photo seen from 100 m is only
@@ -240,6 +241,15 @@ void main(){
       vec2 a0=abs(vec2(dot(q,cr),dot(q,cf)))-uCarAxes.zw;float under=1.-smoothstep(-.55,.2,length(max(a0,0.))+min(max(a0.x,a0.y),0.));
       c*=1.-max(thrown*.52*uSunPower*mix(.2,1.,sunShadow(vWorld,.0012)),under*.5)*(1.-smoothstep(.6,2.6,abs(vWorld.y-uCar.y)));}
     c+=vec3(.75,.8,.72)*pow(max(dot(reflect(-L,n),V),0.),50.)*.45*w;                             // wet sheen
+    if(uElev.x>0.){ // display.js: the elevation surface in a colour ramp (true elevation, whatever the exaggeration), lit by the sun
+      float et=((uZRef+(vWorld.y-uZRef)/uVE)-uElev.y)/max(uElev.z-uElev.y,.01);if(uElev.w>1.5)et=(floor(clamp(et,0.,.9999)*uElev.w)+.5)/uElev.w;
+      c=mix(c,ramp5(uElevCol,et)*(.48+.62*max(dot(n,L),0.)),uElev.x);}
+    if(uDtwOn.x>0.){ // display.js: modelled depth to water from the first hydrology run on the source (m; < 0 = none)
+      float dd=texture(uDtw,p/uExtent+.5).r;
+      if(dd>=0.&&dd<uDtwOn.y){float dt=dd/uDtwOn.y;if(uDtwOn.z>1.5)dt=(floor(min(dt,.9999)*uDtwOn.z)+.5)/uDtwOn.z;
+        vec3 dc=ramp5(uDtwCol,dt);float edge=uDtwOn.z>1.5?1.:1.-smoothstep(.8,1.,dt);
+        if(uDtwOn.z>1.5){float df=dd/uDtwOn.y*uDtwOn.z,dw=fwidth(df);dc=mix(dc,vec3(.03,.05,.08),(1.-smoothstep(.5,1.5,abs(fract(df-.5)-.5)/max(dw,1e-5)))*.55*(1.-smoothstep(.3,.6,dw)));}
+        c=mix(c,dc*(.7+.3*max(dot(n,L),0.)),uDtwOn.x*edge);}}
     if(uEarthOn.x>.5){ // earthworks (earthworks.js): design minus source, metres — cut warm, fill cool, deeper is darker; a line every lift
       float ez=texture(uEarth,p/uExtent+.5).r,ea=abs(ez);
       if(ea>.02){vec3 ec=ez<0.?mix(vec3(.98,.62,.36),vec3(.55,.09,.08),clamp(ea/uEarthOn.w,0.,1.)):mix(vec3(.50,.80,.96),vec3(.08,.20,.62),clamp(ea/uEarthOn.w,0.,1.));
@@ -254,7 +264,10 @@ void main(){
       if(uCIndex>0.){float fi=f/uCIndex,wi=fwidth(fi),di=abs(fract(fi-.5)-.5)/max(wi,1e-5),hw=uCWidth*uCIdxScale;line=max(line,(1.-smoothstep(hw-.5,hw+.5,di))*(1.-smoothstep(.3,.6,wi)));}
       c=mix(c,uCColor,line*uCAlpha);}
   }
-  c=addFog(c);
+  if(uKind==0&&uHill.x>.5){ // display.js: a crisp analytical hillshade — the facet's own normal (no smoothing, no texture), one light, no haze
+    vec3 fn=normalize(cross(dFdx(vWorld),dFdy(vWorld)));if(fn.y<0.)fn=-fn;fn=normalize(vec3(fn.x*uHill.y,fn.y,fn.z*uHill.y));
+    float hs=max(dot(fn,uHillDir),0.);c=vec3(pow(hs,uHill.z))*mix(vec3(1.),c/max(max(c.r,max(c.g,c.b)),.001),uHill.w);}
+  else c=addFog(c);
   frag=vec4(c,uKind==3?uAlpha:1.);
 }`;
 const vegetationV=`#version 300 es
@@ -549,7 +562,8 @@ function computeHydro(){S.hydro=null;if(S.source==='demo'||!window.HRDEMHydro)re
   H.lines=F.lines.flatMap(l=>clipRuns(l.cells.map(k=>[...toXZ(k),F.strahler[k]||1])));
   H.mappedLines=S.mapped?S.mapped.lines.flatMap(l=>clipRuns(densify(l,Math.max(cx,cz)).map(p=>[p[0],p[1],0]))):[];
   H.weiShow=new Float32Array(N*N);for(let k=0;k<N*N;k++)H.weiShow[k]=Number.isFinite(H.wei[k])&&H.support[k]>=F.profile.supportFloor?H.wei[k]:0;
-  S.hydro=H;applyWeiThreshold();}
+  if(g===g0)S.dtw0={v:H.dtw,z:g0.z};else if(!S.dtw0||S.dtw0.z!==g0.z){const F0=HRDEMHydro.compute(g0.z,NH,cx,cz,{channelAreaM2:S.hyd.channelHa*1e4,waterMask:g0.nodata,mappedLine:g0.mappedLine,mappedWater:g0.mappedWater});S.dtw0={v:crop(F0.dtw,Float32Array),z:g0.z};}
+  S.hydro=H;applyWeiThreshold();if(typeof displayHydro==='function')displayHydro();}
 // Candidate wetland at the current threshold: mask, dashed boundary (the level set of the index), vegetation wetness, stats.
 function applyWeiThreshold(){const H=S.hydro;if(!H)return;const cx=S.width/(N-1),cz=S.depth/(N-1),thr=S.hyd.thr;
   const c=HRDEMHydro.candidates(H.wei,H.support,N,cx*cz,thr,H.profile);H.cand=c.mask;
@@ -895,7 +909,7 @@ function createModelVAO(vertices){const bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let 
   gl.bindVertexArray(null);return {vao,vb,ib,vertexCount:vertices.length/10,count:0,bb};}
 // forestGroups[i] = {name, sp, lods:[model VAO per level of detail], data:Float32Array (8 floats per instance), n, buckets}
 const forestGroups=[];for(const name of Object.keys(SPECIES)){
-  if(VEG_FOREST[name])VEG_FOREST[name].v.forEach((v,i)=>{const desc=vegForestDesc(name,i);forestGroups.push({name,sp:i&&desc.species!==VEG_FOREST[name].veg?vegRenderSpec(desc.species):SPECIES[name],lods:[],data:new Float32Array(0),n:0,buckets:[],veg:desc});});
+  if(VEG_FOREST[name])VEG_FOREST[name].v.forEach((v,i)=>{const desc=vegForestDesc(name,i);forestGroups.push({name,sp:i&&desc.species!==VEG_FOREST[name].veg?vegRenderSpec(desc.species):SPECIES[name],lods:[],data:new Float32Array(0),n:0,buckets:[],veg:desc,tree:!/fern|cinnamon/i.test(name+VEG_FOREST[name].veg)});});
   else treeModelData[name].forEach(m=>forestGroups.push({name,sp:SPECIES[name],lods:m.lods.map(createModelVAO),data:new Float32Array(0),n:0,buckets:[]}));}
 /* Forest trees and ferns: generated off the main thread, uploaded as they arrive (main-thread fallback, one per tick). */
 const VEGLOAD={total:0,done:0,t0:0};
@@ -1223,7 +1237,7 @@ function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);i
   gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D_ARRAY,TEX.barkN||barkTexture);gl.uniform1i(U('uBarkN'),13);uniform1(treeProgram,'uBarkNOn',TEX.barkN&&TEX.barkPhoto&&!SHADOW.pass?1:0);gl.activeTexture(gl.TEXTURE0);
   const xr=!SHADOW.pass&&S.xray;uniform1(treeProgram,'uXray',xr?1:0);uniform1(treeProgram,'uXKeep',S.xrayKeep);
   const st={own:null,xr,U,proj4};
-  for(let lod=0;lod<3;lod++)for(const g of forestGroups){const m=g.lods[lod],n=SHADOW.pass?m&&m.count:m&&(m.vis??m.count);if(!n)continue;drawGroup(g,m,n,lod,st);}
+  for(let lod=0;lod<3;lod++)for(const g of forestGroups){if(S.hideTrees&&g.tree)continue;const m=g.lods[lod],n=SHADOW.pass?m&&m.count:m&&(m.vis??m.count);if(!n)continue;drawGroup(g,m,n,lod,st);}
   if(useA2C)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.enable(gl.CULL_FACE);}
 // One group's instances at one level of detail, with its species' uniforms. st carries what is already bound between calls.
 function drawGroup(g,m,n,lod,st){const sp=g.sp,tt=g.pv&&window.VegApp?VegApp.tintFor(g,lod):null,U=st.U;
@@ -1294,22 +1308,22 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
-  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);
+  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);
   drawMesh(terrainMesh,0);
-  if(S.hydro){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
+  if(S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
     if(S.hyd.boundary&&S.hyd.wet){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);uniform1(terrainProgram,'uAlpha',.55);drawMesh(boundaryMesh,3);uniform1(terrainProgram,'uAlpha',.28);drawMesh(boundaryLine,3,gl.LINES);uniform1(terrainProgram,'uAlpha',1);gl.depthMask(true);gl.disable(gl.BLEND);}
     gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.CULL_FACE);}
-  if(S.source==='demo'){
+  if(S.source==='demo'&&!S.hillshade){
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
     drawMesh(trailMesh,2);if(S.showWater)drawMesh(waterMesh,1);gl.disable(gl.POLYGON_OFFSET_FILL);}
   if(typeof earthDraw==='function')earthDraw(proj,view,time);
-  if(!S.bare)drawChannels(proj,view,time);
-  if(!S.bare)drawForest(proj,view,time);
-  if(!S.bare&&S.canopy==='cloud')drawCloud(proj,view);
-  if(!S.bare)drawImported(proj,view);
-  if(typeof drawBuildings==='function')drawBuildings(proj,view,time);
-  if(typeof drawWater==='function')drawWater(proj,view,time);
+  if(!S.bare&&!S.hillshade)drawChannels(proj,view,time);
+  if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
+  if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
+  if(!S.bare&&!S.hillshade)drawImported(proj,view);
+  if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);
+  if(typeof drawWater==='function'&&!S.hillshade)drawWater(proj,view,time);
   drawAvatar(proj,view,S.dt||.016);
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}

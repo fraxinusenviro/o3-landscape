@@ -98,7 +98,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Terrain · Vegetation · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
+- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
   Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
@@ -264,6 +264,33 @@ same design on the same source; and the features as GeoJSON (WGS 84) where the t
 **Limits.** The surface is a regular grid, not a TIN: a breakline is held by fixing the cells on it, not by re-triangulating
 round it. One square at a time, so nothing crosses a tile seam, and an edit cannot extend past the square. Trees are regrown
 after an edit (it can be switched off) but are not cleared from a footprint. A flow-routing change is not a flood assessment.
+
+## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
+
+None of these changes an elevation or a model result.
+
+- **3D hillshade** (*Terrain ▸ Display ▸ Hillshade*, also on Home and View; Contents ▸ Terrain ▸ 3D hillshade). A crisp analytical
+  hillshade of the surface alone: each facet of the terrain mesh lit by one light, with no texture, no haze and nothing standing
+  on the ground. Light azimuth and altitude, a z-factor (for the shading only) and contrast are in the Terrain editor; *Keep the
+  ground colours* shades the elevation colours or the depth to water instead of drawing in grey.
+- **Elevation colours** (Contents ▸ Terrain ▸ Elevation colours, or *Terrain ▸ Display ▸ Elevation*). The elevation surface in a
+  colour ramp over its true range — terrain, viridis, spectral, earth, grey or magma — continuous or in 5 to 20 bands, with an
+  opacity and a legend.
+- **Depth to water** (Contents ▸ Water ▸ Depth to water, or *Hydrology ▸ Depth to water*). The cartographic depth to water the
+  hydrology models, from the **first run on the source surface** — it stays the site as surveyed, whatever is sculpted since —
+  draped on the ground from 0 m to a depth you set, in a choice of ramps, continuous or in classes with a line at each class
+  edge. It is a terrain index of how near the ground is to water, not a measured water table. Real terrain only.
+- **The forest's trees** have their own eye in Contents (and *Paint ▸ Vegetation ▸ Trees*): ground plants and deadwood stay.
+
+**Ribbons.** *Navigate* (how you move, the walking figure, cruise, hiking pace, speed, view distance, flight path, camera),
+*Paint* (biomes · vegetation · models · water · terrain) and *Hydrology* (watercourses and channel initiation, channel shape,
+depth to water, wet areas, the design's drainage) join the others.
+
+**Free sculpting** (*Terrain ▸ Sculpt*, *Paint ▸ Terrain*). The brush alone — raise, lower, smooth, flatten — for shaping what is
+seen, outside the earthworks workflow. Its strokes are **visual only**: the surface you see and walk on changes, but the
+hydrology (channels, wet areas, depth to water, the drainage comparison) keeps reading the terrain without them. They are kept
+with the terrain, undone stroke by stroke, cleared together, and marked `visual` in the operation log. For cuts and fills the
+drainage should follow, use Earthworks.
 
 ## GIS layers, buildings and pins (Map tab)
 
@@ -720,6 +747,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
 - `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water

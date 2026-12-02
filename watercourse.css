@@ -1,0 +1,40 @@
+/* OZONE — the Watercourse Studio (watercourse-studio.js): its inspector at the right of the viewport, the profile and
+   analysis dock along the bottom, and sheets on a narrow viewport. It borrows the earthworks panel's controls (ew-*). */
+.wc-panel{left:auto;right:10px;width:352px}
+body.wc-on .ew-panel:not(.wc-panel):not(.ew-sheet){max-height:calc(100% - 250px)}
+.wc-panel .ew-seg{margin-right:4px}
+.wc-body{padding-top:8px}
+.wc-create{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px;align-items:center}.wc-create .ew-btn{flex:1 1 auto;padding:6px 8px}
+.wc-tree{margin:6px 0 8px;border:1px solid rgba(210,232,226,.12);border-radius:7px;padding:3px}
+.wc-node{border-radius:6px}.wc-node.on{background:#c9ee9d17}
+.wc-nrow,.wc-urow{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:5px 6px;border-radius:6px;gap:1px}
+.wc-nrow:hover,.wc-urow:hover{background:#ffffff10}.wc-nrow small{color:#93a8a0;font-size:10.5px}.wc-nrow i{color:#ffdf9a;font-style:normal}
+.wc-node ul{list-style:none;margin:0 0 4px 10px;padding:0}.wc-urow{flex-direction:row;align-items:center;gap:4px;padding:3px 6px;font-size:11px}.wc-urow small{color:#93a8a0;margin-left:auto}
+.wc-tabs{margin:8px -10px 6px;flex-wrap:wrap}.wc-tabs button{flex:1 0 auto;padding:7px 5px;font-size:11px}
+.wc-apply{display:flex;flex-direction:column;gap:2px}.wc-apply small{color:#b9c9c2}
+.wc-xs{display:block;width:100%;border-radius:5px;margin:6px 0}
+.wc-stop{display:flex;align-items:center;gap:3px;margin:3px 0;flex-wrap:wrap}.wc-stop b{width:48px;font-size:11px;color:#cfdcd6}.wc-stop .ew-num input{width:42px}
+.wc-wide{width:100%;background:#0e1a19;border:1px solid rgba(210,232,226,.2);border-radius:5px;padding:5px 6px;color:inherit;font:inherit}
+.wc-units{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.wc-units .ew-btn{padding:6px 4px;font-size:11px;display:flex;align-items:center;justify-content:center;gap:2px}
+.wc-unit{margin:5px 0;border:1px solid rgba(210,232,226,.14);border-radius:7px;padding:0 8px}.wc-unit[open]{padding-bottom:6px}
+.wc-unit summary{display:flex;align-items:center;gap:5px;cursor:pointer;min-height:32px;list-style:none}.wc-unit summary::-webkit-details-marker{display:none}.wc-unit summary small{color:#93a8a0}.wc-unit summary .ew-ic{margin-left:auto;width:26px;height:26px}
+.wc-mix{display:grid;gap:1px}.wc-mrow{display:grid;grid-template-columns:118px 1fr 48px;align-items:center;gap:6px;font-size:11px;color:#cfdcd6;min-height:24px}.wc-mrow input{accent-color:#c9ee9d;min-width:0}.wc-mrow output{text-align:right;color:#b9c9c2;font-variant-numeric:tabular-nums}
+.wc-ass{margin:4px 0;padding-left:16px;color:#b9c9c2;font-size:11px;line-height:1.4}
+.wc-w{margin:6px 0 0;padding:5px 7px;border-radius:5px;font-size:11px;line-height:1.35}.wc-w p{margin:0 0 3px}.wc-w>div{display:flex;gap:10px;align-items:center;justify-content:flex-end}.wc-w .ew-chk{min-height:22px;font-size:10.5px}
+.wc-info{background:#3fd6ff14;color:#bfeaff;border-left:2px solid #3fd6ff}.wc-acc{background:#ffffff0a;color:#b9c9c2;border-left:2px solid #93a8a0}
+.wc-panel .ew-row output{min-width:46px;text-align:right;color:#b9c9c2;font-size:11px}
+/* the dock */
+.wc-dock{position:absolute;left:10px;right:372px;bottom:10px;z-index:11;display:flex;flex-direction:column;background:rgba(11,22,21,.95);border:1px solid rgba(210,232,226,.18);border-radius:10px;color:#e6efe9;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:0 8px 6px;pointer-events:auto}
+.wc-dock[hidden]{display:none}body.earthworking .wc-dock{left:344px}
+.wc-dtabs{display:flex;align-items:center;border-bottom:1px solid rgba(210,232,226,.12);gap:2px;flex-wrap:wrap}
+.wc-dtabs>button{border:0;background:transparent;color:#93a8a0;padding:7px 9px;font:inherit;font-size:11.5px;position:relative}
+.wc-dtabs>button.on{color:#c9ee9d;font-weight:600}.wc-dtabs>button.on::after{content:'';position:absolute;left:8px;right:8px;bottom:0;height:2px;background:#c9ee9d;border-radius:2px}
+.wc-dtools{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}.wc-dtools .ew-btn{min-height:26px;padding:3px 8px;font-size:11px;color:inherit}
+.wc-dbody{padding-top:6px}.wc-dbody canvas{display:block;width:100%;border-radius:5px;cursor:crosshair;touch-action:none}
+.wc-dhtml{max-height:180px;overflow:auto}.wc-vols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wc-st{margin-top:4px}
+/* a narrow or short viewport: the inspector a sheet from the top, the dock along the bottom */
+.wc-panel.wc-sheet{left:0;right:0;top:0;width:auto;max-width:none;max-height:46%;border-radius:0 0 12px 12px;border-width:0 0 1px}
+.wc-dock.wc-dsheet{left:0!important;right:0;bottom:0;border-radius:12px 12px 0 0}.wc-dsheet .wc-dtools{display:none}.wc-dsheet .wc-vols{grid-template-columns:1fr}
+body.wc-on .ew-panel.ew-sheet{display:none}
+@media (pointer:coarse){.wc-mrow{min-height:34px}.wc-dtabs>button{padding:10px 9px}}

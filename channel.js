@@ -152,14 +152,16 @@
     let F = frames(pts);
     const areaAt = (x, z) => (env.area ? env.area(x, z) : 0);
     const n0 = pts.length;
-    let Winf = pts.map((p) => { const A = areaAt(p[0], p[1]); return A > 0 ? widthFromArea(A) : (ORDER_W[clamp(line.order || 1, 1, 6)] || 1); });
+    // A SKETCHED line (the watercourse studio's visual mode) gives its own width and depth and is not snapped to the DEM.
+    const fixedW = Number.isFinite(line.width) && line.width > 0 ? line.width : null, snap = line.snap !== false;
+    let Winf = pts.map((p) => { if (fixedW) return fixedW; const A = areaAt(p[0], p[1]); return A > 0 ? widthFromArea(A) : (ORDER_W[clamp(line.order || 1, 1, 6)] || 1); });
     // Downstream, width never shrinks by much: area only grows along a channel.
     for (let i = 1; i < n0; i++) Winf[i] = Math.max(Winf[i], Winf[i - 1] * 0.97);
     Winf = smoothArr(Winf, 6);
     // Measure the DEM at every metre.
     const M = pts.map((p, i) => measureSection(h, p[0], p[1], F.N[i], Winf[i]));
-    const ev0 = smoothArr(M.map((m) => (m.evident ? 1 : 0)), 4).map((v) => smoothstep(0.25, 0.75, v));
-    const pos0 = smoothArr(M.map((m) => (m.trough ? 1 : 0)), 4).map((v) => smoothstep(0.2, 0.7, v));
+    const ev0 = snap ? smoothArr(M.map((m) => (m.evident ? 1 : 0)), 4).map((v) => smoothstep(0.25, 0.75, v)) : M.map(() => 0);
+    const pos0 = snap ? smoothArr(M.map((m) => (m.trough ? 1 : 0)), 4).map((v) => smoothstep(0.2, 0.7, v)) : M.map(() => 0);
     // Snap to the DEM channel: the centre between measured bank tops, or the thalweg of a trough; elsewhere stay on the line.
     // Snapping is relative to the line, so a line that runs a few metres off the channel is brought onto it.
     let off = M.map((m, i) => (m.evident ? m.t0 + (m.hL - m.hR) / 2 : m.trough ? m.t0 : 0));
@@ -172,7 +174,7 @@
     for (let i = 0; i < n0; i++) {
       const W = Winf[i]; acc += 1 / Math.max(1.5, 11 * W);
       const room = 1 - Math.max(ev0[i], pos0[i]), taper = smoothstep(0, 12, F.s[i]) * smoothstep(0, 12, F.s[n0 - 1] - F.s[i]);
-      let A = W * (0.55 + 0.35 * noise1(seed, F.s[i] / (25 * W + 5))) * room * taper * o.meander * (line.sinuous ? 0.35 : 1);
+      let A = W * (0.55 + 0.35 * noise1(seed, F.s[i] / (25 * W + 5))) * room * taper * o.meander * (line.sinuous ? 0.35 : 1) * (Number.isFinite(line.meander) ? line.meander : 1);
       const y = Math.sin(acc * 6.283 + ph) + 0.25 * Math.sin(acc * 15.7 + ph * 2);
       let d = A * y;
       const zc = h(pts[i][0], pts[i][1]), zo = h(pts[i][0] + F.N[i][0] * d, pts[i][1] + F.N[i][1] * d), rise = zo - zc;
@@ -195,7 +197,7 @@
     // Bank tops (DEM) and depth: measured trough plus an inferred water depth (LiDAR does not see a submerged bed).
     const st = cl.map((p, i) => ({ x: p[0], z: p[1], tx: F.T[i][0], tz: F.T[i][1], nx: F.N[i][0], nz: F.N[i][1], s: F.s[i], W: W[i], ev: ev[i], pos: pos[i], k: kap[i] }));
     for (const q of st) {
-      const hw = q.W / 2, Dinf = depthFromWidth(q.W);
+      const hw = q.W / 2, Dinf = Number.isFinite(line.depth) && line.depth > 0 ? line.depth : depthFromWidth(q.W);
       q.zTopL = h(q.x + q.nx * hw, q.z + q.nz * hw); q.zTopR = h(q.x - q.nx * hw, q.z - q.nz * hw);
       const zBank = Math.min(q.zTopL, q.zTopR), zDem = h(q.x, q.z), dm = Math.max(0, zBank - zDem);
       q.D = lerp(Dinf, Math.max(dm + 0.25 * Dinf, 0.55 * Dinf), q.ev) * o.incision;
@@ -218,8 +220,8 @@
       q.conf = confinement(h, q.x, q.z, [q.nx, q.nz], q.W, q.zBank, q.D);
     });
     const slopeS = smoothArr(st.map((q) => q.slope), win);
-    st.forEach((q, i) => { q.slope = slopeS[i]; q.regime = q.slope < 0.005 ? 0 : q.slope < 0.03 ? 1 : q.slope < 0.08 ? 2 : 3; });
-    return { id, source: line.source || 'modelled', order: line.order || 1, name: line.name || '', st, ds, seed, Wmed };
+    st.forEach((q, i) => { q.slope = slopeS[i]; q.regime = Number.isInteger(line.regime) ? clamp(line.regime, 0, 3) : q.slope < 0.005 ? 0 : q.slope < 0.03 ? 1 : q.slope < 0.08 ? 2 : 3; });
+    return { id, source: line.source || 'modelled', order: line.order || 1, name: line.name || '', st, ds, seed, Wmed, grainShift: Number.isFinite(line.grain) ? line.grain : 0, stage: Number.isFinite(line.stage) ? line.stage : null };
   }
 
   /* ---------------------------------------------------------------- 4. morphology (and 3. substrate) */
@@ -274,16 +276,17 @@
     // 3. Substrate: grain size 0 silt · 0.25 sand · 0.5 gravel · 0.75 cobble · 1 boulder; organic share; per station.
     for (let i = 0; i < n; i++) {
       const q = st[i], base = [0.18, 0.5, 0.8, 0.95][q.regime];
-      q.grain = clamp(base + 0.18 * (q.unit === UNIT.riffle ? 1 : 0) - 0.28 * smoothstep(0.6, 0.9, q.p) + 0.1 * noise1(seed + 7, q.s / 6) + 0.25 * o.substrate, 0, 1);
+      q.grain = clamp(base + 0.18 * (q.unit === UNIT.riffle ? 1 : 0) - 0.28 * smoothstep(0.6, 0.9, q.p) + 0.1 * noise1(seed + 7, q.s / 6) + 0.25 * o.substrate + (r.grainShift || 0), 0, 1);
       q.org = clamp((q.regime === 0 ? 0.55 : 0.1) + 0.35 * smoothstep(0.6, 0.95, q.p) + 0.1 * noise1(seed + 9, q.s / 9), 0, 1);
     }
     setWater(r, o);
   }
   // Water surface: the stage (share of bankfull depth above the bed's long profile); pools sit deeper under the same surface.
   function setWater(r, o) {
-    const st = r.st, n = st.length;
+    if (r.designed) return; // a designed reach's water comes from its hydraulics (watercourse.js)
+    const st = r.st, n = st.length, stage = Number.isFinite(r.stage) ? r.stage : o.stage;
     // Filled from downstream: the surface never rises downstream, and behind a rise in the bed the water ponds; never over the banks.
-    for (const q of st) q.zw = q.ztm + o.stage * q.D;
+    for (const q of st) q.zw = q.ztm + stage * q.D;
     for (let i = n - 2; i >= 0; i--) st[i].zw = Math.max(st[i].zw, st[i + 1].zw);
     for (const q of st) q.zw = Math.min(q.zw, q.zBank - 0.04);
     for (const q of st) {
@@ -296,6 +299,9 @@
 
   /* The cross-section: bed elevation at lateral offset n (m, + left) at a station; null beyond the bank tops. */
   function profile(q, n) {
+    if (q.secZ) { // a DESIGNED reach (watercourse.js) carries its own section, sampled across the bankfull top
+      if (n > q.hwL + 1e-9 || n < -q.hwR - 1e-9) return null; const O = q.secO, Z = q.secZ, m = O.length; if (n <= O[0]) return Z[0]; if (n >= O[m - 1]) return Z[m - 1];
+      let k = 1; while (k < m - 1 && O[k] < n) k++; return Z[k - 1] + (Z[k] - Z[k - 1]) * (n - O[k - 1]) / Math.max(1e-9, O[k] - O[k - 1]); }
     const left = n >= q.off, top = left ? q.hwL : q.hwR, toe = left ? q.tL : q.tR, an = Math.abs(n), dn = left ? n - q.off : q.off - n;
     if (an > top + 1e-9) return null;
     const inner = left ? q.a < 0 : q.a > 0, bar = inner ? q.bar : 0, relief = 0.42 * q.D;
@@ -310,7 +316,10 @@
   /* ---------------------------------------------------------------- the network */
   function buildNetwork(lines, env, opts = {}) {
     const o = Object.assign({}, DEFAULTS, opts), reaches = [];
-    lines.forEach((l, i) => { const r = buildReach(l, env, o, i); if (r) { shapeReach(r, o); reaches.push(r); } });
+    lines.forEach((l, i) => {
+      // A prebuilt reach (a designed watercourse): its stations already hold the bed, the banks, the water and the substrate.
+      if (l.reach && l.reach.st && l.reach.st.length > 2) { reaches.push({ id: i, source: l.source || 'design', order: l.order || 2, name: l.name || '', st: l.reach.st, ds: l.reach.ds, seed: (o.seed * 7919 + i * 104729) >>> 0, Wmed: l.reach.Wmed, wood: [], scour: [], designed: true }); return; }
+      const r = buildReach(l, env, o, i); if (r) { shapeReach(r, o); reaches.push(r); } });
     const net = { version: VERSION, o, reaches, env };
     index(net);
     return net;

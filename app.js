@@ -643,8 +643,13 @@ function channelLines(){
   CHAN.areaAt=areaAt;return lines;}
 function buildChannels(){buildChannels0();if(typeof rebuildPonds==='function')rebuildPonds();}
 function buildChannels0(){S.carved=null;CHAN.net=null;CHAN.field=null;CHAN.inst=null;CHAN.summary=null;
-  if(!S.chan.on||!window.HRDEMChannel)return;const t0=performance.now(),g=baseGrid(),lines=channelLines();if(!lines.length)return;
-  const H=S.hydro,env={height:(x,z)=>sampleGrid(g,x,z),area:S.source==='demo'?()=>4e6:(x,z)=>CHAN.areaAt(x,z)};
+  if(!window.HRDEMChannel)return;const extra=typeof watercourseLines==='function'?watercourseLines():[];if(!S.chan.on&&!extra.length)return;
+  // Designed and sketched watercourses (watercourse-studio.js) are drawn whether or not the mapped and modelled ones are; where
+  // one runs, the mapped or modelled line along it is left out so the channel is not cut twice.
+  const t0=performance.now(),g=baseGrid();let lines=S.chan.on?channelLines():[];
+  if(extra.length&&typeof watercourseCorridor==='function'){const kept=[];for(const l of lines)for(const run of splitWhere(l.pts,p=>watercourseCorridor(p[0],p[1])))if(run.length>3)kept.push({...l,pts:run});lines=kept;}
+  lines=lines.concat(extra);if(!lines.length)return;
+  const H=S.hydro,env={height:(x,z)=>sampleGrid(g,x,z),area:S.source==='demo'||!CHAN.areaAt?()=>4e6:(x,z)=>CHAN.areaAt(x,z)};
   const net=HRDEMChannel.buildNetwork(lines,env,{seed:S.seed,incision:S.chan.incision,stage:chanStage(),undercut:S.chan.undercut,meander:S.chan.meander,substrate:S.chan.substrate});
   if(!net.reaches.length)return;CHAN.net=net;
   S.carved={values:HRDEMChannel.carve(net,g,S.width,S.depth),w:g.w,h:g.h};

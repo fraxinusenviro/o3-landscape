@@ -98,7 +98,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
+- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
   Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
@@ -264,6 +264,63 @@ same design on the same source; and the features as GeoJSON (WGS 84) where the t
 **Limits.** The surface is a regular grid, not a TIN: a breakline is held by fixing the cells on it, not by re-triangulating
 round it. One square at a time, so nothing crosses a tile seam, and an edit cannot extend past the square. Trees are regrown
 after an edit (it can be switched off) but are not cleared from a footprint. A flow-routing change is not a flood assessment.
+
+## Watercourse Studio (Watercourse tab)
+
+Design a watercourse as a **system**: a centreline, a cross-section that can change along it, a longitudinal profile,
+pools, riffles, runs, glides and step–pools, a substrate mixture and indicative hydraulics. All of it is kept as one
+**Earthworks operation**, so it is previewed with its volumes, applied, undone, replayed, kept with the terrain and
+exported exactly as a pad or a berm is, and the drainage is routed again on Apply (`watercourse.js`,
+`watercourse-studio.js`). The review of the brief, the architecture and the plan for later phases are in
+[`docs/WATERCOURSE-STUDIO.md`](docs/WATERCOURSE-STUDIO.md).
+
+**Two modes.**
+
+- **Design** — analytical. **Paint** the centreline (drag in 3D or on the plan), click it point by point, **import** a
+  GeoJSON line, or take up an **existing** mapped or modelled watercourse, which keeps its bed. The line is smoothed and
+  turned to run downstream; *left* and *right* banks are as you look downstream, and stations are metres from the
+  upstream end. The inspector (right) has tabs for the **Reach** (template — trapezoid, U, V, rectangular, compound,
+  user-defined points — with bankfull width and depth, bank slopes, thalweg offset, bed curvature, a low-flow channel,
+  benches, section stops along the reach, the profile mode and the tie-in), **Morphology** (pick a unit and click the
+  channel, or add it at the station; each is edited and removed on its own; residual pool depths; generate a pool–riffle,
+  step–pool, plane-bed or glide–pool sequence from a seed), **Substrate** (bed, bank, per-unit and patch mixtures by
+  class, normalised to 100 %, with derived D16/D50/D84), **Flow**, **Checks** and **Export**. The **dock** (bottom) shows
+  the longitudinal profile — source, existing, bank tops, thalweg, bankfull, water, units and cut/fill — with control
+  points to drag (double-click adds one, right-click removes one), *Fit to terrain*, *Set grade*, *Smooth* and *Inverts*;
+  a cross-section at any station; depth, velocity and Froude number along the reach; and cut/fill by zone and by unit.
+  The station is shared by the dock, the 3D view and the plan.
+- **Sketch** — **visual only**, for rapid prototyping. Paint a stream and the channel renderer draws it at once (bed and
+  bank materials, water, stones, wood, bankside planting), with width, depth, meander, water level, bed material and
+  character (from the slope, lowland, pool–riffle, step–pool, cascade). Sketches are not volumed and are not read by the
+  drainage or the hydrology. They are kept with the terrain, have their own undo, and can be **promoted** to a design.
+
+**Replace, not accumulate.** Inside bankfull the ground is *set* to the section (cut or fill); benches and the banks above
+bankfull only cut, back to the ground at the tie-in slope, inside a limit, with a rounded crease where they meet it.
+Applying the same design to its own result changes nothing.
+
+**Hydraulics are Level 2 and indicative.** Normal depth by Manning's equation at each station on the section the
+design leaves; the energy slope is the reach-averaged bed slope; pools are held level behind the next control
+downstream. Flows are fractions of the computed bankfull capacity (low, normal, bankfull, high) or a discharge you give
+— **not a hydrologic estimate**. Velocity, Froude number, shear stress (ρgRS) and a Shields check on the bed's D50 are
+given with every assumption listed. There is no step-backwater, structure or unsteady-flow solution: the drawn water is
+this estimate, not a simulation.
+
+**Checks** are split into **geometry** (what the surface or the routing cannot do as drawn: a bed rising downstream outside
+a pool or step, a blocked outlet, a closed depression outside a pool, banks that do not meet the ground within the limit,
+excavation mostly in the banks above bankfull, features narrower than a cell, bends tighter than the channel) and
+**advisory** (gradient against the morphology placed, riffle spacing, width : depth, steep banks, flow above bankfull,
+supercritical flow, a mobile bed). Tick **Deliberate** for an intended exception: it stays, marked accepted.
+
+**Kept and exported.** Designs are kept as Earthworks operations (per terrain, in the operation log) and sketches per
+terrain in this browser (`ozone.wcsketch.<terrain>`). The **watercourse design file** (.json) holds both and opens
+again. Exports: GeoJSON (centreline with its design attributes, bankfull and wetted extents, units), the longitudinal
+profile (CSV), cross-sections every 10 m (CSV), substrate and units (CSV); the design surface and the cut/fill depth come
+from Earthworks ▸ Export.
+
+**Limits.** One square; reaches do not join (they overlap where they cross); one Manning's n per section; a flat-pool
+approximation instead of backwater; designed pools appear as depressions in the drainage comparison; undercut banks
+are in the drawn channel only, never in the analytical surface. Presets and generated sequences are starting points,
+not design standards.
 
 ## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
 
@@ -750,6 +807,9 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
 - `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports
+- `watercourse.js` — the watercourse design engine: stations, sections, profile, morphology, substrate, Level 2 hydraulics, checks, registered as an Earthworks operation (pure; `test/watercourse.test.js`)
+- `watercourse-studio.js`, `watercourse.css` — the Watercourse Studio: the inspector, the profile and analysis dock, painting in 3D and on the plan, the visual-only sketch mode, exports
+- `docs/WATERCOURSE-STUDIO.md` — review of the Watercourse Studio brief, architecture and phased plan
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
 - `canopy.js` — canopy height model sampling
 - `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it

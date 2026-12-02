@@ -126,6 +126,7 @@
     if (op.type === 'pond') { if (!num(p.bottomElev) || !num(p.overflowElev)) e.push('Give the floor and overflow elevations'); else if (p.bottomElev >= p.overflowElev) e.push('The overflow must be above the floor'); if (p.sideHV == null) e.push('A pond needs an inside slope'); if (num(p.freeboard) && p.freeboard < 0) e.push('Freeboard cannot be negative'); }
     if (op.type === 'breakline') { if (p.elev === 'ends' && (!num(p.zStart) || !num(p.zEnd))) e.push('Give the elevation at both ends'); need('blend', 0, 'The blend width cannot be negative'); }
     if (op.type === 'smooth' && p.mode !== 'restore' && p.mode !== 'blend') need('radius', 0.01, 'Give the smoothing radius');
+    if (EXT[op.type] && EXT[op.type].validate) e.push(...EXT[op.type].validate(G, op));
     return e;
   }
 
@@ -418,6 +419,13 @@
   /* ------------------------------------------------------------------ evaluate · apply · replay */
   const EVAL = { brush: evalBrush, grade: evalPad, slope: evalPad, platform: evalPad, channel: evalChannel, berm: evalBerm, pond: evalPond, breakline: evalBreakline, smooth: evalSmooth };
   /**
+   * Operations defined by other modules (watercourse.js): { kind: 'line'|'polygon'|'path', label, validate(G, op) → [errors],
+   * evaluate(G, cur, op, ctx) → { box, out, warnings, meta, protect }, ownSinks (true when the module classifies the closed
+   * depressions it makes itself, e.g. a pool that is meant to hold water) }. They then replay, undo and export like the rest.
+   */
+  const EXT = {};
+  function register(type, def) { EXT[type] = def; KIND[type] = def.kind || 'line'; LABEL[type] = def.label || type; EVAL[type] = def.evaluate; }
+  /**
    * What an operation would do to the surface `cur` (never written). Returns { box, out (the new heights of the box),
    * warnings, errors, stats, meta, protect }. `ctx`: { source (the source heights), protect (Uint8Array of held cells),
    * nodata(x, z) → true where the source is filled rather than measured }.
@@ -431,7 +439,7 @@
     for (let o = 0; o < r.out.length; o++) if (!Number.isFinite(r.out[o])) { r.errors.push('The operation produced an invalid elevation; nothing was changed.'); r.box = null; r.out = null; return r; }
     if (ctx && ctx.nodata && r.stats.areaM2 > 0) { const [i0, j0, i1, j1] = r.box, bw = i1 - i0 + 1; let nd = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.abs(r.out[(j - j0) * bw + i - i0] - cur[j * G.w + i]) > EPS && ctx.nodata(xOf(G, i), zOf(G, j))) nd++;
       if (nd) r.warnings.push({ code: 'nodata', text: `${Math.round(nd * G.cx * G.cz).toLocaleString()} m² of this edit lies where the source has no measured elevation (water or NoData, filled at a level). Volumes there are against that fill, not against real ground.` }); }
-    if (op.type !== 'pond' && op.type !== 'brush') { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
+    if (op.type !== 'pond' && op.type !== 'brush' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
     return r;
   }
   /** Area, depths and volumes of a change: before → after over a box. Prism method (see the header). */
@@ -586,7 +594,7 @@
     return any ? out : null;
   }
 
-  return { VERSION, KIND, LABEL, BREAK_KINDS, EPS, makeGrid, sample, xOf, zOf, boxOf, copyBox, writeBox, bounds, lineIndex, nearLine, nearRing, pointAt, ringArea, selfIntersects, simplify, densify,
+  return { VERSION, KIND, LABEL, BREAK_KINDS, EPS, TOUCH, register, makeGrid, sample, xOf, zOf, boxOf, copyBox, writeBox, bounds, lineIndex, nearLine, nearRing, pointAt, ringArea, selfIntersects, simplify, densify,
     validate, evaluate, replay, stats, balancedElevation, applyDab, dabSpacing, newSinks, layerVolumes, profile, crossSection, designProfile,
-    routeRaw, d8, depressions, catchment, basins, divides, flowPaths, pathFrom, deltaToAnalysis };
+    routeRaw, d8, depressions, catchment, basins, divides, flowPaths, pathFrom, deltaToAnalysis, grow, daylightCheck, floodWindow };
 });

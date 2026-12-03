@@ -98,7 +98,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
+- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Road · Waterbody · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
   Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
@@ -332,6 +332,66 @@ from Earthworks ▸ Export.
 approximation instead of backwater; designed pools appear as depressions in the drainage comparison; undercut banks
 are in the drawn channel only, never in the analytical surface. Presets and generated sequences are starting points,
 not design standards.
+
+## Road Studio (Road tab)
+
+A road drawn along a centreline and built into the design surface with its cut, fill, ditches and shoulders (`road.js`,
+`design-studios.js`). Like a watercourse it is one **Earthworks operation**: previewed with its volumes, applied, undone,
+replayed, kept with the terrain, and the drainage is routed again on Apply.
+
+- **Alignment and stationing.** Paint the centreline from its **start** (drag in 3D or on the plan), click it point by point,
+  or import a GeoJSON line. Corners are rounded and the line thinned; stationing runs from the start, written 0+000, and
+  *left* is left of the direction of stationing. The plan view shows the travelled way, the roadway, station ticks every
+  20 m and labels every 100 m.
+- **Template.** Surface (gravel, paved, chip seal, earth), surface width, shoulder width and slope, crowned or one-way
+  crossfall. Beyond the shoulder edge, on each side and at each station: in **cut**, a ditch (depth below the shoulder
+  edge, foreslope, flat bottom) and a backslope up to the ground; in **fill**, a fill slope down to the ground. Which applies
+  is read from the ground just past where a ditch would end, so the same answer comes back when a road is applied again.
+  The roadway is set exactly; ditches and cut slopes only cut; fill slopes only fill.
+- **Vertical alignment.** Follow the ground (smoothed, raised, held within a maximum grade), a constant grade, or **PVIs**
+  joined by grades with symmetric **parabolic vertical curves** of length K × |A|. In the dock's **Profile**, PVIs are
+  dragged, added (double-click) and removed (right-click); grades and each curve's K and length are labelled.
+  *Edit as PVIs* turns the present grade line into PVIs.
+- **Quantities.** Cut and fill by the prism method, split into the roadway, ditches and cut slopes, and fill slopes; a
+  **mass-haul** ordinate every 20 m (dock ▸ Mass haul); surfacing, shoulder and base volumes from the template (width ×
+  thickness × length).
+- **Checks.** Grade above the maximum set, or above what is often used for the surface; curves tighter than an indicative
+  minimum radius for the design speed (R = V²/127(e + f), no superelevation, a simple side-friction value — said so);
+  curves tighter than the roadway itself; vertical curves too short for their K; flat ditches; high fills and deep cuts;
+  side slopes that do not meet the ground; closed depressions behind the road. A road crossing a drainage path needs a
+  culvert, which is **not modelled**.
+- **Drawn.** Its own surface — gravel with wheel ruts, asphalt with a dashed centre line and edge lines, chip seal or earth
+  — lit and shadowed with the scene. Trees and plants keep off the roadway.
+- **Exports.** Alignment, travelled way, roadway and station points (GeoJSON); the profile every 2 m with grades; cross-sections
+  every 20 m; quantities and the mass haul (CSV).
+
+Presets (forest/resource road, rural gravel road, two-lane paved road, driveway, multi-use trail) are starting points with
+typical values, **not standards**: local road design guidance governs. Pavement structure, bearing capacity, sight distance,
+culvert sizing and barrier warrants are not assessed.
+
+## Waterbody Studio (Waterbody tab)
+
+Water held at a level **the ground can hold** (`waterbody.js`, `design-studios.js`). Painted water takes the median ground it
+covers as its level, so on a slope it can stand above the ground at its upper edge. A designed waterbody cannot:
+
+- **Spill.** The surface (after any digging) is filled by Priority-Flood over the whole square; the lowest point inside the
+  outline fills to its depression's **spill elevation** and no higher. A level asked for above it is held at the spill, and
+  the **pour point** where the water would leave is marked on the plan.
+- **Shore.** The water is every cell connected to that lowest point that lies below the level: the shoreline is the level's
+  contour on the ground, not the outline drawn. Water reaching beyond the outline is reported with its area.
+- **Natural or excavated.** *Fill the hollow as it is* digs nothing. *Excavate a basin* digs inside the outline: a bank from
+  the rim (the water level plus a freeboard) down to a **littoral shelf**, the shelf, an inside slope to the floor; outside
+  the outline the bank keeps rising at its slope until it meets the ground, so a basin on a slope has no vertical wall. The
+  level then is checked against the spill of the dug surface like any other. How much of the dig is above the water is
+  reported.
+- **Storage.** Water area, storage to the level, deepest and mean depth, the shallow (under 0.5 m) share, the area draining
+  to the spill point (from the last drainage run), and a **stage–area–storage** table and chart.
+- **Drawn** in the standing-water surface (`water.js`) at its level, so plants keep out of it and grow emergent in its
+  shallows; open or shallow-vegetated.
+- **Exports.** The shoreline at the level and the outline (GeoJSON); the stage–area–storage table (CSV).
+
+**What this is not.** Storage to a level is geometry. Whether a pond fills, how it rises in a storm and what leaves it need a
+water balance (inflow, evaporation, seepage, outlet), which is not computed.
 
 ## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
 
@@ -820,6 +880,9 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports
 - `watercourse.js` — the watercourse design engine: stations, sections, profile, morphology, substrate, Level 2 hydraulics, checks, registered as an Earthworks operation (pure; `test/watercourse.test.js`)
 - `watercourse-studio.js`, `watercourse.css` — the Watercourse Studio: the inspector, the profile and analysis dock, painting in 3D and on the plan, the visual-only sketch mode, exports
+- `road.js` — the road design engine: alignment and stationing, the template (crown, shoulders, ditches in cut, fill slopes), vertical alignment with PVIs and parabolic curves, quantities and the mass haul, checks (pure; `test/road.test.js`)
+- `waterbody.js` — the waterbody design engine: the spill by Priority-Flood, the extent as the level's contour, excavated basins with a littoral shelf, stage–area–storage (pure; `test/waterbody.test.js`)
+- `design-studios.js` — the Road Studio and the Waterbody Studio: their editor panes, the plan-and-profile dock, the road surface as drawn, designed water in the standing-water surface, exports
 - `docs/WATERCOURSE-STUDIO.md` — review of the Watercourse Studio brief, architecture and phased plan
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
 - `canopy.js` — canopy height model sampling

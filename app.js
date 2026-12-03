@@ -1051,7 +1051,7 @@ const p=S.deciduous/100,span=Math.max(1,S.max-S.min),demo=S.source==='demo',H=S.
 const wetAt=(x,z)=>Math.max(H?fieldAt(H.wet,x,z):0,landWet(x,z)),chanAt=(x,z)=>H?fieldAt(H.chanDist,x,z):1e9;
 // Water and the active channel (the bed and its bars, scoured: nothing grows there) — from the channels where they are cut.
 const wDepth=typeof waterDepthAt==='function'?waterDepthAt:()=>-1;
-const inWater=(x,z,pad)=>wDepth(x,z)>.02||(H&&(H.water[gridIndex(x,z)]||chanAt(x,z)<pad))||(CHAN.field&&(()=>{const zn=chanZone(x,z);return zn===1||zn===2||chanEdge(x,z)<pad*.5;})());
+const inWater=(x,z,pad)=>wDepth(x,z)>.02||(typeof onRoadAt==='function'&&onRoadAt(x,z,pad))||(H&&(H.water[gridIndex(x,z)]||chanAt(x,z)<pad))||(CHAN.field&&(()=>{const zn=chanZone(x,z);return zn===1||zn===2||chanEdge(x,z)<pad*.5;})());
 const nearStream=(x,z,d)=>CHAN.field?(()=>{const zn=chanZone(x,z);return zn>0&&zn<=4||chanEdge(x,z)<d-3.5;})():Math.abs(z-riverZ(x))<d;
 let snagCount=0;
 // A share of the stems are standing dead (more on wet ground, where trees drown): bare, broken-topped, shorter than the live canopy.

@@ -254,7 +254,7 @@
         // beyond an end the distance is radial, so the section turns round the end point (a rounded end)
         section(A, P, nl.s, nl.side * nl.d, sec);
         if (sec.zone === 'channel') { out[o] = sec.z; cells++; continue; }
-        if (!(sec.z < ex)) continue;
+        if (!(sec.z < ex - 1e-4)) continue; // 0.1 mm: the grid is float32; a cell already on the slope is not cut again
         out[o] = sec.zone === 'tie' ? smin(ex, sec.z, blend * 0.5) : sec.z; if (sec.zone === 'tie' && nl.d > reach - 1.5 * cell) ring[o] = 1;
       }
       return { box, out, ring };

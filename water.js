@@ -80,6 +80,8 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
       if (c < 0 || !Number.isFinite(Pd.levels[c])) continue; const k = j * n + i, st = PAINT.stands[PAINT.grid[pj * Pd.P + pi] - 1];
       if (!(level[k] >= Pd.levels[c])) { level[k] = Pd.levels[c]; kind[k] = st && st.water < 1 ? 2 : 1; } mask[k] = 1;
     }
+    // Designed waterbodies (waterbody.js): each at the level its ground can hold, over the cells its water reaches.
+    if (typeof window.waterbodyLevels === 'function') window.waterbodyLevels(level, kind, mask, n, xOf, zOf);
     // The flood.
     const F = WATER.flood;
     if (F.on && Number.isFinite(F.level)) for (let k = 0; k < n * n; k++) { if (!(level[k] >= F.level)) { level[k] = F.level; kind[k] = 3; } mask[k] = 1; }

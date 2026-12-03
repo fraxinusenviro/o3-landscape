@@ -45,3 +45,6 @@ body.wc-on .ew-panel.ew-sheet{display:none}
 .wc-panel .ew-ic.on{background:#c9ee9d;color:#14271e}
 .wc-dock.wc-wide{right:10px}
 body[data-sheet=editor] .wc-dock.wc-dsheet{display:none}
+/* the Road and Waterbody studios (design-studios.js) share these panels */
+.ds-panel .ew-head .ds-sp{flex:1 1 auto}.wc-docked.ds-panel .ew-head b{display:flex}
+.ds-pvi .ew-num input{width:64px}.ds-pvi td,.ds-pvi th{vertical-align:middle}

@@ -1,0 +1,40 @@
+/* OZONE — the Atmosphere Studio (atmosphere-studio.js): a pane of the Studio editor, or a floating panel where there is no
+   Studio shell; the skies as thumbnails, then the chosen sky's parameters. */
+.at-panel{display:flex;flex-direction:column;min-height:0;color:#e6efe9;font-size:12px}
+.at-panel[hidden]{display:none}
+.at-panel button,.at-panel input,.at-panel select{font:inherit;color:inherit}
+.at-panel.at-float{position:absolute;right:10px;top:10px;z-index:12;width:340px;max-width:calc(100% - 20px);max-height:calc(100% - 20px);background:rgba(11,22,21,.95);border:1px solid rgba(210,232,226,.18);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden}
+.at-panel.at-docked{flex:1 1 0}
+.at-head{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid rgba(210,232,226,.12);flex:0 0 auto}
+.at-title{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:1.2px;margin-right:auto;white-space:nowrap}
+.at-docked .at-title{display:none}.at-docked .at-head .at-tog:first-of-type{margin-left:0}.at-docked #atClose{margin-left:auto}
+.at-ic{width:30px;height:30px;border:1px solid transparent;border-radius:6px;background:transparent;color:#93a8a0;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:0 0 auto}
+.at-ic:hover{color:#e6efe9;background:#ffffff12}
+.at-tog{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid rgba(210,232,226,.2);border-radius:6px;background:transparent;color:#b9c9c2;font-size:11px;font-weight:600}
+.at-tog:hover:not(:disabled){background:#ffffff10;color:#fff}.at-tog.on{background:#c9ee9d;color:#14271e;border-color:#c9ee9d}.at-tog:disabled{opacity:.35}
+.at-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px 12px 14px;scrollbar-width:thin;scrollbar-color:#3d524b transparent}
+.at-cur{display:flex;flex-direction:column;gap:2px;margin:0 0 6px;padding:7px 9px;border-radius:7px;background:#c9ee9d14;border-left:2px solid #c9ee9d}
+.at-cur b{font-size:12.5px;color:#e6efe9}.at-cur small{color:#b9c9c2;line-height:1.35}
+.at-body h4{margin:12px 0 5px;font-size:11px;letter-spacing:.4px;color:#c9ee9d;font-weight:600}.at-body h4[hidden]{display:none}
+.at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.at-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:3px 3px 4px;border:1px solid rgba(210,232,226,.14);border-radius:7px;background:#ffffff06;color:#cfdcd6;text-align:left;cursor:pointer}
+.at-card:hover{border-color:rgba(210,232,226,.4);color:#fff}.at-card:focus-visible{outline:2px solid #c9ee9d;outline-offset:1px}
+.at-card.on{border-color:#c9ee9d;background:#c9ee9d1c;color:#fff;box-shadow:0 0 0 1px #c9ee9d inset}
+.at-thumb{display:block;aspect-ratio:112/70;border-radius:5px;overflow:hidden;background:linear-gradient(#244050,#7f9aa0 60%,#3b4a2c 62%)}
+.at-thumb canvas{display:block;width:100%;height:100%}
+.at-name{font-size:10.5px;line-height:1.15;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-params[hidden],.at-engine[hidden]{display:none}
+.at-row{display:grid;grid-template-columns:96px 1fr 74px;align-items:center;gap:6px;min-height:28px;color:#cfdcd6;font-size:11px}
+.at-row[hidden]{display:none}
+.at-row .range{width:100%;min-width:0}
+.at-row output{text-align:right;color:#b9c9c2;font-variant-numeric:tabular-nums;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-row select{grid-column:2/4;background:#0e1a19;border:1px solid rgba(210,232,226,.2);border-radius:5px;padding:4px 6px}
+.at-color input{width:100%;height:24px;padding:0;border:1px solid rgba(210,232,226,.2);border-radius:5px;background:transparent}
+.at-mini{grid-column:2/4;justify-self:start;margin:-2px 0 4px;padding:2px 8px;border:1px solid rgba(210,232,226,.2);border-radius:5px;background:transparent;color:#b9c9c2;font-size:10.5px}
+.at-mini:hover{color:#fff;background:#ffffff10}
+.at-chk{display:flex;gap:8px;margin-top:4px}.at-chk small{color:#93a8a0}
+.at-note{margin:12px 0 0;color:#93a8a0;font-size:10.5px;line-height:1.4}
+/* the ribbon's sky buttons: a small swatch of the sky in place of a glyph */
+.at-rbsw{display:block;width:22px;height:20px;border-radius:5px;box-shadow:0 0 0 1px rgba(255,255,255,.25) inset}
+.stu-rb.on .at-rbsw{box-shadow:0 0 0 2px #14271e inset}
+@media (pointer:coarse){.at-row{min-height:36px}.at-tog{height:34px}}

@@ -219,6 +219,7 @@
       { label: 'Assets', items: [fn('Browser', 'panelB', () => reveal('bottom', true), () => isOpen('bottom'), 'Show or hide the asset browser')] }] },
     { id: 'analysis', label: 'Analysis', sec: 'map', groups: [NAV(true), { label: 'Inspect', items: [tb('identify'), tb('pin')] }, { label: 'Layers', items: [go('gisLoad', 'Load layers', 'layers', 'Read the ticked GIS layers for this square'), tb('buildings'), tb('contours')] }, { label: 'Read', items: [tb('stands'), tb('xray'), hstyle('classified', 'Wetness', 'wet'), EW_DRAIN] },
       { label: 'Pins', items: [go('pinCsv', 'CSV', 'file', 'Export the pins as CSV'), go('pinGeojson', 'GeoJSON', 'file', 'Export the pins as GeoJSON')] }] },
+    ...(window.AtmosphereRibbon ? [AtmosphereRibbon({ fn, rg, nav: NAV(true) })] : []), // the Atmosphere Studio's skies (atmosphere-studio.js)
     { id: 'view', label: 'View', sec: 'sky', groups: [NAV(true), VIEWS, { label: 'Atmosphere', items: [tb('shadows'), tb('haze')] }, { label: 'Camera', items: [tb('capture'), go('fullscreenButton', 'Full screen', 'full', 'Full screen'), sw('telemetryToggle', 'Telemetry', 'gauge'), fn('Mini map', 'map', () => setMini(!P.mini), () => P.mini, 'Show or fold the small plan view on the viewport')] },
       { label: 'Flight path', items: [go('tourAddCam', 'Add point', 'plus', 'Add the camera position to the flight path'), go('tourCircle', 'Circle', 'circle', 'A circular path round the view'), go('tourPlay', 'Play', 'play', 'Fly the path'), go('tourStop', 'Stop', 'stop', 'Stop the flight')] },
       WINDOWS, SETTINGS,

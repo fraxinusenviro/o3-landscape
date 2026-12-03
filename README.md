@@ -98,7 +98,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Water · Models · Analysis · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
+- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Water · Models · Analysis · Atmosphere · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
   Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
@@ -332,6 +332,71 @@ from Earthworks ▸ Export.
 approximation instead of backwater; designed pools appear as depressions in the drainage comparison; undercut banks
 are in the drawn channel only, never in the analytical surface. Presets and generated sequences are starting points,
 not design standards.
+
+## Atmosphere Studio (Atmosphere tab)
+
+A choice of skies, each a **look that lights the scene**, not only a backdrop: the sun's or moon's direction, colour and
+strength, the sky's light in the shade, the haze colour, its glow toward the sun and how far you see all come from the same
+description the sky is drawn from (`atmosphere.js`, `atmosphere-studio.js`). Terrain, vegetation, channels and models are lit
+by it, and the sun's shadows follow the key light. **The skies are artistic and illustrative, not weather data**: only the
+sun's arc, the moon's phase and the order of twilight colours follow nature.
+
+**Where it sits.** *Atmosphere* on the ribbon has every sky as a button showing a swatch of it, the studio, *Animate*,
+*Time-lapse*, and compact sliders for the solar hour, exposure and haze. The studio is an **Atmosphere** tab of the editor
+(beside Properties and Tool; on a phone, in the editor sheet) with each sky as a rendered thumbnail — drawn by the sky
+shader, with two ridges in front lit by that sky's own light — and the chosen sky's parameters. *Properties ▸ Sky* lists
+it as a third choice beside Simple and Simulated, with a button to the studio. A change of sky cross-fades its light and
+colours, and moves the hour, over a second and a half (at once with reduced motion).
+
+**The skies.**
+
+- *Day* — **Clear day** (13:00; the classic daylight, with the sun's colour and the sky's light following the hour);
+  **Hazy summer** (a pale milky sky, a wide glow round the sun, softer light, a short view); **Broken cumulus** (fair-weather
+  clouds drifting on the wind, whose shadows cross the ground beneath them); **Overcast** (an unbroken low deck: no sun, flat
+  grey light, almost no shadow); **Golden hour** (19:30: low warm sun, glowing horizon, blue shade); **Winter clear** (08:00:
+  dry cold air, a deep blue sky, pale low light, the longest view).
+- *Weather* — **Storm front** (a dark deck with a layered shelf cloud low on the side the wind comes from, bright sky under
+  it, cool dim light, and distant lightning that lights the clouds and, briefly, the ground); **Fundy fog bank** (sea fog:
+  the sun a pale silver disc, the view closed to some 50 m); **Wildfire smoke** (a sepia sky, a small red sun, orange light
+  and haze, about a third of the usual view).
+- *Twilight and night* — **Blue hour** (the sun 5° down: deep blue overhead, a last warm band in the west, cool shadowless
+  light); **Starry night** (stars hashed from the view direction, twinkling, the Milky Way with its dust lane, and the moon
+  drawn with its phase; the moon is the key light, so a new moon leaves only the sky's faint light); **Aurora borealis**
+  (curtains of green rising to violet in the northern sky, as seen from Atlantic Canada on an active night; they tint the
+  ground); **Noctilucent clouds** (rippled electric-blue ice clouds low on the sun's side, deep in a summer twilight).
+- *Imagined* — **Aurora and meteors** (a moonless aurora with a meteor shower streaking through it); **Total eclipse**
+  (the moon's black disc in a streaming corona with prominences, stars by day, a sunset glow round the whole horizon and
+  twilight light on the ground); **Twin suns** (another world: a second, orange sun, a ringed gas giant lit by the first and
+  a violet sky); **Impressionist** (the sky in brush strokes and soft pastel bands, soft painted light on the land);
+  **Synthwave** (a striped neon sun sinking into a magenta haze, a glowing grid laid over the terrain, violet light);
+  **Flooded world** (the land under clear sea: the surface overhead with Snell's window, sun shafts, drifting motes,
+  teal haze, and caustics rippling over the ground and the plants).
+- *Engine skies* — **Classic** (the engine's own simple sky, the default) and **Simulated** (below), unchanged.
+
+**Parameters.** Every studio sky has **cloud cover**, **cloud height**, **cloud drift** (m/s) and the **wind direction** it
+comes from, **haze density** (0.3 is the classic view distance; it scales *View distance*) and a **haze tint**, and
+**exposure** (scales the sky and all the light together). The solar hour moves the sun and moon. Skies that use them add
+**stars**, **moon phase** (with *Tonight*, the real phase), **aurora** strength and its low and high colours, **noctilucent**
+strength, **meteors** per minute and **lightning** per minute. *Reset* puts the sky's own values and hour back.
+
+**Light on the ground.** The key light is the sun, or the moon once the sun is down and the moon up, with its colour and a
+strength relative to the classic noon light; the sky's light in the shade has its own colour (blue at twilight, grey under
+cloud, green under aurora, teal under water). Clouds are one layer of fbm noise at the cloud height, moving with the wind:
+the same field is drawn in the sky and cast on the ground along the sun's direction, so a shadow lies under its cloud.
+Haze is brighter toward the sun and along the horizon on the sun's side, in the sky and on the ground alike, so the two meet
+without a seam. Library thumbnails keep a neutral afternoon light whatever the sky.
+
+**Motion.** Drifting clouds and their shadows, moving aurora, twinkling stars, meteors, caustics and lightning run while
+**Animate** is on; it starts off when the system asks for reduced motion. Lightning is a few gentle pulses at a time, can
+be switched off (*Show lightning flashes*), and is never shown with reduced motion. **Time-lapse** runs the hour on (a day
+in a minute) with the clouds racing; moving the hour stops it.
+
+**Kept.** The chosen sky, each sky's changed parameters, the hour and Animate are kept in this browser
+(`ozone.atmosphere`); Classic is not restored over the engine's own hour.
+
+**Cost.** The sky is one full-screen pass with a few fbm octaves (five for the clouds, sixteen cheap layers for an aurora),
+no ray marching. Cloud shadows add three noise octaves to each lit pixel of the ground and plants while there are clouds;
+under water the caustics take their place. With the Classic or Simulated sky the shaders only test that the clouds and the haze glow are off.
 
 ## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
 
@@ -787,7 +852,7 @@ Bark and ground use photographic textures from [Poly Haven](https://polyhaven.co
 
 ### Simulated sky
 
-*Atmosphere ▸ Sky ▸ Simulated* replaces the simple gradient with [@takustaqu/atmosphere](https://www.npmjs.com/package/@takustaqu/atmosphere) (MIT, no dependencies, loaded on demand from jsDelivr, so it needs a connection). Its sky for the site's latitude and longitude, the chosen **date** (June solstice, September equinox, December solstice, or today), the **solar hour** (now 0–24, so night skies work) and the **weather** preset (clear, fair, summer cumulus, dappled, overcast, fog, rain, thunderstorm, snow) is baked into a cubemap whenever one of those changes. The scene is then lit from the model: the sun's (or moon's) direction and strength, and the horizon colour for the haze. Baking rather than running the sky every frame keeps the frame rate unchanged and puts the sky in screenshots; the cost is that clouds do not drift and rain or snow do not fall.
+*Atmosphere ▸ Sky ▸ Simulated* (also *Engine skies ▸ Simulated* in the Atmosphere Studio) replaces the simple gradient with [@takustaqu/atmosphere](https://www.npmjs.com/package/@takustaqu/atmosphere) (MIT, no dependencies, loaded on demand from jsDelivr, so it needs a connection). Its sky for the site's latitude and longitude, the chosen **date** (June solstice, September equinox, December solstice, or today), the **solar hour** (now 0–24, so night skies work) and the **weather** preset (clear, fair, summer cumulus, dappled, overcast, fog, rain, thunderstorm, snow) is baked into a cubemap whenever one of those changes. The scene is then lit from the model: the sun's (or moon's) direction and strength, and the horizon colour for the haze. Baking rather than running the sky every frame keeps the frame rate unchanged and puts the sky in screenshots; the cost is that clouds do not drift and rain or snow do not fall.
 
 ### Surfaces and atmosphere
 
@@ -821,6 +886,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `watercourse.js` — the watercourse design engine: stations, sections, profile, morphology, substrate, Level 2 hydraulics, checks, registered as an Earthworks operation (pure; `test/watercourse.test.js`)
 - `watercourse-studio.js`, `watercourse.css` — the Watercourse Studio: the inspector, the profile and analysis dock, painting in 3D and on the plan, the visual-only sketch mode, exports
 - `docs/WATERCOURSE-STUDIO.md` — review of the Watercourse Studio brief, architecture and phased plan
+- `atmosphere.js` — the atmosphere model: the skies and their parameters, the sun's arc and the moon's phase, the light, haze and colours each sky gives for an hour, the cross-fade (pure; `test/atmosphere.test.js`)
+- `atmosphere-studio.js`, `atmosphere.css` — the Atmosphere Studio: the sky shader, the hooks that light the scene from it, the panel with its thumbnails, the Atmosphere ribbon tab, time-lapse and lightning
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
 - `canopy.js` — canopy height model sampling
 - `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it

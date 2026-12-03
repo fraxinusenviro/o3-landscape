@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="studio.css" />
   <link rel="stylesheet" href="earthworks.css" />
   <link rel="stylesheet" href="watercourse.css" />
+  <link rel="stylesheet" href="atmosphere.css" />
 </head>
 <body>
   <canvas id="world" aria-label="Interactive 3D landscape viewport"></canvas>
@@ -206,7 +207,8 @@
           <div id="libraryList" class="library-list"><small>Reading the plant library…</small></div>
         </section>
         <section data-tab="sky" class="control-section">
-          <div class="select-row"><label for="skySelect" title="Simulated: a physically inspired sky with clouds, sun and stars for this place, date, hour and weather (downloads a sky model on first use)">Sky</label><select id="skySelect"><option value="simple">Simple</option><option value="atmosphere">Simulated (clouds, weather)</option></select></div>
+          <div class="select-row"><label for="skySelect" title="Simulated: a physically inspired sky with clouds, sun and stars for this place, date, hour and weather (downloads a sky model on first use)">Sky</label><select id="skySelect"><option value="simple">Simple</option><option value="atmosphere">Simulated (clouds, weather)</option><option value="studio">Studio</option></select></div>
+          <button class="outlined-button" id="atOpenButton" title="The Atmosphere Studio: clear, hazy, cloudy, stormy, foggy, smoky, twilight, night, aurora and imagined skies, each lighting the ground"><span>☁</span> ATMOSPHERE STUDIO</button>
           <div id="skyBox" style="display:none">
             <div class="select-row"><label for="weatherSelect">Weather</label><select id="weatherSelect"><option value="clear">Clear</option><option value="fair" selected>Fair</option><option value="summer">Summer cumulus</option><option value="dappled">Dappled</option><option value="overcast">Overcast</option><option value="fog">Fog</option><option value="rain">Rain</option><option value="thunderstorm">Thunderstorm</option><option value="snow">Snow</option></select></div>
             <div class="select-row"><label for="seasonSelect" title="Sets where the sun is for a given hour">Date</label><select id="seasonSelect"><option value="summer" selected>June solstice</option><option value="equinox">September equinox</option><option value="winter">December solstice</option><option value="today">Today</option></select></div>
@@ -323,6 +325,8 @@
   <script src="toolbar.js" defer></script>
   <script src="builder.js" defer></script>
   <script src="popout.js" defer></script>
+  <script src="atmosphere.js" defer></script>
+  <script src="atmosphere-studio.js" defer></script>
   <script src="studio.js" defer></script>
   <script src="planview.js" defer></script>
   <script src="earthworks.js" defer></script>

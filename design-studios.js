@@ -45,8 +45,9 @@ void main(){
   float edge=step(abs(ao-(hw-.3)),.075),centre=step(ao,.06)*step(mod(s,9.),3.);col=mix(col,vec3(.92,.92,.88),edge*.9);col=mix(col,vec3(.93,.75,.18),centre*.9);}
  else if(surf<2.5){col=mix(vec3(.29,.28,.27),vec3(.43,.41,.38),n)*(.78+.44*fine);}
  else{col=mix(vec3(.41,.33,.24),vec3(.56,.46,.34),n)*(.85+.25*fine);}
- vec3 N=normalize(vNorm);float d=max(dot(N,normalize(uSunDir)),0.)*mix(.12,1.,sunShadow(vWorld,.0015));float warm=1.-clamp((uHour-6.)/6.,0.,1.)*.3;
- vec3 c=col*(.43*mix(.3,1.,uSunPower)+.69*d*uSunPower)*vec3(1.06,1.,warm);frag=vec4(addFog(c),1.);}`;
+ // lit as the terrain is: sun, shadow, the atmosphere's cloud shadows and light tints (atmosphere-studio.js; neutral otherwise)
+ vec3 N=normalize(vNorm),L=normalize(uSunDir);float d=max(dot(N,L),0.)*mix(.12,1.,sunShadow(vWorld,.0015))*atSky(vWorld,L);float warm=1.-clamp((uHour-6.)/6.,0.,1.)*.3;
+ vec3 c=col*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+.69*d*uSunPower*(1.+uSunTint))*vec3(1.06,1.,warm);frag=vec4(addFog(c),1.);}`;
   let roadProgram = null; const roadMesh = { m: null, sig: '' };
   function buildRoadMesh() {
     if (roadMesh.m) { gl.deleteVertexArray(roadMesh.m.vao); gl.deleteBuffer(roadMesh.m.vb); gl.deleteBuffer(roadMesh.m.ib); roadMesh.m = null; }

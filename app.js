@@ -78,6 +78,29 @@ function smoothSurface(){const d=S.detail;if(!d){S.surf=null;return;}const sig=S
   S.surf={values:pass(pass(d.values,d.w,d.h,S.width/(d.w-1),true),d.w,d.h,S.depth/(d.h-1),false),w:d.w,h:d.h};}
 function makeShader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){let e=gl.getShaderInfoLog(sh);console.error(e,source);throw new Error('Shader compilation failed: '+e);}return sh;}
 function makeProgram(v,f){const p=gl.createProgram();gl.attachShader(p,makeShader(gl.VERTEX_SHADER,v));gl.attachShader(p,makeShader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('Shader link failed: '+gl.getProgramInfoLog(p));return p;}
+/* THE ATMOSPHERE'S SHARED GLSL (atmosphere-studio.js draws the sky with it; every lit surface reads it through commonFrag).
+ * All of it is inert at its defaults (uniforms left at zero), so a program the atmosphere never touches draws as it always did.
+ *  uClouds  x cover 0..1 (0 = none), y the cloud base (world y, m), zw the wind's drift (m)
+ *  uCloudB  x cloud feature size (m), y how much of the sun a full cloud stops, z 1 = caustics instead of clouds, w time (s)
+ * The same cloud field is drawn in the sky and cast on the ground along the sun's direction, so a shadow lies under its cloud. */
+const ATMOS_GLSL=`
+uniform vec4 uClouds;uniform vec4 uCloudB;
+float atHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float atNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(atHash(i),atHash(i+vec2(1,0)),f.x),mix(atHash(i+vec2(0,1)),atHash(i+vec2(1)),f.x),f.y);}
+float atFbm(vec2 p,int oct){float s=0.,a=.5,t=0.;for(int i=0;i<6;i++){if(i>=oct)break;s+=a*atNoise(p);t+=a;p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(3.1,1.7);a*=.5;}return s/t;}
+float atCloud(vec2 xz,int oct){if(uClouds.x>.97)return 1.;float n=atFbm((xz+uClouds.zw)/uCloudB.x,oct),t=mix(.72,.26,uClouds.x);return smoothstep(t,t+.16,n);}
+float atRidge(vec2 p){return pow(1.-abs(atNoise(p)*2.-1.),6.);}
+float atCaustic(vec2 p,float t){p+=vec2(atNoise(p*.6+t*.19),atNoise(p*.6-t*.15+5.2))*1.7;return atRidge(p+vec2(t*.31,0.))*.7+atRidge(p*1.41+vec2(-1.3,t*.23))*.6;}
+// Sunlight reaching a world point through the clouds (1 = clear); under water, the caustic light instead.
+float atSky(vec3 wp,vec3 L){if(uClouds.x<=0.)return 1.;
+ if(uCloudB.z>.5)return .42+1.15*atCaustic(wp.xz/2.6,uCloudB.w);
+ if(uClouds.x>.97)return 1.-uCloudB.y;
+ return 1.-uCloudB.y*atCloud(wp.xz+L.xz/max(L.y,.1)*max(uClouds.y-wp.y,0.),3);}
+// The haze colour along a direction: its base, brightened toward the sun and along the horizon on the sun's side. The sky uses
+// the same term at the horizon, so the ground's haze and the sky meet without a seam.
+vec3 atHaze(vec3 dir,vec3 base,vec3 glow,vec3 sun){if(dot(glow,glow)<=0.)return base;vec3 s=normalize(sun);vec2 a=normalize(dir.xz+1e-5),b=normalize(s.xz+1e-5);
+ return base+glow*(pow(max(dot(dir,s),0.),6.)+.6*pow(max(dot(a,b),0.),3.)*(1.-smoothstep(0.,.35,max(dir.y,0.))));}
+`;
 const commonFrag=`
 precision highp float;precision highp sampler2DShadow;
 in vec3 vWorld;
@@ -87,16 +110,20 @@ uniform vec3 uSunDir;
 uniform float uFog;
 uniform vec3 uFogColor;
 uniform float uHour;uniform float uSunPower;
+// The atmosphere's light (atmosphere-studio.js): the sun's and the sky's colour as offsets from white, so 0 is the classic light,
+// and the haze's glow toward the sun.
+uniform vec3 uSunTint;uniform vec3 uAmbTint;uniform vec3 uFogSun;
 uniform highp sampler2DShadow uShadow;uniform mat4 uShadowMat;uniform float uShadowOn;
 out vec4 frag;
+${ATMOS_GLSL}
 // Fraction of sunlight reaching a world point (1 = lit): a 4-tap filtered lookup in the sun's depth map.
 float sunShadow(vec3 wp,float bias){if(uShadowOn<.5)return 1.;vec4 s=uShadowMat*vec4(wp,1.);vec3 c=s.xyz*.5+.5;
  if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.;float t=1./float(textureSize(uShadow,0).x),z=c.z-bias,sum=0.;
  sum+=texture(uShadow,vec3(c.xy+vec2(-.6,-.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(.6,-.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(-.6,.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(.6,.6)*t,z));return sum*.25;}
 float rand2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float groundNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rand2(i),rand2(i+vec2(1,0)),f.x),mix(rand2(i+vec2(0,1)),rand2(i+vec2(1)),f.x),f.y);}
-vec3 sunlight(vec3 base){float d=max(dot(normalize(vNorm),normalize(uSunDir)),0.);float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;return base*(.43*mix(.3,1.,uSunPower)+(.69*d*uSunPower))*vec3(1.06,1.00,warmth);}
-vec3 addFog(vec3 c){float dist=length(vWorld-uCamera);float a=1.-exp(-pow(dist/max(uFog,1.),1.8));return mix(c,uFogColor,clamp(a,0.,.93));}
+vec3 sunlight(vec3 base){float d=max(dot(normalize(vNorm),normalize(uSunDir)),0.)*atSky(vWorld,normalize(uSunDir));float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;return base*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+(.69*d*uSunPower)*(1.+uSunTint))*vec3(1.06,1.00,warmth);}
+vec3 addFog(vec3 c){vec3 r=vWorld-uCamera;float dist=length(r);float a=1.-exp(-pow(dist/max(uFog,1.),1.8));return mix(c,atHaze(r/max(dist,1e-3),uFogColor,uFogSun,uSunDir),clamp(a,0.,.93));}
 `;
 const terrainV=`#version 300 es
 in vec3 aPos;in vec3 aNorm;in vec2 aBiome;
@@ -107,6 +134,7 @@ const terrainF=`#version 300 es
 ${commonFrag}
 in vec2 vBiome;
 uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;uniform vec3 uSky;uniform float uAlpha;
+uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js, Synthwave): rgb colour × strength, w spacing (m)
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
@@ -123,7 +151,7 @@ vec3 gtex(vec2 p,float l,float far){vec2 uv=p/uTexScale;vec3 mean=textureLod(uGr
   vec3 c=mix(untiled(uv,l),untiled(vec2(uv.y,-uv.x)*.27+.37,l),.3);
   c=mean+(c-mean)*uTexContrast*(1.-.8*far);return c*.82;}
 float fbm3(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*groundNoise(p);p=p*2.07+vec2(17.3,9.1);a*=.5;}return s/.875;}
-vec3 lit(vec3 base,vec3 n){float d=max(dot(n,normalize(uSunDir)),0.)*mix(.12,1.,sunShadow(vWorld,.0012));float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;return base*(.43*mix(.3,1.,uSunPower)+(.69*d*uSunPower))*vec3(1.06,1.00,warmth);}
+vec3 lit(vec3 base,vec3 n){float d=max(dot(n,normalize(uSunDir)),0.)*mix(.12,1.,sunShadow(vWorld,.0012))*atSky(vWorld,normalize(uSunDir));float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;return base*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+(.69*d*uSunPower)*(1.+uSunTint))*vec3(1.06,1.00,warmth);}
 float ripple(vec2 p,float t){float far=smoothstep(30.,160.,length(vWorld-uCamera));return groundNoise(p*.55+vec2(t*.21,t*.13))*.55+mix(groundNoise(p*1.9-vec2(t*.33,-t*.27)),.5,far)*.3+mix(groundNoise(p*5.1+vec2(-t*.5,t*.4)),.5,smoothstep(12.,60.,length(vWorld-uCamera)))*.15;}
 void main(){
   vec3 c;vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float dist=length(vWorld-uCamera);
@@ -268,6 +296,7 @@ void main(){
       if(uCIndex>0.){float fi=f/uCIndex,wi=fwidth(fi),di=abs(fract(fi-.5)-.5)/max(wi,1e-5),hw=uCWidth*uCIdxScale;line=max(line,(1.-smoothstep(hw-.5,hw+.5,di))*(1.-smoothstep(.3,.6,wi)));}
       c=mix(c,uCColor,line*uCAlpha);}
   }
+  if(uKind==0&&uAtGrid.w>0.){vec2 g=vWorld.xz/uAtGrid.w,gw=fwidth(g),ga=abs(fract(g-.5)-.5)/max(gw,1e-4);c+=uAtGrid.rgb*(1.-min(min(ga.x,ga.y),1.))*(1.-smoothstep(.15,.5,max(gw.x,gw.y)));}
   if(uKind==0&&uHill.x>.5){ // display.js: a crisp analytical hillshade — the facet's own normal (no smoothing, no texture), one light, no haze
     vec3 fn=normalize(cross(dFdx(vWorld),dFdy(vWorld)));if(fn.y<0.)fn=-fn;fn=normalize(vec3(fn.x*uHill.y,fn.y,fn.z*uHill.y));
     float hs=max(dot(fn,uHillDir),0.);c=vec3(pow(hs,uHill.z))*mix(vec3(1.),c/max(max(c.r,max(c.g,c.b)),.001),uHill.w);}
@@ -397,9 +426,9 @@ void main(){
  float sunVis=leaf?mix(.30,1.,smoothstep(.2,.85,ao)):mix(.55,1.,ao);
  vec3 amb=skyLight(n,L)*(leaf?.52+.48*ao:.42+.58*ao)*.5;
  float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
- float sh=sunShadow(vWorld+n*(leaf?.35:.12),.002);
- vec3 c=base*(amb*mix(.3,1.,uSunPower)*mix(leaf?.86:.78,1.,sh)+vec3(1.06,1.,warmth)*.92*diff*sunVis*uSunPower*mix(leaf?.3:.12,1.,sh));
- if(leaf){c+=base*vec3(1.05,1.,.45)*(pow(max(dot(-V,L),0.),3.)+.35*max(-ndl,0.))*uTrans*ao*sh*uSunPower;
+ float sh=sunShadow(vWorld+n*(leaf?.35:.12),.002),cs=atSky(vWorld,L);vec3 sunC=(1.+uSunTint)*cs;
+ vec3 c=base*(amb*(1.+uAmbTint)*mix(.3,1.,uSunPower)*mix(leaf?.86:.78,1.,min(sh*cs,1.))+vec3(1.06,1.,warmth)*sunC*.92*diff*sunVis*uSunPower*mix(leaf?.3:.12,1.,sh));
+ if(leaf){c+=base*vec3(1.05,1.,.45)*sunC*(pow(max(dot(-V,L),0.),3.)+.35*max(-ndl,0.))*uTrans*ao*sh*uSunPower;
   bool card=(vPart>2.5&&vPart<3.5)||vPart>5.5;c+=vec3(.9,.95,.8)*pow(max(dot(reflect(-L,n),V),0.),card?26.:18.)*(card?.17*sh*uSunPower:.04)*ao;}
  if(uXray>.5){if(leaf){ivec2 q=ivec2(gl_FragCoord.xy)&3;if((BAYER[q.y*4+q.x]+.5)/16.>uXKeep)discard;alpha=1.;}
   c=uXCol*(.42+.58*max(dot(n,L),0.))*(leaf?1.:.78)*mix(.9,1.06,vAO);}
@@ -486,7 +515,8 @@ function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]
   SHADOW.pass=false;gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);}
 function commonUniforms(p,projection,view,time){gl.useProgram(p);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
-  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uShadowMat'),false,SHADOW.mat);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?S.fog:1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',SKY.active?SKY.power:1);uniform1(p,'uTime',time);}
+  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uShadowMat'),false,SHADOW.mat);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
+  if(typeof atmosUniforms==='function')atmosUniforms(p);} // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
  * hour and weather is BAKED into a cubemap whenever one of those changes, rather than run every frame: the lookup is
  * then free, it follows the camera exactly, and it is in the same canvas as the scene, so screenshots include it.
@@ -516,8 +546,12 @@ async function bakeSky(){if(SKY.mode!=='atmosphere'){SKY.active=false;return;}co
   }catch(e){console.error(e);SKY.active=false;SKY.mode='simple';$('skySelect').value='simple';updateSkyPanel();showToast('Simulated sky unavailable ('+String(e.message).slice(0,80)+') · using the simple sky');$('engineStatus').textContent='ENGINE ONLINE';}}
 let skyDebounce;function skyLater(){clearTimeout(skyDebounce);skyDebounce=setTimeout(bakeSky,350);}
 function updateSkyPanel(){$('skyBox').style.display=SKY.mode==='atmosphere'?'':'none';}
-function getSunDir(){if(SKY.active)return SKY.sunDir;const a=(S.hour-6)/14*Math.PI;return [Math.cos(a)*.60,Math.max(.04,Math.sin(a)),.47];}
-function getFogColor(){if(SKY.active)return SKY.horizon;let low=Math.max(0,1-Math.sin(clamp((S.hour-6)/14,0,1)*Math.PI));return [.64+low*.15,.73-low*.16,.72-low*.22];}
+// The Atmosphere Studio (atmosphere-studio.js), when one of its skies is chosen, gives the key light (sun or moon), its strength,
+// the haze colour and how far one sees; otherwise the simple or simulated sky does.
+function sunPower(){const a=typeof atmosSunPower==='function'?atmosSunPower():null;return a!=null?a:SKY.active?SKY.power:1;}
+function fogDistance(){const a=typeof atmosFogScale==='function'?atmosFogScale():null;return S.fog*(a!=null?a:1);}
+function getSunDir(){if(typeof atmosSunDir==='function'){const a=atmosSunDir();if(a)return a;}if(SKY.active)return SKY.sunDir;const a=(S.hour-6)/14*Math.PI;return [Math.cos(a)*.60,Math.max(.04,Math.sin(a)),.47];}
+function getFogColor(){if(typeof atmosFogColor==='function'){const a=atmosFogColor();if(a)return a;}if(SKY.active)return SKY.horizon;let low=Math.max(0,1-Math.sin(clamp((S.hour-6)/14,0,1)*Math.PI));return [.64+low*.15,.73-low*.16,.72-low*.22];}
 function projection(fov,aspect,near,far){const f=1/Math.tan(fov/2),o=new Float32Array(16);o[0]=f/aspect;o[5]=f;o[10]=(far+near)/(near-far);o[11]=-1;o[14]=2*far*near/(near-far);return o;}
 function lookAt(eye,target){let z=[eye[0]-target[0],eye[1]-target[1],eye[2]-target[2]],l=Math.hypot(...z)||1;z=z.map(v=>v/l);let x=[z[2],0,-z[0]];l=Math.hypot(...x)||1;x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1]);}
 function attrib(program,name){let a=gl.getAttribLocation(program,name);if(a<0)throw new Error('Missing attribute '+name);return a;}
@@ -694,7 +728,7 @@ vec3 stones(vec2 p){vec2 i=floor(p),f=fract(p);float d1=8.,d2=8.;vec2 id=vec2(0)
 vec3 stoneColor(vec2 id){vec2 r=h22(id+3.7);vec3 c=mix(vec3(.42,.40,.37),vec3(.55,.47,.36),r.x);c=mix(c,vec3(.30,.31,.30),step(.7,r.y));c=mix(c,vec3(.72,.70,.64),step(.93,r.x));return c*(.8+.35*r.y);}
 vec3 lightIt(vec3 base,vec3 n,float wet){vec3 L=normalize(uSunDir),V=normalize(uCamera-vWorld);float sh=sunShadow(vWorld+n*.08,.0015),d=max(dot(n,L),0.)*mix(.15,1.,sh);
  float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;vec3 amb=mix(vec3(.30,.29,.22),vec3(.52,.62,.70),n.y*.5+.5)*.5;
- vec3 c=base*(amb*mix(.35,1.,uSunPower)+.78*d*uSunPower*vec3(1.06,1.,warmth));
+ vec3 c=base*(amb*(1.+uAmbTint)*mix(.35,1.,uSunPower)+.78*d*atSky(vWorld,L)*uSunPower*vec3(1.06,1.,warmth)*(1.+uSunTint));
  c+=wet*vec3(.9,.88,.8)*pow(max(dot(reflect(-L,n),V),0.),40.)*.35*sh*uSunPower;return c;}
 void main(){vec3 n=normalize(vNorm);float dist=length(vWorld-uCamera),far=smoothstep(25.,120.,dist);vec3 c;float alpha=1.;
  if(uChKind==0){
@@ -999,8 +1033,8 @@ function uploadCloud(){const P=S.cloud;if(!P){CLOUD.count=0;return;}const d=new 
   gl.bindVertexArray(null);CLOUD.count=P.count;}
 function drawCloud(proj,view){if(!CLOUD.count)return;gl.useProgram(cloudProgram);const U=n=>gl.getUniformLocation(cloudProgram,n);
   gl.uniformMatrix4fv(U('uProjection'),false,proj);gl.uniformMatrix4fv(U('uView'),false,view);gl.uniform1f(U('uSize'),CLOUD.size);gl.uniform1f(U('uPx'),canvas.height/(2*Math.tan(rad(35))));
-  gl.uniform4fv(U('uShow'),CLOUD.show);gl.uniform1i(U('uMode'),CLOUD.mode);gl.uniform3f(U('uCamera'),S.camera.x,S.camera.y,S.camera.z);gl.uniform1f(U('uFog'),S.haze?S.fog:1e9);gl.uniform3fv(U('uFogColor'),getFogColor());
-  gl.uniform1f(U('uTop'),CLOUD.top);gl.uniform1f(U('uSunPower'),SKY.active?SKY.power:1);gl.bindVertexArray(CLOUD.vao);gl.drawArrays(gl.POINTS,0,CLOUD.count);}
+  gl.uniform4fv(U('uShow'),CLOUD.show);gl.uniform1i(U('uMode'),CLOUD.mode);gl.uniform3f(U('uCamera'),S.camera.x,S.camera.y,S.camera.z);gl.uniform1f(U('uFog'),S.haze?fogDistance():1e9);gl.uniform3fv(U('uFogColor'),getFogColor());
+  gl.uniform1f(U('uTop'),CLOUD.top);gl.uniform1f(U('uSunPower'),sunPower());gl.bindVertexArray(CLOUD.vao);gl.drawArrays(gl.POINTS,0,CLOUD.count);}
 async function loadPointCloud(){if(S.source==='demo'){showToast('Load real HRDEM terrain first — the point cloud is read for that square');return;}
   const btn=$('cloudButton'),label=btn.textContent;btn.disabled=true;
   try{const P=await HRDEMPointCloud.load(S.origin[0],S.origin[1],Math.max(S.width,S.depth)+1,{budget:Number($('cloudBudget').value),project:$('cloudProject').value||null},m=>{btn.textContent=m;$('engineStatus').textContent='READING LIDAR';},null);
@@ -1312,12 +1346,13 @@ const f=forwardVector();
   return lookAt([c.x,c.y,c.z],[c.x+f[0],c.y+f[1],c.z+f[2]]);}
 function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(time);gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
   const view=getCameraView(),fovY=rad(70),aspect=canvas.width/canvas.height;
+  if(!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
   gl.useProgram(skyProgram);uniform1(skyProgram,'uHour',S.hour);uniform1(skyProgram,'uPitch',S.camera.pitch);uniform1(skyProgram,'uYaw',S.camera.yaw);uniform1(skyProgram,'uTime',time);uniform3(skyProgram,'uFogColor',getFogColor());
   uniform1(skyProgram,'uUseCube',SKY.active?1:0);
   if(SKY.active){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SKY.cube);gl.uniform1i(gl.getUniformLocation(skyProgram,'uCube'),3);gl.activeTexture(gl.TEXTURE0);
     uniform3(skyProgram,'uRight',[view[0],view[4],view[8]]);uniform3(skyProgram,'uUp',[view[1],view[5],view[9]]);uniform3(skyProgram,'uFwd',[-view[2],-view[6],-view[10]]);
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
-  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.drawArrays(gl.TRIANGLES,0,3);}
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   let proj=projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4));
   commonUniforms(terrainProgram,proj,view,time);
@@ -1610,7 +1645,7 @@ in vec2 vUV;uniform sampler2D uTex;uniform float uHasTex;uniform vec4 uColor;uni
 void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);if(b.a<.5)discard;
  vec3 n=normalize(vNorm),V=normalize(uCamera-vWorld),L=normalize(uSunDir);if(uMat.x+uMat.z>0.&&dot(n,V)<0.)n=-n;
  float sh=sunShadow(vWorld+n*.1,.0015),d=max(dot(n,L),0.)*mix(.12,1.,sh);
- vec3 c=b.rgb*(.42*mix(.3,1.,uSunPower)*(.75+.25*n.y)+.72*d*uSunPower);
+ vec3 c=b.rgb*(.42*mix(.3,1.,uSunPower)*(.75+.25*n.y)*(1.+uAmbTint)+.72*d*atSky(vWorld,L)*uSunPower*(1.+uSunTint));
  if(uMat.x+uMat.z>0.){vec3 R=reflect(-V,n);
   vec3 env=R.y>0.?mix(uFogColor,vec3(.30,.47,.72),pow(R.y,.55)):mix(uFogColor*.5,vec3(.16,.15,.11),clamp(-R.y*4.,0.,1.));
   float fr=.04+.96*pow(1.-max(dot(n,V),0.),5.);c=mix(c,env*mix(.75,1.,sh),clamp(uMat.z*(fr*.85+.15),0.,1.));

@@ -476,7 +476,7 @@ wetness, shade, the land model, painted biomes and the community forest exactly 
 | cattail | Leaf scans on curved cards, with spikes | ambientCG `Foliage008`, built by `tools/build-card-plant.py` |
 
 All CC0. The scans are of the plants' **forms**: they are not Acadian species (one fern stands for all six ferns; celandine and wood
-sorrel for the forest-floor forbs). Shrubs, trees and stones are still generated. The streamed engine
+sorrel for the forest-floor forbs). Shrubs and trees are still generated. The streamed engine
 (*Plant communities · streamed*) keeps its own plants. The Models tab lists the library with its sources and a count of each in
 the scene, and places any of them by hand.
 
@@ -489,12 +489,39 @@ the scene, and places any of them by hand.
 | `view` | how far it is drawn, metres |
 | `tint` | optional `[[r,g,b],[r,g,b]]` colour range (one model can serve two roles in two colours) |
 | `source`, `url`, `licence` | where it came from and under what terms — keep these for every model |
+| `far`, `near` | optional coarser file (same plants or stones, root for root, geometry only is enough) drawn beyond `near` m |
+| `size`, `moss`, `sink`, `place` | stones only: diameters it is drawn for `[min, max]` m, how much of its top is greened (0–1), the part of its height set below ground (default 0.2), its size in the picker |
+
+**Stones and boulders are scans too** (role `rock`), from Poly Haven (CC0), chosen for glacial till and the granite and sandstone
+of Nova Scotia: mossy and lichen-crusted stones and rounded boulders, no desert colours.
+
+| Model | Drawn for (diameter) | Share | Triangles (far level) | Source |
+|---|---|---|---|---|
+| Mossy stones, grey (seven stones) | 0.1–2.2 m | 30 % | ~1,000 each (~360) | Poly Haven `rock_moss_set_02` |
+| Mossy stones, brown (six stones) | 0.25–2.8 m | 25 % | ~1,200 each (~350) | Poly Haven `rock_moss_set_01` |
+| Rock, weathered | 0.08–0.7 m | 25 % | 2,317 (359) | Poly Haven `rock_07` |
+| Boulder, lichen | 0.9–6 m | 10 % | 3,879 (422) | Poly Haven `boulder_01` |
+| Boulder, layered sandstone | 0.8–5 m | 10 % | 3,771 (291) | Poly Haven `namaqualand_boulder_02` |
+
+They are drawn **wherever the explorer draws a rock**: the scattered stones (*Rocks and boulders* slider), a painted biome's stones
+(cobble beach, rock outcrop, lichen barren, gravel beach), the channels' cobbles and boulders, and placed or scattered rocks from the
+Stones group. Each stone takes a scan whose size range holds its diameter, picked by share and by its place (so the rest of the
+scene does not move when the scans arrive); its scale is its diameter, it is turned at random, stretched a little differently along
+each axis, sunk a fifth of its height into the ground, shaded darker toward the ground and greened on top like the generated rocks.
+They are opaque and drawn with their own photograph and normal map in the vegetation shader (part 7), lit, shadowed and hazed like
+everything else. Each keeps its full scan out to 28 m for a 1 m stone (7 m for a 25 cm cobble, 110 m for a 4 m boulder), a
+~300-triangle level beyond, and is drawn to 160 m — about what the 320-triangle generated rocks cost. The Stones group of the picker
+lists each scan by name next to the generated sizes (whose rocks are also drawn with scans). Until the scans load, or if they
+cannot, every rock is generated as before (`trees.js`). Each scan is 0.4–0.7 MB with its 1k WebP colour and normal maps; the far
+levels carry geometry only (6–60 kB).
 
 To add a model: `python3 tools/pack-library-model.py model.gltf library/name.glb --alpha <material>=alpha.jpg [--only <material>]`
-(folds a separate alpha map into the colour texture, keeps the normal map and drops the rest), or
+(folds a separate alpha map into the colour texture, keeps the normal map and drops the rest; `--bare` writes a far level with no
+textures; a stone needs no `--alpha`), or
 `python3 tools/build-card-plant.py rush|cattail <ambientCG folder> library/name.glb` for card plants; `python3 tools/build-clump.py model.gltf diffuse alpha normal library/name.glb [pieces] [radius] [dome]` for carpets
 (moss) whose single pieces are too small to place one by one; then add its entry to
-`index.json` and to `sw.js`.
+`index.json` and to `sw.js`. The stones were simplified first with `gltfpack -si <ratio> -sa -noq -kn -km -tr` (about 4,000 triangles a boulder, 1,000
+a stone of a set; ~300 for the far level) from Poly Haven's 1k glTF.
 
 Poly Haven's `fir_sapling` and `pine_sapling_small` were tried and removed: they model every needle as geometry (~400,000
 triangles each) and, simplified to an instancable size, are bare twigs. **Scanned trees** are planned in
@@ -751,7 +778,7 @@ The ground texture is chosen from **land cover combined with wetness**: leaf lit
 
 ### Model library and imported models
 
-*Models* holds a library of generated natural items — small rocks to large boulders, stumps, logs of three sizes, standing dead trees, grass tufts, sedges, rushes, cattails, ferns, shrubs of three sizes and all nine trees. Pick one, set its size, and either turn on **Place on click** and click the ground, or **Scatter 20** around the view centre; **Undo** and **Clear** remove them. A *Rocks and boulders* slider also scatters stones automatically, thickest on steep ground.
+*Models* holds a library of natural items — small rocks to large boulders (scanned stones, with generated ones as the fallback), stumps, logs of three sizes, standing dead trees, grass tufts, sedges, rushes, cattails, ferns, shrubs of three sizes and all nine trees. Pick one, set its size, and either turn on **Place on click** and click the ground, or **Scatter 20** around the view centre; **Undo** and **Clear** remove them. A *Rocks and boulders* slider also scatters stones automatically, thickest on steep ground.
 
 **Import 3D model (.glb)** adds your own model to the list: single-file glTF binary, metres, Y up, triangle meshes with base colour and texture. Meshopt-compressed files (`gltfpack -c` / `-cc`, with quantised attributes) are read; the decoder loads on demand from jsDelivr. Draco and KTX2 compression are not decoded and are refused with a message. Imported models are lit by the scene's sun, cast and receive shadows, and are placed like library items. Placed items last for the session only.
 
@@ -822,7 +849,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
 - `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
-- `trees.js` — shrubs (hobblebush-like, alder, heath), snags, logs, stumps, rocks and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `trees.js` — shrubs (hobblebush-like, alder, heath), snags, logs, stumps, rocks (the fallback for the scanned stones) and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
 - `textures/` — CC0 bark and ground photographs (Poly Haven)
 - `manifest.webmanifest`, `sw.js` — installability and caching
 - `.github/workflows/deploy.yml` — GitHub Pages static deployment
@@ -831,4 +859,4 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, dense ground vegetation, terrain tiling/LOD or VR. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
 
-Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures from Poly Haven (CC0). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.
+Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.

@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """Packs a glTF plant model (as Poly Haven publishes them: .gltf + .bin + textures) into one small .glb for ../library.
 
-  python3 tools/pack-library-model.py <model.gltf> <out.glb> [--alpha <material-substring>=<alpha image>] [--only <material-substring>] [--size 1024]
+  python3 tools/pack-library-model.py <model.gltf> <out.glb> [--alpha <material-substring>=<alpha image>] [--only <material-substring>] [--size 1024] [--bare]
 
 The explorer draws library plants with base colour, an alpha cut-out and a normal map, so each kept material keeps its
 base-colour texture — with a separate alpha map (--alpha) folded into its alpha channel — and its normal texture, both as WebP;
 roughness and the rest are dropped. --only keeps just the primitives of the materials whose name contains the substring (a
 heavily simplified sapling's stem is a few stray triangles: the foliage is the plant). Geometry, nodes and UVs are otherwise
-kept exactly. A very dense model should be simplified first (gltfpack -si 0.05 -sa -noq -kn -km). Add the model to
-../library/index.json afterwards.
+kept exactly. A very dense model should be simplified first (gltfpack -si 0.05 -sa -noq -kn -km). --bare drops every
+texture: a model's far level (index.json `far`) is drawn with its near file's textures, so it carries geometry and UVs only.
+Opaque models (the scanned stones) need no --alpha. Add the model to ../library/index.json afterwards.
 """
 import sys, os, json, struct, io, argparse
 from PIL import Image
 
-ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--alpha'); ap.add_argument('--only'); ap.add_argument('--size', type=int, default=1024)
+ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--alpha'); ap.add_argument('--only'); ap.add_argument('--size', type=int, default=1024); ap.add_argument('--bare', action='store_true')
 A = ap.parse_args()
 base = os.path.dirname(os.path.abspath(A.src)); j = json.load(open(A.src))
 assert len(j['buffers']) == 1
@@ -37,7 +38,7 @@ for mi, m in enumerate(j.get('materials', [])):
     pbr = m.setdefault('pbrMetallicRoughness', {})
     for k in ('occlusionTexture', 'emissiveTexture', 'extensions'): m.pop(k, None)
     pbr.pop('metallicRoughnessTexture', None)
-    if not keep[mi]: m.pop('normalTexture', None); pbr.pop('baseColorTexture', None); continue
+    if not keep[mi] or A.bare: m.pop('normalTexture', None); pbr.pop('baseColorTexture', None); continue
     t = pbr.get('baseColorTexture')
     if t:
         uri = old_images[old_textures[t['index']]['source']]['uri']; cut = bool(amat is not None and amat in m.get('name', ''))

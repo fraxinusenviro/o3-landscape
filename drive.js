@@ -347,7 +347,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     const map = new Map(), addO = (x, z, r) => { const k = Math.floor(x / 4 + 2048) * 4096 + Math.floor(z / 4 + 2048); (map.get(k) || map.set(k, []).get(k)).push(x, z, r); };
     let n = 0;
     for (const g of forestGroups) {
-      const tree = g.pv ? g.kind === 'tree' : g.veg ? !!VegTrees.TREE_PRESETS[g.veg.species] : g.name === 'snag', rock = g.name === 'rock';
+      const tree = g.pv ? g.kind === 'tree' : g.veg ? !!VegTrees.TREE_PRESETS[g.veg.species] : g.name === 'snag', rock = g.name === 'rock' || !!g.sp.stone; // generated rocks and scanned stones (library.js)
       if (!tree && !rock) continue;
       for (let i = 0, d = g.data; i < g.n; i++) { const o = i * 8, h = d[o + 3];
         if (tree ? h < 3.5 : h < 0.9) continue; addO(d[o], d[o + 2], tree ? 0.07 + 0.0115 * h : 0.42 * h); n++; } }

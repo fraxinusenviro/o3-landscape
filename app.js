@@ -1823,7 +1823,7 @@ function orbitPan(dx,dy){const c=S.camera,m=orbitMpp(),side=-dx*m,front=dy*m/Mat
 function orbitZoom(f){S.orbit.dist=clamp(S.orbit.dist*f,12,Math.max(S.width,S.depth)*2.2);}
 canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];if(typeof earthPointerDown==='function'&&earthPointerDown(e))return;if(typeof paintPointerDown==='function'&&paintPointerDown(e))return;if(e.pointerType==='mouse'&&S.mode==='orbit'){if(e.button===1||e.shiftKey&&e.button===0){S.panning=true;e.preventDefault();}else S.dragging=true;S.clicked=true;$('centerPrompt').classList.add('hidden');}});
 window.addEventListener('pointerup',()=>{S.dragging=false;S.panning=false;});
-canvas.addEventListener('wheel',e=>{if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
+canvas.addEventListener('wheel',e=>{if(typeof viewLocked==='function'&&viewLocked()){e.preventDefault();return;}if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
 const ignored=new Set(['input','textarea','select','button']);
 document.addEventListener('keydown',e=>{if(ignored.has((document.activeElement?.tagName||'').toLowerCase()))return;let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();S.keys.add(k);if(S.tour.playing&&['w','a','s','d','escape','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))tourStop();
   if(k==='1')setMode('walk');if(k==='2')setMode('fly');if(k==='3')setMode('orbit');if(k==='4')setMode('drive');if(k==='r'&&S.mode==='walk')setCruise(!S.cruise);if(k==='v'){if(S.mode==='drive'&&typeof driveToggleView==='function')driveToggleView();else{S.avatar=!S.avatar;$('avatarToggle').checked=S.avatar;}}});
@@ -1840,11 +1840,12 @@ canvas.addEventListener('touchstart',e=>{e.preventDefault();S.clicked=true;$('ce
 canvas.addEventListener('touchmove',e=>{e.preventDefault();const prev=new Map(TOUCH.pts);
   for(const t of e.changedTouches)if(TOUCH.pts.has(t.identifier))TOUCH.pts.set(t.identifier,{x:t.clientX,y:t.clientY});
   if(TOUCH.tap){const p=[...TOUCH.pts.values()][0];if(p&&Math.hypot(p.x-TOUCH.tap.x,p.y-TOUCH.tap.y)>9)TOUCH.tap=null;}
+  if(typeof viewLocked==='function'&&viewLocked()){if(TOUCH.pts.size>=2)TOUCH.two=twoOf();return;} // the view is locked (watercourse-studio.js): fingers draw, the camera stays
   if(TOUCH.pts.size>=2&&TOUCH.two){const n=twoOf(),o=TOUCH.two;
     if(S.mode==='orbit'){orbitZoom(o.span/Math.max(n.span,1));orbitPan(n.mx-o.mx,n.my-o.my);let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;S.camera.yaw+=da;}
     else if(S.mode==='fly'){const f=forwardVector(),d=(n.span-o.span)*.08*Math.max(1,S.speed/4);S.camera.x=clamp(S.camera.x+f[0]*d,-S.width*.485,S.width*.485);S.camera.z=clamp(S.camera.z+f[2]*d,-S.depth*.485,S.depth*.485);S.camera.y=Math.max(heightAt(S.camera.x,S.camera.z)+2.1,S.camera.y+f[1]*d);setMouseLook(0,0);}
     TOUCH.two=n;return;}
-  if(typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
+  if(typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
   for(const t of e.changedTouches){const p=prev.get(t.identifier);if(p)setMouseLook((t.clientX-p.x)*1.3,(t.clientY-p.y)*1.3);}},{passive:false});
 const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier);if(TOUCH.pts.size<2)TOUCH.two=null;
   const tap=TOUCH.tap;TOUCH.tap=null;if(e.type==='touchend'&&tap&&!TOUCH.pts.size&&e.timeStamp-tap.t<500){ // by the events' own times: a busy frame does not turn a tap into a hold

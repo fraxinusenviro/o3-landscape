@@ -27,7 +27,7 @@
   const REGIME = { auto: null, lowland: 0, 'pool-riffle': 1, 'step-pool': 2, cascade: 3 };
   const WS = { open: false, mode: 'design', tab: 'reach', s: 0, half: 10, paint: null, cap: null, placing: null, hover: null,
     sk: [], skSel: -1, skUndo: [], skRedo: [], skP: { width: 2.5, depth: 0.5, meander: 1, stage: 0.4, regime: 'auto', grain: 0 },
-    dock: { open: true, tab: 'profile' }, gen: { kind: 'pool-riffle', spacing: 6, seed: 1, variation: 0.15 }, stretch: true, newUnit: 'pool' };
+    dock: { open: true, tab: 'profile' }, lock: false, drag: null, ghost: null, gen: { kind: 'pool-riffle', spacing: 6, seed: 1, variation: 0.15 }, stretch: true, newUnit: 'pool' };
 
   /* ================================================================ the design in hand */
   /** The watercourse being edited (a preview: new or an edit of a committed one) or the one selected. */
@@ -88,18 +88,57 @@
     if (WS.paint === 'sketch') { const k = { id: 'sk-' + Date.now().toString(36), name: 'Sketch ' + (WS.sk.length + 1), pts: WC.smoothLine(simple, 2).map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]), ...WS.skP }; WS.skSel = WS.sk.length; skSet(WS.sk.concat([k]), 'Sketched · visual only'); return; }
     EW.beginLine('watercourse', simple); WS.tab = 'reach'; render();
   }
+  /* A press in 3D, in order: on a line drawn here (a design being previewed or selected, or a sketch) it MOVES the line;
+   * with painting armed it draws; with the view locked nothing reaches the camera. Touch takes the same path (pointer
+   * events), and app.js keeps one finger from turning the view while any of this is going on (viewDrawing). */
+  const viewLocked = () => WS.open && WS.lock;
+  window.viewLocked = viewLocked; window.viewDrawing = () => WS.open && (WS.lock || !!WS.paint || !!WS.drag || !!WS.cap);
+  const capture = (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } e.preventDefault(); };
   { const prev = window.earthPointerDown; window.earthPointerDown = function (e) {
-      if (WS.open && WS.paint && e.button === 0 && !e.altKey && !e.shiftKey) { const g = pointGround(e); S.clicked = true; if (!g) return true; WS.cap = { pts: [g], where: '3d', dirty: true }; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } e.preventDefault(); return true; }
-      return prev ? prev(e) : false; }; }
-  canvas.addEventListener('pointermove', (e) => { if (WS.cap && WS.cap.where === '3d') { const g = pointGround(e); if (g) capAdd(g); } });
-  window.addEventListener('pointerup', () => { if (WS.cap && WS.cap.where === '3d') capFinish(); });
+      if (WS.open && (WS.lock || WS.paint) && e.button === 0 && !e.altKey) { const g = pointGround(e); S.clicked = true;
+        const hit = g && grabLine(g); if (hit) { WS.drag = hit; capture(e); return true; }
+        if (WS.paint && !e.shiftKey) { if (g) { WS.cap = { pts: [g], where: '3d', dirty: true }; capture(e); } return true; } }
+      if (prev && prev(e)) return true;
+      if (viewLocked()) { S.clicked = true; return true; } // no turning, panning or zooming: a click still lands
+      return false; }; }
+  canvas.addEventListener('pointermove', (e) => { if (WS.drag) { const g = pointGround(e); if (g) dragTo(g); return; } if (WS.cap && WS.cap.where === '3d') { const g = pointGround(e); if (g) capAdd(g); } });
+  window.addEventListener('pointerup', () => { if (WS.drag) dragEnd(); else if (WS.cap && WS.cap.where === '3d') capFinish(); });
+  { const prev = window.earthCancelStroke; window.earthCancelStroke = function () { if (WS.drag) { WS.drag = null; WS.ghost = null; cap3d.dirty = true; } if (WS.cap) { WS.cap = null; } return prev ? prev.apply(this, arguments) : undefined; }; }
   { const prev = window.earthClick; window.earthClick = function (e) {
       if (WS.open && WS.placing) { const g = pointGround(e); if (g) placeAt(g); else showToast('That point is off the terrain'); return true; }
-      if (WS.open && WS.paint === 'sketch') return true; return prev ? prev(e) : false; }; }
+      if (WS.open && WS.paint === 'sketch') return true; if (prev && prev(e)) return true; return viewLocked(); }; } // locked: no pointer lock on a click
+  function setLock(on) { WS.lock = on == null ? !WS.lock : !!on; if (WS.lock) { document.exitPointerLock?.(); S.dragging = false; S.panning = false; } showToast(WS.lock ? 'View locked: drags draw and move lines; the navigator and the keys still move the camera' : 'View unlocked'); render(); if (window.TerrainStudioSync) TerrainStudioSync(); }
+
+  /* ---------------------------------------------------------------- moving a drawn line by dragging it */
+  // The line nearest the press, if the press is on it: the watercourse being previewed (its draft), the selected one (taken
+  // into editing), or a sketch. The drag moves the line softly: fully where it was grabbed, fading to nothing `R` metres along.
+  function grabLine(g) {
+    const tolBase = Math.max(1.5, (S.mode === 'orbit' ? S.orbit.dist : 60) * 0.015), cands = [], c = cur();
+    if (WS.mode === 'design' && c) { const pts = c.live && E.stage === 'ready' ? E.draft.pts : c.op.pts; cands.push({ kind: c.live ? 'draft' : 'commit', idx: c.idx, pts, half: (c.P.bankfullWidth || 2) / 2 }); }
+    if (WS.mode === 'sketch') WS.sk.forEach((k, i) => cands.push({ kind: 'sketch', idx: i, pts: k.pts, half: k.width / 2 }));
+    let best = null, bd = Infinity; const o = {};
+    for (const cd of cands) { if (!cd.pts || cd.pts.length < 2) continue; SC.nearLine(SC.lineIndex(cd.pts), g[0], g[1], o); const tol = cd.half + tolBase; if (o.d <= tol && o.d < bd) { bd = o.d; best = { ...cd, s0: o.s }; } }
+    if (!best) return null;
+    if (best.kind === 'commit') { EW.editOp(best.idx); best.kind = 'draft'; best.pts = E.draft.pts; }
+    const cum = [0]; for (let q = 1; q < best.pts.length; q++) cum.push(cum[q - 1] + Math.hypot(best.pts[q][0] - best.pts[q - 1][0], best.pts[q][1] - best.pts[q - 1][1]));
+    if (best.kind === 'sketch') WS.skSel = best.idx;
+    return { ...best, base: best.pts.map((p) => p.slice()), cum, g0: g, R: Math.max(6, best.half * 6), moved: false };
+  }
+  function dragTo(g) {
+    const d = WS.drag, dx = g[0] - d.g0[0], dz = g[1] - d.g0[1]; if (Math.hypot(dx, dz) > 0.05) d.moved = true;
+    const pts = d.base.map((p, i) => { const t = Math.min(1, Math.abs(d.cum[i] - d.s0) / d.R), w = 0.5 * (1 + Math.cos(Math.PI * t)); return [cl(p[0] + dx * w, -S.width / 2, S.width / 2), cl(p[1] + dz * w, -S.depth / 2, S.depth / 2)]; });
+    if (d.kind === 'draft') { E.draft.pts = pts.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)]); EW.dirtyLines(); EW.previewSoon(); }
+    else { WS.ghost = pts; d.last = pts; cap3d.dirty = true; planRedraw(); }
+  }
+  function dragEnd() {
+    const d = WS.drag; WS.drag = null; WS.ghost = null; cap3d.dirty = true; if (!d || !d.moved) { render(); return; }
+    if (d.kind === 'draft') { EW.preview(); showToast('Line moved · preview, then Apply'); }
+    else if (d.last) skSet(WS.sk.map((k, i) => (i === d.idx ? { ...k, pts: d.last.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]) } : k)), 'Sketch moved · Undo puts it back');
+  }
   // the stroke in 3D, drawn with the terrain program's line colour (as earthworks draws its lines)
-  const cap3d = { m: null };
-  { const prev = window.earthDraw; window.earthDraw = function () { if (prev) prev.apply(this, arguments); const c = WS.cap; if (!c || c.where !== '3d') return;
-      if (c.dirty) { destroyMesh(cap3d.m); const v = [], ix = []; for (let q = 1; q < c.pts.length; q++) for (const p of [c.pts[q - 1], c.pts[q]]) { ix.push(v.length / 8); v.push(p[0], heightAt(p[0], p[1]) + 0.4, p[1], 0, 1, 0, 0, 0); } cap3d.m = v.length ? makeStaticMesh(v, ix) : null; c.dirty = false; }
+  const cap3d = { m: null, dirty: false };
+  { const prev = window.earthDraw; window.earthDraw = function () { if (prev) prev.apply(this, arguments); const c = WS.cap && WS.cap.where === '3d' ? WS.cap : WS.ghost ? { pts: WS.ghost, dirty: cap3d.dirty } : null; if (!c) { if (cap3d.m) { destroyMesh(cap3d.m); cap3d.m = null; } return; }
+      if (c.dirty) { destroyMesh(cap3d.m); const v = [], ix = []; for (let q = 1; q < c.pts.length; q++) for (const p of [c.pts[q - 1], c.pts[q]]) { ix.push(v.length / 8); v.push(p[0], heightAt(p[0], p[1]) + 0.4, p[1], 0, 1, 0, 0, 0); } cap3d.m = v.length ? makeStaticMesh(v, ix) : null; c.dirty = false; cap3d.dirty = false; if (WS.cap) WS.cap.dirty = false; }
       if (!cap3d.m) return; const loc = gl.getUniformLocation(terrainProgram, 'uLineCol'); gl.uniform1f(gl.getUniformLocation(terrainProgram, 'uAlpha'), 1); gl.uniform4f(loc, 0.55, 0.95, 1, 1); drawMesh(cap3d.m, 3, gl.LINES); gl.uniform4f(loc, 0, 0, 0, 0); }; }
   // the plan view: the studio's own overlay (sketch strokes, placing units) in front of earthworks'
   const planRedraw = () => { if (window.PlanView && PlanView.state.open) PlanView.draw(); };
@@ -152,7 +191,7 @@
     if (!WS.open && !WS.sk.length) return; const TAU = Math.PI * 2, path = (pts, closed) => { c.beginPath(); pts.forEach((p, i) => { const [a, b] = toScreen(p[0], p[1]); i ? c.lineTo(a, b) : c.moveTo(a, b); }); if (closed) c.closePath(); };
     c.save(); c.font = '600 10px DM Sans, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (let k = 0; k < WS.sk.length; k++) { const s = WS.sk[k]; path(s.pts); c.strokeStyle = '#0b1513'; c.lineWidth = Math.max(3, s.width * scale) + 2; c.stroke(); c.strokeStyle = k === WS.skSel ? '#7fe0ffee' : '#7fe0ff99'; c.lineWidth = Math.max(2, s.width * scale); c.setLineDash([]); c.stroke(); }
-    if (WS.cap && WS.cap.pts.length > 1) { path(WS.cap.pts); c.strokeStyle = '#7fe0ff'; c.lineWidth = 2.4; c.stroke(); }
+    for (const pts of [WS.cap && WS.cap.pts, WS.ghost]) if (pts && pts.length > 1) { path(pts); c.strokeStyle = '#7fe0ff'; c.lineWidth = 2.4; c.stroke(); }
     const cc = WS.open ? cur() : null;
     if (cc && cc.res) { const res = cc.res, A = res.A, poly = WC.polygons(res);
       for (const u of poly.units) { path(u.ring, true); c.fillStyle = (UNIT_COL[u.type] || '#fff') + '55'; c.fill(); c.strokeStyle = UNIT_COL[u.type] || '#fff'; c.lineWidth = 1.2; c.stroke(); }
@@ -171,20 +210,23 @@
   /* ================================================================ the panel */
   const host = document.getElementById('stuView') || document.getElementById('app');
   const panel = make('div', 'ew-panel wc-panel panel'); panel.id = 'wcPanel'; panel.hidden = true; panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', 'Watercourse Studio');
-  const IC = { close: '<path d="M6 6l12 12M18 6L6 18"/>', fold: '<path d="M6 9l6 6 6-6"/>', stream: '<path d="M4 4c4 3-2 7 2 10s6 1 8 6"/><path d="M10 4c3 3-1 6 2 9s6 2 7 7"/>', dock: '<path d="M3 5h18v14H3z"/><path d="M3 14h18"/>', undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12"/>', redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12"/>' };
+  const IC = { close: '<path d="M6 6l12 12M18 6L6 18"/>', fold: '<path d="M6 9l6 6 6-6"/>', stream: '<path d="M4 4c4 3-2 7 2 10s6 1 8 6"/><path d="M10 4c3 3-1 6 2 9s6 2 7 7"/>', dock: '<path d="M3 5h18v14H3z"/><path d="M3 14h18"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12"/>', redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12"/>' };
   const svg = (k, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
   panel.innerHTML = `<div class="ew-head"><b>${svg('stream')} <span>WATERCOURSE STUDIO</span></b>
       <span class="ew-seg" role="group" aria-label="Mode"><button type="button" data-mode="design" title="Design: an analytical channel with volumes, profile, morphology, substrate and indicative hydraulics">Design</button><button type="button" data-mode="sketch" title="Sketch: draw a stream for its look alone — visual only, not volumed, not read by the drainage">Sketch</button></span>
-      <button type="button" class="ew-ic" id="wcDockBtn" title="Profile and analysis dock" aria-label="Show or hide the profile and analysis dock">${svg('dock')}</button><button type="button" class="ew-ic" id="wcFold" title="Fold the panel" aria-label="Fold the panel">${svg('fold')}</button><button type="button" class="ew-ic" id="wcClose" title="Close the Watercourse Studio" aria-label="Close the Watercourse Studio">${svg('close')}</button></div>
+      <button type="button" class="ew-ic" id="wcLock" title="Lock the 3D view: drags draw and move lines instead of moving the camera" aria-label="Lock the view" aria-pressed="false">${svg('lock')}</button><button type="button" class="ew-ic" id="wcDockBtn" title="Profile and analysis dock" aria-label="Show or hide the profile and analysis dock">${svg('dock')}</button><button type="button" class="ew-ic" id="wcFold" title="Fold the panel" aria-label="Fold the panel">${svg('fold')}</button><button type="button" class="ew-ic" id="wcClose" title="Close the Watercourse Studio" aria-label="Close the Watercourse Studio">${svg('close')}</button></div>
     <div class="wc-body ew-body" id="wcBody"></div>`;
-  host.append(panel);
+  // Docked as a pane of the Studio's editor (right) where the Studio shell is there; otherwise a panel over the viewport.
+  const OS = window.OzoneStudio && window.OzoneStudio.addPane ? window.OzoneStudio : null;
+  if (OS) { panel.classList.remove('panel'); panel.classList.add('wc-docked'); OS.addPane('wc', 'Watercourse', panel, () => ({ title: 'Watercourse Studio', sub: WS.mode === 'sketch' ? 'Sketch · visual only' : 'Design', icon: 'stream' })); } else host.append(panel);
   const dock = make('div', 'wc-dock'); dock.id = 'wcDock'; dock.hidden = true; dock.setAttribute('role', 'region'); dock.setAttribute('aria-label', 'Watercourse profile and analysis');
   dock.innerHTML = `<div class="wc-dtabs" role="tablist">${[['profile', 'Longitudinal profile'], ['section', 'Cross-section'], ['flow', 'Hydraulics'], ['volumes', 'Cut / fill']].map(([k, l]) => `<button type="button" role="tab" data-dtab="${k}">${l}</button>`).join('')}<span class="wc-dtools" id="wcDTools"></span></div>
     <div class="wc-dbody"><canvas id="wcChart"></canvas><div id="wcDHtml" class="wc-dhtml" hidden></div></div>
     <label class="ew-station wc-st">Station <input type="range" id="wcStation" min="0" max="1000" step="1" aria-label="Station along the reach" /><output id="wcStationLbl"></output></label>`;
   host.append(dock);
   for (const el of [panel, dock]) for (const ev of ['pointerdown', 'wheel', 'dblclick', 'click', 'touchstart', 'keydown']) el.addEventListener(ev, (e) => { if (ev !== 'keydown' || !['Escape'].includes(e.key)) e.stopPropagation(); }, ev === 'wheel' || ev === 'touchstart' ? { passive: true } : undefined);
-  const fitHost = () => { const r = host.getBoundingClientRect(), sheet = r.width < 720 || r.height < 480; panel.classList.toggle('wc-sheet', sheet); dock.classList.toggle('wc-dsheet', sheet); if (WS.open) drawDock(); };
+  dock.classList.toggle('wc-wide', !!OS);
+  const fitHost = () => { const r = host.getBoundingClientRect(), sheet = r.width < 720 || r.height < 480; panel.classList.toggle('wc-sheet', sheet && !OS); dock.classList.toggle('wc-dsheet', sheet); if (WS.open) drawDock(); };
   new ResizeObserver(fitHost).observe(host);
 
   const numIn = (attrs, v, o = {}) => `<span class="ew-num"><input type="number" inputmode="decimal" ${attrs} value="${v == null || !isNum(+v) ? '' : v}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} step="${o.step || 0.1}" placeholder="${esc(o.blank || '')}" /><i>${o.unit || ''}</i></span>`;
@@ -318,7 +360,7 @@
   }
   let renderT = 0; const renderSoon = () => { if (!renderT) renderT = requestAnimationFrame(() => { renderT = 0; render(); }); };
   function render() {
-    if (!WS.open) return; for (const b of panel.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === WS.mode);
+    if (!WS.open) return; for (const b of panel.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === WS.mode); { const L = $w('wcLock'); L.classList.toggle('on', WS.lock); L.setAttribute('aria-pressed', WS.lock); }
     const body = $w('wcBody'), ae = document.activeElement, focusKey = ae && body.contains(ae) ? ['data-k', 'data-l', 'data-u', 'data-uk', 'data-sec', 'data-sk', 'data-p', 'data-pk', 'data-g', 'data-mix', 'data-cls', 'data-skp', 'data-ske'].map((a) => ae.getAttribute(a)).join('|') : null, keep = body.scrollTop;
     if (focusKey && ae.tagName === 'INPUT' && ['number', 'text'].includes(ae.type)) { drawDock(); drawXsPrev(); return; } // don't rebuild under the caret
     let h; const c = cur();
@@ -363,9 +405,10 @@
   });
   panel.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('wc-unit') && d.open && d.dataset.uid) WS.openUnit = d.dataset.uid; }, true);
   panel.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act],[data-mode],[data-tab],#wcClose,#wcFold,#wcDockBtn'); if (!b) return; const c = cur(), d = b.dataset;
+    const b = e.target.closest('[data-act],[data-mode],[data-tab],#wcClose,#wcFold,#wcDockBtn,#wcLock'); if (!b) return; const c = cur(), d = b.dataset;
+    if (b.id === 'wcLock') return setLock();
     if (b.id === 'wcClose') return show(false); if (b.id === 'wcFold') { panel.classList.toggle('folded'); return; } if (b.id === 'wcDockBtn') { WS.dock.open = !WS.dock.open; render(); return; }
-    if (d.mode) { WS.mode = d.mode; WS.paint = null; WS.placing = null; if (d.mode === 'design') EW.show(true); render(); planRedraw(); return; }
+    if (d.mode) { WS.mode = d.mode; WS.paint = null; WS.placing = null; if (d.mode === 'design') EW.show(true); render(); planRedraw(); if (OS) OS.editorHead(); return; }
     if (d.tab) { WS.tab = d.tab; render(); return; }
     switch (d.act) {
       case 'paint': setPaint(WS.paint === 'design' ? null : 'design'); break;
@@ -402,6 +445,7 @@
     const k = WS.sk[i]; if (!k) return; WS.mode = 'design'; WS.paint = null; Object.assign(E.P.watercourse, clone(WC.DEFAULTS), { name: k.name.replace(/^Sketch/, 'Watercourse'), bankfullWidth: +k.width.toFixed(2), bankfullDepth: +k.depth.toFixed(2), template: 'u', id: null });
     EW.beginLine('watercourse', k.pts); showToast('The sketch, as a design: preview with volumes and checks, then Apply. The sketch stays until you delete it.'); render();
   }
+  if (OS) new MutationObserver(() => { if (!panel.hidden && WS.open) render(); }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   window.addEventListener('keydown', (e) => { if (!WS.open || e.defaultPrevented) return; const ae = document.activeElement, tag = (ae?.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (e.key === 'Escape' && (WS.paint || WS.placing || WS.cap)) { WS.paint = null; WS.placing = null; WS.cap = null; render(); planRedraw(); e.preventDefault(); return; }
     if (WS.mode === 'sketch' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.shiftKey ? skRedo() : skUndo(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -568,12 +612,12 @@
 
   /* ================================================================ open and close */
   function show(on, mode) {
-    on = on == null ? !WS.open : !!on; if (mode) WS.mode = mode; WS.open = on; panel.hidden = !on; document.body.classList.toggle('wc-on', on);
+    on = on == null ? !WS.open : !!on; if (mode) WS.mode = mode; WS.open = on; if (OS) OS.showPane('wc', on); else panel.hidden = !on; document.body.classList.toggle('wc-on', on);
     if (on) { if (WS.mode === 'design') { EW.show(true); EW.fold(true); } const c = cur(); if (!c) { const d = designs(); if (d.length) EW.select(d[d.length - 1].i); } fitHost(); render(); }
-    else { WS.paint = null; WS.placing = null; WS.cap = null; dock.hidden = true; }
+    else { WS.paint = null; WS.placing = null; WS.cap = null; WS.drag = null; WS.ghost = null; WS.lock = false; dock.hidden = true; }
     lines3d(); planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
   }
-  window.WatercourseStudio = { state: WS, show, toggle: () => show(!WS.open), mode: (m) => { show(true, m); render(); }, paint: (k) => { show(true, k === 'sketch' ? 'sketch' : 'design'); setPaint(WS.paint === k ? null : k); },
+  window.WatercourseStudio = { state: WS, show, lock: (on) => { show(true); setLock(on); }, toggle: () => show(!WS.open), mode: (m) => { show(true, m); render(); }, paint: (k) => { show(true, k === 'sketch' ? 'sketch' : 'design'); setPaint(WS.paint === k ? null : k); },
     place: (type) => { show(true, 'design'); WS.placing = WS.placing === type ? null : type; WS.paint = null; render(); planRedraw(); }, addUnit, tab: (t) => { show(true, 'design'); WS.tab = t; render(); }, dock: (t) => { show(true, 'design'); WS.dock.open = true; if (t) WS.dock.tab = t; render(); },
     generate: () => { show(true, 'design'); WS.tab = 'morph'; render(); }, cur, refreshWater, render, chartGeo: () => geo, sketches: () => WS.sk, setSketches: (l) => skSet(l), importLine, openDesign, designFile, station: (s) => { WS.s = s; render(); lines3d(); planRedraw(); } };
   // A terrain already up when this loads: its sketches.

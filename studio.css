@@ -138,6 +138,8 @@ body.stu-resizing{user-select:none;cursor:col-resize}body.stu-resizing.h{cursor:
 .stu-right .control-section{padding:12px 14px 16px}
 .stu-right .panel-bottom{display:none}
 .stu-right[data-pane=tool] .panel-content,.stu-right[data-pane=props] .stu-tool{display:none}
+.stu-right[data-xpane] .panel-content,.stu-right[data-xpane] .stu-tool,.stu-right[data-xpane] .tab-strip{display:none!important}
+.stu-xpane{flex:1 1 0;min-height:0;display:flex;flex-direction:column}.stu-xpane[hidden]{display:none}
 .stu-tool{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3d524b transparent;padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px}
 .stu-tool-name{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .stu-tool-name .stu-btn{margin-left:auto;height:24px;font-size:10.5px;font-weight:500}

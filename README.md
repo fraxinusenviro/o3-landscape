@@ -294,6 +294,17 @@ exported exactly as a pad or a berm is, and the drainage is routed again on Appl
   character (from the slope, lowland, pool–riffle, step–pool, cascade). Sketches are not volumed and are not read by the
   drainage or the hydrology. They are kept with the terrain, have their own undo, and can be **promoted** to a design.
 
+**Where it sits.** The inspector is a **Watercourse** tab of the editor on the right, beside Properties and Tool (on a phone,
+in the editor sheet); the profile, cross-section, hydraulics and cut/fill charts are a panel along the bottom of the view.
+
+**Locking the view and moving a line.** The **lock** (the padlock in the panel's head, or *Watercourse ▸ View ▸ Lock view*)
+stops drags, one or two fingers and the wheel from turning, panning or zooming the 3D view; the navigator and the keys
+still move it. While the view is locked, or while painting is armed, a press **on** a line drawn here moves it: in Design
+the watercourse being previewed or the one selected (it is taken into editing and previewed again), in Sketch any sketch.
+The line moves fully where it is grabbed and less and less along it, so its ends stay put unless grabbed near them. A
+press off a line paints (if painting is armed) or does nothing to the view. On touch, one finger never turns the view
+while painting is armed, a line is being moved, or the view is locked.
+
 **Replace, not accumulate.** Inside bankfull the ground is *set* to the section (cut or fill); benches and the banks above
 bankfull only cut, back to the ground at the tie-in slope, inside a limit, with a rounded crease where they meet it.
 Applying the same design to its own result changes nothing.

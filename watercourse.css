@@ -24,7 +24,7 @@ body.wc-on .ew-panel:not(.wc-panel):not(.ew-sheet){max-height:calc(100% - 250px)
 .wc-info{background:#3fd6ff14;color:#bfeaff;border-left:2px solid #3fd6ff}.wc-acc{background:#ffffff0a;color:#b9c9c2;border-left:2px solid #93a8a0}
 .wc-panel .ew-row output{min-width:46px;text-align:right;color:#b9c9c2;font-size:11px}
 /* the dock */
-.wc-dock{position:absolute;left:10px;right:372px;bottom:10px;z-index:11;display:flex;flex-direction:column;background:rgba(11,22,21,.95);border:1px solid rgba(210,232,226,.18);border-radius:10px;color:#e6efe9;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:0 8px 6px;pointer-events:auto}
+.wc-dock{position:absolute;left:10px;right:372px;bottom:10px;width:auto;max-width:none;z-index:11;display:flex;flex-direction:column;background:rgba(11,22,21,.95);border:1px solid rgba(210,232,226,.18);border-radius:10px;color:#e6efe9;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:0 8px 6px;pointer-events:auto}
 .wc-dock[hidden]{display:none}body.earthworking .wc-dock{left:344px}
 .wc-dtabs{display:flex;align-items:center;border-bottom:1px solid rgba(210,232,226,.12);gap:2px;flex-wrap:wrap}
 .wc-dtabs>button{border:0;background:transparent;color:#93a8a0;padding:7px 9px;font:inherit;font-size:11.5px;position:relative}
@@ -38,3 +38,10 @@ body.wc-on .ew-panel:not(.wc-panel):not(.ew-sheet){max-height:calc(100% - 250px)
 .wc-dock.wc-dsheet{left:0!important;right:0;bottom:0;border-radius:12px 12px 0 0}.wc-dsheet .wc-dtools{display:none}.wc-dsheet .wc-vols{grid-template-columns:1fr}
 body.wc-on .ew-panel.ew-sheet{display:none}
 @media (pointer:coarse){.wc-mrow{min-height:34px}.wc-dtabs>button{padding:10px 9px}}
+/* docked in the Studio's editor (right): the pane fills the dock; the dock's own head names it */
+.ew-panel.wc-docked{position:static;left:auto;right:auto;top:auto;width:auto;max-width:none;max-height:none;flex:1 1 0;min-height:0;border:0;border-radius:0;box-shadow:none;background:transparent;z-index:auto}
+.wc-docked .ew-head{border-bottom:1px solid rgba(210,232,226,.12);padding:6px 8px}.wc-docked .ew-head b{display:none}.wc-docked .ew-seg{margin-right:auto}.wc-docked #wcFold{display:none}
+.wc-docked .wc-body{padding:8px 12px 14px}.wc-docked .wc-tabs{margin:8px -12px 6px}
+.wc-panel .ew-ic.on{background:#c9ee9d;color:#14271e}
+.wc-dock.wc-wide{right:10px}
+body[data-sheet=editor] .wc-dock.wc-dsheet{display:none}

@@ -38,7 +38,7 @@
     cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>', rock: '<path d="M4 18l2-8 5-4 6 2 3 7-2 3z"/><path d="M11 6l1 6 8 3M12 12l-6-2"/>', egg: '<path d="M12 3c4 0 7 6 7 10a7 7 0 01-14 0c0-4 3-10 7-10z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', haze: '<path d="M4 9h12M2 13h17M5 17h14"/>', sky: '<path d="M6 18a4 4 0 010-8 6 6 0 0111.500-1.500A4.500 4.500 0 0118 18z"/>',
     camera: '<path d="M4 7h3l2-2.500h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/>', person: '<circle cx="12" cy="4.500" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10l4-3 4 3"/>', path: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18c6 0 4-12 10-12"/>', truck: '<path d="M3 16v-4l2-5h9l3 5h3a1 1 0 011 1v3"/><circle cx="7.500" cy="16.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/>',
-    eye: '<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>', eyeOff: '<path d="M4 4l16 16"/><path d="M9.500 6A10 10 0 0112 5.500C18.500 5.500 22 12 22 12a17 17 0 01-3 3.800M6.200 7.700A17 17 0 002 12s3.500 6.500 10 6.500a10 10 0 003.700-.700"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',     eye: '<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>', eyeOff: '<path d="M4 4l16 16"/><path d="M9.500 6A10 10 0 0112 5.500C18.500 5.500 22 12 22 12a17 17 0 01-3 3.800M6.200 7.700A17 17 0 002 12s3.500 6.500 10 6.500a10 10 0 003.700-.700"/>',
     chev: '<path d="M6 9l6 6 6-6"/>', chevUp: '<path d="M6 15l6-6 6 6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>', chevR: '<path d="M9 6l6 6-6 6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>', reset: '<path d="M4 12a8 8 0 108-8H7"/><path d="M10 1L7 4l3 3"/>', refresh: '<path d="M20 12a8 8 0 11-2.500-5.800"/><path d="M20 4v5h-5"/>',
@@ -122,11 +122,17 @@
   toolPane.append(toolName, $s('bdHint') || make('span'), toolNote, $s('bdOpts') || make('span'), app.querySelector('.bd-preview') || make('span'));
   right.append(grabR, edHead, panes, tabStrip, content, toolPane);
   let pane = 'props', selected = null, selTitle = null;
-  function setPane(p) { pane = p; right.dataset.pane = p; paneProps.classList.toggle('on', p === 'props'); paneTool.classList.toggle('on', p === 'tool'); paneProps.setAttribute('aria-selected', p === 'props'); paneTool.setAttribute('aria-selected', p === 'tool'); editorHead(); }
+  // Panes other modules dock here (the Watercourse Studio): a tab beside Properties and Tool, shown while the module is open.
+  const extraPanes = new Map();
+  function setPane(p) { if (!['props', 'tool'].includes(p) && !extraPanes.has(p)) p = 'props'; pane = p; right.dataset.pane = p; right.toggleAttribute('data-xpane', extraPanes.has(p)); paneProps.classList.toggle('on', p === 'props'); paneTool.classList.toggle('on', p === 'tool'); paneProps.setAttribute('aria-selected', p === 'props'); paneTool.setAttribute('aria-selected', p === 'tool');
+    for (const [id, x] of extraPanes) { const on = id === p; x.btn.classList.toggle('on', on); x.btn.setAttribute('aria-selected', on); x.el.hidden = !on; } editorHead(); }
+  function addPane(id, label, el, head) { if (extraPanes.has(id)) return; const btn = paneBtn(id, label); btn.hidden = true; el.classList.add('stu-xpane'); el.hidden = true; right.append(el); extraPanes.set(id, { btn, el, head }); }
+  function showPane(id, on) { const x = extraPanes.get(id); if (!x) return; x.btn.hidden = !on; if (on) { setPane(id); if (layout === 'mobile') setSheet('editor'); else reveal('right'); } else if (pane === id) setPane('props'); else x.el.hidden = true; }
   const section = () => tabStrip.querySelector('button.active')?.dataset.tab || 'terrain';
   function editorHead() {
     const t = tool(); let title, sub, icon;
-    if (pane === 'tool') { title = TOOLS[t]?.[0] || 'No tool in hand'; sub = t ? 'Tool options' : 'Pick one from the ribbon'; icon = TOOLS[t]?.[1] || 'tools'; }
+    if (extraPanes.has(pane)) { const h = extraPanes.get(pane).head(); title = h.title; sub = h.sub; icon = h.icon; }
+    else if (pane === 'tool') { title = TOOLS[t]?.[0] || 'No tool in hand'; sub = t ? 'Tool options' : 'Pick one from the ribbon'; icon = TOOLS[t]?.[1] || 'tools'; }
     else { const sec = SECTIONS[section()]; title = selTitle || sec[0]; sub = selTitle && selTitle !== sec[0] ? sec[0] : 'Properties'; icon = sec[1]; }
     const sig = icon + '|' + title + '|' + sub; if (edTitle.dataset.sig === sig) return; edTitle.dataset.sig = sig;
     edTitle.innerHTML = svg(icon, 18) + '<div><b></b><small></small></div>'; edTitle.querySelector('b').textContent = title; edTitle.querySelector('small').textContent = sub;
@@ -186,6 +192,7 @@
     { label: 'Substrate', items: [wcFn('Substrate', 'cover', (w) => w.tab('sub'), (s) => s.open && s.tab === 'sub', 'Bed and bank mixtures by class, patches and units')] },
     { label: 'Hydraulics', items: [wcFn('Flow', 'water', (w) => w.tab('flow'), (s) => s.open && s.tab === 'flow', 'Flow scenario, roughness and the indicative (Level 2) hydraulics'), wcFn('Chart', 'gauge', (w) => w.dock('flow'), (s) => s.open && s.dock.open && s.dock.tab === 'flow', 'Depth, velocity and Froude number along the reach')] },
     { label: 'Analysis', items: [wcFn('Cut / fill', 'terrain', (w) => w.dock('volumes'), (s) => s.open && s.dock.open && s.dock.tab === 'volumes', 'Cut and fill by zone and by unit'), wcFn('Checks', 'help', (w) => w.tab('checks'), (s) => s.open && s.tab === 'checks', 'Geometry errors and advisory notes'), EW_DRAIN, wcFn('Export', 'file', (w) => w.tab('export'), (s) => s.open && s.tab === 'export', 'GeoJSON, CSV profiles and sections, the design file')] },
+    { label: 'View', items: [wcFn('Lock view', 'lock', (w) => w.lock(), (s) => s.open && s.lock, 'Lock the 3D view: drags draw, place and move lines instead of turning, panning or zooming the camera (the navigator and the keys still move it)')] },
     { label: 'Sketch (visual)', items: [wcFn('Sketch', 'stream', (w) => w.paint('sketch'), (s) => s.open && s.paint === 'sketch', 'Sketch a stream for its look alone: visual only, not volumed, not read by the drainage'), wcFn('Sketches', 'layers', (w) => w.mode('sketch'), (s) => s.open && s.mode === 'sketch', 'The sketches: width, depth, meander, water level, character')] }] };
   const TABS = [
     { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points'), fn('Earthworks', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'Earthworks: sculpt a design surface over the terrain and see the drainage follow')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
@@ -544,5 +551,5 @@
   foldRibbon(P.ribbon.collapsed); setTab(TABS.some((t) => t.id === P.ribbon.tab) ? P.ribbon.tab : 'home'); setMini(P.mini); setPane('props'); arrange(); tocRender(true); afterTool();
   setInterval(() => { ribbonSync(); tocRender(); afterTool(); }, 450);
   window.addEventListener('ozone-popout', () => setTimeout(ribbonSync, 0));
-  window.OzoneStudio = { layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
+  window.OzoneStudio = { addPane, showPane, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
 })();

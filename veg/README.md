@@ -84,6 +84,25 @@ then meshed three times.
 - **Season**: the painted foliage takes the species' and season's colour (luminance kept): red maple scarlet,
   sugar maple orange, birches and tamarack gold in autumn; conifers stay green.
 
+### Wood: thickness and sag
+
+Two passes run over the grown skeleton before it is meshed (`pipeModel` and `bendUnderLoad` in `trees.js`). Both are
+deterministic and draw no random numbers.
+
+- **Thickness follows the foliage (pipe model).** A stem is treated as a bundle of pipes, one per unit of foliage it
+  supplies. The radius at any point therefore follows the foliage carried beyond it: r ∝ A^(1/e), with e = 2 + `wood.evenness`.
+  The trunk's radius at breast height stays the allometric DBH, and that fixes the constant. The trunk keeps part of its
+  old taper and all of its root flare. A branch is never thicker than 92% of the stem it leaves. Dead wood keeps the
+  girth it had.
+- **Branches sag under what they carry.** Each segment is a cantilever loaded with the wood and foliage beyond it,
+  children included, and turns by M·ds / (E·I), with I = π r⁴/4 × (r / 3 cm)^(`stiffExp` − 4). Thick limbs barely
+  move, while long, thin, leafy shoots sag. Each joint turns everything beyond it. The load is applied in four steps,
+  each measured on the shape the last one left. The trunk does not bend. E is calibrated per architecture and scaled
+  per species (stiff spruce, pine and maple limbs; flexible hemlock and birch). With the wood model on, the shape-only
+  `branching.droop` keeps 35% of its effect: that part is the direction the shoot grew in, not its weight.
+
+`generateTree(id, { physiology: false })` builds the skeleton of earlier versions, without either pass.
+
 ### Species presets
 
 | Id | Species | Architecture | What makes it itself |
@@ -140,7 +159,10 @@ Paths into the resolved parameters. An override wins over the preset, the stage 
 | `branching.droop`, `branching.upturn` | weight droop and tip upturn | 0–1 |
 | `branching.apical` | apical dominance (1 = single leader to the top) | 0–1 |
 | `branching.forkHeight` | where the stem divides (broadleaves) | × height |
-| `branching.radiusRatio` | branch thickness relative to the parent | – |
+| `branching.radiusRatio` | branch thickness relative to the parent (only with `wood.physics` off) | – |
+| `wood.physics` | thickness from the pipe model and sag under load (below); `false` keeps the shape-only skeleton | – |
+| `wood.evenness` | pipe-model exponent above Leonardo's 2 (0 = area kept through every fork, 1 = Murray's 3: slimmer trunk, heavier twigs) | 0–1 |
+| `wood.stiffness`, `wood.leafLoad`, `wood.stiffExp` | wood stiffness and foliage weight (× the species' own), and how fast stiffness rises with radius | ×, ×, – |
 | `branching.mortality` | missing and dead branches | 0–1 |
 | `branching.gnarl` | branch irregularity | – |
 | `foliage.density`, `foliage.needle`, `foliage.leaf` | foliage density, needle length, leaf size | –, m, m |

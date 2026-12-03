@@ -43,6 +43,7 @@
       colors: { summer: [[0.13, 0.24, 0.11], [0.27, 0.39, 0.17]], autumn: [[0.13, 0.23, 0.11], [0.25, 0.35, 0.16]], spring: [[0.14, 0.26, 0.11], [0.42, 0.56, 0.20]] },
       bark: { layer: 0, tint: [0.95, 0.86, 0.80], color: [0.30, 0.21, 0.16] },
       render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'spruce' },
+      wood: { stiffness: 1.75 },
     },
     bfir: {
       name: 'Balsam Fir', latin: 'Abies balsamea', type: 'conifer',
@@ -54,6 +55,7 @@
       colors: { summer: [[0.08, 0.19, 0.11], [0.18, 0.31, 0.17]], autumn: [[0.08, 0.18, 0.11], [0.17, 0.29, 0.16]], spring: [[0.09, 0.21, 0.12], [0.34, 0.50, 0.24]] },
       bark: { layer: 4, tint: [0.72, 0.74, 0.72], color: [0.42, 0.42, 0.40] },
       render: { wind: [0.006, 0.02, 2.4], trans: 0.2, atlas: 'flat' },
+      wood: { stiffness: 1 },
     },
     wpine: {
       name: 'Eastern White Pine', latin: 'Pinus strobus', type: 'conifer',
@@ -65,6 +67,7 @@
       colors: { summer: [[0.16, 0.28, 0.22], [0.30, 0.43, 0.33]], autumn: [[0.16, 0.27, 0.21], [0.33, 0.42, 0.28]], spring: [[0.17, 0.30, 0.22], [0.38, 0.52, 0.36]] },
       bark: { layer: 0, tint: [0.70, 0.66, 0.64], color: [0.27, 0.23, 0.21] },
       render: { wind: [0.008, 0.035, 2.2], trans: 0.3, atlas: 'pine' },
+      wood: { stiffness: 5.5, leafLoad: 0.8 },
     },
     hemlock: {
       name: 'Eastern Hemlock', latin: 'Tsuga canadensis', type: 'conifer',
@@ -76,6 +79,7 @@
       colors: { summer: [[0.08, 0.18, 0.10], [0.20, 0.32, 0.16]], autumn: [[0.08, 0.17, 0.10], [0.19, 0.30, 0.15]], spring: [[0.09, 0.20, 0.10], [0.40, 0.54, 0.20]] },
       bark: { layer: 0, tint: [0.78, 0.58, 0.48], color: [0.33, 0.20, 0.15] },
       render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'flat' },
+      wood: { stiffness: 0.38, leafLoad: 1.1 },
     },
     bspruce: {
       name: 'Black Spruce', latin: 'Picea mariana', type: 'conifer',
@@ -87,6 +91,7 @@
       colors: { summer: [[0.09, 0.18, 0.14], [0.19, 0.29, 0.22]], autumn: [[0.09, 0.17, 0.14], [0.18, 0.27, 0.20]], spring: [[0.10, 0.20, 0.14], [0.30, 0.42, 0.26]] },
       bark: { layer: 0, tint: [0.72, 0.68, 0.68], color: [0.25, 0.21, 0.19] },
       render: { wind: [0.008, 0.025, 2.4], trans: 0.2, atlas: 'spruce' },
+      wood: { stiffness: 0.4 },
     },
     wspruce: {
       name: 'White Spruce', latin: 'Picea glauca', type: 'conifer',
@@ -98,6 +103,7 @@
       colors: { summer: [[0.12, 0.22, 0.17], [0.28, 0.38, 0.30]], autumn: [[0.12, 0.21, 0.16], [0.27, 0.36, 0.28]], spring: [[0.13, 0.24, 0.17], [0.38, 0.52, 0.32]] },
       bark: { layer: 0, tint: [0.95, 0.92, 0.9], color: [0.40, 0.36, 0.32] },
       render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'spruce' },
+      wood: { stiffness: 2 },
     },
     tamarack: {
       name: 'Tamarack', latin: 'Larix laricina', type: 'conifer', deciduous: true,
@@ -109,6 +115,7 @@
       colors: { summer: [[0.30, 0.46, 0.17], [0.48, 0.62, 0.25]], autumn: [[0.70, 0.55, 0.12], [0.88, 0.74, 0.25]], spring: [[0.38, 0.58, 0.22], [0.60, 0.75, 0.35]] },
       bark: { layer: 0, tint: [1.05, 0.9, 0.82], color: [0.38, 0.27, 0.22] },
       render: { wind: [0.012, 0.04, 3.2], trans: 0.45, atlas: 'spruce' },
+      wood: { stiffness: 1, leafLoad: 0.7 },
     },
     smaple: {
       name: 'Sugar Maple', latin: 'Acer saccharum', type: 'broadleaf',
@@ -120,6 +127,7 @@
       colors: { summer: [[0.15, 0.29, 0.10], [0.30, 0.45, 0.16]], autumn: [[0.85, 0.35, 0.05], [0.95, 0.62, 0.10]], spring: [[0.30, 0.42, 0.14], [0.50, 0.60, 0.22]] },
       bark: { layer: 1, tint: [0.92, 0.92, 0.95], color: [0.45, 0.43, 0.40] },
       render: { wind: [0.007, 0.06, 4.7], trans: 0.6, atlas: 'maple' },
+      wood: { stiffness: 1.3 },
     },
     rmaple: {
       name: 'Red Maple', latin: 'Acer rubrum', type: 'broadleaf',
@@ -131,6 +139,7 @@
       colors: { summer: [[0.16, 0.29, 0.11], [0.31, 0.45, 0.17]], autumn: [[0.62, 0.08, 0.05], [0.88, 0.30, 0.07]], spring: [[0.34, 0.24, 0.12], [0.48, 0.52, 0.20]] },
       bark: { layer: 4, tint: [0.84, 0.84, 0.87], color: [0.45, 0.45, 0.45] },
       render: { wind: [0.008, 0.07, 5.0], trans: 0.6, atlas: 'redmaple' },
+      wood: { stiffness: 2.2 },
     },
     ybirch: {
       name: 'Yellow Birch', latin: 'Betula alleghaniensis', type: 'broadleaf',
@@ -142,6 +151,7 @@
       colors: { summer: [[0.18, 0.31, 0.11], [0.34, 0.47, 0.17]], autumn: [[0.72, 0.56, 0.09], [0.92, 0.78, 0.24]], spring: [[0.26, 0.40, 0.12], [0.50, 0.62, 0.22]] },
       bark: { layer: 3, tint: [0.86, 0.72, 0.46], color: [0.62, 0.50, 0.32] },
       render: { wind: [0.008, 0.075, 5.2], trans: 0.65, atlas: 'birch' },
+      wood: { stiffness: 0.75 },
     },
     wbirch: {
       name: 'White Birch', latin: 'Betula papyrifera', type: 'broadleaf',
@@ -153,6 +163,7 @@
       colors: { summer: [[0.20, 0.33, 0.12], [0.36, 0.50, 0.19]], autumn: [[0.76, 0.62, 0.12], [0.95, 0.83, 0.30]], spring: [[0.28, 0.44, 0.13], [0.52, 0.66, 0.24]] },
       bark: { layer: 3, tint: [1.02, 1.0, 0.97], color: [0.88, 0.87, 0.84] },
       render: { wind: [0.01, 0.09, 5.6], trans: 0.7, atlas: 'birch' },
+      wood: { stiffness: 0.35, evenness: 0 },
     },
   };
 
@@ -202,7 +213,9 @@
     { key: 'branching.upturn', label: 'Tip upturn', min: 0, max: 1, step: 0.02, group: 'Branches', conifer: true },
     { key: 'branching.apical', label: 'Apical dominance', min: 0, max: 1, step: 0.02, group: 'Branches', conifer: true },
     { key: 'branching.forkHeight', label: 'Fork height', unit: '× H', min: 0.15, max: 0.9, step: 0.01, group: 'Branches', broadleaf: true },
-    { key: 'branching.radiusRatio', label: 'Branch taper (thickness)', min: 0.15, max: 0.8, step: 0.01, group: 'Branches' },
+    { key: 'wood.evenness', label: 'Thickness evenness (0 = Leonardo)', min: 0, max: 1, step: 0.05, group: 'Wood' },
+    { key: 'wood.stiffness', label: 'Wood stiffness', unit: '×', min: 0.1, max: 8, step: 0.05, group: 'Wood' },
+    { key: 'wood.leafLoad', label: 'Foliage weight', unit: '×', min: 0, max: 3, step: 0.05, group: 'Wood' },
     { key: 'branching.mortality', label: 'Branch mortality', min: 0, max: 1, step: 0.02, group: 'Branches' },
     { key: 'branching.gnarl', label: 'Branch irregularity', min: 0, max: 0.6, step: 0.01, group: 'Branches' },
     { key: 'foliage.density', label: 'Foliage density', min: 0.1, max: 2, step: 0.05, group: 'Foliage' },
@@ -228,6 +241,8 @@
     const stage = opts.stage || 'mature'; if (!STAGE_MODS[stage]) throw new Error('Unknown growth stage ' + stage);
     const seed = opts.seed >>> 0, M = STAGE_MODS[stage];
     const P = deepCopy(preset); P.id = speciesId; P.stage = stage; P.seed = seed; P.variation = 0.5;
+    P.wood = Object.assign({}, WOOD_DEFAULTS[preset.type], preset.wood || {});
+    if (opts.physiology === false) P.wood.physics = false; // the shape-only skeleton of earlier versions
     P.heightM = nominalHeight(preset, stage);
     P.crown.base = clamp(preset.crown.base * M.crownBase, 0, 0.85);
     P.crown.width *= M.widthMul;
@@ -325,7 +340,9 @@
       const segs = clamp(Math.ceil(lm / (level <= 1 ? 0.35 : 0.22)) + 1, level >= 3 ? 2 : 3, level <= 1 ? 14 : 8);
       const step = length / segs, pts = [origin], radii = [rBase];
       let d = V.norm(dir), p = origin, len = 0;
-      const droop = (B.droop || 0) * (level === 1 ? 1 : 0.6), up = level === 1 ? (B.upturn || 0) : (B.upturn || 0) * 0.4;
+      // With the wood model on, most of the sag comes from the load the branch carries (bendUnderLoad); what is left
+      // here is the direction the shoot grew in, before any weight was on it.
+      const droop = (B.droop || 0) * (level === 1 ? 1 : 0.6) * (P.wood.physics ? WOOD_GROWN_DROOP : 1), up = level === 1 ? (B.upturn || 0) : (B.upturn || 0) * 0.4;
       const pend = (B.pendulous || 0) * (level >= 2 ? 1 : 0.35), photo = conifer ? 0 : (B.phototropism || 0);
       const gn = (B.gnarl || 0) * (1 + level * 0.5);
       for (let s = 1; s <= segs; s++) {
@@ -342,7 +359,7 @@
         p = np; pts.push(p); len += step;
         radii.push(Math.max(0.0035 * unitM, rBase * Math.pow(1 - u * 0.92, 0.85)));
       }
-      const node = { id, level, pts, radii, dead: !!opts.dead, terminal: true, length: len, tag: opts.tag || '', parent: opts.parent };
+      const node = { id, level, pts, radii, dead: !!opts.dead, terminal: true, length: len, tag: opts.tag || '', parent: opts.parent, attach: opts.attach ?? 1 };
       branches.push(node);
       if (!opts.dead && level < P.branching.levels - 1) spawnChildren(node, br);
       return node;
@@ -376,7 +393,7 @@
           const along = conifer ? 1 - 0.55 * u : 1 - 0.35 * u;
           const lenM = par.length * lr * along * (1 + B.lenVar * br.normal() * 0.4);
           if (lenM * H < 0.04) continue;
-          grow(a.p, dir, lenM, a.r * clamp(B.radiusRatio * 1.15, 0.2, 0.85) * (conifer ? 0.75 : 0.8), L, { envelope: !conifer, parent: par.id });
+          grow(a.p, dir, lenM, a.r * clamp(B.radiusRatio * 1.15, 0.2, 0.85) * (conifer ? 0.75 : 0.8), L, { envelope: !conifer, parent: par.id, attach: u });
         }
         az += B.arrangement === 'opposite' ? Math.PI / 2 : 2.399963;
       }
@@ -388,7 +405,7 @@
       for (let i = 0; i < stubN; i++) {
         const y = rng.range(0.08, Math.max(0.1, cb)), a = at(tpts, trad, y / trunkTop), az = rng.range(0, TAU), incl = rng.range(70, 110) * DEG;
         const lenM = rng.range(0.15, 0.9) * unitM * (0.6 + 0.6 * cb);
-        grow(a.p, dirFrom(az, incl), lenM, a.r * 0.18, 1, { dead: true, tag: 'stub', parent: 0 });
+        grow(a.p, dirFrom(az, incl), lenM, a.r * 0.18, 1, { dead: true, tag: 'stub', parent: 0, attach: y / trunkTop });
       }
       // ---- live primaries: whorls (or alternating singles) from the crown base to the top
       const spacing = Math.max(0.08, B.internode) * unitM;
@@ -411,13 +428,13 @@
           const length = Math.max(0.01, reach / Math.max(0.42, Math.sin(incl)));
           const a = at(tpts, trad, y / trunkTop);
           const rb = Math.max(0.0035 * unitM, Math.min(a.r * 0.7, a.r * B.radiusRatio * Math.sqrt(length / 0.12)));
-          grow(a.p, dirFrom(az, incl), length * (dead ? 0.45 : 1), rb, 1, { dead, tag: dead ? 'deadlimb' : 'primary', parent: 0 });
+          grow(a.p, dirFrom(az, incl), length * (dead ? 0.45 : 1), rb, 1, { dead, tag: dead ? 'deadlimb' : 'primary', parent: 0, attach: y / trunkTop });
         }
         if (!alt && B.interwhorl) for (let q = 0; q < B.interwhorl; q++) {
           const yy = y + spacing * rng.range(0.3, 0.7); if (yy >= topLimit) break;
           const cc = (yy - cb) / Math.max(1e-3, 1 - cb), az = rng.range(0, TAU), incl = lerp(B.inclBase, B.inclTop, Math.pow(cc, 0.8)) * DEG;
           const length = envelopeR(yy) * 0.55 / Math.max(0.42, Math.sin(incl)), a = at(tpts, trad, yy / trunkTop);
-          if (length * H > 0.08) grow(a.p, dirFrom(az, incl), length, a.r * B.radiusRatio * 0.6, 1, { tag: 'interwhorl', parent: 0 });
+          if (length * H > 0.08) grow(a.p, dirFrom(az, incl), length, a.r * B.radiusRatio * 0.6, 1, { tag: 'interwhorl', parent: 0, attach: yy / trunkTop });
         }
         whorl++; azBase += rng.range(0.4, 1.2);
         y += spacing * (1 + 0.25 * P.trunk.irregularity * rng.normal()) * (1 - 0.35 * c);
@@ -430,7 +447,7 @@
       for (let i = 0; i < lowN; i++) {
         const y = rng.range(cb, forkY), a = at(tpts, trad, y / trunkTop), az = rng.range(0, TAU);
         const ang = rng.range(45, 70) * DEG, reach = envelopeR(y) * rng.range(0.7, 1.05);
-        grow(a.p, dirFrom(az, ang), reach / Math.max(0.5, Math.sin(ang)), a.r * B.radiusRatio * 0.7, 1, { envelope: true, tag: 'lateral', parent: 0 });
+        grow(a.p, dirFrom(az, ang), reach / Math.max(0.5, Math.sin(ang)), a.r * B.radiusRatio * 0.7, 1, { envelope: true, tag: 'lateral', parent: 0, attach: y / trunkTop });
       }
       const k = rng.int(B.stems[0], B.stems[1]), top = tpts[nT], rFork = trad[nT];
       let az = rng.range(0, TAU);
@@ -444,8 +461,185 @@
       }
     }
     const crownCentre = conifer ? [0, cb + (1 - cb) * 0.4, 0] : [0, cb + (1 - cb) * 0.52, 0];
-    return { P, branches, crownCentre, envelopeR, halfW, cb, brokenAt };
+    const sk = { P, branches, crownCentre, envelopeR, halfW, cb, brokenAt };
+    if (P.wood.physics) {
+      const flareF = (t) => 1 + P.trunk.flare * Math.exp(-t * H / 0.55);
+      pipeModel(sk, { trunkT: tpts.map((_, i) => (i / nT) * trunkTop), flareF, rBH, tBH: tBH / trunkTop, minR: 0.0035 * unitM });
+      bendUnderLoad(sk);
+    }
+    return sk;
   }
+
+  /* ================================================================ WOOD: THICKNESS AND LOAD
+   * Two passes over the grown skeleton, after the branching and before any meshing.
+   *
+   * PIPE MODEL (Shinozaki et al. 1964). A stem is a bundle of pipes, one per unit of foliage it supplies, so the
+   * cross-section at any point follows the foliage carried beyond it: r ∝ A^(1/e). e = 2 is Leonardo's rule
+   * (area kept through every fork); `wood.evenness` raises it toward Murray's e = 3, which thins the trunk and limbs
+   * relative to the twigs. The trunk's radius at breast height is the allometric DBH, which fixes the constant, so
+   * the DBH a forester reads is unchanged and the rest of the tree is thickened where its leaves actually are. The
+   * trunk keeps part of its taper (heartwood that no longer carries water still takes up space) and its root flare.
+   *
+   * BEND UNDER LOAD. Each segment is a cantilever carrying the wood and foliage beyond it (its children included),
+   * bent by M·ds / (E·I) with I = π r⁴ / 4 (the exponent is `wood.stiffExp`). Thin, long, leafy shoots sag; thick
+   * limbs barely move. The load is applied in steps, each measured on the shape the previous step left, so a branch
+   * that has sagged carries its load on a longer arm. The trunk does not bend (its lean and sweep are its own).
+   * Both passes are deterministic and draw no random numbers. */
+  const WOOD_GROWN_DROOP = 0.35;
+  const WOOD_DEFAULTS = {
+    conifer: { physics: true, evenness: 0.25, stiffness: 1, leafLoad: 1, stiffExp: 4.5 },
+    broadleaf: { physics: true, evenness: 0.35, stiffness: 1, leafLoad: 1, stiffExp: 5.5 },
+  };
+  // E / (ρ g) of green wood in metres (~10 GPa over ~900 kg/m³ × g is ~1e6 m), lowered for the creep of a branch
+  // held under load for years and for young wood, which is far more flexible than the trunk's. Calibrated per
+  // architecture against the sag of real limbs: a broadleaf skeleton carries its foliage on many more, shorter
+  // shoots per limb than a conifer's, so its load per limb is higher for the same foliage density.
+  const WOOD_E = { conifer: 6e4, broadleaf: 2.4e5 };
+  const WOOD_RREF = 0.03; // m: the radius at which `wood.stiffExp` leaves the stiffness unchanged
+  const WOOD_THIN_SOFT = 6;
+  // How much higher the near level's "too thin to mesh" radius is with the wood model on (see meshTree).
+  const WOOD_TWIG_CUT = { conifer: 1.45, broadleaf: 1.5 };
+  // Foliage carried per metre of shoot, in cubic metres of wood it weighs as much as.
+  const LEAF_LOAD = 9e-5;
+
+  // Foliage a branch carries per metre (the same shoots collectCards dresses) and where along it the foliage starts.
+  function foliageOf(br, P) {
+    if (br.dead || br.level === 0) return { dens: 0, start: 1 };
+    if (P.type === 'conifer') return br.level === 1 ? { dens: br.terminal ? 1 : 0.6, start: P.foliage.start } : { dens: 1, start: 0 };
+    return br.terminal ? { dens: 1, start: Math.max(P.foliage.start, 0.3) } : { dens: 0.12, start: 0 };
+  }
+  // Cumulative arc length (unit space) at each point of a branch.
+  function arcLengths(pts) { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + V.len(V.sub(pts[i], pts[i - 1]))); return s; }
+  // Children of each branch, keyed by parent id, with the fractional point index each leaves its parent at.
+  function childIndex(branches) {
+    const byId = new Map(branches.map((b) => [b.id, b])), kids = new Map();
+    for (const b of branches) {
+      if (b.parent == null || !byId.has(b.parent)) continue;
+      const par = byId.get(b.parent), f = clamp(b.attach ?? 1, 0, 1) * (par.pts.length - 1);
+      if (!kids.has(par.id)) kids.set(par.id, []);
+      kids.get(par.id).push({ b, f });
+    }
+    return { byId, kids };
+  }
+
+  function pipeModel(sk, T) {
+    const P = sk.P, W = P.wood, H = P.heightM, e = 2 + clamp(W.evenness, 0, 1.5), { kids } = childIndex(sk.branches);
+    // Foliage carried beyond each point, in metres of foliated shoot: the branch's own beyond the point plus every
+    // child that leaves it further out. Children come after their parents in the list, so walk it backwards.
+    const area = new Map();
+    for (let bi = sk.branches.length - 1; bi >= 0; bi--) {
+      const br = sk.branches[bi], n = br.pts.length, s = arcLengths(br.pts), L = s[n - 1], fo = foliageOf(br, P), A = new Array(n).fill(0);
+      const s0 = fo.start * L;
+      for (let i = 0; i < n; i++) A[i] = fo.dens * Math.max(0, L - Math.max(s[i], s0)) * H;
+      for (const k of kids.get(br.id) || []) { const a = area.get(k.b.id)[0]; for (let i = 0; i <= Math.min(n - 1, Math.floor(k.f + 1e-6)); i++) A[i] += a; }
+      area.set(br.id, A);
+    }
+    const trunk = sk.branches[0], At = area.get(trunk.id), nT = trunk.pts.length;
+    const fb = clamp(T.tBH, 0, 1) * (nT - 1), ib = Math.min(nT - 2, Math.floor(fb)), Abh = lerp(At[ib], At[ib + 1], fb - ib);
+    if (!(Abh > 0)) return;
+    const c = T.rBH / Math.pow(Abh, 1 / e), pipeR = (A) => c * Math.pow(Math.max(0, A), 1 / e);
+    // Trunk: the pipe radius blended with the old taper (heartwood: old wood that no longer carries water still takes
+    // up space), so the bole below the crown still tapers; the root flare is kept as it was.
+    for (let i = 0; i < nT; i++) {
+      const fl = T.flareF(T.trunkT[i]), taper = trunk.radii[i] / fl, pipe = Math.max(T.minR, pipeR(At[i]));
+      trunk.radii[i] = Math.max(T.minR, Math.pow(taper, 0.4) * Math.pow(pipe, 0.6)) * fl;
+      if (i) trunk.radii[i] = Math.min(trunk.radii[i], trunk.radii[i - 1]);
+    }
+    // Branches, parents first, each sized against the stem it actually leaves: r = r_parent·(A / A_parent)^(1/e), so
+    // the area is kept at every junction whatever shape the parent has, and along the branch r follows its own A.
+    // Never thicker than 92% of the parent (a fork, not a graft).
+    const { byId } = childIndex(sk.branches);
+    const at = (arr, f) => { const i = Math.min(arr.length - 2, Math.floor(f)); return lerp(arr[i], arr[i + 1], f - i); };
+    for (const br of sk.branches) {
+      if (br.level === 0) continue;
+      const par = byId.get(br.parent), A = area.get(br.id);
+      if (br.dead || !par) { for (let i = 1; i < br.radii.length; i++) br.radii[i] = Math.min(br.radii[i], br.radii[i - 1]); continue; } // dead wood keeps its girth
+      const f = clamp(br.attach ?? 1, 0, 1) * (par.pts.length - 1), Ap = area.get(par.id)[Math.min(par.pts.length - 1, Math.floor(f + 1e-6))];
+      const rp = at(par.radii, f), r0 = Math.min(0.92 * rp, Ap > 0 ? rp * Math.pow(Math.max(0, A[0]) / Ap, 1 / e) : T.minR);
+      for (let i = 0; i < br.radii.length; i++) {
+        const r = A[0] > 0 ? r0 * Math.pow(Math.max(0, A[i]) / A[0], 1 / e) : T.minR;
+        br.radii[i] = Math.min(Math.max(T.minR, r), i ? br.radii[i - 1] : r0);
+      }
+    }
+  }
+
+  // 3×3 rotation matrices, row-major in a flat array.
+  const M3 = {
+    I: () => [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    axis: (k, a) => {
+      const c = Math.cos(a), s = Math.sin(a), t = 1 - c, [x, y, z] = k;
+      return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+    },
+    mul: (a, b) => { const o = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]; return o; },
+    app: (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]],
+  };
+
+  function bendUnderLoad(sk, steps = 4) {
+    const P = sk.P, W = P.wood, H = P.heightM, list = sk.branches, nb = list.length;
+    const E = (WOOD_E[P.type] || WOOD_E.conifer) * Math.max(1e-3, W.stiffness), kExp = W.stiffExp || 4, leaf = LEAF_LOAD * Math.max(0, W.leafLoad);
+    // I = π r⁴ / 4, times (r / r_ref)^(k − 4): thicker wood stiffer still, thinner wood softer, but a twig no more than
+    // WOOD_THIN_SOFT times softer than the beam law alone (or the finest shoots would hang straight down).
+    const I0 = Math.PI / 4 * Math.pow(WOOD_RREF, 4), I = (rM) => { const q = Math.max(1e-4, rM) / WOOD_RREF; return I0 * Math.pow(q, 4) * Math.max(1 / WOOD_THIN_SOFT, Math.pow(q, kExp - 4)); };
+    const maxSeg = 0.45 / steps; // radians a single joint may turn in one step
+    // Indices instead of ids, children with the fractional point index they leave their parent at.
+    const idx = new Map(list.map((b, i) => [b.id, i])), par = new Int32Array(nb).fill(-1), attachF = new Float64Array(nb), kids = list.map(() => []);
+    for (let i = 0; i < nb; i++) {
+      const b = list[i], pi = b.parent == null ? -1 : (idx.get(b.parent) ?? -1); if (pi < 0) continue;
+      par[i] = pi; attachF[i] = clamp(b.attach ?? 1, 0, 1) * (list[pi].pts.length - 1); kids[pi].push(i);
+    }
+    const fol = list.map((b) => foliageOf(b, P));
+    // Per branch: load beyond each point (mass m and the x, z of its first moment; y is not needed for a vertical
+    // load), the shape before the step, and the rotation each segment ended the step with.
+    const lm = list.map((b) => new Float64Array(b.pts.length)), lx = list.map((b) => new Float64Array(b.pts.length)), lz = list.map((b) => new Float64Array(b.pts.length));
+    const old = list.map((b) => new Float64Array(b.pts.length * 3)), rot = list.map((b) => new Float64Array(b.pts.length * 9));
+    const Rm = new Float64Array(9), Rt = new Float64Array(9), Q = new Float64Array(9);
+    const mulInto = (o, a, b) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]; };
+    for (let step = 0; step < steps; step++) {
+      // Load beyond each point, from the current shape, children first (they follow their parents in the list).
+      for (let bi = nb - 1; bi >= 0; bi--) {
+        const br = list[bi], pts = br.pts, n = pts.length, fo = fol[bi], m = lm[bi], Sx = lx[bi], Sz = lz[bi];
+        let L = 0; for (let i = 1; i < n; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+        const s0 = fo.start * L; let s = L;
+        m[n - 1] = 0; Sx[n - 1] = 0; Sz[n - 1] = 0;
+        for (let i = n - 2; i >= 0; i--) {
+          const a = pts[i], b = pts[i + 1], seg = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), sa = s - seg;
+          const rM = (br.radii[i] + br.radii[i + 1]) / 2 * H, leafy = Math.max(0, s - Math.max(sa, s0)) * H;
+          const dm = Math.PI * rM * rM * seg * H + leaf * fo.dens * leafy;
+          m[i] = m[i + 1] + dm; Sx[i] = Sx[i + 1] + dm * (a[0] + b[0]) * 0.5 * H; Sz[i] = Sz[i + 1] + dm * (a[2] + b[2]) * 0.5 * H;
+          s = sa;
+        }
+        for (const ci of kids[bi]) { const top = Math.min(n - 1, Math.floor(attachF[ci] + 1e-6)), cm = lm[ci][0], cx = lx[ci][0], cz = lz[ci][0]; for (let i = 0; i <= top; i++) { m[i] += cm; Sx[i] += cx; Sz[i] += cz; } }
+        const o = old[bi]; for (let i = 0; i < n; i++) { o[i * 3] = pts[i][0]; o[i * 3 + 1] = pts[i][1]; o[i * 3 + 2] = pts[i][2]; }
+      }
+      // Parents first: each joint turns by the bending moment about it (gravity −y, less any twist about the stem),
+      // and everything beyond it, children included, turns with it.
+      for (let bi = 0; bi < nb; bi++) {
+        const br = list[bi], pts = br.pts, n = pts.length, o = old[bi], R = rot[bi];
+        if (br.level === 0 || par[bi] < 0) { for (let i = 0; i < n; i++) R.set([1, 0, 0, 0, 1, 0, 0, 0, 1], i * 9); continue; }
+        const pi = par[bi], f = attachF[bi], j = Math.min(list[pi].pts.length - 2, Math.floor(f)), po = old[pi], pR = rot[pi].subarray(j * 9, j * 9 + 9), pp = list[pi].pts[j];
+        for (let k = 0; k < 9; k++) Rm[k] = pR[k];
+        const d0 = [o[0] - po[j * 3], o[1] - po[j * 3 + 1], o[2] - po[j * 3 + 2]];
+        pts[0] = [pp[0] + Rm[0] * d0[0] + Rm[1] * d0[1] + Rm[2] * d0[2], pp[1] + Rm[3] * d0[0] + Rm[4] * d0[1] + Rm[5] * d0[2], pp[2] + Rm[6] * d0[0] + Rm[7] * d0[1] + Rm[8] * d0[2]];
+        const m = lm[bi], Sx = lx[bi], Sz = lz[bi];
+        for (let i = 0; i < n - 1; i++) {
+          const dx = o[i * 3 + 3] - o[i * 3], dy = o[i * 3 + 4] - o[i * 3 + 1], dz = o[i * 3 + 5] - o[i * 3 + 2], seg = Math.hypot(dx, dy, dz) || 1e-9;
+          const tx = dx / seg, ty = dy / seg, tz = dz / seg;
+          const ax = Sx[i] - o[i * 3] * H * m[i], az = Sz[i] - o[i * 3 + 2] * H * m[i];
+          let qx = az, qy = 0, qz = -ax; // arm × (0, −1, 0)
+          const tw = qx * tx + qz * tz; qx -= tx * tw; qy -= ty * tw; qz -= tz * tw;
+          const tl = Math.hypot(qx, qy, qz), ang = tl > 1e-12 ? Math.min(maxSeg, tl * seg * H / (E * I(br.radii[i] * H)) / steps) : 0;
+          if (ang > 1e-7) { const A = M3.axis([qx / tl, qy / tl, qz / tl], ang); for (let k = 0; k < 9; k++) Q[k] = A[k]; mulInto(Rt, Rm, Q); Rm.set(Rt); }
+          R.set(Rm, i * 9);
+          const a = pts[i];
+          pts[i + 1] = [a[0] + Rm[0] * dx + Rm[1] * dy + Rm[2] * dz, a[1] + Rm[3] * dx + Rm[4] * dy + Rm[5] * dz, a[2] + Rm[6] * dx + Rm[7] * dy + Rm[8] * dz];
+        }
+        R.set(Rm, (n - 1) * 9);
+      }
+    }
+    // A branch bent down to the ground lies along it.
+    for (const br of list) if (br.level > 0) for (const p of br.pts) if (p[1] < 0.006) p[1] = 0.006;
+  }
+
 
   /* ================================================================ FOLIAGE
    * Foliage is drawn the way the eye reads a crown, not leaf by leaf: alpha-cut CARDS textured from the
@@ -594,6 +788,7 @@
     const P = sk.P, H = P.heightM, M = new MeshBuilder(lod === 0 ? 1 << 15 : 1 << 12), conifer = P.type === 'conifer';
     const detail = clamp(quality, 0.2, 3);
     const maxLevel = lod === 0 ? 9 : lod === 1 ? (conifer ? 1 : 2) : (conifer ? 0 : 1);
+    const twigCut = P.wood.physics ? (conifer ? WOOD_TWIG_CUT.conifer : WOOD_TWIG_CUT.broadleaf) : 1;
     const barkAO = (p) => clamp(0.55 + 0.45 * Math.min(1, p[1] * 3) * (conifer && p[1] > sk.cb ? 0.8 : 1), 0.4, 1);
     for (const br of sk.branches) {
       if (br.level > maxLevel) continue;
@@ -605,7 +800,8 @@
       if (lod === 0 && br.level === 1 && conifer) [pts, rad] = thin(pts, rad, 4);
       if (lod === 0 && br.level === 1 && !conifer) [pts, rad] = thin(pts, rad, 6);
       // Fine twigs are carried by the foliage texture: conifer secondaries thinner than ~1 cm, broadleaf twigs under ~6 mm.
-      if (lod === 0 && br.level >= 2 && rad[0] * H < (conifer ? 0.012 : br.level >= 3 ? 0.009 : 0.004)) continue;
+      // Pipe-model twigs are thicker where they carry foliage, so the cut is raised to spend about the same triangles.
+      if (lod === 0 && br.level >= 2 && rad[0] * H < (conifer ? 0.012 : br.level >= 3 ? 0.009 : 0.004) * twigCut) continue;
       const part = br.dead ? PART.DEAD : PART.BARK;
       const sides = Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
       tube(M, pts, rad, sides, part, barkAO, { cap: br.level === 0 && br.broken, capPart: PART.DEAD });

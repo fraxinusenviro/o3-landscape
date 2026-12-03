@@ -1,7 +1,8 @@
-/* node --test test/  — foliage: pine shoot-tip tufts, the shade the foliage casts on itself, and the new pines. */
+/* node --test test/*.test.js  — foliage: pine shoot-tip tufts, spruce and fir shoots, the shade the foliage casts on itself, the new pines. */
 const test = require('node:test'), assert = require('node:assert');
 const T = require('../veg/trees.js'), A = require('../veg/atlas.js'), E = require('../veg/ecology.js'), C = require('../veg/core.js');
-const PINES = ['rpine', 'wpine', 'jpine'];
+const PINES = ['rpine', 'wpine', 'jpine'], SHOOTED = ['rspruce', 'wspruce', 'bspruce', 'bfir'];
+const G = require('../veg/glb.js');
 const sk = (sp, o = {}) => { const s = T.growTree(T.resolveTreeParams(sp, Object.assign({ seed: 11, stage: 'mature' }, o))); T.meshTree(s, 0); return s; };
 
 test('the three pines are species with their own tuft pictures in the atlas', () => {
@@ -79,4 +80,52 @@ test('the pine forest community and the barrens use the new pines, and every spe
   const s = (sp, env) => E.suitability(sp, env).value;
   assert.ok(s('jpine', dry) > 0.8 && s('rpine', dry) > 0.8 && s('wpine', dry) > 0.8);
   assert.ok(s('jpine', moist) < s('rpine', moist) && s('rpine', moist) < s('wpine', moist), 'on moister ground: white pine > red pine > jack pine');
+});
+
+test('spruces and fir have their own shoot and branchlet pictures in the atlas', () => {
+  for (const sp of SHOOTED) {
+    const p = T.TREE_PRESETS[sp];
+    assert.ok(A.SHOOTS[p.render.atlas] && A.SHOOT_SPRAYS[p.render.atlas], `${sp} draws shoots`);
+    const regs = A.regionsFor(p.render.atlas), spec = A.SHOOT_SPRAYS[p.render.atlas];
+    assert.equal(regs.length, 2, `${sp}: a shoot and a branchlet`);
+    assert.ok(spec.lengthM[0] < spec.lengthM[1] && spec.needle[0] < spec.needle[1]);
+    // the picture's shape matches the card's (twice as long as it is wide), so the needles are not stretched
+    for (const k of [0, 1]) { const r = A.PX[p.render.atlas][k]; assert.equal((r[2] - r[0]) / (r[3] - r[1]), 2, `${sp} region ${k}`); }
+  }
+  assert.ok(A.SHOOT_SPRAYS.bfir.ranks > 0, 'a fir lays its needles in two ranks');
+});
+
+test('spruce and fir foliage follows the skeleton: every live secondary branch carries a picture set along it', () => {
+  for (const sp of SHOOTED) {
+    const s = sk(sp), H = s.P.heightM;
+    assert.ok(s.cards.length > 300 && s.cards.every((c) => c.shoot && c.vee > 0), `${sp}: ${s.cards.length} shoot cards`);
+    const sec = s.branches.filter((b) => !b.dead && b.level === 2 && b.length * H > 0.08);
+    let carried = 0;
+    for (const b of sec) {
+      const base = b.pts[0], dir = C.V.norm(C.V.sub(b.pts[b.pts.length - 1], base));
+      if (s.cards.some((c) => C.V.len(C.V.sub(c.o, base)) * H < 0.05 && C.V.dot(c.y, dir) > 0.6)) carried++;
+    }
+    assert.ok(carried / sec.length > 0.97, `${sp}: ${carried} of ${sec.length} secondaries carry a picture from their base`);
+    // every limb's leading end is clothed
+    const limbs = s.branches.filter((b) => !b.dead && b.level === 1 && b.length * H > 0.2);
+    const clothed = limbs.filter((b) => { const tip = b.pts[b.pts.length - 1]; return s.cards.some((c) => C.V.len(C.V.sub(C.V.add(c.o, C.V.mul(c.y, c.size)), tip)) * H < Math.max(0.25, c.size * H * 0.6)); }).length;
+    assert.ok(clothed / limbs.length > 0.95, `${sp}: ${clothed} of ${limbs.length} limb ends clothed`);
+  }
+});
+
+test('spruce and fir: two cards in a V up close, one beyond; triangles within budget; the mesh is valid', () => {
+  for (const sp of SHOOTED) for (const stage of ['juvenile', 'mature']) {
+    const t = T.generateTree(sp, { seed: 3, stage });
+    assert.ok(t.triangles[0] < 30000, `${sp} ${stage}: ${t.triangles[0]} triangles up close`);
+    assert.ok(t.triangles[1] < t.triangles[0] * 0.6 && t.triangles[2] < t.triangles[1] * 0.6, `${sp} ${stage}: ${t.triangles}`);
+    for (const a of t.lods) assert.deepEqual(C.validateMesh(a), [], `${sp} ${stage}`);
+  }
+});
+
+test('a GLB export keeps the foliage cards, whatever age fraction their part carries', () => {
+  for (const sp of ['rspruce', 'rpine']) {
+    const out = G.exportPlant(T.generateTree(sp, { seed: 3 }), T.treeMaterial(sp), {});
+    const glb = G.readGLB(out.glb || out);
+    assert.ok(glb.json.materials.some((m) => m.name === 'Foliage cards'), sp);
+  }
 });

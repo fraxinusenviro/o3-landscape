@@ -39,10 +39,10 @@
       trunk: { dbh: 0.36, taper: 0.85, flare: 0.28, curvature: 0.12, lean: 1, irregularity: 0.15 },
       crown: { shape: 'conical', base: 0.35, width: 0.32, asymmetry: 0.12 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.42, interwhorl: 1, inclBase: 104, inclTop: 58, droop: 0.38, upturn: 0.55, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 2.8, 3.4], childAngle: [0, 58, 52], lengthRatio: [0, 0.36, 0.42], radiusRatio: 0.32, mortality: 0.25, lenVar: 0.22, gnarl: 0.06, stubs: 1 },
-      foliage: { kind: 'brush', needle: 0.016, spray: 0.11, density: 1, start: 0.2, spacing: 0.13 },
+      foliage: { kind: 'brush', needle: 0.016, spray: 0.11, density: 1, start: 0.2, spacing: 0.13, axial: 2.2 },
       colors: { summer: [[0.13, 0.24, 0.11], [0.27, 0.39, 0.17]], autumn: [[0.13, 0.23, 0.11], [0.25, 0.35, 0.16]], spring: [[0.14, 0.26, 0.11], [0.42, 0.56, 0.20]] },
       bark: { layer: 0, tint: [0.95, 0.86, 0.80], color: [0.30, 0.21, 0.16] },
-      render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'spruce' },
+      render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'rspruce' },
       wood: { stiffness: 1.75 },
     },
     bfir: {
@@ -51,10 +51,10 @@
       trunk: { dbh: 0.28, taper: 0.95, flare: 0.18, curvature: 0.06, lean: 0.6, irregularity: 0.08 },
       crown: { shape: 'pyramidal', base: 0.22, width: 0.27, asymmetry: 0.06 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.36, interwhorl: 0, inclBase: 94, inclTop: 64, droop: 0.12, upturn: 0.22, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 3.6, 3.0], childAngle: [0, 62, 55], lengthRatio: [0, 0.34, 0.38], radiusRatio: 0.3, mortality: 0.15, lenVar: 0.12, gnarl: 0.03, stubs: 0.6 },
-      foliage: { kind: 'flat', needle: 0.024, spray: 0.13, density: 1.1, start: 0.15, spacing: 0.12 },
+      foliage: { kind: 'flat', needle: 0.024, spray: 0.13, density: 1.1, start: 0.15, spacing: 0.12, axial: 8, cardScale: 1.35 },
       colors: { summer: [[0.08, 0.19, 0.11], [0.18, 0.31, 0.17]], autumn: [[0.08, 0.18, 0.11], [0.17, 0.29, 0.16]], spring: [[0.09, 0.21, 0.12], [0.34, 0.50, 0.24]] },
       bark: { layer: 4, tint: [0.72, 0.74, 0.72], color: [0.42, 0.42, 0.40] },
-      render: { wind: [0.006, 0.02, 2.4], trans: 0.2, atlas: 'flat' },
+      render: { wind: [0.006, 0.02, 2.4], trans: 0.2, atlas: 'bfir' },
       wood: { stiffness: 1 },
     },
     wpine: {
@@ -115,10 +115,10 @@
       trunk: { dbh: 0.16, taper: 0.9, flare: 0.15, curvature: 0.18, lean: 2, irregularity: 0.2 },
       crown: { shape: 'spire', base: 0.12, width: 0.17, asymmetry: 0.15 },
       branching: { arrangement: 'whorl', perWhorl: [3, 5], internode: 0.24, interwhorl: 1, inclBase: 116, inclTop: 66, droop: 0.6, upturn: 0.35, pendulous: 0.2, apical: 1, levels: 3, childDensity: [0, 3.2, 3.0], childAngle: [0, 55, 50], lengthRatio: [0, 0.34, 0.36], radiusRatio: 0.3, mortality: 0.35, lenVar: 0.3, gnarl: 0.1, stubs: 1, skirt: 0.55, club: 0.35 },
-      foliage: { kind: 'brush', needle: 0.011, spray: 0.08, density: 1.1, start: 0.15, spacing: 0.11 },
+      foliage: { kind: 'brush', needle: 0.011, spray: 0.08, density: 1.1, start: 0.15, spacing: 0.11, axial: 7, cardScale: 1.3 },
       colors: { summer: [[0.09, 0.18, 0.14], [0.19, 0.29, 0.22]], autumn: [[0.09, 0.17, 0.14], [0.18, 0.27, 0.20]], spring: [[0.10, 0.20, 0.14], [0.30, 0.42, 0.26]] },
       bark: { layer: 0, tint: [0.72, 0.68, 0.68], color: [0.25, 0.21, 0.19] },
-      render: { wind: [0.008, 0.025, 2.4], trans: 0.2, atlas: 'spruce' },
+      render: { wind: [0.008, 0.025, 2.4], trans: 0.2, atlas: 'bspruce' },
       wood: { stiffness: 0.4 },
     },
     wspruce: {
@@ -127,10 +127,10 @@
       trunk: { dbh: 0.4, taper: 0.85, flare: 0.3, curvature: 0.1, lean: 1, irregularity: 0.12 },
       crown: { shape: 'conical', base: 0.16, width: 0.38, asymmetry: 0.1 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.45, interwhorl: 1, inclBase: 98, inclTop: 56, droop: 0.3, upturn: 0.5, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 2.9, 3.3], childAngle: [0, 58, 52], lengthRatio: [0, 0.36, 0.42], radiusRatio: 0.32, mortality: 0.2, lenVar: 0.2, gnarl: 0.05, stubs: 0.8 },
-      foliage: { kind: 'brush', needle: 0.018, spray: 0.12, density: 1, start: 0.2, spacing: 0.13 },
+      foliage: { kind: 'brush', needle: 0.018, spray: 0.12, density: 1, start: 0.2, spacing: 0.13, axial: 2.2 },
       colors: { summer: [[0.12, 0.22, 0.17], [0.28, 0.38, 0.30]], autumn: [[0.12, 0.21, 0.16], [0.27, 0.36, 0.28]], spring: [[0.13, 0.24, 0.17], [0.38, 0.52, 0.32]] },
       bark: { layer: 0, tint: [0.95, 0.92, 0.9], color: [0.40, 0.36, 0.32] },
-      render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'spruce' },
+      render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'wspruce' },
       wood: { stiffness: 2 },
     },
     tamarack: {
@@ -694,7 +694,7 @@
     return clamp(0.26 + 0.74 * Math.pow(clamp(rr / er, 0, 1.1), 0.8), 0.18, 1) * (0.62 + 0.38 * clamp((p[1] - sk.cb) / Math.max(0.05, 1 - sk.cb), 0, 1));
   }
   const atU = (br, u) => { const f = clamp(u, 0, 1) * (br.pts.length - 1), i = Math.min(br.pts.length - 2, Math.floor(f)), k = f - i; return { p: V.lerp(br.pts[i], br.pts[i + 1], k), t: V.norm(V.sub(br.pts[i + 1], br.pts[i])) }; };
-  const CARD_BUDGET = { conifer: 2400, broadleaf: 1900, tuft: 3400 };
+  const CARD_BUDGET = { conifer: 2400, broadleaf: 1900, tuft: 3400, shoot: 3600 };
   const TUFT_ASPECT = 512 / 682; // across / along of a painted pine tuft (veg/atlas.js)
   // A tree too small for full-size sprays carries smaller ones: card size follows the tree up to ~18 m.
   const sizeFor = (H) => 0.45 + 0.55 * clamp(H / 18, 0, 1);
@@ -705,6 +705,7 @@
     const rng = new Rand(hashSeed('cards', P.id, P.seed, P.stage, P.form || ''));
     const cards = [], dens = clamp(F.density, 0.1, 3);
     if (F.kind === 'fascicle' && VA.TUFTS[P.render.atlas]) return collectTufts(sk, rng, dens);
+    if (VA.SHOOTS[P.render.atlas]) return collectShoots(sk, rng, dens);
     if (conifer) {
       // Shoot sprays carried by the PRIMARY branches, the way a conifer crown reads: each primary bears a row of
       // sprays set round it at ~50° to its axis, then flattened toward the horizontal (the secondaries lie in flat
@@ -759,6 +760,18 @@
   }
 
 
+  // A point and tangent at arc length `d` metres back from a branch's tip (H: the tree's height, the skeleton being unit-high).
+  function fromTip(br, d, H) {
+    const pts = br.pts; let acc = 0;
+    for (let i = pts.length - 1; i > 0; i--) {
+      const seg = V.len(V.sub(pts[i], pts[i - 1])) * H;
+      if (acc + seg >= d) { const k = (d - acc) / seg; return { p: V.lerp(pts[i], pts[i - 1], k), t: V.norm(V.sub(pts[i], pts[i - 1])) }; }
+      acc += seg;
+    }
+    return { p: pts[0], t: V.norm(V.sub(pts[1], pts[0])) };
+  }
+  const turnUp = (d, k) => V.norm([d[0], d[1] + k, d[2]]);
+
   /* PINE TUFTS. A pine's foliage is a brush of needles round the last few years of every live shoot, with bare wood
    * behind it, so the crown reads as clumps at the branch ends with sky between them. Each tuft is a picture of one
    * shoot tip (veg/atlas.js PINE_TUFTS), its bare base set on the shoot and its brush running on past the shoot's end,
@@ -772,17 +785,7 @@
     const Lt = spec.lengthM * small, Lc = spec.cluster.lengthM * small, lift = F.lift ?? 0.3, life = F.life || 1;
     const live = sk.branches.filter((b) => !b.dead && b.level >= 1 && b.pts.length > 1);
     const Lref = [0, Math.max(0.5, ...live.filter((b) => b.level === 1).map((b) => b.length * H)), Math.max(0.3, ...live.filter((b) => b.level >= 2).map((b) => b.length * H))];
-    // A point and tangent at arc length `d` metres back from a branch's tip.
-    const back = (br, d) => {
-      const pts = br.pts; let acc = 0;
-      for (let i = pts.length - 1; i > 0; i--) {
-        const seg = V.len(V.sub(pts[i], pts[i - 1])) * H;
-        if (acc + seg >= d) { const k = (d - acc) / seg; return { p: V.lerp(pts[i], pts[i - 1], k), t: V.norm(V.sub(pts[i], pts[i - 1])) }; }
-        acc += seg;
-      }
-      return { p: pts[0], t: V.norm(V.sub(pts[1], pts[0])) };
-    };
-    const turnUp = (d, k) => V.norm([d[0], d[1] + k, d[2]]);
+    const back = (br, d) => fromTip(br, d, H);
     // pick 0.25 → the single tuft picture, 0.75 → the branch-end cluster (regionsFor gives the two in that order)
     const push = (o, y, L, cluster, lateral, vig) => cards.push({ o, y, size: L * unit, pick: cluster ? 0.75 : 0.25, keep: rng.next() * (lateral ? 1 : cluster ? 0.4 : 0.6), spray: true, tuft: true, roll: rng.range(0, Math.PI), shade: clamp(rng.next() * 0.3 + (1 - vig) * 0.45 + (lateral ? 0.1 : 0), 0, 1) });
     for (const br of live) {
@@ -817,6 +820,62 @@
     return cards;
   }
 
+  /* SPRUCE AND FIR SHOOTS. A spruce or fir holds its needles for years, so the foliage clothes every shoot, not just the tips:
+   * each secondary branch is drawn as its own painted branchlet (veg/atlas.js SHOOT_SPRAYS), set along it from its base to past
+   * its tip, so the foliage follows the skeleton — where a limb sags, its sprays sag with it, and gaps in the crown are where
+   * the branches are not. A long shoot takes several pictures end to end; a short one the single-shoot picture. Each limb's
+   * leading end has a picture of its own, and the stretch of limb between its secondaries carries short shoots angled out
+   * sideways, as a spruce's do. The leader ends in an upright shoot and a ring of young laterals. Every picture is two cards in a
+   * shallow V along its shoot (a fir's nearly flat), turned toward the horizontal with the tips a little up, and mirrored at random.
+   * Card set entries as collectCards, plus shoot: true, vee (the V's half-angle), flip (mirror the picture across the shoot). */
+  const SHOOT_REACH = [0.86, 0.93]; // how far along its picture the painted leading shoot runs (single shoot, branchlet)
+  function collectShoots(sk, rng, dens) {
+    const P = sk.P, F = P.foliage, H = P.heightM, unit = 1 / H, spec = VA.SHOOT_SPRAYS[P.render.atlas], B = P.branching;
+    const small = (0.6 + 0.4 * clamp(H / 8, 0, 1)) * (F.cardScale || 1);
+    const Lsh = spec.lengthM[0] * small, Lsp = spec.lengthM[1] * small, fir = !!spec.ranks;
+    const lift = F.lift ?? (0.08 + (B.upturn || 0) * 0.3 - (B.pendulous || 0) * 0.2), vee = (fir ? 22 : 28) * DEG, rollMax = fir ? 0.3 : 0.35;
+    const cards = [];
+    const push = (o, y, L, spray) => cards.push({ o, y, size: L * unit, pick: spray ? 0.75 : 0.25, keep: rng.next(), spray: true, shoot: true, vee, roll: rng.range(-rollMax, rollMax), flip: rng.next() < 0.5 });
+    // One picture covering the stretch of a shoot from `dFar` to `dNear` metres back from its tip, its painted shoot on the branch.
+    const cover = (br, dFar, dNear) => {
+      const span = dFar - dNear, spray = span > Lsp * 0.55, nominal = spray ? Lsp : Lsh, reach = SHOOT_REACH[spray ? 1 : 0];
+      const L = clamp(span / reach, nominal * 0.8, nominal * 1.45), b = fromTip(br, dFar, H), e = fromTip(br, dNear, H);
+      const d = V.sub(e.p, b.p), y = V.len(d) * H > 0.02 ? V.norm(d) : e.t;
+      push(b.p, turnUp(y, lift), L * rng.range(1.05, 1.2), spray); // a little longer than the stretch, so neighbours overlap
+    };
+    const live = sk.branches.filter((b) => !b.dead && b.level >= 1 && b.pts.length > 1);
+    for (const br of live) {
+      const lenM = br.length * H;
+      if (br.level >= 2) {
+        // A secondary: clothed from its base to its tip, in one or more pictures end to end.
+        const clothed = lenM * 0.97, n = Math.max(1, Math.round(clothed / (Lsp * SHOOT_REACH[1] * 1.05)));
+        for (let k = 0; k < n; k++) cover(br, clothed * (k + 1) / n, clothed * k / n);
+        continue;
+      }
+      // A limb: its leading end, then short shoots along the clothed part of it, set out to either side.
+      // (a short limb is one branchlet from base to tip; a long one has a branchlet at its end)
+      const whole = lenM < Lsp * 1.3, end = whole ? lenM * 0.95 : Math.min(lenM * 0.5, Lsp * SHOOT_REACH[1]), from = whole ? lenM * 0.3 : end * 0.6;
+      cover(br, end, 0);
+      const zone = lenM * (1 - Math.max(F.start || 0.2, 0.1)), m = Math.floor(Math.max(0, zone - from) * (F.axial ?? 1.6) * dens + rng.next());
+      for (let k = 0; k < m; k++) {
+        const d = from + (zone - from) * (k + rng.next()) / Math.max(1, m), a = fromTip(br, d, H);
+        let across = V.cross([0, 1, 0], a.t); across = V.len(across) < 1e-3 ? V.perp(a.t) : V.norm(across);
+        const side = k % 2 ? 1 : -1, radial = V.norm(V.rot(across, a.t, rng.range(-0.5, 0.5) * (fir ? 0.4 : 1))), ang = rng.range(40, 62) * DEG * (fir ? 1.2 : 1);
+        const y = V.norm(V.add(V.mul(a.t, Math.cos(ang)), V.mul(radial, side * Math.sin(ang))));
+        // the secondaries the skeleton leaves out: longer toward the limb's base, as its own are
+        const L = clamp(lenM * 0.36 * (0.55 + 0.45 * d / lenM), Lsh * 0.75, Lsp * 1.1) * rng.range(0.85, 1.1);
+        push(a.p, turnUp(y, lift), L, L > Lsp * 0.55); // (`end`, `zone`: the limb's lead picture and its clothed part)
+      }
+    }
+    // The leader: an upright shoot, and a ring of young laterals round it below.
+    const tr = sk.branches[0], top = tr.pts[tr.pts.length - 1];
+    if (sk.brokenAt >= 1) {
+      push(V.sub(top, [0, Lsh * SHOOT_REACH[0] * 0.85 * unit, 0]), dirFrom(rng.range(0, TAU), rng.range(0, 5) * DEG), Lsh * 1.1, false);
+      for (let i = 0; i < 5; i++) push(V.sub(top, [0, Lsh * (0.55 + 0.12 * i) * unit, 0]), dirFrom(i * TAU / 5 + rng.range(-0.4, 0.4), rng.range(45, 65) * DEG), Lsh * (0.8 + 0.06 * i), false);
+    }
+    return cards;
+  }
+
   /* One card (or a crossed pair) from the atlas. A pine tuft is round in section: three cards crossed about its shoot up
    * close, two at middle distance, one far off (turned to face out of the crown). Its normals are bent round the tuft's own
    * centre, so each clump has a lit side and a shaded side, and its card part carries how old and dull it is (part 3 + 0.45 ×
@@ -828,20 +887,21 @@
     if (c.roll && !(c.tuft && quads === 1)) X = V.norm(V.rot(X, Y, c.roll));
     const L = c.size * sizeMul, tuft = !!c.tuft;
     const W = L * (tuft ? TUFT_ASPECT : c.spray ? 0.5 * (c.wide || 1) : 1) * widthMul;
-    const nq = tuft ? (quads || 3) : (crossed ? 2 : 1), part = PART.CARD + 0.45 * clamp(c.shade || 0, 0, 1);
+    const vee = c.vee != null, nq = tuft ? (quads || 3) : vee ? (quads || 2) : (crossed ? 2 : 1), part = PART.CARD + 0.45 * clamp(c.shade || 0, 0, 1);
+    const v0 = c.flip ? reg.v1 : reg.v0, v1 = c.flip ? reg.v0 : reg.v1;
     const centre = V.add(c.o, V.mul(Y, L * 0.45));
     for (let k = 0; k < nq; k++) {
-      let Xr = tuft ? V.norm(V.rot(X, Y, k * Math.PI / nq)) : k ? V.norm(V.cross(Y, X)) : X;
-      if (!k && c.spray && !tuft) Xr = V.norm(V.add(Xr, [0, -0.22, 0])); // a shallow roof-like droop
-      const w = !tuft && k ? W * (c.spray ? 0.62 : 1) : W, cardN = V.norm(V.cross(Xr, Y)), up = cardN[1] < 0 ? V.mul(cardN, -1) : cardN;
+      let Xr = tuft ? V.norm(V.rot(X, Y, k * Math.PI / nq)) : vee ? (nq === 1 ? X : V.norm(V.rot(X, Y, k ? c.vee : -c.vee))) : k ? V.norm(V.cross(Y, X)) : X;
+      if (!k && c.spray && !tuft && !vee) Xr = V.norm(V.add(Xr, [0, -0.22, 0])); // a shallow roof-like droop
+      const w = !tuft && !vee && k ? W * (c.spray ? 0.62 : 1) : W, cardN = V.norm(V.cross(Xr, Y)), up = cardN[1] < 0 ? V.mul(cardN, -1) : cardN;
       const corner = (sx, sy) => {
         const p = V.add(c.o, V.add(V.mul(Xr, sx * w * 0.5), V.mul(Y, sy * L))), across = (sx + 1) / 2;
-        const u = c.spray ? lerp(reg.u0, reg.u1, sy) : lerp(reg.u0, reg.u1, across), v = c.spray ? lerp(reg.v0, reg.v1, across) : lerp(reg.v1, reg.v0, sy);
+        const u = c.spray ? lerp(reg.u0, reg.u1, sy) : lerp(reg.u0, reg.u1, across), v = c.spray ? lerp(v0, v1, across) : lerp(v1, v0, sy);
         let n = foliageNormal(sk, p, up);
         if (tuft) n = V.norm(V.add(V.add(V.mul(n, 0.5), V.mul(V.norm(V.sub(p, centre)), 0.62)), [0, 0.18, 0]));
         // shade from the foliage (per vertex), a tuft a little darker at its base inside the brush than at its tip
         const ao = sk.shade ? clamp(0.8 * sk.shade(p) + 0.2 * foliageAO(sk, p), 0.12, 1) : foliageAO(sk, p);
-        return { p, n, u, v, part, ao: tuft ? ao * (0.84 + 0.22 * sy) : ao };
+        return { p, n, u, v, part, ao: tuft ? ao * (0.84 + 0.22 * sy) : c.shoot ? ao * (0.86 + 0.18 * sy) : ao };
       };
       M.quad(corner(-1, 0), corner(1, 0), corner(1, 1), corner(-1, 1));
     }
@@ -994,20 +1054,20 @@
       const sides = Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
       tube(M, pts, rad, sides, part, barkAO, { cap: br.level === 0 && br.broken, capPart: PART.DEAD });
     }
-    const regions = VA.regionsFor(P.render.atlas), tufts = cards.length > 0 && !!cards[0].tuft;
+    const regions = VA.regionsFor(P.render.atlas), tufts = cards.length > 0 && !!cards[0].tuft, shoots = cards.length > 0 && !!cards[0].shoot;
     const rng = new Rand(hashSeed('crown', P.id, P.seed, P.stage, lod));
     // The near level keeps every card up to the budget; beyond it cards are dropped evenly (by their `keep` draw)
     // and the survivors grown to cover the same crown.
-    const budget = (tufts ? CARD_BUDGET.tuft : conifer ? CARD_BUDGET.conifer : CARD_BUDGET.broadleaf) * detail;
-    const frac = [Math.min(1, budget / Math.max(1, cards.length)), conifer ? 0.5 : 0.45, conifer ? 0.2 : 0.17][lod];
+    const budget = (tufts ? CARD_BUDGET.tuft : shoots ? CARD_BUDGET.shoot : conifer ? CARD_BUDGET.conifer : CARD_BUDGET.broadleaf) * detail;
+    const frac = [Math.min(1, budget / Math.max(1, cards.length)), shoots ? 0.62 : conifer ? 0.5 : 0.45, shoots ? 0.25 : conifer ? 0.2 : 0.17][lod];
     const grow = [1, 1.3, 1.75][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
     if (conifer) {
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
-      if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : 1), lod === 2);
-      else if (H > 4 && P.foliage.kind !== 'fascicle') coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays
+      if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : shoots ? (lod === 1 ? 0.55 : 0.8) : 1), lod === 2);
+      else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
     } else broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod], lod === 2 ? 1 : 1, lod === 2);
     const keepF = lod === 0 ? frac : frac * Math.min(1, budget / Math.max(1, cards.length));
-    for (const c of cards) if (c.keep < keepF) drawCard(M, sk, c, regions, grow, lod === 0, 1, tufts ? 3 - lod : undefined);
+    for (const c of cards) if (c.keep < keepF) drawCard(M, sk, c, regions, grow, lod === 0, 1, tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined);
     return M;
   }
 

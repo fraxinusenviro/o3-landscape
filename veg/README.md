@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048 × 3072 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (spruce and flat fir/hemlock sprays; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
+| `atlas.js` | The foliage atlas: one painted 2048 × 4096 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce and balsam fir shoots and branchlets; the tamarack and flat hemlock sprays; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -67,10 +67,21 @@ then meshed three times.
 - **Foliage: textured cards over a crown mass.** The crown is read the way the eye reads one: alpha-cut CARDS
   textured from the shared foliage atlas (`atlas.js`) carried on the real skeleton, over an inner crown MASS
   (part 2, the atlas projected onto it in the shader) that gives depth and carries the crown at a distance.
-  - Conifers: **shoot sprays** set round each primary branch at ~50° to it, then flattened toward the horizontal
-    with tips turned up — about a metre long on a mature spruce, overlapping along the branch, shorter on short
-    branches and small trees, and a leader tuft at the top. Spruces and tamarack use the bottle-brush spray, fir
-    and hemlock the flat two-ranked spray (fir held level, hemlock drooping). A dark inner cone shows through the sprays.
+  - Spruces and fir: **shoots on the skeleton.** A spruce or fir keeps its needles for years, so its foliage clothes
+    whole branchlets. Each species has two painted pictures (`SHOOT_SPRAYS`): one shoot with its last laterals, and a
+    whole branchlet (a secondary branch with side shoots and shorter ones off those, long and pointed in outline).
+    Both are projections of a real 3D shoot system: every side shoot has its own tilt out of the picture, every needle
+    a direction round its shoot, drawn back to front and shaded by how far it faces the viewer, the year's new growth
+    paler at each tip. Spruce needles stand all round the shoot (white spruce crowds them onto its upper side; black
+    spruce's are short and dense); a fir's lie in two flat ranks, with short ones lying forward along the top and
+    round buds in threes. Every live secondary branch carries a branchlet set along it from its base (several end to
+    end on a long one, the single shoot on a short one), so the foliage follows the skeleton and sags with it; each
+    limb's leading end has its own picture (a short limb is one branchlet from base to tip), and the limb between
+    its secondaries carries short shoots set out to either side (`foliage.axial` per metre). Each picture is two cards
+    in a shallow V along its shoot (a fir's flatter), mirrored at random; one card beyond the near level.
+  - Tamarack and hemlock: **shoot sprays** set round each primary branch at ~50° to it, then flattened toward the
+    horizontal with tips turned up, shorter on short branches and small trees, and a leader tuft at the top. Tamarack
+    uses the bottle-brush spray, hemlock the flat two-ranked spray, drooping. A dark inner cone shows through the sprays.
   - Pines: **shoot-tip tufts.** A pine holds its needles in brushes round the last few years of each shoot, with
     bare wood behind, so its crown reads as clumps at the branch ends with sky between them. Each species has two
     painted pictures (`PINE_TUFTS`): one shoot tip, and a branch end (the leading shoot and its last whorls of side
@@ -96,7 +107,7 @@ then meshed three times.
     centre, so each clump has a lit side and a shaded side.
   - Cards seen nearly edge-on fade out in the shader (a crossed card covers that view).
 - **Levels of detail from one card set.** The cards are collected once from the skeleton; near draws every card
-  crossed in pairs (up to the budget: 2,400 conifer sprays, 3,400 pine tufts, 1,900 broadleaf clusters × quality), mid every
+  crossed in pairs (up to the budget: 2,400 conifer sprays, 3,600 spruce and fir shoots, 3,400 pine tufts, 1,900 broadleaf clusters × quality), mid every
   second card, single and larger, over a fuller crown mass; far a sixth of them over the mass. Fine twigs are
   carried by the texture, so only branches thick enough to see are geometry.
 - **Season**: the painted foliage takes the species' and season's colour (luminance kept): red maple scarlet,
@@ -337,7 +348,7 @@ node test/drive-app.mjs out/     # the app in Chromium: demo scene, streaming, s
   triangles per tree.
 - **Species within a growth form share generators.** All conifers use one excurrent grower and all
   broadleaves one decurrent grower, with species rules (arrangement, crown profile, droop, fork, foliage
-  kind) and their own painted foliage (six spray and cluster paintings and six pine tuft paintings in the atlas).
+  kind) and their own painted foliage (in the atlas: a shoot and a branchlet for each spruce and the fir, a shoot tip and a branch end for each pine, the tamarack and hemlock sprays, and the broadleaf clusters).
 - **One terrain square.** The explorer loads a single square (250 m – 2 km), not streamed terrain tiles.
   The engine still places and streams by 32 m chunks around the camera, so it is ready for tiled terrain:
   chunk ids depend only on world position.

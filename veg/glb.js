@@ -121,7 +121,7 @@
   function addPrototype(b, plant, mat, lod, opts = {}, cache = new Map()) {
     const arr = plant.lods[Math.min(lod, plant.lods.length - 1)], H = plant.stats.heightM;
     const bark = primitive(arr, [PART.BARK], H, mat, false), dead = primitive(arr, [PART.DEAD], H, mat, false), fol = primitive(arr, GROUPS.foliage, H, mat, true);
-    const hasCards = (() => { for (let o = 8; o < arr.length; o += FLOATS) if (arr[o] === PART.CARD) return true; return false; })();
+    const hasCards = (() => { for (let o = 8; o < arr.length; o += FLOATS) if (Math.round(arr[o]) === PART.CARD) return true; return false; })(); // a card's part carries its age as a fraction
     const card = hasCards ? cardMaterial(b, mat, opts, cache) : null, cards = hasCards ? primitive(arr, GROUPS.cards, H, mat, false, card.rect) : null;
     const fmax = maxColour(fol.col, mat.leafA);
     if (fol.col) for (let i = 0; i < fol.col.length; i++) fol.col[i] = Math.min(1, fol.col[i] / fmax[i % 3]);

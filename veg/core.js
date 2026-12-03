@@ -192,7 +192,7 @@
     for (let o = 0; o < arr.length; o += FLOATS) {
       for (let k = 0; k < FLOATS; k++) if (!Number.isFinite(arr[o + k])) badNum++;
       const nl = Math.hypot(arr[o + 3], arr[o + 4], arr[o + 5]); if (Math.abs(nl - 1) > 0.02) badN++;
-      const p = arr[o + 8]; if (!(p >= 0 && p <= 5 && Number.isInteger(p))) badPart++;
+      const p = arr[o + 8], pr = Math.round(p); if (!(pr >= 0 && pr <= 5 && (p === pr || (pr === 3 && p > 3 && p < 3.5)))) badPart++; // a card (3) may carry its age as a fraction
     }
     for (let o = 0; o + 3 * FLOATS <= arr.length; o += 3 * FLOATS) {
       const a = [arr[o], arr[o + 1], arr[o + 2]], b = [arr[o + 10], arr[o + 11], arr[o + 12]], c = [arr[o + 20], arr[o + 21], arr[o + 22]];

@@ -5,10 +5,12 @@
  *
  *   BIOMES    the biome brush (paint.js) — the biome from a DROPDOWN, with the brush's size, hardness and shape, density,
  *             stand age and edges; undo, redo, fill and clear
+ *   GRASS     the same brush, painting a dense cover of grass (grass.js): the type, density, natural edges; how much of it
+ *             is shown, its height and detail; undo, redo, fill and clear (T)
  *   SCATTER   the same brush, dropping MODELS as it is dragged: the chosen model or a mix of its group, so many per 100 m²,
  *             thinner toward a soft edge; or drop a number round the middle of the view, or seed them over the whole site
  *   PLACE     click (or tap) the ground to place the chosen model
- *   UNDO · CLEAR act on what the tool in hand makes: paint for BIOMES, placed models for the other two.
+ *   UNDO · CLEAR act on what the tool in hand makes: paint for BIOMES, grass for GRASS, placed models for the other two.
  *
  * Under the tools, for SCATTER and PLACE, the MODEL PICKER: a group dropdown (stones, deadwood, ground plants, shrubs, trees,
  * scanned plants, the wacky library, your imported models) and that group's items as rendered thumbnails; choosing one shows
@@ -21,6 +23,7 @@
   const ICON = {
     brush: '<path d="M15 3l6 6-8.5 8.5-6-6z"/><path d="M6.5 11.5L3 15c-1 2 0 5 0 6 2 0 4 0 6-1l3.5-3.5"/>',
     place: '<path d="M12 21s-6-6.2-6-11a6 6 0 0112 0c0 4.8-6 11-6 11z"/><path d="M12 7v6M9 10h6"/>',
+    grass: '<path d="M4 21c.5-4 .2-8-1.5-12M8 21c0-5 1.5-9 5-12M12 21c0-6-.8-10-3-14M15.5 21c.3-4 1.8-7 5-9M19 21c-.4-3-1.6-5.5-4-7.5"/>',
     scatter: '<circle cx="6" cy="7" r="1.6"/><circle cx="15" cy="5" r="1.6"/><circle cx="11" cy="12" r="1.6"/><circle cx="18" cy="13" r="1.6"/><circle cx="7" cy="17" r="1.6"/><circle cx="15" cy="19" r="1.6"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
     clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -32,6 +35,7 @@
     <div class="bd-main">
       <div class="bd-tools">
         <button type="button" class="bd-tool" id="bdBrush" title="Paint biomes onto the ground with the brush (B)">${svg('brush')}<span>BIOMES</span></button>
+        <button type="button" class="bd-tool" id="bdGrass" title="Paint a dense cover of grass with the brush: lawn, meadow, sedge, hair-grass, dune (T)">${svg('grass')}<span>GRASS</span></button>
         <button type="button" class="bd-tool" id="bdSpray" title="Scatter models with the brush: drag on the ground">${svg('scatter')}<span>SCATTER</span></button>
         <button type="button" class="bd-tool" id="bdPlace" title="Click or tap the ground to place the chosen model">${svg('place')}<span>PLACE</span></button>
         <i class="bd-sep"></i>
@@ -108,16 +112,17 @@
     if (!$b('bdMix').checked) return undefined; const list = shown()[1]; if (!list.length) return undefined;
     const e = list[Math.floor(Math.random() * list.length)], sz = +$b('modelSize').value || 1; return { item: e[1], scale: (e[1].includes(':') ? 1 : e[2]) * sz * (0.85 + Math.random() * 0.3) };
   };
-  const tool = () => (typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' ? 'scatter' : 'biome') : $b('placeToggle').checked ? 'place' : null);
+  const tool = () => (typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' ? 'scatter' : PAINT.tool === 'grass' ? 'grass' : 'biome') : $b('placeToggle').checked ? 'place' : null);
   function sync() {
     if (dock.hidden) return; const t = tool();
     dock.classList.toggle('driving', S.mode === 'drive'); dock.dataset.tool = t || '';
-    $b('bdBrush').classList.toggle('on', t === 'biome'); $b('bdSpray').classList.toggle('on', t === 'scatter'); $b('bdPlace').classList.toggle('on', t === 'place');
-    for (const [id, on] of [['bdBrush', t === 'biome'], ['bdSpray', t === 'scatter'], ['bdPlace', t === 'place']]) $b(id).setAttribute('aria-pressed', on ? 'true' : 'false');
-    $b('bdScatterBar').hidden = t !== 'scatter'; $b('bdOpts').hidden = t !== 'biome' && t !== 'scatter'; const models = t !== 'biome'; if ($b('bdModels').hidden === models) { $b('bdModels').hidden = !models; if (models) { renderStrip(); showChosen(); } }
-    $b('bdHint').textContent = t === 'place' ? 'Click the ground to place the chosen model.' : t === 'biome' ? 'Drag on the ground or the plan view to paint.' : t === 'scatter' ? 'Drag on the ground to scatter the chosen model.' : 'Pick a tool: paint BIOMES, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
+    $b('bdBrush').classList.toggle('on', t === 'biome'); $b('bdGrass').classList.toggle('on', t === 'grass'); $b('bdSpray').classList.toggle('on', t === 'scatter'); $b('bdPlace').classList.toggle('on', t === 'place');
+    for (const [id, on] of [['bdBrush', t === 'biome'], ['bdGrass', t === 'grass'], ['bdSpray', t === 'scatter'], ['bdPlace', t === 'place']]) $b(id).setAttribute('aria-pressed', on ? 'true' : 'false');
+    $b('bdScatterBar').hidden = t !== 'scatter'; $b('bdOpts').hidden = t !== 'biome' && t !== 'scatter' && t !== 'grass'; const models = t !== 'biome' && t !== 'grass'; if ($b('bdModels').hidden === models) { $b('bdModels').hidden = !models; if (models) { renderStrip(); showChosen(); } }
+    $b('bdHint').textContent = t === 'place' ? 'Click the ground to place the chosen model.' : t === 'biome' ? 'Drag on the ground or the plan view to paint.' : t === 'grass' ? 'Drag on the ground or the plan view to paint grass.' : t === 'scatter' ? 'Drag on the ground to scatter the chosen model.' : 'Pick a tool: paint BIOMES or GRASS, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
     $b('bdPlaced').textContent = S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed yet';
-    $b('bdUndo').disabled = t === 'biome' ? !PAINT.undo.length : !S.placed.length; $b('bdClear').disabled = t === 'biome' ? !PAINT.cells : !S.placed.length;
+    const gs = t === 'grass' && window.GrassPaint ? GrassPaint.state : null;
+    $b('bdUndo').disabled = gs ? !gs.undo.length : t === 'biome' ? !PAINT.undo.length : !S.placed.length; $b('bdClear').disabled = gs ? !gs.cells : t === 'biome' ? !PAINT.cells : !S.placed.length;
   }
   const mirror = (from, to, ev = 'input') => { const a = $b(from), b = $b(to); a.addEventListener(ev, () => { b.value = a.value; b.dispatchEvent(new Event(ev, { bubbles: true })); if (a.type === 'range') setRangeBackground(a); }); };
   mirror('bdSize', 'modelSize'); mirror('bdCount', 'scatterCount', 'change');
@@ -128,6 +133,7 @@
   const setAmount = (v) => { PAINT.amount = clamp(+v || 3, 0.2, 20); const a = $b('bdAmount'); a.value = PAINT.amount; setRangeBackground(a); $b('bdAmountValue').textContent = (PAINT.amount < 10 ? PAINT.amount.toFixed(1) : Math.round(PAINT.amount)) + ' / 100 m²'; };
   $b('bdAmount').addEventListener('input', (e) => setAmount(e.target.value));
   $b('bdBrush').addEventListener('click', () => { TerrainExplorer.setTool('paint'); sync(); });
+  $b('bdGrass').addEventListener('click', () => { TerrainExplorer.setTool('grass'); sync(); });
   $b('bdSpray').addEventListener('click', () => { TerrainExplorer.setTool('scatter'); sync(); });
   $b('bdPlace').addEventListener('click', () => { TerrainExplorer.setTool('place'); sync(); });
   // All at once: round the middle of the view (the Models tab's own Scatter), or over the whole square.
@@ -143,9 +149,10 @@
   }
   $b('bdScatter').addEventListener('click', () => allAtOnce(false));
   $b('bdSeed').addEventListener('click', () => allAtOnce(true));
-  $b('bdUndo').addEventListener('click', () => { if (tool() === 'biome') $b('bpUndo').click(); else PaintBiomes.undoDrop(); sync(); });
+  $b('bdUndo').addEventListener('click', () => { if (tool() === 'biome') $b('bpUndo').click(); else if (tool() === 'grass') GrassPaint.undo(); else PaintBiomes.undoDrop(); sync(); });
   $b('bdClear').addEventListener('click', () => {
-    if (tool() === 'biome') { if (PAINT.cells && confirm('Remove all the biome paint on this terrain?')) $b('bpClear').click(); }
+    if (tool() === 'grass') { if (GrassPaint.state.cells && confirm('Remove all the painted grass on this terrain?')) GrassPaint.clear(); }
+    else if (tool() === 'biome') { if (PAINT.cells && confirm('Remove all the biome paint on this terrain?')) $b('bpClear').click(); }
     else if (S.placed.length && confirm('Remove all ' + S.placed.length + ' placed models?')) { PAINT.drops.length = 0; $b('clearPlaced').click(); }
     sync(); });
   $b('bdHide').addEventListener('click', () => builderShow(false));

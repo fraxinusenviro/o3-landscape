@@ -16,12 +16,13 @@
  *   KEYS     B brush · E eraser · L line · R rectangle · O ellipse · A lasso · G polygon · F fill · K picker · H pan ·
  *            X erase on/off · [ ] brush size · Ctrl+Z / Ctrl+Y · Esc cancels a shape, then closes the pane · M closes.
  *
- * Everything here goes through paint.js (PaintBiomes): the pane draws; the brush state and the land model stay there. */
+ * Everything here goes through paint.js (PaintBiomes): the pane draws; the brush state and the land model stay there. While the
+ * grass tool (grass.js) is in hand, every tool paints grass instead, and the Grass layer shows it. */
 (function () {
   let pane = null; const $p = (id) => (pane && pane.querySelector('#' + id)) || document.getElementById(id);
   // The pane can live in another window (popout.js moves it): these follow it there.
   const hostWin = () => (pane && pane.ownerDocument.defaultView) || window, popped = () => hostWin() !== window;
-  const PV = { open: false, scale: 1, cx: 0, cz: 0, tool: 'brush', erase: false, layers: { hill: true, contours: false, interval: 0, imagery: false, imgAlpha: 0.85, water: true, paint: true, paintAlpha: 0.6, models: true },
+  const PV = { open: false, scale: 1, cx: 0, cz: 0, tool: 'brush', erase: false, layers: { hill: true, contours: false, interval: 0, imagery: false, imgAlpha: 0.85, water: true, paint: true, paintAlpha: 0.6, grass: true, models: true },
     hill: null, hillKey: '', cont: null, contKey: '', img: null, imgKey: '', imgState: '', pointer: null, op: null, poly: null, pointers: new Map(), pinch: null, space: false, dirty: true, terrainVer: 0 };
   try { Object.assign(PV.layers, JSON.parse(localStorage.getItem('ozone.planview') || '{}')); } catch (e) { /* first visit */ }
   const keepLayers = () => { try { localStorage.setItem('ozone.planview', JSON.stringify(PV.layers)); } catch (e) { /* private window */ } };
@@ -62,6 +63,7 @@
         <label title="Lakes, ponds, flooding and streams"><input type="checkbox" id="pvWater" /> Water</label>
         <label title="The painted biomes"><input type="checkbox" id="pvPaint" /> Biomes</label>
         <input id="pvPaintAlpha" class="range" type="range" min="10" max="100" step="5" aria-label="Biome opacity" title="Biome opacity" />
+        <label title="Grass painted with the grass brush"><input type="checkbox" id="pvGrass" /> Grass</label>
         <label title="Models placed or scattered"><input type="checkbox" id="pvModels" /> Models</label>
       </div>
       <div class="pv-zoom"><button type="button" class="pv-btn" id="pvOut" title="Zoom out (−)" aria-label="Zoom out">−</button><button type="button" class="pv-zoomval" id="pvZoomValue" title="Zoom (click to fit the square)">100%</button><button type="button" class="pv-btn" id="pvIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" class="pv-btn pv-fit" id="pvFit" title="Fit the square in the pane">FIT</button>
@@ -181,6 +183,7 @@
     if (Lr.hill && Lr.imagery && PV.hill && Lr.imgAlpha > 0.5) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.45; ctx.drawImage(PV.hill.shaded, sx0, sz0, sw, sh); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (Lr.water) { if (waterCanvas) ctx.drawImage(waterCanvas, sx0, sz0, sw, sh); drawStreams(); }
     if (Lr.paint && buildPaint()) { ctx.imageSmoothingEnabled = !crisp; ctx.globalAlpha = Lr.paintAlpha; ctx.drawImage(paintCanvas, sx0, sz0, sw, sh); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; }
+    if (Lr.grass && window.GrassPaint) GrassPaint.planDraw(ctx, sx0, sz0, sw, sh, crisp, grassing() ? 0.85 : 0.6);
     if (Lr.contours && PV.cont) drawContours();
     if (Lr.models && S.placed.length) { ctx.fillStyle = '#f3ffd9'; ctx.strokeStyle = '#132219'; ctx.lineWidth = 0.8; const r = clamp(PV.scale * 0.5, 1.2, 4), n = Math.min(S.placed.length, 30000);
       for (let k = 0; k < n; k++) { const p = S.placed[k], [x, z] = toScreen(p.x, p.z); if (x < -5 || z < -5 || x > W + 5 || z > H + 5) continue; ctx.beginPath(); ctx.arc(x, z, r, 0, TAU); ctx.fill(); if (r > 2) ctx.stroke(); } }
@@ -208,8 +211,9 @@
     const [a, b] = toScreen(x, z), R = r * PV.scale; ctx.beginPath();
     if (PAINT.shape === 'square') ctx.rect(a - R, b - R, 2 * R, 2 * R); else if (PAINT.shape === 'diamond') { ctx.moveTo(a, b - R); ctx.lineTo(a + R, b); ctx.lineTo(a, b + R); ctx.lineTo(a - R, b); ctx.closePath(); } else ctx.arc(a, b, R, 0, TAU);
   }
-  const erasing = () => PV.erase || PV.tool === 'eraser' || PAINT.biome === PaintBiomes.ERASE;
-  const inkCol = () => { const c = erasing() ? [1, 0.38, 0.32] : (PaintBiomes.BIOMES[PAINT.biome] || {}).color || [1, 1, 1]; return `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; };
+  const grassing = () => PAINT.active && PAINT.tool === 'grass' && !!window.GrassPaint;
+  const erasing = () => PV.erase || PV.tool === 'eraser' || (grassing() ? GrassPaint.state.type === 'erase' : PAINT.biome === PaintBiomes.ERASE);
+  const inkCol = () => { const c = erasing() ? [1, 0.38, 0.32] : grassing() ? GrassPaint.color() : (PaintBiomes.BIOMES[PAINT.biome] || {}).color || [1, 1, 1]; return `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; };
   function drawOp() {
     const col = inkCol(), p = PV.pointer, op = PV.op; ctx.lineWidth = 1.6; ctx.setLineDash([]);
     if (p && (PV.tool === 'brush' || PV.tool === 'eraser' || PV.tool === 'line') && !PV.pinch) {
@@ -249,8 +253,8 @@
   const HINTS = { brush: 'Drag to paint', eraser: 'Drag to rub paint out', line: 'Drag a straight stroke', rect: 'Drag a rectangle', ellipse: 'Drag an ellipse', lasso: 'Draw round an area; let go to fill it',
     polygon: 'Click the corners; double-click, Enter or the first corner closes it · Backspace takes the last one back', fill: 'Click a patch to fill it', picker: 'Click painted ground to take up its biome', pan: 'Drag to move the map' };
   function hint(extra) {
-    const p = PV.pointer, B = PaintBiomes.BIOMES[PAINT.biome], what = erasing() ? 'ERASING' : B ? B.label : '—'; let at = '';
-    if (p && Math.abs(p[0]) <= S.width / 2 && Math.abs(p[1]) <= S.depth / 2) { const v = PaintBiomes.valueAt(p[0], p[1]); at = ` · ${p[0].toFixed(0)}, ${(-p[1]).toFixed(0)} m · ${rawHeightAt(p[0], p[1]).toFixed(1)} m elev · ${v ? PaintBiomes.BIOMES[v.b].label : 'unpainted'}`; }
+    const p = PV.pointer, B = PaintBiomes.BIOMES[PAINT.biome], gr = grassing(), what = gr ? GrassPaint.label() : erasing() ? 'ERASING' : B ? B.label : '—'; let at = '';
+    if (p && Math.abs(p[0]) <= S.width / 2 && Math.abs(p[1]) <= S.depth / 2) { const v = PaintBiomes.valueAt(p[0], p[1]); at = ` · ${p[0].toFixed(0)}, ${(-p[1]).toFixed(0)} m · ${rawHeightAt(p[0], p[1]).toFixed(1)} m elev · ${!v ? (gr ? 'no grass' : 'unpainted') : gr ? GrassPaint.TYPES.find((t) => t.key === v.type).label + ' ' + Math.round(v.density * 100) + '%' : PaintBiomes.BIOMES[v.b].label}`; }
     $p('pvStatus').textContent = `${what} · ${HINTS[PV.tool]}${at}${extra ? ' · ' + extra : ''}`;
   }
   function credit() { const parts = []; if (PV.layers.imagery) parts.push('Imagery © Esri, Maxar, Earthstar Geographics' + (S.source === 'demo' ? ' (the real place; this terrain is illustrative)' : '')); $p('pvCredit').textContent = parts.join(' · '); $p('pvCredit').hidden = !parts.length; }
@@ -266,7 +270,7 @@
     const w = evWorld(e); PV.pointer = w;
     { const OV = overlay(); if (OV) { if (e.button === 1 || e.button === 2 || PV.space) { PV.op = { kind: 'pan', last: [e.clientX, e.clientY] }; cv.classList.add('panning'); e.preventDefault(); return; }
       if (e.button !== 0) return; e.preventDefault(); PV.op = { kind: 'overlay' }; OV.down(w, e, PV.scale); draw(); return; } }
-    if (!(PAINT.active && PAINT.tool === 'biome') && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint');
+    if (!(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass')) && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint');
     if (e.button === 1 || e.button === 2 || PV.space || PV.tool === 'pan') { PV.op = { kind: 'pan', last: [e.clientX, e.clientY] }; cv.classList.add('panning'); e.preventDefault(); return; }
     if (e.button !== 0) return; e.preventDefault();
     const t = PV.tool;
@@ -277,7 +281,7 @@
       if (PV.poly && PV.poly.length > 2) { const [a, b] = toScreen(...PV.poly[0]), [c, d] = toScreen(...w); if (Math.hypot(a - c, b - d) < 10) { const pts = PV.poly; PV.poly = null; polygonDone(pts, 'Polygon'); return; } }
       (PV.poly = PV.poly || []).push(w); draw(); return; }
     if (t === 'fill') { const n = act(() => PaintBiomes.flood(w[0], w[1])); report(n, 'Fill'); return; }
-    if (t === 'picker') { const b = PaintBiomes.pick(w[0], w[1]); if (b) { flash('Picked: ' + PaintBiomes.BIOMES[b.b].label + ' · ' + Math.round(b.d * 100) + '%'); setErase(false); setTool(PV.lastTool || 'brush'); } else flash('Nothing is painted there'); return; }
+    if (t === 'picker') { const b = PaintBiomes.pick(w[0], w[1]); if (b) { flash('Picked: ' + (b.type ? GrassPaint.TYPES.find((q) => q.key === b.type).label + ' · ' + Math.round(b.density * 100) : PaintBiomes.BIOMES[b.b].label + ' · ' + Math.round(b.d * 100)) + '%'); setErase(false); setTool(PV.lastTool || 'brush'); } else flash('Nothing is painted there'); return; }
   }
   function move(e) {
     if (PV.pointers.has(e.pointerId)) PV.pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -315,7 +319,7 @@
   for (const b of pane.querySelectorAll('.pv-tool[data-tool]')) b.addEventListener('click', () => { if (b.dataset.tool !== 'picker') PV.lastTool = b.dataset.tool; else PV.lastTool = PV.tool === 'picker' ? PV.lastTool : PV.tool; setTool(b.dataset.tool); b.blur(); });
   $p('pvErase').addEventListener('click', (e) => { setErase(!PV.erase); e.currentTarget.blur(); });
   const bindCheck = (id, k) => { const c = $p(id); c.checked = !!PV.layers[k]; c.addEventListener('change', () => { PV.layers[k] = c.checked; keepLayers(); credit(); draw(); }); };
-  bindCheck('pvHill', 'hill'); bindCheck('pvCont', 'contours'); bindCheck('pvImg', 'imagery'); bindCheck('pvWater', 'water'); bindCheck('pvPaint', 'paint'); bindCheck('pvModels', 'models');
+  bindCheck('pvHill', 'hill'); bindCheck('pvCont', 'contours'); bindCheck('pvImg', 'imagery'); bindCheck('pvWater', 'water'); bindCheck('pvPaint', 'paint'); bindCheck('pvGrass', 'grass'); bindCheck('pvModels', 'models');
   const bindAlpha = (id, k) => { const r = $p(id); r.value = Math.round(PV.layers[k] * 100); setRangeBackground(r); r.addEventListener('input', () => { PV.layers[k] = +r.value / 100; setRangeBackground(r); keepLayers(); draw(); }); };
   bindAlpha('pvImgAlpha', 'imgAlpha'); bindAlpha('pvPaintAlpha', 'paintAlpha');
   $p('pvInterval').value = String(PV.layers.interval || 0); $p('pvInterval').addEventListener('change', (e) => { PV.layers.interval = +e.target.value; if (+e.target.value) { PV.layers.contours = true; $p('pvCont').checked = true; } keepLayers(); e.target.blur(); draw(); });
@@ -362,7 +366,7 @@
     on = !!on; if (on === PV.open) return; PV.open = on; pane.hidden = !on; document.body.classList.toggle('planning', on); const b = $p('bdPlan'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if (on) {
       if (!overlay() && typeof builderShow === 'function' && $p('buildDock')?.hidden) builderShow(true);
-      if (!overlay() && window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && PAINT.tool === 'biome')) TerrainExplorer.setTool('paint');
+      if (!overlay() && window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) TerrainExplorer.setTool('paint');
       fitAboveDock(); setTool(PV.tool); setErase(PV.erase); credit(); syncBrush(); hostWin().requestAnimationFrame(() => { fitAboveDock(); if (!PV.seen) fit(); draw(); });
     }
     else { PV.op = null; PV.poly = null; if (PAINT.stroke) PaintBiomes.endStroke(); }
@@ -372,7 +376,7 @@
   if (typeof createTerrainMesh === 'function') { const f = createTerrainMesh; createTerrainMesh = function () { const r = f.apply(this, arguments); PV.terrainVer++; draw(); return r; }; }
   let lastSig = '';
   setInterval(() => { if (!PV.open) return; fitAboveDock(); const c = S.camera, sig = [PAINT.cells, PAINT.undo.length, PAINT.redo.length, S.placed.length, Math.round(c.x), Math.round(c.z), Math.round(c.yaw * 20), PAINT.biome, PAINT.radius].join('|'); if (sig !== lastSig) { lastSig = sig; syncBrush(); hint(); draw(); } }, 250);
-  window.addEventListener('ozone-brush', () => { if (overlay()) return; if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !(PAINT.active && PAINT.tool === 'biome')) planShow(false); });
+  window.addEventListener('ozone-brush', () => { if (overlay()) return; if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) planShow(false); });
   // A way in from the small plan view too.
   { const top = document.querySelector('.minimap-top'); if (top) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-open-mini'; b.title = 'Open the full-size plan view (M)'; b.setAttribute('aria-label', b.title); b.innerHTML = svg('plan', 13); b.addEventListener('click', (e) => { e.stopPropagation(); planShow(true); }); top.append(b); } }
   // Moving the pane to another window (popout.js): watch its size and keys there, and draw at its pixel ratio.

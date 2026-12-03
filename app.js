@@ -110,7 +110,7 @@ uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;u
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
@@ -202,6 +202,10 @@ void main(){
         float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}}
     if(near>0.&&!ph){vec2 q=p*16.,cq=floor(q);float hsh=rand2(cq);vec2 o=vec2(rand2(cq+3.1),rand2(cq+7.7))*.5+.25;   // fallen leaves: small soft flecks, near field only
       float fleck=step(.80,hsh)*(1.-smoothstep(.12,.3,length(fract(q)-o)))*near;c=mix(c,c*vec3(1.4,1.15,.7),fleck*.6);}
+    if(uGrassOn.x>.5){ // painted grass (grass.js): the ground under it takes the grass's colour — darker near, where it is the shade between blades
+      vec4 gm=texture(uGrassMap,p/uExtent+.5);float ga=gm.a*uGrassOn.y;
+      if(ga>.004){vec3 gc=gm.rgb/max(gm.a,.004);float grain=mix(1.,mix(.68,1.25,groundNoise(p*11.)*.6+groundNoise(p*29.)*.4),near*(1.-smoothstep(.02,.08,length(fwidth(p)))));
+        c=mix(c,gc*mix(1.,.72,1.-smoothstep(4.,40.,dist))*mix(.86,1.12,nM)*grain,clamp(ga*1.15,0.,.95));}}
     vec3 rockCol=ph?gtex(p,3.,farT):mix(vec3(.28,.29,.27),vec3(.56,.54,.47),nM)*(.82+.36*nF);
     rockCol=mix(rockCol,vec3(.36,.42,.26),smoothstep(.55,.8,nL)*.35);                           // lichen
     c=mix(c,vec3(.31,.26,.19),clamp(rock*.45,0.,1.));c=mix(c,rockCol,smoothstep(.34,.8,rock)*.82);
@@ -1313,7 +1317,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
-  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);
+  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);
   drawMesh(terrainMesh,0);
   if(S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
@@ -1325,6 +1329,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   if(typeof earthDraw==='function')earthDraw(proj,view,time);
   if(!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
+  if(!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
   if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);

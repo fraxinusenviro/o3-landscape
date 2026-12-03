@@ -25,7 +25,7 @@
 
   /* ---------------------------------------------------------------- plant registry */
   const PLANT_KINDS = {
-    rspruce: 'tree', bfir: 'tree', wpine: 'tree', hemlock: 'tree', bspruce: 'tree', rmaple: 'tree', ybirch: 'tree', wbirch: 'tree', wspruce: 'tree', tamarack: 'tree', smaple: 'tree',
+    rspruce: 'tree', bfir: 'tree', wpine: 'tree', rpine: 'tree', jpine: 'tree', hemlock: 'tree', bspruce: 'tree', rmaple: 'tree', ybirch: 'tree', wbirch: 'tree', wspruce: 'tree', tamarack: 'tree', smaple: 'tree',
     ostrich: 'fern', nyfern: 'fern', cinnamon: 'fern', sensitive: 'fern', bracken: 'fern', interrupted: 'fern',
   };
 
@@ -37,6 +37,9 @@
     rspruce: { moisture: [[0.12, 0.32, 0.72, 0.92], 1], slope: [[-1, 0, 25, 42], 0.5], tpi: [[-7, -2, 4, 10], 0.4] },
     bfir: { moisture: [[0.18, 0.4, 0.82, 0.97], 1], northness: [[-1.2, -0.2, 1, 1.2], 0.35], tpi: [[-8, -3, 3, 8], 0.4] },
     wpine: { moisture: [[-0.1, 0, 0.35, 0.62], 1], tpi: [[-3, 1, 15, 22], 0.6], slope: [[-1, 0, 30, 42], 0.3] },
+    // red pine: well-drained sandy and gravelly ground, flats and gentle slopes; jack pine: the driest, poorest, most open sites
+    rpine: { moisture: [[-0.1, 0, 0.32, 0.55], 1], tpi: [[-4, 0, 12, 20], 0.5], slope: [[-1, 0, 20, 32], 0.4] },
+    jpine: { moisture: [[-0.15, 0, 0.25, 0.48], 1.2], tpi: [[-2, 2, 18, 28], 0.5], canopy: [[-1, 0, 6, 14], 0.5] },
     hemlock: { moisture: [[0.28, 0.5, 0.86, 1.02], 0.8], tpi: [[-16, -8, -1, 3], 0.7], northness: [[-1.2, 0, 1, 1.2], 0.4], slope: [[1, 7, 35, 46], 0.4], distWater: [[-1, 0, 60, 160], 0.4] },
     bspruce: { moisture: [[0.55, 0.76, 1, 1.1], 1.2], slope: [[-1, 0, 4, 9], 0.8], tpi: [[-10, -4, 0.5, 2.5], 0.5], dtw: [[-1, 0, 0.3, 1], 1] },
     rmaple: { moisture: [[-0.05, 0.18, 0.96, 1.05], 0.4] },
@@ -79,6 +82,13 @@
       understorey: { density: 520, species: { bfir: 0.7, rspruce: 0.3 }, stages: { sapling: 0.7, juvenile: 0.3 } },
       ground: { density: 1800, species: { nyfern: 0.35, interrupted: 0.2, cinnamon: 0.2, ostrich: 0.1, sensitive: 0.15 } },
       structure: { clusterScale: 22, clustering: 0.35, gapFreq: 0.08, gapScale: 35 }, prefer: { moisture: [[0.15, 0.35, 0.8, 0.95], 1], northness: [[-1.2, -0.3, 1, 1.2], 0.3] },
+    },
+    pineland: {
+      name: 'Pine forest', description: 'White and red pine on dry, sandy and gravelly ground, jack pine where it is poorest; heath and bracken beneath.',
+      canopy: { density: 480, species: { wpine: 0.4, rpine: 0.3, jpine: 0.12, rspruce: 0.08, rmaple: 0.05, wbirch: 0.05 }, stages: { mature: 0.72, juvenile: 0.22, senescent: 0.06 } },
+      understorey: { density: 220, species: { wpine: 0.35, rpine: 0.15, rmaple: 0.25, bfir: 0.25 }, stages: { sapling: 0.6, juvenile: 0.4 } },
+      ground: { density: 2200, species: { bracken: 0.6, nyfern: 0.25, interrupted: 0.15 } },
+      structure: { clusterScale: 30, clustering: 0.4, gapFreq: 0.14, gapScale: 45 }, prefer: { moisture: [[-0.1, 0, 0.3, 0.5], 1.2], tpi: [[-3, 1, 15, 25], 0.5] },
     },
     hemlock: {
       name: 'Hemlock forest', description: 'Deep shade under eastern hemlock on cool slopes and ravines; little understorey.',
@@ -175,7 +185,7 @@
    * is decided per 40 m cell with noise-warped boundaries so stands have irregular, stable edges. */
   function communityAt(cfg, env, x, z) {
     if (cfg.community !== 'mosaic') return cfg.community;
-    const ids = cfg.mosaic || ['sprucefir', 'hardwood', 'hemlock', 'swamp', 'riparian', 'acadian'];
+    const ids = cfg.mosaic || ['sprucefir', 'hardwood', 'hemlock', 'swamp', 'riparian', 'pineland', 'acadian'];
     let best = ids[0], bv = -1;
     for (const id of ids) {
       const pr = COMMUNITIES[id].prefer || {}; let s = 0, w = 0;

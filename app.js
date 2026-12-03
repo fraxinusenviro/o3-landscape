@@ -386,7 +386,8 @@ void main(){
  }else if(vPart<3.5){
   vec4 t=texture(uAtlas,vUV);
   vec2 sz=vUV*uAtlasSize;float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
-  float a=t.a*(1.+lod*.28);
+  // A card seen nearly edge-on is a streak, not foliage: it fades out as it turns away (crossed cards cover that view).
+  float a=t.a*(1.+lod*.28)*smoothstep(.06,.32,abs(dot(normalize(cross(dFdx(vWorld),dFdy(vWorld))),V)));
   if(uA2C>.5){a=(a-.45)/max(fwidth(a),1e-4)+.5;if(a<.01)discard;alpha=clamp(a,0.,1.);}else if(a<.5)discard;
   base=t.rgb*vTint;
   // RELIEF: a card is flat, the spray painted on it is not. The atlas's relief texture gives every leaf and needle its own lean
@@ -400,6 +401,8 @@ void main(){
   float v1=noise3(vWorld*1.7),v2=noise3(vWorld*.38+7.3);
   base*=mix(.74,1.2,v1);base=mix(base,base*vec3(1.16,1.05,.70),smoothstep(.55,.9,v2)*.55);base=mix(base,base*vec3(.80,.9,.92),smoothstep(.62,.9,1.-v2)*.5);
   base=mix(base*vec3(.72,.82,.86),base,smoothstep(.15,.7,vAO));
+  // Each card's age and vigour (veg/trees.js stores it in the fraction of its part): old, weak or shaded shoots run duller and yellower.
+  {float age=clamp(fract(vPart)/.45,0.,1.);base=mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age);}
   // Veg species: the painted foliage takes the species' and the season's colour, keeping the painting's light and dark.
   if(uRecolor.a>0.){float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt)*vTint,uRecolor.a);}
  }else if(vPart<4.5){base=uAvg*vTint*mix(.75,1.15,noise3(vWorld*9.));}
@@ -802,6 +805,8 @@ const VEG_FOREST={
   wspruce:{veg:'wspruce',v:[[2311,'forest'],[2333,'forest'],[2341,'open'],[7511,'young',null,'sapling']]},
   tamarack:{veg:'tamarack',v:[[2411,'forest'],[2423,'forest'],[2437,'open'],[7613,'young',null,'sapling']]},
   pine:{veg:'wpine',v:[[2511,'forest'],[2523,'forest'],[2537,'open'],[7717,'young',null,'sapling']]},
+  redpine:{veg:'rpine',v:[[2711,'forest'],[2723,'forest'],[2737,'open'],[8213,'young',null,'sapling']]},
+  jackpine:{veg:'jpine',v:[[2811,'forest'],[2823,'open'],[2837,'crooked'],[8317,'young',null,'sapling']]},
   hemlock:{veg:'hemlock',v:[[2611,'forest'],[2623,'forest'],[2637,'suppressed'],[7819,'young',null,'sapling']]},
   redmaple:{veg:'rmaple',v:[[5111,'forest'],[5123,'forest'],[5137,'open'],[5147,'crooked'],[7921,'young',null,'sapling']]},
   ybirch:{veg:'ybirch',v:[[5211,'forest'],[5227,'forest'],[5233,'open'],[8023,'young',null,'sapling']]},
@@ -811,7 +816,7 @@ const VEG_FOREST={
   tallfern:{veg:'cinnamon',ground:true,v:[[8505,null,'cinnamon'],[8606,null,'ostrich'],[8707,null,'interrupted']]},
 };
 /* X-ray colours by species (one hue per tree species, so a stand's composition reads at a glance), and by kind for the rest. */
-const XRAY_COLORS={rspruce:[.10,.62,.47],bfir:[.40,.75,.18],bspruce:[.06,.36,.26],wspruce:[.46,.44,.80],hemlock:[.30,.73,.84],wpine:[.70,.47,.13],tamarack:[.90,.67,.0],
+const XRAY_COLORS={rspruce:[.10,.62,.47],bfir:[.40,.75,.18],bspruce:[.06,.36,.26],wspruce:[.46,.44,.80],hemlock:[.30,.73,.84],wpine:[.70,.47,.13],rpine:[.86,.30,.12],jpine:[.55,.62,.10],tamarack:[.90,.67,.0],
   smaple:[.85,.37,.0],rmaple:[.91,.16,.54],ybirch:[.96,.84,.1],wbirch:[.95,.95,.95],
   fern:[.62,.80,.45],shrub:[.66,.58,.42],ground:[.55,.70,.50],dead:[.48,.36,.26],rock:[.55,.55,.55]};
 const XRAY_KIND={nyfern:'fern',sensitive:'fern',bracken:'fern',cinnamon:'fern',ostrich:'fern',interrupted:'fern',fern:'fern',tallfern:'fern',
@@ -1109,7 +1114,7 @@ let snagCount=0;
 // ctx: open 0..1 (how much open sky is around the crown), sub 0..1 (how far the tree is overtopped by its neighbours).
 // GROVES: species are not salted evenly through a stand. Each has its own smooth field (~55 m patches), so hemlock gathers in
 // groves, birch in clumps, pine in groups — and the mix changes as you walk.
-const so=S.seed*.0137,GROVE={spruce:1,fir:2,hemlock:3,bspruce:4,tamarack:5,wspruce:6,pine:7,maple:8,redmaple:9,ybirch:10,wbirch:11};
+const so=S.seed*.0137,GROVE={spruce:1,fir:2,hemlock:3,bspruce:4,tamarack:5,wspruce:6,pine:7,maple:8,redmaple:9,ybirch:10,wbirch:11,redpine:12,jackpine:13};
 const grove=(sp,x,z)=>.28+1.75*smooth(clamp(f01(x*.018+GROVE[sp]*13.7+so,z*.018-GROVE[sp]*7.3-so)*1.9-.45,0,1));
 const groved=(w,x,z)=>{for(const k in w)w[k]*=grove(k,x,z);return w;};
 /* THE COMMUNITY FOREST (Ecological mode). The vegetation engine's ecology (veg/ecology.js) decides WHAT grows: which community
@@ -1130,8 +1135,8 @@ const tree=(x,z,h,con,ctx)=>{const normal=normalAt(x,z),y=heightAt(x,z)-.12-(1-n
   if(S.deadwood&&h>=6&&rand()<.035+.12*wet){put('snag',x,y,z,h*(.55+.4*rand()),lean*1.8+.02);snagCount++;return;}
   {const st=landJ(x,z)?.stand;if(st&&st.burnt&&h>=3&&rand()<st.burnt){put('snag',x,y,z,h*(.5+.45*rand()),lean*1.5+.03);snagCount++;return;}} // burnt forest: standing dead
   // SPECIES by site: black spruce and tamarack on wet ground (tamarack where it is also open), balsam fir and hemlock in shade on moist ground,
-  // white spruce and white pine in the open on dry ground, red spruce in stands; red maple where wet, sugar maple and yellow birch on upland, white birch in openings and young stands.
-  const young=clamp((16-h)/8,0,1),LS=gisStand(x,z),standSp=LS&&rand()<.85?standSpecies(LS):null,sp=standSp||(ECO?ecoSpecies(x,z,ctx&&ctx.layer||(h<7?'understorey':'canopy')):null)||(rand()<con?weighted(groved({spruce:1.1*(1-.6*wet),fir:.9*(1-.5*open)*(1-.4*wet),hemlock:.5*(1-.6*open)*(1-.5*wet),bspruce:.08+2.6*wet*wet,tamarack:.05+1.7*wet*open,wspruce:.25+1.5*open*(1-wet),pine:.12+.9*open*(1-wet)*(1-young)},x,z))
+  // white spruce and white pine in the open on dry ground (red pine with them, jack pine on the driest, most open ground), red spruce in stands; red maple where wet, sugar maple and yellow birch on upland, white birch in openings and young stands.
+  const young=clamp((16-h)/8,0,1),LS=gisStand(x,z),standSp=LS&&rand()<.85?standSpecies(LS):null,sp=standSp||(ECO?ecoSpecies(x,z,ctx&&ctx.layer||(h<7?'understorey':'canopy')):null)||(rand()<con?weighted(groved({spruce:1.1*(1-.6*wet),fir:.9*(1-.5*open)*(1-.4*wet),hemlock:.5*(1-.6*open)*(1-.5*wet),bspruce:.08+2.6*wet*wet,tamarack:.05+1.7*wet*open,wspruce:.25+1.5*open*(1-wet),pine:.12+.9*open*(1-wet)*(1-young),redpine:.04+.4*open*(1-wet)*(1-young),jackpine:.03+.45*open*open*(1-wet)},x,z))
     :weighted(groved({maple:1.2*(1-wet)*(1-.5*open),redmaple:.35+2.2*wet,ybirch:.75*(1-.5*wet),wbirch:.3+1.5*open+.8*young},x,z)));
   speciesCount[sp]=(speciesCount[sp]||0)+1;
   // The smallest trees are library saplings (scanned models) where the library has one for the species.

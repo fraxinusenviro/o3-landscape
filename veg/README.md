@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048² texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (spruce, flat fir/hemlock and white pine sprays; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
+| `atlas.js` | The foliage atlas: one painted 2048 × 3072 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (spruce and flat fir/hemlock sprays; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -42,7 +42,7 @@ normal xyz, uv, part, ambient occlusion.
 | 0 | bark | the explorer's bark texture array (layer per species) |
 | 1 | dead wood | weathered deadwood texture |
 | 2 | solid foliage mass | crown clumps projected with the foliage atlas, recoloured to the species' leaf colour |
-| 3 | atlas card | **tree foliage**: alpha-cut cards textured from the foliage atlas, recoloured to the species' and season's leaf colour |
+| 3 | atlas card | **tree foliage**: alpha-cut cards textured from the foliage atlas, recoloured to the species' and season's leaf colour. The fraction of the part (3 + 0.45 × age) is the card's age and vigour: old, weak or shaded shoots run duller and yellower. Readers round it to 3 |
 | 4 | untextured blade | not used by this engine |
 | 5 | **vertex-coloured leaf** | fern fronds: `uv.x` blends the material's colour A → B (new growth, fertile fronds), `uv.y` is brightness |
 
@@ -70,15 +70,33 @@ then meshed three times.
   - Conifers: **shoot sprays** set round each primary branch at ~50° to it, then flattened toward the horizontal
     with tips turned up — about a metre long on a mature spruce, overlapping along the branch, shorter on short
     branches and small trees, and a leader tuft at the top. Spruces and tamarack use the bottle-brush spray, fir
-    and hemlock the flat two-ranked spray (fir held level, hemlock drooping), white pine long five-needle
-    **tufts** held upward at the outer ends of the shoots. A dark inner cone shows through the sprays.
+    and hemlock the flat two-ranked spray (fir held level, hemlock drooping). A dark inner cone shows through the sprays.
+  - Pines: **shoot-tip tufts.** A pine holds its needles in brushes round the last few years of each shoot, with
+    bare wood behind, so its crown reads as clumps at the branch ends with sky between them. Each species has two
+    painted pictures (`PINE_TUFTS`): one shoot tip, and a branch end (the leading shoot and its last whorls of side
+    shoots). Both are painted as projections of a real 3D brush: every needle has a direction round the shoot, is
+    drawn back to front, shaded by how far it stands toward the viewer, lighter toward its tip, the oldest needles
+    at the base widest and some yellowing. Each live shoot ends in a branch-end card (a shoot-tip card on short
+    shoots), turned up toward the light (`foliage.lift`), smaller on weak shoots; along its last `foliage.life`
+    metres single tufts stand for the short shoots of the last years (`foliage.lateral` per metre). A tuft is round
+    in section: three cards crossed about the shoot up close, two at middle distance, one far off. Pine side
+    shoots leave all round their limb (`branching.shoots: 'round'`), not in flat sprays, and the inner ones have
+    died: the limbs are bare toward the stem. Red pine carries long, stiff two-needle brushes held up; white pine
+    soft five-needle tufts held level; jack pine short, twisted needles on much-branched shoot ends.
   - Broadleaves: **leaf clusters** (sugar maple five-lobed, red maple three-lobed, birch ovate and toothed) on
     the outer twigs, standing out on every side and turned to the light, over a solid core shaped to where the
     clusters actually are.
-  - Card normals follow the crown's shape and their light falls off inward (ambient occlusion from the crown
-    envelope), so a crown shades as a volume, not as a pile of planes.
+  - **Shade from the foliage itself.** The cards' area is laid into a voxel grid and, from every voxel, the light
+    that gets through is traced toward the sky (straight up, and round the horizon at 50° and 15°). A shoot deep in
+    a dense crown or under a heavy layer is dark; one at the tip of a limb in the open is not. The extinction is set
+    per tree so the middle of its foliage sees about half the sky (card area stands for different amounts of
+    needle and leaf on different species), so the field shows where a crown is denser or more open than its own
+    average. Cards take it as their light (blended a fifth with the crown-envelope estimate); bark inside the
+    crown is darkened by it. Card normals follow the crown's shape, and a pine tuft's are also bent round its own
+    centre, so each clump has a lit side and a shaded side.
+  - Cards seen nearly edge-on fade out in the shader (a crossed card covers that view).
 - **Levels of detail from one card set.** The cards are collected once from the skeleton; near draws every card
-  crossed in pairs (up to the budget: 2,400 conifer sprays, 1,900 broadleaf clusters × quality), mid every
+  crossed in pairs (up to the budget: 2,400 conifer sprays, 3,400 pine tufts, 1,900 broadleaf clusters × quality), mid every
   second card, single and larger, over a fuller crown mass; far a sixth of them over the mass. Fine twigs are
   carried by the texture, so only branches thick enough to see are geometry.
 - **Season**: the painted foliage takes the species' and season's colour (luminance kept): red maple scarlet,
@@ -109,7 +127,9 @@ deterministic and draw no random numbers.
 |---|---|---|---|
 | `rspruce` | Red Spruce (*Picea rubens*) | whorls of 4–6 + interwhorl branches | narrow conical crown, branches droop then turn up, bottle-brush shoots, persistent dead stubs |
 | `bfir` | Balsam Fir (*Abies balsamea*) | regular whorls | narrow pyramidal crown and spire top, level branches, flat cupped sprays, smooth grey bark |
-| `wpine` | Eastern White Pine (*Pinus strobus*) | widely spaced whorls of 3–5, many missing | irregular layered crown that flattens with age (weak apical dominance), long upswept limbs, fascicle tufts |
+| `wpine` | Eastern White Pine (*Pinus strobus*) | widely spaced whorls of 3–5, many missing | irregular layered crown that flattens with age (weak apical dominance), long upswept limbs, soft blue-green five-needle tufts held level |
+| `rpine` | Red Pine (*Pinus resinosa*) | whorls of 4–6 | straight, clean, orange-plated bole that prunes itself; rounded crown of stout upturned limbs; long stiff two-needle brushes held up at the branch ends |
+| `jpine` | Jack Pine (*Pinus banksiana*) | several small whorls a year, many missing | often crooked and open, dead branches held for decades; short twisted yellow-green needles on much-branched shoot ends; the driest, poorest sites |
 | `hemlock` | Eastern Hemlock (*Tsuga canadensis*) | **alternate**, not whorled | broad cone, drooping branches with pendulous tips, nodding leader, short two-ranked needles |
 | `bspruce` | Black Spruce (*Picea mariana*) | short whorls | very narrow spire, skirt of low branches, dense "club" near the top |
 | `wspruce` | White Spruce (*Picea glauca*) | whorls of 4–6 | broader cone, crown low on the stem, bluish foliage |
@@ -233,7 +253,7 @@ of a wetland.
 **Suitability** is a weighted geometric mean of trapezoidal response curves per species (`HABITAT`). A missing
 variable is neutral for every species. These are **simplified demonstration rules, not predictive habitat
 models**. Examples: ostrich fern favours moist, sheltered stream sides; black spruce favours wet flats; white
-pine favours dry, convex ground; hemlock favours cool hollows and ravines.
+pine favours dry, convex ground, red pine drier sandy ground and jack pine the driest, poorest, most open sites; hemlock favours cool hollows and ravines.
 
 **Communities** (`COMMUNITIES`) each define:
 
@@ -317,7 +337,7 @@ node test/drive-app.mjs out/     # the app in Chromium: demo scene, streaming, s
   triangles per tree.
 - **Species within a growth form share generators.** All conifers use one excurrent grower and all
   broadleaves one decurrent grower, with species rules (arrangement, crown profile, droop, fork, foliage
-  kind) and their own painted foliage (six spray and cluster paintings in the atlas).
+  kind) and their own painted foliage (six spray and cluster paintings and six pine tuft paintings in the atlas).
 - **One terrain square.** The explorer loads a single square (250 m – 2 km), not streamed terrain tiles.
   The engine still places and streams by 32 m chunks around the camera, so it is ready for tiled terrain:
   chunk ids depend only on world position.

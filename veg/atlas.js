@@ -15,7 +15,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 2048;
+  const ATLAS_W = 2048, ATLAS_H = 3072;
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -27,6 +27,10 @@
     birch: [[1024, 1024, 1536, 1536], [1536, 1024, 2048, 1536]],
     pine: [0, 1536, 1000, 2048],
     flat: [1024, 1536, 2024, 2048],
+    // Pine shoot tips (bottle-brush tufts), two of each species, one above the other: shoot along u, from its bare base at u0.
+    rpine: [[0, 2048, 682, 2560], [0, 2560, 682, 3072]],
+    wpine: [[683, 2048, 1365, 2560], [683, 2560, 1365, 3072]],
+    jpine: [[1366, 2048, 2048, 2560], [1366, 2560, 2048, 3072]],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -34,11 +38,15 @@
     forb: PX.forb.map((p) => region(p)), shrub: region(PX.shrub),
     redmaple: PX.redmaple.map((p) => region(p)), birch: PX.birch.map((p) => region(p)),
     pine: region(PX.pine), flat: region(PX.flat),
+    rpine: PX.rpine.map((p) => region(p)), wpine: PX.wpine.map((p) => region(p)), jpine: PX.jpine.map((p) => region(p)),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
   REG.spruce.u0 = 0; REG.pine.u0 = PX.pine[0] / ATLAS_W; REG.flat.u0 = PX.flat[0] / ATLAS_W;
+  for (const k of ['rpine', 'wpine', 'jpine']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
   // Which texture a tree's foliage cards use: shoot sprays run ALONG the card (alongU), leaf clusters face it.
-  const SPRAYS = { spruce: true, pine: true, flat: true };
+  // TUFTS are pine shoot tips, round in section: drawn as three crossed cards about the shoot.
+  const SPRAYS = { spruce: true, pine: true, flat: true, rpine: true, wpine: true, jpine: true };
+  const TUFTS = { rpine: true, wpine: true, jpine: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
 
   function rng(seed) {
@@ -383,6 +391,123 @@
     }
   }
 
+  /* PINE SHOOT TIPS. A pine carries its needles in tufts at the ends of its shoots: a bottle-brush of fascicles round the
+   * last few years of growth, the oldest needles at the base standing out widest (and some yellowing before they fall),
+   * the youngest at the tip swept forward round the terminal bud, and the bare, scaly shoot behind. Each tuft is painted
+   * as a projection of a real 3D brush: every needle has a direction round the shoot, is drawn back to front, and is
+   * shaded by how far it stands toward the viewer (the far side of the brush is in its own shade) and lighter toward its
+   * tip, with a highlight along the near needles. The relief texture read off this painting then gives every needle its
+   * own slope. Lengths are in units of the region's length (the shoot runs along u, base at the left edge).
+   *   n: needles per fascicle; fasc: fascicles per unit of shoot; len: needle length range; theta: angle off the shoot
+   *   at the base and at the tip (degrees); curve: forward sweep of the needles; twist: sideways wander (jack pine);
+   *   lengthM: the card's length on a vigorous shoot, in metres (the tree generator sizes cards from it). */
+  const PINE_TUFTS = {
+    rpine: {
+      lengthM: 0.62, n: 2, fasc: 560, len: [0.22, 0.3], theta: [82, 20], curve: 0.12, twist: 0.06, w: [3.2, 2.5],
+      shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.66, start: 0.2 }],
+      // The branch end: the leading shoot, last year's whorl of side shoots, and the older whorl behind it.
+      cluster: { lengthM: 1.2, scale: 0.46, shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.82, start: 0.55 }, { at: 0.6, a: -0.6, L: 0.3, start: 0.2 }, { at: 0.61, a: 0.56, L: 0.28, start: 0.2 }, { at: 0.36, a: 0.68, L: 0.32, start: 0.35 }, { at: 0.38, a: -0.72, L: 0.3, start: 0.35 }] },
+      cols: [[48, 70, 30], [56, 80, 34], [42, 62, 27], [64, 88, 38]], hi: [150, 170, 96], old: 0.1,
+      oldCols: [[188, 150, 58], [204, 128, 42], [160, 110, 52], [150, 140, 60]], twig: [[112, 70, 44], [74, 46, 32]], twigW: [17, 8], bud: [[150, 82, 44], [196, 146, 96]],
+    },
+    wpine: {
+      lengthM: 0.48, n: 5, fasc: 300, len: [0.19, 0.27], theta: [66, 16], curve: 0.34, twist: 0.1, w: [2.2, 1.7],
+      shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.6, start: 0.24 }],
+      cluster: { lengthM: 1.05, scale: 0.5, shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.8, start: 0.52 }, { at: 0.6, a: -0.58, L: 0.3, start: 0.2 }, { at: 0.61, a: 0.54, L: 0.3, start: 0.2 }, { at: 0.36, a: 0.66, L: 0.32, start: 0.35 }, { at: 0.38, a: -0.7, L: 0.3, start: 0.35 }] },
+      cols: [[50, 80, 66], [60, 92, 76], [42, 70, 60], [72, 102, 84], [58, 86, 62]], hi: [176, 198, 186], old: 0.035,
+      oldCols: [[170, 150, 80], [150, 130, 70]], twig: [[104, 88, 64], [66, 56, 44]], twigW: [11, 5], bud: [[130, 96, 64], [170, 140, 100]],
+    },
+    jpine: {
+      lengthM: 0.36, n: 2, fasc: 380, len: [0.085, 0.12], theta: [56, 26], curve: 0.04, twist: 0.6, w: [4.0, 3.2],
+      // A jack pine shoot is short and its tip much branched: the leading shoot and two side shoots of the last years.
+      shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.86, start: 0.22 }, { at: 0.44, a: -0.62, L: 0.42, start: 0.08 }, { at: 0.52, a: 0.55, L: 0.38, start: 0.08 }, { at: 0.7, a: -0.4, L: 0.2, start: 0.05 }],
+      cluster: { lengthM: 0.85, scale: 0.6, shoots: [{ x0: 0.0, y0: 0, a: 0, L: 0.9, start: 0.3 }, { at: 0.62, a: -0.6, L: 0.34, start: 0.1 }, { at: 0.66, a: 0.52, L: 0.3, start: 0.1 }, { at: 0.42, a: 0.8, L: 0.42, start: 0.15 }, { at: 0.38, a: -0.75, L: 0.44, start: 0.15 }, { at: 0.2, a: 0.95, L: 0.36, start: 0.2 }, { at: 0.18, a: -0.9, L: 0.3, start: 0.25 }] },
+      cols: [[82, 98, 40], [92, 108, 44], [70, 86, 36], [104, 118, 50]], hi: [178, 186, 110], old: 0.08,
+      oldCols: [[180, 150, 64], [168, 124, 50]], twig: [[96, 78, 60], [62, 50, 40]], twigW: [14, 6], bud: [[120, 92, 60], [170, 140, 96]],
+    },
+  };
+  function paintPineTuft(ctx, ox, oy, W, H, r, spec0, variant) {
+    // Variant 0 is one shoot tip; variant 1 the branch end (spec.cluster), its needles at the cluster's smaller scale.
+    const spec = variant && spec0.cluster ? Object.assign({}, spec0, spec0.cluster, { len: spec0.len.map((v) => v * spec0.cluster.scale), w: spec0.w.map((v) => v * Math.sqrt(spec0.cluster.scale) * 1.05), twigW: spec0.twigW.map((v) => v * Math.sqrt(spec0.cluster.scale)), fasc: spec0.fasc / spec0.cluster.scale * 0.9 }) : spec0;
+    const cy = oy + H / 2, rgb = (c, k) => `rgb(${clamp(c[0] * k, 0, 255) | 0},${clamp(c[1] * k, 0, 255) | 0},${clamp(c[2] * k, 0, 255) | 0})`;
+    const items = []; // {z, draw}
+    // Shoots: the leading shoot along the centre line, side shoots leaving it at `at`.
+    const shoots = [];
+    const bend = (variant ? -1 : 1) * 0.06;
+    for (const s of spec.shoots) {
+      let x, y, a = (s.a || 0) + (r() - 0.5) * 0.12;
+      if (s.at == null) { x = ox + s.x0 * W; y = cy + s.y0 * H; } else { const p = shoots[0].pt(s.at); x = p[0]; y = p[1]; a += shoots[0].ang(s.at); }
+      const L = s.L * W * (0.92 + r() * 0.12), b = s.at == null ? bend : (r() - 0.5) * 0.3;
+      const ang = (u) => a + b * u * 2;
+      const pts = [[x, y]];
+      for (let i = 1; i <= 24; i++) { const u = i / 24, aa = ang(u - 0.5 / 24); const q = pts[i - 1]; pts.push([q[0] + Math.cos(aa) * L / 24, q[1] + Math.sin(aa) * L / 24]); }
+      const pt = (u) => { const f = clamp(u, 0, 1) * 24, i = Math.min(23, Math.floor(f)), k = f - i; return [lerp2(pts[i][0], pts[i + 1][0], k), lerp2(pts[i][1], pts[i + 1][1], k)]; };
+      shoots.push({ pts, pt, ang, L, start: s.start, main: s.at == null, w0: (s.at == null ? spec.twigW[0] : spec.twigW[0] * 0.6), w1: spec.twigW[1] * (s.at == null ? 1 : 0.8) });
+    }
+    // The bare shoots (depth 0): a dark edge, the bark, and the scaly bumps the fallen needles left.
+    items.push({ z: 0, draw() {
+      for (const sh of shoots) {
+        for (const [col, extra] of [[spec.twig[1], 3], [spec.twig[0], 0]]) {
+          ctx.strokeStyle = rgb(col, 1); ctx.lineCap = 'round';
+          for (let i = 1; i < sh.pts.length; i++) { const u = i / 24; ctx.lineWidth = lerp2(sh.w0, sh.w1, u) + extra; ctx.beginPath(); ctx.moveTo(sh.pts[i - 1][0], sh.pts[i - 1][1]); ctx.lineTo(sh.pts[i][0], sh.pts[i][1]); ctx.stroke(); }
+        }
+        for (let u = 0.02; u < 0.98; u += 0.018) {
+          const p = sh.pt(u), w = lerp2(sh.w0, sh.w1, u) * 0.42, a = sh.ang(u), o = (r() - 0.5) * 2 * w;
+          ctx.fillStyle = rgb(r() < 0.5 ? spec.twig[1] : spec.twig[0], r() < 0.5 ? 0.8 : 1.25);
+          ctx.beginPath(); ctx.ellipse(p[0] - Math.sin(a) * o, p[1] + Math.cos(a) * o, 2.4, 1.5, a, 0, TAU); ctx.fill();
+        }
+      }
+    } });
+    // Needles, fascicle by fascicle, along the foliated part of every shoot.
+    for (const sh of shoots) {
+      const nF = Math.round(spec.fasc * (sh.L / W) * (1 - sh.start) * (sh.main ? 1 : 0.85));
+      for (let f = 0; f < nF; f++) {
+        const s = sh.start + (1 - sh.start) * Math.pow((f + r()) / nF, 0.92), p = sh.pt(s), ta = sh.ang(s);
+        const age = 1 - (s - sh.start) / (1 - sh.start); // 1 at the oldest, base end of the foliage, 0 at the bud
+        const th0 = lerp2(spec.theta[1], spec.theta[0], Math.pow(age, 0.8)) * DEG, phi0 = r() * TAU;
+        const len0 = lerp2(spec.len[0], spec.len[1], r()) * W * (sh.main ? 1 : 0.85) * (0.72 + 0.28 * Math.min(1, age * 3 + 0.2));
+        const old = age > 0.62 && r() < spec.old * 3 * (age - 0.5);
+        for (let k = 0; k < spec.n; k++) {
+          const th = th0 + (r() - 0.5) * 0.22, phi = phi0 + (k - (spec.n - 1) / 2) * (spec.n > 2 ? 0.32 : 0.42) + (r() - 0.5) * 0.2;
+          const sx = Math.cos(th), sy = Math.sin(th) * Math.cos(phi), z = Math.sin(th) * Math.sin(phi);
+          const L = len0 * (0.9 + 0.2 * r()), ca = Math.cos(ta), sa = Math.sin(ta);
+          // needle direction on the canvas (along the shoot = (ca, sa), across = (-sa, ca))
+          const dx = ca * sx - sa * sy, dy = sa * sx + ca * sy, fx = ca, fy = sa;
+          const cv = spec.curve * (0.6 + 0.8 * r()), tw = spec.twist * (r() - 0.5) * 2;
+          const mx = p[0] + dx * L * 0.5 + (fx * cv - dy * tw) * L * 0.25, my = p[1] + dy * L * 0.5 + (fy * cv + dx * tw) * L * 0.25;
+          const ex = p[0] + (dx * (1 - cv * 0.35) + fx * cv * 0.6) * L, ey = p[1] + (dy * (1 - cv * 0.35) + fy * cv * 0.6) * L;
+          const col = old ? spec.oldCols[(r() * spec.oldCols.length) | 0] : spec.cols[(r() * spec.cols.length) | 0];
+          const shade = (0.5 + 0.5 * (z * 0.5 + 0.5)) * (0.9 + 0.2 * r()) * (old ? 0.95 : 1), wd = lerp2(spec.w[1], spec.w[0], z * 0.5 + 0.5);
+          items.push({ z: z + (r() - 0.5) * 0.02, draw() {
+            // three pieces, lighter toward the tip; a highlight along the near needles
+            const q = (t) => [(1 - t) * (1 - t) * p[0] + 2 * (1 - t) * t * mx + t * t * ex, (1 - t) * (1 - t) * p[1] + 2 * (1 - t) * t * my + t * t * ey];
+            ctx.lineCap = 'round';
+            for (let j = 0; j < 3; j++) {
+              const a = q(j / 3), b = q((j + 1) / 3);
+              ctx.strokeStyle = rgb(col, shade * [0.72, 0.9, 1.06][j]); ctx.lineWidth = wd * [1.1, 1, 0.85][j];
+              ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+            }
+            if (z > 0.15 && !old) {
+              const a = q(0.3), b = q(0.85);
+              ctx.strokeStyle = rgb(spec.hi, 0.75 + 0.35 * z); ctx.lineWidth = Math.max(0.8, wd * 0.36);
+              ctx.beginPath(); ctx.moveTo(a[0] - dy * wd * 0.2, a[1] + dx * wd * 0.2 - wd * 0.15); ctx.lineTo(b[0] - dy * wd * 0.2, b[1] + dx * wd * 0.2 - wd * 0.15); ctx.stroke();
+            }
+          } });
+        }
+      }
+      // The terminal bud, swept-forward young needles round it drawn above.
+      const tip = sh.pt(1), ta = sh.ang(1);
+      items.push({ z: 0.05, draw() {
+        const bl = sh.w1 * 2.6;
+        ctx.fillStyle = rgb(spec.bud[0], 1); ctx.beginPath(); ctx.ellipse(tip[0] + Math.cos(ta) * bl * 0.4, tip[1] + Math.sin(ta) * bl * 0.4, bl * 0.75, sh.w1 * 0.75, ta, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgb(spec.bud[1], 1); ctx.beginPath(); ctx.ellipse(tip[0] + Math.cos(ta) * bl * 0.5, tip[1] + Math.sin(ta) * bl * 0.5 - sh.w1 * 0.2, bl * 0.4, sh.w1 * 0.3, ta, 0, TAU); ctx.fill();
+      } });
+    }
+    items.sort((a, b) => a.z - b.z);
+    for (const it of items) it.draw();
+  }
+  const lerp2 = (a, b, t) => a + (b - a) * t;
+
   /* Balsam fir and eastern hemlock: a FLAT, two-ranked spray — side shoots in one plane, the needles in two
    * opposite rows along every shoot, short and blunt, dark glossy green above with paler rows. */
   function paintFlatSpray(ctx, ox, oy, r) {
@@ -463,10 +588,11 @@
     clip(PX.shrub, 6, () => paintShrubCluster(ctx, PX.shrub[0], PX.shrub[1], r));
     const rp = rng(4421); clip(PX.pine, 6, () => paintPineTufts(ctx, PX.pine[0], PX.pine[1], rp));
     const rf = rng(5531); clip(PX.flat, 6, () => paintFlatSpray(ctx, PX.flat[0], PX.flat[1], rf));
+    for (const [k, seed] of [['rpine', 6211], ['wpine', 6323], ['jpine', 6437]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 2, () => paintPineTuft(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, PINE_TUFTS[k], i)); });
     const img = ctx.getImageData(0, 0, ATLAS_W, ATLAS_H), d = img.data;
     // Average opaque colour per region (solid crown mass, distant models), then bleed it
     // into transparent texels so mipmaps don't darken the cut-out edges.
-    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], pine: [PX.pine], flat: [PX.flat] };
+    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], pine: [PX.pine], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine };
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
       const s = [0, 0, 0]; let n = 0;
@@ -494,5 +620,5 @@
     return { width: ATLAS_W, height: ATLAS_H, pixels: new Uint8Array(d.buffer), relief, avg };
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, regionsFor, buildAtlas, prepareScans };
+  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, PINE_TUFTS, regionsFor, buildAtlas, prepareScans };
 });

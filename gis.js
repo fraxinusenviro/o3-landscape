@@ -76,10 +76,10 @@
   /* ---------------------------------------------------------------- forest stands */
   // NS forest inventory species codes → the engine's species. Codes the engine has no model for go to the nearest
   // equivalent in form and habitat (beech and tolerant hardwoods to sugar maple, poplar and intolerant hardwoods to white
-  // birch, red pine and jack pine to white pine…); the stand still records the code it came from.
+  // birch, Scots pine to red pine…); the stand still records the code it came from.
   const NS_SPECIES = {
     RS: 'rspruce', BS: 'bspruce', WS: 'wspruce', SP: 'rspruce', NS: 'wspruce', BF: 'bfir', EH: 'hemlock', TH: 'hemlock',
-    WP: 'wpine', RP: 'wpine', JP: 'wpine', SC: 'wpine', TL: 'tamarack', EL: 'tamarack', JL: 'tamarack', OS: 'rspruce',
+    WP: 'wpine', RP: 'rpine', JP: 'jpine', SC: 'rpine', TL: 'tamarack', EL: 'tamarack', JL: 'tamarack', OS: 'rspruce',
     SM: 'smaple', BE: 'smaple', TH2: 'smaple', WA: 'smaple', IW: 'smaple', BA: 'smaple', OK: 'smaple', RO: 'smaple', AH: 'smaple', TOL: 'smaple',
     RM: 'rmaple', YB: 'ybirch', WB: 'wbirch', GB: 'wbirch', PO: 'wbirch', LA: 'wbirch', TA: 'wbirch', BP: 'wbirch', IH: 'wbirch', OH: 'rmaple', MM: 'rmaple', EC: 'rmaple', AS: 'rmaple',
   };
@@ -217,7 +217,7 @@
    *   d: sand · cobble · lichen (Cladonia) · burnt          e: mud · wildflowers · salt-marsh grass · (spare)   — painted biomes
    * A forest stand's floor is split into needle and leaf litter by its conifer share (by species, or by the inventory's
    * softwood / mixedwood / hardwood cover type when no species are listed). Mapped wetland adds peat; roads are laid on top. */
-  const CONIFERS = new Set(['rspruce', 'bspruce', 'wspruce', 'bfir', 'hemlock', 'wpine', 'tamarack']);
+  const CONIFERS = new Set(['rspruce', 'bspruce', 'wspruce', 'bfir', 'hemlock', 'wpine', 'rpine', 'jpine', 'tamarack']);
   function coniferShare(st) {
     if (st.comp) { let c = 0; for (const k in st.comp) if (CONIFERS.has(k)) c += st.comp[k]; return c; }
     return st.kind === 'softwood' ? 0.9 : st.kind === 'hardwood' ? 0.1 : 0.5;

@@ -35,9 +35,13 @@ void main(){
   vec4 t=uHasAtlas==1?texture(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy)):vec4(uAvg,1.);
   base=mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6));base=recolor(base);}
  else if(vPart<3.5){
-  vec4 t=uHasAtlas==1?texture(uAtlas,vUV):vec4(uAvg,1.);if(t.a<.5)discard;
+  vec4 t=uHasAtlas==1?texture(uAtlas,vUV):vec4(uAvg,1.);
+  // as the landscape: alpha held up in the coarser mipmaps (fine needles would vanish), and a card faded as it turns edge-on
+  vec2 sz=vUV*vec2(textureSize(uAtlas,0));float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
+  vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));if(t.a*(1.+lod*.28)*smoothstep(.06,.32,abs(dot(fn,V)))<.5)discard;
   base=t.rgb;float v1=n3(vP*1.7),v2=n3(vP*.38+7.3);base*=mix(.8,1.15,v1);base=mix(base,base*vec3(1.12,1.04,.74),smoothstep(.55,.9,v2)*.45);
-  base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));base=recolor(base);}
+  base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));
+  float age=clamp(fract(vPart)/.45,0.,1.);base=mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age);base=recolor(base);}
  else if(vPart<4.5)base=uLeafA*(.85+.25*h(floor(vP.xz*8.)));
  else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
  if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
@@ -111,7 +115,7 @@ void main(){
       const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       gl.viewport(0, 0, w, h); gl.clearColor(0.07, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       if (!this.model) return;
-      const H = this.height, dist = H * 1.75 * this.zoom + 0.4, tgt = [0, H * (0.45 - 0.3 * Math.max(0, 0.5 - this.zoom)), 0];
+      const H = this.height, dist = H * 1.75 * this.zoom + 0.4, tgt = [0, H * (this.focus != null ? this.focus : 0.45 - 0.3 * Math.max(0, 0.5 - this.zoom)), 0]; // focus: an optional height to look at, × H
       const eye = [tgt[0] + Math.cos(this.pitch) * Math.sin(this.yaw) * dist, tgt[1] + Math.sin(this.pitch) * dist, tgt[2] + Math.cos(this.pitch) * Math.cos(this.yaw) * dist];
       const mvp = mul(mat4Persp(0.7, w / h, Math.max(0.01, dist * 0.02), dist * 6 + H * 2), lookAt(eye, tgt));
       const M = this.material || {}, U = (n) => gl.getUniformLocation(this.prog, n);

@@ -9,7 +9,7 @@
  *   and     load an area · Plant Studio · capture view · side panel
  * Every button drives the SAME control the side panel has (or the same function), so the two cannot disagree; the bar's
  * lit state is re-read from the scene a few times a second rather than kept separately.
- * Keys: 1 2 3 4 move · 5 6 7 8 view · X x-ray · I identify · P pins · B biome brush.
+ * Keys: 1 2 3 4 move · 5 6 7 8 view · X x-ray · I identify · P pins · B biome brush · T grass brush.
  */
 (function () {
   const ICON = {
@@ -54,11 +54,11 @@
   const TOOL_INPUT = { pin: 'pinToggle', place: 'placeToggle' };
   function setTool(t) {
     const cur = activeTool(), next = cur === t ? null : t;
-    S.identify = next === 'identify'; if (typeof paintSetActive === 'function') paintSetActive(next === 'paint' || next === 'scatter', next === 'scatter' ? 'scatter' : 'biome'); for (const [k, id] of Object.entries(TOOL_INPUT)) setInput(id, next === k);
+    S.identify = next === 'identify'; if (typeof paintSetActive === 'function') paintSetActive(next === 'paint' || next === 'scatter' || next === 'grass', next === 'scatter' || next === 'grass' ? next : 'biome'); for (const [k, id] of Object.entries(TOOL_INPUT)) setInput(id, next === k);
     if (next === 'identify') { document.exitPointerLock?.(); showToast('Identify: click the ground to read what is there'); }
     if (!S.identify) hideProbe(); sync();
   }
-  function activeTool() { return typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' ? 'scatter' : 'paint') : S.identify ? 'identify' : input('pinToggle')?.checked ? 'pin' : input('placeToggle')?.checked ? 'place' : null; }
+  function activeTool() { return typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' || PAINT.tool === 'grass' ? PAINT.tool : 'paint') : S.identify ? 'identify' : input('pinToggle')?.checked ? 'pin' : input('placeToggle')?.checked ? 'place' : null; }
 
   /* ---------------------------------------------------------------- the identify probe */
   const probe = document.createElement('div'); probe.className = 'probe'; probe.hidden = true;
@@ -133,7 +133,7 @@
     const tag = (document.activeElement?.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const k = e.key.toLowerCase();
     if (k === '5') setView('natural'); else if (k === '6' || k === 'x') setView(S.view === 'xray' ? 'natural' : 'xray'); else if (k === '7') setView(S.view === 'stands' ? 'natural' : 'stands'); else if (k === '8') setView(S.view === 'relief' ? 'natural' : 'relief');
-    else if (k === 'i') setTool('identify'); else if (k === 'p') setTool('pin'); else if (k === 'b' && !e.ctrlKey && !e.metaKey) setTool('paint');
+    else if (k === 'i') setTool('identify'); else if (k === 'p') setTool('pin'); else if (k === 'b' && !e.ctrlKey && !e.metaKey) setTool('paint'); else if (k === 't' && !e.ctrlKey && !e.metaKey && !e.altKey && window.GrassPaint) setTool('grass');
   });
   window.TerrainExplorer && Object.assign(window.TerrainExplorer, { setView, setTool, identifyAt: (x, z) => identifyAt(x, z) });
 })();

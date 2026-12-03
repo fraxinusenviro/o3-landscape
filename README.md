@@ -144,7 +144,8 @@ Each button drives the same control as the editor, so the two always agree.
   wetland tinted (it reads the inventory for the square first if needed); **Relief** — bare earth.
 - **Tools** — one click tool at a time: **Identify** (I) — click the ground to read latitude/longitude, UTM, elevation, canopy
   height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
-  closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B).
+  closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B); **Paint grass** (T; the
+  build toolbar's GRASS, and Paint ▸ Vegetation ▸ Grass).
 - **Show** — buildings, contours, shadows, haze.
 - **Settings** (Home and View) — compact sliders for solar hour, view distance, vertical exaggeration, forest density and
   travel speed; each moves the editor's own slider.
@@ -157,14 +158,15 @@ Each button drives the same control as the editor, so the two always agree.
 The **plan view** (`planview.js`) is a full-size map of the square, north up, over the viewport. Its layers are
 **Hillshade** (the terrain lit from the north-west over an elevation tint), **Contours** (automatic interval or 0.5–20 m, every
 fifth heavier and labelled), **Imagery** (Esri World Imagery tiles for the square, with an opacity; on the demonstration
-terrain it is the real place, which the made-up relief does not match), **Water**, **Biomes** (the paint, with an opacity) and
-**Models**. The header has the biome and brush size, the zoom (wheel, pinch, − +, or the percentage, which fits the square)
+terrain it is the real place, which the made-up relief does not match), **Water**, **Biomes** (the paint, with an opacity), **Grass**
+(painted grass, in its type's colour by density) and **Models**. The header has the biome and brush size, the zoom (wheel, pinch, − +, or the percentage, which fits the square)
 and the window buttons. Its tools, in the column at the left: **Brush** (B), **Eraser** (E), **Line** (L), **Rectangle** (R),
 **Ellipse** (O), **Lasso** (A), **Polygon** (G: click the corners; double-click, Enter or the first corner closes it), **Fill**
 (F: the patch painted alike that you click), **Picker** (K: takes up the biome, density and age painted there) and **Pan** (H);
 **Erase** (X) turns any of them into an eraser. Right- or middle-drag, Space-drag or two fingers move the map. The brush's
 size, hardness, shape and natural edges apply to every tool, and each shape is one Undo step. **Paint over** in the brush
 options limits strokes and fills to unpainted ground, painted ground or one biome (so the eraser can lift one biome alone).
+While the grass brush is in hand, every tool paints (or erases) grass instead, and the picker takes up a grass type and density.
 
 **Windows of their own** (`popout.js`, after GPS2026felt's *Move to new window*). **Plan out** moves the plan view into a new
 window; **3D out** moves the viewport — the 3D view with its mini map, navigator, pins and read-outs — into a new window
@@ -559,6 +561,49 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
 - Paint is kept per terrain in this browser (`localStorage`, `ozone.paint.<terrain>`). The biomes are plausible assemblages
   written as rules, not habitat models.
 
+## Painting grass
+
+*Paint grass* (`T`, the build toolbar's **GRASS**, or Paint ▸ Vegetation ▸ **Grass**) paints a dense cover of grass — a lawn, a
+hay meadow, a sedge meadow — far denser than the scattered grass tufts of the ground vegetation, with the same brush in 3D and
+on the plan view. It is **visual vegetation**: it changes what the scene looks like where it is painted, not the land model, the
+biomes, the forest, Identify or any mapped or modelled land cover.
+
+| Grass | Height | What it looks like |
+|---|---|---|
+| Lawn, mown turf | 6–12 cm | Short, even, deep green (bluegrass, red fescue); drawn to ~16 m, the ground's colour beyond |
+| Meadow, hay field | 35–90 cm | Timothy, redtop, orchard grass and fescue: mixed heights, seed heads, some blades drying |
+| Wet sedge and rush meadow | 45–100 cm | Upright, blue-green, brown-tipped; dark spikes |
+| Wavy hair-grass, dry barren | 20–45 cm | Fine, wiry, curling, bronze-green; airy silvery-purple heads |
+| Dune grass (marram) | 50–95 cm | Stiff, grey-green, arching; pale straw heads |
+
+- **What is painted**: a 512² raster over the square (about 1 m cells on the demonstration terrain), each cell a grass
+  density 0–100 % and a type. The brush takes the biome brush's **size, shape and hardness** (`[` `]`, Shift + wheel); a
+  soft brush ramps the density toward its edge. **Density** is the cover the brush lays: a stroke moves each cell toward it
+  by how much of the brush reaches there, without building up within the stroke; the type changes where the brush is more
+  than half on (or where there was little grass), so neighbouring types interfinger at a soft edge. **Eraser** (the type
+  list, or the plan view's ERASE) takes grass away. **Natural edges** roughen the outline. **Undo / Redo** by stroke
+  (`Ctrl+Z`, `Ctrl+Y`), **Fill** the square, **Clear**. The bar lists the area painted of each type, weighted by density.
+- **Shown**: *Show grass* (also *Painted grass* in the Vegetation tab, beside Ground vegetation) hides or shows it without
+  losing it; **Amount** (0–150 %) and **Height** (40–200 %) scale all of it; **Detail** (low, medium, high) sets how far and
+  how finely the blades are drawn. The season (Vegetation tab) dries all but the lawn toward straw in autumn; the wind switch
+  stills it.
+- **How it is drawn** (`grass.js`): no grass geometry is stored. Each frame, three rings of cells fixed to the ground round the
+  viewer — at medium detail about 0.18 m cells to 11 m, 0.45 m to 30 m and 1 m to 64 m — are tested in 16 × 16-cell tiles
+  against the view and the painted density, and each tile in view with grass in it is one instanced draw of a clump of
+  tapered blades (10, 6 or 5 blades of a few triangles). The vertex shader makes each blade from its cell and a hash —
+  whether the clump is there (the density, from a texture), the blades' roots, heights, lean and curl, colour, drying blades
+  and seed heads — so the same seed always gives the same sward. The rings cross-fade, far blades are fewer and wider, and
+  beyond the blades the ground itself takes the grass's colour (darker near, where it is the shade between blades), so the far
+  field still reads as grass. Blades sway with the trees' gust plus waves running across the field; stiffer grasses move less.
+- **On the ground, out of the water**: blades stand on the terrain mesh's own heights (read from its vertices into a float
+  texture and interpolated over its triangles, re-read when the surface is rebuilt and row by row while earthworks sculpts it),
+  so they follow earthworks, painted ponds and vertical exaggeration. Grass is kept out of still water (each blade against the
+  water level: ponds, lakes, a flood), the hydrology's water, the channels' water and bars, and the demonstration stream.
+- **Cost**: at medium detail a view across a fully painted meadow runs about 20,000 clumps (1.5 million vertices, most of them
+  culled clumps that cost only the vertex shader) in some 80 draws; low detail draws about a quarter of that.
+- Grass is kept per terrain in this browser (`localStorage`, `ozone.grass.<terrain>`, run-length encoded); the display
+  settings in `ozone.grass.settings`. The grasses are plausible forms for Atlantic Canada, not species records.
+
 ## Vegetation (Vegetation tab and Plant Studio)
 
 **One generator draws every tree and fern** in the explorer — the forest, plant communities, plants you add, and the Plant
@@ -818,7 +863,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `layers.js` — GIS layers, buildings and pins in the explorer (the Map tab), the Stands view and Identify
 - `toolbar.js` — the tool and view-mode logic and the x-ray legend (its own button row is no longer drawn: the ribbon presses its buttons)
 - `studio.js`, `studio.css` — the Studio workspace: header, ribbon, Contents, the docked editor and asset browser, the status bar, and the drawer and sheets of the smaller arrangements. It moves the existing controls into place; it does not copy them
-- `builder.js`, `paint.js` — the build tools (biome brush, scatter, place) and the model picker; their controls are shown in the editor's Tool pane and the asset browser
+- `builder.js`, `paint.js` — the build tools (biome brush, grass brush, scatter, place) and the model picker; their controls are shown in the editor's Tool pane and the asset browser
+- `grass.js` — painted grass: the grass types, the density raster and its brush, undo and storage (pure; `test/grass.test.js`), and the GPU-instanced blade clumps and the ground tint
 - `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
 - `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
@@ -829,6 +875,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 ## Present limits
 
-This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, dense ground vegetation, terrain tiling/LOD or VR. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
+This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, terrain tiling/LOD or VR; dense ground vegetation is only the painted grass (visual, by
+hand), not grown from the site. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
 
 Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures from Poly Haven (CC0). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.

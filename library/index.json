@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The plant library: scanned models the explorer draws in place of its generated plants. One entry per model; see library.js and the README's Plant library section.",
+  "about": "The model library: scanned models the explorer draws in place of its generated plants and stones. One entry per model; see library.js and the README's Plant library section.",
   "models": [
     {
       "id": "fern_02",
@@ -213,6 +213,108 @@
       "url": "https://polyhaven.com/a/moss_01",
       "licence": "CC0",
       "triangles": 2600
+    },
+    {
+      "id": "rock_moss_set_02",
+      "file": "rock_moss_set_02.glb",
+      "far": "rock_moss_set_02_far.glb",
+      "near": 28,
+      "name": "Mossy stones, grey (scanned)",
+      "role": "rock",
+      "share": 0.3,
+      "size": [
+        0.1,
+        2.2
+      ],
+      "place": 0.6,
+      "moss": 0.1,
+      "view": 160,
+      "variants": "roots",
+      "source": "Poly Haven \u00b7 rock_moss_set_02, seven stones, simplified to about 1,000 triangles each",
+      "url": "https://polyhaven.com/a/rock_moss_set_02",
+      "licence": "CC0",
+      "triangles": 7235
+    },
+    {
+      "id": "rock_moss_set_01",
+      "file": "rock_moss_set_01.glb",
+      "far": "rock_moss_set_01_far.glb",
+      "near": 28,
+      "name": "Mossy stones, brown (scanned)",
+      "role": "rock",
+      "share": 0.25,
+      "size": [
+        0.25,
+        2.8
+      ],
+      "place": 1.0,
+      "moss": 0.15,
+      "view": 160,
+      "variants": "roots",
+      "source": "Poly Haven \u00b7 rock_moss_set_01, six stones, simplified to about 1,200 triangles each",
+      "url": "https://polyhaven.com/a/rock_moss_set_01",
+      "licence": "CC0",
+      "triangles": 7355
+    },
+    {
+      "id": "rock_07",
+      "file": "rock_07.glb",
+      "far": "rock_07_far.glb",
+      "near": 28,
+      "name": "Rock, weathered (scanned)",
+      "role": "rock",
+      "share": 0.25,
+      "size": [
+        0.08,
+        0.7
+      ],
+      "place": 0.3,
+      "moss": 0.3,
+      "view": 160,
+      "source": "Poly Haven \u00b7 rock_07, simplified",
+      "url": "https://polyhaven.com/a/rock_07",
+      "licence": "CC0",
+      "triangles": 2317
+    },
+    {
+      "id": "boulder_01",
+      "file": "boulder_01.glb",
+      "far": "boulder_01_far.glb",
+      "near": 28,
+      "name": "Boulder, lichen (scanned)",
+      "role": "rock",
+      "share": 0.1,
+      "size": [
+        0.9,
+        6
+      ],
+      "place": 1.8,
+      "moss": 0.35,
+      "view": 160,
+      "source": "Poly Haven \u00b7 boulder_01, simplified",
+      "url": "https://polyhaven.com/a/boulder_01",
+      "licence": "CC0",
+      "triangles": 3879
+    },
+    {
+      "id": "namaqualand_boulder_02",
+      "file": "namaqualand_boulder_02.glb",
+      "far": "namaqualand_boulder_02_far.glb",
+      "near": 28,
+      "name": "Boulder, layered sandstone (scanned)",
+      "role": "rock",
+      "share": 0.1,
+      "size": [
+        0.8,
+        5
+      ],
+      "place": 2.2,
+      "moss": 0.3,
+      "view": 160,
+      "source": "Poly Haven \u00b7 namaqualand_boulder_02, simplified",
+      "url": "https://polyhaven.com/a/namaqualand_boulder_02",
+      "licence": "CC0",
+      "triangles": 3771
     }
   ]
 }

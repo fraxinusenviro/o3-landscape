@@ -327,7 +327,7 @@ float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
- vec3 base;float alpha=1.;bool leaf=vPart>1.5;
+ vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5;
  if(vPart<1.5){
   // Bark and bare wood: a tiling bark texture wrapped round the stem (u) and repeated up it in metres (v),
   // with a bump from the texture's height channel. Layers: 0 red spruce (scaly plates), 1 sugar maple
@@ -374,6 +374,11 @@ void main(){
   // Veg species: the painted foliage takes the species' and the season's colour, keeping the painting's light and dark.
   if(uRecolor.a>0.){float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt)*vTint,uRecolor.a);}
  }else if(vPart<4.5){base=uAvg*vTint*mix(.75,1.15,noise3(vWorld*9.));}
+ else if(vPart>6.5){
+  // Scanned stones (library.js): their own photograph, opaque, with its normal map near; mossed on top like the generated rocks.
+  base=texture(uOwn,vUV).rgb*vTint;
+  float nk=uOwnNOn*(1.-smoothstep(30.,80.,length(vWorld-uCamera)));if(nk>0.){vec2 nm=texture(uOwnN,vUV).rg*2.-1.;n=bendNormal(n,vec2(nm.x,-nm.y),1.6*nk);}
+  if(uMoss>0.){float m=uMoss*smoothstep(.25,.75,vNorm.y*.55+noise3(vWorld*2.3)*.7);base=mix(base,mix(vec3(.13,.20,.08),vec3(.24,.30,.13),noise3(vWorld*9.)),m*.85);}}
  else if(vPart>5.5){
   // Library plants (library.js): a scanned model with its own photograph, cut out by its alpha.
   vec4 t=texture(uOwn,vUV);float a=t.a;if(uA2C>.5){a=(a-.45)/max(fwidth(a),1e-4)+.5;if(a<.01)discard;alpha=clamp(a,0.,1.);}else if(a<.5)discard;
@@ -953,7 +958,9 @@ function updateLOD(force){const c=S.camera,v=getCameraView(),fw=[-v[2],-v[6],-v[
     for(let i=0;i<L;i++){if(!g.buckets[i]||g.buckets[i].length<d.length)g.buckets[i]=new Float32Array(d.length);if(!g.hidden)g.hidden=[];if(!g.hidden[i]||g.hidden[i].length<d.length)g.hidden[i]=new Float32Array(d.length);}
     for(let i=0;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
       // A tree's level of detail follows its size on screen, not distance alone: a 3 m sapling is switched as if it were several times farther off.
-      const ld=small?dist*clamp(15/Math.max(d[o+3],.5),1,6):dist;let li=0;while(li<L&&ld>=lim[li])li++;if(li>=L)continue;
+      // A scanned stone (sp.sized, library.js) keeps its full scan out to a distance that grows with its size (a boulder far, a cobble
+      // near), then its coarse level; any size is drawn out to the last limit.
+      const ld=small?dist*clamp(15/Math.max(d[o+3],.5),1,6):dist;let li=0;if(g.sp.sized)li=dist*clamp(g.sp.sized/Math.max(d[o+3],.05),.25,4)<lim[0]?0:dist<lim[lim.length-1]?L-1:L;else while(li<L&&ld>=lim[li])li++;if(li>=L)continue;
       const r=d[o+3]*.6+1,inView=dist<r*1.5||(dx*fw[0]+dy*fw[1]+dz*fw[2])/dist>Math.cos(Math.min(Math.PI,half+Math.atan(r/dist)));
       if(inView){g.buckets[li].set(d.subarray(o,o+8),counts[li]*8);counts[li]++;}else{g.hidden[li].set(d.subarray(o,o+8),hid[li]*8);hid[li]++;}}
     g.lods.forEach((m,i)=>{if(hid[i])g.buckets[i].set(g.hidden[i].subarray(0,hid[i]*8),counts[i]*8);m.vis=counts[i];m.count=counts[i]+hid[i];if(m.count){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.buckets[i].subarray(0,m.count*8),gl.DYNAMIC_DRAW);}});}}
@@ -1021,7 +1028,13 @@ function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map
 const VEGCOM=!!(window.VegApp&&VegApp.replacesForest());
 const footprint=(S.width*S.depth)/(520*520),dens=S.density/100,gd=S.groundDensity/100;
 const G={};for(const n of Object.keys(SPECIES))G[n]=groupsOf(n);
-const put=(name,x,y,z,scale,lean=0,gi=-1)=>{const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}const gs=G[name];lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
+// SCANNED STONES (library.js): where the library has rock scans, a stone — scattered, a painted biome's, a channel's cobble or
+// boulder, a placed one — is drawn with a scan whose size range holds it (by the models' shares; the rest of the shares, if they add
+// up to less than 1, stay generated). Chosen from the stone's place, not the random sequence, so the rest of the scene stays put.
+const ROCKS=typeof LIBROCKS!=='undefined'?LIBROCKS.filter(q=>SPECIES[q.key]):[],rockAll=Math.min(1,ROCKS.reduce((t,q)=>t+q.share,0));
+const rockKey=(sc,x,z)=>{if(!ROCKS.length)return 'rock';let r=Math.sin(x*12.9898+z*78.233)*43758.5453;r-=Math.floor(r);if(r>=rockAll)return 'rock';
+  const fit=ROCKS.filter(q=>sc>=q.size[0]&&sc<=q.size[1]),l=fit.length?fit:ROCKS;let w=r/rockAll*l.reduce((t,q)=>t+q.share,0);for(const q of l){w-=q.share;if(w<=0)return q.key;}return l[l.length-1].key;};
+const put=(name,x,y,z,scale,lean=0,gi=-1)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}const gs=G[name];lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
 // Model variants by growth form, per species (trees.js FORMS): a tree's form is chosen from where it stands.
 const speciesCount={};const weighted=w=>{let t=0;for(const k in w)t+=Math.max(0,w[k]);let r=rand()*t;for(const k in w){r-=Math.max(0,w[k]);if(r<=0)return k;}return Object.keys(w)[0];};
 // GIS land model (layers.js): the stand under a point, and a species drawn from its composition.
@@ -1219,10 +1232,10 @@ if(S.rocks>0){const count=Math.min(12000,Math.floor(900*footprint*S.rocks/100));
 if(typeof PAINT!=='undefined'&&PAINT.cells&&PAINT.stands.some(st=>st.rocks)){const tries=Math.floor(26000*footprint);for(let k=0,placed=0;k<tries&&placed<12000;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,L=landJ(x,z),st=L&&L.stand;
     if(!st||!st.rocks||rand()>=st.rocks.density||wDepth(x,z)>.3)continue;const [a,b]=st.rocks.size,sz=a+(b-a)*Math.pow(rand(),2.2);put('rock',x,heightAt(x,z)-sz*.12,z,sz);placed++;}}
 // Items the user placed from the model library.
-for(const it of S.placed)if(SPECIES[it.item]){const gs=G[it.item];lists[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
+for(const it of S.placed)if(SPECIES[it.item]){const gs=G[it.item==='rock'?rockKey(it.scale,it.x,it.z):it.item];lists[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
 // The channels' own pieces: cobbles and boulders on the bed, large wood across and along it, root wads at undercut banks.
 if(CHAN.inst){const push=(name,it,lean=0)=>{const gs=G[name];lists[gs[Math.floor(rand()*gs.length)]].push(it.x,S.min+(it.y-S.min)*S.ve,it.z,it.scale,it.yaw,rand(),rand(),it.lean||lean);};
-  for(const r of CHAN.inst.rocks)push('rock',r);if(S.deadwood){for(const w of CHAN.inst.wood)push('log',w);for(const w of CHAN.inst.rootwads)push('stump',w);}}
+  for(const r of CHAN.inst.rocks)push(rockKey(r.scale,r.x,r.z),r);if(S.deadwood){for(const w of CHAN.inst.wood)push('log',w);for(const w of CHAN.inst.rootwads)push('stump',w);}}
 let logCount=0;
 if(S.deadwood){
   // Coarse woody debris: fallen logs and stumps on the forest floor, where there is (or the model grows) tree cover.
@@ -1232,7 +1245,7 @@ if(S.deadwood){
   drop('log',2400,()=>3+rand()*rand()*11,.006);drop('stump',900,()=>.35+rand()*.75,.04);
 }
 forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=new Float32Array(lists[i]);g.n=lists[i].length/8;});updateLOD(true);
-S.trees=treeCount;S.cover={species:speciesCount,trees:treeCount,snags:snagCount,deadwood:logCount,tallShrubs:shrubCount,low:lowCount,ground:forestGroups.reduce((s,g)=>s+(g.pv||['spruce','maple','shrub','tallshrub','alder','heath','snag','log','stump'].includes(g.name)||g.name==='rock'||VEG_TREES.includes(g.name)?0:g.n),0)};$('speciesStats').textContent=Object.entries(speciesCount).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SPECIES[k].name} ${Math.round(n/Math.max(1,treeCount-snagCount)*100)}%`).join(' · ');
+S.trees=treeCount;S.cover={species:speciesCount,trees:treeCount,snags:snagCount,deadwood:logCount,tallShrubs:shrubCount,low:lowCount,ground:forestGroups.reduce((s,g)=>s+(g.pv||['spruce','maple','shrub','tallshrub','alder','heath','snag','log','stump'].includes(g.name)||g.name==='rock'||g.sp.stone||VEG_TREES.includes(g.name)?0:g.n),0)};$('speciesStats').textContent=Object.entries(speciesCount).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SPECIES[k].name} ${Math.round(n/Math.max(1,treeCount-snagCount)*100)}%`).join(' · ');
 {const ec=Object.entries(ecoCount),et=ec.reduce((t,[,n])=>t+n,0);S.cover.communities=ECO?Object.fromEntries(ec):null;if(ECO&&et)$('speciesStats').textContent='Communities: '+ec.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${VegEcology.COMMUNITIES[k]?.name||k} ${Math.round(n/et*100)}%`).join(' · ')+' — Trees: '+$('speciesStats').textContent;}
 $('treeCount').textContent=treeCount.toLocaleString();S.forestRev=(S.forestRev||0)+1;if(window.VegApp)VegApp.afterForest();}
 function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);if(!SHADOW.pass)updateLOD(false);

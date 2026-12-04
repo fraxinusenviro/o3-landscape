@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048 × 4096 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce and balsam fir shoots and branchlets; the tamarack and flat hemlock sprays; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas |
+| `atlas.js` | The foliage atlas: one painted 2048 × 4864 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -67,8 +67,8 @@ then meshed three times.
 - **Foliage: textured cards over a crown mass.** The crown is read the way the eye reads one: alpha-cut CARDS
   textured from the shared foliage atlas (`atlas.js`) carried on the real skeleton, over an inner crown MASS
   (part 2, the atlas projected onto it in the shader) that gives depth and carries the crown at a distance.
-  - Spruces and fir: **shoots on the skeleton.** A spruce or fir keeps its needles for years, so its foliage clothes
-    whole branchlets. Each species has two painted pictures (`SHOOT_SPRAYS`): one shoot with its last laterals, and a
+  - Spruces, fir, hemlock and tamarack: **shoots on the skeleton.** A spruce or fir keeps its needles for years, so its foliage clothes
+    whole branchlets. Each species has two pictures, rendered (`textures/conifers/`) or else painted (`SHOOT_SPRAYS`): one shoot with its last laterals, and a
     whole branchlet (a secondary branch with side shoots and shorter ones off those, long and pointed in outline).
     Both are projections of a real 3D shoot system: every side shoot has its own tilt out of the picture, every needle
     a direction round its shoot, drawn back to front and shaded by how far it faces the viewer, the year's new growth
@@ -78,13 +78,12 @@ then meshed three times.
     end on a long one, the single shoot on a short one), so the foliage follows the skeleton and sags with it; each
     limb's leading end has its own picture (a short limb is one branchlet from base to tip), and the limb between
     its secondaries carries short shoots set out to either side (`foliage.axial` per metre). Each picture is two cards
-    in a shallow V along its shoot (a fir's flatter), mirrored at random; one card beyond the near level.
-  - Tamarack and hemlock: **shoot sprays** set round each primary branch at ~50° to it, then flattened toward the
-    horizontal with tips turned up, shorter on short branches and small trees, and a leader tuft at the top. Tamarack
-    uses the bottle-brush spray, hemlock the flat two-ranked spray, drooping. A dark inner cone shows through the sprays.
+    in a shallow V along its shoot (a fir's flatter), mirrored at random; one card beyond the near level. Hemlock is
+    set out like the fir (two-ranked, a flat V) on its drooping limbs; tamarack's pictures show its needles in tufts on
+    spur shoots along the older wood and single along the new.
   - Pines: **shoot-tip tufts.** A pine holds its needles in brushes round the last few years of each shoot, with
     bare wood behind, so its crown reads as clumps at the branch ends with sky between them. Each species has two
-    painted pictures (`PINE_TUFTS`): one shoot tip, and a branch end (the leading shoot and its last whorls of side
+    pictures, rendered (`textures/conifers/`) or else painted (`PINE_TUFTS`): one shoot tip, and a branch end (the leading shoot and its last whorls of side
     shoots). Both are painted as projections of a real 3D brush: every needle has a direction round the shoot, is
     drawn back to front, shaded by how far it stands toward the viewer, lighter toward its tip, the oldest needles
     at the base widest and some yellowing. Each live shoot ends in a branch-end card (a shoot-tip card on short
@@ -348,7 +347,7 @@ node test/drive-app.mjs out/     # the app in Chromium: demo scene, streaming, s
   triangles per tree.
 - **Species within a growth form share generators.** All conifers use one excurrent grower and all
   broadleaves one decurrent grower, with species rules (arrangement, crown profile, droop, fork, foliage
-  kind) and their own painted foliage (in the atlas: a shoot and a branchlet for each spruce and the fir, a shoot tip and a branch end for each pine, the tamarack and hemlock sprays, and the broadleaf clusters).
+  kind) and their own painted foliage (in the atlas: a shoot and a branchlet for each spruce, the fir, hemlock and tamarack, a shoot tip and a branch end for each pine, and the broadleaf clusters).
 - **One terrain square.** The explorer loads a single square (250 m – 2 km), not streamed terrain tiles.
   The engine still places and streams by 32 m chunks around the camera, so it is ready for tiled terrain:
   chunk ids depend only on world position.

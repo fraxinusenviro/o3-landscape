@@ -42,4 +42,15 @@ atlas (`../veg/atlas.js`) hangs them on its painted twigs in place of drawn leav
 
 The scans are of leaves of these FORMS; ambientCG does not name the species, and they are not claimed to be the Acadian
 species they stand in for. No suitable CC0 scans of spruce, fir, hemlock, pine or tamarack shoots were found (ambientCG's
-needle set is a cypress-like spray), so conifer foliage is still drawn in code.
+needle set is a cypress-like spray); the conifers have rendered pictures of their own instead (below).
+
+## Conifer pictures
+
+`conifers/` holds the conifers' foliage pictures: for each spruce, balsam fir, hemlock and tamarack a single shoot
+(`*_shoot.png`, 512 × 256) and a whole branchlet (`*_branchlet.png`, 1024 × 512); for each pine a shoot tip (`*_tip.png`)
+and a branch end (`*_end.png`), 682 × 512. Each has a depth map (`*_depth.png`, grey, white nearest the viewer). They are
+original procedural 3D renders (orthographic, from above) made for the project by its consultant to the atlas brief
+("OZONE conifer foliage cards", first pass, v1), with no third-party imagery; supplied at twice this size and reduced to the
+atlas regions' size (box filter on premultiplied alpha; depth averaged over the covered pixels). The foliage atlas
+(`../veg/atlas.js`, `CONIFER_PICTURES`) draws them in place of its painted conifer pictures, darkened to the painted
+pictures' brightness; a picture that cannot be read is painted.

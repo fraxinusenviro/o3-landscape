@@ -943,17 +943,20 @@ const reliefTexture=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,treeAtlas.width,treeAtlas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,treeAtlas.relief);gl.generateMipmap(gl.TEXTURE_2D);treeAtlas.relief=null;
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;})();
-/* SCANNED LEAVES. The atlas is first painted with drawn leaves, so the page starts at once and works offline; then the leaf
- * scans (textures/leaves_*.png: ambientCG, CC0) are read and the broadleaf sprays are repainted with them — photographs of
- * real sugar maple-form, red maple-form and birch-form leaves on the same twigs — and both textures are replaced in place. */
+/* SCANNED LEAVES AND CONIFER PICTURES. The atlas is first painted with drawn leaves and shoots, so the page starts at once and
+ * works offline; then the leaf scans (textures/leaves_*.png: ambientCG, CC0) and the conifer pictures (textures/conifers/:
+ * rendered shoots, branchlets and pine tufts, each with a depth map) are read, the atlas is repainted with them — photographs
+ * of real sugar maple-form, red maple-form and birch-form leaves on the same twigs, and the pictures in place of the painted
+ * conifer shoots — and both textures are replaced in place. Whatever could not be read stays painted. */
 const LEAF_SCANS={maple:['textures/leaves_maple.png',4,.56,[.56,.70,.52]],redmaple:['textures/leaves_redmaple.png',7,.6,[.80,.84,.74]],birch:['textures/leaves_birch.png',6,.93,[.58,.72,.46]]};
 (async function loadLeafScans(){try{const scans={};
   await Promise.all(Object.entries(LEAF_SCANS).map(async([k,[src,n,blade,tone]])=>{try{scans[k]=VegAtlas.prepareScans(await loadImage(src),n,blade,tone);}catch(e){console.warn('[trees] leaf scan not read, drawn leaves kept: '+src);}}));
-  if(!Object.keys(scans).length)return;const t0=performance.now(),A=VegAtlas.buildAtlas(null,scans);
+  const pics=await VegAtlas.loadConiferPictures(loadImage).catch(()=>({})),picked=Object.keys(pics).filter(k=>pics[k].some(Boolean));
+  if(!Object.keys(scans).length&&!picked.length)return;const t0=performance.now(),A=VegAtlas.buildAtlas(null,scans,pics);
   for(const [tex,px] of[[atlasTexture,A.pixels],[reliefTexture,A.relief]]){gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,A.width,A.height,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D);}
-  treeAtlas.pixels=A.pixels;for(const k in A.avg)if(treeAtlas.avg[k])for(let i=0;i<3;i++)treeAtlas.avg[k][i]=A.avg[k][i];treeAtlas.scanned=Object.keys(scans);
-  SHADOW.dirty=true;window.dispatchEvent(new Event('ozone-atlas'));console.log('[trees] scanned leaves ('+treeAtlas.scanned.join(', ')+') painted into the atlas in '+Math.round(performance.now()-t0)+' ms');
- }catch(e){console.warn('[trees] scanned leaves not used',e);}})();
+  treeAtlas.pixels=A.pixels;for(const k in A.avg)if(treeAtlas.avg[k])for(let i=0;i<3;i++)treeAtlas.avg[k][i]=A.avg[k][i];treeAtlas.scanned=Object.keys(scans);treeAtlas.pictured=picked;
+  SHADOW.dirty=true;window.dispatchEvent(new Event('ozone-atlas'));console.log('[trees] scanned leaves ('+treeAtlas.scanned.join(', ')+') and conifer pictures ('+picked.join(', ')+') painted into the atlas in '+Math.round(performance.now()-t0)+' ms');
+ }catch(e){console.warn('[trees] scanned leaves and conifer pictures not used',e);}})();
 function createModelVAO(vertices){const bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=0;i<vertices.length;i+=10)for(let c=0;c<3;c++){const v=vertices[i+c];if(v<bb[c])bb[c]=v;if(v>bb[c+3])bb[c+3]=v;}
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);const stride=40;
   for(let [name,n,offset] of [['aPos',3,0],['aNorm',3,12],['aUV',2,24],['aPart',1,32],['aAO',1,36]]){let loc=attrib(treeProgram,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,stride,offset);}

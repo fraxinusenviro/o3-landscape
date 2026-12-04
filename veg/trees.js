@@ -103,10 +103,10 @@
       trunk: { dbh: 0.55, taper: 0.8, flare: 0.32, curvature: 0.15, lean: 1.2, irregularity: 0.22, nod: 0.06 },
       crown: { shape: 'broadcone', base: 0.2, width: 0.44, asymmetry: 0.2 },
       branching: { arrangement: 'alternate', frequency: 3.6, perWhorl: [1, 1], internode: 0.3, interwhorl: 0, inclBase: 96, inclTop: 70, droop: 0.42, upturn: 0, pendulous: 0.75, apical: 0.9, levels: 3, childDensity: [0, 3.4, 3.6], childAngle: [0, 60, 55], lengthRatio: [0, 0.4, 0.42], radiusRatio: 0.28, mortality: 0.2, lenVar: 0.3, gnarl: 0.08, stubs: 0.5 },
-      foliage: { kind: 'flat', needle: 0.013, spray: 0.10, density: 1.15, start: 0.2, spacing: 0.1 },
+      foliage: { kind: 'flat', needle: 0.013, spray: 0.10, density: 1.15, start: 0.2, spacing: 0.1, axial: 6 },
       colors: { summer: [[0.08, 0.18, 0.10], [0.20, 0.32, 0.16]], autumn: [[0.08, 0.17, 0.10], [0.19, 0.30, 0.15]], spring: [[0.09, 0.20, 0.10], [0.40, 0.54, 0.20]] },
       bark: { layer: 0, tint: [0.78, 0.58, 0.48], color: [0.33, 0.20, 0.15] },
-      render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'flat' },
+      render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'hemlock' },
       wood: { stiffness: 0.38, leafLoad: 1.1 },
     },
     bspruce: {
@@ -142,7 +142,7 @@
       foliage: { kind: 'brush', needle: 0.025, spray: 0.1, density: 0.7, start: 0.25, spacing: 0.15 },
       colors: { summer: [[0.30, 0.46, 0.17], [0.48, 0.62, 0.25]], autumn: [[0.70, 0.55, 0.12], [0.88, 0.74, 0.25]], spring: [[0.38, 0.58, 0.22], [0.60, 0.75, 0.35]] },
       bark: { layer: 0, tint: [1.05, 0.9, 0.82], color: [0.38, 0.27, 0.22] },
-      render: { wind: [0.012, 0.04, 3.2], trans: 0.45, atlas: 'spruce' },
+      render: { wind: [0.012, 0.04, 3.2], trans: 0.45, atlas: 'tamarack' },
       wood: { stiffness: 1, leafLoad: 0.7 },
     },
     smaple: {

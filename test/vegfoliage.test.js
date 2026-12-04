@@ -1,7 +1,7 @@
 /* node --test test/*.test.js  — foliage: pine shoot-tip tufts, spruce and fir shoots, the shade the foliage casts on itself, the new pines. */
 const test = require('node:test'), assert = require('node:assert');
 const T = require('../veg/trees.js'), A = require('../veg/atlas.js'), E = require('../veg/ecology.js'), C = require('../veg/core.js');
-const PINES = ['rpine', 'wpine', 'jpine'], SHOOTED = ['rspruce', 'wspruce', 'bspruce', 'bfir'];
+const PINES = ['rpine', 'wpine', 'jpine'], SHOOTED = ['rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack'];
 const G = require('../veg/glb.js');
 const sk = (sp, o = {}) => { const s = T.growTree(T.resolveTreeParams(sp, Object.assign({ seed: 11, stage: 'mature' }, o))); T.meshTree(s, 0); return s; };
 
@@ -82,7 +82,7 @@ test('the pine forest community and the barrens use the new pines, and every spe
   assert.ok(s('jpine', moist) < s('rpine', moist) && s('rpine', moist) < s('wpine', moist), 'on moister ground: white pine > red pine > jack pine');
 });
 
-test('spruces and fir have their own shoot and branchlet pictures in the atlas', () => {
+test('spruces, fir, hemlock and tamarack have their own shoot and branchlet pictures in the atlas', () => {
   for (const sp of SHOOTED) {
     const p = T.TREE_PRESETS[sp];
     assert.ok(A.SHOOTS[p.render.atlas] && A.SHOOT_SPRAYS[p.render.atlas], `${sp} draws shoots`);
@@ -95,15 +95,16 @@ test('spruces and fir have their own shoot and branchlet pictures in the atlas',
   assert.ok(A.SHOOT_SPRAYS.bfir.ranks > 0, 'a fir lays its needles in two ranks');
 });
 
-test('spruce and fir foliage follows the skeleton: every live secondary branch carries a picture set along it', () => {
+test('spruce, fir, hemlock and tamarack foliage follows the skeleton: every live secondary branch carries a picture set along it', () => {
   for (const sp of SHOOTED) {
     const s = sk(sp), H = s.P.heightM;
     assert.ok(s.cards.length > 300 && s.cards.every((c) => c.shoot && c.vee > 0), `${sp}: ${s.cards.length} shoot cards`);
     const sec = s.branches.filter((b) => !b.dead && b.level === 2 && b.length * H > 0.08);
     let carried = 0;
     for (const b of sec) {
-      const base = b.pts[0], dir = C.V.norm(C.V.sub(b.pts[b.pts.length - 1], base));
-      if (s.cards.some((c) => C.V.len(C.V.sub(c.o, base)) * H < 0.05 && C.V.dot(c.y, dir) > 0.6)) carried++;
+      // its first picture starts within a few per cent of its length of the base, and runs out along the first stretch of it
+      const lenM = b.length * H, base = b.pts[0], dir = C.V.norm(C.V.sub(b.pts[Math.max(1, Math.round((b.pts.length - 1) * Math.min(1, 0.6 / lenM)))], base));
+      if (s.cards.some((c) => C.V.len(C.V.sub(c.o, base)) * H < Math.max(0.05, lenM * 0.04) && C.V.dot(c.y, dir) > 0.6)) carried++;
     }
     assert.ok(carried / sec.length > 0.97, `${sp}: ${carried} of ${sec.length} secondaries carry a picture from their base`);
     // every limb's leading end is clothed
@@ -113,7 +114,7 @@ test('spruce and fir foliage follows the skeleton: every live secondary branch c
   }
 });
 
-test('spruce and fir: two cards in a V up close, one beyond; triangles within budget; the mesh is valid', () => {
+test('spruce, fir, hemlock and tamarack: two cards in a V up close, one beyond; triangles within budget; the mesh is valid', () => {
   for (const sp of SHOOTED) for (const stage of ['juvenile', 'mature']) {
     const t = T.generateTree(sp, { seed: 3, stage });
     assert.ok(t.triangles[0] < 30000, `${sp} ${stage}: ${t.triangles[0]} triangles up close`);
@@ -127,5 +128,21 @@ test('a GLB export keeps the foliage cards, whatever age fraction their part car
     const out = G.exportPlant(T.generateTree(sp, { seed: 3 }), T.treeMaterial(sp), {});
     const glb = G.readGLB(out.glb || out);
     assert.ok(glb.json.materials.some((m) => m.name === 'Foliage cards'), sp);
+  }
+});
+
+test('every conifer picture file exists at its atlas region size, with a depth map of the same size', () => {
+  const fs = require('fs'), path = require('path');
+  const pngSize = (f) => { const b = fs.readFileSync(f); assert.equal(b.toString('ascii', 1, 4), 'PNG', f); return [b.readUInt32BE(16), b.readUInt32BE(20), b[25]]; };
+  for (const [k, c] of Object.entries(A.CONIFER_PICTURES)) {
+    assert.equal(c.files.length, A.PX[k].length, k);
+    assert.ok(c.tone > 0.3 && c.tone <= 1, k);
+    c.files.forEach((f, i) => {
+      const r = A.PX[k][i], dir = path.join(__dirname, '..', 'textures', 'conifers');
+      const [w, h, type] = pngSize(path.join(dir, f + '.png'));
+      assert.deepEqual([w, h], [r[2] - r[0], r[3] - r[1]], f);
+      assert.equal(type, 6, `${f}: RGBA`);
+      assert.deepEqual(pngSize(path.join(dir, f + '_depth.png')).slice(0, 2), [w, h], f + '_depth');
+    });
   }
 });

@@ -1,13 +1,15 @@
 /* Procedural Vegetation Engine — the foliage atlas (VegAtlas).
  *
- * One 2048 × 4096 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
- * explorer samples: conifer shoots (spruce and fir branchlets, the flat hemlock spray, pine tufts),
+ * One 2048 × 4864 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
+ * explorer samples: conifer shoots (spruce, fir, hemlock and tamarack branchlets, pine tufts),
  * broadleaf leaf clusters (sugar maple, red maple, birch), fern fronds, forest-floor forbs
  * and the understorey shrub. The LAYOUT (which rectangle holds what, as UV regions) is pure data and
  * loads anywhere — the tree generator writes card UVs from it in a worker or under node:test; the
  * PAINTING needs a canvas and runs in the page.
  *
- * Painting is deterministic (seeded); the texture is the same on every load and every machine.
+ * Painting is deterministic (seeded); the texture is the same on every load and every machine. The conifers' pictures
+ * can instead come from image files (CONIFER_PICTURES, textures/conifers/): the page draws the atlas first, then
+ * repaints it with whatever pictures it could read, a painted one standing in for any it could not.
  */
 (function (root, factory) {
   const m = factory();
@@ -15,7 +17,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 4096;
+  const ATLAS_W = 2048, ATLAS_H = 4864;
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -35,6 +37,9 @@
     wspruce: [[512, 1536, 1024, 1792], [1024, 3072, 2048, 3584]],
     bspruce: [[0, 1792, 512, 2048], [0, 3584, 1024, 4096]],
     bfir: [[512, 1792, 1024, 2048], [1024, 3584, 2048, 4096]],
+    // Hemlock and tamarack, the same two pictures, in the strip below (branchlets, then the single shoots under them).
+    hemlock: [[0, 4608, 512, 4864], [0, 4096, 1024, 4608]],
+    tamarack: [[512, 4608, 1024, 4864], [1024, 4096, 2048, 4608]],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -44,16 +49,17 @@
     flat: region(PX.flat),
     rpine: PX.rpine.map((p) => region(p)), wpine: PX.wpine.map((p) => region(p)), jpine: PX.jpine.map((p) => region(p)),
     rspruce: PX.rspruce.map((p) => region(p, 2)), wspruce: PX.wspruce.map((p) => region(p, 2)), bspruce: PX.bspruce.map((p) => region(p, 2)), bfir: PX.bfir.map((p) => region(p, 2)),
+    hemlock: PX.hemlock.map((p) => region(p, 2)), tamarack: PX.tamarack.map((p) => region(p, 2)),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
   REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W;
-  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
+  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
   // Which texture a tree's foliage cards use: shoot sprays run ALONG the card (alongU), leaf clusters face it.
   // TUFTS are pine shoot tips, round in section: drawn as three crossed cards about the shoot.
   // SHOOTS are spruce and fir branchlets (SHOOT_SPRAYS): set along the tree's own shoots, in a shallow V of two cards.
-  const SPRAYS = { spruce: true, flat: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true };
+  const SPRAYS = { spruce: true, flat: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
   const TUFTS = { rpine: true, wpine: true, jpine: true };
-  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true };
+  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
 
   function rng(seed) {
@@ -562,6 +568,33 @@
       cols: [[30, 60, 34], [36, 70, 40], [26, 52, 30], [42, 76, 44]], newCols: [[84, 124, 62], [96, 136, 70]], hi: [140, 176, 140], old: 0.03,
       oldCols: [[130, 120, 70], [110, 100, 60]], twig: [[118, 108, 84], [66, 60, 48]], twigW: [5.5, 2.4], bud: [[110, 70, 60], [170, 130, 110]], round: true,
     },
+    // Painted only where textures/conifers/ is not read: hemlock as a small, fine, two-ranked spray; tamarack as soft,
+    // spreading needles (its spur-shoot tufts come with the pictures).
+    hemlock: {
+      lengthM: [0.25, 0.6], needle: [0.009, 0.014], dens: 1500, theta: [86, 64], curve: 0.08, upper: 0, ranks: 0.2, topShare: 0.18, tilt: 0.08, spread: [0.9, 1.25], w: 2.8, wNew: 2.4,
+      cols: [[30, 64, 36], [36, 74, 42], [26, 56, 32], [44, 82, 48]], newCols: [[86, 128, 64], [98, 140, 72]], hi: [150, 184, 150], old: 0.03,
+      oldCols: [[130, 120, 70], [110, 100, 60]], twig: [[120, 86, 60], [70, 50, 38]], twigW: [4, 1.8], bud: [[120, 80, 56], [170, 130, 100]],
+    },
+    tamarack: {
+      lengthM: [0.3, 0.7], needle: [0.02, 0.03], dens: 900, theta: [70, 44], curve: 0.06, upper: 0.2, tilt: 0.5, spread: [0.6, 0.95], w: 2.2, wNew: 2.0,
+      cols: [[70, 108, 40], [82, 122, 46], [60, 94, 36], [96, 134, 52]], newCols: [[118, 156, 64], [130, 166, 72]], hi: [180, 210, 130], old: 0.02,
+      oldCols: [[150, 136, 70], [130, 116, 60]], twig: [[130, 84, 54], [80, 52, 36]], twigW: [4.5, 2], bud: [[140, 90, 56], [190, 140, 100]],
+    },
+  };
+  /* CONIFER PICTURES from image files (textures/conifers/<name>.png, each with <name>_depth.png): rendered at twice the
+   * atlas size by the project's consultant and reduced to the region size. Per species, the two pictures in the order of
+   * its PX regions. `tone` scales their brightness to the painted pictures' (the renderer keeps a picture's values while
+   * it recolours, and these pictures are lit brighter). */
+  const CONIFER_PICTURES = {
+    rspruce: { files: ['rspruce_shoot', 'rspruce_branchlet'], tone: 0.62 },
+    wspruce: { files: ['wspruce_shoot', 'wspruce_branchlet'], tone: 0.58 },
+    bspruce: { files: ['bspruce_shoot', 'bspruce_branchlet'], tone: 0.66 },
+    bfir: { files: ['bfir_shoot', 'bfir_branchlet'], tone: 0.65 },
+    hemlock: { files: ['hemlock_shoot', 'hemlock_branchlet'], tone: 0.62 },
+    tamarack: { files: ['tamarack_shoot', 'tamarack_branchlet'], tone: 0.62 },
+    rpine: { files: ['rpine_tip', 'rpine_end'], tone: 0.68 },
+    wpine: { files: ['wpine_tip', 'wpine_end'], tone: 0.76 },
+    jpine: { files: ['jpine_tip', 'jpine_end'], tone: 0.79 },
   };
   function paintShootSystem(ctx, ox, oy, W, H, r, spec, variant) {
     const cy = oy + H / 2, rgb = (c, k) => `rgb(${clamp(c[0] * k, 0, 255) | 0},${clamp(c[1] * k, 0, 255) | 0},${clamp(c[2] * k, 0, 255) | 0})`;
@@ -694,10 +727,22 @@
     return { leaves, blade };
   }
 
+  /* Read the conifer pictures: `loadImage(src)` resolves to an image. Resolves to buildAtlas's `pictures` — whatever could be
+   * read; a picture whose file is missing is left out (and painted), a missing depth map read from the picture's brightness. */
+  async function loadConiferPictures(loadImage, dir = 'textures/conifers/') {
+    const out = {}, quiet = (src) => loadImage(src).catch(() => null);
+    await Promise.all(Object.entries(CONIFER_PICTURES).map(async ([k, c]) => {
+      out[k] = await Promise.all(c.files.map(async (f) => { const [img, depth] = await Promise.all([quiet(dir + f + '.png'), quiet(dir + f + '_depth.png')]); return img ? { img, depth } : null; }));
+    }));
+    return out;
+  }
+
   /* Paint the whole atlas. `canvasFactory(w, h)` returns a canvas (document or OffscreenCanvas). `scans` (optional) holds
-   * prepared scanned leaves by species — { maple, redmaple, birch } from prepareScans; a species without them is drawn. */
-  function buildAtlas(canvasFactory, scans) {
-    scans = scans || {};
+   * prepared scanned leaves by species — { maple, redmaple, birch } from prepareScans; a species without them is drawn.
+   * `pictures` (optional) holds conifer pictures read from CONIFER_PICTURES' files: { rspruce: [{ img, depth }, …], … }, in
+   * the order of the species' regions; a picture that is missing is painted. */
+  function buildAtlas(canvasFactory, scans, pictures) {
+    scans = scans || {}; pictures = pictures || {};
     const cv = canvasFactory ? canvasFactory(ATLAS_W, ATLAS_H) : (() => { const c = document.createElement('canvas'); c.width = ATLAS_W; c.height = ATLAS_H; return c; })();
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     // A second canvas for what the colour cannot say: the tilt of each painted leaf (see RELIEF below).
@@ -712,12 +757,26 @@
     PX.forb.forEach((p, i) => clip(p, 4, () => paintForb(ctx, p[0], p[1], r, ['flower', 'leaf', 'flower', 'berry'][i])));
     clip(PX.shrub, 6, () => paintShrubCluster(ctx, PX.shrub[0], PX.shrub[1], r));
     const rf = rng(5531); clip(PX.flat, 6, () => paintFlatSpray(ctx, PX.flat[0], PX.flat[1], rf));
-    for (const [k, seed] of [['rpine', 6211], ['wpine', 6323], ['jpine', 6437]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 2, () => paintPineTuft(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, PINE_TUFTS[k], i)); });
-    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
+    // Conifer pictures: from a file where one was read (its depth map drawn alongside), else painted.
+    let dctx = null; const toned = [];
+    const picture = (k, i, p) => {
+      const q = pictures[k] && pictures[k][i]; if (!q || !q.img) return false;
+      ctx.drawImage(q.img, p[0], p[1], p[2] - p[0], p[3] - p[1]); toned.push([p, CONIFER_PICTURES[k].tone]);
+      if (q.depth) {
+        if (!dctx) { const dc = canvasFactory ? canvasFactory(ATLAS_W, ATLAS_H) : (() => { const c = document.createElement('canvas'); c.width = ATLAS_W; c.height = ATLAS_H; return c; })(); dctx = dc.getContext('2d', { willReadFrequently: true }); }
+        dctx.drawImage(q.depth, p[0], p[1], p[2] - p[0], p[3] - p[1]);
+      }
+      return true;
+    };
+    for (const [k, seed] of [['rpine', 6211], ['wpine', 6323], ['jpine', 6437]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 2, () => paintPineTuft(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, PINE_TUFTS[k], i)); });
+    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489], ['hemlock', 7537], ['tamarack', 7621]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
     const img = ctx.getImageData(0, 0, ATLAS_W, ATLAS_H), d = img.data;
+    for (const [p, t] of toned) for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) { d[i] *= t; d[i + 1] *= t; d[i + 2] *= t; }
+    // The pictures' depth (white = nearest the viewer): it stands for the painted brightness as the relief's height (below).
+    const dep = dctx ? dctx.getImageData(0, 0, ATLAS_W, ATLAS_H).data : null;
     // Average opaque colour per region (solid crown mass, distant models), then bleed it
     // into transparent texels so mipmaps don't darken the cut-out edges.
-    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir };
+    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack };
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
       const s = [0, 0, 0]; let n = 0;
@@ -740,10 +799,10 @@
       const k = y * W + x, o = k * 4, opaque = d[o + 3] > 40;
       const gx = opaque ? lum[y * W + Math.min(W - 1, x + 1)] - lum[y * W + Math.max(0, x - 1)] : 0, gy = opaque ? lum[Math.min(H - 1, y + 1) * W + x] - lum[Math.max(0, y - 1) * W + x] : 0;
       const tilt = nd[o + 3] > 128 && opaque;
-      relief[o] = clamp((tilt ? nd[o] : 128) - gx * 520, 0, 255); relief[o + 1] = clamp((tilt ? nd[o + 1] : 128) - gy * 520, 0, 255); relief[o + 2] = tilt && nd[o + 2] !== 200 ? nd[o + 2] : clamp(lum[k] * 2.4, 0, 1) * 255; relief[o + 3] = 255;
+      relief[o] = clamp((tilt ? nd[o] : 128) - gx * 520, 0, 255); relief[o + 1] = clamp((tilt ? nd[o + 1] : 128) - gy * 520, 0, 255); relief[o + 2] = tilt && nd[o + 2] !== 200 ? nd[o + 2] : dep && dep[o + 3] > 128 && dep[o] > 0 ? 60 + dep[o] * 0.76 : clamp(lum[k] * 2.4, 0, 1) * 255; relief[o + 3] = 255;
     }
     return { width: ATLAS_W, height: ATLAS_H, pixels: new Uint8Array(d.buffer), relief, avg };
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, PINE_TUFTS, SHOOT_SPRAYS, regionsFor, buildAtlas, prepareScans };
+  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, prepareScans };
 });

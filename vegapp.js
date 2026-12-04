@@ -197,6 +197,7 @@
     V.mode = V.mode === m ? null : m;
     if (V.mode) document.exitPointerLock?.();
     document.querySelectorAll('[data-veg-mode]').forEach((b) => b.classList.toggle('active', b.dataset.vegMode === V.mode));
+    studio.querySelector('.veg-head-add').textContent = V.mode === 'place' ? 'STOP ADDING' : 'ADD TO TERRAIN';
     if (!studio.hidden) minimiseStudio(V.mode === 'place');
     if (V.mode === 'place') showToast('Click the ground to add the specimen · click the Plant Studio bar or the button again to stop');
     if (V.mode === 'select') showToast('Click a plant to inspect and edit it');
@@ -299,9 +300,10 @@
   studio.className = 'veg-studio panel'; studio.id = 'vegStudio'; studio.hidden = true; studio.setAttribute('role', 'dialog'); studio.setAttribute('aria-label', 'Plant Studio');
   studio.innerHTML = H`
     <div class="veg-studio-head" id="vegStudioHead"><span class="eyebrow">PLANT STUDIO</span><b id="vegStudioTitle"></b>
-      <span class="veg-studio-tools"><button id="vegStudioTurn" title="Turn the plant slowly">⟳</button><button id="vegStudioView" title="Reset the view">⌂</button><button id="vegStudioMax" title="Fill the window / restore">⤢</button><button id="vegStudioClose" title="Close (Esc)">✕</button></span></div>
+      <span class="veg-studio-tools"><button class="veg-head-seed" id="vegHeadSeed" title="New random seed: the next plants you add are a different tree of the same kind">↻ <span id="vegHeadSeedNo"></span></button><button class="veg-head-add" data-veg-mode="place" title="Click the ground to add this plant (repeat clicks add more); click again to stop">ADD TO TERRAIN</button><button class="veg-head-win" id="vegStudioView" title="Reset the view">⌂</button><button class="veg-head-win" id="vegStudioMax" title="Fill the window / restore">⤢</button><button id="vegStudioClose" title="Close (Esc)">✕</button></span></div>
     <div class="veg-studio-body">
       <div class="veg-studio-stage"><canvas id="vegPreview" class="veg-preview" aria-label="Specimen preview: drag to turn, wheel to zoom"></canvas>
+        <div class="veg-turn" role="group" aria-label="Turntable"><button id="vegTurnOn" title="Turn the plant slowly">⟳ ROTATE</button><button id="vegTurnOff" class="active" title="Stop turning">❚❚ PAUSE</button></div>
         <div class="veg-lod" role="group" aria-label="Level of detail"><button data-veg-lod="0" class="active" title="Near: full geometry">NEAR</button><button data-veg-lod="1" title="Mid distance">MID</button><button data-veg-lod="2" title="Far">FAR</button></div>
         <div class="veg-studio-stats" id="vegSpecStats"></div></div>
       <div class="veg-studio-side">
@@ -325,14 +327,22 @@
   function openStudio() {
     studio.hidden = false; studio.classList.remove('veg-studio-min'); studioMinimised = false;
     if (!V.spec.plant) regenerateSpecimen(); else if (preview) preview.render();
-    $v('vegStudioOpen').classList.add('active');
+    $v('vegStudioOpen').classList.add('active'); syncTurn();
   }
-  function closeStudio() { studio.hidden = true; if (V.mode === 'place') setVegMode('place'); if (preview) preview.setAutoTurn(false); $v('vegStudioTurn').classList.remove('active'); $v('vegStudioOpen').classList.remove('active'); }
-  function minimiseStudio(on) { studioMinimised = on; studio.classList.toggle('veg-studio-min', on); if (!on && preview) requestAnimationFrame(() => preview.render()); }
+  function closeStudio() { studio.hidden = true; if (V.mode === 'place') setVegMode('place'); syncTurn(); $v('vegStudioOpen').classList.remove('active'); }
+  function minimiseStudio(on) { studioMinimised = on; studio.classList.toggle('veg-studio-min', on); syncTurn(); if (!on && preview) requestAnimationFrame(() => preview.render()); }
+  /* Turntable: ROTATE turns the plant slowly until PAUSE. The choice is kept while the studio is closed or folded into its bar
+   * (the turning itself stops then, as nothing is shown). */
+  let turnWanted = false;
+  function syncTurn() {
+    if (preview) preview.setAutoTurn(turnWanted && !studio.hidden && !studioMinimised);
+    $v('vegTurnOn').classList.toggle('active', turnWanted); $v('vegTurnOff').classList.toggle('active', !turnWanted);
+  }
+  $v('vegTurnOn').addEventListener('click', () => { turnWanted = true; syncTurn(); });
+  $v('vegTurnOff').addEventListener('click', () => { turnWanted = false; syncTurn(); });
   $v('vegStudioOpen').addEventListener('click', () => (studio.hidden ? openStudio() : closeStudio()));
   $v('vegStudioClose').addEventListener('click', closeStudio);
   $v('vegStudioView').addEventListener('click', () => preview && preview.resetView());
-  $v('vegStudioTurn').addEventListener('click', (e) => { if (!preview) return; preview.setAutoTurn(!preview.autoTurn); e.currentTarget.classList.toggle('active', preview.autoTurn); });
   $v('vegStudioMax').addEventListener('click', () => { studio.classList.toggle('veg-studio-full'); studio.style.left = studio.style.top = studio.style.width = studio.style.height = ''; if (preview) requestAnimationFrame(() => preview.render()); });
   studio.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeStudio(); } });
   (function dragHead() {
@@ -354,7 +364,7 @@
     document.querySelectorAll('[data-veg-kind]').forEach((b) => b.classList.toggle('active', b.dataset.vegKind === V.spec.kind));
     $v('vegSpecies').innerHTML = optionList(presets(), V.spec.species);
     $v('vegStage').innerHTML = stages().map((s) => `<option value="${s}"${s === V.spec.stage ? ' selected' : ''}>${stageNames[s]}</option>`).join('');
-    $v('vegSeed').value = V.spec.seed;
+    $v('vegSeed').value = V.spec.seed; $v('vegHeadSeedNo').textContent = V.spec.seed;
     const tree = V.spec.kind === 'tree'; $v('vegFormRow').hidden = !tree;
     if (tree) { const fs = VT.formsFor(VT.TREE_PRESETS[V.spec.species].type); if (!fs.includes(V.spec.form)) V.spec.form = 'forest'; $v('vegForm').innerHTML = fs.map((f) => `<option value="${f}"${f === V.spec.form ? ' selected' : ''}>${esc(VT.GROWTH_FORMS[f].name)}</option>`).join(''); }
   }
@@ -386,7 +396,7 @@
         sp.plant = sp.kind === 'tree' ? VT.generateTree(sp.species, { seed: sp.seed, stage: sp.stage, form: sp.form, params: sp.params, quality: Math.max(1, q().proto) }) : VF.generateFern(sp.species, { seed: sp.seed, stage: sp.stage, params: sp.params, quality: q().proto, season: V.settings.season });
       } catch (e) { showToast('Generation failed: ' + e.message); return; }
       const ms = performance.now() - t0, st = sp.plant.stats;
-      if (!preview) { try { preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas }); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
+      if (!preview) { try { preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas }); syncTurn(); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
       if (preview) { preview.setLod(sp.lod); preview.setPlant(sp.plant, material(sp.species)); }
       const P = sp.plant.params;
       $v('vegStudioTitle').textContent = `${P.name} · ${stageNames[P.stage] || P.stage}${sp.kind === 'tree' && P.form !== 'forest' ? ' · ' + VT.GROWTH_FORMS[P.form].name.toLowerCase() : ''}`;
@@ -401,8 +411,11 @@
   $v('vegSpecies').addEventListener('change', (e) => { V.spec.species = e.target.value; V.spec.params = {}; fillSpecimenSelectors(); regenerateSpecimen(); });
   $v('vegStage').addEventListener('change', (e) => { V.spec.stage = e.target.value; V.spec.params = {}; regenerateSpecimen(); });
   $v('vegForm').addEventListener('change', (e) => { V.spec.form = e.target.value; V.spec.params = {}; regenerateSpecimen(); });
-  $v('vegSeed').addEventListener('change', (e) => { V.spec.seed = Math.max(0, Math.floor(Number(e.target.value) || 0)); regenerateSpecimen(false); });
-  $v('vegNewSeed').addEventListener('click', () => { V.spec.seed = Math.floor(Math.random() * 1e6); $v('vegSeed').value = V.spec.seed; regenerateSpecimen(false); });
+  function setSeed(seed) { V.spec.seed = seed; $v('vegSeed').value = seed; $v('vegHeadSeedNo').textContent = seed; regenerateSpecimen(false); }
+  $v('vegSeed').addEventListener('change', (e) => setSeed(Math.max(0, Math.floor(Number(e.target.value) || 0))));
+  $v('vegNewSeed').addEventListener('click', () => setSeed(Math.floor(Math.random() * 1e6)));
+  // In the folded bar while adding to the terrain: a new seed for the next plants, without opening the studio.
+  $v('vegHeadSeed').addEventListener('click', () => { setSeed(Math.floor(Math.random() * 1e6)); showToast(`New seed ${V.spec.seed}: the next ${VE.speciesName(V.spec.species)} you add is a different tree`); });
   $v('vegReset').addEventListener('click', () => { V.spec.params = {}; regenerateSpecimen(); });
   document.querySelectorAll('[data-veg-lod]').forEach((b) => b.addEventListener('click', () => { V.spec.lod = +b.dataset.vegLod; document.querySelectorAll('[data-veg-lod]').forEach((x) => x.classList.toggle('active', x === b)); if (preview) preview.setLod(V.spec.lod); }));
   $v('vegGlb').addEventListener('click', () => { const p = V.spec.plant; if (!p) return; download(VegGLB.exportPlant(p, material(V.spec.species), glbOpts), fileSafe(`${V.spec.species}-${V.spec.stage}-seed${V.spec.seed}.glb`), 'model/gltf-binary'); });

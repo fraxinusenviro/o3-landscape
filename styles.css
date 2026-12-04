@@ -110,8 +110,16 @@
 .veg-studio-stats b{color:#e4eecf}.veg-studio-stats i{color:#a9c9b5}
 .veg-studio-side{min-height:0;overflow:auto;padding:10px 14px 14px;scrollbar-width:thin;scrollbar-color:#576d67 transparent}
 .veg-studio-full{left:16px!important;top:96px!important;right:16px;bottom:66px;width:auto!important;height:auto!important;resize:none}
-.veg-studio-min{height:auto!important;min-height:0;resize:none;width:360px!important;min-width:0}.veg-studio-min .veg-studio-body{display:none}
-.veg-studio-min .veg-studio-head{cursor:pointer}.veg-studio-min .veg-studio-head:after{content:'click to return';margin-left:6px;color:#9eb5ab;font-size:9px;letter-spacing:.8px}
+.veg-studio-head b{min-width:0}
+.veg-studio-tools .veg-head-add,.veg-studio-tools .veg-head-seed{width:auto;padding:0 10px;font-size:10px;font-weight:700;letter-spacing:.8px;white-space:nowrap}
+.veg-studio-tools .veg-head-add{background:#dffab9;color:#11221a;border-color:#dffab9}.veg-studio-tools .veg-head-add:hover{background:#ecffd2;color:#11221a}
+.veg-studio-tools .veg-head-add.active{background:#375f49bb;color:#d0f6b1;border-color:#9ecf7c}
+.veg-studio-tools .veg-head-seed{display:none;font-variant-numeric:tabular-nums}.veg-studio-min .veg-head-seed{display:inline-block}.veg-studio-min .veg-head-win{display:none}
+.veg-turn{position:absolute;right:6px;top:32px;display:flex;gap:3px}
+.veg-turn button{border:1px solid #47665c99;border-radius:3px;background:#0d1a1bcc;color:#a9bdb3;font-size:8px;font-weight:700;letter-spacing:.8px;padding:4px 6px}
+.veg-turn button.active{color:#d0f6b1;border-color:#9ecf7c}
+.veg-studio-min{height:auto!important;min-height:0;resize:none;width:min(600px,calc(100vw - 16px))!important;min-width:0}.veg-studio-min .veg-studio-body{display:none}
+.veg-studio-min .veg-studio-head{cursor:pointer}.veg-studio-min .veg-studio-head b:after{content:' · click to return';color:#9eb5ab;font-family:inherit;font-size:9px;letter-spacing:.8px}
 @media (max-width:900px){.veg-studio{left:8px;right:8px;top:90px;bottom:60px;width:auto;height:auto;min-width:0;resize:none}.veg-studio-body{grid-template-columns:1fr;grid-template-rows:minmax(220px,45%) 1fr}.veg-studio-stage{border-right:0;border-bottom:1px solid var(--line)}}
 /* OZONE brand: the launch splash (as GPS2026felt's) and the header mark */
 .oz-splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#fff 0%,#eef6f4 55%,#dceae6 100%);color:#12403f;transition:opacity .6s ease}

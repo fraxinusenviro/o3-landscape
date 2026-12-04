@@ -336,6 +336,7 @@ body[data-layout=mobile] #app.stu .toast{bottom:auto;top:40px;width:calc(100% - 
 body[data-layout=mobile] #app.stu .drive-hud{bottom:auto;top:38px}body[data-layout=mobile] #app.stu .drive-bar{bottom:auto;top:88px}
 body[data-layout=mobile] #app.stu .xray-legend{top:38px;left:6px;max-height:40%;overflow:auto}
 body[data-layout=mobile] #app.stu>.veg-studio{left:0!important;top:var(--sat)!important;width:100%!important;height:calc(100dvh - var(--sat))!important;min-width:0;resize:none;border-radius:0;z-index:40}
+body[data-layout=mobile] #app.stu>.veg-studio.veg-studio-min{height:auto!important} /* folded to its bar while adding plants: the terrain shows below */
 /* with a sheet up, the movement pad and the plan view give it the room */
 body[data-layout=mobile][data-sheet=editor] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=assets] #app.stu .mobile-pad,body[data-layout=mobile][data-sheet=editor] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=assets] #app.stu .minimap-wrap,body[data-layout=mobile][data-sheet=editor] #app.stu .navigator,body[data-layout=mobile][data-sheet=assets] #app.stu .navigator{display:none}
 /* a phone on its side: the sheets stand at the right instead of covering the ground from below */

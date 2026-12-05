@@ -22,12 +22,12 @@
   const { hashSeed, clamp } = C;
 
   function stageHeights(species, stage) {
-    if (T.TREE_PRESETS[species]) { const h = T.TREE_PRESETS[species].height; return h[stage] || h.mature; }
+    if (T.presetOf(species)) { const h = T.presetOf(species).height; return h[stage] || h.mature; }
     if (F.FERN_PRESETS[species]) { const L = F.FERN_PRESETS[species].frond.length * (F.FERN_STAGE_MODS[stage] || F.FERN_STAGE_MODS.mature).size; return [L * 0.75, L * 1.05]; }
     return [1, 1];
   }
-  const kindOf = (species) => (T.TREE_PRESETS[species] ? 'tree' : F.FERN_PRESETS[species] ? 'fern' : null);
-  const speciesName = (sp) => (T.TREE_PRESETS[sp] || F.FERN_PRESETS[sp] || { name: sp }).name;
+  const kindOf = (species) => (T.presetOf(species) ? 'tree' : F.FERN_PRESETS[species] ? 'fern' : null);
+  const speciesName = (sp) => (T.presetOf(sp) || F.FERN_PRESETS[sp] || { name: sp }).name;
 
   /* ---------------------------------------------------------------- prototypes */
   function protoKey(d) {

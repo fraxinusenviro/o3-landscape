@@ -853,22 +853,29 @@ treeModelData.tallshrub=treeModelData.shrub;
  * drawn with it, so a 3 m fir is a young fir and not a mature one scaled down.
  * The models are generated in a worker after start-up (veg/worker.js) and appear as they arrive. */
 const VEG_FOREST={
-  spruce:{veg:'rspruce',v:[[1101,'forest'],[2207,'forest'],[3313,'forest'],[1407,'spire'],[1513,'spire'],[1619,'open'],[1723,'suppressed'],[7101,'young',null,'sapling']]},
-  maple:{veg:'smaple',v:[[4409,'forest'],[5501,'forest'],[6607,'forest'],[4703,'open'],[4811,'slender'],[4919,'forked'],[5023,'crooked'],[7203,'young',null,'sapling']]},
-  fir:{veg:'bfir',v:[[2111,'forest'],[2123,'forest'],[2137,'open'],[2141,'suppressed'],[7307,'young',null,'sapling']]},
-  bspruce:{veg:'bspruce',v:[[2211,'forest'],[2221,'forest'],[2237,'suppressed'],[7409,'young',null,'sapling']]},
-  wspruce:{veg:'wspruce',v:[[2311,'forest'],[2333,'forest'],[2341,'open'],[7511,'young',null,'sapling']]},
-  tamarack:{veg:'tamarack',v:[[2411,'forest'],[2423,'forest'],[2437,'open'],[7613,'young',null,'sapling']]},
-  pine:{veg:'wpine',v:[[2511,'forest'],[2523,'forest'],[2537,'open'],[7717,'young',null,'sapling']]},
-  redpine:{veg:'rpine',v:[[2711,'forest'],[2723,'forest'],[2737,'open'],[8213,'young',null,'sapling']]},
-  jackpine:{veg:'jpine',v:[[2811,'forest'],[2823,'open'],[2837,'crooked'],[8317,'young',null,'sapling']]},
-  hemlock:{veg:'hemlock',v:[[2611,'forest'],[2623,'forest'],[2637,'suppressed'],[7819,'young',null,'sapling']]},
-  redmaple:{veg:'rmaple',v:[[5111,'forest'],[5123,'forest'],[5137,'open'],[5147,'crooked'],[7921,'young',null,'sapling']]},
-  ybirch:{veg:'ybirch',v:[[5211,'forest'],[5227,'forest'],[5233,'open'],[8023,'young',null,'sapling']]},
-  wbirch:{veg:'wbirch',v:[[5311,'forest'],[5323,'forest'],[5333,'crooked'],[8127,'young',null,'sapling']]},
+  spruce:{veg:'rspruce',v:[[1101,'forest'],[2207,'forest'],[3313,'forest'],[1407,'spire'],[1513,'spire'],[1619,'open'],[1723,'suppressed'],[7101,'young',null,'sapling'],[8101,'young',null,'sapling'],[9101,'young',null,'sapling'],[10101,'pole',null,'juvenile'],[11101,'pole',null,'juvenile'],[12101,'stunted',null,'juvenile'],[13101,'stunted',null,'juvenile']]},
+  maple:{veg:'smaple',v:[[4409,'forest'],[5501,'forest'],[6607,'forest'],[4703,'open'],[4811,'slender'],[4919,'forked'],[5023,'crooked'],[7203,'young',null,'sapling'],[8203,'young',null,'sapling'],[9203,'young',null,'sapling'],[10203,'pole',null,'juvenile'],[11203,'pole',null,'juvenile']]},
+  fir:{veg:'bfir',v:[[2111,'forest'],[2123,'forest'],[2137,'open'],[2141,'suppressed'],[7307,'young',null,'sapling'],[8307,'young',null,'sapling'],[9307,'young',null,'sapling'],[10307,'pole',null,'juvenile'],[11307,'pole',null,'juvenile'],[12307,'stunted',null,'juvenile'],[13307,'stunted',null,'juvenile']]},
+  bspruce:{veg:'bspruce',v:[[2211,'forest'],[2221,'forest'],[2237,'suppressed'],[7409,'young',null,'sapling'],[8409,'young',null,'sapling'],[9409,'young',null,'sapling'],[10409,'pole',null,'juvenile'],[11409,'pole',null,'juvenile'],[12409,'stunted',null,'juvenile'],[13409,'stunted',null,'juvenile']]},
+  wspruce:{veg:'wspruce',v:[[2311,'forest'],[2333,'forest'],[2341,'open'],[7511,'young',null,'sapling'],[8511,'young',null,'sapling'],[9511,'young',null,'sapling'],[10511,'pole',null,'juvenile'],[11511,'pole',null,'juvenile'],[12511,'stunted',null,'juvenile'],[13511,'stunted',null,'juvenile']]},
+  tamarack:{veg:'tamarack',v:[[2411,'forest'],[2423,'forest'],[2437,'open'],[7613,'young',null,'sapling'],[8613,'young',null,'sapling'],[9613,'young',null,'sapling'],[10613,'pole',null,'juvenile'],[11613,'pole',null,'juvenile'],[12613,'stunted',null,'juvenile'],[13613,'stunted',null,'juvenile']]},
+  pine:{veg:'wpine',v:[[2511,'forest'],[2523,'forest'],[2537,'open'],[7717,'young',null,'sapling'],[8717,'young',null,'sapling'],[9717,'young',null,'sapling'],[10717,'pole',null,'juvenile'],[11717,'pole',null,'juvenile'],[12717,'stunted',null,'juvenile'],[13717,'stunted',null,'juvenile']]},
+  redpine:{veg:'rpine',v:[[2711,'forest'],[2723,'forest'],[2737,'open'],[8213,'young',null,'sapling'],[9213,'young',null,'sapling'],[10213,'young',null,'sapling'],[11213,'pole',null,'juvenile'],[12213,'pole',null,'juvenile']]},
+  jackpine:{veg:'jpine',v:[[2811,'forest'],[2823,'open'],[2837,'crooked'],[8317,'young',null,'sapling'],[9317,'young',null,'sapling'],[10317,'young',null,'sapling'],[11317,'pole',null,'juvenile'],[12317,'pole',null,'juvenile'],[13317,'stunted',null,'juvenile'],[14317,'stunted',null,'juvenile']]},
+  hemlock:{veg:'hemlock',v:[[2611,'forest'],[2623,'forest'],[2637,'suppressed'],[7819,'young',null,'sapling'],[8819,'young',null,'sapling'],[9819,'young',null,'sapling'],[10819,'pole',null,'juvenile'],[11819,'pole',null,'juvenile']]},
+  redmaple:{veg:'rmaple',v:[[5111,'forest'],[5123,'forest'],[5137,'open'],[5147,'crooked'],[7921,'young',null,'sapling'],[8921,'young',null,'sapling'],[9921,'young',null,'sapling'],[10921,'pole',null,'juvenile'],[11921,'pole',null,'juvenile'],[12921,'stunted',null,'juvenile'],[13921,'stunted',null,'juvenile']]},
+  ybirch:{veg:'ybirch',v:[[5211,'forest'],[5227,'forest'],[5233,'open'],[8023,'young',null,'sapling'],[9023,'young',null,'sapling'],[10023,'young',null,'sapling'],[11023,'pole',null,'juvenile'],[12023,'pole',null,'juvenile']]},
+  wbirch:{veg:'wbirch',v:[[5311,'forest'],[5323,'forest'],[5333,'crooked'],[8127,'young',null,'sapling'],[9127,'young',null,'sapling'],[10127,'young',null,'sapling'],[11127,'pole',null,'juvenile'],[12127,'pole',null,'juvenile'],[13127,'stunted',null,'juvenile'],[14127,'stunted',null,'juvenile']]},
   // Ground ferns: wood ferns of the dry-to-moist floor, and the tall ferns of wet ground under cover.
   fern:{veg:'nyfern',ground:true,v:[[8101,null,'nyfern'],[8202,null,'nyfern'],[8303,null,'sensitive'],[8404,null,'bracken']]},
   tallfern:{veg:'cinnamon',ground:true,v:[[8505,null,'cinnamon'],[8606,null,'ostrich'],[8707,null,'interrupted']]},
+  // SHRUBS, grown by the same engine (veg/trees.js SHRUB_PRESETS). A key is a ROLE in the forest — a tall wet-ground clump,
+  // a tall shrub, an understorey shrub, a low heath — filled by several species; `size` (m) is the height a variant suits,
+  // so a 0.4 m heath is a blueberry and a 0.9 m one a huckleberry, laurel or rhodora.
+  alder:{veg:'alder',shrub:true,name:'Alder',spec:{lod:[50,120,Infinity],fade:0},v:[[9101],[9103],[9107,null,null,'juvenile'],[9109,null,null,'senescent']],size:[[2.6,9],[2.6,9],[0,2.8],[3.6,9]]},
+  tallshrub:{veg:'witherod',shrub:true,name:'Tall shrub',spec:{lod:[50,120,Infinity],fade:0},v:[[9201],[9203,null,'mtnholly'],[9207,null,'mtnholly'],[9209],[9211,null,'alder','juvenile']],size:[[0,9],[0,9],[0,9],[0,9],[0,3]]},
+  shrub:{veg:'hobblebush',shrub:true,name:'Shrub',spec:{lod:[24,80,160],fade:160},v:[[9301],[9303],[9305,null,null,'juvenile'],[9307,null,'witherod','juvenile'],[9309,null,'mtnholly','juvenile'],[9311,null,'witherod']],size:[[.9,2.4],[.9,2.4],[0,1.3],[.8,9],[1,9],[1.6,9]]},
+  heath:{veg:'blueberry',shrub:true,name:'Heath',spec:{lod:[16,60,140],fade:140},v:[[9401],[9403],[9405,null,null,'senescent'],[9407,null,'huckleberry'],[9409,null,'huckleberry','juvenile'],[9411,null,'laurel'],[9413,null,'rhodora']],size:[[0,.5],[0,.5],[.3,.65],[.5,9],[.35,.7],[.45,9],[.55,9]]},
 };
 /* X-ray colours by species (one hue per tree species, so a stand's composition reads at a glance), and by kind for the rest. */
 const XRAY_COLORS={rspruce:[.10,.62,.47],bfir:[.40,.75,.18],bspruce:[.06,.36,.26],wspruce:[.46,.44,.80],hemlock:[.30,.73,.84],wpine:[.70,.47,.13],rpine:[.86,.30,.12],jpine:[.55,.62,.10],tamarack:[.90,.67,.0],
@@ -879,23 +886,19 @@ const XRAY_KIND={nyfern:'fern',sensitive:'fern',bracken:'fern',cinnamon:'fern',o
   snag:'dead',log:'dead',stump:'dead',rock:'rock'};
 function xraySpecies(g){return g.veg?.species||g.desc?.species||g.name;}
 function xrayColor(g){if(!g.xcol){const k=xraySpecies(g);g.xcol=XRAY_COLORS[k]||XRAY_COLORS[XRAY_KIND[k]]||XRAY_COLORS[XRAY_KIND[g.name]]||[.6,.6,.6];}return g.xcol;}
-const VEG_APP_KEY={};for(const k in VEG_FOREST)if(!VEG_FOREST[k].ground)VEG_APP_KEY[VEG_FOREST[k].veg]=k; // engine species → forest key
-const VEG_TREES=Object.keys(VEG_FOREST).filter(k=>!VEG_FOREST[k].ground);
+const VEG_APP_KEY={};for(const k in VEG_FOREST)if(!VEG_FOREST[k].ground&&!VEG_FOREST[k].shrub)VEG_APP_KEY[VEG_FOREST[k].veg]=k; // engine species → forest key
+const VEG_TREES=Object.keys(VEG_FOREST).filter(k=>!VEG_FOREST[k].ground&&!VEG_FOREST[k].shrub);
 /* The renderer's description of a veg species (bark texture layer, foliage atlas region, wind, translucency, the season's
  * leaf colour) — shared by the Forest's groups and Plant communities' (vegapp.js), so one species draws one way. */
-function vegRenderSpec(species,season='summer',o={}){const tree=!!VegTrees.TREE_PRESETS[species],m=tree?VegTrees.treeMaterial(species,season):VegFerns.fernMaterial(species,season),mid=[0,1,2].map(k=>(m.leafA[k]+m.leafB[k])/2);
+function vegRenderSpec(species,season='summer',o={}){const tree=!!VegTrees.presetOf(species),m=tree?VegTrees.treeMaterial(species,season):VegFerns.fernMaterial(species,season),mid=[0,1,2].map(k=>(m.leafA[k]+m.leafB[k])/2);
   return{name:VegEngine.speciesName(species),veg:species,girth:tree?1:0,lod:o.lod||(tree?[50,120,Infinity]:[14,34,80]),fade:o.fade??(tree?0:80),tint:tree?[[.9,.95,.9],[1.08,1.05,.96]]:[[.85,.92,.82],[1.06,1.06,.94]],
     bark:[m.bark.map(v=>v*.7),m.bark.map(v=>Math.min(1,v*1.25))],barkStyle:m.type==='conifer'?0:1,barkLayer:m.barkLayer,barkTint:m.barkTint,wind:o.wind||m.wind,trans:m.trans,
     proj:m.proj||regVec(REG.fern[0]),projScale:m.projScale||1,avg:treeAtlas.avg[m.atlas]||mid,leaf:[m.leafA,m.leafB],recolor:m.recolor||[...mid,0],season};}
-function vegForestDesc(name,i){const F=VEG_FOREST[name],[seed,form,sp,stage]=F.v[i];return{species:sp||F.veg,stage:stage||'mature',seed,form:form&&form!=='young'?form:undefined,quality:1};}
+function vegForestDesc(name,i){const F=VEG_FOREST[name],[seed,form,sp,stage]=F.v[i];return{species:sp||F.veg,stage:stage||'mature',seed,form:form&&form!=='young'&&form!=='pole'?form:undefined,quality:1};}
 const SPECIES={
-  ...Object.fromEntries(Object.keys(VEG_FOREST).map(k=>[k,vegRenderSpec(VEG_FOREST[k].veg)])),
-  shrub:{lod:[35,150],fade:150,tint:[[.78,.88,.76],[.98,1.02,.82]],bark:[[.25,.20,.17],[.42,.36,.30]],barkStyle:1,wind:[.02,.05,4.],trans:.5,proj:regVec(REG.shrub),projScale:1.2,avg:treeAtlas.avg.shrub},
+  ...Object.fromEntries(Object.keys(VEG_FOREST).map(k=>{const F=VEG_FOREST[k],r=vegRenderSpec(F.veg,'summer',F.spec||{});if(F.name)r.name=F.name;return[k,r];})),
   sedge:{lod:[65],fade:65,tint:[[.85,.92,.75],[1.15,1.08,.80]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.10,.02,3.3],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.33,.40,.19]},
   forb:{lod:[45],fade:45,tint:[[.85,.95,.85],[1.10,1.10,1.]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[0,.01,3.],trans:.3,proj:regVec(REG.forb[0]),projScale:1,avg:[.32,.42,.24]},
-  tallshrub:{lod:[45,Infinity],fade:0,tint:[[.80,.90,.76],[1.02,1.04,.82]],bark:[[.25,.20,.17],[.42,.36,.30]],barkStyle:1,wind:[.012,.05,4.],trans:.5,proj:regVec(REG.shrub),projScale:1.2,avg:treeAtlas.avg.shrub},
-  alder:{name:'Alder',lod:[45,Infinity],fade:0,tint:[[.70,.86,.66],[.94,1.02,.76]],bark:[[.22,.20,.19],[.40,.37,.34]],barkStyle:1,barkLayer:3,barkTint:[.5,.48,.46],wind:[.014,.06,4.6],trans:.6,proj:regVec(REG.birch[0]),projScale:.9,avg:treeAtlas.avg.birch},
-  heath:{name:'Heath',lod:[30,140],fade:140,tint:[[.70,.82,.62],[1.04,.94,.70]],bark:[[.22,.16,.13],[.36,.28,.22]],barkStyle:1,wind:[.012,.03,4.],trans:.4,proj:regVec(REG.shrub),projScale:2.2,avg:treeAtlas.avg.shrub},
   grass:{lod:[55],fade:55,tint:[[.95,.98,.70],[1.25,1.15,.78]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.12,.02,3.6],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.40,.43,.20]},
   rush:{lod:[60],fade:60,tint:[[.80,.95,.80],[1.0,1.10,.85]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.06,.01,2.6],trans:.3,proj:regVec(REG.fern[0]),projScale:1,avg:[.22,.36,.20]},
   snag:{girth:1,lod:[60,Infinity],fade:0,tint:[[.9,.9,.9],[1.05,1.05,1.05]],bark:[[.3,.3,.3],[.5,.5,.5]],barkStyle:0,barkLayer:2,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.4,.4,.38]},
@@ -1045,7 +1048,7 @@ function createModelVAO(vertices){const bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let 
   gl.bindVertexArray(null);return {vao,vb,ib,vertexCount:vertices.length/10,count:0,bb};}
 // forestGroups[i] = {name, sp, lods:[model VAO per level of detail], data:Float32Array (8 floats per instance), n, buckets}
 const forestGroups=[];for(const name of Object.keys(SPECIES)){
-  if(VEG_FOREST[name])VEG_FOREST[name].v.forEach((v,i)=>{const desc=vegForestDesc(name,i);forestGroups.push({name,sp:i&&desc.species!==VEG_FOREST[name].veg?vegRenderSpec(desc.species):SPECIES[name],lods:[],data:new Float32Array(0),n:0,buckets:[],veg:desc,tree:!/fern|cinnamon/i.test(name+VEG_FOREST[name].veg)});});
+  if(VEG_FOREST[name])VEG_FOREST[name].v.forEach((v,i)=>{const desc=vegForestDesc(name,i);forestGroups.push({name,sp:i&&desc.species!==VEG_FOREST[name].veg?vegRenderSpec(desc.species,'summer',VEG_FOREST[name].spec||{}):SPECIES[name],lods:[],data:new Float32Array(0),n:0,buckets:[],veg:desc,tree:!VEG_FOREST[name].shrub&&!/fern|cinnamon/i.test(name+VEG_FOREST[name].veg)});});
   else treeModelData[name].forEach(m=>forestGroups.push({name,sp:SPECIES[name],lods:m.lods.map(createModelVAO),data:new Float32Array(0),n:0,buckets:[]}));}
 /* Forest trees and ferns: generated off the main thread, uploaded as they arrive (main-thread fallback, one per tick). */
 const VEGLOAD={total:0,done:0,t0:0};
@@ -1079,10 +1082,10 @@ function updateLOD(force){const c=S.camera,v=getCameraView(),fw=[-v[2],-v[6],-v[
   for(const g of forestGroups){const lim=g.sp.lod,L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
     for(let i=0;i<L;i++){if(!g.buckets[i]||g.buckets[i].length<d.length)g.buckets[i]=new Float32Array(d.length);if(!g.hidden)g.hidden=[];if(!g.hidden[i]||g.hidden[i].length<d.length)g.hidden[i]=new Float32Array(d.length);}
     for(let i=0;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
-      // A tree's level of detail follows its size on screen, not distance alone: a 3 m sapling is switched as if it were several times farther off.
+      // A tree's level of detail follows its size on screen, not distance alone: a 3 m sapling is switched as if it were a little over twice as far off (it was six times, which showed small trees at their coarsest level from 25 m).
       // A scanned stone (sp.sized, library.js) keeps its full scan out to a distance that grows with its size (a boulder far, a cobble
       // near), then its coarse level; any size is drawn out to the last limit.
-      const ld=small?dist*clamp(15/Math.max(d[o+3],.5),1,6):dist;let li=0;if(g.sp.sized)li=dist*clamp(g.sp.sized/Math.max(d[o+3],.05),.25,4)<lim[0]?0:dist<lim[lim.length-1]?L-1:L;else while(li<L&&ld>=lim[li])li++;if(li>=L)continue;
+      const ld=small?dist*clamp(9/Math.max(d[o+3],.5),1,2.4):dist;let li=0;if(g.sp.sized)li=dist*clamp(g.sp.sized/Math.max(d[o+3],.05),.25,4)<lim[0]?0:dist<lim[lim.length-1]?L-1:L;else while(li<L&&ld>=lim[li])li++;if(li>=L)continue;
       const r=d[o+3]*.6+1,inView=dist<r*1.5||(dx*fw[0]+dy*fw[1]+dz*fw[2])/dist>Math.cos(Math.min(Math.PI,half+Math.atan(r/dist)));
       if(inView){g.buckets[li].set(d.subarray(o,o+8),counts[li]*8);counts[li]++;}else{g.hidden[li].set(d.subarray(o,o+8),hid[li]*8);hid[li]++;}}
     g.lods.forEach((m,i)=>{if(hid[i])g.buckets[i].set(g.hidden[i].subarray(0,hid[i]*8),counts[i]*8);m.vis=counts[i];m.count=counts[i]+hid[i];if(m.count){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.buckets[i].subarray(0,m.count*8),gl.DYNAMIC_DRAW);}});}}
@@ -1156,7 +1159,10 @@ const G={};for(const n of Object.keys(SPECIES))G[n]=groupsOf(n);
 const ROCKS=typeof LIBROCKS!=='undefined'?LIBROCKS.filter(q=>SPECIES[q.key]):[],rockAll=Math.min(1,ROCKS.reduce((t,q)=>t+q.share,0));
 const rockKey=(sc,x,z)=>{if(!ROCKS.length)return 'rock';let r=Math.sin(x*12.9898+z*78.233)*43758.5453;r-=Math.floor(r);if(r>=rockAll)return 'rock';
   const fit=ROCKS.filter(q=>sc>=q.size[0]&&sc<=q.size[1]),l=fit.length?fit:ROCKS;let w=r/rockAll*l.reduce((t,q)=>t+q.share,0);for(const q of l){w-=q.share;if(w<=0)return q.key;}return l[l.length-1].key;};
-const put=(name,x,y,z,scale,lean=0,gi=-1)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}const gs=G[name];lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
+const put=(name,x,y,z,scale,lean=0,gi=-1)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}const gs=G[name],SZ=gi<0&&VEG_FOREST[name]&&VEG_FOREST[name].size;
+  // A shrub role holds several species: one that grows to about this height is taken.
+  if(SZ){const fit=[];for(let i=0;i<SZ.length&&i<gs.length;i++)if(scale>=SZ[i][0]&&scale<=SZ[i][1])fit.push(i);if(fit.length)gi=fit[Math.floor(rand()*fit.length)];}
+  lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
 // Model variants by growth form, per species (trees.js FORMS): a tree's form is chosen from where it stands.
 const speciesCount={};const weighted=w=>{let t=0;for(const k in w)t+=Math.max(0,w[k]);let r=rand()*t;for(const k in w){r-=Math.max(0,w[k]);if(r<=0)return k;}return Object.keys(w)[0];};
 // GIS land model (layers.js): the stand under a point, and a species drawn from its composition.
@@ -1212,6 +1218,7 @@ const ecoSuit=(r,sp)=>r.suit[sp]??(r.suit[sp]=VegEcology.suitability(sp,r.env).v
 const ecoSpecies=(x,z,layer)=>{const r=ecoAt(x,z),L=r.com[layer]||r.com.canopy,w={};let any=0;
   for(const [sp,c] of Object.entries(L.species)){const k=VEG_APP_KEY[sp];if(!k)continue;w[k]=(w[k]||0)+c*Math.pow(ecoSuit(r,sp),S.ecoFit??1);any+=w[k];}
   if(any<=0)return null;ecoCount[r.id]=(ecoCount[r.id]||0)+1;return weighted(groved(w,x,z));};
+let smallPick=-1;
 const tree=(x,z,h,con,ctx)=>{const normal=normalAt(x,z),y=heightAt(x,z)-.12-(1-normal[1])*h*.03,wet=wetAt(x,z),open=ctx?ctx.open:.25+.5*rand()*rand(),sub=ctx?ctx.sub:rand()<.15?.8:0;
   // Most stems stand nearly plumb; a few lean, more of them on wet or steep ground. Leaning stems lean downslope-ish at random.
   const lean=(Math.pow(rand(),3)*.11+(rand()<.06?.05+.1*rand():0))*(1+1.2*wet+2*(1-normal[1]));
@@ -1224,7 +1231,10 @@ const tree=(x,z,h,con,ctx)=>{const normal=normalAt(x,z),y=heightAt(x,z)-.12-(1-n
   speciesCount[sp]=(speciesCount[sp]||0)+1;
   // The smallest trees are library saplings (scanned models) where the library has one for the species.
   if(h<2.6&&libSap[sp]){const q=libSap[sp][Math.floor(rand()*libSap[sp].length)];put(q.key,x,y+.1,z,clamp(h,q.height[0],q.height[1]),lean*.5);return;}
-  put(sp,x,y,z,h,lean,h<5.5&&formIdx[sp].young?formIdx[sp].young[0]:pickForm(sp,sp==='spruce'?{forest:1.2*(1-open),spire:.5+.9*(1-open)+.6*wet,open:2.2*open*open,suppressed:2.5*sub}
+  put(sp,x,y,z,h,lean,(smallPick=(()=>{const F=formIdx[sp],any=a=>a[Math.floor(rand()*a.length)],st=landJ(x,z)?.stand,harsh=!!st&&(st.cls==='barren'||st.cls==='bog'||['barren','lichen','outcrop','bog','burnt'].includes(st.biome));
+    // Small trees are YOUNG trees, not mature ones scaled down: a sapling to about 3.4 m, a pole to about 10 m. On barrens, bogs
+    // and rock a tree under 9 m is old and STUNTED instead (where its species has that form).
+    return harsh&&h<9&&h>=1.6&&F.stunted?any(F.stunted):h<3.4&&F.young?any(F.young):h<10.5&&F.pole&&!(sub>.6&&h>6)?any(F.pole):-1;})())>=0?smallPick:pickForm(sp,sp==='spruce'?{forest:1.2*(1-open),spire:.5+.9*(1-open)+.6*wet,open:2.2*open*open,suppressed:2.5*sub}
     :sp==='maple'?{forest:1.4*(1-open),slender:.9*(1-open)*(1-sub),open:2.4*open*open,forked:.45,crooked:.3+1.6*sub+.5*wet}:{forest:1.5*(1-open)+.3,open:2.2*open*open,suppressed:2.2*sub,crooked:.25+1.2*sub}));};
 const shadeNear=(x,z)=>clamp(Math.max(canH(x+4,z),canH(x-4,z),canH(x,z+4),canH(x,z-4))/9,0,1);
 // Stems are placed over a jittered lattice visited in random order. A point is taken when nothing already placed is closer

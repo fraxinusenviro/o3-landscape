@@ -195,6 +195,40 @@
     },
   };
 
+  /* SHRUBS grow with the same engine as the trees: a very short stock dividing low into many stems, each branching and
+   * carrying leaf clusters at its own scale. They are kept apart from TREE_PRESETS so that whatever lists the trees (the
+   * Forest's species, the stand compositions, collisions) does not take a blueberry for one. Heights are in metres; the
+   * stages are a young, a part-grown, a full-grown and an old, leggy bush. */
+  const shrub = (name, latin, h, o) => {
+    const B = Object.assign({ arrangement: 'alternate', forkHeight: 0.07, stems: [5, 8], stemAngle: 26, levels: 3, childDensity: [0, 2.6, 3.4, 4.2], childAngle: [0, 40, 46, 52], lengthRatio: [0, 0.5, 0.44, 0.38], radiusRatio: 0.5, mortality: 0.08, lenVar: 0.35, gnarl: 0.3, phototropism: 0.3 }, o.branching || {});
+    return { name, latin, type: 'broadleaf', shrub: true,
+      height: { sapling: [h[0] * 0.35, h[0] * 0.6], juvenile: [h[0] * 0.65, h[0]], mature: h, senescent: [h[1] * 0.95, h[1] * 1.2] },
+      trunk: Object.assign({ dbh: 0.012 * (h[0] + h[1]), taper: 0.7, flare: 0.05, curvature: 0.3, lean: 4, irregularity: 0.3 }, o.trunk || {}),
+      crown: Object.assign({ shape: 'round', base: 0.12, width: 0.85, asymmetry: 0.3 }, o.crown || {}), branching: B,
+      foliage: Object.assign({ kind: 'leaf', leaf: 0.05, density: 1.15, start: 0.25, spacing: 0.08 }, o.foliage || {}),
+      colors: o.colors, bark: o.bark || { layer: 4, tint: [0.55, 0.5, 0.46], color: [0.33, 0.29, 0.26] },
+      render: Object.assign({ wind: [0.014, 0.06, 4.6], trans: 0.6, atlas: 'birch' }, o.render || {}), wood: Object.assign({ stiffness: 0.6 }, o.wood || {}) };
+  };
+  const SHRUB_PRESETS = {
+    alder: shrub('Speckled Alder', 'Alnus incana', [2.6, 4.6], { branching: { stems: [5, 8], stemAngle: 20, childAngle: [0, 34, 44, 50], gnarl: 0.34 }, crown: { base: 0.3, width: 0.7 }, foliage: { leaf: 0.075, density: 1.05, start: 0.3 },
+      colors: { summer: [[0.14, 0.27, 0.10], [0.28, 0.42, 0.15]], autumn: [[0.30, 0.34, 0.12], [0.50, 0.46, 0.18]], spring: [[0.24, 0.38, 0.12], [0.46, 0.58, 0.20]] }, bark: { layer: 3, tint: [0.5, 0.48, 0.46], color: [0.30, 0.28, 0.27] } }),
+    witherod: shrub('Witherod (Wild Raisin)', 'Viburnum nudum var. cassinoides', [1.4, 3], { branching: { arrangement: 'opposite', stems: [4, 7], stemAngle: 24 }, foliage: { leaf: 0.08, density: 1.1 },
+      colors: { summer: [[0.13, 0.29, 0.09], [0.27, 0.46, 0.14]], autumn: [[0.52, 0.16, 0.14], [0.78, 0.36, 0.22]], spring: [[0.30, 0.40, 0.14], [0.52, 0.60, 0.22]] } }),
+    hobblebush: shrub('Hobblebush', 'Viburnum lantanoides', [1.1, 2.2], { branching: { arrangement: 'opposite', stems: [3, 5], stemAngle: 42, levels: 2, childDensity: [0, 1.8, 2.4, 3], pendulous: 0.45, gnarl: 0.2 }, crown: { base: 0.1, width: 1.25 },
+      foliage: { leaf: 0.15, density: 0.8, start: 0.3 }, colors: { summer: [[0.15, 0.30, 0.10], [0.32, 0.48, 0.16]], autumn: [[0.55, 0.26, 0.16], [0.80, 0.50, 0.30]], spring: [[0.30, 0.42, 0.14], [0.54, 0.62, 0.24]] } }),
+    mtnholly: shrub('Mountain Holly', 'Ilex mucronata', [1.6, 3.2], { branching: { stems: [4, 6], stemAngle: 18, childAngle: [0, 46, 50, 54] }, crown: { base: 0.2, width: 0.7 }, foliage: { leaf: 0.045, density: 1.2 },
+      colors: { summer: [[0.17, 0.31, 0.13], [0.33, 0.47, 0.20]], autumn: [[0.62, 0.52, 0.12], [0.86, 0.74, 0.26]], spring: [[0.28, 0.42, 0.15], [0.50, 0.62, 0.24]] }, bark: { layer: 4, tint: [0.50, 0.42, 0.50], color: [0.30, 0.25, 0.30] } }),
+    blueberry: shrub('Lowbush Blueberry', 'Vaccinium angustifolium', [0.22, 0.5], { branching: { stems: [7, 11], stemAngle: 34, lengthRatio: [0, 0.55, 0.46, 0.4], gnarl: 0.4 }, crown: { base: 0.05, width: 1.3 }, foliage: { leaf: 0.022, density: 1.5, start: 0.15 },
+      colors: { summer: [[0.16, 0.30, 0.11], [0.34, 0.48, 0.17]], autumn: [[0.62, 0.10, 0.08], [0.88, 0.26, 0.14]], spring: [[0.30, 0.42, 0.14], [0.52, 0.60, 0.22]] }, bark: { layer: 4, tint: [0.50, 0.44, 0.30], color: [0.32, 0.28, 0.18] } }),
+    huckleberry: shrub('Black Huckleberry', 'Gaylussacia baccata', [0.45, 0.95], { branching: { stems: [6, 9], stemAngle: 30, gnarl: 0.36 }, crown: { base: 0.1, width: 1.05 }, foliage: { leaf: 0.035, density: 1.35, start: 0.2 },
+      colors: { summer: [[0.17, 0.31, 0.09], [0.36, 0.50, 0.15]], autumn: [[0.50, 0.07, 0.07], [0.76, 0.18, 0.12]], spring: [[0.34, 0.44, 0.13], [0.58, 0.62, 0.22]] } }),
+    laurel: shrub('Sheep Laurel (Lambkill)', 'Kalmia angustifolia', [0.4, 0.95], { branching: { stems: [5, 8], stemAngle: 24, pendulous: 0.35 }, crown: { base: 0.2, width: 0.9 }, foliage: { leaf: 0.04, density: 1.15, start: 0.4 },
+      colors: { summer: [[0.12, 0.25, 0.14], [0.26, 0.40, 0.24]], autumn: [[0.14, 0.25, 0.14], [0.30, 0.40, 0.22]], spring: [[0.14, 0.27, 0.15], [0.30, 0.44, 0.26]] }, bark: { layer: 4, tint: [0.52, 0.40, 0.30], color: [0.34, 0.25, 0.18] } }),
+    rhodora: shrub('Rhodora', 'Rhododendron canadense', [0.5, 1.15], { branching: { stems: [5, 9], stemAngle: 16, childAngle: [0, 30, 38, 46] }, crown: { base: 0.3, width: 0.75 }, foliage: { leaf: 0.04, density: 1.1, start: 0.45 },
+      colors: { summer: [[0.20, 0.31, 0.19], [0.38, 0.48, 0.30]], autumn: [[0.46, 0.36, 0.16], [0.66, 0.52, 0.26]], spring: [[0.30, 0.40, 0.22], [0.50, 0.58, 0.34]] } }),
+  };
+  const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id];
+
   // Growth-stage modifiers: what changes as a tree ages, applied on top of the species preset.
   const STAGE_MODS = {
     sapling: { crownBase: 0, widthMul: 1.15, levelsDelta: -1, dbhMul: 0.8, foliageMul: 1.1, mortalityMul: 0.2, internodeMul: 0.55, irregMul: 0.6, leafMul: 1.15, broken: 0, forkMul: 1.25, apicalMin: 1 },
@@ -214,6 +248,9 @@
     suppressed: { name: 'Suppressed (understorey)', apply(P) { P.crown.base = Math.min(0.72, P.crown.base + 0.22); P.crown.width *= 0.75; P.branching.childDensity[1] *= 0.6; P.foliage.density *= 0.7; P.trunk.curvature = Math.min(1, P.trunk.curvature + 0.25); P._dbhMul *= 0.75; } },
     slender: { name: 'Slender pole', broadleaf: true, apply(P) { P.branching.forkHeight = Math.min(0.88, P.branching.forkHeight + 0.2); P.crown.width *= 0.7; P.crown.base = Math.min(0.8, P.crown.base + 0.12); } },
     forked: { name: 'Low fork', broadleaf: true, apply(P) { P.branching.forkHeight = Math.max(0.18, P.branching.forkHeight * 0.45); P.branching.stems = [2, 3]; P.crown.width *= 1.1; } },
+    // Barrens, bogs and exposed rock: a tree that has stood for decades and is still a few metres tall — a thick, crooked stem,
+    // wide for its height, green to the ground, lopsided away from the wind.
+    stunted: { name: 'Stunted (barren, bog)', apply(P) { P.heightM *= 0.62; P._dbhMul *= 1.7; P.crown.base *= 0.2; P.crown.width *= 1.45; P.crown.asymmetry = Math.min(0.85, P.crown.asymmetry + 0.35); P.trunk.curvature = Math.min(1, P.trunk.curvature + 0.35); P.trunk.irregularity = Math.min(1, P.trunk.irregularity + 0.3); P.trunk.lean += 5; P.branching.gnarl += 0.1; P.foliage.density *= 1.2; P.branching.mortality = Math.min(0.95, P.branching.mortality + 0.12); } },
     crooked: { name: 'Crooked', apply(P) { P.trunk.curvature = Math.min(1, P.trunk.curvature + 0.45); P.trunk.irregularity = Math.min(1, P.trunk.irregularity + 0.3); P.trunk.lean += 4; P.branching.gnarl += 0.08; P.crown.asymmetry = Math.min(0.8, P.crown.asymmetry + 0.25); } },
   };
   const formsFor = (type) => Object.keys(GROWTH_FORMS).filter((k) => !(GROWTH_FORMS[k].conifer && type !== 'conifer') && !(GROWTH_FORMS[k].broadleaf && type !== 'broadleaf'));
@@ -265,7 +302,7 @@
    * Overrides win over everything (they are what the user typed); the envelope varies only what
    * was not overridden. */
   function resolveTreeParams(speciesId, opts = {}) {
-    const preset = TREE_PRESETS[speciesId]; if (!preset) throw new Error('Unknown tree species ' + speciesId);
+    const preset = presetOf(speciesId); if (!preset) throw new Error('Unknown tree species ' + speciesId);
     const stage = opts.stage || 'mature'; if (!STAGE_MODS[stage]) throw new Error('Unknown growth stage ' + stage);
     const seed = opts.seed >>> 0, M = STAGE_MODS[stage];
     const P = deepCopy(preset); P.id = speciesId; P.stage = stage; P.seed = seed; P.variation = 0.5;
@@ -278,7 +315,7 @@
     P.branching.mortality = clamp(preset.branching.mortality * M.mortalityMul, 0, 0.95);
     P.branching.internode = (preset.branching.internode || 0.4) * M.internodeMul;
     P.branching.apical = Math.max(preset.branching.apical ?? 1, M.apicalMin);
-    if (P.branching.forkHeight) P.branching.forkHeight = clamp(preset.branching.forkHeight * M.forkMul, 0.15, 0.9);
+    if (P.branching.forkHeight) P.branching.forkHeight = clamp(preset.branching.forkHeight * M.forkMul, preset.shrub ? 0.04 : 0.15, 0.9);
     P.trunk.irregularity = clamp(preset.trunk.irregularity * M.irregMul, 0, 1);
     P.foliage.density *= M.foliageMul;
     if (P.foliage.leaf) P.foliage.leaf *= M.leafMul;
@@ -740,7 +777,7 @@
       }
     } else {
       // Leaf clusters on the outer twigs: about 1.4 m across on a mature maple, scaled by leaf size and tree size.
-      const Lc = clamp(1.3 * ((F.leaf || 0.09) / 0.09) * sizeFor(H), 0.22, 1.7) * (F.cardScale || 1);
+      const Lc = clamp(1.3 * ((F.leaf || 0.09) / 0.09) * sizeFor(H), P.shrub ? 0.06 : 0.22, 1.7) * (F.cardScale || 1);
       for (const br of sk.branches) {
         if (br.dead || br.level === 0 || !br.terminal) continue;
         const start = Math.max(F.start, 0.3), lenM = br.length * H * (1 - start);
@@ -982,7 +1019,9 @@
   /* Crown masses. Broadleaf: a solid core shaped to the actual cluster distribution (for each direction, the reach
    * of the clusters lying near it). Conifer: tiers of drooping clumps following the crown envelope. */
   function broadleafCore(M, sk, cards, depth, level, far) {
-    if (!cards.length) return;
+    // The core stands in for the leaves on the far side of a FULL crown. A thin crown — a young birch, a small shrub — has
+    // nothing to hide it, and it showed as a dark lump on the stem: it shrinks with the number of leaf clusters and goes below ten.
+    const fill = clamp((cards.length - 10) / 45, 0, 1); if (fill <= 0) return; depth *= 0.3 + 0.7 * fill;
     const pts = cards.map((c) => V.add(c.o, V.mul(c.y, c.size * 0.45)));
     const cen = [0, 0, 0]; for (const p of pts) { cen[0] += p[0]; cen[1] += p[1]; cen[2] += p[2]; }
     const c = cen.map((v) => v / pts.length);
@@ -1043,7 +1082,7 @@
       let pts = br.pts, rad = br.radii;
       if (lod === 1) [pts, rad] = thin(pts, rad, br.level === 0 ? 12 : 4);
       if (lod === 2) [pts, rad] = thin(pts, rad, br.level === 0 ? 7 : 3);
-      if (lod > 0 && rad[0] * H < (lod === 2 ? 0.04 : 0.01)) continue;
+      if (lod > 0 && !(!conifer && H < 5 && br.level <= 1) && rad[0] * H < (lod === 2 ? 0.04 * Math.min(1, Math.max(0.35, H / 5)) : 0.01)) continue; // a small plant's stems are all thin: the cut-off follows its size
       if (lod === 0 && br.level >= 2) [pts, rad] = thin(pts, rad, br.level >= 3 ? 2 : P.branching.shoots === 'round' ? 5 : 3); // pine shoots are bare and seen: keep their curve
       if (lod === 0 && br.level === 1 && conifer) [pts, rad] = thin(pts, rad, 4);
       if (lod === 0 && br.level === 1 && !conifer) [pts, rad] = thin(pts, rad, 6);
@@ -1059,14 +1098,16 @@
     // The near level keeps every card up to the budget; beyond it cards are dropped evenly (by their `keep` draw)
     // and the survivors grown to cover the same crown.
     const budget = (tufts ? CARD_BUDGET.tuft : shoots ? CARD_BUDGET.shoot : conifer ? CARD_BUDGET.conifer : CARD_BUDGET.broadleaf) * detail;
-    const frac = [Math.min(1, budget / Math.max(1, cards.length)), shoots ? 0.62 : conifer ? 0.5 : 0.45, shoots ? 0.25 : conifer ? 0.2 : 0.17][lod];
+    const smallK = clamp((5 - H) / 3, 0, 1); // a small tree or a shrub has few cards to begin with: its coarser levels keep more of them, so it does not fall to a stem and a lump
+    const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.17) + (conifer ? 0.3 : 0.2) * smallK][lod];
     const grow = [1, 1.3, 1.75][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
     if (conifer) {
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
-      if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : shoots ? (lod === 1 ? 0.55 : 0.8) : 1), lod === 2);
+      if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : shoots ? (lod === 1 ? 0.55 : 0.8) : 1) * (1 - 0.3 * smallK), lod === 2);
       else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
-    } else broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod], lod === 2 ? 1 : 1, lod === 2);
-    const keepF = lod === 0 ? frac : frac * Math.min(1, budget / Math.max(1, cards.length));
+    } else broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1), lod === 2 ? 1 : 1, lod === 2);
+    // A crown of a few clusters keeps them all at every level: there is no core behind them, and dropping most would leave a bare stem.
+    const keepF = !conifer && cards.length <= 14 ? 1 : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
     for (const c of cards) if (c.keep < keepF) drawCard(M, sk, c, regions, grow, lod === 0, 1, tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined);
     return M;
   }
@@ -1097,7 +1138,7 @@
   // colour is laid over the painted foliage (luminance kept, so the painted needles and leaves still read).
   const PROJ_SCALE = { spruce: 0.42, flat: 0.42, pine: 0.42, maple: 0.36, redmaple: 0.36, birch: 0.4 };
   function treeMaterial(speciesId, season = 'summer') {
-    const p = TREE_PRESETS[speciesId], col = (p.colors[season] || p.colors.summer), reg = VA.regionsFor(p.render.atlas)[0];
+    const p = presetOf(speciesId), col = (p.colors[season] || p.colors.summer), reg = VA.regionsFor(p.render.atlas)[0];
     const turns = (p.type === 'broadleaf' || p.deciduous) && season === 'autumn', mid = [0, 1, 2].map((k) => (col[0][k] + col[1][k]) / 2);
     return {
       leafA: col[0], leafB: col[1], bark: p.bark.color, barkLayer: p.bark.layer, barkTint: p.bark.tint, dead: [0.42, 0.40, 0.37], wind: p.render.wind, trans: p.render.trans, atlas: p.render.atlas, type: p.type,
@@ -1105,5 +1146,5 @@
     };
   }
 
-  return { TREE_PRESETS, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
+  return { TREE_PRESETS, SHRUB_PRESETS, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
 });

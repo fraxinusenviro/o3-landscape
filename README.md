@@ -687,7 +687,8 @@ season, wind, surface and speed — is pure and tested (`test/audio.test.js`). R
 ## Ground colour, shrubs and scatter
 
 - **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).
-- **Shrubs** come in three kinds: broad-leaved understorey shrubs in shade, **alder/willow clumps** (tall, crooked, many-stemmed) on wet and open ground, and low twiggy **heath** in the open. Tall-shrub cover also carries young trees, and low cover carries conifer seedlings.
+- **Shrubs are grown by the tree engine** (`veg/trees.js`, `SHRUB_PRESETS`), with the trees' own wood model, leaf clusters, bark, levels of detail and season colour: a short stock dividing low into many stems. Eight species fill four roles, chosen by the height asked for: **speckled alder** clumps on wet and open ground; **witherod** and **mountain holly** as tall shrubs; **hobblebush** (with young witherod and holly) under the canopy; and as low **heath** lowbush blueberry to about half a metre, black huckleberry, sheep laurel and rhodora above that. In autumn the blueberry and huckleberry turn red. Tall-shrub cover also carries young trees, and low cover carries conifer seedlings.
+- **Small trees are young or stunted trees, not mature ones scaled down.** Each species has three saplings (to about 3.4 m: crowned to the ground) and two poles (to about 10 m: the engine's juvenile stage). On **barrens, bogs, lichen barrens, outcrops and burns** a tree under 9 m takes the **stunted** growth form instead — a thick, crooked stem, a crown wide for its height and green to the ground, lopsided — for the spruces, fir, tamarack, white and jack pine, red maple and white birch.
 - **Foliage** is painted at life size (a sugar maple leaf about 12 cm, a few hundred leaves to a spray) and lit leaf by leaf: the
   atlas carries a relief texture — each leaf's tilt and depth — so a flat card catches the sun unevenly and shows a sheen. It varies in brightness and hue within a crown, is darker and bluer inside than on its sunlit surface, glows when backlit, and no two crowns have the same outline.
 - **Scatter** (Models tab) places any number from 1 to 500 of the chosen item; larger numbers spread over a wider area.
@@ -1216,7 +1217,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
 - `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
-- `trees.js` — shrubs (hobblebush-like, alder, heath), snags, logs, stumps, rocks (the fallback for the scanned stones) and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `trees.js` — snags, logs, stumps, rocks (the fallback for the scanned stones) and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
 - `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
 - `textures/` — CC0 bark and ground photographs (Poly Haven)
 - `manifest.webmanifest`, `sw.js` — installability and caching

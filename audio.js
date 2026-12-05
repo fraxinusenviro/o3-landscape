@@ -118,7 +118,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (ctx || !AC || !SND.on) return; try { ctx = new AC(); } catch (e) { SND.note = 'This browser cannot make sound.'; syncUI(); return; }
     SND.ctx = ctx; const len = ctx.sampleRate * 2.5; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     N.master = gain(0, ctx.destination); N.meter = ctx.createAnalyser(); N.meter.fftSize = 2048; N.master.connect(N.meter); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(N.master); N.bus = comp;
-    N.amb = gain(1, N.bus); N.fx = gain(1, N.bus); N.car = gain(1, N.bus);
+    N.amb = gain(3, N.bus); N.fx = gain(3, N.bus); N.car = gain(2.4, N.bus);
     // wind: a low roar whose pitch wanders, and the air itself higher up
     N.windF = filt('bandpass', 380, 0.6); N.wind = gain(0, N.amb); noise().connect(filt('lowpass', 900, 0.5, N.windF)); N.windF.connect(N.wind);
     N.leafF = filt('bandpass', 5200, 0.5); N.leaves = gain(0, N.amb); noise().connect(filt('highpass', 2400, 0.5, N.leafF)); N.leafF.connect(N.leaves);

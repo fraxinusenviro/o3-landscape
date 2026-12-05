@@ -105,3 +105,24 @@ test('the wood parameters are in the editable schema and resolve from overrides'
   assert.equal(P.wood.stiffness, 2.5);
   assert.equal(P.wood.evenness, T.TREE_PRESETS.wbirch.wood.evenness, 'species values not overridden are kept');
 });
+
+test('shrubs grow with the same engine: valid at every stage, many-stemmed, and kept out of the tree list', () => {
+  for (const sp of Object.keys(T.SHRUB_PRESETS)) {
+    assert.ok(!T.TREE_PRESETS[sp], sp + ' is not listed as a tree'); assert.equal(T.presetOf(sp), T.SHRUB_PRESETS[sp]);
+    for (const stage of T.STAGES) {
+      const t = T.generateTree(sp, { seed: 7, stage });
+      for (const a of t.lods) { assert.ok(a.length > 0, `${sp} ${stage}`); for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) assert.fail(`${sp} ${stage}: non-finite value`); }
+      assert.ok(t.triangles[0] < 4000, `${sp} ${stage}: ${t.triangles[0]} triangles`);
+    }
+    const sk = grow(sp), stems = sk.branches.filter((b) => b.tag === 'stem').length; assert.ok(stems >= 3, `${sp} has ${stems} stems`);
+    const P = T.resolveTreeParams(sp, { seed: 1, stage: 'mature' }); assert.ok(P.heightM < 5 && P.branching.forkHeight < 0.15, sp);
+  }
+  assert.equal(T.presetOf('rspruce'), T.TREE_PRESETS.rspruce);
+});
+test('a stunted tree is shorter, thicker for its height and green lower than a stand-grown one of the same age', () => {
+  for (const sp of ['bspruce', 'jpine', 'wbirch']) {
+    const a = T.resolveTreeParams(sp, { seed: 3, stage: 'juvenile' }), b = T.resolveTreeParams(sp, { seed: 3, stage: 'juvenile', form: 'stunted' });
+    assert.ok(b.heightM < a.heightM * 0.7, sp); assert.ok(b.trunk.dbh / b.heightM > a.trunk.dbh / a.heightM, sp); assert.ok(b.crown.base <= a.crown.base && b.crown.width > a.crown.width, sp);
+    const t = T.generateTree(sp, { seed: 3, stage: 'juvenile', form: 'stunted' }); assert.ok(t.lods[0].length > 0);
+  }
+});

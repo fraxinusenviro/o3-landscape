@@ -86,7 +86,7 @@
   }
 
   /* ------------------------------------------------------------ prototypes → GPU groups */
-  function material(species) { return VT.TREE_PRESETS[species] ? VT.treeMaterial(species, V.settings.season) : VF.fernMaterial(species, V.settings.season); }
+  function material(species) { return VT.presetOf(species) ? VT.treeMaterial(species, V.settings.season) : VF.fernMaterial(species, V.settings.season); }
   function lodLimits(kind) { const s = q().lod, n = V.settings.nearLod; return kind === 'tree' ? [n * s, n * 4 * s, Infinity] : [12 * s, 30 * s, 72 * s]; }
   // The same render description the Forest uses for a species (app.js vegRenderSpec), with this panel's LOD distances.
   function spFor(desc, kind) {

@@ -27,6 +27,21 @@ The splash and the status bar show the running build's version (`version.js`). W
 edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
 deploy is a new build; raise the number in `version.js` for a release.
 
+## Design or Play: the first choice (`launch.js`)
+
+The app opens on one question.
+
+- **Design** is the workspace as before: open a project or start a new one on the map.
+- **Play** lists the games (for now **Botany Blast**, below). Choosing one loads a **1 km square of Nova Scotia picked at
+  random**, grows a procedural forest on it, reads its mapped water, roads, wetlands and forest stands, puts you on foot
+  and opens the game's start card.
+
+How the square is chosen: a point is drawn, by area, inside coarse outlines of the province's land. A small read of the
+elevation data then checks that the square is on LiDAR coverage, is mostly land and is not dead flat; if not, another point
+is drawn (up to ten). The load needs a connection and takes up to a minute; *Stop* cancels it. The square opens as an
+ordinary project named after the game and its region, so it can be worked on in Design afterwards. `?demo` still skips
+the choice and opens the demonstration terrain.
+
 ## Project modes
 
 A project opens in one of three **modes**, chosen with the MODE cards when it is created and changeable at any time at the top

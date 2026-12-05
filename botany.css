@@ -53,3 +53,16 @@
 .bb-end p{margin:8px 0}
 @keyframes bbIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:700px){.bb-photo{flex-basis:92px;height:92px}.bb-hud{width:180px}}
+/* The launch card (launch.js): Design or Play. */
+.launch .modal{width:min(620px,calc(100vw - 36px))}
+.launch-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 6px}
+.launch-card{display:flex;flex-direction:column;gap:8px;text-align:left;padding:18px;min-height:150px;background:#24352f75;border:1px solid #47665c;border-radius:6px;color:var(--ink)}
+.launch-card:hover{background:#375f49bb;border-color:#9ecf7c}
+.launch-card b{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:500;color:#d0f6b1}
+.launch-card small{color:#b7cbc0;line-height:1.55;font-size:12px;flex:1}
+.launch-card em{font-style:normal;font-size:9px;letter-spacing:1.4px;font-weight:700;color:#8bb6a4;text-transform:uppercase}
+.launch-bar{height:3px;background:#416357;border-radius:3px;overflow:hidden;margin:14px 0}
+.launch-bar i{display:block;width:35%;height:100%;background:var(--lime);animation:launchRun 1.4s ease-in-out infinite}
+@keyframes launchRun{0%{margin-left:-35%}100%{margin-left:100%}}
+@media (max-width:560px){.launch-row{grid-template-columns:1fr}.launch-card{min-height:0}}
+@media (prefers-reduced-motion:reduce){.launch-bar i{animation:none;width:100%}}

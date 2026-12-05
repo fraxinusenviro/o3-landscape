@@ -380,5 +380,21 @@ async function fetchTile(bb,nx,signal,nz){const n=nx,m=nz||nx;
     if(wt<=0){out[j*n+i]=NaN;continue;}out[j*n+i]=sum/wt;valid++;}
   if(!valid)return{empty:true};
   return{h:out,gapPct:(n*m-valid)/(n*m)*100,source:r.source};}
-window.HRDEMMapLoader={tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
+// A game's terrain (launch.js): squares are drawn at random until one is on LiDAR coverage and mostly land, then loaded with a
+// procedural forest, mapped water and the GIS layers the land model reads. Nothing is added to the project list's areas.
+async function playRandom(o,status,signal){
+  const size=o.size||1000,layers={osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false};let last=null;
+  status('Loading decoders…');await Promise.all([window.GeoTIFF?null:loadScript(LIBS.geotiff)]);
+  for(let n=1;n<=10;n++){
+    if(signal.aborted)throw new Error('Stopped');const at=o.pick();status(`Looking for a square · ${at.region} (${n})…`);
+    try{const g=cleanGrid(await fetchWcs(squareBounds(at.lat,at.lon,size),32,32,signal,()=>{}),true);let lo=Infinity,hi=-Infinity;for(let k=0;k<g.values.length;k++)if(!g.mask[k]){lo=Math.min(lo,g.values[k]);hi=Math.max(hi,g.values[k]);}
+      if(!o.worth(1-g.filledPct/100,hi-lo))continue;}catch(e){if(signal.aborted)throw e;last=e;continue;}
+    try{await loadSquare({lat:at.lat,lon:at.lon,size,source:'auto',dsm:false,mapped:true},status,signal);}catch(e){if(signal.aborted)throw e;last=e;continue;}
+    const TE=window.TerrainExplorer;activeId=null;window.Project?.adopt({name:`${o.name||'Game'} · ${at.region}`});TE.setProject?.(`${o.name||'Game'} · ${at.region}`);TE.setProjectMode?.('procedural','forest');
+    if(TE.loadLayers){status('Reading roads, wetlands and forest stands…');try{await TE.loadLayers(layers);}catch(e){console.warn('[game] layers',e);}}
+    $('mapPicker').hidden=true;return at;
+  }
+  throw new Error(last?last.message:'no suitable square was found in ten tries');
+}
+window.HRDEMMapLoader={playRandom,tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
 })();

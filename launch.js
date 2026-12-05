@@ -1,0 +1,66 @@
+/* OZONE — the first choice at launch: DESIGN or PLAY.
+ *
+ * DESIGN    The explorer as it was: open a project or start a new one on the map (maploader.js).
+ * PLAY      Pick a game and it is played on a 1 km square of Nova Scotia chosen at random, with a procedural forest grown
+ *           on it. For now the one game is Botany Blast (botany.js).
+ *
+ * WHERE     A point is drawn inside coarse outlines of the province's land (below), kept a little back from the coast.
+ *           The outlines are rough on purpose: before the full load, a small read of the elevation data checks that the
+ *           square is on LiDAR coverage and is mostly land, and another point is drawn if it is not.
+ *
+ * The first part is a pure core (no DOM), tested in test/launch.test.js. */
+(function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneLaunch = M; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  // Coarse land outlines of Nova Scotia, [longitude, latitude], each a simple polygon inside the coast.
+  const NS_LAND = [
+    { name: 'South-west', ring: [[-65.95, 43.95], [-65.6, 44.5], [-64.6, 45.0], [-64.3, 44.95], [-63.7, 44.75], [-64.35, 44.45], [-64.75, 44.1], [-65.3, 43.8], [-65.6, 43.65]] },
+    { name: 'Central and Eastern Shore', ring: [[-64.3, 44.95], [-63.7, 44.75], [-62.6, 44.95], [-61.6, 45.2], [-61.5, 45.55], [-62.6, 45.6], [-63.3, 45.3], [-63.9, 45.05]] },
+    { name: 'Cumberland and Colchester', ring: [[-64.7, 45.42], [-64.3, 45.45], [-63.4, 45.42], [-62.75, 45.6], [-63.3, 45.75], [-64.0, 45.8], [-64.2, 45.6]] },
+    { name: 'Southern Cape Breton', ring: [[-61.3, 45.65], [-60.9, 45.6], [-60.2, 45.75], [-60.3, 45.95], [-61.2, 45.95]] },
+    { name: 'Cape Breton Highlands', ring: [[-61.0, 46.3], [-60.45, 46.4], [-60.5, 46.85], [-60.85, 46.8], [-61.1, 46.45]] },
+  ];
+  const area = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return Math.abs(a) / 2; };
+  function inside(ring, x, y) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  const TOTAL = NS_LAND.reduce((s, p) => s + (p.area = area(p.ring)), 0);
+  /** A point on Nova Scotia's land, by area: { lat, lon, region }. `rand` is a 0..1 source (Math.random by default). */
+  function randomPoint(rand) {
+    rand = rand || Math.random; let t = rand() * TOTAL, P = NS_LAND[NS_LAND.length - 1]; for (const p of NS_LAND) { if (t < p.area) { P = p; break; } t -= p.area; }
+    const xs = P.ring.map((q) => q[0]), ys = P.ring.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let k = 0; k < 200; k++) { const x = x0 + rand() * (x1 - x0), y = y0 + rand() * (y1 - y0); if (inside(P.ring, x, y)) return { lat: +y.toFixed(5), lon: +x.toFixed(5), region: P.name }; }
+    const c = P.ring.reduce((s, q) => [s[0] + q[0] / P.ring.length, s[1] + q[1] / P.ring.length], [0, 0]); return { lat: +c[1].toFixed(5), lon: +c[0].toFixed(5), region: P.name };
+  }
+  /** Is a square worth loading, from a small read of it: `valid` the share of cells with elevation (0..1), `relief` max − min (m). */
+  const worth = (valid, relief) => valid >= 0.88 && relief >= 4;
+  const GAMES = [{ id: 'botany', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 }];
+  return { NS_LAND, randomPoint, inside, worth, GAMES };
+});
+
+/* ---------------------------------------------------------------------------------------------------- the launch card */
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneLaunch && document.getElementById('launch')) (function () {
+  'use strict';
+  const L = window.OzoneLaunch, $l = (id) => document.getElementById(id), box = $l('launch'); let ctl = null;
+  const show = (pane) => { for (const p of box.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane; };
+  const status = (m) => { $l('launchStatus').textContent = m || ''; };
+  function open() { box.hidden = false; show('choose'); }
+  function close() { box.hidden = true; }
+  function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
+  async function play(game) {
+    const ML = window.HRDEMMapLoader; if (!ML || !ML.playRandom) return; show('loading'); $l('launchGame').textContent = game.name; ctl = new AbortController();
+    try {
+      const at = await ML.playRandom({ size: game.size, pick: () => L.randomPoint(), worth: L.worth, name: game.name }, status, ctl.signal); ctl = null; close();
+      if (typeof setMode === 'function') setMode('walk');
+      if (typeof showToast === 'function') showToast(`${game.name} · a 1 km square in ${at.region}, Nova Scotia (${at.lat.toFixed(3)}, ${at.lon.toFixed(3)})`);
+      if (game.id === 'botany' && window.BotanyGame) BotanyGame.open();
+    } catch (e) {
+      const stopped = ctl && ctl.signal.aborted; ctl = null; console.error(e); show('failed'); $l('launchWhy').textContent = stopped ? 'Stopped.' : 'The square could not be loaded: ' + (e.message || e) + '. This needs a connection to the elevation service.';
+    }
+  }
+  $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}"><b>${g.name}</b><small>${g.blurb}</small><em>Random 1 km square · Nova Scotia</em></button>`).join('');
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'launchDesign') design(); else if (b.id === 'launchPlay') show('games'); else if (b.dataset.back) show(b.dataset.back);
+    else if (b.dataset.game) play(L.GAMES.find((g) => g.id === b.dataset.game)); else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
+    else if (b.id === 'launchRetry') play(L.GAMES[0]); else if (b.id === 'launchDemo') close();
+  });
+  window.OzoneLaunchUI = { open, close, play: (id) => play(L.GAMES.find((g) => g.id === id) || L.GAMES[0]) };
+})();

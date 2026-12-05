@@ -1020,8 +1020,8 @@
    * of the clusters lying near it). Conifer: tiers of drooping clumps following the crown envelope. */
   function broadleafCore(M, sk, cards, depth, level, far) {
     // The core stands in for the leaves on the far side of a FULL crown. A thin crown — a young birch, a small shrub — has
-    // nothing to hide it, and it showed as a dark lump on the stem: it shrinks with the number of leaf clusters and goes below ten.
-    const fill = clamp((cards.length - 10) / 45, 0, 1); if (fill <= 0) return; depth *= 0.3 + 0.7 * fill;
+    // nothing to hide it, and it showed as a dark lump on the stem: it shrinks with the number of leaf clusters and goes at thirty.
+    const fill = clamp((cards.length - 30) / 50, 0, 1); if (fill <= 0) return; depth *= 0.3 + 0.7 * fill;
     const pts = cards.map((c) => V.add(c.o, V.mul(c.y, c.size * 0.45)));
     const cen = [0, 0, 0]; for (const p of pts) { cen[0] += p[0]; cen[1] += p[1]; cen[2] += p[2]; }
     const c = cen.map((v) => v / pts.length);
@@ -1105,9 +1105,9 @@
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
       if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : shoots ? (lod === 1 ? 0.55 : 0.8) : 1) * (1 - 0.3 * smallK), lod === 2);
       else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
-    } else broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1), lod === 2 ? 1 : 1, lod === 2);
+    } else if (!(lod === 0 && H < 10)) broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1), lod === 2 ? 1 : 1, lod === 2);
     // A crown of a few clusters keeps them all at every level: there is no core behind them, and dropping most would leave a bare stem.
-    const keepF = !conifer && cards.length <= 14 ? 1 : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
+    const keepF = !conifer && cards.length <= 30 ? (lod === 2 ? Math.min(1, 16 / cards.length) : 1) : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
     for (const c of cards) if (c.keep < keepF) drawCard(M, sk, c, regions, grow, lod === 0, 1, tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined);
     return M;
   }

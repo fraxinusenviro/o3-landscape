@@ -217,8 +217,16 @@
           <div class="slider-label"><span>Solar hour</span><output id="sunValue">16:00</output></div><input id="sunSlider" class="range" type="range" min="0" max="24" step="0.5" value="16" />
           <div class="slider-label"><span>View distance</span><output id="fogValue">360 m</output></div><input id="fogSlider" class="range" type="range" min="130" max="900" step="10" value="360" />
           <div class="switch-row"><label for="shadowToggle" title="Sun shadows cast by the terrain and vegetation">Shadows</label><input id="shadowToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="cascadeToggle" title="Finer shadow maps that follow you, so shadows near you are sharp and meet what casts them. Off uses one map of the whole square">Detailed shadows near you</label><input id="cascadeToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="hazeToggle" title="Distance haze. Off gives a clear view of the whole area at any distance">Atmospheric haze</label><input id="hazeToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="telemetryToggle">Field telemetry</label><input id="telemetryToggle" type="checkbox" checked role="switch" /></div>
+          <div class="tab-sub">Rendering</div>
+          <div class="switch-row"><label for="postToggle" title="Draw the scene in high dynamic range and finish it with a tone curve, bloom and ambient occlusion. Off draws straight to the screen, as earlier versions did">High dynamic range</label><input id="postToggle" type="checkbox" checked role="switch" /></div>
+          <div class="select-row"><label for="toneSelect" title="How brightness above white is brought back into range">Tone curve</label><select id="toneSelect"><option value="filmic" selected>Filmic</option><option value="neutral">Neutral</option><option value="classic">Classic (clipped)</option></select></div>
+          <div class="slider-label"><span>Exposure</span><output id="exposureValue">+0.0 EV</output></div><input id="exposureSlider" class="range" type="range" min="-2" max="2" step="0.1" value="0" />
+          <div class="slider-label"><span>Bloom</span><output id="bloomValue">35%</output></div><input id="bloomSlider" class="range" type="range" min="0" max="100" step="5" value="35" />
+          <div class="switch-row"><label for="aoToggle" title="Darkens creases and the ground under plants, from the depth of the scene">Ambient occlusion</label><input id="aoToggle" type="checkbox" checked role="switch" /></div>
+          <p class="source-caption" id="postNote"></p>
         </section>
         <div class="panel-bottom"><span class="status-pip"></span><span id="engineStatus">ENGINE ONLINE</span><span class="render-tag" id="versionTag" title="The version of this build"></span><span class="render-tag">WEBGL 2</span></div>
       </div>
@@ -314,6 +322,7 @@
   <script src="gis.js" defer></script>
   <script src="osm.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="post.js" defer></script>
   <script src="display.js" defer></script>
   <script src="vegapp.js" defer></script>
   <script src="layers.js" defer></script>

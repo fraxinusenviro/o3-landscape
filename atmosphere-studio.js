@@ -42,7 +42,7 @@ in vec2 vUV;out vec4 frag;
 uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uCam;uniform float uGround;
 uniform vec3 uSun;uniform vec3 uMoon;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uGlow;uniform vec3 uSunCol;uniform vec3 uCloudLit;uniform vec3 uCloudShade;uniform vec3 uAurA;uniform vec3 uAurB;
 uniform float uMoonK;uniform float uPhase;uniform float uStars;uniform float uMilky;uniform float uAurora;uniform float uNlc;uniform float uMeteors;uniform float uShelf;
-uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom;uniform vec4 uFlash;uniform int uMode;
+uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uHdr;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom;uniform vec4 uFlash;uniform int uMode;
 ${ATMOS_GLSL}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
@@ -154,7 +154,7 @@ void main(){
   // IMPRESSIONIST: colours posterised into soft bands along brush strokes, a little broken colour, and the paper's grain
   float L=dot(sky,vec3(.3,.59,.11)),st=atNoise(vec2(atan(d.x,d.z)*14.,d.y*10.)),q=floor(L*7.+st*.9)/7.;
   sky=mix(sky,sky*(q+.04)/max(L,.02),.6)+(vec3(atNoise(d.xz*9.),atNoise(d.xz*9.+3.),atNoise(d.xz*9.+7.))-.5)*.07;sky*=.95+.07*atNoise(gl_FragCoord.xy*.55);}
- frag=vec4(min(sky*uExposure,vec3(1.)),1.);
+ frag=vec4(min(sky*uExposure,vec3(1.+uHdr*11.)),1.); // in high dynamic range the sun, the moon and lightning keep what they have above white (post.js blooms it)
 }`;
   function program() {
     if (AT.prog || AT.failed) return AT.prog;
@@ -173,7 +173,7 @@ void main(){
     u3(p, 'uSun', A.sunDir); u3(p, 'uMoon', A.moonDir); u3(p, 'uZen', A.zen); u3(p, 'uHor', A.hor); u3(p, 'uGlow', A.glow); u3(p, 'uSunCol', A.sunDisk);
     u3(p, 'uCloudLit', A.cloudLit); u3(p, 'uCloudShade', A.cloudShade); u3(p, 'uAurA', A.aurA); u3(p, 'uAurB', A.aurB);
     u1(p, 'uMoonK', A.moonVis); u1(p, 'uPhase', A.moonPhase); u1(p, 'uStars', A.stars); u1(p, 'uMilky', A.milky); u1(p, 'uAurora', A.aurora); u1(p, 'uNlc', A.nlc);
-    u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure);
+    u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure); u1(p, 'uHdr', typeof POST !== 'undefined' && POST.active ? 1 : 0);
     u1(p, 'uTime', time); u1(p, 'uMotion', mo ? 1 : 0); u2(p, 'uWindFrom', windFrom(A.windDir)); ui(p, 'uMode', Math.round(A.mode));
     const F = AT.flash; u4(p, 'uFlash', [A.flash || 0, F.dir[0], F.dir[1], F.bolt ? F.seed : 0]);
     cloudUniforms(p, A);
@@ -219,7 +219,7 @@ void main(){
   window.atmosUniforms = function (p) {
     const A = AT.cur;
     // An offscreen picture (a library thumbnail) keeps a neutral afternoon light whatever the sky.
-    const fb = SHADOW.pass ? null : gl.getParameter(gl.FRAMEBUFFER_BINDING), thumb = fb !== null && fb !== AT.fbo;
+    const fb = SHADOW.pass ? null : gl.getParameter(gl.FRAMEBUFFER_BINDING), thumb = fb !== null && fb !== AT.fbo && !(typeof POST !== 'undefined' && POST.isMain(fb)); // the frame's own target (post.js) is the scene, not a thumbnail
     if (!A || thumb) {
       u3x(p, 'uSunTint', Z3); u3x(p, 'uAmbTint', Z3); u3x(p, 'uFogSun', Z3); u4x(p, 'uClouds', Z4); u4x(p, 'uCloudB', Z4); u4x(p, 'uAtGrid', Z4);
       if (A && thumb) { u3x(p, 'uSunDir', [0.38, 0.8, 0.47]); u1x(p, 'uSunPower', 1); }

@@ -998,10 +998,29 @@ Hydrology always runs on the unsmoothed elevations. GeoTIFF and ASCII imports ke
 
 ### Shadows, bare earth and vertical exaggeration
 
-- **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the ground and on each other, from a depth map of the whole square drawn from the sun's direction. It is redrawn when the sun, terrain or vegetation changes, not every frame, so swaying leaves keep still shadows.
+- **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the ground and on each other, from depth maps drawn from the sun's direction. They are **cascades**: one map covers the whole square, and up to three finer ones follow you (about 30 m, 130 m and, on a large terrain, 500 m round a point a little ahead of the eye), so a shadow near you is drawn at a few centimetres a texel — a leaf's outline, a log lying on its own shadow — and fades into the coarser map further off. A map is redrawn only when the sun, the terrain or the vegetation changes or you leave the middle of it, and one map a frame at most, so swaying leaves keep still shadows. *Detailed shadows near you* switches the following maps off (one 2048² map of the square).
 - **Bare-earth view** (*Terrain source*): hides vegetation and ground cover and shows the LiDAR surface as a neutral shaded relief lit from three directions. Wetland classes, water, contours and the wetland boundary still draw on it.
 - **Ambient occlusion**: ground below its ~5 m trend (hollows, ruts, channels) is darkened and ground above it lightened, always on, strongest in the bare-earth view.
 - **Vertical exaggeration** (1–6×): stretches elevations for display. Contours, the elevation readout and hydrology keep true elevations; vegetation keeps its true height.
+
+### High dynamic range, tone curve, bloom and ambient occlusion (`post.js`)
+
+The scene is drawn into an off-screen half-float target (multisampled) instead of straight to the screen, and a short chain of
+full-screen passes makes the picture: **ambient occlusion** from the scene's depth (creases, the foot of a stem, the ground
+under a crown; within about 140 m), **bloom** of whatever is brighter than white, **exposure**, a **tone curve** and a light
+vignette. Brightness above white is kept rather than clipped, and the sun's disc and its glint on water are written well above
+white, so they glow and roll off instead of ending in a flat patch. *Atmosphere ▸ Rendering* has the switch, the tone curve —
+**Filmic** (the ACES fit, eased in the shade), **Neutral** (colours below 0.8 unchanged, highlights compressed) or **Classic**
+(clipped at white, as earlier versions) — exposure (±2 EV), bloom and ambient occlusion; they are kept in this browser
+(`ozone.post`).
+
+- **The surfaces' own lighting is unchanged.** Each shader still writes the colour it always did; the pipeline changes what
+  happens to it afterwards. This is not physically based shading.
+- **Views read against a legend are left alone**: hillshade, bare earth, elevation colours, depth to water, classified wet
+  areas, Stands and x-ray reach the screen as drawn — no tone curve, bloom, occlusion or vignette — so a colour on the ground
+  is the colour in its legend.
+- Thumbnails (models, skies) are drawn outside the pipeline, so a sky's thumbnail is a little flatter than the sky itself.
+- Where the browser cannot draw to a floating-point target, the panel says so and the scene is drawn straight to the screen.
 
 ### Species
 
@@ -1088,6 +1107,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
 - `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports

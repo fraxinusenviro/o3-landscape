@@ -124,7 +124,7 @@ void main(){
   float dk=1.-exp(-depth*1.6);vec3 body=mix(shallow,deep,dk);
   float sh=sunShadow(vWorld,.0012),d=max(dot(n,L),0.);vec3 c=body*(.55+.45*d*uSunPower*mix(.3,1.,sh));
   float fres=.04+.96*pow(1.-max(dot(V,n),0.),5.);c=mix(c,uSky,clamp(fres,0.,.8));
-  c+=vec3(1.,.93,.78)*pow(max(dot(reflect(-L,n),V),0.),160.)*1.1*sh*uSunPower;
+  c+=vec3(1.,.93,.78)*pow(max(dot(reflect(-L,n),V),0.),160.)*(1.1+5.*uHdr)*sh*uSunPower;
   // Duckweed and floating leaves on shallow vegetated water.
   if(vKind>1.5&&vKind<2.5){float dw=smoothstep(.55,.7,groundNoise(p*.6+3.1)*.7+groundNoise(p*3.7)*.4);c=mix(c,vec3(.24,.36,.10)*(.6+.5*d),dw*.8);}
   // Clear at the edge, opaque in the deep; a thin bright line where the water meets the shore.

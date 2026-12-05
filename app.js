@@ -102,7 +102,7 @@ vec3 atHaze(vec3 dir,vec3 base,vec3 glow,vec3 sun){if(dot(glow,glow)<=0.)return 
  return base+glow*(pow(max(dot(dir,s),0.),6.)+.6*pow(max(dot(a,b),0.),3.)*(1.-smoothstep(0.,.35,max(dir.y,0.))));}
 `;
 const commonFrag=`
-precision highp float;precision highp sampler2DShadow;
+precision highp float;precision highp sampler2DArrayShadow;
 in vec3 vWorld;
 in vec3 vNorm;
 uniform vec3 uCamera;
@@ -113,13 +113,20 @@ uniform float uHour;uniform float uSunPower;
 // The atmosphere's light (atmosphere-studio.js): the sun's and the sky's colour as offsets from white, so 0 is the classic light,
 // and the haze's glow toward the sun.
 uniform vec3 uSunTint;uniform vec3 uAmbTint;uniform vec3 uFogSun;
-uniform highp sampler2DShadow uShadow;uniform mat4 uShadowMat;uniform float uShadowOn;
+uniform highp sampler2DArrayShadow uShadow;uniform mat4 uShadowMat[4];uniform vec4 uShadowBias;uniform float uShadowOn;
+// 1 while the frame is drawn into the high dynamic range target (post.js): what is brighter than white may be written so.
+uniform float uHdr;
 out vec4 frag;
 ${ATMOS_GLSL}
-// Fraction of sunlight reaching a world point (1 = lit): a 4-tap filtered lookup in the sun's depth map.
-float sunShadow(vec3 wp,float bias){if(uShadowOn<.5)return 1.;vec4 s=uShadowMat*vec4(wp,1.);vec3 c=s.xyz*.5+.5;
- if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.)return 1.;float t=1./float(textureSize(uShadow,0).x),z=c.z-bias,sum=0.;
- sum+=texture(uShadow,vec3(c.xy+vec2(-.6,-.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(.6,-.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(-.6,.6)*t,z));sum+=texture(uShadow,vec3(c.xy+vec2(.6,.6)*t,z));return sum*.25;}
+// Fraction of sunlight reaching a world point (1 = lit), from the sun's depth maps. They are CASCADES: layers 0-2 follow the
+// viewer (a few tens of metres, then wider), layer 3 is the whole square. The finest layer holding the point answers, and
+// fades into the next toward its edge. uShadowBias[i] scales the caller's bias to that layer's depth range; 0 = no such layer.
+float sunShadow(vec3 wp,float bias){if(uShadowOn<.5)return 1.;float acc=0.,rem=1.,t=1./float(textureSize(uShadow,0).x);
+ for(int i=0;i<4;i++){float k=uShadowBias[i];if(k<=0.)continue;vec4 s=uShadowMat[i]*vec4(wp,1.);vec3 c=s.xyz*.5+.5;vec2 e=min(c.xy,1.-c.xy);float edge=min(e.x,e.y);
+  if(edge<=0.||c.z>=1.||c.z<=0.)continue;float w=i==3?1.:smoothstep(0.,.07,edge),z=c.z-bias*k,sum=0.,l=float(i);
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)sum+=texture(uShadow,vec4(c.xy+vec2(float(x),float(y))*t,l,z));
+  acc+=rem*w*sum/9.;rem*=1.-w;if(rem<.01)break;}
+ return acc+rem;}
 float rand2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float groundNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rand2(i),rand2(i+vec2(1,0)),f.x),mix(rand2(i+vec2(0,1)),rand2(i+vec2(1)),f.x),f.y);}
 vec3 sunlight(vec3 base){float d=max(dot(normalize(vNorm),normalize(uSunDir)),0.)*atSky(vWorld,normalize(uSunDir));float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;return base*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+(.69*d*uSunPower)*(1.+uSunTint))*vec3(1.06,1.00,warmth);}
@@ -441,7 +448,7 @@ const skyV=`#version 300 es
 out vec2 vUV;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
 const skyF=`#version 300 es
 precision highp float;
-in vec2 vUV;uniform float uHour;uniform float uPitch;uniform float uYaw;uniform float uTime;uniform vec3 uFogColor;out vec4 frag;
+in vec2 vUV;uniform float uHour;uniform float uPitch;uniform float uYaw;uniform float uTime;uniform vec3 uFogColor;uniform float uHdr;out vec4 frag;
 uniform samplerCube uCube;uniform float uUseCube;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;
 float noise(vec2 p){return fract(sin(dot(p,vec2(123.23,71.97)))*43758.5453);}
 void main(){
@@ -460,7 +467,7 @@ void main(){
  vec2 sun=vec2(.65+uYaw*.035,horizon+.38*max(.1,sin((uHour-6.)/14.*3.14159)));
  float glow=exp(-length((vUV-sun)*vec2(1.3,1.0))*10.);
  float disk=1.-smoothstep(.019,.026,length((vUV-sun)*vec2(1.5,1.)));
- sky+=vec3(.72,.49,.27)*glow*.2+vec3(1.,.86,.57)*disk*.71;
+ sky+=vec3(.72,.49,.27)*glow*.2+vec3(1.,.86,.57)*disk*(.71+6.*uHdr);
  float c=sin(vUV.x*22.+uTime*.005)*sin(vUV.y*17.)*.5+.5;
  float cloud=smoothstep(.65,.85,c)*smoothstep(.11,.33,h)*(1.-smoothstep(.56,.87,h));
  sky=mix(sky,vec3(.73,.81,.78),cloud*.11);
@@ -492,33 +499,57 @@ const cloudProgram=makeProgram(cloudV,cloudF);
 const terrainProgram=makeProgram(terrainV,terrainF),treeProgram=makeProgram(vegetationV,vegetationF),skyProgram=makeProgram(skyV,skyF);
 function uniform3(p,name,v){const loc=gl.getUniformLocation(p,name);if(loc)gl.uniform3fv(loc,v);}
 function uniform1(p,name,v){const loc=gl.getUniformLocation(p,name);if(loc)gl.uniform1f(loc,v);}
-/* Sun shadows. The scene (terrain and vegetation) is drawn from the sun's direction into a depth texture covering the
- * whole square; the main pass looks each pixel up in it. It is redrawn only when something that casts or the sun moves —
- * the terrain, the vegetation set, its level-of-detail buckets, the sun — not every frame, so swaying leaves keep still shadows. */
-const SHADOW=(()=>{const max=gl.getParameter(gl.MAX_TEXTURE_SIZE),size=matchMedia('(pointer:coarse)').matches?2048:Math.min(4096,max);
-  const mk=n=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,n,n,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);return t;};
-  const tex=mk(size),dummy=mk(1),fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
-  const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  return{size,tex,dummy,fbo,ok,dirty:true,mat:new Float32Array(16),proj:null,view:null,sun:[0,0,0],pass:false};})();
+/* Sun shadows, in CASCADES. The scene (terrain, vegetation, models, buildings) is drawn from the sun's direction into the
+ * layers of one depth texture array. The last layer covers the whole square, as the single map always did. The others are
+ * squares that follow the viewer — about 30 m, 130 m and (on a large terrain) 500 m in radius, centred a little ahead of the
+ * eye — so a shadow near you is drawn at a few centimetres a texel where the whole square gives decimetres.
+ * A layer is redrawn only when it has to be: something that casts changed, the sun moved, or the viewer left the middle of
+ * it — and one layer a frame at most, the stalest first, so a moving sun or a walk costs one depth pass a frame, not four.
+ * Swaying leaves therefore keep still shadows, as before. */
+const SHADOW=(()=>{const NL=4,size=2048;
+  const mk=n=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.DEPTH_COMPONENT24,n,n,NL,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);return t;};
+  const tex=mk(size),dummy=mk(1),fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,tex,0,NL-1);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+  const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D_ARRAY,null);
+  const L=[];for(let i=0;i<NL;i++)L.push({valid:false,dirty:true,r:0,c:[0,0,0],sun:[0,0,0],at:-1,k:0});
+  return{NL,size,tex,dummy,fbo,ok,dirty:true,L,mats:new Float32Array(16*NL),bias:new Float32Array(NL),pass:false,tick:0};})();
 function ortho(l,r,b,t,n,f){const o=new Float32Array(16);o[0]=2/(r-l);o[5]=2/(t-b);o[10]=-2/(f-n);o[12]=-(r+l)/(r-l);o[13]=-(t+b)/(t-b);o[14]=-(f+n)/(f-n);o[15]=1;return o;}
 function mul4(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
 function shadowsOn(){return S.shadows&&SHADOW.ok;}
-function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]/n+1e-4,sd[1]/n,sd[2]/n];
-  if(SHADOW.soft&&performance.now()-(SHADOW.last||0)>1500)SHADOW.dirty=true;
-  if(!SHADOW.dirty&&Math.hypot(d[0]-SHADOW.sun[0],d[1]-SHADOW.sun[1],d[2]-SHADOW.sun[2])<.004)return;SHADOW.dirty=false;SHADOW.soft=false;SHADOW.last=performance.now();SHADOW.sun=d;
-  const top=S.min+(S.max-S.min)*S.ve,mid=(S.min+top)/2,R=Math.hypot(S.width,S.depth)/2+45+(top-S.min)/2;
-  SHADOW.view=lookAt([d[0]*R*2,mid+d[1]*R*2,d[2]*R*2],[0,mid,0]);SHADOW.proj=ortho(-R,R,-R,R,.5,R*4);SHADOW.mat=mul4(SHADOW.proj,SHADOW.view);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,SHADOW.fbo);gl.viewport(0,0,SHADOW.size,SHADOW.size);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
+// Where each following layer wants to be: a little ahead of the eye along the view, kept inside the square.
+function shadowFocus(r){const c=S.camera;let f;if(S.mode==='orbit'){f=[S.orbit.x-c.x,S.orbit.y-c.y,S.orbit.z-c.z];const l=Math.hypot(...f)||1;f=f.map(v=>v/l);}else f=forwardVector();
+  const top=S.min+(S.max-S.min)*S.ve;return[clamp(c.x+f[0]*r*.55,-S.width/2,S.width/2),clamp(c.y+f[1]*r*.55,S.min-5,top+60),clamp(c.z+f[2]*r*.55,-S.depth/2,S.depth/2)];}
+function drawShadowLayer(i,time,d,R){const L=SHADOW.L[i],whole=i===SHADOW.NL-1,top=S.min+(S.max-S.min)*S.ve,mid=(S.min+top)/2;
+  // The whole square keeps the single map's own frame. A following layer looks from further back (3 R, to 6 R deep), so that
+  // wherever in the square it is centred, everything that could cast into it lies inside its depth range.
+  const c=whole?[0,mid,0]:shadowFocus(L.r),back=whole?R*2:R*3,r=whole?R:L.r,deep=whole?R*4:R*6;
+  const view=lookAt([c[0]+d[0]*back,c[1]+d[1]*back,c[2]+d[2]*back],c),proj=ortho(-r,r,-r,r,.5,deep);SHADOW.mats.set(mul4(proj,view),i*16);
+  // The callers' bias was chosen for the whole square's map (about 2 m of depth). A finer layer needs far less: a fixed few
+  // centimetres to decimetres, so shadows meet the things that cast them.
+  L.k=whole?1:[.07,.3,.9][i]/(.0015*deep);L.c=c;L.sun=d;L.valid=true;L.dirty=false;L.at=SHADOW.tick;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,SHADOW.fbo);gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,SHADOW.tex,0,i);gl.viewport(0,0,SHADOW.size,SHADOW.size);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.5,6);SHADOW.pass=true;
-  commonUniforms(terrainProgram,SHADOW.proj,SHADOW.view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),-1);uniform1(terrainProgram,'uContour',0);uniform1(terrainProgram,'uGroundTex',0);uniform1(terrainProgram,'uBare',1);uniform1(terrainProgram,'uVE',1);uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);
+  commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),-1);uniform1(terrainProgram,'uContour',0);uniform1(terrainProgram,'uGroundTex',0);uniform1(terrainProgram,'uBare',1);uniform1(terrainProgram,'uVE',1);uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D_ARRAY,barkTexture);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uGround'),2);gl.activeTexture(gl.TEXTURE0);
-  drawMesh(terrainMesh,0);if(!S.bare){drawForest(SHADOW.proj,SHADOW.view,time);drawImported(SHADOW.proj,SHADOW.view);}if(typeof drawBuildings==='function')drawBuildings(SHADOW.proj,SHADOW.view,time);
+  drawMesh(terrainMesh,0);if(!S.bare){drawForest(proj,view,time);drawImported(proj,view);}if(typeof drawBuildings==='function')drawBuildings(proj,view,time);
   SHADOW.pass=false;gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);}
+function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]/n+1e-4,sd[1]/n,sd[2]/n],NL=SHADOW.NL,Ls=SHADOW.L;SHADOW.tick++;
+  if(SHADOW.soft&&performance.now()-(SHADOW.last||0)>1500){SHADOW.dirty=true;SHADOW.soft=false;}
+  if(SHADOW.dirty){SHADOW.dirty=false;SHADOW.last=performance.now();for(const L of Ls)L.dirty=true;}
+  const top=S.min+(S.max-S.min)*S.ve,R=Math.hypot(S.width,S.depth)/2+45+(top-S.min)/2,on=S.cascades!==false;
+  // which following layers this terrain has: none finer than it needs, and the 500 m one only on a large square
+  const want=[on?Math.min(30,R*.2):0,on?Math.min(130,R*.5):0,on&&R>650?500:0];
+  let pick=-1,age=-1;
+  for(let i=0;i<NL;i++){const L=Ls[i],whole=i===NL-1;if(!whole){if(!want[i]){L.valid=false;continue;}if(L.r!==want[i]){L.r=want[i];L.dirty=true;L.valid=false;}}
+    let need=L.dirty||!L.valid||Math.hypot(d[0]-L.sun[0],d[1]-L.sun[1],d[2]-L.sun[2])>=.004;
+    if(!need&&!whole){const f=shadowFocus(L.r);need=Math.hypot(f[0]-L.c[0],f[1]-L.c[1],f[2]-L.c[2])>L.r*.3;}
+    if(need){const a=L.valid?SHADOW.tick-L.at:1e9+NL-i;if(a>age){age=a;pick=i;}}}
+  if(pick>=0)drawShadowLayer(pick,time,d,R);
+  for(let i=0;i<NL;i++)SHADOW.bias[i]=Ls[i].valid?Ls[i].k:0;}
 function commonUniforms(p,projection,view,time){gl.useProgram(p);
-  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
-  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uShadowMat'),false,SHADOW.mat);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D_ARRAY,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
+  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.active?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
   if(typeof atmosUniforms==='function')atmosUniforms(p);} // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
  * hour and weather is BAKED into a cubemap whenever one of those changes, rather than run every frame: the lookup is
@@ -763,7 +794,7 @@ void main(){vec3 n=normalize(vNorm);float dist=length(vWorld-uCamera),far=smooth
   float chop=mix(.25,1.1,flow)*(1.-.7*far);vec3 wn=normalize(vec3((r0-rx)*chop*6.,1.,(r0-rz)*chop*6.));
   vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float fres=.04+.96*pow(1.-max(dot(V,wn),0.),5.);
   vec3 body=mix(vec3(.24,.30,.22),vec3(.03,.09,.10),smoothstep(.05,.8,depth));
-  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*1.2;
+  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*(1.2+5.*uHdr);
   float foam=flow*smoothstep(.72,.95,groundNoise(p*5.+vec2(t*1.3,t*.8))*.75+groundNoise(p*1.6)*.4)*smoothstep(.4,.05,depth)*step(.6,flow);
   c=mix(c,vec3(.9,.93,.92),foam*.55);alpha=clamp(mix(.14,.88,smoothstep(.02,.75,depth))+fres*.45+foam*.6,0.,1.);}
  frag=vec4(addFog(c),alpha);}`;
@@ -1352,11 +1383,11 @@ const f=forwardVector();
     const head=[c.x,c.y-.55,c.z],d=4.6,ex=clamp(head[0]-f[0]*d,-S.width/2,S.width/2),ez=clamp(head[2]-f[2]*d,-S.depth/2,S.depth/2),ey=Math.max(heightAt(ex,ez)+.5,head[1]-f[1]*d+.7);
     return lookAt([ex,ey,ez],head);}
   return lookAt([c.x,c.y,c.z],[c.x+f[0],c.y+f[1],c.z+f[2]]);}
-function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(time);gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
+function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(time);const hdr=typeof POST!=='undefined'&&POST.begin();gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
   const view=getCameraView(),fovY=rad(70),aspect=canvas.width/canvas.height;
   if(!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
   gl.useProgram(skyProgram);uniform1(skyProgram,'uHour',S.hour);uniform1(skyProgram,'uPitch',S.camera.pitch);uniform1(skyProgram,'uYaw',S.camera.yaw);uniform1(skyProgram,'uTime',time);uniform3(skyProgram,'uFogColor',getFogColor());
-  uniform1(skyProgram,'uUseCube',SKY.active?1:0);
+  uniform1(skyProgram,'uUseCube',SKY.active?1:0);uniform1(skyProgram,'uHdr',hdr?1:0);
   if(SKY.active){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SKY.cube);gl.uniform1i(gl.getUniformLocation(skyProgram,'uCube'),3);gl.activeTexture(gl.TEXTURE0);
     uniform3(skyProgram,'uRight',[view[0],view[4],view[8]]);uniform3(skyProgram,'uUp',[view[1],view[5],view[9]]);uniform3(skyProgram,'uFwd',[-view[2],-view[6],-view[10]]);
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
@@ -1393,6 +1424,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   drawAvatar(proj,view,S.dt||.016);
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
+  if(hdr)POST.end(proj); // resolve, ambient occlusion, bloom, tone curve: the picture, on the canvas (post.js)
   updateNavigator(view);
   if(typeof updatePins==='function')updatePins(proj,view);
   if(typeof updateToolbarOverlays==='function')updateToolbarOverlays(proj,view);
@@ -1828,7 +1860,8 @@ bindRange('weiAlphaSlider','weiAlphaValue','%',v=>{S.hyd.alpha=v/100;});
 bindRange('groundSlider','groundValue','%',v=>{S.groundDensity=v;clearTimeout(forestDebounce);forestDebounce=setTimeout(buildForest,160);});
 bindRange('veSlider','veValue',v=>v.toFixed(1)+'×',v=>{S.ve=v;clearTimeout(surfDebounce);surfDebounce=setTimeout(resurface,180);});
 $('bareToggle').addEventListener('change',e=>{S.bare=e.target.checked;SHADOW.dirty=true;});
-$('shadowToggle').addEventListener('change',e=>{S.shadows=e.target.checked;SHADOW.dirty=true;});
+$('shadowToggle').addEventListener('change',e=>{S.shadows=e.target.checked;SHADOW.dirty=true;if($('cascadeToggle'))$('cascadeToggle').disabled=!S.shadows;});
+if($('cascadeToggle')){try{S.cascades=localStorage.getItem('ozone.cascades')!=='0';}catch(e){S.cascades=true;}$('cascadeToggle').checked=S.cascades;$('cascadeToggle').addEventListener('change',e=>{S.cascades=e.target.checked;SHADOW.dirty=true;try{localStorage.setItem('ozone.cascades',S.cascades?'1':'0');}catch(_){}});}
 $('cloudButton').addEventListener('click',loadPointCloud);
 $('cloudProject').addEventListener('change',loadPointCloud);
 $('cloudColor').addEventListener('change',e=>{CLOUD.mode=Number(e.target.value);});

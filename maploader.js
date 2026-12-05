@@ -312,7 +312,7 @@ async function doLoad(){
   busy=new AbortController();$('mpLoad').disabled=true;$('mpCancel').textContent='Cancel load';$('mapPicker').classList.add('busy');
   try{
     await loadSquare({...pick},m=>setStatus(m,'busy'),busy.signal);
-    const a=rememberAoi();
+    const a=rememberAoi();window.Project?.adopt(a); // the project record of this terrain takes the area's name (projectstore.js)
     busy=null;$('mapPicker').hidden=true;setStatus('');
     window.TerrainExplorer.setProject?.(a.name);window.TerrainExplorer.setProjectMode?.(a.mode,a.veg);
     // The wacky modifier: the project's odd objects, the same ones in the same places each time (seeded by its id).
@@ -362,5 +362,8 @@ $('mpLocate').addEventListener('click',()=>{if(!navigator.geolocation){setStatus
   setStatus('Finding your location…','busy');navigator.geolocation.getCurrentPosition(p=>{const {latitude:a,longitude:b}=p.coords;if(!inAtlantic(a,b)){setStatus('Your location is outside Atlantic Canada.','warn');return;}map.setView([a,b],15);moveTo(a,b);},()=>setStatus('Could not get your location.','warn'),{enableHighAccuracy:true,timeout:10000});});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mapPicker').hidden){e.stopPropagation();closePicker();}},true);
 
-window.HRDEMMapLoader={open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
+// For the project store: open a remembered area again, or a place a project record names.
+async function openAoi(id){await openPicker();const a=readAois().find(x=>x.id===id);if(!a){setStatus('That area is no longer in the list.','warn');return;}selectAoi(a);return doLoad();}
+async function openAt(lat,lon,size,name){await openPicker();activeId=null;Object.assign(pick,{lat,lon,size:[250,500,1000,2000].includes(size)?size:pick.size,name:name||''});syncInputs();if(map)map.setView([lat,lon],Math.max(map.getZoom(),14));drawSquare();return doLoad();}
+window.HRDEMMapLoader={openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
 })();

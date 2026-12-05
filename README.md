@@ -177,6 +177,82 @@ explorer; its frames come from its own window, so it keeps drawing when the main
 DOCK, puts everything back; the window's size and place are remembered (`ozone.popout.plan`, `ozone.popout.scene`).
 Browsers open these windows only from a click, and only if pop-ups are allowed for the site.
 
+## Projects, view tabs, data layers and layout sheets (1.4)
+
+Four things added together, after the way Fraxinus OZONE (the field app) does them.
+
+### The project and the Workspace (`project.js`, `projectstore.js`, `workspace.js`)
+
+Every terrain you open is a **project**: a record kept in the browser (IndexedDB `ozone-projects`) keyed by the terrain's
+source, centre and size. It holds the name, the title-block details (client, project number, location, prepared by,
+company, notes), the **data layers**, the **saved views** and the **layout sheets**. Open the same area again and they
+are all there. Designs, paint, grass, pins and sketches stay where they always were (per terrain, in local storage) and
+belong to the same project.
+
+**Workspace** (header button, the folder name at the right of the tab strip, or ＋ ▸ Workspace) is a tab with one page per
+kind of thing: Overview, Designs, Data layers, Saved views, Layout sheets, Pins and models, and **All projects** — every
+project on this device with its picture, opened with one click.
+
+*Export project file* writes one `.ozone.json` holding the record, the designs and the files you added as layers;
+*Import* reads it back on another device. An access token for an OZONE connection is never written to the file. The
+terrain itself is not in the file: it is read again from HRDEM for the same area.
+
+### View tabs (`viewtabs.js`)
+
+The strip above the viewport: **3D**, **Plan** (the plan view, full pane, as a map: pan, zoom, click to read what is
+there, LAYERS ▾ for the data layers), **Split** (3D and plan side by side — one plan view moved beside the scene, so a
+layer switched or a line drawn in one shows in the other), then **document tabs**: the Workspace, each layout sheet,
+Profile, an attribute table. A document tab takes the whole row and is only hidden, not closed, behind another tab.
+The 3D view is not drawn while it cannot be seen.
+
+### Data layers, added after the project exists (`geodata.js`, `datalayers.js`)
+
+Map ▸ **Data layers** ▸ Add, Project ▸ Add data, or ＋ ▸ Add a data layer:
+
+- **Catalogue** — imagery and topographic basemaps, NRCan HRDEM hillshade, Nova Scotia parcels, hydrography, forest
+  inventory, roads and buildings, New Brunswick parcels, and the two provincial service directories.
+- **ArcGIS REST** — paste any directory, service or layer address and browse to a layer. A layer that answers queries
+  comes in as features; anything else as a picture.
+- **WMS and tiles** — a WMS (its layers are read from the service) or an XYZ tile address.
+- **File** — GeoJSON, KML, GPX, or a CSV with latitude and longitude columns. Kept in the project.
+- **Fraxinus OZONE** — a collection of the field app's OGC API, with a personal access token (kept on this device only).
+
+Every layer is read **for the terrain's square** and drawn in both views from one description: on the plan view, on
+layout sheets, and **draped on the ground in 3D** (labels of point features stand in the scene). Each has a switch,
+opacity, colour or colour-by-field, a label field, a drape switch, an order, an attribute table and Zoom to. A click on
+the plan view (Pan tool) or with Identify in 3D reads the features there. **Use as** hands a feature to a design tool:
+a line as a road, watercourse, channel, berm or breakline; a polygon as a platform, graded area, pond or waterbody.
+
+Limits, stated: a service that does not allow cross-origin reads is refused with the reason (its picture cannot be put
+on the ground). Features are capped per layer and the list says when the cap was reached. Coordinates are WGS 84
+longitude/latitude; a shapefile, GeoPackage or DXF is not read here — convert it in OZONE or QGIS first. The drape
+shares a texture slot with the Stands view and the paint overlay, which take it while they are on.
+
+### Layout sheets (`sheet.js`, `layout-studio.js`)
+
+Workspace ▸ Layout sheets ▸ New sheet, or ＋ ▸ New layout sheet. A sheet is a page in millimetres (Letter to ARCH D,
+A4 to A1) with a Fraxinus title block and **frames** you drag and resize:
+
+| Frame | What it draws |
+|---|---|
+| Plan | The terrain at a stated scale (1:N): relief or imagery, contours with labels, water, cut and fill, the designs with stations, the data layers, coordinate ticks, north arrow and scale bar. It can follow a line, turned to it. |
+| Profile | Existing ground and design along a line, cut and fill shaded, stations, a data band (station, existing, design, cut/fill), horizontal and vertical scales. |
+| Cross-sections | Sections across the line at a chosen spacing, existing against design. |
+| Quantities | The earthworks report: cut, fill and net per operation and in total. |
+| Legend, Notes | What the plan shows; free text. |
+| 3D view | A capture of the 3D scene as it stands. |
+
+Templates: **Plan and profile**, **Grading plan**, **Cross-sections**, **3D rendering**, **Site plan**, **Blank**.
+**Strip set** cuts a long road or watercourse into a run of plan-and-profile sheets end to end at one scale, each turned
+to the line and numbered. Export is **PDF** (text and linework as vectors, one file for one sheet or all of them),
+**PNG** or **SVG**. The same drawing makes the screen, the PDF and the picture.
+
+**Profile** (＋ ▸ Profile and sections) is the same profile and sections full pane for the line in hand, with *Make a sheet*.
+
+Limits, stated: plan frames and 3D captures are pictures inside the PDF (the 3D capture at screen resolution); the PDF
+writer is fetched from a CDN the first time, so the first PDF export needs a connection; sheets are conceptual design
+drawings from LiDAR terrain and say so in the title block.
+
 ## Earthworks: sculpting a design surface (Terrain ▸ Earthworks)
 
 A **design surface** laid over the terrain: cuts, fills, grades, channels, berms and basins drawn in the 3D view or on the plan
@@ -1046,5 +1122,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, terrain tiling/LOD or VR; dense ground vegetation is only the painted grass (visual, by
 hand), not grown from the site. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
+
+Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.
 
 Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.

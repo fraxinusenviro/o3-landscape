@@ -98,7 +98,8 @@
   const openBtn = make('button', 'stu-open', svg('map', 16) + '<span>Open area</span>'); openBtn.type = 'button'; openBtn.title = 'Open or load an area: the map of projects and HRDEM terrain'; openBtn.setAttribute('aria-label', 'Open an area'); openBtn.addEventListener('click', () => press('mapLoadButton'));
   const gearBtn = make('button', 'stu-ic', svg('gear')); gearBtn.type = 'button'; gearBtn.title = 'Workspace and scene'; gearBtn.setAttribute('aria-label', 'Workspace and scene menu'); gearBtn.setAttribute('aria-haspopup', 'menu');
   $s('helpButton').innerHTML = svg('help'); $s('fullscreenButton').innerHTML = svg('full');
-  $s('helpButton').before(openBtn); actions.append(gearBtn);
+  const wsBtn = make('button', 'stu-open stu-ws', svg('layers', 16) + '<span>Workspace</span>'); wsBtn.type = 'button'; wsBtn.title = 'The project workspace: this project’s terrain, designs, data layers, views and layouts, and your other projects'; wsBtn.setAttribute('aria-label', 'Open the project workspace'); wsBtn.addEventListener('click', () => window.Workspace && Workspace.open());
+  $s('helpButton').before(wsBtn, openBtn); actions.append(gearBtn);
   gearBtn.addEventListener('click', () => openMenu(gearBtn, [
     'Scene', { label: 'Open or load an area…', icon: 'map', act: () => press('mapLoadButton') }, { label: 'Import an elevation file…', icon: 'upload', act: () => press('importButton') }, { label: 'Capture the view', icon: 'camera', act: () => press('captureButton') },
     { label: 'Help and controls', icon: 'help', act: () => press('helpButton') }, { label: document.fullscreenElement ? 'Leave full screen' : 'Full screen', icon: 'full', act: () => press('fullscreenButton') }, '-',
@@ -167,6 +168,7 @@
   const popKind = () => (window.PopOut ? PopOut.state.kind : null);
   const WINDOWS = { label: 'Windows', items: [fn('Plan view', 'map', () => planToggle(), () => !!window.PlanView && PlanView.state.open && popKind() !== 'plan', 'Plan view: a full-size map over the viewport, to paint biomes on (M)'),
     fn('Plan out', 'popout', () => (popKind() === 'plan' ? PopOut.dock() : PopOut.open('plan')), () => popKind() === 'plan', 'The plan view in a window of its own (again to put it back)'),
+    fn('Split', 'panelR', () => window.ViewTabs && ViewTabs.show(ViewTabs.state.mode === 'split' ? 'scene' : 'split'), () => !!window.ViewTabs && ViewTabs.state.mode === 'split', 'The 3D view and the plan view side by side'),
     fn('3D out', 'pop3d', () => (popKind() === 'scene' ? PopOut.dock() : PopOut.open('scene')), () => popKind() === 'scene', 'The 3D view in a window of its own, with its own navigation ribbon; the plan view stays here (again to put it back)')] };
   const NAV = (compact) => ({ label: 'Navigate', compact, items: [tb('walk'), tb('fly'), tb('orbit'), tb('drive'), ...(compact ? [] : [fn('Options', 'sliders', () => { select('cam'); reveal('right'); }, null, 'Speed, the walking figure, vehicles and flight paths')])] });
   const VIEWS = { label: 'View', items: [tb('natural'), tb('xray'), tb('stands'), tb('relief'), fn('Hillshade', 'terrain', () => window.Display && Display.toggleHillshade(), () => !!window.Display && Display.state.hill.on, 'A crisp 3D hillshade of the surface alone: one light, no textures, no haze')] };
@@ -235,6 +237,8 @@
       WINDOWS, SETTINGS,
       { label: 'Workspace', items: [fn('Contents', 'panelL', () => reveal('left', true), () => isOpen('left')), fn('Editor', 'panelR', () => reveal('right', true), () => isOpen('right')), fn('Assets', 'panelB', () => reveal('bottom', true), () => isOpen('bottom')), fn('Assets at side', 'panelR', () => assetSide(!P.bottom.side), () => P.bottom.side, 'The asset browser as a column beside the viewport, or along the bottom'), fn('Reset', 'reset', () => resetWorkspace(), null, 'Put every panel back where it started')] }] },
   ];
+  // Tabs other modules add (datalayers.js: Project — the workspace, data layers, views and layouts), after Home.
+  for (const f of (window.OzoneExt && OzoneExt.tabs) || []) { try { TABS.splice(1, 0, f({ fn, go, sw, tb, rg, nav: NAV(true) })); } catch (e) { console.warn('[studio] ribbon', e); } }
   const tabRow = make('div', 'stu-tabs'), tabList = make('div', 'stu-tablist'), rbody = make('div', 'stu-rbody'); tabList.setAttribute('role', 'tablist'); tabList.setAttribute('aria-label', 'Ribbon');
   const grabT = make('button', 'stu-grab'); grabT.type = 'button'; grabT.setAttribute('aria-label', 'Close the tools');
   const foldBtn = make('button', 'stu-ic stu-fold', svg('chevUp', 16)); foldBtn.type = 'button';
@@ -322,13 +326,15 @@
       { id: 'vehicle', label: 'Vehicle', icon: 'truck', focus: 'driveVehicle', meta: () => selText('driveVehicle') },
       { id: 'tour', label: 'Flight path', icon: 'path', focus: 'tourAdd', meta: () => (S.tour.pts.length ? S.tour.pts.length + ' point' + (S.tour.pts.length === 1 ? '' : 's') : 'no points') }] },
   ];
+  // Groups other modules add to Contents (datalayers.js: the project's data layers), ahead of the site model's layers.
+  for (const f of (window.OzoneExt && OzoneExt.toc) || []) { try { TOC.splice(Math.max(0, TOC.findIndex((g) => g.id === 'gis')), 0, f({ chk })); } catch (e) { console.warn('[studio] contents', e); } }
   const lHead = make('div', 'stu-dock-head', '<h3>Contents</h3><span class="stu-sp"></span>'), lClose = make('button', 'stu-ic', svg('panelL', 16)); lClose.type = 'button'; lClose.title = 'Close Contents'; lClose.setAttribute('aria-label', 'Close Contents'); lHead.append(lClose);
   const lSearch = make('label', 'stu-search', svg('search', 14) + '<input type="search" placeholder="Search the scene…" aria-label="Search the scene contents" />'), tocEl = make('div', 'stu-toc'); tocEl.setAttribute('role', 'tree'); tocEl.setAttribute('aria-label', 'Scene contents');
   const lFoot = make('div', 'stu-toc-foot'), addBtn = make('button', 'stu-btn', svg('plus', 14) + '<span>Add data</span>' + svg('chev', 12)); addBtn.type = 'button'; addBtn.setAttribute('aria-haspopup', 'menu'); const lNote = make('small'); lFoot.append(addBtn, lNote);
   left.append(lHead, lSearch, tocEl, lFoot);
   addBtn.addEventListener('click', () => openMenu(addBtn, [
     { label: 'Terrain from the map…', icon: 'map', act: () => press('mapLoadButton') }, { label: 'Elevation file…', icon: 'upload', act: () => press('importButton') }, '-',
-    { label: 'GIS layers for this square', icon: 'layers', disabled: !S.georef, act: () => { select('gis'); press('gisLoad'); } }, { label: 'LiDAR point cloud', icon: 'points', disabled: !S.georef || S.projectMode === 'blank', act: () => { select('veg', 'cloudButton'); press('cloudButton'); } }, '-',
+    { label: 'Data layer: a service, tiles or a file…', icon: 'layers', act: () => window.DataLayers && DataLayers.openAdd() }, { label: 'Site model layers for this square', icon: 'layers', disabled: !S.georef, act: () => { select('gis'); press('gisLoad'); } }, { label: 'LiDAR point cloud', icon: 'points', disabled: !S.georef || S.projectMode === 'blank', act: () => { select('veg', 'cloudButton'); press('cloudButton'); } }, '-',
     { label: '3D model (.glb)…', icon: 'upload', act: () => press('glbButton') }, { label: 'A pin, by clicking the ground', icon: 'pin', act: () => { if (tool() !== 'pin') setTool('pin'); afterTool(); } }]));
   let tocSig = '', tocIndex = new Map();
   function tocModel() {
@@ -562,5 +568,5 @@
   foldRibbon(P.ribbon.collapsed); setTab(TABS.some((t) => t.id === P.ribbon.tab) ? P.ribbon.tab : 'home'); setMini(P.mini); setPane('props'); arrange(); tocRender(true); afterTool();
   setInterval(() => { ribbonSync(); tocRender(); afterTool(); }, 450);
   window.addEventListener('ozone-popout', () => setTimeout(ribbonSync, 0));
-  window.OzoneStudio = { addPane, showPane, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
+  window.OzoneStudio = { view, center, icon: svg, menu: openMenu, addPane, showPane, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
 })();

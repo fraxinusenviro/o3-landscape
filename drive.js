@@ -53,7 +53,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   // Materials: colour (null = the paint), and uMat = specular, gloss, reflectivity, self-lit.
   const MAT = {
     paint: [null, [0.9, 90, 0.26, 0]], cabPaint: [null, [0.9, 90, 0.26, 0]], glass: [[0.05, 0.08, 0.1], [1.4, 160, 0.85, 0]], chrome: [[0.75, 0.77, 0.8], [1.2, 70, 0.8, 0]],
-    trim: [[0.11, 0.115, 0.12], [0.25, 18, 0.08, 0]], dark: [[0.05, 0.052, 0.055], [0.15, 12, 0.04, 0]], tyre: [[0.045, 0.045, 0.048], [0.12, 8, 0.03, 0]],
+    trim: [[0.11, 0.115, 0.12], [0.25, 18, 0.08, 0]], cabTrim: [[0.11, 0.115, 0.12], [0.25, 18, 0.08, 0]], gauge: [[0.86, 0.88, 0.84], [0.5, 30, 0.1, 0.35]], dark: [[0.05, 0.052, 0.055], [0.15, 12, 0.04, 0]], tyre: [[0.045, 0.045, 0.048], [0.12, 8, 0.03, 0]],
     rim: [[0.62, 0.64, 0.66], [1, 55, 0.55, 0]], rimDark: [[0.1, 0.1, 0.11], [0.7, 40, 0.3, 0]], light: [[1, 0.98, 0.88], [1.2, 120, 0.5, 0.75]], red: [[0.75, 0.05, 0.04], [1, 90, 0.4, 0.45]],
     amber: [[1, 0.58, 0.06], [1, 90, 0.4, 0.5]], lime: [[0.79, 0.93, 0.62], [0.6, 60, 0.2, 0]], inside: [[0.13, 0.135, 0.14], [0.2, 14, 0.05, 0]], seat: [[0.09, 0.085, 0.08], [0.35, 25, 0.06, 0]],
     orange: [[0.93, 0.42, 0.08], [0.3, 20, 0.05, 0]], cooler: [[0.9, 0.92, 0.94], [0.5, 40, 0.15, 0]], vest: [[0.95, 0.42, 0.07], [0.2, 14, 0.03, 0]], cloth: [[0.17, 0.19, 0.2], [0.1, 10, 0.02, 0]], enamel: [[0.68, 0.68, 0.68], [0.7, 60, 0.18, 0]],
@@ -182,9 +182,13 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     g('chrome').rbox([0, L(0.9), -1.24], [1.66, 0.36, 0.36], 0.03); g('cooler').rbox([0.5, L(0.86), -2.1], [0.52, 0.28, 0.36], 0.04); g('lime').rbox([0.5, L(1.01), -2.1], [0.54, 0.03, 0.38], 0.01);
     for (const [dx, dy] of [[0, 0], [0.07, 0.01], [0.03, 0.07]]) g('orange').box([-0.62 + dx, L(0.76 + dy), -1.95], [0.05, 0.05, 1.2]);
     // Cab-view pieces: dashboard, steering wheel and column, header rail and mirror.
-    g('inside').rbox([0, L(1.1), 0.98], [1.7, 0.1, 0.5], 0.04).rbox([-0.38, L(1.17), 0.86], [0.42, 0.07, 0.2], 0.03).rbox([0, L(1.815), 0.5], [1.5, 0.04, 0.12], 0.015).rbox([0, L(1.7), 0.6], [0.24, 0.07, 0.025], 0.01);
-    steeringWheel(g('inside'), [-0.38, L(1.1), 0.66], L(1.06), 0.9);
+    g('inside').rbox([0, L(1.1), 0.98], [1.7, 0.1, 0.5], 0.04).rbox([-0.38, L(1.2), 0.88], [0.44, 0.1, 0.16], 0.04).rbox([0, L(1.815), 0.5], [1.5, 0.04, 0.12], 0.015).rbox([0, L(1.7), 0.6], [0.24, 0.07, 0.025], 0.01);
+    g('inside').box([0, L(1.82), -0.3], [1.5, 0.02, 1.5]).rbox([0.3, L(1.13), 0.78], [0.5, 0.1, 0.06], 0.02);   // the lining overhead; the centre stack
+    gauges(g, -0.38, L(1.215), 0.8);
+    steeringWheel(g('inside'), [-0.38, L(1.2), 0.6], L(1.08), 0.9);
   }
+  // Two dials in a hooded binnacle behind the wheel, and the cab's lining overhead: what the driver's eye rests on.
+  function gauges(g, x, y, z) { for (const dx of [-0.085, 0.085]) { g('chrome').tube([x + dx, y, z], [x + dx, y - 0.004, z - 0.012], 0.058, 14); g('gauge').tube([x + dx, y - 0.003, z - 0.011], [x + dx, y - 0.005, z - 0.016], 0.05, 14); g('red').tube([x + dx, y - 0.005, z - 0.017], [x + dx + 0.03, y + 0.028, z - 0.008], 0.004, 4); } }
   function steeringWheel(G, c, colY, colZ) {
     const ax = norm([0, -0.38, 0.92]), u = norm(cross([1, 0, 0], ax));
     for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2, P = (a) => [c[0] + Math.cos(a) * 0.17, c[1] + u[1] * Math.sin(a) * 0.17, c[2] + u[2] * Math.sin(a) * 0.17]; G.tube(P(a0), P(a1), 0.016, 6); }
@@ -195,8 +199,8 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     // A boxy two-door 4×4: tub, upright windscreen, black hardtop, round lamps, slotted grille, flares, bumpers and a winch.
     g('paint').rext([[-1.92, 0.58], [1.98, 0.58], [2.02, 0.86], [1.92, 1.12], [1.12, 1.2], [-1.96, 1.2]], 0.86, 0.09, 0.06);
     g('paint').rext([[0.95, 1.18], [1.92, 1.1], [1.92, 1.16], [0.98, 1.24]], 0.62, 0.03, 0.03);   // a raised bonnet
-    g('trim').rext([[-1.94, 1.2], [1.08, 1.2], [0.95, 1.98], [-1.9, 1.98]], (y) => 0.85 - 0.05 * clamp((y - 1.2) / 0.78, 0, 1), 0.08, 0.05);   // hardtop
-    g('paint').rext([[1.05, 1.2], [1.16, 1.2], [1.0, 1.98], [0.9, 1.98]], 0.86, 0.02, 0.02);   // windscreen frame
+    g('cabTrim').rext([[-1.94, 1.2], [1.08, 1.2], [0.95, 1.98], [-1.9, 1.98]], (y) => 0.85 - 0.05 * clamp((y - 1.2) / 0.78, 0, 1), 0.08, 0.05);   // hardtop
+    g('cabPaint').rext([[1.05, 1.2], [1.16, 1.2], [1.0, 1.98], [0.9, 1.98]], 0.86, 0.02, 0.02);   // windscreen frame (a solid slab: left out from the driver's seat, where the pillars below stand for it)
     const gl2 = g('glass'); { const zs = (y) => 1.1 - (y - 1.24) / 0.7 * 0.13; gl2.poly([[-0.76, 1.26, zs(1.26) + 0.012], [0.76, 1.26, zs(1.26) + 0.012], [0.74, 1.92, zs(1.92) + 0.012], [-0.74, 1.92, zs(1.92) + 0.012]], [0, 1.5, 0]); }
     for (const sd of [-1, 1]) { const X = (y) => sd * (0.856 - 0.05 * clamp((y - 1.2) / 0.78, 0, 1) + 0.012);
       gl2.poly([[X(1.28), 1.28, 0.02], [X(1.28), 1.28, 0.9], [X(1.9), 1.9, 0.82], [X(1.9), 1.9, 0.02]], [0, 1.5, -0.5]); gl2.poly([[X(1.3), 1.3, -1.7], [X(1.3), 1.3, -0.15], [X(1.88), 1.88, -0.15], [X(1.88), 1.88, -1.66]], [0, 1.5, -0.5]);
@@ -211,7 +215,11 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     g('trim').rbox([0, 0.6, -2.05], [1.85, 0.2, 0.18], 0.05);
     for (const x of [-0.6, 0.6]) g('trim').rbox([x, 2.03, -0.45], [0.06, 0.06, 2.3], 0.02); for (const z of [-1.4, -0.4, 0.6]) g('trim').rbox([0, 2.06, z], [1.3, 0.04, 0.05], 0.015);
     g('dark').tube([0.86, 1.05, 1.5], [0.98, 1.95, 1.45], 0.045, 10); g('dark').tube([0.98, 1.95, 1.45], [0.98, 2.05, 1.55], 0.05, 10);   // snorkel
-    g('inside').rbox([0, 1.2, 0.85], [1.6, 0.12, 0.35], 0.04); steeringWheel(g('inside'), [-0.36, 1.25, 0.55], 1.2, 0.78);
+    // From the driver's seat: the dash and its dials, the wheel, the windscreen's pillars and header, the door posts, the lining and the mirror.
+    g('inside').rbox([0, 1.2, 0.85], [1.6, 0.12, 0.35], 0.04).rbox([-0.36, 1.29, 0.8], [0.44, 0.1, 0.14], 0.04).rbox([0.36, 1.27, 0.7], [0.4, 0.03, 0.03], 0.012).box([0, 1.95, -0.45], [1.6, 0.02, 2.9]).rbox([0, 1.84, 0.92], [0.22, 0.06, 0.02], 0.01);
+    for (const sd of [-1, 1]) g('inside').tube([sd * 0.8, 1.24, 1.08], [sd * 0.77, 1.95, 0.95], 0.035, 8).tube([sd * 0.82, 1.24, 0.0], [sd * 0.79, 1.95, 0.0], 0.03, 8);
+    g('inside').tube([-0.77, 1.94, 0.95], [0.77, 1.94, 0.95], 0.035, 8);
+    gauges(g, -0.36, 1.305, 0.72); steeringWheel(g('inside'), [-0.36, 1.3, 0.52], 1.2, 0.78);
   }
   function atvBody(g) {
     // A utility ATV: tube frame, front and rear plastics with racks, seat, handlebars, lamps; and its rider (in the chase view).
@@ -528,7 +536,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     // A model vehicle: its colour groups; from the cab its glass is left out (the windows are openings) and the cab's own pieces are drawn.
     if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part); }
     else for (const k in M.body) {
-      if (inCab ? k === 'cabPaint' || k === 'glass' || k === 'rider' || k === 'vest' || k === 'helmet' || k === 'skin' || k === 'band' : k === 'inside') continue;
+      if (inCab ? k === 'cabPaint' || k === 'cabTrim' || k === 'glass' || k === 'rider' || k === 'vest' || k === 'helmet' || k === 'skin' || k === 'band' : k === 'inside') continue;
       draw(M.body[k], k === 'rider' ? 'cloth' : k);
     }
     // Wheels: each follows the ground under it within its suspension travel (hanging at full droop in the air or upside down),
@@ -553,7 +561,18 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
 
   /* ---------------------------------------------------------------- the dashboard read-out and the panel's controls */
   const hud = document.createElement('div'); hud.id = 'driveHud'; hud.className = 'drive-hud panel'; hud.hidden = true;
-  hud.innerHTML = '<div class="dh-speed"><b id="dhSpeed">0</b><small>km/h</small></div><div class="dh-gear" id="dhGear">P</div><div class="dh-col"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
+  // The speedometer: a 240° dial (the needle and the lit arc follow the speed; the scale runs a little past the set top speed), the
+  // speed in figures and the gear in its centre.
+  const DIAL = { max: 0, a0: -120, sweep: 240, pt: (a, r) => { const t = a * Math.PI / 180; return [50 + r * Math.sin(t), 50 - r * Math.cos(t)]; } };
+  { const [x0, y0] = DIAL.pt(-120, 42), [x1, y1] = DIAL.pt(120, 42), arc = `M${x0.toFixed(2)} ${y0.toFixed(2)}A42 42 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    DIAL.html = `<div class="dh-dial"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="dh-arc" d="${arc}"/><path class="dh-fill" id="dhFill" d="${arc}" pathLength="100" stroke-dasharray="0 100"/><g id="dhTicks"></g><line class="dh-needle" id="dhNeedle" x1="50" y1="50" x2="50" y2="13"/><circle class="dh-hub" cx="50" cy="50" r="3.2"/></svg><b id="dhSpeed">0</b><small>km/h</small><span class="dh-gear" id="dhGear">P</span></div>`; }
+  function dialScale(max) {
+    if (max === DIAL.max) return; DIAL.max = max; const step = max <= 60 ? 5 : max <= 120 ? 10 : 20; let h = '';
+    for (let v = 0; v <= max + 1e-6; v += step) { const a = DIAL.a0 + DIAL.sweep * v / max, big = Math.round(v / step) % 2 === 0, [ax, ay] = DIAL.pt(a, 42), [bx, by] = DIAL.pt(a, big ? 35.5 : 38.5), [tx, ty] = DIAL.pt(a, 28.5);
+      h += `<line class="dh-tick${big ? ' big' : ''}" x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}"/>` + (big ? `<text class="dh-num" x="${tx.toFixed(2)}" y="${(ty + 2.4).toFixed(2)}">${v}</text>` : ''); }
+    $('dhTicks').innerHTML = h;
+  }
+  hud.innerHTML = DIAL.html + '<div class="dh-col"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
   document.getElementById('app').append(hud);
   // The vehicle bar: one button per vehicle, above the read-out while driving (N steps to the next, for when the mouse is looking around).
   const bar = document.createElement('div'); bar.id = 'driveBar'; bar.className = 'drive-bar panel'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Vehicle');
@@ -564,6 +583,8 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   window.driveHud = function () {
     const D = DRIVE, on = S.mode === 'drive'; hud.hidden = !on; bar.hidden = !on || S.tour.playing; if (!on) return;
     const kmh = Math.abs(D.vf) * 3.6; $('dhSpeed').textContent = Math.round(kmh);
+    { const max = Math.max(40, Math.ceil((D.top || 50) * 1.2 / 20) * 20), f = Math.min(1, kmh / max); dialScale(max); $('dhNeedle').setAttribute('transform', `rotate(${(DIAL.a0 + DIAL.sweep * f).toFixed(1)} 50 50)`); $('dhFill').setAttribute('stroke-dasharray', (f * 100).toFixed(1) + ' 100'); }
+    hud.classList.toggle('cab', !!D.cab); bar.classList.toggle('cab', !!D.cab);
     $('dhGear').textContent = D.air ? '✈' : kmh < 0.5 ? 'P' : D.vf < 0 ? 'R' : 'D'; $('dhGear').classList.toggle('rev', D.vf < -0.14);
     $('dhSlope').textContent = (D.slope >= 0 ? '+' : '−') + Math.round(Math.abs(D.slope) * 100) + '%'; $('dhSurf').textContent = D.surface.toUpperCase(); $('dhView').textContent = (D.cab ? 'CAB' : 'CHASE') + ' · ' + V.name.toUpperCase();
     $('dhWacky').hidden = !D.wacky; if (D.wacky) $('dhAir').textContent = (D.air ? D.airT : D.best || 0).toFixed(1) + ' s' + (D.flipped ? ' · R!' : '');

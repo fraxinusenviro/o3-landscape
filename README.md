@@ -643,8 +643,8 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   own jump (`SPACE`), turns in the air (`W S` pitch, `A D` roll), bounces when it lands hard, ricochets off trees and can land on
   its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
 - The vehicles `W` throttle, `S` brake and then reverse, `A D` steer, `SPACE` handbrake, `SHIFT` more
-  power, `V` cab or chase view; the mouse looks around. A **vehicle bar** above the read-out switches vehicle on the fly: a
-  button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed, gear, the slope under the wheels and the surface.
+  power, `V` cab or chase view; the mouse looks around. A **vehicle bar** switches vehicle on the fly: a
+  button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed on a **speedometer dial** (needle, lit arc, the figure and the gear in its centre; the scale runs a little past the set top speed), the slope under the wheels and the surface. The bar and the read-out sit at the **top** of the 3D view, clear of the dashboard and wheel that fill the foot of it in the cab view. In the cab the pickup, the monster truck and the 4×4 have a hooded pair of dials behind a wheel raised into view, a centre stack and a lining overhead; the 4×4's windscreen is framed by pillars and a header (its windscreen frame and hardtop, solid blocks from outside, blocked the driver's view and are left out from the seat).
 - It reads the ground: it climbs slowly and runs away downhill (it cannot climb much past 27°), is fastest on paved and gravel
   roads (GIS roads, the demonstration trail), slow on wet ground and peat, and very slow in water. The body rides its four
   wheel contacts on a sprung, damped pose, so it pitches and rolls over the LiDAR's own relief; each wheel follows the ground

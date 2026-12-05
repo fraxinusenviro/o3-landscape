@@ -221,20 +221,27 @@
 .expand-control{top:160px}
 /* Driving (drive.js): four ways to move, and the truck's read-out above the footer */
 .mode-row{grid-template-columns:repeat(4,1fr)}
-.drive-hud{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:9px 16px;z-index:4;white-space:nowrap}
+/* The read-out and the vehicle bar sit at the TOP of the 3D view (in the Studio layout they are laid out inside the view: studio.css), clear of the
+   cab's dashboard and wheel, which fill the foot of the view. */
+.drive-hud{position:absolute;left:50%;top:118px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:6px 16px 6px 8px;z-index:4;white-space:nowrap}
 .drive-hud[hidden]{display:none}
-.dh-speed{display:flex;align-items:baseline;gap:5px;min-width:86px}.dh-speed b{font-family:'DM Serif Display',Georgia,serif;font-size:30px;font-weight:400;line-height:1;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-.dh-speed small,.dh-col small{color:#9fb0a5;font-size:8px;letter-spacing:1.4px}
+.dh-dial{position:relative;width:96px;height:88px;flex:none}.dh-dial svg{position:absolute;inset:0 0 auto 0;width:96px;height:96px;overflow:visible}
+.dh-arc{fill:none;stroke:#3d5a50;stroke-width:3;stroke-linecap:round}.dh-fill{fill:none;stroke:var(--lime);stroke-width:3;stroke-linecap:round}.drive-hud.hit .dh-fill{stroke:#ffb37a}
+.dh-tick{stroke:#8ea69a;stroke-width:.7}.dh-tick.big{stroke:#dfeae3;stroke-width:1.1}.dh-num{fill:#b9c9bf;font-size:6.2px;text-anchor:middle;font-weight:600}
+.dh-needle{stroke:#ff8a4c;stroke-width:1.6;stroke-linecap:round;transition:transform .12s linear}.dh-hub{fill:#e8f1ea}
+.dh-dial b{position:absolute;left:0;right:0;top:54px;text-align:center;font-family:'DM Serif Display',Georgia,serif;font-size:21px;font-weight:400;line-height:1;font-variant-numeric:tabular-nums}
+.dh-dial small{position:absolute;left:0;right:0;top:75px;text-align:center}.dh-dial .dh-gear{position:absolute;left:50%;top:24px;transform:translateX(-50%);width:17px;height:17px;font-size:10px}
+.dh-dial small,.dh-col small{color:#9fb0a5;font-size:8px;letter-spacing:1.4px}
 .dh-gear{width:26px;height:26px;border-radius:4px;background:var(--lime);color:#14271e;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}.dh-gear.rev{background:#ffb37a}
 .dh-col{display:flex;flex-direction:column;gap:3px}.dh-col strong{font-size:11px;font-weight:600;letter-spacing:.6px;color:#e2ece6;font-variant-numeric:tabular-nums}
 .drive-hud.hit{border-color:#ffb37a}
-.drive-bar{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px 8px;z-index:4;white-space:nowrap}
+.drive-bar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px 8px;z-index:4;white-space:nowrap}
 .drive-bar[hidden]{display:none}
 .drive-bar small{color:#9fb0a5;font-size:8px;letter-spacing:1.4px;margin:0 6px 0 4px}
 .db-btn{border:1px solid #47665c72;border-radius:3px;padding:7px 10px;background:#24352f75;color:#bfd0c7;font-weight:700;letter-spacing:1px;font-size:9px;cursor:pointer}
 .db-btn:hover{border-color:#9ecf7c}.db-btn.active{color:#d0f6b1;background:#375f49bb;border-color:#9ecf7c}.db-btn.loading{opacity:.55}
-@media (max-width:820px){.drive-bar{bottom:100px;gap:3px;padding:5px 6px}.drive-bar small{display:none}.db-btn{padding:7px 7px;letter-spacing:.5px}}
-@media (max-width:820px){.drive-hud{bottom:52px;gap:10px;padding:7px 10px}.dh-keys{display:none}}
+@media (max-width:820px){.drive-bar{gap:3px;padding:5px 6px}.drive-bar small{display:none}.db-btn{padding:7px 7px;letter-spacing:.5px}}
+@media (max-width:820px){.drive-hud{gap:10px;padding:5px 10px 5px 6px}.dh-keys{display:none}}
 /* Painting biomes (paint.js): the palette, and the cursor over the ground while the brush is out */
 #world.painting{cursor:crosshair}
 /* The plant library, listed in the Models tab (library.js) */

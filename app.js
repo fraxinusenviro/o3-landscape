@@ -818,7 +818,7 @@ void main(){vec3 n=normalize(vNorm);float dist=length(vWorld-uCamera),far=smooth
   float chop=mix(.25,1.1,flow)*(1.-.7*far);vec3 wn=normalize(vec3((r0-rx)*chop*6.,1.,(r0-rz)*chop*6.));
   vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float fres=.04+.96*pow(1.-max(dot(V,wn),0.),5.);
   vec3 body=mix(vec3(.20,.31,.27),vec3(.03,.10,.12),smoothstep(.05,.8,depth));
-  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*(1.2+2.5*uHdr*(1.-far));
+  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*(1.2+1.6*uHdr*(1.-smoothstep(8.,45.,dist)));
   float foam=flow*smoothstep(.72,.95,groundNoise(p*5.+vec2(t*1.3,t*.8))*.75+groundNoise(p*1.6)*.4)*smoothstep(.4,.05,depth)*step(.6,flow);
   c=mix(c,vec3(.9,.93,.92),foam*.55);alpha=clamp(mix(.5,.9,smoothstep(.0,.45,depth))+fres*.45+foam*.6,0.,1.);}
  frag=vec4(addFog(c),alpha);}`;

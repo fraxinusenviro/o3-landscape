@@ -93,6 +93,13 @@
           <div class="switch-row"><label for="tourRec" title="Records the flight as a video file (WebM) and downloads it when the path ends or you stop">Record video while playing</label><input id="tourRec" type="checkbox" role="switch" /></div>
           <div class="hstyle-row" style="grid-template-columns:1fr 1fr 1fr"><button class="hstyle-button" id="tourPlay">▶ PLAY</button><button class="hstyle-button" id="tourStop">■ STOP</button><button class="hstyle-button" id="tourClear">CLEAR</button></div>
           <div class="hydro-stats" id="tourStats"></div>
+          <div class="tab-sub">SOUND</div>
+          <div class="switch-row"><label for="soundToggle" title="Wind, birds, water, footsteps and the vehicle's engine, all made in the browser (no recordings)">Sound</label><input id="soundToggle" type="checkbox" checked role="switch" /></div>
+          <div class="slider-label"><span>Volume</span><output id="soundVolumeValue">60%</output></div><input id="soundVolume" class="range" type="range" min="0" max="100" step="5" value="60" />
+          <div class="switch-row"><label for="soundAmbient" title="Wind, leaves, birds by day, crickets and frogs by night, running and still water, thunder">Nature</label><input id="soundAmbient" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="soundSteps" title="A footstep on each stride of the walk, by what is underfoot">Footsteps</label><input id="soundSteps" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="soundVehicle" title="The engine of the vehicle you are driving, its tyres and its landings">Vehicle</label><input id="soundVehicle" type="checkbox" checked role="switch" /></div>
+          <div class="hydro-stats" id="soundNote"></div>
         </section>
         <section data-tab="forest" class="control-section" id="vegSection">
           <div class="tab-sub">PROJECT MODE</div>
@@ -359,5 +366,6 @@
   <script src="workspace.js" defer></script>
   <script src="sheet.js" defer></script>
   <script src="layout-studio.js" defer></script>
+  <script src="audio.js" defer></script>
 </body>
 </html>

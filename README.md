@@ -661,6 +661,29 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 
 Other: *Capture view* downloads a screenshot.
 
+## Sound (`audio.js`)
+
+*Move ▸ Sound* (on by default; it starts on your first click or key press, as browsers require). Everything is **synthesised
+in the browser** with the Web Audio API: there are no recordings, so nothing is downloaded and it works offline. It is an
+impression of a place, not a record of one — the birds are whistles, trills, flutings and drumming in the manner of an Acadian
+forest, not the calls of named species.
+
+- **Nature**: wind, stronger with the sky's wind (Atmosphere), with height above the ground and with your speed; leaves in
+  the wind where there are trees; birdsong by day — most at dawn, less at midday, quieter in autumn, wind and overcast — and
+  none at night; crickets on summer and autumn nights; frogs on spring evenings near wet ground or water; an owl now and then
+  at night; running water within about 50 m of a wet channel and lapping near still water; thunder a few seconds after a
+  lightning flash. Sounds of the ground fade as you fly up, leaving the wind.
+- **Footsteps**: one on each stride of the walk, by what is underfoot — a splash in water, a tap on pavement and buildings'
+  ground, gravel on roads, mud on wet ground and in marshes, bogs and swamps, sand, rock on steep ground and outcrops, grass
+  in meadows and fields, litter under forest. Firmer when running.
+- **Vehicle**: an engine for each vehicle (a V8 for the pickup and a rougher, louder one for the monster truck, sixes for the
+  4×4 and the loping classic pickup, a high single for the ATV), running up through five gears with speed and working harder
+  as it accelerates or leaves the ground; tyre noise by speed and surface; a thump on landing or hitting something. Muffled
+  in the cab view.
+
+*Volume* and a switch for each of the three are kept in this browser (`ozone.audio`). The model — what is heard for an hour,
+season, wind, surface and speed — is pure and tested (`test/audio.test.js`). Rain is not heard: the sky has none to show.
+
 ## Ground colour, shrubs and scatter
 
 - **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).
@@ -1074,7 +1097,7 @@ white, so they glow and roll off instead of ending in a flat patch. *Atmosphere 
   is the colour in its legend.
 - **Sun glints on water are held in.** A glint is far above white only near the viewer; with distance, where it is smaller than
   a pixel, it falls back to an ordinary highlight, and bloom takes a brightness-weighted average of what it gathers and caps
-  it — so a distant lake or stream does not throw sparks of bloom that come and go as the view moves.
+  it — so a distant lake or stream does not throw sparks of bloom that come and go as the view moves (a glint is above white only within about 45 m, and bloom reads nothing as brighter than five times white).
 - Thumbnails (models, skies) are drawn outside the pipeline, so a sky's thumbnail is a little flatter than the sky itself.
 - Where the browser cannot draw to a floating-point target, the panel says so and the scene is drawn straight to the screen.
 
@@ -1167,6 +1190,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
 - `rings.js` — the ground beyond the square as rings of tiles: which are wanted for a viewer, tile meshes with skirts, grouping a ring into one request (pure; `test/rings.test.js`)
 - `surround.js` — streams and draws those tiles: asking, dropping, the cut-outs between rings, flight beyond the square
+- `audio.js` — sound: the model (ambience, footsteps, engines) and its Web Audio synthesis; no recordings
 - `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)

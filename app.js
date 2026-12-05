@@ -1484,6 +1484,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   drawAvatar(proj,view,S.dt||.016);
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
+  if(typeof drawBotany==='function')drawBotany(proj,view,time); // Botany Blast's badges and heat map (botany.js)
   if(hdr)POST.end(proj); // resolve, ambient occlusion, bloom, tone curve: the picture, on the canvas (post.js)
   updateNavigator(view);
   if(typeof updatePins==='function')updatePins(proj,view);

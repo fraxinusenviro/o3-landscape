@@ -1,0 +1,55 @@
+/* Botany Blast (botany.js): the read-out, the species card, the list and the start and end cards. All sit inside the 3D view. */
+.bb-hud{position:absolute;left:12px;bottom:64px;width:216px;padding:10px 12px;z-index:6;font-size:11px;color:var(--ink)}
+#app.stu .bb-hud{bottom:12px}
+.bb-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bb-name{font-size:8px;letter-spacing:2px;font-weight:700;color:var(--lime)}
+.bb-time{font-family:'Space Grotesk',sans-serif;font-size:15px}.bb-time.low{color:#ffb48a}
+.bb-hud b#bbScore{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:500;line-height:1.1}
+.bb-streak{font-size:10px;color:#ffd866;font-weight:700}
+.bb-sub{color:#a9bdb5;font-size:10px;margin:2px 0 7px}
+.bb-find{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);color:#d5e6d6}
+.bb-arrow{display:inline-block;color:var(--lime);font-size:13px;line-height:1;transition:transform .2s}
+.bb-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.bb-btns button{flex:1;min-height:28px;padding:4px 8px;background:#8bcaa011;border:1px solid #86b9a37f;color:#c2e0c5;border-radius:3px;font-size:10px;font-weight:700}
+.bb-btns button:hover,.bb-btns button.on{background:#375f49bb;border-color:#9ecf7c;color:#d0f6b1}
+.bb-btns button small{display:block;font-weight:400;color:#a9bdb5;margin-top:2px}
+.bb-x{position:absolute;top:4px;right:6px;background:transparent;border:0;color:#e7f7e4;font-size:20px;line-height:1;z-index:1}
+.bb-card{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(430px,calc(100% - 24px));padding:10px;z-index:7;animation:bbIn .25s ease-out}
+.bb-card.rare{border-color:#ffd866aa;box-shadow:0 0 24px #ffd86633}.bb-card.pinned{border-color:#9ecf7c}
+.bb-card>#bbCardBody{display:flex;gap:11px}
+.bb-photo{flex:0 0 132px;height:132px;border-radius:5px;overflow:hidden;background:#24352f;display:block}
+.bb-photo img{width:100%;height:100%;object-fit:cover;display:block}.bb-photo.none img{display:none}
+.bb-photo.none:after{content:'photo unavailable';display:flex;height:100%;align-items:center;justify-content:center;color:#8ba99e;font-size:10px}
+.bb-card-text{flex:1;min-width:0;padding-right:14px}
+.bb-common{font-family:'Space Grotesk',sans-serif;font-size:17px;line-height:1.15}
+.bb-sci{color:#b6c9c1;font-size:11px;margin:2px 0 6px}
+.bb-chips{display:flex;gap:4px;flex-wrap:wrap}
+.bb-chip{padding:2px 6px;border-radius:9px;border:1px solid var(--line);font-size:9px;font-weight:700;color:#d5e6d6;white-space:nowrap}
+.bb-chip.bb-g{border-color:var(--g);color:var(--g)}.bb-chip.bb-intro{color:#f0b38a;border-color:#f0b38a88}
+.bb-chip.bb-c1{background:#ffd866;color:#2a2205;border-color:#ffd866}.bb-chip.bb-c2{color:#ffd866;border-color:#ffd866}.bb-chip.bb-c3{color:#f3e2a0;border-color:#f3e2a088}
+.bb-where{margin-top:6px;font-size:10px;color:#d5e6d6}
+.bb-hab{font-size:10px;color:#9db4ac;line-height:1.4;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bb-card.pinned .bb-hab{-webkit-line-clamp:6}
+.bb-points{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:6px;font-size:10px;color:#a9bdb5}
+.bb-points b{color:#d0f6b1;margin-left:3px}.bb-total{font-family:'Space Grotesk',sans-serif;font-size:18px;color:var(--lime)}
+.bb-credit{font-size:9px;color:#8ba99e;margin-top:6px}.bb-credit a,.bb-end a{color:#9ec1ae}
+.bb-list{position:absolute;right:12px;top:12px;bottom:12px;width:min(320px,calc(100% - 24px));display:flex;flex-direction:column;z-index:7}
+.bb-list[hidden],.bb-card[hidden],.bb-hud[hidden],.bb-end[hidden]{display:none}
+.bb-list-head{display:flex;gap:8px;align-items:baseline;padding:10px 30px 8px 12px;border-bottom:1px solid var(--line)}
+.bb-list-head span{color:#a9bdb5;font-size:10px}
+.bb-list-body{flex:1;overflow:auto;scrollbar-width:thin;padding:4px 6px}
+.bb-lg{font-size:9px;letter-spacing:1.5px;font-weight:700;color:var(--lime);margin:9px 6px 4px;text-transform:uppercase}.bb-lg small{color:#8ba99e}
+.bb-li{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;background:transparent;border:0;border-radius:4px;color:var(--ink);text-align:left}
+.bb-li:hover{background:#ffffff0d}.bb-li img{width:34px;height:34px;border-radius:4px;object-fit:cover;background:#24352f;flex:none}
+.bb-li span{flex:1;min-width:0;display:flex;flex-direction:column}.bb-li span b,.bb-li span i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-li span i{color:#9db4ac;font-size:10px}.bb-li em{font-style:normal;color:#d0f6b1;font-size:10px;white-space:nowrap}
+.bb-empty{padding:20px 10px;color:#9db4ac;text-align:center}
+.bb-note{font-size:9px;color:#8ba99e;line-height:1.5}.bb-list>.bb-note{padding:8px 12px;border-top:1px solid var(--line)}
+.bb-end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 24px));padding:20px 22px;z-index:9;line-height:1.55;color:#c8d4cb}
+.bb-title{font-family:'Space Grotesk',sans-serif;font-size:22px;color:var(--ink);letter-spacing:-.5px}
+.bb-big{font-family:'Space Grotesk',sans-serif;font-size:40px;color:var(--lime);line-height:1.2}.bb-big small{font-size:11px;color:#a9bdb5;font-family:'DM Sans',sans-serif}
+.bb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.bb-stats b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;color:var(--ink)}.bb-stats small{font-size:9px;color:#9db4ac}
+.bb-end p{margin:8px 0}
+@keyframes bbIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (max-width:700px){.bb-photo{flex-basis:92px;height:92px}.bb-hud{width:180px}}

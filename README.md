@@ -684,6 +684,39 @@ forest, not the calls of named species.
 *Volume* and a switch for each of the three are kept in this browser (`ozone.audio`). The model — what is heard for an hour,
 season, wind, surface and speed — is pure and tested (`test/audio.test.js`). Rain is not heard: the sky has none to show.
 
+## Botany Blast: a plant-finding game (`botany.js`)
+
+**Move ▸ Game ▸ Botany Blast** (Studio: Navigate ▸ Game). Plants of Nova Scotia are placed across the current
+landscape, each on ground that suits it. Each shows as a floating badge on a beam of light. Go to one and it is
+collected: a species card appears (photo, names, family, rank, origin, habitat, the points and why) and the species
+joins your list.
+
+- **Modes.** *Blitz* is 10 minutes. *Survey* has no clock and ends when every plant is found or you press Finish.
+- **Where plants go.** Each spot is read from the scene: water and its depth, the shore, channels, wetness, tree cover
+  and the conifers' share of it, roads and built ground, the painted biome. That gives the spot habitats (peatland,
+  marsh, swamp, shore, floodplain, salt marsh, aquatic, hardwood forest, coniferous forest, disturbed ground). A
+  species is drawn for the spot from those whose habitat tags fit, commoner species more often. Between 60 and 260
+  plants, by the size of the terrain. A species may stand in more than one place.
+- **Reach.** 4 m on foot, 7 m in a vehicle, 9 m flying (and within 14 m of the badge's height, so a high pass does
+  not collect).
+- **Points.** By how seldom the species is photographed in the province (10 to 60). Conservation concern adds 60
+  (S3), 120 (S2) or 200 (S1). The first of a family adds 20, the first from a habitat 30. Introduced plants score
+  half. A repeat of a species already listed scores 5. Finds within 25 s of each other build a streak, up to ×1.5.
+- **Read-out.** Score, clock, streak, counts, and an arrow with the distance to the nearest plant still standing.
+- **L** opens the list (by plant group; click a row for its card). **H** shows the heat map: for each place, how
+  many different plants not yet on your list are near it. It fades as you collect.
+- **The end** gives the score, species of how many, families, habitats, best streak, the best find, the plants of
+  conservation concern, and your best score on this terrain.
+
+The plant data is an extract of the Fraxinus NS Flora Explorer (`botany/species.json`, 1,482 species with a licensed
+photograph; rebuilt by `tools/build-botany.mjs`). Photographs are not stored here: the card loads them from
+iNaturalist's open-data store, names the observer and the licence, and links to the observation and to the species'
+NS Flora page. See `botany/SOURCES.md` for sources and terms.
+
+**The placements are generated for the game. They are not records**: no real locality of any plant is used, and the
+photo-frequency score is not a rarity measure. The rules (suitability, placement, scoring, heat map) are a pure core
+tested in `test/botany.test.js`.
+
 ## Ground colour, shrubs and scatter
 
 - **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).

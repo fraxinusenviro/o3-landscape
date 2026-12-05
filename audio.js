@@ -268,5 +268,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     syncUI();
   }
   wire();
-  window.OzoneAudio = { state: SND, start: resume, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
+  // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2).
+  function chime(kind) { if (!ctx || !SND.on) return; const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
+  window.OzoneAudio = { state: SND, start: resume, chime, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
 })();

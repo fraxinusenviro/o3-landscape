@@ -1014,8 +1014,32 @@ draws its edge in a stitched form that uses only the vertices its neighbour has 
   because a map is kept for many frames and must not change with the view.
 - Limits: a level changes at once as you move (no blending between levels), so a far ridge can shift by up to the tolerance;
   contours, water's shoreline and what lies on the ground follow the drawn surface and can shift by the same amount far away.
-  This is level of detail **within the square** — the terrain is still one square, loaded whole; nothing is streamed in as you
-  move and nothing is drawn beyond its edge.
+  This is level of detail **within the square**, which is still loaded whole; the ground beyond it is separate (below).
+
+### The ground beyond the square, streamed (`rings.js`, `surround.js`)
+
+The square no longer ends in the sky. Round it the ground carries on to the horizon as coarse tiles in **nested rings**: tiles
+the size of the square in the first ring, three times that in the next, nine in the last (65 × 65 heights each; about 8 m,
+23 m and 70 m cells round a 500 m square, out to some 7 km; a 1–2 km square gets two rings). The rings are centred on the
+**viewer**: each frame the tiles wanted for where you are are looked up, the missing ones are asked for — a ring's missing
+tiles together as one raster, the horizon first — and those not wanted for a quarter of a minute are dropped. **Flight may
+leave the square** (to about 0.6 of the rings' reach), and the rings follow; walking and driving stay on the square.
+*Terrain ▸ Surrounding terrain* switches it off, and the line under it says what is loaded. *View distance* now goes to 6 km:
+at its default (360 m) the surroundings are a pale silhouette in the haze.
+
+- **Where the heights come from.** On the demonstration terrain, the same function the square is made from. For a square
+  loaded from the map, NRCan HRDEM asked for at each ring's own resolution, from the same sources in the same order as the
+  square (WCS, then the STAC mosaic); a tile with no LiDAR coverage is left out, and NoData inside one is filled at its lowest
+  elevation. An imported file has no surroundings: a file says nothing about the ground round it.
+- **Joins.** A coarser ring is cut away under a finer one once all of the finer one has arrived (the two overlap by a cell and
+  a half), and under the square. Every tile, and the square itself, has a skirt hanging from its rim, so where two do not
+  agree to the centimetre along an edge, what shows is ground and not sky. The square's 1 m edge and the first ring's ~8 m
+  cells do differ by a metre or two on rough ground.
+- **To look at only.** It is shaded relief in a forest's colours, lit and hazed like the scene. Nothing grows on it, nothing is
+  analysed on it (no hydrology, no GIS layers, no designs, no Identify), it casts no shadow into the square, and it is not on
+  the plan view, the layout sheets or the exports. The square is still the only ground the tools know; to work somewhere
+  else, load that area.
+- It is not drawn in the 3D hillshade, and in the bare-earth view it is neutral grey like the square.
 
 ### Shadows, bare earth and vertical exaggeration
 
@@ -1129,6 +1153,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
 - `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
+- `rings.js` — the ground beyond the square as rings of tiles: which are wanted for a viewer, tile meshes with skirts, grouping a ring into one request (pure; `test/rings.test.js`)
+- `surround.js` — streams and draws those tiles: asking, dropping, the cut-outs between rings, flight beyond the square
 - `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
@@ -1162,7 +1188,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 ## Present limits
 
-This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, terrain streaming beyond the loaded square (the square itself is drawn in chunks at a level of detail) or VR; dense ground vegetation is only the painted grass (visual, by
+This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto or VR; the ground beyond the loaded square is streamed as coarse relief to look at, not as terrain to work on (no vegetation, hydrology or layers there, and the square itself is still loaded whole); dense ground vegetation is only the painted grass (visual, by
 hand), not grown from the site. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
 
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.

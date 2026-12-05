@@ -1412,7 +1412,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
   gl.drawArrays(gl.TRIANGLES,0,3);}
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
-  let proj=projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4));
+  let proj=projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4,typeof surroundReach==='function'?surroundReach()*2.2:0)); // far enough for the rings round the square (surround.js)
   commonUniforms(terrainProgram,proj,view,time);
   gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),S.source==='demo'?-1:S.hyd.style==='classified'?1:0);
   uniform1(terrainProgram,'uWeiThr',S.hyd.thr);const C=S.contours,fc=getFogColor();
@@ -1433,6 +1433,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
     drawMesh(trailMesh,2);if(S.showWater)drawMesh(waterMesh,1);gl.disable(gl.POLYGON_OFFSET_FILL);}
   if(typeof earthDraw==='function')earthDraw(proj,view,time);
+  if(typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
   if(!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
   if(!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
@@ -1474,11 +1475,14 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);
   if(front||side){let length=Math.max(1,Math.hypot(front,side));front/=length;side/=length;
     const dx=(Math.sin(c.yaw)*front)+(Math.cos(c.yaw)*side),dz=(-Math.cos(c.yaw)*front)+(Math.sin(c.yaw)*side);
     const pace=S.mode==='walk'&&S.tobler?toblerFactor(c.x,c.z,dx,dz):1;moved=step*pace;
-    c.x=clamp(c.x+dx*moved,-S.width*.485,S.width*.485);c.z=clamp(c.z+dz*moved,-S.depth*.485,S.depth*.485);
+    // Flight may leave the square, over the rings of ground round it (surround.js); walking stays on the square.
+    const out=S.mode==='fly'&&typeof surroundReach==='function'?surroundReach()*.6:0;
+    c.x=clamp(c.x+dx*moved,-S.width*.485-out,S.width*.485+out);c.z=clamp(c.z+dz*moved,-S.depth*.485-out,S.depth*.485+out);
     if(S.mode==='fly')c.y+=Math.sin(c.pitch)*front*step;
     // The figure turns to face the way it is going.
     const want=Math.atan2(dx,-dz);let d=((want-S.facing+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;S.facing+=d*Math.min(1,dt*10);}
-  const ground=heightAt(c.x,c.z);
+  if(S.mode==='walk'){c.x=clamp(c.x,-S.width*.485,S.width*.485);c.z=clamp(c.z,-S.depth*.485,S.depth*.485);} // back onto the square, if flight had left it
+  const away=Math.abs(c.x)>S.width/2||Math.abs(c.z)>S.depth/2,sg=away&&typeof surroundGround==='function'?surroundGround(c.x,c.z):null,ground=sg!=null?sg:heightAt(c.x,c.z);
   if(S.mode==='walk'){
     // Jump: a simple ballistic hop; the eye otherwise follows the ground with a little easing, and bobs with the stride in first person.
     if((k.has(' ')||k.has('space'))&&S.air<=0&&S.vy<=0)S.vy=4.4;

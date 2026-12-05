@@ -365,5 +365,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mapPicker').hid
 // For the project store: open a remembered area again, or a place a project record names.
 async function openAoi(id){await openPicker();const a=readAois().find(x=>x.id===id);if(!a){setStatus('That area is no longer in the list.','warn');return;}selectAoi(a);return doLoad();}
 async function openAt(lat,lon,size,name){await openPicker();activeId=null;Object.assign(pick,{lat,lon,size:[250,500,1000,2000].includes(size)?size:pick.size,name:name||''});syncInputs();if(map)map.setView([lat,lon],Math.max(map.getZoom(),14));drawSquare();return doLoad();}
-window.HRDEMMapLoader={openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
+// Coarse ground round the square (surround.js): nx × nz heights for a geographic box, row 0 north, from the same sources as
+// the square, in the same order. NoData comes back as NaN (the caller decides what a gap is); { empty: true } where there is
+// no LiDAR coverage anywhere in the box.
+async function fetchTile(bb,nx,signal,nz){const n=nx,m=nz||nx;
+  if(!window.GeoTIFF)await loadScript(LIBS.geotiff);let r;const quiet=()=>{};
+  try{r=await fetchWcs(bb,n,m,signal,quiet);}catch(e){if(signal?.aborted)throw e;if(!window.proj4)await loadScript(LIBS.proj4);r=await fetchStac(bb,n,m,signal,quiet);}
+  const v=r.values,w=r.width,h=r.height,out=new Float32Array(n*m);let valid=0;
+  // The service often answers with a row and a column more than asked: the same cells, the box grown by half a cell each side, so
+  // its pixel centres fall half a cell off the lattice. The heights are read back at the lattice by bilinear interpolation.
+  const ok=x=>!((r.nodata!=null&&x===r.nodata)||x<-1000||x>10000||!Number.isFinite(x)),ox=(w-n)/2,oy=(h-m)/2;
+  for(let j=0;j<m;j++)for(let i=0;i<n;i++){const fx=Math.min(w-1,Math.max(0,i+ox)),fy=Math.min(h-1,Math.max(0,j+oy)),i0=Math.floor(fx),j0=Math.floor(fy),i1=Math.min(w-1,i0+1),j1=Math.min(h-1,j0+1),u=fx-i0,t=fy-j0;
+    let sum=0,wt=0;for(const [ii,jj,k] of [[i0,j0,(1-u)*(1-t)],[i1,j0,u*(1-t)],[i0,j1,(1-u)*t],[i1,j1,u*t]]){const x=v[jj*w+ii];if(k>0&&ok(x)){sum+=x*k;wt+=k;}}
+    if(wt<=0){out[j*n+i]=NaN;continue;}out[j*n+i]=sum/wt;valid++;}
+  if(!valid)return{empty:true};
+  return{h:out,gapPct:(n*m-valid)/(n*m)*100,source:r.source};}
+window.HRDEMMapLoader={tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
 })();

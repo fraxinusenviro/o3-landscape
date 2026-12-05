@@ -53,6 +53,8 @@
             <div class="slider-label"><span title="Darkens ground that lies below its surroundings (hollows, ruts, channels) and lightens ground above them">Hollow shading</span><output id="hollowValue">100%</output></div><input id="hollowSlider" class="range" type="range" min="0" max="2" step="0.1" value="1" />
           </details>
           <div class="switch-row"><label for="coverToggle" title="Chooses the ground texture from land cover: litter under canopy, grass in the open, stony soil where bare, plain surface on buildings; combined with wetness. From the canopy model, refined by LiDAR classes once a point cloud is loaded">Ground by land cover</label><input id="coverToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="surroundToggle" title="Draws the ground round the square out to the horizon, as coarse terrain loaded as you move. To look at only: nothing grows or is analysed there">Surrounding terrain</label><input id="surroundToggle" type="checkbox" checked role="switch" /></div>
+          <p class="source-caption" id="surroundNote"></p>
           <div class="switch-row"><label for="lodToggle" title="Draws ground far from you, and flat ground, with fewer triangles — never off by more than about a pixel and a half. Off draws every cell of the terrain in view">Terrain level of detail</label><input id="lodToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="bareToggle" title="Hides vegetation and ground cover and shows the LiDAR surface as a neutral shaded relief">Bare-earth view</label><input id="bareToggle" type="checkbox" role="switch" /></div>
           <div class="slider-label"><span title="Stretches elevations for display. Contours, readouts and hydrology keep true elevations; vegetation keeps its true height">Vertical exaggeration</span><output id="veValue">1.0×</output></div><input id="veSlider" class="range" type="range" min="1" max="6" step="0.5" value="1" />
@@ -216,7 +218,7 @@
             <div class="select-row"><label for="seasonSelect" title="Sets where the sun is for a given hour">Date</label><select id="seasonSelect"><option value="summer" selected>June solstice</option><option value="equinox">September equinox</option><option value="winter">December solstice</option><option value="today">Today</option></select></div>
           </div>
           <div class="slider-label"><span>Solar hour</span><output id="sunValue">16:00</output></div><input id="sunSlider" class="range" type="range" min="0" max="24" step="0.5" value="16" />
-          <div class="slider-label"><span>View distance</span><output id="fogValue">360 m</output></div><input id="fogSlider" class="range" type="range" min="130" max="900" step="10" value="360" />
+          <div class="slider-label"><span>View distance</span><output id="fogValue">360 m</output></div><input id="fogSlider" class="range" type="range" min="130" max="6000" step="10" value="360" />
           <div class="switch-row"><label for="shadowToggle" title="Sun shadows cast by the terrain and vegetation">Shadows</label><input id="shadowToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="cascadeToggle" title="Finer shadow maps that follow you, so shadows near you are sharp and meet what casts them. Off uses one map of the whole square">Detailed shadows near you</label><input id="cascadeToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="hazeToggle" title="Distance haze. Off gives a clear view of the whole area at any distance">Atmospheric haze</label><input id="hazeToggle" type="checkbox" checked role="switch" /></div>
@@ -323,7 +325,9 @@
   <script src="gis.js" defer></script>
   <script src="osm.js" defer></script>
   <script src="terrainlod.js" defer></script>
+  <script src="rings.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="surround.js" defer></script>
   <script src="post.js" defer></script>
   <script src="display.js" defer></script>
   <script src="vegapp.js" defer></script>

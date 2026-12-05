@@ -173,7 +173,7 @@ void main(){
     u3(p, 'uSun', A.sunDir); u3(p, 'uMoon', A.moonDir); u3(p, 'uZen', A.zen); u3(p, 'uHor', A.hor); u3(p, 'uGlow', A.glow); u3(p, 'uSunCol', A.sunDisk);
     u3(p, 'uCloudLit', A.cloudLit); u3(p, 'uCloudShade', A.cloudShade); u3(p, 'uAurA', A.aurA); u3(p, 'uAurB', A.aurB);
     u1(p, 'uMoonK', A.moonVis); u1(p, 'uPhase', A.moonPhase); u1(p, 'uStars', A.stars); u1(p, 'uMilky', A.milky); u1(p, 'uAurora', A.aurora); u1(p, 'uNlc', A.nlc);
-    u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure); u1(p, 'uHdr', typeof POST !== 'undefined' && POST.active ? 1 : 0);
+    u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure); u1(p, 'uHdr', typeof POST !== 'undefined' && POST.bright() ? 1 : 0);
     u1(p, 'uTime', time); u1(p, 'uMotion', mo ? 1 : 0); u2(p, 'uWindFrom', windFrom(A.windDir)); ui(p, 'uMode', Math.round(A.mode));
     const F = AT.flash; u4(p, 'uFlash', [A.flash || 0, F.dir[0], F.dir[1], F.bolt ? F.seed : 0]);
     cloudUniforms(p, A);

@@ -532,7 +532,7 @@ function drawShadowLayer(i,time,d,R){const L=SHADOW.L[i],whole=i===SHADOW.NL-1,t
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.5,6);SHADOW.pass=true;
   commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),-1);uniform1(terrainProgram,'uContour',0);uniform1(terrainProgram,'uGroundTex',0);uniform1(terrainProgram,'uBare',1);uniform1(terrainProgram,'uVE',1);uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D_ARRAY,barkTexture);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uGround'),2);gl.activeTexture(gl.TEXTURE0);
-  drawMesh(terrainMesh,0);if(!S.bare){drawForest(proj,view,time);drawImported(proj,view);}if(typeof drawBuildings==='function')drawBuildings(proj,view,time);
+  drawTerrain(SHADOW.mats.subarray(i*16,i*16+16),whole?1:0);if(!S.bare){drawForest(proj,view,time);drawImported(proj,view);}if(typeof drawBuildings==='function')drawBuildings(proj,view,time);
   SHADOW.pass=false;gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);}
 function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]/n+1e-4,sd[1]/n,sd[2]/n],NL=SHADOW.NL,Ls=SHADOW.L;SHADOW.tick++;
   if(SHADOW.soft&&performance.now()-(SHADOW.last||0)>1500){SHADOW.dirty=true;SHADOW.soft=false;}
@@ -549,7 +549,7 @@ function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]
   for(let i=0;i<NL;i++)SHADOW.bias[i]=Ls[i].valid?Ls[i].k:0;}
 function commonUniforms(p,projection,view,time){gl.useProgram(p);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D_ARRAY,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
-  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.active?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
+  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.bright()?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
   if(typeof atmosUniforms==='function')atmosUniforms(p);} // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
  * hour and weather is BAKED into a cubemap whenever one of those changes, rather than run every frame: the lookup is
@@ -596,7 +596,7 @@ function makeStaticMesh(vertices,indices){const vao=gl.createVertexArray();gl.bi
 function destroyMesh(mesh){if(!mesh)return;gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.ib);}
 let terrainMesh,waterMesh,trailMesh;
 function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.width/(w-1),cz=S.depth/(h-1),demo=S.source==='demo',H=S.hydro,span=Math.max(1,S.max-S.min);
-  const verts=new Float32Array(w*h*8),indices=new Uint32Array((w-1)*(h-1)*6);let o=0,q=0;
+  const verts=new Float32Array(w*h*8),lodT=typeof TerrainLOD!=='undefined'?TerrainLOD.build(w,h):null,indices=lodT?lodT.indices:new Uint32Array((w-1)*(h-1)*6);let o=0,q=0; // terrainlod.js: the same vertices, indexed in chunks at several levels
   const em=S.detail?S.relief:1,broad=blurGrid(v,w,h,5/cx,5/cz),ve=S.ve,zr=S.min;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,x=(i/(w-1)-.5)*S.width,z=(j/(h-1)-.5)*S.depth,y=zr+(v[k]-zr)*ve;
     // Normals straight from the surface grid, so the LiDAR's own micro-relief lights the terrain.
@@ -609,8 +609,8 @@ function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.w
     // It rides in the LENGTH of the normal, which the shader reads back before normalizing.
     const ao=clamp(1+(v[k]-broad[k])*1.4*S.hollowShade,.5,1.3),si=ao/Math.hypot(sx,1,sz);
     verts[o++]=x;verts[o++]=y;verts[o++]=z;verts[o++]=sx*si;verts[o++]=si;verts[o++]=sz*si;verts[o++]=moist;verts[o++]=clamp((1-inv)*5,0,1);
-    if(j<h-1&&i<w-1){indices[q++]=k;indices[q++]=k+w;indices[q++]=k+1;indices[q++]=k+1;indices[q++]=k+w;indices[q++]=k+w+1;}}
-  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
+    if(!lodT&&j<h-1&&i<w-1){indices[q++]=k;indices[q++]=k+w;indices[q++]=k+1;indices[q++]=k+1;indices[q++]=k+w;indices[q++]=k+w+1;}}
+  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;terrainMesh.lod=lodT;if(lodT)for(let c=0;c<lodT.chunks.length;c++)TerrainLOD.measure(lodT,c,k=>verts[k*8+1]);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
 // Re-make the terrain vertices of a window of the surface grid (cells i0..i1 × j0..j1) in place: heights and normals from
 // the surface as it now is. For sculpting (earthworks.js): a brush stroke or a preview must not rebuild the whole mesh. The
 // broad trend and the wetness stay as they were at the last full build, which follows when the edit is committed.
@@ -622,7 +622,26 @@ function patchTerrainMesh(i0,j0,i1,j1){const m=terrainMesh,g=surfaceGrid();if(!m
       const tx=(broad[j*w+a0]-broad[j*w+a1])/((a1-a0)*cx),tz=(broad[b0*w+i]-broad[b1*w+i])/((b1-b0)*cz),sx=(tx+(nx-tx)*em)*ve,sz=(tz+(nz-tz)*em)*ve,si=1/Math.hypot(sx,1,sz);
       V[o+1]=zr+(v[k]-zr)*ve;V[o+3]=sx*si;V[o+4]=si;V[o+5]=sz*si;V[o+7]=clamp((1-inv)*5,0,1);}
     gl.bufferSubData(gl.ARRAY_BUFFER,(j*w+i0)*32,V.subarray((j*w+i0)*8,(j*w+i1+1)*8));}
-  gl.bindBuffer(gl.ARRAY_BUFFER,null);SHADOW.dirty=true;return true;}
+  gl.bindBuffer(gl.ARRAY_BUFFER,null);if(m.lod)for(const c of TerrainLOD.touching(m.lod,i0,j0,i1,j1))TerrainLOD.measure(m.lod,c,k=>V[k*8+1]); // the chunks' height range and error follow the edit
+  SHADOW.dirty=true;return true;}
+/* DRAWING THE TERRAIN (terrainlod.js). Only the chunks inside the view (vp: the pass's projection × view) are drawn, each at
+ * the coarsest level whose error is under about a pixel and a half on the screen and whose triangles stay small enough to
+ * carry the shading — so flat ground far away is a handful of triangles and the ground at your feet is every LiDAR cell.
+ * A shadow pass passes the level to use (fixed: a depth map is kept for many frames, so it must not follow the camera).
+ * The hillshade is an analysis of the surface as delivered and is always drawn in full. */
+const TLOD={on:true,tol:1.5,maxPx:16,sel:null,stats:{chunks:0,of:0,triangles:0,full:0}};
+try{TLOD.on=localStorage.getItem('ozone.terrainlod')!=='0';}catch(e){}
+const multiDraw=gl.getExtension('WEBGL_multi_draw');
+function drawTerrain(vp,fixed){const m=terrainMesh;if(!m)return;gl.uniform1i(gl.getUniformLocation(terrainProgram,'uKind'),0);gl.bindVertexArray(m.vao);
+  const T=m.lod;if(!T){gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);return;}
+  const P=TerrainLOD.planes(vp),w=T.w,h=T.h,cx=S.width/(w-1),cz=S.depth/(h-1),c=S.camera,px=canvas.height/(2*Math.tan(rad(35))),flat=fixed!=null||!TLOD.on||S.hillshade;
+  const box=ch=>[(ch.i0/(w-1)-.5)*S.width,ch.ymin,(ch.j0/(h-1)-.5)*S.depth,((ch.i0+ch.mi)/(w-1)-.5)*S.width,ch.ymax,((ch.j0+ch.mj)/(h-1)-.5)*S.depth];
+  const level=ch=>{if(flat)return fixed||0;const b=box(ch),dx=Math.max(b[0]-c.x,0,c.x-b[3]),dy=Math.max(b[1]-c.y,0,c.y-b[4]),dz=Math.max(b[2]-c.z,0,c.z-b[5]),d=Math.max(Math.hypot(dx,dy,dz),1);
+    let l=0;while(l+1<ch.levels&&ch.err[l+1]*px/d<=TLOD.tol&&Math.max(cx,cz)*(2<<l)*px/d<=TLOD.maxPx)l++;return l;};
+  const sel=TerrainLOD.select(T,level,ch=>{const b=box(ch);return TerrainLOD.boxInside(P,b[0],b[1]-1,b[2],b[3],b[4]+1,b[5]);},fixed==null?TLOD.sel:null);
+  if(fixed==null){TLOD.sel=sel;const st=TLOD.stats;st.chunks=sel.chunks;st.of=T.chunks.length;st.triangles=sel.triangles;st.full=(w-1)*(h-1)*2;}
+  if(multiDraw)multiDraw.multiDrawElementsWEBGL(gl.TRIANGLES,sel.count,0,gl.UNSIGNED_INT,sel.first,0,sel.n);
+  else for(let k=0;k<sel.n;k++)gl.drawElements(gl.TRIANGLES,sel.count[k],gl.UNSIGNED_INT,sel.first[k]);}
 function makeRibbon(fn,widthFn,offset){let verts=[],indices=[],steps=170;for(let i=0;i<=steps;i++){
   const x=-S.width*.5+S.width*(i/steps),z=fn(x),w=widthFn(x);for(let side of [-1,1]){let zz=clamp(z+side*w*.5,-S.depth*.5,S.depth*.5);verts.push(x,heightAt(x,zz)+offset,zz,0,1,0,0,0);}
   if(i<steps){let k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}}
@@ -1387,7 +1406,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   const view=getCameraView(),fovY=rad(70),aspect=canvas.width/canvas.height;
   if(!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
   gl.useProgram(skyProgram);uniform1(skyProgram,'uHour',S.hour);uniform1(skyProgram,'uPitch',S.camera.pitch);uniform1(skyProgram,'uYaw',S.camera.yaw);uniform1(skyProgram,'uTime',time);uniform3(skyProgram,'uFogColor',getFogColor());
-  uniform1(skyProgram,'uUseCube',SKY.active?1:0);uniform1(skyProgram,'uHdr',hdr?1:0);
+  uniform1(skyProgram,'uUseCube',SKY.active?1:0);uniform1(skyProgram,'uHdr',hdr&&POST.bright()?1:0);
   if(SKY.active){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SKY.cube);gl.uniform1i(gl.getUniformLocation(skyProgram,'uCube'),3);gl.activeTexture(gl.TEXTURE0);
     uniform3(skyProgram,'uRight',[view[0],view[4],view[8]]);uniform3(skyProgram,'uUp',[view[1],view[5],view[9]]);uniform3(skyProgram,'uFwd',[-view[2],-view[6],-view[10]]);
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
@@ -1405,7 +1424,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
   if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);
-  drawMesh(terrainMesh,0);
+  drawTerrain(mul4(proj,view));
   if(S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
     if(S.hyd.boundary&&S.hyd.wet){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);uniform1(terrainProgram,'uAlpha',.55);drawMesh(boundaryMesh,3);uniform1(terrainProgram,'uAlpha',.28);drawMesh(boundaryLine,3,gl.LINES);uniform1(terrainProgram,'uAlpha',1);gl.depthMask(true);gl.disable(gl.BLEND);}
@@ -1860,6 +1879,7 @@ bindRange('weiAlphaSlider','weiAlphaValue','%',v=>{S.hyd.alpha=v/100;});
 bindRange('groundSlider','groundValue','%',v=>{S.groundDensity=v;clearTimeout(forestDebounce);forestDebounce=setTimeout(buildForest,160);});
 bindRange('veSlider','veValue',v=>v.toFixed(1)+'×',v=>{S.ve=v;clearTimeout(surfDebounce);surfDebounce=setTimeout(resurface,180);});
 $('bareToggle').addEventListener('change',e=>{S.bare=e.target.checked;SHADOW.dirty=true;});
+if($('lodToggle')){$('lodToggle').checked=TLOD.on;$('lodToggle').addEventListener('change',e=>{TLOD.on=e.target.checked;try{localStorage.setItem('ozone.terrainlod',TLOD.on?'1':'0');}catch(_){}});}
 $('shadowToggle').addEventListener('change',e=>{S.shadows=e.target.checked;SHADOW.dirty=true;if($('cascadeToggle'))$('cascadeToggle').disabled=!S.shadows;});
 if($('cascadeToggle')){try{S.cascades=localStorage.getItem('ozone.cascades')!=='0';}catch(e){S.cascades=true;}$('cascadeToggle').checked=S.cascades;$('cascadeToggle').addEventListener('change',e=>{S.cascades=e.target.checked;SHADOW.dirty=true;try{localStorage.setItem('ozone.cascades',S.cascades?'1':'0');}catch(_){}});}
 $('cloudButton').addEventListener('click',loadPointCloud);

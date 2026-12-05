@@ -996,6 +996,27 @@ The terrain is drawn from the elevation grid **at the resolution it was delivere
 
 Hydrology always runs on the unsmoothed elevations. GeoTIFF and ASCII imports keep their own resolution up to 700 cells a side.
 
+### Terrain in chunks, at a level of detail (`terrainlod.js`)
+
+The terrain mesh is still one grid of vertices at the delivered resolution, but it is indexed in **chunks** (64 × 64 cells; 32
+on a small grid) and each chunk at up to five **levels**: every vertex, every second, every fourth, and so on. Each frame only
+the chunks in view are drawn, each at the coarsest level whose **error on the screen** is under about a pixel and a half —
+a chunk's error at a level being the largest height difference between the surface and that level's coarser one — and whose
+triangles stay small enough to carry the shading. Flat ground far away becomes a handful of triangles; broken ground, and
+the ground at your feet, keeps every LiDAR cell. Neighbouring chunks never differ by more than one level, and the finer one
+draws its edge in a stitched form that uses only the vertices its neighbour has there, so there are no cracks.
+*Terrain ▸ Terrain level of detail* switches it off (every cell of the chunks in view is drawn).
+
+- Nothing is added to the vertex buffer and nothing in it moves: sculpting still patches the mesh in place, and the chunks it
+  touches are measured again.
+- The **3D hillshade** is always drawn in full: it is an analysis of the surface as delivered.
+- The shadow maps use fixed levels (full detail in the maps that follow you, one level down in the map of the whole square),
+  because a map is kept for many frames and must not change with the view.
+- Limits: a level changes at once as you move (no blending between levels), so a far ridge can shift by up to the tolerance;
+  contours, water's shoreline and what lies on the ground follow the drawn surface and can shift by the same amount far away.
+  This is level of detail **within the square** — the terrain is still one square, loaded whole; nothing is streamed in as you
+  move and nothing is drawn beyond its edge.
+
 ### Shadows, bare earth and vertical exaggeration
 
 - **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the ground and on each other, from depth maps drawn from the sun's direction. They are **cascades**: one map covers the whole square, and up to three finer ones follow you (about 30 m, 130 m and, on a large terrain, 500 m round a point a little ahead of the eye), so a shadow near you is drawn at a few centimetres a texel — a leaf's outline, a log lying on its own shadow — and fades into the coarser map further off. A map is redrawn only when the sun, the terrain or the vegetation changes or you leave the middle of it, and one map a frame at most, so swaying leaves keep still shadows. *Detailed shadows near you* switches the following maps off (one 2048² map of the square).
@@ -1107,6 +1128,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
 - `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
@@ -1140,7 +1162,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 ## Present limits
 
-This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, terrain tiling/LOD or VR; dense ground vegetation is only the painted grass (visual, by
+This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto, terrain streaming beyond the loaded square (the square itself is drawn in chunks at a level of detail) or VR; dense ground vegetation is only the painted grass (visual, by
 hand), not grown from the site. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
 
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.

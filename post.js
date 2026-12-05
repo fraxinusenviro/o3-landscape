@@ -150,6 +150,8 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
    *  areas, the Stands view, x-ray — are shown as they are drawn: no tone curve, exposure, bloom, occlusion or vignette, so a
    *  colour on the ground is the colour in its legend. */
   P.plain = () => !!(S.hillshade || S.bare || S.xray || (typeof DISPLAY !== 'undefined' && (DISPLAY.elev.on || DISPLAY.dtw.on)) || (S.source !== 'demo' && S.hydro && S.hyd && S.hyd.style === 'classified') || S.view === 'stands');
+  /** May a surface write above white this frame? Only while the frame is in the target AND the tone curve will bring it back. */
+  P.bright = () => P.active && !P.plain();
   /** True for the frame's own target (the atmosphere asks, to tell the scene from a thumbnail). */
   P.isMain = (fbo) => !!P.ms && fbo === P.ms.fbo;
   const pass = (p, t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height); gl.useProgram(p); };

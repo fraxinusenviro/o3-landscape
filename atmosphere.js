@@ -115,7 +115,7 @@
     { id: 'storm', name: 'Storm front', group: 'weather', hour: 17, blurb: 'A thunderstorm’s shelf cloud coming in on the wind, bright sky beneath it, and distant lightning.', controls: ['lightning'],
       params: P({ cover: 0.9, cloudAlt: 900, cloudSpeed: 14, windDir: 260, haze: 0.5, lightning: 0.35 }),
       look: L({ cloudOpacity: 0.9, cloudLit: [0.62, 0.66, 0.7], cloudShade: [0.36, 0.4, 0.44], shelf: 1, sunK: 0.9, amb: [0.78, 0.86, 0.84], ambK: 0.78, hor: [0.85, 0.92, 0.95], fog: [0.72, 0.78, 0.8], zen: [0.6, 0.65, 0.7] }) },
-    { id: 'fog', name: 'Fundy fog bank', group: 'weather', hour: 10, blurb: 'Sea fog off the Bay of Fundy: the sun a pale silver disc, the view closed to a few tens of metres.', params: P({ haze: 0.9, cover: 0, cloudAlt: 500, cloudSpeed: 5, windDir: 200 }),
+    { id: 'fog', name: 'Fundy fog bank', group: 'weather', hour: 10, blurb: 'Sea fog off the Bay of Fundy: the sun a pale silver disc, the view closed to about a hundred metres.', params: P({ haze: 0.9, cover: 0, cloudAlt: 500, cloudSpeed: 5, windDir: 200 }),
       look: L({ cloudOpacity: 0.5, sunK: 0.42, sun: [0.94, 0.97, 1.0], amb: [0.98, 1.02, 1.06], ambK: 1.05, hor: [1.18, 1.1, 1.0], fog: [1.06, 1.05, 1.03], glow: 0.9, disk: 0.55, skyHaze: 0.85 }) },
     { id: 'smoke', name: 'Wildfire smoke', group: 'weather', hour: 16, blurb: 'Smoke from distant fires: a sepia sky, a small red sun that can be looked at, everything orange and close.',
       params: P({ haze: 0.66, cover: 0, hazeTint: '#ffd2a8' }),

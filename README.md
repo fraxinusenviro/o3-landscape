@@ -495,7 +495,7 @@ colours, and moves the hour, over a second and a half (at once with reduced moti
   dry cold air, a deep blue sky, pale low light, the longest view).
 - *Weather* — **Storm front** (a dark deck with a layered shelf cloud low on the side the wind comes from, bright sky under
   it, cool dim light, and distant lightning that lights the clouds and, briefly, the ground); **Fundy fog bank** (sea fog:
-  the sun a pale silver disc, the view closed to some 50 m); **Wildfire smoke** (a sepia sky, a small red sun, orange light
+  the sun a pale silver disc, the view closed to about 110 m at the default view distance); **Wildfire smoke** (a sepia sky, a small red sun, orange light
   and haze, about a third of the usual view).
 - *Twilight and night* — **Blue hour** (the sun 5° down: deep blue overhead, a last warm band in the west, cool shadowless
   light); **Starry night** (stars hashed from the view direction, twinkling, the Milky Way with its dust lane, and the moon
@@ -1025,7 +1025,7 @@ the size of the square in the first ring, three times that in the next, nine in 
 tiles together as one raster, the horizon first — and those not wanted for a quarter of a minute are dropped. **Flight may
 leave the square** (to about 0.6 of the rings' reach), and the rings follow; walking and driving stay on the square.
 *Terrain ▸ Surrounding terrain* switches it off, and the line under it says what is loaded. *View distance* now goes to 6 km:
-at its default (360 m) the surroundings are a pale silhouette in the haze.
+at its default (750 m; it was 360 m) the first ring is clear and the far ones fade into the haze.
 
 - **Where the heights come from.** On the demonstration terrain, the same function the square is made from. For a square
   loaded from the map, NRCan HRDEM asked for at each ring's own resolution, from the same sources in the same order as the

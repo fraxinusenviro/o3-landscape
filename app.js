@@ -15,7 +15,7 @@ const N = 257;
 const S = { width:520, depth:520, heights:new Float32Array(N*N), min:0, max:100, rawMin:0, rawMax:100,
   seed:437, source:'demo', sourceLabel:'Synthetic · Wentworth-inspired', origin:[45.607,-63.548],
   avatar:false, cruise:false, tobler:false, air:0, vy:0, stride:0, facing:0, nav:{jx:0,jy:0,hold:null}, tour:{pts:[],look:'path',speed:8,loop:false,playing:false,s:0,adding:false,agl:25,samples:null,rec:null},
-  placed:[], placing:false, rocks:100, cloud:null, coverGround:true, ve:1, bare:false, shadows:true, photoGround:true, green:.7, xray:false, xrayKeep:.22, texScale:2.6, texContrast:1, hollowShade:1, detail:null, surf:null, smoothM:0, relief:2.5, deadwood:true, density:70, groundDensity:100, haze:true, deciduous:45, understorey:true, showWater:true, speed:4, hour:16, fog:360,
+  placed:[], placing:false, rocks:100, cloud:null, coverGround:true, ve:1, bare:false, shadows:true, photoGround:true, green:.7, xray:false, xrayKeep:.22, texScale:2.6, texContrast:1, hollowShade:1, detail:null, surf:null, smoothM:0, relief:2.5, deadwood:true, density:70, groundDensity:100, haze:true, deciduous:45, understorey:true, showWater:true, speed:4, hour:16, fog:750,
   mode:'walk', camera:{x:-80,y:40,z:170,yaw:-0.12,pitch:-0.12}, orbit:{x:0,z:0,y:60,dist:120},
   hydro:null, hgrid:null, mapped:null, chm:null, tops:null, canopy:'chm',
   chan:{on:true,incision:1,stage:null,undercut:1,meander:1,substrate:0,minHa:2,bed:true,banks:true,water:true},hyd:{mapped:true,model:true,wet:true,boundary:true,channelHa:1,thr:.45,style:'natural',ramp:'blues',continuous:false,alpha:.82},

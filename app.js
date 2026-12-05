@@ -2012,7 +2012,9 @@ const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier
 canvas.addEventListener('touchend',touchEnd);canvas.addEventListener('touchcancel',touchEnd);
 document.querySelectorAll('[data-move]').forEach(button=>{
   const key=button.dataset.move==='space'?' ':button.dataset.move;
-  const down=e=>{e.preventDefault();S.keys.add(key);S.clicked=true;$('centerPrompt').classList.add('hidden');};
+  // Walk: two taps on ▲ in quick succession keep walking (cruise) until ▼, or ▲ twice again; steer with ◀ ▶ meanwhile.
+  const down=e=>{e.preventDefault();S.keys.add(key);S.clicked=true;$('centerPrompt').classList.add('hidden');
+    if(key==='w'&&S.mode==='walk'){const t=performance.now();if(t-(button._tap||0)<380){button._tap=0;setCruise(!S.cruise);showToast(S.cruise?'Walking on — ◀ ▶ steer, ▼ or double-tap ▲ to stop':'Stopped walking');}else button._tap=t;}};
   const up=e=>{e.preventDefault();S.keys.delete(key);};
   button.addEventListener('pointerdown',down);button.addEventListener('pointerup',up);button.addEventListener('pointercancel',up);button.addEventListener('lostpointercapture',up);
 });

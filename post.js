@@ -86,7 +86,8 @@ void main(){vec2 p=uPx;vec3 a=texture(uTex,vUV+p*vec2(-2,-2)).rgb,b=texture(uTex
 void main(){vec2 p=uPx;vec3 s=texture(uTex,vUV).rgb*4.;s+=(texture(uTex,vUV+vec2(p.x,0.)).rgb+texture(uTex,vUV-vec2(p.x,0.)).rgb+texture(uTex,vUV+vec2(0.,p.y)).rgb+texture(uTex,vUV-vec2(0.,p.y)).rgb)*2.;
  s+=texture(uTex,vUV+p).rgb+texture(uTex,vUV-p).rgb+texture(uTex,vUV+vec2(p.x,-p.y)).rgb+texture(uTex,vUV+vec2(-p.x,p.y)).rgb;frag=vec4(s/16.,1.);}`;
   // The picture: the scene decoded to linear light, occluded, bloomed, exposed, through the tone curve, encoded, dithered.
-  const OUT_F = HEAD + `uniform sampler2D uTex;uniform sampler2D uBloom;uniform sampler2D uAO;
+  const OUT_F = HEAD + DEPTH + `uniform sampler2D uTex;uniform sampler2D uBloom;uniform sampler2D uAO;
+uniform float uTorch;uniform float uTorchLight;uniform float uTorchRange;uniform vec2 uPx;
 uniform float uExposure;uniform float uBloomK;uniform float uAOK;uniform float uVignette;uniform int uTone;
 vec3 aces(vec3 x){x*=.78;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),off=x<.08?x-6.25*x*x:.04;c-=off;float pk=max(c.r,max(c.g,c.b));if(pk<.76)return c;
@@ -94,6 +95,17 @@ vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),off=x<.08?x-6.25*x*x:.04;c-=o
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
  if(uAOK>0.){float ao=texture(uAO,vUV).r;c*=mix(1.,ao,uAOK);}
+ // The torch (night.js): a cone of warm light from just below the eye. A surface's own colour is recovered from what the
+ // scene's light made of it (its colour over that light), so the torch shows dark bark dark and pale grass pale; the beam
+ // falls off with distance and with the angle the surface turns from it. It casts no shadows of its own.
+ if(uTorch>0.){float d=texture(uDepth,vUV).r;if(d<.999999){vec3 p=viewPos(vUV);float r=length(p);
+  if(r<uTorchRange){vec3 dir=p/r;float cs=dot(dir,normalize(vec3(0.,-.07,-1.)));
+   float cone=smoothstep(.935,.99,cs)*.75+smoothstep(.74,.95,cs)*.25;
+   float att=(1./(1.+r*r/(uTorchRange*uTorchRange*.035)))*(1.-smoothstep(uTorchRange*.55,uTorchRange,r));
+   vec3 l=viewPos(vUV-vec2(uPx.x,0.)),rr=viewPos(vUV+vec2(uPx.x,0.)),b=viewPos(vUV-vec2(0.,uPx.y)),t=viewPos(vUV+vec2(0.,uPx.y));
+   vec3 dx=abs(rr.z-p.z)<abs(p.z-l.z)?rr-p:p-l,dy=abs(t.z-p.z)<abs(p.z-b.z)?t-p:p-b;vec3 n=normalize(cross(dx,dy));if(dot(n,dir)>0.)n=-n;
+   float ndl=max(dot(n,-dir),0.)*.8+.2;vec3 alb=min(c/uTorchLight,vec3(.8));
+   c+=alb*vec3(1.,.88,.7)*uTorch*cone*att*ndl*2.4;}}}
  c+=texture(uBloom,vUV).rgb*uBloomK;c*=uExposure;
  // filmic: the full curve from the midtones up; below them it is eased toward the colour as drawn, so shade is not crushed to black
  if(uTone==1){float l=dot(c,vec3(.2126,.7152,.0722));c=mix(c,aces(c),.45+.55*smoothstep(0.,.35,l));}else if(uTone==2)c=neutral(c);
@@ -185,7 +197,11 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
     gl.uniform1i(U(prog.out, 'uTex'), 0); gl.uniform1i(U(prog.out, 'uBloom'), 1); gl.uniform1i(U(prog.out, 'uAO'), 2);
     gl.uniform1f(U(prog.out, 'uExposure'), plain ? 1 : cfg.exposure); gl.uniform1f(U(prog.out, 'uBloomK'), bloom ? cfg.bloom / Math.max(1, M.length - 1) * 2.2 : 0);
     gl.uniform1f(U(prog.out, 'uAOK'), ao ? cfg.aoStrength : 0); gl.uniform1f(U(prog.out, 'uVignette'), plain ? 0 : cfg.vignette);
+    const T = !plain && typeof window.nightTorch === 'function' ? window.nightTorch() : null; bind(3, P.res.depth);
+    gl.uniform1i(U(prog.out, 'uDepth'), 3); gl.uniform4f(U(prog.out, 'uProj'), proj[0], proj[5], proj[10], proj[14]); gl.uniform2f(U(prog.out, 'uPx'), 1 / w, 1 / h);
+    gl.uniform1f(U(prog.out, 'uTorch'), T ? T.k : 0); gl.uniform1f(U(prog.out, 'uTorchLight'), T ? T.light : 1); gl.uniform1f(U(prog.out, 'uTorchRange'), T ? T.range : 1);
     gl.uniform1i(U(prog.out, 'uTone'), plain ? 0 : cfg.tone === 'filmic' ? 1 : cfg.tone === 'neutral' ? 2 : 0); tri();
+    bind(3, null);
     bind(2, null); bind(1, null); bind(0, null); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
   };

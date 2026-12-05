@@ -179,7 +179,7 @@
     // The key light: the sun, or the moon once the sun is down and the moon is up.
     const ph = p.moon, ill = moonIllumination(ph), md = moonDir(hour, ph), me = elevation(md);
     const sunC = mul3(b.sun, Lk.sun), sunP = lum(sunC) * Lk.sunK;
-    const moonP = 0.34 * ill * smooth(-1, 10, me) * Lk.moonK * (1 - day * 0.9);
+    const moonP = x.moonOff ? 0 : 0.34 * ill * smooth(-1, 10, me) * Lk.moonK * (1 - day * 0.9) * (x.moonGain || 1);
     let keyDir, power, tint;
     if (sunP >= moonP || Lk.mode === 1) { keyDir = sd; power = sunP; tint = sunP > 1e-4 ? sc3(sunC, 1 / Math.max(lum(sunC), 1e-4)) : [1, 1, 1]; }
     else { keyDir = md; power = moonP; tint = [0.62, 0.74, 1.06]; }
@@ -200,7 +200,7 @@
     const starVis = p.stars * Math.max(dark * (1 - cloudy * 0.85), Lk.starsAlways);
     return {
       id, mode: Lk.mode, hour, elevation: e, day, dark,
-      sunDir: sd, moonDir: md, moonPhase: ph, moonVis: smooth(-2, 3, me) * (0.25 + 0.75 * ill) * (1 - day * 0.75) * (1 - cloudy * 0.7) * (Lk.mode === 1 ? 0 : 1),
+      sunDir: sd, moonDir: md, moonPhase: ph, moonVis: (x.moonOff ? 0 : 1) * smooth(-2, 3, me) * (0.25 + 0.75 * ill) * (1 - day * 0.75) * (1 - cloudy * 0.7) * (Lk.mode === 1 ? 0 : 1),
       keyDir: kd, power: power * ex, sunTint: tint, amb: sc3(amb, ex),
       zen, hor: mul3(hor, hz).map((v) => Math.min(1, v)), glow: sc3(mul3(glow, hz), 0.55), horPow: Lk.horPow, skyHaze: clamp(Lk.skyHaze + p.haze * 0.25, 0, 1),
       fog, fogSun, fogScale: fogScale(p.haze), exposure: ex,

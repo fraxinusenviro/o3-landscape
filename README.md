@@ -742,6 +742,26 @@ NS Flora page. See `botany/SOURCES.md` for sources and terms.
 photo-frequency score is not a rarity measure. The rules (suitability, placement, scoring, heat map) are a pure core
 tested in `test/botany.test.js`.
 
+## Night: torch and moon (`night.js`)
+
+**Sky ▸ Night**, and two buttons on the right edge of the view (bottom right on a phone).
+
+- **Torch** (**F**, or the torch button, which shows once it is dark or while the torch is on): a cone of warm light from
+  just below your eye. It lights whatever is in front of you — ground, trees, grass, water, placed models — brightest near
+  you and fading by its *reach* (15–90 m, default 45 m), with a *brightness* control. It is added in the picture's final
+  pass from the depth of each pixel, so it needs **high dynamic range** (Sky ▸ Rendering, on by default). It casts no shadows
+  of its own. In a vehicle it serves as headlights.
+- **Moon**: *As the sky has it*, *Tonight's moon* (the real phase for today's date), *Choose a phase* (new to full and back)
+  or *No moon*, and **Moonlight** (25–300 %). At night the moon is the key light, so its phase and this setting decide how
+  bright the ground is; it also sets the disc drawn in the sky. It applies to the Atmosphere Studio's skies (Blue hour,
+  Starry night, Aurora and the rest). The Simple and Simulated engine skies have no moon and no real night; choose a night
+  sky in the Atmosphere Studio to use it.
+
+**Mute**: the speaker button on the view silences every sound at once and keeps the sound settings as they were.
+
+**Keep walking on a phone**: in Walk, double-tap ▲ to walk on without holding it; steer with ◀ ▶, and ▼ (or double-tap ▲
+again) stops. On a keyboard it is **R**, and it is also *Cruise* in Move (Navigate in the Studio).
+
 ## Ground colour, shrubs and scatter
 
 - **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).

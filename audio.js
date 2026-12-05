@@ -102,7 +102,7 @@
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
   'use strict';
   const M = window.OzoneSound, AC = window.AudioContext || window.webkitAudioContext, $a = (id) => document.getElementById(id);
-  const SND = { on: true, volume: 0.6, ambient: true, steps: true, vehicle: true, ctx: null, started: false, lv: {}, surface: '', note: '' };
+  const SND = { muted: (() => { try { return localStorage.getItem('ozone.audio.muted') === '1'; } catch (e) { return false; } })(), on: true, volume: 0.6, ambient: true, steps: true, vehicle: true, ctx: null, started: false, lv: {}, surface: '', note: '' };
   try { const o = JSON.parse(localStorage.getItem('ozone.audio') || '{}'); for (const k of ['on', 'volume', 'ambient', 'steps', 'vehicle']) if (o[k] != null) SND[k] = o[k]; } catch (e) { /* first visit */ }
   const keep = () => { try { localStorage.setItem('ozone.audio', JSON.stringify({ on: SND.on, volume: SND.volume, ambient: SND.ambient, steps: SND.steps, vehicle: SND.vehicle })); } catch (e) { /* not kept */ } };
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -205,7 +205,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function tick() {
     if (!ctx || ctx.state !== 'running') { last = performance.now(); return; }
     const now = performance.now(), dt = cl((now - last) / 1000, 0.001, 0.5), T = ctx.currentTime; last = now;
-    set(N.master.gain, SND.on ? SND.volume : 0, 0.15); if (!SND.on) return;
+    set(N.master.gain, SND.on && !SND.muted ? SND.volume : 0, 0.15); if (!SND.on || SND.muted) return;
     const [x, y, z] = listener(), inside = inSquare(x, z), gy = inside ? ground(x, z) : (typeof surroundGround === 'function' ? surroundGround(x, z) ?? y : y), alt = Math.max(0, y - gy - 2);
     const speed = prev ? Math.hypot(x - prev[0], y - prev[1], z - prev[2]) / dt : 0; prev = [x, y, z];
     if (now - wnAt > 400) { wnAt = now; wn = inside ? waterNear(x, z) : { stream: 0, lake: 0, wet: 0 }; }
@@ -269,6 +269,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   wire();
   // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2).
-  function chime(kind) { if (!ctx || !SND.on) return; const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
-  window.OzoneAudio = { state: SND, start: resume, chime, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
+  function chime(kind) { if (!ctx || !SND.on || SND.muted) return; const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
+  window.OzoneAudio = { state: SND, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) resume(); window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
 })();

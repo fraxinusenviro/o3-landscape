@@ -366,3 +366,14 @@ body.popout #popApp{position:fixed;inset:0}
 .pv-brush select{background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;height:24px;padding:0 4px;font:inherit;font-size:11px;font-weight:400;letter-spacing:0;max-width:170px;min-width:0}
 .pv-brush label{display:flex;align-items:center;gap:5px;white-space:nowrap}.pv-brush .range{width:72px;margin:0}.pv-brush output{font-size:10px;font-weight:600;letter-spacing:0;color:#e2ece6;min-width:32px}
 .pv-zoomval{min-width:44px;height:26px;border:1px solid #47665c72;border-radius:4px;background:transparent;color:#d6e4dc;font-size:10px;font-variant-numeric:tabular-nums;padding:0 4px}.pv-zoomval:hover{border-color:#9ecf7c}
+
+/* night.js: the torch and mute buttons on the view, at its right edge clear of the move pad and the game's read-out */
+.view-quick{position:absolute;right:10px;top:42%;display:flex;flex-direction:column;gap:8px;z-index:5;pointer-events:none}
+.vq-btn{pointer-events:auto;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #d3e9dd42;background:#152b2cc4;color:#e6f2e7;backdrop-filter:blur(8px);box-shadow:0 4px 16px #0005}
+.vq-btn[hidden]{display:none}
+.vq-btn:hover{border-color:#c9ee9d}
+#vqTorch.on{background:#f3d27a;color:#2a2205;border-color:#f3d27a;box-shadow:0 0 18px #f3d27a88}
+#vqMute.on{background:#5a3a1fcc;border-color:#ffb48a;color:#ffd9bf}
+#nightPhaseRow[hidden],#nightGainRow[hidden]{display:none}
+@media (pointer:coarse){.vq-btn{width:46px;height:46px}}
+body[data-layout=mobile] .view-quick{top:auto;bottom:10px;right:8px}

@@ -1,7 +1,7 @@
 /* Botany Blast (botany.js): the read-out, the species card, the list and the start and end cards. All sit inside the 3D view. */
 .bb-hud{position:absolute;left:12px;bottom:64px;width:216px;padding:10px 12px;z-index:6;font-size:11px;color:var(--ink)}
 #app.stu .bb-hud{bottom:12px}
-.bb-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bb-hud .bb-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .bb-name{font-size:8px;letter-spacing:2px;font-weight:700;color:var(--lime)}
 .bb-time{font-family:'Space Grotesk',sans-serif;font-size:15px}.bb-time.low{color:#ffb48a}
 .bb-hud b#bbScore{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:500;line-height:1.1}
@@ -48,8 +48,8 @@
 .bb-end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 24px));padding:20px 22px;z-index:9;line-height:1.55;color:#c8d4cb}
 .bb-title{font-family:'Space Grotesk',sans-serif;font-size:22px;color:var(--ink);letter-spacing:-.5px}
 .bb-big{font-family:'Space Grotesk',sans-serif;font-size:40px;color:var(--lime);line-height:1.2}.bb-big small{font-size:11px;color:#a9bdb5;font-family:'DM Sans',sans-serif}
-.bb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
-.bb-stats b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;color:var(--ink)}.bb-stats small{font-size:9px;color:#9db4ac}
+.bb-end .bb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.bb-end .bb-stats b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;color:var(--ink)}.bb-end .bb-stats small{font-size:9px;color:#9db4ac}
 .bb-end p{margin:8px 0}
 @keyframes bbIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:700px){.bb-photo{flex-basis:92px;height:92px}.bb-hud{width:180px}}
@@ -66,3 +66,33 @@
 @keyframes launchRun{0%{margin-left:-35%}100%{margin-left:100%}}
 @media (max-width:560px){.launch-row{grid-template-columns:1fr}.launch-card{min-height:0}}
 @media (prefers-reduced-motion:reduce){.launch-bar i{animation:none;width:100%}}
+/* PLAY (launch.js sets body[data-play]): the game alone. Every editing surface is put away; the view, the move pad and the
+ * game's own panels stay. Leaving the game takes the attribute off and everything comes back as it was. */
+body[data-play] #app .stu-ribbon,body[data-play] #app .stu-dock,body[data-play] #app .stu-split,body[data-play] #app .stu-edge,
+body[data-play] #app .stu-ctx,body[data-play] #app .stu-mbar,body[data-play] #app .stu-scrim,body[data-play] #app .vt-strip,
+body[data-play] #app .top-actions>*:not(#updateButton):not(#playLeave),body[data-play] #app .stu-menu-btn,
+body[data-play] #app #telemetry,body[data-play] #app #navigator,body[data-play] #app .minimap-wrap,body[data-play] #app .side-panel,
+body[data-play] #app .expand-control,body[data-play] #app .footer,body[data-play] #buildDock,body[data-play] #bbStartX{display:none!important}
+body:not([data-play]) .bb-play-only,#updateButton[hidden]{display:none!important}
+.play-leave{height:34px;padding:0 12px;border:1px solid #c9ee9d5a;background:#1a3c35a1;color:#d7f3c6;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.6px;white-space:nowrap}
+.play-leave span{margin-right:4px}
+body:not([data-play]) .play-leave{display:none}
+/* How you move, in the read-out */
+.bb-move{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}
+.bb-move button{min-height:28px;padding:2px 4px;background:#24352f75;border:1px solid #47665c;color:#bfd0c7;border-radius:3px;font-size:10px;font-weight:700}
+.bb-move button.on{background:#375f49bb;border-color:#9ecf7c;color:#d0f6b1}
+#bbEndBtn.ask{background:#5a3a1fcc;border-color:#ffb48a;color:#ffd9bf}
+/* Small screens and touch: the read-out runs along the top as a strip; the card sits under it; the list stops above the pad. */
+.bb-hud.compact{left:8px;right:8px;width:auto;padding:7px 9px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'name find time' 'score count streak' 'move move move' 'btns btns btns';column-gap:10px;row-gap:3px;align-items:center}
+.bb-hud.compact>.bb-row:first-child{display:contents}
+.bb-hud.compact .bb-name{grid-area:name}.bb-hud.compact .bb-time{grid-area:time;font-size:14px;text-align:right}
+.bb-hud.compact>.bb-row:nth-child(2){display:contents}
+.bb-hud.compact b#bbScore{grid-area:score;font-size:22px}.bb-hud.compact .bb-streak{grid-area:streak;text-align:right}
+.bb-hud.compact .bb-sub{grid-area:count;margin:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-hud.compact .bb-find{grid-area:find;border:0;padding:0;font-size:11px;min-width:0;white-space:nowrap;overflow:hidden;justify-content:center}
+.bb-hud.compact .bb-move{grid-area:move;margin-top:2px}.bb-hud.compact .bb-btns{grid-area:btns;margin-top:0;flex-wrap:nowrap}
+.bb-hud.compact .bb-btns button,.bb-hud.compact .bb-move button{min-height:34px}
+.bb-card.compact{left:8px;right:8px;width:auto;transform:none;overflow:auto;animation:none}
+.bb-card.compact .bb-photo{flex-basis:86px;height:86px}
+.bb-list.compact{left:8px;right:8px;width:auto}
+.bb-end,.bb-start{max-height:calc(100% - 16px);overflow:auto}

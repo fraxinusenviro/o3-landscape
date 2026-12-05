@@ -42,6 +42,16 @@ is drawn (up to ten). The load needs a connection and takes up to a minute; *Sto
 ordinary project named after the game and its region, so it can be worked on in Design afterwards. `?demo` still skips
 the choice and opens the demonstration terrain.
 
+**While playing, the editing tools are put away**: the ribbon, the Contents, Editor and Asset panels, the view tabs, the
+tool bar, the phone's bottom bar, the instruments and the workspace buttons, and the tool and view keyboard shortcuts.
+What stays is the view, the move pad and the game. The game's read-out carries its own Walk · Drive · Fly switch.
+**Leave game** (top right, on the start card, or at the end) closes the game, brings the editing tools back and asks the
+first question again.
+
+On a phone, and on any screen narrower than 640 px, the read-out runs as a strip along the top of the view (below a
+vehicle's dial when driving), the species card sits under it, and the list stops above the move pad, so nothing covers
+the controls. Finish asks once more before it ends the game.
+
 ## Project modes
 
 A project opens in one of three **modes**, chosen with the MODE cards when it is created and changeable at any time at the top

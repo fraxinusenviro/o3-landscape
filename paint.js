@@ -346,7 +346,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     window.dispatchEvent(new Event('ozone-brush'));
   };
   document.addEventListener('keydown', (e) => {
-    if (!PAINT.active) return; const tag = (document.activeElement?.tagName || '').toLowerCase(); if (tag === 'input' && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox' || tag === 'textarea' || tag === 'select') return;
+    if (!PAINT.active || document.body.dataset.play) return; const tag = (document.activeElement?.tagName || '').toLowerCase(); if (tag === 'input' && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox' || tag === 'textarea' || tag === 'select') return;
     const k = e.key.toLowerCase(), scatter = PAINT.tool === 'scatter';
     if (k === '[') setRadius(PAINT.radius / 1.25 - 0.5); else if (k === ']') setRadius(PAINT.radius * 1.25 + 0.5);
     else if (grassTool() && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) GrassPaint.redo(); else GrassPaint.undo(); }

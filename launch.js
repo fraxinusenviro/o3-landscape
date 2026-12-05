@@ -43,11 +43,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const status = (m) => { $l('launchStatus').textContent = m || ''; };
   function open() { box.hidden = false; show('choose'); }
   function close() { box.hidden = true; }
+  /* Leaving a game: the game is closed, the editing chrome comes back, and the first question is asked again. */
+  function leave() { if (window.BotanyGame) BotanyGame.quit(); delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
+  function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> Leave game'; b.addEventListener('click', leave); a.append(b); }
   function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
   async function play(game) {
     const ML = window.HRDEMMapLoader; if (!ML || !ML.playRandom) return; show('loading'); $l('launchGame').textContent = game.name; ctl = new AbortController();
     try {
-      const at = await ML.playRandom({ size: game.size, pick: () => L.randomPoint(), worth: L.worth, name: game.name }, status, ctl.signal); ctl = null; close();
+      leaveBtn(); 
+      const at = await ML.playRandom({ size: game.size, pick: () => L.randomPoint(), worth: L.worth, name: game.name }, status, ctl.signal); ctl = null; close(); document.body.dataset.play = game.id; window.dispatchEvent(new Event('resize'));
       if (typeof setMode === 'function') setMode('walk');
       if (typeof showToast === 'function') showToast(`${game.name} · a 1 km square in ${at.region}, Nova Scotia (${at.lat.toFixed(3)}, ${at.lon.toFixed(3)})`);
       if (game.id === 'botany' && window.BotanyGame) BotanyGame.open();
@@ -62,5 +66,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     else if (b.dataset.game) play(L.GAMES.find((g) => g.id === b.dataset.game)); else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
     else if (b.id === 'launchRetry') play(L.GAMES[0]); else if (b.id === 'launchDemo') close();
   });
-  window.OzoneLaunchUI = { open, close, play: (id) => play(L.GAMES.find((g) => g.id === id) || L.GAMES[0]) };
+  window.OzoneLaunchUI = { open, close, leave, play: (id) => play(L.GAMES.find((g) => g.id === id) || L.GAMES[0]) };
 })();

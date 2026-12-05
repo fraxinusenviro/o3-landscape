@@ -802,6 +802,14 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
 
 ## Painting grass
 
+**Grass comes with the biomes.** Every painted biome and every mapped land class carries a grass of its own, without the grass
+brush: meadow grass near full cover in meadows, old fields and farmland, lawn in pasture and (thinly) on urban land, sedge in
+marshes, swamps, bogs and on any mapped wet ground, wavy hair-grass tufts under pine, on barrens and thinly on the forest floor
+(least under hemlock), marram on beaches. It is patchy, thins out on steep ground and stays off roads, buildings and water. It
+is worked out from the land model when that changes (a moment after the biome brush rests) and is not stored. Where you have
+painted grass yourself, the denser of the two is drawn; *Grass with biomes* in the grass panel switches the land's own grass
+off. It needs a land model — painted biomes or loaded GIS layers with *vegetation from layers* on.
+
 *Paint grass* (`T`, the build toolbar's **GRASS**, or Paint ▸ Vegetation ▸ **Grass**) paints a dense cover of grass — a lawn, a
 hay meadow, a sedge meadow — far denser than the scattered grass tufts of the ground vegetation, with the same brush in 3D and
 on the plan view. It is **visual vegetation**: it changes what the scene looks like where it is painted, not the land model, the
@@ -977,7 +985,7 @@ connected systems:
 
 **Three surfaces, adjustable separately**: the *bed*, the *banks* (with the adjoining terrain apron) and the *water*, each
 switchable. *Incision depth* (0.3–2.2× the measured or reconstructed depth), *Water level* (share of bankfull depth; follows
-the season — spring high, summer low — until set; *Season* returns it), *Bank undercut*, *Meandering* (reconstructed reaches
+the season — spring 75 %, summer 45 %, autumn 55 % — until set; *Season* returns it), *Bank undercut*, *Meandering* (reconstructed reaches
 only), *Bed material* (finer or coarser than the reach gives) and *Smallest channel* (modelled channels draining less are
 not cut). The water is depth-toned (shallow water shows the bed), ripples faster and foams on riffles and steps, and reflects
 the sky. The panel reports the reaches, the share measured from the DEM, the reach types and units, and the wetted area.
@@ -1064,6 +1072,9 @@ white, so they glow and roll off instead of ending in a flat patch. *Atmosphere 
 - **Views read against a legend are left alone**: hillshade, bare earth, elevation colours, depth to water, classified wet
   areas, Stands and x-ray reach the screen as drawn — no tone curve, bloom, occlusion or vignette — so a colour on the ground
   is the colour in its legend.
+- **Sun glints on water are held in.** A glint is far above white only near the viewer; with distance, where it is smaller than
+  a pixel, it falls back to an ordinary highlight, and bloom takes a brightness-weighted average of what it gathers and caps
+  it — so a distant lake or stream does not throw sparks of bloom that come and go as the view moves.
 - Thumbnails (models, skies) are drawn outside the pipeline, so a sky's thumbnail is a little flatter than the sky itself.
 - Where the browser cannot draw to a floating-point target, the panel says so and the scene is drawn straight to the screen.
 
@@ -1072,8 +1083,9 @@ white, so they glow and roll off instead of ending in a flat patch. *Atmosphere 
 Eleven tree species, all from the vegetation engine: red, black and white spruce, balsam fir, tamarack, eastern white pine,
 eastern hemlock, sugar and red maple, yellow and white birch — each with its own architecture (whorled or alternate
 branching, excurrent leader or forking stems, crown shape) and its own painted foliage (spruce sprays; flat fir and hemlock
-sprays; long pine tufts; maple, red maple and birch leaf clusters) and bark (birch bark is drawn in code: white, or bronze for
-yellow birch, with dark lenticels). The ground ferns are the engine's New York, sensitive and bracken ferns, and cinnamon,
+sprays; long pine tufts; maple, red maple and birch leaf clusters) and bark (birch bark is drawn in code, a layer each: white birch chalk-white in thin horizontal sheets with dark lens-shaped
+lenticels, black branch scars and patches peeled back to salmon-tan; yellow birch bronze to golden-yellow, shredding in fine
+horizontal ribbons). The ground ferns are the engine's New York, sensitive and bracken ferns, and cinnamon,
 ostrich and interrupted ferns on wet ground.
 
 **Species are inferred from the site, not from an inventory**: black spruce and tamarack on wet ground (tamarack where it is
@@ -1118,7 +1130,7 @@ On top of the form, every tree gets its own **stem diameter** (0.7–1.55× the 
 
 ### Photographic textures
 
-Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
+Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. **Rock faces** have a photograph of their own (`ground_rockface.jpg`): where the ground is steep, a picture laid flat from above smears down the slope, so the face is textured from the side — from the two horizontal directions, weighted by which way it looks — and its cracks and ledges keep their shape. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
 
 *Terrain ▸ Ground textures* shows the five ground photographs and where each is used, opens each full size, and lets you **replace** one with your own image (drawn into the same 512² layer; kept in this browser) or reset it. *Texture size* sets the metres one photo covers, *Texture contrast* how strongly its own patches show, *Hollow shading* how much hollows below the local trend darken. They load after start-up; until then, or offline on a first visit, the generated bark and procedural ground are used. *Terrain source ▸ Photo ground textures* switches the ground back to procedural.
 

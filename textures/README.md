@@ -22,11 +22,12 @@ All images here are from [Poly Haven](https://polyhaven.com) and are **CC0** (pu
 | `ground_sand.jpg` | `sand_03` | sand beaches, painted water beds (warmed and brightened) |
 | `ground_cobble.jpg` | `dry_river_pebbles` | cobble beaches, rock outcrops |
 | `ground_burnt.jpg` | `burned_ground_01` | burnt forest |
+| `ground_rockface.jpg` | `rock_face_03` | steep rock faces, projected from the side; desaturated toward grey and given a little contrast |
 | `ground_lichen.jpg` | — | reindeer lichen (Cladonia) mats: not a photograph, generated (a field of small pale grey-green cushions) |
 
 The bark photographs carry their scanned relief as well: `bark_*_h.jpg` are the same assets' displacement maps (512 × 512, grey), and `bark_*_n.jpg` their normal maps (512 × 512), used for the relief of stems and limbs (the height where a bark has no normal map). The ground surfaces ship colour only; their relief is derived from each image's brightness when it is loaded.
 
-Birch bark is not a photograph: no CC0 birch bark was found, so it is drawn in code (white bark with dark horizontal lenticels).
+Birch bark is not a photograph: no CC0 birch bark was found on Poly Haven or ambientCG (the birch barks on other sites are licensed for non-commercial use or forbid redistribution, so they cannot be shipped here), and it is drawn in code — white birch with lenticels, branch scars and peeled patches, yellow birch bronze-gold and shredding.
 
 ## Scanned leaves
 

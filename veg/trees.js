@@ -177,7 +177,7 @@
       branching: { arrangement: 'alternate', forkHeight: 0.46, stems: [2, 4], stemAngle: 32, levels: 4, childDensity: [0, 2.0, 2.8, 3.6], childAngle: [0, 46, 48, 50], lengthRatio: [0, 0.5, 0.42, 0.36], radiusRatio: 0.5, mortality: 0.1, lenVar: 0.35, gnarl: 0.3, phototropism: 0.25 },
       foliage: { kind: 'leaf', leaf: 0.085, density: 1, start: 0.35, spacing: 0.1 },
       colors: { summer: [[0.18, 0.31, 0.11], [0.34, 0.47, 0.17]], autumn: [[0.72, 0.56, 0.09], [0.92, 0.78, 0.24]], spring: [[0.26, 0.40, 0.12], [0.50, 0.62, 0.22]] },
-      bark: { layer: 3, tint: [0.86, 0.72, 0.46], color: [0.62, 0.50, 0.32] },
+      bark: { layer: 6, tint: [1.0, 0.98, 0.94], color: [0.72, 0.58, 0.32] },
       render: { wind: [0.008, 0.075, 5.2], trans: 0.65, atlas: 'birch' },
       wood: { stiffness: 0.75 },
     },

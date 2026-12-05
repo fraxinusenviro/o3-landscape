@@ -74,8 +74,10 @@ void main(){vec2 c=texture(uTex,vUV).rg;float s=0.,w=0.;
   // Bloom, first step: what is above white, in linear light, at half size. The knee is soft so nothing switches on.
   const PRE_F = HEAD + `uniform sampler2D uTex;uniform vec2 uPx;
 vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
-vec3 bright(vec2 uv){vec3 c=min(lin(texture(uTex,uv).rgb),vec3(60.));float m=max(c.r,max(c.g,c.b)),k=clamp((m-.82)/.5,0.,1.);return c*k*k*max(m-.82,0.)/max(m,1e-4);}
-void main(){vec2 o=uPx*.5;frag=vec4((bright(vUV+vec2(-o.x,-o.y))+bright(vUV+vec2(o.x,-o.y))+bright(vUV+vec2(-o.x,o.y))+bright(vUV+vec2(o.x,o.y)))*.25,1.);}`;
+vec3 bright(vec2 uv){vec3 c=min(lin(texture(uTex,uv).rgb),vec3(12.));float m=max(c.r,max(c.g,c.b)),k=clamp((m-.82)/.5,0.,1.);return c*k*k*max(m-.82,0.)/max(m,1e-4);}
+// The four samples are averaged by 1 / (1 + brightness) (Karis): one very bright pixel among dark ones — a glint a pixel wide,
+// there one frame and gone the next — counts for little, so it does not flash across the picture as a bloom.
+void main(){vec2 o=uPx*.5;vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 c=bright(vUV+vec2(i==0||i==2?-o.x:o.x,i<2?-o.y:o.y));float k=1./(1.+max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}frag=vec4(s/w,1.);}`;
   // Down a level (a 13-tap filter that does not flicker on a small bright thing) and back up (a 3×3 tent, added).
   const DOWN_F = HEAD + `uniform sampler2D uTex;uniform vec2 uPx;
 void main(){vec2 p=uPx;vec3 a=texture(uTex,vUV+p*vec2(-2,-2)).rgb,b=texture(uTex,vUV+p*vec2(0,-2)).rgb,c=texture(uTex,vUV+p*vec2(2,-2)).rgb,d=texture(uTex,vUV+p*vec2(-2,0)).rgb,e=texture(uTex,vUV).rgb,f=texture(uTex,vUV+p*vec2(2,0)).rgb,g=texture(uTex,vUV+p*vec2(-2,2)).rgb,h=texture(uTex,vUV+p*vec2(0,2)).rgb,i=texture(uTex,vUV+p*vec2(2,2)).rgb,j=texture(uTex,vUV+p*vec2(-1,-1)).rgb,k=texture(uTex,vUV+p*vec2(1,-1)).rgb,l=texture(uTex,vUV+p*vec2(-1,1)).rgb,m=texture(uTex,vUV+p*vec2(1,1)).rgb;

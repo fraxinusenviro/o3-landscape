@@ -242,6 +242,11 @@ void main(){
       if(ga>.004){vec3 gc=gm.rgb/max(gm.a,.004);float grain=mix(1.,mix(.68,1.25,groundNoise(p*11.)*.6+groundNoise(p*29.)*.4),near*(1.-smoothstep(.02,.08,length(fwidth(p)))));
         c=mix(c,gc*mix(1.,.72,1.-smoothstep(4.,40.,dist))*mix(.86,1.12,nM)*grain,clamp(ga*1.15,0.,.95));}}
     vec3 rockCol=ph?gtex(p,3.,farT):mix(vec3(.28,.29,.27),vec3(.56,.54,.47),nM)*(.82+.36*nF);
+    if(ph){ // a rock FACE: ground steep enough that a picture laid flat would smear down it takes a photograph of a face,
+      // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape
+      vec3 fn=normalize(vNorm);float face=smoothstep(.3,.6,rock)*smoothstep(.9,.72,fn.y);
+      if(face>.01){vec2 fw=abs(fn.xz)/max(abs(fn.x)+abs(fn.z),1e-4);vec3 fc=gtex(vec2(vWorld.z,vWorld.y),15.,farT)*fw.x+gtex(vec2(vWorld.x,vWorld.y),15.,farT)*fw.y;
+        rockCol=mix(rockCol,fc*mix(.82,1.12,nM),face);}}
     rockCol=mix(rockCol,vec3(.36,.42,.26),smoothstep(.55,.8,nL)*.35);                           // lichen
     c=mix(c,vec3(.31,.26,.19),clamp(rock*.45,0.,1.));c=mix(c,rockCol,smoothstep(.34,.8,rock)*.82);
     float w=0.;
@@ -721,7 +726,7 @@ function buildRibbons(){destroyMesh(waterMesh);destroyMesh(trailMesh);waterMesh=
  * large wood and root wads are placed as instances, and a riparian zone field steers the ground vegetation and the plant
  * communities (bare active channel, sedges and rushes at the water, grasses and ferns on the banks, shrubs above). */
 const CHAN={net:null,mesh:{},field:null,inst:null,summary:null,ms:0};
-const CHAN_STAGE={spring:.6,summer:.24,autumn:.38};
+const CHAN_STAGE={spring:.75,summer:.45,autumn:.55};
 function baseGrid(){return S.design||S.surf||{values:S.heights,w:N,h:N};}
 // The SOURCE surface: the terrain as delivered (and smoothed), before any earthworks. Never written by an edit.
 function sourceGrid(){return S.surf||{values:S.heights,w:N,h:N};}
@@ -790,8 +795,8 @@ void main(){vec3 n=normalize(vNorm);float dist=length(vWorld-uCamera),far=smooth
   vec3 s=stones(vWorld.xz/sc);vec3 fines=mix(vec3(.38,.34,.27),vec3(.52,.47,.36),groundNoise(vWorld.xz*7.));
   vec3 st=stoneColor(s.xy);float cover=smoothstep(.12,.55,grain)*smoothstep(0.,.25,s.z);
   vec3 b=mix(fines,st*(.75+.25*s.z),cover*(1.-far*.5));
-  b=mix(b,mix(vec3(.16,.11,.06),vec3(.27,.18,.09),groundNoise(vWorld.xz*3.1)),org*smoothstep(.35,.7,groundNoise(vWorld.xz*1.3+7.)));
-  b*=mix(1.,.62,wet);vec3 nb=normalize(n+vec3((h22(s.xy).x-.5)*.6*s.z,0.,(h22(s.xy).y-.5)*.6*s.z)*(1.-far));
+  b=mix(b,mix(vec3(.16,.11,.06),vec3(.27,.18,.09),groundNoise(vWorld.xz*3.1)),org*.6*smoothstep(.42,.8,groundNoise(vWorld.xz*1.3+7.)));
+  b*=mix(1.,.76,wet);vec3 nb=normalize(n+vec3((h22(s.xy).x-.5)*.6*s.z,0.,(h22(s.xy).y-.5)*.6*s.z)*(1.-far));
   c=lightIt(b,nb,wet);}
  else if(uChKind==1){
   // BANKS: wet gravel at the toe, exposed mineral soil in bands with roots where the bank is cut, sod at the top, the apron
@@ -812,10 +817,10 @@ void main(){vec3 n=normalize(vNorm);float dist=length(vWorld-uCamera),far=smooth
   float r0=groundNoise(p*1.7+vec2(t*.5,t*.3))*.6+groundNoise(p*4.3-vec2(t*.7,-t*.4))*.4,rx=groundNoise((p+vec2(.08,0.))*1.7+vec2(t*.5,t*.3))*.6+groundNoise((p+vec2(.08,0.))*4.3-vec2(t*.7,-t*.4))*.4,rz=groundNoise((p+vec2(0.,.08))*1.7+vec2(t*.5,t*.3))*.6+groundNoise((p+vec2(0.,.08))*4.3-vec2(t*.7,-t*.4))*.4;
   float chop=mix(.25,1.1,flow)*(1.-.7*far);vec3 wn=normalize(vec3((r0-rx)*chop*6.,1.,(r0-rz)*chop*6.));
   vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float fres=.04+.96*pow(1.-max(dot(V,wn),0.),5.);
-  vec3 body=mix(vec3(.24,.30,.22),vec3(.03,.09,.10),smoothstep(.05,.8,depth));
-  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*(1.2+5.*uHdr);
+  vec3 body=mix(vec3(.20,.31,.27),vec3(.03,.10,.12),smoothstep(.05,.8,depth));
+  c=mix(body*(.5+.5*uSunPower),uSky,clamp(fres,0.,.8));c+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,wn),V),0.),120.)*uSunPower*(1.2+2.5*uHdr*(1.-far));
   float foam=flow*smoothstep(.72,.95,groundNoise(p*5.+vec2(t*1.3,t*.8))*.75+groundNoise(p*1.6)*.4)*smoothstep(.4,.05,depth)*step(.6,flow);
-  c=mix(c,vec3(.9,.93,.92),foam*.55);alpha=clamp(mix(.14,.88,smoothstep(.02,.75,depth))+fres*.45+foam*.6,0.,1.);}
+  c=mix(c,vec3(.9,.93,.92),foam*.55);alpha=clamp(mix(.5,.9,smoothstep(.0,.45,depth))+fres*.45+foam*.6,0.,1.);}
  frag=vec4(addFog(c),alpha);}`;
 const channelProgram=makeProgram(channelV,channelF);
 function drawChannels(proj,view,time){if(!CHAN.net)return;const M=CHAN.mesh;commonUniforms(channelProgram,proj,view,time);const U=n=>gl.getUniformLocation(channelProgram,n);
@@ -900,15 +905,39 @@ const SPECIES={
   cattail:{lod:[110],fade:110,tint:[[.85,.95,.75],[1.10,1.10,.80]],bark:[[.26,.15,.08],[.40,.25,.14]],barkStyle:0,barkLayer:-1,wind:[.05,.01,2.2],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.36,.46,.22]},
 };
 // Birch bark: chalk-white, with dark horizontal lenticels, a few black branch scars and faint peeling bands. Returns [r,g,b,height] in 0..1.
-function birchBark(u,v,pn){const band=pn(u,v,3,7,41),fine=pn(u,v,60,90,42);
-  const row=Math.floor(v*46),hsh=Math.sin(row*91.7)*43758.5453,ph=hsh-Math.floor(hsh),len=.04+.16*((Math.sin(row*37.3)*9871.3)%1+1)%1,cu=((u+ph)%1)*(2+Math.floor(ph*3))%1;
-  const lent=cu<len&&Math.abs((v*46)%1-.5)<.22?1:0,scar=Math.max(0,1-Math.hypot((u-.31)*9,(v-.62)*16))+Math.max(0,1-Math.hypot((u-.78)*10,(v-.18)*18));
-  const dark=clamp(lent*.75+scar*1.2,0,1),base=.86+.1*(band-.5)+.06*(fine-.5);
-  return[lerp(base,.12,dark),lerp(base*.985,.11,dark),lerp(base*.95,.10,dark),clamp(.7+.2*(band-.5)-.5*dark,0,1)];}
+/* Birch bark, drawn (no CC0 photograph of birch bark was found). kind 0 WHITE (paper) birch: chalk-white sheets in thin
+ * horizontal bands, dark lens-shaped lenticels of many lengths, black "eyebrow" scars under old branch stubs, and places where
+ * the outer sheet has peeled back to the salmon-tan bark beneath. kind 1 YELLOW birch: bronze to golden-yellow, lustrous,
+ * shredding in fine horizontal ribbons, with longer lenticels and few scars. Returns [r, g, b, relief]; tiles both ways. */
+function birchBark(u,v,pn,kind){const Y=kind===1,h1=(n,s)=>{const t=Math.sin(n*127.1+s*311.7)*43758.5453;return t-Math.floor(t);},wr=d=>{d=Math.abs(d)%1;return d>.5?1-d:d;},ss=(a,b,x)=>smooth(clamp((x-a)/(b-a),0,1));
+  const vv=v+(pn(u,v,5,9,44)-.5)*.016,band=pn(u,vv,2,26,41),sheet=pn(u,vv,3,90,45),fine=pn(u,v,70,160,42),blotch=pn(u,v,4,5,43);
+  // lenticels: three sizes of dark horizontal lens, a few to a row
+  let dark=0;
+  for(const [rows,seed,thick,lmin,lmax,per,str] of Y?[[40,1,.26,.06,.3,2,.6],[84,2,.3,.02,.1,3,.5],[150,3,.34,.01,.04,3,.3]]:[[34,1,.3,.05,.22,2,.95],[70,2,.32,.02,.09,3,.85],[130,3,.36,.008,.03,3,.55]]){
+    const y=vv*rows,row=((Math.floor(y)%rows)+rows)%rows,dv=Math.abs(y-Math.floor(y)-.5);
+    for(let k=0;k<per;k++){if(h1(row,seed*10+k)>.62)continue;const len=lmin+(lmax-lmin)*Math.pow(h1(row,seed*20+k),2),du=wr(u-h1(row,seed*30+k))/(len*.5);if(du>=1)continue;
+      const tk=thick*(1-du*du)*(.6+.4*h1(row,seed*40+k));dark=Math.max(dark,str*(1-ss(tk*.55,tk,dv)));}}
+  // branch scars: a knot with drooping "eyebrows" either side
+  let scar=0;const SC=Y?[[.22,.37,.7],[.71,.83,.6]]:[[.31,.62,1],[.78,.18,.85],[.06,.9,.7],[.55,.4,.6]];
+  for(const [cu,cv,sz] of SC){const dx=wr(u-cu)/(.085*sz),dy=((v-cv+1.5)%1-.5)/(.034*sz);if(dx>1.2)continue;
+    const brow=1-ss(.12,.3+.5*(1-dx),Math.abs(dy-dx*1.5)),knot=1-ss(.5,1,Math.hypot(dx*2.6,dy*.8-.2));scar=Math.max(scar,Math.max(brow*(1-ss(.6,1.1,dx)),knot));}
+  // peeling: where the outer sheet has come away, the bark beneath; a curled, shadowed lip along the lower edge
+  const pv=pn(u,vv,Y?4:3,Y?22:12,47)+.14*(pn(u,v,14,60,49)-.5),p0=Y?.66:.74,peel=ss(p0,p0+.035,pv),lip=ss(p0-.05,p0,pv)*(1-peel);
+  const shred=Y?ss(.62,.8,pn(u,vv,7,150,48)):ss(.72,.86,pn(u,vv,5,120,48))*.5;
+  let r,g,b;
+  if(Y){const t=.5+.5*band;r=lerp(.64,.84,t);g=lerp(.50,.70,t);b=lerp(.24,.40,t);const sil=ss(.5,.8,blotch)*.45;r=lerp(r,.74,sil);g=lerp(g,.70,sil);b=lerp(b,.58,sil);
+    const k=1+.22*(sheet-.5)+.1*(fine-.5)+.3*shred;r*=k;g*=k;b*=k*(1-.15*shred);
+    r=lerp(r,.52,peel*.8);g=lerp(g,.37,peel*.8);b=lerp(b,.18,peel*.8);const d=clamp(dark+scar*1.1,0,1);r=lerp(r,.20,d);g=lerp(g,.13,d);b=lerp(b,.07,d);}
+  else{const base=.9+.07*(band-.5)+.05*(fine-.5);r=base;g=base*.985;b=base*.955;const pink=ss(.55,.85,sheet)*.5;r=lerp(r,.93,pink);g=lerp(g,.84,pink);b=lerp(b,.78,pink);
+    const gr=ss(.58,.82,blotch)*.4;r=lerp(r,.70,gr);g=lerp(g,.71,gr);b=lerp(b,.68,gr);const k=1+.1*shred;r*=k;g*=k;b*=k;
+    r=lerp(r,.86,peel*.85);g=lerp(g,.70,peel*.85);b=lerp(b,.56,peel*.85);const d=clamp(dark+scar*1.25,0,1);r=lerp(r,.10,d);g=lerp(g,.09,d);b=lerp(b,.085,d);}
+  const sh=1-.3*lip;r*=sh;g*=sh;b*=sh;
+  const hgt=clamp(.66+.12*(band-.5)+.1*(sheet-.5)+.12*shred-.22*peel+.2*lip-.45*clamp(dark,0,1)-.3*scar,0,1);
+  return[clamp(r,0,1),clamp(g,0,1),clamp(b,0,1),hgt];}
 /* Bark textures, generated once: three tiling 256² layers (rgb colour, alpha = relief height) in a texture array,
  * wrapped round each stem the way ez-tree maps its bark maps. 0 red spruce: reddish-brown scaly plates.
  * 1 sugar maple: grey, long interlacing vertical furrows. 2 deadwood: silver-grey, fine grain and drying checks. */
-let barkTexture=(()=>{const W=256,L=6,px=new Uint8Array(W*W*4*L);
+let barkTexture=(()=>{const W=256,L=7,px=new Uint8Array(W*W*4*L);
   const h2=(i,j,s)=>{const t=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return t-Math.floor(t);};
   // Periodic value noise: period (px,py) cells across the tile, so the texture repeats without a seam.
   const pn=(u,v,fx,fy,s)=>{const x=u*fx,y=v*fy,i=Math.floor(x),j=Math.floor(y),a=smooth(x-i),b=smooth(y-j),g=(ii,jj)=>h2(((ii%fx)+fx)%fx,((jj%fy)+fy)%fy,s);
@@ -922,7 +951,7 @@ let barkTexture=(()=>{const W=256,L=6,px=new Uint8Array(W*W*4*L);
       const tone=.55+.45*plate;r=lerp(.16,.50*tone,h);g=lerp(.10,.33*tone,h);b=lerp(.08,.24*tone,h);const li=smooth(clamp((pn(u,v,5,5,9)-.62)/.2,0,1))*h*.5;r=lerp(r,.47,li);g=lerp(g,.50,li);b=lerp(b,.42,li);}
     else if(l===1){const warp=(pn(u,v,4,3,11)-.5)*.09,ridge=1-Math.abs(2*pn(u+warp,v,14,2,12)-1),ridge2=1-Math.abs(2*pn(u+warp*.6,v,26,4,13)-1),fine=pn(u,v,64,24,14);
       h=clamp(Math.pow(ridge,1.6)*.62+ridge2*.22+fine*.16,0,1);const t=.75+.25*pn(u,v,6,4,15);r=lerp(.12,.52*t,h);g=lerp(.11,.50*t,h);b=lerp(.10,.45*t,h);}
-    else if(l===3){const bb=birchBark(u,v,pn);h=bb[3];r=bb[0];g=bb[1];b=bb[2];}
+    else if(l===3||l===6){const bb=birchBark(u,v,pn,l===6?1:0);h=bb[3];r=bb[0];g=bb[1];b=bb[2];}
     else if(l===4){const n1=pn(u,v,9,5,31),n2=pn(u,v,40,30,32),bl=1-smooth(clamp(Math.abs(2*pn(u,v,5,9,33)-1)*6,0,1));h=clamp(.6+.25*(n2-.5)-.3*bl,0,1);const t=.75+.25*n1;r=.50*t*(.7+.3*h);g=.50*t*(.7+.3*h);b=.47*t*(.7+.3*h);}
     else if(l===5){const a=pn(u,v,6,6,51),c2=pn(u,v,22,22,52),sp=pn(u,v,70,70,53);h=clamp(.5+.5*(a-.5)+.3*(c2-.5),0,1);const t=.45+.35*a+.12*sp;r=t;g=t*.98;b=t*.93;}
     else{const grain=pn(u,v,90,3,21),wave=pn(u,v,10,2,22),crack=1-smooth(clamp(Math.abs(2*pn(u+(wave-.5)*.05,v,18,1,23)-1)*9,0,1));
@@ -939,7 +968,7 @@ const TEX={barkPhoto:false,ground:null};
 // A layer's pixels: RGB the photograph, A its relief. With a scanned height map (him) the relief is the scan's; without one it is
 // read off the photograph's brightness.
 function layerPixels(ctx,im,size,him){let hd=null;if(him){ctx.clearRect(0,0,size,size);ctx.drawImage(him,0,0,size,size);hd=ctx.getImageData(0,0,size,size).data;}if(typeof im==='function'){const id=ctx.createImageData(size,size);im(id.data,size);ctx.putImageData(id,0,0);}else{ctx.clearRect(0,0,size,size);ctx.drawImage(im,0,0,size,size);}
-  const d=ctx.getImageData(0,0,size,size).data,out=new Uint8Array(d.length),hgt=i=>hd?hd[i]:.3*d[i]+.59*d[i+1]+.11*d[i+2];let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const y=hgt(i);if(y<lo)lo=y;if(y>hi)hi=y;}
+  const d=ctx.getImageData(0,0,size,size).data,out=new Uint8Array(d.length),hgt=i=>hd?hd[i]:im.relief?d[i+3]:.3*d[i]+.59*d[i+1]+.11*d[i+2];let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const y=hgt(i);if(y<lo)lo=y;if(y>hi)hi=y;}
   for(let i=0;i<d.length;i+=4){out[i]=d[i];out[i+1]=d[i+1];out[i+2]=d[i+2];out[i+3]=(hgt(i)-lo)/Math.max(1,hi-lo)*255;}return out;}
 /* The ground layers, viewable and replaceable from Terrain ▸ Ground textures. A replacement is drawn into the same 512² layer
  * (so the shader is unchanged) and kept in this browser; Reset goes back to the shipped photograph. */
@@ -952,7 +981,8 @@ const GROUND_LAYERS=[{key:'litter',file:'ground_litter',label:'Forest litter',us
   {key:'heath',file:'ground_heath',label:'Heath',use:'blueberry barrens (tinted red-brown)'},{key:'urban',file:'ground_urban',label:'Urban hardstanding',use:'urban land, quarries, transport (with lawn patches)'},
   // Painted shore, lichen and disturbance biomes (paint.js):
   {key:'sand',file:'ground_sand',label:'Beach sand',use:'sand beaches, dunes; the bed of painted water'},{key:'cobble',file:'ground_cobble',label:'Cobble and pebbles',use:'cobble beaches, rock outcrops'},
-  {key:'burnt',file:'ground_burnt',label:'Burnt ground',use:'burnt forest: char and ash'},{key:'lichen',file:'ground_lichen',label:'Reindeer lichen (Cladonia)',use:'lichen barrens and outcrops'}];
+  {key:'burnt',file:'ground_burnt',label:'Burnt ground',use:'burnt forest: char and ash'},{key:'lichen',file:'ground_lichen',label:'Reindeer lichen (Cladonia)',use:'lichen barrens and outcrops'},
+  {key:'rockface',file:'ground_rockface',label:'Rock face',use:'steep rock faces and cut banks, laid on the face from the side'}];
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('image '+src));im.src=src;});}
 function groundLayerSrc(l){try{return localStorage.getItem('ozone.groundtex.'+GROUND_LAYERS[l].key)||null;}catch(e){return null;}}
 async function setGroundLayer(l,src,keep){if(!TEX.ground)return;const im=await loadImage(src||('textures/'+GROUND_LAYERS[l].file+'.jpg')),size=512,cv=document.createElement('canvas');cv.width=cv.height=size;
@@ -972,15 +1002,15 @@ function loadTextureArray(names,size,heights){return Promise.all(names.map(n=>ty
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,size,size,imgs.length,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return t;});}
-const paintBirch=(d,size)=>{const fx=(u,v,a,b,s)=>{const x=u*a,y=v*b,i=Math.floor(x),j=Math.floor(y),p=smooth(x-i),q=smooth(y-j),g=(ii,jj)=>{const t=Math.sin((((ii%a)+a)%a)*127.1+(((jj%b)+b)%b)*311.7+s*74.7)*43758.5453;return t-Math.floor(t);};return lerp(lerp(g(i,j),g(i+1,j),p),lerp(g(i,j+1),g(i+1,j+1),p),q);};
-  for(let j=0;j<size;j++)for(let i=0;i<size;i++){const c=birchBark(i/size,j/size,fx),o=(j*size+i)*4;d[o]=c[0]*255;d[o+1]=c[1]*255;d[o+2]=c[2]*255;d[o+3]=255;}};
+const birchPainter=kind=>{const f=(d,size)=>{const fx=(u,v,a,b,s)=>{const x=u*a,y=v*b,i=Math.floor(x),j=Math.floor(y),p=smooth(x-i),q=smooth(y-j),g=(ii,jj)=>{const t=Math.sin((((ii%a)+a)%a)*127.1+(((jj%b)+b)%b)*311.7+s*74.7)*43758.5453;return t-Math.floor(t);};return lerp(lerp(g(i,j),g(i+1,j),p),lerp(g(i,j+1),g(i+1,j+1),p),q);};
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){const c=birchBark(i/size,j/size,fx,kind),o=(j*size+i)*4;d[o]=c[0]*255;d[o+1]=c[1]*255;d[o+2]=c[2]*255;d[o+3]=c[3]*255;}};f.relief=true;return f;},paintBirch=birchPainter(0),paintYBirch=birchPainter(1);
 function loadPhotoTextures(){
   // The barks' scanned normal maps, layer for layer with the bark photographs; a layer with none (birch, rock) is flat.
-  Promise.all(['bark_spruce','bark_maple','bark_dead',null,'bark_smooth',null].map(n=>n?loadImage('textures/'+n+'_n.jpg').catch(()=>null):null)).then(imgs=>{if(!imgs.some(Boolean))return;const size=512,cv=document.createElement('canvas');cv.width=cv.height=size;
+  Promise.all(['bark_spruce','bark_maple','bark_dead',null,'bark_smooth',null,null].map(n=>n?loadImage('textures/'+n+'_n.jpg').catch(()=>null):null)).then(imgs=>{if(!imgs.some(Boolean))return;const size=512,cv=document.createElement('canvas');cv.width=cv.height=size;
     const ctx=cv.getContext('2d',{willReadFrequently:true}),px=new Uint8Array(size*size*4*imgs.length);imgs.forEach((im,l)=>{if(im){ctx.drawImage(im,0,0,size,size);px.set(ctx.getImageData(0,0,size,size).data,l*size*size*4);}else for(let o=l*size*size*4,e=o+size*size*4;o<e;o+=4){px[o]=px[o+1]=128;px[o+2]=px[o+3]=255;}});
     const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,size,size,imgs.length,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);TEX.barkN=t;});
-  loadTextureArray(['bark_spruce','bark_maple','bark_dead',paintBirch,'bark_smooth','ground_rock'],512,['bark_spruce','bark_maple','bark_dead','bark_smooth']).then(t=>{gl.deleteTexture(barkTexture);barkTexture=t;TEX.barkPhoto=true;}).catch(e=>console.warn('[textures] bark photos unavailable, using generated bark',e));
+  loadTextureArray(['bark_spruce','bark_maple','bark_dead',paintBirch,'bark_smooth','ground_rock',paintYBirch],512,['bark_spruce','bark_maple','bark_dead','bark_smooth']).then(t=>{gl.deleteTexture(barkTexture);barkTexture=t;TEX.barkPhoto=true;}).catch(e=>console.warn('[textures] bark photos unavailable, using generated bark',e));
   loadTextureArray(GROUND_LAYERS.map(L=>L.file),512).then(t=>{TEX.ground=t;GROUND_LAYERS.forEach((L,l)=>{const c=groundLayerSrc(l);if(c)setGroundLayer(l,c,false).catch(()=>{});});fillGroundTexList();}).catch(e=>console.warn('[textures] ground photos unavailable, using procedural ground',e));}
 const useA2C=gl.getParameter(gl.SAMPLES)>0;
 const atlasTexture=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);

@@ -277,7 +277,7 @@
     for (let i = 0; i < n; i++) {
       const q = st[i], base = [0.18, 0.5, 0.8, 0.95][q.regime];
       q.grain = clamp(base + 0.18 * (q.unit === UNIT.riffle ? 1 : 0) - 0.28 * smoothstep(0.6, 0.9, q.p) + 0.1 * noise1(seed + 7, q.s / 6) + 0.25 * o.substrate + (r.grainShift || 0), 0, 1);
-      q.org = clamp((q.regime === 0 ? 0.55 : 0.1) + 0.35 * smoothstep(0.6, 0.95, q.p) + 0.1 * noise1(seed + 9, q.s / 9), 0, 1);
+      q.org = clamp((q.regime === 0 ? 0.4 : 0.08) + 0.3 * smoothstep(0.6, 0.95, q.p) + 0.1 * noise1(seed + 9, q.s / 9), 0, 1);
     }
     setWater(r, o);
   }

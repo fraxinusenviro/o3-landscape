@@ -79,3 +79,18 @@ test('kept as run-length text, types by name: it round-trips and refuses damage'
   assert.equal(G.decode(Object.assign({}, o, { types: ['lawn', 'reed'] , rle: (1 * 101 + 50).toString(36) + '.' + (512 * 512).toString(36) })), null, 'an unknown type');
   assert.equal(G.decode(null), null); assert.equal(G.decode({ v: 2 }), null);
 });
+
+test('the land carries grass: a biome wins over its class, wet ground turns to sedge, water has none', () => {
+  const K = G.KEYS;
+  assert.deepEqual(G.standGrass({ biome: 'meadow', cls: 'meadow' }, 0), { type: K.indexOf('meadow'), density: 0.9 });
+  assert.equal(G.standGrass({ cls: 'agri' }, 0).type, K.indexOf('meadow'));
+  assert.equal(G.standGrass({ cls: 'forest' }, 1).type, K.indexOf('sedge'));
+  assert.equal(G.standGrass({ biome: 'openwater', cls: 'water' }, 0), null);
+  assert.equal(G.standGrass(null, 0), null); assert.equal(G.standGrass(null, 1).type, K.indexOf('sedge'));
+  for (const t of [G.BIOME_GRASS, G.CLASS_GRASS]) for (const k in t) if (t[k]) { assert.ok(K.includes(t[k][0]), k); assert.ok(t[k][1] > 0 && t[k][1] <= 1, k); }
+});
+test('what is drawn is the denser of the painted grass and the land\'s own', () => {
+  const p = G.makeGrid(4), a = G.makeGrid(4); p.d[0] = 80; p.t[0] = 1; a.d[0] = 30; a.t[0] = 3; a.d[1] = 40; a.t[1] = 2; p.d[2] = 10; p.t[2] = 1; a.d[2] = 50; a.t[2] = 4;
+  const o = G.compose(p, a); assert.deepEqual([o.d[0], o.t[0], o.d[1], o.t[1], o.d[2], o.t[2], o.d[3]], [80, 1, 40, 2, 50, 4, 0]);
+  const q = G.compose(p, null, o); assert.equal(q, o); assert.deepEqual([q.d[0], q.d[1], q.d[2]], [80, 0, 10]);
+});

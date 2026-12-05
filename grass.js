@@ -157,17 +157,42 @@
     }
     return k === L ? g : null;
   }
-  return { N, TYPES, KEYS, SHAPES, makeGrid, cellOf, centre, reach, weight, beginStroke, stamp, endStroke, swap, region, flood, fill, count, stats, blockMax, encode, decode };
+  /* GRASS THAT COMES WITH THE LAND. A biome (paint.js) or a mapped land class (gis.js) carries a grass of its own — a type and
+   * a density, 0..1 — so a painted meadow, a marsh or the floor of a pine stand has standing blades without the grass brush.
+   * Under closed canopy it is thin tufts; in the open it is close to a full cover. A biome's entry wins over its class's. */
+  const BIOME_GRASS = {
+    sprucefir: ['hair', 0.15], mixedwood: ['hair', 0.22], hardwood: ['hair', 0.22], hemlock: ['hair', 0.08], pine: ['hair', 0.35], redpine: ['hair', 0.3], jackpine: ['hair', 0.4], birch: ['meadow', 0.35],
+    swamp: ['sedge', 0.45], bog: ['sedge', 0.5], marsh: ['sedge', 0.85], thicket: ['sedge', 0.5], regen: ['meadow', 0.5], meadow: ['meadow', 0.9], pasture: ['lawn', 0.95], barren: ['hair', 0.5], bare: ['hair', 0.08],
+    openwater: null, shallows: ['sedge', 0.6], saltmarsh: ['sedge', 0.9], mudflat: null, sandbeach: ['dune', 0.3], gravelbeach: ['dune', 0.12], cobblebeach: null, lichen: ['hair', 0.2], outcrop: ['hair', 0.12],
+    wildflower: ['meadow', 0.75], burnt: ['hair', 0.3] };
+  const CLASS_GRASS = { forest: ['hair', 0.18], harvest: ['meadow', 0.4], brush: ['meadow', 0.45], dead: ['hair', 0.35], treated: ['hair', 0.3], meadow: ['sedge', 0.7], barren: ['hair', 0.45], bog: ['sedge', 0.5],
+    oldfield: ['meadow', 0.8], agri: ['meadow', 0.85], water: null, coastal: ['dune', 0.25], urban: ['lawn', 0.35], utility: ['meadow', 0.7] };
+  /** The grass a stand of the land model carries: { type (index into TYPES), density 0..1 }, or null. `wet` (mapped wet ground) turns it to sedge. */
+  function standGrass(stand, wet) {
+    let e = null;
+    if (stand) { e = stand.biome && Object.prototype.hasOwnProperty.call(BIOME_GRASS, stand.biome) ? BIOME_GRASS[stand.biome] : Object.prototype.hasOwnProperty.call(CLASS_GRASS, stand.cls) ? CLASS_GRASS[stand.cls] : null; if (!e) return null; }
+    else if (wet > 0.5) e = ['sedge', 0.5]; else return null;
+    let [key, d] = e; if (wet > 0.5 && (key === 'hair' || key === 'meadow')) { key = 'sedge'; d = Math.max(d, 0.4); }
+    return { type: KEYS.indexOf(key), density: d };
+  }
+  /** What is drawn: the painted grass over the land's own (`auto`, a grid or null), into `out`. Painted grass wins a cell it is denser in. */
+  function compose(painted, auto, out) {
+    const L = painted.n * painted.n; out = out && out.n === painted.n ? out : makeGrid(painted.n);
+    if (!auto) { out.d.set(painted.d); out.t.set(painted.t); return out; }
+    for (let k = 0; k < L; k++) { const p = painted.d[k], a = auto.d[k]; if (p >= a) { out.d[k] = p; out.t[k] = p ? painted.t[k] : 0; } else { out.d[k] = a; out.t[k] = auto.t[k]; } }
+    return out;
+  }
+  return { N, TYPES, KEYS, SHAPES, BIOME_GRASS, CLASS_GRASS, standGrass, compose, makeGrid, cellOf, centre, reach, weight, beginStroke, stamp, endStroke, swap, region, flood, fill, count, stats, blockMax, encode, decode };
 });
 
 /* ==================================================================== in the explorer */
 if (typeof window !== 'undefined' && typeof gl !== 'undefined' && window.HRDEMGrass) (function () {
   const G = HRDEMGrass, NN = G.N;
-  const GRASS = { grid: G.makeGrid(), type: 'meadow', density: 0.9, natural: true, show: true, amount: 1, height: 1, quality: 'medium', undo: [], redo: [], stroke: null, key: '', cells: 0, rev: 0,
+  const GRASS = { grid: G.makeGrid(), type: 'meadow', density: 0.9, natural: true, show: true, auto: true, amount: 1, height: 1, quality: 'medium', undo: [], redo: [], stroke: null, autoRefs: [], autoGrid: undefined, autoDue: null, draw: null, drawRev: -1, drawCells: 0, key: '', cells: 0, rev: 0,
     blocks: null, dirty: null, maskRefs: [], mask: null, hRef: null, hRows: null, wRef: null, drawn: { tiles: 0, clumps: 0, ms: 0 } };
-  try { const o = JSON.parse(localStorage.getItem('ozone.grass.settings') || '{}'); for (const k of ['type', 'density', 'natural', 'show', 'amount', 'height', 'quality']) if (o[k] != null) GRASS[k] = o[k]; } catch (e) { /* first visit */ }
+  try { const o = JSON.parse(localStorage.getItem('ozone.grass.settings') || '{}'); for (const k of ['type', 'density', 'natural', 'show', 'auto', 'amount', 'height', 'quality']) if (o[k] != null) GRASS[k] = o[k]; } catch (e) { /* first visit */ }
   if (GRASS.type !== 'erase' && !G.KEYS.includes(GRASS.type)) GRASS.type = 'meadow'; if (!['low', 'medium', 'high'].includes(GRASS.quality)) GRASS.quality = 'medium';
-  const keepSettings = () => { try { localStorage.setItem('ozone.grass.settings', JSON.stringify({ type: GRASS.type, density: GRASS.density, natural: GRASS.natural, show: GRASS.show, amount: GRASS.amount, height: GRASS.height, quality: GRASS.quality })); } catch (e) { /* private window */ } };
+  const keepSettings = () => { try { localStorage.setItem('ozone.grass.settings', JSON.stringify({ type: GRASS.type, density: GRASS.density, natural: GRASS.natural, show: GRASS.show, auto: GRASS.auto, amount: GRASS.amount, height: GRASS.height, quality: GRASS.quality })); } catch (e) { /* private window */ } };
   const ext = () => ({ width: S.width, depth: S.depth });
   const typeIndex = () => Math.max(0, G.KEYS.indexOf(GRASS.type));
   const erasing = () => GRASS.type === 'erase' || (typeof PAINT !== 'undefined' && !!PAINT.erasing);
@@ -252,13 +277,34 @@ if (typeof window !== 'undefined' && typeof gl !== 'undefined' && window.HRDEMGr
     return m;
   }
   function rgbaBox(i0, j0, i1, j1) {
-    const w = i1 - i0 + 1, h = j1 - j0 + 1, out = new Uint8Array(w * h * 4), g = GRASS.grid, M = GRASS.mask, tints = G.TYPES.map((t) => t.tint);
+    const w = i1 - i0 + 1, h = j1 - j0 + 1, out = new Uint8Array(w * h * 4), g = GRASS.draw || GRASS.grid, M = GRASS.mask, tints = G.TYPES.map((t) => t.tint);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j0 + j) * NN + i0 + i, d = M && M[k] ? 0 : g.d[k] / 100, c = tints[g.t[k]] || tints[0], o = (j * w + i) * 4;
       out[o] = Math.round(c[0] * d * 255); out[o + 1] = Math.round(c[1] * d * 255); out[o + 2] = Math.round(c[2] * d * 255); out[o + 3] = Math.round(d * 255); }
     return out;
   }
-  function typeBox(i0, j0, i1, j1) { const w = i1 - i0 + 1, h = j1 - j0 + 1, out = new Uint8Array(w * h); for (let j = 0; j < h; j++) out.set(GRASS.grid.t.subarray((j0 + j) * NN + i0, (j0 + j) * NN + i1 + 1), j * w); return out; }
+  function typeBox(i0, j0, i1, j1) { const w = i1 - i0 + 1, h = j1 - j0 + 1, out = new Uint8Array(w * h); for (let j = 0; j < h; j++) out.set((GRASS.draw || GRASS.grid).t.subarray((j0 + j) * NN + i0, (j0 + j) * NN + i1 + 1), j * w); return out; }
+  // The land's own grass (the core's standGrass), cell by cell: patchy, thinner on steep ground, none on roads and buildings.
+  function computeAuto() {
+    const land = typeof LAYERS !== 'undefined' && LAYERS.useVeg ? LAYERS.land : null; if (!GRASS.auto || !land || !land.at) return null;
+    const a = G.makeGrid(NN), nz = typeof fbm === 'function' ? fbm : () => 0, steep = typeof normalAt === 'function'; let n = 0;
+    for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
+      const x = ((i + 0.5) / NN - 0.5) * S.width, z = ((j + 0.5) / NN - 0.5) * S.depth, L = land.at(x, z); if (!L || L.road > 0.3 || L.hard > 0.3 || L.built > 0.3) continue;
+      const g = G.standGrass(L.stand, L.wet); if (!g || g.type < 0) continue;
+      let d = g.density * clamp(0.75 + 0.9 * nz(x * 0.045 + 4.7, z * 0.045 - 1.3) + 0.35 * nz(x * 0.21 - 8.2, z * 0.21 + 3.4), 0.25, 1.25);
+      if (steep && d > 0.02) d *= clamp((normalAt(x, z)[1] - 0.72) / 0.16, 0, 1);
+      const v = Math.round(clamp(d, 0, 1) * 100); if (v < 4) continue; a.d[j * NN + i] = v; a.t[j * NN + i] = g.type; n++;
+    }
+    return n ? a : null;
+  }
+  function syncAuto() {
+    const land = typeof LAYERS !== 'undefined' && LAYERS.useVeg ? LAYERS.land : null, sig = [land, GRASS.auto, GRASS.key];
+    if (sig.some((r, i) => r !== GRASS.autoRefs[i])) { GRASS.autoRefs = sig; GRASS.autoDue = performance.now() + (GRASS.autoGrid === undefined ? 0 : 350); } // the land is recomposed many times a second under the brush: wait for it to rest
+    const due = GRASS.autoDue != null && performance.now() >= GRASS.autoDue;
+    if (due) { GRASS.autoDue = null; GRASS.autoGrid = computeAuto(); }
+    if (due || GRASS.drawRev !== GRASS.rev || !GRASS.draw) { GRASS.drawRev = GRASS.rev; GRASS.draw = G.compose(GRASS.grid, GRASS.autoGrid || null, GRASS.draw); GRASS.drawCells = GRASS.autoGrid ? G.count(GRASS.draw) : GRASS.cells; if (due) { GRASS.dirty = 'all'; GRASS.blocks = null; } }
+  }
   function syncGrass() {
+    syncAuto();
     // what keeps grass out changed: water levels, channels, the hydrology, the terrain
     const refs = [typeof WATER !== 'undefined' ? WATER.level : null, typeof WATER !== 'undefined' ? WATER.mask : null, typeof CHAN !== 'undefined' ? CHAN.field : null, S.hydro, GRASS.key];
     if (refs.some((r, i) => r !== GRASS.maskRefs[i])) { GRASS.maskRefs = refs; GRASS.mask = computeMask(); GRASS.dirty = 'all'; }
@@ -400,7 +446,7 @@ void main(){
     gl.useProgram(terrainProgram); gl.uniform1i(gl.getUniformLocation(terrainProgram, 'uGrassMap'), 18);
     return true;
   }
-  const visible = () => GRASS.show && GRASS.cells > 0 && GRASS.amount > 0;
+  const visible = () => { syncAuto(); return GRASS.show && (GRASS.drawCells || GRASS.cells) > 0 && GRASS.amount > 0; };
   const season = () => { const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 0.55 : s === 'spring' ? -0.2 : 0; };
   // The ground under the grass takes its colour (app.js terrain shader).
   window.grassUniforms = function (program) {
@@ -411,7 +457,7 @@ void main(){
   window.drawGrass = function (proj, view, time) {
     if (prog === null) init(); if (!prog || SHADOW.pass) return; if (GRASS.key !== terrainKey()) load();
     if (!visible() || !syncHeights()) { GRASS.drawn = { tiles: 0, clumps: 0, verts: 0, ms: 0 }; return; } syncGrass();
-    const t0 = performance.now(), Q = QUALITY[GRASS.quality] || QUALITY.medium, cam = S.camera, vp = mul4(proj, view), g = GRASS.grid;
+    const t0 = performance.now(), Q = QUALITY[GRASS.quality] || QUALITY.medium, cam = S.camera, vp = mul4(proj, view), g = GRASS.draw || GRASS.grid;
     if (!GRASS.blocks) GRASS.blocks = G.blockMax(g, 8, GRASS.blocks);
     commonUniforms(prog, proj, view, time);
     gl.activeTexture(gl.TEXTURE18); gl.bindTexture(gl.TEXTURE_2D, T.a); gl.activeTexture(gl.TEXTURE19); gl.bindTexture(gl.TEXTURE_2D, T.t);
@@ -463,7 +509,7 @@ void main(){
   const bar = document.createElement('div'); bar.className = 'bb-bar'; bar.id = 'grassBar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Grass'); bar.hidden = true;
   bar.innerHTML = `<div class="bb-f bb-biome"><span>GRASS</span><div class="bb-pick"><i id="gpSwatch"></i><select id="gpType" aria-label="Grass to paint">${G.TYPES.map((t) => `<option value="${t.key}">${t.label}</option>`).join('')}<option value="erase">Eraser (remove grass)</option></select></div></div>
     <label class="bb-f" title="The grass cover the brush lays down: 100% is a closed sward; a soft brush eases it toward its edge"><span>DENSITY</span><input id="gpDensity" class="range" type="range" min="5" max="100" step="5" /><output id="gpDensityValue"></output></label>
-    <div class="bb-f bb-checks"><label title="Roughens the brush outline"><input id="gpNatural" type="checkbox" /> Natural edges</label><label title="Show or hide the painted grass (it is kept either way)"><input id="gpShow" type="checkbox" /> Show grass</label></div>
+    <div class="bb-f bb-checks"><label title="Roughens the brush outline"><input id="gpNatural" type="checkbox" /> Natural edges</label><label title="Show or hide the grass (painted grass is kept either way)"><input id="gpShow" type="checkbox" /> Show grass</label><label title="Biomes and mapped land classes carry a grass of their own: meadow grass in fields, sedge in marshes and swamps, hair-grass tufts under pine and on barrens"><input id="gpAuto" type="checkbox" /> Grass with biomes</label></div>
     <label class="bb-f" title="All painted grass: how much of it is drawn (0–150%)"><span>AMOUNT</span><input id="gpAmount" class="range" type="range" min="0" max="150" step="5" /><output id="gpAmountValue"></output></label>
     <label class="bb-f" title="All painted grass: its height (40–200%)"><span>HEIGHT</span><input id="gpHeight" class="range" type="range" min="40" max="200" step="5" /><output id="gpHeightValue"></output></label>
     <label class="bb-f" title="How far and how finely the blades are drawn: lower is faster"><span>DETAIL</span><select id="gpQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
@@ -492,13 +538,14 @@ void main(){
   $g('gpDensity').addEventListener('input', (e) => setDensity(+e.target.value / 100));
   $g('gpNatural').addEventListener('change', (e) => { GRASS.natural = e.target.checked; keepSettings(); });
   $g('gpShow').addEventListener('change', (e) => setShow(e.target.checked));
+  $g('gpAuto').addEventListener('change', (e) => { GRASS.auto = e.target.checked; keepSettings(); });
   $g('gpAmount').addEventListener('input', (e) => setAmount(+e.target.value / 100));
   $g('gpHeight').addEventListener('input', (e) => setHeight(+e.target.value / 100));
   $g('gpQuality').addEventListener('change', (e) => { setQuality(e.target.value); e.target.blur(); });
   $g('gpUndo').addEventListener('click', undo); $g('gpRedo').addEventListener('click', redo);
   $g('gpFill').addEventListener('click', () => { if (GRASS.type === 'erase') clearAll(); else fillAll(); });
   $g('gpClear').addEventListener('click', () => { if (GRASS.cells && confirm('Remove all the painted grass on this terrain?')) clearAll(); });
-  setType(GRASS.type); setDensity(GRASS.density); $g('gpNatural').checked = GRASS.natural; $g('gpShow').checked = GRASS.show; setAmount(GRASS.amount); setHeight(GRASS.height); setQuality(GRASS.quality);
+  setType(GRASS.type); setDensity(GRASS.density); $g('gpNatural').checked = GRASS.natural; $g('gpShow').checked = GRASS.show; $g('gpAuto').checked = GRASS.auto; setAmount(GRASS.amount); setHeight(GRASS.height); setQuality(GRASS.quality);
   // The bar is out while the grass tool is in hand (paint.js says when the brush changes).
   const syncHidden = () => { bar.hidden = !(typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'grass'); if (!bar.hidden) syncBar(); };
   window.addEventListener('ozone-brush', syncHidden); syncHidden();

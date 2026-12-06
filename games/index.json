@@ -28,6 +28,19 @@
         "Roads"
       ],
       "logo": "games/acornalley/logo.webp"
+    },
+    {
+      "id": "zombieridge",
+      "name": "Zombie Ridge",
+      "dir": "games/zombieridge/",
+      "page": "zombieridge/",
+      "levels": "games/zombieridge/levels/index.json",
+      "blurb": "First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.",
+      "tags": [
+        "Shooter",
+        "First person",
+        "Waves"
+      ]
     }
   ]
 }

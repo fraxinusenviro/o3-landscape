@@ -1,0 +1,295 @@
+/* OZONE Terrain & Vegetation Engine — ZOMBIE RIDGE: a first-person stand against the dead, on a real landscape.
+ *
+ * THE GAME   You are on foot, in first person, at dusk. The dead come over the ground toward you in waves, each wave larger
+ *            and with more of the fast and the big ones. Shoot them before they reach you. A head shot does three times the
+ *            damage. Twelve rounds to a magazine; reloading takes a moment. Between waves you get a breath and some health
+ *            back. The game ends when your health is gone.
+ * CONTROLS   WASD to walk, the mouse to look (click the view to take the pointer), click to fire, R to reload, F for the
+ *            torch. On a touch screen: the pad walks, a drag looks, and FIRE and RELOAD are buttons.
+ *
+ * The rules — who is in a wave, where they rise, how they walk, what a shot hits, damage and points — are pure and tested
+ * (test/zombie.test.js). The rest needs the explorer. */
+(function (root, factory) {
+  const m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.OzoneZombies = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  /** The kinds of dead: health (hits), speed (m/s), radius and height (m), damage (health a second at arm's reach), points. */
+  const KINDS = {
+    walker: { hp: 3, speed: 2.1, r: 0.42, h: 1.85, dps: 12, points: 50 },
+    runner: { hp: 2, speed: 5.0, r: 0.38, h: 1.75, dps: 10, points: 80 },
+    brute: { hp: 9, speed: 1.7, r: 0.68, h: 2.5, dps: 24, points: 200 },
+  };
+  const WEAPON = { mag: 12, reload: 1.4, every: 0.16, damage: 1, head: 3, range: 220 };
+  const REACH = 1.5, HEAD_FROM = 0.78;
+
+  /** Who rises in wave n (1, 2, …): a list of kinds. More each wave; runners from wave 2, a brute from wave 3. */
+  function waveOf(n) {
+    const total = Math.min(60, 5 + n * 3), brutes = n >= 3 ? Math.min(6, Math.floor((n - 1) / 2)) : 0, runners = n >= 2 ? Math.min(total - brutes, Math.floor(total * Math.min(0.5, 0.12 * (n - 1)))) : 0;
+    const out = []; for (let i = 0; i < total; i++) out.push(i < brutes ? 'brute' : i < brutes + runners ? 'runner' : 'walker'); return out;
+  }
+  /** Speed of a kind in wave n: a little faster each wave, to +40 %. */
+  const speedIn = (kind, n) => KINDS[kind].speed * (1 + Math.min(0.4, 0.04 * (n - 1)));
+  /**
+   * Where a wave rises: each of `kinds` on a ring minR..maxR metres from the player, inside the square (half extents hx,
+   * hz), where `ok(x, z)` allows (not in deep water). rand: () => 0..1. Returns [{ kind, x, z, hp, alive }]. A place that
+   * cannot be found in 40 tries falls back to the ring's nearest point inside the square.
+   */
+  function spawn(kinds, player, o, rand) {
+    const out = [];
+    for (const kind of kinds) {
+      let x = 0, z = 0, found = false;
+      for (let t = 0; t < 40 && !found; t++) { const a = rand() * Math.PI * 2, r = o.minR + rand() * (o.maxR - o.minR); x = player.x + Math.cos(a) * r; z = player.z + Math.sin(a) * r; found = Math.abs(x) <= o.hx && Math.abs(z) <= o.hz && (!o.ok || o.ok(x, z)); }
+      if (!found) { x = clamp(x, -o.hx, o.hx); z = clamp(z, -o.hz, o.hz); }
+      out.push({ kind, x, z, hp: KINDS[kind].hp, alive: true, hitT: 0, deadT: 0, sway: rand() * 6.28 });
+    }
+    return out;
+  }
+  /**
+   * One of the dead walks dt seconds toward the player, keeping off the others (a push apart inside their radii). `slow`
+   * (0..1) scales its pace (water, a steep bank). Returns true when it is within arm's reach. Mutates z.
+   */
+  function step(z, player, dt, others, speed, slow) {
+    const K = KINDS[z.kind]; let dx = player.x - z.x, dz = player.z - z.z; const d = Math.hypot(dx, dz) || 1e-6; dx /= d; dz /= d;
+    let px = 0, pz = 0; for (const o of others) { if (o === z || !o.alive) continue; const ex = z.x - o.x, ez = z.z - o.z, e = Math.hypot(ex, ez), min = K.r + KINDS[o.kind].r + 0.15; if (e < min && e > 1e-6) { px += ex / e * (min - e); pz += ez / e * (min - e); } }
+    const reach = REACH + K.r, move = Math.min(Math.max(0, d - reach * 0.9), speed * (slow == null ? 1 : slow) * dt);
+    z.x += dx * move + px * 0.5; z.z += dz * move + pz * 0.5; z.face = Math.atan2(dx, -dz);
+    return Math.hypot(player.x - z.x, player.z - z.z) <= reach;
+  }
+  /**
+   * What a shot hits. origin [x, y, z], dir a unit [x, y, z]; each of the dead is an upright cylinder (radius r, from its feet
+   * at `baseY(z)` to its height). Returns the nearest { index, t (m), head } within `range`, or null. A hit on the top
+   * of the body (above 78 % of its height) is a head shot.
+   */
+  function rayHit(origin, dir, zombies, baseY, range) {
+    let best = null;
+    zombies.forEach((z, index) => {
+      if (!z.alive) return; const K = KINDS[z.kind], ox = origin[0] - z.x, oz = origin[2] - z.z, a = dir[0] * dir[0] + dir[2] * dir[2]; if (a < 1e-9) return;
+      const b = 2 * (ox * dir[0] + oz * dir[2]), c = ox * ox + oz * oz - K.r * K.r, disc = b * b - 4 * a * c; if (disc < 0) return;
+      const s = Math.sqrt(disc), t0 = (-b - s) / (2 * a), t1 = (-b + s) / (2 * a), base = baseY(z);
+      // the ray crosses the cylinder's wall between t0 and t1; it is hit where its height is within the body in that span
+      for (const t of [Math.max(t0, 0), (Math.max(t0, 0) + t1) / 2, t1]) { if (t < 0 || t > (range || WEAPON.range) || t1 < 0) continue; const y = origin[1] + dir[1] * t; if (y >= base && y <= base + K.h) { if (!best || t < best.t) best = { index, t, head: y > base + K.h * HEAD_FROM }; break; } }
+    });
+    return best;
+  }
+  /** Is the ground in the way of a shot before `t` metres? heightAt(x, z): the ground. Marched every 2 m. */
+  function blocked(origin, dir, t, heightAt) { for (let s = 2; s < t - 1; s += 2) if (heightAt(origin[0] + dir[0] * s, origin[2] + dir[2] * s) > origin[1] + dir[1] * s + 0.1) return true; return false; }
+
+  function newGame() { return { score: 0, health: 100, wave: 0, kills: 0, heads: 0, shots: 0, hits: 0, ammo: WEAPON.mag, reloadT: 0, lastShot: -1 }; }
+  /** Can a round be fired at time t (s)? Not while reloading, not with an empty magazine, not faster than the gun cycles. */
+  const canFire = (g, t) => g.reloadT <= 0 && g.ammo > 0 && t - g.lastShot >= WEAPON.every;
+  /** A round fired at time t; an empty magazine then starts its reload. */
+  function fire(g, t) { g.ammo--; g.shots++; g.lastShot = t; if (g.ammo <= 0) g.reloadT = WEAPON.reload; }
+  /** Start a reload (nothing to do with a full magazine or one already going). */
+  function reload(g) { if (g.reloadT <= 0 && g.ammo < WEAPON.mag) g.reloadT = WEAPON.reload; }
+  /** The reload's clock; the magazine is full when it runs out. */
+  function tick(g, dt) { if (g.reloadT > 0) { g.reloadT -= dt; if (g.reloadT <= 0) { g.reloadT = 0; g.ammo = WEAPON.mag; } } }
+  /** A hit on one of the dead: its health, and points when it falls (half as much again for a head shot). Returns { killed, points }. */
+  function hit(g, z, head) {
+    g.hits++; z.hp -= WEAPON.damage * (head ? WEAPON.head : 1); z.hitT = 0.12; if (z.hp > 0) return { killed: false, points: 0 };
+    z.alive = false; z.deadT = 0.6; g.kills++; if (head) g.heads++; const points = Math.round(KINDS[z.kind].points * (head ? 1.5 : 1)); g.score += points; return { killed: true, points };
+  }
+  /** The dead at arm's reach hurt: `dps` health a second. True when that was the last of it. */
+  function hurt(g, dps, dt) { g.health = Math.max(0, g.health - dps * dt); return g.health <= 0; }
+  /** A wave cleared: a bonus, and some health back. */
+  function clearWave(g) { g.score += 250 * g.wave; g.health = Math.min(100, g.health + 25); }
+  const accuracy = (g) => (g.shots ? Math.round(100 * g.hits / g.shots) : 0);
+
+  return { KINDS, WEAPON, REACH, waveOf, speedIn, spawn, step, rayHit, blocked, newGame, canFire, fire, reload, tick, hit, hurt, clearWave, accuracy };
+});
+
+/* ===================================================================== the game in the explorer */
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneZombies && typeof S !== 'undefined' && typeof gl !== 'undefined') (function () {
+  'use strict';
+  const Z = window.OzoneZombies, $z = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const G = { on: false, over: false, level: null, best: 0, zombies: [] };
+  try { G.best = +localStorage.getItem('ozone.zombie.best') || 0; } catch (e) { /* not kept */ }
+  const now = () => performance.now() / 1000, KIND_IX = { walker: 0, runner: 1, brute: 2 };
+  const ground = (x, z) => heightAt(x, z), wet = (x, z) => (typeof waterAt === 'function' ? Math.max(0, waterAt(x, z)) : 0);
+
+  /* ---- drawing: each of the dead is an upright card that turns to face you */
+  let prog = null, vao = null, inst = null, atlas = null, nInst = 0;
+  const V = `#version 300 es
+  precision highp float;layout(location=0) in vec2 aCorner;layout(location=1) in vec4 iPos;layout(location=2) in vec4 iInfo;
+  uniform mat4 uVP;uniform vec3 uCam;uniform float uTime;out vec2 vUV;out vec4 vInfo;out float vDist;
+  void main(){vec3 to=uCam-iPos.xyz;vec3 side=normalize(vec3(to.z,0.,-to.x));float h=iPos.w*iInfo.z,w=iPos.w*.62;
+   float lurch=sin(uTime*3.+iInfo.w)*.05*h*(aCorner.y*.5+.5);
+   vec3 p=iPos.xyz+side*(aCorner.x*w*.5+lurch)+vec3(0.,(aCorner.y*.5+.5)*h,0.);vUV=aCorner;vInfo=iInfo;vDist=length(to);
+   gl_Position=uVP*vec4(p,1.);if(iPos.w<=0.)gl_Position=vec4(2.,2.,2.,1.);}`;
+  const F = `#version 300 es
+  precision highp float;in vec2 vUV;in vec4 vInfo;in float vDist;uniform sampler2D uAtlas;uniform float uLight;uniform vec3 uFog;out vec4 frag;
+  void main(){vec2 uv=vUV*.5+.5;vec4 t=texture(uAtlas,vec2((vInfo.x+uv.x)/3.,1.-uv.y));if(t.a<.5)discard;
+   float eye=step(.9,t.r)*step(t.g,.35);vec3 c=t.rgb*mix(uLight,1.6,eye);c=mix(c,vec3(1.,.9,.8),vInfo.y);
+   c=mix(c,uFog,clamp((vDist-60.)/260.,0.,.6)*(1.-eye));frag=vec4(c,1.);}`;
+  function makeAtlas() { // three figures, 128 × 256 each: walker, runner, brute
+    const c = document.createElement('canvas'); c.width = 384; c.height = 256; const x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round';
+    const fig = (i, o) => { x.save(); x.translate(i * 128 + 64, 0);
+      const limb = (x0, y0, x1, y1, w, col) => { x.strokeStyle = '#141a12'; x.lineWidth = w + 6; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+      limb(-12 * o.w, 150, -18 * o.w, 246, 15 * o.w, o.legs); limb(12 * o.w, 150, 20 * o.w, 246, 15 * o.w, o.legs);                 // legs
+      limb(-24 * o.w, 76, -34 * o.w, 96 + o.arm, 12 * o.w, o.skin); limb(24 * o.w, 76, 40 * o.w, 80 + o.arm, 12 * o.w, o.skin);     // arms, reaching
+      x.fillStyle = '#141a12'; x.beginPath(); x.roundRect(-30 * o.w - 3, 60, 60 * o.w + 6, 100, 16); x.fill(); x.fillStyle = o.shirt; x.beginPath(); x.roundRect(-30 * o.w, 63, 60 * o.w, 94, 14); x.fill();
+      x.fillStyle = 'rgba(90,10,10,.75)'; x.beginPath(); x.ellipse(8 * o.w, 104, 12 * o.w, 16, 0.4, 0, 7); x.fill();                 // a stain
+      x.fillStyle = '#141a12'; x.beginPath(); x.ellipse(o.lean, 34, 25 * o.hd, 28 * o.hd, 0, 0, 7); x.fill(); x.fillStyle = o.skin; x.beginPath(); x.ellipse(o.lean, 34, 22 * o.hd, 25 * o.hd, 0, 0, 7); x.fill();
+      x.fillStyle = '#ff2a1a'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(o.lean + s * 9 * o.hd, 30, 4.2 * o.hd, 4.2 * o.hd, 0, 0, 7); x.fill(); }
+      x.strokeStyle = '#1a0f0c'; x.lineWidth = 4; x.beginPath(); x.moveTo(o.lean - 9 * o.hd, 46); x.lineTo(o.lean + 10 * o.hd, 48); x.stroke();
+      x.restore(); };
+    fig(0, { w: 1, hd: 1, lean: 5, arm: 26, skin: '#7f9a6c', shirt: '#4a5a6a', legs: '#3a3a44' });
+    fig(1, { w: 0.86, hd: 0.92, lean: 12, arm: 6, skin: '#9aa37a', shirt: '#7a4338', legs: '#2f3a34' });
+    fig(2, { w: 1.5, hd: 1.15, lean: 0, arm: 40, skin: '#6c8a6a', shirt: '#3d4a36', legs: '#2c2c30' });
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE23); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0); return t;
+  }
+  function initGL() {
+    if (prog) return; prog = makeProgram(V, F); inst = gl.createBuffer(); atlas = makeAtlas();
+    vao = gl.createVertexArray(); gl.bindVertexArray(vao); const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst); for (const [loc, off] of [[1, 0], [2, 16]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(loc, 1); } gl.bindVertexArray(null);
+  }
+  // instance: [x, y (feet), z, height] [kind, hit flash 0..1, standing 1..0 as it falls, sway phase]
+  function upload() {
+    const a = new Float32Array(G.zombies.length * 8); let k = 0;
+    for (const z of G.zombies) { if (!z.alive && z.deadT <= 0) continue; const K = Z.KINDS[z.kind];
+      a.set([z.x, ground(z.x, z.z) - 0.05, z.z, K.h, KIND_IX[z.kind], z.hitT > 0 ? 0.7 : 0, z.alive ? 1 : Math.max(0.05, z.deadT / 0.6), z.sway], k * 8); k++; }
+    nInst = k; gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, a.subarray(0, k * 8), gl.DYNAMIC_DRAW);
+  }
+  /** How bright the dead are drawn, from the hour: full by day, dim at night (their eyes are not dimmed). */
+  const lightNow = () => { const h = S.hour == null ? 12 : S.hour, d = Math.min(Math.abs(h - 12), 12); return Math.max(0.16, Math.min(1, (8.2 - d) / 2.6)); };
+  function drawScene(proj, view, time) {
+    if (!nInst) return; const vp = mul4(proj, view), U = (n) => gl.getUniformLocation(prog, n), blend = gl.isEnabled(gl.BLEND), cull = gl.isEnabled(gl.CULL_FACE), depth = gl.isEnabled(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.useProgram(prog); gl.uniformMatrix4fv(U('uVP'), false, vp); const c = S.camera; gl.uniform3f(U('uCam'), c.x, c.y, c.z); gl.uniform1f(U('uTime'), time); gl.uniform1f(U('uLight'), lightNow());
+    const fog = typeof getFogColor === 'function' ? getFogColor() : [0.5, 0.55, 0.6]; gl.uniform3f(U('uFog'), fog[0], fog[1], fog[2]);
+    gl.activeTexture(gl.TEXTURE23); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(U('uAtlas'), 23); gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nInst); gl.bindVertexArray(null);
+    if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
+  }
+
+  /* ---- sound: a shot, a hit, a groan (quiet, and silent when the explorer is muted) */
+  let actx = null;
+  function sound(kind) {
+    if (window.OzoneAudio && OzoneAudio.state && OzoneAudio.state.muted) return;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime, g = actx.createGain(); g.connect(actx.destination);
+      if (kind === 'shot' || kind === 'dry') { const n = actx.createBufferSource(), len = Math.floor(actx.sampleRate * (kind === 'dry' ? 0.03 : 0.16)), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4); n.buffer = buf; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'dry' ? 3000 : 1500; n.connect(f); f.connect(g); g.gain.value = kind === 'dry' ? 0.12 : 0.34; n.start(t); }
+      else { const o = actx.createOscillator(); o.type = kind === 'groan' ? 'sawtooth' : 'square'; const f0 = kind === 'groan' ? 95 : kind === 'hurt' ? 140 : 320; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + 0.25); g.gain.setValueAtTime(kind === 'groan' ? 0.05 : 0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'groan' ? 0.5 : 0.18)); o.connect(g); o.start(t); o.stop(t + 0.55); }
+    } catch (e) { /* no sound */ }
+  }
+
+  /* ---- the game */
+  const me = () => ({ x: S.camera.x, z: S.camera.z });
+  function nextWave() {
+    const g = G.game; g.wave++; const p = me(), kinds = Z.waveOf(g.wave);
+    G.zombies = Z.spawn(kinds, p, { minR: 45, maxR: 95, hx: S.width * 0.47, hz: S.depth * 0.47, ok: (x, z) => wet(x, z) < 0.5 }, Math.random);
+    banner('Wave ' + g.wave, kinds.length + ' of the dead'); sound('groan'); syncHud();
+  }
+  function start() {
+    initGL(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
+    if (typeof setMode === 'function' && S.mode !== 'walk') setMode('walk'); S.avatar = false; if ($z('avatarToggle')) $z('avatarToggle').checked = false;
+    dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrTouch').hidden = !touchy();
+    banner('Get ready', 'They are coming'); syncHud(); if (!touchy() && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) { /* the next click takes it */ } }
+    return true;
+  }
+  /** Dusk for the game (and the hour it was, put back afterwards). */
+  function dusk(on) { const s = $z('sunSlider'); if (!s) return; if (on) { if (G.hourWas == null) G.hourWas = s.value; s.value = 19.5; } else { if (G.hourWas == null) return; s.value = G.hourWas; G.hourWas = null; } s.dispatchEvent(new Event('input', { bubbles: true })); }
+  function finish() {
+    if (!G.on || G.over) return; G.over = true; const g = G.game, record = g.score > G.best; if (record) { G.best = g.score; try { localStorage.setItem('ozone.zombie.best', String(g.score)); } catch (e) { /* not kept */ } }
+    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    $z('zrEndBody').innerHTML = `<div class="zr-title">${g.health > 0 ? 'You walked away' : 'They got you'}</div><div class="zr-big">${g.score.toLocaleString()}</div><div class="zr-sub">${record ? 'A new best on this device' : 'Best on this device: ' + G.best.toLocaleString()}</div>` +
+      `<div class="zr-stats"><span>wave <b>${g.wave}</b></span><span><b>${g.kills}</b> put down</span><span><b>${g.heads}</b> head shots</span><span><b>${Z.accuracy(g)}%</b> of shots hit</span></div>`;
+    $z('zrEnd').hidden = false; $z('zrCross').hidden = true; $z('zrTouch').hidden = true; banner('');
+  }
+  function quit() { G.on = false; G.over = false; G.zombies = []; nInst = 0; dusk(false); for (const id of ['zrHud', 'zrStart', 'zrEnd', 'zrCross', 'zrTouch', 'zrBanner', 'zrVig']) if ($z(id)) $z(id).hidden = true; }
+  function banner(text, sub) { const b = $z('zrBanner'); if (!b) return; b.innerHTML = text ? `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : ''; b.hidden = !text; clearTimeout(b._t); if (text) b._t = setTimeout(() => { b.hidden = true; }, 2400); }
+
+  function shoot() {
+    if (!G.on || G.over) return; const g = G.game, t = now();
+    if (g.reloadT > 0) return; if (g.ammo <= 0) { sound('dry'); return; } if (!Z.canFire(g, t)) return;
+    Z.fire(g, t); sound('shot'); flash();
+    const c = S.camera, origin = [c.x, c.y, c.z], dir = forwardVector(), h = Z.rayHit(origin, dir, G.zombies, (z) => ground(z.x, z.z), Z.WEAPON.range);
+    if (h && !Z.blocked(origin, dir, h.t, ground)) { const r = Z.hit(g, G.zombies[h.index], h.head); mark(h.head, r.killed); if (r.killed) sound('hit'); }
+    syncHud();
+  }
+  function flash() { const f = $z('zrFlash'); if (!f) return; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  function mark(head, killed) { const m = $z('zrCross'); m.classList.remove('hit', 'head', 'kill'); void m.offsetWidth; m.classList.add(killed ? 'kill' : head ? 'head' : 'hit'); }
+  let lastT = 0, hudT = 0, groanT = 0;
+  window.drawZombies = function (proj, view, time) {
+    if (!G.on || !prog) return; if (typeof SHADOW !== 'undefined' && SHADOW.pass) return;
+    const t = now(), dt = Math.min(0.06, lastT ? t - lastT : 0.016); lastT = t;
+    if (!G.over) {
+      const g = G.game, p = me(); Z.tick(g, dt); if (G.firing) shoot();
+      let dps = 0, alive = 0;
+      for (const z of G.zombies) {
+        if (z.hitT > 0) z.hitT -= dt; if (!z.alive) { if (z.deadT > 0) z.deadT -= dt; continue; } alive++;
+        const w = wet(z.x, z.z), touching = Z.step(z, p, dt, G.zombies, Z.speedIn(z.kind, g.wave), w > 0.3 ? 0.45 : 1);
+        z.x = Math.max(-S.width * 0.485, Math.min(S.width * 0.485, z.x)); z.z = Math.max(-S.depth * 0.485, Math.min(S.depth * 0.485, z.z));
+        if (touching && Math.abs(ground(z.x, z.z) - (S.camera.y - 2)) < 3) dps += Z.KINDS[z.kind].dps;
+      }
+      G.alive = alive;
+      if (dps > 0) { if (t - G.hurtT > 0.5) { G.hurtT = t; sound('hurt'); vignette(); } if (Z.hurt(g, dps, dt)) finish(); }
+      if (!G.over && !alive) {
+        if (!G.breakTo) { if (g.wave > 0) { Z.clearWave(g); banner('Wave ' + g.wave + ' cleared', '+' + (250 * g.wave) + ' · health restored a little'); } G.breakTo = t + 5; }
+        else if (t >= G.breakTo) { G.breakTo = 0; nextWave(); }
+      }
+      if (alive && t - groanT > 6 + Math.random() * 5) { groanT = t; sound('groan'); }
+    }
+    upload(); drawScene(proj, view, time);
+    if (t - hudT > 0.12) { hudT = t; syncHud(); }
+  };
+
+  /* ---- controls */
+  const touchy = () => matchMedia('(pointer: coarse)').matches;
+  canvas.addEventListener('mousedown', (e) => { if (!G.on || G.over || e.button !== 0) return; if (document.pointerLockElement === canvas || touchy()) { G.firing = true; shoot(); } });
+  window.addEventListener('mouseup', () => { G.firing = false; });
+  window.addEventListener('keydown', (e) => {
+    if (!G.on || G.over || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') { e.preventDefault(); e.stopImmediatePropagation(); Z.reload(G.game); syncHud(); }            // not cruise control
+    else if (['1', '2', '3', '4', 'v'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); }          // on foot, in first person, for the whole game
+  }, true);
+
+  /* ---- the read-out, the cards */
+  function buildUI() {
+    if ($z('zrHud')) return; const host = ($z('driveHud') && $z('driveHud').parentElement) || $z('app');
+    const mk = (id, cls, html) => { const d = document.createElement('div'); d.id = id; d.className = cls; d.hidden = true; d.innerHTML = html; host.append(d); return d; };
+    mk('zrVig', 'zr-vig', '');
+    mk('zrCross', 'zr-cross', '<i></i><i></i><i></i><i></i><span id="zrFlash" class="zr-flash"></span>');
+    mk('zrHud', 'zr-hud', '<div class="zr-box zr-health"><small>HEALTH</small><div class="zr-bar"><i id="zrHealth"></i></div><b id="zrHealthN">100</b></div>' +
+      '<div class="zr-box zr-mid"><b id="zrWave">Wave 1</b><small id="zrLeft"></small><span class="zr-near" id="zrNear"><span id="zrArrow">▲</span><span id="zrNearT"></span></span></div>' +
+      '<div class="zr-box zr-ammo"><b id="zrAmmo">12</b><small id="zrAmmoS">ROUNDS</small></div><div class="zr-box zr-score"><small>SCORE</small><b id="zrScore">0</b></div><button type="button" id="zrEndBtn" class="zr-endbtn" title="End this game and see the score">End</button>');
+    mk('zrBanner', 'zr-banner', '');
+    mk('zrTouch', 'zr-touch', '<button type="button" id="zrReloadBtn">RELOAD</button><button type="button" id="zrFireBtn">FIRE</button>');
+    mk('zrStart', 'zr-card panel', '');
+    mk('zrEnd', 'zr-card panel', '<div id="zrEndBody"></div><div class="zr-btns"><button type="button" id="zrAgain" class="zr-go">Play again</button><button type="button" id="zrNew" class="zr-play-only">Another level</button><button type="button" id="zrQuit">Close the game</button></div>');
+    const fb = $z('zrFireBtn'); fb.addEventListener('pointerdown', (e) => { e.preventDefault(); G.firing = true; shoot(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) fb.addEventListener(ev, () => { G.firing = false; });
+    $z('zrReloadBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.on) { Z.reload(G.game); syncHud(); } });
+    let asked = 0; $z('zrEndBtn').addEventListener('click', () => { if (G.over) { $z('zrEnd').hidden = false; return; } if (now() - asked > 3) { asked = now(); $z('zrEndBtn').textContent = 'End?'; setTimeout(() => { $z('zrEndBtn').textContent = 'End'; }, 3000); return; } finish(); });
+    $z('zrAgain').addEventListener('click', start);
+    $z('zrQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit()));
+    $z('zrNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) { OzoneLaunchUI.open(); OzoneLaunchUI.levels('zombieridge'); } });
+  }
+  const playing = () => !!document.body.dataset.play;
+  function vignette() { const v = $z('zrVig'); v.hidden = false; v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
+  function syncHud() {
+    if (!$z('zrHud') || !G.game) return; const g = G.game;
+    $z('zrHealth').style.width = g.health + '%'; $z('zrHealthN').textContent = Math.ceil(g.health); $z('zrHud').classList.toggle('low', g.health < 30);
+    $z('zrAmmo').textContent = g.reloadT > 0 ? '…' : g.ammo; $z('zrAmmoS').textContent = g.reloadT > 0 ? 'RELOADING' : g.ammo === 0 ? 'EMPTY · R' : 'ROUNDS'; $z('zrScore').textContent = g.score.toLocaleString();
+    $z('zrWave').textContent = g.wave ? 'Wave ' + g.wave : 'Get ready'; const left = G.alive || 0; $z('zrLeft').textContent = g.wave ? (left ? left + ' left' : 'next wave soon') : '';
+    // the nearest of the dead: which way, how far
+    let best = null, bd = 1e18; const p = me(); for (const z of G.zombies) { if (!z.alive) continue; const d = (z.x - p.x) ** 2 + (z.z - p.z) ** 2; if (d < bd) { bd = d; best = z; } }
+    $z('zrNear').hidden = !best; if (best) { $z('zrArrow').style.transform = `rotate(${Math.atan2(best.x - p.x, -(best.z - p.z)) - S.camera.yaw}rad)`; $z('zrNearT').textContent = Math.round(Math.sqrt(bd)) + ' m'; }
+  }
+  /** The start card. A level (games/levelkit.js) gives its name; with none the square is played as it is. */
+  function open(level) {
+    G.level = level && level.name ? { name: level.name } : null; buildUI(); const s = $z('zrStart');
+    s.innerHTML = `<button type="button" class="zr-x" id="zrStartX" aria-label="Close">×</button><div class="zr-title">Zombie Ridge${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
+      '<p>Dusk. The dead are coming over the ground toward you, wave after wave. Put them down before they reach you. A <b>head shot</b> does three times the damage. Twelve rounds to a magazine.</p>' +
+      (touchy() ? '<p>The pad walks, a drag looks around. <b>FIRE</b> and <b>RELOAD</b> are buttons on the right.</p>' : '<p><b>WASD</b> walk · <b>mouse</b> look (click the view to take the pointer, Esc lets it go) · <b>click</b> fire · <b>R</b> reload · <b>F</b> torch · <b>Shift</b> run.</p>') +
+      '<div class="zr-crew"><span><b>Walkers</b> slow, three hits</span><span><b>Runners</b> fast, two hits</span><span><b>Brutes</b> big, nine hits, and they hurt</span></div>' +
+      '<div class="zr-btns"><button type="button" id="zrGo" class="zr-go">Start</button><button type="button" class="zr-play-only" id="zrStartLeave">Leave the game</button></div>';
+    $z('zrStartX').addEventListener('click', () => { s.hidden = true; }); $z('zrGo').addEventListener('click', start);
+    $z('zrStartLeave').addEventListener('click', () => { s.hidden = true; if (window.OzoneLaunchUI) OzoneLaunchUI.leave(); });
+    s.hidden = false; $z('zrEnd').hidden = true;
+  }
+  window.ZombieRidge = { state: G, open, start, finish, quit, shoot };
+})();

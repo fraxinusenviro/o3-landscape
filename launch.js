@@ -2,7 +2,7 @@
  *
  * DESIGN    The explorer as it was: open a project or start a new one on the map (maploader.js).
  * PLAY      Pick a game and it is played on a 1 km square of Nova Scotia chosen at random, with a procedural forest grown
- *           on it. The games are Botany Blast (games/botanyblast/) and Acorn Alley (games/acornalley/).
+ *           on it. The games are Botany Blast (games/botanyblast/) Acorn Alley (games/acornalley/) and Zombie Ridge (games/zombieridge/).
  *
  * WHERE     A point is drawn inside coarse outlines of the province's land (below), kept a little back from the coast.
  *           The outlines are rough on purpose: before the full load, a small read of the elevation data checks that the
@@ -33,7 +33,8 @@
   const worth = (valid, relief) => valid >= 0.88 && relief >= 4;
   // A game's files and levels live in games/<id>/ (games/README.md).
   const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', logo: 'games/botanyblast/logo.webp', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
-    { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 }];
+    { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 },
+    { id: 'zombieridge', dir: 'games/zombieridge/', name: 'Zombie Ridge', blurb: 'First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.', size: 1000 }];
   return { NS_LAND, randomPoint, inside, worth, GAMES };
 });
 
@@ -50,7 +51,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function open() { box.hidden = false; if (KIOSK) levels(KIOSK); else show('choose'); }
   function close() { box.hidden = true; }
   /* Leaving a game: the game is closed, the editing chrome comes back, and the first question is asked again. */
-  function leave() { if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
+  function leave() { if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (window.ZombieRidge) ZombieRidge.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
   function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
   function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
   // Once the ground is ready: Play mode, the editing tools put away, the game's start card.
@@ -60,6 +61,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (msg && typeof showToast === 'function') showToast(msg);
     if (game.id === 'botanyblast' && window.BotanyGame) BotanyGame.open(level || null);
     if (game.id === 'acornalley' && window.AcornAlley) AcornAlley.open(level || null);
+    if (game.id === 'zombieridge' && window.ZombieRidge) ZombieRidge.open(level || null);
   }
   /** The top bar while a game is played: the level and where it is (the terrain's own label names its data source). */
   function where(name, place) { const n = $l('locationName'), s = $l('locationSub'); if (n) n.textContent = String(name).toUpperCase(); if (s) s.textContent = String(place).toUpperCase(); }

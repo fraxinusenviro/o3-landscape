@@ -822,6 +822,30 @@ raccoons hunt you along the same roads.
 The rules (the road graph, acorn placement, moving along the graph, how each raccoon chooses its way, points) are a pure
 core tested in `test/acorn.test.js`.
 
+## Zombie Ridge: a first-person stand against the dead (`games/zombieridge/`)
+
+Play it at `games/zombieridge/`, or choose it from the launcher's games. You are on foot, in first person, at dusk.
+The dead come over the ground toward you in waves. Shoot them before they reach you.
+
+- **Controls.** WASD walk, Shift runs, the mouse looks (click the view to take the pointer, Esc lets it go), click
+  fires (hold to keep firing), **R** reloads, **F** is the torch. On a touch screen the pad walks, a drag looks, and
+  FIRE and RELOAD are buttons.
+- **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot
+  hits the nearest of the dead in line; the ground blocks a shot, trees and buildings do not. A hit on the head does
+  three times the damage.
+- **The dead.** *Walkers* are slow and take three hits. *Runners* (from wave 2) are fast and take two. *Brutes* (from
+  wave 3) are big, take nine, and hurt most. They rise 45 to 95 m from you, walk straight at you (slower through
+  water), and hurt while at arm's reach. Each wave is larger and a little faster.
+- **Between waves** you get five seconds, 25 health back and a bonus of 250 × the wave.
+- **Points.** 50 a walker, 80 a runner, 200 a brute; half as much again for a head shot.
+- **Read-out.** Health, the wave and how many are left, an arrow and distance to the nearest, rounds, score. The end
+  card gives the wave reached, how many you put down, head shots and the share of shots that hit.
+- The game sets the hour to dusk and puts it back when you leave. It plays any level; Level 1 is Botany Blast's first
+  level, shared from its folder.
+
+The rules (waves, where they rise, how they walk, what a shot hits, the gun, damage and points) are a pure core tested
+in `test/zombie.test.js`.
+
 ## Night: torch and moon (`night.js`)
 
 **Sky ▸ Night**, and two buttons on the right edge of the view (bottom right on a phone).

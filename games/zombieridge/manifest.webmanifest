@@ -1,0 +1,13 @@
+{
+  "name": "Zombie Ridge",
+  "short_name": "Zombie Ridge",
+  "description": "A first-person stand against waves of the dead, on a real Nova Scotia landscape.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0b0b",
+  "theme_color": "#1a0d0b",
+  "icons": [{"src":"../../brand/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"../../brand/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"../../icon.svg","sizes":"any","type":"image/svg+xml","purpose":"maskable"}]
+}

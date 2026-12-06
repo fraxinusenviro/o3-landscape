@@ -1485,6 +1485,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
   if(typeof drawBotany==='function')drawBotany(proj,view,time); // Botany Blast's badges and heat map (games/botanyblast/botany.js)
+  if(typeof drawZombies==='function')drawZombies(proj,view,time); // Zombie Ridge's dead (games/zombieridge/zombie.js); they write depth, so before the see-through things
   if(typeof drawAcorn==='function')drawAcorn(proj,view,time); // Acorn Alley's acorns, squirrel and raccoons (games/acornalley/acorn.js)
   if(hdr)POST.end(proj); // resolve, ambient occlusion, bloom, tone curve: the picture, on the canvas (post.js)
   updateNavigator(view);

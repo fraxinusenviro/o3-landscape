@@ -95,9 +95,27 @@
   function hurt(g, dps, dt) { g.health = Math.max(0, g.health - dps * dt); return g.health <= 0; }
   /** A wave cleared: a bonus, and some health back. */
   function clearWave(g) { g.score += 250 * g.wave; g.health = Math.min(100, g.health + 25); }
+  /**
+   * The threat radar's dots, north up: for each of the dead still standing, { x, y } in −1..1 (x east, y south) at `range`
+   * metres to the rim, and `far` when it is beyond the range (it is then drawn ON the rim, in its direction). The world's
+   * −z is north.
+   */
+  function radarDots(zombies, player, range) {
+    const out = []; for (const z of zombies) { if (!z.alive) continue; const dx = z.x - player.x, dz = z.z - player.z, d = Math.hypot(dx, dz), far = d > range, k = far ? 1 / (d || 1) : 1 / range; out.push({ x: dx * k, y: dz * k, far, kind: z.kind }); } return out;
+  }
+  /**
+   * The incoming list: the dead still standing, in up to three groups by how near they are (under 60 m, 60 to 90 m, beyond),
+   * each { n, from, to (m, rounded: the nearest and the farthest of the group), run (true when a runner is among them) },
+   * nearest group first. Empty groups are left out.
+   */
+  function incoming(zombies, player) {
+    const bands = [[0, 60], [60, 90], [90, Infinity]].map(() => ({ n: 0, from: Infinity, to: 0, run: false }));
+    for (const z of zombies) { if (!z.alive) continue; const d = Math.hypot(z.x - player.x, z.z - player.z), b = bands[d < 60 ? 0 : d < 90 ? 1 : 2]; b.n++; b.from = Math.min(b.from, d); b.to = Math.max(b.to, d); if (z.kind === 'runner') b.run = true; }
+    return bands.filter((b) => b.n).map((b) => ({ n: b.n, from: Math.round(b.from), to: Math.round(b.to), run: b.run }));
+  }
   const accuracy = (g) => (g.shots ? Math.round(100 * g.hits / g.shots) : 0);
 
-  return { KINDS, WEAPON, REACH, waveOf, speedIn, spawn, step, rayHit, blocked, newGame, canFire, fire, reload, tick, hit, hurt, clearWave, accuracy };
+  return { KINDS, WEAPON, REACH, waveOf, speedIn, spawn, step, rayHit, blocked, newGame, canFire, fire, reload, tick, hit, hurt, clearWave, accuracy, radarDots, incoming };
 });
 
 /* ===================================================================== the game in the explorer */
@@ -217,7 +235,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function start() {
     initGL(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
     if (typeof setMode === 'function' && S.mode !== 'walk') setMode('walk'); S.avatar = false; if ($z('avatarToggle')) $z('avatarToggle').checked = false;
-    dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrGun').hidden = false; $z('zrTouch').hidden = !touchy(); setRun(false); if (window.OzoneStick) OzoneStick.show(true); G.bob = 0; G.px = S.camera.x; G.pz = S.camera.z;
+    dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrGun').hidden = false; $z('zrThreat').hidden = false; $z('zrThreat').classList.toggle('folded', !!G.radarOff); $z('zrTouch').hidden = !touchy(); setRun(false); if (window.OzoneStick) OzoneStick.show(true); G.bob = 0; G.px = S.camera.x; G.pz = S.camera.z;
     dryLand(); banner('Get ready', touchy() ? 'They are coming' : 'Click the view to aim'); syncHud();
     return true;
   }
@@ -236,9 +254,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     $z('zrEndBody').innerHTML = `<div class="zr-title">${g.health > 0 ? 'You walked away' : 'They got you'}</div><div class="zr-big">${g.score.toLocaleString()}</div><div class="zr-sub">${record ? 'A new best on this device' : 'Best on this device: ' + G.best.toLocaleString()}</div>` +
       `<div class="zr-stats"><span>wave <b>${g.wave}</b></span><span><b>${g.kills}</b> put down</span><span><b>${g.heads}</b> head shots</span><span><b>${Z.accuracy(g)}%</b> of shots hit</span></div>`;
-    $z('zrEnd').hidden = false; $z('zrCross').hidden = true; $z('zrGun').hidden = true; $z('zrTouch').hidden = true; setRun(false); if (window.OzoneStick) OzoneStick.show(false); banner('');
+    $z('zrEnd').hidden = false; $z('zrCross').hidden = true; $z('zrGun').hidden = true; $z('zrThreat').hidden = true; $z('zrTouch').hidden = true; setRun(false); if (window.OzoneStick) OzoneStick.show(false); banner('');
   }
-  function quit() { if (G.on) { setRun(false); if (window.OzoneStick) OzoneStick.show(false); } G.on = false; G.over = false; G.zombies = []; nInst = 0; dusk(false); for (const id of ['zrHud', 'zrStart', 'zrEnd', 'zrCross', 'zrTouch', 'zrBanner', 'zrVig', 'zrGun']) if ($z(id)) $z(id).hidden = true; }
+  function quit() { if (G.on) { setRun(false); if (window.OzoneStick) OzoneStick.show(false); } G.on = false; G.over = false; G.zombies = []; nInst = 0; dusk(false); for (const id of ['zrHud', 'zrStart', 'zrEnd', 'zrCross', 'zrTouch', 'zrBanner', 'zrVig', 'zrGun', 'zrThreat']) if ($z(id)) $z(id).hidden = true; }
   function banner(text, sub) { const b = $z('zrBanner'); if (!b) return; b.innerHTML = text ? `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : ''; b.hidden = !text; clearTimeout(b._t); if (text) b._t = setTimeout(() => { b.hidden = true; }, 2400); }
 
   function shoot() {
@@ -275,7 +293,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       if (alive && t - groanT > 6 + Math.random() * 5) { groanT = t; sound('groan'); }
     }
     upload(); drawScene(proj, view, time);
-    if (t - hudT > 0.12) { hudT = t; syncHud(); }
+    if (t - hudT > 0.12) { hudT = t; syncHud(); syncRadar(); }
   };
 
   /* ---- controls */
@@ -285,7 +303,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   window.addEventListener('keydown', (e) => {
     if (!G.on || G.over || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const k = e.key.toLowerCase();
-    if (k === 'r') { e.preventDefault(); e.stopImmediatePropagation(); Z.reload(G.game); syncHud(); }            // not cruise control
+    if (k === 'm') { e.preventDefault(); setRadar(G.radarOff); }
+    else if (k === 'r') { e.preventDefault(); e.stopImmediatePropagation(); Z.reload(G.game); syncHud(); }            // not cruise control
     else if (['1', '2', '3', '4', 'v'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); }          // on foot, in first person, for the whole game
   }, true);
 
@@ -300,6 +319,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       '<div class="zr-top"><div class="zr-score"><small>SCORE</small><b id="zrScore">0</b></div><button type="button" id="zrEndBtn" class="zr-endbtn" title="End this game and see the score">End</button></div>' +
       '<div class="zr-ammo"><b id="zrAmmo">12</b><span>/ ' + Z.WEAPON.mag + '</span><small id="zrAmmoS">ROUNDS</small></div>');
     mk('zrBanner', 'zr-banner', '');
+    // the threat radar (north up) and the incoming list: one switch folds both away (M, or a tap on either)
+    const ring = (m) => `<circle r="${(m / RADAR_M * 90).toFixed(1)}" class="zr-ring"/><text x="3" y="${(-m / RADAR_M * 90 + 9).toFixed(1)}" class="zr-rl">${m} m</text>`;
+    mk('zrThreat', 'zr-threat', '<button type="button" class="zr-inc" id="zrInc" title="Fold the threat radar and this list away (M)" aria-expanded="true"><b id="zrIncN">INCOMING (0)</b><span id="zrIncRows"></span></button>' +
+      '<button type="button" class="zr-radar" id="zrRadar" title="Threat radar, north up: tap to fold it away (M)" aria-expanded="true"><svg viewBox="-110 -110 220 220" aria-hidden="true"><circle r="90" class="zr-disc"/>' +
+      '<g id="zrCone"><path d="M0 0L-63.6 -63.6A90 90 0 0 1 63.6 -63.6Z" class="zr-cone"/></g>' + [25, 50, 75, 100].map(ring).join('') + `<text x="3" y="-81" class="zr-rl">${RADAR_M} m</text>` +
+      '<path d="M-90 0H90M0 -90V90" class="zr-axis"/><circle r="90" class="zr-rim"/><text y="-96" class="zr-nesw">N</text><text y="106" class="zr-nesw">S</text><text x="-101" y="4" class="zr-nesw">W</text><text x="101" y="4" class="zr-nesw">E</text>' +
+      '<g id="zrDots"></g><path id="zrMe" d="M0 -9L6.5 7L0 3.5L-6.5 7Z" class="zr-me"/></svg></button>' +
+      '<button type="button" class="zr-threat-chip" id="zrThreatChip" title="Show the threat radar (M)"><svg viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true"><circle r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><circle r="4.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="4" cy="-5" r="2" fill="#ff4a36"/></svg><b id="zrChipN">0</b></button>');
+    for (const id of ['zrInc', 'zrRadar', 'zrThreatChip']) $z(id).addEventListener('click', () => setRadar(G.radarOff));
     mk('zrTouch', 'zr-touch', '<button type="button" id="zrRunBtn" aria-pressed="false">RUN</button><button type="button" id="zrReloadBtn">RELOAD</button><button type="button" id="zrFireBtn" aria-label="Fire"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>');
     mk('zrStart', 'zr-card panel', '');
     mk('zrEnd', 'zr-card panel', '<div id="zrEndBody"></div><div class="zr-btns"><button type="button" id="zrAgain" class="zr-go">Play again</button><button type="button" id="zrNew" class="zr-play-only">Another level</button><button type="button" id="zrQuit">Close the game</button></div>');
@@ -311,7 +339,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $z('zrQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit()));
     $z('zrNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) { OzoneLaunchUI.open(); OzoneLaunchUI.levels('zombieridge'); } });
   }
-  const playing = () => !!document.body.dataset.play;
+  const playing = () => !!document.body.dataset.play, RADAR_M = 125;
+  try { G.radarOff = localStorage.getItem('ozone.zombie.radar') === 'off'; } catch (e) { /* shown */ }
+  /** The threat radar and the incoming list, shown or folded to a chip (kept for next time). */
+  function setRadar(on) { G.radarOff = !on; try { localStorage.setItem('ozone.zombie.radar', on ? 'on' : 'off'); } catch (e) { /* not kept */ } const t = $z('zrThreat'); if (t) t.classList.toggle('folded', !on); syncRadar(); }
+  function syncRadar() {
+    const t = $z('zrThreat'); if (!t || t.hidden) return; const p = me(), alive = G.zombies.filter((z) => z.alive).length; $z('zrChipN').textContent = alive; if (G.radarOff) return;
+    const yaw = S.camera.yaw * 180 / Math.PI; $z('zrCone').setAttribute('transform', `rotate(${yaw.toFixed(1)})`); $z('zrMe').setAttribute('transform', `rotate(${yaw.toFixed(1)})`);
+    $z('zrDots').innerHTML = Z.radarDots(G.zombies, p, RADAR_M).map((d) => `<circle cx="${(d.x * 90).toFixed(1)}" cy="${(d.y * 90).toFixed(1)}" r="${d.kind === 'brute' ? 6 : 4.2}" class="zr-dot${d.far ? ' far' : ''}${d.kind === 'runner' ? ' run' : ''}"/>`).join('');
+    const rows = Z.incoming(G.zombies, p); $z('zrIncN').textContent = `INCOMING (${alive})`;
+    $z('zrIncRows').innerHTML = rows.map((r) => `<span class="zr-inc-row${r.run ? ' run' : ''}"><i></i>${r.n} @ ${r.from === r.to ? r.from : r.from + '–' + r.to} m</span>`).join('') || '<span class="zr-inc-row none">All clear</span>';
+  }
   /** Run held on (the touch RUN button): the engine's own sprint, as Shift is on a keyboard. */
   function setRun(on) { G.run = !!on; if (G.run) S.keys.add('shift'); else S.keys.delete('shift'); const b = $z('zrRunBtn'); if (b) { b.classList.toggle('on', G.run); b.setAttribute('aria-pressed', G.run ? 'true' : 'false'); } }
   function vignette() { const v = $z('zrVig'); v.hidden = false; v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
@@ -329,7 +367,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     G.level = level && level.name ? { name: level.name } : null; buildUI(); const s = $z('zrStart');
     s.innerHTML = `<button type="button" class="zr-x" id="zrStartX" aria-label="Close">×</button><div class="zr-title">Zombie Ridge${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
       '<p>Dusk. The dead are coming over the ground toward you, wave after wave. Put them down before they reach you. A <b>head shot</b> does three times the damage. Twelve rounds to a magazine.</p>' +
-      (touchy() ? '<p>Slide your left thumb to walk (push to the rim to run, or tap <b>RUN</b> to keep running). Drag anywhere else to look. <b>Fire</b> and <b>RELOAD</b> are on the right.</p>' : '<p><b>WASD</b> walk · <b>mouse</b> look (click the view to take the pointer, Esc lets it go) · <b>click</b> fire · <b>R</b> reload · <b>F</b> torch · hold <b>Shift</b> to run.</p>') +
+      (touchy() ? '<p>Slide your left thumb to walk (push to the rim to run, or tap <b>RUN</b> to keep running). Drag anywhere else to look. <b>Fire</b> and <b>RELOAD</b> are on the right.</p>' : '<p><b>WASD</b> walk · <b>mouse</b> look (click the view to take the pointer, Esc lets it go) · <b>click</b> fire · <b>R</b> reload · <b>F</b> torch · hold <b>Shift</b> to run · <b>M</b> threat radar.</p>') +
       '<div class="zr-crew"><span><b>Walkers</b> slow, three hits</span><span><b>Runners</b> fast, two hits</span><span><b>Brutes</b> big, nine hits, and they hurt</span></div>' +
       '<div class="zr-btns"><button type="button" id="zrGo" class="zr-go">Start</button><button type="button" class="zr-play-only" id="zrStartLeave">Leave the game</button></div>';
     $z('zrStartX').addEventListener('click', () => { s.hidden = true; }); $z('zrGo').addEventListener('click', start);

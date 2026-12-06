@@ -39,3 +39,11 @@ test('the gun: twelve rounds, a cycle time, a reload; hits, head shots, points, 
   assert.ok(!Z.hurt(g, 24, 1)); assert.strictEqual(g.health, 76); g.wave = 2; Z.clearWave(g); assert.deepStrictEqual([g.health, g.score], [100, 670]);
   assert.ok(Z.hurt(g, 1000, 1)); assert.strictEqual(Z.accuracy(g), Math.round(100 * 4 / 13));
 });
+test('the radar is north up and puts the far ones on the rim; the incoming list groups by distance', () => {
+  const p = { x: 10, z: 10 }, zs = [{ kind: 'walker', x: 10, z: -40, alive: true }, { kind: 'runner', x: 60, z: 10, alive: true }, { kind: 'brute', x: 10, z: 310, alive: true }, { kind: 'walker', x: 0, z: 0, alive: false }, { kind: 'walker', x: 10, z: 80, alive: true }];
+  const d = Z.radarDots(zs, p, 125); assert.strictEqual(d.length, 4);
+  assert.ok(Math.abs(d[0].x) < 1e-9 && Math.abs(d[0].y + 0.4) < 1e-9 && !d[0].far, 'north of you is up');
+  assert.ok(Math.abs(d[1].x - 0.4) < 1e-9 && Math.abs(d[1].y) < 1e-9, 'east is right'); assert.ok(d[2].far && Math.abs(d[2].y - 1) < 1e-9, 'beyond the range: on the rim, to the south');
+  assert.deepStrictEqual(Z.incoming(zs, p), [{ n: 2, from: 50, to: 50, run: true }, { n: 1, from: 70, to: 70, run: false }, { n: 1, from: 300, to: 300, run: false }]);
+  assert.deepStrictEqual(Z.incoming([], p), []);
+});

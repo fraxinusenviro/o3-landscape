@@ -834,6 +834,10 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
   click fires (hold to keep firing), **R** reloads, **F** is the torch. On a touch screen the left thumb's stick walks
   (pushed to the rim it runs, or tap **RUN** to keep running), a drag elsewhere looks, and fire and RELOAD are
   buttons on the right.
+- **Threat radar.** Top right, north up: you at the middle with your view cone, rings every 25 m to 125 m, and a red
+  dot for each of the dead (orange for a runner, larger for a brute; one beyond 125 m sits on the rim). Top left, the
+  **incoming** list counts them in up to three groups by distance (under 60 m, 60 to 90 m, beyond). **M**, or a tap
+  on either, folds both to a small chip with the count; the choice is kept.
 - **The view.** A rifle in your hands, which sways with your stride, kicks when fired and dips to reload, with the
   flash at its muzzle.
 - **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot

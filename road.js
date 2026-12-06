@@ -269,7 +269,7 @@
       if (isCurb(P)) { let a = 0; if (q.g > 0) seg.push(['gutter', a, a + q.g]); a += q.g; seg.push(['curb', a, a + q.c, a + CURB_FACE]); a += q.c; if (q.b > 0) seg.push(['boulevard', a, a + q.b]); a += q.b; if (q.w > 0) seg.push(['sidewalk', a, a + q.w]); }
       for (const [zone, a, b, mid] of seg) parts.push({ zone, side: sg, offs: (W) => (mid != null ? [W + a + 1e-3, W + mid, W + b] : [W + a + 1e-3, W + b]).map((v) => v * sg).sort((u, v) => u - v) }); }
     return parts.map((pt) => ({ zone: pt.zone, side: pt.side, rows: idx.map((i) => { const W = W0 + flareAt(A, P, A.s[i]);
-      return pt.offs(W).filter((v, k, a) => !k || v > a[k - 1] + 1e-6).map((o) => { section(A, P, A.s[i], o, true, sec); return { x: A.x[i] + A.nx[i] * o, z: A.z[i] + A.nz[i] * o, y: sec.z, o, s: A.s[i] }; }); }) }));
+      return pt.offs(W).map((o) => { /* the same points in every row (a part without a curb return repeats its edge), so the rows make a grid */ section(A, P, A.s[i], o, true, sec); return { x: A.x[i] + A.nx[i] * o, z: A.z[i] + A.nz[i] * o, y: sec.z, o, s: A.s[i] }; }); }) }));
   }
   /** Does the travelled way of a road (its curb returns included, pad metres more) cover the point? { s, d, side } or null. */
   function covers(res, x, z, pad) {

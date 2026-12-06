@@ -52,7 +52,7 @@ void main(){
  // layers: 0 asphalt, 1 chip seal, 2 gravel, 3 dirt, 4 concrete (curb, gutter), 5 sidewalk, 6 grass
  float layer=surf<.5?2.:surf<1.5?0.:surf<2.5?1.:3.,sc=surf<1.5&&surf>.5?3.:2.;vec2 uv=vec2(o,s);
  if(part<.5){ // the travelled way
-  if(tex>.5){vec4 t=tx(layer,uv/sc);col=t.rgb;if(layer==2.){col=mix(vec3(lum(col)),col,.45)*vec3(1.02,1.,.95)*1.08;}col*=.9+.2*n;}
+  if(tex>.5){vec4 t=tx(layer,uv/sc);col=t.rgb;if(layer==2.){col=mix(vec3(lum(col)),col,.18)*vec3(1.,.97,.9)*1.12;}col*=.9+.2*n;}
   else if(surf<.5)col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);else if(surf<1.5)col=mix(vec3(.15,.155,.16),vec3(.23,.23,.24),n)*(.92+.16*fine);else if(surf<2.5)col=mix(vec3(.29,.28,.27),vec3(.43,.41,.38),n)*(.78+.44*fine);else col=mix(vec3(.41,.33,.24),vec3(.56,.46,.34),n)*(.85+.25*fine);
   if(surf<.5||surf>2.5){float rut=smoothstep(.45,0.,abs(ao-hw*.45))*.16;col*=1.-rut;}
   if(surf>.5&&surf<1.5){ // painted lines: white edges; a yellow centre (dashed on two lanes, double solid on four or more); white lane lines between lanes
@@ -62,7 +62,7 @@ void main(){
     else if(lanes<1.5){}else col=mix(col,yellow,line(o,.06)*step(mod(s,9.),3.)*.9*wear);}
   }
  } else if(part<1.5){ // shoulder
-  if(tex>.5){col=tx(2.,uv/2.).rgb;col=mix(vec3(lum(col)),col,.45)*1.12;}else col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);col*=.93;
+  if(tex>.5){col=tx(2.,uv/2.).rgb;col=mix(vec3(lum(col)),col,.18)*vec3(1.,.97,.9)*1.15;}else col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);col*=.93;
  } else if(part<2.5){ // gutter pan: concrete, a joint every 3 m
   col=tex>.5?tx(4.,uv/3.).rgb*.92:vec3(.55,.55,.53)*(.9+.2*n);col*=1.-.45*line(mod(s+1.5,3.)-1.5,.012);
  } else if(part<3.5){ // curb: lighter concrete, the same joints
@@ -100,7 +100,7 @@ void main(){
       for (const strip of RD.surfaceStrips(res, 1)) {
         const R = strip.rows, base = v.length / 12, part = PART[strip.zone] ?? 1, cols = R.map((r) => r.length), C = Math.max(...cols); if (cols.some((c) => c !== C)) continue;
         for (let r = 0; r < R.length; r++) for (let c = 0; c < C; c++) { const a = R[Math.max(0, r - 1)][c], b = R[Math.min(R.length - 1, r + 1)][c], l = R[r][Math.max(0, c - 1)], rr = R[r][Math.min(C - 1, c + 1)];
-          const t1 = [b.x - a.x, b.y - a.y, b.z - a.z], t2 = [rr.x - l.x, rr.y - l.y, rr.z - l.z]; let nx = t1[1] * t2[2] - t1[2] * t2[1], ny = t1[2] * t2[0] - t1[0] * t2[2], nz = t1[0] * t2[1] - t1[1] * t2[0]; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } const ln = Math.hypot(nx, ny, nz) || 1, e = R[r][c];
+          const t1 = [b.x - a.x, b.y - a.y, b.z - a.z], t2 = [rr.x - l.x, rr.y - l.y, rr.z - l.z]; let nx = t1[1] * t2[2] - t1[2] * t2[1], ny = t1[2] * t2[0] - t1[0] * t2[2], nz = t1[0] * t2[1] - t1[1] * t2[0]; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } let ln = Math.hypot(nx, ny, nz); if (ln < 1e-9) { nx = 0; ny = 1; nz = 0; ln = 1; } const e = R[r][c];
           // markings: no edge lines on a street with curbs, on a curb return, or across another road; no centre line on a return or across another road
           let bits = 0; if (part === 0) { const f = RD.flareAt(A, P, e.s); if (curb || f > 0.05 || (others.length && inOther(e.x, e.z, 0.6, false))) bits |= 1; if (f > 0.05 || (P.flareStart && e.s < P.flareStart + 2) || (P.flareEnd && e.s > A.L - P.flareEnd - 2) || (others.length && inOther(e.x, e.z, 0.3, false))) bits |= 2; }
           v.push(e.x, zr + (e.y + 0.03 - zr) * ve, e.z, nx / ln, ny / ln, nz / ln, e.o, e.s, W0, part * 4 + sc, bits, lanes); }

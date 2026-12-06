@@ -157,3 +157,7 @@ test('fitting a street to a narrow prism gives way grass first, then sidewalk, t
   const f2 = R.fitToPrism(base, { topWidth: 8.5, ditchDepth: 0 }).params; assert.equal(f2.boulevard, 0); assert.ok(f2.sidewalk < 1.5); assert.ok(f2.surfaceWidth + R.hingeOut(f2, 1) + R.hingeOut(f2, -1) <= 8.5 + 1e-9);
   assert.equal(R.networkParams({ cls: 'LO', desc: 'ROAD - Local - 2 Lanes - Paved' }, null, 'curb').edge, 'curb'); assert.notEqual(R.networkParams({ cls: 'EX' }, null, 'curb').edge, 'curb', 'no curb on an expressway');
 });
+test('every drawn strip is a grid: the same number of points in every row, curb returns or not', () => {
+  const res = R.result(run(plane(() => 100), { profile: 'grade', zStart: 100, gradePct: 0, surfaceWidth: 7, edge: 'curb', flareStart: 6, flareEnd: 8, joinStart: true, joinEnd: true }).op);
+  for (const st of R.surfaceStrips(res, 1)) { const n = st.rows[0].length; assert.ok(st.rows.every((r) => r.length === n), st.zone + st.side); }
+});

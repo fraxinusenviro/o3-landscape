@@ -74,7 +74,8 @@ test('pieces of one road are joined, the through road across a junction too; sho
   assert.ok(ops.every((o) => o.type === 'road' && o.params.source === 'NSRN' && o.params.id));
   const side = ops.find((o) => o.params.name === 'Side Rd'), main = ops.find((o) => o.params.name === 'Main St'), edge = main.params.surfaceWidth / 2 + main.params.shoulderWidth;
   assert.equal(joins.length, 1); assert.ok(side.params.joinStart && !side.params.joinEnd && !main.params.joinStart && !main.params.joinEnd);
-  near(side.pts[0][1], edge, 0.3, 'the side road is cut back to the main road\'s shoulder edge'); near(side.params.flareStart, 6, 1e-9, 'a 6 m curb return on a paved local road');
+  near(side.pts[0][1] + side.params.overlapStart, edge, 0.3, 'the side road is cut back to the main road\'s shoulder edge, running on under it by its overlap'); near(side.params.overlapStart, 0.5, 1e-6, 'a square meeting overlaps half a metre'); near(side.params.flareStart, 6, 1e-9, 'a 6 m curb return on a paved local road');
+  assert.ok(ops.indexOf(side) < ops.indexOf(main), 'the side road is laid first');
 });
 test('a lesser road crossing a bigger one is split there, each half joining it', () => {
   const c = R.fromNetwork([{ line: [[-90, 0], [90, 0]], name: 'Big Rd', cls: 'AR', paved: true }, { line: [[10, -80], [10, 80]], name: 'Cross St', cls: 'LO', paved: true }], 200, 200);

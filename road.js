@@ -39,7 +39,7 @@
     designSpeed: 50, surfaceThk: 0.15, baseThk: 0.3, accept: [],
     // the edge: 'shoulder' (rural: shoulders, then ditches or slopes) or 'curb' (urban: gutter pan, curb, a grass strip, a sidewalk)
     edge: 'shoulder', gutterWidth: 0.45, curbHeight: 0.15, curbWidth: 0.15, boulevard: 1.5, sidewalk: 1.5, sidewalkSides: 'both', walkSlopePct: 2,
-    flareStart: 0, flareEnd: 0, joinStart: false, joinEnd: false,
+    flareStart: 0, flareEnd: 0, joinStart: false, joinEnd: false, overlapStart: 0, overlapEnd: 0,
   };
   /** Starting points. Typical values, NOT a standard: local road design guidance governs. */
   const PRESETS = [
@@ -115,7 +115,7 @@
   const halfMax = (P) => P.surfaceWidth / 2 + Math.max(P.flareStart || 0, P.flareEnd || 0) + Math.max(hingeOut(P, 1), hingeOut(P, -1));
   /** The widening of the travelled way into a junction (a curb return): a quarter circle of radius r tangent to the road's
    *  edge r from its end and to the crossing road's edge at it (its end), so f(end) = r. */
-  function flareAt(A, P, s) { let f = 0; const r1 = P.flareStart || 0, r2 = P.flareEnd || 0, d2 = A.L - s;
+  function flareAt(A, P, s0) { let f = 0; const r1 = P.flareStart || 0, r2 = P.flareEnd || 0, d2 = Math.max(0, A.L - s0 - (P.overlapEnd || 0)), s = Math.max(0, s0 - (P.overlapStart || 0)); // an overlap runs on under the other road at full width
     if (r1 > 0 && s < r1) f = r1 - Math.sqrt(Math.max(0, r1 * r1 - (r1 - s) * (r1 - s)));
     if (r2 > 0 && d2 < r2) f = Math.max(f, r2 - Math.sqrt(Math.max(0, r2 * r2 - (r2 - d2) * (r2 - d2)))); return f; }
   /** The finished surface at offset o (+ left) at chainage s: { z, zone, h, zh }. zone: 'road' (the travelled way, its curb
@@ -502,14 +502,22 @@
       // walk back from the end until the line is `cut` from the other road's centreline
       const L = SC.lineIndex(pts); let s0 = e ? L.L : 0, sIn = null; const dir = e ? -1 : 1;
       for (let s = s0; e ? s >= 0 : s <= L.L; s += dir * 0.25) { const p = SC.pointAt(L, s); if (SC.nearLine(LB, p[0], p[1], {}).d >= cut) { sIn = s; break; } }
-      if (sIn == null) continue; const keep = e ? [0, sIn] : [sIn, L.L]; if (keep[1] - keep[0] < 3 * Math.max(G.cx, G.cz)) continue;
+      if (sIn == null) continue;
+      // the end runs on under the other road, far enough that a skewed meeting leaves no gap at its acute corner (the other road, laid later, covers it)
+      const pa = SC.pointAt(L, sIn), pb = SC.pointAt(L, clamp(sIn + dir * 1, 0, L.L)), ta = [pb[0] - pa[0], pb[1] - pa[1]], nB = SC.nearLine(LB, pa[0], pa[1], {}), qb = SC.pointAt(LB, Math.min(LB.L, nB.s + 1)), qa = SC.pointAt(LB, Math.max(0, nB.s - 1));
+      const tb = [qb[0] - qa[0], qb[1] - qa[1]], c = Math.abs(ta[0] * tb[0] + ta[1] * tb[1]) / ((Math.hypot(...ta) * Math.hypot(...tb)) || 1), half = A.params.surfaceWidth / 2 + returnRadius(A.params);
+      const ov = clamp(0.5 + half * c / Math.max(0.2, Math.sqrt(1 - c * c)), 0.5, Math.max(0.5, cut - 0.5)), sEnd = clamp(sIn - dir * ov, 0, L.L);
+      const keep = e ? [0, sEnd] : [sEnd, L.L]; if (keep[1] - keep[0] - ov < 3 * Math.max(G.cx, G.cz)) continue;
       const np = [SC.pointAt(L, keep[0])]; for (let q = 0; q < pts.length; q++) if (L.cum[q] > keep[0] + 0.05 && L.cum[q] < keep[1] - 0.05) np.push(pts[q]); np.push(SC.pointAt(L, keep[1]));
       A.pts = np.map((q) => [+q[0].toFixed(3), +q[1].toFixed(3)]); Ls[a] = SC.lineIndex(A.pts);
-      const r = Math.min(returnRadius(A.params), Math.max(0, (keep[1] - keep[0]) / 3));
-      if (e) { A.params.joinEnd = true; A.params.flareEnd = +r.toFixed(2); } else { A.params.joinStart = true; A.params.flareStart = +r.toFixed(2); }
-      out.push({ road: A.params.name, onto: B.params.name, end: e ? 'end' : 'start', r });
+      const r = Math.min(returnRadius(A.params), Math.max(0, (keep[1] - keep[0] - ov) / 3));
+      if (e) { A.params.joinEnd = true; A.params.flareEnd = +r.toFixed(2); A.params.overlapEnd = +ov.toFixed(2); } else { A.params.joinStart = true; A.params.flareStart = +r.toFixed(2); A.params.overlapStart = +ov.toFixed(2); }
+      out.push({ road: A.params.name, onto: B.params.name, end: e ? 'end' : 'start', r, a: A, b: B });
     }
-    return out;
+    // every road is laid before the roads it ends on, so the road it meets is laid over its overlap and sets the junction
+    const level = new Map(ops.map((o) => [o, 0])); for (let it = 0; it < 8; it++) for (const j of out) level.set(j.b, Math.max(level.get(j.b), level.get(j.a) + 1));
+    const order = ops.map((o, i) => [o, i]).sort((x, y) => level.get(x[0]) - level.get(y[0]) || x[1] - y[1]).map((x) => x[0]); ops.splice(0, ops.length, ...order);
+    return out.map(({ a, b, ...rest }) => rest);
   }
   function onRoad(results, x, z, pad) { const o = {}; for (const r of results) { const P = r.P, h = halfMax(P) + (pad || 0), b = r.bb || (r.bb = SC.bounds(r.A.line)); if (x < b[0] - h || x > b[2] + h || z < b[1] - h || z > b[3] + h) continue; if (SC.nearLine(r.Lx || (r.Lx = SC.lineIndex(r.A.line)), x, z, o).d <= h) return true; } return false; }
 

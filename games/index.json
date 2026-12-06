@@ -1,0 +1,11 @@
+{
+  "about": "The games played in OZONE. Each has a folder of its own: games/<id>/ with its code, its data and levels/ (games/README.md).",
+  "games": [
+    {
+      "id": "botanyblast",
+      "name": "Botany Blast",
+      "dir": "games/botanyblast/",
+      "levels": "games/botanyblast/levels/index.json"
+    }
+  ]
+}

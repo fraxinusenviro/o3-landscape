@@ -1,7 +1,7 @@
 /* node test/botany.test.js — Botany Blast's rules: what kind of place a spot is, which plants suit it, placement, points, the heat map. */
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
-const B = require('../botany.js');
-const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '../botany/species.json'), 'utf8')), SP = B.decode(DATA), by = (slug) => SP.find((s) => s.slug === slug);
+const B = require('../games/botanyblast/botany.js');
+const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '../games/botanyblast/species.json'), 'utf8')), SP = B.decode(DATA), by = (slug) => SP.find((s) => s.slug === slug);
 const site = (o) => Object.assign({ depth: -1, shore: null, chan: null, wet: 0, forest: 0, conifer: 0.5, road: 0 }, o);
 
 test('the species list decodes whole: names, a photograph and its credit for every plant', () => {

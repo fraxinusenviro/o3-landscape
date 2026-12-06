@@ -224,8 +224,138 @@
   /** Polygons in local metres: the travelled way and the roadway to the hinge. */
   function polygons(res) { const A = res.A, P = res.P, W = P.surfaceWidth / 2, h = W + Math.max(0, P.shoulderWidth), ring = (w) => { const L = [], R = []; for (let i = 0; i < A.n; i += Math.max(1, Math.round(1 / A.ds))) { L.push([A.x[i] + A.nx[i] * w, A.z[i] + A.nz[i] * w]); R.push([A.x[i] - A.nx[i] * w, A.z[i] - A.nz[i] * w]); } const p = L.concat(R.reverse()); p.push(p[0]); return p; }; return { way: ring(W), roadway: ring(h) }; }
   /** Is (x, z) on the roadway of any of these results (pad metres beyond the hinge)? For keeping trees off the road. */
+
+  /* ================================================================ roads from a mapped network (NSRN) */
+  /** The template a mapped road class is given. Typical values for the class, NOT a standard and NOT what was built. */
+  const NETWORK_CLASS = {
+    EX: { label: 'Expressway', rank: 6, params: { surface: 'paved', surfaceWidth: 7.4, shoulderWidth: 3, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 1.0, cutHV: 3, fillHV: 4, maxGradePct: 6, designSpeed: 100, kValue: 30, surfaceThk: 0.12, baseThk: 0.6, smoothLen: 120 } },
+    FW: { label: 'Freeway', rank: 6, params: { surface: 'paved', surfaceWidth: 7.4, shoulderWidth: 3, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 1.0, cutHV: 3, fillHV: 4, maxGradePct: 6, designSpeed: 100, kValue: 30, surfaceThk: 0.12, baseThk: 0.6, smoothLen: 120 } },
+    AR: { label: 'Arterial', rank: 5, params: { surface: 'paved', surfaceWidth: 7.4, shoulderWidth: 2, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.9, cutHV: 2, fillHV: 3, maxGradePct: 7, designSpeed: 80, kValue: 20, surfaceThk: 0.1, baseThk: 0.5, smoothLen: 80 } },
+    CO: { label: 'Collector', rank: 4, params: { surface: 'paved', surfaceWidth: 7.2, shoulderWidth: 1.5, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.9, cutHV: 2, fillHV: 3, maxGradePct: 8, designSpeed: 70, kValue: 15, surfaceThk: 0.1, baseThk: 0.45, smoothLen: 60 } },
+    LO: { label: 'Local', rank: 3, params: { surface: 'paved', surfaceWidth: 6.6, shoulderWidth: 0.8, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.7, cutHV: 2, fillHV: 3, maxGradePct: 10, designSpeed: 50, kValue: 8, surfaceThk: 0.08, baseThk: 0.35, smoothLen: 40 } },
+    RP: { label: 'Ramp', rank: 5, params: { surface: 'paved', surfaceWidth: 4.8, shoulderWidth: 2, crown: 'left', crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.9, cutHV: 2, fillHV: 3, maxGradePct: 7, designSpeed: 60, kValue: 15, surfaceThk: 0.1, baseThk: 0.5, smoothLen: 60 } },
+    LA: { label: 'Lane', rank: 2, params: { surface: 'gravel', surfaceWidth: 4, shoulderWidth: 0.3, crossfallPct: 4, ditchDepth: 0.4, cutHV: 2, fillHV: 2, maxGradePct: 12, designSpeed: 30, kValue: 4, surfaceThk: 0.15, baseThk: 0.25, smoothLen: 30 } },
+    RA: { label: 'Resource road', rank: 1, params: { surface: 'gravel', surfaceWidth: 4.5, shoulderWidth: 0.3, crossfallPct: 4, ditchDepth: 0.5, cutHV: 1.5, fillHV: 2, maxGradePct: 12, designSpeed: 30, kValue: 4, surfaceThk: 0.15, baseThk: 0.25, smoothLen: 30 } },
+    DW: { label: 'Dry-weather road', rank: 0, params: { surface: 'dirt', surfaceWidth: 3.5, shoulderWidth: 0.25, crossfallPct: 3, ditch: false, cutHV: 1.5, fillHV: 2, maxGradePct: 15, designSpeed: 20, kValue: 3, surfaceThk: 0.1, baseThk: 0.15, smoothLen: 20 } },
+  };
+  /** The class a mapped road reads as: its ROADCLASS, else what its description says, else a local road. */
+  function networkClass(r) {
+    const c = String((r && r.cls) || '').toUpperCase(), d = String((r && r.desc) || '');
+    if (NETWORK_CLASS[c]) return c; if (/Ramp/i.test(d)) return 'RP'; if (/Resource/i.test(d)) return 'RA'; if (/Dry Weather/i.test(d)) return 'DW'; if (/Lane|Alley|Driveway/i.test(d)) return 'LA'; return 'LO';
+  }
+  /** The parameters a mapped road is designed with: its class template, gravel where the map says unpaved, its name. */
+  function networkParams(r, base) {
+    const k = networkClass(r), C = NETWORK_CLASS[k], p = { ...(base || C.params) };
+    if (!base && r && r.paved === false && p.surface === 'paved') Object.assign(p, { surface: 'gravel', crossfallPct: 4, surfaceThk: 0.15 });
+    p.name = r && r.name ? r.name : C.label; return p;
+  }
+  /** The parts of a polyline inside the box [x0, z0, x1, z1] (Liang–Barsky on each segment). */
+  function clipToBox(line, b) {
+    const out = []; let cur = null; const inside = (p) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
+    for (let q = 0; q + 1 < line.length; q++) {
+      const a = line[q], c = line[q + 1], dx = c[0] - a[0], dz = c[1] - a[1]; let t0 = 0, t1 = 1, ok = true;
+      for (const [pp, qq] of [[-dx, a[0] - b[0]], [dx, b[2] - a[0]], [-dz, a[1] - b[1]], [dz, b[3] - a[1]]]) {
+        if (Math.abs(pp) < 1e-12) { if (qq < 0) { ok = false; break; } continue; } const t = qq / pp;
+        if (pp < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; }
+      }
+      if (!ok) { if (cur) { out.push(cur); cur = null; } continue; }
+      const p0 = [a[0] + t0 * dx, a[1] + t0 * dz], p1 = [a[0] + t1 * dx, a[1] + t1 * dz];
+      if (!cur) cur = [p0]; cur.push(p1);
+      if (t1 < 1 && !inside(c)) { out.push(cur); cur = null; }
+    }
+    if (cur) out.push(cur); return out.filter((l) => l.length > 1);
+  }
+  /** Join pieces of one road that meet end to end where nothing else meets them (the map splits a road at every
+   *  junction and every change of attribute). Same class and the same name only. */
+  function joinPieces(items, tol) {
+    const key = (p) => Math.round(p[0] / tol) + ',' + Math.round(p[1] / tol), deg = new Map();
+    for (const it of items) for (const p of [it.line[0], it.line[it.line.length - 1]]) deg.set(key(p), (deg.get(key(p)) || 0) + 1);
+    const left = items.slice(), out = [];
+    while (left.length) {
+      let it = left.shift(), line = it.line.slice(), grew = true;
+      while (grew) { grew = false;
+        for (let k = 0; k < left.length; k++) { const o = left[k]; if (o.cls !== it.cls || o.name !== it.name || o.paved !== it.paved) continue;
+          const a0 = line[0], a1 = line[line.length - 1], b0 = o.line[0], b1 = o.line[o.line.length - 1], j = (p) => deg.get(key(p)) === 2;
+          let nl = null;
+          if (key(a1) === key(b0) && j(a1)) nl = line.concat(o.line.slice(1)); else if (key(a1) === key(b1) && j(a1)) nl = line.concat(o.line.slice(0, -1).reverse());
+          else if (key(a0) === key(b1) && j(a0)) nl = o.line.slice(0, -1).concat(line); else if (key(a0) === key(b0) && j(a0)) nl = o.line.slice(1).reverse().concat(line);
+          if (nl && key(nl[0]) !== key(nl[nl.length - 1])) { line = nl; left.splice(k, 1); grew = true; break; } }
+      }
+      out.push({ ...it, line });
+    }
+    return out;
+  }
+  /** Mapped road lines (metres, as the GIS layer reads them: { line, name, cls, desc, paved }) as road designs on a
+   *  terrain W × D: clipped to the terrain less a margin, joined, too-short pieces dropped, each given its class's template.
+   *  Returns candidates (not yet operations): { line, name, cls, label, rank, lengthM, params }, lowest rank first (a
+   *  later road sets the roadway where two cross, so the bigger road wins the junction). */
+  function fromNetwork(roads, W, D, opt = {}) {
+    const m = opt.margin == null ? 4 : opt.margin, minLen = opt.minLength == null ? 20 : opt.minLength, b = [-W / 2 + m, -D / 2 + m, W / 2 - m, D / 2 - m], pieces = [];
+    for (const r of roads || []) { if (!r || !r.line || r.line.length < 2) continue; const cls = networkClass(r);
+      for (const l of clipToBox(r.line, b)) pieces.push({ line: l, name: r.name || '', cls, paved: r.paved !== false, desc: r.desc || '' }); }
+    const out = [];
+    for (const p of joinPieces(pieces, 0.5)) { const L = SC.lineIndex(p.line).L; if (L < minLen) continue; const C = NETWORK_CLASS[p.cls];
+      out.push({ line: p.line, name: p.name, cls: p.cls, label: C.label, rank: C.rank, lengthM: L, paved: p.paved, params: networkParams(p, opt.params) }); }
+    return out.sort((a, b) => a.rank - b.rank || b.lengthM - a.lengthM);
+  }
+  /** The road prism the elevation already shows along a mapped line (LiDAR sees a built road: its flat top, its ditches).
+   *  At a station every `step` metres, the ground across the line is read outward from the centreline on each side: the
+   *  TOP ends where the ground leaves the centreline's level by more than a crown or crossfall would allow (tol + cross × d,
+   *  two readings in a row, so a single noisy cell does not end it); a DITCH is the lowest ground within `ditchReach` beyond
+   *  that edge, measured below the lower of its two rims (the edge, and the ground it rises back to beyond: a fill slope
+   *  that never rises again is not a ditch). Medians over the stations, so junctions, bridges and culverts do not decide it.
+   *  A side whose ground never leaves the level within maxHalf shows no prism there (found = false): nothing to keep within.
+   *  Returns { stations, used, topWidth, left, right, ditchDepth, ditchReach, found } (metres) or null with no readable ground. */
+  function measurePrism(G, values, line, opt = {}) {
+    const step = opt.step || 10, maxHalf = opt.maxHalf || 20, tol = opt.tol == null ? 0.12 : opt.tol, cross = opt.cross == null ? 0.05 : opt.cross, reach = opt.ditchReach || 6, cell = Math.max(G.cx, G.cz), dd = Math.max(0.25, cell / 2);
+    const I = SC.lineIndex(line), L = I.L, z = (x, y) => SC.sample(G, values, x, y), med = (a) => { if (!a.length) return NaN; const b = a.slice().sort((p, q) => p - q), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+    const at = (s) => { let q = 1; while (q < I.cum.length - 1 && I.cum[q] < s) q++; const a = line[q - 1], b = line[q], seg = I.cum[q] - I.cum[q - 1] || 1, t = clamp((s - I.cum[q - 1]) / seg, 0, 1), tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg; return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), nx: tz, nz: -tx }; };
+    const tops = { l: [], r: [] }, ditches = [], reaches = []; let n = 0, used = 0, foundSides = 0, sides = 0;
+    for (let s = Math.min(step / 2, L / 2); s < L; s += step) {
+      n++; const P = at(s), z0 = med([-0.5, 0, 0.5].map((o) => z(P.x + P.nx * o, P.z + P.nz * o)).filter(Number.isFinite)); if (!Number.isFinite(z0)) continue; used++;
+      for (const [k, sg] of [['l', 1], ['r', -1]]) { sides++; let edge = null, run = 0;
+        for (let d = dd; d <= maxHalf; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (!Number.isFinite(v)) break; if (Math.abs(v - z0) > tol + cross * d) { if (++run >= 2) { edge = d - dd; break; } } else run = 0; }
+        if (edge == null) continue; foundSides++;
+        // the departure is found with a crown's allowance; the edge is the last reading still within plain tolerance of the centreline
+        let top = Math.max(dd, edge - dd); while (top > dd) { const v = z(P.x + sg * P.nx * top, P.z + sg * P.nz * top); if (Number.isFinite(v) && Math.abs(v - z0) <= tol) break; top -= dd; } tops[k].push(top);
+        const ze = z(P.x + sg * P.nx * top, P.z + sg * P.nz * top); let lo = ze, at2 = top;
+        for (let d = top + dd; d <= top + reach; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (Number.isFinite(v) && v < lo) { lo = v; at2 = d; } }
+        let back = -Infinity; for (let d = at2 + dd; d <= top + reach + 3; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (Number.isFinite(v) && v > back) back = v; } // a ditch rises again on its far side; a fill slope does not
+        const depth = Number.isFinite(ze) ? Math.min(ze, back) - lo : 0;
+        if (depth > 0.05) { ditches.push(depth); reaches.push(at2 - top); } else { ditches.push(0); reaches.push(0); } }
+    }
+    if (!used) return null;
+    const left = med(tops.l), right = med(tops.r), found = foundSides >= sides * 0.4;
+    return { stations: n, used, found, left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null,
+      topWidth: found && Number.isFinite(left) && Number.isFinite(right) ? left + right : null, ditchDepth: ditches.length ? med(ditches) : 0, ditchReach: reaches.length ? med(reaches) : 0 };
+  }
+  /** A road's parameters held within the prism the ground shows (measurePrism): the travelled way and shoulders no wider
+   *  than the measured top, a ditch only where one shows and no deeper than it, the slopes tied off within the ditches, and
+   *  the grade line following the existing (built) road surface: no raise, light smoothing, the maximum grade not imposed.
+   *  Where no prism shows, the template stands, apart from the grade line. Returns { params, fit } (fit says what changed). */
+  function fitToPrism(params, M) {
+    const P = { ...params, profile: 'ground', raise: 0, smoothLen: Math.min(params.smoothLen || 40, 20), maxGradePct: Math.max(params.maxGradePct || 10, 25), controls: [] }, fit = { measured: !!(M && M.topWidth), changed: [] };
+    if (!M || !M.topWidth) return { params: P, fit };
+    const top = M.topWidth, sw = P.surfaceWidth, sh = Math.max(0, P.shoulderWidth);
+    if (sw + 2 * sh > top) { const nsw = Math.max(2.5, Math.min(sw, top)), nsh = Math.max(0, Math.min(sh, (top - nsw) / 2)); if (nsw < sw) fit.changed.push('surface ' + sw + ' → ' + +nsw.toFixed(1) + ' m'); if (nsh < sh) fit.changed.push('shoulders ' + sh + ' → ' + +nsh.toFixed(1) + ' m'); P.surfaceWidth = +nsw.toFixed(2); P.shoulderWidth = +nsh.toFixed(2); }
+    if (P.ditch !== false) { if (M.ditchDepth < 0.15) { P.ditch = false; fit.changed.push('no ditch (none shows)'); } else if (M.ditchDepth < P.ditchDepth) { fit.changed.push('ditch ' + P.ditchDepth + ' → ' + +M.ditchDepth.toFixed(2) + ' m deep'); P.ditchDepth = +M.ditchDepth.toFixed(2); } }
+    const tie = Math.max(2, Math.min(P.tieLimit || 30, (M.ditchReach || 0) + 3)); if (tie < (P.tieLimit || 30)) P.tieLimit = +tie.toFixed(1);
+    return { params: P, fit };
+  }
+  /** A candidate as a road operation on a terrain G (its centreline smoothed as a drawn one is, unless keepLine). A loop
+   *  (a crescent or a cul-de-sac drawn back on itself) is split into two roads, since a centreline cannot cross itself. */
+  function networkOps(G, cands, opt = {}) {
+    const ops = [], skipped = [], fitted = [], stamp = Date.now().toString(36);
+    cands.forEach((c, i) => {
+      let lines = [c.line]; if (SC.selfIntersects(c.line, false) || Math.hypot(c.line[0][0] - c.line[c.line.length - 1][0], c.line[0][1] - c.line[c.line.length - 1][1]) < 1) { const h = Math.floor(c.line.length / 2); lines = h >= 1 ? [c.line.slice(0, h + 1), c.line.slice(h)] : [c.line]; }
+      lines.forEach((l, k) => { const pts = prepareCentreline(G, l, { smooth: !opt.keepLine }); let params = { ...DEFAULTS, ...c.params, id: 'ro-' + stamp + '-' + i + (lines.length > 1 ? '-' + k : ''), name: c.name || c.label, source: 'NSRN', roadClass: c.cls };
+        if (opt.values) { const M = measurePrism(G, opt.values, pts), F = fitToPrism(params, M); params = F.params; params.prism = M && M.topWidth ? { topWidth: +M.topWidth.toFixed(2), ditchDepth: +M.ditchDepth.toFixed(2) } : null; if (F.fit.changed.length) fitted.push({ name: params.name, changed: F.fit.changed }); }
+        const op = { type: 'road', pts, params }, errs = validate(G, op); if (errs.length) skipped.push({ name: params.name, why: errs[0] }); else ops.push(op); });
+    });
+    return { ops, skipped, fitted };
+  }
   function onRoad(results, x, z, pad) { const o = {}; for (const r of results) { const P = r.P, h = P.surfaceWidth / 2 + Math.max(0, P.shoulderWidth) + (pad || 0), b = r.bb || (r.bb = SC.bounds(r.A.line)); if (x < b[0] - h || x > b[2] + h || z < b[1] - h || z > b[3] + h) continue; if (SC.nearLine(r.Lx || (r.Lx = SC.lineIndex(r.A.line)), x, z, o).d <= h) return true; } return false; }
 
   if (SC && SC.register) SC.register('road', { kind: 'line', label: 'Road', validate, evaluate });
-  return { VERSION, DEFAULTS, PRESETS, SURFACES, norm, fmtSta, smoothLine, prepareCentreline, pviProfile, stations, section, validate, evaluate, result, minRadius, profileRows, sectionAt, surfaceStrips, polygons, onRoad };
+  return { VERSION, DEFAULTS, PRESETS, SURFACES, norm, fmtSta, smoothLine, prepareCentreline, pviProfile, stations, section, validate, evaluate, result, minRadius, profileRows, sectionAt, surfaceStrips, polygons, onRoad, NETWORK_CLASS, networkClass, networkParams, clipToBox, fromNetwork, networkOps, measurePrism, fitToPrism };
 });

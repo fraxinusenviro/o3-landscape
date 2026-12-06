@@ -1484,7 +1484,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   drawAvatar(proj,view,S.dt||.016);
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
-  if(typeof drawBotany==='function')drawBotany(proj,view,time); // Botany Blast's badges and heat map (botany.js)
+  if(typeof drawBotany==='function')drawBotany(proj,view,time); // Botany Blast's badges and heat map (games/botanyblast/botany.js)
   if(hdr)POST.end(proj); // resolve, ambient occlusion, bloom, tone curve: the picture, on the canvas (post.js)
   updateNavigator(view);
   if(typeof updatePins==='function')updatePins(proj,view);
@@ -2054,7 +2054,7 @@ function cleanDetail(src,nodata){const out=new Float32Array(src.length);let sum=
 function applyDEM(heights,metersX,metersZ,info){
  if(!(heights instanceof Float32Array)||heights.length!==N*N)heights=resampleGrid(heights,N,N,NaN);
  if(!heights.every(Number.isFinite))throw new Error('DEM contained invalid elevations');
- S.heights=heights;S.width=metersX;S.depth=metersZ;S.source='imported';S.seed+=17;if(info.origin)S.origin=info.origin;S.georef=!!info.origin;
+ S.heights=heights;S.width=metersX;S.depth=metersZ;S.source=info.source||'imported';S.demInput={heights,metersX,metersZ,info};/* a game level (games/levelkit.js) carries these */S.seed+=17;if(info.origin)S.origin=info.origin;S.georef=!!info.origin;
  S.cloud=null;CLOUD.count=0;if(S.canopy==='cloud')S.canopy='chm';$('cloudStats').textContent='';$('cloudProject').innerHTML='';$('cloudProjectRow').style.display='none';S.detail=info.detail||null;smoothSurface();S.chm=info.chm||null;S.hgrid=info.hgrid||null;S.mapped=info.mapped||null;updateCanopyPanel();
  computeStats();S.showWater=false;$('waterToggle').checked=false;$('waterToggle').disabled=true;$('waterToggle').parentElement.style.opacity='.42';
  $('sourceName').textContent=info.name;$('sourceDetails').textContent=info.details.replace('{min}',S.min.toFixed(1)).replace('{max}',S.max.toFixed(1));

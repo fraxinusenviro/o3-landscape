@@ -16,8 +16,8 @@
  * NOT RECORDS  The placements are GENERATED from the terrain, the water and the vegetation of the scene. They are not
  *            observations of anything: no real locality of any plant, rare or common, is used or implied. The game says so on
  *            its start card and its list.
- * THE PLANTS  botany/species.json, built by tools/build-botany.mjs from fraxinusenviro/NSFLORA (Fraxinus: NS Flora Explorer):
- *            1,482 species with a licensed photograph. Sources and licences: botany/SOURCES.md. Photographs are shown from
+ * THE PLANTS  games/botanyblast/species.json, built by tools/build-botany.mjs from fraxinusenviro/NSFLORA (Fraxinus: NS Flora Explorer):
+ *            1,482 species with a licensed photograph. Sources and licences: games/botanyblast/SOURCES.md. Photographs are shown from
  *            iNaturalist's open-data store with their observer and licence; none is copied here.
  *
  * The rules — habitat of a place, which plants suit it, placement, points, the heat map — are pure and tested
@@ -33,7 +33,7 @@
   const GROUP_LABEL = { tree: 'Tree', shrub: 'Shrub', vine: 'Vine', 'fern-ally': 'Fern or ally', graminoid: 'Grass, sedge or rush', 'forest-herb': 'Forest herb', 'wetland-herb': 'Wetland herb', 'aquatic-plant': 'Aquatic plant', 'other-herb': 'Herb', unclassified: 'Plant' };
   const GROUP_COLOR = { tree: [0.20, 0.55, 0.25], shrub: [0.55, 0.42, 0.20], vine: [0.52, 0.30, 0.62], 'fern-ally': [0.12, 0.60, 0.50], graminoid: [0.78, 0.68, 0.22], 'forest-herb': [0.86, 0.36, 0.52], 'wetland-herb': [0.22, 0.56, 0.84], 'aquatic-plant': [0.14, 0.38, 0.78], 'other-herb': [0.92, 0.52, 0.18], unclassified: [0.6, 0.6, 0.6] };
 
-  /** The species list as objects, from botany/species.json (rows of the fields it names). */
+  /** The species list as objects, from species.json (rows of the fields it names). */
   function decode(data) {
     const F = data.fields, ix = (k) => F.indexOf(k);
     return data.species.map((r, i) => ({ i, slug: r[ix('slug')], scientific: r[ix('scientific')], common: r[ix('common')], family: r[ix('family')], group: data.groups[r[ix('group')]] || 'unclassified',
@@ -177,7 +177,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   const GROUPS = Object.keys(B.GROUP_LABEL);
 
   /* ---- the plants */
-  function loadSpecies() { return G.loading || (G.loading = fetch('botany/species.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => { G.data = d; G.species = B.decode(d); return G.species; }).catch((e) => { G.loading = null; throw e; })); }
+  function loadSpecies() { return G.loading || (G.loading = fetch('games/botanyblast/species.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => { G.data = d; G.species = B.decode(d); return G.species; }).catch((e) => { G.loading = null; throw e; })); }
 
   /* ---- the ground: what kind of place each spot is, from the scene */
   const TG = 56;
@@ -284,12 +284,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   const now = () => performance.now() / 1000, clock = () => (G.over ? G.tEnd : now() - G.t0);
   function start(mode) {
     return loadSpecies().then(() => {
-      initGL(); G.mode = mode === 'survey' ? 'survey' : 'blitz'; G.seed = (Math.random() * 1e9) >>> 0; G.trees = treeGrid();
-      G.obs = B.place({ species: G.species, width: S.width, depth: S.depth, count: B.countFor(S.width, S.depth), seed: G.seed, siteAt });
+      // a level (games/levelkit.js) may set the clock, how many plants, and whether they stand in the same places every game
+      const LS = G.level && G.level.settings, minutes = LS ? LS.minutes : 10;
+      initGL(); G.mode = mode === 'survey' ? 'survey' : 'blitz'; G.seed = LS && LS.seed != null ? LS.seed : (Math.random() * 1e9) >>> 0; G.trees = treeGrid();
+      G.obs = B.place({ species: G.species, width: S.width, depth: S.depth, count: (LS && LS.count) || B.countFor(S.width, S.depth), seed: G.seed, siteAt });
       if (G.obs.length < 8) { showToast('Botany Blast found too little ground to plant here'); return false; }
       for (const o of G.obs) { const d = waterAt(o.x, o.z); o.y = heightAt(o.x, o.z) + Math.max(0, d) + 1.9; }
-      G.gone = new Set(); G.game = B.newGame(G.mode, 600); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; uploadMarkers(); buildUI(); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
-      showToast('Botany Blast · ' + G.obs.length + ' plants to find' + (G.mode === 'blitz' ? ' · 10 minutes' : '')); return true;
+      G.gone = new Set(); G.game = B.newGame(G.mode, minutes * 60); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; uploadMarkers(); buildUI(); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
+      showToast('Botany Blast · ' + G.obs.length + ' plants to find' + (G.mode === 'blitz' ? ' · ' + minutes + ' minutes' : '')); return true;
     }, (e) => { showToast('Botany Blast could not load its plants (' + e.message + ')'); return false; });
   }
   function finish() {
@@ -329,8 +331,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       '<div class="bb-xp" id="bbXp" hidden><div class="bb-move" id="bbMove" role="group" aria-label="How you move"><button type="button" data-bbmode="walk" title="On foot: collect within 4 m (1)">Walk</button><button type="button" data-bbmode="drive" title="A vehicle: collect within 7 m (4)">Drive</button><button type="button" data-bbmode="fly" title="Fly: collect within 9 m, low over the badge (2)">Fly</button></div>' +
       '<div class="bb-btns"><button type="button" id="bbListBtn" title="Your list (L)">List</button><button type="button" id="bbHeatBtn" title="Heat map of plants still to find (H)">Heat map</button><button type="button" id="bbAgainBtn" title="Start again on this map: new placements, score back to 0">Play again</button><button type="button" id="bbEndBtn" title="Finish and see the score">Finish</button></div></div>');
     mk('bbCard', 'bb-card', '<button type="button" class="bb-x" id="bbCardX" aria-label="Close">×</button><div id="bbCardBody"></div>');
-    mk('bbList', 'bb-list', '<div class="bb-list-head"><b>Your list</b><span id="bbListStats"></span><button type="button" class="bb-x" id="bbListX" aria-label="Close">×</button></div><div id="bbListBody" class="bb-list-body"></div><div class="bb-note">Generated placements for a game — not records of where any plant grows. Plant data: Fraxinus NS Flora Explorer (see botany/SOURCES.md).</div>');
-    mk('bbEnd', 'bb-end', '<div id="bbEndBody"></div><div class="bb-btns"><button type="button" id="bbAgain" title="The same map, new placements">Play again here</button><button type="button" id="bbEndList">See the list</button><button type="button" id="bbKeep">Keep exploring</button><button type="button" id="bbNew" class="bb-play-only">New square</button><button type="button" id="bbQuit">Close the game</button></div>');
+    mk('bbList', 'bb-list', '<div class="bb-list-head"><b>Your list</b><span id="bbListStats"></span><button type="button" class="bb-x" id="bbListX" aria-label="Close">×</button></div><div id="bbListBody" class="bb-list-body"></div><div class="bb-note">Generated placements for a game — not records of where any plant grows. Plant data: Fraxinus NS Flora Explorer (see games/botanyblast/SOURCES.md).</div>');
+    mk('bbEnd', 'bb-end', '<div id="bbEndBody"></div><div class="bb-btns"><button type="button" id="bbAgain" title="The same map, new placements">Play again here</button><button type="button" id="bbEndList">See the list</button><button type="button" id="bbKeep">Keep exploring</button><button type="button" id="bbNew" class="bb-play-only">Another level</button><button type="button" id="bbQuit">Close the game</button></div>');
     $b('bbListBtn').addEventListener('click', () => toggleList()); $b('bbHeatBtn').addEventListener('click', () => toggleHeat()); const twice = (b, label, ask, act) => { if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = ask; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('ask'); b.textContent = label; }, 3000); return; } clearTimeout(b._t); b.classList.remove('ask'); b.textContent = label; act(); };
     $b('bbEndBtn').addEventListener('click', () => { if (G.over) { $b('bbEnd').hidden = false; return; } twice($b('bbEndBtn'), 'Finish', 'Finish?', finish); });
     $b('bbAgainBtn').addEventListener('click', () => (G.over || !G.gone.size ? again() : twice($b('bbAgainBtn'), 'Play again', 'Start over?', again)));
@@ -338,7 +340,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
     $b('bbMove').addEventListener('click', (e) => { const b = e.target.closest('[data-bbmode]'); if (b && typeof setMode === 'function') { setMode(b.dataset.bbmode); syncHud(true); } });
     $b('bbCardX').addEventListener('click', hideCard); $b('bbCard').addEventListener('click', (e) => { if (e.target.id !== 'bbCardX') { G.pinned = true; $b('bbCard').classList.add('pinned'); } });
     $b('bbListX').addEventListener('click', () => toggleList(false)); $b('bbAgain').addEventListener('click', again); $b('bbEndList').addEventListener('click', () => { $b('bbEnd').hidden = true; toggleList(true); });
-    $b('bbKeep').addEventListener('click', () => { $b('bbEnd').hidden = true; }); $b('bbQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit())); $b('bbNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) OzoneLaunchUI.play('botany'); });
+    $b('bbKeep').addEventListener('click', () => { $b('bbEnd').hidden = true; }); $b('bbQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit())); $b('bbNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) { OzoneLaunchUI.open(); OzoneLaunchUI.levels('botanyblast'); } });
     $b('bbListBody').addEventListener('click', (e) => { const row = e.target.closest('[data-sp]'); if (!row) return; const sp = G.species[+row.dataset.sp], en = G.game.species.get(sp.i); showCard(sp, { habitat: en.habitat, concern: B.concern(sp) }, null, true); });
   }
   const playing = () => !!document.body.dataset.play;
@@ -397,12 +399,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   document.addEventListener('keydown', (e) => { if (!G.on || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement?.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return; const k = e.key.toLowerCase(); if (k === 'l') toggleList(); else if (k === 'h') toggleHeat(); });
 
   /* ---- the start card */
-  function open() {
+  /** The start card. A level (games/levelkit.js) gives its name and settings; with none the square is played as it is. */
+  function open(level) {
+    G.level = level && level.settings ? { name: level.name, settings: level.settings, about: level.about || '' } : null;
     buildUI(); let s = $b('bbStart'); if (!s) { const host = $b('bbHud').parentElement; s = document.createElement('div'); s.id = 'bbStart'; s.className = 'bb-end bb-start panel'; host.append(s);
       s.innerHTML = '<button type="button" class="bb-x" id="bbStartX" aria-label="Close">×</button><div class="bb-title">Botany Blast</div><p>Plants of Nova Scotia are hidden across this landscape, each on ground that suits it: bog plants on the bog, shore plants by the water, weeds along the road. Go to a floating badge to collect it. Each find shows a card and joins your list.</p>' +
         '<p><b>Points</b> · seldom-photographed plants score more (10 to 60) · conservation concern adds 60, 120 or 200 · the first of a family 20, the first from a habitat 30 · introduced plants half · finds within 25 s build a streak to ×1.5.</p><p><b>H</b> heat map of what is left · <b>L</b> your list.</p>' +
         '<div class="bb-btns"><button type="button" id="bbGoBlitz"><b>Blitz</b><small>10 minutes</small></button><button type="button" id="bbGoSurvey"><b>Survey</b><small>no clock, find them all</small></button></div><button type="button" class="quiet-button bb-play-only" id="bbStartLeave">Leave the game</button><p class="bb-note" id="bbStartNote">The placements are generated from this scene for the game. They are not records: no real locality of any plant is used. Plant names, ranks, habitats and photographs are from the Fraxinus NS Flora Explorer; photographs © their observers on iNaturalist.</p>';
       $b('bbStartX').addEventListener('click', () => { s.hidden = true; }); $b('bbStartLeave').addEventListener('click', () => { s.hidden = true; if (window.OzoneLaunchUI) OzoneLaunchUI.leave(); }); $b('bbGoBlitz').addEventListener('click', () => start('blitz')); $b('bbGoSurvey').addEventListener('click', () => start('survey')); }
+    const LS = G.level && G.level.settings; s.querySelector('.bb-title').textContent = G.level ? 'Botany Blast · ' + G.level.name : 'Botany Blast'; $b('bbGoBlitz').querySelector('small').textContent = (LS ? LS.minutes : 10) + ' minutes';
+    for (const [id, m] of [['bbGoBlitz', 'blitz'], ['bbGoSurvey', 'survey']]) $b(id).classList.toggle('on', !!LS && LS.mode === m);
     s.hidden = false; $b('bbEnd').hidden = true; loadSpecies().catch(() => { $b('bbStartNote').textContent = 'The plant list could not be loaded. Check the connection and try again.'; });
   }
   const bind = $b('botanyStart'); if (bind) bind.addEventListener('click', open);

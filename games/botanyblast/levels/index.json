@@ -1,0 +1,13 @@
+{
+  "about": "Botany Blast levels. Each is a .o3level file exported from Design (Move ▸ Game ▸ Export as game level). Add a line here for each file put in this folder.",
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Level 1",
+      "file": "level-1.o3level",
+      "size": 1000,
+      "place": "Halifax, Nova Scotia",
+      "about": "Lakes and woods beside a highway on the edge of Halifax. The first designed level."
+    }
+  ]
+}

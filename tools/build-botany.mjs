@@ -2,11 +2,11 @@
  *
  *   node tools/build-botany.mjs ../nsflora        (after `npm ci && npm run pipeline` there)
  *
- * Reads NSFLORA's published data (public/data) and writes botany/species.json: one compact row for each species that has
+ * Reads NSFLORA's published data (public/data) and writes games/botanyblast/species.json: one compact row for each species that has
  * a licensed photograph — names, family, functional group, habitat tags, wetland class, conservation rank, origin, how often
  * it is photographed in Nova Scotia, a short habitat line, and the photograph's address and credit. Nothing is invented
  * here: every field is NSFLORA's, whose own sources and licences are in its SOURCES_AND_LICENSING.md (summarised in
- * botany/SOURCES.md). Photographs are not copied: the game shows them from iNaturalist's open-data store, with their credit. */
+ * games/botanyblast/SOURCES.md). Photographs are not copied: the game shows them from iNaturalist's open-data store, with their credit. */
 import fs from 'node:fs'; import path from 'node:path';
 const root = process.argv[2]; if (!root) { console.error('usage: node tools/build-botany.mjs <path to nsflora>'); process.exit(1); }
 const D = path.join(root, 'public/data'), read = (f) => JSON.parse(fs.readFileSync(path.join(D, f), 'utf8'));
@@ -28,5 +28,5 @@ rows.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 const out = { v: 1, from: 'fraxinusenviro/NSFLORA', built: manifest.builtAt.slice(0, 10), sources: manifest.sources.map((s) => ({ id: s.sourceId, name: s.name, version: s.version })),
   groups: GROUPS, habitats: HABITATS, licences: LICENCES, origins: ORIGINS, photo: PHOTO, observation: 'https://www.inaturalist.org/observations/', page: 'https://fraxinusenviro.github.io/NSFLORA/',
   fields: ['slug', 'scientific', 'common', 'family', 'group', 'habitats', 'wetland', 'srank', 'origin', 'tier', 'habitat', 'photo', 'by', 'observation', 'licence'], species: rows };
-fs.writeFileSync('botany/species.json', JSON.stringify(out));
-console.log(rows.length + ' species written (' + skipped + ' skipped), ' + Math.round(fs.statSync('botany/species.json').size / 1024) + ' kB');
+fs.writeFileSync('games/botanyblast/species.json', JSON.stringify(out));
+console.log(rows.length + ' species written (' + skipped + ' skipped), ' + Math.round(fs.statSync('games/botanyblast/species.json').size / 1024) + ' kB');

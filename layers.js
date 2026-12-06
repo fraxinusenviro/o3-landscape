@@ -79,7 +79,8 @@ function uploadLandTextures() {
 }
 
 /* ---------------------------------------------------------------- reading the layers */
-async function loadLayers(choices) {
+// opts.data: the features already in hand (a game level carries them, games/levelkit.js) — nothing is fetched.
+async function loadLayers(choices, opts) {
   if (choices) Object.assign(LAYERS.choices, choices);
   if (!S.georef) { showToast('GIS layers need real terrain: load an HRDEM square first (the demonstration terrain is synthetic)'); updateLayersPanel(); return; }
   if (LAYERS.loading) LAYERS.loading.abort();
@@ -87,16 +88,17 @@ async function loadLayers(choices) {
   const [lat, lon] = S.origin, bb = HRDEMGis.bounds(lat, lon, S.width, S.depth), P = HRDEMGis.projector(lat, lon), C = LAYERS.choices, got = {};
   LAYERS.status = {}; for (const d of LAYER_DEFS()) if (C[d.id]) LAYERS.status[d.id] = { state: 'loading' };
   updateLayersPanel();
-  const jobs = HRDEMGis.CATALOG.filter((d) => C[d.id]).map((d) => HRDEMGis.fetchLayer(d, bb, { signal: ctl.signal })
+  const pre = opts && opts.data, jobs = pre ? [] : HRDEMGis.CATALOG.filter((d) => C[d.id]).map((d) => HRDEMGis.fetchLayer(d, bb, { signal: ctl.signal })
     .then((fs) => { got[d.id] = fs; LAYERS.status[d.id] = { state: 'ok', count: fs.length }; })
     .catch((e) => { LAYERS.status[d.id] = { state: 'error', msg: e.message }; console.warn('[GIS]', e); })
     .finally(updateLayersPanel));
-  if (C.osm) jobs.push(HRDEMOsm.fetchBuildings(bb, P.toXZ, { signal: ctl.signal })
+  if (pre) for (const d of LAYER_DEFS()) if (C[d.id]) { if (pre[d.id]) { got[d.id] = pre[d.id]; LAYERS.status[d.id] = { state: 'ok', count: pre[d.id].length }; } else LAYERS.status[d.id] = { state: 'error', msg: 'not in this level' }; }
+  if (C.osm && !pre) jobs.push(HRDEMOsm.fetchBuildings(bb, P.toXZ, { signal: ctl.signal })
     .then((bs) => { got.osm = HRDEMOsm.clipToSquare(bs, S.width, S.depth); LAYERS.status.osm = { state: 'ok', count: got.osm.length }; })
     .catch((e) => { LAYERS.status.osm = { state: 'error', msg: e.message }; console.warn('[OSM]', e); })
     .finally(updateLayersPanel));
   await Promise.all(jobs);
-  if (ctl.signal.aborted) return; LAYERS.loading = null;
+  if (ctl.signal.aborted) return; LAYERS.loading = null; LAYERS.raw = { choices: { ...C }, data: got };
   LAYERS.land = HRDEMGis.buildLand(got, { n: 256, width: S.width, depth: S.depth, lat, lon });
   LAYERS.buildings = [...(got.osm || []), ...LAYERS.land.nsBuildings];
   { const L = LAYERS.land; for (const b of got.osm || []) HRDEMGis.fillPolygon(b.rings, L.n, L.width, L.depth, (k) => { L.built[k] = 255; }); } // footprints: no trees

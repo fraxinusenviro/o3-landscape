@@ -50,3 +50,57 @@ test('checks: tight curves, steep grades, and the reminder about culverts', () =
   assert.ok(codes(s.r, 'info').includes('culverts'));
   assert.ok(S.validate(G(plane(() => 0)), { type: 'road', pts: [[-50, 0], [50, 0]], params: { surfaceWidth: 0 } }).length);
 });
+
+/* ---- roads from a mapped network (NSRN) */
+test('mapped classes read as the right template; unpaved locals become gravel', () => {
+  assert.equal(R.networkClass({ cls: 'AR' }), 'AR'); assert.equal(R.networkClass({ cls: '', desc: 'Resource Road' }), 'RA'); assert.equal(R.networkClass({ cls: 'ZZ' }), 'LO');
+  const p = R.networkParams({ cls: 'LO', paved: false, name: 'Pine St' }); assert.equal(p.surface, 'gravel'); assert.equal(p.name, 'Pine St');
+  assert.equal(R.networkParams({ cls: 'EX', paved: true }).surface, 'paved'); assert.equal(R.networkParams({ cls: 'EX' }).name, 'Expressway');
+});
+test('clipping a line to the terrain box keeps only the parts inside, split where it leaves and comes back', () => {
+  const parts = R.clipToBox([[-200, 0], [0, 0], [0, 200], [50, 200], [50, 0], [200, 0]], [-100, -100, 100, 100]);
+  assert.equal(parts.length, 2); near(parts[0][0][0], -100, 1e-9); near(parts[0][parts[0].length - 1][1], 100, 1e-9); near(parts[1][parts[1].length - 1][0], 100, 1e-9);
+  assert.deepEqual(R.clipToBox([[200, 200], [300, 300]], [-100, -100, 100, 100]), []);
+});
+test('pieces of one road are joined, junctions are not, short stubs dropped, the bigger road last', () => {
+  const roads = [
+    { line: [[-90, 0], [0, 0]], name: 'Main St', cls: 'CO', paved: true }, { line: [[0, 0], [40, 0]], name: 'Main St', cls: 'CO', paved: true },
+    { line: [[40, 0], [90, 0]], name: 'Main St', cls: 'CO', paved: true }, { line: [[40, 0], [40, 80]], name: 'Side Rd', cls: 'LO', paved: true },
+    { line: [[-20, -50], [-20, -40]], name: 'Stub', cls: 'LA', paved: false },
+  ];
+  const c = R.fromNetwork(roads, 200, 200, { margin: 4 }); assert.equal(c.length, 3, JSON.stringify(c.map((x) => x.name)));
+  assert.deepEqual(c.map((x) => x.name), ['Side Rd', 'Main St', 'Main St'], 'local first, collector last');
+  assert.deepEqual(c.filter((x) => x.name === 'Main St').map((x) => Math.round(x.lengthM)).sort((a, b) => a - b), [50, 130], 'joined where only it meets (at 0), split at the junction (at 40)');
+  near(R.fromNetwork([{ line: [[-200, 10], [200, 10]], cls: 'LO' }], 200, 200, { margin: 4 })[0].lengthM, 192, 1e-6, 'clipped at the 4 m margin');
+  const { ops, skipped } = R.networkOps(G(plane(() => 100)), c); assert.equal(ops.length, 3); assert.equal(skipped.length, 0);
+  assert.ok(ops.every((o) => o.type === 'road' && o.params.source === 'NSRN' && o.params.id)); assert.equal(new Set(ops.map((o) => o.params.id)).size, 3);
+});
+test('a loop is designed as two roads, since a centreline cannot cross itself', () => {
+  const ring = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * 2 * Math.PI; ring.push([40 * Math.cos(a), 40 * Math.sin(a)]); }
+  const c = R.fromNetwork([{ line: ring, name: 'Circle Dr', cls: 'LO', paved: true }], 200, 200); assert.equal(c.length, 1);
+  const { ops } = R.networkOps(G(plane(() => 100)), c); assert.equal(ops.length, 2); assert.ok(ops.every((o) => R.validate(G(plane(() => 100)), o).length === 0));
+});
+
+/* ---- fitting a mapped road to the prism the elevation already shows */
+const onFill = plane((x, z) => { const a = Math.abs(z); return a <= 4 ? 101 : a <= 6 ? 101 - (a - 4) / 2 : 100; }); // an 8 m top, 1 m up, 2:1 fill slopes
+const ditched = plane((x, z) => { const a = Math.abs(z); return a <= 3.5 ? 100 : a <= 5 ? 100 - 0.6 * (a - 3.5) / 1.5 : a <= 6 ? 99.4 : a <= 7.2 ? 99.4 + 0.6 * (a - 6) / 1.2 : 100; }); // a 7 m top, ditches 0.6 m deep
+test('the prism a built road shows is measured: its top width, and its ditches where it has them', () => {
+  const line = [[-80, 0], [80, 0]], a = R.measurePrism(G(onFill), onFill, line), b = R.measurePrism(G(ditched), ditched, line), c = R.measurePrism(G(plane(() => 100)), plane(() => 100), line);
+  near(a.topWidth, 8, 1.2, 'fill top'); assert.ok(a.ditchDepth < 0.15, 'no ditch on a fill: ' + a.ditchDepth); near(a.stations, 16, 0);
+  near(b.topWidth, 7, 1.2, 'ditched top'); near(b.ditchDepth, 0.6, 0.15, 'ditch depth below the edge');
+  assert.equal(c.topWidth, null, 'flat ground shows no prism'); assert.equal(c.found, false);
+});
+test('a mapped road is held within the prism: no wider than its top, no deeper ditch, the grade line on the built surface', () => {
+  const M = R.measurePrism(G(ditched), ditched, [[-80, 0], [80, 0]]), big = R.networkParams({ cls: 'EX', paved: true });
+  const { params: P, fit } = R.fitToPrism(big, M);
+  assert.ok(P.surfaceWidth + 2 * P.shoulderWidth <= M.topWidth + 1e-9, 'surface and shoulders inside the top'); assert.ok(P.ditchDepth <= M.ditchDepth + 1e-9); assert.ok(fit.changed.length >= 2);
+  assert.equal(P.profile, 'ground'); assert.equal(P.raise, 0);
+  const small = R.networkParams({ cls: 'LA' }), f2 = R.fitToPrism(small, R.measurePrism(G(onFill), onFill, [[-80, 0], [80, 0]]));
+  assert.equal(f2.params.surfaceWidth, small.surfaceWidth, 'a narrower template is not widened'); assert.equal(f2.params.ditch, false, 'no ditch where none shows');
+});
+test('designed on its own prism, a fitted road moves little earth; the class template unfitted moves much more', () => {
+  const v = ditched, line = [[-80, 0], [80, 0]], cand = R.fromNetwork([{ line, cls: 'EX', name: 'Hwy' }], 200, 200);
+  const fitted = R.networkOps(G(v), cand, { values: v }).ops[0], raw = R.networkOps(G(v), cand).ops[0];
+  const m = (op) => { const r = S.evaluate(G(v), v, op, {}); return r.stats.cutM3 + r.stats.fillM3; }, mf = m(fitted), mr = m(raw);
+  assert.ok(mf < mr / 4, `fitted ${mf.toFixed(0)} m³ vs unfitted ${mr.toFixed(0)} m³`); assert.ok(fitted.params.prism && fitted.params.prism.topWidth > 5);
+});

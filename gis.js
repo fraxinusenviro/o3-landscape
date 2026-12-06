@@ -196,7 +196,7 @@
     for (const f of layers.roads || []) {
       const p = f.properties || {}, rw = roadHalfWidth(p);
       for (const l of linesOf(f.geometry, P)) {
-        roads.push({ line: l, half: rw.half, paved: rw.paved, name: p.STREET || '' });
+        roads.push({ line: l, half: rw.half, paved: rw.paved, name: p.STREET || '', cls: String(p.ROADCLASS || '').toUpperCase(), desc: String(p.FEAT_DESC || '') });
         strokeLine(l, rw.half, n, w, d, road);
         if (rw.paved) strokeLine(l, rw.half * 0.6, n, w, d, hard);
       }

@@ -81,6 +81,22 @@
     const text = JSON.stringify(PM.pack(p, legacy, blobs)), el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); el.download = PM.fileStem(p.name) + '.ozone.json'; el.click(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
     showToast(`Project file saved · ${(text.length / 1048576).toFixed(text.length > 1048576 ? 1 : 2)} MB`);
   }
+  /** The current project as a file's contents (no download): for a game level (games/levelkit.js). */
+  async function packCurrent() {
+    await flush(); const p = ST.cur; if (!p) return null;
+    const legacy = {}; for (const [k, key] of Object.entries(PM.legacyKeys(p.key))) { const v = lsGet(key); if (v != null) legacy[k] = v; }
+    const blobs = {}; for (const k of await blobKeys(p.id)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
+    return PM.pack(p, legacy, blobs);
+  }
+  /** A pack brought in under another terrain (a game level's own key), replacing whatever that terrain had, without asking:
+   *  a level's terrain belongs to the level alone, so nobody's design is overwritten. */
+  async function importPacked(pack, terrain, id, name) {
+    const f = PM.unpack(pack), p = f.project; p.terrain = { ...p.terrain, ...terrain }; p.key = PM.terrainKey(p.terrain); p.id = id; if (name) p.name = name; p.aoi = '';
+    const old = await get(id); if (old) for (const k of await blobKeys(id)) await blobDel(k, id);
+    const keys = PM.legacyKeys(p.key); for (const k of Object.keys(keys)) { try { if (f.legacy[k] != null) localStorage.setItem(keys[k], f.legacy[k]); else localStorage.removeItem(keys[k]); } catch (e) { console.warn('[level] stored', k, 'did not fit'); } }
+    for (const [k, v] of Object.entries(f.blobs)) await blobPut(k, v, id);
+    p.updated = Date.now(); await put(p); return p;
+  }
   /** Bring a project file in. The terrain itself is not in the file: it is loaded again from where it came from. */
   async function importFile(file) {
     const f = PM.unpack(await file.text()), p = f.project, old = await byKey(p.key);
@@ -106,7 +122,7 @@
 
   // Follow the terrain. layersNewTerrain is called by rebuildWorld for every new terrain.
   if (typeof layersNewTerrain === 'function') { const f = layersNewTerrain; layersNewTerrain = function () { const r = f.apply(this, arguments); bind(); return r; }; }
-  window.Project = { model: PM, current: () => ST.cur, ready: () => (ST.cur ? Promise.resolve(ST.cur) : bind()), bind, adopt, touch, flush, list, get, remove, open: openProject, exportFile, importFile, blobPut, blobGet, blobDel, snapshot, refreshThumb,
+  window.Project = { packCurrent, importPacked, model: PM, current: () => ST.cur, ready: () => (ST.cur ? Promise.resolve(ST.cur) : bind()), bind, adopt, touch, flush, list, get, remove, open: openProject, exportFile, importFile, blobPut, blobGet, blobDel, snapshot, refreshThumb,
     rename: (name) => { if (ST.cur && name && name.trim()) { ST.cur.name = name.trim().slice(0, 120); if (window.TerrainExplorer && TerrainExplorer.setProject) TerrainExplorer.setProject(ST.cur.name); touch(); fire('list'); } } };
   if (typeof S !== 'undefined' && S.source) bind();
   setTimeout(() => { if (ST.cur && !ST.cur.thumb) refreshThumb(); }, 9000);

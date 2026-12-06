@@ -154,8 +154,57 @@ void main(){
   const sel = (k, val, opts) => `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const chk = (k, on, label) => `<label class="ew-row ew-chk"><input type="checkbox" data-k="${k}"${on ? ' checked' : ''} /><span>${label}</span></label>`;
 
+  /* ---- roads from the provincial road network (NSRN, read with the GIS layers) */
+  const mappedRoads = () => (typeof LAYERS !== 'undefined' && LAYERS.land && Array.isArray(LAYERS.land.roads) ? LAYERS.land.roads : null);
+  async function openNetwork() {
+    if (ST.road.net) { ST.road.net = null; render(); return; }
+    if (!S.georef) { showToast('Mapped roads need real terrain: load a place first (Map ▸ Location)'); return; }
+    let roads = mappedRoads();
+    if (!roads || (typeof LAYERS !== 'undefined' && LAYERS.choices && !LAYERS.choices.roads)) {
+      if (typeof loadLayers !== 'function') { showToast('The GIS layers are not available'); return; }
+      showToast('Reading the Nova Scotia road network…'); try { await loadLayers({ roads: true }); } catch (err) { showToast('Could not read the road network: ' + err.message); return; } roads = mappedRoads(); }
+    if (!roads) { showToast('The road network could not be read for this square (Map ▸ GIS layers says why)'); return; }
+    const cands = RD.fromNetwork(roads, S.width, S.depth, { margin: 4, minLength: 20 });
+    if (!cands.length) { showToast(roads.length ? 'The mapped roads here are all too short or run along the edge' : 'No mapped roads on this square'); return; }
+    EW.bind(); for (const c of cands) { try { c.prism = RD.measurePrism(E.G, E.design, c.line); } catch (err) { c.prism = null; } } // what the elevation already shows of each road
+    ST.road.net = { cands, on: new Set(cands.map((c, i) => (c.cls === 'DW' ? -1 : i)).filter((i) => i >= 0)), tpl: 'class', keep: false, replace: true, fit: true };
+    ST.road.open = true; render();
+  }
+  function netHtml() {
+    const N = ST.road.net, by = {}; N.cands.forEach((c, i) => { (by[c.cls] = by[c.cls] || []).push(i); });
+    const old = E.ops.filter((o) => o.type === 'road' && o.params && o.params.source === 'NSRN').length, sel = [...N.on], len = sel.reduce((s, i) => s + N.cands[i].lengthM, 0);
+    let h = `<div class="ew-card ds-net"><b>Roads from the map · NSRN</b><p class="ew-note">${N.cands.length} mapped road${N.cands.length === 1 ? '' : 's'} on this square. Each becomes a road design along its mapped line, with a template for its class. Most are already in the ground, and the elevation shows their prism: the width each row gives is the top measured there.</p>`;
+    for (const k of Object.keys(by).sort((a, b) => RD.NETWORK_CLASS[b].rank - RD.NETWORK_CLASS[a].rank)) {
+      const ids = by[k], all = ids.every((i) => N.on.has(i)), C = RD.NETWORK_CLASS[k];
+      h += `<details class="ds-net-cls"${ids.length <= 4 ? ' open' : ''}><summary><label><input type="checkbox" data-netcls="${k}"${all ? ' checked' : ''} /> ${esc(C.label)} <small>${ids.length} · ${fmt(ids.reduce((s, i) => s + N.cands[i].lengthM, 0) / 1000, 2)} km · ${esc(RD.SURFACES[C.params.surface] || '')}, ${fmt(C.params.surfaceWidth, 1)} m</small></label></summary>`;
+      for (const i of ids) { const c = N.cands[i]; h += `<label class="ds-net-row"><input type="checkbox" data-net="${i}"${N.on.has(i) ? ' checked' : ''} /> ${esc(c.name || c.label)} <small>${fmt(c.lengthM, 0)} m${c.paved ? '' : ' · unpaved'} · ${c.prism && c.prism.topWidth ? 'top ' + fmt(c.prism.topWidth, 1) + ' m' + (c.prism.ditchDepth >= 0.15 ? ', ditches ' + fmt(c.prism.ditchDepth, 1) + ' m' : '') : 'no prism shows'}</small></label>`; }
+      h += '</details>';
+    }
+    h += row('Template', `<select data-netk="tpl"><option value="class"${N.tpl === 'class' ? ' selected' : ''}>By road class</option><option value="current"${N.tpl === 'current' ? ' selected' : ''}>The current settings (one for all)</option></select>`, 'By class: each road its class\'s typical width, surface, ditches and grades. Edit any road afterwards like a drawn one.');
+    h += `<label class="ds-net-row"><input type="checkbox" data-netk="fit"${N.fit ? ' checked' : ''} /> Fit to the road the elevation already shows</label><p class="ew-note">${N.fit ? 'Each road is held within its measured prism: no wider than its top, ditches only where they show and no deeper, the grade line on the existing surface. Where no prism shows, the template stands.' : 'The templates are laid as they are, raised and graded to their own rules: wider than the road in the ground, they cut and fill beyond it.'}</p>`;
+    h += `<label class="ds-net-row"><input type="checkbox" data-netk="keep"${N.keep ? ' checked' : ''} /> Keep the mapped line exactly (no smoothing)</label>`;
+    if (old) h += `<label class="ds-net-row"><input type="checkbox" data-netk="replace"${N.replace ? ' checked' : ''} /> Replace the ${old} road${old === 1 ? '' : 's'} added from the map before</label>`;
+    h += `<div class="ew-actions"><button type="button" class="ew-btn pri" data-act="netadd"${sel.length ? '' : ' disabled'}>Design ${sel.length} road${sel.length === 1 ? '' : 's'} · ${fmt(len / 1000, 2)} km</button><button type="button" class="ew-btn" data-act="netclose">Close</button></div>`;
+    return h + '<p class="ew-note">Where two roads cross, the bigger one is laid last and sets the junction. One undo takes them all back.</p></div>';
+  }
+  function netAdd() {
+    const N = ST.road.net; if (!N) return; const chosen = [...N.on].sort((a, b) => a - b).map((i) => N.cands[i]); if (!chosen.length) return;
+    EW.cancel(); EW.bind(); const base = clone(E.P.road); delete base.id; base.controls = []; base.accept = []; if (base.profile === 'controls') base.profile = 'ground';
+    const list = N.tpl === 'current' ? chosen.map((c) => ({ ...c, params: { ...base, name: c.name || c.label } })) : chosen;
+    showToast(`Designing ${list.length} road${list.length === 1 ? '' : 's'}…`);
+    setTimeout(() => {
+      const t0 = performance.now(), { ops, skipped, fitted } = RD.networkOps(E.G, list, { keepLine: N.keep, values: N.fit ? E.design : null });
+      const keepOps = N.replace ? E.ops.filter((o) => !(o.type === 'road' && o.params && o.params.source === 'NSRN')) : E.ops;
+      if (!ops.length) { showToast('None of those roads could be designed: ' + (skipped[0] ? skipped[0].name + ' — ' + skipped[0].why : 'no line')); return; }
+      EW.setOps(keepOps.concat(ops)); EW.persist(); ST.road.net = null; EW.select(E.ops.length - 1);
+      const st = E.results.slice(keepOps.length).reduce((a, r) => { a.c += r && r.stats ? r.stats.cutM3 : 0; a.f += r && r.stats ? r.stats.fillM3 : 0; return a; }, { c: 0, f: 0 });
+      showToast(`${ops.length} road${ops.length === 1 ? '' : 's'} designed from the map · cut ${vol(st.c)} · fill ${vol(st.f)}${fitted.length ? ` · ${fitted.length} narrowed to the prism the ground shows` : ''}${skipped.length ? ` · ${skipped.length} skipped (${skipped[0].name}: ${skipped[0].why})` : ''} · ${Math.round(performance.now() - t0)} ms`);
+      render(); refreshDrawn();
+    }, 30);
+  }
   function headHtml(t) {
-    const ds = designs(t), c = cur(t), s = ST[t]; let h = `<div class="wc-create"><button type="button" class="ew-btn${s.paint ? ' pri' : ''}" data-act="paint" title="${t === 'road' ? 'Drag the centreline from its start' : 'Drag round the outline'} in 3D (or draw on the plan view)">${s.paint ? 'Drawing… (drag)' : t === 'road' ? 'Paint centreline' : 'Paint outline'}</button><button type="button" class="ew-btn" data-act="points" title="Click ${t === 'road' ? 'the centreline' : 'the corners'} point by point in either view">Points</button>${t === 'road' ? '<button type="button" class="ew-btn" data-act="import" title="A LineString from GeoJSON">Import</button><input type="file" class="ds-file" accept=".geojson,.json,application/geo+json,application/json" hidden />' : ''}</div>
+    const ds = designs(t), c = cur(t), s = ST[t]; let h = `<div class="wc-create"><button type="button" class="ew-btn${s.paint ? ' pri' : ''}" data-act="paint" title="${t === 'road' ? 'Drag the centreline from its start' : 'Drag round the outline'} in 3D (or draw on the plan view)">${s.paint ? 'Drawing… (drag)' : t === 'road' ? 'Paint centreline' : 'Paint outline'}</button><button type="button" class="ew-btn" data-act="points" title="Click ${t === 'road' ? 'the centreline' : 'the corners'} point by point in either view">Points</button>${t === 'road' ? '<button type="button" class="ew-btn' + (ST.road.net ? ' pri' : '') + '" data-act="network" title="Design the roads the provincial road network (NSRN) maps on this square">From map roads</button><button type="button" class="ew-btn" data-act="import" title="A LineString from GeoJSON">Import</button><input type="file" class="ds-file" accept=".geojson,.json,application/geo+json,application/json" hidden />' : ''}</div>
+      ${t === 'road' && ST.road.net ? netHtml() : ''}
       ${row('Start from', `<select class="ds-preset"><option value="">Current settings</option>${ENG[t].PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}</select>`, 'A starting point. Not a design standard.')}<div class="wc-tree" role="tree">`;
     if (!ds.length && !(c && c.draft)) h += `<p class="ew-note">No ${t === 'road' ? 'road' : 'waterbody'} yet.</p>`;
     for (const { op, i } of ds) { const r = ENG[t].result(op), on = c && c.idx === i; h += `<div class="wc-node${on ? ' on' : ''}" role="treeitem" aria-selected="${!!on}"><button type="button" class="wc-nrow" data-act="pick" data-i="${i}"><b>${esc(op.params.name || LABEL[t])}</b><small>#${i + 1} · ${r ? (t === 'road' ? fmt(r.A.L, 0) + ' m · ' + esc(RD.SURFACES[r.P.surface]) : fmt(r.area || 0, 0) + ' m² at ' + fmt(r.level, 2) + ' m') : '—'}${on && c.editing ? ' · <i>editing</i>' : ''}</small></button></div>`; }
@@ -231,6 +280,11 @@ void main(){
   }
   async function onChange(e) {
     const el = e.target, t = el.closest('.ds-panel').dataset.type;
+    if (ST.road.net && (el.dataset.net != null || el.dataset.netcls || el.dataset.netk)) { const N = ST.road.net;
+      if (el.dataset.net != null) { if (el.checked) N.on.add(+el.dataset.net); else N.on.delete(+el.dataset.net); }
+      else if (el.dataset.netcls) N.cands.forEach((c, i) => { if (c.cls === el.dataset.netcls) { if (el.checked) N.on.add(i); else N.on.delete(i); } });
+      else if (el.dataset.netk === 'tpl') N.tpl = el.value; else N[el.dataset.netk] = el.checked;
+      render(); return; }
     if (el.classList.contains('ds-preset')) { const p = ENG[t].PRESETS.find((q) => q.id === el.value); if (!p) return; setTerrain(t, clone(p.params), true); showToast(`${p.label}: ${p.context}. A starting point, not a standard.`); return; }
     if (el.classList.contains('ds-file')) { const f = el.files[0]; el.value = ''; if (!f) return; try { const o = JSON.parse(await f.text()), feats = o.type === 'FeatureCollection' ? o.features : [o.type === 'Feature' ? o : { geometry: o }], g = feats.map((x) => x && x.geometry).find((x) => x && /LineString/.test(x.type)); if (!g) throw new Error('no LineString');
         const cs = g.type === 'MultiLineString' ? g.coordinates[0] : g.coordinates, m = mPerDeg(S.origin ? S.origin[0] : 45), pts = cs.map((q) => (S.georef && Math.abs(q[0]) <= 180 ? [(q[0] - S.origin[1]) * m.lon, -(q[1] - S.origin[0]) * m.lat] : [q[0], -q[1]])).filter(onTerrain);
@@ -244,6 +298,9 @@ void main(){
       case 'paint': ST[t].paint = !ST[t].paint; ST[t === 'road' ? 'waterbody' : 'road'].paint = false; if (ST[t].paint) { EW.show(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Drag the centreline from its start, in 3D (or on the plan view)' : 'Drag round the outline in 3D (or draw it on the plan view)'); } render(); break;
       case 'points': ST[t].paint = false; EW.show(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Click the centreline from its start; double-click or Enter to finish' : 'Click the corners; click the first again, double-click or Enter to close'); render(); break;
       case 'import': panes[t].querySelector('.ds-file').click(); break;
+      case 'network': openNetwork(); break;
+      case 'netadd': netAdd(); break;
+      case 'netclose': ST.road.net = null; render(); break;
       case 'pick': { const i = +d.i; if (E.pv && E.editing !== i) EW.cancel(); EW.select(i); render(); break; }
       case 'apply': EW.apply(); break; case 'cancel': EW.cancel(); break; case 'goto': if (c) EW.goTo(c.op); break;
       case 'delete': if (c && c.committed) { EW.setOps(E.ops.filter((o, q) => q !== c.idx)); showToast(LABEL[t] + ' removed · Undo (Ctrl+Z in Earthworks) brings it back'); } break;

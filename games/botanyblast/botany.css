@@ -99,3 +99,13 @@ body:not([data-play]) .play-leave{display:none}
 .bb-card.compact .bb-photo{flex-basis:86px;height:86px}
 .bb-list.compact{left:8px;right:8px;width:auto}
 .bb-end,.bb-start{max-height:calc(100% - 16px);overflow:auto}
+/* The level export dialog (games/levelkit.js) and the levels page in Play (launch.js). */
+.lvx .modal{max-height:calc(100dvh - 24px);overflow:auto}
+.lvx-grid{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:12px 0}
+.lvx-grid label{color:#c8d4cb;font-size:11px}
+.lvx-grid input,.lvx-grid select{width:100%;min-height:32px;background:#0f201c;border:1px solid #47665c;color:var(--ink);border-radius:4px;padding:0 8px;font-size:12px}
+.lvx-entry{white-space:pre-wrap;word-break:break-all;background:#0f201c;border:1px solid var(--line);border-radius:4px;padding:8px;font-size:10.5px;color:#d5e6d6;margin:6px 0}
+.lvx code{background:#0f201c;padding:1px 4px;border-radius:3px}
+.launch-levels{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.launch-levels .launch-card{min-height:120px}
+@media (pointer:coarse){.lvx-grid input,.lvx-grid select{font-size:16px;min-height:40px}}

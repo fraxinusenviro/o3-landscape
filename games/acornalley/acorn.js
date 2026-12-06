@@ -478,7 +478,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function open(level) {
     G.level = level && level.name ? { name: level.name } : null; G.g = null; buildUI();
     const s = $a('aaStart'), roads = mappedRoads().length;
-    s.innerHTML = `<button type="button" class="aa-x" id="aaStartX" aria-label="Close">×</button><div class="aa-title">Acorn Alley${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
+    s.innerHTML = `<button type="button" class="aa-x" id="aaStartX" aria-label="Close">×</button><img class="aa-logo" src="games/acornalley/logo.webp" alt=""><div class="aa-title">Acorn Alley${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
       '<p>The roads of this landscape are the maze. Gather every acorn along them before the raccoons catch you. A <b>golden acorn</b> sends them running for a few seconds: catch one then and it goes back to its den.</p>' +
       '<p><b>Arrow keys</b> or <b>WASD</b> point the way (as the screen shows it), or use the pad. The squirrel keeps running and takes your turn at the next junction. Q and E turn the view; the wheel zooms.</p>' +
       `<div class="aa-crew">${A.RACCOONS.map((r) => `<span style="--c:rgb(${r.color.map((v) => Math.round(v * 255)).join(',')})"><b>${r.name}</b> ${esc(r.how)}</span>`).join('')}</div>` +

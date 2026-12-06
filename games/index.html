@@ -22,8 +22,10 @@
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
     .game{display:flex;flex-direction:column;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
     .game:hover,.game:focus-visible{transform:translateY(-2px);border-color:var(--lime);outline:none}
-    .game .art{height:150px;background:linear-gradient(160deg,#2f6b4f,#183d36 55%,#0d2427);position:relative;overflow:hidden}
+    .game .art{height:210px;background:radial-gradient(ellipse at 50% 45%,#2f6b4f,#183d36 60%,#0d2427);position:relative;overflow:hidden}
     .game .art svg{position:absolute;inset:0;width:100%;height:100%}
+    .game .art .logo{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));transition:transform .2s ease}
+    .game:hover .art .logo{transform:scale(1.04)}
     .game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
     .game h2{margin:0;font:600 19px 'Space Grotesk',system-ui,sans-serif}
     .game p{margin:0;color:#c9d8d2}
@@ -55,7 +57,7 @@
         return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="${(230 + r() * 60).toFixed(0)}" cy="34" r="16" fill="#f4f1d2" opacity=".85"/>${ridge(64, 1, '#3d7a5f')}${ridge(88, .6, '#2f6650')}${ridge(112, .3, '#25553f')}${trees}</svg>`; };
       let games = [];
       try { const r = await fetch('index.json', { cache: 'no-cache' }); games = (await r.json()).games || []; } catch (e) { box.innerHTML = '<p class="note">The list of games could not be read. Are you offline?</p>'; return; }
-      box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${art(g.id)}</div><div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
+      box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${g.logo ? `<img class="logo" src="../${esc(g.logo)}" alt="${esc(g.name)}" loading="lazy">` : art(g.id)}</div><div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
       // how many designed levels each has
       for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + ' designed level' + (n === 1 ? '' : 's') + ' · or a random square'; } catch (e) { /* the count is a nicety */ } }
     })();

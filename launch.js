@@ -32,8 +32,8 @@
   /** Is a square worth loading, from a small read of it: `valid` the share of cells with elevation (0..1), `relief` max − min (m). */
   const worth = (valid, relief) => valid >= 0.88 && relief >= 4;
   // A game's files and levels live in games/<id>/ (games/README.md).
-  const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
-    { id: 'acornalley', dir: 'games/acornalley/', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 }];
+  const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', logo: 'games/botanyblast/logo.webp', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
+    { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 }];
   return { NS_LAND, randomPoint, inside, worth, GAMES };
 });
 
@@ -80,9 +80,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     } catch (e) { console.error(e); failed('The level could not be opened: ' + (e.message || e) + '.'); }
   }
   let retry = null, GAME = L.GAMES[0];
+  /** The game's logo over its levels, its name kept for screen readers. */
+  function logo(game) { const h = $l('launchLevelsTitle'); let img = $l('launchLogo'); if (!img) { img = document.createElement('img'); img.id = 'launchLogo'; img.className = 'launch-logo'; img.alt = ''; h.before(img); }
+    img.hidden = !game.logo; if (game.logo) img.src = game.logo; h.classList.toggle('sr-only', !!game.logo); }
   /** The game's levels: the published ones, a random square, and a file from this device. */
   async function levels(game) {
-    GAME = game; show('levels'); $l('launchLevelsTitle').textContent = game.name; const lb = $l('launchLevels');
+    GAME = game; show('levels'); $l('launchLevelsTitle').textContent = game.name; logo(game); const lb = $l('launchLevels');
     lb.innerHTML = '<p class="subtle-note">Reading the levels…</p>';
     let list = []; try { const r = await fetch(game.dir + 'levels/index.json', { cache: 'no-cache' }); if (r.ok) list = ((await r.json()).levels || []).filter((x) => x && x.file); } catch (e) { /* offline: the random square and a file remain */ }
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,7 +96,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.o3level,.json,.gz,application/json,application/gzip'; picker.hidden = true; box.append(picker);
   picker.addEventListener('change', () => { const f = picker.files && picker.files[0]; picker.value = ''; if (f) playLevel(GAME, { file: f }); });
-  $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}"><b>${g.name}</b><small>${g.blurb}</small><em>Designed levels · or a random square</em></button>`).join('');
+  $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}">${g.logo ? `<img class="launch-card-logo" src="${g.logo}" alt="">` : ''}<b>${g.name}</b><small>${g.blurb}</small><em>Designed levels · or a random square</em></button>`).join('');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'launchDesign') { if (!KIOSK) design(); } else if (b.id === 'launchPlay') show('games'); else if (b.dataset.back) { if (KIOSK && b.dataset.back !== 'levels') levels(KIOSK); else show(b.dataset.back); }

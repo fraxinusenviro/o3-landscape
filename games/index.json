@@ -12,7 +12,8 @@
         "Botany",
         "Exploration",
         "Nova Scotia"
-      ]
+      ],
+      "logo": "games/botanyblast/logo.webp"
     },
     {
       "id": "acornalley",
@@ -25,7 +26,8 @@
         "Arcade",
         "Maze",
         "Roads"
-      ]
+      ],
+      "logo": "games/acornalley/logo.webp"
     }
   ]
 }

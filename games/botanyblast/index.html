@@ -24,11 +24,10 @@
 <body>
   <canvas id="world" aria-label="Interactive 3D landscape viewport"></canvas>
   <!-- The OZONE launch splash: the brand while the engine starts (foliage atlas, terrain, trees), then the project/AOI start screen. -->
-  <div id="loading" class="oz-splash" role="status" aria-label="Loading OZONE Terrain &amp; Vegetation Engine">
+  <div id="loading" class="oz-splash oz-game oz-game-light" role="status" aria-label="Loading OZONE Terrain &amp; Vegetation Engine">
     <div class="oz-stack">
-      <img class="oz-logo" src="brand/ozone_logo.png" alt="" width="360" height="360" />
-      <img class="oz-word" src="brand/ozone_word.png" alt="OZONE" width="760" height="200" />
-      <div class="oz-sub">TERRAIN &amp; VEGETATION ENGINE</div>
+      <img class="oz-game-logo" src="games/botanyblast/logo.webp" alt="Botany Blast" />
+      <div class="oz-sub oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</div>
       <div class="oz-load"><div class="oz-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="ozBar"></i></div><div class="oz-status" id="ozStatus" aria-live="polite">Starting…</div></div>
     </div>
     <div class="oz-meta"><span>HRDEM · Atlantic Canada</span><span>Fraxinus Environmental</span><span id="ozVersion" title="The version of this build"></span></div>

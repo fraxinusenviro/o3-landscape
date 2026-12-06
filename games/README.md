@@ -12,12 +12,13 @@ games/
     index.html               the game's own page: GENERATED from ../../index.html by tools/build-game-page.mjs
     manifest.webmanifest     its installable-app manifest (start_url and scope: this folder)
     botany.js, botany.css    the game
+    logo.webp                its logo: the page's splash, the level menu, the start card and the game browser
     species.json, SOURCES.md its data and where it came from
     levels/
       index.json             the published levels, in the order they are offered
       level-1.o3level        a level (gzipped JSON)
   acornalley/
-    index.html, manifest.webmanifest, acorn.js, acorn.css
+    index.html, manifest.webmanifest, acorn.js, acorn.css, logo.webp
     levels/index.json        Level 1 is ../../botanyblast/levels/level-1.o3level, shared rather than copied
 ```
 
@@ -25,7 +26,8 @@ games/
 
 `games/<id>/index.html` is the explorer's page with a `<base href="../../">` — so every script, style, texture and the
 service worker are the shared ones, nothing is copied — and a flag (`window.OZONE_GAME`, `html[data-kiosk]`) that makes the
-engine that game alone: the editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
+engine that game alone. Its loading splash shows the game's logo, with "Powered by OZONE Terrain & Vegetation Engine" in
+small print beneath it; the editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
 the launcher opens on the game's levels with no Design choice, and a finished or abandoned game comes back to its levels.
 It is **generated**: after any change to the root `index.html`, run `node tools/build-game-page.mjs`
 (`test/gamePage.test.js` fails until the pages are in step). Levels still render roads, earthworks and painting, so the
@@ -58,7 +60,8 @@ names the game it was made for; each game reads what it needs from it (Acorn All
 
 ## A new game
 
-1. A folder `games/<id>/` with the game's code and `levels/index.json`.
+1. A folder `games/<id>/` with the game's code, `levels/index.json` and `logo.webp` (its logo, on a transparent
+   background; `splash: 'light'` or `'dark'` in `tools/build-game-page.mjs` picks the ground the splash shows it on).
 2. A row in `games/index.json` (the browser), in `launch.js` (`GAMES`) and in `tools/build-game-page.mjs` (`GAMES`), then
    `node tools/build-game-page.mjs`.
 3. Its page, manifest, code and levels list in `sw.js` (`ASSETS`), so it works offline.

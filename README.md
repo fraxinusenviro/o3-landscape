@@ -755,7 +755,8 @@ The landscape editor makes the levels; each game runs as a web app of its own.
 - **Game browser**, `games/` — every game in `games/index.json`, with its designed levels, each opening on its own page.
 - **A game's own page**, e.g. `games/botanyblast/` or `games/acornalley/` — the same engine, nothing copied (the page is generated from
   `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
-  the game alone: no ribbon, docks, Workspace or editing panels, ever. It opens on the game's levels; a finished game's
+  the game alone: no ribbon, docks, Workspace or editing panels, ever. Its splash, level menu and start card show the
+  game's logo, and the splash says in small print that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's levels; a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
 - **Levels** are made here, in the editor: **Navigate ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
   the terrain, layers, design, sky, vegetation and the game's settings; it plays with no service calls. Publish it by

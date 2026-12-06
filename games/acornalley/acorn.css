@@ -25,3 +25,5 @@ body:not([data-play]) .aa-play-only{display:none}
 @media (max-width:640px){.aa-hud{gap:8px;font-size:12px;padding:5px 6px 5px 10px}.aa-mid{display:none}}
 /* the game's own page: nothing of the explorer's other games */
 html[data-kiosk=acornalley] #botanyStart{display:none}
+/* the game's logo at the top of the start card */
+.aa-logo{display:block;width:min(340px,86%);height:auto;margin:-8px auto 0}

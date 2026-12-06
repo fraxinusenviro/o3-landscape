@@ -11,6 +11,8 @@ test('every game page is built from the current index.html, plays that game alon
     const m = JSON.parse(fs.readFileSync(path.join(root, 'games', g.id, 'manifest.webmanifest'), 'utf8')); assert.equal(m.start_url, './'); assert.equal(m.scope, './');
     for (const ic of m.icons) assert.ok(fs.existsSync(path.join(root, 'games', g.id, ic.src)), ic.src);
     const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'); assert.ok(sw.includes(`./games/${g.id}/index.html`), 'precached');
+    assert.ok(fs.existsSync(path.join(root, 'games', g.id, 'logo.webp')), g.id + ' logo'); assert.ok(sw.includes(`./games/${g.id}/logo.webp`), g.id + ' logo precached');
+    assert.ok(page.includes(`src="games/${g.id}/logo.webp"`) && page.includes('Powered by OZONE Terrain &amp; Vegetation Engine'), g.id + ' splash');
   }
 });
 test('the game browser lists every game, and every listed game has its page, folder and levels', () => {

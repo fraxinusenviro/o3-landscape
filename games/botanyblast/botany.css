@@ -117,3 +117,6 @@ html[data-kiosk] #levelExportButton,html[data-kiosk] #mapPicker{display:none!imp
 html[data-kiosk] #app .stu-ribbon,html[data-kiosk] #app .stu-dock,html[data-kiosk] #app .stu-split,html[data-kiosk] #app .stu-edge,html[data-kiosk] #app .stu-ctx,
 html[data-kiosk] #app .stu-mbar,html[data-kiosk] #app .stu-scrim,html[data-kiosk] #app .vt-strip,html[data-kiosk] #app .top-actions>*:not(#updateButton):not(#playLeave),
 html[data-kiosk] #app .stu-menu-btn,html[data-kiosk] #app .side-panel,html[data-kiosk] #app .expand-control,html[data-kiosk] #app .footer,html[data-kiosk] #buildDock{display:none!important}
+
+/* the game's logo at the top of the start card */
+.bb-logo{display:block;width:min(240px,60%);height:auto;margin:-4px auto 4px}

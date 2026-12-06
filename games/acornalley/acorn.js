@@ -310,7 +310,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     gl.bindBuffer(gl.ARRAY_BUFFER, inst); for (const [loc, off] of [[1, 0], [2, 16]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(loc, 1); }
     ribVao = gl.createVertexArray(); gl.bindVertexArray(ribVao); ribBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ribBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
   }
-  const ground = (x, z) => { const h = heightAt(x, z), w = typeof waterAt === 'function' ? waterAt(x, z) : 0; return w > 0 ? Math.max(h, h + w) : h; };
+  const ground = (x, z) => { const h = heightAt(x, z), w = typeof window.ozoneWaterDepth === 'function' ? window.ozoneWaterDepth(x, z) : 0; return w > 0 ? Math.max(h, h + w) : h; };
   /** A band along every road of the maze, a little above the ground, so the maze reads from above whatever the scene shows. */
   function buildRibbon() {
     const a = [], half = 2.2;

@@ -413,5 +413,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   }
   const bind = $b('botanyStart'); if (bind) bind.addEventListener('click', open);
   window.addEventListener('resize', () => { if (G.on) placeUI(); });
+  window.ozoneWaterDepth = waterAt; // the depth of water of any kind at a place (m; ≤ 0 none), for the other games
   window.BotanyGame = { state: G, open, start, finish, quit, toggleHeat, toggleList, siteAt: (x, z) => { G.trees = G.trees || treeGrid(); return siteAt(x, z); } };
 })();

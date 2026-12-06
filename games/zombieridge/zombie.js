@@ -107,7 +107,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const G = { on: false, over: false, level: null, best: 0, zombies: [] };
   try { G.best = +localStorage.getItem('ozone.zombie.best') || 0; } catch (e) { /* not kept */ }
   const now = () => performance.now() / 1000, KIND_IX = { walker: 0, runner: 1, brute: 2 };
-  const ground = (x, z) => heightAt(x, z), wet = (x, z) => (typeof waterAt === 'function' ? Math.max(0, waterAt(x, z)) : 0);
+  const ground = (x, z) => heightAt(x, z), wet = (x, z) => (typeof window.ozoneWaterDepth === 'function' ? Math.max(0, window.ozoneWaterDepth(x, z)) : 0); // games/botanyblast/botany.js
 
   /** Where the dead stand: on the ground, or wading no more than waist deep where there is water. */
   const feet = (x, z) => { const h = ground(x, z), w = wet(x, z); return w > 1 ? h + w - 1 : h; };

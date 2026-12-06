@@ -5,7 +5,8 @@
  *            way. A golden acorn turns the tables for a few seconds: the raccoons run, and a caught one goes back to its den.
  *            Gather every acorn to clear the round; the next round is faster. Three lives.
  * CONTROLS   Arrow keys or WASD (relative to the screen), a swipe, or the on-screen pad. The squirrel keeps running along the
- *            road and takes the turn you asked for at the next junction where there is one.
+ *            road and takes the turn you asked for at the next junction where there is one. On a touch screen the stick
+ *            (games/stick.js) points the way.
  *
  * The rules — the road graph, where the acorns go, moving along the graph, how each raccoon chooses its way, points — are
  * pure and tested (test/acorn.test.js). The rest needs the explorer. */
@@ -371,7 +372,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function start() {
     if (!G.g && !setUp()) { showToast('Acorn Alley needs roads: this level has none mapped on it'); return false; }
     G.game = A.newGame(); G.eaten = new Uint8Array(G.acorns.length); G.left = G.acorns.length; G.on = true; G.over = false; G.hold = now() + 1.6;
-    place(); buildUI(); $a('aaStart').hidden = true; $a('aaEnd').hidden = true; $a('aaHud').hidden = false; $a('aaPad').hidden = !touchy();
+    place(); buildUI(); $a('aaStart').hidden = true; $a('aaEnd').hidden = true; $a('aaHud').hidden = false; $a('aaPad').hidden = true; if (window.OzoneStick) OzoneStick.show(true, { run: false, onMove: (x, y, mag) => { if (mag > 0.35 && G.on && !G.over) { const up = screenDir('up'), rt = screenDir('right'), l = Math.hypot(x, y) || 1; G.me.want = [(rt[0] * x - up[0] * y) / l, (rt[1] * x - up[1] * y) / l]; } } });
     if (typeof setMode === 'function') setMode('orbit'); S.orbit.dist = G.zoom || 95; S.camera.pitch = -1.12; follow(); syncHud(); banner('Ready!');
     return true;
   }
@@ -382,7 +383,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       `<div class="aa-stats"><span><b>${G.game.acorns}</b> acorns</span><span><b>${G.game.raccoons}</b> raccoons sent home</span><span>round <b>${G.game.round}</b></span></div>`;
     $a('aaEnd').hidden = false; banner('');
   }
-  function quit() { G.on = false; G.over = false; for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaPad', 'aaBanner']) if ($a(id)) $a(id).hidden = true; }
+  function quit() { if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaPad', 'aaBanner']) if ($a(id)) $a(id).hidden = true; }
   function banner(text) { const b = $a('aaBanner'); if (!b) return; b.textContent = text; b.hidden = !text; }
 
   const speedsNow = () => A.speeds(G.game.round);
@@ -480,7 +481,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const s = $a('aaStart'), roads = mappedRoads().length;
     s.innerHTML = `<button type="button" class="aa-x" id="aaStartX" aria-label="Close">×</button><img class="aa-logo" src="games/acornalley/logo.webp" alt=""><div class="aa-title">Acorn Alley${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
       '<p>The roads of this landscape are the maze. Gather every acorn along them before the raccoons catch you. A <b>golden acorn</b> sends them running for a few seconds: catch one then and it goes back to its den.</p>' +
-      '<p><b>Arrow keys</b> or <b>WASD</b> point the way (as the screen shows it), or use the pad. The squirrel keeps running and takes your turn at the next junction. Q and E turn the view; the wheel zooms.</p>' +
+      '<p><b>Arrow keys</b> or <b>WASD</b> point the way (as the screen shows it), or slide a thumb on the lower left of the screen. The squirrel keeps running and takes your turn at the next junction. Q and E turn the view; the wheel zooms.</p>' +
       `<div class="aa-crew">${A.RACCOONS.map((r) => `<span style="--c:rgb(${r.color.map((v) => Math.round(v * 255)).join(',')})"><b>${r.name}</b> ${esc(r.how)}</span>`).join('')}</div>` +
       (roads ? '' : '<p class="aa-warn">This landscape has no mapped roads, so there is no maze. Choose a level with roads.</p>') +
       `<div class="aa-btns"><button type="button" id="aaGo" class="aa-go"${roads ? '' : ' disabled'}>Play</button><button type="button" class="aa-play-only" id="aaStartLeave">Leave the game</button></div>` +

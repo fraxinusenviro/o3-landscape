@@ -8,6 +8,7 @@ games/
   index.html                 the game browser: every game in index.json, each opening on its own page
   index.json                 the list of games (id, name, page, blurb, tags, levels)
   levelkit.js                the level format and its loader (OzoneLevel, OzoneLevelUI), shared by every game
+  stick.js                   the touch stick every game moves with (OzoneStick.show(true) on start, show(false) on quit)
   botanyblast/
     index.html               the game's own page: GENERATED from ../../index.html by tools/build-game-page.mjs
     manifest.webmanifest     its installable-app manifest (start_url and scope: this folder)

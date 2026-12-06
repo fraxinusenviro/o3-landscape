@@ -758,6 +758,9 @@ The landscape editor makes the levels; each game runs as a web app of its own.
   the game alone: no ribbon, docks, Workspace or editing panels, ever. Its splash, level menu and start card show the
   game's logo, and the splash says in small print that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's published levels (for now, Level 1 alone); a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
+- **Touch movement** in every game is one stick (`games/stick.js`): put a thumb down anywhere in the lower left of
+  the view and slide; the further, the faster, and on foot the rim runs. It replaces the four-button pad while a game
+  is played. A drag anywhere else still looks around.
 - **Levels** are made here, in the editor: **Navigate ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
   the terrain, layers, design, sky, vegetation and the game's settings; it plays with no service calls. Publish it by
   adding the file to `games/<game>/levels/` and its line to that folder's `index.json`. `games/README.md` has the details.
@@ -803,7 +806,7 @@ Play it at `games/acornalley/`, or choose it from the launcher's games. The leve
 Network) are the maze, seen from above. Acorns lie along every road. You are a squirrel gathering them while four
 raccoons hunt you along the same roads.
 
-- **Controls.** Arrow keys or WASD point the way, as the screen shows it. On a touch screen, use the pad. The squirrel
+- **Controls.** Arrow keys or WASD point the way, as the screen shows it. On a touch screen, slide a thumb on the lower left of the view. The squirrel
   keeps running and takes your turn at the next junction that has one. Pointing back the way you came turns it round at
   once. Q and E turn the view; the wheel zooms.
 - **The raccoons.** *Bandit* goes straight for you. *Sly* heads for where you are going. *Patch* works with Bandit to
@@ -827,9 +830,12 @@ core tested in `test/acorn.test.js`.
 Play it at `games/zombieridge/`, or choose it from the launcher's games. You are on foot, in first person, at dusk.
 The dead come over the ground toward you in waves. Shoot them before they reach you.
 
-- **Controls.** WASD walk, Shift runs, the mouse looks (click the view to take the pointer, Esc lets it go), click
-  fires (hold to keep firing), **R** reloads, **F** is the torch. On a touch screen the pad walks, a drag looks, and
-  FIRE and RELOAD are buttons.
+- **Controls.** WASD walk, hold Shift to run, the mouse looks (click the view to take the pointer, Esc lets it go),
+  click fires (hold to keep firing), **R** reloads, **F** is the torch. On a touch screen the left thumb's stick walks
+  (pushed to the rim it runs, or tap **RUN** to keep running), a drag elsewhere looks, and fire and RELOAD are
+  buttons on the right.
+- **The view.** A rifle in your hands, which sways with your stride, kicks when fired and dips to reload, with the
+  flash at its muzzle.
 - **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot
   hits the nearest of the dead in line; the ground blocks a shot, trees and buildings do not. A hit on the head does
   three times the damage.
@@ -838,7 +844,9 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
   water), and hurt while at arm's reach. Each wave is larger and a little faster.
 - **Between waves** you get five seconds, 25 health back and a bonus of 250 × the wave.
 - **Points.** 50 a walker, 80 a runner, 200 a brute; half as much again for a head shot.
-- **Read-out.** Health, the wave and how many are left, an arrow and distance to the nearest, rounds, score. The end
+- **Read-out.** Four separate blocks: health (bottom left at a desk, top left on a touch screen), rounds (bottom right
+  at a desk, bottom centre on touch), the wave with how many are left and an arrow to the nearest (top centre), and
+  the score (top right). On touch the torch and mute buttons move to the left edge, clear of the fire button. The end
   card gives the wave reached, how many you put down, head shots and the share of shots that hit.
 - The stand begins on dry ground: if the level starts you in water, you are put on the mapped road nearest the middle
   of the square. The dead wade no more than waist deep.

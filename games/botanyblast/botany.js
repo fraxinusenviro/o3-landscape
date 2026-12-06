@@ -290,7 +290,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       G.obs = B.place({ species: G.species, width: S.width, depth: S.depth, count: (LS && LS.count) || B.countFor(S.width, S.depth), seed: G.seed, siteAt });
       if (G.obs.length < 8) { showToast('Botany Blast found too little ground to plant here'); return false; }
       for (const o of G.obs) { const d = waterAt(o.x, o.z); o.y = heightAt(o.x, o.z) + Math.max(0, d) + 1.9; }
-      G.gone = new Set(); G.game = B.newGame(G.mode, minutes * 60); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; uploadMarkers(); buildUI(); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
+      G.gone = new Set(); G.game = B.newGame(G.mode, minutes * 60); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; uploadMarkers(); buildUI(); if (window.OzoneStick) OzoneStick.show(true); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
       showToast('Botany Blast · ' + G.obs.length + ' plants to find' + (G.mode === 'blitz' ? ' · ' + minutes + ' minutes' : '')); return true;
     }, (e) => { showToast('Botany Blast could not load its plants (' + e.message + ')'); return false; });
   }
@@ -303,7 +303,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       `<p>${s.native} native and ${s.introduced} introduced${s.best ? ` · best find <i>${esc(s.best.scientific)}</i>` : ''}${rare ? `<br>Of conservation concern: ${rare}` : ''}</p><p class="bb-note">These placements were generated from the scene for the game. They are not records of where any plant grows.</p>`;
     $b('bbEnd').hidden = false; syncHud(true); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2);
   }
-  function quit() { G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; lift(null); }
+  function quit() { if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; lift(null); }
   function take(o) {
     const sp = G.species[o.sp], r = B.collect(G.game, sp, o.habitat, now() - G.t0); G.gone.add(o.id);
     const i = G.obs.indexOf(o), a = new Float32Array([0]); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, i * 32 + 24, a);
@@ -353,7 +353,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
    * not guessed, so it holds in either orientation and with or without a vehicle. */
   function setXp(on) { G.xp = !!on; const x = $b('bbXp'), m = $b('bbMore'); if (!x) return; x.hidden = !G.xp; m.setAttribute('aria-expanded', G.xp ? 'true' : 'false'); m.classList.toggle('open', G.xp); placeUI(); }
   function again() { if (G.list) toggleList(false); hideCard(); start(G.mode); }
-  function lift(px) { const pad = $b('mobilePad'), vq = $b('viewQuick'); if (pad) pad.style.bottom = px == null ? '' : px + 'px'; if (vq) { vq.style.bottom = px == null ? '' : px + 'px'; vq.style.top = px == null ? '' : 'auto'; } }
+  function lift(px) { const pad = $b('mobilePad'), vq = $b('viewQuick'); document.body.style.setProperty('--stick-lift', px == null ? '0px' : Math.max(0, px - 8) + 'px'); if (pad) pad.style.bottom = px == null ? '' : px + 'px'; if (vq) { vq.style.bottom = px == null ? '' : px + 'px'; vq.style.top = px == null ? '' : 'auto'; } }
   function placeUI() {
     const hud = $b('bbHud'); if (!hud) return; const host = hud.parentElement, H = host.getBoundingClientRect(), shown = (e) => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none';
     if (!G.on || hud.hidden) { lift(null); return; }

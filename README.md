@@ -507,8 +507,9 @@ sun's arc, the moon's phase and the order of twilight colours follow nature.
 **Where it sits.** *Atmosphere* on the ribbon has every sky as a button showing a swatch of it, the studio, *Animate*,
 *Time-lapse*, and compact sliders for the solar hour, exposure and haze. The studio is an **Atmosphere** tab of the editor
 (beside Properties and Tool; on a phone, in the editor sheet) with each sky as a rendered thumbnail — drawn by the sky
-shader, with two ridges in front lit by that sky's own light — and the chosen sky's parameters. *Properties ▸ Sky* lists
-it as a third choice beside Simple and Simulated, with a button to the studio. A change of sky cross-fades its light and
+shader, with two ridges in front lit by that sky's own light — and the chosen sky's parameters. *Properties ▸ Sky* has a
+button to the studio. **Every sky is a studio sky, and Broken cumulus is the default** in Design and in Play (since 1.13.2,
+the old Simple and Simulated engine skies are gone; a browser that had one selected opens on Broken cumulus). A change of sky cross-fades its light and
 colours, and moves the hour, over a second and a half (at once with reduced motion).
 
 **The skies.**
@@ -534,7 +535,6 @@ colours, and moves the hour, over a second and a half (at once with reduced moti
   **Synthwave** (a striped neon sun sinking into a magenta haze, a glowing grid laid over the terrain, violet light);
   **Flooded world** (the land under clear sea: the surface overhead with Snell's window, sun shafts, drifting motes,
   teal haze, and caustics rippling over the ground and the plants).
-- *Engine skies* — **Classic** (the engine's own simple sky, the default) and **Simulated** (below), unchanged.
 
 **Parameters.** Every studio sky has **cloud cover**, **cloud height**, **cloud drift** (m/s) and the **wind direction** it
 comes from, **haze density** (0.3 is the classic view distance; it scales *View distance*) and a **haze tint**, and
@@ -555,11 +555,11 @@ be switched off (*Show lightning flashes*), and is never shown with reduced moti
 in a minute) with the clouds racing; moving the hour stops it.
 
 **Kept.** The chosen sky, each sky's changed parameters, the hour and Animate are kept in this browser
-(`ozone.atmosphere`); Classic is not restored over the engine's own hour.
+(`ozone.atmosphere`). With nothing kept, the sky is Broken cumulus at its own hour (14:00).
 
 **Cost.** The sky is one full-screen pass with a few fbm octaves (five for the clouds, sixteen cheap layers for an aurora),
 no ray marching. Cloud shadows add three noise octaves to each lit pixel of the ground and plants while there are clouds;
-under water the caustics take their place. With the Classic or Simulated sky the shaders only test that the clouds and the haze glow are off.
+under water the caustics take their place.
 
 ## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
 
@@ -756,8 +756,7 @@ tested in `test/botany.test.js`.
 - **Moon**: *As the sky has it*, *Tonight's moon* (the real phase for today's date), *Choose a phase* (new to full and back)
   or *No moon*, and **Moonlight** (25–300 %). At night the moon is the key light, so its phase and this setting decide how
   bright the ground is; it also sets the disc drawn in the sky. It applies to the Atmosphere Studio's skies (Blue hour,
-  Starry night, Aurora and the rest). The Simple and Simulated engine skies have no moon and no real night; choose a night
-  sky in the Atmosphere Studio to use it.
+  Starry night, Aurora and the rest); every sky has the moon once it is night.
 
 **Mute**: the speaker button on the view silences every sound at once and keeps the sound settings as they were.
 
@@ -1237,10 +1236,6 @@ On top of the form, every tree gets its own **stem diameter** (0.7–1.55× the 
 Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. **Rock faces** have a photograph of their own (`ground_rockface.jpg`): where the ground is steep, a picture laid flat from above smears down the slope, so the face is textured from the side — from the two horizontal directions, weighted by which way it looks — and its cracks and ledges keep their shape. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
 
 *Terrain ▸ Ground textures* shows the five ground photographs and where each is used, opens each full size, and lets you **replace** one with your own image (drawn into the same 512² layer; kept in this browser) or reset it. *Texture size* sets the metres one photo covers, *Texture contrast* how strongly its own patches show, *Hollow shading* how much hollows below the local trend darken. They load after start-up; until then, or offline on a first visit, the generated bark and procedural ground are used. *Terrain source ▸ Photo ground textures* switches the ground back to procedural.
-
-### Simulated sky
-
-*Atmosphere ▸ Sky ▸ Simulated* (also *Engine skies ▸ Simulated* in the Atmosphere Studio) replaces the simple gradient with [@takustaqu/atmosphere](https://www.npmjs.com/package/@takustaqu/atmosphere) (MIT, no dependencies, loaded on demand from jsDelivr, so it needs a connection). Its sky for the site's latitude and longitude, the chosen **date** (June solstice, September equinox, December solstice, or today), the **solar hour** (now 0–24, so night skies work) and the **weather** preset (clear, fair, summer cumulus, dappled, overcast, fog, rain, thunderstorm, snow) is baked into a cubemap whenever one of those changes. The scene is then lit from the model: the sun's (or moon's) direction and strength, and the horizon colour for the haze. Baking rather than running the sky every frame keeps the frame rate unchanged and puts the sky in screenshots; the cost is that clouds do not drift and rain or snow do not fall.
 
 ### Surfaces and atmosphere
 

@@ -390,3 +390,4 @@ body[data-layout=mobile] #app.stu .drive-hud .dh-wacky:not([hidden]){padding-rig
 body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-primary>div,body[data-layout=mobile] #app.stu .telemetry-panel.driving .two-columns>div{padding:0 6px;gap:4px}
 body[data-layout=mobile] #app.stu .telemetry-panel.driving b,body[data-layout=mobile] #app.stu .telemetry-panel.driving strong{font-size:12px}
 body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value span{display:none}
+#app .drive-hud{background:rgba(13,26,27,.42);border-color:rgba(210,232,226,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}

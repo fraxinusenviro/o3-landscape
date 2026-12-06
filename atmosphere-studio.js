@@ -24,7 +24,7 @@
 
   /* ================================================================ state */
   const AT = {
-    preset: 'classic', lastStudio: 'clear', params: {}, open: false, animate: !reduced.matches, flashes: true, timelapse: false, tlRate: 0.4,
+    preset: 'cumulus', lastStudio: 'cumulus', params: {}, open: false, animate: !reduced.matches, flashes: true, timelapse: false, tlRate: 0.4,
     cur: null, from: null, fade: null, clock: 0, last: 0, wind: [0, 0], flash: { v: 0, next: 0, pulses: [], dir: [0, -1], seed: 0, bolt: 0 },
     prog: null, failed: false, loc: new Map(), thumbs: new Map(),
   };
@@ -279,12 +279,13 @@ void main(){
   function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, preset: AT.preset, last: AT.lastStudio, params: AT.params, animate: AT.animate, flashes: AT.flashes, hour: S.hour })); } catch (e) { /* not kept */ } }, 300); }
   function restore() {
     let k = null; try { k = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { k = null; }
-    if (!k || typeof k !== 'object') return;
+    if (!k || typeof k !== 'object') { set('cumulus', { instant: true }); return; }
     if (k.params && typeof k.params === 'object') for (const [id, o] of Object.entries(k.params)) if (AM.isStudio(id) && o && typeof o === 'object') AT.params[id] = o;
     if (typeof k.animate === 'boolean' && !(reduced.matches && k.animate)) AT.animate = k.animate;
     if (typeof k.flashes === 'boolean') AT.flashes = k.flashes;
     if (AM.isStudio(k.last)) AT.lastStudio = k.last;
-    if (AM.byId(k.preset) && k.preset !== 'classic') { set(k.preset, { instant: true, keepHour: true }); if (Number.isFinite(k.hour) && AM.isStudio(k.preset)) setHour(k.hour); }
+    // the default is Broken cumulus; a sky this build no longer has (the old Simple and Simulated engine skies) becomes it
+    if (AM.isStudio(k.preset)) { set(k.preset, { instant: true, keepHour: true }); if (Number.isFinite(k.hour)) setHour(k.hour); } else set('cumulus', { instant: true });
   }
 
   /* ================================================================ the panel */
@@ -292,7 +293,7 @@ void main(){
     wave: '<path d="M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>', sky: '<path d="M6 18a4 4 0 010-8 6 6 0 0111.500-1.500A4.500 4.500 0 0118 18z"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' };
   const svg = (k, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
   const panel = make('section', 'at-panel'); panel.id = 'atPanel'; panel.hidden = true; panel.setAttribute('aria-label', 'Atmosphere Studio');
-  const GROUPS = [['day', 'Day'], ['weather', 'Weather'], ['night', 'Twilight and night'], ['imagined', 'Imagined'], ['engine', 'Engine skies']];
+  const GROUPS = [['day', 'Day'], ['weather', 'Weather'], ['night', 'Twilight and night'], ['imagined', 'Imagined']];
   panel.innerHTML = `<div class="at-head"><b class="at-title">${svg('sky')}<span>ATMOSPHERE</span></b>
       <button type="button" class="at-tog" id="atAnimate" aria-pressed="false" title="Animate: drifting clouds, moving aurora, twinkling stars, lightning and the time-lapse. Off when your system asks for reduced motion">${svg('wave', 15)}<span>Animate</span></button>
       <button type="button" class="at-tog" id="atTimelapse" aria-pressed="false" title="Time-lapse: the hour runs on (a day in a minute) and the clouds race; the sky and the light on the ground follow">${svg('play', 15)}<span>Time-lapse</span></button>
@@ -453,7 +454,7 @@ void main(){
       { label: 'Studio', items: [fn('Studio', 'sky', () => A() && A().toggle(), () => !!A() && A().state.open, 'The Atmosphere Studio: every sky with its thumbnail, and its clouds, haze, stars, moon, aurora, lightning and exposure'),
         fn('Animate', 'natural', () => A() && A().animate(), () => !!A() && A().state.animate, 'Animate the sky: drifting clouds and their shadows, moving aurora, twinkling stars, lightning (off when your system asks for reduced motion)'),
         fn('Time-lapse', 'play', () => A() && A().timelapse(), () => !!A() && A().state.timelapse, 'Run the hour on, a day a minute, with the clouds racing; the light on the ground follows')] },
-      grp('Day', 'day', 'sun'), grp('Weather', 'weather', 'sky'), grp('Twilight and night', 'night', 'haze'), grp('Imagined', 'imagined', 'sky'), grp('Engine skies', 'engine', 'sun'),
+      grp('Day', 'day', 'sun'), grp('Weather', 'weather', 'sky'), grp('Twilight and night', 'night', 'haze'), grp('Imagined', 'imagined', 'sky'),
       { label: 'Light', items: [rg(['sun', 'sunSlider', 'sunValue', 'Solar hour']), rg(['sun', 'atExposure', 'atExposureValue', 'Exposure']), rg(['dist', 'atHaze', 'atHazeValue', 'Haze density'])] }] };
   };
   // After the shell has built the ribbon: each sky's button shows its sky as a small swatch in place of the shared glyph.
@@ -469,9 +470,6 @@ void main(){
   doc.addEventListener('DOMContentLoaded', () => {
     OS = window.OzoneStudio && window.OzoneStudio.addPane ? window.OzoneStudio : null;
     if (OS) { panel.classList.add('at-docked'); OS.addPane('atmos', 'Atmosphere', panel, () => ({ title: 'Atmosphere Studio', sub: sky().name, icon: 'sky' })); } else panel.classList.add('at-float');
-    // The editor's own Sky selector: Simple and Simulated are the engine skies; the third choice is the studio's.
-    const sel = skySelect(); if (sel && !sel.querySelector('option[value="studio"]')) { const o = make('option'); o.value = 'studio'; sel.append(o); }
-    if (sel) sel.addEventListener('change', () => { if (quietSelect) return; const v = sel.value; set(v === 'simple' ? 'classic' : v === 'atmosphere' ? 'simulated' : AT.lastStudio); if (v === 'studio') show(true); });
     $('atOpenButton')?.addEventListener('click', () => show(true));
     upgradeRibbon(); restore(); syncSelect(); render();
     reduced.addEventListener?.('change', () => { if (reduced.matches) { AT.animate = false; AT.timelapse = false; } headUI(); paramsUI(); ribbon(); });

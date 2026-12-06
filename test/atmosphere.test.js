@@ -37,7 +37,8 @@ test('every studio sky computes a whole, finite atmosphere at every hour', () =>
     assert.ok(o.keyDir[1] >= 0.05, 'the key light is never below the ground (shadows)');
     for (const v of o.fog) assert.ok(v >= 0 && v <= 1, `${s.id} fog in range`);
   }
-  assert.equal(A.compute('classic', {}, 12), null); assert.equal(A.compute('simulated', {}, 12), null);
+  assert.equal(A.byId('classic'), undefined); assert.equal(A.byId('simulated'), undefined);
+  assert.equal(A.SKIES.filter((s) => s.engine).length, 0, 'only studio skies'); assert.ok(A.byId('cumulus'), 'the default sky');
 });
 
 test('the skies light the ground as they look', () => {
@@ -72,7 +73,7 @@ test('parameters: overrides are kept within range, colours checked, unknown skie
   const p = A.paramsFor('storm', { cover: 3, haze: -1, lightning: 0.5, auroraA: 'green', hazeTint: '#ff8800', exposure: 'x' });
   assert.equal(p.cover, 1); assert.equal(p.haze, 0); assert.equal(p.lightning, 0.5); assert.equal(p.auroraA, A.BASE_PARAMS.auroraA); assert.equal(p.hazeTint, '#ff8800'); assert.equal(p.exposure, 1);
   assert.equal(A.paramsFor('storm').cover, A.byId('storm').params.cover);
-  assert.deepEqual(A.controlsOf('classic'), []); assert.ok(A.controlsOf('aurora').includes('aurora') && A.controlsOf('aurora').includes('cover'));
+  assert.ok(A.controlsOf('aurora').includes('aurora') && A.controlsOf('aurora').includes('cover'));
   near(A.fogScale(0.3), 1, 1e-12, 'haze 0.3 is the classic view distance'); assert.ok(A.fogScale(1) < 0.15 && A.fogScale(0) > 2);
 });
 

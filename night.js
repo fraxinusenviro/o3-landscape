@@ -6,7 +6,7 @@
  *           foot, and in the other modes once it is dark enough to want one (or while it is on).
  * MOON      For the Atmosphere Studio's skies: the moon as the sky has it, tonight's real moon, a phase of your choosing, or
  *           none; and how much light it gives (moonlight is the key light at night, so its phase sets how bright the
- *           ground is). The Simple and Simulated engine skies have no moon of their own and are unchanged.
+ *           ground is).
  * MUTE      A speaker button on the view silences every sound at once and keeps every sound setting as it was.
  *
  * Kept in this browser (ozone.night; the mute in ozone.audio.muted). The first part is a pure core, tested in
@@ -102,7 +102,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       $n('nightRange').value = st.range; out('nightRangeValue', st.range + ' m');
       $n('nightMoon').value = st.moon; $n('nightPhaseRow').hidden = st.moon !== 'set'; $n('nightPhase').value = Math.round(st.phase * 100); out('nightPhaseValue', NT.phaseName(st.phase));
       $n('nightMoonGain').value = Math.round(st.moonGain * 100); out('nightMoonGainValue', Math.round(st.moonGain * 100) + '%'); $n('nightGainRow').hidden = st.moon === 'off';
-      out('nightNote', st.moon === 'tonight' ? 'Tonight: ' + NT.phaseName(NT.phaseOn(new Date())) + '. The moon lights the Atmosphere Studio’s skies (twilight and night); the Simple and Simulated skies have none.' : 'The moon lights the Atmosphere Studio’s skies (twilight and night); the Simple and Simulated skies have none. The torch needs high dynamic range.');
+      out('nightNote', st.moon === 'tonight' ? 'Tonight: ' + NT.phaseName(NT.phaseOn(new Date())) + '. The moon lights the sky at twilight and night.' : 'The moon lights the sky at twilight and night. The torch needs high dynamic range.');
       for (const id of ['nightTorchK', 'nightRange', 'nightPhase', 'nightMoonGain']) if (typeof setRangeBackground === 'function') setRangeBackground($n(id));
       syncButtons();
     };

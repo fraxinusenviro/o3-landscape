@@ -318,7 +318,7 @@
       { id: 'library', label: 'Plant library', icon: 'fern', focus: 'libraryList', meta: () => { const n = $s('libraryList')?.querySelectorAll('.library-row').length || 0; return n ? n + ' scanned plant' + (n === 1 ? '' : 's') : ''; } },
       $s('wackyToggle') && { id: 'wacky', label: 'Wacky objects', icon: 'egg', focus: 'wackyToggle', vis: chk('wackyToggle') }] },
     { id: 'sky', label: 'Sky and light', icon: 'sun', tab: 'sky', items: () => [
-      { id: 'skymodel', label: 'Sky', icon: 'sky', focus: 'skySelect', meta: () => selText('skySelect') + ' · ' + txt('sunValue') },
+      { id: 'skymodel', label: 'Sky', icon: 'sky', focus: 'atOpenButton', meta: () => { const A = window.AtmosphereStudio, s = A && A.skies().find((k) => k.id === A.state.preset); return (s ? s.name : '') + ' · ' + txt('sunValue'); } },
       { id: 'shadows', label: 'Sun shadows', icon: 'sun', focus: 'shadowToggle', vis: chk('shadowToggle') },
       { id: 'haze', label: 'Atmospheric haze', icon: 'haze', focus: 'hazeToggle', vis: chk('hazeToggle'), meta: () => txt('fogValue') + ' view' }] },
     { id: 'cam', label: 'Camera and navigation', icon: 'person', tab: 'move', items: () => [

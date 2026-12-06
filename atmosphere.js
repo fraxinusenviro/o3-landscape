@@ -99,8 +99,6 @@
     cloudLit: [1, 1, 1], cloudShade: [1, 1, 1], cloudOpacity: 0.72, cloudSize: 1100, shelf: 0, milky: 0, starsAlways: 0, grid: 0, gridCol: [1, 0.2, 0.75], skyHaze: 0 };
   const P = (o) => Object.assign({}, BASE_PARAMS, o), L = (o) => Object.assign({}, BASE_LOOK, o);
   const SKIES = [
-    { id: 'classic', name: 'Classic', group: 'engine', engine: 'simple', blurb: 'The engine’s own simple gradient sky and light, as before the studio.' },
-    { id: 'simulated', name: 'Simulated', group: 'engine', engine: 'atmosphere', blurb: 'The physically based @takustaqu/atmosphere sky for this place, date and weather, baked into a cubemap (needs a connection).' },
     { id: 'clear', name: 'Clear day', group: 'day', hour: 13, blurb: 'A clean blue sky; the sun’s colour and the sky’s light follow the hour.', params: P({ haze: 0.25 }), look: L({}) },
     { id: 'hazy', name: 'Hazy summer', group: 'day', hour: 15, blurb: 'Milky, humid air: a pale sky, a wide glow round the sun, soft shadows and a short view.', params: P({ haze: 0.55, cover: 0.08, cloudAlt: 2600 }),
       look: L({ zen: [1.25, 1.12, 0.95], hor: [1.15, 1.08, 0.98], glow: 1.7, sunK: 0.88, sun: [1, 0.97, 0.9], amb: [1.08, 1.06, 1.0], ambK: 1.08, fog: [1.08, 1.04, 0.96], skyHaze: 0.35 }) },

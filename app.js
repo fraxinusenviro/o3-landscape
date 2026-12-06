@@ -582,9 +582,9 @@ async function bakeSky(){if(SKY.mode!=='atmosphere'){SKY.active=false;return;}co
     const L=A.celestialLights(A.resolveConditions(cond),A.DEFAULT_CAMERA,1),key=L.key?L[L.key]:null;
     if(key){const d=key.direction,y=Math.max(.06,d[1]),n=Math.hypot(d[0],y,d[2]);SKY.sunDir=[d[0]/n,y/n,-d[2]/n];SKY.power=clamp(key.intensity*1.25,.1,1.05);}else{SKY.sunDir=[.3,.9,.3];SKY.power=.1;}
     SKY.active=true;$('engineStatus').textContent='SKY READY';
-  }catch(e){console.error(e);SKY.active=false;SKY.mode='simple';$('skySelect').value='simple';updateSkyPanel();showToast('Simulated sky unavailable ('+String(e.message).slice(0,80)+') · using the simple sky');$('engineStatus').textContent='ENGINE ONLINE';}}
+  }catch(e){console.error(e);SKY.active=false;SKY.mode='simple';updateSkyPanel();showToast('Simulated sky unavailable ('+String(e.message).slice(0,80)+') · using the simple sky');$('engineStatus').textContent='ENGINE ONLINE';}}
 let skyDebounce;function skyLater(){clearTimeout(skyDebounce);skyDebounce=setTimeout(bakeSky,350);}
-function updateSkyPanel(){$('skyBox').style.display=SKY.mode==='atmosphere'?'':'none';}
+function updateSkyPanel(){}
 // The Atmosphere Studio (atmosphere-studio.js), when one of its skies is chosen, gives the key light (sun or moon), its strength,
 // the haze colour and how far one sees; otherwise the simple or simulated sky does.
 function sunPower(){const a=typeof atmosSunPower==='function'?atmosSunPower():null;return a!=null?a:SKY.active?SKY.power:1;}
@@ -1933,9 +1933,6 @@ $('cloudColor').addEventListener('change',e=>{CLOUD.mode=Number(e.target.value);
 bindRange('cloudSizeSlider','cloudSizeValue',v=>v.toFixed(2)+' m',v=>{CLOUD.size=v;});
 for(const [id,i] of[['cloudVeg',0],['cloudGround',1],['cloudBld',2]])$(id).addEventListener('change',e=>{CLOUD.show[i]=e.target.checked?1:0;});
 $('coverToggle').addEventListener('change',e=>{S.coverGround=e.target.checked;});
-$('skySelect').addEventListener('change',e=>{SKY.mode=e.target.value;updateSkyPanel();if(SKY.mode==='atmosphere'){showToast('Rendering the simulated sky…');bakeSky();}else SKY.active=false;});
-$('weatherSelect').addEventListener('change',e=>{SKY.weather=e.target.value;skyLater();});
-$('seasonSelect').addEventListener('change',e=>{SKY.season=e.target.value;skyLater();});
 $('photoGroundToggle').addEventListener('change',e=>{S.photoGround=e.target.checked;});
 bindRange('texScaleSlider','texScaleValue',v=>v.toFixed(1)+' m',v=>{S.texScale=v;});
 bindRange('texContrastSlider','texContrastValue',v=>Math.round(v*100)+'%',v=>{S.texContrast=v;});

@@ -222,12 +222,7 @@
           <div id="libraryList" class="library-list"><small>Reading the plant library…</small></div>
         </section>
         <section data-tab="sky" class="control-section">
-          <div class="select-row"><label for="skySelect" title="Simulated: a physically inspired sky with clouds, sun and stars for this place, date, hour and weather (downloads a sky model on first use)">Sky</label><select id="skySelect"><option value="simple">Simple</option><option value="atmosphere">Simulated (clouds, weather)</option><option value="studio">Studio</option></select></div>
           <button class="outlined-button" id="atOpenButton" title="The Atmosphere Studio: clear, hazy, cloudy, stormy, foggy, smoky, twilight, night, aurora and imagined skies, each lighting the ground"><span>☁</span> ATMOSPHERE STUDIO</button>
-          <div id="skyBox" style="display:none">
-            <div class="select-row"><label for="weatherSelect">Weather</label><select id="weatherSelect"><option value="clear">Clear</option><option value="fair" selected>Fair</option><option value="summer">Summer cumulus</option><option value="dappled">Dappled</option><option value="overcast">Overcast</option><option value="fog">Fog</option><option value="rain">Rain</option><option value="thunderstorm">Thunderstorm</option><option value="snow">Snow</option></select></div>
-            <div class="select-row"><label for="seasonSelect" title="Sets where the sun is for a given hour">Date</label><select id="seasonSelect"><option value="summer" selected>June solstice</option><option value="equinox">September equinox</option><option value="winter">December solstice</option><option value="today">Today</option></select></div>
-          </div>
           <div class="slider-label"><span>Solar hour</span><output id="sunValue">16:00</output></div><input id="sunSlider" class="range" type="range" min="0" max="24" step="0.5" value="16" />
           <div class="slider-label"><span>View distance</span><output id="fogValue">750 m</output></div><input id="fogSlider" class="range" type="range" min="130" max="6000" step="10" value="750" />
           <div class="switch-row"><label for="shadowToggle" title="Sun shadows cast by the terrain and vegetation">Shadows</label><input id="shadowToggle" type="checkbox" checked role="switch" /></div>

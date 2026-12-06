@@ -109,6 +109,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const now = () => performance.now() / 1000, KIND_IX = { walker: 0, runner: 1, brute: 2 };
   const ground = (x, z) => heightAt(x, z), wet = (x, z) => (typeof waterAt === 'function' ? Math.max(0, waterAt(x, z)) : 0);
 
+  /** Where the dead stand: on the ground, or wading no more than waist deep where there is water. */
+  const feet = (x, z) => { const h = ground(x, z), w = wet(x, z); return w > 1 ? h + w - 1 : h; };
   /* ---- drawing: each of the dead is an upright card that turns to face you */
   let prog = null, vao = null, inst = null, atlas = null, nInst = 0;
   const V = `#version 300 es
@@ -151,11 +153,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function upload() {
     const a = new Float32Array(G.zombies.length * 8); let k = 0;
     for (const z of G.zombies) { if (!z.alive && z.deadT <= 0) continue; const K = Z.KINDS[z.kind];
-      a.set([z.x, ground(z.x, z.z) - 0.05, z.z, K.h, KIND_IX[z.kind], z.hitT > 0 ? 0.7 : 0, z.alive ? 1 : Math.max(0.05, z.deadT / 0.6), z.sway], k * 8); k++; }
+      a.set([z.x, feet(z.x, z.z) - 0.05, z.z, K.h, KIND_IX[z.kind], z.hitT > 0 ? 0.7 : 0, z.alive ? 1 : Math.max(0.05, z.deadT / 0.6), z.sway], k * 8); k++; }
     nInst = k; gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, a.subarray(0, k * 8), gl.DYNAMIC_DRAW);
   }
   /** How bright the dead are drawn, from the hour: full by day, dim at night (their eyes are not dimmed). */
-  const lightNow = () => { const h = S.hour == null ? 12 : S.hour, d = Math.min(Math.abs(h - 12), 12); return Math.max(0.16, Math.min(1, (8.2 - d) / 2.6)); };
+  const lightNow = () => { const h = S.hour == null ? 12 : S.hour, d = Math.min(Math.abs(h - 12), 12); return Math.max(0.42, Math.min(1, (9.2 - d) / 2.6)); };
   function drawScene(proj, view, time) {
     if (!nInst) return; const vp = mul4(proj, view), U = (n) => gl.getUniformLocation(prog, n), blend = gl.isEnabled(gl.BLEND), cull = gl.isEnabled(gl.CULL_FACE), depth = gl.isEnabled(gl.DEPTH_TEST);
     gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
@@ -187,8 +189,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     initGL(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
     if (typeof setMode === 'function' && S.mode !== 'walk') setMode('walk'); S.avatar = false; if ($z('avatarToggle')) $z('avatarToggle').checked = false;
     dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrTouch').hidden = !touchy();
-    banner('Get ready', 'They are coming'); syncHud(); if (!touchy() && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) { /* the next click takes it */ } }
+    dryLand(); banner('Get ready', touchy() ? 'They are coming' : 'Click the view to aim'); syncHud();
     return true;
+  }
+  /** The stand begins on dry ground: if the level's start is in water, on the mapped road nearest the middle, else the nearest dry place. */
+  function dryLand() {
+    const c = S.camera; if (wet(c.x, c.z) < 0.05) return; let best = null, bd = Infinity; const hx = S.width * 0.45, hz = S.depth * 0.45;
+    const tryAt = (x, z, bias) => { if (Math.abs(x) > hx || Math.abs(z) > hz || wet(x, z) > 0.02) return; const d = Math.hypot(x, z) + bias; if (d < bd) { bd = d; best = [x, z]; } };
+    if (typeof LAYERS !== 'undefined' && LAYERS.land && Array.isArray(LAYERS.land.roads)) for (const r of LAYERS.land.roads) for (const q of r.line) tryAt(q[0], q[1], 0);
+    if (!best) for (let r = 10; r < S.width && !best; r += 10) for (let a = 0; a < 6.28; a += 0.3) tryAt(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, Math.hypot(c.x, c.z) + r * 3);
+    if (best) { c.x = best[0]; c.z = best[1]; c.y = ground(c.x, c.z) + 2.05; c.pitch = 0; }
   }
   /** Dusk for the game (and the hour it was, put back afterwards). */
   function dusk(on) { const s = $z('sunSlider'); if (!s) return; if (on) { if (G.hourWas == null) G.hourWas = s.value; s.value = 19.5; } else { if (G.hourWas == null) return; s.value = G.hourWas; G.hourWas = null; } s.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -206,7 +216,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (!G.on || G.over) return; const g = G.game, t = now();
     if (g.reloadT > 0) return; if (g.ammo <= 0) { sound('dry'); return; } if (!Z.canFire(g, t)) return;
     Z.fire(g, t); sound('shot'); flash();
-    const c = S.camera, origin = [c.x, c.y, c.z], dir = forwardVector(), h = Z.rayHit(origin, dir, G.zombies, (z) => ground(z.x, z.z), Z.WEAPON.range);
+    const c = S.camera, origin = [c.x, c.y, c.z], dir = forwardVector(), h = Z.rayHit(origin, dir, G.zombies, (z) => feet(z.x, z.z), Z.WEAPON.range);
     if (h && !Z.blocked(origin, dir, h.t, ground)) { const r = Z.hit(g, G.zombies[h.index], h.head); mark(h.head, r.killed); if (r.killed) sound('hit'); }
     syncHud();
   }
@@ -223,7 +233,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         if (z.hitT > 0) z.hitT -= dt; if (!z.alive) { if (z.deadT > 0) z.deadT -= dt; continue; } alive++;
         const w = wet(z.x, z.z), touching = Z.step(z, p, dt, G.zombies, Z.speedIn(z.kind, g.wave), w > 0.3 ? 0.45 : 1);
         z.x = Math.max(-S.width * 0.485, Math.min(S.width * 0.485, z.x)); z.z = Math.max(-S.depth * 0.485, Math.min(S.depth * 0.485, z.z));
-        if (touching && Math.abs(ground(z.x, z.z) - (S.camera.y - 2)) < 3) dps += Z.KINDS[z.kind].dps;
+        if (touching && Math.abs(feet(z.x, z.z) - (S.camera.y - 2)) < 3.5) dps += Z.KINDS[z.kind].dps;
       }
       G.alive = alive;
       if (dps > 0) { if (t - G.hurtT > 0.5) { G.hurtT = t; sound('hurt'); vignette(); } if (Z.hurt(g, dps, dt)) finish(); }

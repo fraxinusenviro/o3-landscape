@@ -840,6 +840,8 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
 - **Points.** 50 a walker, 80 a runner, 200 a brute; half as much again for a head shot.
 - **Read-out.** Health, the wave and how many are left, an arrow and distance to the nearest, rounds, score. The end
   card gives the wave reached, how many you put down, head shots and the share of shots that hit.
+- The stand begins on dry ground: if the level starts you in water, you are put on the mapped road nearest the middle
+  of the square. The dead wade no more than waist deep.
 - The game sets the hour to dusk and puts it back when you leave. It plays any level; Level 1 is Botany Blast's first
   level, shared from its folder.
 

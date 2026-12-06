@@ -53,7 +53,8 @@ tries it at once.
 { "id": "level-2", "name": "Level 2", "file": "level-2.o3level", "size": 1000, "place": "Halifax, Nova Scotia", "about": "…" }
 ```
 
-A level file can also be played without publishing it: the game's menu has **Open a level file**.
+A game's own page offers only its published levels. The editor's game menu also offers a **Random square** and
+**Open a level file**, which plays a level without publishing it.
 
 **One level, several games.** An entry's `file` is read from the game's own `levels/` folder, so a game can play
 another game's level without a second copy: `"file": "../../botanyblast/levels/level-1.o3level"`. The level still

@@ -59,7 +59,7 @@
       try { const r = await fetch('index.json', { cache: 'no-cache' }); games = (await r.json()).games || []; } catch (e) { box.innerHTML = '<p class="note">The list of games could not be read. Are you offline?</p>'; return; }
       box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${g.logo ? `<img class="logo" src="../${esc(g.logo)}" alt="${esc(g.name)}" loading="lazy">` : art(g.id)}</div><div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
       // how many designed levels each has
-      for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + ' designed level' + (n === 1 ? '' : 's') + ' · or a random square'; } catch (e) { /* the count is a nicety */ } }
+      for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + (n === 1 ? ' level' : ' levels'); } catch (e) { /* the count is a nicety */ } }
     })();
   </script>
 </body>

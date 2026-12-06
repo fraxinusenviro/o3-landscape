@@ -85,15 +85,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** The game's logo over its levels, its name kept for screen readers. */
   function logo(game) { const h = $l('launchLevelsTitle'); let img = $l('launchLogo'); if (!img) { img = document.createElement('img'); img.id = 'launchLogo'; img.className = 'launch-logo'; img.alt = ''; h.before(img); }
     img.hidden = !game.logo; if (game.logo) img.src = game.logo; h.classList.toggle('sr-only', !!game.logo); }
-  /** The game's levels: the published ones, a random square, and a file from this device. */
+  /** The game's levels: the published ones, and in the editor also a random square and a file from this device (a game's
+   * own page offers its published levels alone). */
   async function levels(game) {
     GAME = game; show('levels'); $l('launchLevelsTitle').textContent = game.name; logo(game); const lb = $l('launchLevels');
     lb.innerHTML = '<p class="subtle-note">Reading the levels…</p>';
     let list = []; try { const r = await fetch(game.dir + 'levels/index.json', { cache: 'no-cache' }); if (r.ok) list = ((await r.json()).levels || []).filter((x) => x && x.file); } catch (e) { /* offline: the random square and a file remain */ }
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     lb.innerHTML = list.map((x, i) => `<button type="button" class="launch-card" data-level="${i}"><b>${esc(x.name)}</b><small>${esc(x.about || 'A square designed for ' + game.name + '.')}</small><em>${esc([x.place, x.size ? (x.size >= 1000 ? x.size / 1000 + ' km' : x.size + ' m') + ' square' : ''].filter(Boolean).join(' · '))}</em></button>`).join('')
-      + `<button type="button" class="launch-card" data-random="1"><b>Random square</b><small>A 1 km square of Nova Scotia chosen at random, its forest grown on it.</small><em>Needs a connection · about a minute</em></button>`
-      + `<button type="button" class="launch-card" data-file="1"><b>Open a level file</b><small>A level exported from Design on this device (.o3level).</small><em>Not published yet? Try it here</em></button>`;
+      + (KIOSK ? '' : `<button type="button" class="launch-card" data-random="1"><b>Random square</b><small>A 1 km square of Nova Scotia chosen at random, its forest grown on it.</small><em>Needs a connection · about a minute</em></button>`
+      + `<button type="button" class="launch-card" data-file="1"><b>Open a level file</b><small>A level exported from Design on this device (.o3level).</small><em>Not published yet? Try it here</em></button>`);
+    if (KIOSK && !list.length) lb.innerHTML = '<p class="subtle-note">The levels could not be read. Check the connection and open the page again.</p>';
     lb._list = list;
   }
   const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.o3level,.json,.gz,application/json,application/gzip'; picker.hidden = true; box.append(picker);

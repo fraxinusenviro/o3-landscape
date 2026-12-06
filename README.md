@@ -753,7 +753,7 @@ season, wind, surface and speed — is pure and tested (`test/audio.test.js`). R
 The landscape editor makes the levels; each game runs as a web app of its own.
 
 - **Game browser**, `games/` — every game in `games/index.json`, with its designed levels, each opening on its own page.
-- **A game's own page**, e.g. `games/botanyblast/` — the same engine, nothing copied (the page is generated from
+- **A game's own page**, e.g. `games/botanyblast/` or `games/acornalley/` — the same engine, nothing copied (the page is generated from
   `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
   the game alone: no ribbon, docks, Workspace or editing panels, ever. It opens on the game's levels; a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
@@ -795,6 +795,31 @@ NS Flora page. See `botany/SOURCES.md` for sources and terms.
 **The placements are generated for the game. They are not records**: no real locality of any plant is used, and the
 photo-frequency score is not a rarity measure. The rules (suitability, placement, scoring, heat map) are a pure core
 tested in `test/botany.test.js`.
+
+## Acorn Alley: a maze chase on the roads (`games/acornalley/`)
+
+Play it at `games/acornalley/`, or choose it from the launcher's games. The level's mapped roads (Nova Scotia Road
+Network) are the maze, seen from above. Acorns lie along every road. You are a squirrel gathering them while four
+raccoons hunt you along the same roads.
+
+- **Controls.** Arrow keys or WASD point the way, as the screen shows it. On a touch screen, use the pad. The squirrel
+  keeps running and takes your turn at the next junction that has one. Pointing back the way you came turns it round at
+  once. Q and E turn the view; the wheel zooms.
+- **The raccoons.** *Bandit* goes straight for you. *Sly* heads for where you are going. *Patch* works with Bandit to
+  cut you off. *Dozy* chases when far away and wanders off when close. They leave the den one by one, and every so often
+  all four break off to their own corners of the maze for a few seconds.
+- **Golden acorns** (four, at the far corners) make the raccoons run for a few seconds, a little less each round.
+  Catch one then and it goes back to its den: 200, 400, 800, 1,600 points in a row.
+- **Points.** 10 an acorn, 50 a golden acorn. Clearing a round scores 1,000 × the round, and every second round gives
+  a life back (up to five). You start with three lives. The next round is faster.
+- **The maze** is the roads nearest the middle of the square, up to about 3.6 km of them, so a round takes minutes
+  rather than an hour. Crossing roads become junctions. A road that connects to nothing, and short stubs left by the
+  map, are left out. A faint glow along the roads marks the maze.
+- **Levels.** It plays any level with mapped roads. Level 1 is Botany Blast's first level, shared from its folder
+  rather than copied.
+
+The rules (the road graph, acorn placement, moving along the graph, how each raccoon chooses its way, points) are a pure
+core tested in `test/acorn.test.js`.
 
 ## Night: torch and moon (`night.js`)
 

@@ -16,6 +16,9 @@ games/
     levels/
       index.json             the published levels, in the order they are offered
       level-1.o3level        a level (gzipped JSON)
+  acornalley/
+    index.html, manifest.webmanifest, acorn.js, acorn.css
+    levels/index.json        Level 1 is ../../botanyblast/levels/level-1.o3level, shared rather than copied
 ```
 
 ## A game's own page
@@ -49,9 +52,15 @@ tries it at once.
 
 A level file can also be played without publishing it: the game's menu has **Open a level file**.
 
+**One level, several games.** An entry's `file` is read from the game's own `levels/` folder, so a game can play
+another game's level without a second copy: `"file": "../../botanyblast/levels/level-1.o3level"`. The level still
+names the game it was made for; each game reads what it needs from it (Acorn Alley needs its roads).
+
 ## A new game
 
 1. A folder `games/<id>/` with the game's code and `levels/index.json`.
 2. A row in `games/index.json` (the browser), in `launch.js` (`GAMES`) and in `tools/build-game-page.mjs` (`GAMES`), then
    `node tools/build-game-page.mjs`.
-3. Its page and manifest in `sw.js` (`ASSETS`), so it works offline.
+3. Its page, manifest, code and levels list in `sw.js` (`ASSETS`), so it works offline.
+4. Its script and stylesheet in the root `index.html`; its drawing hook called from `draw()` in `app.js` (as
+   `drawBotany` and `drawAcorn` are); its start card opened from `started()` in `launch.js` and closed in `leave()`.

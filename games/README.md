@@ -1,0 +1,57 @@
+# OZONE games
+
+Games played on real terrain, on the OZONE engine. The **landscape editor** (the site root) is where levels are made; each
+**game runs as a web app of its own**, and the **game browser** lists them.
+
+```
+games/
+  index.html                 the game browser: every game in index.json, each opening on its own page
+  index.json                 the list of games (id, name, page, blurb, tags, levels)
+  levelkit.js                the level format and its loader (OzoneLevel, OzoneLevelUI), shared by every game
+  botanyblast/
+    index.html               the game's own page: GENERATED from ../../index.html by tools/build-game-page.mjs
+    manifest.webmanifest     its installable-app manifest (start_url and scope: this folder)
+    botany.js, botany.css    the game
+    species.json, SOURCES.md its data and where it came from
+    levels/
+      index.json             the published levels, in the order they are offered
+      level-1.o3level        a level (gzipped JSON)
+```
+
+## A game's own page
+
+`games/<id>/index.html` is the explorer's page with a `<base href="../../">` — so every script, style, texture and the
+service worker are the shared ones, nothing is copied — and a flag (`window.OZONE_GAME`, `html[data-kiosk]`) that makes the
+engine that game alone: the editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
+the launcher opens on the game's levels with no Design choice, and a finished or abandoned game comes back to its levels.
+It is **generated**: after any change to the root `index.html`, run `node tools/build-game-page.mjs`
+(`test/gamePage.test.js` fails until the pages are in step). Levels still render roads, earthworks and painting, so the
+whole engine is loaded; only its editing is hidden.
+
+## Levels
+
+A **level** is a designed square: its terrain (the elevation, the canopy heights, mapped water), the GIS layers trimmed
+to it, the design (earthworks, roads, paint, grass, pins), the vegetation mode, the sky and time of day, placed models, a
+start view, and the game's settings (mode, minutes, plant count, fixed or new placements). It is played with **no
+elevation or GIS service calls**. Format: `games/levelkit.js` (`ozone-game-level`, version 1; grids quantised to 16 bits,
+about 1.5 MB for a 1 km square).
+
+**To make one:** open the square in the editor, design it, then **Navigate ▸ Game ▸ Export as game level…** (Move ▸ Game
+outside the Studio). Choose the game, the name and the settings; *Export level* downloads `<id>.o3level`; *Play it now*
+tries it at once.
+
+**To publish it:** put the file in `games/<game>/levels/` and add its line (the dialog shows it, with a Copy button) to
+`games/<game>/levels/index.json`:
+
+```json
+{ "id": "level-2", "name": "Level 2", "file": "level-2.o3level", "size": 1000, "place": "Halifax, Nova Scotia", "about": "…" }
+```
+
+A level file can also be played without publishing it: the game's menu has **Open a level file**.
+
+## A new game
+
+1. A folder `games/<id>/` with the game's code and `levels/index.json`.
+2. A row in `games/index.json` (the browser), in `launch.js` (`GAMES`) and in `tools/build-game-page.mjs` (`GAMES`), then
+   `node tools/build-game-page.mjs`.
+3. Its page and manifest in `sw.js` (`ASSETS`), so it works offline.

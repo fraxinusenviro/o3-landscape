@@ -708,7 +708,7 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
 - The vehicles `W` throttle, `S` brake and then reverse, `A D` steer, `SPACE` handbrake, `SHIFT` more
   power, `V` cab or chase view; the mouse looks around. A **vehicle bar** switches vehicle on the fly: a
-  button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed on a **speedometer dial** (needle, lit arc, the figure and the gear in its centre; the scale runs a little past the set top speed), the slope under the wheels and the surface. The bar and the read-out sit at the **top** of the 3D view, clear of the dashboard and wheel that fill the foot of it in the cab view. In the cab the pickup, the monster truck and the 4×4 have a hooded pair of dials behind a wheel raised into view, a centre stack and a lining overhead; the 4×4's windscreen is framed by pillars and a header (its windscreen frame and hardtop, solid blocks from outside, blocked the driver's view and are left out from the seat).
+  button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed on a **speedometer dial** (needle, lit arc, the figure and the gear in its centre; the scale runs a little past the set top speed), the slope under the wheels and the surface. The bar and the read-out sit at the **top** of the 3D view, clear of the dashboard and wheel that fill the foot of it in the cab view. In the cab the pickup, the monster truck and the 4×4 have a hooded pair of dials behind a wheel raised into view, a centre stack and a lining overhead; the 4×4's windscreen is framed by pillars and a header (its windscreen frame and hardtop, solid blocks from outside, blocked the driver's view and are left out from the seat). In every layout the dial stands alone at the top right of the view, translucent, and the slope and the surface join the small read-out box at the top left (elevation, bearing, frames a second), as on a phone.
 - It reads the ground: it climbs slowly and runs away downhill (it cannot climb much past 27°), is fastest on paved and gravel
   roads (GIS roads, the demonstration trail), slow on wet ground and peat, and very slow in water. The body rides its four
   wheel contacts on a sprung, damped pose, so it pitches and rolls over the LiDAR's own relief; each wheel follows the ground
@@ -748,7 +748,20 @@ forest, not the calls of named species.
 *Volume* and a switch for each of the three are kept in this browser (`ozone.audio`). The model — what is heard for an hour,
 season, wind, surface and speed — is pure and tested (`test/audio.test.js`). Rain is not heard: the sky has none to show.
 
-## Botany Blast: a plant-finding game (`botany.js`)
+## Games: the game browser, each game's own page, and levels (`games/`)
+
+The landscape editor makes the levels; each game runs as a web app of its own.
+
+- **Game browser**, `games/` — every game in `games/index.json`, with its designed levels, each opening on its own page.
+- **A game's own page**, e.g. `games/botanyblast/` — the same engine, nothing copied (the page is generated from
+  `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
+  the game alone: no ribbon, docks, Workspace or editing panels, ever. It opens on the game's levels; a finished game's
+  *Another level* and the *Levels* button come back to them, never to the editor.
+- **Levels** are made here, in the editor: **Navigate ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
+  the terrain, layers, design, sky, vegetation and the game's settings; it plays with no service calls. Publish it by
+  adding the file to `games/<game>/levels/` and its line to that folder's `index.json`. `games/README.md` has the details.
+
+## Botany Blast: a plant-finding game (`games/botanyblast/`)
 
 **Move ▸ Game ▸ Botany Blast** (Studio: Navigate ▸ Game). Plants of Nova Scotia are placed across the current
 landscape, each on ground that suits it. Each shows as a floating badge on a beam of light. Go to one and it is

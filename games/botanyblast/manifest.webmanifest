@@ -1,0 +1,13 @@
+{
+  "name": "Botany Blast",
+  "short_name": "Botany Blast",
+  "description": "Find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef6f4",
+  "theme_color": "#0f3a3a",
+  "icons": [{"src":"../../brand/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"../../brand/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"../../icon.svg","sizes":"any","type":"image/svg+xml","purpose":"maskable"}]
+}

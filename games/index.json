@@ -1,11 +1,14 @@
 {
-  "about": "The games played in OZONE. Each has a folder of its own: games/<id>/ with its code, its data and levels/ (games/README.md).",
+  "about": "The games played on OZONE terrain. Each has a folder of its own, games/<id>/: its own page (index.html, made by tools/build-game-page.mjs), its code, its data and levels/ (games/README.md). The game browser (games/index.html) lists what is here.",
   "games": [
     {
       "id": "botanyblast",
       "name": "Botany Blast",
       "dir": "games/botanyblast/",
-      "levels": "games/botanyblast/levels/index.json"
+      "page": "botanyblast/",
+      "levels": "games/botanyblast/levels/index.json",
+      "blurb": "Find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.",
+      "tags": ["Botany", "Exploration", "Nova Scotia"]
     }
   ]
 }

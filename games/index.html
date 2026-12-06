@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f3a3a" />
+  <meta name="description" content="Games played on real landscapes of Atlantic Canada, built with the OZONE Terrain &amp; Vegetation Engine." />
+  <link rel="icon" href="../brand/ozone_logo_96.png" />
+  <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+  <title>OZONE Games</title>
+  <!-- The game browser: every game in games/index.json, each opened on its own page (games/<id>/). Light on purpose: no engine
+       here, so the list appears at once; a game's page loads the engine when it is chosen. -->
+  <style>
+    :root{--ink:#e9f2ed;--muted:#9eaead;--lime:#c9ee9d;--line:rgba(210,232,226,.14);--card:rgba(13,26,27,.78)}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% -10%,#1d4a47 0%,#0f2a2b 45%,#0a1b1c 100%) fixed;color:var(--ink);font:14px/1.45 'DM Sans',system-ui,sans-serif}
+    a{color:inherit}
+    header{display:flex;align-items:center;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 22px 8px;max-width:1080px;margin:0 auto}
+    header img{width:44px;height:44px}header h1{margin:0;font:600 22px/1.1 'Space Grotesk',system-ui,sans-serif;letter-spacing:.5px}header small{display:block;color:var(--muted);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;margin-top:3px}
+    header .sp{flex:1}header .editor{font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 13px}header .editor:hover{color:var(--lime);border-color:var(--lime)}
+    main{max-width:1080px;margin:0 auto;padding:14px 22px calc(30px + env(safe-area-inset-bottom))}
+    .intro{color:var(--muted);max-width:640px;margin:4px 0 18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+    .game{display:flex;flex-direction:column;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
+    .game:hover,.game:focus-visible{transform:translateY(-2px);border-color:var(--lime);outline:none}
+    .game .art{height:150px;background:linear-gradient(160deg,#2f6b4f,#183d36 55%,#0d2427);position:relative;overflow:hidden}
+    .game .art svg{position:absolute;inset:0;width:100%;height:100%}
+    .game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+    .game h2{margin:0;font:600 19px 'Space Grotesk',system-ui,sans-serif}
+    .game p{margin:0;color:#c9d8d2}
+    .tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+    .meta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
+    .play{color:#0f2a2b;background:var(--lime);border-radius:999px;padding:6px 14px;font-weight:600;font-size:12.5px}
+    .note{color:var(--muted);font-size:12.5px;margin-top:22px}
+  </style>
+</head>
+<body>
+  <header>
+    <img src="../brand/ozone_logo_96.png" alt="" width="44" height="44" />
+    <div><h1>OZONE Games</h1><small>Played on real landscapes</small></div>
+    <span class="sp"></span>
+    <a class="editor" href="../" title="The OZONE landscape editor, where levels are made">Landscape editor ↗</a>
+  </header>
+  <main>
+    <p class="intro">Games played on real terrain of Atlantic Canada, from NRCan elevation data and the province's mapped forests, wetlands and roads. Each opens on its own page and can be installed as an app.</p>
+    <div class="grid" id="games" aria-live="polite"><p class="note">Reading the games…</p></div>
+    <p class="note">Levels are made in the landscape editor (Navigate ▸ Game ▸ Export as game level) and published to each game's levels folder.</p>
+  </main>
+  <script>
+    (async function () {
+      const box = document.getElementById('games'), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      // a landscape drawn per game (deterministic from its id): ridges, a valley, a few trees
+      const art = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const r = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+        const ridge = (y, a, col) => { let d = `M0 150 L0 ${y}`; for (let x = 0; x <= 320; x += 20) d += ` L${x} ${(y + Math.sin(x / (30 + a * 20) + r() * 0.6) * (8 + a * 10) + r() * 6).toFixed(1)}`; return `<path d="${d} L320 150Z" fill="${col}"/>`; };
+        let trees = ''; for (let i = 0; i < 26; i++) { const x = r() * 320, y = 96 + r() * 44, s = 6 + r() * 8; trees += `<path d="M${x.toFixed(1)} ${(y - s * 2).toFixed(1)} L${(x - s / 2).toFixed(1)} ${y.toFixed(1)} L${(x + s / 2).toFixed(1)} ${y.toFixed(1)}Z" fill="${r() < 0.5 ? '#244f39' : '#2e6244'}"/>`; }
+        return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="${(230 + r() * 60).toFixed(0)}" cy="34" r="16" fill="#f4f1d2" opacity=".85"/>${ridge(64, 1, '#3d7a5f')}${ridge(88, .6, '#2f6650')}${ridge(112, .3, '#25553f')}${trees}</svg>`; };
+      let games = [];
+      try { const r = await fetch('index.json', { cache: 'no-cache' }); games = (await r.json()).games || []; } catch (e) { box.innerHTML = '<p class="note">The list of games could not be read. Are you offline?</p>'; return; }
+      box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${art(g.id)}</div><div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
+      // how many designed levels each has
+      for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + ' designed level' + (n === 1 ? '' : 's') + ' · or a random square'; } catch (e) { /* the count is a nicety */ } }
+    })();
+  </script>
+</body>
+</html>

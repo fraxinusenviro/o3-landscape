@@ -478,8 +478,8 @@
 
   // Field telemetry is one strip on the viewport; its captions are shortened to fit it (the values are the engine's own nodes).
   { const long = { elevValue: 'Elevation', bearingValue: 'Bearing', posX: 'East', posZ: 'North', treeCount: 'Trees', fpsValue: 'FPS' }, short = { elevValue: 'Elev', bearingValue: 'Brg' };
-    // on a phone the strip also carries slope and surface while driving, so the two long captions are shortened there
-    const caption = () => { const m = document.body.dataset.layout === 'mobile'; for (const id in long) { const cap = $s(id)?.closest('.instrument-secondary, .two-columns > div, .instrument-primary > div')?.querySelector('small'); if (cap) cap.textContent = (m && short[id]) || long[id]; } };
+    // the read-out is one small box in every layout (studio.css, MINIMAL HUD), carrying slope and surface while driving: short captions
+    const caption = () => { const m = true; for (const id in long) { const cap = $s(id)?.closest('.instrument-secondary, .two-columns > div, .instrument-primary > div')?.querySelector('small'); if (cap) cap.textContent = (m && short[id]) || long[id]; } };
     caption(); new MutationObserver(caption).observe(document.body, { attributes: true, attributeFilter: ['data-layout'] }); }
   /* ---------------------------------------------------------------- status bar */
   const status = make('div', 'stu-status'); for (const n of [content.querySelector('.panel-bottom .status-pip'), $s('engineStatus')]) if (n) status.append(n);

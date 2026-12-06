@@ -391,3 +391,16 @@ body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-primary>d
 body[data-layout=mobile] #app.stu .telemetry-panel.driving b,body[data-layout=mobile] #app.stu .telemetry-panel.driving strong{font-size:12px}
 body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value span{display:none}
 #app .drive-hud{background:rgba(13,26,27,.42);border-color:rgba(210,232,226,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* MINIMAL HUD, every layout (the phone's, carried to tablets and desks): the read-out is one small box at the top left —
+   elevation, bearing, frames a second, and while driving the slope and the surface — and the speedometer stands alone as
+   its translucent dial at the top right. Clear of the dock tabs at the edges (.stu-edge, 22 px). The phone's own rules
+   (body[data-layout=mobile]) are more specific and keep its tighter sizes. */
+#app.stu .telemetry-panel{left:30px;top:10px;bottom:auto;height:28px}
+#app.stu .two-columns:not(.bottom-stats),#app.stu .bottom-stats>div:first-child{display:none}
+#app.stu .telemetry-panel.driving .tl-drive:not([hidden]){display:flex}
+#app.stu .telemetry-panel.driving .bottom-stats>div:last-child{border-right:1px solid var(--stu-line)}
+#app.stu .tl-drive>div:last-child{border-right:0}
+#app.stu .drive-hud{left:auto;right:30px;top:10px;transform:none;padding:2px 4px;gap:0}
+#app.stu .drive-hud .dh-slope,#app.stu .drive-hud .dh-surf,#app.stu .drive-hud .dh-keys{display:none}
+#app.stu .drive-hud .dh-wacky:not([hidden]){padding-right:6px}
+#app.stu .drive-bar{left:30px;transform:none;top:46px}

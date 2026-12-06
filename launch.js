@@ -40,13 +40,17 @@
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneLaunch && document.getElementById('launch')) (function () {
   'use strict';
   const L = window.OzoneLaunch, $l = (id) => document.getElementById(id), box = $l('launch'); let ctl = null;
+  // A game's own page (games/<id>/index.html, tools/build-game-page.mjs) sets OZONE_GAME: the engine is that game alone —
+  // the launcher opens on its levels, the editing surfaces are never shown, and leaving a game comes back to its levels.
+  const KIOSK = (window.OZONE_GAME && L.GAMES.find((g) => g.id === window.OZONE_GAME)) || null;
+  if (KIOSK) { document.body.dataset.play = KIOSK.id; document.body.dataset.kiosk = KIOSK.id; }
   const show = (pane) => { for (const p of box.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane; };
   const status = (m) => { $l('launchStatus').textContent = m || ''; };
-  function open() { box.hidden = false; show('choose'); }
+  function open() { box.hidden = false; if (KIOSK) levels(KIOSK); else show('choose'); }
   function close() { box.hidden = true; }
   /* Leaving a game: the game is closed, the editing chrome comes back, and the first question is asked again. */
-  function leave() { if (window.BotanyGame) BotanyGame.quit(); delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
-  function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> Leave game'; b.addEventListener('click', leave); a.append(b); }
+  function leave() { if (window.BotanyGame) BotanyGame.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
+  function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
   function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
   // Once the ground is ready: Play mode, the editing tools put away, the game's start card.
   function started(game, level, msg) {
@@ -90,11 +94,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}"><b>${g.name}</b><small>${g.blurb}</small><em>Designed levels · or a random square</em></button>`).join('');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'launchDesign') design(); else if (b.id === 'launchPlay') show('games'); else if (b.dataset.back) show(b.dataset.back);
+    if (b.id === 'launchDesign') { if (!KIOSK) design(); } else if (b.id === 'launchPlay') show('games'); else if (b.dataset.back) { if (KIOSK && b.dataset.back !== 'levels') levels(KIOSK); else show(b.dataset.back); }
     else if (b.dataset.game) levels(L.GAMES.find((g) => g.id === b.dataset.game)); else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
     else if (b.dataset.level != null) playLevel(GAME, { entry: $l('launchLevels')._list[+b.dataset.level] }); else if (b.dataset.random) play(GAME); else if (b.dataset.file) picker.click();
     else if (b.id === 'launchRetry') (retry || (() => play(GAME)))(); else if (b.id === 'launchDemo') close();
   });
   const gameOf = (id) => L.GAMES.find((g) => g.id === id) || L.GAMES[0];
-  window.OzoneLaunchUI = { open, close, leave, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };
+  if (KIOSK) { $l('launchLevelsTitle').textContent = KIOSK.name; for (const e of box.querySelectorAll('.eyebrow')) e.textContent = KIOSK.name.toUpperCase() + ' / PLAY'; }
+  window.OzoneLaunchUI = { kiosk: KIOSK ? KIOSK.id : null, open, close, leave, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };
 })();

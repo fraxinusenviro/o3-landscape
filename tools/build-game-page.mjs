@@ -14,7 +14,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-export const GAMES = [{ id: 'botanyblast', title: 'Botany Blast', description: 'Botany Blast: find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.' }];
+export const GAMES = [{ id: 'botanyblast', title: 'Botany Blast', description: 'Botany Blast: find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.' },
+  { id: 'acornalley', title: 'Acorn Alley', description: 'Acorn Alley: a maze chase on the roads of a real Nova Scotia landscape. Gather the acorns before the raccoons catch you.' }];
 
 /** The game's page from the explorer's index.html (a string): pure, so the test can compare. */
 export function buildGamePage(html, game) {

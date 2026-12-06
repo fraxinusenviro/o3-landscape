@@ -1,0 +1,13 @@
+{
+  "about": "Acorn Alley levels: .o3level files exported from Design (Navigate ▸ Game ▸ Export as game level). The maze is the level's mapped roads, so a level needs roads (Nova Scotia Road Network) on it. A file may live in another game's folder: `file` is read from this folder, so ../../botanyblast/levels/… shares Botany Blast's Level 1 without a second copy.",
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Level 1",
+      "file": "../../botanyblast/levels/level-1.o3level",
+      "size": 1000,
+      "place": "Halifax, Nova Scotia",
+      "about": "The streets and highway ramps beside the lakes on the edge of Halifax: Botany Blast's first level, played as a maze."
+    }
+  ]
+}

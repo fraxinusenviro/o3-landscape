@@ -19,7 +19,7 @@ test('every published level is listed with a file that is there and reads back a
   const fs = require('fs'), path = require('path'), games = JSON.parse(fs.readFileSync(path.join(__dirname, '../games/index.json'), 'utf8')).games;
   assert.ok(games.length >= 1);
   for (const g of games) { const dir = path.join(__dirname, '..', g.dir, 'levels'), idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
-    for (const e of idx.levels) { let b = fs.readFileSync(path.join(dir, e.file)); if (b[0] === 0x1f && b[1] === 0x8b) b = zlib.gunzipSync(b); const L = LV.validate(b.toString('utf8')); assert.equal(L.game, g.id, e.file); assert.equal(L.id, e.id, e.file); const h = LV.decodeGrid(L.terrain.heights); assert.equal(h.length, 257 * 257); assert.ok(h.every(Number.isFinite)); } }
+    for (const e of idx.levels) { let b = fs.readFileSync(path.join(dir, e.file)); if (b[0] === 0x1f && b[1] === 0x8b) b = zlib.gunzipSync(b); const L = LV.validate(b.toString('utf8')); if (!e.file.startsWith('../')) assert.equal(L.game, g.id, e.file); /* a level shared from another game's folder was made for that game */ assert.equal(L.id, e.id, e.file); const h = LV.decodeGrid(L.terrain.heights); assert.equal(h.length, 257 * 257); assert.ok(h.every(Number.isFinite)); } }
 });
 test('a polygon is clipped to the box, keeping what is inside', () => {
   const r = LV.clipRing([[-10, -10], [10, -10], [10, 10], [-10, 10], [-10, -10]], [-2, -3, 4, 5]); const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);

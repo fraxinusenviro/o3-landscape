@@ -21,3 +21,10 @@ test('the game browser lists every game, and every listed game has its page, fol
     assert.ok(fs.existsSync(path.join(root, g.levels)), g.id + ' levels list'); assert.ok(g.name && g.blurb, g.id + ' name and blurb');
   }
 });
+test('every published level file is there (read from the game\'s levels/ folder), and the launcher knows every game', () => {
+  const list = JSON.parse(fs.readFileSync(path.join(root, 'games', 'index.json'), 'utf8')).games, launch = fs.readFileSync(path.join(root, 'launch.js'), 'utf8');
+  for (const g of list) {
+    assert.ok(launch.includes(`id: '${g.id}', dir: '${g.dir}'`), g.id + ' in launch.js GAMES');
+    for (const lv of JSON.parse(fs.readFileSync(path.join(root, g.levels), 'utf8')).levels) assert.ok(fs.existsSync(path.join(root, g.dir, 'levels', lv.file)), g.id + ': ' + lv.file);
+  }
+});

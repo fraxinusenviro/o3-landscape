@@ -54,19 +54,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
   function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
   // Once the ground is ready: Play mode, the editing tools put away, the game's start card.
-  function started(game, level, msg) {
-    close(); document.body.dataset.play = game.id; leaveBtn(); window.dispatchEvent(new Event('resize'));
+  function started(game, level, msg, place) {
+    close(); document.body.dataset.play = game.id; where(level ? level.name : game.name, (level && level.place) || place || 'Nova Scotia'); leaveBtn(); window.dispatchEvent(new Event('resize'));
     if (typeof setMode === 'function' && !(level && level.start && level.start.mode === 'drive')) setMode('walk');
     if (msg && typeof showToast === 'function') showToast(msg);
     if (game.id === 'botanyblast' && window.BotanyGame) BotanyGame.open(level || null);
     if (game.id === 'acornalley' && window.AcornAlley) AcornAlley.open(level || null);
   }
+  /** The top bar while a game is played: the level and where it is (the terrain's own label names its data source). */
+  function where(name, place) { const n = $l('locationName'), s = $l('locationSub'); if (n) n.textContent = String(name).toUpperCase(); if (s) s.textContent = String(place).toUpperCase(); }
   const failed = (why) => { show('failed'); $l('launchWhy').textContent = why; };
   async function play(game) {
     const ML = window.HRDEMMapLoader; if (!ML || !ML.playRandom) return; show('loading'); $l('launchGame').textContent = game.name + ' · a random square'; ctl = new AbortController(); retry = () => play(game);
     try {
       const at = await ML.playRandom({ size: game.size, pick: () => L.randomPoint(), worth: L.worth, name: game.name }, status, ctl.signal); ctl = null;
-      started(game, null, `${game.name} · a 1 km square in ${at.region}, Nova Scotia (${at.lat.toFixed(3)}, ${at.lon.toFixed(3)})`);
+      started(game, null, `${game.name} · a 1 km square in ${at.region}, Nova Scotia (${at.lat.toFixed(3)}, ${at.lon.toFixed(3)})`, at.region + ', Nova Scotia');
     } catch (e) { const stopped = ctl && ctl.signal.aborted; ctl = null; console.error(e); failed(stopped ? 'Stopped.' : 'The square could not be loaded: ' + (e.message || e) + '. This needs a connection to the elevation service.'); }
   }
   /** A level: published (an entry of the game's levels/index.json), a file from this device, or one already unpacked. */

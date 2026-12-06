@@ -27,7 +27,8 @@ games/
 `games/<id>/index.html` is the explorer's page with a `<base href="../../">` — so every script, style, texture and the
 service worker are the shared ones, nothing is copied — and a flag (`window.OZONE_GAME`, `html[data-kiosk]`) that makes the
 engine that game alone. Its loading splash shows the game's logo, with "Powered by OZONE Terrain & Vegetation Engine" in
-small print beneath it; the editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
+small print beneath it, and no data-source or company tags; while a level is played the top bar names the level and its
+place. The editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
 the launcher opens on the game's levels with no Design choice, and a finished or abandoned game comes back to its levels.
 It is **generated**: after any change to the root `index.html`, run `node tools/build-game-page.mjs`
 (`test/gamePage.test.js` fails until the pages are in step). Levels still render roads, earthworks and painting, so the

@@ -29,6 +29,7 @@ export function buildGamePage(html, game) {
   swap(/<div id="loading" class="oz-splash"([^>]*)>/, `<div id="loading" class="oz-splash oz-game oz-game-${game.splash || 'light'}"$1>`, 'the splash');
   swap(/      <img class="oz-logo" src="brand\/ozone_logo\.png"[^>]*\/>\n      <img class="oz-word" src="brand\/ozone_word\.png"[^>]*\/>\n      <div class="oz-sub">[^<]*<\/div>/,
     `      <img class="oz-game-logo" src="${dir}logo.webp" alt="${game.title}" />\n      <div class="oz-sub oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</div>`, 'the splash logo');
+  swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta">$1', 'the splash footer');
   swap(/<link rel="manifest" href="manifest\.webmanifest" \/>/, `<link rel="manifest" href="${dir}manifest.webmanifest" />`, 'the manifest link');
   return out;
 }

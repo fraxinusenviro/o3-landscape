@@ -447,23 +447,28 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   *left* is left of the direction of stationing. The plan view shows the travelled way, the roadway, station ticks every
   20 m and labels every 100 m.
 - **From map roads (NSRN).** On a real square, *From map roads* reads the Nova Scotia Road Network for it (loading the
-  roads layer if it is not on) and lists every mapped road by class — expressway, arterial, collector, local, ramp, lane,
-  resource and dry-weather road — with its length and what the elevation shows of it. Pieces of one road are joined where
-  nothing else meets them and split at junctions; lines are clipped 4 m inside the square, stubs under 20 m dropped, a loop
-  designed as two roads. Each ticked road becomes an ordinary road design (edit, delete or export it as a drawn one), with
-  its class's typical template — or the current settings for all — and unpaved roads get gravel. Where two cross, the
-  bigger road is laid last and sets the junction; one undo takes them all back. Typical values for a class, not a standard
-  and not what was built.
-- **Fitted to the road already in the ground** (on by default). Most mapped roads are built, and LiDAR shows their prism.
-  Along each line, every 10 m, the ground across it is read outward from the centreline: the **top** ends where it leaves
-  the centreline's level by more than a crown allows, and a **ditch** is a low beyond that edge that rises again on its far
-  side (a fill slope does not), measured below the lower rim; medians over the stations, so junctions, bridges and culverts
-  do not decide it. The design is then held within it: travelled way and shoulders **no wider than the measured top** (a
-  narrower template is not widened), a ditch only where one shows and **no deeper**, side slopes tied off just beyond the
-  ditches, and the grade line on the existing surface (follow the ground, no raise, light smoothing, no maximum grade
-  imposed). Where no prism shows (flat ground, a road at grade), the template stands. Each row and each road's parameters
-  say what was measured; the measurement is as fine as the surface grid (about 1.4 m on a 1 km square). Untick it to lay
-  the templates as they are.
+  roads layer if it is not on) and lists every mapped road by class — expressway, arterial, collector, local, local
+  connector, ramp, service lane, lane, driveway, trail, resource and dry-weather road — with its length and the top width
+  the elevation shows. The travelled way is the NSRN **lane count** ("2 Lanes", "4 Lanes") × a lane width for the class
+  (3.4 m on a local road, 3.7 m on an expressway, 3.0 m unpaved); shoulders, ditches, slopes and grades are the class's
+  typical values; unpaved roads get gravel. Pieces of one road are joined where nothing else meets them and split at
+  junctions; lines are clipped 4 m inside the square, stubs under 20 m dropped, a loop designed as two roads. Each ticked
+  road becomes an ordinary road design (edit, delete or export it as a drawn one); the current settings can stand for all
+  instead. Where two cross, the bigger road is laid last and sets the junction; one undo takes them all back. Dry-weather
+  roads start unticked. Typical values for a class, not a standard and not what was built.
+- **Fitted to the road already in the ground** (on by default). Most mapped roads are built, and LiDAR shows their prism,
+  so the design never exceeds it. Every 10 m along the line the ground is read across it, ±20 m: the **top** is the flat
+  band nearest the line (cross-slope within 8 %, a crown or crossfall rather than the hillside it is cut into), so a road
+  across a slope reads as wide as it is; a **ditch** is a low beyond an edge that rises again on its far side (a fill slope
+  does not), measured below its lower rim. Medians over the stations, so junctions, bridges, driveways and culverts do not
+  decide it. Where the band sits off the mapped line (the NSRN line is not survey-accurate), the centreline is **moved onto
+  it** (a running median of the offsets, at most 5 m, and only where they agree). The design is then held within it: travelled
+  way and shoulders **no wider than the measured top** (a narrower template is not widened; values rounded down), a ditch only
+  where one shows and **no deeper**, side slopes tied off just beyond the ditches, and the grade line on the existing surface
+  (follow the ground, no raise, light smoothing, no maximum grade imposed). Where no prism shows (flat ground, a road at
+  grade), the width stands but **no ditch is dug**. The reading is as fine as the surface grid (about 1.4 m on a 1 km
+  square) and errs narrow: a top can read up to a cell short at each edge, never wider. Untick it to lay the templates as
+  they are.
 - **Template.** Surface (gravel, paved, chip seal, earth), surface width, shoulder width and slope, crowned or one-way
   crossfall. Beyond the shoulder edge, on each side and at each station: in **cut**, a ditch (depth below the shoulder
   edge, foreslope, flat bottom) and a backslope up to the ground; in **fill**, a fill slope down to the ground. Which applies

@@ -104,3 +104,14 @@ test('designed on its own prism, a fitted road moves little earth; the class tem
   const m = (op) => { const r = S.evaluate(G(v), v, op, {}); return r.stats.cutM3 + r.stats.fillM3; }, mf = m(fitted), mr = m(raw);
   assert.ok(mf < mr / 4, `fitted ${mf.toFixed(0)} m³ vs unfitted ${mr.toFixed(0)} m³`); assert.ok(fitted.params.prism && fitted.params.prism.topWidth > 5);
 });
+test('the NSRN lane count sets the width; the extra classes read as themselves', () => {
+  assert.equal(R.lanesOf({ desc: 'ROAD - Local - 4 Lanes - Paved' }), 4); assert.equal(R.lanesOf({ desc: 'DRIVEWAY' }), null);
+  near(R.networkParams({ cls: 'LO', desc: 'ROAD - Local - 2 Lanes - Paved' }).surfaceWidth, 6.8, 1e-9); near(R.networkParams({ cls: 'LO', desc: 'ROAD - Local - 1 Lane - Unpaved', paved: false }).surfaceWidth, 3, 1e-9);
+  assert.equal(R.networkClass({ cls: 'LO', desc: 'RAMP - 1 Lane - Paved' }), 'RP'); assert.equal(R.networkClass({ cls: 'DR', desc: 'DRIVEWAY' }), 'DR'); assert.equal(R.networkClass({ cls: 'TR', desc: 'TRAIL  - No Vehicular Traffic' }), 'TR'); assert.equal(R.networkClass({ cls: 'LC' }), 'LC');
+});
+test('a road cut into a hillside reads as wide as it is, and a line mapped off the road finds it', () => {
+  const hill = plane((x, z) => (z > 7 ? 100.5 + 0.15 * (z - 7) : z < -1 ? 99.5 + 0.15 * (z + 1) : 100 + 0.02 * (z - 3))); // an 8 m bench from z −1 to 7 on 15 % ground: a cut face above it, a fill edge below
+  const M = R.measurePrism(G(hill), hill, [[-80, 0], [80, 0]]); assert.ok(M.topWidth <= 8 + 1e-9 && M.topWidth >= 8 - 2.01, 'bench width never wider than it is, at most a cell short at each edge: ' + M.topWidth); near(M.offset, -3, 1, 'band centre 3 m right of a line drawn eastward (z grows south = right)');
+  const cand = R.fromNetwork([{ line: [[-80, 0], [80, 0]], cls: 'LO', desc: 'ROAD - Local - 2 Lanes - Paved', name: 'Bench Rd' }], 200, 200), op = R.networkOps(G(hill), cand, { values: hill }).ops[0];
+  assert.ok(op.params.recentred, 'moved onto the road'); near(op.pts[Math.floor(op.pts.length / 2)][1], 3, 1, 'centreline on the bench'); assert.ok(op.params.surfaceWidth + 2 * op.params.shoulderWidth <= op.params.prism.topWidth + 1e-9);
+});

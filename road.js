@@ -235,18 +235,27 @@
     LO: { label: 'Local', rank: 3, params: { surface: 'paved', surfaceWidth: 6.6, shoulderWidth: 0.8, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.7, cutHV: 2, fillHV: 3, maxGradePct: 10, designSpeed: 50, kValue: 8, surfaceThk: 0.08, baseThk: 0.35, smoothLen: 40 } },
     RP: { label: 'Ramp', rank: 5, params: { surface: 'paved', surfaceWidth: 4.8, shoulderWidth: 2, crown: 'left', crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.9, cutHV: 2, fillHV: 3, maxGradePct: 7, designSpeed: 60, kValue: 15, surfaceThk: 0.1, baseThk: 0.5, smoothLen: 60 } },
     LA: { label: 'Lane', rank: 2, params: { surface: 'gravel', surfaceWidth: 4, shoulderWidth: 0.3, crossfallPct: 4, ditchDepth: 0.4, cutHV: 2, fillHV: 2, maxGradePct: 12, designSpeed: 30, kValue: 4, surfaceThk: 0.15, baseThk: 0.25, smoothLen: 30 } },
+    LC: { label: 'Local connector', rank: 3.5, params: { surface: 'paved', surfaceWidth: 6.8, shoulderWidth: 1, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.8, cutHV: 2, fillHV: 3, maxGradePct: 9, designSpeed: 60, kValue: 10, surfaceThk: 0.1, baseThk: 0.4, smoothLen: 50 } },
+    SL: { label: 'Service lane', rank: 2, params: { surface: 'paved', surfaceWidth: 6, shoulderWidth: 0.3, crossfallPct: 2, shoulderSlopePct: 4, ditchDepth: 0.4, cutHV: 2, fillHV: 2, maxGradePct: 12, designSpeed: 30, kValue: 4, surfaceThk: 0.08, baseThk: 0.3, smoothLen: 30 } },
+    DR: { label: 'Driveway', rank: 0.5, params: { surface: 'gravel', surfaceWidth: 3.5, shoulderWidth: 0.25, crossfallPct: 3, ditchDepth: 0.35, cutHV: 2, fillHV: 2, maxGradePct: 15, designSpeed: 20, kValue: 3, surfaceThk: 0.15, baseThk: 0.2, smoothLen: 20 } },
+    TR: { label: 'Trail (no vehicles)', rank: 0.2, params: { surface: 'dirt', surfaceWidth: 2.5, shoulderWidth: 0.3, crown: 'left', crossfallPct: 2, ditch: false, cutHV: 2, fillHV: 3, maxGradePct: 15, designSpeed: 20, kValue: 3, surfaceThk: 0.1, baseThk: 0.15, smoothLen: 20 } },
     RA: { label: 'Resource road', rank: 1, params: { surface: 'gravel', surfaceWidth: 4.5, shoulderWidth: 0.3, crossfallPct: 4, ditchDepth: 0.5, cutHV: 1.5, fillHV: 2, maxGradePct: 12, designSpeed: 30, kValue: 4, surfaceThk: 0.15, baseThk: 0.25, smoothLen: 30 } },
     DW: { label: 'Dry-weather road', rank: 0, params: { surface: 'dirt', surfaceWidth: 3.5, shoulderWidth: 0.25, crossfallPct: 3, ditch: false, cutHV: 1.5, fillHV: 2, maxGradePct: 15, designSpeed: 20, kValue: 3, surfaceThk: 0.1, baseThk: 0.15, smoothLen: 20 } },
   };
   /** The class a mapped road reads as: its ROADCLASS, else what its description says, else a local road. */
   function networkClass(r) {
     const c = String((r && r.cls) || '').toUpperCase(), d = String((r && r.desc) || '');
-    if (NETWORK_CLASS[c]) return c; if (/Ramp/i.test(d)) return 'RP'; if (/Resource/i.test(d)) return 'RA'; if (/Dry Weather/i.test(d)) return 'DW'; if (/Lane|Alley|Driveway/i.test(d)) return 'LA'; return 'LO';
+    if (/^RAMP/i.test(d)) return 'RP'; if (/^TRAIL/i.test(d)) return 'TR'; if (/^DRIVEWAY/i.test(d)) return 'DR'; if (NETWORK_CLASS[c]) return c; if (/Ramp/i.test(d)) return 'RP'; if (/Resource/i.test(d)) return 'RA'; if (/Dry Weather/i.test(d)) return 'DW'; if (/Lane|Alley|Driveway/i.test(d)) return 'LA'; return 'LO';
   }
   /** The parameters a mapped road is designed with: its class template, gravel where the map says unpaved, its name. */
+  /** Lanes as the NSRN describes them ("ROAD - Local - 2 Lanes - Paved"), or null. */
+  const lanesOf = (r) => { const m = /(\d+)\s*Lanes?\b/i.exec(String((r && r.desc) || '')); return m ? Math.max(1, Math.min(8, +m[1])) : null; };
+  /** Lane width by class (m): wider on the big roads, narrower unpaved. */
+  const laneWidth = (k, paved) => (k === 'EX' || k === 'FW' ? 3.7 : k === 'AR' || k === 'RP' ? 3.6 : !paved ? 3.0 : 3.4);
   function networkParams(r, base) {
-    const k = networkClass(r), C = NETWORK_CLASS[k], p = { ...(base || C.params) };
-    if (!base && r && r.paved === false && p.surface === 'paved') Object.assign(p, { surface: 'gravel', crossfallPct: 4, surfaceThk: 0.15 });
+    const k = networkClass(r), C = NETWORK_CLASS[k], p = { ...(base || C.params) }, ln = lanesOf(r), paved = !(r && r.paved === false);
+    if (!base && !paved && p.surface === 'paved') Object.assign(p, { surface: 'gravel', crossfallPct: 4, surfaceThk: 0.15 });
+    if (!base && ln && k !== 'DR' && k !== 'TR') { p.surfaceWidth = +(ln * laneWidth(k, paved)).toFixed(1); p.lanes = ln; }
     p.name = r && r.name ? r.name : C.label; return p;
   }
   /** The parts of a polyline inside the box [x0, z0, x1, z1] (Liang–Barsky on each segment). */
@@ -274,7 +283,7 @@
     while (left.length) {
       let it = left.shift(), line = it.line.slice(), grew = true;
       while (grew) { grew = false;
-        for (let k = 0; k < left.length; k++) { const o = left[k]; if (o.cls !== it.cls || o.name !== it.name || o.paved !== it.paved) continue;
+        for (let k = 0; k < left.length; k++) { const o = left[k]; if (o.cls !== it.cls || o.name !== it.name || o.paved !== it.paved || lanesOf(o) !== lanesOf(it)) continue;
           const a0 = line[0], a1 = line[line.length - 1], b0 = o.line[0], b1 = o.line[o.line.length - 1], j = (p) => deg.get(key(p)) === 2;
           let nl = null;
           if (key(a1) === key(b0) && j(a1)) nl = line.concat(o.line.slice(1)); else if (key(a1) === key(b1) && j(a1)) nl = line.concat(o.line.slice(0, -1).reverse());
@@ -299,35 +308,53 @@
     return out.sort((a, b) => a.rank - b.rank || b.lengthM - a.lengthM);
   }
   /** The road prism the elevation already shows along a mapped line (LiDAR sees a built road: its flat top, its ditches).
-   *  At a station every `step` metres, the ground across the line is read outward from the centreline on each side: the
-   *  TOP ends where the ground leaves the centreline's level by more than a crown or crossfall would allow (tol + cross × d,
-   *  two readings in a row, so a single noisy cell does not end it); a DITCH is the lowest ground within `ditchReach` beyond
-   *  that edge, measured below the lower of its two rims (the edge, and the ground it rises back to beyond: a fill slope
-   *  that never rises again is not a ditch). Medians over the stations, so junctions, bridges and culverts do not decide it.
-   *  A side whose ground never leaves the level within maxHalf shows no prism there (found = false): nothing to keep within.
-   *  Returns { stations, used, topWidth, left, right, ditchDepth, ditchReach, found } (metres) or null with no readable ground. */
+   *  At a station every `step` metres the ground is read across the line, ±maxHalf. The TOP is the flat band nearest the
+   *  mapped line: a run of readings whose cross-slope stays within `flat` (a road's crown or crossfall, not the hillside it
+   *  is cut into), a single noisy step bridged; the band chosen is the longest that comes within `near` metres of the line,
+   *  so a road across a slope reads as wide as it is, and a mapped line a few metres off the road finds the road. A DITCH is
+   *  the lowest ground within `ditchReach` beyond an edge, measured below the lower of its two rims (the edge, and the ground
+   *  it rises back to: a fill slope that never rises again is not a ditch). A band that runs to the end of the reading on a
+   *  side shows no prism there (flat country, a road at grade). Medians over the stations, so junctions, bridges, driveways
+   *  and culverts do not decide it; a top narrower than `minTop` is not taken as a road's (too fine for the grid to read).
+   *  Returns { stations, used, found, topWidth, ditchDepth, ditchReach, offset, offsets: [{ s, o }] } or null.
+   *  offset is the band's centre from the mapped line, + left of the direction of the line. */
   function measurePrism(G, values, line, opt = {}) {
-    const step = opt.step || 10, maxHalf = opt.maxHalf || 20, tol = opt.tol == null ? 0.12 : opt.tol, cross = opt.cross == null ? 0.05 : opt.cross, reach = opt.ditchReach || 6, cell = Math.max(G.cx, G.cz), dd = Math.max(0.25, cell / 2);
-    const I = SC.lineIndex(line), L = I.L, z = (x, y) => SC.sample(G, values, x, y), med = (a) => { if (!a.length) return NaN; const b = a.slice().sort((p, q) => p - q), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+    const step = opt.step || 10, maxHalf = opt.maxHalf || 20, flat = opt.flat == null ? 0.08 : opt.flat, near = opt.near == null ? 4 : opt.near, reach = opt.ditchReach || 6, minTop = opt.minTop == null ? 2.8 : opt.minTop;
+    const cell = Math.max(G.cx, G.cz), dd = Math.max(0.25, cell / 2), K = Math.round(maxHalf / dd), I = SC.lineIndex(line), L = I.L, z = (x, y) => SC.sample(G, values, x, y);
+    const med = (a) => { if (!a.length) return NaN; const b = a.slice().sort((p, q) => p - q), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
     const at = (s) => { let q = 1; while (q < I.cum.length - 1 && I.cum[q] < s) q++; const a = line[q - 1], b = line[q], seg = I.cum[q] - I.cum[q - 1] || 1, t = clamp((s - I.cum[q - 1]) / seg, 0, 1), tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg; return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), nx: tz, nz: -tx }; };
-    const tops = { l: [], r: [] }, ditches = [], reaches = []; let n = 0, used = 0, foundSides = 0, sides = 0;
+    const widths = [], ditches = [], reaches = [], offsets = []; let n = 0, used = 0, bounded = 0;
     for (let s = Math.min(step / 2, L / 2); s < L; s += step) {
-      n++; const P = at(s), z0 = med([-0.5, 0, 0.5].map((o) => z(P.x + P.nx * o, P.z + P.nz * o)).filter(Number.isFinite)); if (!Number.isFinite(z0)) continue; used++;
-      for (const [k, sg] of [['l', 1], ['r', -1]]) { sides++; let edge = null, run = 0;
-        for (let d = dd; d <= maxHalf; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (!Number.isFinite(v)) break; if (Math.abs(v - z0) > tol + cross * d) { if (++run >= 2) { edge = d - dd; break; } } else run = 0; }
-        if (edge == null) continue; foundSides++;
-        // the departure is found with a crown's allowance; the edge is the last reading still within plain tolerance of the centreline
-        let top = Math.max(dd, edge - dd); while (top > dd) { const v = z(P.x + sg * P.nx * top, P.z + sg * P.nz * top); if (Number.isFinite(v) && Math.abs(v - z0) <= tol) break; top -= dd; } tops[k].push(top);
-        const ze = z(P.x + sg * P.nx * top, P.z + sg * P.nz * top); let lo = ze, at2 = top;
-        for (let d = top + dd; d <= top + reach; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (Number.isFinite(v) && v < lo) { lo = v; at2 = d; } }
-        let back = -Infinity; for (let d = at2 + dd; d <= top + reach + 3; d += dd) { const v = z(P.x + sg * P.nx * d, P.z + sg * P.nz * d); if (Number.isFinite(v) && v > back) back = v; } // a ditch rises again on its far side; a fill slope does not
-        const depth = Number.isFinite(ze) ? Math.min(ze, back) - lo : 0;
-        if (depth > 0.05) { ditches.push(depth); reaches.push(at2 - top); } else { ditches.push(0); reaches.push(0); } }
+      n++; const P = at(s), zs = new Float64Array(2 * K + 1); let ok = true;
+      for (let k = -K; k <= K; k++) { const v = z(P.x + P.nx * k * dd, P.z + P.nz * k * dd); if (!Number.isFinite(v)) { ok = false; break; } zs[k + K] = v; }
+      if (!ok) continue; used++;
+      const fl = new Uint8Array(2 * K); for (let e = 0; e < 2 * K; e++) fl[e] = Math.abs(zs[e + 1] - zs[e]) / dd <= flat ? 1 : 0;
+      for (let e = 1; e < 2 * K - 1; e++) if (!fl[e] && fl[e - 1] && fl[e + 1] && Math.abs(zs[e + 1] - zs[e]) < 0.15) fl[e] = 2; // one noisy step bridged
+      let best = null;
+      for (let e = 0; e < 2 * K;) { if (!fl[e]) { e++; continue; } let f = e; while (f < 2 * K && fl[f]) f++; // readings e..f are one flat band
+        const a = (e - K) * dd, b = (f - K) * dd, gap = a > 0 ? a : b < 0 ? -b : 0; if (gap <= near && (!best || b - a > best.b - best.a)) best = { a, b, e, f }; e = f; }
+      if (!best) continue;
+      const lo = best.e === 0, hi = best.f === 2 * K; if (lo || hi) continue; // runs off the reading: no prism shows here
+      bounded++; const w = best.b - best.a; if (w < minTop) continue;
+      widths.push(w); offsets.push({ s, o: (best.a + best.b) / 2 });
+      for (const [ke, sg] of [[best.e, -1], [best.f, 1]]) { const ze = zs[ke]; let low = ze, kl = ke;
+        for (let k = ke + sg; k >= 0 && k <= 2 * K && Math.abs(k - ke) * dd <= reach; k += sg) if (zs[k] < low) { low = zs[k]; kl = k; }
+        let back = -Infinity; for (let k = kl + sg; k >= 0 && k <= 2 * K && Math.abs(k - ke) * dd <= reach + 3; k += sg) if (zs[k] > back) back = zs[k];
+        const depth = Math.min(ze, back) - low; if (depth > 0.05) { ditches.push(depth); reaches.push(Math.abs(kl - ke) * dd); } else { ditches.push(0); reaches.push(0); } }
     }
     if (!used) return null;
-    const left = med(tops.l), right = med(tops.r), found = foundSides >= sides * 0.4;
-    return { stations: n, used, found, left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null,
-      topWidth: found && Number.isFinite(left) && Number.isFinite(right) ? left + right : null, ditchDepth: ditches.length ? med(ditches) : 0, ditchReach: reaches.length ? med(reaches) : 0 };
+    const found = bounded >= used * 0.4 && widths.length >= Math.max(1, used * 0.3), tw = med(widths);
+    return { stations: n, used, found, topWidth: found && Number.isFinite(tw) ? tw : null, ditchDepth: ditches.length ? med(ditches) : 0, ditchReach: reaches.length ? med(reaches) : 0,
+      offset: offsets.length ? med(offsets.map((q) => q.o)) : 0, offsets };
+  }
+  /** The mapped line moved onto the road the elevation shows: each vertex shifted along the line's normal by the band
+   *  offset measured near it (a running median of five stations, so one driveway does not bend it), never more than
+   *  `max` metres, and only where the offsets agree to within a lane. Returns the line unchanged where nothing was measured. */
+  function recentre(line, M, max = 5) {
+    if (!M || !M.offsets || M.offsets.length < 3) return line; const I = SC.lineIndex(line), os = M.offsets, sm = os.map((q, i) => { const w = os.slice(Math.max(0, i - 2), i + 3).map((x) => x.o).sort((a, b) => a - b); return { s: q.s, o: w[w.length >> 1] }; });
+    const spread = (() => { const v = sm.map((q) => q.o).sort((a, b) => a - b); return v[Math.floor(v.length * 0.9)] - v[Math.floor(v.length * 0.1)]; })(); if (spread > 3.5) return line;
+    const oAt = (s) => { if (s <= sm[0].s) return sm[0].o; for (let i = 1; i < sm.length; i++) if (s <= sm[i].s) return lerp(sm[i - 1].o, sm[i].o, (s - sm[i - 1].s) / (sm[i].s - sm[i - 1].s || 1)); return sm[sm.length - 1].o; };
+    return line.map((p, q) => { const a = line[Math.max(0, q - 1)], b = line[Math.min(line.length - 1, q + 1)], dx = b[0] - a[0], dz = b[1] - a[1], h = Math.hypot(dx, dz) || 1, o = clamp(oAt(I.cum[q]), -max, max); return [p[0] + (dz / h) * o, p[1] - (dx / h) * o]; });
   }
   /** A road's parameters held within the prism the ground shows (measurePrism): the travelled way and shoulders no wider
    *  than the measured top, a ditch only where one shows and no deeper than it, the slopes tied off within the ditches, and
@@ -335,10 +362,10 @@
    *  Where no prism shows, the template stands, apart from the grade line. Returns { params, fit } (fit says what changed). */
   function fitToPrism(params, M) {
     const P = { ...params, profile: 'ground', raise: 0, smoothLen: Math.min(params.smoothLen || 40, 20), maxGradePct: Math.max(params.maxGradePct || 10, 25), controls: [] }, fit = { measured: !!(M && M.topWidth), changed: [] };
-    if (!M || !M.topWidth) return { params: P, fit };
+    if (!M || !M.topWidth) { if (P.ditch !== false) { P.ditch = false; fit.changed.push('no ditch (no prism shows)'); } return { params: P, fit }; }
     const top = M.topWidth, sw = P.surfaceWidth, sh = Math.max(0, P.shoulderWidth);
-    if (sw + 2 * sh > top) { const nsw = Math.max(2.5, Math.min(sw, top)), nsh = Math.max(0, Math.min(sh, (top - nsw) / 2)); if (nsw < sw) fit.changed.push('surface ' + sw + ' → ' + +nsw.toFixed(1) + ' m'); if (nsh < sh) fit.changed.push('shoulders ' + sh + ' → ' + +nsh.toFixed(1) + ' m'); P.surfaceWidth = +nsw.toFixed(2); P.shoulderWidth = +nsh.toFixed(2); }
-    if (P.ditch !== false) { if (M.ditchDepth < 0.15) { P.ditch = false; fit.changed.push('no ditch (none shows)'); } else if (M.ditchDepth < P.ditchDepth) { fit.changed.push('ditch ' + P.ditchDepth + ' → ' + +M.ditchDepth.toFixed(2) + ' m deep'); P.ditchDepth = +M.ditchDepth.toFixed(2); } }
+    if (sw + 2 * sh > top) { const fl = (v) => Math.floor(v * 100) / 100, nsw = fl(Math.max(2.5, Math.min(sw, top))), nsh = fl(Math.max(0, Math.min(sh, (top - nsw) / 2))); if (nsw < sw) fit.changed.push('surface ' + sw + ' → ' + +nsw.toFixed(1) + ' m'); if (nsh < sh) fit.changed.push('shoulders ' + sh + ' → ' + +nsh.toFixed(1) + ' m'); P.surfaceWidth = nsw; P.shoulderWidth = nsh; }
+    if (P.ditch !== false) { if (M.ditchDepth < 0.15) { P.ditch = false; fit.changed.push('no ditch (none shows)'); } else if (M.ditchDepth < P.ditchDepth) { const dd2 = Math.floor(M.ditchDepth * 100) / 100; fit.changed.push('ditch ' + P.ditchDepth + ' → ' + dd2 + ' m deep'); P.ditchDepth = dd2; } }
     const tie = Math.max(2, Math.min(P.tieLimit || 30, (M.ditchReach || 0) + 3)); if (tie < (P.tieLimit || 30)) P.tieLimit = +tie.toFixed(1);
     return { params: P, fit };
   }
@@ -349,7 +376,8 @@
     cands.forEach((c, i) => {
       let lines = [c.line]; if (SC.selfIntersects(c.line, false) || Math.hypot(c.line[0][0] - c.line[c.line.length - 1][0], c.line[0][1] - c.line[c.line.length - 1][1]) < 1) { const h = Math.floor(c.line.length / 2); lines = h >= 1 ? [c.line.slice(0, h + 1), c.line.slice(h)] : [c.line]; }
       lines.forEach((l, k) => { const pts = prepareCentreline(G, l, { smooth: !opt.keepLine }); let params = { ...DEFAULTS, ...c.params, id: 'ro-' + stamp + '-' + i + (lines.length > 1 ? '-' + k : ''), name: c.name || c.label, source: 'NSRN', roadClass: c.cls };
-        if (opt.values) { const M = measurePrism(G, opt.values, pts), F = fitToPrism(params, M); params = F.params; params.prism = M && M.topWidth ? { topWidth: +M.topWidth.toFixed(2), ditchDepth: +M.ditchDepth.toFixed(2) } : null; if (F.fit.changed.length) fitted.push({ name: params.name, changed: F.fit.changed }); }
+        let M = null; if (opt.values) { M = measurePrism(G, opt.values, pts); if (M && M.found && Math.abs(M.offset) > 0.75) { const moved = prepareCentreline(G, recentre(pts, M), { smooth: !opt.keepLine }); if (moved.length >= 2 && !SC.selfIntersects(moved, false)) { pts.length = 0; pts.push(...moved); M = measurePrism(G, opt.values, pts) || M; params.recentred = true; } } }
+        if (opt.values) { const F = fitToPrism(params, M); params = F.params; params.prism = M && M.topWidth ? { topWidth: +M.topWidth.toFixed(2), ditchDepth: +M.ditchDepth.toFixed(2), offset: +M.offset.toFixed(2) } : null; if (F.fit.changed.length) fitted.push({ name: params.name, changed: F.fit.changed }); }
         const op = { type: 'road', pts, params }, errs = validate(G, op); if (errs.length) skipped.push({ name: params.name, why: errs[0] }); else ops.push(op); });
     });
     return { ops, skipped, fitted };
@@ -357,5 +385,5 @@
   function onRoad(results, x, z, pad) { const o = {}; for (const r of results) { const P = r.P, h = P.surfaceWidth / 2 + Math.max(0, P.shoulderWidth) + (pad || 0), b = r.bb || (r.bb = SC.bounds(r.A.line)); if (x < b[0] - h || x > b[2] + h || z < b[1] - h || z > b[3] + h) continue; if (SC.nearLine(r.Lx || (r.Lx = SC.lineIndex(r.A.line)), x, z, o).d <= h) return true; } return false; }
 
   if (SC && SC.register) SC.register('road', { kind: 'line', label: 'Road', validate, evaluate });
-  return { VERSION, DEFAULTS, PRESETS, SURFACES, norm, fmtSta, smoothLine, prepareCentreline, pviProfile, stations, section, validate, evaluate, result, minRadius, profileRows, sectionAt, surfaceStrips, polygons, onRoad, NETWORK_CLASS, networkClass, networkParams, clipToBox, fromNetwork, networkOps, measurePrism, fitToPrism };
+  return { VERSION, DEFAULTS, PRESETS, SURFACES, norm, fmtSta, smoothLine, prepareCentreline, pviProfile, stations, section, validate, evaluate, result, minRadius, profileRows, sectionAt, surfaceStrips, polygons, onRoad, NETWORK_CLASS, networkClass, networkParams, lanesOf, clipToBox, fromNetwork, networkOps, measurePrism, fitToPrism, recentre };
 });

@@ -2,8 +2,8 @@
  *
  * TORCH     A cone of warm light from just below the eye, drawn in the picture's last pass (post.js) from the depth of each
  *           pixel, so it reaches the ground, the trees, the grass, the water and placed models alike. It needs high dynamic
- *           range (Sky ▸ Rendering) and casts no shadows of its own. F switches it; the button on the view shows once it is
- *           dark enough to want one (or while it is on).
+ *           range (Sky ▸ Rendering) and casts no shadows of its own. F switches it; the button on the view is always there on
+ *           foot, and in the other modes once it is dark enough to want one (or while it is on).
  * MOON      For the Atmosphere Studio's skies: the moon as the sky has it, tonight's real moon, a phase of your choosing, or
  *           none; and how much light it gives (moonlight is the key light at night, so its phase sets how bright the
  *           ground is). The Simple and Simulated engine skies have no moon of their own and are unchanged.
@@ -71,7 +71,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function mount() { const h = host(); if (h && box.parentElement !== h) h.append(box); }
   function syncButtons() {
     const t = $n('vqTorch'), m = $n('vqMute'), A = window.OzoneAudio, muted = !!(A && A.state && A.state.muted);
-    t.hidden = !(st.torch || NT.dark(power())); t.classList.toggle('on', st.torch); t.setAttribute('aria-pressed', st.torch ? 'true' : 'false');
+    t.hidden = !(st.torch || S.mode === 'walk' || NT.dark(power())); t.classList.toggle('on', st.torch); t.setAttribute('aria-pressed', st.torch ? 'true' : 'false');
     t.title = st.torch ? 'Torch on (F) — tap to switch off' : 'Torch (F): light the ground in front of you'; t.setAttribute('aria-label', st.torch ? 'Switch the torch off' : 'Switch the torch on');
     if (m.dataset.state !== String(muted)) { m.dataset.state = String(muted); m.innerHTML = svg(muted ? 'off' : 'on'); } m.classList.toggle('on', muted); m.setAttribute('aria-pressed', muted ? 'true' : 'false');
     m.title = muted ? 'Sound muted — tap to hear it again' : 'Mute all sound'; m.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');

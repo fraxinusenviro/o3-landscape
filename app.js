@@ -1706,7 +1706,7 @@ mapCanvas.addEventListener('click',e=>{const r=mapCanvas.getBoundingClientRect()
   lodAnchor=null;});
 let toastTimeout=null;
 function showToast(msg){let el=$('toast');el.textContent=msg;el.classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('visible'),4000);}
-function setMode(mode){const prev=S.mode;if(mode==='drive'&&typeof driveEnter!=='function')mode='walk';if(S.tour.playing&&mode!=='fly')tourStop();if(prev==='drive'&&mode!=='drive')driveExit();S.mode=mode;$('navigator').hidden=mode==='walk'||mode==='drive';$('cruiseBadge').hidden=!S.cruise||mode!=='walk';document.querySelectorAll('.mode-button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+function setMode(mode){setTimeout(()=>window.OzoneNightUI&&OzoneNightUI.sync(),0);const prev=S.mode;if(mode==='drive'&&typeof driveEnter!=='function')mode='walk';if(S.tour.playing&&mode!=='fly')tourStop();if(prev==='drive'&&mode!=='drive')driveExit();S.mode=mode;$('navigator').hidden=mode==='walk'||mode==='drive';$('cruiseBadge').hidden=!S.cruise||mode!=='walk';document.querySelectorAll('.mode-button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   $('spaceHelp').textContent=mode==='fly'?'UP / ASCEND':mode==='orbit'?'ORBIT':mode==='drive'?'HANDBRAKE':'JUMP / UP';
   if(mode==='drive')driveEnter(prev);if(typeof driveHud==='function')driveHud();
   if(mode==='walk'){S.camera.y=heightAt(S.camera.x,S.camera.z)+2.05;S.camera.pitch=clamp(S.camera.pitch,-1,1);}

@@ -572,8 +572,11 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       h += `<line class="dh-tick${big ? ' big' : ''}" x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}"/>` + (big ? `<text class="dh-num" x="${tx.toFixed(2)}" y="${(ty + 2.4).toFixed(2)}">${v}</text>` : ''); }
     $('dhTicks').innerHTML = h;
   }
-  hud.innerHTML = DIAL.html + '<div class="dh-col"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
+  hud.innerHTML = DIAL.html + '<div class="dh-col dh-slope"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col dh-surf"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
   document.getElementById('app').append(hud);
+  // On a phone the slope and the surface join the instrument strip while driving, so the dial alone stays on the view (studio.css).
+  const tl = document.getElementById('telemetry'), tlDrive = document.createElement('div'); tlDrive.className = 'two-columns tl-drive'; tlDrive.hidden = true;
+  tlDrive.innerHTML = '<div><small>Slope</small><strong id="tlSlope">0%</strong></div><div><small>Surface</small><strong id="tlSurf">—</strong></div>'; if (tl) tl.append(tlDrive);
   // The vehicle bar: one button per vehicle, above the read-out while driving (N steps to the next, for when the mouse is looking around).
   const bar = document.createElement('div'); bar.id = 'driveBar'; bar.className = 'drive-bar panel'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Vehicle');
   { const s = document.createElement('small'); s.textContent = 'VEHICLE · N'; bar.append(s);
@@ -581,12 +584,12 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       b.addEventListener('click', () => { b.blur(); pickVehicle(id); }); bar.append(b); } }
   document.getElementById('app').append(bar); syncBar();
   window.driveHud = function () {
-    const D = DRIVE, on = S.mode === 'drive'; hud.hidden = !on; bar.hidden = !on || S.tour.playing; if (!on) return;
+    const D = DRIVE, on = S.mode === 'drive'; hud.hidden = !on; bar.hidden = !on || S.tour.playing; tlDrive.hidden = !on; if (tl) tl.classList.toggle('driving', on); if (!on) return;
     const kmh = Math.abs(D.vf) * 3.6; $('dhSpeed').textContent = Math.round(kmh);
     { const max = Math.max(40, Math.ceil((D.top || 50) * 1.2 / 20) * 20), f = Math.min(1, kmh / max); dialScale(max); $('dhNeedle').setAttribute('transform', `rotate(${(DIAL.a0 + DIAL.sweep * f).toFixed(1)} 50 50)`); $('dhFill').setAttribute('stroke-dasharray', (f * 100).toFixed(1) + ' 100'); }
     hud.classList.toggle('cab', !!D.cab); bar.classList.toggle('cab', !!D.cab);
     $('dhGear').textContent = D.air ? '✈' : kmh < 0.5 ? 'P' : D.vf < 0 ? 'R' : 'D'; $('dhGear').classList.toggle('rev', D.vf < -0.14);
-    $('dhSlope').textContent = (D.slope >= 0 ? '+' : '−') + Math.round(Math.abs(D.slope) * 100) + '%'; $('dhSurf').textContent = D.surface.toUpperCase(); $('dhView').textContent = (D.cab ? 'CAB' : 'CHASE') + ' · ' + V.name.toUpperCase();
+    $('dhSlope').textContent = (D.slope >= 0 ? '+' : '−') + Math.round(Math.abs(D.slope) * 100) + '%'; $('dhSurf').textContent = D.surface.toUpperCase(); $('tlSlope').textContent = $('dhSlope').textContent; $('tlSurf').textContent = $('dhSurf').textContent; $('dhView').textContent = (D.cab ? 'CAB' : 'CHASE') + ' · ' + V.name.toUpperCase();
     $('dhWacky').hidden = !D.wacky; if (D.wacky) $('dhAir').textContent = (D.air ? D.airT : D.best || 0).toFixed(1) + ' s' + (D.flipped ? ' · R!' : '');
     $('dhKeys').textContent = D.wacky ? 'W S · A D · SPACE JUMP · R RIGHT IT' : 'W S · A D · SPACE · V VIEW';
     hud.classList.toggle('hit', D.hit > 0.25);

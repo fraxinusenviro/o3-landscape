@@ -301,7 +301,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       `<p>${s.native} native and ${s.introduced} introduced${s.best ? ` · best find <i>${esc(s.best.scientific)}</i>` : ''}${rare ? `<br>Of conservation concern: ${rare}` : ''}</p><p class="bb-note">These placements were generated from the scene for the game. They are not records of where any plant grows.</p>`;
     $b('bbEnd').hidden = false; syncHud(true); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2);
   }
-  function quit() { G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; }
+  function quit() { G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; lift(null); }
   function take(o) {
     const sp = G.species[o.sp], r = B.collect(G.game, sp, o.habitat, now() - G.t0); G.gone.add(o.id);
     const i = G.obs.indexOf(o), a = new Float32Array([0]); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, i * 32 + 24, a);
@@ -324,15 +324,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   const rankChip = (sp) => { const c = B.concern(sp), n = B.rankNum(sp.srank); return `<span class="bb-chip ${c ? 'bb-c' + c : ''}" title="Atlantic Canada Conservation Data Centre subnational rank: ${esc(sp.srank)}${n ? ' (' + ['', 'critically imperilled', 'imperilled', 'vulnerable', 'apparently secure', 'secure'][n] + ')' : ''}">${esc(sp.srank)}</span>`; };
   function buildUI() {
     if ($b('bbHud')) return; const host = ($b('driveHud') && $b('driveHud').parentElement) || $b('app'), mk = (id, cls, html) => { const d = document.createElement('div'); d.id = id; d.className = cls + ' panel'; d.hidden = true; d.innerHTML = html; host.append(d); return d; };
-    mk('bbHud', 'bb-hud', '<div class="bb-row"><span class="bb-name">BOTANY BLAST</span><span id="bbTime" class="bb-time"></span></div><div class="bb-row"><b id="bbScore">0</b><span id="bbStreak" class="bb-streak" hidden></span></div><div id="bbCount" class="bb-sub"></div>' +
-      '<div class="bb-find" id="bbFind"><span id="bbArrow" class="bb-arrow">▲</span><span id="bbNear"></span></div><div class="bb-move" id="bbMove" role="group" aria-label="How you move"><button type="button" data-bbmode="walk" title="On foot: collect within 4 m (1)">Walk</button><button type="button" data-bbmode="drive" title="A vehicle: collect within 7 m (4)">Drive</button><button type="button" data-bbmode="fly" title="Fly: collect within 9 m, low over the badge (2)">Fly</button></div><div class="bb-btns"><button type="button" id="bbListBtn" title="Your list (L)">List</button><button type="button" id="bbHeatBtn" title="Heat map of plants still to find (H)">Heat map</button><button type="button" id="bbEndBtn" title="Finish and see the score">Finish</button></div>');
+    mk('bbHud', 'bb-hud', '<div class="bb-bar" id="bbBar"><span class="bb-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="M12 13c-3.5 0-6-2.2-6-6 3.5 0 6 2.2 6 6z"/><path d="M12 11c3.2 0 5.5-2 5.5-5.5C14.3 5.5 12 7.5 12 11z"/><path d="M12 17c-2.6 0-4.6-1.6-4.6-4.4 2.6 0 4.6 1.6 4.6 4.4zM12 16c2.4 0 4.2-1.5 4.2-4-2.4 0-4.2 1.5-4.2 4z"/></svg></span><div class="bb-sc"><span class="bb-name">BOTANY BLAST <span id="bbTime" class="bb-time"></span></span><span class="bb-scrow"><b id="bbScore">0</b><span id="bbStreak" class="bb-streak" hidden></span></span></div><span class="bb-div"></span>' +
+      '<div class="bb-mid"><div class="bb-find" id="bbFind"><span id="bbArrow" class="bb-arrow">▲</span><span id="bbNear"></span></div><div id="bbCount" class="bb-sub"></div></div><button type="button" class="bb-more" id="bbMore" aria-expanded="false" aria-controls="bbXp" title="More: how you move, the list, the heat map, play again, finish"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>' +
+      '<div class="bb-xp" id="bbXp" hidden><div class="bb-move" id="bbMove" role="group" aria-label="How you move"><button type="button" data-bbmode="walk" title="On foot: collect within 4 m (1)">Walk</button><button type="button" data-bbmode="drive" title="A vehicle: collect within 7 m (4)">Drive</button><button type="button" data-bbmode="fly" title="Fly: collect within 9 m, low over the badge (2)">Fly</button></div>' +
+      '<div class="bb-btns"><button type="button" id="bbListBtn" title="Your list (L)">List</button><button type="button" id="bbHeatBtn" title="Heat map of plants still to find (H)">Heat map</button><button type="button" id="bbAgainBtn" title="Start again on this map: new placements, score back to 0">Play again</button><button type="button" id="bbEndBtn" title="Finish and see the score">Finish</button></div></div>');
     mk('bbCard', 'bb-card', '<button type="button" class="bb-x" id="bbCardX" aria-label="Close">×</button><div id="bbCardBody"></div>');
     mk('bbList', 'bb-list', '<div class="bb-list-head"><b>Your list</b><span id="bbListStats"></span><button type="button" class="bb-x" id="bbListX" aria-label="Close">×</button></div><div id="bbListBody" class="bb-list-body"></div><div class="bb-note">Generated placements for a game — not records of where any plant grows. Plant data: Fraxinus NS Flora Explorer (see botany/SOURCES.md).</div>');
-    mk('bbEnd', 'bb-end', '<div id="bbEndBody"></div><div class="bb-btns"><button type="button" id="bbAgain">Play again</button><button type="button" id="bbEndList">See the list</button><button type="button" id="bbKeep">Keep exploring</button><button type="button" id="bbNew" class="bb-play-only">New square</button><button type="button" id="bbQuit">Close the game</button></div>');
-    $b('bbListBtn').addEventListener('click', () => toggleList()); $b('bbHeatBtn').addEventListener('click', () => toggleHeat()); $b('bbEndBtn').addEventListener('click', () => { if (G.over) { $b('bbEnd').hidden = false; return; } const b = $b('bbEndBtn'); if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Finish?'; clearTimeout(G.askT); G.askT = setTimeout(() => { b.classList.remove('ask'); b.textContent = 'Finish'; }, 3000); return; } clearTimeout(G.askT); b.classList.remove('ask'); b.textContent = 'Finish'; finish(); });
+    mk('bbEnd', 'bb-end', '<div id="bbEndBody"></div><div class="bb-btns"><button type="button" id="bbAgain" title="The same map, new placements">Play again here</button><button type="button" id="bbEndList">See the list</button><button type="button" id="bbKeep">Keep exploring</button><button type="button" id="bbNew" class="bb-play-only">New square</button><button type="button" id="bbQuit">Close the game</button></div>');
+    $b('bbListBtn').addEventListener('click', () => toggleList()); $b('bbHeatBtn').addEventListener('click', () => toggleHeat()); const twice = (b, label, ask, act) => { if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = ask; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('ask'); b.textContent = label; }, 3000); return; } clearTimeout(b._t); b.classList.remove('ask'); b.textContent = label; act(); };
+    $b('bbEndBtn').addEventListener('click', () => { if (G.over) { $b('bbEnd').hidden = false; return; } twice($b('bbEndBtn'), 'Finish', 'Finish?', finish); });
+    $b('bbAgainBtn').addEventListener('click', () => (G.over || !G.gone.size ? again() : twice($b('bbAgainBtn'), 'Play again', 'Start over?', again)));
+    $b('bbMore').addEventListener('click', () => setXp(!G.xp));
     $b('bbMove').addEventListener('click', (e) => { const b = e.target.closest('[data-bbmode]'); if (b && typeof setMode === 'function') { setMode(b.dataset.bbmode); syncHud(true); } });
     $b('bbCardX').addEventListener('click', hideCard); $b('bbCard').addEventListener('click', (e) => { if (e.target.id !== 'bbCardX') { G.pinned = true; $b('bbCard').classList.add('pinned'); } });
-    $b('bbListX').addEventListener('click', () => toggleList(false)); $b('bbAgain').addEventListener('click', () => start(G.mode)); $b('bbEndList').addEventListener('click', () => { $b('bbEnd').hidden = true; toggleList(true); });
+    $b('bbListX').addEventListener('click', () => toggleList(false)); $b('bbAgain').addEventListener('click', again); $b('bbEndList').addEventListener('click', () => { $b('bbEnd').hidden = true; toggleList(true); });
     $b('bbKeep').addEventListener('click', () => { $b('bbEnd').hidden = true; }); $b('bbQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit())); $b('bbNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) OzoneLaunchUI.play('botany'); });
     $b('bbListBody').addEventListener('click', (e) => { const row = e.target.closest('[data-sp]'); if (!row) return; const sp = G.species[+row.dataset.sp], en = G.game.species.get(sp.i); showCard(sp, { habitat: en.habitat, concern: B.concern(sp) }, null, true); });
   }
@@ -340,22 +345,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   /* Where the read-out, the card and the list sit. On a touch layout the move pad holds the bottom of the view, so the read-out
    * goes to the top (below whatever the vehicle shows there) and the list stops above the pad. Measured, not guessed, so it
    * holds in either orientation and with or without a vehicle. */
+  /* Where the bar, the card and the list sit. The bar is at the foot of the view, narrow at a desk and full width on a phone;
+   * the move pad and the torch and mute buttons are lifted to sit above it, so nothing covers a control. The card goes under
+   * whatever holds the top of the view (instruments, the vehicle's chooser and dial); the list stops above the pad. Measured,
+   * not guessed, so it holds in either orientation and with or without a vehicle. */
+  function setXp(on) { G.xp = !!on; const x = $b('bbXp'), m = $b('bbMore'); if (!x) return; x.hidden = !G.xp; m.setAttribute('aria-expanded', G.xp ? 'true' : 'false'); m.classList.toggle('open', G.xp); placeUI(); }
+  function again() { if (G.list) toggleList(false); hideCard(); start(G.mode); }
+  function lift(px) { const pad = $b('mobilePad'), vq = $b('viewQuick'); if (pad) pad.style.bottom = px == null ? '' : px + 'px'; if (vq) { vq.style.bottom = px == null ? '' : px + 'px'; vq.style.top = px == null ? '' : 'auto'; } }
   function placeUI() {
     const hud = $b('bbHud'); if (!hud) return; const host = hud.parentElement, H = host.getBoundingClientRect(), shown = (e) => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none';
-    const pad = $b('mobilePad'), padOn = shown(pad), small = padOn || H.width < 640;
-    let top = 8; for (const id of ['driveBar', 'driveHud', 'telemetry']) { const e = $b(id); if (!shown(e)) continue; const r = e.getBoundingClientRect(); if (r.top - H.top < H.height * 0.45) top = Math.max(top, r.bottom - H.top + 6); }
-    let padTop = H.height; if (padOn) for (const b of pad.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.height) padTop = Math.min(padTop, r.top - H.top); }
+    if (!G.on || hud.hidden) { lift(null); return; }
+    const pad = $b('mobilePad'), padOn = shown(pad), small = padOn || H.width < 700;
     hud.classList.toggle('compact', small);
-    if (small) { hud.style.top = top + 'px'; hud.style.bottom = 'auto'; } else { hud.style.top = ''; hud.style.bottom = ''; }
-    const hb = shown(hud) && small ? hud.getBoundingClientRect().bottom - H.top + 6 : top, card = $b('bbCard'), list = $b('bbList');
-    if (card) { card.classList.toggle('compact', small); card.style.top = hb + 'px'; card.style.maxHeight = Math.max(120, (small ? padTop : H.height) - hb - 8) + 'px'; }
-    if (list) { list.classList.toggle('compact', small); list.style.top = (small ? hb : 12) + 'px'; list.style.bottom = (small ? H.height - padTop + 6 : 12) + 'px'; }
+    const hh = hud.offsetHeight, hudTop = H.height - (small ? 8 : 12) - hh;
+    // the pad and the view's own buttons go above the bar on a phone layout (at a desk the bar keeps to the left, clear of them)
+    if (padOn || small) lift(H.height - hudTop + 8); else lift(null);
+    let top = 8; for (const id of ['driveBar', 'driveHud', 'telemetry']) { const e = $b(id); if (!shown(e)) continue; const r = e.getBoundingClientRect(); if (r.top - H.top < H.height * 0.45) top = Math.max(top, r.bottom - H.top + 6); }
+    let low = hudTop; if (padOn) for (const b of pad.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.height) low = Math.min(low, r.top - H.top); }
+    const card = $b('bbCard'), list = $b('bbList');
+    if (card) { card.classList.toggle('compact', small); card.style.top = top + 'px'; card.style.maxHeight = Math.max(120, low - top - 8) + 'px'; }
+    if (list) { list.classList.toggle('compact', small); list.style.top = top + 'px'; list.style.bottom = (H.height - low + 6) + 'px'; }
     for (const b of hud.querySelectorAll('[data-bbmode]')) b.classList.toggle('on', S.mode === b.dataset.bbmode || (b.dataset.bbmode === 'fly' && S.mode === 'orbit'));
   }
   function syncHud(force) {
     if (!G.on || !$b('bbHud')) return; placeUI(); const g = G.game, t = clock(), left = g.limit ? Math.max(0, g.limit - t) : t;
     $b('bbTime').textContent = G.over ? 'FINISHED' : (g.limit ? '' : '+') + fmtT(left); $b('bbTime').classList.toggle('low', !!g.limit && !G.over && left < 60);
-    if (force) { $b('bbScore').textContent = g.score.toLocaleString(); $b('bbCount').textContent = `${g.species.size} species · ${g.families.size} ${g.families.size === 1 ? 'family' : 'families'} · ${G.gone.size} of ${G.obs.length} found`; $b('bbHeatBtn').classList.toggle('on', G.heat); $b('bbListBtn').classList.toggle('on', G.list); }
+    if (force) { $b('bbScore').textContent = g.score.toLocaleString(); $b('bbCount').textContent = `${G.gone.size} of ${G.obs.length} found · ${g.species.size} species · ${g.families.size} ${g.families.size === 1 ? 'family' : 'families'}`; $b('bbHeatBtn').classList.toggle('on', G.heat); $b('bbListBtn').classList.toggle('on', G.list); }
     const st = $b('bbStreak'), live = !G.over && g.streak > 0 && t - g.lastAt <= B.STREAK_S; st.hidden = !live; if (live) st.textContent = '×' + (1 + Math.min(g.streak, 5) * 0.1).toFixed(1) + ' · ' + Math.ceil(B.STREAK_S - (t - g.lastAt)) + ' s';
     // the nearest plant still standing: which way, how far
     const [px, , pz] = player(); let best = null, bd = 1e18; for (const o of G.obs) { if (G.gone.has(o.id)) continue; const d = (o.x - px) * (o.x - px) + (o.z - pz) * (o.z - pz); if (d < bd) { bd = d; best = o; } }

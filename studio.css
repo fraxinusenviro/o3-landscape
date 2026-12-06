@@ -374,3 +374,19 @@ body.popout-scene #app>.stu-view{flex:1 1 0}
 .pop-btn{min-width:34px;height:32px;border:1px solid transparent;border-radius:5px;background:transparent;color:#cfe0d6;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;font-size:9px;font-weight:700;letter-spacing:1px}
 .pop-btn:hover{background:#2f463e;color:#fff}.pop-btn.on{background:var(--lime,#c9ee9d);color:#14271e}
 .pop-dock{border-color:#47665c72}
+
+/* The phone's drive read-outs, compacted: slope and surface in the instrument strip, the vehicle chooser at the left under it,
+   the speedometer a small dial at the right (drive.js). */
+#app.stu .tl-drive{display:none}
+body[data-layout=mobile] #app.stu .telemetry-panel.driving .tl-drive:not([hidden]){display:flex}
+body[data-layout=mobile] #app.stu .telemetry-panel.driving .bottom-stats>div:last-child{border-right:1px solid var(--stu-line)}
+body[data-layout=mobile] #app.stu .tl-drive>div:last-child{border-right:0}
+body[data-layout=mobile] #app.stu .telemetry-panel small{font-size:9px}
+body[data-layout=mobile] #app.stu .drive-bar{left:6px;transform:none;top:38px;padding:4px;gap:3px}
+body[data-layout=mobile] #app.stu .drive-bar .db-btn{padding:0 5px;min-height:30px;font-size:9.5px;letter-spacing:.3px}
+body[data-layout=mobile] #app.stu .drive-hud{left:auto;right:6px;top:38px;transform:none;padding:2px 4px;gap:0}
+body[data-layout=mobile] #app.stu .drive-hud .dh-slope,body[data-layout=mobile] #app.stu .drive-hud .dh-surf,body[data-layout=mobile] #app.stu .drive-hud .dh-keys{display:none}
+body[data-layout=mobile] #app.stu .drive-hud .dh-wacky:not([hidden]){padding-right:6px}
+body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-primary>div,body[data-layout=mobile] #app.stu .telemetry-panel.driving .two-columns>div{padding:0 6px;gap:4px}
+body[data-layout=mobile] #app.stu .telemetry-panel.driving b,body[data-layout=mobile] #app.stu .telemetry-panel.driving strong{font-size:12px}
+body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value span{display:none}

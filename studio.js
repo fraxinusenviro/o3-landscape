@@ -477,8 +477,10 @@
   if (mini) { const cap = mini.querySelector('.minimap-top span'); if (cap) cap.textContent = 'MINI MAP'; mini.querySelector('.minimap-top')?.append(miniBtn); miniBtn.addEventListener('click', (e) => { e.stopPropagation(); setMini(!P.mini); }); }
 
   // Field telemetry is one strip on the viewport; its captions are shortened to fit it (the values are the engine's own nodes).
-  { const names = { elevValue: 'Elevation', bearingValue: 'Bearing', posX: 'East', posZ: 'North', treeCount: 'Trees', fpsValue: 'FPS' };
-    for (const id in names) { const cap = $s(id)?.closest('.instrument-secondary, .two-columns > div, .instrument-primary > div')?.querySelector('small'); if (cap) cap.textContent = names[id]; } }
+  { const long = { elevValue: 'Elevation', bearingValue: 'Bearing', posX: 'East', posZ: 'North', treeCount: 'Trees', fpsValue: 'FPS' }, short = { elevValue: 'Elev', bearingValue: 'Brg' };
+    // on a phone the strip also carries slope and surface while driving, so the two long captions are shortened there
+    const caption = () => { const m = document.body.dataset.layout === 'mobile'; for (const id in long) { const cap = $s(id)?.closest('.instrument-secondary, .two-columns > div, .instrument-primary > div')?.querySelector('small'); if (cap) cap.textContent = (m && short[id]) || long[id]; } };
+    caption(); new MutationObserver(caption).observe(document.body, { attributes: true, attributeFilter: ['data-layout'] }); }
   /* ---------------------------------------------------------------- status bar */
   const status = make('div', 'stu-status'); for (const n of [content.querySelector('.panel-bottom .status-pip'), $s('engineStatus')]) if (n) status.append(n);
   footer.prepend(status); const fr = footer.querySelector('.footer-right'); for (const n of [$s('versionTag'), ...content.querySelectorAll('.panel-bottom .render-tag')]) if (n && fr) fr.append(n);

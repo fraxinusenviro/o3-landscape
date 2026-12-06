@@ -48,9 +48,9 @@ What stays is the view, the move pad and the game. The game's read-out carries i
 **Leave game** (top right, on the start card, or at the end) closes the game, brings the editing tools back and asks the
 first question again.
 
-On a phone, and on any screen narrower than 640 px, the read-out runs as a strip along the top of the view (below a
-vehicle's dial when driving), the species card sits under it, and the list stops above the move pad, so nothing covers
-the controls. Finish asks once more before it ends the game.
+The game's read-out is one bar at the foot of the view (full width on a phone), and the move pad and the torch and mute
+buttons sit above it, so nothing covers the controls. The species card goes under whatever holds the top of the view
+(instruments, a vehicle's chooser and dial), and the list stops above the pad. Finish and Play again ask once more.
 
 ## Project modes
 
@@ -727,7 +727,9 @@ joins your list.
 - **Points.** By how seldom the species is photographed in the province (10 to 60). Conservation concern adds 60
   (S3), 120 (S2) or 200 (S1). The first of a family adds 20, the first from a habitat 30. Introduced plants score
   half. A repeat of a species already listed scores 5. Finds within 25 s of each other build a streak, up to ×1.5.
-- **Read-out.** Score, clock, streak, counts, and an arrow with the distance to the nearest plant still standing.
+- **Read-out.** One bar along the foot of the view: score with the clock and any streak, an arrow with the distance to
+  the nearest plant still standing and what kind it is, and the counts. Its **^** opens the rest above it: Walk · Drive ·
+  Fly, the list, the heat map, **Play again** (the same map, new placements, score back to 0) and Finish.
 - **L** opens the list (by plant group; click a row for its card). **H** shows the heat map: for each place, how
   many different plants not yet on your list are near it. It fades as you collect.
 - **The end** gives the score, species of how many, families, habitats, best streak, the best find, the plants of
@@ -746,7 +748,7 @@ tested in `test/botany.test.js`.
 
 **Sky ▸ Night**, and two buttons on the right edge of the view (bottom right on a phone).
 
-- **Torch** (**F**, or the torch button, which shows once it is dark or while the torch is on): a cone of warm light from
+- **Torch** (**F**, or the torch button — always there on foot, and in the other modes once it is dark or while the torch is on): a cone of warm light from
   just below your eye. It lights whatever is in front of you — ground, trees, grass, water, placed models — brightest near
   you and fading by its *reach* (15–90 m, default 45 m), with a *brightness* control. It is added in the picture's final
   pass from the depth of each pixel, so it needs **high dynamic range** (Sky ▸ Rendering, on by default). It casts no shadows

@@ -187,34 +187,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
 
-  /* ---- the rifle in your hands: drawn once as SVG along a line from the lower right of the view toward the middle */
-  function gunSvg() {
-    const P0 = [372, 318], P1 = [150, 118], ax = [P1[0] - P0[0], P1[1] - P0[1]], L = Math.hypot(ax[0], ax[1]), u = [ax[0] / L, ax[1] / L], n = [-u[1], u[0]]; // n: to the lower left of the barrel
-    const at = (t, off, up) => [P0[0] + ax[0] * t + n[0] * (off || 0), P0[1] + ax[1] * t + n[1] * (off || 0) - (up || 0)];
-    const pts = (a) => a.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
-    const slab = (t0, t1, w0, w1, fill, extra) => `<polygon points="${pts([at(t0, -w0), at(t1, -w1), at(t1, w1), at(t0, w0)])}" fill="${fill}" ${extra || ''}/>`;
-    const top = (t0, t1, w0, w1, fill) => `<polygon points="${pts([at(t0, -w0), at(t1, -w1), at(t1, -w1 * 0.25), at(t0, -w0 * 0.25)])}" fill="${fill}"/>`; // the lit upper face
-    let rail = ''; for (let k = 0; k < 9; k++) { const t = 0.5 + k * 0.035; rail += `<line x1="${at(t, -19 + k)[0].toFixed(1)}" y1="${at(t, -19 + k)[1].toFixed(1)}" x2="${at(t, -7)[0].toFixed(1)}" y2="${at(t, -7)[1].toFixed(1)}" stroke="#0c0d0e" stroke-width="2.4"/>`; }
-    const m = at(1.0, 0), star = (r0, r1) => { let d = ''; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, r = k % 2 ? r0 : r1; d += (k ? 'L' : 'M') + (m[0] + Math.cos(a) * r).toFixed(1) + ' ' + (m[1] + Math.sin(a) * r).toFixed(1); } return d + 'Z'; };
-    const hand = at(0.56, 20), sightA = at(0.2, -8, 30), sightB = at(0.4, -6, 26);
-    return `<svg viewBox="0 0 400 320" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><defs>
-      <linearGradient id="zrMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4e52"/><stop offset=".5" stop-color="#2a2d30"/><stop offset="1" stop-color="#151719"/></linearGradient>
-      <linearGradient id="zrSleeve" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4d5638"/><stop offset="1" stop-color="#2f3624"/></linearGradient>
-      <radialGradient id="zrGlove" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#4a4a48"/><stop offset="1" stop-color="#1c1c1b"/></radialGradient></defs>
-      <g class="zr-muzzle"><path d="${star(16, 46)}" fill="#ffb347" opacity=".9"/><path d="${star(8, 26)}" fill="#fff3c4"/></g>
-      <polygon points="${pts([[150, 320], [262, 320], [hand[0] + 34, hand[1] + 22], [hand[0] - 16, hand[1] + 30]])}" fill="url(#zrSleeve)" stroke="#1d2216" stroke-width="2"/>
-      ${slab(0.93, 1.0, 5.5, 4.5, '#17191b')}${slab(0.8, 0.94, 6.5, 5.5, 'url(#zrMetal)')}${top(0.8, 0.94, 6.5, 5.5, '#5b6065')}
-      <polygon points="${pts([at(0.78, -3), at(0.78, -3, 18), at(0.8, 1, 18), at(0.8, 1)])}" fill="#17191b"/>
-      ${slab(0.46, 0.8, 24, 15, 'url(#zrMetal)', 'stroke="#0c0d0e" stroke-width="1.5"')}${top(0.46, 0.8, 24, 15, '#565b60')}${rail}
-      ${slab(-0.1, 0.47, 44, 28, 'url(#zrMetal)', 'stroke="#0c0d0e" stroke-width="1.5"')}${top(-0.1, 0.47, 44, 28, '#50555a')}
-      <polygon points="${pts([at(0.16, -30), at(0.42, -24), sightB, sightA])}" fill="#202326" stroke="#0c0d0e" stroke-width="1.5"/>
-      <polygon points="${pts([[sightA[0] - 4, sightA[1] - 26], [sightA[0] + 30, sightA[1] - 44], [sightA[0] + 44, sightA[1] - 14], [sightA[0] + 10, sightA[1] + 4]])}" fill="#2b2e31" stroke="#0c0d0e" stroke-width="2"/>
-      <polygon points="${pts([[sightA[0] + 3, sightA[1] - 21], [sightA[0] + 27, sightA[1] - 35], [sightA[0] + 36, sightA[1] - 15], [sightA[0] + 12, sightA[1] - 2]])}" fill="#6f8f8a" opacity=".5"/>
-      <g fill="url(#zrGlove)" stroke="#0f0f0e" stroke-width="2"><ellipse cx="${hand[0].toFixed(1)}" cy="${(hand[1] + 6).toFixed(1)}" rx="30" ry="24" transform="rotate(-38 ${hand[0].toFixed(1)} ${hand[1].toFixed(1)})"/>
-      ${[0, 1, 2, 3].map((k) => { const f = at(0.66 - k * 0.058, 4 + k * 1.5); return `<ellipse cx="${f[0].toFixed(1)}" cy="${f[1].toFixed(1)}" rx="9.5" ry="16" transform="rotate(48 ${f[0].toFixed(1)} ${f[1].toFixed(1)})"/>`; }).join('')}</g>
-      <polygon points="${pts([[300, 320], [400, 320], [400, 250], at(0.02, 50), at(0.16, 44), at(0.1, 78)])}" fill="url(#zrSleeve)" stroke="#1d2216" stroke-width="2"/>
-      <ellipse cx="${at(0.14, 52)[0].toFixed(1)}" cy="${at(0.14, 52)[1].toFixed(1)}" rx="26" ry="22" fill="url(#zrGlove)" stroke="#0f0f0e" stroke-width="2"/></svg>`;
-  }
+  /* ---- the rifle in your hands: a picture (games/zombieridge/rifle.webp) with the flash at its muzzle */
+  const gunHtml = () => '<img src="games/zombieridge/rifle.webp" alt="" draggable="false"><span class="zr-muzzle"></span>';
   /* ---- sound: a shot, a hit, a groan (quiet, and silent when the explorer is muted) */
   let actx = null;
   function sound(kind) {
@@ -312,7 +286,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function buildUI() {
     if ($z('zrHud')) return; const host = ($z('driveHud') && $z('driveHud').parentElement) || $z('app');
     const mk = (id, cls, html) => { const d = document.createElement('div'); d.id = id; d.className = cls; d.hidden = true; d.innerHTML = html; host.append(d); return d; };
-    mk('zrVig', 'zr-vig', ''); mk('zrGun', 'zr-gun', '<div class="zr-gun-in">' + gunSvg() + '</div>');
+    mk('zrVig', 'zr-vig', ''); mk('zrGun', 'zr-gun', '<div class="zr-gun-in">' + gunHtml() + '</div>');
     mk('zrCross', 'zr-cross', '<i></i><i></i><i></i><i></i>');
     mk('zrHud', 'zr-hud', '<div class="zr-health"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><b id="zrHealthN">100</b><div class="zr-bar"><i id="zrHealth"></i></div></div>' +
       '<div class="zr-mid"><b id="zrWave">Wave 1</b><small id="zrLeft"></small><span class="zr-near" id="zrNear"><span id="zrArrow">▲</span><span id="zrNearT"></span></span></div>' +

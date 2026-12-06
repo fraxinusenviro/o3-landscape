@@ -39,11 +39,12 @@
 .zr-threat-chip{display:none!important;position:absolute;right:12px;top:54px;align-items:center;gap:6px;padding:7px 11px!important;border-radius:999px;background:rgba(14,16,18,.78)!important;border:1px solid rgba(255,255,255,.35)!important}
 .zr-threat.folded .zr-radar,.zr-threat.folded .zr-inc{display:none}.zr-threat.folded .zr-threat-chip{display:inline-flex!important}
 /* the rifle in your hands */
-.zr-gun{position:absolute;right:0;bottom:0;width:min(58%,640px);z-index:36;pointer-events:none;transform-origin:100% 100%}.zr-gun[hidden]{display:none}
-.zr-gun-in{transition:transform .12s ease-out;transform-origin:90% 100%}.zr-gun svg{display:block;width:100%;height:auto;filter:brightness(.82) drop-shadow(-6px 6px 10px rgba(0,0,0,.45))}
-.zr-muzzle{opacity:0}.zr-gun.fire .zr-muzzle{animation:zr-muzzle .08s linear}.zr-gun.fire{animation:zr-recoil .13s ease-out}
-@keyframes zr-muzzle{0%{opacity:1}100%{opacity:0}}@keyframes zr-recoil{0%{transform:translate(14px,12px) rotate(1.6deg)}100%{transform:none}}
-@media (orientation:portrait){.zr-gun{width:min(96%,560px)}}
+.zr-gun{position:absolute;right:-2%;bottom:-3%;width:min(56%,820px);z-index:36;pointer-events:none;transform-origin:100% 100%}.zr-gun[hidden]{display:none}
+.zr-gun-in{position:relative;transition:transform .12s ease-out;transform-origin:90% 100%}.zr-gun img{display:block;width:100%;height:auto;filter:brightness(.8) saturate(.9);-webkit-user-drag:none;user-select:none}
+.zr-muzzle{position:absolute;left:36.8%;top:15.5%;width:26%;aspect-ratio:1;margin:-13% 0 0 -13%;border-radius:50%;opacity:0;background:radial-gradient(circle,#fff 0%,#ffe9a8 14%,rgba(255,170,60,.85) 30%,rgba(255,120,30,.25) 52%,transparent 68%);mix-blend-mode:screen}
+.zr-gun.fire .zr-muzzle{animation:zr-muzzle .09s linear}.zr-gun.fire{animation:zr-recoil .13s ease-out}
+@keyframes zr-muzzle{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.15)}}@keyframes zr-recoil{0%{transform:translate(16px,14px) rotate(1.4deg)}100%{transform:none}}
+@media (orientation:portrait){.zr-gun{width:128%;right:-34%;bottom:-2%}}
 .zr-banner{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);z-index:41;text-align:center;pointer-events:none;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.8)}
 .zr-banner b{display:block;font:900 clamp(30px,6vw,56px)/1 system-ui,sans-serif;letter-spacing:.03em;color:#ff5a3c}.zr-banner small{display:block;margin-top:8px;font:600 15px system-ui,sans-serif}
 .zr-touch{position:absolute;right:0;bottom:0;width:230px;height:250px;z-index:42;touch-action:none;pointer-events:none}

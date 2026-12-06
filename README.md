@@ -838,7 +838,7 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
   dot for each of the dead (orange for a runner, larger for a brute; one beyond 125 m sits on the rim). Top left, the
   **incoming** list counts them in up to three groups by distance (under 60 m, 60 to 90 m, beyond). **M**, or a tap
   on either, folds both to a small chip with the count; the choice is kept.
-- **The view.** A rifle in your hands, which sways with your stride, kicks when fired and dips to reload, with the
+- **The view.** A rifle in your hands (a picture, `games/zombieridge/rifle.webp`), which sways with your stride, kicks when fired and dips to reload, with the
   flash at its muzzle.
 - **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot
   hits the nearest of the dead in line; the ground blocks a shot, trees and buildings do not. A hit on the head does

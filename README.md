@@ -454,8 +454,17 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   typical values; unpaved roads get gravel. Pieces of one road are joined where nothing else meets them and split at
   junctions; lines are clipped 4 m inside the square, stubs under 20 m dropped, a loop designed as two roads. Each ticked
   road becomes an ordinary road design (edit, delete or export it as a drawn one); the current settings can stand for all
-  instead. Where two cross, the bigger road is laid last and sets the junction; one undo takes them all back. Dry-weather
-  roads start unticked. Typical values for a class, not a standard and not what was built.
+  instead, and *Street edge* gives paved local, collector and arterial streets curb, grass strip and sidewalks in place of
+  shoulders. One undo takes them all back. Dry-weather roads start unticked. Typical values for a class, not a standard and
+  not what was built.
+- **Junctions.** Where three or more mapped pieces meet, the through road is joined across (the two sharing a name, else
+  the straightest pair); a lesser road crossing a bigger one is split there. A road that ends on another is cut back to the
+  other's curb line (or shoulder edge) and widens into **curb returns** — quarter circles tangent to its own edge and to the
+  other road's (6 m on a local street, 7.5 m on a collector, 9 m on an arterial or ramp, 4 m unpaved, 3 m on a driveway; the
+  radii are in its template and can be changed). The bigger road is laid last and sets the junction; its curb, gutter, grass
+  strip, sidewalk, ditches and side slopes are left out across the side road's mouth, in the ground and as drawn (each road
+  records its carriageway, and a later road keeps everything but its own travelled way off it). Edge lines break at the
+  mouth and round the returns; the side road's centre line stops before them.
 - **Fitted to the road already in the ground** (on by default). Most mapped roads are built, and LiDAR shows their prism,
   so the design never exceeds it. Every 10 m along the line the ground is read across it, ±20 m: the **top** is the flat
   band nearest the line (cross-slope within 8 %, a crown or crossfall rather than the hillside it is cut into), so a road
@@ -469,8 +478,12 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   grade), the width stands but **no ditch is dug**. The reading is as fine as the surface grid (about 1.4 m on a 1 km
   square) and errs narrow: a top can read up to a cell short at each edge, never wider. Untick it to lay the templates as
   they are.
-- **Template.** Surface (gravel, paved, chip seal, earth), surface width, shoulder width and slope, crowned or one-way
-  crossfall. Beyond the shoulder edge, on each side and at each station: in **cut**, a ditch (depth below the shoulder
+- **Template.** Surface (gravel, paved, chip seal, earth), surface width, crowned or one-way crossfall, and the **edge**:
+  *shoulders* (width and slope, then ditches or slopes) or *curb and gutter* — a gutter pan (0.45 m, falling 8 % to the curb),
+  a curb (0.15 m high, its top width set), a **grass strip** (boulevard) and a **sidewalk** (on both sides, either side or
+  none), both at a slope toward the road, then side slopes from the back of the walk; a street drains by its gutters, so
+  no ditches. Each part is laid exactly, and drawn at its designed height, sharper than the terrain grid. Curb returns at
+  junctions are in the template too (radius at the start and at the end). Beyond the shoulder edge, on each side and at each station: in **cut**, a ditch (depth below the shoulder
   edge, foreslope, flat bottom) and a backslope up to the ground; in **fill**, a fill slope down to the ground. Which applies
   is read from the ground just past where a ditch would end, so the same answer comes back when a road is applied again.
   The roadway is set exactly; ditches and cut slopes only cut; fill slopes only fill.
@@ -486,8 +499,11 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   curves tighter than the roadway itself; vertical curves too short for their K; flat ditches; high fills and deep cuts;
   side slopes that do not meet the ground; closed depressions behind the road. A road crossing a drainage path needs a
   culvert, which is **not modelled**.
-- **Drawn.** Its own surface — gravel with wheel ruts, asphalt with a dashed centre line and edge lines, chip seal or earth
-  — lit and shadowed with the scene. Trees and plants keep off the roadway.
+- **Drawn.** Each part in a photograph laid along the road at its real size (asphalt, chip seal, gravel, earth; concrete curb
+  and gutter with joints every 3 m; broom-finished sidewalk slabs every 1.5 m; grass; Poly Haven, CC0 — `textures/README.md`),
+  with painted lines: white edge lines, a dashed yellow centre line, and on four lanes or more a double yellow centre and
+  dashed white lane lines; ruts on gravel and earth. Lit and shadowed with the scene. Trees and plants keep off the roadway
+  and its sidewalks.
 - **Exports.** Alignment, travelled way, roadway and station points (GeoJSON); the profile every 2 m with grades; cross-sections
   every 20 m; quantities and the mass haul (CSV).
 

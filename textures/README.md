@@ -23,6 +23,12 @@ All images here are from [Poly Haven](https://polyhaven.com) and are **CC0** (pu
 | `ground_cobble.jpg` | `dry_river_pebbles` | cobble beaches, rock outcrops |
 | `ground_burnt.jpg` | `burned_ground_01` | burnt forest |
 | `ground_rockface.jpg` | `rock_face_03` | steep rock faces, projected from the side; desaturated toward grey and given a little contrast |
+| `road_asphalt.jpg` | `asphalt_02` | paved road surface (Road Studio), laid along the road at 3 m |
+| `road_chipseal.jpg` | `gravel_stones` | chip seal surface, 2 m |
+| `road_gravel.jpg` | `gravel_road` | gravel road surface and shoulders, 2 m (greyed in the shader: the photograph is a red crushed stone) |
+| `road_dirt.jpg` | `dirt` | earth tracks, 2 m |
+| `road_concrete.jpg` | `asphalt_06` | curb and gutter, 3 m (a fresh, fine surface that reads as poured concrete) |
+| `road_sidewalk.jpg` | `concrete_floor_03` | sidewalks, 2.5 m (a broom finish; the slab joints are drawn) |
 | `ground_lichen.jpg` | — | reindeer lichen (Cladonia) mats: not a photograph, generated (a field of small pale grey-green cushions) |
 
 The bark photographs carry their scanned relief as well: `bark_*_h.jpg` are the same assets' displacement maps (512 × 512, grey), and `bark_*_n.jpg` their normal maps (512 × 512), used for the relief of stems and limbs (the height where a bark has no normal map). The ground surfaces ship colour only; their relief is derived from each image's brightness when it is loaded.

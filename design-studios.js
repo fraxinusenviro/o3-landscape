@@ -31,39 +31,92 @@
 
   /* ================================================================ drawn: the road surface (its own program) */
   const roadV = `#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec4 aAttr;uniform mat4 uProjection;uniform mat4 uView;out vec3 vWorld;out vec3 vNorm;out vec4 vAttr;
-void main(){vWorld=aPos;vNorm=aNorm;vAttr=aAttr;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+in vec3 aPos;in vec3 aNorm;in vec4 aAttr;in vec2 aMark;uniform mat4 uProjection;uniform mat4 uView;out vec3 vWorld;out vec3 vNorm;out vec4 vAttr;out vec2 vMark;
+void main(){vWorld=aPos;vNorm=aNorm;vAttr=aAttr;vMark=aMark;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+  // The road's parts in photographs (textures/road_*.jpg, ground_lawn.jpg: Poly Haven, CC0), laid along the road (u across,
+  // v along), each at its own real size, two scales blended so the repeat does not show; markings drawn over them.
+  // vAttr: x offset from the centreline (+ left), y chainage, z half the travelled way, w part*4 + surface. vMark: x bits
+  // (1 no edge lines, 2 no centre line), y lanes.
   const roadF = `#version 300 es
 ${commonFrag}
-in vec4 vAttr;
+precision highp sampler2DArray;
+in vec4 vAttr;in vec2 vMark;uniform sampler2DArray uRoadTex;uniform float uRoadTexOn;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+vec4 tx(float layer,vec2 uv){vec4 a=texture(uRoadTex,vec3(uv,layer)),b=texture(uRoadTex,vec3(uv*.37+vec2(.31,.17),layer));return mix(a,b,.33);}
+float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+float line(float d,float w){float aa=fwidth(d)*.75+.002;return 1.-smoothstep(w-aa,w+aa,abs(d));}
 void main(){
- float o=vAttr.x,s=vAttr.y,hw=vAttr.z,surf=vAttr.w,ao=abs(o);bool sh=ao>hw+.01;vec2 p=vWorld.xz;float n=vn(p*2.3)*.55+vn(p*9.)*.45,fine=h21(floor(p*38.));vec3 col;
- if(sh||surf<.5){col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);if(!sh&&surf<.5){float rut=smoothstep(.45,0.,abs(ao-hw*.45))*.14;col*=1.-rut;}if(sh)col*=.93;}
- else if(surf<1.5){col=mix(vec3(.15,.155,.16),vec3(.23,.23,.24),n)*(.92+.16*fine);
-  float edge=step(abs(ao-(hw-.3)),.075),centre=step(ao,.06)*step(mod(s,9.),3.);col=mix(col,vec3(.92,.92,.88),edge*.9);col=mix(col,vec3(.93,.75,.18),centre*.9);}
- else if(surf<2.5){col=mix(vec3(.29,.28,.27),vec3(.43,.41,.38),n)*(.78+.44*fine);}
- else{col=mix(vec3(.41,.33,.24),vec3(.56,.46,.34),n)*(.85+.25*fine);}
+ float o=vAttr.x,s=vAttr.y,hw=vAttr.z,code=vAttr.w+.5,part=floor(code/4.),surf=floor(mod(code,4.)),ao=abs(o),bits=vMark.x+.5,lanes=floor(vMark.y+.5);
+ bool noEdge=mod(floor(bits),2.)>.5,noCentre=mod(floor(bits/2.),2.)>.5;vec2 p=vWorld.xz;float n=vn(p*2.3)*.55+vn(p*9.)*.45,fine=h21(floor(p*38.));vec3 col;float tex=uRoadTexOn;
+ // layers: 0 asphalt, 1 chip seal, 2 gravel, 3 dirt, 4 concrete (curb, gutter), 5 sidewalk, 6 grass
+ float layer=surf<.5?2.:surf<1.5?0.:surf<2.5?1.:3.,sc=surf<1.5&&surf>.5?3.:2.;vec2 uv=vec2(o,s);
+ if(part<.5){ // the travelled way
+  if(tex>.5){vec4 t=tx(layer,uv/sc);col=t.rgb;if(layer==2.){col=mix(vec3(lum(col)),col,.45)*vec3(1.02,1.,.95)*1.08;}col*=.9+.2*n;}
+  else if(surf<.5)col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);else if(surf<1.5)col=mix(vec3(.15,.155,.16),vec3(.23,.23,.24),n)*(.92+.16*fine);else if(surf<2.5)col=mix(vec3(.29,.28,.27),vec3(.43,.41,.38),n)*(.78+.44*fine);else col=mix(vec3(.41,.33,.24),vec3(.56,.46,.34),n)*(.85+.25*fine);
+  if(surf<.5||surf>2.5){float rut=smoothstep(.45,0.,abs(ao-hw*.45))*.16;col*=1.-rut;}
+  if(surf>.5&&surf<1.5){ // painted lines: white edges; a yellow centre (dashed on two lanes, double solid on four or more); white lane lines between lanes
+   vec3 white=vec3(.93,.93,.9),yellow=vec3(.93,.76,.2);float wear=.82+.18*vn(p*1.7);
+   if(!noEdge)col=mix(col,white,line(ao-(hw-.3),.075)*.9*wear);
+   if(!noCentre){if(lanes>3.5){col=mix(col,yellow,max(line(o-.13,.055),line(o+.13,.055))*.9*wear);float lw=2.*hw/lanes;for(float k=1.;k<4.;k++){if(k>=lanes*.5)break;float dash=step(mod(s,12.),3.);col=mix(col,white,(line(ao-lw*k,.06))*dash*.9*wear);}}
+    else if(lanes<1.5){}else col=mix(col,yellow,line(o,.06)*step(mod(s,9.),3.)*.9*wear);}
+  }
+ } else if(part<1.5){ // shoulder
+  if(tex>.5){col=tx(2.,uv/2.).rgb;col=mix(vec3(lum(col)),col,.45)*1.12;}else col=mix(vec3(.46,.43,.39),vec3(.61,.58,.53),n)*(.84+.32*fine);col*=.93;
+ } else if(part<2.5){ // gutter pan: concrete, a joint every 3 m
+  col=tex>.5?tx(4.,uv/3.).rgb*.92:vec3(.55,.55,.53)*(.9+.2*n);col*=1.-.45*line(mod(s+1.5,3.)-1.5,.012);
+ } else if(part<3.5){ // curb: lighter concrete, the same joints
+  col=tex>.5?tx(4.,uv/3.).rgb*1.08:vec3(.66,.65,.62)*(.9+.2*n);col*=1.-.45*line(mod(s+1.5,3.)-1.5,.012);
+ } else if(part<4.5){ // grass strip
+  col=tex>.5?tx(6.,uv/2.).rgb*vec3(.92,1.,.88):mix(vec3(.25,.36,.16),vec3(.36,.47,.22),n);
+ } else { // sidewalk: broom-finished slabs, a joint every 1.5 m, darker at its edges
+  col=tex>.5?tx(5.,uv/2.5).rgb*1.05:vec3(.62,.61,.58)*(.9+.2*n);col*=1.-.5*line(mod(s+.75,1.5)-.75,.01);
+ }
  // lit as the terrain is: sun, shadow, the atmosphere's cloud shadows and light tints (atmosphere-studio.js; neutral otherwise)
  vec3 N=normalize(vNorm),L=normalize(uSunDir);float d=max(dot(N,L),0.)*mix(.12,1.,sunShadow(vWorld,.0015))*atSky(vWorld,L);float warm=1.-clamp((uHour-6.)/6.,0.,1.)*.3;
  vec3 c=col*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+.69*d*uSunPower*(1.+uSunTint))*vec3(1.06,1.,warm);frag=vec4(addFog(c),1.);}`;
-  let roadProgram = null; const roadMesh = { m: null, sig: '' };
+  let roadProgram = null, roadTex = null; const roadMesh = { m: null, sig: '' };
+  // the road's photographs: a texture array of seven 512² layers on its own unit (22), loaded once, in the background
+  const ROAD_LAYERS = ['road_asphalt', 'road_chipseal', 'road_gravel', 'road_dirt', 'road_concrete', 'road_sidewalk', 'ground_lawn'], ROAD_UNIT = 22;
+  function loadRoadTextures() {
+    if (roadTex || loadRoadTextures.busy || typeof loadImage !== 'function' || typeof layerPixels !== 'function') return; loadRoadTextures.busy = true;
+    Promise.all(ROAD_LAYERS.map((n) => loadImage('textures/' + n + '.jpg'))).then((imgs) => {
+      const size = 512, cv = document.createElement('canvas'); cv.width = cv.height = size; const ctx = cv.getContext('2d', { willReadFrequently: true }), px = new Uint8Array(size * size * 4 * imgs.length);
+      imgs.forEach((im, l) => px.set(layerPixels(ctx, im, size, null), l * size * size * 4));
+      const prev = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + ROAD_UNIT); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, size, size, imgs.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.activeTexture(prev); roadTex = t; }).catch((err) => console.warn('[studios] road textures', err)).finally(() => { loadRoadTextures.busy = false; });
+  }
+  const PART = { road: 0, shoulder: 1, gutter: 2, curb: 3, boulevard: 4, sidewalk: 5 };
   function buildRoadMesh() {
     if (roadMesh.m) { gl.deleteVertexArray(roadMesh.m.vao); gl.deleteBuffer(roadMesh.m.vb); gl.deleteBuffer(roadMesh.m.ib); roadMesh.m = null; }
     if (S.viewSource) return; const v = [], idx = [], ve = S.ve, zr = S.min, SURF = { gravel: 0, paved: 1, chipseal: 2, dirt: 3 };
-    for (const op of liveOps()) { if (op.type !== 'road') continue; const res = RD.result(op); if (!res) continue; const T = RD.surfaceStrips(res, 1), R = T.rows, C = R[0].length, base = v.length / 10, sc = SURF[res.P.surface] ?? 0;
-      for (let r = 0; r < R.length; r++) for (let c = 0; c < C; c++) { const a = R[Math.max(0, r - 1)][c], b = R[Math.min(R.length - 1, r + 1)][c], l = R[r][Math.max(0, c - 1)], rr = R[r][Math.min(C - 1, c + 1)];
-        const t1 = [b.x - a.x, b.y - a.y, b.z - a.z], t2 = [rr.x - l.x, rr.y - l.y, rr.z - l.z]; let nx = t1[1] * t2[2] - t1[2] * t2[1], ny = t1[2] * t2[0] - t1[0] * t2[2], nz = t1[0] * t2[1] - t1[1] * t2[0]; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } const ln = Math.hypot(nx, ny, nz) || 1, e = R[r][c];
-        v.push(e.x, zr + (e.y + 0.03 - zr) * ve, e.z, nx / ln, ny / ln, nz / ln, e.o, e.s, T.halfWay, sc); }
-      for (let r = 0; r < R.length - 1; r++) for (let c = 0; c < C - 1; c++) { const k = base + r * C + c; idx.push(k, k + C, k + 1, k + 1, k + C, k + C + 1); } }
-    if (!idx.length) return; if (!roadProgram) roadProgram = makeProgram(roadV, roadF);
+    const all = liveOps().filter((op) => op.type === 'road').map((op) => RD.result(op)).filter(Boolean);
+    all.forEach((res, ri) => {
+      const P = res.P, A = res.A, sc = SURF[P.surface] ?? 0, W0 = P.surfaceWidth / 2, curb = RD.isCurb(P), lanes = P.lanes || (P.surfaceWidth >= 12 ? 4 : P.surfaceWidth < 4.5 ? 1 : 2), others = all.filter((q, k) => k !== ri);
+      const inOther = (x, z, pad, later) => { for (let k = 0; k < all.length; k++) { if (k === ri || (later && k < ri)) continue; if (RD.covers(all[k], x, z, pad)) return true; } return false; };
+      for (const strip of RD.surfaceStrips(res, 1)) {
+        const R = strip.rows, base = v.length / 12, part = PART[strip.zone] ?? 1, cols = R.map((r) => r.length), C = Math.max(...cols); if (cols.some((c) => c !== C)) continue;
+        for (let r = 0; r < R.length; r++) for (let c = 0; c < C; c++) { const a = R[Math.max(0, r - 1)][c], b = R[Math.min(R.length - 1, r + 1)][c], l = R[r][Math.max(0, c - 1)], rr = R[r][Math.min(C - 1, c + 1)];
+          const t1 = [b.x - a.x, b.y - a.y, b.z - a.z], t2 = [rr.x - l.x, rr.y - l.y, rr.z - l.z]; let nx = t1[1] * t2[2] - t1[2] * t2[1], ny = t1[2] * t2[0] - t1[0] * t2[2], nz = t1[0] * t2[1] - t1[1] * t2[0]; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } const ln = Math.hypot(nx, ny, nz) || 1, e = R[r][c];
+          // markings: no edge lines on a street with curbs, on a curb return, or across another road; no centre line on a return or across another road
+          let bits = 0; if (part === 0) { const f = RD.flareAt(A, P, e.s); if (curb || f > 0.05 || (others.length && inOther(e.x, e.z, 0.6, false))) bits |= 1; if (f > 0.05 || (P.flareStart && e.s < P.flareStart + 2) || (P.flareEnd && e.s > A.L - P.flareEnd - 2) || (others.length && inOther(e.x, e.z, 0.3, false))) bits |= 2; }
+          v.push(e.x, zr + (e.y + 0.03 - zr) * ve, e.z, nx / ln, ny / ln, nz / ln, e.o, e.s, W0, part * 4 + sc, bits, lanes); }
+        for (let r = 0; r < R.length - 1; r++) for (let c = 0; c < C - 1; c++) {
+          // not drawn: an edge part inside another road's travelled way (the mouth of a junction), or this road's way under a road laid later
+          if (others.length) { const q0 = R[r][c], q1 = R[r + 1][c + 1], mx = (q0.x + q1.x) / 2, mz = (q0.z + q1.z) / 2; if (part === 0 ? inOther(mx, mz, -0.05, true) : inOther(mx, mz, 0, false)) continue; }
+          const k = base + r * C + c; idx.push(k, k + C, k + 1, k + 1, k + C, k + C + 1); }
+      }
+    });
+    if (!idx.length) return; if (!roadProgram) roadProgram = makeProgram(roadV, roadF); loadRoadTextures();
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
-    for (const [nm, c, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aAttr', 4, 24]]) { const l = gl.getAttribLocation(roadProgram, nm); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 40, o); }
+    for (const [nm, c, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aAttr', 4, 24], ['aMark', 2, 40]]) { const l = gl.getAttribLocation(roadProgram, nm); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 48, o); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW); gl.bindVertexArray(null); roadMesh.m = { vao, vb, ib, count: idx.length };
   }
   { const prev = window.earthDraw; window.earthDraw = function (proj, view, time) { if (prev) prev.apply(this, arguments);
-      const m = roadMesh.m; if (!m || !roadProgram || S.bare || S.hillshade) return; commonUniforms(roadProgram, proj, view, time);
+      const m = roadMesh.m; if (!m || !roadProgram || S.bare || S.hillshade) return; commonUniforms(roadProgram, proj, view, time); gl.activeTexture(gl.TEXTURE0 + ROAD_UNIT); gl.bindTexture(gl.TEXTURE_2D_ARRAY, roadTex); gl.uniform1i(gl.getUniformLocation(roadProgram, 'uRoadTex'), ROAD_UNIT); gl.uniform1f(gl.getUniformLocation(roadProgram, 'uRoadTexOn'), roadTex ? 1 : 0); gl.activeTexture(gl.TEXTURE0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.useProgram(terrainProgram); }; }
   // trees and plants keep off the roadway (app.js placement asks this with its in-water test)
   let roadRes = []; window.onRoadAt = (x, z, pad) => roadRes.length > 0 && RD.onRoad(roadRes, x, z, pad || 0);
@@ -107,7 +160,7 @@ void main(){
       if (c.dirty) { destroyMesh(capMesh.m); const v = [], ix = []; for (let q = 1; q < c.pts.length; q++) for (const p of [c.pts[q - 1], c.pts[q]]) { ix.push(v.length / 8); v.push(p[0], heightAt(p[0], p[1]) + 0.4, p[1], 0, 1, 0, 0, 0); } capMesh.m = v.length ? makeStaticMesh(v, ix) : null; c.dirty = false; }
       if (!capMesh.m) return; gl.useProgram(terrainProgram); const loc = gl.getUniformLocation(terrainProgram, 'uLineCol'); gl.uniform1f(gl.getUniformLocation(terrainProgram, 'uAlpha'), 1); gl.uniform4f(loc, 1, 0.85, 0.45, 1); drawMesh(capMesh.m, 3, gl.LINES); gl.uniform4f(loc, 0, 0, 0, 0); }; }
   // station marker in 3D, through earthworks' line builder
-  { const prev = window.wcLines; window.wcLines = function (B) { if (prev) prev(B); if (!ST.road.open) return; const c = cur('road'); if (!c || !c.res) return; const A = c.res.A, i = cl(Math.round(ST.road.s / A.ds), 0, A.n - 1), h = c.P.surfaceWidth / 2 + c.P.shoulderWidth + 1.5;
+  { const prev = window.wcLines; window.wcLines = function (B) { if (prev) prev(B); if (!ST.road.open) return; const c = cur('road'); if (!c || !c.res) return; const A = c.res.A, i = cl(Math.round(ST.road.s / A.ds), 0, A.n - 1), h = c.P.surfaceWidth / 2 + Math.max(RD.hingeOut(c.P, 1), RD.hingeOut(c.P, -1)) + 1.5;
       B.line([[A.x[i] - A.nx[i] * h, A.z[i] - A.nz[i] * h], [A.x[i] + A.nx[i] * h, A.z[i] + A.nz[i] * h]], false, 0.6); B.pin([A.x[i], A.z[i]], 2.5); }; }
 
   /* ================================================================ the plan view: stationing, roadway, water */
@@ -120,9 +173,9 @@ void main(){
     for (const op of liveOps()) {
       if (op.type === 'road') { const r = RD.result(op); if (!r) continue; const P = RD.polygons(r), A = r.A, hot = ST.road.open && cur('road') && cur('road').op === op;
         path(P.roadway, true); c.fillStyle = '#b8ad9a55'; c.fill(); path(P.way, true); c.fillStyle = r.P.surface === 'paved' ? '#2b2d30cc' : '#8c7f6acc'; c.fill(); c.strokeStyle = hot ? '#ffd98a' : '#e6d9b8aa'; c.lineWidth = hot ? 1.6 : 1; c.stroke();
-        if (hot) { for (let s = 0; s <= A.L; s += 20) { const i = cl(Math.round(s / A.ds), 0, A.n - 1), h = r.P.surfaceWidth / 2 + r.P.shoulderWidth + 1.5, [a1, b1] = toScreen(A.x[i] + A.nx[i] * h, A.z[i] + A.nz[i] * h), [a2, b2] = toScreen(A.x[i] - A.nx[i] * h, A.z[i] - A.nz[i] * h);
+        if (hot) { for (let s = 0; s <= A.L; s += 20) { const i = cl(Math.round(s / A.ds), 0, A.n - 1), h = r.P.surfaceWidth / 2 + Math.max(RD.hingeOut(r.P, 1), RD.hingeOut(r.P, -1)) + 1.5, [a1, b1] = toScreen(A.x[i] + A.nx[i] * h, A.z[i] + A.nz[i] * h), [a2, b2] = toScreen(A.x[i] - A.nx[i] * h, A.z[i] - A.nz[i] * h);
             c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#ffffffaa'; c.lineWidth = 1; c.stroke(); if (s % 100 === 0 || (A.L < 300 && s % 40 === 0)) { const lb = RD.fmtSta(s); c.fillStyle = '#0b1513d0'; c.fillRect(a1 - 18, b1 - 7, 36, 14); c.fillStyle = '#ffe7b0'; c.fillText(lb, a1, b1 + 0.5); } }
-          const i = cl(Math.round(ST.road.s / A.ds), 0, A.n - 1), h = r.P.surfaceWidth / 2 + r.P.shoulderWidth + 3, [a1, b1] = toScreen(A.x[i] + A.nx[i] * h, A.z[i] + A.nz[i] * h), [a2, b2] = toScreen(A.x[i] - A.nx[i] * h, A.z[i] - A.nz[i] * h); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.stroke(); } }
+          const i = cl(Math.round(ST.road.s / A.ds), 0, A.n - 1), h = r.P.surfaceWidth / 2 + Math.max(RD.hingeOut(r.P, 1), RD.hingeOut(r.P, -1)) + 3, [a1, b1] = toScreen(A.x[i] + A.nx[i] * h, A.z[i] + A.nz[i] * h), [a2, b2] = toScreen(A.x[i] - A.nx[i] * h, A.z[i] - A.nz[i] * h); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.stroke(); } }
       if (op.type === 'waterbody' && ST.waterbody.open) { const r = WB.result(op); if (!r) continue; path(op.pts, true); c.strokeStyle = '#7fd0ff'; c.setLineDash([5, 3]); c.lineWidth = 1.3; c.stroke(); c.setLineDash([]);
         if (r.pour) { const [a, b] = toScreen(r.pour.x, r.pour.z); c.fillStyle = '#ff5ad0'; c.beginPath(); c.moveTo(a, b - 6); c.lineTo(a + 5, b + 4); c.lineTo(a - 5, b + 4); c.closePath(); c.fill(); c.fillStyle = '#0b1513d0'; c.fillRect(a + 6, b - 7, 64, 14); c.fillStyle = '#ffc6ef'; c.textAlign = 'left'; c.fillText('spills ' + fmt(r.spill, 2) + ' m', a + 9, b + 0.5); c.textAlign = 'center'; } } }
     c.restore();
@@ -167,7 +220,7 @@ void main(){
     const cands = RD.fromNetwork(roads, S.width, S.depth, { margin: 4, minLength: 20 });
     if (!cands.length) { showToast(roads.length ? 'The mapped roads here are all too short or run along the edge' : 'No mapped roads on this square'); return; }
     EW.bind(); for (const c of cands) { try { c.prism = RD.measurePrism(E.G, E.design, c.line); } catch (err) { c.prism = null; } } // what the elevation already shows of each road
-    ST.road.net = { cands, on: new Set(cands.map((c, i) => (c.cls === 'DW' ? -1 : i)).filter((i) => i >= 0)), tpl: 'class', keep: false, replace: true, fit: true };
+    ST.road.net = { cands, on: new Set(cands.map((c, i) => (c.cls === 'DW' ? -1 : i)).filter((i) => i >= 0)), tpl: 'class', keep: false, replace: true, fit: true, edge: 'shoulder' };
     ST.road.open = true; render();
   }
   function netHtml() {
@@ -181,6 +234,7 @@ void main(){
       h += '</details>';
     }
     h += row('Template', `<select data-netk="tpl"><option value="class"${N.tpl === 'class' ? ' selected' : ''}>By road class</option><option value="current"${N.tpl === 'current' ? ' selected' : ''}>The current settings (one for all)</option></select>`, 'By class: each road its class\'s typical width, surface, ditches and grades. Edit any road afterwards like a drawn one.');
+    if (N.tpl === 'class') h += row('Street edge', `<select data-netk="edge"><option value="shoulder"${N.edge !== 'curb' ? ' selected' : ''}>Shoulders, by class</option><option value="curb"${N.edge === 'curb' ? ' selected' : ''}>Curb, grass strip and sidewalks on paved streets</option></select>`, 'Curb and gutter, a grass strip and sidewalks in place of shoulders on paved local, collector and arterial streets (not highways, ramps, driveways or trails).');
     h += `<label class="ds-net-row"><input type="checkbox" data-netk="fit"${N.fit ? ' checked' : ''} /> Fit to the road the elevation already shows</label><p class="ew-note">${N.fit ? 'Each road is held within its measured prism: no wider than its top, ditches only where they show and no deeper, the grade line on the existing surface. Where no prism shows, the template stands.' : 'The templates are laid as they are, raised and graded to their own rules: wider than the road in the ground, they cut and fill beyond it.'}</p>`;
     h += `<label class="ds-net-row"><input type="checkbox" data-netk="keep"${N.keep ? ' checked' : ''} /> Keep the mapped line exactly (no smoothing)</label>`;
     if (old) h += `<label class="ds-net-row"><input type="checkbox" data-netk="replace"${N.replace ? ' checked' : ''} /> Replace the ${old} road${old === 1 ? '' : 's'} added from the map before</label>`;
@@ -190,15 +244,15 @@ void main(){
   function netAdd() {
     const N = ST.road.net; if (!N) return; const chosen = [...N.on].sort((a, b) => a - b).map((i) => N.cands[i]); if (!chosen.length) return;
     EW.cancel(); EW.bind(); const base = clone(E.P.road); delete base.id; base.controls = []; base.accept = []; if (base.profile === 'controls') base.profile = 'ground';
-    const list = N.tpl === 'current' ? chosen.map((c) => ({ ...c, params: { ...base, name: c.name || c.label } })) : chosen;
+    const list = N.tpl === 'current' ? chosen.map((c) => ({ ...c, params: { ...base, name: c.name || c.label } })) : chosen.map((c) => ({ ...c, params: RD.networkParams(c, null, N.edge) }));
     showToast(`Designing ${list.length} road${list.length === 1 ? '' : 's'}…`);
     setTimeout(() => {
-      const t0 = performance.now(), { ops, skipped, fitted } = RD.networkOps(E.G, list, { keepLine: N.keep, values: N.fit ? E.design : null });
+      const t0 = performance.now(), { ops, skipped, fitted, joins } = RD.networkOps(E.G, list, { keepLine: N.keep, values: N.fit ? E.design : null });
       const keepOps = N.replace ? E.ops.filter((o) => !(o.type === 'road' && o.params && o.params.source === 'NSRN')) : E.ops;
       if (!ops.length) { showToast('None of those roads could be designed: ' + (skipped[0] ? skipped[0].name + ' — ' + skipped[0].why : 'no line')); return; }
       EW.setOps(keepOps.concat(ops)); EW.persist(); ST.road.net = null; EW.select(E.ops.length - 1);
       const st = E.results.slice(keepOps.length).reduce((a, r) => { a.c += r && r.stats ? r.stats.cutM3 : 0; a.f += r && r.stats ? r.stats.fillM3 : 0; return a; }, { c: 0, f: 0 });
-      showToast(`${ops.length} road${ops.length === 1 ? '' : 's'} designed from the map · cut ${vol(st.c)} · fill ${vol(st.f)}${fitted.length ? ` · ${fitted.length} narrowed to the prism the ground shows` : ''}${skipped.length ? ` · ${skipped.length} skipped (${skipped[0].name}: ${skipped[0].why})` : ''} · ${Math.round(performance.now() - t0)} ms`);
+      showToast(`${ops.length} road${ops.length === 1 ? '' : 's'} designed from the map · cut ${vol(st.c)} · fill ${vol(st.f)}${joins && joins.length ? ` · ${joins.length} junction${joins.length === 1 ? '' : 's'} joined` : ''}${fitted.length ? ` · ${fitted.length} fitted to the prism the ground shows` : ''}${skipped.length ? ` · ${skipped.length} skipped (${skipped[0].name}: ${skipped[0].why})` : ''} · ${Math.round(performance.now() - t0)} ms`);
       render(); refreshDrawn();
     }, 30);
   }
@@ -224,9 +278,13 @@ void main(){
   }
   function roadHtml(c) {
     const P = c.P, s = ST.road, res = c.res; let h = row('Name', `<input type="text" data-k="name" data-light="1" value="${esc(P.name || '')}" aria-label="Road name" />`) + tabsHtml('road', [['template', 'Template'], ['profile', 'Profile'], ['quant', 'Quantities'], ['checks', 'Checks'], ['export', 'Export']]);
-    if (s.tab === 'template') h += `${row('Surface', sel('surface', P.surface, Object.entries(RD.SURFACES)))}${row('Surface width', numIn('surfaceWidth', P.surfaceWidth, M(1, 30, 0.1)))}${row('Shoulder width (each side)', numIn('shoulderWidth', P.shoulderWidth, M(0, 5, 0.1)))}
-      ${row('Crossfall', sel('crown', P.crown, [['crown', 'Crowned (falls both ways)'], ['left', 'One way, falling left'], ['right', 'One way, falling right']]))}${row('Crossfall slope', numIn('crossfallPct', P.crossfallPct, PCT(0, 12, 0.5)))}${row('Shoulder slope', numIn('shoulderSlopePct', P.shoulderSlopePct, PCT(0, 15, 0.5)))}
-      <h4>Beyond the shoulder <small>left and right of the direction of stationing</small></h4>${chk('ditch', P.ditch !== false, 'Ditches where the road is in cut')}${P.ditch !== false ? row('Ditch depth below the shoulder edge', numIn('ditchDepth', P.ditchDepth, M(0.1, 3, 0.05))) + row('Ditch foreslope (H : V)', numIn('ditchForeHV', P.ditchForeHV, HV)) + row('Ditch bottom width', numIn('ditchWidth', P.ditchWidth, M(0, 5, 0.1))) : ''}
+    const curbed = P.edge === 'curb';
+    if (s.tab === 'template') h += `${row('Surface', sel('surface', P.surface, Object.entries(RD.SURFACES)))}${row('Surface width', numIn('surfaceWidth', P.surfaceWidth, M(1, 30, 0.1)))}
+      ${row('Edge', sel('edge', P.edge || 'shoulder', [['shoulder', 'Shoulders (rural: then ditches or slopes)'], ['curb', 'Curb and gutter (urban: a grass strip, sidewalks)']]), 'In place of shoulders, a street: gutter pan, curb, a grass strip and a sidewalk on each side.')}
+      ${curbed ? row('Gutter pan width', numIn('gutterWidth', P.gutterWidth, M(0, 1.5, 0.05))) + row('Curb height', numIn('curbHeight', P.curbHeight, M(0, 0.4, 0.01))) + row('Curb top width', numIn('curbWidth', P.curbWidth, M(0.05, 0.6, 0.01))) + row('Grass strip width', numIn('boulevard', P.boulevard, M(0, 10, 0.1)), 'Between the curb and the sidewalk (a boulevard). 0 for a sidewalk at the curb.') + row('Sidewalk width', numIn('sidewalk', P.sidewalk, M(0, 6, 0.1))) + row('Sidewalks', sel('sidewalkSides', P.sidewalkSides || 'both', [['both', 'Both sides'], ['left', 'Left only'], ['right', 'Right only'], ['none', 'None']])) + row('Grass and sidewalk slope (toward the road)', numIn('walkSlopePct', P.walkSlopePct, PCT(0, 8, 0.5))) : row('Shoulder width (each side)', numIn('shoulderWidth', P.shoulderWidth, M(0, 5, 0.1)))}
+      ${row('Crossfall', sel('crown', P.crown, [['crown', 'Crowned (falls both ways)'], ['left', 'One way, falling left'], ['right', 'One way, falling right']]))}${row('Crossfall slope', numIn('crossfallPct', P.crossfallPct, PCT(0, 12, 0.5)))}${curbed ? '' : row('Shoulder slope', numIn('shoulderSlopePct', P.shoulderSlopePct, PCT(0, 15, 0.5)))}
+      ${(P.flareStart || P.flareEnd) ? row('Curb returns (junctions)', `<span class="ew-note">${[P.flareStart ? 'start ' + fmt(P.flareStart, 1) + ' m' : '', P.flareEnd ? 'end ' + fmt(P.flareEnd, 1) + ' m' : ''].filter(Boolean).join(' · ')}</span>`) + row('Return radius at the start', numIn('flareStart', P.flareStart || 0, M(0, 25, 0.5))) + row('Return radius at the end', numIn('flareEnd', P.flareEnd || 0, M(0, 25, 0.5))) : ''}
+      <h4>Beyond the ${curbed ? 'back of the sidewalk' : 'shoulder'} <small>left and right of the direction of stationing</small></h4>${curbed ? '<p class="ew-note">A street drains by its gutters: no ditches.</p>' : chk('ditch', P.ditch !== false, 'Ditches where the road is in cut') + (P.ditch !== false ? row('Ditch depth below the shoulder edge', numIn('ditchDepth', P.ditchDepth, M(0.1, 3, 0.05))) + row('Ditch foreslope (H : V)', numIn('ditchForeHV', P.ditchForeHV, HV)) + row('Ditch bottom width', numIn('ditchWidth', P.ditchWidth, M(0, 5, 0.1))) : '')}
       ${row('Cut backslope (H : V)', numIn('cutHV', P.cutHV, HV))}${row('Fill slope (H : V)', numIn('fillHV', P.fillHV, HV))}${row('Tie-in limit', numIn('tieLimit', P.tieLimit, M(2, 200, 1)))}${row('Blend at daylight', numIn('blend', P.blend, M(0, 5, 0.1)))}
       <h4>Structure <small>for quantities only</small></h4>${row('Surfacing thickness', numIn('surfaceThk', P.surfaceThk, M(0, 1, 0.01)))}${row('Granular base thickness', numIn('baseThk', P.baseThk, M(0, 2, 0.01)))}
       <canvas class="ds-xs wc-xs" aria-label="The cross-section at the station"></canvas>`;
@@ -283,7 +341,7 @@ void main(){
     if (ST.road.net && (el.dataset.net != null || el.dataset.netcls || el.dataset.netk)) { const N = ST.road.net;
       if (el.dataset.net != null) { if (el.checked) N.on.add(+el.dataset.net); else N.on.delete(+el.dataset.net); }
       else if (el.dataset.netcls) N.cands.forEach((c, i) => { if (c.cls === el.dataset.netcls) { if (el.checked) N.on.add(i); else N.on.delete(i); } });
-      else if (el.dataset.netk === 'tpl') N.tpl = el.value; else N[el.dataset.netk] = el.checked;
+      else if (el.dataset.netk === 'tpl' || el.dataset.netk === 'edge') N[el.dataset.netk] = el.value; else N[el.dataset.netk] = el.checked;
       render(); return; }
     if (el.classList.contains('ds-preset')) { const p = ENG[t].PRESETS.find((q) => q.id === el.value); if (!p) return; setTerrain(t, clone(p.params), true); showToast(`${p.label}: ${p.context}. A starting point, not a standard.`); return; }
     if (el.classList.contains('ds-file')) { const f = el.files[0]; el.value = ''; if (!f) return; try { const o = JSON.parse(await f.text()), feats = o.type === 'FeatureCollection' ? o.features : [o.type === 'Feature' ? o : { geometry: o }], g = feats.map((x) => x && x.geometry).find((x) => x && /LineString/.test(x.type)); if (!g) throw new Error('no LineString');
@@ -350,12 +408,12 @@ void main(){
     const ve = ((H - T - B) / (hi - lo)) / ((W - L0 - R0) / A.L); g.textAlign = 'left'; g.fillStyle = '#e6efe9'; g.fillText(`Profile along the centreline · vertical ×${ve >= 10 ? ve.toFixed(0) : ve.toFixed(1)}`, L0, 11); legend(g, W, [['#b9c4bf', 'ground', true], ['#ffd98a', 'grade line'], ['#d9643c', 'cut'], ['#3f7fc4', 'fill']]);
   }
   function drawRoadSection(cv, c, h) {
-    const res = c.res, A = res.A, P = c.P, s = ST.road.s, half = P.surfaceWidth / 2 + P.shoulderWidth + (P.ditch !== false ? P.ditchDepth * P.ditchForeHV + P.ditchWidth : 0) + 8, rows = RD.sectionAt(res, s, half, Math.max(0.1, half / 120)), { g, W, H } = setupCanvas(cv, h), L0 = 42, R0 = 8, T = 16, B = 18;
+    const res = c.res, A = res.A, P = c.P, s = ST.road.s, half = P.surfaceWidth / 2 + Math.max(RD.hingeOut(P, 1), RD.hingeOut(P, -1)) + (P.edge !== 'curb' && P.ditch !== false ? P.ditchDepth * P.ditchForeHV + P.ditchWidth : 0) + 8, rows = RD.sectionAt(res, s, half, Math.max(0.1, half / 120)), { g, W, H } = setupCanvas(cv, h), L0 = 42, R0 = 8, T = 16, B = 18;
     for (const r of rows) { r.src = SC.sample(E.G, E.source, r.x, r.z); r.des = SC.sample(E.G, E.display, r.x, r.z); }
     let lo = Infinity, hi = -Infinity; for (const r of rows) { lo = Math.min(lo, r.src, r.des); hi = Math.max(hi, r.src, r.des); } const pad = Math.max(0.2, (hi - lo) * 0.12); lo -= pad; hi += pad;
     const X = (o) => L0 + (half - o) / (2 * half) * (W - L0 - R0), Y = (z) => T + (hi - z) / (hi - lo) * (H - T - B);
     for (let q = 0; q < rows.length - 1; q++) { const a = rows[q], b = rows[q + 1], dd = (a.des + b.des) / 2 - (a.src + b.src) / 2; if (Math.abs(dd) < 0.01) continue; g.fillStyle = dd < 0 ? '#d9643c66' : '#3f7fc466'; g.fillRect(X(b.o), Y(Math.max(a.src, a.des)), X(a.o) - X(b.o) + 0.5, Math.abs(Y(a.des) - Y(a.src))); }
-    const ZC = { road: '#ffd98a', shoulder: '#c9b48a', ditch: '#7fd0ff', cut: '#d8f58a', fill: '#d8f58a' }; for (let q = 0; q < rows.length - 1; q++) { const a = rows[q], b = rows[q + 1]; g.strokeStyle = ZC[a.zone] || '#d8f58a'; g.lineWidth = a.zone === 'road' ? 3 : 2; g.beginPath(); g.moveTo(X(a.o), Y(a.des)); g.lineTo(X(b.o), Y(b.des)); g.stroke(); }
+    const ZC = { road: '#ffd98a', shoulder: '#c9b48a', gutter: '#e6e2d8', curb: '#ffffff', boulevard: '#8fd27a', sidewalk: '#d8d4cc', ditch: '#7fd0ff', cut: '#d8f58a', fill: '#d8f58a' }; for (let q = 0; q < rows.length - 1; q++) { const a = rows[q], b = rows[q + 1]; g.strokeStyle = ZC[a.zone] || '#d8f58a'; g.lineWidth = a.zone === 'road' ? 3 : 2; g.beginPath(); g.moveTo(X(a.o), Y(a.des)); g.lineTo(X(b.o), Y(b.des)); g.stroke(); }
     g.beginPath(); rows.forEach((r, q) => (q ? g.lineTo(X(r.o), Y(r.src)) : g.moveTo(X(r.o), Y(r.src)))); g.strokeStyle = '#b9c4bf'; g.lineWidth = 1.1; g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#93a8a0'; g.textAlign = 'right'; g.textBaseline = 'middle'; for (const z of [lo + pad, (lo + hi) / 2, hi - pad]) g.fillText(z.toFixed(2), L0 - 4, Y(z)); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const o of [half, half / 2, 0, -half / 2, -half]) g.fillText((o > 0 ? '+' : '') + o.toFixed(1), X(o), H - 5);
     const ve = ((H - T - B) / (hi - lo)) / ((W - L0 - R0) / (2 * half)); g.textAlign = 'left'; g.fillStyle = '#e6efe9'; g.fillText(`At ${RD.fmtSta(s)}, looking up-station: LEFT ← → RIGHT · vertical ×${ve >= 10 ? ve.toFixed(0) : ve.toFixed(1)}`, L0, 11); legend(g, W, [['#b9c4bf', 'source', true], ['#ffd98a', 'travelled way'], ['#c9b48a', 'shoulder'], ['#7fd0ff', 'ditch']]);
@@ -407,12 +465,12 @@ void main(){
   const toGeo = (p) => (S.georef ? EW.lonLat(p) : [+p[0].toFixed(3), +(-p[1]).toFixed(3)]);
   const csv = (rows) => rows.map((r) => r.map((v) => (v == null || (typeof v === 'number' && !Number.isFinite(v)) ? '' : typeof v === 'number' ? +v.toFixed(4) : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\n') + '\n';
   function exportRoadGeo(c) { if (!c || !c.res) return; const r = c.res, A = r.A, P = c.P, poly = RD.polygons(r), base = { road: P.name, surface: P.surface, vdatum: EW.datum() }, f = [];
-    f.push({ type: 'Feature', properties: { ...base, layer: 'centreline', length_m: +A.L.toFixed(2), surface_width_m: P.surfaceWidth, shoulder_m: P.shoulderWidth, crossfall_pct: P.crossfallPct, cut_hv: P.cutHV, fill_hv: P.fillHV, ditch_depth_m: P.ditch !== false ? P.ditchDepth : null, profile: A.mode, max_grade_pct: +(r.maxGrade * 100).toFixed(2), design_speed_kmh: P.designSpeed, direction: 'stationing runs in vertex order' }, geometry: { type: 'LineString', coordinates: A.line.filter((p, i) => i % 2 === 0 || i === A.n - 1).map(toGeo) } });
+    f.push({ type: 'Feature', properties: { ...base, layer: 'centreline', length_m: +A.L.toFixed(2), surface_width_m: P.surfaceWidth, shoulder_m: P.edge === 'curb' ? null : P.shoulderWidth, edge: P.edge || 'shoulder', curb_height_m: P.edge === 'curb' ? P.curbHeight : null, grass_strip_m: P.edge === 'curb' ? P.boulevard : null, sidewalk_m: P.edge === 'curb' ? P.sidewalk : null, sidewalks: P.edge === 'curb' ? P.sidewalkSides : null, crossfall_pct: P.crossfallPct, cut_hv: P.cutHV, fill_hv: P.fillHV, ditch_depth_m: P.ditch !== false ? P.ditchDepth : null, profile: A.mode, max_grade_pct: +(r.maxGrade * 100).toFixed(2), design_speed_kmh: P.designSpeed, direction: 'stationing runs in vertex order' }, geometry: { type: 'LineString', coordinates: A.line.filter((p, i) => i % 2 === 0 || i === A.n - 1).map(toGeo) } });
     f.push({ type: 'Feature', properties: { ...base, layer: 'travelled way' }, geometry: { type: 'Polygon', coordinates: [poly.way.map(toGeo)] } }, { type: 'Feature', properties: { ...base, layer: 'roadway to the shoulder edge' }, geometry: { type: 'Polygon', coordinates: [poly.roadway.map(toGeo)] } });
     for (let s = 0; s <= A.L + 1e-6; s += 20) { const i = cl(Math.round(s / A.ds), 0, A.n - 1); f.push({ type: 'Feature', properties: { ...base, layer: 'station', station: RD.fmtSta(s), station_m: +s.toFixed(1), grade_elev_m: +A.zc[i].toFixed(3), ground_m: +A.gnd[i].toFixed(3) }, geometry: { type: 'Point', coordinates: toGeo([A.x[i], A.z[i]]) } }); }
     download(fname('road', 'alignment', 'geojson'), JSON.stringify({ type: 'FeatureCollection', features: f }), 'application/geo+json'); }
   function exportRoadProfile(c) { if (!c || !c.res) return; const rows = RD.profileRows(c.res, E.G, E.source, 2); download(fname('road', 'profile', 'csv'), csv([['station', 'station_m', 'x_m', 'y_north_m', ...(S.georef ? ['lon', 'lat'] : []), 'source_ground_m', 'existing_m', 'grade_line_m', 'grade_pct', 'cut_fill_m'], ...rows.map((r) => [r.sta, r.s, r.x, -r.z, ...(S.georef ? EW.lonLat([r.x, r.z]) : []), r.source, r.ground, r.design, r.gradePct, r.cutFill])]), 'text/csv'); }
-  function exportRoadSections(c) { if (!c || !c.res) return; const A = c.res.A, P = c.P, half = P.surfaceWidth / 2 + P.shoulderWidth + 12, out = [['station', 'station_m', 'offset_m_left_positive', 'x_m', 'y_north_m', ...(S.georef ? ['lon', 'lat'] : []), 'source_m', 'design_m', 'zone']];
+  function exportRoadSections(c) { if (!c || !c.res) return; const A = c.res.A, P = c.P, half = P.surfaceWidth / 2 + Math.max(RD.hingeOut(P, 1), RD.hingeOut(P, -1)) + 12, out = [['station', 'station_m', 'offset_m_left_positive', 'x_m', 'y_north_m', ...(S.georef ? ['lon', 'lat'] : []), 'source_m', 'design_m', 'zone']];
     for (let s = 0; s <= A.L + 1e-6; s += 20) for (const r of RD.sectionAt(c.res, s, half, 0.5)) out.push([RD.fmtSta(s), s, r.o, r.x, -r.z, ...(S.georef ? EW.lonLat([r.x, r.z]) : []), SC.sample(E.G, E.source, r.x, r.z), SC.sample(E.G, E.display, r.x, r.z), r.zone]);
     download(fname('road', 'cross-sections', 'csv'), csv(out), 'text/csv'); }
   function exportHaul(c) { if (!c || !c.res) return; const q = c.res.q; download(fname('road', 'quantities', 'csv'), csv([['from', 'to', 'cut_m3', 'fill_m3', 'mass_haul_ordinate_m3'], ...q.haul.map((b) => [RD.fmtSta(b.s0), RD.fmtSta(b.s1), b.cutM3, b.fillM3, b.ordinateM3]), [], ['surfacing_m3', q.surfacingM3], ['shoulder_surfacing_m3', q.shoulderM3], ['base_m3', q.baseM3], ['note', q.note]]), 'text/csv'); }

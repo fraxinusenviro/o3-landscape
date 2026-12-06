@@ -374,7 +374,7 @@
     const p = op.params, pts = op.pts, mode = p.mode || 'smooth', strength = num(p.strength) ? clamp(p.strength, 0, 1) : 1, cell = Math.max(G.cx, G.cz), feather = Math.max(0, num(p.feather) ? p.feather : 2), rad = mode === 'smooth' ? p.radius : 0;
     const b = bounds(pts), box = boxOf(G, b[0], b[1], b[2], b[3], rad * 2 + 2 * cell); if (!box) return { box: null, warnings: [] };
     const [i0, j0, i1, j1] = box, bw = i1 - i0 + 1, bh = j1 - j0 + 1, out = copyBox(G, cur, box), rn = {}, wgt = new Float32Array(out.length), prot = ctx && ctx.protect, warnings = []; let held = 0;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { nearRing(pts, xOf(G, i), zOf(G, j), rn); if (!rn.inside) continue; const o = (j - j0) * bw + i - i0; if (prot && prot[j * G.w + i]) { held++; continue; } wgt[o] = strength * (feather > 0 ? sstep(rn.d / feather) : 1); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { nearRing(pts, xOf(G, i), zOf(G, j), rn); if (!rn.inside) continue; const o = (j - j0) * bw + i - i0; if (prot && prot[j * G.w + i] === 1) { held++; continue; } wgt[o] = strength * (feather > 0 ? sstep(rn.d / feather) : 1); }
     if (mode === 'restore') { const src = ctx && ctx.source; if (!src) return { box: null, warnings: [{ code: 'no-source', text: 'The source surface is not available to restore from.' }] }; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j - j0) * bw + i - i0; if (wgt[o]) out[o] = lerp(out[o], src[j * G.w + i], wgt[o]); } }
     else if (mode === 'blend') {
       // Interpolate the area from what bounds it: the ground outside and any protected breakline inside are held, and the
@@ -399,7 +399,7 @@
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const f = dabFalloff(Math.hypot(xOf(G, i) - x, zOf(G, j) - z), r, hard); if (!f) continue; const q = j * G.w + i;
       if (mode === 'raise') v[q] += amt * f; else if (mode === 'lower') v[q] -= amt * f; else if (mode === 'flatten') v[q] += (p.target - v[q]) * Math.min(1, k * f);
-      else { if (protect && protect[q]) continue; let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a - si0, jj = j + b - sj0; if (ii < 0 || jj < 0 || ii >= sw || jj >= sh) continue; s += snap[jj * sw + ii]; c++; } v[q] += (s / c - v[q]) * k * f; }
+      else { if (protect && protect[q] === 1) continue; let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a - si0, jj = j + b - sj0; if (ii < 0 || jj < 0 || ii >= sw || jj >= sh) continue; s += snap[jj * sw + ii]; c++; } v[q] += (s / c - v[q]) * k * f; }
     }
     return box;
   }
@@ -407,7 +407,7 @@
     const p = op.params, r = p.radius, b = bounds(op.pts), cell = Math.max(G.cx, G.cz), box = boxOf(G, b[0], b[1], b[2], b[3], r + 2 * cell); if (!box) return { box: null, warnings: [] };
     // Dabs run on a full-size scratch only inside the stroke's box: copy the box out, run, copy the result back out.
     const [i0, j0, i1, j1] = box, bw = i1 - i0 + 1, bh = j1 - j0 + 1, L = makeGrid(copyBox(G, cur, box), bw, bh, (bw - 1) * G.cx, (bh - 1) * G.cz), ox = xOf(G, i0) + L.width / 2, oz = zOf(G, j0) + L.depth / 2;
-    let lp = null; if (ctx && ctx.protect) { lp = new Uint8Array(bw * bh); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) lp[j * bw + i] = ctx.protect[(j + j0) * G.w + i + i0]; }
+    let lp = null; if (ctx && ctx.protect) { lp = new Uint8Array(bw * bh); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) lp[j * bw + i] = ctx.protect[(j + j0) * G.w + i + i0] === 1 ? 1 : 0; }
     for (const q of op.pts) applyDab(L, L.v, q[0] - ox, q[1] - oz, p, lp);
     let out = L.v;
     if ((p.mode === 'raise' || p.mode === 'lower') && p.smooth > 0) { // optional: soften what the stroke changed
@@ -427,7 +427,7 @@
   function register(type, def) { EXT[type] = def; KIND[type] = def.kind || 'line'; LABEL[type] = def.label || type; EVAL[type] = def.evaluate; }
   /**
    * What an operation would do to the surface `cur` (never written). Returns { box, out (the new heights of the box),
-   * warnings, errors, stats, meta, protect }. `ctx`: { source (the source heights), protect (Uint8Array of held cells),
+   * warnings, errors, stats, meta, protect }. `ctx`: { source (the source heights), protect (Uint8Array: 1 a held cell, kept by every operation; 2 a road's carriageway (an evaluation's `ways`), which only a later road reads, to keep its curbs, sidewalks, ditches and slopes off it),
    * nodata(x, z) → true where the source is filled rather than measured }.
    */
   function evaluate(G, cur, op, ctx) {
@@ -455,7 +455,7 @@
    */
   function replay(G, source, ops, ctx) {
     const values = Float32Array.from(source), protect = new Uint8Array(source.length), results = [], c = { ...(ctx || {}), source, protect };
-    for (const op of ops) { const r = evaluate(G, values, op, c); if (r.box) { writeBox(G, values, r.box, r.out); if (r.protect) for (const k of r.protect) protect[k] = 1; } results.push({ box: r.box, warnings: r.warnings, errors: r.errors, stats: r.stats, meta: r.meta }); }
+    for (const op of ops) { const r = evaluate(G, values, op, c); if (r.box) { writeBox(G, values, r.box, r.out); if (r.protect) for (const k of r.protect) protect[k] = 1; if (r.ways) for (const k of r.ways) if (!protect[k]) protect[k] = 2; } results.push({ box: r.box, warnings: r.warnings, errors: r.errors, stats: r.stats, meta: r.meta }); }
     return { values, protect, results };
   }
 

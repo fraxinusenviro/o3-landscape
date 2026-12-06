@@ -268,7 +268,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     const pv = E.pv; if (!pv || pv.res.errors.length) return; if (!pv.full && !pv.res.box) { showToast('Nothing would change'); return; }
     pushUndo();
     if (pv.full) { E.ops = pv.list; E.rev++; E.design = pv.replay.values; E.protect = pv.replay.protect; E.results = pv.replay.results; E.display.set(E.design); E.selected = E.editing; E.editing = -1; E.pv = null; E.tool = 'select'; resetDraft(); paintAll(); }
-    else { const r = pv.res; SC.writeBox(E.G, E.design, r.box, r.out); if (r.protect) for (const k of r.protect) E.protect[k] = 1; E.ops = E.ops.concat([pv.op]); E.rev++; E.results.push({ box: r.box, warnings: r.warnings, errors: [], stats: r.stats, meta: r.meta }); E.pv = null; resetDraft();
+    else { const r = pv.res; SC.writeBox(E.G, E.design, r.box, r.out); if (r.protect) for (const k of r.protect) E.protect[k] = 1; if (r.ways) for (const k of r.ways) if (!E.protect[k]) E.protect[k] = 2; // a road's carriageway: later roads keep their curbs, sidewalks and slopes off it E.ops = E.ops.concat([pv.op]); E.rev++; E.results.push({ box: r.box, warnings: r.warnings, errors: [], stats: r.stats, meta: r.meta }); E.pv = null; resetDraft();
       // keep the same tool in hand for the next one, with fresh elevations
       for (const k of ['value', 'elevation', 'bottomElev', 'overflowElev', 'zStart', 'zEnd', 'crestElev']) if (k in E.P[pv.op.type] && DEFAULTS[pv.op.type][k] == null) E.P[pv.op.type][k] = null;
       // the next watercourse keeps the section settings, not this one's identity, features or profile points

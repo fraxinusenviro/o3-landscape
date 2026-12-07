@@ -675,6 +675,10 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 
 **Walk** (`1`)
 - Click inside the landscape to capture your mouse (ESC to release); drag to look on touch screens.
+- **Touch stick.** On a touch screen, walking, flying and driving move with the games' stick (`games/stick.js`) in place
+  of the four-button pad: put a thumb down anywhere in the lower left of the view and slide; the further, the faster, and
+  on foot the rim runs. A drag anywhere else still looks around. Orbit keeps the four buttons, so one finger still turns
+  the view there, and the stick steps aside while the biome brush is out.
 - `W A S D` move, `Q E` turn, `SHIFT` sprint, `SPACE` jump.
 - Pace presets: Stroll (1.4 m/s), Hike (2.5), Jog (4), Run (9), or the speed slider.
 - **Walking figure** (`V`): a third-person view that follows a jointed figure in field gear (hi-vis vest with reflective bands, pack with straps and a bottle, cap, boots). Its feet are placed on the ground where they fall and roll through each step (heel strike, flat, toe-off); the pelvis turns with the stride and the shoulders against it; it leans into its speed and into the slope, breathes when standing, turns its head toward where you look, and casts a soft shadow.
@@ -766,7 +770,7 @@ The landscape editor makes the levels; each game runs as a web app of its own.
   a dark, see-through card, small type, muted titles and outlined buttons.
 - **Touch movement** in every game is one stick (`games/stick.js`): put a thumb down anywhere in the lower left of
   the view and slide; the further, the faster, and on foot the rim runs. It replaces the four-button pad while a game
-  is played. A drag anywhere else still looks around.
+  is played (the editor uses the same stick in walk, fly and drive). A drag anywhere else still looks around.
 - **Levels** are made here, in the editor: **Navigate ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
   the terrain, layers, design, sky, vegetation and the game's settings; it plays with no service calls. Publish it by
   adding the file to `games/<game>/levels/` and its line to that folder's `index.json`. `games/README.md` has the details.

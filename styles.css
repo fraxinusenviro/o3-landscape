@@ -396,6 +396,7 @@ body[data-layout=mobile] .view-quick{top:auto;bottom:10px;right:8px}
    the four-button pad while a game is played. */
 .gstick{position:absolute;left:0;bottom:var(--stick-lift,0px);width:52%;height:44%;max-height:380px;z-index:43;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gstick[hidden]{display:none}
+.gstick.gstick-editor{width:44%;height:36%;max-height:300px;bottom:48px;z-index:6}
 .gstick-base{position:absolute;left:92px;top:calc(100% - 100px);width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.10),rgba(255,255,255,.04) 62%,rgba(255,255,255,.16) 64%,rgba(255,255,255,.05) 70%);border:2px solid rgba(255,255,255,.34);box-shadow:0 2px 14px rgba(0,0,0,.35);opacity:.6;transition:opacity .15s ease,border-color .15s ease;pointer-events:none}
 .gstick-base.held{opacity:1}.gstick-base.run{border-color:#ffd35a;box-shadow:0 0 0 3px rgba(255,211,90,.35),0 2px 14px rgba(0,0,0,.35)}
 .gstick-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(220,230,226,.75));box-shadow:0 3px 10px rgba(0,0,0,.45)}

@@ -6,6 +6,10 @@
  * steers its own way (Acorn Alley). It replaces the four-button pad while a game is played; a drag anywhere else on the
  * view still looks around. Shown only on a touch screen.
  *
+ * The editor uses it too: on a touch screen, in walk, fly or drive, wherever the four-button pad would be shown, the stick
+ * takes its place (a smaller zone, so the rest of the view still looks around). A game that is playing owns it; a paint
+ * brush that is armed takes the view back.
+ *
  *   OzoneStick.show(true, { onMove(x, y, mag), run: true })   x right, y down, each −1..1; mag 0..1
  *   OzoneStick.show(false)
  */
@@ -32,10 +36,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof S
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { if (e.pointerId === pid) rest(); });
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  function show(on, opts) {
-    on = !!on && touchy(); if (on) build(); if (!zone) return; rest(); if (!(opts && opts.keep)) st.opts = opts || null; st.onMove = (opts && opts.onMove) || null; st.run = !opts || opts.run !== false; st.on = on; zone.hidden = !on;
+  function set(on, opts, editor) {
+    if (on) build(); if (!zone) return; rest(); if (!(opts && opts.keep)) st.opts = opts || null; st.onMove = (opts && opts.onMove) || null; st.run = !opts || opts.run !== false; st.on = on; st.editor = !!(on && editor); zone.hidden = !on;
+    zone.classList.toggle('gstick-editor', st.editor);
     if (on) document.body.dataset.stick = '1'; else delete document.body.dataset.stick;
   }
+  function show(on, opts) { set(!!on && touchy(), opts, false); }
+  // The editor's stick: decided again on every mode change, resize and a slow tick; never while a game is played.
+  const EDITOR_MODES = ['walk', 'fly', 'drive'];
+  function editorWants() {
+    if (!touchy() || document.body.dataset.play) return false;
+    if (!EDITOR_MODES.includes(S.mode)) return false;
+    if (typeof PAINT !== 'undefined' && PAINT.active) return false;
+    const pad = document.getElementById('mobilePad'); return !!pad && getComputedStyle(pad).display !== 'none';
+  }
+  function syncEditor() {
+    if (document.body.dataset.play) { if (st.editor) set(false, null, false); return; }   // a game shows and hides it itself
+    const want = editorWants(); if (want === (st.on && st.editor)) return;
+    if (want) set(true, null, true); else if (st.editor) set(false, null, false);
+  }
   window.addEventListener('blur', () => { if (pid != null) rest(); });
-  window.OzoneStick = { state: st, show, touchy };
+  window.addEventListener('resize', syncEditor); setInterval(syncEditor, 600);
+  window.OzoneStick = { state: st, show, touchy, sync: syncEditor };
 })();

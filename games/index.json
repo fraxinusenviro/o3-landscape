@@ -30,17 +30,19 @@
       "logo": "games/acornalley/logo.webp"
     },
     {
-      "id": "zombieridge",
-      "name": "Zombie Ridge",
-      "dir": "games/zombieridge/",
-      "page": "zombieridge/",
-      "levels": "games/zombieridge/levels/index.json",
-      "blurb": "First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.",
+      "id": "deadfall",
+      "name": "Deadfall",
+      "dir": "games/deadfall/",
+      "page": "deadfall/",
+      "levels": "games/deadfall/levels/index.json",
+      "blurb": "First person, at dusk, under a red moon: the dead come over the ground in waves. Put them down before they reach you.",
       "tags": [
         "Shooter",
         "First person",
         "Waves"
-      ]
+      ],
+      "logo": "games/deadfall/logo.webp",
+      "sky": "games/deadfall/sky.js"
     }
   ]
 }

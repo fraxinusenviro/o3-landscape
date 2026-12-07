@@ -2,7 +2,7 @@
  *
  * DESIGN    The explorer as it was: open a project or start a new one on the map (maploader.js).
  * PLAY      Pick a game and it is played on a 1 km square of Nova Scotia chosen at random, with a procedural forest grown
- *           on it. The games are Botany Blast (games/botanyblast/) Acorn Alley (games/acornalley/) and Zombie Ridge (games/zombieridge/).
+ *           on it. The games are Botany Blast (games/botanyblast/), Acorn Alley (games/acornalley/) and Deadfall (games/deadfall/).
  *
  * WHERE     A point is drawn inside coarse outlines of the province's land (below), kept a little back from the coast.
  *           The outlines are rough on purpose: before the full load, a small read of the elevation data checks that the
@@ -34,7 +34,7 @@
   // A game's files and levels live in games/<id>/ (games/README.md).
   const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', logo: 'games/botanyblast/logo.webp', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
     { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 },
-    { id: 'zombieridge', dir: 'games/zombieridge/', name: 'Zombie Ridge', blurb: 'First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.', size: 1000 }];
+    { id: 'deadfall', dir: 'games/deadfall/', logo: 'games/deadfall/logo.webp', name: 'Deadfall', blurb: 'First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.', size: 1000 }];
   return { NS_LAND, randomPoint, inside, worth, GAMES };
 });
 
@@ -61,7 +61,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (msg && typeof showToast === 'function') showToast(msg);
     if (game.id === 'botanyblast' && window.BotanyGame) BotanyGame.open(level || null);
     if (game.id === 'acornalley' && window.AcornAlley) AcornAlley.open(level || null);
-    if (game.id === 'zombieridge' && window.ZombieRidge) ZombieRidge.open(level || null);
+    if (game.id === 'deadfall' && window.ZombieRidge) ZombieRidge.open(level || null);
   }
   /** The top bar while a game is played: the level and where it is (the terrain's own label names its data source). */
   function where(name, place) { const n = $l('locationName'), s = $l('locationSub'); if (n) n.textContent = String(name).toUpperCase(); if (s) s.textContent = String(place).toUpperCase(); }

@@ -1,7 +1,7 @@
 /* OZONE games — pause, and the way out (games/README.md).
  *
  * Every game, while it is being played, gets a pause button in the top bar beside Levels; P pauses too, and so does Esc
- * (in Zombie Ridge, Esc first lets the pointer go, and that pauses). Paused, the game's clock stops, the dead, raccoons and
+ * (in Deadfall, Esc first lets the pointer go, and that pauses). Paused, the game's clock stops, the dead, raccoons and
  * plants wait, the view does not move, and a small panel offers Resume · Restart · Levels (this game's) · All games (the
  * game browser, games/). A game takes part by calling, when a round starts,
  *

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const R = require('../games/zombieridge/rig.js');
-const b = fs.readFileSync(path.join(__dirname, '../games/zombieridge/zombie.glb')), rig = R.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+const R = require('../games/deadfall/rig.js');
+const b = fs.readFileSync(path.join(__dirname, '../games/deadfall/zombie.glb')), rig = R.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 test('the shipped zombie reads as one skinned mesh: joints, weights, materials, clips', () => {
   assert.strictEqual(rig.joints.length, 23); assert.strictEqual(rig.count, 4846); assert.strictEqual(rig.indices.length, 8222 * 3);
   assert.ok(rig.height > 1.7 && rig.height < 1.9, 'height ' + rig.height); assert.strictEqual(rig.joints[0].parent, -1);

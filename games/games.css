@@ -19,7 +19,7 @@ html .aa-big,html .zr-big{font:700 30px/1.1 system-ui,sans-serif;color:#e9f2ed;m
 html .aa-stats,html .zr-stats{gap:12px;font-size:12px;opacity:.85}html .aa-stats b,html .zr-stats b{color:#e9f2ed}
 html .aa-crew,html .zr-crew{font-size:12px;opacity:.85;margin:8px 0}html .aa-crew b,html .zr-crew b{color:#dfe8e4}html .aa-crew span::before{opacity:.8}
 html .aa-note,html .bb-start .bb-note,html .bb-end .bb-note{font-size:11px;opacity:.5}
-html .aa-logo{width:min(220px,64%);margin:-2px auto 2px}html .bb-logo{width:min(150px,44%);margin:-2px auto 2px}
+html .zr-logo{display:block;width:min(260px,72%);height:auto;margin:-2px auto 2px}html .aa-logo{width:min(220px,64%);margin:-2px auto 2px}html .bb-logo{width:min(150px,44%);margin:-2px auto 2px}
 html .aa-x,html .zr-x,html .bb-start .bb-x{font-size:18px;opacity:.55;top:6px;right:8px}
 html .aa-btns,html .zr-btns{margin-top:10px;gap:6px}
 /* banners: a caption, not a shout */

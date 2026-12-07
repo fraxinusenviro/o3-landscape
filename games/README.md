@@ -23,12 +23,12 @@ games/
   acornalley/
     index.html, manifest.webmanifest, acorn.js, acorn.css, logo.webp
     levels/index.json        Level 1 is ../../botanyblast/levels/level-1.o3level, shared rather than copied
-  zombieridge/
+  deadfall/
     rifle.webp               the rifle and hands in the first-person view (transparent background)
     zombie.glb, rig.js       the rigged, animated figure and the reader that poses it (a skinned glTF; see SOURCES.md)
     SOURCES.md               where the model and the rifle picture came from
-    index.html, manifest.webmanifest, zombie.js, zombie.css   (no logo yet: `logo: false` in the page generator, so the
-    levels/index.json                                          splash shows its name; add logo.webp and drop the flag)
+    index.html, manifest.webmanifest, zombie.js, zombie.css, logo.webp, levels/index.json
+    sky.js                   the animated sky behind its logo (splash and game card; standalone WebGL; `sky: true` in the page generator)
 ```
 
 ## A game's own page

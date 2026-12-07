@@ -1,4 +1,4 @@
-/* Zombie Ridge (games/zombieridge/zombie.js): crosshair, read-out, touch buttons, the start and end cards. */
+/* Deadfall (games/deadfall/zombie.js): crosshair, read-out, touch buttons, the start and end cards. */
 .zr-hud[hidden],.zr-card[hidden],.zr-cross[hidden],.zr-touch[hidden],.zr-banner[hidden],.zr-vig[hidden]{display:none}
 .zr-cross{position:absolute;left:50%;top:50%;width:0;height:0;z-index:39;pointer-events:none}
 .zr-cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);transition:transform .12s ease}
@@ -63,14 +63,14 @@
 .zr-big{font:900 46px/1 system-ui,sans-serif;color:#ffd35a;margin:6px 0}.zr-sub{opacity:.8}.zr-stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
 body:not([data-play]) .zr-play-only{display:none}
 /* while the game is on, the explorer's own instruments and its four-button pad step aside */
-body[data-play=zombieridge] .telemetry-panel,body[data-play=zombieridge] #centerPrompt,body[data-play=zombieridge] .drive-bar,body[data-play=zombieridge] .drive-hud{display:none!important}
-body[data-play=zombieridge][data-stick] .mobile-pad{display:none!important}
+body[data-play=deadfall] .telemetry-panel,body[data-play=deadfall] #centerPrompt,body[data-play=deadfall] .drive-bar,body[data-play=deadfall] .drive-hud{display:none!important}
+body[data-play=deadfall][data-stick] .mobile-pad{display:none!important}
 /* touch: thumbs own the bottom corners (stick left, fire right), so health goes top left, rounds bottom centre, and the
    torch and mute buttons move up the left edge */
 body[data-stick] .zr-health{left:10px;top:10px;bottom:auto;padding:6px 10px 6px 8px}body[data-stick] .zr-health b{font-size:22px}body[data-stick] .zr-bar{width:64px}
 body[data-stick] .zr-ammo{right:auto;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.5);border-right:0;border-bottom:3px solid #ffd35a;padding:5px 12px;border-radius:8px 8px 0 0}
 body[data-stick] .zr-ammo b{font-size:28px}body[data-stick] .zr-ammo small{display:none}
 body[data-stick] .zr-mid{top:8px;padding:4px 10px}body[data-stick] .zr-top{right:8px;top:8px}body[data-stick] .zr-score small{display:none}
-body[data-play=zombieridge][data-stick] .view-quick{left:8px;right:auto;top:auto;bottom:calc(44% + 12px)!important}
+body[data-play=deadfall][data-stick] .view-quick{left:8px;right:auto;top:auto;bottom:calc(44% + 12px)!important}
 body[data-stick] .zr-radar{width:138px;height:138px;right:6px;top:46px}body[data-stick] .zr-inc{left:8px;top:50px;min-width:0;padding:6px 9px 3px!important;font-size:12px}body[data-stick] .zr-inc b{font-size:12px}body[data-stick] .zr-inc-row{padding:4px 0}body[data-stick] .zr-threat-chip{right:8px;top:46px}
 @media (max-width:420px){body[data-stick] .zr-mid b{font-size:12px}body[data-stick] .zr-score b{font-size:16px}}

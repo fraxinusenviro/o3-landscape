@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
-const Z = require('../games/zombieridge/zombie.js');
+const Z = require('../games/deadfall/zombie.js');
 const rnd = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 test('waves grow, runners come from wave 2 and brutes from wave 3, and all speed up a little', () => {
   const c = (n) => Z.waveOf(n).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {});

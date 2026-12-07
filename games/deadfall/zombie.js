@@ -187,11 +187,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
 
-  /* ---- the dead as a rigged, animated figure (games/zombieridge/zombie.glb, read by rig.js). One model for all three kinds:
+  /* ---- the dead as a rigged, animated figure (games/deadfall/zombie.glb, read by rig.js). One model for all three kinds:
    * a walker shambles, a runner runs, a brute is the same figure 1.38 times the size at a walk. Each is posed on the CPU (23
    * joints) and skinned in the vertex shader, one draw each. Until the model is in — or if it cannot be read — the flat
    * figures above are drawn instead. */
-  const MODEL = 'games/zombieridge/zombie.glb', DEATH_S = 3.2;
+  const MODEL = 'games/deadfall/zombie.glb', DEATH_S = 3.2;
   const LOOK = { walker: { clip: 'Shamble', pace: 2.1, scale: 1.03, tint: [1, 1, 1] }, runner: { clip: 'Run', pace: 5.0, scale: 0.98, tint: [1.18, 0.92, 0.86] }, brute: { clip: 'Walk', pace: 1.7, scale: 1.38, tint: [0.78, 0.9, 0.8] } };
   let rig = null, rigProg = null, rigVao = null, rigN = 0, rigLoading = null; const rigMats = new Float32Array(23 * 16), rigModel = new Float32Array(16);
   const RV = `#version 300 es
@@ -219,7 +219,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 48, 12);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 48, 24); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 48, 28); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 48, 32);
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW); gl.bindVertexArray(null); rigN = g.indices.length; rig = g;
-    }).catch((e) => { console.warn('Zombie Ridge: the figure could not be read, the flat ones are drawn (' + e.message + ')'); });
+    }).catch((e) => { console.warn('Deadfall: the figure could not be read, the flat ones are drawn (' + e.message + ')'); });
     return rigLoading;
   }
   /** Which clip a figure plays now, and where in it. Advances its own clock. */
@@ -244,8 +244,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     }
     gl.bindVertexArray(null); if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
-  /* ---- the rifle in your hands: a picture (games/zombieridge/rifle.webp) with the flash at its muzzle */
-  const gunHtml = () => '<img src="games/zombieridge/rifle.webp" alt="" draggable="false"><span class="zr-muzzle"></span>';
+  /* ---- the rifle in your hands: a picture (games/deadfall/rifle.webp) with the flash at its muzzle */
+  const gunHtml = () => '<img src="games/deadfall/rifle.webp" alt="" draggable="false"><span class="zr-muzzle"></span>';
   /* ---- sound: a shot, a hit, a groan (quiet, and silent when the explorer is muted) */
   let actx = null;
   function sound(kind) {
@@ -371,7 +371,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     let asked = 0; $z('zrEndBtn').addEventListener('click', () => { if (G.over) { $z('zrEnd').hidden = false; return; } if (now() - asked > 3) { asked = now(); $z('zrEndBtn').textContent = 'End?'; setTimeout(() => { $z('zrEndBtn').textContent = 'End'; }, 3000); return; } finish(); });
     $z('zrAgain').addEventListener('click', start);
     $z('zrQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit()));
-    $z('zrNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) { OzoneLaunchUI.open(); OzoneLaunchUI.levels('zombieridge'); } });
+    $z('zrNew').addEventListener('click', () => { quit(); if (window.OzoneLaunchUI) { OzoneLaunchUI.open(); OzoneLaunchUI.levels('deadfall'); } });
   }
   const playing = () => !!document.body.dataset.play, RADAR_M = 125;
   try { G.radarOff = localStorage.getItem('ozone.zombie.radar') === 'off'; } catch (e) { /* shown */ }
@@ -399,7 +399,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** The start card. A level (games/levelkit.js) gives its name; with none the square is played as it is. */
   function open(level) {
     G.level = level && level.name ? { name: level.name } : null; buildUI(); const s = $z('zrStart');
-    s.innerHTML = `<button type="button" class="zr-x" id="zrStartX" aria-label="Close">×</button><div class="zr-title">Zombie Ridge${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
+    s.innerHTML = `<button type="button" class="zr-x" id="zrStartX" aria-label="Close">×</button><img class="zr-logo" src="games/deadfall/logo.webp" alt=""><div class="zr-title">Deadfall${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
       '<p>Dusk. The dead are coming over the ground toward you, wave after wave. Put them down before they reach you. A <b>head shot</b> does three times the damage. Twelve rounds to a magazine.</p>' +
       (touchy() ? '<p>Slide your left thumb to walk (push to the rim to run, or tap <b>RUN</b> to keep running). Drag anywhere else to look. <b>Fire</b> and <b>RELOAD</b> are on the right.</p>' : '<p><b>WASD</b> walk · <b>mouse</b> look (click the view to take the pointer, Esc lets it go) · <b>click</b> fire · <b>R</b> reload · <b>F</b> torch · hold <b>Shift</b> to run · <b>M</b> threat radar.</p>') +
       '<div class="zr-crew"><span><b>Walkers</b> slow, three hits</span><span><b>Runners</b> fast, two hits</span><span><b>Brutes</b> big, nine hits, and they hurt</span></div>' +

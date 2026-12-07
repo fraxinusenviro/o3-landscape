@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 
 export const GAMES = [{ id: 'botanyblast', title: 'Botany Blast', splash: 'light', description: 'Botany Blast: find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.' },
   { id: 'acornalley', title: 'Acorn Alley', splash: 'dark', description: 'Acorn Alley: a maze chase on the roads of a real Nova Scotia landscape. Gather the acorns before the raccoons catch you.' },
-  { id: 'zombieridge', title: 'Zombie Ridge', splash: 'dark', logo: false, description: 'Zombie Ridge: a first-person stand against waves of the dead, on a real Nova Scotia landscape.' }];
+  { id: 'deadfall', title: 'Deadfall', splash: 'dark', sky: true, description: 'Deadfall: a first-person stand against waves of the dead, on a real Nova Scotia landscape.' }];
 
 /** The game's page from the explorer's index.html (a string): pure, so the test can compare. */
 export function buildGamePage(html, game) {
@@ -30,6 +30,8 @@ export function buildGamePage(html, game) {
   swap(/<div id="loading" class="oz-splash"([^>]*)>/, `<div id="loading" class="oz-splash oz-game oz-game-${game.splash || 'light'}"$1>`, 'the splash');
   swap(/      <img class="oz-logo" src="brand\/ozone_logo\.png"[^>]*\/>\n      <img class="oz-word" src="brand\/ozone_word\.png"[^>]*\/>\n      <div class="oz-sub">[^<]*<\/div>/,
     (game.logo === false ? `      <div class="oz-game-title">${game.title}</div>\n` : `      <img class="oz-game-logo" src="${dir}logo.webp" alt="${game.title}" />\n`).replace(/\n$/, ''), 'the splash logo');
+  // a game with an animated sky (games/<id>/sky.js) draws it behind the logo on the splash, from the moment the page opens
+  if (game.sky) swap(/(<div id="loading"[^>]*>\n)/, `$1    <canvas id="ozSky" class="oz-sky" aria-hidden="true"></canvas><script src="${dir}sky.js"></script>\n`, 'the splash sky');
   swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta"><span class="oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</span>$1', 'the splash footer');
   swap(/<link rel="manifest" href="manifest\.webmanifest" \/>/, `<link rel="manifest" href="${dir}manifest.webmanifest" />`, 'the manifest link');
   return out;

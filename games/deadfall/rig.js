@@ -1,4 +1,4 @@
-/* OZONE games — a small rig: a skinned glTF character, read and posed (games/zombieridge/zombie.glb).
+/* OZONE games — a small rig: a skinned glTF character, read and posed (games/deadfall/zombie.glb).
  *
  * The engine's own model reader takes still models. This reads ONE skinned mesh from a glTF binary (.glb) — positions,
  * normals, vertex colours, four joints and weights a vertex, the joint tree, the inverse bind matrices and the animation

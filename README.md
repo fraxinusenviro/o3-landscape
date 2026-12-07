@@ -759,7 +759,7 @@ The landscape editor makes the levels; each game runs as a web app of its own.
   game's logo; the splash says, in small print at its foot, that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's published levels (for now, Level 1 alone); a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
 - **Pause and the way out.** While a game is played the top bar has a pause button beside *Levels*; **P** or **Esc**
-  pause too (in Zombie Ridge Esc first lets the pointer go, and that pauses), and so does switching away from the tab.
+  pause too (in Deadfall Esc first lets the pointer go, and that pauses), and so does switching away from the tab.
   Paused, the clock stops and nothing moves; the panel offers Resume, Restart, Levels (this game's) and All games (the
   game browser). `games/pause.js` is shared by every game.
 - **Quiet dialogs.** Every game's start, end and pause card and its banners share one calm look (`games/games.css`):
@@ -831,9 +831,13 @@ raccoons hunt you along the same roads.
 The rules (the road graph, acorn placement, moving along the graph, how each raccoon chooses its way, points) are a pure
 core tested in `test/acorn.test.js`.
 
-## Zombie Ridge: a first-person stand against the dead (`games/zombieridge/`)
+## Deadfall: a first-person stand against the dead (`games/deadfall/`)
 
-Play it at `games/zombieridge/`, or choose it from the launcher's games. You are on foot, in first person, at dusk.
+*(Called Zombie Ridge until 1.19.0; the old address, `games/zombieridge/`, sends you on.)* Its splash and its card in the
+game browser show the logo over an animated sky: smoke drifting across the red glow of a moon, distant lightning, and
+fog along the ground (`games/deadfall/sky.js`, a small standalone shader that stops when the splash goes).
+
+Play it at `games/deadfall/`, or choose it from the launcher's games. You are on foot, in first person, at dusk.
 The dead come over the ground toward you in waves. Shoot them before they reach you.
 
 - **Controls.** WASD walk, hold Shift to run, the mouse looks (click the view to take the pointer, Esc lets it go),
@@ -844,7 +848,7 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
   dot for each of the dead (orange for a runner, larger for a brute; one beyond 125 m sits on the rim). Top left, the
   **incoming** list counts them in up to three groups by distance (under 60 m, 60 to 90 m, beyond). **M**, or a tap
   on either, folds both to a small chip with the count; the choice is kept.
-- **The view.** A rifle in your hands (a picture, `games/zombieridge/rifle.webp`), which sways with your stride, kicks when fired and dips to reload, with the
+- **The view.** A rifle in your hands (a picture, `games/deadfall/rifle.webp`), which sways with your stride, kicks when fired and dips to reload, with the
   flash at its muzzle.
 - **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot
   hits the nearest of the dead in line; the ground blocks a shot, trees and buildings do not. A hit on the head does
@@ -852,10 +856,10 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
 - **The dead.** *Walkers* are slow and take three hits. *Runners* (from wave 2) are fast and take two. *Brutes* (from
   wave 3) are big, take nine, and hurt most. They rise 45 to 95 m from you, walk straight at you (slower through
   water), and hurt while at arm's reach. Each wave is larger and a little faster.
-- **The figures** are one rigged, animated model (`games/zombieridge/zombie.glb`: 23 joints, 8,222 triangles, ten
+- **The figures** are one rigged, animated model (`games/deadfall/zombie.glb`: 23 joints, 8,222 triangles, ten
   clips; made procedurally for this game, with no outside mesh or image). A walker shambles, a runner runs, a brute is
   the same figure 1.38 times the size at a walk; at arm's reach they play the attack, and a kill plays the death and
-  the body sinks away. `games/zombieridge/rig.js` reads the model and poses it (tested in `test/rig.test.js`); the
+  the body sinks away. `games/deadfall/rig.js` reads the model and poses it (tested in `test/rig.test.js`); the
   skinning is done in the vertex shader, one draw for each of the dead. Its ten small textures are reduced to a mean
   colour per material, baked into the vertices. If the model cannot be read, flat figures are drawn instead.
 - **Between waves** you get five seconds, 25 health back and a bonus of 250 × the wave.

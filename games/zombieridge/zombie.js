@@ -187,6 +187,63 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
 
+  /* ---- the dead as a rigged, animated figure (games/zombieridge/zombie.glb, read by rig.js). One model for all three kinds:
+   * a walker shambles, a runner runs, a brute is the same figure 1.38 times the size at a walk. Each is posed on the CPU (23
+   * joints) and skinned in the vertex shader, one draw each. Until the model is in — or if it cannot be read — the flat
+   * figures above are drawn instead. */
+  const MODEL = 'games/zombieridge/zombie.glb', DEATH_S = 3.2;
+  const LOOK = { walker: { clip: 'Shamble', pace: 2.1, scale: 1.03, tint: [1, 1, 1] }, runner: { clip: 'Run', pace: 5.0, scale: 0.98, tint: [1.18, 0.92, 0.86] }, brute: { clip: 'Walk', pace: 1.7, scale: 1.38, tint: [0.78, 0.9, 0.8] } };
+  let rig = null, rigProg = null, rigVao = null, rigN = 0, rigLoading = null; const rigMats = new Float32Array(23 * 16), rigModel = new Float32Array(16);
+  const RV = `#version 300 es
+  precision highp float;layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aJoint;layout(location=4) in vec4 aWeight;
+  uniform mat4 uVP;uniform mat4 uModel;uniform mat4 uJ[23];out vec3 vN;out vec4 vCol;out float vDist;uniform vec3 uCam;
+  void main(){mat4 sk=aWeight.x*uJ[int(aJoint.x)]+aWeight.y*uJ[int(aJoint.y)]+aWeight.z*uJ[int(aJoint.z)]+aWeight.w*uJ[int(aJoint.w)];
+   vec4 w=uModel*(sk*vec4(aPos,1.));vN=mat3(uModel)*(mat3(sk)*aNrm);vCol=aCol;vDist=length(uCam-w.xyz);gl_Position=uVP*w;}`;
+  const RF = `#version 300 es
+  precision highp float;in vec3 vN;in vec4 vCol;in float vDist;uniform float uLight;uniform float uHit;uniform vec3 uTint;uniform vec3 uFog;uniform vec3 uSun;out vec4 frag;
+  void main(){vec3 n=normalize(vN);float d=max(dot(n,uSun),0.),sky=.5+.5*n.y;vec3 c=vCol.rgb*uTint*uLight*(.42+.5*d+.3*sky);
+   if(vCol.a<.5)c=vec3(1.9,.22,.12);                                   // the eyes are lit from within
+   c=mix(c,vec3(1.,.92,.85),uHit);c=mix(c,uFog,clamp((vDist-60.)/260.,0.,.6)*step(.5,vCol.a));frag=vec4(c,1.);}`;
+  /** The model: fetched once, its colours baked per vertex (vertex colour × its material's own mean colour), then a buffer. */
+  function loadRig() {
+    if (rig || rigLoading || !window.OzoneRig) return rigLoading; 
+    rigLoading = fetch(MODEL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(async (buf) => {
+      const g = OzoneRig.parse(buf), mean = g.materials.map(() => [1, 1, 1]);
+      await Promise.all(g.images.map(async (im) => { try { const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, im.offset, im.length)], { type: im.mime })), c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const lin = (v) => Math.pow(v / (64 * 255), 2.2); mean[im.material] = [lin(r), lin(gg), lin(b)]; } catch (e) { /* that material keeps its vertex colour */ } }));
+      const eye = g.materials.indexOf('eye'), a = new ArrayBuffer(g.count * 48), f = new Float32Array(a), u8 = new Uint8Array(a);
+      // the colours were authored for a lit, tone-mapped renderer and read dark in this one: lifted a little
+      for (let v = 0; v < g.count; v++) { const o = v * 12, m = mean[g.material[v]] || [1, 1, 1]; f.set([g.positions[v * 3], g.positions[v * 3 + 1], g.positions[v * 3 + 2], g.normals[v * 3], g.normals[v * 3 + 1], g.normals[v * 3 + 2]], o);
+        const col = [0, 1, 2].map((c) => Math.min(1, Math.pow(Math.max(0, g.colors[v * 4 + c] * (2 * m[c] + 0.5) / 1.5), 0.62) * 1.25)); u8.set([col[0] * 255, col[1] * 255, col[2] * 255, g.material[v] === eye ? 0 : 255, g.jointIndex[v * 4], g.jointIndex[v * 4 + 1], g.jointIndex[v * 4 + 2], g.jointIndex[v * 4 + 3]], v * 48 + 24);
+        f.set([g.weights[v * 4], g.weights[v * 4 + 1], g.weights[v * 4 + 2], g.weights[v * 4 + 3]], o + 8); }
+      rigProg = makeProgram(RV, RF); rigVao = gl.createVertexArray(); gl.bindVertexArray(rigVao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 48, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 48, 24); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 48, 28); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 48, 32);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW); gl.bindVertexArray(null); rigN = g.indices.length; rig = g;
+    }).catch((e) => { console.warn('Zombie Ridge: the figure could not be read, the flat ones are drawn (' + e.message + ')'); });
+    return rigLoading;
+  }
+  /** Which clip a figure plays now, and where in it. Advances its own clock. */
+  function animate(z, dt, wave) {
+    const L = LOOK[z.kind]; if (!z.alive) return { clip: 'Death', t: DEATH_S - z.deadT, loop: false };
+    if (z.touch) { z.at = (z.at || 0) + dt; return { clip: 'Attack', t: z.at, loop: true }; }
+    z.at = 0; z.wt = (z.wt == null ? z.sway : z.wt) + dt * (Z.speedIn(z.kind, wave) / L.pace) * (z.slow || 1); return { clip: L.clip, t: z.wt, loop: true };
+  }
+  function drawRig(proj, view, dt) {
+    const vp = mul4(proj, view), U = (n) => gl.getUniformLocation(rigProg, n), blend = gl.isEnabled(gl.BLEND), cull = gl.isEnabled(gl.CULL_FACE), depth = gl.isEnabled(gl.DEPTH_TEST), c = S.camera, wave = G.game ? G.game.wave : 1;
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(rigProg); gl.bindVertexArray(rigVao);
+    gl.uniformMatrix4fv(U('uVP'), false, vp); gl.uniform3f(U('uCam'), c.x, c.y, c.z); gl.uniform1f(U('uLight'), lightNow()); gl.uniform3f(U('uSun'), 0.35, 0.8, 0.48);
+    const fog = typeof getFogColor === 'function' ? getFogColor() : [0.5, 0.55, 0.6]; gl.uniform3f(U('uFog'), fog[0], fog[1], fog[2]); const uJ = U('uJ[0]'), uM = U('uModel'), uH = U('uHit'), uT = U('uTint');
+    for (const z of G.zombies) {
+      if (!z.alive && z.deadT <= 0) continue; const dx = z.x - c.x, dz = z.z - c.z; if (dx * dx + dz * dz > 400 * 400) continue;
+      const L = LOOK[z.kind], a = animate(z, dt, wave); OzoneRig.pose(rig, a.clip, a.t, a.loop, rigMats);
+      // +Z of the model is its front: turned to face the way it walks; a body sinks away over its last half second
+      const yaw = Math.atan2(c.x - z.x, c.z - z.z), f = z.alive ? z.faceY = (z.faceY == null ? yaw : z.faceY + Math.atan2(Math.sin(yaw - z.faceY), Math.cos(yaw - z.faceY)) * Math.min(1, dt * 6)) : (z.faceY == null ? yaw : z.faceY), s = L.scale, cs = Math.cos(f) * s, sn = Math.sin(f) * s;
+      const sink = z.alive ? 0 : Math.max(0, 0.6 - z.deadT) / 0.6 * 0.5; rigModel.set([cs, 0, -sn, 0, 0, s, 0, 0, sn, 0, cs, 0, z.x, feet(z.x, z.z) - 0.03 - sink, z.z, 1]);
+      gl.uniformMatrix4fv(uM, false, rigModel); gl.uniformMatrix4fv(uJ, false, rigMats); gl.uniform1f(uH, z.hitT > 0 ? 0.55 : 0); gl.uniform3f(uT, L.tint[0], L.tint[1], L.tint[2]);
+      gl.drawElements(gl.TRIANGLES, rigN, gl.UNSIGNED_INT, 0);
+    }
+    gl.bindVertexArray(null); if (!depth) gl.disable(gl.DEPTH_TEST); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
+  }
   /* ---- the rifle in your hands: a picture (games/zombieridge/rifle.webp) with the flash at its muzzle */
   const gunHtml = () => '<img src="games/zombieridge/rifle.webp" alt="" draggable="false"><span class="zr-muzzle"></span>';
   /* ---- sound: a shot, a hit, a groan (quiet, and silent when the explorer is muted) */
@@ -207,7 +264,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     banner('Wave ' + g.wave, kinds.length + ' of the dead'); sound('groan'); syncHud();
   }
   function start() {
-    initGL(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
+    initGL(); loadRig(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
     if (typeof setMode === 'function' && S.mode !== 'walk') setMode('walk'); S.avatar = false; if ($z('avatarToggle')) $z('avatarToggle').checked = false;
     dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrGun').hidden = false; $z('zrThreat').hidden = false; $z('zrThreat').classList.toggle('folded', !!G.radarOff); $z('zrTouch').hidden = !touchy(); setRun(false); if (window.OzoneStick) OzoneStick.show(true); G.bob = 0; G.px = S.camera.x; G.pz = S.camera.z;
     dryLand(); banner('Get ready', touchy() ? 'They are coming' : 'Click the view to aim'); syncHud();
@@ -238,7 +295,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (g.reloadT > 0) return; if (g.ammo <= 0) { sound('dry'); return; } if (!Z.canFire(g, t)) return;
     Z.fire(g, t); sound('shot'); flash();
     const c = S.camera, origin = [c.x, c.y, c.z], dir = forwardVector(), h = Z.rayHit(origin, dir, G.zombies, (z) => feet(z.x, z.z), Z.WEAPON.range);
-    if (h && !Z.blocked(origin, dir, h.t, ground)) { const r = Z.hit(g, G.zombies[h.index], h.head); mark(h.head, r.killed); if (r.killed) sound('hit'); }
+    if (h && !Z.blocked(origin, dir, h.t, ground)) { const zz = G.zombies[h.index], r = Z.hit(g, zz, h.head); mark(h.head, r.killed); if (r.killed) { sound('hit'); if (rig) zz.deadT = DEATH_S; } }
     syncHud();
   }
   function flash() { const f = $z('zrGun'); if (!f) return; f.classList.remove('fire'); void f.offsetWidth; f.classList.add('fire'); }
@@ -254,7 +311,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       let dps = 0, alive = 0;
       for (const z of G.zombies) {
         if (z.hitT > 0) z.hitT -= dt; if (!z.alive) { if (z.deadT > 0) z.deadT -= dt; continue; } alive++;
-        const w = wet(z.x, z.z), touching = Z.step(z, p, dt, G.zombies, Z.speedIn(z.kind, g.wave), w > 0.3 ? 0.45 : 1);
+        const w = wet(z.x, z.z), touching = Z.step(z, p, dt, G.zombies, Z.speedIn(z.kind, g.wave), w > 0.3 ? 0.45 : 1); z.touch = touching; z.slow = w > 0.3 ? 0.45 : 1;
         z.x = Math.max(-S.width * 0.485, Math.min(S.width * 0.485, z.x)); z.z = Math.max(-S.depth * 0.485, Math.min(S.depth * 0.485, z.z));
         if (touching && Math.abs(feet(z.x, z.z) - (S.camera.y - 2)) < 3.5) dps += Z.KINDS[z.kind].dps;
       }
@@ -266,7 +323,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       }
       if (alive && t - groanT > 6 + Math.random() * 5) { groanT = t; sound('groan'); }
     }
-    upload(); drawScene(proj, view, time);
+    if (rig) drawRig(proj, view, dt); else { upload(); drawScene(proj, view, time); }
     if (t - hudT > 0.12) { hudT = t; syncHud(); syncRadar(); }
   };
 
@@ -348,5 +405,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $z('zrStartLeave').addEventListener('click', () => { s.hidden = true; if (window.OzoneLaunchUI) OzoneLaunchUI.leave(); });
     s.hidden = false; $z('zrEnd').hidden = true;
   }
-  window.ZombieRidge = { state: G, open, start, finish, quit, shoot };
+  window.ZombieRidge = { state: G, open, start, finish, quit, shoot, model: () => !!rig };
 })();

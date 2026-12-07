@@ -846,6 +846,12 @@ The dead come over the ground toward you in waves. Shoot them before they reach 
 - **The dead.** *Walkers* are slow and take three hits. *Runners* (from wave 2) are fast and take two. *Brutes* (from
   wave 3) are big, take nine, and hurt most. They rise 45 to 95 m from you, walk straight at you (slower through
   water), and hurt while at arm's reach. Each wave is larger and a little faster.
+- **The figures** are one rigged, animated model (`games/zombieridge/zombie.glb`: 23 joints, 8,222 triangles, ten
+  clips; made procedurally for this game, with no outside mesh or image). A walker shambles, a runner runs, a brute is
+  the same figure 1.38 times the size at a walk; at arm's reach they play the attack, and a kill plays the death and
+  the body sinks away. `games/zombieridge/rig.js` reads the model and poses it (tested in `test/rig.test.js`); the
+  skinning is done in the vertex shader, one draw for each of the dead. Its ten small textures are reduced to a mean
+  colour per material, baked into the vertices. If the model cannot be read, flat figures are drawn instead.
 - **Between waves** you get five seconds, 25 health back and a bonus of 250 × the wave.
 - **Points.** 50 a walker, 80 a runner, 200 a brute; half as much again for a head shot.
 - **Read-out.** Four separate blocks: health (bottom left at a desk, top left on a touch screen), rounds (bottom right

@@ -1,6 +1,9 @@
-/* OZONE — the first choice at launch: DESIGN or PLAY.
+/* OZONE — games played in the engine.
  *
- * DESIGN    The explorer as it was: open a project or start a new one on the map (maploader.js).
+ * The editor opens straight on the map loader (maploader.js); the games have a site of their own, OZONE Games (games/),
+ * reached from the editor's OZONE Games button. In the editor this card still plays a game on the square in hand or a
+ * level being tested (Navigate ▸ Game); on a game's own page (OZONE_GAME) it is that game's levels.
+ *
  * PLAY      Pick a game and it is played on a 1 km square of Nova Scotia chosen at random, with a procedural forest grown
  *           on it. The games are Botany Blast (games/botanyblast/), Acorn Alley (games/acornalley/) and Deadfall (games/deadfall/).
  *
@@ -48,12 +51,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   if (KIOSK) { document.body.dataset.play = KIOSK.id; document.body.dataset.kiosk = KIOSK.id; }
   const show = (pane) => { for (const p of box.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane; };
   const status = (m) => { $l('launchStatus').textContent = m || ''; };
-  function open() { box.hidden = false; if (KIOSK) levels(KIOSK); else show('choose'); }
+  function open() { box.hidden = false; if (KIOSK) levels(KIOSK); else show('games'); }
   function close() { box.hidden = true; }
   /* Leaving a game: the game is closed, the editing chrome comes back, and the first question is asked again. */
-  function leave() { if (window.OzonePause) OzonePause.detach(); if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (window.ZombieRidge) ZombieRidge.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
-  function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
-  function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
+  function leave() { if (window.OzonePause) OzonePause.detach(); if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (window.ZombieRidge) ZombieRidge.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); if (KIOSK) open(); else close(); }
+  function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the landscape'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
   // Once the ground is ready: Play mode, the editing tools put away, the game's start card.
   function started(game, level, msg, place) {
     close(); document.body.dataset.play = game.id; where(level ? level.name : game.name, (level && level.place) || place || 'Nova Scotia'); leaveBtn(); window.dispatchEvent(new Event('resize'));
@@ -105,11 +107,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}">${g.logo ? `<img class="launch-card-logo" src="${g.logo}" alt="">` : ''}<b>${g.name}</b><small>${g.blurb}</small><em>Designed levels · or a random square</em></button>`).join('');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'launchDesign') { if (!KIOSK) design(); } else if (b.id === 'launchPlay') show('games'); else if (b.dataset.back) { if (KIOSK && b.dataset.back !== 'levels') levels(KIOSK); else show(b.dataset.back); }
+    if (b.dataset.back === 'close') close(); else if (b.dataset.back) { if (KIOSK && b.dataset.back !== 'levels') levels(KIOSK); else show(b.dataset.back); }
     else if (b.dataset.game) levels(L.GAMES.find((g) => g.id === b.dataset.game)); else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
     else if (b.dataset.level != null) playLevel(GAME, { entry: $l('launchLevels')._list[+b.dataset.level] }); else if (b.dataset.random) play(GAME); else if (b.dataset.file) picker.click();
-    else if (b.id === 'launchRetry') (retry || (() => play(GAME)))(); else if (b.id === 'launchDemo') close();
+    else if (b.id === 'launchRetry') (retry || (() => play(GAME)))();
   });
+  // The editor's OZONE Games button: the games' own site, in a tab of its own so the work in hand stays open.
+  { const g = $l('gamesOpen'); if (g) g.addEventListener('click', () => window.open('games/', '_blank', 'noopener')); }
   const gameOf = (id) => L.GAMES.find((g) => g.id === id) || L.GAMES[0];
   if (KIOSK) { $l('launchLevelsTitle').textContent = KIOSK.name; for (const e of box.querySelectorAll('.eyebrow')) e.textContent = KIOSK.name.toUpperCase() + ' / PLAY'; }
   window.OzoneLaunchUI = { kiosk: KIOSK ? KIOSK.id : null, open, close, leave, games: () => { if (KIOSK) { location.href = 'games/'; return; } open(); show('games'); }, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };

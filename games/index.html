@@ -3,63 +3,94 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f3a3a" />
-  <meta name="description" content="Games played on real landscapes of Atlantic Canada, built with the OZONE Terrain &amp; Vegetation Engine." />
+  <meta name="theme-color" content="#2a8fc8" />
+  <meta name="description" content="OZONE Games: games played on real landscapes of Atlantic Canada." />
   <link rel="icon" href="../brand/ozone_logo_96.png" />
   <link rel="apple-touch-icon" href="../brand/icon-192.png" />
   <title>OZONE Games</title>
-  <!-- The game browser: every game in games/index.json, each opened on its own page (games/<id>/). Light on purpose: no engine
-       here, so the list appears at once; a game's page loads the engine when it is chosen. -->
+  <!-- OZONE Games: a splash (the logo over a watercolour dawn, games/dawn.js) and then every game in games/index.json, each
+       opened on its own page (games/<id>/). No engine here, so it appears at once; a game's page loads the engine. -->
   <style>
-    :root{--ink:#e9f2ed;--muted:#9eaead;--lime:#c9ee9d;--line:rgba(210,232,226,.14);--card:rgba(13,26,27,.78)}
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% -10%,#1d4a47 0%,#0f2a2b 45%,#0a1b1c 100%) fixed;color:var(--ink);font:14px/1.45 'DM Sans',system-ui,sans-serif}
+    :root{--ink:#0e4458;--soft:#3f6b76;--line:rgba(14,68,88,.14);--paper:rgba(255,253,246,.86);--sun:#f6e7b4;--leaf:#8cc63f;--sea:#0b4f9c}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+    html,body{margin:0;min-height:100%;color:var(--ink);font:15px/1.5 'Avenir Next','Segoe UI',system-ui,-apple-system,sans-serif;
+      background:linear-gradient(180deg,#1b78b4 0%,#7fc3dc 34%,#fbefc9 52%,#8cc63f 62%,#1c8f86 78%,#0b4f9c 100%) fixed}
     a{color:inherit}
-    header{display:flex;align-items:center;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 22px 8px;max-width:1080px;margin:0 auto}
-    header img{width:44px;height:44px}header h1{margin:0;font:600 22px/1.1 'Space Grotesk',system-ui,sans-serif;letter-spacing:.5px}header small{display:block;color:var(--muted);font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;margin-top:3px}
-    header .sp{flex:1}header .editor{font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 13px}header .editor:hover{color:var(--lime);border-color:var(--lime)}
-    main{max-width:1080px;margin:0 auto;padding:14px 22px calc(30px + env(safe-area-inset-bottom))}
-    .intro{color:var(--muted);max-width:640px;margin:4px 0 18px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
-    .game{display:flex;flex-direction:column;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
-    .game:hover,.game:focus-visible{transform:translateY(-2px);border-color:var(--lime);outline:none}
-    .game .art{height:210px;background:radial-gradient(ellipse at 50% 45%,#2f6b4f,#183d36 60%,#0d2427);position:relative;overflow:hidden}
-    .game .art svg{position:absolute;inset:0;width:100%;height:100%}
+    #dawn{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+    .page{position:relative;z-index:1}
+    /* the splash */
+    .splash{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      padding:calc(28px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom));text-align:center;position:relative}
+    .splash .logo{width:min(560px,82vw);height:auto;display:block;filter:drop-shadow(0 10px 30px rgba(255,248,225,.55));
+      animation:rise 1.6s cubic-bezier(.2,.7,.2,1) both}
+    .splash .tag{margin:18px 0 0;font-size:clamp(14px,2.2vw,17px);letter-spacing:.6px;color:var(--ink);max-width:520px;
+      text-shadow:0 1px 10px rgba(255,250,232,.9);animation:rise 1.6s .35s cubic-bezier(.2,.7,.2,1) both}
+    .splash .go{margin-top:28px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:600;letter-spacing:2.5px;
+      text-transform:uppercase;font-size:13px;color:#fff;background:linear-gradient(90deg,#0b4f9c,#1c8f86 55%,#6fb43a);
+      padding:13px 26px;border-radius:999px;box-shadow:0 10px 26px rgba(11,79,156,.35);animation:rise 1.6s .6s cubic-bezier(.2,.7,.2,1) both;
+      transition:transform .2s ease,box-shadow .2s ease}
+    .splash .go:hover,.splash .go:focus-visible{transform:translateY(-2px);box-shadow:0 14px 30px rgba(11,79,156,.45);outline:none}
+    .splash .go i{display:inline-block;width:9px;height:9px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg) translate(-2px,-2px)}
+    .corner{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;font-size:12px;letter-spacing:1px;text-decoration:none;
+      color:var(--ink);background:rgba(255,253,246,.6);border:1px solid var(--line);border-radius:999px;padding:7px 13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .corner:hover{background:rgba(255,253,246,.9)}
+    .credit{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.82);text-shadow:0 1px 6px rgba(0,0,0,.35)}
+    @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+    @media(prefers-reduced-motion:reduce){.splash .logo,.splash .tag,.splash .go{animation:none}}
+    /* the games */
+    .games{max-width:1120px;margin:0 auto;padding:30px 20px calc(48px + env(safe-area-inset-bottom))}
+    .shelf{background:var(--paper);border:1px solid rgba(255,255,255,.7);border-radius:26px;padding:26px 24px 22px;
+      box-shadow:0 20px 60px rgba(6,44,74,.22);backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1)}
+    .shelf h2{margin:0;font-weight:300;font-size:clamp(24px,4vw,32px);letter-spacing:6px;text-transform:uppercase;text-align:center}
+    .rule{display:flex;align-items:center;gap:0;max-width:360px;margin:12px auto 22px}
+    .rule::before,.rule::after{content:"";flex:1;height:3px;border-radius:3px;background:linear-gradient(90deg,#0b4f9c,#1fa3c9,#8cc63f,#e8e23a)}
+    .rule::after{background:linear-gradient(90deg,#e8e23a,#8cc63f,#1fa3c9,#0b4f9c)}
+    .rule b{width:14px;height:14px;border-radius:50%;background:var(--leaf);margin:0 4px;box-shadow:0 0 0 3px rgba(140,198,63,.2)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+    .game{display:flex;flex-direction:column;text-decoration:none;background:#fff;border-radius:18px;overflow:hidden;
+      box-shadow:0 2px 0 rgba(14,68,88,.05),0 10px 26px rgba(14,68,88,.12);transition:transform .2s ease,box-shadow .2s ease}
+    .game:hover,.game:focus-visible{transform:translateY(-4px);box-shadow:0 2px 0 rgba(14,68,88,.05),0 18px 36px rgba(14,68,88,.22);outline:none}
+    .game .art{height:200px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#2f7f78,#134a5a 62%,#0b2f43)}
     .game .art .sky{position:absolute;inset:0;width:100%;height:100%;display:block}
-    .game .art .logo{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));transition:transform .2s ease}
-    .game:hover .art .logo{transform:scale(1.04)}
-    .game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
-    .game h2{margin:0;font:600 19px 'Space Grotesk',system-ui,sans-serif}
-    .game p{margin:0;color:#c9d8d2}
-    .tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
-    .meta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
-    .play{color:#0f2a2b;background:var(--lime);border-radius:999px;padding:6px 14px;font-weight:600;font-size:12.5px}
-    .note{color:var(--muted);font-size:12.5px;margin-top:22px}
+    .game .art .logo{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));transition:transform .25s ease}
+    .game:hover .art .logo{transform:scale(1.05)}
+    .game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:9px;flex:1}
+    .game h3{margin:0;font-weight:600;font-size:18px;letter-spacing:.3px}
+    .game p{margin:0;color:var(--soft);font-size:14px}
+    .tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{font-size:11px;color:var(--soft);background:#eef5f1;border-radius:999px;padding:2px 9px}
+    .meta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:12.5px;padding-top:4px}
+    .play{color:#fff;background:linear-gradient(90deg,#0b4f9c,#1c8f86);border-radius:999px;padding:6px 16px;font-weight:600;font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase}
+    .note{color:var(--soft);font-size:12.5px;margin:20px 0 0;text-align:center}
   </style>
 </head>
 <body>
-  <header>
-    <img src="../brand/ozone_logo_96.png" alt="" width="44" height="44" />
-    <div><h1>OZONE Games</h1><small>Played on real landscapes</small></div>
-    <span class="sp"></span>
-    <a class="editor" href="../" title="The OZONE landscape editor, where levels are made">Landscape editor ↗</a>
-  </header>
-  <main>
-    <p class="intro">Games played on real terrain of Atlantic Canada, from NRCan elevation data and the province's mapped forests, wetlands and roads. Each opens on its own page and can be installed as an app.</p>
-    <div class="grid" id="games" aria-live="polite"><p class="note">Reading the games…</p></div>
-    <p class="note">Levels are made in the landscape editor (Navigate ▸ Game ▸ Export as game level) and published to each game's levels folder.</p>
-  </main>
+  <canvas id="dawn" aria-hidden="true"></canvas>
+  <div class="page">
+    <section class="splash">
+      <a class="corner" href="../" title="The OZONE landscape editor, where levels are made">Landscape editor ↗</a>
+      <h1 style="margin:0"><img class="logo" src="ozone-games-logo.webp" alt="OZONE Games" width="1046" height="837" /></h1>
+      <p class="tag">Games played on real landscapes of Atlantic Canada.</p>
+      <a class="go" href="#games">Choose a game <i aria-hidden="true"></i></a>
+      <div class="credit">Powered by OZONE Terrain &amp; Vegetation Engine</div>
+    </section>
+    <main class="games" id="games">
+      <div class="shelf">
+        <h2>Games</h2><div class="rule" aria-hidden="true"><b></b></div>
+        <div class="grid" id="list" aria-live="polite"><p class="note">Reading the games…</p></div>
+        <p class="note">Each game opens on its own page and can be installed as an app. Levels are made in the landscape editor.</p>
+      </div>
+    </main>
+  </div>
+  <script src="dawn.js"></script>
   <script>
+    if (window.OzoneDawn) OzoneDawn.run(document.getElementById('dawn'));
     (async function () {
-      const box = document.getElementById('games'), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      // a landscape drawn per game (deterministic from its id): ridges, a valley, a few trees
-      const art = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const r = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
-        const ridge = (y, a, col) => { let d = `M0 150 L0 ${y}`; for (let x = 0; x <= 320; x += 20) d += ` L${x} ${(y + Math.sin(x / (30 + a * 20) + r() * 0.6) * (8 + a * 10) + r() * 6).toFixed(1)}`; return `<path d="${d} L320 150Z" fill="${col}"/>`; };
-        let trees = ''; for (let i = 0; i < 26; i++) { const x = r() * 320, y = 96 + r() * 44, s = 6 + r() * 8; trees += `<path d="M${x.toFixed(1)} ${(y - s * 2).toFixed(1)} L${(x - s / 2).toFixed(1)} ${y.toFixed(1)} L${(x + s / 2).toFixed(1)} ${y.toFixed(1)}Z" fill="${r() < 0.5 ? '#244f39' : '#2e6244'}"/>`; }
-        return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="${(230 + r() * 60).toFixed(0)}" cy="34" r="16" fill="#f4f1d2" opacity=".85"/>${ridge(64, 1, '#3d7a5f')}${ridge(88, .6, '#2f6650')}${ridge(112, .3, '#25553f')}${trees}</svg>`; };
+      const box = document.getElementById('list'), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       let games = [];
       try { const r = await fetch('index.json', { cache: 'no-cache' }); games = (await r.json()).games || []; } catch (e) { box.innerHTML = '<p class="note">The list of games could not be read. Are you offline?</p>'; return; }
-      box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${g.sky ? `<canvas class="sky" data-sky="${esc(g.id)}" aria-hidden="true"></canvas>` : ''}${g.logo ? `<img class="logo" src="../${esc(g.logo)}" alt="${esc(g.name)}" loading="lazy">` : art(g.id)}</div><div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
-      // a game with an animated sky draws it behind its logo (its sky.js, standalone)
+      box.innerHTML = games.map((g) => `<a class="game" href="${esc(g.page || g.id + '/')}"><div class="art">${g.sky ? `<canvas class="sky" data-sky="${esc(g.id)}" aria-hidden="true"></canvas>` : ''}${g.logo ? `<img class="logo" src="../${esc(g.logo)}" alt="" loading="lazy">` : ''}</div><div class="body"><h3>${esc(g.name)}</h3><p>${esc(g.blurb || '')}</p>${g.tags ? `<div class="tags">${g.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<div class="meta"><span data-levels="${esc(g.id)}">&nbsp;</span><span class="play">Play</span></div></div></a>`).join('') || '<p class="note">No games yet.</p>';
+      // a game with an animated sky draws it behind its logo (its own sky.js)
       for (const g of games) if (g.sky) { const sc = document.createElement('script'); sc.src = '../' + g.sky; sc.onload = () => { const cv = box.querySelector(`[data-sky="${CSS.escape(g.id)}"]`); if (cv && window.OzoneSky) OzoneSky.run(cv); }; document.head.append(sc); }
       // how many designed levels each has
       for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + (n === 1 ? ' level' : ' levels'); } catch (e) { /* the count is a nicety */ } }

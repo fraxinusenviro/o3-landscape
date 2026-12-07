@@ -2106,7 +2106,7 @@ function setProject(name){if(name)$('locationName').textContent=String(name).toU
 const SPLASH={t0:performance.now(),gone:false};
 function splash(msg,frac){if(SPLASH.gone)return;const st=$('ozStatus'),bar=$('ozBar');if(st&&msg)st.textContent=msg;if(bar&&frac!=null){bar.style.transform=`scaleX(${clamp(frac,.04,1)})`;bar.parentElement.setAttribute('aria-valuenow',Math.round(frac*100));}}
 function finishSplash(){if(SPLASH.gone)return;SPLASH.gone=true;splash('Ready',1);const wait=Math.max(0,2300-(performance.now()-SPLASH.t0));
-  setTimeout(()=>{$('loading').classList.add('hidden');const q=new URLSearchParams(location.search);if(!q.has('demo')&&location.hash!=='#demo'&&window.HRDEMMapLoader){if(window.OzoneLaunchUI)OzoneLaunchUI.open();else HRDEMMapLoader.open({start:true});}},wait);}
+  setTimeout(()=>{$('loading').classList.add('hidden');const q=new URLSearchParams(location.search);if(!q.has('demo')&&location.hash!=='#demo'&&window.HRDEMMapLoader){if(window.OzoneLaunchUI&&OzoneLaunchUI.kiosk)OzoneLaunchUI.open();else HRDEMMapLoader.open({start:true});}},wait);}
 (function splashProgress(){if(SPLASH.gone)return;const T=VEGLOAD.total||1,D=VEGLOAD.done;
   if(D<T)splash(`Growing trees and ferns · ${D} of ${T}`,.3+.65*D/T);else return finishSplash();
   if(performance.now()-SPLASH.t0>15000)return finishSplash(); // trees go on arriving behind the start screen

@@ -27,26 +27,26 @@ The splash and the status bar show the running build's version (`version.js`). W
 edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
 deploy is a new build; raise the number in `version.js` for a release.
 
-## Design or Play: the first choice (`launch.js`)
+## Opening the app, and OZONE Games (`launch.js`, `games/`)
 
-The app opens on one question.
+The app opens straight on the map: open a project or start a new one. The games have a site of their own, **OZONE Games**
+(`games/`), reached from the editor's **OZONE Games ↗** button (Navigate ▸ Game, and the ribbon's Game group), which opens
+it in a tab of its own so the work in hand stays open.
 
-- **Design** is the workspace as before: open a project or start a new one on the map.
-- **Play** lists the games (for now **Botany Blast**, below). Choosing one loads a **1 km square of Nova Scotia picked at
-  random**, grows a procedural forest on it, reads its mapped water, roads, wetlands and forest stands, puts you on foot
-  and opens the game's start card.
+In the editor, a game can still be played on a **1 km square of Nova Scotia picked at random** (the game's levels card,
+reached from a game's Play again or the pause menu's All games): it grows a procedural forest on the square, reads its
+mapped water, roads, wetlands and forest stands, puts you on foot and opens the game's start card.
 
 How the square is chosen: a point is drawn, by area, inside coarse outlines of the province's land. A small read of the
 elevation data then checks that the square is on LiDAR coverage, is mostly land and is not dead flat; if not, another point
 is drawn (up to ten). The load needs a connection and takes up to a minute; *Stop* cancels it. The square opens as an
-ordinary project named after the game and its region, so it can be worked on in Design afterwards. `?demo` still skips
-the choice and opens the demonstration terrain.
+ordinary project named after the game and its region, so it can be worked on afterwards. `?demo` skips the map loader
+and opens the demonstration terrain.
 
 **While playing, the editing tools are put away**: the ribbon, the Contents, Editor and Asset panels, the view tabs, the
 tool bar, the phone's bottom bar, the instruments and the workspace buttons, and the tool and view keyboard shortcuts.
 What stays is the view, the move pad and the game. The game's read-out carries its own Walk · Drive · Fly switch.
-**Leave game** (top right, on the start card, or at the end) closes the game, brings the editing tools back and asks the
-first question again.
+**Leave game** (top right, on the start card, or at the end) closes the game and brings the editing tools back.
 
 The game's read-out is one bar at the foot of the view (full width on a phone), and the move pad and the torch and mute
 buttons sit above it, so nothing covers the controls. The species card goes under whatever holds the top of the view
@@ -756,7 +756,10 @@ season, wind, surface and speed — is pure and tested (`test/audio.test.js`). R
 
 The landscape editor makes the levels; each game runs as a web app of its own.
 
-- **Game browser**, `games/` — every game in `games/index.json`, with its designed levels, each opening on its own page.
+- **OZONE Games**, `games/` — a splash (the OZONE Games logo, `games/ozone-games-logo.webp`, over a watercolour dawn of
+  rolling hills drawn by one fragment shader, `games/dawn.js`: drifting slowly, one still frame for reduced motion, the
+  page's own gradient with no WebGL), then every game in `games/index.json` with its designed levels, each opening on its
+  own page.
 - **A game's own page**, e.g. `games/botanyblast/` or `games/acornalley/` — the same engine, nothing copied (the page is generated from
   `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
   the game alone: no ribbon, docks, Workspace or editing panels, ever. Its splash, level menu and start card show the

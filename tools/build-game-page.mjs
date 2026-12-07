@@ -29,8 +29,8 @@ export function buildGamePage(html, game) {
   // the splash shows the game's own logo (games/<id>/logo.webp) in place of OZONE's, on the game's own ground
   swap(/<div id="loading" class="oz-splash"([^>]*)>/, `<div id="loading" class="oz-splash oz-game oz-game-${game.splash || 'light'}"$1>`, 'the splash');
   swap(/      <img class="oz-logo" src="brand\/ozone_logo\.png"[^>]*\/>\n      <img class="oz-word" src="brand\/ozone_word\.png"[^>]*\/>\n      <div class="oz-sub">[^<]*<\/div>/,
-    (game.logo === false ? `      <div class="oz-game-title">${game.title}</div>\n` : `      <img class="oz-game-logo" src="${dir}logo.webp" alt="${game.title}" />\n`) + `      <div class="oz-sub oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</div>`, 'the splash logo');
-  swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta">$1', 'the splash footer');
+    (game.logo === false ? `      <div class="oz-game-title">${game.title}</div>\n` : `      <img class="oz-game-logo" src="${dir}logo.webp" alt="${game.title}" />\n`).replace(/\n$/, ''), 'the splash logo');
+  swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta"><span class="oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</span>$1', 'the splash footer');
   swap(/<link rel="manifest" href="manifest\.webmanifest" \/>/, `<link rel="manifest" href="${dir}manifest.webmanifest" />`, 'the manifest link');
   return out;
 }

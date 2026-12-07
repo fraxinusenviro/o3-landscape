@@ -33,7 +33,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof S
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   function show(on, opts) {
-    on = !!on && touchy(); if (on) build(); if (!zone) return; rest(); st.onMove = (opts && opts.onMove) || null; st.run = !opts || opts.run !== false; st.on = on; zone.hidden = !on;
+    on = !!on && touchy(); if (on) build(); if (!zone) return; rest(); if (!(opts && opts.keep)) st.opts = opts || null; st.onMove = (opts && opts.onMove) || null; st.run = !opts || opts.run !== false; st.on = on; zone.hidden = !on;
     if (on) document.body.dataset.stick = '1'; else delete document.body.dataset.stick;
   }
   window.addEventListener('blur', () => { if (pid != null) rest(); });

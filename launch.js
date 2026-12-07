@@ -51,7 +51,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function open() { box.hidden = false; if (KIOSK) levels(KIOSK); else show('choose'); }
   function close() { box.hidden = true; }
   /* Leaving a game: the game is closed, the editing chrome comes back, and the first question is asked again. */
-  function leave() { if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (window.ZombieRidge) ZombieRidge.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
+  function leave() { if (window.OzonePause) OzonePause.detach(); if (window.BotanyGame) BotanyGame.quit(); if (window.AcornAlley) AcornAlley.quit(); if (window.ZombieRidge) ZombieRidge.quit(); if (!KIOSK) delete document.body.dataset.play; window.dispatchEvent(new Event('resize')); open(); }
   function leaveBtn() { if ($l('playLeave')) return; const a = document.querySelector('.top-actions'); if (!a) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'playLeave'; b.className = 'play-leave'; b.title = KIOSK ? 'Leave the game and go back to the levels' : 'Leave the game and go back to the start'; b.innerHTML = '<span aria-hidden="true">✕</span> ' + (KIOSK ? 'Levels' : 'Leave game'); b.addEventListener('click', leave); a.append(b); }
   function design() { close(); if (window.HRDEMMapLoader) HRDEMMapLoader.open({ start: true }); }
   // Once the ground is ready: Play mode, the editing tools put away, the game's start card.
@@ -112,5 +112,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   });
   const gameOf = (id) => L.GAMES.find((g) => g.id === id) || L.GAMES[0];
   if (KIOSK) { $l('launchLevelsTitle').textContent = KIOSK.name; for (const e of box.querySelectorAll('.eyebrow')) e.textContent = KIOSK.name.toUpperCase() + ' / PLAY'; }
-  window.OzoneLaunchUI = { kiosk: KIOSK ? KIOSK.id : null, open, close, leave, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };
+  window.OzoneLaunchUI = { kiosk: KIOSK ? KIOSK.id : null, open, close, leave, games: () => { if (KIOSK) { location.href = 'games/'; return; } open(); show('games'); }, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };
 })();

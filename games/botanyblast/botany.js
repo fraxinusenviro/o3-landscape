@@ -281,7 +281,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   /* ---- the game */
   const player = () => (S.mode === 'drive' && typeof DRIVE !== 'undefined' && DRIVE.spawned ? [DRIVE.x, DRIVE.y + 1, DRIVE.z] : [S.camera.x, S.camera.y, S.camera.z]);
   const terrainKey = () => (S.source || '') + ':' + Math.round(S.width) + ':' + (S.origin ? S.origin.map((v) => v.toFixed(3)).join(',') : '');
-  const now = () => performance.now() / 1000, clock = () => (G.over ? G.tEnd : now() - G.t0);
+  const now = () => performance.now() / 1000, clock = () => (G.over ? G.tEnd : (G.paused ? G.pauseAt : now()) - G.t0);
   function start(mode) {
     return loadSpecies().then(() => {
       // a level (games/levelkit.js) may set the clock, how many plants, and whether they stand in the same places every game
@@ -290,12 +290,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       G.obs = B.place({ species: G.species, width: S.width, depth: S.depth, count: (LS && LS.count) || B.countFor(S.width, S.depth), seed: G.seed, siteAt });
       if (G.obs.length < 8) { showToast('Botany Blast found too little ground to plant here'); return false; }
       for (const o of G.obs) { const d = waterAt(o.x, o.z); o.y = heightAt(o.x, o.z) + Math.max(0, d) + 1.9; }
-      G.gone = new Set(); G.game = B.newGame(G.mode, minutes * 60); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; uploadMarkers(); buildUI(); if (window.OzoneStick) OzoneStick.show(true); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
+      G.gone = new Set(); G.game = B.newGame(G.mode, minutes * 60); G.t0 = now(); G.over = false; G.on = true; G.heatRev = -1; G.pinned = false; G.paused = false; uploadMarkers(); buildUI(); if (window.OzoneStick) OzoneStick.show(true);
+      if (window.OzonePause) OzonePause.attach({ pause: () => { G.paused = true; G.pauseAt = now(); }, resume: (d) => { G.paused = false; G.t0 += d; if (G.cardT) G.cardT += d * 1000; }, restart: () => again() }); hideCard(); if ($b('bbStart')) $b('bbStart').hidden = true; $b('bbEnd').hidden = true; $b('bbHud').hidden = false; syncHud(true);
       showToast('Botany Blast · ' + G.obs.length + ' plants to find' + (G.mode === 'blitz' ? ' · ' + minutes + ' minutes' : '')); return true;
     }, (e) => { showToast('Botany Blast could not load its plants (' + e.message + ')'); return false; });
   }
   function finish() {
-    if (!G.on || G.over) return; G.over = true; G.tEnd = now() - G.t0; const s = B.summary(G.game, G.species, G.obs), k = terrainKey() + ':' + G.mode, best = G.best[k] || 0, record = s.score > best;
+    if (!G.on || G.over) return; if (window.OzonePause) OzonePause.detach(); G.over = true; G.tEnd = now() - G.t0; const s = B.summary(G.game, G.species, G.obs), k = terrainKey() + ':' + G.mode, best = G.best[k] || 0, record = s.score > best;
     if (record) { G.best[k] = s.score; try { localStorage.setItem('ozone.botany.best', JSON.stringify(G.best)); } catch (e) { /* not kept */ } }
     const rare = s.concern.slice(0, 3).map((p) => `<i>${esc(p.scientific)}</i> (${esc(p.srank)})`).join(', ');
     $b('bbEndBody').innerHTML = `<div class="bb-title">${esc(s.title)}</div><div class="bb-big">${s.score.toLocaleString()}<small> points${record ? ' · your best here' : best ? ' · best ' + best.toLocaleString() : ''}</small></div>` +
@@ -303,7 +304,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
       `<p>${s.native} native and ${s.introduced} introduced${s.best ? ` · best find <i>${esc(s.best.scientific)}</i>` : ''}${rare ? `<br>Of conservation concern: ${rare}` : ''}</p><p class="bb-note">These placements were generated from the scene for the game. They are not records of where any plant grows.</p>`;
     $b('bbEnd').hidden = false; syncHud(true); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2);
   }
-  function quit() { if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; lift(null); }
+  function quit() { if (G.on && window.OzonePause) OzonePause.detach(); if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['bbHud', 'bbCard', 'bbList', 'bbEnd', 'bbStart']) if ($b(id)) $b(id).hidden = true; lift(null); }
   function take(o) {
     const sp = G.species[o.sp], r = B.collect(G.game, sp, o.habitat, now() - G.t0); G.gone.add(o.id);
     const i = G.obs.indexOf(o), a = new Float32Array([0]); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, i * 32 + 24, a);
@@ -312,7 +313,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.B
   }
   window.drawBotany = function (proj, view, time) {
     if (!G.on || !prog) return;
-    if (!G.over) {
+    if (!G.over && !G.paused) {
       const [px, py, pz] = player(), reach = B.reachFor(S.mode), low = S.mode === 'fly' || S.mode === 'orbit' ? 14 : 1e9;
       for (const o of G.obs) { if (G.gone.has(o.id)) continue; const dx = o.x - px, dz = o.z - pz; if (dx * dx + dz * dz < reach * reach && Math.abs(py - o.y) < low) { take(o); break; } }
       if (G.game.limit && now() - G.t0 >= G.game.limit) finish();

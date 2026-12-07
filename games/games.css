@@ -1,0 +1,29 @@
+/* OZONE games — shared: the pause panel, and every game dialog made QUIET. Loaded after each game's own stylesheet, so these
+   rules win: one calm look for the start, end and pause cards and the banners of all the games — a dark, see-through card,
+   small type, muted titles, outlined buttons and one plain primary. */
+.game-pause{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,10,10,.42);backdrop-filter:blur(3px)}.game-pause[hidden]{display:none}
+.game-pause-card{min-width:220px;padding:16px 18px 12px;border-radius:12px;background:rgba(14,20,20,.86);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 40px rgba(0,0,0,.4);text-align:center;font:13px/1.4 system-ui,sans-serif;color:#dfe8e4}
+.game-pause-title{font:600 15px/1.2 system-ui,sans-serif;letter-spacing:.3px;margin-bottom:12px;color:#e9f2ed}
+.game-pause-btns{display:grid;gap:6px}.game-pause-note{margin-top:10px;font-size:11px;opacity:.5}
+.game-pause-btn{width:34px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;margin-right:6px}.game-pause-btn[hidden]{display:none!important}
+.game-pause-btns button,html .aa-btns button,html .zr-btns button,html .bb-end .bb-btns button,html .bb-start .bb-btns button,html #bbStartLeave{
+  min-height:34px;padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dfe8e4;font:500 13px system-ui,sans-serif;cursor:pointer;flex:0 1 auto}
+.game-pause-btns button:hover,html .aa-btns button:hover,html .zr-btns button:hover,html .bb-end .bb-btns button:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}
+.game-pause-btns button.go,html .aa-btns button.aa-go,html .zr-btns button.zr-go{background:rgba(233,242,237,.92);border-color:transparent;color:#132321;font-weight:600}
+html .bb-start .bb-btns button b{font-weight:600}html .bb-start .bb-btns button small{color:#9fb3ac}
+/* the start and end cards */
+html .aa-card,html .zr-card,html .bb-end,html .bb-start{width:min(400px,calc(100% - 24px));padding:16px 18px 14px;border-radius:12px;background:rgba(14,20,20,.84);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 40px rgba(0,0,0,.4);color:#cfdad5;font:13px/1.5 system-ui,sans-serif;backdrop-filter:blur(6px)}
+html .aa-card p,html .zr-card p,html .bb-end p,html .bb-start p{margin:.45em 0}
+html .aa-title,html .zr-title,html .bb-title{font:600 16px/1.3 system-ui,sans-serif;letter-spacing:.2px;color:#e9f2ed;margin-bottom:4px}
+html .aa-big,html .zr-big{font:700 30px/1.1 system-ui,sans-serif;color:#e9f2ed;margin:4px 0}html .aa-sub,html .zr-sub{font-size:12px;opacity:.65}
+html .aa-stats,html .zr-stats{gap:12px;font-size:12px;opacity:.85}html .aa-stats b,html .zr-stats b{color:#e9f2ed}
+html .aa-crew,html .zr-crew{font-size:12px;opacity:.85;margin:8px 0}html .aa-crew b,html .zr-crew b{color:#dfe8e4}html .aa-crew span::before{opacity:.8}
+html .aa-note,html .bb-start .bb-note,html .bb-end .bb-note{font-size:11px;opacity:.5}
+html .aa-logo{width:min(220px,64%);margin:-2px auto 2px}html .bb-logo{width:min(150px,44%);margin:-2px auto 2px}
+html .aa-x,html .zr-x,html .bb-start .bb-x{font-size:18px;opacity:.55;top:6px;right:8px}
+html .aa-btns,html .zr-btns{margin-top:10px;gap:6px}
+/* banners: a caption, not a shout */
+html .aa-banner,html .zr-banner b{font:600 clamp(18px,3.2vw,26px)/1.2 system-ui,sans-serif;letter-spacing:.4px;color:#f1f4f2;text-shadow:0 2px 10px rgba(0,0,0,.65)}
+html .zr-banner small{font:500 12px system-ui,sans-serif;opacity:.8;margin-top:4px}html .aa-pop{font:600 17px system-ui,sans-serif}
+/* the splash credit, small at the foot */
+.oz-splash .oz-meta .oz-powered{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;opacity:.75}

@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="games/botanyblast/botany.css" />
   <link rel="stylesheet" href="games/acornalley/acorn.css" />
   <link rel="stylesheet" href="games/zombieridge/zombie.css" />
+  <link rel="stylesheet" href="games/games.css" />
   <link rel="stylesheet" href="earthworks.css" />
   <link rel="stylesheet" href="watercourse.css" />
   <link rel="stylesheet" href="atmosphere.css" />
@@ -28,10 +29,9 @@
   <div id="loading" class="oz-splash oz-game oz-game-dark" role="status" aria-label="Loading OZONE Terrain &amp; Vegetation Engine">
     <div class="oz-stack">
       <img class="oz-game-logo" src="games/acornalley/logo.webp" alt="Acorn Alley" />
-      <div class="oz-sub oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</div>
       <div class="oz-load"><div class="oz-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="ozBar"></i></div><div class="oz-status" id="ozStatus" aria-live="polite">Starting…</div></div>
     </div>
-    <div class="oz-meta"><span id="ozVersion" title="The version of this build"></span></div>
+    <div class="oz-meta"><span class="oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</span><span id="ozVersion" title="The version of this build"></span></div>
   </div>
   <div id="app">
     <header class="topbar">
@@ -391,6 +391,7 @@
   <script src="audio.js" defer></script>
   <script src="games/levelkit.js" defer></script>
   <script src="games/stick.js" defer></script>
+  <script src="games/pause.js" defer></script>
   <script src="games/botanyblast/botany.js" defer></script>
   <script src="games/acornalley/acorn.js" defer></script>
   <script src="games/zombieridge/rig.js" defer></script>

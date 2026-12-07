@@ -267,6 +267,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     initGL(); loadRig(); buildUI(); G.game = Z.newGame(); G.zombies = []; G.on = true; G.over = false; G.breakTo = now() + 3; G.hurtT = 0;
     if (typeof setMode === 'function' && S.mode !== 'walk') setMode('walk'); S.avatar = false; if ($z('avatarToggle')) $z('avatarToggle').checked = false;
     dusk(true); $z('zrStart').hidden = true; $z('zrEnd').hidden = true; $z('zrHud').hidden = false; $z('zrCross').hidden = false; $z('zrGun').hidden = false; $z('zrThreat').hidden = false; $z('zrThreat').classList.toggle('folded', !!G.radarOff); $z('zrTouch').hidden = !touchy(); setRun(false); if (window.OzoneStick) OzoneStick.show(true); G.bob = 0; G.px = S.camera.x; G.pz = S.camera.z;
+    G.paused = false; if (window.OzonePause) OzonePause.attach({ pause: () => { G.paused = true; G.firing = false; }, resume: (d) => { G.paused = false; lastT = 0; if (G.breakTo) G.breakTo += d; G.hurtT += d; G.game.lastShot += d; groanT += d; }, restart: () => start() });
     dryLand(); banner('Get ready', touchy() ? 'They are coming' : 'Click the view to aim'); syncHud();
     return true;
   }
@@ -281,17 +282,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Dusk for the game (and the hour it was, put back afterwards). */
   function dusk(on) { const s = $z('sunSlider'); if (!s) return; if (on) { if (G.hourWas == null) G.hourWas = s.value; s.value = 19.5; } else { if (G.hourWas == null) return; s.value = G.hourWas; G.hourWas = null; } s.dispatchEvent(new Event('input', { bubbles: true })); }
   function finish() {
-    if (!G.on || G.over) return; G.over = true; const g = G.game, record = g.score > G.best; if (record) { G.best = g.score; try { localStorage.setItem('ozone.zombie.best', String(g.score)); } catch (e) { /* not kept */ } }
+    if (!G.on || G.over) return; if (window.OzonePause) OzonePause.detach(); G.over = true; const g = G.game, record = g.score > G.best; if (record) { G.best = g.score; try { localStorage.setItem('ozone.zombie.best', String(g.score)); } catch (e) { /* not kept */ } }
     if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     $z('zrEndBody').innerHTML = `<div class="zr-title">${g.health > 0 ? 'You walked away' : 'They got you'}</div><div class="zr-big">${g.score.toLocaleString()}</div><div class="zr-sub">${record ? 'A new best on this device' : 'Best on this device: ' + G.best.toLocaleString()}</div>` +
       `<div class="zr-stats"><span>wave <b>${g.wave}</b></span><span><b>${g.kills}</b> put down</span><span><b>${g.heads}</b> head shots</span><span><b>${Z.accuracy(g)}%</b> of shots hit</span></div>`;
     $z('zrEnd').hidden = false; $z('zrCross').hidden = true; $z('zrGun').hidden = true; $z('zrThreat').hidden = true; $z('zrTouch').hidden = true; setRun(false); if (window.OzoneStick) OzoneStick.show(false); banner('');
   }
-  function quit() { if (G.on) { setRun(false); if (window.OzoneStick) OzoneStick.show(false); } G.on = false; G.over = false; G.zombies = []; nInst = 0; dusk(false); for (const id of ['zrHud', 'zrStart', 'zrEnd', 'zrCross', 'zrTouch', 'zrBanner', 'zrVig', 'zrGun', 'zrThreat']) if ($z(id)) $z(id).hidden = true; }
+  function quit() { if (G.on && window.OzonePause) OzonePause.detach(); if (G.on) { setRun(false); if (window.OzoneStick) OzoneStick.show(false); } G.on = false; G.over = false; G.zombies = []; nInst = 0; dusk(false); for (const id of ['zrHud', 'zrStart', 'zrEnd', 'zrCross', 'zrTouch', 'zrBanner', 'zrVig', 'zrGun', 'zrThreat']) if ($z(id)) $z(id).hidden = true; }
   function banner(text, sub) { const b = $z('zrBanner'); if (!b) return; b.innerHTML = text ? `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : ''; b.hidden = !text; clearTimeout(b._t); if (text) b._t = setTimeout(() => { b.hidden = true; }, 2400); }
 
   function shoot() {
-    if (!G.on || G.over) return; const g = G.game, t = now();
+    if (!G.on || G.over || G.paused) return; const g = G.game, t = now();
     if (g.reloadT > 0) return; if (g.ammo <= 0) { sound('dry'); return; } if (!Z.canFire(g, t)) return;
     Z.fire(g, t); sound('shot'); flash();
     const c = S.camera, origin = [c.x, c.y, c.z], dir = forwardVector(), h = Z.rayHit(origin, dir, G.zombies, (z) => feet(z.x, z.z), Z.WEAPON.range);
@@ -304,7 +305,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   window.drawZombies = function (proj, view, time) {
     if (!G.on || !prog) return; if (typeof SHADOW !== 'undefined' && SHADOW.pass) return;
     const t = now(), dt = Math.min(0.06, lastT ? t - lastT : 0.016); lastT = t;
-    if (!G.over) {
+    if (!G.over && !G.paused) {
       const g = G.game, p = me(); Z.tick(g, dt); if (G.firing) shoot();
       { const sp = Math.hypot(p.x - G.px, p.z - G.pz) / Math.max(dt, 1e-3); G.px = p.x; G.pz = p.z; G.bob += dt * Math.min(sp, 14) * 1.5; const amp = Math.min(1, sp / 5), el = $z('zrGun').firstChild;
         el.style.transform = `translate(${(Math.sin(G.bob) * 7 * amp).toFixed(1)}px,${(Math.abs(Math.cos(G.bob)) * 9 * amp + (g.reloadT > 0 ? 70 : 0)).toFixed(1)}px) rotate(${g.reloadT > 0 ? 9 : 0}deg)`; $z('zrGun').classList.toggle('run', sp > 7); }
@@ -323,13 +324,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       }
       if (alive && t - groanT > 6 + Math.random() * 5) { groanT = t; sound('groan'); }
     }
-    if (rig) drawRig(proj, view, dt); else { upload(); drawScene(proj, view, time); }
+    if (rig) drawRig(proj, view, G.paused ? 0 : dt); else { upload(); drawScene(proj, view, time); }
     if (t - hudT > 0.12) { hudT = t; syncHud(); syncRadar(); }
   };
 
   /* ---- controls */
   const touchy = () => matchMedia('(pointer: coarse)').matches;
-  canvas.addEventListener('mousedown', (e) => { if (!G.on || G.over || e.button !== 0) return; if (document.pointerLockElement === canvas || touchy()) { G.firing = true; shoot(); } });
+  // Esc lets the pointer go before any key reaches the page: losing it mid-game pauses, as in any shooter
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && G.on && !G.over && !G.paused && window.OzonePause) OzonePause.pause(); });
+  canvas.addEventListener('mousedown', (e) => { if (!G.on || G.over || G.paused || e.button !== 0) return; if (document.pointerLockElement === canvas || touchy()) { G.firing = true; shoot(); } });
   window.addEventListener('mouseup', () => { G.firing = false; });
   window.addEventListener('keydown', (e) => {
     if (!G.on || G.over || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;

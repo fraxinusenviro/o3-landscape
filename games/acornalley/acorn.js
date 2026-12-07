@@ -373,17 +373,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (!G.g && !setUp()) { showToast('Acorn Alley needs roads: this level has none mapped on it'); return false; }
     G.game = A.newGame(); G.eaten = new Uint8Array(G.acorns.length); G.left = G.acorns.length; G.on = true; G.over = false; G.hold = now() + 1.6;
     place(); buildUI(); $a('aaStart').hidden = true; $a('aaEnd').hidden = true; $a('aaHud').hidden = false; $a('aaPad').hidden = true; if (window.OzoneStick) OzoneStick.show(true, { run: false, onMove: (x, y, mag) => { if (mag > 0.35 && G.on && !G.over) { const up = screenDir('up'), rt = screenDir('right'), l = Math.hypot(x, y) || 1; G.me.want = [(rt[0] * x - up[0] * y) / l, (rt[1] * x - up[1] * y) / l]; } } });
+    G.paused = false; if (window.OzonePause) OzonePause.attach({ pause: () => { G.paused = true; }, resume: (d) => { G.paused = false; lastT = 0; if (G.hold) G.hold += d; G.frightTo += d; G.roundT0 += d; for (const c of G.coons) c.releaseAt += d; }, restart: () => start() });
     if (typeof setMode === 'function') setMode('orbit'); S.orbit.dist = G.zoom || 95; S.camera.pitch = -1.12; follow(); syncHud(); banner('Ready!');
     return true;
   }
   function follow() { S.orbit.x = G.me.x; S.orbit.z = G.me.z; S.orbit.y = ground(G.me.x, G.me.z) + 2; }
   function finish() {
-    if (!G.on || G.over) return; G.over = true; const s = G.game.score, record = s > G.best; if (record) { G.best = s; try { localStorage.setItem('ozone.acorn.best', String(s)); } catch (e) { /* not kept */ } }
+    if (!G.on || G.over) return; if (window.OzonePause) OzonePause.detach(); G.over = true; const s = G.game.score, record = s > G.best; if (record) { G.best = s; try { localStorage.setItem('ozone.acorn.best', String(s)); } catch (e) { /* not kept */ } }
     $a('aaEndBody').innerHTML = `<div class="aa-title">${G.game.lives > 0 ? 'Well gathered' : 'Caught!'}</div><div class="aa-big">${s.toLocaleString()}</div><div class="aa-sub">${record ? 'A new best on this device' : 'Best on this device: ' + G.best.toLocaleString()}</div>` +
       `<div class="aa-stats"><span><b>${G.game.acorns}</b> acorns</span><span><b>${G.game.raccoons}</b> raccoons sent home</span><span>round <b>${G.game.round}</b></span></div>`;
     $a('aaEnd').hidden = false; banner('');
   }
-  function quit() { if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaPad', 'aaBanner']) if ($a(id)) $a(id).hidden = true; }
+  function quit() { if (G.on && window.OzonePause) OzonePause.detach(); if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaPad', 'aaBanner']) if ($a(id)) $a(id).hidden = true; }
   function banner(text) { const b = $a('aaBanner'); if (!b) return; b.textContent = text; b.hidden = !text; }
 
   const speedsNow = () => A.speeds(G.game.round);
@@ -434,6 +435,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   window.drawAcorn = function (proj, view, time) {
     if (!G.on || !prog) return; const t = now(), dt = Math.min(0.06, lastT ? t - lastT : 0.016); lastT = t;
     if (typeof SHADOW !== 'undefined' && SHADOW.pass) return;
+    if (!G.over && G.paused) { follow(); upload(time); drawScene(proj, view, time); return; }
     if (!G.over) {
       if (G.hold && t < G.hold) { /* a pause: getting ready, caught, or a round cleared */ }
       else { if (G.hold) { G.hold = 0; banner(''); const f = G.afterHold; G.afterHold = null; if (f) { f(); } } if (!G.over && !G.hold) { stepMe(dt, t); for (const c of G.coons) stepCoon(c, dt, t); collide(t); } }

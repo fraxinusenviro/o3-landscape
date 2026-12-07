@@ -8,6 +8,8 @@ games/
   index.html                 the game browser: every game in index.json, each opening on its own page
   index.json                 the list of games (id, name, page, blurb, tags, levels)
   levelkit.js                the level format and its loader (OzoneLevel, OzoneLevelUI), shared by every game
+  pause.js                   pause and the way out (OzonePause.attach({ pause, resume, restart }) on start, detach() when the round ends)
+  games.css                  the pause panel, and one quiet look for every game's cards and banners (loaded after each game's own CSS)
   stick.js                   the touch stick every game moves with (OzoneStick.show(true) on start, show(false) on quit)
   botanyblast/
     index.html               the game's own page: GENERATED from ../../index.html by tools/build-game-page.mjs
@@ -34,7 +36,7 @@ games/
 `games/<id>/index.html` is the explorer's page with a `<base href="../../">` — so every script, style, texture and the
 service worker are the shared ones, nothing is copied — and a flag (`window.OZONE_GAME`, `html[data-kiosk]`) that makes the
 engine that game alone. Its loading splash shows the game's logo, with "Powered by OZONE Terrain & Vegetation Engine" in
-small print beneath it, and no data-source or company tags; while a level is played the top bar names the level and its
+small print at its foot, and no data-source or company tags; while a level is played the top bar names the level and its
 place. The editing surfaces (ribbon, docks, Workspace, Open area, panels, level export) are never shown,
 the launcher opens on the game's levels with no Design choice, and a finished or abandoned game comes back to its levels.
 It is **generated**: after any change to the root `index.html`, run `node tools/build-game-page.mjs`

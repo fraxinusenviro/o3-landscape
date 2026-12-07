@@ -756,8 +756,14 @@ The landscape editor makes the levels; each game runs as a web app of its own.
 - **A game's own page**, e.g. `games/botanyblast/` or `games/acornalley/` — the same engine, nothing copied (the page is generated from
   `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
   the game alone: no ribbon, docks, Workspace or editing panels, ever. Its splash, level menu and start card show the
-  game's logo, and the splash says in small print that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's published levels (for now, Level 1 alone); a finished game's
+  game's logo; the splash says, in small print at its foot, that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's published levels (for now, Level 1 alone); a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
+- **Pause and the way out.** While a game is played the top bar has a pause button beside *Levels*; **P** or **Esc**
+  pause too (in Zombie Ridge Esc first lets the pointer go, and that pauses), and so does switching away from the tab.
+  Paused, the clock stops and nothing moves; the panel offers Resume, Restart, Levels (this game's) and All games (the
+  game browser). `games/pause.js` is shared by every game.
+- **Quiet dialogs.** Every game's start, end and pause card and its banners share one calm look (`games/games.css`):
+  a dark, see-through card, small type, muted titles and outlined buttons.
 - **Touch movement** in every game is one stick (`games/stick.js`): put a thumb down anywhere in the lower left of
   the view and slide; the further, the faster, and on foot the rim runs. It replaces the four-button pad while a game
   is played. A drag anywhere else still looks around.

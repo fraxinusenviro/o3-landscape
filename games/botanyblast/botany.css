@@ -83,7 +83,7 @@
  * game's own panels stay. Leaving the game takes the attribute off and everything comes back as it was. */
 body[data-play] #app .stu-ribbon,body[data-play] #app .stu-dock,body[data-play] #app .stu-split,body[data-play] #app .stu-edge,
 body[data-play] #app .stu-ctx,body[data-play] #app .stu-mbar,body[data-play] #app .stu-scrim,body[data-play] #app .vt-strip,
-body[data-play] #app .top-actions>*:not(#updateButton):not(#playLeave),body[data-play] #app .stu-menu-btn,
+body[data-play] #app .top-actions>*:not(#updateButton):not(#playLeave):not(#gamePauseBtn),body[data-play] #app .stu-menu-btn,
 body[data-play] #app #telemetry,body[data-play] #app #navigator,body[data-play] #app .minimap-wrap,body[data-play] #app .side-panel,
 body[data-play] #app .expand-control,body[data-play] #app .footer,body[data-play] #buildDock,body[data-play] #bbStartX{display:none!important}
 body:not([data-play]) .bb-play-only,#updateButton[hidden]{display:none!important}
@@ -115,7 +115,7 @@ body:not([data-play]) .play-leave{display:none}
 html[data-kiosk] #launch [data-pane="choose"],html[data-kiosk] #launch [data-pane="games"],html[data-kiosk] #launch [data-pane="levels"] [data-back],
 html[data-kiosk] #levelExportButton,html[data-kiosk] #mapPicker{display:none!important}
 html[data-kiosk] #app .stu-ribbon,html[data-kiosk] #app .stu-dock,html[data-kiosk] #app .stu-split,html[data-kiosk] #app .stu-edge,html[data-kiosk] #app .stu-ctx,
-html[data-kiosk] #app .stu-mbar,html[data-kiosk] #app .stu-scrim,html[data-kiosk] #app .vt-strip,html[data-kiosk] #app .top-actions>*:not(#updateButton):not(#playLeave),
+html[data-kiosk] #app .stu-mbar,html[data-kiosk] #app .stu-scrim,html[data-kiosk] #app .vt-strip,html[data-kiosk] #app .top-actions>*:not(#updateButton):not(#playLeave):not(#gamePauseBtn),
 html[data-kiosk] #app .stu-menu-btn,html[data-kiosk] #app .side-panel,html[data-kiosk] #app .expand-control,html[data-kiosk] #app .footer,html[data-kiosk] #buildDock{display:none!important}
 
 /* the game's logo at the top of the start card */

@@ -22,6 +22,8 @@ const S = { width:520, depth:520, heights:new Float32Array(N*N), min:0, max:100,
   contours:{show:false,interval:1,index:5,color:[.13,.10,.06],width:.55,idxScale:1.6,alpha:.7},
   keys:new Set(), trees:0, frame:0, fps:60, lastTime:0, lastMini:0, dragging:false, orientDrag:null, clicked:false};
 const TAU = Math.PI*2;
+// The Orbit view's navigation (see GRAB NAVIGATION below): its style, the drag in hand, the zoom's glide and any flight.
+const NAVG={style:(()=>{try{return localStorage.getItem('ozone.orbitStyle')==='classic'?'classic':'grab';}catch(e){return 'grab';}})(),g:null,zoom:{wheel:0,delta:[0,0,0],at:[0,0]},tween:null,tapUsed:0,lastTap:null,marker:null,cursor:'',keyMove:false};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -1434,7 +1436,9 @@ function resize(){let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(wi
 function forwardVector(){return [Math.sin(S.camera.yaw)*Math.cos(S.camera.pitch),Math.sin(S.camera.pitch),-Math.cos(S.camera.yaw)*Math.cos(S.camera.pitch)];}
 function getCameraView(){let c=S.camera;if(S.mode==='drive'&&typeof driveView==='function'&&!S.tour.playing)return driveView();if(S.mode==='orbit'){
   let x=S.orbit.x+Math.sin(c.yaw)*Math.cos(c.pitch)*S.orbit.dist,z=S.orbit.z+Math.cos(c.yaw)*Math.cos(c.pitch)*S.orbit.dist;
-  let y=S.orbit.y+Math.sin(-c.pitch)*S.orbit.dist;c.x=x;c.y=Math.max(heightAt(clamp(x,-S.width/2,S.width/2),clamp(z,-S.depth/2,S.depth/2))+3,y);c.z=z;
+  let y=S.orbit.y+Math.sin(-c.pitch)*S.orbit.dist;const floor=heightAt(clamp(x,-S.width/2,S.width/2),clamp(z,-S.depth/2,S.depth/2))+3;
+  if(y<floor&&NAVG.style==='grab'){S.orbit.y+=floor-y;y=floor;} // Grab: the ground lifts the target with the camera, so the view keeps its direction
+  c.x=x;c.y=Math.max(floor,y);c.z=z;
   return lookAt([c.x,c.y,c.z],[S.orbit.x,S.orbit.y,S.orbit.z]);}
 const f=forwardVector();
   if(S.mode==='walk'&&S.avatar&&!S.tour.playing){
@@ -1495,7 +1499,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
 }
 // Tobler's hiking function: walking pace against slope, as a share of the pace on the level (fastest on a gentle downgrade).
 function toblerFactor(x,z,dx,dz){const l=Math.hypot(dx,dz)||1,g=(rawHeightAt(x+dx/l*2,z+dz/l*2)-rawHeightAt(x,z))/2;return Math.exp(-3.5*Math.abs(g+.05))/Math.exp(-3.5*.05);}
-function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);
+function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);navFrame(dt);
   if(S.tour.playing){tourStep(dt);return;}
   if(S.mode==='drive'&&typeof driveUpdate==='function'){driveUpdate(dt);return;}
   let front=(k.has('w')||k.has('arrowup')?1:0)-(k.has('s')||k.has('arrowdown')?1:0)-n.jy;
@@ -1510,6 +1514,7 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);
   if(S.mode==='orbit'){
     if(hold==='in')S.orbit.dist=Math.max(12,S.orbit.dist*Math.exp(-dt*1.2));if(hold==='out')S.orbit.dist=Math.min(Math.max(S.width,S.depth)*2.2,S.orbit.dist*Math.exp(dt*1.2));
     if(hold==='up')c.pitch=clamp(c.pitch-dt*.8,-1.4,-.04);if(hold==='down')c.pitch=clamp(c.pitch+dt*.8,-1.4,-.04);
+    if(NAVG.style==='grab'){navKeyPan(front,side,dt,k.has('shift'));return;}
     if(front||side){const sp=step*Math.max(1.5,S.orbit.dist/60);S.orbit.x+=(-Math.sin(c.yaw)*front+Math.cos(c.yaw)*side)*sp;S.orbit.z+=(-Math.cos(c.yaw)*front-Math.sin(c.yaw)*side)*sp;S.orbit.x=clamp(S.orbit.x,-S.width*.48,S.width*.48);S.orbit.z=clamp(S.orbit.z,-S.depth*.48,S.depth*.48);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+22;}
     return;
   }
@@ -1702,7 +1707,7 @@ function drawMinimap(){mc.clearRect(0,0,180,180);if(mapBackground)mc.drawImage(m
 mapCanvas.addEventListener('click',e=>{const r=mapCanvas.getBoundingClientRect(),x=((e.clientX-r.left)/r.width-.5)*S.width,z=((e.clientY-r.top)/r.height-.5)*S.depth;
   if(typeof PAINT!=='undefined'&&PAINT.active)return; // the plan view is painted on while the biome brush is out (paint.js)
   if(S.tour.adding){tourAddPoint(x,z);return;}tourStop();
-  if(S.mode==='orbit'){S.orbit.x=clamp(x,-S.width*.48,S.width*.48);S.orbit.z=clamp(z,-S.depth*.48,S.depth*.48);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+22;}
+  if(S.mode==='orbit'){const h0=heightAt(S.orbit.x,S.orbit.z);S.orbit.x=clamp(x,-S.width*.48,S.width*.48);S.orbit.z=clamp(z,-S.depth*.48,S.depth*.48);S.orbit.y=NAVG.style==='grab'?S.orbit.y+heightAt(S.orbit.x,S.orbit.z)-h0:heightAt(S.orbit.x,S.orbit.z)+22;NAVG.tween=null;}
   else if(S.mode==='drive'&&typeof driveTo==='function')driveTo(x,z);
   else{const agl=S.camera.y-heightAt(S.camera.x,S.camera.z);S.camera.x=clamp(x,-S.width*.485,S.width*.485);S.camera.z=clamp(z,-S.depth*.485,S.depth*.485);S.camera.y=heightAt(S.camera.x,S.camera.z)+(S.mode==='walk'?2.05:agl);}
   lodAnchor=null;});
@@ -1713,8 +1718,9 @@ function setMode(mode){setTimeout(()=>{window.OzoneNightUI&&OzoneNightUI.sync();
   if(mode==='drive')driveEnter(prev);if(typeof driveHud==='function')driveHud();
   if(mode==='walk'){S.camera.y=heightAt(S.camera.x,S.camera.z)+2.05;S.camera.pitch=clamp(S.camera.pitch,-1,1);}
   if(mode==='fly'){S.camera.y=Math.max(S.camera.y,heightAt(S.camera.x,S.camera.z)+8);}
-  if(mode==='orbit'){S.orbit.x=clamp(S.camera.x,-S.width*.45,S.width*.45);S.orbit.z=clamp(S.camera.z,-S.depth*.45,S.depth*.45);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+18;S.camera.pitch=-.47;}
-  showToast(({drive:'Driving · W S throttle and brake · A D steer · SPACE handbrake · V cab view',walk:'Walking mode · follow terrain',fly:'Flight mode · SPACE ascends, CTRL descends',orbit:'Orbit mode · drag to rotate, wheel to zoom'})[mode]);}
+  if(mode==='orbit'){S.orbit.x=clamp(S.camera.x,-S.width*.45,S.width*.45);S.orbit.z=clamp(S.camera.z,-S.depth*.45,S.depth*.45);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+(NAVG.style==='grab'?0:18);S.camera.pitch=-.47;}
+  navReset();if(navHint(mode==='orbit'&&NAVG.style==='grab'))return;
+  showToast(({drive:'Driving · W S throttle and brake · A D steer · SPACE handbrake · V cab view',walk:'Walking mode · follow terrain',fly:'Flight mode · SPACE ascends, CTRL descends',orbit:NAVG.style==='grab'?'Orbit · drag to move, right-drag to look, wheel to zoom':'Orbit mode · drag to rotate, wheel to zoom'})[mode]);}
 function setMouseLook(dx,dy){if(S.mode==='drive'&&typeof driveLook==='function'){driveLook(dx,dy);return;}let scale=S.mode==='orbit'?.004:.00225;S.camera.yaw-=dx*scale;
   S.camera.pitch=clamp(S.camera.pitch-dy*scale,S.mode==='orbit'?-1.4:-1.38,S.mode==='orbit'?-.04:1.38);}
 function setRangeBackground(el){let a=Number(el.min),b=Number(el.max),v=Number(el.value);el.style.background=`linear-gradient(90deg,#bde99a ${(v-a)/(b-a)*100}%,#546b62 ${(v-a)/(b-a)*100}%)`;}
@@ -1805,11 +1811,17 @@ function drawImported(proj,view){const items=S.placed.filter(it=>it.item.startsW
     gl.uniformMatrix4fv(U('uModel'),false,new Float32Array([c,0,-sn,0,0,it.scale,0,0,sn,0,c,0,it.x,heightAt(it.x,it.z),it.z,1]));
     for(const p of m.prims){gl.uniform4fv(U('uColor'),p.color);gl.uniform1f(U('uHasTex'),p.tex?1:0);if(p.tex)gl.bindTexture(gl.TEXTURE_2D,p.tex);gl.bindVertexArray(p.vao);gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_INT,0);}}
   gl.enable(gl.CULL_FACE);}
-// Where a screen point's view ray meets the ground (null if it leaves the square first).
-function groundAt(nx,ny){const v=getCameraView(),t=Math.tan(rad(35)),a=canvas.width/canvas.height,d=[-v[2]+v[0]*nx*t*a+v[1]*ny*t,-v[6]+v[4]*nx*t*a+v[5]*ny*t,-v[10]+v[8]*nx*t*a+v[9]*ny*t],n=Math.hypot(...d),c=S.camera;
-  let prev=0;for(let s=.5;s<3000;s*=1.04){const x=c.x+d[0]/n*s,y=c.y+d[1]/n*s,z=c.z+d[2]/n*s;if(Math.abs(x)>S.width/2||Math.abs(z)>S.depth/2){if(s>10&&y<S.min)return null;prev=s;continue;}
-    if(y<=heightAt(x,z)){let lo=prev,hi=s;for(let q=0;q<12;q++){const m=(lo+hi)/2;(c.y+d[1]/n*m<=heightAt(c.x+d[0]/n*m,c.z+d[2]/n*m))?hi=m:lo=m;}return[c.x+d[0]/n*hi,c.z+d[2]/n*hi];}prev=s;}
+// The view ray through a point of the screen (nx, ny in −1…1, y up), for a view matrix.
+function rayDir(nx,ny,v=getCameraView()){const t=Math.tan(rad(35)),a=canvas.width/canvas.height,d=[-v[2]+v[0]*nx*t*a+v[1]*ny*t,-v[6]+v[4]*nx*t*a+v[5]*ny*t,-v[10]+v[8]*nx*t*a+v[9]*ny*t],n=Math.hypot(...d);return[d[0]/n,d[1]/n,d[2]/n];}
+// Where a screen point's view ray meets the surface, as [x, y, z] (null if it leaves the square first). o.surface 'dsm'
+// meets the canopy where a canopy height model stands, so a crown is taken hold of and not the ground under it; o.far is
+// how far (m) the ray is followed.
+function surfaceHit(nx,ny,o={}){const v=o.view||getCameraView(),d=rayDir(nx,ny,v),c=S.camera,top=o.surface==='dsm'?(x,z)=>heightAt(x,z)+canH(x,z):heightAt,far=o.far||3000;
+  let prev=0;for(let s=.5;s<far;s*=1.04){const x=c.x+d[0]*s,y=c.y+d[1]*s,z=c.z+d[2]*s;if(Math.abs(x)>S.width/2||Math.abs(z)>S.depth/2){if(s>10&&y<S.min)return null;prev=s;continue;}
+    if(y<=top(x,z)){let lo=prev,hi=s;for(let q=0;q<12;q++){const m=(lo+hi)/2;(c.y+d[1]*m<=top(c.x+d[0]*m,c.z+d[2]*m))?hi=m:lo=m;}const hx=c.x+d[0]*hi,hz=c.z+d[2]*hi;return[hx,top(hx,hz),hz];}prev=s;}
   return null;}
+// Where a screen point's view ray meets the ground, as [x, z] (null if it leaves the square first).
+function groundAt(nx,ny){const h=surfaceHit(nx,ny);return h&&[h[0],h[2]];}
 function currentItem(){const v=$('modelItem').value,sz=Number($('modelSize').value);if(v.startsWith('glb:')||v.startsWith('wk:'))return{item:v,scale:sz};const [g,i]=v.split('.').map(Number),e=LIBRARY[g][1][i];return{item:e[1],scale:e[2]*sz};}
 function placeItem(x,z,quiet,what){const it=what||currentItem();S.placed.push({...it,x,z,yaw:Math.random()*TAU,variant:Math.floor(Math.random()*1000),c1:Math.random(),c2:Math.random()});if(!quiet)afterPlacing();}
 let placeDebounce;function afterPlacing(){$('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed (this session only)':'';clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{buildForest();SHADOW.dirty=true;},60);}
@@ -1846,7 +1858,7 @@ function updateNavigator(view){if(S.mode==='walk')return;const hd=Math.atan2(-vi
   const end=()=>{drag=null;S.nav.jx=S.nav.jy=0;knob.setAttribute('cx',0);knob.setAttribute('cy',0);};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);svg.addEventListener('lostpointercapture',end);
   document.querySelectorAll('[data-nav]').forEach(b=>{const on=e=>{e.preventDefault();tourStop();S.nav.hold=b.dataset.nav;},off=()=>{if(S.nav.hold===b.dataset.nav)S.nav.hold=null;};
     b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
-  $('navNorth').addEventListener('click',()=>{S.camera.yaw=S.mode==='orbit'?Math.PI:0;});
+  $('navNorth').addEventListener('click',()=>navNorthGo());
   $('navHome').addEventListener('click',()=>{tourStop();setMode('orbit');S.orbit.x=0;S.orbit.z=0;S.orbit.y=heightAt(0,0)+10;S.orbit.dist=Math.max(S.width,S.depth)*.95;S.camera.pitch=-.75;S.camera.yaw=Math.PI;});})();
 document.querySelectorAll('[data-pace]').forEach(b=>b.addEventListener('click',()=>{const el=$('speedSlider');el.value=b.dataset.pace;el.dispatchEvent(new Event('input'));document.querySelectorAll('[data-pace]').forEach(x=>x.classList.toggle('active',x===b));}));
 $('avatarToggle').addEventListener('change',e=>{S.avatar=e.target.checked;if(S.avatar&&S.mode!=='walk')setMode('walk');});
@@ -1962,28 +1974,113 @@ $('collapsePanel').addEventListener('click',()=>{$('sidePanel').classList.add('c
 $('expandPanel').addEventListener('click',()=>{$('sidePanel').classList.remove('collapsed');$('sidePanel').classList.add('mobile-open');$('expandPanel').classList.remove('visible');});
 document.querySelectorAll('.mode-button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 // A click (or a tap) on the scene. A press that became a drag (orbiting, panning) is not a click.
-function canvasTap(e){if(!$('helpModal').hidden)return;
-  if(typeof earthClick==='function'&&earthClick(e))return;
-  if(typeof paintClick==='function'&&paintClick(e))return;
-  if(window.VegApp&&VegApp.onCanvasClick(e))return;
-  if(typeof identifyClick==='function'&&identifyClick(e))return;
-  if(typeof pinClick==='function'&&pinClick(e))return;
-  if(S.placing){const locked=document.pointerLockElement===canvas,r=canvas.getBoundingClientRect(),g=groundAt(locked?0:(e.clientX-r.left)/r.width*2-1,locked?0:1-(e.clientY-r.top)/r.height*2);if(g)placeItem(g[0],g[1]);else showToast('That point is off the terrain');return;}
-  if(!matchMedia('(pointer:coarse)').matches&&S.mode!=='orbit')canvas.requestPointerLock?.();else $('centerPrompt').classList.add('hidden');}
+function canvasTap(e){const used=canvasTapTool(e);if(used)NAVG.tapUsed=performance.now();return used;}
+function canvasTapTool(e){if(!$('helpModal').hidden)return true;
+  if(typeof earthClick==='function'&&earthClick(e))return true;
+  if(typeof paintClick==='function'&&paintClick(e))return true;
+  if(window.VegApp&&VegApp.onCanvasClick(e))return true;
+  if(typeof identifyClick==='function'&&identifyClick(e))return true;
+  if(typeof pinClick==='function'&&pinClick(e))return true;
+  if(S.placing){const locked=document.pointerLockElement===canvas,r=canvas.getBoundingClientRect(),g=groundAt(locked?0:(e.clientX-r.left)/r.width*2-1,locked?0:1-(e.clientY-r.top)/r.height*2);if(g)placeItem(g[0],g[1]);else showToast('That point is off the terrain');return true;}
+  if(!matchMedia('(pointer:coarse)').matches&&S.mode!=='orbit')canvas.requestPointerLock?.();else $('centerPrompt').classList.add('hidden');return false;}
 canvas.addEventListener('click',e=>{if(S.downAt&&Math.hypot(e.clientX-S.downAt[0],e.clientY-S.downAt[1])>6)return;canvasTap(e);});
 document.addEventListener('pointerlockchange',()=>{$('centerPrompt').classList.toggle('hidden',document.pointerLockElement===canvas||S.clicked);});
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)setMouseLook(e.movementX,e.movementY);else if(S.panning)orbitPan(e.movementX,e.movementY);else if(S.dragging)setMouseLook(e.movementX,e.movementY);});
-/* ORBIT NAVIGATION. Mouse: drag turns, Shift-drag or middle-drag pans, the wheel zooms. Touch: one finger turns; two fingers
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)setMouseLook(e.movementX,e.movementY);else navMouse(e);});
+/* ORBIT NAVIGATION, in one of two styles (Move tab).
+ * GRAB (see below): every gesture takes hold of the point under the cursor.
+ * CLASSIC. Mouse: drag turns, Shift-drag or middle-drag pans, the wheel zooms. Touch: one finger turns; two fingers
  * pinch to zoom, drag to pan and twist to turn. Panning moves the point orbited with the fingers, so the ground follows them. */
 function orbitMpp(){return S.orbit.dist*2*Math.tan(rad(35))/Math.max(1,canvas.clientHeight);}
 function orbitPan(dx,dy){const c=S.camera,m=orbitMpp(),side=-dx*m,front=dy*m/Math.max(.35,Math.sin(-c.pitch));
   S.orbit.x=clamp(S.orbit.x+(-Math.sin(c.yaw)*front+Math.cos(c.yaw)*side),-S.width*.48,S.width*.48);S.orbit.z=clamp(S.orbit.z+(-Math.cos(c.yaw)*front-Math.sin(c.yaw)*side),-S.depth*.48,S.depth*.48);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+22;}
 function orbitZoom(f){S.orbit.dist=clamp(S.orbit.dist*f,12,Math.max(S.width,S.depth)*2.2);}
-canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];if(typeof earthPointerDown==='function'&&earthPointerDown(e))return;if(typeof paintPointerDown==='function'&&paintPointerDown(e))return;if(e.pointerType==='mouse'&&S.mode==='orbit'){if(e.button===1||e.shiftKey&&e.button===0){S.panning=true;e.preventDefault();}else S.dragging=true;S.clicked=true;$('centerPrompt').classList.add('hidden');}});
-window.addEventListener('pointerup',()=>{S.dragging=false;S.panning=false;});
-canvas.addEventListener('wheel',e=>{if(typeof viewLocked==='function'&&viewLocked()){e.preventDefault();return;}if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
+/* GRAB NAVIGATION (nav.js has the arithmetic and the constants). Each press picks the point of the surface under the cursor:
+ * a drag moves the camera so that point stays under the cursor; a right-drag (or a drag with Shift, Ctrl, ⌘ or Space held)
+ * turns the view about it; the wheel closes on whatever is under the cursor, and glides; a double-click flies there. On a
+ * touch screen one finger takes hold of the ground, two fingers turn about the point between them, pinch towards it and
+ * twist. While a brush or a drawing tool has the left button, the middle button moves and the right one turns.
+ * S.orbit stays the state — the target T (x, y, z), the distance and the camera's yaw and pitch, C = T − F · dist — so saved
+ * views, the navigator and every caller that sets S.orbit work as before. T need not lie on the ground: after a gesture it
+ * is put where the middle of the view meets the surface, so the navigator and the keys turn about what is looked at. */
+const grabNav=()=>S.mode==='orbit'&&NAVG.style==='grab';
+const navLocked=()=>typeof viewLocked==='function'&&viewLocked();
+const navToolHasLeft=()=>typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing();
+const navMod=e=>!!(e&&(e.shiftKey||e.ctrlKey||e.metaKey))||S.keys.has(' ');
+const navNdc=(cx,cy)=>{const r=canvas.getBoundingClientRect();return[(cx-r.left)/r.width*2-1,1-(cy-r.top)/r.height*2];};
+const navFar=()=>Math.max(3000,Math.max(S.width,S.depth)*3),navMaxOut=()=>Math.max(S.width,S.depth)*2.2;
+function navCam(){const v=getCameraView(),c=S.camera;return{C:[c.x,c.y,c.z],R:[v[0],v[4],v[8]],U:[v[1],v[5],v[9]],F:[-v[2],-v[6],-v[10]],view:v};}
+// The point under a place on the screen: the surface (the canopy, where one is drawn over a canopy height model); failing
+// that the level plane through the target; failing that a point along the ray at the working distance.
+function navPick(cx,cy){const [nx,ny]=navNdc(cx,cy),k=navCam(),hit=surfaceHit(nx,ny,{view:k.view,far:navFar(),surface:S.chm&&!S.bare&&!S.hillshade?'dsm':'dtm'});
+  if(hit)return{P:hit,kind:'surface'};const d=rayDir(nx,ny,k.view),t=Math.abs(d[1])>1e-3?(S.orbit.y-k.C[1])/d[1]:-1,r=t>0&&t<Math.max(50,S.orbit.dist)*OzoneNav.K.PAN_REACH?t:0;
+  return{P:[k.C[0]+d[0]*(r||S.orbit.dist),k.C[1]+d[1]*(r||S.orbit.dist),k.C[2]+d[2]*(r||S.orbit.dist)],kind:r?'plane':'ray'};}
+// Put the camera at C, looking along F, working at a distance: the target is that far ahead. The CAMERA is kept within
+// reach of the square (the target may be anywhere: a far hill held near the horizon puts it well outside).
+function navSetCam(C,F,dist){const o=S.orbit,bx=S.width*.6+navMaxOut(),bz=S.depth*.6+navMaxOut();o.dist=Math.max(OzoneNav.K.MIN_DIST,dist);o.x=clamp(C[0],-bx,bx)+F[0]*o.dist;o.y=C[1]+F[1]*o.dist;o.z=clamp(C[2],-bz,bz)+F[2]*o.dist;lodAnchor=null;}
+// The target goes to where the middle of the view meets the surface; the camera does not move.
+function navReseat(){if(!grabNav())return;const k=navCam(),hit=surfaceHit(0,0,{view:k.view,far:navFar()});if(hit){const o=S.orbit;o.x=hit[0];o.y=hit[1];o.z=hit[2];o.dist=Math.max(OzoneNav.K.MIN_DIST,Math.hypot(hit[0]-k.C[0],hit[1]-k.C[1],hit[2]-k.C[2]));}}
+function navBegin(kind,cx,cy,button=0,tool=false){if(!grabNav()||navLocked())return false;tourStop();NAVG.tween=null;NAVG.zoom.wheel=0;NAVG.zoom.delta=[0,0,0];
+  const k=navCam();NAVG.g={kind,button,tool,P:navPick(cx,cy).P,cam0:k,x:cx,y:cy};navMark();return true;}
+function navMove(cx,cy,e){const g=NAVG.g;if(!g)return;if(!grabNav()||navLocked()){navEnd();return;}
+  if(e&&!g.tool&&g.button===0&&!g.touch){const want=navMod(e)?'turn':'pan';if(want!==g.kind){navBegin(want,cx,cy);return;}} // a modifier pressed or let go in mid-drag changes what the drag does
+  if(g.kind==='pan'){const [nx,ny]=navNdc(cx,cy),C=OzoneNav.grabPan(g.P,OzoneNav.ray(g.cam0,nx,ny,Math.tan(rad(35)),canvas.width/canvas.height),g.cam0.C[1],Math.max(50,Math.hypot(g.P[0]-g.cam0.C[0],g.P[1]-g.cam0.C[1],g.P[2]-g.cam0.C[2]))*OzoneNav.K.PAN_REACH);
+    if(C)navSetCam(C,g.cam0.F,Math.hypot(C[0]-g.P[0],C[1]-g.P[1],C[2]-g.P[2]));}
+  else navTurn(cx-g.x,cy-g.y,0);
+  g.x=cx;g.y=cy;navMark();}
+function navTurn(dx,dy,twist){const g=NAVG.g,c=S.camera,k=navCam(),r=canvas.getBoundingClientRect(),o=OzoneNav.turn(k.C,g.P,c.yaw,c.pitch,dx,dy,r.width,r.height,twist);
+  c.yaw=o.yaw;c.pitch=o.pitch;navSetCam(o.C,OzoneNav.frame(o.yaw,o.pitch).F,Math.hypot(o.C[0]-g.P[0],o.C[1]-g.P[1],o.C[2]-g.P[2]));}
+function navEnd(){if(!NAVG.g)return;NAVG.g=null;navMark();navReseat();}
+function navReset(){NAVG.g=null;NAVG.tween=null;NAVG.zoom.wheel=0;NAVG.zoom.delta=[0,0,0];navMark();}
+// The mark on the point in hand: a small ring that keeps its size on the screen.
+function navMark(){const g=NAVG.g;let m=NAVG.marker;if(!g){if(m)m.style.display='none';return;}
+  if(!m||m.ownerDocument!==canvas.ownerDocument||!m.isConnected){m?.remove();m=NAVG.marker=canvas.ownerDocument.createElement('div');m.setAttribute('aria-hidden','true');m.style.cssText='position:fixed;width:10px;height:10px;margin:-6px 0 0 -6px;border:1.5px solid #fff;border-radius:50%;background:#c9ee9d88;box-shadow:0 0 0 1px #0009;pointer-events:none;display:none';canvas.after(m);}
+  const k=navCam(),p=OzoneNav.project(k.C,k,g.P,Math.tan(rad(35)),canvas.width/canvas.height),r=canvas.getBoundingClientRect();
+  if(!p||Math.abs(p[0])>1||Math.abs(p[1])>1){m.style.display='none';return;}m.style.left=(r.left+(p[0]+1)/2*r.width).toFixed(1)+'px';m.style.top=(r.top+(1-p[1])/2*r.height).toFixed(1)+'px';m.style.display='block';}
+// A flight of the view: the target, the distance, the yaw and the pitch each ease to where they are going.
+function navTween(to,ms){const o=S.orbit,c=S.camera,a={x:o.x,y:o.y,z:o.z,dist:o.dist,yaw:c.yaw,pitch:c.pitch};NAVG.g=null;NAVG.zoom.wheel=0;NAVG.zoom.delta=[0,0,0];NAVG.tween={a,b:{...a,...to},t0:performance.now(),ms,at:null};}
+function navFlyTo(P){const k=navCam();navTween({x:P[0],y:P[1],z:P[2],dist:OzoneNav.flyDist(Math.hypot(P[0]-k.C[0],P[1]-k.C[1],P[2]-k.C[2]))},OzoneNav.K.FLYTO_MS);}
+function navNorthGo(){tourStop();if(grabNav())navTween({yaw:0},OzoneNav.K.PRESET_MS);else S.camera.yaw=0;}
+function navPreset(i){const p=OzoneNav.PRESETS[i];if(!p||!grabNav()||navLocked())return;navReseat();navTween({yaw:p.yaw,pitch:p.pitch},OzoneNav.K.PRESET_MS);showToast(p.name+' view');}
+function navKeyPan(front,side,dt,shift){const moving=!!(front||side);if(!moving){if(NAVG.keyMove){NAVG.keyMove=false;navReseat();}return;}
+  const c=S.camera,k=navCam(),sp=OzoneNav.keySpeed(S.orbit.dist,shift)*dt;NAVG.tween=null;NAVG.keyMove=true;
+  navSetCam([k.C[0]+(-Math.sin(c.yaw)*front+Math.cos(c.yaw)*side)*sp,k.C[1],k.C[2]+(-Math.cos(c.yaw)*front-Math.sin(c.yaw)*side)*sp],k.F,S.orbit.dist);}
+// Each frame: a flight in progress, the zoom and its glide, and the cursor.
+function navFrame(dt){const grab=grabNav(),cur=NAVG.g?(NAVG.g.kind==='pan'?'grabbing':'move'):grab&&!navToolHasLeft()&&!S.placing?'grab':'';if(cur!==NAVG.cursor){NAVG.cursor=cur;canvas.style.cursor=cur;}
+  if(!grab)return;const T=NAVG.tween,z=NAVG.zoom,o=S.orbit,c=S.camera;
+  if(T){if(T.at&&(Math.abs(o.x-T.at[0])+Math.abs(o.z-T.at[1])+Math.abs(o.dist-T.at[2])+Math.abs(c.yaw-T.at[3])>1e-6)){NAVG.tween=null;} // something else moved the view: the flight is off
+    else{const u=Math.min(1,(performance.now()-T.t0)/T.ms),e=OzoneNav.ease(u);o.x=lerp(T.a.x,T.b.x,e);o.y=lerp(T.a.y,T.b.y,e);o.z=lerp(T.a.z,T.b.z,e);o.dist=lerp(T.a.dist,T.b.dist,e);c.yaw=OzoneNav.lerpAngle(T.a.yaw,T.b.yaw,e);c.pitch=lerp(T.a.pitch,T.b.pitch,e);T.at=[o.x,o.z,o.dist,c.yaw];lodAnchor=null;if(u>=1)NAVG.tween=null;}
+    z.wheel=0;return;}
+  if(NAVG.g&&NAVG.g.kind==='pan'||navLocked()){z.wheel=0;z.delta=[0,0,0];return;}
+  if(!z.wheel&&!z.delta[0]&&!z.delta[1]&&!z.delta[2])return;
+  const k=navCam();let I=null;if(z.wheel){const pk=navPick(z.at[0],z.at[1]);if(pk.kind!=='ray')I=pk.P;}
+  const r=OzoneNav.zoomStep(z,k.C,I,k.F,o.dist,dt,OzoneNav.K.MIN_DIST,navMaxOut());navSetCam(r.C,k.F,r.radius);if(!r.active&&!NAVG.g)navReseat();if(NAVG.g)navMark();}
+// The hint shown on coming to the Orbit view in the Grab style, until it is dismissed (true if it is showing).
+function navHint(show){const el=$('navHint');let done=false;try{done=localStorage.getItem('ozone.grabHint')==='1';}catch(e){}el.hidden=!show||done;
+  if(!el.hidden)$('navHintText').textContent=matchMedia('(pointer:coarse)').matches?'Move: drag · Look: two-finger drag or twist · Zoom: pinch · Fly to: double-tap':'Move: drag/arrows · Look: right-drag or Shift-drag · Zoom: wheel/pinch · Fly to: double-click';return!el.hidden;}
+$('navHintClose').addEventListener('click',()=>{try{localStorage.setItem('ozone.grabHint','1');}catch(e){}$('navHint').hidden=true;});
+$('orbitStyle').value=NAVG.style;
+$('orbitStyle').addEventListener('change',e=>{NAVG.style=e.target.value==='classic'?'classic':'grab';try{localStorage.setItem('ozone.orbitStyle',NAVG.style);}catch(err){}navReset();if(S.mode==='orbit'){if(NAVG.style==='grab')navReseat();navHint(NAVG.style==='grab');}S.dragging=S.panning=false;});
+canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];S.dragAt=[e.clientX,e.clientY];
+  if(typeof earthPointerDown==='function'&&earthPointerDown(e)||typeof paintPointerDown==='function'&&paintPointerDown(e)){ // a tool has the press; what it leaves to the view (middle, right, Alt) moves and turns it
+    if(S.dragging&&e.pointerType==='mouse'&&grabNav()){S.dragging=false;navBegin(e.button===1?'pan':'turn',e.clientX,e.clientY,e.button,true);}return;}
+  if(e.pointerType==='mouse'&&S.mode==='orbit'){
+    if(NAVG.style==='grab'){navBegin(e.button===2||e.button===0&&navMod(e)?'turn':'pan',e.clientX,e.clientY,e.button);if(e.button===1)e.preventDefault();}
+    else if(e.button===1||e.shiftKey&&e.button===0){S.panning=true;e.preventDefault();}else S.dragging=true;S.clicked=true;$('centerPrompt').classList.add('hidden');}});
+window.addEventListener('pointerup',e=>{S.dragging=false;S.panning=false;if(NAVG.g&&e.pointerType!=='touch')navEnd();});
+// A drag with the mouse held down. It is heard as a mouse move AND as a pointer move — a press that was cancelled (the middle
+// button, a Shift-drag) sends no mouse moves in some browsers, and a view in another window sends only those — so it goes
+// by where the cursor is, not by how far each event says it moved: the second hearing of a move finds nothing left to do.
+function navMouse(e){if(NAVG.g){if(!NAVG.g.touch)navMove(e.clientX,e.clientY,e);return;}if(!S.panning&&!S.dragging)return;
+  const L=S.dragAt||[e.clientX,e.clientY],dx=e.clientX-L[0],dy=e.clientY-L[1];S.dragAt=[e.clientX,e.clientY];if(S.panning)orbitPan(dx,dy);else setMouseLook(dx,dy);}
+window.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&document.pointerLockElement!==canvas)navMouse(e);});
+canvas.addEventListener('contextmenu',e=>{if(grabNav())e.preventDefault();});
+canvas.addEventListener('dblclick',e=>{if(!grabNav()||e.button!==0||navLocked()||navToolHasLeft()||performance.now()-NAVG.tapUsed<700)return;const pk=navPick(e.clientX,e.clientY);if(pk.kind!=='ray'){e.preventDefault();navFlyTo(pk.P);}});
+canvas.addEventListener('wheel',e=>{if(typeof viewLocked==='function'&&viewLocked()){e.preventDefault();return;}if(grabNav()){e.preventDefault();tourStop();NAVG.tween=null;NAVG.zoom.wheel+=OzoneNav.wheelStep(e.deltaY,e.deltaMode);NAVG.zoom.at=[e.clientX,e.clientY];}else if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
 const ignored=new Set(['input','textarea','select','button']);
 document.addEventListener('keydown',e=>{if(ignored.has((document.activeElement?.tagName||'').toLowerCase()))return;let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();S.keys.add(k);if(S.tour.playing&&['w','a','s','d','escape','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))tourStop();
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-5]$/.test(e.code||'')&&grabNav()){e.preventDefault();navPreset(Number(e.code[5])-1);return;} // Alt+1…5: the view from above and from the four sides
+  if(e.altKey)return;
+  if(k==='n'&&!e.ctrlKey&&!e.metaKey&&S.mode==='orbit')navNorthGo();
   if(k==='1')setMode('walk');if(k==='2')setMode('fly');if(k==='3')setMode('orbit');if(k==='4')setMode('drive');if(k==='r'&&S.mode==='walk')setCruise(!S.cruise);if(k==='v'){if(S.mode==='drive'&&typeof driveToggleView==='function')driveToggleView();else{S.avatar=!S.avatar;$('avatarToggle').checked=S.avatar;}}});
 document.addEventListener('keyup',e=>S.keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>S.keys.clear());
 // Mobile: left-side buttons move; a touch/drag anywhere on the canvas looks around.
@@ -1994,20 +2091,29 @@ const twoOf=()=>{const [a,b]=[...TOUCH.pts.values()];return{span:Math.hypot(b.x-
 canvas.addEventListener('touchstart',e=>{e.preventDefault();S.clicked=true;$('centerPrompt').classList.add('hidden');
   for(const t of e.changedTouches)TOUCH.pts.set(t.identifier,{x:t.clientX,y:t.clientY});
   TOUCH.tap=TOUCH.pts.size===1?{x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY,t:e.timeStamp}:null;
-  if(TOUCH.pts.size>=2){if(typeof paintCancelStroke==='function')paintCancelStroke();if(typeof earthCancelStroke==='function')earthCancelStroke();TOUCH.two=twoOf();}},{passive:false});
+  if(TOUCH.pts.size>=2){if(typeof paintCancelStroke==='function')paintCancelStroke();if(typeof earthCancelStroke==='function')earthCancelStroke();TOUCH.two=twoOf();}
+  navTouchBegin();},{passive:false});
+// Grab on a touch screen: one finger takes hold of the ground (unless a brush has it); two turn about the point between them.
+function navTouchBegin(){if(!grabNav())return;const n=TOUCH.pts.size;if(n>=2){const t=twoOf();if(navBegin('turn',t.mx,t.my))NAVG.g.touch=true;}
+  else if(n===1&&!navToolHasLeft()){const p=[...TOUCH.pts.values()][0];if(navBegin('pan',p.x,p.y))NAVG.g.touch=true;}else navEnd();}
 canvas.addEventListener('touchmove',e=>{e.preventDefault();const prev=new Map(TOUCH.pts);
   for(const t of e.changedTouches)if(TOUCH.pts.has(t.identifier))TOUCH.pts.set(t.identifier,{x:t.clientX,y:t.clientY});
   if(TOUCH.tap){const p=[...TOUCH.pts.values()][0];if(p&&Math.hypot(p.x-TOUCH.tap.x,p.y-TOUCH.tap.y)>9)TOUCH.tap=null;}
   if(typeof viewLocked==='function'&&viewLocked()){if(TOUCH.pts.size>=2)TOUCH.two=twoOf();return;} // the view is locked (watercourse-studio.js): fingers draw, the camera stays
   if(TOUCH.pts.size>=2&&TOUCH.two){const n=twoOf(),o=TOUCH.two;
-    if(S.mode==='orbit'){orbitZoom(o.span/Math.max(n.span,1));orbitPan(n.mx-o.mx,n.my-o.my);let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;S.camera.yaw+=da;}
+    if(grabNav()){if(!NAVG.g||NAVG.g.kind!=='turn')navTouchBegin();if(NAVG.g){let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;
+      if(Math.abs(n.span-o.span)>.5){NAVG.zoom.wheel+=OzoneNav.pinchWheel(o.span,n.span);NAVG.zoom.at=[n.mx,n.my];}navTurn(n.mx-o.mx,n.my-o.my,da);NAVG.g.x=n.mx;NAVG.g.y=n.my;navMark();}}
+    else if(S.mode==='orbit'){orbitZoom(o.span/Math.max(n.span,1));orbitPan(n.mx-o.mx,n.my-o.my);let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;S.camera.yaw+=da;}
     else if(S.mode==='fly'){const f=forwardVector(),d=(n.span-o.span)*.08*Math.max(1,S.speed/4);S.camera.x=clamp(S.camera.x+f[0]*d,-S.width*.485,S.width*.485);S.camera.z=clamp(S.camera.z+f[2]*d,-S.depth*.485,S.depth*.485);S.camera.y=Math.max(heightAt(S.camera.x,S.camera.z)+2.1,S.camera.y+f[1]*d);setMouseLook(0,0);}
     TOUCH.two=n;return;}
   if(typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
+  if(grabNav()){const p=[...TOUCH.pts.values()][0];if(p&&NAVG.g&&NAVG.g.kind==='pan')navMove(p.x,p.y);return;}
   for(const t of e.changedTouches){const p=prev.get(t.identifier);if(p)setMouseLook((t.clientX-p.x)*1.3,(t.clientY-p.y)*1.3);}},{passive:false});
-const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier);if(TOUCH.pts.size<2)TOUCH.two=null;
+const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier);if(TOUCH.pts.size<2)TOUCH.two=null;else TOUCH.two=twoOf();
+  if(grabNav()||NAVG.g){if(TOUCH.pts.size)navTouchBegin();else navEnd();} // the fingers left take hold afresh
   const tap=TOUCH.tap;TOUCH.tap=null;if(e.type==='touchend'&&tap&&!TOUCH.pts.size&&e.timeStamp-tap.t<500){ // by the events' own times: a busy frame does not turn a tap into a hold
-   S.downAt=null;canvasTap({clientX:tap.x,clientY:tap.y,button:0});}};
+   S.downAt=null;const used=canvasTap({clientX:tap.x,clientY:tap.y,button:0}),L=NAVG.lastTap;NAVG.lastTap=used?null:{x:tap.x,y:tap.y,t:e.timeStamp};
+   if(!used&&L&&grabNav()&&!navLocked()&&e.timeStamp-L.t<350&&Math.hypot(tap.x-L.x,tap.y-L.y)<30){NAVG.lastTap=null;const pk=navPick(tap.x,tap.y);if(pk.kind!=='ray')navFlyTo(pk.P);}}};
 canvas.addEventListener('touchend',touchEnd);canvas.addEventListener('touchcancel',touchEnd);
 document.querySelectorAll('[data-move]').forEach(button=>{
   const key=button.dataset.move==='space'?' ':button.dataset.move;

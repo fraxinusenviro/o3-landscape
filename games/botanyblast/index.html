@@ -78,6 +78,9 @@
           <div class="switch-row"><label for="cruiseToggle" title="Keeps walking forward at the travel speed until you press S or turn it off (R). Steer with the mouse, or A and D">Cruise control</label><input id="cruiseToggle" type="checkbox" role="switch" /></div>
           <div class="switch-row"><label for="toblerToggle" title="Slows the walk on steep ground, uphill and down, by Tobler's hiking function — a realistic pace across real terrain">Terrain-aware pace</label><input id="toblerToggle" type="checkbox" role="switch" /></div>
           <div class="source-caption">W A S D move · Q E turn · SHIFT sprint · SPACE jump · R cruise · V figure. Click the plan view to jump there.</div>
+          <div class="tab-sub">ORBIT</div>
+          <div class="select-row"><label for="orbitStyle" title="Grab: every gesture takes hold of the point under the cursor. Classic: the view turns about a fixed target above the ground">Orbit style</label><select id="orbitStyle"><option value="grab">Grab</option><option value="classic">Classic</option></select></div>
+          <div class="source-caption">Grab: drag moves the ground · right-drag or SHIFT-drag turns about the point pressed · the wheel zooms to the cursor · double-click flies there · arrows move · N faces north · ALT+1…5 view from above, south, north, west, east. Classic: drag turns, SHIFT-drag pans, the wheel zooms.</div>
           <div class="tab-sub">DRIVING</div>
           <div class="select-row"><label for="driveVehicle">Vehicle</label><select id="driveVehicle"><option value="pickup">Field pickup</option><option value="jeep">Trail 4×4</option><option value="atv">ATV</option><option value="monster">Monster truck</option><option value="classic">Classic pickup</option></select></div>
           <div class="switch-row"><label for="driveWacky" title="Low gravity, a much stronger engine and bouncy everything: jump with SPACE, turn in the air with W S A D, R rights it (G)">Wacky physics</label><input id="driveWacky" type="checkbox" role="switch" /></div>
@@ -272,6 +275,7 @@
     <div class="reticle" id="reticle"><i></i><i></i></div>
     <div id="pinLayer" class="pin-layer" aria-label="Pins"></div>
     <div id="centerPrompt" class="center-prompt"><span class="mouse-symbol">⌖</span><div><b>CLICK TO EXPLORE</b><small>WASD to move · Mouse to look · ESC to release</small></div></div>
+    <div id="navHint" class="grab-hint" hidden><span id="navHintText"></span><button id="navHintClose" type="button" aria-label="Dismiss this hint" title="Dismiss">×</button></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <footer class="footer"><div class="footer-left"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span>MOVE</span><span class="footer-divider"></span><span class="keycap wide">SHIFT</span><span>SPRINT</span><span class="footer-divider"></span><span class="keycap wide">SPACE</span><span id="spaceHelp">JUMP / UP</span><span class="footer-divider"></span><span id="cruiseBadge" class="cruise-badge" hidden>CRUISE ON · S TO STOP</span></div><div class="footer-right"><span id="frameLabel">WORLD READY</span><button id="captureButton">◩ &nbsp;CAPTURE VIEW</button></div></footer>
     <div id="mobilePad" class="mobile-pad"><div class="dpad"><button data-move="w">▲</button><div><button data-move="a">◀</button><button data-move="s">▼</button><button data-move="d">▶</button></div></div><div class="mobile-hint">DRAG TO LOOK · DOUBLE-TAP ▲ TO KEEP WALKING</div><div class="vertical-controls"><button data-move="space">UP</button><button data-move="shift">FAST</button></div></div>
@@ -352,6 +356,7 @@
   <script src="osm.js" defer></script>
   <script src="terrainlod.js" defer></script>
   <script src="rings.js" defer></script>
+  <script src="nav.js" defer></script>
   <script src="app.js" defer></script>
   <script src="surround.js" defer></script>
   <script src="post.js" defer></script>

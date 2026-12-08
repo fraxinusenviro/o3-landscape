@@ -215,6 +215,7 @@ body.stu-resizing{user-select:none;cursor:col-resize}body.stu-resizing.h{cursor:
 #app.stu .minimap-footer{margin-top:5px;font-size:7.5px}
 #app.stu .navigator{right:200px;bottom:14px;transform:scale(.86);transform-origin:bottom right;z-index:4}
 #app.stu .toast{bottom:54px;z-index:9;max-width:min(470px,calc(100% - 24px))}
+#app.stu .grab-hint{bottom:auto;top:50px;z-index:9;width:max-content;max-width:calc(100% - 24px)}
 
 #app.stu .xray-legend{left:10px;top:10px}
 #app.stu .center-prompt{top:60%}
@@ -333,6 +334,7 @@ body[data-layout=mobile] #app.stu .mobile-pad button{pointer-events:auto;width:4
 body[data-layout=mobile] #app.stu .vertical-controls{margin-right:132px}
 body[data-layout=mobile] #app.stu .mobile-hint{display:none}
 body[data-layout=mobile] #app.stu .toast{bottom:auto;top:40px;width:calc(100% - 24px)}
+body[data-layout=mobile] #app.stu .grab-hint{bottom:auto;top:96px}
 #app.stu .drive-bar{top:8px}#app.stu .drive-hud{top:50px}
 body[data-layout=mobile] #app.stu .drive-bar{top:38px}body[data-layout=mobile] #app.stu .drive-hud{top:78px}
 body[data-layout=mobile] #app.stu .xray-legend{top:38px;left:6px;max-height:40%;overflow:auto}

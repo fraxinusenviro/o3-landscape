@@ -691,10 +691,22 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 - **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.
 
 **Fly** (`2`) and **Orbit** (`3`)
-- Orbit with a mouse: drag to turn, **Shift-drag** or middle-drag to pan, the **wheel** to zoom. On a touch screen: one finger
-  turns; **two fingers pinch to zoom, drag to pan and twist to turn**; a tap is a click (place, identify, pins). With the biome
-  brush out, one finger paints and two navigate. In Fly, a two-finger pinch moves forward and back.
-- Fly: `W A S D` move, `SPACE` ascend, `CTRL`/`C` descend. Orbit: drag to rotate, wheel to zoom, `W A S D` pans the target.
+- Orbit has two styles (Move tab, **Orbit style**). **Grab**, the default, takes hold of the point of the scene under the
+  cursor, picked afresh at every press (the canopy, where a canopy height model is drawn; otherwise the ground):
+  - **drag** moves: the ground you took hold of stays under the cursor; middle-drag does the same;
+  - **right-drag**, or a drag with `SHIFT`, `CTRL`, `⌘` or `SPACE` held, turns the view about the point pressed (a small ring marks it);
+  - the **wheel** zooms towards the cursor — a notch closes about a quarter of the distance, with a short glide, and never
+    passes through the surface; a trackpad scroll zooms smoothly;
+  - a **double-click** flies to the point; the **arrow keys** (and `W A S D`) move over the ground, faster with `SHIFT`;
+    `N` faces north; `ALT`+`1`…`5` view from above, and from the south, north, west and east;
+  - on a touch screen **one finger** moves the ground, **two fingers** turn about the point between them, pinch towards it
+    and twist, and a double-tap flies there; a tap is a click (place, identify, pins);
+  - while a brush or a drawing tool has the left button, middle-drag moves and right-drag turns; on a touch screen one
+    finger paints and two navigate.
+  **Classic** is the earlier orbit: drag to turn about a target above the ground, **Shift-drag** or middle-drag to pan, the
+  **wheel** to zoom; one finger turns, two fingers pinch, pan and twist. The arithmetic of Grab is `nav.js`, tested in
+  `test/nav.test.js`; its feel follows the Potree EarthControls as tuned by 3Dtrees.earth.
+- Fly: `W A S D` move, `SPACE` ascend, `CTRL`/`C` descend; a two-finger pinch moves forward and back.
 - The on-screen **navigator** appears in both: drag the compass ring to turn (N stays pointing north), drag the centre pad to move, and hold the round buttons to rise and descend, move in and out, and tilt. **N** faces north; **⌂** gives an overview of the whole area.
 
 **Drive** (`4`)

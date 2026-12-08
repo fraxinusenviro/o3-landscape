@@ -71,7 +71,7 @@
   const scrim = make('div', 'stu-scrim'), ctx = make('div', 'stu-ctx'), mbar = make('nav', 'stu-mbar'); mbar.setAttribute('aria-label', 'Panels');
   // The canvas and everything that floats on it go into the viewport, so they keep to the ground whatever the docks do.
   view.append(canvas);
-  for (const sel of ['#pinLayer', '#probeLayer', '.reticle', '#centerPrompt', '#telemetry', '.minimap-wrap', '#navigator', '.xray-legend', '#driveBar', '#driveHud', '#mobilePad', '#toast']) { const n = app.querySelector(sel); if (n) view.append(n); }
+  for (const sel of ['#pinLayer', '#probeLayer', '.reticle', '#centerPrompt', '#telemetry', '.minimap-wrap', '#navigator', '.xray-legend', '#driveBar', '#driveHud', '#mobilePad', '#navHint', '#toast']) { const n = app.querySelector(sel); if (n) view.append(n); }
   const edge = (cls, label, icon, text) => { const b = make('button', 'stu-edge ' + cls, svg(icon, 14) + (text ? `<span>${text}</span>` : '')); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); view.append(b); return b; };
   const edgeL = edge('l', 'Open Contents', 'chevR'), edgeR = edge('r', 'Open the editor', 'chevL'), edgeB = edge('b', 'Open the asset browser', 'chevUp', 'Assets');
   center.append(view, ctx, splitB, bottom); main.append(left, splitL, center, splitR, right, scrim);

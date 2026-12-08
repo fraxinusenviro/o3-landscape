@@ -131,7 +131,7 @@
 
   document.addEventListener('keydown', (e) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase(); if (document.body.dataset.play) return; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(); if (e.altKey && /^Digit/.test(e.code || '')) return; // Alt+digit is the Orbit view's (app.js)
     if (k === '5') setView('natural'); else if (k === '6' || k === 'x') setView(S.view === 'xray' ? 'natural' : 'xray'); else if (k === '7') setView(S.view === 'stands' ? 'natural' : 'stands'); else if (k === '8') setView(S.view === 'relief' ? 'natural' : 'relief');
     else if (k === 'i') setTool('identify'); else if (k === 'p') setTool('pin'); else if (k === 'b' && !e.ctrlKey && !e.metaKey) setTool('paint'); else if (k === 't' && !e.ctrlKey && !e.metaKey && !e.altKey && window.GrassPaint) setTool('grass');
   });

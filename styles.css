@@ -401,3 +401,9 @@ body[data-layout=mobile] .view-quick{top:auto;bottom:10px;right:8px}
 .gstick-base.held{opacity:1}.gstick-base.run{border-color:#ffd35a;box-shadow:0 0 0 3px rgba(255,211,90,.35),0 2px 14px rgba(0,0,0,.35)}
 .gstick-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(220,230,226,.75));box-shadow:0 3px 10px rgba(0,0,0,.45)}
 body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{display:none!important}
+/* The Orbit view's hint (Grab navigation): what the drags do, until it is dismissed. */
+.grab-hint{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#152c26ef;border:1px solid #b0d89a77;border-radius:5px;padding:8px 8px 8px 14px;color:#e6f7e2;max-width:min(640px,calc(100vw - 40px));line-height:1.5;z-index:8}
+.grab-hint[hidden]{display:none}
+.grab-hint button{flex:none;width:24px;height:24px;border:0;border-radius:4px;background:transparent;color:#e6f7e2;font-size:16px;line-height:1}
+.grab-hint button:hover{background:#ffffff1f}
+@media(max-width:700px){.grab-hint{bottom:254px}}

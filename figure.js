@@ -12,17 +12,22 @@
  *                speed. Walk and run are driven by the distance covered (the same stride the surveyor uses), not by the clock,
  *                so the feet keep pace with the ground at any speed and stop when you stop; the two are lined up to step
  *                on the same foot, so a blend of them is still a gait.
- *  THE COLOURS   The usual low-poly character has one flat colour per material and no textures: each is drawn in its colour.
+ *  THE COLOURS   One flat colour per material: its colour, or for a textured material the mean of its texture (the Trail
+ *                rider's are fine fabric and scuff grain, not painted detail).
+ *  RIDING        The Trail rider also rides the ATV (drive.js): its ATV_Ride clip is posed in the ATV's own coordinates, and
+ *                each arm is bent by two-bone IK so that the hands stay on the grips as the handlebars turn (poseRider).
  *
- * The figure stands on the terrain under the walker and faces the way it walks. If the file cannot be read the surveyor is
- * drawn as before. */
+ * The figure stands on the terrain under the walker and faces the way it walks. The Trail rider is the figure; the surveyor,
+ * modelled in code, is drawn while its file is read, or if it cannot be. */
 (function () {
-  // name · file · height (m, the model is scaled to it) · clips (the file's clip names; the part after any "|")
+  // name · file · height (m, the model is scaled to it; `native`, it is drawn at its own size) · clips (the file's clip names;
+  // the part after any "|"). `hidden` keeps one out of the Figure menu: the surveyor, drawn until the Trail rider is ready.
+  // The Trail rider is the reduced-detail version of its file (42,000 vertices): it is skinned here, every frame, on the processor.
   const FIGURES = {
-    surveyor: { name: 'Field surveyor' },
-    adventurer: { name: 'Adventurer', glb: 'figures/adventurer.glb', height: 1.78, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    rider: { name: 'Trail rider', glb: 'figures/trail_rider.glb', native: true, clips: { idle: 'Idle', walk: 'Walk', run: 'Run', ride: 'ATV_Ride' } },
+    surveyor: { name: 'Field surveyor', hidden: true },
   };
-  const FIG = { id: 'surveyor', want: 'surveyor', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
+  const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
 
   /* ---------------------------------------------------------------- reading the file */
   const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -37,15 +42,21 @@
     const read = (i, ints) => { const a = json.accessors[i], bv = json.bufferViews[a.bufferView], nc = COMPS[a.type], size = TYPES[a.componentType].BYTES_PER_ELEMENT, stride = bv.byteStride || size * nc, base = (bv.byteOffset || 0) + (a.byteOffset || 0);
       const out = new (ints ? Uint32Array : Float32Array)(a.count * nc), get = GET[a.componentType], div = !ints && a.normalized ? NORM[a.componentType] || 1 : 1;
       for (let k = 0; k < a.count; k++) for (let c = 0; c < nc; c++) out[k * nc + c] = bin[get](base + k * stride + c * size, true) / div; return out; };
-    return { json, read };
+    return { json, read, bin };
   }
   const srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
   // How each material is lit (uMat: specular, gloss, reflectivity, self-lit), by what its name says it is.
-  const finish = (name) => (/skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
+  const finish = (name) => (/visor|lens/i.test(name) ? [1.4, 160, 0.85, 0] : /helmet/i.test(name) ? [0.9, 70, 0.22, 0] : /skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
 
   async function loadFigure(id) {
     const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const { json, read } = readFile(await r.arrayBuffer()), nodes = json.nodes, N = nodes.length;
+    const { json, read, bin } = readFile(await r.arrayBuffer()), nodes = json.nodes, N = nodes.length;
+    // Textured materials: the mean colour of each base-colour image (sRGB, 0–1).
+    const means = {};
+    for (const m of json.materials || []) { const t = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture; if (!t) continue; const src = json.textures[t.index].source; if (src in means) continue;
+      try { const im = json.images[src], bv = json.bufferViews[im.bufferView], bmp = await createImageBitmap(new Blob([new Uint8Array(bin.buffer, bin.byteOffset + (bv.byteOffset || 0), bv.byteLength)], { type: im.mimeType }), { colorSpaceConversion: 'none' });
+        const cv = document.createElement('canvas'); cv.width = Math.min(64, bmp.width); cv.height = Math.min(64, bmp.height); const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        const d = cx.getImageData(0, 0, cv.width, cv.height).data, sum = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += d[i + c]; means[src] = sum.map((v) => v / (d.length / 4) / 255); } catch (e) { means[src] = null; } }
     // The tree: each node's parent, an order with parents first, and its rest pose.
     const parent = new Int32Array(N).fill(-1); nodes.forEach((n, i) => { for (const c of n.children || []) parent[c] = i; });
     const order = [], visit = (i) => { order.push(i); for (const c of nodes[i].children || []) visit(c); }; for (let i = 0; i < N; i++) if (parent[i] < 0) visit(i);
@@ -60,7 +71,8 @@
       for (const pr of json.meshes[n.mesh].primitives) { if ((pr.mode != null && pr.mode !== 4) || pr.attributes.JOINTS_0 == null) continue;
         const p = read(pr.attributes.POSITION), cnt = p.length / 3, nn = pr.attributes.NORMAL != null ? read(pr.attributes.NORMAL) : new Float32Array(cnt * 3), j = read(pr.attributes.JOINTS_0, true), w = read(pr.attributes.WEIGHTS_0);
         const ix = pr.indices != null ? read(pr.indices, true) : Uint32Array.from({ length: cnt }, (_, k) => k), m = (json.materials || [])[pr.material] || {}, c = (m.pbrMetallicRoughness || {}).baseColorFactor || [1, 1, 1, 1];
-        ranges.push({ start: idx.length, count: ix.length, color: [srgb(c[0]), srgb(c[1]), srgb(c[2]), 1], mat: finish(m.name || ''), material: m.name || '' });
+        const tx = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, mean = tx ? means[json.textures[tx.index].source] : null, col = [0, 1, 2].map((q) => srgb(c[q]) * (mean ? mean[q] : 1));
+        ranges.push({ start: idx.length, count: ix.length, color: [col[0], col[1], col[2], 1], mat: finish(m.name || ''), material: m.name || '' });
         for (let k = 0; k < cnt; k++) { P.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); Nn.push(nn[k * 3], nn[k * 3 + 1], nn[k * 3 + 2]); let sum = 0; for (let q = 0; q < 4; q++) sum += w[k * 4 + q];
           for (let q = 0; q < 4; q++) { J.push(j[k * 4 + q] + skinBase[n.skin]); Wt.push(sum > 0 ? w[k * 4 + q] / sum : q ? 0 : 1); } }
         for (let k = 0; k < ix.length; k++) idx.push(ix[k] + nv); nv += cnt; } });
@@ -81,7 +93,7 @@
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(idx), gl.STATIC_DRAW); gl.bindVertexArray(null);
     // Its size standing idle: the scale that makes it the stated height, and where its feet are.
     skin(M, [[M.clips.idle, 0, 1]]); let lo = 1e9, hi = -1e9; for (let k = 0; k < nv; k++) { const y = M.out[k * 8 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-    M.scale = (spec.height || 1.78) / Math.max(1e-6, hi - lo); M.foot = lo; M.tall = hi - lo;
+    M.scale = spec.native ? 1 : (spec.height || 1.78) / Math.max(1e-6, hi - lo); M.foot = lo; M.tall = hi - lo;
     // Walk and run are blended, so they must step together: each clip's `lead` is the point in its cycle where the left foot
     // is furthest ahead of the right (found from the foot joints, by name), and both are played from there.
     const fl = M.names.findIndex((n) => /foot[._ ]?l(eft)?$|l(eft)?[._ ]?foot$/i.test(n)), fr = M.names.findIndex((n) => /foot[._ ]?r(ight)?$|r(ight)?[._ ]?foot$/i.test(n));
@@ -102,8 +114,9 @@
         for (let c = 0; c < 4; c++) { out[o + c] = tr.v[a + c] * (1 - f) + tr.v[b + c] * f * sg; l += out[o + c] * out[o + c]; } l = Math.sqrt(l) || 1; for (let c = 0; c < 4; c++) out[o + c] /= l; }
       else for (let c = 0; c < 3; c++) out[o + c] = tr.v[a + c] * (1 - f) + tr.v[b + c] * f; }
   }
-  // The pose from a blend of clips ([clip, time, weight]…), then the joints' matrices, then every vertex into M.out.
-  function skin(M, blend, jointsOnly) {
+  // The pose from a blend of clips ([clip, time, weight]…), then the joints' matrices, then every vertex into M.out. `ik`, if
+  // given, bends limbs to reach targets after the clips have posed them (see reach).
+  function skin(M, blend, jointsOnly, ik) {
     const N = M.N, live = blend.filter((b) => b[2] > 1e-3), total = live.reduce((s, b) => s + b[2], 0) || 1, A = M.pose[0];
     live.forEach((b, k) => sample(M, b[0], b[1], M.pose[k]));
     if (live.length > 1) { const w0 = live[0][2] / total;
@@ -111,15 +124,57 @@
       for (let i = 0; i < N; i++) { const o = i * 4, q0 = [A.r[o], A.r[o + 1], A.r[o + 2], A.r[o + 3]], q = [q0[0] * w0, q0[1] * w0, q0[2] * w0, q0[3] * w0];
         for (let k = 1; k < live.length; k++) { const B = M.pose[k].r, w = live[k][2] / total, sg = q0[0] * B[o] + q0[1] * B[o + 1] + q0[2] * B[o + 2] + q0[3] * B[o + 3] < 0 ? -w : w; for (let c = 0; c < 4; c++) q[c] += B[o + c] * sg; }
         const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; for (let c = 0; c < 4; c++) A.r[o + c] = q[c] / l; } }
-    // World matrices (column-major), parents first.
-    const Wm = M.world, L = new Float32Array(16);
+    world(M); if (ik) for (const limb of ik) reach(M, limb);
+    finishSkin(M, jointsOnly);
+  }
+  // World matrices (column-major), parents first, from the pose in M.pose[0].
+  function world(M) {
+    const A = M.pose[0], Wm = M.world, L = new Float32Array(16);
     for (const i of M.order) { const x = A.r[i * 4], y = A.r[i * 4 + 1], z = A.r[i * 4 + 2], w = A.r[i * 4 + 3], sx = A.s[i * 3], sy = A.s[i * 3 + 1], sz = A.s[i * 3 + 2];
       L[0] = (1 - 2 * (y * y + z * z)) * sx; L[1] = 2 * (x * y + z * w) * sx; L[2] = 2 * (x * z - y * w) * sx; L[4] = 2 * (x * y - z * w) * sy; L[5] = (1 - 2 * (x * x + z * z)) * sy; L[6] = 2 * (y * z + x * w) * sy;
       L[8] = 2 * (x * z + y * w) * sz; L[9] = 2 * (y * z - x * w) * sz; L[10] = (1 - 2 * (x * x + y * y)) * sz; L[12] = A.t[i * 3]; L[13] = A.t[i * 3 + 1]; L[14] = A.t[i * 3 + 2]; L[15] = 1;
       const p = M.parent[i], o = i * 16; if (p < 0) { Wm.set(L, o); continue; } const q = p * 16;
       for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) Wm[o + c * 4 + r] = Wm[q + r] * L[c * 4] + Wm[q + 4 + r] * L[c * 4 + 1] + Wm[q + 8 + r] * L[c * 4 + 2] + (c === 3 ? Wm[q + 12 + r] : 0);
       Wm[o + 3] = Wm[o + 7] = Wm[o + 11] = 0; Wm[o + 15] = 1; }
-    const Bm = M.bones; for (let b = 0; b < M.boneNode.length; b++) { const q = M.boneNode[b] * 16, I = M.boneInv[b], o = b * 16;
+  }
+  /* ---------------------------------------------------------------- two-bone IK (the rider's hands on the handlebars)
+   * Quaternions [x, y, z, w]. A joint's rotation is changed by turning it in world space (Δ applied on the left) and writing
+   * back its local rotation; the tree is then multiplied out again (45 nodes: cheap). Joints are assumed unscaled. */
+  const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const qconj = (q) => [-q[0], -q[1], -q[2], q[3]];
+  function qmat(m, o) { // the rotation of a column-major matrix
+    const a = m[o], b = m[o + 4], c = m[o + 8], d = m[o + 1], e = m[o + 5], f = m[o + 9], g = m[o + 2], h = m[o + 6], k = m[o + 10], tr = a + e + k; let q;
+    if (tr > 0) { const s = 0.5 / Math.sqrt(tr + 1); q = [(h - f) * s, (c - g) * s, (d - b) * s, 0.25 / s]; }
+    else if (a > e && a > k) { const s = 2 * Math.sqrt(1 + a - e - k); q = [0.25 * s, (b + d) / s, (c + g) / s, (h - f) / s]; }
+    else if (e > k) { const s = 2 * Math.sqrt(1 + e - a - k); q = [(b + d) / s, 0.25 * s, (f + h) / s, (c - g) / s]; }
+    else { const s = 2 * Math.sqrt(1 + k - a - e); q = [(c + g) / s, (f + h) / s, 0.25 * s, (d - b) / s]; }
+    const l = Math.hypot(...q) || 1; return q.map((v) => v / l);
+  }
+  function qbetween(u, v) { // the shortest turn taking direction u to direction v
+    const nu = Math.hypot(...u) || 1, nv = Math.hypot(...v) || 1, a = u.map((x) => x / nu), b = v.map((x) => x / nv), d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    if (d < -0.999999) { let ax = [0, -a[2], a[1]]; if (Math.hypot(...ax) < 1e-6) ax = [a[2], 0, -a[0]]; const l = Math.hypot(...ax); return [ax[0] / l, ax[1] / l, ax[2] / l, 0]; }
+    const q = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + d], l = Math.hypot(...q); return q.map((x) => x / l);
+  }
+  const wpos = (M, i) => [M.world[i * 16 + 12], M.world[i * 16 + 13], M.world[i * 16 + 14]];
+  function turn(M, i, dq) { // turn joint i by dq in world space
+    const A = M.pose[0], p = M.parent[i], pw = p < 0 ? [0, 0, 0, 1] : qmat(M.world, p * 16), w = qmul(dq, qmat(M.world, i * 16)), l = qmul(qconj(pw), w), n = Math.hypot(...l) || 1;
+    for (let c = 0; c < 4; c++) A.r[i * 4 + c] = l[c] / n; world(M);
+  }
+  function setWorldRot(M, i, q) { const A = M.pose[0], p = M.parent[i], pw = p < 0 ? [0, 0, 0, 1] : qmat(M.world, p * 16), l = qmul(qconj(pw), q), n = Math.hypot(...l) || 1; for (let c = 0; c < 4; c++) A.r[i * 4 + c] = l[c] / n; world(M); }
+  // One limb { a, b, c (node indices: shoulder, elbow, wrist), target [x, y, z] for c, turn (a world-space quaternion: c is
+  // turned by it from its clip pose, as the hand turns with the bars) } in the model's own coordinates; the elbow keeps its side.
+  function reach(M, { a, b, c, target, turn: hq }) {
+    const hand0 = hq && qmat(M.world, c * 16), A = wpos(M, a), B = wpos(M, b), C = wpos(M, c), sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+    const l1 = Math.hypot(...sub(B, A)), l2 = Math.hypot(...sub(C, B)), dv = sub(target, A), dist = Math.hypot(...dv); if (dist < 1e-5) return;
+    const d = dv.map((x) => x / dist), r = Math.min(Math.max(dist, Math.abs(l1 - l2) + 0.001), l1 + l2 - 0.001), end = A.map((x, k) => x + d[k] * r);
+    let pole = sub(B, A); const pd = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2]; pole = pole.map((x, k) => x - d[k] * pd); const pl = Math.hypot(...pole) || 1; pole = pole.map((x) => x / pl);
+    const h = (l1 * l1 - l2 * l2 + r * r) / (2 * r), e = Math.sqrt(Math.max(0, l1 * l1 - h * h)), joint = A.map((x, k) => x + d[k] * h + pole[k] * e);
+    turn(M, a, qbetween(sub(B, A), sub(joint, A)));
+    const B2 = wpos(M, b), C2 = wpos(M, c); turn(M, b, qbetween(sub(C2, B2), sub(end, B2)));
+    if (hq) setWorldRot(M, c, qmul(hq, hand0));
+  }
+  function finishSkin(M, jointsOnly) {
+    const Wm = M.world, Bm = M.bones; for (let b = 0; b < M.boneNode.length; b++) { const q = M.boneNode[b] * 16, I = M.boneInv[b], o = b * 16;
       for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) Bm[o + c * 4 + r] = Wm[q + r] * I[c * 4] + Wm[q + 4 + r] * I[c * 4 + 1] + Wm[q + 8 + r] * I[c * 4 + 2] + (c === 3 ? Wm[q + 12 + r] : 0); }
     if (jointsOnly) return;
     const out = M.out, pos = M.pos, nrm = M.nrm, jt = M.joint, wt = M.weight;
@@ -133,6 +188,7 @@
   /* ---------------------------------------------------------------- drawing */
   // Called by drawAvatar (app.js) when the walking figure is shown. Returns false if the surveyor should be drawn instead.
   window.drawModelFigure = function (proj, view, dt) {
+    if (FIG.id !== FIG.want && !FIG.loading[FIG.want] && !FIG.failed) setFigure(FIG.want); // the Trail rider is read the first time the figure is shown
     const M = FIG.models[FIG.id]; if (!M) return false;
     const c = S.camera, h = S.facing, moving = Math.abs(S.stride - FIG.last) > 1e-5; FIG.last = S.stride; FIG.amp = lerp(FIG.amp, moving ? 1 : 0, Math.min(1, dt * 8)); FIG.idleT += dt;
     const amp = FIG.amp, run = clamp((S.speed - 2) / 5, 0, 1), cycle = S.stride * 2 / (Math.PI * 2), ph = cycle - Math.floor(cycle), C = M.clips;
@@ -151,13 +207,25 @@
   /* ---------------------------------------------------------------- choosing the figure */
   // A model figure is read first (once): the current figure stays until it is ready. Returns a promise then.
   function setFigure(id) {
-    if (!FIGURES[id]) id = 'surveyor'; FIG.want = id; const el = document.getElementById('avatarFigure');
-    if (FIGURES[id].glb && !FIG.models[id]) { if (el) el.value = FIG.id;
-      return (FIG.loading[id] = FIG.loading[id] || loadFigure(id)).then(() => { if (FIG.want === id) setFigure(id); return FIG.want === id; }, (e) => { delete FIG.loading[id]; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); showToast(FIGURES[id].name + ' could not be loaded'); return false; }); }
+    if (!FIGURES[id]) id = 'rider'; FIG.want = id; const el = document.getElementById('avatarFigure');
+    if (FIGURES[id].glb && !FIG.models[id]) { if (el) el.value = FIGURES[FIG.id].hidden ? id : FIG.id;
+      return (FIG.loading[id] = FIG.loading[id] || loadFigure(id)).then(() => { if (FIG.want === id) setFigure(id); return FIG.want === id; }, (e) => { delete FIG.loading[id]; FIG.failed = true; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); showToast(FIGURES[id].name + ' could not be loaded'); return false; }); }
     FIG.id = id; if (el) el.value = id; return true;
   }
+  /* ---------------------------------------------------------------- the rider on the ATV (drive.js)
+   * The Trail rider, read once (shared with the walking figure). poseRider skins it in its riding clip at time t (s), its hands
+   * reaching for `grips` ([[x, y, z] left, right], the model's own coordinates, as the ATV's) turned by the quaternion `turn`;
+   * the caller draws it with M.vao and M.ranges. Returns null until the file has been read. */
+  const RIDE = { id: 'rider' };
+  function riderModel() { const id = RIDE.id; if (FIG.models[id]) return FIG.models[id]; if (!FIG.loading[id] && !RIDE.failed) (FIG.loading[id] = loadFigure(id)).catch((e) => { delete FIG.loading[id]; RIDE.failed = true; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); }); return null; }
+  function poseRider(t, grips, turnQ) {
+    const M = riderModel(); if (!M || !M.clips.ride) return null; const C = M.clips.ride, n = (k) => M.names.indexOf(k);
+    const ik = grips ? ['L', 'R'].map((s, k) => ({ a: n('UpperArm_' + s), b: n('Forearm_' + s), c: n('Hand_' + s), target: grips[k], turn: turnQ })).filter((l) => l.a >= 0 && l.b >= 0 && l.c >= 0) : null;
+    skin(M, [[C, t % C.dur, 1]], false, ik); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out); return M;
+  }
+  window.OzoneRider = { model: riderModel, pose: poseRider };
   const el = document.getElementById('avatarFigure');
-  if (el) { el.textContent = ''; for (const id in FIGURES) { const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
+  if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

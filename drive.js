@@ -46,8 +46,9 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     pickup: { name: 'Field pickup', tag: 'PICKUP', hidden: true, WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
     jeep: { name: 'Trail 4×4', tag: '4×4', WB: 2.42, TR: 1.56, WR: 0.43, WW: 0.32, half: [0.95, 2.05], eye: [-0.36, 1.62, -0.25], cam: [1.6, 7], power: 1.12, top: 0.95, grip: 1.15, climb: 1.3, travel: [0.26, 0.16], lugs: 22, spokes: 6 },
     // The ATV, from its own model file, read like the Raptor. Its handlebars (`bars`, turning about `barsAt`, a point in the
-    // file's own coordinates) steer with the front wheels. The file has no rider, so `rider` models one (see atvRider).
-    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], rider: (g, h) => atvRider(g, h),
+    // file's own coordinates) steer with the front wheels. It is ridden by the Trail rider (`riderFigure`, figure.js); `rider`
+    // models one in code, drawn until that file has been read (see atvRider).
+    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], riderFigure: { grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]] }, rider: (g, h) => atvRider(g, h),
       mats: { 'Olive metallic paint': 'paint', 'Olive accent': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Rack coating': 'trim', Decal: 'enamel', 'Lens clear': null,
         Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Engine alloy': 'rim', 'Exhaust steel': 'rim', 'Spring red': 'enamel', 'Tow red': 'enamel',
         Leather: 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre', 'Grip rubber': 'tyre' },
@@ -239,7 +240,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     g('inside').tube([-0.77, 1.94, 0.95], [0.77, 1.94, 0.95], 0.035, 8);
     gauges(g, -0.36, 1.305, 0.72); steeringWheel(g('inside'), [-0.36, 1.3, 0.52], 1.2, 0.78);
   }
-  /* The ATV's rider, for the model ATV (whose file has none): sitting on its saddle, feet on the footboards, hi-vis vest and
+  /* The ATV's stand-in rider, drawn until the Trail rider (figure.js) has been read: sitting on its saddle, feet on the footboards, hi-vis vest and
    * helmet with visor. Built about the ATV's own origin (on the ground midway between the axles); `g` takes what rides with the
    * body, `h` the forearms and hands, which steer with the handlebars. Left out in the cab view, where you are the rider. */
   function atvRider(g, h) {
@@ -341,7 +342,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     // A model vehicle has a left wheel and a right one (the fronts' shapes serve the rears), and the same for the hubs.
     return (MESHES[id] = { parts: groups(bodyTris, O), inside: Object.keys(inside).map((k) => ({ ...upload(inside[k]), look: k, col: MAT[k][0], mt: MAT[k][1] })), wheels: [groups(corner[0], W[0].c), groups(corner[1], W[1].c)],
       hubs: hubs[0].length ? [groups(hubs[0], W[0].c), groups(hubs[1], W[1].c)] : null,
-      bars: pivot ? groups(tris.filter((t) => t.bar), pivot) : null, barsAt, rider, riderBars,
+      bars: pivot ? groups(tris.filter((t) => t.bar), pivot) : null, barsAt, rider, riderBars, origin: O,
       measured, extent: [sub(bb.lo, O), sub(bb.hi, O)], triangles: tris.length });
   }
   // The vehicle asked for. The Raptor is the default; until its file has been read (the first time Drive is entered) the field
@@ -557,6 +558,18 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     const D = DRIVE, on = D.spawned && D.terrain === S.heights && !S.bare, f = F2(D.heading);
     gl.uniform4f(gl.getUniformLocation(program, 'uCar'), D.x, D.y, D.z, on ? 1 : 0); gl.uniform4f(gl.getUniformLocation(program, 'uCarAxes'), f[0], f[1], HALF_W, HALF_L);
   };
+  /* The Trail rider on a model vehicle (`riderFigure`: its grips, [left, right] in the file's own coordinates, where its riding
+   * clip puts the wrists at rest). Its pose is in the vehicle file's coordinates, so it is drawn mirrored into car space like the
+   * vehicle. The grips turn with the bars about `barsAt`: the steer is a turn about the vertical, the other way in the file
+   * (its +x is the vehicle's left). Returns the figure drawn, or null while its file is read. */
+  function riderFigure(B, mat, U) {
+    const v = V, a = -DRIVE.steer, c = Math.cos(a), s = Math.sin(a), P = v.barsAt || [0, 0, 0], M = meshesFor(DRIVE.vehicle), O = M.origin || [0, 0, 0];
+    const grips = v.riderFigure.grips.map((g) => { const dx = g[0] - P[0], dz = g[2] - P[2]; return [P[0] + c * dx + s * dz, g[1], P[2] - s * dx + c * dz]; });
+    const F = OzoneRider.pose(performance.now() / 1000, grips, [0, Math.sin(a / 2), 0, Math.cos(a / 2)]); if (!F) return null;
+    gl.uniformMatrix4fv(U('uModel'), false, mat(mul(B.R, -1), B.U, B.F, toWorld(B, [-O[0], -O[1], -O[2]]))); gl.bindVertexArray(F.vao);
+    for (const g of F.ranges) { gl.uniform4fv(U('uColor'), g.color); gl.uniform4fv(U('uMat'), g.mat); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.start * 4); }
+    gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O)); return F;
+  }
   window.drawVehicle = function (proj, view) {
     const D = DRIVE; if (!D.spawned || D.terrain !== S.heights) return; const M = meshesFor(D.vehicle);
     const B = basis(), U = (n) => gl.getUniformLocation(modelProgram, n), inCab = D.on && D.cab && S.mode === 'drive' && !S.tour.playing;
@@ -567,10 +580,14 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O));
     const part = (p) => { const c = p.col || paint; gl.uniform4f(U('uColor'), c[0], c[1], c[2], 1); gl.uniform4f(U('uMat'), p.mt[0], p.mt[1], p.mt[2], p.mt[3]); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.count); };
     // A model vehicle: its colour groups; from the cab its glass is left out (the windows are openings) and the cab's own pieces are drawn.
-    if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part); else if (M.rider) M.rider.forEach(part);
-      // The handlebars (and the rider's hands on them) turn with the front wheels about their pivot.
+    if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part);
+      // The rider, while it is being ridden (not parked, and not in the cab view, where you are the rider): the Trail rider in its
+      // riding clip (figure.js), its hands kept on the grips as the bars turn; the rider modelled here until that file is read.
+      const riding = !!(V.riderFigure && D.on && !inCab), F = riding && window.OzoneRider ? riderFigure(B, mat, U) : null;
+      if (riding && !F && M.rider) M.rider.forEach(part);
+      // The handlebars (and the modelled rider's hands on them) turn with the front wheels about their pivot.
       if (M.bars) { const a = DRIVE.steer, ca = Math.cos(a), sa = Math.sin(a), X = [0, 1, 2].map((q) => B.R[q] * ca - B.F[q] * sa), Z = [0, 1, 2].map((q) => B.F[q] * ca + B.R[q] * sa);
-        gl.uniformMatrix4fv(U('uModel'), false, mat(X, B.U, Z, toWorld(B, M.barsAt))); M.bars.forEach(part); if (!inCab && M.riderBars) M.riderBars.forEach(part); } }
+        gl.uniformMatrix4fv(U('uModel'), false, mat(X, B.U, Z, toWorld(B, M.barsAt))); M.bars.forEach(part); if (riding && !F && M.riderBars) M.riderBars.forEach(part); } }
     else for (const k in M.body) {
       if (inCab ? k === 'cabPaint' || k === 'cabTrim' || k === 'glass' || k === 'rider' || k === 'vest' || k === 'helmet' || k === 'skin' || k === 'band' : k === 'inside') continue;
       draw(M.body[k], k === 'rider' ? 'cloth' : k);

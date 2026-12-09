@@ -703,11 +703,14 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 - `W A S D` move, `Q E` turn, `SHIFT` sprint, `SPACE` jump.
 - Pace presets: Stroll (1.4 m/s), Hike (2.5), Jog (4), Run (9), or the speed slider.
 - **Walking figure** (`V`): a third-person view that follows a jointed figure in field gear (hi-vis vest with reflective bands, pack with straps and a bottle, cap, boots). Its feet are placed on the ground where they fall and roll through each step (heel strike, flat, toe-off); the pelvis turns with the stride and the shoulders against it; it leans into its speed and into the slope, breathes when standing, turns its head toward where you look, and casts a soft shadow.
-- **Figure** (Move tab): the walking figure can instead be a rigged character read from a model file (`figure.js`;
-  `figures/adventurer.glb`, "Adventurer" by Quaternius). Its skeleton is posed each frame from its idle, walk and run clips,
-  blended by what you are doing, and the mesh is skinned to it; walk and run follow the distance covered, so the feet keep
-  pace with the ground. It stands on the terrain under you but does not yet place each foot on a slope as the surveyor does.
-  `tools/pack-figure.py` packs another character the same way (it keeps the clips the explorer plays); add it to `FIGURES`.
+- **Figure** (Move tab): the walking figure is the **Trail rider**, a rigged character read from a model file (`figure.js`;
+  `figures/trail_rider.glb`: the reduced-detail version of its file, 42,000 vertices and 41 joints, in riding jacket, knee
+  guards, boots and helmet). Its skeleton is posed each frame from its idle, walk and run clips, blended by what you are
+  doing, and the mesh is skinned to it on the processor. Textured materials are drawn in the mean colour of their texture.
+  Walk and run follow the distance covered, so the feet keep pace with the ground. It stands on the terrain under you but
+  does not yet place each foot on a slope as the surveyor does. The surveyor, modelled in code, is no longer in the menu: it
+  is drawn only while the Trail rider's file is read, or if it cannot be read. The earlier "Adventurer" (`figures/adventurer.glb`)
+  is off the menu too. `tools/pack-figure.py` packs another character (it keeps the clips the explorer plays); add it to `FIGURES`.
 - **Cruise control** (`R`): keeps walking forward at the travel speed; steer with the mouse or `A` and `D`; `S` stops.
 - **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.
 
@@ -746,9 +749,11 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   Raptor's file is read, or if it cannot be read.
 - The **ATV** is read from a model file the same way (`vehicles/atv_4x4.glb`, about 300,000 triangles; `vehicles/atv_4x4_mobile.glb`,
   about 87,000, under *Battery saver*), the first time it is chosen: 1.46 m wheelbase, 1.01 m track, 0.34 m wheels. Its olive
-  paint takes the truck colour. Its handlebars (`Handlebar` nodes) turn with the front wheels about their pivot. The file has no
-  rider, so one is modelled in code (`atvRider`): sitting on the saddle with feet on the footboards, in a hi-vis vest and helmet.
-  The rider's forearms and hands turn with the bars, and the rider is left out in the cab view, where you are the rider.
+  paint takes the truck colour. Its handlebars (`Handlebar` nodes) turn with the front wheels about their pivot. It is ridden
+  by the **Trail rider** (the walking figure) in its `ATV_Ride` clip, posed in the ATV's own coordinates. Each arm is bent by
+  two-bone IK (`figure.js`, `reach`), so the hands stay on the grips as the bars turn. The rider is shown only while the ATV is
+  being ridden: not when it is parked (you are walking beside it) and not in the cab view. Until the Trail rider's file has
+  been read, a rider modelled in code (`atvRider`) stands in: hi-vis vest and helmet, hands on the bars.
 - The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
   Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
   finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,

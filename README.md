@@ -731,15 +731,25 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 - The on-screen **navigator** appears in both: drag the compass ring to turn (N stays pointing north), drag the centre pad to move, and hold the round buttons to rise and descend, move in and out, and tilt. **N** faces north; **⌂** gives an overview of the whole area.
 
 **Drive** (`4`)
-- Five vehicles (`drive.js`; *Vehicle* in the Move tab): a **field pickup**, a **trail 4×4**, an **ATV** with its rider, a
-  **monster truck** and a **classic pickup**, each with its own wheelbase, track, wheels, suspension travel, power and grip, modelled from smooth-shaded
-  parts (bodies with rounded, bevelled edges; tubes; lathed tyres with tread lugs; spoked rims) and drawn with clear-coated paint,
-  glass and chrome that reflect the sky and catch the sun.
+- Five vehicles (`drive.js`; *Vehicle* in the Move tab): the **Raptor 4×4** (the default), a **trail 4×4**, an **ATV** with its
+  rider, a **monster truck** and a **classic pickup**, each with its own wheelbase, track, wheels, suspension travel, power and
+  grip. The trail 4×4, the ATV and the monster truck are modelled from smooth-shaded parts (bodies with rounded, bevelled edges;
+  tubes; lathed tyres with tread lugs; spoked rims) and drawn with clear-coated paint, glass and chrome that reflect the sky and
+  catch the sun.
+- The **Raptor 4×4** is read from a model file (`vehicles/raptor_4x4.glb`, about 335,000 triangles; under the *Battery saver*
+  performance preset the reduced-detail `vehicles/raptor_4x4_mobile.glb`, about 106,000). Its 3.57 m wheelbase, 1.98 m track
+  and 0.51 m wheels are its own. The file is fetched while the page is idle and read when Drive is first entered. Its parts
+  are named by material, so it is sorted by material: the paint takes the truck colour, the lamps are lit, and the clear lens
+  covers are left out so the lamps show. Each wheel spins, steers and rides the ground, and the knuckles and brake calipers
+  (`Steer_` nodes) steer and ride with it without turning. From the cab you look out from the driver's seat across its own
+  dashboard and steering wheel. The modelled **field pickup** it replaced is no longer in the list. It stands in only while the
+  Raptor's file is read, or if it cannot be read.
 - The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
   Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
   finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,
   steers and rides the ground. Another low-poly model with separate wheel nodes is added the same way: an entry in `VEHICLES`
-  with its file, scale, the palette colour that is paint, and its measured wheelbase and track.
+  with its file, scale, the palette colour that is paint, and its measured wheelbase and track. A model whose parts are named by
+  material, like the Raptor, takes `mats` (each material's finish) in place of the palette colours.
 - **Wacky physics** (`G`, or the Move tab): low gravity, a much bigger engine, bouncy everything. It flies off crests and off its
   own jump (`SPACE`), turns in the air (`W S` pitch, `A D` roll), bounces when it lands hard, ricochets off trees and can land on
   its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
@@ -777,7 +787,7 @@ forest, not the calls of named species.
 - **Footsteps**: one on each stride of the walk, by what is underfoot — a splash in water, a tap on pavement and buildings'
   ground, gravel on roads, mud on wet ground and in marshes, bogs and swamps, sand, rock on steep ground and outcrops, grass
   in meadows and fields, litter under forest. Firmer when running.
-- **Vehicle**: an engine for each vehicle (a V8 for the pickup and a rougher, louder one for the monster truck, sixes for the
+- **Vehicle**: an engine for each vehicle (a V8 for the Raptor (the field pickup's, which it falls back on) and a rougher, louder one for the monster truck, sixes for the
   4×4 and the loping classic pickup, a high single for the ATV), running up through five gears with speed and working harder
   as it accelerates or leaves the ground; tyre noise by speed and surface; a thump on landing or hitting something. Muffled
   in the cab view.

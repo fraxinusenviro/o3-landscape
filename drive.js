@@ -2,8 +2,9 @@
  *
  * A fourth way to move: a vehicle you drive over the terrain (key 4, or DRIVE in the Move tab and the button bar).
  *
- *  THE VEHICLES  Field pickup · Trail 4×4 · ATV (with its rider) · Monster truck, and a classic pickup read from a model file
- *                (vehicles/, see loadModel). Each of the first four is modelled here from smooth-shaded
+ *  THE VEHICLES  Raptor 4×4 (the default) and a classic pickup, read from model files (vehicles/, see loadModel); Trail 4×4 ·
+ *                ATV (with its rider) · Monster truck, and the field pickup the Raptor replaced (kept out of the list, it stands
+ *                in while the Raptor's file is read or if it cannot be). Each of those is modelled here from smooth-shaded
  *                parts — bodies extruded from their side profiles with rounded corners and bevelled edges, tubes for frames,
  *                cages and suspension, lathed tyres with tread lugs and spoked rims — and drawn with real materials:
  *                clear-coated paint, glass and chrome that reflect the sky and ground and catch the sun, matt plastics and
@@ -32,7 +33,17 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   // tag (its button in the vehicle bar) · WB wheelbase · TR track · WR wheel radius · WW tyre width · half [half width, half length] · eye (cab view, car space) ·
   // cam [height, distance] (chase) · power, top, grip, climb (multipliers) · travel [droop, bump] (m).
   const VEHICLES = {
-    pickup: { name: 'Field pickup', tag: 'PICKUP', WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
+    // The default truck, from its own model file (see loadModel). Its parts are named by material, so `mats` gives each
+    // material's finish (a MAT key; null leaves it out: the clear lens covers, which would hide the lamps behind them) and
+    // `lamps` the lit ones; the paint takes the truck colour. `hubs` are the nodes that steer and ride with a wheel without
+    // turning (the knuckles and brake calipers). `lite` is the reduced-detail file, read under the Battery saver preset.
+    raptor: { name: 'Raptor 4×4', tag: 'RAPTOR', glb: 'vehicles/raptor_4x4.glb', lite: 'vehicles/raptor_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/,
+      mats: { 'Graphite satin paint': 'paint', 'Paint highlight': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Window tint': 'glass', 'Glass edge': 'dark', 'Lens clear': null,
+        Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Shock blue': 'enamel', 'Tow red': 'enamel',
+        Interior: 'inside', Leather: 'seat', 'Seat fabric': 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre' },
+      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+      WB: 3.57, TR: 1.98, WR: 0.512, WW: 0.42, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, travel: [0.22, 0.14] },
+    pickup: { name: 'Field pickup', tag: 'PICKUP', hidden: true, WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
     jeep: { name: 'Trail 4×4', tag: '4×4', WB: 2.42, TR: 1.56, WR: 0.43, WW: 0.32, half: [0.95, 2.05], eye: [-0.36, 1.62, -0.25], cam: [1.6, 7], power: 1.12, top: 0.95, grip: 1.15, climb: 1.3, travel: [0.26, 0.16], lugs: 22, spokes: 6 },
     atv: { name: 'ATV', tag: 'ATV', WB: 1.28, TR: 0.98, WR: 0.31, WW: 0.25, half: [0.62, 1.05], eye: [0, 1.62, -0.28], cam: [1.15, 5.2], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, travel: [0.16, 0.12], lugs: 16, spokes: 4 },
     monster: { name: 'Monster truck', tag: 'MONSTER', WB: 3.25, TR: 2.45, WR: 0.84, WW: 0.62, half: [1.5, 2.65], eye: [-0.4, 2.62, 0.05], cam: [2.6, 10.5], power: 1.45, top: 1.08, grip: 0.95, climb: 1.4, travel: [0.48, 0.32], lugs: 26, spokes: 8 },
@@ -278,46 +289,63 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
    * palette texture (or from an untextured material), and the wheels are nodes of their own. So nothing is textured here: the
    * triangles are sorted by colour into the same lit, flat-coloured groups the modelled vehicles use, the colour named as
    * `paint` takes the truck colour, and each wheel is cut out and centred on its own axle so that it can spin, steer and ride
-   * the ground like any other. glTF is right-handed with +z forward, so its +x is the vehicle's LEFT: x is mirrored into car space. */
+   * the ground like any other. glTF is right-handed with +z forward, so its +x is the vehicle's LEFT: x is mirrored into car space.
+   * A model whose parts are named by material (`mats`, the Raptor) is sorted by material instead: each takes its material's
+   * colour (a textured one, the mean of its texture: these are fine surface grain, not painted detail) and the finish `mats` gives. */
+  const BYTES = {}, modelUrl = (v) => (v.lite && typeof PERF !== 'undefined' && PERF.cfg.preset === 'battery' ? v.lite : v.glb);
+  // The file's bytes (fetched once; the default vehicle's are fetched ahead, while the page is idle, so that it is quick to ready).
+  function fetchModel(id) {
+    return (BYTES[id] = BYTES[id] || fetch(modelUrl(VEHICLES[id])).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).catch((e) => { delete BYTES[id]; throw e; }));
+  }
   async function loadModel(id) {
-    const v = VEHICLES[id], r = await fetch(v.glb); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const file = await parseGLB(await r.arrayBuffer(), v.name, { split: true, noTextures: true }), s = v.scale || 1, pix = {};
+    const v = VEHICLES[id], buf = await fetchModel(id); delete BYTES[id];
+    const file = await parseGLB(buf, v.name, { split: true, noTextures: true }), s = v.scale || 1, pix = {}, lamps = v.lamps || {};
     for (const p of file.parts) if (p.image != null && !pix[p.image]) { const bmp = await createImageBitmap(file.image(p.image), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0); pix[p.image] = cx.getImageData(0, 0, bmp.width, bmp.height); }
     const hex = (c) => c.map((q) => Math.round(q).toString(16).padStart(2, '0')).join(''), srgb = (l) => 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
-    // Every triangle, in car space, with its colour: [is a wheel, colour key, look, 3 × (position, normal)].
+    // A texture's mean colour (for a model sorted by material).
+    const mean = (im) => { const d = im.data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; } return m.map((c) => c / (d.length / 4)); };
+    // Every triangle, in car space, with its colour: [is a wheel, is a hub, colour key, look, 3 × (position, normal)].
     const tris = [];
-    for (const p of file.parts) { const im = pix[p.image], wheel = v.wheels.test(p.node), base = p.color.slice(0, 3).map(srgb);
+    for (const p of file.parts) { const im = pix[p.image], wheel = v.wheels.test(p.node), hub = !wheel && !!v.hubs && v.hubs.test(p.node), base = p.color.slice(0, 3).map(srgb);
+      if (v.mats && v.mats[p.material] === null) continue;
+      const mcol = v.mats && (im ? mean(im).map((c, i) => c * p.color[i]) : base), mlook = v.mats && (lamps[p.material] || v.mats[p.material]);
       for (let t = 0; t < p.idx.length; t += 3) { const q = [];
         for (let k = 0; k < 3; k++) { const o = p.idx[t + k] * 8, n = norm([-p.v[o + 3], p.v[o + 4], p.v[o + 5]]); q.push([-p.v[o] * s, p.v[o + 1] * s, p.v[o + 2] * s], n); }
-        let col = base, key = hex(base), look = v.lamps[p.material];
-        if (im) { const o = p.idx[t] * 8, u = p.v[o + 6] - Math.floor(p.v[o + 6]), w = p.v[o + 7] - Math.floor(p.v[o + 7]), i = (Math.min(im.height - 1, Math.floor(w * im.height)) * im.width + Math.min(im.width - 1, Math.floor(u * im.width))) * 4;
+        let col = base, key = hex(base), look = lamps[p.material];
+        if (v.mats) { col = mcol; key = p.material; look = mlook; }
+        else if (im) { const o = p.idx[t] * 8, u = p.v[o + 6] - Math.floor(p.v[o + 6]), w = p.v[o + 7] - Math.floor(p.v[o + 7]), i = (Math.min(im.height - 1, Math.floor(w * im.height)) * im.width + Math.min(im.width - 1, Math.floor(u * im.width))) * 4;
           col = [0, 1, 2].map((c) => im.data[i + c] * p.color[c]); key = hex(col); look = key === v.paint ? 'paint' : v.looks[key]; }
         if (look === 'glass' && v.belt && Math.min(q[0][1], q[2][1], q[4][1]) < v.belt) { look = 'dark'; key += ':low'; }
-        tris.push({ wheel, key, look: look || 'trim', col: col.map((c) => c / 255), q }); } }
+        tris.push({ wheel, hub, key, look: look || 'trim', col: col.map((c) => c / 255), q }); } }
     // The wheels: one at each corner (in the order of WHEELS), found by which side of the vehicle and of the axles' midpoint it is on.
     const box = (list) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of list) for (let k = 0; k < 6; k += 2) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], t.q[k][c]); hi[c] = Math.max(hi[c], t.q[k][c]); } return { lo, hi, c: lo.map((l, c) => (l + hi[c]) / 2) }; };
     const wt = tris.filter((t) => t.wheel), all = box(wt); if (!wt.length) throw new Error('no wheels found in the model');
-    const corner = [[], [], [], []]; for (const t of wt) { const c = [0, 2, 4].reduce((a, k) => add(a, t.q[k]), [0, 0, 0]); corner[(c[0] > all.c[0] * 3 ? 1 : 0) + (c[2] < all.c[2] * 3 ? 2 : 0)].push(t); }
+    const at = (list) => { const out = [[], [], [], []]; for (const t of list) { const c = [0, 2, 4].reduce((a, k) => add(a, t.q[k]), [0, 0, 0]); out[(c[0] > all.c[0] * 3 ? 1 : 0) + (c[2] < all.c[2] * 3 ? 2 : 0)].push(t); } return out; };
+    const corner = at(wt), hubs = at(tris.filter((t) => t.hub));
     if (corner.some((c) => !c.length)) throw new Error('the model does not have a wheel at each corner');
     const W = corner.map(box), O = [(W[0].c[0] + W[1].c[0] + W[2].c[0] + W[3].c[0]) / 4, Math.min(...W.map((w) => w.lo[1])), (W[0].c[2] + W[1].c[2] + W[2].c[2] + W[3].c[2]) / 4];
     const measured = { WB: (W[0].c[2] + W[1].c[2] - W[2].c[2] - W[3].c[2]) / 2, TR: (W[1].c[0] + W[3].c[0] - W[0].c[0] - W[2].c[0]) / 2, WR: (W[0].hi[1] - W[0].lo[1]) / 2, WW: W[0].hi[0] - W[0].lo[0] };
     for (const k in measured) if (Math.abs(measured[k] - v[k]) > 0.02) console.warn('[drive] ' + v.name + ': ' + k + ' is ' + measured[k].toFixed(3) + ' m in the model, ' + v[k] + ' in its description');
     // Sorted by colour into flat-coloured groups: the body about the point on the ground midway between the axles, a wheel about its own centre.
     const groups = (list, origin) => { const G = new Map();
-      for (const t of list) { let g = G.get(t.key); if (!g) G.set(t.key, g = { geo: new Geo(), look: t.look, col: t.look === 'paint' ? null : t.look === 'glass' || v.lamps && Object.values(v.lamps).includes(t.look) ? MAT[t.look][0] : t.col });
+      for (const t of list) { let g = G.get(t.key); if (!g) G.set(t.key, g = { geo: new Geo(), look: t.look, col: t.look === 'paint' ? null : t.look === 'glass' || Object.values(lamps).includes(t.look) ? MAT[t.look][0] : t.col });
         for (let k = 0; k < 6; k += 2) g.geo.vtx(sub(t.q[k], origin), t.q[k + 1]); }
       return [...G.values()].map((g) => ({ ...upload(g.geo), look: g.look, col: g.col, mt: (MAT[g.look] || MAT.trim)[1] })); };
     const inside = {}; if (v.inside) v.inside((k) => (inside[k] = inside[k] || new Geo()));
-    const bodyTris = tris.filter((t) => !t.wheel), bb = box(bodyTris);
+    const bodyTris = tris.filter((t) => !t.wheel && !t.hub), bb = box(bodyTris);
+    // A model vehicle has a left wheel and a right one (the fronts' shapes serve the rears), and the same for the hubs.
     return (MESHES[id] = { parts: groups(bodyTris, O), inside: Object.keys(inside).map((k) => ({ ...upload(inside[k]), look: k, col: MAT[k][0], mt: MAT[k][1] })), wheels: [groups(corner[0], W[0].c), groups(corner[1], W[1].c)],
+      hubs: hubs[0].length ? [groups(hubs[0], W[0].c), groups(hubs[1], W[1].c)] : null,
       measured, extent: [sub(bb.lo, O), sub(bb.hi, O)], triangles: tris.length });
   }
-  let WANT = 'pickup';
+  // The vehicle asked for. The Raptor is the default; until its file has been read (the first time Drive is entered) the field
+  // pickup stands in for it, and goes on doing so if the file cannot be read.
+  const DEFAULT = 'raptor'; let WANT = DEFAULT;
   // Choose the vehicle. A model vehicle is read first (once): the current one stays until it is ready. Returns a promise then.
   function setVehicle(id) {
-    if (!VEHICLES[id]) id = 'pickup'; WANT = id;
-    if (VEHICLES[id].glb && !MESHES[id]) { const el = document.getElementById('driveVehicle'); if (el) el.value = DRIVE.vehicle; syncBar(id);
+    if (!VEHICLES[id]) id = DEFAULT; WANT = id;
+    if (VEHICLES[id].glb && !MESHES[id]) { const el = document.getElementById('driveVehicle'); if (el) el.value = VEHICLES[DRIVE.vehicle].hidden ? id : DRIVE.vehicle; syncBar(id);
       return (LOADING[id] = LOADING[id] || loadModel(id)).then(() => { if (WANT === id) setVehicle(id); else syncBar(); return WANT === id; }, (e) => { delete LOADING[id]; console.warn('[drive] ' + VEHICLES[id].name + ' not loaded: ' + e.message); showToast(VEHICLES[id].name + ' could not be loaded'); syncBar(); return false; }); }
     DRIVE.vehicle = id; V = VEHICLES[id]; WB = V.WB; TR = V.TR; WR = V.WR; HALF_W = V.half[0]; HALF_L = V.half[1];
     meshesFor(id); if (DRIVE.spawned) { const p = pose(); DRIVE.y = p.y; DRIVE.pitch = p.pitch; DRIVE.roll = p.roll; DRIVE.air = DRIVE.flipped = false; DRIVE.vyw = 0; }
@@ -327,7 +355,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   function syncBar(loading) { for (const b of document.querySelectorAll('#driveBar .db-btn')) { b.classList.toggle('active', b.dataset.v === DRIVE.vehicle); b.classList.toggle('loading', b.dataset.v === loading); b.setAttribute('aria-pressed', b.dataset.v === DRIVE.vehicle); } }
   // Switch vehicle from a control (the bar, the Move tab, N): the toast names it once it is the one being driven.
   function pickVehicle(id) { return Promise.resolve(setVehicle(id)).then((ok) => { if (ok !== false) showToast(V.name); return ok; }); }
-  function nextVehicle(step = 1) { const ids = Object.keys(VEHICLES); return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
+  function nextVehicle(step = 1) { const ids = Object.keys(VEHICLES).filter((k) => !VEHICLES[k].hidden); return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
 
   /* ---------------------------------------------------------------- the ground under the vehicle */
   const F2 = (h) => [Math.sin(h), -Math.cos(h)], R2 = (h) => [Math.cos(h), Math.sin(h)];
@@ -390,7 +418,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   }
   window.driveEnter = function (prev) {
     const D = DRIVE, c = S.camera, from = prev === 'orbit' ? [S.orbit.x, S.orbit.z] : [c.x, c.z];
-    setVehicle(D.vehicle);
+    setVehicle(WANT);
     if (!(D.spawned && D.terrain === S.heights && Math.hypot(D.x - from[0], D.z - from[1]) < 18)) seat(from[0], from[1], c.yaw);
     D.on = true; D.lookYaw = 0; D.lookPitch = D.cab ? 0 : -0.2; D.camYaw = D.heading; D.obstSig = ''; driveHud();
   };
@@ -551,6 +579,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       const cs = Math.cos(D.spin), ss = Math.sin(D.spin), Y = [0, 1, 2].map((q) => B.U[q] * cs + Zs[q] * ss), Z = [0, 1, 2].map((q) => -B.U[q] * ss + Zs[q] * cs);
       gl.uniformMatrix4fv(U('uModel'), false, mat(X, Y, Z, pos));
       if (M.wheels) M.wheels[sd < 0 ? 0 : 1].forEach(part); // a model vehicle has a left wheel and a right one
+      if (M.hubs) { gl.uniformMatrix4fv(U('uModel'), false, mat(X, B.U, Zs, pos)); M.hubs[sd < 0 ? 0 : 1].forEach(part); } // they steer and ride, but do not turn
       else { draw(M.wheel.tyre, 'tyre'); draw(M.wheel.rim, D.vehicle === 'monster' || D.vehicle === 'atv' ? 'rimDark' : 'rim'); draw(M.wheel.hub, 'chrome'); }
     });
     // The pickup's spare lies flat in its bed; the 4×4 carries one on its tailgate.
@@ -580,7 +609,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   // The vehicle bar: one button per vehicle, above the read-out while driving (N steps to the next, for when the mouse is looking around).
   const bar = document.createElement('div'); bar.id = 'driveBar'; bar.className = 'drive-bar panel'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Vehicle');
   { const s = document.createElement('small'); s.textContent = 'VEHICLE · N'; bar.append(s);
-    for (const id in VEHICLES) { const b = document.createElement('button'); b.type = 'button'; b.className = 'db-btn'; b.dataset.v = id; b.textContent = VEHICLES[id].tag || VEHICLES[id].name; b.title = VEHICLES[id].name;
+    for (const id in VEHICLES) { if (VEHICLES[id].hidden) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'db-btn'; b.dataset.v = id; b.textContent = VEHICLES[id].tag || VEHICLES[id].name; b.title = VEHICLES[id].name;
       b.addEventListener('click', () => { b.blur(); pickVehicle(id); }); bar.append(b); } }
   document.getElementById('app').append(bar); syncBar();
   window.driveHud = function () {
@@ -605,5 +634,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   bind('driveVehicle', 'change', (e) => { pickVehicle(e.target.value); });
   bind('driveWacky', 'change', (e) => setWacky(e.target.checked));
   if (document.getElementById('driveTop')) bindRange('driveTop', 'driveTopValue', ' km/h', (v) => { DRIVE.top = v; });
+  // Fetch the default vehicle's file ahead, once the page has settled (it is read into meshes only when Drive is entered).
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!MESHES[DEFAULT]) fetchModel(DEFAULT).catch(() => {}); }), 5000);
   if (window.TerrainExplorer) window.TerrainExplorer.drive = { state: DRIVE, enter: () => setMode('drive'), to: (x, z, heading) => { seat(x, z, heading ?? DRIVE.heading); }, surfaceAt, setVehicle, setWacky, right: rightVehicle, vehicles: VEHICLES, meshes: MESHES, pickVehicle, nextVehicle };
 })();

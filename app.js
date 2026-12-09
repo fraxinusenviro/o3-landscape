@@ -439,7 +439,7 @@ void main(){
  else if(vPart>7.5){
   // Vertex-coloured library plants (library.js, e.g. the bog plants): the colour modelled into the plant itself, red and green
   // in its uv and blue in the fraction of its part; a little mottling, and darker toward its base and inside.
-  base=vec3(vUV,fract(vPart)/.9)*vTint*mix(.86,1.1,noise3(vWorld*11.));base=mix(base*vec3(.62,.7,.74),base,smoothstep(.1,.75,vAO));}
+  base=vec3(vUV,clamp((fract(vPart)-.05)/.9,0.,1.))*vTint*mix(.86,1.1,noise3(vWorld*11.));base=mix(base*vec3(.62,.7,.74),base,smoothstep(.1,.75,vAO));}
  else if(vPart>6.5){
   // Scanned stones (library.js): their own photograph, opaque, with its normal map near; mossed on top like the generated rocks.
   base=texture(uOwn,vUV).rgb*vTint;

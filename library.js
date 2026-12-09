@@ -90,8 +90,9 @@ function renderLibraryPanel(models) {
         for (const p of ps) for (const i of p.idx) { const k = i * 8, x = (p.v[k] - cx) / unit, y = (p.v[k + 1] - base) / unit, z = (p.v[k + 2] - cz) / unit, nl = Math.hypot(p.v[k + 3], p.v[k + 4], p.v[k + 5]) || 1;
           out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = p.v[k + 3] / nl; out[o + 4] = p.v[k + 4] / nl; out[o + 5] = p.v[k + 5] / nl; out[o + 6] = p.v[k + 6]; out[o + 7] = p.v[k + 7]; out[o + 8] = rock ? 7 : 6;
           // A vertex-coloured plant (COLOR_0, linear) carries its colour, sRGB like a photograph's, as red and green in uv and
-          // blue in the fraction of part 8 (the shader's vertex-colour branch).
-          if (p.col && !rock) { const q = i * p.colN, e = (c) => Math.pow(clamp(c, 0, 1), 1 / 2.2); out[o + 6] = e(p.col[q]); out[o + 7] = e(p.col[q + 1]); out[o + 8] = 8 + .9 * e(p.col[q + 2]); }
+          // blue in the fraction of part 8 (the shader's vertex-colour branch), kept off the whole number: a part of exactly 8 can be
+          // interpolated to 7.9999…, which would read back as full blue.
+          if (p.col && !rock) { const q = i * p.colN, e = (c) => Math.pow(clamp(c, 0, 1), 1 / 2.2); out[o + 6] = e(p.col[q]); out[o + 7] = e(p.col[q + 1]); out[o + 8] = 8.05 + .9 * e(p.col[q + 2]); }
           out[o + 9] = rock ? clamp(.55 + .45 * ((p.v[k + 1] - base) / Math.max(1e-3, hi[1] - base) + .3), 0, 1) : clamp(.35 + .45 * y + .4 * Math.hypot(x, z) / Math.max(R, .1), 0, 1); o += 10; }
         return [out, n / 3, [lo, hi]]; };
       if (far) SPECIES[key].lod = [M.near || view * 0.4, view];

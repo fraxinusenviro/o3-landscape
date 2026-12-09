@@ -1351,9 +1351,9 @@ if(S.understorey&&gd>0){
   const trail=(x,z)=>demo?Math.abs(z-trailZ(x)):1e9;
   const shade=(x,z)=>real?clamp(canH(x,z)/10,0,1):.6*Math.min(1,landGate(x,z,'canopy'));
   // colony: a plant that takes in damp floor gathers more of its kind round it, out to about this many metres (ferns spread by rhizome).
-  const scatter=(name,count,prob,size,tries=8,colony=0)=>{count=Math.min(60000,Math.floor(count*footprint*gd));let placed=0;
+  const scatter=(name,count,prob,size,tries=8,colony=0,sink=.03)=>{count=Math.min(60000,Math.floor(count*footprint*gd));let placed=0;
     for(let k=0;k<count*tries&&placed<count;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,e=edge(x,z);
-      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;if(rand()>=prob(wet(x,z),e,x,z)*plantMul(x,z,name)*(FLR?FLR.bias(x,z,name):1))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;put(name,x,heightAt(x,z)-.03,z,size());placed++;
+      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;if(rand()>=prob(wet(x,z),e,x,z)*plantMul(x,z,name)*(FLR?FLR.bias(x,z,name):1))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;put(name,x,heightAt(x,z)-sink,z,size());placed++;
       if(colony&&FLR){const m=FLR.colony(x,z,rand());for(let q=0;q<m&&placed<count;q++){const a=rand()*TAU,r=(.3+1.1*rand())*colony,cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r;
         if(Math.abs(cx)>S.width*.49||Math.abs(cz)>S.depth*.49||edge(cx,cz)<.3||trail(cx,cz)<1.6||normalAt(cx,cz)[1]<.62||FLR.damp(cx,cz)<.12)continue;put(name,cx,heightAt(cx,cz)-.03,cz,size()*(.7+.3*rand()));placed++;}}}};
   const patch=(x,z,f,ox,oz)=>fbm(x*f+ox,z*f+oz);
@@ -1376,7 +1376,7 @@ if(S.understorey&&gd>0){
   if(LIBFOR.sphagnum)scatter('sphagnum',9000,(w,e,x,z)=>(e>2?1:0)*boggy(w,.55)*(.35+.65*openSky(x,z))*clamp(.2+1.6*patch(x,z,.05,-13.7,5.1),0,1),()=>.12+rand()*.18,6);
   if(LIBFOR.cottongrass)scatter('cottongrass',6000,(w,e,x,z)=>(e>1.5?1:0)*boggy(w,.6)*openSky(x,z)*clamp(.1+1.8*patch(x,z,.06,8.3,-17.9),0,1),()=>.35+rand()*.25,10);
   if(LIBFOR.crowberry)scatter('crowberry',5000,(w,e,x,z)=>(e>3?1:0)*Math.max(boggy(w,.55),crowDry(x,z))*openSky(x,z)*clamp(.15+1.7*patch(x,z,.05,22.1,9.4),0,1),()=>.1+rand()*.1,10);
-  if(LIBFOR.cladonia)scatter('cladonia',7000,(w,e,x,z)=>(e>3?1:0)*lichenAt(x,z)*(1-.6*boggy(w,.8))*openSky(x,z)*clamp(.1+1.8*patch(x,z,.07,-2.9,14.6),0,1),()=>.06+rand()*.08,8);
+  if(LIBFOR.cladonia)scatter('cladonia',12000,(w,e,x,z)=>(e>3?1:0)*lichenAt(x,z)*(1-.6*boggy(w,.8))*openSky(x,z)*clamp(.25+1.8*patch(x,z,.07,-2.9,14.6),0,1),()=>.09+rand()*.09,8,0,0);
   if(LIBFOR.tussock)scatter('tussock',6000,(w,e,x,z)=>Math.max(boggy(w,.6)*.7,e<6?.4*(1-e/6):0)*(.4+.6*openSky(x,z))*clamp(.2+1.5*patch(x,z,.04,-6.6,27.3),0,1),()=>.45+rand()*.35,14);
   const bank=e=>clamp((e-2)/6,0,1); // ferns give way to sedges, rushes and cattails within a few metres of the water
   // Ferns: a share of them are library plants (scanned models) where the library has any; the rest are grown by the engine.

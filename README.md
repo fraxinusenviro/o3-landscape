@@ -1016,7 +1016,7 @@ others. The Lab's LOD1 is the near level (simplified where it was heavy) and its
 | sphagnum (15 %) | Sphagnum hummock, *S. flavicomans* (rust-gold, compact) | 17,092 / 6,788 | as above |
 | sphagnum (15 %) | Haircap moss hummock (*Polytrichum strictum*) | 17,845 / 6,827 | as above |
 | sphagnum (15 %) | Peat-moss hummock with a wet hollow (*S. pulchrum*-inspired hollow; its optional water surface is not used) | 16,230 / 5,161 | as above |
-| cladonia | Reindeer lichen mound (*Cladonia*, mixed), 6–14 cm tall | 13,798 / 4,090 | painted lichen and heath barrens, outcrop, jack pine, krummholz; a bog's drier hummocks |
+| cladonia | Reindeer lichen mound (*Cladonia*, mixed), 9–18 cm tall, set on the ground rather than into it | 13,798 / 4,090 | painted lichen and heath barrens, outcrop, jack pine, krummholz; a bog's drier hummocks |
 | cottongrass | Tussock cottongrass (*Eriophorum vaginatum*) | 16,490 / 4,360 | open bog and fen |
 | crowberry | Black crowberry mat (*Empetrum nigrum*) | 16,440 / 4,743 | open bog; the heath and lichen barrens and krummholz painted with it |
 | tussock | Tussock sedge (*Carex stricta*) | 14,078 / 4,334 | fen, sedge meadow, marsh, shallows; wet edges of water |

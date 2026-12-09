@@ -101,6 +101,7 @@
           <div class="switch-row"><label for="tourRec" title="Records the flight as a video file (WebM) and downloads it when the path ends or you stop">Record video while playing</label><input id="tourRec" type="checkbox" role="switch" /></div>
           <div class="hstyle-row" style="grid-template-columns:1fr 1fr 1fr"><button class="hstyle-button" id="tourPlay">▶ PLAY</button><button class="hstyle-button" id="tourStop">■ STOP</button><button class="hstyle-button" id="tourClear">CLEAR</button></div>
           <div class="hydro-stats" id="tourStats"></div>
+          <div id="soundSection" hidden> <!-- sound is switched off for now (audio.js OZONE_AUDIO_OFF) -->
           <div class="tab-sub">SOUND</div>
           <div class="switch-row"><label for="soundToggle" title="Wind, birds, water, footsteps and the vehicle's engine, all made in the browser (no recordings)">Sound</label><input id="soundToggle" type="checkbox" checked role="switch" /></div>
           <div class="slider-label"><span>Volume</span><output id="soundVolumeValue">60%</output></div><input id="soundVolume" class="range" type="range" min="0" max="100" step="5" value="60" />
@@ -108,6 +109,7 @@
           <div class="switch-row"><label for="soundSteps" title="A footstep on each stride of the walk, by what is underfoot">Footsteps</label><input id="soundSteps" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="soundVehicle" title="The engine of the vehicle you are driving, its tyres and its landings">Vehicle</label><input id="soundVehicle" type="checkbox" checked role="switch" /></div>
           <div class="hydro-stats" id="soundNote"></div>
+          </div>
           <div class="tab-sub">GAME</div>
           <button class="outlined-button" id="gamesOpen" title="OZONE Games: every game, each on its own page (opens in a new tab)">OZONE GAMES ↗</button>
           <button class="outlined-button" id="botanyStart" title="Botany Blast: find the plants of Nova Scotia hidden across this landscape">BOTANY BLAST</button>

@@ -73,6 +73,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const t = $n('vqTorch'), m = $n('vqMute'), A = window.OzoneAudio, muted = !!(A && A.state && A.state.muted);
     t.hidden = !(st.torch || S.mode === 'walk' || NT.dark(power())); t.classList.toggle('on', st.torch); t.setAttribute('aria-pressed', st.torch ? 'true' : 'false');
     t.title = st.torch ? 'Torch on (F) — tap to switch off' : 'Torch (F): light the ground in front of you'; t.setAttribute('aria-label', st.torch ? 'Switch the torch off' : 'Switch the torch on');
+    m.hidden = !!(A && A.state && A.state.disabled); // sound is switched off for now (audio.js)
     if (m.dataset.state !== String(muted)) { m.dataset.state = String(muted); m.innerHTML = svg(muted ? 'off' : 'on'); } m.classList.toggle('on', muted); m.setAttribute('aria-pressed', muted ? 'true' : 'false');
     m.title = muted ? 'Sound muted — tap to hear it again' : 'Mute all sound'; m.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
     if ($n('nightTorch')) $n('nightTorch').checked = st.torch;

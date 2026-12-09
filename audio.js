@@ -99,7 +99,13 @@
 });
 
 /* ---------------------------------------------------------------------------------------------------- the browser half */
-if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
+// SOUND IS SWITCHED OFF for the whole app (explorer and games) until it is better: no audio context is made, the Sound panel and
+// the speaker button are hidden, and OzoneAudio is a silent stand-in (muted) so its callers need not change. Set to false to bring
+// it back; nothing else needs undoing.
+const OZONE_AUDIO_OFF = true;
+if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
+  window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, mute: () => true, level: () => 0, footstep() {}, call() {} };
+} else if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
   'use strict';
   const M = window.OzoneSound, AC = window.AudioContext || window.webkitAudioContext, $a = (id) => document.getElementById(id);
   const SND = { muted: (() => { try { return localStorage.getItem('ozone.audio.muted') === '1'; } catch (e) { return false; } })(), on: true, volume: 0.6, ambient: true, steps: true, vehicle: true, ctx: null, started: false, lv: {}, surface: '', note: '' };

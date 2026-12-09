@@ -784,6 +784,8 @@ Other: *Capture view* downloads a screenshot.
 
 ## Sound (`audio.js`)
 
+> **Switched off for now.** All sound is off in the explorer and the games until it is improved: `OZONE_AUDIO_OFF` in `audio.js` stops any audio being made, hides the Sound panel and the speaker button, and leaves `OzoneAudio` as a silent, muted stand-in. Set it to `false` to bring sound back.
+
 *Move ▸ Sound* (on by default; it starts on your first click or key press, as browsers require). Everything is **synthesised
 in the browser** with the Web Audio API: there are no recordings, so nothing is downloaded and it works offline. It is an
 impression of a place, not a record of one — the birds are whistles, trills, flutings and drumming in the manner of an Acadian

@@ -1366,12 +1366,17 @@ if(S.understorey&&gd>0){
   // BOG PLANTS (the plant library's wetland collection, library.js): they have no generated stand-ins, so they stand only where the
   // library has them — on open peat and saturated ground back from open water. Sphagnum hummocks (thinner under a swamp's cover),
   // tussock cottongrass and black crowberry mats on the bog, tussock sedge in fens, sedge meadows and along wet edges. A painted
-  // biome says how much of each (paint.js); crowberry also grows on the dry barrens and headlands painted with it.
+  // biome says how much of each (paint.js); crowberry also grows on the dry barrens and headlands painted with it. Sphagnum is
+  // several models sharing its places: S. fuscum-like, magellanicum-form and flavicomans hummocks, haircap moss, hummock-and-hollow.
   const openSky=(x,z)=>1-smooth(clamp((shade(x,z)-.2)/.5,0,1)),boggy=(w,a)=>smooth(clamp((w-a)/.3,0,1));
   const crowDry=(x,z)=>{const st=paintedAt(x,z);return st&&!st.wet&&st.plants&&st.plants.crowberry>0?.45:0;};
+  // Reindeer lichen (Cladonia) mounds: only where a biome painted with it (lichen and heath barrens, outcrop, jack pine, krummholz)
+  // or on a bog's drier hummocks, in the open.
+  const lichenAt=(x,z)=>{const st=paintedAt(x,z);return st&&st.plants&&st.plants.cladonia>0?1:0;};
   if(LIBFOR.sphagnum)scatter('sphagnum',9000,(w,e,x,z)=>(e>2?1:0)*boggy(w,.55)*(.35+.65*openSky(x,z))*clamp(.2+1.6*patch(x,z,.05,-13.7,5.1),0,1),()=>.12+rand()*.18,6);
   if(LIBFOR.cottongrass)scatter('cottongrass',6000,(w,e,x,z)=>(e>1.5?1:0)*boggy(w,.6)*openSky(x,z)*clamp(.1+1.8*patch(x,z,.06,8.3,-17.9),0,1),()=>.35+rand()*.25,10);
   if(LIBFOR.crowberry)scatter('crowberry',5000,(w,e,x,z)=>(e>3?1:0)*Math.max(boggy(w,.55),crowDry(x,z))*openSky(x,z)*clamp(.15+1.7*patch(x,z,.05,22.1,9.4),0,1),()=>.1+rand()*.1,10);
+  if(LIBFOR.cladonia)scatter('cladonia',7000,(w,e,x,z)=>(e>3?1:0)*lichenAt(x,z)*(1-.6*boggy(w,.8))*openSky(x,z)*clamp(.1+1.8*patch(x,z,.07,-2.9,14.6),0,1),()=>.06+rand()*.08,8);
   if(LIBFOR.tussock)scatter('tussock',6000,(w,e,x,z)=>Math.max(boggy(w,.6)*.7,e<6?.4*(1-e/6):0)*(.4+.6*openSky(x,z))*clamp(.2+1.5*patch(x,z,.04,-6.6,27.3),0,1),()=>.45+rand()*.35,14);
   const bank=e=>clamp((e-2)/6,0,1); // ferns give way to sedges, rushes and cattails within a few metres of the water
   // Ferns: a share of them are library plants (scanned models) where the library has any; the rest are grown by the engine.

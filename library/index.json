@@ -239,7 +239,7 @@
           1.02
         ]
       ],
-      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 (simplified) and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 (simplified) and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
       "licence": "\u00a9 Fraxinus",
       "triangles": 19373
     },
@@ -268,7 +268,7 @@
           1.02
         ]
       ],
-      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
       "licence": "\u00a9 Fraxinus",
       "triangles": 16490
     },
@@ -297,7 +297,7 @@
           1.02
         ]
       ],
-      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
       "licence": "\u00a9 Fraxinus",
       "triangles": 14078
     },
@@ -326,7 +326,7 @@
           1.02
         ]
       ],
-      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its leaf texture baked into the vertex colours by tools/pack-vertex-colour-plant.py",
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its leaf texture baked into the vertex colours by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
       "licence": "\u00a9 Fraxinus",
       "triangles": 16440
     },
@@ -337,7 +337,7 @@
       "near": 9,
       "name": "Sphagnum hummock (S. fuscum-like)",
       "role": "sphagnum",
-      "share": 1,
+      "share": 0.35,
       "height": [
         0.12,
         0.3
@@ -355,10 +355,155 @@
           1.02
         ]
       ],
-      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its moss photograph baked into the vertex colours by tools/pack-vertex-colour-plant.py; Sphagnum fuscum colour photo from iNaturalist (photo 211586096, CC0)",
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its moss photograph baked into the vertex colours by tools/pack-vertex-colour-plant.py, quantised by gltfpack; Sphagnum fuscum colour photo from iNaturalist (photo 211586096, CC0)",
       "url": "https://www.inaturalist.org/photos/211586096",
       "licence": "\u00a9 Fraxinus; colour photo CC0",
       "triangles": 15373
+    },
+    {
+      "id": "bog_magellanicum",
+      "file": "bog_magellanicum_form.glb",
+      "far": "bog_magellanicum_form_far.glb",
+      "near": 9,
+      "name": "Sphagnum hummock, magellanicum-form (rose-red)",
+      "role": "sphagnum",
+      "share": 0.2,
+      "height": [
+        0.12,
+        0.3
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 bog assets, round 3, magellanicum-form r3 LOD1 (simplified) and LOD2 (a broad visual type, not an identification); colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 14828
+    },
+    {
+      "id": "bog_flavicomans",
+      "file": "bog_flavicomans.glb",
+      "far": "bog_flavicomans_far.glb",
+      "near": 9,
+      "name": "Sphagnum hummock, flavicomans (rust-gold)",
+      "role": "sphagnum",
+      "share": 0.15,
+      "height": [
+        0.12,
+        0.3
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 bog assets, round 3, flavicomans r3 LOD1 (simplified) and LOD2; colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 17092
+    },
+    {
+      "id": "bog_polytrichum",
+      "file": "bog_polytrichum_strictum.glb",
+      "far": "bog_polytrichum_strictum_far.glb",
+      "near": 9,
+      "name": "Haircap moss hummock (Polytrichum strictum)",
+      "role": "sphagnum",
+      "share": 0.15,
+      "height": [
+        0.12,
+        0.28
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 bog assets, round 3, Polytrichum strictum r3 LOD1 (simplified) and LOD2; colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 17845
+    },
+    {
+      "id": "bog_hollow",
+      "file": "bog_hollow.glb",
+      "far": "bog_hollow_far.glb",
+      "near": 9,
+      "name": "Peat-moss hummock and wet hollow",
+      "role": "sphagnum",
+      "share": 0.15,
+      "height": [
+        0.15,
+        0.3
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 bog assets, round 3, joint hummock\u2013hollow r3 LOD1 (simplified) and LOD2, without its optional water surface; colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 16230
+    },
+    {
+      "id": "bog_cladonia",
+      "file": "bog_cladonia.glb",
+      "far": "bog_cladonia_far.glb",
+      "near": 6,
+      "name": "Reindeer lichen mound (Cladonia, mixed)",
+      "role": "cladonia",
+      "share": 1,
+      "height": [
+        0.06,
+        0.14
+      ],
+      "view": 35,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 bog assets, round 3, Cladonia mixed mound r3 LOD1, simplified for both levels (its LOD2's cut-out lace is not used); colours baked into the vertices by tools/pack-vertex-colour-plant.py, quantised by gltfpack",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 13798
     },
     {
       "id": "rock_moss_set_02",

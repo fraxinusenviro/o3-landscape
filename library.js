@@ -12,8 +12,8 @@
  *                Meshopt compression is read.
  *     role       the generated plant it stands in for — fern, tallfern, grass, sedge, rush, cattail, forb — taking `share` of its
  *                places (shares of one role add up; 1 replaces it outright); also heath, the low heath shrubs. The bog plants —
- *                cottongrass, tussock, crowberry, sphagnum — have no generated stand-in: they are drawn only where the library has them,
- *                on open peat and wet ground (and crowberry on barrens). 'sapling' — the smallest trees (under 2.6 m) of the
+ *                cottongrass, tussock, crowberry, sphagnum, cladonia — have no generated stand-in: they are drawn only where the library has them,
+ *                on open peat and wet ground (crowberry and Cladonia lichen also on painted barrens). 'sapling' — the smallest trees (under 2.6 m) of the
  *                forest species listed in `species`. Any other role: listed in the Models tab only.
  *     far, near  optional: a coarser file with the same plants (root for root, same texture layout), drawn beyond `near` metres.
  *     variants   'roots': each root node of the file's scene is its own plant (a sheet of four ferns is four ferns);
@@ -78,7 +78,7 @@ function renderLibraryPanel(models) {
       if (M.role === 'sapling') Object.assign(SPECIES[key], { wind: [.012, .02, 3.6], tint: [[.82, .9, .82], [1.04, 1.04, .96]] });
       if (M.tint) SPECIES[key].tint = M.tint;
       if (['grass', 'sedge', 'rush', 'cattail', 'cottongrass', 'tussock'].includes(M.role)) SPECIES[key].wind = [M.role === 'cattail' ? 0.05 : M.role === 'tussock' ? 0.07 : 0.11, 0.02, 3.4]; // grasses sway from the base
-      if (M.role === 'moss' || M.role === 'sphagnum') SPECIES[key].wind = [0, 0.004, 2]; // a carpet barely stirs
+      if (M.role === 'moss' || M.role === 'sphagnum' || M.role === 'cladonia') SPECIES[key].wind = [0, 0.004, 2]; // a carpet barely stirs
       if (M.role === 'crowberry' || M.role === 'heath') SPECIES[key].wind = [M.role === 'heath' ? 0.02 : 0.004, 0.012, 3]; // low woody shrubs
       XRAY_KIND[key] = rock ? 'rock' : M.role === 'fern' || M.role === 'tallfern' ? 'fern' : M.role === 'sapling' || M.role === 'heath' ? 'shrub' : 'ground';
       const mesh = (ps, box) => {

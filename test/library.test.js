@@ -25,9 +25,15 @@ test('every library model has its files, a source and a licence', () => {
   }
 });
 
-test('the wetland plants are vertex-coloured, one primitive, and placed by their own roles', () => {
-  const wet = index.models.filter((m) => m.id.startsWith('wet_'));
-  assert.deepStrictEqual(wet.map((m) => m.role).sort(), ['cottongrass', 'crowberry', 'heath', 'sphagnum', 'tussock']);
+test('library models read offline: no file needs the meshopt decoder from the network', () => {
+  for (const m of index.models) for (const f of [m.file, m.far].filter(Boolean)) {
+    const J = glbJSON(f); assert.ok(!(J.extensionsUsed || []).includes('EXT_meshopt_compression'), f + ' is not meshopt-compressed');
+  }
+});
+
+test('the wetland and bog plants are vertex-coloured, one primitive, and placed by their own roles', () => {
+  const wet = index.models.filter((m) => /^(wet|bog)_/.test(m.id));
+  assert.deepStrictEqual([...new Set(wet.map((m) => m.role))].sort(), ['cladonia', 'cottongrass', 'crowberry', 'heath', 'sphagnum', 'tussock']);
   for (const m of wet) {
     for (const f of [m.file, m.far]) {
       const J = glbJSON(f);
@@ -41,6 +47,7 @@ test('the wetland plants are vertex-coloured, one primitive, and placed by their
     }
     assert.ok(m.height[0] > 0 && m.height[1] > m.height[0], m.id + ' height range');
   }
-  // the heath stand-in leaves most heath generated; the bog plants have no generated plant to share with
-  for (const m of wet) assert.strictEqual(m.share, m.role === 'heath' ? 0.35 : 1, m.id + ' share');
+  // the heath stand-in leaves most heath generated; the bog roles have no generated plant to share with, so their models fill them
+  for (const r of ['cladonia', 'cottongrass', 'crowberry', 'sphagnum', 'tussock']) assert.ok(Math.abs(wet.filter((m) => m.role === r).reduce((t, m) => t + m.share, 0) - 1) < 1e-9, r + ' is wholly drawn');
+  assert.strictEqual(wet.find((m) => m.role === 'heath').share, 0.35);
 });

@@ -1003,24 +1003,30 @@ the scene, and places any of them by hand.
 | `far`, `near` | optional coarser file (same plants or stones, root for root, geometry only is enough) drawn beyond `near` m |
 | `size`, `moss`, `sink`, `place` | stones only: diameters it is drawn for `[min, max]` m, how much of its top is greened (0–1), the part of its height set below ground (default 0.2), its size in the picker |
 
-**Bog and wetland plants** come from the OZONE Groundcover Lab's original wetland collection: modelled (not scanned) plants of
-Acadian peatlands, coloured per vertex. Their many materials and textures are baked into one vertex colour each by
+**Bog and wetland plants** come from the OZONE Groundcover Lab's original wetland collection and its bog assets (round 3):
+modelled (not scanned) plants, mosses and lichens of Acadian peatlands and barrens, coloured per vertex. Their many materials and textures are baked into one vertex colour each by
 `tools/pack-vertex-colour-plant.py` (`python3 tools/pack-vertex-colour-plant.py model.glb out.glb --name "…"`, then
-`gltfpack -c -noq -kn -km`), so each is one draw; the shader's vertex-colour branch (part 8) lights, shadows and sways them like the
+`gltfpack -kn -km`, quantised but not meshopt-compressed, which would need the decoder from the network), so each is one draw; the shader's vertex-colour branch (part 8) lights, shadows and sways them like the
 others. The Lab's LOD1 is the near level (simplified where it was heavy) and its LOD2 the far one.
 
 | Role | Model | Near / far triangles | Where it grows |
 |---|---|---|---|
-| sphagnum | Sphagnum hummock (*S. fuscum*-like), 0.12–0.3 m tall, ~1.5 m across | 15,373 / 7,291 | open bog peat, thinner under a treed swamp's cover; fen |
+| sphagnum (35 %) | Sphagnum hummock (*S. fuscum*-like), 0.12–0.3 m tall, ~1.5 m across | 15,373 / 7,291 | open bog peat, thinner under a treed swamp's cover; fen |
+| sphagnum (20 %) | Sphagnum hummock, magellanicum-form (rose-red, broad heads; a visual type, not an identification) | 14,828 / 6,772 | as above |
+| sphagnum (15 %) | Sphagnum hummock, *S. flavicomans* (rust-gold, compact) | 17,092 / 6,788 | as above |
+| sphagnum (15 %) | Haircap moss hummock (*Polytrichum strictum*) | 17,845 / 6,827 | as above |
+| sphagnum (15 %) | Peat-moss hummock with a wet hollow (*S. pulchrum*-inspired hollow; its optional water surface is not used) | 16,230 / 5,161 | as above |
+| cladonia | Reindeer lichen mound (*Cladonia*, mixed), 6–14 cm tall | 13,798 / 4,090 | painted lichen and heath barrens, outcrop, jack pine, krummholz; a bog's drier hummocks |
 | cottongrass | Tussock cottongrass (*Eriophorum vaginatum*) | 16,490 / 4,360 | open bog and fen |
 | crowberry | Black crowberry mat (*Empetrum nigrum*) | 16,440 / 4,743 | open bog; the heath and lichen barrens and krummholz painted with it |
 | tussock | Tussock sedge (*Carex stricta*) | 14,078 / 4,334 | fen, sedge meadow, marsh, shallows; wet edges of water |
 | heath (35 %) | Sheep laurel (*Kalmia angustifolia*) | 19,373 / 10,298 | wherever heath shrubs grow (bog, barrens, pine and spruce stands) |
 
-The four bog roles have no generated plant to share with, so they stand only where the library has them, on wet (≥ ~0.6), open,
+The bog roles have no generated plant to share with, so they stand only where the library has them, on wet (≥ ~0.6), open,
 peaty ground back from open water; how much of each a painted biome carries is in its `plants` (paint.js). Their colours do not
 follow the season. © Fraxinus (Groundcover Lab); the hummock's colour comes from a CC0 *Sphagnum fuscum* photograph (iNaturalist
-photo 211586096). About 3 MB together.
+photo 211586096). About 6 MB together. The Round 3 lichen's far level is the near one simplified further, as its own LOD2
+draws a cut-out lace texture this path does not carry.
 
 **Stones and boulders are scans too** (role `rock`), from Poly Haven (CC0), chosen for glacial till and the granite and sandstone
 of Nova Scotia: mossy and lichen-crusted stones and rounded boulders, no desert colours.

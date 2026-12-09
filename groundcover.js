@@ -269,20 +269,141 @@
           const f = M.v.length / 8; M.add(s, up, g * 0.8, pc); M.add(cap, up, g, pc); M.add(e, up, g * 0.8, pc); M.i.push(f, f + 1, f + 2); } }
       return M; },
   };
-  const KINDS = ['leaves', 'needles', 'moss', 'twigs', 'grit'];
+
+  /* ---------------------------------------------------------------- the understorey (the Groundcover Lab 1.8's species, made here)
+   * Low plants of the Acadian forest floor, each a small patch of several plants: bunchberry, wood sorrel, New York fern, wood fern
+   * and sedge. Their vertices' piece is a part (0 leaf or frond, 1 stem, 2 flower or bract, 3 berry) plus a random 0..1, so the
+   * shader can colour by part and show flowers and berries only in their season. */
+  // A strip through the points `P`, `W[i]` wide across `Sd[i]`: two vertices a point, two triangles a segment.
+  Mesh.prototype.strip = function (P, Sd, W, shade, piece) {
+    const f = this.v.length / 8, n = P.length;
+    for (let q = 0; q < n; q++) {
+      const a = P[Math.max(0, q - 1)], b = P[Math.min(n - 1, q + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      let nn = norm(cross(Sd[q], t)); if (nn[1] < 0) nn = nn.map((v) => -v);
+      for (const sg of [-1, 1]) this.add([P[q][0] + Sd[q][0] * W[q] * 0.5 * sg, P[q][1] + Sd[q][1] * W[q] * 0.5 * sg, P[q][2] + Sd[q][2] * W[q] * 0.5 * sg], nn, shade * (0.82 + 0.18 * q / (n - 1)), piece);
+    }
+    for (let q = 0; q < n - 1; q++) { const a = f + q * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  };
+  // A frond's blade along its rachis `P` (points from base to tip), `side` across: one triangle a pinna, out to `wid(t)` each side
+  // and angled towards the tip — the saw-toothed outline of a once-cut fern at a few triangles a frond.
+  Mesh.prototype.pinnae = function (P, side, n, wid, shade, piece) {
+    const at = (t) => { const x = t * (P.length - 1), q = Math.min(P.length - 2, Math.floor(x)), u = x - q; return [0, 1, 2].map((k) => P[q][k] + (P[q + 1][k] - P[q][k]) * u); };
+    for (const sg of [-1, 1]) {
+      for (let q = 0; q < n; q++) {
+        const t0 = q / n, t1 = (q + 1) / n, tm = (t0 + t1) / 2, a = at(t0), b = at(t1), m = at(Math.min(1, tm + 0.6 / n)), w = wid(tm);
+        if (w < 0.002) continue;
+        const tip = [m[0] + side[0] * w * sg, m[1] + side[1] * w * sg - w * 0.18, m[2] + side[2] * w * sg];
+        let nn = norm(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [tip[0] - a[0], tip[1] - a[1], tip[2] - a[2]])); if (nn[1] < 0) nn = nn.map((v) => -v);
+        const f = this.v.length / 8; this.add(a, nn, shade * 0.85, piece); this.add(tip, nn, shade * (0.95 + 0.1 * tm), piece); this.add(b, nn, shade * 0.9, piece); this.i.push(f, f + 1, f + 2);
+      }
+    }
+  };
+  // A small berry: an octahedron, `r` across.
+  Mesh.prototype.berry = function (c, r, shade, piece) {
+    const f = this.v.length / 8, D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (const d of D) this.add([c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r], d, shade * (0.75 + 0.35 * (d[1] + 1) / 2), piece);
+    for (const [a, b] of [[0, 4], [4, 1], [1, 5], [5, 0]]) this.i.push(f + 2, f + a, f + b, f + 3, f + b, f + a);
+  };
+  // A leaf from its base `o` along `dir` (unit, any direction), `side` across: an outline of [t, width] rows, cupped along the midrib
+  // and drooping at the tip.
+  Mesh.prototype.blade = function (o, dir, side, len, wid, rows, cup, droop, shade, piece) {
+    let up = norm(cross(side, dir)); if (up[1] < 0) up = up.map((v) => -v);
+    const f = this.v.length / 8;
+    for (const [t, w] of rows) {
+      const d = droop * len * t * t, mid = [o[0] + dir[0] * len * t, o[1] + dir[1] * len * t - d, o[2] + dir[2] * len * t];
+      for (const sg of [-1, 1]) { const off = sg * w * wid * 0.5, lift = cup * w * w * wid; this.add([mid[0] + side[0] * off + up[0] * lift, mid[1] + side[1] * off + up[1] * lift, mid[2] + side[2] * off + up[2] * lift], norm([up[0] - side[0] * sg * cup * 2, up[1], up[2] - side[2] * sg * cup * 2]), shade * (0.78 + 0.22 * w), piece); }
+    }
+    for (let r = 0; r < rows.length - 1; r++) { const a = f + r * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  };
+  const OVATE = [[0, 0], [0.16, 0.5], [0.42, 1], [0.72, 0.78], [1, 0]], OBCORDATE = [[0, 0], [0.35, 0.62], [0.7, 1], [1, 0.72]], PETAL = [[0, 0], [0.5, 1], [1, 0.4]];
+  const dirOf = (a, rise) => norm([Math.cos(a), rise, Math.sin(a)]), sideOf = (a) => [-Math.sin(a), 0, Math.cos(a)];
+  // A stem from `o`, `h` high, leaning `lean` towards `a`: a thin cross of two strips, three segments.
+  const stem = (M, o, h, lean, a, w, piece) => { const P = [0, 1, 2, 3].map((q) => { const t = q / 3; return [o[0] + Math.cos(a) * lean * h * t * t, o[1] + h * t, o[2] + Math.sin(a) * lean * h * t * t]; });
+    M.strip(P, P.map(() => sideOf(a)), P.map(() => w), 0.8, piece); M.strip(P, P.map(() => [Math.cos(a), 0, Math.sin(a)]), P.map(() => w), 0.75, piece); return P[3]; };
+  Object.assign(PATCHES, {
+    // bunchberry (Cornus canadensis): five shoots 7–15 cm tall, each a whorl of four (sometimes six) leaves held flat; some shoots with
+    // the four white bracts of the flower, others with a tight bunch of red berries
+    bunchberry: () => { const r = rng(5101), M = new Mesh();
+      for (let n = 0; n < 5; n++) { const a0 = U(r, 0, TAU), rad = Math.sqrt(r()) * 0.17, o = [Math.cos(a0) * rad, 0, Math.sin(a0) * rad], h = U(r, 0.07, 0.15), pc = r();
+        const top = stem(M, o, h, U(r, 0, 0.25), U(r, 0, TAU), 0.004, 1 + pc * 0.99), six = r() < 0.4 ? 6 : 4, tw = U(r, 0, TAU);
+        for (let q = 0; q < six; q++) { const a = tw + q * TAU / six + U(r, -0.15, 0.15), small = six === 6 && q % 3 === 2, L = U(r, 0.045, 0.07) * (small ? 0.6 : 1);
+          M.blade(top, dirOf(a, U(r, 0.05, 0.25)), sideOf(a), L, L * U(r, 0.5, 0.62), OVATE, 0.12, 0.25, U(r, 0.85, 1.1), r() * 0.99); }
+        const show = r();
+        if (show < 0.45) { const c = [top[0], top[1] + 0.012, top[2]]; // the flower: four white bracts round a green-yellow centre
+          for (let q = 0; q < 4; q++) { const a = tw + 0.4 + q * TAU / 4; M.blade(c, dirOf(a, 0.15), sideOf(a), 0.017, 0.012, OVATE, 0.15, 0.1, 1.15, 2 + r() * 0.99); }
+          M.berry([c[0], c[1] + 0.002, c[2]], 0.004, 0.9, 2.995);
+        } else if (show < 0.85) { for (let q = 0; q < 6; q++) { const a = q * TAU / 5, rr = q ? 0.007 : 0; M.berry([top[0] + Math.cos(a) * rr, top[1] + 0.016 + (q ? 0 : 0.004), top[2] + Math.sin(a) * rr], U(r, 0.0035, 0.005), 1, 3 + r() * 0.99); } }
+      }
+      return M; },
+    // wood sorrel (Oxalis montana): a clump of seven to nine leaves 5–11 cm up on slender stalks, each three heart-shaped leaflets
+    // folded a little along the midrib; a few white, pink-veined flowers
+    sorrel: () => { const r = rng(5203), M = new Mesh();
+      const nl = 7 + Math.floor(r() * 3);
+      for (let n = 0; n < nl; n++) { const a0 = U(r, 0, TAU), rad = Math.sqrt(r()) * 0.09, o = [Math.cos(a0) * rad, 0, Math.sin(a0) * rad], h = U(r, 0.05, 0.11), pc = r();
+        const top = stem(M, o, h, U(r, 0.15, 0.5), a0, 0.0025, 1 + pc * 0.99), tw = U(r, 0, TAU);
+        for (let q = 0; q < 3; q++) { const a = tw + q * TAU / 3, L = U(r, 0.017, 0.026); M.blade(top, dirOf(a, -0.1), sideOf(a), L, L * 1.15, OBCORDATE, 0.35, 0.15, U(r, 0.9, 1.1), r() * 0.99); }
+      }
+      for (let n = 0; n < 2; n++) { const a0 = U(r, 0, TAU), o = [Math.cos(a0) * 0.05, 0, Math.sin(a0) * 0.05], top = stem(M, o, U(r, 0.07, 0.11), 0.3, a0, 0.002, 1.5), tw = U(r, 0, TAU);
+        for (let q = 0; q < 5; q++) { const a = tw + q * TAU / 5; M.blade(top, dirOf(a, 0.6), sideOf(a), 0.011, 0.008, PETAL, 0.2, 0, 1.15, 2 + r() * 0.99); } }
+      return M; },
+    // New York fern (Thelypteris noveboracensis): fronds 28–50 cm arising one by one along a creeping rhizome, yellow-green, the
+    // blade tapering to nothing at both ends — its mark
+    nyfern: () => { const r = rng(5307), M = new Mesh(), ra = U(r, 0, TAU), along = [Math.cos(ra), 0, Math.sin(ra)];
+      for (let n = 0; n < 6; n++) { const s = (n / 5 - 0.5) * 0.55 + U(r, -0.04, 0.04), o = [along[0] * s + U(r, -0.05, 0.05), 0, along[2] * s + U(r, -0.05, 0.05)];
+        const a = (n % 2 ? ra + Math.PI / 2 : ra - Math.PI / 2) + U(r, -0.7, 0.7), L = U(r, 0.28, 0.5), lean = U(r, 0.45, 0.85), out = [Math.cos(a), 0, Math.sin(a)];
+        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.7 * t, o[1] + L * (t * (1 - lean * 0.22) - 0.22 * lean * t * t), o[2] + out[2] * L * lean * 0.7 * t]; });
+        M.strip(P, P.map(() => sideOf(a)), P.map((_, q) => 0.004 * (1 - q / 6)), 0.8, 1.3);
+        M.pinnae(P.slice(1), sideOf(a), 14, (t) => 0.06 * L * 1.6 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 1.3), U(r, 0.9, 1.1), r() * 0.99);
+      }
+      return M; },
+    // a wood fern (Dryopteris intermedia / carthusiana): a vase of eight to ten fronds 35–60 cm, broadest near the base, dark green
+    woodfern: () => { const r = rng(5411), M = new Mesh(), nf = 8 + Math.floor(r() * 3), tw = U(r, 0, TAU);
+      for (let n = 0; n < nf; n++) { const a = tw + n * TAU / nf + U(r, -0.25, 0.25), L = U(r, 0.35, 0.6), lean = U(r, 0.55, 0.95), out = [Math.cos(a), 0, Math.sin(a)], o = [out[0] * 0.025, 0, out[2] * 0.025];
+        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.75 * t, o[1] + L * (t * (1 - lean * 0.2) - 0.3 * lean * t * t), o[2] + out[2] * L * lean * 0.75 * t]; });
+        M.strip(P, P.map(() => sideOf(a)), P.map((_, q) => 0.005 * (1 - q / 6)), 0.75, 1.4);
+        M.pinnae(P.slice(1), sideOf(a), 12, (t) => 0.1 * L * Math.pow(1 - t, 0.8) * smooth(0, 0.1, t), U(r, 0.85, 1.05), r() * 0.99);
+      }
+      return M; },
+    // a sedge tuft (Carex): twenty-odd narrow leaves 18–38 cm, rising and arching over
+    sedge: () => { const r = rng(5503), M = new Mesh(), nb = 20 + Math.floor(r() * 7);
+      for (let n = 0; n < nb; n++) { const a = U(r, 0, TAU), o = [Math.cos(a) * U(r, 0, 0.03), 0, Math.sin(a) * U(r, 0, 0.03)], L = U(r, 0.18, 0.38), el = U(r, 0.85, 1.4), sag = U(r, 0.35, 0.7), w = U(r, 0.004, 0.0065);
+        const P = [0, 1, 2, 3, 4].map((q) => { const t = q / 4; return [o[0] + Math.cos(a) * L * Math.cos(el) * t * 1.2, o[1] + L * (Math.sin(el) * t - sag * t * t), o[2] + Math.sin(a) * L * Math.cos(el) * t * 1.2]; });
+        M.strip(P, P.map(() => sideOf(a)), P.map((_, q) => w * (1 - 0.85 * q / 4)), U(r, 0.8, 1.1), r() * 0.99);
+      }
+      return M; },
+  });
+  /** How well an understorey plant suits a place on the forest floor, 0..1 (before the clumping and the amount): the Lab's moisture
+   *  niches (on the field's wetness, which counts the shade) and what each grows in. s: a sample() of the field. The detail
+   *  shader holds the same sums (keep the two together). */
+  function understorey(kind, s) {
+    if (!s) return 0; const g = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)), wet = s.wet;
+    const base = s.floor * smooth(0.25, 0.8, s.shoulder) * (1 - 0.8 * smooth(0.75, 1, s.wood)); // not on the tread, not on the logs
+    let v;
+    switch (kind) {
+      case 'bunchberry': v = g(wet, 0.5, 0.2) * (0.35 + 0.9 * (s.needle + s.moss) + 0.3 * s.leaf); break; // dry-moist conifer and mixed floor
+      case 'sorrel': v = g(wet, 0.6, 0.19) * (0.3 + 1.0 * s.needle + 0.6 * s.moss + 0.5 * s.damp); break; // moist, under conifers
+      case 'nyfern': v = smooth(0.5, 0.78, wet) * (0.3 + 1.2 * s.leaf + 0.9 * s.damp); break; // damp hardwood and mixed floor, in colonies
+      case 'woodfern': v = g(wet, 0.66, 0.2) * (0.3 + 1.5 * s.damp + 0.4 * s.moss); break;
+      case 'sedge': v = smooth(0.62, 0.9, wet) * (0.45 + 0.9 * s.damp + 0.4 * s.moss); break; // wet hollows and seeps
+      default: return 0;
+    }
+    return clamp(base * v, 0, 1);
+  }
+  const PLANTS = ['bunchberry', 'sorrel', 'nyfern', 'woodfern', 'sedge'];
+  const KINDS = ['leaves', 'needles', 'moss', 'twigs', 'grit', ...PLANTS];
   function patch(kind) { const M = PATCHES[kind](); return { kind, v: new Float32Array(M.v), i: new Uint16Array(M.i), verts: M.v.length / 8, tris: M.i.length / 3 }; }
 
-  return { KINDS, weights, shoulderOf, moistureOf, makeField, splatTrees, splatWood, setBase, compose, sample, probe, plantBias, patch, smooth, clamp };
+  return { KINDS, PLANTS, understorey, weights, shoulderOf, moistureOf, makeField, splatTrees, splatWood, setBase, compose, sample, probe, plantBias, patch, smooth, clamp };
 });
 
 /* ==================================================================== in the explorer
  * Loaded before app.js: everything here reaches the explorer's globals (S, gl, forestGroups, heightAt …) only when called. */
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneGroundcover) (function () {
   const C = window.OzoneGroundcover, clamp = C.clamp;
-  const FLOOR = { detail: true, ground: true, plants: true, overlay: false, amount: 1, quality: 'medium', field: null, key: null, env: null, job: null, built: -1, fed: -1, ready: false, blocks: null, stats: null, drawn: { draws: 0, patches: 0, ms: 0 } };
-  try { const o = JSON.parse(localStorage.getItem('ozone.floor.settings') || '{}'); for (const k of ['detail', 'ground', 'plants', 'overlay', 'amount', 'quality']) if (o[k] != null) FLOOR[k] = o[k]; } catch (e) { /* first visit */ }
+  const FLOOR = { detail: true, ground: true, plants: true, herbs: true, herbAmount: 1, overlay: false, amount: 1, quality: 'medium', field: null, key: null, env: null, job: null, built: -1, fed: -1, ready: false, blocks: null, stats: null, drawn: { draws: 0, patches: 0, ms: 0 } };
+  try { const o = JSON.parse(localStorage.getItem('ozone.floor.settings') || '{}'); for (const k of ['detail', 'ground', 'plants', 'herbs', 'herbAmount', 'overlay', 'amount', 'quality']) if (o[k] != null) FLOOR[k] = o[k]; } catch (e) { /* first visit */ }
   if (!['low', 'medium', 'high'].includes(FLOOR.quality)) FLOOR.quality = 'medium';
-  const keep = () => { try { localStorage.setItem('ozone.floor.settings', JSON.stringify({ detail: FLOOR.detail, ground: FLOOR.ground, plants: FLOOR.plants, overlay: FLOOR.overlay, amount: FLOOR.amount, quality: FLOOR.quality })); } catch (e) { /* no storage */ } };
+  const keep = () => { try { localStorage.setItem('ozone.floor.settings', JSON.stringify({ detail: FLOOR.detail, ground: FLOOR.ground, plants: FLOOR.plants, herbs: FLOOR.herbs, herbAmount: FLOOR.herbAmount, overlay: FLOOR.overlay, amount: FLOOR.amount, quality: FLOOR.quality })); } catch (e) { /* no storage */ } };
   const CONIFERS = new Set(['spruce', 'fir', 'bspruce', 'wspruce', 'tamarack', 'pine', 'redpine', 'jackpine', 'hemlock']);
   const CONIFER_VEG = new Set(['rspruce', 'bfir', 'bspruce', 'wspruce', 'tamarack', 'wpine', 'rpine', 'jpine', 'hemlock']);
   const BROAD_SHRUBS = { alder: 1, tallshrub: 1, shrub: 0.6 };
@@ -375,10 +496,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // Per 16 × 16-cell block, the largest chance of each kind of patch: tiles with none are not drawn.
   const BLK = 16;
   function blockMax(F) {
-    const bx = Math.ceil(F.nx / BLK), bz = Math.ceil(F.nz / BLK), out = C.KINDS.map(() => new Uint8Array(bx * bz)), A = F.a, B = F.b;
+    const bx = Math.ceil(F.nx / BLK), bz = Math.ceil(F.nz / BLK), out = C.KINDS.map(() => new Uint8Array(bx * bz)), A = F.a, B = F.b, P0 = C.KINDS.indexOf(C.PLANTS[0]);
+    const s = { needle: 0, leaf: 0, damp: 0, moss: 0, floor: 0, shoulder: 0, wood: 0, wet: 0 };
     for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const o = (j * F.nx + i) * 4, b = ((j / BLK) | 0) * bx + ((i / BLK) | 0), fl = B[o] / 255, open = A[o] + A[o + 1] + A[o + 2] + A[o + 3] > 0;
       const v = [fl * A[o + 1], fl * A[o], fl * Math.min(255, A[o + 3] + B[o + 2]), fl * 255, open ? 255 - B[o + 1] : 0];
-      for (let k = 0; k < v.length; k++) if (v[k] > out[k][b]) out[k][b] = Math.ceil(v[k]); }
+      for (let k = 0; k < v.length; k++) if (v[k] > out[k][b]) out[k][b] = Math.ceil(v[k]);
+      if (fl < 0.02) continue; // the understorey grows only on the forest floor
+      s.needle = A[o] / 255; s.leaf = A[o + 1] / 255; s.damp = A[o + 2] / 255; s.moss = A[o + 3] / 255; s.floor = fl; s.shoulder = B[o + 1] / 255; s.wood = B[o + 2] / 255; s.wet = B[o + 3] / 255;
+      C.PLANTS.forEach((name, q) => { const val = Math.ceil(C.understorey(name, s) * 255); if (val > out[P0 + q][b]) out[P0 + q][b] = val; }); }
     return { bx, bz, max: out };
   }
   function statsOf(F) { let fl = 0; const s = [0, 0, 0, 0]; for (let k = 0; k < F.nx * F.nz; k++) { const f = F.b[k * 4] / 255; if (f < 0.25) continue; fl += f; for (let c = 0; c < 4; c++) s[c] += f * F.a[k * 4 + c] / 255; }
@@ -406,7 +531,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const ok = ready(); gl.activeTexture(gl.TEXTURE22); gl.bindTexture(gl.TEXTURE_2D, ok ? T.a : T.empty); gl.activeTexture(gl.TEXTURE23); gl.bindTexture(gl.TEXTURE_2D, ok ? T.b : T.empty); gl.activeTexture(gl.TEXTURE0);
     return ok;
   }
-  const season = () => { const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 1 : s === 'winter' ? 0.2 : 0; };
+  const seasonName = () => (window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.season) || 'summer';
+  const season = () => { const s = seasonName(); return s === 'autumn' ? 1 : s === 'winter' ? 0.2 : 0; };
   /** The terrain shader's floor (app.js): the substrate tints the forest floor; the overlay shows it. */
   window.floorUniforms = function (program) {
     if (FLOOR.field && FLOOR.key && !FLOOR.job && !sameKey(baseKey(), FLOOR.key)) { ensureField(); start(); } // the water or the land changed
@@ -422,12 +548,20 @@ in vec3 aPos;in vec3 aNorm;in vec2 aEx; // aEx: vertex brightness, which piece o
 uniform mat4 uProjection;uniform mat4 uView;uniform vec3 uCamera;uniform float uTime;
 uniform vec4 uTile;  // first cell i, first cell j, cell size (m), cells per side
 uniform vec4 uRing;  // fade in from x to y, fade out from z to w (m); y <= 0: no fade in
-uniform vec4 uKindP; // kind (0 leaves, 1 needles, 2 moss, 3 twigs, 4 grit), patch scale, amount, season (0 summer … 1 autumn)
+uniform vec4 uKindP; // kind (0 leaves, 1 needles, 2 moss, 3 twigs, 4 grit; 5 bunchberry, 6 wood sorrel, 7 New York fern, 8 wood fern,
+                     // 9 sedge), patch scale, amount, season (0 summer … 1 autumn)
+uniform vec4 uSeasonP; // spring, summer, autumn, winter (one of them 1)
+uniform vec3 uWind;    // wind direction x, z; on (0/1)
 uniform vec2 uExtent;uniform float uSeed;
 uniform sampler2D uFA;uniform sampler2D uFB;uniform highp sampler2D uH;uniform highp sampler2D uWL;
 out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vAO;
 uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 float h1(uint s){return float(hsh(s)&0xffffffu)/16777215.;}
+float gs(float x,float c,float w){float d=(x-c)/w;return exp(-d*d);}
+// value noise for the clumping of the understorey (clonal mats, fern colonies)
+float vn(vec2 p,uint k){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);ivec2 q=ivec2(i);
+ #define VH(a,b) h1(hsh(uint(q.x+a+40000)*73856093u^uint(q.y+b+40000)*19349663u^k))
+ return mix(mix(VH(0,0),VH(1,0),f.x),mix(VH(0,1),VH(1,1),f.x),f.y);}
 float groundY(vec2 p){ivec2 sz=textureSize(uH,0);vec2 g=clamp((p/uExtent+.5)*vec2(sz-1),vec2(0.),vec2(sz-1)-.001);ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);
  float a=texelFetch(uH,i,0).r,b=texelFetch(uH,i+ivec2(1,0),0).r,c=texelFetch(uH,i+ivec2(0,1),0).r,d=texelFetch(uH,i+ivec2(1,1),0).r;
  return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}
@@ -443,12 +577,32 @@ void main(){
  // the chance of a patch of this kind here, from the substrate: leaves on leaf litter (more in autumn), needles on needle
  // litter, moss on moss ground and round wood, twigs anywhere on the floor (more by wood), grit at trail and road edges
  float p=kind==0?fl*min(1.,A.g*1.7+A.r*.12)*(1.+.5*uKindP.w):kind==1?fl*min(1.,A.r*1.6):kind==2?fl*min(1.,A.a*1.5+B.b*.8):kind==3?fl*(.12+.5*B.b)*(1.-.4*B.a):open*(1.-B.g)*.85;
+ // the understorey: each plant's niche on the wetness and what it grows in (groundcover.js understorey(): keep the two together),
+ // gathered into clonal mats and colonies by a noise of its own, at most a share of the cells
+ if(kind>=5){float w=B.a,base=fl*smoothstep(.25,.8,B.g)*(1.-.8*smoothstep(.75,1.,B.b)),v;
+  if(kind==5)v=gs(w,.5,.2)*(.35+.9*(A.r+A.a)+.3*A.g);
+  else if(kind==6)v=gs(w,.6,.19)*(.3+A.r+.6*A.a+.5*A.b);
+  else if(kind==7)v=smoothstep(.5,.78,w)*(.3+1.2*A.g+.9*A.b);
+  else if(kind==8)v=gs(w,.66,.2)*(.3+1.5*A.b+.4*A.a);
+  else v=smoothstep(.62,.9,w)*(.45+.9*A.b+.4*A.a);
+  int q=kind-5;float sc5[5]=float[5](2.2,1.6,4.5,6.,2.5),st5[5]=float[5](.75,.7,.85,.3,.5),de5[5]=float[5](.85,.8,.6,.45,.55);
+  float n=vn(cpos/sc5[q],uint(kind)*2246822519u^uint(uSeed)),clump=mix(1.,smoothstep(.42,.72,n)*2.2,st5[q]);
+  p=clamp(base*v,0.,1.)*clump*de5[q]*(uSeasonP.w>.5&&kind!=8?.45:1.);}
  bool dead=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||h1(cs+2u)>=p*uKindP.z*keep;
  vec2 at=cpos;float gc=groundY(at);
  if(dead||gc<waterY(at)+.02){gl_Position=vec4(0.,0.,2.,1.);return;}
  float yaw=h1(cs+3u)*6.2832,co=cos(yaw),si=sin(yaw),sc=uKindP.y*mix(.75,1.3,h1(cs+4u))*(.55+.45*keep);
  vec2 lp=aPos.xz*sc,wp=cpos+vec2(lp.x*co-lp.y*si,lp.x*si+lp.y*co);
- vec3 pos=vec3(wp.x,groundY(wp)+aPos.y*sc+.006,wp.y);
+ float part=floor(aEx.y),y=aPos.y*sc;
+ if(kind==7&&uSeasonP.w>.5)y*=.3; // New York fern dies back and lies flat over winter
+ vec3 pos=vec3(wp.x,groundY(wp)+y+.006,wp.y); // litter lies over the ground
+ if(kind>=5){pos.y=groundY(cpos)+y; // a plant stands on its own root
+  // flowers and berries only in their season: out of it they go under the ground
+  float fp=kind==5?uSeasonP.x+.3*uSeasonP.y:kind==6?.5*uSeasonP.x+uSeasonP.y:0.,bp=kind==5?.6*uSeasonP.y+uSeasonP.z:0.;
+  if((part>1.5&&part<2.5&&h1(cs+7u)>=fp)||(part>2.5&&h1(cs+8u)>=bp))pos.y-=2.;
+  // the wind: the tips move most
+  float amp=kind==9?.9:kind>=7?.55:.3,gust=.6+.4*sin(uTime*.37+cpos.x*.05+cpos.y*.04);
+  pos.xz+=uWind.xy*uWind.z*amp*y*y*2.*gust*(.6*sin(uTime*1.7+dot(cpos,uWind.xy)*.6+h1(cs+6u)*6.)+.4*sin(uTime*2.9+aEx.y*9.));}
  vNorm=vec3(aNorm.x*co-aNorm.z*si,aNorm.y,aNorm.x*si+aNorm.z*co);
  float r=fract(aEx.y*7.13+h1(cs+5u)),wet=B.a;vec3 c;
  if(kind==0){vec3 old=r<.3?vec3(.50,.38,.22):r<.55?vec3(.37,.26,.15):r<.8?vec3(.45,.38,.28):vec3(.27,.20,.12);
@@ -457,8 +611,18 @@ void main(){
  else if(kind==1)c=mix(vec3(.47,.32,.18),vec3(.31,.24,.14),r)*mix(1.,.78,smoothstep(.5,.9,wet));
  else if(kind==2)c=mix(vec3(.22,.32,.10),vec3(.40,.47,.16),r)*mix(.88,1.12,wet);
  else if(kind==3)c=vec3(.31,.25,.19)*mix(.75,1.1,r);
- else c=vec3(.45,.43,.38)*mix(.78,1.18,r);
- vCol=c*aEx.x;vAO=mix(.5,1.,smoothstep(0.,.03,aPos.y*sc));
+ else if(kind==4)c=vec3(.45,.43,.38)*mix(.78,1.18,r);
+ else{float aut=uSeasonP.z,win=uSeasonP.w,rr=fract(aEx.y);
+  if(part>2.5)c=mix(vec3(.62,.05,.04),vec3(.78,.10,.06),rr);                                    // bunchberry's berries
+  else if(part>1.5)c=kind==6?vec3(.93,.86,.88):rr>.99?vec3(.55,.55,.25):vec3(.92,.92,.84);      // sorrel's flowers; bunchberry's bracts
+  else if(part>.5)c=kind==6?vec3(.45,.30,.22):kind==7?vec3(.44,.48,.22):vec3(.28,.32,.15);       // stems and stalks
+  else if(kind==5)c=mix(mix(vec3(.15,.29,.08),vec3(.25,.40,.12),r),mix(vec3(.30,.07,.10),vec3(.42,.15,.12),r),.8*max(aut,.7*win)); // dark maroon in autumn
+  else if(kind==6)c=mix(mix(vec3(.23,.42,.11),vec3(.34,.50,.15),r),vec3(.32,.30,.15),.5*aut+.3*win);
+  else if(kind==7)c=mix(mix(vec3(.34,.48,.13),vec3(.46,.58,.19),r),mix(vec3(.72,.63,.34),vec3(.42,.31,.19),win),max(aut,win));
+  else if(kind==8)c=mix(mix(vec3(.13,.27,.07),vec3(.20,.35,.10),r),vec3(.30,.33,.14),.35*aut);
+  else c=mix(mix(vec3(.25,.37,.13),vec3(.36,.46,.19),r),vec3(.56,.50,.30),.65*aut+.8*win);
+  c*=mix(1.,.85,smoothstep(.6,.95,wet));}
+ vCol=c*aEx.x;vAO=kind>=5?mix(.42,1.,smoothstep(0.,.14,y)):mix(.5,1.,smoothstep(0.,.03,aPos.y*sc));
  vWorld=pos;gl_Position=uProjection*uView*vec4(pos,1.);}`;
   const floorF = () => `#version 300 es
 ${commonFrag}
@@ -472,13 +636,16 @@ void main(){
  frag=vec4(addFog(c),1.);}`;
   let prog = null; const U = {}, VAO = [];
   // Rings round the viewer at medium detail: [cell (m), fade in from, to, fade out from, to, patch scale, kinds drawn]
-  const RINGS = [[0.32, 0, 0, 7, 9.5, 1, [0, 1, 2, 3, 4]], [0.62, 7, 9.5, 17, 23, 1.35, [0, 1, 2, 4]]];
+  // The understorey's own rings, one cell size each: the low herbs out to about 11 m, the New York fern and sedge to 20, the wood fern
+  // crowns to 28 (beyond, the forest's own ferns and ground plants carry on).
+  const RINGS = [[0.32, 0, 0, 7, 9.5, 1, [0, 1, 2, 3, 4]], [0.62, 7, 9.5, 17, 23, 1.35, [0, 1, 2, 4]],
+    [0.45, 0, 0, 8, 11, 1, [5, 6]], [0.8, 0, 0, 15, 20, 1, [7, 9]], [1.1, 0, 0, 22, 28, 1, [8]]];
   const QUALITY = { low: { reach: 0.65, cell: 1.25 }, medium: { reach: 1, cell: 1 }, high: { reach: 1.35, cell: 0.85 } };
   const TILE = 16;
   function init() {
     if (prog) return true; if (prog === false) return false;
     try { prog = makeProgram(floorV, floorF()); } catch (e) { console.warn('[floor] shader', e.message); prog = false; return false; }
-    for (const n of ['uTile', 'uRing', 'uKindP', 'uExtent', 'uSeed', 'uFA', 'uFB', 'uH', 'uWL']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uTile', 'uRing', 'uKindP', 'uSeasonP', 'uWind', 'uExtent', 'uSeed', 'uFA', 'uFB', 'uH', 'uWL']) U[n] = gl.getUniformLocation(prog, n);
     for (const kind of C.KINDS) { const P = C.patch(kind), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, P.v, gl.STATIC_DRAW);
       for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aEx', 2, 24]]) { const l = gl.getAttribLocation(prog, name); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, off); }
@@ -489,13 +656,15 @@ void main(){
   }
   window.drawFloor = function (proj, view, time) {
     FLOOR.drawn = { draws: 0, patches: 0, ms: 0 };
-    if (!FLOOR.detail || FLOOR.amount <= 0 || SHADOW.pass || !ready() || !FLOOR.blocks) return;
+    if (!FLOOR.detail || (FLOOR.amount <= 0 && !(FLOOR.herbs && FLOOR.herbAmount > 0)) || SHADOW.pass || !ready() || !FLOOR.blocks) return;
     const cam = S.camera; if (cam.y - heightAt(clamp(cam.x, -S.width / 2, S.width / 2), clamp(cam.z, -S.depth / 2, S.depth / 2)) > 45) return; // from high up the patches are below a pixel
     const ground = window.GrassPaint && GrassPaint.groundTextures ? GrassPaint.groundTextures() : null; if (!ground || !init()) return;
     const t0 = performance.now(), Q = QUALITY[FLOOR.quality] || QUALITY.medium, LB = window.PERF ? clamp(PERF.lodBias, 0.6, 1.35) : 1, vp = mul4(proj, view);
     commonUniforms(prog, proj, view, time); bindTextures();
     gl.activeTexture(gl.TEXTURE20); gl.bindTexture(gl.TEXTURE_2D, ground.h); gl.activeTexture(gl.TEXTURE21); gl.bindTexture(gl.TEXTURE_2D, ground.w); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(U.uExtent, S.width, S.depth); gl.uniform1f(U.uSeed, (S.seed || 0) % 9973);
+    const sn = seasonName(), wind = !(window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.wind === false);
+    gl.uniform4f(U.uSeasonP, sn === 'spring' ? 1 : 0, sn === 'summer' ? 1 : 0, sn === 'autumn' ? 1 : 0, sn === 'winter' ? 1 : 0); gl.uniform3f(U.uWind, 0.8, 0.6, wind ? 1 : 0);
     gl.disable(gl.CULL_FACE);
     const F = FLOOR.field, Bk = FLOOR.blocks, sw = S.width, sd = S.depth, cbx = F.cx * BLK, cbz = F.cz * BLK, sea = season();
     const any = (k, x0, z0, x1, z1) => { if (x1 < -sw / 2 || x0 > sw / 2 || z1 < -sd / 2 || z0 > sd / 2) return false;
@@ -506,7 +675,7 @@ void main(){
         if (cx < -cw) o[0]++; if (cx > cw) o[1]++; if (cy < -cw) o[2]++; if (cy > cw) o[3]++; if (cz < -cw) o[4]++; if (cz > cw) o[5]++; }
       return !o.some((v) => v === 8); };
     const hAt = (x, z) => heightAt(clamp(x, -sw / 2, sw / 2), clamp(z, -sd / 2, sd / 2));
-    let draws = 0, patches = 0;
+    let draws = 0, patches = 0, plants = 0; const P0 = C.KINDS.indexOf(C.PLANTS[0]);
     RINGS.forEach((R) => {
       const s = R[0] * Q.cell, fi0 = R[1] * Q.reach * LB, fi1 = R[2] * Q.reach * LB, fo0 = R[3] * Q.reach * LB, fo1 = R[4] * Q.reach * LB, span = TILE * s;
       gl.uniform4f(U.uRing, fi0, fi1, fo0, fo1);
@@ -520,12 +689,13 @@ void main(){
         if (!inView(x0, z0, x1, z1, Math.min(...hs) - 0.5, Math.max(...hs) + 0.5)) continue;
         tiles.push([tx, tz, x0, z0, x1, z1]);
       }
-      for (const k of R[6]) { const V = VAO[k]; gl.uniform4f(U.uKindP, k, R[5], FLOOR.amount, sea); gl.bindVertexArray(V.vao);
+      for (const k of R[6]) { const plant = k >= P0, amt = plant ? (FLOOR.herbs ? FLOOR.herbAmount : 0) : FLOOR.amount; if (amt <= 0) continue;
+        const V = VAO[k]; gl.uniform4f(U.uKindP, k, R[5], amt, sea); gl.bindVertexArray(V.vao);
         for (const [tx, tz, x0, z0, x1, z1] of tiles) { if (!any(k, x0 - 1, z0 - 1, x1 + 1, z1 + 1)) continue;
-          gl.uniform4f(U.uTile, tx * TILE, tz * TILE, s, TILE); gl.drawElementsInstanced(gl.TRIANGLES, V.count, gl.UNSIGNED_SHORT, 0, TILE * TILE); draws++; patches += TILE * TILE; } }
+          gl.uniform4f(U.uTile, tx * TILE, tz * TILE, s, TILE); gl.drawElementsInstanced(gl.TRIANGLES, V.count, gl.UNSIGNED_SHORT, 0, TILE * TILE); draws++; patches += TILE * TILE; if (plant) plants += TILE * TILE; } }
     });
     gl.bindVertexArray(null); gl.enable(gl.CULL_FACE);
-    FLOOR.drawn = { draws, patches, ms: +(performance.now() - t0).toFixed(2) };
+    FLOOR.drawn = { draws, patches, plants, ms: +(performance.now() - t0).toFixed(2) };
   };
 
   /* ---------------------------------------------------------------- the controls (Vegetation tab ▸ Forest floor and site) */
@@ -540,6 +710,9 @@ void main(){
     const sw = (id, key, after) => { const e = $f(id); if (!e) return; e.checked = !!FLOOR[key]; e.addEventListener('change', () => { FLOOR[key] = e.checked; keep(); if (after) after(); }); };
     sw('floorDetailToggle', 'detail'); sw('floorGroundToggle', 'ground'); sw('floorOverlayToggle', 'overlay', () => { const l = $f('floorLegend'); if (l) l.hidden = !FLOOR.overlay; });
     sw('floorPlantsToggle', 'plants', () => { if (typeof buildForest === 'function') { buildForest(); if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; } });
+    sw('floorHerbsToggle', 'herbs');
+    const ha = $f('floorHerbAmount'); if (ha) { const out = $f('floorHerbAmountValue'), show = () => { out.textContent = Math.round(FLOOR.herbAmount * 100) + '%'; if (typeof setRangeBackground === 'function') setRangeBackground(ha); };
+      ha.value = String(Math.round(FLOOR.herbAmount * 100)); show(); ha.addEventListener('input', () => { FLOOR.herbAmount = clamp(+ha.value / 100, 0, 1.5); show(); keep(); }); }
     const a = $f('floorAmount'); if (a) { const out = $f('floorAmountValue'), show = () => { out.textContent = Math.round(FLOOR.amount * 100) + '%'; if (typeof setRangeBackground === 'function') setRangeBackground(a); };
       a.value = String(Math.round(FLOOR.amount * 100)); show(); a.addEventListener('input', () => { FLOOR.amount = clamp(+a.value / 100, 0, 1.5); show(); keep(); }); }
     const q = $f('floorQuality'); if (q) { q.value = FLOOR.quality; q.addEventListener('change', () => { FLOOR.quality = q.value; keep(); q.blur(); }); }

@@ -82,7 +82,7 @@ test('the ground plants follow the floor, and are left alone off it', () => {
 });
 
 test('the floor patches: every kind, small, finite, indices in range, unit-scale and lying low', () => {
-  for (const k of C.KINDS) {
+  for (const k of C.KINDS.filter((k) => !C.PLANTS.includes(k))) {
     const P = C.patch(k); assert.ok(P.verts > 10 && P.verts < 65536 && P.tris > 5, k);
     for (const v of P.v) assert.ok(Number.isFinite(v), k);
     for (const i of P.i) assert.ok(i < P.verts, k);
@@ -90,4 +90,41 @@ test('the floor patches: every kind, small, finite, indices in range, unit-scale
     assert.ok(maxR < 0.42 && maxY < 0.08, `${k}: within a ~0.3 m patch, close to the ground (${maxR.toFixed(3)}, ${maxY.toFixed(3)})`);
     assert.deepEqual(C.patch(k).v, P.v, k + ' is the same each time');
   }
+});
+
+test('the understorey plants: finite, indices in range, each its height, with its parts (leaf, stem, flower, berry)', () => {
+  // [kind, lowest top, highest top (m)]: bunchberry and sorrel low, the ferns knee-high, sedge between
+  const H = { bunchberry: [0.08, 0.2], sorrel: [0.06, 0.15], nyfern: [0.22, 0.45], woodfern: [0.25, 0.5], sedge: [0.1, 0.3] };
+  for (const k of C.PLANTS) {
+    const P = C.patch(k); assert.ok(C.KINDS.includes(k) && P.verts < 65536 && P.tris > 50, k);
+    for (const v of P.v) assert.ok(Number.isFinite(v), k);
+    for (const i of P.i) assert.ok(i < P.verts, k);
+    let top = 0, low = 1, maxR = 0; const parts = new Set();
+    for (let q = 0; q < P.v.length; q += 8) { top = Math.max(top, P.v[q + 1]); low = Math.min(low, P.v[q + 1]); maxR = Math.max(maxR, Math.hypot(P.v[q], P.v[q + 2])); parts.add(Math.floor(P.v[q + 7]));
+      assert.ok(Math.abs(Math.hypot(P.v[q + 3], P.v[q + 4], P.v[q + 5]) - 1) < 1e-3, k + ' normals are unit'); }
+    assert.ok(top >= H[k][0] && top <= H[k][1], `${k} stands ${top.toFixed(3)} m`);
+    assert.ok(low > -0.01 && maxR < 0.6, `${k} roots at the ground and keeps to its patch (${maxR.toFixed(2)} m)`);
+    assert.ok(parts.has(0), k + ' has leaves');
+    assert.deepEqual(C.patch(k).v, P.v, k + ' is the same each time');
+  }
+  const parts = (k) => new Set(Array.from({ length: C.patch(k).verts }, (_, q) => Math.floor(C.patch(k).v[q * 8 + 7])));
+  assert.ok(parts('bunchberry').has(2) && parts('bunchberry').has(3), 'bunchberry has bracts and berries');
+  assert.ok(parts('sorrel').has(2), 'wood sorrel has flowers');
+});
+
+test('the understorey follows the Lab\'s moisture niches and the ground each grows in', () => {
+  const at = (wet, o = {}) => Object.assign({ needle: 0.3, leaf: 0.3, damp: 0.2, moss: 0.2, floor: 1, shoulder: 1, wood: 0, wet }, o), U = C.understorey;
+  for (const k of C.PLANTS) { for (const w of [0, 0.3, 0.6, 0.9, 1]) { const v = U(k, at(w)); assert.ok(v >= 0 && v <= 1, k); } assert.equal(U(k, null), 0); }
+  // along the wetness: bunchberry first, then sorrel and the wood fern, then New York fern, sedge wettest
+  const peak = (k) => { let b = 0, w0 = 0; for (let w = 0; w <= 1.0001; w += 0.02) { const v = U(k, at(w)); if (v > b) { b = v; w0 = w; } } return w0; };
+  assert.ok(peak('bunchberry') < peak('sorrel') && peak('sorrel') < peak('nyfern') && peak('woodfern') < peak('sedge'), C.PLANTS.map((k) => k + ' ' + peak(k).toFixed(2)).join(', '));
+  assert.ok(U('sedge', at(0.3)) < 0.01 && U('sedge', at(0.9)) > 0.4, 'sedge only in the wet');
+  // what they grow in: sorrel under conifers, New York fern on leaf litter
+  assert.ok(U('sorrel', at(0.6, { needle: 0.6, leaf: 0 })) > U('sorrel', at(0.6, { needle: 0, leaf: 0.6 })));
+  assert.ok(U('nyfern', at(0.7, { needle: 0, leaf: 0.6 })) > U('nyfern', at(0.7, { needle: 0.6, leaf: 0 })));
+  // not off the forest floor, not on a trail's tread, not on a log
+  for (const k of C.PLANTS) { const best = at(peak(k));
+    assert.equal(U(k, Object.assign({}, best, { floor: 0 })), 0, k + ' off the floor');
+    assert.ok(U(k, Object.assign({}, best, { shoulder: 0.1 })) < 0.01, k + ' on the tread');
+    assert.ok(U(k, Object.assign({}, best, { wood: 1 })) < 0.25 * U(k, best), k + ' on a log'); }
 });

@@ -1237,7 +1237,7 @@ Stems are packed by a minimum spacing that grows with the canopy height at that 
 
 ### Ground vegetation
 
-Ground plants are placed by wetness (the Wetland Evidence Index, and distance to water): bunchberry and grass tufts on dry ground (grass in the open), wood ferns on moist ground, tall ferns on wet ground under cover, sedges and rushes on wet open ground and banks, and cattail stands at the water's edge and on saturated ground. *Ground vegetation density* scales all of it from 0 to 300%.
+Ground plants are placed by wetness (the Wetland Evidence Index, and distance to water): bunchberry and grass tufts on dry ground (grass in the open), wood ferns on moist ground, tall ferns on wet ground under cover, sedges and rushes on wet open ground and banks, and cattail stands at the water's edge and on saturated ground. *Ground vegetation density* scales all of it from 0 to 300%. Close to the viewer, the forest floor's own understorey (bunchberry, wood sorrel, New York fern, wood fern and sedge, at the density of the Groundcover Lab) fills in beneath them: see the next section.
 
 ### The forest floor (`groundcover.js`)
 
@@ -1271,6 +1271,23 @@ stand in for them).
   and the substrate field whether a patch of each kind lies there. It stands the patch on the terrain mesh's own heights and keeps it out of
   still water. Patches receive the sun's shadows and the haze, and cast no shadows of their own (the Lab's choice as well). *Floor detail
   amount* (0–150 %) scales it. Above about 45 m over the ground it is not drawn.
+- **Understorey plants near you** (from the Lab 1.8, *Visual study*): the low plants of an Acadian forest floor, drawn the same way
+  as the floor detail, in rings round the viewer at Lab density (tens of plants a square metre where they suit). There are five:
+  **bunchberry** (*Cornus canadensis*: whorls of four or six leaves, with the four white bracts of its flower or a bunch of red
+  berries), **wood sorrel** (*Oxalis montana*: three heart-shaped leaflets on slender stalks, a few white flowers), **New York fern**
+  (*Thelypteris noveboracensis*: single fronds along a creeping rhizome, the blade tapering at both ends), a **wood fern**
+  (*Dryopteris*: a vase of eight to ten fronds) and **sedge** tufts (*Carex*). Each one is made in code, as the Lab made them: a
+  patch of several plants of 200–500 triangles, no stored geometry. Each grows where the Lab's moisture niche puts it, along the
+  field's wetness, and on the ground it likes. Bunchberry grows on drier conifer and mixed litter and moss, and wood sorrel on
+  moist ground under conifers. New York fern takes damp hardwood and mixed floor, the wood fern moist fern ground, and sedge wet
+  hollows and seeps. A noise of each one's own gathers them into clonal mats (bunchberry, sorrel) and colonies (New York fern).
+  None grows on the tread of a trail or on a log. The niches are written twice, in `understorey()` and in the shader, and
+  the two must change together. The herbs are drawn out to about 11 m, the New York fern and sedge to 20 m and the wood fern to
+  28 m (medium reach), and beyond that the forest's own ferns and ground plants carry on. They sway in the wind. With the season
+  (Vegetation tab), bunchberry flowers in spring and early summer, fruits from late summer and turns maroon in autumn. Wood sorrel
+  flowers in summer. New York fern yellows in autumn and lies flat, brown, in winter, and sedge goes to straw. *Understorey amount*
+  (0–150 %) scales it. The Lab's photographic plants (scanned ferns and grasses, leaf cut-outs) were not brought over: the
+  library's scans already cover the ferns and grasses, and the Lab's own notes call the cut-outs' species unverified.
 - **Show the substrate field** draws the field over the ground: amber needle litter, tan leaf litter, blue damp fern ground,
   green moss, darker green round wood. The panel lists the forest-floor area and its make-up.
 - **Cost.** On a 1 km square the field takes about 2 s of computation. It runs a row at a time, in 8 ms slices, in the background after

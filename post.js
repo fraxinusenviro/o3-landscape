@@ -34,8 +34,12 @@ const POST = (() => {
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
   P.keep = keep;
   if (!gl.getExtension('EXT_color_buffer_float')) { P.why = 'this browser cannot draw to a floating-point target'; return P; }
-  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  const maxSamples = Math.min(8, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  let samples = Math.min(4, maxSamples);
   if (samples < 2) { P.why = 'no multisampled targets'; return P; }
+  // Antialiasing samples (perf.js): 2 is cheaper, 4 the default; the targets are made again at the next frame.
+  P.maxSamples = maxSamples; P.samples = () => samples;
+  P.setSamples = (n) => { const v = Math.max(2, Math.min(maxSamples, Math.round(n) || 4)); if (v !== samples) { samples = v; P.w = 0; } };
 
   /* ------------------------------------------------------------------ programs */
   const V = `#version 300 es

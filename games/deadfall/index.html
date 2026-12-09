@@ -126,6 +126,11 @@
           <div class="cloud-load"><select id="cloudBudget" title="How many LiDAR returns to read. More shows finer structure and takes longer"><option value="1000000">1 M points</option><option value="3000000" selected>3 M points</option><option value="6000000">6 M points</option><option value="12000000">12 M points</option></select><button id="cloudButton" class="outlined-button" title="Reads the classified LiDAR returns for this square from NRCan (Halifax County NS, Prince Edward Island, New Brunswick, parts of Newfoundland)">LOAD LIDAR POINT CLOUD</button></div>
           <div class="select-row" id="cloudProjectRow" style="display:none"><label for="cloudProject" title="More than one LiDAR survey covers this square. Choosing another reloads the point cloud from it">Survey</label><select id="cloudProject" style="max-width:190px"></select></div>
           <div class="hydro-stats" id="cloudStats"></div>
+          <div id="groundRefineRow" class="ground-refine" hidden>
+            <div class="select-row"><label for="groundRefineRes" title="Rebuild the terrain surface from the LiDAR ground returns (class 2) at this cell. HRDEM is 1 m; finer cells are only worth it where the survey has several ground returns to the square metre">Refine the ground at</label><select id="groundRefineRes"><option value="0.5" selected>0.5 m</option><option value="0.25">0.25 m</option><option value="1">1 m</option></select></div>
+            <div class="cloud-load"><button id="groundRefineBtn" class="outlined-button" title="Rebuild the surface from the ground returns">REFINE THE GROUND</button><button id="groundRestore" class="quiet-button" hidden title="Put the HRDEM surface back">Restore HRDEM</button></div>
+            <div class="hydro-stats" id="groundRefineNote"></div>
+          </div>
           <div id="cloudBox" style="display:none">
             <div class="select-row"><label for="cloudColor">Colour points by</label><select id="cloudColor"><option value="0">Natural</option><option value="1">Classification</option><option value="2">Height above ground</option><option value="3">Return intensity</option></select></div>
             <div class="slider-label"><span>Point size</span><output id="cloudSizeValue">0.55 m</output></div><input id="cloudSizeSlider" class="range" type="range" min="0.15" max="1.5" step="0.05" value="0.55" />
@@ -208,6 +213,8 @@
           <div class="tab-sub">BUILDINGS <small id="buildingCount" class="gis-count"></small></div>
           <div class="switch-row"><label for="buildingToggle">Show buildings</label><input id="buildingToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="extrudeToggle" title="Off: footprints lie flat on the ground">Extrude in 3D</label><input id="extrudeToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="bFormsToggle" title="Pitched roofs (gable, hip, gambrel, shed), eaves, chimneys, foundations and wall materials, chosen from each footprint's shape and size. Off: flat-topped boxes">Roofs and materials</label><input id="bFormsToggle" type="checkbox" checked role="switch" /></div>
+          <small id="bFormsNote" class="gis-empty"></small>
           <div class="slider-label"><span title="Multiplies every building's height (mapped or nominal)">Height scale</span><output id="bScaleValue">1.0×</output></div><input id="bScaleSlider" class="range" type="range" min="0.5" max="3" step="0.1" value="1" />
           <div class="tab-sub">PINS</div>
           <div class="switch-row"><label for="pinToggle" title="Click the terrain to drop a pin and read its latitude/longitude, UTM and elevation">Drop pins by clicking the terrain</label><input id="pinToggle" type="checkbox" role="switch" /></div>
@@ -239,6 +246,16 @@
           <div class="switch-row"><label for="cascadeToggle" title="Finer shadow maps that follow you, so shadows near you are sharp and meet what casts them. Off uses one map of the whole square">Detailed shadows near you</label><input id="cascadeToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="hazeToggle" title="Distance haze. Off gives a clear view of the whole area at any distance">Atmospheric haze</label><input id="hazeToggle" type="checkbox" checked role="switch" /></div>
           <div class="switch-row"><label for="telemetryToggle">Field telemetry</label><input id="telemetryToggle" type="checkbox" checked role="switch" /></div>
+          <div class="tab-sub">Performance</div>
+          <div class="select-row"><label for="perfPreset" title="Sets everything below at once. Balanced holds about 50 frames a second by lowering the resolution when it must; Quality is the full picture at the screen's resolution whatever it costs">Quality</label><select id="perfPreset"><option value="battery">Battery saver</option><option value="balanced">Balanced</option><option value="quality">Quality</option><option value="ultra">Ultra</option><option value="custom">Custom</option></select></div>
+          <div class="slider-label"><span title="The share of the screen's pixels the scene is drawn at; the browser scales it up. The largest single saving">Resolution</span><output id="perfScaleValue">100%</output></div><input id="perfScale" class="range" type="range" min="40" max="100" step="5" value="100" />
+          <div class="switch-row"><label for="perfAdaptive" title="Lower the resolution when frames take too long, and raise it again when they do not">Adaptive resolution</label><input id="perfAdaptive" type="checkbox" role="switch" /></div>
+          <div class="select-row"><label for="perfTarget" title="The frame rate adaptive resolution holds">Hold</label><select id="perfTarget"><option value="30">30 fps</option><option value="45">45 fps</option><option value="50">50 fps</option><option value="60">60 fps</option><option value="90">90 fps</option><option value="120">120 fps</option></select></div>
+          <div class="select-row"><label for="perfCap" title="A cap saves power and heat and steadies the motion">Frame cap</label><select id="perfCap"><option value="0">Display rate</option><option value="60">60 fps</option><option value="30">30 fps</option></select></div>
+          <div class="switch-row"><label for="perfIdle" title="When nothing has moved for 2.5 s, draw at 30 frames a second; any input brings the full rate back at once">Save power when still</label><input id="perfIdle" type="checkbox" role="switch" /></div>
+          <div class="slider-label"><span title="How far out plants keep their finer models. Lower is faster; higher shows finer trees further off">Vegetation detail distance</span><output id="perfLodValue">100%</output></div><input id="perfLod" class="range" type="range" min="50" max="150" step="5" value="100" />
+          <div class="select-row"><label for="perfMsaa" title="Antialiasing samples a pixel (foliage edges use them). 2 is cheaper">Antialiasing</label><select id="perfMsaa"><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
+          <p class="source-caption" id="perfReadout"></p>
           <div class="tab-sub">Rendering</div>
           <div class="switch-row"><label for="postToggle" title="Draw the scene in high dynamic range and finish it with a tone curve, bloom and ambient occlusion. Off draws straight to the screen, as earlier versions did">High dynamic range</label><input id="postToggle" type="checkbox" checked role="switch" /></div>
           <div class="select-row"><label for="toneSelect" title="How brightness above white is brought back into range">Tone curve</label><select id="toneSelect"><option value="filmic" selected>Filmic</option><option value="neutral">Neutral</option><option value="classic">Classic (clipped)</option></select></div>
@@ -312,7 +329,11 @@
             <label class="mp-check" title="A modifier for any mode: the site is seeded with a mix from the wacky library — eggs, dumpsters, garbage cans, farm and zoo animals, giant food, furniture, follies. The same ones stand in the same places each time the project is opened; Models ▸ Wacky objects turns them off"><input type="checkbox" id="mpWacky" /> Wacky: seed the site with odd objects</label>
           </div>
           <div class="mp-opts">
-            <label>Square <select id="mpSize"><option value="250">250 × 250 m</option><option value="500" selected>500 × 500 m</option><option value="1000">1 × 1 km</option><option value="2000">2 × 2 km</option></select></label>
+            <label title="The study area: a square this many metres a side. Smaller squares can be drawn at finer cells">Square <select id="mpSize"><option value="100">100 × 100 m</option><option value="250">250 × 250 m</option><option value="500" selected>500 × 500 m</option><option value="1000">1 × 1 km</option><option value="2000">2 × 2 km</option><option value="custom">Custom…</option></select></label>
+            <label id="mpSizeCustomRow" hidden title="Any size from 50 m to 2 km a side">Side (m) <input id="mpSizeCustom" type="number" min="50" max="2000" step="10" value="300" /></label>
+            <label title="The terrain mesh's cell. HRDEM is a 1 m product: finer cells are interpolated from it (smoother, not more detailed) until the LiDAR returns refine them (Vegetation ▸ LiDAR point cloud ▸ Refine the ground). A finer mesh costs more to draw">Cell <select id="mpCell"><option value="auto">Auto</option><option value="1">1 m (HRDEM native)</option><option value="0.5">0.5 m</option><option value="0.25">0.25 m</option></select></label>
+            <label class="mp-check" id="mpRefineRow" hidden title="After loading, read the LiDAR point cloud for the square (where NRCan's point clouds are indexed: Halifax County NS, PEI, NB, parts of NL) and rebuild the fine surface from its ground returns"><input type="checkbox" id="mpRefine" checked /> Refine with LiDAR ground returns</label>
+            <small class="mp-cellnote" id="mpCellNote"></small>
             <label>Source <select id="mpSource"><option value="auto">Auto · WCS, then STAC</option><option value="wcs">HRDEM WCS only</option><option value="stac">HRDEM STAC COGs only</option></select></label>
             <label class="mp-check" title="Also load the HRDEM surface model; trees are then placed at real treetops with real heights (DSM − DTM)"><input type="checkbox" id="mpDsm" checked /> DSM canopy heights</label>
             <label class="mp-check" title="Nova Scotia only: watercourses and waterbodies from the NS Topographic Database hydrography, drawn on the terrain and used as water in the hydrology model"><input type="checkbox" id="mpMapped" checked /> NS mapped water</label>
@@ -353,6 +374,7 @@
   <script src="waterbody.js" defer></script>
   <script src="canopy.js" defer></script>
   <script src="pointcloud.js" defer></script>
+  <script src="lidarground.js" defer></script>
   <script src="gis.js" defer></script>
   <script src="osm.js" defer></script>
   <script src="terrainlod.js" defer></script>
@@ -361,6 +383,7 @@
   <script src="app.js" defer></script>
   <script src="surround.js" defer></script>
   <script src="post.js" defer></script>
+  <script src="perf.js" defer></script>
   <script src="display.js" defer></script>
   <script src="vegapp.js" defer></script>
   <script src="layers.js" defer></script>

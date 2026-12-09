@@ -140,41 +140,162 @@
   // Height for a footprint with none recorded: by floor area, one to three storeys.
   function nominalHeight(b) { const r = b.rings[0]; const A = Math.abs(signedArea(r)); return A < 60 ? 3.2 : A < 250 ? 6.5 : A < 1200 ? 9 : 12; }
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
-  /* buildMesh(buildings, ground(x,z), opts) → { verts: Float32Array (pos3 norm3 colour3 + 1 part: 0 wall, 1 roof), indices, count }.
-   * Each building stands on the LOWEST ground under its outline (sunk a little so a slope never shows a gap) and rises to the
-   * ground's mean plus its height; extrude: false lays a flat footprint on the ground instead. */
+  /* ---------------------------------------------------------------- building forms
+   * A footprint is read for its shape — its area, the oriented rectangle that best holds it (the least-area rectangle over the
+   * convex hull's edge directions) and how much of that rectangle it fills — and its height, and given a FORM:
+   *   shed       a small outbuilding: one pitched plane (mono-pitch), or a small gable
+   *   house      gable, hip (a pyramid on a square plan) or gambrel roof on the rectangle, 26–42° pitch, eaves overhanging
+   *              ~0.45 m, a brick chimney on most; an L- or T-shaped plan gets a hipped roof raised from its own outline (an
+   *              inset of the outline, so every wall carries a roof plane)
+   *   barn       a large low rectangle: a gambrel (mostly barn red) or a low gable in metal, with a ridge ventilator
+   *   block      anything else (apartments, shops, schools, plants): a flat roof behind a parapet, with rooftop plant
+   * Walls stand on a concrete foundation that shows where the ground falls away; the wall material (clapboard, cedar shakes,
+   * brick, stucco or concrete, metal siding) and the roof (asphalt shingles or standing-seam metal) are chosen from the
+   * building's id, so the same building always looks the same. OSM's `colour`, where mapped, paints the walls. */
+  const HOUSE_WALLS = [[.93, .92, .88], [.90, .87, .76], [.94, .88, .62], [.78, .80, .80], [.66, .72, .62], [.60, .68, .76], [.62, .24, .20], [.30, .40, .33], [.55, .45, .36], [.84, .84, .82], [.47, .53, .60], [.92, .80, .66]];
+  const BLOCK_WALLS = [[.62, .33, .25], [.55, .38, .30], [.80, .76, .66], [.70, .70, .68], [.86, .84, .78], [.52, .52, .52], [.74, .66, .54]];
+  const SHINGLES = [[.20, .20, .22], [.28, .27, .27], [.33, .25, .20], [.38, .36, .34], [.24, .28, .26], [.17, .17, .18]];
+  const METAL = [[.55, .16, .14], [.20, .34, .25], [.56, .58, .60], [.22, .30, .44], [.26, .26, .28]];
+  const FLAT = [[.42, .42, .42], [.55, .55, .53], [.80, .81, .80], [.32, .32, .33]];
+  // Parts (the shader's materials): 0 wall · 1 flat roof · 2 shingled roof · 3 metal roof · 4 foundation · 5 plain (chimney, plant).
+  // Wall material codes: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or concrete · 4 metal siding.
+  function hull(pts) {
+    const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    lo.pop(); up.pop(); return lo.concat(up);
+  }
+  /** The least-area rectangle holding the points: centre c, unit axis u (along the length L), v across it (width W), area A. */
+  function orientedRect(pts) {
+    const H = hull(pts); let best = null;
+    for (let i = 0; i < H.length; i++) {
+      const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue; const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], v = [-u[1], u[0]];
+      let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity; for (const p of H) { const s = p[0] * u[0] + p[1] * u[1], t = p[0] * v[0] + p[1] * v[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
+      const A = (s1 - s0) * (t1 - t0); if (!best || A < best.A) best = { A, u, v, s0, s1, t0, t1 };
+    }
+    if (!best) return null; let { u, v, s0, s1, t0, t1 } = best;
+    if (t1 - t0 > s1 - s0) { const nu = v, nv = [-u[0], -u[1]], ns0 = t0, ns1 = t1, nt0 = -s1, nt1 = -s0; u = nu; v = nv; s0 = ns0; s1 = ns1; t0 = nt0; t1 = nt1; } // u along the long side
+    const sc = (s0 + s1) / 2, tc = (t0 + t1) / 2; return { c: [u[0] * sc + v[0] * tc, u[1] * sc + v[1] * tc], u, v, L: s1 - s0, W: t1 - t0, A: (s1 - s0) * (t1 - t0) };
+  }
+  /** The outline moved inward by d (mitred; negative d moves it out); null if it folds over itself. pts: signedArea > 0. */
+  function inset(pts, d) {
+    const n = pts.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const p = pts[(i + n - 1) % n], c = pts[i], q = pts[(i + 1) % n], e1 = [c[0] - p[0], c[1] - p[1]], e2 = [q[0] - c[0], q[1] - c[1]], l1 = Math.hypot(e1[0], e1[1]) || 1, l2 = Math.hypot(e2[0], e2[1]) || 1;
+      const n1 = [-e1[1] / l1, e1[0] / l1], n2 = [-e2[1] / l2, e2[0] / l2], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; if (k < 0.15) return null; // a spike
+      out.push([c[0] + (n1[0] + n2[0]) / k * d, c[1] + (n1[1] + n2[1]) / k * d]);
+    }
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], c = out[i], e = out[(i + 1) % n]; if ((b[0] - a[0]) * (e[0] - c[0]) + (b[1] - a[1]) * (e[1] - c[1]) <= 0) return null; }
+    return Math.abs(signedArea(out)) > 0.12 * Math.abs(signedArea(pts)) ? out : null;
+  }
+  /* buildMesh(buildings, ground(x,z), opts) → { verts: Float32Array (pos3 norm3 colour3 part1 info3 — the ground-floor level,
+   * a seed, the wall material), indices, count, forms, stride }. Each building stands on the LOWEST ground under its outline
+   * (sunk a little so a slope never shows a gap); extrude: false lays a flat footprint on the ground instead; opts.simple keeps
+   * the old flat-topped boxes. */
+  const STRIDE = 13;
   function buildMesh(buildings, ground, opts = {}) {
-    const V = [], I = [], scale = opts.scale ?? 1, extrude = opts.extrude !== false;
-    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part); return V.length / 10 - 1; };
+    const V = [], I = [], scale = opts.scale ?? 1, extrude = opts.extrude !== false, forms = {};
+    let info = [0, 0, 0];
+    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], info[2]); return V.length / STRIDE - 1; };
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    // A flat polygon (3 or 4 corners in order round it) with its face normal, turned up (roofs) or out along `out` (walls).
+    const face = (P, c, part, out) => { let n = nrm(crs(sub(P[1], P[0]), sub(P[2], P[0]))); if (out ? n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 : n[1] < 0) n = n.map((v) => -v);
+      const ix = P.map((p) => push(p[0], p[1], p[2], n[0], n[1], n[2], c, part)); I.push(ix[0], ix[1], ix[2]); if (ix.length > 3) I.push(ix[0], ix[2], ix[3]); };
+    // A wall from a to b (plan points), bottom and top at each end; its normal is the edge's right side × wsign.
+    const wallQuad = (a, b, y0a, y1a, y0b, y1b, c, part, wsign) => { let nx = b[1] - a[1], nz = -(b[0] - a[0]); const L = Math.hypot(nx, nz) || 1; nx = nx / L * wsign; nz = nz / L * wsign;
+      const i0 = push(a[0], y0a, a[1], nx, 0, nz, c, part), i1 = push(b[0], y0b, b[1], nx, 0, nz, c, part), i2 = push(b[0], y1b, b[1], nx, 0, nz, c, part), i3 = push(a[0], y1a, a[1], nx, 0, nz, c, part); I.push(i0, i1, i2, i0, i2, i3); };
+    const box = (cx, cz, u, hw, hd, y0, y1, c, part) => { const v = [-u[1], u[0]], P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([s, t]) => [cx + u[0] * s + v[0] * t, cz + u[1] * s + v[1] * t]), ws = signedArea(P) > 0 ? 1 : -1;
+      for (let i = 0; i < 4; i++) wallQuad(P[i], P[(i + 1) % 4], y0, y1, y0, y1, c, part, ws); face(P.map((p) => [p[0], y1, p[1]]), c, part); };
+    const flatTop = (poly, y, c, part) => { const t = triangulate(poly), o = V.length / STRIDE; for (const [x, z] of t.pts) push(x, y, z, 0, 1, 0, c, part); for (let i = 0; i < t.tris.length; i += 3) I.push(o + t.tris[i], o + t.tris[i + 1], o + t.tris[i + 2]); };
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;
       const tri = triangulate(outer); if (!tri.tris || !tri.tris.length) continue;
-      const pts = tri.pts; let gmin = Infinity, gsum = 0, A2 = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) A2 += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-      const wsign = A2 > 0 ? 1 : -1; // the edge normal (dz, −dx) points out of a counter-clockwise ring
-      for (const [x, z] of pts) { const g = ground(x, z); gmin = Math.min(gmin, g); gsum += g; }
-      const gmean = gsum / pts.length, hgt = (b.height || nominalHeight(b)) * scale, base = (extrude ? gmin - 0.35 : 0) + (extrude ? (b.minHeight || 0) * scale : 0);
-      const top = extrude ? gmean + hgt : 0, k = hash(String(b.id ?? pts[0][0] + ',' + pts[0][1]));
-      const wall = b.colour && /^#[0-9a-f]{6}$/i.test(b.colour) ? [parseInt(b.colour.slice(1, 3), 16) / 255, parseInt(b.colour.slice(3, 5), 16) / 255, parseInt(b.colour.slice(5, 7), 16) / 255]
-        : [[.80, .77, .71], [.72, .70, .66], [.84, .82, .78], [.66, .58, .50], [.78, .74, .64]][Math.floor(k * 5)];
-      const roof = [[.30, .30, .32], [.36, .27, .24], [.42, .40, .38], [.26, .29, .30]][Math.floor((k * 7 % 1) * 4)];
-      if (extrude) {
-        // Walls: one quad per edge, outward normal.
-        for (let i = 0; i < pts.length; i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]; let nx = bz - az, nz = -(bx - ax); const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
-          nx *= wsign; nz *= wsign;
-          const a = push(ax, base, az, nx, 0, nz, wall, 0), bb = push(bx, base, bz, nx, 0, nz, wall, 0), c = push(bx, top, bz, nx, 0, nz, wall, 0), d = push(ax, top, az, nx, 0, nz, wall, 0);
-          I.push(a, bb, c, a, c, d);
+      const pts = signedArea(tri.pts) > 0 ? tri.pts : tri.pts.slice().reverse(), area = Math.abs(signedArea(pts)); // pts: signedArea > 0, so the edge's right side is outward
+      let gmin = Infinity, gmax = -Infinity, gsum = 0; for (const [x, z] of pts) { const g = ground(x, z); gmin = Math.min(gmin, g); gmax = Math.max(gmax, g); gsum += g; }
+      const gmean = gsum / pts.length, k = hash(String(b.id ?? pts[0][0] + ',' + pts[0][1])), r = (n) => { const x = Math.sin((k * 1000 + 1) * (n + 1) * 12.9898) * 43758.5453; return x - Math.floor(x); }; // stable draws per building
+      const hgt = (b.height || nominalHeight(b)) * scale, minH = (b.minHeight || 0) * scale, ob = orientedRect(pts), rect = ob ? area / Math.max(1e-6, ob.A) : 0;
+      const colour = b.colour && /^#[0-9a-f]{6}$/i.test(b.colour) ? [parseInt(b.colour.slice(1, 3), 16) / 255, parseInt(b.colour.slice(3, 5), 16) / 255, parseInt(b.colour.slice(5, 7), 16) / 255] : null;
+      if (!extrude) { // the flat footprint on the ground
+        info = [gmin, k, 0]; const o = V.length / STRIDE, c = (colour || HOUSE_WALLS[Math.floor(k * HOUSE_WALLS.length)]).map((v) => v * 0.8);
+        for (const [x, z] of tri.pts) push(x, ground(x, z) + 0.08, z, 0, 1, 0, c, 1); for (let i = 0; i < tri.tris.length; i += 3) I.push(o + tri.tris[i], o + tri.tris[i + 1], o + tri.tris[i + 2]); count++; continue;
+      }
+      // ---- the form
+      let form = 'block';
+      if (!opts.simple && !minH && ob) {
+        if (area < 45 && hgt <= 6 && rect > 0.85) form = r(1) < 0.45 ? 'shed' : 'gable';
+        else if (area < 420 && hgt <= 12) form = rect > 0.88 ? (ob.L / ob.W < 1.25 && r(2) < 0.6 ? 'hip' : ['gable', 'gable', 'hip', 'gable', 'gambrel', 'hip', 'gable', 'hip'][Math.floor(r(2) * 8)]) : 'complex';
+        else if (area < 1600 && hgt <= 10 && rect > 0.9 && ob.W < 26) form = r(3) < 0.4 ? 'gambrel' : 'lowgable';
+      }
+      if (form === 'gambrel' && area < 70) form = 'gable';
+      const house = form !== 'block', barn = form === 'lowgable' || (form === 'gambrel' && area >= 420);
+      const mat = house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
+      const wall = colour || (barn ? (form === 'gambrel' ? (r(5) < 0.7 ? [.58, .17, .14] : [.90, .89, .85]) : METAL[Math.floor(r(5) * METAL.length)]) : house ? (mat === 1 ? [.56, .47, .38] : HOUSE_WALLS[Math.floor(r(5) * HOUSE_WALLS.length)]) : BLOCK_WALLS[Math.floor(r(5) * BLOCK_WALLS.length)]);
+      const metalRoof = barn || (house && r(6) < 0.22), roofC = house ? (metalRoof ? METAL[Math.floor(r(7) * METAL.length)] : SHINGLES[Math.floor(r(7) * SHINGLES.length)]) : FLAT[Math.floor(r(7) * FLAT.length)], roofPart = house ? (metalRoof ? 3 : 2) : 1;
+      // floor: the ground floor (windows are laid from it); sill: the top of the visible foundation, a band above the lowest
+      // ground, so on a slope the downhill side shows a walk-out wall of siding rather than a tall plinth.
+      const floor = minH ? gmin - 0.35 + minH : Math.max(gmin, Math.min(gmax, gmean + 0.6)) + (house ? 0.45 : 0.15), base = minH ? floor : gmin - 0.35, sill = minH ? floor : Math.min(floor, gmin + 0.45);
+      info = [floor, k, mat];
+      const found = [.62, .61, .58];
+      const pitched = form === 'shed' || form === 'gable' || form === 'hip' || form === 'gambrel' || form === 'lowgable';
+      if (pitched) {
+        // ---- the pitched forms, on the oriented rectangle
+        const { c, u, v } = ob, L = ob.L, W = ob.W, P = (s, t, y) => [c[0] + u[0] * s + v[0] * t, y, c[1] + u[1] * s + v[1] * t];
+        const pitch = (form === 'lowgable' ? 14 + r(8) * 8 : form === 'shed' ? 12 + r(8) * 10 : 26 + r(8) * 16) * Math.PI / 180, tn = Math.tan(pitch), ov = form === 'lowgable' ? 0.35 : 0.45;
+        const gr = W * 0.3, gyb = (W / 2 - gr) * Math.tan(62 * Math.PI / 180), gyr = gyb + gr * Math.tan(22 * Math.PI / 180); // gambrel: break and ridge above the eave
+        const rise = form === 'shed' ? W * tn : form === 'gambrel' ? gyr : W / 2 * tn, wallH = Math.max(form === 'shed' ? 2.3 : 2.6, Math.min(hgt - rise * 0.55, hgt * 0.8)), e = floor + wallH, ridge = e + rise;
+        const cr = [P(-L / 2, -W / 2, 0), P(L / 2, -W / 2, 0), P(L / 2, W / 2, 0), P(-L / 2, W / 2, 0)].map((p) => [p[0], p[2]]), ws = signedArea(cr) > 0 ? 1 : -1;
+        for (let i = 0; i < 4; i++) { const a = cr[i], bb = cr[(i + 1) % 4]; wallQuad(a, bb, base, sill, base, sill, found, 4, ws);
+          let ya = e, yb = e; if (form === 'shed') { ya = e + (i === 2 || i === 3 ? rise : 0); yb = e + (i === 1 || i === 2 ? rise : 0); } // the high side is +v
+          wallQuad(a, bb, sill, ya, sill, yb, wall, 0, ws); }
+        const eav = e - ov * tn;
+        if (form === 'shed') face([P(-L / 2 - ov, -W / 2 - ov, e - ov * tn), P(L / 2 + ov, -W / 2 - ov, e - ov * tn), P(L / 2 + ov, W / 2 + ov, ridge + ov * tn), P(-L / 2 - ov, W / 2 + ov, ridge + ov * tn)], roofC, roofPart);
+        else if (form === 'gable' || form === 'lowgable') {
+          for (const sd of [-1, 1]) { face([P(-L / 2 - ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, 0, ridge), P(-L / 2 - ov, 0, ridge)], roofC, roofPart);
+            face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, 0, ridge)], wall, 0, [u[0] * sd, 0, u[1] * sd]); } // the gable end
+        } else if (form === 'hip') {
+          const hr = Math.max(0, (L - W) / 2); // the ridge's half-length; a square plan is a pyramid
+          for (const sd of [-1, 1]) {
+            face([P(-L / 2 - ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, sd * (W / 2 + ov), eav), P(hr, 0, ridge), P(-hr, 0, ridge)], roofC, roofPart);
+            face([P(sd * (L / 2 + ov), -W / 2 - ov, eav), P(sd * (L / 2 + ov), W / 2 + ov, eav), P(sd * hr, 0, ridge)], roofC, roofPart);
+          }
+        } else { // gambrel: a steep lower slope to a break, a shallow one to the ridge
+          const yb = e + gyb, yr = e + gyr;
+          for (const sd of [-1, 1]) {
+            face([P(-L / 2 - ov, sd * (W / 2 + 0.25), e - 0.45), P(L / 2 + ov, sd * (W / 2 + 0.25), e - 0.45), P(L / 2 + ov, sd * gr, yb), P(-L / 2 - ov, sd * gr, yb)], roofC, roofPart);
+            face([P(-L / 2 - ov, sd * gr, yb), P(L / 2 + ov, sd * gr, yb), P(L / 2 + ov, 0, yr), P(-L / 2 - ov, 0, yr)], roofC, roofPart);
+            const out = [u[0] * sd, 0, u[1] * sd]; face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, gr, yb), P(sd * L / 2, -gr, yb)], wall, 0, out); face([P(sd * L / 2, -gr, yb), P(sd * L / 2, gr, yb), P(sd * L / 2, 0, yr)], wall, 0, out);
+          }
+        }
+        // A chimney on most houses: brick, through the roof near the ridge. A barn: a ventilator on the ridge.
+        if ((form === 'gable' || form === 'hip' || form === 'gambrel') && !barn && r(9) < 0.72) { const s = (r(10) - 0.5) * L * 0.6, t = W * (0.08 + r(11) * 0.12) * (r(12) < 0.5 ? -1 : 1), p = P(s, t, 0); box(p[0], p[2], u, 0.32, 0.38, e, ridge + 0.9, [.50, .26, .20], 5); }
+        if (barn && r(13) < 0.5) { const p = P(0, 0, 0); box(p[0], p[2], u, 0.9, 0.9, ridge - 0.4, ridge + 1.2, [.88, .88, .86], 5); }
+      } else {
+        // ---- the outline's own walls: a house of a complex plan, or a block
+        let roofIn = null; const pitchC = (24 + r(8) * 14) * Math.PI / 180, d = form === 'complex' && ob ? Math.min(ob.W * 0.42, 3.4) : 0;
+        let dd = d; if (form === 'complex') { while (dd >= 1.1 && !(roofIn = inset(pts, dd))) dd *= 0.8; if (!roofIn) form = 'block'; } // the deepest inset the plan's narrowest wing allows
+        const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form === 'block' && !minH && !opts.simple ? 0.6 + r(8) * 0.6 : 0;
+        const top = form === 'block' ? Math.max(floor + 2.6, gmean + hgt) : floor + Math.max(2.6, Math.min(hgt - rise * 0.55, hgt * 0.8));
+        for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); }
+        if (roofIn) {
+          const ovp = inset(pts, -0.4) || pts, ye = top - 0.4 * Math.tan(pitchC), yr = top + rise;
+          for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; face([[ovp[i][0], ye, ovp[i][1]], [ovp[j][0], ye, ovp[j][1]], [roofIn[j][0], yr, roofIn[j][1]], [roofIn[i][0], yr, roofIn[i][1]]], roofC, roofPart); }
+          flatTop(roofIn, yr, roofC, roofPart);
+          if (r(9) < 0.6) { const p = roofIn[Math.floor(r(10) * roofIn.length)]; box(p[0], p[1], ob.u, 0.32, 0.38, top, yr + 0.9, [.50, .26, .20], 5); }
+        } else {
+          flatTop(tri.pts, top, roofC, 1);
+          // Rooftop plant on a large flat roof: boxes kept inside the outline.
+          if (!opts.simple && area > 250 && ob) { const nBox = Math.min(6, 1 + Math.floor(area / 700)), inP = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+            for (let q = 0; q < nBox; q++) { const s = (r(20 + q) - 0.5) * ob.L * 0.7, t = (r(40 + q) - 0.5) * ob.W * 0.7, x = ob.c[0] + ob.u[0] * s + ob.v[0] * t, z = ob.c[1] + ob.u[1] * s + ob.v[1] * t, hw = 0.8 + r(60 + q) * 1.6, hd = 0.7 + r(80 + q) * 1.2;
+              if (inP(x, z) && inP(x + ob.u[0] * (hw + 1), z + ob.u[1] * (hw + 1)) && inP(x - ob.u[0] * (hw + 1), z - ob.u[1] * (hw + 1)) && inP(x + ob.v[0] * (hd + 1), z + ob.v[1] * (hd + 1)) && inP(x - ob.v[0] * (hd + 1), z - ob.v[1] * (hd + 1)))
+                box(x, z, ob.u, hw, hd, top, top + 1 + r(90 + q) * 1.4, q % 3 ? [.66, .67, .66] : [.50, .50, .50], 5); } }
         }
       }
-      // Roof (or the flat footprint).
-      const o = V.length / 10;
-      for (const [x, z] of pts) push(x, extrude ? top : ground(x, z) + 0.08, z, 0, 1, 0, extrude ? roof : wall.map((v) => v * 0.8), 1);
-      for (let i = 0; i < tri.tris.length; i += 3) I.push(o + tri.tris[i], o + tri.tris[i + 1], o + tri.tris[i + 2]);
-      count++;
+      forms[form] = (forms[form] || 0) + 1; count++;
     }
-    return { verts: new Float32Array(V), indices: new Uint32Array(I), count };
+    return { verts: new Float32Array(V), indices: new Uint32Array(I), count, forms, stride: STRIDE };
   }
 
-  return { TILEJSON, ZOOM, decodeTile, tilesFor, buildingsFromTile, fetchBuildings, clipToSquare, triangulate, nominalHeight, buildMesh, signedArea, tile2lon, tile2lat, lon2tile, lat2tile };
+  return { TILEJSON, ZOOM, decodeTile, tilesFor, buildingsFromTile, fetchBuildings, clipToSquare, triangulate, nominalHeight, buildMesh, orientedRect, inset, signedArea, tile2lon, tile2lat, lon2tile, lat2tile };
 });

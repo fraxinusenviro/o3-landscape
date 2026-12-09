@@ -166,16 +166,22 @@ async function fetchMappedWater(lat,lon,bb,signal,status){
   for(const f of pf){const g=f.geometry;if(!g)continue;for(const poly of g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[])polys.push(poly.map(r=>r.map(xz)));}
   return{lines,polys,source:'NS Topographic Database (NSHN)'};}
 
+// The cell (m) a square is drawn at: see loadSquare.
+function cellFor(size,cell){const auto=size<=700?1:size<=1400?2:size/700,c=Number(cell);if(!(c>0))return auto;return Math.max(size>700?Math.max(c,1):c,size/1000);}
+const SIZES=[100,250,500,1000,2000],clampSize=v=>Math.round(Math.min(2000,Math.max(50,Number(v)||500)));
 async function loadSquare(opts,status,signal){
   const {lat,lon,size,source}=opts,TE=window.TerrainExplorer,N=TE.N;
   status('Loading decoders…');
   await Promise.all([window.GeoTIFF?null:loadScript(LIBS.geotiff),source!=='wcs'&&!window.proj4?loadScript(LIBS.proj4):null]);
-  const res=size<=700?1:size<=1400?2:size/700; // metres per requested cell; ≤ ~700 px a side
+  // Metres per cell of the surface the terrain is drawn from. Auto: 1 m (HRDEM's own) up to 700 m a side, then coarser so a side
+  // stays within ~700 cells. A chosen cell is kept if the square stays within 1,000 cells a side. Below 1 m the raster is still
+  // read at 1 m and the finer surface interpolated from it (bicubic): smoother, not more detailed, until LiDAR returns refine it.
+  const res=cellFor(size,opts.cell),fetchRes=Math.max(1,res);
   const w=Math.round(size/res),metres=(w-1)*res,cell=metres/(N-1); // span between first and last cell centres; terrain mesh cell
   // Analysis halo: the hydrology runs on the square plus a margin, so contributing area,
   // channels and depth to water at the square's edge come from the ground that drains into it.
   const hc=Math.round(Math.min(600,Math.max(150,size*.6))/cell),NH=N+2*hc,haloM=hc*cell;
-  const hp=Math.ceil(haloM/res)+2,wpx=w+2*hp,wideM=wpx*res,bbWide=squareBounds(lat,lon,wideM),bb=squareBounds(lat,lon,size);
+  const wf=Math.round(size/fetchRes),hp=Math.ceil(haloM/fetchRes)+2,wpx=wf+2*hp,wideM=wpx*fetchRes,bbWide=squareBounds(lat,lon,wideM),bb=squareBounds(lat,lon,size);
   let raster,errs=[];
   if(source!=='stac'){try{raster=await fetchWcs(bbWide,wpx,wpx,signal,status);}catch(e){if(signal.aborted)throw e;errs.push('WCS: '+e.message);console.warn('[HRDEM] WCS failed',e);}}
   if(!raster&&source!=='wcs'){if(!window.proj4)await loadScript(LIBS.proj4);try{raster=await fetchStac(bbWide,wpx,wpx,signal,status);}catch(e){if(signal.aborted)throw e;errs.push('STAC: '+e.message);console.warn('[HRDEM] STAC failed',e);}}
@@ -186,6 +192,10 @@ async function loadSquare(opts,status,signal){
   const sample=(x,z)=>{const [fx,fy]=fpx(x,z),i=Math.floor(fx),j=Math.floor(fy),u=fx-i,v=fy-j,k=j*wide.width+i,V=wide.values;
     return(V[k]*(1-u)+V[k+1]*u)*(1-v)+(V[k+wide.width]*(1-u)+V[k+wide.width+1]*u)*v;};
   const masked=(x,z)=>{const [fx,fy]=fpx(x,z);return wide.mask[Math.round(fy)*wide.width+Math.round(fx)];};
+  // Catmull-Rom (bicubic) for a surface finer than the raster, so it does not show the raster's cells as facets.
+  const cubic=(x,z)=>{const [fx,fy]=fpx(x,z),i=Math.floor(fx),j=Math.floor(fy),u=fx-i,v=fy-j,W=wide.width,H=wide.height,V=wide.values;
+    const at=(a,b)=>V[Math.min(H-1,Math.max(0,b))*W+Math.min(W-1,Math.max(0,a))],cr=(p0,p1,p2,p3,t)=>p1+.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));
+    const row=b=>cr(at(i-1,b),at(i,b),at(i+1,b),at(i+2,b),u);return cr(row(j-1),row(j),row(j+1),row(j+2),v);},detailAt=res<1?cubic:sample;
   const gridOf=(n,fn,T)=>{const o=new T(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++)o[j*n+i]=fn((i-(n-1)/2)*cell,(j-(n-1)/2)*cell);return o;};
   const heights=gridOf(N,sample,Float32Array),aoiMask=gridOf(N,masked,Uint8Array);
   let nd=0;for(const v of aoiMask)nd+=v;const filledPct=nd/aoiMask.length*100;
@@ -193,7 +203,7 @@ async function loadSquare(opts,status,signal){
   const hgrid={z:gridOf(NH,sample,Float32Array),n:NH,hc,haloM,nodata:wide.filledPct>0?gridOf(NH,masked,Uint8Array):null,mappedLine:null,mappedWater:null};
   // The square at the resolution it was delivered: this is the surface the terrain is drawn from.
   const dv=new Float32Array(w*w),dm=new Uint8Array(w*w);
-  for(let j=0;j<w;j++)for(let i=0;i<w;i++){const x=(i+.5)*res-size/2,z=(j+.5)*res-size/2;dv[j*w+i]=sample(x,z);dm[j*w+i]=masked(x,z);}
+  for(let j=0;j<w;j++)for(let i=0;i<w;i++){const x=(i+.5)*res-size/2,z=(j+.5)*res-size/2;dv[j*w+i]=detailAt(x,z);dm[j*w+i]=masked(x,z);}
   // DSM for the square itself, on the DTM's own pixels → canopy height for the trees.
   let chm=null,notes='';
   if(opts.dsm){try{const f=wide.source==='WCS'?fetchWcs:fetchStac;const dsm=await f(bb,w,w,signal,status,'dsm');
@@ -210,7 +220,7 @@ async function loadSquare(opts,status,signal){
   status('Modelling hydrology…');await new Promise(r=>setTimeout(r,30));
   TE.applyDEM(heights,metres,metres,{
     name:`HRDEM DTM · ${fmtLat(lat)}, ${fmtLon(lon)}`,
-    details:`${size} × ${size} m · ${res} m cells via ${wide.source} · elevations {min}–{max} m CGVD2013`+(filledPct>=.5?` · ${filledPct.toFixed(0)}% water/no data filled at ${wide.waterLevel.toFixed(1)} m`:'')+(chm?` · canopy to ${chm.max.toFixed(0)} m`:'')
+    details:`${size} × ${size} m · ${res} m cells${res<1?' (interpolated from 1 m)':''} via ${wide.source} · elevations {min}–{max} m CGVD2013`+(filledPct>=.5?` · ${filledPct.toFixed(0)}% water/no data filled at ${wide.waterLevel.toFixed(1)} m`:'')+(chm?` · canopy to ${chm.max.toFixed(0)} m`:'')
       +(mapped?` · ${mapped.lines.length} mapped watercourse segment${mapped.lines.length===1?'':'s'}, ${mapped.polys.length} waterbod${mapped.polys.length===1?'y':'ies'} (NSTDB)`:'')+` · hydrology halo ${Math.round(haloM)} m`+notes,
     detail:{values:dv,w,h:w},chm,hgrid,mapped,
     badge:'HRDEM · '+wide.source+(chm?' + DSM':''),location:`${fmtLat(lat)}  ${fmtLon(lon)}`,sub:'NRCAN HRDEM · ATLANTIC CANADA',origin:[lat,lon]});
@@ -243,11 +253,11 @@ function renderAois(){
     row.addEventListener('dblclick',()=>doLoad());});
 }
 let activeId=null;
-function selectAoi(a){activeId=a.id;Object.assign(pick,{lat:a.lat,lon:a.lon,size:a.size,source:a.source||'auto',dsm:a.dsm!==false,mapped:a.mapped!==false,veg:a.veg||'forest',mode:modeOf(a),wacky:!!a.wacky,name:a.name,layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},a.layers||{})});
+function selectAoi(a){activeId=a.id;Object.assign(pick,{lat:a.lat,lon:a.lon,size:a.size,cell:a.cell||'auto',source:a.source||'auto',dsm:a.dsm!==false,mapped:a.mapped!==false,veg:a.veg||'forest',mode:modeOf(a),wacky:!!a.wacky,name:a.name,layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},a.layers||{})});
   syncInputs();if(map)map.setView([a.lat,a.lon],Math.max(map.getZoom(),14));drawSquare();writeStore();renderAois();setStatus(`“${a.name}” — load it, or move the square to start again from here.`);}
 function newProject(){activeId=null;pick.name='';pick.wacky=false;pick.mode=pick.mode||'procedural';syncInputs();renderAois();$('mpName').focus();
   setStatus('New project: name it, choose its MODE (Procedural, Ecological or Blank), place the square on LiDAR coverage (the hillshade shows where), then load.');}
-function syncInputs(){$('mpSize').value=String(pick.size);$('mpSource').value=pick.source;$('mpDsm').checked=pick.dsm;$('mpMapped').checked=pick.mapped;pick.mode=pick.mode||modeOf(pick);$('mpVeg').value=vegOf('procedural',pick.veg);syncMode();$('mpName').value=pick.name||'';if($('mpWacky'))$('mpWacky').checked=!!pick.wacky;syncLayerInputs();}
+function syncInputs(){syncSize();$('mpSource').value=pick.source;$('mpDsm').checked=pick.dsm;$('mpMapped').checked=pick.mapped;pick.mode=pick.mode||modeOf(pick);$('mpVeg').value=vegOf('procedural',pick.veg);syncMode();$('mpName').value=pick.name||'';if($('mpWacky'))$('mpWacky').checked=!!pick.wacky;syncLayerInputs();}
 const LAYER_INPUTS={osm:'mpOsm',forest:'mpForestInv',wetlands:'mpWetlands',roads:'mpRoads',nsbuildings:'mpNsBuildings'};
 function syncLayerInputs(){pick.layers=Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},pick.layers||{});for(const [k,id] of Object.entries(LAYER_INPUTS))if($(id))$(id).checked=!!pick.layers[k];}
 function rememberAoi(){const list=readAois(),now=Date.now(),name=(pick.name||'').trim()||defaultName(pick.lat,pick.lon);
@@ -255,13 +265,17 @@ function rememberAoi(){const list=readAois(),now=Date.now(),name=(pick.name||'')
   // Moving a recent area's square makes it a new area (its old position stays in the list).
   if(a&&(Math.abs(a.lat-pick.lat)>1e-6||Math.abs(a.lon-pick.lon)>1e-6||a.size!==pick.size))a=null;
   if(!a){a={id:'aoi'+now.toString(36)+Math.random().toString(36).slice(2,6),created:now};list.unshift(a);}
-  Object.assign(a,{name,lat:pick.lat,lon:pick.lon,size:pick.size,source:pick.source,dsm:pick.dsm,mapped:pick.mapped,mode:pick.mode||'procedural',veg:vegOf(pick.mode||'procedural',pick.veg),wacky:!!pick.wacky,layers:{...pick.layers},opened:now});
+  Object.assign(a,{name,lat:pick.lat,lon:pick.lon,size:pick.size,cell:pick.cell||'auto',source:pick.source,dsm:pick.dsm,mapped:pick.mapped,mode:pick.mode||'procedural',veg:vegOf(pick.mode||'procedural',pick.veg),wacky:!!pick.wacky,layers:{...pick.layers},opened:now});
   activeId=a.id;pick.name=name;writeAois(list);renderAois();return a;}
 
 // ---------- the picker UI ----------
 let map=null,square=null,centreMarker=null,pick=null,busy=null,startMode=false;
 function readStore(){try{return JSON.parse(localStorage.getItem(STORE)||'null');}catch{return null;}}
-function writeStore(){try{localStorage.setItem(STORE,JSON.stringify({lat:pick.lat,lon:pick.lon,size:pick.size,source:pick.source,dsm:pick.dsm,mapped:pick.mapped,veg:pick.veg,mode:pick.mode,layers:pick.layers,zoom:map?.getZoom()}));}catch{}}
+function writeStore(){try{localStorage.setItem(STORE,JSON.stringify({lat:pick.lat,lon:pick.lon,size:pick.size,cell:pick.cell||'auto',refine:pick.refine!==false,source:pick.source,dsm:pick.dsm,mapped:pick.mapped,veg:pick.veg,mode:pick.mode,layers:pick.layers,zoom:map?.getZoom()}));}catch{}}
+function syncSize(){const custom=!SIZES.includes(pick.size);$('mpSize').value=custom?'custom':String(pick.size);$('mpSizeCustomRow').hidden=!custom;if(custom)$('mpSizeCustom').value=String(pick.size);
+  $('mpCell').value=pick.cell||'auto';if($('mpRefine')){$('mpRefine').checked=pick.refine!==false;$('mpRefineRow').hidden=!(cellFor(pick.size,pick.cell)<1);}const res=cellFor(pick.size,pick.cell),cells=Math.round(pick.size/res),want=Number(pick.cell);
+  for(const o of $('mpCell').options){const c=Number(o.value);o.disabled=c>0&&(pick.size/c>1000||(c<1&&pick.size>700));}
+  $('mpCellNote').textContent=`${res} m cells · ${cells.toLocaleString()} × ${cells.toLocaleString()} mesh`+(res<1?' · interpolated from HRDEM 1 m; refine with LiDAR returns after loading':'')+(want>0&&Math.abs(want-res)>1e-9?` · ${want} m is too fine for this size`:'');}
 function setStatus(msg,kind){const el=$('mpStatus');el.textContent=msg||'';el.dataset.kind=kind||'';}
 function drawSquare(){
   const bb=squareBounds(pick.lat,pick.lon,pick.size),ll=[[bb.south,bb.west],[bb.south,bb.east],[bb.north,bb.east],[bb.north,bb.west]];
@@ -287,7 +301,7 @@ async function openPicker(opts={}){
   startMode=!!opts.start;const mp=$('mapPicker');mp.hidden=false;mp.classList.toggle('start',startMode);
   $('mpEyebrow').textContent=startMode?'OZONE / START':'TERRAIN SOURCE / HRDEM';$('mpTitle').textContent=startMode?'Open a project, or start a new one':'Choose an area of Atlantic Canada';
   $('mpCancel').textContent=startMode?'Demonstration terrain':'Close';
-  if(!pick){const st=readStore()||{};pick={lat:st.lat??45.607,lon:st.lon??-63.548,size:st.size??500,source:st.source??'auto',dsm:st.dsm??true,mapped:st.mapped??true,veg:st.veg??'forest',mode:st.mode??'procedural',name:'',layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},st.layers||{})};}
+  if(!pick){const st=readStore()||{};pick={lat:st.lat??45.607,lon:st.lon??-63.548,size:st.size??500,cell:st.cell??'auto',refine:st.refine??true,source:st.source??'auto',dsm:st.dsm??true,mapped:st.mapped??true,veg:st.veg??'forest',mode:st.mode??'procedural',name:'',layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},st.layers||{})};}
   syncInputs();renderAois();
   if(map){setTimeout(()=>map.invalidateSize(),50);drawSquare();return;}
   setStatus('Loading map…');
@@ -320,6 +334,12 @@ async function doLoad(){
     window.TerrainExplorer.showToast(`${a.name} · HRDEM terrain loaded · ${pick.size} m square · ${VEG_LABEL[a.veg]||''}${odd?' · '+odd+' wacky objects':''}`);
     // GIS layers are read after the terrain is up, so the scene is usable while they arrive.
     if(Object.values(pick.layers||{}).some(Boolean)&&window.TerrainExplorer.loadLayers)window.TerrainExplorer.loadLayers({...pick.layers});
+    // A sub-metre cell: refine the surface from the LiDAR ground returns where the point-cloud index covers the square
+    // (lidarground.js). The vegetation keeps the source it was given; the returns are read only for the ground.
+    if(pick.refine&&cellFor(pick.size,pick.cell)<1&&window.LidarGroundUI&&typeof loadPointCloud==='function')(async()=>{
+      const sel=$('canopySelect'),was=sel&&sel.value;try{await loadPointCloud();}catch(e){console.warn('[ground] point cloud',e);}
+      if(typeof S!=='undefined'&&S.cloud){await LidarGroundUI.refine(cellFor(pick.size,pick.cell));if(sel&&was&&was!=='cloud'){sel.value=was;sel.dispatchEvent(new Event('change'));}}
+      else window.TerrainExplorer.showToast('No LiDAR returns are indexed for this square: the ground stays interpolated from HRDEM 1 m');})();
   }catch(e){
     const cancelled=busy?.signal.aborted&&!(busy.signal.reason instanceof Error);
     console.error(e);setStatus(cancelled?'Load cancelled.':'Could not load: '+e.message,cancelled?'':'error');
@@ -350,7 +370,10 @@ window.addEventListener('ozone-mode',e=>{if(!activeId)return;const list=readAois
 $('mpVeg').addEventListener('change',e=>{pick.veg=e.target.value;writeStore();if(e.target.value==='canopy'&&!pick.dsm){pick.dsm=true;$('mpDsm').checked=true;}});
 $('mpClose').addEventListener('click',()=>{if(busy)busy.abort();closePicker();});
 $('mpLoad').addEventListener('click',doLoad);
-$('mpSize').addEventListener('change',e=>{pick.size=Number(e.target.value);drawSquare();writeStore();});
+$('mpSize').addEventListener('change',e=>{if(e.target.value==='custom'){$('mpSizeCustomRow').hidden=false;pick.size=clampSize($('mpSizeCustom').value);}else pick.size=Number(e.target.value);syncSize();drawSquare();writeStore();});
+$('mpSizeCustom').addEventListener('change',e=>{pick.size=clampSize(e.target.value);e.target.value=String(pick.size);syncSize();drawSquare();writeStore();});
+$('mpCell').addEventListener('change',e=>{pick.cell=e.target.value;syncSize();writeStore();});
+$('mpRefine')?.addEventListener('change',e=>{pick.refine=e.target.checked;writeStore();});
 $('mpSource').addEventListener('change',e=>{pick.source=e.target.value;writeStore();});
 $('mpDsm').addEventListener('change',e=>{pick.dsm=e.target.checked;writeStore();});
 $('mpMapped').addEventListener('change',e=>{pick.mapped=e.target.checked;writeStore();});
@@ -364,7 +387,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mapPicker').hid
 
 // For the project store: open a remembered area again, or a place a project record names.
 async function openAoi(id){await openPicker();const a=readAois().find(x=>x.id===id);if(!a){setStatus('That area is no longer in the list.','warn');return;}selectAoi(a);return doLoad();}
-async function openAt(lat,lon,size,name){await openPicker();activeId=null;Object.assign(pick,{lat,lon,size:[250,500,1000,2000].includes(size)?size:pick.size,name:name||''});syncInputs();if(map)map.setView([lat,lon],Math.max(map.getZoom(),14));drawSquare();return doLoad();}
+async function openAt(lat,lon,size,name){await openPicker();activeId=null;Object.assign(pick,{lat,lon,size:Number(size)>=50&&Number(size)<=2000?Math.round(Number(size)):pick.size,name:name||''});syncInputs();if(map)map.setView([lat,lon],Math.max(map.getZoom(),14));drawSquare();return doLoad();}
 // Coarse ground round the square (surround.js): nx × nz heights for a geographic box, row 0 north, from the same sources as
 // the square, in the same order. NoData comes back as NaN (the caller decides what a gap is); { empty: true } where there is
 // no LiDAR coverage anywhere in the box.

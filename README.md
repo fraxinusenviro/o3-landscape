@@ -180,11 +180,23 @@ Each button drives the same control as the editor, so the two always agree.
 
 ### The plan view and windows of their own
 
-The **plan view** (`planview.js`) is a full-size map of the square, north up, over the viewport. Its layers are
-**Hillshade** (the terrain lit from the north-west over an elevation tint), **Contours** (automatic interval or 0.5–20 m, every
-fifth heavier and labelled), **Imagery** (Esri World Imagery tiles for the square, with an opacity; on the demonstration
-terrain it is the real place, which the made-up relief does not match), **Water**, **Biomes** (the paint, with an opacity), **Grass**
-(painted grass, in its type's colour by density) and **Models**. The header has the biome and brush size, the zoom (wheel, pinch, − +, or the percentage, which fits the square)
+The **plan view** (`planview.js`) is a full-size map of the square, north up, over the viewport. Its layers are listed in a
+**table of contents** at the right (LAYERS in the header shows or hides it), in groups that stack as they do on the map — what is
+higher in the list is drawn over what is lower. Drag a row by its grip (or Alt + ↑/↓) to reorder it within its group; the order,
+what is shown and each opacity are remembered (`ozone.planview`). Rows with a ▸ open a legend built from what is in the square
+(the biomes painted and their share of it, the species in the canopy, the stand types, the height or slope ramp). A layer with
+nothing to show here is dimmed and marked *none here*.
+
+| Group | Layers |
+|---|---|
+| Project | **Models** · **Data layers** (the project's GIS sources; SOURCES ▾ shows, hides, orders and adds them) |
+| Reference | **Contours** (automatic interval or 0.5–20 m, every fifth heavier and labelled) · **Buildings** (footprints, OSM and NSTDB) · **Roads** (at their carriageway width, paved grey and unpaved tan, named when zoomed in) |
+| Vegetation | **Canopy plan** — every tree and shrub as a crown seen from above, sized from its height, coloured by species, the tall over the short, conifers with their leader · **Rendered view** — the 3D scene drawn straight down by the renderer itself (every plant at its finest model, buildings, and the ground unless *ground* is off, which leaves the plants alone over the layers below); *RENDER* draws it again, and the row says when the vegetation has changed since · **Grass** · **Biomes** (the paint, with an opacity) |
+| GIS layers | **Wetlands** (hatched) · **Forest & land cover** (inventory stands by leading species, other land by class) · **Canopy height** (the LiDAR DSM − DTM) |
+| Water | **Water** (lakes, ponds, flooding and streams) |
+| Base | **Imagery** (Esri World Imagery, with an opacity; on the demonstration terrain it is the real place, which the made-up relief does not match) · **Terrain**, as shaded relief, elevation tint, grey hillshade or slope |
+
+The layout sheets can use the new layers too (`PlanView.parts()`). The header has the biome and brush size, the zoom (wheel, pinch, − +, or the percentage, which fits the square)
 and the window buttons. Its tools, in the column at the left: **Brush** (B), **Eraser** (E), **Line** (L), **Rectangle** (R),
 **Ellipse** (O), **Lasso** (A), **Polygon** (G: click the corners; double-click, Enter or the first corner closes it), **Fill**
 (F: the patch painted alike that you click), **Picker** (K: takes up the biome, density and age painted there) and **Pan** (H);
@@ -661,7 +673,16 @@ textures follow the layers* switch each half off; the panel lists the land class
 
 **Buildings** come from **OpenStreetMap** through OpenFreeMap's vector tiles (OpenMapTiles schema; `osm.js` decodes them):
 footprints with `render_height` — OSM's height, or its building levels × ~3.7 m, or a nominal height. Each stands on the lowest
-ground under its outline and rises to the mean ground plus its height, with storeys of windows, lit and shadowed with the scene.
+ground under its outline and rises to the mean ground plus its height, lit and shadowed with the scene.
+
+**Roofs and materials** (on by default; off gives the plain boxes). Each footprint gets a form from its size, shape (how nearly
+it fills its oriented rectangle) and height, with a seed from its outline so the same building is drawn the same way every time:
+*sheds* (a mono-pitch or low gable) for the smallest; *houses* (hip, gable or gambrel roofs, eaves that overhang, chimneys) up to
+about 420 m² and 12 m; *complex* outlines (L, T and the like) a hipped roof over an inset of the outline; *barns* (gambrel or a
+low gable, with a ventilator) for long, narrow footprints to 1600 m²; and *blocks* — anything larger or taller — a flat roof
+with a parapet and rooftop units. Walls are clapboard, shakes, brick, stucco or metal siding, with windows by storey, white
+trim on houses and a lit window here and there after dusk; roofs are asphalt shingle, standing-seam metal or (flat) membrane.
+A concrete foundation shows where the ground falls away. The panel lists how many of each form were made.
 *Extrude in 3D* off lays the footprints flat; *Height scale* multiplies every height.
 
 **Pins**: turn on *Drop pins*, click the terrain. A pin shows its **latitude/longitude** (decimal and DMS), **UTM** (zone, easting,
@@ -1036,6 +1057,12 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
 | Rock outcrop | Bedrock and boulders, lichen on the rock, heath in the cracks |
 | Wildflower meadow | Grass thick with flowers (forbs, and flecks of colour in the ground) |
 | Burnt forest | Standing charred snags over burnt ground; fireweed and grasses coming in |
+| Sand dune | Drifted sand raised into dunes — transverse ridges with a gentle windward and a steep lee side, hummocks and blowouts, about 1.6 m at most and fading out at the edge — under beach grass (marram), a few bayberry and rose |
+| Fen | Shallow water (~0.15 m) over peat, thick with sedges, rushes and grasses, and scattered tamarack (a few black spruce) |
+| Sedge meadow (beaver meadow) | An old pond bed: sedges and bluejoint, wet underfoot, alder and willow at the margins, no trees |
+| Coastal krummholz (tuckamore) | Wind-pruned white spruce and balsam fir about 3 m tall, dense and low over heath and rock |
+| Blueberry field (managed) | Lowbush blueberry, cut and burnt in rotation: low heath, grass and a few rocks, no trees |
+| Floodplain forest (intervale) | Silver maple (drawn as sugar maple), elm, ash and red maple over ostrich fern on the alluvium |
 
 - **Brush**: size 2–80 m (`[` `]`, or Shift + wheel); **shape** (round, square or diamond; the outline on the ground shows
   it); **hardness** (100% paints the whole shape; lower, the outer part thins out toward the edge, cell by cell, so the biome
@@ -1051,6 +1078,7 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
   palette of shrubs and ground plants. Paint lies over what the layers say: erasing gives the mapped stand back, reloading
   the layers keeps the paint, and Identify reads it. Under a canopy height model the paint decides what stands on painted
   ground, not the LiDAR. It works on the demonstration terrain too.
+- Biomes proposed and not built yet: a conifer plantation in rows, eelgrass beds, coastal cliff and talus.
 - Paint is kept per terrain in this browser (`localStorage`, `ozone.paint.<terrain>`). The biomes are plausible assemblages
   written as rules, not habitat models.
 
@@ -1156,14 +1184,24 @@ streamed in 32 m chunks; each species is a few shared, instanced prototypes gene
 
 ## Load real HRDEM from the map
 
-Choose **Load HRDEM from map** in the panel. A map of Atlantic Canada opens (Esri imagery, topographic or OSM, with the HRDEM hillshade overlaid to show where LiDAR coverage exists). Click the map to place the square, or drag it; you can also type `latitude, longitude`, jump to your location, or move the square to the map centre. Pick a size (250 m, **500 m** default, 1 km, 2 km) and press **Load terrain**.
+Choose **Load HRDEM from map** in the panel. A map of Atlantic Canada opens (Esri imagery, topographic or OSM, with the HRDEM hillshade overlaid to show where LiDAR coverage exists). Click the map to place the square, or drag it; you can also type `latitude, longitude`, jump to your location, or move the square to the map centre. Pick a size (100 m, 250 m, **500 m** default, 1 km, 2 km, or *Custom*: any square side from 50 to 2000 m) and press **Load terrain**.
+
+**Cell size.** The terrain mesh is always 257 × 257 nodes, so a smaller square gets finer cells: *Auto* uses 1 m cells up to
+700 m, 2 m up to 1.4 km and coarser beyond, so no grid passes 1000 nodes a side. *Cell* can ask for 0.5 m or 0.25 m on a small square (the grid is capped
+at 1000 nodes a side, so 0.25 m goes up to 250 m and 0.5 m up to 500 m). HRDEM itself is a 1 m product: finer cells are a smooth
+(Catmull-Rom) resampling of the 1 m grid, said so in the panel, unless **Refine with LiDAR** is ticked. Then the COPC point cloud
+for the square is fetched after the terrain and its ground returns (class 2) are gridded at the finer cell (`lidarground.js`):
+each return's difference from the resampled surface is spread to its four nearest nodes, the median offset removed, gaps filled
+from coarser levels, and the result lightly smoothed where the returns are sparse. The panel reports the returns used, the share
+of nodes they reached and the RMS change. Once a point cloud is loaded (Vegetation tab, under the LiDAR point cloud), **Refine the ground** does the same for the square
+already loaded, at a cell you choose, and *Restore* puts the HRDEM surface back.
 
 The bare-earth DTM is fetched directly from NRCan, in the same order the Fraxinus OZONE app uses:
 
 1. **HRDEM mosaic WCS 1.1.1** (`datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic`, coverage `dtm`) — server-rendered, fastest for a small box.
 2. **HRDEM STAC COGs** (`hrdem-mosaic-1m`, then `hrdem-mosaic-2m` where 1 m is absent) read by HTTP range request and resampled from EPSG:3979 in the browser — the fallback when the WCS is slow or empty.
 
-The *Source* selector forces either one. The square is sized in metres at its centre latitude and requested at 1 m cells (2 m for 2 km), then resampled to the 257 × 257 terrain mesh. Elevations are CGVD2013 metres. HRDEM NoData (some open water) is filled at the lowest elevation in the square and the panel states how much was filled; a square with almost no coverage is refused rather than drawn flat. Leaflet, proj4 and geotiff.js load on demand from jsDelivr, so the map loader needs a connection. The last square is remembered in `localStorage`. From the console: `HRDEMMapLoader.load(lat, lon, size, 'auto'|'wcs'|'stac', dsm, mappedWater)`.
+The *Source* selector forces either one. The square is sized in metres at its centre latitude and requested at 1 m cells (2 m beyond 700 m), then resampled to the terrain mesh. Elevations are CGVD2013 metres. HRDEM NoData (some open water) is filled at the lowest elevation in the square and the panel states how much was filled; a square with almost no coverage is refused rather than drawn flat. Leaflet, proj4 and geotiff.js load on demand from jsDelivr, so the map loader needs a connection. The last square is remembered in `localStorage`. From the console: `HRDEMMapLoader.load(lat, lon, size, 'auto'|'wcs'|'stac', dsm, mappedWater)`.
 
 ### Real canopy from the DSM
 
@@ -1310,6 +1348,26 @@ at its default (750 m; it was 360 m) the first ring is clear and the far ones fa
 - **Ambient occlusion**: ground below its ~5 m trend (hollows, ruts, channels) is darkened and ground above it lightened, always on, strongest in the bare-earth view.
 - **Vertical exaggeration** (1–6×): stretches elevations for display. Contours, the elevation readout and hydrology keep true elevations; vegetation keeps its true height.
 
+### Frame rate and quality (`perf.js`)
+
+*Atmosphere ▸ Performance* sets how hard the renderer works. The frame rate is limited by the GPU's fill (pixels × the cost of
+each), not the CPU, so the levers are the number of pixels and what each one costs:
+
+| Preset | Resolution | Holds | Detail | Anti-aliasing | Other |
+|---|---|---|---|---|---|
+| Battery saver | 65 % of the window, at most 1.5× pixel ratio | 30 fps cap | 0.6× | 2× MSAA | no ambient occlusion, one shadow cascade, 30 fps when still |
+| **Balanced** (default; Battery saver on touch devices) | 100 %, adaptive | about 50 fps | 0.85× | 4× | 30 fps when still |
+| Quality | 100 %, fixed | as fast as it goes | 1× | 4× | — |
+| Ultra | 100 %, up to 3× pixel ratio | as fast as it goes | 1.35× | 8× | — |
+
+**Adaptive resolution** lowers the render scale quickly when frames run long and raises it again slowly, holding back for 20 s
+after a step up that did not hold; the image is upscaled, so it softens rather than stutters. The **frame cap** (30/60) and
+**idle 30 fps** (when nothing has moved for 2.5 s) save power and heat on laptops and phones without changing the picture.
+*Detail distance* scales the distances at which plants and terrain chunks change model. Every setting can be changed by hand
+after a preset; the read-out shows the frame rate, the frame time on the CPU and the render scale. Higher frame rates are
+possible on most discrete GPUs at Quality; on integrated graphics, Balanced trades a little sharpness for a steady rate.
+Settings are kept in this browser (`ozone.perf`).
+
 ### High dynamic range, tone curve, bloom and ambient occlusion (`post.js`)
 
 The scene is drawn into an off-screen half-float target (multisampled) instead of straight to the screen, and a short chain of
@@ -1433,8 +1491,10 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
 - `canopy.js` — canopy height model sampling
 - `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it
+- `lidarground.js` — refines the terrain from the point cloud's ground returns at sub-metre cells (pure; `test/lidarground.test.js`), and the panel that runs it
+- `perf.js` — the performance presets, render scale, adaptive resolution, frame cap and idle rate
 - `gis.js` — the GIS layer catalogue (NS GeoNOVA), the forest-inventory reading (species codes, land classes), rasterising to the land model, UTM (pure; `test/gis.test.js`)
-- `osm.js` — OpenStreetMap buildings: a vector-tile decoder, footprints, triangulation and the extrusion mesh (pure; `test/gis.test.js`)
+- `osm.js` — OpenStreetMap buildings: a vector-tile decoder, footprints, triangulation, and the building generator (roof forms, eaves, chimneys, materials; pure; `test/gis.test.js`, `test/buildings.test.js`)
 - `layers.js` — GIS layers, buildings and pins in the explorer (the Map tab), the Stands view and Identify
 - `toolbar.js` — the tool and view-mode logic and the x-ray legend (its own button row is no longer drawn: the ribbon presses its buttons)
 - `studio.js`, `studio.css` — the Studio workspace: header, ribbon, Contents, the docked editor and asset browser, the status bar, and the drawer and sheets of the smaller arrangements. It moves the existing controls into place; it does not copy them
@@ -1451,7 +1511,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 
 ## Present limits
 
-This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roofs are flat; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto or VR; the ground beyond the loaded square is streamed as coarse relief to look at, not as terrain to work on (no vegetation, hydrology or layers there, and the square itself is still loaded whole); dense ground vegetation is only the painted grass (visual, by
+This is a working prototype, not a photorealistic landscape reconstruction. Trees are procedural GPU instances (eleven species, each in several growth forms, with near/mid/far detail levels) from the vegetation engine; species are inferred (from crown shape and wetness with a DSM, otherwise a simple elevation rule) unless the NS forest inventory is loaded, which gives each stand's composition, crown closure and height — a photo-interpreted stand average, so individual trees within a stand are still drawn from it, not mapped. GIS layers are Nova Scotia only for now. The FEC soil-type layer was left out because its codes could not be checked against a source here; roof forms are chosen from the footprint, not mapped; tile-cut OSM buildings are drawn in pieces. We have not yet included orthophoto or VR; the ground beyond the loaded square is streamed as coarse relief to look at, not as terrain to work on (no vegetation, hydrology or layers there, and the square itself is still loaded whole); dense ground vegetation is only the painted grass (visual, by
 hand), not grown from the site. Only elevation from imported DTM is geographically constrained. Very large or high-resolution areas require chunked terrain loading beyond this proof of concept. Channels: the hydraulic-geometry constants are regional-curve approximations, not fitted to Nova Scotia gauges; reconstructed geometry is not marked as such on the map (each station records it, so it could be); channels do not braid, and junctions are cut independently and simply overlap.
 
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.

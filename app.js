@@ -47,7 +47,7 @@ let DEMO_FLOOR=null;
 function demoFloor(x){if(!DEMO_FLOOR){let s=0,n=0;for(let t=-260;t<=260;t+=4){s+=syntheticBase(t,riverZ(t));n++;}DEMO_FLOOR=s/n;}return DEMO_FLOOR+3-.022*x+1.2*Math.sin(x*.021+.4);}
 function syntheticHeight(x,z){const b=syntheticBase(x,z),w=Math.exp(-Math.pow((z-riverZ(x))/30,2));
   return b+(demoFloor(x)+(b-syntheticBase(x,riverZ(x)))*.35-b)*w*.92;}
-function buildDemo(){S.source='demo';S.cloud=null;CLOUD.count=0;COVER.on=false;if(S.canopy==='cloud')S.canopy='chm';if($('cloudStats'))$('cloudStats').textContent='';S.detail=null;S.surf=null;S.chm=null;S.hgrid=null;S.mapped=null;S.hydro=null;if($('canopySelect'))updateCanopyPanel();updateHydroPanel();S.width=520;S.depth=520;S.origin=[45.607,-63.548];S.georef=false;
+function buildDemo(){S.source='demo';S.cloud=null;if(window.LidarGroundUI)LidarGroundUI.newTerrain();CLOUD.count=0;COVER.on=false;if(S.canopy==='cloud')S.canopy='chm';if($('cloudStats'))$('cloudStats').textContent='';S.detail=null;S.surf=null;S.chm=null;S.hgrid=null;S.mapped=null;S.hydro=null;if($('canopySelect'))updateCanopyPanel();updateHydroPanel();S.width=520;S.depth=520;S.origin=[45.607,-63.548];S.georef=false;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){let x=(i/(N-1)-.5)*S.width,z=(j/(N-1)-.5)*S.depth;S.heights[j*N+i]=syntheticHeight(x,z);}
   // The drawn surface at 1 m, as an HRDEM square is, so the demonstration stream's channel has a bed to cut into.
   {const w=Math.round(S.width)+1,dv=new Float32Array(w*w);for(let j=0;j<w;j++)for(let i=0;i<w;i++)dv[j*w+i]=syntheticHeight((i/(w-1)-.5)*S.width,(j/(w-1)-.5)*S.depth);S.detail={values:dv,w,h:w};S.surf=S.detail;}
@@ -1081,7 +1081,8 @@ function updateLOD(force){const c=S.camera,v=getCameraView(),fw=[-v[2],-v[6],-v[
   // moves at most every second and a half: a shadow cast by a slightly coarser model is not seen, a redraw of the whole square is.
   if(force)SHADOW.dirty=true;else if(moved)SHADOW.soft=true;lodAnchor=[c.x,c.y,c.z];lodLook=fw;
   const aspect=canvas.width/Math.max(1,canvas.height),half=Math.atan(Math.tan(rad(35))*Math.hypot(1,aspect))+rad(18);
-  for(const g of forestGroups){const lim=g.sp.lod,L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
+  const LB=window.PERF?PERF.lodBias:1; // perf.js: vegetation detail distance
+  for(const g of forestGroups){const lim=LB===1?g.sp.lod:g.sp.lod.map(v=>v*LB),L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
     for(let i=0;i<L;i++){if(!g.buckets[i]||g.buckets[i].length<d.length)g.buckets[i]=new Float32Array(d.length);if(!g.hidden)g.hidden=[];if(!g.hidden[i]||g.hidden[i].length<d.length)g.hidden[i]=new Float32Array(d.length);}
     for(let i=0;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
       // A tree's level of detail follows its size on screen, not distance alone: a 3 m sapling is switched as if it were a little over twice as far off (it was six times, which showed small trees at their coarsest level from 25 m).
@@ -1136,7 +1137,7 @@ async function loadPointCloud(){if(S.source==='demo'){showToast('Load real HRDEM
     $('cloudStats').textContent=`${(P.count/1e6).toFixed(2)} M of about ${(P.available/1e6).toFixed(1)} M returns (${P.density.toFixed(1)} per m²) · ${P.project}${P.year?' '+P.year:''}, ${P.jurisdiction}${P.coverPct<95?' (covers '+P.coverPct+'% of the square)':''} · ${cl}`+(Math.abs(P.dz)>=.05?` · heights adjusted ${P.dz>0?'down':'up'} ${Math.abs(P.dz).toFixed(2)} m to match the terrain`:'');
     // Other surveys over the same ground can be chosen and reloaded.
     const sel=$('cloudProject');sel.innerHTML=[{id:P.projectId,label:P.project,year:P.year,coverPct:P.coverPct},...P.alternatives].map(a=>`<option value="${a.id}"></option>`).join('');[{id:P.projectId,label:P.project,year:P.year,coverPct:P.coverPct},...P.alternatives].forEach((a,i)=>{sel.options[i].textContent=`${a.label}${a.year?' '+a.year:''} · ${a.coverPct}%`;});sel.value=P.projectId;$('cloudProjectRow').style.display=P.alternatives.length?'':'none';
-    showToast('LiDAR point cloud loaded · '+(P.count/1e6).toFixed(2)+' M returns');$('engineStatus').textContent='LIDAR LOADED';
+    showToast('LiDAR point cloud loaded · '+(P.count/1e6).toFixed(2)+' M returns');if(window.LidarGroundUI)LidarGroundUI.sync();$('engineStatus').textContent='LIDAR LOADED';
   }catch(e){console.error(e);showToast('Point cloud: '+e.message);$('cloudStats').textContent=e.message;$('engineStatus').textContent='ENGINE ONLINE';}
   finally{btn.disabled=false;btn.textContent=label;}}
 // Canopy height at a point in metres (bilinear on the CHM grid); 0 without a CHM.
@@ -1382,7 +1383,7 @@ forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=new Float32Array(lists[i]);g.
 S.trees=treeCount;S.cover={species:speciesCount,trees:treeCount,snags:snagCount,deadwood:logCount,tallShrubs:shrubCount,low:lowCount,ground:forestGroups.reduce((s,g)=>s+(g.pv||['spruce','maple','shrub','tallshrub','alder','heath','snag','log','stump'].includes(g.name)||g.name==='rock'||g.sp.stone||VEG_TREES.includes(g.name)?0:g.n),0)};$('speciesStats').textContent=Object.entries(speciesCount).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SPECIES[k].name} ${Math.round(n/Math.max(1,treeCount-snagCount)*100)}%`).join(' · ');
 {const ec=Object.entries(ecoCount),et=ec.reduce((t,[,n])=>t+n,0);S.cover.communities=ECO?Object.fromEntries(ec):null;if(ECO&&et)$('speciesStats').textContent='Communities: '+ec.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${VegEcology.COMMUNITIES[k]?.name||k} ${Math.round(n/et*100)}%`).join(' · ')+' — Trees: '+$('speciesStats').textContent;}
 $('treeCount').textContent=treeCount.toLocaleString();S.forestRev=(S.forestRev||0)+1;if(window.VegApp)VegApp.afterForest();}
-function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);if(!SHADOW.pass)updateLOD(false);
+function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);if(!SHADOW.pass&&!SHOT)updateLOD(false);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D_ARRAY,barkTexture);gl.uniform1i(gl.getUniformLocation(treeProgram,'uBark'),1);
   gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,reliefTexture);gl.uniform1i(gl.getUniformLocation(treeProgram,'uRelief'),10);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlasTexture);gl.uniform1i(gl.getUniformLocation(treeProgram,'uAtlas'),0);
@@ -1432,7 +1433,7 @@ function resurface(){smoothSurface();if(typeof earthResurface==='function')earth
 function refreshThreshold(){applyWeiThreshold();buildHydroMeshes();buildForest();buildMiniBackground();}
 function updateCameraToGround(){S.camera.x=clamp(S.camera.x,-S.width*.47,S.width*.47);S.camera.z=clamp(S.camera.z,-S.depth*.47,S.depth*.47);if(S.mode==='walk')S.camera.y=heightAt(S.camera.x,S.camera.z)+2.1;if(S.mode==='drive'&&typeof driveReseat==='function')driveReseat();}
 function drawMesh(mesh,kind,mode=gl.TRIANGLES){if(!mesh)return;gl.uniform1i(gl.getUniformLocation(terrainProgram,'uKind'),kind);gl.bindVertexArray(mesh.vao);gl.drawElements(mode,mesh.count,gl.UNSIGNED_INT,0);}
-function resize(){let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);let width=Math.max(1,Math.floor(w*dpr)),height=Math.max(1,Math.floor(h*dpr));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,canvas.width,canvas.height);}
+function resize(){let w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.PERF?PERF.pixelRatio():Math.min(window.devicePixelRatio||1,2); /* perf.js: the render resolution, fixed or adaptive */let width=Math.max(1,Math.floor(w*dpr)),height=Math.max(1,Math.floor(h*dpr));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,canvas.width,canvas.height);}
 function forwardVector(){return [Math.sin(S.camera.yaw)*Math.cos(S.camera.pitch),Math.sin(S.camera.pitch),-Math.cos(S.camera.yaw)*Math.cos(S.camera.pitch)];}
 function getCameraView(){let c=S.camera;if(S.mode==='drive'&&typeof driveView==='function'&&!S.tour.playing)return driveView();if(S.mode==='orbit'){
   let x=S.orbit.x+Math.sin(c.yaw)*Math.cos(c.pitch)*S.orbit.dist,z=S.orbit.z+Math.cos(c.yaw)*Math.cos(c.pitch)*S.orbit.dist;
@@ -1446,9 +1447,11 @@ const f=forwardVector();
     const head=[c.x,c.y-.55,c.z],d=4.6,ex=clamp(head[0]-f[0]*d,-S.width/2,S.width/2),ez=clamp(head[2]-f[2]*d,-S.depth/2,S.depth/2),ey=Math.max(heightAt(ex,ez)+.5,head[1]-f[1]*d+.7);
     return lookAt([ex,ey,ez],head);}
   return lookAt([c.x,c.y,c.z],[c.x+f[0],c.y+f[1],c.z+f[2]]);}
-function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(time);const hdr=typeof POST!=='undefined'&&POST.begin();gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
-  const view=getCameraView(),fovY=rad(70),aspect=canvas.width/canvas.height;
-  if(!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
+// shot: { fbo, w, h, view, proj, ground } — draw the scene into that target with that camera instead (captureTopDown).
+function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())renderShadowMap(time);const hdr=!shot&&typeof POST!=='undefined'&&POST.begin();
+  if(shot){gl.bindFramebuffer(gl.FRAMEBUFFER,shot.fbo);gl.viewport(0,0,shot.w,shot.h);gl.clearColor(0,0,0,0);}else gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
+  const view=shot?shot.view:getCameraView(),fovY=rad(70),aspect=shot?shot.w/shot.h:canvas.width/canvas.height,ground=!shot||shot.ground;
+  if(!shot&&!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
   gl.useProgram(skyProgram);uniform1(skyProgram,'uHour',S.hour);uniform1(skyProgram,'uPitch',S.camera.pitch);uniform1(skyProgram,'uYaw',S.camera.yaw);uniform1(skyProgram,'uTime',time);uniform3(skyProgram,'uFogColor',getFogColor());
   uniform1(skyProgram,'uUseCube',SKY.active?1:0);uniform1(skyProgram,'uHdr',hdr&&POST.bright()?1:0);
   if(SKY.active){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_CUBE_MAP,SKY.cube);gl.uniform1i(gl.getUniformLocation(skyProgram,'uCube'),3);gl.activeTexture(gl.TEXTURE0);
@@ -1456,7 +1459,7 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
   gl.drawArrays(gl.TRIANGLES,0,3);}
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
-  let proj=projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4,typeof surroundReach==='function'?surroundReach()*2.2:0)); // far enough for the rings round the square (surround.js)
+  let proj=shot?shot.proj:projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4,typeof surroundReach==='function'?surroundReach()*2.2:0)); // far enough for the rings round the square (surround.js)
   commonUniforms(terrainProgram,proj,view,time);
   gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),S.source==='demo'?-1:S.hyd.style==='classified'?1:0);
   uniform1(terrainProgram,'uWeiThr',S.hyd.thr);const C=S.contours,fc=getFogColor();
@@ -1468,23 +1471,24 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
   if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);
-  drawTerrain(mul4(proj,view));
-  if(S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
+  if(ground)drawTerrain(mul4(proj,view),shot?0:undefined);
+  if(ground&&S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
     if(S.hyd.boundary&&S.hyd.wet){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);uniform1(terrainProgram,'uAlpha',.55);drawMesh(boundaryMesh,3);uniform1(terrainProgram,'uAlpha',.28);drawMesh(boundaryLine,3,gl.LINES);uniform1(terrainProgram,'uAlpha',1);gl.depthMask(true);gl.disable(gl.BLEND);}
     gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.CULL_FACE);}
-  if(S.source==='demo'&&!S.hillshade){
+  if(ground&&S.source==='demo'&&!S.hillshade){
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
     drawMesh(trailMesh,2);if(S.showWater)drawMesh(waterMesh,1);gl.disable(gl.POLYGON_OFFSET_FILL);}
-  if(typeof earthDraw==='function')earthDraw(proj,view,time);
-  if(typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
-  if(!S.bare&&!S.hillshade)drawChannels(proj,view,time);
+  if(ground&&typeof earthDraw==='function')earthDraw(proj,view,time);
+  if(!shot&&typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
+  if(ground&&!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
-  if(!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
+  if(!shot&&!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
   if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);
-  if(typeof drawWater==='function'&&!S.hillshade)drawWater(proj,view,time);
+  if(ground&&typeof drawWater==='function'&&!S.hillshade)drawWater(proj,view,time);
+  if(shot){gl.bindVertexArray(null);return;} // a capture: none of what follows the viewer
   drawAvatar(proj,view,S.dt||.016);
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
@@ -1497,6 +1501,29 @@ function draw(time){resize();updateLOD(false);if(shadowsOn())renderShadowMap(tim
   if(typeof updateToolbarOverlays==='function')updateToolbarOverlays(proj,view);
   gl.bindVertexArray(null);
 }
+/* THE SQUARE FROM STRAIGHT ABOVE, as the 3D view draws it (the plan view's Rendered layer, planview.js): an orthographic
+ * camera looking down, north up, every plant at its finest model, no haze or sky. opts: { px (the longer side, ≤ 4096),
+ * ground (false: the plants, buildings and models alone, on transparency) }. Returns a 2D canvas, or null. */
+let SHOT=null;
+function captureTopDown(opts={}){const W=S.width,D=S.depth,cap=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),px=Math.max(256,Math.min(opts.px||2048,cap)),ar=W/D,w=ar>=1?px:Math.round(px*ar),h=ar>=1?Math.round(px/ar):px;
+  const top=S.min+(S.max-S.min)*S.ve+260,far=top-S.min+500,fbo=gl.createFramebuffer(),tex=gl.createTexture(),rb=gl.createRenderbuffer();
+  gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.bindTexture(gl.TEXTURE_2D,null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
+  const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,cam={...S.camera},haze=S.haze,ground=opts.ground!==false;let out=null;
+  try{if(!ok)throw new Error('the target could not be made at '+w+' × '+h);
+    // every plant at its finest model (the LOD buckets are filled again from where the viewer is, below)
+    for(const g of forestGroups)g.lods.forEach((m,i)=>{if(i===0&&g.n){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.data.subarray(0,g.n*8),gl.DYNAMIC_DRAW);m.vis=m.count=g.n;}else m.vis=m.count=0;});
+    S.camera.x=0;S.camera.z=0;S.camera.y=top;S.haze=false;
+    SHOT={fbo,w,h,ground,view:new Float32Array([1,0,0,0,0,0,1,0,0,-1,0,0,0,0,-top,1]),proj:ortho(-W/2,W/2,-D/2,D/2,1,far)};draw(performance.now()*.001,SHOT);
+    const raw=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,raw);
+    // foliage drawn for alpha-to-coverage leaves a partial alpha: on the ground it is opaque; alone, a leaf is there or not
+    for(let k=3;k<raw.length;k+=4)raw[k]=ground?255:raw[k]>24?255:0;
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g2=c.getContext('2d'),im=g2.createImageData(w,h);
+    for(let j=0;j<h;j++)im.data.set(raw.subarray((h-1-j)*w*4,(h-j)*w*4),j*w*4);g2.putImageData(im,0,0);out=c;
+  }catch(e){console.warn('[plan] the view from above could not be drawn:',e);}
+  finally{SHOT=null;Object.assign(S.camera,cam);S.haze=haze;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fbo);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.viewport(0,0,canvas.width,canvas.height);lodAnchor=null;updateLOD(true);}
+  return out;}
 // Tobler's hiking function: walking pace against slope, as a share of the pace on the level (fastest on a gentle downgrade).
 function toblerFactor(x,z,dx,dz){const l=Math.hypot(dx,dz)||1,g=(rawHeightAt(x+dx/l*2,z+dz/l*2)-rawHeightAt(x,z))/2;return Math.exp(-3.5*Math.abs(g+.05))/Math.exp(-3.5*.05);}
 function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);navFrame(dt);
@@ -1671,8 +1698,9 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
     const palm=add(wr,mul(dirF,.05)),tip=add(wr,mul(dirF,.11)),inward=mul(Rs,-sd);
     ell(add(wr,mul(dirF,.005)),palm,.036,.017,skin,.6,Rs);ell(palm,add(tip,mul(inward,.012)),.034,.016,skin,.5,Rs);ell(add(wr,add(mul(dirF,.02),mul(inward,.022))),add(wr,add(mul(dirF,.065),add(mul(inward,.03),mul(Fs,.012)))),.011,.011,skin,.6,Rs);}
   gl.enable(gl.CULL_FACE);}
-function loop(t){if(!S.lastTime)S.lastTime=t;let dt=clamp((t-S.lastTime)/1000,0,.12);S.lastTime=t;S.frame++;
-  S.dt=dt;update(dt);draw(t*.001);
+function loop(t){if(window.PERF&&PERF.skip(t)){requestAnimationFrame(loop);return;} // perf.js: a frame cap, or power saving while nothing moves
+  if(!S.lastTime)S.lastTime=t;let dt=clamp((t-S.lastTime)/1000,0,.12);S.lastTime=t;S.frame++;
+  S.dt=dt;const c0=performance.now();update(dt);draw(t*.001);if(window.PERF)PERF.frame(t,performance.now()-c0);
   if(S.frame%15===0){let fps=dt>0?1/dt:60;S.fps=lerp(S.fps,fps,.22);updateInstruments();}
   if(t-S.lastMini>200){drawMinimap();S.lastMini=t;}
   requestAnimationFrame(loop);
@@ -2163,7 +2191,7 @@ function applyDEM(heights,metersX,metersZ,info){
  if(!(heights instanceof Float32Array)||heights.length!==N*N)heights=resampleGrid(heights,N,N,NaN);
  if(!heights.every(Number.isFinite))throw new Error('DEM contained invalid elevations');
  S.heights=heights;S.width=metersX;S.depth=metersZ;S.source=info.source||'imported';S.demInput={heights,metersX,metersZ,info};/* a game level (games/levelkit.js) carries these */S.seed+=17;if(info.origin)S.origin=info.origin;S.georef=!!info.origin;
- S.cloud=null;CLOUD.count=0;if(S.canopy==='cloud')S.canopy='chm';$('cloudStats').textContent='';$('cloudProject').innerHTML='';$('cloudProjectRow').style.display='none';S.detail=info.detail||null;smoothSurface();S.chm=info.chm||null;S.hgrid=info.hgrid||null;S.mapped=info.mapped||null;updateCanopyPanel();
+ S.cloud=null;CLOUD.count=0;if(S.canopy==='cloud')S.canopy='chm';$('cloudStats').textContent='';$('cloudProject').innerHTML='';$('cloudProjectRow').style.display='none';S.detail=info.detail||null;if(window.LidarGroundUI)LidarGroundUI.newTerrain();smoothSurface();S.chm=info.chm||null;S.hgrid=info.hgrid||null;S.mapped=info.mapped||null;updateCanopyPanel();
  computeStats();S.showWater=false;$('waterToggle').checked=false;$('waterToggle').disabled=true;$('waterToggle').parentElement.style.opacity='.42';
  $('sourceName').textContent=info.name;$('sourceDetails').textContent=info.details.replace('{min}',S.min.toFixed(1)).replace('{max}',S.max.toFixed(1));
  $('dataBadge').innerHTML='<span class="tiny-dot"></span><span></span>';$('dataBadge').lastChild.textContent=info.badge;$('dataBadge').style.borderColor='#80b3d499';

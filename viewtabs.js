@@ -84,7 +84,7 @@
 
   /* ---------------------------------------------------------------- frames only while the 3D view can be seen */
   const hidden3d = () => !popped() && (VT.mode === 'plan' || VT.mode === 'doc');
-  if (typeof draw === 'function') { const f = draw; draw = function (time, force) { if (!force && hidden3d()) return; return f.call(this, time); }; }
+  if (typeof draw === 'function') { const f = draw; draw = function (time, force) { if (!force && hidden3d()) return; return f.call(this, time, force && typeof force === 'object' ? force : undefined); }; /* an object is a capture (captureTopDown, app.js): it goes through */ }
   document.getElementById('captureButton')?.addEventListener('click', (e) => { if (hidden3d()) { e.stopImmediatePropagation(); show('scene'); showToast('The 3D view is shown again: capture it now'); } }, true);
 
   window.ViewTabs = { state: VT, show, openDoc, closeDoc, retitle, render, docHost, has: (id) => VT.docs.some((d) => d.id === id) };

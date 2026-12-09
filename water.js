@@ -22,7 +22,7 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
   // The paint grid's water cells → basins in the surface: S.ponded, which surfaceGrid() returns over everything else.
   window.rebuildPonds = function () {
     S.ponded = null; WATER.ponds = [];
-    if (typeof PAINT === 'undefined' || !PAINT.grid || !PAINT.cells || !PAINT.stands.some((st) => st.water)) return;
+    if (typeof PAINT === 'undefined' || !PAINT.grid || !PAINT.cells || !PAINT.stands.some((st) => st.water || st.dune)) return;
     const P = PAINT.n, g = PAINT.grid, depth = new Float32Array(P * P);
     for (let k = 0; k < P * P; k++) { const v = g[k]; if (v) depth[k] = PAINT.stands[v - 1].water || 0; }
     const base = S.carved || S.design || S.surf || { values: S.heights, w: N, h: N }, pw = S.width / P, pd = S.depth / P;
@@ -51,9 +51,29 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
       // Never cut more than the pond's depth and two metres: high ground in the brush stays as a bank rather than a quarry wall.
       const cut = Math.max(target, base.values[v] - (d + 2)); if (out[v] > cut) out[v] = cut; touched[v] = 1;
     }
+    // DUNES (paint.js's Sand dune): drifted sand heaped up instead of dug out. Transverse ridges across an onshore wind, each
+    // with a long windward slope and a short steep lee face, broken by wandering hummocks and blowouts, rising from nothing at
+    // the dune's edge over about 10 m. Never lower than the ground; water painted beside it is dug as before.
+    const rise = new Float32Array(P * P), duneV = new Uint8Array(w * h); let anyDune = false;
+    for (let k = 0; k < P * P; k++) { const v = g[k]; if (v && PAINT.stands[v - 1].dune) { rise[k] = PAINT.stands[v - 1].dune; anyDune = true; } }
+    if (anyDune) {
+      const dd = new Float32Array(P * P).fill(1e9);
+      for (let k = 0; k < P * P; k++) if (rise[k]) { const i = k % P, j = (k / P) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= P || b >= P || !rise[b * P + a]) dd[k] = 0; } }
+      for (let pass = 0; pass < 2; pass++) for (let q = 0; q < P * P; q++) { const k = pass ? P * P - 1 - q : q; if (!rise[k] || !dd[k]) continue; const i = k % P, j = (k / P) | 0, s = pass ? 1 : -1;
+        for (const [di, dj, c] of [[s, 0, 1], [0, s, 1], [s, s, 1.414], [-s, s, 1.414]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= P || b >= P) continue; const m = b * P + a; if (rise[m] && dd[m] + c < dd[k]) dd[k] = dd[m] + c; } }
+      const noise = typeof fbm === 'function' ? fbm : () => 0;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const x = (i / (w - 1) - 0.5) * S.width, z = (j / (h - 1) - 0.5) * S.depth, pi = clamp(Math.floor((x + S.width / 2) / pw), 0, P - 1), pj = clamp(Math.floor((z + S.depth / 2) / pd), 0, P - 1), k = pj * P + pi;
+        if (!rise[k]) continue; const edge = smooth(clamp((dd[k] + 0.5) * cell / 10, 0, 1));
+        const u = x * 0.8 + z * 0.6 + noise(x * 0.03, z * 0.03) * 16, ph = ((u / 24) % 1 + 1) % 1, ridge = smooth(ph < 0.78 ? ph / 0.78 : (1 - ph) / 0.22);
+        const hum = clamp(noise(x * 0.06 + 7.1, z * 0.06 - 3.7) * 0.9 + 0.5, 0, 1), blow = smooth(clamp((noise(x * 0.025 - 11, z * 0.025 + 5) - 0.25) / 0.3, 0, 1));
+        const v = j * w + i, lift = rise[k] * edge * (0.55 * ridge + 0.45 * hum) * (1 - 0.75 * blow);
+        out[v] = Math.max(out[v], base.values[v] + lift); duneV[v] = 1;
+      }
+    }
     // One soft pass over the dug ground and a ring round it, so the banks slope rather than step.
     const src = out.slice();
-    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const v = j * w + i; let near = touched[v]; if (!near) for (let b = -3; b <= 3 && !near; b++) for (let a = -3; a <= 3; a++) { const jj = j + b, ii = i + a; if (jj >= 0 && ii >= 0 && jj < h && ii < w && touched[jj * w + ii]) { near = 1; break; } } if (!near) continue;
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const v = j * w + i; let near = touched[v]; if (!near) for (let b = -3; b <= 3 && !near; b++) for (let a = -3; a <= 3; a++) { const jj = j + b, ii = i + a; if (jj >= 0 && ii >= 0 && jj < h && ii < w && touched[jj * w + ii]) { near = 1; break; } } if (!near || duneV[v]) continue;
       let sum = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) sum += src[(j + b) * w + i + a]; out[v] = Math.min(base.values[v], sum / 9); }
     S.ponded = { values: out, w, h, comps: comp, levels, P };
   };

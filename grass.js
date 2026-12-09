@@ -164,7 +164,8 @@
     sprucefir: ['hair', 0.15], mixedwood: ['hair', 0.22], hardwood: ['hair', 0.22], hemlock: ['hair', 0.08], pine: ['hair', 0.35], redpine: ['hair', 0.3], jackpine: ['hair', 0.4], birch: ['meadow', 0.35],
     swamp: ['sedge', 0.45], bog: ['sedge', 0.5], marsh: ['sedge', 0.85], thicket: ['sedge', 0.5], regen: ['meadow', 0.5], meadow: ['meadow', 0.9], pasture: ['lawn', 0.95], barren: ['hair', 0.5], bare: ['hair', 0.08],
     openwater: null, shallows: ['sedge', 0.6], saltmarsh: ['sedge', 0.9], mudflat: null, sandbeach: ['dune', 0.3], gravelbeach: ['dune', 0.12], cobblebeach: null, lichen: ['hair', 0.2], outcrop: ['hair', 0.12],
-    wildflower: ['meadow', 0.75], burnt: ['hair', 0.3] };
+    wildflower: ['meadow', 0.75], burnt: ['hair', 0.3],
+    dune: ['dune', 0.75], fen: ['sedge', 0.9], sedgemeadow: ['sedge', 0.95], krummholz: ['hair', 0.15], blueberry: ['hair', 0.25], floodplain: ['meadow', 0.3] };
   const CLASS_GRASS = { forest: ['hair', 0.18], harvest: ['meadow', 0.4], brush: ['meadow', 0.45], dead: ['hair', 0.35], treated: ['hair', 0.3], meadow: ['sedge', 0.7], barren: ['hair', 0.45], bog: ['sedge', 0.5],
     oldfield: ['meadow', 0.8], agri: ['meadow', 0.85], water: null, coastal: ['dune', 0.25], urban: ['lawn', 0.35], utility: ['meadow', 0.7] };
   /** The grass a stand of the land model carries: { type (index into TYPES), density 0..1 }, or null. `wet` (mapped wet ground) turns it to sedge. */

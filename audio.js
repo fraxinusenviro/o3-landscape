@@ -54,7 +54,7 @@
     mud: { kind: 'squelch', band: 520, q: 1.2, dur: 0.2, grains: 1, thud: 0.6, gain: 0.34 },
     water: { kind: 'splash', band: 1300, q: 0.6, dur: 0.32, grains: 2, thud: 0.3, gain: 0.45 },
   };
-  const GRASSY = ['meadow', 'pasture', 'wildflower'], MUDDY = ['swamp', 'bog', 'marsh', 'thicket', 'saltmarsh', 'mudflat', 'shallows'];
+  const GRASSY = ['meadow', 'pasture', 'wildflower'], MUDDY = ['swamp', 'bog', 'marsh', 'thicket', 'saltmarsh', 'mudflat', 'shallows', 'fen', 'sedgemeadow'];
   /**
    * What is underfoot. o: { depth (m of still water, ≤ 0 none), chan (true in a channel's water), road, hard, built (0..1),
    * wet (0..1), biome, cls (the land model's stand), ny (the ground normal's y), trees (true where there is forest) }.
@@ -64,7 +64,7 @@
     if (o.built > 0.3 || o.hard > 0.3) return 'hard';
     if (o.road > 0.3) return 'gravel';
     const b = o.biome, c = o.cls;
-    if (b === 'sandbeach') return 'sand'; if (b === 'gravelbeach' || b === 'cobblebeach' || b === 'bare') return 'gravel'; if (b === 'outcrop') return 'rock';
+    if (b === 'sandbeach' || b === 'dune') return 'sand'; if (b === 'gravelbeach' || b === 'cobblebeach' || b === 'bare') return 'gravel'; if (b === 'outcrop') return 'rock';
     if (MUDDY.includes(b) || c === 'bog' || o.wet > 0.5) return 'mud';
     if (o.ny != null && o.ny < 0.74) return 'rock';
     if (GRASSY.includes(b) || c === 'agri' || c === 'oldfield' || c === 'meadow' || c === 'utility') return 'grass';

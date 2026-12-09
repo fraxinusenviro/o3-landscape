@@ -11,7 +11,7 @@
  *              with the ground elevation, and can be copied, renamed, deleted and exported (CSV, GeoJSON).
  */
 const LAYERS = { land: null, tex: null, texB: null, buildings: [], bmesh: null, status: {}, loading: null, useVeg: true, useTex: true,
-  show: true, extrude: true, bscale: 1, choices: { osm: true, forest: true, wetlands: true, roads: true, nsbuildings: false } };
+  show: true, extrude: true, bscale: 1, simple: false, choices: { osm: true, forest: true, wetlands: true, roads: true, nsbuildings: false } };
 const LAYER_DEFS = () => [{ id: 'osm', name: 'OpenStreetMap buildings (3D)', geom: 'polygon', color: '#e8c79a', source: 'OpenStreetMap contributors, via OpenFreeMap vector tiles', use: 'Building footprints extruded to their mapped height (or levels); a nominal height where none is mapped.' }, ...HRDEMGis.CATALOG];
 
 /* ---------------------------------------------------------------- the land model, as the other modules ask for it */
@@ -113,30 +113,51 @@ async function loadLayers(choices, opts) {
 
 /* ---------------------------------------------------------------- buildings */
 const buildingV = `#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;uniform mat4 uProjection;uniform mat4 uView;
-out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;
-void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;uniform mat4 uProjection;uniform mat4 uView;
+out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;
+void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+/* Materials by part (osm.js): 0 wall · 1 flat roof · 2 shingled roof · 3 standing-seam metal · 4 foundation · 5 plain.
+ * vInfo = (ground-floor level, the building's seed, the wall material: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or
+ * concrete · 4 metal siding). Windows are laid in storeys from the building's own ground floor, framed in white trim on a house,
+ * in bands on a block; some are lit after dusk. */
 const buildingF = `#version 300 es
 ${commonFrag}
-in vec3 vCol;in float vPart;uniform float uBase;
-void main(){vec3 n=normalize(vNorm),c=vCol;float dist=length(vWorld-uCamera);
-  if(vPart<.5){ // walls: storeys of windows, read off the wall's own position so they line up round the building
-    float along=dot(vWorld.xz,vec2(-n.z,n.x)),fl=fract((vWorld.y-uBase)/3.1),u=fract(along/2.7);
-    float win=step(.28,u)*step(u,.74)*step(.34,fl)*step(fl,.82)*(1.-smoothstep(120.,260.,dist));c=mix(c,vec3(.13,.17,.21),win*.8);
-    c*=.92+.08*step(.97,fl);}
-  else c*=.9+.1*rand2(floor(vWorld.xz*1.3));
+in vec3 vCol;in float vPart;in vec3 vInfo;uniform float uBase;
+void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing)n=-n;vec3 c=vCol;float dist=length(vWorld-uCamera),near=1.-smoothstep(140.,300.,dist),glow=0.;
+  if(vPart<.5){
+    float mat=vInfo.z,seed=vInfo.y,along=dot(vWorld.xz,vec2(-n.z,n.x)),up=vWorld.y-vInfo.x;
+    bool house=mat<1.5,metal=mat>3.5;float sh=house?2.75:3.6,per=house?2.7:(metal?9.:3.1);
+    float fl=fract(up/sh),st=floor(up/sh),u=fract(along/per+seed*7.);
+    // siding: clapboard courses, shakes, brick coursing, metal ribs
+    if(mat<.5)c*=.93+.07*smoothstep(.0,.25,fract(up/.2));
+    else if(mat<1.5)c*=.88+.12*rand2(floor(vec2(along/.25,up/.33)));
+    else if(mat<2.5){vec2 b=vec2(along/.23+.5*mod(floor(up/.075),2.),up/.075);c*=.86+.14*rand2(floor(b));c=mix(c,vec3(.72,.70,.66),(1.-step(.06,fract(b.y)))*.5*near);}
+    else if(metal)c*=.9+.1*smoothstep(.0,.12,abs(fract(along/.3)-.5)*2.);
+    float wx=house?step(.34,u)*step(u,.66):(metal?step(.45,u)*step(u,.55):step(.12,u)*step(u,.88)),wy=step(.36,fl)*step(fl,.82)*step(0.,up);
+    float win=wx*wy*near*(metal?step(.5,rand2(vec2(st,floor(along/per))+seed)):1.);
+    if(house){float fx=step(.31,u)*step(u,.69),fy=step(.33,fl)*step(fl,.85);c=mix(c,vec3(.93,.93,.9),fx*fy*(1.-wx*wy)*near*step(0.,up));}
+    vec3 V=normalize(uCamera-vWorld);float fr=pow(1.-abs(dot(n,V)),3.);vec3 glass=mix(vec3(.10,.13,.17),vec3(.55,.65,.75),fr*.6);
+    c=mix(c,glass,win*.92);
+    // after dusk some windows are lit
+    glow=win*step(.55,rand2(vec2(floor(along/per),st)+seed*13.))*(1.-smoothstep(.05,.35,uSunPower));}
+  else if(vPart<1.5)c*=.9+.1*rand2(floor(vWorld.xz*1.3));
+  else if(vPart<2.5){float course=fract(vWorld.y/.14),tab=rand2(floor(vec2(dot(vWorld.xz,vec2(-n.z,n.x))/.33,vWorld.y/.14)));c*=(.86+.14*smoothstep(0.,.18,course))*(.9+.1*tab);}
+  else if(vPart<3.5){float a=dot(vWorld.xz,normalize(vec2(-n.z,n.x)+1e-5));c*=.86+.14*smoothstep(0.,.1,abs(fract(a/.45)-.5)*2.);c+=vec3(.06)*pow(max(dot(reflect(-normalize(uSunDir),n),normalize(uCamera-vWorld)),0.),12.)*uSunPower;}
+  else if(vPart<4.5)c*=.92+.08*rand2(floor(vWorld.xz*3.+vWorld.y*2.));
   float d=max(dot(n,normalize(uSunDir)),0.)*mix(.15,1.,sunShadow(vWorld,.0015));
-  c=c*(.47*mix(.3,1.,uSunPower)+.64*d*uSunPower)*vec3(1.04,1.,.96);frag=vec4(addFog(c),1.);}`;
+  c=c*(.47*mix(.3,1.,uSunPower)+.64*d*uSunPower)*vec3(1.04,1.,.96)+vec3(1.,.74,.42)*glow*1.3;frag=vec4(addFog(c),1.);}`;
 const buildingProgram = makeProgram(buildingV, buildingF);
 function destroyBuildingMesh() { const m = LAYERS.bmesh; if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); LAYERS.bmesh = null; }
 function rebuildBuildings() {
   destroyBuildingMesh(); if (!LAYERS.buildings.length) return;
-  const m = HRDEMOsm.buildMesh(LAYERS.buildings, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale * (LAYERS.extrude ? 1 : 1) });
+  const m = HRDEMOsm.buildMesh(LAYERS.buildings, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple });
   if (!m.indices.length) return;
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.verts, gl.STATIC_DRAW);
-  const P = buildingProgram, st = 40; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
+  const P = buildingProgram, st = (m.stride || 10) * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW); gl.bindVertexArray(null);
-  LAYERS.bmesh = { vao, vb, ib, count: m.indices.length, buildings: m.count }; if (typeof SHADOW !== 'undefined') SHADOW.dirty = true;
+  LAYERS.bmesh = { vao, vb, ib, count: m.indices.length, buildings: m.count, forms: m.forms };
+  { const note = $('bFormsNote'), F = m.forms || {}, NAMES = { gable: 'gable', hip: 'hip', gambrel: 'gambrel', shed: 'shed', lowgable: 'barn', complex: 'hipped plan', block: 'flat' };
+    if (note) note.textContent = LAYERS.extrude && !LAYERS.simple ? Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${NAMES[k] || k}`).join(' · ') : ''; } if (typeof SHADOW !== 'undefined') SHADOW.dirty = true;
 }
 function drawBuildings(proj, view, time) {
   const m = LAYERS.bmesh; if (!m || !LAYERS.show) return;
@@ -252,6 +273,7 @@ function wireLayersPanel() {
   $('gisTexToggle')?.addEventListener('change', (e) => { LAYERS.useTex = e.target.checked; });
   $('buildingToggle')?.addEventListener('change', (e) => { LAYERS.show = e.target.checked; SHADOW.dirty = true; });
   $('extrudeToggle')?.addEventListener('change', (e) => { LAYERS.extrude = e.target.checked; rebuildBuildings(); });
+  $('bFormsToggle')?.addEventListener('change', (e) => { LAYERS.simple = !e.target.checked; rebuildBuildings(); });
   if ($('bScaleSlider')) bindRange('bScaleSlider', 'bScaleValue', (v) => v.toFixed(1) + '×', (v) => { LAYERS.bscale = v; clearTimeout(LAYERS._bt); LAYERS._bt = setTimeout(rebuildBuildings, 120); });
   $('pinToggle')?.addEventListener('change', (e) => { PINS.on = e.target.checked; if (PINS.on) { document.exitPointerLock?.(); showToast('Click the terrain to drop a pin · turn off to look around by click'); } });
   $('pinCsv')?.addEventListener('click', () => exportPins('csv'));

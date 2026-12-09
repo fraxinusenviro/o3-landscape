@@ -86,6 +86,25 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       tex: { rock: 0.7, lichen: 0.3 }, rocks: { density: 0.35, size: [0.5, 3.2] }, plants: { heath: 0.8, grass: 0.3, _: 0.1 }, note: 'Bedrock and boulders, lichen on the rock, heath in the cracks.' },
     wildflower: { group: 'Open and barren', label: 'Wildflower meadow', color: [0.86, 0.62, 0.78], cls: 'meadow', trees: 0, shrubs: 0.2, ground: 1.6, tex: { field: 0.8, flowers: 1 },
       plants: { forb: 4, grass: 2, fern: 0.2, _: 0.3 }, note: 'Grasses thick with flowers — goldenrod, asters, fireweed, daisies.' },
+    // Added in 1.23: dune, fen, krummholz, blueberry field, floodplain forest, sedge meadow.
+    dune: { group: 'Shore', label: 'Sand dune', color: [0.96, 0.88, 0.62], cls: 'coastal', height: 3, trees: 0.01, comp: { wspruce: 0.6, jpine: 0.4 }, shrubs: 0.35, ground: 1.6, dune: 1.6,
+      tex: { sand: 1 }, plants: { grass: 3.4, forb: 0.3, shrub: 0.35, heath: 0.2, _: 0.4 },
+      note: 'Drifted sand heaped by the wind into ridges and blowouts (the ground is raised up to about 1.6 m), bound by dune grass (marram), with beach pea, rugosa rose and bayberry.' },
+    fen: { group: 'Water and wetland', label: 'Fen', color: [0.46, 0.66, 0.50], cls: 'bog', height: 7, trees: 0.07, comp: { tamarack: 0.88, bspruce: 0.12 }, wet: true, wetness: 1, shrubs: 0.35, ground: 2.2, water: 0.15,
+      tex: { peat: 0.5, saltmarsh: 0.3, mud: 0.2 }, plants: { sedge: 4, rush: 2.2, grass: 1.3, cattail: 0.25, heath: 0.25, alder: 0.35, forb: 0.3, _: 0 },
+      note: 'Groundwater-fed peatland: shallow water (about 0.15 m) among sedges, rushes and grasses, with scattered tamarack (larch) on the drier hummocks.' },
+    sedgemeadow: { group: 'Water and wetland', label: 'Sedge meadow (beaver meadow)', color: [0.70, 0.76, 0.42], cls: 'meadow', height: 6, trees: 0.02, comp: { tamarack: 0.4, bspruce: 0.3, rmaple: 0.3 }, wet: true, wetness: 0.82, shrubs: 0.3, ground: 1.9,
+      tex: { peat: 0.45, saltmarsh: 0.35, field: 0.2 }, plants: { sedge: 3.4, grass: 2, rush: 1, forb: 0.6, alder: 0.5, _: 0 },
+      note: 'A drained beaver flowage or wet meadow: tussock sedge and bluejoint grass on saturated muck, alder at the edges, the odd tree.' },
+    krummholz: { group: 'Shore', label: 'Coastal krummholz (tuckamore)', color: [0.20, 0.38, 0.30], cls: 'forest', forest: true, height: 3.2, comp: { wspruce: 0.5, bfir: 0.4, bspruce: 0.1 }, shrubs: 1.2, ground: 0.6,
+      tex: { heath: 0.4, floor: 0.6 }, plants: { heath: 1.6, grass: 0.5, fern: 0.2, _: 0.3 },
+      note: 'Wind-clipped white spruce and balsam fir in a dense mat a man\'s height or less, as on exposed headlands.' },
+    blueberry: { group: 'Open and barren', label: 'Blueberry field (managed)', color: [0.56, 0.30, 0.52], cls: 'barren', trees: 0, shrubs: 0.1, ground: 0.6,
+      tex: { heath: 1 }, plants: { heath: 4.2, grass: 0.4, forb: 0.2, _: 0 },
+      note: 'Lowbush blueberry, kept by burning or mowing: an even carpet of heath with no trees.' },
+    floodplain: { group: 'Forest', label: 'Floodplain forest (intervale)', color: [0.45, 0.72, 0.55], cls: 'forest', forest: true, height: 22, comp: { rmaple: 0.45, smaple: 0.2, wbirch: 0.1, wspruce: 0.15, bfir: 0.1 }, wet: true, wetness: 0.55, shrubs: 0.5,
+      tex: { floor: 0.7, field: 0.3 }, plants: { tallfern: 3.6, forb: 1.2, grass: 0.6, fern: 0.4 },
+      note: 'Silver and red maple (silver maple is drawn with the sugar maple model), elm and ash stand-ins, over a carpet of ostrich fern on silty river terraces.' },
     // Disturbance
     burnt: { group: 'Disturbed', label: 'Burnt forest', color: [0.26, 0.22, 0.20], cls: 'dead', forest: true, height: 15, burnt: 0.85, comp: { bspruce: 0.4, rspruce: 0.3, wbirch: 0.3 }, shrubs: 0.6, ground: 0.9,
       tex: { burnt: 0.85, slash: 0.15 }, plants: { forb: 2.2, grass: 1.2, fern: 0.6, heath: 0.4, _: 0.5 }, note: 'After fire: standing charred snags over burnt ground, fireweed and grasses coming in.' },
@@ -96,7 +115,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   /* ---------------------------------------------------------------- brushes → stands */
   function makeStand(br) {
     const B = BIOMES[br.b], C = HRDEMGis.CLASSES[B.cls], age = AGES[br.a] || AGES.mature, mul = br.d / 0.8;
-    const st = { painted: true, biome: br.b, cls: B.cls, color: B.color, comp: B.comp || null, codes: '', kind: null, wet: !!B.wet, wetness: B.wetness, plants: B.plants || null, tex: B.tex || null, water: B.water || 0, rocks: B.rocks || null, burnt: B.burnt || 0,
+    const st = { painted: true, biome: br.b, cls: B.cls, color: B.color, comp: B.comp || null, codes: '', kind: null, wet: !!B.wet, wetness: B.wetness, plants: B.plants || null, tex: B.tex || null, water: B.water || 0, dune: B.dune || 0, rocks: B.rocks || null, burnt: B.burnt || 0,
       crown: B.forest ? br.d : null, height: B.height ? Math.round(B.height * (B.forest ? age[1] : 1) * 10) / 10 : null,
       label: 'Painted · ' + B.label + (B.forest ? ' · ' + age[0].toLowerCase() : '') };
     // A regenerating forest stand is short and dense; an old one tall and a little more open beneath.
@@ -135,8 +154,8 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     if (now || performance.now() - PAINT.composeAt > 45) { PAINT.composeAt = performance.now(); PAINT.pending = false; paintCompose(); }
     else if (!PAINT.pending) { PAINT.pending = true; setTimeout(() => { if (PAINT.pending) recompose(true); }, 50); }
   }
-  // A signature of where water is painted (which cells, which depth), to tell whether the ground must be re-dug.
-  function waterSig() { const g = PAINT.grid; if (!g || !PAINT.cells) return ''; let h = 0, n = 0; for (let k = 0; k < g.length; k++) { const v = g[k]; if (v && PAINT.stands[v - 1].water) { h = (Math.imul(h, 31) + k * 7 + Math.round(PAINT.stands[v - 1].water * 10)) | 0; n++; } } return n + ':' + h; }
+  // A signature of where water and dunes are painted (which cells, which depth or height), to tell whether the ground must be re-dug.
+  function waterSig() { const g = PAINT.grid; if (!g || !PAINT.cells) return ''; let h = 0, n = 0; for (let k = 0; k < g.length; k++) { const v = g[k]; if (v && (PAINT.stands[v - 1].water || PAINT.stands[v - 1].dune)) { h = (Math.imul(h, 31) + k * 7 + Math.round((PAINT.stands[v - 1].water || 0) * 10) + Math.round((PAINT.stands[v - 1].dune || 0) * 1000)) | 0; n++; } } return n + ':' + h; }
   window.paintWaterSig = waterSig;
   function regrow(delay = 260) {
     clearTimeout(vegTimer); vegTimer = setTimeout(() => {

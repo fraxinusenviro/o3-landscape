@@ -8,9 +8,12 @@
  *   index.json   { models: [ { id, file, name, role, share, height: [min, max] (metres), variants, view, source, licence } ] }
  *     file       a single-file .glb in library/ (tools/pack-library-model.py makes one from a glTF and its textures):
  *                triangle meshes, one base-colour texture whose alpha is the cut-out, and optionally its normal map.
+ *                Or, untextured, coloured per vertex (COLOR_0; tools/pack-vertex-colour-plant.py merges a many-material model into one).
  *                Meshopt compression is read.
  *     role       the generated plant it stands in for — fern, tallfern, grass, sedge, rush, cattail, forb — taking `share` of its
- *                places (shares of one role add up; 1 replaces it outright). 'sapling' — the smallest trees (under 2.6 m) of the
+ *                places (shares of one role add up; 1 replaces it outright); also heath, the low heath shrubs. The bog plants —
+ *                cottongrass, tussock, crowberry, sphagnum — have no generated stand-in: they are drawn only where the library has them,
+ *                on open peat and wet ground (and crowberry on barrens). 'sapling' — the smallest trees (under 2.6 m) of the
  *                forest species listed in `species`. Any other role: listed in the Models tab only.
  *     far, near  optional: a coarser file with the same plants (root for root, same texture layout), drawn beyond `near` metres.
  *     variants   'roots': each root node of the file's scene is its own plant (a sheet of four ferns is four ferns);
@@ -74,9 +77,10 @@ function renderLibraryPanel(models) {
         proj: regVec(REG.fern[0]), projScale: 1, avg: [.26, .38, .15], own: tex, ownN: ntex, library: M };
       if (M.role === 'sapling') Object.assign(SPECIES[key], { wind: [.012, .02, 3.6], tint: [[.82, .9, .82], [1.04, 1.04, .96]] });
       if (M.tint) SPECIES[key].tint = M.tint;
-      if (['grass', 'sedge', 'rush', 'cattail'].includes(M.role)) SPECIES[key].wind = [M.role === 'cattail' ? 0.05 : 0.11, 0.02, 3.4]; // grasses sway from the base
-      if (M.role === 'moss') SPECIES[key].wind = [0, 0.004, 2]; // a carpet barely stirs
-      XRAY_KIND[key] = rock ? 'rock' : M.role === 'fern' || M.role === 'tallfern' ? 'fern' : M.role === 'sapling' ? 'shrub' : 'ground';
+      if (['grass', 'sedge', 'rush', 'cattail', 'cottongrass', 'tussock'].includes(M.role)) SPECIES[key].wind = [M.role === 'cattail' ? 0.05 : M.role === 'tussock' ? 0.07 : 0.11, 0.02, 3.4]; // grasses sway from the base
+      if (M.role === 'moss' || M.role === 'sphagnum') SPECIES[key].wind = [0, 0.004, 2]; // a carpet barely stirs
+      if (M.role === 'crowberry' || M.role === 'heath') SPECIES[key].wind = [M.role === 'heath' ? 0.02 : 0.004, 0.012, 3]; // low woody shrubs
+      XRAY_KIND[key] = rock ? 'rock' : M.role === 'fern' || M.role === 'tallfern' ? 'fern' : M.role === 'sapling' || M.role === 'heath' ? 'shrub' : 'ground';
       const mesh = (ps, box) => {
         // This plant's own box: centred on its base, unit height. A stone: unit diameter, its base sunk `sink` of its height, part 7
         // (opaque); its far level keeps the near level's box, so the two match.
@@ -85,6 +89,9 @@ function renderLibraryPanel(models) {
           R = D / 2 / H, n = ps.reduce((t, p) => t + p.idx.length, 0), out = new Float32Array(n * 10); let o = 0;
         for (const p of ps) for (const i of p.idx) { const k = i * 8, x = (p.v[k] - cx) / unit, y = (p.v[k + 1] - base) / unit, z = (p.v[k + 2] - cz) / unit, nl = Math.hypot(p.v[k + 3], p.v[k + 4], p.v[k + 5]) || 1;
           out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = p.v[k + 3] / nl; out[o + 4] = p.v[k + 4] / nl; out[o + 5] = p.v[k + 5] / nl; out[o + 6] = p.v[k + 6]; out[o + 7] = p.v[k + 7]; out[o + 8] = rock ? 7 : 6;
+          // A vertex-coloured plant (COLOR_0, linear) carries its colour, sRGB like a photograph's, as red and green in uv and
+          // blue in the fraction of part 8 (the shader's vertex-colour branch).
+          if (p.col && !rock) { const q = i * p.colN, e = (c) => Math.pow(clamp(c, 0, 1), 1 / 2.2); out[o + 6] = e(p.col[q]); out[o + 7] = e(p.col[q + 1]); out[o + 8] = 8 + .9 * e(p.col[q + 2]); }
           out[o + 9] = rock ? clamp(.55 + .45 * ((p.v[k + 1] - base) / Math.max(1e-3, hi[1] - base) + .3), 0, 1) : clamp(.35 + .45 * y + .4 * Math.hypot(x, z) / Math.max(R, .1), 0, 1); o += 10; }
         return [out, n / 3, [lo, hi]]; };
       if (far) SPECIES[key].lod = [M.near || view * 0.4, view];

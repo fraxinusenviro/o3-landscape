@@ -386,7 +386,7 @@ float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
- vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5;
+ vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5||vPart>7.5;
  if(vPart<1.5){
   // Bark and bare wood: a tiling bark texture wrapped round the stem (u) and repeated up it in metres (v),
   // with a bump from the texture's height channel. Layers: 0 red spruce (scaly plates), 1 sugar maple
@@ -436,6 +436,10 @@ void main(){
   // Veg species: the painted foliage takes the species' and the season's colour, keeping the painting's light and dark.
   if(uRecolor.a>0.){float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt)*vTint,uRecolor.a);}
  }else if(vPart<4.5){base=uAvg*vTint*mix(.75,1.15,noise3(vWorld*9.));}
+ else if(vPart>7.5){
+  // Vertex-coloured library plants (library.js, e.g. the bog plants): the colour modelled into the plant itself, red and green
+  // in its uv and blue in the fraction of its part; a little mottling, and darker toward its base and inside.
+  base=vec3(vUV,fract(vPart)/.9)*vTint*mix(.86,1.1,noise3(vWorld*11.));base=mix(base*vec3(.62,.7,.74),base,smoothstep(.1,.75,vAO));}
  else if(vPart>6.5){
   // Scanned stones (library.js): their own photograph, opaque, with its normal map near; mossed on top like the generated rocks.
   base=texture(uOwn,vUV).rgb*vTint;
@@ -1359,6 +1363,16 @@ if(S.understorey&&gd>0){
   // Moss cushions (the plant library's moss): the shaded, moist forest floor and wet ground, in patches; not on open dry ground or at
   // the water's edge. Drawn only where the library has moss (it has no generated stand-in).
   if(LIBFOR.moss)scatter('moss',26000,(w,e,x,z)=>(e>1.5?1:0)*clamp(.12+.88*shade(x,z),0,1)*(.3+.7*Math.min(1,w*1.8))*clamp(.15+1.7*patch(x,z,.045,7.7,2.2),0,1),()=>.08+rand()*.08,6);
+  // BOG PLANTS (the plant library's wetland collection, library.js): they have no generated stand-ins, so they stand only where the
+  // library has them — on open peat and saturated ground back from open water. Sphagnum hummocks (thinner under a swamp's cover),
+  // tussock cottongrass and black crowberry mats on the bog, tussock sedge in fens, sedge meadows and along wet edges. A painted
+  // biome says how much of each (paint.js); crowberry also grows on the dry barrens and headlands painted with it.
+  const openSky=(x,z)=>1-smooth(clamp((shade(x,z)-.2)/.5,0,1)),boggy=(w,a)=>smooth(clamp((w-a)/.3,0,1));
+  const crowDry=(x,z)=>{const st=paintedAt(x,z);return st&&!st.wet&&st.plants&&st.plants.crowberry>0?.45:0;};
+  if(LIBFOR.sphagnum)scatter('sphagnum',9000,(w,e,x,z)=>(e>2?1:0)*boggy(w,.55)*(.35+.65*openSky(x,z))*clamp(.2+1.6*patch(x,z,.05,-13.7,5.1),0,1),()=>.12+rand()*.18,6);
+  if(LIBFOR.cottongrass)scatter('cottongrass',6000,(w,e,x,z)=>(e>1.5?1:0)*boggy(w,.6)*openSky(x,z)*clamp(.1+1.8*patch(x,z,.06,8.3,-17.9),0,1),()=>.35+rand()*.25,10);
+  if(LIBFOR.crowberry)scatter('crowberry',5000,(w,e,x,z)=>(e>3?1:0)*Math.max(boggy(w,.55),crowDry(x,z))*openSky(x,z)*clamp(.15+1.7*patch(x,z,.05,22.1,9.4),0,1),()=>.1+rand()*.1,10);
+  if(LIBFOR.tussock)scatter('tussock',6000,(w,e,x,z)=>Math.max(boggy(w,.6)*.7,e<6?.4*(1-e/6):0)*(.4+.6*openSky(x,z))*clamp(.2+1.5*patch(x,z,.04,-6.6,27.3),0,1),()=>.45+rand()*.35,14);
   const bank=e=>clamp((e-2)/6,0,1); // ferns give way to sedges, rushes and cattails within a few metres of the water
   // Ferns: a share of them are library plants (scanned models) where the library has any; the rest are grown by the engine.
   if(ECO&&!VEGCOM){
@@ -1838,13 +1852,13 @@ async function parseGLB(buf,name,opts){const dv=new DataView(buf);if(dv.getUint3
     return new Float32Array([(1-2*(y*y+z*z))*sc[0],2*(x*y+z*w)*sc[0],2*(x*z-y*w)*sc[0],0,2*(x*y-z*w)*sc[1],(1-2*(x*x+z*z))*sc[1],2*(y*z+x*w)*sc[1],0,2*(x*z+y*w)*sc[2],2*(y*z-x*w)*sc[2],(1-2*(x*x+y*y))*sc[2],0,t[0],t[1],t[2],1]);};
   const raw=[];let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],rootNo=-1;
   const walk=(ni,parent)=>{const n=json.nodes[ni],M=mul4(parent,mat4(n));
-    if(n.mesh!=null)for(const pr of json.meshes[n.mesh].primitives){if(pr.mode!=null&&pr.mode!==4)continue;const tt=json.materials?.[pr.material]?.pbrMetallicRoughness?.baseColorTexture?.extensions?.KHR_texture_transform||{},uvS=tt.scale||[1,1],uvO=tt.offset||[0,0];const P=read(pr.attributes.POSITION),cnt=P.length/3,Nn=pr.attributes.NORMAL!=null?read(pr.attributes.NORMAL):null,UV=pr.attributes.TEXCOORD_0!=null?read(pr.attributes.TEXCOORD_0):null;
+    if(n.mesh!=null)for(const pr of json.meshes[n.mesh].primitives){if(pr.mode!=null&&pr.mode!==4)continue;const tt=json.materials?.[pr.material]?.pbrMetallicRoughness?.baseColorTexture?.extensions?.KHR_texture_transform||{},uvS=tt.scale||[1,1],uvO=tt.offset||[0,0];const P=read(pr.attributes.POSITION),cnt=P.length/3,Nn=pr.attributes.NORMAL!=null?read(pr.attributes.NORMAL):null,UV=pr.attributes.TEXCOORD_0!=null?read(pr.attributes.TEXCOORD_0):null,CO=pr.attributes.COLOR_0!=null?read(pr.attributes.COLOR_0):null,coN=CO?NC[json.accessors[pr.attributes.COLOR_0].type]:0;
         const idx=pr.indices!=null?Uint32Array.from(read(pr.indices)):Uint32Array.from({length:cnt},(_,k)=>k),v=new Float32Array(cnt*8);
         for(let k=0;k<cnt;k++){const x=P[k*3],y=P[k*3+1],z=P[k*3+2],wx=M[0]*x+M[4]*y+M[8]*z+M[12],wy=M[1]*x+M[5]*y+M[9]*z+M[13],wz=M[2]*x+M[6]*y+M[10]*z+M[14];v[k*8]=wx;v[k*8+1]=wy;v[k*8+2]=wz;
           lo=[Math.min(lo[0],wx),Math.min(lo[1],wy),Math.min(lo[2],wz)];hi=[Math.max(hi[0],wx),Math.max(hi[1],wy),Math.max(hi[2],wz)];
           if(Nn){const a=Nn[k*3],b=Nn[k*3+1],c=Nn[k*3+2];v[k*8+3]=M[0]*a+M[4]*b+M[8]*c;v[k*8+4]=M[1]*a+M[5]*b+M[9]*c;v[k*8+5]=M[2]*a+M[6]*b+M[10]*c;}if(UV){v[k*8+6]=UV[k*2]*uvS[0]+uvO[0];v[k*8+7]=UV[k*2+1]*uvS[1]+uvO[1];}}
         if(!Nn)for(let t=0;t<idx.length;t+=3){const a=idx[t]*8,b=idx[t+1]*8,c=idx[t+2]*8,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;for(const q of[a,b,c]){v[q+3]+=nx;v[q+4]+=ny;v[q+5]+=nz;}}
-        const m=json.materials?.[pr.material]||{},pbr=m.pbrMetallicRoughness||{};raw.push({v,idx,root:rootNo,node:n.name||'',material:m.name||'',image:pbr.baseColorTexture?json.textures[pbr.baseColorTexture.index].source:null,color:pbr.baseColorFactor||[1,1,1,1],tex:pbr.baseColorTexture?textures[pbr.baseColorTexture.index]:null,ntex:m.normalTexture?textures[m.normalTexture.index]:null});}
+        const m=json.materials?.[pr.material]||{},pbr=m.pbrMetallicRoughness||{};raw.push({v,idx,root:rootNo,col:CO,colN:coN,node:n.name||'',material:m.name||'',image:pbr.baseColorTexture?json.textures[pbr.baseColorTexture.index].source:null,color:pbr.baseColorFactor||[1,1,1,1],tex:pbr.baseColorTexture?textures[pbr.baseColorTexture.index]:null,ntex:m.normalTexture?textures[m.normalTexture.index]:null});}
     for(const c of n.children||[])walk(c,M);};
   const I=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),scene=json.scenes?.[json.scene||0];for(const r of scene?scene.nodes:json.nodes.map((_,i)=>i).filter(i=>!json.nodes.some(n=>(n.children||[]).includes(i)))){rootNo++;walk(r,I);}
   if(!raw.length)throw new Error('no triangle meshes found in the file');

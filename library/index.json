@@ -215,6 +215,152 @@
       "triangles": 2600
     },
     {
+      "id": "wet_laurel",
+      "file": "wet_laurel.glb",
+      "far": "wet_laurel_far.glb",
+      "near": 7,
+      "name": "Sheep laurel (Kalmia angustifolia)",
+      "role": "heath",
+      "share": 0.35,
+      "height": [
+        0.3,
+        0.8
+      ],
+      "view": 40,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 (simplified) and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 19373
+    },
+    {
+      "id": "wet_cottongrass",
+      "file": "wet_cottongrass.glb",
+      "far": "wet_cottongrass_far.glb",
+      "near": 7,
+      "name": "Tussock cottongrass (Eriophorum vaginatum)",
+      "role": "cottongrass",
+      "share": 1,
+      "height": [
+        0.35,
+        0.6
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 16490
+    },
+    {
+      "id": "wet_tussock",
+      "file": "wet_tussock.glb",
+      "far": "wet_tussock_far.glb",
+      "near": 7,
+      "name": "Tussock sedge (Carex stricta)",
+      "role": "tussock",
+      "share": 1,
+      "height": [
+        0.45,
+        0.8
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.5 LOD1 and LOD2, colours baked into the vertices by tools/pack-vertex-colour-plant.py",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 14078
+    },
+    {
+      "id": "wet_crowberry",
+      "file": "wet_crowberry.glb",
+      "far": "wet_crowberry_far.glb",
+      "near": 6,
+      "name": "Black crowberry mat (Empetrum nigrum)",
+      "role": "crowberry",
+      "share": 1,
+      "height": [
+        0.1,
+        0.2
+      ],
+      "view": 32,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its leaf texture baked into the vertex colours by tools/pack-vertex-colour-plant.py",
+      "licence": "\u00a9 Fraxinus",
+      "triangles": 16440
+    },
+    {
+      "id": "wet_sphagnum",
+      "file": "wet_sphagnum.glb",
+      "far": "wet_sphagnum_far.glb",
+      "near": 9,
+      "name": "Sphagnum hummock (S. fuscum-like)",
+      "role": "sphagnum",
+      "share": 1,
+      "height": [
+        0.12,
+        0.3
+      ],
+      "view": 45,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "source": "OZONE Groundcover Lab \u00b7 original wetland plant collection, v0.6 LOD1 (simplified) and LOD2, its moss photograph baked into the vertex colours by tools/pack-vertex-colour-plant.py; Sphagnum fuscum colour photo from iNaturalist (photo 211586096, CC0)",
+      "url": "https://www.inaturalist.org/photos/211586096",
+      "licence": "\u00a9 Fraxinus; colour photo CC0",
+      "triangles": 15373
+    },
+    {
       "id": "rock_moss_set_02",
       "file": "rock_moss_set_02.glb",
       "far": "rock_moss_set_02_far.glb",

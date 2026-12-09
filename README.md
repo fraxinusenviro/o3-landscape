@@ -987,14 +987,14 @@ wetness, shade, the land model, painted biomes and the community forest exactly 
 | cattail | Leaf scans on curved cards, with spikes | ambientCG `Foliage008`, built by `tools/build-card-plant.py` |
 
 All CC0. The scans are of the plants' **forms**: they are not Acadian species (one fern stands for all six ferns; celandine and wood
-sorrel for the forest-floor forbs). Shrubs and trees are still generated. The streamed engine
+sorrel for the forest-floor forbs). Shrubs and trees are still generated, but for sheep laurel among the heath (below). The streamed engine
 (*Plant communities · streamed*) keeps its own plants. The Models tab lists the library with its sources and a count of each in
 the scene, and places any of them by hand.
 
 | Field (`index.json`) | Meaning |
 |---|---|
-| `file` | a single-file `.glb`: triangle meshes and one base-colour texture whose alpha is the cut-out (optionally a normal map); meshopt compression is read |
-| `role`, `share` | as above; `sapling` (with `species`) replaces the smallest trees of those species |
+| `file` | a single-file `.glb`: triangle meshes and one base-colour texture whose alpha is the cut-out (optionally a normal map), or untextured with vertex colours (`COLOR_0`); meshopt compression is read |
+| `role`, `share` | as above; `sapling` (with `species`) replaces the smallest trees of those species; `heath` takes a share of the low heath shrubs; `sphagnum`, `cottongrass`, `crowberry`, `tussock` are bog plants with no generated stand-in |
 | `height` | `[min, max]` m, for placing by hand (in the vegetation each plant takes the generated plant's size) |
 | `variants` | `roots`: each root node of the file is its own plant |
 | `view` | how far it is drawn, metres |
@@ -1002,6 +1002,25 @@ the scene, and places any of them by hand.
 | `source`, `url`, `licence` | where it came from and under what terms — keep these for every model |
 | `far`, `near` | optional coarser file (same plants or stones, root for root, geometry only is enough) drawn beyond `near` m |
 | `size`, `moss`, `sink`, `place` | stones only: diameters it is drawn for `[min, max]` m, how much of its top is greened (0–1), the part of its height set below ground (default 0.2), its size in the picker |
+
+**Bog and wetland plants** come from the OZONE Groundcover Lab's original wetland collection: modelled (not scanned) plants of
+Acadian peatlands, coloured per vertex. Their many materials and textures are baked into one vertex colour each by
+`tools/pack-vertex-colour-plant.py` (`python3 tools/pack-vertex-colour-plant.py model.glb out.glb --name "…"`, then
+`gltfpack -c -noq -kn -km`), so each is one draw; the shader's vertex-colour branch (part 8) lights, shadows and sways them like the
+others. The Lab's LOD1 is the near level (simplified where it was heavy) and its LOD2 the far one.
+
+| Role | Model | Near / far triangles | Where it grows |
+|---|---|---|---|
+| sphagnum | Sphagnum hummock (*S. fuscum*-like), 0.12–0.3 m tall, ~1.5 m across | 15,373 / 7,291 | open bog peat, thinner under a treed swamp's cover; fen |
+| cottongrass | Tussock cottongrass (*Eriophorum vaginatum*) | 16,490 / 4,360 | open bog and fen |
+| crowberry | Black crowberry mat (*Empetrum nigrum*) | 16,440 / 4,743 | open bog; the heath and lichen barrens and krummholz painted with it |
+| tussock | Tussock sedge (*Carex stricta*) | 14,078 / 4,334 | fen, sedge meadow, marsh, shallows; wet edges of water |
+| heath (35 %) | Sheep laurel (*Kalmia angustifolia*) | 19,373 / 10,298 | wherever heath shrubs grow (bog, barrens, pine and spruce stands) |
+
+The four bog roles have no generated plant to share with, so they stand only where the library has them, on wet (≥ ~0.6), open,
+peaty ground back from open water; how much of each a painted biome carries is in its `plants` (paint.js). Their colours do not
+follow the season. © Fraxinus (Groundcover Lab); the hummock's colour comes from a CC0 *Sphagnum fuscum* photograph (iNaturalist
+photo 211586096). About 3 MB together.
 
 **Stones and boulders are scans too** (role `rock`), from Poly Haven (CC0), chosen for glacial till and the granite and sandstone
 of Nova Scotia: mossy and lichen-crusted stones and rounded boulders, no desert colours.

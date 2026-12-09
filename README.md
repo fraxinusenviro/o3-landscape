@@ -1239,6 +1239,47 @@ Stems are packed by a minimum spacing that grows with the canopy height at that 
 
 Ground plants are placed by wetness (the Wetland Evidence Index, and distance to water): bunchberry and grass tufts on dry ground (grass in the open), wood ferns on moist ground, tall ferns on wet ground under cover, sedges and rushes on wet open ground and banks, and cattail stands at the water's edge and on saturated ground. *Ground vegetation density* scales all of it from 0 to 300%.
 
+### The forest floor (`groundcover.js`)
+
+Merged from the **Groundcover Lab** (V2.5), a standalone study of one 20 × 20 m woodland plot. What came over is its ecology of
+the floor and its close-up contact detail, rebuilt on OZONE's own data and renderer. Its trees, lighting and atmosphere stayed
+behind (OZONE has its own), and so did its photographic GLBs (about 270 MB; the scanned ferns, grasses and stones of `library/`
+stand in for them).
+
+- **The substrate field.** A raster over the square (about 0.6 m cells, at most 1,400 a side) of what the floor is made of at each
+  point: **needle litter, leaf litter, damp fern ground and moss**, as shares adding to one. It also records how much the point is
+  forest floor at all, how close it is to a trail or road edge, how close it is to wood, and how wet it is. It is worked out from what is
+  in the scene. Every tree's crown shades the ground round its stem and drops its litter there (a conifer needles, a broadleaf
+  leaves), so a spruce stand has a floor of needles and a mixed stand has both, in patches under the trees that made them.
+  Moss gathers round stems, along fallen logs and round stumps and stones. Moisture comes from the wetness model (WEI), mapped
+  wet ground and the channels' banks; hollows collect water and slopes drain it. At trail and road edges the floor wears to grit. The
+  weights are the Lab's (`substrateField`): dry litter where it is dry, and the more so under conifers; ferns in a band of moist
+  ground away from wood; moss with wetness, wood and shade. With plant communities or the LiDAR cloud (no trees given), the canopy
+  model and the stand composition stand in for the crowns.
+- **On the ground** (*Forest floor from the trees*, Vegetation tab ▸ Forest floor and site): the terrain shader tints the floor by the
+  field with the ground photographs. Needle litter is drawn from the needle photo, leaf litter from the leaf photo (warmer in autumn), damp fern ground as dark
+  duff with moss, and moss as moss. Grit is drawn at trail and road edges.
+- **Ground plants follow the floor**: ferns gather in the damp pockets and grow in **colonies** (a fern that takes there
+  gathers more of its kind round it, out to about 1.5 m), moss round wood and in wet hollows, grass thins on needle litter, and the
+  forest-floor forbs grow on leaf litter and moss. The counts are as before; only where the plants stand changes. Off the floor
+  (open ground, wetlands without trees) nothing changes.
+- **Forest floor detail** (3D, close to you): curled fallen leaves (old litter browns, with fresh orange, red and yellow in autumn),
+  drifts of needles, mats of feather moss, twigs, and grit at trail edges. Each is a ~30 cm patch of a few dozen triangles, made
+  in code as the Lab's floor meshes were, so no geometry is stored and nothing is downloaded. As the painted grass, each frame draws
+  rings of cells fixed to the ground round the viewer, at medium reach about 0.3 m cells to 9 m and 0.6 m cells to 23 m (scaled
+  by *Floor detail reach* and the performance preset's detail distance). The vertex shader decides from a hash of the cell
+  and the substrate field whether a patch of each kind lies there. It stands the patch on the terrain mesh's own heights and keeps it out of
+  still water. Patches receive the sun's shadows and the haze, and cast no shadows of their own (the Lab's choice as well). *Floor detail
+  amount* (0–150 %) scales it. Above about 45 m over the ground it is not drawn.
+- **Show the substrate field** draws the field over the ground: amber needle litter, tan leaf litter, blue damp fern ground,
+  green moss, darker green round wood. The panel lists the forest-floor area and its make-up.
+- **Cost.** On a 1 km square the field takes about 2 s of computation. It runs a row at a time, in 8 ms slices, in the background after
+  the forest is grown, and the ground plants read only the cells they ask about while the forest grows. A script that cannot wait
+  calls `Groundcover.settle()`, which finishes the field at once. The settings are kept in this browser (`ozone.floor.settings`).
+- The field is a model of plausible substrate from the scene's own trees, wood and wetness. It is not a survey and has no field
+  calibration (neither did the Lab's). The Lab's chunk streamer (`ozoneGroundcover.mjs`) and its trampling (plants bent
+  where something passed, recovering over seconds) were not taken over: the GPU rings replace the streamer, and the trampling is a candidate for later.
+
 ### Hydrology, wet areas and mapped water
 
 On any real terrain, `hydrology.js` models drainage and the **Wetland Evidence Index (WEI)**.
@@ -1519,6 +1560,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `toolbar.js` — the tool and view-mode logic and the x-ray legend (its own button row is no longer drawn: the ribbon presses its buttons)
 - `studio.js`, `studio.css` — the Studio workspace: header, ribbon, Contents, the docked editor and asset browser, the status bar, and the drawer and sheets of the smaller arrangements. It moves the existing controls into place; it does not copy them
 - `builder.js`, `paint.js` — the build tools (biome brush, grass brush, scatter, place) and the model picker; their controls are shown in the editor's Tool pane and the asset browser
+- `groundcover.js` — the forest floor: the substrate field from trees, wood, wetness and relief, the ground plants' bias and the floor patches (pure; `test/groundcover.test.js`), and the GPU-instanced floor detail, the ground tint and the overlay
 - `grass.js` — painted grass: the grass types, the density raster and its brush, undo and storage (pure; `test/grass.test.js`), and the GPU-instanced blade clumps and the ground tint
 - `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)

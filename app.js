@@ -147,7 +147,7 @@ uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
@@ -237,6 +237,22 @@ void main(){
       if(Dl.a>.02){vec3 bt=ph?gtex(p,13.,farT)*.9:vec3(.12,.1,.09);c=mix(c,bt,Dl.a*.95);}
       if(El.g>.02&&near>0.){vec2 q=p*7.,cq=floor(q);float hs=rand2(cq+.7),pick=rand2(cq+3.3);vec2 o=vec2(rand2(cq+5.1),rand2(cq+9.2))*.6+.2;
         float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}}
+    if(uFloorOn.x>.5||uFloorOn.y>.5){
+      // THE FOREST FLOOR (groundcover.js): what the trees, the wood and the water above and around a point make of its floor —
+      // needle litter, leaf litter, damp fern ground, moss — and grit where it wears at a trail or road edge. A: the four shares;
+      // B: how much this is forest floor, the shoulder (0 on a trail's bed), wood, wetness. Cells it cannot be floor are all zero.
+      vec2 fu=p/uExtent+.5;vec4 fa=texture(uFloorA,fu),fb=texture(uFloorB,fu);float fs=fa.r+fa.g+fa.b+fa.a,open=step(.25,fs);
+      if(uFloorOn.x>.5&&open>0.){
+        vec3 t5=ph?gtex(p,5.,farT):vec3(.36,.26,.18),t0=ph?gtex(p,0.,farT):vec3(.36,.29,.19),tm=ph?gtex(p,1.,farT):vec3(.18,.26,.12);
+        vec3 ndl=mix(vec3(dot(t5,vec3(.3,.59,.11))),t5,.62)*vec3(.62,.50,.40);
+        vec3 lfl=mix(vec3(dot(t0,vec3(.3,.59,.11))),t0,.5)*vec3(.88,.82,.72);lfl=mix(lfl,lfl*vec3(1.12,.9,.62),uFloorOn.w*.5);
+        vec3 dmp=mix(lfl*.62,tm*vec3(.6,.72,.5),.45),msc=tm*vec3(.74,.94,.6)*mix(.86,1.18,nM);
+        c=mix(c,(ndl*fa.r+lfl*fa.g+dmp*fa.b+msc*fa.a)/max(fs,.01),fb.r*uFloorOn.z);
+        vec3 grit=(ph?gtex(p,6.,farT):vec3(.5,.48,.44))*vec3(.80,.74,.64)*mix(.85,1.1,nF);
+        c=mix(c,grit,(1.-smoothstep(.12,.86,fb.g))*.8);}
+      if(uFloorOn.y>.5){ // the substrate field shown: amber needle litter, tan leaf litter, blue damp fern ground, green moss; wood dark green
+        vec3 ov=(vec3(.92,.58,.12)*fa.r+vec3(.80,.70,.48)*fa.g+vec3(.22,.48,.92)*fa.b+vec3(.24,.74,.24)*fa.a)/max(fs,.01);
+        c=mix(c,ov,open*(.25+.6*fb.r));c=mix(c,vec3(.10,.30,.10),open*fb.b*.6);}}
     if(near>0.&&!ph){vec2 q=p*16.,cq=floor(q);float hsh=rand2(cq);vec2 o=vec2(rand2(cq+3.1),rand2(cq+7.7))*.5+.25;   // fallen leaves: small soft flecks, near field only
       float fleck=step(.80,hsh)*(1.-smoothstep(.12,.3,length(fract(q)-o)))*near;c=mix(c,c*vec3(1.4,1.15,.7),fleck*.6);}
     if(uGrassOn.x>.5){ // painted grass (grass.js): the ground under it takes the grass's colour — darker near, where it is the shade between blades
@@ -1149,7 +1165,7 @@ function chmAt(x,z){const C=S.chm;return C?HRDEMCanopy.sample(C.values,C.width,C
  * Ground plants are placed by WETNESS (the Wetland Evidence Index and distance to water). */
 const STRATA={tree:7,tallShrub:2,low:.5};
 function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map(()=>[]);for(const it of S.placed)if(SPECIES[it.item]){const gs=groupsOf(it.item);ls[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)-.03,it.z,it.scale,it.yaw,it.c1,it.c2,0);}
-    forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=new Float32Array(ls[i]);g.n=ls[i].length/8;});updateLOD(true);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
+    forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=new Float32Array(ls[i]);g.n=ls[i].length/8;});updateLOD(true);if(window.Groundcover)Groundcover.forest(null);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
   let rand=randomSeed(S.seed),lists=forestGroups.map(()=>[]),treeCount=0,shrubCount=0,lowCount=0;
 // Procedural Vegetation Engine (veg/, vegapp.js): in community mode it owns the trees, understorey and fern layer; the
 // built-in passes below then place only rocks, deadwood and items from the model library.
@@ -1319,6 +1335,9 @@ if(VEGCOM&&S.understorey){const shrubs=Math.min(8500,Math.floor(4900*footprint*d
     if(demo&&(nearStream(x,z,4)||Math.abs(z-trailZ(x))<1.9))continue;if(inWater(x,z,1.2))continue;if(rand()>=Math.min(1,landGate(x,z,'understorey')*.7))continue;
     const w=wetAt(x,z),k2=weighted({shrub:plantMul(x,z,'shrub'),heath:.45*(1-w)*plantMul(x,z,'heath'),alder:(.1+1.4*w)*plantMul(x,z,'alder')});put(k2,x,heightAt(x,z)-.05,z,k2==='heath'?.4+rand()*.5:k2==='alder'?2.2+rand()*2.5:1+rand()*2.2);lowCount++;}}
 if(S.understorey&&gd>0){
+  // THE FOREST FLOOR (groundcover.js): the trees just placed go into the substrate field, and the ground plants follow it — ferns
+  // in the damp pockets, in colonies; moss round wood and in wet hollows; grass thin on needle litter. Null when switched off.
+  const FLR=window.Groundcover?Groundcover.trees(lists):null;
   // Ground layer, placed by wetness. w: 0 dry … 1 saturated; e: metres to the water's edge; shade: under tall cover.
   // Riparian: with channels cut, the distance from the active channel's edge and the moisture of the banks come from them.
   const ripWet=(x,z)=>{if(!CHAN.field)return 0;const e=chanEdge(x,z);return e>1e8?0:Math.exp(-Math.max(0,e)/7)*.9;};
@@ -1327,9 +1346,12 @@ if(S.understorey&&gd>0){
   const edge=(x,z)=>{const wd=wDepth(x,z);if(wd>.6)return -1;if(wd>.02)return .4;if(H&&H.water[gridIndex(x,z)])return -1;if(CHAN.field){const zn=chanZone(x,z);if(zn===1||zn===2)return -1;if(zn)return chanEdge(x,z);}return demo?(CHAN.field?1e9:Math.abs(z-riverZ(x))-3.6):H?chanAt(x,z):1e9;};
   const trail=(x,z)=>demo?Math.abs(z-trailZ(x)):1e9;
   const shade=(x,z)=>real?clamp(canH(x,z)/10,0,1):.6*Math.min(1,landGate(x,z,'canopy'));
-  const scatter=(name,count,prob,size,tries=8)=>{count=Math.min(60000,Math.floor(count*footprint*gd));let placed=0;
+  // colony: a plant that takes in damp floor gathers more of its kind round it, out to about this many metres (ferns spread by rhizome).
+  const scatter=(name,count,prob,size,tries=8,colony=0)=>{count=Math.min(60000,Math.floor(count*footprint*gd));let placed=0;
     for(let k=0;k<count*tries&&placed<count;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,e=edge(x,z);
-      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;if(rand()>=prob(wet(x,z),e,x,z)*plantMul(x,z,name))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;put(name,x,heightAt(x,z)-.03,z,size());placed++;}};
+      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;if(rand()>=prob(wet(x,z),e,x,z)*plantMul(x,z,name)*(FLR?FLR.bias(x,z,name):1))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;put(name,x,heightAt(x,z)-.03,z,size());placed++;
+      if(colony&&FLR){const m=FLR.colony(x,z,rand());for(let q=0;q<m&&placed<count;q++){const a=rand()*TAU,r=(.3+1.1*rand())*colony,cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r;
+        if(Math.abs(cx)>S.width*.49||Math.abs(cz)>S.depth*.49||edge(cx,cz)<.3||trail(cx,cz)<1.6||normalAt(cx,cz)[1]<.62||FLR.damp(cx,cz)<.12)continue;put(name,cx,heightAt(cx,cz)-.03,cz,size()*(.7+.3*rand()));placed++;}}}};
   const patch=(x,z,f,ox,oz)=>fbm(x*f+ox,z*f+oz);
   // Dry to moist forest floor.
   scatter('forb',14000,(w,e,x,z)=>(1-w)*clamp(.05+1.2*patch(x,z,.03,-7.3,19.2),0,.92)*(.4+.6*shade(x,z)),()=>.16+rand()*.12);
@@ -1346,13 +1368,13 @@ if(S.understorey&&gd>0){
     const cap=Math.min(60000,Math.floor(34000*footprint*gd));let placed=0;
     for(let k=0;k<cap*8&&placed<cap;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,e=edge(x,z);if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;
       const r=ecoAt(x,z),Gl=r.com.ground;if(!Gl)continue;const w={};let fit=0,tot=0;for(const [sp,c] of Object.entries(Gl.species)){const v=ecoSuit(r,sp);w[sp]=c*v;fit+=c*v;tot+=c;}
-      const p=clamp(Gl.density/4000,.15,2.2)*.5*Math.pow(tot?fit/tot:0,.7)*bank(e)*clamp(.3+1.4*patch(x,z,.022,31.7,-12.1),0,1.4);
+      const p=clamp(Gl.density/4000,.15,2.2)*.5*Math.pow(tot?fit/tot:0,.7)*bank(e)*clamp(.3+1.4*patch(x,z,.022,31.7,-12.1),0,1.4)*(FLR?FLR.bias(x,z,'fern'):1);
       if(rand()>=p||rand()>=Math.min(1,landGate(x,z,'ground')))continue;const sp=weighted(w),slot=SLOT[sp];if(!slot)continue;
       put(slot[0],x,heightAt(x,z)-.03,z,slot[0]==='fern'?.45+rand()*.6:.75+rand()*.55,0,slot[1][Math.floor(rand()*slot[1].length)]);placed++;}
   }
-  if(!VEGCOM&&!ECO)scatter('fern',30000,(w,e,x,z)=>bank(e)*clamp(-.05+.5*Math.min(w,.7)+1.5*patch(x,z,.022,31.7,-12.1),0,.97)*(1-.6*smooth(clamp((w-.6)/.3,0,1))),()=>.45+rand()*.6);
+  if(!VEGCOM&&!ECO)scatter('fern',30000,(w,e,x,z)=>bank(e)*clamp(-.05+.5*Math.min(w,.7)+1.5*patch(x,z,.022,31.7,-12.1),0,.97)*(1-.6*smooth(clamp((w-.6)/.3,0,1))),()=>.45+rand()*.6,8,1);
   // Moist to wet: tall ferns (cinnamon / royal fern) on wet ground under cover, sedges and rushes in the open wet.
-  if(!VEGCOM&&!ECO)scatter('tallfern',4500,(w,e,x,z)=>bank(e)*smooth(clamp((w-.3)/.4,0,1))*(.35+.65*shade(x,z))*clamp(.1+1.6*patch(x,z,.03,12.9,3.3),0,1),()=>.75+rand()*.55,14);
+  if(!VEGCOM&&!ECO)scatter('tallfern',4500,(w,e,x,z)=>bank(e)*smooth(clamp((w-.3)/.4,0,1))*(.35+.65*shade(x,z))*clamp(.1+1.6*patch(x,z,.03,12.9,3.3),0,1),()=>.75+rand()*.55,14,1.4);
   scatter('sedge',14000,(w,e,x,z)=>Math.max(smooth(clamp((w-.35)/.4,0,1))*.9,e<8?.9*(1-e/8):0,.04+.2*Math.max(0,-patch(x,z,.02,-3.1,8.4))),()=>.25+rand()*.32,14);
   scatter('rush',9000,(w,e,x,z)=>Math.max(smooth(clamp((w-.5)/.35,0,1))*(1-.6*shade(x,z)),e<5?.6:0)*clamp(.35+1.3*patch(x,z,.04,-21.4,6.6),0,1),()=>.45+rand()*.45,16);
   // Water's edge and saturated ground: cattails, in stands.
@@ -1380,6 +1402,7 @@ if(S.deadwood){
   drop('log',2400,()=>3+rand()*rand()*11,.006);drop('stump',900,()=>.35+rand()*.75,.04);
 }
 forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=new Float32Array(lists[i]);g.n=lists[i].length/8;});updateLOD(true);
+if(window.Groundcover)Groundcover.forest(lists); // the forest floor: the wood goes in, and the field is worked out in the background
 S.trees=treeCount;S.cover={species:speciesCount,trees:treeCount,snags:snagCount,deadwood:logCount,tallShrubs:shrubCount,low:lowCount,ground:forestGroups.reduce((s,g)=>s+(g.pv||['spruce','maple','shrub','tallshrub','alder','heath','snag','log','stump'].includes(g.name)||g.name==='rock'||g.sp.stone||VEG_TREES.includes(g.name)?0:g.n),0)};$('speciesStats').textContent=Object.entries(speciesCount).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SPECIES[k].name} ${Math.round(n/Math.max(1,treeCount-snagCount)*100)}%`).join(' · ');
 {const ec=Object.entries(ecoCount),et=ec.reduce((t,[,n])=>t+n,0);S.cover.communities=ECO?Object.fromEntries(ec):null;if(ECO&&et)$('speciesStats').textContent='Communities: '+ec.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${VegEcology.COMMUNITIES[k]?.name||k} ${Math.round(n/et*100)}%`).join(' · ')+' — Trees: '+$('speciesStats').textContent;}
 $('treeCount').textContent=treeCount.toLocaleString();S.forestRev=(S.forestRev||0)+1;if(window.VegApp)VegApp.afterForest();}
@@ -1470,7 +1493,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
-  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);
+  if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);if(typeof floorUniforms==='function')floorUniforms(terrainProgram);
   if(ground)drawTerrain(mul4(proj,view),shot?0:undefined);
   if(ground&&S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
     if(S.hyd.model)drawMesh(modelMesh,1);if(S.hyd.mapped)drawMesh(mappedMesh,1);
@@ -1484,6 +1507,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(ground&&!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
   if(!shot&&!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
+  if(!shot&&!S.bare&&!S.hillshade&&typeof drawFloor==='function')drawFloor(proj,view,time); // forest-floor detail (groundcover.js)
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
   if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);

@@ -151,6 +151,14 @@
           <button id="paintOpen" class="outlined-button" title="Brush vegetation types onto the land: forest types, swamp, bog, marsh, thicket, meadow, barren… (B)"><span>✎</span> PAINT BIOMES</button>
           <div class="tab-sub">FOREST FLOOR AND SITE</div>
           <div class="switch-row"><label for="deadwoodToggle" title="Standing dead trees, fallen logs and stumps">Deadwood</label><input id="deadwoodToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="floorGroundToggle" title="The forest floor from the trees, wood and water around each point: needle litter under conifers, leaf litter under hardwoods, damp fern ground in moist hollows, moss round logs, stumps, stones and stems; worn grit at trail and road edges">Forest floor from the trees</label><input id="floorGroundToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="floorDetailToggle" title="Close to you the floor in 3D: curled fallen leaves, needle drifts, mats of feather moss, twigs and trail grit">Forest floor detail</label><input id="floorDetailToggle" type="checkbox" checked role="switch" /></div>
+          <div class="slider-label"><span title="How much forest-floor detail is drawn (0–150%)">Floor detail amount</span><output id="floorAmountValue">100%</output></div><input id="floorAmount" class="range" type="range" min="0" max="150" step="10" value="100" />
+          <div class="select-row"><label for="floorQuality" title="How far and how finely the floor detail is drawn: lower is faster">Floor detail reach</label><select id="floorQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+          <div class="switch-row"><label for="floorPlantsToggle" title="Ferns gather in damp pockets (in colonies), moss round wood and in wet hollows, grass thins on needle litter">Ground plants follow the floor</label><input id="floorPlantsToggle" type="checkbox" checked role="switch" /></div>
+          <div class="switch-row"><label for="floorOverlayToggle" title="Draw the substrate field over the ground">Show the substrate field</label><input id="floorOverlayToggle" type="checkbox" role="switch" /></div>
+          <div class="hydro-stats" id="floorLegend" hidden><span style="color:#eb941f">■</span> needle litter · <span style="color:#ccb37a">■</span> leaf litter · <span style="color:#387aeb">■</span> damp fern ground · <span style="color:#3dbd3d">■</span> moss (darker round wood)</div>
+          <div class="hydro-stats" id="floorStats"></div>
           <div class="switch-row"><label for="waterToggle">Demonstration stream</label><input id="waterToggle" type="checkbox" checked role="switch" /></div>
           <div class="hydro-stats" id="speciesStats" title="Species are inferred from wetness, canopy openness and tree height, not from an inventory"></div>
           <button id="regenButton" class="outlined-button"><span>✳</span> REGENERATE VEGETATION</button>
@@ -378,6 +386,7 @@
   <script src="terrainlod.js" defer></script>
   <script src="rings.js" defer></script>
   <script src="nav.js" defer></script>
+  <script src="groundcover.js" defer></script>
   <script src="app.js" defer></script>
   <script src="surround.js" defer></script>
   <script src="post.js" defer></script>

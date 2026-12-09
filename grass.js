@@ -558,6 +558,8 @@ void main(){
   load();
 
   window.GrassPaint = { state: GRASS, core: G, N: NN, TYPES: G.TYPES, begin, to, end, cancel, undo, redo, region, flood, pick, valueAt, fill: fillAll, clear: clearAll, color, planDraw,
+    // the terrain's heights and still-water levels as textures (the forest floor's patches stand on them too)
+    groundTextures: () => (syncHeights() ? { h: T.h, w: T.w } : null),
     label: () => (erasing() ? 'ERASING GRASS' : 'GRASS · ' + typeOf(GRASS.type).label), setType, setDensity, setShow, setAmount, setHeight, setQuality, load,
     // for scripts and tests: one dab of the brush at a point
     dab: (x, z, type) => { if (type) setType(type); begin(); to(x, z); end(); } };

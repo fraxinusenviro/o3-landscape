@@ -733,7 +733,7 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 **Drive** (`4`)
 - Five vehicles (`drive.js`; *Vehicle* in the Move tab): the **Raptor 4×4** (the default), a **trail 4×4**, an **ATV** with its
   rider, a **monster truck** and a **classic pickup**, each with its own wheelbase, track, wheels, suspension travel, power and
-  grip. The trail 4×4, the ATV and the monster truck are modelled from smooth-shaded parts (bodies with rounded, bevelled edges;
+  grip. The trail 4×4 and the monster truck are modelled from smooth-shaded parts (bodies with rounded, bevelled edges;
   tubes; lathed tyres with tread lugs; spoked rims) and drawn with clear-coated paint, glass and chrome that reflect the sky and
   catch the sun.
 - The **Raptor 4×4** is read from a model file (`vehicles/raptor_4x4.glb`, about 335,000 triangles; under the *Battery saver*
@@ -744,6 +744,11 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   (`Steer_` nodes) steer and ride with it without turning. From the cab you look out from the driver's seat across its own
   dashboard and steering wheel. The modelled **field pickup** it replaced is no longer in the list. It stands in only while the
   Raptor's file is read, or if it cannot be read.
+- The **ATV** is read from a model file the same way (`vehicles/atv_4x4.glb`, about 300,000 triangles; `vehicles/atv_4x4_mobile.glb`,
+  about 87,000, under *Battery saver*), the first time it is chosen: 1.46 m wheelbase, 1.01 m track, 0.34 m wheels. Its olive
+  paint takes the truck colour. Its handlebars (`Handlebar` nodes) turn with the front wheels about their pivot. The file has no
+  rider, so one is modelled in code (`atvRider`): sitting on the saddle with feet on the footboards, in a hi-vis vest and helmet.
+  The rider's forearms and hands turn with the bars, and the rider is left out in the cab view, where you are the rider.
 - The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
   Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
   finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,

@@ -2,9 +2,9 @@
  *
  * A fourth way to move: a vehicle you drive over the terrain (key 4, or DRIVE in the Move tab and the button bar).
  *
- *  THE VEHICLES  Raptor 4×4 (the default) and a classic pickup, read from model files (vehicles/, see loadModel); Trail 4×4 ·
- *                ATV (with its rider) · Monster truck, and the field pickup the Raptor replaced (kept out of the list, it stands
- *                in while the Raptor's file is read or if it cannot be). Each of those is modelled here from smooth-shaded
+ *  THE VEHICLES  Raptor 4×4 (the default), ATV (with its rider, who is modelled here) and a classic pickup, read from model
+ *                files (vehicles/, see loadModel); Trail 4×4 · Monster truck, and the field pickup the Raptor replaced (kept out
+ *                of the list, it stands in while the Raptor's file is read or if it cannot be). Each of those is modelled here from smooth-shaded
  *                parts — bodies extruded from their side profiles with rounded corners and bevelled edges, tubes for frames,
  *                cages and suspension, lathed tyres with tread lugs and spoked rims — and drawn with real materials:
  *                clear-coated paint, glass and chrome that reflect the sky and ground and catch the sun, matt plastics and
@@ -45,7 +45,14 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       WB: 3.57, TR: 1.98, WR: 0.512, WW: 0.45, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, travel: [0.22, 0.14] },
     pickup: { name: 'Field pickup', tag: 'PICKUP', hidden: true, WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
     jeep: { name: 'Trail 4×4', tag: '4×4', WB: 2.42, TR: 1.56, WR: 0.43, WW: 0.32, half: [0.95, 2.05], eye: [-0.36, 1.62, -0.25], cam: [1.6, 7], power: 1.12, top: 0.95, grip: 1.15, climb: 1.3, travel: [0.26, 0.16], lugs: 22, spokes: 6 },
-    atv: { name: 'ATV', tag: 'ATV', WB: 1.28, TR: 0.98, WR: 0.31, WW: 0.25, half: [0.62, 1.05], eye: [0, 1.62, -0.28], cam: [1.15, 5.2], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, travel: [0.16, 0.12], lugs: 16, spokes: 4 },
+    // The ATV, from its own model file, read like the Raptor. Its handlebars (`bars`, turning about `barsAt`, a point in the
+    // file's own coordinates) steer with the front wheels. The file has no rider, so `rider` models one (see atvRider).
+    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], rider: (g, h) => atvRider(g, h),
+      mats: { 'Olive metallic paint': 'paint', 'Olive accent': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Rack coating': 'trim', Decal: 'enamel', 'Lens clear': null,
+        Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Engine alloy': 'rim', 'Exhaust steel': 'rim', 'Spring red': 'enamel', 'Tow red': 'enamel',
+        Leather: 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre', 'Grip rubber': 'tyre' },
+      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+      WB: 1.46, TR: 1.01, WR: 0.337, WW: 0.284, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, travel: [0.12, 0.08] },
     monster: { name: 'Monster truck', tag: 'MONSTER', WB: 3.25, TR: 2.45, WR: 0.84, WW: 0.62, half: [1.5, 2.65], eye: [-0.4, 2.62, 0.05], cam: [2.6, 10.5], power: 1.45, top: 1.08, grip: 0.95, climb: 1.4, travel: [0.48, 0.32], lugs: 26, spokes: 8 },
     // A vehicle from a model file (glb): its body and wheels are read from the file (see loadModel). `scale` brings it to
     // metres; `wheels` names the nodes that are wheels; `paint` is the palette colour that takes the truck colour; `looks` gives
@@ -232,25 +239,16 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     g('inside').tube([-0.77, 1.94, 0.95], [0.77, 1.94, 0.95], 0.035, 8);
     gauges(g, -0.36, 1.305, 0.72); steeringWheel(g('inside'), [-0.36, 1.3, 0.52], 1.2, 0.78);
   }
-  function atvBody(g) {
-    // A utility ATV: tube frame, front and rear plastics with racks, seat, handlebars, lamps; and its rider (in the chase view).
-    for (const sd of [-1, 1]) { g('dark').tube([sd * 0.2, 0.32, -0.85], [sd * 0.2, 0.32, 0.85], 0.025, 8); g('dark').tube([sd * 0.2, 0.32, 0.85], [sd * 0.22, 0.62, 1.0], 0.025, 8); g('dark').tube([sd * 0.2, 0.32, -0.85], [sd * 0.22, 0.62, -0.98], 0.025, 8); }
-    g('trim').rbox([0, 0.44, 0.0], [0.42, 0.3, 0.6], 0.06);   // engine
-    g('paint').rext([[0.22, 0.6], [0.36, 0.5], [1.12, 0.5], [1.26, 0.66], [1.06, 0.84], [0.3, 0.84]], 0.55, 0.08, 0.06);
-    g('paint').rext([[-1.16, 0.62], [-1.0, 0.5], [-0.32, 0.5], [-0.12, 0.66], [-0.24, 0.84], [-1.08, 0.84]], 0.55, 0.08, 0.06);
-    g('paint').rext([[-0.05, 0.7], [0.05, 0.66], [0.36, 0.7], [0.32, 0.95], [0.05, 0.92]], 0.22, 0.06, 0.04);   // tank
-    g('seat').rext([[-0.78, 0.84], [0.12, 0.86], [0.2, 0.92], [0.05, 0.99], [-0.72, 0.97]], 0.2, 0.05, 0.04);
-    for (const [z0, z1] of [[0.38, 1.08], [-1.1, -0.42]]) { for (const sd of [-1, 1]) g('dark').tube([sd * 0.45, 0.9, z0], [sd * 0.45, 0.9, z1], 0.018, 6); for (let k = 0; k <= 4; k++) { const z = z0 + (z1 - z0) * k / 4; g('dark').tube([-0.45, 0.9, z], [0.45, 0.9, z], 0.014, 6); }
-      for (const sd of [-1, 1]) for (const z of [z0, z1]) g('dark').tube([sd * 0.45, 0.84, z], [sd * 0.45, 0.9, z], 0.016, 6); }
-    g('dark').tube([0, 0.82, 0.34], [0, 1.06, 0.44], 0.028, 8); g('chrome').tube([-0.4, 1.08, 0.42], [0.4, 1.08, 0.42], 0.016, 8); for (const sd of [-1, 1]) g('trim').tube([sd * 0.3, 1.08, 0.42], [sd * 0.42, 1.08, 0.42], 0.024, 8);
-    for (const sd of [-1, 1]) { g('light').ball([sd * 0.2, 0.74, 1.26], 0.065, 'z'); g('red').rbox([sd * 0.25, 0.68, -1.15], [0.12, 0.06, 0.03], 0.01); g('dark').rbox([sd * 0.3, 0.38, -0.25], [0.18, 0.03, 0.42], 0.01); }
-    // the rider: sitting, hands on the bars, feet on the boards; hi-vis vest, helmet with visor
+  /* The ATV's rider, for the model ATV (whose file has none): sitting on its saddle, feet on the footboards, hi-vis vest and
+   * helmet with visor. Built about the ATV's own origin (on the ground midway between the axles); `g` takes what rides with the
+   * body, `h` the forearms and hands, which steer with the handlebars. Left out in the cab view, where you are the rider. */
+  function atvRider(g, h) {
     const R = g('rider'), v = g('vest'), s = g('skin'), hm = g('helmet'), vs = g('glass');
-    for (const sd of [-1, 1]) { R.tube([sd * 0.14, 1.0, -0.32], [sd * 0.18, 1.02, 0.1], 0.08, 10, 0.07); R.tube([sd * 0.18, 1.02, 0.1], [sd * 0.24, 0.5, 0.0], 0.065, 10, 0.055); g('dark').rbox([sd * 0.26, 0.42, 0.05], [0.12, 0.1, 0.26], 0.04);
-      v.tube([sd * 0.2, 1.42, -0.2], [sd * 0.3, 1.18, 0.05], 0.055, 8, 0.05); R.tube([sd * 0.3, 1.18, 0.05], [sd * 0.33, 1.1, 0.4], 0.05, 8, 0.045); s.ball([sd * 0.34, 1.09, 0.42], 0.045); }
-    v.rext([[-0.42, 0.98], [-0.18, 0.98], [-0.08, 1.47], [-0.32, 1.5]], (y) => 0.2 - 0.03 * clamp((y - 1.2) / 0.3, 0, 1), 0.1, 0.06);
-    g('band').rext([[-0.38, 1.12], [-0.13, 1.12], [-0.12, 1.16], [-0.37, 1.16]], 0.205, 0.0, 0.01); g('band').rext([[-0.35, 1.3], [-0.1, 1.3], [-0.09, 1.34], [-0.34, 1.34]], 0.195, 0.0, 0.01);
-    s.tube([0, 1.47, -0.22], [0, 1.56, -0.2], 0.05, 8); hm.ball([0, 1.7, -0.18], 0.15, 'z'); vs.rext([[-0.1, 1.62], [0.03, 1.66], [0.01, 1.78], [-0.08, 1.76]], 0.11, 0.03, 0.02);
+    for (const sd of [-1, 1]) { R.tube([sd * 0.13, 1.14, -0.34], [sd * 0.27, 1.17, 0.06], 0.08, 10, 0.07); R.tube([sd * 0.27, 1.17, 0.06], [sd * 0.36, 0.64, 0.0], 0.065, 10, 0.055); g('dark').rbox([sd * 0.37, 0.59, 0.04], [0.12, 0.1, 0.27], 0.04);
+      v.tube([sd * 0.2, 1.54, -0.22], [sd * 0.32, 1.32, 0.0], 0.055, 8, 0.05); h('rider').tube([sd * 0.32, 1.32, 0.0], [sd * 0.4, 1.23, 0.23], 0.05, 8, 0.045); h('skin').ball([sd * 0.41, 1.22, 0.26], 0.045); }
+    v.rext([[-0.44, 1.1], [-0.2, 1.1], [-0.1, 1.59], [-0.34, 1.62]], (y) => 0.2 - 0.03 * clamp((y - 1.32) / 0.3, 0, 1), 0.1, 0.06);
+    g('band').rext([[-0.4, 1.24], [-0.15, 1.24], [-0.14, 1.28], [-0.39, 1.28]], 0.205, 0.0, 0.01); g('band').rext([[-0.37, 1.42], [-0.12, 1.42], [-0.11, 1.46], [-0.36, 1.46]], 0.195, 0.0, 0.01);
+    s.tube([0, 1.59, -0.24], [0, 1.68, -0.22], 0.05, 8); hm.ball([0, 1.82, -0.2], 0.15, 'z'); vs.rext([[-0.12, 1.74], [0.01, 1.78], [-0.01, 1.9], [-0.1, 1.88]], 0.11, 0.03, 0.02);
   }
   function monsterBody(g) {
     pickupBody(g, 0.98);
@@ -264,7 +262,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     K.tube([-0.8, 3.05, -1.4], [0.8, 3.05, -1.4], 0.045, 10); K.tube([-0.8, 3.05, -2.4], [0.8, 3.05, -2.4], 0.045, 10);
     for (const x of [-0.45, -0.15, 0.15, 0.45]) g('light').ball([x, 3.12, -1.4], 0.07, 'z');
   }
-  const BODIES = { pickup: pickupBody, jeep: jeepBody, atv: atvBody, monster: monsterBody };
+  const BODIES = { pickup: pickupBody, jeep: jeepBody, monster: monsterBody };
   // A wheel about its own axle (x): tyre with rounded shoulders (and tread lugs on the off-road tyres), a spoked rim and hub.
   function buildWheel(v) {
     const R = v.WR, W = v.WW, tyre = new Geo(), rim = new Geo(), hub = new Geo(), rr = v.lugs ? 0.62 : 0.6;
@@ -307,7 +305,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     const mean = (im) => { const d = im.data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; } return m.map((c) => c / (d.length / 4)); };
     // Every triangle, in car space, with its colour: [is a wheel, is a hub, colour key, look, 3 × (position, normal)].
     const tris = [];
-    for (const p of file.parts) { const im = pix[p.image], wheel = v.wheels.test(p.node), hub = !wheel && !!v.hubs && v.hubs.test(p.node), base = p.color.slice(0, 3).map(srgb);
+    for (const p of file.parts) { const im = pix[p.image], wheel = v.wheels.test(p.node), hub = !wheel && !!v.hubs && v.hubs.test(p.node), bar = !!v.bars && v.bars.test(p.node), base = p.color.slice(0, 3).map(srgb);
       if (v.mats && v.mats[p.material] === null) continue;
       const mcol = v.mats && (im ? mean(im).map((c, i) => c * p.color[i]) : base), mlook = v.mats && (lamps[p.material] || v.mats[p.material]);
       for (let t = 0; t < p.idx.length; t += 3) { const q = [];
@@ -317,7 +315,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
         else if (im) { const o = p.idx[t] * 8, u = p.v[o + 6] - Math.floor(p.v[o + 6]), w = p.v[o + 7] - Math.floor(p.v[o + 7]), i = (Math.min(im.height - 1, Math.floor(w * im.height)) * im.width + Math.min(im.width - 1, Math.floor(u * im.width))) * 4;
           col = [0, 1, 2].map((c) => im.data[i + c] * p.color[c]); key = hex(col); look = key === v.paint ? 'paint' : v.looks[key]; }
         if (look === 'glass' && v.belt && Math.min(q[0][1], q[2][1], q[4][1]) < v.belt) { look = 'dark'; key += ':low'; }
-        tris.push({ wheel, hub, key, look: look || 'trim', col: col.map((c) => c / 255), q }); } }
+        tris.push({ wheel, hub, bar, key, look: look || 'trim', col: col.map((c) => c / 255), q }); } }
     // The wheels: one at each corner (in the order of WHEELS), found by which side of the vehicle and of the axles' midpoint it is on.
     const box = (list) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of list) for (let k = 0; k < 6; k += 2) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], t.q[k][c]); hi[c] = Math.max(hi[c], t.q[k][c]); } return { lo, hi, c: lo.map((l, c) => (l + hi[c]) / 2) }; };
     const wt = tris.filter((t) => t.wheel), all = box(wt); if (!wt.length) throw new Error('no wheels found in the model');
@@ -333,10 +331,17 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
         for (let k = 0; k < 6; k += 2) g.geo.vtx(sub(t.q[k], origin), t.q[k + 1]); }
       return [...G.values()].map((g) => ({ ...upload(g.geo), look: g.look, col: g.col, mt: (MAT[g.look] || MAT.trim)[1] })); };
     const inside = {}; if (v.inside) v.inside((k) => (inside[k] = inside[k] || new Geo()));
-    const bodyTris = tris.filter((t) => !t.wheel && !t.hub), bb = box(bodyTris);
+    const bodyTris = tris.filter((t) => !t.wheel && !t.hub && !t.bar), bb = box(bodyTris);
+    // Handlebars: about their pivot (`barsAt`, mirrored into car space); and a modelled rider, whose hands go with them.
+    const pivot = v.barsAt && [-v.barsAt[0] * s, v.barsAt[1] * s, v.barsAt[2] * s], barsAt = pivot && sub(pivot, O);
+    let rider = null, riderBars = null;
+    if (v.rider) { const G = {}, H = {}; v.rider((k) => (G[k] = G[k] || new Geo()), (k) => (H[k] = H[k] || new Geo()));
+      const up = (geo, k, o) => { if (o) for (let i = 0; i < geo.v.length; i += 8) { geo.v[i] -= o[0]; geo.v[i + 1] -= o[1]; geo.v[i + 2] -= o[2]; } const look = k === 'rider' ? 'cloth' : k; return { ...upload(geo), look, col: MAT[look][0], mt: MAT[look][1] }; };
+      rider = Object.keys(G).map((k) => up(G[k], k)); riderBars = Object.keys(H).map((k) => up(H[k], k, barsAt)); }
     // A model vehicle has a left wheel and a right one (the fronts' shapes serve the rears), and the same for the hubs.
     return (MESHES[id] = { parts: groups(bodyTris, O), inside: Object.keys(inside).map((k) => ({ ...upload(inside[k]), look: k, col: MAT[k][0], mt: MAT[k][1] })), wheels: [groups(corner[0], W[0].c), groups(corner[1], W[1].c)],
       hubs: hubs[0].length ? [groups(hubs[0], W[0].c), groups(hubs[1], W[1].c)] : null,
+      bars: pivot ? groups(tris.filter((t) => t.bar), pivot) : null, barsAt, rider, riderBars,
       measured, extent: [sub(bb.lo, O), sub(bb.hi, O)], triangles: tris.length });
   }
   // The vehicle asked for. The Raptor is the default; until its file has been read (the first time Drive is entered) the field
@@ -562,7 +567,10 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O));
     const part = (p) => { const c = p.col || paint; gl.uniform4f(U('uColor'), c[0], c[1], c[2], 1); gl.uniform4f(U('uMat'), p.mt[0], p.mt[1], p.mt[2], p.mt[3]); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.count); };
     // A model vehicle: its colour groups; from the cab its glass is left out (the windows are openings) and the cab's own pieces are drawn.
-    if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part); }
+    if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part); else if (M.rider) M.rider.forEach(part);
+      // The handlebars (and the rider's hands on them) turn with the front wheels about their pivot.
+      if (M.bars) { const a = DRIVE.steer, ca = Math.cos(a), sa = Math.sin(a), X = [0, 1, 2].map((q) => B.R[q] * ca - B.F[q] * sa), Z = [0, 1, 2].map((q) => B.F[q] * ca + B.R[q] * sa);
+        gl.uniformMatrix4fv(U('uModel'), false, mat(X, B.U, Z, toWorld(B, M.barsAt))); M.bars.forEach(part); if (!inCab && M.riderBars) M.riderBars.forEach(part); } }
     else for (const k in M.body) {
       if (inCab ? k === 'cabPaint' || k === 'cabTrim' || k === 'glass' || k === 'rider' || k === 'vest' || k === 'helmet' || k === 'skin' || k === 'band' : k === 'inside') continue;
       draw(M.body[k], k === 'rider' ? 'cloth' : k);
@@ -580,7 +588,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       gl.uniformMatrix4fv(U('uModel'), false, mat(X, Y, Z, pos));
       if (M.wheels) M.wheels[sd < 0 ? 0 : 1].forEach(part); // a model vehicle has a left wheel and a right one
       if (M.hubs) { gl.uniformMatrix4fv(U('uModel'), false, mat(X, B.U, Zs, pos)); M.hubs[sd < 0 ? 0 : 1].forEach(part); } // they steer and ride, but do not turn
-      else { draw(M.wheel.tyre, 'tyre'); draw(M.wheel.rim, D.vehicle === 'monster' || D.vehicle === 'atv' ? 'rimDark' : 'rim'); draw(M.wheel.hub, 'chrome'); }
+      else { draw(M.wheel.tyre, 'tyre'); draw(M.wheel.rim, D.vehicle === 'monster' ? 'rimDark' : 'rim'); draw(M.wheel.hub, 'chrome'); }
     });
     // The pickup's spare lies flat in its bed; the 4×4 carries one on its tailgate.
     if (D.vehicle === 'pickup') { const O = toWorld(B, [-0.45, 0.86, -2.12]); gl.uniformMatrix4fv(U('uModel'), false, mat(B.U, B.R, B.F, O)); draw(M.wheel.tyre, 'tyre'); draw(M.wheel.rim, 'rim'); }

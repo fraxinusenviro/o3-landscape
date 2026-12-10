@@ -188,6 +188,35 @@ last stroke, **Clear all** everything. The strokes are kept in this browser, by 
 6,000 of them; the planet opened again is as it was left, and a square landed on worked ground has the new ground and
 biomes.
 
+**Streamed forest (experimental, off by default)** — `forestlayer.js`, `forestworker.js`. Tick **Streamed forest** in
+the planet's panel (or open the page with `?forest=1`) and the plants above are replaced by a forest built the way
+large open worlds do it, so that a tree is the same tree from the ground to orbit:
+
+- **Forest tiles** describe patches of ground, not trees: four linear bytes a texel (R density as the chance a candidate
+  is kept; G two kinds of tree, four bits each; B the chance of the second kind; A a size factor, where a tree's height
+  is its kind's nominal height × (0.35 + 0.9 × A/255) × (1 ± 0.14)), with a separate byte saying whether there is data
+  at all. Species pairs are read exactly, never filtered or averaged. Coarser tiles are sampled at their own scale.
+- **Seed cells** are fixed on the ground (about 192 m; 245 m on a 10 km planet, whose cube faces divide by powers of
+  two), each 64 × 64 candidate *lanes*. A lane's whole-number address and the planet's seed are hashed, separately,
+  for its place in the lane, whether it is kept, its kind, height, turn and tint. Tile level, eye position and loading
+  order never enter, so zooming, reloading or revisiting cannot move a tree. Density is corrected for the ground a
+  lane covers, so the cube's stretch does not thin the forest. Trunks stand along the planet's "up".
+- **Tiers** are chosen by a tree's height on the screen in canvas pixels, `height / (2 · distance · tan(fov/2)) ×
+  canvas height`: 500 px and over the full model, 200–500 the light model, 3–200 one picture on a quad, under 3 the
+  ground's colour only. The pictures are **placeholders**: one side view of each kind, taken from its light model.
+- **Where it runs.** WebGL 2 has no compute shaders, so cells are made in a worker (on the page if a worker cannot
+  start) and drawn instanced, 32 bytes a tree, under fixed caps (cells in reach, trees drawn, cells being made, uploads a
+  frame). Past a cap the ground's canopy colour stays. Cells left behind are freed; nothing is kept for the planet.
+- **DEBUG** beside the tick shows seed-cell outlines, the texel under the eye, counts by tier, and colours by tier or
+  by placement. `OzonePlanetView.route()` in the console flies a fixed ground-to-orbit journey and returns frame times.
+
+The trees are **modelled placements, not surveyed trees**. On the planet their density and kinds come from its biomes
+(painted ones included), which is also what colours the ground, so the three views agree. `forestlayer.js` also holds an
+offline, formula-made Acadian fixture (stands in tenths, a lake, an open bog, a treed bog, a brook swamp, a cut, a
+strip with no data) used by `test/forestlayer.test.js`. Not yet done: real Nova Scotia inputs (forest inventory,
+HRDEM, CHM, wetlands) on the local terrain, the ground plants in this mode, views of a tree from other angles, and
+feeding coarse forest tiles to the terrain's colour.
+
 **Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
 square (250 m to 4 km a side, and no more than 0.8 of the radius) out of the planet, laid out flat with distances and

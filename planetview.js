@@ -89,6 +89,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-row" id="gvBrushRow" hidden title="The brush's radius on the ground">Brush <input id="gvBrush" class="range" type="range" min="0" max="100" step="1" /><output id="gvBrushValue"></output></label>
 <div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
 <small id="gvEdits"></small>
+<label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label></div>
 <div class="gv-land"><b>Working square</b><small id="gvSpot">—</small>
 <label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
@@ -96,6 +97,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <small class="gv-hint" id="gvHint"></small></div>
 </div>
 <button id="gvFwd" class="gv-fwd" type="button" aria-label="Move forward">▲</button>
+<pre id="gvForestDbg" class="gv-dbg" hidden></pre>
 <div id="gvStatus" class="gv-status" role="status" aria-live="polite"></div>`;
 
   /* ------------------------------------------------------------------------------------------------------ shaders */
@@ -152,7 +154,7 @@ void main(){vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length
       for(int i=0;i<7;i++){float wi=i<4?vGa[i]:vGb[i-4];if(wi<.03)continue;float l=float(i);vec3 t=vec3(0.);
         if(bw.x>.02)t+=textureGrad(uGT,vec3(vTex.yz,l),gx.yz,gy.yz).rgb*bw.x;if(bw.y>.02)t+=textureGrad(uGT,vec3(vTex.xz,l),gx.xz,gy.xz).rgb*bw.y;if(bw.z>.02)t+=textureGrad(uGT,vec3(vTex.xy,l),gx.xy,gy.xy).rgb*bw.z;
         t=pow(t,vec3(2.2));ratio+=wi*t/uGAvg[i];photo+=wi*t;ws+=wi;}
-      if(ws>.05){ratio/=ws;photo/=ws;alb=mix(alb,mix(alb*ratio,photo,.45),exp(-dist/240.)*min(ws*1.5,1.));}
+      if(ws>.05){ratio/=ws;photo/=ws;float nk=exp(-dist/240.)*min(ws*1.5,1.);alb=mix(alb,mix(alb*ratio,photo,.45)*mix(1.,.42,vCol.a),nk);} // near: the forest floor, in its trees' shade; far: the canopy's colour
     }else alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);
     n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf);}
   vec3 amb=vec3(.16,.22,.32)*day*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
@@ -186,17 +188,17 @@ void main(){vec3 n=normalize(vN);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4
   const PLANT_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNorm;layout(location=2) in vec2 aUV;layout(location=3) in float aPart;layout(location=4) in float aAO;
-layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;
-uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uWind;uniform vec2 uFade;uniform float uTime;
-out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO;
+layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;layout(location=7) in float iId;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uWind;uniform vec2 uFade;uniform float uTime,uDry;
+out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO,vId;
 void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPos.y,aPos.x*s+aPos.z*c)*iPos.w,ln=vec3(aNorm.x*c-aNorm.z*s,aNorm.y,aNorm.x*s+aNorm.z*c);
   float ph=uTime*uWind.z*.35+iRot.x*3.+dot(iPos.xyz,vec3(.07));vec3 sp=lp;sp.xz+=vec2(sin(ph),cos(ph*.83))*uWind.x*lp.y*aPos.y*4.;if(aPart>1.5)sp+=ln*sin(uTime*uWind.z+dot(lp,vec3(2.3)))*uWind.y*.12;
   vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));
-  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;vTint=iRot.yz;gl_Position=uVP*vec4(vRel,1.);}`;
+  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;vTint=vec2(iRot.y,iRot.z*uDry);vId=iId;gl_Position=uVP*vec4(vRel,1.);}`;
   const PLANT_FS = `#version 300 es
 precision highp float;
-in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO;
-uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor;uniform float uProjScale;out vec4 o;
+in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO,vId;
+uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor,uDbg;uniform float uProjScale;out vec4 o;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
@@ -216,7 +218,23 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
   vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
   vec3 c=lin*(amb+uSunCol*diff*2.6*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
   if(leaf)c+=lin*uSunCol*vec3(1.,1.05,.6)*pow(max(dot(-V,uSunDir),0.),4.)*.7;
-  o=vec4(pow(1.-exp(-c*1.15),vec3(1./2.2)),1.);}`;
+  o=vec4(pow(1.-exp(-c*1.15),vec3(1./2.2)),1.);
+  if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
+  // A tree far off: one picture of its kind on one quad, standing on the tree's own foot, turned to the eye (and laid
+  // toward the eye's "up" when seen from overhead, so a forest seen from orbit is crowns, not edges). A placeholder.
+  const IMP_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aQ;layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;layout(location=7) in float iId;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCamUp;uniform vec4 uTile;uniform float uSpan;out vec2 vUV;out float vBright,vId;
+void main(){vec3 base=iPos.xyz+uOff,up=uB[1],toEye=normalize(-base);float over=smoothstep(.55,.95,abs(dot(up,toEye)));vec3 ax=normalize(mix(up,uCamUp,over)),right=normalize(cross(ax,toEye));
+  float h=iPos.w,flip=fract(iRot.x*.5)>.5?-1.:1.;vec3 rel=base+right*aQ.x*uSpan*h+ax*aQ.y*1.04*h*mix(1.,.8,over);
+  vUV=uTile.xy+vec2(.5+.5*aQ.x*flip,aQ.y)*uTile.zw;vBright=iRot.y;vId=iId;gl_Position=uVP*vec4(rel,1.);}`;
+  const IMP_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uImp;uniform vec3 uLight;uniform vec4 uDbg;in vec2 vUV;in float vBright,vId;out vec4 o;
+void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;o=vec4(t.rgb/max(t.a,.5)*uLight*vBright,1.);
+  if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
+
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
   const LINE_FS = `#version 300 es
@@ -244,7 +262,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), line: program(LINE_VS, LINE_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), line: program(LINE_VS, LINE_FS) };
     G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
@@ -313,25 +331,26 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
   const meshOf = (arr) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
-    [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
+    [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribDivisor(7, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
   /** What the engine has to grow plants with, or null where it is not up (then the simple shapes stand everywhere). */
   function nursery() { try { if (typeof VegTrees === 'undefined' || typeof VegAtlas === 'undefined' || !treeAtlas || !treeModelData) return null; return { VT: VegTrees, VA: VegAtlas, models: treeModelData }; } catch (e) { return null; } }
   /** Queue every kind of plant the biomes call for, and grow them one at a time between frames. */
   function growAll() {
     if (protos.size || !plantsOn) return; const N = nursery(); if (!N) return; const reg = (nm) => { const r = N.VA.regionsFor(nm)[0]; return [r.u0, r.v0, r.u1, r.v1]; };
     for (const id in FLORA) for (const e of FLORA[id]) { const k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: 10, tall: 0 }); growing.push(k); } }
+    if (FL.on) for (const a of FO.ARCHETYPES) { const e = [1, a[1], a[2], a[3], a[4]], k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: a[5] }); growing.push(k); } }
     for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = N.models[nm] || []; vs.forEach((m, i) => { const l = m.lods[nm === 'heath' ? Math.min(1, m.lods.length - 1) : 0];
       protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: [meshOf(l)], mat: { leafA: M[1], leafB: M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
-    const step = () => { const k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k), e = P.e;
-      try { const o = { stage: e[2] || 'mature', seed: 7 + protos.size * 13 + k.length }; if (e[3]) o.form = e[3]; const T = N.VT.generateTree(e[1], o), m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
-        P.lods = T.lods.map(meshOf); P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
-      } catch (err) { console.warn('[planet] ' + k + ' could not be grown: ' + (err.message || err)); P.failed = true; }
-      setTimeout(step, 12); };
     // Sizes are needed at once, to plant by (the shapes far off are the same plants): the generator's own figure for each.
     for (const k of growing) { const P = protos.get(k), e = P.e; try { const o = { stage: e[2] || 'mature' }; if (e[3]) o.form = e[3]; P.h = (Number(N.VT.resolveTreeParams(e[1], o).heightM) || 6) * (e[4] || 1); } catch (err) { P.h = 6; }
       P.kind = P.h < 4.5 && !/spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 2 : /spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 0 : 1; }
-    setTimeout(step, 60);
+    setTimeout(growStep, 60);
   }
+  function growStep() { const N = nursery(), k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k), e = P.e;
+      try { const o = { stage: e[2] || 'mature', seed: 7 + protos.size * 13 + k.length }; if (e[3]) o.form = e[3]; const T = N.VT.generateTree(e[1], o), m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
+        P.lods = T.lods.map(meshOf); { const a = T.lods[T.lods.length - 1]; let r = 0; for (let q = 0; q < a.length; q += 10) r = Math.max(r, Math.hypot(a[q], a[q + 2])); P.span = clamp(r * 1.03, 0.12, 1.3); } P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
+      } catch (err) { console.warn('[planet] ' + k + ' could not be grown: ' + (err.message || err)); P.failed = true; }
+      setTimeout(growStep, 12); }
   const FALLBACK_H = { rspruce: 19, bspruce: 13, bfir: 15, tamarack: 16, wbirch: 16, smaple: 22, rmaple: 19, ybirch: 20, hemlock: 21, wpine: 26, jpine: 13 };
   /** The size and kind of a plant of the list, whether or not the engine is there to grow it. */
   function plantOf(e) { const P = protos.get(pkey(e)); if (P) return P; const con = /spruce|fir|pine|hemlock|tamarack/.test(e[1]); let h = (FALLBACK_H[e[1]] || 1.2) * (e[4] || 1); if (e[2] === 'juvenile') h *= 0.4; if (e[3] === 'stunted') h *= 0.45; return { h, kind: h < 4.5 && !con ? 2 : con ? 0 : 1, key: pkey(e) }; }
@@ -375,6 +394,127 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
   }
 
+  /* --------------------------------------------------------------------------------- the streamed forest (experimental)
+   * Off unless asked for (the panel's "Streamed forest", or ?forest=1): then the plants above are not planted, and the
+   * forest is forestlayer.js's — fixed seed cells of candidate lanes, the same trees whatever the eye does, made in a
+   * worker (forestworker.js) and drawn by how tall each stands on the screen: the full model, the light model, one
+   * picture on a quad, or nothing (the ground's own canopy colour, which comes from the same biomes). The pictures
+   * are PLACEHOLDERS: one side view of each kind, taken here from its light model; no views from other angles yet.
+   * Nothing is kept for the planet: only the cells in reach, under fixed caps, and they are freed when left behind. */
+  const FO = window.OzoneForest, FCAP = { range: 5000, cells: 900, instances: 1400000, flight: 6, uploads: 3, queue: 64 };
+  const FL = { on: !!FO && (lsGet('ozone.forestLayer') === '1' || /[?&]forest=1/.test(location.search)), cells: new Map(), gen: 0, worker: null, flying: 0, geom: null, imp: null, debug: 0, preset: FO ? { ...FO.TIERS } : null, range: FCAP.range,
+    tot: { made: 0, genMs: 0, uploadMs: 0, uploads: 0, freed: 0, dropped: 0 }, s: {} };
+  const archKey = (a) => pkey([1, a[1], a[2], a[3], a[4]]);
+  function forestWorld() {
+    if (!FL.on || !world) return; FL.gen++; FL.geom = FO.sphereGeometry(PL, world); FL.flying = 0;
+    const edits = world.edits.map((s) => ({ ...s }));
+    if (!FL.worker && !FL.noWorker) { try { FL.worker = new Worker('forestworker.js'); FL.worker.onmessage = (ev) => { const m = ev.data; if (m.t !== 'cell') return; FL.flying = Math.max(0, FL.flying - 1); if (m.gen !== FL.gen || !FL.on) { FL.tot.dropped++; return; } FL.tot.genMs += m.ms; FL.tot.made++; m.cell.texels = m.texels; m.cell.valid = m.valid; (FL.arrived = FL.arrived || []).push(m.cell); };
+      FL.worker.onerror = (e) => { console.warn('[forest] the worker failed; cells are made on the page instead: ' + (e.message || e)); try { FL.worker.terminate(); } catch (x) { /* gone */ } FL.worker = null; FL.noWorker = true; FL.flying = 0; for (const [k, c] of FL.cells) if (c.wait) FL.cells.delete(k); }; } catch (e) { FL.noWorker = true; } }
+    if (FL.worker) FL.worker.postMessage({ t: 'world', p: world.p, edits, gen: FL.gen }); else { const source = FO.planetSource(PL, world); FL.local = { source, provider: FO.makeProvider(FL.geom, source, { cache: 64 }) }; }
+  }
+  function forestFree(c) { if (c.buf) { gl.deleteBuffer(c.buf); FL.tot.freed++; } }
+  /** Forget the cells within `reach` metres of d (all of them, with no d): what was done to the ground there is theirs to obey. */
+  function forestRedo(d, reach) { if (!FL.on) return; forestWorld(); for (const [k, c] of FL.cells) { if (d && c.center) { const R = world.R, x = c.center[0] - d[0] * R, y = c.center[1] - d[1] * R, z = c.center[2] - d[2] * R, q = c.radius + reach + world.peak; if (x * x + y * y + z * z > q * q) continue; } forestFree(c); FL.cells.delete(k); } FL.arrived = []; }
+  function forestOff() { for (const c of FL.cells.values()) forestFree(c); FL.cells.clear(); FL.arrived = []; FL.flying = 0; if (FL.worker) { FL.worker.terminate(); FL.worker = null; } FL.local = null; FL.s = {}; }
+  function forestSet(on) { on = !!on && !!FO; if (on === FL.on) return; FL.on = on; lsSet('ozone.forestLayer', on ? '1' : '0'); if (on) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); protos.size ? growForest() : growAll(); forestWorld(); } else forestOff(); if ($p('gvForest')) $p('gvForest').checked = on; forestHud(); }
+  /** The kinds of tree the forest's texels can name, added to what is grown. */
+  function growForest() { if (!FO || !nursery()) return; let added = 0; for (const a of FO.ARCHETYPES) { const e = [1, a[1], a[2], a[3], a[4]], k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: a[5], kind: a[6] }); growing.push(k); added++; } } if (added && grown) { grown = false; FL.imp = null; setTimeout(growStep, 30); } }
+  function forestTake(c) {
+    const t0 = performance.now(); { let h = 0; const a = new Uint32Array(c.data.buffer, 0, c.data.length); for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619); c.sum = h >>> 0; } // what was made, in one number: the same cell made again must give the same
+    c.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.bufferData(gl.ARRAY_BUFFER, c.data, gl.STATIC_DRAW); c.bytes = c.data.byteLength; c.data = null; c.used = frame;
+    c.basis = new Float32Array([c.east[0], c.east[1], c.east[2], c.up[0], c.up[1], c.up[2], c.north[0], c.north[1], c.north[2]]); c.tier = new Int8Array(16 * FO.BLOCKS * FO.BLOCKS).fill(-1);
+    // Where each drawing block's middle is, from the cell's: its trees are judged for size on the screen from there.
+    const B = FO.BLOCKS, pt = { p: [0, 0, 0], up: [0, 0, 0] }, mid = (c.base + c.top) / 2; c.bc = new Float32Array(B * B * 3); for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { FL.geom.point(c.f, c.ix + (i + 0.5) / B, c.iy + (j + 0.5) / B, pt); for (let q = 0; q < 3; q++) c.bc[(j * B + i) * 3 + q] = pt.p[q] + pt.up[q] * mid - c.center[q]; }
+    FL.cells.set(c.key, c); FL.tot.uploadMs += performance.now() - t0; FL.tot.uploads++;
+  }
+  /** One picture of each kind of tree, from its light model: the far tier's quad. A placeholder for a proper set of views. */
+  function forestBake() {
+    const N = 256, C = 4, tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), one = gl.createBuffer(), tiles = [];
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 9, gl.RGBA8, N * C, N * C); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, N * C, N * C); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]), gl.STATIC_DRAW);
+    gl.viewport(0, 0, N * C, N * C); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const u = G.plant.u, sd = unit([0.4, 0.75, 0.55]); gl.useProgram(G.plant.p); gl.uniformMatrix3fv(u.uB, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); gl.uniform3f(u.uOff, 0, 0, -60); gl.uniform3fv(u.uSunDir, sd); gl.uniform3f(u.uSunCol, 1, 1, 1); gl.uniform3f(u.uUpDir, 0, 1, 0);
+    gl.uniform1f(u.uTime, 0); gl.uniform3f(u.uWind, 0, 0, 0); gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform1f(u.uDry, 0); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
+    FO.ARCHETYPES.forEach((a, i) => { const P = protos.get(archKey(a)); tiles.push(null); if (!P || !P.ready) return; const span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)];
+      gl.viewport((i % C) * N, ((i / C) | 0) * N, N, N); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 2 / 1.04, 0, 0, 0, 0, -0.5 / Math.max(span, 0.5), 0, 0, -1, -30 / Math.max(span, 0.5), 1]));
+      gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale);
+      gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
+      tiles[i] = { rect: [(i % C) / C, ((i / C) | 0) / C, 1 / C, 1 / C], span }; });
+    gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteBuffer(one); gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (!G.impVao) { G.impVao = gl.createVertexArray(); gl.bindVertexArray(G.impVao); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 0, 1, 1, -1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      for (const a of [5, 6, 7]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); } gl.bindVertexArray(null); }
+    FL.imp = { tex, tiles, atlasPx: G.atlasPx };
+  }
+  const TIER_COL = [[1, 0.25, 0.2], [1, 0.8, 0.2], [0.3, 0.75, 1]];
+  /** Choose, ask for, take and draw the forest's cells for this frame. */
+  function forestDraw(VP, B, cull, sd, sunCol, now) {
+    const S = { sel: 0, ready: 0, waiting: 0, candidates: 0, survivors: 0, inst: [0, 0, 0], below: 0, draws: 0, overCells: 0, overInst: 0, overQueue: 0, bytes: 0 }; FL.s = S; if (!FL.geom) forestWorld();
+    // Arrivals first (a few a frame), then what to draw and what to ask for.
+    if (FL.arrived) for (let n = 0; n < FCAP.uploads && FL.arrived.length; n++) { const c = FL.arrived.shift(), w = FL.cells.get(c.key); if (w && w.wait) forestTake(c); }
+    const lift = world.peak * 1.4 + 45, sel = FO.selectSphere(PL, FL.geom, cam.pos, FL.range, { lift, cull, max: FCAP.cells }); S.sel = sel.length; S.overCells = sel.overflow || 0;
+    const real = plantsOn && grown && syncAtlas(); if (real && (!FL.imp || FL.imp.atlasPx !== G.atlasPx)) { if (FL.imp) gl.deleteTexture(FL.imp.tex); forestBake(); gl.viewport(0, 0, cv.width, cv.height); }
+    const fovPx = cv.height / (2 * Math.tan(FOV / 2)), P = FL.preset, by = new Map(), add = (tier, arch, c, o, first, count) => { const k = tier * 16 + arch; let l = by.get(k); if (!l) by.set(k, l = []); l.push(c, o, first, count); S.inst[tier] += count; };
+    let asked = 0, total = 0; const BB = FO.BLOCKS * FO.BLOCKS, br = FL.geom.edge / FO.BLOCKS * 0.75;
+    for (const s of sel) {
+      const key = s[0] + '/' + s[1] + '/' + s[2]; let c = FL.cells.get(key);
+      if (!c) { if (FL.worker) { if (FL.flying < FCAP.flight && asked < FCAP.queue) { FL.cells.set(key, { wait: true, used: frame }); FL.worker.postMessage({ t: 'cell', f: s[0], ix: s[1], iy: s[2], gen: FL.gen }); FL.flying++; asked++; } else S.overQueue++; }
+        else if (FL.local && !asked) { asked++; const t0 = performance.now(); c = FO.buildCell(FL.geom, FL.local.provider, FL.local.source, s[0], s[1], s[2]); c.texels = c.tile.data; c.valid = c.tile.valid; c.tile = null; FL.tot.genMs += performance.now() - t0; FL.tot.made++; forestTake(c); } else S.overQueue++;
+        if (!c) { S.waiting++; continue; } }
+      c.used = frame; if (c.wait) { S.waiting++; continue; } S.ready++; S.candidates += c.candidates; S.survivors += c.survivors; if (!c.survivors || !real) continue;
+      if (total + c.survivors > FCAP.instances) { S.overInst += c.survivors; continue; } // over the cap: these stay the ground's canopy colour
+      const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]], d0 = s[3];
+      for (const g of c.groups) { const h = FO.ARCHETYPES[g.arch][5], far = FO.tierOf(h * fovPx / Math.max(d0, 0.01), P);
+        if (far >= 2 && d0 > FL.geom.edge) { // the whole cell is pictures, or too small to draw: one run
+          const t = FO.tierOf(h * 1.2 * fovPx / Math.max(d0, 0.01), P, c.tier[g.arch * BB] < 2 ? null : c.tier[g.arch * BB]); c.tier.fill(t, g.arch * BB, g.arch * BB + BB); if (t === 2) { add(2, g.arch, c, o, g.start, g.count); total += g.count; } else S.below += g.count; continue; }
+        let run = -1, r0 = 0; for (let b = 0; b <= BB; b++) { let t = -2; if (b < BB) { const n = g.blocks[b + 1] - g.blocks[b]; if (n) { const x = c.bc[b * 3] + o[0], y = c.bc[b * 3 + 1] + o[1], z = c.bc[b * 3 + 2] + o[2], d = Math.max(0, Math.hypot(x, y, z) - br), pv = c.tier[g.arch * BB + b]; t = FO.tierOf(h * fovPx / Math.max(d, 0.01), P, pv < 0 ? null : pv); c.tier[g.arch * BB + b] = t; } else t = run; }
+          if (t !== run) { if (run >= 0 && run < 3 && g.blocks[b] > r0) { add(run, g.arch, c, o, g.start + r0, g.blocks[b] - r0); total += g.blocks[b] - r0; } else if (run === 3) S.below += g.blocks[b] - r0; run = t; r0 = g.blocks[Math.min(b, BB)]; } } }
+    }
+    if (real && by.size) {
+      const dbg = FL.debug >= 2; let u = G.plant.u, on = false;
+      for (const [k, l] of by) { const tier = k >> 4, arch = k & 15; if (tier > 1) continue; const Pr = protos.get(archKey(FO.ARCHETYPES[arch])); if (!Pr || !Pr.ready) continue; const M = Pr.mat, mesh = Pr.lods[Math.min(tier, Pr.lods.length - 1)];
+        if (!on) { on = true; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform2f(u.uFade, 1e7, 2e7); gl.uniform1f(u.uDry, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); }
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); gl.uniform3fv(u.uWind, M.wind);
+        gl.uniform4f(u.uDbg, TIER_COL[tier][0], TIER_COL[tier][1], TIER_COL[tier][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0); gl.bindVertexArray(mesh.vao);
+        for (let i = 0; i < l.length; i += 4) { const c = l[i], off = l[i + 2] * 32; gl.uniform3fv(u.uOff, l[i + 1]); gl.uniformMatrix3fv(u.uB, false, c.basis); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, l[i + 3]); S.draws++; } }
+      if (on) gl.uniform4f(u.uDbg, 0, 0, 0, 0);
+      u = G.imp.u; gl.useProgram(G.imp.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCamUp, B.cu); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, FL.imp.tex); gl.uniform1i(u.uImp, 1); gl.bindVertexArray(G.impVao);
+      const day = clamp(dot(sunCol, [0.3, 0.5, 0.2]) * 1.4, 0, 1), sunUp = clamp(dot(B.u, sd) * 2.2 + 0.35, 0, 1); gl.uniform3f(u.uLight, 0.05 + (0.3 * day + 0.75 * sunCol[0] * sunUp), 0.06 + (0.33 * day + 0.75 * sunCol[1] * sunUp), 0.09 + (0.4 * day + 0.72 * sunCol[2] * sunUp));
+      for (const [k, l] of by) { const tier = k >> 4, arch = k & 15, T = FL.imp.tiles[arch]; if (tier !== 2 || !T) continue; gl.uniform4fv(u.uTile, T.rect); gl.uniform1f(u.uSpan, T.span); gl.uniform4f(u.uDbg, TIER_COL[2][0], TIER_COL[2][1], TIER_COL[2][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0);
+        for (let i = 0; i < l.length; i += 4) { const c = l[i], off = l[i + 2] * 32; gl.uniform3fv(u.uOff, l[i + 1]); gl.uniformMatrix3fv(u.uB, false, c.basis); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, l[i + 3]); S.draws++; } }
+      gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
+    }
+    // The seed cells' outlines, for looking at what is loaded.
+    if (FL.debug) { const pts = [], pt = { p: [0, 0, 0], up: [0, 0, 0] }, K = [[0, 0], [1, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 1], [0, 0]]; for (const s of sel) { if (s[3] > 2500) break; const c = FL.cells.get(s[0] + '/' + s[1] + '/' + s[2]), e = (c && !c.wait ? c.base : 0) + 1.5; for (const q of K) { FL.geom.point(s[0], s[1] + q[0], s[2] + q[1], pt); pts.push(pt.p[0] + pt.up[0] * e - cam.pos[0], pt.p[1] + pt.up[1] * e - cam.pos[1], pt.p[2] + pt.up[2] * e - cam.pos[2]); } }
+      const u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3f(u.uOff, 0, 0, 0); gl.uniform4f(u.uCol, 1, 0.5, 0.9, 1); gl.bindVertexArray(G.ringVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.ringBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW); gl.drawArrays(gl.LINES, 0, pts.length / 3); ringKey = ''; }
+    // Left behind: freed. Over the cap: the longest unseen go first.
+    if (frame % 30 === 0) { const old = []; for (const [k, c] of FL.cells) { if (frame - c.used > 240) { forestFree(c); FL.cells.delete(k); } else old.push([c.used, k]); } if (old.length > FCAP.cells * 1.5) { old.sort((a, b) => a[0] - b[0]); for (let i = 0; i < old.length - FCAP.cells * 1.5; i++) { forestFree(FL.cells.get(old[i][1])); FL.cells.delete(old[i][1]); } } }
+    for (const c of FL.cells.values()) S.bytes += c.bytes || 0; S.kept = FL.cells.size; S.flying = FL.flying;
+    if (FL.debug && frame % 8 === 0) forestHud();
+  }
+  function forestHud() {
+    const e = $p('gvForestDbg'); if (!e) return; e.hidden = !(FL.on && FL.debug); if (e.hidden) return; const S = FL.s, T = FL.tot, u = unit(cam.pos), fc = PL.dirFace(u[0], u[1], u[2]), n = FL.geom ? FL.geom.n : 1, cu = (fc[1] + 1) / 2 * n, cvv = (fc[2] + 1) / 2 * n, ix = Math.min(n - 1, Math.floor(cu)), iy = Math.min(n - 1, Math.floor(cvv)), c = FL.cells.get(fc[0] + '/' + ix + '/' + iy);
+    let tx = 'cell not loaded'; if (c && c.texels) { const Tn = FO.TEXELS, q = Math.min(Tn - 1, Math.floor((cvv - iy) * Tn)) * Tn + Math.min(Tn - 1, Math.floor((cu - ix) * Tn)), d = FO.decodeTexel(c.texels, q * 4); tx = c.valid[q] ? `R ${c.texels[q * 4]} density ${d.density.toFixed(2)} · G ${FO.ARCHETYPES[d.a][0]}|${FO.ARCHETYPES[d.b][0]} · B ${c.texels[q * 4 + 2]} mix ${d.mix.toFixed(2)} · A ${c.texels[q * 4 + 3]} size ${d.size.toFixed(2)}` : 'no data'; }
+    e.textContent = `STREAMED FOREST (experimental) · modelled placements, not surveyed trees\nformat v${FO.VERSION} · seed cell ${Math.round(FL.geom ? FL.geom.edge : 0)} m · ${FO.LANES}×${FO.LANES} lanes · data ${FO.TEXELS}×${FO.TEXELS} texels a cell · reach ${km(FL.range)}\n` +
+      `under the eye: face ${fc[0]} cell ${ix},${iy} lane ${Math.floor(cu * FO.LANES)},${Math.floor(cvv * FO.LANES)}\ntexel: ${tx}\n` +
+      `cells: ${S.sel || 0} in reach · ${S.ready || 0} ready · ${S.waiting || 0} waiting · ${S.kept || 0} kept · ${S.flying || 0} being made\ncandidates ${(S.candidates || 0).toLocaleString()} · survivors ${(S.survivors || 0).toLocaleString()}\n` +
+      `drawn: full ${(S.inst || [0])[0].toLocaleString()} · light ${(S.inst || [0, 0])[1].toLocaleString()} · picture ${(S.inst || [0, 0, 0])[2].toLocaleString()} · below ${FL.preset.impostor} px ${(S.below || 0).toLocaleString()} · ${S.draws || 0} draws\n` +
+      `tiers at ≥ ${FL.preset.full} / ${FL.preset.light} / ${FL.preset.impostor} px of ${cv.height} · made ${T.made} cells, ${(T.genMs / Math.max(1, T.made)).toFixed(1)} ms each (${FL.worker ? 'worker' : 'page'}) · upload ${(T.uploadMs / Math.max(1, T.uploads)).toFixed(2)} ms each\n` +
+      `memory ${((S.bytes || 0) / 1048576).toFixed(1)} MB of instances · over caps: ${S.overCells || 0} cells, ${(S.overInst || 0).toLocaleString()} trees, ${S.overQueue || 0} queued · stale answers dropped ${T.dropped}\n` +
+      `colours: ${['', 'as drawn', 'by tier (red full, yellow light, blue picture)', 'by placement'][FL.debug]}`;
+  }
+  /* A fixed journey from the forest floor to orbit and back, timing every frame: OzonePlanetView.route() → a report. */
+  const ROUTE = [[44, 174, 1.7, 0, 'walk', 2], [44, 174, 1.7, 0.05, 'walk', 3], [44.02, 174.02, 40, -0.2, 'fly', 3], [44.1, 174.1, 220, -0.35, 'fly', 4], [44.4, 174.4, 900, -0.6, 'fly', 4], [45, 175, 3500, -1.0, 'fly', 4], [45, 175, 14000, -PI / 2, 'orbit', 4], [44.4, 174.4, 900, -0.6, 'fly', 4], [44, 174, 60, -0.15, 'fly', 4], [44, 174, 1.7, 0, 'walk', 3]];
+  let bench = null;
+  function route(opt) {
+    opt = opt || {}; return new Promise((done) => { let leg = 0; const rec = { dt: [], cpu: [], legs: [], peak: {} }; bench = rec; sunLon = 144; spin = false;
+      const next = () => { if (leg >= ROUTE.length) { bench = null; const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; };
+        done({ frames: rec.dt.length, frameMs: { p50: q(rec.dt, 0.5), p95: q(rec.dt, 0.95) }, cpuMs: { p50: q(rec.cpu, 0.5), p95: q(rec.cpu, 0.95) }, peak: rec.peak, legs: rec.legs, forest: FL.on, totals: { ...FL.tot }, canvas: [cv.width, cv.height], renderer: (() => { try { const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return '?'; } })() }); return; }
+        const k = ROUTE[leg++], u = PL.dirOf(k[0], k[1]); flyTo(u, k[4] === 'orbit' ? k[2] : elevAt(u, 0.6) + k[2], k[3], k[4], (k[5] || 3) * (opt.speed || 1)); rec.legs.push({ to: k.slice(0, 5), at: rec.dt.length });
+        const wait = () => { if (anim) setTimeout(wait, 50); else setTimeout(next, 600 * (opt.speed || 1)); }; setTimeout(wait, 80); }; next(); });
+  }
+
   /* ---------------------------------------------------------------------------------------------- work by hand
    * Biomes painted and ground raised, lowered or levelled on the planet itself (planet.js keeps the strokes and makes
    * the ground and the biomes obey them). A stroke is told to the world, and what it reaches is drawn again: the
@@ -388,7 +528,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   let tool = 'look', brushR = 60, brushB = 'temperate', hover = null, stroke = null, ringKey = '', clearAt = 0;
   /** Draw again what lies within `reach` metres of the direction d (everything, with no d). */
   function redraw(d, reach) {
-    if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
+    forestRedo(d, reach); if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
     const R = world.R, p = [d[0] * R, d[1] * R, d[2] * R], near = (c, r) => { const x = c[0] - p[0], y = c[1] - p[1], z = c[2] - p[2], q = r + reach + world.peak; return x * x + y * y + z * z < q * q; };
     for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
   }
@@ -437,6 +577,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); });
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
+    $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
   }
 
   /* ------------------------------------------------------------------------------------------------------ the eye */
@@ -593,7 +734,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   /* Two rings of plants: every one of them within VEG_R, and beyond that to FAR_R (and from higher up) about one in
    * seven, drawn larger, in tiles four times the size — a forest seen from the air is its crowns, not its stems. */
   function chooseChunks() {
-    vqueue = []; if (agl > 3200 || anim && agl > 200) return [];
+    vqueue = []; if (FL.on || agl > 3200 || anim && agl > 200) return [];
     const R = world.R, L0 = clamp(Math.round(Math.log2(PI * R / 2 / 48)), 0, 20), u = unit(cam.pos), fr = PL.frame(u), out = [];
     for (const far of [0, 1]) { if (!far && agl > 500) continue; const L = Math.max(0, L0 - 2 * far), rad = far ? FAR_R : VEG_R, edge = PL.tileEdge(R, L), n = Math.ceil(rad / (edge * 0.8)), seen = new Set();
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
@@ -605,7 +746,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     vqueue.sort((a, b) => a[4] - b[4]); return out;
   }
   function render(now) {
-    raf = requestAnimationFrame(render); if (!active || !world) return; const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
+    raf = requestAnimationFrame(render); if (!active || !world) return; const c0 = performance.now(), rawDt = now - last, dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
     if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
     if (anim) stepAnim(dt); else move(dt); settle(); resize();
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, A = air(), sd = sunDir();
@@ -639,14 +780,15 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
           const lod = dist < 20 ? 0 : dist < 44 ? 1 : 2; for (const g of sb.g) add(g, c, o, lod);
           if (dist < COVER_R + c.edge * 0.75) { if (!sb.cover && budget-- > 0) makeCover(c, sb, qi); if (sb.cover) for (const g of sb.cover) add(g, c, o, 0); } } }
       u = G.plant.u; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); gl.uniform1f(u.uDry, 1); gl.uniform4f(u.uDbg, 0, 0, 0, 0);
       for (const [key, l] of by) { const P = protos.get(key); if (!P || !P.ready) continue; const M = P.mat;
         gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); gl.uniform3fv(u.uWind, M.wind);
         if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
         for (let i = 0; i < l.length; i += 4) { const g = l[i], c = l[i + 1], mesh = P.lods[Math.min(l[i + 3], P.lods.length - 1)]; gl.uniform3fv(u.uOff, l[i + 2]); gl.uniformMatrix3fv(u.uB, false, c.basis);
-          gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); nr += g.n; } }
+          gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); nr += g.n; } }
       gl.activeTexture(gl.TEXTURE0);
     }
+    if (FL.on) forestDraw(VP, B, cull, sd, sunCol, now);
     if (now - spotAt > 220) { spotAt = now; describeSpot(); readout(sd); }
     if (foot && spot || hover) { u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP);
       if (foot && spot) { gl.uniform3f(u.uOff, foot.center[0] - cam.pos[0], foot.center[1] - cam.pos[1], foot.center[2] - cam.pos[2]); gl.bindVertexArray(G.lineVao); gl.uniform4f(u.uCol, 0.79, 0.93, 0.62, 1); gl.drawArrays(gl.LINE_LOOP, 0, foot.n); if (marker) gl.drawArrays(gl.LINES, foot.n, 2); }
@@ -654,7 +796,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     gl.bindVertexArray(null);
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
-    stats = { tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
+    if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
+    stats = { forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
@@ -667,7 +810,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
-    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); }
+    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); forestRedo(); }
     wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
@@ -705,7 +848,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6])); },
-    set sun(v) { sunLon = v; }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
+    set sun(v) { sunLon = v; }, route, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
     /** One stroke of the current tool at a place (for tests): brush radius r metres, biome b. */
     stroke(lat, lon, r, b) { if (r) brushR = r; if (b) brushB = b; const d = PL.dirOf(lat, lon); stroke = { g: world.edits.reduce((m, q) => Math.max(m, q.g || 0), 0) + 1, last: d, level: tool === 'level' ? world.elev(d[0], d[1], d[2], 1) : null }; const ok = stamp(d); stroke = null; saveEdits(); return ok; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
 })();

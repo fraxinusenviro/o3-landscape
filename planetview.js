@@ -530,7 +530,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     for (let j = 0; j < G4; j++) for (let i = 0; i < G4; i++) { PL.faceDir(c.f, sb.u0 + (i + 0.5) / G4 * c.size, sb.v0 + (j + 0.5) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 1); bio.push(e > 0.4 ? world.biome(d[0], d[1], d[2], e, 0) : ''); }
     const area = c.edge * c.edge / (G4 * G4);
     for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
-      for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; // grass is blades now (below), where they can be drawn let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
+      for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; /* grass is blades now (below), where they can be drawn */ let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
         for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 0.5); if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
           arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti, nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : 0); } } }
@@ -947,13 +947,17 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
 
   function chooseTiles(B, cull) {
     const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(); queue = [];
+    const out0 = [], finer = (f, L, ix, iy, deep) => { const r = []; for (let q = 0; q < 4; q++) { const cx = ix * 2 + (q & 1), cy = iy * 2 + (q >> 1), t = tiles.get(f + '/' + (L + 1) + '/' + cx + '/' + cy); if (t) r.push(t); else { const g = deep > 1 ? finer(f, L + 1, cx, cy, deep - 1) : null; if (!g) return null; for (const c of g) r.push(c); } } return r; };
     for (const w of want) {
       const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); if (t.stale) queue.push(w); continue; } // worked on since it was drawn: shown as it was until it is drawn again
       queue.push(w); let L = w[1], ix = w[2], iy = w[3];
+      // Not made yet. If finer tiles that fill it are (the eye has moved away and this ground is to be drawn coarser), they go on
+      // being drawn until it is: the ground does not change under what is seen. Only otherwise does a coarser tile stand in.
+      const fill = finer(w[0], L, ix, iy, 2); if (fill) { out0.push([fill, w]); continue; }
       while (L > 0) { L--; ix >>= 1; iy >>= 1; const k2 = w[0] + '/' + L + '/' + ix + '/' + iy, a = tiles.get(k2); if (a) { covers.set(k2, a); break; } }
     }
-    const out = [...covers.values()];
-    for (const [, t, w] of ready) { let hid = false; if (covers.size) { let L = w[1], ix = w[2], iy = w[3]; while (L > 0 && !hid) { L--; ix >>= 1; iy >>= 1; hid = covers.has(w[0] + '/' + L + '/' + ix + '/' + iy); } } if (!hid) out.push(t); }
+    const out = [...covers.values()], under = (w) => { let hid = false; if (covers.size) { let L = w[1], ix = w[2], iy = w[3]; while (L > 0 && !hid) { L--; ix >>= 1; iy >>= 1; hid = covers.has(w[0] + '/' + L + '/' + ix + '/' + iy); } } return hid; };
+    for (const [, t, w] of ready) if (!under(w)) out.push(t); for (const [fill, w] of out0) if (!under(w)) for (const t of fill) out.push(t);
     // What is still to be made: what is in view first, then the nearest.
     for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); w[5] = cull([d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]], PL.tileEdge(world.R, w[1])) ? 1 : 0; }
     queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); return out;

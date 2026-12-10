@@ -1492,7 +1492,7 @@ function getCameraView(){let c=S.camera;if(S.mode==='drive'&&typeof driveView===
 const f=forwardVector();
   if(S.mode==='walk'&&S.avatar&&!S.tour.playing){
     // Third person: the eye sits behind and above the figure on the view direction and looks at its shoulders; it is kept out of the ground.
-    const head=[c.x,c.y-.55,c.z],d=4.6,ex=clamp(head[0]-f[0]*d,-S.width/2,S.width/2),ez=clamp(head[2]-f[2]*d,-S.depth/2,S.depth/2),ey=Math.max(heightAt(ex,ez)+.5,head[1]-f[1]*d+.7);
+    const near=S.avatarNear,head=[c.x,c.y-(near?.3:.55),c.z],d=near?2.2:4.6,ex=clamp(head[0]-f[0]*d,-S.width/2,S.width/2),ez=clamp(head[2]-f[2]*d,-S.depth/2,S.depth/2),ey=Math.max(heightAt(ex,ez)+.5,head[1]-f[1]*d+(near?.3:.7)); // near: the figure fills the foreground; far: it is seen whole, with the ground round it
     return lookAt([ex,ey,ez],head);}
   return lookAt([c.x,c.y,c.z],[c.x+f[0],c.y+f[1],c.z+f[2]]);}
 // shot: { fbo, w, h, view, proj, ground } — draw the scene into that target with that camera instead (captureTopDown).
@@ -1940,6 +1940,7 @@ function updateNavigator(view){if(S.mode==='walk')return;const hd=Math.atan2(-vi
   $('navNorth').addEventListener('click',()=>navNorthGo());
   $('navHome').addEventListener('click',()=>{tourStop();setMode('orbit');S.orbit.x=0;S.orbit.z=0;S.orbit.y=heightAt(0,0)+10;S.orbit.dist=Math.max(S.width,S.depth)*.95;S.camera.pitch=-.75;S.camera.yaw=Math.PI;});})();
 document.querySelectorAll('[data-pace]').forEach(b=>b.addEventListener('click',()=>{const el=$('speedSlider');el.value=b.dataset.pace;el.dispatchEvent(new Event('input'));document.querySelectorAll('[data-pace]').forEach(x=>x.classList.toggle('active',x===b));}));
+{const v=$('avatarView');if(v){let k='far';try{k=localStorage.getItem('ozone.figureView')||'far';}catch(e){}S.avatarNear=k==='near';v.value=S.avatarNear?'near':'far';v.addEventListener('change',e=>{S.avatarNear=e.target.value==='near';try{localStorage.setItem('ozone.figureView',e.target.value);}catch(e2){}});}}
 $('avatarToggle').addEventListener('change',e=>{S.avatar=e.target.checked;if(S.avatar&&S.mode!=='walk')setMode('walk');});
 $('cruiseToggle').addEventListener('change',e=>{setCruise(e.target.checked);if(S.cruise&&S.mode!=='walk')setMode('walk');});
 $('toblerToggle').addEventListener('change',e=>{S.tobler=e.target.checked;});

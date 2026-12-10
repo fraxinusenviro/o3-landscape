@@ -204,7 +204,9 @@ place (`figure.js` reads and poses it; the globe draws it): the **Trail rider** 
 tall). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
 it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
-of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes.
+of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes. **Figure view** chooses how far
+behind it the view stands: **Far** shows the figure whole with the ground round it, **Near** brings it into the
+foreground, seen over its shoulder. The explorer's Move tab has the same choice for its walking figure.
 
 **The ground** near the eye is photographed: each biome is a mix of the engine's ground pictures (grass, heath, leaf
 litter, needles, rock, sand, lichen), laid on the sphere without seams and fading into the biome's colour with distance.

@@ -198,6 +198,14 @@ few regions of each planet, **strange country**: a **crimson forest**, a **viole
 in its colour, near and far; nothing about its plants is modelled beyond that. All of them can be painted with the
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
 
+**A walking figure.** Walking the globe, the panel's **Figure** puts one of the explorer's rigged characters in your
+place (`figure.js` reads and poses it; the globe draws it): the **Trail rider** or **Tung Tung Sahur**
+(`figures/tung_sahur.glb`, a carved wooden character with a beater: 17 joints, about 51,000 triangles, drawn 2.2 m
+tall). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
+it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
+way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
+of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes.
+
 **The ground** near the eye is photographed: each biome is a mix of the engine's ground pictures (grass, heath, leaf
 litter, needles, rock, sand, lichen), laid on the sphere without seams and fading into the biome's colour with distance.
 
@@ -935,7 +943,8 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   doing, and the mesh is skinned to it on the processor. Textured materials are drawn in the mean colour of their texture.
   Walk and run follow the distance covered, so the feet keep pace with the ground. It stands on the terrain under you but
   does not yet place each foot on a slope as the surveyor does. The surveyor, modelled in code, is no longer in the menu: it
-  is drawn only while the Trail rider's file is read, or if it cannot be read. The earlier "Adventurer" (`figures/adventurer.glb`)
+  is drawn only while the Trail rider's file is read, or if it cannot be read. **Tung Tung Sahur** (`figures/tung_sahur.glb`) is the
+  other choice: it has no run clip, so it walks faster where the rider would run. The earlier "Adventurer" (`figures/adventurer.glb`)
   is off the menu too. `tools/pack-figure.py` packs another character (it keeps the clips the explorer plays); add it to `FIGURES`.
 - **Cruise control** (`R`): keeps walking forward at the travel speed; steer with the mouse or `A` and `D`; `S` stops.
 - **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.

@@ -25,6 +25,9 @@
   // The Trail rider is the reduced-detail version of its file (42,000 vertices): it is skinned here, every frame, on the processor.
   const FIGURES = {
     rider: { name: 'Trail rider', glb: 'figures/trail_rider.glb', native: true, clips: { idle: 'Idle', walk: 'Walk', run: 'Run', ride: 'ATV_Ride' } },
+    // A carved wooden character with a beater: Idle, Walk_InPlace and Wave clips, no run (it walks faster instead). `pace`: the
+    // ground one turn of its walk covers at the size it is drawn (m); planetview.js keeps its feet to that.
+    sahur: { name: 'Tung Tung Sahur', glb: 'figures/tung_sahur.glb', height: 2.2, pace: 0.93, clips: { idle: 'Idle', walk: 'Walk_InPlace' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
   const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
@@ -48,9 +51,11 @@
   // How each material is lit (uMat: specular, gloss, reflectivity, self-lit), by what its name says it is.
   const finish = (name) => (/visor|lens/i.test(name) ? [1.4, 160, 0.85, 0] : /helmet/i.test(name) ? [0.9, 70, 0.22, 0] : /skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
 
-  async function loadFigure(id) {
-    const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const { json, read, bin } = readFile(await r.arrayBuffer()), nodes = json.nodes, N = nodes.length;
+  /** A figure's file read into what is posed and skinned: nothing of it is drawn here, so another view with its own
+   *  drawing (planetview.js's globe) reads figures with this too. `index`: its triangles; `out`: 8 floats a vertex
+   *  (position, normal, two spare), filled by skin(). */
+  async function parseFigure(spec, buf) {
+    const { json, read, bin } = readFile(buf), nodes = json.nodes, N = nodes.length;
     // Textured materials: the mean colour of each base-colour image (sRGB, 0–1).
     const means = {};
     for (const m of json.materials || []) { const t = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture; if (!t) continue; const src = json.textures[t.index].source; if (src in means) continue;
@@ -84,13 +89,10 @@
         if (sm.interpolation === 'CUBICSPLINE') throw new Error('cubic-spline animation is not read');
         const t = read(sm.input); dur = Math.max(dur, t[t.length - 1]); tracks.push({ node: ch.target.node, key: path === 'translation' ? 't' : path === 'rotation' ? 'r' : 's', t, v: read(sm.output), step: sm.interpolation === 'STEP' }); }
       clips[(a.name || '').split('|').pop()] = { tracks, dur }; }
-    const use = {}; for (const k in spec.clips) { use[k] = clips[spec.clips[k]]; if (!use[k]) throw new Error('the file has no "' + spec.clips[k] + '" clip'); }
-    const M = { spec, N, names: nodes.map((n) => n.name || ''), parent, order, rest, boneNode, boneInv, clips: use, nv, ranges, triangles: idx.length / 3,
+    const use = {}; for (const k in spec.clips) { use[k] = clips[spec.clips[k]]; if (!use[k]) throw new Error('the file has no "' + spec.clips[k] + '" clip'); } if (!use.run) use.run = use.walk; // no run of its own: it walks, faster
+    const M = { spec, N, index: Uint32Array.from(idx), names: nodes.map((n) => n.name || ''), parent, order, rest, boneNode, boneInv, clips: use, nv, ranges, triangles: idx.length / 3,
       pos: Float32Array.from(P), nrm: Float32Array.from(Nn), joint: Uint16Array.from(J), weight: Float32Array.from(Wt), out: new Float32Array(nv * 8),
       pose: [0, 1, 2].map(() => ({ t: new Float32Array(N * 3), r: new Float32Array(N * 4), s: new Float32Array(N * 3) })), world: new Float32Array(N * 16), bones: new Float32Array(boneNode.length * 16) };
-    M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao); M.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
-    for (const [nm, cnt, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aUV', 2, 24]]) { const loc = gl.getAttribLocation(modelProgram, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, cnt, gl.FLOAT, false, 32, o); }
-    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(idx), gl.STATIC_DRAW); gl.bindVertexArray(null);
     // Its size standing idle: the scale that makes it the stated height, and where its feet are.
     skin(M, [[M.clips.idle, 0, 1]]); let lo = 1e9, hi = -1e9; for (let k = 0; k < nv; k++) { const y = M.out[k * 8 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
     M.scale = spec.native ? 1 : (spec.height || 1.78) / Math.max(1e-6, hi - lo); M.foot = lo; M.tall = hi - lo;
@@ -99,6 +101,13 @@
     const fl = M.names.findIndex((n) => /foot[._ ]?l(eft)?$|l(eft)?[._ ]?foot$/i.test(n)), fr = M.names.findIndex((n) => /foot[._ ]?r(ight)?$|r(ight)?[._ ]?foot$/i.test(n));
     for (const k of ['walk', 'run']) { const C = M.clips[k]; C.lead = 0; if (fl < 0 || fr < 0) continue; let best = -1e9;
       for (let q = 0; q < 32; q++) { skin(M, [[C, q / 32 * C.dur, 1]], true); const d = M.world[fl * 16 + 14] - M.world[fr * 16 + 14]; if (d > best) { best = d; C.lead = q / 32; } } }
+    return M;
+  }
+  async function loadFigure(id) {
+    const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status); const M = await parseFigure(spec, await r.arrayBuffer());
+    M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao); M.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
+    for (const [nm, cnt, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aUV', 2, 24]]) { const loc = gl.getAttribLocation(modelProgram, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, cnt, gl.FLOAT, false, 32, o); }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.index, gl.STATIC_DRAW); gl.bindVertexArray(null);
     return (FIG.models[id] = M);
   }
 
@@ -227,5 +236,6 @@
   const el = document.getElementById('avatarFigure');
   if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
+  window.OzoneFigure = { FIGURES, parse: parseFigure, skin };
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

@@ -91,7 +91,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
 <small id="gvEdits"></small>
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
-<label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label></div>
+<label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
+<label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label></div>
 <div class="gv-land"><b>Working square</b><small id="gvSpot">—</small>
 <label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
 <button id="gvLand" class="primary-button" type="button" title="Cut this square out of the planet, flat, and open it as a project: hydrology, biomes, earthworks and the studios">LAND HERE <span class="button-arrow">→</span></button>
@@ -352,6 +353,19 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
   vec3 c=lin*(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+sun*diff*2.6);
   c+=lin*sun*vec3(1.05,1.,.5)*pow(max(dot(-V,uSunDir),0.),3.)*1.2; // light through the blades, against the sun
   o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);}`;
+  // The walking figure (figure.js reads and poses it; its vertices arrive here already moved by its joints).
+  const FIG_VS = `#version 300 es
+precision highp float;
+${NOISE}${CLOUD}
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNorm;uniform mat4 uVP;uniform mat3 uM;uniform vec3 uOff,uCam,uSunDir;out vec3 vN,vRel;out float vSh;
+void main(){vRel=uOff+uM*aPos;vN=uM*aNorm;vSh=cloudShade(uCam+uOff,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
+  const FIG_FS = `#version 300 es
+precision highp float;
+uniform vec4 uColor,uMat;uniform vec3 uSunDir,uSunCol,uUpDir,uAirExt,uAirCol;uniform vec2 uWx;in vec3 vN,vRel;in float vSh;out vec4 o;
+void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(-vRel);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh,lin=pow(uColor.rgb,vec3(2.2))*mix(1.,.6,uWx.x);
+  vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012);
+  vec3 c=lin*(amb+sun*diff*2.6)+sun*uMat.x*.25*pow(max(dot(n,normalize(uSunDir+V)),0.),max(uMat.y,1.))*step(0.,dot(n,uSunDir)),T=exp(-uAirExt*length(vRel));
+  o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);}`;
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
   const LINE_FS = `#version 300 es
@@ -379,7 +393,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), line: program(LINE_VS, LINE_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS) };
     G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
@@ -801,6 +815,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     $p('gvBrush').addEventListener('input', (e) => { brushR = Math.round(brushFrom(Number(e.target.value))); $p('gvBrushValue').textContent = km(brushR); ringKey = ''; if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
     $p('gvUndo').addEventListener('click', () => { if (world) undo(); });
     $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); });
+    { const F = window.OzoneFigure, sel = $p('gvFigure'); sel.innerHTML = '<option value="none">None (your own eyes)</option>' + (F ? Object.keys(F.FIGURES).filter((k) => F.FIGURES[k].glb && !F.FIGURES[k].hidden).map((k) => `<option value="${k}">${F.FIGURES[k].name}</option>`).join('') : ''); sel.addEventListener('change', (e) => figSet(e.target.value)); figSet(lsGet('ozone.planetFigure') || 'none'); }
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
     $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
@@ -964,6 +979,43 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function setWx(u, A, H, now) { gl.uniform3fv(u.uCam, cam.pos); gl.uniform4f(u.uCloud, A.cover, A.R + cloudH(A), now / 1000 * 5 / A.R, 5 / A.R); if (u.uAirExt) gl.uniform3fv(u.uAirExt, H.ext); if (u.uAirCol) gl.uniform3fv(u.uAirCol, H.col); if (u.uAirTone) gl.uniform3fv(u.uAirTone, H.tone); if (u.uWx) gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0); }
   function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform1f(u.uMb, A.Mb); gl.uniform1f(u.uMs, A.Ms); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
 
+  /* ----------------------------------------------------------------------------------------------- the walking figure
+   * Walking, a figure can stand in your place (the panel's Figure): one of figure.js's rigged characters, read and posed by
+   * figure.js and drawn here. The eye then stands behind and above it, and turns about its head; where you are — the
+   * ground loaded, the grass, the square — is still where the figure is. It faces the way it moves, and its walk is driven
+   * by the ground covered, so the feet keep to the ground at any speed. */
+  const FG = { id: 'none', models: {}, loading: {}, last: null, face: null, phase: 0, amp: 0, idleT: 0, speed: 0 };
+  function figSet(id) {
+    const F = window.OzoneFigure; if (!F || !F.FIGURES[id] || !F.FIGURES[id].glb) id = 'none'; FG.id = id; lsSet('ozone.planetFigure', id); if ($p('gvFigure')) $p('gvFigure').value = id; if (id === 'none' || FG.models[id] || FG.loading[id]) return;
+    const spec = F.FIGURES[id]; FG.loading[id] = fetch(spec.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse(spec, buf)).then((M) => { FG.models[id] = M; })
+      .catch((e) => { console.warn('[planet] ' + spec.name + ' not loaded: ' + e.message); if (FG.id === id) figSet('none'); }).finally(() => { delete FG.loading[id]; });
+  }
+  /** The figure to draw this frame, if one walks here: its model, with its buffers made in this view the first time. */
+  function figModel() {
+    if (cam.mode !== 'walk' || anim || FG.id === 'none') { FG.last = null; return null; } const M = FG.models[FG.id]; if (!M) return null;
+    if (M.pgl !== gl) { M.pgl = gl; M.pvao = gl.createVertexArray(); gl.bindVertexArray(M.pvao); M.pvb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.index, gl.STATIC_DRAW); gl.bindVertexArray(null); }
+    return M;
+  }
+  /** Where the eye stands from the figure's head (m, the planet's axes): behind it along the view, and not under the ground. */
+  function figEye(M, B) {
+    const dist = 2.4 + M.tall * M.scale * 1.1, E = [-B.f[0] * dist, -B.f[1] * dist, -B.f[2] * dist], P = [cam.pos[0] + E[0], cam.pos[1] + E[1], cam.pos[2] + E[2]], low = world.R + elevAt(unit(P), 1) + 0.5 - len(P);
+    if (low > 0) for (let q = 0; q < 3; q++) E[q] += B.u[q] * low; return E;
+  }
+  function figDraw(M, VP, B, sd, sunCol, now, A, H, dt) {
+    // How far it has come since the last frame, and which way: it turns to face that, and its walk is paced by it.
+    const u = B.u, p = cam.pos, k = M.scale, C = M.clips; let moved = 0;
+    if (FG.last) { const dl = [p[0] - FG.last[0], p[1] - FG.last[1], p[2] - FG.last[2]], up = dot(dl, u), t = [dl[0] - u[0] * up, dl[1] - u[1] * up, dl[2] - u[2] * up]; moved = len(t); if (moved > 50) moved = 0; if (moved > 1e-4) { const f = FG.face || B.h, a = Math.min(1, dt * 10); FG.face = unit([f[0] + (t[0] / moved - f[0]) * a, f[1] + (t[1] / moved - f[1]) * a, f[2] + (t[2] / moved - f[2]) * a]); } }
+    FG.last = [p[0], p[1], p[2]]; let F = FG.face || B.h; { const d = dot(F, u); F = unit([F[0] - u[0] * d, F[1] - u[1] * d, F[2] - u[2] * d]); if (!(len(F) > 0.5)) F = B.h; FG.face = F; }
+    const sp = dt > 0 ? moved / dt : 0; FG.speed += (sp - FG.speed) * Math.min(1, dt * 6); FG.amp += ((moved > 1e-4 ? 1 : 0) - FG.amp) * Math.min(1, dt * 8); FG.idleT += dt;
+    const pace = M.spec.pace || 1.5 * M.tall * k / 1.78; FG.phase = (FG.phase + Math.min(moved / pace, 2.8 * dt)) % 1; const run = C.run === C.walk ? 0 : clamp((FG.speed - 3) / 6, 0, 1), ph = FG.phase;
+    window.OzoneFigure.skin(M, [[C.idle, FG.idleT % C.idle.dur, 1 - FG.amp], [C.walk, (ph + (C.walk.lead || 0)) % 1 * C.walk.dur, FG.amp * (1 - run)], [C.run, (ph + (C.run.lead || 0)) % 1 * C.run.dur, FG.amp * run]]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
+    // The model's +z is forward and (glTF being right-handed) its +x is its left. Its feet are on the ground under the eye's old place.
+    const Rv = cross(F, u), g = G.fig.u, lift = -EYE - M.foot * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);
+    gl.uniformMatrix3fv(g.uM, false, new Float32Array([-Rv[0] * k, -Rv[1] * k, -Rv[2] * k, u[0] * k, u[1] * k, u[2] * k, F[0] * k, F[1] * k, F[2] * k])); gl.uniform3f(g.uOff, u[0] * lift, u[1] * lift, u[2] * lift);
+    gl.bindVertexArray(M.pvao); for (const r of M.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); } gl.bindVertexArray(null);
+  }
   let parts = [];
   function chooseTiles(B, cull) {
     const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(), inter = new Map(); queue = []; parts = [];
@@ -1009,9 +1061,10 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
     const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
     // The view: the eye at the origin (positions are handed over relative to it), then the lens.
-    const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, 0, 0, 0, 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
+    const figM = figModel(), EO = figM ? figEye(figM, B) : [0, 0, 0]; /* with a figure walking, the eye stands off from where you are (EO): everything is still handed over relative to where you are */
+    const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, -dot(B.r, EO), -dot(B.cu, EO), dot(B.f, EO), 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + r] * V[c * 4 + k]; VP[c * 4 + r] = s; }
-    const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c, r) => { const z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
+    const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c0, r) => { const c = figM ? [c0[0] - EO[0], c0[1] - EO[1], c0[2] - EO[2]] : c0, z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
     const draw = chooseTiles(B, cull), veg = chooseChunks();
     // Make what is missing: a few milliseconds of it a frame.
     { const t0 = performance.now(); let made = 0; while (queue.length && (made < 1 || performance.now() - t0 < 7)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
@@ -1047,6 +1100,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); nr += g.n; } }
       gl.activeTexture(gl.TEXTURE0);
     }
+    if (figM) figDraw(figM, VP, B, sd, sunCol, now, A, H, dt);
     grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (A.cover > 0) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
@@ -1066,7 +1120,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
     if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
-    stats = { grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
+    stats = { figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
@@ -1117,7 +1171,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6], q[7])); },
-    set sun(v) { sunLon = v; }, route, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
+    set sun(v) { sunLon = v; }, route, set figure(id) { figSet(id); }, get figure() { return FG.id; }, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
     /** One stroke of the current tool at a place (for tests): brush radius r metres, biome b. */
     stroke(lat, lon, r, b) { if (r) brushR = r; if (b) brushB = b; const d = PL.dirOf(lat, lon); stroke = { g: world.edits.reduce((m, q) => Math.max(m, q.g || 0), 0) + 1, last: d, level: tool === 'level' ? world.elev(d[0], d[1], d[2], 1) : null }; const ok = stamp(d); stroke = null; saveEdits(); return ok; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
 })();

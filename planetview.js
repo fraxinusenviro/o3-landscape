@@ -111,9 +111,10 @@ vec3 sunTrans(vec3 p){float mu=dot(p,uSunDir);float sh=mu<0.?smoothstep(uR*.992,
   return sh*exp(-(uBr*oR+uBm*1.1*(1.-.85*uMs)*oM));}
 // The light the air scatters toward the eye along a ray of length tmax, and (tr) how much of what lies behind comes through.
 vec3 inscatter(vec3 ro,vec3 rd,float tmax,out vec3 tr){tr=vec3(1.);vec2 t=rsi(ro,rd,uRa);float t0=max(t.x,0.),t1=min(t.y,tmax);if(t1<=t0)return vec3(0.);
-  float dt=(t1-t0)/float(NS),oR=0.,oM=0.;vec3 sR=vec3(0.),sM=vec3(0.);
-  for(int i=0;i<NS;i++){vec3 p=ro+rd*(t0+(float(i)+.5)*dt);float h=max(length(p)-uR,0.),dR=exp(-h/uHr)*dt,dM=exp(-max(h-uMb,0.)/uHm)*dt;oR+=dR;oM+=dM;vec3 a=sunTrans(p)*exp(-(uBr*oR+uBm*1.1*oM));sR+=dR*a;sM+=dM*a;}
-  float mu=dot(rd,uSunDir),g=.76,pR=.0596831*(1.+mu*mu),pM=mix(.1193662*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5)),.0796,uMs);
+  float dt=(t1-t0)/float(NS),oR=0.,oM=0.,a0=max(length(ro+rd*t0)-uR-uMb,0.);vec3 sR=vec3(0.),sM=vec3(0.);
+  // The haze may lie in a layer thinner than a step: each step takes the layer's mean between its two ends, not its middle.
+  for(int i=0;i<NS;i++){vec3 p=ro+rd*(t0+(float(i)+.5)*dt);float h=max(length(p)-uR,0.),dR=exp(-h/uHr)*dt,a1=max(length(ro+rd*(t0+float(i+1)*dt))-uR-uMb,0.),dM=(abs(a1-a0)<.5?exp(-a0/uHm):uHm*(exp(-a0/uHm)-exp(-a1/uHm))/(a1-a0))*dt;a0=a1;oR+=dR;oM+=dM;vec3 a=sunTrans(p)*exp(-(uBr*oR+uBm*1.1*oM));sR+=dR*a;sM+=dM*a;}
+  float mu=dot(rd,uSunDir),g=.76,pR=.0596831*(1.+mu*mu),pM=mix(.1193662*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5)),.06,uMs);
   tr=exp(-(uBr*oR+uBm*1.1*oM));return uSunI*(sR*uBr*pR+sM*uBm*pM);}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}`;
   const NOISE = `
@@ -797,7 +798,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
    * scattering with other numbers, so the sky, the ground's distance, the sun's colour and the plants all follow. */
   const WEATHER = { // name, cloud, haze ×, how low the haze lies ×, how thick the clear air is ×, how much of the haze's light has been scattered many times, whether it lies on the ground where you are (fog), what falls (1 rain, 2 snow)
     clear: ['Clear', 0, 0.8, 1, 0.45, 0, 0, 0], fair: ['Fair, some cloud', 0.34, 1.1, 1, 0.55, 0, 0, 0], cloudy: ['Cloudy', 0.6, 1.8, 1, 0.7, 0.1, 0, 0], overcast: ['Overcast', 0.93, 3, 1, 0.8, 0.3, 0, 0],
-    hazy: ['Hazy', 0.14, 6, 1.2, 1, 0.3, 0, 0], fog: ['Fog', 0.5, 100, 0.6, 1, 0.85, 1, 0], rain: ['Rain', 0.96, 10, 1.6, 0.8, 0.6, 0, 1], snow: ['Snow', 0.95, 18, 1.6, 0.8, 0.8, 0, 2] };
+    hazy: ['Hazy', 0.14, 6, 1.2, 1, 0.3, 0, 0], fog: ['Fog', 0.5, 70, 0.8, 1, 0.85, 1, 0], rain: ['Rain', 0.96, 10, 1.6, 0.8, 0.6, 0, 1], snow: ['Snow', 0.95, 18, 1.6, 0.8, 0.8, 0, 2] };
   let wxKey = WEATHER[lsGet('ozone.planetWeather')] ? lsGet('ozone.planetWeather') : 'fair', fogBase = 0;
   const cloudH = (A) => A.Hr * 1.6, cloudDeep = (A) => A.Hr * 0.9, CLOUD_LAYERS = 5;
   function air() { const R = world.R, W = WEATHER[wxKey], Hr = 2.4 * Math.sqrt(R), Hm0 = Hr * 0.16, Hm = Hm0 * W[3], k = 6200 / Hr * W[4]; return { R, Hr, Hm, Ra: R + Hr * 7, Br: [5.8e-6 * k, 13.5e-6 * k, 33.1e-6 * k], Bm: 21e-6 * (1200 / Hm0) * 0.22 * W[2], cover: W[1], Ms: W[5], Mb: W[6] ? fogBase : 0, fall: W[7] }; }
@@ -807,7 +808,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function hazeFor(A, sd, B, top) {
     const h0 = Math.max(0, ground), h1 = Math.max(h0, Math.min(top == null ? len(cam.pos) - A.R : top, A.Ra - A.R)), mean = (H, b) => { const a0 = Math.max(h0 - b, 0), a1 = Math.max(h1 - b, 0); return a1 - a0 < 1 ? Math.exp(-a0 / H) : H * (Math.exp(-a0 / H) - Math.exp(-a1 / H)) / (a1 - a0); }, dR = mean(A.Hr, 0), dM = mean(A.Hm, A.Mb);
     const hm = A.R + h0 + Math.min((h1 - h0) / 2, A.Hm) + 2, sunCol = sunColAt([B.u[0] * hm, B.u[1] * hm, B.u[2] * hm], sd, A);
-    const mu = dot(B.f, sd), g = 0.76, pR = 0.0596831 * (1 + mu * mu), pM0 = Math.min(1.2, 0.1193662 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * Math.pow(1 + g * g - 2 * g * mu, 1.5))), pM = pM0 + (0.0796 - pM0) * A.Ms;
+    const mu = dot(B.f, sd), g = 0.76, pR = 0.0596831 * (1 + mu * mu), pM0 = Math.min(1.2, 0.1193662 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * Math.pow(1 + g * g - 2 * g * mu, 1.5))), pM = pM0 + (0.06 - pM0) * A.Ms;
     const ext = [0, 1, 2].map((i) => A.Br[i] * dR + A.Bm * 1.1 * dM), col = [0, 1, 2].map((i) => 16 * sunCol[i] * (A.Br[i] * dR * pR + A.Bm * dM * pM) / ext[i]); return { ext, col, tone: col.map((c) => Math.pow(1 - Math.exp(-c * 1.15), 1 / 2.2)) };
   }
   /** What every plant's shader is told of the weather. */

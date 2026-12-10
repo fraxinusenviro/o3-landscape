@@ -88,8 +88,14 @@
     jungle: { name: 'Tropical forest', rgb: [28, 82, 36], trees: 1, mix: [0, 0.9, 0.1], ground: [0.1, 0, 0.9, 0, 0, 0, 0, 0] },
     rock: { name: 'Bare rock', rgb: [116, 110, 102], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 1, 0, 0, 0] },
     beach: { name: 'Beach', rgb: [214, 200, 160], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
-    ocean: { name: 'Ocean', rgb: [22, 60, 96], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
-    seaice: { name: 'Sea ice', rgb: [222, 232, 240], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
+    ocean: { sea: true, name: 'Ocean', rgb: [22, 60, 96], bed: [178, 168, 134], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
+    seaice: { sea: true, name: 'Sea ice', rgb: [222, 232, 240], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
+    // Fresh water, and what grows under the sea. `bed`: the colour of the ground under the water (rgb is how it looks from afar).
+    lake: { name: 'Lake', rgb: [44, 74, 84], bed: [94, 88, 68], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0.3, 0, 0.3, 0.4, 0, 0], fresh: true },
+    river: { name: 'River', rgb: [52, 84, 92], bed: [114, 106, 86], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.6, 0.4, 0, 0], fresh: true },
+    kelp: { sea: true, name: 'Kelp forest', rgb: [30, 70, 88], bed: [96, 88, 70], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.75, 0.25, 0, 0] },
+    eelgrass: { sea: true, name: 'Eelgrass bed', rgb: [40, 92, 96], bed: [124, 128, 92], trees: 0, mix: [0, 0, 1], ground: [0.35, 0, 0, 0, 0, 0.65, 0, 0] },
+    mangrove: { name: 'Mangroves', rgb: [40, 84, 50], bed: [92, 82, 60], trees: 0.8, mix: [0, 0.9, 0.1], ground: [0, 0, 0.5, 0, 0, 0.5, 0, 0] },
     // Not of the north: the high meadows of warm mountains, dry scrub, forest in the cloud, red badlands, salt pans, lava.
     alpine: { name: 'Alpine meadow', rgb: [122, 146, 86], trees: 0.02, mix: [0.3, 0, 0.7], ground: [0.5, 0.2, 0, 0, 0.2, 0, 0.1, 0] },
     chaparral: { name: 'Dry scrub', rgb: [140, 134, 82], trees: 0.1, mix: [0.25, 0.15, 0.6], ground: [0.3, 0.3, 0.1, 0, 0.1, 0.2, 0, 0] },
@@ -132,9 +138,122 @@
     return (f * EG + j) * EG + i;
   }
 
+  /* ------------------------------------------------------------------------------------------------------- the water
+   * RIVERS AND LAKES. The ground is sampled on a grid over the cube's faces (cells of about 60 m on a planet of 10 km, never
+   * fewer than 96 or more than 288 a face's side), each sample a little off its cell's middle so the rivers do not run on
+   * the grid's lines. Then, as hydrology programs do it:
+   *   FILL       a priority flood from the sea (Barnes, Lehman and Mulla 2014): the cells are taken lowest first from the
+   *              coast inward, each raised to at least a hair above the one it was reached from, so every cell drains to
+   *              the sea. A basin is raised to its spill point; what is raised is a LAKE, at the level of its spill.
+   *   FLOW       each cell drains to its steepest neighbour among those taken before it (D8, over the filled ground, so a
+   *              lake's water finds its outlet), and the flow is summed downstream: the area that drains through each cell,
+   *              weighted by how wet the climate is (a desert yields a fifth of what a rain forest does).
+   *   STREAMS    where that area passes about a third of a square kilometre. A river's width goes with the root of its
+   *              area (2 m from a third of a km², 22 m from 100 km², 70 m from 1000 km²), its depth with the width's 0.55
+   *              power. Its course is a chain of curves through the cells' sample points, each tributary led into the
+   *              curve of the river it joins.
+   * A lake in a dry climate (moisture under a quarter) is a salt pan, not water. The rivers are cut into the ground: their
+   * bed below the water, their banks a hand above it, and the ground beside them no steeper than 0.3 down to them, so a
+   * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
+   * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
+   * off, as in the planet chooser, does not pay for it. */
+  function hydrology(R, seed, ground, climate) {
+    const N = clamp(Math.round(PI * R / 2 / 60), 96, 288), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
+    const hash = (k) => { let t = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); t ^= t >>> 13; t = Math.imul(t, 0xC2B2AE35); t ^= t >>> 16; return (t >>> 0) / 4294967296; };
+    const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
+      if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
+      return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
+    // The samples: a point in each cell, off its middle by up to a quarter of a cell; and each cell's eight neighbours (across a face's edge too).
+    const P = new Float32Array(M * 3), E = new Float32Array(M), NB = new Int32Array(M * 8), DI = [-1, 0, 1, -1, 1, -1, 0, 1], DJ = [-1, -1, -1, 0, 0, 1, 1, 1];
+    for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (f * N + j) * N + i;
+      faceDir(f, -1 + (i + 0.5 + (hash(k * 2) - 0.5) * 0.5) * 2 / N, -1 + (j + 0.5 + (hash(k * 2 + 1) - 0.5) * 0.5) * 2 / N, d); P[k * 3] = d[0]; P[k * 3 + 1] = d[1]; P[k * 3 + 2] = d[2]; E[k] = ground(d[0], d[1], d[2], cell);
+      const inner = i > 0 && j > 0 && i < N - 1 && j < N - 1; for (let q = 0; q < 8; q++) { if (inner) { NB[k * 8 + q] = k + DJ[q] * N + DI[q]; continue; } faceDir(f, -1 + (i + 0.5 + DI[q]) * 2 / N, -1 + (j + 0.5 + DJ[q]) * 2 / N, d); NB[k * 8 + q] = cellOf(d[0], d[1], d[2]); } }
+    const dist = (a, b) => R * Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    // FILL: a binary heap of cells by their filled height.
+    const F = new Float64Array(M), rank = new Int32Array(M).fill(-1), seen = new Uint8Array(M), heap = new Int32Array(M); let hn = 0, taken = 0; const ord = new Int32Array(M);
+    const push = (k) => { let i = hn++; heap[i] = k; while (i > 0) { const p = (i - 1) >> 1; if (F[heap[p]] <= F[k]) break; heap[i] = heap[p]; i = p; } heap[i] = k; };
+    const pop = () => { const top = heap[0], k = heap[--hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && F[heap[c + 1]] < F[heap[c]]) c++; if (F[heap[c]] >= F[k]) break; heap[i] = heap[c]; i = c; } heap[i] = k; return top; };
+    let lowest = 0; for (let k = 0; k < M; k++) { if (E[k] < E[lowest]) lowest = k; if (E[k] <= 0) { F[k] = 0; seen[k] = 1; push(k); } }
+    if (!hn) { F[lowest] = E[lowest]; seen[lowest] = 1; push(lowest); } // no sea: the lowest point is where it all ends
+    while (hn) { const c = pop(); rank[c] = taken; ord[taken++] = c;
+      for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (seen[n]) continue; seen[n] = 1; F[n] = Math.max(E[n], F[c] + 1e-4 * (q & 1 ? 1 : 1.4)); push(n); } }
+    // FLOW: steepest descent to a cell taken earlier; the area, weighted by the climate's wetness, summed downstream.
+    const RCV = new Int32Array(M).fill(-1), A = new Float32Array(M), WET = new Float32Array(M);
+    for (let k = 0; k < M; k++) { climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], Math.max(0, E[k]), cl); WET[k] = cl[1]; A[k] = E[k] > 0 ? area * (0.2 + 1.3 * cl[1] * cl[1]) : 0;
+      if (E[k] <= 0) continue; let best = -1, bs = Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; } } RCV[k] = best; }
+    for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
+    // LAKES: what the fill raised, in connected pieces; each at the level of its highest filled cell (its spill).
+    const LK = new Int32Array(M).fill(-1), lakes = []; const stack = [];
+    for (let k = 0; k < M; k++) { if (LK[k] !== -1 || E[k] <= 0 || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false }; lakes.push(L); stack.push(k); LK[k] = id;
+      while (stack.length) { const c = stack.pop(); L.cells++; L.wet += WET[c]; L.level = Math.max(L.level, F[c]); L.deep = Math.max(L.deep, F[c] - E[c]);
+        for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (LK[n] === -1 && E[n] > 0 && F[n] - E[n] >= 0.15) { LK[n] = id; stack.push(n); } } }
+      L.wet /= L.cells; L.dry = L.wet < 0.25; L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
+    // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
+    for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
+    const A0 = Math.max(0.33e6, area * 6), width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
+    const ST = new Uint8Array(M), MU = new Int32Array(M).fill(-1); let streams = 0;
+    for (let k = 0; k < M; k++) if (E[k] > 0 && A[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
+    for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
+    // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its width and depth.
+    const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : F[k]);
+    const at = (k) => [P[k * 3] * R, P[k * 3 + 1] * R, P[k * 3 + 2] * R], mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    const piece = (a, c, b, la, lb, w) => { const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
+      const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
+      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad); };
+    const curve = (k) => { const r = RCV[k], u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, pk = at(k), pr = at(r), s = u >= 0 ? mid(at(u), pk) : pk, e = mid(pk, pr);
+      return { s, e, pk, ls: u >= 0 ? (lvl(u) + lvl(k)) / 2 : lvl(k), le: (lvl(k) + lvl(r)) / 2 }; };
+    for (let k = 0; k < M; k++) { first[k] = PC.length / 17; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k);
+      piece(C.s, C.pk, C.e, C.ls, C.le, w);
+      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w); } // into the sea or a lake
+      else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w); } } // a tributary, into its river
+    first[M] = PC.length / 17; const PCA = Float32Array.from(PC);
+    const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
+    return { R, N, cell, LK, levels, dry, PCA, first, streams };
+  }
+  /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
+  function hydroQuery(D) {
+    const { R, N, cell, LK, levels, PCA, first } = D, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i] })), dd = [0, 0, 0];
+    const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
+      if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
+      return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
+    /* THE QUESTION. What water there is at a direction: the nearest river's piece within reach (its distance, width, depth
+     * and level there), and the lake the place is in or beside. Into `Q` (kept: the same point asked twice is answered once). */
+    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, lake: -1, mask: 0, lakeNear: -1, dry: -1 }, near9 = new Int32Array(9);
+    function ask(x, y, z) {
+      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
+      const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
+      if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
+      const fi = (Math.atan(a) * 4 / PI + 1) / 2 * N, fj = (Math.atan(b) * 4 / PI + 1) / 2 * N, i = Math.min(N - 1, Math.floor(fi)), j = Math.min(N - 1, Math.floor(fj)), k = (f * N + j) * N + i;
+      near9[0] = k; const inner = i > 0 && j > 0 && i < N - 1 && j < N - 1; for (let q = 0; q < 8; q++) { const di = q < 3 ? q - 1 : q === 3 ? -1 : q === 4 ? 1 : q - 6, dj = q < 3 ? -1 : q < 5 ? 0 : 1; if (inner) near9[q + 1] = k + dj * N + di; else { faceDir(f, -1 + (i + 0.5 + di) * 2 / N, -1 + (j + 0.5 + dj) * 2 / N, dd); near9[q + 1] = cellOf(dd[0], dd[1], dd[2]); } }
+      // The lake: the four samples round the point, weighed by nearness (within the face).
+      const i0 = clamp(Math.floor(fi - 0.5), 0, N - 2), j0 = clamp(Math.floor(fj - 0.5), 0, N - 2), tx = clamp(fi - 0.5 - i0, 0, 1), ty = clamp(fj - 0.5 - j0, 0, 1);
+      for (let q = 0; q < 4; q++) { const c = (f * N + j0 + (q >> 1)) * N + i0 + (q & 1), wq = (q & 1 ? tx : 1 - tx) * (q >> 1 ? ty : 1 - ty), id = LK[c]; if (id < 0) continue; if (lakes[id].dry) { Q.dry = id; continue; } Q.mask += wq; Q.lake = id; }
+      for (let q = 0; q < 9; q++) { const id = LK[near9[q]]; if (id >= 0 && !lakes[id].dry) { Q.lakeNear = id; break; } }
+      // The river: the nearest piece among the nine cells', by distance less half its width.
+      const px = x * R, py = y * R, pz = z * R; let best = Infinity;
+      for (let q = 0; q < 9; q++) { const c = near9[q]; for (let s = first[c]; s < first[c + 1]; s++) { const o = s * 17, w = PCA[o + 11];
+        if (Math.hypot(px - PCA[o + 13], py - PCA[o + 14], pz - PCA[o + 15]) - PCA[o + 16] - w / 2 > Math.min(best, 3 * w + 30)) continue;
+        // Distance to the curve: four straight steps along it.
+        let qx = PCA[o], qy = PCA[o + 1], qz = PCA[o + 2], bd = Infinity, bt = 0;
+        for (let st = 1; st <= 4; st++) { const t = st / 4, u = 1 - t, rx = u * u * PCA[o] + 2 * u * t * PCA[o + 3] + t * t * PCA[o + 6], ry = u * u * PCA[o + 1] + 2 * u * t * PCA[o + 4] + t * t * PCA[o + 7], rz = u * u * PCA[o + 2] + 2 * u * t * PCA[o + 5] + t * t * PCA[o + 8];
+          const ex = rx - qx, ey = ry - qy, ez = rz - qz, l2 = ex * ex + ey * ey + ez * ez || 1e-9, h = clamp(((px - qx) * ex + (py - qy) * ey + (pz - qz) * ez) / l2, 0, 1), dd = Math.hypot(px - qx - ex * h, py - qy - ey * h, pz - qz - ez * h);
+          if (dd < bd) { bd = dd; bt = (st - 1 + h) / 4; } qx = rx; qy = ry; qz = rz; }
+        if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12]; Q.L = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; } } }
+      return Q;
+    }
+    /** The ground with the rivers cut into it and the lakes' rims kept above their water. */
+    function carve(x, y, z, e) {
+      const q = ask(x, y, z);
+      if (q.d < Infinity) { const s = q.d - q.w / 2, L = q.L; if (s < 3 * q.w + 30) e = Math.min(e, L + 0.2 + Math.max(0, s) * 0.3); if (s > 0 && s < 1.5) e = Math.max(e, L + 0.12 * (1 - s / 1.5)); if (s <= 0) { const r = 2 * q.d / q.w; e = Math.min(e, L - Math.max(0.05, q.D * (1 - r * r))); } }
+      if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level; if (e < lv + 0.1) e = lv + 0.1; }
+      return e;
+    }
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / 17 }) };
+  }
+
   function make(params, edits) {
     const p = normalize(params), R = p.radius, s0 = p.seed * 193 + 11, N = (k) => makeNoise3(s0 + k);
-    const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12), nX = N(13), nV = N(14);
+    const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12), nX = N(13), nV = N(14), nG = N(15);
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
     const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
@@ -143,7 +262,25 @@
     function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
     /** One more stroke, over those already made. */
     function addEdit(st) { if (!index) index = new Map(); if (editFile(index, R, st)) strokes.push(st); if (!strokes.length) index = null; }
-    function elev(x, y, z, res) {
+    let H = null; // the rivers and lakes (hydrology), once asked for
+    /** The ground at a direction (m above the sea), sampled at about `res` metres: as generated, as edited, with the rivers cut in. */
+    function elev(x, y, z, res) { const e = ground(x, y, z, res); return H && (res || 0.5) < H.cell * 3 ? H.carve(x, y, z, e) : e; }
+    /** What water there is at a direction, into out: [its surface (m; the ground's own height where there is none), the ground
+     *  under it, its kind (0 none, 1 sea, 2 lake, 3 river), the level of the water beside it if it is within a few metres
+     *  (NaN otherwise: a shore's height is measured from it)]. Returns the kind. */
+    function water(x, y, z, res, out) {
+      const e = elev(x, y, z, res); out[1] = e; out[3] = NaN;
+      if (e < 0) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
+      out[0] = e; out[2] = 0; if (!H) return 0; const q = H.ask(x, y, z);
+      if (q.d < q.w / 2) { out[0] = Math.max(e, q.L); out[2] = 3; out[3] = q.L; return 3; }
+      if (q.lake >= 0 && q.mask > 0) { const lv = H.lakeLevel(q.lake); out[3] = lv; if (e < lv) { out[0] = lv; out[2] = 2; return 2; } }
+      if (q.d < q.w / 2 + 6) out[3] = q.L; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
+      return 0;
+    }
+    const wo = [0, 0, 0, 0];
+    /** Where one stands at a direction: the ground, or the water over it. */
+    const surface = (x, y, z, res) => { water(x, y, z, res, wo); return wo[0]; };
+    function ground(x, y, z, res) {
       const e = natural(x, y, z, res); if (!index) return e; const l = index.get(editCell(x, y, z)); if (!l || !l.sculpt.length) return e; let h = e;
       for (const st of l.sculpt) { const dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd >= st.r) continue; const t = 1 - dd / st.r, w = t * t * (3 - 2 * t); h = st.m === 'flat' ? h + (st.a - h) * w : h + st.a * w; }
       return h;
@@ -175,7 +312,14 @@
      *  `res`: the size of what is being coloured (metres), where that is coarse. */
     function biome(x, y, z, e, slope, res) {
       climate(x, y, z, e, cl); const j = nB(x * R / 260, y * R / 260, z * R / 260) * 0.05 + nB(x * 9 + 2, y * 9, z * 9) * 0.05, t = cl[0] + j, m = cl[1] - j * 0.8;
-      if (e <= 0) return t < 0.07 ? 'seaice' : 'ocean';
+      // Mangroves: the hot, wet coasts, from a metre or so under the sea to a couple above it, where the shore is flat.
+      if (t > 0.8 && m > 0.45 && e > -1.4 && e < 2.4 && slope < 8 && nG(x * R / 140 + 3, y * R / 140, z * R / 140) > -0.25 && !(index && index.get(editCell(x, y, z)))) return 'mangrove';
+      if (e <= 0) { // the sea bed: eelgrass on sheltered sand a few metres down, kelp on rock in cool water down to about 25 m
+        if (t < 0.07) return 'seaice'; const dp = -e, rk = nG(x * R / 90, y * R / 90 + 5, z * R / 90);
+        if (dp < 6 && slope < 10 && t > 0.22 && t < 0.82 && rk < 0.12) return 'eelgrass';
+        if (dp > 2.5 && dp < 26 && t > 0.12 && t < 0.62 && rk > 0.05) return 'kelp';
+        return 'ocean'; }
+      if (H) { const q = H.ask(x, y, z); if (q.d < q.w / 2) return 'river'; if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) return 'lake'; if (q.dry >= 0 && e < H.lakeLevel(q.dry) + 0.3) return 'saltflat'; }
       if (index) { const l = index.get(editCell(x, y, z)); if (l) for (let q = l.paint.length - 1; q >= 0; q--) { const st = l.paint[q], dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r * (1 + 2.4 * j)) return st.b; } } // painted: the brush's edge is ragged too
       if (t < 0.1) return 'ice';
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
@@ -190,7 +334,11 @@
       return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
     }
     setEdits(edits);
-    return { p, R, peak, elev, natural, climate, biome, setEdits, addEdit, get edits() { return strokes; } };
+    /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
+    const hydroData = () => hydrology(R, p.seed, ground, climate), enableWater = () => { if (!H) H = hydroQuery(hydroData()); return H; }, refreshWater = () => { if (H) H = hydroQuery(hydroData()); return H; };
+    /** Rivers and lakes made elsewhere (a worker: hydroData there, posted here), or none (null). */
+    const setWater = (D) => { H = D ? hydroQuery(D) : null; return H; };
+    return { p, R, peak, elev, natural, ground, climate, biome, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -251,31 +399,38 @@
   const VERT_BYTES = 32;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
    *  data (ArrayBuffer of (n + 3)² vertices of 32 bytes: position relative to the centre and −height as 4 floats, the
-   *  normal as 4 signed bytes, colour and tree cover as 4 unsigned bytes, the shares of the eight GROUNDS as 8 unsigned bytes), min, max (heights) }.
-   *  The outer ring of the lattice is the skirt: the edge's own vertices, sunk. The sea is drawn flat at height 0 and the
-   *  shader finds the shore from the height, so the shoreline is as sharp as the picture, not as the mesh. */
+   *  normal and the water's kind (0 none, 1 sea, 2 lake, 3 river; + 8 on the skirt) as 4 signed bytes, colour and tree cover as 4 unsigned bytes,
+   *  the shares of the eight GROUNDS as 8 unsigned bytes), min, max (heights of the ground), water (a bit for each kind in it) }.
+   *  The outer ring of the lattice is the skirt: the edge's own vertices, sunk. A vertex lies on the water where there is
+   *  water (the sea at 0, a lake or a river at its level) and its fourth number is the depth under it; on land, it is minus
+   *  the height above the water nearest (the sea, or a lake or river within a few metres), so the shader finds the shore
+   *  from it and the shoreline is as sharp as the picture, not as the mesh. The colour under water is the bed's. */
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
-    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3);
-    faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0;
+    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), wo = [0, 0, 0, 0];
+    faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0;
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
-      faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, e = world.elev(d[0], d[1], d[2], res), r = R + Math.max(e, 0);
-      E[k] = e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
+      faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
+      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
     const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1;
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       const si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si, o = j * g + i, edge = si !== i || sj !== j;
-      // The normal: across the neighbours on either side (the lattice reaches one cell past the tile for this).
-      const a = k - 1, b = k + 1, c = k - g, e2 = k + g, ax = P[b * 3] - P[a * 3], ay = P[b * 3 + 1] - P[a * 3 + 1], az = P[b * 3 + 2] - P[a * 3 + 2], bx = P[e2 * 3] - P[c * 3], by = P[e2 * 3 + 1] - P[c * 3 + 1], bz = P[e2 * 3 + 2] - P[c * 3 + 2];
+      // The normal: of the ground (under any water), across the neighbours on either side (the lattice reaches one cell past the tile for this).
+      const a = k - 1, b = k + 1, c = k - g, e2 = k + g, ax = Q[b * 3] - Q[a * 3], ay = Q[b * 3 + 1] - Q[a * 3 + 1], az = Q[b * 3 + 2] - Q[a * 3 + 2], bx = Q[e2 * 3] - Q[c * 3], by = Q[e2 * 3 + 1] - Q[c * 3 + 1], bz = Q[e2 * 3 + 2] - Q[c * 3 + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       let up = nx * dx + ny * dy + nz * dz; if (up < 0) { nx = -nx; ny = -ny; nz = -nz; up = -up; }
-      const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], col = id === 'ocean' ? BED : B.rgb, sink = edge ? skirt : 0;
-      F[o * 8] = P[k * 3] - dx * sink; F[o * 8 + 1] = P[k * 3 + 1] - dy * sink; F[o * 8 + 2] = P[k * 3 + 2] - dz * sink; F[o * 8 + 3] = id === 'seaice' ? -0.4 : -e;
-      const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127);
-      U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255); for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(B.ground[w] * 255);
-      if (!edge) { if (e < min) min = e; if (e > max) max = e; const r2 = F[o * 8] * F[o * 8] + F[o * 8 + 1] * F[o * 8 + 1] + F[o * 8 + 2] * F[o * 8 + 2]; if (r2 > rad) rad = r2; }
+      const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], wet = W[k] > 0 && id !== 'seaice', col = wet ? B.bed || BED : B.rgb, sink = edge ? skirt : 0;
+      F[o * 8] = P[k * 3] - dx * sink; F[o * 8 + 1] = P[k * 3 + 1] - dy * sink; F[o * 8 + 2] = P[k * 3 + 2] - dz * sink; F[o * 8 + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
+      const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0);
+      if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
+        let r0 = col[0], g0 = col[1], b0 = col[2], tr = B.trees, nn = 1;
+        for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const B2 = BIOMES[world.biome(d[0], d[1], d[2], wo[1], slope, res)]; r0 += B2.rgb[0]; g0 += B2.rgb[1]; b0 += B2.rgb[2]; tr += B2.trees; nn++; }
+        U8[q + 20] = Math.round(r0 / nn); U8[q + 21] = Math.round(g0 / nn); U8[q + 22] = Math.round(b0 / nn); U8[q + 23] = Math.round(tr / nn * 255);
+      } else { U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255); } for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(B.ground[w] * 255);
+      if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * 8] * F[o * 8] + F[o * 8 + 1] * F[o * 8 + 1] + F[o * 8 + 2] * F[o * 8 + 2]; if (r2 > rad) rad = r2; }
     }
-    return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, data, min, max };
+    return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, skirt, data, min, max, water };
   }
 
   /* ------------------------------------------------------------------------------------------------------- the square */

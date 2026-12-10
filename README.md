@@ -150,12 +150,35 @@ surface and its horizon is 583 m off.
 
 Choosing Walk from orbit takes you down to the marked spot, or to the middle of the view.
 
+**Into the water.** Walking into a lake, a river or the sea, you wade while it is shallow and swim once it is deeper,
+with your eyes just above the water; **Q** or **C** (or the ⤓ button on a touch screen) dives, **E** or **Space** (⤒)
+comes back up, down to just over the bed. Flying, you can go straight down under the water, to a metre and a half over
+the bed. Under the water there is no sky: the world is seen through the water's own light, bluer and clearer in the
+sea, greener in a lake, browner and closer in a river, fading with depth; the surface overhead is the sky in a bright
+window straight up (Snell's window) and the water's dark reflection round it. The readout says how far down you are.
+
 **The air.** One scattering model draws the sky from the ground, the blue limb from space, the haze over distant
 country and the colour of sunlight where it lands: a shell of thinning air, Rayleigh and Mie scattering marched along each
 view ray, with the sun's own path through the air — or the planet's shadow — marched toward the sun. The **Sun** slider
 moves the day round the planet; **Let the day pass** turns it once in eight minutes. Noon is blue, the terminator is
 red, the night side is dark under stars. The air's depth is scaled to the planet so that the sky at sea level looks the
 same on any radius.
+
+**The atmosphere.** The panel's **Atmosphere** brings the Atmosphere studio's looks to the globe: Clear day, Hazy
+summer, Broken cumulus, Overcast, Golden hour, Winter clear, Storm front, Fundy fog bank, Wildfire smoke, Blue hour,
+Starry night, Aurora, Noctilucent clouds, Aurora and meteors, Total eclipse, Twin suns, Impressionist and Synthwave.
+Choosing one turns the sun to its hour over where you are, adds its cloud and haze to the weather's, and colours the
+light as the studio does: the sun's colour and strength, the sky's light in the shade, the haze, the sky at the zenith
+and the horizon (the imagined worlds' fixed palettes), the clouds, and the exposure. **Natural** leaves it all to the
+sun. The studio's special layers (the aurora's curtains, a black sun's corona, stars by day, the synthwave grid) are
+the studio's own and are not drawn on the globe. **Weather** still adds its cloud, haze, fog, rain or snow on top.
+
+**The light.** As in the explorer, the globe is drawn into a high-dynamic-range target and finished with a filmic
+tone curve, bloom round what is brighter than white (the sun, its glint on water), ambient occlusion in the creases
+near the eye (the foot of a stem, the ground under a crown) and a slight vignette. The shaders' own soft curve is
+undone exactly first, so nothing is lost. **Filmic light** in the panel turns it off; where the browser cannot draw to
+a half-float target the picture is drawn as before. Shadow maps are the explorer's alone: on the globe, shade comes
+from the clouds, the slope and the occlusion, not from cast shadows.
 
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
@@ -167,8 +190,33 @@ you can fly up out of it. Plants are hazed with distance as the ground is. Rain 
 streaks over the picture; snow whitens ground that is not steep and the tops of plants, and falls as flakes. Both are
 drawn on the screen, not in the world: nothing lands, pools or drifts, and they fall everywhere under the cloud at once.
 
-**The sea** is not a mesh: ground below sea level is drawn flat at the sea's level and coloured by its depth, with the
-sun's glint and the sky's reflection, so the shoreline is exact from orbit and from the beach. Polar seas freeze.
+**Rivers and lakes.** A planet drains: its rivers and lakes are worked out from the ground itself, as hydrology
+programs do it, on a grid of cells about 60 m across over the whole sphere (a worker, `planetworker.js`, does it in a
+second or so when the planet opens; the ground is drawn without them until then). The pits are filled from the sea
+inward (priority flood), each cell drains to its lowest neighbour, and the area flowing through each cell is summed
+downstream. Where it passes about a third of a square kilometre, a stream begins; its **width grows with the root of
+the area it drains** (0.6 m plus 2.2 m per square kilometre's root, so a stream of a few km² is about 4 m wide and a
+river draining 100 km² about 22 m) and its depth with its width. Its course is a smooth curve through the cells' middles,
+tributaries join their river, and the river runs into a lake or the sea. **Lakes** fill the basins: wherever the
+filled level stands more than 15 cm over the ground, the water lies at the basin's spill level, out to its rim; a pit of
+a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
+into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
+them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+
+**The water** is drawn in two passes near you — the bed under the water first, the surface over it once all that stands
+in it is drawn — and in one farther off. Its colour is what the water scatters and what comes up from the bed through
+it, by how far the light goes in the water, with the sky reflected on it by the angle (Fresnel) and the sun's glint.
+**Fresh and salt water differ**: the sea is clear and blue, with long swell; a lake is darker and browner, with short
+wind ripples; a river is the most turbid, with quick small ripples. The waves are several trains with a drifting chop
+over them, fading as they get finer than a pixel; the sea foams on the shore; under shallow water the bed shows the
+light rippled by the waves over it (caustics). The shoreline is exact from orbit and from the beach. Polar seas freeze.
+
+**The sea bed** has its own biomes: **kelp forest** on rock in cool water down to about 25 m, its olive fronds rising
+as tall as the water is deep (to 15 m) and swaying, and **eelgrass beds** on sheltered sand a few metres down, long
+ribbons in meadows; both are drawn as the grass is, near you. **Mangroves** stand on hot, wet, flat coasts, from about a
+metre under the sea to a couple of metres above it (a red mangrove, *Rhizophora mangle*, many-stemmed on stilt roots,
+in `veg/trees.js`); they can be painted, and they grow in the streamed forest as well. Lakes, rivers, kelp and eelgrass
+come from the ground and cannot be painted.
 
 **The plants** are grown round the viewer and nowhere else: below about 500 m, the ground within 300 m is planted in
 tiles about 48 m across from the biome there, a few thousand to twenty thousand plants at a time, and the tiles left
@@ -230,7 +278,7 @@ the planet's panel (or open the page with `?forest=1`) and the plants above are 
 large open worlds do it, so that a tree is the same tree from the ground to orbit:
 
 - **Forest tiles** describe patches of ground, not trees: four linear bytes a texel (R density as the chance a candidate
-  is kept; G two kinds of tree, four bits each; B the chance of the second kind; A a size factor, where a tree's height
+  is kept; G and B together the two kinds of tree, five bits each, and the chance of the second kind in six; A a size factor, where a tree's height
   is its kind's nominal height × (0.35 + 0.9 × A/255) × (1 ± 0.14)), with a separate byte saying whether there is data
   at all. Species pairs are read exactly, never filtered or averaged. Coarser tiles are sampled at their own scale.
 - **Seed cells** are fixed on the ground (about 192 m; 245 m on a 10 km planet, whose cube faces divide by powers of
@@ -276,10 +324,15 @@ worked on keeps its stored biome paint until it is repainted. Nothing can be pla
 buildings: land a square for those). The
 engine's biomes are the northern ones of Atlantic Canada, so a square takes the nearest of them — conifer forest where
 the planet is boreal, hardwood where it is warm, barrens for tundra and desert, meadow and pasture for grassland and
-savanna; a landed desert is a heath barren, not a desert. The planet has no rivers or lakes of its own (a landed square
-gets its streams from the hydrology). Its plants are the engine's northern species, which stand in for
+savanna; a landed desert is a heath barren, not a desert. A landed square works out its own streams (the explorer's
+hydrology), not the globe's rivers and lakes. Its plants are the engine's northern species, which stand in for
 the tropics' and the desert's as well: a tropical forest here is tall maple and birch, not palms. Colours on the
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
+
+**From orbit**, a far tile's colour at each point is the mean of five places round it, so a biome's edge is a gradient,
+not a staircase of cells; and the ground carries detail at every scale down to what a pixel covers (kilometre mottling,
+drier and greener country, bare rock on steep slopes, then fields and stands, then grain), each scale fading to its mean
+as it gets finer than a pixel, so nothing sparkles.
 
 How it is made: `planet.js` is the planet as numbers (pure, tested in `test/planet.test.js`): `elev(direction, detail)`
 from seeded 3D noise sampled on the sphere itself, so there is no seam or pole pinch; a climate from latitude, height and

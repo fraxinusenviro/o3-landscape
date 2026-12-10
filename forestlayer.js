@@ -6,8 +6,9 @@
  *
  *   FOREST TILES  describe patches of ground, not trees. A texel is four linear bytes (never sRGB, never filtered
  *                 across species):  R  density: the chance a candidate is kept (0..255 → 0..1)
- *                                   G  two archetypes (kinds of tree), four bits each: first in the high nibble
- *                                   B  the chance of the second archetype rather than the first (0..255 → 0..1)
+ *                               G, B  one 16-bit word (G low, B high): two archetypes (kinds of tree), five bits
+ *                                     each (bits 0–4 the first, 5–9 the second), and in bits 10–15 the chance of the
+ *                                     second rather than the first (0..63 → 0..1)
  *                                   A  size factor s (0..255 → 0..1): a tree's height is
  *                                        its archetype's nominal height × (SIZE_MIN + SIZE_SPAN × s) × (1 ± HEIGHT_JITTER)
  *                 with a separate validity byte for each texel: 0 = no data (NOT treeless land: no trees are made
@@ -33,7 +34,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const VERSION = 1; // of the texel format and of the placement rules: a change to either is a new version
+  const VERSION = 2; // of the texel format and of the placement rules: a change to either is a new version (2: 32 archetypes, the pair and its mix in 16 bits)
   const LANES = 64, CELL_M = 192, TEXELS = 16, BLOCKS = 4, REC = 8; // lanes and data texels a cell side; blocks a cell side for drawing; floats an instance
   const SIZE_MIN = 0.35, SIZE_SPAN = 0.9, HEIGHT_JITTER = 0.14;
   const TIERS = { full: 500, light: 200, impostor: 3, hysteresis: 0.08 }; // the reference demo's thresholds, in pixels
@@ -46,15 +47,17 @@
     ['rspruce', 'rspruce', 'mature', '', 1, 19.5, 0], ['bspruce', 'bspruce', 'mature', '', 1, 13, 0], ['bfir', 'bfir', 'mature', '', 1, 15, 0], ['wpine', 'wpine', 'mature', '', 1, 26, 0],
     ['hemlock', 'hemlock', 'mature', '', 1, 21, 0], ['tamarack', 'tamarack', 'mature', '', 1, 16, 0], ['smaple', 'smaple', 'mature', '', 1, 22, 1], ['rmaple', 'rmaple', 'mature', '', 1, 19, 1],
     ['ybirch', 'ybirch', 'mature', '', 1, 20, 1], ['wbirch', 'wbirch', 'mature', '', 1, 16, 1], ['bogspruce', 'bspruce', 'juvenile', 'stunted', 1, 3, 0], ['scrubpine', 'jpine', 'mature', 'stunted', 1, 6, 0],
-    ['tallmaple', 'smaple', 'mature', '', 1.5, 33, 1], ['openmaple', 'rmaple', 'mature', 'open', 0.7, 13, 1], ['youngfir', 'bfir', 'juvenile', '', 1, 5, 0], ['bogtamarack', 'tamarack', 'juvenile', 'stunted', 1, 4, 0],
+    ['tallmaple', 'smaple', 'mature', '', 1.5, 33, 1], ['openmaple', 'rmaple', 'mature', 'open', 0.7, 13, 1], ['mangrove', 'mangrove', 'mature', '', 1, 7, 1], ['youngfir', 'bfir', 'juvenile', '', 1, 5, 0], ['bogtamarack', 'tamarack', 'juvenile', 'stunted', 1, 4, 0],
   ];
   const ARCH = {}; ARCHETYPES.forEach((a, i) => { ARCH[a[0]] = i; });
 
   /* ------------------------------------------------------------------------------------------------ the texel */
   const byte = (v) => clamp(Math.round(v * 255), 0, 255);
   /** Four bytes for a patch of ground. */
-  function encodeTexel(density, a, b, mix, size, out, o) { out = out || new Uint8Array(4); o = o || 0; out[o] = byte(density); out[o + 1] = ((a & 15) << 4) | (b & 15); out[o + 2] = byte(mix); out[o + 3] = byte(size); return out; }
-  function decodeTexel(d, o) { o = o || 0; return { density: d[o] / 255, a: d[o + 1] >> 4, b: d[o + 1] & 15, mix: d[o + 2] / 255, size: d[o + 3] / 255 }; }
+  function encodeTexel(density, a, b, mix, size, out, o) { out = out || new Uint8Array(4); o = o || 0; const W = (a & 31) | ((b & 31) << 5) | (clamp(Math.round(mix * 63), 0, 63) << 10); out[o] = byte(density); out[o + 1] = W & 255; out[o + 2] = W >> 8; out[o + 3] = byte(size); return out; }
+  /** The texel's pair: archetypes a and b (5 bits each) and the chance of b (6 bits), in bytes 1 and 2. */
+  const texPair = (d, o) => { const W = d[o + 1] | (d[o + 2] << 8); return [W & 31, (W >> 5) & 31, (W >> 10) / 63]; };
+  function decodeTexel(d, o) { o = o || 0; const P = texPair(d, o); return { density: d[o] / 255, a: P[0], b: P[1], mix: P[2], size: d[o + 3] / 255 }; }
   /** A tree's height (m) from its archetype, its texel's size byte and its own height draw (0..1). */
   const heightOf = (arch, sizeByte, draw) => ARCHETYPES[arch][5] * (SIZE_MIN + SIZE_SPAN * sizeByte / 255) * (1 + HEIGHT_JITTER * (2 * draw - 1));
   /** The two heaviest of a source's species weights as a texel's pair: [a, b, chance of b]. */
@@ -147,7 +150,7 @@
       const q = clamp(Math.floor((cv - iy) * T), 0, T - 1) * T + clamp(Math.floor((cu - ix) * T), 0, T - 1); if (!tile.valid[q]) continue; considered++;
       const R0 = tile.data[q * 4]; if (!R0 || draw(seed, f, gx, gy, CH.keep) * 255 >= R0 * area) continue; // kept or not: the lane's own draw against the density there
       const g = geom.point(f, cu, cv, pt), gr = source.ground(f, cu, cv, g); if (!gr || !gr.ok) continue;
-      const G = tile.data[q * 4 + 1], arch = draw(seed, f, gx, gy, CH.kind) * 255 < tile.data[q * 4 + 2] ? G & 15 : G >> 4, h = heightOf(arch, tile.data[q * 4 + 3], draw(seed, f, gx, gy, CH.height)), e = gr.e - 0.12;
+      const TP = texPair(tile.data, q * 4), arch = draw(seed, f, gx, gy, CH.kind) < TP[2] ? TP[1] : TP[0], h = heightOf(arch, tile.data[q * 4 + 3], draw(seed, f, gx, gy, CH.height)), e = gr.e - 0.12;
       const blk = clamp(Math.floor(j * BLOCKS / N), 0, BLOCKS - 1) * BLOCKS + clamp(Math.floor(i * BLOCKS / N), 0, BLOCKS - 1); let L = lists.get(arch); if (!L) { L = []; for (let b = 0; b < BLOCKS * BLOCKS; b++) L.push([]); lists.set(arch, L); }
       L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint) + 2 * (gr.hue || 0), arch + 0.49 * draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
       survivors++; if (gr.e < eMin) eMin = gr.e; if (gr.e + h > eMax) eMax = gr.e + h;
@@ -202,12 +205,12 @@
    *  ground is forest-coloured, painted biomes included — and stands a few hundred metres across within each biome. */
   const BIOME_MIX = {
     taiga: { rspruce: 3, bspruce: 2, bfir: 2, tamarack: 0.8, wbirch: 1, youngfir: 0.8 }, temperate: { smaple: 3, rmaple: 2, ybirch: 2, hemlock: 1.1, wpine: 0.9 }, jungle: { tallmaple: 3, rmaple: 2, ybirch: 2 },
-    savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, steppe: { scrubpine: 1 },
+    savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, steppe: { scrubpine: 1 }, mangrove: { mangrove: 1 },
     alpine: { bogspruce: 1, youngfir: 1 }, chaparral: { scrubpine: 1 }, cloudforest: { tallmaple: 3, ybirch: 2, hemlock: 1.2 }, badlands: { scrubpine: 1 }, volcanic: { bogspruce: 1 },
     crimson: { rmaple: 3, smaple: 2, ybirch: 2 }, violet: { openmaple: 1 }, azure: { rspruce: 3, bfir: 2, tamarack: 1, hemlock: 1 }, gold: { scrubpine: 1 },
   };
   function planetSource(PL, world, opt) {
-    opt = opt || {}; const R = world.R, patch = opt.standM || 600, noises = ARCHETYPES.map((a, i) => PL.makeNoise3((world.p.seed | 0) * 31 + 977 + i * 131)), nSize = PL.makeNoise3((world.p.seed | 0) * 17 + 5), k = R / patch, a = [0, 0, 0], b = [0, 0, 0];
+    opt = opt || {}; const wq = [0, 0, 0, 0], R = world.R, patch = opt.standM || 600, noises = ARCHETYPES.map((a, i) => PL.makeNoise3((world.p.seed | 0) * 31 + 977 + i * 131)), nSize = PL.makeNoise3((world.p.seed | 0) * 17 + 5), k = R / patch, a = [0, 0, 0], b = [0, 0, 0];
     const share0 = {}; for (const id in BIOME_MIX) { let c = 0, t = 0; for (const key in BIOME_MIX[id]) { t += BIOME_MIX[id][key]; if (ARCHETYPES[ARCH[key]][6] === 0) c += BIOME_MIX[id][key]; } share0[id] = c / t; }
     return { version: VERSION, name: 'generated planet (biomes of planet.js)',
       /** What the stands at a place do to the colour of its biome's canopy, seen from too far to see trees: darker and
@@ -216,11 +219,12 @@
       canopy(u, id, out) { const mix = BIOME_MIX[id]; if (!mix) return null; let con = 0, tot = 0;
         for (const key in mix) { const i = ARCH[key], w = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); tot += w; if (ARCHETYPES[i][6] === 0) con += w; }
         const d = con / tot - share0[id], sz = 1.07 - 0.14 * clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1); out = out || [0, 0, 0]; out[0] = (1 - 0.42 * d) * sz; out[1] = (1 - 0.26 * d) * sz; out[2] = (1 - 0.14 * d) * sz; return out; },
-      sample(f, cu, cv, pt, res) { const u = pt.up, e = world.elev(u[0], u[1], u[2], Math.max(1, res || 1)); if (e <= 0.5) return { valid: true, density: 0, weights: {}, size: 0, rgb: PL.BIOMES.ocean.rgb };
+      sample(f, cu, cv, pt, res) { const u = pt.up, e = world.elev(u[0], u[1], u[2], Math.max(1, res || 1)); if (e <= 0.5 && !(e > -1.4 && world.biome(u[0], u[1], u[2], e, 0, res) === 'mangrove')) return { valid: true, density: 0, weights: {}, size: 0, rgb: PL.BIOMES.ocean.rgb }; // mangroves stand in the shallow sea
         const id = world.biome(u[0], u[1], u[2], e, 0, res), B = PL.BIOMES[id], mix = BIOME_MIX[id], weights = {}; if (!mix) return { valid: true, density: 0, weights, size: 0, rgb: B.rgb };
         for (const key in mix) { const i = ARCH[key]; weights[i] = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); } // stands: each kind has its own patches
         return { valid: true, density: B.trees * 0.92, weights, size: clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1), rgb: B.rgb }; },
-      ground(f, cu, cv, pt) { const u = pt.up, e = world.elev(u[0], u[1], u[2], 1); if (e < 0.5) return { e, ok: false }; // the sea, and the wet edge of it
+      ground(f, cu, cv, pt) { const u = pt.up, e = world.elev(u[0], u[1], u[2], 1), mg = e < 2.4 && e > -1.4 && world.biome(u[0], u[1], u[2], e, 0) === 'mangrove';
+        if (!mg && (e < 0.5 || (world.hydro && world.water(u[0], u[1], u[2], 1, wq) > 0))) return { e, ok: false }; // the sea, a lake or a river, and the wet edge of them (but mangroves stand in it)
         // Too steep to stand on: the ground 2.5 m off, east and north, at the one fixed detail.
         const s = 2.5 / R, ax = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ex = ax[1] * u[2] - ax[2] * u[1], ey = ax[2] * u[0] - ax[0] * u[2], ez = ax[0] * u[1] - ax[1] * u[0], el = Math.hypot(ex, ey, ez) || 1;
         a[0] = u[0] + ex / el * s; a[1] = u[1] + ey / el * s; a[2] = u[2] + ez / el * s; const nx = u[1] * ez - u[2] * ey, ny = u[2] * ex - u[0] * ez, nz = u[0] * ey - u[1] * ex; b[0] = u[0] + nx / el * s; b[1] = u[1] + ny / el * s; b[2] = u[2] + nz / el * s;

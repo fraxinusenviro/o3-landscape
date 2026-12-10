@@ -227,6 +227,12 @@
     rhodora: shrub('Rhodora', 'Rhododendron canadense', [0.5, 1.15], { branching: { stems: [5, 9], stemAngle: 16, childAngle: [0, 30, 38, 46] }, crown: { base: 0.3, width: 0.75 }, foliage: { leaf: 0.04, density: 1.1, start: 0.45 },
       colors: { summer: [[0.20, 0.31, 0.19], [0.38, 0.48, 0.30]], autumn: [[0.46, 0.36, 0.16], [0.66, 0.52, 0.26]], spring: [[0.30, 0.40, 0.22], [0.50, 0.58, 0.34]] } }),
   };
+    // A low, many-stemmed tree grown with the shrubs' recipe: its stems arch out from the base and down into the mud, as the prop roots
+    // of a red mangrove do, under a dense round crown of thick, glossy leaves. For the planet's tropical coasts.
+  TREE_PRESETS.mangrove = Object.assign(shrub('Red Mangrove', 'Rhizophora mangle', [4.5, 8], { branching: { stems: [7, 11], stemAngle: 44, forkHeight: 0.03, childAngle: [0, 30, 40, 48], lengthRatio: [0, 0.55, 0.46, 0.4], gnarl: 0.5 },
+      trunk: { curvature: 0.55, irregularity: 0.4 }, crown: { shape: 'round', base: 0.4, width: 1.05, asymmetry: 0.25 }, foliage: { leaf: 0.1, density: 1.25, start: 0.45 },
+      colors: { summer: [[0.08, 0.22, 0.09], [0.2, 0.36, 0.13]], autumn: [[0.1, 0.24, 0.1], [0.24, 0.38, 0.14]], spring: [[0.1, 0.26, 0.1], [0.24, 0.4, 0.15]] },
+      bark: { layer: 4, tint: [0.62, 0.52, 0.46], color: [0.36, 0.3, 0.26] }, render: { wind: [0.006, 0.05, 4.2], trans: 0.45, atlas: 'maple' } }), { shrub: false });
   const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id];
 
   // Growth-stage modifiers: what changes as a tree ages, applied on top of the species preset.

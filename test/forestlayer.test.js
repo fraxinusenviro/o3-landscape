@@ -8,10 +8,10 @@ const cellAt = (lat, lon) => { const d = PL.dirOf(lat, lon), fc = PL.dirFace(d[0
 const [cf, cx, cy] = cellAt(44, 174);
 
 test('a texel is four exact bytes: density, two kinds, mix, size', () => {
-  const t = F.encodeTexel(0.5, 3, 12, 0.25, 1); assert.deepStrictEqual([...t], [128, (3 << 4) | 12, 64, 255]);
-  const d = F.decodeTexel(t); assert.strictEqual(d.a, 3); assert.strictEqual(d.b, 12); assert.ok(Math.abs(d.density - 0.5) < 0.003 && Math.abs(d.mix - 0.25) < 0.003 && d.size === 1);
+  const t = F.encodeTexel(0.5, 3, 12, 0.25, 1), W = 3 | (12 << 5) | (16 << 10); assert.deepStrictEqual([...t], [128, W & 255, W >> 8, 255]);
+  const d = F.decodeTexel(t); assert.strictEqual(d.a, 3); assert.strictEqual(d.b, 12); assert.ok(Math.abs(d.density - 0.5) < 0.003 && Math.abs(d.mix - 0.25) < 0.01 && d.size === 1);
   assert.deepStrictEqual(F.packPair({ 2: 3, 5: 1, 7: 6 }).slice(0, 2), [7, 2]); assert.ok(Math.abs(F.packPair({ 2: 3, 7: 6 })[2] - 1 / 3) < 1e-9); assert.deepStrictEqual(F.packPair({ 4: 1 }), [4, 4, 0]);
-  assert.ok(F.ARCHETYPES.length <= 16); // four bits
+  assert.ok(F.ARCHETYPES.length <= 32); // four bits
   assert.ok(Math.abs(F.heightOf(0, 255, 0.5) - 19.5 * (F.SIZE_MIN + F.SIZE_SPAN)) < 1e-9); assert.ok(F.heightOf(0, 0, 0.5) < F.heightOf(0, 255, 0.5));
 });
 

@@ -39,7 +39,7 @@ test('the sea setting moves the share of land; relief and radius set the mountai
 test('climate: ice at the poles, none on the equator\'s lowlands, and every biome is a known one', () => {
   const w = PL.make({ seed: 42 }), seen = new Set();
   fib(4000, (x, y, z) => { const e = w.elev(x, y, z, 50), id = w.biome(x, y, z, e, 0); assert.ok(PL.BIOMES[id], id); seen.add(id);
-    if (Math.abs(y) > 0.995) assert.ok(id === 'ice' || id === 'seaice', 'the pole is ' + id); if (Math.abs(y) < 0.2 && e < w.peak * 0.3) assert.ok(id !== 'ice' && id !== 'seaice' && id !== 'tundra'); if (e <= 0) assert.ok(id === 'ocean' || id === 'seaice'); });
+    if (Math.abs(y) > 0.995) assert.ok(id === 'ice' || id === 'seaice', 'the pole is ' + id); if (Math.abs(y) < 0.2 && e < w.peak * 0.3) assert.ok(id !== 'ice' && id !== 'seaice' && id !== 'tundra'); if (e <= 0) assert.ok(PL.BIOMES[id].sea || id === 'mangrove', id); });
   for (const id of ['ocean', 'ice', 'taiga', 'temperate', 'jungle', 'grassland', 'savanna', 'tundra']) assert.ok(seen.has(id), 'no ' + id);
   const cold = PL.survey(PL.make({ seed: 42, temp: -1 })).share, warm = PL.survey(PL.make({ seed: 42, temp: 1 })).share;
   assert.ok((cold.ice || 0) > (warm.ice || 0)); assert.ok((warm.jungle || 0) + (warm.savanna || 0) + (warm.desert || 0) > (cold.jungle || 0) + (cold.savanna || 0) + (cold.desert || 0));
@@ -128,4 +128,27 @@ test('biomes not of the north, and not of the Earth: found on planets, each with
   for (const id of ['taiga', 'temperate', 'jungle', 'grassland', 'desert', 'alpine', 'volcanic', 'glass']) assert.ok(!PL.BIOMES[id].hue, id);
   // Strange country is a small part of a planet, and a painted stroke of it is what was painted.
   const w = PL.make({ seed: 42 }); let land = 0, odd = 0; fib(6000, (x, y, z) => { const e = w.elev(x, y, z, 50); if (e <= 0) return; land++; if (PL.BIOMES[w.biome(x, y, z, e, 0)].hue) odd++; }); assert.ok(odd / land < 0.2, 'strange: ' + odd / land);
+});
+
+test('rivers and lakes: drained from the ground, wider downstream, lakes in the basins, and drawn on the tiles', () => {
+  const p = { seed: 42, radius: 4000 }, w = PL.make(p), D = w.hydroData();
+  assert.ok(D.streams > 20, 'streams: ' + D.streams); assert.ok(D.levels.length > 0, 'no lakes');
+  // A stream's width follows the area it drains: none narrower than the narrowest, and the big rivers several times wider.
+  const W = []; for (let o = 11; o < D.PCA.length; o += 17) W.push(D.PCA[o]); const lo = Math.min(...W), hi = Math.max(...W);
+  assert.ok(lo >= 0.6 && hi > lo * 1.5, lo + ' .. ' + hi);
+  // The same answers from data made elsewhere (a worker) as from the world's own.
+  const v = PL.make(p); v.setWater(D); w.enableWater(); const o1 = [0, 0, 0, 0], o2 = [0, 0, 0, 0]; let lake = null, river = null;
+  fib(40000, (x, y, z) => { const k = w.water(x, y, z, 1, o1); v.water(x, y, z, 1, o2); assert.deepEqual(o1.map((q) => (isNaN(q) ? 'nan' : q)), o2.map((q) => (isNaN(q) ? 'nan' : q)));
+    if (k === 2 && !lake) lake = [x, y, z, o1[0], o1[1]]; if (k === 3 && !river) river = [x, y, z, o1[0], o1[1]]; });
+  assert.ok(lake, 'a lake'); assert.ok(lake[3] > lake[4], 'a lake\'s water lies over its bed'); assert.equal(w.surface(lake[0], lake[1], lake[2], 1), lake[3]);
+  assert.ok(lake[4] > 0, 'a lake is above the sea'); assert.ok(['lake', 'saltflat'].includes(w.biome(lake[0], lake[1], lake[2], lake[4], 0)));
+  if (river) assert.ok(river[3] >= river[4], 'a river\'s water lies over its bed');
+  // A tile over the lake carries the water: its surface, the depth under it and its kind; the bed's colour under it.
+  const [f, u, vv] = PL.dirFace(lake[0], lake[1], lake[2]), L = 7, m = 1 << L, t = PL.buildTile(w, f, L, Math.floor((u + 1) / 2 * m), Math.floor((vv + 1) / 2 * m), 16);
+  assert.ok(t.water & 4, 'the tile knows it holds a lake'); const F = new Float32Array(t.data), I8 = new Int8Array(t.data); let wet = 0;
+  for (let q = 0; q < 19 * 19; q++) { const kind = I8[q * PL.VERT_BYTES + 19] & 7; if (kind === 2) { wet++; assert.ok(F[q * 8 + 3] > 0, 'depth under a lake'); } else if (!kind) assert.ok(F[q * 8 + 3] < 0 || F[q * 8 + 3] === -0.4, 'land is not under water'); }
+  assert.ok(wet > 0);
+  // Sea beds have their own: kelp on rock in cool water, eelgrass on sheltered sand, mangroves on hot wet shores.
+  const seen = new Set(); for (const seed of [42, 7]) { const s = PL.make({ seed }); fib(30000, (x, y, z) => { const e = s.elev(x, y, z, 20); seen.add(s.biome(x, y, z, e, 3, 20)); }); }
+  for (const id of ['kelp', 'eelgrass', 'mangrove']) assert.ok(seen.has(id), 'no ' + id);
 });

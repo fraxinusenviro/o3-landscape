@@ -119,3 +119,13 @@ test('edits: sculpting moves the ground and painting changes the biome, only whe
 test('every biome says what its ground is made of', () => {
   assert.equal(PL.GROUNDS.length, 8); for (const [id, B] of Object.entries(PL.BIOMES)) { assert.equal(B.ground.length, 8, id); assert.ok(Math.abs(B.ground.reduce((s, v) => s + v, 0) - 1) < 1e-9, id); }
 });
+
+test('biomes not of the north, and not of the Earth: found on planets, each with its ground and, where strange, its hue', () => {
+  const seen = new Set();
+  for (const seed of [42, 7, 908567]) { const w = PL.make({ seed }); fib(6000, (x, y, z) => { const e = w.elev(x, y, z, 50); if (e > 0) seen.add(w.biome(x, y, z, e, 0)); }); }
+  for (const id of ['alpine', 'chaparral', 'cloudforest', 'badlands', 'volcanic', 'crimson', 'violet', 'azure']) assert.ok(seen.has(id), 'no ' + id);
+  for (const id of ['crimson', 'violet', 'azure', 'gold']) assert.ok(PL.BIOMES[id].hue >= 1 && PL.BIOMES[id].hue <= 4, id);
+  for (const id of ['taiga', 'temperate', 'jungle', 'grassland', 'desert', 'alpine', 'volcanic', 'glass']) assert.ok(!PL.BIOMES[id].hue, id);
+  // Strange country is a small part of a planet, and a painted stroke of it is what was painted.
+  const w = PL.make({ seed: 42 }); let land = 0, odd = 0; fib(6000, (x, y, z) => { const e = w.elev(x, y, z, 50); if (e <= 0) return; land++; if (PL.BIOMES[w.biome(x, y, z, e, 0)].hue) odd++; }); assert.ok(odd / land < 0.2, 'strange: ' + odd / land);
+});

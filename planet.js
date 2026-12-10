@@ -90,6 +90,20 @@
     beach: { name: 'Beach', rgb: [214, 200, 160], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
     ocean: { name: 'Ocean', rgb: [22, 60, 96], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
     seaice: { name: 'Sea ice', rgb: [222, 232, 240], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
+    // Not of the north: the high meadows of warm mountains, dry scrub, forest in the cloud, red badlands, salt pans, lava.
+    alpine: { name: 'Alpine meadow', rgb: [122, 146, 86], trees: 0.02, mix: [0.3, 0, 0.7], ground: [0.5, 0.2, 0, 0, 0.2, 0, 0.1, 0] },
+    chaparral: { name: 'Dry scrub', rgb: [140, 134, 82], trees: 0.1, mix: [0.25, 0.15, 0.6], ground: [0.3, 0.3, 0.1, 0, 0.1, 0.2, 0, 0] },
+    cloudforest: { name: 'Cloud forest', rgb: [34, 88, 60], trees: 0.95, mix: [0.1, 0.8, 0.1], ground: [0.1, 0, 0.7, 0, 0, 0, 0.2, 0] },
+    badlands: { name: 'Red badlands', rgb: [178, 104, 68], trees: 0.008, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.5, 0.5, 0, 0] },
+    saltflat: { name: 'Salt pan', rgb: [228, 222, 208], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.2, 0.8, 0, 0] },
+    volcanic: { name: 'Lava field', rgb: [54, 50, 52], trees: 0.02, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.85, 0, 0.15, 0] },
+    // Not of the Earth. `hue`: which of planetview.js's strange colours the leaves and the grass there take (1 crimson,
+    // 2 violet, 3 blue-green, 4 gold); the plants themselves are the engine's own, in those colours.
+    crimson: { name: 'Crimson forest', rgb: [132, 38, 44], trees: 0.84, mix: [0.15, 0.75, 0.1], ground: [0.2, 0, 0.6, 0, 0, 0, 0.2, 0], hue: 1 },
+    violet: { name: 'Violet veldt', rgb: [122, 88, 160], trees: 0.05, mix: [0, 0.5, 0.5], ground: [0.7, 0, 0, 0, 0, 0, 0.3, 0], hue: 2 },
+    azure: { name: 'Azure wood', rgb: [36, 104, 118], trees: 0.8, mix: [0.8, 0.12, 0.08], ground: [0, 0, 0.2, 0.6, 0, 0, 0.2, 0], hue: 3 },
+    gold: { name: 'Golden steppe', rgb: [198, 160, 62], trees: 0.03, mix: [0.1, 0.1, 0.8], ground: [0.6, 0, 0, 0, 0, 0.15, 0.25, 0], hue: 4 },
+    glass: { name: 'Glass barrens', rgb: [168, 206, 210], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.6, 0.4, 0, 0] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
@@ -120,7 +134,7 @@
 
   function make(params, edits) {
     const p = normalize(params), R = p.radius, s0 = p.seed * 193 + 11, N = (k) => makeNoise3(s0 + k);
-    const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12);
+    const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12), nX = N(13), nV = N(14);
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
     const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
@@ -166,10 +180,14 @@
       if (t < 0.1) return 'ice';
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
       if (e < 1.5 && slope < 9 && !(res > 12)) return 'beach'; // a beach is a few metres wide: from far off it is not seen
-      if (t < 0.24) return 'tundra';
-      if (t < 0.46) return m < 0.27 ? 'steppe' : 'taiga';
-      if (t < 0.76) return m < 0.2 ? 'desert' : m < 0.36 ? 'grassland' : 'temperate';
-      return m < 0.3 ? 'desert' : m < 0.47 ? 'savanna' : 'jungle';
+      // Strange country: a few regions of a planet, some hundreds of kilometres across on a large one, where what grows is
+      // not the Earth's. And lava fields, where the ground is young. Each is a noise of its own, so the rest is as it was.
+      const xo = fbm3(nX, x * 1.25 + 3, y * 1.25, z * 1.25 - 7, 2) + j * 1.5 > 0.34, lava = nV(x * 2.6 - 1, y * 2.6 + 4, z * 2.6) + j > 0.6;
+      if (t < 0.24) return t + 0.62 * e / peak > 0.4 ? 'alpine' : 'tundra'; // cold because it is high, not because it is far north
+      if (lava) return 'volcanic';
+      if (t < 0.46) return m < 0.27 ? (xo ? 'gold' : 'steppe') : xo ? 'azure' : 'taiga';
+      if (t < 0.76) return m < 0.2 ? (xo ? 'glass' : m < 0.1 && slope < 4 ? 'saltflat' : 'desert') : m < 0.36 ? (xo ? 'violet' : t > 0.62 && m < 0.29 ? 'chaparral' : 'grassland') : xo ? 'crimson' : 'temperate';
+      return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
     }
     setEdits(edits);
     return { p, R, peak, elev, natural, climate, biome, setEdits, addEdit, get edits() { return strokes; } };

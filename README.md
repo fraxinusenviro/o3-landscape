@@ -181,6 +181,23 @@ when a planet is first opened, over a second or two; every plant of that kind is
 tinted. Farther off, and until the models are grown, the same plants stand as simple shapes in the species' colours.
 **Detailed plants near you** in the panel turns the engine's plants off, for a lighter picture.
 
+**Grass** grows by itself wherever the biome has it (meadow grass on grassland and savanna, hair-grass under open
+forest and on steppe, sedge on tundra and in wet forest, marram on beaches): the blades of `grass.js`, the explorer's
+own, made in small tiles round the eye in three rings (every blade to 8 m, thinner and wider out to 64 m), bending in
+the wind, drying where the climate is dry, and absent from steep ground. It is drawn below 45 m and only with
+**Detailed plants near you** on. **Close to**, the shrubs are the engine's species models at their finest two levels
+(the round stand-in bushes are gone), the understory of a streamed forest is planted from the same lists, trunks
+carry the engine's bark photographs with their relief, and the ground, leaf and bark pictures are filtered so they
+stay sharp at a low angle.
+
+**The biomes.** Beside the northern ones (ice, tundra, boreal and temperate forest, steppe, grassland, desert,
+savanna, tropical forest) a planet has **alpine meadow** (cold because it is high, not because it is far north), **dry
+scrub**, **cloud forest** on wet tropical mountains, **red badlands**, **salt pans** and **lava fields**; and, in a
+few regions of each planet, **strange country**: a **crimson forest**, a **violet veldt**, an **azure wood**, a
+**golden steppe** and **glass barrens**. Strange country is grown from the engine's own plants, with leaves and grass
+in its colour, near and far; nothing about its plants is modelled beyond that. All of them can be painted with the
+brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
+
 **The ground** near the eye is photographed: each biome is a mix of the engine's ground pictures (grass, heath, leaf
 litter, needles, rock, sand, lichen), laid on the sphere without seams and fading into the biome's colour with distance.
 

@@ -135,7 +135,7 @@
   /* ------------------------------------------------------------------------------------------- one cell's trees */
   /** The trees of the cell (f, ix, iy): the same whenever and in whatever order it is asked for.
    *  → { key, center [x, y, z] (full precision), up, east, north, radius, data (Float32Array, REC floats a tree:
-   *      x, y, z from the centre (m), height (m), turn (radians), brightness (0.86..1.14), its archetype + a variant draw below a half, id draw (0..1)),
+   *      x, y, z from the centre (m), height (m), turn (radians), brightness (0.86..1.14; + 2 × the source's `hue` there, a colour not of the Earth), its archetype + a variant draw below a half, id draw (0..1)),
    *      groups [{ arch, start, count, blocks (Uint32Array of BLOCKS² + 1 offsets from start) }], candidates,
    *      considered (lanes with data), survivors, tile (the forest tile it read) }.
    *  Trees are filed by archetype, then by block (BLOCKS × BLOCKS a cell), so a kind, or a block of it, is one run. */
@@ -149,7 +149,7 @@
       const g = geom.point(f, cu, cv, pt), gr = source.ground(f, cu, cv, g); if (!gr || !gr.ok) continue;
       const G = tile.data[q * 4 + 1], arch = draw(seed, f, gx, gy, CH.kind) * 255 < tile.data[q * 4 + 2] ? G & 15 : G >> 4, h = heightOf(arch, tile.data[q * 4 + 3], draw(seed, f, gx, gy, CH.height)), e = gr.e - 0.12;
       const blk = clamp(Math.floor(j * BLOCKS / N), 0, BLOCKS - 1) * BLOCKS + clamp(Math.floor(i * BLOCKS / N), 0, BLOCKS - 1); let L = lists.get(arch); if (!L) { L = []; for (let b = 0; b < BLOCKS * BLOCKS; b++) L.push([]); lists.set(arch, L); }
-      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint), arch + 0.49 * draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
+      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint) + 2 * (gr.hue || 0), arch + 0.49 * draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
       survivors++; if (gr.e < eMin) eMin = gr.e; if (gr.e + h > eMax) eMax = gr.e + h;
     }
     const data = new Float32Array(survivors * REC), groups = []; let o = 0;
@@ -203,6 +203,8 @@
   const BIOME_MIX = {
     taiga: { rspruce: 3, bspruce: 2, bfir: 2, tamarack: 0.8, wbirch: 1, youngfir: 0.8 }, temperate: { smaple: 3, rmaple: 2, ybirch: 2, hemlock: 1.1, wpine: 0.9 }, jungle: { tallmaple: 3, rmaple: 2, ybirch: 2 },
     savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, steppe: { scrubpine: 1 },
+    alpine: { bogspruce: 1, youngfir: 1 }, chaparral: { scrubpine: 1 }, cloudforest: { tallmaple: 3, ybirch: 2, hemlock: 1.2 }, badlands: { scrubpine: 1 }, volcanic: { bogspruce: 1 },
+    crimson: { rmaple: 3, smaple: 2, ybirch: 2 }, violet: { openmaple: 1 }, azure: { rspruce: 3, bfir: 2, tamarack: 1, hemlock: 1 }, gold: { scrubpine: 1 },
   };
   function planetSource(PL, world, opt) {
     opt = opt || {}; const R = world.R, patch = opt.standM || 600, noises = ARCHETYPES.map((a, i) => PL.makeNoise3((world.p.seed | 0) * 31 + 977 + i * 131)), nSize = PL.makeNoise3((world.p.seed | 0) * 17 + 5), k = R / patch, a = [0, 0, 0], b = [0, 0, 0];
@@ -222,7 +224,7 @@
         // Too steep to stand on: the ground 2.5 m off, east and north, at the one fixed detail.
         const s = 2.5 / R, ax = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ex = ax[1] * u[2] - ax[2] * u[1], ey = ax[2] * u[0] - ax[0] * u[2], ez = ax[0] * u[1] - ax[1] * u[0], el = Math.hypot(ex, ey, ez) || 1;
         a[0] = u[0] + ex / el * s; a[1] = u[1] + ey / el * s; a[2] = u[2] + ez / el * s; const nx = u[1] * ez - u[2] * ey, ny = u[2] * ex - u[0] * ez, nz = u[0] * ey - u[1] * ex; b[0] = u[0] + nx / el * s; b[1] = u[1] + ny / el * s; b[2] = u[2] + nz / el * s;
-        const al = Math.hypot(a[0], a[1], a[2]), bl = Math.hypot(b[0], b[1], b[2]), d1 = world.elev(a[0] / al, a[1] / al, a[2] / al, 1) - e, d2 = world.elev(b[0] / bl, b[1] / bl, b[2] / bl, 1) - e; return { e, ok: d1 * d1 + d2 * d2 < 2.5 * 2.5 }; } }; // 45°
+        const al = Math.hypot(a[0], a[1], a[2]), bl = Math.hypot(b[0], b[1], b[2]), d1 = world.elev(a[0] / al, a[1] / al, a[2] / al, 1) - e, d2 = world.elev(b[0] / bl, b[1] / bl, b[2] / bl, 1) - e, ok = d1 * d1 + d2 * d2 < 2.5 * 2.5; return { e, ok, hue: ok ? PL.BIOMES[world.biome(u[0], u[1], u[2], e, 0)].hue || 0 : 0 }; } }; // 45°; and which strange colour, if any, its leaves take
   }
 
   /** An offline fixture: a MODELLED piece of Nova Scotia's Acadian forest, 2.3 km a side (12 × 12 cells), with what a

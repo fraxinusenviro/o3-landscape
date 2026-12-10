@@ -105,3 +105,10 @@ test('the canopy\'s far colour follows the stands: darker where conifers lead, t
     if (m[0] < m[2] - 0.02) assert.ok(m[1] < 1.08); } // redder light taken out more than blue: a conifer stand, and not a bright one
   assert.ok(hi - lo > 0.08, 'stands differ'); assert.ok(Math.abs(sum / n - 1) < 0.08, 'and the biome keeps its colour on the whole');
 });
+
+test('planet source: a tree in strange country carries its hue in its brightness, and no other does', () => {
+  const PL = require('../planet.js'), w = PL.make({ seed: 42 }), src = F.planetSource(PL, w); let odd = 0, plain = 0;
+  for (let i = 0; i < 3000; i++) { const a = i * 2.399963, y = 1 - (i + 0.5) / 1500, r = Math.sqrt(1 - y * y), u = [Math.cos(a) * r, y, Math.sin(a) * r], g = src.ground(0, 0, 0, { up: u, p: u }); if (!g.ok) continue;
+    const hue = PL.BIOMES[w.biome(u[0], u[1], u[2], g.e, 0)].hue || 0; assert.equal(g.hue, hue); if (hue) odd++; else plain++; }
+  assert.ok(odd > 0 && plain > odd);
+});

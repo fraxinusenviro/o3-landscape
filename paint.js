@@ -251,6 +251,12 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   }
   function load() {
     PAINT.grid = null; PAINT.brushes = []; PAINT.stands = []; PAINT.cells = 0; PAINT.undo = []; PAINT.redo = []; PAINT.stroke = null;
+    // Paint that comes with the terrain (a generated world's biomes, procworld.js): { grid, brushes }, taken once and kept as paint.
+    const inc = PAINT.incoming; PAINT.incoming = null;
+    if (inc && inc.grid && inc.grid.length === N * N && inc.brushes.length <= 250 && inc.brushes.every((b) => BIOMES[b.b])) {
+      PAINT.grid = Uint8Array.from(inc.grid); PAINT.brushes = inc.brushes.map((b) => ({ b: b.b, d: clamp(+b.d || 0.8, 0.05, 1), a: AGES[b.a] ? b.a : 'mature' })); PAINT.stands = PAINT.brushes.map(makeStand);
+      let cells = 0; for (const v of PAINT.grid) if (v) cells++; PAINT.cells = cells; landOn(); save(); return;
+    }
     try {
       const o = JSON.parse(localStorage.getItem(key()) || 'null'); if (!o || o.n !== N || !Array.isArray(o.brushes)) return;
       const brushes = o.brushes.filter((b) => BIOMES[b.b]); if (brushes.length !== o.brushes.length) return;

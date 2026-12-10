@@ -47,7 +47,7 @@ let DEMO_FLOOR=null;
 function demoFloor(x){if(!DEMO_FLOOR){let s=0,n=0;for(let t=-260;t<=260;t+=4){s+=syntheticBase(t,riverZ(t));n++;}DEMO_FLOOR=s/n;}return DEMO_FLOOR+3-.022*x+1.2*Math.sin(x*.021+.4);}
 function syntheticHeight(x,z){const b=syntheticBase(x,z),w=Math.exp(-Math.pow((z-riverZ(x))/30,2));
   return b+(demoFloor(x)+(b-syntheticBase(x,riverZ(x)))*.35-b)*w*.92;}
-function buildDemo(){S.source='demo';S.cloud=null;if(window.LidarGroundUI)LidarGroundUI.newTerrain();CLOUD.count=0;COVER.on=false;if(S.canopy==='cloud')S.canopy='chm';if($('cloudStats'))$('cloudStats').textContent='';S.detail=null;S.surf=null;S.chm=null;S.hgrid=null;S.mapped=null;S.hydro=null;if($('canopySelect'))updateCanopyPanel();updateHydroPanel();S.width=520;S.depth=520;S.origin=[45.607,-63.548];S.georef=false;
+function buildDemo(){S.source='demo';S.proc=null;S.cloud=null;if(window.LidarGroundUI)LidarGroundUI.newTerrain();CLOUD.count=0;COVER.on=false;if(S.canopy==='cloud')S.canopy='chm';if($('cloudStats'))$('cloudStats').textContent='';S.detail=null;S.surf=null;S.chm=null;S.hgrid=null;S.mapped=null;S.hydro=null;if($('canopySelect'))updateCanopyPanel();updateHydroPanel();S.width=520;S.depth=520;S.origin=[45.607,-63.548];S.georef=false;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){let x=(i/(N-1)-.5)*S.width,z=(j/(N-1)-.5)*S.depth;S.heights[j*N+i]=syntheticHeight(x,z);}
   // The drawn surface at 1 m, as an HRDEM square is, so the demonstration stream's channel has a bed to cut into.
   {const w=Math.round(S.width)+1,dv=new Float32Array(w*w);for(let j=0;j<w;j++)for(let i=0;i<w;i++)dv[j*w+i]=syntheticHeight((i/(w-1)-.5)*S.width,(j/(w-1)-.5)*S.depth);S.detail={values:dv,w,h:w};S.surf=S.detail;}
@@ -1469,7 +1469,7 @@ function renderThumbnail(name,px=96){const g=forestGroups.find(q=>q.name===name&
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);gl.enable(gl.CULL_FACE);gl.bindVertexArray(null);lodAnchor=null; // the instance buffer is refilled on the next frame
   const cv=document.createElement('canvas');cv.width=cv.height=px;const x2=cv.getContext('2d'),im=x2.createImageData(px,px);
   for(let y=0;y<px;y++)im.data.set(raw.subarray((px-1-y)*px*4,(px-y)*px*4),y*px*4);x2.putImageData(im,0,0);return cv.toDataURL('image/png');}
-function rebuildWorld(){if(typeof earthNewTerrain==='function')earthNewTerrain();if(typeof layersNewTerrain==='function')layersNewTerrain();tourStop();S.tour.pts=[];tourBuild();computeHydro();buildCover();buildChannels();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();showToast(S.source==='demo'?'Procedural environment ready · elevation is illustrative':S.chm&&S.canopy==='chm'?'Real terrain ready · canopy cover and heights from the DSM':'Imported elevation terrain ready · vegetation remains procedurally generated');}
+function rebuildWorld(){if(typeof earthNewTerrain==='function')earthNewTerrain();if(typeof layersNewTerrain==='function')layersNewTerrain();tourStop();S.tour.pts=[];tourBuild();computeHydro();buildCover();buildChannels();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();showToast(S.source==='demo'?'Procedural environment ready · elevation is illustrative':S.proc?'Procedural world ready · generated, not a real place':S.chm&&S.canopy==='chm'?'Real terrain ready · canopy cover and heights from the DSM':'Imported elevation terrain ready · vegetation remains procedurally generated');}
 function refreshHydro(){computeHydro();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();}
 function resurface(){smoothSurface();if(typeof earthResurface==='function')earthResurface();buildChannels();if(S.tour.pts.length)tourBuild();uploadCloud();createTerrainMesh();buildRibbons();buildForest();buildMiniBackground();updateCameraToGround();}
 function refreshThreshold(){applyWeiThreshold();buildHydroMeshes();buildForest();buildMiniBackground();}
@@ -1752,7 +1752,7 @@ function updateInstruments(){let c=S.camera,ground=rawHeightAt(clamp(c.x,-S.widt
   $('elevValue').textContent=ground.toFixed(1);
   let bearing=((c.yaw*180/Math.PI)%360+360)%360;$('bearingValue').textContent=String(Math.round(bearing)).padStart(3,'0')+'°';
   $('posX').textContent=(c.x>=0?'+':'')+c.x.toFixed(1)+' m';$('posZ').textContent=(c.z>=0?'+':'')+c.z.toFixed(1)+' m';
-  $('fpsValue').textContent=Math.round(S.fps);$('frameLabel').textContent=S.source==='demo'?'ILLUSTRATIVE TERRAIN':'IMPORTED DTM';}
+  $('fpsValue').textContent=Math.round(S.fps);$('frameLabel').textContent=S.source==='demo'?'ILLUSTRATIVE TERRAIN':S.proc?'GENERATED TERRAIN':'IMPORTED DTM';}
 const mapCanvas=$('minimap'),mc=mapCanvas.getContext('2d');let mapBackground=null;
 function buildMiniBackground(){let off=document.createElement('canvas');off.width=180;off.height=180;let ctx=off.getContext('2d'),im=ctx.createImageData(180,180);for(let py=0;py<180;py++)for(let px=0;px<180;px++){
   let x=(px/179-.5)*S.width,z=(py/179-.5)*S.depth,h=heightAt(x,z);let v=clamp((h-S.min)/Math.max(1,S.max-S.min),0,1);let n=normalAt(x,z);let brightness=(.5+.5*n[1])*(.89+.12*(n[0]-n[2]));let p=(py*180+px)*4;
@@ -2233,7 +2233,7 @@ function cleanDetail(src,nodata){const out=new Float32Array(src.length);let sum=
 function applyDEM(heights,metersX,metersZ,info){
  if(!(heights instanceof Float32Array)||heights.length!==N*N)heights=resampleGrid(heights,N,N,NaN);
  if(!heights.every(Number.isFinite))throw new Error('DEM contained invalid elevations');
- S.heights=heights;S.width=metersX;S.depth=metersZ;S.source=info.source||'imported';S.demInput={heights,metersX,metersZ,info};/* a game level (games/levelkit.js) carries these */S.seed+=17;if(info.origin)S.origin=info.origin;S.georef=!!info.origin;
+ S.heights=heights;S.width=metersX;S.depth=metersZ;S.source=info.source||'imported';S.demInput={heights,metersX,metersZ,info};/* a game level (games/levelkit.js) carries these */S.seed+=17;if(info.origin)S.origin=info.origin;S.georef=!!info.origin&&info.georef!==false;S.proc=info.proc||null;
  S.cloud=null;CLOUD.count=0;if(S.canopy==='cloud')S.canopy='chm';$('cloudStats').textContent='';$('cloudProject').innerHTML='';$('cloudProjectRow').style.display='none';S.detail=info.detail||null;if(window.LidarGroundUI)LidarGroundUI.newTerrain();smoothSurface();S.chm=info.chm||null;S.hgrid=info.hgrid||null;S.mapped=info.mapped||null;updateCanopyPanel();
  computeStats();S.showWater=false;$('waterToggle').checked=false;$('waterToggle').disabled=true;$('waterToggle').parentElement.style.opacity='.42';
  $('sourceName').textContent=info.name;$('sourceDetails').textContent=info.details.replace('{min}',S.min.toFixed(1)).replace('{max}',S.max.toFixed(1));
@@ -2242,7 +2242,7 @@ function applyDEM(heights,metersX,metersZ,info){
  S.camera.x=-S.width*.18;S.camera.z=S.depth*.29;S.camera.y=heightAt(S.camera.x,S.camera.z)+2.05;S.camera.yaw=0;S.camera.pitch=-.08;
  S.orbit={x:0,z:0,y:heightAt(0,0)+20,dist:Math.min(S.width,S.depth)*.34};
  $('locationSub').textContent=info.sub||'USER DATA';
- rebuildWorld();updateInstruments();$('engineStatus').textContent='DTM LOADED';if(SKY.mode==='atmosphere')skyLater();
+ rebuildWorld();updateInstruments();$('engineStatus').textContent=S.proc?'WORLD GENERATED':'DTM LOADED';if(SKY.mode==='atmosphere')skyLater();
 }
 $('demFile').addEventListener('change',async(e)=>{let file=e.target.files?.[0];if(!file)return;try{await importDEM(file);}catch(error){console.error(error);showToast('Import failed: '+error.message);$('engineStatus').textContent='IMPORT FAILED';}finally{e.target.value='';}});
 window.addEventListener('error',e=>{console.error(e.error||e.message);});

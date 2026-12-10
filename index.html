@@ -324,6 +324,38 @@
         </aside>
         <div class="mp-main">
         <div class="mp-head"><div><div class="eyebrow" id="mpEyebrow">TERRAIN SOURCE / HRDEM</div><h2 id="mpTitle">Choose an area of Atlantic Canada</h2></div><button id="mpClose" class="modal-close" aria-label="Close">×</button></div>
+        <div class="mp-src" role="tablist" aria-label="Where the terrain comes from">
+          <button type="button" class="mp-src-tab active" data-src="real" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></svg><b>Real terrain</b><small>A square of Atlantic Canada from LiDAR (NRCan HRDEM), placed on the map.</small></button>
+          <button type="button" class="mp-src-tab" data-src="proc" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19l5.5-9 3.5 5 2.5-3.5L21 19z"/><path d="M17.5 4.5v3M16 6h3"/><circle cx="7" cy="5.5" r="1.2"/></svg><b>Procedural world</b><small>A landscape made from scratch — ground, water and biomes — from a seed. Works offline.</small></button>
+        </div>
+        <div id="pwPane" class="pw-pane" hidden>
+          <div class="pw-view">
+            <canvas id="pwCanvas" width="384" height="384" role="img" aria-label="The world from above: its biomes and water"></canvas>
+            <div id="pwFacts" class="pw-facts" aria-live="polite"></div>
+            <div id="pwLegend" class="pw-legend"></div>
+          </div>
+          <div class="pw-form">
+            <div class="pw-forms" id="pwForms" role="radiogroup" aria-label="Landform"></div>
+            <div class="mp-opts mp-project">
+              <label>Project <input id="pwName" type="text" maxlength="60" placeholder="Project name" /></label>
+              <label title="The number the world is grown from: the same seed and settings always give the same world">Seed <input id="pwSeed" type="number" min="1" max="999999" step="1" /></label>
+              <button id="pwDice" class="mp-chip" type="button" title="Another world of the same kind">⚄ New seed</button>
+            </div>
+            <div class="mp-opts">
+              <label title="The square that is generated and can be worked on, this many metres a side. The ground carries on beyond it to the horizon, to look at">Extent <select id="pwSize"><option value="250">250 × 250 m</option><option value="500">500 × 500 m</option><option value="1000">1 × 1 km</option><option value="2000">2 × 2 km</option><option value="4000">4 × 4 km</option><option value="custom">Custom…</option></select></label>
+              <label id="pwSizeCustomRow" hidden title="Any size from 100 m to 4 km a side">Side (m) <input id="pwSizeCustom" type="number" min="100" max="4000" step="50" value="1500" /></label>
+              <label title="Which way the forest leans where the site does not decide it">Forest <select id="pwForest"></select></label>
+              <small class="mp-cellnote" id="pwSizeNote"></small>
+            </div>
+            <div class="mp-opts pw-sliders">
+              <label title="How high the hills stand: 1 is the landform's own relief">Relief <input id="pwRelief" class="range" type="range" min="0.4" max="2" step="0.05" /><output id="pwReliefValue"></output></label>
+              <label id="pwWaterRow" title="The level of the lakes or the sea: higher floods more of the low ground">Water <input id="pwWater" class="range" type="range" min="-1" max="1" step="0.1" /><output id="pwWaterValue"></output></label>
+            </div>
+            <div id="pwStatus" class="mp-status" role="status" aria-live="polite"></div>
+            <div class="mp-actions pw-actions"><button id="pwCancel" class="quiet-button mp-cancel" type="button">Close</button><button id="pwGo" class="primary-button mp-load" type="button">GENERATE WORLD <span class="button-arrow">→</span></button></div>
+            <p class="mp-note">A generated world is scenery, not a place: nothing in it is surveyed. Its hydrology, channels, forest and biomes work as on real terrain, and the biomes can be repainted. Map layers, LiDAR and the games' level export need real terrain.</p>
+          </div>
+        </div>
         <div class="mp-tools">
           <form id="mpGo" class="mp-search"><input id="mpQuery" type="text" inputmode="decimal" placeholder="Go to latitude, longitude — e.g. 45.607, -63.548" aria-label="Go to coordinates" /><button type="submit">GO</button></form>
           <button id="mpLocate" class="mp-chip" type="button" title="Use my location">◎ My location</button>
@@ -421,6 +453,7 @@
   <script src="design-studios.js" defer></script>
   <script src="grass.js" defer></script>
   <script src="maploader.js" defer></script>
+  <script src="procworld.js" defer></script>
   <script src="viewtabs.js" defer></script>
   <script src="workspace.js" defer></script>
   <script src="sheet.js" defer></script>

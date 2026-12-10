@@ -2,7 +2,8 @@
 
 NRCan HRDEM terrain of Atlantic Canada in 3D — modelled hydrology and wet areas, watercourses cut into the ground as real
 channels, and procedural vegetation communities — as a standalone WebGL2 site with no framework or 3D engine. It opens on
-a **start screen**: open a recent project, or start a new one by placing an area of interest on the map. A synthetic
+a **start screen**: open a recent project, or start a new one — on **real terrain**, by placing an area of interest on the
+map, or as a **procedural world** generated from scratch with its own water and biomes (below). A synthetic
 demonstration landscape (inspired by the Wentworth Valley / Cobequid Hills, Nova Scotia; **not** surveyed) is one click
 away and works offline. A bare-earth DTM can also be imported as a GeoTIFF or an ESRI ASCII grid.
 
@@ -51,6 +52,61 @@ What stays is the view, the move pad and the game. The game's read-out carries i
 The game's read-out is one bar at the foot of the view (full width on a phone), and the move pad and the torch and mute
 buttons sit above it, so nothing covers the controls. The species card goes under whatever holds the top of the view
 (instruments, a vehicle's chooser and dial), and the list stops above the pad. Finish and Play again ask once more.
+
+## Procedural worlds (`procworld.js`)
+
+The start screen offers two sources side by side: **Real terrain** (a LiDAR square placed on the map, as before) and
+**Procedural world** — a landscape that never existed, generated from a seed, with its ground, its water and its biomes.
+It needs no connection. The pane shows the world from above as the settings change, with its relief, its share of water
+and its main biomes; **Generate world** builds it and opens it as an ordinary project.
+
+| Setting | What it does |
+|---|---|
+| **Landform** | *Acadian hills* (forested uplands, small valleys, a lake or two) · *Lake country* (drumlin hills, many lakes, wet margins) · *River valley* (a stream on a flat intervale between steep sides) · *Coast* (sea on one side: beaches, dunes, salt marsh, headlands) · *Highland barrens* (rocky plateau, heath, lichen, tarns) · *Bog and barrens* (flat peatland with pools) |
+| **Seed** | The number the world is grown from. The same seed and settings always give the same world; *New seed* gives another of the same kind |
+| **Extent** | The square that is generated and worked on: 250 m, 500 m, 1 km, 2 km, 4 km, or any side from 100 m to 4 km |
+| **Relief** | 0.4× to 2× the landform's own relief |
+| **Water** | Raises or lowers the lakes or the sea (not offered for the river valley, which has a stream and no lake) |
+| **Forest** | Which way the forest leans where the site does not decide it: the Acadian mix, more conifer, or more hardwood |
+
+**What the extent can be.** The world itself has no edge: its ground is one function of position, so any square can be cut
+from it and the ground carries on beyond the square to the horizon (`surround.js`), lakes and sea included. Features are
+sized in metres, so a larger square shows more country rather than the same hills stretched. What bounds the *worked*
+square is the engine, exactly as for real terrain:
+
+| Side | Ground cell | Biome, paint and hydrology cell | Forest |
+|---|---|---|---|
+| 100–250 m | 0.4–1 m | 0.4–1 m | full |
+| 500 m | 1 m | 2 m | full |
+| 1 km | 1 m | 4 m | full |
+| 2 km | 2 m | 8 m | about 60 trees to the hectare |
+| 4 km | 4 m | 16 m | about 15 trees to the hectare |
+
+The drawn surface is at most about a thousand nodes a side and the analysis and paint rasters are 257 and 256 a side; the
+procedural forest is a budget of 24,000 trees spread over the whole square, so it is a full forest up to about 1 km and
+thins beyond. 4 km is the limit offered: past it a biome cell is wider than a small stream's valley. A large world opens
+with the view distance let out to take it in.
+
+**How it is made.** *The ground* is seeded gradient noise: broad swells, hills, ridges and incised valleys, with a metre of
+pit-and-mound on top. *Standing water* has one level: ground below it is lake or sea bed, shelving from a gently graded
+shore; the hydrology is given the surface flattened at that level and a mask of the water (as hydro-flattened LiDAR and a
+mapped waterbody would give it), so lakes are drawn, kept clear of trees and used as water by depth-to-water and the wet
+areas. The river valley's stream is handed over as a mapped watercourse and cut by the channel engine. Modelled channels,
+wet areas, contours, earthworks and the studios then work as on any terrain. *The biomes* are laid out cell by cell from
+the site — height above the water and distance from it, slope and aspect, how hollow or exposed the ground is, how much
+ground drains through it — and from smooth fields for soil, stand history and disturbance: salt marsh, mudflat, beaches,
+dunes and krummholz on a salt shore; marsh, fen, sedge meadow and alder round a lake; bog, fen and treed swamp in wet
+flats; alder and floodplain forest along drains; meadow and pasture on a valley floor; heath, lichen, jack pine and
+outcrop on thin exposed ground; cuts, young birch and the odd burn; and forest by site — spruce–fir where it is cold or
+north-facing, hardwood on warm slopes, hemlock in ravines, pine on dry sand — in young, mature and old stands.
+
+The biomes are **paint** (`paint.js`): the same biomes the brush paints, so they can be repainted, erased and undone, and
+they are kept with the terrain like any paint. A project keeps only the world's settings (they are its terrain's source
+id); the world is generated again when the project is opened, and the paint, edits and designs kept for it come back.
+
+It is scenery with the logic of Atlantic Canadian landscapes, not a model of one: nothing is surveyed or predicted. What
+needs a real place is not offered on it: GIS and data layers, the LiDAR point cloud, DSM canopy heights, and the export of
+a game level. From the console: `OzoneProcUI.generate({ seed, size, landform, relief, water, forest })`.
 
 ## Project modes
 
@@ -1435,7 +1491,7 @@ at its default (750 m; it was 360 m) the first ring is clear and the far ones fa
 - **Where the heights come from.** On the demonstration terrain, the same function the square is made from. For a square
   loaded from the map, NRCan HRDEM asked for at each ring's own resolution, from the same sources in the same order as the
   square (WCS, then the STAC mosaic); a tile with no LiDAR coverage is left out, and NoData inside one is filled at its lowest
-  elevation. An imported file has no surroundings: a file says nothing about the ground round it.
+  elevation. A generated world (`procworld.js`) has no edge: its own function is asked, and its lakes and sea carry on as water. An imported file has no surroundings: a file says nothing about the ground round it.
 - **Joins.** A coarser ring is cut away under a finer one once all of the finer one has arrived (the two overlap by a cell and
   a half), and under the square. Every tile, and the square itself, has a skirt hanging from its rim, so where two do not
   agree to the centimetre along an edge, what shows is ground and not sky. The square's 1 m edge and the first ring's ~8 m
@@ -1576,6 +1632,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `index.html` — interface and data controls; the OZONE splash; `brand/` holds the OZONE mark, wordmarks and icons (from Fraxinus OZONE)
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
+- `procworld.js` — a procedural world: the ground function, its water level, the biome layout and the preview (pure; `test/procworld.test.js`), and the start screen's pane that generates it
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
 - `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
 - `rings.js` — the ground beyond the square as rings of tiles: which are wanted for a viewer, tile meshes with skirts, grouping a ring into one request (pure; `test/rings.test.js`)

@@ -11,6 +11,7 @@
  *   demonstration terrain   the same function the demonstration square is made from, so it joins exactly
  *   HRDEM from the map      the NRCan HRDEM, asked for at the tile's own coarse resolution (WCS, then the STAC mosaic) — the
  *                           same sources and the same local plane as the square. A tile with no LiDAR coverage is left out
+ *   a generated world       the world's own function (procworld.js), which has no edge; its lakes and sea carry on as water
  *   an imported file        nothing: a file says nothing about the ground round it
  *
  * WHAT THIS IS, AND IS NOT. It is terrain to look at: shaded relief in a forest's colours, lit and hazed like the rest of
@@ -23,13 +24,13 @@ const SURROUND = { on: true, n: 65, tiles: new Map(), busy: 0, ident: '', want: 
   try { SURROUND.on = localStorage.getItem('ozone.surround') !== '0'; } catch (e) { /* no storage */ }
   const V = `#version 300 es
 in vec3 aPos;in vec3 aNorm;uniform mat4 uProjection;uniform mat4 uView;uniform float uVE;uniform float uZRef;
-out vec3 vWorld;out vec3 vNorm;
-void main(){vWorld=vec3(aPos.x,uZRef+(aPos.y-uZRef)*uVE,aPos.z);vNorm=vec3(aNorm.x*uVE,aNorm.y,aNorm.z*uVE);gl_Position=uProjection*uView*vec4(vWorld,1.);}`;
+out vec3 vWorld;out vec3 vNorm;out float vRaw;
+void main(){vRaw=aPos.y;vWorld=vec3(aPos.x,uZRef+(aPos.y-uZRef)*uVE,aPos.z);vNorm=vec3(aNorm.x*uVE,aNorm.y,aNorm.z*uVE);gl_Position=uProjection*uView*vec4(vWorld,1.);}`;
   // Forest seen from far off: mottled greens, darker conifer patches, rock where it is steep; crowns hinted in the shading
   // near by. uHoleA is the square, uHoleB the finer ring over this tile (x0, z0, x1, z1; x1 < x0 = none): not drawn there.
   const F = `#version 300 es
 ${commonFrag}
-uniform vec4 uHoleA;uniform vec4 uHoleB;uniform float uBare;
+uniform vec4 uHoleA;uniform vec4 uHoleB;uniform float uBare;uniform float uWater;in float vRaw;
 void main(){vec2 p=vWorld.xz;
  if(p.x>uHoleA.x+.02&&p.x<uHoleA.z-.02&&p.y>uHoleA.y+.02&&p.y<uHoleA.w-.02)discard;
  if(uHoleB.z>uHoleB.x&&p.x>uHoleB.x&&p.x<uHoleB.z&&p.y>uHoleB.y&&p.y<uHoleB.w)discard;
@@ -38,6 +39,7 @@ void main(){vec2 p=vWorld.xz;
  vec3 base=mix(vec3(.17,.27,.09),vec3(.27,.37,.12),b);base=mix(base,vec3(.085,.165,.09),smoothstep(.5,.85,a)*.75);
  base*=.86+.28*c2;base=mix(base,vec3(.37,.36,.34)*(.8+.3*b),smoothstep(.32,.6,slope));
  if(uBare>.5)base=vec3(.74,.72,.66);
+ else if(vRaw<uWater+.03){base=vec3(.07,.16,.2)*(.9+.2*b);n=vec3(0.,1.,0.);}
  else{float k=1.-smoothstep(120.,700.,dist);n=normalize(n+vec3(groundNoise(p*.23)-.5,0.,groundNoise(p*.23+7.)-.5)*.55*k);}
  float d=max(dot(n,L),0.)*atSky(vWorld,L),warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
  vec3 col=base*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+(.69*d*uSunPower)*(1.+uSunTint))*vec3(1.06,1.,warmth);
@@ -58,6 +60,7 @@ void main(){vec2 p=vWorld.xz;
   // → null (none for this terrain), or { sync, get(rect, signal) → heights | Promise<{ h } | { empty: true }> }
   function provider() {
     if (S.source === 'demo' && typeof syntheticHeight === 'function') return { sync: true, name: 'the demonstration terrain', get: (r) => R.sample(SURROUND.n, r, syntheticHeight) };
+    if (S.proc && S.proc.surface) return { sync: true, name: 'the generated world', get: (r) => R.sample(SURROUND.n, r, S.proc.surface) };
     if (S.georef && S.origin && window.HRDEMMapLoader && HRDEMMapLoader.tile) return { sync: false, name: 'NRCan HRDEM', get: (r, signal, nx, nz) => HRDEMMapLoader.tile(R.geoBox(r, nx, S.origin, HRDEMMapLoader.metresPerDeg(S.origin[0]), nz), nx, signal, nz) };
     return null;
   }
@@ -136,7 +139,7 @@ void main(){vec2 p=vWorld.xz;
     const n = SURROUND.n, tx = S.width, tz = S.depth, c = S.camera, planes = TerrainLOD.planes(mul4(proj, view)), ve = S.ve, zr = S.min;
     // a level's block may be cut out of the level above once every tile of it is held (the square counts as held)
     const whole = []; for (let k = 0; k < levels(); k++) whole[k] = SURROUND.want.filter((r) => r.k === k).every((r) => { const t = SURROUND.tiles.get(r.key); return t && (t.state === 'ready'); });
-    commonUniforms(prog, proj, view, time); gl.uniform1f(U('uVE'), ve); gl.uniform1f(U('uZRef'), zr); gl.uniform1f(U('uBare'), S.bare ? 1 : 0);
+    commonUniforms(prog, proj, view, time); gl.uniform1f(U('uVE'), ve); gl.uniform1f(U('uZRef'), zr); gl.uniform1f(U('uBare'), S.bare ? 1 : 0); gl.uniform1f(U('uWater'), S.proc && S.proc.level != null ? S.proc.level : -1e9);
     gl.uniform4f(U('uHoleA'), -tx / 2, -tz / 2, tx / 2, tz / 2); gl.disable(gl.CULL_FACE);
     let lastK = -1, drawn = 0;
     for (const r of SURROUND.want) {

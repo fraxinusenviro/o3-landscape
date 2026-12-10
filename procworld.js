@@ -1,0 +1,379 @@
+/* OZONE — a world made from scratch (procworld.js).
+ *
+ * The other way to start a project: instead of a square of real LiDAR terrain placed on the map, a landscape that never
+ * existed, generated from a seed. Its ground, its lakes or sea, its stream and its biomes are all made here; everything
+ * else — hydrology, channels, the forest, paint, earthworks, the studios — then treats it as it treats any terrain.
+ *
+ * THE GROUND      One function of position, height(x, z) in metres (x east, z south, the square's centre at 0, 0), built
+ *                 from seeded gradient noise: broad swells, hills, ridges and incised valleys, with a metre of pit-and-mound
+ *                 on top. It has no edge: the same function is asked for the square, for the hydrology's halo round it and
+ *                 for the coarse ground drawn out to the horizon (surround.js), so they join exactly. Features are sized in
+ *                 metres, not in shares of the square: a larger square shows more country, not the same hills stretched.
+ * THE WATER       A landform with standing water has one water level. Ground below it is lake bed (or sea bed), shelving from
+ *                 a gentle shore; the hydrology is given the surface flattened at that level and a mask of the water, as
+ *                 hydro-flattened LiDAR and a mapped waterbody would give it. The river valley has no lake: its stream is
+ *                 handed over as a mapped watercourse and cut by the channel engine like any other.
+ * THE BIOMES      Each cell of the paint raster is given a biome from its site: height above the water and distance from it,
+ *                 slope and aspect, how hollow or exposed it is, how much ground drains through it, and smooth fields for
+ *                 soil, stand history and disturbance. The result is painted with the same biomes the brush paints
+ *                 (paint.js), so it can be repainted, erased and undone like any paint.
+ * REPEATABLE      The same settings always give the same world. A project keeps only the settings (they are written into
+ *                 the terrain's source id), and the world is generated again when it is opened.
+ *
+ * It is scenery with the logic of Atlantic Canadian landscapes, not a model of one: nothing here is surveyed or predicted.
+ *
+ * The first part is a pure core (no DOM), tested in test/procworld.test.js; the second is the start screen's pane. */
+(function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneProcWorld = M; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function rng(seed) { let s = seed | 0; return () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  /** Seeded gradient noise, about −1..1, smooth, repeating every 256 units. */
+  function makeNoise(seed) {
+    const r = rng(seed), perm = new Uint8Array(512), gx = new Float32Array(256), gy = new Float32Array(256), p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = p[i]; p[i] = p[j]; p[j] = t; }
+    for (let i = 0; i < 256; i++) { perm[i] = perm[i + 256] = p[i]; const a = r() * TAU; gx[i] = Math.cos(a); gy[i] = Math.sin(a); }
+    return function (x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, X = xi & 255, Y = yi & 255;
+      const u = xf * xf * xf * (xf * (xf * 6 - 15) + 10), v = yf * yf * yf * (yf * (yf * 6 - 15) + 10);
+      const a = perm[perm[X] + Y], b = perm[perm[X + 1] + Y], c = perm[perm[X] + Y + 1], d = perm[perm[X + 1] + Y + 1];
+      const n00 = gx[a] * xf + gy[a] * yf, n10 = gx[b] * (xf - 1) + gy[b] * yf, n01 = gx[c] * xf + gy[c] * (yf - 1), n11 = gx[d] * (xf - 1) + gy[d] * (yf - 1);
+      const top = n00 + (n10 - n00) * u, bot = n01 + (n11 - n01) * u; return (top + (bot - top) * v) * 1.41;
+    };
+  }
+  const fbm = (n, x, y, oct) => { let a = 1, f = 1, s = 0, t = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f + o * 17.3, y * f - o * 9.1); t += a; a *= 0.5; f *= 2.03; } return s / t; };
+  const ridged = (n, x, y, oct) => { let a = 1, f = 1, s = 0, t = 0; for (let o = 0; o < oct; o++) { const v = 1 - Math.abs(n(x * f - o * 11.7, y * f + o * 23.9)); s += a * v * v; t += a; a *= 0.5; f *= 2.1; } return s / t; };
+
+  /* ------------------------------------------------------------------------------------------------ the landforms */
+  // Amplitudes in metres at relief 1. water: the level, as metres from `base` (null: no standing water); span: how far the
+  // Water setting moves it. cool, expose, peat, fields: how the biome rules lean (colder, barer, wetter, more farmed).
+  const LANDFORMS = {
+    hills: { name: 'Acadian hills', blurb: 'Rolling forested uplands cut by small valleys, with a lake or two in the lowest ground.',
+      base: 120, broad: 44, hill: 78, ridge: 0, valley: 20, water: -27, span: 10, depth: 5, cool: 0, expose: 0, peat: 0, fields: 0.25 },
+    lakes: { name: 'Lake country', blurb: 'Low drumlin hills and many lakes: shores, marshes, fens and swamps between wooded rises.',
+      base: 60, broad: 26, hill: 34, ridge: 0, valley: 0, water: -3.2, span: 5, depth: 5, cool: 0.05, expose: 0, peat: 0.08, fields: 0.1 },
+    valley: { name: 'River valley', blurb: 'A stream winding down a flat-floored intervale between steep wooded sides: floodplain forest, meadows, old fields.',
+      base: 110, broad: 36, hill: 70, ridge: 0, valley: 0, water: null, span: 0, depth: 0, cool: -0.15, expose: 0, peat: 0, fields: 0.8, trough: true },
+    coast: { name: 'Coast', blurb: 'Sea on one side: beaches, dunes, salt marsh, headlands and wind-clipped spruce, rising inland to forest.',
+      base: 2, broad: 16, hill: 34, ridge: 0, valley: 0, water: 0, span: 3, depth: 7, cool: 0.22, expose: 0.25, peat: 0.04, fields: 0.15, salt: true, tilt: 15 },
+    highland: { name: 'Highland barrens', blurb: 'A high plateau of rocky knolls, heath and lichen barrens, stunted conifers and small tarns.',
+      base: 380, broad: 30, hill: 36, ridge: 52, valley: 0, water: -15, span: 8, depth: 4, cool: 0.6, expose: 0.6, peat: 0.1, fields: 0 },
+    peatland: { name: 'Bog and barrens', blurb: 'Nearly flat, wet ground: open bog with pools, fens, treed swamp and low islands of spruce.',
+      base: 40, broad: 9, hill: 8, ridge: 0, valley: 0, water: -1.9, span: 2, depth: 2.5, cool: 0.2, expose: 0.05, peat: 0.24, fields: 0 },
+  };
+  const FORESTS = { mixed: ['Acadian mix', 0], conifer: ['More conifer', 0.45], hardwood: ['More hardwood', -0.45] };
+  /* THE EXTENT. A square, this many metres a side. The engine sets the bounds: the drawn surface is at most about a thousand
+   * nodes a side, so its cell is the side / 1000 (1 m up to 1 km, 2 m at 2 km, 4 m at 4 km; under a metre below 256 m); the analysis and paint rasters
+   * are 257 and 256 a side (2 m cells at 500 m, 16 m at 4 km). Past 4 km a paint cell is wider than a small stream's valley. */
+  const SIZES = [250, 500, 1000, 2000, 4000], LIMITS = { min: 100, max: 4000 };
+  const nodesFor = (size) => clamp(Math.round(size) + 1, 257, 1001), cellFor = (size) => size / (nodesFor(size) - 1);
+
+  /** Settings made whole: { seed, size, landform, relief, water, forest }. */
+  function normalize(p) {
+    p = p || {};
+    return { seed: (Math.abs(Math.round(Number(p.seed))) || 1) % 1000000, size: Math.round(clamp(Number(p.size) || 1000, LIMITS.min, LIMITS.max)), landform: LANDFORMS[p.landform] ? p.landform : 'hills',
+      relief: Math.round(clamp(Number(p.relief) || 1, 0.4, 2) * 20) / 20, water: Math.round(clamp(Number(p.water) || 0, -1, 1) * 10) / 10, forest: FORESTS[p.forest] ? p.forest : 'mixed' };
+  }
+  /** The terrain's source id: every setting but the size, which the terrain key carries beside it. */
+  const sourceId = (p) => { p = normalize(p); return `proc:${p.landform}:${p.seed}:${p.relief}:${p.water}:${p.forest}`; };
+  function parseSource(s, size) { const m = /^proc:([a-z]+):(\d+):([\d.]+):(-?[\d.]+):([a-z]+)$/.exec(String(s || '')); return m && LANDFORMS[m[1]] ? normalize({ landform: m[1], seed: +m[2], relief: +m[3], water: +m[4], forest: m[5], size }) : null; }
+  const isProc = (s) => /^proc:/.test(String(s || ''));
+
+  /** A name for a world that has none, the same for the same seed. */
+  function nameFor(p) {
+    p = normalize(p); const r = rng(p.seed * 7919 + 13), pick = (a) => a[Math.floor(r() * a.length)];
+    const first = pick(['Tamarack', 'Loon', 'Heron', 'Raven', 'Otter', 'Cedar', 'Birch', 'Granite', 'Fox', 'Osprey', 'Marten', 'Juniper', 'Alder', 'Lynx', 'Hemlock', 'Cranberry', 'Sable', 'Kestrel', 'Spruce', 'Moose', 'Sorrel', 'Wren']);
+    const last = pick({ hills: ['Hills', 'Ridge', 'Hollow', 'Uplands'], lakes: ['Lakes', 'Lake', 'Ponds', 'Narrows'], valley: ['Valley', 'Intervale', 'Brook', 'Meadows'], coast: ['Cove', 'Head', 'Harbour', 'Shore'], highland: ['Barrens', 'Plateau', 'Highlands', 'Tarns'], peatland: ['Bog', 'Barrens', 'Flats', 'Heath'] }[p.landform]);
+    return first + ' ' + last;
+  }
+
+  /** The world of these settings: { p, form, level, salt, height(x, z), surface(x, z), floor(x, z), stream(reach) }.
+   *  height is the ground (lake bed included); surface is the ground with the water lying flat on it. */
+  function make(params) {
+    const p = normalize(params), F = LANDFORMS[p.landform], R = p.relief, s0 = p.seed * 131 + 7;
+    const nW1 = makeNoise(s0 + 1), nW2 = makeNoise(s0 + 2), nB = makeNoise(s0 + 3), nH = makeNoise(s0 + 4), nR = makeNoise(s0 + 5), nV = makeNoise(s0 + 6), nM = makeNoise(s0 + 7), nm = makeNoise(s0 + 8);
+    const r = rng(s0), th = r() * TAU, ct = Math.cos(th), st = Math.sin(th), ph = [r() * TAU, r() * TAU, r() * TAU, r() * TAU], ox = r() * 4000, oz = r() * 4000;
+    const level = F.water == null ? null : F.base + F.water + p.water * F.span;
+    // The upland everywhere: swells, hills, ridges, valleys.
+    function upland(x, z) {
+      const wx = x + ox + 150 * nW1(x / 900, z / 900), wz = z + oz + 150 * nW2(x / 900 + 31.7, z / 900 - 12.4);
+      let h = F.broad * fbm(nB, wx / 2600, wz / 2600, 3) + F.hill * fbm(nH, wx / 620, wz / 620, 5);
+      if (F.ridge) h += F.ridge * (ridged(nR, wx / 1100, wz / 1100, 4) - 0.55);
+      if (F.valley) { const v = Math.abs(nV(wx / 1500, wz / 1500)); h -= F.valley * (1 - sstep(0, 0.2, v)); }
+      return h * R;
+    }
+    const micro = (x, z) => 1.1 * fbm(nM, x / 45, z / 45, 2) + 0.26 * fbm(nm, x / 9, z / 9, 2);
+    // The river valley: along = distance down the valley, across = distance from its axis.
+    const along = (x, z) => x * ct + z * st, across = (x, z) => -x * st + z * ct;
+    const axis = (a) => 170 * Math.sin(a / 820 + ph[0]) + 60 * Math.sin(a / 310 + ph[1]);
+    const half = (a) => 115 + 45 * Math.sin(a / 1300 + ph[2]);
+    const floorZ = (a) => F.base - 42 * R - 22 * Math.tanh(a / 4500);
+    const thalweg = (a) => axis(a) + half(a) * 0.5 * Math.sin(a / 150 + ph[3]);
+    function height(x, z) {
+      let h;
+      if (F.trough) {
+        const a = along(x, z), c = across(x, z), dv = Math.abs(c - axis(a)), hw = half(a), side = sstep(hw, hw + 430, dv), fz = floorZ(a), up = Math.max(F.base + upland(x, z), fz + 3);
+        h = fz + (up - fz) * Math.pow(side, 1.25) + micro(x, z) * (0.3 + 0.7 * side) - 0.9 * Math.exp(-Math.pow((c - thalweg(a)) / 11, 2)) * (1 - side);
+      } else {
+        h = F.base + upland(x, z);
+        if (F.tilt) h -= F.tilt * R * Math.tanh(along(x, z) / 450);
+        if (level != null) {
+          // A gentle shore: the first metres above and below the water are laid back; the bed levels off at its depth.
+          const d = h - level, k = 0.3 + 0.7 * sstep(0, 4.5, Math.abs(d)); let e = d * k;
+          if (e < 0) e = -F.depth * (1 - Math.exp(e / F.depth));
+          h = level + e + micro(x, z) * (0.25 + 0.75 * sstep(0, 3, Math.abs(e)));
+        } else h += micro(x, z);
+      }
+      return h;
+    }
+    const surface = level == null ? height : (x, z) => Math.max(height(x, z), level);
+    const floor = F.trough ? (x, z) => { const a = along(x, z), hw = half(a); return 1 - sstep(hw, hw + 430, Math.abs(across(x, z) - axis(a))); } : () => 0;
+    /** The stream of the river valley as a line of [x, z], out to `reach` metres from the centre (null elsewhere). */
+    function stream(reach) { if (!F.trough) return null; const pts = []; for (let a = -reach; a <= reach; a += 4) { const c = thalweg(a); pts.push([a * ct - c * st, a * st + c * ct]); } return pts; }
+    return { p, form: F, level, salt: !!F.salt, height, surface, floor, stream };
+  }
+  /** n × n samples of fn over a square of `size` metres, at its nodes (row 0 north), set out `pad` nodes past each edge. */
+  function grid(fn, n, size, pad) {
+    pad = pad || 0; const m = n + 2 * pad, out = new Float32Array(m * m), c = size / (n - 1);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) out[j * m + i] = fn((i - pad) * c - size / 2, (j - pad) * c - size / 2);
+    return out;
+  }
+
+  /* ------------------------------------------------------------------------------------------------ the biomes */
+  // The biomes used (ids are paint.js's), each with a natural colour for the preview, whether it is a forest (a forest has
+  // a stand age) and the crown closure or cover it is painted at.
+  const BIOMES = {
+    sprucefir: [[42, 74, 52], 1, 0.9], mixedwood: [[62, 96, 50], 1, 0.85], hardwood: [[92, 122, 48], 1, 0.85], hemlock: [[36, 66, 58], 1, 0.9], pine: [[70, 98, 60], 1, 0.7], redpine: [[78, 96, 56], 1, 0.7],
+    jackpine: [[98, 108, 62], 1, 0.55], birch: [[122, 142, 62], 1, 0.75], swamp: [[58, 78, 66], 1, 0.6], floodplain: [[84, 124, 66], 1, 0.8], krummholz: [[50, 76, 58], 1, 0.9], burnt: [[70, 62, 56], 1, 0.6],
+    bog: [[136, 108, 84], 0, 0.8], fen: [[128, 146, 88], 0, 0.8], marsh: [[112, 150, 104], 0, 0.8], sedgemeadow: [[156, 162, 96], 0, 0.8], thicket: [[110, 132, 66], 0, 0.8], regen: [[150, 146, 94], 0, 0.8],
+    meadow: [[168, 176, 100], 0, 0.8], wildflower: [[184, 168, 128], 0, 0.8], pasture: [[150, 182, 96], 0, 0.8], blueberry: [[136, 96, 104], 0, 0.8], barren: [[146, 122, 96], 0, 0.8], lichen: [[190, 192, 170], 0, 0.8],
+    outcrop: [[134, 132, 128], 0, 0.8], saltmarsh: [[150, 160, 92], 0, 0.8], mudflat: [[120, 104, 88], 0, 0.8], sandbeach: [[224, 208, 160], 0, 0.8], gravelbeach: [[168, 162, 150], 0, 0.8], cobblebeach: [[142, 134, 122], 0, 0.8], dune: [[214, 200, 140], 0, 0.8],
+  };
+  const LABELS = { sprucefir: 'Spruce–fir forest', mixedwood: 'Acadian mixedwood', hardwood: 'Tolerant hardwood', hemlock: 'Hemlock grove', pine: 'White pine', redpine: 'Red pine', jackpine: 'Jack pine', birch: 'Young birch and maple', swamp: 'Treed swamp', floodplain: 'Floodplain forest', krummholz: 'Coastal krummholz', burnt: 'Burnt forest',
+    bog: 'Open bog', fen: 'Fen', marsh: 'Marsh', sedgemeadow: 'Sedge meadow', thicket: 'Alder thicket', regen: 'Regenerating cut', meadow: 'Meadow', wildflower: 'Wildflower meadow', pasture: 'Pasture', blueberry: 'Blueberry field', barren: 'Heath barren', lichen: 'Lichen barren',
+    outcrop: 'Rock outcrop', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune' };
+
+  /** The biome of every cell of an n × n raster over the square (cell centres, row 0 north), as paint.js keeps paint:
+   *  { n, grid (0 = water, else an index into brushes, from 1), brushes [{ b, d, a }], share { id: 0..1 }, water 0..1, min, max }. */
+  function biomes(world, n) {
+    n = n || 256; const p = world.p, F = world.form, size = p.size, cell = size / n, N2 = n * n, L = world.level, s0 = p.seed * 977 + 5;
+    const nStand = makeNoise(s0 + 1), nPeat = makeNoise(s0 + 2), nDist = makeNoise(s0 + 3), nSoil = makeNoise(s0 + 4), nShore = makeNoise(s0 + 5), nField = makeNoise(s0 + 6), nAge = makeNoise(s0 + 7), nWet = makeNoise(s0 + 8);
+    const X = (i) => (i + 0.5) * cell - size / 2, e = new Float32Array(N2); let min = Infinity, max = -Infinity;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = world.height(X(i), X(j)); e[j * n + i] = h; if (h < min) min = h; if (h > max) max = h; }
+    const at = (i, j) => e[clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)];
+    // Water, and the distance from it.
+    const wet = new Uint8Array(N2), dw = new Float32Array(N2).fill(1e9); let wn = 0;
+    if (L != null) for (let k = 0; k < N2; k++) if (e[k] < L - 0.04) { wet[k] = 1; dw[k] = 0; wn++; }
+    if (wn) for (let pass = 0; pass < 2; pass++) for (let q = 0; q < N2; q++) { const k = pass ? N2 - 1 - q : q; if (!dw[k]) continue; const i = k % n, j = (k / n) | 0, s = pass ? 1 : -1;
+      for (const [di, dj, c] of [[s, 0, 1], [0, s, 1], [s, s, 1.414], [-s, s, 1.414]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; const v = dw[b * n + a] + c * cell; if (v < dw[k]) dw[k] = v; } }
+    // Topographic position: the ground less its mean within about 55 m (negative in a hollow, positive on a knoll).
+    const rT = clamp(Math.round(55 / cell), 2, 40), I = new Float64Array((n + 1) * (n + 1));
+    for (let j = 0; j < n; j++) { let row = 0; for (let i = 0; i < n; i++) { row += e[j * n + i]; I[(j + 1) * (n + 1) + i + 1] = I[j * (n + 1) + i + 1] + row; } }
+    const tpi = (i, j) => { const a = Math.max(0, i - rT), b = Math.max(0, j - rT), c = Math.min(n, i + rT + 1), d = Math.min(n, j + rT + 1); return e[j * n + i] - (I[d * (n + 1) + c] - I[b * (n + 1) + c] - I[d * (n + 1) + a] + I[b * (n + 1) + a]) / ((c - a) * (d - b)); };
+    // How much ground drains through each cell (m²): every cell passes what it has gathered to its steepest lower neighbour.
+    const acc = new Float32Array(N2).fill(cell * cell), order = new Uint32Array(N2); for (let k = 0; k < N2; k++) order[k] = k; order.sort((a, b) => e[b] - e[a]);
+    for (let q = 0; q < N2; q++) { const k = order[q]; if (wet[k]) continue; const i = k % n, j = (k / n) | 0; let best = 0, bk = -1;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; const s = (e[k] - e[b * n + a]) / (di && dj ? 1.414 : 1); if (s > best) { best = s; bk = b * n + a; } }
+      if (bk >= 0) acc[bk] += acc[k]; }
+    const cool0 = F.cool + FORESTS[p.forest][1], out = new Uint8Array(N2), ids = [], index = new Map();
+    const use = (b, d, a) => { const key = b + '|' + d + '|' + a; let v = index.get(key); if (!v) { ids.push({ b, d, a }); v = ids.length; index.set(key, v); } return v; };
+    const f2 = (nz, x, z, w) => fbm(nz, x / w, z / w, 2) * 1.9; // a smooth field of about that wavelength, roughly −1..1
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i; if (wet[k]) continue;
+      const x = X(i), z = X(j), h = e[k], gx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell), slope = Math.atan(Math.hypot(gx, gz)) * 57.2958;
+      const north = slope > 1.5 ? -gz / (Math.hypot(gx, gz) + 1e-6) : 0; // 1 where the ground falls to the north
+      const tp = tpi(i, j), d = L == null ? 1e9 : h - L, near = dw[k], flow = clamp(Math.log10(acc[k] / 2500) / 1.7, 0, 1), fl = world.floor(x, z);
+      const stand = f2(nStand, x, z, 300), peat = f2(nPeat, x, z, 420), dist = f2(nDist, x, z, 640), soil = f2(nSoil, x, z, 360), shore = f2(nShore, x, z, 200), field = f2(nField, x, z, 520), age = f2(nAge, x, z, 480);
+      // Wetness, 0..1: hollows, ground near the water's level, drainage lines and flat ground are wet; slopes and knolls dry.
+      const m = clamp(0.36 - tp / 7 + (L == null ? 0 : 0.34 * Math.exp(-Math.max(0, d) / 3.5)) + 0.34 * flow + 0.3 * fl * (1 - sstep(0, 5, slope)) + 0.14 * f2(nWet, x, z, 240) + F.peat * 1.5 - slope / 34 + (slope < 1.2 ? 0.1 : 0), 0, 1);
+      const expo = tp / 5 + F.expose + (h - (F.base + (F.trough ? 0 : 0))) / (150 * p.relief) * 0.25;
+      let b = null;
+      if (world.salt) {
+        const sheltered = shore > 0.05 && slope < 3.5;
+        if (d < 0.3 && slope < 3 && shore > -0.15) b = 'mudflat';
+        else if (d < 1.0 && sheltered) b = 'saltmarsh';
+        else if (d < 1.5) b = slope > 7 || shore < -0.55 ? 'cobblebeach' : shore < -0.25 ? 'gravelbeach' : shore < 0.05 ? 'sandbeach' : 'saltmarsh';
+        else if (d < 4 && near < 80 && shore < 0.1 && shore > -0.3 && slope < 12) b = 'dune';
+        else if (near < 90 + 50 * stand && d < 22) b = slope > 20 || soil > 0.55 ? 'outcrop' : expo > 0.75 && soil > 0 ? 'barren' : 'krummholz';
+      } else if (L != null) {
+        if (d < 0.3 && slope < 5) b = shore > 0.5 ? 'sandbeach' : shore < -0.62 ? 'cobblebeach' : 'marsh';
+        else if (d < 0.85 && slope < 4 && near < 45) b = peat > 0.25 ? 'fen' : stand > 0.2 ? 'sedgemeadow' : stand < -0.35 ? 'thicket' : 'marsh';
+      }
+      if (!b && (slope > 31 || (slope > 23 && soil > 0.15))) b = 'outcrop';
+      // Wet ground: peat where it is flat and stays wet, swamp and meadow round it, alder along the drains.
+      if (!b && m > 0.8 && slope < 2.6) b = peat > 0.05 ? 'bog' : peat < -0.4 ? 'fen' : stand > 0.35 ? 'sedgemeadow' : 'swamp';
+      if (!b && m > 0.67 && slope < 5) b = fl > 0.6 ? (field > 0.1 ? 'sedgemeadow' : 'floodplain') : flow > 0.55 ? 'thicket' : peat > 0.5 ? 'bog' : stand > 0.5 ? 'sedgemeadow' : 'swamp';
+      if (!b && flow > 0.62 && slope < 9) b = fl > 0.5 ? 'floodplain' : 'thicket';
+      // The valley floor: intervale forest, hay meadows and pasture.
+      if (!b && fl > 0.72 && slope < 6) b = field > 0.25 ? 'meadow' : field > 0 ? 'pasture' : field < -0.45 ? 'wildflower' : 'floodplain';
+      // Bare and thin ground: knolls and plateaux with little soil.
+      if (!b && expo > 0.95 && soil > -0.1) b = soil > 0.6 || slope > 16 ? 'outcrop' : stand > 0.15 ? 'lichen' : 'barren';
+      if (!b && expo > 0.55 && soil > 0.3 && m < 0.5) b = stand > 0.3 ? 'barren' : stand < -0.3 ? 'lichen' : 'jackpine';
+      // Disturbance and farmed ground.
+      if (!b && dist > 0.7 && slope < 15) b = dist > 0.8 ? 'regen' : 'birch';
+      if (!b && dist < -0.8 && m < 0.55) b = 'burnt';
+      if (!b && F.fields && field > 1.02 - F.fields * 0.5 && slope < 9 && m < 0.6 && expo < 0.5) b = stand > 0.4 ? 'wildflower' : stand < -0.45 ? 'blueberry' : soil > 0.2 ? 'pasture' : 'meadow';
+      // Forest by site: cold and north-facing ground to spruce and fir, warm slopes to hardwood, ravines to hemlock, dry sand to pine.
+      if (!b) {
+        const cool = cool0 + (h - F.base) / (110 * p.relief) + north * 0.22 + stand * 0.28 + (m - 0.4) * 0.3;
+        if (m > 0.5 && tp < -1.2 && slope > 7 && cool < 0.6) b = 'hemlock';
+        else if (soil > 0.5 && m < 0.42 && slope < 12) b = stand > 0.25 ? 'redpine' : 'pine';
+        else if (cool > 0.34) b = 'sprucefir';
+        else if (cool < -0.24) b = 'hardwood';
+        else b = 'mixedwood';
+      }
+      const B = BIOMES[b]; out[k] = use(b, B[2], B[1] && b !== 'krummholz' && b !== 'burnt' ? (age > 0.45 ? 'old' : age < -0.5 ? 'young' : 'mature') : 'mature');
+    }
+    // Tidy: a cell that most of its neighbours disagree with takes their biome, so nothing is left as speckle.
+    for (let pass = 0; pass < 2; pass++) { const src = out.slice(), cnt = new Uint16Array(ids.length + 1);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (!src[k]) continue; let best = 0, bv = 0; const seen = [];
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; const v = src[b * n + a]; if (!v) continue; if (!cnt[v]) seen.push(v); if (++cnt[v] > best) { best = cnt[v]; bv = v; } }
+        if (bv !== src[k] && best >= 5) out[k] = bv; for (const v of seen) cnt[v] = 0; } }
+    const share = {}; for (let k = 0; k < N2; k++) if (out[k]) { const b = ids[out[k] - 1].b; share[b] = (share[b] || 0) + 1 / N2; }
+    return { n, grid: out, brushes: ids, share, water: wn / N2, min, max };
+  }
+
+  /** A picture of the square from above, px × px RGBA: the biomes in natural colours under hill shading, the water by depth. */
+  function preview(world, px) {
+    px = px || 192; const B = biomes(world, px), size = world.p.size, cell = size / px, img = new Uint8ClampedArray(px * px * 4), L = world.level;
+    const e = new Float32Array(px * px); for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) e[j * px + i] = world.height((i + 0.5) * cell - size / 2, (j + 0.5) * cell - size / 2);
+    const at = (i, j) => { const v = e[clamp(j, 0, px - 1) * px + clamp(i, 0, px - 1)]; return L != null && v < L ? L : v; };
+    for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
+      const k = j * px + i, v = B.grid[k]; let c;
+      if (!v) { const dep = clamp((L - e[k]) / (world.form.depth || 4), 0, 1); c = world.salt ? [70 - 34 * dep, 124 - 44 * dep, 146 - 36 * dep] : [74 - 36 * dep, 116 - 44 * dep, 136 - 40 * dep]; }
+      else c = BIOMES[B.brushes[v - 1].b][0];
+      const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell), sh = clamp(0.82 + (gx * 0.62 + gz * 0.62) * 1.9, 0.42, 1.3);
+      img[k * 4] = c[0] * sh; img[k * 4 + 1] = c[1] * sh; img[k * 4 + 2] = c[2] * sh; img[k * 4 + 3] = 255;
+    }
+    return { px, rgba: img, biomes: B };
+  }
+  return { LANDFORMS, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, biomes, preview, makeNoise, fbm };
+});
+
+/* ------------------------------------------------------------------------------------------- the start screen's pane */
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneProcWorld && document.getElementById('pwPane')) (function () {
+  'use strict';
+  const PW = window.OzoneProcWorld, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.procPick', SRC = 'ozone.startSource';
+  const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, tick = () => new Promise((r) => setTimeout(r, 16));
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+  const newSeed = () => 1 + Math.floor(Math.random() * 999998);
+  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PW.normalize(o || { seed: newSeed(), size: 1000 }); })(), name = '', busy = false, drawTimer = 0;
+  const status = (m, kind) => { const e = $p('pwStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
+  const km = (s) => (s >= 1000 ? s / 1000 + ' km' : s + ' m');
+
+  /* Which source the start screen shows: the map, or this pane. */
+  function show(src) {
+    src = src === 'proc' ? 'proc' : 'real'; box.dataset.src = src; $p('pwPane').hidden = src !== 'proc'; lsSet(SRC, src);
+    for (const b of box.querySelectorAll('[data-src]')) { const on = b.dataset.src === src; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    if (src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; sync(); } else window.dispatchEvent(new Event('resize'));
+  }
+  function sync() {
+    for (const b of $p('pwForms').children) { const on = b.dataset.form === pick.landform; b.classList.toggle('active', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    const custom = !PW.SIZES.includes(pick.size); $p('pwSize').value = custom ? 'custom' : String(pick.size); $p('pwSizeCustomRow').hidden = !custom; if (custom) $p('pwSizeCustom').value = pick.size;
+    $p('pwSeed').value = pick.seed; $p('pwForest').value = pick.forest; $p('pwName').value = name; $p('pwName').placeholder = PW.nameFor(pick);
+    const r = $p('pwRelief'), w = $p('pwWater'), F = PW.LANDFORMS[pick.landform]; r.value = pick.relief; w.value = pick.water; $p('pwReliefValue').textContent = pick.relief.toFixed(2) + '×';
+    $p('pwWaterRow').style.visibility = F.water == null ? 'hidden' : ''; $p('pwWaterValue').textContent = (pick.water > 0 ? '+' : '') + (pick.water * F.span).toFixed(1) + ' m';
+    if (typeof setRangeBackground === 'function') { setRangeBackground(r); setRangeBackground(w); }
+    const c = PW.cellFor(pick.size), a = pick.size / 256;
+    $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m ground cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (pick.size > 1200 ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here, full forest up to about 1 km` : '');
+    lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
+  }
+  /* The preview: the square from above, and what it holds. */
+  function draw() {
+    if ($p('pwPane').hidden) return; const cv = $p('pwCanvas'), world = PW.make(pick), pv = PW.preview(world, 192), B = pv.biomes;
+    const small = document.createElement('canvas'); small.width = small.height = pv.px; small.getContext('2d').putImageData(new ImageData(pv.rgba, pv.px, pv.px), 0, 0);
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, cv.width, cv.height);
+    // A scale bar: a round length near a quarter of the side.
+    const target = pick.size / 4, bar = [50, 100, 200, 250, 500, 1000].reduce((b, v) => (Math.abs(v - target) < Math.abs(b - target) ? v : b), 50), len = bar / pick.size * cv.width;
+    g.fillStyle = '#0d1a1bb8'; g.fillRect(10, cv.height - 30, len + 12, 22); g.fillStyle = '#e9f2ed'; g.fillRect(16, cv.height - 14, len, 2); g.font = '11px system-ui, sans-serif'; g.fillText(km(bar), 16, cv.height - 18);
+    $p('pwFacts').textContent = `${PW.LANDFORMS[pick.landform].name} · ${km(pick.size)} square · ground ${Math.round(B.min)}–${Math.round(B.max)} m` + (B.water > 0.005 ? ` · ${Math.round(B.water * 100)}% water` : '') + ` · ${Object.keys(B.share).length} biomes`;
+    const top = Object.entries(B.share).sort((a, b) => b[1] - a[1]).slice(0, 9);
+    $p('pwLegend').innerHTML = top.map(([b, v]) => `<span><i style="background:rgb(${PW.BIOMES[b][0].join(',')})"></i>${PW.LABELS[b]} ${v >= 0.01 ? Math.round(v * 100) : '<1'}%</span>`).join('');
+  }
+
+  /* The areas list (maploader.js keeps it): a generated world is an area of kind 'procedural'. */
+  function remember(p, nm, id) {
+    const A = ML().areas, list = A.read(), now = Date.now(); let a = id && list.find((x) => x.id === id && x.kind === 'procedural');
+    if (a && PW.sourceId(a.proc) + '|' + a.size !== PW.sourceId(p) + '|' + p.size) a = null; // changed settings are another world
+    if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'procedural', lat: 45, lon: -63, mode: 'procedural', veg: 'forest' }; list.unshift(a); }
+    Object.assign(a, { name: nm, size: p.size, proc: { ...p }, opened: now }); A.active(a.id); A.write(list); A.render(); return a;
+  }
+  /** Make the world and hand it to the engine as a terrain. `fresh`: lay out its biomes (the first time; afterwards the
+   *  paint kept for the terrain is used, with whatever was repainted). */
+  async function generate(p, nm, fresh) {
+    p = PW.normalize(p); const T = TE(), N = T.N, size = p.size, world = PW.make(p), F = world.form, L = world.level;
+    status('Shaping the ground…', 'busy'); await tick();
+    const heights = PW.grid(world.height, N, size);
+    // The drawn surface, in slices so the page stays alive.
+    const w = PW.nodesFor(size), dv = new Float32Array(w * w), c = size / (w - 1);
+    for (let j = 0; j < w; j++) { const z = j * c - size / 2; for (let i = 0; i < w; i++) dv[j * w + i] = world.height(i * c - size / 2, z); if (j % 100 === 99) { status(`Shaping the ground… ${Math.round(j / w * 100)}%`, 'busy'); await tick(); } }
+    // The hydrology's window: the square and a halo, the water lying flat on it and marked as water.
+    status('Filling the lakes and tracing the drainage…', 'busy'); await tick();
+    const cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, hz = new Float32Array(NH * NH), mask = L == null ? null : new Uint8Array(NH * NH); let any = 0;
+    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) { const h = world.height((i - hc) * cell - size / 2, (j - hc) * cell - size / 2), k = j * NH + i; if (mask && h < L - 0.03) { mask[k] = 1; any++; hz[k] = L; } else hz[k] = h; }
+    const hgrid = { z: hz, n: NH, hc, haloM: hc * cell, nodata: null, mappedLine: null, mappedWater: any ? mask : null };
+    let mapped = null; const line = world.stream(size * 0.75 + hc * cell * 1.5);
+    if (line && window.HRDEMHydro) { mapped = { lines: [line], polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines([line.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])], NH); }
+    let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = PW.biomes(world, PAINT.n); PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
+    status('Growing the forest…', 'busy'); await tick();
+    T.applyDEM(heights, size, size, { source: PW.sourceId(p), origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped,
+      name: 'Procedural world · ' + F.name, details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
+      badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' });
+    // A large world is looked at from far off: the view distance (750 m as the app starts) is let out to take it in.
+    { const fs = $p('fogSlider'); if (fs && size > 1250 && Number(fs.value) < size * 0.6) { fs.value = String(Math.round(size * 0.6)); fs.dispatchEvent(new Event('input', { bubbles: true })); } }
+    // Stand on dry, gentle ground, looking at the middle.
+    if (typeof S !== 'undefined' && typeof heightAt === 'function') {
+      const dry = (x, z) => (L == null || world.height(x, z) > L + 0.6) && Math.abs(world.height(x + 3, z) - world.height(x - 3, z)) < 2.2;
+      let at = null; for (let r = 0; r < size * 0.45 && !at; r += size / 40) for (let q = 0; q < 12 && !at; q++) { const x = -size * 0.18 + r * Math.cos(q * 0.524), z = size * 0.29 + r * Math.sin(q * 0.524); if (Math.abs(x) < size * 0.47 && Math.abs(z) < size * 0.47 && dry(x, z)) at = [x, z]; }
+      if (at) { S.camera.x = at[0]; S.camera.z = at[1]; S.camera.y = heightAt(at[0], at[1]) + 2.05; S.camera.yaw = Math.atan2(-at[0], at[1]) || 0; }
+    }
+    return { world, biomes: B };
+  }
+  async function go(aoi) {
+    if (busy || (ML().isBusy && ML().isBusy())) return; busy = true; box.classList.add('busy'); $p('pwGo').disabled = true;
+    try {
+      const p = PW.normalize(aoi ? { ...aoi.proc, size: aoi.size } : pick), nm = (aoi ? aoi.name : name.trim()) || PW.nameFor(p), known = aoi || ML().areas.read().find((x) => x.kind === 'procedural' && x.id === ML().areas.active() && PW.sourceId(x.proc) + '|' + x.size === PW.sourceId(p) + '|' + p.size);
+      // Biomes are laid out for a new world, and for one whose paint is no longer kept in this browser.
+      const stored = !!lsGet('ozone.paint.' + `${PW.sourceId(p)}|${(45).toFixed(5)},${(-63).toFixed(5)}|${p.size}x${p.size}`);
+      const made = await generate(p, nm, !(known && known.painted && stored));
+      const a = remember(p, nm, known && known.id); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
+      if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode(a.mode || 'procedural', a.veg || 'forest'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
+      name = a.name; status(''); box.hidden = true;
+      T.showToast(`${a.name} · a generated world · ${km(p.size)} square` + (made.biomes ? ` · ${Object.keys(made.biomes.share).length} biomes` : ''));
+    } catch (e) { console.error(e); status('The world could not be made: ' + (e.message || e), 'error'); }
+    finally { busy = false; box.classList.remove('busy'); $p('pwGo').disabled = false; }
+  }
+  /** An area of the list picked: its settings in the pane, and opened if asked. */
+  async function select(a, open) {
+    if (box.hidden && ML().open) await ML().open(); show('proc'); pick = PW.normalize({ ...a.proc, size: a.size }); name = a.name || ''; sync();
+    status(open ? '' : `“${a.name}” — open it, or change a setting to make another world.`); if (open) return go(a);
+  }
+  /** A project whose area is no longer listed: its terrain's source id still says how the world is made. */
+  function openSource(source, size, nm) {
+    const p = PW.parseSource(source, Math.round(size)); if (!p) return false;
+    (async () => { if (ML().open) await ML().open(); show('proc'); pick = p; name = nm || ''; sync(); ML().areas.active(null); await go(); })(); return true;
+  }
+
+  // The pane's controls.
+  $p('pwForms').innerHTML = Object.entries(PW.LANDFORMS).map(([k, f]) => `<button type="button" class="pw-formcard" role="radio" data-form="${k}"><b>${f.name}</b><small>${f.blurb}</small></button>`).join('');
+  $p('pwForest').innerHTML = Object.entries(PW.FORESTS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('');
+  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); status(''); sync(); };
+  $p('pwForms').addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) set({ landform: b.dataset.form }); });
+  $p('pwSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
+  $p('pwDice').addEventListener('click', () => set({ seed: newSeed() }));
+  $p('pwSize').addEventListener('change', (e) => set({ size: e.target.value === 'custom' ? $p('pwSizeCustom').value : e.target.value }));
+  $p('pwSizeCustom').addEventListener('change', (e) => set({ size: e.target.value }));
+  $p('pwForest').addEventListener('change', (e) => set({ forest: e.target.value }));
+  $p('pwRelief').addEventListener('input', (e) => set({ relief: e.target.value }));
+  $p('pwWater').addEventListener('input', (e) => set({ water: e.target.value }));
+  $p('pwName').addEventListener('input', (e) => { name = e.target.value; });
+  $p('pwGo').addEventListener('click', () => go());
+  $p('pwCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
+  for (const b of box.querySelectorAll('[data-src]')) b.addEventListener('click', () => { if (!busy && !(ML().isBusy && ML().isBusy())) show(b.dataset.src); });
+  // NEW PROJECT while this pane is up: another seed, no name.
+  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed() }); status('A new world: choose its landform and extent, then generate it.'); $p('pwName').focus(); });
+  // The picker shows the pane's own source each time it opens (the last one used).
+  new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+  show(lsGet(SRC) === 'proc' ? 'proc' : 'real');
+  window.OzoneProcUI = { show, select, openSource, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
+})();

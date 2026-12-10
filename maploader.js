@@ -243,17 +243,20 @@ function defaultName(lat,lon){return`Area at ${Math.abs(lat).toFixed(3)}° N, ${
 function renderAois(){
   const list=readAois().sort((a,b)=>(b.opened||0)-(a.opened||0)),el=$('mpRecent');
   if(!list.length){el.innerHTML='<div class="mp-empty">No areas yet. Start a <b>new project</b>: name it, place the square on LiDAR coverage, choose how it is vegetated, and load it. It will be listed here next time.</div>';return;}
-  el.innerHTML=list.map(a=>`<div class="mp-aoi${a.id===activeId?' active':''}" role="listitem" data-aoi="${esc(a.id)}" title="${esc(a.name)} · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}"><b>${esc(a.name)}</b><small>${a.size} m · ${esc(VEG_LABEL[a.mode==='blank'?'blank':a.veg]||'')}${a.wacky?' · Wacky':''} · ${ago(a.opened||a.created)}</small>
+  el.innerHTML=list.map(a=>`<div class="mp-aoi${a.id===activeId?' active':''}" role="listitem" data-aoi="${esc(a.id)}" title="${esc(a.name)}${isProc(a)?' · a generated world':` · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}`}"><b>${esc(a.name)}</b><small>${a.size>=1000?a.size/1000+' km':a.size+' m'} · ${isProc(a)?'Procedural world':esc(VEG_LABEL[a.mode==='blank'?'blank':a.veg]||'')}${a.wacky?' · Wacky':''} · ${ago(a.opened||a.created)}</small>
     <span class="mp-aoi-tools"><button class="mp-open" data-open title="Load this area">OPEN</button><button data-rename title="Rename">✎</button><button data-del title="Remove from the list">✕</button></span></div>`).join('');
   el.querySelectorAll('[data-aoi]').forEach(row=>{const id=row.dataset.aoi;
     row.addEventListener('click',e=>{const a=readAois().find(x=>x.id===id);if(!a)return;
       if(e.target.closest('[data-del]')){if(confirm(`Remove “${a.name}” from the list? (Nothing else is deleted.)`)){writeAois(readAois().filter(x=>x.id!==id));if(activeId===id)activeId=null;renderAois();}return;}
       if(e.target.closest('[data-rename]')){const n=prompt('Project / area name',a.name);if(n&&n.trim()){a.name=n.trim();writeAois(readAois().map(x=>x.id===id?a:x));if(activeId===id)$('mpName').value=a.name;renderAois();}return;}
+      if(isProc(a)){if(busy)return;activeId=a.id;renderAois();window.OzoneProcUI?.select(a,!!e.target.closest('[data-open]'));return;}
       selectAoi(a);if(e.target.closest('[data-open]'))doLoad();});
-    row.addEventListener('dblclick',()=>doLoad());});
+    row.addEventListener('dblclick',()=>{const a=readAois().find(x=>x.id===id);if(a&&isProc(a))window.OzoneProcUI?.select(a,true);else doLoad();});});
 }
 let activeId=null;
-function selectAoi(a){activeId=a.id;Object.assign(pick,{lat:a.lat,lon:a.lon,size:a.size,cell:a.cell||'auto',source:a.source||'auto',dsm:a.dsm!==false,mapped:a.mapped!==false,veg:a.veg||'forest',mode:modeOf(a),wacky:!!a.wacky,name:a.name,layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},a.layers||{})});
+// A generated world (procworld.js) is kept in the same list: { kind: 'procedural', proc: its settings }. Its pane opens it.
+const isProc=a=>!!a&&a.kind==='procedural';
+function selectAoi(a){window.OzoneProcUI?.show('real');activeId=a.id;Object.assign(pick,{lat:a.lat,lon:a.lon,size:a.size,cell:a.cell||'auto',source:a.source||'auto',dsm:a.dsm!==false,mapped:a.mapped!==false,veg:a.veg||'forest',mode:modeOf(a),wacky:!!a.wacky,name:a.name,layers:Object.assign({osm:true,forest:true,wetlands:true,roads:true,nsbuildings:false},a.layers||{})});
   syncInputs();if(map)map.setView([a.lat,a.lon],Math.max(map.getZoom(),14));drawSquare();writeStore();renderAois();setStatus(`“${a.name}” — load it, or move the square to start again from here.`);}
 function newProject(){activeId=null;pick.name='';pick.wacky=false;pick.mode=pick.mode||'procedural';syncInputs();renderAois();$('mpName').focus();
   setStatus('New project: name it, choose its MODE (Procedural, Ecological or Blank), place the square on LiDAR coverage (the hillshade shows where), then load.');}
@@ -386,7 +389,7 @@ $('mpLocate').addEventListener('click',()=>{if(!navigator.geolocation){setStatus
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mapPicker').hidden){e.stopPropagation();closePicker();}},true);
 
 // For the project store: open a remembered area again, or a place a project record names.
-async function openAoi(id){await openPicker();const a=readAois().find(x=>x.id===id);if(!a){setStatus('That area is no longer in the list.','warn');return;}selectAoi(a);return doLoad();}
+async function openAoi(id){await openPicker();const a=readAois().find(x=>x.id===id);if(!a){setStatus('That area is no longer in the list.','warn');return;}if(isProc(a)){activeId=a.id;renderAois();return window.OzoneProcUI?.select(a,true);}selectAoi(a);return doLoad();}
 async function openAt(lat,lon,size,name){await openPicker();activeId=null;Object.assign(pick,{lat,lon,size:Number(size)>=50&&Number(size)<=2000?Math.round(Number(size)):pick.size,name:name||''});syncInputs();if(map)map.setView([lat,lon],Math.max(map.getZoom(),14));drawSquare();return doLoad();}
 // Coarse ground round the square (surround.js): nx × nz heights for a geographic box, row 0 north, from the same sources as
 // the square, in the same order. NoData comes back as NaN (the caller decides what a gap is); { empty: true } where there is
@@ -419,5 +422,5 @@ async function playRandom(o,status,signal){
   }
   throw new Error(last?last.message:'no suitable square was found in ten tries');
 }
-window.HRDEMMapLoader={playRandom,tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
+window.HRDEMMapLoader={areas:{read:readAois,write:writeAois,render:renderAois,active:id=>{if(id!==undefined)activeId=id;return activeId;}},close:closePicker,isBusy:()=>!!busy,playRandom,tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
 })();

@@ -116,6 +116,7 @@
     const p = await get(id); if (!p) return; if (ST.cur && p.id === ST.cur.id) return;
     if (p.terrain.source === 'demo') { document.getElementById('resetDemo')?.click(); return; }
     if (p.aoi && window.HRDEMMapLoader && HRDEMMapLoader.openAoi && HRDEMMapLoader.aois().some((a) => a.id === p.aoi)) { HRDEMMapLoader.openAoi(p.aoi); return; }
+    if (window.OzoneProcUI && OzoneProcUI.openSource(p.terrain.source, p.terrain.width, p.name)) return;
     if (p.terrain.georef && window.HRDEMMapLoader && HRDEMMapLoader.openAt) { HRDEMMapLoader.openAt(p.terrain.origin[0], p.terrain.origin[1], Math.round(p.terrain.width), p.name); return; }
     showToast('This project stands on an imported elevation file: import that file again and the project opens with it');
   }

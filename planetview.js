@@ -1,0 +1,477 @@
+/* OZONE — the planet, seen (planetview.js).
+ *
+ * planet.js makes a small planet as numbers; this draws it and lets you travel on it, and is the start screen's third
+ * pane. It has its own canvas and WebGL context over the engine's (the engine's own drawing rests while it is up), so
+ * nothing of the flat-square renderer had to learn about spheres.
+ *
+ * THE GROUND      The tiles planet.js picks for the eye are built a few a frame, nearest first, and kept; until a tile is
+ *                 ready the nearest finished tile above it in the quadtree is drawn in its place. Everything is drawn
+ *                 relative to the eye, so a walker on a 100 km world is as steady as one on a 2 km world.
+ * THE SEA         Not a mesh: the ground below the sea is drawn flat at sea level and coloured by its depth, with the
+ *                 sun's glint and the sky's reflection, so the shore is exact at any distance.
+ * THE AIR         One scattering model for the sky, the limb seen from space, the haze over distant ground and the colour
+ *                 of sunlight at the ground: a shell of thinning air, Rayleigh and Mie single scattering marched along
+ *                 the view ray, the sun's own path through the air (or the planet) marched toward the sun. Blue days,
+ *                 red sunsets, the terminator and a night side with stars all come from it.
+ * TRAVEL          ORBIT hangs over a point: drag to turn the globe under you, wheel to come down or go up, right-drag to
+ *                 tilt and turn. FLY is free flight with "up" always away from the planet. WALK keeps you on the ground.
+ * THE PLANTS      Near the ground, trees and shrubs are grown in small tiles round the viewer from the biome there, and
+ *                 dropped behind: there is no budget for the whole planet, only for what is near. Farther off the forest
+ *                 is its canopy colour on the ground.
+ * LANDING         Any spot can be cut out as a flat working square (planet.js patch) and opened as an ordinary project:
+ *                 hydrology, biomes to repaint, earthworks and the studios, as for any generated world. What is done to
+ *                 the square is not drawn back onto the globe. */
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzonePlanet && document.getElementById('plPane')) (function () {
+  'use strict';
+  const PL = window.OzonePlanet, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.planetPick', PI = Math.PI;
+  const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, UI = () => window.OzoneProcUI;
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), newSeed = () => 1 + Math.floor(Math.random() * 999998);
+  const km = (m) => (m >= 1000 ? +(m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km' : Math.round(m) + ' m');
+  const where = (lat, lon) => `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix3 = (a, b, s, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
+
+  /* ============================================================================================ the start screen's pane */
+  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PL.normalize(o || { seed: newSeed() }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
+  const status = (m, kind) => { const e = $p('plStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
+  function sync() {
+    $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
+    const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
+    $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
+    lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
+  }
+  function draw() {
+    if ($p('plPane').hidden) return; const cv = $p('plCanvas'), w = PL.make(pick), pv = PL.preview(w, 224, 18, turn), sv = PL.survey(w, 2500);
+    const small = document.createElement('canvas'); small.width = small.height = pv.px; small.getContext('2d').putImageData(new ImageData(pv.rgba, pv.px, pv.px), 0, 0);
+    const g = cv.getContext('2d'); g.fillStyle = '#05080c'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, cv.width, cv.height);
+    $p('plFacts').textContent = `Radius ${km(pick.radius)} · ${Math.round(sv.land * 100)}% land · highest ground about ${Math.round(sv.top)} m · drag the globe to turn it`;
+    $p('plLegend').innerHTML = Object.entries(sv.share).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([b, v]) => `<span><i style="background:rgb(${PL.BIOMES[b].rgb.join(',')})"></i>${PL.BIOMES[b].name} ${v >= 0.01 ? Math.round(v * 100) : '<1'}%</span>`).join('');
+  }
+  const set = (o) => { pick = PL.normalize({ ...pick, ...o }); status(''); sync(); };
+  $p('plRadius').innerHTML = PL.RADII.map((r) => `<option value="${r}">${r / 1000} km</option>`).join('') + '<option value="custom">Custom…</option>';
+  $p('plSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
+  $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
+  $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
+  $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  $p('plName').addEventListener('input', (e) => { name = e.target.value; });
+  $p('plCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
+  $p('plGo').addEventListener('click', () => explore());
+  { const cv = $p('plCanvas'); let down = null; cv.addEventListener('pointerdown', (e) => { down = e.clientX; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => { if (down == null) return; turn -= (e.clientX - down) * 0.6; down = e.clientX; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 30); });
+    cv.addEventListener('pointerup', () => { down = null; }); cv.addEventListener('pointercancel', () => { down = null; }); }
+  window.addEventListener('ozone:startsource', (e) => { if (e.detail === 'planet') { $p('plCancel').textContent = $p('mpCancel').textContent; sync(); } });
+  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'planet' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed() }); status('A new planet: set its size, sea and climate, then explore it.'); });
+  new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'planet') { $p('plCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+  const planetName = () => name.trim() || PL.nameFor(pick);
+  function explore(at) { if (busy) return; status('Opening the planet…', 'busy'); setTimeout(() => { try { open(pick, planetName(), at); status(''); box.hidden = true; } catch (e) { console.error(e); status('The planet could not be drawn: ' + (e.message || e), 'error'); } }, 30); }
+
+  /* ====================================================================================================== the view */
+  const TILE_N = 48, VEG_R = 300, EYE = 1.7, FOV = 55 * PI / 180;
+  let el = null, cv = null, gl = null, G = null, world = null, wname = '', active = false, raf = 0, last = 0, frame = 0;
+  const cam = { pos: [0, 0, 1], h: [0, 1, 0], pitch: -PI / 2, mode: 'orbit' }, keys = new Set();
+  let sunLon = 0, spin = false, marker = null, auto = null, spot = null, spotAt = 0, anim = null, tiles = new Map(), chunks = new Map(), queue = [], vqueue = [], agl = 1, ground = 0, landSize = 1000, foot = null, footKey = '', stats = {};
+
+  const HTML = `<canvas id="planetCanvas" tabindex="0" aria-label="The planet"></canvas>
+<div class="gv-top"><div class="gv-title"><b id="gvName"></b><small id="gvSub"></small></div>
+<div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button></div>
+<button id="gvStart" class="quiet-button" type="button" title="Back to the start screen">START SCREEN</button></div>
+<div id="gvRead" class="gv-read" aria-live="off"></div>
+<div class="gv-panel">
+<label class="gv-row" title="Where the sun stands: turn it to move the day round the planet">Sun <input id="gvSun" class="range" type="range" min="0" max="360" step="1" /></label>
+<label class="gv-check" title="Let the day pass on its own: one turn in eight minutes"><input id="gvSpin" type="checkbox" /> Let the day pass</label>
+<div class="gv-land"><b>Working square</b><small id="gvSpot">—</small>
+<label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
+<button id="gvLand" class="primary-button" type="button" title="Cut this square out of the planet, flat, and open it as a project: hydrology, biomes, earthworks and the studios">LAND HERE <span class="button-arrow">→</span></button>
+<small class="gv-hint" id="gvHint"></small></div>
+</div>
+<button id="gvFwd" class="gv-fwd" type="button" aria-label="Move forward">▲</button>
+<div id="gvStatus" class="gv-status" role="status" aria-live="polite"></div>`;
+
+  /* ------------------------------------------------------------------------------------------------------ shaders */
+  const ATMO = `
+uniform float uR,uRa,uHr,uHm,uBm,uSunI;uniform vec3 uBr,uSunDir;
+vec2 rsi(vec3 ro,vec3 rd,float r){float b=dot(ro,rd),c=dot(ro,ro)-r*r,d=b*b-c;if(d<0.)return vec2(1e12,-1e12);d=sqrt(d);return vec2(-b-d,-b+d);}
+// The sunlight reaching p: nothing in the planet's shadow, reddened by a long path through the air.
+vec3 sunTrans(vec3 p){float mu=dot(p,uSunDir);float sh=mu<0.?smoothstep(uR*.992,uR*1.004,length(p-uSunDir*mu)):1.;if(sh<=0.)return vec3(0.);
+  float dt=max(rsi(p,uSunDir,uRa).y,0.)/3.,oR=0.,oM=0.;for(int i=0;i<3;i++){float h=max(length(p+uSunDir*(float(i)+.5)*dt)-uR,0.);oR+=exp(-h/uHr)*dt;oM+=exp(-h/uHm)*dt;}
+  return sh*exp(-(uBr*oR+uBm*1.1*oM));}
+// The light the air scatters toward the eye along a ray of length tmax, and (tr) how much of what lies behind comes through.
+vec3 inscatter(vec3 ro,vec3 rd,float tmax,out vec3 tr){tr=vec3(1.);vec2 t=rsi(ro,rd,uRa);float t0=max(t.x,0.),t1=min(t.y,tmax);if(t1<=t0)return vec3(0.);
+  float dt=(t1-t0)/float(NS),oR=0.,oM=0.;vec3 sR=vec3(0.),sM=vec3(0.);
+  for(int i=0;i<NS;i++){vec3 p=ro+rd*(t0+(float(i)+.5)*dt);float h=max(length(p)-uR,0.),dR=exp(-h/uHr)*dt,dM=exp(-h/uHm)*dt;oR+=dR;oM+=dM;vec3 a=sunTrans(p)*exp(-(uBr*oR+uBm*1.1*oM));sR+=dR*a;sM+=dM*a;}
+  float mu=dot(rd,uSunDir),g=.76,pR=.0596831*(1.+mu*mu),pM=.1193662*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5));
+  tr=exp(-(uBr*oR+uBm*1.1*oM));return uSunI*(sR*uBr*pR+sM*uBm*pM);}
+vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}`;
+  const NOISE = `
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+  const SKY_VS = `#version 300 es
+precision highp float;layout(location=0) in vec2 aP;out vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,1.,1.);}`;
+  const SKY_FS = `#version 300 es
+precision highp float;
+#define NS 10
+${ATMO}${NOISE}
+in vec2 vP;uniform vec3 uCam,uF,uRt,uUp;uniform vec2 uTan;out vec4 o;
+void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCam,rd,uR);bool hit=g.x>0.&&g.y>0.;vec3 tr;vec3 c=inscatter(uCam,rd,hit?g.x:1e12,tr);
+  if(!hit){float mu=dot(rd,uSunDir);c+=tr*uSunI*(smoothstep(.99985,.99995,mu)*40.+pow(max(mu,0.),900.)*.5);
+    vec3 q=rd*190.,ci=floor(q);float s=hash(ci);vec3 d=fract(q)-.5-(vec3(hash(ci+7.1),hash(ci+3.7),hash(ci+9.3))-.5)*.6;
+    float star=step(.955,s)*(1.-smoothstep(0.,.07,length(d)))*(.4+3.*fract(s*91.7));c+=tr*star*vec3(.9,.95,1.)*(1.-smoothstep(.0,.12,max(c.b,c.g)));}
+  o=vec4(tone(c),1.);}`;
+  const TER_VS = `#version 300 es
+precision highp float;
+#define NS 12
+${ATMO}
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;
+uniform mat4 uVP;uniform vec3 uOff,uCam;out vec3 vRel,vN,vIn,vTr,vSun;out vec4 vCol;out float vDep;
+void main(){vec3 rel=aPos.xyz+uOff;vRel=rel;vN=aNrm.xyz;vCol=aCol;vDep=aPos.w;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
+  const TER_FS = `#version 300 es
+precision highp float;
+uniform vec3 uSunDir;uniform vec3 uCam;uniform float uVegR,uDeep,uTime;
+in vec3 vRel,vN,vIn,vTr,vSun;in vec4 vCol;in float vDep;out vec4 o;
+${NOISE}
+vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
+void main(){vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
+  float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.);vec3 amb=vec3(.16,.22,.32)*day*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
+  vec3 alb=pow(vCol.rgb,vec3(2.2));float fine=exp(-dist/900.);
+  alb*=mix(1.,.72+.56*(.6*vnoise(wp*.55)+.4*vnoise(wp*.06)),.25+.75*fine)*mix(1.,.86+.28*vnoise(wp*.004),1.-fine*.5);
+  if(vDep<=0.){float nf=exp(-dist/70.),d1=vnoise(wp*2.7),d2=vnoise(wp*11.),d3=vnoise(wp*.23); // the ground close to: grain, and patches a few metres across
+    alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);alb=mix(alb,alb*vec3(1.16,1.05,.78),clamp((d3-.45)*1.6,0.,1.)*fine*.7);n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf);}
+  vec3 c;
+  if(vDep>0.){ // the sea: its bed through shallow water, deep blue beyond, the sun's glint and the sky on it
+    vec3 nw=up;if(dist<1500.){vec3 r=vec3(vnoise(wp*.7+uTime*.6),vnoise(wp*.7+17.-uTime*.5),vnoise(wp*.7+31.+uTime*.4))-.5;nw=normalize(up+(r-up*dot(r,up))*.16*exp(-dist/500.));}
+    float k=1.-exp(-vDep/uDeep);vec3 wc=mix(alb*vec3(.3,.62,.6),vec3(.012,.05,.11),k);float ndl=max(dot(nw,uSunDir),0.);
+    c=wc*(vSun*ndl*2.6+amb);float fr=.02+.98*pow(1.-max(dot(nw,v),0.),5.);c=mix(c,vec3(.2,.34,.56)*day+vec3(.002,.003,.006),fr*.7);
+    c+=vSun*pow(max(dot(nw,normalize(uSunDir+v)),0.),1400.)*2.;c=mix(c,vec3(.8)*(vSun*ndl+amb),(1.-smoothstep(0.,.22,vDep))*.5*fine);
+  }else{
+    float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
+    alb*=mix(1.,.72,(1.-smoothstep(0.,.5,-vDep))*fine);
+    c=alb*(vSun*max(dot(n,uSunDir),0.)*2.6+amb);
+  }
+  o=vec4(tone(c*vTr+vIn),1.);}`;
+  const TREE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aK;
+layout(location=3) in vec3 iPos;layout(location=4) in vec3 iSc;layout(location=5) in vec3 iCol;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff;uniform float uVegR;out vec3 vN,vC;out float vK;
+void main(){float c=cos(iSc.z),s=sin(iSc.z);vec3 p=vec3((aP.x*c-aP.z*s)*iSc.x,aP.y*iSc.y,(aP.x*s+aP.z*c)*iSc.x),n=vec3(aN.x*c-aN.z*s,aN.y,aN.x*s+aN.z*c);
+  vec3 base=iPos+uOff;float k=1.-smoothstep(.8*uVegR,uVegR,length(base));vec3 rel=base+uB*p*k;vN=uB*n;vK=aK;vC=iCol;gl_Position=uVP*vec4(rel,1.);}`;
+  const TREE_FS = `#version 300 es
+precision highp float;
+uniform vec3 uSunDir,uSunCol,uUpDir;in vec3 vN,vC;in float vK;out vec4 o;
+void main(){vec3 n=normalize(vN);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));
+  vec3 c=alb*(uSunCol*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012));
+  o=vec4(pow(1.-exp(-c*1.15),vec3(1./2.2)),1.);}`;
+  const LINE_VS = `#version 300 es
+precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
+  const LINE_FS = `#version 300 es
+precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
+
+  function program(vs, fs) {
+    const mk = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
+    const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+  }
+  /* The three plant shapes, a metre tall: [x, y, z, nx, ny, nz, leaf]. */
+  function plantMeshes() {
+    const ring = (out, y0, r0, y1, r1, n, leaf) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1) / n * 2 * PI, sl = (r0 - r1) / Math.max(1e-3, y1 - y0);
+      const P = (ang, y, r) => [Math.cos(ang) * r, y, Math.sin(ang) * r], Nn = (ang) => { const l = Math.hypot(1, sl); return [Math.cos(ang) / l, sl / l, Math.sin(ang) / l]; };
+      const q = [[a, y0, r0], [b, y0, r0], [b, y1, r1], [a, y0, r0], [b, y1, r1], [a, y1, r1]]; for (const [ang, y, r] of q) out.push(...P(ang, y, r), ...Nn(ang), leaf); } };
+    const blob = (out, cy, rx, ry, seg, rows, y0) => { const r = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
+      const pt = (i, j) => { const th = (j / rows) * PI * (y0 ? 0.5 : 1), ph = (i % seg) / seg * 2 * PI, w = 0.84 + 0.32 * r((i % seg) * 7 + j * 13 + seg), n = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; return [n[0] * rx * w, cy + n[1] * ry * w, n[2] * rx * w, ...n, 1]; };
+      for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) out.push(...pt(i, j), ...pt(i + 1, j + 1), ...pt(i + 1, j), ...pt(i, j), ...pt(i, j + 1), ...pt(i + 1, j + 1)); };
+    const con = []; ring(con, 0, 0.035, 0.3, 0.03, 5, 0); ring(con, 0.16, 0.27, 0.56, 0.04, 7, 1); ring(con, 0.4, 0.21, 0.8, 0.03, 7, 1); ring(con, 0.64, 0.14, 1, 0, 7, 1);
+    const bro = []; ring(bro, 0, 0.032, 0.5, 0.022, 5, 0); blob(bro, 0.68, 0.34, 0.33, 7, 4, 0);
+    const shr = []; blob(shr, 0.05, 0.62, 0.95, 6, 3, 1);
+    return [con, bro, shr].map((a) => new Float32Array(a));
+  }
+  function initGL() {
+    cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), line: program(LINE_VS, LINE_FS) };
+    G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
+    G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
+    G.lineVao = gl.createVertexArray(); G.lineBuf = gl.createBuffer(); gl.bindVertexArray(G.lineVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('The graphics context was lost. Close the planet and open it again.', 'error'); });
+  }
+  const say = (m, kind) => { const e = $p('gvStatus'); if (!e) return; e.textContent = m || ''; e.dataset.kind = kind || ''; e.hidden = !m; };
+
+  /* ------------------------------------------------------------------------------------------------------- tiles */
+  function upload(t) {
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, 20);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame };
+  }
+  function makeTile(f, L, ix, iy) { const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (!t) { t = upload(PL.buildTile(world, f, L, ix, iy, TILE_N)); tiles.set(key, t); } return t; }
+  function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; }
+  function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } }
+
+  /* The plants of one small tile: grown from the biome, the same every time. */
+  const TREE_COL = { taiga: [30, 60, 42], temperate: [60, 104, 44], jungle: [34, 96, 40], savanna: [112, 122, 52], grassland: [84, 116, 50], tundra: [104, 106, 66], steppe: [128, 124, 74], desert: [124, 126, 82] };
+  function makeChunk(f, L, ix, iy) {
+    const R = world.R, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, edge = PL.tileEdge(R, L), cN = Math.max(4, Math.round(edge / 3.3)), d = [0, 0, 0], d2 = [0, 0, 0];
+    PL.faceDir(f, u0 + size / 2, v0 + size / 2, d); const up = [d[0], d[1], d[2]], center = [d[0] * R, d[1] * R, d[2] * R], fr = PL.frame(up), out = [[], [], []];
+    let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 2654435761); const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+    for (let j = 0; j < cN; j++) for (let i = 0; i < cN; i++) {
+      const a = rnd(), b = rnd(), pr = rnd(), ty = rnd(), sz = rnd(), ro = rnd(), tint = rnd();
+      PL.faceDir(f, u0 + (i + a) / cN * size, v0 + (j + b) / cN * size, d); const e = world.elev(d[0], d[1], d[2], 1); if (e < 0.5) continue;
+      const id = world.biome(d[0], d[1], d[2], e, 0), B = PL.BIOMES[id]; if (pr > B.trees * 0.92) continue;
+      PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
+      const k = ty < B.mix[0] ? 0 : ty < B.mix[0] + B.mix[1] ? 1 : 2, c = TREE_COL[id] || [70, 100, 50], warm = id === 'jungle' ? 1.35 : id === 'savanna' ? 0.55 : 1;
+      const h = k === 0 ? 8 + 15 * sz : k === 1 ? (6 + 13 * sz) * warm : 0.5 + 1.6 * sz, w = k === 2 ? h * (0.9 + 0.8 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
+      out[k].push(d[0] * r - center[0], d[1] * r - center[1], d[2] * r - center[2], w, h, ro * 6.283, c[0] / 255 * sh * cool, c[1] / 255 * sh * (k === 0 ? 0.9 : 1), c[2] / 255 * sh);
+    }
+    const m = out.map((arr, k) => { if (!arr.length) return null; const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, G.mesh[k].b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); for (let q = 0; q < 3; q++) { gl.enableVertexAttribArray(3 + q); gl.vertexAttribPointer(3 + q, 3, gl.FLOAT, false, 36, q * 12); gl.vertexAttribDivisor(3 + q, 1); }
+      gl.bindVertexArray(null); return { vao, buf, n: arr.length / 9 }; });
+    return { m, center, basis: new Float32Array([fr.e[0], fr.e[1], fr.e[2], up[0], up[1], up[2], fr.n[0], fr.n[1], fr.n[2]]), up, radius: edge * 0.75 + 30, used: frame, count: out[0].length / 9 + out[1].length / 9 + out[2].length / 9 };
+  }
+
+  /* ------------------------------------------------------------------------------------------------------ the eye */
+  function basis() {
+    const u = unit(cam.pos), d = dot(cam.h, u); let h = unit([cam.h[0] - u[0] * d, cam.h[1] - u[1] * d, cam.h[2] - u[2] * d]); if (!(len(h) > 0.5)) h = PL.frame(u).n; cam.h = h;
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), f = mix3(h, u, cp, sp), r = cross(h, u), cu = cross(r, f); return { u, h, f, r, cu };
+  }
+  const elevAt = (dir, res) => Math.max(0, world.elev(dir[0], dir[1], dir[2], res || 1));
+  /** Move over the ground: s metres toward the tangent direction t. */
+  function slide(t, s) { const u = unit(cam.pos), rho = len(cam.pos), a = s / world.R, c = Math.cos(a), sn = Math.sin(a); cam.pos = [(u[0] * c + t[0] * sn) * rho, (u[1] * c + t[1] * sn) * rho, (u[2] * c + t[2] * sn) * rho]; }
+  function yaw(a) { const u = unit(cam.pos), x = cross(u, cam.h), c = Math.cos(a), s = Math.sin(a); cam.h = unit(mix3(cam.h, x, c, s)); }
+  /** Keep the eye where its way of travelling allows: on the ground walking, above it otherwise, and not lost in space. */
+  function settle() {
+    const u = unit(cam.pos); ground = elevAt(u, 0.6); const R = world.R, floor = R + ground + (cam.mode === 'walk' ? EYE : cam.mode === 'fly' ? 2.5 : 25); let rho = len(cam.pos);
+    if (cam.mode === 'walk' && !anim) rho = floor; else rho = clamp(rho, floor, R * 7); cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; agl = rho - R - ground;
+  }
+  /** The ground a ray from the eye through the screen point (pixels) meets, as a direction; null where it meets the sky. */
+  function pickAt(sx, sy) {
+    const B = basis(), w = cv.clientWidth, h = cv.clientHeight, ty = Math.tan(FOV / 2), tx = ty * w / h, nx = (sx / w * 2 - 1) * tx, ny = (1 - sy / h * 2) * ty;
+    const rd = unit([B.f[0] + B.r[0] * nx + B.cu[0] * ny, B.f[1] + B.r[1] * nx + B.cu[1] * ny, B.f[2] + B.r[2] * nx + B.cu[2] * ny]); let e = 0, hit = null;
+    for (let i = 0; i < 5; i++) { const r = world.R + e, b = dot(cam.pos, rd), c = dot(cam.pos, cam.pos) - r * r, dd = b * b - c; if (dd < 0) return hit; const t = -b - Math.sqrt(dd); if (t < 0) return hit; hit = unit([cam.pos[0] + rd[0] * t, cam.pos[1] + rd[1] * t, cam.pos[2] + rd[2] * t]); e = elevAt(hit, 2); }
+    return hit;
+  }
+  /** Travel to stand `alt` metres above the sea over `dir`, looking at `pitch`, in `mode`; over `dur` seconds. */
+  function flyTo(dir, alt, pitch, mode, dur) {
+    const from = { u: unit(cam.pos), alt: len(cam.pos) - world.R, pitch: cam.pitch }; cam.mode = mode; syncModes();
+    anim = { t: 0, dur: dur || 2.4, from, to: { u: unit(dir), alt, pitch } };
+  }
+  function stepAnim(dt) {
+    const a = anim; a.t += dt / a.dur; const k = Math.min(1, a.t), s = k * k * (3 - 2 * k), om = Math.acos(clamp(dot(a.from.u, a.to.u), -1, 1));
+    let u = om < 1e-6 ? a.to.u : unit(mix3(a.from.u, a.to.u, Math.sin((1 - s) * om) / Math.sin(om), Math.sin(s * om) / Math.sin(om)));
+    // Height is eased as a ratio (a descent from orbit slows as the ground comes up), with a rise in the middle of a long hop.
+    const g0 = a.from.alt + 20, g1 = a.to.alt + 20, hop = om * world.R * 0.35 * Math.sin(PI * s), alt = Math.exp(Math.log(g0) * (1 - s) + Math.log(g1) * s) - 20 + hop, rho = world.R + Math.max(alt, elevAt(u, 2) + EYE);
+    cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.pitch = a.from.pitch + (a.to.pitch - a.from.pitch) * s; if (k >= 1) anim = null;
+  }
+  function setMode(mode) {
+    if (!world || mode === cam.mode && !anim) return; const R = world.R, u = unit(cam.pos);
+    if (mode === 'walk') { const at = marker || (cam.mode === 'orbit' ? pickAt(cv.clientWidth / 2, cv.clientHeight / 2) : null) || u; if (agl > 60 || at !== u) flyTo(at, elevAt(at, 0.6) + EYE, 0, 'walk', agl > 2000 ? 3.2 : 2); else { cam.mode = 'walk'; cam.pitch = clamp(cam.pitch, -1.3, 1.3); } }
+    else if (mode === 'fly') { if (cam.mode === 'walk') flyTo(u, ground + 40, -0.12, 'fly', 1.2); else { cam.mode = 'fly'; anim = null; } }
+    else { const alt = Math.max(len(cam.pos) - R, R * 0.6); flyTo(u, alt, -PI / 2, 'orbit', 2); }
+    syncModes();
+  }
+  function syncModes() { for (const b of el.querySelectorAll('[data-gvmode]')) { const on = b.dataset.gvmode === cam.mode; b.classList.toggle('active', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    el.dataset.mode = cam.mode; $p('gvHint').textContent = cam.mode === 'orbit' ? 'Click the globe to mark a spot; otherwise the square is where the view is centred.' : 'The square is where you are, unless a spot is marked (ORBIT, click).'; }
+
+  /* ------------------------------------------------------------------------------------------------------ controls */
+  function move(dt) {
+    const B = basis(), run = keys.has('shift') ? 4 : 1, k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), fw = k('w', 's') + k('arrowup', 'arrowdown') + (keys.has('fwd') ? 1 : 0), sd = k('d', 'a'), tr = k('arrowright', 'arrowleft'), vt = k('e', 'q') + k(' ', 'c');
+    if (cam.mode === 'orbit') { const sp = Math.max(agl, 30) * 0.9 * dt * run; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.2); if (vt) { const u = unit(cam.pos), rho = len(cam.pos) + vt * Math.max(agl, 20) * dt * 0.9; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; } }
+    else if (cam.mode === 'walk') { const sp = 6 * run * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); }
+    else { const sp = clamp(agl * 0.9, 12, world.R * 0.6) * run * dt; if (fw || sd || vt) cam.pos = [cam.pos[0] + (B.f[0] * fw + B.r[0] * sd + B.u[0] * vt) * sp, cam.pos[1] + (B.f[1] * fw + B.r[1] * sd + B.u[1] * vt) * sp, cam.pos[2] + (B.f[2] * fw + B.r[2] * sd + B.u[2] * vt) * sp]; if (tr) yaw(-tr * dt * 1.6); }
+  }
+  function bind() {
+    const pts = new Map(); let moved = 0, pinch = 0, midY = 0;
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); moved = pts.size > 1 ? 99 : 0; cv.focus({ preventScroll: true });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); midY = (a.y + b.y) / 2; } });
+    cv.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p || !world || anim) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), my = (a.y + b.y) / 2; zoom(Math.log(pinch / Math.max(d, 1)) * 1.6); pinch = d; if (cam.mode === 'orbit') cam.pitch = clamp(cam.pitch + (my - midY) * 0.004, -PI / 2, 0.35); midY = my; return; }
+      const turnIt = cam.mode !== 'orbit' || p.b === 2 || p.sh;
+      if (turnIt) { yaw(dx * 0.0042); cam.pitch = clamp(cam.pitch + dy * 0.0042, cam.mode === 'orbit' ? -PI / 2 : -1.45, cam.mode === 'orbit' ? 0.35 : 1.45); }
+      else { const B = basis(), D = agl / Math.max(0.25, Math.sin(-cam.pitch)), mpp = Math.min(2 * D * Math.tan(FOV / 2) / cv.clientHeight, world.R * 0.004); slide(B.r, -dx * mpp); slide(basis().h, dy * mpp); }
+    });
+    const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (p && moved < 5 && world && !anim && cam.mode === 'orbit' && p.b === 0) { const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit) { marker = hit; spotAt = 0; } } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+    cv.addEventListener('dblclick', (e) => { if (!world || anim) return; const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit && cam.mode === 'orbit') flyTo(hit, Math.max((len(cam.pos) - world.R) * 0.35, elevAt(hit) + 60), cam.pitch, 'orbit', 1.6); });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); if (world && !anim) zoom(clamp(e.deltaY, -300, 300) * 0.0016); }, { passive: false });
+    const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+    window.addEventListener('keydown', (e) => { if (!active || typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); e.stopPropagation(); if (k === 'escape') { if (marker) { marker = null; spotAt = 0; } return; }
+      if (k === '1') setMode('orbit'); else if (k === '2') setMode('fly'); else if (k === '3') setMode('walk'); keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
+    window.addEventListener('keyup', (e) => { if (!active) return; keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); e.stopPropagation(); }, true);
+    window.addEventListener('blur', () => keys.clear());
+    const fwd = $p('gvFwd'); fwd.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('fwd'); fwd.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fwd.addEventListener(ev, () => keys.delete('fwd'));
+    for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode));
+    $p('gvSun').addEventListener('input', (e) => { sunLon = Number(e.target.value); if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
+    $p('gvSpin').addEventListener('change', (e) => { spin = e.target.checked; });
+    $p('gvSize').addEventListener('change', (e) => { landSize = Number(e.target.value); spotAt = 0; footKey = ''; });
+    $p('gvLand').addEventListener('click', () => { const s = target(); if (s) land(world.p, PL.latLon(s)[0], PL.latLon(s)[1], landSize, wname, null); });
+    $p('gvStart').addEventListener('click', async () => { if (busy) return; hide(); if (ML().open) await ML().open(); UI().show('planet'); });
+    window.addEventListener('resize', () => { if (active) resize(); });
+  }
+  /** Nearer or farther: in orbit the height changes; flying and walking it is a step forward or back. */
+  function zoom(d) {
+    const B = basis(), R = world.R;
+    if (cam.mode === 'orbit') { const rho = clamp(R + ground + agl * Math.exp(d), R + ground + 25, R * 7); cam.pos = [B.u[0] * rho, B.u[1] * rho, B.u[2] * rho]; }
+    else if (cam.mode === 'fly') { const s = -d * Math.max(agl, 8) * 1.2; cam.pos = [cam.pos[0] + B.f[0] * s, cam.pos[1] + B.f[1] * s, cam.pos[2] + B.f[2] * s]; }
+    else slide(B.h, -d * 14);
+  }
+  function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+
+  /* --------------------------------------------------------------------------------------------------- the square */
+  /** Where a square would be landed now: the marked spot, else the middle of the view (orbit) or where you are. */
+  function target() { return marker || (cam.mode === 'orbit' && !anim ? pickAt(cv.clientWidth / 2, cv.clientHeight / 2) : null) || unit(cam.pos); }
+  const sizesFor = (R) => [250, 500, 1000, 2000, 4000].filter((s) => s <= R * 0.8);
+  function describeSpot() {
+    const s = target(); if (!s) return; spot = s; const ll = PL.latLon(s), e = world.elev(s[0], s[1], s[2], 2), id = world.biome(s[0], s[1], s[2], e, 0);
+    $p('gvSpot').textContent = `${marker ? 'Marked · ' : ''}${where(ll[0], ll[1])} · ${PL.BIOMES[id].name}${e > 0 ? ' · ' + Math.round(e) + ' m' : ''}`; $p('gvLand').disabled = busy;
+    // The square's outline on the ground, and a post at its middle.
+    const key = ll[0].toFixed(5) + ',' + ll[1].toFixed(5) + ',' + landSize; if (key === footKey) return; footKey = key;
+    const P = PL.patch(world, ll[0], ll[1], landSize), pts = [], c = [s[0] * world.R, s[1] * world.R, s[2] * world.R], h = landSize / 2, seg = 28, lift = 0.5 + landSize * 0.004;
+    const put = (x, z, up) => { const d = P.dirAt(x, z), r = world.R + elevAt(d, 3) + lift + (up || 0); pts.push(d[0] * r - c[0], d[1] * r - c[1], d[2] * r - c[2]); };
+    for (let q = 0; q < 4; q++) for (let i = 0; i < seg; i++) { const t = -h + (i / seg) * landSize; if (q === 0) put(t, -h); else if (q === 1) put(h, t); else if (q === 2) put(-t, h); else put(-h, -t); }
+    put(0, 0); put(0, 0, landSize * 0.35);
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW); foot = { center: c, n: seg * 4 };
+  }
+  /** Cut the square at (lat, lon) out of the planet of settings p and open it as a project. `aoi`: the listed area it is. */
+  async function land(p, lat, lon, size, pname, aoi) {
+    if (busy) return; busy = true; box.classList.add('busy'); const note = active ? say : status, btn = $p('gvLand'); if (btn) btn.disabled = true;
+    try {
+      p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p), source = PL.sourceId(p, lat, lon), P = PL.patch(w, lat, lon, size);
+      const nm = (aoi && aoi.name) || `${pname || PL.nameFor(p)} · ${where(lat, lon)}`, A = ML().areas, same = (x) => x.kind === 'planet' && PL.sourceId(x.planet, x.lat, x.lon) + '|' + x.size === source + '|' + size;
+      const known = aoi || A.read().find(same), stored = !!lsGet('ozone.paint.' + `${source}|${lat.toFixed(5)},${lon.toFixed(5)}|${size}x${size}`);
+      const made = await UI().build(P, size, { source, origin: [lat, lon], say: (m, k) => note(m, k), name: 'Planet · ' + P.form.name,
+        details: `${km(size)} × ${km(size)} cut from a planet of radius ${km(p.radius)} at ${where(lat, lon)} · seed ${p.seed} · generated, NOT surveyed · elevations {min}–{max} m above its sea` + (P.level != null ? ' · sea at 0 m' : ''),
+        badge: 'PLANET', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' }, !(known && known.painted && stored));
+      const list = A.read(), now = Date.now(), veg = size > 1200 ? 'communities' : 'forest'; let a = known && list.find((x) => x.id === known.id);
+      if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'planet', mode: veg === 'communities' ? 'ecological' : 'procedural', veg }; list.unshift(a); }
+      Object.assign(a, { name: nm, lat, lon, size, planet: { ...p }, pname: pname || PL.nameFor(p), opened: now, painted: true }); A.active(a.id); A.write(list); A.render();
+      if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode(a.mode || 'procedural', a.veg || 'forest'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
+      note(''); hide(); box.hidden = true; syncButton();
+      T.showToast(`${a.name} · ${km(size)} square of a generated planet` + (made.biomes ? ` · ${Object.keys(made.biomes.share).length} biomes` : ''));
+    } catch (e) { console.error(e); note('The square could not be made: ' + (e.message || e), 'error'); }
+    finally { busy = false; box.classList.remove('busy'); if (btn) btn.disabled = false; }
+  }
+
+  /* ----------------------------------------------------------------------------------------------------- drawing */
+  function sunDir() { return PL.dirOf(14, sunLon); }
+  /** The colour of sunlight at a point (the shader's sunTrans, for the plants, which do not march the air themselves). */
+  function sunColAt(p, sd, A) {
+    const mu = dot(p, sd), ca = len([p[0] - sd[0] * mu, p[1] - sd[1] * mu, p[2] - sd[2] * mu]), sh = mu < 0 ? clamp((ca - A.R * 0.992) / (A.R * 0.012), 0, 1) : 1; if (sh <= 0) return [0, 0, 0];
+    const b = dot(p, sd), c = dot(p, p) - A.Ra * A.Ra, dd = b * b - c, t1 = dd > 0 ? -b + Math.sqrt(dd) : 0, dt = Math.max(t1, 0) / 6; let oR = 0, oM = 0;
+    for (let i = 0; i < 6; i++) { const t = (i + 0.5) * dt, h = Math.max(len([p[0] + sd[0] * t, p[1] + sd[1] * t, p[2] + sd[2] * t]) - A.R, 0); oR += Math.exp(-h / A.Hr) * dt; oM += Math.exp(-h / A.Hm) * dt; }
+    return [0, 1, 2].map((i) => sh * Math.exp(-(A.Br[i] * oR + A.Bm * 1.1 * oM)));
+  }
+  function air() { const R = world.R, Hr = 2.4 * Math.sqrt(R), Hm = Hr * 0.16, k = 6200 / Hr; return { R, Hr, Hm, Ra: R + Hr * 7, Br: [5.8e-6 * k, 13.5e-6 * k, 33.1e-6 * k], Bm: 21e-6 * (1200 / Hm) * 0.22 }; }
+  function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
+
+  function chooseTiles(B, cull) {
+    const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(); queue = [];
+    for (const w of want) {
+      const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); continue; }
+      queue.push(w); let L = w[1], ix = w[2], iy = w[3];
+      while (L > 0) { L--; ix >>= 1; iy >>= 1; const k2 = w[0] + '/' + L + '/' + ix + '/' + iy, a = tiles.get(k2); if (a) { covers.set(k2, a); break; } }
+    }
+    const out = [...covers.values()];
+    for (const [, t, w] of ready) { let hid = false; if (covers.size) { let L = w[1], ix = w[2], iy = w[3]; while (L > 0 && !hid) { L--; ix >>= 1; iy >>= 1; hid = covers.has(w[0] + '/' + L + '/' + ix + '/' + iy); } } if (!hid) out.push(t); }
+    // What is still to be made: what is in view first, then the nearest.
+    for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); w[5] = cull([d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]], PL.tileEdge(world.R, w[1])) ? 1 : 0; }
+    queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); return out;
+  }
+  function chooseChunks() {
+    if (agl > 500 || anim && agl > 200) { vqueue = []; return []; }
+    const R = world.R, L = clamp(Math.round(Math.log2(PI * R / 2 / 48)), 0, 20), edge = PL.tileEdge(R, L), u = unit(cam.pos), fr = PL.frame(u), n = Math.ceil(VEG_R / (edge * 0.8)), seen = new Set(), out = []; vqueue = [];
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > VEG_R + edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
+      const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]), m = 1 << L;
+      const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = fc[0] + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
+      const c = chunks.get(key); if (c) { c.used = frame; out.push(c); } else vqueue.push([fc[0], L, ix, iy, dd, key]);
+    }
+    vqueue.sort((a, b) => a[4] - b[4]); return out;
+  }
+  function render(now) {
+    raf = requestAnimationFrame(render); if (!active || !world) return; const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
+    if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
+    if (anim) stepAnim(dt); else move(dt); settle(); resize();
+    const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, A = air(), sd = sunDir();
+    const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + world.peak * 1.5, 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
+    // The view: the eye at the origin (positions are handed over relative to it), then the lens.
+    const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, 0, 0, 0, 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + r] * V[c * 4 + k]; VP[c * 4 + r] = s; }
+    const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c, r) => { const z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
+    const draw = chooseTiles(B, cull), veg = chooseChunks();
+    // Make what is missing: a few milliseconds of it a frame.
+    { const t0 = performance.now(); let made = 0; while (queue.length && (made < 1 || performance.now() - t0 < 7)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
+      while (vqueue.length && performance.now() - t0 < 10) { const q = vqueue.shift(), c = makeChunk(q[0], q[1], q[2], q[3]); chunks.set(q[5], c); veg.push(c); } }
+    gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    let u = G.sky.u; gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
+    const vegOn = veg.length ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000);
+    let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) continue; gl.uniform3fv(u.uOff, c); gl.bindVertexArray(t.vao); gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); nt++; }
+    let np = 0; if (veg.length) {
+      u = G.tree.u; gl.useProgram(G.tree.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunColAt(cam.pos, sd, A)); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uVegR, VEG_R);
+      for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (!c.count || cull(o, c.radius)) continue; gl.uniform3fv(u.uOff, o); gl.uniformMatrix3fv(u.uB, false, c.basis);
+        for (let k = 0; k < 3; k++) { const m = c.m[k]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[k].n, m.n); np += m.n; } }
+    }
+    if (now - spotAt > 220) { spotAt = now; describeSpot(); readout(sd); }
+    if (foot && spot) { u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3f(u.uOff, foot.center[0] - cam.pos[0], foot.center[1] - cam.pos[1], foot.center[2] - cam.pos[2]); gl.bindVertexArray(G.lineVao);
+      gl.uniform4f(u.uCol, 0.79, 0.93, 0.62, 1); gl.drawArrays(gl.LINE_LOOP, 0, foot.n); if (marker) gl.drawArrays(gl.LINES, foot.n, 2); }
+    gl.bindVertexArray(null);
+    // Forget what has not been looked at for a while.
+    if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
+    stats = { tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, chunks: chunks.size, agl, mode: cam.mode };
+  }
+  function readout(sd) {
+    const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
+    $p('gvRead').textContent = `${where(ll[0], ll[1])} · ${agl < 3 ? 'on the ground' : km(agl) + ' up'} · over ${PL.BIOMES[id].name.toLowerCase()}${ground > 0 ? ' at ' + Math.round(ground) + ' m' : ''} · local time ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')}` + (stats.waiting ? ' · drawing…' : '');
+  }
+
+  /* ------------------------------------------------------------------------------------------------ open and close */
+  function ensure() {
+    if (el) return; el = document.createElement('div'); el.id = 'planetView'; el.className = 'planet-view'; el.hidden = true; el.innerHTML = HTML; document.body.appendChild(el); initGL(); bind();
+  }
+  /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
+  function open(p, nm, at) {
+    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p); }
+    wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
+    const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
+    if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
+    if (at) { const u = PL.dirOf(at.lat, at.lon), rho = R + elevAt(u) + Math.max(at.size * 2.2, 300); cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.h = PL.frame(u).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = u; sunLon = ((at.lon - 30) % 360 + 360) % 360; }
+    else if (!same) {
+      // Arrive over land, on the day side, with the sun off to one side so the relief shows.
+      let best = PL.dirOf(20, 30), bs = -1; for (let i = 0; i < 60; i++) { const y = 0.7 - 1.4 * (i + 0.5) / 60, r = Math.sqrt(1 - y * y), a = i * 2.399963, u = [r * Math.cos(a), y, r * Math.sin(a)], e = world.elev(u[0], u[1], u[2], R / 30), s = e > 0 ? 1 + Math.min(e / world.peak, 0.5) - Math.abs(y) : 0; if (s > bs) { bs = s; best = u; } }
+      const rho = R * 3.1; cam.pos = [best[0] * rho, best[1] * rho, best[2] * rho]; cam.h = PL.frame(best).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = null; sunLon = ((PL.latLon(best)[1] - 38) % 360 + 360) % 360;
+    }
+    anim = null; keys.clear(); spotAt = 0; footKey = ''; $p('gvSun').value = String(Math.round(sunLon)); if (typeof setRangeBackground === 'function') setRangeBackground($p('gvSun')); say('');
+    el.hidden = false; active = true; document.body.classList.add('planet-open'); syncModes(); resize(); settle();
+    // The first picture whole: the tiles it needs are made before it is shown (a fraction of a second).
+    { const t0 = performance.now(); for (let f = 0; f < 6; f++) makeTile(f, 0, 0, 0); const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }); for (const w of want) { if (performance.now() - t0 > 700) break; makeTile(w[0], w[1], w[2], w[3]); } }
+    last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); cv.focus({ preventScroll: true });
+  }
+  function hide() { if (!el) return; active = false; el.hidden = true; document.body.classList.remove('planet-open'); cancelAnimationFrame(raf); keys.clear(); }
+
+  /* The engine's own button back to the planet, shown while the terrain is a square cut from one. */
+  function syncButton() { const b = $p('planetButton'); if (!b) return; let on = false; try { on = typeof S !== 'undefined' && !!(S.proc && S.proc.planet); } catch (e) { /* engine not up */ } b.hidden = !on; }
+  if ($p('planetButton')) { $p('planetButton').addEventListener('click', () => { let pl = null; try { pl = S.proc && S.proc.planet; } catch (e) { /* none */ } if (!pl) return; pick = PL.normalize(pl.p); const a = ML().areas.read().find((x) => x.kind === 'planet' && x.id === ML().areas.active()); name = (a && a.pname) || ''; try { open(pick, planetName(), { lat: pl.lat, lon: pl.lon, size: Math.round(S.width) }); } catch (e) { console.error(e); TE().showToast('The planet could not be drawn: ' + (e.message || e)); } }); setInterval(syncButton, 1500); }
+
+  /** An area of the list picked: its planet in the pane; opened (landed again) if asked. */
+  async function select(a, openIt) {
+    if (box.hidden && ML().open) await ML().open(); UI().show('planet'); pick = PL.normalize(a.planet); name = a.pname || ''; sync();
+    status(openIt ? '' : `“${a.name}” — a square of this planet. Open it, or explore the planet to land somewhere else.`); if (openIt) return land(a.planet, a.lat, a.lon, a.size, a.pname, a);
+  }
+  /** A project whose area is no longer listed: its terrain's source id still says where on which planet it was cut. */
+  function openSource(source, size, nm) {
+    const q = PL.parseSource(source); if (!q) return false;
+    (async () => { if (ML().open) await ML().open(); UI().show('planet'); pick = q.p; name = ''; sync(); ML().areas.active(null); const a = ML().areas.read().find((x) => x.kind === 'planet' && PL.sourceId(x.planet, x.lat, x.lon) === source && x.size === Math.round(size)); await land(q.p, q.lat, q.lon, Math.round(size), a ? a.pname : '', a || (nm ? { name: nm } : null)); })(); return true;
+  }
+  if (lsGet('ozone.startSource') === 'planet') UI().show('planet');
+  window.OzonePlanetUI = { select, openSource, explore, land, state: () => ({ ...pick }) };
+  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
+    /** Finish what is being made, at once (for tests and pictures). */
+    finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3])); },
+    set sun(v) { sunLon = v; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
+})();

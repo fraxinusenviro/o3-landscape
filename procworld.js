@@ -265,14 +265,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const STREAM_OVER = 1200, vegFor = (size) => (plant === 'auto' ? (size > STREAM_OVER ? 'communities' : 'forest') : plant);
   let plant = ['forest', 'communities'].includes(lsGet('ozone.procPlants')) ? lsGet('ozone.procPlants') : 'auto';
   let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PW.normalize(o || { seed: newSeed(), size: 1000 }); })(), name = '', busy = false, drawTimer = 0;
-  const status = (m, kind) => { const e = $p('pwStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
+  const status = (m, kind) => { const e = $p('pwStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; }, say = status;
   const km = (s) => (s >= 1000 ? s / 1000 + ' km' : s + ' m');
 
   /* Which source the start screen shows: the map, or this pane. */
   function show(src) {
-    src = src === 'proc' ? 'proc' : 'real'; box.dataset.src = src; $p('pwPane').hidden = src !== 'proc'; lsSet(SRC, src);
+    src = src === 'proc' || (src === 'planet' && $p('plPane')) ? src : 'real'; box.dataset.src = src; $p('pwPane').hidden = src !== 'proc'; if ($p('plPane')) $p('plPane').hidden = src !== 'planet'; lsSet(SRC, src);
     for (const b of box.querySelectorAll('[data-src]')) { const on = b.dataset.src === src; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     if (src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; sync(); } else window.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new CustomEvent('ozone:startsource', { detail: src }));
   }
   function sync() {
     for (const b of $p('pwForms').children) { const on = b.dataset.form === pick.landform; b.classList.toggle('active', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
@@ -310,7 +311,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Make the world and hand it to the engine as a terrain. `fresh`: lay out its biomes (the first time; afterwards the
    *  paint kept for the terrain is used, with whatever was repainted). */
   async function generate(p, nm, fresh) {
-    p = PW.normalize(p); const T = TE(), N = T.N, size = p.size, world = PW.make(p), F = world.form, L = world.level;
+    p = PW.normalize(p); const world = PW.make(p), F = world.form, L = world.level, size = p.size;
+    return build(world, size, { source: PW.sourceId(p), name: 'Procedural world · ' + F.name,
+      details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
+      badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' }, fresh);
+  }
+  /** Hand a world — anything with procworld's shape: { p, form, level, salt, height, surface, floor, stream } — to the
+   *  engine as a terrain `size` metres a side. `info` is what applyDEM is told of it (source, name, details, badge, …; `say`
+   *  takes the progress messages instead of this pane). planetview.js lands its squares through here. */
+  async function build(world, size, info, fresh) {
+    const T = TE(), N = T.N, L = world.level, status = info.say || say; info = { ...info }; delete info.say;
     status('Shaping the ground…', 'busy'); await tick();
     const heights = PW.grid(world.height, N, size);
     // The drawn surface, in slices so the page stays alive.
@@ -325,9 +335,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (line && window.HRDEMHydro) { mapped = { lines: [line], polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines([line.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])], NH); }
     let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = PW.biomes(world, PAINT.n); PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
     status('Growing the forest…', 'busy'); await tick();
-    T.applyDEM(heights, size, size, { source: PW.sourceId(p), origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped,
-      name: 'Procedural world · ' + F.name, details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
-      badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' });
+    T.applyDEM(heights, size, size, { origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped, ...info });
     // A large world is looked at from far off: the view distance (750 m as the app starts) is let out to take it in.
     { const fs = $p('fogSlider'); if (fs && size > 1250 && Number(fs.value) < size * 0.6) { fs.value = String(Math.round(size * 0.6)); fs.dispatchEvent(new Event('input', { bubbles: true })); } }
     // Stand on dry, gentle ground, looking at the middle.
@@ -384,6 +392,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed() }); status('A new world: choose its landform and extent, then generate it.'); $p('pwName').focus(); });
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
-  show(lsGet(SRC) === 'proc' ? 'proc' : 'real');
-  window.OzoneProcUI = { show, select, openSource, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
+  show(lsGet(SRC));
+  window.OzoneProcUI = { show, select, openSource, build, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
 })();

@@ -1748,7 +1748,8 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
     const palm=add(wr,mul(dirF,.05)),tip=add(wr,mul(dirF,.11)),inward=mul(Rs,-sd);
     ell(add(wr,mul(dirF,.005)),palm,.036,.017,skin,.6,Rs);ell(palm,add(tip,mul(inward,.012)),.034,.016,skin,.5,Rs);ell(add(wr,add(mul(dirF,.02),mul(inward,.022))),add(wr,add(mul(dirF,.065),add(mul(inward,.03),mul(Fs,.012)))),.011,.011,skin,.6,Rs);}
   gl.enable(gl.CULL_FACE);}
-function loop(t){if(window.PERF&&PERF.skip(t)){requestAnimationFrame(loop);return;} // perf.js: a frame cap, or power saving while nothing moves
+function loop(t){if(window.OzonePlanetView&&OzonePlanetView.active){requestAnimationFrame(loop);return;} // planetview.js has the screen: the engine rests
+  if(window.PERF&&PERF.skip(t)){requestAnimationFrame(loop);return;} // perf.js: a frame cap, or power saving while nothing moves
   if(!S.lastTime)S.lastTime=t;let dt=clamp((t-S.lastTime)/1000,0,.12);S.lastTime=t;S.frame++;
   S.dt=dt;const c0=performance.now();update(dt);draw(t*.001);if(window.PERF)PERF.frame(t,performance.now()-c0);
   if(S.frame%15===0){let fps=dt>0?1/dt:60;S.fps=lerp(S.fps,fps,.22);updateInstruments();}

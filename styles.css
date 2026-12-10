@@ -437,11 +437,12 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 @media (max-width:760px){.pv-body{position:relative}.pv-toc{position:absolute;right:0;top:0;bottom:0;z-index:3;width:236px;box-shadow:-8px 0 18px #0008}}
 
 /* The start screen's two sources (real terrain, a generated world) and the generated world's pane (procworld.js). */
-.mp-src{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mp-src{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .mp-src-tab{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:1px 10px;text-align:left;border:1px solid #47665c88;border-radius:6px;background:#1b302b;color:#cfdbd3;padding:8px 12px;cursor:pointer}
 .mp-src-tab svg{grid-row:1/3;align-self:center;color:#9ecf7c}.mp-src-tab b{font-size:13px;letter-spacing:.5px;color:#e9f2ed}.mp-src-tab small{font-size:10.5px;line-height:1.35;color:#9fb0a5}
 .mp-src-tab:hover{border-color:#9ecf7c}.mp-src-tab.active{border-color:#c9ee9d;background:#2c4a3b;box-shadow:0 0 0 1px #c9ee9d inset}.mp-src-tab.active svg{color:#c9ee9d}
 .map-picker[data-src=proc] .mp-tools,.map-picker[data-src=proc] .mp-map,.map-picker[data-src=proc] .mp-foot,.map-picker[data-src=proc] .mp-main>.mp-note{display:none}
+.map-picker[data-src=planet] .mp-tools,.map-picker[data-src=planet] .mp-map,.map-picker[data-src=planet] .mp-foot,.map-picker[data-src=planet] .mp-main>.mp-note{display:none}
 .pw-pane{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(220px,42%) 1fr;gap:16px;overflow:auto}.pw-pane[hidden]{display:none}
 .pw-view{display:flex;flex-direction:column;gap:8px;min-width:0}
 #pwCanvas{width:100%;max-width:520px;aspect-ratio:1;border-radius:4px;border:1px solid var(--line);background:#0d1a1b;image-rendering:auto}
@@ -455,3 +456,24 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 .pw-form #pwSeed{width:96px}.pw-form #pwName{width:200px}.pw-sliders label{flex:1 1 220px}.pw-sliders .range{flex:1;min-width:90px;margin:0}.pw-sliders output{min-width:44px;color:var(--ink);font-variant-numeric:tabular-nums}
 .pw-actions{justify-content:flex-end;margin-top:auto}.map-picker.busy .pw-form{pointer-events:none;opacity:.75}
 @media(max-width:860px){.pw-pane{grid-template-columns:1fr;overflow:visible}#pwCanvas{max-width:340px}.mp-src-tab small{display:none}}
+
+/* The small planet (planetview.js): its pane on the start screen, and the view itself over the engine. */
+#plCanvas{width:100%;max-width:448px;aspect-ratio:1;border-radius:6px;border:1px solid #47665c66;background:#05080c;cursor:grab;touch-action:none}
+.pl-pane #plSeed{width:96px}.pl-pane #plName{width:200px}.pl-pane #plRadiusCustom{width:80px}.pl-pane .pw-sliders output{min-width:70px}
+.planet-button{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #8fb9e6;border-radius:4px;background:#12283c;color:#cfe4fa;font-size:10px;font-weight:800;letter-spacing:1.4px;white-space:nowrap}
+.planet-button[hidden]{display:none}.planet-button:hover{background:#1b3a56}
+.planet-view{position:fixed;inset:0;z-index:60;background:#000;color:var(--ink)}.planet-view[hidden]{display:none}
+#planetCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}.planet-view[data-mode=fly] #planetCanvas,.planet-view[data-mode=walk] #planetCanvas{cursor:crosshair}
+.gv-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:12px 16px;background:linear-gradient(#000a,#0000);pointer-events:none}.gv-top>*{pointer-events:auto}
+.gv-title{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:0;pointer-events:none}.gv-title b{font-size:17px;letter-spacing:2.5px}.gv-title small{font-size:9.5px;letter-spacing:1.4px;color:#b8c8d6}
+.gv-modes{display:flex;border:1px solid #9fb8cf66;border-radius:5px;overflow:hidden;background:#0b141dcc}
+.gv-modes button{border:0;background:none;color:#c9d6e2;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:9px 15px}.gv-modes button+button{border-left:1px solid #9fb8cf44}.gv-modes button:hover{background:#1c3044}.gv-modes button.active{background:#c9ee9d;color:#14271e}
+.gv-top .quiet-button{background:#0b141dcc;border:1px solid #9fb8cf66;border-radius:5px;color:#c9d6e2;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:9px 13px}
+.gv-read{position:absolute;left:16px;bottom:14px;right:300px;font-size:11.5px;letter-spacing:.4px;color:#e4edf5;text-shadow:0 1px 3px #000,0 0 8px #000a;font-variant-numeric:tabular-nums;pointer-events:none}
+.gv-panel{position:absolute;right:14px;bottom:14px;width:262px;display:flex;flex-direction:column;gap:9px;padding:12px 13px;border:1px solid #9fb8cf44;border-radius:7px;background:#0b141dd9;backdrop-filter:blur(6px);font-size:11.5px}
+.gv-row{display:flex;align-items:center;gap:9px;color:#c9d6e2}.gv-row .range{flex:1;min-width:0;margin:0}.gv-row select{flex:1;background:#12202c;color:#e4edf5;border:1px solid #9fb8cf55;border-radius:4px;padding:5px 6px;font:inherit}.gv-check{display:flex;align-items:center;gap:7px;color:#c9d6e2}
+.gv-land{display:flex;flex-direction:column;gap:7px;border-top:1px solid #9fb8cf33;padding-top:9px}.gv-land b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase}.gv-land small{color:#b8c8d6;line-height:1.4}.gv-land .primary-button{justify-content:center}.gv-hint{font-size:10.5px}
+.gv-status{position:absolute;left:50%;top:76px;transform:translateX(-50%);max-width:min(560px,90vw);padding:9px 14px;border-radius:6px;background:#0b141de6;border:1px solid #9fb8cf55;font-size:12px}.gv-status[hidden]{display:none}.gv-status[data-kind=error]{border-color:#e69a8f;color:#ffd9d2}
+.gv-fwd{display:none;position:absolute;left:18px;bottom:54px;width:62px;height:62px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:22px;touch-action:none}
+@media(pointer:coarse){.planet-view[data-mode=fly] .gv-fwd,.planet-view[data-mode=walk] .gv-fwd{display:block}}
+@media(max-width:860px){.mp-src{grid-template-columns:1fr}.gv-title small{display:none}.gv-panel{width:auto;left:10px;right:10px;bottom:8px;padding:9px 10px;gap:6px}.gv-read{right:10px;bottom:auto;top:62px;left:12px}.gv-hint,.gv-check{display:none}.gv-fwd{bottom:230px}.gv-top{padding:8px 10px;gap:8px}.gv-top .quiet-button{padding:8px 9px}}

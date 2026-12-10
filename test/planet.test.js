@@ -1,0 +1,98 @@
+/* The small planet's core (planet.js): its settings, ground, climate, tiles and the square cut from it. */
+const test = require('node:test'), assert = require('node:assert/strict');
+const PL = require('../planet.js'), PW = require('../procworld.js');
+
+const fib = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; f(r * Math.cos(a), y, r * Math.sin(a), i); } };
+
+test('settings are made whole, and a landed square\'s source id carries them and the spot', () => {
+  const p = PL.normalize({ seed: '77', radius: 1, sea: 9, relief: 0.01, temp: 'x' });
+  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0 });
+  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0 });
+  const q = PL.normalize({ seed: 4242, radius: 25000, sea: -0.3, relief: 1.25, temp: 0.4 }), id = PL.sourceId(q, -12.34567, 123.45678);
+  assert.equal(id, 'planet:4242:25000:-0.3:1.25:0.4:-12.34567:123.45678'); assert.ok(PL.isPlanet(id)); assert.ok(!PL.isPlanet('proc:hills:1:1:0:mixed'));
+  assert.deepEqual(PL.parseSource(id), { p: q, lat: -12.34567, lon: 123.45678 }); assert.equal(PL.parseSource('proc:hills:1:1:0:mixed'), null);
+  assert.equal(PL.nameFor(q), PL.nameFor({ ...q })); assert.ok(PL.nameFor(q).length > 4);
+});
+
+test('the same settings give the same ground; another seed gives another', () => {
+  const a = PL.make({ seed: 9 }), b = PL.make({ seed: 9 }), c = PL.make({ seed: 10 }); let differ = 0;
+  fib(200, (x, y, z) => { assert.equal(a.elev(x, y, z, 2), b.elev(x, y, z, 2)); if (Math.abs(a.elev(x, y, z, 2) - c.elev(x, y, z, 2)) > 1) differ++; });
+  assert.ok(differ > 100);
+});
+
+test('the ground is continuous, and coarse ground is the fine ground smoothed, not shifted', () => {
+  const w = PL.make({ seed: 42 }); let worst = 0, sum = 0;
+  fib(1500, (x, y, z) => {
+    const h = w.elev(x, y, z, 0.5), l = Math.hypot(x + 2e-5, y, z - 1e-5), h2 = w.elev((x + 2e-5) / l, y / l, (z - 1e-5) / l, 0.5); // about 0.2 m away
+    assert.ok(Math.abs(h - h2) < 1.5, 'a step in the ground'); const d = w.elev(x, y, z, 60) - h; worst = Math.max(worst, Math.abs(d)); sum += d;
+  });
+  assert.ok(worst < 8, 'coarse and fine ground within a few metres: ' + worst); assert.ok(Math.abs(sum / 1500) < 0.3, 'no shift between levels of detail');
+});
+
+test('the sea setting moves the share of land; relief and radius set the mountains', () => {
+  const land = (sea) => PL.survey(PL.make({ seed: 42, sea }), 3000).land;
+  const lo = land(-1), mid = land(0), hi = land(1); assert.ok(lo > mid + 0.15 && mid > hi + 0.15, [lo, mid, hi].join(' ')); assert.ok(mid > 0.2 && mid < 0.5); assert.ok(hi > 0.02);
+  const top = (o) => PL.survey(PL.make({ seed: 42, ...o }), 3000).top;
+  assert.ok(top({ relief: 2 }) > top({ relief: 1 }) * 1.5); assert.ok(top({ radius: 100000 }) > top({ radius: 10000 }) * 2); assert.ok(top({}) < PL.make({ seed: 42 }).peak * 1.5);
+});
+
+test('climate: ice at the poles, none on the equator\'s lowlands, and every biome is a known one', () => {
+  const w = PL.make({ seed: 42 }), seen = new Set();
+  fib(4000, (x, y, z) => { const e = w.elev(x, y, z, 50), id = w.biome(x, y, z, e, 0); assert.ok(PL.BIOMES[id], id); seen.add(id);
+    if (Math.abs(y) > 0.995) assert.ok(id === 'ice' || id === 'seaice', 'the pole is ' + id); if (Math.abs(y) < 0.2 && e < w.peak * 0.3) assert.ok(id !== 'ice' && id !== 'seaice' && id !== 'tundra'); if (e <= 0) assert.ok(id === 'ocean' || id === 'seaice'); });
+  for (const id of ['ocean', 'ice', 'taiga', 'temperate', 'jungle', 'grassland', 'savanna', 'tundra']) assert.ok(seen.has(id), 'no ' + id);
+  const cold = PL.survey(PL.make({ seed: 42, temp: -1 })).share, warm = PL.survey(PL.make({ seed: 42, temp: 1 })).share;
+  assert.ok((cold.ice || 0) > (warm.ice || 0)); assert.ok((warm.jungle || 0) + (warm.savanna || 0) + (warm.desert || 0) > (cold.jungle || 0) + (cold.savanna || 0) + (cold.desert || 0));
+  assert.ok(w.biome(1, 0, 0, 30, 50) === 'rock');
+});
+
+test('directions: latitude and longitude, the local frame, and the cube\'s faces all invert', () => {
+  for (const [lat, lon] of [[0, 0], [45, 90], [-60, -135], [10, 179], [89, 20]]) { const d = PL.dirOf(lat, lon), ll = PL.latLon(d); assert.ok(Math.abs(ll[0] - lat) < 1e-9 && Math.abs(ll[1] - lon) < 1e-9); assert.ok(Math.abs(Math.hypot(...d) - 1) < 1e-12); }
+  const f = PL.frame(PL.dirOf(30, 40)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  assert.ok(Math.abs(dot(f.e, f.n)) < 1e-12 && Math.abs(dot(f.e, f.u)) < 1e-12 && Math.abs(dot(f.n, f.u)) < 1e-12); assert.ok(f.n[1] > 0, 'north points north');
+  const east = PL.dirOf(30, 40.01), here = PL.dirOf(30, 40); assert.ok(dot([east[0] - here[0], east[1] - here[1], east[2] - here[2]], f.e) > 0, 'east points east');
+  assert.ok(Number.isFinite(PL.frame([0, 1, 0]).e[0]));
+  const out = [0, 0, 0]; fib(600, (x, y, z) => { const [fc, u, v] = PL.dirFace(x, y, z); assert.ok(fc >= 0 && fc < 6 && Math.abs(u) <= 1 + 1e-9 && Math.abs(v) <= 1 + 1e-9); PL.faceDir(fc, u, v, out); assert.ok(Math.hypot(out[0] - x, out[1] - y, out[2] - z) < 1e-9); });
+});
+
+test('tiles: few and coarse from far off, fine underfoot, none beyond the horizon', () => {
+  const w = PL.make({ seed: 42 }), R = w.R, top = PL.maxLevel(R, 48), far = PL.lodTiles(w, [0, 0, R * 4]), low = PL.lodTiles(w, [0, 0, R + 400]), foot = PL.lodTiles(w, [0, 0, R + 100], { agl: 1.7 });
+  assert.ok(far.length >= 3 && far.length <= 12 && far.every((t) => t[1] === 0)); assert.ok(!far.some((t) => t[0] === 5), 'the far side is not drawn');
+  assert.ok(PL.lodTiles(w, [0, 0, R * 4], { minLevel: 2 }).every((t) => t[1] === 2));
+  assert.ok(low.length < 400 && foot.length < 500); assert.equal(Math.max(...foot.map((t) => t[1])), top); assert.ok(foot[0][1] === top && foot[0][4] < 60, 'the nearest tile is the finest');
+  const cell = PL.tileEdge(R, top) / 48; assert.ok(cell >= 0.5 && cell < 1.5, 'cells underfoot about a metre: ' + cell);
+  // Every direction in view is covered by exactly one tile.
+  const key = (t) => t.slice(0, 4).join('/'), set = new Set(foot.map(key));
+  for (const [lat, lon] of [[0, -90.0001], [0.3, -89.7], [-0.6, -90.4], [0.05, -90.02]]) { const d = PL.dirOf(lat, lon), [fc, u, v] = PL.dirFace(d[0], d[1], d[2]); let n = 0; for (let L = 0; L <= top; L++) { const m = 1 << L; if (set.has([fc, L, Math.min(m - 1, Math.floor((u + 1) / 2 * m)), Math.min(m - 1, Math.floor((v + 1) / 2 * m))].join('/'))) n++; } assert.equal(n, 1); }
+});
+
+test('a tile: its lattice, skirt and colours; neighbours meet along their edge', () => {
+  const w = PL.make({ seed: 42 }), n = 16, g = n + 3, a = PL.buildTile(w, 4, 3, 3, 4, n), b = PL.buildTile(w, 4, 3, 4, 4, n), A = new Float32Array(a.data), B = new Float32Array(b.data);
+  assert.equal(a.data.byteLength, g * g * PL.VERT_BYTES); assert.equal(PL.tileIndices(n).length, (g - 1) * (g - 1) * 6); assert.ok(Math.max(...PL.tileIndices(n)) === g * g - 1);
+  for (let j = 1; j <= n + 1; j++) { const ka = (j * g + n + 1) * 6, kb = (j * g + 1) * 6; for (let c = 0; c < 3; c++) assert.ok(Math.abs(A[ka + c] + a.center[c] - (B[kb + c] + b.center[c])) < 0.02, 'a crack between neighbours'); assert.ok(Math.abs(A[ka + 3] - B[kb + 3]) < 1e-3); }
+  // Vertices sit on the sphere at their height (the sea at 0); the skirt hangs below.
+  const at = (i, j) => { const k = (j * g + i) * 6; return [A[k] + a.center[0], A[k + 1] + a.center[1], A[k + 2] + a.center[2], A[k + 3]]; };
+  for (const [i, j] of [[1, 1], [5, 9], [n + 1, n + 1]]) { const v = at(i, j); assert.ok(Math.abs(Math.hypot(v[0], v[1], v[2]) - (w.R + Math.max(0, -v[3]))) < 0.05); }
+  assert.ok(Math.hypot(...at(0, 5).slice(0, 3)) < Math.hypot(...at(1, 5).slice(0, 3)) - 1); assert.ok(a.radius > PL.tileEdge(w.R, 3) * 0.5 && a.radius < PL.tileEdge(w.R, 3) * 1.2); assert.ok(a.min <= a.max);
+  const I8 = new Int8Array(a.data), k = (5 * g + 5) * PL.VERT_BYTES + 16; assert.ok(Math.abs(Math.hypot(I8[k], I8[k + 1], I8[k + 2]) - 127) < 3, 'a unit normal');
+});
+
+test('the square cut from the planet is a world the engine\'s biome layout takes', () => {
+  const w = PL.make({ seed: 42 }); let spot = null;
+  fib(400, (x, y, z) => { if (spot) return; const e = w.elev(x, y, z, 20), id = w.biome(x, y, z, e, 0); if (id === 'temperate' && e > 15) spot = PL.latLon([x, y, z]); });
+  assert.ok(spot, 'a temperate forest somewhere'); const P = PL.patch(w, spot[0], spot[1], 500), d = PL.dirOf(spot[0], spot[1]);
+  assert.ok(Math.abs(P.height(0, 0) - w.elev(d[0], d[1], d[2], 0.4)) < 1e-6); assert.ok(Math.abs(P.height(10, 10) - P.height(10.2, 10)) < 1.5);
+  // A point 200 m east is 200 m away along the sphere, to the east.
+  const q = P.dirAt(200, 0).slice(), ang = Math.acos(q[0] * d[0] + q[1] * d[1] + q[2] * d[2]); assert.ok(Math.abs(ang * w.R - 200) < 1e-6); assert.ok(PL.latLon(q)[1] > spot[1]); assert.ok(PL.latLon(P.dirAt(0, 200).slice())[0] < spot[0], 'z runs south');
+  assert.deepEqual(P.planet, { p: w.p, lat: spot[0], lon: spot[1] }); assert.equal(P.p.size, 500); assert.ok(PW.FORESTS[P.p.forest]); assert.ok(P.level === 0 || P.level === null);
+  const B = PW.biomes(P, 96); assert.equal(B.grid.length, 96 * 96); assert.ok(B.brushes.length > 1); for (const b of B.brushes) assert.ok(PW.BIOMES[b.b], b.b);
+  const forest = ['sprucefir', 'mixedwood', 'hardwood', 'hemlock', 'pine', 'redpine', 'birch', 'floodplain', 'swamp'].reduce((s, k) => s + (B.share[k] || 0), 0); assert.ok(forest > 0.4, 'a forest square is mostly forest: ' + forest);
+  // A square on the coast has the sea in it, flat at 0, with a levelled bed.
+  let coast = null; fib(3000, (x, y, z) => { if (coast) return; const e = w.elev(x, y, z, 20); if (e > -3 && e < 0.5 && Math.abs(y) < 0.6) coast = PL.latLon([x, y, z]); });
+  const C = PL.patch(w, coast[0], coast[1], 1000); assert.equal(C.level, 0); assert.equal(C.salt, true); let lowest = 0; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { lowest = Math.min(lowest, C.height(i * 90, j * 90)); assert.ok(C.surface(i * 90, j * 90) >= 0); } assert.ok(lowest < 0 && lowest > -9.01);
+});
+
+test('the picture of the planet: a disc with air round it', () => {
+  const pv = PL.preview(PL.make({ seed: 42 }), 64, 10, 30), a = (i, j) => pv.rgba[(j * 64 + i) * 4 + 3];
+  assert.equal(pv.rgba.length, 64 * 64 * 4); assert.equal(a(32, 32), 255); assert.equal(a(0, 0), 0); assert.ok(pv.land >= 0 && pv.land <= 1); assert.ok(Object.keys(pv.share).length > 2);
+});

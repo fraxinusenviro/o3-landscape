@@ -3,7 +3,8 @@
 NRCan HRDEM terrain of Atlantic Canada in 3D — modelled hydrology and wet areas, watercourses cut into the ground as real
 channels, and procedural vegetation communities — as a standalone WebGL2 site with no framework or 3D engine. It opens on
 a **start screen**: open a recent project, or start a new one — on **real terrain**, by placing an area of interest on the
-map, or as a **procedural world** generated from scratch with its own water and biomes (below). A synthetic
+map, as a **procedural world** generated from scratch with its own water and biomes, or on a **small planet**: a whole
+generated globe to orbit, fly over and walk on, any spot of which can be landed and opened as a project (below). A synthetic
 demonstration landscape (inspired by the Wentworth Valley / Cobequid Hills, Nova Scotia; **not** surveyed) is one click
 away and works offline. A bare-earth DTM can also be imported as a GeoTIFF or an ESRI ASCII grid.
 
@@ -55,8 +56,8 @@ buttons sit above it, so nothing covers the controls. The species card goes unde
 
 ## Procedural worlds (`procworld.js`)
 
-The start screen offers two sources side by side: **Real terrain** (a LiDAR square placed on the map, as before) and
-**Procedural world** — a landscape that never existed, generated from a seed, with its ground, its water and its biomes.
+The start screen offers three sources side by side: **Real terrain** (a LiDAR square placed on the map, as before),
+**Small planet** (the next section) and **Procedural world** — a landscape that never existed, generated from a seed, with its ground, its water and its biomes.
 It needs no connection. The pane shows the world from above as the settings change, with its relief, its share of water
 and its main biomes; **Generate world** builds it and opens it as an ordinary project.
 
@@ -118,6 +119,75 @@ id); the world is generated again when the project is opened, and the paint, edi
 It is scenery with the logic of Atlantic Canadian landscapes, not a model of one: nothing is surveyed or predicted. What
 needs a real place is not offered on it: GIS and data layers, the LiDAR point cloud, DSM canopy heights, and the export of
 a game level. From the console: `OzoneProcUI.generate({ seed, size, landform, relief, water, forest })`.
+
+## A small planet (`planet.js`, `planetview.js`)
+
+The third source on the start screen is a whole world: a sphere generated from a seed, with continents and seas, mountain
+belts, a climate, biomes and air. It needs no connection. The pane shows it from space as the settings change (drag the
+globe to turn it); **EXPLORE THE PLANET** opens it.
+
+| Setting | What it does |
+| --- | --- |
+| **Seed** | The number the planet is grown from. The same seed and settings always give the same planet. |
+| **Radius** | 2, 5, 10, 25, 50 or 100 km, or any radius from 1.5 to 120 km. |
+| **Sea** | How much of the planet is under water: from about 60% land to scattered islands. |
+| **Relief** | How high the mountains stand. Their height also grows with the root of the radius: about 320 m on a 10 km planet, about 1,000 m on a 100 km one. |
+| **Climate** | Colder (larger ice caps, tundra, boreal forest) to warmer (desert, savanna, tropical forest). |
+
+**How large can it be?** Nothing in the drawing limits the radius: the ground is made in tiles as you approach and
+everything is drawn relative to the eye, so a walker is as steady on a 100 km planet as on a 2 km one. The bounds are
+where it stays a *small* planet. On a 2 km world the horizon is 82 m from a walker's eye and the ground visibly curves
+away; on a 10 km world it is 184 m and a run round the equator takes three hours; a 100 km world has 126,000 km² of
+surface and its horizon is 583 m off.
+
+**Travel.** Three ways, on the buttons at the top (or keys 1, 2, 3):
+
+| | Mouse / touch | Keys |
+| --- | --- | --- |
+| **Orbit** — hang over a point | drag turns the globe under you; wheel or pinch comes down and goes up; right-drag or Shift-drag (two fingers) tilts and turns the view; double-click goes to a spot | W A S D move over the ground, E / Q up and down, ← → turn |
+| **Fly** — free flight, "up" always away from the planet | drag looks; wheel or pinch moves forward and back | W A S D, E / Q climb and sink, Shift for speed (speed grows with height) |
+| **Walk** — on the ground, eye at 1.7 m | drag looks; the ▲ button walks on a touch screen | W A S D, Shift runs |
+
+Choosing Walk from orbit takes you down to the marked spot, or to the middle of the view.
+
+**The air.** One scattering model draws the sky from the ground, the blue limb from space, the haze over distant
+country and the colour of sunlight where it lands: a shell of thinning air, Rayleigh and Mie scattering marched along each
+view ray, with the sun's own path through the air — or the planet's shadow — marched toward the sun. The **Sun** slider
+moves the day round the planet; **Let the day pass** turns it once in eight minutes. Noon is blue, the terminator is
+red, the night side is dark under stars. The air's depth is scaled to the planet so that the sky at sea level looks the
+same on any radius.
+
+**The sea** is not a mesh: ground below sea level is drawn flat at the sea's level and coloured by its depth, with the
+sun's glint and the sky's reflection, so the shoreline is exact from orbit and from the beach. Polar seas freeze.
+
+**The plants** are grown round the viewer and nowhere else: below about 500 m, the ground within 300 m is planted in
+tiles about 48 m across from the biome there — conifers, broadleaved trees and shrubs, a few thousand to twenty thousand
+at a time — and the tiles left behind are dropped. There is no budget for the planet, only for what is near. Beyond the
+plants the forest is its canopy colour on the ground; under them the ground is litter.
+
+**Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
+when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
+square (250 m to 4 km a side, and no more than 0.8 of the radius) out of the planet, laid out flat with distances and
+bearings from its centre kept true, and opens it as an ordinary project: hydrology and channels are modelled on it, the
+sea (where the square or its surroundings reach it) is water at 0 m, and its biomes are laid out to be repainted,
+exactly as for a procedural world. The ground beyond the square is the planet's own, drawn to the horizon. The square is
+listed in the recent areas as *Square of a planet*; a project keeps only the planet's settings and the point, and the
+square is generated again when it is opened. The **◍ GLOBE** button in the top bar goes back to the planet, over the
+square.
+
+Limits, plainly: what is done to a square (earthworks, paint, placed objects) is not drawn back onto the globe. The
+engine's biomes are the northern ones of Atlantic Canada, so a square takes the nearest of them — conifer forest where
+the planet is boreal, hardwood where it is warm, barrens for tundra and desert, meadow and pasture for grassland and
+savanna; a landed desert is a heath barren, not a desert. The planet has no rivers or lakes of its own (a landed square
+gets its streams from the hydrology), no clouds, and its plants are simple shapes, not the plant library. Colours on the
+globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
+
+How it is made: `planet.js` is the planet as numbers (pure, tested in `test/planet.test.js`): `elev(direction, detail)`
+from seeded 3D noise sampled on the sphere itself, so there is no seam or pole pinch; a climate from latitude, height and
+moisture belts; the quadtree of tiles over a cube blown into a ball, with `lodTiles()` choosing them for a viewpoint and
+`buildTile()` making one; and `patch()`, the flat square. `planetview.js` draws it in its own canvas and WebGL context
+over the engine's, which rests meanwhile. From the console: `OzonePlanetView.open({ seed, radius, sea, relief, temp })`,
+`OzonePlanetUI.land(settings, lat, lon, size)`.
 
 ## Project modes
 
@@ -1643,6 +1713,8 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `index.html` — interface and data controls; the OZONE splash; `brand/` holds the OZONE mark, wordmarks and icons (from Fraxinus OZONE)
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
+- `planet.js` — a small planet: its ground on the sphere, climate and biomes, the level-of-detail tiles and the flat square cut from it (pure; `test/planet.test.js`)
+- `planetview.js` — the planet drawn and travelled: streamed tiles, sea, atmospheric scattering, orbit / fly / walk, plants round the viewer, landing a square; and the start screen's third pane
 - `procworld.js` — a procedural world: the ground function, its water level, the biome layout and the preview (pure; `test/procworld.test.js`), and the start screen's pane that generates it
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
 - `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)

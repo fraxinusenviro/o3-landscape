@@ -213,9 +213,10 @@ large open worlds do it, so that a tree is the same tree from the ground to orbi
 The trees are **modelled placements, not surveyed trees**. On the planet their density and kinds come from its biomes
 (painted ones included), which is also what colours the ground, so the three views agree. `forestlayer.js` also holds an
 offline, formula-made Acadian fixture (stands in tenths, a lake, an open bog, a treed bog, a brook swamp, a cut, a
-strip with no data) used by `test/forestlayer.test.js`. Not yet done: real Nova Scotia inputs (forest inventory,
-HRDEM, CHM, wetlands) on the local terrain, the ground plants in this mode, views of a tree from other angles, and
-feeding coarse forest tiles to the terrain's colour.
+strip with no data) used by `test/forestlayer.test.js` to hold the rules for water, wetlands and missing data. The
+planet is invented, so its forest is not meant to match any real place: it reuses the engine's existing species as
+stand-ins. Not yet done: the ground plants in this mode, views of a tree from other angles, and feeding coarse forest
+tiles to the terrain's colour.
 
 **Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that

@@ -206,7 +206,14 @@
   };
   function planetSource(PL, world, opt) {
     opt = opt || {}; const R = world.R, patch = opt.standM || 600, noises = ARCHETYPES.map((a, i) => PL.makeNoise3((world.p.seed | 0) * 31 + 977 + i * 131)), nSize = PL.makeNoise3((world.p.seed | 0) * 17 + 5), k = R / patch, a = [0, 0, 0], b = [0, 0, 0];
+    const share0 = {}; for (const id in BIOME_MIX) { let c = 0, t = 0; for (const key in BIOME_MIX[id]) { t += BIOME_MIX[id][key]; if (ARCHETYPES[ARCH[key]][6] === 0) c += BIOME_MIX[id][key]; } share0[id] = c / t; }
     return { version: VERSION, name: 'generated planet (biomes of planet.js)',
+      /** What the stands at a place do to the colour of its biome's canopy, seen from too far to see trees: darker and
+       *  bluer where conifers make up more of the stand than they do of the biome, lighter and yellower where broadleaves
+       *  do, and a little darker where the trees are tall. Three factors (red, green, blue), or null where no forest grows. */
+      canopy(u, id, out) { const mix = BIOME_MIX[id]; if (!mix) return null; let con = 0, tot = 0;
+        for (const key in mix) { const i = ARCH[key], w = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); tot += w; if (ARCHETYPES[i][6] === 0) con += w; }
+        const d = con / tot - share0[id], sz = 1.07 - 0.14 * clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1); out = out || [0, 0, 0]; out[0] = (1 - 0.42 * d) * sz; out[1] = (1 - 0.26 * d) * sz; out[2] = (1 - 0.14 * d) * sz; return out; },
       sample(f, cu, cv, pt, res) { const u = pt.up, e = world.elev(u[0], u[1], u[2], Math.max(1, res || 1)); if (e <= 0.5) return { valid: true, density: 0, weights: {}, size: 0, rgb: PL.BIOMES.ocean.rgb };
         const id = world.biome(u[0], u[1], u[2], e, 0, res), B = PL.BIOMES[id], mix = BIOME_MIX[id], weights = {}; if (!mix) return { valid: true, density: 0, weights, size: 0, rgb: B.rgb };
         for (const key in mix) { const i = ARCH[key]; weights[i] = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); } // stands: each kind has its own patches

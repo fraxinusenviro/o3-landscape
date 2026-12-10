@@ -96,3 +96,12 @@ test('coarser tiles keep cover, colour and how much of them has data', () => {
   const kids = [[0, 0], [6, 0], [0, 6], [6, 6]].map(([x, y]) => pr.coarse(0, x, y, 6, 16)), up = F.aggregate(kids), mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   assert.strictEqual(up.span, 12); assert.ok(Math.abs(mean([...up.cover]) - mean([...whole.cover])) < 12, 'aggregated cover agrees with cover sampled at that scale');
 });
+
+test('the canopy\'s far colour follows the stands: darker where conifers lead, the same each time, none where no forest grows', () => {
+  assert.strictEqual(source.canopy([0, 0, 1], 'desert'), null);
+  let lo = 9, hi = 0, sum = 0, n = 0;
+  for (let i = 0; i < 400; i++) { const a = i * 2.399963, y = 1 - (i + 0.5) / 200, r = Math.sqrt(1 - y * y), u = [Math.cos(a) * r, y, Math.sin(a) * r], m = source.canopy(u, 'temperate'), again = source.canopy(u, 'temperate');
+    assert.deepStrictEqual(m, again); assert.ok(m[0] <= m[2] + 0.16 && m[0] > 0.5 && m[0] < 1.5); lo = Math.min(lo, m[1]); hi = Math.max(hi, m[1]); sum += m[1]; n++;
+    if (m[0] < m[2] - 0.02) assert.ok(m[1] < 1.08); } // redder light taken out more than blue: a conifer stand, and not a bright one
+  assert.ok(hi - lo > 0.08, 'stands differ'); assert.ok(Math.abs(sum / n - 1) < 0.08, 'and the biome keeps its colour on the whole');
+});

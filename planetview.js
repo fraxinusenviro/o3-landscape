@@ -103,17 +103,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ------------------------------------------------------------------------------------------------------ shaders */
   const ATMO = `
-uniform float uR,uRa,uHr,uHm,uBm,uSunI;uniform vec3 uBr,uSunDir;
+uniform float uR,uRa,uHr,uHm,uBm,uSunI,uMb,uMs;uniform vec3 uBr,uSunDir; // uMb: the height the haze lies on; uMs: how much of its light has been scattered many times (fog is white from every side)
 vec2 rsi(vec3 ro,vec3 rd,float r){float b=dot(ro,rd),c=dot(ro,ro)-r*r,d=b*b-c;if(d<0.)return vec2(1e12,-1e12);d=sqrt(d);return vec2(-b-d,-b+d);}
 // The sunlight reaching p: nothing in the planet's shadow, reddened by a long path through the air.
 vec3 sunTrans(vec3 p){float mu=dot(p,uSunDir);float sh=mu<0.?smoothstep(uR*.992,uR*1.004,length(p-uSunDir*mu)):1.;if(sh<=0.)return vec3(0.);
-  float dt=max(rsi(p,uSunDir,uRa).y,0.)/3.,oR=0.,oM=0.;for(int i=0;i<3;i++){float h=max(length(p+uSunDir*(float(i)+.5)*dt)-uR,0.);oR+=exp(-h/uHr)*dt;oM+=exp(-h/uHm)*dt;}
-  return sh*exp(-(uBr*oR+uBm*1.1*oM));}
+  float dt=max(rsi(p,uSunDir,uRa).y,0.)/3.,oR=0.,oM=0.;for(int i=0;i<3;i++){float h=max(length(p+uSunDir*(float(i)+.5)*dt)-uR,0.);oR+=exp(-h/uHr)*dt;oM+=exp(-max(h-uMb,0.)/uHm)*dt;}
+  return sh*exp(-(uBr*oR+uBm*1.1*(1.-.85*uMs)*oM));}
 // The light the air scatters toward the eye along a ray of length tmax, and (tr) how much of what lies behind comes through.
 vec3 inscatter(vec3 ro,vec3 rd,float tmax,out vec3 tr){tr=vec3(1.);vec2 t=rsi(ro,rd,uRa);float t0=max(t.x,0.),t1=min(t.y,tmax);if(t1<=t0)return vec3(0.);
   float dt=(t1-t0)/float(NS),oR=0.,oM=0.;vec3 sR=vec3(0.),sM=vec3(0.);
-  for(int i=0;i<NS;i++){vec3 p=ro+rd*(t0+(float(i)+.5)*dt);float h=max(length(p)-uR,0.),dR=exp(-h/uHr)*dt,dM=exp(-h/uHm)*dt;oR+=dR;oM+=dM;vec3 a=sunTrans(p)*exp(-(uBr*oR+uBm*1.1*oM));sR+=dR*a;sM+=dM*a;}
-  float mu=dot(rd,uSunDir),g=.76,pR=.0596831*(1.+mu*mu),pM=.1193662*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5));
+  for(int i=0;i<NS;i++){vec3 p=ro+rd*(t0+(float(i)+.5)*dt);float h=max(length(p)-uR,0.),dR=exp(-h/uHr)*dt,dM=exp(-max(h-uMb,0.)/uHm)*dt;oR+=dR;oM+=dM;vec3 a=sunTrans(p)*exp(-(uBr*oR+uBm*1.1*oM));sR+=dR*a;sM+=dM*a;}
+  float mu=dot(rd,uSunDir),g=.76,pR=.0596831*(1.+mu*mu),pM=mix(.1193662*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5)),.0796,uMs);
   tr=exp(-(uBr*oR+uBm*1.1*oM));return uSunI*(sR*uBr*pR+sM*uBm*pM);}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}`;
   const NOISE = `
@@ -122,7 +122,9 @@ float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(m
   // Where the cloud shell is thick (0..1) at a point on it, and the shade that gives a point below it.
   const CLOUD = `
 uniform vec4 uCloud; // cover (0 none), the shell's radius, how far it has drifted (radians), 1 / the size of a cloud
-float cloudAt(vec3 p){if(uCloud.x<=0.)return 0.;float c=cos(uCloud.z),s=sin(uCloud.z);vec3 q=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c)*uCloud.w;float n=.55*vnoise(q)+.28*vnoise(q*2.3+11.)+.17*vnoise(q*5.1+5.),m=.78-.5*uCloud.x;return smoothstep(m-.07,m+.07,n);}
+vec3 cloudQ(vec3 p){float c=cos(uCloud.z),s=sin(uCloud.z);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c)*uCloud.w;}
+float cloudN(vec3 q){return .55*vnoise(q)+.28*vnoise(q*2.3+11.)+.17*vnoise(q*5.1+5.);}
+float cloudAt(vec3 p){if(uCloud.x<=0.)return 0.;float m=.78-.5*uCloud.x;return smoothstep(m-.07,m+.07,cloudN(cloudQ(p)));}
 float cloudShade(vec3 wp,vec3 sd){if(uCloud.x<=0.)return 1.;float t=(uCloud.y-length(wp))/max(dot(normalize(wp),sd),.18);return t<0.?1.:1.-.78*cloudAt(wp+sd*t);}`;
   // The air between the eye and a plant: what of its colour comes through, and the haze's own light in its place.
   const AIRP = `
@@ -148,7 +150,7 @@ uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;out vec3 vRel,vN,vIn,vTr,vSun,vT
 void main(){vec3 rel=aPos.xyz+uOff;vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vDep=aPos.w;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   const TER_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
-uniform vec3 uSunDir;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn;uniform sampler2DArray uGT;uniform vec3 uGAvg[7];
+uniform vec3 uSunDir;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn;uniform vec2 uWx;uniform sampler2DArray uGT;uniform vec3 uGAvg[7];
 in vec3 vRel,vN,vIn,vTr,vSun,vTex;in vec4 vCol,vGa,vGb;in float vDep;out vec4 o;
 ${NOISE}${CLOUD}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
@@ -175,7 +177,8 @@ void main(){vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length
     c+=sun*pow(max(dot(nw,normalize(uSunDir+v)),0.),1400.)*2.;c=mix(c,vec3(.8)*(sun*ndl+amb),(1.-smoothstep(0.,.22,vDep))*.5*fine);
   }else{
     float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
-    alb*=mix(1.,.72,(1.-smoothstep(0.,.5,-vDep))*fine);
+    alb*=mix(1.,.72,(1.-smoothstep(0.,.5,-vDep))*fine)*mix(1.,.62,uWx.x);
+    alb=mix(alb,vec3(.8,.84,.9),uWx.y*smoothstep(.55,.9,dot(n,up))*(1.-.5*vCol.a*(1.-exp(-dist/240.)))*(.8+.2*vnoise(wp*.3))); // rain darkens the ground; snow lies on what is not steep, and on the crowns of a far forest less than on open ground
     c=alb*(sun*max(dot(n,uSunDir),0.)*2.6+amb);
   }
   o=vec4(tone(c*vTr+vIn),1.);}`;
@@ -191,8 +194,8 @@ void main(){float c=cos(iSc.z),s=sin(iSc.z);vec3 p=vec3((aP.x*c-aP.z*s)*iSc.x,aP
   const TREE_FS = `#version 300 es
 precision highp float;
 ${AIRP}
-uniform vec3 uSunDir,uSunCol,uUpDir;in vec3 vN,vC;in float vK,vSh,vD;out vec4 o;
-void main(){vec3 n=normalize(vN);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));
+uniform vec3 uSunDir,uSunCol,uUpDir;uniform vec2 uWx;in vec3 vN,vC;in float vK,vSh,vD;out vec4 o;
+void main(){vec3 n=normalize(vN);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));alb=mix(alb,vec3(.8,.84,.9),uWx.y*vK*smoothstep(.1,.7,dot(n,uUpDir))*.7);
   vec3 c=alb*(uSunCol*vSh*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012));
   o=vec4(pow(1.-exp(-airMix(c,vD)*1.15),vec3(1./2.2)),1.);}`;
   // Plants near: the engine's own (veg/trees.js, trees.js), drawn as veg/preview.js draws them, under this planet's sun.
@@ -211,7 +214,7 @@ void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPo
 precision highp float;
 ${AIRP}
 in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO,vId,vSh;
-uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor,uDbg;uniform float uProjScale;out vec4 o;
+uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor,uDbg;uniform vec2 uWx;uniform float uProjScale,uBake;out vec4 o;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
@@ -227,46 +230,67 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
   else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
   base=mix(base,base*vec3(1.4,1.12,.55),vTint.y)*vTint.x;
   if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
+  if(uBake>.5){o=uBake<1.5?vec4(base,1.):vec4(n*.5+.5,clamp(vAO,0.,1.));return;} // for a far tree's pictures: its colour before any light, then which way each part of it faces and how shut in it is
+  base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*(leaf?.7:.45));
   float ndl=dot(n,uSunDir),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh;
   vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
   vec3 c=lin*(amb+sun*diff*2.6*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
   if(leaf)c+=lin*sun*vec3(1.,1.05,.6)*pow(max(dot(-V,uSunDir),0.),4.)*.7;
   o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);
   if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
-  // A tree far off: one picture of its kind on one quad, standing on the tree's own foot. Two pictures of each kind are
-  // kept: from the side (turned to the eye) and from above (laid over the crown, for looking down from the air or from
-  // orbit). Which one a tree shows changes at a slightly different angle for each tree, so a forest does not flip at once.
+  // A tree far off: pictures of its kind on one quad, standing on the tree's own foot. Three views of each kind are kept:
+  // from the side (turned to the eye), from 45° up, and from overhead (laid over the crown, for looking down from the air
+  // or from orbit). Which one a tree shows changes at a slightly different angle for each tree, so a forest does not flip
+  // at once. Each view is two pictures: the tree's colour before any light, and which way each part of it faces (with how
+  // shut in it is) — so a far tree is lit by this planet's sun, at this hour, under this weather, as a near one is.
   // A tree under uPx.y pixels tall on the screen is not drawn at all: the ground's colour stands for it.
   const IMP_VS = `#version 300 es
 precision highp float;
 ${NOISE}${CLOUD}
 layout(location=0) in vec2 aQ;layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;layout(location=7) in float iId;
-uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform vec4 uTiles[16];uniform float uSpans[16];uniform vec2 uPx;out vec2 vUV;out float vBright,vId,vSh,vD;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform vec4 uTiles[16];uniform float uSpans[16];uniform vec2 uPx;out vec2 vUV;out float vBright,vId,vSh,vD;out vec3 vX,vY,vZ;
 void main(){vec3 base=iPos.xyz+uOff,up=uB[1];float dist=length(base),h=iPos.w;if(h*uPx.x/max(dist,.01)<uPx.y){gl_Position=vec4(2.,2.,2.,1.);return;}
-  int a=int(iRot.z);vec4 T=uTiles[a];float span=uSpans[a];vec3 toEye=-base/dist,rel;float over=abs(dot(up,toEye));
-  if(over>mix(.6,.84,iId)){float c=cos(iRot.x),s=sin(iRot.x);vec2 q=vec2(aQ.x,aQ.y*2.-1.);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c);rel=base+up*h*.62+(uB[0]*q.x+uB[2]*q.y)*span*h;vUV=T.xy+vec2(0.,.5)+vec2(.5+.5*aQ.x,aQ.y)*T.zw;}
-  else{vec3 right=normalize(cross(up,toEye));float flip=fract(iRot.x*.5)>.5?-1.:1.;rel=base+right*aQ.x*span*h+up*aQ.y*1.04*h;vUV=T.xy+vec2(.5+.5*aQ.x*flip,aQ.y)*T.zw;}
+  int a=int(iRot.z);vec4 T=uTiles[a];float span=uSpans[a];vec3 toEye=-base/dist,rel;float over=dot(up,toEye);vY=up;
+  if(over>mix(.8,.92,fract(iId*7.31))){float c=cos(iRot.x),s=sin(iRot.x);vec3 ax=uB[0]*c+uB[2]*s,ay=uB[2]*c-uB[0]*s;rel=base+up*h*.62+(ax*aQ.x+ay*(aQ.y*2.-1.))*span*h;vUV=T.xy+vec2(0.,8.*T.w)+vec2(.5+.5*aQ.x,aQ.y)*T.zw;vX=ax;vZ=-ay;}
+  else{vec3 right=normalize(cross(up,toEye)),fw=cross(right,up);float flip=fract(iRot.x*.5)>.5?-1.:1.;vX=right*flip;vZ=fw;
+    if(over>mix(.3,.46,iId)){rel=base+up*h*.5+right*aQ.x*span*h+(up-fw)*.7071*(aQ.y*2.-1.)*(.37+.7071*span)*h;vUV=T.xy+vec2(0.,4.*T.w)+vec2(.5+.5*aQ.x*flip,aQ.y)*T.zw;}
+    else{rel=base+right*aQ.x*span*h+up*aQ.y*1.04*h;vUV=T.xy+vec2(.5+.5*aQ.x*flip,aQ.y)*T.zw;}}
   vBright=iRot.y;vId=iId;vD=dist;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(rel,1.);}`;
   const IMP_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uImp;uniform vec3 uLightA,uLightS,uAirExt,uAirCol;uniform vec4 uDbg;in vec2 vUV;in float vBright,vId,vSh,vD;out vec4 o;
-void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;vec3 c=t.rgb/max(t.a,.5)*(uLightA*mix(.75,1.,vSh)+uLightS*vSh)*vBright;
-  // The picture is a finished colour: taken back to light, the air between is added as it is for everything else, and it is finished again.
-  vec3 lin=-log(1.-min(pow(c,vec3(2.2)),vec3(.985)))/1.15,T=exp(-uAirExt*vD);o=vec4(pow(1.-exp(-(lin*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);
+uniform sampler2D uImp,uImpN;uniform vec3 uSunDir,uSunCol,uUpDir,uAirExt,uAirCol;uniform vec2 uWx;uniform vec4 uDbg;in vec2 vUV;in float vBright,vId,vSh,vD;in vec3 vX,vY,vZ;out vec4 o;
+void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;vec4 m=texture(uImpN,vUV)/max(t.a,.5);vec3 nm=m.rgb*2.-1.,n=normalize(vX*nm.x+vY*nm.y+vZ*nm.z+vY*1e-3);float ao=clamp(m.a,0.,1.);
+  vec3 base=t.rgb/max(t.a,.5)*vBright;base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*.7);
+  float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=clamp((dot(n,uSunDir)+.45)/1.45,0.,1.);vec3 sun=uSunCol*vSh,lin=pow(base,vec3(2.2));
+  vec3 amb=(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*ao);
+  vec3 c=lin*(amb+sun*diff*2.6*mix(.35,1.,smoothstep(.2,.85,ao))),T=exp(-uAirExt*vD);o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);
   if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
-  // The clouds: one thin shell round the planet, seen from under it and from over it, drifting; where it is thick is
-  // the same sum of noise the ground and the plants ask for their shade.
+  // The clouds: a few shells round the planet, one over the other, seen from under them and from over them, drifting.
+  // Each shell up has less cloud in it than the one below (flat bases, heaped tops), so they have depth and move against
+  // each other as the eye moves; where the lowest is thick is the same sum of noise the ground and the plants ask for
+  // their shade.
   const CLD_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aD;uniform mat4 uVP;uniform vec3 uCam;uniform float uShell;out vec3 vW;void main(){vW=aD*uShell;gl_Position=uVP*vec4(vW-uCam,1.);}`;
   const CLD_FS = `#version 300 es
 precision highp float;
 ${NOISE}${CLOUD}${AIRP}
-uniform vec3 uCam,uSunDir;uniform float uInside;in vec3 vW;out vec4 o;
-void main(){float a=cloudAt(vW);if(a<.01)discard;vec3 up=normalize(vW),q=vW*uCloud.w;a*=.72+.56*vnoise(q*11.+3.);a=clamp(a,0.,1.);
+uniform vec3 uCam,uSunDir;uniform float uInside,uLay;in vec3 vW;out vec4 o;
+void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.06,m+.06,n);if(a<.01)discard;
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
-  float body=mix(1.,mix(1.,.42,uInside),a*a); // from under, a thick cloud is grey; from over, white
+  float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.6,1.,uLay); // from under, a thick cloud is grey; its top is the brightest of it
   vec3 c=vec3(.93)*(tint*day*2.3*body+vec3(.16,.22,.32)*1.3*day)+vec3(.006,.008,.014);
-  o=vec4(pow(1.-exp(-airMix(c,dist)*1.15),vec3(1./2.2)),a*.94*smoothstep(8.,60.,dist));}`;
+  o=vec4(pow(1.-exp(-airMix(c,dist)*1.15),vec3(1./2.2)),a*.8*smoothstep(8.,60.,dist));}`;
+  // Rain and snow: drawn over the picture, falling toward the ground wherever that is on the screen.
+  const FALL_FS = `#version 300 es
+precision highp float;in vec2 vP;uniform vec4 uFall;uniform vec3 uKind;out vec4 o; // uFall: down on the screen (x, y), how much of the fall is across the view, the time. uKind: 1 rain / 2 snow, how hard, the picture's width / height
+float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec2 p=vec2(vP.x*uKind.z,vP.y),dn=uFall.xy,q=vec2(dot(p,vec2(-dn.y,dn.x)),-dot(p,dn));float a=0.;
+  if(uKind.x<1.5){for(int i=0;i<3;i++){float fi=float(i),s=14.+9.*fi;vec2 g=vec2(q.x*s,q.y*s*.11+uFall.w*(2.6+fi*.7)+fi*7.3),c=floor(g),f=fract(g);
+      a+=step(.45,h1(c+fi*17.))*(1.-smoothstep(0.,.045,abs(f.x-.2-.6*h1(c.yx+3.))))*smoothstep(0.,.25,f.y)*(1.-smoothstep(.55,1.,f.y))*(.5-.12*fi);}
+    o=vec4(.78,.82,.88,a*uKind.y*uFall.z);}
+  else{for(int i=0;i<4;i++){float fi=float(i),s=7.+6.*fi;vec2 g=vec2(q.x*s+sin(q.y*3.+uFall.w*.7+fi)*.35,q.y*s+uFall.w*(.35+.12*fi)*s*.35+fi*5.1),c=floor(g),f=fract(g)-.5,off=vec2(h1(c+fi*13.),h1(c.yx+fi*29.))-.5;
+      a+=step(.35,h1(c+9.1))*(1.-smoothstep(.02,.1-.012*fi,length(f-off*.6)))*(.75-.1*fi);}
+    o=vec4(.95,.95,.95,a*uKind.y);}}`;
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
   const LINE_FS = `#version 300 es
@@ -294,7 +318,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), line: program(LINE_VS, LINE_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), line: program(LINE_VS, LINE_FS) };
     G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
@@ -334,7 +358,17 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function makeTile(f, L, ix, iy) {
     const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (t && !t.stale) return t;
-    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } t = upload(PL.buildTile(world, f, L, ix, iy, TILE_N)); tiles.set(key, t); return t;
+    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } const b = PL.buildTile(world, f, L, ix, iy, TILE_N); if (FL.on) standTint(b, L); t = upload(b); tiles.set(key, t); return t;
+  }
+  /** With the streamed forest on, the ground's canopy colour follows the forest's own stands (forestlayer.js): where the
+   *  trees are too far to draw, the ground shows the same dark conifer stands and light hardwood stands they would. Not
+   *  for tiles whose vertices are further apart than a stand is wide. */
+  function standTint(b, L) {
+    const res = PL.tileEdge(world.R, L) / TILE_N, kf = clamp(1.6 - res / 200, 0, 1); if (kf <= 0) return; if (!FL.src || FL.srcWorld !== world) { FL.src = FO.planetSource(PL, world); FL.srcWorld = world; FL.ids = new Map(); for (const id in PL.BIOMES) if (FO.BIOME_MIX[id]) { const c = PL.BIOMES[id].rgb; FL.ids.set(c[0] << 16 | c[1] << 8 | c[2], id); } }
+    const F = new Float32Array(b.data), U8 = new Uint8Array(b.data), S = PL.VERT_BYTES, n = b.data.byteLength / S, u = [0, 0, 0], m = [0, 0, 0];
+    for (let o = 0; o < n; o++) { const q = o * S; if (!U8[q + 23]) continue; const id = FL.ids.get(U8[q + 20] << 16 | U8[q + 21] << 8 | U8[q + 22]); if (!id) continue;
+      u[0] = F[o * 8] + b.center[0]; u[1] = F[o * 8 + 1] + b.center[1]; u[2] = F[o * 8 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
+      for (let c = 0; c < 3; c++) U8[q + 20 + c] = clamp(Math.round(U8[q + 20 + c] * (1 + (m[c] - 1) * kf)), 0, 255); }
   }
   function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; }
   function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } for (const s of c.sub) { for (const g of s.g) gl.deleteBuffer(g.buf); if (s.cover) for (const g of s.cover) gl.deleteBuffer(g.buf); } }
@@ -453,7 +487,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   /** Forget the cells within `reach` metres of d (all of them, with no d): what was done to the ground there is theirs to obey. */
   function forestRedo(d, reach) { if (!FL.on) return; forestWorld(); for (const [k, c] of FL.cells) { if (d && c.center) { const R = world.R, x = c.center[0] - d[0] * R, y = c.center[1] - d[1] * R, z = c.center[2] - d[2] * R, q = c.radius + reach + world.peak; if (x * x + y * y + z * z > q * q) continue; } forestFree(c); FL.cells.delete(k); } FL.arrived = []; }
   function forestOff() { for (const c of FL.cells.values()) forestFree(c); FL.cells.clear(); FL.arrived = []; FL.flying = 0; if (FL.worker) { FL.worker.terminate(); FL.worker = null; } FL.local = null; FL.s = {}; }
-  function forestSet(on) { on = !!on && !!FO; if (on === FL.on) return; FL.on = on; lsSet('ozone.forestLayer', on ? '1' : '0'); for (const c of chunks.values()) dropChunk(c); chunks.clear(); if (on) { protos.size ? growForest() : growAll(); forestWorld(); } else forestOff(); if ($p('gvForest')) $p('gvForest').checked = on; forestHud(); }
+  function forestSet(on) { on = !!on && !!FO; if (on === FL.on) return; FL.on = on; lsSet('ozone.forestLayer', on ? '1' : '0'); for (const c of chunks.values()) dropChunk(c); chunks.clear(); for (const t of tiles.values()) t.stale = true; if (on) { protos.size ? growForest() : growAll(); forestWorld(); } else forestOff(); if ($p('gvForest')) $p('gvForest').checked = on; forestHud(); }
   /** The kinds of tree the forest's texels can name, added to what is grown. */
   function growForest() { if (!FO || !nursery()) return; let added = 0; for (const a of FO.ARCHETYPES) { const e = [1, a[1], a[2], a[3], a[4]], k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: a[5], kind: a[6] }); growing.push(k); added++; } } if (added && grown) { grown = false; FL.imp = null; setTimeout(growStep, 30); } }
   function forestTake(c) {
@@ -464,28 +498,30 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     const B = FO.BLOCKS, pt = { p: [0, 0, 0], up: [0, 0, 0] }, mid = (c.base + c.top) / 2; c.bc = new Float32Array(B * B * 3); for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { FL.geom.point(c.f, c.ix + (i + 0.5) / B, c.iy + (j + 0.5) / B, pt); for (let q = 0; q < 3; q++) c.bc[(j * B + i) * 3 + q] = pt.p[q] + pt.up[q] * mid - c.center[q]; }
     FL.cells.set(c.key, c); FL.tot.uploadMs += performance.now() - t0; FL.tot.uploads++;
   }
-  /** One picture of each kind of tree, from its light model: the far tier's quad. A placeholder for a proper set of views. */
+  /** The pictures of each kind of tree, from its light model: the far tier's quad. Three views (side, 45° up, overhead),
+   *  each as colour and as facing (see IMP_VS). */
   function forestBake() {
-    const N = 256, C = 4, tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), one = gl.createBuffer(), tiles = new Float32Array(64), spans = new Float32Array(16).fill(0.5), W = N * C, Hh = N * C * 2;
-    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 9, gl.RGBA8, W, Hh); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const N = 256, C = 4, fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), one = gl.createBuffer(), tiles = new Float32Array(64), spans = new Float32Array(16).fill(0.5), W = N * C, Hh = N * C * 3, q = Math.SQRT1_2;
+    const texs = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 9, gl.RGBA8, W, Hh); return t; }); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, Hh); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
-    gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]), gl.STATIC_DRAW);
-    gl.viewport(0, 0, W, Hh); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const u = G.plant.u, sd = unit([0.4, 0.75, 0.55]); gl.useProgram(G.plant.p); gl.uniformMatrix3fv(u.uB, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); gl.uniform3fv(u.uSunDir, sd); gl.uniform3f(u.uSunCol, 1, 1, 1); gl.uniform3f(u.uUpDir, 0, 1, 0);
-    gl.uniform3f(u.uCam, 0, 0, 0); gl.uniform4f(u.uCloud, 0, 1, 0, 1); gl.uniform3f(u.uAirExt, 0, 0, 0); gl.uniform3f(u.uAirCol, 0, 0, 0); // no weather in the pictures: it is put on when they are drawn
+    gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]), gl.STATIC_DRAW); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 0);
+    const u = G.plant.u; gl.useProgram(G.plant.p); gl.uniformMatrix3fv(u.uB, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])); gl.uniform3f(u.uSunDir, 0, 1, 0); gl.uniform3f(u.uSunCol, 1, 1, 1); gl.uniform3f(u.uUpDir, 0, 1, 0);
+    gl.uniform3f(u.uCam, 0, 0, 0); gl.uniform4f(u.uCloud, 0, 1, 0, 1); gl.uniform3f(u.uAirExt, 0, 0, 0); gl.uniform3f(u.uAirCol, 0, 0, 0); gl.uniform2f(u.uWx, 0, 0); // no light and no weather in the pictures: those are put on when they are drawn
     gl.uniform1f(u.uTime, 0); gl.uniform3f(u.uWind, 0, 0, 0); gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform1f(u.uDry, 0); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
-    FO.ARCHETYPES.forEach((a, i) => { const P = protos.get(archKey(a)); if (!P || !P.ready) return; const span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)], zs = 0.5 / Math.max(span, 0.5);
-      gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale);
-      gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, 28);
-      // From the side: the eye far off to the south. From above: the eye far overhead.
-      gl.viewport((i % C) * N, ((i / C) | 0) * N, N, N); gl.uniform3f(u.uOff, 0, 0, -60); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 2 / 1.04, 0, 0, 0, 0, -zs, 0, 0, -1, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
-      gl.viewport((i % C) * N, (((i / C) | 0) + C) * N, N, N); gl.uniform3f(u.uOff, 0, -60, 0); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 0, -1.8, 0, 0, -1 / span, 0, 0, 0, 0, -107, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
-      tiles.set([(i % C) / C, ((i / C) | 0) / (C * 2), 1 / C, 1 / (C * 2)], i * 4); spans[i] = span; });
-    gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteBuffer(one); gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    for (let pass = 0; pass < 2; pass++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texs[pass], 0); gl.viewport(0, 0, W, Hh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(u.uBake, pass + 1);
+      FO.ARCHETYPES.forEach((a, i) => { const P = protos.get(archKey(a)); if (!P || !P.ready) return; const span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)], zs = 0.5 / Math.max(span, 0.5), E = 0.37 + q * span, x0 = (i % C) * N, y0 = ((i / C) | 0) * N;
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale);
+        gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, 28);
+        // From the side: the eye far off to the south. From 45° up: the same eye, raised. From above: the eye far overhead.
+        gl.viewport(x0, y0, N, N); gl.uniform3f(u.uOff, 0, 0, -60); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 2 / 1.04, 0, 0, 0, 0, -zs, 0, 0, -1, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
+        gl.viewport(x0, y0 + C * N, N, N); gl.uniform3f(u.uOff, 0, -60 * q, -60 * q); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, q / E, -q * zs, 0, 0, -q / E, -q * zs, 0, 0, -0.5 * q / E, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
+        gl.viewport(x0, y0 + 2 * C * N, N, N); gl.uniform3f(u.uOff, 0, -60, 0); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 0, -1.8, 0, 0, -1 / span, 0, 0, 0, 0, -107, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
+        tiles.set([(i % C) / C, ((i / C) | 0) / (C * 3), 1 / C, 1 / (C * 3)], i * 4); spans[i] = span; }); }
+    gl.uniform1f(u.uBake, 0); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteBuffer(one); gl.activeTexture(gl.TEXTURE0);
+    for (const t of texs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
     if (!G.impVao) { G.impVao = gl.createVertexArray(); gl.bindVertexArray(G.impVao); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 0, 1, 1, -1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       for (const a of [5, 6, 7]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); } gl.bindVertexArray(null); }
-    FL.imp = { tex, tiles, spans, atlasPx: G.atlasPx };
+    FL.imp = { tex: texs[0], texN: texs[1], tiles, spans, atlasPx: G.atlasPx };
   }
   const TIER_COL = [[1, 0.25, 0.2], [1, 0.8, 0.2], [0.3, 0.75, 1]];
   /** Choose, ask for, take and draw the forest's cells for this frame. */
@@ -494,7 +530,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     // Arrivals first (a few a frame), then what to draw and what to ask for.
     if (FL.arrived) for (let n = 0; n < FCAP.uploads && FL.arrived.length; n++) { const c = FL.arrived.shift(), w = FL.cells.get(c.key); if (w && w.wait) forestTake(c); }
     const lift = world.peak * 1.4 + 45, sel = FO.selectSphere(PL, FL.geom, cam.pos, FL.range, { lift, cull, max: FCAP.cells }); S.sel = sel.length; S.overCells = sel.overflow || 0;
-    const real = plantsOn && grown && syncAtlas(); if (real && (!FL.imp || FL.imp.atlasPx !== G.atlasPx)) { if (FL.imp) gl.deleteTexture(FL.imp.tex); forestBake(); gl.viewport(0, 0, cv.width, cv.height); }
+    const real = plantsOn && grown && syncAtlas(); if (real && (!FL.imp || FL.imp.atlasPx !== G.atlasPx)) { if (FL.imp) { gl.deleteTexture(FL.imp.tex); gl.deleteTexture(FL.imp.texN); } forestBake(); gl.viewport(0, 0, cv.width, cv.height); }
     const fovPx = cv.height / (2 * Math.tan(FOV / 2)), P = FL.preset, by = new Map(), imp = [], add = (tier, arch, c, o, first, count) => { const k = tier * 16 + arch; let l = by.get(k); if (!l) by.set(k, l = []); l.push(c, o, first, count); S.inst[tier] += count; };
     let asked = 0, total = 0; const BB = FO.BLOCKS * FO.BLOCKS, br = FL.geom.edge / FO.BLOCKS * 0.75;
     for (const s of sel) {
@@ -520,9 +556,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
         gl.uniform4f(u.uDbg, TIER_COL[tier][0], TIER_COL[tier][1], TIER_COL[tier][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0); gl.bindVertexArray(mesh.vao);
         for (let i = 0; i < l.length; i += 4) { const c = l[i], off = l[i + 2] * 32; gl.uniform3fv(u.uOff, l[i + 1]); gl.uniformMatrix3fv(u.uB, false, c.basis); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, l[i + 3]); S.draws++; } }
       if (on) gl.uniform4f(u.uDbg, 0, 0, 0, 0);
-      if (imp.length) { u = G.imp.u; gl.useProgram(G.imp.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); setWx(u, A, H, now); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, FL.imp.tex); gl.uniform1i(u.uImp, 1); gl.bindVertexArray(G.impVao);
+      if (imp.length) { u = G.imp.u; gl.useProgram(G.imp.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); setWx(u, A, H, now); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, FL.imp.tex); gl.uniform1i(u.uImp, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, FL.imp.texN); gl.uniform1i(u.uImpN, 2); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.bindVertexArray(G.impVao);
         gl.uniform4fv(u['uTiles[0]'], FL.imp.tiles); gl.uniform1fv(u['uSpans[0]'], FL.imp.spans); gl.uniform2f(u.uPx, fovPx, P.impostor); gl.uniform4f(u.uDbg, TIER_COL[2][0], TIER_COL[2][1], TIER_COL[2][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0);
-        const day = clamp(dot(sunCol, [0.3, 0.5, 0.2]) * 1.4, 0, 1), sunUp = clamp(dot(B.u, sd) * 2.2 + 0.35, 0, 1); gl.uniform3f(u.uLightA, 0.05 + 0.3 * day, 0.06 + 0.33 * day, 0.09 + 0.4 * day); gl.uniform3f(u.uLightS, 0.75 * sunCol[0] * sunUp, 0.75 * sunCol[1] * sunUp, 0.72 * sunCol[2] * sunUp);
         for (let i = 0; i < imp.length; i += 4) { const c = imp[i], off = imp[i + 2] * 32; gl.uniform3fv(u.uOff, imp[i + 1]); gl.uniformMatrix3fv(u.uB, false, c.basis); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, imp[i + 3]); S.draws++; } }
       gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
     }
@@ -754,26 +789,30 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function sunColAt(p, sd, A) {
     const mu = dot(p, sd), ca = len([p[0] - sd[0] * mu, p[1] - sd[1] * mu, p[2] - sd[2] * mu]), sh = mu < 0 ? clamp((ca - A.R * 0.992) / (A.R * 0.012), 0, 1) : 1; if (sh <= 0) return [0, 0, 0];
     const b = dot(p, sd), c = dot(p, p) - A.Ra * A.Ra, dd = b * b - c, t1 = dd > 0 ? -b + Math.sqrt(dd) : 0, dt = Math.max(t1, 0) / 6; let oR = 0, oM = 0;
-    for (let i = 0; i < 6; i++) { const t = (i + 0.5) * dt, h = Math.max(len([p[0] + sd[0] * t, p[1] + sd[1] * t, p[2] + sd[2] * t]) - A.R, 0); oR += Math.exp(-h / A.Hr) * dt; oM += Math.exp(-h / A.Hm) * dt; }
-    return [0, 1, 2].map((i) => sh * Math.exp(-(A.Br[i] * oR + A.Bm * 1.1 * oM)));
+    for (let i = 0; i < 6; i++) { const t = (i + 0.5) * dt, h = Math.max(len([p[0] + sd[0] * t, p[1] + sd[1] * t, p[2] + sd[2] * t]) - A.R, 0); oR += Math.exp(-h / A.Hr) * dt; oM += Math.exp(-Math.max(h - A.Mb, 0) / A.Hm) * dt; }
+    return [0, 1, 2].map((i) => sh * Math.exp(-(A.Br[i] * oR + A.Bm * 1.1 * (1 - 0.85 * A.Ms) * oM)));
   }
   /* The weather: how much cloud, how much dust and damp in the air (haze, × the clear day's), and how low it lies
    * (fog is haze pressed to the ground). One model serves all of it: the clouds are a shell, the rest is the air's own
    * scattering with other numbers, so the sky, the ground's distance, the sun's colour and the plants all follow. */
-  const WEATHER = { clear: ['Clear', 0, 0.8, 1, 0.45], fair: ['Fair, some cloud', 0.34, 1.1, 1, 0.55], cloudy: ['Cloudy', 0.6, 1.8, 1, 0.7], overcast: ['Overcast', 0.93, 3, 1, 0.8], hazy: ['Hazy', 0.14, 6, 1.2, 1], fog: ['Fog', 0.5, 120, 1, 1] }; // name, cloud, haze ×, how low the haze lies ×, how thick the clear air is ×
-  let wxKey = WEATHER[lsGet('ozone.planetWeather')] ? lsGet('ozone.planetWeather') : 'fair';
-  const cloudH = (A) => A.Hr * 1.6;
-  function air() { const R = world.R, W = WEATHER[wxKey], Hr = 2.4 * Math.sqrt(R), Hm0 = Hr * 0.16, Hm = Hm0 * W[3], k = 6200 / Hr * W[4]; return { R, Hr, Hm, Ra: R + Hr * 7, Br: [5.8e-6 * k, 13.5e-6 * k, 33.1e-6 * k], Bm: 21e-6 * (1200 / Hm0) * 0.22 * W[2], cover: W[1] }; }
+  const WEATHER = { // name, cloud, haze ×, how low the haze lies ×, how thick the clear air is ×, how much of the haze's light has been scattered many times, whether it lies on the ground where you are (fog), what falls (1 rain, 2 snow)
+    clear: ['Clear', 0, 0.8, 1, 0.45, 0, 0, 0], fair: ['Fair, some cloud', 0.34, 1.1, 1, 0.55, 0, 0, 0], cloudy: ['Cloudy', 0.6, 1.8, 1, 0.7, 0.1, 0, 0], overcast: ['Overcast', 0.93, 3, 1, 0.8, 0.3, 0, 0],
+    hazy: ['Hazy', 0.14, 6, 1.2, 1, 0.3, 0, 0], fog: ['Fog', 0.5, 100, 0.6, 1, 0.85, 1, 0], rain: ['Rain', 0.96, 10, 1.6, 0.8, 0.6, 0, 1], snow: ['Snow', 0.95, 18, 1.6, 0.8, 0.8, 0, 2] };
+  let wxKey = WEATHER[lsGet('ozone.planetWeather')] ? lsGet('ozone.planetWeather') : 'fair', fogBase = 0;
+  const cloudH = (A) => A.Hr * 1.6, cloudDeep = (A) => A.Hr * 0.9, CLOUD_LAYERS = 5;
+  function air() { const R = world.R, W = WEATHER[wxKey], Hr = 2.4 * Math.sqrt(R), Hm0 = Hr * 0.16, Hm = Hm0 * W[3], k = 6200 / Hr * W[4]; return { R, Hr, Hm, Ra: R + Hr * 7, Br: [5.8e-6 * k, 13.5e-6 * k, 33.1e-6 * k], Bm: 21e-6 * (1200 / Hm0) * 0.22 * W[2], cover: W[1], Ms: W[5], Mb: W[6] ? fogBase : 0, fall: W[7] }; }
   /** The air between the eye and what stands on the ground near it, as plants are shaded with: what it takes out of a
-   *  metre of the way (ext), the light it gives back (col), and that light as it shows on the screen (tone). */
-  function hazeFor(A, sd, B, sunCol, top) {
-    const h0 = Math.max(0, ground), h1 = Math.max(h0, Math.min(top == null ? len(cam.pos) - A.R : top, A.Ra - A.R)), mean = (H) => (h1 - h0 < 1 ? Math.exp(-h0 / H) : H * (Math.exp(-h0 / H) - Math.exp(-h1 / H)) / (h1 - h0)), dR = mean(A.Hr), dM = mean(A.Hm);
-    const mu = dot(B.f, sd), g = 0.76, pR = 0.0596831 * (1 + mu * mu), pM = Math.min(1.2, 0.1193662 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * Math.pow(1 + g * g - 2 * g * mu, 1.5)));
+   *  metre of the way (ext), the light it gives back (col), and that light as it shows on the screen (tone). The light
+   *  is the sun's half way up that air, not at the ground: under fog the ground is dim and the fog over it is not. */
+  function hazeFor(A, sd, B, top) {
+    const h0 = Math.max(0, ground), h1 = Math.max(h0, Math.min(top == null ? len(cam.pos) - A.R : top, A.Ra - A.R)), mean = (H, b) => { const a0 = Math.max(h0 - b, 0), a1 = Math.max(h1 - b, 0); return a1 - a0 < 1 ? Math.exp(-a0 / H) : H * (Math.exp(-a0 / H) - Math.exp(-a1 / H)) / (a1 - a0); }, dR = mean(A.Hr, 0), dM = mean(A.Hm, A.Mb);
+    const hm = A.R + h0 + Math.min((h1 - h0) / 2, A.Hm) + 2, sunCol = sunColAt([B.u[0] * hm, B.u[1] * hm, B.u[2] * hm], sd, A);
+    const mu = dot(B.f, sd), g = 0.76, pR = 0.0596831 * (1 + mu * mu), pM0 = Math.min(1.2, 0.1193662 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * Math.pow(1 + g * g - 2 * g * mu, 1.5))), pM = pM0 + (0.0796 - pM0) * A.Ms;
     const ext = [0, 1, 2].map((i) => A.Br[i] * dR + A.Bm * 1.1 * dM), col = [0, 1, 2].map((i) => 16 * sunCol[i] * (A.Br[i] * dR * pR + A.Bm * dM * pM) / ext[i]); return { ext, col, tone: col.map((c) => Math.pow(1 - Math.exp(-c * 1.15), 1 / 2.2)) };
   }
   /** What every plant's shader is told of the weather. */
-  function setWx(u, A, H, now) { gl.uniform3fv(u.uCam, cam.pos); gl.uniform4f(u.uCloud, A.cover, A.R + cloudH(A), now / 1000 * 5 / A.R, 5 / A.R); if (u.uAirExt) gl.uniform3fv(u.uAirExt, H.ext); if (u.uAirCol) gl.uniform3fv(u.uAirCol, H.col); if (u.uAirTone) gl.uniform3fv(u.uAirTone, H.tone); }
-  function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
+  function setWx(u, A, H, now) { gl.uniform3fv(u.uCam, cam.pos); gl.uniform4f(u.uCloud, A.cover, A.R + cloudH(A), now / 1000 * 5 / A.R, 5 / A.R); if (u.uAirExt) gl.uniform3fv(u.uAirExt, H.ext); if (u.uAirCol) gl.uniform3fv(u.uAirCol, H.col); if (u.uAirTone) gl.uniform3fv(u.uAirTone, H.tone); if (u.uWx) gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0); }
+  function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform1f(u.uMb, A.Mb); gl.uniform1f(u.uMs, A.Ms); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
 
   function chooseTiles(B, cull) {
     const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(); queue = [];
@@ -806,8 +845,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     raf = requestAnimationFrame(render); if (!active || !world) return; const c0 = performance.now(), rawDt = now - last, dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
     if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
     if (anim) stepAnim(dt); else move(dt); settle(); resize();
-    const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, A = air(), sd = sunDir();
-    const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
+    const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
+    const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
     // The view: the eye at the origin (positions are handed over relative to it), then the lens.
     const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, 0, 0, 0, 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + r] * V[c * 4 + k]; VP[c * 4 + r] = s; }
@@ -819,10 +858,10 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     let u = G.sky.u; gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
-    const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * 5 / R, 5 / R);
+    const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * 5 / R, 5 / R); gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg);
     let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) continue; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.bindVertexArray(t.vao); gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); nt++; }
-    const real = plantsOn && grown && veg.length > 0 && syncAtlas(), sunCol = sunColAt([B.u[0] * (R + ground + 2), B.u[1] * (R + ground + 2), B.u[2] * (R + ground + 2)], sd, A), H = hazeFor(A, sd, B, sunCol); let np = 0, nr = 0;
+    const real = plantsOn && grown && veg.length > 0 && syncAtlas(), sunCol = sunColAt([B.u[0] * (R + ground + 2), B.u[1] * (R + ground + 2), B.u[2] * (R + ground + 2)], sd, A), H = hazeFor(A, sd, B); let np = 0, nr = 0;
     if (veg.length) {
       u = G.tree.u; gl.useProgram(G.tree.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); setWx(u, A, H, now); const nearOn = agl <= 500;
       for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (!c.count || cull(o, c.radius)) continue; gl.uniform3fv(u.uOff, o);
@@ -846,9 +885,15 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       gl.activeTexture(gl.TEXTURE0);
     }
     if (FL.on) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
-    if (A.cover > 0) { // the clouds, over everything solid: seen through where they are thin
-      const inside = len(cam.pos) < R + cloudH(A), Hc = inside ? hazeFor(A, sd, B, sunCol, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uShell, R + cloudH(A)); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao); gl.drawElements(gl.TRIANGLES, G.cldN, gl.UNSIGNED_SHORT, 0); gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (A.cover > 0) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
+      const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao);
+      const lay = []; for (let i = 0; i < CLOUD_LAYERS; i++) lay.push(i / (CLOUD_LAYERS - 1)); lay.sort((a, b) => Math.abs(cloudH(A) + cloudDeep(A) * b - alt) - Math.abs(cloudH(A) + cloudDeep(A) * a - alt));
+      for (const l of lay) { gl.uniform1f(u.uShell, R + cloudH(A) + cloudDeep(A) * l); gl.uniform1f(u.uLay, l); gl.drawElements(gl.TRIANGLES, G.cldN, gl.UNSIGNED_SHORT, 0); }
+      gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (A.fall && len(cam.pos) - R < cloudH(A)) { // rain or snow, under the cloud
+      const dx = -dot(B.u, B.r), dy = -dot(B.u, B.cu), dl = Math.hypot(dx, dy); u = G.fall.u; gl.useProgram(G.fall.p); gl.uniform4f(u.uFall, dl > 0.05 ? dx / dl : 0, dl > 0.05 ? dy / dl : -1, clamp(dl * 1.6, 0, 1), now / 1000 % 1000); gl.uniform3f(u.uKind, A.fall, A.fall === 1 ? 0.5 : 0.8, w / h);
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); }
     if (now - spotAt > 220) { spotAt = now; describeSpot(); readout(sd); }
     if (foot && spot || hover) { u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP);
       if (foot && spot) { gl.uniform3f(u.uOff, foot.center[0] - cam.pos[0], foot.center[1] - cam.pos[1], foot.center[2] - cam.pos[2]); gl.bindVertexArray(G.lineVao); gl.uniform4f(u.uCol, 0.79, 0.93, 0.62, 1); gl.drawArrays(gl.LINE_LOOP, 0, foot.n); if (marker) gl.drawArrays(gl.LINES, foot.n, 2); }

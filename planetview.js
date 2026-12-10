@@ -278,8 +278,8 @@ ${NOISE}${CLOUD}${AIRP}
 uniform vec3 uCam,uSunDir;uniform float uInside,uLay;in vec3 vW;out vec4 o;
 void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.06,m+.06,n);if(a<.01)discard;
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
-  float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.6,1.,uLay); // from under, a thick cloud is grey; its top is the brightest of it
-  vec3 c=vec3(.93)*(tint*day*2.3*body+vec3(.16,.22,.32)*1.3*day)+vec3(.006,.008,.014);
+  float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.45,1.,uLay)*(.8+.4*vnoise(q*23.+1.)); // from under, a thick cloud is grey; its top is the brightest of it
+  vec3 c=vec3(.93)*(tint*day*1.6*body+vec3(.16,.22,.32)*1.3*day)+vec3(.006,.008,.014);
   o=vec4(pow(1.-exp(-airMix(c,dist)*1.15),vec3(1./2.2)),a*.8*smoothstep(8.,60.,dist));}`;
   // Rain and snow: drawn over the picture, falling toward the ground wherever that is on the screen.
   const FALL_FS = `#version 300 es
@@ -807,7 +807,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
    *  is the sun's half way up that air, not at the ground: under fog the ground is dim and the fog over it is not. */
   function hazeFor(A, sd, B, top) {
     const h0 = Math.max(0, ground), h1 = Math.max(h0, Math.min(top == null ? len(cam.pos) - A.R : top, A.Ra - A.R)), mean = (H, b) => { const a0 = Math.max(h0 - b, 0), a1 = Math.max(h1 - b, 0); return a1 - a0 < 1 ? Math.exp(-a0 / H) : H * (Math.exp(-a0 / H) - Math.exp(-a1 / H)) / (a1 - a0); }, dR = mean(A.Hr, 0), dM = mean(A.Hm, A.Mb);
-    const hm = A.R + h0 + Math.min((h1 - h0) / 2, A.Hm) + 2, sunCol = sunColAt([B.u[0] * hm, B.u[1] * hm, B.u[2] * hm], sd, A);
+    const hm = A.R + h0 + Math.min((h1 - h0) / 2, A.Hm * 0.4) + 2, sunCol = sunColAt([B.u[0] * hm, B.u[1] * hm, B.u[2] * hm], sd, A);
     const mu = dot(B.f, sd), g = 0.76, pR = 0.0596831 * (1 + mu * mu), pM0 = Math.min(1.2, 0.1193662 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * Math.pow(1 + g * g - 2 * g * mu, 1.5))), pM = pM0 + (0.06 - pM0) * A.Ms;
     const ext = [0, 1, 2].map((i) => A.Br[i] * dR + A.Bm * 1.1 * dM), col = [0, 1, 2].map((i) => 16 * sunCol[i] * (A.Br[i] * dR * pR + A.Bm * dM * pM) / ext[i]); return { ext, col, tone: col.map((c) => Math.pow(1 - Math.exp(-c * 1.15), 1 / 2.2)) };
   }

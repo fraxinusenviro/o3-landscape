@@ -73,33 +73,69 @@
   }
 
   /* THE BIOMES. name, colour seen from above [r, g, b], how thickly trees stand (0..1), and the mix of the three plant
-   * shapes planetview.js draws: [conifer, broadleaf, shrub]. */
+   * shapes planetview.js draws: [conifer, broadleaf, shrub]; and what the ground itself is made of, as shares of the
+   * GROUNDS below (the photographs planetview.js lays on it). */
+  const GROUNDS = ['grass', 'heath', 'litter', 'needles', 'rock', 'sand', 'lichen', 'snow'];
   const BIOMES = {
-    ice: { name: 'Ice cap', rgb: [232, 239, 244], trees: 0, mix: [0, 0, 1] },
-    tundra: { name: 'Tundra', rgb: [134, 132, 100], trees: 0.05, mix: [0.15, 0, 0.85] },
-    taiga: { name: 'Boreal forest', rgb: [40, 70, 50], trees: 0.82, mix: [0.86, 0.08, 0.06] },
-    steppe: { name: 'Cold steppe', rgb: [152, 146, 100], trees: 0.035, mix: [0.1, 0.1, 0.8] },
-    temperate: { name: 'Temperate forest', rgb: [56, 96, 46], trees: 0.86, mix: [0.24, 0.66, 0.1] },
-    grassland: { name: 'Grassland', rgb: [126, 150, 72], trees: 0.03, mix: [0, 0.4, 0.6] },
-    desert: { name: 'Desert', rgb: [206, 178, 126], trees: 0.012, mix: [0, 0, 1] },
-    savanna: { name: 'Savanna', rgb: [166, 154, 80], trees: 0.06, mix: [0, 0.7, 0.3] },
-    jungle: { name: 'Tropical forest', rgb: [28, 82, 36], trees: 1, mix: [0, 0.9, 0.1] },
-    rock: { name: 'Bare rock', rgb: [116, 110, 102], trees: 0, mix: [0, 0, 1] },
-    beach: { name: 'Beach', rgb: [214, 200, 160], trees: 0, mix: [0, 0, 1] },
-    ocean: { name: 'Ocean', rgb: [22, 60, 96], trees: 0, mix: [0, 0, 1] },
-    seaice: { name: 'Sea ice', rgb: [222, 232, 240], trees: 0, mix: [0, 0, 1] },
+    ice: { name: 'Ice cap', rgb: [232, 239, 244], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
+    tundra: { name: 'Tundra', rgb: [134, 132, 100], trees: 0.05, mix: [0.15, 0, 0.85], ground: [0, 0.6, 0, 0, 0, 0, 0.4, 0] },
+    taiga: { name: 'Boreal forest', rgb: [40, 70, 50], trees: 0.82, mix: [0.86, 0.08, 0.06], ground: [0, 0, 0.2, 0.8, 0, 0, 0, 0] },
+    steppe: { name: 'Cold steppe', rgb: [152, 146, 100], trees: 0.035, mix: [0.1, 0.1, 0.8], ground: [0.55, 0, 0, 0, 0, 0.1, 0.35, 0] },
+    temperate: { name: 'Temperate forest', rgb: [56, 96, 46], trees: 0.86, mix: [0.24, 0.66, 0.1], ground: [0.2, 0, 0.8, 0, 0, 0, 0, 0] },
+    grassland: { name: 'Grassland', rgb: [126, 150, 72], trees: 0.03, mix: [0, 0.4, 0.6], ground: [1, 0, 0, 0, 0, 0, 0, 0] },
+    desert: { name: 'Desert', rgb: [206, 178, 126], trees: 0.012, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.15, 0.85, 0, 0] },
+    savanna: { name: 'Savanna', rgb: [166, 154, 80], trees: 0.06, mix: [0, 0.7, 0.3], ground: [0.6, 0, 0, 0, 0, 0.4, 0, 0] },
+    jungle: { name: 'Tropical forest', rgb: [28, 82, 36], trees: 1, mix: [0, 0.9, 0.1], ground: [0.1, 0, 0.9, 0, 0, 0, 0, 0] },
+    rock: { name: 'Bare rock', rgb: [116, 110, 102], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 1, 0, 0, 0] },
+    beach: { name: 'Beach', rgb: [214, 200, 160], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
+    ocean: { name: 'Ocean', rgb: [22, 60, 96], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
+    seaice: { name: 'Sea ice', rgb: [222, 232, 240], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
   /** The planet of these settings: { p, R, peak, elev(x, y, z, res), climate(x, y, z, e, out), biome(x, y, z, e, slope) }. */
-  function make(params) {
+  /* EDITS. What has been done to a planet by hand, as a list of strokes in the order they were made:
+   *   { t: 'paint', d: [x, y, z], r, b }         the biome b within r metres of the direction d (land only)
+   *   { t: 'sculpt', d: [x, y, z], r, a, m }     m 'add': the ground raised by a metres at d, falling smoothly to nothing
+   *                                              at r; m 'flat': the ground drawn toward the height a within r
+   * The ground and the biomes obey them at every level of detail, so tiles, plants and a landed square all show them.
+   * Strokes are filed under the cells of a coarse grid on the cube's faces, so a point asks only the few that could reach it. */
+  const EG = 48;
+  let EC = null; // the middle of every cell, made once
+  function editFile(cells, R, st) {
+    if (!st || !st.d || !(st.r > 0)) return false; const c = [0, 0, 0], cellAng = PI / 2 / EG * 0.75, ca = Math.cos(Math.min(PI, st.r * 1.25 / R + cellAng));
+    if (!EC) { EC = new Float32Array(6 * EG * EG * 3); for (let f = 0; f < 6; f++) for (let j = 0; j < EG; j++) for (let i = 0; i < EG; i++) { faceDir(f, -1 + (i + 0.5) * 2 / EG, -1 + (j + 0.5) * 2 / EG, c); EC.set(c, ((f * EG + j) * EG + i) * 3); } }
+    for (let k = 0; k < 6 * EG * EG; k++) { if (EC[k * 3] * st.d[0] + EC[k * 3 + 1] * st.d[1] + EC[k * 3 + 2] * st.d[2] < ca) continue; let l = cells.get(k); if (!l) cells.set(k, l = { paint: [], sculpt: [] }); l[st.t === 'paint' ? 'paint' : 'sculpt'].push(st); }
+    return true;
+  }
+  /** The grid cell of a direction (as dirFace, without the array). */
+  function editCell(x, y, z) {
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
+    if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } }
+    else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } }
+    else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
+    const i = Math.min(EG - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * EG)), j = Math.min(EG - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * EG));
+    return (f * EG + j) * EG + i;
+  }
+
+  function make(params, edits) {
     const p = normalize(params), R = p.radius, s0 = p.seed * 193 + 11, N = (k) => makeNoise3(s0 + k);
     const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12);
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
     const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
     const seaBias = 0.09 + 0.23 * p.sea;
+    let index = null, strokes = [];
+    function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
+    /** One more stroke, over those already made. */
+    function addEdit(st) { if (!index) index = new Map(); if (editFile(index, R, st)) strokes.push(st); if (!strokes.length) index = null; }
     function elev(x, y, z, res) {
+      const e = natural(x, y, z, res); if (!index) return e; const l = index.get(editCell(x, y, z)); if (!l || !l.sculpt.length) return e; let h = e;
+      for (const st of l.sculpt) { const dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd >= st.r) continue; const t = 1 - dd / st.r, w = t * t * (3 - 2 * t); h = st.m === 'flat' ? h + (st.a - h) * w : h + st.a * w; }
+      return h;
+    }
+    /** The ground as generated, before anything was done to it by hand. */
+    function natural(x, y, z, res) {
       res = res || 0.5;
       const wx = x + 0.2 * nW1(x * 1.6, y * 1.6, z * 1.6), wy = y + 0.2 * nW2(x * 1.6 + 9.2, y * 1.6, z * 1.6), wz = z + 0.2 * nW3(x * 1.6, y * 1.6 - 5.4, z * 1.6);
       const c = fbm3(nC, wx * 1.15 + 3.1, wy * 1.15, wz * 1.15, 5) - seaBias; let e, wet;
@@ -126,6 +162,7 @@
     function biome(x, y, z, e, slope, res) {
       climate(x, y, z, e, cl); const j = nB(x * R / 260, y * R / 260, z * R / 260) * 0.05 + nB(x * 9 + 2, y * 9, z * 9) * 0.05, t = cl[0] + j, m = cl[1] - j * 0.8;
       if (e <= 0) return t < 0.07 ? 'seaice' : 'ocean';
+      if (index) { const l = index.get(editCell(x, y, z)); if (l) for (let q = l.paint.length - 1; q >= 0; q--) { const st = l.paint[q], dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r * (1 + 2.4 * j)) return st.b; } } // painted: the brush's edge is ragged too
       if (t < 0.1) return 'ice';
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
       if (e < 1.5 && slope < 9 && !(res > 12)) return 'beach'; // a beach is a few metres wide: from far off it is not seen
@@ -134,7 +171,8 @@
       if (t < 0.76) return m < 0.2 ? 'desert' : m < 0.36 ? 'grassland' : 'temperate';
       return m < 0.3 ? 'desert' : m < 0.47 ? 'savanna' : 'jungle';
     }
-    return { p, R, peak, elev, climate, biome };
+    setEdits(edits);
+    return { p, R, peak, elev, natural, climate, biome, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -192,10 +230,10 @@
     for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i, b = a + 1, c = a + g, d = c + 1; ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; }
     return ix;
   }
-  const VERT_BYTES = 24;
+  const VERT_BYTES = 32;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
-   *  data (ArrayBuffer of (n + 3)² vertices of 24 bytes: position relative to the centre and −height as 4 floats, the
-   *  normal as 4 signed bytes, colour and tree cover as 4 unsigned bytes), min, max (heights) }.
+   *  data (ArrayBuffer of (n + 3)² vertices of 32 bytes: position relative to the centre and −height as 4 floats, the
+   *  normal as 4 signed bytes, colour and tree cover as 4 unsigned bytes, the shares of the eight GROUNDS as 8 unsigned bytes), min, max (heights) }.
    *  The outer ring of the lattice is the skirt: the edge's own vertices, sunk. The sea is drawn flat at height 0 and the
    *  shader finds the shore from the height, so the shoreline is as sharp as the picture, not as the mesh. */
   function buildTile(world, f, L, ix, iy, n) {
@@ -214,10 +252,10 @@
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       let up = nx * dx + ny * dy + nz * dz; if (up < 0) { nx = -nx; ny = -ny; nz = -nz; up = -up; }
       const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], col = id === 'ocean' ? BED : B.rgb, sink = edge ? skirt : 0;
-      F[o * 6] = P[k * 3] - dx * sink; F[o * 6 + 1] = P[k * 3 + 1] - dy * sink; F[o * 6 + 2] = P[k * 3 + 2] - dz * sink; F[o * 6 + 3] = id === 'seaice' ? -0.4 : -e;
+      F[o * 8] = P[k * 3] - dx * sink; F[o * 8 + 1] = P[k * 3 + 1] - dy * sink; F[o * 8 + 2] = P[k * 3 + 2] - dz * sink; F[o * 8 + 3] = id === 'seaice' ? -0.4 : -e;
       const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127);
-      U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255);
-      if (!edge) { if (e < min) min = e; if (e > max) max = e; const r2 = F[o * 6] * F[o * 6] + F[o * 6 + 1] * F[o * 6 + 1] + F[o * 6 + 2] * F[o * 6 + 2]; if (r2 > rad) rad = r2; }
+      U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255); for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(B.ground[w] * 255);
+      if (!edge) { if (e < min) min = e; if (e > max) max = e; const r2 = F[o * 8] * F[o * 8] + F[o * 8 + 1] * F[o * 8 + 1] + F[o * 8 + 2] * F[o * 8 + 2]; if (r2 > rad) rad = r2; }
     }
     return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, data, min, max };
   }
@@ -283,5 +321,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, VERT_BYTES, normalize, sourceId, parseSource, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
+  return { RADII, LIMITS, BIOMES, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
 });

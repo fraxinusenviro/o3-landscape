@@ -70,7 +70,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function explore(at) { if (busy) return; status('Opening the planet…', 'busy'); setTimeout(() => { try { open(pick, planetName(), at); status(''); box.hidden = true; } catch (e) { console.error(e); status('The planet could not be drawn: ' + (e.message || e), 'error'); } }, 30); }
 
   /* ====================================================================================================== the view */
-  const TILE_N = 48, VEG_R = 300, EYE = 1.7, FOV = 55 * PI / 180;
+  const TILE_N = 48, VEG_R = 300, FAR_R = 1500, EYE = 1.7, FOV = 55 * PI / 180;
   let el = null, cv = null, gl = null, G = null, world = null, wname = '', active = false, raf = 0, last = 0, frame = 0;
   const cam = { pos: [0, 0, 1], h: [0, 1, 0], pitch: -PI / 2, mode: 'orbit' }, keys = new Set();
   let sunLon = 0, spin = false, marker = null, auto = null, spot = null, spotAt = 0, anim = null, tiles = new Map(), chunks = new Map(), queue = [], vqueue = [], agl = 1, ground = 0, landSize = 1000, foot = null, footKey = '', stats = {};
@@ -83,6 +83,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <div class="gv-panel">
 <label class="gv-row" title="Where the sun stands: turn it to move the day round the planet">Sun <input id="gvSun" class="range" type="range" min="0" max="360" step="1" /></label>
 <label class="gv-check" title="Let the day pass on its own: one turn in eight minutes"><input id="gvSpin" type="checkbox" /> Let the day pass</label>
+<div class="gv-tools"><b>Work on the planet</b>
+<div class="gv-toolbar" role="group" aria-label="Tool"><button type="button" data-gvtool="look" title="Look and travel only: nothing is changed">LOOK</button><button type="button" data-gvtool="paint" title="Paint a biome on the land: its ground, its plants and its colour from orbit">PAINT</button><button type="button" data-gvtool="raise" title="Raise the ground under the brush">RAISE</button><button type="button" data-gvtool="lower" title="Lower the ground under the brush (below the sea, the sea comes in)">LOWER</button><button type="button" data-gvtool="level" title="Level the ground to the height where the stroke began">LEVEL</button></div>
+<label class="gv-row" id="gvBiomeRow" hidden>Biome <select id="gvBiome"></select></label>
+<label class="gv-row" id="gvBrushRow" hidden title="The brush's radius on the ground">Brush <input id="gvBrush" class="range" type="range" min="0" max="100" step="1" /><output id="gvBrushValue"></output></label>
+<div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
+<small id="gvEdits"></small>
+<label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label></div>
 <div class="gv-land"><b>Working square</b><small id="gvSpot">—</small>
 <label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
 <button id="gvLand" class="primary-button" type="button" title="Cut this square out of the planet, flat, and open it as a project: hydrology, biomes, earthworks and the studios">LAND HERE <span class="button-arrow">→</span></button>
@@ -125,21 +132,30 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;
-uniform mat4 uVP;uniform vec3 uOff,uCam;out vec3 vRel,vN,vIn,vTr,vSun;out vec4 vCol;out float vDep;
-void main(){vec3 rel=aPos.xyz+uOff;vRel=rel;vN=aNrm.xyz;vCol=aCol;vDep=aPos.w;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;out vec3 vRel,vN,vIn,vTr,vSun,vTex;out vec4 vCol,vGa,vGb;out float vDep;
+void main(){vec3 rel=aPos.xyz+uOff;vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vDep=aPos.w;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   const TER_FS = `#version 300 es
-precision highp float;
-uniform vec3 uSunDir;uniform vec3 uCam;uniform float uVegR,uDeep,uTime;
-in vec3 vRel,vN,vIn,vTr,vSun;in vec4 vCol;in float vDep;out vec4 o;
+precision highp float;precision highp sampler2DArray;
+uniform vec3 uSunDir;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn;uniform sampler2DArray uGT;uniform vec3 uGAvg[7];
+in vec3 vRel,vN,vIn,vTr,vSun,vTex;in vec4 vCol,vGa,vGb;in float vDep;out vec4 o;
 ${NOISE}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 void main(){vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
-  float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.);vec3 amb=vec3(.16,.22,.32)*day*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
+  float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.);
   vec3 alb=pow(vCol.rgb,vec3(2.2));float fine=exp(-dist/900.);
   alb*=mix(1.,.72+.56*(.6*vnoise(wp*.55)+.4*vnoise(wp*.06)),.25+.75*fine)*mix(1.,.86+.28*vnoise(wp*.004),1.-fine*.5);
   if(vDep<=0.){float nf=exp(-dist/70.),d1=vnoise(wp*2.7),d2=vnoise(wp*11.),d3=vnoise(wp*.23); // the ground close to: grain, and patches a few metres across
-    alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);alb=mix(alb,alb*vec3(1.16,1.05,.78),clamp((d3-.45)*1.6,0.,1.)*fine*.7);n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf);}
+    alb=mix(alb,alb*vec3(1.16,1.05,.78),clamp((d3-.45)*1.6,0.,1.)*fine*.7);
+    if(uTexOn>0.){ // the ground photographed: each biome's own mix of grass, heath, litter, needles, rock, sand and lichen
+      vec3 bw=pow(abs(up),vec3(8.));bw/=bw.x+bw.y+bw.z;vec3 gx=dFdx(vTex),gy=dFdy(vTex),ratio=vec3(0.),photo=vec3(0.);float ws=0.;
+      for(int i=0;i<7;i++){float wi=i<4?vGa[i]:vGb[i-4];if(wi<.03)continue;float l=float(i);vec3 t=vec3(0.);
+        if(bw.x>.02)t+=textureGrad(uGT,vec3(vTex.yz,l),gx.yz,gy.yz).rgb*bw.x;if(bw.y>.02)t+=textureGrad(uGT,vec3(vTex.xz,l),gx.xz,gy.xz).rgb*bw.y;if(bw.z>.02)t+=textureGrad(uGT,vec3(vTex.xy,l),gx.xy,gy.xy).rgb*bw.z;
+        t=pow(t,vec3(2.2));ratio+=wi*t/uGAvg[i];photo+=wi*t;ws+=wi;}
+      if(ws>.05){ratio/=ws;photo/=ws;alb=mix(alb,mix(alb*ratio,photo,.45),exp(-dist/240.)*min(ws*1.5,1.));}
+    }else alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);
+    n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf);}
+  vec3 amb=vec3(.16,.22,.32)*day*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
   vec3 c;
   if(vDep>0.){ // the sea: its bed through shallow water, deep blue beyond, the sun's glint and the sky on it
     vec3 nw=up;if(dist<1500.){vec3 r=vec3(vnoise(wp*.7+uTime*.6),vnoise(wp*.7+17.-uTime*.5),vnoise(wp*.7+31.+uTime*.4))-.5;nw=normalize(up+(r-up*dot(r,up))*.16*exp(-dist/500.));}
@@ -147,23 +163,59 @@ void main(){vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length
     c=wc*(vSun*ndl*2.6+amb);float fr=.02+.98*pow(1.-max(dot(nw,v),0.),5.);c=mix(c,vec3(.2,.34,.56)*day+vec3(.002,.003,.006),fr*.7);
     c+=vSun*pow(max(dot(nw,normalize(uSunDir+v)),0.),1400.)*2.;c=mix(c,vec3(.8)*(vSun*ndl+amb),(1.-smoothstep(0.,.22,vDep))*.5*fine);
   }else{
-    float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
+    float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
     alb*=mix(1.,.72,(1.-smoothstep(0.,.5,-vDep))*fine);
     c=alb*(vSun*max(dot(n,uSunDir),0.)*2.6+amb);
   }
   o=vec4(tone(c*vTr+vIn),1.);}`;
+  // Plants far off: three simple shapes, coloured as the species they stand for. Within uNear the engine's own plants take over.
   const TREE_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aK;
 layout(location=3) in vec3 iPos;layout(location=4) in vec3 iSc;layout(location=5) in vec3 iCol;
-uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff;uniform float uVegR;out vec3 vN,vC;out float vK;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff;uniform float uVegR,uNear;out vec3 vN,vC;out float vK;
 void main(){float c=cos(iSc.z),s=sin(iSc.z);vec3 p=vec3((aP.x*c-aP.z*s)*iSc.x,aP.y*iSc.y,(aP.x*s+aP.z*c)*iSc.x),n=vec3(aN.x*c-aN.z*s,aN.y,aN.x*s+aN.z*c);
-  vec3 base=iPos+uOff;float k=1.-smoothstep(.8*uVegR,uVegR,length(base));vec3 rel=base+uB*p*k;vN=uB*n;vK=aK;vC=iCol;gl_Position=uVP*vec4(rel,1.);}`;
+  vec3 base=iPos+uOff;float dl=length(base),k=(1.-smoothstep(.8*uVegR,uVegR,dl))*(uNear>0.?smoothstep(.86*uNear,uNear,dl):1.);vec3 rel=base+uB*p*k;vN=uB*n;vK=aK;vC=iCol;gl_Position=uVP*vec4(rel,1.);}`;
   const TREE_FS = `#version 300 es
 precision highp float;
 uniform vec3 uSunDir,uSunCol,uUpDir;in vec3 vN,vC;in float vK;out vec4 o;
 void main(){vec3 n=normalize(vN);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));
   vec3 c=alb*(uSunCol*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012));
+  o=vec4(pow(1.-exp(-c*1.15),vec3(1./2.2)),1.);}`;
+  // Plants near: the engine's own (veg/trees.js, trees.js), drawn as veg/preview.js draws them, under this planet's sun.
+  const PLANT_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNorm;layout(location=2) in vec2 aUV;layout(location=3) in float aPart;layout(location=4) in float aAO;
+layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uWind;uniform vec2 uFade;uniform float uTime;
+out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO;
+void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPos.y,aPos.x*s+aPos.z*c)*iPos.w,ln=vec3(aNorm.x*c-aNorm.z*s,aNorm.y,aNorm.x*s+aNorm.z*c);
+  float ph=uTime*uWind.z*.35+iRot.x*3.+dot(iPos.xyz,vec3(.07));vec3 sp=lp;sp.xz+=vec2(sin(ph),cos(ph*.83))*uWind.x*lp.y*aPos.y*4.;if(aPart>1.5)sp+=ln*sin(uTime*uWind.z+dot(lp,vec3(2.3)))*uWind.y*.12;
+  vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));
+  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;vTint=iRot.yz;gl_Position=uVP*vec4(vRel,1.);}`;
+  const PLANT_FS = `#version 300 es
+precision highp float;
+in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO;
+uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor;uniform float uProjScale;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
+void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=vPart>1.5;vec3 base;
+  if(vPart<.5){float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}
+  else if(vPart<1.5)base=uDead*(.8+.3*n3(vP*18.));
+  else if(vPart<2.5){vec3 wp=vP*uProjScale,an=abs(ln);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);vec4 t=textureLod(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy),1.5);base=recolor(mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6)));}
+  else if(vPart<3.5){vec4 t=texture(uAtlas,vUV);vec2 sz=vUV*vec2(textureSize(uAtlas,0));float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
+    vec3 fn=normalize(cross(dFdx(vRel),dFdy(vRel)));if(t.a*(1.+lod*.28)*smoothstep(.06,.32,abs(dot(fn,V)))<.5)discard;
+    base=t.rgb*mix(.8,1.15,n3(vP*1.7));base=mix(base,base*vec3(1.12,1.04,.74),smoothstep(.55,.9,n3(vP*.38+7.3))*.45);base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));
+    float age=clamp(fract(vPart)/.45,0.,1.);base=recolor(mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age));}
+  else if(vPart<4.5)base=uAvg*mix(.75,1.15,n3(vP*9.))*(.55+.6*clamp(vAO,0.,1.));
+  else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
+  base=mix(base,base*vec3(1.4,1.12,.55),vTint.y)*vTint.x;
+  if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
+  float ndl=dot(n,uSunDir),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);
+  vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
+  vec3 c=lin*(amb+uSunCol*diff*2.6*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
+  if(leaf)c+=lin*uSunCol*vec3(1.,1.05,.6)*pow(max(dot(-V,uSunDir),0.),4.)*.7;
   o=vec4(pow(1.-exp(-c*1.15),vec3(1./2.2)),1.);}`;
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
@@ -192,45 +244,199 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), line: program(LINE_VS, LINE_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), line: program(LINE_VS, LINE_FS) };
     G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
-    G.lineVao = gl.createVertexArray(); G.lineBuf = gl.createBuffer(); gl.bindVertexArray(G.lineVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    const lines = () => { const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); return [vao, buf]; };
+    [G.lineVao, G.lineBuf] = lines(); [G.ringVao, G.ringBuf] = lines();
+    // The ground's photographs (textures/ground_*.jpg), one layer each, in the order of planet.js GROUNDS; drawn once all have come.
+    const TS = 512, names = PL.GROUNDS.slice(0, 7); G.gt = gl.createTexture(); G.gavg = new Float32Array(21).fill(0.2); G.texOn = 0; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, TS, TS, 7);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    Promise.all(names.map((nm, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data; let s = [0, 0, 0];
+      for (let k = 0; k < px.length; k += 64) for (let q = 0; q < 3; q++) s[q] += Math.pow(px[k + q] / 255, 2.2); for (let q = 0; q < 3; q++) G.gavg[i * 3 + q] = Math.max(0.004, s[q] / (px.length / 64));
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; })))
+      .then(() => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); G.texOn = 1; }).catch((e) => console.warn('[planet] the ground is drawn without its photographs: ' + (e.message || e)));
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('The graphics context was lost. Close the planet and open it again.', 'error'); });
+  }
+  /** The foliage atlas (veg/atlas.js, painted by the engine as it starts, repainted when its leaf scans arrive) in this context. */
+  function syncAtlas() {
+    let A = null; try { A = treeAtlas; } catch (e) { /* the engine is not up */ } if (!A || !A.pixels) return false; if (G.atlasPx === A.pixels) return true;
+    if (!G.atlas) G.atlas = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, A.width, A.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, A.pixels); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    G.atlasPx = A.pixels; G.atlasAvg = A.avg || {}; return true;
   }
   const say = (m, kind) => { const e = $p('gvStatus'); if (!e) return; e.textContent = m || ''; e.dataset.kind = kind || ''; e.hidden = !m; };
 
   /* ------------------------------------------------------------------------------------------------------- tiles */
   function upload(t) {
-    const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, 20);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame };
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28);
+    // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 3.2) + 3.2) % 3.2) };
   }
-  function makeTile(f, L, ix, iy) { const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (!t) { t = upload(PL.buildTile(world, f, L, ix, iy, TILE_N)); tiles.set(key, t); } return t; }
+  function makeTile(f, L, ix, iy) {
+    const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (t && !t.stale) return t;
+    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } t = upload(PL.buildTile(world, f, L, ix, iy, TILE_N)); tiles.set(key, t); return t;
+  }
   function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; }
-  function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } }
+  function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } for (const s of c.sub) { for (const g of s.g) gl.deleteBuffer(g.buf); if (s.cover) for (const g of s.cover) gl.deleteBuffer(g.buf); } }
 
-  /* The plants of one small tile: grown from the biome, the same every time. */
+  /* ------------------------------------------------------------------------------------------------- the plants
+   * Near the eye the plants are the engine's own: trees and shrubs grown by veg/trees.js (three levels of detail each,
+   * leaves from the foliage atlas), grass, sedge, forbs, heath and stones from trees.js. Each biome has its list; one
+   * model of each kind is grown the first time a planet is opened (a second or two in all, a little each frame) and
+   * every plant of that kind is a copy of it, turned, sized and tinted. Until they are grown, and beyond DETAIL metres,
+   * the same plants stand as simple shapes. The species are those the engine knows — northern ones, which stand in
+   * for the tropics' as well. [weight, species, stage, form, size ×] */
+  const DETAIL = 130, COVER_R = 42;
+  const FLORA = {
+    taiga: [[3, 'rspruce'], [2, 'bspruce'], [2, 'bfir'], [1.3, 'bfir', 'juvenile'], [0.8, 'tamarack'], [1, 'wbirch'], [0.5, 'witherod']],
+    temperate: [[3, 'smaple'], [2, 'rmaple'], [2, 'ybirch'], [1.1, 'hemlock'], [0.9, 'wpine'], [1.3, 'smaple', 'juvenile'], [0.5, 'bfir', 'juvenile'], [0.8, 'hobblebush']],
+    jungle: [[3, 'smaple', 'mature', '', 1.5], [2, 'rmaple', 'mature', '', 1.35], [2, 'ybirch', 'mature', '', 1.4], [1.6, 'smaple', 'juvenile'], [1.6, 'hobblebush', 'mature', '', 1.6]],
+    savanna: [[2, 'rmaple', 'mature', 'open', 0.7], [1, 'huckleberry'], [0.6, 'alder']],
+    grassland: [[1, 'rmaple', 'mature', 'open'], [1, 'wbirch'], [1.2, 'alder']],
+    tundra: [[1, 'bspruce', 'juvenile', 'stunted'], [2, 'laurel'], [2, 'rhodora'], [3, 'blueberry']],
+    steppe: [[1, 'jpine', 'mature', 'stunted'], [2, 'huckleberry'], [2, 'blueberry']],
+    desert: [[2, 'huckleberry'], [1, 'laurel']],
+  };
+  // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
+  const COVER = {
+    grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6], ['rock', 0.004, 0.5, 0.9]],
+    steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4], ['rock', 0.006, 0.45, 0.9]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4], ['rock', 0.01, 0.5, 0.9]],
+    taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
+    jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['rock', 0.008, 0.5, 0.9], ['grass', 0.015, 0.35, 0.5]], rock: [['rock', 0.012, 0.7, 0.9]],
+  };
+  const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
+  const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
+  const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
+  const meshOf = (arr) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+    [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
+  /** What the engine has to grow plants with, or null where it is not up (then the simple shapes stand everywhere). */
+  function nursery() { try { if (typeof VegTrees === 'undefined' || typeof VegAtlas === 'undefined' || !treeAtlas || !treeModelData) return null; return { VT: VegTrees, VA: VegAtlas, models: treeModelData }; } catch (e) { return null; } }
+  /** Queue every kind of plant the biomes call for, and grow them one at a time between frames. */
+  function growAll() {
+    if (protos.size || !plantsOn) return; const N = nursery(); if (!N) return; const reg = (nm) => { const r = N.VA.regionsFor(nm)[0]; return [r.u0, r.v0, r.u1, r.v1]; };
+    for (const id in FLORA) for (const e of FLORA[id]) { const k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: 10, tall: 0 }); growing.push(k); } }
+    for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = N.models[nm] || []; vs.forEach((m, i) => { const l = m.lods[nm === 'heath' ? Math.min(1, m.lods.length - 1) : 0];
+      protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: [meshOf(l)], mat: { leafA: M[1], leafB: M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
+    const step = () => { const k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k), e = P.e;
+      try { const o = { stage: e[2] || 'mature', seed: 7 + protos.size * 13 + k.length }; if (e[3]) o.form = e[3]; const T = N.VT.generateTree(e[1], o), m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
+        P.lods = T.lods.map(meshOf); P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
+      } catch (err) { console.warn('[planet] ' + k + ' could not be grown: ' + (err.message || err)); P.failed = true; }
+      setTimeout(step, 12); };
+    // Sizes are needed at once, to plant by (the shapes far off are the same plants): the generator's own figure for each.
+    for (const k of growing) { const P = protos.get(k), e = P.e; try { const o = { stage: e[2] || 'mature' }; if (e[3]) o.form = e[3]; P.h = (Number(N.VT.resolveTreeParams(e[1], o).heightM) || 6) * (e[4] || 1); } catch (err) { P.h = 6; }
+      P.kind = P.h < 4.5 && !/spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 2 : /spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 0 : 1; }
+    setTimeout(step, 60);
+  }
+  const FALLBACK_H = { rspruce: 19, bspruce: 13, bfir: 15, tamarack: 16, wbirch: 16, smaple: 22, rmaple: 19, ybirch: 20, hemlock: 21, wpine: 26, jpine: 13 };
+  /** The size and kind of a plant of the list, whether or not the engine is there to grow it. */
+  function plantOf(e) { const P = protos.get(pkey(e)); if (P) return P; const con = /spruce|fir|pine|hemlock|tamarack/.test(e[1]); let h = (FALLBACK_H[e[1]] || 1.2) * (e[4] || 1); if (e[2] === 'juvenile') h *= 0.4; if (e[3] === 'stunted') h *= 0.45; return { h, kind: h < 4.5 && !con ? 2 : con ? 0 : 1, key: pkey(e) }; }
+
+  /* The plants of one small tile: grown from the biome, the same every time. Each is filed twice: as a simple shape
+   * (drawn far off), and by its kind in one of four quarters of the tile (drawn near, each quarter at its own detail). */
   const TREE_COL = { taiga: [30, 60, 42], temperate: [60, 104, 44], jungle: [34, 96, 40], savanna: [112, 122, 52], grassland: [84, 116, 50], tundra: [104, 106, 66], steppe: [128, 124, 74], desert: [124, 126, 82] };
-  function makeChunk(f, L, ix, iy) {
-    const R = world.R, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, edge = PL.tileEdge(R, L), cN = Math.max(4, Math.round(edge / 3.3)), d = [0, 0, 0], d2 = [0, 0, 0];
-    PL.faceDir(f, u0 + size / 2, v0 + size / 2, d); const up = [d[0], d[1], d[2]], center = [d[0] * R, d[1] * R, d[2] * R], fr = PL.frame(up), out = [[], [], []];
+  function makeChunk(f, L, ix, iy, far) {
+    const R = world.R, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, edge = PL.tileEdge(R, L), cN = Math.max(4, Math.round(edge / (far ? 8.5 : 3.3))), big = far ? 1.55 : 1, d = [0, 0, 0], d2 = [0, 0, 0];
+    PL.faceDir(f, u0 + size / 2, v0 + size / 2, d); const up = [d[0], d[1], d[2]], center = [d[0] * R, d[1] * R, d[2] * R], fr = PL.frame(up), out = [[], [], []], subs = [0, 1, 2, 3].map(() => new Map());
     let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 2654435761); const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
     for (let j = 0; j < cN; j++) for (let i = 0; i < cN; i++) {
       const a = rnd(), b = rnd(), pr = rnd(), ty = rnd(), sz = rnd(), ro = rnd(), tint = rnd();
       PL.faceDir(f, u0 + (i + a) / cN * size, v0 + (j + b) / cN * size, d); const e = world.elev(d[0], d[1], d[2], 1); if (e < 0.5) continue;
-      const id = world.biome(d[0], d[1], d[2], e, 0), B = PL.BIOMES[id]; if (pr > B.trees * 0.92) continue;
+      const id = world.biome(d[0], d[1], d[2], e, 0), B = PL.BIOMES[id], list = FLORA[id]; if (!list || pr > B.trees * 0.92) continue;
       PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
-      const k = ty < B.mix[0] ? 0 : ty < B.mix[0] + B.mix[1] ? 1 : 2, c = TREE_COL[id] || [70, 100, 50], warm = id === 'jungle' ? 1.35 : id === 'savanna' ? 0.55 : 1;
-      const h = k === 0 ? 8 + 15 * sz : k === 1 ? (6 + 13 * sz) * warm : 0.5 + 1.6 * sz, w = k === 2 ? h * (0.9 + 0.8 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
-      out[k].push(d[0] * r - center[0], d[1] * r - center[1], d[2] * r - center[2], w, h, ro * 6.283, c[0] / 255 * sh * cool, c[1] / 255 * sh * (k === 0 ? 0.9 : 1), c[2] / 255 * sh);
+      let tw = 0; for (const q of list) tw += q[0]; let pickW = ty * tw, en = list[0]; for (const q of list) { pickW -= q[0]; if (pickW <= 0) { en = q; break; } }
+      const P = plantOf(en), k = P.kind; if (far && k === 2) continue; const c = P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
+      const x = d[0] * r - center[0], y = d[1] * r - center[1], z = d[2] * r - center[2];
+      out[k].push(x, y, z, w, h, ro * 6.283, c[0] / 255 * sh * cool, c[1] / 255 * sh * (k === 0 ? 0.9 : 1), c[2] / 255 * sh);
+      if (far) continue; const sm = subs[(i * 2 >= cN ? 1 : 0) + (j * 2 >= cN ? 2 : 0)]; let arr = sm.get(P.key); if (!arr) sm.set(P.key, arr = []); arr.push(x, y, z, h, ro * 6.283, 0.86 + 0.28 * tint, id === 'savanna' || id === 'steppe' || id === 'desert' ? 0.35 + 0.4 * tint : 0);
     }
     const m = out.map((arr, k) => { if (!arr.length) return null; const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, G.mesh[k].b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); for (let q = 0; q < 3; q++) { gl.enableVertexAttribArray(3 + q); gl.vertexAttribPointer(3 + q, 3, gl.FLOAT, false, 36, q * 12); gl.vertexAttribDivisor(3 + q, 1); }
       gl.bindVertexArray(null); return { vao, buf, n: arr.length / 9 }; });
-    return { m, center, basis: new Float32Array([fr.e[0], fr.e[1], fr.e[2], up[0], up[1], up[2], fr.n[0], fr.n[1], fr.n[2]]), up, radius: edge * 0.75 + 30, used: frame, count: out[0].length / 9 + out[1].length / 9 + out[2].length / 9 };
+    const sub = far ? [] : subs.map((sm, q) => { const uu = u0 + size * (q & 1 ? 0.75 : 0.25), vv = v0 + size * (q & 2 ? 0.75 : 0.25); PL.faceDir(f, uu, vv, d); const e = Math.max(0, world.elev(d[0], d[1], d[2], 4)), rr = R + e;
+      return { c: [d[0] * rr, d[1] * rr, d[2] * rr], u0: u0 + (q & 1 ? size / 2 : 0), v0: v0 + (q & 2 ? size / 2 : 0), cover: null, g: [...sm].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; }) }; });
+    return { m, sub, far: !!far, f, size: size / 2, edge: edge / 2, seed: s, center, basis: new Float32Array([fr.e[0], fr.e[1], fr.e[2], up[0], up[1], up[2], fr.n[0], fr.n[1], fr.n[2]]), up, radius: edge * 0.75 + 30, used: frame, count: out[0].length / 9 + out[1].length / 9 + out[2].length / 9 };
+  }
+  /** What grows on the ground of one quarter of a small tile: made when the eye comes near. */
+  function makeCover(c, sb, qi) {
+    const R = world.R, d = [0, 0, 0], G4 = 4, bio = [], lists = new Map(); let s = (c.seed ^ (qi * 40503 + 977)) | 0; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+    for (let j = 0; j < G4; j++) for (let i = 0; i < G4; i++) { PL.faceDir(c.f, sb.u0 + (i + 0.5) / G4 * c.size, sb.v0 + (j + 0.5) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 1); bio.push(e > 0.4 ? world.biome(d[0], d[1], d[2], e, 0) : ''); }
+    const area = c.edge * c.edge / (G4 * G4);
+    for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
+      for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv) continue; let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
+        for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 0.5); if (e < 0.4) continue;
+          const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
+          arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti, nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : 0); } } }
+    sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
+  }
+
+  /* ---------------------------------------------------------------------------------------------- work by hand
+   * Biomes painted and ground raised, lowered or levelled on the planet itself (planet.js keeps the strokes and makes
+   * the ground and the biomes obey them). A stroke is told to the world, and what it reaches is drawn again: the
+   * tiles a few each frame, nearest first, the plants as they come back into reach. The strokes are kept in this
+   * browser, by planet, so a planet opened again is as it was left and a square landed on it has them too. */
+  const BIOME_IDS = Object.keys(PL.BIOMES), LAND_BIOMES = BIOME_IDS.filter((b) => !/ocean|seaice|beach/.test(b)), MAX_EDITS = 6000;
+  const editKey = (p) => 'ozone.planetEdits.' + [p.seed, p.radius, p.sea, p.relief, p.temp].join(':');
+  function loadEdits(p) { try { const a = JSON.parse(lsGet(editKey(PL.normalize(p))) || '[]'); return a.map((q) => q[0] === 0 ? { t: 'paint', d: [q[1], q[2], q[3]], r: q[4], b: BIOME_IDS[q[5]] || 'grassland', g: q[6] } : { t: 'sculpt', d: [q[1], q[2], q[3]], r: q[4], a: q[5], m: q[0] === 2 ? 'flat' : 'add', g: q[6] }); } catch (e) { return []; } }
+  function saveEdits() { const r6 = (v) => Math.round(v * 1e7) / 1e7, r2 = (v) => Math.round(v * 100) / 100, list = world.edits.map((st) => [st.t === 'paint' ? 0 : st.m === 'flat' ? 2 : 1, r6(st.d[0]), r6(st.d[1]), r6(st.d[2]), r2(st.r), st.t === 'paint' ? BIOME_IDS.indexOf(st.b) : r2(st.a), st.g || 0]);
+    if (list.length) lsSet(editKey(world.p), JSON.stringify(list)); else try { localStorage.removeItem(editKey(world.p)); } catch (e) { /* no storage */ } syncTools(); }
+  let tool = 'look', brushR = 60, brushB = 'temperate', hover = null, stroke = null, ringKey = '', clearAt = 0;
+  /** Draw again what lies within `reach` metres of the direction d (everything, with no d). */
+  function redraw(d, reach) {
+    if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
+    const R = world.R, p = [d[0] * R, d[1] * R, d[2] * R], near = (c, r) => { const x = c[0] - p[0], y = c[1] - p[1], z = c[2] - p[2], q = r + reach + world.peak; return x * x + y * y + z * z < q * q; };
+    for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
+  }
+  /** One touch of the brush at the direction d. */
+  function stamp(d) {
+    if (world.edits.length >= MAX_EDITS) { say('This planet has all the strokes it can keep (' + MAX_EDITS + '). Undo some, or clear them.', 'error'); return false; }
+    const e = world.elev(d[0], d[1], d[2], 1), g = stroke ? stroke.g : (world.edits.reduce((m, s) => Math.max(m, s.g || 0), 0) + 1), dd = [d[0], d[1], d[2]];
+    if (tool === 'paint') { if (e <= 0) return false; world.addEdit({ t: 'paint', d: dd, r: brushR, b: brushB, g }); }
+    else if (tool === 'level') world.addEdit({ t: 'sculpt', d: dd, r: brushR, a: stroke && stroke.level != null ? stroke.level : e, m: 'flat', g });
+    else world.addEdit({ t: 'sculpt', d: dd, r: brushR, a: (tool === 'lower' ? -1 : 1) * brushR * 0.12, m: 'add', g });
+    redraw(dd, brushR * 1.3); return true;
+  }
+  function undo() { const E = world.edits; if (!E.length) return; const g = E[E.length - 1].g || 0, keep = E.filter((s) => (s.g || 0) !== g || !g && s !== E[E.length - 1]); world.setEdits(keep); redraw(); saveEdits(); }
+  function setTool(t) { tool = t; stroke = null; hover = null; syncTools(); }
+  function syncTools() {
+    if (!el) return; for (const b of el.querySelectorAll('[data-gvtool]')) { const on = b.dataset.gvtool === tool; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    el.dataset.tool = tool; $p('gvBiomeRow').hidden = tool !== 'paint'; $p('gvBrushRow').hidden = tool === 'look'; const n = world ? world.edits.length : 0, groups = world ? new Set(world.edits.map((s) => s.g || 0)).size : 0;
+    $p('gvUndo').disabled = !n; $p('gvClear').disabled = !n; $p('gvClear').textContent = 'CLEAR ALL'; clearAt = 0; $p('gvBrushValue').textContent = km(brushR);
+    $p('gvEdits').textContent = n ? `${groups} stroke${groups === 1 ? '' : 's'} on this planet, kept in this browser.` : tool === 'look' ? 'Paint biomes or shape the ground, here on the planet.' : tool === 'paint' ? 'Drag on the land to paint. Right-drag or Shift-drag still turns the view.' : 'Drag on the ground to shape it. Right-drag or Shift-drag still turns the view.';
+    cv.style.cursor = tool === 'look' ? '' : 'crosshair';
+  }
+  /** The brush's outline on the ground under the pointer. */
+  function ring() {
+    if (!hover || tool === 'look') return null; const key = hover.join(',') + brushR + world.edits.length; const c = [hover[0] * world.R, hover[1] * world.R, hover[2] * world.R]; if (key === ringKey) return c; ringKey = key;
+    const fr = PL.frame(hover), pts = [], n = 64, a = brushR / world.R, ca = Math.cos(a), sa = Math.sin(a), lift = 0.25 + brushR * 0.01;
+    for (let i = 0; i < n; i++) { const t = i / n * 2 * PI, x = Math.cos(t) * sa, z = Math.sin(t) * sa, d = unit([hover[0] * ca + fr.e[0] * x + fr.n[0] * z, hover[1] * ca + fr.e[1] * x + fr.n[1] * z, hover[2] * ca + fr.e[2] * x + fr.n[2] * z]), r = world.R + elevAt(d, Math.max(1, brushR / 20)) + lift; pts.push(d[0] * r - c[0], d[1] * r - c[1], d[2] * r - c[2]); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.ringBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW); return c;
+  }
+
+  /** The pointer moved: the brush follows it, and marks the ground while a stroke is being made. True if it was the brush's. */
+  function brushMove(e, p) {
+    if (tool === 'look' || !world || anim) return false; const r = cv.getBoundingClientRect(); hover = pickAt(e.clientX - r.left, e.clientY - r.top); if (!stroke || !p) return false;
+    if (hover && Math.acos(clamp(dot(hover, stroke.last), -1, 1)) * world.R >= brushR * 0.4) { stamp(hover); stroke.last = hover; } p.x = e.clientX; p.y = e.clientY; return true;
+  }
+  function brushDown(e) {
+    if (tool === 'look' || !world || anim || e.button !== 0 || e.shiftKey) return; const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (!hit) return; hover = hit;
+    stroke = { g: world.edits.reduce((m, s) => Math.max(m, s.g || 0), 0) + 1, last: hit, level: tool === 'level' ? world.elev(hit[0], hit[1], hit[2], 1) : null }; if (!stamp(hit)) stroke = null;
+  }
+  function brushUp() { if (!stroke) return false; stroke = null; saveEdits(); return true; }
+  const brushMax = () => Math.min(3000, world.R * 0.25), brushFrom = (v) => 3 * Math.pow(brushMax() / 3, v / 100), brushTo = (r) => clamp(Math.round(100 * Math.log(r / 3) / Math.log(brushMax() / 3)), 0, 100);
+  function bindTools() {
+    for (const b of el.querySelectorAll('[data-gvtool]')) b.addEventListener('click', () => setTool(b.dataset.gvtool));
+    $p('gvBiome').innerHTML = LAND_BIOMES.map((b) => `<option value="${b}">${PL.BIOMES[b].name}</option>`).join(''); $p('gvBiome').value = brushB; $p('gvBiome').addEventListener('change', (e) => { brushB = e.target.value; });
+    $p('gvBrush').addEventListener('input', (e) => { brushR = Math.round(brushFrom(Number(e.target.value))); $p('gvBrushValue').textContent = km(brushR); ringKey = ''; if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
+    $p('gvUndo').addEventListener('click', () => { if (world) undo(); });
+    $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); });
+    $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); });
+    cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
   }
 
   /* ------------------------------------------------------------------------------------------------------ the eye */
@@ -286,17 +492,17 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function bind() {
     const pts = new Map(); let moved = 0, pinch = 0, midY = 0;
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); moved = pts.size > 1 ? 99 : 0; cv.focus({ preventScroll: true });
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); moved = pts.size > 1 ? 99 : 0; cv.focus({ preventScroll: true }); if (pts.size === 1) brushDown(e); else brushUp();
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); midY = (a.y + b.y) / 2; } });
     cv.addEventListener('pointermove', (e) => {
-      const p = pts.get(e.pointerId); if (!p || !world || anim) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      const p = pts.get(e.pointerId); if (brushMove(e, p)) return; if (!p || !world || anim) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), my = (a.y + b.y) / 2; zoom(Math.log(pinch / Math.max(d, 1)) * 1.6); pinch = d; if (cam.mode === 'orbit') cam.pitch = clamp(cam.pitch + (my - midY) * 0.004, -PI / 2, 0.35); midY = my; return; }
-      const turnIt = cam.mode !== 'orbit' || p.b === 2 || p.sh;
+      const turnIt = cam.mode !== 'orbit' || p.b === 2 || p.sh || tool !== 'look';
       if (turnIt) { yaw(dx * 0.0042); cam.pitch = clamp(cam.pitch + dy * 0.0042, cam.mode === 'orbit' ? -PI / 2 : -1.45, cam.mode === 'orbit' ? 0.35 : 1.45); }
       else { const B = basis(), D = agl / Math.max(0.25, Math.sin(-cam.pitch)), mpp = Math.min(2 * D * Math.tan(FOV / 2) / cv.clientHeight, world.R * 0.004); slide(B.r, -dx * mpp); slide(basis().h, dy * mpp); }
     });
-    const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (p && moved < 5 && world && !anim && cam.mode === 'orbit' && p.b === 0) { const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit) { marker = hit; spotAt = 0; } } };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+    const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (brushUp()) return; if (p && moved < 5 && world && !anim && tool === 'look' && cam.mode === 'orbit' && p.b === 0) { const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit) { marker = hit; spotAt = 0; } } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); brushUp(); });
     cv.addEventListener('dblclick', (e) => { if (!world || anim) return; const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit && cam.mode === 'orbit') flyTo(hit, Math.max((len(cam.pos) - world.R) * 0.35, elevAt(hit) + 60), cam.pitch, 'orbit', 1.6); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); if (world && !anim) zoom(clamp(e.deltaY, -300, 300) * 0.0016); }, { passive: false });
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
@@ -305,7 +511,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     window.addEventListener('keyup', (e) => { if (!active) return; keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); e.stopPropagation(); }, true);
     window.addEventListener('blur', () => keys.clear());
     const fwd = $p('gvFwd'); fwd.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('fwd'); fwd.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fwd.addEventListener(ev, () => keys.delete('fwd'));
-    for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode));
+    for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode)); bindTools();
     $p('gvSun').addEventListener('input', (e) => { sunLon = Number(e.target.value); if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
     $p('gvSpin').addEventListener('change', (e) => { spin = e.target.checked; });
     $p('gvSize').addEventListener('change', (e) => { landSize = Number(e.target.value); spotAt = 0; footKey = ''; });
@@ -341,7 +547,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   async function land(p, lat, lon, size, pname, aoi) {
     if (busy) return; busy = true; box.classList.add('busy'); const note = active ? say : status, btn = $p('gvLand'); if (btn) btn.disabled = true;
     try {
-      p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p), source = PL.sourceId(p, lat, lon), P = PL.patch(w, lat, lon, size);
+      p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p, loadEdits(p)), source = PL.sourceId(p, lat, lon), P = PL.patch(w, lat, lon, size);
       // Open sea is not a place to work: a square needs some land in it.
       { let dry = 0; for (let j = 0; j < 24 && !dry; j++) for (let i = 0; i < 24 && !dry; i++) if (P.height((i / 23 - 0.5) * size, (j / 23 - 0.5) * size) > 0.3) dry = 1; if (!dry) { note('That square is all sea. Choose a spot with some land in it.', 'error'); return; } }
       const nm = (aoi && aoi.name) || `${pname || PL.nameFor(p)} · ${where(lat, lon)}`, A = ML().areas, same = (x) => x.kind === 'planet' && PL.sourceId(x.planet, x.lat, x.lon) + '|' + x.size === source + '|' + size;
@@ -374,7 +580,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function chooseTiles(B, cull) {
     const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(); queue = [];
     for (const w of want) {
-      const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); continue; }
+      const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); if (t.stale) queue.push(w); continue; } // worked on since it was drawn: shown as it was until it is drawn again
       queue.push(w); let L = w[1], ix = w[2], iy = w[3];
       while (L > 0) { L--; ix >>= 1; iy >>= 1; const k2 = w[0] + '/' + L + '/' + ix + '/' + iy, a = tiles.get(k2); if (a) { covers.set(k2, a); break; } }
     }
@@ -384,15 +590,18 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); w[5] = cull([d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]], PL.tileEdge(world.R, w[1])) ? 1 : 0; }
     queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); return out;
   }
+  /* Two rings of plants: every one of them within VEG_R, and beyond that to FAR_R (and from higher up) about one in
+   * seven, drawn larger, in tiles four times the size — a forest seen from the air is its crowns, not its stems. */
   function chooseChunks() {
-    if (agl > 500 || anim && agl > 200) { vqueue = []; return []; }
-    const R = world.R, L = clamp(Math.round(Math.log2(PI * R / 2 / 48)), 0, 20), edge = PL.tileEdge(R, L), u = unit(cam.pos), fr = PL.frame(u), n = Math.ceil(VEG_R / (edge * 0.8)), seen = new Set(), out = []; vqueue = [];
-    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-      const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > VEG_R + edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
-      const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]), m = 1 << L;
-      const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = fc[0] + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
-      const c = chunks.get(key); if (c) { c.used = frame; out.push(c); } else vqueue.push([fc[0], L, ix, iy, dd, key]);
-    }
+    vqueue = []; if (agl > 3200 || anim && agl > 200) return [];
+    const R = world.R, L0 = clamp(Math.round(Math.log2(PI * R / 2 / 48)), 0, 20), u = unit(cam.pos), fr = PL.frame(u), out = [];
+    for (const far of [0, 1]) { if (!far && agl > 500) continue; const L = Math.max(0, L0 - 2 * far), rad = far ? FAR_R : VEG_R, edge = PL.tileEdge(R, L), n = Math.ceil(rad / (edge * 0.8)), seen = new Set();
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+        const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > rad + edge || far && agl < 500 && dd < VEG_R * 0.8 - edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
+        const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]), m = 1 << L;
+        const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = (far ? 'F' : '') + fc[0] + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
+        const c = chunks.get(key); if (c) { c.used = frame; out.push(c); } else vqueue.push([fc[0], L, ix, iy, dd * (far ? 0.5 : 1), key, far]);
+      } }
     vqueue.sort((a, b) => a[4] - b[4]); return out;
   }
   function render(now) {
@@ -408,24 +617,44 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     const draw = chooseTiles(B, cull), veg = chooseChunks();
     // Make what is missing: a few milliseconds of it a frame.
     { const t0 = performance.now(); let made = 0; while (queue.length && (made < 1 || performance.now() - t0 < 7)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
-      while (vqueue.length && performance.now() - t0 < 10) { const q = vqueue.shift(), c = makeChunk(q[0], q[1], q[2], q[3]); chunks.set(q[5], c); veg.push(c); } }
+      while (vqueue.length && performance.now() - t0 < 10) { const q = vqueue.shift(), c = makeChunk(q[0], q[1], q[2], q[3], q[6]); chunks.set(q[5], c); veg.push(c); } }
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     let u = G.sky.u; gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
-    const vegOn = veg.length ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000);
-    let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) continue; gl.uniform3fv(u.uOff, c); gl.bindVertexArray(t.vao); gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); nt++; }
-    let np = 0; if (veg.length) {
-      u = G.tree.u; gl.useProgram(G.tree.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunColAt(cam.pos, sd, A)); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uVegR, VEG_R);
-      for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (!c.count || cull(o, c.radius)) continue; gl.uniform3fv(u.uOff, o); gl.uniformMatrix3fv(u.uB, false, c.basis);
+    const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg);
+    let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) continue; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.bindVertexArray(t.vao); gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); nt++; }
+    const real = plantsOn && grown && veg.length > 0 && syncAtlas(), sunCol = sunColAt([B.u[0] * (R + ground + 2), B.u[1] * (R + ground + 2), B.u[2] * (R + ground + 2)], sd, A); let np = 0, nr = 0;
+    if (veg.length) {
+      u = G.tree.u; gl.useProgram(G.tree.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); const nearOn = agl <= 500;
+      for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (!c.count || cull(o, c.radius)) continue; gl.uniform3fv(u.uOff, o);
+        if (c.far) { gl.uniform1f(u.uVegR, FAR_R + agl * 0.6); gl.uniform1f(u.uNear, nearOn ? VEG_R * 0.94 : 0); } else { gl.uniform1f(u.uVegR, VEG_R); gl.uniform1f(u.uNear, real ? DETAIL : 0); } gl.uniformMatrix3fv(u.uB, false, c.basis);
         for (let k = 0; k < 3; k++) { const m = c.m[k]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[k].n, m.n); np += m.n; } }
     }
+    if (real) {
+      // The engine's plants near the eye: gathered by kind (one set of colours each), each quarter-tile at the detail its distance asks.
+      const by = new Map(); let budget = 1; const add = (g, c, o, lod) => { let l = by.get(g.key); if (!l) by.set(g.key, l = []); l.push(g, c, o, lod); };
+      for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (c.far || len(o) > DETAIL + c.radius + 20) continue;
+        for (let qi = 0; qi < 4; qi++) { const sb = c.sub[qi], so = [sb.c[0] - cam.pos[0], sb.c[1] - cam.pos[1], sb.c[2] - cam.pos[2]], dist = len(so); if (dist > DETAIL + c.edge || cull(so, c.edge * 0.75 + 32)) continue;
+          const lod = dist < 20 ? 0 : dist < 44 ? 1 : 2; for (const g of sb.g) add(g, c, o, lod);
+          if (dist < COVER_R + c.edge * 0.75) { if (!sb.cover && budget-- > 0) makeCover(c, sb, qi); if (sb.cover) for (const g of sb.cover) add(g, c, o, 0); } } }
+      u = G.plant.u; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
+      for (const [key, l] of by) { const P = protos.get(key); if (!P || !P.ready) continue; const M = P.mat;
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); gl.uniform3fv(u.uWind, M.wind);
+        if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
+        for (let i = 0; i < l.length; i += 4) { const g = l[i], c = l[i + 1], mesh = P.lods[Math.min(l[i + 3], P.lods.length - 1)]; gl.uniform3fv(u.uOff, l[i + 2]); gl.uniformMatrix3fv(u.uB, false, c.basis);
+          gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); nr += g.n; } }
+      gl.activeTexture(gl.TEXTURE0);
+    }
     if (now - spotAt > 220) { spotAt = now; describeSpot(); readout(sd); }
-    if (foot && spot) { u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3f(u.uOff, foot.center[0] - cam.pos[0], foot.center[1] - cam.pos[1], foot.center[2] - cam.pos[2]); gl.bindVertexArray(G.lineVao);
-      gl.uniform4f(u.uCol, 0.79, 0.93, 0.62, 1); gl.drawArrays(gl.LINE_LOOP, 0, foot.n); if (marker) gl.drawArrays(gl.LINES, foot.n, 2); }
+    if (foot && spot || hover) { u = G.line.u; gl.useProgram(G.line.p); gl.uniformMatrix4fv(u.uVP, false, VP);
+      if (foot && spot) { gl.uniform3f(u.uOff, foot.center[0] - cam.pos[0], foot.center[1] - cam.pos[1], foot.center[2] - cam.pos[2]); gl.bindVertexArray(G.lineVao); gl.uniform4f(u.uCol, 0.79, 0.93, 0.62, 1); gl.drawArrays(gl.LINE_LOOP, 0, foot.n); if (marker) gl.drawArrays(gl.LINES, foot.n, 2); }
+      const rc = ring(); if (rc) { gl.uniform3f(u.uOff, rc[0] - cam.pos[0], rc[1] - cam.pos[1], rc[2] - cam.pos[2]); gl.bindVertexArray(G.ringVao); gl.uniform4f(u.uCol, 1, 0.86, 0.45, 1); gl.drawArrays(gl.LINE_LOOP, 0, 64); } }
     gl.bindVertexArray(null);
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
-    stats = { tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, chunks: chunks.size, agl, mode: cam.mode };
+    stats = { tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
@@ -438,7 +667,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
-    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p); }
+    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); }
     wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
@@ -449,7 +678,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       const rho = R * 3.1; cam.pos = [best[0] * rho, best[1] * rho, best[2] * rho]; cam.h = PL.frame(best).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = null; sunLon = ((PL.latLon(best)[1] - 38) % 360 + 360) % 360;
     }
     anim = null; keys.clear(); spotAt = 0; footKey = ''; $p('gvSun').value = String(Math.round(sunLon)); if (typeof setRangeBackground === 'function') setRangeBackground($p('gvSun')); say('');
-    el.hidden = false; active = true; document.body.classList.add('planet-open'); syncModes(); resize(); settle();
+    el.hidden = false; active = true; document.body.classList.add('planet-open'); syncModes(); resize(); settle(); growAll();
+    { const b = $p('gvBrush'); brushR = clamp(brushR, 3, brushMax()); b.value = String(brushTo(brushR)); if (typeof setRangeBackground === 'function') setRangeBackground(b); stroke = null; hover = null; syncTools(); }
     // The first picture whole: the tiles it needs are made before it is shown (a fraction of a second).
     { const t0 = performance.now(); for (let f = 0; f < 6; f++) makeTile(f, 0, 0, 0); const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }); for (const w of want) { if (performance.now() - t0 > 700) break; makeTile(w[0], w[1], w[2], w[3]); } }
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); cv.focus({ preventScroll: true });
@@ -474,6 +704,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   window.OzonePlanetUI = { select, openSource, explore, land, state: () => ({ ...pick }) };
   window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
-    finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3])); },
-    set sun(v) { sunLon = v; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
+    finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6])); },
+    set sun(v) { sunLon = v; }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
+    /** One stroke of the current tool at a place (for tests): brush radius r metres, biome b. */
+    stroke(lat, lon, r, b) { if (r) brushR = r; if (b) brushB = b; const d = PL.dirOf(lat, lon); stroke = { g: world.edits.reduce((m, q) => Math.max(m, q.g || 0), 0) + 1, last: d, level: tool === 'level' ? world.elev(d[0], d[1], d[2], 1) : null }; const ok = stamp(d); stroke = null; saveEdits(); return ok; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
 })();

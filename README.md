@@ -161,9 +161,32 @@ same on any radius.
 sun's glint and the sky's reflection, so the shoreline is exact from orbit and from the beach. Polar seas freeze.
 
 **The plants** are grown round the viewer and nowhere else: below about 500 m, the ground within 300 m is planted in
-tiles about 48 m across from the biome there — conifers, broadleaved trees and shrubs, a few thousand to twenty thousand
-at a time — and the tiles left behind are dropped. There is no budget for the planet, only for what is near. Beyond the
-plants the forest is its canopy colour on the ground; under them the ground is litter.
+tiles about 48 m across from the biome there, a few thousand to twenty thousand plants at a time, and the tiles left
+behind are dropped. There is no budget for the planet, only for what is near. Within 130 m they are the engine's own
+plants: the trees and shrubs of `veg/trees.js` with the foliage atlas, at three levels of detail by distance, and
+within 42 m the ground between them carries grass, sedge, forbs, heath and stones. Each biome has its list (boreal:
+red and black spruce, balsam fir, tamarack, white birch; temperate: sugar and red maple, yellow birch, hemlock, white
+pine; tundra and steppe: stunted spruce or jack pine over heath shrubs; and so on). One model of each kind is grown
+when a planet is first opened, over a second or two; every plant of that kind is a copy of it, turned, sized and
+tinted. Farther off, and until the models are grown, the same plants stand as simple shapes in the species' colours.
+**Detailed plants near you** in the panel turns the engine's plants off, for a lighter picture.
+
+**The ground** near the eye is photographed: each biome is a mix of the engine's ground pictures (grass, heath, leaf
+litter, needles, rock, sand, lichen), laid on the sphere without seams and fading into the biome's colour with distance.
+
+**Work on the planet.** The panel's tools act on the globe itself, in any way of travelling, from orbit or on foot:
+
+| Tool | What a drag does |
+| --- | --- |
+| **Paint** | Lays the chosen biome on the land under the brush: its ground, its plants, its colour from orbit. The brush's edge is ragged, like the planet's own. |
+| **Raise / Lower** | Lifts or sinks the ground under the brush, most at its middle. Ground sunk below the sea floods. |
+| **Level** | Draws the ground toward the height where the stroke began. |
+
+The brush is 3 m to 3 km across (no more than a quarter of the radius); its outline follows the pointer on the ground.
+While a tool is chosen a drag works the ground, and right-drag or Shift-drag turns the view. **Undo** takes back the
+last stroke, **Clear all** everything. The strokes are kept in this browser, by planet (seed and settings), up to
+6,000 of them; the planet opened again is as it was left, and a square landed on worked ground has the new ground and
+biomes.
 
 **Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
@@ -175,11 +198,15 @@ listed in the recent areas as *Square of a planet*; a project keeps only the pla
 square is generated again when it is opened. The **◍ GLOBE** button in the top bar goes back to the planet, over the
 square.
 
-Limits, plainly: what is done to a square (earthworks, paint, placed objects) is not drawn back onto the globe. The
+Limits, plainly: what is done to a square (earthworks, paint, placed objects) is not drawn back onto the globe, and
+work on the globe is kept in the browser it was done in, not in a project file. A square landed before the globe was
+worked on keeps its stored biome paint until it is repainted. Nothing can be placed on the globe (objects, roads,
+buildings: land a square for those). The
 engine's biomes are the northern ones of Atlantic Canada, so a square takes the nearest of them — conifer forest where
 the planet is boreal, hardwood where it is warm, barrens for tundra and desert, meadow and pasture for grassland and
 savanna; a landed desert is a heath barren, not a desert. The planet has no rivers or lakes of its own (a landed square
-gets its streams from the hydrology), no clouds, and its plants are simple shapes, not the plant library. Colours on the
+gets its streams from the hydrology) and no clouds. Its plants are the engine's northern species, which stand in for
+the tropics' and the desert's as well: a tropical forest here is tall maple and birch, not palms. Colours on the
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
 
 How it is made: `planet.js` is the planet as numbers (pure, tested in `test/planet.test.js`): `elev(direction, detail)`

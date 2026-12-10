@@ -69,9 +69,9 @@ test('tiles: few and coarse from far off, fine underfoot, none beyond the horizo
 test('a tile: its lattice, skirt and colours; neighbours meet along their edge', () => {
   const w = PL.make({ seed: 42 }), n = 16, g = n + 3, a = PL.buildTile(w, 4, 3, 3, 4, n), b = PL.buildTile(w, 4, 3, 4, 4, n), A = new Float32Array(a.data), B = new Float32Array(b.data);
   assert.equal(a.data.byteLength, g * g * PL.VERT_BYTES); assert.equal(PL.tileIndices(n).length, (g - 1) * (g - 1) * 6); assert.ok(Math.max(...PL.tileIndices(n)) === g * g - 1);
-  for (let j = 1; j <= n + 1; j++) { const ka = (j * g + n + 1) * 6, kb = (j * g + 1) * 6; for (let c = 0; c < 3; c++) assert.ok(Math.abs(A[ka + c] + a.center[c] - (B[kb + c] + b.center[c])) < 0.02, 'a crack between neighbours'); assert.ok(Math.abs(A[ka + 3] - B[kb + 3]) < 1e-3); }
+  for (let j = 1; j <= n + 1; j++) { const ka = (j * g + n + 1) * 8, kb = (j * g + 1) * 8; for (let c = 0; c < 3; c++) assert.ok(Math.abs(A[ka + c] + a.center[c] - (B[kb + c] + b.center[c])) < 0.02, 'a crack between neighbours'); assert.ok(Math.abs(A[ka + 3] - B[kb + 3]) < 1e-3); }
   // Vertices sit on the sphere at their height (the sea at 0); the skirt hangs below.
-  const at = (i, j) => { const k = (j * g + i) * 6; return [A[k] + a.center[0], A[k + 1] + a.center[1], A[k + 2] + a.center[2], A[k + 3]]; };
+  const at = (i, j) => { const k = (j * g + i) * 8; return [A[k] + a.center[0], A[k + 1] + a.center[1], A[k + 2] + a.center[2], A[k + 3]]; };
   for (const [i, j] of [[1, 1], [5, 9], [n + 1, n + 1]]) { const v = at(i, j); assert.ok(Math.abs(Math.hypot(v[0], v[1], v[2]) - (w.R + Math.max(0, -v[3]))) < 0.05); }
   assert.ok(Math.hypot(...at(0, 5).slice(0, 3)) < Math.hypot(...at(1, 5).slice(0, 3)) - 1); assert.ok(a.radius > PL.tileEdge(w.R, 3) * 0.5 && a.radius < PL.tileEdge(w.R, 3) * 1.2); assert.ok(a.min <= a.max);
   const I8 = new Int8Array(a.data), k = (5 * g + 5) * PL.VERT_BYTES + 16; assert.ok(Math.abs(Math.hypot(I8[k], I8[k + 1], I8[k + 2]) - 127) < 3, 'a unit normal');
@@ -95,4 +95,27 @@ test('the square cut from the planet is a world the engine\'s biome layout takes
 test('the picture of the planet: a disc with air round it', () => {
   const pv = PL.preview(PL.make({ seed: 42 }), 64, 10, 30), a = (i, j) => pv.rgba[(j * 64 + i) * 4 + 3];
   assert.equal(pv.rgba.length, 64 * 64 * 4); assert.equal(a(32, 32), 255); assert.equal(a(0, 0), 0); assert.ok(pv.land >= 0 && pv.land <= 1); assert.ok(Object.keys(pv.share).length > 2);
+});
+
+test('edits: sculpting moves the ground and painting changes the biome, only where the brush reached', () => {
+  const p = { seed: 42 }, plain = PL.make(p); let spot = null;
+  fib(600, (x, y, z) => { if (spot) return; const e = plain.elev(x, y, z, 2); if (e > 30 && plain.biome(x, y, z, e, 0) === 'temperate') spot = [x, y, z]; });
+  const fr = PL.frame(spot), off = (m) => { const a = m / plain.R, v = [spot[0] * Math.cos(a) + fr.e[0] * Math.sin(a), spot[1] * Math.cos(a) + fr.e[1] * Math.sin(a), spot[2] * Math.cos(a) + fr.e[2] * Math.sin(a)]; return v; };
+  const w = PL.make(p, [{ t: 'sculpt', d: spot, r: 200, a: 40, m: 'add' }, { t: 'paint', d: spot, r: 300, b: 'desert' }]);
+  const e0 = plain.elev(...spot, 1); assert.ok(Math.abs(w.elev(...spot, 1) - (e0 + 40)) < 1e-9); assert.equal(w.natural(...spot, 1), e0);
+  const half = off(100); assert.ok(Math.abs(w.elev(...half, 1) - plain.elev(...half, 1) - 20) < 0.5, 'half the rise halfway out');
+  const out = off(201); assert.equal(w.elev(...out, 1), plain.elev(...out, 1)); const far = off(5000); assert.equal(w.elev(...far, 1), plain.elev(...far, 1));
+  assert.equal(w.biome(...spot, w.elev(...spot, 1), 0), 'desert'); assert.equal(w.biome(...off(150), 50, 0), 'desert'); const beyond = off(420); assert.equal(w.biome(...beyond, 50, 0), plain.biome(...beyond, 50, 0));
+  assert.equal(w.biome(...spot, -3, 0), plain.biome(...spot, -3, 0), 'the sea is not painted');
+  // Flatten draws the ground to a level; a later stroke lies over an earlier one; clearing brings the planet back.
+  w.setEdits([{ t: 'sculpt', d: spot, r: 150, a: 12, m: 'flat' }, { t: 'paint', d: spot, r: 100, b: 'desert' }, { t: 'paint', d: spot, r: 60, b: 'taiga' }]);
+  assert.ok(Math.abs(w.elev(...spot, 1) - 12) < 1e-9); assert.equal(w.biome(...spot, 12, 0), 'taiga'); assert.equal(w.edits.length, 3);
+  w.setEdits([]); assert.equal(w.elev(...spot, 1), e0); assert.equal(w.biome(...spot, e0, 0), 'temperate');
+  // A tile and the landed square show them.
+  w.setEdits([{ t: 'sculpt', d: spot, r: 400, a: 60, m: 'add' }]); const ll = PL.latLon(spot), P = PL.patch(w, ll[0], ll[1], 500), Q = PL.patch(plain, ll[0], ll[1], 500); assert.ok(Math.abs(P.height(0, 0) - Q.height(0, 0) - 60) < 1e-6);
+  const [f, u, v] = PL.dirFace(...spot), L = 6, m = 1 << L, a = PL.buildTile(w, f, L, Math.floor((u + 1) / 2 * m), Math.floor((v + 1) / 2 * m), 16), b = PL.buildTile(plain, f, L, Math.floor((u + 1) / 2 * m), Math.floor((v + 1) / 2 * m), 16); assert.ok(a.max > b.max + 20);
+});
+
+test('every biome says what its ground is made of', () => {
+  assert.equal(PL.GROUNDS.length, 8); for (const [id, B] of Object.entries(PL.BIOMES)) { assert.equal(B.ground.length, 8, id); assert.ok(Math.abs(B.ground.reduce((s, v) => s + v, 0) - 1) < 1e-9, id); }
 });

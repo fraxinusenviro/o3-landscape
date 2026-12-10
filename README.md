@@ -332,7 +332,14 @@ globe are per tile vertex, so biome edges are soft from orbit and sharpen as you
 **From orbit**, a far tile's colour at each point is the mean of five places round it, so a biome's edge is a gradient,
 not a staircase of cells; and the ground carries detail at every scale down to what a pixel covers (kilometre mottling,
 drier and greener country, bare rock on steep slopes, then fields and stands, then grain), each scale fading to its mean
-as it gets finer than a pixel, so nothing sparkles.
+as it gets finer than a pixel, so nothing sparkles. High up, the land is lit per pixel by relief finer than its mesh
+(made of the same noise as its mottling, so ridges and their colour agree, and stronger in mountains), and its biomes'
+colours are a little stronger. The sea's waves are too small to see from there, but they still roughen it: the sun's glint
+spreads into a broad bright patch, as on photographs of the Earth from space (lakes and rivers stay smoother). Seen from
+space, the air round the planet's edge glows: blue on the day side, warm along the terminator, nothing at night, tinted by
+the chosen atmosphere, fading in as you climb and gone near the ground. Behind it are two layers of stars, each star with
+its own colour, and a faint nebula of two colours lying along a band of the sky, with dark lanes of dust in it; its colours
+and the band's direction come from the planet's seed, so each planet has its own sky.
 
 How it is made: `planet.js` is the planet as numbers (pure, tested in `test/planet.test.js`): `elev(direction, detail)`
 from seeded 3D noise sampled on the sphere itself, so there is no seam or pole pinch; a climate from latitude, height and

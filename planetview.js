@@ -136,18 +136,31 @@ float cloudShade(vec3 wp,vec3 sd){if(uCloud.x<=0.)return 1.;float t=(uCloud.y-le
   // The air between the eye and a plant: what of its colour comes through, and the haze's own light in its place.
   const AIRP = `
 uniform vec3 uAirExt,uAirCol;vec3 airMix(vec3 c,float d){vec3 T=exp(-uAirExt*d);return c*T+uAirCol*(1.-T);}`;
+  // Seen from space: the air round the planet's edge glows, blue on the day side, warm along the terminator, nothing at night.
+  const HALO = `
+uniform vec4 uHalo; // the glow's tint, and how strongly (0 near the ground: it fades in as the eye climbs to orbit)
+vec3 halo(vec3 p,float h,float sc){float lit=dot(normalize(p),uSunDir);return uHalo.rgb*uHalo.w*exp(-max(h,0.)/sc)*mix(vec3(1.,.42,.16),vec3(.45,.68,1.),smoothstep(-.08,.45,lit))*smoothstep(-.3,.12,lit);}`;
   const SKY_VS = `#version 300 es
 precision highp float;layout(location=0) in vec2 aP;out vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,1.,1.);}`;
   const SKY_FS = `#version 300 es
 precision highp float;
 #define NS 10
-${ATMO}${NOISE}
-in vec2 vP;uniform vec3 uCam,uF,uRt,uUp,uZenT,uHorT;uniform vec2 uTan;out vec4 o;
+${ATMO}${NOISE}${HALO}
+in vec2 vP;uniform vec3 uCam,uF,uRt,uUp,uZenT,uHorT,uNebA,uNebB,uNebX;uniform vec2 uTan;out vec4 o;
+const mat3 ROT=mat3(.788,-.37,.49,.56,.79,-.25,-.26,.49,.83); // each octave turned, so the noise's grid does not show
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vnoise(p);p=ROT*p*2.07+1.7;a*=.5;}return s/.97;}
+// Space behind the planet: two layers of stars (bright and sparse, faint and many), each with its own colour, and a
+// nebula of two colours (the planet's own, from its seed) lying along a band of the sky, with darker lanes of dust in it.
+vec3 space(vec3 rd){vec3 c=vec3(0.);for(int l=0;l<2;l++){float sz=l==0?190.:520.;vec3 q=rd*sz,ci=floor(q);float s=hash(ci+float(l)*17.);vec3 d=fract(q)-.5-(vec3(hash(ci+7.1),hash(ci+3.7),hash(ci+9.3))-.5)*.6;
+    float st=step(l==0?.955:.93,s)*(1.-smoothstep(0.,l==0?.07:.06,length(d)))*(l==0?.4+3.*fract(s*91.7):.25+.6*fract(s*53.3));c+=st*mix(vec3(1.,.8,.62),vec3(.72,.84,1.),fract(s*37.3));}
+  float bd=dot(rd,uNebX),band=exp(-bd*bd*9.),f3=fbm(rd*6.3+2.),w=(f3-.5)*2.2,f1=fbm(rd*2.4+uNebX*4.+w),f2=fbm(rd*3.7-uNebX*9.-w); // swirled by the dust's own noise: wisps, not blobs
+  vec3 neb=(uNebA*smoothstep(.56,.86,f1)+uNebB*smoothstep(.6,.9,f2)*.8)*(.06+.94*band)*smoothstep(.36,.6,f3);
+  return c*(1.+band*.6)+neb*.05+vec3(.62,.66,.75)*band*smoothstep(.45,.75,f3)*.004;}
 void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCam,rd,uR);bool hit=g.x>0.&&g.y>0.;vec3 tr;vec3 c=inscatter(uCam,rd,hit?g.x:1e12,tr);
   c*=mix(uHorT,uZenT,pow(clamp(dot(rd,normalize(uCam)),0.,1.),.45)); // the atmosphere's look: its sky's colours
   if(!hit){float mu=dot(rd,uSunDir);c+=tr*uSunI*(smoothstep(.99985,.99995,mu)*40.+pow(max(mu,0.),900.)*.5);
-    vec3 q=rd*190.,ci=floor(q);float s=hash(ci);vec3 d=fract(q)-.5-(vec3(hash(ci+7.1),hash(ci+3.7),hash(ci+9.3))-.5)*.6;
-    float star=step(.955,s)*(1.-smoothstep(0.,.07,length(d)))*(.4+3.*fract(s*91.7));c+=tr*star*vec3(.9,.95,1.)*(1.-smoothstep(.0,.12,max(c.b,c.g)));}
+    c+=tr*space(rd)*(1.-smoothstep(.0,.12,max(c.b,c.g)));
+    float b=dot(uCam,rd);if(uHalo.w>0.&&b<0.){vec3 pc=uCam-rd*b;c+=halo(pc,length(pc)-uR,uHr*1.3);}}
   o=vec4(tone(c),1.);}`;
   const TER_VS = `#version 300 es
 precision highp float;
@@ -184,9 +197,10 @@ vec3 wScat(float kind){return kind<1.5?vec3(.006,.034,.07):kind<2.5?vec3(.012,.0
 precision highp float;precision highp sampler2DArray;
 uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder;uniform vec2 uWx;uniform sampler2DArray uGT;uniform vec3 uGAvg[7],uWExt,uWCol;
 in vec3 vRel,vN,vIn,vTr,vSun,vTex;in vec4 vCol,vGa,vGb;in float vDep,vKind;out vec4 o;
-${NOISE}${CLOUD}${WATER}
+${NOISE}${CLOUD}${WATER}${HALO}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 float oct(vec3 p,float f,float pix){return mix(.5,vnoise(p*f),clamp(1./(f*pix)-.5,0.,1.));}
+float reliefH(vec3 p,float pix){return oct(p+5.,.00031,pix)*170.+oct(p,.0011,pix)*55.+oct(p+9.,.0045,pix)*16.+oct(p+3.,.017,pix)*4.;}
 void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
   float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.),cs=cloudShade(wp,uSunDir);vec3 sun=vSun*cs*uSunT;
@@ -196,9 +210,15 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   // drier and greener country, and bare rock where the ground is steep.
   float pix=length(fwidth(vRel))+1e-3;
   alb*=mix(1.,.72+.56*(.6*oct(wp,.55,pix)+.4*oct(wp,.06,pix)),.25+.75*fine)*mix(1.,.86+.28*oct(wp,.004,pix),1.-fine*.5);
-  if(!wet){float far=1.-fine,m1=oct(wp,.0011,pix),m2=oct(wp+5.,.00031,pix),m3=oct(wp+9.,.0045,pix),slp=1.-dot(n,up);
+  float far=1.-fine,m1=oct(wp,.0011,pix),m2=oct(wp+5.,.00031,pix),m3=oct(wp+9.,.0045,pix),slp=1.-dot(n,up);
+  // From high up, relief finer than the mesh: a height made of the same noise as the mottling (so ridges and their colour
+  // agree), steeper in mountains, lit per pixel by its slope, taken from the height a little way east and north.
+  if(!wet&&far>.05){vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);float dl=max(pix*1.5,12.),h0=reliefH(wp,pix);
+    vec2 g=vec2(reliefH(wp+e1*dl,pix)-h0,reliefH(wp+e2*dl,pix)-h0)/dl*(.7+2.6*smoothstep(.04,.35,slp))*far;n=normalize(n-(e1*g.x+e2*g.y));}
+  if(!wet){
     alb*=mix(1.,(.8+.4*m1)*(.88+.24*m2),.7*far);alb=mix(alb,alb*vec3(1.1,1.,.82),smoothstep(.55,.8,m3)*.45*far);alb=mix(alb,alb*vec3(.86,1.06,.9),smoothstep(.6,.85,1.-m2)*.35*far);
-    alb=mix(alb,vec3(.17,.16,.14)*(.75+.5*m1),smoothstep(.3,.55,slp)*.55*(1.-vCol.a*.5));}
+    alb=mix(alb,vec3(.17,.16,.14)*(.75+.5*m1),smoothstep(.3,.55,slp)*.55*(1.-vCol.a*.5));
+    float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(vec3(lu),alb,1.+.35*far),0.);} // from afar, the biomes' colours a little stronger
   vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,cs)*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
   vec3 c=vec3(0.);float alpha=1.;
   if(uPass<1.5){ // the ground (and in one pass, the water over it)
@@ -232,14 +252,17 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
     }else{
       float mu=max(dot(v,up),.02),path=vDep*(1.+1./mu),fr=.02+.98*pow(1.-max(dot(nw,v),0.),5.);vec3 T=exp(-ext*path),body=sc*L*.5*(1.-T);
       vec3 rd=reflect(-v,nw);vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(rd,up),0.,1.))*day*mix(1.,.7,uCloud.x)+vec3(.002,.003,.006);
-      vec3 glint=sun*pow(max(dot(nw,normalize(uSunDir+v)),0.),kind<1.5?900.:1600.)*(kind<1.5?2.2:1.6)*(1.-uCloud.x*.6);
+      // Waves too small to see still roughen the water: as they fade, the sun's glint spreads into a broad bright patch
+      // (seen from orbit), keeping about the light it had.
+      float rough=smoothstep(1.5,40.,pix)*(kind<1.5?1.:.6),ex=mix(kind<1.5?900.:1600.,kind<1.5?55.:220.,rough);
+      vec3 glint=sun*pow(max(dot(nw,normalize(uSunDir+v)),0.),ex)*(kind<1.5?2.2:1.6)*mix(1.,(ex+8.)/908.*4.,rough)*(1.-uCloud.x*.6);
       float foam=kind<1.5?(1.-smoothstep(0.,.35,vDep))*fine*(.55+.45*vnoise(vTex*3.2*.6+vec3(uTime*.3,0.,0.))):(1.-smoothstep(0.,.1,vDep))*exp(-dist/120.)*.3;
       vec3 under=(1.-fr)*body+fr*sky+glint+foam*.6*(sun*.8+amb);
       if(uPass<.5)c=c*T*(1.-fr)+under;else{alpha=clamp(1.-(1.-fr)*dot(T,vec3(.2,.5,.3))*(1.-foam*.6),0.,1.);c=under/max(alpha,.05);}
     }
   }
   if(uUnder>.5){vec3 T=exp(-uWExt*dist);o=vec4(tone(c*T+uWCol*(1.-T)),alpha);}
-  else o=vec4(tone(c*vTr+vIn*uFogT),alpha);}`;
+  else{vec3 rim=uHalo.w>0.?halo(wp,0.,1.)*pow(1.-max(dot(v,up),0.),5.)*.5:vec3(0.);o=vec4(tone(c*vTr+vIn*uFogT+rim),alpha);}}`;
   // Plants far off: three simple shapes, coloured as the species they stand for. Within uNear the engine's own plants take over.
   const TREE_VS = `#version 300 es
 precision highp float;
@@ -1167,6 +1190,16 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const ext = W_EXT[w.kind] || W_EXT[1], s0 = W_SCAT[w.kind] || W_SCAT[1], col = [0, 1, 2].map((i) => s0[i] * 1.6 * (sc[i] * mu * 2.6 * (1 - 0.6 * cover) + 0.35 * day + 0.01) * Math.exp(-ext[i] * w.depth * 0.9));
     return { ext, col, tone: col.map((c) => Math.pow(1 - Math.exp(-c * 1.15), 1 / 2.2)) };
   }
+  /* The glow round the planet, seen from space: tinted by the atmosphere's horizon, faded in from a few heights of its air
+   * to well above them (near the ground it is only the sky). */
+  function setHalo(u, A) { if (!u.uHalo) return; const k = A.K.hor, x = clamp((agl - A.Hr * 4) / (A.Hr * 21), 0, 1); gl.uniform4f(u.uHalo, k[0], k[1], k[2], 0.4 * x * x * (3 - 2 * x)); }
+  /** The nebula's two colours and the band of the sky it lies along: the planet's own, from its seed. */
+  let nebW = null, nebV = null;
+  function nebula() {
+    if (nebW === world) return nebV; nebW = world; let s = (world.p.seed * 2654435761) | 0; const r = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+    const hue = (h) => [0, 1, 2].map((i) => 0.5 + 0.5 * Math.cos(6.2832 * (h + i / 3))), h0 = r(), a = hue(h0), b = hue(h0 + 0.25 + r() * 0.5), z = r() * 2 - 1, t = r() * 6.2832, q = Math.sqrt(1 - z * z);
+    return (nebV = { a, b, x: [q * Math.cos(t), z, q * Math.sin(t)] });
+  }
   function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform1f(u.uMb, A.Mb); gl.uniform1f(u.uMs, A.Ms); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
 
   /* ----------------------------------------------------------------------------------------------- the walking figure
@@ -1263,13 +1296,13 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const K = A.K, ambC = [0.16 * K.amb[0], 0.22 * K.amb[1], 0.32 * K.amb[2]]; for (const k in G) { const q = G[k]; if (q && q.u && q.u.uAmbC) { gl.useProgram(q.p); gl.uniform3fv(q.u.uAmbC, ambC); } }
     const WL = wetEye ? waterLook(wetEye, sd, B, A) : null; let u = G.sky.u;
     if (WL) { gl.clearColor(WL.tone[0], WL.tone[1], WL.tone[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); } // under the water there is no sky: only the water's own light
-    else { gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.uniform3fv(u.uZenT, K.zen); gl.uniform3fv(u.uHorT, K.hor); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    else { gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.uniform3fv(u.uZenT, K.zen); gl.uniform3fv(u.uHorT, K.hor); setHalo(u, A); const NB = nebula(); gl.uniform3fv(u.uNebA, NB.a); gl.uniform3fv(u.uNebB, NB.b); gl.uniform3fv(u.uNebX, NB.x); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
     const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * 5 / R, 5 / R); gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg);
     // Tiles with water near the eye are drawn twice: the ground under the water now, the water over it once all that stands
     // in it is drawn. Further off (and dry), once: the water's surface, with what is under it worked out in the same pass.
-    gl.uniform3fv(u.uSunT, K.sun); gl.uniform3fv(u.uFogT, K.fogT); const WK = WL; gl.uniform1f(u.uUnder, WK ? 1 : 0); if (WK) { gl.uniform3fv(u.uWExt, WK.ext); gl.uniform3fv(u.uWCol, WK.col); }
+    gl.uniform3fv(u.uSunT, K.sun); gl.uniform3fv(u.uFogT, K.fogT); setHalo(u, A); const WK = WL; gl.uniform1f(u.uUnder, WK ? 1 : 0); if (WK) { gl.uniform3fv(u.uWExt, WK.ext); gl.uniform3fv(u.uWCol, WK.col); }
     const wetLater = [], tileDraw = (t, part) => { const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) return false; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.uniform1f(u.uSink, t.skirt || 0); gl.bindVertexArray(t.vao);
       if (!part) gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); else for (let j = part[1]; j < part[1] + part[2]; j++) gl.drawElements(gl.TRIANGLES, part[2] * 6, gl.UNSIGNED_SHORT, ((j + 1) * (TILE_N + 2) + part[0] + 1) * 12); return true; }; // a part: a piece of a coarser tile, row by row of its cells
     const twoPass = (t, c) => t.water && (WK || len(c) - t.radius < WATER_NEAR);

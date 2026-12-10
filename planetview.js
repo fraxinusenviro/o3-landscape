@@ -206,21 +206,25 @@ ${NOISE}${CLOUD}
 layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNorm;layout(location=2) in vec2 aUV;layout(location=3) in float aPart;layout(location=4) in float aAO;
 layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;layout(location=7) in float iId;
 uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uWind,uCam,uSunDir;uniform vec2 uFade;uniform float uTime,uDry;
-out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO,vId,vSh;
+out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO,vId,vSh,vSc;
 void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPos.y,aPos.x*s+aPos.z*c)*iPos.w,ln=vec3(aNorm.x*c-aNorm.z*s,aNorm.y,aNorm.x*s+aNorm.z*c);
   float ph=uTime*uWind.z*.35+iRot.x*3.+dot(iPos.xyz,vec3(.07));vec3 sp=lp;sp.xz+=vec2(sin(ph),cos(ph*.83))*uWind.x*lp.y*aPos.y*4.;if(aPart>1.5)sp+=ln*sin(uTime*uWind.z+dot(lp,vec3(2.3)))*uWind.y*.12;
   vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));
-  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;vTint=vec2(iRot.y,fract(iRot.z)*uDry);vId=iId;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
+  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;vTint=vec2(iRot.y,fract(iRot.z)*uDry);vId=iId;vSc=iPos.w;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
   const PLANT_FS = `#version 300 es
-precision highp float;
+precision highp float;precision highp sampler2DArray;
 ${AIRP}
-in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO,vId,vSh;
+in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO,vId,vSh,vSc;uniform sampler2DArray uBarkTex;uniform vec4 uBarkT; // the bark's tint, and its layer among the photographs (under 0: none)
 uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor,uDbg;uniform vec2 uWx;uniform float uProjScale,uBake;out vec4 o;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
 void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=vPart>1.5;vec3 base;
-  if(vPart<.5){float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}
+  if(vPart<.5){if(uBarkT.a>=0.){ // the bark photographed (textures/bark_*.jpg), with its plates and furrows catching the light close to
+      vec2 uv=vec2(vUV.x*2.,vUV.y/30.*vSc*.7);vec4 t=texture(uBarkTex,vec3(uv,uBarkT.a));float dd=length(vRel);
+      if(dd<40.){float e=.006,hu=texture(uBarkTex,vec3(uv+vec2(e,0.),uBarkT.a)).a,hv=texture(uBarkTex,vec3(uv+vec2(0.,e),uBarkT.a)).a;vec3 T=normalize(cross(n,cross(uUpDir,n)+vec3(1e-4,0.,0.))),Bq=cross(n,T);n=normalize(n-(Bq*(hu-t.a)+T*(hv-t.a))*5.*(1.-smoothstep(20.,40.,dd)));}
+      base=t.rgb*uBarkT.rgb*(.78+.3*t.a);}
+    else{float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}}
   else if(vPart<1.5)base=uDead*(.8+.3*n3(vP*18.));
   else if(vPart<2.5){vec3 wp=vP*uProjScale,an=abs(ln);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);vec4 t=textureLod(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy),1.5);base=recolor(mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6)));}
   else if(vPart<3.5){vec4 t=texture(uAtlas,vUV);vec2 sz=vUV*vec2(textureSize(uAtlas,0));float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
@@ -292,6 +296,58 @@ void main(){vec2 p=vec2(vP.x*uKind.z,vP.y),dn=uFall.xy,q=vec2(dot(p,vec2(-dn.y,d
   else{for(int i=0;i<4;i++){float fi=float(i),s=7.+6.*fi;vec2 g=vec2(q.x*s+sin(q.y*3.+uFall.w*.7+fi)*.35,q.y*s+uFall.w*(.35+.12*fi)*s*.35+fi*5.1),c=floor(g),f=fract(g)-.5,off=vec2(h1(c+fi*13.),h1(c.yx+fi*29.))-.5;
       a+=step(.35,h1(c+9.1))*(1.-smoothstep(.02,.1-.012*fi,length(f-off*.6)))*(.75-.1*fi);}
     o=vec4(.95,.95,.95,a*uKind.y);}}`;
+  // Grass: blades made in the vertex shader, a clump of them for each instance, as the explorer's painted grass is
+  // (grass.js, whose kinds of grass these are). An instance is a clump's foot on the ground, its kind, how thick the grass
+  // is there, the ground's slope and how dry it is; everything else — each blade's root, height, lean, curl, colour, seed
+  // heads, the wind — comes from a hash of the instance's number.
+  const GRASS_VS = `#version 300 es
+precision highp float;precision highp int;
+${NOISE}${CLOUD}
+layout(location=0) in vec3 aBlade;layout(location=1) in vec4 iPos;layout(location=2) in vec3 iSl; // aBlade: which blade of the clump, how far up it 0..1, which side
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform float uTime,uSeed;uniform vec2 uWx;
+uniform vec4 uRing; // fade in from x to y, fade out from z to w (m); y <= 0: no fade in
+uniform vec4 uLod;  // blades in the clump, widening, which ring, metres to a pixel at 1 m
+uniform vec4 uTP[35];
+out vec3 vRel,vNorm,vCol;out float vAO,vSh;
+uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
+float h1(uint s){return float(hsh(s)&0xffffffu)/16777215.;}
+void main(){vRel=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;vSh=1.;
+  vec3 base=iPos.xyz+uOff,wp=uCam+base;float d=length(base),dens=fract(iPos.w)/.99;int ty=clamp(int(iPos.w),0,4);
+  uint cs=hsh(uint(gl_InstanceID)*2654435761u^uint(uSeed)*40503u^(uint(uLod.z)+1u)*83492791u);
+  float keep=(uRing.y>0.?smoothstep(uRing.x,uRing.y,d):1.)*(1.-smoothstep(uRing.z,uRing.w,d));
+  vec4 P0=uTP[ty*7],P1=uTP[ty*7+1],P2=uTP[ty*7+2];float nact=max(1.,floor(uLod.x*P0.w+.5)),hfade=1.-smoothstep(P2.w*.7,P2.w,d);
+  if(h1(cs+2u)>=keep||aBlade.x>=nact||hfade<=.01){gl_Position=vec4(2.,2.,2.,1.);return;}
+  uint bs=hsh(cs^(uint(aBlade.x)+7u)*2654435761u);
+  float b0=h1(bs),b1=h1(bs+1u),b2=h1(bs+2u),b3=h1(bs+3u),b4=h1(bs+4u),b5=h1(bs+5u),b6=h1(bs+6u),b7=h1(bs+7u);
+  float ra=b0*6.2832,rr=sqrt(b1)*uLod.y*.17;vec2 root=vec2(cos(ra),sin(ra))*rr;vec3 rw=wp+uB[0]*root.x+uB[2]*root.y;
+  float patchN=vnoise(rw*.09),fine=vnoise(rw*.7),t=aBlade.y,snow=uWx.y;
+  bool head=b3>1.-P2.z&&uLod.z<1.5,dry=b4>1.-min(.95,P2.y*(1.+2.5*iSl.z));
+  float H=mix(P0.x,P0.y,b2*.65+.35*patchN)*mix(.8,1.1,fine)*(.6+.4*min(1.,dens))*hfade*(head?1.12:1.)*(1.-.3*snow);
+  float lean=mix(P1.x,P1.y,b5)+.5*snow,curl=mix(P1.z,P1.w,b6);if(head){lean*=.35;curl*=.25;}
+  float az=b7*6.2832;vec2 dir=vec2(cos(az),sin(az)),side=vec2(-dir.y,dir.x);
+  vec2 hv=vec2(0.);float th=lean;for(int s=0;s<6;s++){float m=(float(s)+.5)/6.*t;th=lean+curl*m*m;hv+=vec2(sin(th),cos(th))*t/6.;}hv*=H;
+  // wind: gusts, waves running across the field, each blade's own flutter; stiffer kinds move less
+  vec2 wd=vec2(.8,.6);float ph=dot(rw,vec3(.31,.17,.23)),gust=.62+.38*sin(uTime*.31+ph*.06),wave=.5+.5*sin(ph*1.2-uTime*1.7+fine*1.3),fl=sin(uTime*3.1+b0*40.)*.25;
+  vec2 wv=wd*(gust*(.35+.65*wave)+fl)*t*t*H*.3/P2.x;
+  float w0=P0.z,w=head?(t<.74?w0*.35:t<.99?w0*1.9:0.):(t<.99?w0*(1.-.8*pow(t,1.5)):0.);w=w>0.?max(w*uLod.y,d*uLod.w*.6*(1.-.6*t)):0.;
+  vec3 sideV=vec3(side.x,0.,side.y);vec2 ho=dir*hv.x+wv,fo=root+ho;
+  vec3 p=vec3(fo.x,dot(iSl.xy,root)-.02+hv.y-.5*dot(wv,wv)/max(hv.y,.02),fo.y)+sideV*w*aBlade.z;
+  vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));vNorm=uB*normalize(cross(sideV,tang));
+  vec3 cb=uTP[ty*7+3].rgb,ct=uTP[ty*7+4].rgb,cd=uTP[ty*7+5].rgb,chd=uTP[ty*7+6].rgb;
+  vec3 col=mix(cb,ct,pow(t,.8))*(.84+.32*b6)*mix(.9,1.1,patchN);col=mix(col,col*vec3(1.12,1.04,.78),smoothstep(.55,.95,vnoise(rw*.05+3.1))*.5);
+  if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);if(iSl.z>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,iSl.z)*(.3+.6*t));
+  if(head&&t>.7)col=chd*(.8+.4*b5);col=mix(col,vec3(.9,.92,.95),snow*smoothstep(.25,.9,t)*.75);
+  vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
+  vRel=base+uB*p;vSh=cloudShade(wp,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
+  const GRASS_FS = `#version 300 es
+precision highp float;
+${AIRP}
+in vec3 vRel,vNorm,vCol;in float vAO,vSh;uniform vec3 uSunDir,uSunCol,uUpDir;out vec4 o;
+void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=normalize(n+uUpDir*.8);
+  float diff=clamp((dot(n,uSunDir)+.3)/1.3,0.,1.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh,lin=pow(vCol,vec3(2.2))*vAO;
+  vec3 c=lin*(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+sun*diff*2.6);
+  c+=lin*sun*vec3(1.05,1.,.5)*pow(max(dot(-V,uSunDir),0.),3.)*1.2; // light through the blades, against the sun
+  o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);}`;
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
   const LINE_FS = `#version 300 es
@@ -319,7 +375,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), line: program(LINE_VS, LINE_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), line: program(LINE_VS, LINE_FS) };
     G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
@@ -330,22 +386,32 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i; ix[k++] = a; ix[k++] = a + 1; ix[k++] = a + N + 1; ix[k++] = a + 1; ix[k++] = a + N + 2; ix[k++] = a + N + 1; } }
       G.cldVao = gl.createVertexArray(); gl.bindVertexArray(G.cldVao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); gl.bindVertexArray(null); G.cldN = ix.length; }
+    // The barks' photographs, as the explorer has them: colour, and height in the fourth channel. The two birches are painted (app.js).
+    { const TS = 512, L = ['bark_spruce', 'bark_maple', 'bark_dead', 0, 'bark_smooth', 'ground_rock', 1], px = new Uint8Array(TS * TS * 4 * L.length), cvs = document.createElement('canvas'); cvs.width = cvs.height = TS; const cx = cvs.getContext('2d', { willReadFrequently: true });
+      const img = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }), pix = (im) => { cx.drawImage(im, 0, 0, TS, TS); return cx.getImageData(0, 0, TS, TS).data; };
+      G.bark = gl.createTexture(); G.barkOn = false; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.bark); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, TS, TS, L.length);
+      Promise.all(L.map((nm, l) => { const o = l * TS * TS * 4; if (typeof nm === 'number') { try { const f = nm ? paintYBirch : paintBirch; f(px.subarray(o, o + TS * TS * 4), TS); return true; } catch (e) { return false; } }
+        return Promise.all([img('textures/' + nm + '.jpg'), img('textures/' + nm + '_h.jpg')]).then(([a, hh]) => { if (!a) return false; px.set(pix(a), o); if (hh) { const q = pix(hh); for (let k = 0; k < TS * TS; k++) px[o + k * 4 + 3] = q[k * 4]; } else for (let k = 0; k < TS * TS; k++) px[o + k * 4 + 3] = (px[o + k * 4] + px[o + k * 4 + 1] + px[o + k * 4 + 2]) / 3; return true; }); }))
+        .then((ok) => { G.barkHas = ok; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.bark); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, TS, TS, L.length, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); sharp(gl.TEXTURE_2D_ARRAY); G.barkOn = ok.some(Boolean); if (FL.imp) { gl.deleteTexture(FL.imp.tex); gl.deleteTexture(FL.imp.texN); FL.imp = null; } })
+        .catch((e) => console.warn('[planet] bark is drawn without its photographs: ' + (e.message || e))); }
     // The ground's photographs (textures/ground_*.jpg), one layer each, in the order of planet.js GROUNDS; drawn once all have come.
     const TS = 512, names = PL.GROUNDS.slice(0, 7); G.gt = gl.createTexture(); G.gavg = new Float32Array(21).fill(0.2); G.texOn = 0; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, TS, TS, 7);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
     Promise.all(names.map((nm, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data; let s = [0, 0, 0];
       for (let k = 0; k < px.length; k += 64) for (let q = 0; q < 3; q++) s[q] += Math.pow(px[k + q] / 255, 2.2); for (let q = 0; q < 3; q++) G.gavg[i * 3 + q] = Math.max(0.004, s[q] / (px.length / 64));
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; })))
-      .then(() => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); G.texOn = 1; }).catch((e) => console.warn('[planet] the ground is drawn without its photographs: ' + (e.message || e)));
+      .then(() => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); sharp(gl.TEXTURE_2D_ARRAY); G.texOn = 1; }).catch((e) => console.warn('[planet] the ground is drawn without its photographs: ' + (e.message || e)));
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('The graphics context was lost. Close the planet and open it again.', 'error'); });
   }
+  /** A texture seen at a slant keeps its detail (where the machine can). */
+  function sharp(target) { const an = gl.getExtension('EXT_texture_filter_anisotropic'); gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(target, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   /** The foliage atlas (veg/atlas.js, painted by the engine as it starts, repainted when its leaf scans arrive) in this context. */
   function syncAtlas() {
     let A = null; try { A = treeAtlas; } catch (e) { /* the engine is not up */ } if (!A || !A.pixels) return false; if (G.atlasPx === A.pixels) return true;
     if (!G.atlas) G.atlas = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, A.width, A.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, A.pixels); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    G.atlasPx = A.pixels; G.atlasAvg = A.avg || {}; return true;
+    sharp(gl.TEXTURE_2D); G.atlasPx = A.pixels; G.atlasAvg = A.avg || {}; return true;
   }
   const say = (m, kind) => { const e = $p('gvStatus'); if (!e) return; e.textContent = m || ''; e.dataset.kind = kind || ''; e.hidden = !m; };
 
@@ -371,7 +437,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       u[0] = F[o * 8] + b.center[0]; u[1] = F[o * 8 + 1] + b.center[1]; u[2] = F[o * 8 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
       for (let c = 0; c < 3; c++) U8[q + 20 + c] = clamp(Math.round(U8[q + 20 + c] * (1 + (m[c] - 1) * kf)), 0, 255); }
   }
-  function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; }
+  function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; grassDrop(); }
   function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } for (const s of c.sub) { for (const g of s.g) gl.deleteBuffer(g.buf); if (s.cover) for (const g of s.cover) gl.deleteBuffer(g.buf); } }
 
   /* ------------------------------------------------------------------------------------------------- the plants
@@ -394,25 +460,27 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   };
   // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
   const COVER = {
-    grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4], ['alder', 0.0012, 2.6, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6], ['rock', 0.004, 0.5, 0.9], ['shrub', 0.003, 1.2, 0.5]],
+    grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6], ['rock', 0.004, 0.5, 0.9]],
     steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4], ['rock', 0.006, 0.45, 0.9]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4], ['rock', 0.01, 0.5, 0.9]],
-    taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4], ['shrub', 0.008, 1.3, 0.5]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4], ['shrub', 0.012, 1.4, 0.5]],
-    jungle: [['forb', 0.3, 0.7, 0.5], ['shrub', 0.03, 2, 0.5]], desert: [['rock', 0.008, 0.5, 0.9], ['grass', 0.015, 0.35, 0.5]], rock: [['rock', 0.012, 0.7, 0.9]],
+    taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
+    jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['rock', 0.008, 0.5, 0.9], ['grass', 0.015, 0.35, 0.5]], rock: [['rock', 0.012, 0.7, 0.9]],
   };
   const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
   const meshOf = (arr) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribDivisor(7, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
+  /** A plant's bark: its photograph where there is one for it and the photographs have come, else the drawn bark. */
+  function barkUse(u, M) { const on = G.barkOn && M.barkLayer != null && M.barkLayer >= 0 && G.barkHas[M.barkLayer], t = M.barkTint || [1, 1, 1]; gl.uniform4f(u.uBarkT, t[0], t[1], t[2], on ? M.barkLayer : -1); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.bark); gl.uniform1i(u.uBarkTex, 3); gl.activeTexture(gl.TEXTURE1); }
   /** What the engine has to grow plants with, or null where it is not up (then the simple shapes stand everywhere). */
   function nursery() { try { if (typeof VegTrees === 'undefined' || typeof VegAtlas === 'undefined' || !treeAtlas || !treeModelData) return null; return { VT: VegTrees, VA: VegAtlas, models: treeModelData }; } catch (e) { return null; } }
   /** Queue every kind of plant the biomes call for, and grow them one at a time between frames. */
   function growAll() {
-    if (protos.size || !plantsOn) return; const N = nursery(); if (!N) return; const reg = (nm) => { const r = N.VA.regionsFor(nm)[0]; return [r.u0, r.v0, r.u1, r.v1]; };
+    if (protos.size || !plantsOn) return; const N = nursery(); if (!N) return; under.clear(); const reg = (nm) => { const r = N.VA.regionsFor(nm)[0]; return [r.u0, r.v0, r.u1, r.v1]; };
     for (const id in FLORA) for (const e of FLORA[id]) { const k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: 10, tall: 0 }); growing.push(k); } }
     if (FL.on) for (const a of FO.ARCHETYPES) { const e = [1, a[1], a[2], a[3], a[4]], k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: a[5] }); growing.push(k); } }
-    for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = N.models[nm] || []; vs.forEach((m, i) => { const l = m.lods[/heath|shrub|alder/.test(nm) ? Math.min(1, m.lods.length - 1) : 0];
-      protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: [meshOf(l)], mat: { leafA: M[1], leafB: M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
+    for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = N.models[nm] || []; vs.forEach((m, i) => { // the finest model of each close to, and for the bushy ones the next beyond
+      protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: (/heath|shrub|alder/.test(nm) ? m.lods.slice(0, 2) : m.lods.slice(0, 1)).map(meshOf), mat: { leafA: M[1], leafB: M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
     // Sizes are needed at once, to plant by (the shapes far off are the same plants): the generator's own figure for each.
     for (const k of growing) { const P = protos.get(k), e = P.e; try { const o = { stage: e[2] || 'mature' }; if (e[3]) o.form = e[3]; P.h = (Number(N.VT.resolveTreeParams(e[1], o).heightM) || 6) * (e[4] || 1); } catch (err) { P.h = 6; }
       P.kind = P.h < 4.5 && !/spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 2 : /spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 0 : 1; }
@@ -420,10 +488,13 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   }
   function growStep() { const N = nursery(), k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k), e = P.e;
       try { const o = { stage: e[2] || 'mature', seed: 7 + protos.size * 13 + k.length }; if (e[3]) o.form = e[3]; const T = N.VT.generateTree(e[1], o), m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
-        P.lods = T.lods.map(meshOf); { const a = T.lods[T.lods.length - 1]; let r = 0; for (let q = 0; q < a.length; q += 10) r = Math.max(r, Math.hypot(a[q], a[q + 2])); P.span = clamp(r * 1.03, 0.12, 1.3); } P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
+        P.lods = T.lods.map(meshOf); { const a = T.lods[T.lods.length - 1]; let r = 0; for (let q = 0; q < a.length; q += 10) r = Math.max(r, Math.hypot(a[q], a[q + 2])); P.span = clamp(r * 1.03, 0.12, 1.3); } P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, barkLayer: m.barkLayer, barkTint: m.barkTint, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
       } catch (err) { console.warn('[planet] ' + k + ' could not be grown: ' + (err.message || err)); P.failed = true; }
       setTimeout(growStep, 12); }
   const FALLBACK_H = { rspruce: 19, bspruce: 13, bfir: 15, tamarack: 16, wbirch: 16, smaple: 22, rmaple: 19, ybirch: 20, hemlock: 21, wpine: 26, jpine: 13 };
+  /** Under the streamed forest's trees: the biome's own shrubs and saplings (its list, less its trees), as the engine grows them. */
+  const under = new Map();
+  function understory(id) { let l = under.get(id); if (l === undefined) { const all = FLORA[id] || [], tw = all.reduce((a, q) => a + q[0], 0); l = all.filter((q) => plantOf(q).kind === 2); const sw = l.reduce((a, q) => a + q[0], 0); l.den = PL.BIOMES[id].trees * Math.min(0.5, sw / (tw || 1) * 3); if (!l.length) l = null; under.set(id, l); } return l; }
   /** The size and kind of a plant of the list, whether or not the engine is there to grow it. */
   function plantOf(e) { const P = protos.get(pkey(e)); if (P) return P; const con = /spruce|fir|pine|hemlock|tamarack/.test(e[1]); let h = (FALLBACK_H[e[1]] || 1.2) * (e[4] || 1); if (e[2] === 'juvenile') h *= 0.4; if (e[3] === 'stunted') h *= 0.45; return { h, kind: h < 4.5 && !con ? 2 : con ? 0 : 1, key: pkey(e) }; }
 
@@ -434,10 +505,10 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     const R = world.R, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, edge = PL.tileEdge(R, L), cN = Math.max(4, Math.round(edge / (far ? 8.5 : 3.3))), big = far ? 1.55 : 1, d = [0, 0, 0], d2 = [0, 0, 0];
     PL.faceDir(f, u0 + size / 2, v0 + size / 2, d); const up = [d[0], d[1], d[2]], center = [d[0] * R, d[1] * R, d[2] * R], fr = PL.frame(up), out = [[], [], []], subs = [0, 1, 2, 3].map(() => new Map());
     let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 2654435761); const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
-    for (let j = 0; j < (bare ? 0 : cN); j++) for (let i = 0; i < cN; i++) {
+    for (let j = 0; j < cN; j++) for (let i = 0; i < cN; i++) {
       const a = rnd(), b = rnd(), pr = rnd(), ty = rnd(), sz = rnd(), ro = rnd(), tint = rnd();
       PL.faceDir(f, u0 + (i + a) / cN * size, v0 + (j + b) / cN * size, d); const e = world.elev(d[0], d[1], d[2], 1); if (e < 0.5) continue;
-      const id = world.biome(d[0], d[1], d[2], e, 0), B = PL.BIOMES[id], list = FLORA[id]; if (!list || pr > B.trees * 0.92) continue;
+      const id = world.biome(d[0], d[1], d[2], e, 0), B = PL.BIOMES[id], list = bare ? understory(id) : FLORA[id]; if (!list || pr > (bare ? list.den : B.trees * 0.92)) continue;
       PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
       let tw = 0; for (const q of list) tw += q[0]; let pickW = ty * tw, en = list[0]; for (const q of list) { pickW -= q[0]; if (pickW <= 0) { en = q; break; } }
       const P = plantOf(en), k = P.kind; if (far && k === 2) continue; const c = P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
@@ -459,11 +530,70 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     for (let j = 0; j < G4; j++) for (let i = 0; i < G4; i++) { PL.faceDir(c.f, sb.u0 + (i + 0.5) / G4 * c.size, sb.v0 + (j + 0.5) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 1); bio.push(e > 0.4 ? world.biome(d[0], d[1], d[2], e, 0) : ''); }
     const area = c.edge * c.edge / (G4 * G4);
     for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
-      for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv) continue; let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
+      for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; // grass is blades now (below), where they can be drawn let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
         for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); const e = world.elev(d[0], d[1], d[2], 0.5); if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
           arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti, nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : 0); } } }
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
+  }
+
+  /* ------------------------------------------------------------------------------------------------------ grass
+   * Grass comes with the biome: a meadow on the grassland, dry tall grass on the savanna, wiry tufts on the steppe and
+   * under the forests, sedge on the tundra, marram behind the beach. Nothing is painted and nothing is kept: three rings
+   * of small tiles round the eye (cells of 0.2 m to 11 m, 0.5 m to 30 m, 1.1 m to 64 m) are filled with clumps where
+   * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
+   * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
+  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.15], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0] };
+  // [cell (m), fade in from, to, fade out from, to (m), blades in a clump, rows up a blade, widening, a tile's edge (m), heights along a tile's edge]
+  const GRASS_RINGS = [[0.2, 0, 0, 8, 11.5, 10, [0, 0.3, 0.55, 0.76, 0.9, 1], 1, 6, 4], [0.5, 8, 11.5, 22, 30, 6, [0, 0.4, 0.76, 0.9, 1], 1.9, 12, 6], [1.1, 22, 30, 50, 64, 5, [0, 0.55, 1], 3.4, 24, 8]];
+  const grassTiles = new Map(); let grassQ = [], grassN = null, grassW = null, grassT;
+  function grassTypes() { if (grassT === undefined) { grassT = null; try { if (window.HRDEMGrass && G.grass) grassT = HRDEMGrass; } catch (e) { /* no grass module */ } } return plantsOn ? grassT : null; }
+  function grassDrop() { for (const t of grassTiles.values()) if (t.vao) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.buf); } grassTiles.clear(); grassQ = []; }
+  function grassInit() {
+    const GT = grassTypes(), tp = []; for (const t of GT.TYPES) tp.push(t.h[0], t.h[1], t.w, t.blades, t.lean[0], t.lean[1], t.curl[0], t.curl[1], t.stiff, t.dry, t.heads, t.far, ...t.base, 0, ...t.tip, 0, ...t.dryC, 0, ...t.head, 0);
+    gl.useProgram(G.grass.p); gl.uniform4fv(G.grass.u['uTP[0]'], new Float32Array(tp));
+    G.grassTpl = GRASS_RINGS.map((r) => { const v = [], ix = []; for (let b = 0; b < r[5]; b++) { const base = v.length / 3; for (const t of r[6]) v.push(b, t, -1, b, t, 1); for (let q = 0; q < r[6].length - 1; q++) { const a = base + q * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); return { vb, ib, count: ix.length }; });
+  }
+  /** One tile of one ring: the clumps that stand in it. */
+  function makeGrassTile(f, L, ix, iy, ri) {
+    const GT = grassTypes(), R = world.R, RG = GRASS_RINGS[ri], size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, edge = PL.tileEdge(R, L), n = Math.max(2, Math.round(edge / RG[0])), m = RG[9], M1 = m + 1, d = [0, 0, 0];
+    if (grassW !== world) { grassW = world; grassN = PL.makeNoise3((world.p.seed | 0) * 7 + 3); }
+    PL.faceDir(f, u0 + size / 2, v0 + size / 2, d); const up = [d[0], d[1], d[2]], center = [d[0] * R, d[1] * R, d[2] * R], fr = PL.frame(up), E = fr.e, Nn = fr.n, tile = { n: 0, center, radius: edge * 0.75 + 1.5, used: frame, ri };
+    const NP = new Float32Array(M1 * M1 * 3), ND = new Float32Array(M1 * M1), NT = new Int8Array(M1 * M1).fill(-1), NY = new Float32Array(M1 * M1); let any = false;
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { PL.faceDir(f, u0 + i / m * size, v0 + j / m * size, d); const e = world.elev(d[0], d[1], d[2], 0.5), k = j * M1 + i, r = R + Math.max(e, 0); NP[k * 3] = d[0] * r - center[0]; NP[k * 3 + 1] = d[1] * r - center[1]; NP[k * 3 + 2] = d[2] * r - center[2];
+      if (e < 0.4) continue; const g = GRASS_BIOME[world.biome(d[0], d[1], d[2], e, 0)]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
+      NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2]; ND[k] = g[1] * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
+    if (!any) return tile;
+    // The ground's slope in each square of heights, in the tile's own east and north: blades off a clump's middle stand on it, and steep ground has none.
+    const SL = new Float32Array(m * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = (j * M1 + i) * 3, b = a + 3, c = a + M1 * 3, ax = NP[b] - NP[a], ay = NP[b + 1] - NP[a + 1], az = NP[b + 2] - NP[a + 2], bx = NP[c] - NP[a], by = NP[c + 1] - NP[a + 1], bz = NP[c + 2] - NP[a + 2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, nu = nx * up[0] + ny * up[1] + nz * up[2]; if (nu < 0) { nx = -nx; ny = -ny; nz = -nz; nu = -nu; } const l = Math.hypot(nx, ny, nz) || 1, ne = (nx * E[0] + ny * E[1] + nz * E[2]) / l, nn = (nx * Nn[0] + ny * Nn[1] + nz * Nn[2]) / l; nu = Math.max(nu / l, 0.05);
+      const o = (j * m + i) * 3; SL[o] = -ne / nu; SL[o + 1] = -nn / nu; SL[o + 2] = clamp((0.95 - Math.hypot(ne, nn) / nu) / 0.3, 0, 1); }
+    let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 2654435761) ^ (ri * 40503 + 11); const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }, out = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const gx = (i + rnd()) / n * m, gy = (j + rnd()) / n * m, pk = rnd(), jx = rnd(), jy = rnd(), ci = Math.min(m - 1, Math.floor(gx)), cj = Math.min(m - 1, Math.floor(gy)), fx = gx - ci, fy = gy - cj;
+      const kn = clamp(Math.round(gy + (jy - 0.5) * 0.6), 0, m) * M1 + clamp(Math.round(gx + (jx - 0.5) * 0.6), 0, m), ty = NT[kn]; if (ty < 0) continue;
+      const a = cj * M1 + ci, b = a + 1, c = a + M1, e2 = c + 1, w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy, so = (cj * m + ci) * 3, dens = (ND[a] * w00 + ND[b] * w10 + ND[c] * w01 + ND[e2] * w11) * SL[so + 2]; if (pk >= dens) continue;
+      out.push(NP[a * 3] * w00 + NP[b * 3] * w10 + NP[c * 3] * w01 + NP[e2 * 3] * w11, NP[a * 3 + 1] * w00 + NP[b * 3 + 1] * w10 + NP[c * 3 + 1] * w01 + NP[e2 * 3 + 1] * w11, NP[a * 3 + 2] * w00 + NP[b * 3 + 2] * w10 + NP[c * 3 + 2] * w01 + NP[e2 * 3 + 2] * w11, ty + 0.99 * Math.min(1, dens), SL[so], SL[so + 1], NY[kn]); }
+    if (!out.length) return tile; const T = G.grassTpl[ri];
+    tile.vao = gl.createVertexArray(); tile.buf = gl.createBuffer(); gl.bindVertexArray(tile.vao); gl.bindBuffer(gl.ARRAY_BUFFER, T.vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.ib);
+    gl.bindBuffer(gl.ARRAY_BUFFER, tile.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(1, 1); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(2, 1); gl.bindVertexArray(null);
+    tile.n = out.length / 7; tile.seed = (s >>> 8) & 0xffff; tile.basis = new Float32Array([E[0], E[1], E[2], up[0], up[1], up[2], Nn[0], Nn[1], Nn[2]]); return tile;
+  }
+  /** Choose, make (a few a frame) and draw the grass round the eye. */
+  function grassDraw(VP, B, cull, sd, sunCol, now, A, H) {
+    if (!grassTypes() || agl > 45 || anim) { stats.grass = 0; return; } if (!G.grassTpl) grassInit();
+    const R = world.R, u = unit(cam.pos), fr = PL.frame(u), draw = []; grassQ = [];
+    GRASS_RINGS.forEach((RG, ri) => { const L = clamp(Math.round(Math.log2(PI * R / 2 / RG[8])), 0, 24), edge = PL.tileEdge(R, L), rad = RG[4] + agl * 0.5, nn = Math.ceil(rad / (edge * 0.8)), seen = new Set(), m = 1 << L;
+      for (let j = -nn; j <= nn; j++) for (let i = -nn; i <= nn; i++) { const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > rad + edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
+        const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]);
+        const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = ri + '/' + fc[0] + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
+        const t = grassTiles.get(key); if (t) { t.used = frame; if (t.n) draw.push(t); } else grassQ.push([dd + ri * 4, key, fc[0], L, ix, iy, ri]); } });
+    grassQ.sort((a, b) => a[0] - b[0]); { const t0 = performance.now(); let made = 0; while (grassQ.length && (made < 1 || performance.now() - t0 < 4)) { const q = grassQ.shift(), t = makeGrassTile(q[2], q[3], q[4], q[5], q[6]); grassTiles.set(q[1], t); if (t.n) draw.push(t); made++; } }
+    if (frame % 120 === 0) for (const [k, t] of grassTiles) if (frame - t.used > 240) { if (t.vao) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.buf); } grassTiles.delete(k); }
+    const g = G.grass.u, mpp = 2 * Math.tan(FOV / 2) / Math.max(1, cv.height); let nc = 0; gl.useProgram(G.grass.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, B.u); gl.uniform1f(g.uTime, now / 1000 % 1000); setWx(g, A, H, now);
+    for (const t of draw) { const o = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(o, t.radius)) continue; const RG = GRASS_RINGS[t.ri], T = G.grassTpl[t.ri];
+      gl.uniform3fv(g.uOff, o); gl.uniformMatrix3fv(g.uB, false, t.basis); gl.uniform1f(g.uSeed, t.seed); gl.uniform4f(g.uRing, RG[1], RG[2], RG[3], RG[4]); gl.uniform4f(g.uLod, RG[5], RG[7], t.ri, mpp); gl.bindVertexArray(t.vao); gl.drawElementsInstanced(gl.TRIANGLES, T.count, gl.UNSIGNED_SHORT, 0, t.n); nc += t.n; }
+    gl.bindVertexArray(null); stats.grass = nc;
   }
 
   /* --------------------------------------------------------------------------------- the streamed forest (experimental)
@@ -511,7 +641,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     gl.uniform1f(u.uTime, 0); gl.uniform3f(u.uWind, 0, 0, 0); gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform1f(u.uDry, 0); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
     for (let pass = 0; pass < 2; pass++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texs[pass], 0); gl.viewport(0, 0, W, Hh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(u.uBake, pass + 1);
       FO.ARCHETYPES.forEach((a, i) => { const P = protos.get(archKey(a)); if (!P || !P.ready) return; const span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)], zs = 0.5 / Math.max(span, 0.5), E = 0.37 + q * span, x0 = (i % C) * N, y0 = ((i / C) | 0) * N;
-        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale);
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(u, M);
         gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, 28);
         // From the side: the eye far off to the south. From 45° up: the same eye, raised. From above: the eye far overhead.
         gl.viewport(x0, y0, N, N); gl.uniform3f(u.uOff, 0, 0, -60); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 2 / 1.04, 0, 0, 0, 0, -zs, 0, 0, -1, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
@@ -553,7 +683,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       const dbg = FL.debug >= 2; let u = G.plant.u, on = false;
       for (const [k, l] of by) { const tier = k >> 4, arch = k & 15; if (tier > 1) continue; const Pr = protos.get(archKey(FO.ARCHETYPES[arch])); if (!Pr || !Pr.ready) continue; const M = Pr.mat, mesh = Pr.lods[Math.min(tier, Pr.lods.length - 1)];
         if (!on) { on = true; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform2f(u.uFade, 1e7, 2e7); gl.uniform1f(u.uDry, 0); setWx(u, A, H, now); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); }
-        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); gl.uniform3fv(u.uWind, M.wind);
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(u, M); gl.uniform3fv(u.uWind, M.wind);
         gl.uniform4f(u.uDbg, TIER_COL[tier][0], TIER_COL[tier][1], TIER_COL[tier][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0); gl.bindVertexArray(mesh.vao);
         for (let i = 0; i < l.length; i += 4) { const c = l[i], off = l[i + 2] * 32; gl.uniform3fv(u.uOff, l[i + 1]); gl.uniformMatrix3fv(u.uB, false, c.basis); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, l[i + 3]); S.draws++; } }
       if (on) gl.uniform4f(u.uDbg, 0, 0, 0, 0);
@@ -605,7 +735,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   let tool = 'look', brushR = 60, brushB = 'temperate', hover = null, stroke = null, ringKey = '', clearAt = 0;
   /** Draw again what lies within `reach` metres of the direction d (everything, with no d). */
   function redraw(d, reach) {
-    forestRedo(d, reach); if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
+    forestRedo(d, reach); grassDrop(); if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
     const R = world.R, p = [d[0] * R, d[1] * R, d[2] * R], near = (c, r) => { const x = c[0] - p[0], y = c[1] - p[1], z = c[2] - p[2], q = r + reach + world.peak; return x * x + y * y + z * z < q * q; };
     for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
   }
@@ -652,7 +782,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     $p('gvBrush').addEventListener('input', (e) => { brushR = Math.round(brushFrom(Number(e.target.value))); $p('gvBrushValue').textContent = km(brushR); ringKey = ''; if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
     $p('gvUndo').addEventListener('click', () => { if (world) undo(); });
     $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); });
-    $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); });
+    $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
     $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
   }
@@ -875,16 +1005,17 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (c.far || len(o) > DETAIL + c.radius + 20) continue;
         for (let qi = 0; qi < 4; qi++) { const sb = c.sub[qi], so = [sb.c[0] - cam.pos[0], sb.c[1] - cam.pos[1], sb.c[2] - cam.pos[2]], dist = len(so); if (dist > DETAIL + c.edge || cull(so, c.edge * 0.75 + 32)) continue;
           const lod = dist < 20 ? 0 : dist < 44 ? 1 : 2; for (const g of sb.g) add(g, c, o, lod);
-          if (dist < COVER_R + c.edge * 0.75) { if (!sb.cover && budget-- > 0) makeCover(c, sb, qi); if (sb.cover) for (const g of sb.cover) add(g, c, o, 0); } } }
+          if (dist < COVER_R + c.edge * 0.75) { if (!sb.cover && budget-- > 0) makeCover(c, sb, qi); if (sb.cover) for (const g of sb.cover) add(g, c, o, dist < 24 ? 0 : 1); } } }
       u = G.plant.u; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000); setWx(u, A, H, now);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); gl.uniform1f(u.uDry, 1); gl.uniform4f(u.uDbg, 0, 0, 0, 0);
       for (const [key, l] of by) { const P = protos.get(key); if (!P || !P.ready) continue; const M = P.mat;
-        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); gl.uniform3fv(u.uWind, M.wind);
+        gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(u, M); gl.uniform3fv(u.uWind, M.wind);
         if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
         for (let i = 0; i < l.length; i += 4) { const g = l[i], c = l[i + 1], mesh = P.lods[Math.min(l[i + 3], P.lods.length - 1)]; gl.uniform3fv(u.uOff, l[i + 2]); gl.uniformMatrix3fv(u.uB, false, c.basis);
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); nr += g.n; } }
       gl.activeTexture(gl.TEXTURE0);
     }
+    grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (A.cover > 0) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
       const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
@@ -903,7 +1034,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
     if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
-    stats = { forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
+    stats = { grass: stats.grass || 0, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;

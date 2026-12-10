@@ -135,7 +135,7 @@
   /* ------------------------------------------------------------------------------------------- one cell's trees */
   /** The trees of the cell (f, ix, iy): the same whenever and in whatever order it is asked for.
    *  → { key, center [x, y, z] (full precision), up, east, north, radius, data (Float32Array, REC floats a tree:
-   *      x, y, z from the centre (m), height (m), turn (radians), brightness (0.86..1.14), variant (0..1), id draw (0..1)),
+   *      x, y, z from the centre (m), height (m), turn (radians), brightness (0.86..1.14), its archetype + a variant draw below a half, id draw (0..1)),
    *      groups [{ arch, start, count, blocks (Uint32Array of BLOCKS² + 1 offsets from start) }], candidates,
    *      considered (lanes with data), survivors, tile (the forest tile it read) }.
    *  Trees are filed by archetype, then by block (BLOCKS × BLOCKS a cell), so a kind, or a block of it, is one run. */
@@ -149,7 +149,7 @@
       const g = geom.point(f, cu, cv, pt), gr = source.ground(f, cu, cv, g); if (!gr || !gr.ok) continue;
       const G = tile.data[q * 4 + 1], arch = draw(seed, f, gx, gy, CH.kind) * 255 < tile.data[q * 4 + 2] ? G & 15 : G >> 4, h = heightOf(arch, tile.data[q * 4 + 3], draw(seed, f, gx, gy, CH.height)), e = gr.e - 0.12;
       const blk = clamp(Math.floor(j * BLOCKS / N), 0, BLOCKS - 1) * BLOCKS + clamp(Math.floor(i * BLOCKS / N), 0, BLOCKS - 1); let L = lists.get(arch); if (!L) { L = []; for (let b = 0; b < BLOCKS * BLOCKS; b++) L.push([]); lists.set(arch, L); }
-      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint), draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
+      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint), arch + 0.49 * draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
       survivors++; if (gr.e < eMin) eMin = gr.e; if (gr.e + h > eMax) eMax = gr.e + h;
     }
     const data = new Float32Array(survivors * REC), groups = []; let o = 0;

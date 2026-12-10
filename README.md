@@ -157,6 +157,12 @@ moves the day round the planet; **Let the day pass** turns it once in eight minu
 red, the night side is dark under stars. The air's depth is scaled to the planet so that the sky at sea level looks the
 same on any radius.
 
+**The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy
+or Fog. Clouds are one thin drifting shell round the planet, seen from under it and from orbit, and they shade the
+ground and the plants beneath them. Haze and fog are the same air with more dust and damp in it (fog is haze pressed
+to the ground), so the sky, the distance, the colour of sunlight and the plants all change together. Plants are hazed
+with distance as the ground is. There is no rain or snow falling, and the clouds have no depth to fly through.
+
 **The sea** is not a mesh: ground below sea level is drawn flat at the sea's level and coloured by its depth, with the
 sun's glint and the sky's reflection, so the shoreline is exact from orbit and from the beach. Polar seas freeze.
 
@@ -203,9 +209,12 @@ large open worlds do it, so that a tree is the same tree from the ground to orbi
   lane covers, so the cube's stretch does not thin the forest. Trunks stand along the planet's "up".
 - **Tiers** are chosen by a tree's height on the screen in canvas pixels, `height / (2 · distance · tan(fov/2)) ×
   canvas height`: 500 px and over the full model, 200–500 the light model, 3–200 one picture on a quad, under 3 the
-  ground's colour only. The pictures are **placeholders**: one side view of each kind, taken from its light model.
+  ground's colour only. Each kind has two pictures, taken here from its light model: from the side and from above
+  (shown when you look down on it, each tree changing over at a slightly different angle). They are still
+  **placeholders**: two views, not a full set, and lit when they are taken.
 - **Where it runs.** WebGL 2 has no compute shaders, so cells are made in a worker (on the page if a worker cannot
-  start) and drawn instanced, 32 bytes a tree, under fixed caps (cells in reach, trees drawn, cells being made, uploads a
+  start) and drawn instanced, 32 bytes a tree, a far cell in one draw (each tree kept or left out by its own size on
+  the screen, in the shader), under fixed caps (cells in reach, trees drawn, cells being made, uploads a
   frame). Past a cap the ground's canopy colour stays. Cells left behind are freed; nothing is kept for the planet.
 - **DEBUG** beside the tick shows seed-cell outlines, the texel under the eye, counts by tier, and colours by tier or
   by placement. `OzonePlanetView.route()` in the console flies a fixed ground-to-orbit journey and returns frame times.
@@ -215,8 +224,8 @@ The trees are **modelled placements, not surveyed trees**. On the planet their d
 offline, formula-made Acadian fixture (stands in tenths, a lake, an open bog, a treed bog, a brook swamp, a cut, a
 strip with no data) used by `test/forestlayer.test.js` to hold the rules for water, wetlands and missing data. The
 planet is invented, so its forest is not meant to match any real place: it reuses the engine's existing species as
-stand-ins. Not yet done: the ground plants in this mode, views of a tree from other angles, and feeding coarse forest
-tiles to the terrain's colour.
+stand-ins. Grass, forbs, heath, shrubs and stones grow between the trees near you, as without it. Not yet done: a full
+set of views for the far pictures, and feeding coarse forest tiles to the terrain's colour.
 
 **Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
@@ -235,7 +244,7 @@ buildings: land a square for those). The
 engine's biomes are the northern ones of Atlantic Canada, so a square takes the nearest of them — conifer forest where
 the planet is boreal, hardwood where it is warm, barrens for tundra and desert, meadow and pasture for grassland and
 savanna; a landed desert is a heath barren, not a desert. The planet has no rivers or lakes of its own (a landed square
-gets its streams from the hydrology) and no clouds. Its plants are the engine's northern species, which stand in for
+gets its streams from the hydrology). Its plants are the engine's northern species, which stand in for
 the tropics' and the desert's as well: a tropical forest here is tall maple and birch, not palms. Colours on the
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
 

@@ -147,7 +147,7 @@ uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
@@ -236,7 +236,13 @@ void main(){
       if(Dl.b>.02){vec3 li=ph?gtex(p,14.,farT):vec3(.7,.72,.64);li=mix(li*vec3(.9,.92,.86),li,smoothstep(.3,.7,nM));c=mix(c,li,Dl.b*.94);}
       if(Dl.a>.02){vec3 bt=ph?gtex(p,13.,farT)*.9:vec3(.12,.1,.09);c=mix(c,bt,Dl.a*.95);}
       if(El.g>.02&&near>0.){vec2 q=p*7.,cq=floor(q);float hs=rand2(cq+.7),pick=rand2(cq+3.3);vec2 o=vec2(rand2(cq+5.1),rand2(cq+9.2))*.6+.2;
-        float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}}
+        float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}
+      // THE FAR CANOPY. Where the vegetation is streamed round the viewer (vegapp.js), no tree stands beyond its reach: there
+      // the forest's ground is drawn as its canopy seen from far off — crowns as mottled greens, darker where it is conifer —
+      // coming in over the last part of the reach, so the forest does not end at a line. uFarCan: centre x, z, from, to (m).
+      if(uFarCan.w>0.&&fl>.02){float k=smoothstep(uFarCan.z,uFarCan.w,length(p-uFarCan.xy))*clamp(fl*1.6,0.,1.);
+        if(k>0.){float cr=groundNoise(p*.21),cl=groundNoise(p*.047+9.),gap=smoothstep(.2,.42,groundNoise(p*.09+31.));
+          vec3 can=mix(vec3(.17,.27,.08),vec3(.075,.14,.08),B.b/fl)*(.62+.6*cr)*(.82+.36*cl);c=mix(c,can,k*(.55+.4*gap));}}}
     if(uFloorOn.x>.5||uFloorOn.y>.5){
       // THE FOREST FLOOR (groundcover.js): what the trees, the wood and the water above and around a point make of its floor —
       // needle litter, leaf litter, damp fern ground, moss — and grit where it wears at a trail or road edge. A: the four shares;
@@ -1512,6 +1518,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
+  {const fc4=window.VegApp&&VegApp.farCanopy?VegApp.farCanopy():null;gl.uniform4fv(gl.getUniformLocation(terrainProgram,'uFarCan'),fc4||[0,0,0,0]);}
   if(typeof driveUniforms==='function')driveUniforms(terrainProgram);if(typeof paintUniforms==='function')paintUniforms(terrainProgram);if(typeof displayUniforms==='function')displayUniforms(terrainProgram);if(typeof earthUniforms==='function')earthUniforms(terrainProgram);if(typeof grassUniforms==='function')grassUniforms(terrainProgram);if(typeof floorUniforms==='function')floorUniforms(terrainProgram);
   if(ground)drawTerrain(mul4(proj,view),shot?0:undefined);
   if(ground&&S.hydro&&!S.hillshade){gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
@@ -2257,14 +2264,15 @@ const VEG_MODES={communities:{com:true,density:70,ground:100,under:true,dead:tru
   ecoforest:{canopy:'chm',density:70,ground:100,under:true,dead:true,eco:true}};
 /* PROJECT MODES — how a project is vegetated, chosen when it is created and changeable in the Vegetation tab:
  *   procedural  a forest grown on the site (the procedural forest, or one on the DSM's measured canopy)
- *   ecological  plant communities by site, streamed around you (the vegetation engine)
+ *   ecological  plant communities by site (the vegetation engine): as a forest over the whole square, or — the vegetation
+ *               'communities' — streamed around you, which is what a large generated world opens with (procworld.js)
  *   blank       bare terrain to design on: vegetation grows only where biomes are painted, models are placed by hand, and the
  *               build toolbar (builder.js) is out
  * The panel shows what the mode uses: body[data-mode] hides the rest (styles.css). */
 const PROJECT_MODES={procedural:'forest',ecological:'ecoforest',blank:'blank'};
 function modeOfVeg(v){return v==='communities'||v==='ecoforest'?'ecological':v==='blank'||v==='none'?'blank':'procedural';}
 function setProjectMode(mode,veg){mode=PROJECT_MODES[mode]?mode:'procedural';S.projectMode=mode;document.body.dataset.mode=mode;
-  setVegetation(mode==='procedural'&&veg&&modeOfVeg(veg)==='procedural'?veg:PROJECT_MODES[mode]);
+  setVegetation(mode==='procedural'&&veg&&modeOfVeg(veg)==='procedural'?veg:mode==='ecological'&&veg==='communities'?'communities':PROJECT_MODES[mode]);
   document.querySelectorAll('[data-pmode]').forEach(b=>{const on=b.dataset.pmode===mode;b.classList.toggle('active',on);b.setAttribute('aria-checked',on?'true':'false');});
   const LBL={procedural:['Procedural forest','Community forest'],chm:['Forest on DSM canopy heights','Community forest on DSM canopy'],communities:['Plant communities','Plant communities · streamed, editable'],cloud:['LiDAR point cloud','LiDAR point cloud']};
   for(const o of $('canopySelect').options){o.hidden=mode==='procedural'&&o.value==='communities';if(LBL[o.value])o.textContent=LBL[o.value][mode==='ecological'?1:0];}

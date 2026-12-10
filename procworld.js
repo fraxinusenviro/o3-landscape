@@ -17,6 +17,9 @@
  *                 slope and aspect, how hollow or exposed it is, how much ground drains through it, and smooth fields for
  *                 soil, stand history and disturbance. The result is painted with the same biomes the brush paints
  *                 (paint.js), so it can be repainted, erased and undone like any paint.
+ * THE PLANTS      A world up to about a kilometre opens with the procedural forest, placed once over the whole square. A
+ *                 larger one opens with the plant communities streamed round the viewer (vegapp.js), so its forest is as
+ *                 dense as a small one's wherever you stand; beyond their reach the terrain draws the forest as canopy.
  * REPEATABLE      The same settings always give the same world. A project keeps only the settings (they are written into
  *                 the terrain's source id), and the world is generated again when it is opened.
  *
@@ -257,6 +260,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, tick = () => new Promise((r) => setTimeout(r, 16));
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
   const newSeed = () => 1 + Math.floor(Math.random() * 999998);
+  // How a new world is planted: 'forest' (the whole square at once), 'communities' (streamed round the viewer), or 'auto',
+  // which streams once the square is too large for the whole-square forest's budget of trees to fill.
+  const STREAM_OVER = 1200, vegFor = (size) => (plant === 'auto' ? (size > STREAM_OVER ? 'communities' : 'forest') : plant);
+  let plant = ['forest', 'communities'].includes(lsGet('ozone.procPlants')) ? lsGet('ozone.procPlants') : 'auto';
   let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PW.normalize(o || { seed: newSeed(), size: 1000 }); })(), name = '', busy = false, drawTimer = 0;
   const status = (m, kind) => { const e = $p('pwStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
   const km = (s) => (s >= 1000 ? s / 1000 + ' km' : s + ' m');
@@ -275,7 +282,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('pwWaterRow').style.visibility = F.water == null ? 'hidden' : ''; $p('pwWaterValue').textContent = (pick.water > 0 ? '+' : '') + (pick.water * F.span).toFixed(1) + ' m';
     if (typeof setRangeBackground === 'function') { setRangeBackground(r); setRangeBackground(w); }
     const c = PW.cellFor(pick.size), a = pick.size / 256;
-    $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m ground cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (pick.size > 1200 ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here, full forest up to about 1 km` : '');
+    $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m ground cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (vegFor(pick.size) === 'communities' ? ' · plants grown around you as you move, the forest beyond drawn as canopy' : pick.size > STREAM_OVER ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here` : '');
+    $p('pwVeg').value = plant; $p('pwVeg').options[0].textContent = 'Auto · ' + (pick.size > STREAM_OVER ? 'around you' : 'whole square');
     lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
   }
   /* The preview: the square from above, and what it holds. */
@@ -292,10 +300,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
 
   /* The areas list (maploader.js keeps it): a generated world is an area of kind 'procedural'. */
-  function remember(p, nm, id) {
+  function remember(p, nm, id, veg) {
     const A = ML().areas, list = A.read(), now = Date.now(); let a = id && list.find((x) => x.id === id && x.kind === 'procedural');
     if (a && PW.sourceId(a.proc) + '|' + a.size !== PW.sourceId(p) + '|' + p.size) a = null; // changed settings are another world
-    if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'procedural', lat: 45, lon: -63, mode: 'procedural', veg: 'forest' }; list.unshift(a); }
+    if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'procedural', lat: 45, lon: -63, mode: veg === 'communities' ? 'ecological' : 'procedural', veg: veg || 'forest' }; list.unshift(a); }
+    if (veg) { a.veg = veg; a.mode = veg === 'communities' ? 'ecological' : 'procedural'; } // the pane's choice; an area opened from the list keeps its own
     Object.assign(a, { name: nm, size: p.size, proc: { ...p }, opened: now }); A.active(a.id); A.write(list); A.render(); return a;
   }
   /** Make the world and hand it to the engine as a terrain. `fresh`: lay out its biomes (the first time; afterwards the
@@ -336,7 +345,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       // Biomes are laid out for a new world, and for one whose paint is no longer kept in this browser.
       const stored = !!lsGet('ozone.paint.' + `${PW.sourceId(p)}|${(45).toFixed(5)},${(-63).toFixed(5)}|${p.size}x${p.size}`);
       const made = await generate(p, nm, !(known && known.painted && stored));
-      const a = remember(p, nm, known && known.id); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
+      const a = remember(p, nm, known && known.id, aoi ? null : vegFor(p.size)); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
       if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode(a.mode || 'procedural', a.veg || 'forest'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
       name = a.name; status(''); box.hidden = true;
       T.showToast(`${a.name} · a generated world · ${km(p.size)} square` + (made.biomes ? ` · ${Object.keys(made.biomes.share).length} biomes` : ''));
@@ -364,6 +373,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwSize').addEventListener('change', (e) => set({ size: e.target.value === 'custom' ? $p('pwSizeCustom').value : e.target.value }));
   $p('pwSizeCustom').addEventListener('change', (e) => set({ size: e.target.value }));
   $p('pwForest').addEventListener('change', (e) => set({ forest: e.target.value }));
+  $p('pwVeg').addEventListener('change', (e) => { plant = e.target.value; lsSet('ozone.procPlants', plant); sync(); });
   $p('pwRelief').addEventListener('input', (e) => set({ relief: e.target.value }));
   $p('pwWater').addEventListener('input', (e) => set({ water: e.target.value }));
   $p('pwName').addEventListener('input', (e) => { name = e.target.value; });

@@ -68,24 +68,35 @@ and its main biomes; **Generate world** builds it and opens it as an ordinary pr
 | **Relief** | 0.4× to 2× the landform's own relief |
 | **Water** | Raises or lowers the lakes or the sea (not offered for the river valley, which has a stream and no lake) |
 | **Forest** | Which way the forest leans where the site does not decide it: the Acadian mix, more conifer, or more hardwood |
+| **Plants** | How the world is planted: *over the whole square* (the procedural forest), *around you, as you move* (plant communities, streamed), or *Auto* — the whole square up to 1.2 km, around you beyond |
 
 **What the extent can be.** The world itself has no edge: its ground is one function of position, so any square can be cut
 from it and the ground carries on beyond the square to the horizon (`surround.js`), lakes and sea included. Features are
 sized in metres, so a larger square shows more country rather than the same hills stretched. What bounds the *worked*
 square is the engine, exactly as for real terrain:
 
-| Side | Ground cell | Biome, paint and hydrology cell | Forest |
+| Side | Ground cell | Biome, paint and hydrology cell | Plants (Auto) |
 |---|---|---|---|
-| 100–250 m | 0.4–1 m | 0.4–1 m | full |
-| 500 m | 1 m | 2 m | full |
-| 1 km | 1 m | 4 m | full |
-| 2 km | 2 m | 8 m | about 60 trees to the hectare |
-| 4 km | 4 m | 16 m | about 15 trees to the hectare |
+| 100–250 m | 0.4–1 m | 0.4–1 m | whole square, full forest |
+| 500 m | 1 m | 2 m | whole square, full forest |
+| 1 km | 1 m | 4 m | whole square, full forest |
+| 2 km | 2 m | 8 m | around you, full forest |
+| 4 km | 4 m | 16 m | around you, full forest |
 
-The drawn surface is at most about a thousand nodes a side and the analysis and paint rasters are 257 and 256 a side; the
-procedural forest is a budget of 24,000 trees spread over the whole square, so it is a full forest up to about 1 km and
-thins beyond. 4 km is the limit offered: past it a biome cell is wider than a small stream's valley. A large world opens
-with the view distance let out to take it in.
+The drawn surface is at most about a thousand nodes a side and the analysis and paint rasters are 257 and 256 a side. 4 km
+is the limit offered: past it a biome cell is wider than a small stream's valley. A large world opens with the view
+distance let out to take it in.
+
+**Plants on a large world.** The procedural forest places its trees once, over the whole square, from a fixed budget
+(24,000 trees): a full forest up to about 1 km, then thinner — about 60 trees to the hectare at 2 km and 15 at 4 km. So
+a world over 1.2 km opens instead as an Ecological project on **plant communities streamed around you** (`vegapp.js`):
+canopy, understorey and ferns are placed in 32 m chunks as you move, within the Vegetation tab's view distance (360 m; up
+to 60,000 plants, both adjustable), reading the same biomes. The forest is then as dense as a small world's wherever you
+stand, and the same plants are there when you come back. In the Orbit view the plants are grown round the point looked at,
+not round the eye. Beyond the stream's reach no tree stands, so the terrain draws forest ground there as **canopy seen from
+far off** — mottled crowns, darker where the stand is conifer — coming in over the last quarter of the reach. Grasses,
+sedges and other small ground plants are still scattered over the whole square from their own budgets, so they are thinner
+on a large world. *Plants* in the pane overrides the choice either way, and the Vegetation tab changes it afterwards.
 
 **How it is made.** *The ground* is seeded gradient noise: broad swells, hills, ridges and incised valleys, with a metre of
 pit-and-mound on top. *Standing water* has one level: ground below it is lake or sea bed, shelving from a gently graded

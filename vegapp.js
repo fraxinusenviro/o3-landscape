@@ -149,9 +149,11 @@
     }
     updateLOD(true); SHADOW.dirty = true;
   }
+  // Where the plants are wanted: round the viewer — in the Orbit view, round the point looked at, which is what is on screen.
+  function focus() { return S.mode === 'orbit' && S.orbit ? { x: S.orbit.x, z: S.orbit.z } : S.camera; }
   function refresh(full) {
     if (!V.engine) return;
-    const c = S.camera, cloud = S.canopy === 'cloud' && S.cloud;
+    const c = focus(), cloud = S.canopy === 'cloud' && S.cloud;
     let res;
     if (V.settings.on && !cloud) res = V.engine.plantsNear(c.x, c.z, { viewDistance: V.settings.viewDistance, maxChunks: full ? Infinity : 10 });
     else res = { plants: V.engine.applyEdits([]), pending: 0 };
@@ -162,7 +164,7 @@
   // Streaming: re-evaluate when the camera has moved most of a chunk, or while chunks are still waiting to be placed.
   setInterval(() => {
     if (!V.engine || !V.settings.on) return;
-    const c = S.camera, moved = !V.anchor || Math.hypot(c.x - V.anchor[0], c.z - V.anchor[1]) > V.engine.cfg.chunkSize * 0.75;
+    const c = focus(), moved = !V.anchor || Math.hypot(c.x - V.anchor[0], c.z - V.anchor[1]) > V.engine.cfg.chunkSize * 0.75;
     if (moved || V.pendingChunks) refresh(false);
   }, 450);
 
@@ -170,6 +172,8 @@
   window.VegApp = {
     replacesForest: () => !!V.settings.on && !(S.canopy === 'cloud' && S.cloud),
     communitiesOn: () => !!V.settings.on,
+    /** Where the streamed plants end, for the terrain's far canopy (app.js): [x, z, from, to] in metres, or null when nothing is streamed. */
+    farCanopy: () => (V.settings.on && V.engine && V.anchor && !(S.canopy === 'cloud' && S.cloud) && !S.bare ? [V.anchor[0], V.anchor[1], V.settings.viewDistance * 0.72, V.settings.viewDistance * 0.98] : null),
     sampler: () => makeSampler(), // the site as the ecology reads it — also used by the community forest (app.js)
     setCommunities(on, community) { V.settings.on = !!on; if (community) { V.settings.community = community; V.settings.composition = {}; } saveSettings(); if (community) syncLandscapeControls(); },
     reseed() { V.settings.seed = (V.settings.seed + 7919) % 1e6; saveSettings(); if ($v('vegLSeed')) $v('vegLSeed').value = V.settings.seed; },

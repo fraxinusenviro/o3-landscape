@@ -946,7 +946,7 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
   function setAir(u, A, sd) { gl.uniform1f(u.uR, A.R); gl.uniform1f(u.uRa, A.Ra); gl.uniform1f(u.uHr, A.Hr); gl.uniform1f(u.uHm, A.Hm); gl.uniform1f(u.uBm, A.Bm); gl.uniform1f(u.uSunI, 16); gl.uniform1f(u.uMb, A.Mb); gl.uniform1f(u.uMs, A.Ms); gl.uniform3fv(u.uBr, A.Br); gl.uniform3fv(u.uSunDir, sd); }
 
   function chooseTiles(B, cull) {
-    const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(); queue = [];
+    const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(), inter = new Map(); queue = [];
     const out0 = [], finer = (f, L, ix, iy, deep) => { const r = []; for (let q = 0; q < 4; q++) { const cx = ix * 2 + (q & 1), cy = iy * 2 + (q >> 1), t = tiles.get(f + '/' + (L + 1) + '/' + cx + '/' + cy); if (t) r.push(t); else { const g = deep > 1 ? finer(f, L + 1, cx, cy, deep - 1) : null; if (!g) return null; for (const c of g) r.push(c); } } return r; };
     for (const w of want) {
       const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); if (t.stale) queue.push(w); continue; } // worked on since it was drawn: shown as it was until it is drawn again
@@ -954,13 +954,16 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
       // Not made yet. If finer tiles that fill it are (the eye has moved away and this ground is to be drawn coarser), they go on
       // being drawn until it is: the ground does not change under what is seen. Only otherwise does a coarser tile stand in.
       const fill = finer(w[0], L, ix, iy, 2); if (fill) { out0.push([fill, w]); continue; }
-      while (L > 0) { L--; ix >>= 1; iy >>= 1; const k2 = w[0] + '/' + L + '/' + ix + '/' + iy, a = tiles.get(k2); if (a) { covers.set(k2, a); break; } }
+      let cl = -1; while (L > 0) { L--; ix >>= 1; iy >>= 1; const k2 = w[0] + '/' + L + '/' + ix + '/' + iy, a = tiles.get(k2); if (a) { covers.set(k2, a); cl = L; break; } }
+      // The stand-in is much coarser than what is wanted (just arrived somewhere): a tile part of the way is made first, so the
+      // ground comes in by steps, each close to the last in height, and is not for long far off the ground the plants stand on.
+      if (w[1] - cl > 3) { const Li = cl + 3, sh = w[1] - Li, ki = w[0] + '/' + Li + '/' + (w[2] >> sh) + '/' + (w[3] >> sh); if (!inter.has(ki)) inter.set(ki, [w[0], Li, w[2] >> sh, w[3] >> sh, 0, 0]); }
     }
     const out = [...covers.values()], under = (w) => { let hid = false; if (covers.size) { let L = w[1], ix = w[2], iy = w[3]; while (L > 0 && !hid) { L--; ix >>= 1; iy >>= 1; hid = covers.has(w[0] + '/' + L + '/' + ix + '/' + iy); } } return hid; };
     for (const [, t, w] of ready) if (!under(w)) out.push(t); for (const [fill, w] of out0) if (!under(w)) for (const t of fill) out.push(t);
     // What is still to be made: what is in view first, then the nearest.
     for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); w[5] = cull([d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]], PL.tileEdge(world.R, w[1])) ? 1 : 0; }
-    queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); return out;
+    queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); queue.unshift(...inter.values()); return out;
   }
   /* Two rings of plants: every one of them within VEG_R, and beyond that to FAR_R (and from higher up) about one in
    * seven, drawn larger, in tiles four times the size — a forest seen from the air is its crowns, not its stems. */

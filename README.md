@@ -132,6 +132,8 @@ globe to turn it); **EXPLORE THE PLANET** opens it.
 | **Radius** | 2, 5, 10, 25, 50 or 100 km, or any radius from 1.5 to 120 km. |
 | **Sea** | How much of the planet is under water: from about 60% land to scattered islands. |
 | **Relief** | How high the mountains stand. Their height also grows with the root of the radius: about 320 m on a 10 km planet, about 1,000 m on a 100 km one. |
+| **Mountains** | **Natural** (crested mountains in places, as every planet had before this setting), **Ranges** (long winding belts of sharp ridges, as where plates meet, over more of the land) or **Rolling** (smooth, rounded uplands). |
+| **Sharpness** | 0.5× to 2×. Higher: the peaks keep their height while their lower slopes and the hills between them fall away, so ridges stand out from orbit. Lower: fuller, rounder mountains. At Natural and 1× a planet is exactly what it was; squares landed and edits made before keep their names and places. |
 | **Climate** | Colder (larger ice caps, tundra, boreal forest) to warmer (desert, savanna, tropical forest). |
 
 **How large can it be?** Nothing in the drawing limits the radius: the ground is made in tiles as you approach and
@@ -183,7 +185,8 @@ from the clouds, the slope and the occlusion, not from cast shadows.
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade
-the ground and the plants beneath them. They are still shells, not a volume: inside the layer you see sheets. Haze and
+the ground and the plants beneath them. Seen from above they have form: their edges billow, the side of each heap away
+from the sun is in its own shade (more so as the sun gets low), and their thin sunward edges are lit through. They are still shells, not a volume: inside the layer you see sheets. Haze and
 fog are the same air with more dust and damp in it, lit from every side the thicker it is, so the sky, the distance,
 the colour of sunlight and the plants all change together. Fog lies on the ground where you are, at any height, and
 you can fly up out of it. Plants are hazed with distance as the ground is. Rain darkens the ground and falls as
@@ -335,7 +338,7 @@ drier and greener country, bare rock on steep slopes, then fields and stands, th
 as it gets finer than a pixel, so nothing sparkles. High up, the land is lit per pixel by relief finer than its mesh
 (made of the same noise as its mottling, so ridges and their colour agree, and stronger in mountains), and its biomes'
 colours are a little stronger. The sea's waves are too small to see from there, but they still roughen it: the sun's glint
-spreads into a broad bright patch, as on photographs of the Earth from space (lakes and rivers stay smoother). Seen from
+spreads into a broad soft sheen, as on photographs of the Earth from space (lakes and rivers stay smoother). Seen from
 space, the air round the planet's edge glows: blue on the day side, warm along the terminator, nothing at night, tinted by
 the chosen atmosphere, fading in as you climb and gone near the ground. Behind it are two layers of stars, each star with
 its own colour, and a faint nebula of two colours lying along a band of the sky, with dark lanes of dust in it; its colours
@@ -345,7 +348,7 @@ How it is made: `planet.js` is the planet as numbers (pure, tested in `test/plan
 from seeded 3D noise sampled on the sphere itself, so there is no seam or pole pinch; a climate from latitude, height and
 moisture belts; the quadtree of tiles over a cube blown into a ball, with `lodTiles()` choosing them for a viewpoint and
 `buildTile()` making one; and `patch()`, the flat square. `planetview.js` draws it in its own canvas and WebGL context
-over the engine's, which rests meanwhile. From the console: `OzonePlanetView.open({ seed, radius, sea, relief, temp })`,
+over the engine's, which rests meanwhile. From the console: `OzonePlanetView.open({ seed, radius, sea, relief, temp, ridge, sharp })` (ridge −1 rolling, 0 natural, 1 ranges),
 `OzonePlanetUI.land(settings, lat, lon, size)`.
 
 ## Project modes

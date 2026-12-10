@@ -38,7 +38,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function sync() {
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
-    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×']]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    $p('plRidge').value = String(pick.ridge);
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
     lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
@@ -56,7 +57,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
   $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
-  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
   $p('plName').addEventListener('input', (e) => { name = e.target.value; });
   $p('plCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
   $p('plGo').addEventListener('click', () => explore());
@@ -254,8 +256,9 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
       vec3 rd=reflect(-v,nw);vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(rd,up),0.,1.))*day*mix(1.,.7,uCloud.x)+vec3(.002,.003,.006);
       // Waves too small to see still roughen the water: as they fade, the sun's glint spreads into a broad bright patch
       // (seen from orbit), keeping about the light it had.
-      float rough=smoothstep(1.5,40.,pix)*(kind<1.5?1.:.6),ex=mix(kind<1.5?900.:1600.,kind<1.5?55.:220.,rough);
-      vec3 glint=sun*pow(max(dot(nw,normalize(uSunDir+v)),0.),ex)*(kind<1.5?2.2:1.6)*mix(1.,(ex+8.)/908.*4.,rough)*(1.-uCloud.x*.6);
+      // (The waves' own facets are smoothed into the broad lobe as it widens: both at once would count them twice.)
+      float rough=smoothstep(.5,15.,pix)*(kind<1.5?1.:.6),ex=mix(kind<1.5?900.:1600.,kind<1.5?55.:220.,rough);vec3 ng=normalize(mix(nw,up,rough));
+      vec3 glint=sun*pow(max(dot(ng,normalize(uSunDir+v)),0.),ex)*(kind<1.5?2.2:1.6)*(ex+8.)/(kind<1.5?908.:1608.)*(1.+rough)*(1.-uCloud.x*.6);
       float foam=kind<1.5?(1.-smoothstep(0.,.35,vDep))*fine*(.55+.45*vnoise(vTex*3.2*.6+vec3(uTime*.3,0.,0.))):(1.-smoothstep(0.,.1,vDep))*exp(-dist/120.)*.3;
       vec3 under=(1.-fr)*body+fr*sky+glint+foam*.6*(sun*.8+amb);
       if(uPass<.5)c=c*T*(1.-fr)+under;else{alpha=clamp(1.-(1.-fr)*dot(T,vec3(.2,.5,.3))*(1.-foam*.6),0.,1.);c=under/max(alpha,.05);}
@@ -363,9 +366,15 @@ precision highp float;layout(location=0) in vec3 aD;uniform mat4 uVP;uniform vec
 precision highp float;
 ${NOISE}${CLOUD}${AIRP}
 uniform vec3 uCam,uSunDir,uCldT;uniform float uInside,uLay;in vec3 vW;out vec4 o;
-void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.06,m+.06,n);if(a<.01)discard;
+void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float bl=abs(vnoise(q*7.3+9.)*2.-1.); // billows: heaped edges, not smooth ones
+  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.06,m+.06,n);if(a<.01)discard;
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
   float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.45,1.,uLay)*(.8+.4*vnoise(q*23.+1.)); // from under, a thick cloud is grey; its top is the brightest of it
+  // Seen from over them, the clouds have form: where a cloud thickens toward the sun, this side of it is in its own shade
+  // (the lee of each heap darker, more so with the sun low); where it thins toward the sun, its thin edge is lit through.
+  vec3 sT=uSunDir-up*mu;float sl=length(sT);
+  if(uInside<.5&&sl>.02){float n2=cloudN(cloudQ(up*uCloud.y+sT/sl*(.3/uCloud.w))),lee=clamp((n2-n)*5.,-1.,1.),low=1.-smoothstep(.15,.7,mu);
+    body*=1.-max(lee,0.)*(.3+.35*low)*a;body+=max(-lee,0.)*(1.-a)*.6*day;}
   vec3 c=.93*uCldT*(tint*day*1.6*body+vec3(.16,.22,.32)*1.3*day)+vec3(.006,.008,.014);
   o=vec4(pow(1.-exp(-airMix(c,dist)*1.15),vec3(1./2.2)),a*.8*smoothstep(8.,60.,dist));}`;
   // Rain and snow: drawn over the picture, falling toward the ground wherever that is on the screen.
@@ -936,7 +945,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * tiles a few each frame, nearest first, the plants as they come back into reach. The strokes are kept in this
    * browser, by planet, so a planet opened again is as it was left and a square landed on it has them too. */
   const BIOME_IDS = Object.keys(PL.BIOMES), LAND_BIOMES = BIOME_IDS.filter((b) => !/ocean|seaice|beach|lake|river|kelp|eelgrass/.test(b)), MAX_EDITS = 6000;
-  const editKey = (p) => 'ozone.planetEdits.' + [p.seed, p.radius, p.sea, p.relief, p.temp].join(':');
+  const editKey = (p) => 'ozone.planetEdits.' + PL.paramKey(p); // as before for planets whose mountains are as before
   function loadEdits(p) { try { const a = JSON.parse(lsGet(editKey(PL.normalize(p))) || '[]'); return a.map((q) => q[0] === 0 ? { t: 'paint', d: [q[1], q[2], q[3]], r: q[4], b: BIOME_IDS[q[5]] || 'grassland', g: q[6] } : { t: 'sculpt', d: [q[1], q[2], q[3]], r: q[4], a: q[5], m: q[0] === 2 ? 'flat' : 'add', g: q[6] }); } catch (e) { return []; } }
   function saveEdits() { const r6 = (v) => Math.round(v * 1e7) / 1e7, r2 = (v) => Math.round(v * 100) / 100, list = world.edits.map((st) => [st.t === 'paint' ? 0 : st.m === 'flat' ? 2 : 1, r6(st.d[0]), r6(st.d[1]), r6(st.d[2]), r2(st.r), st.t === 'paint' ? BIOME_IDS.indexOf(st.b) : r2(st.a), st.g || 0]);
     if (list.length) lsSet(editKey(world.p), JSON.stringify(list)); else try { localStorage.removeItem(editKey(world.p)); } catch (e) { /* no storage */ } syncTools(); }

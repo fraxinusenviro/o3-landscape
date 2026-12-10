@@ -6,12 +6,27 @@ const fib = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5
 
 test('settings are made whole, and a landed square\'s source id carries them and the spot', () => {
   const p = PL.normalize({ seed: '77', radius: 1, sea: 9, relief: 0.01, temp: 'x' });
-  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0 });
-  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0 });
+  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1 });
+  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1 });
   const q = PL.normalize({ seed: 4242, radius: 25000, sea: -0.3, relief: 1.25, temp: 0.4 }), id = PL.sourceId(q, -12.34567, 123.45678);
   assert.equal(id, 'planet:4242:25000:-0.3:1.25:0.4:-12.34567:123.45678'); assert.ok(PL.isPlanet(id)); assert.ok(!PL.isPlanet('proc:hills:1:1:0:mixed'));
   assert.deepEqual(PL.parseSource(id), { p: q, lat: -12.34567, lon: 123.45678 }); assert.equal(PL.parseSource('proc:hills:1:1:0:mixed'), null);
   assert.equal(PL.nameFor(q), PL.nameFor({ ...q })); assert.ok(PL.nameFor(q).length > 4);
+  // The mountains' settings: written only when not as before (so older ids and stored edits keep their keys), read back.
+  assert.equal(PL.paramKey(q), '4242:25000:-0.3:1.25:0.4');
+  const r = PL.normalize({ ...q, ridge: 1, sharp: 1.6 }), id2 = PL.sourceId(r, 1.5, -2.25);
+  assert.equal(id2, 'planet:4242:25000:-0.3:1.25:0.4:1:1.6:1.50000:-2.25000'); assert.deepEqual(PL.parseSource(id2), { p: r, lat: 1.5, lon: -2.25 });
+  const s = PL.normalize({ ...q, ridge: -1 }); assert.deepEqual(PL.parseSource(PL.sourceId(s, -1, -1)), { p: s, lat: -1, lon: -1 }); assert.equal(PL.paramKey(s), '4242:25000:-0.3:1.25:0.4:-1:1');
+  assert.deepEqual(PL.normalize({ ridge: 7, sharp: 9 }).ridge, 1); assert.equal(PL.normalize({ sharp: 0.1 }).sharp, 0.5);
+});
+
+test('the mountains\' kind and sharpness shape the land, and as before they change nothing', () => {
+  const base = { seed: 42, radius: 10000 }, a = PL.make(base), b = PL.make({ ...base, ridge: 0, sharp: 1 });
+  const stat = (w) => { let n = 0, top = -1e9, hi = 0, sum = 0; fib(4000, (x, y, z) => { const e = w.elev(x, y, z, 30); if (e > 0) { n++; sum += e; top = Math.max(top, e); } }); return { n, top, mean: sum / n }; };
+  fib(500, (x, y, z) => assert.equal(a.elev(x, y, z, 30), b.elev(x, y, z, 30)));
+  const s0 = stat(a), sr = stat(PL.make({ ...base, ridge: 1 })), sl = stat(PL.make({ ...base, ridge: -1 })), ss = stat(PL.make({ ...base, sharp: 2 }));
+  assert.ok(sr.mean > s0.mean, 'ranges: more mountain'); assert.ok(Math.abs(sl.mean - s0.mean) / s0.mean < 0.6, 'rolling: about as high overall');
+  assert.ok(ss.mean < s0.mean, 'sharper: lower ground between the peaks');
 });
 
 test('the same settings give the same ground; another seed gives another', () => {

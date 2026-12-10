@@ -56,15 +56,22 @@
    * 120 km a walk round it takes days. */
   const RADII = [2000, 5000, 10000, 25000, 50000, 100000], LIMITS = { min: 1500, max: 120000 };
 
-  /** Settings made whole: { seed, radius, sea, relief, temp }. */
+  /** Settings made whole: { seed, radius, sea, relief, temp, ridge, sharp }. ridge: the mountains' kind (-1 rolling, 0 as
+   *  generated since the first planets, 1 long ranges of sharp crests); sharp: 0.5 (full, rounded) .. 2 (high peaks over
+   *  flatter lowlands), 1 as before. At 0 and 1 a planet is the same as it always was. */
   function normalize(p) {
     p = p || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
-      sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1) };
+      sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1),
+      ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2) };
   }
   /** The source id of a square landed at lat, lon (degrees): everything needed to make it again but its size. */
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+):(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')); return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5] }), lat: +m[6], lon: +m[7] } : null; }
+  // The mountains' kind and sharpness are written only when they are not as before, so older ids still read the same.
+  const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 ? `:${p.ridge}:${p.sharp}` : '');
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')); return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7] }), lat: +m[8], lon: +m[9] } : null; }
+  /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
+  const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
   /** A name for a planet that has none, the same for the same seed. */
   function nameFor(p) {
@@ -257,7 +264,7 @@
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
     const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
-    const seaBias = 0.09 + 0.23 * p.sea;
+    const seaBias = 0.09 + 0.23 * p.sea, RG = p.ridge, SH = p.sharp, nBelt = RG > 0 ? N(16) : null, HK = SH === 1 ? 1 : Math.pow(1 / SH, 0.8);
     let index = null, strokes = [];
     function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
     /** One more stroke, over those already made. */
@@ -291,10 +298,20 @@
       const wx = x + 0.2 * nW1(x * 1.6, y * 1.6, z * 1.6), wy = y + 0.2 * nW2(x * 1.6 + 9.2, y * 1.6, z * 1.6), wz = z + 0.2 * nW3(x * 1.6, y * 1.6 - 5.4, z * 1.6);
       const c = fbm3(nC, wx * 1.15 + 3.1, wy * 1.15, wz * 1.15, 5) - seaBias; let e, wet;
       if (c > 0) {
-        const L = 1 - Math.exp(-c * 4.5), mk = sstep(0.0, 0.34, fbm3(nK, x * 2.4, y * 2.4 + 7.7, z * 2.4, 3) + 0.06) * sstep(0.03, 0.3, c);
+        // The mountains: crests of ridged noise where a mask allows them (ranges: the mask wider, the crests longer and
+        // higher); rolling: smooth domes from plain noise instead. Sharpness bends their height: over 1, the peaks keep
+        // their height and the lower slopes and the hills between them fall away.
+        // Ranges also raise belts: long winding bands where a second noise crosses zero, as where plates meet.
+        const L = 1 - Math.exp(-c * 4.5); let mk = sstep(0.0, 0.34, fbm3(nK, x * 2.4, y * 2.4 + 7.7, z * 2.4, 3) + 0.06 + (RG < 0 ? 0.1 : 0)) * sstep(0.03, 0.3, c);
+        if (RG > 0) mk = Math.max(mk * 0.5, (1 - sstep(0.02, 0.16, Math.abs(fbm3(nBelt, wx * 1.3, wy * 1.3 - 3.3, wz * 1.3, 3)))) * sstep(0.02, 0.2, c));
         e = peak * (0.09 * L + 0.05 * c);
-        if (mk > 0.001) e += peak * 1.05 * mk * Math.max(0, ridged3(nR, wx * fM, wy * fM + 2.6, wz * fM, octs(lamM, res, 7)) - 0.22);
-        e += hillA * L * fbm3(nH, x * fH, y * fH, z * fH + 4.1, octs(650, res, 5)); wet = 1;
+        if (mk > 0.001) {
+          let m = RG < 0 ? 1.3 * Math.max(0, 0.5 + 0.55 * fbm3(nR, wx * fM, wy * fM + 2.6, wz * fM, octs(lamM, res, 5)) - 0.22)
+            : Math.max(0, ridged3(nR, wx * fM, wy * fM + 2.6, wz * fM, octs(lamM, res, 7)) - 0.22) * (RG > 0 ? 1.35 : 1);
+          if (SH !== 1) m = 0.78 * Math.pow(m / 0.78, SH);
+          e += peak * 1.05 * mk * m;
+        }
+        e += hillA * HK * L * fbm3(nH, x * fH, y * fH, z * fH + 4.1, octs(650, res, 5)); wet = 1;
       } else { e = -peak * 0.42 * (1 - Math.exp(c * 3.5)); wet = 0.3; }
       if (res < 35) e += 1.5 * wet * fbm3(nD, x * fD, y * fD, z * fD, octs(70, res, 2));
       if (res < 5.5) e += 0.3 * wet * fbm3(nE, x * fE, y * fE, z * fE, octs(11, res, 2));
@@ -494,5 +511,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
+  return { RADII, LIMITS, BIOMES, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
 });

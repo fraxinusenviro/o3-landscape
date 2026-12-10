@@ -342,6 +342,8 @@ precision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}`;
     if (busy) return; busy = true; box.classList.add('busy'); const note = active ? say : status, btn = $p('gvLand'); if (btn) btn.disabled = true;
     try {
       p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p), source = PL.sourceId(p, lat, lon), P = PL.patch(w, lat, lon, size);
+      // Open sea is not a place to work: a square needs some land in it.
+      { let dry = 0; for (let j = 0; j < 24 && !dry; j++) for (let i = 0; i < 24 && !dry; i++) if (P.height((i / 23 - 0.5) * size, (j / 23 - 0.5) * size) > 0.3) dry = 1; if (!dry) { note('That square is all sea. Choose a spot with some land in it.', 'error'); return; } }
       const nm = (aoi && aoi.name) || `${pname || PL.nameFor(p)} · ${where(lat, lon)}`, A = ML().areas, same = (x) => x.kind === 'planet' && PL.sourceId(x.planet, x.lat, x.lon) + '|' + x.size === source + '|' + size;
       const known = aoi || A.read().find(same), stored = !!lsGet('ozone.paint.' + `${source}|${lat.toFixed(5)},${lon.toFixed(5)}|${size}x${size}`);
       const made = await UI().build(P, size, { source, origin: [lat, lon], say: (m, k) => note(m, k), name: 'Planet · ' + P.form.name,

@@ -522,14 +522,14 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
   // Clear blue where it is bare, cracked in long lines, crossed by drifts of snow (more on a lake than on a river, whose ice is
   // rougher, pressed into ridges across its flow); lit as ground, with a glossy sheen where bare.
   if(wet&&vIce>.5&&uUnder<.5&&(uPass<.5||uPass>1.5)){vec3 p3=vTex*3.2,e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1),ni=up;float riv=kind>2.5?1.:0.;
-    float kc=vis(.3),kb=vis(2.),c1=abs(vnoise(p3*.11+3.)-.5),c2=abs(vnoise(p3*.37+9.)-.5),cw=.012+fp*.25,crk=max(1.-smoothstep(cw,cw*2.5,c1),(1.-smoothstep(cw,cw*2.5,c2))*.6)*kc;
-    float sn=smoothstep(.5,.72,vnoise(p3*.045+1.)*.7+vnoise(p3*.21+5.)*.3+.08-riv*.2),sh=vnoise(p3*.6)*kb;
+    float kc=vis(.15),kb=vis(2.),c1=abs(vnoise(p3*.06+3.)-.5),c2=abs(vnoise(p3*.23+9.)-.5),cw=.008+fp*.06,crk=max(1.-smoothstep(cw,cw*2.5,c1),(1.-smoothstep(cw,cw*2.5,c2))*.6)*kc;
+    float sn=smoothstep(.6,.8,vnoise(p3*.045+1.)*.7+vnoise(p3*.21+5.)*.3-riv*.15),sh=vnoise(p3*.6)*kb;
     if(riv>.5){vec3 fd=vFl.xyz-up*dot(vFl.xyz,up);if(length(fd)>.1){fd=normalize(fd);float pr=dot(p3,fd)*.5+vnoise(p3*.15)*4.;ni=normalize(ni-fd*cos(pr)*.12*kb*(1.-sn));}} // a river's ice: pressure ridges across the flow
     ni=normalize(ni+(e1*(vnoise(p3*.5+2.)-.5)+e2*(vnoise(p3*.5+7.)-.5))*.15*kb);
-    vec3 ice=mix(vec3(.28,.5,.66),vec3(.5,.7,.82),.5+.5*sh-.25*riv)*(.9+.2*vnoise(p3*.03));ice=mix(ice,vec3(.1,.24,.36),crk*.7);ice=mix(ice,vec3(.86,.9,.94)*(.95+.1*sh),max(sn,crk*.25*kc));
+    vec3 ice=mix(vec3(.08,.22,.36),vec3(.2,.4,.55),.5+.5*sh-.25*riv)*(.8+.4*vnoise(p3*.03));ice=mix(ice,vec3(.03,.1,.18),crk*.8);ice=mix(ice,vec3(.86,.9,.94)*(.95+.1*sh),max(sn,crk*.25*kc));
     float ndl=max(dot(ni,uSunDir),0.),rg=mix(.12,.42,sn);vec3 hv=normalize(uSunDir+v);float nh=max(dot(ni,hv),0.),a2=pow(rg,4.),dd=nh*nh*(a2-1.)+1.,Dg=a2/(3.14159*dd*dd),Fr=.02+.98*pow(1.-max(dot(ni,v),0.),5.);
     vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(reflect(-v,ni),up),0.,1.))*day;
-    c=ice*(sun*ndl*2.6+amb*1.15)+sun*ndl*2.6*Dg*Fr*.25*3.14159+sky*Fr*(1.-sn)*.5;alpha=1.;}
+    c=ice*(sun*ndl*2.6+amb*1.15)+sun*ndl*2.6*Dg*Fr*.25*3.14159+sky*Fr*(1.-sn)*.3;alpha=1.;}
   if(uUnder>.5){vec3 T=exp(-uWExt*dist);o=vec4(tone(c*T+uWCol*(1.-T)),alpha);}
   else{vec3 rim=uHalo.w>0.?halo(wp,0.,1.)*pow(1.-max(dot(v,up),0.),5.)*.5:vec3(0.);o=vec4(tone(c*vTr+vIn*uFogT+rim),alpha);}
   // The developer's views: colour alone (unlit, with no air), the normal, the materials' shares, the tile's level.
@@ -1544,9 +1544,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /* Water: walking into it, you swim with your eyes just over it, and dive (Q, C or the ⤓ button) down to the bed; where it
    * is shallow you wade, on the bed. Flying, you can go under it, down to a metre and a half over the bed. Under the water
    * the world is seen through it: the colour the water scatters, and less and less of what is further off. */
-  const cw = [0, 0, 0, 0]; let bedH = 0, wetEye = null, swim = false;
+  const cw = [0, 0, 0, 0], clI = [0, 0]; let bedH = 0, wetEye = null, swim = false;
   function settle() {
-    const u = unit(cam.pos), R = world.R; world.water(u[0], u[1], u[2], 0.6, cw); ground = cw[0]; bedH = cw[1]; const wet = cw[2] > 0, kind = cw[2]; let rho = len(cam.pos);
+    const u = unit(cam.pos), R = world.R; world.water(u[0], u[1], u[2], 0.6, cw); ground = cw[0]; bedH = cw[1]; const ice = cw[2] > 1 && world.climate(u[0], u[1], u[2], Math.max(0, ground), clI)[0] < 0.1, wet = cw[2] > 0 && !ice, kind = cw[2]; let rho = len(cam.pos); // a lake or river frozen over (planet.js buildTile) is walked on
     if (cam.mode === 'walk' && !anim) { if (wet) { cam.dive = clamp(cam.dive || 0, 0, Math.max(0, ground - bedH - 1.2)); rho = R + Math.max(bedH + EYE, ground + (cam.dive > 0.05 ? -cam.dive : 0.35)); } else { cam.dive = 0; rho = R + Math.max(ground, stoneTop(u)) + EYE; } swim = wet && bedH + EYE < ground + 0.35; }
     else if (cam.mode === 'drive' && !anim) swim = false;
     else { swim = false; rho = clamp(rho, R + (cam.mode === 'fly' ? (wet ? bedH + 1.5 : ground + 2.5) : cam.mode === 'drive' ? ground + 1.5 : ground + 25), R * 7); }

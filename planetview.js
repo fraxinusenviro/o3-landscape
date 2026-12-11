@@ -393,6 +393,14 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
     if(ws>1e-4){for(int i=0;i<10;i++){if(w[i]<.03)continue;float hw=mix(w[i]/ws,max(w[i]+a[i].a*.5-hmax+.28,0.)*w[i]/max(hs,1e-5),kH);if(hw<=0.)continue;pc+=hw*a[i].rgb*(i>6?tintL:i==4||i==5?tintM:tint);
         if(hw>.02){vec4 nr=matN(W,gx,gy,bw,ax,i);pert+=nr.xyz*hw;rough+=nr.w*hw;rw+=hw;}}
       float ks=(1.-snow)*min(ws*8.,1.);col=mix(col,pc,texK*ks);if(rw>0.){rough/=rw;pert/=rw;}else rough=.85;if(!off(2))n=normalize(n+pert*texK*ks);}else rough=.85;}
+  // Sand: wind ripples (a gentle windward slope, a steep lee, crests lighter), their lines bent and broken; warm mottling
+  // over a few metres; and small dark pebbles; each faded as it gets too fine to see.
+  float sd=w[5]*(1.-snow);if(sd>.04&&!off(2)){vec3 Wr=vTex*3.2;float kr=vis(1.),km=vis(6.),kp=vis(.15);
+    col=mix(col,col*vec3(1.08,.97,.84),smoothstep(.35,.75,vnoise(Wr*.07+5.))*.45*sd*km);col*=mix(1.,.9+.2*vnoise(Wr*.6+2.),sd*kr*.5);
+    if(kr>0.){vec3 w3=normalize(vec3(.8,.15,.6)),wd=normalize(w3-up*dot(w3,up)); // one wind, a fixed direction in the world (laid on the ground); the crests bent by noise
+      float ph=dot(Wr,w3)*24.+vnoise(Wr*.9)*3.+vnoise(Wr*.23)*6.,f=fract(ph/6.2832),amp=.11*kr*sd*(.55+.45*vnoise(Wr*.33)),sl=f<.65?1./.65:-1./.35;
+      n=normalize(n-wd*sl*amp);col*=mix(1.,.96+.07*smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f)),sd*kr);}
+    if(kp>0.){vec3 c=floor(Wr*9.);float hp=hash(c);if(hp>.982)col=mix(col,col*vec3(.5,.45,.4)*(.7+.6*hash(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(Wr*9.)-.5)));}}
   // Bedrock: its strata, joints and weathering (rockFace), from near and far; its ledges soiled and green in places.
   if(bed>.002&&!off(4)){vec3 nn=n;float rr,ledge;vec3 rc=rockFace(wp,up,ng,nn,bed,rr,ledge);col=mix(col,col*rc,bed);n=normalize(mix(n,nn,bed));rough=mix(rough,rr,bed*(1.-texK*.6));
     float lg=ledge*bed*(1.-snow)*clamp(1.-w[5]*3.,0.,1.);col=mix(col,mix(uGAvg[7]*tintL*1.6,avO/max(sb/tot,.05)*tint*.8+uGAvg[7]*.3,.55),lg*.7);}
@@ -605,7 +613,7 @@ precision highp float;
 ${NOISE}${CLOUD}${AIRP}
 uniform vec3 uCam,uSunDir,uCldT;uniform float uInside,uLay;in vec3 vW;out vec4 o;
 void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float bl=abs(vnoise(q*7.3+9.)*2.-1.); // billows: heaped edges, not smooth ones
-  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.06,m+.06,n);if(a<.01)discard;
+  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07+(vnoise(q*29.+5.)-.5)*.05+(abs(vnoise(q*61.+8.)*2.-1.)-.5)*.03,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.035,m+.035,n); // finer billows, and a sharper edge: heaps, not smearsif(a<.01)discard;
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
   float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.45,1.,uLay)*(.8+.4*vnoise(q*23.+1.)); // from under, a thick cloud is grey; its top is the brightest of it
   // Seen from over them, the clouds have form: where a cloud thickens toward the sun, this side of it is in its own shade
@@ -702,7 +710,9 @@ ${SHADOW}
 void main(){vec3 n=normalize(vN),up=vUp,V=normalize(-vRel);int L=int(vLay+.5);float fl=float(L),s=uGM[L].x;vec3 bw=pow(abs(n),vec3(4.));bw/=bw.x+bw.y+bw.z;
   vec3 alb=uTexOn>.5?texture(uGT,vec3(vW.yz*s,fl)).rgb*bw.x+texture(uGT,vec3(vW.xz*s,fl)).rgb*bw.y+texture(uGT,vec3(vW.xy*s,fl)).rgb*bw.z:uGAvg[L];alb*=vTint;
   float top=smoothstep(.5,.85,dot(n,up)),wl=vM.w,wetK=vM.x*(wl>-50.?smoothstep(wl+.3,wl-.02,vH):smoothstep(.45,0.,vH)),alg=wl>-50.?vM.y*smoothstep(wl+.03,wl-.25,vH):0.;
-  alb=mix(alb,vec3(.07,.1,.04),vM.z*top*(1.-wetK)*smoothstep(.35,.65,vnoise(vW*1.7)+.25*vnoise(vW*7.)-.1)*.85); // moss in patches on its top
+  if(vM.z<0.){float wm=-vM.z;alb=mix(alb,alb*vec3(1.28,1.,.68)+vec3(.05,.03,0.),wm*.75); // dry country's rock: weathered warm
+    alb=mix(alb,alb*vec3(.5,.36,.28),wm*smoothstep(.35,.9,dot(n,up))*smoothstep(.4,.7,vnoise(vW*1.3)+.3*vnoise(vW*5.))*.7);} // and the dark varnish on its tops, in patches
+  alb=mix(alb,vec3(.07,.1,.04),max(vM.z,0.)*top*(1.-wetK)*smoothstep(.35,.65,vnoise(vW*1.7)+.25*vnoise(vW*7.)-.1)*.85); // moss in patches on its top
   alb=mix(alb,vec3(.05,.065,.03),alg*.75);alb*=mix(1.,.5,wetK); // algae under the water; wet stone darker
   alb=mix(alb,vec3(.8,.82,.86),uWx.y*top*.85); // snow
   float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
@@ -827,7 +837,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS) };
     for (const k in G) { const q = G[k]; if (q && q.u && q.u.uShT) { gl.useProgram(q.p); gl.uniform1i(q.u.uShT, 5); } } gl.useProgram(null); // the sun's shadows: always on unit 5, where nothing else is bound
     G.empty = gl.createVertexArray(); G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
@@ -964,11 +974,12 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6]],
     steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4]], heath: [['heath', 0.09, 0.3, 0.4], ['sedge', 0.08, 0.3, 0.4], ['grass', 0.1, 0.35, 0.5]],
     taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
-    jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5]], rock: [],
+    jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], rock: [],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.2, 0.3, 0.4], ['heath', 0.05, 0.25, 0.4]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
-    cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
+    cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
     mangrove: [['sedge', 0.04, 0.4, 0.4]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
+  const DRY_LAND = { desert: 1, badlands: 1, gold: 1, chaparral: 1 };
   const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
@@ -1075,7 +1086,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; /* grass is blades now (below), where they can be drawn */ let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
         for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
-          arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : 0); } } }
+          arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : DRY_LAND[bio[q]] ? (nm === 'sedge' ? 0.6 + 0.35 * ti : 0.45 + 0.25 * ti) : 0); } } }
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
   }
 
@@ -1164,7 +1175,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * outcrops on shoulders, cobbles and boulders in river beds, on banks and beaches and in shallow water, a few boulders
    * anywhere, more in bare country. Further off, the ground's own painted boulders stand in for them. You can stand on them. */
   const RGN = window.OzoneRockGen, STN = { on: lsGet('ozone.planetRocks') !== 'off', R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
-  const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, steppe: 0.3 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
+  const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, steppe: 0.3 }, STN_WARM = { desert: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
   function stoneMeshes() { // a few each frame until all are made
     if (!RGN) return; if (!STN.todo) { STN.todo = []; for (const k in RGN.KINDS) for (let v = 0; v < STN.VAR; v++) STN.todo.push([k, v]); }
     const t0 = performance.now(); while (STN.todo.length && performance.now() - t0 < 6) { const [k, v] = STN.todo.shift(), r = RGN.make(k, 1000 + v * 97 + (world.p.seed % 1000));
@@ -1195,7 +1206,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
       const pe = pos(o + 1), pn = pos(o + g), ge = (len(pe) - rho) / cell, gn2 = (len(pn) - rho) / cell, ex = unit([pe[0] - p0[0], pe[1] - p0[1], pe[2] - p0[2]]), ny = unit([pn[0] - p0[0], pn[1] - p0[1], pn[2] - p0[2]]);
-      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet);
+      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish
       // A place's stones share a look (one rock, weathered alike): their tint from the field, a little of their own.
       const lith = stoneField(u0, 1);
       const put = (ox, oz, kind, v, dia, tint, child) => {
@@ -1210,7 +1221,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         const sink = (site.name === 'outcrop' ? 0.12 : site.name === 'riverbed' || site.name === 'underwater' ? 0.06 : 0) + Math.min(0.12, Math.tan(slope / 57.29578) * 0.1) + (site.sink || 0) * sstep(0.4, 2.5, dia) * (0.4 + 0.6 * rnd());
         const pd = unit([p0[0] + ex[0] * ox + ny[0] * oz, p0[1] + ex[1] * ox + ny[1] * oz, p0[2] + ex[2] * ox + ny[2] * oz]), rr = R + e0, P = [pd[0] * rr - Yd[0] * sink - center[0], pd[1] * rr - Yd[1] * sink - center[1], pd[2] * rr - Yd[2] * sink - center[2]];
         const big = dia > 1.6 ? 1 : 0, key = kind + v + ':' + big; let gr = groups.get(key); if (!gr) groups.set(key, gr = { kind, v, big, arr: [] });
-        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss * (0.5 + rnd()), wl + (e - e0));
+        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss < 0 ? moss * (0.7 + 0.3 * rnd()) : moss * (0.5 + rnd()), wl + (e - e0));
         if (dia > 0.5) hits.push(P[0] + center[0], P[1] + center[1], P[2] + center[2], dia * 0.42 * fl * (1 - sink * 0.6), dia * Math.max(st, 1), kind); };
       for (let m = 0; m < cnt; m++) {
         const ox = rnd() * cell, oz = rnd() * cell; let pk = rnd() * kw, kind = site.kinds[0][0]; for (const k of site.kinds) { pk -= k[1]; if (pk <= 0) { kind = k[0]; break; } }
@@ -1898,7 +1909,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left. Its feet are on the ground under the eye's old place.
     const Rv = cross(F, u), g = G.fig.u, lift = -EYE - M.foot * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);
-    gl.uniformMatrix3fv(g.uM, false, new Float32Array([-Rv[0] * k, -Rv[1] * k, -Rv[2] * k, u[0] * k, u[1] * k, u[2] * k, F[0] * k, F[1] * k, F[2] * k])); gl.uniform3f(g.uOff, u[0] * lift, u[1] * lift, u[2] * lift);
+    const fm = new Float32Array([-Rv[0] * k, -Rv[1] * k, -Rv[2] * k, u[0] * k, u[1] * k, u[2] * k, F[0] * k, F[1] * k, F[2] * k]); gl.uniformMatrix3fv(g.uM, false, fm); gl.uniform3f(g.uOff, u[0] * lift, u[1] * lift, u[2] * lift);
+    FG.sh = { m: fm, off: [u[0] * lift, u[1] * lift, u[2] * lift], vao: M.pvao, ranges: M.ranges, frame }; // for the next frame's shadows
     gl.bindVertexArray(M.pvao); for (const r of M.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); } gl.bindVertexArray(null);
   }
   /* ----------------------------------------------------------------------------------------------------- solids
@@ -2026,6 +2038,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); } }
       gl.activeTexture(gl.TEXTURE0); }
     if (STN.on && !(GD.off & 256)) stoneShadow(M, near);
+    if (FG.sh && frame - FG.sh.frame < 3 && G.figD) { const f = FG.sh; u = G.figD.u; gl.useProgram(G.figD.p); gl.uniformMatrix4fv(u.uVP, false, M); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uSunDir, sd); if (u.uCloud) gl.uniform4f(u.uCloud, 0, 0, 0, 0); // the figure casts its shadow too (as it stood last frame)
+      gl.uniformMatrix3fv(u.uM, false, f.m); gl.uniform3fv(u.uOff, f.off); gl.bindVertexArray(f.vao); for (const r of f.ranges) gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE0); SH.P = [k, 1 / n, tx, 0];
   }

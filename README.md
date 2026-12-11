@@ -241,6 +241,15 @@ leaves catch a faint glint, and no two crowns are quite the same green (each a l
 the sun through its blades and shines faintly where the sun glances off them; about one blade in a hundred near you is
 a **flower** (white, yellow, violet or red), a short stem with a small head among the grass.
 
+**Desert.** **Sand** near the eye carries **wind ripples** (a quarter of a metre apart, one wind across the whole
+planet, the crests bent by noise; a gentle windward slope and a steep lee that the low sun picks out), a warm mottling
+a few metres across, and scattered small dark pebbles; each fades as it grows too fine to see, so the far sand does
+not shimmer. **Stones in dry country** (desert, badlands, gold, chaparral, savanna, steppe) are warm, weathered rock,
+not grey, with a dark **desert varnish** in patches on their tops; they carry no moss. The desert grows more than
+grass: **dry tussocks** (straw-coloured), low scrub and a few **saltbush-like shrubs**, dusty olive; badlands a few
+tussocks and scrub. **The figure casts its shadow** on the ground, as stones and plants do. **Clouds** have finer
+billows and sharper edges: heaps with outlines, not smears.
+
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade

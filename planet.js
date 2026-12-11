@@ -764,8 +764,8 @@
 
   /* -------------------------------------------------------------------------------------------------------- pictures */
   /** The colour of the ground at a direction, lit only by its own slope against a light from the upper left: [r, g, b]. */
-  function colourAt(world, x, y, z, res) {
-    const e = world.elev(x, y, z, res), id = world.biome(x, y, z, e, 0);
+  function colourAt(world, x, y, z, res, e0) {
+    const e = e0 == null ? world.elev(x, y, z, res) : e0, id = world.biome(x, y, z, e, 0);
     if (id === 'ocean') { const k = clamp(-e / (world.peak * 0.2), 0, 1); return [46 - 30 * k, 104 - 56 * k, 150 - 62 * k, e]; }
     let c = BIOMES[id].rgb; if (world.cover && e > 0) { const cv = world.cover(x, y, z, id); if (cv.open !== id && cv.k < 0.999) c = mixc(BIOMES[cv.open].rgb, c, clamp(cv.k, 0, 1)); } // the land cover, as the tiles have it
     return [c[0], c[1], c[2], e];
@@ -788,6 +788,32 @@
     for (const id in share) share[id] /= all;
     return { px, rgba: img, land: all ? land / all : 0, top, share };
   }
+  /** Rows j0..j1 (from the top) of a plan map of the planet, equirectangular: longitude across from o.lon0 (west edge) to
+   *  o.lon1, latitude down from o.lat0 (north edge) to o.lat1, into o.rgba (o.w × o.h, RGBA). Each pixel is the ground's
+   *  colour as the globe shows it from orbit (biome and land cover, the sea by depth), rivers and lakes as water (a river
+   *  narrower than a pixel is drawn a pixel wide), shaded by the slope against a light from the north-west. Pixels beyond a
+   *  pole are left clear. With o.step > 1 a computed row is also copied into the step-1 rows below it, so a map filled in
+   *  passes (every 8th row, then every 4th, ...) shows the whole of it at once, coarse, then finer. Returns the rows done. */
+  function planRows(world, o, j0, j1) {
+    const w = o.w, h = o.h, img = o.rgba, R = world.R, H = world.hydro, dLon = (o.lon1 - o.lon0) / w, dLat = (o.lat0 - o.lat1) / h, step = o.step || 1;
+    const px = Math.max(Math.abs(dLat), 1e-6) * PI / 180 * R, res = Math.max(px * 0.7, 0.5), lt = Math.max(Math.abs(dLat), 1e-6);
+    let n = 0;
+    for (let j = j0; j < Math.min(j1, h); j++) {
+      const lat = o.lat0 - (j + 0.5) * dLat, row = j * w * 4, cl = Math.max(Math.cos(lat * PI / 180), 0.05), ln = lt / cl; n++;
+      if (lat > 90 || lat < -90) { for (let i = 0; i < w; i++) img[row + i * 4 + 3] = 0; }
+      else for (let i = 0; i < w; i++) {
+        const lon = o.lon0 + (i + 0.5) * dLon, d = dirOf(lat, lon), e = world.elev(d[0], d[1], d[2], res), k = row + i * 4; let c;
+        if (e < 0) { const t = clamp(-e / (world.peak * 0.2), 0, 1); c = [46 - 30 * t, 104 - 56 * t, 150 - 62 * t]; }
+        else { c = null; if (H) { const q = H.ask(d[0], d[1], d[2]); if (q.w > 0 && q.d < Math.max(q.w / 2, px * 0.55)) c = [70, 128, 172]; else if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) c = [58, 112, 158]; }
+          if (!c) c = colourAt(world, d[0], d[1], d[2], res, e); }
+        // The slope toward the light: the ground a pixel to the north-west, against this one.
+        const d2 = dirOf(Math.min(lat + lt, 90), lon - ln), e2 = Math.max(world.elev(d2[0], d2[1], d2[2], res), 0), sh = clamp(1 + (Math.max(e, 0) - e2) / (px * 1.41) * 0.9, 0.55, 1.4);
+        img[k] = c[0] * sh; img[k + 1] = c[1] * sh; img[k + 2] = c[2] * sh; img[k + 3] = 255;
+      }
+      for (let r = 1; r < step && j + r < h; r++) img.copyWithin((j + r) * w * 4, row, row + w * 4); // the coarse pass fills the rows below
+    }
+    return n;
+  }
   /** Rough facts of the whole planet, from a few thousand points spread evenly: { land (0..1), top (m), share { biome: 0..1 } }. */
   function survey(world, count) {
     count = count || 3000; const share = {}; let land = 0, top = 0, res = world.R / 40;
@@ -795,5 +821,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3, subSteep };
+  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

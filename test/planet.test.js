@@ -266,3 +266,21 @@ test('rivers wind, without loops, and their pieces join', () => {
   assert.ok(n > 500, 'rivers: ' + n); assert.ok(med > 0.05, 'the courses wind: ' + med.toFixed(3)); assert.ok(sharp < 0.02, 'hardly any doubling back: ' + sharp.toFixed(3));
   let joined = 0; for (let i = 0; i < n; i++) if (ends.has(key(i * HS + 6))) joined++; assert.ok(joined / n > 0.8, 'each piece leads on to the next, but where a river ends: ' + (joined / n).toFixed(3));
 });
+
+test('the plan map: equirectangular, the sea blue and the land not, filled coarse then fine, clear beyond the poles', () => {
+  const w = PL.make(PL.normalize({ seed: 5, radius: 5000 }), []), W = 72, H = 36, o = { w: W, h: H, lat0: 90, lat1: -90, lon0: -180, lon1: 180, rgba: new Uint8ClampedArray(W * H * 4) };
+  assert.equal(PL.planRows(w, o, 0, H), H);
+  let sea = 0, land = 0, ok = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = (j * W + i) * 4, lat = 90 - (j + 0.5) * 5, lon = -180 + (i + 0.5) * 5, d = PL.dirOf(lat, lon), e = w.elev(d[0], d[1], d[2], 100);
+    assert.equal(o.rgba[k + 3], 255); const blue = o.rgba[k + 2] > o.rgba[k] + 25 && o.rgba[k + 2] > o.rgba[k + 1];
+    if (e < -20) { sea++; if (blue) ok++; } else if (e > 20) { land++; if (!blue || o.rgba[k] > 60) ok++; }
+  }
+  assert.ok(sea > 50 && land > 50 && ok > (sea + land) * 0.9, `sea ${sea} land ${land} right ${ok}`);
+  // A coarse row is copied into the rows below it, and the rows past a pole are left clear.
+  const c = { ...o, step: 4, rgba: new Uint8ClampedArray(W * H * 4) }; PL.planRows(w, c, 0, 1);
+  for (let r = 0; r < 4; r++) assert.deepEqual([...c.rgba.subarray(r * W * 4, (r + 1) * W * 4)], [...o.rgba.subarray(0, W * 4)]);
+  assert.equal(c.rgba[4 * W * 4 + 3], 0);
+  const p = { w: 8, h: 8, lat0: 120, lat1: 60, lon0: 0, lon1: 10, rgba: new Uint8ClampedArray(256) }; PL.planRows(w, p, 0, 8);
+  assert.equal(p.rgba[3], 0); assert.equal(p.rgba[7 * 32 + 3], 255);
+});

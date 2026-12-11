@@ -155,12 +155,32 @@ surface and its horizon is 583 m off.
 | **Walk** — on the ground, eye at 1.7 m | drag looks; the ▲ button walks on a touch screen | W A S D, Shift runs |
 | **Drive** — a vehicle on the ground and the roads | drag looks round (the view swings back behind the vehicle as it goes); on a touch screen, ▲ throttle, ▼ brake and reverse, ◀ ▶ steer | W / ↑ throttle, S / ↓ brake then reverse, A D / ← → steer, Space handbrake, V cab or behind, R back onto the nearest road |
 
-Choosing Walk from orbit takes you down to the marked spot, or to the middle of the view.
+**Changing the way of travelling carries on from where you are.** On the ground or in the air, "where you are" is the
+point under the eye (in Drive, the vehicle), and your heading is kept: Walk comes down to the ground there, Fly lifts
+off from it (to at least 12 m), Drive puts a vehicle there facing your way (on a road only if one is within 30 m), and
+Orbit climbs straight up over it. From orbit, where you are is the marked spot, or else the middle of the view (Drive then
+looks for a road within 300 m). A vehicle left more than 25 m away is not gone back to: a new one is put where you are.
+
+**The map** (**MAP** in the bar down the left, or M). The whole planet flat, longitude across and latitude up
+(equirectangular), coloured as from orbit (the biomes and land cover, the sea by its depth, rivers and lakes) and shaded
+from the north-west, with a grid of latitude and longitude, the roads and towns, where you are and which way you face,
+the vehicle and the marked spot. It is drawn a few rows a frame, coarse first and then finer, at half the screen's
+pixels; the globe is not drawn while it is open. Drag moves it, pinch or the wheel zooms (down to about 4 m a pixel), and
+the picture is drawn again for the new view when the gesture ends. A tap puts a pin, with its latitude and longitude,
+what is there and how far it is; **GO** travels there, arriving in orbit over it, flying 60 m over it, on foot or in a
+vehicle (the way you travel now, to begin with); a double tap goes at once. The hop takes 1.4 to 4.6 s, by distance.
+**WHOLE PLANET** and **WHERE I AM** reset the view; M or Esc closes it.
+
+**The panel and the quick bar.** The panel's sections (*Light and weather*, *Work on the planet*, *Plants, land cover and
+ground*, *Figure and vehicle*, *Working square*) fold one by one, and the whole panel folds to its title (▾, P, or
+**PANEL** in the bar); both are kept in this browser, and on a narrow screen it starts folded. It scrolls when it is
+taller than the screen. The bar down the left holds the map, the tools that work on the ground (Look, Paint, Raise,
+Lower, Level; taking one up opens *Work on the planet*, where its biome and brush are) and Undo; while driving it shows
+only the map, Look and the panel.
 
 **Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV or the classic pickup, from the
-engine's own model files, with their own sizes, power, grip and climbing. Choosing Drive puts it on the nearest road (on
-a planet with roads) to the marked spot or the middle of the view, facing along it, or else on the ground there; it stays
-parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
+engine's own model files, with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
+one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
 water), the body pitches and rolls to them, the slope pulls it back or on, and over a crest faster than it falls it
 leaves the ground and lands. The going depends on the ground: a road grips and is fast (to about 135 km/h); grass and soil
 less; rock and tundra, sand, and wet forest floor slower and looser; ice slides. Water drags it, and water deeper than its

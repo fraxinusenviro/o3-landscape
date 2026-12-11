@@ -408,8 +408,9 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // frost boils, round patches of bare gravel a metre or so across, a few in every hundred square metres. Faded with distance.
   float tu=(w[1]+w[6])*(1.-snow);if(tu>.05&&!off(2)){vec3 Wt=vTex*3.2;float km=vis(.7),kh=vis(.5);
     if(km>0.){float m1=vnoise(Wt*.5+3.)+.25*vnoise(Wt*2.1),m2=vnoise(Wt*.8+11.)+.2*vnoise(Wt*2.7+4.),m3=vnoise(Wt*.37+17.)+.3*vnoise(Wt*1.9+8.),m4=vnoise(Wt*.21+29.);
-      float pr=smoothstep(.62,.8,m1),pd=smoothstep(.66,.82,m2)*(1.-pr),pl=smoothstep(.72-.25*w[6]/max(tu,.05),.86,m3)*(1.-pr*.6),pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
-      vec3 t=mix(col,vec3(.21,.12,.05),pg*.55);t=mix(t,vec3(.2,.05,.025)*(.7+.6*vnoise(Wt*4.3)),pr*.85);t=mix(t,vec3(.035,.05,.02)*(.8+.4*vnoise(Wt*5.)),pd*.8);t=mix(t,vec3(.5,.5,.42)*(.8+.35*vnoise(Wt*6.1)),pl*.9);
+      float kf=vis(.08),sp1=mix(.7,smoothstep(.35,.6,vnoise(Wt*5.3+1.)),kf),sp2=mix(.7,smoothstep(.4,.62,vnoise(Wt*6.7+6.)),kf),sp3=mix(.75,smoothstep(.3,.55,vnoise(Wt*8.9+2.)),kf); // each patch broken into clumps a hand or two across
+      float pr=smoothstep(.55,.8,m1)*sp1,pd=smoothstep(.6,.82,m2)*(1.-pr)*sp2,pl=smoothstep(.7-.25*w[6]/max(tu,.05),.9,m3)*(1.-pr*.6)*sp3,pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
+      vec3 t=mix(col,vec3(.21,.12,.05),pg*.55);t=mix(t,vec3(.12,.045,.03)*(.7+.6*vnoise(Wt*4.3)),pr*.8);t=mix(t,vec3(.035,.05,.02)*(.8+.4*vnoise(Wt*5.)),pd*.8);t=mix(t,vec3(.42,.43,.37)*(.75+.4*vnoise(Wt*11.)),pl*.75);
       col=mix(col,t,tu*km);rough=mix(rough,.95,pl*tu*km);}
     if(kh>0.){float h0=vnoise(Wt*.75+5.),hx=vnoise((Wt+vec3(.2,0.,0.))*.75+5.)-h0,hy=vnoise((Wt+vec3(0.,.2,0.))*.75+5.)-h0,hz=vnoise((Wt+vec3(0.,0.,.2))*.75+5.)-h0;vec3 gh=vec3(hx,hy,hz)/.2*.35;gh-=up*dot(gh,up);n=normalize(n-gh*tu*kh);col*=mix(1.,.88+.24*h0,tu*kh*.6);}
     float kb=vis(1.2);if(kb>0.){vec3 Wb=Wt/5.5,cb=floor(Wb),fb=fract(Wb)-.5;float hb=hash(cb+.5),rb=.18+.12*hash(cb+7.3);vec3 ob=vec3(hash(cb+1.1),hash(cb+2.2),hash(cb+3.3))-.5;float db=length((fb-ob*.4)-up*dot(fb-ob*.4,up))+.06*(vnoise(Wt*1.7)-.5);
@@ -1131,7 +1132,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * of small tiles round the eye (cells of 0.2 m to 11 m, 0.5 m to 30 m, 1.1 m to 64 m) are filled with clumps where
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
-  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.4], heath: ['hair', 0.38, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
+  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.3, 0.4], heath: ['hair', 0.28, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
     alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying

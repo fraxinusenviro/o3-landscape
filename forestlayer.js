@@ -50,6 +50,9 @@
     ['tallmaple', 'smaple', 'mature', '', 1.5, 33, 1], ['openmaple', 'rmaple', 'mature', 'open', 0.7, 13, 1], ['mangrove', 'mangrove', 'mature', '', 1, 7, 1], ['youngfir', 'bfir', 'juvenile', '', 1, 5, 0], ['bogtamarack', 'tamarack', 'juvenile', 'stunted', 1, 4, 0],
   ];
   const ARCH = {}; ARCHETYPES.forEach((a, i) => { ARCH[a[0]] = i; });
+  /* Each archetype is drawn as VARIANTS models (the same species and stage, another seed and growth form, as the Studio's
+   * forest has them); a tree's variant is its own draw, and a cell files its trees by archetype and variant. */
+  const VARIANTS = 3;
 
   /* ------------------------------------------------------------------------------------------------ the texel */
   const byte = (v) => clamp(Math.round(v * 255), 0, 255);
@@ -151,12 +154,12 @@
       const R0 = tile.data[q * 4]; if (!R0 || draw(seed, f, gx, gy, CH.keep) * 255 >= R0 * area) continue; // kept or not: the lane's own draw against the density there
       const g = geom.point(f, cu, cv, pt), gr = source.ground(f, cu, cv, g); if (!gr || !gr.ok) continue;
       const TP = texPair(tile.data, q * 4), arch = draw(seed, f, gx, gy, CH.kind) < TP[2] ? TP[1] : TP[0], h = heightOf(arch, tile.data[q * 4 + 3], draw(seed, f, gx, gy, CH.height)), e = gr.e - 0.12;
-      const blk = clamp(Math.floor(j * BLOCKS / N), 0, BLOCKS - 1) * BLOCKS + clamp(Math.floor(i * BLOCKS / N), 0, BLOCKS - 1); let L = lists.get(arch); if (!L) { L = []; for (let b = 0; b < BLOCKS * BLOCKS; b++) L.push([]); lists.set(arch, L); }
-      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint) + 2 * (gr.hue || 0), arch + 0.49 * draw(seed, f, gx, gy, CH.variant), (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
+      const blk = clamp(Math.floor(j * BLOCKS / N), 0, BLOCKS - 1) * BLOCKS + clamp(Math.floor(i * BLOCKS / N), 0, BLOCKS - 1); const vd = draw(seed, f, gx, gy, CH.variant), gk = arch * VARIANTS + Math.min(VARIANTS - 1, Math.floor(vd * VARIANTS)); let L = lists.get(gk); if (!L) { L = []; for (let b = 0; b < BLOCKS * BLOCKS; b++) L.push([]); lists.set(gk, L); }
+      L[blk].push(g.p[0] + g.up[0] * e - center[0], g.p[1] + g.up[1] * e - center[1], g.p[2] + g.up[2] * e - center[2], h, draw(seed, f, gx, gy, CH.turn) * 2 * PI, 0.86 + 0.28 * draw(seed, f, gx, gy, CH.tint) + 2 * (gr.hue || 0), arch + 0.49 * vd, (hash(seed, f, gx, gy, 0) & 0xFFFFFF) / 16777216);
       survivors++; if (gr.e < eMin) eMin = gr.e; if (gr.e + h > eMax) eMax = gr.e + h;
     }
     const data = new Float32Array(survivors * REC), groups = []; let o = 0;
-    for (const arch of [...lists.keys()].sort((a, b) => a - b)) { const L = lists.get(arch), blocks = new Uint32Array(BLOCKS * BLOCKS + 1), start = o / REC; for (let b = 0; b < BLOCKS * BLOCKS; b++) { blocks[b] = o / REC - start; data.set(L[b], o); o += L[b].length; } blocks[BLOCKS * BLOCKS] = o / REC - start; groups.push({ arch, start, count: o / REC - start, blocks }); }
+    for (const gk of [...lists.keys()].sort((a, b) => a - b)) { const L = lists.get(gk), arch = (gk / VARIANTS) | 0, blocks = new Uint32Array(BLOCKS * BLOCKS + 1), start = o / REC; for (let b = 0; b < BLOCKS * BLOCKS; b++) { blocks[b] = o / REC - start; data.set(L[b], o); o += L[b].length; } blocks[BLOCKS * BLOCKS] = o / REC - start; groups.push({ arch, v: gk % VARIANTS, start, count: o / REC - start, blocks }); }
     if (!survivors) { eMin = 0; eMax = 0; }
     // The frame the trees are drawn in: east and north on the ground at the cell's middle.
     const ax = Math.abs(up[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]; let east = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]]; const el = Math.hypot(east[0], east[1], east[2]); east = east.map((v) => v / el);
@@ -268,6 +271,6 @@
     return { geom, source, size: W };
   }
 
-  return { VERSION, LANES, CELL_M, TEXELS, BLOCKS, REC, TIERS, SIZE_MIN, SIZE_SPAN, HEIGHT_JITTER, ARCHETYPES, ARCH, CH, encodeTexel, decodeTexel, heightOf, packPair, hash, draw, laneId,
+  return { VERSION, VARIANTS, LANES, CELL_M, TEXELS, BLOCKS, REC, TIERS, SIZE_MIN, SIZE_SPAN, HEIGHT_JITTER, ARCHETYPES, ARCH, CH, encodeTexel, decodeTexel, heightOf, packPair, hash, draw, laneId,
     sphereGeometry, flatGeometry, makeProvider, aggregate, buildCell, selectSphere, selectFlat, projectedPx, tierOf, planetSource, acadianFixture, BIOME_MIX };
 });

@@ -966,6 +966,38 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
+  /* TREE VARIANTS, as the Studio has them. The Studio's forest (app.js VEG_FOREST) draws each species in several seeded
+   * variants, in growth forms (forest, open, spire, slender, forked, crooked, suppressed; poles for the young), so no two
+   * neighbours are the same tree. Here each kind of plant is PV models: variant 0 grown with the rest at the start, the
+   * others only once a plant of that kind stands near (key + '#v'), in the background (veg/worker.js, the Studio's own
+   * worker), the first model standing in until they come. Their seeds and forms are the Studio's: the first of its
+   * variants for the species and stage, then ones of other forms; a kind given a form here (open, stunted) keeps it and takes
+   * the Studio's seeds. A tree's variant is its own draw. */
+  const PV = 3, vkey = (k, v) => (v ? k + '#' + v : k); let STUDIO_V = null; const later = [], VW = { w: null, none: false, cb: new Map(), id: 0 };
+  function studioVars() { if (STUDIO_V) return STUDIO_V; STUDIO_V = {}; try { if (typeof VEG_FOREST !== 'undefined') for (const k in VEG_FOREST) { const F = VEG_FOREST[k]; if (!F || !F.v) continue; for (const q of F.v) { const sp = q[2] || F.veg, st = q[3] || 'mature'; if (st === 'sapling' || q[1] === 'young') continue; (STUDIO_V[sp + ':' + st] = STUDIO_V[sp + ':' + st] || []).push([q[0], q[1] || '']); } } } catch (err) { /* no Studio forest: seeds of our own */ } return STUDIO_V; }
+  function variantDesc(e, v) {
+    const st = e[2] || 'mature', list = studioVars()[e[1] + ':' + st] || [], own = 7 + v * 7919 + [...e[1]].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 0) % 10007;
+    if (e[3]) return { seed: list[v] ? list[v][0] : own, form: e[3] };
+    const order = [], forms = new Set(); for (const q of list) if (!forms.has(q[1])) { forms.add(q[1]); order.push(q); } for (const q of list) if (!order.includes(q)) order.push(q);
+    return order[v] ? { seed: order[v][0], form: order[v][1] } : { seed: own, form: '' };
+  }
+  /** A plant's model to draw by its key: the variant if it has grown, else (asking for it) the first model of its kind. */
+  function protoUse(key) {
+    const P = protos.get(key); if (P && P.ready) return P; const i = key.indexOf('#'); if (i < 0) return P; const base = protos.get(key.slice(0, i));
+    if (!P && base && !base.cover) { protos.set(key, { key, e: base.e, v: +key.slice(i + 1), ready: false, h: base.h, kind: base.kind }); later.push(key); if (later.length === 1 && !growing.length) setTimeout(growLater, 40); }
+    return base;
+  }
+  /** Grow one plant (off the page where a worker can be had), then done(). */
+  function growOne(P, done) {
+    const N = nursery(), e = P.e, d = variantDesc(e, P.v || 0), desc = { species: e[1], stage: e[2] || 'mature', seed: d.seed }; if (d.form) desc.form = d.form;
+    const fin = (T, err) => { if (T && world) { try { finishProto(P, T, N); } catch (x) { err = x.message || x; T = null; } } if (!T) { console.warn('[planet] ' + P.key + ' could not be grown: ' + err); P.failed = true; } done(); };
+    const local = () => { try { fin(N.VT.generateTree(e[1], { seed: d.seed, stage: desc.stage, form: desc.form })); } catch (x) { fin(null, x.message || x); } };
+    if (!VW.w && !VW.none) { try { VW.w = new Worker('veg/worker.js'); VW.w.onmessage = (m) => { const f = VW.cb.get(m.data.id); VW.cb.delete(m.data.id); if (f) f(m.data.error ? null : m.data.plant, m.data.error); };
+      VW.w.onerror = (ev) => { console.warn('[planet] the plant worker failed; plants are grown on the page: ' + (ev.message || ev)); VW.none = true; try { VW.w.terminate(); } catch (x) { /* gone */ } VW.w = null; const l = [...VW.cb.values()]; VW.cb.clear(); for (const f of l) f(null, 'worker'); }; } catch (x) { VW.none = true; } }
+    if (!VW.w || !N) { if (N) local(); else fin(null, 'no engine'); return; }
+    const id = ++VW.id; VW.cb.set(id, (T, err) => { if (!T && err === 'worker') local(); else fin(T, err); }); VW.w.postMessage({ id, desc });
+  }
+  function growLater() { const k = later.shift(); if (!k) return; const P = protos.get(k); if (!P || P.ready || P.failed) { setTimeout(growLater, 0); return; } growOne(P, () => setTimeout(growLater, 30)); }
   const meshOf = (arr) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribDivisor(7, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
   /** A plant's bark: its photograph where there is one for it and the photographs have come, else the drawn bark. */
@@ -984,11 +1016,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       P.kind = P.h < 4.5 && !/spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 2 : /spruce|fir|pine|hemlock|tamarack/.test(e[1]) ? 0 : 1; }
     setTimeout(growStep, 60);
   }
-  function growStep() { const N = nursery(), k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k), e = P.e;
-      try { const o = { stage: e[2] || 'mature', seed: 7 + protos.size * 13 + k.length }; if (e[3]) o.form = e[3]; const T = N.VT.generateTree(e[1], o), m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
-        P.lods = T.lods.map(meshOf); { const a = T.lods[T.lods.length - 1]; let r = 0; for (let q = 0; q < a.length; q += 10) r = Math.max(r, Math.hypot(a[q], a[q + 2])); P.span = clamp(r * 1.03, 0.12, 1.3); } P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, barkLayer: m.barkLayer, barkTint: m.barkTint, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true;
-      } catch (err) { console.warn('[planet] ' + k + ' could not be grown: ' + (err.message || err)); P.failed = true; }
-      setTimeout(growStep, 12); }
+  function growStep() { const k = growing.shift(); if (!k) { grown = true; if (world) { for (const c of chunks.values()) dropChunk(c); chunks.clear(); } if (later.length) setTimeout(growLater, 40); return; } /* the shapes far off take the grown plants' colours */ const P = protos.get(k);
+    growOne(P, () => setTimeout(growStep, 12)); }
+  /** A grown model (the engine's lods) into a plant's meshes, size across and material. */
+  function finishProto(P, T, N) { const e = P.e, m = N.VT.treeMaterial(e[1]), avg = (treeAtlas.avg || {})[m.atlas];
+    P.lods = T.lods.map(meshOf); { const a = T.lods[T.lods.length - 1]; let r = 0; for (let q = 0; q < a.length; q += 10) r = Math.max(r, Math.hypot(a[q], a[q + 2])); P.span = clamp(r * 1.03, 0.12, 1.3); } P.mat = { leafA: m.leafA, leafB: m.leafB, bark: m.bark, barkLayer: m.barkLayer, barkTint: m.barkTint, dead: m.dead, avg: avg || [0, 1, 2].map((q) => (m.leafA[q] + m.leafB[q]) / 2), proj: m.proj, projScale: m.projScale, recolor: m.recolor, wind: m.wind }; P.ready = true; }
   const FALLBACK_H = { mangrove: 6.5, rspruce: 19, bspruce: 13, bfir: 15, tamarack: 16, wbirch: 16, smaple: 22, rmaple: 19, ybirch: 20, hemlock: 21, wpine: 26, jpine: 13 };
   /** Under the streamed forest's trees: the biome's own shrubs and saplings (its list, less its trees), as the engine grows them. */
   const under = new Map();
@@ -1018,7 +1050,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const P = plantOf(en), k = P.kind; if (far && k === 2) continue; if (k < 2 && world.p.cover === 2) continue; /* no trees at all: the shrubs stay */ const hue = PL.BIOMES[id].hue || 0, c = alienRGB(P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], hue), h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
       const x = d[0] * r - center[0], y = d[1] * r - center[1], z = d[2] * r - center[2];
       out[k].push(x, y, z, w, h, ro * 6.283, c[0] / 255 * sh * cool, c[1] / 255 * sh * (k === 0 ? 0.9 : 1), c[2] / 255 * sh);
-      if (far) continue; const sm = subs[(i * 2 >= cN ? 1 : 0) + (j * 2 >= cN ? 2 : 0)]; let arr = sm.get(P.key); if (!arr) sm.set(P.key, arr = []); arr.push(x, y, z, h, ro * 6.283, 0.86 + 0.28 * tint + 2 * hue, /savanna|steppe|desert|chaparral|badlands|gold/.test(id) ? 0.35 + 0.4 * tint : 0);
+      if (far) continue; const sm = subs[(i * 2 >= cN ? 1 : 0) + (j * 2 >= cN ? 2 : 0)], vk = vkey(P.key, Math.floor(ro * 7919 % 1 * PV)); let arr = sm.get(vk); if (!arr) sm.set(vk, arr = []); /* its variant: a draw of its own, from its turn */ arr.push(x, y, z, h, ro * 6.283, 0.86 + 0.28 * tint + 2 * hue, /savanna|steppe|desert|chaparral|badlands|gold/.test(id) ? 0.35 + 0.4 * tint : 0);
     }
     const m = out.map((arr, k) => { if (!arr.length) return null; const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, G.mesh[k].b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
@@ -1279,7 +1311,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (FL.arrived) for (let n = 0; n < FCAP.uploads && FL.arrived.length; n++) { const c = FL.arrived.shift(), w = FL.cells.get(c.key); if (w && w.wait) forestTake(c); }
     const lift = world.peak * 1.4 + 45, sel = FO.selectSphere(PL, FL.geom, cam.pos, FL.range, { lift, cull, max: FCAP.cells }); S.sel = sel.length; S.overCells = sel.overflow || 0;
     const real = plantsOn && grown && syncAtlas(); if (real && (!FL.imp || FL.imp.atlasPx !== G.atlasPx)) { if (FL.imp) { gl.deleteTexture(FL.imp.tex); gl.deleteTexture(FL.imp.texN); } forestBake(); gl.viewport(0, 0, cv.width, cv.height); }
-    const fovPx = cv.height / (2 * Math.tan(FOV / 2)), P = FL.preset, by = new Map(), imp = [], add = (tier, arch, c, o, first, count) => { const k = tier * 32 + arch; let l = by.get(k); if (!l) by.set(k, l = []); l.push(c, o, first, count); S.inst[tier] += count; };
+    const fovPx = cv.height / (2 * Math.tan(FOV / 2)), P = FL.preset, by = new Map(), imp = [], add = (tier, gi, c, o, first, count) => { const k = tier * 256 + gi; let l = by.get(k); if (!l) by.set(k, l = []); l.push(c, o, first, count); S.inst[tier] += count; };
     let asked = 0, total = 0; const BB = FO.BLOCKS * FO.BLOCKS, br = FL.geom.edge / FO.BLOCKS * 0.75;
     for (const s of sel) {
       const key = s[0] + '/' + s[1] + '/' + s[2]; let c = FL.cells.get(key);
@@ -1294,11 +1326,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (d0 > FL.geom.edge && FO.tierOf(c.tall * fovPx / Math.max(d0, 0.01), P) >= 2) { if (FO.tierOf(c.tall * fovPx / Math.max(d0, 0.01), P) === 2) { imp.push(c, o, 0, c.survivors); S.inst[2] += c.survivors; total += c.survivors; } else S.below += c.survivors; continue; }
       for (const g of c.groups) { const h = FO.ARCHETYPES[g.arch][5];
         let run = -1, r0 = 0; for (let b = 0; b <= BB; b++) { let t = -2; if (b < BB) { const n = g.blocks[b + 1] - g.blocks[b]; if (n) { const x = c.bc[b * 3] + o[0], y = c.bc[b * 3 + 1] + o[1], z = c.bc[b * 3 + 2] + o[2], d = Math.max(0, Math.hypot(x, y, z) - br), pv = c.tier[g.arch * BB + b]; t = FO.tierOf(h * fovPx / Math.max(d, 0.01), P, pv < 0 ? null : pv); c.tier[g.arch * BB + b] = t; } else t = run; }
-          if (t !== run) { if (run >= 0 && run < 3 && g.blocks[b] > r0) { if (run === 2) { imp.push(c, o, g.start + r0, g.blocks[b] - r0); S.inst[2] += g.blocks[b] - r0; } else add(run, g.arch, c, o, g.start + r0, g.blocks[b] - r0); total += g.blocks[b] - r0; } else if (run === 3) S.below += g.blocks[b] - r0; run = t; r0 = g.blocks[Math.min(b, BB)]; } } }
+          if (t !== run) { if (run >= 0 && run < 3 && g.blocks[b] > r0) { if (run === 2) { imp.push(c, o, g.start + r0, g.blocks[b] - r0); S.inst[2] += g.blocks[b] - r0; } else add(run, g.arch * FO.VARIANTS + (g.v || 0), c, o, g.start + r0, g.blocks[b] - r0); total += g.blocks[b] - r0; } else if (run === 3) S.below += g.blocks[b] - r0; run = t; r0 = g.blocks[Math.min(b, BB)]; } } }
     }
     if (real && (by.size || imp.length)) {
       const dbg = FL.debug >= 2; let u = G.plant.u, on = false;
-      for (const [k, l] of by) { const tier = k >> 5, arch = k & 31; if (tier > 1) continue; const Pr = protos.get(archKey(FO.ARCHETYPES[arch])); if (!Pr || !Pr.ready) continue; const M = Pr.mat, mesh = Pr.lods[Math.min(tier, Pr.lods.length - 1)];
+      for (const [k, l] of by) { const tier = k >> 8, gi = k & 255, arch = (gi / FO.VARIANTS) | 0; if (tier > 1) continue; const Pr = protoUse(vkey(archKey(FO.ARCHETYPES[arch]), gi % FO.VARIANTS)); if (!Pr || !Pr.ready) continue; const M = Pr.mat, mesh = Pr.lods[Math.min(tier, Pr.lods.length - 1)];
         if (!on) { on = true; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform2f(u.uFade, 1e7, 2e7); gl.uniform1f(u.uDry, 0); setWx(u, A, H, now); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); }
         gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(u, M); gl.uniform3fv(u.uWind, M.wind);
         gl.uniform4f(u.uDbg, TIER_COL[tier][0], TIER_COL[tier][1], TIER_COL[tier][2], FL.debug === 2 ? 0.6 : FL.debug === 3 ? -1 : 0); gl.bindVertexArray(mesh.vao);
@@ -1586,6 +1618,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function setMode(mode) {
     if (!world || mode === cam.mode && !anim) return; const R = world.R, at = modeFrom(), was = cam.mode, low = was !== 'orbit' && agl < 60, gAt = elevAt(at, 0.6);
     if (was !== 'orbit') marker = null; anim = null;
+    if (was === 'drive' && DRV.car && mode === 'walk') { const c = DRV.car, sd = unit(cross(c.up, c.fwd)), w = R + c.alt, half = (PD.SPECS[DRV.id] || PD.SPECS.raptor).half[0] + 1; const p = unit([c.up[0] * w + sd[0] * half, c.up[1] * w + sd[1] * half, c.up[2] * w + sd[2] * half]); cam.h = c.fwd; flyTo(p, elevAt(p, 0.6) + EYE, 0, 'walk', 0.6); syncModes(); return; } /* out beside the vehicle, not inside it */
     if (mode === 'walk') flyTo(at, gAt + EYE, low ? clamp(cam.pitch, -0.6, 0.6) : 0, 'walk', low ? 0.5 : agl > 2000 ? 3.2 : 2);
     else if (mode === 'fly') { if (was === 'orbit') { cam.mode = 'fly'; } else flyTo(at, Math.max(len(cam.pos) - R, gAt + 12), clamp(cam.pitch, -0.6, 0.3), 'fly', 0.7); }
     else if (mode === 'drive') { if (!PD) return; const c = DRV.car, near = c && Math.acos(clamp(dot(c.up, at), -1, 1)) * R < 25;
@@ -1963,7 +1996,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         for (let i = 0; i < 3; i++) { const m = ch.m[i]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[i].n, m.n); } } }
     if (by && !bare) { u = G.shP.u; gl.useProgram(G.shP.p); gl.uniformMatrix4fv(u.uVP, false, M); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, 0, 0, 0, 0); gl.uniform1f(u.uDry, 1);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1);
-      for (const [key, l] of by) { const P = protos.get(key); if (!P || !P.ready) continue; gl.uniform3fv(u.uWind, P.mat.wind); if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
+      for (const [key, l] of by) { const P = protoUse(key); if (!P || !P.ready) continue; gl.uniform3fv(u.uWind, P.mat.wind); if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
         for (let i = 0; i < l.length; i += 4) { const g = l[i], ch = l[i + 1], o = l[i + 2]; if (!near(o, ch.edge || 40)) continue; const mesh = P.lods[Math.min(Math.max(l[i + 3], 1), P.lods.length - 1)]; gl.uniform3fv(u.uOff, o); gl.uniformMatrix3fv(u.uB, false, ch.basis);
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); } }
       gl.activeTexture(gl.TEXTURE0); }
@@ -2021,7 +2054,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (by) {
       u = G.plant.u; gl.useProgram(G.plant.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); gl.uniform1f(u.uTime, now / 1000 % 1000); setWx(u, A, H, now);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.uniform1i(u.uAtlas, 1); gl.uniform1f(u.uDry, 1); gl.uniform4f(u.uDbg, 0, 0, 0, 0);
-      for (const [key, l] of by) { const P = protos.get(key); if (!P || !P.ready) continue; const M = P.mat;
+      for (const [key, l] of by) { const P = protoUse(key); if (!P || !P.ready) continue; const M = P.mat;
         gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(u, M); gl.uniform3fv(u.uWind, M.wind);
         if (P.cover) gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); else gl.uniform2f(u.uFade, DETAIL * 0.86, DETAIL);
         for (let i = 0; i < l.length; i += 4) { const g = l[i], c = l[i + 1], mesh = P.lods[Math.min(l[i + 3], P.lods.length - 1)]; gl.uniform3fv(u.uOff, l[i + 2]); gl.uniformMatrix3fv(u.uB, false, c.basis);

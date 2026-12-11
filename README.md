@@ -159,7 +159,8 @@ surface and its horizon is 583 m off.
 point under the eye (in Drive, the vehicle), and your heading is kept: Walk comes down to the ground there, Fly lifts
 off from it (to at least 12 m), Drive puts a vehicle there facing your way (on a road only if one is within 30 m), and
 Orbit climbs straight up over it. From orbit, where you are is the marked spot, or else the middle of the view (Drive then
-looks for a road within 300 m). A vehicle left more than 25 m away is not gone back to: a new one is put where you are.
+looks for a road within 300 m). A vehicle left more than 25 m away is not gone back to: a new one is put where you are. Walking from Drive steps out beside
+the vehicle, facing its way.
 
 **The map** (**MAP** in the bar down the left, or M). The whole planet flat, longitude across and latitude up
 (equirectangular), coloured as from orbit (the biomes and land cover, the sea by its depth, rivers and lakes) and shaded
@@ -179,7 +180,8 @@ Lower, Level; taking one up opens *Work on the planet*, where its biome and brus
 only the map, Look and the panel.
 
 **Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV or the classic pickup, from the
-engine's own model files, with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
+engine's own model files, coloured as the Studio's driving colours them (a part coloured by a picture in the file
+takes the picture's colour: the tyres, the trim and the bumpers; the glass and lamps their finish's), with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
 one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
 water), the body pitches and rolls to them, the slope pulls it back or on, and over a crest faster than it falls it
 leaves the ground and lands. The going depends on the ground: a road grips and is fast (to about 135 km/h); grass and soil
@@ -296,6 +298,15 @@ pine; tundra and steppe: stunted spruce or jack pine over heath shrubs; and so o
 when a planet is first opened, over a second or two; every plant of that kind is a copy of it, turned, sized and
 tinted. Farther off, and until the models are grown, the same plants stand as simple shapes in the species' colours.
 **Detailed plants near you** in the panel turns the engine's plants off, for a lighter picture.
+
+**Tree variants.** As in the Studio's forest, no two neighbouring trees need be the same model: each kind of plant on the
+globe (the near plants and the streamed forest alike) is drawn as three models, with the Studio's own seeds and growth
+forms for that species and stage (app.js `VEG_FOREST`: the first of its variants, then ones of other forms, such as open,
+spire, slender, forked or crooked; a kind given a form here, open or stunted, keeps it). A tree's variant is a draw of its
+own (the forest's cells file their trees by archetype and variant, `forestlayer.js` `VARIANTS`). The first model of
+each kind is grown at the start; the other two only once a plant of that kind stands near, one at a time, in the
+Studio's plant worker (`veg/worker.js`, off the page, the same trees bit for bit), the first model standing in until
+they come. Far off, every variant of a kind is drawn by the same picture.
 
 **Grass** grows by itself wherever the biome has it (meadow grass on grassland and savanna, hair-grass under open
 forest and on steppe, sedge on tundra and in wet forest, marram on beaches): the blades of `grass.js`, the explorer's

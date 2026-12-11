@@ -97,14 +97,29 @@
    *  triangles of 6 floats a vertex (where, which way it faces), car space; a wheel's about its own middle c. */
   function model(id) {
     if (CACHE[id]) return CACHE[id]; const S = SPECS[id] || SPECS.raptor, DV = (typeof DRIVE !== 'undefined' && DRIVE.VEHICLES) ? DRIVE.VEHICLES[id] : null, MAT = (typeof DRIVE !== 'undefined' && DRIVE.MAT) || {};
-    return (CACHE[id] = fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then((file) => {
+    return (CACHE[id] = fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then(async (file) => {
       const sc = S.scale || 1, srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055), hex = (c) => c.map((q) => Math.round(q * 255).toString(16).padStart(2, '0')).join('');
-      const wheelRe = (DV && DV.wheels) || /wheel/i, groups = new Map(), wheelTris = [];
+      const wheelRe = (DV && DV.wheels) || /wheel/i, groups = new Map(), wheelTris = [], lamps = (DV && DV.lamps) || {}, lampLooks = Object.values(lamps);
+      /* The colours as the engine's own driving gives them (drive.js loadModel): a part whose colour is in a picture takes the
+       * picture's mean colour (a model sorted by material: the Raptor, the ATV) or the picture's colour under each triangle (a
+       * model sorted by colour: the pickup), times the material's own colour; the lamps and the glass take their finish's
+       * colour, the paint the vehicle's, and glass below the belt line is dark. The file's bare material colour is white
+       * where a picture colours it, which drew the tyres, the trim and the bumpers white. */
+      const pix = {}; if (typeof createImageBitmap === 'function' && typeof document !== 'undefined' && file.image)
+        for (const p of file.parts) if (p.image != null && !pix[p.image]) { try { const bmp = await createImageBitmap(file.image(p.image), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); pix[p.image] = x.getImageData(0, 0, bmp.width, bmp.height); } catch (e) { pix[p.image] = null; } }
+      const mean = (im) => { const d = im.data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; } return m.map((c) => c / (d.length / 4) / 255); };
       for (const p of file.parts) {
-        if (DV && DV.mats && DV.mats[p.material] === null) continue; const base = p.color.slice(0, 3).map(srgb);
-        let look = DV ? (DV.lamps && DV.lamps[p.material]) || (DV.mats && DV.mats[p.material]) || (DV.looks && DV.looks[hex(base)]) || (DV.paint && hex(base) === DV.paint ? 'paint' : null) : null; look = look || 'trim';
-        const color = look === 'paint' ? S.paint : base, mat = (MAT[look] && MAT[look][1]) || [0.25, 18, 0, 0], key = color.join(',') + '|' + mat.join(','), wheel = wheelRe.test(p.node || '');
+        if (DV && DV.mats && DV.mats[p.material] === null) continue; const base = p.color.slice(0, 3).map(srgb), im = pix[p.image], wheel = wheelRe.test(p.node || '');
+        const mcol = DV && DV.mats ? (im ? mean(im).map((c, i) => c * p.color[i]) : base) : null;
         for (let t = 0; t < p.idx.length; t += 3) { const tri = []; for (let k = 0; k < 3; k++) { const o = p.idx[t + k] * 8; tri.push(-p.v[o] * sc, p.v[o + 1] * sc, p.v[o + 2] * sc, -p.v[o + 3], p.v[o + 4], p.v[o + 5]); }
+          let col = base, look = lamps[p.material];
+          if (mcol) { col = mcol; look = look || DV.mats[p.material]; }
+          else if (im) { const o = p.idx[t] * 8, u = p.v[o + 6] - Math.floor(p.v[o + 6]), w = p.v[o + 7] - Math.floor(p.v[o + 7]), i = (Math.min(im.height - 1, Math.floor(w * im.height)) * im.width + Math.min(im.width - 1, Math.floor(u * im.width))) * 4;
+            col = [0, 1, 2].map((c) => im.data[i + c] / 255 * p.color[c]); const h = hex(col); look = look || (DV && DV.paint === h ? 'paint' : DV && DV.looks ? DV.looks[h] : null); }
+          else if (DV && !look) { const h = hex(base); look = (DV.looks && DV.looks[h]) || (DV.paint === h ? 'paint' : null); }
+          look = look || 'trim'; if (look === 'glass' && DV && DV.belt && Math.min(tri[1], tri[7], tri[13]) < DV.belt) look = 'dark';
+          const color = look === 'paint' ? S.paint : (look === 'glass' || lampLooks.includes(look)) && MAT[look] ? MAT[look][0] : col;
+          const mat = (MAT[look] && MAT[look][1]) || [0.25, 18, 0, 0], key = color.map((c) => c.toFixed(3)).join(',') + '|' + mat.join(',');
           if (wheel) wheelTris.push({ tri, color, mat, key }); else { let g = groups.get(key); if (!g) groups.set(key, g = { v: [], color: [...color, 1], mat }); for (const x of tri) g.v.push(x); } } }
       // The wheels: sorted to the corners by which side and which end of the vehicle they are on; each about its own middle.
       const corners = [[], [], [], []]; for (const w of wheelTris) { const cx = (w.tri[0] + w.tri[6] + w.tri[12]) / 3, cz = (w.tri[2] + w.tri[8] + w.tri[14]) / 3; corners[(cx > 0 ? 1 : 0) + (cz < 0 ? 2 : 0)].push(w); }

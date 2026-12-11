@@ -287,7 +287,9 @@
       else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w); } } // a tributary, into its river
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
-    const D0 = { R, N, cell, LK, levels, dry, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans };
+    // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
+    const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
+    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans };
     if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
   }
@@ -408,7 +410,7 @@
   }
   /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
   function hydroQuery(D) {
-    const { R, N, cell, LK, levels, PCA, first } = D, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i] })), dd = [0, 0, 0];
+    const { R, N, cell, LK, levels, PCA, first } = D, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
     const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
@@ -501,6 +503,24 @@
       if (q.lake >= 0 && q.mask > 0) { const lv = H.lakeLevel(q.lake); out[3] = lv; if (e < lv) { out[0] = lv; out[2] = 2; return 2; } }
       if (q.d < q.w / 2 + 6) out[3] = q.L; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
       return 0;
+    }
+    /* WHAT KIND OF WATER. The plain facts of the water a place is in or beside, for waterlab.js's classify (a river or a
+     * stream by its width, an estuary where it runs at the sea's level; a lake, or a wetland where it is shallow and its
+     * country wet). The globe's stones and a square landed from the planet ask this of the same place, so they agree.
+     * Into the object returned (the same each time): width, the river's there in metres (0: none within a few metres of its
+     * bank); tidal; lake (a lake's water or its shore); area (m²); depth (about its mean, m); wet (0..1). */
+    const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0 };
+    function waterFacts(x, y, z) {
+      WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; if (!H) return WFX; const q = H.ask(x, y, z);
+      if (q.d < q.w / 2 + 8) { WFX.width = q.w; WFX.tidal = q.L < 0.6; }
+      const id = q.lake >= 0 && q.mask > 0 ? q.lake : q.lakeNear; if (id >= 0 && !H.lakes[id].dry) { const l = H.lakes[id]; WFX.lake = true; WFX.area = l.area; WFX.depth = l.deep * 0.5; WFX.wet = l.wet; }
+      return WFX;
+    }
+    /** The slope of the coast at a place (degrees), over about 25 m: what makes a shore a beach or a rocky one. Asked of the
+     *  ground at one fixed detail, so the answer is the same on the globe and in a landed square. */
+    function coastSlope(x, y, z) {
+      const fr = frame([x, y, z]), k = 12 / R, at = (a, b) => { const d = [x + (fr.e[0] * a + fr.n[0] * b) * k, y + (fr.e[1] * a + fr.n[1] * b) * k, z + (fr.e[2] * a + fr.n[2] * b) * k], l = Math.hypot(d[0], d[1], d[2]); return elev(d[0] / l, d[1] / l, d[2] / l, 6); };
+      return Math.atan(Math.hypot(at(1, 0) - at(-1, 0), at(0, 1) - at(0, -1)) / 24) * 57.29578;
     }
     const wo = [0, 0, 0, 0];
     /** Where one stands at a direction: the ground, or the water over it. */
@@ -596,7 +616,7 @@
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
-    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
+    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -781,7 +801,7 @@
 
   /* ------------------------------------------------------------------------------------------------------- the square */
   /** The ground round (lat, lon) laid out flat as a square `size` metres a side, as procworld.js makes its worlds:
-   *  { p, form, level, salt, height(x, z), surface, floor, stream, dirAt(x, z), planet: { p, lat, lon }, biome, climate,
+   *  { p, form, level, salt, height(x, z), surface, floor, stream, streams, waters, dirAt(x, z), planet: { p, lat, lon }, biome, climate,
    *  layout(n): its biomes, as the globe has them (below) }.
    *  x is east and z south of the point; a spot keeps its true distance and bearing from the centre. The sea, where the
    *  square or the ground round it reaches it, is the level 0; the sea bed is levelled off a few metres down. */
@@ -805,7 +825,28 @@
       peat: T < 0.48 && M > 0.6 ? 0.12 : M > 0.7 ? 0.05 : 0, fields: !open && T >= 0.46 && M < (T < 0.76 ? 0.36 : 0.47) ? 1.5 : 0 };
     const p = { size, seed: 1 + ((world.p.seed * 7919 + Math.round((lat + 90) * 1000) * 31 + Math.round((lon + 180) * 1000) * 17) % 999983), relief: world.p.relief, water: 0, forest: T < 0.46 ? 'conifer' : T > 0.66 ? 'hardwood' : 'mixed', landform: 'planet' };
     const level = sea ? 0 : null;
-    const P = { p, form, level, salt: !!sea, height, surface: level == null ? height : (x, z) => Math.max(height(x, z), 0), floor: () => 0, stream: () => null, dirAt,
+    /* THE PLANET'S OWN WATER, carried into the square (where the planet has its rivers and lakes: enableWater):
+     *   waters.level(x, z)   the level of the lake a place lies in (NaN: none). The square's lakes stand at the planet's levels.
+     *   waters.facts(x, z)   what kind of water is there or beside it (the planet's waterFacts), and waters.coastSlope(x, z).
+     *   streams(reach)       the rivers within `reach` metres of the centre, each a line of [x, z] running downstream: the
+     *                        curves of the planet's own courses, joined end to end. The engine takes them as mapped watercourses. */
+    const Hq = world.hydro, c0 = [u[0] * R, u[1] * R, u[2] * R];
+    const toXZ = (px, py, pz) => { const l = Math.hypot(px, py, pz), dx = px / l, dy = py / l, dz = pz / l, ca = clamp(dx * u[0] + dy * u[1] + dz * u[2], -1, 1), ang = Math.acos(ca); if (ang < 1e-9) return [0, 0];
+      const tx = dx - u[0] * ca, ty = dy - u[1] * ca, tz = dz - u[2] * ca, k = ang * R / (Math.hypot(tx, ty, tz) || 1); return [(tx * E[0] + ty * E[1] + tz * E[2]) * k, -(tx * Nn[0] + ty * Nn[1] + tz * Nn[2]) * k]; };
+    function streams(reach) {
+      if (!Hq) return []; const D = Hq.data, A = D.PCA, HS = D.HS, n = A.length / HS, segs = [], key = (o) => Math.round(A[o] * 4) + ',' + Math.round(A[o + 1] * 4) + ',' + Math.round(A[o + 2] * 4);
+      for (let s = 0; s < n; s++) { const o = s * HS; if (Math.hypot(A[o + 13] - c0[0], A[o + 14] - c0[1], A[o + 15] - c0[2]) - A[o + 16] > reach * 1.45) continue; const pts = [];
+        for (let i = 0; i <= 6; i++) { const t = i / 6, w = 1 - t; pts.push(toXZ(w * w * A[o] + 2 * w * t * A[o + 3] + t * t * A[o + 6], w * w * A[o + 1] + 2 * w * t * A[o + 4] + t * t * A[o + 7], w * w * A[o + 2] + 2 * w * t * A[o + 5] + t * t * A[o + 8])); }
+        segs.push({ pts, a: key(o), b: key(o + 6) }); }
+      const from = new Map(), ends = new Set(), used = new Uint8Array(segs.length), lines = []; segs.forEach((sg, i) => { if (!from.has(sg.a)) from.set(sg.a, i); ends.add(sg.b); });
+      const run = (i) => { const pts = segs[i].pts.slice(); used[i] = 1; let b = segs[i].b; for (;;) { const j = from.get(b); if (j == null || used[j]) break; used[j] = 1; for (let q = 1; q < segs[j].pts.length; q++) pts.push(segs[j].pts[q]); b = segs[j].b; } lines.push(pts); };
+      segs.forEach((sg, i) => { if (!used[i] && !ends.has(sg.a)) run(i); }); segs.forEach((sg, i) => { if (!used[i]) run(i); }); return lines;
+    }
+    const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.w / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
+      facts: (x, z) => { const d = dirAt(x, z); return world.waterFacts(d[0], d[1], d[2]); }, coastSlope: (x, z) => { const d = dirAt(x, z); return world.coastSlope(d[0], d[1], d[2]); } } : null;
+    // Where one stands: the ground, the sea, or the lake over it.
+    const surface = (x, z) => { let h = height(x, z); if (level != null && h < 0) h = 0; if (waters) { const lv = waters.level(x, z); if (lv > h) h = lv; } return h; };
+    const P = { p, form, level, salt: !!sea, height, surface: level == null && !waters ? height : surface, floor: () => 0, stream: () => null, streams, waters, dirAt,
       planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M] };
     P.layout = (n) => layout(world, P, n);
     return P;

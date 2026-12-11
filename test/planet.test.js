@@ -328,3 +328,22 @@ test('a landed square is laid out with the globe\'s own biomes, cell for cell', 
   const C = PL.patch(PL.make({ seed: 42 }), coast[0], coast[1], 1000), CB = C.layout(64); let sea = 0, mis = 0; for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const wet = C.height((i + 0.5) * 1000 / 64 - 500, (j + 0.5) * 1000 / 64 - 500) < -0.04; if (wet) sea++; if (wet !== !CB.grid[j * 64 + i]) mis++; }
   assert.ok(sea > 0 && mis === 0, `sea cells ${sea}, mismatched ${mis}`); assert.ok(Math.abs(CB.water - sea / 4096) < 1e-9);
 });
+
+test('a landed square carries the planet\'s lakes and rivers, and says what kind of water each is', () => {
+  const w = PL.make({ seed: 7, radius: 10000 }); assert.equal(PL.patch(w, 12.9185, 59.2557, 1000).waters, null, 'no water worked out: none to carry');
+  w.enableWater(); const H = w.hydro, P = PL.patch(w, 12.9185, 59.2557, 1000);
+  // Lakes: where the square's ground lies under a lake's level, the planet has a lake at that level, and the surface is the water.
+  let wet = 0, n = 0; for (let z = -500; z <= 500; z += 20) for (let x = -500; x <= 500; x += 20) { n++; const lv = P.waters.level(x, z), h = P.height(x, z); if (!(h < lv - 0.03)) { if (!(lv > h)) assert.equal(P.surface(x, z), h); continue; } wet++;
+    const d = P.dirAt(x, z), o = [0, 0, 0, 0]; assert.equal(w.water(d[0], d[1], d[2], 0.5, o), 2, 'the globe has a lake there'); assert.ok(Math.abs(o[0] - lv) < 1e-6); assert.equal(P.surface(x, z), lv);
+    const f = P.waters.facts(x, z); assert.equal(f.lake, true); assert.ok(f.area > 1e4 && f.depth > 0); }
+  assert.ok(wet / n > 0.1 && wet / n < 0.9, 'a lake in the square: ' + wet / n);
+  // Rivers: lines of [x, z] that lie on the planet's own courses, joined into runs longer than one piece, the same each time.
+  const lines = P.streams(1500); assert.ok(lines.length >= 3); assert.ok(lines.some((l) => l.length > 7), 'pieces joined end to end'); assert.deepEqual(P.streams(1500), lines);
+  let on = 0, tot = 0; for (const l of lines) for (const q of l) { assert.ok(Number.isFinite(q[0]) && Number.isFinite(q[1])); if (Math.hypot(q[0], q[1]) > 1400) continue; tot++; const d = P.dirAt(q[0], q[1]); if (H.ask(d[0], d[1], d[2]).d < 1.5) on++; }
+  assert.ok(tot > 30 && on === tot, `on the rivers: ${on} of ${tot}`);
+  const q = lines[0][3], f = P.waters.facts(q[0], q[1]); assert.ok(f.width > 0.5, 'a river\'s width where a line runs');
+  // A coast's slope is one number for one place, however it is reached.
+  const d = P.dirAt(100, 100), s = P.waters.coastSlope(100, 100); assert.ok(s >= 0 && s < 90); assert.equal(w.coastSlope(d[0], d[1], d[2]), s);
+  // Each lake's size and depth come with the water (and survive being sent from a worker: plain arrays).
+  const D = H.data; assert.equal(D.larea.length, D.levels.length); assert.ok(Array.from(D.larea).every((a) => a > 0)); assert.ok(H.lakes.some((l) => !l.dry && l.area > 1e4 && l.deep > 0.15));
+});

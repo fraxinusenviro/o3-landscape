@@ -590,8 +590,10 @@ brush's list like any other; its other biomes are the northern ones of Atlantic 
 the nearest of them — spruce–fir where the planet is boreal, mixedwood for temperate forest, hardwood for the tropical
 and cloud forests, meadow for grassland and alpine meadow, heath barren for dry scrub, rock outcrop for bare rock and
 lava, bare ground for the ice cap (the engine has no snow to lay on a square), and the strange forests as the forests
-they most resemble, in ordinary colours. A landed square works out its own streams (the explorer's
-hydrology), not the globe's rivers and lakes. Its plants are the engine's northern species, which stand in for
+they most resemble, in ordinary colours. From 1.54 a landed square brings the globe's
+**lakes and rivers** with it: each lake stands as water at the planet's own level, and each river is traced as a mapped
+stream and cut as a channel, beside the valley streams the explorer's hydrology works out for itself (a square landed
+before 1.54 keeps the water it was given then until it is landed again). Its plants are the engine's northern species, which stand in for
 the tropics' and the desert's as well: a tropical forest here is tall maple and birch, not palms. Colours on the
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
 
@@ -1108,6 +1110,47 @@ covers as its level, so on a slope it can stand above the ground at its upper ed
 
 **What this is not.** Storage to a level is geometry. Whether a pond fills, how it rises in a storm and what leaves it need a
 water balance (inflow, evaporation, seepage, outlet), which is not computed.
+
+## Water Lab (Watercourse, Waterbody and Water tabs)
+
+The rocks of a piece of water, to a **recipe** (`waterlab.js`, `waterlab-studio.js`, `waterlab.css`). It began as the
+River Rock Lab prototype (a river's bed and bank stones on a channel's cross-section) and covers eight kinds of water:
+
+| | Kind | Its specimen |
+|---|---|---|
+| Fresh | **River**, **Stream** | a meandering channel: width, incision, meander, bank slope, water level |
+| Fresh | **Lake**, **Pond** | a shore falling into still water: a lake's wave-washed cobble, a pond's soft margin |
+| Fresh | **Wetland** | a shallow basin, nearly flat, with scattered stones standing in it |
+| Coast | **Beach** | a shore with a storm berm, the swash running up and back |
+| Coast | **Rocky shore** | a stepped shore of ledges and blocks |
+| Coast | **Estuary** | a broad tidal channel between flats, the water rising and falling |
+
+**Water Lab** on any of the three tabs opens the pane. Choose a kind, then a preset or the sliders: the profile (width,
+depth, bend, slope, water level), the bed's stones and the bank's (size, spread, density, shape: rounded, angular or
+slab), the rock type and finish, and a seed. The specimen is drawn as you change it (Reach, Close-up and Plan views, with
+or without its water). **Save recipe** writes a JSON file (`ozone.water-lab/v1`) and **Load recipe** reads one back,
+including the prototype's own (`ozone.river-rock-lab/v1`, read as a river); a file that is not a recipe, or holds a
+value out of range, is refused with the reason. **Export GLB** saves the specimen as a model.
+
+**In use.** *Use for every …* gives the recipe to every piece of water of that kind, in three places from the one
+record, so they cannot disagree:
+
+- **the Studio's scene**: the stones in channels (rivers and streams, told apart by width at 5 m), and those laid along
+  the shore of standing water and the sea (a lake from a pond at one hectare; a wetland where the water is painted
+  shallow; a rocky shore from a beach where the shore is steeper than 11°);
+- **the globe**: the stones laid round the eye on a planet, by the water they lie in or beside;
+- **squares landed from a planet**, which ask the planet what kind each piece of water is (so a lake on the globe is a
+  lake in the studio whatever its share of the square).
+
+A kind with no recipe in use keeps the engine's own stones, exactly as before: nothing changes until a recipe is put in
+use. What is in use is kept with the browser (`ozone.waterlab`).
+
+**Limits.** In the scene and on the globe a recipe steers the stones' size, spread, density, shape and tone; the rock
+type and finish show in full only in the specimen and its GLB. The scene lays at most 5,000 channel stones and 6,000
+shore stones (the smallest are dropped first, and the pane says how many were asked for). A planet's lakes are a hectare
+or more, so nothing on a planet is a pond yet, and a planet's wetlands are its shallow lakes in wet climates: small
+ponds and wetland pools made by the planet itself are not there yet. `tools/check-water.js` is the headless check of
+all this (recipes in use, a lake square landed).
 
 ## Atmosphere Studio (Atmosphere tab)
 

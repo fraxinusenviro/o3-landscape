@@ -7,6 +7,6 @@ importScripts('planet.js');
 self.onmessage = (ev) => {
   const m = ev.data; if (m.t !== 'water') return;
   const t0 = performance.now(), D = OzonePlanet.make(m.p, m.edits).hydroData();
-  const T = [D.LK.buffer, D.levels.buffer, D.dry.buffer, D.PCA.buffer, D.first.buffer]; if (D.roads) for (const k of ['P', 'H', 'B', 'L', 'K', 'T']) T.push(D.roads[k].buffer);
+  const T = [D.LK.buffer, D.levels.buffer, D.dry.buffer, D.PCA.buffer, D.first.buffer, D.VCA.buffer, D.VL.buffer, D.vfirst.buffer]; if (D.roads) for (const k of ['P', 'H', 'B', 'L', 'K', 'T']) T.push(D.roads[k].buffer);
   self.postMessage({ t: 'water', gen: m.gen, ms: performance.now() - t0, D }, T);
 };

@@ -185,6 +185,15 @@
    *   FLOW SPEED asked of a point on a river, with the direction it flows: Manning's rule from the fall of its water over
    *              the piece and its depth (a still lowland river a few tenths of a metre a second, a mountain stream several);
    *              where the water falls more than a third of what it runs, a waterfall.
+   *   VALLEYS    the ground is worn down along its drainage, as water and time would have worn it (stream-power incision:
+   *              the cut deepens with the area drained, to its 0.4 power, and with the slope; held under 60 m, and under the
+   *              height of the ground round it, so a plain gets shallow swales and a mountain deep ones). From a fiftieth of a
+   *              km² drained (gullies, well above where a stream begins); taken downstream first, so a valley's floor is never
+   *              lower than the one it drains to, and reaches the sea or its lake. Each valley is a floor, wider where a large
+   *              river wanders over gentle ground (a floodplain), with sides up to the ground: steep and V-shaped in the hills,
+   *              gentle in the lowlands; within a cell of its line. The rivers run on these floors.
+   *   FANS       where a steep stream or gully comes out on gentle ground (falling more than 12 % above, under 4 % below), a
+   *              low cone of what it brought down, up to 6 m high, sloping away at 6 % or more.
    * A lake in a dry climate (moisture under a quarter) is a salt pan, not water. The rivers are cut into the ground: their
    * bed below the water, their banks a hand above it, and the ground beside them no steeper than 0.3 down to them, so a
    * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
@@ -239,13 +248,34 @@
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
     // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
     // width at each end and its depth (HS numbers: see hydroQuery).
-    const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : F[k]);
+    // VALLEYS: each cell's valley floor, downstream first, so a floor is never below the one it drains to (see above).
+    const AG = Math.max(0.02e6, area * 2), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
+    for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; VF[k] = F[k]; if (E[k] <= 0 || r < 0 || LK[k] >= 0) continue;
+      const dk = dist(k, r), S = Math.max(0, F[k] - F[r]) / dk; SL[k] = S; if (A[k] >= AG) UP[r] = Math.max(UP[r], S);
+      let D = 0; if (A[k] >= AG) { let mx = 0; for (let q = 0; q < 8; q++) mx = Math.max(mx, E[NB[k * 8 + q]] - E[k]);
+        D = Math.min(60, 1.5 + 0.7 * mx, (4 + 16 * Math.pow(A[k] / 1e6, 0.4)) * (0.3 + 0.7 * sstep(0.003, 0.06, S))) * sstep(AG, AG * 4, A[k]); }
+      VD[k] = D; VF[k] = Math.min(F[k], Math.max(F[k] - D, VF[r] + 2e-4 * dk)); }
+    const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : VF[k]);
     // A stream's point, pushed aside from its line of flow on gentle ground (so the course winds), by up to a quarter of a cell.
     const at = (k) => { const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], r = RCV[k]; if (!ST[k] || r < 0) return [x * R, y * R, z * R];
       let tx = P[r * 3] - x, ty = P[r * 3 + 1] - y, tz = P[r * 3 + 2] - z; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
       const sx = ty * z - tz * y, sy = tz * x - tx * z, sz = tx * y - ty * x, fall = (F[k] - F[r]) / (tl * R), a = cell * 0.25 * (1 - sstep(0.01, 0.08, fall)) * (hash(k * 7 + 3) * 2 - 1);
       return [(x + sx * a / R) * R, (y + sy * a / R) * R, (z + sz * a / R) * R]; };
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    // The valleys' pieces (HV numbers each: a, b, the floor at a and b, the floor's half-width, the side's slope, the reach, the
+    // kind: 0 a valley, 1 a fan), each listed under the cells at both its ends (so a point finds it among its nine cells).
+    const HV = 12, VC = [], own = []; let fans = 0;
+    for (let k = 0; k < M; k++) { const r = RCV[k]; if (r < 0 || E[k] <= 0 || LK[k] >= 0) continue; const S = SL[k];
+      if (VD[k] > 0.3) { const flat = 1 - sstep(0.004, 0.05, S), Wf = Math.min(rmax * 0.5, (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + Math.min(0.45 * cell, 0.02 * Math.sqrt(A[k])) * flat);
+        const D = Math.min(VF[k] < F[k] ? F[k] - VF[k] : 0, (rmax - Wf) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wf)), a = at(k), b = at(r);
+          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VF[k], VF[r], Wf, side, Math.min(rmax, Wf + D / side + 4), 0); own.push(k, r); } }
+      // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
+      if (A[k] >= AG && A[k] < 30e6 && UP[k] > 0.12 && S < 0.04) { const h0 = Math.min(6, (UP[k] - S) * cell * 0.12), rf = Math.min(cell * 0.8, h0 / 0.06); if (h0 > 0.5) { const a = at(k);
+        VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1); own.push(k, k); fans++; } } }
+    const VCA = Float32Array.from(VC), vfirst = new Int32Array(M + 1);
+    for (let i = 0; i < own.length; i += 2) { vfirst[own[i] + 1]++; if (own[i + 1] !== own[i]) vfirst[own[i + 1] + 1]++; }
+    for (let k = 0; k < M; k++) vfirst[k + 1] += vfirst[k]; const VL = new Int32Array(vfirst[M]); { const fill = vfirst.slice(0, M); for (let i = 0; i < own.length; i += 2) { VL[fill[own[i]]++] = i / 2; if (own[i + 1] !== own[i]) VL[fill[own[i + 1]]++] = i / 2; } }
+    const valleys = VC.length / HV - fans;
     const piece = (a, c, b, la, lb, w, wb) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
       const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
       PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb); };
@@ -257,7 +287,7 @@
       else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w); } } // a tributary, into its river
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
-    const D0 = { R, N, cell, LK, levels, dry, PCA, first, streams, HS };
+    const D0 = { R, N, cell, LK, levels, dry, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans };
     if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
   }
@@ -413,14 +443,29 @@
         Q.v = clamp(22 * Math.pow(Q.D * 0.8, 0.667) * Math.sqrt(S + 2e-5), 0.15, 9); Q.fall = S > 0.33 ? 1 : 0; } else { Q.v = 0; Q.fall = 0; }
       return Q;
     }
-    /** The ground with the rivers cut into it and the lakes' rims kept above their water. */
-    function carve(x, y, z, e) {
+    /** The ground with its valleys cut into it, and the fans laid down where they open: each valley's floor at its own
+     *  height (between its two ends), as wide as the piece says, then its sides up to the ground at their slope; faded to
+     *  nothing over the outer quarter of its reach, so it meets the ground without a step. */
+    const { VCA, VL, vfirst, HV } = D;
+    function valley(x, y, z, e) {
+      if (!VCA || !VL.length) return e; ask(x, y, z); const px = x * R, py = y * R, pz = z * R; let lo = e, hi = -Infinity;
+      for (let q = 0; q < 9; q++) { const c = near9[q]; if (q && c === near9[0]) continue; for (let s = vfirst[c]; s < vfirst[c + 1]; s++) { const o = VL[s] * HV, reach = VCA[o + 10];
+        const ax = VCA[o], ay = VCA[o + 1], az = VCA[o + 2], ex = VCA[o + 3] - ax, ey = VCA[o + 4] - ay, ez = VCA[o + 5] - az, l2 = ex * ex + ey * ey + ez * ez || 1e-9, t = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / l2, 0, 1);
+        const d = Math.hypot(px - ax - ex * t, py - ay - ey * t, pz - az - ez * t); if (d >= reach) continue; const fade = 1 - sstep(reach * 0.7, reach, d);
+        if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + (top - e) * fade); continue; } // a fan
+        const sfc = VCA[o + 6] + (VCA[o + 7] - VCA[o + 6]) * t + Math.max(0, d - VCA[o + 8]) * VCA[o + 9]; if (sfc < e) lo = Math.min(lo, e + (sfc - e) * fade); } }
+      return hi > lo ? hi : lo;
+    }
+    /** The ground with the rivers cut into it and the lakes' rims kept above their water (valleys and all: see channel). */
+    function carve(x, y, z, e) { return channel(x, y, z, valley(x, y, z, e)); }
+    /** The rivers' own cut, and the lakes' rims, on ground that has its valleys already. */
+    function channel(x, y, z, e) {
       const q = ask(x, y, z);
       if (q.d < Infinity) { const s = q.d - q.w / 2, L = q.L; if (s < 3 * q.w + 30) e = Math.min(e, L + 0.2 + Math.max(0, s) * 0.3); if (s > 0 && s < 1.5) e = Math.max(e, L + 0.12 * (1 - s / 1.5)); if (s <= 0) { const r = 2 * q.d / q.w; e = Math.min(e, L - Math.max(0.05, q.D * (1 - r * r))); } }
       if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level; if (e < lv + 0.1) e = lv + 0.1; }
       return e;
     }
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS }) };
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
   }
 
   function make(params, edits) {
@@ -441,7 +486,8 @@
     // The rivers' beds and the roads' cuttings fade out over a range of detail, not at one: a coarse tile shows them
     // shallower, then not at all, and the next finer tile does not find a valley or a cutting that was not there before.
     function elev(x, y, z, res) { res = res || 0.5; let e = ground(x, y, z, res);
-      if (H) { const w = 1 - sstep(H.cell * 2, H.cell * 4, res); if (w > 0) { const c = H.carve(x, y, z, e); e += (c - e) * w; } }
+      if (H) { const wv = 1 - sstep(H.cell * 3, H.cell * 6, res); if (wv > 0) { const v = H.valley(x, y, z, e); e += (v - e) * wv; }
+        const w = 1 - sstep(H.cell * 2, H.cell * 4, res); if (w > 0) { const c = H.channel(x, y, z, e); e += (c - e) * w; } }
       if (RD) { const w = 1 - sstep(40, 90, res); if (w > 0) { const g = RD.grade(x, y, z, e); e += (g - e) * w; } }
       return e; }
     /** What water there is at a direction, into out: [its surface (m; the ground's own height where there is none), the ground

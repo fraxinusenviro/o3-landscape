@@ -64,8 +64,9 @@
         let a = 0; if (!C.air) {
           if (thr > 0 && C.v >= -0.3) a += thr * 6.5 * S.power * Math.min(1, grip) * clamp(1 - C.v / top, 0, 1) * (Math.tan(g.pitch) > 0.62 * S.climb ? 0.15 : 1);
           else if (thr < 0 && C.v <= 0.3) a += thr * 3.5 * S.power * clamp(1 + C.v / 8, 0, 1);
-          const stop = (thr < 0 && C.v > 0.3 ? -thr : thr > 0 && C.v < -0.3 ? thr : 0) + brake; if (stop > 0) { const d = 9 * grip * stop * h; C.v = Math.abs(C.v) <= d ? 0 : C.v - Math.sign(C.v) * d; }
           a -= G * Math.sin(g.pitch) * (Math.abs(Math.sin(g.pitch)) < 0.08 * grip && !thr ? 0 : 1); // a car held on a gentle slope by its brakes stays
+          C.v += a * h; a = 0; // the engine and the slope first, then the brakes take off what they can (so they hold a car on a hill)
+          const stop = (thr < 0 && C.v > 0.3 ? -thr : thr > 0 && C.v < -0.3 ? thr : 0) + brake; if (stop > 0) { const d = 9 * grip * stop * h; C.v = Math.abs(C.v) <= d ? 0 : C.v - Math.sign(C.v) * d; }
           const rr = go[1] + (C.deep > 0.05 ? 0.4 + C.deep : 0); if (C.v !== 0) { const d = (rr * G + 0.0012 * C.v * C.v) * h; C.v = Math.abs(C.v) <= d && !thr ? 0 : C.v - Math.sign(C.v) * Math.min(Math.abs(C.v), d); }
         }
         C.v += a * h; C.v = clamp(C.v, -9, 60);

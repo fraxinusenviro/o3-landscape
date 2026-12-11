@@ -257,6 +257,18 @@ filled level stands more than 15 cm over the ground, the water lies at the basin
 a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+**Valleys worn by the water.** The ground is not only drained but **eroded** along its drainage, as water and time
+would have worn it. Wherever more than a fiftieth of a square kilometre drains through a cell (gullies, well before a
+stream begins), the ground is cut down by **stream-power incision**: deeper the more area drains there (to its 0.4
+power) and the steeper the fall, at most 60 m, and never deeper than the ground round it stands, so a plain gets
+shallow swales and the mountains deep valleys. The floors are worked out downstream first, so **a valley's floor never
+rises downstream**: it runs down to the sea or its lake without a pit. Each valley has a **floor**, wider where a large
+river wanders over gentle ground (a **floodplain**, up to half a cell), and **sides** up to the ground, steep and
+V-shaped in the hills, gentle in the lowlands. Rivers run on these floors. Where a steep stream or gully comes out on
+gentle ground (falling more than 12 % above, under 4 % below), it lays down an **alluvial fan**: a low cone up to 6 m
+high. The valleys show from closer than about six cells (fading out beyond, as the rivers' cuts do), and everything
+that sits on the ground (plants, stones, roads, the vehicle) follows them.
+
 Each cell's area is its true area on the sphere (a cube face's cells near its corners are smaller than those at its
 middle, by up to a factor of about five), so a stream starts at the same drained area anywhere. A basin in a dry climate is a
 salt pan only if little water reaches it: one fed by a large river stays a lake.
@@ -438,7 +450,28 @@ convexity, the height above the nearest water and the depth under it:
 | riverbed, bank | in and beside rivers | cobble, boulder | 0.12–1.6 m, wet, algae below the water |
 | beach | sea shores | cobble, boulder | 0.12–1.4 m, wet |
 | underwater | to 6 m deep | cobble, boulder, block | 0.2–2.2 m, algae |
-| scatter | everywhere else | boulder, block, spire on bare ground | 0.25–2.4 m; rare, more on bare and high ground and boulder fields |
+| scatter | open ground everywhere else | by biome (below) | by biome; in fields |
+
+**Open country.** On open ground the stones are those of the biome, and they lie in **fields**: a slow patchiness over a
+few hundred metres, so most of the land has a few and some of it a great many (up to one stone in 30 m², and the
+fields' stones are larger too). Open biomes carry far more than forests:
+
+| Biome | How many (× forest) | What lies there |
+| --- | --- | --- |
+| tundra, alpine | 4–5 | glacial erratics: large rounded boulders up to 3.4 m, frost-shattered blocks and rubble |
+| savanna | 3 | granite tors: rounded boulders up to 3.8 m, half of them heaped together (kopjes) |
+| steppe, chaparral | 2.5–3.5 | slabs and blocks of layered rock, some boulders |
+| desert, badlands, gold, glass | 3 | angular blocks, slabs, rubble and a few wind-cut spires |
+| volcanic | 4 | rough rubble and blocks |
+| grassland, heath, violet | 1.8–2.4 | a few low boulders, half buried |
+| forests and the rest | 1 | a few boulders, mossed |
+
+No two stones are the same: each is stretched, squashed or flattened along its own axes, tipped a little, and the large
+ones are **set into the ground** (up to a third of their height in grassland, less in the desert). Many lie in
+**clusters**: a large stone with two to seven smaller ones of the same rock round it, its fragments or its pile. Their
+tint follows a slow **lithology** field (one district's rock is paler or redder than the next), and moss varies from
+stone to stone. **Rocks and boulders**, in the panel's *Plants, land cover and ground* section, turns them all off
+(none drawn, none stood on; kept between visits).
 
 None lie on cliff faces (over 50°, or cliff mask over 0.75) or deeper than 6 m. Stones are drawn instanced (four
 variants of each kind, in tiles of about 64 m), with the ground's rock photographs projected three ways, moss on

@@ -126,11 +126,37 @@
     const sc = Math.max(sstep(22, 32, s) * (0.4 + 0.6 * Math.max(bare, sstep(0.15, 0.4, c.hi))), c.scree || 0);
     if (sc > 0.15) return { name: 'scree', den: 0.08 * sc, kinds: [['rubble', 5], ['block', 2], ['slab', 1]], size: [0.15, 1.2], wet: 0, algae: 0 };
     if ((c.convex || 0.5) > 0.62 && s > 12) return { name: 'outcrop', den: 0.012 * sstep(0.62, 0.8, c.convex), kinds: [['shelf', 3], ['slab', 2], ['block', 1]], size: [1.2, 5], wet: 0, algae: 0 };
-    const lo = 0.0015 + 0.01 * bare + 0.004 * sstep(0.25, 0.6, c.hi) + 0.03 * bo; return { name: 'scatter', den: lo, kinds: [['boulder', 4], ['block', 1 + bo * 2], ['spire', bare * 0.3]], size: [0.25, 2.4], wet: 0, algae: 0 };
+    // Open ground: the biome's own stones, in fields (c.field, a slow patchiness: most of the land has few, some a great many).
+    const O = OPEN[c.biome] || OPEN._, fld = c.field == null ? 0.5 : c.field, lo = Math.min(0.035, (0.0015 + 0.01 * bare + 0.004 * sstep(0.25, 0.6, c.hi) + 0.03 * bo) * O.n * (0.25 + 3 * fld * fld)); // at most one in 30 m² (with its cluster about three times that)
+    return { name: 'scatter', den: lo, kinds: bo > 0.3 ? O.k.concat([['block', bo * 2]]) : O.k, size: [O.sz[0], O.sz[1] * (0.8 + 0.4 * fld)], wet: 0, algae: 0, cluster: O.cl * (0.6 + 0.8 * fld), sink: O.sink };
   }
+  /* OPEN COUNTRY. How the stones of open ground differ by biome: n, how many (× the scatter); k, the kinds; sz, their size
+   * (m across); cl, the share of stones with a few smaller ones gathered round them (their fragments, or the pile they are
+   * part of); sink, how deep the larger ones are set (a share of their height, at most).
+   *   tundra, alpine: glacial erratics (large rounded boulders, alone or in fields) and frost-shattered blocks;
+   *   savanna: granite tors, rounded boulders piled in heaps (kopjes);   steppe, chaparral: slabs and blocks of layered rock;
+   *   desert, badlands, gold: angular blocks, slabs and spires, wind-cut;   volcanic, glass: rough angular rubble and blocks;
+   *   grassland, heath: a few low boulders, half buried;   the forests: fewer still, mossed (as the globe draws them). */
+  const OPEN = {
+    tundra: { n: 4, k: [['boulder', 5], ['block', 2], ['rubble', 2]], sz: [0.25, 3.4], cl: 0.3, sink: 0.3 },
+    alpine: { n: 5, k: [['boulder', 4], ['block', 3], ['rubble', 3], ['slab', 1]], sz: [0.2, 3], cl: 0.35, sink: 0.22 },
+    savanna: { n: 3, k: [['boulder', 6], ['block', 1]], sz: [0.3, 3.8], cl: 0.55, sink: 0.18 },
+    steppe: { n: 3.5, k: [['slab', 3], ['block', 3], ['boulder', 2], ['rubble', 1]], sz: [0.2, 2.2], cl: 0.3, sink: 0.25 },
+    chaparral: { n: 2.5, k: [['block', 3], ['boulder', 2], ['slab', 2]], sz: [0.2, 2.2], cl: 0.3, sink: 0.22 },
+    desert: { n: 3, k: [['block', 3], ['slab', 2], ['rubble', 2], ['spire', 0.4]], sz: [0.15, 2.4], cl: 0.4, sink: 0.12 },
+    badlands: { n: 3, k: [['block', 3], ['slab', 3], ['rubble', 2], ['spire', 0.6]], sz: [0.15, 2.6], cl: 0.45, sink: 0.12 },
+    gold: { n: 2.5, k: [['block', 3], ['slab', 2], ['spire', 0.5]], sz: [0.15, 2.4], cl: 0.4, sink: 0.12 },
+    volcanic: { n: 4, k: [['rubble', 4], ['block', 3], ['boulder', 1]], sz: [0.15, 2], cl: 0.45, sink: 0.15 },
+    glass: { n: 3, k: [['block', 3], ['rubble', 3], ['spire', 0.5]], sz: [0.15, 2], cl: 0.4, sink: 0.12 },
+    rock: { n: 2, k: [['block', 3], ['boulder', 2], ['rubble', 2]], sz: [0.2, 2.6], cl: 0.35, sink: 0.2 },
+    grassland: { n: 1.8, k: [['boulder', 5], ['block', 1]], sz: [0.2, 2], cl: 0.25, sink: 0.35 },
+    heath: { n: 2.4, k: [['boulder', 5], ['block', 2]], sz: [0.2, 2.4], cl: 0.25, sink: 0.35 },
+    violet: { n: 1.8, k: [['boulder', 4], ['block', 2]], sz: [0.2, 2.2], cl: 0.3, sink: 0.3 },
+    _: { n: 1, k: [['boulder', 4], ['block', 1]], sz: [0.25, 2.4], cl: 0.15, sink: 0.3 },
+  };
 
   /** A size drawn from [a, b] (m), smaller ones far commoner (most stones are small), from a number 0..1. */
   const size = (sz, t) => sz[0] + (sz[1] - sz[0]) * Math.pow(t, 2.6);
 
-  return { KINDS, make, site, size, noise3 };
+  return { KINDS, OPEN, make, site, size, noise3 };
 });

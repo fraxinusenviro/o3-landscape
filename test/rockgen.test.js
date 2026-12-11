@@ -44,3 +44,14 @@ test('where stones lie: what each place calls for', () => {
   const sc = RG.site(base), sb = RG.site({ ...base, bare: 1 }); assert.equal(sc.name, 'scatter'); assert.ok(sb.den > sc.den * 3, 'bare country is stonier');
   for (const t of [0, 0.3, 0.7, 1]) { const v = RG.size([0.2, 2], t); assert.ok(v >= 0.2 && v <= 2); } assert.ok(RG.size([0.2, 2], 0.5) < 0.6, 'small stones commoner');
 });
+
+test('open ground: more stones in open biomes and in boulder fields, each biome its own kinds, some in clusters', () => {
+  const base = { slope: 5, above: 5, hi: 0.3, convex: 0.5, water: 0, depth: 0, shore: NaN, bare: 0 };
+  const at = (biome, field) => RG.site({ ...base, biome, field });
+  for (const b of ['tundra', 'alpine', 'savanna', 'steppe', 'desert']) { const s = at(b, 0.5); assert.equal(s.name, 'scatter'); assert.ok(s.den > at('forest', 0.5).den * 2, b + ': denser than a forest');
+    assert.ok(s.cluster > 0 && s.cluster < 1 && s.sink >= 0 && s.sink < 0.5, b + ': clusters and burial'); assert.ok(s.kinds.every((k) => RG.KINDS[k[0]]), b + ': known kinds'); }
+  assert.ok(at('savanna', 0.9).den > at('savanna', 0.1).den * 5, 'a boulder field has many more than the ground round it');
+  assert.ok(at('savanna', 0.9).size[1] > at('savanna', 0.1).size[1], 'and larger');
+  assert.ok(at('desert', 1).den <= 0.035, 'never more than the cap'); assert.ok(at('desert', 0.5).kinds.some((k) => k[0] === 'spire') && !at('savanna', 0.5).kinds.some((k) => k[0] === 'spire'));
+  assert.deepEqual(at('nowhere', 0.5).kinds, RG.OPEN._.k, 'an unknown biome takes the default');
+});

@@ -109,6 +109,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <details class="gv-sec gv-tools" data-sec="plants"><summary>Plants, land cover and ground</summary><div class="gv-sbody">
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
+<label class="gv-check" title="The stones and boulders on the ground near you (within about 110 m): in fields on open ground, under cliffs, on scree, in rivers and on beaches. Off: none are drawn or stood on (lighter to draw)"><input id="gvRocks" type="checkbox" /> Rocks and boulders</label>
 <div class="gv-cover"><b>Land cover</b>
 <label class="gv-row" title="How open the land is: 0 forest wherever the climate makes forest; higher, clearings widen and join and the forest keeps to stands and copses">Openness <input id="gvOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvOpenValue"></output></label>
 <label class="gv-row" title="How thickly the trees stand within the forest that remains">Density <input id="gvDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="gvDensValue"></output></label>
@@ -1157,7 +1158,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * each place calls for (rockgen's site): the blocks fallen below a cliff, scree, rubble and slabs on steep slopes,
    * outcrops on shoulders, cobbles and boulders in river beds, on banks and beaches and in shallow water, a few boulders
    * anywhere, more in bare country. Further off, the ground's own painted boulders stand in for them. You can stand on them. */
-  const RGN = window.OzoneRockGen, STN = { R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
+  const RGN = window.OzoneRockGen, STN = { on: lsGet('ozone.planetRocks') !== 'off', R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
   const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, steppe: 0.3 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
   function stoneMeshes() { // a few each frame until all are made
     if (!RGN) return; if (!STN.todo) { STN.todo = []; for (const k in RGN.KINDS) for (let v = 0; v < STN.VAR; v++) STN.todo.push([k, v]); }
@@ -1169,6 +1170,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** The stones of one small tile: the same every time (from the planet's seed and the tile). Read from the tile of ground
    *  itself, made at 16 cells a side (about 4 m): the same cliff, scree, boulder, talus and lie-of-the-land bytes the ground's
    *  materials are laid by (planet.js buildTile), so the stones lie where the ground shows stony; its water and shore too. */
+  /** The slow patchiness of the stones (0..1): boulder fields a few hundred metres across, most ground between them nearly
+   *  clear; with k = 1, the rock's look (its tint), which changes over a kilometre or so. */
+  function stoneField(u, k) { const W = world; if (!STN.fn || STN.fw !== W) { STN.fw = W; STN.fn = [PL.makeNoise3((W.p.seed | 0) * 7 + 313), PL.makeNoise3((W.p.seed | 0) * 7 + 919), PL.makeNoise3((W.p.seed | 0) * 7 + 1453)]; }
+    if (k) { const fq = W.R / 900; return clamp(0.5 + 0.9 * STN.fn[2](u[0] * fq, u[1] * fq, u[2] * fq), 0, 1); }
+    const f1 = W.R / 260, f2 = W.R / 70; return sstep(-0.12, 0.42, STN.fn[0](u[0] * f1, u[1] * f1, u[2] * f1) * 0.8 + STN.fn[1](u[0] * f2, u[1] * f2, u[2] * f2) * 0.35); }
   function makeStoneTile(f, L, ix, iy) {
     const R = world.R, n = 16, g = n + 3, b = PL.buildTile(world, f, L, ix, iy, n), F = new Float32Array(b.data), U = new Uint8Array(b.data), I8 = new Int8Array(b.data), S = PL.VERT_BYTES, center = b.center, edge = PL.tileEdge(R, L), cell = edge / n;
     const up = unit(center), fr = PL.frame(up), groups = new Map(), hits = [];
@@ -1180,23 +1186,35 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const nn = [I8[q + 16] / 127, I8[q + 17] / 127, I8[q + 18] / 127], cs = clamp(dot(unit(nn), u0), -1, 1), slope = Math.acos(cs) * 57.29578;
       const cliff = U[q + 36] / 255, scree = U[q + 37] / 255, boulder = U[q + 38] / 255, convex = U[q + 40] / 255, talus = U[q + 42] / 255, id = PL.BIOME_IDS[b.bio[o]] || 'grassland', bare = STN_BARE[id] || 0;
       const shoreH = !wk && dep < 0 ? -dep : NaN, seaShore = !wk && e > 0 && e < 1.6 && Math.abs(shoreH - e) < 0.2, shore = Number.isFinite(shoreH) && shoreH < 3 ? shoreH : NaN;
-      const site = RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder });
+      const fld = stoneField(u0), site = RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder, biome: id, field: fld });
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
       const pe = pos(o + 1), pn = pos(o + g), ge = (len(pe) - rho) / cell, gn2 = (len(pn) - rho) / cell, ex = unit([pe[0] - p0[0], pe[1] - p0[1], pe[2] - p0[2]]), ny = unit([pn[0] - p0[0], pn[1] - p0[1], pn[2] - p0[2]]);
       const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet);
-      for (let m = 0; m < cnt; m++) {
-        const ox = rnd() * cell, oz = rnd() * cell, e0 = e + ge * ox + gn2 * oz; let pk = rnd() * kw, kind = site.kinds[0][0]; for (const k of site.kinds) { pk -= k[1]; if (pk <= 0) { kind = k[0]; break; } }
-        const v = Math.floor(rnd() * STN.VAR), dia = RGN.size(site.size, rnd()) * (kind === 'spire' ? 0.6 : 1), yaw = rnd() * 6.2832, sq = 0.9 + 0.2 * rnd(), tint = rnd();
-        // Its up: mostly the ground's (a stone lies on the slope), a little the sky's; its axes turned about it.
-        const gnn = unit(nn), Y = unit([up[0] * 0.3 + gnn[0] * 0.7, up[1] * 0.3 + gnn[1] * 0.7, up[2] * 0.3 + gnn[2] * 0.7]);
+      // A place's stones share a look (one rock, weathered alike): their tint from the field, a little of their own.
+      const lith = stoneField(u0, 1);
+      const put = (ox, oz, kind, v, dia, tint, child) => {
+        if (ox < -cell || oz < -cell || ox > 2 * cell || oz > 2 * cell) return; const e0 = e + ge * ox + gn2 * oz, yaw = rnd() * 6.2832;
+        // Shapes vary past the models' own: stretched along, squat or tall, a little; rubble and fragments the most.
+        const st = 1 + (kind === 'rubble' || child ? 0.45 : 0.25) * rnd(), sq = (0.82 + 0.3 * rnd()) / Math.sqrt(st), fl = kind === 'slab' || kind === 'shelf' ? 0.8 + 0.4 * rnd() : 0.75 + 0.45 * rnd();
+        // Its up: mostly the ground's (a stone lies on the slope), a little the sky's, and tipped a little at random (more for the small and the broken).
+        const gnn = unit(nn), tip = (child || kind === 'rubble' ? 0.28 : 0.1) * rnd(), ta = rnd() * 6.2832, Y = unit([up[0] * 0.3 + gnn[0] * 0.7 + (fr.e[0] * Math.cos(ta) + fr.n[0] * Math.sin(ta)) * tip, up[1] * 0.3 + gnn[1] * 0.7 + (fr.e[1] * Math.cos(ta) + fr.n[1] * Math.sin(ta)) * tip, up[2] * 0.3 + gnn[2] * 0.7 + (fr.e[2] * Math.cos(ta) + fr.n[2] * Math.sin(ta)) * tip]);
         const X0 = unit([fr.e[0] - Y[0] * dot(fr.e, Y), fr.e[1] - Y[1] * dot(fr.e, Y), fr.e[2] - Y[2] * dot(fr.e, Y)]), Z0 = [Y[1] * X0[2] - Y[2] * X0[1], Y[2] * X0[0] - Y[0] * X0[2], Y[0] * X0[1] - Y[1] * X0[0]], cy = Math.cos(yaw), sy = Math.sin(yaw);
-        const X = [0, 1, 2].map((c) => (X0[c] * cy + Z0[c] * sy) * dia), Z = [0, 1, 2].map((c) => (Z0[c] * cy - X0[c] * sy) * dia * sq), Yd = Y.map((c) => c * dia);
-        const sink = (site.name === 'outcrop' ? 0.12 : site.name === 'riverbed' || site.name === 'underwater' ? 0.06 : 0) + Math.min(0.12, Math.tan(slope / 57.29578) * 0.1);
+        const X = [0, 1, 2].map((c) => (X0[c] * cy + Z0[c] * sy) * dia * st), Z = [0, 1, 2].map((c) => (Z0[c] * cy - X0[c] * sy) * dia * sq), Yd = Y.map((c) => c * dia * fl);
+        // How deep it is set: the larger the deeper (an erratic half in the turf, a pebble on it), by the biome's habit; on a slope a little more.
+        const sink = (site.name === 'outcrop' ? 0.12 : site.name === 'riverbed' || site.name === 'underwater' ? 0.06 : 0) + Math.min(0.12, Math.tan(slope / 57.29578) * 0.1) + (site.sink || 0) * sstep(0.4, 2.5, dia) * (0.4 + 0.6 * rnd());
         const pd = unit([p0[0] + ex[0] * ox + ny[0] * oz, p0[1] + ex[1] * ox + ny[1] * oz, p0[2] + ex[2] * ox + ny[2] * oz]), rr = R + e0, P = [pd[0] * rr - Yd[0] * sink - center[0], pd[1] * rr - Yd[1] * sink - center[1], pd[2] * rr - Yd[2] * sink - center[2]];
         const big = dia > 1.6 ? 1 : 0, key = kind + v + ':' + big; let gr = groups.get(key); if (!gr) groups.set(key, gr = { kind, v, big, arr: [] });
-        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + tint * 0.99, X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss, wl + (e - e0));
-        if (dia > 0.5) hits.push(P[0] + center[0], P[1] + center[1], P[2] + center[2], dia * 0.42, dia, kind); }
+        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss * (0.5 + rnd()), wl + (e - e0));
+        if (dia > 0.5) hits.push(P[0] + center[0], P[1] + center[1], P[2] + center[2], dia * 0.42 * fl * (1 - sink * 0.6), dia * Math.max(st, 1), kind); };
+      for (let m = 0; m < cnt; m++) {
+        const ox = rnd() * cell, oz = rnd() * cell; let pk = rnd() * kw, kind = site.kinds[0][0]; for (const k of site.kinds) { pk -= k[1]; if (pk <= 0) { kind = k[0]; break; } }
+        const v = Math.floor(rnd() * STN.VAR), dia = RGN.size(site.size, rnd()) * (kind === 'spire' ? 0.6 : 1), tint = lith * 0.7 + rnd() * 0.3;
+        put(ox, oz, kind, v, dia, tint, false);
+        // A cluster: a few smaller stones about it (its fragments, or the heap it tops), of the same rock, nearer the larger it is.
+        if (site.cluster && dia > 0.35 && rnd() < site.cluster) { const nk = 2 + Math.floor(rnd() * (dia > 1.5 ? 6 : 4));
+          for (let c = 0; c < nk; c++) { const a = rnd() * 6.2832, r = dia * (0.55 + 1.6 * rnd() * rnd()), sd = dia * (0.15 + 0.45 * rnd() * rnd()); if (sd < 0.08) continue;
+            put(ox + Math.cos(a) * r, oz + Math.sin(a) * r, kind === 'spire' ? 'block' : rnd() < 0.7 ? kind : 'rubble', Math.floor(rnd() * STN.VAR), sd, tint + (rnd() - 0.5) * 0.08, true); } } }
     }
     const gs = [...groups.values()].map((q2) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q2.arr), gl.STATIC_DRAW); return { kind: q2.kind, v: q2.v, big: q2.big, buf, n: q2.arr.length / 17, vao: [null, null, null] }; });
     return { center, up, radius: edge * 0.75 + 8, g: gs, hits, n: gs.reduce((t, q2) => t + q2.n, 0), used: frame };
@@ -1236,7 +1254,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** The top of a stone under a direction (m above the sea), or -Infinity: to stand on. A stone's top is taken as a dome
    *  over the middle of it (its height from the mesh, less what is sunk). */
   function stoneTop(u) {
-    let best = -Infinity; const R = world.R, p = [u[0] * R, u[1] * R, u[2] * R];
+    let best = -Infinity; if (!STN.on) return best; const R = world.R, p = [u[0] * R, u[1] * R, u[2] * R];
     for (const t of STN.tiles.values()) { const dx = t.center[0] - p[0], dy = t.center[1] - p[1], dz = t.center[2] - p[2]; if (dx * dx + dy * dy + dz * dz > (t.radius + 6) * (t.radius + 6)) continue;
       for (let i = 0; i < t.hits.length; i += 6) { const hx = t.hits[i] - p[0], hy = t.hits[i + 1] - p[1], hz = t.hits[i + 2] - p[2], up = hx * u[0] + hy * u[1] + hz * u[2], r2 = hx * hx + hy * hy + hz * hz - up * up, rad = t.hits[i + 3]; if (r2 > rad * rad) continue;
         const M = STN.mesh.get(t.hits[i + 5] + '0'), h = (M ? M.h : 0.6) * t.hits[i + 4] * 0.72, top = len([t.hits[i], t.hits[i + 1], t.hits[i + 2]]) - R + h * Math.sqrt(1 - r2 / (rad * rad)); if (top > best) best = top; } }
@@ -1455,6 +1473,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     GD.quality = lsGet('ozone.planetQuality') === '1' ? 1 : 0; $p('gvQuality').value = String(GD.quality); $p('gvQuality').addEventListener('change', (e) => { GD.quality = Number(e.target.value) ? 1 : 0; lsSet('ozone.planetQuality', String(GD.quality)); });
     $p('gvGView').addEventListener('change', (e) => { GD.view = Number(e.target.value) || 0; }); for (const c of el.querySelectorAll('[data-gvoff]')) c.addEventListener('change', () => { GD.off = 0; for (const q of el.querySelectorAll('[data-gvoff]')) if (q.checked) GD.off |= Number(q.dataset.gvoff); });
     $p('gvBench').addEventListener('click', () => { if (!world || bench) return; const o = $p('gvBenchOut'); o.textContent = 'flying…'; route().then((r) => { o.textContent = `${r.frames} frames · frame ${r.frameMs.p50.toFixed(1)} ms median, ${r.frameMs.p95.toFixed(1)} ms 95th · CPU ${r.cpuMs.p50.toFixed(1)} / ${r.cpuMs.p95.toFixed(1)} ms · ${r.canvas[0]}×${r.canvas[1]} · ${r.renderer}`; console.log('[planet] benchmark', r); }); });
+    $p('gvRocks').checked = STN.on; $p('gvRocks').addEventListener('change', (e) => { STN.on = e.target.checked; lsSet('ozone.planetRocks', STN.on ? 'on' : 'off'); if (!STN.on) stoneDrop(); });
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
     $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
@@ -2000,7 +2019,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         for (let i = 0; i < l.length; i += 4) { const g = l[i], ch = l[i + 1], o = l[i + 2]; if (!near(o, ch.edge || 40)) continue; const mesh = P.lods[Math.min(Math.max(l[i + 3], 1), P.lods.length - 1)]; gl.uniform3fv(u.uOff, o); gl.uniformMatrix3fv(u.uB, false, ch.basis);
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); } }
       gl.activeTexture(gl.TEXTURE0); }
-    if (!(GD.off & 256)) stoneShadow(M, near);
+    if (STN.on && !(GD.off & 256)) stoneShadow(M, near);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE0); SH.P = [k, 1 / n, tx, 0];
   }
@@ -2064,7 +2083,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (figM) figDraw(figM, VP, B, sd, sunCol, now, A, H, dt);
     if (bridges.length) solidsDraw(bridges, VP, B, cull, sd, sunCol, now, A, H);
     if (DRV.car && !(cam.mode === 'drive' && DRV.view === 'cab' && !anim)) driveDraw(VP, B, cull, sd, sunCol, now, A, H);
-    if (!(GD.off & 256)) stoneDraw(VP, B, cull, sd, sunCol, now, A, H);
+    if (STN.on && !(GD.off & 256)) stoneDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (!bare) grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on && !bare) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (wetLater.length) { // the water over the ground drawn first, and over what stands in it

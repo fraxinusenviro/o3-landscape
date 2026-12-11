@@ -523,11 +523,12 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
   // Clear blue where it is bare, cracked in long lines, crossed by drifts of snow (more on a lake than on a river, whose ice is
   // rougher, pressed into ridges across its flow); lit as ground, with a glossy sheen where bare.
   if(wet&&vIce>.5&&uUnder<.5&&(uPass<.5||uPass>1.5)){vec3 p3=vTex*3.2,e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1),ni=up;float riv=kind>2.5?1.:0.;
-    float kc=vis(.15),kb=vis(2.),c1=abs(vnoise(p3*.06+3.)-.5),c2=abs(vnoise(p3*.23+9.)-.5),cw=.008+fp*.06,crk=max(1.-smoothstep(cw,cw*2.5,c1),(1.-smoothstep(cw,cw*2.5,c2))*.6)*kc;
-    float sn=smoothstep(.6,.8,vnoise(p3*.045+1.)*.7+vnoise(p3*.21+5.)*.3-riv*.15),sh=vnoise(p3*.6)*kb;
+    float kc=vis(.15),kb=vis(2.),c1=abs(vnoise(p3*.06+3.)-.5),c2=abs(vnoise(p3*.23+9.)-.5),cw=.006+fp*.05,crk=max(1.-smoothstep(cw,cw*2.5,c1),(1.-smoothstep(cw,cw*2.5,c2))*.6)*kc;
+    float sn=smoothstep(.62,.7,vnoise(p3*.045+1.)*.7+vnoise(p3*.21+5.)*.3-riv*.15),sh=vnoise(p3*.6)*kb;
     if(riv>.5){vec3 fd=vFl.xyz-up*dot(vFl.xyz,up);if(length(fd)>.1){fd=normalize(fd);float pr=dot(p3,fd)*.5+vnoise(p3*.15)*4.;ni=normalize(ni-fd*cos(pr)*.12*kb*(1.-sn));}} // a river's ice: pressure ridges across the flow
     ni=normalize(ni+(e1*(vnoise(p3*.5+2.)-.5)+e2*(vnoise(p3*.5+7.)-.5))*.15*kb);
-    vec3 ice=mix(vec3(.08,.22,.36),vec3(.2,.4,.55),.5+.5*sh-.25*riv)*(.8+.4*vnoise(p3*.03));ice=mix(ice,vec3(.03,.1,.18),crk*.8);ice=mix(ice,vec3(.86,.9,.94)*(.95+.1*sh),max(sn,crk*.25*kc));
+    float fr2=smoothstep(.3,.7,vnoise(p3*.09+13.));vec3 ice=mix(vec3(.025,.05,.075),vec3(.09,.16,.22),fr2*.7+.3*sh+.25*riv)*(.8+.4*vnoise(p3*.03)); // clear ice dark (deep water under it); where frosted or a river's, paler
+    ice=mix(ice,vec3(.55,.62,.68),crk*.75);ice=mix(ice,vec3(.86,.9,.94)*(.95+.1*sh),sn); // the cracks white (air frozen in them); drifts of snow
     float ndl=max(dot(ni,uSunDir),0.),rg=mix(.12,.42,sn);vec3 hv=normalize(uSunDir+v);float nh=max(dot(ni,hv),0.),a2=pow(rg,4.),dd=nh*nh*(a2-1.)+1.,Dg=a2/(3.14159*dd*dd),Fr=.02+.98*pow(1.-max(dot(ni,v),0.),5.);
     vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(reflect(-v,ni),up),0.,1.))*day;
     c=ice*(sun*ndl*2.6+amb*1.15)+sun*ndl*2.6*Dg*Fr*.25*3.14159+sky*Fr*(1.-sn)*.3;alpha=1.;}

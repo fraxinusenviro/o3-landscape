@@ -246,3 +246,23 @@ test('tiles carry the lie of the land and a morph to their parent: a child eased
   const cam2 = [0, w.R + 470, 0], b = PL.lodTiles(w, cam2, { n, k: 1.9, minLevel: 2, prev: s1, split: s2 }), b0 = PL.lodTiles(w, cam2, { n, k: 1.9, minLevel: 2 });
   assert.ok(b.length >= b0.length && a.length > 0, 'hysteresis keeps detail on the way out');
 });
+
+test('steep ground finer than the mesh: none at the finest cells, more in coarser ones and on steeper or higher ground, never all', () => {
+  assert.equal(PL.subSteep(20, 8, 0.6), 0); assert.equal(PL.subSteep(20, 4, 0.6), 0);
+  for (const hi of [0.2, 0.5, 0.9]) { let prev = -1; for (const res of [16, 32, 128, 512, 2048]) { const v = PL.subSteep(0, res, hi); assert.ok(v >= prev - 1e-9, `on level ground, grows with the cell: ${res} m ${v}`); prev = v; } }
+  for (const res of [32, 128, 512]) { let prev = -1; for (const s of [0, 10, 20, 30, 40]) { const v = PL.subSteep(s, res, 0.6); assert.ok(v >= prev - 1e-9 && v <= 0.6, `grows with the slope, at most 0.6: ${v}`); prev = v; } }
+  assert.ok(PL.subSteep(20, 512, 0.05) < PL.subSteep(20, 512, 0.8), 'lowlands steep less often than mountains');
+  // On the tiles: rock about as common seen from far (a coarse tile) as near (its sixteen fine children, together).
+  const w = PL.make({ seed: 882744, ridge: 1, sharp: 1.6 }), S = PL.VERT_BYTES, n = 16, g = n + 3, share = (t) => { const U = new Uint8Array(t.data); let s = 0, m = 0; for (let j = 1; j <= n + 1; j++) for (let i = 1; i <= n + 1; i++) { const o = j * g + i; if (U[o * S + 19] & 7) continue; s += U[o * S + 36] / 255; m++; } return m ? s / m : 0; };
+  let far = 0, near = 0, k = 0; for (let t = 0; t < 12; t++) { const ix = 20 + t * 9, iy = 40 + t * 5, c = share(PL.buildTile(w, 1, 7, ix, iy, n)); let f = 0; for (let b = 0; b < 16; b++) f += share(PL.buildTile(w, 1, 9, ix * 4 + (b & 3), iy * 4 + (b >> 2), n)); far += c; near += f / 16; k++; }
+  assert.ok(far <= near * 2.2 + 0.02 && far >= near * 0.35 - 0.02, `rock share far ${(far / k).toFixed(3)} near ${(near / k).toFixed(3)}`);
+});
+
+test('rivers wind, without loops, and their pieces join', () => {
+  const w = PL.make({ seed: 42, radius: 10000 }), d = w.hydroData(), P = d.PCA, HS = d.HS, n = P.length / HS, bend = [], ends = new Set(), key = (o) => [0, 1, 2].map((q) => Math.round(P[o + q] * 10)).join(',');
+  for (let i = 0; i < n; i++) { const o = i * HS, ch = Math.hypot(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]); ends.add(key(o)); if (ch < 1) continue;
+    bend.push(Math.hypot(P[o + 3] - (P[o] + P[o + 6]) / 2, P[o + 4] - (P[o + 1] + P[o + 7]) / 2, P[o + 5] - (P[o + 2] + P[o + 8]) / 2) / ch); }
+  bend.sort((a, b) => a - b); const med = bend[bend.length >> 1], sharp = bend.filter((b) => b > 0.75).length / bend.length;
+  assert.ok(n > 500, 'rivers: ' + n); assert.ok(med > 0.05, 'the courses wind: ' + med.toFixed(3)); assert.ok(sharp < 0.02, 'hardly any doubling back: ' + sharp.toFixed(3));
+  let joined = 0; for (let i = 0; i < n; i++) if (ends.has(key(i * HS + 6))) joined++; assert.ok(joined / n > 0.8, 'each piece leads on to the next, but where a river ends: ' + (joined / n).toFixed(3));
+});

@@ -168,7 +168,7 @@
 
   /* ------------------------------------------------------------------------------------------------------- the water
    * RIVERS AND LAKES. The ground is sampled on a grid over the cube's faces (cells of about 60 m on a planet of 10 km, never
-   * fewer than 96 or more than 288 a face's side), each sample a little off its cell's middle so the rivers do not run on
+   * fewer than 96 or more than 384 a face's side: 410 m cells on the largest planet, 205 m on one of 50 km; 288 had been 545 m and 273 m, too coarse for the valleys there), each sample a little off its cell's middle so the rivers do not run on
    * the grid's lines. Then, as hydrology programs do it:
    *   FILL       a priority flood from the sea (Barnes, Lehman and Mulla 2014): the cells are taken lowest first from the
    *              coast inward, each raised to at least a hair above the one it was reached from, so every cell drains to
@@ -192,7 +192,7 @@
    * off, as in the planet chooser, does not pay for it. */
   const HS = 18; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b
   function hydrology(R, seed, ground, climate, opt) {
-    const N = clamp(Math.round(PI * R / 2 / 60), 96, 288), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
+    const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
     const hash = (k) => { let t = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); t ^= t >>> 13; t = Math.imul(t, 0xC2B2AE35); t ^= t >>> 16; return (t >>> 0) / 4294967296; };
     const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
@@ -546,7 +546,7 @@
     function setCover(o) { o = normalize({ ...p, ...o }); LC.open = p.open = o.open; LC.dens = p.dens = o.dens; LC.cover = p.cover = o.cover; }
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
-    const hydroData = () => hydrology(R, p.seed, ground, climate, { roads: p.roads }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
+    const hydroData = (cap) => hydrology(R, p.seed, ground, climate, { roads: p.roads, cap }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
@@ -662,12 +662,21 @@
       if (wet && W[k] === 3 && H) { const qa = H.ask(dx, dy, dz); I8[q + 32] = Math.round(qa.fx * 127); I8[q + 33] = Math.round(qa.fy * 127); I8[q + 34] = Math.round(qa.fz * 127); I8[q + 35] = Math.min(127, Math.round(qa.v * 28)); U8[q + 39] = qa.fall ? 255 : Math.round(clamp((qa.v - 2) / 4, 0, 1) * 255); }
       else if (wet && W[k] === 1) { const ga = S[b] - S[a], gb = S[e2] - S[c]; let sx = -(ga * ax + gb * bx), sy = -(ga * ay + gb * by), sz = -(ga * az + gb * bz); const su = sx * dx + sy * dy + sz * dz; sx -= dx * su; sy -= dy * su; sz -= dz * su; const sl = Math.hypot(sx, sy, sz); if (sl > 1e-9) { I8[q + 32] = Math.round(sx / sl * 127); I8[q + 33] = Math.round(sy / sl * 127); I8[q + 34] = Math.round(sz / sl * 127); } }
       // The ground's make: cliff, scree, boulders.
-      if (!wet) { const hi = e / peak, bare = id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, cliff = sstep(33, 47, slope), scree = (1 - cliff) * sstep(21, 31, slope) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
+      // The cliff and scree shares are shares of the ground the vertex stands for, not of its own slope: a coarse tile's
+      // mesh smooths the steep ground finer than its cells away (at 32 m cells the steep share the mesh shows is a third of
+      // what there is; at 128 m, almost none), so the share of steep ground finer than the mesh is added back, as measured
+      // on the planets (it grows with the cell's size, with height in the mountains, and with the slope the mesh does show).
+      // Then a mountain is as rocky seen from afar as close to, and its rock does not appear as the tiles split.
+      if (!wet) { const hi = e / peak, bare = id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, sub = subSteep(slope, res, hi), cliff = 1 - (1 - sstep(33, 47, slope)) * (1 - sub), scree = (1 - cliff) * clamp(sstep(21, 31, slope) + sub * 0.7, 0, 1) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
         const bp = sstep(0.52, 0.74, 0.5 + 0.5 * bn(dx * R / 38, dy * R / 38, dz * R / 38)), boulder = bp * clamp(scree * 0.9 + bare * 0.6 + sstep(0.25, 0.5, hi) * 0.4, 0, 1) * (1 - sstep(38, 44, slope));
         U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); CL[o] = cliff; }
       if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * FW] * F[o * FW] + F[o * FW + 1] * F[o * FW + 1] + F[o * FW + 2] * F[o * FW + 2]; if (r2 > rad) rad = r2; }
     }
     landform(world, f, L, u0, v0, size, step, res, g, n, E, W, D, CL, SLP, U8);
+    // The material shares (cliff, scree, talus) spread over the vertices round each, half and half (their mean is kept): a
+    // share drawn between vertices is a band as wide as the triangles that carry it, and a band one triangle wide shows the
+    // triangles' edges however its patches are broken up in the drawing (planetview.js cov); over three vertices it does not.
+    spread(U8, g, [36, 37, 42]);
     // The morph: the parent tile's surface here, less this one's. The parent has every other vertex of this lattice, at
     // twice the cell: those it has are sampled at its detail; between them its surface is the line (or, in a square, the
     // diagonal) its triangles make. Not for tiles whose parents are never drawn.
@@ -678,6 +687,21 @@
         const hc = !oi && !oj ? hp(ci, cj) : oi && !oj ? (hp(ci - 1, cj) + hp(ci + 1, cj)) / 2 : !oi && oj ? (hp(ci, cj - 1) + hp(ci, cj + 1)) / 2 : (hp(ci + 1, cj - 1) + hp(ci - 1, cj + 1)) / 2;
         F[(j * g + i) * FW + 11] = clamp(hc - HS[ka], -500, 500); } }
     return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, skirt, data, min, max, water, bio: BIO };
+  }
+  /** Each of the bytes `at` of a g x g lattice of vertices, mixed half and half with the mean of the 3 x 3 round it (the
+   *  lattice's edges reflected): a blur that keeps the mean. */
+  function spread(U8, g, at) {
+    const t = new Float32Array(g * g), S = VERT_BYTES;
+    for (const b of at) { for (let k = 0; k < g * g; k++) t[k] = U8[k * S + b];
+      for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { let s = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = Math.min(g - 1, Math.max(0, i + di)), jj = Math.min(g - 1, Math.max(0, j + dj)); s += t[jj * g + ii]; }
+        U8[(j * g + i) * S + b] = Math.round(0.5 * t[j * g + i] + 0.5 * s / 9); } }
+  }
+  /** The share of steep ground (over about 40 degrees) finer than a mesh of cells `res` m across, where the mesh shows a
+   *  slope of `slope` degrees and the ground stands at `hi` of the planet's peak. Fitted to three planets (seeds 882744, 42,
+   *  505768): the steep share at 8 m inside cells of 32, 128 and 512 m, against the mesh's slope there. */
+  function subSteep(slope, res, hi) {
+    const L = Math.log2(res / 8); if (L <= 0) return 0; const a = Math.min(0.3, Math.max(0, 0.045 * L - 0.01)), b = Math.max(0.4, 3.6 - 1.6 * Math.max(0, L - 4));
+    return Math.min(0.6, a * sstep(0.1, 0.75, hi) * (1 + b * slope / 30));
   }
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], mixg = (a, b, t) => a.map((v, w) => v + (b[w] - v) * t);
   const BIOME_IDS = Object.keys(BIOMES), BIOME_INDEX = Object.fromEntries(BIOME_IDS.map((id, i) => [id, i]));
@@ -771,5 +795,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
+  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3, subSteep };
 });

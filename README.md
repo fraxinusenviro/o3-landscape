@@ -310,8 +310,9 @@ along rivers), **gravel and scree** (below cliffs) and **bedrock** (steep and co
 scale in metres, a height map and a normal and roughness map, all made from its photograph when the globe opens (its
 lighting taken out first, so a photograph's shadows do not lie across the sun's). Where two meet, the higher wins (stones
 stand out of sand, grass grows through litter), with a ragged edge. The biome's colour tints the organic materials
-and hardly touches rock or sand, so stone looks like stone in any biome. Fine grain fades out from about 450 m;
-the larger shapes stay down to low flight.
+and hardly touches rock or sand, so stone looks like stone in any biome. The photographs fade out where a pixel
+covers more than about a third of a metre of ground (see *Materials across distance*, below), into their own average
+colour, so the ground's colour does not change as it goes.
 
 **The lie of the land.** Every tile vertex carries four masks, made with the tile: **convexity** (shoulders and
 hollows, measured at a fixed 16 m, so it does not change as the tiles do), **wetness** (hollows, stream banks, rainfall),
@@ -330,6 +331,61 @@ down, rather than switching on at a height; a tile that replaces its parent star
 its own (geomorphing), so the ground does not jump; a tile once split stays split a little further out (hysteresis), so
 it does not flicker between levels as you hover; the level of detail allows for the size of the screen. River beds and
 road grading fade in with the detail instead of appearing at once.
+
+**Materials across distance.** Each material is drawn at three scales that last at every distance:
+
+| Scale | Size | What it is |
+| --- | --- | --- |
+| Micro | 0.02–0.5 m | the photographs' grain, laminae, cracks |
+| Intermediate | 2–20 m | beds, slabs, joints, pockets of soil, the breakup of the edges between materials |
+| Macro | 30–200 m | formations, weathered zones, broad changes of colour |
+
+Each piece of detail fades by its **footprint**, the ground one pixel covers (from the screen-space change of the position,
+so a slope seen edge-on counts as far): a feature of size λ is drawn in full where λ / footprint is over 6 and not at all
+under 2. A faded feature becomes its own average, not black or white: noise goes to its mean, a threshold to the share of
+ground it would have covered, a crack to the darkening it would have made on the whole, and its bumps go with it, so far
+ground is the average of near ground, and nothing shimmers as it moves. The photographs fade between 0.25 and 0.42 m a
+pixel, into their linear averages; the material shares, the biome's tint and the colour's large changes do not depend on
+distance at all. The tiles' rock shares allow for the steep ground finer than their mesh (`subSteep` in `planet.js`,
+fitted to three planets), so far mountains are as rocky as they are close to; the share bytes are blurred once over 3 × 3
+vertices (keeping their mean), so a material's edge is not the shape of a triangle.
+
+**Rock** (`rockFace`). A regional geology, the same on every tile: beds follow height, bent by noise of 1.7 km and 430 m,
+at four sizes (formations of 22 m, ±12% at 7 m, beds of about 2.6 m, uneven, laminae of 0.45 m), with thin partings and
+a few harder beds standing out; two sets of joints, 9 m and 13 m apart, each a family of great circles about an axis
+chosen from the seed (so they run the same way over a whole mountain), open in groups (patches of 230 m), the blocks
+between them a little lighter or darker; weathering in zones of 40 m and streaks down the face; gullies and hollows
+darker; ledges (rock that faces up) holding soil and green. The colours stay close to the rock's own grey.
+
+**Edges between materials.** The shares from the tiles are broken up by noise at 24 m, 6 m and 1.3 m, each share drawn as
+patches whose area is the share (so the average is kept), sharp where they can be seen and blending into the share where
+they cannot; then renormalised, and blended by the photographs' height maps near the eye. Water, roads and paint still
+decide. The tiles' detail does not change any of it.
+
+**Sun shadows near the eye.** Within about 140 m of a point ahead of you, the ground, the trees and the engine's plants
+cast shadows from the sun (a depth map from the sun's direction, 1536 pixels square, 2048 at Enhanced quality, about
+18 cm a pixel, moved in whole pixels with the eye, softened with four filtered samples). They fade out toward the map's
+edge, from 150 m above the ground to 250 m, and at sunrise and sunset. Under the trees' shadows the ground's own
+painted canopy shade gives way to them.
+
+**Quality.** *Standard* (the default, for the iPad) draws all of the above. *Enhanced* also samples the photographs with
+random rotation and offset across the ground (three samples blended), so they do not repeat, and draws a larger shadow map.
+
+**Ground debug** (in the panel, folded): a view of the **albedo** alone, the **normals**, the material **shares** in false
+colour, the **tile levels** or the **sun shadows** (white lit, black in shadow, blue-tinted where the map reaches); and switches to turn off the photographs, the normal detail, the strata and joints, the
+macro colour, the edge breakup, the intermediate colour, the shadows or every plant. **Benchmark ▸ Run** flies a fixed
+route and gives the frame times (median and 95th percentile), the time on the main thread, the canvas size and the GPU.
+
+| Constant | Value | Where |
+| --- | --- | --- |
+| feature visible | λ / footprint from 2 (none) to 6 (all) | `vis` in TER_FS |
+| photographs | full under 0.25 m a pixel, gone over 0.42 m | `texK` |
+| strata | 22 m, 7 m, 2.6 m, 0.45 m; partings 0.05 m | `rockFace` |
+| joints | 9 m and 13 m apart, open in 230 m patches, 0.12–0.42 m wide | `joints` |
+| edge breakup | 24 m, 6 m, 1.3 m | `groundMat` |
+| steep below the mesh | at most 0.3 of level ground, 0.6 in all | `subSteep` |
+| shadow map | 140 m either side, 1536 / 2048 px; up to 250 m above ground | `SH` |
+| river grid | about 60 m cells; 96 to 384 to a face's side | `hydrology` |
 
 **Work on the planet.** The panel's tools act on the globe itself, in any way of travelling, from orbit or on foot:
 

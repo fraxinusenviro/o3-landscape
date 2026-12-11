@@ -488,3 +488,4 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 @media(max-width:860px){.gv-tools small{display:none}.gv-fwd{bottom:330px}.gv-pedals{bottom:330px}}
 .gv-dbg{position:absolute;left:14px;top:64px;margin:0;padding:9px 11px;max-width:min(760px,calc(100vw - 320px));border:1px solid #9fb8cf44;border-radius:6px;background:#0b141dd9;color:#d6e2ec;font:10.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;pointer-events:none}.gv-dbg[hidden]{display:none}
 .gv-check .quiet-button{margin-left:auto;padding:3px 7px;font-size:9.5px}
+.gv-gdbg{color:#c9d6e2;font-size:12px}.gv-gdbg summary{cursor:pointer;color:#9fb8cf;letter-spacing:.06em}.gv-gdbg[open]{display:grid;gap:6px}.gv-gdbg-offs{display:flex;flex-wrap:wrap;gap:4px 10px}.gv-gdbg-offs span{width:100%;color:#9fb8cf}.gv-gdbg-offs label{display:flex;align-items:center;gap:4px}.gv-gdbg output{display:block;margin-top:4px;white-space:normal}

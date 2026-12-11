@@ -352,6 +352,7 @@
               <label title="How high the mountains stand">Relief <input id="plRelief" class="range" type="range" min="0.4" max="2" step="0.05" /><output id="plReliefValue"></output></label>
               <label title="Rolling: smooth rounded uplands. Natural: crested mountains in places. Ranges: long chains of sharp ridges over more of the land">Mountains <select id="plRidge"><option value="-1">Rolling</option><option value="0">Natural</option><option value="1">Ranges</option></select></label>
               <label title="Higher: the peaks keep their height while the slopes and hills below them fall away. Lower: fuller, rounder mountains">Sharpness <input id="plSharp" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plSharpValue"></output></label>
+              <label title="A network of roads between towns, made with the rivers: paved main roads and gravel lanes, with bridges and cuttings. Drive them in the globe's Drive mode" class="pl-check"><input id="plRoads" type="checkbox" /> Roads</label>
               <label title="Colder: larger ice caps, tundra and boreal forest. Warmer: deserts, savanna and tropical forest">Climate <input id="plTemp" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plTempValue"></output></label>
             </div>
             <div id="plStatus" class="mp-status" role="status" aria-live="polite"></div>
@@ -488,6 +489,7 @@
   <script src="procworld.js" defer></script>
   <script src="planet.js" defer></script>
   <script src="forestlayer.js" defer></script>
+  <script src="planetdrive.js" defer></script>
   <script src="planetview.js" defer></script>
   <script src="viewtabs.js" defer></script>
   <script src="workspace.js" defer></script>

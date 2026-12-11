@@ -6,8 +6,8 @@ const fib = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5
 
 test('settings are made whole, and a landed square\'s source id carries them and the spot', () => {
   const p = PL.normalize({ seed: '77', radius: 1, sea: 9, relief: 0.01, temp: 'x' });
-  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1 });
-  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1 });
+  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1, roads: 0 });
+  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1, roads: 0 });
   const q = PL.normalize({ seed: 4242, radius: 25000, sea: -0.3, relief: 1.25, temp: 0.4 }), id = PL.sourceId(q, -12.34567, 123.45678);
   assert.equal(id, 'planet:4242:25000:-0.3:1.25:0.4:-12.34567:123.45678'); assert.ok(PL.isPlanet(id)); assert.ok(!PL.isPlanet('proc:hills:1:1:0:mixed'));
   assert.deepEqual(PL.parseSource(id), { p: q, lat: -12.34567, lon: 123.45678 }); assert.equal(PL.parseSource('proc:hills:1:1:0:mixed'), null);
@@ -17,6 +17,7 @@ test('settings are made whole, and a landed square\'s source id carries them and
   const r = PL.normalize({ ...q, ridge: 1, sharp: 1.6 }), id2 = PL.sourceId(r, 1.5, -2.25);
   assert.equal(id2, 'planet:4242:25000:-0.3:1.25:0.4:1:1.6:1.50000:-2.25000'); assert.deepEqual(PL.parseSource(id2), { p: r, lat: 1.5, lon: -2.25 });
   const s = PL.normalize({ ...q, ridge: -1 }); assert.deepEqual(PL.parseSource(PL.sourceId(s, -1, -1)), { p: s, lat: -1, lon: -1 }); assert.equal(PL.paramKey(s), '4242:25000:-0.3:1.25:0.4:-1:1');
+  const t = PL.normalize({ ...q, roads: true }), id3 = PL.sourceId(t, 2, 3); assert.equal(id3, 'planet:4242:25000:-0.3:1.25:0.4:0:1:1:2.00000:3.00000'); assert.deepEqual(PL.parseSource(id3), { p: t, lat: 2, lon: 3 });
   assert.deepEqual(PL.normalize({ ridge: 7, sharp: 9 }).ridge, 1); assert.equal(PL.normalize({ sharp: 0.1 }).sharp, 0.5);
 });
 
@@ -84,9 +85,9 @@ test('tiles: few and coarse from far off, fine underfoot, none beyond the horizo
 test('a tile: its lattice, skirt and colours; neighbours meet along their edge', () => {
   const w = PL.make({ seed: 42 }), n = 16, g = n + 3, a = PL.buildTile(w, 4, 3, 3, 4, n), b = PL.buildTile(w, 4, 3, 4, 4, n), A = new Float32Array(a.data), B = new Float32Array(b.data);
   assert.equal(a.data.byteLength, g * g * PL.VERT_BYTES); assert.equal(PL.tileIndices(n).length, (g - 1) * (g - 1) * 6); assert.ok(Math.max(...PL.tileIndices(n)) === g * g - 1);
-  for (let j = 1; j <= n + 1; j++) { const ka = (j * g + n + 1) * 8, kb = (j * g + 1) * 8; for (let c = 0; c < 3; c++) assert.ok(Math.abs(A[ka + c] + a.center[c] - (B[kb + c] + b.center[c])) < 0.02, 'a crack between neighbours'); assert.ok(Math.abs(A[ka + 3] - B[kb + 3]) < 1e-3); }
+  for (let j = 1; j <= n + 1; j++) { const ka = (j * g + n + 1) * PL.VERT_BYTES / 4, kb = (j * g + 1) * PL.VERT_BYTES / 4; for (let c = 0; c < 3; c++) assert.ok(Math.abs(A[ka + c] + a.center[c] - (B[kb + c] + b.center[c])) < 0.02, 'a crack between neighbours'); assert.ok(Math.abs(A[ka + 3] - B[kb + 3]) < 1e-3); }
   // Vertices sit on the sphere at their height (the sea at 0); the skirt hangs below.
-  const at = (i, j) => { const k = (j * g + i) * 8; return [A[k] + a.center[0], A[k + 1] + a.center[1], A[k + 2] + a.center[2], A[k + 3]]; };
+  const at = (i, j) => { const k = (j * g + i) * PL.VERT_BYTES / 4; return [A[k] + a.center[0], A[k + 1] + a.center[1], A[k + 2] + a.center[2], A[k + 3]]; };
   for (const [i, j] of [[1, 1], [5, 9], [n + 1, n + 1]]) { const v = at(i, j); assert.ok(Math.abs(Math.hypot(v[0], v[1], v[2]) - (w.R + Math.max(0, -v[3]))) < 0.05); }
   assert.ok(Math.hypot(...at(0, 5).slice(0, 3)) < Math.hypot(...at(1, 5).slice(0, 3)) - 1); assert.ok(a.radius > PL.tileEdge(w.R, 3) * 0.5 && a.radius < PL.tileEdge(w.R, 3) * 1.2); assert.ok(a.min <= a.max);
   const I8 = new Int8Array(a.data), k = (5 * g + 5) * PL.VERT_BYTES + 16; assert.ok(Math.abs(Math.hypot(I8[k], I8[k + 1], I8[k + 2]) - 127) < 3, 'a unit normal');
@@ -149,7 +150,7 @@ test('rivers and lakes: drained from the ground, wider downstream, lakes in the 
   const p = { seed: 42, radius: 4000 }, w = PL.make(p), D = w.hydroData();
   assert.ok(D.streams > 20, 'streams: ' + D.streams); assert.ok(D.levels.length > 0, 'no lakes');
   // A stream's width follows the area it drains: none narrower than the narrowest, and the big rivers several times wider.
-  const W = []; for (let o = 11; o < D.PCA.length; o += 17) W.push(D.PCA[o]); const lo = Math.min(...W), hi = Math.max(...W);
+  const W = []; for (let o = 11; o < D.PCA.length; o += D.HS) W.push(D.PCA[o]); const lo = Math.min(...W), hi = Math.max(...W);
   assert.ok(lo >= 0.6 && hi > lo * 1.5, lo + ' .. ' + hi);
   // The same answers from data made elsewhere (a worker) as from the world's own.
   const v = PL.make(p); v.setWater(D); w.enableWater(); const o1 = [0, 0, 0, 0], o2 = [0, 0, 0, 0]; let lake = null, river = null;
@@ -161,9 +162,39 @@ test('rivers and lakes: drained from the ground, wider downstream, lakes in the 
   // A tile over the lake carries the water: its surface, the depth under it and its kind; the bed's colour under it.
   const [f, u, vv] = PL.dirFace(lake[0], lake[1], lake[2]), L = 7, m = 1 << L, t = PL.buildTile(w, f, L, Math.floor((u + 1) / 2 * m), Math.floor((vv + 1) / 2 * m), 16);
   assert.ok(t.water & 4, 'the tile knows it holds a lake'); const F = new Float32Array(t.data), I8 = new Int8Array(t.data); let wet = 0;
-  for (let q = 0; q < 19 * 19; q++) { const kind = I8[q * PL.VERT_BYTES + 19] & 7; if (kind === 2) { wet++; assert.ok(F[q * 8 + 3] > 0, 'depth under a lake'); } else if (!kind) assert.ok(F[q * 8 + 3] < 0 || F[q * 8 + 3] === -0.4, 'land is not under water'); }
+  for (let q = 0; q < 19 * 19; q++) { const kind = I8[q * PL.VERT_BYTES + 19] & 7; if (kind === 2) { wet++; assert.ok(F[q * PL.VERT_BYTES / 4 + 3] > 0, 'depth under a lake'); } else if (!kind) assert.ok(F[q * PL.VERT_BYTES / 4 + 3] < 0 || F[q * PL.VERT_BYTES / 4 + 3] === -0.4, 'land is not under water'); }
   assert.ok(wet > 0);
   // Sea beds have their own: kelp on rock in cool water, eelgrass on sheltered sand, mangroves on hot wet shores.
   const seen = new Set(); for (const seed of [42, 7]) { const s = PL.make({ seed }); fib(30000, (x, y, z) => { const e = s.elev(x, y, z, 20); seen.add(s.biome(x, y, z, e, 3, 20)); }); }
   for (const id of ['kelp', 'eelgrass', 'mangrove']) assert.ok(seen.has(id), 'no ' + id);
+});
+
+test('a planet made with roads has towns joined by them: on dry land, graded, bridged over the water, and nothing else changes', () => {
+  const plain = PL.make({ seed: 42 }), w = PL.make({ seed: 42, roads: 1 }), D = w.hydroData(); assert.equal(plain.hydroData().roads, undefined);
+  const r = D.roads; assert.ok(r, 'roads made'); const n = r.P.length / 3; assert.ok(r.T.length / 3 >= 2 && r.L.length >= 2 && n > 100, 'towns and roads');
+  w.setWater(D); const RD = w.roads; assert.equal(RD.points, n); assert.ok(RD.bridges().length >= 1, 'some bridge');
+  let dry = 0, near = 0; const mid = [0, 0, 0];
+  for (let i = 0; i < n; i += 7) { const x = r.P[i * 3], y = r.P[i * 3 + 1], z = r.P[i * 3 + 2], q = RD.ask(x, y, z); assert.ok(q.d < 0.5, 'a road point is on its road');
+    if (!r.B[i]) { dry++; if (Math.abs(w.elev(x, y, z, 1) - r.H[i]) < 0.35) near++; } else { const wk = w.water(x, y, z, 1, mid); if (wk) assert.ok(r.H[i] > mid[0] + 1, 'a bridge clears the water'); } }
+  assert.ok(near / dry > 0.95, 'the ground is graded to the road: ' + near + '/' + dry);
+  const gr = []; for (let l = 0; l + 1 < r.L.length; l++) for (let i = r.L[l] + 1; i < r.L[l + 1]; i++) { const d = w.R * Math.hypot(r.P[i * 3] - r.P[i * 3 - 3], r.P[i * 3 + 1] - r.P[i * 3 - 2], r.P[i * 3 + 2] - r.P[i * 3 - 1]); gr.push(Math.abs(r.H[i] - r.H[i - 1]) / d); }
+  gr.sort((a, b) => a - b); assert.ok(gr[Math.floor(gr.length * 0.9)] < 0.08 && gr[gr.length - 1] < 0.2, 'the roads keep to gentle grades');
+  // Away from the roads, the ground is as it was.
+  plain.setWater(plain.hydroData()); let far = 0; for (let i = 0; i < 400; i++) { const y = 1 - 2 * (i + 0.5) / 400, rr = Math.sqrt(1 - y * y), a = i * 2.399963, u = [rr * Math.cos(a), y, rr * Math.sin(a)]; if (RD.ask(u[0], u[1], u[2]).d < 200) continue; far++; assert.equal(w.elev(u[0], u[1], u[2], 1), plain.elev(u[0], u[1], u[2], 1)); }
+  assert.ok(far > 300); assert.ok(w.onRoad(r.P[30], r.P[31], r.P[32]));
+  // A tile's pieces of road: within the tile, at most as many as asked.
+  const fc = PL.dirFace(r.P[30], r.P[31], r.P[32]), L = 6, sz = 2 / (1 << L), ix = Math.floor((fc[1] + 1) / sz), iy = Math.floor((fc[2] + 1) / sz), c = PL.faceDir(fc[0], -1 + (ix + 0.5) * sz, -1 + (iy + 0.5) * sz, [0, 0, 0]).map((v) => v * w.R);
+  const segs = RD.inTile(fc[0], L, ix, iy, c, 32); assert.ok(segs && segs.length >= 8 && segs.length <= 32 * 8);
+});
+
+test('a river knows which way it runs and how fast, and the mountains\' surfaces are marked for drawing', () => {
+  const w = PL.make({ seed: 42 }); w.setWater(w.hydroData()); const H = w.hydro, s = H.data; let n = 0, fast = 0, dir = 0;
+  for (let i = 0; i < s.PCA.length / s.HS && n < 400; i += 7) { const o = i * s.HS, x = s.PCA[o + 3], y = s.PCA[o + 4], z = s.PCA[o + 5], l = Math.hypot(x, y, z), q = H.ask(x / l, y / l, z / l); if (q.d > q.w / 2) continue; n++;
+    assert.ok(q.v >= 0.15 && q.v <= 9, 'a speed: ' + q.v); if (Math.abs(Math.hypot(q.fx, q.fy, q.fz) - 1) < 0.01) dir++; assert.ok(Math.abs(q.fx * x / l + q.fy * y / l + q.fz * z / l) < 0.05, 'along the ground'); if (q.v > 1.5) fast++; }
+  assert.ok(dir > n * 0.95, 'a direction: ' + dir + ' of ' + n);
+  assert.ok(n > 50 && fast > 0, 'rivers, some of them quick: ' + n + ' / ' + fast);
+  const r = PL.make({ seed: 42, ridge: 1, sharp: 1.6 }); let cliff = 0, scree = 0, wet = 0, flow = 0; const S = PL.VERT_BYTES;
+  for (let f = 0; f < 6; f++) for (let iy = 0; iy < 8; iy++) for (let ix = 0; ix < 8; ix++) { const b = PL.buildTile(r, f, 3, ix, iy, 16), U = new Uint8Array(b.data), I = new Int8Array(b.data), nv = b.data.byteLength / S;
+    for (let v = 0; v < nv; v++) { const q = v * S; if (U[q + 36] > 128) cliff++; if (U[q + 37] > 128) scree++; if (Math.hypot(I[q + 32], I[q + 33], I[q + 34]) > 60) flow++; } }
+  assert.ok(cliff > 0 && scree > 0, 'cliffs ' + cliff + ', scree ' + scree); assert.ok(flow > 0, 'the sea runs toward the shore: ' + flow); void wet;
 });

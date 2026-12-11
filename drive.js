@@ -79,6 +79,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     skin: [[0.82, 0.63, 0.51], [0.2, 16, 0.02, 0]], helmet: [[0.92, 0.93, 0.92], [1, 80, 0.4, 0]], band: [[0.86, 0.88, 0.74], [0.6, 40, 0.1, 0.15]],
   };
 
+  DRIVE.VEHICLES = VEHICLES; DRIVE.MAT = MAT; // read by the planet's own driving (planetdrive.js)
   /* ---------------------------------------------------------------- geometry: triangle soups in car space
    * Car space: x to the driver's right, y up from the ground the wheels stand on, z forward. */
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];

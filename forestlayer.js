@@ -224,7 +224,7 @@
         for (const key in mix) { const i = ARCH[key]; weights[i] = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); } // stands: each kind has its own patches
         return { valid: true, density: B.trees * 0.92, weights, size: clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1), rgb: B.rgb }; },
       ground(f, cu, cv, pt) { const u = pt.up, e = world.elev(u[0], u[1], u[2], 1), mg = e < 2.4 && e > -1.4 && world.biome(u[0], u[1], u[2], e, 0) === 'mangrove';
-        if (!mg && (e < 0.5 || (world.hydro && world.water(u[0], u[1], u[2], 1, wq) > 0))) return { e, ok: false }; // the sea, a lake or a river, and the wet edge of them (but mangroves stand in it)
+        if (!mg && (e < 0.5 || (world.hydro && world.water(u[0], u[1], u[2], 1, wq) > 0) || (world.onRoad && world.onRoad(u[0], u[1], u[2], 2.5)))) return { e, ok: false }; // the sea, a lake or a river, and the wet edge of them (but mangroves stand in it)
         // Too steep to stand on: the ground 2.5 m off, east and north, at the one fixed detail.
         const s = 2.5 / R, ax = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ex = ax[1] * u[2] - ax[2] * u[1], ey = ax[2] * u[0] - ax[0] * u[2], ez = ax[0] * u[1] - ax[1] * u[0], el = Math.hypot(ex, ey, ez) || 1;
         a[0] = u[0] + ex / el * s; a[1] = u[1] + ey / el * s; a[2] = u[2] + ez / el * s; const nx = u[1] * ez - u[2] * ey, ny = u[2] * ex - u[0] * ez, nz = u[0] * ey - u[1] * ex; b[0] = u[0] + nx / el * s; b[1] = u[1] + ny / el * s; b[2] = u[2] + nz / el * s;

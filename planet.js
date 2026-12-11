@@ -56,20 +56,22 @@
    * 120 km a walk round it takes days. */
   const RADII = [2000, 5000, 10000, 25000, 50000, 100000], LIMITS = { min: 1500, max: 120000 };
 
-  /** Settings made whole: { seed, radius, sea, relief, temp, ridge, sharp }. ridge: the mountains' kind (-1 rolling, 0 as
+  /** Settings made whole: { seed, radius, sea, relief, temp, ridge, sharp, roads }. roads: 1 for a road network (made with the
+   *  rivers), 0 none. ridge: the mountains' kind (-1 rolling, 0 as
    *  generated since the first planets, 1 long ranges of sharp crests); sharp: 0.5 (full, rounded) .. 2 (high peaks over
    *  flatter lowlands), 1 as before. At 0 and 1 a planet is the same as it always was. */
   function normalize(p) {
     p = p || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
       sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1),
-      ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2) };
+      ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0 };
   }
   /** The source id of a square landed at lat, lon (degrees): everything needed to make it again but its size. */
   // The mountains' kind and sharpness are written only when they are not as before, so older ids still read the same.
-  const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 ? `:${p.ridge}:${p.sharp}` : '');
+  // A planet with roads adds ':1' after them.
+  const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 || p.roads ? `:${p.ridge}:${p.sharp}` + (p.roads ? ':1' : '') : '');
   const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')); return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7] }), lat: +m[8], lon: +m[9] } : null; }
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')); return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0 }), lat: +m[9], lon: +m[10] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -158,13 +160,19 @@
    *   STREAMS    where that area passes about a third of a square kilometre. A river's width goes with the root of its
    *              area (2 m from a third of a km², 22 m from 100 km², 70 m from 1000 km²), its depth with the width's 0.55
    *              power. Its course is a chain of curves through the cells' sample points, each tributary led into the
-   *              curve of the river it joins.
+   *              curve of the river it joins. On gentle ground each point is pushed aside from the line of flow (up to a
+   *              quarter of a cell, less the steeper the river), so the course winds; where a river meets the sea its
+   *              last reach flares into an estuary (two and a half times its width; into a lake, half as much again).
+   *   FLOW SPEED asked of a point on a river, with the direction it flows: Manning's rule from the fall of its water over
+   *              the piece and its depth (a still lowland river a few tenths of a metre a second, a mountain stream several);
+   *              where the water falls more than a third of what it runs, a waterfall.
    * A lake in a dry climate (moisture under a quarter) is a salt pan, not water. The rivers are cut into the ground: their
    * bed below the water, their banks a hand above it, and the ground beside them no steeper than 0.3 down to them, so a
    * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
-  function hydrology(R, seed, ground, climate) {
+  const HS = 18; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b
+  function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, 288), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
     const hash = (k) => { let t = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); t ^= t >>> 13; t = Math.imul(t, 0xC2B2AE35); t ^= t >>> 16; return (t >>> 0) / 4294967296; };
     const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
@@ -201,21 +209,142 @@
     const ST = new Uint8Array(M), MU = new Int32Array(M).fill(-1); let streams = 0;
     for (let k = 0; k < M; k++) if (E[k] > 0 && A[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
-    // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its width and depth.
+    // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
+    // width at each end and its depth (HS numbers: see hydroQuery).
     const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : F[k]);
-    const at = (k) => [P[k * 3] * R, P[k * 3 + 1] * R, P[k * 3 + 2] * R], mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    const piece = (a, c, b, la, lb, w) => { const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
+    // A stream's point, pushed aside from its line of flow on gentle ground (so the course winds), by up to a quarter of a cell.
+    const at = (k) => { const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], r = RCV[k]; if (!ST[k] || r < 0) return [x * R, y * R, z * R];
+      let tx = P[r * 3] - x, ty = P[r * 3 + 1] - y, tz = P[r * 3 + 2] - z; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      const sx = ty * z - tz * y, sy = tz * x - tx * z, sz = tx * y - ty * x, fall = (F[k] - F[r]) / (tl * R), a = cell * 0.25 * (1 - sstep(0.01, 0.08, fall)) * (hash(k * 7 + 3) * 2 - 1);
+      return [(x + sx * a / R) * R, (y + sy * a / R) * R, (z + sz * a / R) * R]; };
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    const piece = (a, c, b, la, lb, w, wb) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
       const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
-      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad); };
+      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb); };
     const curve = (k) => { const r = RCV[k], u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, pk = at(k), pr = at(r), s = u >= 0 ? mid(at(u), pk) : pk, e = mid(pk, pr);
       return { s, e, pk, ls: u >= 0 ? (lvl(u) + lvl(k)) / 2 : lvl(k), le: (lvl(k) + lvl(r)) / 2 }; };
-    for (let k = 0; k < M; k++) { first[k] = PC.length / 17; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k);
+    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k);
       piece(C.s, C.pk, C.e, C.ls, C.le, w);
-      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w); } // into the sea or a lake
+      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * (E[r] <= 0 ? 2.6 : 1.6)); } // into the sea (an estuary) or a lake
       else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w); } } // a tributary, into its river
-    first[M] = PC.length / 17; const PCA = Float32Array.from(PC);
+    first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
-    return { R, N, cell, LK, levels, dry, PCA, first, streams };
+    const D0 = { R, N, cell, LK, levels, dry, PCA, first, streams, HS };
+    if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
+    return D0;
+  }
+
+  /* ------------------------------------------------------------------------------------------------------- the roads
+   * A ROAD NETWORK, made with the rivers (on the same grid, in the same worker) when a planet is made with roads:
+   *   TOWNS      on flat, dry ground above the sea, not on ice, more likely by water and where it is green; one to about
+   *              every 45 km² of land (2 to 70), no two closer than three quarters of that spacing.
+   *   LINKS      the shortest links that join them all (a spanning tree, by distance over the ground) are the main roads;
+   *              a few more short links (shortcuts between near towns) are the lanes.
+   *   ROUTES     each link is the cheapest way over the grid's cells: distance, made dearer by the slope (gently, then
+   *              steeply past 16 %, barred past 30 %), by lakes, by running along a river, and by crossing one (a bridge,
+   *              dearer the wider it is); the sea is barred. A cell a road already uses costs half, so roads share their
+   *              corridors and meet in junctions, as roads do.
+   *   PROFILE    the route is smoothed (corners cut twice), set out every few metres, and given a height: the ground's,
+   *              averaged along the way, raised to clear the water where it crosses a river, a lake or an arm of the sea
+   *              (a BRIDGE there), with ramps up to the bridges no steeper than 8 %; where it would stand more than 6 m
+   *              over the ground it is a bridge too (a viaduct).
+   * The ground is then graded to it (see roadQuery): flat across the road and its shoulders, cut or filled beside it no
+   * steeper than 0.75, so it runs in cuttings and on embankments. Main roads are 7 m wide, paved; lanes 4.5 m, gravel. */
+  function roadNet(G) {
+    const { R, N, M, P, E, NB, ST, A, lakeAt, width, cell, area, hash, dist, ground, climate, HQ } = G, cl = [0, 0];
+    let land = 0, top = 1; for (let k = 0; k < M; k++) if (E[k] > 0) { land++; if (E[k] > top) top = E[k]; }
+    const landArea = land * area, K = clamp(Math.round(landArea / 45e6), 2, 70), spacing = Math.sqrt(landArea / K) * 0.75;
+    // TOWNS
+    const cand = [];
+    for (let k = 0; k < M; k++) { if (E[k] < 2 || ST[k] || lakeAt(k)) continue; let mx = 0, wet = 0;
+      for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; mx = Math.max(mx, Math.abs(E[n] - E[k]) / dist(k, n)); if (ST[n] || E[n] <= 0 || lakeAt(n)) wet = 1; }
+      if (mx > 0.1) continue; climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], E[k], cl); if (cl[0] < 0.14) continue;
+      cand.push([k, (1 - mx / 0.1) * (0.4 + 0.6 * cl[1]) * (1 - 0.7 * E[k] / top) * (1 + 0.6 * wet) * (0.6 + 0.8 * hash(k * 3 + 1))]); }
+    cand.sort((a, b) => b[1] - a[1]); const towns = [];
+    for (const [k] of cand) { if (towns.length >= K) break; if (towns.every((t) => dist(t, k) > spacing)) towns.push(k); }
+    // LINKS: Kruskal over the pairs within reach, then the shortest of the rest as lanes.
+    const pairs = []; for (let i = 0; i < towns.length; i++) for (let j = i + 1; j < towns.length; j++) { const d = dist(towns[i], towns[j]); if (d < spacing * 2.8) pairs.push([d, i, j]); }
+    pairs.sort((a, b) => a[0] - b[0]); const up = towns.map((t, i) => i), root = (i) => (up[i] === i ? i : (up[i] = root(up[i])));
+    const links = [], extra = []; for (const pr of pairs) { const a = root(pr[1]), b = root(pr[2]); if (a !== b) { up[a] = b; links.push([pr[1], pr[2], 0]); } else if (pr[0] < spacing * 1.8) extra.push([pr[1], pr[2], 1]); }
+    for (const x of extra.slice(0, Math.ceil(towns.length * 0.45))) links.push(x);
+    // ROUTES: A* over the cells.
+    const Gc = new Float64Array(M), seen = new Int32Array(M), shut = new Int32Array(M), from = new Int32Array(M), used = new Uint8Array(M), hk = new Int32Array(M), hv = new Float64Array(M); let run = 0, hn = 0;
+    const push = (k, v) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+    const pop = () => { const top = hk[0], k = hk[--hn], v = hv[hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && hv[c + 1] < hv[c]) c++; if (hv[c] >= v) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = v; return top; };
+    const step = (k, n) => { if (E[n] <= 0.4) return Infinity; const d = dist(k, n), s = Math.abs(E[n] - E[k]) / d; if (s > 0.3) return Infinity;
+      let c = d * (1 + 40 * s * s + (s > 0.16 ? 250 * (s - 0.16) : 0)); if (lakeAt(n)) c += d * 25; if (ST[n]) c += d * 4 + (ST[k] ? 0 : 60 + width(A[n]) * 14); return used[n] ? c * 0.5 : c; };
+    function route(a, b) { run++; hn = 0; Gc[a] = 0; seen[a] = run; from[a] = -1; push(a, 0); let k = -1, n = 0;
+      while (hn) { k = pop(); if (k === b) break; if (shut[k] === run) continue; shut[k] = run; if (++n > 600000) return null;
+        for (let q = 0; q < 8; q++) { const m = NB[k * 8 + q]; if (shut[m] === run) continue; const c = step(k, m); if (c === Infinity) continue; const g = Gc[k] + c;
+          if (seen[m] !== run || g < Gc[m]) { Gc[m] = g; seen[m] = run; from[m] = k; push(m, g + dist(m, b) * 0.5); } } }
+      if (k !== b) return null; const path = []; for (let c = b; c >= 0; c = from[c]) { path.push(c); used[c] = 1; } return path.reverse(); }
+    // PROFILE
+    const OP = [], OH = [], OB = [], OL = [0], OK = [], ds = clamp(cell / 3, 6, 25), wo = [0, 0, 0, 0];
+    for (const [i, j, kind] of links) {
+      const path = route(towns[i], towns[j]); if (!path || path.length < 2) continue;
+      let pts = path.map((c) => [P[c * 3], P[c * 3 + 1], P[c * 3 + 2]]);
+      for (let it = 0; it < 2; it++) { const o = [pts[0]]; for (let q = 0; q < pts.length - 1; q++) { const a = pts[q], b = pts[q + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
+      const lin = []; for (let q = 0; q < pts.length - 1; q++) { const a = pts[q], b = pts[q + 1], d = R * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.ceil(d / ds));
+        for (let t = 0; t < n; t++) { const x = a[0] + (b[0] - a[0]) * t / n, y = a[1] + (b[1] - a[1]) * t / n, z = a[2] + (b[2] - a[2]) * t / n, l = Math.hypot(x, y, z); lin.push([x / l, y / l, z / l]); } }
+      { const z = pts[pts.length - 1], l = Math.hypot(z[0], z[1], z[2]); lin.push([z[0] / l, z[1] / l, z[2] / l]); }
+      const n = lin.length, e0 = new Float64Array(n), lv = new Float64Array(n).fill(-Infinity), h = new Float64Array(n);
+      for (let q = 0; q < n; q++) { const [x, y, z] = lin[q], g = HQ.carve(x, y, z, ground(x, y, z, 4)); e0[q] = g; const a = HQ.ask(x, y, z);
+        if (a.d < a.w / 2 + 3) lv[q] = a.L; if (a.lake >= 0 && a.mask > 0 && g < HQ.lakeLevel(a.lake)) lv[q] = Math.max(lv[q], HQ.lakeLevel(a.lake)); if (g < 0.3) lv[q] = Math.max(lv[q], 0); h[q] = g; }
+      const clear = kind ? 2.2 : 3.2;
+      for (let it = 0; it < 6; it++) { for (let q = 1; q < n - 1; q++) h[q] = (h[q - 1] + 2 * h[q] + h[q + 1]) / 4; for (let q = 0; q < n; q++) if (lv[q] > -Infinity) h[q] = Math.max(h[q], lv[q] + clear); }
+      for (let q = 1; q < n; q++) h[q] = Math.max(h[q], h[q - 1] - 0.08 * ds); for (let q = n - 2; q >= 0; q--) h[q] = Math.max(h[q], h[q + 1] - 0.08 * ds);
+      for (let q = 0; q < n; q++) { OP.push(lin[q][0], lin[q][1], lin[q][2]); OH.push(h[q]); OB.push(lv[q] > -Infinity || h[q] - e0[q] > 6 ? 1 : 0); }
+      OL.push(OP.length / 3); OK.push(kind);
+    }
+    const T = []; for (const t of towns) T.push(P[t * 3], P[t * 3 + 1], P[t * 3 + 2]);
+    return { P: Float32Array.from(OP), H: Float32Array.from(OH), B: Uint8Array.from(OB), L: Int32Array.from(OL), K: Uint8Array.from(OK), T: Float32Array.from(T) };
+  }
+  /** The roads as answers: the nearest road to a point (its distance across, its height and width there, which way it runs,
+   *  whether it is a bridge there, and how far along it the point is), the ground graded to them, and the pieces of road
+   *  within a tile (for drawing). */
+  const ROAD_W = [7, 4.5], ROAD_REACH = 64;
+  function roadQuery(Rd, R) {
+    const { P, H, B, L, K } = Rd, ns = P.length / 3, SEGL = new Int32Array(ns), ALG = new Float32Array(ns), G = 48, grid = new Map();
+    const key = (i, j, k) => (i * 73856093) ^ (j * 19349663) ^ (k * 83492791);
+    for (let l = 0; l + 1 < L.length; l++) { let acc = 0; for (let i = L[l]; i < L[l + 1]; i++) { SEGL[i] = l; ALG[i] = acc; if (i + 1 < L[l + 1]) acc += R * Math.hypot(P[i * 3 + 3] - P[i * 3], P[i * 3 + 4] - P[i * 3 + 1], P[i * 3 + 5] - P[i * 3 + 2]); }
+      for (let i = L[l]; i + 1 < L[l + 1]; i++) { const lo = [0, 1, 2].map((c) => Math.floor((Math.min(P[i * 3 + c], P[i * 3 + 3 + c]) * R - ROAD_REACH) / G)), hi = [0, 1, 2].map((c) => Math.floor((Math.max(P[i * 3 + c], P[i * 3 + 3 + c]) * R + ROAD_REACH) / G));
+        for (let a = lo[0]; a <= hi[0]; a++) for (let b = lo[1]; b <= hi[1]; b++) for (let c = lo[2]; c <= hi[2]; c++) { const kk = key(a, b, c); let v = grid.get(kk); if (!v) grid.set(kk, v = []); v.push(i); } } }
+    const Q = { x: NaN, y: 0, z: 0, d: Infinity, h: 0, w: 0, kind: 0, bridge: 0, fx: 0, fy: 0, fz: 0, along: 0, line: -1 };
+    function ask(x, y, z) {
+      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.line = -1;
+      const px = x * R, py = y * R, pz = z * R, v = grid.get(key(Math.floor(px / G), Math.floor(py / G), Math.floor(pz / G))); if (!v) return Q;
+      for (const i of v) { const ax = P[i * 3] * R, ay = P[i * 3 + 1] * R, az = P[i * 3 + 2] * R, ex = P[i * 3 + 3] * R - ax, ey = P[i * 3 + 4] * R - ay, ez = P[i * 3 + 5] * R - az, l2 = ex * ex + ey * ey + ez * ez || 1e-9, t = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / l2, 0, 1);
+        const d = Math.hypot(px - ax - ex * t, py - ay - ey * t, pz - az - ez * t); if (d >= Q.d) continue; const l = SEGL[i], el = Math.sqrt(l2);
+        Q.d = d; Q.h = H[i] + (H[i + 1] - H[i]) * t; Q.kind = K[l]; Q.w = ROAD_W[K[l]]; Q.bridge = B[i] && B[i + 1] ? 1 : B[i] || B[i + 1] ? (t < 0.5 ? B[i] : B[i + 1]) : 0; Q.fx = ex / el; Q.fy = ey / el; Q.fz = ez / el; Q.along = ALG[i] + el * t; Q.line = l; }
+      return Q;
+    }
+    /** The ground graded to the road: level across it and its shoulders, cut or filled beside it no steeper than 0.75. */
+    function grade(x, y, z, e) { const q = ask(x, y, z); if (q.d === Infinity || q.bridge) return e; const s = q.d - (q.w / 2 + 1.2); if (s <= 0) return q.h; const k = s * 0.75, f = 1 - sstep(ROAD_REACH * 0.6, ROAD_REACH - 2, q.d); return e + (q.h + clamp(e - q.h, -k, k) - e) * f; }
+    /** The pieces of road over a tile (face f, level Lv, ix, iy): [ax, ay, az (relative to c), width, bx, by, bz, code] eight
+     *  numbers each, at most `max`, simplified (fewer, longer pieces) as far as the tile's own detail allows. code: the distance
+     *  along the road at a, mod 960 m, plus 1000 for a lane, plus 2000 where it is a bridge (drawn as one, not on the ground). */
+    function inTile(f, Lv, ix, iy, c, max) {
+      const size = 2 / (1 << Lv), u0 = -1 + ix * size, v0 = -1 + iy * size, pad = size * 0.05 + 12 / R * 4 / PI, runs = [];
+      for (let l = 0; l + 1 < L.length; l++) { let cur = null; for (let i = L[l]; i < L[l + 1]; i++) { const fc = dirFace(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), inside = fc[0] === f && fc[1] >= u0 - pad && fc[1] <= u0 + size + pad && fc[2] >= v0 - pad && fc[2] <= v0 + size + pad;
+          if (inside) { if (!cur) { cur = []; if (i > L[l]) cur.push(i - 1); runs.push(cur); } cur.push(i); } else if (cur) { cur.push(i); cur = null; } } }
+      if (!runs.length) return null;
+      const res = tileEdge(R, Lv) / 48, pt = (i) => [P[i * 3] * R, P[i * 3 + 1] * R, P[i * 3 + 2] * R];
+      const simp = (run, tol) => { const keep = new Uint8Array(run.length); keep[0] = keep[run.length - 1] = 1; const st = [[0, run.length - 1]];
+        while (st.length) { const [a, b] = st.pop(); if (b - a < 2) continue; const A = pt(run[a]), Bp = pt(run[b]), e = [Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]], l2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1e-9; let worst = -1, wd = 0;
+          for (let q = a + 1; q < b; q++) { const p = pt(run[q]), t = clamp(((p[0] - A[0]) * e[0] + (p[1] - A[1]) * e[1] + (p[2] - A[2]) * e[2]) / l2, 0, 1), d = Math.hypot(p[0] - A[0] - e[0] * t, p[1] - A[1] - e[1] * t, p[2] - A[2] - e[2] * t); if (d > wd || B[run[q]] !== B[run[a]]) { wd = B[run[q]] !== B[run[a]] ? Infinity : d; worst = q; } }
+          if (wd > tol) { keep[worst] = 1; st.push([a, worst], [worst, b]); } }
+        return run.filter((i, q) => keep[q]); };
+      let tol = Math.max(0.5, res * 0.5), segs = null;
+      for (let it = 0; it < 12; it++) { segs = []; for (const run of runs) { const r = simp(run, tol); for (let q = 0; q + 1 < r.length; q++) segs.push([r[q], r[q + 1]]); } if (segs.length <= max) break; tol *= 2; }
+      if (segs.length > max) { segs.sort((a, b) => K[SEGL[a[0]]] - K[SEGL[b[0]]]); segs.length = max; }
+      const out = new Float32Array(segs.length * 8);
+      segs.forEach(([a, b], q) => { const l = SEGL[a], A = pt(a), Bp = pt(b), lift = (i) => H[i];
+        out.set([A[0] / R * (R + lift(a)) - c[0], A[1] / R * (R + lift(a)) - c[1], A[2] / R * (R + lift(a)) - c[2], ROAD_W[K[l]], Bp[0] / R * (R + lift(b)) - c[0], Bp[1] / R * (R + lift(b)) - c[1], Bp[2] / R * (R + lift(b)) - c[2], ALG[a] % 960 + K[l] * 1000 + (B[a] && B[b] ? 2000 : 0)], q * 8); });
+      return out;
+    }
+    /** The bridges: each run of bridge points with the road's points either side of it, [[i0, …, i1], …]. */
+    function bridges() { const out = []; for (let l = 0; l + 1 < L.length; l++) { let cur = null; for (let i = L[l]; i < L[l + 1]; i++) { if (B[i]) { if (!cur) { cur = [Math.max(L[l], i - 1)]; out.push(cur); } cur.push(i); } else if (cur) { cur.push(i); cur = null; } } } return out; }
+    return { ask, grade, inTile, bridges, lineOf: (i) => SEGL[i], data: Rd, width: (k) => ROAD_W[k], towns: Rd.T.length / 3, lines: L.length - 1, points: ns };
   }
   /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
   function hydroQuery(D) {
@@ -225,7 +354,8 @@
       return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
     /* THE QUESTION. What water there is at a direction: the nearest river's piece within reach (its distance, width, depth
      * and level there), and the lake the place is in or beside. Into `Q` (kept: the same point asked twice is answered once). */
-    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, lake: -1, mask: 0, lakeNear: -1, dry: -1 }, near9 = new Int32Array(9);
+    // fx, fy, fz: which way the river flows there (a unit vector along the ground); v: how fast (m/s); fall: 1 at a waterfall.
+    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9);
     function ask(x, y, z) {
       if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
       const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
@@ -237,15 +367,20 @@
       for (let q = 0; q < 4; q++) { const c = (f * N + j0 + (q >> 1)) * N + i0 + (q & 1), wq = (q & 1 ? tx : 1 - tx) * (q >> 1 ? ty : 1 - ty), id = LK[c]; if (id < 0) continue; if (lakes[id].dry) { Q.dry = id; continue; } Q.mask += wq; Q.lake = id; }
       for (let q = 0; q < 9; q++) { const id = LK[near9[q]]; if (id >= 0 && !lakes[id].dry) { Q.lakeNear = id; break; } }
       // The river: the nearest piece among the nine cells', by distance less half its width.
-      const px = x * R, py = y * R, pz = z * R; let best = Infinity;
-      for (let q = 0; q < 9; q++) { const c = near9[q]; for (let s = first[c]; s < first[c + 1]; s++) { const o = s * 17, w = PCA[o + 11];
-        if (Math.hypot(px - PCA[o + 13], py - PCA[o + 14], pz - PCA[o + 15]) - PCA[o + 16] - w / 2 > Math.min(best, 3 * w + 30)) continue;
+      const px = x * R, py = y * R, pz = z * R; let best = Infinity, bo = -1, bbt = 0;
+      for (let q = 0; q < 9; q++) { const c = near9[q]; for (let s = first[c]; s < first[c + 1]; s++) { const o = s * HS, wm = Math.max(PCA[o + 11], PCA[o + 17]);
+        if (Math.hypot(px - PCA[o + 13], py - PCA[o + 14], pz - PCA[o + 15]) - PCA[o + 16] - wm / 2 > Math.min(best, 3 * wm + 30)) continue;
         // Distance to the curve: four straight steps along it.
         let qx = PCA[o], qy = PCA[o + 1], qz = PCA[o + 2], bd = Infinity, bt = 0;
         for (let st = 1; st <= 4; st++) { const t = st / 4, u = 1 - t, rx = u * u * PCA[o] + 2 * u * t * PCA[o + 3] + t * t * PCA[o + 6], ry = u * u * PCA[o + 1] + 2 * u * t * PCA[o + 4] + t * t * PCA[o + 7], rz = u * u * PCA[o + 2] + 2 * u * t * PCA[o + 5] + t * t * PCA[o + 8];
           const ex = rx - qx, ey = ry - qy, ez = rz - qz, l2 = ex * ex + ey * ey + ez * ez || 1e-9, h = clamp(((px - qx) * ex + (py - qy) * ey + (pz - qz) * ez) / l2, 0, 1), dd = Math.hypot(px - qx - ex * h, py - qy - ey * h, pz - qz - ez * h);
           if (dd < bd) { bd = dd; bt = (st - 1 + h) / 4; } qx = rx; qy = ry; qz = rz; }
-        if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12]; Q.L = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; } } }
+        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
+      if (bo >= 0) { // the way it flows (the curve's tangent there) and how fast (Manning: the fall of the water over the piece, and its depth)
+        const o = bo, t = bbt, u = 1 - t; let tx = 2 * u * (PCA[o + 3] - PCA[o]) + 2 * t * (PCA[o + 6] - PCA[o + 3]), ty = 2 * u * (PCA[o + 4] - PCA[o + 1]) + 2 * t * (PCA[o + 7] - PCA[o + 4]), tz = 2 * u * (PCA[o + 5] - PCA[o + 2]) + 2 * t * (PCA[o + 8] - PCA[o + 5]);
+        const up = tx * x + ty * y + tz * z; tx -= x * up; ty -= y * up; tz -= z * up; const tl = Math.hypot(tx, ty, tz) || 1; Q.fx = tx / tl; Q.fy = ty / tl; Q.fz = tz / tl;
+        const run = Math.hypot(PCA[o + 6] - PCA[o], PCA[o + 7] - PCA[o + 1], PCA[o + 8] - PCA[o + 2]) * 1.08 + 1, S = Math.max(0, PCA[o + 9] - PCA[o + 10]) / run;
+        Q.v = clamp(22 * Math.pow(Q.D * 0.8, 0.667) * Math.sqrt(S + 2e-5), 0.15, 9); Q.fall = S > 0.33 ? 1 : 0; } else { Q.v = 0; Q.fall = 0; }
       return Q;
     }
     /** The ground with the rivers cut into it and the lakes' rims kept above their water. */
@@ -255,7 +390,7 @@
       if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level; if (e < lv + 0.1) e = lv + 0.1; }
       return e;
     }
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / 17 }) };
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS }) };
   }
 
   function make(params, edits) {
@@ -264,14 +399,15 @@
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
     const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
-    const seaBias = 0.09 + 0.23 * p.sea, RG = p.ridge, SH = p.sharp, nBelt = RG > 0 ? N(16) : null, HK = SH === 1 ? 1 : Math.pow(1 / SH, 0.8);
+    const seaBias = 0.09 + 0.23 * p.sea, RG = p.ridge, SH = p.sharp, nBelt = RG > 0 ? N(16) : null, nS = N(17), fS = R / 900, SSTEP = clamp(peak * 0.07, 6, 60), HK = SH === 1 ? 1 : Math.pow(1 / SH, 0.8);
     let index = null, strokes = [];
     function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
     /** One more stroke, over those already made. */
     function addEdit(st) { if (!index) index = new Map(); if (editFile(index, R, st)) strokes.push(st); if (!strokes.length) index = null; }
     let H = null; // the rivers and lakes (hydrology), once asked for
     /** The ground at a direction (m above the sea), sampled at about `res` metres: as generated, as edited, with the rivers cut in. */
-    function elev(x, y, z, res) { const e = ground(x, y, z, res); return H && (res || 0.5) < H.cell * 3 ? H.carve(x, y, z, e) : e; }
+    let RD = null; // the roads, once made (with the rivers)
+    function elev(x, y, z, res) { let e = ground(x, y, z, res); if (H && (res || 0.5) < H.cell * 3) e = H.carve(x, y, z, e); if (RD && (res || 0.5) < 60) e = RD.grade(x, y, z, e); return e; }
     /** What water there is at a direction, into out: [its surface (m; the ground's own height where there is none), the ground
      *  under it, its kind (0 none, 1 sea, 2 lake, 3 river), the level of the water beside it if it is within a few metres
      *  (NaN otherwise: a shore's height is measured from it)]. Returns the kind. */
@@ -309,7 +445,12 @@
           let m = RG < 0 ? 1.3 * Math.max(0, 0.5 + 0.55 * fbm3(nR, wx * fM, wy * fM + 2.6, wz * fM, octs(lamM, res, 5)) - 0.22)
             : Math.max(0, ridged3(nR, wx * fM, wy * fM + 2.6, wz * fM, octs(lamM, res, 7)) - 0.22) * (RG > 0 ? 1.35 : 1);
           if (SH !== 1) m = 0.78 * Math.pow(m / 0.78, SH);
-          e += peak * 1.05 * mk * m;
+          const hm = peak * 1.05 * mk * m; e += hm;
+          // Strata: in patches of the mountains the rock is bedded, and weathers into shelves and the cliffs between them.
+          // The shelves follow the mountain's broad form (three octaves, the same at every level of detail), not its finest relief.
+          if (hm > SSTEP * 0.5 && RG >= 0) { const tw = sstep(0.05, 0.4, 0.5 + 0.5 * nS(x * fS, y * fS + 1.3, z * fS)) * sstep(SSTEP * 0.5, SSTEP * 2.5, hm);
+            if (tw > 0) { let m3 = Math.max(0, ridged3(nR, wx * fM, wy * fM + 2.6, wz * fM, 3) - 0.22) * (RG > 0 ? 1.35 : 1); if (SH !== 1) m3 = 0.78 * Math.pow(m3 / 0.78, SH);
+              const q = peak * 1.05 * mk * m3 / SSTEP + 0.15 * nS(x * fS * 7, y * fS * 7, z * fS * 7 - 2), fl = Math.floor(q); e += (fl + sstep(0.58, 0.96, q - fl) - q) * SSTEP * tw * 0.9; } }
         }
         e += hillA * HK * L * fbm3(nH, x * fH, y * fH, z * fH + 4.1, octs(650, res, 5)); wet = 1;
       } else { e = -peak * 0.42 * (1 - Math.exp(c * 3.5)); wet = 0.3; }
@@ -352,10 +493,11 @@
     }
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
-    const hydroData = () => hydrology(R, p.seed, ground, climate), enableWater = () => { if (!H) H = hydroQuery(hydroData()); return H; }, refreshWater = () => { if (H) H = hydroQuery(hydroData()); return H; };
-    /** Rivers and lakes made elsewhere (a worker: hydroData there, posted here), or none (null). */
-    const setWater = (D) => { H = D ? hydroQuery(D) : null; return H; };
-    return { p, R, peak, elev, natural, ground, climate, biome, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, setEdits, addEdit, get edits() { return strokes; } };
+    const hydroData = () => hydrology(R, p.seed, ground, climate, { roads: p.roads }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
+    const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
+    /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
+    const setWater = (D) => set(D);
+    return { p, R, peak, elev, natural, ground, climate, biome, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -413,11 +555,17 @@
     for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i, b = a + 1, c = a + g, d = c + 1; ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; }
     return ix;
   }
-  const VERT_BYTES = 32;
+  const VERT_BYTES = 40;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
    *  data (ArrayBuffer of (n + 3)² vertices of 32 bytes: position relative to the centre and −height as 4 floats, the
    *  normal and the water's kind (0 none, 1 sea, 2 lake, 3 river; + 8 on the skirt) as 4 signed bytes, colour and tree cover as 4 unsigned bytes,
-   *  the shares of the eight GROUNDS as 8 unsigned bytes), min, max (heights of the ground), water (a bit for each kind in it) }.
+   *  the shares of the eight GROUNDS as 8 unsigned bytes, the water's flow as 4 signed bytes (a river: which way it runs, along
+   *  the ground; the sea: which way the shore lies; and in the fourth, a river's speed, 28 to 1 m/s), and the ground's make
+   *  as 4 unsigned bytes (cliff, scree, boulders, and white water on a river)), min, max (heights of the ground), water (a bit
+   *  for each kind in it) }.
+   *  The ground's make: CLIFF where it is steeper than about 33 degrees, wholly past 47; SCREE on the slopes under that, high
+   *  up or where the country is bare (rock, alpine, tundra, lava, badlands); BOULDERS in patches tens of metres across on
+   *  scree and in bare and high country, not on cliffs.
    *  The outer ring of the lattice is the skirt: the edge's own vertices, sunk. A vertex lies on the water where there is
    *  water (the sea at 0, a lake or a river at its level) and its fourth number is the depth under it; on land, it is minus
    *  the height above the water nearest (the sea, or a lake or river within a few metres), so the shader finds the shore
@@ -430,7 +578,8 @@
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
       Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
-    const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1;
+    const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1, FW = VERT_BYTES / 4;
+    const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak;
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       const si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si, o = j * g + i, edge = si !== i || sj !== j;
       // The normal: of the ground (under any water), across the neighbours on either side (the lattice reaches one cell past the tile for this).
@@ -438,14 +587,21 @@
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       let up = nx * dx + ny * dy + nz * dz; if (up < 0) { nx = -nx; ny = -ny; nz = -nz; up = -up; }
       const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], wet = W[k] > 0 && id !== 'seaice', col = wet ? B.bed || BED : B.rgb, sink = edge ? skirt : 0;
-      F[o * 8] = P[k * 3] - dx * sink; F[o * 8 + 1] = P[k * 3 + 1] - dy * sink; F[o * 8 + 2] = P[k * 3 + 2] - dz * sink; F[o * 8 + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
+      F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
       const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0);
       if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
         let r0 = col[0], g0 = col[1], b0 = col[2], tr = B.trees, nn = 1;
         for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const B2 = BIOMES[world.biome(d[0], d[1], d[2], wo[1], slope, res)]; r0 += B2.rgb[0]; g0 += B2.rgb[1]; b0 += B2.rgb[2]; tr += B2.trees; nn++; }
         U8[q + 20] = Math.round(r0 / nn); U8[q + 21] = Math.round(g0 / nn); U8[q + 22] = Math.round(b0 / nn); U8[q + 23] = Math.round(tr / nn * 255);
       } else { U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255); } for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(B.ground[w] * 255);
-      if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * 8] * F[o * 8] + F[o * 8 + 1] * F[o * 8 + 1] + F[o * 8 + 2] * F[o * 8 + 2]; if (r2 > rad) rad = r2; }
+      // The water's flow: a river's way and speed; at sea, the way to the shore (up the slope of the depth) for the surf.
+      if (wet && W[k] === 3 && H) { const qa = H.ask(dx, dy, dz); I8[q + 32] = Math.round(qa.fx * 127); I8[q + 33] = Math.round(qa.fy * 127); I8[q + 34] = Math.round(qa.fz * 127); I8[q + 35] = Math.min(127, Math.round(qa.v * 28)); U8[q + 39] = qa.fall ? 255 : Math.round(clamp((qa.v - 2) / 4, 0, 1) * 255); }
+      else if (wet && W[k] === 1) { const ga = S[b] - S[a], gb = S[e2] - S[c]; let sx = -(ga * ax + gb * bx), sy = -(ga * ay + gb * by), sz = -(ga * az + gb * bz); const su = sx * dx + sy * dy + sz * dz; sx -= dx * su; sy -= dy * su; sz -= dz * su; const sl = Math.hypot(sx, sy, sz); if (sl > 1e-9) { I8[q + 32] = Math.round(sx / sl * 127); I8[q + 33] = Math.round(sy / sl * 127); I8[q + 34] = Math.round(sz / sl * 127); } }
+      // The ground's make: cliff, scree, boulders.
+      if (!wet) { const hi = e / peak, bare = id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, cliff = sstep(33, 47, slope), scree = (1 - cliff) * sstep(21, 31, slope) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
+        const bp = sstep(0.52, 0.74, 0.5 + 0.5 * bn(dx * R / 38, dy * R / 38, dz * R / 38)), boulder = bp * clamp(scree * 0.9 + bare * 0.6 + sstep(0.25, 0.5, hi) * 0.4, 0, 1) * (1 - sstep(38, 44, slope));
+        U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); }
+      if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * FW] * F[o * FW] + F[o * FW + 1] * F[o * FW + 1] + F[o * FW + 2] * F[o * FW + 2]; if (r2 > rad) rad = r2; }
     }
     return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, skirt, data, min, max, water };
   }

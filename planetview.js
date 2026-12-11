@@ -39,7 +39,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
     for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×']]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
-    $p('plRidge').value = String(pick.ridge);
+    $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads;
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
     lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
@@ -59,6 +59,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
   for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
   $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
+  $p('plRoads').addEventListener('change', (e) => set({ roads: e.target.checked ? 1 : 0 }));
   $p('plName').addEventListener('input', (e) => { name = e.target.value; });
   $p('plCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
   $p('plGo').addEventListener('click', () => explore());
@@ -80,7 +81,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   const HTML = `<canvas id="planetCanvas" tabindex="0" aria-label="The planet"></canvas>
 <div class="gv-top"><div class="gv-title"><b id="gvName"></b><small id="gvSub"></small></div>
-<div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button></div>
+<div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button><button type="button" data-gvmode="drive" title="Drive a vehicle (4): W or ↑ for the throttle, S or ↓ to brake and reverse, A D or ← → to steer, Space for the handbrake, V for the view from the cab, R to put it back on a road. It starts on the nearest road, if the planet has roads">DRIVE</button></div>
 <button id="gvStart" class="quiet-button" type="button" title="Back to the start screen">START SCREEN</button></div>
 <div id="gvRead" class="gv-read" aria-live="off"></div>
 <div class="gv-panel">
@@ -98,13 +99,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
 <label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label>
-<label class="gv-row" title="How far behind the figure the view stands: far shows it whole with the ground round it; near brings it into the foreground">Figure view <select id="gvFigView"><option value="far">Far</option><option value="near">Near</option></select></label></div>
+<label class="gv-row" title="How far behind the figure the view stands: far shows it whole with the ground round it; near brings it into the foreground">Figure view <select id="gvFigView"><option value="far">Far</option><option value="near">Near</option></select></label>
+<label class="gv-row" title="What you drive in DRIVE mode">Vehicle <select id="gvVehicle"></select></label>
+<label class="gv-row" title="Driving: from behind the vehicle, or from the driver's seat (V)">Drive view <select id="gvDriveView"><option value="chase">Behind</option><option value="cab">Cab</option></select></label></div>
 <div class="gv-land"><b>Working square</b><small id="gvSpot">—</small>
 <label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
 <button id="gvLand" class="primary-button" type="button" title="Cut this square out of the planet, flat, and open it as a project: hydrology, biomes, earthworks and the studios">LAND HERE <span class="button-arrow">→</span></button>
 <small class="gv-hint" id="gvHint"></small></div>
 </div>
 <button id="gvFwd" class="gv-fwd" type="button" aria-label="Move forward">▲</button>
+<div class="gv-pedals"><button id="gvLeft" type="button" aria-label="Steer left">◀</button><button id="gvRight" type="button" aria-label="Steer right">▶</button><span></span><button id="gvBrake" type="button" aria-label="Brake and reverse">▼</button><button id="gvGas" type="button" aria-label="Throttle">▲</button></div>
+<div id="gvSpeed" class="gv-speed" hidden></div>
 <button id="gvRise" class="gv-dive" type="button" aria-label="Swim up" title="Swim up (E or Space)">⤒</button><button id="gvDive" class="gv-dive" type="button" aria-label="Dive" title="Dive (Q or C)">⤓</button>
 <pre id="gvForestDbg" class="gv-dbg" hidden></pre>
 <div id="gvStatus" class="gv-status" role="status" aria-live="polite"></div>`;
@@ -168,12 +173,14 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform float uPass,uSink;out vec3 vRel,vN,vIn,vTr,vSun,vTex;out vec4 vCol,vGa,vGb;out float vDep,vKind;
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk;out float vDep,vKind;
 void main(){vec3 rel=aPos.xyz+uOff;vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
-  // The ground pass (1) lays the ground under the water at its own depth; the water's pass (2) and the one-pass drawing (0) keep the water's surface.
-  if(uPass>.5&&uPass<1.5&&vDep>0.)rel-=normalize(uCam+rel)*vDep;
-  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
+  // The ground pass (1) lays the ground under the water where it is seen to be: raised by the water's bending of the light
+  // (straight down, it looks three quarters as deep; at a slant, shallower still), as it truly lies only from under the water.
+  // The water's pass (2) and the one-pass drawing (0) keep the water's surface.
+  if(uPass>.5&&uPass<1.5&&vDep>0.){vec3 u0=normalize(uCam+rel);float ci=clamp(dot(-rel,u0)/max(length(rel),1e-3),0.,1.);rel-=u0*(uUnder>.5?vDep:vDep*ci/sqrt(1.7769-(1.-ci*ci)));}
+  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
    * a river, the most turbid, with quick small ripples. Its colour is what the water scatters back and what comes up from
    * the bed through it (by how far the light goes in the water, down and back up), with the sky reflected on top (Fresnel)
@@ -198,11 +205,26 @@ vec3 wScat(float kind){return kind<1.5?vec3(.006,.034,.07):kind<2.5?vec3(.012,.0
   const TER_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
 uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder;uniform vec2 uWx;uniform sampler2DArray uGT;uniform vec3 uGAvg[7],uWExt,uWCol;
-in vec3 vRel,vN,vIn,vTr,vSun,vTex;in vec4 vCol,vGa,vGb;in float vDep,vKind;out vec4 o;
+uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk;in float vDep,vKind;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${HALO}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 float oct(vec3 p,float f,float pix){return mix(.5,vnoise(p*f),clamp(1./(f*pix)-.5,0.,1.));}
 float reliefH(vec3 p,float pix){return oct(p+5.,.00031,pix)*170.+oct(p,.0011,pix)*55.+oct(p+9.,.0045,pix)*16.+oct(p+3.,.017,pix)*4.;}
+// Rock, as it shows on a cliff: beds of lighter and darker stone (the planet's strata, level, a little wavy), joints that
+// cut down through them, and the face broken into blocks; lit by its own bumps.
+vec3 rockFace(vec3 wp,vec3 up,float pix,inout vec3 n,float k){float ht=length(wp),w=oct(wp,.008,pix)*5.+oct(wp,.03,pix)*2.2+oct(wp,.11,pix)*.6,x1=ht/3.1+w,x2=ht/.8+w*3.,
+    k1=clamp(3.1/(pix*4.)-.5,0.,1.),k2=clamp(.8/(pix*4.)-.5,0.,1.),b1=hash(vec3(floor(x1),3.,7.)),b2=hash(vec3(floor(x2),5.,1.)),e1b=fract(x1);
+  vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);float j=oct(vec3(dot(wp,e1),dot(wp,e2),0.),.35,pix),jt=(1.-smoothstep(.0,.06,abs(j-.5)))*clamp(.35/(pix*4.)-.5,0.,1.);
+  vec3 c=vec3(.34,.31,.28)*mix(1.,mix(.72,1.22,b1),k1*.85)*mix(1.,mix(.88,1.1,b2),k2)*(.8+.4*oct(wp,1.9,pix))*mix(1.,.45,jt*.8);
+  c*=mix(vec3(1.),vec3(1.1,.97,.84),oct(wp+11.,.02,pix)); // some beds warmer
+  n=normalize(n+up*(smoothstep(.0,.1,e1b)-smoothstep(.85,1.,e1b))*.45*k*k1*step(.45,b1)+(vec3(oct(wp,.8,pix),oct(wp+3.,.8,pix),oct(wp+7.,.8,pix))-.5)*.7*k);return c;}
+// The nearest piece of road (across the ground, not up), and where along it: x the distance across, y the distance along
+// it (for its markings), z its half-width, w its kind (0 paved, 1 gravel). x is huge if there is none.
+vec4 road(vec3 lp,vec3 up){vec4 r=vec4(1e9,0.,0.,0.);for(int i=0;i<32;i++){if(i>=uRdN)break;vec4 A=uRd[2*i],B=uRd[2*i+1];if(B.w>=2000.)continue;
+    vec3 ab=B.xyz-A.xyz,ap=lp-A.xyz;ab-=up*dot(ab,up);ap-=up*dot(ap,up);float l2=max(dot(ab,ab),1e-6),t=clamp(dot(ap,ab)/l2,0.,1.),d=length(ap-ab*t);
+    if(d<r.x)r=vec4(d,mod(B.w,1000.)+t*sqrt(l2),A.w*.5,floor(B.w/1000.));}
+  return r;}
 void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
   float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.),cs=cloudShade(wp,uSunDir);vec3 sun=vSun*cs*uSunT;
@@ -220,7 +242,27 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   if(!wet){
     alb*=mix(1.,(.8+.4*m1)*(.88+.24*m2),.7*far);alb=mix(alb,alb*vec3(1.1,1.,.82),smoothstep(.55,.8,m3)*.45*far);alb=mix(alb,alb*vec3(.86,1.06,.9),smoothstep(.6,.85,1.-m2)*.35*far);
     alb=mix(alb,vec3(.17,.16,.14)*(.75+.5*m1),smoothstep(.3,.55,slp)*.55*(1.-vCol.a*.5));
-    float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(vec3(lu),alb,1.+.35*far),0.);} // from afar, the biomes' colours a little stronger
+    float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(vec3(lu),alb,1.+.35*far),0.); // from afar, the biomes' colours a little stronger
+    // The mountains' own surfaces (planet.js marks them at each vertex): cliffs of bedded rock, scree slopes of grey stones
+    // lying at their angle, and boulder fields, each stone lit by its own rounded top.
+    float cl=vRk.x,sr=vRk.y,bo=vRk.z;
+    if(sr>.02){float g1=oct(wp,7.,pix),g2=oct(wp,1.6,pix),g3=oct(wp,.25,pix);vec3 sc=vec3(.4,.38,.35)*(.55+.9*g1)*(.8+.4*g2)*mix(vec3(1.),vec3(1.06,.98,.9),g3);alb=mix(alb,sc,sr*.9);n=normalize(n+(vec3(g1,g2,oct(wp+4.,7.,pix))-.5)*.35*sr*fine);}
+    if(bo>.04&&dist<900.){float bs=.55,b0=oct(wp,bs,pix),k=smoothstep(.6-.12*bo,.72-.12*bo,b0)*clamp(bo*1.6,0.,1.);
+      if(k>.01){float dl=.35,bx=oct(wp+vec3(dl,0,0),bs,pix)-b0,by=oct(wp+vec3(0,dl,0),bs,pix)-b0,bz=oct(wp+vec3(0,0,dl),bs,pix)-b0;vec3 gb=vec3(bx,by,bz)/dl;gb-=up*dot(gb,up);
+        n=normalize(mix(n,normalize(up-gb*2.2),k*fine));alb=mix(alb,vec3(.36,.35,.33)*(.7+.6*oct(wp,3.,pix))*mix(vec3(1.),vec3(.86,.96,.7),smoothstep(.62,.8,oct(wp+2.,1.2,pix))*.6),k);}}
+    if(cl>.02){vec3 rc=rockFace(wp,up,pix,n,cl*(.3+.7*fine));if(uTexOn>0.&&dist<300.){vec3 bw=pow(abs(n),vec3(4.));bw/=bw.x+bw.y+bw.z;vec3 t=textureGrad(uGT,vec3(vTex.yz,4.),dFdx(vTex.yz),dFdy(vTex.yz)).rgb*bw.x+textureGrad(uGT,vec3(vTex.xz,4.),dFdx(vTex.xz),dFdy(vTex.xz)).rgb*bw.y+textureGrad(uGT,vec3(vTex.xy,4.),dFdx(vTex.xy),dFdy(vTex.xy)).rgb*bw.z;
+        rc*=mix(vec3(1.),pow(t,vec3(2.2))/max(uGAvg[4],vec3(.02)),exp(-dist/120.));}
+      alb=mix(alb,rc,smoothstep(0.,.5,cl));}
+  }
+  // The roads: paved ones dark, with a dashed line down the middle and a solid one at each edge; gravel ones pale, with
+  // two ruts worn into them; both with a verge of bare ground. Far off, a road keeps at least a pixel's width, fainter.
+  float onRoad=0.;
+  if(!wet&&uRdN>0){vec4 rd=road(vLoc,up);float hw=rd.z,wv=max(hw,pix*.7),m=1.-smoothstep(wv-pix*.5,wv+pix*.5,rd.x),vg=1.-smoothstep(hw+.6,hw+2.2+pix,rd.x),fade=min(1.,hw/wv);
+    if(vg>0.){alb=mix(alb,alb*vec3(.8,.74,.62)+vec3(.04,.035,.025),vg*.6*fine);n=normalize(mix(n,up,vg*.5));}
+    if(m>0.){vec3 rc;float lw=smoothstep(.02,.15,pix);
+      if(rd.w<.5){rc=vec3(.075,.075,.08)*(.8+.4*oct(wp,1.7,pix))*(.9+.2*oct(wp,9.,pix));float cm=(1.-smoothstep(.07,.07+pix,rd.x))*step(fract(rd.y/9.),.45),em=1.-smoothstep(.07,.07+pix,abs(rd.x-(hw-.3)));rc=mix(rc,vec3(.62,.58,.42),cm*(1.-lw));rc=mix(rc,vec3(.62),em*(1.-lw));}
+      else{rc=vec3(.4,.36,.3)*(.75+.5*oct(wp,6.,pix))*(.9+.2*oct(wp,.9,pix));float rt=1.-smoothstep(.25,.45+pix,abs(rd.x-hw*.42));rc*=mix(1.,.72,rt*(1.-lw));}
+      alb=mix(alb,rc,m*fade);n=normalize(mix(n,up,m*.85));onRoad=m*fade;}}
   vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,cs)*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
   vec3 c=vec3(0.);float alpha=1.;
   if(uPass<1.5){ // the ground (and in one pass, the water over it)
@@ -231,11 +273,13 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
       for(int i=0;i<7;i++){float wi=i<4?vGa[i]:vGb[i-4];if(wi<.03)continue;float l=float(i);vec3 t=vec3(0.);
         if(bw.x>.02)t+=textureGrad(uGT,vec3(vTex.yz,l),gx.yz,gy.yz).rgb*bw.x;if(bw.y>.02)t+=textureGrad(uGT,vec3(vTex.xz,l),gx.xz,gy.xz).rgb*bw.y;if(bw.z>.02)t+=textureGrad(uGT,vec3(vTex.xy,l),gx.xy,gy.xy).rgb*bw.z;
         t=pow(t,vec3(2.2));ratio+=wi*t/uGAvg[i];photo+=wi*t;ws+=wi;}
-      if(ws>.05){ratio/=ws;photo/=ws;float nk=exp(-dist/240.)*min(ws*1.5,1.);alb=mix(alb,mix(alb*ratio,photo,.45)*mix(1.,.42,vCol.a),nk);} // near: the forest floor, in its trees' shade; far: the canopy's colour
+      if(ws>.05){ratio/=ws;photo/=ws;float nk=exp(-dist/240.)*min(ws*1.5,1.)*(1.-onRoad)*(1.-smoothstep(0.,.5,vRk.x)*.85)*(1.-vRk.y*.6);alb=mix(alb,mix(alb*ratio,photo,.45)*mix(1.,.42,vCol.a),nk);} // near: the forest floor, in its trees' shade; far: the canopy's colour
     }else alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);
-    n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf);
-    if(wet){ // the bed: wet, and the light on it rippled by the waves over it
-      alb*=.78;float ndl=max(dot(n,uSunDir),0.),cau=uPass>.5?caustic(vTex*3.2,uTime)*exp(-vDep*.12)*(1.-smoothstep(300.,900.,dist)):0.;
+    n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf*(1.-onRoad*.8));
+    if(wet){ // the bed: wet, and the light on it rippled by the waves over it, wavering as the surface over it moves (refraction); in a river the ripples run downstream
+      vec3 fl=vFl.xyz*vFl.w*4.54*(vKind>2.5?1.:0.),tq=vTex*3.2-fl*uTime*.6;vec2 wv=vec2(vnoise(tq*.9+vec3(uTime*.35,0.,0.)),vnoise(tq*.9+vec3(0.,uTime*.3,5.)))-.5;
+      vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);tq+=(e1*wv.x+e2*wv.y)*min(vDep,4.)*.35*(uPass>.5?1.:0.);
+      alb*=.78*(.92+.16*vnoise(tq*2.));float ndl=max(dot(n,uSunDir),0.),cau=uPass>.5?caustic(tq,uTime)*exp(-vDep*.12)*(1.-smoothstep(300.,900.,dist)):0.;
       c=alb*(sun*ndl*2.6*(.75+1.6*cau)+amb);
     }else{
       float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
@@ -245,7 +289,14 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
     }
   }
   if(wet&&(uPass<.5||uPass>1.5)){ // the water's surface: over the bed drawn in this pass (0), or over the one drawn before it (2)
-    float pix=length(fwidth(vTex))*3.2;vec3 nw=waves(vTex*3.2,up,kind,uTime,pix);
+    float pix=length(fwidth(vTex))*3.2;vec3 p3=vTex*3.2,nw;float spd=vFl.w*4.54,wh=vRk.w;vec3 fd=vFl.xyz-up*dot(vFl.xyz,up);
+    if(kind>2.5&&spd>.05){ // a river: its ripples carried downstream at the water's speed (two phases, each faded in and out, so none stretches for long); a fast river rougher, a slow one glassy
+      float T=3.,ph=fract(uTime/T),ph2=fract(ph+.5),wa=1.-abs(2.*ph-1.);vec3 n1=waves(p3-fd*spd*ph*T,up,kind,uTime,pix),n2=waves(p3-fd*spd*ph2*T+7.3,up,kind,uTime,pix);
+      nw=normalize(mix(n2,n1,wa));nw=normalize(mix(up,nw,clamp(.7+spd*.25+wh,.7,2.2)));
+    }else nw=waves(p3,up,kind,uTime,pix);
+    // The sea at the shore: lines of surf running in (shoreward is told by each vertex), steepening and breaking as the water shoals.
+    float surf=0.;if(kind<1.5&&vDep<4.&&length(fd)>.2){vec3 sd2=normalize(fd);float ph=dot(wp,sd2)*(TAU/14.)-uTime*1.3+vnoise(wp*.04)*7.,sh=(1.-smoothstep(.4,3.5,vDep))*smoothstep(0.,.15,vDep),cr=pow(.5+.5*sin(ph),6.);
+      nw=normalize(nw-sd2*cos(ph)*.3*sh*fine);surf=cr*sh*fine*(.55+.45*vnoise(wp*.3+vec3(0.,uTime*.2,0.)));}
     if(uWx.x>0.)nw=normalize(nw+(vec3(vnoise(wp*3.+uTime*7.),vnoise(wp*3.1-uTime*6.),0.)-.5)*.12*uWx.x); // rain on it
     vec3 L=sun*max(dot(up,uSunDir),0.)*2.6+amb,ext=wExt(kind)*(19./max(uDeep,6.))*mix(1.,1.6,uWx.x),sc=wScat(kind);
     if(uUnder>.5&&dot(v,up)<0.){ // seen from under the water: the sky through a window over the eye, the water's light round it
@@ -260,6 +311,7 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
       float rough=smoothstep(.5,15.,pix)*(kind<1.5?1.:.6),ex=mix(kind<1.5?900.:1600.,kind<1.5?55.:220.,rough);vec3 ng=normalize(mix(nw,up,rough));
       vec3 glint=sun*pow(max(dot(ng,normalize(uSunDir+v)),0.),ex)*(kind<1.5?2.2:1.6)*(ex+8.)/(kind<1.5?908.:1608.)*(1.+rough)*(1.-uCloud.x*.6);
       float foam=kind<1.5?(1.-smoothstep(0.,.35,vDep))*fine*(.55+.45*vnoise(vTex*3.2*.6+vec3(uTime*.3,0.,0.))):(1.-smoothstep(0.,.1,vDep))*exp(-dist/120.)*.3;
+      foam=max(foam,surf);if(wh>.02){float fq=vnoise((p3-fd*spd*uTime)*.7)*.6+vnoise((p3-fd*spd*uTime*1.3)*2.3)*.4;foam=max(foam,wh*smoothstep(.45-.3*wh,.75-.2*wh,fq)*(.5+.5*fine));} // white water: rapids and falls, streaks of foam carried down
       vec3 under=(1.-fr)*body+fr*sky+glint+foam*.6*(sun*.8+amb);
       if(uPass<.5)c=c*T*(1.-fr)+under;else{alpha=clamp(1.-(1.-fr)*dot(T,vec3(.2,.5,.3))*(1.-foam*.6),0.,1.);c=under/max(alpha,.05);}
     }
@@ -601,13 +653,13 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function upload(t) {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 409.6) + 409.6) % 409.6), water: t.water || 0, skirt: t.skirt || 0 };
   }
   function makeTile(f, L, ix, iy) {
     const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (t && !t.stale) return t;
-    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } const b = PL.buildTile(world, f, L, ix, iy, TILE_N); if (FL.on) standTint(b, L); t = upload(b); tiles.set(key, t); return t;
+    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } const b = PL.buildTile(world, f, L, ix, iy, TILE_N); if (FL.on) standTint(b, L); t = upload(b); t.road = world.roads ? world.roads.inTile(f, L, ix, iy, b.center, 32) : null; tiles.set(key, t); return t;
   }
   /** With the streamed forest on, the ground's canopy colour follows the forest's own stands (forestlayer.js): where the
    *  trees are too far to draw, the ground shows the same dark conifer stands and light hardwood stands they would. Not
@@ -616,7 +668,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const res = PL.tileEdge(world.R, L) / TILE_N, kf = clamp(1.6 - res / 200, 0, 1); if (kf <= 0) return; if (!FL.src || FL.srcWorld !== world) { FL.src = FO.planetSource(PL, world); FL.srcWorld = world; FL.ids = new Map(); for (const id in PL.BIOMES) if (FO.BIOME_MIX[id]) { const c = PL.BIOMES[id].rgb; FL.ids.set(c[0] << 16 | c[1] << 8 | c[2], id); } }
     const F = new Float32Array(b.data), U8 = new Uint8Array(b.data), S = PL.VERT_BYTES, n = b.data.byteLength / S, u = [0, 0, 0], m = [0, 0, 0];
     for (let o = 0; o < n; o++) { const q = o * S; if (!U8[q + 23]) continue; const id = FL.ids.get(U8[q + 20] << 16 | U8[q + 21] << 8 | U8[q + 22]); if (!id) continue;
-      u[0] = F[o * 8] + b.center[0]; u[1] = F[o * 8 + 1] + b.center[1]; u[2] = F[o * 8 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
+      u[0] = F[o * S / 4] + b.center[0]; u[1] = F[o * S / 4 + 1] + b.center[1]; u[2] = F[o * S / 4 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
       for (let c = 0; c < 3; c++) U8[q + 20 + c] = clamp(Math.round(U8[q + 20 + c] * (1 + (m[c] - 1) * kf)), 0, 255); }
   }
   function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; grassDrop(); }
@@ -706,7 +758,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     for (let j = 0; j < cN; j++) for (let i = 0; i < cN; i++) {
       const a = rnd(), b = rnd(), pr = rnd(), ty = rnd(), sz = rnd(), ro = rnd(), tint = rnd();
       PL.faceDir(f, u0 + (i + a) / cN * size, v0 + (j + b) / cN * size, d); const wk = world.water(d[0], d[1], d[2], 1, cwq), e = cwq[1]; if (e < -1.4) continue;
-      const id = world.biome(d[0], d[1], d[2], e, 0); if ((e < 0.5 || wk > 0) && id !== 'mangrove') continue; const B = PL.BIOMES[id], list = bare ? understory(id) : FLORA[id]; if (!list || pr > (bare ? list.den : B.trees * 0.92)) continue;
+      const id = world.biome(d[0], d[1], d[2], e, 0); if ((e < 0.5 || wk > 0) && id !== 'mangrove') continue; if (world.onRoad(d[0], d[1], d[2], far ? 3 : 1.5)) continue; const B = PL.BIOMES[id], list = bare ? understory(id) : FLORA[id]; if (!list || pr > (bare ? list.den : B.trees * 0.92)) continue;
       PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
       let tw = 0; for (const q of list) tw += q[0]; let pickW = ty * tw, en = list[0]; for (const q of list) { pickW -= q[0]; if (pickW <= 0) { en = q; break; } }
       const P = plantOf(en), k = P.kind; if (far && k === 2) continue; const hue = PL.BIOMES[id].hue || 0, c = alienRGB(P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], hue), h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
@@ -729,7 +781,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const area = c.edge * c.edge / (G4 * G4);
     for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
       for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; /* grass is blades now (below), where they can be drawn */ let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
-        for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq)) continue; const e = cvq[1]; if (e < 0.4) continue;
+        for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
           arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : 0); } } }
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
@@ -769,7 +821,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const gw = [0, 0, 0, 0], subN = GT.KEYS.length >= 5 ? 5 : GT.KEYS.length;
     for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { PL.faceDir(f, u0 + i / m * size, v0 + j / m * size, d); const wk = world.water(d[0], d[1], d[2], 0.5, gw), e = gw[1], k = j * M1 + i, r = R + (wk === 1 ? e : Math.max(e, 0)); NP[k * 3] = d[0] * r - center[0]; NP[k * 3 + 1] = d[1] * r - center[1]; NP[k * 3 + 2] = d[2] * r - center[2]; tile.radius = Math.max(tile.radius, Math.hypot(NP[k * 3], NP[k * 3 + 1], NP[k * 3 + 2]) + 1.5);
       if (wk === 1 && e < -0.3) { const sb = world.biome(d[0], d[1], d[2], e, 0); if (sb === 'kelp' || sb === 'eelgrass') { const q1 = R * 0.045, kelp = sb === 'kelp'; NT[k] = subN + (kelp ? 1 : 0); NY[k] = kelp ? Math.min(-e * 0.85, 14.9) / 15 : 0; ND[k] = (kelp ? 0.05 : 0.8) * clamp(0.7 + 1.2 * grassN(d[0] * q1, d[1] * q1, d[2] * q1), 0.2, 1.2); any = true; } continue; }
-      if (e < 0.4 || wk > 0) continue; const bid = world.biome(d[0], d[1], d[2], e, 0), g = GRASS_BIOME[bid]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
+      if (e < 0.4 || wk > 0 || world.onRoad(d[0], d[1], d[2], 0.2)) continue; const bid = world.biome(d[0], d[1], d[2], e, 0), g = GRASS_BIOME[bid]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
       NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2] + 2 * (PL.BIOMES[bid].hue || 0); ND[k] = g[1] * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
     if (!any) return tile;
     // The ground's slope in each square of heights, in the tile's own east and north: blades off a clump's middle stand on it, and steep ground has none.
@@ -825,7 +877,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * been shaped. Until they come, the ground is drawn without them; then everything is drawn again, a tile at a time. */
   const HY = { worker: null, gen: 0, none: false, ms: 0 };
   function waterAsk() {
-    if (!world) return; const gen = ++HY.gen, w = world, done = (D) => { if (gen !== HY.gen || world !== w) return; world.setWater(D); redraw(); };
+    if (!world) return; const gen = ++HY.gen, w = world, done = (D) => { if (gen !== HY.gen || world !== w) return; world.setWater(D); redraw(); bridgesBuild(); };
     if (!HY.worker && !HY.none) { try { HY.worker = new Worker('planetworker.js'); HY.worker.onmessage = (ev) => { const m = ev.data; if (m.t === 'water') { HY.ms = m.ms; if (HY.cb) HY.cb(m); } };
       HY.worker.onerror = (e) => { console.warn('[planet] the water worker failed; the rivers are worked out on the page instead: ' + (e.message || e)); try { HY.worker.terminate(); } catch (x) { /* gone */ } HY.worker = null; HY.none = true; if (HY.cb) HY.cb(null); }; } catch (e) { HY.none = true; } }
     const local = () => setTimeout(() => { if (gen === HY.gen && world === w) done(w.hydroData()); }, 60);
@@ -1001,6 +1053,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); waterAsk(); });
     { const F = window.OzoneFigure, sel = $p('gvFigure'); sel.innerHTML = '<option value="none">None (your own eyes)</option>' + (F ? Object.keys(F.FIGURES).filter((k) => F.FIGURES[k].glb && !F.FIGURES[k].hidden).map((k) => `<option value="${k}">${F.FIGURES[k].name}</option>`).join('') : ''); sel.addEventListener('change', (e) => figSet(e.target.value)); figSet(lsGet('ozone.planetFigure') || 'none');
       FG.near = lsGet('ozone.figureView') === 'near'; $p('gvFigView').value = FG.near ? 'near' : 'far'; $p('gvFigView').addEventListener('change', (e) => { FG.near = e.target.value === 'near'; lsSet('ozone.figureView', e.target.value); }); }
+    { const sel = $p('gvVehicle'); sel.innerHTML = PD ? Object.keys(PD.SPECS).map((k) => `<option value="${k}">${PD.SPECS[k].name}</option>`).join('') : ''; sel.value = DRV.id; sel.addEventListener('change', (e) => driveSet(e.target.value));
+      $p('gvDriveView').value = DRV.view; $p('gvDriveView').addEventListener('change', (e) => { DRV.view = e.target.value; lsSet('ozone.planetDriveView', DRV.view); }); }
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
     $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
@@ -1023,7 +1077,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function settle() {
     const u = unit(cam.pos), R = world.R; world.water(u[0], u[1], u[2], 0.6, cw); ground = cw[0]; bedH = cw[1]; const wet = cw[2] > 0, kind = cw[2]; let rho = len(cam.pos);
     if (cam.mode === 'walk' && !anim) { if (wet) { cam.dive = clamp(cam.dive || 0, 0, Math.max(0, ground - bedH - 1.2)); rho = R + Math.max(bedH + EYE, ground + (cam.dive > 0.05 ? -cam.dive : 0.35)); } else { cam.dive = 0; rho = R + ground + EYE; } swim = wet && bedH + EYE < ground + 0.35; }
-    else { swim = false; rho = clamp(rho, R + (cam.mode === 'fly' ? (wet ? bedH + 1.5 : ground + 2.5) : ground + 25), R * 7); }
+    else if (cam.mode === 'drive' && !anim) swim = false;
+    else { swim = false; rho = clamp(rho, R + (cam.mode === 'fly' ? (wet ? bedH + 1.5 : ground + 2.5) : cam.mode === 'drive' ? ground + 1.5 : ground + 25), R * 7); }
     cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; const h = rho - R; wetEye = wet && h < ground - 0.02 ? { kind, depth: ground - h, surface: ground } : null; agl = wetEye ? h - bedH : h - ground;
     if (el && el.dataset.swim !== (swim ? '1' : '')) el.dataset.swim = swim ? '1' : '';
   }
@@ -1049,17 +1104,23 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function setMode(mode) {
     if (!world || mode === cam.mode && !anim) return; const R = world.R, u = unit(cam.pos);
     if (mode === 'walk') { const at = marker || (cam.mode === 'orbit' ? pickAt(cv.clientWidth / 2, cv.clientHeight / 2) : null) || u; if (agl > 60 || at !== u) flyTo(at, elevAt(at, 0.6) + EYE, 0, 'walk', agl > 2000 ? 3.2 : 2); else { cam.mode = 'walk'; cam.pitch = clamp(cam.pitch, -1.3, 1.3); } }
-    else if (mode === 'fly') { if (cam.mode === 'walk') flyTo(u, ground + 40, -0.12, 'fly', 1.2); else { cam.mode = 'fly'; anim = null; } }
+    else if (mode === 'fly') { if (cam.mode === 'walk' || cam.mode === 'drive') flyTo(u, ground + 40, -0.12, 'fly', 1.2); else { cam.mode = 'fly'; anim = null; } }
+    else if (mode === 'drive') { if (!PD) return; const near = DRV.car && Math.acos(clamp(dot(DRV.car.up, u), -1, 1)) * R < 400;
+      if (near) { DRV.spawn = null; flyTo(DRV.car.up, DRV.car.alt + 3, -0.16, 'drive', 0.8); }
+      else { const at = marker || (cam.mode === 'orbit' ? pickAt(cv.clientWidth / 2, cv.clientHeight / 2) : null) || u, nr = nearRoad(at, 4000); DRV.car = null; DRV.spawn = nr || { dir: at, f: basis().h };
+        flyTo(DRV.spawn.dir, elevAt(DRV.spawn.dir, 0.6) + 3, -0.16, 'drive', agl > 2000 ? 3.2 : 2); }
+      driveModel(DRV.id); say(world.roads ? '' : 'This planet has no roads (tick Roads on the start screen when making one): drive across its ground.'); }
     else { const alt = Math.max(len(cam.pos) - R, R * 0.6); flyTo(u, alt, -PI / 2, 'orbit', 2); }
     syncModes();
   }
   function syncModes() { for (const b of el.querySelectorAll('[data-gvmode]')) { const on = b.dataset.gvmode === cam.mode; b.classList.toggle('active', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
-    el.dataset.mode = cam.mode; $p('gvHint').textContent = cam.mode === 'orbit' ? 'Click the globe to mark a spot; otherwise the square is where the view is centred.' : 'The square is where you are, unless a spot is marked (ORBIT, click).'; }
+    el.dataset.mode = cam.mode; if ($p('gvSpeed')) $p('gvSpeed').hidden = cam.mode !== 'drive'; $p('gvHint').textContent = cam.mode === 'orbit' ? 'Click the globe to mark a spot; otherwise the square is where the view is centred.' : 'The square is where you are, unless a spot is marked (ORBIT, click).'; }
 
   /* ------------------------------------------------------------------------------------------------------ controls */
   function move(dt) {
     const B = basis(), run = keys.has('shift') ? 4 : 1, k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), fw = k('w', 's') + k('arrowup', 'arrowdown') + (keys.has('fwd') ? 1 : 0), sd = k('d', 'a'), tr = k('arrowright', 'arrowleft'), vt = k('e', 'q') + k(' ', 'c') + k('rise', 'dive');
     if (cam.mode === 'orbit') { const sp = Math.max(agl, 30) * 0.9 * dt * run; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.2); if (vt) { const u = unit(cam.pos), rho = len(cam.pos) + vt * Math.max(agl, 20) * dt * 0.9; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; } }
+    else if (cam.mode === 'drive') { if (PD) driveStep(dt); }
     else if (cam.mode === 'walk') { const sp = (swim ? 2.2 : 6) * run * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); if (vt && swim) cam.dive = Math.max(0, (cam.dive || 0) - vt * 1.6 * run * dt); }
     else { const sp = clamp(agl * 0.9, 12, world.R * 0.6) * run * dt; if (fw || sd || vt) cam.pos = [cam.pos[0] + (B.f[0] * fw + B.r[0] * sd + B.u[0] * vt) * sp, cam.pos[1] + (B.f[1] * fw + B.r[1] * sd + B.u[1] * vt) * sp, cam.pos[2] + (B.f[2] * fw + B.r[2] * sd + B.u[2] * vt) * sp]; if (tr) yaw(-tr * dt * 1.6); }
   }
@@ -1081,10 +1142,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     cv.addEventListener('wheel', (e) => { e.preventDefault(); if (world && !anim) zoom(clamp(e.deltaY, -300, 300) * 0.0016); }, { passive: false });
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
     window.addEventListener('keydown', (e) => { if (!active || typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); e.stopPropagation(); if (k === 'escape') { if (marker) { marker = null; spotAt = 0; } return; }
-      if (k === '1') setMode('orbit'); else if (k === '2') setMode('fly'); else if (k === '3') setMode('walk'); keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
+      if (k === '1') setMode('orbit'); else if (k === '2') setMode('fly'); else if (k === '3') setMode('walk'); else if (k === '4') setMode('drive'); else if (k === 'v' && cam.mode === 'drive') { DRV.view = DRV.view === 'cab' ? 'chase' : 'cab'; $p('gvDriveView').value = DRV.view; lsSet('ozone.planetDriveView', DRV.view); } keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
     window.addEventListener('keyup', (e) => { if (!active) return; keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); e.stopPropagation(); }, true);
     window.addEventListener('blur', () => keys.clear());
     for (const [id, k] of [['gvRise', 'rise'], ['gvDive', 'dive']]) { const b = $p(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add(k); b.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(k)); }
+    for (const [id, k] of [['gvGas', 'gas'], ['gvBrake', 'brake'], ['gvLeft', 'left'], ['gvRight', 'right']]) { const b = $p(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add(k); b.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(k)); }
     const fwd = $p('gvFwd'); fwd.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('fwd'); fwd.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fwd.addEventListener(ev, () => keys.delete('fwd'));
     for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode)); bindTools();
     $p('gvSun').addEventListener('input', (e) => { sunLon = Number(e.target.value); if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
@@ -1216,6 +1278,55 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * figure.js and drawn here. The eye then stands behind and above it, and turns about its head; where you are — the
    * ground loaded, the grass, the square — is still where the figure is. It faces the way it moves, and its walk is driven
    * by the ground covered, so the feet keep to the ground at any speed. */
+  /* ---------------------------------------------------------------------------------------------------- driving
+   * DRIVE mode: a vehicle (planetdrive.js: the vehicle on the sphere, and its model) on the planet's ground and roads. The
+   * eye rides behind it, turning to follow it (drag to look round; it swings back as you drive), or sits in the cab. It
+   * starts on the nearest road if the planet has roads (else where you are), and stays parked where it was left. */
+  const PD = window.OzonePlanetDrive, DRV = { car: null, id: lsGet('ozone.planetVehicle') || 'raptor', view: lsGet('ozone.planetDriveView') === 'cab' ? 'cab' : 'chase', spawn: null, models: {}, look: 0, hand: false };
+  /** The nearest road point to a direction (within `reach` m): its direction and the way along the road there. */
+  function nearRoad(d, reach) {
+    const RD = world.roads; if (!RD) return null; const P = RD.data.P, L = RD.data.L, n = P.length / 3; let best = -1, bd = Math.cos(reach / world.R);
+    for (let i = 0; i < n; i++) { const c = P[i * 3] * d[0] + P[i * 3 + 1] * d[1] + P[i * 3 + 2] * d[2]; if (c > bd) { bd = c; best = i; } } if (best < 0) return null;
+    const l = RD.lineOf(best), j = best + 1 < L[l + 1] ? best + 1 : best - 1, s = j > best ? 1 : -1, a = [P[best * 3], P[best * 3 + 1], P[best * 3 + 2]], b = [P[j * 3], P[j * 3 + 1], P[j * 3 + 2]];
+    return { dir: a, f: unit([(b[0] - a[0]) * s, (b[1] - a[1]) * s, (b[2] - a[2]) * s]) };
+  }
+  function driveModel(id) {
+    if (!PD || DRV.models[id]) return DRV.models[id]; DRV.models[id] = { ready: false };
+    PD.model(id).then((m) => { const body = solid(m.body, [0, 0, 0]), wheels = m.wheels.map((w) => Object.assign(solid(w.parts, [0, 0, 0]) || { ranges: [] }, { c: w.c })); DRV.models[id] = { ready: !!body, body, wheels }; })
+      .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
+    return DRV.models[id];
+  }
+  function driveSet(id) { if (!PD || !PD.SPECS[id]) id = 'raptor'; DRV.id = id; lsSet('ozone.planetVehicle', id); if ($p('gvVehicle')) $p('gvVehicle').value = id; if (DRV.car) { const c = DRV.car; DRV.car = PD.car(world, id, c.up, c.fwd); } if (active) driveModel(id); }
+  /** One frame of driving: the controls to the vehicle, the eye to it. */
+  function driveStep(dt) {
+    if (!DRV.car) { if (!DRV.spawn || anim) return; DRV.car = PD.car(world, DRV.id, DRV.spawn.dir, DRV.spawn.f); DRV.spawn = null; cam.h = DRV.car.fwd; cam.pitch = -0.16; driveModel(DRV.id); }
+    const k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), c = DRV.car, thr = clamp(k('w', 's') + k('arrowup', 'arrowdown') + k('gas', 'brake'), -1, 1), steer = clamp(k('d', 'a') + k('arrowright', 'arrowleft') + k('right', 'left'), -1, 1);
+    if (keys.has('r')) { keys.delete('r'); const nr = nearRoad(c.up, 3000); if (nr) c.place(nr.dir, nr.f); else c.place(c.up, c.fwd); }
+    c.step(dt, { throttle: thr, steer, brake: keys.has(' ') ? 1 : 0 });
+    // The eye: on the vehicle, a little over it; behind, it turns after it (faster the faster it goes).
+    const u = c.up, rho = world.R + c.alt + 1.2; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho];
+    if (DRV.view === 'cab') { cam.h = c.fwd; }
+    else { const a = Math.min(1, dt * (0.6 + Math.abs(c.v) * 0.12)); if (Math.abs(c.v) > 0.8 || thr) cam.h = unit(mix3(cam.h, c.v < -0.5 ? c.fwd.map((x) => -x) : c.fwd, 1 - a, a)); }
+    const sp = $p('gvSpeed'); if (sp) { sp.hidden = false; sp.textContent = `${Math.round(Math.abs(c.v) * 3.6)} km/h${c.v < -0.3 ? ' R' : ''}${c.stalled ? ' · stalled in the water (R: back to a road)' : c.deep > 0.05 ? ' · in the water' : c.road ? '' : c.air ? ' · airborne' : ' · off road'}`; }
+  }
+  /** Where the eye stands from the vehicle (m, the planet's axes; see figEye). */
+  function driveEye(B) {
+    const c = DRV.car, S = c.spec, base = [c.up[0] * 1.2, c.up[1] * 1.2, c.up[2] * 1.2];
+    if (DRV.view === 'cab') { const [r, u, f] = c.axes(), e = S.eye; return [r[0] * e[0] + u[0] * e[1] + f[0] * e[2] - base[0], r[1] * e[0] + u[1] * e[1] + f[1] * e[2] - base[1], r[2] * e[0] + u[2] * e[1] + f[2] * e[2] - base[2]]; }
+    const dist = S.cam[1], hgt = S.cam[0], E = [-B.f[0] * dist + B.u[0] * hgt * 0.6, -B.f[1] * dist + B.u[1] * hgt * 0.6, -B.f[2] * dist + B.u[2] * hgt * 0.6], P = [cam.pos[0] + E[0], cam.pos[1] + E[1], cam.pos[2] + E[2]], low = world.R + elevAt(unit(P), 1) + 0.8 - len(P);
+    if (low > 0) for (let q = 0; q < 3; q++) E[q] += B.u[q] * low; return E;
+  }
+  function driveDraw(VP, B, cull, sd, sunCol, now, A, H) {
+    const c = DRV.car, M = c && DRV.models[c.id]; if (!M || !M.ready) return; const [r, u, f] = c.axes(), R = world.R + c.alt, base = [c.up[0] * R, c.up[1] * R, c.up[2] * R];
+    const mat = (x, y, z) => new Float32Array([x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]), list = [];
+    M.body.center = base; M.body.m = mat(r, u, f); list.push(M.body);
+    M.wheels.forEach((w, i) => { if (!w.vao) return; const st = i < 2 ? c.steer : 0, cs = Math.cos(st), ss = Math.sin(st), sa = Math.cos(c.spin), sb = Math.sin(c.spin);
+      // the wheel's axes: steered about the body's up, then turned about its own axle
+      const ax = [r[0] * cs - f[0] * ss, r[1] * cs - f[1] * ss, r[2] * cs - f[2] * ss], fw = [r[0] * ss + f[0] * cs, r[1] * ss + f[1] * cs, r[2] * ss + f[2] * cs];
+      const wy = [u[0] * sa + fw[0] * sb, u[1] * sa + fw[1] * sb, u[2] * sa + fw[2] * sb], wz = [-u[0] * sb + fw[0] * sa, -u[1] * sb + fw[1] * sa, -u[2] * sb + fw[2] * sa];
+      w.center = [base[0] + r[0] * w.c[0] + u[0] * w.c[1] + f[0] * w.c[2], base[1] + r[1] * w.c[0] + u[1] * w.c[1] + f[1] * w.c[2], base[2] + r[2] * w.c[0] + u[2] * w.c[1] + f[2] * w.c[2]]; w.m = mat(ax, wy, wz); list.push(w); });
+    solidsDraw(list, VP, B, cull, sd, sunCol, now, A, H);
+  }
   const FG = { id: 'none', models: {}, loading: {}, last: null, face: null, phase: 0, amp: 0, idleT: 0, speed: 0 };
   function figSet(id) {
     const F = window.OzoneFigure; if (!F || !F.FIGURES[id] || !F.FIGURES[id].glb) id = 'none'; FG.id = id; lsSet('ozone.planetFigure', id); if ($p('gvFigure')) $p('gvFigure').value = id; if (id === 'none' || FG.models[id] || FG.loading[id]) return;
@@ -1247,6 +1358,48 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const Rv = cross(F, u), g = G.fig.u, lift = -EYE - M.foot * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);
     gl.uniformMatrix3fv(g.uM, false, new Float32Array([-Rv[0] * k, -Rv[1] * k, -Rv[2] * k, u[0] * k, u[1] * k, u[2] * k, F[0] * k, F[1] * k, F[2] * k])); gl.uniform3f(g.uOff, u[0] * lift, u[1] * lift, u[2] * lift);
     gl.bindVertexArray(M.pvao); for (const r of M.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); } gl.bindVertexArray(null);
+  }
+  /* ----------------------------------------------------------------------------------------------------- solids
+   * Simple solid things, drawn with the figure's shader: each a set of flat-shaded triangles (6 floats a vertex: where,
+   * which way it faces) about its own middle, in ranges of one colour. Bridges are made of them. */
+  function solid(parts, origin) {
+    const all = [], ranges = []; let rad = 1; for (const p of parts) { if (!p.v.length) continue; ranges.push({ first: all.length / 6, count: p.v.length / 6, color: p.color, mat: p.mat || [0.1, 8, 0, 0] }); for (let i = 0; i < p.v.length; i += 6) rad = Math.max(rad, Math.hypot(p.v[i], p.v[i + 1], p.v[i + 2])); for (const x of p.v) all.push(x); }
+    if (!all.length) return null; const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.bindVertexArray(null); return { vao, buf, ranges, center: origin, radius: rad };
+  }
+  /** A box into v: middle c, unit axes a (along), b (across), n (up), half-sizes ha, hb, hn. */
+  function slab(v, c, a, b, n, ha, hb, hn) {
+    const P = (sa, sb, sn) => [c[0] + a[0] * ha * sa + b[0] * hb * sb + n[0] * hn * sn, c[1] + a[1] * ha * sa + b[1] * hb * sb + n[1] * hn * sn, c[2] + a[2] * ha * sa + b[2] * hb * sb + n[2] * hn * sn];
+    const quad = (p0, p1, p2, p3, nn) => { for (const p of [p0, p1, p2, p0, p2, p3]) v.push(p[0], p[1], p[2], nn[0], nn[1], nn[2]); }, neg = (x) => [-x[0], -x[1], -x[2]];
+    quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), n); quad(P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1), neg(n));
+    quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), b); quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), neg(b));
+    quad(P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), a); quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), neg(a));
+  }
+  /** The bridges of the planet's roads: a deck (paved on top) with a low wall at each side, on piers down to the ground or
+   *  the river's bed every 24 m or so. Made again whenever the roads are. */
+  let bridges = []; const I3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  function bridgesBuild() {
+    for (const b of bridges) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.buf); } bridges = []; const RD = world && world.roads; if (!RD) return;
+    const D = RD.data, R = world.R, at = (i) => { const r = R + D.H[i]; return [D.P[i * 3] * r, D.P[i * 3 + 1] * r, D.P[i * 3 + 2] * r]; };
+    for (const run of RD.bridges()) {
+      const o = at(run[Math.floor(run.length / 2)]), top = [], side = [], w = RD.width(D.K[RD.lineOf(run[0])]) / 2 + 0.6; let along = 0, nextPier = 6;
+      for (let q = 0; q + 1 < run.length; q++) {
+        const A = at(run[q]), B = at(run[q + 1]), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], up = unit(m), dl = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = len(dl); if (L < 0.05) continue;
+        const a = unit(dl), bx = unit(cross(up, a)), n = cross(a, bx), c = [m[0] - o[0], m[1] - o[1], m[2] - o[2]], ha = L / 2 + 0.15, at2 = (k, s) => [c[0] + n[0] * k + bx[0] * s, c[1] + n[1] * k + bx[1] * s, c[2] + n[2] * k + bx[2] * s];
+        slab(top, at2(-0.03, 0), a, bx, n, ha, w - 0.3, 0.03); slab(side, at2(-0.6, 0), a, bx, n, ha, w, 0.55);
+        slab(side, at2(0.45, w - 0.15), a, bx, n, ha, 0.15, 0.45); slab(side, at2(0.45, -w + 0.15), a, bx, n, ha, 0.15, 0.45);
+        along += L; while (along >= nextPier) { const t = 1 - (along - nextPier) / L, P = [A[0] + dl[0] * t, A[1] + dl[1] * t, A[2] + dl[2] * t], u = unit(P), g = world.elev(u[0], u[1], u[2], 1) - 1.5, h = len(P) - R - 1.1 - g;
+          if (h > 0.5) { const pc = [u[0] * (R + g + h / 2) - o[0], u[1] * (R + g + h / 2) - o[1], u[2] * (R + g + h / 2) - o[2]]; slab(side, pc, a, bx, u, 0.7, w * 0.7, h / 2); } nextPier += 24; } }
+      const sd = solid([{ v: top, color: [0.11, 0.11, 0.115, 1], mat: [0.15, 20, 0, 0] }, { v: side, color: [0.56, 0.55, 0.51, 1], mat: [0.05, 8, 0, 0] }], o); if (sd) bridges.push(sd);
+    }
+  }
+  function solidsDraw(list, VP, B, cull, sd, sunCol, now, A, H) {
+    const g = G.fig.u; let on = false;
+    for (const b of list) { const c = [b.center[0] - cam.pos[0], b.center[1] - cam.pos[1], b.center[2] - cam.pos[2]]; if (cull(c, b.radius) || len(c) > 30000) continue;
+      if (!on) { on = true; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, B.u); setWx(g, A, H, now); }
+      gl.uniformMatrix3fv(g.uM, false, b.m || I3);
+      gl.uniform3fv(g.uOff, c); gl.bindVertexArray(b.vao); for (const r of b.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawArrays(gl.TRIANGLES, r.first, r.count); } }
+    if (on) gl.bindVertexArray(null);
   }
   let parts = [];
   function chooseTiles(B, cull) {
@@ -1293,10 +1446,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
     const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
     // The view: the eye at the origin (positions are handed over relative to it), then the lens.
-    const figM = figModel(), EO = figM ? figEye(figM, B) : [0, 0, 0]; /* with a figure walking, the eye stands off from where you are (EO): everything is still handed over relative to where you are */
+    const figM = figModel(), driving = cam.mode === 'drive' && !anim && DRV.car, EO = figM ? figEye(figM, B) : driving ? driveEye(B) : [0, 0, 0]; /* with a figure walking, the eye stands off from where you are (EO): everything is still handed over relative to where you are */
     const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, -dot(B.r, EO), -dot(B.cu, EO), dot(B.f, EO), 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + r] * V[c * 4 + k]; VP[c * 4 + r] = s; }
-    const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c0, r) => { const c = figM ? [c0[0] - EO[0], c0[1] - EO[1], c0[2] - EO[2]] : c0, z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
+    const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c0, r) => { const c = [c0[0] - EO[0], c0[1] - EO[1], c0[2] - EO[2]], z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
     const draw = chooseTiles(B, cull), veg = chooseChunks();
     // Make what is missing: a few milliseconds of it a frame.
     { const t0 = performance.now(); let made = 0; while (queue.length && (made < 1 || performance.now() - t0 < 7)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
@@ -1313,6 +1466,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     // in it is drawn. Further off (and dry), once: the water's surface, with what is under it worked out in the same pass.
     gl.uniform3fv(u.uSunT, K.sun); gl.uniform3fv(u.uFogT, K.fogT); setHalo(u, A); const WK = WL; gl.uniform1f(u.uUnder, WK ? 1 : 0); if (WK) { gl.uniform3fv(u.uWExt, WK.ext); gl.uniform3fv(u.uWCol, WK.col); }
     const wetLater = [], tileDraw = (t, part) => { const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) return false; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.uniform1f(u.uSink, t.skirt || 0); gl.bindVertexArray(t.vao);
+      gl.uniform1i(u.uRdN, t.road ? t.road.length / 8 : 0); if (t.road) gl.uniform4fv(u['uRd[0]'] || u.uRd, t.road);
       if (!part) gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); else for (let j = part[1]; j < part[1] + part[2]; j++) gl.drawElements(gl.TRIANGLES, part[2] * 6, gl.UNSIGNED_SHORT, ((j + 1) * (TILE_N + 2) + part[0] + 1) * 12); return true; }; // a part: a piece of a coarser tile, row by row of its cells
     const twoPass = (t, c) => t.water && (WK || len(c) - t.radius < WATER_NEAR);
     let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]], two = twoPass(t, c); gl.uniform1f(u.uPass, two ? 1 : 0); if (tileDraw(t)) { nt++; if (two) wetLater.push([t, null]); } }
@@ -1341,6 +1495,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       gl.activeTexture(gl.TEXTURE0);
     }
     if (figM) figDraw(figM, VP, B, sd, sunCol, now, A, H, dt);
+    if (bridges.length) solidsDraw(bridges, VP, B, cull, sd, sunCol, now, A, H);
+    if (DRV.car && !(cam.mode === 'drive' && DRV.view === 'cab' && !anim)) driveDraw(VP, B, cull, sd, sunCol, now, A, H);
     grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (wetLater.length) { // the water over the ground drawn first, and over what stands in it
@@ -1376,7 +1532,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
-    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); forestRedo(); waterAsk(); }
+    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
     wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);

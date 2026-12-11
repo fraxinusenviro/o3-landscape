@@ -135,6 +135,7 @@ globe to turn it); **EXPLORE THE PLANET** opens it.
 | **Mountains** | **Natural** (crested mountains in places, as every planet had before this setting), **Ranges** (long winding belts of sharp ridges, as where plates meet, over more of the land) or **Rolling** (smooth, rounded uplands). |
 | **Sharpness** | 0.5× to 2×. Higher: the peaks keep their height while their lower slopes and the hills between them fall away, so ridges stand out from orbit. Lower: fuller, rounder mountains. At Natural and 1× a planet is exactly what it was; squares landed and edits made before keep their names and places. |
 | **Climate** | Colder (larger ice caps, tundra, boreal forest) to warmer (desert, savanna, tropical forest). |
+| **Roads** | A road network, made with the rivers when the planet opens (see *Roads* below). Off: no roads, and the planet is exactly what it was. |
 
 **How large can it be?** Nothing in the drawing limits the radius: the ground is made in tiles as you approach and
 everything is drawn relative to the eye, so a walker is as steady on a 100 km planet as on a 2 km one. The bounds are
@@ -142,15 +143,38 @@ where it stays a *small* planet. On a 2 km world the horizon is 82 m from a walk
 away; on a 10 km world it is 184 m and a run round the equator takes three hours; a 100 km world has 126,000 km² of
 surface and its horizon is 583 m off.
 
-**Travel.** Three ways, on the buttons at the top (or keys 1, 2, 3):
+**Travel.** Four ways, on the buttons at the top (or keys 1, 2, 3, 4):
 
 | | Mouse / touch | Keys |
 | --- | --- | --- |
 | **Orbit** — hang over a point | drag turns the globe under you; wheel or pinch comes down and goes up; right-drag or Shift-drag (two fingers) tilts and turns the view; double-click goes to a spot | W A S D move over the ground, E / Q up and down, ← → turn |
 | **Fly** — free flight, "up" always away from the planet | drag looks; wheel or pinch moves forward and back | W A S D, E / Q climb and sink, Shift for speed (speed grows with height) |
 | **Walk** — on the ground, eye at 1.7 m | drag looks; the ▲ button walks on a touch screen | W A S D, Shift runs |
+| **Drive** — a vehicle on the ground and the roads | drag looks round (the view swings back behind the vehicle as it goes); on a touch screen, ▲ throttle, ▼ brake and reverse, ◀ ▶ steer | W / ↑ throttle, S / ↓ brake then reverse, A D / ← → steer, Space handbrake, V cab or behind, R back onto the nearest road |
 
 Choosing Walk from orbit takes you down to the marked spot, or to the middle of the view.
+
+**Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV or the classic pickup, from the
+engine's own model files, with their own sizes, power, grip and climbing. Choosing Drive puts it on the nearest road (on
+a planet with roads) to the marked spot or the middle of the view, facing along it, or else on the ground there; it stays
+parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
+water), the body pitches and rolls to them, the slope pulls it back or on, and over a crest faster than it falls it
+leaves the ground and lands. The going depends on the ground: a road grips and is fast (to about 135 km/h); grass and soil
+less; rock and tundra, sand, and wet forest floor slower and looser; ice slides. Water drags it, and water deeper than its
+wheels stops it (R puts it back on a road). **Drive view** is from behind it or from the driver's seat (V); the speed is
+shown at the top.
+
+**Roads.** A planet made with **Roads** ticked has towns joined by roads, worked out with the rivers, on the same grid:
+towns stand on flat, dry ground above the sea, more often by water and where the land is green, one to about every 45 km²
+of land (2 to 70); the shortest links that join them all are paved **main roads** (7 m wide, a dashed line down the
+middle and a line at each edge), and a few short links more are gravel **lanes** (4.5 m, with two ruts). Each road is the
+cheapest way over the ground: dearer the steeper the slope (and barred past 30 %), round lakes rather than through them,
+along a river rather than across it, crossing where it is narrow; the sea is barred; roads share their corridors and meet
+in junctions. The route is smoothed, and given a height: the ground's own, averaged along the way, lifted over rivers,
+lakes and arms of the sea onto **bridges** (a deck on piers, ramps no steeper than 8 %), and onto viaducts where it would
+stand more than 6 m over the ground. The ground is graded to the road — level across it and its shoulders, cut or filled
+beside it no steeper than 0.75 — so it runs in cuttings and on embankments, and nothing grows on it. From orbit the roads
+are fine lines across the land.
 
 **Into the water.** Walking into a lake, a river or the sea, you wade while it is shallow and swim once it is deeper,
 with your eyes just above the water; **Q** or **C** (or the ⤓ button on a touch screen) dives, **E** or **Space** (⤒)
@@ -200,19 +224,34 @@ inward (priority flood), each cell drains to its lowest neighbour, and the area 
 downstream. Where it passes about a third of a square kilometre, a stream begins; its **width grows with the root of
 the area it drains** (0.6 m plus 2.2 m per square kilometre's root, so a stream of a few km² is about 4 m wide and a
 river draining 100 km² about 22 m) and its depth with its width. Its course is a smooth curve through the cells' middles,
-tributaries join their river, and the river runs into a lake or the sea. **Lakes** fill the basins: wherever the
+**meandering** where the land is flat (pushed a quarter of a cell to either side of its line) and straight where it falls
+steeply, tributaries join their river, and the river runs into a lake or widens into an **estuary** at the sea. Each
+river knows which way it flows and how fast (Manning's formula, from its depth and the fall of its bed: a lazy lowland
+river under 1 m/s, a mountain stream several), and where it falls steeply it runs in **rapids and falls** of white water. **Lakes** fill the basins: wherever the
 filled level stands more than 15 cm over the ground, the water lies at the basin's spill level, out to its rim; a pit of
 a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+
+**Mountain surfaces.** High ground is bedded: where a mountain rises, its slopes break into **terraces** of harder
+strata (steps a few metres to tens of metres high, by the planet's relief, level and a little wavy), with steep risers
+between flatter treads, so ridges stand in tiers. Each point of the ground knows how steep it is, and the globe draws it
+so: past about 40° a **cliff** of bare rock, banded by its beds, cut by joints and broken into blocks (lit by its own
+bumps; near, the rock photograph laid over it from all three sides); between about 25° and 35° on high or bare ground a
+**scree slope** of grey stones lying at their angle; and in patches across the rocky high ground, below the cliffs,
+**boulder fields**, each stone lit by its own rounded top and spotted with lichen.
 
 **The water** is drawn in two passes near you — the bed under the water first, the surface over it once all that stands
 in it is drawn — and in one farther off. Its colour is what the water scatters and what comes up from the bed through
 it, by how far the light goes in the water, with the sky reflected on it by the angle (Fresnel) and the sun's glint.
 **Fresh and salt water differ**: the sea is clear and blue, with long swell; a lake is darker and browner, with short
 wind ripples; a river is the most turbid, with quick small ripples. The waves are several trains with a drifting chop
-over them, fading as they get finer than a pixel; the sea foams on the shore; under shallow water the bed shows the
-light rippled by the waves over it (caustics). The shoreline is exact from orbit and from the beach. Polar seas freeze.
+over them, fading as they get finer than a pixel; the sea foams on the shore, and **surf** runs in lines toward the
+beach, steepening and breaking as the water shoals; a **river's ripples are carried downstream** at the river's own speed
+(glassy where it is slow, choppy where it is fast) with streaks of foam on its rapids; under shallow water the bed shows the
+light rippled by the waves over it (caustics). The water **bends the light**: the bed is drawn where it is seen to be,
+raised to about three quarters of its depth straight down and shallower still at a slant (as it truly lies only from
+under the water), and it wavers as the surface over it moves. The shoreline is exact from orbit and from the beach. Polar seas freeze.
 
 **The sea bed** has its own biomes: **kelp forest** on rock in cool water down to about 25 m, its olive fronds rising
 as tall as the water is deep (to 15 m) and swaying, and **eelgrass beds** on sheltered sand a few metres down, long

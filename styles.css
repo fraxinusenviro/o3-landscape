@@ -459,7 +459,7 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 
 /* The small planet (planetview.js): its pane on the start screen, and the view itself over the engine. */
 #plCanvas{width:100%;max-width:448px;aspect-ratio:1;border-radius:6px;border:1px solid #47665c66;background:#05080c;cursor:grab;touch-action:none}
-.pl-pane #plSeed{width:96px}.pl-pane #plName{width:200px}.pl-pane #plRadiusCustom{width:80px}.pl-pane .pw-sliders output{min-width:70px}
+.pl-pane .pl-check{flex:0 0 auto;display:flex;align-items:center;gap:6px}.pl-pane #plSeed{width:96px}.pl-pane #plName{width:200px}.pl-pane #plRadiusCustom{width:80px}.pl-pane .pw-sliders output{min-width:70px}
 .planet-button{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #8fb9e6;border-radius:4px;background:#12283c;color:#cfe4fa;font-size:10px;font-weight:800;letter-spacing:1.4px;white-space:nowrap}
 .planet-button[hidden]{display:none}.planet-button:hover{background:#1b3a56}
 .planet-view{position:fixed;inset:0;z-index:60;background:#000;color:var(--ink)}.planet-view[hidden]{display:none}
@@ -478,10 +478,13 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 @media(max-width:860px){#gvRise{bottom:292px}#gvDive{bottom:230px}}
 .gv-fwd{display:none;position:absolute;left:18px;bottom:54px;width:62px;height:62px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:22px;touch-action:none}
 @media(pointer:coarse){.planet-view[data-mode=fly] .gv-fwd,.planet-view[data-mode=walk] .gv-fwd{display:block}}
+.gv-pedals{display:none;position:absolute;left:18px;right:18px;bottom:54px;pointer-events:none;align-items:flex-end;gap:12px}.gv-pedals span{flex:1}.gv-pedals button{pointer-events:auto;width:70px;height:70px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}.gv-pedals button:active{background:#2a4a3ac4}#gvGas{height:96px;border-radius:22px}
+@media(pointer:coarse){.planet-view[data-mode=drive] .gv-pedals{display:flex}}
+.gv-speed{position:absolute;left:50%;transform:translateX(-50%);top:62px;padding:6px 14px;border-radius:8px;background:#0b141dcc;color:#e4edf5;font:600 15px/1.2 Oswald,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}
 @media(max-width:860px){.mp-src{grid-template-columns:1fr}.gv-title small{display:none}.gv-panel{width:auto;left:10px;right:10px;bottom:8px;padding:9px 10px;gap:6px}.gv-read{right:10px;bottom:auto;top:62px;left:12px}.gv-hint,.gv-check{display:none}.gv-fwd{bottom:230px}.gv-top{padding:8px 10px;gap:8px}.gv-top .quiet-button{padding:8px 9px}}
 .gv-row[hidden]{display:none}.gv-tools{display:flex;flex-direction:column;gap:7px;border-top:1px solid #9fb8cf33;padding-top:9px}.gv-tools b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase}.gv-tools small{color:#b8c8d6;line-height:1.4;font-size:10.5px}
 .gv-toolbar{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}.gv-toolbar button{padding:6px 0;font:inherit;font-size:10px;letter-spacing:.6px;color:#c9d6e2;background:#12202c;border:1px solid #9fb8cf44;border-radius:4px;cursor:pointer}.gv-toolbar button.active{background:#c9ed9e;color:#0b141d;border-color:#c9ed9e;font-weight:700}
 .gv-tools .gv-row .quiet-button{flex:1;padding:6px 4px;font-size:10px}.gv-tools .quiet-button:disabled{opacity:.4;cursor:default}.gv-row output{min-width:44px;text-align:right;color:#e4edf5}
-@media(max-width:860px){.gv-tools small{display:none}.gv-fwd{bottom:330px}}
+@media(max-width:860px){.gv-tools small{display:none}.gv-fwd{bottom:330px}.gv-pedals{bottom:330px}}
 .gv-dbg{position:absolute;left:14px;top:64px;margin:0;padding:9px 11px;max-width:min(760px,calc(100vw - 320px));border:1px solid #9fb8cf44;border-radius:6px;background:#0b141dd9;color:#d6e2ec;font:10.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;pointer-events:none}.gv-dbg[hidden]{display:none}
 .gv-check .quiet-button{margin-left:auto;padding:3px 7px;font-size:9.5px}

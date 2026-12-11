@@ -674,7 +674,8 @@
       snag: [601, 602, 603, 604].map((s) => pack(buildSnag(s))),
       log: [701, 702, 703].map((s) => pack(buildLog(s))),
       stump: [801, 802].map((s) => pack(buildStump(s))),
-      rock: [811, 823, 839, 853, 867].map((s) => pack(buildRock(s))),
+      // Stones from rockgen.js (broken and worn, three levels of detail) where it is loaded; else the lumpy ones below.
+      rock: typeof OzoneRockGen !== 'undefined' ? [['boulder', 811], ['block', 823], ['boulder', 839], ['rubble', 853], ['slab', 867]].map(([k, s]) => { const r = OzoneRockGen.make(k, s); return { lods: r.lods, triangles: r.triangles }; }) : [811, 823, 839, 853, 867].map((s) => pack(buildRock(s))),
     };
   }
 

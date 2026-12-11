@@ -932,7 +932,7 @@ const SPECIES={
   snag:{girth:1,lod:[60,Infinity],fade:0,tint:[[.9,.9,.9],[1.05,1.05,1.05]],bark:[[.3,.3,.3],[.5,.5,.5]],barkStyle:0,barkLayer:2,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.4,.4,.38]},
   log:{lod:[90],fade:90,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:0,barkLayer:0,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   stump:{lod:[80],fade:80,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:1,barkLayer:1,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
-  rock:{lod:[160],fade:160,tint:[[.9,.9,.9],[1.1,1.1,1.1]],bark:[[.4,.4,.4],[.6,.6,.6]],barkStyle:0,barkLayer:5,moss:.4,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.45,.45,.43]},
+  rock:{lod:[25,80,160],fade:160,tint:[[.9,.9,.9],[1.1,1.1,1.1]],bark:[[.4,.4,.4],[.6,.6,.6]],barkStyle:0,barkLayer:5,moss:.4,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.45,.45,.43]},
   cattail:{lod:[110],fade:110,tint:[[.85,.95,.75],[1.10,1.10,.80]],bark:[[.26,.15,.08],[.40,.25,.14]],barkStyle:0,barkLayer:-1,wind:[.05,.01,2.2],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.36,.46,.22]},
 };
 // Birch bark: chalk-white, with dark horizontal lenticels, a few black branch scars and faint peeling bands. Returns [r,g,b,height] in 0..1.

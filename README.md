@@ -387,6 +387,39 @@ route and gives the frame times (median and 95th percentile), the time on the ma
 | shadow map | 140 m either side, 1536 / 2048 px; up to 250 m above ground | `SH` |
 | river grid | about 60 m cells; 96 to 384 to a face's side | `hydrology` |
 
+**Stones and boulders (`rockgen.js`).** Within 110 m of the eye the ground carries real stones, each a mesh made by
+`OzoneRockGen` (the technique follows the MIT-licensed Rock Generator, bamyazi.github.io/RockGenerator; its notice is in
+the file's header). A stone starts as a superellipsoid on an icosphere, is cut by fracture planes and chips (a soft
+minimum, so the edges are rounded by the kind's roundness), then given lumps, ridged cracks, pits and, for layered
+kinds, bedding grooves. Each comes at three levels of detail (1280, 320 and 80 triangles), one unit across, set partly
+into the ground, with ambient occlusion in its hollows and underside. Kinds: **boulder**, **block**, **slab**,
+**rubble**, **cobble** (water-worn, no cuts), **shelf** (a bedded ledge) and **spire**.
+
+Where they lie is decided by `site()`, from the ground tile's own masks (cliff, scree, talus, boulder field), slope,
+convexity, the height above the nearest water and the depth under it:
+
+| Site | Where | Kinds | Size |
+| --- | --- | --- | --- |
+| talus | at the foot of cliffs | block, rubble, boulder | 0.25–3.2 m |
+| ledge | on cliff edges (mask 0.3–0.75) | shelf, slab, block | 0.6–3 m |
+| scree | scree slopes | rubble, block, slab | 0.15–1.2 m, dense |
+| outcrop | convex ridges over 12° | shelf, slab, block | 1.2–5 m |
+| riverbed, bank | in and beside rivers | cobble, boulder | 0.12–1.6 m, wet, algae below the water |
+| beach | sea shores | cobble, boulder | 0.12–1.4 m, wet |
+| underwater | to 6 m deep | cobble, boulder, block | 0.2–2.2 m, algae |
+| scatter | everywhere else | boulder, block, spire on bare ground | 0.25–2.4 m; rare, more on bare and high ground and boulder fields |
+
+None lie on cliff faces (over 50°, or cliff mask over 0.75) or deeper than 6 m. Stones are drawn instanced (four
+variants of each kind, in tiles of about 64 m), with the ground's rock photographs projected three ways, moss on
+their tops in damp biomes, algae and a wet sheen at the water line, snow, and the sun's shadows (they cast them too).
+Near the ring's edge they sink away rather than pop. In Walk you can stand on any stone over half a metre. The old
+small rocks in the plant cover of badlands, glass and rock biomes are replaced by them. **Ground debug ▸ stones**
+turns them off; `OzonePlanetView.stones(n)` lists up to n of them (latitude, longitude, size, kind).
+
+The Studio's own *Rock* species now uses the same generator (boulder, block, rubble and slab, three levels of detail).
+
+*Limits:* the car drives through stones; the meshes are made on the main thread, a few each frame, not in a worker.
+
 **Work on the planet.** The panel's tools act on the globe itself, in any way of travelling, from orbit or on foot:
 
 | Tool | What a drag does |

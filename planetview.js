@@ -1219,6 +1219,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const t0 = performance.now(); while (STN.todo.length && performance.now() - t0 < 6) { const [k, v] = STN.todo.shift(), r = RGN.make(k, 1000 + v * 97 + (world.p.seed % 1000));
       STN.mesh.set(k + v, r.lods.map((A) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); return { b, n: A.length / 10 }; })); STN.mesh.get(k + v).h = r.height; }
   }
+  // A Water Lab recipe put in use or taken out (waterlab-studio.js): the stones are laid again.
+  window.addEventListener('ozone:waterlab', () => { try { stoneDrop(); } catch (e) { /* no globe yet */ } });
   function stoneDrop() { for (const t of STN.tiles.values()) stoneTileDrop(t); STN.tiles.clear(); STN.q = []; }
   function stoneTileDrop(t) { for (const g of t.g) { gl.deleteBuffer(g.buf); for (const v of g.vao) if (v) gl.deleteVertexArray(v); } }
   /** The stones of one small tile: the same every time (from the planet's seed and the tile). Read from the tile of ground
@@ -1232,6 +1234,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function makeStoneTile(f, L, ix, iy) {
     const R = world.R, n = 16, g = n + 3, b = PL.buildTile(world, f, L, ix, iy, n), F = new Float32Array(b.data), U = new Uint8Array(b.data), I8 = new Int8Array(b.data), S = PL.VERT_BYTES, center = b.center, edge = PL.tileEdge(R, L), cell = edge / n;
     const up = unit(center), fr = PL.frame(up), groups = new Map(), hits = [];
+    const WLB = window.OzoneWaterLab, LABON = !!WLB && WLB.KIND_IDS.some((k) => WLB.inUse(k));
     let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 40503) ^ 0x51ed; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
     const pos = (o) => [F[o * S / 4] + center[0], F[o * S / 4 + 1] + center[1], F[o * S / 4 + 2] + center[2]];
     for (let j = 1; j <= n; j++) for (let i = 1; i <= n; i++) {
@@ -1240,13 +1243,16 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const nn = [I8[q + 16] / 127, I8[q + 17] / 127, I8[q + 18] / 127], cs = clamp(dot(unit(nn), u0), -1, 1), slope = Math.acos(cs) * 57.29578;
       const cliff = U[q + 36] / 255, scree = U[q + 37] / 255, boulder = U[q + 38] / 255, convex = U[q + 40] / 255, talus = U[q + 42] / 255, id = PL.BIOME_IDS[b.bio[o]] || 'grassland', bare = STN_BARE[id] || 0;
       const shoreH = !wk && dep < 0 ? -dep : NaN, seaShore = !wk && e > 0 && e < 1.6 && Math.abs(shoreH - e) < 0.2, shore = Number.isFinite(shoreH) && shoreH < 3 ? shoreH : NaN;
-      const fld = stoneField(u0), site = RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder, biome: id, field: fld });
+      // Water with a Water Lab recipe in use for its kind (waterlab.js) takes the recipe's rocks; all else, and every kind without one, rockgen's own.
+      let lab = null; if (LABON && (wk || Number.isFinite(shore))) { const f = world.waterFacts(u0[0], u0[1], u0[2]), salt = wk === 1 || seaShore;
+        lab = WLB.site({ water: wk, depth: wk ? dep : 0, shore, seaShore, slope: salt ? world.coastSlope(u0[0], u0[1], u0[2]) : slope, cliff: salt ? 0 : cliff, beside: f.width > 0 ? 3 : 2, width: f.width, tidal: f.tidal, area: f.lake ? f.area : undefined, meanDepth: f.lake ? f.depth : undefined, wet: f.lake ? f.wet : 0 }, 0.3); }
+      const fld = stoneField(u0), site = lab || RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder, biome: id, field: fld });
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
       const pe = pos(o + 1), pn = pos(o + g), ge = (len(pe) - rho) / cell, gn2 = (len(pn) - rho) / cell, ex = unit([pe[0] - p0[0], pe[1] - p0[1], pe[2] - p0[2]]), ny = unit([pn[0] - p0[0], pn[1] - p0[1], pn[2] - p0[2]]);
-      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = STN_SNOW[id] && !wk ? 2 + STN_SNOW[id] : STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish; over 1.5, snow on it (2 + how much)
+      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = lab ? lab.moss * (wk ? 0 : 1) : STN_SNOW[id] && !wk ? 2 + STN_SNOW[id] : STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish; over 1.5, snow on it (2 + how much)
       // A place's stones share a look (one rock, weathered alike): their tint from the field, a little of their own.
-      const lith = stoneField(u0, 1);
+      const lith = lab ? lab.tone : stoneField(u0, 1);
       const put = (ox, oz, kind, v, dia, tint, child) => {
         if (ox < -cell || oz < -cell || ox > 2 * cell || oz > 2 * cell) return; const e0 = e + ge * ox + gn2 * oz, yaw = rnd() * 6.2832;
         // Shapes vary past the models' own: stretched along, squat or tall, a little; rubble and fragments the most.
@@ -1263,7 +1269,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         if (dia > 0.5) hits.push(P[0] + center[0], P[1] + center[1], P[2] + center[2], dia * 0.42 * fl * (1 - sink * 0.6), dia * Math.max(st, 1), kind); };
       for (let m = 0; m < cnt; m++) {
         const ox = rnd() * cell, oz = rnd() * cell; let pk = rnd() * kw, kind = site.kinds[0][0]; for (const k of site.kinds) { pk -= k[1]; if (pk <= 0) { kind = k[0]; break; } }
-        const v = Math.floor(rnd() * STN.VAR), dia = RGN.size(site.size, rnd()) * (kind === 'spire' ? 0.6 : 1), tint = lith * 0.7 + rnd() * 0.3;
+        let dia; if (site.pick) { const pp = site.pick(rnd); kind = pp.kind; dia = pp.dia; } else dia = RGN.size(site.size, rnd()) * (kind === 'spire' ? 0.6 : 1); const v = Math.floor(rnd() * STN.VAR), tint = lith * 0.7 + rnd() * 0.3;
         put(ox, oz, kind, v, dia, tint, false);
         // A cluster: a few smaller stones about it (its fragments, or the heap it tops), of the same rock, nearer the larger it is.
         if (site.cluster && dia > 0.35 && rnd() < site.cluster) { const nk = 2 + Math.floor(rnd() * (dia > 1.5 ? 6 : 4));
@@ -1778,7 +1784,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   async function land(p, lat, lon, size, pname, aoi) {
     if (busy) return; busy = true; box.classList.add('busy'); const note = active ? say : status, btn = $p('gvLand'); if (btn) btn.disabled = true;
     try {
-      p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p, loadEdits(p)), source = PL.sourceId(p, lat, lon), P = PL.patch(w, lat, lon, size);
+      p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p, loadEdits(p)), source = PL.sourceId(p, lat, lon);
+      // The square is cut from the planet with its rivers and lakes, as the globe shows it: worked out here if they are not there yet
+      // (a planet opened from the list, or landed on before its water had come).
+      if (!w.hydro) { note('Tracing the planet\'s rivers and lakes…', 'busy'); await new Promise((r) => setTimeout(r, 30)); w.enableWater(); }
+      const P = PL.patch(w, lat, lon, size);
       // Open sea is not a place to work: a square needs some land in it.
       { let dry = 0; for (let j = 0; j < 24 && !dry; j++) for (let i = 0; i < 24 && !dry; i++) if (P.height((i / 23 - 0.5) * size, (j / 23 - 0.5) * size) > 0.3) dry = 1; if (!dry) { note('That square is all sea. Choose a spot with some land in it.', 'error'); return; } }
       const nm = (aoi && aoi.name) || `${pname || PL.nameFor(p)} · ${where(lat, lon)}`, A = ML().areas, same = (x) => x.kind === 'planet' && PL.sourceId(x.planet, x.lat, x.lon) + '|' + x.size === source + '|' + size;

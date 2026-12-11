@@ -330,11 +330,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     for (let j = 0; j < w; j++) { const z = j * c - size / 2; for (let i = 0; i < w; i++) dv[j * w + i] = world.height(i * c - size / 2, z); if (j % 100 === 99) { status(`Shaping the ground… ${Math.round(j / w * 100)}%`, 'busy'); await tick(); } }
     // The hydrology's window: the square and a halo, the water lying flat on it and marked as water.
     status('Filling the lakes and tracing the drainage…', 'busy'); await tick();
-    const cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, hz = new Float32Array(NH * NH), mask = L == null ? null : new Uint8Array(NH * NH); let any = 0;
-    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) { const h = world.height((i - hc) * cell - size / 2, (j - hc) * cell - size / 2), k = j * NH + i; if (mask && h < L - 0.03) { mask[k] = 1; any++; hz[k] = L; } else hz[k] = h; }
+    const cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, hz = new Float32Array(NH * NH), W = world.waters || null, mask = L == null && !W ? null : new Uint8Array(NH * NH); let any = 0;
+    // A square of a planet brings the planet's lakes (world.waters, planet.js): each lies flat at the planet's own level.
+    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) { const x = (i - hc) * cell - size / 2, z = (j - hc) * cell - size / 2, h = world.height(x, z), k = j * NH + i; let lv = L != null && h < L - 0.03 ? L : NaN;
+      if (W && lv !== lv) { const wl = W.level(x, z); if (h < wl - 0.03) lv = wl; } if (lv === lv) { mask[k] = 1; any++; hz[k] = lv; } else hz[k] = h; }
     const hgrid = { z: hz, n: NH, hc, haloM: hc * cell, nodata: null, mappedLine: null, mappedWater: any ? mask : null };
-    let mapped = null; const line = world.stream(size * 0.75 + hc * cell * 1.5);
-    if (line && window.HRDEMHydro) { mapped = { lines: [line], polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines([line.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])], NH); }
+    // The watercourses handed over as mapped ones: the river valley's stream, or a planet's own rivers (world.streams).
+    let mapped = null; const reach = size * 0.75 + hc * cell * 1.5, line = world.stream(reach), lines = (line ? [line] : []).concat(world.streams ? world.streams(reach) : []).filter((l) => l.length > 1);
+    if (lines.length && window.HRDEMHydro) { mapped = { lines, polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines(lines.map((ln) => ln.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])), NH); }
     let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = world.layout ? world.layout(PAINT.n) : PW.biomes(world, PAINT.n); /* a square of a planet brings the globe's own biomes (planet.js) */ PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
     status('Growing the forest…', 'busy'); await tick();
     T.applyDEM(heights, size, size, { origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped, ...info });
@@ -342,7 +345,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     { const fs = $p('fogSlider'); if (fs && size > 1250 && Number(fs.value) < size * 0.6) { fs.value = String(Math.round(size * 0.6)); fs.dispatchEvent(new Event('input', { bubbles: true })); } }
     // Stand on dry, gentle ground, looking at the middle.
     if (typeof S !== 'undefined' && typeof heightAt === 'function') {
-      const dry = (x, z) => (L == null || world.height(x, z) > L + 0.6) && Math.abs(world.height(x + 3, z) - world.height(x - 3, z)) < 2.2;
+      const dry = (x, z) => (L == null || world.height(x, z) > L + 0.6) && !(world.waters && world.height(x, z) < world.waters.level(x, z) + 0.6) && Math.abs(world.height(x + 3, z) - world.height(x - 3, z)) < 2.2;
       let at = null; for (let r = 0; r < size * 0.45 && !at; r += size / 40) for (let q = 0; q < 12 && !at; q++) { const x = -size * 0.18 + r * Math.cos(q * 0.524), z = size * 0.29 + r * Math.sin(q * 0.524); if (Math.abs(x) < size * 0.47 && Math.abs(z) < size * 0.47 && dry(x, z)) at = [x, z]; }
       if (at) { S.camera.x = at[0]; S.camera.z = at[1]; S.camera.y = heightAt(at[0], at[1]) + 2.05; S.camera.yaw = Math.atan2(-at[0], at[1]) || 0; }
     }

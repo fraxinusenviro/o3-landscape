@@ -1416,8 +1416,13 @@ if(typeof PAINT!=='undefined'&&PAINT.cells&&PAINT.stands.some(st=>st.rocks)){con
 // Items the user placed from the model library.
 for(const it of S.placed)if(SPECIES[it.item]){const gs=G[it.item==='rock'?rockKey(it.scale,it.x,it.z):it.item];lists[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
 // The channels' own pieces: cobbles and boulders on the bed, large wood across and along it, root wads at undercut banks.
+// The Water Lab's recipes in use (waterlab.js, waterlab-studio.js): their rocks on the channels' beds and banks (in place of the
+// channels' own stones) and round the standing water and the coast. A stone's shape picks its model (rounded, angular, slab), and
+// its rock type steers its tone. With no recipe in use, nothing here changes.
+const WLS=typeof waterLabScene==='function'?waterLabScene():null,labRock=(x,y,z,sc,yaw,shape,tone)=>{const gs=G.rock,vi=shape==='Slab'?4:shape==='Angular'?(rand()<.5?1:3):(rand()<.5?0:2);lists[gs[vi%gs.length]].push(x,y,z,sc,yaw,clamp(tone+.3*(rand()-.5),0,1),rand(),0);};
+if(WLS)for(const r of WLS.still)labRock(r.x,heightAt(r.x,r.z)-r.size*r.sink,r.z,r.size,rand()*TAU,r.shape,r.tone);
 if(CHAN.inst){const push=(name,it,lean=0)=>{const gs=G[name];lists[gs[Math.floor(rand()*gs.length)]].push(it.x,S.min+(it.y-S.min)*S.ve,it.z,it.scale,it.yaw,rand(),rand(),it.lean||lean);};
-  for(const r of CHAN.inst.rocks)push(rockKey(r.scale,r.x,r.z),r);if(S.deadwood){for(const w of CHAN.inst.wood)push('log',w);for(const w of CHAN.inst.rootwads)push('stump',w);}}
+  if(WLS&&WLS.channel)for(const r of WLS.channel)labRock(r.x,S.min+(r.y-S.min)*S.ve,r.z,r.scale,r.yaw,r.shape,r.tone);else for(const r of CHAN.inst.rocks)push(rockKey(r.scale,r.x,r.z),r);if(S.deadwood){for(const w of CHAN.inst.wood)push('log',w);for(const w of CHAN.inst.rootwads)push('stump',w);}}
 let logCount=0;
 if(S.deadwood){
   // Coarse woody debris: fallen logs and stumps on the forest floor, where there is (or the model grows) tree cover.

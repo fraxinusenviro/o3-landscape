@@ -860,7 +860,8 @@ existing ground beyond each toe (*Width ▸ As wide as the design at each statio
 may go). A berm across a valley is then drawn wide where it is tall and narrow at the valley sides. All the sections of a
 frame still share one scale; each writes how far it reaches left and right of the centreline. `tools/check-berm.js` is the
 headless check: it builds a berm across the demonstration terrain's valley and makes its plan-and-profile and
-cross-section sheets.
+cross-section sheets. `node tools/check-berm.js balanced` borrows the berm's fill from a bench cut into the valley side beside it
+at the crest's level, run into the hillside until the design's cut matches its fill, and draws the bench in the same sheets.
 
 **Profile** (＋ ▸ Profile and sections) is the same profile and sections full pane for the line in hand, with *Make a sheet*.
 

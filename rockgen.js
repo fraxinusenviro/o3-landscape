@@ -138,7 +138,7 @@
    *   desert, badlands, gold: angular blocks, slabs and spires, wind-cut;   volcanic, glass: rough angular rubble and blocks;
    *   ice: a few erratics and blocks, deep in the snow;   grassland, heath: a few low boulders, half buried;   the forests: fewer still, mossed (as the globe draws them). */
   const OPEN = {
-    tundra: { n: 4, k: [['boulder', 5], ['block', 2], ['rubble', 2]], sz: [0.25, 3.4], cl: 0.3, sink: 0.3 },
+    tundra: { n: 5, k: [['boulder', 5], ['block', 2], ['rubble', 2]], sz: [0.25, 3.4], cl: 0.3, sink: 0.3 },
     alpine: { n: 5, k: [['boulder', 4], ['block', 3], ['rubble', 3], ['slab', 1]], sz: [0.2, 3], cl: 0.35, sink: 0.22 },
     savanna: { n: 3, k: [['boulder', 6], ['block', 1]], sz: [0.3, 3.8], cl: 0.55, sink: 0.18 },
     steppe: { n: 3.5, k: [['slab', 3], ['block', 3], ['boulder', 2], ['rubble', 1]], sz: [0.2, 2.2], cl: 0.3, sink: 0.25 },
@@ -151,7 +151,7 @@
     ice: { n: 1.2, k: [['boulder', 4], ['block', 3], ['rubble', 1]], sz: [0.25, 2.6], cl: 0.3, sink: 0.45 },
     rock: { n: 2, k: [['block', 3], ['boulder', 2], ['rubble', 2]], sz: [0.2, 2.6], cl: 0.35, sink: 0.2 },
     grassland: { n: 1.8, k: [['boulder', 5], ['block', 1]], sz: [0.2, 2], cl: 0.25, sink: 0.35 },
-    heath: { n: 2.4, k: [['boulder', 5], ['block', 2]], sz: [0.2, 2.4], cl: 0.25, sink: 0.35 },
+    heath: { n: 3, k: [['boulder', 5], ['block', 2]], sz: [0.2, 2.4], cl: 0.25, sink: 0.35 },
     violet: { n: 1.8, k: [['boulder', 4], ['block', 2]], sz: [0.2, 2.2], cl: 0.3, sink: 0.3 },
     _: { n: 1, k: [['boulder', 4], ['block', 1]], sz: [0.25, 2.4], cl: 0.15, sink: 0.3 },
   };

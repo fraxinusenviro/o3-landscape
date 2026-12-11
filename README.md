@@ -259,6 +259,13 @@ drifts of snow, a river's ice rougher and pressed into ridges across its flow. *
 deeper, with a **cap of snow** on their tops and the snow drifted up round their feet. The **sun's shadows** keep
 further off a surface the sun only grazes, so a low sun no longer draws stripes of false shadow over flat ground.
 
+**Tundra and heath.** Near the eye the ground of the tundra and the heath is a **mosaic** of what grows a hand high,
+in patches a metre or two across: russet dwarf shrubs, dark green crowberry, golden sedge and pale grey **lichen**,
+over low **hummocks**, with **frost boils** (round patches of bare gravel a metre or so across) here and there. Its
+**dwarf shrubs** are russet or dark green, not bright green, and denser and lower; its sedge and grass are golden.
+Where a boreal forest is opened up, the open ground grows the **heath's plants**, not the forest floor's. There are
+more stones on the tundra and the heath.
+
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade

@@ -403,6 +403,17 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
       float ph=dot(Wr,w3)*24.+vnoise(Wr*.9)*3.+vnoise(Wr*.23)*6.,f=fract(ph/6.2832),amp=.11*kr*sd*(.55+.45*vnoise(Wr*.33)),sl=f<.65?1./.65:-1./.35;
       n=normalize(n-wd*sl*amp);col*=mix(1.,.96+.07*smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f)),sd*kr);}
     if(kp>0.){vec3 c=floor(Wr*9.);float hp=hash(c);if(hp>.982)col=mix(col,col*vec3(.5,.45,.4)*(.7+.6*hash(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(Wr*9.)-.5)));}}
+  // Tundra and heath (the heath and lichen grounds): near the eye, a mosaic of what grows a hand high, in patches a metre or
+  // two across: russet dwarf shrubs, dark green crowberry, golden sedge, pale grey lichen; the ground in low hummocks; and
+  // frost boils, round patches of bare gravel a metre or so across, a few in every hundred square metres. Faded with distance.
+  float tu=(w[1]+w[6])*(1.-snow);if(tu>.05&&!off(2)){vec3 Wt=vTex*3.2;float km=vis(.7),kh=vis(.5);
+    if(km>0.){float m1=vnoise(Wt*.5+3.)+.25*vnoise(Wt*2.1),m2=vnoise(Wt*.8+11.)+.2*vnoise(Wt*2.7+4.),m3=vnoise(Wt*.37+17.)+.3*vnoise(Wt*1.9+8.),m4=vnoise(Wt*.21+29.);
+      float pr=smoothstep(.62,.8,m1),pd=smoothstep(.66,.82,m2)*(1.-pr),pl=smoothstep(.72-.25*w[6]/max(tu,.05),.86,m3)*(1.-pr*.6),pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
+      vec3 t=mix(col,vec3(.21,.12,.05),pg*.55);t=mix(t,vec3(.2,.05,.025)*(.7+.6*vnoise(Wt*4.3)),pr*.85);t=mix(t,vec3(.035,.05,.02)*(.8+.4*vnoise(Wt*5.)),pd*.8);t=mix(t,vec3(.5,.5,.42)*(.8+.35*vnoise(Wt*6.1)),pl*.9);
+      col=mix(col,t,tu*km);rough=mix(rough,.95,pl*tu*km);}
+    if(kh>0.){float h0=vnoise(Wt*.75+5.),hx=vnoise((Wt+vec3(.2,0.,0.))*.75+5.)-h0,hy=vnoise((Wt+vec3(0.,.2,0.))*.75+5.)-h0,hz=vnoise((Wt+vec3(0.,0.,.2))*.75+5.)-h0;vec3 gh=vec3(hx,hy,hz)/.2*.35;gh-=up*dot(gh,up);n=normalize(n-gh*tu*kh);col*=mix(1.,.88+.24*h0,tu*kh*.6);}
+    float kb=vis(1.2);if(kb>0.){vec3 Wb=Wt/5.5,cb=floor(Wb),fb=fract(Wb)-.5;float hb=hash(cb+.5),rb=.18+.12*hash(cb+7.3);vec3 ob=vec3(hash(cb+1.1),hash(cb+2.2),hash(cb+3.3))-.5;float db=length((fb-ob*.4)-up*dot(fb-ob*.4,up))+.06*(vnoise(Wt*1.7)-.5);
+      if(hb>.62){float bm=(1.-smoothstep(rb-.04,rb+.03,db))*tu*kb;col=mix(col,uGAvg[8]*tintL*(.75+.5*vnoise(Wt*7.))*(.85+.3*hash(floor(Wt*12.))),bm);n=normalize(mix(n,up,bm*.6));rough=mix(rough,.9,bm);}}}
   // Snow: wind-cut, as on an ice cap. Low drifts some metres long, lying along the wind, and sastrugi in them (sharp ridges
   // a few decimetres across, scoured along the wind); the hollows between a little bluer. Each faded as it gets too fine to see.
   if(snow>.04&&!off(2)){vec3 Ws=vTex*3.2,w3=normalize(vec3(.3,.2,.93)),w4=normalize(cross(w3,vec3(.6,.7,-.2)));float a=dot(Ws,w3),b=dot(Ws,w4),kd=vis(2.5),ks=vis(.35),hg=0.;vec2 g=vec2(0.);
@@ -556,7 +567,7 @@ out vec3 vP,vLN,vN,vRel;out vec2 vUV,vTint;out float vPart,vAO,vId,vSh,vSc,vHue;
 void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPos.y,aPos.x*s+aPos.z*c)*iPos.w,ln=vec3(aNorm.x*c-aNorm.z*s,aNorm.y,aNorm.x*s+aNorm.z*c);
   float ph=uTime*uWind.z*.35+iRot.x*3.+dot(iPos.xyz,vec3(.07));vec3 sp=lp;sp.xz+=vec2(sin(ph),cos(ph*.83))*uWind.x*lp.y*aPos.y*4.;if(aPart>1.5)sp+=ln*sin(uTime*uWind.z+dot(lp,vec3(2.3)))*uWind.y*.12;
   vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));
-  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;float hq=floor(iRot.y*.5);vHue=hq;vTint=vec2(iRot.y-2.*hq,fract(iRot.z)*uDry);vId=iId;vSc=iPos.w;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
+  vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;float hq=floor(iRot.y*.5);vHue=hq;vTint=vec2(iRot.y-2.*hq,fract(iRot.z)*uDry*(iRot.z>=1.?-1.:1.));vId=iId;vSc=iPos.w;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
   const PLANT_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
 ${AIRP}
@@ -582,7 +593,7 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
   else if(vPart<4.5)base=uAvg*mix(.75,1.15,n3(vP*9.))*(.55+.6*clamp(vAO,0.,1.));
   else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
   if(vPart>1.5){float r=fract(sin(vId*91.7+3.1)*43758.5);base*=mix(.86,1.14,r);base=mix(base,base*vec3(1.08,1.05,.78),step(.68,fract(r*7.3))*.5);base=alien(base,vHue);} // no two crowns quite the same green
-  base=mix(base,base*vec3(1.4,1.12,.55),vTint.y)*vTint.x;
+  base=(vTint.y<0.?mix(base,base*vec3(1.75,.6,.38)+vec3(.02,0.,0.),-vTint.y):mix(base,base*vec3(1.4,1.12,.55),vTint.y))*vTint.x; // dry: straw; under 0 (cold country's dwarf shrubs): russet
   if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
   if(uBake>.5){o=uBake<1.5?vec4(base,1.):vec4(n*.5+.5,clamp(vAO,0.,1.));return;} // for a far tree's pictures: its colour before any light, then which way each part of it faces and how shut in it is
   base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*(leaf?.7:.45));
@@ -996,14 +1007,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
   const COVER = {
     grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6]],
-    steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4]], heath: [['heath', 0.09, 0.3, 0.4], ['sedge', 0.08, 0.3, 0.4], ['grass', 0.1, 0.35, 0.5]],
+    steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4]], tundra: [['heath', 0.16, 0.2, 0.5], ['sedge', 0.12, 0.3, 0.4]], heath: [['heath', 0.18, 0.24, 0.5], ['sedge', 0.1, 0.3, 0.4], ['grass', 0.1, 0.35, 0.5]],
     taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], rock: [],
-    alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.2, 0.3, 0.4], ['heath', 0.05, 0.25, 0.4]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
+    alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
     mangrove: [['sedge', 0.04, 0.4, 0.4]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
-  const DRY_LAND = { desert: 1, badlands: 1, gold: 1, chaparral: 1 };
+  const DRY_LAND = { desert: 1, badlands: 1, gold: 1, chaparral: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
   const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
@@ -1104,13 +1115,13 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** What grows on the ground of one quarter of a small tile: made when the eye comes near. */
   function makeCover(c, sb, qi) {
     const R = world.R, d = [0, 0, 0], G4 = 4, bio = [], lists = new Map(), cvq = [0, 0, 0, 0]; let s = (c.seed ^ (qi * 40503 + 977)) | 0; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
-    for (let j = 0; j < G4; j++) for (let i = 0; i < G4; i++) { PL.faceDir(c.f, sb.u0 + (i + 0.5) / G4 * c.size, sb.v0 + (j + 0.5) / G4 * c.size, d); const wk = world.water(d[0], d[1], d[2], 1, cvq), e = cvq[1]; bio.push(e > 0.4 && !wk ? world.biome(d[0], d[1], d[2], e, 0) : ''); }
+    for (let j = 0; j < G4; j++) for (let i = 0; i < G4; i++) { PL.faceDir(c.f, sb.u0 + (i + 0.5) / G4 * c.size, sb.v0 + (j + 0.5) / G4 * c.size, d); const wk = world.water(d[0], d[1], d[2], 1, cvq), e = cvq[1]; let id = e > 0.4 && !wk ? world.biome(d[0], d[1], d[2], e, 0) : ''; if (id && world.cover) { const cv = world.cover(d[0], d[1], d[2], id); if (cv.open !== id && rnd() > cv.k) id = cv.open; } bio.push(id); } // where a forest is opened up, its open country's plants
     const area = c.edge * c.edge / (G4 * G4);
     for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
       for (const [nm, den, hh, sp] of C) { const nv = COVER_MAT[nm].n; if (!nv || nm === 'grass' && grassTypes()) continue; /* grass is blades now (below), where they can be drawn */ let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
         for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
-          arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : DRY_LAND[bio[q]] ? (nm === 'sedge' ? 0.6 + 0.35 * ti : 0.45 + 0.25 * ti) : 0); } } }
+          arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : DRY_LAND[bio[q]] ? (nm === 'sedge' ? 0.6 + 0.35 * ti : 0.45 + 0.25 * ti) : COLD_LAND[bio[q]] ? (nm === 'sedge' ? 0.4 + 0.4 * ti : nm === 'heath' && rnd() < 0.6 * COLD_LAND[bio[q]] ? 1.35 + 0.55 * ti : 0) : 0); } } }
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
   }
 
@@ -1120,7 +1131,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * of small tiles round the eye (cells of 0.2 m to 11 m, 0.5 m to 30 m, 1.1 m to 64 m) are filled with clumps where
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
-  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.15], heath: ['hair', 0.38, 0.2], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
+  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.4], heath: ['hair', 0.38, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
     alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying

@@ -29,3 +29,47 @@ test('a profile is drawn whole whatever exaggeration is asked', () => {
   for (const ve of [0, 1, 10, 100]) { const f = S.normFrame({ type: 'profile', id: 'p', x: 0, y: 0, w: 200, h: 80, ve }), svg = S.buildFrames([f], { measure, profiles: { p: { name: 'L', rows } } }, 200, 80);
     const ys = [...svg.matchAll(/[ML]([\d.-]+)[ ,]([\d.-]+)/g)].map((m) => +m[2]); assert.ok(ys.length > 10); assert.ok(Math.min(...ys) >= -0.01 && Math.max(...ys) <= 80.01, `ve ${ve}: ${Math.min(...ys)}..${Math.max(...ys)}`); }
 });
+
+/* ---- station labels on a plan, and the key of a profile or a section ---- */
+const overlap = (a, b) => a.x - a.w / 2 < b.x + b.w / 2 && a.x + a.w / 2 > b.x - b.w / 2 && a.y - a.h / 2 < b.y + b.h / 2 && a.y + a.h / 2 > b.y - b.h / 2;
+const along = (n, stepM, mmPerM, y = 40) => Array.from({ length: n }, (_, i) => ({ s: i * stepM, x: 5 + i * stepM * mmPerM, y, nx: 0, ny: -1 }));
+test('station labels are thinned to one round interval at which none touch', () => {
+  // ticks every 10 m, 2.5 mm apart (1:4000): a label is about 6 mm wide, so every 50 m is the closest that clears
+  const st = along(56, 10, 0.25), L = S.stationLabels(st, { w: 160, h: 80, measure });
+  assert.ok(L.length >= 5, String(L.length)); assert.equal(L[0].text, '0+000'); const gaps = new Set(L.slice(1).map((q, i) => q.s - L[i].s)); assert.equal(gaps.size, 1, [...gaps].join()); assert.equal([...gaps][0], 50);
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) assert.ok(!overlap(L[i], L[j]), `${L[i].text} meets ${L[j].text}`);
+  // with room to spare every tick is labelled
+  assert.equal(S.stationLabels(along(6, 20, 1), { w: 160, h: 80, measure }).length, 6);
+});
+test('a station label keeps inside the frame, off the furniture, and stands off the line on the side asked', () => {
+  const st = along(11, 20, 1), L = S.stationLabels(st, { w: 100, h: 80, measure }); assert.ok(L.length && L.every((q) => q.x + q.w / 2 <= 100 && q.x - q.w / 2 >= 0), 'inside the frame'); assert.ok(L.every((q) => q.y < 40), 'above the line (ny −1)');
+  const under = S.stationLabels(st.map((q) => ({ ...q, ny: 1 })), { w: 300, h: 80, measure }); assert.ok(under.every((q) => q.y > 40));
+  const avoid = [{ x: 45, y: 37, w: 12, h: 10 }], kept = S.stationLabels(st, { w: 300, h: 80, measure, avoid }); assert.ok(kept.length && kept.every((q) => !overlap(q, avoid[0])));
+});
+test('the two ends of a closed outline do not both take the same place', () => {
+  const n = 36, st = Array.from({ length: n }, (_, i) => { const a = i / (n - 0.3) * 2 * Math.PI; return { s: i * 10, x: 60 + 30 * Math.cos(a), y: 60 + 30 * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }; });
+  const L = S.stationLabels(st, { w: 120, h: 120, measure }); assert.ok(L.length >= 4); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) assert.ok(!overlap(L[i], L[j]), `${L[i].text} meets ${L[j].text}`);
+  for (const q of L) assert.ok(Math.hypot(q.x - 60, q.y - 60) > 30, 'outside the outline');
+});
+test('a plan frame writes its station labels as type, unless they are turned off', () => {
+  const f = S.normFrame({ type: 'plan', id: 'pl', x: 0, y: 0, w: 160, h: 80 }), c = { measure, plans: { pl: { href: 'data:,', scale: 4000, stations: along(30, 10, 0.25) } } };
+  assert.equal(f.stations, true); const svg = S.buildFrames([f], c, 160, 80); assert.ok(svg.includes('>0+000<') && svg.includes('>0+050<') && !svg.includes('>0+010<'));
+  assert.ok(!S.buildFrames([{ ...f, stations: false }], c, 160, 80).includes('>0+000<'));
+});
+test('water in a section runs from shore to shore at its level', () => {
+  const pts = []; for (let o = -10; o <= 10; o += 1) { const design = 20 + Math.abs(o) * 0.5; pts.push({ o, ground: 25, design, water: design < 22.2 ? 22.2 : NaN }); }
+  const runs = S.waterRuns(pts); assert.equal(runs.length, 1); assert.ok(Math.abs(runs[0].level - 22.2) < 1e-9); assert.ok(Math.abs(runs[0].o0 + 4.4) < 1e-6 && Math.abs(runs[0].o1 - 4.4) < 1e-6, `${runs[0].o0}..${runs[0].o1}`);
+  assert.equal(S.waterRuns(pts.map((p) => ({ ...p, water: NaN }))).length, 0);
+});
+test('cross-sections carry their key, with the water level only where there is water', () => {
+  const sec = (wet) => ({ name: 'Pond', sections: [0, 10, 20].map((s) => ({ s, pts: Array.from({ length: 21 }, (_, i) => { const o = i - 10, design = 20 + Math.abs(o) * 0.5; return { o, ground: 25, design, water: wet && design < 22 ? 22 : NaN }; }) })) });
+  const f = S.normFrame({ type: 'sections', id: 'x', x: 0, y: 0, w: 220, h: 120 }), dry = S.buildFrames([f], { measure, sections: { x: sec(false) } }, 220, 120), wet = S.buildFrames([f], { measure, sections: { x: sec(true) } }, 220, 120);
+  for (const t of ['Existing ground', 'Design surface', 'Cut', 'Fill']) assert.ok(dry.includes(`>${t}<`), t); assert.ok(!dry.includes('>Water level<')); assert.ok(wet.includes('>Water level<')); assert.ok(wet.includes(S.KEY.water.color) && !dry.includes(S.KEY.water.color));
+  const ys = [...wet.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => +m[2]); assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= 120, 'sections stay in the frame below the key');
+  assert.deepEqual(S.terrainKey('#000', true).map((q) => q.label), ['Existing ground', 'Design surface', 'Cut', 'Fill', 'Water level']);
+});
+test('a profile series with gaps is drawn as separate runs, not joined across them', () => {
+  const rows = []; for (let s = 0; s <= 200; s += 10) rows.push({ s, ground: 100, design: 99, water: s < 50 || s > 150 ? 99.5 : NaN });
+  const f = S.normFrame({ type: 'profile', id: 'p', x: 0, y: 0, w: 200, h: 80 }), svg = S.buildFrames([f], { measure, profiles: { p: { name: 'L', rows, series: [{ key: 'water', label: 'Water level', color: '#123456' }] } } }, 200, 80);
+  assert.equal([...svg.matchAll(/<path[^>]*stroke="#123456"/g)].length, 2);
+});

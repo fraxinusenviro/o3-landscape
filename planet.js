@@ -47,9 +47,11 @@
   }
   /** Octaves of noise, each half the size and half the strength of the one before; about −1..1. Not rescaled by the number
    *  of octaves, so leaving the fine ones out changes nothing but the detail. */
-  function fbm3(n, x, y, z, oct) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { s += a * n(x * f, y * f, z * f); a *= 0.5; f *= 2; } return s * 1.6; }
+  // A fractional count of octaves fades the last one in (2.5: two, and half of the third), so that as the detail asked for
+  // changes smoothly the ground does too: no octave switches on at once between one level of detail and the next.
+  function fbm3(n, x, y, z, oct) { const m = Math.ceil(oct); let s = 0, a = 0.5, f = 1; for (let i = 0; i < m; i++) { s += a * n(x * f, y * f, z * f) * (i < m - 1 ? 1 : oct - i); a *= 0.5; f *= 2; } return s * 1.6; }
   /** Ridged noise, about 0..1: sharp crests where the noise crosses zero. Octaves after the first have a mean of zero. */
-  function ridged3(n, x, y, z, oct) { let s = 0, a = 1, f = 1; for (let i = 0; i < oct; i++) { const v = 1 - Math.abs(n(x * f, y * f, z * f)), r = v * v; s += i ? a * (r - 0.62) : r; a *= 0.5; f *= 2.03; } return s; }
+  function ridged3(n, x, y, z, oct) { const m = Math.ceil(oct); let s = 0, a = 1, f = 1; for (let i = 0; i < m; i++) { const v = 1 - Math.abs(n(x * f, y * f, z * f)), r = v * v; s += i ? a * (r - 0.62) * (i < m - 1 ? 1 : Math.min(1, oct - i)) : r; a *= 0.5; f *= 2.03; } return s; }
 
   /* THE SIZE. A radius in metres. Nothing in the engine limits it (tiles are streamed and positions are kept relative to the
    * viewer); these bounds are where it stays a "small planet": under 1.5 km the horizon is a few steps away, and past
@@ -64,14 +66,29 @@
     p = p || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
       sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1),
-      ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0 };
+      ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0,
+      open: clamp(Math.round(num(p.open, 0) * 20) / 20, 0, 1), dens: clamp(Math.round(num(p.dens, 1) * 20) / 20, 0.25, 1.75), cover: clamp(Math.round(num(p.cover, 0)), 0, 2) };
   }
+  /* LAND COVER. Three settings say how much of the land is wooded, apart from what the climate makes of it (the biomes,
+   * which stay as they are underneath, so putting the forest back is the same forest):
+   *   open   0..1   how open the world is: 0 forest wherever the biome is forest; up to 1, clearings widen into open
+   *                 country and the forest keeps to scattered stands (a coherent field of stands, its threshold moved);
+   *   dens   0.25..1.75  how thickly the trees stand within the stands that remain (1 as generated): the same trees,
+   *                 fewer or more of them (each place has a fixed rank, so thinning takes some away and moves none);
+   *   cover  0 forest as generated, 1 no forest (the forest biomes become their open country: meadow, heath, montane
+   *                 grassland; the scattered trees of savanna and grassland stay), 2 no trees at all.
+   * One query (make's `cover`) gives, at a place, the chance that a tree stands there and how closed the canopy is, and so
+   * drives the trees near and far, the ground's colour from afar, the forest floor and the grass under it alike. */
+  const LAND_DEFAULTS = { open: 0, dens: 1, cover: 0 };
+  const landKey = (p) => (p.open !== 0 || p.dens !== 1 || p.cover ? `:v${p.open},${p.dens},${p.cover}` : '');
   /** The source id of a square landed at lat, lon (degrees): everything needed to make it again but its size. */
   // The mountains' kind and sharpness are written only when they are not as before, so older ids still read the same.
   // A planet with roads adds ':1' after them.
   const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 || p.roads ? `:${p.ridge}:${p.sharp}` + (p.roads ? ':1' : '') : '');
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')); return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0 }), lat: +m[9], lon: +m[10] } : null; }
+  // The land cover, when it is not as generated, adds ':v' with its three settings.
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || ''));
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11] }), lat: +m[12], lon: +m[13] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -88,13 +105,13 @@
   const BIOMES = {
     ice: { name: 'Ice cap', rgb: [232, 239, 244], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 0, 0, 1] },
     tundra: { name: 'Tundra', rgb: [134, 132, 100], trees: 0.05, mix: [0.15, 0, 0.85], ground: [0, 0.6, 0, 0, 0, 0, 0.4, 0] },
-    taiga: { name: 'Boreal forest', rgb: [40, 70, 50], trees: 0.82, mix: [0.86, 0.08, 0.06], ground: [0, 0, 0.2, 0.8, 0, 0, 0, 0] },
+    taiga: { name: 'Boreal forest', open: 'heath', rgb: [40, 70, 50], trees: 0.82, mix: [0.86, 0.08, 0.06], ground: [0, 0, 0.2, 0.8, 0, 0, 0, 0] },
     steppe: { name: 'Cold steppe', rgb: [152, 146, 100], trees: 0.035, mix: [0.1, 0.1, 0.8], ground: [0.55, 0, 0, 0, 0, 0.1, 0.35, 0] },
-    temperate: { name: 'Temperate forest', rgb: [56, 96, 46], trees: 0.86, mix: [0.24, 0.66, 0.1], ground: [0.2, 0, 0.8, 0, 0, 0, 0, 0] },
+    temperate: { name: 'Temperate forest', open: 'grassland', rgb: [56, 96, 46], trees: 0.86, mix: [0.24, 0.66, 0.1], ground: [0.2, 0, 0.8, 0, 0, 0, 0, 0] },
     grassland: { name: 'Grassland', rgb: [126, 150, 72], trees: 0.03, mix: [0, 0.4, 0.6], ground: [1, 0, 0, 0, 0, 0, 0, 0] },
     desert: { name: 'Desert', rgb: [206, 178, 126], trees: 0.012, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.15, 0.85, 0, 0] },
     savanna: { name: 'Savanna', rgb: [166, 154, 80], trees: 0.06, mix: [0, 0.7, 0.3], ground: [0.6, 0, 0, 0, 0, 0.4, 0, 0] },
-    jungle: { name: 'Tropical forest', rgb: [28, 82, 36], trees: 1, mix: [0, 0.9, 0.1], ground: [0.1, 0, 0.9, 0, 0, 0, 0, 0] },
+    jungle: { name: 'Tropical forest', open: 'grassland', rgb: [28, 82, 36], trees: 1, mix: [0, 0.9, 0.1], ground: [0.1, 0, 0.9, 0, 0, 0, 0, 0] },
     rock: { name: 'Bare rock', rgb: [116, 110, 102], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 1, 0, 0, 0] },
     beach: { name: 'Beach', rgb: [214, 200, 160], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
     ocean: { sea: true, name: 'Ocean', rgb: [22, 60, 96], bed: [178, 168, 134], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
@@ -108,16 +125,18 @@
     // Not of the north: the high meadows of warm mountains, dry scrub, forest in the cloud, red badlands, salt pans, lava.
     alpine: { name: 'Alpine meadow', rgb: [122, 146, 86], trees: 0.02, mix: [0.3, 0, 0.7], ground: [0.5, 0.2, 0, 0, 0.2, 0, 0.1, 0] },
     chaparral: { name: 'Dry scrub', rgb: [140, 134, 82], trees: 0.1, mix: [0.25, 0.15, 0.6], ground: [0.3, 0.3, 0.1, 0, 0.1, 0.2, 0, 0] },
-    cloudforest: { name: 'Cloud forest', rgb: [34, 88, 60], trees: 0.95, mix: [0.1, 0.8, 0.1], ground: [0.1, 0, 0.7, 0, 0, 0, 0.2, 0] },
+    cloudforest: { name: 'Cloud forest', open: 'alpine', rgb: [34, 88, 60], trees: 0.95, mix: [0.1, 0.8, 0.1], ground: [0.1, 0, 0.7, 0, 0, 0, 0.2, 0] },
     badlands: { name: 'Red badlands', rgb: [178, 104, 68], trees: 0.008, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.5, 0.5, 0, 0] },
     saltflat: { name: 'Salt pan', rgb: [228, 222, 208], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.2, 0.8, 0, 0] },
     volcanic: { name: 'Lava field', rgb: [54, 50, 52], trees: 0.02, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.85, 0, 0.15, 0] },
     // Not of the Earth. `hue`: which of planetview.js's strange colours the leaves and the grass there take (1 crimson,
     // 2 violet, 3 blue-green, 4 gold); the plants themselves are the engine's own, in those colours.
-    crimson: { name: 'Crimson forest', rgb: [132, 38, 44], trees: 0.84, mix: [0.15, 0.75, 0.1], ground: [0.2, 0, 0.6, 0, 0, 0, 0.2, 0], hue: 1 },
+    crimson: { name: 'Crimson forest', open: 'violet', rgb: [132, 38, 44], trees: 0.84, mix: [0.15, 0.75, 0.1], ground: [0.2, 0, 0.6, 0, 0, 0, 0.2, 0], hue: 1 },
     violet: { name: 'Violet veldt', rgb: [122, 88, 160], trees: 0.05, mix: [0, 0.5, 0.5], ground: [0.7, 0, 0, 0, 0, 0, 0.3, 0], hue: 2 },
-    azure: { name: 'Azure wood', rgb: [36, 104, 118], trees: 0.8, mix: [0.8, 0.12, 0.08], ground: [0, 0, 0.2, 0.6, 0, 0, 0.2, 0], hue: 3 },
+    azure: { name: 'Azure wood', open: 'violet', rgb: [36, 104, 118], trees: 0.8, mix: [0.8, 0.12, 0.08], ground: [0, 0, 0.2, 0.6, 0, 0, 0.2, 0], hue: 3 },
     gold: { name: 'Golden steppe', rgb: [198, 160, 62], trees: 0.03, mix: [0.1, 0.1, 0.8], ground: [0.6, 0, 0, 0, 0, 0.15, 0.25, 0], hue: 4 },
+    // Open country where a boreal forest would stand, once the forest is taken off (LAND COVER): heather, berries, lichen.
+    heath: { name: 'Boreal heath', rgb: [112, 108, 70], trees: 0.03, mix: [0.3, 0, 0.7], ground: [0.25, 0.45, 0, 0.1, 0, 0, 0.2, 0] },
     glass: { name: 'Glass barrens', rgb: [168, 206, 210], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.6, 0.4, 0, 0] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
@@ -193,16 +212,25 @@
     while (hn) { const c = pop(); rank[c] = taken; ord[taken++] = c;
       for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (seen[n]) continue; seen[n] = 1; F[n] = Math.max(E[n], F[c] + 1e-4 * (q & 1 ? 1 : 1.4)); push(n); } }
     // FLOW: steepest descent to a cell taken earlier; the area, weighted by the climate's wetness, summed downstream.
+    // Each cell's own area on the sphere (a cube's cells are not all alike: smaller toward a face's corners), so the drained
+    // areas, and the thresholds in km² on them, are true ones. The same on every face.
+    const CA = new Float64Array(N * N), c00 = [0, 0, 0], c10 = [0, 0, 0], c01 = [0, 0, 0], c11 = [0, 0, 0];
+    const tri = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { faceDir(0, -1 + i * 2 / N, -1 + j * 2 / N, c00); faceDir(0, -1 + (i + 1) * 2 / N, -1 + j * 2 / N, c10); faceDir(0, -1 + i * 2 / N, -1 + (j + 1) * 2 / N, c01); faceDir(0, -1 + (i + 1) * 2 / N, -1 + (j + 1) * 2 / N, c11);
+      CA[j * N + i] = (tri(c00, c10, c11) + tri(c00, c11, c01)) * R * R; }
+    { let t = 0; for (let q = 0; q < N * N; q++) t += CA[q]; const sc = (4 * PI * R * R / 6) / t; for (let q = 0; q < N * N; q++) CA[q] *= sc; }
     const RCV = new Int32Array(M).fill(-1), A = new Float32Array(M), WET = new Float32Array(M);
-    for (let k = 0; k < M; k++) { climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], Math.max(0, E[k]), cl); WET[k] = cl[1]; A[k] = E[k] > 0 ? area * (0.2 + 1.3 * cl[1] * cl[1]) : 0;
+    for (let k = 0; k < M; k++) { climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], Math.max(0, E[k]), cl); WET[k] = cl[1]; A[k] = E[k] > 0 ? CA[k % (N * N)] * (0.2 + 1.3 * cl[1] * cl[1]) : 0;
       if (E[k] <= 0) continue; let best = -1, bs = Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; } } RCV[k] = best; }
     for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
     // LAKES: what the fill raised, in connected pieces; each at the level of its highest filled cell (its spill).
     const LK = new Int32Array(M).fill(-1), lakes = []; const stack = [];
-    for (let k = 0; k < M; k++) { if (LK[k] !== -1 || E[k] <= 0 || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false }; lakes.push(L); stack.push(k); LK[k] = id;
-      while (stack.length) { const c = stack.pop(); L.cells++; L.wet += WET[c]; L.level = Math.max(L.level, F[c]); L.deep = Math.max(L.deep, F[c] - E[c]);
+    for (let k = 0; k < M; k++) { if (LK[k] !== -1 || E[k] <= 0 || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false, inflow: 0 }; lakes.push(L); stack.push(k); LK[k] = id;
+      while (stack.length) { const c = stack.pop(); L.cells++; L.wet += WET[c]; L.level = Math.max(L.level, F[c]); L.deep = Math.max(L.deep, F[c] - E[c]); L.inflow = Math.max(L.inflow, A[c]);
         for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (LK[n] === -1 && E[n] > 0 && F[n] - E[n] >= 0.15) { LK[n] = id; stack.push(n); } } }
-      L.wet /= L.cells; L.dry = L.wet < 0.25; L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
+      // A basin in dry country is a salt pan only if what drains into it is too little to keep it filled against the sun: a
+      // river from wetter country (its drained area, weighted by wetness, many times the basin's own) keeps a lake there.
+      L.wet /= L.cells; L.dry = L.wet < 0.25 && L.inflow < L.cells * area * (5 + 60 * (0.25 - L.wet)); L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
     // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
     for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
     const A0 = Math.max(0.33e6, area * 6), width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
@@ -292,7 +320,9 @@
         if (a.d < a.w / 2 + 3) lv[q] = a.L; if (a.lake >= 0 && a.mask > 0 && g < HQ.lakeLevel(a.lake)) lv[q] = Math.max(lv[q], HQ.lakeLevel(a.lake)); if (g < 0.3) lv[q] = Math.max(lv[q], 0); h[q] = g; }
       const clear = kind ? 2.2 : 3.2;
       for (let it = 0; it < 6; it++) { for (let q = 1; q < n - 1; q++) h[q] = (h[q - 1] + 2 * h[q] + h[q + 1]) / 4; for (let q = 0; q < n; q++) if (lv[q] > -Infinity) h[q] = Math.max(h[q], lv[q] + clear); }
-      for (let q = 1; q < n; q++) h[q] = Math.max(h[q], h[q - 1] - 0.08 * ds); for (let q = n - 2; q >= 0; q--) h[q] = Math.max(h[q], h[q + 1] - 0.08 * ds);
+      // The ramps down from a bridge, at most 8%: over each piece's own length (the last piece of a road can be short).
+      const sg = (q) => R * Math.hypot(lin[q][0] - lin[q - 1][0], lin[q][1] - lin[q - 1][1], lin[q][2] - lin[q - 1][2]);
+      for (let q = 1; q < n; q++) h[q] = Math.max(h[q], h[q - 1] - 0.08 * sg(q)); for (let q = n - 2; q >= 0; q--) h[q] = Math.max(h[q], h[q + 1] - 0.08 * sg(q + 1));
       for (let q = 0; q < n; q++) { OP.push(lin[q][0], lin[q][1], lin[q][2]); OH.push(h[q]); OB.push(lv[q] > -Infinity || h[q] - e0[q] > 6 ? 1 : 0); }
       OL.push(OP.length / 3); OK.push(kind);
     }
@@ -398,7 +428,8 @@
     const nW1 = N(1), nW2 = N(2), nW3 = N(3), nC = N(4), nK = N(5), nR = N(6), nH = N(7), nD = N(8), nE = N(9), nT = N(10), nQ = N(11), nB = N(12), nX = N(13), nV = N(14), nG = N(15);
     // The mountains' height goes with the root of the radius: a tenth of the radius on a tiny world, a hundredth on a large one.
     const peak = 3.2 * Math.sqrt(R) * p.relief, lamM = clamp(R * 0.3, 900, 7000), fM = R / lamM, fH = R / 650, fD = R / 70, fE = R / 11, hillA = Math.min(peak * 0.14, 50 * p.relief);
-    const octs = (lambda, res, max) => clamp(Math.floor(Math.log2(lambda / (2 * res))) + 1, 1, max); // octaves down to a wavelength of two cells
+    // Octaves down to a wavelength of two cells, the last in part (see fbm3); octs0 may be none at all, faded out.
+    const octs = (lambda, res, max) => clamp(Math.log2(lambda / (2 * res)) + 1, 1, max), octs0 = (lambda, res, max) => clamp(Math.log2(lambda / (2 * res)) + 1, 0, max);
     const seaBias = 0.09 + 0.23 * p.sea, RG = p.ridge, SH = p.sharp, nBelt = RG > 0 ? N(16) : null, nS = N(17), fS = R / 900, SSTEP = clamp(peak * 0.07, 6, 60), HK = SH === 1 ? 1 : Math.pow(1 / SH, 0.8);
     let index = null, strokes = [];
     function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
@@ -407,7 +438,12 @@
     let H = null; // the rivers and lakes (hydrology), once asked for
     /** The ground at a direction (m above the sea), sampled at about `res` metres: as generated, as edited, with the rivers cut in. */
     let RD = null; // the roads, once made (with the rivers)
-    function elev(x, y, z, res) { let e = ground(x, y, z, res); if (H && (res || 0.5) < H.cell * 3) e = H.carve(x, y, z, e); if (RD && (res || 0.5) < 60) e = RD.grade(x, y, z, e); return e; }
+    // The rivers' beds and the roads' cuttings fade out over a range of detail, not at one: a coarse tile shows them
+    // shallower, then not at all, and the next finer tile does not find a valley or a cutting that was not there before.
+    function elev(x, y, z, res) { res = res || 0.5; let e = ground(x, y, z, res);
+      if (H) { const w = 1 - sstep(H.cell * 2, H.cell * 4, res); if (w > 0) { const c = H.carve(x, y, z, e); e += (c - e) * w; } }
+      if (RD) { const w = 1 - sstep(40, 90, res); if (w > 0) { const g = RD.grade(x, y, z, e); e += (g - e) * w; } }
+      return e; }
     /** What water there is at a direction, into out: [its surface (m; the ground's own height where there is none), the ground
      *  under it, its kind (0 none, 1 sea, 2 lake, 3 river), the level of the water beside it if it is within a few metres
      *  (NaN otherwise: a shore's height is measured from it)]. Returns the kind. */
@@ -454,8 +490,9 @@
         }
         e += hillA * HK * L * fbm3(nH, x * fH, y * fH, z * fH + 4.1, octs(650, res, 5)); wet = 1;
       } else { e = -peak * 0.42 * (1 - Math.exp(c * 3.5)); wet = 0.3; }
-      if (res < 35) e += 1.5 * wet * fbm3(nD, x * fD, y * fD, z * fD, octs(70, res, 2));
-      if (res < 5.5) e += 0.3 * wet * fbm3(nE, x * fE, y * fE, z * fE, octs(11, res, 2));
+      const oD = octs0(70, res, 2), oE = octs0(11, res, 2);
+      if (oD > 0) e += 1.5 * wet * fbm3(nD, x * fD, y * fD, z * fD, oD);
+      if (oE > 0) e += 0.3 * wet * fbm3(nE, x * fE, y * fE, z * fE, oE);
       // A gentle shore: the first metres above and below the sea are laid back.
       return e * (0.3 + 0.7 * sstep(0, 5, Math.abs(e)));
     }
@@ -491,13 +528,29 @@
       if (t < 0.76) return m < 0.2 ? (xo ? 'glass' : m < 0.1 && slope < 4 ? 'saltflat' : 'desert') : m < 0.36 ? (xo ? 'violet' : t > 0.62 && m < 0.29 ? 'chaparral' : 'grassland') : xo ? 'crimson' : 'temperate';
       return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
     }
+    /* The land cover at a place (see LAND COVER): into the object it returns (the same object each time):
+     *   p     the chance a tree stands at a place where one could (each place has a fixed rank: a tree stands if its rank is under p)
+     *   k     how closed the canopy is, as a share of the biome's own as generated (0 none, 1 as generated, over 1 denser)
+     *   c     the canopy's closure itself, 0..1: of trees each with a crown of about 40 m² over the 11 m² a place stands for
+     *   open  the biome whose colour and ground the open land takes (the biome itself, where it is not a forest)
+     * The stands: a field of noise some hundreds of metres across, with a finer one for ragged edges; `open` moves the
+     * threshold over it, so the clearings grow and join and the forest breaks into stands, then copses. */
+    const nSt = N(18), nSt2 = N(19), fSt = R / 700, CV = { p: 0, k: 1, c: 0, open: '' }, closure = (q) => 1 - Math.exp(-3.6 * q), LC = { open: p.open, dens: p.dens, cover: p.cover };
+    function cover(x, y, z, id) {
+      const B = BIOMES[id] || BIOMES.grassland, base = Math.min(1, B.trees * 0.92), forest = !!B.open; let q = Math.min(1, B.trees * 0.92 * LC.dens);
+      if (LC.cover === 2 || (forest && LC.cover === 1)) q = 0;
+      else if (forest && LC.open > 0) { const th = -0.08 + 0.98 * LC.open, st = 0.5 + 0.5 * fbm3(nSt, x * fSt, y * fSt + 3.7, z * fSt, 3) + 0.1 * nSt2(x * fSt * 5, y * fSt * 5, z * fSt * 5 - 1.1); q *= sstep(th - 0.045, th + 0.045, st); }
+      CV.p = q; CV.c = closure(q); CV.k = forest ? (base > 0 ? CV.c / closure(base) : 0) : 1; CV.open = forest ? B.open : id; return CV;
+    }
+    /** The land cover's settings changed (no need to make the planet again: the ground, the rivers and the biomes stay). */
+    function setCover(o) { o = normalize({ ...p, ...o }); LC.open = p.open = o.open; LC.dens = p.dens = o.dens; LC.cover = p.cover = o.cover; }
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
     const hydroData = () => hydrology(R, p.seed, ground, climate, { roads: p.roads }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
-    return { p, R, peak, elev, natural, ground, climate, biome, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
+    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, water, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -534,7 +587,8 @@
   /** The tiles to draw from a viewpoint: [[f, L, ix, iy, distance], …], nearest first. cam is the eye (metres, the planet's
    *  centre at 0); opt.agl its height above the ground (so standing on a mountain still gets fine tiles underfoot),
    *  opt.k how many edge-lengths away a tile is before it is split (larger is finer), opt.minLevel and opt.maxLevel the
-   *  shallowest and deepest levels. */
+   *  shallowest and deepest levels; opt.split a Set to fill with the keys of the tiles split, and opt.prev the last such
+   *  set (a tile split then is split now until 15% further off: hysteresis). */
   function lodTiles(world, cam, opt) {
     opt = opt || {}; const R = world.R, n = opt.n || 48, k = opt.k || 1.9, top = opt.maxLevel == null ? maxLevel(R, n, opt.minCell) : opt.maxLevel, low = Math.min(top, opt.minLevel || 0);
     const d = Math.hypot(cam[0], cam[1], cam[2]), cx = cam[0] / d, cy = cam[1] / d, cz = cam[2] / d, de = R + Math.max(0.5, opt.agl == null ? d - R : opt.agl);
@@ -544,7 +598,8 @@
       const ang = Math.acos(clamp(c[0] * cx + c[1] * cy + c[2] * cz, -1, 1)), rad = size * 0.64, near = Math.max(0, ang - rad);
       if (near > horizon) return;
       const dist = Math.sqrt(R * R + de * de - 2 * R * de * Math.cos(near));
-      if (L < top && (L < low || dist < k * tileEdge(R, L))) { for (let q = 0; q < 4; q++) rec(f, L + 1, ix * 2 + (q & 1), iy * 2 + (q >> 1)); } else out.push([f, L, ix, iy, dist]);
+      const key = opt.split || opt.prev ? f + '/' + L + '/' + ix + '/' + iy : '', lim = k * tileEdge(R, L) * (opt.prev && opt.prev.has(key) ? 1.15 : 1); // hysteresis: split last time, it stays split a little further out
+      if (L < top && (L < low || dist < lim)) { if (opt.split) opt.split.add(key); for (let q = 0; q < 4; q++) rec(f, L + 1, ix * 2 + (q & 1), iy * 2 + (q >> 1)); } else out.push([f, L, ix, iy, dist]);
     })(f, 0, 0, 0);
     return out.sort((a, b) => a[4] - b[4]);
   }
@@ -555,14 +610,19 @@
     for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i, b = a + 1, c = a + g, d = c + 1; ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; }
     return ix;
   }
-  const VERT_BYTES = 40;
+  const VERT_BYTES = 48;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
-   *  data (ArrayBuffer of (n + 3)² vertices of 32 bytes: position relative to the centre and −height as 4 floats, the
+   *  data (ArrayBuffer of (n + 3)² vertices of VERT_BYTES (48) bytes: position relative to the centre and −height as 4 floats, the
    *  normal and the water's kind (0 none, 1 sea, 2 lake, 3 river; + 8 on the skirt) as 4 signed bytes, colour and tree cover as 4 unsigned bytes,
    *  the shares of the eight GROUNDS as 8 unsigned bytes, the water's flow as 4 signed bytes (a river: which way it runs, along
    *  the ground; the sea: which way the shore lies; and in the fourth, a river's speed, 28 to 1 m/s), and the ground's make
-   *  as 4 unsigned bytes (cliff, scree, boulders, and white water on a river)), min, max (heights of the ground), water (a bit
-   *  for each kind in it) }.
+   *  as 4 unsigned bytes (cliff, scree, boulders, and white water on a river), the lie of the land as 4 unsigned bytes
+   *  (see LANDFORM below), and the morph as a float: how far the parent tile's surface lies above this one's here (m,
+   *  along the up), so that as a tile nears the distance it is swapped for its parent the shader can ease it into the
+   *  parent's shape and the swap shows nothing), min, max (heights of the ground), water (a bit for each kind in it),
+   *  bio (each vertex's biome, as an index into BIOME_IDS: its colour no longer says which it is) }.
+   *  The colour, tree cover and ground of a vertex are the land cover's (see make's cover): a forest biome with its
+   *  forest thinned or taken off has the colour and ground of its open country, in the share the canopy has gone.
    *  The ground's make: CLIFF where it is steeper than about 33 degrees, wholly past 47; SCREE on the slopes under that, high
    *  up or where the country is bare (rock, alpine, tundra, lava, badlands); BOULDERS in patches tens of metres across on
    *  scree and in bare and high country, not on cliffs.
@@ -572,38 +632,81 @@
    *  from it and the shoreline is as sharp as the picture, not as the mesh. The colour under water is the bed's. */
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
-    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), wo = [0, 0, 0, 0];
+    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0];
     faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0;
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
-      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
+      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
     const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1, FW = VERT_BYTES / 4;
-    const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak;
+    const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak, CL = new Float32Array(g * g), SLP = new Float32Array(g * g), BIO = new Uint8Array(g * g), cvr = world.cover || null;
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       const si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si, o = j * g + i, edge = si !== i || sj !== j;
       // The normal: of the ground (under any water), across the neighbours on either side (the lattice reaches one cell past the tile for this).
       const a = k - 1, b = k + 1, c = k - g, e2 = k + g, ax = Q[b * 3] - Q[a * 3], ay = Q[b * 3 + 1] - Q[a * 3 + 1], az = Q[b * 3 + 2] - Q[a * 3 + 2], bx = Q[e2 * 3] - Q[c * 3], by = Q[e2 * 3 + 1] - Q[c * 3 + 1], bz = Q[e2 * 3 + 2] - Q[c * 3 + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       let up = nx * dx + ny * dy + nz * dz; if (up < 0) { nx = -nx; ny = -ny; nz = -nz; up = -up; }
-      const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], wet = W[k] > 0 && id !== 'seaice', col = wet ? B.bed || BED : B.rgb, sink = edge ? skirt : 0;
+      const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], wet = W[k] > 0 && id !== 'seaice', sink = edge ? skirt : 0;
+      // The land cover: where a forest is thinned or gone, its open country's colour and ground show in the share the canopy has gone.
+      let col = wet ? B.bed || BED : B.rgb, gr = B.ground, canopy = B.trees; BIO[o] = BIOME_INDEX[id] || 0; SLP[o] = slope;
+      if (!wet && cvr) { const cv = cvr(dx, dy, dz, id), kk = clamp(cv.k, 0, 1.25); canopy = cv.c; if (cv.open !== id && kk < 0.999) { const O = BIOMES[cv.open], t = Math.min(kk, 1); col = mixc(O.rgb, B.rgb, t); gr = mixg(O.ground, B.ground, t); } else if (kk > 1) col = col.map((v) => v * (1 - 0.5 * (kk - 1))); }
       F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
       const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0);
       if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
-        let r0 = col[0], g0 = col[1], b0 = col[2], tr = B.trees, nn = 1;
-        for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const B2 = BIOMES[world.biome(d[0], d[1], d[2], wo[1], slope, res)]; r0 += B2.rgb[0]; g0 += B2.rgb[1]; b0 += B2.rgb[2]; tr += B2.trees; nn++; }
-        U8[q + 20] = Math.round(r0 / nn); U8[q + 21] = Math.round(g0 / nn); U8[q + 22] = Math.round(b0 / nn); U8[q + 23] = Math.round(tr / nn * 255);
-      } else { U8[q + 20] = col[0]; U8[q + 21] = col[1]; U8[q + 22] = col[2]; U8[q + 23] = Math.round(B.trees * 255); } for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(B.ground[w] * 255);
+        let r0 = col[0], g0 = col[1], b0 = col[2], tr = canopy, nn = 1;
+        for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const id2 = world.biome(d[0], d[1], d[2], wo[1], slope, res), B2 = BIOMES[id2];
+          let c2 = B2.rgb, t2 = B2.trees; if (cvr) { const cv = cvr(d[0], d[1], d[2], id2); t2 = cv.c; if (cv.open !== id2 && cv.k < 0.999) c2 = mixc(BIOMES[cv.open].rgb, B2.rgb, clamp(cv.k, 0, 1)); } r0 += c2[0]; g0 += c2[1]; b0 += c2[2]; tr += t2; nn++; }
+        U8[q + 20] = Math.round(r0 / nn); U8[q + 21] = Math.round(g0 / nn); U8[q + 22] = Math.round(b0 / nn); U8[q + 23] = Math.round(clamp(tr / nn, 0, 1) * 255);
+      } else { U8[q + 20] = clamp(Math.round(col[0]), 0, 255); U8[q + 21] = clamp(Math.round(col[1]), 0, 255); U8[q + 22] = clamp(Math.round(col[2]), 0, 255); U8[q + 23] = Math.round(clamp(canopy, 0, 1) * 255); } for (let w = 0; w < 8; w++) U8[q + 24 + w] = Math.round(gr[w] * 255);
       // The water's flow: a river's way and speed; at sea, the way to the shore (up the slope of the depth) for the surf.
       if (wet && W[k] === 3 && H) { const qa = H.ask(dx, dy, dz); I8[q + 32] = Math.round(qa.fx * 127); I8[q + 33] = Math.round(qa.fy * 127); I8[q + 34] = Math.round(qa.fz * 127); I8[q + 35] = Math.min(127, Math.round(qa.v * 28)); U8[q + 39] = qa.fall ? 255 : Math.round(clamp((qa.v - 2) / 4, 0, 1) * 255); }
       else if (wet && W[k] === 1) { const ga = S[b] - S[a], gb = S[e2] - S[c]; let sx = -(ga * ax + gb * bx), sy = -(ga * ay + gb * by), sz = -(ga * az + gb * bz); const su = sx * dx + sy * dy + sz * dz; sx -= dx * su; sy -= dy * su; sz -= dz * su; const sl = Math.hypot(sx, sy, sz); if (sl > 1e-9) { I8[q + 32] = Math.round(sx / sl * 127); I8[q + 33] = Math.round(sy / sl * 127); I8[q + 34] = Math.round(sz / sl * 127); } }
       // The ground's make: cliff, scree, boulders.
       if (!wet) { const hi = e / peak, bare = id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, cliff = sstep(33, 47, slope), scree = (1 - cliff) * sstep(21, 31, slope) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
         const bp = sstep(0.52, 0.74, 0.5 + 0.5 * bn(dx * R / 38, dy * R / 38, dz * R / 38)), boulder = bp * clamp(scree * 0.9 + bare * 0.6 + sstep(0.25, 0.5, hi) * 0.4, 0, 1) * (1 - sstep(38, 44, slope));
-        U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); }
+        U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); CL[o] = cliff; }
       if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * FW] * F[o * FW] + F[o * FW + 1] * F[o * FW + 1] + F[o * FW + 2] * F[o * FW + 2]; if (r2 > rad) rad = r2; }
     }
-    return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, skirt, data, min, max, water };
+    landform(world, f, L, u0, v0, size, step, res, g, n, E, W, D, CL, SLP, U8);
+    // The morph: the parent tile's surface here, less this one's. The parent has every other vertex of this lattice, at
+    // twice the cell: those it has are sampled at its detail; between them its surface is the line (or, in a square, the
+    // diagonal) its triangles make. Not for tiles whose parents are never drawn.
+    if (L > 2) { const m = n / 2 + 1, HP = new Float32Array(m * m);
+      for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { faceDir(f, u0 + 2 * a * step, v0 + 2 * b * step, d); world.water(d[0], d[1], d[2], res * 2, wo); HP[b * m + a] = wo[0]; }
+      const hp = (a, b) => HP[clamp(b, 0, n) / 2 * m + clamp(a, 0, n) / 2];
+      for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const ci = clamp(i - 1, 0, n), cj = clamp(j - 1, 0, n), ka = (clamp(j, 1, n + 1)) * g + clamp(i, 1, n + 1), oi = ci & 1, oj = cj & 1;
+        const hc = !oi && !oj ? hp(ci, cj) : oi && !oj ? (hp(ci - 1, cj) + hp(ci + 1, cj)) / 2 : !oi && oj ? (hp(ci, cj - 1) + hp(ci, cj + 1)) / 2 : (hp(ci + 1, cj - 1) + hp(ci - 1, cj + 1)) / 2;
+        F[(j * g + i) * FW + 11] = clamp(hc - HS[ka], -500, 500); } }
+    return { key: f + '/' + L + '/' + ix + '/' + iy, f, L, ix, iy, center: [cx, cy, cz], radius: Math.sqrt(rad) + skirt, skirt, data, min, max, water, bio: BIO };
+  }
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], mixg = (a, b, t) => a.map((v, w) => v + (b[w] - v) * t);
+  const BIOME_IDS = Object.keys(BIOMES), BIOME_INDEX = Object.fromEntries(BIOME_IDS.map((id, i) => [id, i]));
+  /* LANDFORM. Four numbers at each vertex, 0..1, for where the ground's materials lie (planetview.js blends its soil, gravel
+   * and bedrock by them): placement informed by how erosion would leave the ground, not erosion itself (no ground moves).
+   *   [40] convexity, 0.5 flat: over 0.5 a shoulder or crest (thin soil, rock showing), under it a hollow (soil gathers).
+   *        Measured at a fixed scale (16 m), the same whatever the tile's detail, so it does not change as tiles change.
+   *   [41] wetness: hollows, the banks of rivers and lakes, and the climate's moisture.
+   *   [42] talus: rock fallen from a cliff, lying below it and gathering toward the foot of the slope (it runs downhill
+   *        from the cliffs within the tile; a cliff in the next tile is not seen, so scree, which needs no source, is kept too).
+   *   [43] sediment: sand and gravel the water has laid on a river's banks and bars. */
+  function landform(world, f, L, u0, v0, size, step, res, g, n, E, W, D, CL, SLP, U8) {
+    const R = world.R, H = world.hydro, d = [0, 0, 0], CV = new Float32Array(g * g);
+    if (res < 12) { // a coarse lattice of 16 m over the tile and a margin: its heights at that detail, then the curvature on it, read back at each vertex
+      const h = 16, du = h / R * 1.25, m = Math.ceil(size / du) + 3, G2 = new Float32Array(m * m), a0 = u0 - du, b0 = v0 - du;
+      for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { faceDir(f, a0 + a * du, b0 + b * du, d); G2[b * m + a] = Math.max(-2, world.ground(d[0], d[1], d[2], 8)); }
+      const cv = (a, b) => { a = clamp(a, 1, m - 2); b = clamp(b, 1, m - 2); const k = b * m + a, sp = du * R * 0.8; return ((G2[k - 1] + G2[k + 1] + G2[k - m] + G2[k + m]) / 4 - G2[k]) / sp; };
+      for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const fa = (u0 + (i - 1) * step - a0) / du, fb = (v0 + (j - 1) * step - b0) / du, a = Math.floor(fa), b = Math.floor(fb), tx = fa - a, ty = fb - b;
+        CV[j * g + i] = cv(a, b) * (1 - tx) * (1 - ty) + cv(a + 1, b) * tx * (1 - ty) + cv(a, b + 1) * (1 - tx) * ty + cv(a + 1, b + 1) * tx * ty; }
+    } else for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si; CV[j * g + i] = ((E[k - 1] + E[k + 1] + E[k - g] + E[k + g]) / 4 - E[k]) / (res * 1.6); }
+    // Talus: the cliffs' rock carried down, highest vertex first, losing itself over some tens of metres.
+    const TL = new Float32Array(g * g), ord = []; for (let k = 0; k < g * g; k++) ord.push(k); ord.sort((a, b) => E[b] - E[a]); const decay = Math.exp(-res / 45);
+    for (const k of ord) { const i = k % g, j = (k / g) | 0; let t = 0; for (let q = 0; q < 8; q++) { const ii = i + [-1, 0, 1, -1, 1, -1, 0, 1][q], jj = j + [-1, -1, -1, 0, 0, 1, 1, 1][q]; if (ii < 0 || jj < 0 || ii >= g || jj >= g) continue; const kn = jj * g + ii; if (E[kn] <= E[k]) continue; t = Math.max(t, Math.max(CL[kn], TL[kn]) * decay); } TL[k] = t; }
+    const cl = [0, 0];
+    for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const o = j * g + i, q = o * VERT_BYTES, si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si; if (W[k]) { U8[q + 40] = 128; continue; }
+      const conc = clamp(CV[o] * 18, -1, 1), dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], sl = SLP[o]; world.climate(dx, dy, dz, Math.max(0, E[k]), cl);
+      let bank = 0, sed = 0; if (H && res < 80) { const a = H.ask(dx, dy, dz); if (a.d < Infinity) { const hw = a.w / 2; bank = 1 - sstep(hw, hw + 10 + a.w * 2, a.d); sed = (1 - sstep(hw, hw + 3 + a.w * 0.6, a.d)) * (1 - sstep(4, 14, sl)); } if (a.lakeNear >= 0) bank = Math.max(bank, 0.5 * (1 - sstep(0, 3, E[k] - H.lakeLevel(a.lakeNear)))); }
+      const wet = clamp(0.5 * sstep(0.05, 0.7, conc) + 0.7 * bank + 0.5 * (cl[1] - 0.45), 0, 1), talus = TL[o] * (1 - CL[o]) * (1 - sstep(38, 46, sl)) * (0.55 + 0.45 * sstep(-0.1, 0.5, conc));
+      U8[q + 40] = Math.round(clamp(128 - conc * 127, 1, 255)); U8[q + 41] = Math.round(wet * 255); U8[q + 42] = Math.round(clamp(talus, 0, 1) * 255); U8[q + 43] = Math.round(sed * 255); }
   }
 
   /* ------------------------------------------------------------------------------------------------------- the square */
@@ -640,7 +743,8 @@
   function colourAt(world, x, y, z, res) {
     const e = world.elev(x, y, z, res), id = world.biome(x, y, z, e, 0);
     if (id === 'ocean') { const k = clamp(-e / (world.peak * 0.2), 0, 1); return [46 - 30 * k, 104 - 56 * k, 150 - 62 * k, e]; }
-    const c = BIOMES[id].rgb; return [c[0], c[1], c[2], e];
+    let c = BIOMES[id].rgb; if (world.cover && e > 0) { const cv = world.cover(x, y, z, id); if (cv.open !== id && cv.k < 0.999) c = mixc(BIOMES[cv.open].rgb, c, clamp(cv.k, 0, 1)); } // the land cover, as the tiles have it
+    return [c[0], c[1], c[2], e];
   }
   /** The planet as a disc seen from far off, px × px RGBA (clear outside the disc), turned so (lat0, lon0) faces the viewer. */
   function preview(world, px, lat0, lon0) {
@@ -667,5 +771,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
+  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, survey, makeNoise3, fbm3 };
 });

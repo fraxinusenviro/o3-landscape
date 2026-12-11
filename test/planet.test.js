@@ -6,8 +6,8 @@ const fib = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5
 
 test('settings are made whole, and a landed square\'s source id carries them and the spot', () => {
   const p = PL.normalize({ seed: '77', radius: 1, sea: 9, relief: 0.01, temp: 'x' });
-  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1, roads: 0 });
-  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1, roads: 0 });
+  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1, roads: 0, open: 0, dens: 1, cover: 0 });
+  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1, roads: 0, open: 0, dens: 1, cover: 0 });
   const q = PL.normalize({ seed: 4242, radius: 25000, sea: -0.3, relief: 1.25, temp: 0.4 }), id = PL.sourceId(q, -12.34567, 123.45678);
   assert.equal(id, 'planet:4242:25000:-0.3:1.25:0.4:-12.34567:123.45678'); assert.ok(PL.isPlanet(id)); assert.ok(!PL.isPlanet('proc:hills:1:1:0:mixed'));
   assert.deepEqual(PL.parseSource(id), { p: q, lat: -12.34567, lon: 123.45678 }); assert.equal(PL.parseSource('proc:hills:1:1:0:mixed'), null);
@@ -19,6 +19,11 @@ test('settings are made whole, and a landed square\'s source id carries them and
   const s = PL.normalize({ ...q, ridge: -1 }); assert.deepEqual(PL.parseSource(PL.sourceId(s, -1, -1)), { p: s, lat: -1, lon: -1 }); assert.equal(PL.paramKey(s), '4242:25000:-0.3:1.25:0.4:-1:1');
   const t = PL.normalize({ ...q, roads: true }), id3 = PL.sourceId(t, 2, 3); assert.equal(id3, 'planet:4242:25000:-0.3:1.25:0.4:0:1:1:2.00000:3.00000'); assert.deepEqual(PL.parseSource(id3), { p: t, lat: 2, lon: 3 });
   assert.deepEqual(PL.normalize({ ridge: 7, sharp: 9 }).ridge, 1); assert.equal(PL.normalize({ sharp: 0.1 }).sharp, 0.5);
+  // The land cover: written only when not as generated, read back with or without the mountains' settings; not in the key
+  // that the hand edits are kept under (the ground is the same whatever grows on it).
+  const v = PL.normalize({ ...q, open: 0.42, dens: 0.6, cover: 1 }), id4 = PL.sourceId(v, 0, 0); assert.equal(id4, 'planet:4242:25000:-0.3:1.25:0.4:v0.4,0.6,1:0.00000:0.00000');
+  assert.deepEqual(PL.parseSource(id4), { p: v, lat: 0, lon: 0 }); assert.equal(PL.paramKey(v), PL.paramKey(q));
+  const v2 = PL.normalize({ ...t, open: 1, dens: 9, cover: 5 }); assert.deepEqual([v2.open, v2.dens, v2.cover], [1, 1.75, 2]); assert.deepEqual(PL.parseSource(PL.sourceId(v2, 1, 1)), { p: v2, lat: 1, lon: 1 });
 });
 
 test('the mountains\' kind and sharpness shape the land, and as before they change nothing', () => {
@@ -197,4 +202,47 @@ test('a river knows which way it runs and how fast, and the mountains\' surfaces
   for (let f = 0; f < 6; f++) for (let iy = 0; iy < 8; iy++) for (let ix = 0; ix < 8; ix++) { const b = PL.buildTile(r, f, 3, ix, iy, 16), U = new Uint8Array(b.data), I = new Int8Array(b.data), nv = b.data.byteLength / S;
     for (let v = 0; v < nv; v++) { const q = v * S; if (U[q + 36] > 128) cliff++; if (U[q + 37] > 128) scree++; if (Math.hypot(I[q + 32], I[q + 33], I[q + 34]) > 60) flow++; } }
   assert.ok(cliff > 0 && scree > 0, 'cliffs ' + cliff + ', scree ' + scree); assert.ok(flow > 0, 'the sea runs toward the shore: ' + flow); void wet;
+});
+
+test('land cover: openness opens coherent clearings, density thins the same trees, and the switches take the forest or every tree away', () => {
+  const base = PL.make({ seed: 505768 }), op = PL.make({ seed: 505768, open: 0.6 }), thin = PL.make({ seed: 505768, dens: 0.5 }), off = PL.make({ seed: 505768, cover: 1 }), none = PL.make({ seed: 505768, cover: 2 });
+  let forest = 0, kept = 0, agree = 0, pairs = 0, savanna = 0; const n = 6000;
+  for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963, u = [r * Math.cos(a), y, r * Math.sin(a)], e = base.elev(u[0], u[1], u[2], 4); if (e < 1) continue;
+    const id = base.biome(u[0], u[1], u[2], e, 0), B = PL.BIOMES[id], p0 = base.cover(u[0], u[1], u[2], id).p;
+    assert.ok(Math.abs(p0 - Math.min(1, B.trees * 0.92)) < 1e-12, 'as generated at the defaults');
+    const pt = thin.cover(u[0], u[1], u[2], id).p; assert.ok(pt <= p0 + 1e-12, 'thinning only takes trees away'); assert.ok(Math.abs(pt - Math.min(1, B.trees * 0.92 * 0.5)) < 1e-12);
+    const cn = none.cover(u[0], u[1], u[2], id); assert.equal(cn.p, 0);
+    const co = off.cover(u[0], u[1], u[2], id);
+    if (B.open) { forest++; assert.equal(co.p, 0); assert.equal(co.open, B.open); assert.ok(PL.BIOMES[co.open] && !PL.BIOMES[co.open].open, 'an open country that is not forest');
+      const po = op.cover(u[0], u[1], u[2], id).p; if (po > 0.5 * p0) kept++; assert.ok(po <= p0 + 1e-12);
+      // a stand is hundreds of metres across: a place 30 m off is nearly always on the same side of its edge
+      const s = 30 / base.R, v = [u[0] + s, u[1], u[2]], l = Math.hypot(...v), q = op.cover(v[0] / l, v[1] / l, v[2] / l, id).p; pairs++; if ((q > 0.5 * p0) === (po > 0.5 * p0)) agree++; }
+    else { assert.equal(co.p, p0, 'scattered trees stay with the forest off'); if (id === 'savanna') savanna++; } }
+  assert.ok(forest > 100, 'some forest: ' + forest); const share = kept / forest; assert.ok(share > 0.2 && share < 0.85, 'openness 0.6 keeps part of the forest: ' + share.toFixed(2));
+  assert.ok(agree / pairs > 0.93, 'stands, not speckle: ' + (agree / pairs).toFixed(3));
+  // On the tiles: with the forest off, a forest's vertices take its open country's colour and ground, and have no canopy.
+  const tl = (w) => PL.buildTile(w, 2, 5, 9, 11, 16), A = tl(base), O = tl(off), UA = new Uint8Array(A.data), UO = new Uint8Array(O.data), S = PL.VERT_BYTES; let fv = 0;
+  for (let o = 0; o < A.bio.length; o++) { const id = PL.BIOME_IDS[A.bio[o]]; assert.equal(O.bio[o], A.bio[o], 'the biome underneath stays'); if (!PL.BIOMES[id].open || UA[o * S + 19] & 7) continue; fv++; assert.equal(UO[o * S + 23], 0);
+    let g = 0; for (let w = 0; w < 8; w++) g += UO[o * S + 24 + w]; assert.ok(Math.abs(g - 255) < 6); }
+  if (fv === 0) assert.ok(true, 'no forest in that tile');
+  assert.equal(PL.sourceId(off.p, 0, 0).includes(':v0,1,1:'), true); off.setCover({ cover: 0 }); assert.equal(off.cover(0, 1, 0, 'taiga').p, Math.min(1, PL.BIOMES.taiga.trees * 0.92));
+});
+
+test('tiles carry the lie of the land and a morph to their parent: a child eased fully is its parent where they share vertices', () => {
+  const w = PL.make({ seed: 42, ridge: 1, sharp: 1.6 }), n = 16, g = n + 3, S = PL.VERT_BYTES, f = 2, L = 7, ix = 70, iy = 77;
+  const c = PL.buildTile(w, f, L, ix, iy, n), p = PL.buildTile(w, f, L - 1, ix >> 1, iy >> 1, n), FC = new Float32Array(c.data), FP = new Float32Array(p.data);
+  const rad = (F, t, i, j) => { const k = (j * g + i) * S / 4; return Math.hypot(F[k] + t.center[0], F[k + 1] + t.center[1], F[k + 2] + t.center[2]); };
+  let checked = 0;
+  for (let cj = 2; cj <= n - 2; cj += 2) for (let ci = 2; ci <= n - 2; ci += 2) { const pi = (ix & 1) * n / 2 + ci / 2, pj = (iy & 1) * n / 2 + cj / 2, k = ((cj + 1) * g + ci + 1) * S / 4;
+    const eased = rad(FC, c, ci + 1, cj + 1) + FC[k + 11], par = rad(FP, p, pi + 1, pj + 1); assert.ok(Math.abs(eased - par) < 0.02, `eased ${eased} parent ${par}`); checked++; }
+  assert.ok(checked > 20);
+  // The lie of the land: convexity about even on the whole, and talus somewhere below these cliffs.
+  const U = new Uint8Array(c.data); let talus = 0, cv = 0, m = 0; for (let o = 0; o < g * g; o++) { if (U[o * S + 19] & 7) continue; cv += U[o * S + 40]; m++; if (U[o * S + 42] > 30) talus++; }
+  assert.ok(Math.abs(cv / m - 128) < 40, 'convexity centred: ' + cv / m);
+  let any = 0; for (let t = 0; t < 200 && !any; t++) { const b = PL.buildTile(w, f, 7, (t * 37) % 128, (t * 91) % 128, 16), V = new Uint8Array(b.data); for (let o = 0; o < g * g; o++) if (V[o * S + 42] > 40) any++; }
+  assert.ok(talus + any > 0, 'talus below cliffs');
+  // LOD: a tile split once stays split a little further out (hysteresis).
+  const cam = [0, w.R + 400, 0].map((v, i) => (i === 1 ? v : 0)), s1 = new Set(), a = PL.lodTiles(w, cam, { n, k: 1.9, minLevel: 2, split: s1 }), s2 = new Set();
+  const cam2 = [0, w.R + 470, 0], b = PL.lodTiles(w, cam2, { n, k: 1.9, minLevel: 2, prev: s1, split: s2 }), b0 = PL.lodTiles(w, cam2, { n, k: 1.9, minLevel: 2 });
+  assert.ok(b.length >= b0.length && a.length > 0, 'hysteresis keeps detail on the way out');
 });

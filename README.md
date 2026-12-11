@@ -135,6 +135,9 @@ globe to turn it); **EXPLORE THE PLANET** opens it.
 | **Mountains** | **Natural** (crested mountains in places, as every planet had before this setting), **Ranges** (long winding belts of sharp ridges, as where plates meet, over more of the land) or **Rolling** (smooth, rounded uplands). |
 | **Sharpness** | 0.5× to 2×. Higher: the peaks keep their height while their lower slopes and the hills between them fall away, so ridges stand out from orbit. Lower: fuller, rounder mountains. At Natural and 1× a planet is exactly what it was; squares landed and edits made before keep their names and places. |
 | **Climate** | Colder (larger ice caps, tundra, boreal forest) to warmer (desert, savanna, tropical forest). |
+| **Openness** | 0 to 1: how much of the forest opens into clearings. The trees go in whole stands (a field of patches some hundreds of metres across), not one by one, so a planet at 0.5 is woods and open country in about equal parts. 0 is the forest as it grows. |
+| **Forest density** | 0.25× to 1.75×: how close the trees stand where there is forest. Thinning takes trees away in a fixed order, so the trees left at 0.5× are some of the trees at 1×, not new ones. |
+| **Forest** | **On**; **Off** (forests become the open country of their climate: boreal forest becomes **boreal heath**, temperate and tropical forest become grassland, cloud forest becomes alpine meadow; the biome beneath, and with it the climate and the map, stays; the scattered trees of savanna and steppe stay); or **No trees** (not one tree anywhere; shrubs and grass stay). |
 | **Roads** | A road network, made with the rivers when the planet opens (see *Roads* below). Off: no roads, and the planet is exactly what it was. |
 
 **How large can it be?** Nothing in the drawing limits the radius: the ground is made in tiles as you approach and
@@ -232,6 +235,9 @@ filled level stands more than 15 cm over the ground, the water lies at the basin
 a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+Each cell's area is its true area on the sphere (a cube face's cells near its corners are smaller than those at its
+middle, by up to a factor of about five), so a stream starts at the same drained area anywhere. A basin in a dry climate is a
+salt pan only if little water reaches it: one fed by a large river stays a lake.
 
 **Mountain surfaces.** High ground is bedded: where a mountain rises, its slopes break into **terraces** of harder
 strata (steps a few metres to tens of metres high, by the planet's relief, level and a little wavy), with steep risers
@@ -298,8 +304,32 @@ of its texture), as in the explorer, and its Wave clip is not played. **None** i
 behind it the view stands: **Far** shows the figure whole with the ground round it, **Near** brings it into the
 foreground, seen over its shoulder. The explorer's Move tab has the same choice for its walking figure.
 
-**The ground** near the eye is photographed: each biome is a mix of the engine's ground pictures (grass, heath, leaf
-litter, needles, rock, sand, lichen), laid on the sphere without seams and fading into the biome's colour with distance.
+**The ground** near the eye is photographed. There are ten materials: the biome's own (grass, heath, leaf litter,
+needles, rock, sand, lichen) and three the land itself calls for: **soil** (wet hollows, stream banks, the sediment
+along rivers), **gravel and scree** (below cliffs) and **bedrock** (steep and convex rock, with its strata). Each has its own
+scale in metres, a height map and a normal and roughness map, all made from its photograph when the globe opens (its
+lighting taken out first, so a photograph's shadows do not lie across the sun's). Where two meet, the higher wins (stones
+stand out of sand, grass grows through litter), with a ragged edge. The biome's colour tints the organic materials
+and hardly touches rock or sand, so stone looks like stone in any biome. Fine grain fades out from about 450 m;
+the larger shapes stay down to low flight.
+
+**The lie of the land.** Every tile vertex carries four masks, made with the tile: **convexity** (shoulders and
+hollows, measured at a fixed 16 m, so it does not change as the tiles do), **wetness** (hollows, stream banks, rainfall),
+**talus** (rock fallen from a cliff, carried downhill from it and gathering at the foot of the slope) and **sediment**
+(along rivers). They choose the materials, darken and gloss wet ground, and take roughness from the material under
+them. Under forest the ground is in the canopy's shade, with sun flecks, by how closed the canopy is.
+
+**Land cover.** One query, `world.cover(direction, biome)`, answers for every layer: the trees grown near you, the
+streamed forest, the colour of the canopy from orbit, the forest floor, its shade and the grass. Openness, Forest
+density and Forest (above) change it, and can be changed in the globe panel's **Land cover** block without remaking
+the planet: the ground, the rivers and the roads stay; only the cover is drawn again. Far away, a forest's colour
+darkens with how dense it is.
+
+**Detail, near and far.** The ground's detail is continuous: each finer octave of its noise fades in as you come
+down, rather than switching on at a height; a tile that replaces its parent starts at the parent's shape and eases into
+its own (geomorphing), so the ground does not jump; a tile once split stays split a little further out (hysteresis), so
+it does not flicker between levels as you hover; the level of detail allows for the size of the screen. River beds and
+road grading fade in with the detail instead of appearing at once.
 
 **Work on the planet.** The panel's tools act on the globe itself, in any way of travelling, from orbit or on foot:
 
@@ -387,7 +417,7 @@ How it is made: `planet.js` is the planet as numbers (pure, tested in `test/plan
 from seeded 3D noise sampled on the sphere itself, so there is no seam or pole pinch; a climate from latitude, height and
 moisture belts; the quadtree of tiles over a cube blown into a ball, with `lodTiles()` choosing them for a viewpoint and
 `buildTile()` making one; and `patch()`, the flat square. `planetview.js` draws it in its own canvas and WebGL context
-over the engine's, which rests meanwhile. From the console: `OzonePlanetView.open({ seed, radius, sea, relief, temp, ridge, sharp })` (ridge −1 rolling, 0 natural, 1 ranges),
+over the engine's, which rests meanwhile. From the console: `OzonePlanetView.open({ seed, radius, sea, relief, temp, ridge, sharp, open, dens, cover })` (ridge −1 rolling, 0 natural, 1 ranges; cover 0 forest, 1 no forest, 2 no trees),
 `OzonePlanetUI.land(settings, lat, lon, size)`.
 
 ## Project modes

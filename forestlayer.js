@@ -205,7 +205,7 @@
    *  ground is forest-coloured, painted biomes included — and stands a few hundred metres across within each biome. */
   const BIOME_MIX = {
     taiga: { rspruce: 3, bspruce: 2, bfir: 2, tamarack: 0.8, wbirch: 1, youngfir: 0.8 }, temperate: { smaple: 3, rmaple: 2, ybirch: 2, hemlock: 1.1, wpine: 0.9 }, jungle: { tallmaple: 3, rmaple: 2, ybirch: 2 },
-    savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, steppe: { scrubpine: 1 }, mangrove: { mangrove: 1 },
+    savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, heath: { bogspruce: 1, youngfir: 0.5 }, steppe: { scrubpine: 1 }, mangrove: { mangrove: 1 },
     alpine: { bogspruce: 1, youngfir: 1 }, chaparral: { scrubpine: 1 }, cloudforest: { tallmaple: 3, ybirch: 2, hemlock: 1.2 }, badlands: { scrubpine: 1 }, volcanic: { bogspruce: 1 },
     crimson: { rmaple: 3, smaple: 2, ybirch: 2 }, violet: { openmaple: 1 }, azure: { rspruce: 3, bfir: 2, tamarack: 1, hemlock: 1 }, gold: { scrubpine: 1 },
   };
@@ -222,7 +222,7 @@
       sample(f, cu, cv, pt, res) { const u = pt.up, e = world.elev(u[0], u[1], u[2], Math.max(1, res || 1)); if (e <= 0.5 && !(e > -1.4 && world.biome(u[0], u[1], u[2], e, 0, res) === 'mangrove')) return { valid: true, density: 0, weights: {}, size: 0, rgb: PL.BIOMES.ocean.rgb }; // mangroves stand in the shallow sea
         const id = world.biome(u[0], u[1], u[2], e, 0, res), B = PL.BIOMES[id], mix = BIOME_MIX[id], weights = {}; if (!mix) return { valid: true, density: 0, weights, size: 0, rgb: B.rgb };
         for (const key in mix) { const i = ARCH[key]; weights[i] = mix[key] * Math.max(0.02, 0.5 + 1.6 * noises[i](u[0] * k, u[1] * k, u[2] * k)); } // stands: each kind has its own patches
-        return { valid: true, density: B.trees * 0.92, weights, size: clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1), rgb: B.rgb }; },
+        return { valid: true, density: world.cover ? world.cover(u[0], u[1], u[2], id).p : B.trees * 0.92, weights, size: clamp(0.55 + 0.7 * nSize(u[0] * k * 1.7, u[1] * k * 1.7, u[2] * k * 1.7), 0, 1), rgb: B.rgb }; },
       ground(f, cu, cv, pt) { const u = pt.up, e = world.elev(u[0], u[1], u[2], 1), mg = e < 2.4 && e > -1.4 && world.biome(u[0], u[1], u[2], e, 0) === 'mangrove';
         if (!mg && (e < 0.5 || (world.hydro && world.water(u[0], u[1], u[2], 1, wq) > 0) || (world.onRoad && world.onRoad(u[0], u[1], u[2], 2.5)))) return { e, ok: false }; // the sea, a lake or a river, and the wet edge of them (but mangroves stand in it)
         // Too steep to stand on: the ground 2.5 m off, east and north, at the one fixed detail.

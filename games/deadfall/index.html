@@ -357,6 +357,11 @@
               <label title="A network of roads between towns, made with the rivers: paved main roads and gravel lanes, with bridges and cuttings. Drive them in the globe's Drive mode" class="pl-check"><input id="plRoads" type="checkbox" /> Roads</label>
               <label title="Colder: larger ice caps, tundra and boreal forest. Warmer: deserts, savanna and tropical forest">Climate <input id="plTemp" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plTempValue"></output></label>
             </div>
+            <div class="mp-opts pw-sliders">
+              <label title="How open the land is. 0: forest wherever the climate makes forest. Higher: clearings widen and join, and the forest keeps to stands and copses. The climate and biomes underneath stay as they are">Openness <input id="plOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="plOpenValue"></output></label>
+              <label title="How thickly the trees stand within the forest that remains: fewer or more of the same trees (thinning takes some away and moves none)">Forest density <input id="plDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="plDensValue"></output></label>
+              <label title="No forest: the forests become their open country (meadow, heath, montane grassland); the scattered trees of savanna and grassland stay. No trees: not a tree anywhere; shrubs and ground plants stay">Forest <select id="plCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label>
+            </div>
             <div id="plStatus" class="mp-status" role="status" aria-live="polite"></div>
             <div class="mp-actions pw-actions"><button id="plCancel" class="quiet-button mp-cancel" type="button">Close</button><button id="plGo" class="primary-button mp-load" type="button">EXPLORE THE PLANET <span class="button-arrow">→</span></button></div>
             <p class="mp-note">The planet is scenery: continents, seas, climate and biomes from a seed, with air that scatters the sun. Orbit it, fly, or walk; trees grow around you as you go. To work on a place — hydrology, biome paint, earthworks, the studios — land there: a flat square of it opens as a project. Squares you have landed are listed on the left.</p>

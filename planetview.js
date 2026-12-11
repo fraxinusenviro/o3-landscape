@@ -38,8 +38,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function sync() {
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
-    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×']]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
-    $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads;
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%']]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
     lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
@@ -57,7 +57,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
   $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
-  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  $p('plCover').addEventListener('change', (e) => set({ cover: e.target.value }));
   $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
   $p('plRoads').addEventListener('change', (e) => set({ roads: e.target.checked ? 1 : 0 }));
   $p('plName').addEventListener('input', (e) => { name = e.target.value; });
@@ -98,6 +99,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <small id="gvEdits"></small>
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
+<div class="gv-cover"><b>Land cover</b>
+<label class="gv-row" title="How open the land is: 0 forest wherever the climate makes forest; higher, clearings widen and join and the forest keeps to stands and copses">Openness <input id="gvOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvOpenValue"></output></label>
+<label class="gv-row" title="How thickly the trees stand within the forest that remains">Density <input id="gvDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="gvDensValue"></output></label>
+<label class="gv-row" title="No forest: forests become their open country, scattered trees stay. No trees: not a tree anywhere">Forest <select id="gvCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label></div>
 <label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label>
 <label class="gv-row" title="How far behind the figure the view stands: far shows it whole with the ground round it; near brings it into the foreground">Figure view <select id="gvFigView"><option value="far">Far</option><option value="near">Near</option></select></label>
 <label class="gv-row" title="What you drive in DRIVE mode">Vehicle <select id="gvVehicle"></select></label>
@@ -173,14 +178,17 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk;out float vDep,vKind;
-void main(){vec3 rel=aPos.xyz+uOff;vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDep,vKind;
+void main(){vec3 rel=aPos.xyz+uOff;
+  // Geomorphing: toward the far end of the distances a tile is drawn at, it eases into its parent's shape (planet.js buildTile's
+  // morph), so when the parent takes its place, or it takes the parent's, the ground does not jump.
+  {float mo=smoothstep(uMorph.x,uMorph.y,length(rel));if(mo>0.)rel+=normalize(uCam+rel)*aMo*mo;}vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
   // The ground pass (1) lays the ground under the water where it is seen to be: raised by the water's bending of the light
   // (straight down, it looks three quarters as deep; at a slant, shallower still), as it truly lies only from under the water.
   // The water's pass (2) and the one-pass drawing (0) keep the water's surface.
   if(uPass>.5&&uPass<1.5&&vDep>0.){vec3 u0=normalize(uCam+rel);float ci=clamp(dot(-rel,u0)/max(length(rel),1e-3),0.,1.);rel-=u0*(uUnder>.5?vDep:vDep*ci/sqrt(1.7769-(1.-ci*ci)));}
-  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
+  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
    * a river, the most turbid, with quick small ripples. Its colour is what the water scatters back and what comes up from
    * the bed through it (by how far the light goes in the water, down and back up), with the sky reflected on top (Fresnel)
@@ -204,13 +212,15 @@ vec3 wExt(float kind){return kind<1.5?vec3(.30,.065,.04):kind<2.5?vec3(.42,.21,.
 vec3 wScat(float kind){return kind<1.5?vec3(.006,.034,.07):kind<2.5?vec3(.012,.03,.026):vec3(.03,.036,.024);}`;
   const TER_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
-uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder;uniform vec2 uWx;uniform sampler2DArray uGT;uniform vec3 uGAvg[7],uWExt,uWCol;
+uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder;uniform vec2 uWx;uniform sampler2DArray uGT,uGN;uniform vec3 uGAvg[10],uWExt,uWCol;uniform vec4 uGM[10];
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
-in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk;in float vDep,vKind;out vec4 o;
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${HALO}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 float oct(vec3 p,float f,float pix){return mix(.5,vnoise(p*f),clamp(1./(f*pix)-.5,0.,1.));}
-float reliefH(vec3 p,float pix){return oct(p+5.,.00031,pix)*170.+oct(p,.0011,pix)*55.+oct(p+9.,.0045,pix)*16.+oct(p+3.,.017,pix)*4.;}
+// cm: the mesh's cell here (m): an octave is used only where its wavelength is within a few cells, finer than the mesh shows.
+float rk(float f,float cm){return 1.-smoothstep(2.5*cm,6.*cm,1./f);}
+float reliefH(vec3 p,float pix,float cm){return (oct(p+5.,.00031,pix)*170.*rk(.00031,cm)+oct(p,.0011,pix)*55.*rk(.0011,cm)+oct(p+9.,.0045,pix)*16.*rk(.0045,cm)+oct(p+3.,.017,pix)*4.*rk(.017,cm))*.6;}
 // Rock, as it shows on a cliff: beds of lighter and darker stone (the planet's strata, level, a little wavy), joints that
 // cut down through them, and the face broken into blocks; lit by its own bumps.
 vec3 rockFace(vec3 wp,vec3 up,float pix,inout vec3 n,float k){float ht=length(wp),w=oct(wp,.008,pix)*5.+oct(wp,.03,pix)*2.2+oct(wp,.11,pix)*.6,x1=ht/3.1+w,x2=ht/.8+w*3.,
@@ -225,35 +235,86 @@ vec4 road(vec3 lp,vec3 up){vec4 r=vec4(1e9,0.,0.,0.);for(int i=0;i<32;i++){if(i>
     vec3 ab=B.xyz-A.xyz,ap=lp-A.xyz;ab-=up*dot(ab,up);ap-=up*dot(ap,up);float l2=max(dot(ab,ab),1e-6),t=clamp(dot(ap,ab)/l2,0.,1.),d=length(ap-ab*t);
     if(d<r.x)r=vec4(d,mod(B.w,1000.)+t*sqrt(l2),A.w*.5,floor(B.w/1000.));}
   return r;}
+// THE GROUND'S MATERIALS. Ten photographed materials (uGT: colour, decoded from sRGB by the hardware, and a height in the
+// fourth channel; uGN: the normal (xy), roughness and an occlusion, all linear), each at its own size in metres (uGM.x is
+// one over it; every size divides the 409.6 m the tiles' offsets repeat at, so nothing seams). The seven of the biomes
+// (grass, heath, litter, needles, rock, sand, lichen; snow is drawn plainly), in the shares the biome and its land cover
+// give each vertex, and three the lie of the land places: soil in wet hollows, on banks and in pockets of open ground;
+// gravel where rock has fallen below a cliff, on scree and on river bars; bedrock on cliffs and on convex shoulders.
+// Three scales: the photographs for grit, litter and cracks (fading by mipmapping); masks of 1 to 20 m for soil pockets,
+// rock patches and slabs, which choose the material and its roughness, not only its colour, and stay on into low flight;
+// and the land's own form over tens to hundreds of metres (planet.js LANDFORM). Where two meet, each one's height decides
+// (soil lies between stones, not through them), and the edge is broken by fine noise, not drawn along the triangles.
+// The biome's colour tints the biomes' materials only a little near (they keep their own colour), more with distance, and
+// wholly from high up, where the ground is the biome's colour as it always was; the land's materials keep their own.
+// Projection: along the axis the ground faces most, where one does (one lookup), else from all three (triplanar), by the
+// ground's own normal, not the planet's up.
+vec4 matA(vec3 W,vec3 gx,vec3 gy,vec3 bw,int ax,int i){float s=uGM[i].x,l=float(i);
+  if(ax==0)return textureGrad(uGT,vec3(W.yz*s,l),gx.yz*s,gy.yz*s);if(ax==1)return textureGrad(uGT,vec3(W.xz*s,l),gx.xz*s,gy.xz*s);if(ax==2)return textureGrad(uGT,vec3(W.xy*s,l),gx.xy*s,gy.xy*s);
+  vec4 r=vec4(0.);if(bw.x>.02)r+=textureGrad(uGT,vec3(W.yz*s,l),gx.yz*s,gy.yz*s)*bw.x;if(bw.y>.02)r+=textureGrad(uGT,vec3(W.xz*s,l),gx.xz*s,gy.xz*s)*bw.y;if(bw.z>.02)r+=textureGrad(uGT,vec3(W.xy*s,l),gx.xy*s,gy.xy*s)*bw.z;return r;}
+vec4 matN(vec3 W,vec3 gx,vec3 gy,vec3 bw,int ax,int i){float s=uGM[i].x,l=float(i),k=uGM[i].y;vec4 r=vec4(0.);vec4 t;
+  if(ax==0||(ax==3&&bw.x>.02)){t=textureGrad(uGN,vec3(W.yz*s,l),gx.yz*s,gy.yz*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(0.,q.x,q.y,t.z)*(ax==3?bw.x:1.);}
+  if(ax==1||(ax==3&&bw.y>.02)){t=textureGrad(uGN,vec3(W.xz*s,l),gx.xz*s,gy.xz*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,0.,q.y,t.z)*(ax==3?bw.y:1.);}
+  if(ax==2||(ax==3&&bw.z>.02)){t=textureGrad(uGN,vec3(W.xy*s,l),gx.xy*s,gy.xy*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,q.y,0.,t.z)*(ax==3?bw.z:1.);}
+  return r;}
+// A mask's edge broken by noise b: only where the mask is partly there, so nothing appears where it is not at all.
+float edg(float m,float b){m=clamp(m,0.,1.);return clamp(m+b*min(m*4.,1.)*min((1.-m)*4.,1.),0.,1.);}
+vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float pix,float texK,vec3 alb0,inout vec3 n){
+  float w[10];w[0]=vGa.x;w[1]=vGa.y;w[2]=vGa.z;w[3]=vGa.w;w[4]=vGb.x;w[5]=vGb.y;w[6]=vGb.z;
+  float cover=vCol.a,conv=vEnv.x*2.-1.,wetm=vEnv.y,talus=vEnv.z,sed=vEnv.w,cl=vRk.x,sr=vRk.y,slp=1.-dot(ng,up),snow=vGb.w;
+  // The land's masks, at 1 to 20 m: soil pockets, rock patches and slabs, and a fine noise that breaks their edges.
+  float pocket=oct(wp,.09,pix),slab=oct(wp+29.,.07,pix),ptch=oct(wp+17.,.25,pix),brk=(oct(wp+3.,1.3,pix)-.5)*.35*(1.-smoothstep(60.,200.,dist)),broad=oct(wp+41.,.012,pix);
+  float bed=edg(max(smoothstep(.05,.45,cl),smoothstep(.15,.6,conv)*smoothstep(.12,.32,slp)*smoothstep(.42,.66,slab))+w[4]*smoothstep(.48,.7,slab)*.7,brk);
+  float grv=edg(max(sr*.9,talus)+sed*.55*smoothstep(.4,.6,ptch)+w[4]*.25,-brk)*(1.-bed);
+  float soil=edg(wetm*smoothstep(.0,.5,-conv)*.7+smoothstep(.6,.8,pocket)*.45*(1.-cover)+smoothstep(.62,.82,broad)*.2*(1.-cover)+sed*.35,brk*.8)*(1.-bed)*(1.-snow);
+  w[4]*=.35;float D=min(1.,bed+grv+soil),sb=0.;for(int i=0;i<7;i++){w[i]*=1.-D;sb+=w[i];}w[7]=soil;w[8]=grv;w[9]=bed;
+  float tot=sb+soil+grv+bed+snow;if(tot<1e-3)return vec4(alb0,.85);for(int i=0;i<10;i++)w[i]/=tot;snow/=tot;
+  // The biomes' tint: how far the biome's colour is from its materials' mean, applied in part (all of it from high up).
+  vec3 avB=vec3(0.),avL=vec3(0.);for(int i=0;i<7;i++)avB+=w[i]*uGAvg[i];for(int i=7;i<10;i++)avL+=w[i]*uGAvg[i];float bs=max(sb/tot,1e-3);
+  vec3 ratio=clamp(alb0/max(avB/bs,vec3(.004)),vec3(.15),vec3(6.));float st=smoothstep(1.5,2.3,max(ratio.r,max(ratio.g,ratio.b))/max(min(ratio.r,min(ratio.g,ratio.b)),.05));
+  // Plants take the climate's colour (grass, heath, litter, needles and lichen are greener, browner or redder with it); the
+  // mineral ones (rock, sand) keep most of their own, and soil, gravel and bedrock nearly all of theirs.
+  float fd=smoothstep(500.,2500.,dist),tk=mix(mix(.8,1.,st)*(1.-cover*.3),1.,fd),tm=mix(mix(.3,1.,st),1.,fd);vec3 tint=pow(ratio,vec3(tk)),tintM=pow(ratio,vec3(tm)),tintL=pow(ratio,vec3(mix(.12,.4,fd)));
+  vec3 avO=w[0]*uGAvg[0]+w[1]*uGAvg[1]+w[2]*uGAvg[2]+w[3]*uGAvg[3]+w[6]*uGAvg[6],avM=avB-avO;vec3 col=avO*tint+avM*tintM+avL*tintL;float rough=.85;
+  if(texK>.01){vec3 W=vTex*3.2,gx=dFdx(W),gy=dFdy(W),bw=pow(abs(ng),vec3(6.));bw/=bw.x+bw.y+bw.z;int ax=bw.x>.92?0:bw.y>.92?1:bw.z>.92?2:3;
+    vec4 a[10];float hmax=-1.;for(int i=0;i<10;i++){a[i]=vec4(0.);if(w[i]<.03)continue;a[i]=matA(W,gx,gy,bw,ax,i);hmax=max(hmax,w[i]+a[i].a*.5);}
+    vec3 pc=vec3(0.);float ws=0.,wsB=0.;vec3 pert=vec3(0.);rough=0.;float rw=0.;
+    for(int i=0;i<10;i++){if(w[i]<.03)continue;float hw=max(w[i]+a[i].a*.5-hmax+.28,0.)*w[i];if(hw<=0.)continue;pc+=hw*a[i].rgb*(i>6?tintL:i==4||i==5?tintM:tint);ws+=hw;
+      if(hw>.02){vec4 nr=matN(W,gx,gy,bw,ax,i);pert+=nr.xyz*hw;rough+=nr.w*hw;rw+=hw;}}
+    if(ws>1e-4){pc/=ws;float ks=(1.-snow)*min(ws*8.,1.);col=mix(col,pc,texK*ks);if(rw>0.){rough/=rw;pert/=rw;}else rough=.85;
+      n=normalize(n+pert*texK*ks*(1.-smoothstep(150.,450.,dist)));}else rough=.85;}
+  // Bedrock: its beds, joints and blocks (rockFace), over its photograph, from near and far.
+  if(bed>.02){vec3 nn=n,rc=rockFace(wp,up,pix,nn,bed*(.3+.7*exp(-dist/900.)));col=mix(col,col*rc/vec3(.34,.31,.28),bed);n=nn;rough=mix(rough,.62,bed*(1.-texK));}
+  col=mix(col,vec3(.82,.86,.9),snow);rough=mix(rough,.4,snow)+(broad-.5)*.08;
+  return vec4(col,clamp(rough,.15,1.));}
 void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
   float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.),cs=cloudShade(wp,uSunDir);vec3 sun=vSun*cs*uSunT;
-  vec3 alb=pow(vCol.rgb,vec3(2.2));float fine=exp(-dist/900.);float kind=wet?max(vKind,1.):0.;
-  // The ground's own variety, at every scale down to what a pixel covers (finer noise would only sparkle: it fades to its mean):
-  // grain and patches near, fields and stands of a few hundred metres further, and from high up, kilometre mottling,
-  // drier and greener country, and bare rock where the ground is steep.
-  float pix=length(fwidth(vRel))+1e-3;
-  alb*=mix(1.,.72+.56*(.6*oct(wp,.55,pix)+.4*oct(wp,.06,pix)),.25+.75*fine)*mix(1.,.86+.28*oct(wp,.004,pix),1.-fine*.5);
+  vec3 alb=pow(vCol.rgb,vec3(2.2));float fine=exp(-dist/900.);float kind=wet?max(vKind,1.):0.;vec3 ng=n;
+  // How much of the ground's materials (below) is drawn: near, their photographs; from 450 m to 700 m they give way to their
+  // means (which is what their finest mipmaps are by then), and from high up to the biome's own colour.
+  float pix=length(fwidth(vRel))+1e-3,texK=uTexOn*(1.-smoothstep(450.,700.,dist))*(wet?0.:1.);
+  // The biome's colour, varied at every scale down to what a pixel covers (finer noise would only sparkle: it fades to its
+  // mean). Near, the materials carry the grain; this is for where they are not drawn.
+  alb*=mix(1.,.72+.56*(.6*oct(wp,.55,pix)+.4*oct(wp,.06,pix)),(.25+.75*fine)*(1.-texK*.85))*mix(1.,.86+.28*oct(wp,.004,pix),1.-fine*.5);
   float far=1.-fine,m1=oct(wp,.0011,pix),m2=oct(wp+5.,.00031,pix),m3=oct(wp+9.,.0045,pix),slp=1.-dot(n,up);
   // From high up, relief finer than the mesh: a height made of the same noise as the mottling (so ridges and their colour
-  // agree), steeper in mountains, lit per pixel by its slope, taken from the height a little way east and north.
-  if(!wet&&far>.05){vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);float dl=max(pix*1.5,12.),h0=reliefH(wp,pix);
-    vec2 g=vec2(reliefH(wp+e1*dl,pix)-h0,reliefH(wp+e2*dl,pix)-h0)/dl*(.7+2.6*smoothstep(.04,.35,slp))*far;n=normalize(n-(e1*g.x+e2*g.y));}
+  // agree), lit per pixel by its slope. Only its octaves finer than the mesh here are used (a cell is about a hundredth of
+  // the distance), and gently: it must not draw ledges the ground does not have, whose outlines and shadows are missing.
+  if(!wet&&far>.05){vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);float dl=max(pix*1.5,12.),cm=dist*.01,h0=reliefH(wp,pix,cm);
+    vec2 g=vec2(reliefH(wp+e1*dl,pix,cm)-h0,reliefH(wp+e2*dl,pix,cm)-h0)/dl*(.6+1.8*smoothstep(.04,.35,slp))*far;n=normalize(n-(e1*g.x+e2*g.y));}
   if(!wet){
     alb*=mix(1.,(.8+.4*m1)*(.88+.24*m2),.7*far);alb=mix(alb,alb*vec3(1.1,1.,.82),smoothstep(.55,.8,m3)*.45*far);alb=mix(alb,alb*vec3(.86,1.06,.9),smoothstep(.6,.85,1.-m2)*.35*far);
-    alb=mix(alb,vec3(.17,.16,.14)*(.75+.5*m1),smoothstep(.3,.55,slp)*.55*(1.-vCol.a*.5));
+    alb=mix(alb,vec3(.17,.16,.14)*(.75+.5*m1),smoothstep(.3,.55,slp)*.55*(1.-vCol.a*.5)*(1.-texK)); // from afar steep ground reads as dark rock; near, the bedrock is drawn
     float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(vec3(lu),alb,1.+.35*far),0.); // from afar, the biomes' colours a little stronger
-    // The mountains' own surfaces (planet.js marks them at each vertex): cliffs of bedded rock, scree slopes of grey stones
-    // lying at their angle, and boulder fields, each stone lit by its own rounded top.
-    float cl=vRk.x,sr=vRk.y,bo=vRk.z;
-    if(sr>.02){float g1=oct(wp,7.,pix),g2=oct(wp,1.6,pix),g3=oct(wp,.25,pix);vec3 sc=vec3(.4,.38,.35)*(.55+.9*g1)*(.8+.4*g2)*mix(vec3(1.),vec3(1.06,.98,.9),g3);alb=mix(alb,sc,sr*.9);n=normalize(n+(vec3(g1,g2,oct(wp+4.,7.,pix))-.5)*.35*sr*fine);}
-    if(bo>.04&&dist<900.){float bs=.55,b0=oct(wp,bs,pix),k=smoothstep(.6-.12*bo,.72-.12*bo,b0)*clamp(bo*1.6,0.,1.);
-      if(k>.01){float dl=.35,bx=oct(wp+vec3(dl,0,0),bs,pix)-b0,by=oct(wp+vec3(0,dl,0),bs,pix)-b0,bz=oct(wp+vec3(0,0,dl),bs,pix)-b0;vec3 gb=vec3(bx,by,bz)/dl;gb-=up*dot(gb,up);
-        n=normalize(mix(n,normalize(up-gb*2.2),k*fine));alb=mix(alb,vec3(.36,.35,.33)*(.7+.6*oct(wp,3.,pix))*mix(vec3(1.),vec3(.86,.96,.7),smoothstep(.62,.8,oct(wp+2.,1.2,pix))*.6),k);}}
-    if(cl>.02){vec3 rc=rockFace(wp,up,pix,n,cl*(.3+.7*fine));if(uTexOn>0.&&dist<300.){vec3 bw=pow(abs(n),vec3(4.));bw/=bw.x+bw.y+bw.z;vec3 t=textureGrad(uGT,vec3(vTex.yz,4.),dFdx(vTex.yz),dFdy(vTex.yz)).rgb*bw.x+textureGrad(uGT,vec3(vTex.xz,4.),dFdx(vTex.xz),dFdy(vTex.xz)).rgb*bw.y+textureGrad(uGT,vec3(vTex.xy,4.),dFdx(vTex.xy),dFdy(vTex.xy)).rgb*bw.z;
-        rc*=mix(vec3(1.),pow(t,vec3(2.2))/max(uGAvg[4],vec3(.02)),exp(-dist/120.));}
-      alb=mix(alb,rc,smoothstep(0.,.5,cl));}
   }
+  float rough=.85,cover=vCol.a,nearT=1.-smoothstep(.72*uVegR,.98*uVegR,dist),snow=0.,wetm=0.;
+  if(!wet){vec4 gm=groundMat(wp,up,ng,dist,pix,texK,alb,n);alb=gm.rgb;rough=gm.a;snow=vGb.w;wetm=vEnv.y;
+    // Boulders: stones lying on scree and in bare country, lit by their own rounded tops. Shader only, with no outline of
+    // their own, so they are kept small (under a metre); the larger stones of a field are left to the materials' gravel.
+    float bo=vRk.z;if(bo>.04&&dist<300.){float bs=1.1,b0=oct(wp,bs,pix),k=smoothstep(.62-.12*bo,.74-.12*bo,b0)*clamp(bo*1.6,0.,1.);
+      if(k>.01){float dl=.2,bx=oct(wp+vec3(dl,0,0),bs,pix)-b0,by=oct(wp+vec3(0,dl,0),bs,pix)-b0,bz=oct(wp+vec3(0,0,dl),bs,pix)-b0;vec3 gb=vec3(bx,by,bz)/dl;gb-=up*dot(gb,up);
+        n=normalize(mix(n,normalize(up-gb*1.6),k*fine));alb=mix(alb,uGAvg[9]*1.1*(.75+.5*oct(wp,3.,pix))*mix(vec3(1.),vec3(.86,.96,.7),smoothstep(.62,.8,oct(wp+2.,1.2,pix))*.6),k);rough=mix(rough,.6,k);}}}
   // The roads: paved ones dark, with a dashed line down the middle and a solid one at each edge; gravel ones pale, with
   // two ruts worn into them; both with a verge of bare ground. Far off, a road keeps at least a pixel's width, fainter.
   float onRoad=0.;
@@ -262,19 +323,12 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
     if(m>0.){vec3 rc;float lw=smoothstep(.02,.15,pix);
       if(rd.w<.5){rc=vec3(.075,.075,.08)*(.8+.4*oct(wp,1.7,pix))*(.9+.2*oct(wp,9.,pix));float cm=(1.-smoothstep(.07,.07+pix,rd.x))*step(fract(rd.y/9.),.45),em=1.-smoothstep(.07,.07+pix,abs(rd.x-(hw-.3)));rc=mix(rc,vec3(.62,.58,.42),cm*(1.-lw));rc=mix(rc,vec3(.62),em*(1.-lw));}
       else{rc=vec3(.4,.36,.3)*(.75+.5*oct(wp,6.,pix))*(.9+.2*oct(wp,.9,pix));float rt=1.-smoothstep(.25,.45+pix,abs(rd.x-hw*.42));rc*=mix(1.,.72,rt*(1.-lw));}
-      alb=mix(alb,rc,m*fade);n=normalize(mix(n,up,m*.85));onRoad=m*fade;}}
+      alb=mix(alb,rc,m*fade);n=normalize(mix(n,up,m*.85));onRoad=m*fade;rough=mix(rough,rd.w<.5?.55:.8,m*fade);}}
   vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,cs)*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
   vec3 c=vec3(0.);float alpha=1.;
   if(uPass<1.5){ // the ground (and in one pass, the water over it)
-    float nf=exp(-dist/70.),d1=oct(wp,2.7,pix),d2=oct(wp,11.,pix),d3=oct(wp,.23,pix); // the ground close to: grain, and patches a few metres across
-    alb=mix(alb,alb*vec3(1.16,1.05,.78),clamp((d3-.45)*1.6,0.,1.)*fine*.7);
-    if(uTexOn>0.){ // the ground photographed: each biome's own mix of grass, heath, litter, needles, rock, sand and lichen
-      vec3 bw=pow(abs(up),vec3(8.));bw/=bw.x+bw.y+bw.z;vec3 gx=dFdx(vTex),gy=dFdy(vTex),ratio=vec3(0.),photo=vec3(0.);float ws=0.;
-      for(int i=0;i<7;i++){float wi=i<4?vGa[i]:vGb[i-4];if(wi<.03)continue;float l=float(i);vec3 t=vec3(0.);
-        if(bw.x>.02)t+=textureGrad(uGT,vec3(vTex.yz,l),gx.yz,gy.yz).rgb*bw.x;if(bw.y>.02)t+=textureGrad(uGT,vec3(vTex.xz,l),gx.xz,gy.xz).rgb*bw.y;if(bw.z>.02)t+=textureGrad(uGT,vec3(vTex.xy,l),gx.xy,gy.xy).rgb*bw.z;
-        t=pow(t,vec3(2.2));ratio+=wi*t/uGAvg[i];photo+=wi*t;ws+=wi;}
-      if(ws>.05){ratio/=ws;photo/=ws;float nk=exp(-dist/240.)*min(ws*1.5,1.)*(1.-onRoad)*(1.-smoothstep(0.,.5,vRk.x)*.85)*(1.-vRk.y*.6);alb=mix(alb,mix(alb*ratio,photo,.45)*mix(1.,.42,vCol.a),nk);} // near: the forest floor, in its trees' shade; far: the canopy's colour
-    }else alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);
+    float nf=exp(-dist/70.)*(1.-texK),d1=oct(wp,2.7,pix),d2=oct(wp,11.,pix); // without the materials: grain, and patches a few metres across
+    if(uTexOn<=0.)alb*=mix(1.,.74+.52*(.55*d1+.45*d2),nf);
     n=normalize(n+(vec3(d1,d2,vnoise(wp*5.3))-.5)*.4*nf*(1.-onRoad*.8));
     if(wet){ // the bed: wet, and the light on it rippled by the waves over it, wavering as the surface over it moves (refraction); in a river the ripples run downstream
       vec3 fl=vFl.xyz*vFl.w*4.54*(vKind>2.5?1.:0.),tq=vTex*3.2-fl*uTime*.6;vec2 wv=vec2(vnoise(tq*.9+vec3(uTime*.35,0.,0.)),vnoise(tq*.9+vec3(0.,uTime*.3,5.)))-.5;
@@ -282,10 +336,14 @@ void main(){bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
       alb*=.78*(.92+.16*vnoise(tq*2.));float ndl=max(dot(n,uSunDir),0.),cau=uPass>.5?caustic(tq,uTime)*exp(-vDep*.12)*(1.-smoothstep(300.,900.,dist)):0.;
       c=alb*(sun*ndl*2.6*(.75+1.6*cau)+amb);
     }else{
-      float nearK=(1.-smoothstep(.72*uVegR,.98*uVegR,dist))*vCol.a;if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearK*.75); // under the trees: litter, not canopy
-      alb*=mix(1.,.72,(1.-smoothstep(0.,.5,-vDep))*fine)*mix(1.,.62,uWx.x);
-      alb=mix(alb,vec3(.8,.84,.9),uWx.y*smoothstep(.55,.9,dot(n,up))*(1.-.5*vCol.a*(1.-exp(-dist/240.)))*(.8+.2*vnoise(wp*.3))); // rain darkens the ground; snow lies on what is not steep, and on the crowns of a far forest less than on open ground
-      c=alb*(sun*max(dot(n,uSunDir),0.)*2.6+amb);
+      if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearT*cover*.75); // under the trees: litter, not canopy
+      // Wet ground: the shore's edge, rain, and the wet hollows and banks the land's form gives: darker, and glossier.
+      float wt=max(max((1.-smoothstep(0.,.5,-vDep))*fine,uWx.x),wetm*.45*fine);alb*=mix(1.,.7,wt);rough=mix(rough,max(.18,rough*.45),wt);
+      alb=mix(alb,vec3(.8,.84,.9),uWx.y*smoothstep(.55,.9,dot(n,up))*(1.-.5*cover*(1.-exp(-dist/240.)))*(.8+.2*vnoise(wp*.3))); // snow lies on what is not steep, and on the crowns of a far forest less than on open ground
+      // Under the trees: the canopy takes most of the sun (in flecks where it is thinner) and some of the sky, as much as it is closed.
+      float sh=cover*nearT,sunV=1.-sh*.72*mix(.55,1.,smoothstep(.35,.7,oct(wp,.15,pix))),ambV=1.-sh*.32;
+      vec3 hv=normalize(uSunDir+v);float ndl=max(dot(n,uSunDir),0.),nh=max(dot(n,hv),0.),a2=pow(max(rough,.05),4.),dd=nh*nh*(a2-1.)+1.,D=a2/(3.14159*dd*dd),F=.04+.96*pow(1.-max(dot(hv,v),0.),5.);
+      c=alb*(sun*ndl*2.6*sunV+amb*ambV)+sun*(ndl*2.6*sunV*D*F*.25*3.14159*(1.-uWx.y*.5));
     }
   }
   if(wet&&(uPass<.5||uPass>1.5)){ // the water's surface: over the bed drawn in this pass (0), or over the one drawn before it (2)
@@ -628,14 +686,46 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         return Promise.all([img('textures/' + nm + '.jpg'), img('textures/' + nm + '_h.jpg')]).then(([a, hh]) => { if (!a) return false; px.set(pix(a), o); if (hh) { const q = pix(hh); for (let k = 0; k < TS * TS; k++) px[o + k * 4 + 3] = q[k * 4]; } else for (let k = 0; k < TS * TS; k++) px[o + k * 4 + 3] = (px[o + k * 4] + px[o + k * 4 + 1] + px[o + k * 4 + 2]) / 3; return true; }); }))
         .then((ok) => { G.barkHas = ok; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.bark); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, TS, TS, L.length, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); sharp(gl.TEXTURE_2D_ARRAY); G.barkOn = ok.some(Boolean); if (FL.imp) { gl.deleteTexture(FL.imp.tex); gl.deleteTexture(FL.imp.texN); FL.imp = null; } })
         .catch((e) => console.warn('[planet] bark is drawn without its photographs: ' + (e.message || e))); }
-    // The ground's photographs (textures/ground_*.jpg), one layer each, in the order of planet.js GROUNDS; drawn once all have come.
-    const TS = 512, names = PL.GROUNDS.slice(0, 7); G.gt = gl.createTexture(); G.gavg = new Float32Array(21).fill(0.2); G.texOn = 0; gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, TS, TS, 7);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    Promise.all(names.map((nm, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data; let s = [0, 0, 0];
-      for (let k = 0; k < px.length; k += 64) for (let q = 0; q < 3; q++) s[q] += Math.pow(px[k + q] / 255, 2.2); for (let q = 0; q < 3; q++) G.gavg[i * 3 + q] = Math.max(0.004, s[q] / (px.length / 64));
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; })))
-      .then(() => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); sharp(gl.TEXTURE_2D_ARRAY); G.texOn = 1; }).catch((e) => console.warn('[planet] the ground is drawn without its photographs: ' + (e.message || e)));
+    // The ground's materials (see the shader's THE GROUND'S MATERIALS): the seven of planet.js GROUNDS (less snow) and soil,
+    // gravel and bedrock; one layer each of two texture arrays, drawn once all have come. Each photograph is made ready here:
+    // its broad shading taken out (light baked in from one side would light every slope alike), its height taken from its
+    // brightness, and from that its normals; roughness from the material and its height (hollows rougher).
+    const TS = 512, names = [...PL.GROUNDS.slice(0, 7), 'mud', 'gravel', 'rockface'];
+    G.gt = gl.createTexture(); G.gn = gl.createTexture(); G.gavg = new Float32Array(30).fill(0.2); G.texOn = 0; G.gm = new Float32Array(MATS.flat());
+    for (const [t, fmt] of [[G.gt, gl.SRGB8_ALPHA8], [G.gn, gl.RGBA8]]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, fmt, TS, TS, names.length); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); sharp(gl.TEXTURE_2D_ARRAY); }
+    Promise.all(names.map((nm, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data;
+      const M = prepMaterial(px, TS, MATS[i]); for (let q = 0; q < 3; q++) G.gavg[i * 3 + q] = M.avg[q];
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, M.albedo);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gn); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, M.normal); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; })))
+      .then(() => { for (const t of [G.gt, G.gn]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); sharp(gl.TEXTURE_2D_ARRAY); } G.texOn = 1; }).catch((e) => console.warn('[planet] the ground is drawn without its photographs: ' + (e.message || e)));
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('The graphics context was lost. Close the planet and open it again.', 'error'); });
+  }
+  /* The materials, in the order of the texture arrays: [1 / size of one repeat (m), normal strength, roughness, how bright
+   * against its photograph]. Every size divides 409.6 m (see upload). Grass and gravel small-grained, bedrock broad. The
+   * brightness brings each photograph to a plausible albedo (the gravel was shot pale, limestone in full sun). */
+  const MATS = [[1 / 1.6, 1.0, 0.85, 0.9], [1 / 2.56, 1.2, 0.9, 0.78], [1 / 2.048, 1.5, 0.8, 0.95], [1 / 2.048, 1.2, 0.85, 0.85], [1 / 3.2, 2.2, 0.7, 0.95], [1 / 3.2, 0.8, 0.9, 0.95], [1 / 2.56, 1.0, 0.9, 0.82],
+    [1 / 2.56, 1.4, 0.75, 1.1], [1 / 1.6, 2.6, 0.65, 0.66], [1 / 5.12, 2.8, 0.6, 0.95]];
+  /** One material's photograph made ready: { albedo (sRGB bytes, height in alpha), normal (normal xy, roughness, occlusion;
+   *  linear bytes), avg (its mean colour, linear) }. All filters wrap round, as the texture does. */
+  function prepMaterial(px, TS, mat) {
+    const N = TS * TS, lum = new Float32Array(N), lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, enc = (v) => { v = Math.max(0, Math.min(1, v)); return Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255); };
+    const LUT = new Float32Array(256); for (let k = 0; k < 256; k++) LUT[k] = lin(k); for (let k = 0; k < N; k++) lum[k] = LUT[px[k * 4]] * 0.2126 + LUT[px[k * 4 + 1]] * 0.7152 + LUT[px[k * 4 + 2]] * 0.0722;
+    // A box blur of radius r over a wrapped image (rows, then columns), by running sums.
+    const blur = (src, r) => { const t = new Float32Array(N), o = new Float32Array(N), w = 2 * r + 1;
+      for (let y = 0; y < TS; y++) { let a = 0; for (let x = -r; x <= r; x++) a += src[y * TS + ((x + TS) % TS)]; for (let x = 0; x < TS; x++) { t[y * TS + x] = a / w; a += src[y * TS + (x + r + 1) % TS] - src[y * TS + (x - r + TS) % TS]; } }
+      for (let x = 0; x < TS; x++) { let a = 0; for (let y = -r; y <= r; y++) a += t[((y + TS) % TS) * TS + x]; for (let y = 0; y < TS; y++) { o[y * TS + x] = a / w; a += t[((y + r + 1) % TS) * TS + x] - t[((y - r + TS) % TS) * TS + x]; } }
+      return o; };
+    let mean = 0; for (let k = 0; k < N; k++) mean += lum[k]; mean /= N;
+    const broad = blur(blur(lum, 24), 24), fine = blur(lum, 1), hp = new Float32Array(N); let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < N; k++) { const h = Math.log((fine[k] + 0.01) / (broad[k] + 0.01)); hp[k] = h; if (h < lo) lo = h; if (h > hi) hi = h; }
+    const albedo = new Uint8Array(N * 4), normal = new Uint8Array(N * 4), avg = [0, 0, 0], st = mat[1] * 6, hollow = blur(hp, 4);
+    for (let k = 0; k < N; k++) { const f = Math.pow((mean + 0.01) / (broad[k] + 0.01), 0.6) * mat[3], h = (hp[k] - lo) / (hi - lo || 1);
+      for (let q = 0; q < 3; q++) { const v = LUT[px[k * 4 + q]] * f; avg[q] += v; albedo[k * 4 + q] = enc(v); } albedo[k * 4 + 3] = Math.round(h * 255);
+      const x = k % TS, y = (k / TS) | 0, H = (dx, dy) => hp[((y + dy + TS) % TS) * TS + (x + dx + TS) % TS];
+      const gx = (H(1, -1) + 2 * H(1, 0) + H(1, 1) - H(-1, -1) - 2 * H(-1, 0) - H(-1, 1)) / 8, gy = (H(-1, 1) + 2 * H(0, 1) + H(1, 1) - H(-1, -1) - 2 * H(0, -1) - H(1, -1)) / 8;
+      let nx = -gx * st, ny = -gy * st; const l = Math.hypot(nx, ny, 1); nx /= l; ny /= l; const cav = Math.max(0, hollow[k] - hp[k]);
+      normal[k * 4] = Math.round((nx * 0.5 + 0.5) * 255); normal[k * 4 + 1] = Math.round((ny * 0.5 + 0.5) * 255); normal[k * 4 + 2] = Math.round(Math.min(1, mat[2] + cav * 0.3 - (h - 0.5) * 0.08) * 255); normal[k * 4 + 3] = Math.round(Math.max(0, 1 - cav * 1.5) * 255); }
+    return { albedo, normal, avg: avg.map((v) => Math.max(0.004, v / N)) };
   }
   /** A texture seen at a slant keeps its detail (where the machine can). */
   function sharp(target) { const an = gl.getExtension('EXT_texture_filter_anisotropic'); gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(target, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
@@ -653,7 +743,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function upload(t) {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 409.6) + 409.6) % 409.6), water: t.water || 0, skirt: t.skirt || 0 };
   }
@@ -665,9 +755,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    *  trees are too far to draw, the ground shows the same dark conifer stands and light hardwood stands they would. Not
    *  for tiles whose vertices are further apart than a stand is wide. */
   function standTint(b, L) {
-    const res = PL.tileEdge(world.R, L) / TILE_N, kf = clamp(1.6 - res / 200, 0, 1); if (kf <= 0) return; if (!FL.src || FL.srcWorld !== world) { FL.src = FO.planetSource(PL, world); FL.srcWorld = world; FL.ids = new Map(); for (const id in PL.BIOMES) if (FO.BIOME_MIX[id]) { const c = PL.BIOMES[id].rgb; FL.ids.set(c[0] << 16 | c[1] << 8 | c[2], id); } }
+    const res = PL.tileEdge(world.R, L) / TILE_N, kf = clamp(1.6 - res / 200, 0, 1); if (kf <= 0) return; if (!FL.src || FL.srcWorld !== world) { FL.src = FO.planetSource(PL, world); FL.srcWorld = world; }
     const F = new Float32Array(b.data), U8 = new Uint8Array(b.data), S = PL.VERT_BYTES, n = b.data.byteLength / S, u = [0, 0, 0], m = [0, 0, 0];
-    for (let o = 0; o < n; o++) { const q = o * S; if (!U8[q + 23]) continue; const id = FL.ids.get(U8[q + 20] << 16 | U8[q + 21] << 8 | U8[q + 22]); if (!id) continue;
+    for (let o = 0; o < n; o++) { const q = o * S; if (!U8[q + 23]) continue; const id = PL.BIOME_IDS[b.bio[o]]; if (!FO.BIOME_MIX[id]) continue;
       u[0] = F[o * S / 4] + b.center[0]; u[1] = F[o * S / 4 + 1] + b.center[1]; u[2] = F[o * S / 4 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
       for (let c = 0; c < 3; c++) U8[q + 20 + c] = clamp(Math.round(U8[q + 20 + c] * (1 + (m[c] - 1) * kf)), 0, 255); }
   }
@@ -689,6 +779,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     savanna: [[2, 'rmaple', 'mature', 'open', 0.7], [1, 'huckleberry'], [0.6, 'alder']],
     grassland: [[1, 'rmaple', 'mature', 'open'], [1, 'wbirch'], [1.2, 'alder']],
     tundra: [[1, 'bspruce', 'juvenile', 'stunted'], [2, 'laurel'], [2, 'rhodora'], [3, 'blueberry']],
+    heath: [[1, 'bspruce', 'juvenile', 'stunted'], [0.6, 'tamarack', 'juvenile'], [0.5, 'wbirch', 'juvenile'], [3, 'blueberry'], [2, 'rhodora'], [2, 'laurel']], // a boreal forest's ground, the forest off
     steppe: [[1, 'jpine', 'mature', 'stunted'], [2, 'huckleberry'], [2, 'blueberry']],
     desert: [[2, 'huckleberry'], [1, 'laurel']],
     alpine: [[1, 'bspruce', 'juvenile', 'stunted'], [1, 'bfir', 'juvenile'], [3, 'blueberry'], [2, 'laurel'], [2, 'rhodora']],
@@ -706,7 +797,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
   const COVER = {
     grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6], ['rock', 0.004, 0.5, 0.9]],
-    steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4], ['rock', 0.006, 0.45, 0.9]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4], ['rock', 0.01, 0.5, 0.9]],
+    steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4], ['rock', 0.006, 0.45, 0.9]], tundra: [['heath', 0.06, 0.28, 0.4], ['sedge', 0.14, 0.3, 0.4], ['rock', 0.01, 0.5, 0.9]], heath: [['heath', 0.09, 0.3, 0.4], ['sedge', 0.08, 0.3, 0.4], ['grass', 0.1, 0.35, 0.5], ['rock', 0.006, 0.5, 0.9]],
     taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['rock', 0.008, 0.5, 0.9], ['grass', 0.015, 0.35, 0.5]], rock: [['rock', 0.012, 0.7, 0.9]],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.2, 0.3, 0.4], ['heath', 0.05, 0.25, 0.4], ['rock', 0.012, 0.5, 0.9]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5], ['rock', 0.006, 0.5, 0.9]],
@@ -748,7 +839,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
 
   /* The plants of one small tile: grown from the biome, the same every time. Each is filed twice: as a simple shape
    * (drawn far off), and by its kind in one of four quarters of the tile (drawn near, each quarter at its own detail). */
-  const TREE_COL = { taiga: [30, 60, 42], temperate: [60, 104, 44], jungle: [34, 96, 40], savanna: [112, 122, 52], grassland: [84, 116, 50], tundra: [104, 106, 66], steppe: [128, 124, 74], desert: [124, 126, 82], alpine: [70, 96, 60], chaparral: [104, 112, 62], cloudforest: [30, 90, 52], badlands: [120, 110, 70], volcanic: [70, 84, 56], crimson: [60, 104, 44], violet: [84, 116, 50], azure: [30, 60, 42], gold: [128, 124, 74], mangrove: [40, 84, 50] };
+  const TREE_COL = { taiga: [30, 60, 42], temperate: [60, 104, 44], jungle: [34, 96, 40], savanna: [112, 122, 52], grassland: [84, 116, 50], tundra: [104, 106, 66], heath: [80, 92, 56], steppe: [128, 124, 74], desert: [124, 126, 82], alpine: [70, 96, 60], chaparral: [104, 112, 62], cloudforest: [30, 90, 52], badlands: [120, 110, 70], volcanic: [70, 84, 56], crimson: [60, 104, 44], violet: [84, 116, 50], azure: [30, 60, 42], gold: [128, 124, 74], mangrove: [40, 84, 50] };
   /** A colour (0..255) turned to one of strange country's, as the shaders' alien() turns it. */
   const HUES = [null, [0.62, 0.11, 0.13], [0.47, 0.24, 0.66], [0.1, 0.44, 0.52], [0.8, 0.58, 0.14]], alienRGB = (c, h) => { const H = HUES[h]; if (!H) return c; const k = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / (H[0] * 0.3 + H[1] * 0.59 + H[2] * 0.11); return c.map((v, i) => v + (H[i] * k - v) * 0.86); };
   function makeChunk(f, L, ix, iy, far, bare) { // bare: no trees of its own (the streamed forest has them), only what grows between
@@ -758,10 +849,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     for (let j = 0; j < cN; j++) for (let i = 0; i < cN; i++) {
       const a = rnd(), b = rnd(), pr = rnd(), ty = rnd(), sz = rnd(), ro = rnd(), tint = rnd();
       PL.faceDir(f, u0 + (i + a) / cN * size, v0 + (j + b) / cN * size, d); const wk = world.water(d[0], d[1], d[2], 1, cwq), e = cwq[1]; if (e < -1.4) continue;
-      const id = world.biome(d[0], d[1], d[2], e, 0); if ((e < 0.5 || wk > 0) && id !== 'mangrove') continue; if (world.onRoad(d[0], d[1], d[2], far ? 3 : 1.5)) continue; const B = PL.BIOMES[id], list = bare ? understory(id) : FLORA[id]; if (!list || pr > (bare ? list.den : B.trees * 0.92)) continue;
+      const id = world.biome(d[0], d[1], d[2], e, 0); if ((e < 0.5 || wk > 0) && id !== 'mangrove') continue; if (world.onRoad(d[0], d[1], d[2], far ? 3 : 1.5)) continue; const cv = world.cover(d[0], d[1], d[2], id), kk = Math.min(1, cv.k), op = cv.open;
+      // The land cover (planet.js make's cover): a place's fixed rank `pr` against the chance of a tree; where the forest is
+      // thinned or gone, the open country's own plants (its scattered trees and shrubs) in the share it has left.
+      let list = null; if (bare) { list = understory(id); if (list && pr > list.den * kk) list = null; } else if (pr < cv.p) list = FLORA[id]; else if (op !== id && pr < cv.p + PL.BIOMES[op].trees * 0.92 * (1 - kk) * (world.p.cover === 2 ? 0 : 1)) list = FLORA[op];
+      if (!list) continue;
       PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
       let tw = 0; for (const q of list) tw += q[0]; let pickW = ty * tw, en = list[0]; for (const q of list) { pickW -= q[0]; if (pickW <= 0) { en = q; break; } }
-      const P = plantOf(en), k = P.kind; if (far && k === 2) continue; const hue = PL.BIOMES[id].hue || 0, c = alienRGB(P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], hue), h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
+      const P = plantOf(en), k = P.kind; if (far && k === 2) continue; if (k < 2 && world.p.cover === 2) continue; /* no trees at all: the shrubs stay */ const hue = PL.BIOMES[id].hue || 0, c = alienRGB(P.mat ? P.mat.avg.map((v) => v * 255 * (k === 1 ? 0.68 : 0.85)) : TREE_COL[id] || [70, 100, 50], hue), h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
       const x = d[0] * r - center[0], y = d[1] * r - center[1], z = d[2] * r - center[2];
       out[k].push(x, y, z, w, h, ro * 6.283, c[0] / 255 * sh * cool, c[1] / 255 * sh * (k === 0 ? 0.9 : 1), c[2] / 255 * sh);
       if (far) continue; const sm = subs[(i * 2 >= cN ? 1 : 0) + (j * 2 >= cN ? 2 : 0)]; let arr = sm.get(P.key); if (!arr) sm.set(P.key, arr = []); arr.push(x, y, z, h, ro * 6.283, 0.86 + 0.28 * tint + 2 * hue, /savanna|steppe|desert|chaparral|badlands|gold/.test(id) ? 0.35 + 0.4 * tint : 0);
@@ -793,7 +888,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * of small tiles round the eye (cells of 0.2 m to 11 m, 0.5 m to 30 m, 1.1 m to 64 m) are filled with clumps where
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
-  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.15], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
+  const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.4, 0.15], heath: ['hair', 0.38, 0.2], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], beach: ['dune', 0.18, 0],
     alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying
@@ -821,8 +916,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const gw = [0, 0, 0, 0], subN = GT.KEYS.length >= 5 ? 5 : GT.KEYS.length;
     for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { PL.faceDir(f, u0 + i / m * size, v0 + j / m * size, d); const wk = world.water(d[0], d[1], d[2], 0.5, gw), e = gw[1], k = j * M1 + i, r = R + (wk === 1 ? e : Math.max(e, 0)); NP[k * 3] = d[0] * r - center[0]; NP[k * 3 + 1] = d[1] * r - center[1]; NP[k * 3 + 2] = d[2] * r - center[2]; tile.radius = Math.max(tile.radius, Math.hypot(NP[k * 3], NP[k * 3 + 1], NP[k * 3 + 2]) + 1.5);
       if (wk === 1 && e < -0.3) { const sb = world.biome(d[0], d[1], d[2], e, 0); if (sb === 'kelp' || sb === 'eelgrass') { const q1 = R * 0.045, kelp = sb === 'kelp'; NT[k] = subN + (kelp ? 1 : 0); NY[k] = kelp ? Math.min(-e * 0.85, 14.9) / 15 : 0; ND[k] = (kelp ? 0.05 : 0.8) * clamp(0.7 + 1.2 * grassN(d[0] * q1, d[1] * q1, d[2] * q1), 0.2, 1.2); any = true; } continue; }
-      if (e < 0.4 || wk > 0 || world.onRoad(d[0], d[1], d[2], 0.2)) continue; const bid = world.biome(d[0], d[1], d[2], e, 0), g = GRASS_BIOME[bid]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
-      NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2] + 2 * (PL.BIOMES[bid].hue || 0); ND[k] = g[1] * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
+      if (e < 0.4 || wk > 0 || world.onRoad(d[0], d[1], d[2], 0.2)) continue; const bid = world.biome(d[0], d[1], d[2], e, 0), cv = world.cover(d[0], d[1], d[2], bid), kk = clamp(cv.k, 0, 1), go = GRASS_BIOME[cv.open], g = kk < 0.5 && go ? go : GRASS_BIOME[bid]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
+      // Under a forest thinned or taken off the grass of its open country comes up, as thick as the canopy has gone.
+      const gd = go && cv.open !== bid ? go[1] + ((GRASS_BIOME[bid] || go)[1] - go[1]) * kk : g[1], hb = kk < 0.5 ? cv.open : bid;
+      NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2] + 2 * (PL.BIOMES[hb].hue || 0); ND[k] = gd * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
     if (!any) return tile;
     // The ground's slope in each square of heights, in the tile's own east and north: blades off a clump's middle stand on it, and steep ground has none.
     const SL = new Float32Array(m * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = (j * M1 + i) * 3, b = a + 3, c = a + M1 * 3, ax = NP[b] - NP[a], ay = NP[b + 1] - NP[a + 1], az = NP[b + 2] - NP[a + 2], bx = NP[c] - NP[a], by = NP[c + 1] - NP[a + 1], bz = NP[c + 2] - NP[a + 2];
@@ -1045,6 +1142,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function brushUp() { if (!stroke) return false; stroke = null; saveEdits(); if (tool !== 'paint') waterAsk(); return true; }
   const brushMax = () => Math.min(3000, world.R * 0.25), brushFrom = (v) => 3 * Math.pow(brushMax() / 3, v / 100), brushTo = (r) => clamp(Math.round(100 * Math.log(r / 3) / Math.log(brushMax() / 3)), 0, 100);
+  let coverOut = () => {};
   function bindTools() {
     for (const b of el.querySelectorAll('[data-gvtool]')) b.addEventListener('click', () => setTool(b.dataset.gvtool));
     $p('gvBiome').innerHTML = LAND_BIOMES.map((b) => `<option value="${b}">${PL.BIOMES[b].name}</option>`).join(''); $p('gvBiome').value = brushB; $p('gvBiome').addEventListener('change', (e) => { brushB = e.target.value; });
@@ -1055,6 +1153,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       FG.near = lsGet('ozone.figureView') === 'near'; $p('gvFigView').value = FG.near ? 'near' : 'far'; $p('gvFigView').addEventListener('change', (e) => { FG.near = e.target.value === 'near'; lsSet('ozone.figureView', e.target.value); }); }
     { const sel = $p('gvVehicle'); sel.innerHTML = PD ? Object.keys(PD.SPECS).map((k) => `<option value="${k}">${PD.SPECS[k].name}</option>`).join('') : ''; sel.value = DRV.id; sel.addEventListener('change', (e) => driveSet(e.target.value));
       $p('gvDriveView').value = DRV.view; $p('gvDriveView').addEventListener('change', (e) => { DRV.view = e.target.value; lsSet('ozone.planetDriveView', DRV.view); }); }
+    // The land cover, changed while looking: the ground, rivers and biomes stay; what grows on them is drawn again.
+    coverOut = () => { if (!world) return; $p('gvOpen').value = world.p.open; $p('gvOpenValue').textContent = Math.round(world.p.open * 100) + '%'; $p('gvDens').value = world.p.dens; $p('gvDensValue').textContent = Math.round(world.p.dens * 100) + '%'; $p('gvCover').value = String(world.p.cover); };
+    const coverSet = (o) => { if (!world) return; world.setCover(o); pick = PL.normalize({ ...pick, open: world.p.open, dens: world.p.dens, cover: world.p.cover }); lsSet(STORE, JSON.stringify(pick)); coverOut(); redraw(); forestWorld(); };
+    coverOut(); for (const [id, k] of [['gvOpen', 'open'], ['gvDens', 'dens']]) { $p(id).addEventListener('input', (e) => { $p(id + 'Value').textContent = Math.round(e.target.value * 100) + '%'; }); $p(id).addEventListener('change', (e) => coverSet({ [k]: Number(e.target.value) })); }
+    $p('gvCover').addEventListener('change', (e) => coverSet({ cover: Number(e.target.value) }));
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
     $p('gvForest').checked = FL.on; $p('gvForest').disabled = !FO; $p('gvForest').addEventListener('change', (e) => forestSet(e.target.checked)); $p('gvForestDebug').addEventListener('click', (e) => { e.preventDefault(); FL.debug = (FL.debug + 1) % 4; forestHud(); });
@@ -1401,9 +1504,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       gl.uniform3fv(g.uOff, c); gl.bindVertexArray(b.vao); for (const r of b.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawArrays(gl.TRIANGLES, r.first, r.count); } }
     if (on) gl.bindVertexArray(null);
   }
-  let parts = [];
+  let parts = []; const LOD = { k: 1.9, split: null };
   function chooseTiles(B, cull) {
-    const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }), ready = [], covers = new Map(), inter = new Map(); queue = []; parts = [];
+    // The detail asked for goes with the view's size in pixels (a larger view, finer tiles: the same error in pixels), and
+    // a tile once split stays split until the eye is a little further off than where it split (no flicker on the edge).
+    LOD.k = 1.9 * clamp(cv.clientHeight / 800, 0.8, 1.3); const split = new Set(), want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: LOD.k, prev: LOD.split, split }), ready = [], covers = new Map(), inter = new Map(); LOD.split = split; queue = []; parts = [];
     const out0 = [], finer = (f, L, ix, iy, deep) => { const r = []; for (let q = 0; q < 4; q++) { const cx = ix * 2 + (q & 1), cy = iy * 2 + (q >> 1), t = tiles.get(f + '/' + (L + 1) + '/' + cx + '/' + cy); if (t) r.push(t); else { const g = deep > 1 ? finer(f, L + 1, cx, cy, deep - 1) : null; if (!g) return null; for (const c of g) r.push(c); } } return r; };
     for (const w of want) {
       const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); if (t.stale) queue.push(w); continue; } // worked on since it was drawn: shown as it was until it is drawn again
@@ -1461,11 +1566,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     else { gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.uniform3fv(u.uZenT, K.zen); gl.uniform3fv(u.uHorT, K.hor); setHalo(u, A); const NB = nebula(); gl.uniform3fv(u.uNebA, NB.a); gl.uniform3fv(u.uNebB, NB.b); gl.uniform3fv(u.uNebX, NB.x); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
     const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * 5 / R, 5 / R); gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gn); gl.uniform1i(u.uGN, 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg); gl.uniform4fv(u['uGM[0]'] || u.uGM, G.gm);
     // Tiles with water near the eye are drawn twice: the ground under the water now, the water over it once all that stands
     // in it is drawn. Further off (and dry), once: the water's surface, with what is under it worked out in the same pass.
     gl.uniform3fv(u.uSunT, K.sun); gl.uniform3fv(u.uFogT, K.fogT); setHalo(u, A); const WK = WL; gl.uniform1f(u.uUnder, WK ? 1 : 0); if (WK) { gl.uniform3fv(u.uWExt, WK.ext); gl.uniform3fv(u.uWCol, WK.col); }
-    const wetLater = [], tileDraw = (t, part) => { const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) return false; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.uniform1f(u.uSink, t.skirt || 0); gl.bindVertexArray(t.vao);
+    const wetLater = [], tileDraw = (t, part) => { const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(c, t.radius)) return false; gl.uniform3fv(u.uOff, c); gl.uniform3fv(u.uTexOff, t.tex); gl.uniform1f(u.uSink, t.skirt || 0); { const e = PL.tileEdge(world.R, t.L) * LOD.k; gl.uniform2f(u.uMorph, t.L > 2 ? e * 1.3 : 1e9, t.L > 2 ? e * 1.8 : 2e9); } gl.bindVertexArray(t.vao);
       gl.uniform1i(u.uRdN, t.road ? t.road.length / 8 : 0); if (t.road) gl.uniform4fv(u['uRd[0]'] || u.uRd, t.road);
       if (!part) gl.drawElements(gl.TRIANGLES, G.nIdx, gl.UNSIGNED_SHORT, 0); else for (let j = part[1]; j < part[1] + part[2]; j++) gl.drawElements(gl.TRIANGLES, part[2] * 6, gl.UNSIGNED_SHORT, ((j + 1) * (TILE_N + 2) + part[0] + 1) * 12); return true; }; // a part: a piece of a coarser tile, row by row of its cells
     const twoPass = (t, c) => t.water && (WK || len(c) - t.radius < WATER_NEAR);
@@ -1532,8 +1637,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
-    ensure(); p = PL.normalize(p); const same = world && JSON.stringify(world.p) === JSON.stringify(p); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
-    wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
+    ensure(); p = PL.normalize(p); const ground = (q) => JSON.stringify({ ...q, open: 0, dens: 1, cover: 0 }), same = world && ground(world.p) === ground(p); // the land cover alone changed: the planet stays, what grows is drawn again
+    if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
+    coverOut(); wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
     if (at) { const u = PL.dirOf(at.lat, at.lon), rho = R + elevAt(u) + Math.max(at.size * 2.2, 300); cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.h = PL.frame(u).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = u; sunLon = ((at.lon - 30) % 360 + 360) % 360; }

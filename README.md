@@ -250,6 +250,15 @@ grass: **dry tussocks** (straw-coloured), low scrub and a few **saltbush-like sh
 tussocks and scrub. **The figure casts its shadow** on the ground, as stones and plants do. **Clouds** have finer
 billows and sharper edges: heaps with outlines, not smears.
 
+**Snow and ice.** **Snow does not lie on steep rock:** faces steeper than about 35°, cliffs and the wind-scoured crests
+of ridges show their dark rock through the snow, in patches at the edge, from near and far. Near the eye the snow is
+**wind-cut**: low drifts some metres long lying along the wind, with **sastrugi** in them (sharp ridges a few decimetres
+across), the hollows a little bluer; a grain here and there **sparkles** in the sun, changing as you move. **Lakes and
+rivers as cold as the ice biome are frozen**: blue ice at the water's level, cracked in long lines and crossed by
+drifts of snow, a river's ice rougher and pressed into ridges across its flow. **Stones in ice country** are fewer, set
+deeper, with a **cap of snow** on their tops and the snow drifted up round their feet. The **sun's shadows** keep
+further off a surface the sun only grazes, so a low sun no longer draws stripes of false shadow over flat ground.
+
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade

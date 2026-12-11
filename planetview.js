@@ -180,7 +180,7 @@ uniform vec3 uAirExt,uAirCol;vec3 airMix(vec3 c,float d){vec3 T=exp(-uAirExt*d);
   // edges, so the shadows fade out rather than stop). Four comparisons, each filtered by the hardware: soft edges.
   const SHADOW = `
 uniform highp sampler2DShadow uShT;uniform mat4 uShM;uniform vec4 uShP; // x how strong (0 off), y one texel of the map (uv), z one texel (m)
-vec2 shadowAt(vec3 rel,vec3 n){if(uShP.x<=0.)return vec2(1.,0.);vec4 q=uShM*vec4(rel+n*uShP.z*1.5,1.);float e=max(abs(q.x),abs(q.y));if(e>=1.||abs(q.z)>=1.)return vec2(1.,0.);
+vec2 shadowAt(vec3 rel,vec3 n){if(uShP.x<=0.)return vec2(1.,0.);float gz=1.-abs(dot(n,uSunDir));vec4 q=uShM*vec4(rel+n*uShP.z*(1.5+3.5*gz*gz),1.);float e=max(abs(q.x),abs(q.y));if(e>=1.||abs(q.z)>=1.)return vec2(1.,0.);
   vec3 s=q.xyz*.5+.5;float d=uShP.y*.75,v=.25*(textureLod(uShT,vec3(s.xy+vec2(-d,-d),s.z),0.)+textureLod(uShT,vec3(s.xy+vec2(d,-d),s.z),0.)+textureLod(uShT,vec3(s.xy+vec2(-d,d),s.z),0.)+textureLod(uShT,vec3(s.xy+vec2(d,d),s.z),0.));
   float k=uShP.x*(1.-smoothstep(.8,1.,e));return vec2(mix(1.,v,k),k);}`;
   // Seen from space: the air round the planet's edge glows, blue on the day side, warm along the terminator, nothing at night.
@@ -214,11 +214,11 @@ precision highp float;
 #define NS 12
 ${ATMO}
 layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDep,vKind;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDep,vKind,vIce;
 void main(){vec3 rel=aPos.xyz+uOff;
   // Geomorphing: toward the far end of the distances a tile is drawn at, it eases into its parent's shape (planet.js buildTile's
   // morph), so when the parent takes its place, or it takes the parent's, the ground does not jump.
-  {float mo=smoothstep(uMorph.x,uMorph.y,length(rel));if(mo>0.)rel+=normalize(uCam+rel)*aMo*mo;}vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
+  {float mo=smoothstep(uMorph.x,uMorph.y,length(rel));if(mo>0.)rel+=normalize(uCam+rel)*aMo*mo;}vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);vIce=0.;if(vKind>15.5){vKind-=16.;vIce=1.;}if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
   // The ground pass (1) lays the ground under the water where it is seen to be: raised by the water's bending of the light
   // (straight down, it looks three quarters as deep; at a slant, shallower still), as it truly lies only from under the water.
   // The water's pass (2) and the one-pass drawing (0) keep the water's surface.
@@ -253,7 +253,7 @@ uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTi
 // 32 intermediate colour), z the quality (0 standard, 1 enhanced), w the tile's level.
 uniform vec4 uDbg;
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
-in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind;out vec4 o;
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind,vIce;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
@@ -264,7 +264,7 @@ bool off(int b){return (int(uDbg.y)&b)!=0;}
 //   micro         0.02-0.5   the photographs' grain, fine cracks, litter, small gravel (filtered by their mipmaps)
 //   intermediate  2-20       slabs, beds, joints, weathering patches, soil pockets, the breakup of material edges
 //   macro         30-200+    formations, the broad colour of the country, the land's form (planet.js LANDFORM)
-float fp;vec3 dpx,dpy;float gW[11];
+float fp;vec3 dpx,dpy;float gW[11];float sCav=0.; // gW: the ground's shares, as last drawn; sCav: how far down in the snow's hollows
 float vis(float lam){return smoothstep(2.,6.,lam/fp);}
 float visW(float lam,float w){return smoothstep(2.,6.,lam/max(w,1e-4));} // the same, for a footprint measured along a pattern's own direction
 // A noise of cells 1/f across, faded to its mean as its cells come under 6 pixels (and not worked out once gone).
@@ -368,7 +368,7 @@ vec4 matN(vec3 W,vec3 gx,vec3 gy,vec3 bw,int ax,int i){float s=uGM[i].x,l=float(
   if(ax==1||(ax==3&&bw.y>.02)){t=textureGrad(uGN,vec3(W.xz*s,l),gx.xz*s,gy.xz*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,0.,q.y,t.z)*(ax==3?bw.y:1.);}
   if(ax==2||(ax==3&&bw.z>.02)){t=textureGrad(uGN,vec3(W.xy*s,l),gx.xy*s,gy.xy*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,q.y,0.,t.z)*(ax==3?bw.z:1.);}
   return r;}
-vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec3 n){
+vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec3 n){sCav=0.;
   float w[10];w[0]=vGa.x;w[1]=vGa.y;w[2]=vGa.z;w[3]=vGa.w;w[4]=vGb.x;w[5]=vGb.y;w[6]=vGb.z;
   float cover=vCol.a,conv=vEnv.x*2.-1.,wetm=vEnv.y,talus=vEnv.z,sed=vEnv.w,cl=vRk.x,sr=vRk.y,slp=1.-dot(ng,up),snow=vGb.w;
   // The patches' shapes: for each of the three, a noise some 24 m across with ones of 6 m and about a metre in it.
@@ -378,6 +378,8 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   float grvM=clamp(max(sr*.85,talus*.9)*smoothstep(.02,.09,slp)+sed*.3+w[4]*.12,0.,1.)*(1.-bedM),grv=cov(grvM,nv,kI,e)*(1.-bed);
   float soilM=clamp(wetm*smoothstep(0.,.5,-conv)*.6+sed*.3+(.06+.08*fo(wp+41.,.012,.62,.82))*(1.-cover),0.,1.)*(1.-bedM)*(1.-snow),soil=cov(soilM,ns,kI,e)*(1.-bed)*(1.-grv);
   w[4]*=.35;float D=min(1.,bed+grv+soil),sb=0.;for(int i=0;i<7;i++){w[i]*=1.-D;sb+=w[i];}w[7]=soil;w[8]=grv;w[9]=bed;
+  // Snow does not lie on steep rock: faces past about 35 degrees, and the wind-scoured crests of ridges, show their rock (in patches at the edge).
+  {float ex=snow*clamp(smoothstep(.15,.32,slp+.1*(nb-.5))+cl*.7+smoothstep(.45,.8,conv)*smoothstep(.06,.18,slp)*.5,0.,1.);snow-=ex;bed+=ex;w[9]=bed;}
   float tot=sb+soil+grv+bed+snow;if(tot<1e-3)return vec4(alb0,.85);for(int i=0;i<10;i++){w[i]/=tot;gW[i]=w[i];}snow/=tot;gW[10]=snow;
   // The tints: how far the biome's colour is from its materials' mean, applied in part.
   vec3 avB=vec3(0.),avL=vec3(0.);for(int i=0;i<7;i++)avB+=w[i]*uGAvg[i];for(int i=7;i<10;i++)avL+=w[i]*uGAvg[i];float bs=max(sb/tot,1e-3);
@@ -401,10 +403,16 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
       float ph=dot(Wr,w3)*24.+vnoise(Wr*.9)*3.+vnoise(Wr*.23)*6.,f=fract(ph/6.2832),amp=.11*kr*sd*(.55+.45*vnoise(Wr*.33)),sl=f<.65?1./.65:-1./.35;
       n=normalize(n-wd*sl*amp);col*=mix(1.,.96+.07*smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f)),sd*kr);}
     if(kp>0.){vec3 c=floor(Wr*9.);float hp=hash(c);if(hp>.982)col=mix(col,col*vec3(.5,.45,.4)*(.7+.6*hash(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(Wr*9.)-.5)));}}
+  // Snow: wind-cut, as on an ice cap. Low drifts some metres long, lying along the wind, and sastrugi in them (sharp ridges
+  // a few decimetres across, scoured along the wind); the hollows between a little bluer. Each faded as it gets too fine to see.
+  if(snow>.04&&!off(2)){vec3 Ws=vTex*3.2,w3=normalize(vec3(.3,.2,.93)),w4=normalize(cross(w3,vec3(.6,.7,-.2)));float a=dot(Ws,w3),b=dot(Ws,w4),kd=vis(2.5),ks=vis(.35),hg=0.;vec2 g=vec2(0.);
+    if(kd>0.){float d0=vnoise(vec3(a*.07,b*.3,1.)),da=vnoise(vec3((a+.5)*.07,b*.3,1.))-d0,db=vnoise(vec3(a*.07,(b+.5)*.3,1.))-d0;g+=vec2(da,db)*2.*1.4*kd;hg+=(d0-.5)*kd;}
+    if(ks>0.){float s0=vnoise(vec3(a*.45,b*2.6,7.)),sa=vnoise(vec3((a+.08)*.45,b*2.6,7.))-s0,sb2=vnoise(vec3(a*.45,(b+.08)*2.6,7.))-s0;float r=smoothstep(.45,.75,s0);g+=vec2(sa,sb2)*12.5*.12*ks*(.4+.6*r)*(.5+.5*vnoise(Ws*.05+4.));hg+=(r-.5)*.5*ks;}
+    vec3 gw=w3*g.x+w4*g.y;gw-=up*dot(gw,up);n=normalize(n-gw*snow);sCav=clamp(.5-hg,0.,1.)*snow;}
   // Bedrock: its strata, joints and weathering (rockFace), from near and far; its ledges soiled and green in places.
   if(bed>.002&&!off(4)){vec3 nn=n;float rr,ledge;vec3 rc=rockFace(wp,up,ng,nn,bed,rr,ledge);col=mix(col,col*rc,bed);n=normalize(mix(n,nn,bed));rough=mix(rough,rr,bed*(1.-texK*.6));
     float lg=ledge*bed*(1.-snow)*clamp(1.-w[5]*3.,0.,1.);col=mix(col,mix(uGAvg[7]*tintL*1.6,avO/max(sb/tot,.05)*tint*.8+uGAvg[7]*.3,.55),lg*.7);}
-  col=mix(col,vec3(.82,.86,.9),snow);rough=mix(rough,.4,snow);
+  col=mix(col,vec3(.84,.87,.91)*mix(vec3(1.),vec3(.9,.95,1.04),sCav),snow);rough=mix(rough,.4,snow);
   return vec4(col,clamp(rough,.15,1.));}
 void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e-3);bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
   vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
@@ -468,6 +476,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       float sh=cover*nearT,sunV=1.-sh*.72*mix(.55,1.,smoothstep(.35,.7,oct(wp,.15,pix)))*(1.-shd.y),ambV=1.-sh*.32;
       vec3 hv=normalize(uSunDir+v);float ndl=max(dot(n,uSunDir),0.),nh=max(dot(n,hv),0.),a2=pow(max(rough,.05),4.),dd=nh*nh*(a2-1.)+1.,D=a2/(3.14159*dd*dd),F=.04+.96*pow(1.-max(dot(hv,v),0.),5.);
       c=alb*(sun*ndl*2.6*sunV+amb*ambV)+sun*(ndl*2.6*sunV*D*F*.25*3.14159*(1.-uWx.y*.5));
+      if(gW[10]>.2){float kg=vis(.1);if(kg>0.){float h=hash(floor(vTex*3.2*10.)+floor(dot(v,vec3(9.,13.,7.))*5.));c+=sun*ndl*sunV*step(.995,h)*5.*gW[10]*kg;}} // snow's sparkle: a grain here and there catches the sun, changing as the eye moves
     }
   }
   if(wet&&(uPass<.5||uPass>1.5)){ // the water's surface: over the bed drawn in this pass (0), or over the one drawn before it (2)
@@ -498,6 +507,18 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       if(uPass<.5)c=c*T*(1.-fr)+under;else{alpha=clamp(1.-(1.-fr)*dot(T,vec3(.2,.5,.3))*(1.-foam*.6),0.,1.);c=under/max(alpha,.05);}
     }
   }
+  // Frozen water (lakes and rivers where it is cold enough for the ice biome): ice at the water's level, in place of its surface.
+  // Clear blue where it is bare, cracked in long lines, crossed by drifts of snow (more on a lake than on a river, whose ice is
+  // rougher, pressed into ridges across its flow); lit as ground, with a glossy sheen where bare.
+  if(wet&&vIce>.5&&uUnder<.5&&(uPass<.5||uPass>1.5)){vec3 p3=vTex*3.2,e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1),ni=up;float riv=kind>2.5?1.:0.;
+    float kc=vis(.3),kb=vis(2.),c1=abs(vnoise(p3*.11+3.)-.5),c2=abs(vnoise(p3*.37+9.)-.5),cw=.012+fp*.25,crk=max(1.-smoothstep(cw,cw*2.5,c1),(1.-smoothstep(cw,cw*2.5,c2))*.6)*kc;
+    float sn=smoothstep(.5,.72,vnoise(p3*.045+1.)*.7+vnoise(p3*.21+5.)*.3+.08-riv*.2),sh=vnoise(p3*.6)*kb;
+    if(riv>.5){vec3 fd=vFl.xyz-up*dot(vFl.xyz,up);if(length(fd)>.1){fd=normalize(fd);float pr=dot(p3,fd)*.5+vnoise(p3*.15)*4.;ni=normalize(ni-fd*cos(pr)*.12*kb*(1.-sn));}} // a river's ice: pressure ridges across the flow
+    ni=normalize(ni+(e1*(vnoise(p3*.5+2.)-.5)+e2*(vnoise(p3*.5+7.)-.5))*.15*kb);
+    vec3 ice=mix(vec3(.28,.5,.66),vec3(.5,.7,.82),.5+.5*sh-.25*riv)*(.9+.2*vnoise(p3*.03));ice=mix(ice,vec3(.1,.24,.36),crk*.7);ice=mix(ice,vec3(.86,.9,.94)*(.95+.1*sh),max(sn,crk*.25*kc));
+    float ndl=max(dot(ni,uSunDir),0.),rg=mix(.12,.42,sn);vec3 hv=normalize(uSunDir+v);float nh=max(dot(ni,hv),0.),a2=pow(rg,4.),dd=nh*nh*(a2-1.)+1.,Dg=a2/(3.14159*dd*dd),Fr=.02+.98*pow(1.-max(dot(ni,v),0.),5.);
+    vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(reflect(-v,ni),up),0.,1.))*day;
+    c=ice*(sun*ndl*2.6+amb*1.15)+sun*ndl*2.6*Dg*Fr*.25*3.14159+sky*Fr*(1.-sn)*.5;alpha=1.;}
   if(uUnder>.5){vec3 T=exp(-uWExt*dist);o=vec4(tone(c*T+uWCol*(1.-T)),alpha);}
   else{vec3 rim=uHalo.w>0.?halo(wp,0.,1.)*pow(1.-max(dot(v,up),0.),5.)*.5:vec3(0.);o=vec4(tone(c*vTr+vIn*uFogT+rim),alpha);}
   // The developer's views: colour alone (unlit, with no air), the normal, the materials' shares, the tile's level.
@@ -712,9 +733,12 @@ void main(){vec3 n=normalize(vN),up=vUp,V=normalize(-vRel);int L=int(vLay+.5);fl
   float top=smoothstep(.5,.85,dot(n,up)),wl=vM.w,wetK=vM.x*(wl>-50.?smoothstep(wl+.3,wl-.02,vH):smoothstep(.45,0.,vH)),alg=wl>-50.?vM.y*smoothstep(wl+.03,wl-.25,vH):0.;
   if(vM.z<0.){float wm=-vM.z;alb=mix(alb,alb*vec3(1.28,1.,.68)+vec3(.05,.03,0.),wm*.75); // dry country's rock: weathered warm
     alb=mix(alb,alb*vec3(.5,.36,.28),wm*smoothstep(.35,.9,dot(n,up))*smoothstep(.4,.7,vnoise(vW*1.3)+.3*vnoise(vW*5.))*.7);} // and the dark varnish on its tops, in patches
-  alb=mix(alb,vec3(.07,.1,.04),max(vM.z,0.)*top*(1.-wetK)*smoothstep(.35,.65,vnoise(vW*1.7)+.25*vnoise(vW*7.)-.1)*.85); // moss in patches on its top
+  float mz=vM.z>1.5?0.:max(vM.z,0.),sw=vM.z>1.5?vM.z-2.:0.;
+  alb=mix(alb,vec3(.07,.1,.04),mz*top*(1.-wetK)*smoothstep(.35,.65,vnoise(vW*1.7)+.25*vnoise(vW*7.)-.1)*.85); // moss in patches on its top
   alb=mix(alb,vec3(.05,.065,.03),alg*.75);alb*=mix(1.,.5,wetK); // algae under the water; wet stone darker
   alb=mix(alb,vec3(.8,.82,.86),uWx.y*top*.85); // snow
+  if(sw>0.){float cap=smoothstep(.15,.55,dot(n,up)+.3*(vnoise(vW*2.3)-.5)),col=smoothstep(.35,.05,vH+.15*(vnoise(vW*3.1+4.)-.5)); // snow country: a cap of snow on its top, and the snow drifted up round its foot
+    alb=mix(alb,vec3(.84,.87,.91)*(.94+.1*vnoise(vW*6.)),sw*max(cap*.95,col));}
   float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
   vec3 c=alb*vAO*(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.6+.4*dot(n,up))+vec3(.004,.006,.012)+sun*diff*2.6+uSunCol*vSh*max(dot(up,uSunDir),0.)*(.5-.5*dot(n,up))*vec3(.27,.26,.2));
   c+=sun*diff*pow(max(dot(reflect(-V,n),uSunDir),0.),40.)*(.03+.5*wetK); // the sun's glint, mostly off wet stone
@@ -1175,7 +1199,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * outcrops on shoulders, cobbles and boulders in river beds, on banks and beaches and in shallow water, a few boulders
    * anywhere, more in bare country. Further off, the ground's own painted boulders stand in for them. You can stand on them. */
   const RGN = window.OzoneRockGen, STN = { on: lsGet('ozone.planetRocks') !== 'off', R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
-  const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, steppe: 0.3 }, STN_WARM = { desert: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
+  const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, steppe: 0.3 }, STN_WARM = { desert: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_SNOW = { ice: 1, seaice: 1 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
   function stoneMeshes() { // a few each frame until all are made
     if (!RGN) return; if (!STN.todo) { STN.todo = []; for (const k in RGN.KINDS) for (let v = 0; v < STN.VAR; v++) STN.todo.push([k, v]); }
     const t0 = performance.now(); while (STN.todo.length && performance.now() - t0 < 6) { const [k, v] = STN.todo.shift(), r = RGN.make(k, 1000 + v * 97 + (world.p.seed % 1000));
@@ -1206,7 +1230,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
       const pe = pos(o + 1), pn = pos(o + g), ge = (len(pe) - rho) / cell, gn2 = (len(pn) - rho) / cell, ex = unit([pe[0] - p0[0], pe[1] - p0[1], pe[2] - p0[2]]), ny = unit([pn[0] - p0[0], pn[1] - p0[1], pn[2] - p0[2]]);
-      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish
+      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = STN_SNOW[id] && !wk ? 2 + STN_SNOW[id] : STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish; over 1.5, snow on it (2 + how much)
       // A place's stones share a look (one rock, weathered alike): their tint from the field, a little of their own.
       const lith = stoneField(u0, 1);
       const put = (ox, oz, kind, v, dia, tint, child) => {
@@ -1221,7 +1245,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         const sink = (site.name === 'outcrop' ? 0.12 : site.name === 'riverbed' || site.name === 'underwater' ? 0.06 : 0) + Math.min(0.12, Math.tan(slope / 57.29578) * 0.1) + (site.sink || 0) * sstep(0.4, 2.5, dia) * (0.4 + 0.6 * rnd());
         const pd = unit([p0[0] + ex[0] * ox + ny[0] * oz, p0[1] + ex[1] * ox + ny[1] * oz, p0[2] + ex[2] * ox + ny[2] * oz]), rr = R + e0, P = [pd[0] * rr - Yd[0] * sink - center[0], pd[1] * rr - Yd[1] * sink - center[1], pd[2] * rr - Yd[2] * sink - center[2]];
         const big = dia > 1.6 ? 1 : 0, key = kind + v + ':' + big; let gr = groups.get(key); if (!gr) groups.set(key, gr = { kind, v, big, arr: [] });
-        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss < 0 ? moss * (0.7 + 0.3 * rnd()) : moss * (0.5 + rnd()), wl + (e - e0));
+        gr.arr.push(P[0], P[1], P[2], (kind === 'cobble' || site.wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], site.wet, site.algae || 0, moss < 0 ? moss * (0.7 + 0.3 * rnd()) : moss > 1.5 ? 2 + (moss - 2) * (0.75 + 0.25 * rnd()) : moss * (0.5 + rnd()), wl + (e - e0));
         if (dia > 0.5) hits.push(P[0] + center[0], P[1] + center[1], P[2] + center[2], dia * 0.42 * fl * (1 - sink * 0.6), dia * Math.max(st, 1), kind); };
       for (let m = 0; m < cnt; m++) {
         const ox = rnd() * cell, oz = rnd() * cell; let pk = rnd() * kw, kind = site.kinds[0][0]; for (const k of site.kinds) { pk -= k[1]; if (pk <= 0) { kind = k[0]; break; } }

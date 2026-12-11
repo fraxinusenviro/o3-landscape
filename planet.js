@@ -679,7 +679,7 @@
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
     const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0];
-    faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0;
+    faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0; const clF = [0, 0];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
       Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
@@ -697,7 +697,7 @@
       let col = wet ? B.bed || BED : B.rgb, gr = B.ground, canopy = B.trees; BIO[o] = BIOME_INDEX[id] || 0; SLP[o] = slope;
       if (!wet && cvr) { const cv = cvr(dx, dy, dz, id), kk = clamp(cv.k, 0, 1.25); canopy = cv.c; if (cv.open !== id && kk < 0.999) { const O = BIOMES[cv.open], t = Math.min(kk, 1); col = mixc(O.rgb, B.rgb, t); gr = mixg(O.ground, B.ground, t); } else if (kk > 1) col = col.map((v) => v * (1 - 0.5 * (kk - 1))); }
       F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
-      const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0);
+      const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0) + (wet && W[k] > 1 && world.climate(dx, dy, dz, Math.max(0, e), clF)[0] < 0.1 ? 16 : 0); // +16: a lake or river frozen over (as cold as the ice biome)
       if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
         let r0 = col[0], g0 = col[1], b0 = col[2], tr = canopy, nn = 1;
         for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const id2 = world.biome(d[0], d[1], d[2], wo[1], slope, res), B2 = BIOMES[id2];

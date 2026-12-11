@@ -151,10 +151,12 @@
     bog: [[136, 108, 84], 0, 0.8], fen: [[128, 146, 88], 0, 0.8], marsh: [[112, 150, 104], 0, 0.8], sedgemeadow: [[156, 162, 96], 0, 0.8], thicket: [[110, 132, 66], 0, 0.8], regen: [[150, 146, 94], 0, 0.8],
     meadow: [[168, 176, 100], 0, 0.8], wildflower: [[184, 168, 128], 0, 0.8], pasture: [[150, 182, 96], 0, 0.8], blueberry: [[136, 96, 104], 0, 0.8], barren: [[146, 122, 96], 0, 0.8], lichen: [[190, 192, 170], 0, 0.8],
     outcrop: [[134, 132, 128], 0, 0.8], saltmarsh: [[150, 160, 92], 0, 0.8], mudflat: [[120, 104, 88], 0, 0.8], sandbeach: [[224, 208, 160], 0, 0.8], gravelbeach: [[168, 162, 150], 0, 0.8], cobblebeach: [[142, 134, 122], 0, 0.8], dune: [[214, 200, 140], 0, 0.8],
+    // Laid out only on a square landed from a planet (planet.js's LANDED), which brings the globe's biomes with it.
+    desert: [[206, 178, 126], 0, 0.8], tundra: [[134, 132, 100], 0, 0.8], drygrass: [[160, 150, 90], 0, 0.8], bare: [[150, 146, 140], 0, 0.8],
   };
   const LABELS = { sprucefir: 'Spruce–fir forest', mixedwood: 'Acadian mixedwood', hardwood: 'Tolerant hardwood', hemlock: 'Hemlock grove', pine: 'White pine', redpine: 'Red pine', jackpine: 'Jack pine', birch: 'Young birch and maple', swamp: 'Treed swamp', floodplain: 'Floodplain forest', krummholz: 'Coastal krummholz', burnt: 'Burnt forest',
     bog: 'Open bog', fen: 'Fen', marsh: 'Marsh', sedgemeadow: 'Sedge meadow', thicket: 'Alder thicket', regen: 'Regenerating cut', meadow: 'Meadow', wildflower: 'Wildflower meadow', pasture: 'Pasture', blueberry: 'Blueberry field', barren: 'Heath barren', lichen: 'Lichen barren',
-    outcrop: 'Rock outcrop', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune' };
+    outcrop: 'Rock outcrop', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune', desert: 'Desert', tundra: 'Tundra', drygrass: 'Dry grassland', bare: 'Bare ground' };
 
   /** The biome of every cell of an n × n raster over the square (cell centres, row 0 north), as paint.js keeps paint:
    *  { n, grid (0 = water, else an index into brushes, from 1), brushes [{ b, d, a }], share { id: 0..1 }, water 0..1, min, max }. */
@@ -333,7 +335,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const hgrid = { z: hz, n: NH, hc, haloM: hc * cell, nodata: null, mappedLine: null, mappedWater: any ? mask : null };
     let mapped = null; const line = world.stream(size * 0.75 + hc * cell * 1.5);
     if (line && window.HRDEMHydro) { mapped = { lines: [line], polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines([line.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])], NH); }
-    let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = PW.biomes(world, PAINT.n); PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
+    let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = world.layout ? world.layout(PAINT.n) : PW.biomes(world, PAINT.n); /* a square of a planet brings the globe's own biomes (planet.js) */ PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
     status('Growing the forest…', 'busy'); await tick();
     T.applyDEM(heights, size, size, { origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped, ...info });
     // A large world is looked at from far off: the view distance (750 m as the app starts) is let out to take it in.

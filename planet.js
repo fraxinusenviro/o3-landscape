@@ -781,7 +781,8 @@
 
   /* ------------------------------------------------------------------------------------------------------- the square */
   /** The ground round (lat, lon) laid out flat as a square `size` metres a side, as procworld.js makes its worlds:
-   *  { p, form, level, salt, height(x, z), surface, floor, stream, dirAt(x, z), planet: { p, lat, lon }, biome, climate }.
+   *  { p, form, level, salt, height(x, z), surface, floor, stream, dirAt(x, z), planet: { p, lat, lon }, biome, climate,
+   *  layout(n): its biomes, as the globe has them (below) }.
    *  x is east and z south of the point; a spot keeps its true distance and bearing from the centre. The sea, where the
    *  square or the ground round it reaches it, is the level 0; the sea bed is levelled off a few metres down. */
   function patch(world, lat, lon, size) {
@@ -804,8 +805,50 @@
       peat: T < 0.48 && M > 0.6 ? 0.12 : M > 0.7 ? 0.05 : 0, fields: !open && T >= 0.46 && M < (T < 0.76 ? 0.36 : 0.47) ? 1.5 : 0 };
     const p = { size, seed: 1 + ((world.p.seed * 7919 + Math.round((lat + 90) * 1000) * 31 + Math.round((lon + 180) * 1000) * 17) % 999983), relief: world.p.relief, water: 0, forest: T < 0.46 ? 'conifer' : T > 0.66 ? 'hardwood' : 'mixed', landform: 'planet' };
     const level = sea ? 0 : null;
-    return { p, form, level, salt: !!sea, height, surface: level == null ? height : (x, z) => Math.max(height(x, z), 0), floor: () => 0, stream: () => null, dirAt,
+    const P = { p, form, level, salt: !!sea, height, surface: level == null ? height : (x, z) => Math.max(height(x, z), 0), floor: () => 0, stream: () => null, dirAt,
       planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M] };
+    P.layout = (n) => layout(world, P, n);
+    return P;
+  }
+
+  /* THE SQUARE'S BIOMES. A landed square shows what the globe shows: every cell of its paint is the planet's biome at
+   * that spot (the climate's, or what was painted there on the globe), as the land cover has it (a forest opened up is
+   * its open country). LANDED says which of the engine's biomes (paint.js) each of the planet's is laid out as, and how
+   * thick: [id, density, stand age]. Desert, tundra and the dry grasslands are biomes of the engine's own; the rest take
+   * the nearest of its northern ones. The sea and what grows under it are water, not paint. */
+  const LANDED = {
+    ice: ['bare', 0.8], tundra: ['tundra', 0.8], taiga: ['sprucefir', 0.9], steppe: ['drygrass', 0.7], temperate: ['mixedwood', 0.85], grassland: ['meadow', 0.8],
+    desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], mangrove: ['swamp', 0.8],
+    alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
+    crimson: ['hardwood', 0.85], violet: ['meadow', 0.8], azure: ['sprucefir', 0.85], gold: ['drygrass', 0.8], heath: ['barren', 0.8], glass: ['bare', 0.8],
+  };
+  const FOREST_PAINT = { sprucefir: 1, mixedwood: 1, hardwood: 1, swamp: 1 };
+  /** The biomes of the square P (a patch of `world`) on an n × n raster (cell centres, row 0 north), as procworld.js's
+   *  biomes() gives them and paint.js keeps paint: { n, grid (0 = water, else an index into brushes, from 1),
+   *  brushes [{ b, d, a }], share { paint id: 0..1 }, planet { planet id: 0..1 }, ids (the planet's biome of each cell,
+   *  as an index into BIOME_IDS; 255 = water), water 0..1, min, max }. */
+  function layout(world, P, n) {
+    n = n || 256; const size = P.p.size, cell = size / n, N2 = n * n, X = (i) => (i + 0.5) * cell - size / 2, e = new Float32Array(N2), D = new Float64Array(N2 * 3); let min = Infinity, max = -Infinity;
+    const res = Math.max(0.4, size / 1000 * 0.5);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, d = P.dirAt(X(i), X(j)); D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; const h = world.elev(d[0], d[1], d[2], res); e[k] = h; if (h < min) min = h; if (h > max) max = h; }
+    const at = (i, j) => e[clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)], ids = new Uint8Array(N2).fill(255), out = new Uint8Array(N2), brushes = [], index = new Map(), hole = [];
+    const use = (b, d, a) => { const key = b + '|' + d + '|' + a; let v = index.get(key); if (!v) { if (brushes.length >= 250) return 1; brushes.push({ b, d, a }); v = brushes.length; index.set(key, v); } return v; };
+    let wn = 0; const share = {}, planet = {};
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, h = e[k]; if (P.level != null && h < P.level - 0.04) { wn++; continue; } // the sea
+      const x = D[k * 3], y = D[k * 3 + 1], z = D[k * 3 + 2], gx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell), slope = Math.atan(Math.hypot(gx, gz)) * 57.2958;
+      let id = world.biome(x, y, z, h, slope), dens = 1;
+      // A forest the land cover has opened is its open country here; thinned, it is painted thinner.
+      if (world.cover && LANDED[id]) { const cv = world.cover(x, y, z, id); if (cv.open !== id) { if (cv.k < 0.5) id = cv.open; else dens = cv.k; } }
+      const L = LANDED[id]; if (!L) { hole.push(k); continue; } // a lake, a river, a strip of sea bed above the water: the land beside it, below
+      ids[k] = BIOME_INDEX[id]; out[k] = use(L[0], FOREST_PAINT[L[0]] ? clamp(Math.round(L[1] * dens * 20) / 20, 0.3, 1) : L[1], L[2] || 'mature');
+    }
+    // Fresh water is the explorer's hydrology's to place on the square: its cells take the biome of the nearest land.
+    for (let pass = 0; hole.length && pass < n; pass++) { const rest = [], set = [];
+      for (const k of hole) { const i = k % n, j = (k / n) | 0; let got = -1; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; if (out[b * n + a]) { got = b * n + a; break; } } if (got < 0) rest.push(k); else set.push(k, got); }
+      if (!set.length) break; for (let q = 0; q < set.length; q += 2) { out[set[q]] = out[set[q + 1]]; ids[set[q]] = ids[set[q + 1]]; } hole.length = 0; for (const k of rest) hole.push(k); }
+    for (let k = 0; k < N2; k++) if (out[k]) { const b = brushes[out[k] - 1].b, id = BIOME_IDS[ids[k]]; share[b] = (share[b] || 0) + 1 / N2; planet[id] = (planet[id] || 0) + 1 / N2; }
+    return { n, grid: out, brushes, share, planet, ids, water: wn / N2, min, max };
   }
 
   /* -------------------------------------------------------------------------------------------------------- pictures */
@@ -867,5 +910,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, BIOME_IDS, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return { RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

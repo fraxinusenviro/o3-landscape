@@ -105,6 +105,13 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     floodplain: { group: 'Forest', label: 'Floodplain forest (intervale)', color: [0.45, 0.72, 0.55], cls: 'forest', forest: true, height: 22, comp: { rmaple: 0.45, smaple: 0.2, wbirch: 0.1, wspruce: 0.15, bfir: 0.1 }, wet: true, wetness: 0.55, shrubs: 0.5,
       tex: { floor: 0.7, field: 0.3 }, plants: { tallfern: 3.6, forb: 1.2, grass: 0.6, fern: 0.4 },
       note: 'Silver and red maple (silver maple is drawn with the sugar maple model), elm and ash stand-ins, over a carpet of ostrich fern on silty river terraces.' },
+    // Added in 1.53: the planet's own open country, so a square landed from the globe (planet.js's LANDED) is what the globe shows.
+    desert: { group: 'Open and barren', label: 'Desert', color: [0.86, 0.72, 0.48], cls: 'coastal', trees: 0, shrubs: 0.12, ground: 0.1, tex: { sand: 0.85, rock: 0.15 }, rocks: { density: 0.06, size: [0.15, 0.9] },
+      plants: { grass: 0.5, shrub: 0.6, _: 0 }, note: 'Sand and stony ground, a few stones, dry scrub and a tuft of grass here and there; no trees.' },
+    drygrass: { group: 'Open and barren', label: 'Dry grassland (steppe, savanna)', color: [0.72, 0.66, 0.36], cls: 'meadow', height: 8, trees: 0.04, comp: { rmaple: 0.6, wbirch: 0.4 }, shrubs: 0.3, ground: 1.1, tex: { field: 0.6, sand: 0.4 },
+      plants: { grass: 2.6, forb: 0.5, shrub: 0.5, _: 0 }, note: 'Dry grass on sandy ground, low scrub and a tree here and there.' },
+    tundra: { group: 'Open and barren', label: 'Tundra', color: [0.56, 0.54, 0.40], cls: 'barren', trees: 0, shrubs: 0.6, ground: 0.7, tex: { heath: 0.6, lichen: 0.4 }, rocks: { density: 0.05, size: [0.2, 1] },
+      plants: { heath: 2.2, crowberry: 1.8, cladonia: 2, sedge: 0.8, cottongrass: 0.6, grass: 0.3, _: 0 }, note: 'Dwarf shrubs, crowberry, sedge and reindeer lichen over frost-heaved ground; no trees.' },
     // Disturbance
     burnt: { group: 'Disturbed', label: 'Burnt forest', color: [0.26, 0.22, 0.20], cls: 'dead', forest: true, height: 15, burnt: 0.85, comp: { bspruce: 0.4, rspruce: 0.3, wbirch: 0.3 }, shrubs: 0.6, ground: 0.9,
       tex: { burnt: 0.85, slash: 0.15 }, plants: { forb: 2.2, grass: 1.2, fern: 0.6, heath: 0.4, _: 0.5 }, note: 'After fire: standing charred snags over burnt ground, fireweed and grasses coming in.' },

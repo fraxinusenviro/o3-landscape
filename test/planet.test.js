@@ -303,3 +303,28 @@ test('valleys: cut below the ground along the drainage, floors never rising down
   const u = mids[0]; assert.ok(Math.abs(w.elev(u[0], u[1], u[2], D.cell * 8) - PL.make(p).elev(u[0], u[1], u[2], D.cell * 8)) < 1e-9);
   const D2 = PL.make(p).hydroData(); assert.deepEqual(Array.from(D2.VCA.slice(0, 600)), Array.from(V.slice(0, 600))); assert.equal(D2.valleys, D.valleys);
 });
+
+test('a landed square is laid out with the globe\'s own biomes, cell for cell', () => {
+  const fs = require('node:fs'), paint = fs.readFileSync(require('node:path').join(__dirname, '..', 'paint.js'), 'utf8');
+  // Every biome of the land has a biome of the engine's to be laid out as, and the engine (paint.js) and the preview know it.
+  for (const id of PL.BIOME_IDS) { const B = PL.BIOMES[id], L = PL.LANDED[id]; if (B.sea || B.fresh) { assert.ok(!L, id + ' is water'); continue; }
+    assert.ok(L, id + ' is laid out as something'); assert.ok(PW.BIOMES[L[0]] && PW.LABELS[L[0]], L[0]); assert.ok(new RegExp('\\n    ' + L[0] + ': \\{ group:').test(paint), L[0] + ' is a biome of paint.js'); assert.ok(L[1] > 0 && L[1] <= 1); }
+  const w = PL.make({ seed: 42 }), find = (want) => { let s = null; fib(6000, (x, y, z) => { if (s) return; const e = w.elev(x, y, z, 20); if (e > 20 && w.biome(x, y, z, e, 0) === want) { const ll = PL.latLon([x, y, z]), P = PL.patch(w, ll[0], ll[1], 500); if ([[-240, -240], [240, -240], [-240, 240], [240, 240]].every(([a, b]) => { const d = P.dirAt(a, b); return w.biome(d[0], d[1], d[2], w.elev(d[0], d[1], d[2], 2), 0) === want; })) s = ll; } }); return s; }; // well inside it: the corners too
+  for (const [want, as] of [['desert', 'desert'], ['tundra', 'tundra'], ['taiga', 'sprucefir'], ['savanna', 'drygrass']]) {
+    const spot = find(want); assert.ok(spot, 'somewhere is ' + want); const P = PL.patch(w, spot[0], spot[1], 500), n = 64, B = P.layout(n);
+    assert.equal(B.grid.length, n * n); assert.ok(B.brushes.length >= 1 && B.brushes.length <= 250); for (const b of B.brushes) assert.ok(PW.BIOMES[b.b], b.b);
+    assert.ok((B.share[as] || 0) > 0.3, `a ${want} square is ${as}: ${JSON.stringify(B.share)}`); assert.ok((B.planet[want] || 0) > 0.3);
+    // Cell for cell: what the globe says at the cell's centre is what is painted there.
+    let same = 0, land = 0; for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) { const k = j * n + i; if (!B.grid[k]) continue; const d = P.dirAt((i + 0.5) * 500 / n - 250, (j + 0.5) * 500 / n - 250), id = PL.BIOME_IDS[B.ids[k]]; land++;
+      assert.equal(B.brushes[B.grid[k] - 1].b, PL.LANDED[id][0]); if (w.biome(d[0], d[1], d[2], w.elev(d[0], d[1], d[2], 0.4), 0) === id) same++; }
+    assert.ok(land > 100 && same / land > 0.9, `${want}: ${same} of ${land} cells as the globe has them`);
+  }
+  // What is painted on the globe comes down with the square; so does the land cover (a forest taken off is its open country).
+  const spot = find('temperate'), d = PL.dirOf(spot[0], spot[1]); let P = PL.patch(w, spot[0], spot[1], 500); assert.ok((P.layout(48).share.mixedwood || 0) > 0.5);
+  w.setEdits([{ t: 'paint', d, r: 2000, b: 'desert' }]); P = PL.patch(w, spot[0], spot[1], 500); const B = P.layout(48); assert.ok((B.share.desert || 0) > 0.9, 'painted desert lands as desert: ' + JSON.stringify(B.share));
+  const bare = PL.make({ seed: 42, cover: 1 }), Q = PL.patch(bare, spot[0], spot[1], 500).layout(48); assert.ok(!Q.share.mixedwood && (Q.share.meadow || 0) > 0.5, 'no forest: ' + JSON.stringify(Q.share));
+  // A coast: the sea is water (0), and nothing else is left unpainted.
+  let coast = null; fib(3000, (x, y, z) => { if (coast) return; const e = w.elev(x, y, z, 20); if (e > -3 && e < 0.5 && Math.abs(y) < 0.6) coast = PL.latLon([x, y, z]); });
+  const C = PL.patch(PL.make({ seed: 42 }), coast[0], coast[1], 1000), CB = C.layout(64); let sea = 0, mis = 0; for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const wet = C.height((i + 0.5) * 1000 / 64 - 500, (j + 0.5) * 1000 / 64 - 500) < -0.04; if (wet) sea++; if (wet !== !CB.grid[j * 64 + i]) mis++; }
+  assert.ok(sea > 0 && mis === 0, `sea cells ${sea}, mismatched ${mis}`); assert.ok(Math.abs(CB.water - sea / 4096) < 1e-9);
+});

@@ -572,8 +572,10 @@ under hardwoods), so the forest too far to draw as trees shows the stands it wou
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
 square (250 m to 4 km a side, and no more than 0.8 of the radius) out of the planet, laid out flat with distances and
 bearings from its centre kept true, and opens it as an ordinary project: hydrology and channels are modelled on it, the
-sea (where the square or its surroundings reach it) is water at 0 m, and its biomes are laid out to be repainted,
-exactly as for a procedural world. The ground beyond the square is the planet's own, drawn to the horizon. The square is
+sea (where the square or its surroundings reach it) is water at 0 m, and its biomes are the globe's own, laid out to
+be repainted: every cell of the square's paint is the planet's biome at that spot — the climate's, or what was painted
+there on the globe — as the land cover has it (`planet.js`: `patch().layout()`, with `LANDED` saying which of the
+engine's biomes each of the planet's is laid out as). The ground beyond the square is the planet's own, drawn to the horizon. The square is
 listed in the recent areas as *Square of a planet*; a project keeps only the planet's settings and the point, and the
 square is generated again when it is opened. The **◍ GLOBE** button in the top bar goes back to the planet, over the
 square.
@@ -581,10 +583,14 @@ square.
 Limits, plainly: what is done to a square (earthworks, paint, placed objects) is not drawn back onto the globe, and
 work on the globe is kept in the browser it was done in, not in a project file. A square landed before the globe was
 worked on keeps its stored biome paint until it is repainted. Nothing can be placed on the globe (objects, roads,
-buildings: land a square for those). The
-engine's biomes are the northern ones of Atlantic Canada, so a square takes the nearest of them — conifer forest where
-the planet is boreal, hardwood where it is warm, barrens for tundra and desert, meadow and pasture for grassland and
-savanna; a landed desert is a heath barren, not a desert. A landed square works out its own streams (the explorer's
+buildings: land a square for those). A square
+landed before 1.53 keeps the northern biomes it was given then, for the same reason. The
+engine has a **Desert**, a **Tundra** and a **Dry grassland** (steppe, savanna) of its own for the planet's, in the
+brush's list like any other; its other biomes are the northern ones of Atlantic Canada, so the rest of a square takes
+the nearest of them — spruce–fir where the planet is boreal, mixedwood for temperate forest, hardwood for the tropical
+and cloud forests, meadow for grassland and alpine meadow, heath barren for dry scrub, rock outcrop for bare rock and
+lava, bare ground for the ice cap (the engine has no snow to lay on a square), and the strange forests as the forests
+they most resemble, in ordinary colours. A landed square works out its own streams (the explorer's
 hydrology), not the globe's rivers and lakes. Its plants are the engine's northern species, which stand in for
 the tropics' and the desert's as well: a tropical forest here is tall maple and birch, not palms. Colours on the
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.

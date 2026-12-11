@@ -838,7 +838,7 @@ A4 to A1) with a Fraxinus title block and **frames** you drag and resize:
 |---|---|
 | Plan | The terrain at a stated scale (1:N): relief or imagery, contours with labels, water, cut and fill, the designs with stations, the data layers, coordinate ticks, north arrow and scale bar. It can follow a line, turned to it. |
 | Profile | Existing ground and design along a line, cut and fill shaded, stations, a data band (station, existing, design, cut/fill), horizontal and vertical scales. |
-| Cross-sections | Sections across the line at a chosen spacing, existing against design. |
+| Cross-sections | Sections across the line at a chosen spacing, existing against design, with the water level of a designed pond or watercourse where it stands, and a key (existing ground, design surface, cut, fill, water level). |
 | Quantities | The earthworks report: cut, fill and net per operation and in total. |
 | Legend, Notes | What the plan shows; free text. |
 | 3D view | A capture of the 3D scene as it stands. |
@@ -847,6 +847,21 @@ Templates: **Plan and profile**, **Grading plan**, **Cross-sections**, **3D rend
 **Strip set** cuts a long road or watercourse into a run of plan-and-profile sheets end to end at one scale, each turned
 to the line and numbered. Export is **PDF** (text and linework as vectors, one file for one sheet or all of them),
 **PNG** or **SVG**. The same drawing makes the screen, the PDF and the picture.
+
+**Stations on the plan.** A plan that follows a line ticks its stations — the cross-sections' own stations where the
+sheet has them, otherwise every 20 m (10 m or 5 m on a line shorter than 150 m or 60 m) — and labels them with their chainage (0+000, 0+050 …) as vector type. Labels are
+thinned to one round interval at which none touch, keep clear of the north arrow and scale bar, and stand outside a
+closed outline such as a pond's. *Station labels* on the plan frame turns them off. A Legend frame on a sheet with a
+profile or sections lists the same key. `tools/check-sheet.js` is the headless check.
+
+**Sections as wide as the design.** A Cross-sections frame draws every section to one half width (*Width ▸ The same for
+every section*, the default) or each section as wide as the design changes the ground at its station, with a margin of
+existing ground beyond each toe (*Width ▸ As wide as the design at each station*; *Widest reach* limits how far a section
+may go). A berm across a valley is then drawn wide where it is tall and narrow at the valley sides. All the sections of a
+frame still share one scale; each writes how far it reaches left and right of the centreline. `tools/check-berm.js` is the
+headless check: it builds a berm across the demonstration terrain's valley and makes its plan-and-profile and
+cross-section sheets. `node tools/check-berm.js balanced` borrows the berm's fill from a bench cut into the valley side beside it
+at the crest's level, run into the hillside until the design's cut matches its fill, and draws the bench in the same sheets.
 
 **Profile** (＋ ▸ Profile and sections) is the same profile and sections full pane for the line in hand, with *Make a sheet*.
 

@@ -14,6 +14,10 @@
  *                        the design is the design surface, read along the line and across it. So a road, a watercourse, a
  *                        channel, a berm or a breakline all make a plan-and-profile sheet, and what is drawn is what was
  *                        built into the surface. A watercourse adds its bankfull and water lines.
+ *   STATIONS AND WATER   A plan that follows a line ticks the stations its sheet draws — the cross-sections' own where the
+ *                        sheet has them — and hands their places to sheet.js, which labels them as vector type, thinned
+ *                        so they never touch. A section or profile shows the water level of a designed waterbody or
+ *                        watercourse where it stands above the design surface.
  *   A STRIP SET          lays one line out over as many plan-and-profile sheets as the scale needs, each plan turned to run
  *                        along its stretch, with match lines (sheet.js stripPlan).
  *   EXPORT               PDF (vector type and linework, embedded Lato and Oswald; jsPDF and svg2pdf are loaded when first
@@ -43,6 +47,20 @@
   }
   const bounds = (pts) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; };
   const datum = () => (EW() && EW().datum ? EW().datum() : '');
+  /** The standing water over a ground point: the level of a designed waterbody whose water reaches it, else not a number. */
+  function pondLevelAt() {
+    const st = E(), WB = window.HRDEMWaterbody, G = st && st.G, rs = []; if (WB && G) for (const op of st.ops) { if (op.type !== 'waterbody' || op.visual) continue; const r = WB.result(op); if (r && r.mask && r.cells && r.cells.length && Number.isFinite(r.level)) rs.push(r); }
+    return (x, z) => { if (!rs.length) return NaN; const i = Math.round((x / G.width + 0.5) * (G.w - 1)), j = Math.round((z / G.depth + 0.5) * (G.h - 1)); if (i < 0 || j < 0 || i >= G.w || j >= G.h) return NaN; let L = NaN; for (const r of rs) if (r.mask[j * G.w + i] && !(L >= r.level)) L = r.level; return L; };
+  }
+  /** A watercourse's water surface at a station (its indicative hydraulics), else not a number. */
+  function streamLevelAt(al) {
+    let wr = null; if (al && al.op.type === 'watercourse' && al.res && window.HRDEMWatercourse) { try { wr = HRDEMWatercourse.profileRows(al.res, E().G, null).filter((r) => r.wse != null); } catch (e) { wr = null; } }
+    return (s) => { if (!wr || wr.length < 2) return NaN; let j = 1; while (j < wr.length - 1 && wr[j].s < s) j++; const a = wr[j - 1], b = wr[j], t = clamp((s - a.s) / ((b.s - a.s) || 1), 0, 1); return a.wse + (b.wse - a.wse) * t; };
+  }
+  /** The stations a sections frame draws, and so the ones its sheet's plan ticks: every `step` from the frame's start, 80 at most. */
+  function sectionStations(al, f) { const s0 = f.s0 != null ? f.s0 : 0, s1 = f.s1 != null ? f.s1 : al.L, step = Math.max(1, f.step || 20), out = []; for (let s = Math.ceil(s0 / step - 1e-9) * step; s <= Math.min(s1, al.L) + 1e-6 && out.length < 80; s += step) out.push(s); return out; }
+  /** The stations a plan ticks along the sheet's line: its cross-sections' where the sheet has a sections frame, else every 20 m (100 m on a long line, 10 m or 5 m on a short one). */
+  function planStations(sheet, al) { const sf = sheet.frames.find((q) => q.type === 'sections'); if (sf) return sectionStations(al, sf); const every = al.L > 3000 ? 100 : al.L < 60 ? 5 : al.L < 150 ? 10 : 20, out = []; for (let s = 0; s <= al.L + 1e-6; s += every) out.push(s); return out; }
   function profileData(al) {
     if (!al) return { note: lineDesigns().length ? 'Choose the line this sheet follows' : 'No road, watercourse or other line is designed on this terrain yet' }; if (!ready()) return { note: 'The design surface is not ready' };
     const st = E(), step = Math.max(0.5, al.L / 700), rows = [];
@@ -50,15 +68,20 @@
     const series = [];
     if (al.op.type === 'watercourse' && al.res && window.HRDEMWatercourse) { try { const wr = HRDEMWatercourse.profileRows(al.res, st.G, null), pick = (k) => { let j = 0; for (const r of rows) { while (j < wr.length - 2 && wr[j + 1].s < r.s) j++; const a = wr[j], b = wr[Math.min(j + 1, wr.length - 1)], t = clamp((r.s - a.s) / ((b.s - a.s) || 1), 0, 1); r[k] = a[k] != null && b[k] != null ? a[k] + (b[k] - a[k]) * t : NaN; } };
         pick('bankfull'); series.push({ key: 'bankfull', label: 'Bankfull', color: '#2f8f5f', dash: true }); if (wr.some((r) => r.wse != null)) { pick('wse'); series.push({ key: 'wse', label: 'Water surface', color: '#2a7fd0' }); } } catch (e) { console.warn('[layout] watercourse profile', e); } }
+    if (al.op.type !== 'watercourse') { const pond = pondLevelAt(); let any = false; for (const r of rows) { const p = SH.pointAt(al.line, al.s, r.s), L = pond(p[0], p[1]); r.water = L > r.design ? L : NaN; if (L > r.design) any = true; } if (any) series.push({ key: 'water', label: SH.KEY.water.label, color: SH.KEY.water.color }); }
     return { name: al.name, rows, series, datum: /CGVD2013/.test(datum()) ? 'CGVD2013' : '' };
   }
   function sectionData(al, f) {
     if (!al) return { note: lineDesigns().length ? 'Choose the line this sheet follows' : 'No road, watercourse or other line is designed on this terrain yet' }; if (!ready()) return { note: 'The design surface is not ready' };
     const st = E(), P0 = al.res && al.res.P, half = f.half > 0 ? f.half : al.op.type === 'road' && P0 ? Math.ceil(P0.surfaceWidth / 2 + (P0.shoulderWidth || 0) + 10) : al.op.type === 'watercourse' && P0 ? Math.ceil((P0.bankfullWidth || 4) * 1.5 + 6) : 14;
-    const s0 = f.s0 != null ? f.s0 : 0, s1 = f.s1 != null ? f.s1 : al.L, step = Math.max(1, f.step || 20), out = [], dx = Math.max(0.25, half / 60);
-    for (let s = Math.ceil(s0 / step - 1e-9) * step; s <= s1 + 1e-6 && out.length < 80; s += step) { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 1)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 1)), c = SH.pointAt(al.line, al.s, s), tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / tl, nz = -(b[0] - a[0]) / tl, pts = [];
+    // span 'design': each section is read out to `reach` and kept as wide as the design changes the ground there (SH.designSpan)
+    const fitted = f.span === 'design', reach = fitted ? (f.half > 0 ? f.half : Math.max(60, Math.min(250, Math.round(Math.max(S.width, S.depth) / 3)))) : half, out = [], dx = fitted ? Math.max(0.25, Math.min(0.5, reach / 60)) : Math.max(0.25, half / 60), pond = pondLevelAt(), stream = streamLevelAt(al);
+    for (const s of sectionStations(al, f)) { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 1)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 1)), c = SH.pointAt(al.line, al.s, s), tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / tl, nz = -(b[0] - a[0]) / tl, pts = [];
       // offsets are + LEFT of the direction of stationing, as the Road Studio writes them; drawn left to right
-      for (let o = -half; o <= half + 1e-9; o += dx) { const x = c[0] - nx * o, z = c[1] - nz * o; if (Math.abs(x) > S.width / 2 || Math.abs(z) > S.depth / 2) continue; pts.push({ o, ground: SC.sample(st.G, st.source, x, z), design: SC.sample(st.G, st.design, x, z) }); } out.push({ s, pts }); }
+      for (let o = -reach; o <= reach + 1e-9; o += dx) { const x = c[0] - nx * o, z = c[1] - nz * o; if (Math.abs(x) > S.width / 2 || Math.abs(z) > S.depth / 2) continue; const design = SC.sample(st.G, st.design, x, z), L = pond(x, z); pts.push({ o, ground: SC.sample(st.G, st.source, x, z), design, water: L > design ? L : NaN }); }
+      // a watercourse's water: its surface at this station, over the channel the centreline lies in and no further
+      const wse = stream(s); if (Number.isFinite(wse) && pts.length) { let m = 0; for (let q = 1; q < pts.length; q++) if (Math.abs(pts[q].o) < Math.abs(pts[m].o)) m = q; if (pts[m].design < wse) { for (let q = m; q >= 0 && pts[q].design < wse; q--) pts[q].water = wse; for (let q = m + 1; q < pts.length && pts[q].design < wse; q++) pts[q].water = wse; } }
+      if (fitted && pts.length) { const [o0, o1] = SH.designSpan(pts, { min: Math.min(5, reach) }); out.push({ s, pts: pts.filter((p) => p.o >= o0 - 1e-9 && p.o <= o1 + 1e-9) }); } else out.push({ s, pts }); }
     return { name: al.name, sections: out };
   }
   const m3 = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-CA') : (+v).toFixed(1));
@@ -77,7 +100,6 @@
   }
   function legendItems(sheet) {
     const items = [], plans = sheet.frames.filter((f) => f.type === 'plan'), any = (k) => plans.some((f) => f[k]);
-    if (!plans.length) return items;
     if (any('contours')) items.push({ label: 'Contour (index heavier)', kind: 'line', color: '#6b5a44', width: 0.3 });
     if (any('cutfill') && E() && E().ops.length) items.push({ label: 'Cut', kind: 'fill', fill: '#d9663a', color: '#a8431c' }, { label: 'Fill', kind: 'fill', fill: '#3a7fd9', color: '#1f5aa8' });
     if (any('designs')) { const ds = designs(), has = (t) => ds.some((d) => d.type === t); if (has('road')) items.push({ label: 'Road: travelled way and shoulders', kind: 'fill', fill: '#8c8577', color: '#4a463d', op: 0.9 }); if (has('watercourse')) items.push({ label: 'Watercourse: bankfull channel', kind: 'fill', fill: '#6fb7e6', color: '#1f6fae' }); if (has('waterbody') || has('pond')) items.push({ label: 'Waterbody', kind: 'fill', fill: '#8ecbf0', color: '#1f6fae' });
@@ -87,6 +109,8 @@
       for (const l of ls) { const R = DataLayers.runtime.get(l.id) || {}, t = R.parts && R.parts[0] ? R.parts[0].t : 'line'; if (l.kind === 'raster') { items.push({ label: l.name, kind: 'ramp', colors: ['#7fb0a0', '#c9cbb0', '#d9c49a'] }); continue; }
         const cls = Object.entries(l.style.classes || {}); if (l.style.classField && cls.length) { items.push({ kind: 'head', label: l.name }); for (const [k, col] of cls) items.push({ label: k, kind: t === 'polygon' ? 'fill' : t === 'point' ? 'point' : 'line', color: col, fill: col }); }
         else items.push({ label: l.name, kind: t === 'polygon' ? 'fill' : t === 'point' ? 'point' : 'line', color: l.style.color, fill: l.style.fill, op: Math.max(0.15, l.style.fillOpacity), dash: l.style.dash }); } }
+    // what a profile or a section on this sheet draws: existing ground, design, cut and fill, and the water level where there is water
+    if (sheet.design != null && sheet.frames.some((f) => f.type === 'profile' || f.type === 'sections')) { const ds = designs(); items.push({ kind: 'head', label: 'Profile and sections' }, ...SH.terrainKey((SH.SCHEMES[sheet.scheme] || SH.SCHEMES.fraxinus).ink, ds.some((d) => d.type === 'waterbody' || d.type === 'watercourse'))); }
     return items;
   }
   function coordInfo() {
@@ -136,8 +160,12 @@
     if (cont && f.labels) { g.font = `600 ${fs * 0.92}px Lato, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [x, z, lev] of cont.labels) { const [a, b] = toPx(x, z); if (a < 20 || b < 20 || a > W - 20 || b > H - 20) continue; const t = String(Math.round(lev * 10) / 10), w = g.measureText(t).width + fs * 0.5; g.fillStyle = '#f4f5f2e6'; g.fillRect(a - w / 2, b - fs * 0.62, w, fs * 1.24); g.fillStyle = '#4a3c2a'; g.fillText(t, a, b); } }
     if (f.data && f.labels && window.DataLayers) DataLayers.drawLabels(g, toPx, W, H, { size: fs, ink: '#14201a', halo: '#ffffffe6', font: 'Lato, system-ui, sans-serif' });
     if (f.designs && f.labels) labelDesigns(g, toPx, W, H, fs, sheet, f, v);
+    // the stations along the sheet's line, in the frame's millimetres, for sheet.js to label. A label stands off the line to
+    // its left; round a closed outline (a pond's) it stands outside.
+    let stations = null; if (f.designs && v.al) { const al = v.al, e0 = al.line[0], e1 = al.line[al.line.length - 1], closed = KIND()[al.op.type] === 'polygon' || Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) < al.L * 0.12; let mx = 0, mz = 0; for (const q of al.line) { mx += q[0]; mz += q[1]; } const mid = toPx(mx / al.line.length, mz / al.line.length);
+      stations = planStations(sheet, al).map((s) => { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 0.5)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 0.5)), c = SH.pointAt(al.line, al.s, s), pa = toPx(a[0], a[1]), pb = toPx(b[0], b[1]), pc = toPx(c[0], c[1]), d = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1; let nx = (pb[1] - pa[1]) / d, ny = -(pb[0] - pa[0]) / d; if (closed && nx * (pc[0] - mid[0]) + ny * (pc[1] - mid[1]) < 0) { nx = -nx; ny = -ny; } return { s, x: pc[0] / ppm, y: pc[1] / ppm, nx, ny }; }); }
     const ci = coordInfo(), span = Math.max(f.w, f.h) * v.mPerMm, ticks = f.grid ? SH.edgeTicks(f, v, ci.fn, SH.niceStep(span, 5)) : [];
-    return { href: c.toDataURL('image/jpeg', dpi > 150 ? 0.9 : 0.82), scale: v.N, rot: v.rot, ticks, px: [W, H], dpi: Math.round(dpi * kcap), label: f.strip && f.s0 != null ? `STA ${SH.fmtSta(f.s0)} to ${SH.fmtSta(f.s1)}` : '' };
+    return { href: c.toDataURL('image/jpeg', dpi > 150 ? 0.9 : 0.82), scale: v.N, rot: v.rot, ticks, stations, px: [W, H], dpi: Math.round(dpi * kcap), label: f.strip && f.s0 != null ? `STA ${SH.fmtSta(f.s0)} to ${SH.fmtSta(f.s1)}` : '' };
   }
   const path = (g, pts, close) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); if (close) g.closePath(); };
   function drawDesigns(g, k, lw, sheet, f, v) {
@@ -148,15 +176,15 @@
       const poly = KIND()[op.type] === 'polygon'; if (op.pts.length < 2) continue; path(g, op.pts, poly); if (op.type === 'waterbody' || op.type === 'pond') { g.fillStyle = '#8ecbf088'; g.fill(); g.strokeStyle = '#1f6fae'; } else g.strokeStyle = '#b3261e';
       g.setLineDash(op.type === 'waterbody' || op.type === 'pond' ? [] : [6 * px, 4 * px]); g.lineWidth = (hot ? 1.8 : 1.2) * px; g.stroke(); g.setLineDash([]); }
     const al = v.al; if (!al) return;
-    // the sheet's own line: its centreline, a tick every 20 m, and the match lines where this sheet's stretch begins and ends
+    // the sheet's own line: its centreline, a tick at each station (planStations), and the match lines where this sheet's stretch begins and ends
     path(g, al.line, false); g.strokeStyle = '#b3261e'; g.lineWidth = 1.5 * px; g.stroke();
-    const tickEvery = al.L > 3000 ? 100 : 20, tl = 4 * px + 1.2; g.lineWidth = 1 * px; g.beginPath(); for (let s = 0; s <= al.L + 1e-6; s += tickEvery) { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 0.5)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 0.5)), c = SH.pointAt(al.line, al.s, s), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d, m = s % (tickEvery * 5) === 0 ? 1.8 : 1; g.moveTo(c[0] - nx * tl * m, c[1] - nz * tl * m); g.lineTo(c[0] + nx * tl * m, c[1] + nz * tl * m); } g.stroke();
+    const stas = planStations(sheet, al), tickEvery = stas.length > 1 ? stas[1] - stas[0] : 20, tl = 4 * px + 1.2; g.lineWidth = 1 * px; g.beginPath(); for (const s of stas) { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 0.5)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 0.5)), c = SH.pointAt(al.line, al.s, s), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d, m = Math.abs(s / (tickEvery * 5) - Math.round(s / (tickEvery * 5))) < 1e-6 ? 1.8 : 1; g.moveTo(c[0] - nx * tl * m, c[1] - nz * tl * m); g.lineTo(c[0] + nx * tl * m, c[1] + nz * tl * m); } g.stroke();
     if (f.strip && f.s0 != null) for (const s of [f.s0, f.s1]) { if (s <= 0.5 || s >= al.L - 0.5) continue; const a = SH.pointAt(al.line, al.s, s - 0.5), b = SH.pointAt(al.line, al.s, s + 0.5), c = SH.pointAt(al.line, al.s, s), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d, len = f.h * v.mPerMm * 0.42; g.setLineDash([10 * px, 4 * px, 2 * px, 4 * px]); g.strokeStyle = '#1a2010'; g.lineWidth = 1.4 * px; g.beginPath(); g.moveTo(c[0] - nx * len, c[1] - nz * len); g.lineTo(c[0] + nx * len, c[1] + nz * len); g.stroke(); g.setLineDash([]); }
   }
   function labelDesigns(g, toPx, W, H, fs, sheet, f, v) {
     const al = v.al; if (!al) return; g.font = `700 ${fs}px Lato, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const every = al.L > 3000 ? 500 : al.L > 600 ? 100 : al.L > 240 ? 40 : 20, put = (x, z, t, off) => { const [a, b] = toPx(x, z); if (a < 10 || b < 10 || a > W - 10 || b > H - 10) return; g.strokeStyle = '#ffffffee'; g.lineWidth = fs * 0.32; g.strokeText(t, a + off[0], b + off[1]); g.fillStyle = '#8a1c16'; g.fillText(t, a + off[0], b + off[1]); };
-    for (let s = 0; s <= al.L + 1e-6; s += every) { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 0.5)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 0.5)), c = SH.pointAt(al.line, al.s, s), pa = toPx(a[0], a[1]), pb = toPx(b[0], b[1]), d = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1; put(c[0], c[1], SH.fmtSta(s), [(pb[1] - pa[1]) / d * fs * 1.5, -(pb[0] - pa[0]) / d * fs * 1.5]); }
+    const put = (x, z, t, off) => { const [a, b] = toPx(x, z); if (a < 10 || b < 10 || a > W - 10 || b > H - 10) return; g.strokeStyle = '#ffffffee'; g.lineWidth = fs * 0.32; g.strokeText(t, a + off[0], b + off[1]); g.fillStyle = '#8a1c16'; g.fillText(t, a + off[0], b + off[1]); };
+    // station labels are vector type, placed by sheet.js (stationLabels) from the stations renderPlan returns
     if (f.strip && f.s0 != null) { g.font = `700 ${fs * 0.9}px Lato, system-ui, sans-serif`; for (const s of [f.s0, f.s1]) { if (s <= 0.5 || s >= al.L - 0.5) continue; const c = SH.pointAt(al.line, al.s, s); put(c[0], c[1], 'MATCH LINE ' + SH.fmtSta(s), [0, f.h * 0.3 * (W / f.w) * (s === f.s0 ? -1 : -1)]); } }
   }
 
@@ -173,7 +201,7 @@
     const ci = coordInfo(); c.horizontal = ci.horizontal; c.vertical = datum() ? 'Elevations: ' + datum() : ''; let scales = new Set();
     const cred = new Set(S.georef ? ['Terrain: HRDEM © Natural Resources Canada'] : ['Terrain: synthetic demonstration']); if (window.DataLayers && sheet.frames.some((f) => f.type === 'plan' && f.data)) for (const l of DataLayers.list()) if (l.visible && l.credit) cred.add(l.credit); if (sheet.frames.some((f) => f.type === 'plan' && f.base === 'imagery')) cred.add('Imagery © Esri, Maxar, Earthstar Geographics'); c.credits = [...cred].join('. ');
     for (const f of sheet.frames) {
-      if (f.type === 'plan') { const key = JSON.stringify([f, sheet.design, dpi, L.ver, PlanView.state.terrainVer, E() ? [E().ops.length, E().totals && E().totals.netM3] : 0, PAINT.cells, S.placed.length]); let r = L.cache.get(f.id); if (!r || r.key !== key) { r = await renderPlan(sheet, f, dpi); r.key = key; L.cache.set(f.id, r); } c.plans[f.id] = r; scales.add(r.scale); c.rendered.push(r.dpi); }
+      if (f.type === 'plan') { const sf = sheet.frames.find((q) => q.type === 'sections'), key = JSON.stringify([f, sf ? [sf.step, sf.s0, sf.s1] : 0, sheet.design, dpi, L.ver, PlanView.state.terrainVer, E() ? [E().ops.length, E().totals && E().totals.netM3] : 0, PAINT.cells, S.placed.length]); let r = L.cache.get(f.id); if (!r || r.key !== key) { r = await renderPlan(sheet, f, dpi); r.key = key; L.cache.set(f.id, r); } c.plans[f.id] = r; scales.add(r.scale); c.rendered.push(r.dpi); }
       else if (f.type === 'profile') c.profiles[f.id] = profileData(al); else if (f.type === 'sections') c.sections[f.id] = sectionData(al, f); else if (f.type === 'table') c.tables[f.id] = tableData(f, sheet);
       else if (f.type === 'scene') { const href = await Project.blobGet('scene/' + f.id); if (href) c.scenes[f.id] = { href }; }
     }
@@ -258,10 +286,10 @@
           side.append(row('Shows', pick(f, 'focus', [['design', 'The sheet’s line or design'], ['square', 'The whole square'], ['custom', 'A centre you set']], renderSide)), row('Scale 1:', pick(f, 'scale', [[0, `Fit (1:${v.N.toLocaleString('en-CA')})`], ...SH.SCALES.map((n) => [n, n.toLocaleString('en-CA')])]), 'The scale is exact: the ground is in metres on a plane'), row('Rotation', numIn(f, 'rot', -180, 180, 1), 'Degrees: the direction that runs across the page, east = 0, clockwise'));
           if (f.focus === 'custom') side.append(el('div', { class: 'ls-grid4' }, row('East', numIn(f, 'cx', -S.width, S.width, 1)), row('South', numIn(f, 'cz', -S.depth, S.depth, 1))), b('target', 'Centre on the 3D view', () => { f.cx = Math.round(S.mode === 'orbit' ? S.orbit.x : S.camera.x); f.cz = Math.round(S.mode === 'orbit' ? S.orbit.z : S.camera.z); changed(); renderSide(); }));
           side.append(row('Base', pick(f, 'base', [['hill', 'Hillshade'], ['imagery', 'Aerial imagery'], ['none', 'Plain']])), row('Contours', pick(f, 'interval', [[0, 'automatic'], [0.5, '0.5 m'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m']])),
-            el('div', { class: 'ls-ticks' }, tick(f, 'contours', 'Contours'), tick(f, 'water', 'Water'), tick(f, 'designs', 'Designs'), tick(f, 'cutfill', 'Cut and fill'), tick(f, 'data', 'Data layers'), tick(f, 'paint', 'Biomes'), tick(f, 'labels', 'Labels'), tick(f, 'grid', 'Grid ticks'), tick(f, 'north', 'North arrow'), tick(f, 'bar', 'Scale bar')),
+            el('div', { class: 'ls-ticks' }, tick(f, 'contours', 'Contours'), tick(f, 'water', 'Water'), tick(f, 'designs', 'Designs'), tick(f, 'cutfill', 'Cut and fill'), tick(f, 'data', 'Data layers'), tick(f, 'paint', 'Biomes'), tick(f, 'labels', 'Labels'), tick(f, 'stations', 'Station labels', 'The chainage at the stations along the sheet’s line, thinned so the labels never touch'), tick(f, 'grid', 'Grid ticks'), tick(f, 'north', 'North arrow'), tick(f, 'bar', 'Scale bar')),
             el('small', { class: 'ls-hint', text: 'Which data layers are drawn, and how, is the project’s: the editor’s Map section, or LAYERS on the plan view.' })); }
         if (f.type === 'profile') side.append(row('Vertical ×', pick(f, 've', [[0, 'automatic'], [1, '1 (true)'], [2, '2'], [5, '5'], [10, '10'], [20, '20']]), 'Vertical exaggeration'), el('div', { class: 'ls-grid4' }, row('From', numIn(f, 's0', 0, 1e6, 1, 'start')), row('To', numIn(f, 's1', 0, 1e6, 1, 'end'))), el('div', { class: 'ls-ticks' }, tick(f, 'band', 'Station band')), el('small', { class: 'ls-hint', text: 'Ground is the source terrain and design is the design surface, read along the sheet’s line.' }));
-        if (f.type === 'sections') side.append(row('Every', pick(f, 'step', [[5, '5 m'], [10, '10 m'], [20, '20 m'], [25, '25 m'], [50, '50 m'], [100, '100 m']])), row('Half width', numIn(f, 'half', 0, 200, 1, 'auto'), 'Metres each side of the line'), el('div', { class: 'ls-grid4' }, row('From', numIn(f, 's0', 0, 1e6, 1, 'start')), row('To', numIn(f, 's1', 0, 1e6, 1, 'end'))));
+        if (f.type === 'sections') side.append(row('Every', pick(f, 'step', [[5, '5 m'], [10, '10 m'], [20, '20 m'], [25, '25 m'], [50, '50 m'], [100, '100 m']])), row('Width', pick(f, 'span', [['fixed', 'The same for every section'], ['design', 'As wide as the design at each station']], () => renderSide()), 'One half width for every section, or each section as wide as the design changes the ground there'), row(f.span === 'design' ? 'Widest reach' : 'Half width', numIn(f, 'half', 0, 400, 1, 'auto'), f.span === 'design' ? 'The furthest a section may reach each side of the line, in metres' : 'Metres each side of the line'), el('div', { class: 'ls-grid4' }, row('From', numIn(f, 's0', 0, 1e6, 1, 'start')), row('To', numIn(f, 's1', 0, 1e6, 1, 'end'))));
         if (f.type === 'table') side.append(row('Lists', pick(f, 'kind', [['quantities', 'Earthwork quantities'], ['design', 'This sheet’s design'], ['layers', 'Data layers'], ['pins', 'Pins']])));
         if (f.type === 'text') side.append(row('Heading', text(f, 'title')), el('textarea', { class: 'ls-text', placeholder: 'Notes…', value: f.text || '', oninput: (e) => { f.text = e.target.value; changed(600); } }));
         if (f.type === 'scene') side.append(b('camera', 'Capture the 3D view as it is now', async () => { const href = captureScene(); if (!href) return showToast('The 3D view could not be captured'); await Project.blobPut('scene/' + f.id, href); showToast('Captured into the frame'); soon(30); }, null, 'primary'), b('cube', 'Go to the 3D view to frame it', () => VT.show('scene')), row('Caption', text(f, 'caption')), el('small', { class: 'ls-hint', text: 'Set the view up in the 3D tab (a saved view helps), come back and capture. The capture is at the screen’s resolution.' }));

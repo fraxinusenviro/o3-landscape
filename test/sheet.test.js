@@ -73,3 +73,25 @@ test('a profile series with gaps is drawn as separate runs, not joined across th
   const f = S.normFrame({ type: 'profile', id: 'p', x: 0, y: 0, w: 200, h: 80 }), svg = S.buildFrames([f], { measure, profiles: { p: { name: 'L', rows, series: [{ key: 'water', label: 'Water level', color: '#123456' }] } } }, 200, 80);
   assert.equal([...svg.matchAll(/<path[^>]*stroke="#123456"/g)].length, 2);
 });
+
+/* ---- sections as wide as the design at each station ---- */
+// a berm of height h on flat ground at 2.5:1 with a 1 m crest, read out to ±60 m every half metre
+const bermPts = (h, reach = 60) => { const pts = []; for (let o = -reach; o <= reach + 1e-9; o += 0.5) pts.push({ o, ground: 100, design: 100 + Math.max(0, Math.min(h, (0.5 + 2.5 * h - Math.abs(o)) / 2.5)), water: NaN }); return pts; };
+test('a section’s span follows the design, with a margin, in whole metres', () => {
+  const [a0, a1] = S.designSpan(bermPts(2)); assert.ok(a0 <= -5 - 3 && a0 >= -11 && a1 >= 5 + 3 && a1 <= 11, `${a0}..${a1}`); assert.ok(Number.isInteger(a0) && Number.isInteger(a1));
+  const [b0, b1] = S.designSpan(bermPts(8)); assert.ok(b1 > a1 * 2 && b0 < a0 * 2, 'a taller berm is drawn wider'); assert.ok(b1 >= 20.5 + 3 && b1 <= 27, String(b1));
+  assert.deepEqual(S.designSpan(bermPts(0)), [-5, 5], 'untouched ground is the least width'); assert.deepEqual(S.designSpan(bermPts(40)), [-60, 60], 'never beyond the points read');
+  const off = bermPts(2).map((p) => ({ ...p, o: p.o + 20 })), [c0, c1] = S.designSpan(off); assert.ok(c0 === -5 && c1 >= 28, 'a design off to one side keeps the centreline in the section');
+  const wet = bermPts(0).map((p) => ({ ...p, water: p.o > 10 && p.o < 18 ? 101 : NaN })); assert.ok(S.designSpan(wet)[1] >= 20, 'standing water counts as the design');
+});
+test('sections of different widths share one scale, stay in the frame and say how far each reaches', () => {
+  const cut = (h) => { const pts = bermPts(h), [o0, o1] = S.designSpan(pts); return pts.filter((p) => p.o >= o0 && p.o <= o1); }, hs = [0.5, 3, 8, 3, 0.5];
+  const f = S.normFrame({ type: 'sections', id: 'v', x: 0, y: 0, w: 260, h: 150, span: 'design' }), svg = S.buildFrames([f], { measure, sections: { v: { name: 'Berm', sections: hs.map((h, i) => ({ s: i * 10, pts: cut(h) })) } } }, 260, 150);
+  assert.ok(svg.includes('each section as wide as the design') && !svg.includes('offsets ±')); assert.ok(/CL 108\.00 m · \d+ m L, \d+ m R/.test(svg), 'the widest section writes its reach');
+  const pts = [...svg.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]); assert.ok(pts.every(([x, y]) => x >= 0 && x <= 260 && y >= 0 && y <= 150), 'in the frame');
+  // the dashed existing-ground lines are as long as their sections: the middle one several times the first
+  const gl = [...svg.matchAll(/<path d="M([\d.-]+) [\d.-]+L[^"]*?L([\d.-]+) [\d.-]+" fill="none" stroke="#7a5a34"/g)].map((m) => +m[2] - +m[1]); assert.equal(gl.length, 5); assert.ok(gl[2] > gl[0] * 2.5 && Math.abs(gl[1] - gl[3]) < 0.1, gl.join());
+  // one fixed width still reads as before
+  const same = S.buildFrames([{ ...f, span: 'fixed' }], { measure, sections: { v: { name: 'Berm', sections: hs.map((h, i) => ({ s: i * 10, pts: bermPts(h, 14) })) } } }, 260, 150); assert.ok(same.includes('offsets ±14 m') && !/m L, \d+ m R/.test(same));
+  assert.equal(S.normFrame({ type: 'sections' }).span, 'fixed');
+});

@@ -849,10 +849,18 @@ to the line and numbered. Export is **PDF** (text and linework as vectors, one f
 **PNG** or **SVG**. The same drawing makes the screen, the PDF and the picture.
 
 **Stations on the plan.** A plan that follows a line ticks its stations — the cross-sections' own stations where the
-sheet has them, otherwise every 20 m — and labels them with their chainage (0+000, 0+050 …) as vector type. Labels are
+sheet has them, otherwise every 20 m (10 m or 5 m on a line shorter than 150 m or 60 m) — and labels them with their chainage (0+000, 0+050 …) as vector type. Labels are
 thinned to one round interval at which none touch, keep clear of the north arrow and scale bar, and stand outside a
 closed outline such as a pond's. *Station labels* on the plan frame turns them off. A Legend frame on a sheet with a
 profile or sections lists the same key. `tools/check-sheet.js` is the headless check.
+
+**Sections as wide as the design.** A Cross-sections frame draws every section to one half width (*Width ▸ The same for
+every section*, the default) or each section as wide as the design changes the ground at its station, with a margin of
+existing ground beyond each toe (*Width ▸ As wide as the design at each station*; *Widest reach* limits how far a section
+may go). A berm across a valley is then drawn wide where it is tall and narrow at the valley sides. All the sections of a
+frame still share one scale; each writes how far it reaches left and right of the centreline. `tools/check-berm.js` is the
+headless check: it builds a berm across the demonstration terrain's valley and makes its plan-and-profile and
+cross-section sheets.
 
 **Profile** (＋ ▸ Profile and sections) is the same profile and sections full pane for the line in hand, with *Make a sheet*.
 

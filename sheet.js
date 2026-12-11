@@ -15,6 +15,10 @@
  *   NOTHING TYPED THAT CAN BE READ    The scale, the vertical datum, the stationing, the quantities and the date come from
  *                                     the project; the sheet stores only what a person decides.
  *
+ *   SECTIONS AS WIDE AS THE WORK     A sections frame draws every section to one half width (span 'fixed') or each as wide
+ *                                     as the design changes the ground at its station, with a margin (span 'design': a berm
+ *                                     across a valley is wide where it is tall). All sections of a frame share one scale.
+ *
  *   ONE KEY                           Existing ground, design, cut, fill and water level are drawn in the colours of KEY
  *                                     wherever they appear (profile, sections, legend); the sections frame carries its key.
  *
@@ -49,7 +53,7 @@
   const DISCLAIMER = 'Conceptual design drawn from LiDAR terrain (NRCan HRDEM) on a regular grid. Volumes are by the prism method with no bulking or compaction. Not for construction: local design standards, survey and engineering review govern.';
   const FRAME_DEFAULTS = {
     plan: { scale: 0, cx: 0, cz: 0, rot: 0, focus: 'design', base: 'hill', contours: true, interval: 0, water: true, paint: false, data: true, designs: true, cutfill: false, grid: true, north: true, bar: true, labels: true, stations: true },
-    profile: { ve: 0, band: true, s0: null, s1: null }, sections: { step: 20, half: 0, s0: null, s1: null }, scene: { caption: '' }, table: { kind: 'quantities' }, legend: {}, text: { title: 'NOTES', text: '' } };
+    profile: { ve: 0, band: true, s0: null, s1: null }, sections: { step: 20, half: 0, span: 'fixed', s0: null, s1: null }, scene: { caption: '' }, table: { kind: 'quantities' }, legend: {}, text: { title: 'NOTES', text: '' } };
   const FRAME_LABEL = { plan: 'Plan', profile: 'Profile', sections: 'Cross-sections', scene: '3D view', table: 'Table', legend: 'Legend', text: 'Notes' };
   function normFrame(f) { if (!f || !FRAME_DEFAULTS[f.type]) return null; return { ...FRAME_DEFAULTS[f.type], ...f, id: f.id || uid('fr'), x: num(f.x, 10), y: num(f.y, 10), w: Math.max(12, num(f.w, 100)), h: Math.max(10, num(f.h, 80)) }; }
   /** The page less its margin and its title block: where frames go. The title block is a strip down the right of a landscape page and along the foot of a portrait one. */
@@ -188,6 +192,17 @@
       out.push({ level: L, pts: run, o0: shore(pts[i], pts[i - 1]), o1: shore(pts[j], pts[j + 1]) }); i = j; }
     return out;
   }
+  /** The part of a section the design changes, with a margin of existing ground each side. pts: [{ o, ground, design, water }]
+   *  in order of offset. Returns [o0, o1] in whole metres: the outermost offsets where the design leaves the ground by more
+   *  than `tol` (or water stands), widened by `margin` metres or a share `pad` of the changed width, whichever is more, and
+   *  never less than `min` each side of the centreline; kept within the points given. A section the design does not touch
+   *  is `min` each side. */
+  function designSpan(pts, o = {}) {
+    const tol = o.tol == null ? 0.02 : o.tol, min = o.min == null ? 5 : o.min, margin = o.margin == null ? 3 : o.margin, pad = o.pad == null ? 0.12 : o.pad; let lo = Infinity, hi = -Infinity, pl = Infinity, ph = -Infinity;
+    for (const p of pts || []) { if (!Number.isFinite(p.o)) continue; pl = Math.min(pl, p.o); ph = Math.max(ph, p.o); if ((Number.isFinite(p.ground) && Number.isFinite(p.design) && Math.abs(p.design - p.ground) > tol) || Number.isFinite(p.water)) { lo = Math.min(lo, p.o); hi = Math.max(hi, p.o); } }
+    if (pl > ph) return [-min, min]; if (lo > hi) lo = hi = 0; const m = Math.max(margin, (hi - lo) * pad);
+    return [Math.max(pl, Math.min(-min, Math.floor(lo - m + 1e-9))), Math.min(ph, Math.max(min, Math.ceil(hi + m - 1e-9)))];
+  }
   /** A longitudinal profile. data: { name, rows: [{ s, ground, design, ...extra }], series?: [{ key, label, color, dash }], datum }.
    *  The vertical exaggeration is an input (frame.ve) or the round figure that fills the frame; both scales are written. */
   function profileFrame(d, f, c) {
@@ -225,11 +240,14 @@
         vals.forEach((v, r) => d.T(x, by + 1 + r * rowH + rowH * 0.7, v, { size: 1.9, anchor: 'middle', bold: r === 0 })); } }
     else for (const s of stas) d.T(X(s), by + 3, fmtSta(s), { size: 1.9, anchor: 'middle' });
   }
-  /** Cross-sections in a grid, all at one scale. data: { name, sections: [{ s, pts: [{ o, ground, design }] }] }. */
+  /** Cross-sections in a grid, all at one scale. data: { name, sections: [{ s, pts: [{ o, ground, design }] }] }. The
+   *  sections need not be one width: each is drawn over its own offsets about its centreline, a narrow one says how far it
+   *  reaches each side, and the caption says the widths follow the design. */
   function sectionsFrame(d, f, c) {
     const D = c.sections && c.sections[f.id], b = d.head(f, D ? `Cross-sections — ${D.name}` : 'Cross-sections'); d.R(f.x, f.y, f.w, f.h, { stroke: d.sc.ink, sw: 0.3 });
     const list = D && D.sections ? D.sections.filter((q) => q.pts && q.pts.length > 1) : []; if (!list.length) { d.T(b.x + b.w / 2, b.y + b.h / 2, (D && D.note) || 'Choose a line design for this sheet', { size: 2.8, anchor: 'middle', fill: d.sc.muted }); return; }
-    let half = 0, span = 0; for (const q of list) { let lo = Infinity, hi = -Infinity; for (const p of q.pts) { half = Math.max(half, Math.abs(p.o)); for (const v of [p.ground, p.design, p.water]) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } q.lo = lo; q.hi = hi; span = Math.max(span, hi - lo); }
+    let half = 0, span = 0; for (const q of list) { let lo = Infinity, hi = -Infinity; q.o0 = Infinity; q.o1 = -Infinity; for (const p of q.pts) { half = Math.max(half, Math.abs(p.o)); q.o0 = Math.min(q.o0, p.o); q.o1 = Math.max(q.o1, p.o); for (const v of [p.ground, p.design, p.water]) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } q.lo = lo; q.hi = hi; span = Math.max(span, hi - lo); }
+    const varied = list.some((q) => Math.abs(q.o0 - list[0].o0) > 0.5 || Math.abs(q.o1 - list[0].o1) > 0.5), reach = (v) => (Math.abs(v) >= 10 ? Math.round(Math.abs(v)).toString() : (Math.round(Math.abs(v) * 10) / 10).toString());
     // Choose the grid that gives the largest common scale.
     const wet = list.some((q) => q.pts.some((p) => Number.isFinite(p.water))), items = terrainKey(d.sc.ink, wet), keyH = 5.5; b.y += keyH; b.h -= keyH;
     d.R(b.x, b.y - keyH, b.w, keyH, { fill: d.sc.pale }); d.Ln(b.x, b.y, b.x + b.w, b.y, { stroke: d.sc.rule, sw: 0.2 }); keyRow(d, b.x + 2, b.y - keyH / 2, keyWidth(d, items) <= b.w - 3 ? items : items.slice(0, 2).concat(wet ? items.slice(-1) : []));
@@ -243,8 +261,10 @@
       // standing water: each unbroken run of points under water is closed against the design and topped with the level's line, carried out to where the level meets the ground
       for (const run of waterRuns(q.pts)) { const L = run.level, top = [[X(run.o0), Y(L)], [X(run.o1), Y(L)]]; d.Pa([top[0], ...run.pts.map((p) => [X(p.o), Y(p.design)]), top[1]], { close: true, fill: KEY.water.fill, op: 0.55 }); d.Pa(top, { stroke: KEY.water.color, sw: KEY.water.width }); }
       d.Pa(gl, { stroke: KEY.ground.color, sw: 0.25, dash: '1.4 0.7' }); d.Pa(dl, { stroke: d.sc.ink, sw: 0.4 });
-      const zc = q.pts.reduce((m, p) => (Math.abs(p.o) < Math.abs(m.o) ? p : m), q.pts[0]); d.T(cx, cy + 3.4, fmtSta(q.s), { size: 2.2, bold: true, anchor: 'middle' }); if (Number.isFinite(zc.design)) d.T(cx, base + 2.6, `CL ${zc.design.toFixed(2)} m`, { size: 1.8, anchor: 'middle', fill: d.sc.muted }); });
-    d.T(b.x + b.w - 1.5, f.y + 3.7, `1:${N} (horizontal and vertical) · offsets ±${Math.round(half)} m · left is left of the direction of stationing`, { size: 1.9, anchor: 'end', fill: '#ffffff' });
+      const zc = q.pts.reduce((m, p) => (Math.abs(p.o) < Math.abs(m.o) ? p : m), q.pts[0]); d.T(cx, cy + 3.4, fmtSta(q.s), { size: 2.2, bold: true, anchor: 'middle' }); if (Number.isFinite(zc.design)) d.T(cx, base + 2.6, d.fit(`CL ${zc.design.toFixed(2)} m` + (varied ? ` · ${reach(q.o0)} m L, ${reach(q.o1)} m R` : ''), 1.8, best.cw - 1), { size: 1.8, anchor: 'middle', fill: d.sc.muted });
+      // a section narrower than the widest ends in a tick at each side, so its reach reads against the others
+      if (varied) for (const o of [q.o0, q.o1]) { const p = q.pts.reduce((m, r) => (Math.abs(r.o - o) < Math.abs(m.o - o) ? r : m), q.pts[0]); if (Number.isFinite(p.ground)) d.Ln(X(o), Y(p.ground) - 1, X(o), Y(p.ground) + 1, { stroke: d.sc.muted, sw: 0.18 }); } });
+    d.T(b.x + b.w - 1.5, f.y + 3.7, `1:${N} (horizontal and vertical) · ${varied ? `each section as wide as the design, to ${Math.round(half)} m` : `offsets ±${Math.round(half)} m`} · left is left of the direction of stationing`, { size: 1.9, anchor: 'end', fill: '#ffffff' });
   }
   /** A table. data: { title, head: [...], rows: [[...]], align: ['l' | 'r'...], foot: [...], note }. */
   function tableFrame(d, f, c) {
@@ -324,5 +344,5 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(w)} ${f1(h)}" preserveAspectRatio="xMidYMid meet">${d.out.join('')}</svg>`;
   }
 
-  return { PAGES, SCHEMES, SCALES, TEMPLATES, FRAME_DEFAULTS, FRAME_LABEL, DISCLAIMER, TITLE_FONT, BODY_FONT, pageDims, fitScale, fmtSta, niceStep, contentBox, titleBox, create, normalize, normFrame, relayout, describe, chain, pointAt, stripPlan, edgeTicks, KEY, terrainKey, stationLabels, waterRuns, buildSvg, buildFrames, uid };
+  return { PAGES, SCHEMES, SCALES, TEMPLATES, FRAME_DEFAULTS, FRAME_LABEL, DISCLAIMER, TITLE_FONT, BODY_FONT, pageDims, fitScale, fmtSta, niceStep, contentBox, titleBox, create, normalize, normFrame, relayout, describe, chain, pointAt, stripPlan, edgeTicks, KEY, terrainKey, stationLabels, waterRuns, designSpan, buildSvg, buildFrames, uid };
 });

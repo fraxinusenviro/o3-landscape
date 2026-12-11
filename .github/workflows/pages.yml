@@ -10,12 +10,11 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+# Build and deploy are separate jobs, as in GitHub's own template: deploying in the same job as the upload sometimes
+# found no artifact yet ("No artifacts named github-pages were found"), though the upload had succeeded.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       # The app is static files served as they are: publish the repository, less what the site never loads.
@@ -32,5 +31,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: deployment

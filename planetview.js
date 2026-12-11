@@ -412,6 +412,7 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
       float pr=smoothstep(.55,.8,m1)*sp1,pd=smoothstep(.6,.82,m2)*(1.-pr)*sp2,pl=smoothstep(.7-.25*w[6]/max(tu,.05),.9,m3)*(1.-pr*.6)*sp3,pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
       vec3 t=mix(col,vec3(.21,.12,.05),pg*.55);t=mix(t,vec3(.12,.045,.03)*(.7+.6*vnoise(Wt*4.3)),pr*.8);t=mix(t,vec3(.035,.05,.02)*(.8+.4*vnoise(Wt*5.)),pd*.8);t=mix(t,vec3(.42,.43,.37)*(.75+.4*vnoise(Wt*11.)),pl*.75);
       col=mix(col,t,tu*km);rough=mix(rough,.95,pl*tu*km);}
+    {vec3 tm=col*.5+vec3(.12,.045,.03)*.15+vec3(.035,.05,.02)*.12+vec3(.42,.43,.37)*.08+vec3(.21,.12,.05)*.15;col=mix(col,tm,tu*(1.-km)*.85);} // beyond it, the mosaic's mean: the same country near and far
     if(kh>0.){float h0=vnoise(Wt*.75+5.),hx=vnoise((Wt+vec3(.2,0.,0.))*.75+5.)-h0,hy=vnoise((Wt+vec3(0.,.2,0.))*.75+5.)-h0,hz=vnoise((Wt+vec3(0.,0.,.2))*.75+5.)-h0;vec3 gh=vec3(hx,hy,hz)/.2*.35;gh-=up*dot(gh,up);n=normalize(n-gh*tu*kh);col*=mix(1.,.88+.24*h0,tu*kh*.6);}
     float kb=vis(1.2);if(kb>0.){vec3 Wb=Wt/5.5,cb=floor(Wb),fb=fract(Wb)-.5;float hb=hash(cb+.5),rb=.18+.12*hash(cb+7.3);vec3 ob=vec3(hash(cb+1.1),hash(cb+2.2),hash(cb+3.3))-.5;float db=length((fb-ob*.4)-up*dot(fb-ob*.4,up))+.06*(vnoise(Wt*1.7)-.5);
       if(hb>.62){float bm=(1.-smoothstep(rb-.04,rb+.03,db))*tu*kb;col=mix(col,uGAvg[8]*tintL*(.75+.5*vnoise(Wt*7.))*(.85+.3*hash(floor(Wt*12.))),bm);n=normalize(mix(n,up,bm*.6));rough=mix(rough,.9,bm);}}}

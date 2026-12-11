@@ -228,8 +228,18 @@ the studio's own and are not drawn on the globe. **Weather** still adds its clou
 tone curve, bloom round what is brighter than white (the sun, its glint on water), ambient occlusion in the creases
 near the eye (the foot of a stem, the ground under a crown) and a slight vignette. The shaders' own soft curve is
 undone exactly first, so nothing is lost. **Filmic light** in the panel turns it off; where the browser cannot draw to
-a half-float target the picture is drawn as before. Shadow maps are the explorer's alone: on the globe, shade comes
-from the clouds, the slope and the occlusion, not from cast shadows.
+a half-float target the picture is drawn as before, and the finished picture is given a little more colour (saturation
+× 1.12).
+
+Everything near the eye is lit by three lights, not two: the sun, the sky, and the **light thrown back up from the sunlit
+ground**, warm and greenish, into whatever faces down or away from the sun (a stone's shaded side, the underside of a
+crown, the figure), so a shaded side is never black. Under a **cloud's shadow** the sun is cut by up to 70 % and the
+sky's light rises a little (a cloud lights what is under it), so a cloudy moment is soft, not murky. **Leaves** let the
+sun through: a leaf turned away from the sun glows yellow-green with it, a crown is lit further into its depth, glossy
+leaves catch a faint glint, and no two crowns are quite the same green (each a little lighter, darker or yellower).
+**Grass** is lighter at its foot and its tips, varies more from blade to blade, goes golden in broad dry patches, lets
+the sun through its blades and shines faintly where the sun glances off them; about one blade in a hundred near you is
+a **flower** (white, yellow, violet or red), a short stem with a small head among the grass.
 
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
@@ -471,7 +481,7 @@ ones are **set into the ground** (up to a third of their height in grassland, le
 **clusters**: a large stone with two to seven smaller ones of the same rock round it, its fragments or its pile. Their
 tint follows a slow **lithology** field (one district's rock is paler or redder than the next), and moss varies from
 stone to stone. **Rocks and boulders**, in the panel's *Plants, land cover and ground* section, turns them all off
-(none drawn, none stood on; kept between visits).
+(none drawn, none stood on; kept between visits). Stones are laid again wherever the ground changes (when the rivers and valleys arrive after the planet opens, or where you reshape it), so none is left in the air.
 
 None lie on cliff faces (over 50°, or cliff mask over 0.75) or deeper than 6 m. Stones are drawn instanced (four
 variants of each kind, in tiles of about 64 m), with the ground's rock photographs projected three ways, moss on

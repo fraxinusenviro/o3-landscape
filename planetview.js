@@ -171,7 +171,7 @@ uniform vec4 uCloud; // cover (0 none), the shell's radius, how far it has drift
 vec3 cloudQ(vec3 p){float c=cos(uCloud.z),s=sin(uCloud.z);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c)*uCloud.w;}
 float cloudN(vec3 q){return .55*vnoise(q)+.28*vnoise(q*2.3+11.)+.17*vnoise(q*5.1+5.);}
 float cloudAt(vec3 p){if(uCloud.x<=0.)return 0.;float m=.78-.5*uCloud.x;return smoothstep(m-.07,m+.07,cloudN(cloudQ(p)));}
-float cloudShade(vec3 wp,vec3 sd){if(uCloud.x<=0.)return 1.;float t=(uCloud.y-length(wp))/max(dot(normalize(wp),sd),.18);return t<0.?1.:1.-.78*cloudAt(wp+sd*t);}`;
+float cloudShade(vec3 wp,vec3 sd){if(uCloud.x<=0.)return 1.;float t=(uCloud.y-length(wp))/max(dot(normalize(wp),sd),.18);return t<0.?1.:1.-.7*cloudAt(wp+sd*t);}`;
   // The air between the eye and a plant: what of its colour comes through, and the haze's own light in its place.
   const AIRP = `
 uniform vec3 uAirExt,uAirCol;vec3 airMix(vec3 c,float d){vec3 T=exp(-uAirExt*d);return c*T+uAirCol*(1.-T);}`;
@@ -439,7 +439,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       if(rd.w<.5){rc=vec3(.075,.075,.08)*(.8+.4*oct(wp,1.7,pix))*(.9+.2*oct(wp,9.,pix));float cm=(1.-smoothstep(.07,.07+pix,rd.x))*step(fract(rd.y/9.),.45),em=1.-smoothstep(.07,.07+pix,abs(rd.x-(hw-.3)));rc=mix(rc,vec3(.62,.58,.42),cm*(1.-lw));rc=mix(rc,vec3(.62),em*(1.-lw));}
       else{rc=vec3(.4,.36,.3)*(.75+.5*oct(wp,6.,pix))*(.9+.2*oct(wp,.9,pix));float rt=1.-smoothstep(.25,.45+pix,abs(rd.x-hw*.42));rc*=mix(1.,.72,rt*(1.-lw));}
       alb=mix(alb,rc,m*fade);n=normalize(mix(n,up,m*.85));onRoad=m*fade;rough=mix(rough,rd.w<.5?.55:.8,m*fade);}}
-  vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,cs)*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
+  vec3 amb=vec3(.16,.22,.32)*day*mix(1.12,1.,cs)*(.55+.45*dot(n,up))+vec3(.004,.006,.012);
   vec3 c=vec3(0.);float alpha=1.;
   if(uPass<1.5){ // the ground (and in one pass, the water over it)
     float nf=exp(-dist/70.)*(1.-texK),d1=oct(wp,2.7,pix),d2=oct(wp,11.,pix); // without the materials: grain, and patches a few metres across
@@ -514,7 +514,7 @@ ${AIRP}
 uniform vec3 uSunDir,uSunCol,uUpDir;uniform vec2 uWx;in vec3 vN,vC,vRl;in float vK,vSh,vD;out vec4 o;
 ${SHADOW}
 void main(){vec3 n=normalize(vN);float shT=shadowAt(vRl,n).x;float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));alb=mix(alb,vec3(.8,.84,.9),uWx.y*vK*smoothstep(.1,.7,dot(n,uUpDir))*.7);
-  vec3 c=alb*(uSunCol*vSh*shT*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012));
+  vec3 c=alb*(uSunCol*vSh*shT*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.22,.24,.16)+uSunCol*vSh*vK*vec3(.85,1.,.42)*max(-dot(n,uSunDir),0.)*.35); // with the light from the ground, and through the leaves
   o=vec4(pow(1.-exp(-airMix(c,vD)*1.15),vec3(1./2.2)),1.);}`;
   // Plants near: the engine's own (veg/trees.js, trees.js), drawn as veg/preview.js draws them, under this planet's sun.
   const PLANT_VS = `#version 300 es
@@ -552,15 +552,17 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
     float age=clamp(fract(vPart)/.45,0.,1.);base=recolor(mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age));}
   else if(vPart<4.5)base=uAvg*mix(.75,1.15,n3(vP*9.))*(.55+.6*clamp(vAO,0.,1.));
   else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
-  if(vPart>1.5)base=alien(base,vHue);
+  if(vPart>1.5){float r=fract(sin(vId*91.7+3.1)*43758.5);base*=mix(.86,1.14,r);base=mix(base,base*vec3(1.08,1.05,.78),step(.68,fract(r*7.3))*.5);base=alien(base,vHue);} // no two crowns quite the same green
   base=mix(base,base*vec3(1.4,1.12,.55),vTint.y)*vTint.x;
   if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
   if(uBake>.5){o=uBake<1.5?vec4(base,1.):vec4(n*.5+.5,clamp(vAO,0.,1.));return;} // for a far tree's pictures: its colour before any light, then which way each part of it faces and how shut in it is
   base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*(leaf?.7:.45));
   float ndl=dot(n,uSunDir),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
-  vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
-  vec3 c=lin*(amb+sun*diff*2.6*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
-  if(leaf)c+=lin*sun*vec3(1.,1.05,.6)*pow(max(dot(-V,uSunDir),0.),4.)*.7;
+  vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
+  amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.22,.24,.16)*(.42+.58*vAO); // light thrown up from the sunlit ground
+  vec3 c=lin*(amb+sun*diff*2.6*(leaf?mix(.5,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
+  if(leaf){c+=lin*sun*vec3(.85,1.,.42)*(max(-ndl,0.)*.45*(.4+.6*vAO)+pow(max(dot(-V,uSunDir),0.),4.)*.9); // the sun through the leaves
+    c+=sun*max(ndl,0.)*pow(max(dot(reflect(-V,n),uSunDir),0.),20.)*.1*vec3(.9,1.,.8);} // and its glint off them
   o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);
   if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
   // A tree far off: pictures of its kind on one quad, standing on the tree's own foot. Three views of each kind are kept:
@@ -588,8 +590,9 @@ vec3 alien(vec3 b,float h){if(h<.5)return b;vec3 c=h<1.5?vec3(.62,.11,.13):h<2.5
 void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;vec4 m=texture(uImpN,vUV)/max(t.a,.5);vec3 nm=m.rgb*2.-1.,n=normalize(vX*nm.x+vY*nm.y+vZ*nm.z+vY*1e-3);float ao=clamp(m.a,0.,1.);
   vec3 base=alien(t.rgb/max(t.a,.5),vHue)*vBright;base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*.7);
   float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=clamp((dot(n,uSunDir)+.45)/1.45,0.,1.);vec3 sun=uSunCol*vSh,lin=pow(base,vec3(2.2));
-  vec3 amb=(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*ao);
-  vec3 c=lin*(amb+sun*diff*2.6*mix(.35,1.,smoothstep(.2,.85,ao))),T=exp(-uAirExt*vD);o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);
+  vec3 amb=(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*ao);
+  amb+=sun*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.22,.24,.16)*(.42+.58*ao);
+  vec3 c=lin*(amb+sun*diff*2.6*mix(.5,1.,smoothstep(.2,.85,ao))+sun*vec3(.85,1.,.42)*max(-dot(n,uSunDir),0.)*.45*(.4+.6*ao)),T=exp(-uAirExt*vD);o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);
   if(uDbg.a>0.)o.rgb=mix(o.rgb,uDbg.rgb,uDbg.a);else if(uDbg.a<0.)o.rgb=mix(o.rgb,fract(vId*vec3(13.,57.,131.)),.75);}`;
   // The clouds: a few shells round the planet, one over the other, seen from under them and from over them, drifting.
   // Each shell up has less cloud in it than the one below (flat bases, heaped tops), so they have depth and move against
@@ -649,23 +652,23 @@ void main(){vRel=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;vSh=1.;
   float b0=h1(bs),b1=h1(bs+1u),b2=h1(bs+2u),b3=h1(bs+3u),b4=h1(bs+4u),b5=h1(bs+5u),b6=h1(bs+6u),b7=h1(bs+7u);
   float ra=b0*6.2832,rr=sqrt(b1)*uLod.y*.17;vec2 root=vec2(cos(ra),sin(ra))*rr;vec3 rw=wp+uB[0]*root.x+uB[2]*root.y;
   float patchN=vnoise(rw*.09),fine=vnoise(rw*.7),t=aBlade.y,snow=ty>4?0.:uWx.y;bool sub=ty>4;
-  bool head=b3>1.-P2.z&&uLod.z<1.5,dry=b4>1.-min(.95,P2.y*(1.+2.5*dryv));
-  float H=mix(P0.x,P0.y,b2*.65+.35*patchN)*mix(.8,1.1,fine)*(.6+.4*min(1.,dens))*hfade*(head?1.12:1.)*(1.-.3*snow);if(ty==6)H=max(P0.x,P0.y*dryv)*mix(.6,1.,b2)*hfade;if(sub)dryv=0.;
-  float lean=mix(P1.x,P1.y,b5)+.5*snow,curl=mix(P1.z,P1.w,b6);if(head){lean*=.35;curl*=.25;}
+  bool head=b3>1.-P2.z&&uLod.z<1.5,flw=!sub&&!head&&uLod.z<1.5&&h1(bs+9u)<.01,dry=b4>1.-min(.95,P2.y*(1.+2.5*dryv));
+  float H=mix(P0.x,P0.y,b2*.65+.35*patchN)*mix(.8,1.1,fine)*(.6+.4*min(1.,dens))*hfade*(head?1.12:1.)*(1.-.3*snow);if(ty==6)H=max(P0.x,P0.y*dryv)*mix(.6,1.,b2)*hfade;if(flw)H*=.5; // a flower: a short stem in the grass, its head smallif(sub)dryv=0.;
+  float lean=mix(P1.x,P1.y,b5)+.5*snow,curl=mix(P1.z,P1.w,b6);if(head||flw){lean*=.35;curl*=.25;}
   float az=b7*6.2832;vec2 dir=vec2(cos(az),sin(az)),side=vec2(-dir.y,dir.x);
   vec2 hv=vec2(0.);float th=lean;for(int s=0;s<6;s++){float m=(float(s)+.5)/6.*t;th=lean+curl*m*m;hv+=vec2(sin(th),cos(th))*t/6.;}hv*=H;
   // wind: gusts, waves running across the field, each blade's own flutter; stiffer kinds move less
   vec2 wd=vec2(.8,.6);float ph=dot(rw,vec3(.31,.17,.23)),gust=.62+.38*sin(uTime*.31+ph*.06),wave=.5+.5*sin(ph*1.2-uTime*1.7+fine*1.3),fl=sin(uTime*3.1+b0*40.)*.25;
   vec2 wv=wd*(gust*(.35+.65*wave)+fl)*t*t*H*.3/P2.x;
-  float w0=P0.z,w=head?(t<.74?w0*.35:t<.99?w0*1.9:0.):(t<.99?w0*(1.-.8*pow(t,1.5)):0.);w=w>0.?max(w*uLod.y,d*uLod.w*.6*(1.-.6*t)):0.;
+  float w0=P0.z,w=head?(t<.74?w0*.35:t<.99?w0*1.9:0.):flw?(t<.74?w0*.4:t<.99?w0*3.2:0.):(t<.99?w0*(1.-.8*pow(t,1.5)):0.);w=w>0.?max(w*uLod.y,d*uLod.w*.6*(1.-.6*t)):0.;
   vec3 sideV=vec3(side.x,0.,side.y);vec2 ho=dir*hv.x+wv,fo=root+ho;
   vec3 p=vec3(fo.x,dot(iSl.xy,root)-.02+hv.y-.5*dot(wv,wv)/max(hv.y,.02),fo.y)+sideV*w*aBlade.z;
   vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));vNorm=uB*normalize(cross(sideV,tang));
   vec3 cb=uTP[ty*7+3].rgb,ct=uTP[ty*7+4].rgb,cd=uTP[ty*7+5].rgb,chd=uTP[ty*7+6].rgb;
-  vec3 col=mix(cb,ct,pow(t,.8))*(.84+.32*b6)*mix(.9,1.1,patchN);col=mix(col,col*vec3(1.12,1.04,.78),smoothstep(.55,.95,vnoise(rw*.05+3.1))*.5);
+  vec3 col=mix(cb,ct,pow(t,.8))*(.76+.48*b6)*mix(.88,1.12,patchN)*mix(1.,1.18,smoothstep(.6,1.,t));col=mix(col,col*vec3(1.25,1.1,.62),smoothstep(.45,.85,vnoise(rw*.021+7.7))*.55); // lighter tips; patches gone goldencol=mix(col,col*vec3(1.12,1.04,.78),smoothstep(.55,.95,vnoise(rw*.05+3.1))*.5);
   if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);if(dryv>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,dryv)*(.3+.6*t));col=alien(col,hq);
-  if(head&&t>.7)col=chd*(.8+.4*b5);col=mix(col,vec3(.9,.92,.95),snow*smoothstep(.25,.9,t)*.75);
-  vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
+  if(head&&t>.7)col=chd*(.8+.4*b5);if(flw&&t>.85)col=b5<.4?vec3(.95,.92,.82):b5<.7?vec3(.95,.78,.22):b5<.88?vec3(.62,.46,.85):vec3(.9,.36,.3); // a few flowerscol=mix(col,vec3(.9,.92,.95),snow*smoothstep(.25,.9,t)*.75);
+  vCol=col;vAO=uLod.z>.5?mix(.55,.95,smoothstep(0.,.9,t)):mix(mix(.42,.55,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
   vRel=base+uB*p;vSh=cloudShade(wp,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
   const GRASS_FS = `#version 300 es
 precision highp float;
@@ -673,9 +676,10 @@ ${AIRP}
 in vec3 vRel,vNorm,vCol;in float vAO,vSh;uniform vec3 uSunDir,uSunCol,uUpDir;out vec4 o;
 ${SHADOW}
 void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=normalize(n+uUpDir*.8);
-  float diff=clamp((dot(n,uSunDir)+.3)/1.3,0.,1.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh*shadowAt(vRel,uUpDir).x,lin=pow(vCol,vec3(2.2))*vAO;
-  vec3 c=lin*(vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+sun*diff*2.6);
-  c+=lin*sun*vec3(1.05,1.,.5)*pow(max(dot(-V,uSunDir),0.),3.)*1.2; // light through the blades, against the sun
+  float diff=clamp((dot(n,uSunDir)+.45)/1.45,0.,1.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh*shadowAt(vRel,uUpDir).x,lin=pow(vCol,vec3(2.2))*vAO;
+  vec3 c=lin*(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+sun*diff*2.6+uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*vec3(.11,.12,.08)); // and the light off the sunlit grass round about
+  c+=lin*sun*vec3(1.05,1.,.5)*(pow(max(dot(-V,uSunDir),0.),3.)*1.2+(dot(vNorm,V)*dot(vNorm,uSunDir)<0.?abs(dot(normalize(vNorm),uSunDir)):0.)*.3); // light through the blades (the sun on the far side of the blade)
+  c+=sun*pow(max(dot(reflect(-V,n),uSunDir),0.),16.)*.06*vAO; // and its sheen off them
   o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);}`;
   /* The stones (STONES, below): rockgen.js's meshes, each copy placed by its own three axes (turned, tilted to the
    * ground, sized); surfaced with the ground's own photographs of rock (the broken ones with the cliffs' rock face, the
@@ -702,7 +706,7 @@ void main(){vec3 n=normalize(vN),up=vUp,V=normalize(-vRel);int L=int(vLay+.5);fl
   alb=mix(alb,vec3(.05,.065,.03),alg*.75);alb*=mix(1.,.5,wetK); // algae under the water; wet stone darker
   alb=mix(alb,vec3(.8,.82,.86),uWx.y*top*.85); // snow
   float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
-  vec3 c=alb*vAO*(vec3(.16,.22,.32)*day*(.6+.4*dot(n,up))+vec3(.004,.006,.012)+sun*diff*2.6);
+  vec3 c=alb*vAO*(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.6+.4*dot(n,up))+vec3(.004,.006,.012)+sun*diff*2.6+uSunCol*vSh*max(dot(up,uSunDir),0.)*(.5-.5*dot(n,up))*vec3(.27,.26,.2));
   c+=sun*diff*pow(max(dot(reflect(-V,n),uSunDir),0.),40.)*(.03+.5*wetK); // the sun's glint, mostly off wet stone
   o=vec4(pow(1.-exp(-airMix(c,length(vRel))*1.15),vec3(1./2.2)),1.);}`;
   // The walking figure (figure.js reads and poses it; its vertices arrive here already moved by its joints).
@@ -716,7 +720,8 @@ precision highp float;
 uniform vec4 uColor,uMat;uniform vec3 uSunDir,uSunCol,uUpDir,uAirExt,uAirCol;uniform vec2 uWx;in vec3 vN,vRel;in float vSh;out vec4 o;
 ${SHADOW}
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(-vRel);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x,lin=pow(uColor.rgb,vec3(2.2))*mix(1.,.6,uWx.x);
-  vec3 amb=vec3(.16,.22,.32)*day*mix(.75,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012);
+  vec3 amb=vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012);
+  amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.27,.26,.2);
   vec3 c=lin*(amb+sun*diff*2.6)+sun*uMat.x*.25*pow(max(dot(n,normalize(uSunDir+V)),0.),max(uMat.y,1.))*step(0.,dot(n,uSunDir)),T=exp(-uAirExt*length(vRel));
   o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);}`;
   const LINE_VS = `#version 300 es
@@ -770,7 +775,7 @@ void main(){frag=vec4((T(vec2(0))*4.+(T(vec2(1,0))+T(vec2(-1,0))+T(vec2(0,1))+T(
     const OUT = H + `uniform sampler2D uTex,uBloom,uAO;uniform float uExposure,uBloomK,uAOK,uVignette;uniform vec3 uGrade;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,vUV).r,uAOK);c+=texture(uBloom,vUV).rgb*uBloomK;c*=uExposure*uGrade;
- vec3 old=1.-exp(-c*1.15),fil=aces(c*.75);float l=dot(old,vec3(.2126,.7152,.0722));c=mix(old,fil,.4+.6*smoothstep(0.,.3,l));
+ vec3 old=1.-exp(-c*1.15),fil=aces(c*.75);float l=dot(old,vec3(.2126,.7152,.0722));c=mix(old,fil,.4+.6*smoothstep(0.,.3,l));c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.12),0.);
  vec2 q=vUV-.5;c*=1.-uVignette*smoothstep(.25,.95,dot(q,q)*2.);c=pow(clamp(c,0.,1.),vec3(1./2.2))+(ign(gl_FragCoord.xy)-.5)/255.;frag=vec4(c,1.);}`;
     try { PO.prog = { ao: program(V, AO), aob: program(V, AOB), pre: program(V, PRE), down: program(V, DOWN), up: program(V, UP), out: program(V, OUT) }; } catch (e) { console.warn('[planet] the picture passes did not compile: ' + e.message); return false; }
     PO.samples = Math.min(matchMedia('(pointer:coarse)').matches ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0); if (PO.samples < 2) return false; PO.ok = true; return true;
@@ -1402,9 +1407,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   let tool = 'look', brushR = 60, brushB = 'temperate', hover = null, stroke = null, ringKey = '', clearAt = 0;
   /** Draw again what lies within `reach` metres of the direction d (everything, with no d). */
   function redraw(d, reach) {
-    forestRedo(d, reach); grassDrop(); if (!d) { for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
+    forestRedo(d, reach); grassDrop(); if (!d) { stoneDrop(); for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
     const R = world.R, p = [d[0] * R, d[1] * R, d[2] * R], near = (c, r) => { const x = c[0] - p[0], y = c[1] - p[1], z = c[2] - p[2], q = r + reach + world.peak; return x * x + y * y + z * z < q * q; };
-    for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
+    for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, t] of STN.tiles) if (near(t.center, t.radius)) { stoneTileDrop(t); STN.tiles.delete(k); } // the stones too: they lie on the ground as it was
+    for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
   }
   /** One touch of the brush at the direction d. */
   function stamp(d) {

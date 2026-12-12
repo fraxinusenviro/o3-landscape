@@ -40,3 +40,14 @@ test('the planet and the studio draw it from the same chunk, and the page and th
   const at = (s) => html.indexOf(`src="${s}"`); assert.ok(at('midground.js') > 0 && at('midground.js') < at('app.js') && at('midground.js') < at('planetview.js'), 'loaded before both');
   assert.ok(sw.includes("'./midground.js'"), 'cached for offline use');
 });
+
+test('gullies, reflections and far shadows: one piece of GLSL for the planet and the studio', () => {
+  const planet = read('planetview.js'), app = read('app.js'), water = read('water.js'), post = read('post.js');
+  assert.ok(M.GLSL.includes('float mgGully(') && M.GLSL.includes('float mgSteep('), 'the gullies are in the shared chunk');
+  for (const [name, src] of [['planetview.js', planet], ['app.js', app]]) assert.ok(/mgGully\(/.test(src) && /mgSteep\(/.test(src), name + ' cuts gullies with the shared function');
+  assert.ok(M.MIRROR.includes('float mgMirror('), 'the reflected ray is in midground.js');
+  assert.ok(planet.includes('${MG.MIRROR}') && /mgMirror\(/.test(planet), 'the planet\'s water follows the shared ray');
+  assert.ok(water.includes('${OzoneMidground.MIRROR}') && /mgMirror\(/.test(water), 'the studio\'s water follows the shared ray');
+  assert.ok(/P\.mirror\s*=/.test(post) && /POST\.mirror\(\)/.test(water), 'the studio copies its picture for the water to reflect');
+  assert.ok(/TREESH_FS/.test(planet) && /gl_FragDepth/.test(planet), 'the far trees\' shadows darken a pixel once');
+});

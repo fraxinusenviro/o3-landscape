@@ -276,6 +276,7 @@ void main(){
         det=mix(1.,dot(texture(uGround,vec3(u8,2.)).rgb,LU)/max(dot(textureLod(uGround,vec3(.5,.5,2.),9.).rgb,LU),1e-3),.85*(.5+.5*farT))*mix(1.,dot(texture(uGround,vec3(u20,9.)).rgb,LU)/max(dot(textureLod(uGround,vec3(.5,.5,9.),9.).rgb,LU),1e-3),.7);det=clamp(det,.35,2.);}
       c=mgCover(c,vec3(p.x,0.,p.y),fpM,mgSh*(1.-.7*smoothstep(.34,.8,rock)),1.,1.-farT,det);} // drifts, shrub clumps, heath and lichen over tussocks, beyond the blades and the photographs
     vec3 rockCol=ph?gtex(p,3.,farT):mix(vec3(.28,.29,.27),vec3(.56,.54,.47),nM)*(.82+.36*nF);
+    {float st=mgSteep(1.-normalize(vNorm).y);if(st>0.){float gy=1.-mgGully(vec3(p.x,0.,p.y),max(length(dFdx(vWorld)),length(dFdy(vWorld))))*1.1*st;rockCol*=gy;c*=mix(1.,gy,.3);}} // gullies down steep ground: darker beds, lighter ribs (midground.js, as on the planet)
     if(ph){ // a rock FACE: ground steep enough that a picture laid flat would smear down it takes a photograph of a face,
       // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape
       vec3 fn=normalize(vNorm);float face=smoothstep(.3,.6,rock)*smoothstep(.9,.72,fn.y);

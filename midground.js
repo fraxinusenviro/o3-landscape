@@ -9,6 +9,7 @@
  * so a place looks the same on the globe and landed in the studio.
  *
  *   OzoneMidground.GLSL            the shader chunk: mgCover(colour, where, footprint, shares, gamma, near, det)
+ *   OzoneMidground.MIRROR          a second chunk: mgMirror, what the water reflects (see below)
  *   OzoneMidground.cover(...)      the same sum in JavaScript (for the tests, and for anything that needs the colour)
  *   OzoneMidground.TONES, MEANS    the table both are made from, and what each patch's mask averages to
  *
@@ -24,7 +25,7 @@
 (function (root) {
   'use strict';
   const TONES = {
-    drift: { size: 22, lo: 0.36, hi: 0.64, dry: [0.98, 0.9, 0.66], lush: [0.62, 0.8, 0.72], share: [1, 0.5, 0, 0.25] },   // drier and greener country, a stone's throw across
+    drift: { size: 22, lo: 0.36, hi: 0.64, dry: [0.9, 0.84, 0.62], lush: [0.55, 0.73, 0.62], share: [1, 0.5, 0, 0.25] },   // drier and greener country, a stone's throw across
     shrub: { size: 4.2, fine: 1.3, lo: 0.55, hi: 0.62, tint: [0.5, 0.64, 0.48], rim: 0.78, share: [0.6, 1, 0.35, 0.3] },   // clumps of low shrubs: darker, and darker still at the edge (their own shade)
     russet: { size: 5.6, lo: 0.6, hi: 0.7, tint: [1.12, 0.74, 0.6], share: [0.3, 0.9, 0.3, 0] },                           // heath: dwarf shrubs gone red-brown
     pale: { size: 3.1, lo: 0.63, hi: 0.72, tone: [0.6, 0.6, 0.5], mix: 0.6, share: [0.22, 0.45, 1, 0] },                   // lichen, dead sedge, bleached grass
@@ -74,6 +75,14 @@
 float mgH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float mgN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(mgH(i),mgH(i+vec3(1,0,0)),f.x),mix(mgH(i+vec3(0,1,0)),mgH(i+vec3(1,1,0)),f.x),f.y),mix(mix(mgH(i+vec3(0,0,1)),mgH(i+vec3(1,0,1)),f.x),mix(mgH(i+vec3(0,1,1)),mgH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float mgVis(float lam,float fp){return smoothstep(1.5,5.,lam/max(fp,1e-4));}
+// GULLIES on steep ground: how far into a gully a place is, about its mean (above 0 in a bed, below on the rib between).
+// Thin beds between broad ribs (a ridged noise), 38 m and 13 m apart, in a noise that does not change with height, so on a
+// slope they are cut where the ground is and stay there. Each scale is gone once a pixel covers it.
+float mgGully(vec3 P,float fp){float k1=mgVis(38.,fp),k2=mgVis(13.,fp),g=0.;
+  if(k1>0.){float r=1.-abs(2.*mgN(P/38.+3.)-1.);g+=(r*r-.333)*.8*k1;}
+  if(k2>0.){float r=1.-abs(2.*mgN(P/13.+9.)-1.);g+=(r*r-.333)*.45*k2;}return g;}
+// How steep counts: from a slope of about 9 degrees to one of 24 (s is 1 - the cosine of the slope).
+float mgSteep(float s){return smoothstep(.012,.09,s);}
 vec3 mgCover(vec3 col,vec3 P,float fp,vec4 sh,float g,float near,float det){
   if(sh.x+sh.y+sh.z+sh.w<.02)return col;
   float wd=clamp(dot(sh,${v4(T.drift.share)}),0.,1.),ws=clamp(dot(sh,${v4(T.shrub.share)}),0.,1.),wr=clamp(dot(sh,${v4(T.russet.share)}),0.,1.),wp=clamp(dot(sh,${v4(T.pale.share)}),0.,1.),wt=clamp(dot(sh,${v4(T.tuft.share)}),0.,1.);
@@ -91,6 +100,22 @@ vec3 mgCover(vec3 col,vec3 P,float fp,vec4 sh,float g,float near,float det){
   c*=(1.+${fl(T.tussock.amp * 2)}*(nU-.5)*ku*wt)*(1.+${fl(T.tuft.amp * 2)}*(nT-.5)*kt*wt)*mix(1.,det,wt);
   return c;}
 `;
-  const api = { TONES, MEANS, GLSL, cover, masks, noise, vis };
+  /* WHAT STANDS OVER WATER, REFLECTED (both views' water takes this chunk too). The reflected ray (from pos, along rr; in
+   * whatever space VP takes to the screen) is followed across the picture drawn so far, by its depth (dep; pj: the lens's
+   * two depth terms, P[10] and P[14]), in 16 steps that lengthen, until it passes behind something; then where between the
+   * last two steps, in 4 more. Returns how surely it met something (0 none; fading to 0 at the picture's edge), and where
+   * in the picture (huv). frag: the pixel, to start each ray a little differently (so steps do not show as bands). */
+  const MIRROR = `
+float mgMirror(highp sampler2D dep,mat4 VP,vec2 pj,vec3 pos,vec3 rr,float dist,vec2 frag,out vec2 huv){
+  float st=max(.5,dist*.025),t=st*(.8+.4*mgH(vec3(frag,3.))),t0=0.,hit=0.;huv=vec2(0.);
+  for(int i=0;i<16;i++){vec4 cp=VP*vec4(pos+rr*t,1.);if(cp.w<=0.)break;vec2 uv=cp.xy/cp.w*.5+.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)break;
+    float zs=texture(dep,uv).r,ds=pj.y/(zs*2.-1.+pj.x);
+    if(zs<1.&&ds<cp.w*.99-.1&&cp.w-ds<(t-t0)*1.5+6.){hit=1.;huv=uv;break;}t0=t;t*=1.42;}
+  if(hit>0.){for(int i=0;i<4;i++){float tm=.5*(t0+t);vec4 cp=VP*vec4(pos+rr*tm,1.);vec2 uv=cp.xy/cp.w*.5+.5;float zs=texture(dep,uv).r,ds=pj.y/(zs*2.-1.+pj.x);
+      if(zs<1.&&ds<cp.w*.99-.1){t=tm;huv=uv;}else t0=tm;}
+    vec2 ed=min(huv,1.-huv);hit=smoothstep(0.,.06,min(ed.x,ed.y));}
+  return hit;}
+`;
+  const api = { TONES, MEANS, GLSL, MIRROR, cover, masks, noise, vis };
   root.OzoneMidground = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -175,6 +175,15 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
   const pass = (p, t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height); gl.useProgram(p); };
   const bind = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
   const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+  /** Mid-frame, for the water (water.js): the picture drawn so far, copied out of the multisampled target so it can be
+   *  looked up (what stands over the water is reflected in it). Returns { tex, depth }, or null where there is no target
+   *  or the view is one read against a legend. The frame's target is bound again afterwards. */
+  P.mirror = function () {
+    if (!P.active || P.plain()) return null; const w = P.w, h = P.h;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.res.fbo);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.ms.fbo); return { tex: P.res.tex, depth: P.res.depth };
+  };
   /** After the scene: resolve it and make the picture on the canvas. proj is the frame's projection matrix. */
   P.end = function (proj) {
     if (!P.active) return; P.active = false; const w = P.w, h = P.h, plain = P.plain();

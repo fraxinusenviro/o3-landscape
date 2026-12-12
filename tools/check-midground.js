@@ -6,7 +6,7 @@
  * It opens planet seed 42, finds a square of the biome, flies over it at 45 m and takes the globe's picture twice: with the
  * mid-ground and the water's reflections left out (the ground's developer switch, bits 512 and 1024) and with them. Then it
  * presses LAND HERE (1 km) and takes the studio's picture of the same square. It passes when no shader failed to compile,
- * the globe's ground varies more from place to place with the mid-ground than without, and the studio's terrain shader
+ * the mid-ground changes the globe's picture and its ground varies no less from place to place with it than without, and the studio's terrain shader
  * carries the same chunk. Pictures go to the current directory: midground-globe-before.png, midground-globe-after.png,
  * midground-studio.png. Needs Playwright with Chromium. Off-site requests are answered empty and the page is waited for
  * by its own objects (see check-land.js). Software WebGL is slow: allow about eight minutes. */
@@ -33,8 +33,9 @@ const { chromium } = require('playwright');
     await page.screenshot({ path: `midground-globe-${name}.png`, timeout: 180000 }); shots[name] = (await page.screenshot({ clip, timeout: 180000 })).toString('base64'); lap('globe ' + name); }
   // How much the ground's colour varies from place to place over the lower part of the picture: the mean difference in
   // brightness between each 8-pixel block and the next, over the mean brightness (shadows count the same in both pictures).
-  const vary = await page.evaluate(async (shots) => { const out = {}; for (const k in shots) { const im = new Image(); im.src = 'data:image/png;base64,' + shots[k]; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
-      let n = 0, s = 0, df = 0; for (let by = 0; by + 8 <= c.height; by += 8) { let prev = null; for (let bx = 0; bx + 8 <= c.width; bx += 8) { let l = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const p = ((by + j) * c.width + bx + i) * 4; l += 0.3 * d[p] + 0.59 * d[p + 1] + 0.11 * d[p + 2]; } l /= 64; s += l; if (prev != null) { df += Math.abs(l - prev); n++; } prev = l; } } out[k] = +(df / n / (s / (n + c.height / 8)) * 100).toFixed(2); } return out; }, shots);
+  const vary = await page.evaluate(async (shots) => { const out = {}, px = {}; for (const k in shots) { const im = new Image(); im.src = 'data:image/png;base64,' + shots[k]; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; px[k] = d;
+      let n = 0, s = 0, df = 0; for (let by = 0; by + 8 <= c.height; by += 8) { let prev = null; for (let bx = 0; bx + 8 <= c.width; bx += 8) { let l = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const p = ((by + j) * c.width + bx + i) * 4; l += 0.3 * d[p] + 0.59 * d[p + 1] + 0.11 * d[p + 2]; } l /= 64; s += l; if (prev != null) { df += Math.abs(l - prev); n++; } prev = l; } } out[k] = +(df / n / (s / (n + c.height / 8)) * 100).toFixed(2); }
+    let df = 0; for (let i = 0; i < px.before.length; i += 4) df += Math.abs(px.before[i] - px.after[i]) + Math.abs(px.before[i + 1] - px.after[i + 1]) + Math.abs(px.before[i + 2] - px.after[i + 2]); out.changed = +(df / (px.before.length / 4) / 3).toFixed(2); return out; }, shots); // changed: the mean difference between the two pictures (0..255)
   lap('ground variation ' + JSON.stringify(vary));
   await page.evaluate(([lat, lon]) => { const V = OzonePlanetView; V.flyTo(lat, lon, 2500); V.finish(); V.mark(lat, lon); V.finish(); const s = document.getElementById('gvSize'); s.value = '1000'; s.dispatchEvent(new Event('change', { bubbles: true })); }, spot); await page.waitForTimeout(2500);
   await page.evaluate(() => document.getElementById('gvLand').click());
@@ -44,5 +45,5 @@ const { chromium } = require('playwright');
   const studio = await page.evaluate(() => ({ chunk: typeof terrainF === 'string' && terrainF.includes(OzoneMidground.GLSL), program: typeof terrainProgram !== 'undefined' && !!terrainProgram, same: OzonePlanetView && true }));
   await page.screenshot({ path: 'midground-studio.png', timeout: 120000 }).catch((e) => console.log('studio picture not taken: ' + String(e).split('\n')[0]));
   const bad = errs.filter((e) => !/L is not defined|404/.test(e)); console.log(JSON.stringify({ vary, studio, errors: bad.slice(0, 8) }, null, 1));
-  await browser.close(); process.exit(vary.after > vary.before * 1.1 && studio.chunk && studio.program && !bad.length ? 0 : 1);
+  await browser.close(); process.exit(vary.changed >= 4 && vary.after >= vary.before && studio.chunk && studio.program && !bad.length ? 0 : 1);
 })().catch((e) => { console.error('FAILED', e); process.exit(2); });

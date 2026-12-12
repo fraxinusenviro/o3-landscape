@@ -117,7 +117,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-row" title="Standard: filtered detail, a few materials at a time and restrained normals, for tablets. Enhanced: the photographs' repeat hidden (stochastic sampling) and a finer map for the near shadows">Ground quality <select id="gvQuality"><option value="0">Standard</option><option value="1">Enhanced</option></select></label>
 <details class="gv-gdbg"><summary>Ground debug</summary>
 <label class="gv-row" title="What the ground shows">View <select id="gvGView"><option value="0">The picture</option><option value="1">Colour only (unlit)</option><option value="2">Normals</option><option value="3">Material shares</option><option value="4">Tile levels</option><option value="5">Sun shadows</option></select></label>
-<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label><label><input type="checkbox" data-gvoff="512" /> mid-ground cover</label><label><input type="checkbox" data-gvoff="1024" /> water reflections</label></div>
+<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label><label><input type="checkbox" data-gvoff="512" /> mid-ground cover</label><label><input type="checkbox" data-gvoff="1024" /> water reflections</label><label><input type="checkbox" data-gvoff="2048" /> gullies and far shadows</label></div>
 <small>Benchmark: <button id="gvBench" class="quiet-button" type="button" title="Fly a fixed route from the forest floor to orbit and back, timing every frame (about a minute)">RUN</button> <output id="gvBenchOut"></output></small></details></div></details>
 <details class="gv-sec gv-tools" data-sec="travel"><summary>Figure and vehicle</summary><div class="gv-sbody">
 <label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label>
@@ -252,10 +252,10 @@ uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTi
 // 4 tile levels), y what is left out (bits: 1 photographs, 2 normal detail, 4 strata and joints, 8 macro colour, 16 edge breakup,
 // 32 intermediate colour, 512 the mid-ground's cover; 64, 128, 256 and 1024 are the page's: shadows, plants, stones, the water's reflections), z the quality (0 standard, 1 enhanced), w the tile's level.
 uniform vec4 uDbg;
-uniform sampler2D uScn,uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
+uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
 in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind,vIce;out vec4 o;
-${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}${MG.GLSL}
+${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
 // FILTERING. fp: how much ground one pixel covers here (m), the larger of the screen's two directions; dpx, dpy: the
@@ -312,7 +312,7 @@ float joints(vec3 wp,vec3 A,float S,float s,float bi,float kb,inout vec3 jt,out 
 vec3 rockFace(vec3 wp,vec3 up,vec3 ng,inout vec3 n,float k,out float rough,out float ledge){
   float ht=length(wp),ph=ht+190.*(vnoise(wp*(1./1700.))-.5)+45.*(vnoise(wp*(1./430.)+7.)-.5);
   float wph=max(abs(dot(up,dpx)),abs(dot(up,dpy)))+.3*fp; // the footprint across the strata (their phase rises about a metre a metre up)
-  float k0=visW(22.,wph),x0=ph/22.,f0=k0>0.?mix(.5,bedv(x0+.6*n1(x0*.29,1.),wph/22.*.5,1.),k0):.5;
+  float k0=visW(22.,wph),x0=ph/22.,f0=k0>0.?mix(.5,bedv(x0+.6*n1(x0*.29,1.),wph/22.*.5,1.),k0*mix(1.,.35,smoothstep(.6,5.,fp))):.5; // far off the formations' bands are faint: a mountainside is not striped level
   float x1=ph/2.6;x1+=.55*n1(x1*.33,2.);float k1=visW(2.6,wph),i1=floor(x1),fr1=fract(x1),b1=k1>0.?mix(.5,bedv(x1,wph/2.6*.5,2.),k1):.5;
   float k2=visW(.45,wph),b2=k2>0.?mix(.5,bedv(ph/.45,wph/.45*.5,3.),k2):.5;
   float part=k1>0.?mix(.05/2.6,lineF(min(fr1,1.-fr1)*2.6,.05,wph),k1):.05/2.6,hard=k1>0.?mix(.4,step(.6,hash(vec3(i1,2.,9.))),k1):.4;
@@ -375,6 +375,11 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // The patches' shapes: for each of the three, a noise some 24 m across with ones of 6 m and about a metre in it.
   float kI=off(16)?0.:vis(24.),kF=vis(1.3),e=.07+.12*(1.-kF)+.16*(1.-texK); // beyond the photographs the patches' edges are soft: seen from there, one cover thins into the next
   float nb=kI>0.?.45*vnoise(wp*.042)+.35*oct(wp+7.,.167,fp)+.2*oct(wp+3.,.77,fp):.5,nv=kI>0.?.45*vnoise(wp*.038+11.)+.35*oct(wp+17.,.143,fp)+.2*oct(wp+9.,.83,fp):.5,ns=kI>0.?.45*vnoise(wp*.035+23.)+.35*oct(wp+31.,.12,fp)+.2*oct(wp+5.,.7,fp):.5;
+  // GULLIES AND RIBS: steep ground is cut down its fall line. midground.js's mgGully, the same in the studio: a noise that changes across the ground and not with height
+  // (so on a slope it runs straight down it), some 38 m and 13 m across: gl is how far into a gully (0 a rib, 1 its bed).
+  // Snow lies in the gullies below the snow line and is blown off the ribs above it; rock is darker in them (drawn below).
+  float steep=mgSteep(slp),gl=.5;if(steep>0.&&!off(2048)){gl=.5+mgGully(up*uPR,fp);
+    snow=clamp(snow+(gl-.5)*2.4*steep*snow*(1.-snow)*4.,0.,1.);}
   float bedM=clamp(cl+smoothstep(.15,.6,conv)*smoothstep(.12,.32,slp)*.4+w[4]*.3,0.,1.),bed=cov(bedM,nb,kI,e);
   float grvM=clamp(max(sr*.85,talus*.9)*smoothstep(.02,.09,slp)+sed*.3+w[4]*.12,0.,1.)*(1.-bedM),grv=cov(grvM,nv,kI,e)*(1.-bed);
   float soilM=clamp(wetm*smoothstep(0.,.5,-conv)*.6+sed*.3+(.06+.08*fo(wp+41.,.012,.62,.82))*(1.-cover),0.,1.)*(1.-bedM)*(1.-snow),soil=cov(soilM,ns,kI,e)*(1.-bed)*(1.-grv);
@@ -436,6 +441,7 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // Bedrock: its strata, joints and weathering (rockFace), from near and far; its ledges soiled and green in places.
   if(bed>.002&&!off(4)){vec3 nn=n;float rr,ledge;vec3 rc=rockFace(wp,up,ng,nn,bed,rr,ledge);col=mix(col,col*rc,bed);n=normalize(mix(n,nn,bed));rough=mix(rough,rr,bed*(1.-texK*.6));
     float lg=ledge*bed*(1.-snow)*clamp(1.-w[5]*3.,0.,1.);col=mix(col,mix(uGAvg[7]*tintL*1.6,avO/max(sb/tot,.05)*tint*.8+uGAvg[7]*.3,.55),lg*.7);}
+  col*=1.-(gl-.5)*1.1*steep*clamp(w[4]+w[8]+w[9]+.3,0.,1.); // the gullies' beds darker (damp, in shade), the ribs between them lighter
   col=mix(col,vec3(.84,.87,.91)*mix(vec3(1.),vec3(.9,.95,1.04),sCav),snow);rough=mix(rough,.4,snow);
   return vec4(col,clamp(rough,.15,1.));}
 void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e-3);bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
@@ -456,7 +462,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
   // agree), lit per pixel by its slope. Only its octaves finer than the mesh here are used (a cell is about a hundredth of
   // the distance), and gently: it must not draw ledges the ground does not have, whose outlines and shadows are missing.
   if(!wet&&far>.05&&!off(2)){vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);float dl=max(pix*1.5,12.),cm=dist*.01,h0=reliefH(wp,pix,cm);
-    vec2 g=vec2(reliefH(wp+e1*dl,pix,cm)-h0,reliefH(wp+e2*dl,pix,cm)-h0)/dl*(.6+1.8*smoothstep(.04,.35,slp))*far;n=normalize(n-(e1*g.x+e2*g.y));}
+    vec2 g=vec2(reliefH(wp+e1*dl,pix,cm)-h0,reliefH(wp+e2*dl,pix,cm)-h0)/dl*(.6+2.8*smoothstep(.04,.35,slp))*far;n=normalize(n-(e1*g.x+e2*g.y));}
   if(wet)alb*=inter*macro;
   float rough=.85,cover=vCol.a,nearT=1.-smoothstep(.72*uVegR,.98*uVegR,dist),snow=0.,wetm=0.;
   for(int i=0;i<11;i++)gW[i]=0.;
@@ -525,14 +531,9 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       // trees, the far slopes; uScn, uScnD), in steps that lengthen, until it passes behind something: that is what the water
       // shows there, in place of the sky. The ray is bent less than the wave facets are (a reflection stretches down the
       // waves, it does not scatter), and what leaves the picture fades to the sky.
-      if(uScnP.z>.5&&uPass>1.5){vec3 rr=reflect(-v,normalize(mix(up,nw,.3)));rr=normalize(rr+up*max(0.,.03-dot(rr,up)));
-        float st=max(.5,dist*.025),t=st*(.8+.4*hash(vec3(gl_FragCoord.xy,3.))),t0=0.,hit=0.;vec2 huv=vec2(0.);
-        for(int i=0;i<16;i++){vec4 cp=uVP*vec4(vRel+rr*t,1.);if(cp.w<=0.)break;vec2 uv=cp.xy/cp.w*.5+.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)break;
-          float zs=texture(uScnD,uv).r,ds=uScnP.y/(zs*2.-1.+uScnP.x);
-          if(zs<1.&&ds<cp.w-.01*cp.w-.1&&cp.w-ds<(t-t0)*1.5+6.){hit=1.;huv=uv;break;}t0=t;t*=1.42;}
-        if(hit>0.)for(int i=0;i<4;i++){float tm=.5*(t0+t);vec4 cp=uVP*vec4(vRel+rr*tm,1.);vec2 uv=cp.xy/cp.w*.5+.5;float zs=texture(uScnD,uv).r,ds=uScnP.y/(zs*2.-1.+uScnP.x); // and where between the last two steps
-          if(zs<1.&&ds<cp.w-.01*cp.w-.1){t=tm;huv=uv;}else t0=tm;}
-        if(hit>0.){vec2 ed=min(huv,1.-huv);float k=smoothstep(0.,.06,min(ed.x,ed.y));vec3 sc2=clamp(texture(uScn,huv).rgb,0.,.995);sky=mix(sky,-log(1.-pow(sc2,vec3(2.2)))/1.15,k);}}
+      if(uScnP.z>.5&&uPass>1.5){vec3 rr=reflect(-v,normalize(mix(up,nw,.3)));rr=normalize(rr+up*max(0.,.03-dot(rr,up)));vec2 huv;
+        float k=mgMirror(uScnD,uVP,uScnP.xy,vRel,rr,dist,gl_FragCoord.xy,huv);
+        if(k>0.){vec3 sc2=clamp(texture(uScn,huv).rgb,0.,.995);sky=mix(sky,-log(1.-pow(sc2,vec3(2.2)))/1.15,k);}}
       // Waves too small to see still roughen the water: as they fade, the sun's glint spreads into a broad bright patch
       // (seen from orbit), keeping about the light it had.
       // (The waves' own facets are smoothed into the broad lobe as it widens: both at once would count them twice.)
@@ -572,17 +573,34 @@ precision highp float;
 ${NOISE}${CLOUD}
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aK;
 layout(location=3) in vec3 iPos;layout(location=4) in vec3 iSc;layout(location=5) in vec3 iCol;
-uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform float uVegR,uNear;out vec3 vN,vC,vRl;out float vK,vSh,vD;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform float uVegR,uNear;uniform vec3 uShd;out vec3 vN,vC,vRl,vW;out float vK,vSh,vD,vHu; // uShd: x 1 for the trees' shadows laid on the ground, y and z the distances they come in over
 void main(){float c=cos(iSc.z),s=sin(iSc.z);vec3 p=vec3((aP.x*c-aP.z*s)*iSc.x,aP.y*iSc.y,(aP.x*s+aP.z*c)*iSc.x),n=vec3(aN.x*c-aN.z*s,aN.y,aN.x*s+aN.z*c);
-  vec3 base=iPos+uOff;float dl=length(base),k=(1.-smoothstep(.8*uVegR,uVegR,dl))*(uNear>0.?smoothstep(.86*uNear,uNear,dl):1.);vec3 rel=base+uB*p*k;vN=uB*n;vK=aK;vC=iCol;vD=length(rel);vRl=rel;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(rel,1.);}`;
+  vec3 base=iPos+uOff;float dl=length(base),k=(1.-smoothstep(.8*uVegR,uVegR,dl))*(uNear>0.?smoothstep(.86*uNear,uNear,dl):1.);vec3 rel=base+uB*p*k;vN=uB*n;vK=aK;vC=iCol;vHu=hash(iPos*.37);
+  // The tree's shadow, beyond the reach of the sun's shadow map: the tree itself laid flat on the ground at its foot, along the sun.
+  if(uShd.x>.5){vec3 U=normalize(uCam+base),o=uB*p*k*smoothstep(uShd.y,uShd.z,dl);float h=dot(o,U);rel=base+o-uSunDir*(h/max(dot(uSunDir,U),.3))+U*(.35+dl*.002);}
+  vD=length(rel);vRl=rel;vW=uCam+rel;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(rel,1.);}`;
   const TREE_FS = `#version 300 es
 precision highp float;
-${AIRP}
-uniform vec3 uSunDir,uSunCol,uUpDir;uniform vec2 uWx;in vec3 vN,vC,vRl;in float vK,vSh,vD;out vec4 o;
+${AIRP}${NOISE}
+uniform vec3 uSunDir,uSunCol,uUpDir;uniform vec2 uWx;in vec3 vN,vC,vRl,vW;in float vK,vSh,vD,vHu;out vec4 o;
 ${SHADOW}
-void main(){vec3 n=normalize(vN);float shT=shadowAt(vRl,n).x;float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));alb=mix(alb,vec3(.8,.84,.9),uWx.y*vK*smoothstep(.1,.7,dot(n,uUpDir))*.7);
+void main(){vec3 n=normalize(vN);float shT=shadowAt(vRl,n).x;float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 alb=pow(mix(vec3(.3,.23,.17),vC,vK),vec3(2.2));// A crown far off is not one colour: clumps of leaves lighter and darker (a noise a metre or so across, and a finer one
+  // while it can be seen), each tree its own shade and hue, and its underside in its own shade.
+  {float fpx=vD*.0012,m=mix(.5,vnoise(vW*.9),smoothstep(1.5,5.,1.1/fpx))*.6+mix(.5,vnoise(vW*2.7+5.),smoothstep(1.5,5.,.37/fpx))*.4;
+    alb*=mix(1.,(.5+1.*m)*(.8+.4*vHu)*mix(.6,1.,smoothstep(-.7,.4,dot(n,uUpDir))),vK);alb=mix(alb,alb*mix(vec3(1.25,1.1,.6),vec3(.75,.95,1.05),fract(vHu*7.3)),vK*.5);}
+  alb=mix(alb,vec3(.8,.84,.9),uWx.y*vK*smoothstep(.1,.7,dot(n,uUpDir))*.7);
   vec3 c=alb*(uSunCol*vSh*shT*(max(dot(n,uSunDir),0.)*.75+.25*max(dot(uUpDir,uSunDir),0.))*2.6+vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012)+uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.22,.24,.16)+uSunCol*vSh*vK*vec3(.85,1.,.42)*max(-dot(n,uSunDir),0.)*.35); // with the light from the ground, and through the leaves
   o=vec4(pow(1.-exp(-airMix(c,vD)*1.15),vec3(1./2.2)),1.);}`;
+  // The far trees' shadows (TREE_VS with uShd on: each tree laid flat at its foot, along the sun). The flat tree is at the
+  // height of its foot and the ground is not, so it is a shadow only where the picture's depth says something lies just
+  // under it (within a few metres: the ground, shallow water); elsewhere nothing is drawn. Each pixel is darkened once
+  // however many flat trees cross it: the first writes a depth a hair nearer than the scene's, which stops the rest.
+  const TREESH_FS = `#version 300 es
+precision highp float;
+uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform vec3 uUpDir;uniform float uShK;in vec3 vRl;in float vD;out vec4 o;
+void main(){float zs=texture(uScnD,gl_FragCoord.xy/vec2(textureSize(uScnD,0))).r;if(zs>=1.||gl_FragCoord.z>zs)discard;
+  float ds=uScnP.y/(zs*2.-1.+uScnP.x),dm=uScnP.y/(gl_FragCoord.z*2.-1.+uScnP.x),gap=(ds-dm)*abs(dot(normalize(vRl),uUpDir)),k=1.-smoothstep(1.6,3.2,gap);if(k<=0.)discard;
+  gl_FragDepth=zs-3e-7;o=vec4(vec3(1.-.4*uShK*k*(1.-smoothstep(900.,1400.,vD))),1.);}`;
   // Plants near: the engine's own (veg/trees.js, trees.js), drawn as veg/preview.js draws them, under this planet's sun.
   const PLANT_VS = `#version 300 es
 precision highp float;
@@ -892,14 +910,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const blob = (out, cy, rx, ry, seg, rows, y0) => { const r = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
       const pt = (i, j) => { const th = (j / rows) * PI * (y0 ? 0.5 : 1), ph = (i % seg) / seg * 2 * PI, w = 0.84 + 0.32 * r((i % seg) * 7 + j * 13 + seg), n = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; return [n[0] * rx * w, cy + n[1] * ry * w, n[2] * rx * w, ...n, 1]; };
       for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) out.push(...pt(i, j), ...pt(i + 1, j + 1), ...pt(i + 1, j), ...pt(i, j), ...pt(i, j + 1), ...pt(i + 1, j + 1)); };
-    const con = []; ring(con, 0, 0.035, 0.3, 0.03, 5, 0); ring(con, 0.16, 0.27, 0.56, 0.04, 7, 1); ring(con, 0.4, 0.21, 0.8, 0.03, 7, 1); ring(con, 0.64, 0.14, 1, 0, 7, 1);
-    const bro = []; ring(bro, 0, 0.032, 0.5, 0.022, 5, 0); blob(bro, 0.68, 0.34, 0.33, 7, 4, 0);
+    const con = []; ring(con, 0, 0.035, 0.3, 0.03, 5, 0); ring(con, 0.16, 0.27, 0.56, 0.04, 9, 1); ring(con, 0.4, 0.21, 0.8, 0.03, 9, 1); ring(con, 0.64, 0.14, 1, 0, 9, 1);
+    const bro = []; ring(bro, 0, 0.032, 0.5, 0.022, 5, 0); blob(bro, 0.68, 0.34, 0.33, 10, 6, 0);
     const shr = []; blob(shr, 0.05, 0.62, 0.95, 6, 3, 1);
     return [con, bro, shr].map((a) => new Float32Array(a));
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), treeSh: program(TREE_VS, TREESH_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS) };
     for (const k in G) { const q = G[k]; if (q && q.u && q.u.uShT) { gl.useProgram(q.p); gl.uniform1i(q.u.uShT, 5); } } gl.useProgram(null); // the sun's shadows: always on unit 5, where nothing else is bound
     // A blank texture for the water's reflection lookups while there is no picture to reflect (units 6 and 7 are theirs).
     G.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -2221,15 +2239,30 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (STN.on && !(GD.off & 256)) stoneDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (!bare) grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on && !bare) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
+    // The picture so far (colour and depth), copied out of the many-sampled target it is drawn in: what the water reflects,
+    // and what the far trees' shadows are laid on. Once a frame, and only with the picture passes on (Filmic light).
+    let copied = 0; const copyScene = () => { if (copied) return copied > 0; if (!(post && PO.active && PO.res && !WL)) { copied = -1; return false; } const pw = PO.w, ph = PO.h; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, PO.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, PO.res.fbo); gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, PO.ms.fbo); copied = 1; return true; };
     if (wetLater.length) { // the water over the ground drawn first, and over what stands in it
       // What the water reflects: the picture so far (colour and depth), copied out of the many-sampled target it is drawn in.
       // Only with the picture passes on (Filmic light); without them the water reflects the sky alone, as before.
-      const mirror = post && PO.active && PO.res && !WL && !(GD.off & 1024);
-      if (mirror) { const pw = PO.w, ph = PO.h; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, PO.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, PO.res.fbo); gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, PO.ms.fbo); }
+      const mirror = copyScene() && !(GD.off & 1024);
+      if (0) { const pw = PO.w, ph = PO.h; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, PO.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, PO.res.fbo); gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, PO.ms.fbo); }
       u = G.ter.u; gl.useProgram(G.ter.p); gl.uniform1f(u.uPass, 2); gl.uniform1f(u.uTime, now / 1000 % 1000);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, mirror ? PO.res.tex : G.blank); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mirror ? PO.res.depth : G.blank); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uScnP, Pm[10], Pm[14], mirror ? 1 : 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       for (const [t, part] of wetLater) tileDraw(t, part); gl.disable(gl.BLEND); gl.depthMask(true);
       if (mirror) { gl.uniform4f(u.uScnP, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0); } }
+    // THE FAR TREES' SHADOWS. The sun's shadow map reaches 140 m; beyond it a tree stood on the ground with no shadow. Each
+    // simple tree is drawn once more, laid flat on the ground at its foot along the sun (TREE_VS's uShd), darkening what
+    // is there: the ground, and the water (it is drawn after the water). Gone at night and under heavy cloud.
+    if (veg.length && !bare && !WL && !(GD.off & 2048)) { const shk = sstep(0.03, 0.14, dot(sd, B.u)) * (1 - A.cover * 0.6);
+      if (shk > 0.02 && copyScene()) { u = G.treeSh.u; gl.useProgram(G.treeSh.p); const from = SH.P[0] > 0 ? SH.range * 0.72 : 0, nearOn = agl <= 500;
+        gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uUpDir, B.u); gl.uniform3f(u.uShd, 1, from, from + 30); gl.uniform1f(u.uShK, shk);
+        gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, PO.res.depth); gl.uniform1i(u.uScnD, 7); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uScnP, Pm[10], Pm[14], 1, 0);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthFunc(gl.LESS); gl.depthMask(true);
+        for (const c of veg) { const o = [c.center[0] - cam.pos[0], c.center[1] - cam.pos[1], c.center[2] - cam.pos[2]]; if (!c.count || len(o) > 1400 + c.radius || cull(o, c.radius + 40)) continue; gl.uniform3fv(u.uOff, o);
+          if (c.far) { gl.uniform1f(u.uVegR, FAR_R + agl * 0.6); gl.uniform1f(u.uNear, nearOn ? VEG_R * 0.94 : 0); } else { gl.uniform1f(u.uVegR, VEG_R); gl.uniform1f(u.uNear, real ? DETAIL : 0); } gl.uniformMatrix3fv(u.uB, false, c.basis);
+          for (let k = 0; k < 3; k++) { const m = c.m[k]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[k].n, m.n); } }
+        gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0); } }
     if (A.cover > 0 && !WL) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
       const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao);

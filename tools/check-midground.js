@@ -4,12 +4,14 @@
  *   node tools/check-midground.js [planet biome, default grassland]
  *
  * It opens planet seed 42, finds a square of the biome, flies over it at 45 m and takes the globe's picture twice: with the
- * mid-ground and the water's reflections left out (the ground's developer switch, bits 512 and 1024) and with them. Then it
- * presses LAND HERE (1 km) and takes the studio's picture of the same square. It passes when no shader failed to compile,
- * the mid-ground changes the globe's picture and its ground varies no less from place to place with it than without, and the studio's terrain shader
- * carries the same chunk. Pictures go to the current directory: midground-globe-before.png, midground-globe-after.png,
- * midground-studio.png. Needs Playwright with Chromium. Off-site requests are answered empty and the page is waited for
- * by its own objects (see check-land.js). Software WebGL is slow: allow about eight minutes. */
+ * mid-ground, the water's reflections, and the gullies and far shadows left out (the ground's developer switch, bits 512,
+ * 1024 and 2048) and with them. Then it presses LAND HERE (1 km) and takes the studio's picture of the same square, floods
+ * the square 4 m deep and takes its water twice, with its reflections off and on. It passes when no shader failed to
+ * compile, the mid-ground changes the globe's picture and its ground varies no less from place to place with it than
+ * without, the studio's terrain shader carries the same chunk, and the reflections change the picture of the studio's water.
+ * Pictures go to the current directory: midground-globe-before.png, midground-globe-after.png, midground-studio.png,
+ * midground-studio-water-before.png, midground-studio-water-after.png. Needs Playwright with Chromium. Off-site requests are answered empty and the page is waited for
+ * by its own objects (see check-land.js). Software WebGL is slow: allow about fifteen minutes. */
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -29,7 +31,7 @@ const { chromium } = require('playwright');
   await page.evaluate(([lat, lon, e]) => { localStorage.clear(); const V = OzonePlanetView; V.open({ seed: 42 }); V.flyTo(lat, lon, e + 45, -0.32, 'fly'); V.finish(); V.sun = ((lon + 55) % 360 + 360) % 360; }, spot);
   await page.waitForFunction(() => OzonePlanetView._gl().texOn, null, { timeout: 240000 }).catch(() => lap('the ground photographs did not load')); await page.evaluate(() => { const f = document.getElementById('gvFold'); if (f && f.getAttribute('aria-expanded') === 'true') f.click(); });
   const clip = { x: 200, y: 450, width: 1000, height: 400 }, shots = {};
-  for (const [name, off] of [['before', 1536], ['after', 0]]) { await page.evaluate((off) => { OzonePlanetView.ground = { view: 0, off }; OzonePlanetView.finish(); }, off); await page.waitForTimeout(6000); await page.evaluate(() => OzonePlanetView.finish()); await page.waitForTimeout(6000);
+  for (const [name, off] of [['before', 3584], ['after', 0]]) { await page.evaluate((off) => { OzonePlanetView.ground = { view: 0, off }; OzonePlanetView.finish(); }, off); await page.waitForTimeout(6000); await page.evaluate(() => OzonePlanetView.finish()); await page.waitForTimeout(6000);
     await page.screenshot({ path: `midground-globe-${name}.png`, timeout: 180000 }); shots[name] = (await page.screenshot({ clip, timeout: 180000 })).toString('base64'); lap('globe ' + name); }
   // How much the ground's colour varies from place to place over the lower part of the picture: the mean difference in
   // brightness between each 8-pixel block and the next, over the mean brightness (shadows count the same in both pictures).
@@ -44,6 +46,17 @@ const { chromium } = require('playwright');
   await page.evaluate(() => { setMode('fly'); S.camera.x = 0; S.camera.z = 150; S.camera.y = heightAt(0, 150) + 45; S.camera.yaw = 0; S.camera.pitch = -0.32; }); await page.waitForTimeout(8000);
   const studio = await page.evaluate(() => ({ chunk: typeof terrainF === 'string' && terrainF.includes(OzoneMidground.GLSL), program: typeof terrainProgram !== 'undefined' && !!terrainProgram, same: OzonePlanetView && true }));
   await page.screenshot({ path: 'midground-studio.png', timeout: 120000 }).catch((e) => console.log('studio picture not taken: ' + String(e).split('\n')[0]));
+  // The studio's water reflects what stands over it (water.js, with midground.js's mgMirror, as the planet's lakes do): the
+  // square flooded 4 m over its lowest ground and looked across from over the water, with the reflections off and on.
+  const view = () => page.evaluate(() => { let b = [0, 0, 1e9]; for (let x = -400; x <= 400; x += 20) for (let z = -400; z <= 400; z += 20) { const h = heightAt(x, z); if (h < b[2]) b = [x, z, h]; }
+    const level = b[2] + 4; let c = null; for (let a = 0; a < 16; a++) { const x = b[0] + 60 * Math.cos(a * Math.PI / 8), z = b[1] + 60 * Math.sin(a * Math.PI / 8), h = heightAt(x, z); if (!c || h < c[2]) c = [x, z, h]; }
+    if (!WATER.flood.on) TerrainExplorer.water.flood(level); setMode('fly'); S.camera.x = c[0]; S.camera.z = c[1]; S.camera.y = Math.max(level, c[2]) + 5; S.camera.yaw = Math.atan2(b[0] - c[0], -(b[1] - c[1])); S.camera.pitch = -0.1; return WATER.stats.cells; });
+  await view(); await page.waitForTimeout(9000); const wshots = {};
+  for (const [k, on] of [['before', false], ['after', true]]) { await page.evaluate((on) => { WATER.mirror = on; }, on); studio.water = await view(); await page.waitForTimeout(8000);
+    const buf = await page.screenshot({ path: `midground-studio-water-${k}.png`, timeout: 120000 }).catch((e) => (console.log('studio water picture not taken: ' + String(e).split('\n')[0]), null)); if (buf) wshots[k] = buf.toString('base64'); }
+  studio.mirror = wshots.before && wshots.after ? await page.evaluate(async (shots) => { const px = {}; for (const k in shots) { const im = new Image(); im.src = 'data:image/png;base64,' + shots[k]; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.drawImage(im, 0, 0); px[k] = x.getImageData(0, 0, cv.width, cv.height).data; }
+    let df = 0; for (let i = 0; i < px.before.length; i += 4) df += Math.abs(px.before[i] - px.after[i]) + Math.abs(px.before[i + 1] - px.after[i + 1]) + Math.abs(px.before[i + 2] - px.after[i + 2]); return +(df / (px.before.length / 4) / 3).toFixed(2); }, wshots) : 0; // the mean change of a pixel, of 255
+  lap('studio water ' + JSON.stringify(studio));
   const bad = errs.filter((e) => !/L is not defined|404/.test(e)); console.log(JSON.stringify({ vary, studio, errors: bad.slice(0, 8) }, null, 1));
-  await browser.close(); process.exit(vary.changed >= 4 && vary.after >= vary.before && studio.chunk && studio.program && !bad.length ? 0 : 1);
+  await browser.close(); process.exit(vary.changed >= 4 && vary.after >= vary.before && studio.chunk && studio.program && studio.water > 0 && studio.mirror >= 0.5 && !bad.length ? 0 : 1);
 })().catch((e) => { console.error('FAILED', e); process.exit(2); });

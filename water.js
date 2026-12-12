@@ -128,6 +128,8 @@ void main(){vWorld=aPos;vNorm=vec3(0.,1.,0.);vLevel=aLevel;vKind=aKind;vMask=aMa
   const waterF = `#version 300 es
 ${commonFrag}
 in float vLevel;in float vKind;in float vMask;uniform float uTime;uniform vec3 uSky;uniform highp sampler2D uH;uniform vec2 uExtent;
+uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uProjection,uView; // the picture drawn so far (colour, depth), for what stands over the water to be reflected (midground.js; post.js's mirror)
+${OzoneMidground.GLSL}${OzoneMidground.MIRROR}
 // The TRUE ground under a point: bilinear in the surface grid (a float texture, read texel by texel).
 float groundAt(vec2 p){ivec2 sz=textureSize(uH,0);vec2 g=clamp((p/uExtent+.5)*vec2(sz-1),vec2(0.),vec2(sz-1)-.001);ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);
  float a=texelFetch(uH,i,0).r,b=texelFetch(uH,i+ivec2(1,0),0).r,c=texelFetch(uH,i+ivec2(0,1),0).r,d=texelFetch(uH,i+ivec2(1,1),0).r;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
@@ -137,13 +139,18 @@ void main(){
   float edgeM=smoothstep(.5,.62,vMask); // a soft rim where the water ends on the mask rather than on rising ground
   vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float dist=length(vWorld-uCamera);
   vec2 p=vWorld.xz;float e=.3,calm=vKind>1.5&&vKind<2.5?.45:1.,r0=rip(p,uTime),rx=rip(p+vec2(e,0.),uTime),rz=rip(p+vec2(0.,e),uTime);
-  float chop=calm*(1.-.85*smoothstep(40.,260.,dist));vec3 n=normalize(vec3((r0-rx)*chop,1.,(r0-rz)*chop));
+  float chop=calm*(1.-.85*smoothstep(40.,260.,dist))*(.35+1.1*smoothstep(.3,.7,groundNoise(p*.021+vec2(uTime*.012,uTime*.008))));vec3 n=normalize(vec3((r0-rx)*chop,1.,(r0-rz)*chop));
   // Body colour by depth: clear and bed-coloured in the shallows, dark in the deep; shallow vegetated water is tea-brown.
   vec3 deep=vKind>1.5&&vKind<2.5?vec3(.07,.07,.035):vec3(.025,.085,.11),shallow=vKind>1.5&&vKind<2.5?vec3(.20,.19,.10):vec3(.11,.25,.24);
   if(vKind>2.5){deep=vec3(.06,.08,.07);shallow=vec3(.24,.24,.18);} // flood water: silty
   float dk=1.-exp(-depth*1.6);vec3 body=mix(shallow,deep,dk);
   float sh=sunShadow(vWorld,.0012),d=max(dot(n,L),0.);vec3 c=body*(.55+.45*d*uSunPower*mix(.3,1.,sh));
-  float fres=.04+.96*pow(1.-max(dot(V,n),0.),5.);c=mix(c,uSky,clamp(fres,0.,.8));
+  // The wind touches still water in patches (cat's paws): ruffled here, glassy there. And what stands over the water is
+  // reflected in it, in place of the sky: the reflected ray followed across the picture drawn so far (as on the planet).
+  vec3 refl=uSky;
+  if(uScnP.z>.5){vec3 rr=reflect(-V,normalize(mix(vec3(0.,1.,0.),n,.3)));rr=normalize(rr+vec3(0.,1.,0.)*max(0.,.03-rr.y));vec2 huv;
+    float k=mgMirror(uScnD,uProjection*uView,uScnP.xy,vWorld,rr,dist,gl_FragCoord.xy,huv);if(k>0.)refl=mix(refl,texture(uScn,huv).rgb,k*.92);}
+  float fres=.04+.96*pow(1.-max(dot(V,n),0.),5.);c=mix(c,refl,clamp(fres,0.,.8));
   c+=vec3(1.,.93,.78)*pow(max(dot(reflect(-L,n),V),0.),160.)*(1.1+1.6*uHdr*(1.-smoothstep(8.,45.,dist)))*sh*uSunPower; // brighter than white only near by: far off a ripple is smaller than a pixel, and a glint that bright there sparkles
   // Duckweed and floating leaves on shallow vegetated water.
   if(vKind>1.5&&vKind<2.5){float dw=smoothstep(.55,.7,groundNoise(p*.6+3.1)*.7+groundNoise(p*3.7)*.4);c=mix(c,vec3(.24,.36,.10)*(.6+.5*d),dw*.8);}
@@ -178,10 +185,14 @@ void main(){
     const m = WATER.mesh; if (!m || S.bare) return;
     commonUniforms(program, proj, view, time); const fc = getFogColor(); uniform3(program, 'uSky', [fc[0] * 0.62 + 0.08, fc[1] * 0.72 + 0.1, fc[2] * 0.8 + 0.16]);
     gl.uniform2f(gl.getUniformLocation(program, 'uExtent'), S.width, S.depth);
-    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, WATER.htex); gl.uniform1i(gl.getUniformLocation(program, 'uH'), 6); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, WATER.htex); gl.uniform1i(gl.getUniformLocation(program, 'uH'), 6);
+    // The picture so far, to reflect (post.js). Without the frame pipeline, or in a view read against a legend: the sky alone.
+    const mir = typeof POST !== 'undefined' && POST.mirror && WATER.mirror !== false ? POST.mirror() : null; if (mir) gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mir ? mir.tex : WATER.htex); gl.uniform1i(gl.getUniformLocation(program, 'uScn'), 7); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, mir ? mir.depth : WATER.htex); gl.uniform1i(gl.getUniformLocation(program, 'uScnD'), 8);
+    gl.uniform4f(gl.getUniformLocation(program, 'uScnP'), proj[10], proj[14], mir ? 1 : 0, 0); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
-    gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   };
   // The plan view: water in blue over the shaded relief.
   window.waterMiniOverlay = function (ctx, size) {

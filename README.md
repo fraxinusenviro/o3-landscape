@@ -280,9 +280,16 @@ the forest floors), so a landed square keeps the look it had on the globe. **Lak
 Filmic light on, the water follows each reflected ray across the picture drawn so far (ground, trees, far slopes) and
 shows what it meets in place of the sky, stretched down the waves; the wind touches a lake in patches, ruffled here and
 glassy there. Trees near the eye already shade the water (the sun's shadows reach 140 m). Without Filmic light the water
-reflects the sky alone, as before. Not done here: reflections on the studio's water, and the look of far slopes and of
-trees beyond the near ones. The ground's developer switches leave out the mid-ground cover (512) and the reflections
-(1024). `tools/check-midground.js` is the headless check of both views; `test/midground.test.js` the unit tests.
+reflects the sky alone, as before. **The studio's water reflects in the same way** (`water.js` follows the same ray,
+`mgMirror` in `midground.js`, across the picture `post.js` copies for it mid-frame), so a flooded valley or a landed lake
+mirrors its shore. **Steep ground is cut by gullies** (`mgGully`, shared by both views): thin darker beds between lighter
+ribs, 38 m and 13 m apart; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
+and far rock faces keep their relief with fainter banding. **Trees beyond the near ones** (the simple shapes, out to
+1.5 km) have rounder crowns with lighter and darker clumps, each tree its own shade and hue, and darker undersides.
+**Their shadows reach past 140 m**: beyond the sun's shadow map each simple tree is laid flat at its foot along the sun
+and darkens the ground or shallow water just under it, once a pixel (it needs Filmic light, for the picture's depth).
+The grass drifts are a darker olive than they were. Not measured: the frame rate on a tablet. The ground's developer
+switches leave out the mid-ground cover (512), the reflections (1024), and the gullies and far shadows (2048). `tools/check-midground.js` is the headless check of both views; `test/midground.test.js` the unit tests.
 
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it

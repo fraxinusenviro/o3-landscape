@@ -266,6 +266,24 @@ over low **hummocks**, with **frost boils** (round patches of bare gravel a metr
 Where a boreal forest is opened up, the open ground grows the **heath's plants**, not the forest floor's. There are
 more stones on the tundra and the heath.
 
+**The mid-ground (`midground.js`).** Between where the blades of grass stop being drawn (64 m) and where the land is only
+its broad colour (a kilometre or more), open ground used to be one flat colour with hard-edged patches of soil and gravel
+on it. It is now a **mosaic of ground cover**, a few metres across: drifts of drier and greener growth, dark clumps of
+low shrubs each with a shaded edge, russet patches of heath and pale ones of lichen and dead sedge, over tussocks and
+tufts, in the shares of what grows there (grass, heath, lichen, forest floor; rock, sand and snow are left alone). Its
+grain is that of real growth: the grass and heath photographs laid on 8 and 20 times their size. Every layer is filtered
+by the ground a pixel covers and fades to its own mean, so the country is the same colour near and far. Beyond the
+photographs the patches of soil and gravel have soft edges and are no longer bare: thin growth over the soil, plants
+between the stones. **The studio draws the same mosaic from the same shader chunk** (`app.js` takes it from
+`midground.js`, with shares from the land model: fields, brush and marsh are herb, barrens and bog shrub, lichen, and
+the forest floors), so a landed square keeps the look it had on the globe. **Lakes reflect what stands over them**: with
+Filmic light on, the water follows each reflected ray across the picture drawn so far (ground, trees, far slopes) and
+shows what it meets in place of the sky, stretched down the waves; the wind touches a lake in patches, ruffled here and
+glassy there. Trees near the eye already shade the water (the sun's shadows reach 140 m). Without Filmic light the water
+reflects the sky alone, as before. Not done here: reflections on the studio's water, and the look of far slopes and of
+trees beyond the near ones. The ground's developer switches leave out the mid-ground cover (512) and the reflections
+(1024). `tools/check-midground.js` is the headless check of both views; `test/midground.test.js` the unit tests.
+
 **The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade

@@ -64,11 +64,12 @@
   // The brush's own controls (paint.js made them) live in the dock, ahead of the scatter options.
   { const brush = $b('brushTools'); if (brush) $b('bdOpts').prepend(brush); }
   const thumbs = new Map(); let big = { key: null, url: null }, group = null, autoShown = false;
-  const isWacky = (key) => key.startsWith('wk:'), thumbOf = (key, px) => (isWacky(key) ? WackyLibrary.thumbnail(key, px) : renderThumbnail(key, px));
+  const isWacky = (key) => key.startsWith('wk:'), thumbOf = (key, px) => (isWacky(key) ? WackyLibrary.thumbnail(key, px) : key.startsWith('st:') ? OzoneStructures.thumbnail(key, px) : renderThumbnail(key, px));
   // Every model there is, as the Models tab lists them: [group label, [[label, item key, nominal size, select value]…]…]
   function items() {
     const out = []; LIBRARY.forEach(([g, list], gi) => out.push([g, list.map((e, i) => [e[0], e[1], e[2], gi + '.' + i])]));
     if (window.WackyLibrary) for (const [g, list] of WackyLibrary.groups()) out.push([g, list.map((e) => [e[0], e[1], 1, e[1]])]);
+    if (window.OzoneStructures && OzoneStructures.groups) for (const [g, list] of OzoneStructures.groups()) out.push([g, list.map((e) => [e[0], e[1], 1, e[1]])]); // structures.js: real size at 1×
     if (IMPORTED.length) out.push(['Your models', IMPORTED.map((m) => [m.name, m.id, m.height, m.id])]);
     return out;
   }

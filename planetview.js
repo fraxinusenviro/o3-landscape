@@ -101,7 +101,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-row" title="The weather over the whole planet: cloud, haze and fog. Clouds drift, and shade the ground and the plants under them">Weather <select id="gvWeather"></select></label>
 <label class="gv-check" title="The light as the explorer draws it: kept above white and brought down by a filmic curve, with bloom round the brightest things and shade in the creases near you"><input type="checkbox" id="gvPost"> Filmic light</label></div></details>
 <details class="gv-sec gv-tools" data-sec="work"><summary>Work on the planet</summary><div class="gv-sbody">
-<div class="gv-toolbar" role="group" aria-label="Tool"><button type="button" data-gvtool="look" title="Look and travel only: nothing is changed">LOOK</button><button type="button" data-gvtool="paint" title="Paint a biome on the land: its ground, its plants and its colour from orbit">PAINT</button><button type="button" data-gvtool="raise" title="Raise the ground under the brush">RAISE</button><button type="button" data-gvtool="lower" title="Lower the ground under the brush (below the sea, the sea comes in)">LOWER</button><button type="button" data-gvtool="level" title="Level the ground to the height where the stroke began">LEVEL</button></div>
+<div class="gv-toolbar" role="group" aria-label="Tool"><button type="button" data-gvtool="look" title="Look and travel only: nothing is changed">LOOK</button><button type="button" data-gvtool="paint" title="Paint a biome on the land: its ground, its plants and its colour from orbit">PAINT</button><button type="button" data-gvtool="raise" title="Raise the ground under the brush">RAISE</button><button type="button" data-gvtool="lower" title="Lower the ground under the brush (below the sea, the sea comes in)">LOWER</button><button type="button" data-gvtool="level" title="Level the ground to the height where the stroke began">LEVEL</button><button type="button" data-gvtool="turbine" title="Stand a wind turbine on the land where you click. It stays with the planet: it stands in every square landed over it, and one placed in a landed square stands here">TURBINE</button></div>
 <label class="gv-row" id="gvBiomeRow" hidden>Biome <select id="gvBiome"></select></label>
 <label class="gv-row" id="gvBrushRow" hidden title="The brush's radius on the ground">Brush <input id="gvBrush" class="range" type="range" min="0" max="100" step="1" /><output id="gvBrushValue"></output></label>
 <div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
@@ -1503,18 +1503,19 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     else world.addEdit({ t: 'sculpt', d: dd, r: brushR, a: (tool === 'lower' ? -1 : 1) * brushR * 0.12, m: 'add', g });
     redraw(dd, brushR * 1.3); return true;
   }
-  function undo() { const E = world.edits; if (!E.length) return; const g = E[E.length - 1].g || 0, keep = E.filter((s) => (s.g || 0) !== g || !g && s !== E[E.length - 1]); world.setEdits(keep); redraw(); saveEdits(); waterAsk(); }
+  function undo() { if (tool === 'turbine') { thingUndo(); return; } const E = world.edits; if (!E.length) return; const g = E[E.length - 1].g || 0, keep = E.filter((s) => (s.g || 0) !== g || !g && s !== E[E.length - 1]); world.setEdits(keep); redraw(); saveEdits(); waterAsk(); }
   function setTool(t) { tool = t; stroke = null; hover = null; syncTools(); if (t !== 'look') { const d = el && el.querySelector('.gv-sec[data-sec=work]'); if (d && !d.open) d.open = true; } }
   function syncTools() {
     if (!el) return; for (const b of el.querySelectorAll('[data-gvtool]')) { const on = b.dataset.gvtool === tool; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-    el.dataset.tool = tool; $p('gvBiomeRow').hidden = tool !== 'paint'; $p('gvBrushRow').hidden = tool === 'look'; const n = world ? world.edits.length : 0, groups = world ? new Set(world.edits.map((s) => s.g || 0)).size : 0;
-    $p('gvUndo').disabled = !n; $p('gvClear').disabled = !n; $p('gvClear').textContent = 'CLEAR ALL'; clearAt = 0; $p('gvBrushValue').textContent = km(brushR);
-    $p('gvEdits').textContent = n ? `${groups} stroke${groups === 1 ? '' : 's'} on this planet, kept in this browser.` : tool === 'look' ? 'Paint biomes or shape the ground, here on the planet.' : tool === 'paint' ? 'Drag on the land to paint. Right-drag or Shift-drag still turns the view.' : 'Drag on the ground to shape it. Right-drag or Shift-drag still turns the view.';
+    el.dataset.tool = tool; $p('gvBiomeRow').hidden = tool !== 'paint'; $p('gvBrushRow').hidden = tool === 'look' || tool === 'turbine'; const n = world ? world.edits.length : 0, groups = world ? new Set(world.edits.map((s) => s.g || 0)).size : 0, nt = THG.list.length;
+    $p('gvUndo').disabled = tool === 'turbine' ? !nt : !n; $p('gvUndo').title = tool === 'turbine' ? 'Take away the last turbine placed' : 'Take back the last stroke'; $p('gvClear').disabled = !(n + nt); $p('gvClear').textContent = 'CLEAR ALL'; clearAt = 0; $p('gvBrushValue').textContent = km(brushR);
+    const things = nt ? `${nt} wind turbine${nt === 1 ? '' : 's'}` : '';
+    $p('gvEdits').textContent = tool === 'turbine' ? (things ? things + ' on this planet, kept in this browser. Click the land for another.' : 'Click the land to stand a wind turbine there. Right-drag or Shift-drag still turns the view.') : n ? `${groups} stroke${groups === 1 ? '' : 's'}${things ? ' and ' + things : ''} on this planet, kept in this browser.` : things ? things + ' on this planet, kept in this browser.' : tool === 'look' ? 'Paint biomes or shape the ground, here on the planet.' : tool === 'paint' ? 'Drag on the land to paint. Right-drag or Shift-drag still turns the view.' : 'Drag on the ground to shape it. Right-drag or Shift-drag still turns the view.';
     cv.style.cursor = tool === 'look' ? '' : 'crosshair';
   }
   /** The brush's outline on the ground under the pointer. */
   function ring() {
-    if (!hover || tool === 'look') return null; const key = hover.join(',') + brushR + world.edits.length; const c = [hover[0] * world.R, hover[1] * world.R, hover[2] * world.R]; if (key === ringKey) return c; ringKey = key;
+    if (!hover || tool === 'look' || tool === 'turbine') return null; const key = hover.join(',') + brushR + world.edits.length; const c = [hover[0] * world.R, hover[1] * world.R, hover[2] * world.R]; if (key === ringKey) return c; ringKey = key;
     const fr = PL.frame(hover), pts = [], n = 64, a = brushR / world.R, ca = Math.cos(a), sa = Math.sin(a), lift = 0.25 + brushR * 0.01;
     for (let i = 0; i < n; i++) { const t = i / n * 2 * PI, x = Math.cos(t) * sa, z = Math.sin(t) * sa, d = unit([hover[0] * ca + fr.e[0] * x + fr.n[0] * z, hover[1] * ca + fr.e[1] * x + fr.n[1] * z, hover[2] * ca + fr.e[2] * x + fr.n[2] * z]), r = world.R + elevAt(d, Math.max(1, brushR / 20)) + lift; pts.push(d[0] * r - c[0], d[1] * r - c[1], d[2] * r - c[2]); }
     gl.bindBuffer(gl.ARRAY_BUFFER, G.ringBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW); return c;
@@ -1527,6 +1528,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function brushDown(e) {
     if (tool === 'look' || !world || anim || e.button !== 0 || e.shiftKey) return; const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (!hit) return; hover = hit;
+    if (tool === 'turbine') { if (!thingPlace(hit)) say('A turbine needs land to stand on.', 'error'); return; }
     stroke = { g: world.edits.reduce((m, s) => Math.max(m, s.g || 0), 0) + 1, last: hit, level: tool === 'level' ? world.elev(hit[0], hit[1], hit[2], 1) : null }; if (!stamp(hit)) stroke = null;
   }
   function brushUp() { if (!stroke) return false; stroke = null; saveEdits(); if (tool !== 'paint') waterAsk(); return true; }
@@ -1547,7 +1549,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     $p('gvBiome').innerHTML = LAND_BIOMES.map((b) => `<option value="${b}">${PL.BIOMES[b].name}</option>`).join(''); $p('gvBiome').value = brushB; $p('gvBiome').addEventListener('change', (e) => { brushB = e.target.value; });
     $p('gvBrush').addEventListener('input', (e) => { brushR = Math.round(brushFrom(Number(e.target.value))); $p('gvBrushValue').textContent = km(brushR); ringKey = ''; if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
     $p('gvUndo').addEventListener('click', () => { if (world) undo(); });
-    $p('gvClear').addEventListener('click', (e) => { if (!world || !world.edits.length) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + world.edits.length; return; } world.setEdits([]); redraw(); saveEdits(); waterAsk(); });
+    $p('gvClear').addEventListener('click', (e) => { const all = world ? world.edits.length + THG.list.length : 0; if (!all) return; const now = performance.now(); if (now - clearAt > 4000) { clearAt = now; e.target.textContent = 'SURE? CLEAR ' + all; return; } if (THG.list.length) { THG.list = []; thingsSave(); } if (world.edits.length) { world.setEdits([]); redraw(); saveEdits(); waterAsk(); } syncTools(); });
     { const F = window.OzoneFigure, sel = $p('gvFigure'); sel.innerHTML = '<option value="none">None (your own eyes)</option>' + (F ? Object.keys(F.FIGURES).filter((k) => F.FIGURES[k].glb && !F.FIGURES[k].hidden).map((k) => `<option value="${k}">${F.FIGURES[k].name}</option>`).join('') : ''); sel.addEventListener('change', (e) => figSet(e.target.value)); figSet(lsGet('ozone.planetFigure') || 'none');
       FG.near = lsGet('ozone.figureView') === 'near'; $p('gvFigView').value = FG.near ? 'near' : 'far'; $p('gvFigView').addEventListener('change', (e) => { FG.near = e.target.value === 'near'; lsSet('ozone.figureView', e.target.value); }); }
     { const sel = $p('gvVehicle'); sel.innerHTML = PD ? Object.keys(PD.SPECS).map((k) => `<option value="${k}">${PD.SPECS[k].name}</option>`).join('') : ''; sel.value = DRV.id; sel.addEventListener('change', (e) => driveSet(e.target.value));
@@ -1827,6 +1829,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'planet', mode: veg === 'communities' ? 'ecological' : 'procedural', veg }; list.unshift(a); }
       Object.assign(a, { name: nm, lat, lon, size, planet: { ...p }, pname: pname || PL.nameFor(p), opened: now, painted: true }); A.active(a.id); A.write(list); A.render();
       if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode(a.mode || 'procedural', a.veg || 'forest'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
+      if (ST && ST.fromPlanet) ST.fromPlanet(); // the planet's structures that stand in this square (structures.js)
       note(''); hide(); box.hidden = true; syncButton();
       T.showToast(`${a.name} · ${km(size)} square of a generated planet` + (made.biomes ? ` · ${Object.keys(made.biomes.share).length} biomes` : ''));
     } catch (e) { console.error(e); note('The square could not be made: ' + (e.message || e), 'error'); }
@@ -2022,6 +2025,42 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const sd = solid([{ v: top, color: [0.11, 0.11, 0.115, 1], mat: [0.15, 20, 0, 0] }, { v: side, color: [0.56, 0.55, 0.51, 1], mat: [0.05, 8, 0, 0] }], o); if (sd) bridges.push(sd);
     }
   }
+  /* ----------------------------------------------------------------------------------------------------- structures
+   * Built things that stand on the planet (structures.js; the first is a wind turbine): kept with the planet in this
+   * browser as a direction, a bearing and a size, so each stands in any square landed over it, and one placed in a landed
+   * square stands here. They are drawn as solids from the same files the explorer draws, at the level of detail for the
+   * eye's distance (taken up and given up a little late, so none flickers on the line), the rotor turning about its hub. */
+  const ST = window.OzoneStructures, THG = { list: [], meshes: {}, kind: 'wind_turbine' };
+  function thingsLoad() { THG.list = ST && world ? ST.load(PL.paramKey(world.p)) : []; }
+  function thingsSave() { if (!ST || !world) return; ST.save(PL.paramKey(world.p), THG.list); syncTools(); window.dispatchEvent(new Event('ozone-planet-things')); }
+  /** Stand one at the direction d (on land only): the kind in hand, at its own size, facing the way its kind does. */
+  function thingPlace(d, id, scale, bearing) {
+    const M = ST && ST.modelOf(id || THG.kind); if (!M || !world || world.elev(d[0], d[1], d[2], 1) <= 0) return false; d = unit(d);
+    THG.list.push({ id: M.id, d, bearing: bearing != null ? bearing : (M.face || 0) * PI / 180 + (ST.phaseOf(d) - 0.5) * 0.14, scale: scale > 0 ? scale : 1 }); thingsSave(); return true;
+  }
+  function thingUndo() { if (!THG.list.length) return; THG.list.pop(); thingsSave(); }
+  /** A kind's levels as solids, read as they are wanted (the coarsest first). */
+  function thingMesh(M) {
+    let m = THG.meshes[M.id]; if (m) return m; m = THG.meshes[M.id] = { lods: M.lods.map(() => null), tos: ST.tosOf(M), height: M.height || 1 };
+    const want = (k) => { if (k < 0) return; ST.level(M, k).then((L) => { if (!gl) return; m.lods[k] = { fixed: solid(ST.solids(L.fixed, M.colors), [0, 0, 0]), moving: L.moving.length ? solid(ST.solids(L.moving, M.colors, L.pivot), [0, 0, 0]) : null, pivot: L.pivot }; m.height = L.box[1][1]; want(k - 1); })
+      .catch((e) => { console.warn('[planet] ' + M.lods[k].file + ' could not be read: ' + (e.message || e)); want(k - 1); }); };
+    want(M.lods.length - 1); return m;
+  }
+  function thingsDraw(VP, B, cull, sd, sunCol, now, A, H) {
+    stats.things = THG.list.length; stats.thingLods = []; if (!ST || !THG.list.length) return; const list = [], t = performance.now() / 1000;
+    for (const th of THG.list) {
+      const M = ST.modelOf(th.id); if (!M) continue; const m = thingMesh(M), s = th.scale, d = th.d;
+      if (th.e == null || th.ev !== world.edits.length) { th.e = world.elev(d[0], d[1], d[2], 1) - 0.25; th.ev = world.edits.length; } // it stands on the ground as it is now
+      const r = world.R + th.e, base = [d[0] * r, d[1] * r, d[2] * r], dist = ST.reach([base[0] - cam.pos[0], base[1] - cam.pos[1], base[2] - cam.pos[2]], d, m.height * s) / s; if (dist > (M.view || 6000)) continue;
+      th.lod = ST.lodIndex(dist, m.tos, th.lod); let k = th.lod; if (!m.lods[k]) { k = -1; for (let j = th.lod + 1; j < m.lods.length && k < 0; j++) if (m.lods[j]) k = j; for (let j = th.lod - 1; j >= 0 && k < 0; j--) if (m.lods[j]) k = j; } if (k < 0) continue;
+      const L = m.lods[k], ax = ST.axesOn(PL, d, th.bearing), X = ax.right, Y = ax.up, Z = ax.front; stats.thingLods.push(k);
+      if (L.fixed) list.push({ vao: L.fixed.vao, ranges: L.fixed.ranges, center: base, radius: m.height * s * 1.1, m: new Float32Array([X[0] * s, X[1] * s, X[2] * s, Y[0] * s, Y[1] * s, Y[2] * s, Z[0] * s, Z[1] * s, Z[2] * s]) });
+      if (L.moving) { const a = ST.spinAngle(M.spin && M.spin.rpm, t, ST.phaseOf(d)), ca = Math.cos(a) * s, sa = Math.sin(a) * s, p = L.pivot;
+        list.push({ vao: L.moving.vao, ranges: L.moving.ranges, radius: L.moving.radius * s, center: [base[0] + (X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2]) * s, base[1] + (X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2]) * s, base[2] + (X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]) * s],
+          m: new Float32Array([X[0] * ca + Y[0] * sa, X[1] * ca + Y[1] * sa, X[2] * ca + Y[2] * sa, -X[0] * sa + Y[0] * ca, -X[1] * sa + Y[1] * ca, -X[2] * sa + Y[2] * ca, Z[0] * s, Z[1] * s, Z[2] * s]) }); }
+    }
+    if (list.length) solidsDraw(list, VP, B, cull, sd, sunCol, now, A, H);
+  }
   function solidsDraw(list, VP, B, cull, sd, sunCol, now, A, H) {
     const g = G.fig.u; let on = false;
     for (const b of list) { const c = [b.center[0] - cam.pos[0], b.center[1] - cam.pos[1], b.center[2] - cam.pos[2]]; if (cull(c, b.radius) || len(c) > 30000) continue;
@@ -2177,6 +2216,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     }
     if (figM) figDraw(figM, VP, B, sd, sunCol, now, A, H, dt);
     if (bridges.length) solidsDraw(bridges, VP, B, cull, sd, sunCol, now, A, H);
+    thingsDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (DRV.car && !(cam.mode === 'drive' && DRV.view === 'cab' && !anim)) driveDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (STN.on && !(GD.off & 256)) stoneDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (!bare) grassDraw(VP, B, cull, sd, sunCol, now, A, H);
@@ -2207,7 +2247,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
     if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
-    stats = { shadow: SH.P[0], stones: stats.stones || 0, figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
+    stats = { shadow: SH.P[0], things: stats.things || 0, thingLods: stats.thingLods || [], stones: stats.stones || 0, figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
@@ -2222,7 +2262,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function open(p, nm, at) {
     ensure(); p = PL.normalize(p); const ground = (q) => JSON.stringify({ ...q, open: 0, dens: 1, cover: 0 }), same = world && ground(world.p) === ground(p); // the land cover alone changed: the planet stays, what grows is drawn again
     if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
-    coverOut(); wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
+    thingsLoad(); syncTools(); coverOut(); wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
     if (at) { const u = PL.dirOf(at.lat, at.lon), rho = R + elevAt(u) + Math.max(at.size * 2.2, 300); cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.h = PL.frame(u).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = u; sunLon = ((at.lon - 30) % 360 + 360) % 360; }
@@ -2260,6 +2300,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6], q[7])); },
     set sun(v) { sunLon = v; }, /** The ground's quality and developer's views: { view, off, quality } (see GD). */ get ground() { return { ...GD }; }, set ground(o) { Object.assign(GD, o || {}); }, set atmosphere(id) { atmSet(id, true); }, get atmosphere() { return atmKey; }, route, set figure(id) { figSet(id); }, set figureView(v) { FG.near = v === 'near'; if ($p('gvFigView')) $p('gvFigView').value = FG.near ? 'near' : 'far'; }, get figure() { return FG.id; }, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),
+    /** The planet's structures (structures.js): stand one at a place (the turbine, by default), list them, take the last away. */
+    things: { place: (lat, lon, id, scale) => thingPlace(PL.dirOf(lat, lon), id, scale), list: () => THG.list.map((t) => { const ll = PL.latLon(t.d); return { id: t.id, lat: ll[0], lon: ll[1], bearing: t.bearing, scale: t.scale, lod: t.lod }; }), undo: thingUndo },
     /** One stroke of the current tool at a place (for tests): brush radius r metres, biome b. */
     stroke(lat, lon, r, b) { if (r) brushR = r; if (b) brushB = b; const d = PL.dirOf(lat, lon); stroke = { g: world.edits.reduce((m, q) => Math.max(m, q.g || 0), 0) + 1, last: d, level: tool === 'level' ? world.elev(d[0], d[1], d[2], 1) : null }; const ok = stamp(d); stroke = null; saveEdits(); return ok; }, mark(lat, lon) { marker = PL.dirOf(lat, lon); spotAt = 0; } };
 })();

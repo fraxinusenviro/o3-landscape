@@ -1898,7 +1898,8 @@ async function parseGLB(buf,name,opts){const dv=new DataView(buf);if(dv.getUint3
     for(const [n,c,o] of[['aPos',3,0],['aNorm',3,12],['aUV',2,24]]){const loc=gl.getAttribLocation(modelProgram,n);if(loc<0)continue;gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,c,gl.FLOAT,false,32,o);}
     const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,r.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,count:r.idx.length,tex:r.tex,color:r.color};});
   return{id:'glb:'+IMPORTED.length,name,prims,height:hi[1]-lo[1],radius:Math.max(hi[0]-lo[0],hi[2]-lo[2])/2,triangles:raw.reduce((t,r)=>t+r.idx.length/3,0)};}
-function drawImported(proj,view){const items=S.placed.filter(it=>it.item.startsWith('glb:')||it.item.startsWith('wk:'));if(!items.length)return;const cam=S.camera,far=1100*1100; // imported models and the wacky library (wacky.js)
+function drawImported(proj,view){if(window.OzoneStructures&&OzoneStructures.draw)OzoneStructures.draw(proj,view); // structures (structures.js), at their level of detail
+  const items=S.placed.filter(it=>it.item.startsWith('glb:')||it.item.startsWith('wk:'));if(!items.length)return;const cam=S.camera,far=1100*1100; // imported models and the wacky library (wacky.js)
   commonUniforms(modelProgram,proj,view,0);const U=n=>gl.getUniformLocation(modelProgram,n);gl.disable(gl.CULL_FACE);
   gl.uniform1i(U('uTex'),0);gl.activeTexture(gl.TEXTURE0);
   for(const it of items){if((it.x-cam.x)**2+(it.z-cam.z)**2>far)continue;const m=it.item.charCodeAt(0)===119?WackyLibrary.model(it.item):IMPORTED.find(q=>q.id===it.item);if(!m)continue;const c=Math.cos(it.yaw)*it.scale,sn=Math.sin(it.yaw)*it.scale;
@@ -1916,11 +1917,16 @@ function surfaceHit(nx,ny,o={}){const v=o.view||getCameraView(),d=rayDir(nx,ny,v
   return null;}
 // Where a screen point's view ray meets the ground, as [x, z] (null if it leaves the square first).
 function groundAt(nx,ny){const h=surfaceHit(nx,ny);return h&&[h[0],h[2]];}
-function currentItem(){const v=$('modelItem').value,sz=Number($('modelSize').value);if(v.startsWith('glb:')||v.startsWith('wk:'))return{item:v,scale:sz};const [g,i]=v.split('.').map(Number),e=LIBRARY[g][1][i];return{item:e[1],scale:e[2]*sz};}
+function currentItem(){const v=$('modelItem').value,sz=Number($('modelSize').value);if(v.startsWith('glb:')||v.startsWith('wk:')||v.startsWith('st:'))return{item:v,scale:sz};const [g,i]=v.split('.').map(Number),e=LIBRARY[g][1][i];return{item:e[1],scale:e[2]*sz};}
 function placeItem(x,z,quiet,what){const it=what||currentItem();S.placed.push({...it,x,z,yaw:Math.random()*TAU,variant:Math.floor(Math.random()*1000),c1:Math.random(),c2:Math.random()});if(!quiet)afterPlacing();}
-let placeDebounce;function afterPlacing(){$('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed (this session only)':'';clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{buildForest();SHADOW.dirty=true;},60);}
+let placeDebounce,placeSig='0|0',placeGrow=false;function afterPlacing(){window.dispatchEvent(new Event('ozone-placed-changed')); // structures.js keeps a planet's structures in step
+  $('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed (this session only)':'';
+  // The forest is grown again only when something of it changed: a structure is drawn on its own and is no part of it.
+  {let n=0,q=0;for(const it of S.placed)if(!it.item.startsWith('st:')){n++;q+=it.x*1.37+it.z;}const sig=n+'|'+q;if(sig!==placeSig){placeSig=sig;placeGrow=true;}}
+  clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{if(placeGrow){placeGrow=false;buildForest();}SHADOW.dirty=true;},60);}
 function fillModelList(){$('modelItem').innerHTML=LIBRARY.map(([g,items],gi)=>`<optgroup label="${g}">${items.map((e,i)=>`<option value="${gi}.${i}">${e[0]}</option>`).join('')}</optgroup>`).join('')
   +(window.WackyLibrary?WackyLibrary.groups().map(([g,items])=>`<optgroup label="${g}">${items.map(e=>`<option value="${e[1]}">${e[0]}</option>`).join('')}</optgroup>`).join(''):'')
+  +(window.OzoneStructures&&OzoneStructures.groups?OzoneStructures.groups().map(([g,items])=>`<optgroup label="${g}">${items.map(e=>`<option value="${e[1]}">${e[0]}</option>`).join('')}</optgroup>`).join(''):'')
   +(IMPORTED.length?`<optgroup label="Imported models">${IMPORTED.map(m=>`<option value="${m.id}"></option>`).join('')}</optgroup>`:'');
   IMPORTED.forEach(m=>{$('modelItem').querySelector(`[value="${m.id}"]`).textContent=m.name+' ('+m.height.toFixed(1)+' m tall)';});}
 fillModelList();

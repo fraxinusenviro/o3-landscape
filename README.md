@@ -1713,6 +1713,40 @@ Poly Haven's `fir_sapling` and `pine_sapling_small` were tried and removed: they
 triangles each) and, simplified to an instancable size, are bare twigs. **Scanned trees** are planned in
 [`library/SCANNED-TREES-PLAN.md`](library/SCANNED-TREES-PLAN.md).
 
+## Structures: the wind turbine (`structures.js`, `structures/`)
+
+Built things that stand on the land at their real size. The first is a **wind turbine**: a 90 m tower, a hub at 92.6 m and
+a 46 m rotor, 139 m to the tip. It is in the model list and the asset browser under **Structures**; choose it and **Place** it
+with a click, or scatter a row of them. The size slider multiplies its real size. A new turbine is turned to face
+west-south-west, give or take a few degrees, as a wind farm faces the prevailing wind. Its tower is solid to a vehicle.
+
+**Levels of detail.** The model comes at three levels (20,096, 8,714 and 1,846 triangles). The finest is drawn within 260 m of
+the eye, the middle one to 1.1 km and the coarsest to 12 km; the distance is to the nearest part of the turbine, so standing
+under the rotor is "near". A level is taken up, and given up, 8% past the line, so a turbine at 260 m does not flicker between
+two. A turbine placed at 2× changes level twice as far off. The coarsest level is read first (it is the smallest) and stands
+in until the others arrive.
+
+**The rotor turns.** The hub and its three blades are a part of their own (`rotor` in the file) and turn about the hub at
+12 turns a minute, clockwise seen from in front, each turbine from its own starting angle.
+
+**Globe and studio.** On a small planet a turbine belongs to the planet, not to the square. **Work on the planet ▸ TURBINE**
+stands one where you click on land; UNDO with the tool in hand takes the last away, and CLEAR ALL takes them all with the
+strokes. LAND HERE over a turbine opens a square with it standing at the same spot, facing the same way; a turbine placed,
+undone or cleared in a landed square is put on, or taken off, the globe. They are kept with the planet in this browser
+(`ozone.planetThings.<planet>`). The globe draws the same three files at the same distances, as flat-coloured solids (it has
+no textures for them), and the rotor turns at the same rate. On real terrain and procedural worlds a turbine lasts for the
+session, like every other placed model.
+
+**Adding one.** `structures/index.json` lists each structure: its levels (`lods`: a file and the distance it is drawn `to`),
+`view`, the `spin` node and its `rpm`, the bearing it is turned to `face`, its `foot` radius and, for the globe, a colour for
+each material. `tools/pack-structure.mjs` packs a file as an authoring tool exports it (meshopt, quantised, KTX2 textures)
+into what the app reads offline: plain floats and WebP base-colour textures, with its nodes kept. The turbine is
+[tevy.dev](https://tevy.dev)'s wind-turbine-v2, CC0 1.0. `tools/check-turbine.js` is the headless check: place on the globe,
+land, place in the square, back to the globe, with the level drawn at each distance.
+
+**Present limits.** On the globe a turbine casts no shadow and is not solid to the walker or a vehicle; in the studio its
+shadow is drawn when the shadow map is next made, so the rotor's shadow stands still.
+
 ## Standing water and flooding
 
 All still water — the hydrology model's lakes, painted water and a flood — is one smooth surface (`water.js`): a flat plane
@@ -2263,6 +2297,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
 - `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
 - `trees.js` — snags, logs, stumps, rocks (the fallback for the scanned stones) and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `structures.js`, `structures/` — structures placed at real size with levels of detail (the wind turbine), in step between the globe and a landed square
 - `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
 - `textures/` — CC0 bark and ground photographs (Poly Haven)
 - `manifest.webmanifest`, `sw.js` — installability and caching

@@ -373,9 +373,9 @@ in its colour, near and far; nothing about its plants is modelled beyond that. A
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
 
 **A walking figure.** Walking the globe, the panel's **Figure** puts one of the explorer's rigged characters in your
-place (`figure.js` reads and poses it; the globe draws it): the **Trail rider** or **Tung Tung Sahur**
+place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden character with a beater: 17 joints, about 51,000 triangles, drawn 2.2 m
-tall). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
+tall) or the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
 it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
 of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes. **Figure view** chooses how far
@@ -1332,6 +1332,17 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   is drawn only while the Trail rider's file is read, or if it cannot be read. **Tung Tung Sahur** (`figures/tung_sahur.glb`) is the
   other choice: it has no run clip, so it walks faster where the rider would run. The earlier "Adventurer" (`figures/adventurer.glb`)
   is off the menu too. `tools/pack-figure.py` packs another character (it keeps the clips the explorer plays); add it to `FIGURES`.
+  The **Stormtrooper** (`figures/stormtrooper.glb`: 152 joints, 70,000 vertices, drawn 1.83 m tall) is a third choice, in the
+  explorer and on the globe alike. Its file came with a skeleton (Mixamo's) standing arms out and no animation, so
+  `tools/pack-walker.py` wrote its clips in code: an idle that breathes, and a walk and a run given as angles (thigh, knee,
+  a foot rolled heel to toe, pelvis and chest turning against each other, arms against the legs), with the hips set key by
+  key at the height that keeps the lower foot on the ground. The same tool reads the model's textures and sorts its
+  triangles into four flat shades (visor, black undersuit, grey trim, white armour), since a figure is drawn in flat colours.
+  Model: "Star Wars Rigged StormTrooper Model" by Martin Fauré (sketchfab.com/beberlekhey), CC BY 4.0
+  (creativecommons.org/licenses/by/4.0), from
+  sketchfab.com/3d-models/star-wars-rigged-stormtrooper-model-8d7e698218174e2b9e40f8c4c1acceba; changed here as described
+  (clips added, textures reduced to flat shades, nodes renamed and re-rooted). The licence covers the model; the stormtrooper
+  design itself belongs to Lucasfilm.
 - **Cruise control** (`R`): keeps walking forward at the travel speed; steer with the mouse or `A` and `D`; `S` stops.
 - **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.
 
@@ -2246,4 +2257,4 @@ hand), not grown from the site. Only elevation from imported DTM is geographical
 
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.
 
-Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype.
+Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype. Stormtrooper walking figure: "Star Wars Rigged StormTrooper Model" by Martin Fauré, CC BY 4.0 (Sketchfab), modified (see Figure, above).

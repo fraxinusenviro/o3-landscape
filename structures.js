@@ -245,6 +245,10 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1
   const PLN = () => window.OzonePlanet, planetOf = () => (S.proc && S.proc.planet && PLN() ? S.proc.planet : null);
   const squareKey = (pl) => PLN().sourceId(pl.p, pl.lat, pl.lon) + '|' + Math.round(S.width);
   const SYNC = { key: null };
+  // The planet's list changed what stands in the square: the count, the shadows and what a vehicle can hit follow. (Not afterPlacing:
+  // a structure is not part of the forest, which need not be grown again, and this must not write back to the planet.)
+  function shown() { const el = document.getElementById('modelStats'); if (el) el.textContent = S.placed.length ? S.placed.length + ' item' + (S.placed.length === 1 ? '' : 's') + ' placed (this session only)' : '';
+    if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; if (typeof DRIVE !== 'undefined') DRIVE.obstSig = ''; window.dispatchEvent(new Event('ozone-placed')); }
   /** The planet's structures that stand in the square now open, set down in it (planetview.js calls this on landing, and
    *  whenever the planet's list changes); those the square had from the planet before are taken up first. */
   function fromPlanet() {
@@ -253,7 +257,7 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1
     if (pl) { const PL = PLN(), p = PL.normalize(pl.p), sq = square(PL, pl, p.radius), h = S.width / 2;
       for (const t of load(PL.paramKey(p))) { if (!modelOf(t.id)) continue; const [x, z] = sq.toXZ(t.d); if (Math.abs(x) > h || Math.abs(z) > S.depth / 2) continue;
         S.placed.push({ item: PREFIX + t.id, scale: t.scale, x, z, yaw: sq.yaw(t.d, t.bearing), variant: 0, c1: phaseOf(t.d), c2: 0.5, planet: true, faced: true }); n++; } }
-    afterPlacing(true); return n;
+    shown(); return n;
   }
   /** The square's structures written to the planet: they replace whatever the planet had inside the square. */
   function toPlanet() {
@@ -262,7 +266,7 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1
       const d = sq.toDir(it.x, it.z); if (!it.planet) { it.planet = true; it.c1 = phaseOf(d); } inside.push({ id: it.item.slice(PREFIX.length), d, bearing: sq.bearing(it.x, it.z, it.yaw), scale: it.scale || 1 }); }
     const before = load(key), after = mergeSquare(before, sq, S.width, inside); if (JSON.stringify(encode(before)) === JSON.stringify(encode(after))) return false; save(key, after); return true;
   }
-  window.addEventListener('ozone-placed-changed', (e) => { if (!(e.detail && e.detail.fromPlanet)) toPlanet(); });
+  window.addEventListener('ozone-placed-changed', toPlanet);
   window.addEventListener('ozone-planet-things', () => { const pl = planetOf(); if (pl && SYNC.key === squareKey(pl)) fromPlanet(); });
 
   index().then(() => { if (typeof fillModelList === 'function') fillModelList(); window.dispatchEvent(new Event('ozone-structures')); });

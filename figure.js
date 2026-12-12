@@ -28,6 +28,9 @@
     // A carved wooden character with a beater: Idle, Walk_InPlace and Wave clips, no run (it walks faster instead). `pace`: the
     // ground one turn of its walk covers at the size it is drawn (m); planetview.js keeps its feet to that.
     sahur: { name: 'Tung Tung Sahur', glb: 'figures/tung_sahur.glb', height: 2.2, pace: 0.93, clips: { idle: 'Idle', walk: 'Walk_InPlace' } },
+    // A trooper in white armour (CC BY 4.0, Martin Fauré: see README). Its file came with a skeleton and no clips: tools/pack-walker.py
+    // made its Idle, Walk and Run in code and sorted its triangles into four flat shades. 70,000 vertices, 152 joints.
+    trooper: { name: 'Stormtrooper', glb: 'figures/stormtrooper.glb', height: 1.83, pace: 1.31, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
   const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
@@ -49,7 +52,7 @@
   }
   const srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
   // How each material is lit (uMat: specular, gloss, reflectivity, self-lit), by what its name says it is.
-  const finish = (name) => (/visor|lens/i.test(name) ? [1.4, 160, 0.85, 0] : /helmet/i.test(name) ? [0.9, 70, 0.22, 0] : /skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
+  const finish = (name) => (/visor|lens/i.test(name) ? [1.4, 160, 0.85, 0] : /helmet|armou?r/i.test(name) ? [0.9, 70, 0.22, 0] : /skin|face|hand/i.test(name) ? [0.2, 16, 0.02, 0] : /hair|brow|beard/i.test(name) ? [0.25, 22, 0.02, 0] : /metal|gold|steel|buckle/i.test(name) ? [0.8, 50, 0.3, 0] : /boot|shoe|black|leather/i.test(name) ? [0.3, 24, 0.04, 0] : [0.1, 10, 0.02, 0]);
 
   /** A figure's file read into what is posed and skinned: nothing of it is drawn here, so another view with its own
    *  drawing (planetview.js's globe) reads figures with this too. `index`: its triangles; `out`: 8 floats a vertex

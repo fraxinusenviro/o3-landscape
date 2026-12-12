@@ -148,6 +148,7 @@ uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
 uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
+${OzoneMidground.GLSL}
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // A ground photo without a visible repeat. Each lookup shifts the photo by a different offset in different regions (chosen by a
 // smooth noise over the tiles) and blends across the region edges, so no two neighbouring tiles line up. Two scales are mixed,
@@ -202,6 +203,9 @@ void main(){
     // litter and soil. The photo's own detail is kept; its colour is drawn towards grass green.
     {float openG=uCoverOn>.5?1.-.6*smoothstep(.15,.7,canopy):.8,l=dot(c,vec3(.3,.59,.11));
      vec3 lush=mix(vec3(.50,.98,.26),vec3(.66,1.,.34),nM)*((.3+(l-.3)*.6)*1.28+.035);c=mix(c,lush,clamp(uGreen*openG*(.82+.3*(nL-.5)),0.,1.));}
+    // THE MID-GROUND (midground.js, shared with the planet's ground): what grows here, as shares [herb, shrub, lichen, forest
+    // floor]. Without a land model: open ground is herb, ground under canopy is forest floor. With one: by its classes.
+    float mgCan=smoothstep(.15,.7,canopy);vec4 mgSh=vec4((1.-mgCan)*.9,0.,0.,mgCan*.6);
     if(uLandOn>.5){
       // GIS land model (layers.js, gis.js): each land class has its own ground. Forest floors are needle litter under conifers
       // (dark, red-brown, mossy where damp) and leaf litter under hardwoods, split by the stand's conifer share; fields and
@@ -237,6 +241,8 @@ void main(){
       if(Dl.a>.02){vec3 bt=ph?gtex(p,13.,farT)*.9:vec3(.12,.1,.09);c=mix(c,bt,Dl.a*.95);}
       if(El.g>.02&&near>0.){vec2 q=p*7.,cq=floor(q);float hs=rand2(cq+.7),pick=rand2(cq+3.3);vec2 o=vec2(rand2(cq+5.1),rand2(cq+9.2))*.6+.2;
         float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}
+      {float known=clamp(A.r+A.g+A.b+A.a+B.r+B.g+B.b+B.a+C.r+C.g+C.b+Dl.r+Dl.g+Dl.b+Dl.a+El.r+El.g+El.b,0.,1.); // fields, brush, wildflowers and salt marsh are herb; barrens, brush and bog are shrub; lichen; the forest floors
+        mgSh=mix(mgSh,vec4(A.b+.5*C.g+El.b+El.g+.3*A.a,C.r+.5*C.g+.5*A.r,Dl.b,fl*.6),known);}
       // THE FAR CANOPY. Where the vegetation is streamed round the viewer (vegapp.js), no tree stands beyond its reach: there
       // the forest's ground is drawn as its canopy seen from far off — crowns as mottled greens, darker where it is conifer —
       // coming in over the last part of the reach, so the forest does not end at a line. uFarCan: centre x, z, from, to (m).
@@ -265,6 +271,10 @@ void main(){
       vec4 gm=texture(uGrassMap,p/uExtent+.5);float ga=gm.a*uGrassOn.y;
       if(ga>.004){vec3 gc=gm.rgb/max(gm.a,.004);float grain=mix(1.,mix(.68,1.25,groundNoise(p*11.)*.6+groundNoise(p*29.)*.4),near*(1.-smoothstep(.02,.08,length(fwidth(p)))));
         c=mix(c,gc*mix(1.,.72,1.-smoothstep(4.,40.,dist))*mix(.86,1.12,nM)*grain,clamp(ga*1.15,0.,.95));}}
+    {float fpM=max(length(dFdx(vWorld)),length(dFdy(vWorld)));float det=1.;
+      if(ph){const vec3 LU=vec3(.3,.59,.11);vec2 u8=p/(uTexScale*8.),u20=p/(uTexScale*20.); // the grain of real growth: the grass and heath photographs laid on many times their size
+        det=mix(1.,dot(texture(uGround,vec3(u8,2.)).rgb,LU)/max(dot(textureLod(uGround,vec3(.5,.5,2.),9.).rgb,LU),1e-3),.85*(.5+.5*farT))*mix(1.,dot(texture(uGround,vec3(u20,9.)).rgb,LU)/max(dot(textureLod(uGround,vec3(.5,.5,9.),9.).rgb,LU),1e-3),.7);det=clamp(det,.35,2.);}
+      c=mgCover(c,vec3(p.x,0.,p.y),fpM,mgSh*(1.-.7*smoothstep(.34,.8,rock)),1.,1.-farT,det);} // drifts, shrub clumps, heath and lichen over tussocks, beyond the blades and the photographs
     vec3 rockCol=ph?gtex(p,3.,farT):mix(vec3(.28,.29,.27),vec3(.56,.54,.47),nM)*(.82+.36*nF);
     if(ph){ // a rock FACE: ground steep enough that a picture laid flat would smear down it takes a photograph of a face,
       // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape

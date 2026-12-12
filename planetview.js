@@ -23,7 +23,7 @@
  *                 the square is not drawn back onto the globe. */
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzonePlanet && document.getElementById('plPane')) (function () {
   'use strict';
-  const PL = window.OzonePlanet, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.planetPick', PI = Math.PI;
+  const PL = window.OzonePlanet, MG = window.OzoneMidground, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.planetPick', PI = Math.PI;
   const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, UI = () => window.OzoneProcUI;
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, newSeed = () => 1 + Math.floor(Math.random() * 999998);
@@ -117,7 +117,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-row" title="Standard: filtered detail, a few materials at a time and restrained normals, for tablets. Enhanced: the photographs' repeat hidden (stochastic sampling) and a finer map for the near shadows">Ground quality <select id="gvQuality"><option value="0">Standard</option><option value="1">Enhanced</option></select></label>
 <details class="gv-gdbg"><summary>Ground debug</summary>
 <label class="gv-row" title="What the ground shows">View <select id="gvGView"><option value="0">The picture</option><option value="1">Colour only (unlit)</option><option value="2">Normals</option><option value="3">Material shares</option><option value="4">Tile levels</option><option value="5">Sun shadows</option></select></label>
-<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label></div>
+<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label><label><input type="checkbox" data-gvoff="512" /> mid-ground cover</label><label><input type="checkbox" data-gvoff="1024" /> water reflections</label></div>
 <small>Benchmark: <button id="gvBench" class="quiet-button" type="button" title="Fly a fixed route from the forest floor to orbit and back, timing every frame (about a minute)">RUN</button> <output id="gvBenchOut"></output></small></details></div></details>
 <details class="gv-sec gv-tools" data-sec="travel"><summary>Figure and vehicle</summary><div class="gv-sbody">
 <label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label>
@@ -250,11 +250,12 @@ precision highp float;precision highp sampler2DArray;
 uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder,uPR,uTreeR;uniform vec2 uWx;uniform sampler2DArray uGT,uGN;uniform vec3 uGAvg[10],uWExt,uWCol,uGeoA,uGeoB;uniform vec4 uGM[10];
 // The developer's views (see OzonePlanetView.ground): x what is shown (0 the picture, 1 colour alone, 2 normals, 3 the materials' shares,
 // 4 tile levels), y what is left out (bits: 1 photographs, 2 normal detail, 4 strata and joints, 8 macro colour, 16 edge breakup,
-// 32 intermediate colour), z the quality (0 standard, 1 enhanced), w the tile's level.
+// 32 intermediate colour, 512 the mid-ground's cover; 64, 128, 256 and 1024 are the page's: shadows, plants, stones, the water's reflections), z the quality (0 standard, 1 enhanced), w the tile's level.
 uniform vec4 uDbg;
+uniform sampler2D uScn,uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
 in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind,vIce;out vec4 o;
-${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}
+${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}${MG.GLSL}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
 // FILTERING. fp: how much ground one pixel covers here (m), the larger of the screen's two directions; dpx, dpy: the
@@ -372,7 +373,7 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   float w[10];w[0]=vGa.x;w[1]=vGa.y;w[2]=vGa.z;w[3]=vGa.w;w[4]=vGb.x;w[5]=vGb.y;w[6]=vGb.z;
   float cover=vCol.a,conv=vEnv.x*2.-1.,wetm=vEnv.y,talus=vEnv.z,sed=vEnv.w,cl=vRk.x,sr=vRk.y,slp=1.-dot(ng,up),snow=vGb.w;
   // The patches' shapes: for each of the three, a noise some 24 m across with ones of 6 m and about a metre in it.
-  float kI=off(16)?0.:vis(24.),kF=vis(1.3),e=.07+.12*(1.-kF);
+  float kI=off(16)?0.:vis(24.),kF=vis(1.3),e=.07+.12*(1.-kF)+.16*(1.-texK); // beyond the photographs the patches' edges are soft: seen from there, one cover thins into the next
   float nb=kI>0.?.45*vnoise(wp*.042)+.35*oct(wp+7.,.167,fp)+.2*oct(wp+3.,.77,fp):.5,nv=kI>0.?.45*vnoise(wp*.038+11.)+.35*oct(wp+17.,.143,fp)+.2*oct(wp+9.,.83,fp):.5,ns=kI>0.?.45*vnoise(wp*.035+23.)+.35*oct(wp+31.,.12,fp)+.2*oct(wp+5.,.7,fp):.5;
   float bedM=clamp(cl+smoothstep(.15,.6,conv)*smoothstep(.12,.32,slp)*.4+w[4]*.3,0.,1.),bed=cov(bedM,nb,kI,e);
   float grvM=clamp(max(sr*.85,talus*.9)*smoothstep(.02,.09,slp)+sed*.3+w[4]*.12,0.,1.)*(1.-bedM),grv=cov(grvM,nv,kI,e)*(1.-bed);
@@ -395,6 +396,16 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
     if(ws>1e-4){for(int i=0;i<10;i++){if(w[i]<.03)continue;float hw=mix(w[i]/ws,max(w[i]+a[i].a*.5-hmax+.28,0.)*w[i]/max(hs,1e-5),kH);if(hw<=0.)continue;pc+=hw*a[i].rgb*(i>6?tintL:i==4||i==5?tintM:tint);
         if(hw>.02){vec4 nr=matN(W,gx,gy,bw,ax,i);pert+=nr.xyz*hw;rough+=nr.w*hw;rw+=hw;}}
       float ks=(1.-snow)*min(ws*8.,1.);col=mix(col,pc,texK*ks);if(rw>0.){rough/=rw;pert/=rw;}else rough=.85;if(!off(2))n=normalize(n+pert*texK*ks);}else rough=.85;}
+  // THE MID-GROUND (midground.js, shared with the studio): beyond the blades and the photographs, what grows is a mosaic of
+  // drifts, shrub clumps, heath and lichen over tussocks, in the shares of the plants' materials here; and the patches of
+  // bare soil and gravel are not bare from there: thin growth over soil, and plants between the stones.
+  if(!off(512)){float bare=(1.-texK)*(1.-snow);col=mix(col,alb0*vec3(.72,.6,.5),w[7]*.5*bare);
+    if(w[8]>.03&&bare>0.)col=mix(col,alb0*.8,w[8]*.4*bare*mix(.4,smoothstep(.42,.62,mgN(wp/2.6+41.)),mgVis(2.6,fp)));
+    // and the grain of real growth: the grass photograph laid on 8 times its size, and the heath one 20 times (tufts and
+    // stems seen as tussocks and clumps), each fading into its mean with its own mipmaps.
+    float det=1.;if(uTexOn>.5&&w[0]+w[1]+w[2]+w[3]+w[6]>.05){vec3 W=vTex*3.2,bw=pow(abs(ng),vec3(6.));bw/=bw.x+bw.y+bw.z;const vec3 LU=vec3(.3,.59,.11);
+      det=mix(1.,dot(matA(W/8.,dpx/8.,dpy/8.,bw,3,0).rgb,LU)/max(dot(uGAvg[0],LU),1e-3),.85*(1.-.5*texK))*mix(1.,dot(matA(W/20.,dpx/20.,dpy/20.,bw,3,1).rgb,LU)/max(dot(uGAvg[1],LU),1e-3),.7);det=clamp(det,.35,2.);}
+    col=mgCover(col,wp,fp,vec4(w[0],w[1],w[6],(w[2]+w[3])*.6)*(1.-snow),2.2,texK,det);}
   // Sand: wind ripples (a gentle windward slope, a steep lee, crests lighter), their lines bent and broken; warm mottling
   // over a few metres; and small dark pebbles; each faded as it gets too fine to see.
   float sd=w[5]*(1.-snow);if(sd>.04&&!off(2)){vec3 Wr=vTex*3.2;float kr=vis(1.),km=vis(6.),kp=vis(.15);
@@ -498,6 +509,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       float T=3.,ph=fract(uTime/T),ph2=fract(ph+.5),wa=1.-abs(2.*ph-1.);vec3 n1=waves(p3-fd*spd*ph*T,up,kind,uTime,pix),n2=waves(p3-fd*spd*ph2*T+7.3,up,kind,uTime,pix);
       nw=normalize(mix(n2,n1,wa));nw=normalize(mix(up,nw,clamp(.7+spd*.25+wh,.7,2.2)));
     }else nw=waves(p3,up,kind,uTime,pix);
+    if(kind>1.5&&kind<2.5){float cp=vis(40.);if(cp>0.)nw=normalize(mix(up,nw,mix(1.,.35+1.1*smoothstep(.3,.7,vnoise(p3*.021+vec3(uTime*.012,0.,uTime*.008))),cp)));} // a lake: the wind touches it in patches (cat's paws), ruffled here and glassy there
     // The sea at the shore: lines of surf running in (shoreward is told by each vertex), steepening and breaking as the water shoals.
     float surf=0.;if(kind<1.5&&vDep<4.&&length(fd)>.2){vec3 sd2=normalize(fd);float ph=dot(wp,sd2)*(TAU/14.)-uTime*1.3+vnoise(wp*.04)*7.,sh=(1.-smoothstep(.4,3.5,vDep))*smoothstep(0.,.15,vDep),cr=pow(.5+.5*sin(ph),6.);
       nw=normalize(nw-sd2*cos(ph)*.3*sh*fine);surf=cr*sh*fine*(.55+.45*vnoise(wp*.3+vec3(0.,uTime*.2,0.)));}
@@ -509,6 +521,18 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
     }else{
       float mu=max(dot(v,up),.02),path=vDep*(1.+1./mu),fr=.02+.98*pow(1.-max(dot(nw,v),0.),5.);vec3 T=exp(-ext*path),body=sc*L*.5*(1.-T);
       vec3 rd=reflect(-v,nw);vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(rd,up),0.,1.))*day*mix(1.,.7,uCloud.x)+vec3(.002,.003,.006);
+      // WHAT STANDS OVER THE WATER, REFLECTED: the reflected ray is followed across the picture drawn so far (the ground, the
+      // trees, the far slopes; uScn, uScnD), in steps that lengthen, until it passes behind something: that is what the water
+      // shows there, in place of the sky. The ray is bent less than the wave facets are (a reflection stretches down the
+      // waves, it does not scatter), and what leaves the picture fades to the sky.
+      if(uScnP.z>.5&&uPass>1.5){vec3 rr=reflect(-v,normalize(mix(up,nw,.3)));rr=normalize(rr+up*max(0.,.03-dot(rr,up)));
+        float st=max(.5,dist*.025),t=st*(.8+.4*hash(vec3(gl_FragCoord.xy,3.))),t0=0.,hit=0.;vec2 huv=vec2(0.);
+        for(int i=0;i<16;i++){vec4 cp=uVP*vec4(vRel+rr*t,1.);if(cp.w<=0.)break;vec2 uv=cp.xy/cp.w*.5+.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)break;
+          float zs=texture(uScnD,uv).r,ds=uScnP.y/(zs*2.-1.+uScnP.x);
+          if(zs<1.&&ds<cp.w-.01*cp.w-.1&&cp.w-ds<(t-t0)*1.5+6.){hit=1.;huv=uv;break;}t0=t;t*=1.42;}
+        if(hit>0.)for(int i=0;i<4;i++){float tm=.5*(t0+t);vec4 cp=uVP*vec4(vRel+rr*tm,1.);vec2 uv=cp.xy/cp.w*.5+.5;float zs=texture(uScnD,uv).r,ds=uScnP.y/(zs*2.-1.+uScnP.x); // and where between the last two steps
+          if(zs<1.&&ds<cp.w-.01*cp.w-.1){t=tm;huv=uv;}else t0=tm;}
+        if(hit>0.){vec2 ed=min(huv,1.-huv);float k=smoothstep(0.,.06,min(ed.x,ed.y));vec3 sc2=clamp(texture(uScn,huv).rgb,0.,.995);sky=mix(sky,-log(1.-pow(sc2,vec3(2.2)))/1.15,k);}}
       // Waves too small to see still roughen the water: as they fade, the sun's glint spreads into a broad bright patch
       // (seen from orbit), keeping about the light it had.
       // (The waves' own facets are smoothed into the broad lobe as it widens: both at once would count them twice.)
@@ -877,6 +901,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
     G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS) };
     for (const k in G) { const q = G[k]; if (q && q.u && q.u.uShT) { gl.useProgram(q.p); gl.uniform1i(q.u.uShT, 5); } } gl.useProgram(null); // the sun's shadows: always on unit 5, where nothing else is bound
+    // A blank texture for the water's reflection lookups while there is no picture to reflect (units 6 and 7 are theirs).
+    G.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.useProgram(G.ter.p); gl.uniform1i(G.ter.u.uScn, 6); gl.uniform1i(G.ter.u.uScnD, 7); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0);
     G.empty = gl.createVertexArray(); G.quad = gl.createVertexArray(); gl.bindVertexArray(G.quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null); G.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); const ix = PL.tileIndices(TILE_N); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); G.nIdx = ix.length;
     G.mesh = plantMeshes().map((m) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m, gl.STATIC_DRAW); return { b, n: m.length / 7 }; });
@@ -2195,8 +2222,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (!bare) grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on && !bare) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (wetLater.length) { // the water over the ground drawn first, and over what stands in it
-      u = G.ter.u; gl.useProgram(G.ter.p); gl.uniform1f(u.uPass, 2); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      for (const [t, part] of wetLater) tileDraw(t, part); gl.disable(gl.BLEND); gl.depthMask(true); }
+      // What the water reflects: the picture so far (colour and depth), copied out of the many-sampled target it is drawn in.
+      // Only with the picture passes on (Filmic light); without them the water reflects the sky alone, as before.
+      const mirror = post && PO.active && PO.res && !WL && !(GD.off & 1024);
+      if (mirror) { const pw = PO.w, ph = PO.h; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, PO.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, PO.res.fbo); gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, PO.ms.fbo); }
+      u = G.ter.u; gl.useProgram(G.ter.p); gl.uniform1f(u.uPass, 2); gl.uniform1f(u.uTime, now / 1000 % 1000);
+      gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, mirror ? PO.res.tex : G.blank); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mirror ? PO.res.depth : G.blank); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uScnP, Pm[10], Pm[14], mirror ? 1 : 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      for (const [t, part] of wetLater) tileDraw(t, part); gl.disable(gl.BLEND); gl.depthMask(true);
+      if (mirror) { gl.uniform4f(u.uScnP, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0); } }
     if (A.cover > 0 && !WL) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
       const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao);

@@ -576,7 +576,7 @@ function drawShadowLayer(i,time,d,R){const L=SHADOW.L[i],whole=i===SHADOW.NL-1,t
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.5,6);SHADOW.pass=true;
   commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),-1);uniform1(terrainProgram,'uContour',0);uniform1(terrainProgram,'uGroundTex',0);uniform1(terrainProgram,'uBare',1);uniform1(terrainProgram,'uVE',1);uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D_ARRAY,barkTexture);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uGround'),2);gl.activeTexture(gl.TEXTURE0);
-  drawTerrain(SHADOW.mats.subarray(i*16,i*16+16),whole?1:0);if(!S.bare){drawForest(proj,view,time);drawImported(proj,view);}if(typeof drawBuildings==='function')drawBuildings(proj,view,time);
+  drawTerrain(SHADOW.mats.subarray(i*16,i*16+16),whole?1:0);if(!S.bare){drawForest(proj,view,time);drawImported(proj,view);}if(typeof drawBuildings==='function')drawBuildings(proj,view,time);if(typeof drawGeology==='function')drawGeology(proj,view,time);
   SHADOW.pass=false;gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);}
 function renderShadowMap(time){const sd=getSunDir(),n=Math.hypot(...sd),d=[sd[0]/n+1e-4,sd[1]/n,sd[2]/n],NL=SHADOW.NL,Ls=SHADOW.L;SHADOW.tick++;
   if(SHADOW.soft&&performance.now()-(SHADOW.last||0)>1500){SHADOW.dirty=true;SHADOW.soft=false;}
@@ -1236,7 +1236,7 @@ const p=S.deciduous/100,span=Math.max(1,S.max-S.min),demo=S.source==='demo',H=S.
 const wetAt=(x,z)=>Math.max(H?fieldAt(H.wet,x,z):0,landWet(x,z)),chanAt=(x,z)=>H?fieldAt(H.chanDist,x,z):1e9;
 // Water and the active channel (the bed and its bars, scoured: nothing grows there) — from the channels where they are cut.
 const wDepth=typeof waterDepthAt==='function'?waterDepthAt:()=>-1;
-const inWater=(x,z,pad)=>wDepth(x,z)>.02||(typeof onRoadAt==='function'&&onRoadAt(x,z,pad))||(H&&(H.water[gridIndex(x,z)]||chanAt(x,z)<pad))||(CHAN.field&&(()=>{const zn=chanZone(x,z);return zn===1||zn===2||chanEdge(x,z)<pad*.5;})());
+const inWater=(x,z,pad)=>wDepth(x,z)>.02||(typeof onRoadAt==='function'&&onRoadAt(x,z,pad))||(typeof geologyGround==='function'&&geologyGround(x,z)!=null)||(H&&(H.water[gridIndex(x,z)]||chanAt(x,z)<pad))||(CHAN.field&&(()=>{const zn=chanZone(x,z);return zn===1||zn===2||chanEdge(x,z)<pad*.5;})());
 const nearStream=(x,z,d)=>CHAN.field?(()=>{const zn=chanZone(x,z);return zn>0&&zn<=4||chanEdge(x,z)<d-3.5;})():Math.abs(z-riverZ(x))<d;
 let snagCount=0;
 // A share of the stems are standing dead (more on wet ground, where trees drown): bare, broken-topped, shorter than the live canopy.
@@ -1553,6 +1553,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
   if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);
+  if(typeof drawGeology==='function')drawGeology(proj,view,time,!!shot); // bedrock, cliffs and boulders from the Geological Studio (geology.js)
   if(ground&&typeof drawWater==='function'&&!S.hillshade)drawWater(proj,view,time);
   if(shot){gl.bindVertexArray(null);return;} // a capture: none of what follows the viewer
   drawAvatar(proj,view,S.dt||.016);
@@ -1592,7 +1593,7 @@ function captureTopDown(opts={}){const W=S.width,D=S.depth,cap=Math.min(4096,gl.
   return out;}
 // Tobler's hiking function: walking pace against slope, as a share of the pace on the level (fastest on a gentle downgrade).
 function toblerFactor(x,z,dx,dz){const l=Math.hypot(dx,dz)||1,g=(rawHeightAt(x+dx/l*2,z+dz/l*2)-rawHeightAt(x,z))/2;return Math.exp(-3.5*Math.abs(g+.05))/Math.exp(-3.5*.05);}
-function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);navFrame(dt);
+function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(dt,.07);navFrame(dt);
   if(S.tour.playing){tourStep(dt);return;}
   if(S.mode==='drive'&&typeof driveUpdate==='function'){driveUpdate(dt);return;}
   let front=(k.has('w')||k.has('arrowup')?1:0)-(k.has('s')||k.has('arrowdown')?1:0)-n.jy;
@@ -1623,7 +1624,9 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav;dt=Math.min(dt,.07);navFra
     // The figure turns to face the way it is going.
     const want=Math.atan2(dx,-dz);let d=((want-S.facing+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;S.facing+=d*Math.min(1,dt*10);}
   if(S.mode==='walk'){c.x=clamp(c.x,-S.width*.485,S.width*.485);c.z=clamp(c.z,-S.depth*.485,S.depth*.485);} // back onto the square, if flight had left it
-  const away=Math.abs(c.x)>S.width/2||Math.abs(c.z)>S.depth/2,sg=away&&typeof surroundGround==='function'?surroundGround(c.x,c.z):null,ground=sg!=null?sg:heightAt(c.x,c.z);
+  const away=Math.abs(c.x)>S.width/2||Math.abs(c.z)>S.depth/2,sg=away&&typeof surroundGround==='function'?surroundGround(c.x,c.z):null;let ground=sg!=null?sg:heightAt(c.x,c.z);
+  // Rock from the Geological Studio (geology.js) is solid: the walker stands on an outcrop, and a step up more than ~1.4 m (a cliff) is refused.
+  if(!away&&typeof geologyGround==='function'){const rg=geologyGround(c.x,c.z);if(rg!=null&&rg>ground){if(S.mode==='walk'&&rg-(c.y-2.05)>1.4&&S.air<=0){c.x=was[0];c.z=was[1];ground=Math.max(heightAt(c.x,c.z),geologyGround(c.x,c.z)??-1e9);}else ground=rg;}}
   if(S.mode==='walk'){
     // Jump: a simple ballistic hop; the eye otherwise follows the ground with a little easing, and bobs with the stride in first person.
     if((k.has(' ')||k.has('space'))&&S.air<=0&&S.vy<=0)S.vy=4.4;
@@ -2079,6 +2082,7 @@ document.querySelectorAll('.mode-button').forEach(b=>b.addEventListener('click',
 function canvasTap(e){const used=canvasTapTool(e);if(used)NAVG.tapUsed=performance.now();return used;}
 function canvasTapTool(e){if(!$('helpModal').hidden)return true;
   if(typeof earthClick==='function'&&earthClick(e))return true;
+  if(typeof geologyClick==='function'&&geologyClick(e))return true; // the Geological Studio's tools (geology.js)
   if(typeof paintClick==='function'&&paintClick(e))return true;
   if(window.VegApp&&VegApp.onCanvasClick(e))return true;
   if(typeof identifyClick==='function'&&identifyClick(e))return true;
@@ -2163,7 +2167,7 @@ $('navHintClose').addEventListener('click',()=>{try{localStorage.setItem('ozone.
 $('orbitStyle').value=NAVG.style;
 $('orbitStyle').addEventListener('change',e=>{NAVG.style=e.target.value==='classic'?'classic':'grab';try{localStorage.setItem('ozone.orbitStyle',NAVG.style);}catch(err){}navReset();if(S.mode==='orbit'){if(NAVG.style==='grab')navReseat();navHint(NAVG.style==='grab');}S.dragging=S.panning=false;});
 canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];S.dragAt=[e.clientX,e.clientY];
-  if(typeof earthPointerDown==='function'&&earthPointerDown(e)||typeof paintPointerDown==='function'&&paintPointerDown(e)){ // a tool has the press; what it leaves to the view (middle, right, Alt) moves and turns it
+  if(typeof earthPointerDown==='function'&&earthPointerDown(e)||typeof geologyPointerDown==='function'&&geologyPointerDown(e)||typeof paintPointerDown==='function'&&paintPointerDown(e)){ // a tool has the press; what it leaves to the view (middle, right, Alt) moves and turns it
     if(S.dragging&&e.pointerType==='mouse'&&grabNav()){S.dragging=false;navBegin(e.button===1?'pan':'turn',e.clientX,e.clientY,e.button,true);}return;}
   if(e.pointerType==='mouse'&&S.mode==='orbit'){
     if(NAVG.style==='grab'){navBegin(e.button===2||e.button===0&&navMod(e)?'turn':'pan',e.clientX,e.clientY,e.button);if(e.button===1)e.preventDefault();}

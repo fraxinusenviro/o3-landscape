@@ -1257,6 +1257,44 @@ in a minute) with the clouds racing; moving the hour stops it.
 no ray marching. Cloud shadows add three noise octaves to each lit pixel of the ground and plants while there are clouds;
 under water the caustics take their place.
 
+## Geological Studio (Geology tab)
+
+Bedrock outcrops, cliffs, escarpments, boulders and glacial erratics made by **LITHOS**, a procedural geology engine
+(`lithos.js`, run in workers by `lithos-worker.js`), placed on the terrain and drawn with the rest of the scene
+(`geology.js`, `geology-studio.js`). **Procedural approximations, not surveyed geology.** The design notes and stated
+limits are in `docs/GEOLOGY.md`.
+
+**Where it sits.** *Geology* on the ribbon has the studio, the tools (*Select*, *Point*, *Line*, *Polygon*, *Move*,
+*Rotate*), *New seed*, *Delete*, *Undo* / *Redo*, the exports and *Show*. The studio is a **Geology** tab of the editor
+(beside Properties and Tool; on a phone, in the editor sheet). *Contents* has a Geology group listing each exposure
+with its eye, and the plan view a *Geology* layer.
+
+**Drawing.** *Point* places a boulder, an erratic or a small outcrop at a click; *Line* draws a cliff, escarpment or ridge
+along its crest; *Polygon* draws the outline of an outcrop or a limestone pavement. Double-click or Enter finishes; Esc
+clears. All three work in the 3D view and on the plan view. A polygon's rock is cut to the outline exactly, holes
+included; a long line or a large polygon is made in pieces whose beds run straight across their joints.
+
+**The studio** edits the selected exposure, or — with nothing selected — the recipe the next one of that kind is drawn
+with. It has the thirteen scenarios as cards (bedded, carbonate, metamorphic, crystalline, glacial and volcanic, each
+saying which kind of feature it suits) and two boulder recipes; the nine lithologies (granite, sandstone, limestone,
+slate, gneiss, basalt, conglomerate, quartzite and schist); placement (name, *Strike follows* the compass or the rock,
+scale, heading, form, erosion process); and every parameter by section — form, material, structure (bedding, dip,
+strike, folds, joints, veins), stratigraphy and faulting, process and weathering, terrain (burial, *Terrain conformance*,
+soil cover), surface material and mesh resolution. A changed value is marked, and its dot puts it back to the preset's.
+Each slider is one step of Undo when it is released.
+
+**On the ground.** Rock is sunk into the true elevation (never the exaggerated display) and its top can follow the
+ground; talus lies on it. The walker stands on outcrops and cannot step up a cliff; the vehicle drives round rock; new
+trees avoid rock when the forest is next grown. Rock casts and takes the sun's shadows and fades into the haze. Up close
+it carries the full procedural material — beds, folds, joints, veins, crystals, weathering, lichen and a photographic
+rock face — and three levels of detail switch by distance; on a phone, coarser meshes and a shorter distance for the
+full material.
+
+**Kept and shared.** An exposure is a recipe and a place, never a mesh: it is kept with the project (or in this browser
+per terrain), placed again by its longitude and latitude, and made again from its recipe — the same rock every time.
+*Recipes* exports them as GeoJSON (WGS 84) and *Import* reads them back; *Export .glb* writes the selected exposure, or all
+shown ones, as a glTF anchored by longitude, latitude and elevation.
+
 ## Ways of looking: hillshade, elevation colours, depth to water (`display.js`)
 
 None of these changes an elevation or a model result.

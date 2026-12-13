@@ -398,9 +398,11 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     if (window.WackyLibrary) for (const it of S.placed) { if (it.item.charCodeAt(0) !== 119) continue; const m = WackyLibrary.model(it.item); if (!m || m.height * it.scale < 0.7) continue; addO(it.x, it.z, Math.min(3.5, Math.min(m.size[0], m.size[2]) * 0.45 * it.scale)); n++; }
     // Structures (structures.js): a turbine's tower.
     if (window.OzoneStructures && OzoneStructures.footOf) for (const it of S.placed) { if (!OzoneStructures.isStructure(it.item)) continue; const r = OzoneStructures.footOf(it); if (r > 0) { addO(it.x, it.z, Math.min(3.5, r)); n++; } }
+    // Rock from the Geological Studio (geology.js): circles round the cells where it stands more than 0.9 m proud of the ground.
+    if (window.Geology && Geology.obstacles) for (const [x, z, r] of Geology.obstacles()) { addO(x, z, Math.min(3.5, r)); n++; }
     DRIVE.obst = map; DRIVE.obstN = n;
   }
-  function obstacleSig() { let n = 0; for (const g of forestGroups) n += g.n; return (S.forestRev || 0) + ':' + n + ':' + S.placed.length; }
+  function obstacleSig() { let n = 0; for (const g of forestGroups) n += g.n; return (S.forestRev || 0) + ':' + n + ':' + S.placed.length + ':' + (window.Geology ? Geology.state.rev + (Geology.state.visible ? 'v' : 'h') : ''); }
   function collide() {
     if (!DRIVE.collide || !DRIVE.obst) return;
     const D = DRIVE, rc = HALF_W * 0.94, reach = Math.max(0, HALF_L - rc), bounce = D.wacky ? 1.9 : 1.15;

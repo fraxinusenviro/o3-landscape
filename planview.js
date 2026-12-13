@@ -22,7 +22,7 @@
   let pane = null; const $p = (id) => (pane && pane.querySelector('#' + id)) || document.getElementById(id);
   // The pane can live in another window (popout.js moves it): these follow it there.
   const hostWin = () => (pane && pane.ownerDocument.defaultView) || window, popped = () => hostWin() !== window;
-  const PV = { open: false, scale: 1, cx: 0, cz: 0, tool: 'brush', erase: false, layers: { hill: true, terrain: '', contours: false, interval: 0, imagery: false, imgAlpha: 0.85, water: true, paint: true, paintAlpha: 0.6, grass: true, models: true, data: true,
+  const PV = { open: false, scale: 1, cx: 0, cz: 0, tool: 'brush', erase: false, layers: { hill: true, terrain: '', contours: false, interval: 0, imagery: false, imgAlpha: 0.85, water: true, paint: true, paintAlpha: 0.6, grass: true, models: true, geology: true, data: true,
       stands: false, standAlpha: 0.6, wet: false, roads: true, bldg: true, chm: false, chmAlpha: 0.85, canopy: false, canopyAlpha: 1, shot: false, shotAlpha: 1, shotGround: true, order: {}, toc: true, legend: {} },
     hill: null, hillKey: '', cont: null, contKey: '', img: null, imgKey: '', imgState: '', pointer: null, op: null, poly: null, pointers: new Map(), pinch: null, space: false, dirty: true, terrainVer: 0 };
   try { Object.assign(PV.layers, JSON.parse(localStorage.getItem('ozone.planview') || '{}')); } catch (e) { /* first visit */ }
@@ -60,6 +60,7 @@
   const alpha = (id, what) => `<input id="${id}" class="range" type="range" min="10" max="100" step="5" aria-label="${what} opacity" title="${what} opacity" />`;
   const TOC = [
     ['project', 'Project', [
+      ['geology', 'pvGeology', 'Geology', 'Bedrock exposures, cliffs, boulders and erratics from the Geological Studio'],
       ['models', 'pvModels', 'Models', 'Models placed or scattered'],
       ['data', 'pvData', 'Data layers', "The project's data layers (GIS sources added to it)", '<button type="button" class="pv-btn pv-datab" id="pvDataBtn" title="Data layers: show, hide, order and add" aria-haspopup="true">SOURCES ▾</button>']]],
     ['ref', 'Reference', [
@@ -394,6 +395,7 @@
       grass: () => { if (window.GrassPaint) GrassPaint.planDraw(ctx, sx0, sz0, sw, sh, crisp, grassing() ? 0.85 : 0.6); },
       shot: () => { if (PV.shot) { ctx.globalAlpha = Lr.shotAlpha; ctx.drawImage(PV.shot.canvas, sx0, sz0, sw, sh); ctx.globalAlpha = 1; } },
       canopy: () => { const c = canopyCanvas(); if (c) { ctx.globalAlpha = Lr.canopyAlpha; ctx.drawImage(c, sx0, sz0, sw, sh); ctx.globalAlpha = 1; } },
+      geology: () => { if (window.Geology) Geology.planDraw(ctx, toScreen, PV.scale, false); }, // the Geological Studio's exposures (geology.js)
       data: () => { if (window.DataLayers) DataLayers.planDraw(ctx, dpr, PV.scale, PV.cx, PV.cz, W, H); }, // the project's data layers (datalayers.js)
       roads: drawRoads, bldg: drawBuildingPlan,
       contours: () => { if (PV.cont) drawContours(); },
@@ -534,7 +536,7 @@
   for (const b of pane.querySelectorAll('.pv-tool[data-tool]')) b.addEventListener('click', () => { if (b.dataset.tool !== 'picker') PV.lastTool = b.dataset.tool; else PV.lastTool = PV.tool === 'picker' ? PV.lastTool : PV.tool; setTool(b.dataset.tool); b.blur(); });
   $p('pvErase').addEventListener('click', (e) => { setErase(!PV.erase); e.currentTarget.blur(); });
   const bindCheck = (id, k, after) => { const c = $p(id); c.checked = !!PV.layers[k]; c.addEventListener('change', () => { PV.layers[k] = c.checked; keepLayers(); credit(); tocSync(); if (after) after(c.checked); draw(); }); };
-  bindCheck('pvHill', 'hill'); bindCheck('pvCont', 'contours'); bindCheck('pvImg', 'imagery'); bindCheck('pvWater', 'water'); bindCheck('pvPaint', 'paint'); bindCheck('pvGrass', 'grass'); bindCheck('pvModels', 'models'); bindCheck('pvData', 'data');
+  bindCheck('pvHill', 'hill'); bindCheck('pvCont', 'contours'); bindCheck('pvImg', 'imagery'); bindCheck('pvWater', 'water'); bindCheck('pvPaint', 'paint'); bindCheck('pvGrass', 'grass'); bindCheck('pvModels', 'models'); bindCheck('pvGeology', 'geology'); bindCheck('pvData', 'data');
   bindCheck('pvStands', 'stands'); bindCheck('pvWet', 'wet'); bindCheck('pvRoads', 'roads'); bindCheck('pvBldg', 'bldg'); bindCheck('pvChm', 'chm'); bindCheck('pvCanopy', 'canopy');
   bindCheck('pvShot', 'shot', (on) => { if (on && !PV.shot) renderShot(); });
   { const c = $p('pvShotGround'); c.checked = PV.layers.shotGround !== false; c.addEventListener('change', () => { PV.layers.shotGround = c.checked; keepLayers(); renderShot(); }); }

@@ -231,7 +231,24 @@
     const RCV = new Int32Array(M).fill(-1), A = new Float32Array(M), WET = new Float32Array(M);
     for (let k = 0; k < M; k++) { climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], Math.max(0, E[k]), cl); WET[k] = cl[1]; A[k] = E[k] > 0 ? CA[k % (N * N)] * (0.2 + 1.3 * cl[1] * cl[1]) : 0;
       if (E[k] <= 0) continue; let best = -1, bs = Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; } } RCV[k] = best; }
-    for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
+    // HYBRID ROUTING (experimental, opt.routing 'hybrid'; off by default, when the area is summed down the D8 receivers as
+    // always): on the hillslopes, where a cell drains less than HYB_CAPTURE, its area is SPLIT between the two neighbours
+    // of the steepest facet of its own tangent plane (D-infinity, Tarboton 1997, on the cube-sphere's true neighbour
+    // geometry: dinfFan); past it, the whole of it goes down the D8 receiver, so the channels are the same single
+    // threads either way (STRATA v4's hybrid). Only to neighbours taken earlier by the fill, so it stays acyclic and every
+    // cell's area reaches the sea exactly once (conserved: test/planetenv.test.js).
+    let splits = 0, areaIn = 0; for (let k = 0; k < M; k++) areaIn += A[k];
+    if (opt && opt.routing === 'hybrid') { const xs = new Float64Array(8), ys = new Float64Array(8), dz = new Float64Array(8), id = new Int32Array(8), fo = [0, 0, 0, 0], HYB_CAPTURE = 0.10e6;
+      for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r < 0) continue;
+        if (A[c] >= HYB_CAPTURE) { A[r] += A[c]; continue; }
+        const ux = P[c * 3], uy = P[c * 3 + 1], uz = P[c * 3 + 2]; let ex = uz, ez = -ux, el = Math.hypot(ex, ez); if (el < 1e-9) { ex = 0; ez = -1; el = 1; } ex /= el; ez /= el;
+        const nx = uy * ez, ny = uz * ex - ux * ez, nz = -uy * ex; let cnt = 0; // n = u × e
+        for (let q = 0; q < 8; q++) { const nb = NB[c * 8 + q]; if (nb === c) continue; let dup = false; for (let w = 0; w < cnt; w++) if (id[w] === nb) { dup = true; break; } if (dup) continue;
+          const vx = P[nb * 3] - ux, vy = P[nb * 3 + 1] - uy, vz = P[nb * 3 + 2] - uz; id[cnt] = nb; xs[cnt] = (vx * ex + vz * ez) * R; ys[cnt] = (vx * nx + vy * ny + vz * nz) * R; dz[cnt] = F[nb] - F[c]; cnt++; }
+        if (dinfFan(xs, ys, dz, cnt, fo) < 0) { A[r] += A[c]; continue; }
+        const a = id[fo[0]], b = id[fo[1]]; if (rank[a] >= rank[c] || rank[b] >= rank[c]) { A[r] += A[c]; continue; }
+        if (fo[2] >= 1 || a === b) A[a] += A[c]; else { A[a] += A[c] * fo[2]; A[b] += A[c] * (1 - fo[2]); splits++; } } }
+    else for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
     // LAKES: what the fill raised, in connected pieces; each at the level of its highest filled cell (its spill).
     const LK = new Int32Array(M).fill(-1), lakes = []; const stack = [];
     for (let k = 0; k < M; k++) { if (LK[k] !== -1 || E[k] <= 0 || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false, inflow: 0 }; lakes.push(L); stack.push(k); LK[k] = id;
@@ -290,6 +307,14 @@
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
     const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans };
+    D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
+    // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
+    // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
+    // attributes (planetenv.js): height above the nearest drainage is the ground less that level. Downstream first (ord).
+    if (opt && opt.fields) { const DRN = new Float32Array(M);
+      for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; DRN[k] = E[k] <= 0 ? 0 : lakeAt(k) ? lakes[LK[k]].level : ST[k] ? VF[k] : r >= 0 ? DRN[r] : F[k]; }
+      // The ledger: every cell's own area, against what reached the sea or a sink (they agree: nothing lost, nothing counted twice).
+      let areaOut = 0; for (let k = 0; k < M; k++) if (RCV[k] < 0) areaOut += A[k]; D0.AREA = A; D0.DRN = DRN; D0.ledger = { areaIn, areaOut }; }
     if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
   }
@@ -408,6 +433,27 @@
     function bridges() { const out = []; for (let l = 0; l + 1 < L.length; l++) { let cur = null; for (let i = L[l]; i < L[l + 1]; i++) { if (B[i]) { if (!cur) { cur = [Math.max(L[l], i - 1)]; out.push(cur); } cur.push(i); } else if (cur) { cur.push(i); cur = null; } } } return out; }
     return { ask, grade, inTile, bridges, lineOf: (i) => SEGL[i], data: Rd, width: (k) => ROAD_W[k], towns: Rd.T.length / 3, lines: L.length - 1, points: ns };
   }
+  /** D-INFINITY ON AN IRREGULAR FAN (Tarboton 1997, generalised). A cell's n neighbours in its own tangent plane (xs, ys:
+   *  metres east and north of it; dz: their height less its own), at any spacing and in any order (the cube-sphere's cells are
+   *  not square, and turn at a face's edge). The fan is sorted by bearing; each pair of neighbours next to each other (less
+   *  than half a turn apart) is a FACET, the plane through the cell and the two. The steepest descent of each facet is
+   *  found; if it falls inside the facet, the flow is split between the two by angle (all to the first at its bearing, all to
+   *  the second at the other's); if not, the facet's steeper edge takes it all. Into out: [first, second, the first's share,
+   *  the slope (m/m)], the first two indices into the fan. Returns the slope, or -1 if nothing is downhill. On a square
+   *  grid this is Tarboton's own (test/planetenv.test.js: STRATA v4's control, 1 - 19/45 on a plane falling 19° off east). */
+  const FAN = new Int32Array(8), FANA = new Float64Array(8);
+  function dinfFan(xs, ys, dz, n, out) {
+    for (let i = 0; i < n; i++) { const a = Math.atan2(ys[i], xs[i]); let j = i; while (j > 0 && FANA[j - 1] > a) { FANA[j] = FANA[j - 1]; FAN[j] = FAN[j - 1]; j--; } FANA[j] = a; FAN[j] = i; }
+    let best = 0, found = false;
+    for (let q = 0; q < n; q++) { const a = FAN[q], b = FAN[(q + 1) % n], ta = FANA[q]; let gap = FANA[(q + 1) % n] - ta; if (n === 1) break; if (gap <= 0) gap += 2 * PI; if (gap >= PI - 1e-9) continue;
+      const det = xs[a] * ys[b] - ys[a] * xs[b]; if (Math.abs(det) < 1e-12) continue;
+      const gx = (dz[a] * ys[b] - ys[a] * dz[b]) / det, gy = (xs[a] * dz[b] - dz[a] * xs[b]) / det, gm = Math.hypot(gx, gy);
+      if (gm > 1e-12) { let rel = Math.atan2(-gy, -gx) - ta; while (rel < 0) rel += 2 * PI; while (rel >= 2 * PI) rel -= 2 * PI;
+        if (rel <= gap) { if (gm > best) { best = gm; out[0] = a; out[1] = b; out[2] = 1 - rel / gap; out[3] = gm; found = true; } continue; } }
+      for (const v of [a, b]) { const s = -dz[v] / Math.hypot(xs[v], ys[v]); if (s > best) { best = s; out[0] = v; out[1] = v; out[2] = 1; out[3] = s; found = true; } } }
+    if (n === 1 && dz[0] < 0) { const s = -dz[0] / Math.hypot(xs[0], ys[0]); out[0] = 0; out[1] = 0; out[2] = 1; out[3] = s; return s; }
+    return found ? best : -1;
+  }
   /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
   function hydroQuery(D) {
     const { R, N, cell, LK, levels, PCA, first } = D, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
@@ -476,7 +522,8 @@
         else if (s > 0) e = Math.max(e, lv + 0.02 + 0.08 * sstep(0, 2, s)); else { const r = 2 * q.d / q.w; e = Math.max(e, lv - 0.12 * (1 - r * r)); q.Le = lv + 0.02; q.g = 1; q.S = lv - 1; } } }
       return e;
     }
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
+    const FQ = { k: -1, area: 0, drain: 0 }, field = D.AREA && D.DRN ? (x, y, z) => { const k = cellOf(x, y, z); FQ.k = k; FQ.area = D.AREA[k]; FQ.drain = D.DRN[k]; return FQ; } : null;
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
   }
 
   function make(params, edits) {
@@ -624,11 +671,13 @@
     function setCover(o) { o = normalize({ ...p, ...o }); LC.open = p.open = o.open; LC.dens = p.dens = o.dens; LC.cover = p.cover = o.cover; }
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
-    const hydroData = (cap) => hydrology(R, p.seed, ground, climate, { roads: p.roads, cap }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
+    // How the rivers are worked out beyond the defaults (experimental; none by default): { routing: 'hybrid', fields: true }.
+    let HO = {}; const setHydroOptions = (o) => { HO = { ...(o || {}) }; };
+    const hydroData = (cap, o) => hydrology(R, p.seed, ground, climate, { ...HO, ...(o || {}), roads: p.roads, cap }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
-    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
+    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, setHydroOptions, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -980,5 +1029,5 @@
     return { land: land / count, top, share };
   }
 
-  return { RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return { dinfFan, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

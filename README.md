@@ -524,6 +524,15 @@ and shadowed with the rest; walking, a low ledge is stepped onto and stood on an
 **Rock formations** in the panel switches them off. Not modelled: a vehicle drives through them, trees are not kept off
 them, and the ground's own colour does not yet follow the province's rock.
 
+**Geology and environment (experimental, `planetenv.js`; Panel ▸ Geology and environment).** Off by default; with it off
+the planet is exactly as it was. A **Diagnostic** colours the ground by one attribute (province, bedrock lithology, bedding
+dip, fracture, erodibility, regolith, surficial material, exposure, drained area, height above drainage, depth to water,
+wetland potential, soil drainage), with a legend and a **point inspector** for the middle of the view. **Structural
+geology** makes the rock formations follow a structural framework (provinces from the relief, not the biome; each formation
+the bed it stands in). **Hybrid D∞ routing** splits hillslope flow between two neighbours on the sphere's own cells. The
+water and soil attributes are proxies from the planet's own ground, climate and drainage, not measurements. Adapted from
+STRATA v4; see `docs/STRATA-INTEGRATION.md`.
+
 **Stones and boulders (`rockgen.js`).** Within 110 m of the eye the ground carries real stones, each a mesh made by
 `OzoneRockGen` (the technique follows the MIT-licensed Rock Generator, bamyazi.github.io/RockGenerator; its notice is in
 the file's header). A stone starts as a superellipsoid on an icosphere, is cut by fracture planes and chips (a soft

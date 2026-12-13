@@ -106,6 +106,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <label class="gv-row" id="gvBrushRow" hidden title="The brush's radius on the ground">Brush <input id="gvBrush" class="range" type="range" min="0" max="100" step="1" /><output id="gvBrushValue"></output></label>
 <div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
 <small id="gvEdits"></small></div></details>
+<details class="gv-sec gv-tools" data-sec="env"><summary>Geology and environment (experimental)</summary><div class="gv-sbody">
+<label class="gv-row" title="Experimental diagnostics: the planet's ground coloured by one environmental attribute (planetenv.js). Every one is a PROXY made from the planet's own elevation, climate and drainage, not a measurement. Off: the ground as it is drawn">Diagnostic <select id="gvEnvLayer"></select></label>
+<label class="gv-check" title="Experimental. The rock formations follow a structural geology: provinces from the relief and the seed (not the biome), and each formation the bed it stands in, with its strata, dip, folds and faults. Off: as before"><input id="gvEnvStruct" type="checkbox" /> Structural geology</label>
+<label class="gv-check" title="Experimental. On hillslopes the drained area is split between two neighbours (D-infinity on the sphere's own cells); channels are still single threads. Works the rivers out again. Off: D8, as before"><input id="gvEnvHybrid" type="checkbox" /> Hybrid D&#8734; routing</label>
+<div id="gvEnvLegend" class="gv-envlegend"></div>
+<details class="gv-gdbg"><summary>Point inspector</summary><output id="gvEnvInspect" class="gv-envinspect">Choose a diagnostic, or turn the structural geology on.</output></details>
+</div></details>
 <details class="gv-sec gv-tools" data-sec="plants"><summary>Plants, land cover and ground</summary><div class="gv-sbody">
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
@@ -1021,7 +1028,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function makeTile(f, L, ix, iy) {
     const key = f + '/' + L + '/' + ix + '/' + iy; let t = tiles.get(key); if (t && !t.stale) return t;
-    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } const b = PL.buildTile(world, f, L, ix, iy, TILE_N); if (FL.on) standTint(b, L); t = upload(b); t.road = world.roads ? world.roads.inTile(f, L, ix, iy, b.center, 32) : null; tiles.set(key, t); return t;
+    if (t) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } const b = PL.buildTile(world, f, L, ix, iy, TILE_N); if (FL.on) standTint(b, L); if (ENV.layer !== 'off' && world.env) envTint(b, L); t = upload(b); t.road = world.roads ? world.roads.inTile(f, L, ix, iy, b.center, 32) : null; tiles.set(key, t); return t;
   }
   /** With the streamed forest on, the ground's canopy colour follows the forest's own stands (forestlayer.js): where the
    *  trees are too far to draw, the ground shows the same dark conifer stands and light hardwood stands they would. Not
@@ -1419,6 +1426,43 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * detail with its own colours, lit, shadowed and hazed like the rest. Walking, a low ledge is stepped onto and stood on (as
    * the stones are); a face higher than a step stops you. */
   const PGEO = window.OzonePlanetGeology, LITH = window.OzoneLithos, GEO_PHONE = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+  /* THE ENVIRONMENT (experimental, planetenv.js): a diagnostic colouring of the ground by one attribute, the structural geology
+   * for the rock formations, and hybrid routing for the rivers. All off by default, and with all off the planet is drawn,
+   * and its rivers worked out, exactly as before. Any of them on asks the hydrology for its drainage fields. */
+  const PENV = window.OzonePlanetEnv, ENV = { layer: lsGet('ozone.planetEnvLayer') || 'off', struct: lsGet('ozone.planetEnvStruct') === 'on', hybrid: lsGet('ozone.planetEnvHybrid') === 'on', at: 0, ms: 0, n: 0 };
+  if (!PENV || (ENV.layer !== 'off' && !PENV.LAYERS[ENV.layer])) ENV.layer = 'off';
+  /** The world's settings from ENV; true if the rivers must be worked out again. */
+  function envWorld() {
+    if (!world || !PENV) return false; const need = ENV.layer !== 'off' || ENV.struct || ENV.hybrid, ho = need ? (ENV.hybrid ? { fields: true, routing: 'hybrid' } : { fields: true }) : {};
+    const changed = JSON.stringify(world.hydroOptions) !== JSON.stringify(ho); world.setHydroOptions(ho); if (need) PENV.of(world, PL); world.geoMode = ENV.struct ? 'structural' : null; return changed;
+  }
+  /** A tile's ground coloured by the diagnostic layer (after buildTile): the land's vertices only; the shader still lights it. */
+  function envTint(b, L) {
+    const env = world.env; if (!env) return; const t0 = performance.now(), F = new Float32Array(b.data), U8 = new Uint8Array(b.data), I8 = new Int8Array(b.data), S = PL.VERT_BYTES, FW = S / 4, n = b.data.byteLength / S, R = world.R, a = {}, d = [0, 0, 0];
+    for (let o = 0; o < n; o++) { const q = o * S; if (I8[q + 19] & 7) continue; const x = F[o * FW] + b.center[0], y = F[o * FW + 1] + b.center[1], z = F[o * FW + 2] + b.center[2], r = Math.hypot(x, y, z); d[0] = x / r; d[1] = y / r; d[2] = z / r;
+      const e = r - R; if (e <= 0) continue; const up = (I8[q + 16] * d[0] + I8[q + 17] * d[1] + I8[q + 18] * d[2]) / 127, c = PENV.colour(ENV.layer, env.attributes(d, e, Math.acos(clamp(up, -1, 1)) * 180 / PI, 0, a)); if (!c) continue;
+      U8[q + 20] = Math.round(c[0]); U8[q + 21] = Math.round(c[1]); U8[q + 22] = Math.round(c[2]); U8[q + 23] = 0; }
+    ENV.ms += performance.now() - t0; ENV.n++;
+  }
+  function envLegend() {
+    const box = $p('gvEnvLegend'); if (!box) return; if (!PENV || ENV.layer === 'off') { box.innerHTML = ''; return; } const lg = PENV.legend(ENV.layer), sw = (c) => `rgb(${c.map(Math.round).join(',')})`;
+    const label = `<b>${PENV.LAYERS[ENV.layer]}</b>${/proxy|potential|Drained/.test(PENV.LAYERS[ENV.layer]) ? ' <i>(a proxy, not a measurement)</i>' : ''}`;
+    if (Array.isArray(lg)) box.innerHTML = label + lg.map(([t, c]) => `<span><i style="background:${sw(c)}"></i>${t}</span>`).join('');
+    else box.innerHTML = label + `<span class="gv-envramp"><em>${lg.low}</em><i style="background:linear-gradient(90deg,${lg.stops.map(sw).join(',')})"></i><em>${lg.high}</em></span>`;
+  }
+  const fmt = (v, k) => (isFinite(v) ? v.toFixed(k == null ? 1 : k) : '—');
+  /** What is at the middle of the view (or where the brush is): the attributes, for the inspector. */
+  function envInspect(force) {
+    const out = $p('gvEnvInspect'); if (!out || !world || !PENV || !world.env) return; const now = performance.now(); if (!force && now - ENV.at < 600) return; ENV.at = now;
+    const sec = out.closest('details'); if (!force && sec && !sec.open) return; const d = hover || pickAt(cv.clientWidth / 2, cv.clientHeight / 2) || unit(cam.pos), a = world.env.sample(d), ll = PL.latLon(d);
+    out.textContent = `${fmt(ll[0], 4)}°, ${fmt(ll[1], 4)}° · ${fmt(a.e)} m${a.e <= 0 ? ' (under water: the bed)' : ''} · slope ${fmt(a.slope)}°\n${a.provinceName} · ${a.lithology}${isFinite(a.dip) && a.dip > 0 ? ` · dip ${fmt(a.dip, 0)}° toward ${fmt(a.dipDir, 0)}°` : ''}\n` +
+      `fracture ${fmt(a.fracture, 2)} · erodibility ${fmt(a.erodibility, 2)} · permeability ${fmt(a.permeability, 2)}\nregolith ${fmt(a.regolith)} m (proxy) · ${a.surficialName} · exposure ${fmt(a.exposure, 2)}\n` +
+      (a.hydro ? `drained ${fmt(a.area / 1e4, 1)} ha · above drainage ${fmt(a.hand)} m · wetness ${fmt(a.twi)}\ndepth to water ${fmt(a.dtw)} m (proxy) · wetland ${fmt(a.wetland, 2)} (proxy)\n${a.soilName} (proxy)` : 'drainage fields: being worked out') + `\nproxies from the planet's own ground, climate and drainage; not measured or calibrated`;
+  }
+  function envSet(o) {
+    Object.assign(ENV, o); if ($p('gvEnvLayer')) { $p('gvEnvLayer').value = ENV.layer; $p('gvEnvStruct').checked = ENV.struct; $p('gvEnvHybrid').checked = ENV.hybrid; } lsSet('ozone.planetEnvLayer', ENV.layer); lsSet('ozone.planetEnvStruct', ENV.struct ? 'on' : 'off'); lsSet('ozone.planetEnvHybrid', ENV.hybrid ? 'on' : 'off');
+    if (!world) return; const again = envWorld(); envLegend(); geoDrop(); redraw(); if (again) waterAsk(); envInspect(true);
+  }
   const GEO = { on: !!(PGEO && LITH) && lsGet('ozone.planetGeology') !== 'off', R: GEO_PHONE ? 420 : 650, tiles: new Map(), assets: new Map(), q: [], workers: null, seq: 0, stand: null, last: null, failed: 0 };
   function geoWorkers() {
     if (GEO.workers) return GEO.workers; GEO.workers = [];
@@ -1512,7 +1556,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (!HY.worker && !HY.none) { try { HY.worker = new Worker('planetworker.js'); HY.worker.onmessage = (ev) => { const m = ev.data; if (m.t === 'water') { HY.ms = m.ms; if (HY.cb) HY.cb(m); } };
       HY.worker.onerror = (e) => { console.warn('[planet] the water worker failed; the rivers are worked out on the page instead: ' + (e.message || e)); try { HY.worker.terminate(); } catch (x) { /* gone */ } HY.worker = null; HY.none = true; if (HY.cb) HY.cb(null); }; } catch (e) { HY.none = true; } }
     const local = () => setTimeout(() => { if (gen === HY.gen && world === w) done(w.hydroData()); }, 60);
-    if (HY.worker) { HY.cb = (m) => { if (!m) local(); else if (m.gen === gen) done(m.D); }; HY.worker.postMessage({ t: 'water', p: world.p, edits: world.edits.map((s) => ({ ...s })), gen }); } else local();
+    if (HY.worker) { HY.cb = (m) => { if (!m) local(); else if (m.gen === gen) done(m.D); }; HY.worker.postMessage({ t: 'water', p: world.p, edits: world.edits.map((s) => ({ ...s })), gen, ho: world.hydroOptions }); } else local();
   }
   function forestFree(c) { if (c.buf) { gl.deleteBuffer(c.buf); FL.tot.freed++; } }
   /** Forget the cells within `reach` metres of d (all of them, with no d): what was done to the ground there is theirs to obey. */
@@ -1709,6 +1753,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     GD.quality = lsGet('ozone.planetQuality') === '1' ? 1 : 0; $p('gvQuality').value = String(GD.quality); $p('gvQuality').addEventListener('change', (e) => { GD.quality = Number(e.target.value) ? 1 : 0; lsSet('ozone.planetQuality', String(GD.quality)); });
     $p('gvGView').addEventListener('change', (e) => { GD.view = Number(e.target.value) || 0; }); for (const c of el.querySelectorAll('[data-gvoff]')) c.addEventListener('change', () => { GD.off = 0; for (const q of el.querySelectorAll('[data-gvoff]')) if (q.checked) GD.off |= Number(q.dataset.gvoff); });
     $p('gvBench').addEventListener('click', () => { if (!world || bench) return; const o = $p('gvBenchOut'); o.textContent = 'flying…'; route().then((r) => { o.textContent = `${r.frames} frames · frame ${r.frameMs.p50.toFixed(1)} ms median, ${r.frameMs.p95.toFixed(1)} ms 95th · CPU ${r.cpuMs.p50.toFixed(1)} / ${r.cpuMs.p95.toFixed(1)} ms · ${r.canvas[0]}×${r.canvas[1]} · ${r.renderer}`; console.log('[planet] benchmark', r); }); });
+    { const sel = $p('gvEnvLayer'); sel.innerHTML = '<option value="off">Off</option>' + (PENV ? Object.keys(PENV.LAYERS).map((k) => `<option value="${k}">${PENV.LAYERS[k]}</option>`).join('') : ''); sel.value = ENV.layer; sel.disabled = !PENV;
+      sel.addEventListener('change', (e) => envSet({ layer: e.target.value })); $p('gvEnvStruct').checked = ENV.struct; $p('gvEnvStruct').disabled = !PENV; $p('gvEnvStruct').addEventListener('change', (e) => envSet({ struct: e.target.checked }));
+      $p('gvEnvHybrid').checked = ENV.hybrid; $p('gvEnvHybrid').disabled = !PENV; $p('gvEnvHybrid').addEventListener('change', (e) => envSet({ hybrid: e.target.checked })); envLegend(); }
     $p('gvGeology').checked = GEO.on; $p('gvGeology').disabled = !(PGEO && LITH); $p('gvGeology').addEventListener('change', (e) => { GEO.on = e.target.checked && !!(PGEO && LITH); lsSet('ozone.planetGeology', GEO.on ? 'on' : 'off'); if (!GEO.on) geoDrop(); });
     $p('gvRocks').checked = STN.on; $p('gvRocks').addEventListener('change', (e) => { STN.on = e.target.checked; lsSet('ozone.planetRocks', STN.on ? 'on' : 'off'); if (!STN.on) stoneDrop(); });
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
@@ -2350,7 +2397,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE0); SH.P = [k, 1 / n, tx, 0];
   }
   function render(now) {
-    raf = requestAnimationFrame(render); if (!active || !world) return; if (MAP.open) { last = now; return; } /* the map covers the globe: it is not drawn */ const c0 = performance.now(), rawDt = now - last, dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
+    raf = requestAnimationFrame(render); if (!active || !world) return; if (MAP.open) { last = now; return; } /* the map covers the globe: it is not drawn */ if (ENV.layer !== 'off' || ENV.struct) envInspect(); const c0 = performance.now(), rawDt = now - last, dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
     if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
     if (anim) stepAnim(dt); else move(dt); settle(); resize();
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
@@ -2469,7 +2516,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
     ensure(); p = PL.normalize(p); const ground = (q) => JSON.stringify({ ...q, open: 0, dens: 1, cover: 0 }), same = world && ground(world.p) === ground(p); // the land cover alone changed: the planet stays, what grows is drawn again
-    if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
+    if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); envWorld(); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
     thingsLoad(); syncTools(); coverOut(); wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);
@@ -2504,7 +2551,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   if (lsGet('ozone.startSource') === 'planet') UI().show('planet');
   window.OzonePlanetUI = { select, openSource, explore, land, state: () => ({ ...pick }) };
-  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, /** The rock formations made round the eye (planetgeology.js): up to n, as { lat, lon, radius (m), preset, province }. */ geology: (n) => [...GEO.assets.values()].slice(0, n || 50).map((a) => { const ll = PL.latLon(unit(a.center)); return { lat: ll[0], lon: ll[1], radius: a.radius, preset: a.preset, province: a.prov, center: a.center }; }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
+  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, /** The rock formations made round the eye (planetgeology.js): up to n, as { lat, lon, radius (m), preset, province }. */ geology: (n) => [...GEO.assets.values()].slice(0, n || 50).map((a) => { const ll = PL.latLon(unit(a.center)); return { lat: ll[0], lon: ll[1], radius: a.radius, preset: a.preset, province: a.prov, center: a.center }; }), /** The environment (experimental, planetenv.js): set({ layer, struct, hybrid }), the attributes at (lat, lon), the state and the diagnostic's cost. */ env: { set: (o) => envSet(o), at: (lat, lon) => (world && world.env ? world.env.sample(PL.dirOf(lat, lon)) : null), get state() { return { layer: ENV.layer, struct: ENV.struct, hybrid: ENV.hybrid, routing: world && world.hydro ? world.hydro.routing : null, fields: !!(world && world.hydro && world.hydro.field), tintMs: ENV.n ? ENV.ms / ENV.n : 0, tinted: ENV.n }; } }, cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6], q[7])); },
     set sun(v) { sunLon = v; }, /** The ground's quality and developer's views: { view, off, quality } (see GD). */ get ground() { return { ...GD }; }, set ground(o) { Object.assign(GD, o || {}); }, set atmosphere(id) { atmSet(id, true); }, get atmosphere() { return atmKey; }, route, set figure(id) { figSet(id); }, set figureView(v) { FG.near = v === 'near'; if ($p('gvFigView')) $p('gvFigView').value = FG.near ? 'near' : 'far'; }, get figure() { return FG.id; }, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),

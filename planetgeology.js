@@ -48,14 +48,27 @@
     alpine: { belt: 1.6, shield: 1.3, slate: 1 }, tundra: { shield: 1.6, belt: 1.2, slate: 1 }, taiga: { shield: 1.5 }, heath: { shield: 1.5, slate: 1 },
     temperate: { basin: 1.2, platform: 1.2 }, jungle: { platform: 1.3, basin: 1 }, steppe: { basin: 1.3 }, chaparral: { redbeds: 1.2, basin: 1 } };
 
-  /** The world's geology (made once and kept on the world): { provinceAt(d, biome), sitesIn(...), heightfield(...) }. */
+  /* THE STRUCTURAL MODE (experimental; world.geoMode 'structural' with world.env, planetenv.js, made): the province is the
+   * environment's (from the relief and the seed, not the biome), how much rock shows is its exposure potential, and the rock
+   * of each exposure is the BED at that place and height (its strata, dip, folds and faults), so the LITHOS preset follows
+   * the lithology rather than the province. The surface's own state still rules a site out (water, ice, a beach, a road).
+   * Without it (the default) everything is as it was. */
+  const LITH_PRESETS = [
+    { cliff: ['granite', 'glacial'], knoll: ['granite', 'exfol'] }, { cliff: ['ledge', 'fault', 'ridge'], knoll: ['ledge', 'fold'] }, { cliff: ['ledge', 'fault'], knoll: ['karst'] },
+    { cliff: ['frost'], knoll: ['gneiss'] }, { cliff: ['frost', 'gneiss'], knoll: ['gneiss'] }, { cliff: ['columns', 'coast'], knoll: ['columns'] },
+    { cliff: ['ledge', 'uncon'], knoll: ['ledge'] }, { cliff: ['ledge', 'frost'], knoll: ['granite'] }, { cliff: ['frost'], knoll: ['gneiss'] }];
+
+  /** The world's geology (made once and kept on the world): { provinceAt(d, biome), sitesIn(...), heightfield(...), mode }. */
   function of(world, PL) {
-    if (world.geology) return world.geology;
+    const mode = world.geoMode === 'structural' && world.env ? 'structural' : 'legacy';
+    if (world.geology && world.geology.mode === mode) return world.geology;
+    const ENV = mode === 'structural' ? world.env : null;
     const R = world.R, seed = (world.p && world.p.seed) | 0, N = PL.makeNoise3, nf = KEYS.map((k, i) => N(seed * 41 + 977 + i * 131)), nc = N(seed * 41 + 61), nh = N(seed * 41 + 29);
     // A province spans about a sixth of the way round a small planet, and some 20–40 km of a large one.
     const fq = clamp(R / 25000, 1.5, 4.5);
     /** The province at direction d (biome: the biome there, if known): the one whose field is highest there, leaned. */
     function provinceAt(d, biome) {
+      if (ENV) return ENV.province(d);
       const lean = (biome && LEAN[biome]) || null; let best = 'shield', bv = -1e9;
       for (let i = 0; i < KEYS.length; i++) { const k = KEYS[i], w = lean && lean[k] ? lean[k] : 1, v = (nf[i](d[0] * fq, d[1] * fq, d[2] * fq) + 1) * (k === 'volcanic' || k === 'quartzite' ? 0.7 : 1) * w; if (v > bv) { bv = v; best = k; } }
       return best;
@@ -83,9 +96,11 @@
         if (world.water && world.water(q[0], q[1], q[2], 2, wq)) continue; const g = ground(q, 8); if (g.e < 2) continue;
         if (world.roads) { const rq = world.roads.ask(q[0], q[1], q[2]); if (rq.d < rq.w / 2 + 12) continue; }
         const biome = world.biome(q[0], q[1], q[2], g.e, g.slope, 2); if (biome === 'beach' || biome === 'ice' || biome === 'seaice' || biome === 'mangrove' || BIOME_SEA[biome]) continue;
-        const cliffy = sstep(24, 40, g.slope), knolly = sstep(0.04, 0.16, g.convex) * (1 - sstep(30, 40, g.slope)), want = showing(q, biome) * Math.max(cliffy, knolly * 0.85, biome === 'rock' || biome === 'badlands' ? 0.45 : 0);
+        const cliffy = sstep(24, 40, g.slope), knolly = sstep(0.04, 0.16, g.convex) * (1 - sstep(30, 40, g.slope)); let want, rock, list, prov; const kind = cliffy >= knolly ? 'cliff' : 'knoll';
+        if (ENV) { const A = ENV.attributes(q, g.e, g.slope, g.convex), c = 0.5 + 0.75 * nc(q[0] * R / 900, q[1] * R / 900, q[2] * R / 900); want = A.exposure * clamp(c, 0, 1.3) * Math.max(cliffy, knolly * 0.85, A.exposure > 0.8 ? 0.45 : 0); prov = A.province; rock = A.rock; list = LITH_PRESETS[rock][kind]; }
+        else { want = showing(q, biome) * Math.max(cliffy, knolly * 0.85, biome === 'rock' || biome === 'badlands' ? 0.45 : 0); prov = provinceAt(q, biome); const P = PROVINCES[prov]; rock = P.rock; list = kind === 'cliff' ? P.cliff : P.knoll; }
         if (pick > want) continue;
-        const prov = provinceAt(q, biome), P = PROVINCES[prov], kind = cliffy >= knolly ? 'cliff' : 'knoll', list = kind === 'cliff' ? P.cliff : P.knoll, preset = list[Math.floor(r() * list.length)];
+        const preset = list[Math.floor(r() * list.length)];
         // Along the contour for a cliff (its face toward the fall of the ground); any way for a knoll. In the local frame (x east, z south).
         const fallE = -g.gx, fallS = g.gy, heading = kind === 'cliff' ? Math.atan2(fallE, -fallS) : r() * Math.PI * 2;
         // Sized to what the ground shows at the scale it is walked: a ledge or a crag of a few metres, a knoll's tor smaller.
@@ -96,7 +111,7 @@
         // Rock breaking out of a slope stands out FROM the slope: its frame is tilted toward the ground's normal (most of the way
         // on a cliff, a little on a knoll), so it is not an upright block sheared to the hillside. `tilt`: [east, north] of that normal.
         const k = kind === 'cliff' ? 0.8 : 0.3, tilt = [-g.gx * k, -g.gy * k];
-        out.push({ id: key + ':' + t, dir: q, kind, province: prov, rock: P.rock, preset, heading, length, height, depth, seed: sd, ground: g.e, tilt });
+        out.push({ id: key + ':' + t, dir: q, kind, province: prov, rock, preset, heading, length, height, depth, seed: sd, ground: g.e, tilt });
       }
       return out;
     }
@@ -118,7 +133,7 @@
         values[j * n + i] = h; }
       return { width: n, height: n, origin: [-half, -half], step: [step, step], values };
     }
-    return (world.geology = { provinceAt, showing, sitesIn, heightfield, localFrame, ground });
+    return (world.geology = { mode, provinceAt, showing, sitesIn, heightfield, localFrame, ground });
   }
   const BIOME_SEA = { ocean: 1, seaice: 1, lake: 1, river: 1, kelp: 1, eelgrass: 1 };
 
@@ -134,5 +149,5 @@
       : { type: 'Feature', id: site.id, geometry: { type: 'Point', coordinates: [0, 0] }, properties: { preset: site.preset, settings, heading: site.heading, anchor: 'rock' } };
     return L.planFeature(feature, { heightfield: hf });
   }
-  return { PROVINCES, SHOWS, of, exposures };
+  return { PROVINCES, SHOWS, LITH_PRESETS, of, exposures };
 });

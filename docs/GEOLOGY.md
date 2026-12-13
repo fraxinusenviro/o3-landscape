@@ -111,3 +111,5 @@ stands on a ledge and is stopped by a face higher than 1.3 m. Panel ▸ **Rock f
 - Existing trees are not cleared from under new rock until the forest is grown again.
 - LITHOS's own scene settings (sun, exposure, its demo ground) are not used: OZONE's sun, camera and terrain stand in.
 - On the globe: vehicles drive through formations; trees are not kept off them; the ground's own colour does not follow the province.
+- The globe's rock follows the biome unless the experimental **structural geology** (`planetenv.js`, `docs/STRATA-INTEGRATION.md`)
+  is on, when each formation is the bed of a folded and faulted stratigraphy at its place.

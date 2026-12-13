@@ -214,7 +214,7 @@ accumulation, nothing lost or counted twice.
 ## 8. Renders and performance
 
 Renders were made by driving the actual OZONE globe (`index.html` → `OzonePlanetView`, Chromium/SwiftShader, seed 42,
-radius 10 km, 12°S 105°W, 2.6 km up) and are in `docs/strata/`:
+radius 10 km, 12°S 105°W, 2.6 km up, weather clear) and are in `docs/strata/`:
 
 | File | Shows |
 |---|---|
@@ -223,7 +223,7 @@ radius 10 km, 12°S 105°W, 2.6 km up) and are in `docs/strata/`:
 | `globe-erodibility.jpg`, `globe-regolith.jpg`, `globe-exposure.jpg` | Relative K (fracture-raised); regolith thickness proxy; bedrock exposure potential |
 | `globe-flow.jpg`, `globe-flow-hybrid.jpg` | Effective drained area under D8 and under hybrid D∞ routing |
 | `globe-dtw.jpg`, `globe-wetland.jpg`, `globe-soil.jpg` | Depth-to-water proxy; wetland potential proxy; soil drainage proxy |
-| `formations-legacy.jpg`, `formations-structural.jpg`, `formations-lithology.jpg` | Rock formations near the ground, legacy vs structural mode, and the lithology diagnostic over the same view |
+| `formations-legacy.jpg`, `formations-structural.jpg`, `formations-lithology.jpg` | One view from 260 m (41.4°N 61.6°E): legacy vs structural formations (49 and 88 made round the eye in that run; at this distance they are too small to tell apart, and close-up comparisons were not usable in this run), and the lithology diagnostic over it — bed outcrops following the folded strata over the hillsides |
 
 **Performance (Node, this container):** hydrology at radius 4/10/50 km (N = 105/262/384): D8 190/885/1950 ms; with
 fields ±0 (within noise); hybrid +40/+160/+200 ms (+8–40 %). Attributes ~5 µs a call, `sample` 30–55 µs. In the browser

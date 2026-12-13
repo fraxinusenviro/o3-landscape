@@ -529,7 +529,11 @@ the planet is exactly as it was. A **Diagnostic** colours the ground by one attr
 dip, fracture, erodibility, regolith, surficial material, exposure, drained area, height above drainage, depth to water,
 wetland potential, soil drainage), with a legend and a **point inspector** for the middle of the view. **Structural
 geology** makes the rock formations follow a structural framework (provinces from the relief, not the biome; each formation
-the bed it stands in). **Hybrid D∞ routing** splits hillslope flow between two neighbours on the sphere's own cells. The
+the bed it stands in). **Hybrid D∞ routing** splits hillslope flow between two neighbours on the sphere's own cells. **Geology shapes the valleys** cuts weak rock deeper and resistant rock less; **Landscape evolution** wears the
+ground down for a few steps (stream power by rock, hillslope creep, a prescribed ice proxy, sediment into basins, with a
+volume ledger); **Biomes follow the geology** keeps lava fields to volcanic ground. The point inspector follows a marked
+spot; the map draws the chosen diagnostic and saves it as a PNG; a square landed with the environment on carries it, so a
+new rock exposure there is the planet's bed. The
 water and soil attributes are proxies from the planet's own ground, climate and drainage, not measurements. Adapted from
 STRATA v4; see `docs/STRATA-INTEGRATION.md`.
 

@@ -266,11 +266,14 @@
     // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
     // width at each end and its depth (HS numbers: see hydroQuery).
     // VALLEYS: each cell's valley floor, downstream first, so a floor is never below the one it drains to (see above).
-    const AG = Math.max(0.02e6, area * 2), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
+    const ER = opt && opt.erod ? opt.erod : null, AG = Math.max(0.02e6, area * 2), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
     for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; VF[k] = F[k]; if (E[k] <= 0 || r < 0 || LK[k] >= 0) continue;
       const dk = dist(k, r), S = Math.max(0, F[k] - F[r]) / dk; SL[k] = S; if (A[k] >= AG) UP[r] = Math.max(UP[r], S);
       let D = 0; if (A[k] >= AG) { let mx = 0; for (let q = 0; q < 8; q++) mx = Math.max(mx, E[NB[k * 8 + q]] - E[k]);
-        D = Math.min(60, 1.5 + 0.7 * mx, (4 + 16 * Math.pow(A[k] / 1e6, 0.4)) * (0.3 + 0.7 * sstep(0.003, 0.06, S))) * sstep(AG, AG * 4, A[k]); }
+        // GEOLOGY (experimental, opt.erod: the rock's erodibility, planetenv.js): weak beds cut deeper, resistant ones less
+        // (the stream-power term scaled by √(K/0.9), 0.5–1.6×); the relief cap is unchanged.
+        const kf = ER ? clamp(Math.sqrt(ER(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], E[k]) / 0.9), 0.5, 1.6) : 1;
+        D = Math.min(60, 1.5 + 0.7 * mx, (4 + 16 * Math.pow(A[k] / 1e6, 0.4)) * kf * (0.3 + 0.7 * sstep(0.003, 0.06, S))) * sstep(AG, AG * 4, A[k]); }
       VD[k] = D; VF[k] = Math.min(F[k], Math.max(F[k] - D, VF[r] + 2e-4 * dk)); }
     const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : VF[k]);
     // A stream's point, pushed aside from its line of flow on gentle ground (so the course winds), by up to a quarter of a cell.
@@ -314,9 +317,115 @@
     if (opt && opt.fields) { const DRN = new Float32Array(M);
       for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; DRN[k] = E[k] <= 0 ? 0 : lakeAt(k) ? lakes[LK[k]].level : ST[k] ? VF[k] : r >= 0 ? DRN[r] : F[k]; }
       // The ledger: every cell's own area, against what reached the sea or a sink (they agree: nothing lost, nothing counted twice).
-      let areaOut = 0; for (let k = 0; k < M; k++) if (RCV[k] < 0) areaOut += A[k]; D0.AREA = A; D0.DRN = DRN; D0.ledger = { areaIn, areaOut }; }
+      let areaOut = 0; for (let k = 0; k < M; k++) if (RCV[k] < 0) areaOut += A[k]; D0.AREA = A; D0.DRN = DRN; D0.ledger = { areaIn, areaOut }; 
+      /* GROUNDWATER HEAD (a PROXY, not a solved aquifer): the water table pinned at the drainage (the sea, the lakes, the
+       * streams' floors), started part way up the ground above it (higher in a wetter climate) and relaxed toward the mean
+       * of its neighbours (Gauss-Seidel, HEAD_ITER sweeps, as STRATA v4 relaxes its head), never above the ground (where it
+       * meets the ground the water comes out: seepage) nor below its drainage. Depth to water is the ground less this. */
+      const HEAD = new Float32Array(M), fix = new Uint8Array(M), HEAD_ITER = 30;
+      for (let k = 0; k < M; k++) { if (E[k] <= 0 || lakeAt(k) || ST[k]) { fix[k] = 1; HEAD[k] = E[k] <= 0 ? 0 : DRN[k]; } else HEAD[k] = DRN[k] + Math.max(0, E[k] - DRN[k]) * (0.2 + 0.5 * WET[k]); }
+      for (let it = 0; it < HEAD_ITER; it++) for (let k = 0; k < M; k++) { if (fix[k]) continue; let m = 0; for (let q = 0; q < 8; q++) m += HEAD[NB[k * 8 + q]];
+        const rch = cell * 0.004 * WET[k]; HEAD[k] = Math.min(E[k], Math.max(DRN[k], 0.5 * HEAD[k] + 0.5 * (m / 8 + rch))); }
+      D0.HEAD = HEAD;
+      /* THE LAKES' LEDGER (STRATA v4's lakes, on OZONE's lakes): each lake's capacity (m³, its level less the ground over its
+       * cells), where its overflow goes (the next lake down its outlet's flow line, or -1: the sea or a sink), and the water
+       * it holds from a nominal runoff (LAKE_RUNOFF m over the drained area, weighted by wetness as the drained area is):
+       * lakes upstream first, each holding what it can and passing the rest on. In: the runoff; out: held + exported. */
+      const NL = lakes.length, lcap = new Float64Array(NL), lto = new Int32Array(NL).fill(-1), lspill = new Int32Array(NL).fill(-1), lsup = new Float64Array(NL), lheld = new Float64Array(NL), lover = new Float64Array(NL), LAKE_RUNOFF = 0.3;
+      for (let k = 0; k < M; k++) { const id = LK[k]; if (id < 0) continue; lcap[id] += Math.max(0, lakes[id].level - E[k]) * CA[k % (N * N)]; if (lspill[id] < 0 || rank[k] > rank[lspill[id]]) lspill[id] = k; }
+      for (let id = 0; id < NL; id++) { let c = lspill[id], g = 0; while (c >= 0 && g++ < M) { const r = RCV[c]; if (r < 0) break; if (LK[r] >= 0 && LK[r] !== id) { lto[id] = LK[r]; break; } c = r; } }
+      // The runoff each lake gathers of its own: a cell's runoff goes to the first lake down its flow line (dest, downstream first).
+      const dest = new Int32Array(M).fill(-1); let lrIn = 0, lrDirect = 0;
+      for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; dest[k] = LK[k] >= 0 ? LK[k] : r >= 0 ? dest[r] : -1; }
+      for (let k = 0; k < M; k++) { if (E[k] <= 0) continue; const v = LAKE_RUNOFF * CA[k % (N * N)] * (0.2 + 1.3 * WET[k] * WET[k]); lrIn += v; if (dest[k] >= 0) lsup[dest[k]] += v; else lrDirect += v; }
+      // Upstream first, by the spill graph itself (Kahn's order): a lake is settled only after every lake that overflows into it.
+      const indeg = new Int32Array(NL); for (let id = 0; id < NL; id++) if (lto[id] >= 0) indeg[lto[id]]++; const lord = []; for (let id = 0; id < NL; id++) if (!indeg[id]) lord.push(id);
+      for (let q = 0; q < lord.length; q++) { const t2 = lto[lord[q]]; if (t2 >= 0 && --indeg[t2] === 0) lord.push(t2); } let lrExport = lrDirect, lrHeld = 0;
+      for (const id of lord) { lheld[id] = Math.min(lsup[id], lcap[id]); lover[id] = lsup[id] - lheld[id]; lrHeld += lheld[id]; if (lto[id] >= 0) lsup[lto[id]] += lover[id]; else lrExport += lover[id]; }
+      D0.lakeLedger = { capacity: lcap, to: lto, held: lheld, overflow: lover, runoffM: LAKE_RUNOFF, inM3: lrIn, heldM3: lrHeld, exportM3: lrExport }; }
     if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
+  }
+
+  /* --------------------------------------------------------------------------------------------- landscape evolution
+   * EVOLUTION (experimental; asked for with evolve, never by default). STRATA v4's fluvial and glacial operators, rewritten
+   * for the cube-sphere and applied as ONE change to the ground (an evolution layer added in ground(), so the rivers, the
+   * tiles and a landed square all see it): never a second elevation surface. On its own coarse grid (cells of 120 m or more,
+   * 48 to 160 a face's side), for `steps` steps:
+   *   ROUTE      priority flood from the sea and D8, as the hydrology does it, over the surface as it now is.
+   *   FLUVIAL    stream-power incision, solved implicitly downstream first (Braun and Willett 2013): each cell drawn toward
+   *              its receiver by f / (1 + f), f = KF · K · √(A / 1 km²), K the rock's erodibility (planetenv.js, or 1); never
+   *              below its receiver, never more than CUT_MAX a step; not in a filled basin (a lake: there it is deposited).
+   *   GLACIAL    a PRESCRIBED ice proxy where the climate is cold (no ice dynamics): erosion with the slope, the drained area's
+   *              root and the ice's share, less in resistant rock; what it takes is carried as till and laid down where the
+   *              ice thins out (its margin).
+   *   SEDIMENT   what is eroded is carried down the flow tree and laid down in basins (up to half their depth a step) and at
+   *              the ice margin; what reaches the sea or a sink leaves.
+   *   HILLSLOPE  diffusion between neighbouring land cells, pair by pair, so it moves volume and makes none.
+   * A LEDGER: eroded = deposited + exported, in m³ (bulk volumes; no porosity). The change is a proxy of what water and ice
+   * would do to the ground the noise made: placed by rules, not a simulation of real time. */
+  function evolution(R, seed, ground, climate, opt) {
+    opt = opt || {}; const N = clamp(Math.round(PI * R / 2 / 120), 48, opt.cap || 160), M = 6 * N * N, cell = PI * R / 2 / N, steps = opt.steps || 8, KF = opt.kf || 0.12, CUT_MAX = opt.cutMax || 6, KG = opt.kg || 0.02, KAPPA = opt.kappa || 0.08;
+    const P = new Float32Array(M * 3), Z = new Float64Array(M), Z0 = new Float64Array(M), NB = new Int32Array(M * 8), CA = new Float64Array(M), K = new Float32Array(M), ICE = new Float32Array(M), WT = new Float32Array(M), d = [0, 0, 0], cl = [0, 0];
+    const DI = [-1, 0, 1, -1, 1, -1, 0, 1], DJ = [-1, -1, -1, 0, 0, 1, 1, 1], cellOf = (x, y, z) => { const fa = dirFace(x, y, z); return (fa[0] * N + Math.min(N - 1, Math.floor((fa[2] + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((fa[1] + 1) / 2 * N)); };
+    const at = (f, i, j, o) => faceDir(f, (i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1, o);
+    for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (f * N + j) * N + i; at(f, i, j, d); P[k * 3] = d[0]; P[k * 3 + 1] = d[1]; P[k * 3 + 2] = d[2];
+      Z[k] = Z0[k] = ground(d[0], d[1], d[2], cell); climate(d[0], d[1], d[2], Math.max(0, Z[k]), cl); WT[k] = 0.2 + 1.3 * cl[1] * cl[1]; ICE[k] = Z[k] > 0 ? sstep(0.24, 0.1, cl[0]) : 0;
+      K[k] = opt.erod ? clamp(opt.erod(d[0], d[1], d[2], Z[k]), 0.15, 4) : 1;
+      for (let q = 0; q < 8; q++) { const ii = i + DI[q], jj = j + DJ[q]; if (ii >= 0 && jj >= 0 && ii < N && jj < N) { NB[k * 8 + q] = (f * N + jj) * N + ii; continue; } at(f, ii, jj, d); NB[k * 8 + q] = cellOf(d[0], d[1], d[2]); } }
+    // Each cell's area on the sphere (from its corners), scaled so they sum to the sphere's.
+    { let t = 0; const c = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const g = (a, b, o) => faceDir(f, (i + a) / N * 2 - 1, (j + b) / N * 2 - 1, o); g(0, 0, c[0]); g(1, 0, c[1]); g(1, 1, c[2]); g(0, 1, c[3]);
+        const s = (p, q2, r) => { const u = [q2[0] - p[0], q2[1] - p[1], q2[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], w = cr(u, v); return Math.hypot(w[0], w[1], w[2]) / 2; };
+        const k = (f * N + j) * N + i; CA[k] = (s(c[0], c[1], c[2]) + s(c[0], c[2], c[3])) * R * R; t += CA[k]; }
+      const sc = 4 * PI * R * R / t; for (let k = 0; k < M; k++) CA[k] *= sc; }
+    const dist = (a, b) => R * Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    const F = new Float64Array(M), rank = new Int32Array(M), ord = new Int32Array(M), RCV = new Int32Array(M), A = new Float64Array(M), seen = new Uint8Array(M), heap = new Int32Array(M), Qs = new Float64Array(M), Qt = new Float64Array(M), dZ = new Float64Array(M);
+    const L = { eroded: 0, glacial: 0, deposited: 0, till: 0, exported: 0, diffused: 0, steps, N, cell };
+    for (let step = 0; step < steps; step++) {
+      // ROUTE
+      let hn = 0, taken = 0; seen.fill(0); rank.fill(-1);
+      const push = (k) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (F[heap[p]] <= F[k]) break; heap[i] = heap[p]; i = p; } heap[i] = k; };
+      const pop = () => { const top = heap[0], k = heap[--hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && F[heap[c + 1]] < F[heap[c]]) c++; if (F[heap[c]] >= F[k]) break; heap[i] = heap[c]; i = c; } heap[i] = k; return top; };
+      let lowest = 0; for (let k = 0; k < M; k++) { if (Z[k] < Z[lowest]) lowest = k; if (Z[k] <= 0) { F[k] = Z[k]; seen[k] = 1; push(k); } } if (!hn) { F[lowest] = Z[lowest]; seen[lowest] = 1; push(lowest); }
+      while (hn) { const c = pop(); rank[c] = taken; ord[taken++] = c; for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (seen[n]) continue; seen[n] = 1; F[n] = Math.max(Z[n], F[c] + 1e-4); push(n); } }
+      for (let k = 0; k < M; k++) { RCV[k] = -1; A[k] = Z[k] > 0 ? CA[k] * WT[k] : 0; if (Z[k] <= 0) continue; let best = -1, bs = Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; } } RCV[k] = best; }
+      for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
+      // FLUVIAL and GLACIAL, downstream first: each cell against its receiver's new height.
+      dZ.fill(0);
+      for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; if (r < 0 || Z[k] <= 0) continue; const basin = F[k] - Z[k] > 0.15; if (basin) continue; const zr = Z[r] + dZ[r], dk = dist(k, r);
+        const f = KF * K[k] * Math.sqrt(A[k] / 1e6) * cell / dk; let zn = (Z[k] + f * zr) / (1 + f); zn = Math.max(zn, Z[k] - CUT_MAX, Math.min(Z[k], zr)); const cut = Math.max(0, Z[k] - zn);
+        const S = Math.max(0, Z[k] - zr) / dk, gl = ICE[k] > 0 ? Math.min(CUT_MAX, KG * ICE[k] * S * Math.sqrt(A[k] / 1e4) / Math.sqrt(K[k] > 0 ? 1 / K[k] : 1) * cell / 10) : 0, g2 = Math.max(0, Math.min(gl, Z[k] - cut - Math.max(zr, 0)));
+        dZ[k] = -(cut + g2); L.eroded += cut * CA[k]; L.glacial += g2 * CA[k]; Qs[k] = cut * CA[k]; Qt[k] = g2 * CA[k]; }
+      // SEDIMENT: carried upstream-to-downstream, laid in basins and at the ice margin; the rest leaves at the sea or a sink.
+      for (let t = M - 1; t >= 0; t--) { const k = ord[t], r = RCV[k]; if (Z[k] > 0 && F[k] - Z[k] > 0.15 && Qs[k] > 0) { const room = (F[k] - Z[k] - dZ[k]) * 0.5 * CA[k], put = Math.max(0, Math.min(Qs[k], room)); dZ[k] += put / CA[k]; Qs[k] -= put; L.deposited += put; }
+        if (Z[k] > 0 && ICE[k] < 0.15 && Qt[k] > 0) { const put = Math.min(Qt[k], 2 * CA[k]); dZ[k] += put / CA[k]; Qt[k] -= put; L.till += put; }
+        if (r >= 0 && Z[k] > 0) { Qs[r] += Qs[k]; Qt[r] += Qt[k]; } else { L.exported += Qs[k] + Qt[k]; } Qs[k] = 0; Qt[k] = 0; }
+      for (let k = 0; k < M; k++) Z[k] += dZ[k];
+      // HILLSLOPE: pair by pair between land cells (each pair once), volume moved, none made.
+      dZ.fill(0);
+      for (let k = 0; k < M; k++) { if (Z[k] <= 0) continue; for (let q = 0; q < 8; q++) { const j = NB[k * 8 + q]; if (j <= k || Z[j] <= 0) continue; const v = KAPPA / 8 * (Z[j] - Z[k]) * Math.min(CA[k], CA[j]); dZ[k] += v / CA[k]; dZ[j] -= v / CA[j]; L.diffused += Math.abs(v); } }
+      for (let k = 0; k < M; k++) Z[k] += dZ[k];
+    }
+    const delta = new Float32Array(M); let maxCut = 0, maxFill = 0; for (let k = 0; k < M; k++) { const v = Z[k] - Z0[k]; delta[k] = v; if (v < maxCut) maxCut = v; if (v > maxFill) maxFill = v; }
+    let net = 0; for (let k = 0; k < M; k++) net += (Z[k] - Z0[k]) * CA[k];
+    L.maxCut = maxCut; L.maxFill = maxFill; L.netM3 = net; L.residual = (L.eroded + L.glacial) - (L.deposited + L.till + L.exported);
+    return { N, cell, delta, ledger: L, params: { steps, kf: KF, kg: KG, kappa: KAPPA, cutMax: CUT_MAX, erod: !!opt.erod } };
+  }
+  /** The evolution layer as an answer: its change at a direction, from the cells round it (a kernel a cell wide, so the change
+   *  is continuous across cells and across the cube's faces). */
+  function evoQuery(EVD) {
+    const N = EVD.N, M = 6 * N * N, C = new Float32Array(M * 3), d = [0, 0, 0], rad = (PI / 2 / N) * 1.05, r2 = rad * rad, near = new Int32Array(9);
+    for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (f * N + j) * N + i; faceDir(f, (i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1, d); C.set(d, k * 3); }
+    const idx = (f, a, b) => (f * N + Math.min(N - 1, Math.max(0, Math.floor((b + 1) / 2 * N)))) * N + Math.min(N - 1, Math.max(0, Math.floor((a + 1) / 2 * N)));
+    function at(x, y, z) {
+      const fa = dirFace(x, y, z), f = fa[0], fi = Math.min(N - 1, Math.floor((fa[1] + 1) / 2 * N)), fj = Math.min(N - 1, Math.floor((fa[2] + 1) / 2 * N)); let c = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = fi + di, jj = fj + dj; if (ii >= 0 && jj >= 0 && ii < N && jj < N) near[c++] = (f * N + jj) * N + ii; else { faceDir(f, (ii + 0.5) / N * 2 - 1, (jj + 0.5) / N * 2 - 1, d); const g = dirFace(d[0], d[1], d[2]); near[c++] = idx(g[0], g[1], g[2]); } }
+      let sw = 0, sv = 0; for (let q = 0; q < c; q++) { const k = near[q]; let dup = false; for (let p = 0; p < q; p++) if (near[p] === k) { dup = true; break; } if (dup) continue;
+        const dx = x - C[k * 3], dy = y - C[k * 3 + 1], dz = z - C[k * 3 + 2], s = dx * dx + dy * dy + dz * dz; if (s >= r2) continue; const w = (1 - Math.sqrt(s) / rad) ** 2; sw += w; sv += w * EVD.delta[k]; }
+      return sw > 0 ? sv / sw : 0;
+    }
+    return { at, data: EVD };
   }
 
   /* ------------------------------------------------------------------------------------------------------- the roads
@@ -522,8 +631,8 @@
         else if (s > 0) e = Math.max(e, lv + 0.02 + 0.08 * sstep(0, 2, s)); else { const r = 2 * q.d / q.w; e = Math.max(e, lv - 0.12 * (1 - r * r)); q.Le = lv + 0.02; q.g = 1; q.S = lv - 1; } } }
       return e;
     }
-    const FQ = { k: -1, area: 0, drain: 0 }, field = D.AREA && D.DRN ? (x, y, z) => { const k = cellOf(x, y, z); FQ.k = k; FQ.area = D.AREA[k]; FQ.drain = D.DRN[k]; return FQ; } : null;
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
+    const FQ = { k: -1, area: 0, drain: 0, head: NaN }, field = D.AREA && D.DRN ? (x, y, z) => { const k = cellOf(x, y, z); FQ.k = k; FQ.area = D.AREA[k]; FQ.drain = D.DRN[k]; FQ.head = D.HEAD ? D.HEAD[k] : NaN; return FQ; } : null;
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLedger: D.lakeLedger || null, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
   }
 
   function make(params, edits) {
@@ -584,7 +693,9 @@
     const wo = [0, 0, 0, 0];
     /** Where one stands at a direction: the ground, or the water over it. */
     const surface = (x, y, z, res) => { water(x, y, z, res, wo); return wo[0]; };
-    function ground(x, y, z, res) {
+    /** The ground: as generated and edited, and with the evolution layer where one has been made (experimental, setEvolution). */
+    function ground(x, y, z, res) { const e = groundBase(x, y, z, res); return EVQ ? e + EVQ.at(x, y, z) : e; }
+    function groundBase(x, y, z, res) {
       const e = natural(x, y, z, res); if (!index) return e; const l = index.get(editCell(x, y, z)); if (!l || !l.sculpt.length) return e; let h = e;
       for (const st of l.sculpt) { const dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd >= st.r) continue; const t = 1 - dd / st.r, w = t * t * (3 - 2 * t); h = st.m === 'flat' ? h + (st.a - h) * w : h + st.a * w; }
       return h;
@@ -646,7 +757,7 @@
       if (e < 1.5 && slope < 9 && !(res > 12)) return 'beach'; // a beach is a few metres wide: from far off it is not seen
       // Strange country: a few regions of a planet, some hundreds of kilometres across on a large one, where what grows is
       // not the Earth's. And lava fields, where the ground is young. Each is a noise of its own, so the rest is as it was.
-      const xo = fbm3(nX, x * 1.25 + 3, y * 1.25, z * 1.25 - 7, 2) + j * 1.5 > 0.34, lava = nV(x * 2.6 - 1, y * 2.6 + 4, z * 2.6) + j > 0.6;
+      const xo = fbm3(nX, x * 1.25 + 3, y * 1.25, z * 1.25 - 7, 2) + j * 1.5 > 0.34, lava = GB ? GB(x, y, z) && nV(x * 2.6 - 1, y * 2.6 + 4, z * 2.6) + j > 0.25 : nV(x * 2.6 - 1, y * 2.6 + 4, z * 2.6) + j > 0.6; // GB: lava fields where the geology is volcanic (experimental, setGeoBiome)
       if (t < 0.24) return t + 0.62 * e / peak > 0.4 ? 'alpine' : 'tundra'; // cold because it is high, not because it is far north
       if (lava) return 'volcanic';
       if (t < 0.46) return m < 0.27 ? (xo ? 'gold' : 'steppe') : xo ? 'azure' : 'taiga';
@@ -672,12 +783,19 @@
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
     // How the rivers are worked out beyond the defaults (experimental; none by default): { routing: 'hybrid', fields: true }.
-    let HO = {}; const setHydroOptions = (o) => { HO = { ...(o || {}) }; };
-    const hydroData = (cap, o) => hydrology(R, p.seed, ground, climate, { ...HO, ...(o || {}), roads: p.roads, cap }), set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
+    let HO = {}, ERO = null, EVQ = null, GB = null;
+    /** Biomes that follow the geology (experimental; planetenv.js): fn(x, y, z) true where the province is volcanic, so lava
+     *  fields lie only there (more of them). null: as generated. */
+    const setGeoBiome = (fn) => { GB = fn || null; }; const setHydroOptions = (o) => { HO = { ...(o || {}) }; };
+    /** The rock's erodibility at a direction and height (planetenv.js), for HO.geology: hydrology then cuts weak rock deeper. */
+    const setErodibility = (fn) => { ERO = fn || null; };
+    /** The evolution layer (evolution, made here or in a worker: evolveData), or none (null). Made from the ground before it. */
+    const evolveData = (o) => evolution(R, p.seed, groundBase, climate, { ...(o || {}), erod: ERO }), setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
+    const hydroData = (cap, o) => { const op = { ...HO, ...(o || {}), roads: p.roads, cap }; op.erod = op.geology ? ERO : null; return hydrology(R, p.seed, ground, climate, op); }, set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
-    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, setHydroOptions, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
+    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, setHydroOptions, setErodibility, setGeoBiome, get geoBiome() { return !!GB; }, evolveData, setEvolution, get evolution() { return EVQ; }, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -927,6 +1045,20 @@
     const P = { p, form, level, salt: !!sea, height, surface: level == null && !waters ? height : surface, floor: () => 0, stream: () => null, streams, waters, dirAt,
       planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M] };
     P.layout = (n) => layout(world, P, n);
+    /* THE PLANET'S ENVIRONMENT, carried into the square (experimental: where the planet has one, planetenv.js): the same
+     * function of direction the globe asks, at the square's own places (dirAt is the exponential map, as planetenv.js's
+     * localToSphere), so a rock, a bed or a wetland potential here is the globe's there.
+     *   env.at(x, z)          every attribute (planetenv.js attributes, with the slope and convexity of the square's ground)
+     *   env.rockAt(x, z, h)   the LITHOS lithology of the bed at (x, z), h metres above the sea (default: just under the ground)
+     *   env.grid(n, key)      one attribute on an n × n raster of cell centres (row 0 north), as a Float32Array */
+    const EW = world.env || null;
+    P.env = EW ? {
+      version: EW.version,
+      at(x, z) { const d = dirAt(x, z).slice(), e = world.elev(d[0], d[1], d[2], res), g = 2, sx = (height(x + g, z) - height(x - g, z)) / (2 * g), sz = (height(x, z + g) - height(x, z - g)) / (2 * g), ring = (height(x + 6, z) + height(x - 6, z) + height(x, z + 6) + height(x, z - 6)) / 4;
+        return EW.attributes(d, e, Math.atan(Math.hypot(sx, sz)) * 180 / PI, (height(x, z) - ring) / 6); },
+      rockAt(x, z, h) { const d = dirAt(x, z), hh = h == null ? world.elev(d[0], d[1], d[2], res) - 0.5 : h; return EW.rockAtPoint([d[0] * (R + hh), d[1] * (R + hh), d[2] * (R + hh)]); },
+      grid(n, key) { const out = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = P.env.at(((i + 0.5) / n - 0.5) * size, ((j + 0.5) / n - 0.5) * size), v = a[key]; out[j * n + i] = typeof v === 'number' ? v : NaN; } return out; },
+    } : null;
     return P;
   }
 
@@ -1000,7 +1132,7 @@
    *  o.lon1, latitude down from o.lat0 (north edge) to o.lat1, into o.rgba (o.w × o.h, RGBA). Each pixel is the ground's
    *  colour as the globe shows it from orbit (biome and land cover, the sea by depth), rivers and lakes as water (a river
    *  narrower than a pixel is drawn a pixel wide), shaded by the slope against a light from the north-west. Pixels beyond a
-   *  pole are left clear. With o.step > 1 a computed row is also copied into the step-1 rows below it, so a map filled in
+   *  pole are left clear. With o.colour(d, e, slope) the land takes that colour instead (a diagnostic layer). With o.step > 1 a computed row is also copied into the step-1 rows below it, so a map filled in
    *  passes (every 8th row, then every 4th, ...) shows the whole of it at once, coarse, then finer. Returns the rows done. */
   function planRows(world, o, j0, j1) {
     const w = o.w, h = o.h, img = o.rgba, R = world.R, H = world.hydro, dLon = (o.lon1 - o.lon0) / w, dLat = (o.lat0 - o.lat1) / h, step = o.step || 1;
@@ -1010,12 +1142,14 @@
       const lat = o.lat0 - (j + 0.5) * dLat, row = j * w * 4, cl = Math.max(Math.cos(lat * PI / 180), 0.05), ln = lt / cl; n++;
       if (lat > 90 || lat < -90) { for (let i = 0; i < w; i++) img[row + i * 4 + 3] = 0; }
       else for (let i = 0; i < w; i++) {
-        const lon = o.lon0 + (i + 0.5) * dLon, d = dirOf(lat, lon), e = world.elev(d[0], d[1], d[2], res), k = row + i * 4; let c;
+        const lon = o.lon0 + (i + 0.5) * dLon, d = dirOf(lat, lon), e = world.elev(d[0], d[1], d[2], res), k = row + i * 4; let c, wet = e < 0;
         if (e < 0) { const t = clamp(-e / (world.peak * 0.2), 0, 1); c = [46 - 30 * t, 104 - 56 * t, 150 - 62 * t]; }
-        else { c = null; if (H) { const q = H.ask(d[0], d[1], d[2]); if (q.w > 0 && q.d < Math.max(q.w / 2, px * 0.55)) c = [70, 128, 172]; else if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) c = [58, 112, 158]; }
+        else { c = null; if (H) { const q = H.ask(d[0], d[1], d[2]); if (q.w > 0 && q.d < Math.max(q.w / 2, px * 0.55)) c = [70, 128, 172]; else if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) c = [58, 112, 158]; wet = !!c; }
           if (!c) c = colourAt(world, d[0], d[1], d[2], res, e); }
         // The slope toward the light: the ground a pixel to the north-west, against this one.
         const d2 = dirOf(Math.min(lat + lt, 90), lon - ln), e2 = Math.max(world.elev(d2[0], d2[1], d2[2], res), 0), sh = clamp(1 + (Math.max(e, 0) - e2) / (px * 1.41) * 0.9, 0.55, 1.4);
+        // o.colour (a diagnostic, planetenv.js): the land's colour from it, where it has one (the water stays water).
+        if (o.colour && !wet) { const dc = o.colour(d, e, Math.atan(Math.abs(e - e2) / (px * 1.41)) * 180 / PI); if (dc) c = dc; }
         img[k] = c[0] * sh; img[k + 1] = c[1] * sh; img[k + 2] = c[2] * sh; img[k + 3] = 255;
       }
       for (let r = 1; r < step && j + r < h; r++) img.copyWithin((j + r) * w * 4, row, row + w * 4); // the coarse pass fills the rows below

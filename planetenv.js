@@ -41,7 +41,7 @@
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzonePlanetEnv = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const ENV_VERSION = 1;
+  const ENV_VERSION = 2; // 2: depth to water from the relaxed head (planet.js fields), lake capacities
   const PI = Math.PI, DEG = 180 / PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -102,7 +102,7 @@
     function province(d) {
       const hi = clamp(world.natural(d[0], d[1], d[2], coarse) / peak, -1, 1); let best = 'shield', bv = -1e9;
       for (let i = 0; i < PKEYS.length; i++) { const k = PKEYS[i], P = PROVINCES[k]; let v = nProv[i](d[0] * fq, d[1] * fq, d[2] * fq) + 1;
-        v *= 1 + 0.9 * P.orogen * (sstep(0.08, 0.4, hi) - 0.5); if (k === 'volcanic') v *= 0.7 + 0.75 * sstep(0.25, 0.6, nVol(d[0] * fq * 0.7, d[1] * fq * 0.7, d[2] * fq * 0.7));
+        v *= 1 + 0.9 * P.orogen * (sstep(0.08, 0.4, hi) - 0.5); if (k === 'volcanic') v *= 1.0 + 0.9 * sstep(0.25, 0.6, nVol(d[0] * fq * 0.7, d[1] * fq * 0.7, d[2] * fq * 0.7));
         if (k === 'quartzite') v *= 0.75; if (v > bv) { bv = v; best = k; } }
       return best;
     }
@@ -169,7 +169,9 @@
       if (inBasin && surf !== 0) { regolith += 2; surf = 5; }
       // Depth-to-water PROXY (m): the height above the drainage, deeper in dry climates and permeable rock, shallow on flats.
       const perm = clamp(L.perm * (1 + 0.6 * frac), 0, 1);
-      const dtw = f ? clamp(hand * (0.35 + 0.65 * (1 - M)) * (0.6 + 0.8 * perm) * (0.4 + 0.6 * sstep(0.5, 6, slope)), 0, 200) : NaN;
+      // From the hydrology's relaxed water table where it has one (the ground less the head, a little deeper in permeable rock);
+      // else from the height above the drainage alone.
+      const dtw = !f ? NaN : isFinite(f.head) ? clamp(Math.max(0, e - f.head) * (0.75 + 0.5 * perm), 0, 200) : clamp(hand * (0.35 + 0.65 * (1 - M)) * (0.6 + 0.8 * perm) * (0.4 + 0.6 * sstep(0.5, 6, slope)), 0, 200);
       // Wetland potential (proxy): a weighted mean of five memberships, as OZONE's Wetland Evidence Index is (hydrology.js).
       const wet = f ? clamp(0.3 * sstep(6, 11, twi) + 0.3 * (1 - sstep(0.2, 2.5, dtw)) + 0.15 * (1 - sstep(1.5, 6, slope)) + 0.15 * M + 0.1 * (1 - perm), 0, 1) * (e > 0 ? 1 : 0) : NaN;
       if (wet > 0.72 && surf !== 0 && T > 0.12) { surf = 6; regolith += 1.5 * (wet - 0.6); }
@@ -181,6 +183,7 @@
       out.province = pk; out.provinceName = P.name; out.rock = rock; out.lithology = L.name; out.phi = ST.phi; out.fault = ST.faultNear; out.fracture = frac; out.erodibility = K;
       out.permeability = perm; out.weathering = weath; out.regolith = regolith; out.surficial = surf; out.surficialName = SURFICIAL[surf]; out.exposure = exposure;
       out.area = area; out.hand = hand; out.twi = twi; out.dtw = dtw; out.wetland = wet; out.soil = soil; out.soilName = SOIL[soil]; out.base = L.base; out.temp = T; out.moist = M;
+      const LL = H2 && H2.lakeLedger, li = lid >= 0 && LL ? lid : -1; out.lake = li; out.lakeCapacity = li >= 0 ? LL.capacity[li] : NaN; out.lakeHeld = li >= 0 ? LL.held[li] : NaN; out.lakeSpillsTo = li >= 0 ? LL.to[li] : -1;
       out.e = e; out.slope = slope; out.convex = convex; out.hydro = !!f; return out;
     }
     /** The ground at d sampled over `span` metres (as planetgeology.js's ground): { e, slope (deg), convex }. */
@@ -200,7 +203,12 @@
      *  its bed (the strata continue under the ground, so a cliff shows the beds of its own heights). */
     function rockAtPoint(P) { const r = Math.hypot(P[0], P[1], P[2]), d = [P[0] / r, P[1] / r, P[2] / r], pk = province(d); structure(d, r - R, pk, ST); return rockAt(d, pk, ST.phi); }
 
-    return (world.env = { version: ENV_VERSION, province, structure: (d, h, pk) => structure(d, h, pk || province(d), {}), rockAt, rockAtPoint, dipAt, fractureAt, attributes, sample, ground, bearing });
+    /** The rock's erodibility at a direction and height (relative K, raised with fracture): what hydrology's incision reads. */
+    const SE = { phi: 0, throw: 0, faultNear: 0, fold: 0, tilt: 0, G: 0 }, de = [0, 0, 0];
+    /** True where the province is volcanic (for biomes that follow the geology). */
+    const dv = [0, 0, 0], volcanic = (x, y, z) => { dv[0] = x; dv[1] = y; dv[2] = z; return province(dv) === 'volcanic'; };
+    function erodibility(x, y, z, h) { de[0] = x; de[1] = y; de[2] = z; const pk = province(de); structure(de, h, pk, SE); return LITHOLOGY[rockAt(de, pk, SE.phi)].K * (1 + 1.5 * fractureAt(de, SE.faultNear)); }
+    return (world.env = { version: ENV_VERSION, province, erodibility, volcanic, structure: (d, h, pk) => structure(d, h, pk || province(d), {}), rockAt, rockAtPoint, dipAt, fractureAt, attributes, sample, ground, bearing });
   }
 
   /* COLOURS of the diagnostic layers: an attribute object (attributes) to [r, g, b], or null where the layer has nothing to say
@@ -273,5 +281,9 @@
    *  curvature a flat terrain patch ignores (R − √(R² − ρ²) ≈ ρ² / 2R), so a caller knows whether it matters. */
   const curvatureDrop = (half, R) => { const rho = half * Math.SQRT2; return R - Math.sqrt(Math.max(0, R * R - rho * rho)); };
 
-  return { ENV_VERSION, LITHOLOGY, PROVINCES, SURFICIAL, SOIL, LAYERS, of, colour, legend, gridToLocal, localToGrid, strataXYToLocal, reverseWinding, localToSphere, sphereToLocal, localToWorld, curvatureDrop };
+  /** Make the environment on a world and hand the hydrology what it asks of it (ho: the world's hydrology options): with
+   *  ho.geology (the incision) or ho.evolve (the evolution layer), the rock's erodibility; with ho.biome, lava fields only on
+   *  volcanic ground. The page, the water worker and the forest worker all call this, so they agree. The page and the water worker both call this, so they work out the same rivers. */
+  function attach(world, PL, ho) { const env = of(world, PL); world.setErodibility(ho && (ho.geology || ho.evolve) ? env.erodibility : null); if (world.setGeoBiome) world.setGeoBiome(ho && ho.biome ? env.volcanic : null); return env; }
+  return { ENV_VERSION, LITHOLOGY, PROVINCES, SURFICIAL, SOIL, LAYERS, of, attach, colour, legend, gridToLocal, localToGrid, strataXYToLocal, reverseWinding, localToSphere, sphereToLocal, localToWorld, curvatureDrop };
 });

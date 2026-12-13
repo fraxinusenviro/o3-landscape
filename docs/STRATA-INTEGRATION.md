@@ -1,8 +1,10 @@
 # STRATA v4.0 → OZONE Landscape: integration specification
 
-**Status:** experimental, Phase A (audit and contract) and the first part of Phase B (environmental attribute provider,
-diagnostics, inspector). Branch `feature/strata-integration` only; not merged, not deployed. With every experimental
-switch off the planet is drawn, and its rivers worked out, exactly as on `main`.
+**Status:** experimental. Phase A (audit and contract), Phase B (environmental attribute provider, diagnostics,
+inspector) and the roadmap of Phase B's first report (§11: geology in the incision, groundwater head, lake ledger,
+landscape evolution, biomes from geology, the tint in a worker, map export, landed squares, a cross-model check) are
+built. Branch `feature/strata-integration` only; not merged, not deployed. With every experimental switch off the
+planet is drawn, and its rivers worked out, exactly as on `main` (tested).
 
 | | |
 |---|---|
@@ -11,7 +13,7 @@ switch off the planet is drawn, and its rivers worked out, exactly as on `main`.
 | Authority | OZONE is the host. STRATA is a source of algorithms only; nothing of its HTML or runtime is embedded. |
 
 This document is the authoritative specification for the integration. It records the audit (§1–2), the contract
-(§3–5), what was built and measured (§6–8), the limitations (§9) and the roadmap (§10).
+(§3–5), what was built and measured (§6–8, §11), the limitations (§9) and the roadmap (§10).
 
 ---
 
@@ -197,18 +199,28 @@ accumulation, nothing lost or counted twice.
 
 ## 7. Verification
 
-`test/planetenv.test.js` (12 tests; full suite 371 pass, 0 fail, from 359 on the baseline):
+`test/planetenv.test.js` (12 tests) and `test/planetenvb.test.js` (8 tests); full suite 379 pass, 0 fail (359 on the
+baseline).
 
 * D∞: STRATA's control; an irregular 7-neighbour fan in any order and any rotation gives the same split, by angle.
 * Hybrid routing conserves area as D8 does; splits > 1000 cells; stream count within 10 % of D8.
 * **Legacy unchanged:** default hydrology carries no `AREA`/`DRN`, routing `d8`; with `fields` on, the river pieces,
-  valleys and lakes are byte-identical to the default; an environment made on a world does not change
-  `planetgeology` until the structural mode is asked for, and switching it off restores the identical sites.
+  valleys and lakes are byte-identical to the default; `geology` without an erodibility given is the default exactly;
+  an environment made on a world does not change `planetgeology` until the structural mode is asked for, and
+  switching it off restores the identical sites; the evolution layer removed gives back every elevation exactly; the
+  geology-biome hook removed gives back every biome exactly; the plan map without a diagnostic is byte-identical.
 * Determinism and ranges of every attribute over 500 directions; `world.env` kept and versioned.
 * Biome independence (paint + sculpt over a point leave its province and rock).
 * Strata: the bed's down-dip fall equals tan(dip) (within 0.2 % + 0.002); a vertical column crosses several beds.
-* Seam continuity; structural formations' rock equals the environment's bed and their preset belongs to that rock.
-* Frames: grid ↔ local round trip, STRATA metres, winding, handedness, exponential map round trips and bearings.
+* Seam continuity (attributes; the evolution layer within 0.01 m across the face 0/4 seam).
+* Structural formations' rock equals the environment's bed, and their preset belongs to that rock.
+* Frames: grid ↔ local round trip, STRATA metres, winding, handedness, exponential map round trips and bearings; a
+  landed square's `dirAt` equals `localToSphere` to 10⁻¹², its bed and every attribute equal the globe's.
+* Ledgers: hybrid routing (area), lakes (runoff = held + exported, to 10⁻⁹; spill graph acyclic; held ≤ capacity),
+  evolution (eroded = deposited + exported, relative residual ≤ 10⁻⁹; the ground's net change = − exported).
+* Groundwater head between drainage and ground; depth to water ≥ 0 and positive over most land.
+* The water worker, run in a VM as the browser runs it, keeps its world and answers a tile's colours equal to the
+  page's own, and answers a question for another water generation as stale.
 * Every layer has a colour on land, none at sea, none for a hydrology layer before its fields; every layer a legend.
 
 ## 8. Renders and performance
@@ -222,46 +234,127 @@ radius 10 km, 12°S 105°W, 2.6 km up, weather clear) and are in `docs/strata/`:
 | `globe-province.jpg`, `globe-lithology.jpg`, `globe-dip.jpg` | Provinces; bedrock lithology at the surface (bed outcrops follow the folded strata); bedding dip |
 | `globe-erodibility.jpg`, `globe-regolith.jpg`, `globe-exposure.jpg` | Relative K (fracture-raised); regolith thickness proxy; bedrock exposure potential |
 | `globe-flow.jpg`, `globe-flow-hybrid.jpg` | Effective drained area under D8 and under hybrid D∞ routing |
-| `globe-dtw.jpg`, `globe-wetland.jpg`, `globe-soil.jpg` | Depth-to-water proxy; wetland potential proxy; soil drainage proxy |
+| `globe-dtw.jpg`, `globe-wetland.jpg`, `globe-soil.jpg` | Depth-to-water proxy (first version, HAND-based); wetland potential proxy; soil drainage proxy |
 | `formations-legacy.jpg`, `formations-structural.jpg`, `formations-lithology.jpg` | One view from 260 m (41.4°N 61.6°E): legacy vs structural formations (49 and 88 made round the eye in that run; at this distance they are too small to tell apart, and close-up comparisons were not usable in this run), and the lithology diagnostic over it — bed outcrops following the folded strata over the hillsides |
+| `evolution-off.jpg`, `evolution-on.jpg` | The same view without and with the landscape evolution layer and geology in the incision: basins partly filled by deposition change the lakes |
+| `evolution-dtw.jpg` | Depth to water from the relaxed head, over the evolved ground (tinted by the water worker) |
+| `map-province.png` | The plan map with the province diagnostic, as saved by the map's SAVE PNG |
 
-**Performance (Node, this container):** hydrology at radius 4/10/50 km (N = 105/262/384): D8 190/885/1950 ms; with
-fields ±0 (within noise); hybrid +40/+160/+200 ms (+8–40 %). Attributes ~5 µs a call, `sample` 30–55 µs. In the browser
-(SwiftShader) the diagnostic tint added 2–7 ms per 48-cell tile on the main thread; it runs only while a diagnostic is
-chosen. Memory with fields: 8 bytes a cell (3.5 MB at N = 384), transferred from the worker, not copied.
+**Performance (Node, this container).** Hydrology at radius 4/10/50 km (N = 105/262/384): D8 160/620/1140 ms (this
+run); with fields (drained area, drainage level, the head's 30 sweeps, the lakes' ledger) +4–11 %; geology in the
+incision +7–17 %; hybrid routing +8–40 %. Evolution (8 steps on its own grid, N = 52/131/160) 160/610/870 ms, once per
+water job, in the worker. Attributes ~5 µs a call, `sample` 30–55 µs. **Browser (SwiftShader):** the tint in the
+water worker took 6–8 ms a tile off the page's thread (0 ms on it); on a return to a layer, tiles came from the cache
+(5 hits of 32 asked in the run). Without a worker, the page tints as before (2–7 ms a tile). Memory with fields:
+12 bytes a cell (5 MB at N = 384); with the environment on, the worker keeps its own copy of the water (the page's
+is copied, not transferred).
 
 ## 9. Limitations (stated plainly)
 
 * **Nothing is calibrated.** No real reference data were evaluated. Every soil, water and wetland attribute is a proxy;
-  the K, permeability, weathering and base values are relative choices, not measurements.
-* **Geology does not yet shape the ground.** Erodibility is reported but not fed to the valley incision; strata do not
-  make benches (the planet's own terrace noise is unrelated). Landforms are therefore not "emergent" from the geology.
-* The **biome still decides itself**: a volcanic-biome lava field may sit in a non-volcanic province (and vice versa);
-  the structural mode makes geology biome-independent, not the biome geology-dependent.
-* The **till proxy** comes from present climate, not a glacial history; no ice was modelled.
-* The depth-to-water proxy is HAND-based; no groundwater head is solved (STRATA's 55-iteration relaxation is not ported).
-* Diagnostics colour per tile vertex (≈ tile edge / 48 apart); far tiles show coarse patterns. No worker for the tint.
-* Lake storage/overflow ledgers, sediment layers, landscape evolution and the inset handoff are not ported.
-* The **local explorer** (`procworld.js`, `hydrology.js`) is untouched; a landed square does not yet inherit the
-  globe's environment.
+  the K, permeability, weathering and base values, the evolution's rates and the head's recharge are relative choices,
+  not measurements. The cross-model check (§11.9) compares two models of a generated planet, not a model with nature.
+* The **evolution** is a fixed number of steps of rules, not time: no uplift, no isostasy, no climate history; the ice is
+  PRESCRIBED from today's climate, so the glacial erosion and till are proxies, not emergent glaciation. Deposition
+  partly fills basins, which changes the lakes the hydrology then finds (visible in the renders). Its grid (≥ 120 m
+  cells) shapes valleys and basins, not channels; channels are still the hydrology's incision.
+* **Incision by rock** scales valley depth only; strata do not make benches or knickpoints at bed contacts.
+* **Biomes from geology** links only the lava fields to the volcanic province; nothing else of the biome follows rock.
+* The **groundwater head** is a relaxed surface (30 Gauss-Seidel sweeps, ~a few cells of reach), pinned at the drainage
+  and capped at the ground: no transmissivity, no aquifer geometry, no seasons.
+* Diagnostics colour per tile vertex (≈ tile edge / 48 apart); far tiles show coarse patterns. While a layer changes,
+  tiles are rebuilt one by one over several seconds (a patchwork in between).
+* A landed square carries the environment as functions (asked at the square's own places), not as rasters, and the
+  explorer uses it only for a new exposure's rock; its own hydrology (`hydrology.js`) is unchanged.
 * The dip coordinate's axis has two singular poles per planet where strike swings round.
 
-## 10. Prioritised roadmap
+## 10. Roadmap (what remains)
 
-1. **Geology shapes incision** (highest value, low risk): pass `attributes().erodibility` into the valley-depth formula
-   of `hydrology` under the experimental switch; resistant beds hold up knickpoints, weak beds open valleys. Requires
-   the hydrology to sample the environment, so `planetenv` must load in `planetworker.js` (pure; already UMD).
-2. **Landed squares inherit the globe** (`patch` → `procworld`): carry province, the φ function and the hydrology
-   fields into the square's frame via `localToSphere`, so the explorer's LITHOS and WEI agree with the globe's; reuse
-   STRATA's `inset` registration and feedback-residual check for the parent ↔ child consistency test.
-3. **Lake ledger** from STRATA's `lakes()` on OZONE's lakes (capacity, spill graph, storage) for lake and wetland
-   proxies with volumes.
-4. **Groundwater head proxy** (relaxation on the cube-sphere grid, worker-side) replacing the HAND-only DTW proxy.
-5. **Biome from geology (optional)**: lava fields from the volcanic province; bare rock where exposure is high.
-6. **Tint in a worker**, with cache keys `ENV_VERSION + paramKey + edits hash + hydro routing`, and stale-result guards
-   (the `gen` pattern of `planetworker.js`).
-7. **Point inspector on click**, and export of diagnostics with the planet map (`planRows`).
-8. **Landscape evolution** (STRATA's fluvial/glacial operators) as an explicit, versioned operator producing a new
-   *elevation edit layer* — never a second surface — with its own ledger; only after 1–4.
-9. **Calibration** against real data (HRDEM-derived DTW/WEI from the local explorer, provincial surficial maps) before
-   any attribute is presented as more than a proxy.
+1. **Calibration against real data** (highest value, needs data): HRDEM-derived DTW/WEI (the explorer already
+   computes both on real squares) and provincial surficial and bedrock maps, to fit the proxies' coefficients and
+   report errors. Until then every attribute stays labelled a proxy.
+2. **Geology in the profile:** knickpoints and benches at bed contacts (the incision reading φ, not only K).
+3. **A solved water table** (transmissivity from permeability and regolith, recharge from climate) in place of the
+   relaxed head; seasonal range.
+4. **Evolution with time:** uplift and a stated time step, so a step means years; ice from a mass balance rather than a
+   prescription.
+5. **The explorer's own analyses from the planet:** its WEI and depth to water started from the globe's fields at the
+   square's edge (the STRATA `inset` feedback check as the test).
+6. **More of the biome from geology:** bare rock where exposure is high, calcareous meadows on limestone.
+
+## 11. Phase B continued: the first report's roadmap, as built
+
+### 11.1 Geology shapes the incision (`hydrology(…, {geology})`)
+`planetenv.js` gives `erodibility(x, y, z, h)` (the bed's K, raised with fracture); `attach(world, PL, ho)` hands it to
+the world (`setErodibility`) on the page and in the water worker, which now loads `planetenv.js`. The valley depth's
+stream-power term is scaled by √(K / 0.9), clamped 0.5–1.6×; the relief cap is unchanged. Off (or without an
+erodibility) the hydrology is the default exactly.
+
+### 11.2 Groundwater head (`fields`)
+`HEAD`: pinned at the sea, lakes and stream floors; elsewhere started at the drainage + (0.2 + 0.5·wetness)·(ground −
+drainage) and relaxed by 30 Gauss-Seidel sweeps toward its neighbours' mean plus a recharge term (0.004·cell·wetness),
+kept between the drainage and the ground (seepage where it meets the ground). The environment's depth-to-water proxy is
+now ground − head (× 0.75 + 0.5·permeability); `ENV_VERSION` 2.
+
+### 11.3 The lakes' ledger (`fields`)
+STRATA's `lakes()` on OZONE's lakes: capacity (Σ (level − ground) × cell area), the spill graph (the next lake down the
+spill cell's flow line), and a nominal runoff (0.3 m over the wetness-weighted area) settled lakes-upstream-first in
+Kahn order over the spill graph. Radius 4/10/50 km: 155/1021/5091 lakes; runoff = held + exported to 10⁻¹⁴ relative
+(a first version ordered by fill rank lost 1 %: overflow reached lakes already settled; fixed). In the inspector: what a
+lake basin holds of its capacity, and whether it spills to another lake.
+
+### 11.4 Landscape evolution (`evolve`)
+`evolution()` in `planet.js` (see its header): on its own grid, 8 steps of route → fluvial (implicit stream power,
+Braun & Willett 2013, by K) → glacial proxy → sediment (basins, ice margin, export) → pair-wise hillslope diffusion.
+The result is ONE layer added in `ground()` through a compact kernel over the 3 × 3 cells round a point (continuous
+across cells and faces), made from the ground before it, so there is still a single surface; the rivers are worked out
+over it afterwards, in the same worker job. Ledgers (seed 42):
+
+| Radius | Grid N | Eroded (fluvial) | Glacial | Deposited | Till | Exported | Relative residual | Deepest cut / fill |
+|---|---|---|---|---|---|---|---|---|
+| 4 km | 52 | 106.2 Mm³ | 2.37 | 4.4 | 0.94 | 103.2 | 1.4 × 10⁻¹⁴ | −47.0 / +17.5 m |
+| 10 km | 131 | 615.4 | 13.82 | 70.4 | 5.50 | 553.3 | 1.1 × 10⁻¹⁴ | −50.7 / +27.5 m |
+| 50 km | 160 | 100 125 | 3 532 | 6 018 | 978 | 96 660 | 1.8 × 10⁻¹⁴ | −179.6 / +134.6 m |
+
+The ground's net change equals − exported (diffusion moves volume, makes none). In the browser the same ledger came
+back from the worker (10 km: eroded 615.4 Mm³, residual 7 × 10⁻⁶ m³).
+
+### 11.5 Biomes follow the geology (`biome`)
+`setGeoBiome(fn)`: lava fields only where the province is volcanic (and more of them there). Set by `attach` on the
+page and in the forest worker (which now loads `planetenv.js` and receives the options), so trees and tiles agree.
+The volcanic province's weight was raised (to ~5 % of land over four planets, from ~0.1 %) or this left no lava at all.
+Seed 42: 80 lava samples before and after, none outside the volcanic province.
+
+### 11.6 The tint in a worker, with cache keys and stale guards
+With the environment on, the water worker keeps the world it made (the page gets a copy of the arrays) and answers
+`tint` questions: a tile's land vertices → colours. The page asks under the key `ENV_VERSION | water generation |
+layer | tile`, caches up to 400 answers, colours a tile at once from the cache, and drops an answer whose key no longer
+matches the tile (made again, another layer, another water generation); the worker itself answers `stale` for another
+generation. Without a worker the page tints on its own thread, as before.
+
+### 11.7 Inspector and map
+The inspector follows the marked spot (a click on the globe marks one, as it always has for landing) and says so; it
+reports a lake basin's holding. The plan map draws the chosen diagnostic over land (`planRows`' `o.colour`; water stays
+water) and **SAVE PNG** writes the map as drawn (`ozone-planet-<seed>-<layer>-<lat>_<lon>.png`).
+
+### 11.8 Landed squares carry the environment
+`patch()` gains `env` where the planet has one: `at(x, z)` (every attribute, with the square's own slope and
+convexity), `rockAt(x, z, h)` and `grid(n, key)`, asked through `dirAt` — the exponential map, identical to
+`localToSphere`. In the explorer, a new LITHOS exposure on such a square takes the planet's bed there as its rock
+(`geology.js` `add`; not where the brush has a rock of its own, as the point brush's boulders do).
+Checked in the app: a 1 km square landed at 12°S 105°W of seed 42 with the structural geology on carried its environment
+(version 2; Sedimentary basin, Slate and shale at its centre), and a polygon-less point exposure added there through
+`Geology.add` took rock 3 (slate), the planet's bed. (The explorer's screenshot timed out under software rendering.)
+
+### 11.9 Cross-model consistency (not calibration)
+`tools/strata-crossmodel.js`: on three 2 km landed squares (96 × 96), Spearman rank correlations between the globe's
+fields and the explorer's own `hydrology.js` on the square's heights:
+
+| Square | DTW proxy vs DTW | HAND vs HAND | TWI vs TWI | Wetland potential vs WEI |
+|---|---|---|---|---|
+| seed 42, 12°S 105°W | 0.579 | 0.543 | 0.437 | 0.382 |
+| seed 42, 46.2°N 140.6°E | 0.657 | 0.656 | 0.524 | 0.525 |
+| seed 882744, 10°N 20°E | 0.629 | 0.598 | 0.485 | 0.643 |
+
+Moderate agreement, as expected between a ~60–400 m planet grid and a ~21 m square grid. Both sides model the same
+generated ground; neither is a measurement.

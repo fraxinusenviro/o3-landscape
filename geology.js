@@ -388,7 +388,11 @@ void main(){vec3 lp=aPos;if(uInst>.5)lp=qrot(iB,aPos*max(iC,vec3(.001)))+iA;gl_P
 
   /* ---------------------------------------------------------------- authoring */
   const brush = (kind) => GEO.brush[kind] || STARTS[kind];
-  function add(kind, geometry, extra) { const b = brush(kind), e = normExposure({ kind, geometry, preset: b.preset, settings: { ...b.settings, seed: Math.floor(Math.random() * 99999999) }, anchor: b.anchor, scale: b.scale, heading: kind === 'point' ? Math.random() * TAU : null, name: b.name, ...(extra || {}) }); if (!e) return null; change(() => GEO.exposures.push(e)); GEO.sel = e.id; fire('select'); return e; }
+  /* On a square landed from a planet with its environment on (planetenv.js, planet.js patch env), a new exposure's rock is
+   * the planet's bed where it is placed (experimental): the globe's strata carried into the square. Not where the brush
+   * or the caller chose a rock. */
+  function planetRock(geometry) { const env = typeof S !== 'undefined' && S.proc && S.proc.env; if (!env || !geometry) return null; const c = Array.isArray(geometry[0]) ? (Array.isArray(geometry[0][0]) ? geometry[0][0] : geometry[0]) : geometry; return Number.isFinite(c[0]) && Number.isFinite(c[1]) ? env.rockAt(c[0], c[1]) : null; }
+  function add(kind, geometry, extra) { const b = brush(kind), pr = b.settings && b.settings.rock != null ? null : planetRock(geometry), e = normExposure({ kind, geometry, preset: b.preset, settings: { ...b.settings, ...(pr != null ? { rock: pr } : {}), seed: Math.floor(Math.random() * 99999999) }, anchor: b.anchor, scale: b.scale, heading: kind === 'point' ? Math.random() * TAU : null, name: b.name, ...(extra || {}) }); if (!e) return null; change(() => GEO.exposures.push(e)); GEO.sel = e.id; fire('select'); return e; }
   function update(id, patch) { change(() => { GEO.exposures = GEO.exposures.map((e) => (e.id === id ? { ...e, ...(typeof patch === 'function' ? patch(e) : patch), updated: Date.now() } : e)); }); }
   function remove(id) { change(() => { GEO.exposures = GEO.exposures.filter((e) => e.id !== id); }); }
   function setTool(t) { GEO.tool = GEO.tool === t ? null : t; GEO.draft = null; GEO.hover = null; if (GEO.tool && GEO.tool !== 'select' && GEO.tool !== 'move' && GEO.tool !== 'rotate') GEO.draft = { kind: GEO.tool, pts: [] }; if (window.PlanView && PlanView.state.open) PlanView.draw(); fire('tool'); }

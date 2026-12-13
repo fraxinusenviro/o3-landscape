@@ -15,7 +15,10 @@
  *                  the Studio's Water Lab pane and written out as a GLB (glb()).
  *   THE SCENE      rasterStones() and channelStones(): the recipe's rocks laid on a real square's standing water, coast
  *                  and channels (app.js).
- *   THE GLOBE      site(): what a place on a planet calls for, in rockgen's own terms (planetview.js).
+ *   THE GLOBE      reach(): the stones of a piece of a planet's river, laid on its cross-section as the lab lays a reach
+ *                  (every river and stream of a planet, to the recipe in use for its kind or else the kind as the lab
+ *                  opens it); site(): what a place by standing water or the sea calls for, in rockgen's own terms
+ *                  (planetview.js).
  *
  * WHICH KIND a piece of water is (classify) is decided from plain facts, the same on the globe and in the square cut
  * from it: a river under 5 m wide is a stream, one at the sea's level an estuary; standing water under a hectare is a
@@ -360,6 +363,36 @@
     return { rocks, asked: Math.round(asked), kinds };
   }
 
-  return { VERSION, SCHEMA, RIVER_SCHEMA, KINDS, KIND_IDS, FAMILIES, FIELDS, SHAPES, TYPES, FINISHES, PALETTE, BASE, FLOATS, MAT_GROUND, MAT_WATER, STREAM_UNDER, POND_UNDER, ROCKY_OVER, MIN_STONE,
+  /* ------------------------------------------------------------------------------------------------ the globe's rivers */
+  /** The recipe a kind of running water takes on a planet: the one in use for it, or the kind as the lab opens it (a
+   *  stream the Woodland brook, a river the Cobble brook, an estuary the Mudflat channel). A planet's rivers are always
+   *  laid to a recipe, as the River Rock Lab lays a reach: its own until another is put in use. */
+  const OPEN = {};
+  function recipeFor(kind) { if (!KINDS[kind]) return null; return USED[kind] || OPEN[kind] || (OPEN[kind] = normalize(kind, null)); }
+  /** The stones of a piece of a river, as the River Rock Lab lays a reach on its cross-section: the bed's stones across
+   *  the bed, the bank's on both sides, gathered at the bank's toe and thinning up it over the recipe's band (its incision
+   *  times its bank's run to rise). A place in the world is not asked of this: only where each stone lies on the section.
+   *    kind, P   the kind of water and its recipe (recipeFor)
+   *    w, len    the bed's width and the piece's length, m
+   *    seed      the same piece gives the same stones
+   *    o         { bedCap (most bed stones a square metre, 1.2), bedRun (most a metre of river, 4.5), bankCap (most bank
+   *              stones a metre of one bank, 0.8), min (the smallest stone laid, m: 0.12) }
+   *  A planet shows a river from the air and from its bank, not a 48 m specimen: the count is held to those caps, and what
+   *  is laid is drawn from the larger of the recipe's stones (the small ones are the bed's own gravel, which the ground shows).
+   *  Returns { stones: [{ t (0..1 along the piece), n (m from the middle of the bed, to the left or the right), zone, dia, kind
+   *  (rockgen's), up (0..1: how far up the bank's band; 0 in the bed) }], bed, bank (the rules), band }. */
+  function reach(kind, P, w, len, seed, o) {
+    o = o || {}; const bed = rule(kind, 'bed', P), bank = rule(kind, 'bank', P), band = Math.max(0.6, bank.band), r = rnd(hash(seed | 0, Math.round(w * 16), 4099)), min = o.min || 0.12, stones = [];
+    const nb = Math.min(P.bedD, o.bedCap == null ? 1.2 : o.bedCap, (o.bedRun == null ? 4.5 : o.bedRun) / Math.max(w, 0.5)) * w * len, nk = 2 * Math.min(P.bankD, o.bankCap == null ? 0.8 : o.bankCap) * len;
+    for (const zone of ['bed', 'bank']) { const isBed = zone === 'bed', R = isBed ? bed : bank, size = P[zone + 'Size'], spread = P[zone + 'Spread']; let c = isBed ? nb : nk; c = Math.floor(c) + (r() < c % 1 ? 1 : 0);
+      while (c-- > 0) { const t = r(), u = r(), q = r(), sg = r() < 0.5 ? -1 : 1, sh = R.shapeOf(r());
+        // Its size: from the upper part of the recipe's sizes (the top 60 % of the bed's, the top 70 % of the bank's), the larger the rarer.
+        const dia = Math.max(min, size * Math.exp(((1 - (isBed ? 0.6 : 0.7) * Math.sqrt(q)) - 0.5) * 2.4 * spread));
+        const up = isBed ? 0 : Math.pow(u, 1.75) * 0.9 + 0.04, n = isBed ? (u * 2 - 1) * w * 0.485 : sg * (w / 2 + up * band);
+        stones.push({ t, n, zone, dia, kind: rockKind(sh, dia), up }); } }
+    return { stones, bed, bank, band };
+  }
+
+  return { recipeFor, reach, VERSION, SCHEMA, RIVER_SCHEMA, KINDS, KIND_IDS, FAMILIES, FIELDS, SHAPES, TYPES, FINISHES, PALETTE, BASE, FLOATS, MAT_GROUND, MAT_WATER, STREAM_UNDER, POND_UNDER, ROCKY_OVER, MIN_STONE,
     defaults, normalize, recipe, parse, shape, stones, build, glb, rockKind, classify, use, inUse, used, setUsed, rule, site, rasterStones, channelStones };
 });

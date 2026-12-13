@@ -241,8 +241,10 @@ leaves catch a faint glint, and no two crowns are quite the same green (each a l
 the sun through its blades and shines faintly where the sun glances off them; about one blade in a hundred near you is
 a **flower** (white, yellow, violet or red), a short stem with a small head among the grass.
 
-**Desert.** **Sand** near the eye carries **wind ripples** (a quarter of a metre apart, one wind across the whole
-planet, the crests bent by noise; a gentle windward slope and a steep lee that the low sun picks out), a warm mottling
+**Desert.** **Sand** near the eye carries **wind ripples** in irregular patches a few metres across, with smoother sand
+between them: two sets, from two winds, each in its own patches, a third to half a metre apart, their crests wandering,
+forking and dying out (bent by noise at three scales), so no line of them runs on across a beach or a dune; a gentle
+windward slope and a steep lee that the low sun picks out. Also a warm mottling
 a few metres across, and scattered small dark pebbles; each fades as it grows too fine to see, so the far sand does
 not shimmer. **Stones in dry country** (desert, badlands, gold, chaparral, savanna, steppe) are warm, weathered rock,
 not grey, with a dark **desert varnish** in patches on their tops; they carry no moss. The desert grows more than
@@ -317,6 +319,16 @@ filled level stands more than 15 cm over the ground, the water lies at the basin
 a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+**Where a river meets standing water** it comes down to that water's level: over the last 0.6 m of ground above the sea
+(or above the lake it runs into) the river's own level is eased down to the sea's, so it arrives at the shore level with
+it and is the sea from there on, its bed's cut dying out as the water deepens over the next metre and a half; its low
+banks stop at the shore and are not built out into the water. A lake's rim is not built across a river running into it;
+where a river runs out, the rim is the lake's sill and the water spills over it in the river's bed, a hand deep. The
+water's colour passes from the river's to the sea's or the lake's between the mesh's vertices, with no line where they
+meet. Near the eye the shore of a river is found from the distance to its bank as well as the height above its water
+(so the edge of a lowland river, whose banks are nearly level with it, does not follow the mesh in steps), the bed is
+lit as level ground (not by the few facets that cross it), and a river's vertices next to dry land take much of that
+land's colour and ground (darkened, as wet ground is), so the bank is mostly the land's own down to the water.
 **Valleys worn by the water.** The ground is not only drained but **eroded** along its drainage, as water and time
 would have worn it. Wherever more than a fiftieth of a square kilometre drains through a cell (gullies, well before a
 stream begins), the ground is cut down by **stream-power incision**: deeper the more area drains there (to its 0.4
@@ -1178,15 +1190,22 @@ record, so they cannot disagree:
 - **the Studio's scene**: the stones in channels (rivers and streams, told apart by width at 5 m), and those laid along
   the shore of standing water and the sea (a lake from a pond at one hectare; a wetland where the water is painted
   shallow; a rocky shore from a beach where the shore is steeper than 11°);
-- **the globe**: the stones laid round the eye on a planet, by the water they lie in or beside;
+- **the globe**: the stones laid round the eye on a planet, by the water they lie in or beside. A planet's **rivers and
+  streams are always laid as the lab lays a reach**, on the river's own cross-section along its course: the bed's stones
+  across the bed (some large enough to stand out of the shallows), the bank's on both banks, gathered at the toe and
+  thinning up the bank over the recipe's band. With no recipe in use a stream takes the *Woodland brook*, a river the
+  *Cobble brook* and an estuary the *Mudflat channel* (each kind as the lab opens it); put a recipe in use and every
+  river of that kind takes it instead;
 - **squares landed from a planet**, which ask the planet what kind each piece of water is (so a lake on the globe is a
   lake in the studio whatever its share of the square).
 
-A kind with no recipe in use keeps the engine's own stones, exactly as before: nothing changes until a recipe is put in
-use. What is in use is kept with the browser (`ozone.waterlab`).
+A kind with no recipe in use keeps the engine's own stones (all but a planet's rivers and streams, above). What is in
+use is kept with the browser (`ozone.waterlab`).
 
 **Limits.** In the scene and on the globe a recipe steers the stones' size, spread, density, shape and tone; the rock
-type and finish show in full only in the specimen and its GLB. The scene lays at most 5,000 channel stones and 6,000
+type and finish show in full only in the specimen and its GLB. A planet's rivers are held to 1.2 bed stones a square
+metre (4.5 a metre of river in a wide one) and 0.8 bank stones a metre of each bank, drawn from the larger of the
+recipe's stones; and it is the stones that follow the recipe there: the river's width, depth and course stay the planet's. The scene lays at most 5,000 channel stones and 6,000
 shore stones (the smallest are dropped first, and the pane says how many were asked for). A planet's lakes are a hectare
 or more, so nothing on a planet is a pond yet, and a planet's wetlands are its shallow lakes in wet climates: small
 ponds and wetland pools made by the planet itself are not there yet. `tools/check-water.js` is the headless check of

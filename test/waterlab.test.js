@@ -146,3 +146,23 @@ test('the globe: a place takes its water\'s recipe in rockgen\'s terms, the bed 
   for (let i = 0; i < 50; i++) assert.ok(['rubble', 'block'].includes(sea.pick(rnd).kind));
   assert.equal(WL.site({ water: 3, depth: 9, width: 12 }), null, 'too deep to see'); WL.setUsed(null);
 });
+
+test('a planet\'s rivers are laid to a recipe as the lab lays a reach: the bed\'s stones across the bed, the bank\'s at its toe', () => {
+  WL.setUsed(null);
+  // Every kind of running water has a recipe on a planet: the kind as the lab opens it, until one is put in use.
+  for (const k of ['stream', 'river', 'estuary']) assert.deepEqual(WL.recipeFor(k), WL.normalize(k, null)); assert.equal(WL.recipeFor('canal'), null);
+  WL.use('stream', { ...WL.defaults('stream', 'steppool') }); assert.equal(WL.recipeFor('stream').bedShape, 'Angular'); WL.setUsed(null); assert.equal(WL.recipeFor('stream').bedShape, 'Rounded');
+  const P = WL.recipeFor('stream'), w = 2.4, len = 12, A = WL.reach('stream', P, w, len, 77), B = WL.reach('stream', P, w, len, 77), C = WL.reach('stream', P, w, len, 78);
+  assert.deepEqual(A.stones, B.stones, 'the same piece, the same stones'); assert.notDeepEqual(A.stones, C.stones);
+  const bed = A.stones.filter((s) => s.zone === 'bed'), bank = A.stones.filter((s) => s.zone === 'bank'); assert.ok(bed.length > 10 && bank.length > 6);
+  for (const s of bed) { assert.ok(Math.abs(s.n) <= w / 2, 'a bed stone lies in the bed'); assert.ok(s.t >= 0 && s.t < 1); assert.ok(s.dia >= 0.12 && s.dia <= P.bedSize * Math.exp(1.2 * P.bedSpread) + 1e-9); }
+  for (const s of bank) { const up = Math.abs(s.n) - w / 2; assert.ok(up > 0 && up <= A.band, 'a bank stone lies on the bank, within its band'); assert.ok(s.dia >= P.bankSize * Math.exp(-0.5 * 2.4 * P.bankSpread)); }
+  // Gathered at the toe: more than half lie in the lower third of the band; and on both banks.
+  assert.ok(bank.filter((s) => Math.abs(s.n) - w / 2 < A.band / 3).length > bank.length / 2); assert.ok(bank.some((s) => s.n < 0) && bank.some((s) => s.n > 0));
+  // Held to what a planet can draw: so many a square metre of bed and a metre of bank, however many the recipe asks for; fewer a square metre in a wide river.
+  assert.ok(bed.length <= 1.2 * w * len + 1); assert.ok(bank.length <= 2 * 0.8 * len + 1);
+  const wide = WL.reach('river', WL.recipeFor('river'), 40, len, 5).stones.filter((s) => s.zone === 'bed'); assert.ok(wide.length <= 4.5 * len + 1);
+  assert.ok(WL.reach('stream', P, w, 24, 77).stones.length > A.stones.length * 1.6, 'twice the length, about twice the stones');
+  assert.equal(WL.reach('stream', { ...P, bedD: 0, bankD: 0 }, w, len, 1).stones.length, 0, 'a recipe with no stones lays none');
+  for (const s of WL.reach('river', WL.normalize('river', { bedShape: 'Slab', bankShape: 'Angular' }), 8, len, 3).stones) assert.ok((s.zone === 'bed' ? ['slab', 'shelf'] : ['rubble', 'block']).includes(s.kind));
+});

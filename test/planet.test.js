@@ -347,3 +347,23 @@ test('a landed square carries the planet\'s lakes and rivers, and says what kind
   // Each lake's size and depth come with the water (and survive being sent from a worker: plain arrays).
   const D = H.data; assert.equal(D.larea.length, D.levels.length); assert.ok(Array.from(D.larea).every((a) => a > 0)); assert.ok(H.lakes.some((l) => !l.dry && l.area > 1e4 && l.deep > 0.15));
 });
+
+test('where a river meets the sea or a lake it comes down to that water\'s level: no river standing in the sea, no bank built out into it', () => {
+  const w = PL.make({ seed: 771534, radius: 5000 }), H = w.enableWater(), D = H.data, P = D.PCA, HS = D.HS, o4 = [0, 0, 0, 0];
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  let mouths = 0, inSea = 0, steps = 0, strips = 0, raised = 0, rivers = 0;
+  for (let s = 0; s < P.length / HS; s++) { const o = s * HS; if (P[o + 17] < P[o + 11] * 1.5) continue; mouths++; // a last reach: it widens into the sea (2.6 times) or a lake (1.6)
+    const a = [P[o], P[o + 1], P[o + 2]], b = [P[o + 6], P[o + 7], P[o + 8]], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tn = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len]; let prev = null;
+    for (let m = -60; m <= len; m += 1) { const p = [a[0] + tn[0] * m, a[1] + tn[1] * m, a[2] + tn[2] * m], d = unit(p), sd = [tn[1] * d[2] - tn[2] * d[1], tn[2] * d[0] - tn[0] * d[2], tn[0] * d[1] - tn[1] * d[0]];
+      // Along the middle: the water's surface goes down to the sea or the lake without a step.
+      const k = w.water(d[0], d[1], d[2], 0.5, o4), surf = o4[0]; if (k === 3) rivers++; if (k && prev != null && Math.abs(surf - prev) > 0.12) steps++; prev = k ? surf : null;
+      // Across it: where the ground was under the sea before the river was cut (the open sea), there is the sea at its level: no river above it, and no bank standing out of it.
+      for (const x of [-8, -4, -2.5, -1.2, 0, 1.2, 2.5, 4, 8]) { const q = unit([p[0] + sd[0] * x, p[1] + sd[1] * x, p[2] + sd[2] * x]); if (w.ground(q[0], q[1], q[2], 0.5) > -0.25) continue; inSea++;
+        const kq = w.water(q[0], q[1], q[2], 0.5, o4); if (kq === 0) strips++; else if (kq !== 1 || o4[0] !== 0) raised++; } } }
+  assert.ok(mouths > 20 && inSea > 500 && rivers > 20, `${mouths} mouths, ${inSea} places in the sea, ${rivers} in a river`);
+  assert.equal(strips, 0, 'no land standing in the sea beside a river\'s course'); assert.equal(raised, 0, 'no river standing above the sea'); assert.equal(steps, 0, 'no step in the water on the way down');
+  // Inland a river is as it was: its water at its own level, its bed below, its banks a hand above.
+  let inland = 0; for (let s = 0; s < P.length / HS && inland < 40; s += 3) { const o = s * HS; if (P[o + 10] < 8) continue; const u = 0.5, p = [0, 1, 2].map((c) => u * u * P[o + c] + 2 * u * u * P[o + 3 + c] + u * u * P[o + 6 + c]), d = unit(p), q = H.ask(d[0], d[1], d[2]);
+    if (q.d > q.w / 4 || q.lakeNear >= 0) continue; inland++; assert.equal(w.water(d[0], d[1], d[2], 0.5, o4), 3); assert.ok(Math.abs(o4[0] - q.L) < 1e-6 && o4[1] < q.L - 0.04); }
+  assert.ok(inland > 10);
+});

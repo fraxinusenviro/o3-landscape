@@ -1,9 +1,9 @@
 # STRATA v4.0 → OZONE Landscape: integration specification
 
-**Status:** experimental. Phase A (audit and contract), Phase B (environmental attribute provider, diagnostics,
+**Status:** experimental; released on `main` in 1.64.0 with every switch off by default. Phase A (audit and contract), Phase B (environmental attribute provider, diagnostics,
 inspector) and the roadmap of Phase B's first report (§11: geology in the incision, groundwater head, lake ledger,
 landscape evolution, biomes from geology, the tint in a worker, map export, landed squares, a cross-model check) are
-built. Branch `feature/strata-integration` only; not merged, not deployed. With every experimental switch off the
+built (developed on `feature/strata-integration`). With every experimental switch off the
 planet is drawn, and its rivers worked out, exactly as on `main` (tested).
 
 | | |

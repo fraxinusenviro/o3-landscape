@@ -223,6 +223,9 @@ void main(){vec3 rel=aPos.xyz+uOff;
   // (straight down, it looks three quarters as deep; at a slant, shallower still), as it truly lies only from under the water.
   // The water's pass (2) and the one-pass drawing (0) keep the water's surface.
   if(uPass>.5&&uPass<1.5&&vDep>0.){vec3 u0=normalize(uCam+rel);float ci=clamp(dot(-rel,u0)/max(length(rel),1e-3),0.,1.);rel-=u0*(uUnder>.5?vDep:vDep*ci/sqrt(1.7769-(1.-ci*ci)));}
+  // In the water's pass a dry vertex beside the water is brought down to the water's level (it carries its height above it):
+  // the water's surface is then level out to its edge, and does not climb the bank on the triangles that cross it.
+  if(uPass>1.5&&vDep<0.)rel-=normalize(uCam+rel)*min(-vDep,40.);
   vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
    * a river, the most turbid, with quick small ripples. Its colour is what the water scatters back and what comes up from
@@ -243,8 +246,9 @@ vec3 waves(vec3 p,vec3 up,float kind,float t,float pix){vec3 e1=normalize(cross(
   if(fb>0.){float b0=vnoise(q2);g+=(e1*(b0-vnoise(q2+e1*.35))+e2*(b0-vnoise(q2+e2*.35)))*.26*fb;}
   return normalize(up-g);}
 float caustic(vec3 p,float t){vec3 q=p*1.9;float a=sin(q.x+t*1.1+sin(q.z*.8+t))+sin(q.z*1.13-t*.9+sin(q.y*.7-t*.6))+sin((q.x+q.y)*.71+t*.7+sin(q.x*.6+t*.8));return pow(clamp(1.-abs(a)*.42,0.,1.),5.);}
-vec3 wExt(float kind){return kind<1.5?vec3(.30,.065,.04):kind<2.5?vec3(.42,.21,.26):vec3(.75,.55,.6);}
-vec3 wScat(float kind){return kind<1.5?vec3(.006,.034,.07):kind<2.5?vec3(.012,.03,.026):vec3(.03,.036,.024);}`;
+// (the kind is carried by the vertices: between a river's and the sea's, or a lake's, the water's colour passes from one to the other, with no line where they meet)
+vec3 wExt(float kind){return kind<2.?mix(vec3(.30,.065,.04),vec3(.42,.21,.26),clamp(kind-1.,0.,1.)):mix(vec3(.42,.21,.26),vec3(.75,.55,.6),clamp(kind-2.,0.,1.));}
+vec3 wScat(float kind){return kind<2.?mix(vec3(.006,.034,.07),vec3(.012,.03,.026),clamp(kind-1.,0.,1.)):mix(vec3(.012,.03,.026),vec3(.03,.036,.024),clamp(kind-2.,0.,1.));}`;
   const TER_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
 uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTime,uTexOn,uPass,uUnder,uPR,uTreeR;uniform vec2 uWx;uniform sampler2DArray uGT,uGN;uniform vec3 uGAvg[10],uWExt,uWCol,uGeoA,uGeoB;uniform vec4 uGM[10];
@@ -411,13 +415,18 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
     float det=1.;if(uTexOn>.5&&w[0]+w[1]+w[2]+w[3]+w[6]>.05){vec3 W=vTex*3.2,bw=pow(abs(ng),vec3(6.));bw/=bw.x+bw.y+bw.z;const vec3 LU=vec3(.3,.59,.11);
       det=mix(1.,dot(matA(W/8.,dpx/8.,dpy/8.,bw,3,0).rgb,LU)/max(dot(uGAvg[0],LU),1e-3),.85*(1.-.5*texK))*mix(1.,dot(matA(W/20.,dpx/20.,dpy/20.,bw,3,1).rgb,LU)/max(dot(uGAvg[1],LU),1e-3),.7);det=clamp(det,.35,2.);}
     col=mgCover(col,wp,fp,vec4(w[0],w[1],w[6],(w[2]+w[3])*.6)*(1.-snow),2.2,texK,det);}
-  // Sand: wind ripples (a gentle windward slope, a steep lee, crests lighter), their lines bent and broken; warm mottling
-  // over a few metres; and small dark pebbles; each faded as it gets too fine to see.
+  // Sand: wind ripples (a gentle windward slope, a steep lee, crests lighter) in irregular patches a few metres across, with
+  // smoother sand between them; two sets, from two winds, each in its own patches; their crests wander, fork and die out
+  // (the phase is bent by noise at three scales, from the width of a ripple to several metres), so no line runs on across
+  // a beach. Warm mottling over a few metres; and small dark pebbles; each faded as it gets too fine to see.
   float sd=w[5]*(1.-snow);if(sd>.04&&!off(2)){vec3 Wr=vTex*3.2;float kr=vis(1.),km=vis(6.),kp=vis(.15);
     col=mix(col,col*vec3(1.08,.97,.84),smoothstep(.35,.75,vnoise(Wr*.07+5.))*.45*sd*km);col*=mix(1.,.9+.2*vnoise(Wr*.6+2.),sd*kr*.5);
-    if(kr>0.){vec3 w3=normalize(vec3(.8,.15,.6)),wd=normalize(w3-up*dot(w3,up)); // one wind, a fixed direction in the world (laid on the ground); the crests bent by noise
-      float ph=dot(Wr,w3)*24.+vnoise(Wr*.9)*3.+vnoise(Wr*.23)*6.,f=fract(ph/6.2832),amp=.11*kr*sd*(.55+.45*vnoise(Wr*.33)),sl=f<.65?1./.65:-1./.35;
-      n=normalize(n-wd*sl*amp);col*=mix(1.,.96+.07*smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f)),sd*kr);}
+    if(kr>0.){float n1=vnoise(Wr*.9),n2=vnoise(Wr*.23),n3=vnoise(Wr*2.6+7.),pt=smoothstep(.36,.6,vnoise(Wr*.13+3.)*.62+vnoise(Wr*.37+11.)*.38),wh=smoothstep(.38,.62,vnoise(Wr*.085+19.));
+      float base=.15*kr*sd*(.5+.5*vnoise(Wr*.33))*mix(.1,1.,pt),crest=0.;vec3 dn=vec3(0.);
+      for(int i=0;i<2;i++){float a=i==0?1.-wh:wh;if(a<.02)continue;vec3 w3=i==0?normalize(vec3(.8,.15,.6)):normalize(vec3(-.3,.55,.78)),wd=normalize(w3-up*dot(w3,up)); // a wind: a fixed direction in the world, laid on the ground
+        float ph=dot(Wr,w3)*(i==0?17.:13.)+(i==0?n1*7.+n2*15.+n3*2.6:n1*-8.+n2*13.-n3*2.2),f=fract(ph/6.2832),sl=f<.65?1./.65:-1./.35;
+        dn+=wd*sl*a;crest+=smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f))*a;}
+      n=normalize(n-dn*base);col*=mix(1.,.96+.07*crest,sd*kr*mix(.25,1.,pt));}
     if(kp>0.){vec3 c=floor(Wr*9.);float hp=hash(c);if(hp>.982)col=mix(col,col*vec3(.5,.45,.4)*(.7+.6*hash(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(Wr*9.)-.5)));}}
   // Tundra and heath (the heath and lichen grounds): near the eye, a mosaic of what grows a hand high, in patches a metre or
   // two across: russet dwarf shrubs, dark green crowberry, golden sedge, pale grey lichen; the ground in low hummocks; and
@@ -1279,18 +1288,19 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function makeStoneTile(f, L, ix, iy) {
     const R = world.R, n = 16, g = n + 3, b = PL.buildTile(world, f, L, ix, iy, n), F = new Float32Array(b.data), U = new Uint8Array(b.data), I8 = new Int8Array(b.data), S = PL.VERT_BYTES, center = b.center, edge = PL.tileEdge(R, L), cell = edge / n;
     const up = unit(center), fr = PL.frame(up), groups = new Map(), hits = [];
-    const WLB = window.OzoneWaterLab, LABON = !!WLB && WLB.KIND_IDS.some((k) => WLB.inUse(k));
+    const WLB = window.OzoneWaterLab, LABON = !!WLB && WLB.KIND_IDS.some((k) => WLB.inUse(k)), REACH = !!WLB && !!WLB.reach && !!world.hydro;
     let s = (f * 73856093) ^ (ix * 19349663) ^ (iy * 83492791) ^ (world.p.seed * 40503) ^ 0x51ed; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9E3779B9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
     const pos = (o) => [F[o * S / 4] + center[0], F[o * S / 4 + 1] + center[1], F[o * S / 4 + 2] + center[2]];
     for (let j = 1; j <= n; j++) for (let i = 1; i <= n; i++) {
       const o = j * g + i, q = o * S, r0 = rnd(), wk = I8[q + 19] & 7, p0 = pos(o), rho = len(p0), u0 = [p0[0] / rho, p0[1] / rho, p0[2] / rho], dep = F[o * S / 4 + 3];
-      const surf = rho - R, e = wk ? surf - dep : surf; if (e < -8) continue;
+      const surf = rho - R, e = wk ? surf - dep : surf; if (e < -8) continue; if (wk === 3 && REACH) continue; // a river's own stones are laid on its cross-section, below
       const nn = [I8[q + 16] / 127, I8[q + 17] / 127, I8[q + 18] / 127], cs = clamp(dot(unit(nn), u0), -1, 1), slope = Math.acos(cs) * 57.29578;
       const cliff = U[q + 36] / 255, scree = U[q + 37] / 255, boulder = U[q + 38] / 255, convex = U[q + 40] / 255, talus = U[q + 42] / 255, id = PL.BIOME_IDS[b.bio[o]] || 'grassland', bare = STN_BARE[id] || 0;
       const shoreH = !wk && dep < 0 ? -dep : NaN, seaShore = !wk && e > 0 && e < 1.6 && Math.abs(shoreH - e) < 0.2, shore = Number.isFinite(shoreH) && shoreH < 3 ? shoreH : NaN;
       // Water with a Water Lab recipe in use for its kind (waterlab.js) takes the recipe's rocks; all else, and every kind without one, rockgen's own.
       let lab = null; if (LABON && (wk || Number.isFinite(shore))) { const f = world.waterFacts(u0[0], u0[1], u0[2]), salt = wk === 1 || seaShore;
-        lab = WLB.site({ water: wk, depth: wk ? dep : 0, shore, seaShore, slope: salt ? world.coastSlope(u0[0], u0[1], u0[2]) : slope, cliff: salt ? 0 : cliff, beside: f.width > 0 ? 3 : 2, width: f.width, tidal: f.tidal, area: f.lake ? f.area : undefined, meanDepth: f.lake ? f.depth : undefined, wet: f.lake ? f.wet : 0 }, 0.3); }
+        lab = WLB.site({ water: wk, depth: wk ? dep : 0, shore, seaShore, slope: salt ? world.coastSlope(u0[0], u0[1], u0[2]) : slope, cliff: salt ? 0 : cliff, beside: f.width > 0 ? 3 : 2, width: f.width, tidal: f.tidal, area: f.lake ? f.area : undefined, meanDepth: f.lake ? f.depth : undefined, wet: f.lake ? f.wet : 0 }, 0.3);
+        if (lab && REACH && (lab.lab === 'stream' || lab.lab === 'river' || lab.lab === 'estuary')) continue; } // a river's bank: below
       const fld = stoneField(u0), site = lab || RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder, biome: id, field: fld });
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
@@ -1321,6 +1331,37 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
           for (let c = 0; c < nk; c++) { const a = rnd() * 6.2832, r = dia * (0.55 + 1.6 * rnd() * rnd()), sd = dia * (0.15 + 0.45 * rnd() * rnd()); if (sd < 0.08) continue;
             put(ox + Math.cos(a) * r, oz + Math.sin(a) * r, kind === 'spire' ? 'block' : rnd() < 0.7 ? kind : 'rubble', Math.floor(rnd() * STN.VAR), sd, tint + (rnd() - 0.5) * 0.08, true); } } }
     }
+    /* THE RIVERS' STONES, laid as the River Rock Lab lays a reach (waterlab.js reach): along each piece of a river's course
+     * that crosses the tile, the bed's stones across the bed and the bank's on both sides, gathered at the toe of the bank,
+     * to the recipe in use for its kind of water (a stream, a river, an estuary) or else the kind as the lab opens it. The
+     * course is taken in steps of about 12 m, each with its own seed, so a stone is the same whichever tile is made first,
+     * and each lies in one tile only. A stone is set on the ground as it is there: the bed's under the water, the bank's on
+     * dry ground beside it; none where the river has become the sea or a lake. */
+    if (REACH) { const HD = world.hydro.data, PC = HD.PCA, HN = HD.HS, m = 1 << L, wq = [0, 0, 0, 0], trad = edge * 0.75 + 8, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+      for (let o = 0, pi = 0; o < PC.length; o += HN, pi++) {
+        if (Math.hypot(PC[o + 13] - center[0], PC[o + 14] - center[1], PC[o + 15] - center[2]) > PC[o + 16] + trad + 14) continue;
+        const A = [PC[o], PC[o + 1], PC[o + 2]], C = [PC[o + 3], PC[o + 4], PC[o + 5]], B = [PC[o + 6], PC[o + 7], PC[o + 8]], wa = PC[o + 11], wb = PC[o + 17];
+        const plen = Math.hypot(C[0] - A[0], C[1] - A[1], C[2] - A[2]) + Math.hypot(B[0] - C[0], B[1] - C[1], B[2] - C[2]), K = Math.max(1, Math.round(plen / 12)), seg = plen / K;
+        const at = (t, c) => { const u = 1 - t; return u * u * A[c] + 2 * u * t * C[c] + t * t * B[c]; };
+        for (let k = 0; k < K; k++) { const tm = (k + 0.5) / K, pm = [at(tm, 0), at(tm, 1), at(tm, 2)]; if (Math.hypot(pm[0] - center[0], pm[1] - center[1], pm[2] - center[2]) > trad + seg + 14) continue;
+          const um = unit(pm), w = wa + (wb - wa) * tm * tm, wf = world.waterFacts(um[0], um[1], um[2]), kind = WLB.classify({ water: 3, width: w, tidal: wf.tidal }), P = WLB.recipeFor(kind);
+          const RR = WLB.reach(kind, P, w, seg, (world.p.seed * 7919 + pi * 131 + k) | 0), id = world.biome(um[0], um[1], um[2], Math.max(0.5, world.elev(um[0], um[1], um[2], 4)), 0, 4), cold = STN_SNOW[id] ? 2 + STN_SNOW[id] : 0;
+          for (const st of RR.stones) { const t = (k + st.t) / K, u = 1 - t, c0 = [at(t, 0), at(t, 1), at(t, 2)], up0 = unit(c0), tn = [0, 1, 2].map((c) => 2 * u * (C[c] - A[c]) + 2 * t * (B[c] - C[c])), sd = unit(cross(up0, tn)), wt = wa + (wb - wa) * t * t;
+            const nn = st.zone === 'bed' ? st.n * wt / w : Math.sign(st.n) * (wt / 2 + Math.abs(st.n) - w / 2), d = unit([c0[0] + sd[0] * nn, c0[1] + sd[1] * nn, c0[2] + sd[2] * nn]), fc = PL.dirFace(d[0], d[1], d[2]);
+            if (fc[0] !== f || clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1) !== ix || clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1) !== iy) continue;
+            const wk2 = world.water(d[0], d[1], d[2], 0.6, wq), e0 = wq[1], dep2 = wq[0] - e0, bed = st.zone === 'bed', R2 = bed ? RR.bed : RR.bank;
+            if (bed ? (!wk2 || dep2 > 2.2 || wk2 === 2) : (wk2 !== 0 || !Number.isFinite(wq[3]) || e0 - wq[3] > R2.height + 0.6)) continue;
+            // Some of the bed's stones stand out of the water, as a rocky reach's do: where the water is shallow enough for one of
+            // the recipe's larger stones to break it, nearly half are made large enough to.
+            let dia = st.dia; if (bed) { const need = Math.max(0.46, dep2 * 2.1), top = P.bedSize * Math.exp(1.2 * P.bedSpread) * 2.2; if (need <= top && rnd() < 0.45) dia = Math.max(dia, need * (0.95 + 0.5 * rnd())); }
+            const hgt = bed ? 0 : Math.max(0, e0 - wq[3]), wet = bed ? 1 : 1 - sm(hgt / 1.2), kd = dia === st.dia ? st.kind : WLB.rockKind(RR.bed.shapeOf(rnd()), dia), v = Math.floor(rnd() * STN.VAR), yaw = rnd() * 6.2832, lf = PL.frame(d);
+            const stc = 1 + (kd === 'rubble' ? 0.45 : 0.25) * rnd(), sq = (0.82 + 0.3 * rnd()) / Math.sqrt(stc), fl = kd === 'slab' || kd === 'shelf' ? 0.8 + 0.4 * rnd() : 0.75 + 0.45 * rnd(), tip = (kd === 'rubble' ? 0.28 : 0.12) * rnd(), ta = rnd() * 6.2832;
+            const Y = unit([0, 1, 2].map((c) => d[c] + (lf.e[c] * Math.cos(ta) + lf.n[c] * Math.sin(ta)) * tip)), ey = dot(lf.e, Y), X0 = unit([lf.e[0] - Y[0] * ey, lf.e[1] - Y[1] * ey, lf.e[2] - Y[2] * ey]), Z0 = cross(Y, X0), cy = Math.cos(yaw), sy = Math.sin(yaw);
+            const X = [0, 1, 2].map((c) => (X0[c] * cy + Z0[c] * sy) * dia * stc), Z = [0, 1, 2].map((c) => (Z0[c] * cy - X0[c] * sy) * dia * sq), Yd = Y.map((c) => c * dia * fl), sink = bed ? 0.12 : 0.16, rr = R + e0;
+            const Pp = [d[0] * rr - Yd[0] * sink - center[0], d[1] * rr - Yd[1] * sink - center[1], d[2] * rr - Yd[2] * sink - center[2]], moss = cold && !bed ? cold : bed ? 0 : R2.moss * (0.5 + rnd()) * (1 - 0.6 * wet), tint = R2.tone * 0.7 + rnd() * 0.3;
+            const big = dia > 1.6 ? 1 : 0, key = kd + v + ':' + big; let gr = groups.get(key); if (!gr) groups.set(key, gr = { kind: kd, v, big, arr: [] });
+            gr.arr.push(Pp[0], Pp[1], Pp[2], (kd === 'cobble' || wet > 0.5 ? 4 : 9) + clamp(tint, 0, 0.99), X[0], X[1], X[2], Yd[0], Yd[1], Yd[2], Z[0], Z[1], Z[2], wet, R2.algae, moss, bed ? dep2 : wq[3] - e0);
+            if (dia > 0.5) hits.push(Pp[0] + center[0], Pp[1] + center[1], Pp[2] + center[2], dia * 0.42 * fl * (1 - sink * 0.6), dia * Math.max(stc, 1), kd); } } } }
     const gs = [...groups.values()].map((q2) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q2.arr), gl.STATIC_DRAW); return { kind: q2.kind, v: q2.v, big: q2.big, buf, n: q2.arr.length / 17, vao: [null, null, null] }; });
     return { center, up, radius: edge * 0.75 + 8, g: gs, hits, n: gs.reduce((t, q2) => t + q2.n, 0), used: frame };
   }

@@ -417,9 +417,9 @@
     /* THE QUESTION. What water there is at a direction: the nearest river's piece within reach (its distance, width, depth
      * and level there), and the lake the place is in or beside. Into `Q` (kept: the same point asked twice is answered once). */
     // fx, fy, fz: which way the river flows there (a unit vector along the ground); v: how fast (m/s); fall: 1 at a waterfall.
-    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9);
+    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, Le: 0, g: 1, S: -Infinity, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9);
     function ask(x, y, z) {
-      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
+      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
       const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       const fi = (Math.atan(a) * 4 / PI + 1) / 2 * N, fj = (Math.atan(b) * 4 / PI + 1) / 2 * N, i = Math.min(N - 1, Math.floor(fi)), j = Math.min(N - 1, Math.floor(fj)), k = (f * N + j) * N + i;
@@ -437,7 +437,7 @@
         for (let st = 1; st <= 4; st++) { const t = st / 4, u = 1 - t, rx = u * u * PCA[o] + 2 * u * t * PCA[o + 3] + t * t * PCA[o + 6], ry = u * u * PCA[o + 1] + 2 * u * t * PCA[o + 4] + t * t * PCA[o + 7], rz = u * u * PCA[o + 2] + 2 * u * t * PCA[o + 5] + t * t * PCA[o + 8];
           const ex = rx - qx, ey = ry - qy, ez = rz - qz, l2 = ex * ex + ey * ey + ez * ez || 1e-9, h = clamp(((px - qx) * ex + (py - qy) * ey + (pz - qz) * ez) / l2, 0, 1), dd = Math.hypot(px - qx - ex * h, py - qy - ey * h, pz - qz - ez * h);
           if (dd < bd) { bd = dd; bt = (st - 1 + h) / 4; } qx = rx; qy = ry; qz = rz; }
-        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
+        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = Q.Le = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
       if (bo >= 0) { // the way it flows (the curve's tangent there) and how fast (Manning: the fall of the water over the piece, and its depth)
         const o = bo, t = bbt, u = 1 - t; let tx = 2 * u * (PCA[o + 3] - PCA[o]) + 2 * t * (PCA[o + 6] - PCA[o + 3]), ty = 2 * u * (PCA[o + 4] - PCA[o + 1]) + 2 * t * (PCA[o + 7] - PCA[o + 4]), tz = 2 * u * (PCA[o + 5] - PCA[o + 2]) + 2 * t * (PCA[o + 8] - PCA[o + 5]);
         const up = tx * x + ty * y + tz * z; tx -= x * up; ty -= y * up; tz -= z * up; const tl = Math.hypot(tx, ty, tz) || 1; Q.fx = tx / tl; Q.fy = ty / tl; Q.fz = tz / tl;
@@ -463,8 +463,17 @@
     /** The rivers' own cut, and the lakes' rims, on ground that has its valleys already. */
     function channel(x, y, z, e) {
       const q = ask(x, y, z);
-      if (q.d < Infinity) { const s = q.d - q.w / 2, L = q.L; if (s < 3 * q.w + 30) e = Math.min(e, L + 0.2 + Math.max(0, s) * 0.3); if (s > 0 && s < 1.5) e = Math.max(e, L + 0.12 * (1 - s / 1.5)); if (s <= 0) { const r = 2 * q.d / q.w; e = Math.min(e, L - Math.max(0.05, q.D * (1 - r * r))); } }
-      if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level; if (e < lv + 0.1) e = lv + 0.1; }
+      // WHERE A RIVER MEETS STANDING WATER (the sea, or the lake the place lies in): its own level is eased down to that
+      // water's over the last 0.6 m of ground above it, so the river arrives at the sea's level and not above it; its low
+      // banks stop at the shore (they are not built out into the water); and its bed's cut dies out as the water deepens.
+      if (q.d < Infinity) { const S = q.lake >= 0 && q.mask > 0 ? lakes[q.lake].level : 0, g = sstep(0, 0.6, e - S), L = S + (q.L - S) * g, s = q.d - q.w / 2, cut = 1 - sstep(0, 1.5, S - e); q.S = S; q.g = g; q.Le = L;
+        if (s < 3 * q.w + 30) e = Math.min(e, L + 0.2 + Math.max(0, s) * 0.3); if (s > 0 && s < 1.5 && g > 0) e = Math.max(e, L + 0.12 * (1 - s / 1.5) * g); if (s <= 0 && cut > 0) { const r = 2 * q.d / q.w; e = Math.min(e, L - Math.max(0.05, q.D * (1 - r * r)) * cut); } }
+      // A LAKE'S RIM, kept a hand above its water outside the lake. It is not built across a river that runs INTO the lake
+      // (there the river's own bed and banks stand, down to the lake); where a river runs OUT, the rim is the lake's sill, and
+      // the water spills over it in the river's bed, a hand deep, at the lake's level, until the rim ends and it falls away.
+      if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level, rim = lv + 0.1; if (e < rim) { const s = q.d < Infinity ? q.d - q.w / 2 : Infinity;
+        if (s >= 2) e = rim; else if (q.L >= lv - 0.05) e += (rim - e) * sstep(0, 2, s);
+        else if (s > 0) e = Math.max(e, lv + 0.02 + 0.08 * sstep(0, 2, s)); else { const r = 2 * q.d / q.w; e = Math.max(e, lv - 0.12 * (1 - r * r)); q.Le = lv + 0.02; q.g = 1; q.S = lv - 1; } } }
       return e;
     }
     const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
@@ -497,11 +506,14 @@
      *  (NaN otherwise: a shore's height is measured from it)]. Returns the kind. */
     function water(x, y, z, res, out) {
       const e = elev(x, y, z, res); out[1] = e; out[3] = NaN;
-      if (e < 0) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
-      out[0] = e; out[2] = 0; if (!H) return 0; const q = H.ask(x, y, z);
-      if (q.d < q.w / 2) { out[0] = Math.max(e, q.L); out[2] = 3; out[3] = q.L; return 3; }
+      // A river is a river while its water stands above the sea's or its lake's (see channel: q.Le its level here, eased down
+      // to that water's where it meets it; q.g how much of a river it still is). Past that it is the sea, or the lake.
+      const q = H ? H.ask(x, y, z) : null, river = q && q.d < q.w / 2 && q.g > 0.02 && q.Le > q.S + 0.05;
+      if (e < 0 && !river) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
+      out[0] = e; out[2] = 0; if (!H) return 0;
+      if (river) { out[0] = Math.max(e, q.Le); out[2] = 3; out[3] = q.Le; return 3; }
       if (q.lake >= 0 && q.mask > 0) { const lv = H.lakeLevel(q.lake); out[3] = lv; if (e < lv) { out[0] = lv; out[2] = 2; return 2; } }
-      if (q.d < q.w / 2 + 6) out[3] = q.L; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
+      if (q.d < q.w / 2 + 6) out[3] = q.Le; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
       return 0;
     }
     /* WHAT KIND OF WATER. The plain facts of the water a place is in or beside, for waterlab.js's classify (a river or a
@@ -698,11 +710,15 @@
    *  from it and the shoreline is as sharp as the picture, not as the mesh. The colour under water is the bed's. */
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
-    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0];
+    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0], RV = new Uint8Array(g * g), Hq = world.hydro;
     faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0; const clF = [0, 0];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
-      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e; D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
+      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e;
+      // Beside a river, the shore is told by how far the bank is, not by the height alone: the ground beside a
+      // lowland river is nearly level with its water, and a shore found from heights that close would follow the mesh's own
+      // vertices in steps. With the distance, the water's edge between two vertices falls on the river's bank.
+      if (Hq && res < 12) { const q = Hq.ask(d[0], d[1], d[2]), so = q.d - q.w / 2; if (so < 6) { RV[k] = so <= 0 ? 1 : 0; const sl = 2 * q.D / q.w; if (!kind && so > 0) S[k] = Math.min(S[k], -so * sl); } } D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
     const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1, FW = VERT_BYTES / 4;
     const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak, CL = new Float32Array(g * g), SLP = new Float32Array(g * g), BIO = new Uint8Array(g * g), cvr = world.cover || null;
@@ -712,6 +728,8 @@
       const a = k - 1, b = k + 1, c = k - g, e2 = k + g, ax = Q[b * 3] - Q[a * 3], ay = Q[b * 3 + 1] - Q[a * 3 + 1], az = Q[b * 3 + 2] - Q[a * 3 + 2], bx = Q[e2 * 3] - Q[c * 3], by = Q[e2 * 3 + 1] - Q[c * 3 + 1], bz = Q[e2 * 3 + 2] - Q[c * 3 + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       let up = nx * dx + ny * dy + nz * dz; if (up < 0) { nx = -nx; ny = -ny; nz = -nz; up = -up; }
+      // A river's bed is a trough a few vertices wide: lit by the mesh's own facets it shows them (a crease down its middle), so its light is mostly the level bed's.
+      if (RV[k]) { nx = nx * 0.25 + dx * 0.75; ny = ny * 0.25 + dy * 0.75; nz = nz * 0.25 + dz * 0.75; const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2; up = nx * dx + ny * dy + nz * dz; }
       const e = E[k], slope = Math.acos(clamp(up, -1, 1)) * 57.2958, id = world.biome(dx, dy, dz, e, slope, res), B = BIOMES[id], wet = W[k] > 0 && id !== 'seaice', sink = edge ? skirt : 0;
       // The land cover: where a forest is thinned or gone, its open country's colour and ground show in the share the canopy has gone.
       let col = wet ? B.bed || BED : B.rgb, gr = B.ground, canopy = B.trees; BIO[o] = BIOME_INDEX[id] || 0; SLP[o] = slope;
@@ -738,6 +756,17 @@
         U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); CL[o] = cliff; }
       if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * FW] * F[o * FW] + F[o * FW + 1] * F[o * FW + 1] + F[o * FW + 2] * F[o * FW + 2]; if (r2 > rad) rad = r2; }
     }
+    // A RIVER'S MARGIN. A river's vertices carry its bed (its colour, its gravel and sand); the land's beside it carry the
+    // land's. The triangles between them cross the bank, and the bed's share of them shows on the dry side as pale teeth the
+    // shape of the mesh. So a river's vertex next to dry land takes much of that land's colour and ground: the bank is mostly
+    // the land's own down to the water, and the bed under the shallows at the edge is partly the bank's, drowned.
+    if (Hq && res < 12) { const nb8 = [-1, 1, -g, g, -g - 1, -g + 1, g - 1, g + 1], acc = new Float32Array(12), done = new Uint8Array(g * g);
+      // (twice: the vertices next to the land, by six tenths, the land's colour darkened as wet ground is; then those next to them, by three tenths; a wide river's middle keeps its bed)
+      for (const share of [0.6, 0.3]) { const src = U8.slice(), was = done.slice();
+        for (let j = 1; j < g - 1; j++) for (let i = 1; i < g - 1; i++) { const k = j * g + i; if (!RV[k] || !W[k] || was[k]) continue; acc.fill(0); let c = 0;
+          for (const dk of nb8) { const k2 = k + dk; if (share > 0.5 ? (W[k2] || RV[k2]) : !was[k2]) continue; const q2 = k2 * VERT_BYTES + 20; for (let b = 0; b < 12; b++) acc[b] += src[q2 + b]; c++; }
+          if (!c) continue; done[k] = 1; const q = k * VERT_BYTES + 20; for (let b = 0; b < 12; b++) if (b !== 3) U8[q + b] = Math.round(src[q + b] * (1 - share) + acc[b] / c * share * (b < 3 && share > 0.5 ? 0.6 : 1)); } }
+      for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1); if (si === i && sj === j) continue; const q = (j * g + i) * VERT_BYTES + 20, q2 = (sj * g + si) * VERT_BYTES + 20; for (let b = 0; b < 12; b++) U8[q + b] = U8[q2 + b]; } }
     landform(world, f, L, u0, v0, size, step, res, g, n, E, W, D, CL, SLP, U8);
     // The material shares (cliff, scree, talus) spread over the vertices round each, half and half (their mean is kept): a
     // share drawn between vertices is a band as wide as the triangles that carry it, and a band one triangle wide shows the

@@ -31,3 +31,11 @@ test('a bridge carries it over the water at the deck\'s height; deep water stops
   let sea = null; for (let k = 0; k < 2000 && !sea; k++) { const y = 1 - 2 * (k + 0.5) / 2000, r = Math.sqrt(1 - y * y), a = k * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)]; if (world.elev(d[0], d[1], d[2], 1) < -8) sea = d; }
   const w = PD.car(world, 'raptor', sea, [0, 1, 0]); assert.ok(w.deep > 5); for (let t = 0; t < 5; t += 0.1) w.step(0.1, { throttle: 1 }); assert.ok(w.stalled && Math.abs(w.v) < 0.5, 'stalled in deep water');
 });
+
+test('the AT-ST walks the planet as a vehicle: in the list, slow and sure-footed, and wading water a car stalls in', () => {
+  const S = PD.SPECS.atst; assert.ok(S && S.walker && S.glb === 'vehicles/at_st.glb' && S.walker.clips.walk, 'a walker with its own walk');
+  const c = PD.car(world, 'atst', pt(1200), toward(pt(1200), pt(1201))); follow(c, 1 / 30, 15); assert.ok(c.v > 3 && c.v < 13, 'it walks, slower than a car: ' + c.v);
+  assert.ok(c.spin * S.WR > 30, 'the ground covered paces its walk');
+  const sea = (() => { for (let k = 0; k < 4000; k++) { const y = 1 - 2 * (k + 0.5) / 4000, r = Math.sqrt(1 - y * y), a = k * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)], q = [0, 0, 0, 0]; if (world.water(d[0], d[1], d[2], 0.6, q) && q[0] - q[1] > 1.5 && q[0] - q[1] < 3) return d; } return null; })();
+  if (sea) { const w = PD.car(world, 'atst', sea, [0, 1, 0]), r = PD.car(world, 'raptor', sea, [0, 1, 0]); w.step(0.1, { throttle: 0 }); r.step(0.1, { throttle: 0 }); assert.ok(!w.stalled && r.stalled, 'wades ' + w.deep.toFixed(2) + ' m where the Raptor stalls'); }
+});

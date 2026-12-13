@@ -109,7 +109,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <details class="gv-sec gv-tools" data-sec="plants"><summary>Plants, land cover and ground</summary><div class="gv-sbody">
 <label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
 <label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
-<label class="gv-check" title="The stones and boulders on the ground near you (within about 110 m): in fields on open ground, under cliffs, on scree, in rivers and on beaches. Off: none are drawn or stood on (lighter to draw)"><input id="gvRocks" type="checkbox" /> Rocks and boulders</label>
+<label class="gv-check" title="The stones and boulders on the ground near you (within about 110 m): in fields on open ground, under cliffs, on scree, in rivers and on beaches. Off: none are drawn or stood on (lighter to draw)"><input id="gvRocks" type="checkbox" /> Rocks and boulders</label><label class="gv-check" title="The planet's geology where it shows, near you (within about 650 m): cliffs of the region's rock on steep ground, outcrops and tors on knolls — columnar basalt on volcanic ground, ledged red sandstone, jointed granite, limestone pavement, frost-shattered slate — more in bare country than under forest. Made from the planet's seed when it is formed, so the same planet has the same rock. Off: none are made or drawn"><input id="gvGeology" type="checkbox" /> Rock formations</label>
 <div class="gv-cover"><b>Land cover</b>
 <label class="gv-row" title="How open the land is: 0 forest wherever the climate makes forest; higher, clearings widen and join and the forest keeps to stands and copses">Openness <input id="gvOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvOpenValue"></output></label>
 <label class="gv-row" title="How thickly the trees stand within the forest that remains">Density <input id="gvDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="gvDensValue"></output></label>
@@ -823,6 +823,11 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(-vRel)
   amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.27,.26,.2);
   vec3 c=lin*(amb+sun*diff*2.6)+sun*uMat.x*.25*pow(max(dot(n,normalize(uSunDir+V)),0.),max(uMat.y,1.))*step(0.,dot(n,uSunDir)),T=exp(-uAirExt*length(vRel));
   o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);}`;
+  // The rock formations' shader: the figure's, with each vertex's own colour (lithos.js bakes the rock's colours, linear).
+  const GEO_VS = FIG_VS.replace('layout(location=1) in vec3 aNorm;', 'layout(location=1) in vec3 aNorm;layout(location=2) in vec4 aCol;out vec3 vCol;').replace('void main(){', 'void main(){vCol=aCol.rgb;');
+  // Toned to the globe's ground: LITHOS's palette is a studio's (bright, saturated); the weathered bedrock the planet's own
+  // ground shows is darker and greyer, so a formation is drawn a little desaturated and at about the ground's albedo.
+  const GEO_FS = FIG_FS.replace('in vec3 vN,vRel;', 'in vec3 vN,vRel;in vec3 vCol;').replace('lin=pow(uColor.rgb,vec3(2.2))', 'lin=mix(vec3(dot(vCol,vec3(.3,.59,.11))),vCol,.75)*.65');
   const LINE_VS = `#version 300 es
 precision highp float;layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec3 uOff;void main(){gl_Position=uVP*vec4(aP+uOff,1.);gl_Position.z-=4e-4*gl_Position.w;}`;
   const LINE_FS = `#version 300 es
@@ -926,7 +931,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function initGL() {
     cv = $p('planetCanvas'); gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('this browser has no WebGL 2');
-    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), treeSh: program(TREE_VS, TREESH_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS) };
+    G = { sky: program(SKY_VS, SKY_FS), ter: program(TER_VS, TER_FS), tree: program(TREE_VS, TREE_FS), treeSh: program(TREE_VS, TREESH_FS), plant: program(PLANT_VS, PLANT_FS), imp: program(IMP_VS, IMP_FS), cld: program(CLD_VS, CLD_FS), fall: program(SKY_VS, FALL_FS), grass: program(GRASS_VS, GRASS_FS), fig: program(FIG_VS, FIG_FS), line: program(LINE_VS, LINE_FS), shT: program(SHT_VS, SHT_FS), shP: program(PLANT_VS, SHP_FS), rock: program(ROCK_VS, ROCK_FS), rockD: program(ROCK_VS, SHT_FS), figD: program(FIG_VS, SHT_FS), geo: program(GEO_VS, GEO_FS) };
     for (const k in G) { const q = G[k]; if (q && q.u && q.u.uShT) { gl.useProgram(q.p); gl.uniform1i(q.u.uShT, 5); } } gl.useProgram(null); // the sun's shadows: always on unit 5, where nothing else is bound
     // A blank texture for the water's reflection lookups while there is no picture to reflect (units 6 and 7 are theirs).
     G.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -1028,7 +1033,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       u[0] = F[o * S / 4] + b.center[0]; u[1] = F[o * S / 4 + 1] + b.center[1]; u[2] = F[o * S / 4 + 2] + b.center[2]; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; FL.src.canopy(u, id, m);
       for (let c = 0; c < 3; c++) U8[q + 20 + c] = clamp(Math.round(U8[q + 20 + c] * (1 + (m[c] - 1) * kf)), 0, 255); }
   }
-  function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; grassDrop(); stoneDrop(); }
+  function dropAll() { for (const t of tiles.values()) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); } tiles.clear(); for (const c of chunks.values()) dropChunk(c); chunks.clear(); queue = []; vqueue = []; grassDrop(); stoneDrop(); geoDrop(); }
   function dropChunk(c) { for (const m of c.m) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); } for (const s of c.sub) { for (const g of s.g) gl.deleteBuffer(g.buf); if (s.cover) for (const g of s.cover) gl.deleteBuffer(g.buf); } }
 
   /* ------------------------------------------------------------------------------------------------- the plants
@@ -1406,6 +1411,88 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         const M = STN.mesh.get(t.hits[i + 5] + '0'), h = (M ? M.h : 0.6) * t.hits[i + 4] * 0.72, top = len([t.hits[i], t.hits[i + 1], t.hits[i + 2]]) - R + h * Math.sqrt(1 - r2 / (rad * rad)); if (top > best) best = top; } }
     return best;
   }
+  /* ------------------------------------------------------------------------------------------------ rock formations
+   * The planet's geology where it shows (planetgeology.js decides from the planet's seed; lithos.js, the Geological Studio's
+   * engine, makes the rock): cliffs of the province's rock along steep ground, outcrops and tors on knolls, far more in bare
+   * country than under forest. Asked of tiles about 200 m across within GEO.R of the eye (walking, driving or flying low);
+   * each exposure is made by a worker (lithos-worker.js), set into the planet's true ground, then drawn in its three levels of
+   * detail with its own colours, lit, shadowed and hazed like the rest. Walking, a low ledge is stepped onto and stood on (as
+   * the stones are); a face higher than a step stops you. */
+  const PGEO = window.OzonePlanetGeology, LITH = window.OzoneLithos, GEO_PHONE = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+  const GEO = { on: !!(PGEO && LITH) && lsGet('ozone.planetGeology') !== 'off', R: GEO_PHONE ? 420 : 650, tiles: new Map(), assets: new Map(), q: [], workers: null, seq: 0, stand: null, last: null, failed: 0 };
+  function geoWorkers() {
+    if (GEO.workers) return GEO.workers; GEO.workers = [];
+    if (typeof Worker === 'function') for (let i = 0; i < (GEO_PHONE ? 1 : 2); i++) { try { const w = new Worker('lithos-worker.js'); w.job = null; w.onmessage = (ev) => geoReply(w, ev.data); w.onerror = () => { w.dead = true; w.job = null; }; GEO.workers.push(w); } catch (e) { break; } }
+    return GEO.workers;
+  }
+  /** The tiles round the eye: new ones are given their sites (planetgeology.js, deterministic per tile) and their exposures queued. */
+  function geoTiles() {
+    if (!GEO.on || !world || agl > 450 || (anim && agl > 60)) return; const R = world.R, u = unit(cam.pos), fr = PL.frame(u), L = clamp(Math.round(Math.log2(PI * R / 2 / 200)), 0, 24), edge = PL.tileEdge(R, L), nn = Math.ceil(GEO.R / (edge * 0.8)), m = 1 << L, PG0 = PGEO.of(world, PL), seen = new Set(), fd = [0, 0, 0];
+    for (let j = -nn; j <= nn; j++) for (let i = -nn; i <= nn; i++) { const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > GEO.R + edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
+      const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]);
+      const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = fc[0] + '/' + L + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
+      let t = GEO.tiles.get(key); if (!t) { const c = PL.faceDir(fc[0], (ix + 0.5) / m * 2 - 1, (iy + 0.5) / m * 2 - 1, fd).slice(); t = { key, sites: PG0.sitesIn(c, edge / 2, world.p.seed + '/' + key), ids: [] }; GEO.tiles.set(key, t);
+        for (const site of t.sites) GEO.q.push({ site, tile: key }); }
+      t.used = frame; }
+    if (frame % 90 === 0) for (const [k, t] of GEO.tiles) if (frame - t.used > 300) { for (const id of t.ids) geoAssetDrop(id); GEO.tiles.delete(k); GEO.q = GEO.q.filter((j) => j.tile !== k); }
+    geoSend();
+  }
+  /** Hand the nearest waiting exposures to idle workers (or make one here, if workers cannot be had). */
+  function geoSend() {
+    if (!GEO.q.length) return; const W = geoWorkers(), p = unit(cam.pos); GEO.q.sort((a, b) => dot(b.site.dir, p) - dot(a.site.dir, p));
+    for (const w of W.length ? W : [null]) { if (w && (w.job || w.dead)) continue; const job = GEO.q.shift(); if (!job) return; if (!GEO.tiles.has(job.tile)) continue;
+      const s = job.site, half = Math.max(s.length, s.depth) * 0.85 + 12, hf = PGEO.of(world, PL).heightfield(s.dir, half, 33, s.tilt); let ex; try { ex = PGEO.exposures(s, LITH, hf, { quality: 16 }); } catch (e) { continue; }
+      for (const e of ex) { const id = ++GEO.seq, msg = { id, action: 'generate', exposure: e, heightfield: hf, bake: true, lod: GEO_PHONE ? { cell: 0.5 } : {} };
+        if (w) { w.job = { id, site: s, tile: job.tile }; w.postMessage(msg); break; } // one at a time each; the rest of a long cliff waits its turn
+        try { const a = LITH.generatePlanned(e, { heightfield: hf }), lods = LITH.makeLODs(a, msg.lod); for (const l of lods) { const t = LITH.bakeTalus(l); if (t) l.parts = l.parts.concat([t]); } geoAdd({ origin: a.origin, heading: a.heading, bounds: a.bounds, lods }, s, job.tile); } catch (er) { GEO.failed++; } }
+      if (!w) return; }
+  }
+  function geoReply(w, m) {
+    const job = w.job; w.job = null; if (!job || m.id !== job.id) return; if (!m.ok) { GEO.failed++; console.warn('[planet] a rock formation was not made: ' + m.error); } else if (GEO.tiles.has(job.tile) && active) geoAdd(m.value, job.site, job.tile); geoSend();
+  }
+  /** An exposure made: its levels to the GPU (one mesh each), where it stands on the planet, and its tops to stand on. */
+  function geoAdd(v, site, tile) {
+    const F = PGEO.of(world, PL).localFrame(site.dir, site.tilt), ch = Math.cos(v.heading), sh = Math.sin(v.heading), o = v.origin;
+    const X = [F.e[0] * ch + F.s[0] * sh, F.e[1] * ch + F.s[1] * sh, F.e[2] * ch + F.s[2] * sh], Y = F.u, Z = [-F.e[0] * sh + F.s[0] * ch, -F.e[1] * sh + F.s[1] * ch, -F.e[2] * sh + F.s[2] * ch];
+    const O = [F.o[0] + F.e[0] * o[0] + F.u[0] * o[1] + F.s[0] * o[2], F.o[1] + F.e[1] * o[0] + F.u[1] * o[1] + F.s[1] * o[2], F.o[2] + F.e[2] * o[0] + F.u[2] * o[1] + F.s[2] * o[2]];
+    const c = v.bounds.center, center = [O[0] + X[0] * c[0] + Y[0] * c[1] + Z[0] * c[2], O[1] + X[1] * c[0] + Y[1] * c[1] + Z[1] * c[2], O[2] + X[2] * c[0] + Y[2] * c[1] + Z[2] * c[2]];
+    const lods = v.lods.map((l) => { let nv = 0, ni = 0; for (const p of l.parts) { nv += p.p.length / 3; ni += p.i.length; } const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Uint8Array(nv * 4), I = new Uint32Array(ni); let bv = 0, bi = 0;
+      for (const p of l.parts) { P.set(p.p, bv * 3); N.set(p.n, bv * 3); C.set(p.c, bv * 4); for (let k = 0; k < p.i.length; k++) I[bi + k] = p.i[k] + bv; bv += p.p.length / 3; bi += p.i.length; }
+      const vao = gl.createVertexArray(), bufs = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer(), gl.createBuffer()]; gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs[0]); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs[1]); gl.bufferData(gl.ARRAY_BUFFER, N, gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs[2]); gl.bufferData(gl.ARRAY_BUFFER, C, gl.STATIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[3]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, bufs, n: ni }; });
+    // Its tops, from the coarsest level: the highest rock in each metre of its plan, in its own coordinates.
+    const L2 = v.lods[v.lods.length - 1], b = v.bounds, cell = 1, gx0 = Math.floor(b.min[0]), gz0 = Math.floor(b.min[2]), gw = Math.ceil(b.max[0]) - gx0 + 1, gh = Math.ceil(b.max[2]) - gz0 + 1, top = new Float32Array(gw * gh).fill(-Infinity);
+    for (const p of L2.parts) for (let k = 0; k < p.p.length; k += 3) { const gi = Math.floor((p.p[k] - gx0) / cell), gj = Math.floor((p.p[k + 2] - gz0) / cell), q = gj * gw + gi; if (gi >= 0 && gj >= 0 && gi < gw && gj < gh && p.p[k + 1] > top[q]) top[q] = p.p[k + 1]; }
+    const id = site.id + '#' + v.heading.toFixed(3) + ':' + o.map((x) => x.toFixed(1)).join(','), A = { id, tile, m: new Float32Array([...X, ...Y, ...Z]), X, Y, Z, O, center, radius: b.radius, lods, lod: 1, top: { g: top, gw, gh, x0: gx0, z0: gz0 }, prov: site.province, preset: site.preset };
+    geoAssetDrop(id); GEO.assets.set(id, A); const t = GEO.tiles.get(tile); if (t) t.ids.push(id);
+  }
+  function geoAssetDrop(id) { const A = GEO.assets.get(id); if (!A) return; for (const l of A.lods) { gl.deleteVertexArray(l.vao); for (const b of l.bufs) gl.deleteBuffer(b); } GEO.assets.delete(id); }
+  function geoDrop() { for (const id of [...GEO.assets.keys()]) geoAssetDrop(id); GEO.tiles.clear(); GEO.q = []; for (const w of GEO.workers || []) w.job = null; GEO.stand = null; GEO.last = null; }
+  let geoList = [];
+  function geoDraw(VP, B, cull, sd, sunCol, now, A, H) {
+    geoTiles(); geoList = []; if (!GEO.assets.size) { stats.geology = 0; return; } const g = G.geo.u; gl.useProgram(G.geo.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, B.u); setWx(g, A, H, now); gl.uniform4f(g.uMat, 0.18, 14, 0, 0);
+    let n = 0; for (const a of GEO.assets.values()) { const o = [a.center[0] - cam.pos[0], a.center[1] - cam.pos[1], a.center[2] - cam.pos[2]], dd = Math.max(0, len(o) - a.radius); if (dd > GEO.R * 1.3 || cull(o, a.radius)) continue;
+      const want = Math.min(2, (dd < 45 ? 0 : dd < 160 ? 1 : 2) + (GEO_PHONE ? 1 : 0)); a.lod = want; const l = a.lods[want]; geoList.push(a);
+      gl.uniformMatrix3fv(g.uM, false, a.m); gl.uniform3fv(g.uOff, [a.O[0] - cam.pos[0], a.O[1] - cam.pos[1], a.O[2] - cam.pos[2]]); gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, 0); n++; }
+    gl.bindVertexArray(null); stats.geology = n;
+  }
+  /** Into the sun's shadow map: the formations it covers, coarse. */
+  function geoShadow(M, near) {
+    if (!geoList.length || !G.figD) return; const u = G.figD.u; gl.useProgram(G.figD.p); gl.uniformMatrix4fv(u.uVP, false, M); gl.uniform3fv(u.uCam, cam.pos); if (u.uCloud) gl.uniform4f(u.uCloud, 0, 0, 0, 0);
+    for (const a of geoList) { if (GEO.assets.get(a.id) !== a) continue; const o = [a.center[0] - cam.pos[0], a.center[1] - cam.pos[1], a.center[2] - cam.pos[2]]; if (!near(o, a.radius)) continue; const l = a.lods[Math.min(2, Math.max(1, a.lod))];
+      gl.uniformMatrix3fv(u.uM, false, a.m); gl.uniform3fv(u.uOff, [a.O[0] - cam.pos[0], a.O[1] - cam.pos[1], a.O[2] - cam.pos[2]]); gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, 0); }
+  }
+  /** The top of the rock under a direction (m above the sea), or -Infinity. */
+  function geoTop(u) {
+    let best = -Infinity; if (!GEO.on || !GEO.assets.size) return best; const R = world.R, p = [u[0] * R, u[1] * R, u[2] * R];
+    for (const a of GEO.assets.values()) { const dx = a.center[0] - p[0], dy = a.center[1] - p[1], dz = a.center[2] - p[2], up = dx * u[0] + dy * u[1] + dz * u[2]; if (dx * dx + dy * dy + dz * dz - up * up > (a.radius + 2) * (a.radius + 2)) continue;
+      const v = [p[0] - a.O[0], p[1] - a.O[1], p[2] - a.O[2]], x = dot(v, a.X), z = dot(v, a.Z), T = a.top, gi = Math.floor(x - T.x0), gj = Math.floor(z - T.z0); if (gi < 0 || gj < 0 || gi >= T.gw || gj >= T.gh) continue;
+      const y = T.g[gj * T.gw + gi]; if (!(y > -Infinity)) continue; const P = [a.O[0] + a.X[0] * x + a.Y[0] * y + a.Z[0] * z, a.O[1] + a.X[1] * x + a.Y[1] * y + a.Z[1] * z, a.O[2] + a.X[2] * x + a.Y[2] * y + a.Z[2] * z], h = len(P) - R; if (h > best) best = h; }
+    return best;
+  }
   const FO = window.OzoneForest, FCAP = { range: 5000, cells: 900, instances: 1400000, flight: 6, uploads: 3, queue: 64 };
   const FL = { on: !!FO && (lsGet('ozone.forestLayer') === '1' || /[?&]forest=1/.test(location.search)), cells: new Map(), gen: 0, worker: null, flying: 0, geom: null, imp: null, debug: 0, preset: FO ? { ...FO.TIERS } : null, range: FCAP.range,
     tot: { made: 0, genMs: 0, uploadMs: 0, uploads: 0, freed: 0, dropped: 0 }, s: {} };
@@ -1548,7 +1635,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   let tool = 'look', brushR = 60, brushB = 'temperate', hover = null, stroke = null, ringKey = '', clearAt = 0;
   /** Draw again what lies within `reach` metres of the direction d (everything, with no d). */
   function redraw(d, reach) {
-    forestRedo(d, reach); grassDrop(); if (!d) { stoneDrop(); for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
+    forestRedo(d, reach); grassDrop(); geoDrop(); if (!d) { stoneDrop(); for (const t of tiles.values()) t.stale = true; for (const c of chunks.values()) dropChunk(c); chunks.clear(); footKey = ''; return; }
     const R = world.R, p = [d[0] * R, d[1] * R, d[2] * R], near = (c, r) => { const x = c[0] - p[0], y = c[1] - p[1], z = c[2] - p[2], q = r + reach + world.peak; return x * x + y * y + z * z < q * q; };
     for (const t of tiles.values()) if (near(t.center, t.radius)) t.stale = true; for (const [k, t] of STN.tiles) if (near(t.center, t.radius)) { stoneTileDrop(t); STN.tiles.delete(k); } // the stones too: they lie on the ground as it was
     for (const [k, c] of chunks) if (near(c.center, c.radius)) { dropChunk(c); chunks.delete(k); } footKey = '';
@@ -1622,6 +1709,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     GD.quality = lsGet('ozone.planetQuality') === '1' ? 1 : 0; $p('gvQuality').value = String(GD.quality); $p('gvQuality').addEventListener('change', (e) => { GD.quality = Number(e.target.value) ? 1 : 0; lsSet('ozone.planetQuality', String(GD.quality)); });
     $p('gvGView').addEventListener('change', (e) => { GD.view = Number(e.target.value) || 0; }); for (const c of el.querySelectorAll('[data-gvoff]')) c.addEventListener('change', () => { GD.off = 0; for (const q of el.querySelectorAll('[data-gvoff]')) if (q.checked) GD.off |= Number(q.dataset.gvoff); });
     $p('gvBench').addEventListener('click', () => { if (!world || bench) return; const o = $p('gvBenchOut'); o.textContent = 'flying…'; route().then((r) => { o.textContent = `${r.frames} frames · frame ${r.frameMs.p50.toFixed(1)} ms median, ${r.frameMs.p95.toFixed(1)} ms 95th · CPU ${r.cpuMs.p50.toFixed(1)} / ${r.cpuMs.p95.toFixed(1)} ms · ${r.canvas[0]}×${r.canvas[1]} · ${r.renderer}`; console.log('[planet] benchmark', r); }); });
+    $p('gvGeology').checked = GEO.on; $p('gvGeology').disabled = !(PGEO && LITH); $p('gvGeology').addEventListener('change', (e) => { GEO.on = e.target.checked && !!(PGEO && LITH); lsSet('ozone.planetGeology', GEO.on ? 'on' : 'off'); if (!GEO.on) geoDrop(); });
     $p('gvRocks').checked = STN.on; $p('gvRocks').addEventListener('change', (e) => { STN.on = e.target.checked; lsSet('ozone.planetRocks', STN.on ? 'on' : 'off'); if (!STN.on) stoneDrop(); });
     $p('gvPlants').checked = plantsOn; $p('gvPlants').addEventListener('change', (e) => { plantsOn = e.target.checked; lsSet('ozone.planetPlants', plantsOn ? 'detailed' : 'simple'); if (plantsOn) growAll(); grassDrop(); });
     cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
@@ -1642,12 +1730,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * is shallow you wade, on the bed. Flying, you can go under it, down to a metre and a half over the bed. Under the water
    * the world is seen through it: the colour the water scatters, and less and less of what is further off. */
   const cw = [0, 0, 0, 0], clI = [0, 0]; let bedH = 0, wetEye = null, swim = false;
-  function settle() {
+  function settle(again) {
     const u = unit(cam.pos), R = world.R; world.water(u[0], u[1], u[2], 0.6, cw); ground = cw[0]; bedH = cw[1]; const ice = cw[2] > 1 && world.climate(u[0], u[1], u[2], Math.max(0, ground), clI)[0] < 0.1, wet = cw[2] > 0 && !ice, kind = cw[2]; let rho = len(cam.pos); // a lake or river frozen over (planet.js buildTile) is walked on
-    if (cam.mode === 'walk' && !anim) { if (wet) { cam.dive = clamp(cam.dive || 0, 0, Math.max(0, ground - bedH - 1.2)); rho = R + Math.max(bedH + EYE, ground + (cam.dive > 0.05 ? -cam.dive : 0.35)); } else { cam.dive = 0; rho = R + Math.max(ground, stoneTop(u)) + EYE; } swim = wet && bedH + EYE < ground + 0.35; }
+    if (cam.mode === 'walk' && !anim) { if (wet) { cam.dive = clamp(cam.dive || 0, 0, Math.max(0, ground - bedH - 1.2)); rho = R + Math.max(bedH + EYE, ground + (cam.dive > 0.05 ? -cam.dive : 0.35)); } else { cam.dive = 0; let top = Math.max(ground, stoneTop(u)); const gt = geoTop(u);
+        if (gt > top) { const was = GEO.stand == null ? top : GEO.stand; if (gt - was > 1.3 && GEO.last && !again) { cam.pos = GEO.last.slice(); return settle(true); } top = gt; } // a ledge is stepped up onto; a face is not walked into
+        GEO.stand = top; rho = R + top + EYE; } swim = wet && bedH + EYE < ground + 0.35; }
     else if (cam.mode === 'drive' && !anim) swim = false;
     else { swim = false; rho = clamp(rho, R + (cam.mode === 'fly' ? (wet ? bedH + 1.5 : ground + 2.5) : cam.mode === 'drive' ? ground + 1.5 : ground + 25), R * 7); }
-    cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; const h = rho - R; wetEye = wet && h < ground - 0.02 ? { kind, depth: ground - h, surface: ground } : null; agl = wetEye ? h - bedH : h - ground;
+    cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; if (cam.mode === 'walk' && !anim) GEO.last = cam.pos.slice(); else { GEO.last = null; GEO.stand = null; } const h = rho - R; wetEye = wet && h < ground - 0.02 ? { kind, depth: ground - h, surface: ground } : null; agl = wetEye ? h - bedH : h - ground;
     if (el && el.dataset.swim !== (swim ? '1' : '')) el.dataset.swim = swim ? '1' : '';
   }
   /** The ground a ray from the eye through the screen point (pixels) meets, as a direction; null where it meets the sky. */
@@ -1981,7 +2071,15 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     return { dir: a, f: unit([(b[0] - a[0]) * s, (b[1] - a[1]) * s, (b[2] - a[2]) * s]) };
   }
   function driveModel(id) {
-    if (!PD || DRV.models[id]) return DRV.models[id]; DRV.models[id] = { ready: false };
+    if (!PD || DRV.models[id]) return DRV.models[id]; DRV.models[id] = { ready: false }; const S = PD.SPECS[id], F = window.OzoneFigure;
+    if (S && S.walker) { // a walker (the AT-ST): a skinned model read by figure.js, posed in its own walk; its middle over the vehicle's origin
+      if (!F) { DRV.models[id] = { ready: false, failed: true }; return DRV.models[id]; }
+      fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse({ name: S.name, height: S.walker.height, clips: S.walker.clips }, buf)).then((W) => {
+        const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (let i = 0; i < W.nv; i++) for (const [c, q] of [[0, 0], [2, 1]]) { const x = W.out[i * 8 + c]; lo[q] = Math.min(lo[q], x); hi[q] = Math.max(hi[q], x); }
+        W.centre = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]; DRV.models[id] = { ready: true, walker: W, amp: 0 }; })
+        .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
+      return DRV.models[id];
+    }
     PD.model(id).then((m) => { const body = solid(m.body, [0, 0, 0]), wheels = m.wheels.map((w) => Object.assign(solid(w.parts, [0, 0, 0]) || { ranges: [] }, { c: w.c })); DRV.models[id] = { ready: !!body, body, wheels }; })
       .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
     return DRV.models[id];
@@ -2008,7 +2106,16 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function driveDraw(VP, B, cull, sd, sunCol, now, A, H) {
     const c = DRV.car, M = c && DRV.models[c.id]; if (!M || !M.ready) return; const [r, u, f] = c.axes(), R = world.R + c.alt, base = [c.up[0] * R, c.up[1] * R, c.up[2] * R];
-    const mat = (x, y, z) => new Float32Array([x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]), list = [];
+    const mat = (x, y, z) => new Float32Array([x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]), list = [], rel = (p) => [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]];
+    // A walker: skinned in its walk by the ground covered (the "wheels'" turn × their radius), blended from its standing pose by
+    // the speed; drawn mirrored into car space (its file's +x is its left), centred on the vehicle, its soles on the ground.
+    if (M.walker) { const W = M.walker, C = W.clips, sp = c.spec.walker, k = W.scale, cyc = c.spin * c.spec.WR / sp.pace;
+      M.amp += (clamp(Math.abs(c.v) / 0.8, 0, 1) - M.amp) * 0.15;
+      window.OzoneFigure.skin(W, [[C.idle, 0, 1 - M.amp], [C.walk, (cyc - Math.floor(cyc)) * C.walk.dur, M.amp]]);
+      const o = [W.centre[0] * k, -W.foot * k, -W.centre[1] * k], p = [base[0] + r[0] * o[0] + u[0] * o[1] + f[0] * o[2], base[1] + r[1] * o[0] + u[1] * o[1] + f[1] * o[2], base[2] + r[2] * o[0] + u[2] * o[1] + f[2] * o[2]];
+      skinnedDraw(W, mat(r.map((x) => -x * k), u.map((x) => x * k), f.map((x) => x * k)), rel(p), VP, B, sd, sunCol, now, A, H); return; }
+    // The ATV's rider: the walking figure chosen (the Trail rider for none), seated on its saddle as in the explorer (figure.js).
+    if (c.spec.rider) driveRider(c, r, u, f, base, mat, rel, VP, B, sd, sunCol, now, A, H);
     M.body.center = base; M.body.m = mat(r, u, f); list.push(M.body);
     M.wheels.forEach((w, i) => { if (!w.vao) return; const st = i < 2 ? c.steer : 0, cs = Math.cos(st), ss = Math.sin(st), sa = Math.cos(c.spin), sb = Math.sin(c.spin);
       // the wheel's axes: steered about the body's up, then turned about its own axle
@@ -2017,7 +2124,21 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       w.center = [base[0] + r[0] * w.c[0] + u[0] * w.c[1] + f[0] * w.c[2], base[1] + r[1] * w.c[0] + u[1] * w.c[1] + f[1] * w.c[2], base[2] + r[2] * w.c[0] + u[2] * w.c[1] + f[2] * w.c[2]]; w.m = mat(ax, wy, wz); list.push(w); });
     solidsDraw(list, VP, B, cull, sd, sunCol, now, A, H);
   }
-  const FG = { id: 'none', models: {}, loading: {}, last: null, face: null, phase: 0, amp: 0, idleT: 0, speed: 0 };
+  /** The ATV's rider (spec.rider: its saddle, footboards and grips, the vehicle file's coordinates, as drive.js's): the figure
+   *  chosen under Figure, or the Trail rider for none; read the first time it is wanted, and not drawn until then. */
+  function driveRider(c, r, u, f, base, mat, rel, VP, B, sd, sunCol, now, A, H) {
+    const F = window.OzoneFigure; if (!F) return; const id = FG.id !== 'none' && F.FIGURES[FG.id] && F.FIGURES[FG.id].glb ? FG.id : 'rider', M = figLoad(id); if (!M) return;
+    const rs = c.spec.rider, P = F.ride(M, now / 1000, { hip: rs.hip, feet: rs.feet, grips: rs.grips, lean: rs.lean, turn: [0, 0, 0, 1] }); if (!P) return;
+    const k = P.k, o = [-P.off[0], P.off[1], P.off[2]], p = [base[0] + r[0] * o[0] + u[0] * o[1] + f[0] * o[2], base[1] + r[1] * o[0] + u[1] * o[1] + f[1] * o[2], base[2] + r[2] * o[0] + u[2] * o[1] + f[2] * o[2]];
+    skinnedDraw(M, mat(r.map((x) => -x * k), u.map((x) => x * k), f.map((x) => x * k)), rel(p), VP, B, sd, sunCol, now, A, H);
+  }
+  /** Figure id's model, read once (shared with the walking figure); null until it has been read. */
+  function figLoad(id) {
+    const F = window.OzoneFigure; if (FG.models[id]) return FG.models[id]; if (FG.loading[id] || FG.failed[id] || !F || !F.FIGURES[id]) return null; const spec = F.FIGURES[id];
+    FG.loading[id] = fetch(spec.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse(spec, buf)).then((M) => { FG.models[id] = M; })
+      .catch((e) => { FG.failed[id] = true; console.warn('[planet] ' + spec.name + ' not loaded: ' + e.message); }).finally(() => { delete FG.loading[id]; }); return null;
+  }
+  const FG = { id: 'none', models: {}, loading: {}, failed: {}, last: null, face: null, phase: 0, amp: 0, idleT: 0, speed: 0 };
   function figSet(id) {
     const F = window.OzoneFigure; if (!F || !F.FIGURES[id] || !F.FIGURES[id].glb) id = 'none'; FG.id = id; lsSet('ozone.planetFigure', id); if ($p('gvFigure')) $p('gvFigure').value = id; if (id === 'none' || FG.models[id] || FG.loading[id]) return;
     const spec = F.FIGURES[id]; FG.loading[id] = fetch(spec.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse(spec, buf)).then((M) => { FG.models[id] = M; })
@@ -2026,9 +2147,20 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** The figure to draw this frame, if one walks here: its model, with its buffers made in this view the first time. */
   function figModel() {
     if (cam.mode !== 'walk' || anim || FG.id === 'none' || swim) { FG.last = null; return null; } const M = FG.models[FG.id]; if (!M) return null;
+    return figGL(M);
+  }
+  /** A skinned model's buffers in this view (made the first time): a vertex buffer skin() fills each frame, the triangles once. */
+  function figGL(M) {
     if (M.pgl !== gl) { M.pgl = gl; M.pvao = gl.createVertexArray(); gl.bindVertexArray(M.pvao); M.pvb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.index, gl.STATIC_DRAW); gl.bindVertexArray(null); }
     return M;
+  }
+  /** Draw skinned model M (its M.out just skinned) with the figure's shader: model axes m (a 3×3, scale included) at c, relative to the eye. */
+  function skinnedDraw(M, m, c, VP, B, sd, sunCol, now, A, H) {
+    figGL(M); const g = G.fig.u; gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
+    gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, B.u); setWx(g, A, H, now);
+    gl.uniformMatrix3fv(g.uM, false, m); gl.uniform3fv(g.uOff, c);
+    gl.bindVertexArray(M.pvao); for (const r of M.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); } gl.bindVertexArray(null);
   }
   /** Where the eye stands from the figure's head (m, the planet's axes): behind it along the view, and not under the ground. */
   function figEye(M, B) {
@@ -2211,6 +2343,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
           gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 28, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, g.n); } }
       gl.activeTexture(gl.TEXTURE0); }
     if (STN.on && !(GD.off & 256)) stoneShadow(M, near);
+    if (GEO.on) geoShadow(M, near);
     if (FG.sh && frame - FG.sh.frame < 3 && G.figD) { const f = FG.sh; u = G.figD.u; gl.useProgram(G.figD.p); gl.uniformMatrix4fv(u.uVP, false, M); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uSunDir, sd); if (u.uCloud) gl.uniform4f(u.uCloud, 0, 0, 0, 0); // the figure casts its shadow too (as it stood last frame)
       gl.uniformMatrix3fv(u.uM, false, f.m); gl.uniform3fv(u.uOff, f.off); gl.bindVertexArray(f.vao); for (const r of f.ranges) gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2278,6 +2411,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     thingsDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (DRV.car && !(cam.mode === 'drive' && DRV.view === 'cab' && !anim)) driveDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (STN.on && !(GD.off & 256)) stoneDraw(VP, B, cull, sd, sunCol, now, A, H);
+    if (GEO.on) geoDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (!bare) grassDraw(VP, B, cull, sd, sunCol, now, A, H);
     if (FL.on && !bare) forestDraw(VP, B, cull, sd, sunCol, now, A, H);
     // The picture so far (colour and depth), copied out of the many-sampled target it is drawn in: what the water reflects,
@@ -2321,7 +2455,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
     if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
-    stats = { shadow: SH.P[0], things: stats.things || 0, thingLods: stats.thingLods || [], stones: stats.stones || 0, figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
+    stats = { shadow: SH.P[0], things: stats.things || 0, thingLods: stats.thingLods || [], stones: stats.stones || 0, geology: stats.geology || 0, geologyMade: GEO.assets.size, geologyWaiting: GEO.q.length, figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
@@ -2370,7 +2504,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   if (lsGet('ozone.startSource') === 'planet') UI().show('planet');
   window.OzonePlanetUI = { select, openSource, explore, land, state: () => ({ ...pick }) };
-  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
+  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, /** The rock formations made round the eye (planetgeology.js): up to n, as { lat, lon, radius (m), preset, province }. */ geology: (n) => [...GEO.assets.values()].slice(0, n || 50).map((a) => { const ll = PL.latLon(unit(a.center)); return { lat: ll[0], lon: ll[1], radius: a.radius, preset: a.preset, province: a.prov, center: a.center }; }), cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6], q[7])); },
     set sun(v) { sunLon = v; }, /** The ground's quality and developer's views: { view, off, quality } (see GD). */ get ground() { return { ...GD }; }, set ground(o) { Object.assign(GD, o || {}); }, set atmosphere(id) { atmSet(id, true); }, get atmosphere() { return atmKey; }, route, set figure(id) { figSet(id); }, set figureView(v) { FG.near = v === 'near'; if ($p('gvFigView')) $p('gvFigView').value = FG.near ? 'near' : 'far'; }, get figure() { return FG.id; }, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),

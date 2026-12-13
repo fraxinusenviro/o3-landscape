@@ -64,3 +64,17 @@ test('the looser gait swings the arms further and holds them out from the body w
     assert.ok(swingOf(true) > swingOf(false) * 1.1, id + ': the arm swings further ' + swingOf(false).toFixed(3) + ' → ' + swingOf(true).toFixed(3));
   }
 });
+
+// Any figure rides the ATV: the Trail rider in its own clip, every other figure seated from its idle pose (figure.js ride).
+test('every figure sits on the ATV: pelvis on the saddle, feet on the footboards, hands on the grips', async () => {
+  const seat = { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3, turn: [0, 0, 0, 1] };
+  const drive = fs.readFileSync(path.join(__dirname, '../drive.js'), 'utf8'), globe = fs.readFileSync(path.join(__dirname, '../planetdrive.js'), 'utf8');
+  for (const v of [seat.hip, seat.feet[0], seat.grips[0]]) { assert.ok(drive.includes(JSON.stringify(v).replace(/,/g, ', ')), 'drive.js seats on the same ATV: ' + v); assert.ok(globe.includes(JSON.stringify(v).replace(/,/g, ', ')), 'the globe seats on the same ATV: ' + v); }
+  for (const id of ['rider', 'trooper', 'obiwan', 'k2so']) {
+    const M = await load(id), r = F.ride(M, 0, seat); assert.ok(r, id + ' can be seated');
+    const at = (re) => { const i = M.names.findIndex((n) => re.test(n)); assert.ok(i >= 0, id + ' ' + re); return [0, 1, 2].map((c) => r.off[c] + r.k * M.world[i * 16 + 12 + c]); }, near = (a, b, tol, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < tol, id + ': ' + what + ' ' + a.map((x) => x.toFixed(3)) + ' vs ' + b);
+    near(at(/^(LeftHand|Hand_L)$/), seat.grips[0], 0.01, 'left hand on its grip'); near(at(/^(RightHand|Hand_R)$/), seat.grips[1], 0.01, 'right hand on its grip');
+    if (id !== 'rider') { near(at(/^Hips$/), seat.hip, 0.01, 'pelvis on the saddle'); near(at(/^LeftFoot$/), seat.feet[0], 0.01, 'left foot on its board'); near(at(/^RightFoot$/), seat.feet[1], 0.01, 'right foot on its board');
+      assert.ok(at(/^Head$/)[1] > seat.hip[1] + 0.3, id + ': sitting up, head over the saddle'); assert.ok(at(/^(LeftUpLeg)$/)[0] > 0 && at(/^LeftLeg$/)[2] > at(/^LeftUpLeg$/)[2], id + ': the knee is forward of the hip'); }
+  }
+});

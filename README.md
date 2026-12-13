@@ -179,7 +179,7 @@ taller than the screen. The bar down the left holds the map, the tools that work
 Lower, Level; taking one up opens *Work on the planet*, where its biome and brush are) and Undo; while driving it shows
 only the map, Look and the panel.
 
-**Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV or the classic pickup, from the
+**Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
 engine's own model files, coloured as the Studio's driving colours them (a part coloured by a picture in the file
 takes the picture's colour: the tyres, the trim and the bumpers; the glass and lamps their finish's), with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
 one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
@@ -187,7 +187,10 @@ water), the body pitches and rolls to them, the slope pulls it back or on, and o
 leaves the ground and lands. The going depends on the ground: a road grips and is fast (to about 135 km/h); grass and soil
 less; rock and tundra, sand, and wet forest floor slower and looser; ice slides. Water drags it, and water deeper than its
 wheels stops it (R puts it back on a road). **Drive view** is from behind it or from the driver's seat (V); the speed is
-shown at the top.
+shown at the top. The **ATV** is ridden by the figure chosen under **Figure** (the Trail rider when that is None), seated
+on its saddle as in the explorer (see Drive, below). The **AT-ST walker** (`vehicles/at_st.glb`, 8.6 m tall) walks
+rather than rolls: its own walk, paced by the ground covered, blended from its standing pose by its speed; slow and
+sure-footed, it wades water to 4 m where a car stalls.
 
 **Roads.** A planet made with **Roads** ticked has towns joined by roads, worked out with the rivers, on the same grid:
 towns stand on flat, dry ground above the sea, more often by water and where the land is green, one to about every 45 km²
@@ -502,6 +505,24 @@ route and gives the frame times (median and 95th percentile), the time on the ma
 | steep below the mesh | at most 0.3 of level ground, 0.6 in all | `subSteep` |
 | shadow map | 140 m either side, 1536 / 2048 px; up to 250 m above ground | `SH` |
 | river grid | about 60 m cells; 96 to 384 to a face's side | `hydrology` |
+
+**Rock formations (`planetgeology.js`, made by `lithos.js`).** A planet's geology is part of the world as it is made: it
+follows from the planet's seed alone, so the same planet has the same rock in the same places, with nothing stored.
+The planet is divided into broad **provinces** — granite shield, metamorphic belt, red sandstone, sedimentary basin,
+limestone platform, slate and schist, volcanic ground, quartzite — by low-frequency noise over the sphere, leaned by the
+land (lava fields are volcanic, red badlands red sandstone, glass barrens quartzite, cold mountains granite or gneiss).
+**Where rock shows** is decided per ~200 m tile: crags on steep slopes, outcrops and tors on knolls and shoulders, far
+more in bare country (rock, badlands, lava, alpine, tundra, desert) than under forest, and never in water, on a beach,
+on ice or on a road. Each is one of the Geological Studio's LITHOS recipes chosen for its province and its place — a
+columnar basalt escarpment, ledged or faulted sandstone, a jointed granite tor or a roche moutonnée, a limestone
+pavement, frost-shattered slate, folded gneiss — sized to what the ground shows (a crag stands 2–6 m out of the slope,
+a tor 1.5–5 m), with its own seed. A crag is made in a frame tilted toward the slope's normal, so it breaks out of the
+hillside rather than standing on it as an upright block; it is set into the planet's true ground (a heightfield sampled
+along that frame's up, the sphere's fall included). They are made within about 650 m of the eye (420 m on a phone) by a
+worker (`lithos-worker.js`), drawn in three levels of detail in their own colours (toned to the planet's ground), lit
+and shadowed with the rest; walking, a low ledge is stepped onto and stood on and a face higher than a step stops you.
+**Rock formations** in the panel switches them off. Not modelled: a vehicle drives through them, trees are not kept off
+them, and the ground's own colour does not yet follow the province's rock.
 
 **Stones and boulders (`rockgen.js`).** Within 110 m of the eye the ground carries real stones, each a mesh made by
 `OzoneRockGen` (the technique follows the MIT-licensed Rock Generator, bamyazi.github.io/RockGenerator; its notice is in
@@ -1482,6 +1503,11 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   two-bone IK (`figure.js`, `reach`), so the hands stay on the grips as the bars turn. The rider is shown only while the ATV is
   being ridden: not when it is parked (you are walking beside it) and not in the cab view. Until the Trail rider's file has
   been read, a rider modelled in code (`atvRider`) stands in: hi-vis vest and helmet, hands on the bars.
+  **Any figure rides it**: whoever is the walking figure (Move tab ▸ Figure) is the rider. Only the Trail rider has a riding
+  clip; any other figure is seated from its own idle pose (`figure.js`, `seatPose`): its pelvis on the saddle, each thigh
+  turned forward and out, each foot reached down to its footboard and each hand to its grip by two-bone IK (the hands
+  turning with the bars), its back leaned forward — further for a figure whose arms are short for the grips. The globe's
+  ATV seats the globe's figure the same way.
 - The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
   Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
   finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,
@@ -1493,7 +1519,7 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   to face forward, sorts its colours into flat shades and merges near vertices). It plays its own stationary pose and walking
   action, blended by speed, with the walk paced by the distance covered (about 33 m a clip) so its feet keep to the ground. It is
   driven like the others — physically it is a slow, sure-footed vehicle with a high cab (7.3 m eye height) — and the cab view
-  looks out from its head. Model: "Star Wars AT-ST [Rigged]" by smithson17, CC BY 4.0 (Sketchfab), modified.
+  looks out from its head. Model: "Star Wars AT-ST [Rigged]" by smithson17, CC BY 4.0 (Sketchfab), modified. It is in the globe's Drive too.
 - **Wacky physics** (`G`, or the Move tab): low gravity, a much bigger engine, bouncy everything. It flies off crests and off its
   own jump (`SPACE`), turns in the air (`W S` pitch, `A D` roll), bounces when it lands hard, ricochets off trees and can land on
   its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
@@ -2385,6 +2411,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
 - `textures/` — CC0 bark and ground photographs (Poly Haven)
 - `credits.js`, `about.js` — the model credits list and the About panel that shows it
+- `planetgeology.js` — a planet's geological provinces and where its rock formations show, made from its seed (pure; `test/planetgeology.test.js`); the globe draws them with `lithos.js`
 - `manifest.webmanifest`, `sw.js` — installability and caching
 - `.github/workflows/deploy.yml` — GitHub Pages static deployment
 

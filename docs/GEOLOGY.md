@@ -76,6 +76,33 @@ Recipes leave as GeoJSON (Geology ▸ Recipes, WGS 84 lon/lat, `properties` = th
 - **Export.** Geology ▸ Export .glb: the selected exposure or all shown ones, one node per piece with rock and talus as
   children (vertex colours; the procedural material is the renderer's), positions relative to the first exposure's origin, with `extras.geographicAnchor` (lon, lat, elevation, CRS statement).
 
+## On the globe: geology made with the world (`planetgeology.js`)
+
+A generated planet's geology is decided when the planet is made, from its seed alone (nothing stored; every device sees
+the same rock). `planetgeology.js` is pure and tested (`test/planetgeology.test.js`):
+
+- **Provinces** — granite shield, metamorphic belt, red sandstone, sedimentary basin, limestone platform, slate and
+  schist, volcanic ground, quartzite — each a LITHOS lithology and the presets that suit a crag and a knoll of it. The
+  province at a place is the highest of eight low-frequency noise fields there (a province spans kilometres, in
+  proportion to the planet), leaned by the biome (`LEAN`: lava → volcanic, badlands → red sandstone, glass barrens →
+  quartzite, cold mountains → granite or gneiss, deserts → bedded rock).
+- **Sites**, per tile of about 200 m (`sitesIn`, deterministic per tile key): candidate points, each kept by how much
+  rock shows in its biome (`SHOWS`, made patchy by noise) times how much the ground calls for it (`cliffy` from the slope
+  over ±8 m, `knolly` from convexity over ±24 m). Never in water, on a beach, mangrove or ice, or within 12 m of a road;
+  two sites never overlap.
+- **The frame** (`localFrame`, `heightfield`): x east, y up, z south (right-handed), on the sea-level sphere under the site,
+  tilted toward the ground's normal (0.8 of its lean for a crag, 0.3 for a knoll), so a crag stands out of the hillside
+  instead of being an upright block sheared to it. The heightfield is the ground's height along that frame's up, found by
+  secants, the sphere's fall included.
+- **Exposures** (`exposures`): `planFeature` of a line (a crag, along the contour) or a point (a knoll), `form: 'outcrop'`,
+  mesh quality 16, conform 0.45, burial 0.22–0.28, a little talus.
+
+`planetview.js` asks the tiles within 650 m of the eye (420 m on a phone), hands each exposure to a worker (`lithos-worker.js`
+with `bake: true`, which merges the talus into each level's mesh), uploads its three levels as one mesh each (position,
+normal, vertex colour), draws them with the figure's shader taking the vertex colour (desaturated a little and scaled to
+the planet's ground albedo), casts them into the sun's shadow map, and keeps a 1 m top grid per exposure so a walker
+stands on a ledge and is stopped by a face higher than 1.3 m. Panel ▸ **Rock formations** turns it off.
+
 ## Limits, stated
 
 - Procedural approximations, not surveyed geology.
@@ -83,3 +110,4 @@ Recipes leave as GeoJSON (Geology ▸ Recipes, WGS 84 lon/lat, `properties` = th
 - At most 128 exposure pieces per feature (the engine's `MAX_EXPOSURES`).
 - Existing trees are not cleared from under new rock until the forest is grown again.
 - LITHOS's own scene settings (sun, exposure, its demo ground) are not used: OZONE's sun, camera and terrain stand in.
+- On the globe: vehicles drive through formations; trees are not kept off them; the ground's own colour does not follow the province.

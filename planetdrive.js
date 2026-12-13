@@ -20,7 +20,13 @@
    * power, top (speed), grip, climb. paint: the body's colour, where the file leaves it to the paint. */
   const SPECS = {
     raptor: { name: 'Raptor 4×4', glb: 'vehicles/raptor_4x4_mobile.glb', WB: 3.57, TR: 1.98, WR: 0.512, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, paint: [0.22, 0.23, 0.24] },
-    atv: { name: 'ATV', glb: 'vehicles/atv_4x4_mobile.glb', WB: 1.46, TR: 1.01, WR: 0.337, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, paint: [0.3, 0.34, 0.17] },
+    atv: { name: 'ATV', glb: 'vehicles/atv_4x4_mobile.glb', WB: 1.46, TR: 1.01, WR: 0.337, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, paint: [0.3, 0.34, 0.17],
+      // Its rider (drawn by planetview.js; posed by figure.js): the saddle, the footboards (the ankles) and the grips, the file's own coordinates (+x the left).
+      rider: { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3 } },
+    // The AT-ST walker (CC BY 4.0, smithson17: see About ▸ Model credits): legs, not wheels — a skinned model (figure.js) played in
+    // its own walk, paced by the ground covered (`walker.pace`, m a turn of the clip). Its "wheels" are where its feet stand; it
+    // wades water to `wade` m before it stops.
+    atst: { name: 'AT-ST walker', glb: 'vehicles/at_st.glb', walker: { height: 8.6, pace: 33.3, clips: { idle: 'Stationary pose', walk: 'Walking action' } }, WB: 3.0, TR: 2.6, WR: 0.35, half: [2.0, 3.0], eye: [0, 7.3, 2.2], cam: [8.5, 21], power: 1.2, top: 0.3, grip: 1.4, climb: 1.5, wade: 4, paint: [0.5, 0.5, 0.5] },
     classic: { name: 'Classic pickup', glb: 'vehicles/classic_pickup.glb', scale: 0.85, WB: 2.65, TR: 1.6, WR: 0.37, half: [0.99, 2.2], eye: [-0.38, 1.37, -0.22], cam: [1.5, 7.2], power: 1, top: 1.04, grip: 0.95, climb: 1, paint: [0.31, 0.54, 0.67] },
   };
   const G = 9.8, WHEELS = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; // [side, end]: front-left, front-right, rear-left, rear-right
@@ -58,8 +64,8 @@
       const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
       for (let k = 0; k < n; k++) {
         const g = feel(), slope = Math.hypot(Math.tan(g.pitch), Math.tan(g.roll)), go = C.road ? [1.05, 0.015, 38] : going(world, C.up, g.mean, slope);
-        const grip = go[0] * S.grip, top = go[2] * S.top * (C.deep > 0.05 ? clamp(1 - C.deep / (S.WR * 2.6), 0.08, 1) : 1);
-        C.stalled = C.deep > S.WR * 2.6; const thr = C.stalled ? 0 : clamp(ctl.throttle || 0, -1, 1), brake = clamp(ctl.brake || 0, 0, 1);
+        const wade = S.wade || S.WR * 2.6, grip = go[0] * S.grip, top = go[2] * S.top * (C.deep > 0.05 ? clamp(1 - C.deep / wade, 0.08, 1) : 1);
+        C.stalled = C.deep > wade; const thr = C.stalled ? 0 : clamp(ctl.throttle || 0, -1, 1), brake = clamp(ctl.brake || 0, 0, 1);
         // Along the way: the engine (weaker as the speed nears the top, none up a slope too steep to climb), the brakes, the slope's pull, rolling and air.
         let a = 0; if (!C.air) {
           if (thr > 0 && C.v >= -0.3) a += thr * 6.5 * S.power * Math.min(1, grip) * clamp(1 - C.v / top, 0, 1) * (Math.tan(g.pitch) > 0.62 * S.climb ? 0.15 : 1);
@@ -67,7 +73,7 @@
           a -= G * Math.sin(g.pitch) * (Math.abs(Math.sin(g.pitch)) < 0.08 * grip && !thr ? 0 : 1); // a car held on a gentle slope by its brakes stays
           C.v += a * h; a = 0; // the engine and the slope first, then the brakes take off what they can (so they hold a car on a hill)
           const stop = (thr < 0 && C.v > 0.3 ? -thr : thr > 0 && C.v < -0.3 ? thr : 0) + brake; if (stop > 0) { const d = 9 * grip * stop * h; C.v = Math.abs(C.v) <= d ? 0 : C.v - Math.sign(C.v) * d; }
-          const rr = go[1] + (C.deep > 0.05 ? 0.4 + C.deep : 0); if (C.v !== 0) { const d = (rr * G + 0.0012 * C.v * C.v) * h; C.v = Math.abs(C.v) <= d && !thr ? 0 : C.v - Math.sign(C.v) * Math.min(Math.abs(C.v), d); }
+          const rr = go[1] + (C.deep > 0.05 ? (0.4 + C.deep) * S.WR * 2.6 / wade : 0); if (C.v !== 0) { const d = (rr * G + 0.0012 * C.v * C.v) * h; C.v = Math.abs(C.v) <= d && !thr ? 0 : C.v - Math.sign(C.v) * Math.min(Math.abs(C.v), d); }
         }
         C.v += a * h; C.v = clamp(C.v, -9, 60);
         // Steering: the wheels turn less as the speed rises; the turn is as tight as the wheels' angle allows and the grip holds.

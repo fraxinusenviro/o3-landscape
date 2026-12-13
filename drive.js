@@ -46,9 +46,10 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     pickup: { name: 'Field pickup', tag: 'PICKUP', hidden: true, WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
     jeep: { name: 'Trail 4×4', tag: '4×4', WB: 2.42, TR: 1.56, WR: 0.43, WW: 0.32, half: [0.95, 2.05], eye: [-0.36, 1.62, -0.25], cam: [1.6, 7], power: 1.12, top: 0.95, grip: 1.15, climb: 1.3, travel: [0.26, 0.16], lugs: 22, spokes: 6 },
     // The ATV, from its own model file, read like the Raptor. Its handlebars (`bars`, turning about `barsAt`, a point in the
-    // file's own coordinates) steer with the front wheels. It is ridden by the Trail rider (`riderFigure`, figure.js); `rider`
-    // models one in code, drawn until that file has been read (see atvRider).
-    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], riderFigure: { grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]] }, rider: (g, h) => atvRider(g, h),
+    // file's own coordinates) steer with the front wheels. It is ridden by the walking figure chosen in the Move tab (`riderFigure`,
+    // figure.js): the Trail rider in its riding clip, any other figure sat on its saddle (`hip`), feet on the footboards (`feet`,
+    // the ankles) and hands on the grips; `rider` models one in code, drawn until that file has been read (see atvRider).
+    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], riderFigure: { grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], lean: 0.3 }, rider: (g, h) => atvRider(g, h),
       mats: { 'Olive metallic paint': 'paint', 'Olive accent': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Rack coating': 'trim', Decal: 'enamel', 'Lens clear': null,
         Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Engine alloy': 'rim', 'Exhaust steel': 'rim', 'Spring red': 'enamel', 'Tow red': 'enamel',
         Leather: 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre', 'Grip rubber': 'tyre' },
@@ -578,15 +579,17 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     const D = DRIVE, on = D.spawned && D.terrain === S.heights && !S.bare, f = F2(D.heading);
     gl.uniform4f(gl.getUniformLocation(program, 'uCar'), D.x, D.y, D.z, on ? 1 : 0); gl.uniform4f(gl.getUniformLocation(program, 'uCarAxes'), f[0], f[1], HALF_W, HALF_L);
   };
-  /* The Trail rider on a model vehicle (`riderFigure`: its grips, [left, right] in the file's own coordinates, where its riding
-   * clip puts the wrists at rest). Its pose is in the vehicle file's coordinates, so it is drawn mirrored into car space like the
+  /* The walking figure on a model vehicle (`riderFigure`: its grips, [left, right] in the file's own coordinates, where the Trail
+   * rider's riding clip puts the wrists at rest; the saddle and footboards a figure without that clip is seated on). Its pose is
+   * in the vehicle file's coordinates (moved by `off` and drawn at its scale k), so it is drawn mirrored into car space like the
    * vehicle. The grips turn with the bars about `barsAt`: the steer is a turn about the vertical, the other way in the file
    * (its +x is the vehicle's left). Returns the figure drawn, or null while its file is read. */
   function riderFigure(B, mat, U) {
-    const v = V, a = -DRIVE.steer, c = Math.cos(a), s = Math.sin(a), P = v.barsAt || [0, 0, 0], M = meshesFor(DRIVE.vehicle), O = M.origin || [0, 0, 0];
-    const grips = v.riderFigure.grips.map((g) => { const dx = g[0] - P[0], dz = g[2] - P[2]; return [P[0] + c * dx + s * dz, g[1], P[2] - s * dx + c * dz]; });
-    const F = OzoneRider.pose(performance.now() / 1000, grips, [0, Math.sin(a / 2), 0, Math.cos(a / 2)]); if (!F) return null;
-    gl.uniformMatrix4fv(U('uModel'), false, mat(mul(B.R, -1), B.U, B.F, toWorld(B, [-O[0], -O[1], -O[2]]))); gl.bindVertexArray(F.vao);
+    const v = V, rf = v.riderFigure, a = -DRIVE.steer, c = Math.cos(a), s = Math.sin(a), P = v.barsAt || [0, 0, 0], M = meshesFor(DRIVE.vehicle), O = M.origin || [0, 0, 0];
+    const grips = rf.grips.map((g) => { const dx = g[0] - P[0], dz = g[2] - P[2]; return [P[0] + c * dx + s * dz, g[1], P[2] - s * dx + c * dz]; });
+    const R = OzoneRider.pose(performance.now() / 1000, { grips, turn: [0, Math.sin(a / 2), 0, Math.cos(a / 2)], hip: rf.hip, feet: rf.feet, lean: rf.lean }); if (!R) return null;
+    const F = R.M, k = R.k, o = R.off, X = mul(B.R, -1);
+    gl.uniformMatrix4fv(U('uModel'), false, mat(mul(X, k), mul(B.U, k), mul(B.F, k), toWorld(B, [-O[0] - o[0], -O[1] + o[1], -O[2] + o[2]]))); gl.bindVertexArray(F.vao);
     for (const g of F.ranges) { gl.uniform4fv(U('uColor'), g.color); gl.uniform4fv(U('uMat'), g.mat); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.start * 4); }
     gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O)); return F;
   }

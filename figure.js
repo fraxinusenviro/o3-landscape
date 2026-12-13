@@ -14,8 +14,10 @@
  *                on the same foot, so a blend of them is still a gait.
  *  THE COLOURS   One flat colour per material: its colour, or for a textured material the mean of its texture (the Trail
  *                rider's are fine fabric and scuff grain, not painted detail).
- *  RIDING        The Trail rider also rides the ATV (drive.js): its ATV_Ride clip is posed in the ATV's own coordinates, and
- *                each arm is bent by two-bone IK so that the hands stay on the grips as the handlebars turn (poseRider).
+ *  RIDING        The walking figure rides the ATV (drive.js, and the globe's): the Trail rider in its ATV_Ride clip, posed in
+ *                the ATV's own coordinates; any other figure seated from its idle pose (seatPose). Each arm is bent by
+ *                two-bone IK so that the hands stay on the grips as the handlebars turn, and a seated figure's feet are
+ *                reached down to the footboards the same way.
  *
  * The figure stands on the terrain under the walker and faces the way it walks. The Trail rider is the figure; the surveyor,
  * modelled in code, is drawn while its file is read, or if it cannot be. */
@@ -211,22 +213,30 @@
     const q = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + d], l = Math.hypot(...q); return q.map((x) => x / l);
   }
   const wpos = (M, i) => [M.world[i * 16 + 12], M.world[i * 16 + 13], M.world[i * 16 + 14]];
-  function turn(M, i, dq) { // turn joint i by dq in world space
-    const A = M.pose[0], p = M.parent[i], pw = p < 0 ? [0, 0, 0, 1] : qmat(M.world, p * 16), w = qmul(dq, qmat(M.world, i * 16)), l = qmul(qconj(pw), w), n = Math.hypot(...l) || 1;
+  // 3×3 linear parts (column-major), so a turn is right for a joint under a mirrored parent (a Biped's right side): the local
+  // turn is the world turn seen through the parent, P⁻¹·D·P, which is a pure turn even where P mirrors.
+  const m3 = (m, o) => [m[o], m[o + 1], m[o + 2], m[o + 4], m[o + 5], m[o + 6], m[o + 8], m[o + 9], m[o + 10]];
+  const mul3 = (a, b) => { const r = new Array(9); for (let c = 0; c < 3; c++) for (let q = 0; q < 3; q++) r[c * 3 + q] = a[q] * b[c * 3] + a[3 + q] * b[c * 3 + 1] + a[6 + q] * b[c * 3 + 2]; return r; };
+  const inv3 = (m) => { const [a, b, c, d, e, f, g, h, k] = m, A = e * k - f * h, B = -(b * k - c * h), C = b * f - c * e, det = a * A + d * B + g * C || 1e-12;
+    return [A / det, B / det, C / det, -(d * k - f * g) / det, (a * k - c * g) / det, -(a * f - c * d) / det, (d * h - e * g) / det, -(a * h - b * g) / det, (a * e - b * d) / det]; };
+  const q2m = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
+  const m2q = (m) => qmat([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1], 0);
+  function turn(M, i, dq) { // turn joint i by dq in world space (about the joint)
+    const A = M.pose[0], p = M.parent[i], P = p < 0 ? null : m3(M.world, p * 16), C = P ? m2q(mul3(inv3(P), mul3(q2m(dq), P))) : dq, l = qmul(C, [A.r[i * 4], A.r[i * 4 + 1], A.r[i * 4 + 2], A.r[i * 4 + 3]]), n = Math.hypot(...l) || 1;
     for (let c = 0; c < 4; c++) A.r[i * 4 + c] = l[c] / n; world(M);
   }
-  function setWorldRot(M, i, q) { const A = M.pose[0], p = M.parent[i], pw = p < 0 ? [0, 0, 0, 1] : qmat(M.world, p * 16), l = qmul(qconj(pw), q), n = Math.hypot(...l) || 1; for (let c = 0; c < 4; c++) A.r[i * 4 + c] = l[c] / n; world(M); }
+  function setWorldLin(M, i, W) { const cur = m3(M.world, i * 16); turn(M, i, m2q(mul3(W, inv3(cur)))); } // joint i's world axes to W (a turn of its own)
   // One limb { a, b, c (node indices: shoulder, elbow, wrist), target [x, y, z] for c, turn (a world-space quaternion: c is
   // turned by it from its clip pose, as the hand turns with the bars) } in the model's own coordinates; the elbow keeps its side.
   function reach(M, { a, b, c, target, turn: hq }) {
-    const hand0 = hq && qmat(M.world, c * 16), A = wpos(M, a), B = wpos(M, b), C = wpos(M, c), sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
-    const l1 = Math.hypot(...sub(B, A)), l2 = Math.hypot(...sub(C, B)), dv = sub(target, A), dist = Math.hypot(...dv); if (dist < 1e-5) return;
-    const d = dv.map((x) => x / dist), r = Math.min(Math.max(dist, Math.abs(l1 - l2) + 0.001), l1 + l2 - 0.001), end = A.map((x, k) => x + d[k] * r);
+    const hand0 = hq && m3(M.world, c * 16), A = wpos(M, a), B = wpos(M, b), C = wpos(M, c), sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+    const l1 = Math.hypot(...sub(B, A)), l2 = Math.hypot(...sub(C, B)), dv = sub(target, A), dist = Math.hypot(...dv), eps = (l1 + l2) * 1e-3; if (dist < eps * 1e-2) return; // margins in the limb's own units (a skeleton may be drawn at 1/100)
+    const d = dv.map((x) => x / dist), r = Math.min(Math.max(dist, Math.abs(l1 - l2) + eps), l1 + l2 - eps), end = A.map((x, k) => x + d[k] * r);
     let pole = sub(B, A); const pd = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2]; pole = pole.map((x, k) => x - d[k] * pd); const pl = Math.hypot(...pole) || 1; pole = pole.map((x) => x / pl);
     const h = (l1 * l1 - l2 * l2 + r * r) / (2 * r), e = Math.sqrt(Math.max(0, l1 * l1 - h * h)), joint = A.map((x, k) => x + d[k] * h + pole[k] * e);
     turn(M, a, qbetween(sub(B, A), sub(joint, A)));
     const B2 = wpos(M, b), C2 = wpos(M, c); turn(M, b, qbetween(sub(C2, B2), sub(end, B2)));
-    if (hq) setWorldRot(M, c, qmul(hq, hand0));
+    if (hq) setWorldLin(M, c, mul3(q2m(hq), hand0));
   }
   function finishSkin(M, jointsOnly) {
     const Wm = M.world, Bm = M.bones; for (let b = 0; b < M.boneNode.length; b++) { const q = M.boneNode[b] * 16, I = M.boneInv[b], o = b * 16;
@@ -267,21 +277,69 @@
       return (FIG.loading[id] = FIG.loading[id] || loadFigure(id)).then(() => { if (FIG.want === id) setFigure(id); return FIG.want === id; }, (e) => { delete FIG.loading[id]; FIG.failed = true; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); showToast(FIGURES[id].name + ' could not be loaded'); return false; }); }
     FIG.id = id; if (el) el.value = id; return true;
   }
+  /* ---------------------------------------------------------------- a seat for any figure
+   * Only the Trail rider has a riding clip. Any other figure is sat on a vehicle by posing it here, from its idle pose: its
+   * pelvis on the saddle, each thigh turned forward and out, each foot reached down to its footboard and each hand to its
+   * grip by two-bone IK, and its back leaned a little forward. `seat`: { hip, feet: [left, right], grips: [left, right]
+   * ([x, y, z], m, the vehicle file's coordinates: +x the vehicle's left, +z forward), turn (the hands' turn with the bars,
+   * a quaternion), lean (rad) }. The figure is drawn at its own scale k, moved by `off` (m): file point = off + k × model
+   * point. Returns { k, off } (M.out skinned), or null for a skeleton with no pelvis to sit on. */
+  function chains(M) { // { hips, spine, legs: [[thigh, knee, ankle] left, right], arms: [[shoulder, elbow, wrist] left, right] } in the idle pose's sides
+    if (M.chains) return M.chains; const L = limbsOf(M), bones = new Set(M.boneNode);
+    // The middle joint is the limb's next role whose parent is the first (a forearm of its upper arm, a shin of its thigh); the end
+    // is its child named as one (a hand, a foot), else its first: a twist or "Sub" bone beside it is not the wrist.
+    const kid = (i, re) => { let best = -1; for (let j = 0; j < M.N; j++) if (M.parent[j] === i && bones.has(j)) { if (re.test(M.names[j])) return j; if (best < 0 && !/sub|twist|cloth/i.test(M.names[j])) best = j; } return best; };
+    const chain = (tops, mids, end) => { const out = [null, null]; for (const a of tops) { const b = mids.find((m) => M.parent[m] === a), c = b != null && b >= 0 ? kid(b, end) : -1; if (b == null || c < 0) continue; const side = M.world[a * 16 + 12] >= 0 ? 0 : 1; if (!out[side]) out[side] = [a, b, c]; } return out; };
+    const legs = chain(L.thigh, L.shin, /foot|ankle/i), arms = chain(L.upperArm, L.foreArm, /hand|wrist/i);
+    // The pelvis: a joint named so, else the joint both thighs hang from (a carved figure's "Body").
+    let hips = M.names.findIndex((n, i) => bones.has(i) && /^(mixamorig[:_])?hips$|pelvis$|^hip$/i.test(n.replace(/_\d+$/, '')));
+    if (hips < 0 && legs[0] && legs[1] && M.parent[legs[0][0]] === M.parent[legs[1][0]]) hips = M.parent[legs[0][0]];
+    const spine = hips >= 0 ? M.names.findIndex((n, i) => M.parent[i] === hips && /spine|chest|torso|waist/i.test(n)) : -1;
+    return (M.chains = { hips, spine, legs, arms });
+  }
+  const wp = (M, i) => [M.world[i * 16 + 12], M.world[i * 16 + 13], M.world[i * 16 + 14]], vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  function seatPose(M, seat, t) {
+    const C = M.clips.idle; sample(M, C, (t || 0) % C.dur, M.pose[0]); world(M); const K = chains(M); if (K.hips < 0) { finishSkin(M, false); return null; }
+    const k = M.scale, H = wp(M, K.hips), off = [seat.hip[0] - H[0] * k, seat.hip[1] - H[1] * k, seat.hip[2] - H[2] * k], toModel = (p) => [(p[0] - off[0]) / k, (p[1] - off[1]) / k, (p[2] - off[2]) / k];
+    if (K.spine >= 0 && seat.lean) { const a = seat.lean / 2; turn(M, K.spine, [Math.sin(a), 0, 0, Math.cos(a)]); } // about +x, the figure's left: the head goes forward
+    // The legs: bent first (thigh forward and out, shin down), so the IK keeps the knee forward and up; then each foot to its board.
+    K.legs.forEach((leg, s) => { if (!leg) return; const sd = s ? -1 : 1, [a, b, c] = leg;
+      turn(M, a, qbetween(vsub(wp(M, b), wp(M, a)), [sd * 0.3, -0.2, 1])); turn(M, b, qbetween(vsub(wp(M, c), wp(M, b)), [sd * 0.08, -1, 0.1]));
+      if (seat.feet) reach(M, { a, b, c, target: toModel(seat.feet[s]) }); });
+    // A rider whose arms are too short for the grips from there leans further forward, as a person does (to 0.6 rad more).
+    if (K.spine >= 0 && seat.grips) for (let q = 0; q < 12; q++) { let short = 0; K.arms.forEach((arm, s) => { if (!arm) return; const [a, b, c] = arm, A = wp(M, a), g = toModel(seat.grips[s]), len = Math.hypot(...vsub(wp(M, b), A)) + Math.hypot(...vsub(wp(M, c), wp(M, b)));
+      short = Math.max(short, Math.hypot(...vsub(g, A)) - 0.97 * len); }); if (short <= 0) break; turn(M, K.spine, [Math.sin(0.025), 0, 0, Math.cos(0.025)]); }
+    // The arms: forward and down first (the elbow out and back), then each hand to its grip, turned with the bars.
+    K.arms.forEach((arm, s) => { if (!arm) return; const sd = s ? -1 : 1, [a, b, c] = arm;
+      turn(M, a, qbetween(vsub(wp(M, b), wp(M, a)), [sd * 0.45, -0.75, 0.5])); turn(M, b, qbetween(vsub(wp(M, c), wp(M, b)), [-sd * 0.05, -0.15, 1]));
+      if (seat.grips) reach(M, { a, b, c, target: toModel(seat.grips[s]), turn: seat.turn }); });
+    finishSkin(M, false); return { k, off };
+  }
+  /** Pose figure M on a vehicle: in its own riding clip if it has one (the Trail rider, drawn at its own size where the clip
+   *  puts it), else seated by seatPose. Returns { k, off } as seatPose does, M.out skinned; null if it cannot be sat. */
+  function ride(M, t, seat) {
+    if (M.clips.ride) { const n = (q) => M.names.indexOf(q), grips = seat && seat.grips, ik = grips ? ['L', 'R'].map((s, i) => ({ a: n('UpperArm_' + s), b: n('Forearm_' + s), c: n('Hand_' + s), target: grips[i], turn: seat.turn })).filter((l) => l.a >= 0 && l.b >= 0 && l.c >= 0) : null;
+      skin(M, [[M.clips.ride, t % M.clips.ride.dur, 1]], false, ik); return { k: 1, off: [0, 0, 0] }; }
+    return seatPose(M, seat, t);
+  }
   /* ---------------------------------------------------------------- the rider on the ATV (drive.js)
    * The Trail rider, read once (shared with the walking figure). poseRider skins it in its riding clip at time t (s), its hands
    * reaching for `grips` ([[x, y, z] left, right], the model's own coordinates, as the ATV's) turned by the quaternion `turn`;
    * the caller draws it with M.vao and M.ranges. Returns null until the file has been read. */
-  const RIDE = { id: 'rider' };
-  function riderModel() { const id = RIDE.id; if (FIG.models[id]) return FIG.models[id]; if (!FIG.loading[id] && !RIDE.failed) (FIG.loading[id] = loadFigure(id)).catch((e) => { delete FIG.loading[id]; RIDE.failed = true; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); }); return null; }
-  function poseRider(t, grips, turnQ) {
-    const M = riderModel(); if (!M || !M.clips.ride) return null; const C = M.clips.ride, n = (k) => M.names.indexOf(k);
-    const ik = grips ? ['L', 'R'].map((s, k) => ({ a: n('UpperArm_' + s), b: n('Forearm_' + s), c: n('Hand_' + s), target: grips[k], turn: turnQ })).filter((l) => l.a >= 0 && l.b >= 0 && l.c >= 0) : null;
-    skin(M, [[C, t % C.dur, 1]], false, ik); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out); return M;
+  // Whoever is the walking figure rides: the figure chosen in the Move tab (the Trail rider while that is the surveyor).
+  const RIDE = { failed: {} };
+  const riderId = () => (FIGURES[FIG.want] && FIGURES[FIG.want].glb ? FIG.want : 'rider');
+  function riderModel(id) { id = id || riderId(); if (FIG.models[id]) return FIG.models[id]; if (!FIG.loading[id] && !RIDE.failed[id]) (FIG.loading[id] = loadFigure(id)).catch((e) => { delete FIG.loading[id]; RIDE.failed[id] = true; console.warn('[figure] ' + FIGURES[id].name + ' not loaded: ' + e.message); }); return null; }
+  /** The rider posed at time t on a seat (see seatPose; `seat.grips` already turned with the bars): { M, k, off }, its buffer
+   *  sent, or null while its file is read. A figure other than the Trail rider is seated in place of a riding clip. */
+  function poseRider(t, seat) {
+    const M = riderModel(); if (!M) return null; const r = ride(M, t, seat); if (!r) return null;
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out); return { M, k: r.k, off: r.off };
   }
-  window.OzoneRider = { model: riderModel, pose: poseRider };
+  window.OzoneRider = { model: riderModel, pose: poseRider, id: riderId };
   const el = document.getElementById('avatarFigure');
   if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
-  window.OzoneFigure = { FIGURES, parse: parseFigure, skin, upload, limbsOf };
+  window.OzoneFigure = { FIGURES, parse: parseFigure, skin, upload, limbsOf, ride, seatPose };
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

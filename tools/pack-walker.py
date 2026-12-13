@@ -66,9 +66,32 @@ def qbetween(u, v):
     return q / np.linalg.norm(q)
 
 
+def kmeans(X, w, k, iters=40, seed=7):
+    """Weighted k-means (k-means++ start): the label of each row and the centres."""
+    rng = np.random.default_rng(seed); k = min(k, len(X)); c = [X[rng.choice(len(X), p=w / w.sum())]]
+    for _ in range(1, k):
+        d = np.min([((X - q) ** 2).sum(1) for q in c], 0) * w; c.append(X[rng.choice(len(X), p=d / d.sum())] if d.sum() > 0 else X[0])
+    c = np.array(c)
+    for _ in range(iters):
+        lab = np.argmin(((X[:, None, :] - c[None]) ** 2).sum(2), 1)
+        for q in range(k):
+            m = lab == q
+            if m.any(): c[q] = (X[m] * w[m, None]).sum(0) / w[m].sum()
+    return lab, c
+
+
 def local(n):
     if 'matrix' in n: return np.array(n['matrix'], float).reshape(4, 4).T
     m = np.eye(4); m[:3, :3] = qmat(n.get('rotation', [0, 0, 0, 1])) * np.array(n.get('scale', [1, 1, 1]), float); m[:3, 3] = n.get('translation', [0, 0, 0]); return m
+
+
+# A 3ds Max Biped skeleton ("Bip001 L Thigh" …) read under the Mixamo names the gait is written for.
+BIPED = {'Pelvis': 'Hips', 'Spine': 'Spine', 'Spine1': 'Spine1', 'Spine2': 'Spine2', 'Neck': 'Neck', 'Head': 'Head', 'Thigh': 'UpLeg', 'Calf': 'Leg', 'Foot': 'Foot', 'Toe0': 'ToeBase',
+         'Clavicle': 'Shoulder', 'UpperArm': 'Arm', 'Forearm': 'ForeArm', 'Hand': 'Hand'}
+def biped(name):
+    m = re.match(r'^Bip\d+ (?:([LR]) )?(\w+)$', name)
+    if not m or m.group(2) not in BIPED: return name
+    return ({'L': 'Left', 'R': 'Right'}[m.group(1)] if m.group(1) else '') + BIPED[m.group(2)]
 
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -110,6 +133,7 @@ def main():
     ap.add_argument('src'); ap.add_argument('dst'); ap.add_argument('--height', type=float, default=1.8, help='the height it will be drawn at (m): only for the pace printed')
     ap.add_argument('--shades', type=float, nargs='*', default=[0.17, 0.38], help='the brightnesses (0–1) at which triangles are sorted into shades')
     ap.add_argument('--keys', type=int, default=32, help='keys in each clip')
+    ap.add_argument('--kmeans', type=int, default=0, help='sort the triangles into this many shades by colour (k-means) instead of by brightness')
     a = ap.parse_args()
     data = open(a.src, 'rb').read()
     if data[:4] != b'glTF': sys.exit('not a .glb file')
@@ -149,7 +173,7 @@ def main():
     walk(top)
     for i in sub:
         if 'matrix' in nodes[i]: sys.exit('joint ' + nodes[i].get('name', '?') + ' is given as a matrix')
-    plain = lambda s: re.sub(r'^mixamorig[:_]?', '', re.sub(r'_\d+$', '', s or ''))
+    plain = lambda s: biped(re.sub(r'^mixamorig[:_]?', '', re.sub(r'_\d+$', '', s or '')))
     names = {i: plain(nodes[i].get('name')) for i in sub}
     byname = {}
     for i in sub: byname.setdefault(names[i], i)
@@ -191,6 +215,7 @@ def main():
     ibm = acc(skin['inverseBindMatrices']).astype(float).reshape(-1, 4, 4).transpose(0, 2, 1) if 'inverseBindMatrices' in skin else np.tile(np.eye(4), (len(skin['joints']), 1, 1))
     bone = np.array([W[j] @ ibm[k] for k, j in enumerate(skin['joints'])]); ground, top_y = 1e30, -1e30
     parts = {}  # shade → lists of (positions, normals, joints, weights, triangle colours) per triangle corner
+    kparts = []
     for n in nodes:
         if 'mesh' not in n or 'skin' not in n: continue
         mesh = doc['meshes'][n['mesh']]
@@ -208,9 +233,17 @@ def main():
                 col = im[(np.mod(uvt[..., 1], 1) * (h - 1)).astype(int), (np.mod(uvt[..., 0], 1) * (w - 1)).astype(int)].mean(1) * base
             else: col = np.tile(base, (len(ix) // 3, 1))
             label = mesh.get('name', '') + ' ' + mat.get('name', '')
+            if a.kmeans: kparts.append((P, Nn, Jn, Wt, ix, col)); continue
             shade = np.full(len(col), -1) if re.search(r'visor|lens', label, re.I) else np.digitize(col @ [0.2126, 0.7152, 0.0722], a.shades)
             for s in np.unique(shade):
                 sel = np.repeat(shade == s, 3); k = ix[sel]; parts.setdefault(int(s), []).append((P[k], Nn[k], Jn[k], Wt[k], np.repeat(col[shade == s], 3, 0)))
+    if a.kmeans:  # by colour: k-means over every triangle's colour, weighted by its area; shades numbered dark to light
+        allc = np.concatenate([c for *_, c in kparts]); area = np.concatenate([np.linalg.norm(np.cross(*(lambda t: (t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]))(p[ix].reshape(-1, 3, 3))), axis=1) for p, _, _, _, ix, _ in kparts])
+        lab, cen = kmeans(allc, np.maximum(area, 1e-12), a.kmeans); rank = np.argsort(np.argsort(cen @ [0.2126, 0.7152, 0.0722])); off = 0
+        for P, Nn, Jn, Wt, ix, col in kparts:
+            ln = rank[lab[off:off + len(col)]]; off += len(col)
+            for s in np.unique(ln):
+                sel = np.repeat(ln == s, 3); k = ix[sel]; parts.setdefault(int(s), []).append((P[k], Nn[k], Jn[k], Wt[k], np.repeat(col[ln == s], 3, 0)))
 
     # ---- the clips. The hips are set, key by key, at the height that puts the lower foot on the ground: each foot touches
     # at its heel, its ball and its toe (points on the ground in the rest pose, carried by the foot and toe joints).
@@ -259,7 +292,7 @@ def main():
         P, Nn, Jn, Wt, C = (np.concatenate([p[k] for p in parts[s]]) for k in range(5))
         Wt = Wt / np.maximum(Wt.sum(1, keepdims=True), 1e-9); W8 = np.floor(Wt * 255).astype(np.int64); short = 255 - W8.sum(1); W8[np.arange(len(W8)), Wt.argmax(1)] += short  # weights as bytes that still add to one
         key = np.concatenate([P, Nn, Jn, W8], 1).astype(np.float32); _, first, inv = np.unique(key.view([('', key.dtype)] * key.shape[1]), return_index=True, return_inverse=True)  # corners that are the same vertex, once
-        mean = C.reshape(-1, 3, 3)[:, 0].mean(0); name = 'visor' if s < 0 else ('black undersuit', 'grey trim', 'white armour', 'white armour light')[min(s, 3)] if len(a.shades) < 4 else 'shade %d' % s
+        mean = C.reshape(-1, 3, 3)[:, 0].mean(0); name = 'visor' if s < 0 else 'shade %d' % s if a.kmeans or len(a.shades) >= 4 else ('black undersuit', 'grey trim', 'white armour', 'white armour light')[min(s, 3)]
         mats.append({'name': name, 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorFactor': [*np.round(s2lin(mean), 4).tolist(), 1], 'metallicFactor': 0, 'roughnessFactor': 0.6}})
         prims.append({'attributes': {'POSITION': put(P[first].astype(np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': put(Nn[first].astype(np.float32), 5126, 'VEC3', 34962),
                                      'JOINTS_0': put(Jn[first], 5121 if small else 5123, 'VEC4', 34962), 'WEIGHTS_0': put(W8[first], 5121, 'VEC4', 34962, norm=True)},

@@ -102,7 +102,7 @@
   $s('helpButton').before(wsBtn, openBtn); actions.append(gearBtn);
   gearBtn.addEventListener('click', () => openMenu(gearBtn, [
     'Scene', { label: 'Open or load an area…', icon: 'map', act: () => press('mapLoadButton') }, { label: 'Import an elevation file…', icon: 'upload', act: () => press('importButton') }, { label: 'Capture the view', icon: 'camera', act: () => press('captureButton') },
-    { label: 'Help and controls', icon: 'help', act: () => press('helpButton') }, { label: document.fullscreenElement ? 'Leave full screen' : 'Full screen', icon: 'full', act: () => press('fullscreenButton') }, '-',
+    { label: 'Help and controls', icon: 'help', act: () => press('helpButton') }, { label: 'About OZONE and model credits', icon: 'help', act: () => window.OzoneAbout && OzoneAbout.open() }, { label: document.fullscreenElement ? 'Leave full screen' : 'Full screen', icon: 'full', act: () => press('fullscreenButton') }, '-',
     'Workspace', ...(layout === 'desktop' || layout === 'hybrid' ? [{ label: 'Contents', icon: 'panelL', state: isOpen('left') ? 'shown' : '', act: () => toggleDock('left') }, { label: 'Editor', icon: 'panelR', state: isOpen('right') ? 'shown' : '', act: () => toggleDock('right') }, { label: 'Asset browser', icon: 'panelB', state: isOpen('bottom') ? 'shown' : '', act: () => toggleDock('bottom') },
       { label: P.ribbon.collapsed ? 'Show the ribbon' : 'Fold the ribbon to its tabs', icon: 'chevUp', act: () => foldRibbon(!P.ribbon.collapsed) }] : []),
     { label: 'Plan view (full size)', icon: 'map', state: window.PlanView && PlanView.state.open ? 'shown' : '', act: () => planToggle() }, { label: 'Mini map', icon: 'map', state: P.mini ? 'shown' : '', act: () => setMini(!P.mini) },

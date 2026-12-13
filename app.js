@@ -1715,8 +1715,8 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
   const vest=[.95,.42,.07,1],band=[.86,.88,.74,1],shirt=[.24,.34,.43,1],pants=[.21,.23,.22,1],skin=[.82,.63,.51,1],boots=[.20,.14,.10,1],sole=[.07,.06,.05,1],
     pack=[.24,.31,.21,1],packDark=[.17,.22,.15,1],strap=[.12,.13,.12,1],hair=[.22,.16,.11,1],cap=[.80,.76,.62,1],capDark=[.62,.58,.45,1],bottle=[.30,.55,.62,1];
   // ---- feet: where each ankle goes this instant, and how the foot is pitched (heel strike → flat → toe-off → toes up in swing)
-  const feet=[-1,1].map(sd=>{const p=ph+(sd>0?Math.PI:0),fwd=Math.sin(p)*stepLen,swing=Math.max(0,Math.cos(p)),lift=swing*lerp(.08,.19,run)*amp;
-    const x=c.x+Rh[0]*sd*.10+F[0]*fwd,z=c.z+Rh[2]*sd*.10+F[2]*fwd,g=heightAt(x,z);
+  const feet=[-1,1].map(sd=>{const p=ph+(sd>0?Math.PI:0),fwd=Math.sin(p)*stepLen,swing=Math.max(0,Math.cos(p)),lift=swing*lerp(.1,.23,run)*amp;
+    const x=c.x+Rh[0]*sd*.115+F[0]*fwd,z=c.z+Rh[2]*sd*.115+F[2]*fwd,g=heightAt(x,z);
     const gs=Math.atan2(heightAt(x+F[0]*.15,z+F[2]*.15)-heightAt(x-F[0]*.15,z-F[2]*.15),.3);
     // pitch (+ toes up): toes up while swinging forward and at heel strike, heel up at toe-off
     const pitch=gs+amp*(swing>.05?(.25*Math.sin(p)+.15)*Math.min(1,swing*4):-Math.max(0,-Math.sin(p))*.55*Math.max(0,-Math.cos(p)+.3));
@@ -1761,8 +1761,8 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
   ell(add(head,add(mul(Fk,-.012),[0,.025,0])),add(head,add(mul(Fk,-.012),[0,.088,0])),.092,.104,cap,.4,Rk);ell(add(head,[0,.083,0]),add(head,[0,.092,0]),.04,.04,capDark,.3,Rk);
   ell(add(head,add(mul(Fk,.075),[0,.05,0])),add(head,add(mul(Fk,.16),[0,.04,0])),.068,.012,capDark,.6,Rk);
   // ---- arms swing against the legs; the elbow bends more the faster the pace; relaxed hands with a thumb
-  for(const sd of[-1,1]){const p=ph+(sd>0?0:Math.PI),sw=Math.sin(p)*lerp(.32,.78,run)*amp,sh=sd<0?shL:shR,bend=lerp(.2,1.25,run)*amp+.14+Math.max(0,sw)*.35;
-    const dirU=norm(add(add(mul(Fs,Math.sin(sw)),[0,-Math.cos(sw),0]),mul(Rs,sd*.1))),el=add(sh,mul(dirU,.29)),a2=sw+bend,dirF=norm(add(add(mul(Fs,Math.sin(a2)),[0,-Math.cos(a2),0]),mul(Rs,-sd*.06))),wr=add(el,mul(dirF,.25));
+  for(const sd of[-1,1]){const p=ph+(sd>0?0:Math.PI),sw=Math.sin(p)*lerp(.42,.95,run)*amp,sh=sd<0?shL:shR,bend=lerp(.2,1.25,run)*amp+.14+Math.max(0,sw)*.35;
+    const dirU=norm(add(add(mul(Fs,Math.sin(sw)),[0,-Math.cos(sw),0]),mul(Rs,sd*(.2+.07*run)))),el=add(sh,mul(dirU,.29)),a2=sw+bend,dirF=norm(add(add(mul(Fs,Math.sin(a2)),[0,-Math.cos(a2),0]),mul(Rs,-sd*.03))),wr=add(el,mul(dirF,.25));
     ball(add(sh,mul(Rs,sd*.006)),.056,shirt,.062,Rs);limb(sh,el,.048,.039,.052,.041,shirt,mul(Fs,.006),Rs);ball(el,.037,shirt,.039,Rs);limb(el,wr,.041,.03,.039,.028,shirt,[0,0,0],Rs);
     const palm=add(wr,mul(dirF,.05)),tip=add(wr,mul(dirF,.11)),inward=mul(Rs,-sd);
     ell(add(wr,mul(dirF,.005)),palm,.036,.017,skin,.6,Rs);ell(palm,add(tip,mul(inward,.012)),.034,.016,skin,.5,Rs);ell(add(wr,add(mul(dirF,.02),mul(inward,.022))),add(wr,add(mul(dirF,.065),add(mul(inward,.03),mul(Fs,.012)))),.011,.011,skin,.6,Rs);}

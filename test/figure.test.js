@@ -37,3 +37,30 @@ test('its walk and run step left foot first from their lead, loop, and keep a fo
   // The pace in FIGURES is the ground one turn of this walk covers: twice the reach of a stride.
   F.skin(M, [[M.clips.walk, 0.25 * M.clips.walk.dur, 1]], true); const reach = (joint(M, 'LeftFoot')[2] - joint(M, 'RightFoot')[2]) * k; assert.ok(Math.abs(2 * reach - spec.pace) < 0.15, 'pace ' + spec.pace + ' against ' + 2 * reach);
 });
+
+// The figures added from Sketchfab (CC BY 4.0): Obi-Wan (a Biped skeleton given its clips) and K-2SO (no skeleton at all:
+// rigged rigidly by tools/rig-rigid.py), and the looser gait figure.js lays over every figure's clips while it moves.
+const load = (id) => { const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)); return F.parse(sp, bb.buffer.slice(bb.byteOffset, bb.byteOffset + bb.byteLength)); };
+for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgamerprotasoepiclol/], ['k2so', 'K-2SO', 2.16, /mikmlonek/]]) {
+  test(name + ' stands at its height on its feet, faces +z, credits its author, and walks and runs left foot first', async () => {
+    const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)), json = JSON.parse(bb.subarray(20, 20 + bb.readUInt32LE(12)).toString());
+    assert.strictEqual(sp.name, name); assert.match(json.asset.extras.license, /CC-BY-4\.0/); assert.match(json.asset.extras.author, author);
+    const M = await load(id); assert.ok(Math.abs(M.tall * M.scale - tall) < 1e-6); assert.ok(M.nv < 50000, 'vertices ' + M.nv);
+    F.skin(M, [[M.clips.idle, 0, 1]]); assert.ok(Math.abs(lowest(M) - M.foot) < 1e-6);
+    assert.ok(joint(M, 'LeftUpLeg')[0] > joint(M, 'RightUpLeg')[0] && joint(M, 'Head')[1] > joint(M, 'Hips')[1] && joint(M, 'LeftToeBase')[2] > joint(M, 'LeftFoot')[2]);
+    const hl = joint(M, 'LeftHand'), sh = joint(M, 'LeftArm'); assert.ok(hl[1] < sh[1] - 0.3 * (sh[1] - joint(M, 'Hips')[1]), 'the arms hang');
+    assert.ok(Math.abs(M.clips.walk.lead - M.clips.run.lead) < 0.1, 'walk and run step together: ' + M.clips.walk.lead + ', ' + M.clips.run.lead);
+  });
+}
+test('the looser gait swings the arms further and holds them out from the body while walking; standing, it changes nothing', async () => {
+  for (const id of ['trooper', 'obiwan', 'k2so', 'rider']) {
+    const M = await load(id), C = M.clips, J = (re) => joint(M, M.names.find((n) => re.test(n)));
+    const pose = (amp, ph, loose) => { F.skin(M, [[C.idle, 0, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp]], false, null, loose ? { amp, run: 0, idle: C.idle, t: 0 } : null); return { l: J(/^(LeftHand|Hand_L)$/), r: J(/^(RightHand|Hand_R)$/) }; };
+    F.skin(M, [[C.idle, 0, 1]]); const H = J(/^Head$/)[1] - J(/^(LeftFoot|Foot_L)$/)[1]; // the skeleton's own units (a skeleton may be drawn at 1/100)
+    assert.ok(Math.abs(pose(0, 0, false).l[0] - pose(0, 0, true).l[0]) < 1e-6 * H, id + ': standing is untouched');
+    const spreadOf = (loose) => [0, 0.25, 0.5, 0.75].reduce((s, ph) => { const p = pose(1, ph, loose); return s + Math.abs(p.l[0] - p.r[0]) / 4; }, 0) / H;
+    const swingOf = (loose) => { const z = [0, 0.25, 0.5, 0.75].map((ph) => pose(1, ph, loose).l[2]); return (Math.max(...z) - Math.min(...z)) / H; };
+    assert.ok(spreadOf(true) > spreadOf(false) + 0.04, id + ': hands held further out ' + spreadOf(false).toFixed(3) + ' → ' + spreadOf(true).toFixed(3));
+    assert.ok(swingOf(true) > swingOf(false) * 1.1, id + ': the arm swings further ' + swingOf(false).toFixed(3) + ' → ' + swingOf(true).toFixed(3));
+  }
+});

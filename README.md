@@ -412,7 +412,8 @@ brush. A planet made before this version keeps its shape and seas, but some of i
 **A walking figure.** Walking the globe, the panel's **Figure** puts one of the explorer's rigged characters in your
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden character with a beater: 17 joints, about 51,000 triangles, drawn 2.2 m
-tall) or the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
+tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m)
+or **K-2SO** (`figures/k2so.glb`, 2.16 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
 it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
 of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes. **Figure view** chooses how far
@@ -1425,6 +1426,19 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   sketchfab.com/3d-models/star-wars-rigged-stormtrooper-model-8d7e698218174e2b9e40f8c4c1acceba; changed here as described
   (clips added, textures reduced to flat shades, nodes renamed and re-rooted). The licence covers the model; the stormtrooper
   design itself belongs to Lucasfilm.
+  **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m, robed) and **K-2SO** (`figures/k2so.glb`, 2.16 m, the tall droid) are two more,
+  in the explorer and on the globe. Obi-Wan's file came with a 3ds Max Biped skeleton and no animation: `tools/pack-walker.py`
+  now reads Biped joint names (`Bip001 L Thigh` and so on) as their Mixamo equivalents and writes the same idle, walk and run,
+  and `--kmeans K` sorts a model's colours into K flat shades where its materials do not name its parts. K-2SO came with no
+  skeleton at all: `tools/rig-rigid.py` gives an unrigged machine one from a short joint list (`tools/rigs/k2so.json`), each
+  vertex going wholly to its nearest bone and each small loose part wholly to the bone most of it is near, so its plates move
+  as rigid pieces, as a droid's should; `pack-walker.py` then writes its clips. Credits for these models are in **About OZONE
+  and model credits** (Studio menu, and the help screen), listed in `credits.js`.
+  **A looser gait** (`figure.js`, `swingMore` and `spread`): every rigged figure's walk and run are played with more swing —
+  each upper arm's, forearm's, thigh's and shin's rotation away from its idle pose is enlarged (arms by 40 % walking and 30 %
+  running, legs by 12–18 %) — and the arms are held 9° out from the body walking and 13° running, the thighs 2–3°, so the limbs
+  no longer hang straight down the sides. Standing is not changed. The surveyor modelled in code swings its arms further and
+  holds them further out in the same way.
 - **Cruise control** (`R`): keeps walking forward at the travel speed; steer with the mouse or `A` and `D`; `S` stops.
 - **Terrain-aware pace**: slows the walk on steep ground, uphill and down, by Tobler's hiking function.
 
@@ -1448,8 +1462,8 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
 - The on-screen **navigator** appears in both: drag the compass ring to turn (N stays pointing north), drag the centre pad to move, and hold the round buttons to rise and descend, move in and out, and tilt. **N** faces north; **⌂** gives an overview of the whole area.
 
 **Drive** (`4`)
-- Five vehicles (`drive.js`; *Vehicle* in the Move tab): the **Raptor 4×4** (the default), a **trail 4×4**, an **ATV** with its
-  rider, a **monster truck** and a **classic pickup**, each with its own wheelbase, track, wheels, suspension travel, power and
+- Six vehicles (`drive.js`; *Vehicle* in the Move tab): the **Raptor 4×4** (the default), a **trail 4×4**, an **ATV** with its
+  rider, a **monster truck**, a **classic pickup** and an **AT-ST walker**, each with its own wheelbase, track, wheels, suspension travel, power and
   grip. The trail 4×4 and the monster truck are modelled from smooth-shaded parts (bodies with rounded, bevelled edges;
   tubes; lathed tyres with tread lugs; spoked rims) and drawn with clear-coated paint, glass and chrome that reflect the sky and
   catch the sun.
@@ -1474,6 +1488,12 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   steers and rides the ground. Another low-poly model with separate wheel nodes is added the same way: an entry in `VEHICLES`
   with its file, scale, the palette colour that is paint, and its measured wheelbase and track. A model whose parts are named by
   material, like the Raptor, takes `mats` (each material's finish) in place of the palette colours.
+- The **AT-ST walker** (`vehicles/at_st.glb`, drawn 8.6 m tall) walks rather than rolls. Its file came rigged and animated, and
+  `tools/pack-skinned.py` packs such a model keeping its own clips (it folds the wrappers above the skeleton into one root turned
+  to face forward, sorts its colours into flat shades and merges near vertices). It plays its own stationary pose and walking
+  action, blended by speed, with the walk paced by the distance covered (about 33 m a clip) so its feet keep to the ground. It is
+  driven like the others — physically it is a slow, sure-footed vehicle with a high cab (7.3 m eye height) — and the cab view
+  looks out from its head. Model: "Star Wars AT-ST [Rigged]" by smithson17, CC BY 4.0 (Sketchfab), modified.
 - **Wacky physics** (`G`, or the Move tab): low gravity, a much bigger engine, bouncy everything. It flies off crests and off its
   own jump (`SPACE`), turns in the air (`W S` pitch, `A D` roll), bounces when it lands hard, ricochets off trees and can land on
   its roof — `R` puts it back on its wheels. The read-out shows the longest time in the air.
@@ -2364,6 +2384,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `structures.js`, `structures/` — structures placed at real size with levels of detail (the wind turbine), in step between the globe and a landed square
 - `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
 - `textures/` — CC0 bark and ground photographs (Poly Haven)
+- `credits.js`, `about.js` — the model credits list and the About panel that shows it
 - `manifest.webmanifest`, `sw.js` — installability and caching
 - `.github/workflows/deploy.yml` — GitHub Pages static deployment
 
@@ -2374,4 +2395,8 @@ hand), not grown from the site. Only elevation from imported DTM is geographical
 
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.
 
-Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype. Stormtrooper walking figure: "Star Wars Rigged StormTrooper Model" by Martin Fauré, CC BY 4.0 (Sketchfab), modified (see Figure, above).
+Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype. Stormtrooper walking figure: "Star Wars Rigged StormTrooper Model" by Martin Fauré; Obi-Wan: "Obi Wan rig" by
+luigielgamerprotasoepiclol; K-2SO: "K-2SO fanart from Star Wars: Rouge One" by mikmlonek; AT-ST walker: "Star Wars AT-ST
+[Rigged]" by smithson17 — all CC BY 4.0 (Sketchfab), modified (see Figure and Drive, above); the designs belong to Lucasfilm.
+Every model's credit is listed in the app under **About OZONE and model credits**, from `credits.js`: a new model with a
+licence that asks for credit is added there (`test/credits.test.js` checks each CC BY model file is listed).

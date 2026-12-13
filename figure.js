@@ -31,6 +31,13 @@
     // A trooper in white armour (CC BY 4.0, Martin Fauré: see README). Its file came with a skeleton and no clips: tools/pack-walker.py
     // made its Idle, Walk and Run in code and sorted its triangles into four flat shades. 70,000 vertices, 152 joints.
     trooper: { name: 'Stormtrooper', glb: 'figures/stormtrooper.glb', height: 1.83, pace: 1.31, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // A Jedi in robes (CC BY 4.0, luigielgamerprotasoepiclol: see README and About ▸ Model credits). A 3ds Max Biped skeleton
+    // with no clips: tools/pack-walker.py read its joints under Mixamo names, made its Idle, Walk and Run, and sorted it into
+    // eight shades by colour. 7,400 vertices, 91 joints.
+    obiwan: { name: 'Obi-Wan', glb: 'figures/obi_wan.glb', height: 1.82, pace: 1.43, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // A security droid (CC BY 4.0, mikmlonek). Its file had no skeleton at all: tools/rig-rigid.py gave it one from
+    // tools/rigs/k2so.json, each piece of it moving with one joint, as a machine's parts do; then pack-walker.py as above.
+    k2so: { name: 'K-2SO', glb: 'figures/k2so.glb', height: 2.16, pace: 1.92, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
   const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
@@ -107,11 +114,15 @@
     return M;
   }
   async function loadFigure(id) {
-    const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status); const M = await parseFigure(spec, await r.arrayBuffer());
+    const spec = FIGURES[id], r = await fetch(spec.glb); if (!r.ok) throw new Error('HTTP ' + r.status); const M = upload(await parseFigure(spec, await r.arrayBuffer()));
+    return (FIG.models[id] = M);
+  }
+  // A parsed figure's buffers: one vertex buffer skin() fills (re-sent each frame), the triangles once. Shared with drive.js's walker.
+  function upload(M) {
     M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao); M.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferData(gl.ARRAY_BUFFER, M.out.byteLength, gl.DYNAMIC_DRAW);
     for (const [nm, cnt, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aUV', 2, 24]]) { const loc = gl.getAttribLocation(modelProgram, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, cnt, gl.FLOAT, false, 32, o); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.index, gl.STATIC_DRAW); gl.bindVertexArray(null);
-    return (FIG.models[id] = M);
+    return M;
   }
 
   /* ---------------------------------------------------------------- posing and skinning */
@@ -128,7 +139,7 @@
   }
   // The pose from a blend of clips ([clip, time, weight]…), then the joints' matrices, then every vertex into M.out. `ik`, if
   // given, bends limbs to reach targets after the clips have posed them (see reach).
-  function skin(M, blend, jointsOnly, ik) {
+  function skin(M, blend, jointsOnly, ik, loose) {
     const N = M.N, live = blend.filter((b) => b[2] > 1e-3), total = live.reduce((s, b) => s + b[2], 0) || 1, A = M.pose[0];
     live.forEach((b, k) => sample(M, b[0], b[1], M.pose[k]));
     if (live.length > 1) { const w0 = live[0][2] / total;
@@ -136,8 +147,40 @@
       for (let i = 0; i < N; i++) { const o = i * 4, q0 = [A.r[o], A.r[o + 1], A.r[o + 2], A.r[o + 3]], q = [q0[0] * w0, q0[1] * w0, q0[2] * w0, q0[3] * w0];
         for (let k = 1; k < live.length; k++) { const B = M.pose[k].r, w = live[k][2] / total, sg = q0[0] * B[o] + q0[1] * B[o + 1] + q0[2] * B[o + 2] + q0[3] * B[o + 3] < 0 ? -w : w; for (let c = 0; c < 4; c++) q[c] += B[o + c] * sg; }
         const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; for (let c = 0; c < 4; c++) A.r[o + c] = q[c] / l; } }
-    world(M); if (ik) for (const limb of ik) reach(M, limb);
+    if (loose && loose.amp > 1e-3) swingMore(M, loose); world(M); if (loose && loose.amp > 1e-3) spread(M, loose); if (ik) for (const limb of ik) reach(M, limb);
     finishSkin(M, jointsOnly);
+  }
+  /* ---------------------------------------------------------------- a looser gait, for every figure
+   * The clips as published (and the ones tools/pack-walker.py writes) hold the limbs close and swing them little, which reads
+   * as stiff at a walking figure's size. While the figure moves, two things are laid over the clip blend, the same for all:
+   *  SWING  each limb joint's turn away from its idle pose is enlarged (upper arm, forearm, thigh, shin: GAIN), so the arms
+   *         swing further, the elbows bend more and the knees lift more; the turn is scaled about its own axis, in the joint's
+   *         own frame, so it works whatever the skeleton's conventions.
+   *  SPREAD the upper arms are turned out from the body (and the thighs a little), about the figure's forward axis, more at a
+   *         run: hands clear of the hips, a slightly wider stance.
+   * `loose`: { amp (0 standing … 1 moving), run (0 walk … 1 run), idle (the idle clip), t (its time) }. */
+  const mix = (a, b, t) => a + (b - a) * t;
+  const GAIN = { upperArm: [1.4, 1.3], foreArm: [1.25, 1.15], thigh: [1.18, 1.12], shin: [1.15, 1.1] }; // [walk, run]
+  const SPREAD = { upperArm: [9, 13], thigh: [2.2, 3] };                                                 // degrees out, [walk, run]
+  const ROLES = [['upperArm', /^(left|right)arm$|upperarm|arm[._ ]?[lr]$|[lr][._ ]?upperarm/i], ['foreArm', /forearm|lowerarm/i],
+    ['thigh', /thigh|upleg|upperleg/i], ['shin', /^(left|right)leg$|calf|shin|lowerleg/i]];
+  function limbsOf(M) { // { role: [node, …] } — joints only (nodes that bones follow), the first of each name
+    if (M.limbs) return M.limbs; const bones = new Set(M.boneNode), out = {};
+    for (const [role, re] of ROLES) out[role] = M.names.map((n, i) => (bones.has(i) && re.test(n.replace(/_\d+$/, '')) && !/sub|twist|end$/i.test(n) && !(role === 'upperArm' && /fore|lower/i.test(n)) ? i : -1)).filter((i) => i >= 0);
+    return (M.limbs = out);
+  }
+  function swingMore(M, { amp, run, idle, t }) {
+    if (!idle) return; const ref = M.ref || (M.ref = { t: new Float32Array(M.N * 3), r: new Float32Array(M.N * 4), s: new Float32Array(M.N * 3) }), A = M.pose[0], L = limbsOf(M);
+    sample(M, idle, t, ref);
+    for (const role in GAIN) { const g = 1 + (mix(GAIN[role][0], GAIN[role][1], run) - 1) * amp;
+      for (const i of L[role]) { const o = i * 4, q0 = [ref.r[o], ref.r[o + 1], ref.r[o + 2], ref.r[o + 3]], q = [A.r[o], A.r[o + 1], A.r[o + 2], A.r[o + 3]];
+        let d = qmul(qconj(q0), q); if (d[3] < 0) d = d.map((v) => -v); const ang = 2 * Math.acos(Math.min(1, d[3])), sn = Math.sqrt(Math.max(0, 1 - d[3] * d[3])); if (sn < 1e-6) continue;
+        const h = ang * g / 2, k = Math.sin(h) / sn, r = qmul(q0, [d[0] * k, d[1] * k, d[2] * k, Math.cos(h)]), n = Math.hypot(...r) || 1; for (let c = 0; c < 4; c++) A.r[o + c] = r[c] / n; } }
+  }
+  function spread(M, { amp, run }) {
+    const L = limbsOf(M);
+    for (const role in SPREAD) { const deg = mix(SPREAD[role][0], SPREAD[role][1], run) * amp;
+      for (const i of L[role]) { const x = M.world[i * 16 + 12], a = Math.sign(x || 1) * deg * Math.PI / 360; turn(M, i, [0, 0, Math.sin(a), Math.cos(a)]); } } // +x is the figure's left: out is +z-turn on the left
   }
   // World matrices (column-major), parents first, from the pose in M.pose[0].
   function world(M) {
@@ -154,8 +197,8 @@
    * back its local rotation; the tree is then multiplied out again (45 nodes: cheap). Joints are assumed unscaled. */
   const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
   const qconj = (q) => [-q[0], -q[1], -q[2], q[3]];
-  function qmat(m, o) { // the rotation of a column-major matrix
-    const a = m[o], b = m[o + 4], c = m[o + 8], d = m[o + 1], e = m[o + 5], f = m[o + 9], g = m[o + 2], h = m[o + 6], k = m[o + 10], tr = a + e + k; let q;
+  function qmat(m, o) { // the rotation of a column-major matrix (its uniform scale divided out: a skeleton may be drawn at 1/100)
+    const sc = 1 / (Math.hypot(m[o], m[o + 1], m[o + 2]) || 1), a = m[o] * sc, b = m[o + 4] * sc, c = m[o + 8] * sc, d = m[o + 1] * sc, e = m[o + 5] * sc, f = m[o + 9] * sc, g = m[o + 2] * sc, h = m[o + 6] * sc, k = m[o + 10] * sc, tr = a + e + k; let q;
     if (tr > 0) { const s = 0.5 / Math.sqrt(tr + 1); q = [(h - f) * s, (c - g) * s, (d - b) * s, 0.25 / s]; }
     else if (a > e && a > k) { const s = 2 * Math.sqrt(1 + a - e - k); q = [0.25 * s, (b + d) / s, (c + g) / s, (h - f) / s]; }
     else if (e > k) { const s = 2 * Math.sqrt(1 + e - a - k); q = [(b + d) / s, 0.25 * s, (f + h) / s, (c - g) / s]; }
@@ -204,7 +247,7 @@
     const M = FIG.models[FIG.id]; if (!M) return false;
     const c = S.camera, h = S.facing, moving = Math.abs(S.stride - FIG.last) > 1e-5; FIG.last = S.stride; FIG.amp = lerp(FIG.amp, moving ? 1 : 0, Math.min(1, dt * 8)); FIG.idleT += dt;
     const amp = FIG.amp, run = clamp((S.speed - 2) / 5, 0, 1), cycle = S.stride * 2 / (Math.PI * 2), ph = cycle - Math.floor(cycle), C = M.clips;
-    skin(M, [[C.idle, FIG.idleT % C.idle.dur, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp * (1 - run)], [C.run, (ph + C.run.lead) % 1 * C.run.dur, amp * run]]);
+    skin(M, [[C.idle, FIG.idleT % C.idle.dur, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp * (1 - run)], [C.run, (ph + C.run.lead) % 1 * C.run.dur, amp * run]], false, null, { amp, run, idle: C.idle, t: FIG.idleT % C.idle.dur });
     gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left.
     const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = heightAt(c.x, c.z) + S.air - M.foot * k, U = (n) => gl.getUniformLocation(modelProgram, n);
@@ -239,6 +282,6 @@
   const el = document.getElementById('avatarFigure');
   if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
-  window.OzoneFigure = { FIGURES, parse: parseFigure, skin };
+  window.OzoneFigure = { FIGURES, parse: parseFigure, skin, upload, limbsOf };
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

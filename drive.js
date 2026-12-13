@@ -65,6 +65,13 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       looks: { adadad: 'enamel', 585858: 'trim', 444444: 'glass', '2a2929': 'dark', '1f1f1f': 'tyre', '7a7a7a': 'rim' }, lamps: { Headlights: 'light', BrakeLight: 'red' }, belt: 1.1,
       inside: (g) => { g('inside').rbox([0, 1.12, 0.5], [1.74, 0.15, 0.5], 0.04).rbox([-0.38, 1.2, 0.36], [0.42, 0.06, 0.18], 0.025).box([0, 0.8, 0.72], [1.8, 0.72, 0.04]); steeringWheel(g('inside'), [-0.38, 1.09, 0.24], 1.05, 0.44); },
       WB: 2.65, TR: 1.6, WR: 0.37, WW: 0.34, half: [0.99, 2.2], eye: [-0.38, 1.37, -0.22], cam: [1.5, 7.2], power: 1, top: 1.04, grip: 0.95, climb: 1, travel: [0.17, 0.11] },
+    // A walker (CC BY 4.0, smithson17: see README and About ▸ Model credits): legs, not wheels. `walker` is a skinned model with its
+    // own clips (vehicles/at_st.glb, packed by tools/pack-skinned.py), read and skinned by figure.js and drawn at `height` (m). Its
+    // walk is driven by the ground covered — `pace` is the ground one turn of the clip covers at that height (m; the clip holds
+    // five strides) — so the planted foot keeps to the ground at any speed, steps backwards in reverse and stands when it stops.
+    // The four "wheels" are where its feet reach the ground (WB, TR), and WR how high a sole stands: the pose reads the ground there.
+    atst: { name: 'AT-ST walker', tag: 'AT-ST', glb: 'vehicles/at_st.glb', walker: { height: 8.6, pace: 33.3, clips: { idle: 'Stationary pose', walk: 'Walking action' } },
+      WB: 3.0, TR: 2.6, WR: 0.35, WW: 1.0, half: [2.0, 3.0], eye: [0, 7.3, 2.2], cam: [8.5, 21], power: 1.2, top: 0.45, grip: 1.4, climb: 1.5, travel: [0.3, 0.25] },
   };
   let V = VEHICLES.pickup, WB = V.WB, TR = V.TR, WR = V.WR, HALF_W = V.half[0], HALF_L = V.half[1];
   const WHEELS = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; // [side, end]: front-left, front-right, rear-left, rear-right
@@ -299,6 +306,14 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   }
   async function loadModel(id) {
     const v = VEHICLES[id], buf = await fetchModel(id); delete BYTES[id];
+    if (v.walker) { // a skinned walker: figure.js reads, skins and uploads it; it is posed and drawn in drawVehicle
+      if (!window.OzoneFigure || !OzoneFigure.upload) throw new Error('the figure reader (figure.js) is not loaded');
+      const M = OzoneFigure.upload(await OzoneFigure.parse({ name: v.name, height: v.walker.height, clips: v.walker.clips }, buf));
+      // Its middle (the box round it standing, which the parse left in M.out) over the vehicle's origin.
+      const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (let i = 0; i < M.nv; i++) for (const [c, q] of [[0, 0], [2, 1]]) { const x = M.out[i * 8 + c]; lo[q] = Math.min(lo[q], x); hi[q] = Math.max(hi[q], x); }
+      M.centre = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+      return (MESHES[id] = { walker: M, amp: 0, extent: [[-v.half[0], 0, -v.half[1]], [v.half[0], v.walker.height, v.half[1]]], triangles: M.triangles });
+    }
     const file = await parseGLB(buf, v.name, { split: true, noTextures: true }), s = v.scale || 1, pix = {}, lamps = v.lamps || {};
     for (const p of file.parts) if (p.image != null && !pix[p.image]) { const bmp = await createImageBitmap(file.image(p.image), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0); pix[p.image] = cx.getImageData(0, 0, bmp.width, bmp.height); }
@@ -584,6 +599,14 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     const draw = (m, key) => { const [col, mt] = MAT[key] || MAT.trim, c = col || paint; gl.uniform4f(U('uColor'), c[0], c[1], c[2], 1); gl.uniform4f(U('uMat'), mt[0], mt[1], mt[2], mt[3]); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); };
     gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O));
     const part = (p) => { const c = p.col || paint; gl.uniform4f(U('uColor'), c[0], c[1], c[2], 1); gl.uniform4f(U('uMat'), p.mt[0], p.mt[1], p.mt[2], p.mt[3]); gl.bindVertexArray(p.vao); gl.drawArrays(gl.TRIANGLES, 0, p.count); };
+    // A walker: skinned in its walk by the ground covered (the wheels' turn × their radius), blended from its standing pose by the
+    // speed; drawn mirrored into car space (its file's +x is its left), its soles on the ground. From the cab you look out of it.
+    if (M.walker) { const W = M.walker, C = W.clips, sp = V.walker, k = W.scale, dist = D.spin * WR, cyc = dist / sp.pace;
+      M.amp = lerp(M.amp, clamp(Math.abs(D.vf) / 0.8, 0, 1), 0.15);
+      if (!inCab) { OzoneFigure.skin(W, [[C.idle, 0, 1 - M.amp], [C.walk, (cyc - Math.floor(cyc)) * C.walk.dur, M.amp]]); gl.bindBuffer(gl.ARRAY_BUFFER, W.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, W.out);
+        gl.uniformMatrix4fv(U('uModel'), false, mat(mul(B.R, -k), mul(B.U, k), mul(B.F, k), toWorld(B, [W.centre[0] * k, -W.foot * k, -W.centre[1] * k]))); gl.bindVertexArray(W.vao);
+        for (const g of W.ranges) { gl.uniform4fv(U('uColor'), g.color); gl.uniform4fv(U('uMat'), g.mat); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.start * 4); } }
+      gl.uniform4f(U('uMat'), 0, 0, 0, 0); gl.bindVertexArray(null); gl.enable(gl.CULL_FACE); return; }
     // A model vehicle: its colour groups; from the cab its glass is left out (the windows are openings) and the cab's own pieces are drawn.
     if (M.parts) { for (const p of M.parts) if (!(inCab && p.look === 'glass')) part(p); if (inCab) M.inside.forEach(part);
       // The rider, while it is being ridden (not parked, and not in the cab view, where you are the rider): the Trail rider in its

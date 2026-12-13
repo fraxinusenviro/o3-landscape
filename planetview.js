@@ -2042,7 +2042,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     FG.last = [p[0], p[1], p[2]]; let F = FG.face || B.h; { const d = dot(F, u); F = unit([F[0] - u[0] * d, F[1] - u[1] * d, F[2] - u[2] * d]); if (!(len(F) > 0.5)) F = B.h; FG.face = F; }
     const sp = dt > 0 ? moved / dt : 0; FG.speed += (sp - FG.speed) * Math.min(1, dt * 6); FG.amp += ((moved > 1e-4 ? 1 : 0) - FG.amp) * Math.min(1, dt * 8); FG.idleT += dt;
     const pace = M.spec.pace || 1.5 * M.tall * k / 1.78; FG.phase = (FG.phase + Math.min(moved / pace, 2.8 * dt)) % 1; const run = C.run === C.walk ? 0 : clamp((FG.speed - 3) / 6, 0, 1), ph = FG.phase;
-    window.OzoneFigure.skin(M, [[C.idle, FG.idleT % C.idle.dur, 1 - FG.amp], [C.walk, (ph + (C.walk.lead || 0)) % 1 * C.walk.dur, FG.amp * (1 - run)], [C.run, (ph + (C.run.lead || 0)) % 1 * C.run.dur, FG.amp * run]]);
+    window.OzoneFigure.skin(M, [[C.idle, FG.idleT % C.idle.dur, 1 - FG.amp], [C.walk, (ph + (C.walk.lead || 0)) % 1 * C.walk.dur, FG.amp * (1 - run)], [C.run, (ph + (C.run.lead || 0)) % 1 * C.run.dur, FG.amp * run]], false, null, { amp: FG.amp, run, idle: C.idle, t: FG.idleT % C.idle.dur });
     gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left. Its feet are on the ground under the eye's old place.
     const Rv = cross(F, u), g = G.fig.u, lift = -EYE - M.foot * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);

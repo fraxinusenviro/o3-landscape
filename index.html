@@ -362,6 +362,27 @@
               <label title="How thickly the trees stand within the forest that remains: fewer or more of the same trees (thinning takes some away and moves none)">Forest density <input id="plDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="plDensValue"></output></label>
               <label title="No forest: the forests become their open country (meadow, heath, montane grassland); the scattered trees of savanna and grassland stay. No trees: not a tree anywhere; shrubs and ground plants stay">Forest <select id="plCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label>
             </div>
+            <details class="pl-geo" id="plGeoBox"><summary title="The planet's rocks and groundwater, set before it is made and seen on the globe above (experimental: with these at their defaults the planet is made as it always was)">Geology and water <small>(experimental)</small></summary>
+              <div class="mp-opts">
+                <label title="What the globe above shows: the planet as seen from space, or one of the geology and water layers. Water layers work the rivers out first, which takes a moment">Preview <select id="plPreview"><option value="off">The planet</option></select></label>
+                <small class="mp-cellnote" id="plGeoNote"></small>
+              </div>
+              <div class="mp-opts pw-sliders">
+                <label title="How large the geological provinces are: smaller makes a patchwork of many rock types, larger makes a few wide ones">Province size <input id="plProv" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plProvValue"></output></label>
+                <label title="How strongly the bedrock is folded and tilted: 0 leaves the beds flat-lying">Folding <input id="plFold" class="range" type="range" min="0" max="2" step="0.05" /><output id="plFoldValue"></output></label>
+                <label title="How much of the planet is volcanic: 0 makes no volcanic provinces at all">Volcanism <input id="plVolc" class="range" type="range" min="0" max="2" step="0.05" /><output id="plVolcValue"></output></label>
+                <label title="Drier or wetter than the climate alone makes it: changes the biomes, and how much water the rivers carry">Rainfall <input id="plRain" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plRainValue"></output></label>
+                <label title="How freely water moves through the ground. Higher: the water table lies deeper and the ground drains. Lower: it stands near the surface and wetlands spread">Permeability <input id="plPerm" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plPermValue"></output></label>
+                <label title="How far the landscape is worn down by its rivers and slopes, on the rock's erodibility: 0 is off">Landscape evolution <input id="plEvolve" class="range" type="range" min="0" max="2" step="0.25" /><output id="plEvolveValue"></output></label>
+              </div>
+              <div class="mp-opts">
+                <label class="pl-check" title="Rock formations drawn from the structural geology (folded and faulted beds) rather than as scattered outcrops"><input id="plGeo" type="checkbox" /> Structural geology</label>
+                <label class="pl-check" title="Rivers routed by spreading flow on open slopes and single channels in valleys, rather than steepest descent alone"><input id="plRoute" type="checkbox" /> Hybrid river routing</label>
+                <label class="pl-check" title="Valleys cut deeper in soft rock and stay shallow in hard rock"><input id="plIncise" type="checkbox" /> Rock shapes the valleys</label>
+                <label class="pl-check" title="The biomes follow the rock as well as the climate: volcanic ground grows its own plants"><input id="plGbio" type="checkbox" /> Biomes follow the rock</label>
+                <button id="plGeoReset" class="mp-chip" type="button" title="Back to the planet as it is made without these settings">Reset</button>
+              </div>
+            </details>
             <div id="plStatus" class="mp-status" role="status" aria-live="polite"></div>
             <div class="mp-actions pw-actions"><button id="plCancel" class="quiet-button mp-cancel" type="button">Close</button><button id="plGo" class="primary-button mp-load" type="button">EXPLORE THE PLANET <span class="button-arrow">→</span></button></div>
             <p class="mp-note">The planet is scenery: continents, seas, climate and biomes from a seed, with air that scatters the sun. Orbit it, fly, or walk; trees grow around you as you go. To work on a place — hydrology, biome paint, earthworks, the studios — land there: a flat square of it opens as a project. Squares you have landed are listed on the left.</p>

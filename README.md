@@ -537,6 +537,17 @@ new rock exposure there is the planet's bed. The
 water and soil attributes are proxies from the planet's own ground, climate and drainage, not measurements. Adapted from
 STRATA v4; see `docs/STRATA-INTEGRATION.md`.
 
+**Geology and water on the start screen.** The planet chooser has a folded **Geology and water (experimental)** section:
+province size, folding, volcanism, rainfall, permeability and landscape evolution as sliders, and the four switches above
+(structural geology, hybrid routing, rock shapes the valleys, biomes follow the rock). They are the planet's own settings:
+kept with it, carried into any square landed on it, and the same switches as the globe's panel. **Preview** draws the disc
+as the planet, the planet with its rivers, or any diagnostic layer, so the settings can be judged before the planet is
+opened; water layers work the rivers (and, with evolution on, the wearing down) out coarsely first. At their defaults the
+planet is made exactly as before.
+
+**Clouds from orbit.** Seen from high orbit the cloud cover fades away (between two and four cloud heights above the
+ground), so the whole planet shows; **Clouds seen from orbit** in the weather settings keeps them.
+
 **Stones and boulders (`rockgen.js`).** Within 110 m of the eye the ground carries real stones, each a mesh made by
 `OzoneRockGen` (the technique follows the MIT-licensed Rock Generator, bamyazi.github.io/RockGenerator; its notice is in
 the file's header). A stone starts as a superellipsoid on an icosphere, is cut by fracture planes and chips (a soft

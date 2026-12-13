@@ -67,8 +67,26 @@
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
       sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1),
       ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0,
-      open: clamp(Math.round(num(p.open, 0) * 20) / 20, 0, 1), dens: clamp(Math.round(num(p.dens, 1) * 20) / 20, 0.25, 1.75), cover: clamp(Math.round(num(p.cover, 0)), 0, 2) };
+      open: clamp(Math.round(num(p.open, 0) * 20) / 20, 0, 1), dens: clamp(Math.round(num(p.dens, 1) * 20) / 20, 0.25, 1.75), cover: clamp(Math.round(num(p.cover, 0)), 0, 2),
+      // GEOLOGY AND WATER (experimental; see GEO_DEFAULTS): absent, a planet is exactly as it was.
+      geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
+      volc: clamp(Math.round(num(p.volc, 1) * 10) / 10, 0, 2), fold: clamp(Math.round(num(p.fold, 1) * 10) / 10, 0, 2), prov: clamp(Math.round(num(p.prov, 1) * 10) / 10, 0.5, 2),
+      rain: clamp(Math.round(num(p.rain, 0) * 10) / 10, -1, 1), perm: clamp(Math.round(num(p.perm, 1) * 10) / 10, 0.5, 2) };
   }
+  /* GEOLOGY AND WATER, a planet's own (experimental; set on the planet chooser, where a preview shows them; planetenv.js
+   * reads the geological ones):
+   *   geo     1: structural geology (provinces from the relief, formations the bed they stand in)
+   *   incise  1: the rock decides how deep the valleys are cut       route 1: hybrid D-infinity routing on the hillslopes
+   *   evolve  0..2: landscape evolution's strength (0 none)          gbio  1: lava fields only on volcanic ground
+   *   volc    0..2: how much volcanic ground (1 as made)              fold  0..2: how strongly the beds are folded and tilted
+   *   prov    0.5..2: how large the provinces are                     rain  -1..1: drier or wetter climate (0 as made)
+   *   perm    0.5..2: how permeable the ground is (the water table deeper where higher)
+   * Like the land cover, they are not part of paramKey (the planet's edits are kept whatever they are) but are written into
+   * a landed square's source id (':g…'), only when not as made, so every older id reads the same. */
+  const GEO_DEFAULTS = { geo: 0, incise: 0, route: 0, evolve: 0, gbio: 0, volc: 1, fold: 1, prov: 1, rain: 0, perm: 1 }, GEO_KEYS = Object.keys(GEO_DEFAULTS);
+  const geoKey = (p) => (GEO_KEYS.some((k) => p[k] !== GEO_DEFAULTS[k]) ? ':g' + GEO_KEYS.map((k) => p[k]).join(',') : '');
+  /** The hydrology options a planet's own settings ask for (planet.js setHydroOptions adds to them). */
+  const hydroOptionsFor = (p) => { const o = {}; if (p.geo || p.incise || p.route || p.evolve > 0 || p.gbio || p.rain || p.perm !== 1) o.fields = true; if (p.route) o.routing = 'hybrid'; if (p.incise) o.geology = true; if (p.evolve > 0) o.evolve = true; if (p.gbio) o.biome = true; return o; };
   /* LAND COVER. Three settings say how much of the land is wooded, apart from what the climate makes of it (the biomes,
    * which stay as they are underneath, so putting the forest back is the same forest):
    *   open   0..1   how open the world is: 0 forest wherever the biome is forest; up to 1, clearings widen into open
@@ -86,9 +104,9 @@
   // A planet with roads adds ':1' after them.
   const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 || p.roads ? `:${p.ridge}:${p.sharp}` + (p.roads ? ':1' : '') : '');
   // The land cover, when it is not as generated, adds ':v' with its three settings.
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || ''));
-    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11] }), lat: +m[12], lon: +m[13] } : null; }
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length === GEO_KEYS.length ? Object.fromEntries(GEO_KEYS.map((k, i) => [k, g[i]])) : {}) }), lat: +m[13], lon: +m[14] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -322,10 +340,10 @@
        * streams' floors), started part way up the ground above it (higher in a wetter climate) and relaxed toward the mean
        * of its neighbours (Gauss-Seidel, HEAD_ITER sweeps, as STRATA v4 relaxes its head), never above the ground (where it
        * meets the ground the water comes out: seepage) nor below its drainage. Depth to water is the ground less this. */
-      const HEAD = new Float32Array(M), fix = new Uint8Array(M), HEAD_ITER = 30;
-      for (let k = 0; k < M; k++) { if (E[k] <= 0 || lakeAt(k) || ST[k]) { fix[k] = 1; HEAD[k] = E[k] <= 0 ? 0 : DRN[k]; } else HEAD[k] = DRN[k] + Math.max(0, E[k] - DRN[k]) * (0.2 + 0.5 * WET[k]); }
+      const HEAD = new Float32Array(M), fix = new Uint8Array(M), HEAD_ITER = 30, PERM = clamp(opt.perm || 1, 0.5, 2);
+      for (let k = 0; k < M; k++) { if (E[k] <= 0 || lakeAt(k) || ST[k]) { fix[k] = 1; HEAD[k] = E[k] <= 0 ? 0 : DRN[k]; } else HEAD[k] = DRN[k] + Math.max(0, E[k] - DRN[k]) * (0.2 + 0.5 * WET[k]) / PERM; }
       for (let it = 0; it < HEAD_ITER; it++) for (let k = 0; k < M; k++) { if (fix[k]) continue; let m = 0; for (let q = 0; q < 8; q++) m += HEAD[NB[k * 8 + q]];
-        const rch = cell * 0.004 * WET[k]; HEAD[k] = Math.min(E[k], Math.max(DRN[k], 0.5 * HEAD[k] + 0.5 * (m / 8 + rch))); }
+        const rch = cell * 0.004 * WET[k] / PERM; /* more permeable ground drains: a lower water table */ HEAD[k] = Math.min(E[k], Math.max(DRN[k], 0.5 * HEAD[k] + 0.5 * (m / 8 + rch))); }
       D0.HEAD = HEAD;
       /* THE LAKES' LEDGER (STRATA v4's lakes, on OZONE's lakes): each lake's capacity (m³, its level less the ground over its
        * cells), where its overflow goes (the next lake down its outlet's flow line, or -1: the sea or a sink), and the water
@@ -736,7 +754,7 @@
     function climate(x, y, z, e, out) {
       const la = Math.asin(clamp(y, -1, 1));
       out[0] = 1.0 - y * y - 0.12 * Math.pow(y, 12) + 0.17 * p.temp + 0.1 * nT(x * 2.2 + 5, y * 2.2, z * 2.2) - 0.62 * Math.max(0, e) / peak;
-      out[1] = clamp(0.5 + 0.5 * fbm3(nQ, x * 1.8, y * 1.8 - 4, z * 1.8, 3) + 0.15 * Math.cos(6 * la), 0, 1); return out;
+      out[1] = clamp(0.5 + 0.5 * fbm3(nQ, x * 1.8, y * 1.8 - 4, z * 1.8, 3) + 0.15 * Math.cos(6 * la) + 0.25 * p.rain, 0, 1); return out; // p.rain: drier or wetter (0 as made)
     }
     const cl = [0, 0];
     /** The biome at a point, from its height (m above the sea) and slope (degrees). Its edges are ragged, not ruled.
@@ -783,15 +801,15 @@
     setEdits(edits);
     /** Rivers and lakes: made the first time (a few tenths of a second on a planet of 10 km), and made again by refresh. */
     // How the rivers are worked out beyond the defaults (experimental; none by default): { routing: 'hybrid', fields: true }.
-    let HO = {}, ERO = null, EVQ = null, GB = null;
+    let HO = hydroOptionsFor(p), ERO = null, EVQ = null, GB = null;
     /** Biomes that follow the geology (experimental; planetenv.js): fn(x, y, z) true where the province is volcanic, so lava
      *  fields lie only there (more of them). null: as generated. */
-    const setGeoBiome = (fn) => { GB = fn || null; }; const setHydroOptions = (o) => { HO = { ...(o || {}) }; };
+    const setGeoBiome = (fn) => { GB = fn || null; }; const setHydroOptions = (o) => { HO = { ...hydroOptionsFor(p), ...(o || {}) }; };
     /** The rock's erodibility at a direction and height (planetenv.js), for HO.geology: hydrology then cuts weak rock deeper. */
     const setErodibility = (fn) => { ERO = fn || null; };
     /** The evolution layer (evolution, made here or in a worker: evolveData), or none (null). Made from the ground before it. */
-    const evolveData = (o) => evolution(R, p.seed, groundBase, climate, { ...(o || {}), erod: ERO }), setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
-    const hydroData = (cap, o) => { const op = { ...HO, ...(o || {}), roads: p.roads, cap }; op.erod = op.geology ? ERO : null; return hydrology(R, p.seed, ground, climate, op); }, set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
+    const evolveData = (o) => { const k = p.evolve > 0 ? p.evolve : 1; return evolution(R, p.seed, groundBase, climate, { kf: 0.12 * k, kg: 0.02 * k, ...(o || {}), erod: ERO }); }, setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
+    const hydroData = (cap, o) => { const op = { ...HO, ...(o || {}), roads: p.roads, cap, perm: p.perm }; op.erod = op.geology ? ERO : null; return hydrology(R, p.seed, ground, climate, op); }, set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
@@ -1110,18 +1128,24 @@
     let c = BIOMES[id].rgb; if (world.cover && e > 0) { const cv = world.cover(x, y, z, id); if (cv.open !== id && cv.k < 0.999) c = mixc(BIOMES[cv.open].rgb, c, clamp(cv.k, 0, 1)); } // the land cover, as the tiles have it
     return [c[0], c[1], c[2], e];
   }
-  /** The planet as a disc seen from far off, px × px RGBA (clear outside the disc), turned so (lat0, lon0) faces the viewer. */
-  function preview(world, px, lat0, lon0) {
+  /** The planet as a disc seen from far off, px × px RGBA (clear outside the disc), turned so (lat0, lon0) faces the viewer.
+   *  o (optional): o.water draws the rivers and lakes (where the world has them: setWater); o.colour(d, e, slope) colours the
+   *  land as a diagnostic layer (planetenv.js), as planRows does. Without o the disc is drawn as it always was. */
+  function preview(world, px, lat0, lon0, o) {
+    o = o || {}; const H = o.water ? world.hydro : null;
     px = px || 256; const img = new Uint8ClampedArray(px * px * 4), fr = frame(dirOf(lat0 || 0, lon0 || 0)), E = fr.e, Nn = fr.n, U = fr.u, res = world.R * 2.4 / px, rr = px * 0.46;
     const share = {}; let land = 0, all = 0, top = 0;
     for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
       const sx = (i + 0.5 - px / 2) / rr, sy = (px / 2 - j - 0.5) / rr, r2 = sx * sx + sy * sy, k = (j * px + i) * 4;
       if (r2 > 1.14) continue;
       if (r2 > 1) { const a = 1 - (Math.sqrt(r2) - 1) / 0.068; img[k] = 110; img[k + 1] = 170; img[k + 2] = 255; img[k + 3] = 150 * a * a; continue; } // the air, edge on
-      const sz = Math.sqrt(1 - r2), x = E[0] * sx + Nn[0] * sy + U[0] * sz, y = E[1] * sx + Nn[1] * sy + U[1] * sz, z = E[2] * sx + Nn[2] * sy + U[2] * sz, c = colourAt(world, x, y, z, res);
+      const sz = Math.sqrt(1 - r2), x = E[0] * sx + Nn[0] * sy + U[0] * sz, y = E[1] * sx + Nn[1] * sy + U[1] * sz, z = E[2] * sx + Nn[2] * sy + U[2] * sz; let c = colourAt(world, x, y, z, res);
       const id = world.biome(x, y, z, c[3], 0); share[id] = (share[id] || 0) + sz; all += sz; if (c[3] > 0) { land += sz; if (c[3] > top) top = c[3]; }
       // Shade: relief from a second sample toward the light, the sun from the upper left, haze toward the limb.
       const hx = x - (E[0] - Nn[0]) * 0.012, hy = y - (E[1] - Nn[1]) * 0.012, hz = z - (E[2] - Nn[2]) * 0.012, hl = Math.hypot(hx, hy, hz), e2 = world.elev(hx / hl, hy / hl, hz / hl, res);
+      if (c[3] > 0 && (H || o.colour)) { let wet = false; const d = [x, y, z];
+        if (H) { const q = H.ask(x, y, z); if (q.w > 0 && q.d < Math.max(q.w / 2, res * 0.6)) { c = [70, 128, 172, c[3]]; wet = true; } else if (q.lake >= 0 && q.mask > 0 && c[3] < H.lakeLevel(q.lake)) { c = [58, 112, 158, c[3]]; wet = true; } }
+        if (o.colour && !wet) { const dc = o.colour(d, c[3], Math.atan(Math.abs(e2 - c[3]) / (world.R * 0.017)) * 180 / PI); if (dc) c = [dc[0], dc[1], dc[2], c[3]]; } }
       const rel = c[3] > 0 ? clamp(1 + (Math.max(e2, 0) - c[3]) / world.peak * 2.6, 0.6, 1.35) : 1, sun = clamp(0.3 + 0.9 * (-sx * 0.45 + sy * 0.45 + sz * 0.77), 0.08, 1.15), haze = Math.pow(1 - sz, 2.4) * 0.75, sh = rel * sun;
       img[k] = c[0] * sh * (1 - haze) + 120 * haze * sun; img[k + 1] = c[1] * sh * (1 - haze) + 170 * haze * sun; img[k + 2] = c[2] * sh * (1 - haze) + 240 * haze * sun; img[k + 3] = 255;
     }
@@ -1163,5 +1187,5 @@
     return { land: land / count, top, share };
   }
 
-  return { dinfFan, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return { dinfFan, GEO_DEFAULTS, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

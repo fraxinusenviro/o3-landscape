@@ -515,3 +515,5 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 .about-credit{padding-bottom:9px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.5;color:#c4d6cc}
 .about-what{font-weight:700;color:#e4f1df;font-size:11px}.about-changes{color:#93a8a0;font-size:10px}
 .about-credit a{color:var(--lime)}.about-link{margin:6px 0 0}
+
+.pl-geo{border:1px solid #ffffff1f;border-radius:6px;padding:6px 10px;margin:4px 0}.pl-geo>summary{cursor:pointer;color:var(--ink);font-size:12px;letter-spacing:.3px}.pl-geo>summary small{color:var(--muted)}.pl-geo[open]>summary{margin-bottom:6px}.pl-geo #plPreview{max-width:240px}

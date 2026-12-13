@@ -119,7 +119,35 @@ test('frames: local ↔ sphere by the exponential map, across a face seam and ne
 
 test('every layer has a colour where the land is, and a legend', () => {
   const d = fib(400).find((q) => world.elev(q[0], q[1], q[2], 20) > 5), a = env.sample(d);
-  for (const k of Object.keys(EV.LAYERS)) { const c = EV.colour(k, a); assert.ok(Array.isArray(c) && c.length === 3 && c.every((v) => v >= 0 && v <= 255), k); assert.ok(EV.legend(k), k + ' legend'); }
+  assert.equal(EV.colour('evolution', a), null, 'no evolution layer made: nothing to show'); assert.ok(EV.colour('evolution', { ...a, evo: -12 }), 'with one, a colour');
+  for (const k of Object.keys(EV.LAYERS).filter((k) => k !== 'evolution')) { const c = EV.colour(k, a); assert.ok(Array.isArray(c) && c.length === 3 && c.every((v) => v >= 0 && v <= 255), k); assert.ok(EV.legend(k), k + ' legend'); }
   assert.equal(EV.colour('lithology', { ...a, e: -3 }), null, 'nothing at sea'); assert.equal(EV.colour('dtw', { ...a, hydro: false }), null, 'no hydrology layer before its fields');
   assert.ok(isFinite(a.dip) && isFinite(a.slope) && a.lithology && a.soilName);
+});
+
+test('the planet\'s geology and water settings: volcanism, province size, permeability, rainfall and the preview hooks', () => {
+  const PL = require('../planet.js'), EV = require('../planetenv.js');
+  const dirs = []; for (let i = 0; i < 1500; i++) { const z = 1 - 2 * (i + 0.5) / 1500, r = Math.sqrt(1 - z * z), a = i * 2.399963; dirs.push([r * Math.cos(a), r * Math.sin(a), z]); }
+  const volcShare = (p) => { const w = PL.make(PL.normalize({ seed: 77, radius: 12000, ...p })), env = EV.of(w, PL); let n = 0; for (const d of dirs) if (env.province(d) === 'volcanic') n++; return n / dirs.length; };
+  assert.equal(volcShare({ volc: 0 }), 0, 'no volcanism: no volcanic province anywhere');
+  assert.ok(volcShare({ volc: 2 }) > volcShare({}), 'more volcanism: more of the planet volcanic');
+  // Province size: smaller provinces change from point to point more often.
+  const lat = []; for (let i = 0; i < 400; i++) { const t = i / 400 * 1.2; lat.push([Math.cos(t), Math.sin(t), 0.1]); }
+  const along = (prov) => { const w = PL.make(PL.normalize({ seed: 77, radius: 12000, prov })), env = EV.of(w, PL); let n = 0; for (let i = 1; i < lat.length; i++) if (env.province(lat[i]) !== env.province(lat[i - 1])) n++; return n; };
+  assert.ok(along(0.5) > along(2), 'smaller provinces: more boundaries crossed along a line');
+  // Rainfall moves the climate's moisture; permeability the head.
+  const wd = PL.make(PL.normalize({ seed: 77, radius: 12000, rain: -1 })), ww = PL.make(PL.normalize({ seed: 77, radius: 12000, rain: 1 }));
+  let dry = 0, wet = 0; const o = [0, 0]; for (const d of dirs.slice(0, 300)) { dry += wd.climate(d[0], d[1], d[2], 100, o)[1]; wet += ww.climate(d[0], d[1], d[2], 100, o)[1]; }
+  assert.ok(wet > dry, 'wetter rainfall: more moisture');
+  // hydroOptionsFor: none at the defaults, the switches when set.
+  assert.deepEqual(PL.hydroOptionsFor(PL.normalize({ seed: 1 })), {});
+  const ho = PL.hydroOptionsFor(PL.normalize({ seed: 1, route: 1, incise: 1, evolve: 0.5, gbio: 1 }));
+  assert.equal(ho.routing, 'hybrid'); assert.equal(ho.geology, true); assert.equal(ho.evolve, true); assert.equal(ho.biome, true); assert.equal(ho.fields, true);
+  // The preview: without options exactly as before; with a colour hook the land takes it and the sea does not.
+  const w = PL.make(PL.normalize({ seed: 77, radius: 12000 }));
+  const a = PL.preview(w, 48, 18, 20), b = PL.preview(w, 48, 18, 20, {});
+  assert.deepEqual(Array.from(a.rgba), Array.from(b.rgba), 'empty options change nothing');
+  const c = PL.preview(w, 48, 18, 20, { colour: () => [255, 0, 255] }); let magenta = 0, other = 0;
+  for (let k = 0; k < c.rgba.length; k += 4) { if (!c.rgba[k + 3]) continue; if (c.rgba[k] > c.rgba[k + 1] * 2 && c.rgba[k + 2] > c.rgba[k + 1] * 2) magenta++; else other++; }
+  assert.ok(magenta > 0 && other > 0, 'the land is coloured by the layer, the sea is not');
 });

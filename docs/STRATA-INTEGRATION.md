@@ -358,3 +358,36 @@ fields and the explorer's own `hydrology.js` on the square's heights:
 
 Moderate agreement, as expected between a ~60–400 m planet grid and a ~21 m square grid. Both sides model the same
 generated ground; neither is a measurement.
+
+## 12. The planet's own settings, and a preview before it is made
+
+The integration's switches began as device-wide globe settings, which meant a planet looked different on two devices and
+nothing could be judged before a planet was opened. They are now **the planet's parameters** (`planet.js` `normalize`,
+`GEO_DEFAULTS`):
+
+| Key | Range (default) | What it changes |
+|---|---|---|
+| `geo` | 0/1 (0) | structural geology for the rock formations (`world.geoMode`) |
+| `route` | 0/1 (0) | hybrid D∞ routing |
+| `incise` | 0/1 (0) | erodibility shapes the incision |
+| `evolve` | 0..2 (0) | landscape evolution, and its strength (multiplies `kf` and `kg`) |
+| `gbio` | 0/1 (0) | biomes follow the geology |
+| `prov` | 0.5..2 (1) | province size (divides the province noise frequency) |
+| `fold` | 0..2 (1) | fold amplitude and bedding tilt |
+| `volc` | 0..2 (1) | weight of the volcanic province (0: none) |
+| `rain` | −1..1 (0) | adds `0.25·rain` to the climate's moisture (biomes and runoff) |
+| `perm` | 0.5..2 (1) | permeability: the head proxy and the recharge are divided by it, the env's permeability multiplied |
+
+`hydroOptionsFor(p)` turns them into the hydrology's options; the globe's switches read and write `world.p` (and the stored
+pick). They are left out of `paramKey`, so a planet's edits survive changing them, and written into `sourceId` (`:g…`, only
+when one differs from its default) so a landed square reproduces them; `parseSource` reads both forms. `planetenv.js` is
+version 3: its environment is remade when `volc`, `fold`, `prov` or `perm` change. A new diagnostic layer, **evolution**,
+shows the landscape evolution's change in metres (±30 m diverging).
+
+**The chooser's preview** (`planetview.js`, `PL.preview(world, px, lat0, lon0, { water, colour })`): the disc as the
+planet, the planet with its rivers, or any diagnostic layer, with its legend. Rock layers are immediate; water layers run
+the hydrology at cap 96 (and evolution at cap 48 when set) on the page, about a quarter of a second for a 15 km planet, and
+keep it while only the view or the layer changes. It is a coarse look, not the globe's own result (the globe works its
+water out at full resolution in a worker), but the same code and the same settings. Without options `preview` draws
+exactly as before (tested).
+

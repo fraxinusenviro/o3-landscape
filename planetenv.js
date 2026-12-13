@@ -41,7 +41,7 @@
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzonePlanetEnv = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const ENV_VERSION = 2; // 2: depth to water from the relaxed head (planet.js fields), lake capacities
+  const ENV_VERSION = 3; // 2: depth to water from the relaxed head (planet.js fields), lake capacities; 3: the planet's own geology settings, the evolution layer
   const PI = Math.PI, DEG = 180 / PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -83,11 +83,14 @@
     province: 'Geological province', lithology: 'Lithology (bedrock at the surface)', dip: 'Bedding dip (degrees)', fracture: 'Fracture intensity',
     erodibility: 'Erodibility (relative K)', regolith: 'Regolith thickness proxy (m)', surficial: 'Surficial material proxy', exposure: 'Bedrock exposure potential',
     flow: 'Drained area (effective)', hand: 'Height above nearest drainage (m)', dtw: 'Depth-to-water proxy (m)', wetland: 'Wetland potential (proxy)', soil: 'Soil drainage proxy',
+    evolution: 'Landscape evolution change (m)',
   };
 
   /** The planet's environment (made once a world and kept on it as world.env): see the header. PL: planet.js (OzonePlanet). */
   function of(world, PL) {
-    if (world.env && world.env.version === ENV_VERSION) return world.env;
+    // The planet's own geology settings (planet.js normalize; absent: as made): remade when they change.
+    const GP = world.p || {}, VOLC = GP.volc == null ? 1 : GP.volc, FOLD = GP.fold == null ? 1 : GP.fold, PROV = GP.prov || 1, PERM = GP.perm || 1, pkey = [VOLC, FOLD, PROV, PERM].join(',');
+    if (world.env && world.env.version === ENV_VERSION && world.env.pkey === pkey) return world.env;
     const R = world.R, peak = world.peak, seed = (world.p && world.p.seed) | 0, N = (k) => PL.makeNoise3(seed * 59 + 4241 + k * 97);
     const nProv = PKEYS.map((k, i) => N(i)), nWarp = N(11), nFold = N(12), nFault = [N(13), N(14), N(15)], nJoint = N(16), nDip = N(17), nShieldScreen = N(18), nVol = N(19), nThin = N(20);
     // The dip coordinate's pole, and a second pole square to it for the cross-strike joints; each province's dip, picked in its range.
@@ -95,14 +98,14 @@
     const pole = unit([h01(1) * 2 - 1, h01(2) * 2 - 1, h01(3) * 2 - 1]), pole2 = unit(cross(pole, Math.abs(pole[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
     const DIP = {}; PKEYS.forEach((k, i) => { const P = PROVINCES[k]; DIP[k] = (P.dip[0] + (P.dip[1] - P.dip[0]) * h01(10 + i)) / DEG; });
     // A province spans some tens of kilometres on a large planet, a good share of a small one (as planetgeology.js's do).
-    const fq = clamp(R / 25000, 1.5, 4.5), coarse = clamp(R / 40, 150, 1500);
+    const fq = clamp(R / 25000, 1.5, 4.5) / PROV, coarse = clamp(R / 40, 150, 1500);
 
     /** The province at direction d (a key of PROVINCES): the highest of the provinces' fields there, leaned by the relief of the
      *  ground as generated (natural, at a fixed coarse detail, so the answer is the same from every tile and every edit). */
     function province(d) {
       const hi = clamp(world.natural(d[0], d[1], d[2], coarse) / peak, -1, 1); let best = 'shield', bv = -1e9;
       for (let i = 0; i < PKEYS.length; i++) { const k = PKEYS[i], P = PROVINCES[k]; let v = nProv[i](d[0] * fq, d[1] * fq, d[2] * fq) + 1;
-        v *= 1 + 0.9 * P.orogen * (sstep(0.08, 0.4, hi) - 0.5); if (k === 'volcanic') v *= 1.0 + 0.9 * sstep(0.25, 0.6, nVol(d[0] * fq * 0.7, d[1] * fq * 0.7, d[2] * fq * 0.7));
+        v *= 1 + 0.9 * P.orogen * (sstep(0.08, 0.4, hi) - 0.5); if (k === 'volcanic') v *= VOLC * (1.0 + 0.9 * sstep(0.25, 0.6, nVol(d[0] * fq * 0.7, d[1] * fq * 0.7, d[2] * fq * 0.7)));
         if (k === 'quartzite') v *= 0.75; if (v > bv) { bv = v; best = k; } }
       return best;
     }
@@ -113,8 +116,8 @@
     /** The structure at d and height h (m above the sea; under the ground for a point inside it): { phi (the stratigraphic
      *  coordinate, m), throw (the faults' sum, m), faultNear (0..1), fold (m) }, for province key pk. */
     function structure(d, h, pk, out) {
-      const P = PROVINCES[pk], G = Gof(d), w = warpOf(d), Gw = G + Math.min(P.wave * 0.25, Math.abs(w)) * Math.sign(w), tilt = Math.tan(DIP[pk]) * (1 + 0.15 * nDip(d[0] * fq * 3, d[1] * fq * 3, d[2] * fq * 3));
-      const fold = P.fold * (Math.sin(2 * PI * Gw / P.wave) + 0.35 * Math.sin(2 * PI * Gw / (P.wave * 0.47) + Hof(d) / (P.wave * 3)));
+      const P = PROVINCES[pk], G = Gof(d), w = warpOf(d), Gw = G + Math.min(P.wave * 0.25, Math.abs(w)) * Math.sign(w), tilt = FOLD * Math.tan(DIP[pk]) * (1 + 0.15 * nDip(d[0] * fq * 3, d[1] * fq * 3, d[2] * fq * 3));
+      const fold = FOLD * P.fold * (Math.sin(2 * PI * Gw / P.wave) + 0.35 * Math.sin(2 * PI * Gw / (P.wave * 0.47) + Hof(d) / (P.wave * 3)));
       let throw_ = 0, near = 0; const fs = R / 2600;
       for (let q = 0; q < 3; q++) { const v = nFault[q](d[0] * fs * (1 + q * 0.6), d[1] * fs * (1 + q * 0.6), d[2] * fs * (1 + q * 0.6)); throw_ += (v > 0 ? 1 : -1) * (18 + 30 * q) * 0.5; near = Math.max(near, 1 - sstep(0.004, 0.035, Math.abs(v))); }
       out.phi = h - tilt * G - fold - throw_; out.throw = throw_; out.faultNear = near; out.fold = fold; out.tilt = tilt; out.G = Gw; return out;
@@ -168,7 +171,7 @@
       const H2 = world.hydro, lake = H2 ? H2.ask(d[0], d[1], d[2]) : null, lid = lake ? (lake.lake >= 0 && lake.mask > 0 ? lake.lake : lake.dry) : -1, inBasin = lid >= 0 && e < H2.lakeLevel(lid) + 3;
       if (inBasin && surf !== 0) { regolith += 2; surf = 5; }
       // Depth-to-water PROXY (m): the height above the drainage, deeper in dry climates and permeable rock, shallow on flats.
-      const perm = clamp(L.perm * (1 + 0.6 * frac), 0, 1);
+      const perm = clamp(L.perm * PERM * (1 + 0.6 * frac), 0, 1);
       // From the hydrology's relaxed water table where it has one (the ground less the head, a little deeper in permeable rock);
       // else from the height above the drainage alone.
       const dtw = !f ? NaN : isFinite(f.head) ? clamp(Math.max(0, e - f.head) * (0.75 + 0.5 * perm), 0, 200) : clamp(hand * (0.35 + 0.65 * (1 - M)) * (0.6 + 0.8 * perm) * (0.4 + 0.6 * sstep(0.5, 6, slope)), 0, 200);
@@ -184,6 +187,7 @@
       out.permeability = perm; out.weathering = weath; out.regolith = regolith; out.surficial = surf; out.surficialName = SURFICIAL[surf]; out.exposure = exposure;
       out.area = area; out.hand = hand; out.twi = twi; out.dtw = dtw; out.wetland = wet; out.soil = soil; out.soilName = SOIL[soil]; out.base = L.base; out.temp = T; out.moist = M;
       const LL = H2 && H2.lakeLedger, li = lid >= 0 && LL ? lid : -1; out.lake = li; out.lakeCapacity = li >= 0 ? LL.capacity[li] : NaN; out.lakeHeld = li >= 0 ? LL.held[li] : NaN; out.lakeSpillsTo = li >= 0 ? LL.to[li] : -1;
+      out.evo = world.evolution ? world.evolution.at(d[0], d[1], d[2]) : NaN; // the evolution layer's change here (m), where one is made
       out.e = e; out.slope = slope; out.convex = convex; out.hydro = !!f; return out;
     }
     /** The ground at d sampled over `span` metres (as planetgeology.js's ground): { e, slope (deg), convex }. */
@@ -208,7 +212,7 @@
     /** True where the province is volcanic (for biomes that follow the geology). */
     const dv = [0, 0, 0], volcanic = (x, y, z) => { dv[0] = x; dv[1] = y; dv[2] = z; return province(dv) === 'volcanic'; };
     function erodibility(x, y, z, h) { de[0] = x; de[1] = y; de[2] = z; const pk = province(de); structure(de, h, pk, SE); return LITHOLOGY[rockAt(de, pk, SE.phi)].K * (1 + 1.5 * fractureAt(de, SE.faultNear)); }
-    return (world.env = { version: ENV_VERSION, province, erodibility, volcanic, structure: (d, h, pk) => structure(d, h, pk || province(d), {}), rockAt, rockAtPoint, dipAt, fractureAt, attributes, sample, ground, bearing });
+    return (world.env = { version: ENV_VERSION, pkey, province, erodibility, volcanic, structure: (d, h, pk) => structure(d, h, pk || province(d), {}), rockAt, rockAtPoint, dipAt, fractureAt, attributes, sample, ground, bearing });
   }
 
   /* COLOURS of the diagnostic layers: an attribute object (attributes) to [r, g, b], or null where the layer has nothing to say
@@ -235,6 +239,7 @@
       case 'dtw': return ramp(BLUES, Math.log1p(a.dtw) / Math.log1p(40));
       case 'wetland': return ramp(VIRIDIS, a.wetland);
       case 'soil': return SOIL_RGB[a.soil];
+      case 'evolution': { if (!isFinite(a.evo)) return null; const t = clamp(a.evo / 30, -1, 1); return t < 0 ? ramp([[245, 245, 240], [244, 165, 130], [178, 24, 43]], -t) : ramp([[245, 245, 240], [146, 197, 222], [33, 102, 172]], t); }
       default: return null;
     }
   }
@@ -245,7 +250,7 @@
     if (layer === 'surficial') return SURFICIAL.map((s, i) => [s, SURF_RGB[i]]);
     if (layer === 'soil') return SOIL.map((s, i) => [s, SOIL_RGB[i]]);
     const R = { dip: ['0°', '75°', VIRIDIS], fracture: ['none', 'intense', MAGMA], erodibility: ['resistant', 'erodible', VIRIDIS], regolith: ['0 m', '12 m+', BROWN], exposure: ['buried', 'exposed', MAGMA],
-      flow: ['large', 'small', BLUES], hand: ['150 m+', '0 m', VIRIDIS], dtw: ['at surface', '40 m+', BLUES], wetland: ['unlikely', 'likely', VIRIDIS] }[layer];
+      flow: ['large', 'small', BLUES], hand: ['150 m+', '0 m', VIRIDIS], dtw: ['at surface', '40 m+', BLUES], wetland: ['unlikely', 'likely', VIRIDIS], evolution: ['worn down 30 m', 'built up 30 m', [[178, 24, 43], [244, 165, 130], [245, 245, 240], [146, 197, 222], [33, 102, 172]]] }[layer];
     return R ? { low: R[0], high: R[1], stops: R[2] } : null;
   }
 

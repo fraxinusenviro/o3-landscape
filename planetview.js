@@ -1194,6 +1194,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     gold: [[1, 'jpine', 'mature', 'stunted'], [2, 'huckleberry'], [2, 'blueberry']],
     // Mangroves stand in the tide: on the mud of warm coasts, out into water a metre or so deep.
     mangrove: [[3, 'mangrove'], [1.2, 'mangrove', 'juvenile']],
+    // The ground the water made: a riverside wood of alder, red maple and birch over meadow; a marsh's few alders and tamaracks.
+    floodplain: [[2, 'rmaple'], [2, 'alder'], [1, 'wbirch'], [0.8, 'ybirch'], [0.8, 'witherod']], marsh: [[2, 'alder', 'juvenile'], [1, 'tamarack', 'juvenile', 'stunted'], [1, 'witherod']],
   };
   // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
   const COVER = {
@@ -1203,7 +1205,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], cactus: [['grass', 0.03, 0.3, 0.5], ['heath', 0.012, 0.3, 0.4], ['shrub', 0.01, 0.6, 0.5]], rock: [],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
-    mangrove: [['sedge', 0.04, 0.4, 0.4]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
+    mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
   const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
   const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
@@ -1325,7 +1327,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
   const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.3, 0.4], heath: ['hair', 0.28, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], cactus: ['hair', 0.08, 0.6], beach: ['dune', 0.18, 0],
-    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0] };
+    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying
    * in the swell. (A kelp's height is handed over where a grass's dryness is.) */

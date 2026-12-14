@@ -128,3 +128,15 @@ test('each river reach has a character by its fall and its country, and steep gr
   // The heads: on the same planet, more channels begin on its steep ground than a single area threshold would give.
   let steepHeads = 0; for (let s = 0; s < D.PCH.length; s++) if (D.PCH[s] === 1 && D.PA[s] < D.A0) steepHeads++; assert.ok(steepHeads > 0, 'channels begun on steep ground from less than A0');
 });
+
+test('the ground the water made: floodplain beside gentle rivers, marsh along wetland channels and wet lake shores, and neither far from water', () => {
+  const w = PL.make({ seed: 593347, radius: 10000 }); w.enableWater(); const H = w.hydro, D = H.data, A = D.PCA, HS = D.HS, seen = { floodplain: 0, marsh: 0 }; let far = 0, farN = 0;
+  for (let s = 0; s < D.PCH.length; s++) { const ch = D.PCH[s]; if (ch < 2) continue; const o = s * HS, c = unit([A[o + 3], A[o + 4], A[o + 5]]), fr = PL.frame(c), wd = A[o + 11];
+    for (const off of [wd * 0.5 + 4, wd + 8]) { const d = unit([c[0] + fr.e[0] * off / w.R, c[1] + fr.e[1] * off / w.R, c[2] + fr.e[2] * off / w.R]), e = w.elev(d[0], d[1], d[2], 2); if (e <= 0) continue;
+      const b = w.biome(d[0], d[1], d[2], e, 1, 2); if (b in seen) seen[b]++; } }
+  assert.ok(seen.floodplain > 100 && seen.marsh > 10, JSON.stringify(seen));
+  for (let i = 0, M = 4000; i < M; i++) { const y = 1 - 2 * (i + 0.5) / M, r = Math.sqrt(1 - y * y), a = i * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)], e = w.elev(d[0], d[1], d[2], 2), q = H.ask(d[0], d[1], d[2]);
+    if (e <= 2 || q.d < 400 || q.lakeNear >= 0) continue; farN++; const b = w.biome(d[0], d[1], d[2], e, 1, 2); if (b === 'floodplain' || b === 'marsh') far++; }
+  assert.ok(farN > 500); assert.equal(far, 0, 'no floodplain or marsh far from any water');
+  assert.deepEqual(PL.LANDED.floodplain, ['floodplain', 0.85]); assert.deepEqual(PL.LANDED.marsh, ['marsh', 0.9]); // a landed square paints them as the engine's own
+});

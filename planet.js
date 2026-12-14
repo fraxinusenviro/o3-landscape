@@ -172,6 +172,11 @@
     // The hot deserts with a little summer rain: tall columnar cacti (saguaros) standing apart over gravel and sand, barrel
     // cacti and creosote between them. Last in the list, so the biomes' indices (in saved edits and tiles) are as they were.
     cactus: { name: 'Cactus desert', rgb: [190, 162, 112], trees: 0.05, mix: [0, 0.4, 0.6], ground: [0.05, 0, 0, 0, 0.3, 0.65, 0, 0] },
+    // What the rivers and lakes make of the ground beside them (biome: the hydrology's landforms): a river's floodplain,
+    // meadow and riverside wood on its gentle valley floor; and marsh, reeds and sedge, along a wetland channel and the
+    // low fringe of a lake. After the rest, so the indices before them are as they were.
+    floodplain: { name: 'Floodplain', rgb: [88, 124, 62], trees: 0.3, mix: [0.05, 0.75, 0.2], ground: [0.7, 0, 0.3, 0, 0, 0, 0, 0] },
+    marsh: { name: 'Marsh', rgb: [98, 116, 72], trees: 0.03, mix: [0, 0.25, 0.75], ground: [0.65, 0.25, 0.1, 0, 0, 0, 0, 0] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
@@ -961,6 +966,14 @@ function oceanCells(M, NB, Z) {
         return 'ocean'; }
       if (H) { const q = H.ask(x, y, z); if (q.d < q.ww / 2) return 'river'; if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) return 'lake'; if (q.dry >= 0 && e < H.lakeLevel(q.dry) + 0.3) return 'saltflat'; }
       if (index) { const l = index.get(editCell(x, y, z)); if (l) for (let q = l.paint.length - 1; q >= 0; q--) { const st = l.paint[q], dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r * (1 + 2.4 * j)) return st.b; } } // painted: the brush's edge is ragged too
+      // THE GROUND THE WATER MADE (where the planet has its rivers and lakes; near enough to see it): a wetland reach runs
+      // through marsh; a gravel or meandering river on gentle ground has its floodplain, as wide as a few of its widths and
+      // no more than a couple of metres above its water; a lake has a fringe of marsh along its low shore where the country
+      // is wet enough. Not where it is frozen, and not on slopes.
+      if (H && !(res > 30) && slope < 7 && t >= 0.24) { const q = H.ask(x, y, z), rag = 1 + 0.6 * j / 0.05;
+        if (q.d < Infinity && q.ch === 4 && q.d < (q.w * 6 + 25) * rag && e - q.Le < 1.5) return 'marsh';
+        if (q.d < Infinity && (q.ch === 3 || q.ch === 2) && slope < 4 && q.d < (q.w * 4 + 12) * rag && e - q.Le < 2.2 && m > 0.14) return 'floodplain';
+        if (q.lakeNear >= 0 && q.mask <= 0 && m > 0.38 && slope < 3 && e < H.lakeLevel(q.lakeNear) + 0.8 * rag && !H.lakes[q.lakeNear].dry) return 'marsh'; }
       if (t < 0.1) return 'ice';
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
       if (e < 1.5 && slope < 9 && !(res > 12)) return 'beach'; // a beach is a few metres wide: from far off it is not seen
@@ -1288,7 +1301,7 @@ function oceanCells(M, NB, Z) {
   const LANDED = {
     ice: ['bare', 0.8], tundra: ['tundra', 0.8], taiga: ['sprucefir', 0.9], steppe: ['drygrass', 0.7], temperate: ['mixedwood', 0.85], grassland: ['meadow', 0.8],
     desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], mangrove: ['swamp', 0.8],
-    alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], cactus: ['desert', 0.9], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
+    alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], cactus: ['desert', 0.9], floodplain: ['floodplain', 0.85], marsh: ['marsh', 0.9], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
     crimson: ['hardwood', 0.85], violet: ['meadow', 0.8], azure: ['sprucefir', 0.85], gold: ['drygrass', 0.8], heath: ['barren', 0.8], glass: ['bare', 0.8],
   };
   const FOREST_PAINT = { sprucefir: 1, mixedwood: 1, hardwood: 1, swamp: 1 };

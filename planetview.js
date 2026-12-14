@@ -129,65 +129,102 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const HTML = `<canvas id="planetCanvas" tabindex="0" aria-label="The planet"></canvas>
 <div class="gv-top"><div class="gv-title"><b id="gvName"></b><small id="gvSub"></small></div>
 <div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button><button type="button" data-gvmode="drive" title="Drive a vehicle (4): W or ↑ for the throttle, S or ↓ to brake and reverse, A D or ← → to steer, Space for the handbrake, V for the view from the cab, R to put it back on a road. It starts on the nearest road, if the planet has roads">DRIVE</button></div>
-<button id="gvStart" class="quiet-button" type="button" title="Back to the start screen">START SCREEN</button></div>
+<button type="button" class="update-button oz-update" hidden title="A newer version has been published. Click to load it (what is kept in this browser stays)"><span class="tiny-dot"></span>UPDATE AVAILABLE</button><button id="gvStart" class="quiet-button" type="button" title="Back to the start screen">START SCREEN</button></div>
 <div id="gvRead" class="gv-read" aria-live="off"></div>
 <div class="gv-rail" role="toolbar" aria-label="Quick tools"><button type="button" id="gvMapBtn" title="The map: the whole planet flat; tap a place to travel there (M)"><i>▦</i>MAP</button><hr />
 <button type="button" data-gvtool="look" title="Look and travel only: nothing is changed"><i>◉</i>LOOK</button><button type="button" data-gvtool="paint" title="Paint a biome on the land (its biome and brush are in the panel, under Work on the planet)"><i>▨</i>PAINT</button><button type="button" data-gvtool="raise" title="Raise the ground under the brush"><i>▲</i>RAISE</button><button type="button" data-gvtool="lower" title="Lower the ground under the brush"><i>▼</i>LOWER</button><button type="button" data-gvtool="level" title="Level the ground to the height where the stroke began"><i>═</i>LEVEL</button><button type="button" id="gvUndoQ" title="Take back the last stroke"><i>↶</i>UNDO</button><hr />
-<button type="button" id="gvFoldQ" title="Show or fold away the panel of settings (P)"><i>☰</i>PANEL</button></div>
+<button type="button" id="gvFoldQ" title="Show or hide the menu ribbon (P)"><i>☰</i>MENU</button></div>
 <div id="gvMap" class="gv-map" hidden><div class="gv-map-head"><b>MAP</b><small id="gvMapRead">Tap a place, then GO · drag to move · pinch or wheel to zoom · double-tap to go at once</small><button id="gvMapFit" class="quiet-button" type="button" title="Show the whole planet">WHOLE PLANET</button><button id="gvMapHere" class="quiet-button" type="button" title="Back to where you are">WHERE I AM</button><button id="gvMapPng" class="quiet-button" type="button" title="Save the map as it is drawn (with the diagnostic layer, if one is chosen) as a PNG picture">SAVE PNG</button><button id="gvMapClose" class="quiet-button" type="button" aria-label="Close the map" title="Close the map (M or Esc)">✕</button></div>
 <canvas id="gvMapCv" aria-label="Map of the planet: tap a place to travel there"></canvas>
 <div id="gvMapGo" class="gv-map-go" hidden><span id="gvMapPin"></span><span class="gv-map-as">Arrive <span role="radiogroup" aria-label="Arrive as"><button type="button" data-gvgo="orbit">ORBIT</button><button type="button" data-gvgo="fly">FLY</button><button type="button" data-gvgo="walk">WALK</button><button type="button" data-gvgo="drive">DRIVE</button></span></span><button id="gvMapGoBtn" class="primary-button" type="button">GO <span class="button-arrow">→</span></button></div></div>
-<div class="gv-panel">
-<div class="gv-phead"><b>Settings</b><button id="gvFold" type="button" title="Fold the panel away (P)" aria-label="Fold the panel" aria-expanded="true">▾</button></div>
-<div class="gv-pbody">
-<details class="gv-sec" data-sec="light"><summary>Light and weather</summary><div class="gv-sbody">
+<div class="gv-menu" role="tablist" aria-label="Menus">
+<button type="button" role="tab" data-rb="light" aria-selected="false" title="The sun, the sky and the weather, and the light at night">LIGHT &amp; WEATHER</button><button type="button" role="tab" data-rb="work" aria-selected="false" title="Paint biomes, raise and lower the ground, place turbines; undo">EDIT</button><button type="button" role="tab" data-rb="plants" aria-selected="false" title="Trees and forest, the land cover, rocks and the ground's drawing">PLANTS &amp; GROUND</button><button type="button" role="tab" data-rb="env" aria-selected="false" title="Experimental: diagnostic layers and the planet's geology and water settings">GEOLOGY</button><button type="button" role="tab" data-rb="travel" aria-selected="false" title="The figure that walks for you and the vehicle you drive">FIGURE &amp; VEHICLE</button><button type="button" role="tab" data-rb="land" aria-selected="false" class="gv-menu-land" title="Cut a flat square out of the planet and open it as a project">LAND HERE</button>
+</div>
+<div id="gvRibbon" class="gv-ribbon" hidden>
+<section class="rb-pane gv-tools" data-rb="light" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="Where the sun stands: turn it to move the day round the planet">Sun <input id="gvSun" class="range" type="range" min="0" max="360" step="1" /></label>
 <label class="gv-check" title="Let the day pass on its own: one turn in eight minutes"><input id="gvSpin" type="checkbox" /> Let the day pass</label>
+</div><div class="rb-cap">Sun</div></div>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="A look from the Atmosphere studio: its hour of the day here, its cloud and haze, the colour of its sun, sky and shade, and its exposure. The weather below still adds its cloud, rain or snow">Atmosphere <select id="gvAtmos"></select></label>
 <label class="gv-row" title="The weather over the whole planet: cloud, haze and fog. Clouds drift, and shade the ground and the plants under them">Weather <select id="gvWeather"></select></label>
 <label class="gv-check" title="Off (as it starts): in orbit the clouds fade away as you rise above them, so the whole planet can be seen. On: the clouds stay at any height. Flying, walking and driving always have them"><input id="gvOrbitClouds" type="checkbox" /> Clouds seen from orbit</label>
+</div><div class="rb-cap">Sky</div></div>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="At night: a soft, even light over the ground and the plants, as of a bright moon or the sky's own glow, so the land can be seen without the torch. None by day; 0 is the night as it is">Night light <input id="gvNight" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvNightValue"></output></label>
-<label class="gv-check" title="The light as the explorer draws it: kept above white and brought down by a filmic curve, with bloom round the brightest things and shade in the creases near you"><input type="checkbox" id="gvPost"> Filmic light</label></div></details>
-<details class="gv-sec gv-tools" data-sec="work"><summary>Work on the planet</summary><div class="gv-sbody">
+<label class="gv-check" title="The light as the explorer draws it: kept above white and brought down by a filmic curve, with bloom round the brightest things and shade in the creases near you"><input type="checkbox" id="gvPost"> Filmic light</label>
+</div><div class="rb-cap">Night and picture</div></div>
+</section>
+<section class="rb-pane gv-tools" data-rb="work" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
 <div class="gv-toolbar" role="group" aria-label="Tool"><button type="button" data-gvtool="look" title="Look and travel only: nothing is changed">LOOK</button><button type="button" data-gvtool="paint" title="Paint a biome on the land: its ground, its plants and its colour from orbit">PAINT</button><button type="button" data-gvtool="raise" title="Raise the ground under the brush">RAISE</button><button type="button" data-gvtool="lower" title="Lower the ground under the brush (below the sea, the sea comes in)">LOWER</button><button type="button" data-gvtool="level" title="Level the ground to the height where the stroke began">LEVEL</button><button type="button" data-gvtool="turbine" title="Stand a wind turbine on the land where you click. It stays with the planet: it stands in every square landed over it, and one placed in a landed square stands here">TURBINE</button></div>
+</div><div class="rb-cap">Tool</div></div>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" id="gvBiomeRow" hidden>Biome <select id="gvBiome"></select></label>
 <label class="gv-row" id="gvBrushRow" hidden title="The brush's radius on the ground">Brush <input id="gvBrush" class="range" type="range" min="0" max="100" step="1" /><output id="gvBrushValue"></output></label>
+</div><div class="rb-cap">Brush</div></div>
+<div class="rb-group"><div class="rb-items">
 <div class="gv-row"><button id="gvUndo" class="quiet-button" type="button" title="Take back the last stroke">UNDO</button><button id="gvClear" class="quiet-button" type="button" title="Take back everything done to this planet by hand">CLEAR ALL</button></div>
-<small id="gvEdits"></small></div></details>
-<details class="gv-sec gv-tools" data-sec="env"><summary>Geology and environment (experimental)</summary><div class="gv-sbody">
+<small id="gvEdits"></small>
+</div><div class="rb-cap">History</div></div>
+</section>
+<section class="rb-pane gv-tools" data-rb="plants" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
+<label class="gv-check gv-master" title="All the trees and forest, on or off at once: off, not a tree anywhere (the land cover below at No trees at all); on again, the forest as it was set"><input id="gvTrees" type="checkbox" /> <b>Trees and forest</b></label>
+<label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
+<label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
+</div><div class="rb-cap">Trees</div></div>
+<div class="rb-group"><div class="rb-items">
+<label class="gv-row" title="How open the land is: 0 forest wherever the climate makes forest; higher, clearings widen and join and the forest keeps to stands and copses">Openness <input id="gvOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvOpenValue"></output></label>
+<label class="gv-row" title="How thickly the trees stand within the forest that remains">Density <input id="gvDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="gvDensValue"></output></label>
+<label class="gv-row" title="No forest: forests become their open country, scattered trees stay. No trees: not a tree anywhere">Forest <select id="gvCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label>
+</div><div class="rb-cap">Land cover</div></div>
+<div class="rb-group"><div class="rb-items">
+<label class="gv-check" title="The stones and boulders on the ground near you (within about 110 m): in fields on open ground, under cliffs, on scree, in rivers and on beaches. Off: none are drawn or stood on (lighter to draw)"><input id="gvRocks" type="checkbox" /> Rocks and boulders</label><label class="gv-check" title="The planet's geology where it shows, near you (within about 650 m): cliffs of the region's rock on steep ground, outcrops and tors on knolls — columnar basalt on volcanic ground, ledged red sandstone, jointed granite, limestone pavement, frost-shattered slate — more in bare country than under forest. Made from the planet's seed when it is formed, so the same planet has the same rock. Off: none are made or drawn"><input id="gvGeology" type="checkbox" /> Rock formations</label>
+<label class="gv-row" title="Standard: filtered detail, a few materials at a time and restrained normals, for tablets. Enhanced: the photographs' repeat hidden (stochastic sampling) and a finer map for the near shadows">Ground quality <select id="gvQuality"><option value="0">Standard</option><option value="1">Enhanced</option></select></label>
+</div><div class="rb-cap">Ground</div></div>
+<div class="rb-group"><div class="rb-items">
+<details class="gv-gdbg"><summary>Ground debug</summary>
+<label class="gv-row" title="What the ground shows">View <select id="gvGView"><option value="0">The picture</option><option value="1">Colour only (unlit)</option><option value="2">Normals</option><option value="3">Material shares</option><option value="4">Tile levels</option><option value="5">Sun shadows</option></select></label>
+<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label><label><input type="checkbox" data-gvoff="512" /> mid-ground cover</label><label><input type="checkbox" data-gvoff="1024" /> water reflections</label><label><input type="checkbox" data-gvoff="2048" /> gullies and far shadows</label></div>
+<small>Benchmark: <button id="gvBench" class="quiet-button" type="button" title="Fly a fixed route from the forest floor to orbit and back, timing every frame (about a minute)">RUN</button> <output id="gvBenchOut"></output></small></details>
+</div><div class="rb-cap">Debug</div></div>
+</section>
+<section class="rb-pane gv-tools" data-rb="env" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="Experimental diagnostics: the planet's ground coloured by one environmental attribute (planetenv.js). Every one is a PROXY made from the planet's own elevation, climate and drainage, not a measurement. Off: the ground as it is drawn">Diagnostic <select id="gvEnvLayer"></select></label>
+<div id="gvEnvLegend" class="gv-envlegend"></div>
+<details class="gv-gdbg"><summary>Point inspector</summary><output id="gvEnvInspect" class="gv-envinspect">Choose a diagnostic, or turn the structural geology on.</output></details>
+</div><div class="rb-cap">Diagnostic</div></div>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-check" title="Experimental, and a setting of this planet (also on the start screen, under Geology and water). The rock formations follow a structural geology: provinces from the relief and the seed (not the biome), and each formation the bed it stands in, with its strata, dip, folds and faults. Off: as before"><input id="gvEnvStruct" type="checkbox" /> Structural geology</label>
 <label class="gv-check" title="Experimental, and a setting of this planet (also on the start screen, under Geology and water). On hillslopes the drained area is split between two neighbours (D-infinity on the sphere's own cells); channels are still single threads. Works the rivers out again. Off: D8, as before"><input id="gvEnvHybrid" type="checkbox" /> Hybrid D&#8734; routing</label>
 <label class="gv-check" title="Experimental, and a setting of this planet (also on the start screen, under Geology and water). The valleys are cut deeper in weak rock (shale, limestone) and less in resistant rock (quartzite, granite), by the rock's erodibility. Works the rivers out again. Off: as before"><input id="gvEnvIncise" type="checkbox" /> Geology shapes the valleys</label>
 <label class="gv-check" title="Experimental, and a setting of this planet (also on the start screen, under Geology and water). Water and (where it is cold) a prescribed ice proxy wear the ground down for a few steps: stream-power incision by the rock's erodibility, hillslope creep, sediment laid in basins and till at the ice margin, with a volume ledger. A proxy placed by rules, not a simulation of real time. Off: as before"><input id="gvEnvEvolve" type="checkbox" /> Landscape evolution</label>
 <label class="gv-check" title="Experimental, and a setting of this planet (also on the start screen, under Geology and water). The lava fields lie only where the geology is volcanic (and more of them there), so the ground's look follows the rock rather than the other way round. Off: as generated"><input id="gvEnvBiome" type="checkbox" /> Biomes follow the geology</label>
-<div id="gvEnvLegend" class="gv-envlegend"></div>
-<details class="gv-gdbg"><summary>Point inspector</summary><output id="gvEnvInspect" class="gv-envinspect">Choose a diagnostic, or turn the structural geology on.</output></details>
-</div></details>
-<details class="gv-sec gv-tools" data-sec="plants"><summary>Plants, land cover and ground</summary><div class="gv-sbody">
-<label class="gv-check gv-master" title="All the trees and forest, on or off at once: off, not a tree anywhere (the land cover below at No trees at all); on again, the forest as it was set"><input id="gvTrees" type="checkbox" /> <b>Trees and forest</b></label>
-<label class="gv-check" title="Experimental. The forest as fixed seed cells of candidate trees, the same wherever you look from, drawn by their size on the screen: model, light model, one picture, or the ground's colour. Modelled placements, not surveyed trees"><input id="gvForest" type="checkbox" /> Streamed forest <button id="gvForestDebug" class="quiet-button" type="button" title="Show the forest's cells, counts and tiers">DEBUG</button></label>
-<label class="gv-check" title="Near you: the engine's own trees, shrubs and ground plants. Off: simple shapes everywhere (lighter to draw)"><input id="gvPlants" type="checkbox" /> Detailed plants near you</label>
-<label class="gv-check" title="The stones and boulders on the ground near you (within about 110 m): in fields on open ground, under cliffs, on scree, in rivers and on beaches. Off: none are drawn or stood on (lighter to draw)"><input id="gvRocks" type="checkbox" /> Rocks and boulders</label><label class="gv-check" title="The planet's geology where it shows, near you (within about 650 m): cliffs of the region's rock on steep ground, outcrops and tors on knolls — columnar basalt on volcanic ground, ledged red sandstone, jointed granite, limestone pavement, frost-shattered slate — more in bare country than under forest. Made from the planet's seed when it is formed, so the same planet has the same rock. Off: none are made or drawn"><input id="gvGeology" type="checkbox" /> Rock formations</label>
-<div class="gv-cover"><b>Land cover</b>
-<label class="gv-row" title="How open the land is: 0 forest wherever the climate makes forest; higher, clearings widen and join and the forest keeps to stands and copses">Openness <input id="gvOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="gvOpenValue"></output></label>
-<label class="gv-row" title="How thickly the trees stand within the forest that remains">Density <input id="gvDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="gvDensValue"></output></label>
-<label class="gv-row" title="No forest: forests become their open country, scattered trees stay. No trees: not a tree anywhere">Forest <select id="gvCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label></div>
-<label class="gv-row" title="Standard: filtered detail, a few materials at a time and restrained normals, for tablets. Enhanced: the photographs' repeat hidden (stochastic sampling) and a finer map for the near shadows">Ground quality <select id="gvQuality"><option value="0">Standard</option><option value="1">Enhanced</option></select></label>
-<details class="gv-gdbg"><summary>Ground debug</summary>
-<label class="gv-row" title="What the ground shows">View <select id="gvGView"><option value="0">The picture</option><option value="1">Colour only (unlit)</option><option value="2">Normals</option><option value="3">Material shares</option><option value="4">Tile levels</option><option value="5">Sun shadows</option></select></label>
-<div class="gv-gdbg-offs" title="Leave out a part of the ground's drawing, to see what it does"><span>Leave out</span><label><input type="checkbox" data-gvoff="1" /> photographs</label><label><input type="checkbox" data-gvoff="2" /> normal detail</label><label><input type="checkbox" data-gvoff="4" /> strata and joints</label><label><input type="checkbox" data-gvoff="8" /> macro colour</label><label><input type="checkbox" data-gvoff="16" /> edge breakup</label><label><input type="checkbox" data-gvoff="32" /> intermediate colour</label><label><input type="checkbox" data-gvoff="64" /> sun shadows</label><label><input type="checkbox" data-gvoff="128" /> plants</label><label><input type="checkbox" data-gvoff="256" /> stones</label><label><input type="checkbox" data-gvoff="512" /> mid-ground cover</label><label><input type="checkbox" data-gvoff="1024" /> water reflections</label><label><input type="checkbox" data-gvoff="2048" /> gullies and far shadows</label></div>
-<small>Benchmark: <button id="gvBench" class="quiet-button" type="button" title="Fly a fixed route from the forest floor to orbit and back, timing every frame (about a minute)">RUN</button> <output id="gvBenchOut"></output></small></details></div></details>
-<details class="gv-sec gv-tools" data-sec="travel"><summary>Figure and vehicle</summary><div class="gv-sbody">
+</div><div class="rb-cap">Geology and water (this planet's settings)</div></div>
+</section>
+<section class="rb-pane gv-tools" data-rb="travel" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="Walking: a figure that walks the ground in your place, seen from behind it. None: the view is from your own eyes">Figure <select id="gvFigure"></select></label>
 <label class="gv-row" title="How far behind the figure the view stands: far shows it whole with the ground round it; near brings it into the foreground">Figure view <select id="gvFigView"><option value="far">Far</option><option value="near">Near</option></select></label>
+</div><div class="rb-cap">Figure</div></div>
+<div class="rb-group"><div class="rb-items">
 <label class="gv-row" title="What you drive in DRIVE mode">Vehicle <select id="gvVehicle"></select></label>
-<label class="gv-row" title="Driving: from behind the vehicle, or from the driver's seat (V)">Drive view <select id="gvDriveView"><option value="chase">Behind</option><option value="cab">Cab</option></select></label></div></details>
-<details class="gv-sec gv-land" data-sec="land"><summary>Working square</summary><div class="gv-sbody"><small id="gvSpot">—</small>
+<label class="gv-row" title="Driving: from behind the vehicle, or from the driver's seat (V)">Drive view <select id="gvDriveView"><option value="chase">Behind</option><option value="cab">Cab</option></select></label>
+</div><div class="rb-cap">Vehicle</div></div>
+</section>
+<section class="rb-pane gv-tools" data-rb="land" role="tabpanel" hidden>
+<div class="rb-group"><div class="rb-items">
+<small id="gvSpot">—</small>
 <label class="gv-row" title="The side of the flat square cut from the planet and opened as a project">Side <select id="gvSize"></select></label>
 <button id="gvLand" class="primary-button" type="button" title="Cut this square out of the planet, flat, and open it as a project: hydrology, biomes, earthworks and the studios">LAND HERE <span class="button-arrow">→</span></button>
-<small class="gv-hint" id="gvHint"></small></div></details>
-</div></div>
+<small class="gv-hint" id="gvHint"></small>
+</div><div class="rb-cap">Working square</div></div>
+</section>
+<button id="gvRbClose" class="rb-close" type="button" title="Close the menu (Esc or P)" aria-label="Close the menu">✕</button>
+</div>
 <button id="gvFwd" class="gv-fwd" type="button" aria-label="Move forward">▲</button>
 <div class="gv-pedals"><button id="gvLeft" type="button" aria-label="Steer left">◀</button><button id="gvRight" type="button" aria-label="Steer right">▶</button><span></span><button id="gvBrake" type="button" aria-label="Brake and reverse">▼</button><button id="gvGas" type="button" aria-label="Throttle">▲</button></div>
 <div id="gvSpeed" class="gv-speed" hidden></div>
@@ -1787,7 +1824,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     redraw(dd, brushR * 1.3); return true;
   }
   function undo() { if (tool === 'turbine') { thingUndo(); return; } const E = world.edits; if (!E.length) return; const g = E[E.length - 1].g || 0, keep = E.filter((s) => (s.g || 0) !== g || !g && s !== E[E.length - 1]); world.setEdits(keep); redraw(); saveEdits(); waterAsk(); }
-  function setTool(t) { tool = t; stroke = null; hover = null; syncTools(); if (t !== 'look') { const d = el && el.querySelector('.gv-sec[data-sec=work]'); if (d && !d.open) d.open = true; } }
+  function setTool(t) { tool = t; stroke = null; hover = null; syncTools(); if (t === 'paint' ? rbOpen !== 'work' : rbOpen && rbOpen !== 'work' && t !== 'look') ribbon('work'); } // the biome and the brush are in EDIT
   function syncTools() {
     if (!el) return; for (const b of el.querySelectorAll('[data-gvtool]')) { const on = b.dataset.gvtool === tool; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     el.dataset.tool = tool; $p('gvBiomeRow').hidden = tool !== 'paint'; $p('gvBrushRow').hidden = tool === 'look' || tool === 'turbine'; const n = world ? world.edits.length : 0, groups = world ? new Set(world.edits.map((s) => s.g || 0)).size : 0, nt = THG.list.length;
@@ -1906,14 +1943,21 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /* ------------------------------------------------------------------------------------------- the panel and the quick bar */
   /* The panel folds to its title (P, or PANEL in the bar down the left), and each of its sections folds on its own; both are
    * kept in this browser. The bar holds what is reached for most: the map, the tools that work on the ground, undo. */
-  function panelFold(on) { const pn = el.querySelector('.gv-panel'); if (on == null) on = pn.dataset.fold !== '1'; pn.dataset.fold = on ? '1' : '0'; lsSet('ozone.planetPanelFold', on ? '1' : '0');
-    const b = $p('gvFold'); b.setAttribute('aria-expanded', on ? 'false' : 'true'); b.title = on ? 'Open the panel (P)' : 'Fold the panel away (P)'; $p('gvFoldQ').classList.toggle('active', !on); }
+  /* THE MENUS. The settings are in a ribbon: a row of menus under the top bar (LIGHT & WEATHER, EDIT, PLANTS & GROUND,
+   * GEOLOGY, FIGURE & VEHICLE, LAND HERE), each opening a band of its controls in groups across the screen, over the view.
+   * One is open at a time; its menu again, the ✕, Esc or P closes it (P, or MENU in the bar down the left, opens the last one
+   * again). Which was last open is kept in this browser. */
+  let rbOpen = null;
+  function ribbon(k) {
+    if (!el) return; if (k === rbOpen) k = null; rbOpen = k || null; const rb = $p('gvRibbon'); rb.hidden = !rbOpen; el.dataset.ribbon = rbOpen || '';
+    for (const p of rb.querySelectorAll('.rb-pane')) p.hidden = p.dataset.rb !== rbOpen;
+    for (const b of el.querySelectorAll('.gv-menu [data-rb]')) { const on = b.dataset.rb === rbOpen; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    if (rbOpen) lsSet('ozone.planetRibbon', rbOpen); $p('gvFoldQ').classList.toggle('active', !!rbOpen);
+  }
+  function panelFold() { ribbon(rbOpen || lsGet('ozone.planetRibbon') || 'light'); }
   function bindPanel() {
-    let secs = {}; try { secs = JSON.parse(lsGet('ozone.planetPanelSecs') || '{}') || {}; } catch (e) { secs = {}; }
-    const DEF = { light: true, work: false, plants: false, travel: false, land: true };
-    for (const d of el.querySelectorAll('.gv-sec')) { const k = d.dataset.sec; d.open = k in secs ? !!secs[k] : !!DEF[k]; d.addEventListener('toggle', () => { secs[k] = d.open; lsSet('ozone.planetPanelSecs', JSON.stringify(secs)); }); }
-    const f = lsGet('ozone.planetPanelFold'); panelFold(f == null ? window.innerWidth < 860 : f === '1');
-    $p('gvFold').addEventListener('click', () => panelFold()); $p('gvFoldQ').addEventListener('click', () => panelFold());
+    for (const b of el.querySelectorAll('.gv-menu [data-rb]')) b.addEventListener('click', () => ribbon(b.dataset.rb));
+    $p('gvRbClose').addEventListener('click', () => ribbon(null)); $p('gvFoldQ').addEventListener('click', () => panelFold());
     $p('gvUndoQ').addEventListener('click', () => { if (world) undo(); }); $p('gvMapBtn').addEventListener('click', () => mapOpen());
   }
 
@@ -2067,7 +2111,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     cv.addEventListener('dblclick', (e) => { if (!world || anim) return; const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit && cam.mode === 'orbit') flyTo(hit, Math.max((len(cam.pos) - world.R) * 0.35, elevAt(hit) + 60), cam.pitch, 'orbit', 1.6); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); if (world && !anim) zoom(clamp(e.deltaY, -300, 300) * 0.0016); }, { passive: false });
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-    window.addEventListener('keydown', (e) => { if (!active || typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); e.stopPropagation(); if (MAP.open) { if (k === 'escape' || k === 'm') mapClose(); return; } if (k === 'escape') { if (marker) { marker = null; spotAt = 0; } return; }
+    window.addEventListener('keydown', (e) => { if (!active || typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); e.stopPropagation(); if (MAP.open) { if (k === 'escape' || k === 'm') mapClose(); return; } if (k === 'escape' && rbOpen) { ribbon(null); return; } if (k === 'escape') { if (marker) { marker = null; spotAt = 0; } return; }
       if (k === 'm') { mapOpen(); return; } if (k === 'p') { panelFold(); return; }
       if (k === '1') setMode('orbit'); else if (k === '2') setMode('fly'); else if (k === '3') setMode('walk'); else if (k === '4') setMode('drive'); else if (k === 'v' && cam.mode === 'drive') { DRV.view = DRV.view === 'cab' ? 'chase' : 'cab'; $p('gvDriveView').value = DRV.view; lsSet('ozone.planetDriveView', DRV.view); } keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
     window.addEventListener('keyup', (e) => { if (!active) return; keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); e.stopPropagation(); }, true);

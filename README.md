@@ -172,14 +172,18 @@ what is there and how far it is; **GO** travels there, arriving in orbit over it
 vehicle (the way you travel now, to begin with); a double tap goes at once. The hop takes 1.4 to 4.6 s, by distance.
 **WHOLE PLANET** and **WHERE I AM** reset the view; M or Esc closes it.
 
-**The panel and the quick bar.** The panel's sections (*Light and weather*, *Work on the planet*, *Plants, land cover and
-ground*, *Figure and vehicle*, *Working square*) fold one by one, and the whole panel folds to its title (▾, P, or
-**PANEL** in the bar); both are kept in this browser, and on a narrow screen it starts folded. It scrolls when it is
-taller than the screen. The bar down the left holds the map, the tools that work on the ground (Look, Paint, Raise,
-Lower, Level; taking one up opens *Work on the planet*, where its biome and brush are) and Undo; while driving it shows
-only the map, Look and the panel.
+**The menus and the quick bar.** The globe's settings are in a **ribbon**, not a side panel: a row of menus under the
+top bar — **LIGHT & WEATHER** (sun, sky, night light and filmic light), **EDIT** (the tools, the biome and brush, undo),
+**PLANTS & GROUND** (trees and forest, land cover, rocks, the ground's quality and debug), **GEOLOGY** (the experimental
+diagnostics and the planet's geology and water settings), **FIGURE & VEHICLE** and **LAND HERE** (the working square).
+A menu opens a band across the view with its controls in captioned groups; one is open at a time, and its menu again,
+the ✕, Esc or P closes it (P, or **MENU** in the bar, opens the last one again; which is kept in this browser). On a
+narrow screen the menus scroll sideways and the band stacks its groups. The bar down the left holds the map, the tools
+that work on the ground (Look, Paint, Raise, Lower, Level; taking up Paint opens EDIT, where its biome and brush are)
+and Undo; while driving it shows only the map, Look and the menu. **UPDATE AVAILABLE** shows in the globe's top bar,
+on the start screen and in a project's top bar as soon as a newer build is published.
 
-**Driving** (`planetdrive.js`). The panel's **Vehicle** is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
+**Driving** (`planetdrive.js`). The **Vehicle** (FIGURE & VEHICLE) is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
 engine's own model files, coloured as the Studio's driving colours them (a part coloured by a picture in the file
 takes the picture's colour: the tyres, the trim and the bumpers; the glass and lamps their finish's), with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
 one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
@@ -218,7 +222,7 @@ moves the day round the planet; **Let the day pass** turns it once in eight minu
 red, the night side is dark under stars. The air's depth is scaled to the planet so that the sky at sea level looks the
 same on any radius.
 
-**The atmosphere.** The panel's **Atmosphere** brings the Atmosphere studio's looks to the globe: Clear day, Hazy
+**The atmosphere.** **Atmosphere** (LIGHT & WEATHER) brings the Atmosphere studio's looks to the globe: Clear day, Hazy
 summer, Broken cumulus, Overcast, Golden hour, Winter clear, Storm front, Fundy fog bank, Wildfire smoke, Blue hour,
 Starry night, Aurora, Noctilucent clouds, Aurora and meteors, Total eclipse, Twin suns, Impressionist and Synthwave.
 Choosing one turns the sun to its hour over where you are, adds its cloud and haze to the weather's, and colours the
@@ -296,7 +300,7 @@ and darkens the ground or shallow water just under it, once a pixel (it needs Fi
 The grass drifts are a darker olive than they were. Not measured: the frame rate on a tablet. The ground's developer
 switches leave out the mid-ground cover (512), the reflections (1024), and the gullies and far shadows (2048). `tools/check-midground.js` is the headless check of both views; `test/midground.test.js` the unit tests.
 
-**The weather.** The panel's **Weather** sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
+**The weather.** **Weather** (LIGHT & WEATHER) sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade
 the ground and the plants beneath them. Seen from above they have form: their edges billow, the side of each heap away
@@ -422,7 +426,7 @@ column with two arms. It is the last biome in the list, so saved paint and edits
 in its colour, near and far; nothing about its plants is modelled beyond that. All of them can be painted with the
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
 
-**A walking figure.** Walking the globe, the panel's **Figure** puts one of the explorer's rigged characters in your
+**A walking figure.** Walking the globe, **Figure** (FIGURE & VEHICLE) puts one of the explorer's rigged characters in your
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden character with a beater: 17 joints, about 51,000 triangles, drawn 2.2 m
 tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m)
@@ -451,9 +455,9 @@ them. Under forest the ground is in the canopy's shade, with sun flecks, by how 
 
 **Land cover.** One query, `world.cover(direction, biome)`, answers for every layer: the trees grown near you, the
 streamed forest, the colour of the canopy from orbit, the forest floor, its shade and the grass. Openness, Forest
-density and Forest (above) change it, and can be changed in the globe panel's **Land cover** block without remaking
+density and Forest (above) change it, and can be changed in the globe's **PLANTS & GROUND** menu without remaking
 the planet: the ground, the rivers and the roads stay; only the cover is drawn again. Far away, a forest's colour
-darkens with how dense it is. **Trees and forest**, at the top of the panel's *Plants, land cover and ground*, is a
+darkens with how dense it is. **Trees and forest**, in the globe's **PLANTS & GROUND** menu, is a
 master switch: off, not a tree anywhere (Forest at *No trees*; shrubs, cacti and grass stay); on again, the forest
 comes back as it was set (*On* or *Off*).
 
@@ -552,7 +556,7 @@ STRATA v4; see `docs/STRATA-INTEGRATION.md`.
 **Geology and water on the start screen.** The planet chooser has a folded **Geology and water (experimental)** section:
 province size, folding, volcanism, rainfall, permeability and landscape evolution as sliders, and the four switches above
 (structural geology, hybrid routing, rock shapes the valleys, biomes follow the rock). They are the planet's own settings:
-kept with it, carried into any square landed on it, and the same switches as the globe's panel. **Preview** draws the disc
+kept with it, carried into any square landed on it, and the same switches as the globe's menus. **Preview** draws the disc
 as the planet, the planet with its rivers, or any diagnostic layer, so the settings can be judged before the planet is
 opened; water layers work the rivers (and, with evolution on, the wearing down) out coarsely first. At their defaults the
 planet is made exactly as before.
@@ -620,7 +624,7 @@ No two stones are the same: each is stretched, squashed or flattened along its o
 ones are **set into the ground** (up to a third of their height in grassland, less in the desert). Many lie in
 **clusters**: a large stone with two to seven smaller ones of the same rock round it, its fragments or its pile. Their
 tint follows a slow **lithology** field (one district's rock is paler or redder than the next), and moss varies from
-stone to stone. **Rocks and boulders**, in the panel's *Plants, land cover and ground* section, turns them all off
+stone to stone. **Rocks and boulders**, in the **PLANTS & GROUND** menu, turns them all off
 (none drawn, none stood on; kept between visits). Stones are laid again wherever the ground changes (when the rivers and valleys arrive after the planet opens, or where you reshape it), so none is left in the air.
 
 None lie on cliff faces (over 50°, or cliff mask over 0.75) or deeper than 6 m. Stones are drawn instanced (four
@@ -1769,7 +1773,7 @@ in `test/zombie.test.js`.
   Starry night, Aurora and the rest); every sky has the moon once it is night.
 - **Night light** (0–100 %): a soft, even, cool light added to the sky's as it gets dark (none by day), up to about a
   bright moonlit night's, so the ground, the trees and the grass can be seen without the torch. The same setting is in
-  the globe panel's *Light and weather*, for the planet.
+  the globe's **LIGHT & WEATHER** menu, for the planet.
 
 **Mute**: the speaker button on the view silences every sound at once and keeps the sound settings as they were.
 

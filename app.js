@@ -2325,21 +2325,22 @@ function finishSplash(){if(SPLASH.gone)return;SPLASH.gone=true;splash('Ready',1)
   if(performance.now()-SPLASH.t0>15000)return finishSplash(); // trees go on arriving behind the start screen
   setTimeout(splashProgress,250);})();
 // Initialize scene, then publish a small diagnostic object for browser smoke tests.
-try{splash('Building the demonstration terrain',.2);loadPhotoTextures();buildDemo();updateInstruments();requestAnimationFrame(loop);
-  /* VERSION and UPDATES. The running build's version (version.js) is shown on the splash and in the panel. A newer build is
+/* VERSION and UPDATES (set up before the engine starts, so an update can be offered even if the start fails). The running build's version (version.js) is shown on the splash and in the panel. A newer build is
    * noticed two ways — the browser finds a changed service worker, or the server's version.js (asked for uncached, at start,
    * every 20 minutes and when the tab is shown again) names a different version — and then "Update available" appears. Clicking
    * it drops this app's cached files and reloads; nothing kept in this browser (projects, pins, paint, edits) is touched. */
   {const VER=self.OZONE_VERSION||'dev',BUILT=self.OZONE_BUILT||'',label='v'+VER+(BUILT&&BUILT!=='local'?' · '+BUILT:BUILT==='local'?' · local':'');
    for(const id of['ozVersion','versionTag']){const el=$(id);if(el)el.textContent=id==='versionTag'?'V'+VER.toUpperCase():label;if(el&&id==='versionTag')el.title='Version '+VER+(BUILT?' · built '+BUILT:'');}
    const btn=$('updateButton');let reg=null,offered=false;
-   const offer=v=>{if(offered||!btn)return;offered=true;btn.hidden=false;if(v)btn.title='Version '+v+' has been published (this is '+VER+'). Click to load it';showToast('A newer version is available'+(v?' ('+v+')':'')+' · use UPDATE AVAILABLE at the top');};
+   // Every UPDATE AVAILABLE button (.oz-update: the project's top bar, the start screen's, the globe's) shows at once, by html[data-update].
+   const offer=v=>{if(offered)return;offered=true;if(btn)btn.hidden=false;document.documentElement.dataset.update='1';for(const b of document.querySelectorAll('.oz-update')){b.hidden=false;if(v)b.title='Version '+v+' has been published (this is '+VER+'). Click to load it';}showToast('A newer version is available'+(v?' ('+v+')':'')+' · use UPDATE AVAILABLE');};
    const check=()=>{if(offered||location.protocol==='file:')return;if(reg)reg.update().catch(()=>{});
      fetch('version.js',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=/OZONE_VERSION\s*=\s*'([^']+)'/.exec(t),b=/OZONE_BUILT\s*=\s*'([^']+)'/.exec(t);if(v&&(v[1]!==VER||(b&&b[1]!==BUILT)))offer(v[1]+(b&&b[1]!=='local'?' · '+b[1]:''));}).catch(()=>{});};
-   if(btn)btn.addEventListener('click',async()=>{btn.disabled=true;btn.lastChild.textContent='UPDATING…';try{if(self.caches)for(const k of await caches.keys())if(k.startsWith('ozone-terrain-'))await caches.delete(k);if(reg)await reg.update();}catch(e){}location.reload();});
+   document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&e.target.closest('.oz-update');if(!b||b.disabled)return;for(const x of document.querySelectorAll('.oz-update')){x.disabled=true;x.lastChild.textContent='UPDATING…';}try{if(self.caches)for(const k of await caches.keys())if(k.startsWith('ozone-terrain-'))await caches.delete(k);if(reg)await reg.update();}catch(e){}location.reload();});
    if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').then(r=>{reg=r;r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer();});});}).catch(()=>{});
    setTimeout(check,4000);setInterval(check,20*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
    window.OzoneVersion={version:VER,built:BUILT,check,offer};}
+try{splash('Building the demonstration terrain',.2);loadPhotoTextures();buildDemo();updateInstruments();requestAnimationFrame(loop);
   // The community forest's own controls (Ecological mode).
 {const sel=$('ecoCommunity');if(sel&&window.VegEcology){sel.innerHTML='<option value="mosaic">Mosaic by site (automatic)</option>'+Object.entries(VegEcology.COMMUNITIES).filter(([k])=>k!=='demo').map(([k,c])=>`<option value="${k}">${c.name}</option>`).join('');
   sel.addEventListener('change',e=>{S.ecoCommunity=e.target.value;buildForest();SHADOW.dirty=true;});}

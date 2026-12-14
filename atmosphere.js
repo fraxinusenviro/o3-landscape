@@ -188,6 +188,8 @@
     const aur = p.aurora * dark, aurA = hex(p.auroraA), aurB = hex(p.auroraB);
     if (aur > 0) amb = add3(amb, sc3(mix3(aurA, aurB, 0.25), 0.22 * aur));
     const flash = x.flash || 0; if (flash > 0) amb = add3(amb, sc3([0.78, 0.84, 1], flash * 1.4));
+    // The night light (night.js): a cool, even light added as it gets dark, up to about a bright moonlit night's.
+    const nglow = (x.glow || 0) * dark; if (nglow > 0) amb = add3(amb, sc3([0.5, 0.58, 0.78], nglow * 0.3));
     const ex = p.exposure, hz = hex(p.hazeTint);
     const fog = mul3(mul3(hor, Lk.fog), hz).map((v) => Math.min(1, v * ex));
     const fogSun = sc3(mul3(glow, hz), 0.55 * ex);

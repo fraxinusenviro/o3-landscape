@@ -126,3 +126,13 @@ test('a stunted tree is shorter, thicker for its height and green lower than a s
     const t = T.generateTree(sp, { seed: 3, stage: 'juvenile', form: 'stunted' }); assert.ok(t.lods[0].length > 0);
   }
 });
+
+test('cacti: a saguaro is a ribbed column with arms once it is tall, a barrel cactus a short one without; no foliage', () => {
+  const arms = (sp, stage, seed) => T.generateTree(sp, { seed, stage }).stats.branches - 1;
+  let withArms = 0; for (let s = 1; s <= 12; s++) { const t = T.generateTree('saguaro', { seed: s, stage: 'mature' }); assert.ok(t.stats.heightM > 6 && t.stats.heightM < 13, `${t.stats.heightM}`); assert.equal(t.stats.cards, 0);
+    for (const a of t.lods) for (let o = 0; o < a.length; o++) assert.ok(Number.isFinite(a[o])); if (arms('saguaro', 'mature', s) > 0) withArms++; }
+  assert.ok(withArms >= 8, `${withArms} of 12 mature saguaros have arms`);
+  for (let s = 1; s <= 6; s++) { assert.equal(arms('saguaro', 'sapling', s), 0); assert.equal(arms('barrel', 'mature', s), 0); }
+  const t = T.generateTree('saguaro', { seed: 3, stage: 'mature' }), a = t.lods[0]; let top = 0; for (let o = 1; o < a.length; o += 10) top = Math.max(top, a[o]); assert.ok(Math.abs(top - 1) < 1e-6, 'unit height');
+  assert.ok(t.triangles[0] > t.triangles[1] && t.triangles[1] > t.triangles[2]);
+});

@@ -420,7 +420,7 @@ void main(){
  vec3 L=normalize(uSunDir),V=normalize(uCamera-vWorld),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=normalize(n+vec3(0.,.8,0.));
  float ndl=dot(n,L),diff=clamp((ndl+.3)/1.3,0.,1.),sh=sunShadow(vWorld+vec3(0.,.06,0.),.002),warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
  vec3 amb=mix(vec3(.34,.33,.25),vec3(.55,.66,.82),n.y*.5+.5)*.62;
- vec3 c=vCol*vAO*(amb*mix(.3,1.,uSunPower)*mix(.8,1.,sh)+vec3(1.06,1.,warmth)*.92*diff*uSunPower*mix(.22,1.,sh));
+ vec3 c=vCol*vAO*(amb*mix(.3,1.,uSunPower)*(1.+uAmbTint)*mix(.8,1.,sh)+vec3(1.06,1.,warmth)*.92*diff*uSunPower*mix(.22,1.,sh));
  c+=vCol*vec3(1.05,1.,.5)*pow(max(dot(-V,L),0.),3.)*.5*vAO*sh*uSunPower;            // light through the blades, against the sun
  c+=vec3(.85,.9,.8)*pow(max(dot(reflect(-L,n),V),0.),22.)*.07*sh*uSunPower*vAO;     // a sheen
  frag=vec4(addFog(c),1.);}`;

@@ -42,9 +42,9 @@
   };
   const KEYS = Object.keys(PROVINCES);
   // How often rock shows, by biome (0..1, before the ground's own say), and which provinces each biome leans toward.
-  const SHOWS = { rock: 1, badlands: 0.95, volcanic: 0.85, glass: 0.7, alpine: 0.65, tundra: 0.5, desert: 0.5, steppe: 0.32, chaparral: 0.38, gold: 0.3, heath: 0.3,
+  const SHOWS = { rock: 1, badlands: 0.95, volcanic: 0.85, glass: 0.7, alpine: 0.65, tundra: 0.5, desert: 0.5, cactus: 0.45, steppe: 0.32, chaparral: 0.38, gold: 0.3, heath: 0.3,
     savanna: 0.22, grassland: 0.14, violet: 0.18, taiga: 0.12, temperate: 0.1, crimson: 0.08, azure: 0.08, cloudforest: 0.1, jungle: 0.04, saltflat: 0.06 };
-  const LEAN = { volcanic: { volcanic: 6 }, badlands: { redbeds: 6 }, glass: { quartzite: 6 }, desert: { redbeds: 1.5, basin: 1.2, platform: 1 },
+  const LEAN = { volcanic: { volcanic: 6 }, badlands: { redbeds: 6 }, glass: { quartzite: 6 }, desert: { redbeds: 1.5, basin: 1.2, platform: 1 }, cactus: { redbeds: 1.2, basin: 1.4, platform: 1 },
     alpine: { belt: 1.6, shield: 1.3, slate: 1 }, tundra: { shield: 1.6, belt: 1.2, slate: 1 }, taiga: { shield: 1.5 }, heath: { shield: 1.5, slate: 1 },
     temperate: { basin: 1.2, platform: 1.2 }, jungle: { platform: 1.3, basin: 1 }, steppe: { basin: 1.3 }, chaparral: { redbeds: 1.2, basin: 1 } };
 

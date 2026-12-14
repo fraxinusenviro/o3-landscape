@@ -144,6 +144,7 @@
     steppe: { n: 3.5, k: [['slab', 3], ['block', 3], ['boulder', 2], ['rubble', 1]], sz: [0.2, 2.2], cl: 0.3, sink: 0.25 },
     chaparral: { n: 2.5, k: [['block', 3], ['boulder', 2], ['slab', 2]], sz: [0.2, 2.2], cl: 0.3, sink: 0.22 },
     desert: { n: 3, k: [['block', 3], ['slab', 2], ['rubble', 2], ['spire', 0.4]], sz: [0.15, 2.4], cl: 0.4, sink: 0.12 },
+    cactus: { n: 2.5, k: [['block', 3], ['rubble', 3], ['slab', 1], ['boulder', 1]], sz: [0.12, 1.8], cl: 0.4, sink: 0.12 },
     badlands: { n: 3, k: [['block', 3], ['slab', 3], ['rubble', 2], ['spire', 0.6]], sz: [0.15, 2.6], cl: 0.45, sink: 0.12 },
     gold: { n: 2.5, k: [['block', 3], ['slab', 2], ['spire', 0.5]], sz: [0.15, 2.4], cl: 0.4, sink: 0.12 },
     volcanic: { n: 4, k: [['rubble', 4], ['block', 3], ['boulder', 1]], sz: [0.15, 2], cl: 0.45, sink: 0.15 },

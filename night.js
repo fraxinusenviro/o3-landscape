@@ -7,6 +7,8 @@
  * MOON      For the Atmosphere Studio's skies: the moon as the sky has it, tonight's real moon, a phase of your choosing, or
  *           none; and how much light it gives (moonlight is the key light at night, so its phase sets how bright the
  *           ground is).
+ * NIGHT LIGHT  A soft, even light added to the sky's at night (none by day), up to about a bright moonlit night's, so
+ *           the ground and its plants can be seen without the torch (atmosphere.js compute: x.glow).
  * MUTE      A speaker button on the view silences every sound at once and keeps every sound setting as it was.
  *
  * Kept in this browser (ozone.night; the mute in ozone.audio.muted). The first part is a pure core, tested in
@@ -14,7 +16,7 @@
 (function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneNight = M; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const SYNODIC = 29.530588853, NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
-  const DEF = { torch: false, torchK: 1, range: 45, moon: 'sky', phase: 0.5, moonGain: 1 };
+  const DEF = { torch: false, torchK: 1, range: 45, moon: 'sky', phase: 0.5, moonGain: 1, glow: 0 };
   const MOONS = ['sky', 'tonight', 'set', 'off'];
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   /** Settings read back from storage: anything missing or out of range is the default. */
@@ -26,6 +28,7 @@
     if (MOONS.includes(o.moon)) s.moon = o.moon;
     if (Number.isFinite(o.phase)) s.phase = ((o.phase % 1) + 1) % 1;
     if (Number.isFinite(o.moonGain)) s.moonGain = clamp(o.moonGain, 0.25, 3);
+    if (Number.isFinite(o.glow)) s.glow = clamp(o.glow, 0, 1);
     return s;
   }
   const phaseOn = (date) => { const d = ((date instanceof Date ? date.getTime() : +date) - NEW_MOON) / 864e5; return (((d / SYNODIC) % 1) + 1) % 1; };
@@ -33,9 +36,9 @@
   function phaseName(p) { const n = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent']; return n[Math.round(p * 8) % 8] + ' · ' + Math.round(lit(p) * 100) + '% lit'; }
   /** The moon a sky is given: { off, phase, gain }. skyPhase is the sky's own; date is for "tonight". */
   function moonFor(s, skyPhase, date) {
-    if (s.moon === 'off') return { off: true, phase: skyPhase, gain: 0 };
+    if (s.moon === 'off') return { off: true, phase: skyPhase, gain: 0, glow: s.glow };
     const phase = s.moon === 'tonight' ? phaseOn(date || new Date()) : s.moon === 'set' ? s.phase : skyPhase;
-    return { off: false, phase, gain: s.moonGain };
+    return { off: false, phase, gain: s.moonGain, glow: s.glow };
   }
   /** Is it dark enough that a torch is wanted? From the key light's strength (1 at noon). */
   const dark = (power) => power < 0.3;
@@ -102,9 +105,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       t.checked = st.torch; $n('nightTorchK').value = Math.round(st.torchK * 100); out('nightTorchKValue', Math.round(st.torchK * 100) + '%');
       $n('nightRange').value = st.range; out('nightRangeValue', st.range + ' m');
       $n('nightMoon').value = st.moon; $n('nightPhaseRow').hidden = st.moon !== 'set'; $n('nightPhase').value = Math.round(st.phase * 100); out('nightPhaseValue', NT.phaseName(st.phase));
+      $n('nightGlow').value = Math.round(st.glow * 100); out('nightGlowValue', Math.round(st.glow * 100) + '%');
       $n('nightMoonGain').value = Math.round(st.moonGain * 100); out('nightMoonGainValue', Math.round(st.moonGain * 100) + '%'); $n('nightGainRow').hidden = st.moon === 'off';
       out('nightNote', st.moon === 'tonight' ? 'Tonight: ' + NT.phaseName(NT.phaseOn(new Date())) + '. The moon lights the sky at twilight and night.' : 'The moon lights the sky at twilight and night. The torch needs high dynamic range.');
-      for (const id of ['nightTorchK', 'nightRange', 'nightPhase', 'nightMoonGain']) if (typeof setRangeBackground === 'function') setRangeBackground($n(id));
+      for (const id of ['nightTorchK', 'nightRange', 'nightPhase', 'nightMoonGain', 'nightGlow']) if (typeof setRangeBackground === 'function') setRangeBackground($n(id));
       syncButtons();
     };
     t.addEventListener('change', () => { setTorch(t.checked); paint(); });
@@ -113,6 +117,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $n('nightMoon').addEventListener('change', (e) => { st.moon = e.target.value; keep(); paint(); });
     $n('nightPhase').addEventListener('input', (e) => { st.phase = Number(e.target.value) / 100; keep(); paint(); });
     $n('nightMoonGain').addEventListener('input', (e) => { st.moonGain = Number(e.target.value) / 100; keep(); paint(); });
+    $n('nightGlow').addEventListener('input', (e) => { st.glow = Number(e.target.value) / 100; keep(); paint(); });
     paint();
   }
   // On a touch screen the pad's own hint is hidden in the phone layout: say once how to keep walking.

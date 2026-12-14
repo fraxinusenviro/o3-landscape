@@ -169,6 +169,9 @@
     // Open country where a boreal forest would stand, once the forest is taken off (LAND COVER): heather, berries, lichen.
     heath: { name: 'Boreal heath', rgb: [112, 108, 70], trees: 0.03, mix: [0.3, 0, 0.7], ground: [0.25, 0.45, 0, 0.1, 0, 0, 0.2, 0] },
     glass: { name: 'Glass barrens', rgb: [168, 206, 210], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.6, 0.4, 0, 0] },
+    // The hot deserts with a little summer rain: tall columnar cacti (saguaros) standing apart over gravel and sand, barrel
+    // cacti and creosote between them. Last in the list, so the biomes' indices (in saved edits and tiles) are as they were.
+    cactus: { name: 'Cactus desert', rgb: [190, 162, 112], trees: 0.05, mix: [0, 0.4, 0.6], ground: [0.05, 0, 0, 0, 0.3, 0.65, 0, 0] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
@@ -234,7 +237,7 @@
    * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
-  const HS = 19; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral)
+  const HS = 20; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral), 1 where it ends in the sea or a lake (flaring out)
   function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
     const hash = (k) => { let t = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); t ^= t >>> 13; t = Math.imul(t, 0xC2B2AE35); t ^= t >>> 16; return (t >>> 0) / 4294967296; };
@@ -327,6 +330,8 @@
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
     // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
     // width at each end and its depth (HS numbers: see hydroQuery).
+    // VAR: a slow noise over the ground (-1..1, some 150 m across) by which the streams' widths and their floors' vary.
+    const VAR = new Float32Array(M); { const nv = makeNoise3(seed * 7 + 1291), f = R / 150; for (let k = 0; k < M; k++) VAR[k] = clamp(1.6 * nv(P[k * 3] * f, P[k * 3 + 1] * f, P[k * 3 + 2] * f), -1, 1); }
     // VALLEYS: each cell's valley floor, downstream first, so a floor is never below the one it drains to (see above).
     const ER = opt && opt.erod ? opt.erod : null, AG = Math.min(Math.max(0.02e6, area * 2), A0), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
     for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; VF[k] = F[k]; if (E[k] <= 0 || r < 0 || LK[k] >= 0) continue;
@@ -360,29 +365,40 @@
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
     // The valleys' pieces (HV numbers each: a, b, the floor at a and b, the floor's half-width, the side's slope, the reach, the
     // kind: 0 a valley, 1 a fan), each listed under the cells at both its ends (so a point finds it among its nine cells).
-    const HV = 12, VC = [], own = []; let fans = 0;
+    const HV = 13, VC = [], own = []; let fans = 0;
     // The floodplain: FP channel widths either side of the river on gentle ground (a floor some eight times the channel's
     // width), none on steep ground; a gully's as the stream it would carry. Held under half a cell, as the reach is.
-    const FP = 3.5;
+    // WF: each cell's floor half-width, eased along the flow (four passes, each a cell's floor between the one above it on
+    // its main stem and the one below), so it widens and narrows over some cells, not at a step where the ground's fall
+    // changes or a tributary comes in; and varied by VAR, a noise some 150 m across (±25%), so a floor is not of one width.
+    // A piece holds the floor's half-width at both ends (valley() goes from one to the other).
+    const FP = 3.5, WF = new Float32Array(M), WT = new Float32Array(M);
+    for (let k = 0; k < M; k++) { if (E[k] <= 0 || LK[k] >= 0) continue; const flat = 1 - sstep(0.004, 0.05, SL[k]); WF[k] = (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + FP * width(A[k]) * flat * (1 + 0.25 * VAR[k]); }
+    for (let it = 0; it < 4; it++) { WT.set(WF); for (let k = 0; k < M; k++) { if (!WT[k]) continue; const r = RCV[k], u = MU[k], wr = r >= 0 && WT[r] ? WT[r] : WT[k], wu = u >= 0 && WT[u] ? WT[u] : WT[k]; WF[k] = (wu + 2 * WT[k] + wr) / 4; } }
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (r < 0 || E[k] <= 0 || LK[k] >= 0) continue; const S = SL[k];
-      if (VD[k] > 0.3) { const flat = 1 - sstep(0.004, 0.05, S), Wf = Math.min(rmax * 0.5, (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + FP * width(A[k]) * flat);
-        const D = Math.min(VW[k] < F[k] ? F[k] - VW[k] : 0, (rmax - Wf) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wf)), a = at(k), b = at(r);
-          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VW[k], E[r] <= 0 ? Math.min(VW[r], VW[k]) : VW[r], Wf, side, Math.min(rmax, Wf + D / side + 4), 0); own.push(k, r); } }
+      if (VD[k] > 0.3) { const Wf = Math.min(rmax * 0.5, WF[k]), Wb = Math.min(rmax * 0.5, WF[r] || WF[k]), Wm = Math.max(Wf, Wb);
+        const D = Math.min(VW[k] < F[k] ? F[k] - VW[k] : 0, (rmax - Wm) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wm)), a = at(k), b = at(r);
+          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VW[k], E[r] <= 0 ? Math.min(VW[r], VW[k]) : VW[r], Wf, side, Math.min(rmax, Wm + D / side + 4), 0, Wb); own.push(k, r); } }
       // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
       if (A[k] >= AG && A[k] < 30e6 && UP[k] > 0.12 && S < 0.04) { const h0 = Math.min(6, (UP[k] - S) * cell * 0.12), rf = Math.min(cell * 0.8, h0 / 0.06); if (h0 > 0.5) { const a = at(k);
-        VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1); own.push(k, k); fans++; } } }
+        VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1, 0); own.push(k, k); fans++; } } }
     const VCA = Float32Array.from(VC), vfirst = new Int32Array(M + 1);
     for (let i = 0; i < own.length; i += 2) { vfirst[own[i] + 1]++; if (own[i + 1] !== own[i]) vfirst[own[i + 1] + 1]++; }
     for (let k = 0; k < M; k++) vfirst[k + 1] += vfirst[k]; const VL = new Int32Array(vfirst[M]); { const fill = vfirst.slice(0, M); for (let i = 0; i < own.length; i += 2) { VL[fill[own[i]]++] = i / 2; if (own[i + 1] !== own[i]) VL[fill[own[i + 1]]++] = i / 2; } }
     const valleys = VC.length / HV - fans;
-    const piece = (a, c, b, la, lb, w, wb, cls) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
+    const piece = (a, c, b, la, lb, w, wb, cls, out) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
       const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
-      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb, cls || 0); };
+      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb, cls || 0, out || 0); };
     const curve = (k) => { const r = RCV[k], u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, pk = at(k), pr = at(r), s = u >= 0 ? mid(at(u), pk) : pk, e = mid(pk, pr);
       return { s, e, pk, ls: u >= 0 ? (lvl(u) + lvl(k)) / 2 : lvl(k), le: (lvl(k) + lvl(r)) / 2 }; };
-    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k), ck = CLS(A[k]);
-      piece(C.s, C.pk, C.e, C.ls, C.le, w, w, ck);
-      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * (E[r] <= 0 ? 2.6 : 1.6), ck); } // into the sea (an estuary) or a lake
+    // A stream's width: its own (by its area) varied by VAR (±15%), and eased from one cell's to the next's over
+    // each piece (a piece starts at the width between its own and the one above on the main stem, and ends at the width
+    // between its own and the next's), so a river widens over a cell where a tributary comes in, not at a step.
+    const WR = (k) => width(A[k]) * (1 + 0.15 * VAR[k]);
+    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = WR(k), u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, C = curve(k), ck = CLS(A[k]);
+      const ws = u >= 0 ? (WR(u) + w) / 2 : w, we = ST[r] && MU[r] === k ? (w + WR(r)) / 2 : w;
+      piece(C.s, C.pk, C.e, C.ls, C.le, ws, we, ck);
+      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * (E[r] <= 0 ? 2.6 : 1.6), ck, 1); } // into the sea (an estuary) or a lake
       else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w, w, ck); } } // a tributary, into its river
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
@@ -692,7 +708,7 @@
         const ax = VCA[o], ay = VCA[o + 1], az = VCA[o + 2], ex = VCA[o + 3] - ax, ey = VCA[o + 4] - ay, ez = VCA[o + 5] - az, l2 = ex * ex + ey * ey + ez * ez || 1e-9, t = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / l2, 0, 1);
         const d = Math.hypot(px - ax - ex * t, py - ay - ey * t, pz - az - ez * t); if (d >= reach) continue; const fade = 1 - sstep(reach * 0.7, reach, d);
         if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + (top - e) * fade); continue; } // a fan
-        const sfc = VCA[o + 6] + (VCA[o + 7] - VCA[o + 6]) * t + Math.max(0, d - VCA[o + 8]) * VCA[o + 9]; if (sfc < e) lo = Math.min(lo, e + (sfc - e) * fade); } }
+        const sfc = VCA[o + 6] + (VCA[o + 7] - VCA[o + 6]) * t + Math.max(0, d - VCA[o + 8] - (VCA[o + 12] - VCA[o + 8]) * t) * VCA[o + 9]; if (sfc < e) lo = Math.min(lo, e + (sfc - e) * fade); } }
       return hi > lo ? hi : lo;
     }
     /** The ground with the rivers cut into it and the lakes' rims kept above their water (valleys and all: see channel). */
@@ -847,8 +863,8 @@
       if (t < 0.24) return t + 0.62 * e / peak > 0.4 ? 'alpine' : 'tundra'; // cold because it is high, not because it is far north
       if (lava) return 'volcanic';
       if (t < 0.46) return m < 0.27 ? (xo ? 'gold' : 'steppe') : xo ? 'azure' : 'taiga';
-      if (t < 0.76) return m < 0.2 ? (xo ? 'glass' : m < 0.1 && slope < 4 ? 'saltflat' : 'desert') : m < 0.36 ? (xo ? 'violet' : t > 0.62 && m < 0.29 ? 'chaparral' : 'grassland') : xo ? 'crimson' : 'temperate';
-      return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
+      if (t < 0.76) return m < 0.2 ? (xo ? 'glass' : m < 0.1 && slope < 4 ? 'saltflat' : t > 0.66 && m > 0.155 ? 'cactus' : 'desert') : m < 0.36 ? (xo ? 'violet' : t > 0.62 && m < 0.29 ? 'chaparral' : 'grassland') : xo ? 'crimson' : 'temperate';
+      return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : m > 0.175 ? 'cactus' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
     }
     /* The land cover at a place (see LAND COVER): into the object it returns (the same object each time):
      *   p     the chance a tree stands at a place where one could (each place has a fixed rank: a tree stands if its rank is under p)
@@ -1159,7 +1175,7 @@
   const LANDED = {
     ice: ['bare', 0.8], tundra: ['tundra', 0.8], taiga: ['sprucefir', 0.9], steppe: ['drygrass', 0.7], temperate: ['mixedwood', 0.85], grassland: ['meadow', 0.8],
     desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], mangrove: ['swamp', 0.8],
-    alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
+    alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], cactus: ['desert', 0.9], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
     crimson: ['hardwood', 0.85], violet: ['meadow', 0.8], azure: ['sprucefir', 0.85], gold: ['drygrass', 0.8], heath: ['barren', 0.8], glass: ['bare', 0.8],
   };
   const FOREST_PAINT = { sprucefir: 1, mixedwood: 1, hardwood: 1, swamp: 1 };

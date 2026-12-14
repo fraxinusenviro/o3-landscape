@@ -413,7 +413,12 @@ stay sharp at a low angle.
 savanna, tropical forest) a planet has **alpine meadow** (cold because it is high, not because it is far north), **dry
 scrub**, **cloud forest** on wet tropical mountains, **red badlands**, **salt pans** and **lava fields**; and, in a
 few regions of each planet, **strange country**: a **crimson forest**, a **violet veldt**, an **azure wood**, a
-**golden steppe** and **glass barrens**. Strange country is grown from the engine's own plants, with leaves and grass
+**golden steppe** and **glass barrens**. The **cactus desert** is the hot desert with a little summer rain (between
+the bare desert and the red badlands, and the warmest of the temperate deserts): **saguaros** standing apart, young
+columns and old ones with up to five arms that leave the stem near level and turn up beside it, **barrel cacti** and
+**creosote** bushes between them, over gravel and sand. The cacti are not grown from a branching skeleton: each is a
+ribbed column with a rounded top (`veg/trees.js` cactusSkeleton, meshCactus), and far off a saguaro stands as a simple
+column with two arms. It is the last biome in the list, so saved paint and edits keep their biomes. Strange country is grown from the engine's own plants, with leaves and grass
 in its colour, near and far; nothing about its plants is modelled beyond that. All of them can be painted with the
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
 
@@ -448,7 +453,9 @@ them. Under forest the ground is in the canopy's shade, with sun flecks, by how 
 streamed forest, the colour of the canopy from orbit, the forest floor, its shade and the grass. Openness, Forest
 density and Forest (above) change it, and can be changed in the globe panel's **Land cover** block without remaking
 the planet: the ground, the rivers and the roads stay; only the cover is drawn again. Far away, a forest's colour
-darkens with how dense it is.
+darkens with how dense it is. **Trees and forest**, at the top of the panel's *Plants, land cover and ground*, is a
+master switch: off, not a tree anywhere (Forest at *No trees*; shrubs, cacti and grass stay); on again, the forest
+comes back as it was set (*On* or *Off*).
 
 **Detail, near and far.** The ground's detail is continuous: each finer octave of its noise fades in as you come
 down, rather than switching on at a height; a tile that replaces its parent starts at the parent's shape and eases into
@@ -555,7 +562,12 @@ planet's thresholds are), in three kinds, each from an area set beside it: an **
 cut in a valley of its own, its bed dry: it runs only after rain), an **intermittent** watercourse from 5 ha (shallow water
 down the middle of its bed, half its depth below the bank-full level) and a **permanent** watercourse from 10 ha (a river,
 water across its whole bed). All three can be changed (half hectares, 1–500; ephemeral ≤ intermittent ≤ permanent, and 0
-leaves out an ephemeral or intermittent class). Off, a stream begins at a third of a km² and is always permanent. No
+leaves out an ephemeral or intermittent class). **Widths ease** from cell to cell: a stream's width at each end of a
+piece is the mean of its own and its neighbour's on the main stem, so a river widens over a cell where a tributary comes
+in; a valley floor's width is eased along the flow over four cells and held at both ends of a piece; and both vary along
+the way by a slow noise some 150 m across (±15 % the stream, ±25 % the floodplain). A dry bed keeps its stones: the
+River Rock Lab's bed stones lie dry across an ephemeral bed and the outer bed of an intermittent one, its bank stones
+reckoned from the bed's bank-full level. Off, a stream begins at a third of a km² and is always permanent. No
 threshold is under two of the hydrology's cells: on a planet of 10 km a cell is about 60 m, so 1 ha holds; on the largest
 planets the floor is higher. A landed square takes in the intermittent and permanent streams, not the dry beds. **Dendritic drainage**
 makes the streams join into branching trees. Steepest descent alone sends the paths down an even slope side by side to the
@@ -1755,6 +1767,9 @@ in `test/zombie.test.js`.
   or *No moon*, and **Moonlight** (25–300 %). At night the moon is the key light, so its phase and this setting decide how
   bright the ground is; it also sets the disc drawn in the sky. It applies to the Atmosphere Studio's skies (Blue hour,
   Starry night, Aurora and the rest); every sky has the moon once it is night.
+- **Night light** (0–100 %): a soft, even, cool light added to the sky's as it gets dark (none by day), up to about a
+  bright moonlit night's, so the ground, the trees and the grass can be seen without the torch. The same setting is in
+  the globe panel's *Light and weather*, for the planet.
 
 **Mute**: the speaker button on the view silences every sound at once and keeps the sound settings as they were.
 

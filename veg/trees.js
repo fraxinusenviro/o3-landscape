@@ -233,6 +233,17 @@
       trunk: { curvature: 0.55, irregularity: 0.4 }, crown: { shape: 'round', base: 0.4, width: 1.05, asymmetry: 0.25 }, foliage: { leaf: 0.1, density: 1.25, start: 0.45 },
       colors: { summer: [[0.08, 0.22, 0.09], [0.2, 0.36, 0.13]], autumn: [[0.1, 0.24, 0.1], [0.24, 0.38, 0.14]], spring: [[0.1, 0.26, 0.1], [0.24, 0.4, 0.15]] },
       bark: { layer: 4, tint: [0.62, 0.52, 0.46], color: [0.36, 0.3, 0.26] }, render: { wind: [0.006, 0.05, 4.2], trans: 0.45, atlas: 'maple' } }), { shrub: false });
+  /* CACTI, for the planet's cactus desert. Not grown from a branching skeleton: a columnar cactus is a ribbed column, rounded at
+   * the top, and (a saguaro, once it is some metres tall) a few arms that leave the stem near level, turn up at an elbow and
+   * stand parallel to it (cactusSkeleton, meshCactus). `cactus` holds the ribs (count, depth) and the arms (from what height
+   * they come, and how many at most); trunk.dbh is the column's diameter at the nominal height. No foliage: the "bark" is
+   * the green, waxy skin. */
+  const cactus = (name, latin, h, dbh, c, bark) => Object.assign(shrub(name, latin, h, { trunk: { dbh, taper: 0.95, flare: 0, curvature: 0.15, lean: 3, irregularity: 0.1 }, colors: { summer: [bark.color, bark.color], autumn: [bark.color, bark.color], spring: [bark.color, bark.color] }, bark, render: { wind: [0, 0, 1], trans: 0, atlas: 'birch' } }), { shrub: false, cactus: c });
+  TREE_PRESETS.saguaro = cactus('Saguaro', 'Carnegiea gigantea', [7, 12], 0.62, { ribs: 12, rib: 0.07, armFrom: 4, arms: 5 }, { layer: 4, tint: [0.42, 0.52, 0.36], color: [0.24, 0.33, 0.19] });
+  TREE_PRESETS.saguaro.height.sapling = [0.8, 1.6]; TREE_PRESETS.saguaro.height.juvenile = [2.5, 4.5]; // a saguaro grows slowly: decades before its first arm
+  SHRUB_PRESETS.barrel = Object.assign(cactus('Barrel Cactus', 'Ferocactus wislizeni', [0.7, 1.5], 0.72, { ribs: 22, rib: 0.06, armFrom: Infinity, arms: 0 }, { layer: 4, tint: [0.46, 0.5, 0.36], color: [0.27, 0.34, 0.2] }), { shrub: true });
+  SHRUB_PRESETS.creosote = shrub('Creosote Bush', 'Larrea tridentata', [1, 2.2], { branching: { stems: [7, 12], stemAngle: 30, childAngle: [0, 34, 40, 46], lengthRatio: [0, 0.5, 0.42, 0.36], gnarl: 0.4 }, crown: { base: 0.25, width: 0.8 }, foliage: { leaf: 0.02, density: 0.8, start: 0.4 },
+    colors: { summer: [[0.24, 0.3, 0.1], [0.42, 0.46, 0.18]], autumn: [[0.26, 0.3, 0.12], [0.44, 0.46, 0.2]], spring: [[0.28, 0.36, 0.1], [0.5, 0.54, 0.2]] }, bark: { layer: 4, tint: [0.5, 0.46, 0.4], color: [0.34, 0.3, 0.26] } });
   const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id];
 
   // Growth-stage modifiers: what changes as a tree ages, applied on top of the species preset.
@@ -1118,13 +1129,54 @@
     return M;
   }
 
+  /* ================================================================ CACTI
+   * The skeleton of a columnar cactus (see the presets): pieces of { pts, radii } in metres. The stem leans and sways a
+   * little; each piece ends in a dome (its last points go round the end, the radius falling to nothing). */
+  function cactusSkeleton(P) {
+    // A column is nearly as thick young as old (its girth follows its height only weakly, not as a tree's trunk does).
+    const pre = presetOf(P.id), rng = new Rand(hashSeed('cactus', P.id, P.seed, P.stage)), H = P.heightM, R0 = pre.trunk.dbh / 2 * Math.pow(H / nominalHeight(pre, 'mature'), 0.3) * rng.range(0.9, 1.1), c = P.cactus, pieces = [];
+    const dome = (pts, radii, r) => { const n = pts.length, e = pts[n - 1], t = V.norm(V.sub(e, pts[n - 2])); for (const ph of [25, 45, 62, 76, 88]) { const a = ph * DEG; pts.push(V.add(e, V.mul(t, r * Math.sin(a)))); radii.push(r * Math.cos(a)); } };
+    const lean = rng.range(0, 1) * (P.trunk.lean || 0) * DEG, ld = rng.range(0, TAU), sw = rng.range(0, TAU), top = H - R0;
+    const stem = (y) => [Math.cos(ld) * Math.sin(lean) * y + Math.sin(sw + y * 0.9) * 0.04 * Math.min(1, y), y, Math.sin(ld) * Math.sin(lean) * y + Math.cos(sw * 1.3 + y * 0.7) * 0.04 * Math.min(1, y)];
+    const pts = [], radii = [], K = Math.max(6, Math.round(top / 0.45));
+    for (let i = 0; i <= K; i++) { const y = top * i / K; pts.push(stem(y)); radii.push(R0 * (1.04 - 0.08 * y / H) * (1 + 0.06 * Math.exp(-y / (R0 * 1.5)))); }
+    dome(pts, radii, radii[K]); pieces.push({ pts, radii });
+    // The arms: from armFrom metres up a saguaro has some, more the taller it is; each from 30–65% of the height, round the stem.
+    const n = H < c.armFrom ? 0 : Math.min(c.arms, Math.floor(rng.range(0.3, 1) * (1.6 + (H - c.armFrom) / 1.5))), az0 = rng.range(0, TAU);
+    for (let a = 0; a < n; a++) {
+      const ya = H * rng.range(0.34, 0.6), az = az0 + a * TAU / n + rng.range(-0.5, 0.5), d = [Math.cos(az), 0, Math.sin(az)], ra = R0 * rng.range(0.62, 0.82), base = stem(ya), up = [0, 1, 0];
+      const L1 = R0 + ra * rng.range(0.6, 1.5), rc = ra * rng.range(1.3, 2.1), s0 = V.add(base, V.mul(d, L1)), cc = V.add(s0, V.mul(up, rc)), L2 = Math.max(0.5, Math.min(H * 0.9 - ya - rc, H * rng.range(0.22, 0.42)));
+      const ap = [base, V.add(base, V.add(V.mul(d, L1 * 0.5), V.mul(up, L1 * 0.04)))], ar = [ra * 1.05, ra];
+      for (let k = 0; k <= 6; k++) { const th = k / 6 * Math.PI / 2; ap.push(V.add(cc, V.add(V.mul(up, -rc * Math.cos(th)), V.mul(d, rc * Math.sin(th))))); ar.push(ra); }
+      const tp = V.add(cc, V.mul(d, rc)), m = Math.max(2, Math.round(L2 / 0.45)); for (let k = 1; k <= m; k++) { ap.push(V.add(tp, V.mul(up, L2 * k / m))); ar.push(ra * (1 - 0.06 * k / m)); }
+      dome(ap, ar, ar[ar.length - 1]); pieces.push({ pts: ap, radii: ar });
+    }
+    return { P, pieces, H };
+  }
+  /* A ribbed tube: tube() with the radius rising and falling round it (ribs, by `amp` of the radius), its normals tilted
+   * to follow the ribs. Positions are in model units (metres / height). */
+  function ribTube(M, pts, radii, sides, ribs, amp, aoFn) {
+    const n = pts.length, tang = pts.map((p, i) => V.norm(V.sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]))); let nrm = V.perp(tang[0]); const rings = []; let vl = 0;
+    for (let i = 0; i < n; i++) { const t = tang[i]; nrm = V.norm(V.sub(nrm, V.mul(t, V.dot(nrm, t)))); const bin = V.cross(t, nrm); if (i) vl += V.len(V.sub(pts[i], pts[i - 1])); const ao = aoFn(pts[i]), ring = [];
+      for (let k = 0; k <= sides; k++) { const a = k / sides * TAU, ca = Math.cos(a), sa = Math.sin(a), dd = V.add(V.mul(nrm, ca), V.mul(bin, sa)), ta = V.add(V.mul(nrm, -sa), V.mul(bin, ca)), f = 1 + amp * Math.cos(ribs * a), r = radii[i] * f;
+        const nn = ribs ? V.norm(V.add(dd, V.mul(ta, amp * ribs * Math.sin(ribs * a) / f))) : dd; ring.push({ p: V.add(pts[i], V.mul(dd, r)), n: nn, u: k / sides, v: vl * 30, part: PART.BARK, ao }); }
+      rings.push(ring); }
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) M.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1]);
+  }
+  function meshCactus(sk, lod) {
+    const { P, pieces, H } = sk, M = new MeshBuilder(lod === 0 ? 1 << 14 : 1 << 11), c = P.cactus, s = 1 / H;
+    const sides = lod === 0 ? Math.max(16, c.ribs * 2) : lod === 1 ? 10 : 6, ribs = lod === 0 ? c.ribs : 0, ao = (p) => clamp(0.72 + 0.28 * Math.min(1, p[1] * H / 0.8), 0.5, 1);
+    for (const pc of pieces) ribTube(M, pc.pts.map((p) => V.mul(p, s)), pc.radii.map((r) => r * s), sides, ribs, ribs ? c.rib : 0, ao);
+    return M;
+  }
+
   /* ================================================================ PUBLIC API */
   /* Generate a tree: {params, lods:[Float32Array ×3], triangles:[n ×3], stats}. */
   function generateTree(speciesId, opts = {}) {
     const P = resolveTreeParams(speciesId, opts);
-    const sk = growTree(P);
+    const sk = P.cactus ? cactusSkeleton(P) : growTree(P);
     const q = opts.quality ?? 1;
-    const meshes = [0, 1, 2].map((l) => meshTree(sk, l, q));
+    const meshes = [0, 1, 2].map((l) => (P.cactus ? meshCactus(sk, l) : meshTree(sk, l, q)));
     const lods = meshes.map((m) => m.array());
     // The model is at unit height: renormalise so the highest point is exactly y = 1 and the instance scale is the height.
     let top = 0; for (let o = 1; o < lods[0].length; o += 10) if (lods[0][o] > top) top = lods[0][o];
@@ -1135,7 +1187,7 @@
     const crownW = Math.max(m0.max[0] - m0.min[0], m0.max[2] - m0.min[2]) * P.heightM;
     return {
       kind: 'tree', species: speciesId, params: P, lods, triangles: meshes.map((m) => m.triangles),
-      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: sk.branches.length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: sk.brokenAt < 1 },
+      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: (sk.branches || sk.pieces).length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: !P.cactus && sk.brokenAt < 1 },
     };
   }
 

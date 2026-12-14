@@ -203,7 +203,7 @@ void main(){
     }
     // The atmosphere now, cross-faded from the last sky while a change is under way.
     const NM = p && typeof window.nightMoon === 'function' ? window.nightMoon(p.moon) : null, pm = NM && !NM.off ? Object.assign({}, p, { moon: NM.phase }) : p;
-    const A = s && !s.engine ? AM.compute(s.id, pm, S.hour, { flash: F.v, moonOff: !!(NM && NM.off), moonGain: NM ? NM.gain : 1 }) : null;
+    const A = s && !s.engine ? AM.compute(s.id, pm, S.hour, { flash: F.v, moonOff: !!(NM && NM.off), moonGain: NM ? NM.gain : 1, glow: NM ? NM.glow || 0 : 0 }) : null;
     if (AT.fade) { const k = clamp((performance.now() - AT.fade.t0) / AT.fade.ms, 0, 1), e = k * k * (3 - 2 * k);
       if (AT.fade.hour) setHour(AM.hourToward(AT.fade.hour[0], AT.fade.hour[1], e), true);
       AT.cur = AM.blend(AT.fade.from, A, e); if (k >= 1) { AT.fade = null; syncHourUI(); } }

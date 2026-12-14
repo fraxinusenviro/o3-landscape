@@ -354,7 +354,7 @@ test('where a river meets the sea or a lake it comes down to that water\'s level
   const w = PL.make({ seed: 771534, radius: 5000 }), H = w.enableWater(), D = H.data, P = D.PCA, HS = D.HS, o4 = [0, 0, 0, 0];
   const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
   let mouths = 0, inSea = 0, steps = 0, strips = 0, raised = 0, rivers = 0;
-  for (let s = 0; s < P.length / HS; s++) { const o = s * HS; if (P[o + 17] < P[o + 11] * 1.5) continue; mouths++; // a last reach: it widens into the sea (2.6 times) or a lake (1.6)
+  for (let s = 0; s < P.length / HS; s++) { const o = s * HS; if (!P[o + 19]) continue; mouths++; // a last reach: it widens into the sea (2.6 times) or a lake (1.6)
     const a = [P[o], P[o + 1], P[o + 2]], b = [P[o + 6], P[o + 7], P[o + 8]], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tn = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len]; let prev = null;
     for (let m = -60; m <= len; m += 1) { const p = [a[0] + tn[0] * m, a[1] + tn[1] * m, a[2] + tn[2] * m], d = unit(p), sd = [tn[1] * d[2] - tn[2] * d[1], tn[2] * d[0] - tn[0] * d[2], tn[0] * d[1] - tn[1] * d[0]];
       // Along the middle: the water's surface goes down to the sea or the lake without a step.
@@ -375,7 +375,7 @@ test('where a river\'s floor meets the sea, the sea comes in over it; a lake\'s 
   const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
   // Beside each river's last piece (the one that flares into the sea), two widths out from its line, at its start and 60 m up.
   let mouths = 0, at0 = 0, at60 = 0;
-  for (let o = 0; o < A.length; o += D.HS) { if (!(A[o + 17] > A[o + 11] * 2.2)) continue; mouths++;
+  for (let o = 0; o < A.length; o += D.HS) { if (!(A[o + 19] && A[o + 17] > A[o + 11] * 2.2)) continue; mouths++;
     const a = [A[o], A[o + 1], A[o + 2]], t = unit([A[o] - A[o + 6], A[o + 1] - A[o + 7], A[o + 2] - A[o + 8]]), u = unit(a), s = unit([u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]), wa = A[o + 11];
     for (const sg of [1, -1]) { const p0 = unit([a[0] + s[0] * sg * 2 * wa, a[1] + s[1] * sg * 2 * wa, a[2] + s[2] * sg * 2 * wa]), p1 = unit([a[0] + t[0] * 60 + s[0] * sg * 2 * wa, a[1] + t[1] * 60 + s[1] * sg * 2 * wa, a[2] + t[2] * 60 + s[2] * sg * 2 * wa]);
       if (w.water(p0[0], p0[1], p0[2], 1, out) === 1) at0++; if (w.water(p1[0], p1[1], p1[2], 1, out) === 1) at60++; } }
@@ -406,7 +406,7 @@ test('watercourse classes (ephemeral, intermittent, permanent) and dendritic dra
   // The network: from 1 ha there are many times the streams, beginning where asked, each piece of its class by its area;
   // dendritic, fewer reach the sea or a lake on their own and more join, and every bit of the area still reaches the sea once.
   const net = (o) => { const p = PL.normalize({ seed: 909861, ...o }), w = PL.make(p); w.setHydroOptions({ ...PL.hydroOptionsFor(p), fields: true }); const H = w.enableWater(), D = H.data, A = D.PCA; let out = 0;
-    for (let k = 0; k < A.length; k += D.HS) if (A[k + 17] > A[k + 11] * 1.5) out++; const st = H.stats(); return { w, H, st, out, joins: st.pieces - st.streams - out, ledger: D.ledger }; };
+    for (let k = 0; k < A.length; k += D.HS) if (A[k + 19]) out++; const st = H.stats(); return { w, H, st, out, joins: st.pieces - st.streams - out, ledger: D.ledger }; };
   const a = net({}), b = net({ ...PL.CLASS_HA }), c = net({ ...PL.CLASS_HA, dendr: 1 });
   assert.deepEqual(a.st.classHa, [33, 33, 33]); assert.deepEqual(b.st.classHa, [10, 5, 1]); assert.ok(b.st.streams > a.st.streams * 8, `${a.st.streams} → ${b.st.streams}`);
   assert.ok(c.out < b.out * 0.9, `outlets ${b.out} → ${c.out}`); assert.ok(c.joins / c.out > (b.joins / b.out) * 1.3, `joins per outlet ${(b.joins / b.out).toFixed(2)} → ${(c.joins / c.out).toFixed(2)}`);
@@ -423,3 +423,18 @@ test('watercourse classes (ephemeral, intermittent, permanent) and dendritic dra
   assert.ok(drop[0] / wet[0] < 0.01 && drop[1] / wet[1] > 0.1, `level under the full stream: ${drop.map((v, i) => (v / (wet[i] || 1)).toFixed(2))}`);
   assert.ok(a.H.data.PCA.every((v, i) => i % a.H.data.HS !== 18 || v === 0), 'all permanent as made');
 });
+
+test('river widths and valley floors ease from cell to cell (and vary along the way); the cactus desert is a biome of the hot deserts', () => {
+  // Along a main stem one piece ends where the next begins, at the same width: a river widens over a cell, not at a step.
+  const w = PL.make(PL.normalize({ seed: 909861 })), H = w.enableWater(), D = H.data, A = D.PCA, HS = D.HS, key = (o) => Math.round(A[o] * 2) + ',' + Math.round(A[o + 1] * 2) + ',' + Math.round(A[o + 2] * 2);
+  const startW = new Map(); for (let o = 0; o < A.length; o += HS) startW.set(key(o), A[o + 11]);
+  let joins = 0, smooth = 0, varied = 0; for (let o = 0; o < A.length; o += HS) { if (A[o + 19]) continue; const k = Math.round(A[o + 6] * 2) + ',' + Math.round(A[o + 7] * 2) + ',' + Math.round(A[o + 8] * 2), ws = startW.get(k); if (ws == null) continue;
+    joins++; if (Math.abs(ws - A[o + 17]) < 0.02) smooth++; if (Math.abs(A[o + 17] - A[o + 11]) > 0.05) varied++; }
+  assert.ok(joins > 1000 && smooth / joins > 0.97, `${smooth} of ${joins} joins at one width`); assert.ok(varied / joins > 0.5, 'and the width changes along a piece');
+  // The valleys' floors: each piece from its own half-width to the next's (HV 13: the 13th number the floor's half-width at b).
+  const V = D.VCA; let vs = 0, vd = 0; for (let o = 0; o < V.length; o += D.HV) { if (V[o + 11]) continue; vs++; if (Math.abs(V[o + 12] - V[o + 8]) > 0.01) vd++; } assert.ok(vs > 1000 && vd / vs > 0.5, `${vd} of ${vs} floors change width along their piece`);
+  // The cactus desert: last of the biomes (so every saved edit and tile keeps its biomes), found on the hot dry land of some planets.
+  assert.equal(PL.BIOME_IDS[PL.BIOME_IDS.length - 1], 'cactus'); assert.deepEqual(PL.LANDED.cactus, ['desert', 0.9]);
+  let n = 0; for (const seed of [7, 123]) { const p = PL.make({ seed }); fib(8000, (x, y, z) => { const e = p.elev(x, y, z, 20); if (e > 0 && p.biome(x, y, z, e, 0) === 'cactus') n++; }); } assert.ok(n > 50, `${n} cactus-desert samples`);
+});
+

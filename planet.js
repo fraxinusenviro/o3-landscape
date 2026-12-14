@@ -241,7 +241,7 @@
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
   const FLAT_MIN = 0.3; // a filled hollow deeper than this (m) under its water is filled with sediment to the water's level (see hydrology)
-  const LAKE_T = 0.25; // how much of the cells round a point must be lake (smoothly weighed) for it to be the lake's water (see ask)
+  const LAKE_T = 0.1; // how much of the cells round a point must be lake (smoothly weighed) for it to be the lake's water (see ask)
   const HS = 20; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral), 1 where it ends in the sea or a lake (flaring out)
   function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];

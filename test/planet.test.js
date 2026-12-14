@@ -288,13 +288,15 @@ test('the plan map: equirectangular, the sea blue and the land not, filled coars
 });
 
 test('valleys: cut below the ground along the drainage, floors never rising downstream, fans where streams leave the hills, the same each time', () => {
-  const p = { seed: 882744, radius: 5000 }, w = PL.make(p), D = w.hydroData(), V = D.VCA, HV = D.HV; assert.ok(D.valleys > 200, 'valleys: ' + D.valleys); assert.ok(D.fans > 0, 'fans');
+  const p = { seed: 882744, radius: 5000 }, w = PL.make(p), D = w.hydroData(), V = D.VCA, HV = D.HV; assert.ok(D.valleys > 200, 'valleys: ' + D.valleys); assert.ok(D.fans > 0, 'fans'); assert.ok(D.flats >= 0, 'flats counted');
   const mids = []; let falls = 0, n = 0;
-  for (let o = 0; o < V.length; o += HV) { if (V[o + 11]) { assert.ok(V[o + 10] > 0 && V[o + 9] >= 0.06 - 1e-6, 'a fan: a cone of a reach, sloping'); continue; } n++;
+  let flats = 0;
+  for (let o = 0; o < V.length; o += HV) { if (V[o + 11] === 2) { flats++; assert.ok(V[o + 9] === 0 && Math.abs(V[o + 10] - D.cell * 1.25) < 1e-2, 'a filled hollow: a level flat a cell and a quarter round'); continue; }
+    if (V[o + 11]) { assert.ok(V[o + 10] > 0 && V[o + 9] >= 0.06 - 1e-6, 'a fan: a cone of a reach, sloping'); continue; } n++;
     assert.ok(V[o + 6] >= V[o + 7] - 1e-3, 'the floor falls (or is level) downstream'); if (V[o + 6] > V[o + 7]) falls++;
     assert.ok(V[o + 8] > 0 && V[o + 9] > 0.2 && V[o + 10] > V[o + 8] && V[o + 10] <= D.cell, 'width, side and reach within a cell');
     if (n % 9 === 0) { const x = (V[o] + V[o + 3]) / 2, y = (V[o + 1] + V[o + 4]) / 2, z = (V[o + 2] + V[o + 5]) / 2, l = Math.hypot(x, y, z); mids.push([x / l, y / l, z / l]); } }
-  assert.ok(falls > n * 0.8, 'most floors fall');
+  assert.ok(falls > n * 0.8, 'most floors fall'); assert.equal(flats, D.flats, 'every filled hollow listed');
   // Each piece is listed under the cells at both its ends.
   let listed = 0; for (let k = 0; k + 1 < D.vfirst.length; k++) listed += D.vfirst[k + 1] - D.vfirst[k]; assert.equal(listed, D.VL.length); assert.ok(listed >= V.length / HV);
   // (The whole carve also keeps a lake's rim above its water, which can raise the ground beside a lake: the valleys alone here.)

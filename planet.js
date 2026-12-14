@@ -232,11 +232,15 @@
    *              The rivers run on these floors.
    *   FANS       where a steep stream or gully comes out on gentle ground (falling more than 12 % above, under 4 % below), a
    *              low cone of what it brought down, up to 6 m high, sloping away at 6 % or more.
+   *   FLATS      a hollow the fill raised but which is not kept as a lake (under ten cells and three metres deep) is filled
+   *              with sediment to its water's level, so a river crosses it on a flat of its own deposits, not in a channel
+   *              standing above the hollow (an aqueduct).
    * A lake in a dry climate (moisture under a quarter) is a salt pan, not water. The rivers are cut into the ground: their
    * bed below the water, their banks a hand above it, and the ground beside them no steeper than 0.3 down to them, so a
    * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
+  const FLAT_MIN = 0.3; // a filled hollow deeper than this (m) under its water is filled with sediment to the water's level (see hydrology)
   const HS = 20; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral), 1 where it ends in the sea or a lake (flaring out)
   function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
@@ -382,10 +386,18 @@
       // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
       if (A[k] >= AG && A[k] < 30e6 && UP[k] > 0.12 && S < 0.04) { const h0 = Math.min(6, (UP[k] - S) * cell * 0.12), rf = Math.min(cell * 0.8, h0 / 0.06); if (h0 > 0.5) { const a = at(k);
         VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1, 0); own.push(k, k); fans++; } } }
+    // FILLED HOLLOWS. Where the fill raised a hollow that is not kept as a lake (too small: the river runs through it), its
+    // water (the river's level, the fill's spill height) would stand above the ground there, in a channel banked above the
+    // hollow: an aqueduct. Instead the hollow is filled with what the water brought: a flat at the water's level (a hand
+    // above it where a stream runs, so the stream is cut into it), meeting the ground round it as the fans do. A cell's flat
+    // reaches a cell and a quarter, full to seven-eighths of a cell, so the flats of a hollow's cells cover it.
+    let flats = 0;
+    for (let k = 0; k < M; k++) { if (E[k] <= 0 || LK[k] >= 0 || VF[k] - E[k] < FLAT_MIN) continue; const lv = VF[k] + (ST[k] ? 0.15 : 0);
+      VC.push(P[k * 3] * R, P[k * 3 + 1] * R, P[k * 3 + 2] * R, P[k * 3] * R, P[k * 3 + 1] * R, P[k * 3 + 2] * R, lv, 0, 0, 0, cell * 1.25, 2, 0); own.push(k, k); flats++; }
     const VCA = Float32Array.from(VC), vfirst = new Int32Array(M + 1);
     for (let i = 0; i < own.length; i += 2) { vfirst[own[i] + 1]++; if (own[i + 1] !== own[i]) vfirst[own[i + 1] + 1]++; }
     for (let k = 0; k < M; k++) vfirst[k + 1] += vfirst[k]; const VL = new Int32Array(vfirst[M]); { const fill = vfirst.slice(0, M); for (let i = 0; i < own.length; i += 2) { VL[fill[own[i]]++] = i / 2; if (own[i + 1] !== own[i]) VL[fill[own[i + 1]]++] = i / 2; } }
-    const valleys = VC.length / HV - fans;
+    const valleys = VC.length / HV - fans - flats;
     const piece = (a, c, b, la, lb, w, wb, cls, out) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
       const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
       PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb, cls || 0, out || 0); };
@@ -404,7 +416,7 @@
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
-    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, A0, Ai, Ap };
+    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, flats, A0, Ai, Ap };
     D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
     // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
     // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
@@ -707,7 +719,7 @@
       for (let q = 0; q < 9; q++) { const c = near9[q]; if (q && c === near9[0]) continue; for (let s = vfirst[c]; s < vfirst[c + 1]; s++) { const o = VL[s] * HV, reach = VCA[o + 10];
         const ax = VCA[o], ay = VCA[o + 1], az = VCA[o + 2], ex = VCA[o + 3] - ax, ey = VCA[o + 4] - ay, ez = VCA[o + 5] - az, l2 = ex * ex + ey * ey + ez * ez || 1e-9, t = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / l2, 0, 1);
         const d = Math.hypot(px - ax - ex * t, py - ay - ey * t, pz - az - ez * t); if (d >= reach) continue; const fade = 1 - sstep(reach * 0.7, reach, d);
-        if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + (top - e) * fade); continue; } // a fan
+        if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + (top - e) * fade); continue; } // a fan (1), or a filled hollow's flat (2: no slope)
         const sfc = VCA[o + 6] + (VCA[o + 7] - VCA[o + 6]) * t + Math.max(0, d - VCA[o + 8] - (VCA[o + 12] - VCA[o + 8]) * t) * VCA[o + 9]; if (sfc < e) lo = Math.min(lo, e + (sfc - e) * fade); } }
       return hi > lo ? hi : lo;
     }

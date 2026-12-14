@@ -413,5 +413,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   show(lsGet(SRC));
-  window.OzoneProcUI = { show, select, openSource, build, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
+  window.OzoneProcUI = { show, select, openSource, build, set: (o, nm) => { if (nm != null) { name = nm; $p('pwName').value = nm; } set(o); }, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
 })();

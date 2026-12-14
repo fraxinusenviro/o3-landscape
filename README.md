@@ -29,6 +29,27 @@ The splash and the status bar show the running build's version (`version.js`). W
 edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
 deploy is a new build; raise the number in `version.js` for a release.
 
+## The start screen (`startscreen.js`)
+
+The start screen has a bar across its top: **Start · Projects · Library · Settings**. It opens on **Start**.
+
+- **Start** is where a project begins. Down the left: **＋ NEW PROJECT**, **Open project** (the Projects view) and
+  **Import** (an OZONE project file, or an elevation file: a GeoTIFF or an ESRI ASCII grid); then the **recent projects**,
+  grouped as real terrain, generated worlds and planet squares, with chips to show one kind (each row's **…** opens,
+  renames or removes it); then **templates** (lake country, a river valley, a coast, highland barrens, a dry planet, a wet
+  planet: each sets up its pane with a new seed, to be changed and generated); and the demonstration terrain. On the right
+  are the three **sources**, each with a picture: real terrain (the map), a procedural world (landform cards, **quick
+  presets** — gentle, natural, rugged, flooded, large — and **GENERATE WORLD**), and a planet (its settings in five tabs,
+  **World · Geology · Climate · Hydrology · Ecology**, the Ecology tab with a ring of the land's cover by biome, and
+  **GENERATE PLANET**).
+- **Projects** lists every project saved in this browser, with its picture and when it was last worked on, and every area
+  in the list that has no project yet, as one grid: search it by name, show one kind, open a project, save it as a file,
+  rename it or delete it (a project that is open cannot be deleted).
+- **Library** shows the scanned models the explorer draws in place of its own plants and stones (`library/index.json`), by role.
+- **Settings** holds the switches kept in this browser: terrain detail by distance, the surrounding country, detailed
+  plants on planets and high-quality planet drawing (each the same switch as the one in the app's panels), with where
+  projects are kept and the version.
+
 ## Opening the app, and OZONE Games (`launch.js`, `games/`)
 
 The app opens straight on the map: open a project or start a new one. The games have a site of their own, **OZONE Games**
@@ -124,7 +145,8 @@ a game level. From the console: `OzoneProcUI.generate({ seed, size, landform, re
 
 The third source on the start screen is a whole world: a sphere generated from a seed, with continents and seas, mountain
 belts, a climate, biomes and air. It needs no connection. The pane shows it from space as the settings change (drag the
-globe to turn it); **EXPLORE THE PLANET** opens it.
+globe to turn it); **GENERATE PLANET** opens it. The settings are in five tabs (World, Geology, Climate, Hydrology, Ecology); the
+Ecology tab shows a ring of the land's cover, the share of the land in each biome.
 
 | Setting | What it does |
 | --- | --- |
@@ -341,7 +363,7 @@ steeply, tributaries join their river, and the river runs into a lake or widens 
 river knows which way it flows and how fast (Manning's formula, from its depth and the fall of its bed: a lazy lowland
 river under 1 m/s, a mountain stream several), and where it falls steeply it runs in **rapids and falls** of white water. **Lakes** fill the basins: wherever the
 filled level stands more than 15 cm over the ground, the water lies at the basin's spill level, out to its rim; a pit of
-a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
+a few cells is not a lake (the river runs through it), and how full a lake stands depends on its water (below). Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. **A lake's outline** is a smooth curve over its cells (a quadratic
 B-spline of which cells are lake: not the cells' stair, nor a step that falls between a tile's points), and its bed
@@ -377,6 +399,35 @@ that sits on the ground (plants, stones, roads, the vehicle) follows them.
 Each cell's area is its true area on the sphere (a cube face's cells near its corners are smaller than those at its
 middle, by up to a factor of about five), so a stream starts at the same drained area anywhere. A basin in a dry climate is a
 salt pan only if little water reaches it: one fed by a large river stays a lake.
+
+**A lake stands where its water balances (1.71).** Each lake is reckoned as a ledger: what its basin gathers (the rain
+on it, by how wet the climate is, and what its rivers bring from lakes above) against what the sun takes from its
+surface (more in a dry climate, none in a wet one). A lake that gathers more than it loses fills to its sill and spills
+over it: an **open** lake, its river running on. One that loses more stands below its sill, at the level where the two
+are equal: a **closed** lake, with no outlet, its water salt. A closed lake that holds little against what it could hold
+is **seasonal** (wet in the wet season), and one that holds almost nothing is a **salt pan**, its basin a white floor. A
+closed lake sends nothing downstream; the basin's ground below the spill is drained into it, and the order the water
+is worked out in is kept downstream-first however the basins change. Each lake's ledger (`lakeLedger`: what comes in,
+what is held, what is lost to the sun, what goes on) is in the planet's water; the Geology and environment panel names a
+lake's kind. A wet planet has almost no closed lakes; a dry one has many, and salt pans.
+
+**The rivers' finished profiles.** After the valleys and fans are made, every river is checked against the ground it
+ends up on: **no water climbs** (each piece's level falls or holds downstream, a tributary meets its river at or above
+the river's level), no valley is cut below a lake's water beside it, and no lake's rim is built across a river passing
+well below the lake. A fan or flat is raised at most 6 m. Inside a lake the bed is held below the water at every level of
+detail, so the same islands show near and far.
+
+**Reach character (1.71).** Each river's reach is classed by its fall and its wetness: **bedrock** where it falls
+steeply (over 4 %: steps and rapids, large stones in its bed), **gravel** on moderate falls, **meandering** on gentle
+ones (a wider valley floor, small stones), and **wetland** where it is gentle and the ground wet and its drained area
+small (reedy, nearly stoneless). The River Rock Lab's bed and bank stones follow it. Streams begin by **slope and area
+together**: on steep ground a smaller drained area makes a channel (up to half the area on flat ground), so steep
+hillsides carry their heads higher.
+
+**The ground beside the water (1.71).** On gentle ground beside a meandering or gravel river, within a few of its widths
+and a couple of metres above its water, the land is **floodplain** (grass and scattered floodplain trees); along a
+wetland channel, and on the wet low shores of a lake, it is **marsh**. Both are new biomes of their own, laid out as such
+in a landed square.
 
 **Mountain surfaces.** High ground is bedded: where a mountain rises, its slopes break into **terraces** of harder
 strata (steps a few metres to tens of metres high, by the planet's relief, level and a little wavy), with steep risers
@@ -575,7 +626,7 @@ new rock exposure there is the planet's bed. The
 water and soil attributes are proxies from the planet's own ground, climate and drainage, not measurements. Adapted from
 STRATA v4; see `docs/STRATA-INTEGRATION.md`.
 
-**Geology and water on the start screen.** The planet chooser has a folded **Geology and water (experimental)** section:
+**Geology and water on the start screen.** The planet chooser's **Geology**, **Climate** and **Hydrology** tabs hold
 province size, folding, volcanism, rainfall, permeability and landscape evolution as sliders, and the four switches above
 (structural geology, hybrid routing, rock shapes the valleys, biomes follow the rock). They are the planet's own settings:
 kept with it, carried into any square landed on it, and the same switches as the globe's menus. **Preview** draws the disc
@@ -720,6 +771,12 @@ engine's biomes each of the planet's is laid out as). The ground beyond the squa
 listed in the recent areas as *Square of a planet*; a project keeps only the planet's settings and the point, and the
 square is generated again when it is opened. The **◍ GLOBE** button in the top bar goes back to the planet, over the
 square.
+
+**The same rivers and lakes in the square (1.71).** A landed square's rivers are the globe's: each keeps its reach id
+(so the river named on the globe is the one in the square), its lakes keep their ids and levels, and a river that comes
+into the square brings what it drains beyond it — the square's own hydrology is given that drained area where the river
+enters, and carries it down. Without that, a river entering a 1 km square would drain only the square and its halo. The
+hydrology panel says how many of the planet's rivers were kept by id and how many bring their area in.
 
 Limits, plainly: what is done to a square (earthworks, paint, placed objects) is not drawn back onto the globe, and
 work on the globe is kept in the browser it was done in, not in a project file. A square landed before the globe was

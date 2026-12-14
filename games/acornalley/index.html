@@ -320,19 +320,33 @@
     </div></div>
     <div id="mapPicker" class="map-picker" hidden role="dialog" aria-modal="true" aria-labelledby="mpTitle">
       <div class="mp-card">
+        <nav class="mp-nav" aria-label="OZONE">
+          <div class="mp-side-brand"><img src="brand/ozone_logo_96.png" alt="" width="30" height="30" /><div><img src="brand/ozone_word_light.png" alt="OZONE" width="84" height="22" /><small>TERRAIN &amp; VEGETATION ENGINE</small></div></div>
+          <div class="mp-nav-tabs" role="tablist"><button type="button" role="tab" class="active" aria-selected="true" data-view="start">Start</button><button type="button" role="tab" aria-selected="false" data-view="projects">Projects</button><button type="button" role="tab" aria-selected="false" data-view="library">Library</button><button type="button" role="tab" aria-selected="false" data-view="settings">Settings</button></div>
+          <button id="mpClose" class="modal-close mp-nav-close mp-close-x" type="button" aria-label="Close">×</button>
+        </nav>
+        <div class="mp-body" data-view="start">
         <aside class="mp-side" aria-label="Projects and areas of interest">
-          <div class="mp-side-brand"><img src="brand/ozone_logo_96.png" alt="" width="34" height="34" /><div><img src="brand/ozone_word_light.png" alt="OZONE" width="92" height="24" /><small>TERRAIN &amp; VEGETATION ENGINE</small></div></div>
-          <button id="mpNew" class="primary-button mp-new" type="button" title="Name a new project and place its area of interest on the map">＋ NEW PROJECT / AOI</button>
-          <div class="eyebrow mp-side-head">RECENT AREAS</div>
+          <button id="mpNew" class="primary-button mp-new" type="button" title="Name a new project and place its area of interest on the map">＋ NEW PROJECT</button>
+          <div class="mp-side-acts">
+            <button id="mpOpenProj" class="mp-side-btn" type="button" title="Every project and area kept in this browser"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open project…</button>
+            <button id="mpImport" class="mp-side-btn" type="button" aria-haspopup="menu" title="Bring in an OZONE project file, or an elevation file of your own"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 19h16"/></svg>Import terrain / project…</button>
+            <div id="mpImportMenu" class="mp-menu" role="menu" hidden><button type="button" role="menuitem" data-import="project">OZONE project file (.json)</button><button type="button" role="menuitem" data-import="dem">Elevation file (GeoTIFF, ASCII grid)</button></div>
+            <input type="file" id="mpImportFile" accept=".json,application/json" hidden />
+          </div>
+          <div class="mp-side-head"><span class="eyebrow">RECENT PROJECTS</span></div>
+          <div class="mp-filter" role="radiogroup" aria-label="Show projects of one kind"><button type="button" class="active" data-pf="all" role="radio" aria-checked="true">All</button><button type="button" data-pf="real" role="radio" aria-checked="false">Real</button><button type="button" data-pf="procedural" role="radio" aria-checked="false">Generated</button><button type="button" data-pf="planet" role="radio" aria-checked="false">Planet</button></div>
           <div id="mpRecent" class="mp-recent" role="list"></div>
+          <div class="mp-side-head"><span class="eyebrow">TEMPLATES</span></div>
+          <div id="mpTemplates" class="mp-templates"></div>
           <button id="mpDemo" class="quiet-button mp-demo" type="button" title="A synthetic Cobequid Hills-inspired landscape — illustrative, not surveyed">Explore the demonstration terrain →</button>
         </aside>
         <div class="mp-main">
-        <div class="mp-head"><div><div class="eyebrow" id="mpEyebrow">TERRAIN SOURCE / HRDEM</div><h2 id="mpTitle">Choose an area of Atlantic Canada</h2></div><button type="button" class="update-button oz-update mp-update" hidden title="A newer version has been published. Click to load it (what is kept in this browser stays)"><span class="tiny-dot"></span>UPDATE AVAILABLE</button><button id="mpClose" class="modal-close" aria-label="Close">×</button></div>
+        <div class="mp-head"><div><div class="eyebrow" id="mpEyebrow">TERRAIN SOURCE / HRDEM</div><h2 id="mpTitle">Choose an area of Atlantic Canada</h2></div><button type="button" class="update-button oz-update mp-update" hidden title="A newer version has been published. Click to load it (what is kept in this browser stays)"><span class="tiny-dot"></span>UPDATE AVAILABLE</button></div>
         <div class="mp-src" role="tablist" aria-label="Where the terrain comes from">
-          <button type="button" class="mp-src-tab active" data-src="real" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></svg><b>Real terrain</b><small>A square of Atlantic Canada from LiDAR (NRCan HRDEM), placed on the map.</small></button>
-          <button type="button" class="mp-src-tab" data-src="proc" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19l5.5-9 3.5 5 2.5-3.5L21 19z"/><path d="M17.5 4.5v3M16 6h3"/><circle cx="7" cy="5.5" r="1.2"/></svg><b>Procedural world</b><small>A landscape made from scratch — ground, water and biomes — from a seed. Works offline.</small></button>
-          <button type="button" class="mp-src-tab" data-src="planet" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4.5 9.5c3 1.5 5-1 7.5.5s2 4 5 3.5M7 18c1.5-2 4-1.5 5-3"/></svg><b>Small planet</b><small>A whole generated world to orbit, fly over and walk on — then land anywhere and open that square as a project.</small></button>
+          <button type="button" class="mp-src-tab active" data-src="real" role="tab" aria-selected="true"><canvas class="mp-src-thumb" data-thumb="real" width="160" height="96" aria-hidden="true"></canvas><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></svg><b>Real terrain</b><small>A square of Atlantic Canada from LiDAR (NRCan HRDEM), placed on the map.</small></button>
+          <button type="button" class="mp-src-tab" data-src="proc" role="tab" aria-selected="false"><canvas class="mp-src-thumb" data-thumb="proc" width="160" height="96" aria-hidden="true"></canvas><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19l5.5-9 3.5 5 2.5-3.5L21 19z"/><path d="M17.5 4.5v3M16 6h3"/><circle cx="7" cy="5.5" r="1.2"/></svg><b>Procedural world</b><small>A landscape made from scratch — ground, water and biomes — from a seed. Works offline.</small></button>
+          <button type="button" class="mp-src-tab" data-src="planet" role="tab" aria-selected="false"><canvas class="mp-src-thumb" data-thumb="planet" width="160" height="96" aria-hidden="true"></canvas><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4.5 9.5c3 1.5 5-1 7.5.5s2 4 5 3.5M7 18c1.5-2 4-1.5 5-3"/></svg><b>Small planet</b><small>A whole generated world to orbit, fly over and walk on — then land anywhere and open that square as a project.</small></button>
         </div>
         <div id="plPane" class="pw-pane pl-pane" hidden>
           <div class="pw-view">
@@ -341,6 +355,8 @@
             <div id="plLegend" class="pw-legend"></div>
           </div>
           <div class="pw-form">
+            <div class="pl-tabs" role="tablist" aria-label="The planet's settings"><button type="button" role="tab" data-pltab="world" class="active" aria-selected="true">World</button><button type="button" role="tab" data-pltab="geology" aria-selected="false">Geology</button><button type="button" role="tab" data-pltab="climate" aria-selected="false">Climate</button><button type="button" role="tab" data-pltab="hydrology" aria-selected="false">Hydrology</button><button type="button" role="tab" data-pltab="ecology" aria-selected="false">Ecology</button></div>
+          <div class="pl-tab" data-pltab="world" role="tabpanel">
             <div class="mp-opts mp-project">
               <label>Planet <input id="plName" type="text" maxlength="60" placeholder="Planet name" /></label>
               <label title="The number the planet is grown from: the same seed and settings always give the same planet">Seed <input id="plSeed" type="number" min="1" max="999999" step="1" /></label>
@@ -356,42 +372,64 @@
               <label title="How high the mountains stand">Relief <input id="plRelief" class="range" type="range" min="0.4" max="2" step="0.05" /><output id="plReliefValue"></output></label>
               <label title="Rolling: smooth rounded uplands. Natural: crested mountains in places. Ranges: long chains of sharp ridges over more of the land">Mountains <select id="plRidge"><option value="-1">Rolling</option><option value="0">Natural</option><option value="1">Ranges</option></select></label>
               <label title="Higher: the peaks keep their height while the slopes and hills below them fall away. Lower: fuller, rounder mountains">Sharpness <input id="plSharp" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plSharpValue"></output></label>
+            </div>
+            <div class="mp-opts">
               <label title="A network of roads between towns, made with the rivers: paved main roads and gravel lanes, with bridges and cuttings. Drive them in the globe's Drive mode" class="pl-check"><input id="plRoads" type="checkbox" /> Roads</label>
+            </div>
+          </div>
+          <div class="pl-tab" data-pltab="geology" role="tabpanel" hidden>
+            <div class="mp-opts pw-sliders">
+              <label title="How large the geological provinces are: smaller makes a patchwork of many rock types, larger makes a few wide ones">Province size <input id="plProv" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plProvValue"></output></label>
+              <label title="How strongly the bedrock is folded and tilted: 0 leaves the beds flat-lying">Folding <input id="plFold" class="range" type="range" min="0" max="2" step="0.05" /><output id="plFoldValue"></output></label>
+              <label title="How much of the planet is volcanic: 0 makes no volcanic provinces at all">Volcanism <input id="plVolc" class="range" type="range" min="0" max="2" step="0.05" /><output id="plVolcValue"></output></label>
+              <label title="How far the landscape is worn down by its rivers and slopes, on the rock's erodibility: 0 is off">Landscape evolution <input id="plEvolve" class="range" type="range" min="0" max="2" step="0.25" /><output id="plEvolveValue"></output></label>
+            </div>
+            <div class="mp-opts">
+              <label class="pl-check" title="Rock formations drawn from the structural geology (folded and faulted beds) rather than as scattered outcrops"><input id="plGeo" type="checkbox" /> Structural geology</label>
+              <label class="pl-check" title="Valleys cut deeper in soft rock and stay shallow in hard rock"><input id="plIncise" type="checkbox" /> Rock shapes the valleys</label>
+              <button id="plGeoReset" class="mp-chip" type="button" title="Back to the planet as it is made without these settings">Reset</button>
+            </div>
+          </div>
+          <div class="pl-tab" data-pltab="climate" role="tabpanel" hidden>
+            <div class="mp-opts pw-sliders">
               <label title="Colder: larger ice caps, tundra and boreal forest. Warmer: deserts, savanna and tropical forest">Climate <input id="plTemp" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plTempValue"></output></label>
+              <label title="Drier or wetter than the climate alone makes it: changes the biomes, and how much water the rivers carry">Rainfall <input id="plRain" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plRainValue"></output></label>
+            </div>
+            <p class="pl-tab-note">The climate sets the biomes and how much water the rivers carry; the lakes stand where what they gather balances what they lose to the sun, so a drier planet has more closed lakes and salt pans.</p>
+          </div>
+          <div class="pl-tab" data-pltab="hydrology" role="tabpanel" hidden>
+            <div class="mp-opts pw-sliders">
+              <label title="How freely water moves through the ground. Higher: the water table lies deeper and the ground drains. Lower: it stands near the surface and wetlands spread">Permeability <input id="plPerm" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plPermValue"></output></label>
+              <label title="Drained area (ha, weighted by how wet the climate is) where a dry ephemeral bed begins: it runs only after rain, a channel and valley with no water in it. 0: no ephemeral beds">Ephemeral from <input id="plChe" type="number" min="0" max="500" step="0.5" /> ha</label>
+              <label title="Drained area (ha) where an intermittent watercourse begins: shallow water down the middle of its bed for part of the year. 0: no intermittent reach">Intermittent from <input id="plChi" type="number" min="0" max="500" step="0.5" /> ha</label>
+              <label title="Drained area (ha) where a permanent watercourse begins: water the whole width of its bed all year">Permanent from <input id="plChp" type="number" min="1" max="500" step="0.5" /> ha</label>
+            </div>
+            <div class="mp-opts">
+              <label class="pl-check" title="Streams begin from small drained areas, in three kinds: ephemeral dry beds, intermittent watercourses and permanent ones, each from the area set beside. Off: streams begin at about a third of a square kilometre, all permanent"><input id="plClasses" type="checkbox" /> Watercourse classes</label>
+              <label class="pl-check" title="The streams join into branching trees: a larger channel's valley takes in the smaller ones beside it, and the paths down even slopes wander and meet, rather than running side by side to the sea"><input id="plDendr" type="checkbox" /> Dendritic drainage</label>
+              <label class="pl-check" title="Rivers routed by spreading flow on open slopes and single channels in valleys, rather than steepest descent alone"><input id="plRoute" type="checkbox" /> Hybrid river routing</label>
+            </div>
+          </div>
+          <div class="pl-tab" data-pltab="ecology" role="tabpanel" hidden>
+            <div class="pl-eco">
+              <canvas id="plDonut" width="168" height="168" role="img" aria-label="Land cover: the share of each biome"></canvas>
+              <div id="plDonutKey" class="pl-donut-key"></div>
             </div>
             <div class="mp-opts pw-sliders">
               <label title="How open the land is. 0: forest wherever the climate makes forest. Higher: clearings widen and join, and the forest keeps to stands and copses. The climate and biomes underneath stay as they are">Openness <input id="plOpen" class="range" type="range" min="0" max="1" step="0.05" /><output id="plOpenValue"></output></label>
               <label title="How thickly the trees stand within the forest that remains: fewer or more of the same trees (thinning takes some away and moves none)">Forest density <input id="plDens" class="range" type="range" min="0.25" max="1.75" step="0.05" /><output id="plDensValue"></output></label>
               <label title="No forest: the forests become their open country (meadow, heath, montane grassland); the scattered trees of savanna and grassland stay. No trees: not a tree anywhere; shrubs and ground plants stay">Forest <select id="plCover"><option value="0">As the climate makes it</option><option value="1">No forest</option><option value="2">No trees at all</option></select></label>
             </div>
-            <details class="pl-geo" id="plGeoBox"><summary title="The planet's rocks and groundwater, set before it is made and seen on the globe above (experimental: with these at their defaults the planet is made as it always was)">Geology and water <small>(experimental)</small></summary>
-              <div class="mp-opts">
-                <label title="What the globe above shows: the planet as seen from space, or one of the geology and water layers. Water layers work the rivers out first, which takes a moment">Preview <select id="plPreview"><option value="off">The planet</option></select></label>
-                <small class="mp-cellnote" id="plGeoNote"></small>
-              </div>
-              <div class="mp-opts pw-sliders">
-                <label title="How large the geological provinces are: smaller makes a patchwork of many rock types, larger makes a few wide ones">Province size <input id="plProv" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plProvValue"></output></label>
-                <label title="How strongly the bedrock is folded and tilted: 0 leaves the beds flat-lying">Folding <input id="plFold" class="range" type="range" min="0" max="2" step="0.05" /><output id="plFoldValue"></output></label>
-                <label title="How much of the planet is volcanic: 0 makes no volcanic provinces at all">Volcanism <input id="plVolc" class="range" type="range" min="0" max="2" step="0.05" /><output id="plVolcValue"></output></label>
-                <label title="Drier or wetter than the climate alone makes it: changes the biomes, and how much water the rivers carry">Rainfall <input id="plRain" class="range" type="range" min="-1" max="1" step="0.1" /><output id="plRainValue"></output></label>
-                <label title="How freely water moves through the ground. Higher: the water table lies deeper and the ground drains. Lower: it stands near the surface and wetlands spread">Permeability <input id="plPerm" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plPermValue"></output></label>
-                <label title="How far the landscape is worn down by its rivers and slopes, on the rock's erodibility: 0 is off">Landscape evolution <input id="plEvolve" class="range" type="range" min="0" max="2" step="0.25" /><output id="plEvolveValue"></output></label>
-                <label title="Drained area (ha, weighted by how wet the climate is) where a dry ephemeral bed begins: it runs only after rain, a channel and valley with no water in it. 0: no ephemeral beds">Ephemeral from <input id="plChe" type="number" min="0" max="500" step="0.5" /> ha</label>
-                <label title="Drained area (ha) where an intermittent watercourse begins: shallow water down the middle of its bed for part of the year. 0: no intermittent reach">Intermittent from <input id="plChi" type="number" min="0" max="500" step="0.5" /> ha</label>
-                <label title="Drained area (ha) where a permanent watercourse begins: water the whole width of its bed all year">Permanent from <input id="plChp" type="number" min="1" max="500" step="0.5" /> ha</label>
-              </div>
-              <div class="mp-opts">
-                <label class="pl-check" title="Rock formations drawn from the structural geology (folded and faulted beds) rather than as scattered outcrops"><input id="plGeo" type="checkbox" /> Structural geology</label>
-                <label class="pl-check" title="Rivers routed by spreading flow on open slopes and single channels in valleys, rather than steepest descent alone"><input id="plRoute" type="checkbox" /> Hybrid river routing</label>
-                <label class="pl-check" title="Valleys cut deeper in soft rock and stay shallow in hard rock"><input id="plIncise" type="checkbox" /> Rock shapes the valleys</label>
-                <label class="pl-check" title="Streams begin from small drained areas, in three kinds: ephemeral dry beds, intermittent watercourses and permanent ones, each from the area set beside. Off: streams begin at about a third of a square kilometre, all permanent"><input id="plClasses" type="checkbox" /> Watercourse classes</label>
-                <label class="pl-check" title="The streams join into branching trees: a larger channel's valley takes in the smaller ones beside it, and the paths down even slopes wander and meet, rather than running side by side to the sea"><input id="plDendr" type="checkbox" /> Dendritic drainage</label>
-                <label class="pl-check" title="The biomes follow the rock as well as the climate: volcanic ground grows its own plants"><input id="plGbio" type="checkbox" /> Biomes follow the rock</label>
-                <button id="plGeoReset" class="mp-chip" type="button" title="Back to the planet as it is made without these settings">Reset</button>
-              </div>
-            </details>
+            <div class="mp-opts">
+              <label class="pl-check" title="The biomes follow the rock as well as the climate: volcanic ground grows its own plants"><input id="plGbio" type="checkbox" /> Biomes follow the rock</label>
+            </div>
+          </div>
+            <div class="mp-opts pl-preview-row" id="plGeoBox">
+              <label title="What the globe above shows: the planet as seen from space, or one of the geology and water layers. Water layers work the rivers out first, which takes a moment">Preview <select id="plPreview"><option value="off">The planet</option></select></label>
+              <small class="mp-cellnote" id="plGeoNote"></small>
+            </div>
             <div id="plStatus" class="mp-status" role="status" aria-live="polite"></div>
-            <div class="mp-actions pw-actions"><button id="plCancel" class="quiet-button mp-cancel" type="button">Close</button><button id="plGo" class="primary-button mp-load" type="button">EXPLORE THE PLANET <span class="button-arrow">→</span></button></div>
+            <div class="mp-actions pw-actions"><button id="plCancel" class="quiet-button mp-cancel" type="button">Close</button><button id="plGo" class="primary-button mp-load" type="button">GENERATE PLANET <span class="button-arrow">→</span></button></div>
             <p class="mp-note">The planet is scenery: continents, seas, climate and biomes from a seed, with air that scatters the sun. Orbit it, fly, or walk; trees grow around you as you go. To work on a place — hydrology, biome paint, earthworks, the studios — land there: a flat square of it opens as a project. Squares you have landed are listed on the left.</p>
           </div>
         </div>
@@ -402,6 +440,7 @@
             <div id="pwLegend" class="pw-legend"></div>
           </div>
           <div class="pw-form">
+            <div class="pw-presets"><span class="eyebrow">QUICK PRESETS</span><div id="pwPresets" class="pw-preset-row"></div></div>
             <div class="pw-forms" id="pwForms" role="radiogroup" aria-label="Landform"></div>
             <div class="mp-opts mp-project">
               <label>Project <input id="pwName" type="text" maxlength="60" placeholder="Project name" /></label>
@@ -462,6 +501,19 @@
         </div>
         <p class="mp-note">Bare-earth DTM from NRCan HRDEM (1 m mosaic, 2 m where 1 m is absent). Only areas flown with LiDAR have coverage — the hillshade overlay shows where. Hydrology is modelled on the square plus a surrounding halo. Mapped water comes from the NS Topographic Database and is available in Nova Scotia only.</p>
         </div>
+        </div>
+        <section class="mp-view" data-view="projects" hidden aria-label="Projects">
+          <div class="mp-view-head"><div><div class="eyebrow">OZONE / PROJECTS</div><h2>Projects</h2></div><input id="mpProjSearch" type="search" placeholder="Find a project" aria-label="Find a project" /><div class="mp-filter" role="radiogroup" aria-label="Show projects of one kind"><button type="button" class="active" data-pf="all" role="radio" aria-checked="true">All</button><button type="button" data-pf="real" role="radio" aria-checked="false">Real terrain</button><button type="button" data-pf="procedural" role="radio" aria-checked="false">Generated worlds</button><button type="button" data-pf="planet" role="radio" aria-checked="false">Planet squares</button></div></div>
+          <div id="mpProjGrid" class="mp-proj-grid" role="list"></div>
+        </section>
+        <section class="mp-view" data-view="library" hidden aria-label="Library">
+          <div class="mp-view-head"><div><div class="eyebrow">OZONE / LIBRARY</div><h2>Library</h2></div></div>
+          <div id="mpLibrary" class="mp-lib"></div>
+        </section>
+        <section class="mp-view" data-view="settings" hidden aria-label="Settings">
+          <div class="mp-view-head"><div><div class="eyebrow">OZONE / SETTINGS</div><h2>Settings</h2></div></div>
+          <div id="mpSettings" class="mp-settings"></div>
+        </section>
       </div>
     </div>
     <div id="helpModal" class="modal-backdrop" hidden><div class="modal"><button id="closeHelp" class="modal-close" aria-label="Close">×</button><div class="eyebrow">FIELD NOTES / 001</div><h2>Entering the landscape</h2><p>Explore a procedurally generated Cobequid Hills-inspired landscape, or load real NRCan HRDEM terrain by placing a square anywhere on a map of Atlantic Canada (or import a clipped raster). The demonstration terrain and vegetation are illustrative, not an actual reconstruction.</p><div class="help-grid"><div><strong>W A S D</strong><small>Move through the environment</small></div><div><strong>MOUSE / DRAG</strong><small>Look around, orbit in orbit mode</small></div><div><strong>SHIFT</strong><small>Sprint or faster flight</small></div><div><strong>SPACE / CTRL</strong><small>Rise / descend in flight mode</small></div><div><strong>ESC</strong><small>Release mouse pointer</small></div><div><strong>MOUSE WHEEL</strong><small>Zoom in orbit mode</small></div></div><p class="subtle-note">For real HRDEM, use a DTM GeoTIFF in a metre-based projected CRS, ideally cropped to approximately 500 × 500 m. GeoTIFF decoding uses geotiff.js loaded on demand via CDN. ESRI ASCII grids (.asc) work offline.</p><button class="primary-button modal-start" id="startExploring">BEGIN EXPLORING →</button></div></div>
@@ -541,6 +593,7 @@
   <script src="planetgeology.js" defer></script>
   <script src="planetenv.js" defer></script>
   <script src="planetview.js" defer></script>
+  <script src="startscreen.js" defer></script>
   <script src="viewtabs.js" defer></script>
   <script src="workspace.js" defer></script>
   <script src="sheet.js" defer></script>

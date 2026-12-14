@@ -565,3 +565,72 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .pv-cad[hidden],.pv-modes[hidden]{display:none}
 @container pvmap (max-width:560px){.pv-cadb span{display:none}.pv-cadb{padding:0 5px}.pv-cad input{width:110px}}
 @container pvmap (max-width:360px){.pv-cad select{display:none}.pv-cad input{width:84px}}
+/* 1.71 THE START SCREEN: a top bar (Start · Projects · Library · Settings) over the picker; Start is the sidebar and the panes. */
+.mp-card{flex-direction:column;padding:0;gap:0}
+.mp-nav{display:flex;align-items:center;gap:22px;padding:10px 16px;border-bottom:1px solid var(--line);background:#0c1a18;border-radius:8px 8px 0 0;flex:0 0 auto}
+.mp-nav .mp-side-brand{padding:0;border:0}
+.mp-nav-tabs{display:flex;gap:4px;flex:1}
+.mp-nav-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9bcb3;font:600 12.5px 'Space Grotesk',system-ui,sans-serif;letter-spacing:.6px;padding:8px 12px;cursor:pointer}
+.mp-nav-tabs button:hover{color:#e9f2ed}.mp-nav-tabs button.active{color:#e9f2ed;border-bottom-color:var(--lime)}
+.mp-nav-close{position:static}
+.mp-body{flex:1 1 auto;min-height:0;display:flex}.mp-body[hidden]{display:none}
+.mp-side{border-radius:0 0 0 8px;overflow:auto}
+.mp-side-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative}
+.mp-side-btn{display:flex;align-items:center;justify-content:center;gap:6px;height:32px;background:#ffffff08;border:1px solid #ffffff22;border-radius:4px;color:#cfe1d6;font-size:11px;cursor:pointer}
+.mp-side-btn:hover{border-color:#9ecf7c;color:#e9f2ed}
+.mp-menu{position:absolute;z-index:5;right:0;top:calc(100% + 4px);min-width:200px;display:flex;flex-direction:column;background:#102421;border:1px solid #89ad9a66;border-radius:5px;box-shadow:0 12px 30px #0009;padding:4px}
+.mp-menu[hidden]{display:none}
+.mp-menu button{background:none;border:0;color:#d9e8df;text-align:left;font-size:12px;padding:7px 10px;border-radius:3px;cursor:pointer}.mp-menu button:hover,.mp-menu button:focus-visible{background:#ffffff12;color:#fff}
+.mp-aoi{position:relative}.mp-aoi .mp-menu{top:calc(100% - 2px);min-width:170px}
+.mp-filter{display:flex;flex-wrap:wrap;gap:4px}
+.mp-filter button{background:#ffffff06;border:1px solid #ffffff1c;color:#b5c7be;font-size:10.5px;padding:3px 8px;border-radius:10px;cursor:pointer}
+.mp-filter button:hover{border-color:#9ecf7c}.mp-filter button.active{background:#375f49;border-color:#9ecf7c;color:#e9f2ed}
+.mp-group{font-size:9.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#8fa79c;padding:6px 2px 2px}.mp-group small{font-weight:400;color:#6f857b;letter-spacing:0}
+.mp-recent{flex:1 1 140px}
+.mp-templates{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mp-tpl{display:flex;flex-direction:column;gap:2px;text-align:left;background:#ffffff06;border:1px solid #ffffff1c;border-radius:4px;padding:6px 8px;color:#cfe1d6;cursor:pointer;min-width:0}
+.mp-tpl b{font-size:11px;color:#e4eecf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mp-tpl small{font-size:9.5px;color:#93a99f;line-height:1.3}
+.mp-tpl:hover{border-color:#9ecf7c;background:#ffffff0d}
+/* The source cards, with a picture of each. */
+.mp-src-tab{grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;padding:0 0 8px;overflow:hidden}
+.mp-src-thumb{grid-column:1/-1;width:100%;height:78px;display:block;margin-bottom:6px;background:#0d1a1b;border-bottom:1px solid #47665c66;object-fit:cover}
+.mp-src-tab svg{grid-row:2/4;margin-left:12px}.mp-src-tab b,.mp-src-tab small{padding-right:12px}
+/* The planet's settings, in tabs. */
+.pl-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.pl-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9bcb3;font-size:12px;letter-spacing:.4px;padding:7px 11px;cursor:pointer}
+.pl-tabs button:hover{color:#e9f2ed}.pl-tabs button.active{color:#e9f2ed;border-bottom-color:var(--lime)}
+.pl-tab{display:flex;flex-direction:column;gap:10px;min-height:150px}.pl-tab[hidden]{display:none}
+.pl-tab-note{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.pl-eco{display:flex;gap:16px;align-items:center}
+#plDonut{width:140px;height:140px;flex:0 0 auto}
+.pl-donut-key{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-size:10.5px;color:#b8c8c0;flex:1}
+.pl-donut-key span{display:flex;align-items:center;gap:6px;min-width:0}.pl-donut-key i{width:10px;height:10px;border-radius:2px;flex:0 0 auto;border:1px solid #0006}.pl-donut-key b{margin-left:auto;color:#e9f2ed;font-weight:600;font-variant-numeric:tabular-nums}
+.pl-preview-row{border-top:1px solid var(--line);padding-top:8px}
+.pw-presets{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pw-preset-row{display:flex;gap:5px;flex-wrap:wrap}.pw-preset-row .mp-chip{height:26px;padding:0 10px}
+/* Projects, Library, Settings. */
+.mp-view{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}.mp-view[hidden]{display:none}
+.mp-view-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}.mp-view-head>div:first-child{flex:1}.mp-view-head h2{margin:4px 0 0;font:600 20px 'Space Grotesk',system-ui,sans-serif}
+#mpProjSearch{background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;height:30px;padding:0 10px;font:inherit;font-size:12px;width:220px}
+.mp-view-note{margin:0;color:var(--muted);font-size:12px;line-height:1.5;max-width:720px}
+.mp-view .mp-empty{color:var(--muted);font-size:12px;line-height:1.5}
+.mp-proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.mp-proj{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 6px;border:1px solid #47665c88;border-radius:6px;background:#1b302b;padding:0 0 9px;cursor:pointer;overflow:visible}
+.mp-proj:hover,.mp-proj:focus-visible{border-color:#9ecf7c;outline:none}
+.mp-proj-pic{grid-column:1/-1;height:112px;border-radius:5px 5px 0 0;overflow:hidden;background:#0d1a1b;margin-bottom:6px}
+.mp-proj-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.mp-proj-pic.none{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#13241f 0 8px,#162a24 8px 16px)}.mp-proj-pic.none span{color:#6f8a7e;font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+.mp-proj b{padding-left:10px;font-size:12.5px;color:#e9f2ed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-proj small{grid-column:1;padding-left:10px;font-size:10.5px;color:#9fb0a5}
+.mp-proj-more{grid-row:2/4;grid-column:2;align-self:center;margin-right:8px;width:26px;height:26px;border:1px solid #ffffff22;background:#ffffff08;color:#cfe1d6;border-radius:3px;cursor:pointer}
+.mp-proj-more:hover{border-color:#9ecf7c}
+.mp-proj .mp-menu{top:auto;bottom:-4px;transform:translateY(100%)}
+.mp-lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.mp-lib-role{border:1px solid #47665c88;border-radius:6px;background:#1b302b;padding:10px 12px}
+.mp-lib-role h3{margin:0 0 6px;font:600 12px 'Space Grotesk',system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#c9ee9d}.mp-lib-role h3 small{color:#8fa79c;font-weight:400}
+.mp-lib-item{padding:4px 0;border-top:1px solid #ffffff0d}.mp-lib-item b{display:block;font-size:12px;color:#e9f2ed;font-weight:500}.mp-lib-item small{font-size:10px;color:#93a99f}
+.mp-lib-facts{display:flex;gap:18px;color:var(--muted);font-size:11.5px}.mp-lib-facts b{color:#e9f2ed}
+.mp-settings{display:flex;flex-direction:column;gap:8px;max-width:640px}
+.mp-set{display:flex;gap:12px;align-items:flex-start;border:1px solid #47665c66;border-radius:6px;background:#1b302b;padding:10px 12px;cursor:pointer}
+.mp-set input{margin-top:3px;accent-color:#9ecf7c}.mp-set b{display:block;font-size:12.5px;color:#e9f2ed;font-weight:600}.mp-set small{display:block;font-size:11px;color:#9fb0a5;line-height:1.45;margin-top:2px}
+.mp-set-info{cursor:default;background:#ffffff05}
+@media(max-width:860px){.mp-nav{gap:10px;flex-wrap:wrap;padding:8px 10px}.mp-nav .mp-side-brand small{display:none}.mp-nav-tabs{order:3;flex-basis:100%;overflow-x:auto}.mp-body{flex-direction:column;overflow:auto}.mp-side{border-radius:0}.mp-src-thumb{height:56px}.mp-view{padding:12px}#mpProjSearch{width:100%}.pl-eco{flex-direction:column;align-items:flex-start}}

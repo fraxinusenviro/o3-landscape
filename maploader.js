@@ -240,13 +240,19 @@ function writeAois(a){try{localStorage.setItem(AOI_STORE,JSON.stringify(a.slice(
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function ago(t){const d=(Date.now()-t)/1000;return d<90?'just now':d<5400?Math.round(d/60)+' min ago':d<129600?Math.round(d/3600)+' h ago':Math.round(d/86400)+' days ago';}
 function defaultName(lat,lon){return`Area at ${Math.abs(lat).toFixed(3)}° N, ${Math.abs(lon).toFixed(3)}° W`;}
+// The recent projects, newest first: of one kind (aoiFilter: all, real, procedural, planet), or of all, under a heading for each.
+let aoiFilter='all';
+const aoiKind=a=>a.kind==='planet'?'planet':a.kind==='procedural'?'procedural':'real',AOI_GROUP={real:'Real terrain',procedural:'Generated worlds',planet:'Planet squares'};
 function renderAois(){
-  const list=readAois().sort((a,b)=>(b.opened||0)-(a.opened||0)),el=$('mpRecent');
-  if(!list.length){el.innerHTML='<div class="mp-empty">No areas yet. Start a <b>new project</b>: name it, place the square on LiDAR coverage, choose how it is vegetated, and load it. It will be listed here next time.</div>';return;}
-  el.innerHTML=list.map(a=>`<div class="mp-aoi${a.id===activeId?' active':''}" role="listitem" data-aoi="${esc(a.id)}" title="${esc(a.name)}${isProc(a)?' · a generated world':` · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}`}"><b>${esc(a.name)}</b><small>${a.size>=1000?a.size/1000+' km':a.size+' m'} · ${a.kind==='planet'?'Square of a planet':isProc(a)?'Procedural world':esc(VEG_LABEL[a.mode==='blank'?'blank':a.veg]||'')}${a.wacky?' · Wacky':''} · ${ago(a.opened||a.created)}</small>
-    <span class="mp-aoi-tools"><button class="mp-open" data-open title="Load this area">OPEN</button><button data-rename title="Rename">✎</button><button data-del title="Remove from the list">✕</button></span></div>`).join('');
+  const all=readAois().sort((a,b)=>(b.opened||0)-(a.opened||0)),list=aoiFilter==='all'?all:all.filter(a=>aoiKind(a)===aoiFilter),el=$('mpRecent');
+  if(!all.length){el.innerHTML='<div class="mp-empty">No projects yet. Start a <b>new project</b>: name it, place the square on LiDAR coverage, choose how it is vegetated, and load it — or generate a world or a planet. It will be listed here next time.</div>';return;}
+  if(!list.length){el.innerHTML=`<div class="mp-empty">No ${esc(AOI_GROUP[aoiFilter].toLowerCase())} yet.</div>`;return;}
+  const rowOf=a=>`<div class="mp-aoi${a.id===activeId?' active':''}" role="listitem" data-aoi="${esc(a.id)}" title="${esc(a.name)}${isProc(a)?' · a generated world':` · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}`}"><b>${esc(a.name)}</b><small>${a.size>=1000?a.size/1000+' km':a.size+' m'} · ${a.kind==='planet'?'Square of a planet':isProc(a)?'Procedural world':esc(VEG_LABEL[a.mode==='blank'?'blank':a.veg]||'')}${a.wacky?' · Wacky':''} · ${ago(a.opened||a.created)}</small>
+    <span class="mp-aoi-tools"><button class="mp-open" data-open title="Load this area">OPEN</button><button data-more title="More" aria-haspopup="menu">…</button></span><div class="mp-menu" role="menu" hidden><button type="button" role="menuitem" data-open>Open</button><button type="button" role="menuitem" data-rename>Rename…</button><button type="button" role="menuitem" data-del>Remove from the list</button></div></div>`;
+  el.innerHTML=aoiFilter!=='all'?list.map(rowOf).join(''):['real','procedural','planet'].map(k=>{const g=list.filter(a=>aoiKind(a)===k);return g.length?`<div class="mp-group" role="presentation">${AOI_GROUP[k]} <small>${g.length}</small></div>`+g.map(rowOf).join(''):'';}).join('');
   el.querySelectorAll('[data-aoi]').forEach(row=>{const id=row.dataset.aoi;
     row.addEventListener('click',e=>{const a=readAois().find(x=>x.id===id);if(!a)return;
+      if(e.target.closest('[data-more]')){const mn=row.querySelector('.mp-menu'),was=mn.hidden;el.querySelectorAll('.mp-menu').forEach(x=>x.hidden=true);mn.hidden=!was;e.stopPropagation();return;}
       if(e.target.closest('[data-del]')){if(confirm(`Remove “${a.name}” from the list? (Nothing else is deleted.)`)){writeAois(readAois().filter(x=>x.id!==id));if(activeId===id)activeId=null;renderAois();}return;}
       if(e.target.closest('[data-rename]')){const n=prompt('Project / area name',a.name);if(n&&n.trim()){a.name=n.trim();writeAois(readAois().map(x=>x.id===id?a:x));if(activeId===id)$('mpName').value=a.name;renderAois();}return;}
       if(isProc(a)){if(busy)return;activeId=a.id;renderAois();genUI(a)?.select(a,!!e.target.closest('[data-open]'));return;}
@@ -424,5 +430,6 @@ async function playRandom(o,status,signal){
   }
   throw new Error(last?last.message:'no suitable square was found in ten tries');
 }
-window.HRDEMMapLoader={areas:{read:readAois,write:writeAois,render:renderAois,active:id=>{if(id!==undefined)activeId=id;return activeId;}},close:closePicker,isBusy:()=>!!busy,playRandom,tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
+document.addEventListener('click',e=>{if(!e.target.closest('.mp-aoi'))document.querySelectorAll('#mpRecent .mp-menu').forEach(x=>x.hidden=true);});
+window.HRDEMMapLoader={areas:{read:readAois,write:writeAois,render:renderAois,filter:f=>{if(f)aoiFilter=f;renderAois();return aoiFilter;},kind:aoiKind,active:id=>{if(id!==undefined)activeId=id;return activeId;}},close:closePicker,isBusy:()=>!!busy,playRandom,tile:fetchTile,metresPerDeg,openAoi,openAt,open:openPicker,aois:readAois,load:(lat,lon,size=500,source='auto',dsm=true,mapped=true)=>loadSquare({lat,lon,size,source,dsm,mapped},m=>console.log('[HRDEM]',m),new AbortController().signal),squareBounds};
 })();

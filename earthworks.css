@@ -67,7 +67,7 @@
 .ew-panel.folded .ew-tabs,.ew-panel.folded .ew-body,.ew-panel.folded .ew-bar,.ew-panel.folded .ew-status{display:none}
 .ew-panel.folded #ewFold svg{transform:rotate(180deg)}
 /* Beside the plan view, where the viewport is wide: the map takes the room to the panel's right. */
-body.earthworking.ew-wide #app.stu .plan-pane{left:344px}body.popout-plan .plan-pane{left:8px!important}
+body.earthworking.ew-wide:not(.ew-in-editor) #app.stu .plan-pane{left:344px}body.popout-plan .plan-pane{left:8px!important}
 .pv-map canvas[data-overlay]{cursor:crosshair}
 /* A narrow or short viewport (a phone, or a desk with its docks open): a sheet along the bottom with bigger targets; the tool
    row scrolls sideways, and the sheet folds to it. */
@@ -79,3 +79,9 @@ body.earthworking.ew-wide #app.stu .plan-pane{left:344px}body.popout-plan .plan-
 .ew-t2{display:none}.ew-free .ew-t1{display:none}.ew-free .ew-t2{display:inline;color:#ffdf9a}
 .ew-free .ew-tools,.ew-free .ew-tabs,.ew-free .ew-bar,.ew-free #ewPlan{display:none}.ew-panel.ew-free{width:300px}
 .ew-link{border:0;background:none;padding:0;color:#c9ee9d;text-decoration:underline;cursor:pointer}
+/* In the Studio the panel is a pane of the editor (studio.js addPane): it takes the editor's room and floats over nothing.
+   The editor's own head names it, so its title and fold go; while the plan view is open its tools are down the plan's side. */
+.ew-panel.ew-docked{position:static;left:auto;right:auto;top:auto;width:auto;max-width:none;max-height:none;flex:1 1 0;min-height:0;border:0;border-radius:0;box-shadow:none;background:transparent;z-index:auto}
+.ew-docked .ew-head{border-bottom:1px solid rgba(210,232,226,.12);padding:6px 8px}.ew-docked .ew-head b{display:none}.ew-docked #ewFold{display:none}.ew-docked #ewUndo{margin-left:auto}
+.ew-docked .ew-body{flex:1 1 auto;overflow-y:auto}
+body.planning .ew-panel.ew-docked:not(.ew-free) .ew-tools{display:none}

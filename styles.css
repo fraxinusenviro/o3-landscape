@@ -563,6 +563,16 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .pv-cad select{height:24px;background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;font-size:10.5px;padding:0 2px}
 .pv-cad input{width:150px;height:24px;background:#0d1a1b;color:#ffe9b3;border:1px solid #86b9a37f;border-radius:3px;font:500 11px ui-monospace,Menlo,monospace;padding:0 6px}.pv-cad input:focus{outline:1px solid #ff9d2e;border-color:#ff9d2e}
 .pv-cad[hidden],.pv-modes[hidden]{display:none}
+/* The draw bar (shapes; finish, undo point, cancel) and the edit bar (the design selected), along the top of the map */
+.pv-draw{position:absolute;left:10px;top:28px;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;max-width:calc(100% - 52px);overflow-x:auto;scrollbar-width:none;padding:4px;border:1px solid #47665c72;border-radius:6px;background:#0e1a19e0;z-index:2}
+.pv-draw[hidden]{display:none}.pv-dlab{font:700 8.5px/1 'DM Sans',system-ui,sans-serif;letter-spacing:1.2px;color:#8fb19c;padding:0 4px 0 3px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.pv-dsep{flex:0 0 1px;align-self:stretch;margin:2px 3px;background:#47665c90}
+.pv-cadb{white-space:nowrap}.pv-cadb:disabled{opacity:.38;cursor:default}.pv-cadb:disabled:hover{background:#24352f80;color:#cfe0d6}
+.pv-cadb.pv-go{background:#d8f58a26;border-color:#d8f58a80;color:#e9ffc0}.pv-cadb.pv-go:hover{background:var(--lime);color:#14271e}
+.pv-cadb.pv-danger:hover{background:#7a2a22;border-color:#e0786c;color:#fff}
+.pv-draw .pv-shape.on{background:#ff9d2e;color:#2a1605;border-color:#ffc27a}
+@container pvmap (max-width:760px){.pv-draw .pv-shape span{display:none}.pv-draw .pv-shape{padding:0 5px}}
+@container pvmap (max-width:520px){.pv-draw .pv-cadb span{display:none}.pv-draw .pv-cadb{padding:0 5px}}
 @container pvmap (max-width:560px){.pv-cadb span{display:none}.pv-cadb{padding:0 5px}.pv-cad input{width:110px}}
 @container pvmap (max-width:360px){.pv-cad select{display:none}.pv-cad input{width:84px}}
 /* 1.71 THE START SCREEN: a top bar (Start · Projects · Library · Settings) over the picker; Start is the sidebar and the panes. */

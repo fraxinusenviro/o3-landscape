@@ -128,7 +128,8 @@
   function setPane(p) { if (!['props', 'tool'].includes(p) && !extraPanes.has(p)) p = 'props'; pane = p; right.dataset.pane = p; right.toggleAttribute('data-xpane', extraPanes.has(p)); paneProps.classList.toggle('on', p === 'props'); paneTool.classList.toggle('on', p === 'tool'); paneProps.setAttribute('aria-selected', p === 'props'); paneTool.setAttribute('aria-selected', p === 'tool');
     for (const [id, x] of extraPanes) { const on = id === p; x.btn.classList.toggle('on', on); x.btn.setAttribute('aria-selected', on); x.el.hidden = !on; } editorHead(); }
   function addPane(id, label, el, head) { if (extraPanes.has(id)) return; const btn = paneBtn(id, label); btn.hidden = true; el.classList.add('stu-xpane'); el.hidden = true; right.append(el); extraPanes.set(id, { btn, el, head }); }
-  function showPane(id, on) { const x = extraPanes.get(id); if (!x) return; x.btn.hidden = !on; if (on) { setPane(id); if (layout === 'mobile') setSheet('editor'); else reveal('right'); } else if (pane === id) setPane('props'); else x.el.hidden = true; }
+  // quiet: its tab appears, but the pane showing stays (a studio that opens another as its host).
+  function showPane(id, on, opts) { const x = extraPanes.get(id); if (!x) return; x.btn.hidden = !on; if (on && opts && opts.quiet) return; if (on) { setPane(id); if (layout === 'mobile') setSheet('editor'); else reveal('right'); } else if (pane === id) setPane('props'); else x.el.hidden = true; }
   const section = () => tabStrip.querySelector('button.active')?.dataset.tab || 'terrain';
   function editorHead() {
     const t = tool(); let title, sub, icon;
@@ -594,5 +595,5 @@
   foldRibbon(P.ribbon.collapsed); setTab(TABS.some((t) => t.id === P.ribbon.tab) ? P.ribbon.tab : 'home'); setMini(P.mini); setPane('props'); arrange(); tocRender(true); afterTool();
   setInterval(() => { ribbonSync(); tocRender(); afterTool(); }, 450);
   window.addEventListener('ozone-popout', () => setTimeout(ribbonSync, 0));
-  window.OzoneStudio = { view, center, icon: svg, menu: openMenu, addPane, showPane, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
+  window.OzoneStudio = { view, center, icon: svg, menu: openMenu, addPane, showPane, setPane: (p) => { setPane(p); if (layout === 'mobile') setSheet('editor'); }, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
 })();

@@ -268,7 +268,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     const pv = E.pv; if (!pv || pv.res.errors.length) return; if (!pv.full && !pv.res.box) { showToast('Nothing would change'); return; }
     pushUndo();
     if (pv.full) { E.ops = pv.list; E.rev++; E.design = pv.replay.values; E.protect = pv.replay.protect; E.results = pv.replay.results; E.display.set(E.design); E.selected = E.editing; E.editing = -1; E.pv = null; E.tool = 'select'; resetDraft(); paintAll(); }
-    else { const r = pv.res; SC.writeBox(E.G, E.design, r.box, r.out); if (r.protect) for (const k of r.protect) E.protect[k] = 1; if (r.ways) for (const k of r.ways) if (!E.protect[k]) E.protect[k] = 2; // a road's carriageway: later roads keep their curbs, sidewalks and slopes off it E.ops = E.ops.concat([pv.op]); E.rev++; E.results.push({ box: r.box, warnings: r.warnings, errors: [], stats: r.stats, meta: r.meta }); E.pv = null; resetDraft();
+    else { const r = pv.res; SC.writeBox(E.G, E.design, r.box, r.out); if (r.protect) for (const k of r.protect) E.protect[k] = 1; if (r.ways) for (const k of r.ways) if (!E.protect[k]) E.protect[k] = 2; /* a road's carriageway: later roads keep their curbs, sidewalks and slopes off it */ E.ops = E.ops.concat([pv.op]); E.rev++; E.results.push({ box: r.box, warnings: r.warnings, errors: [], stats: r.stats, meta: r.meta }); E.pv = null; resetDraft();
       // keep the same tool in hand for the next one, with fresh elevations
       for (const k of ['value', 'elevation', 'bottomElev', 'overflowElev', 'zStart', 'zEnd', 'crestElev']) if (k in E.P[pv.op.type] && DEFAULTS[pv.op.type][k] == null) E.P[pv.op.type][k] = null;
       // the next watercourse keeps the section settings, not this one's identity, features or profile points
@@ -282,6 +282,22 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function resetToSource() { if (!E.ops.length) return; cancel(); pushUndo(); E.selected = -1; setOps([]); showToast('Reset to the source surface · Undo brings the design back'); }
   function removeOp(i) { cancel(); pushUndo(); E.selected = -1; setOps(E.ops.filter((o, q) => q !== i)); showToast('Removed · later operations were replayed over the ground without it'); }
   function editOp(i) { const op = E.ops[i]; if (!op || op.type === 'brush') return; cancel(); E.editing = i; E.selected = i; E.tool = op.type; E.P[op.type] = isStudio(op.type) ? { ...wcClone(DEFAULTS[op.type]), ...wcClone(op.params) } : { ...DEFAULTS[op.type], ...(op.ui || {}) }; E.draft = { pts: op.pts.map((p) => p.slice()), line: (op.line || []).map((p) => p.slice()), spill: op.spill ? op.spill.slice() : null }; E.stage = 'ready'; E.tab = 'tool'; preview(true); }
+  /** A whole shape drawn on the plan (a rectangle, a circle, an arc…) for the tool in hand: its points, as if clicked, then finished. */
+  function drawShape(pts) {
+    const t = E.tool; if (!t || t === 'select' || t === 'brush' || t === 'pour' || !pts || pts.length < 2) return false; bind();
+    if (!pts.every(onTerrain)) { showToast('Part of that shape is off the terrain'); return false; }
+    if (t === 'section') { E.section.pts = pts.map((p) => p.slice()); E.stage = 'draw'; finishShape(); return true; }
+    if (E.stage !== 'draw') return false; E.draft.pts = E.draft.pts.concat(pts.map((p) => p.slice())); finishShape(); return true;
+  }
+  /** Move, turn or copy a committed operation: f maps a list of points to its new places. One Undo step. */
+  function transformOp(i, f, copy, what) {
+    const op = E.ops[i]; if (!op || op.type === 'brush') return false; const n = { ...op, pts: f(op.pts) };
+    if (op.line && op.line.length) n.line = f(op.line); if (op.spill) n.spill = f([op.spill])[0];
+    if (!n.pts.every(onTerrain) || (n.line && !n.line.every(onTerrain)) || (n.spill && !onTerrain(n.spill))) { showToast('That would put part of it off the terrain'); return false; }
+    if (copy) { n.params = JSON.parse(JSON.stringify(op.params || {})); if (op.ui) n.ui = JSON.parse(JSON.stringify(op.ui)); if (isStudio(op.type) && n.params.id) n.params.id = op.type.slice(0, 2) + '-' + Date.now().toString(36); if (n.params.name) n.params.name += ' (copy)'; }
+    cancel(); pushUndo(); const list = copy ? E.ops.concat([n]) : E.ops.map((o, q) => (q === i ? n : o)); setOps(list); E.tool = 'select'; E.selected = copy ? list.length - 1 : i; E.linesDirty = true; render(); planRedraw();
+    showToast(`${SC.LABEL[op.type] || op.type} ${copy ? 'copied' : what || 'moved'} · Undo puts it back`); return true;
+  }
   function pick(p, tol) { let best = -1, bd = tol; const o = {};
     E.ops.forEach((op, i) => { let d; if (KIND[op.type] === 'polygon') { SC.nearRing(op.pts, p[0], p[1], o); d = o.inside ? 0 : o.d; } else if (op.pts.length > 1) d = SC.nearLine(SC.lineIndex(op.pts), p[0], p[1], o).d - (op.type === 'brush' ? op.params.radius : 0); else d = Math.hypot(p[0] - op.pts[0][0], p[1] - op.pts[0][1]) - op.params.radius; if (d <= bd) { bd = d; best = i; } });
     E.selected = best; E.linesDirty = true; if (best >= 0) E.tab = 'tool'; render(); planRedraw(); }
@@ -361,9 +377,16 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   const HANDLE = 11;
   const overlay = {
     active: () => E.open && !!E.tool, cancel: () => { if (E.stroke) strokeCancel(); overlay.pd = null; overlay.drag = null; },
+    /** The middles of the draft's sides, where a point can be added (only once it is drawn: previewed or being edited). */
+    mids() { const d = E.draft, out = []; if (E.stage !== 'ready' || !E.tool || E.tool === 'brush' || E.tool === 'section' || d.pts.length < 2) return out; const ring = KIND[E.tool] === 'polygon', n = d.pts.length;
+      for (let i = 0; i < (ring ? n : n - 1); i++) { const a = d.pts[i], b = d.pts[(i + 1) % n]; out.push({ i, p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }); } return out; },
     handles() { const h = [], d = E.draft; d.pts.forEach((p, i) => h.push([d.pts, i])); d.line.forEach((p, i) => h.push([d.line, i])); if (d.spill) h.push([d, 'spill']); if (E.section.pts) E.section.pts.forEach((p, i) => h.push([E.section.pts, i])); return h; },
     down(w, e, scale) { bind(); this.scale = scale;
       if (E.tool === 'brush') { strokeBegin(); E.stroke.plan = true; E.cursor = w; strokeTo(w[0], w[1]); return; }
+      const d = E.draft, ring = KIND[E.tool] === 'polygon', least = ring ? 3 : 2;
+      // Alt-click a point to take it away; click the + between two points to add one there (and drag it).
+      if (e && e.altKey && E.stage === 'ready') { const i = d.pts.findIndex((p) => Math.hypot(p[0] - w[0], p[1] - w[1]) * scale < HANDLE); if (i >= 0) { if (d.pts.length > least) { d.pts.splice(i, 1); E.linesDirty = true; preview(true); } else showToast(ring ? 'An area keeps at least three corners' : 'A line keeps at least two points'); return; } }
+      if (E.stage === 'ready' && E.tool !== 'section') { const m = this.mids().find((q) => Math.hypot(q.p[0] - w[0], q.p[1] - w[1]) * scale < HANDLE * 0.8); if (m) { d.pts.splice(m.i + 1, 0, m.p.slice()); this.drag = { arr: d.pts, i: m.i + 1, moved: true }; E.linesDirty = true; return; } }
       for (const [arr, i] of this.handles()) { const p = arr[i]; if (Math.hypot(p[0] - w[0], p[1] - w[1]) * scale < HANDLE && !(E.stage === 'draw' && arr === E.draft.pts && i === 0 && KIND[E.tool] === 'polygon' && arr.length > 2)) { this.drag = { arr, i, moved: false }; return; } }
       this.pd = { w, free: [w], moved: false }; },
     move(w, e, dragging, scale) { this.scale = scale; E.hover = w;
@@ -403,6 +426,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
         if (KIND[t] === 'line' && d.pts.length > 1 && (t === 'channel' || t === 'berm')) { const L = SC.lineIndex(d.pts), m = SC.pointAt(L, L.L / 2), m2 = SC.pointAt(L, Math.min(L.L, L.L / 2 + 1)), tx = m2[0] - m[0], tz = m2[1] - m[1], l = Math.hypot(tx, tz) || 1, off = 14 / scale; for (const [s, ch] of [[1, 'L'], [-1, 'R']]) { const [a, b] = toScreen(m[0] + tz / l * off * s, m[1] - tx / l * off * s); c.fillStyle = '#0b1513d0'; c.fillRect(a - 7, b - 7, 14, 14); c.fillStyle = '#d8f58a'; c.fillText(ch, a, b + 0.5); } } }
       if (d.line.length) { const pts = E.stage === 'line' && hov ? d.line.concat([hov]) : d.line; path(pts); stroke2('#7fe0ff', 2.2); if (pts.length > 1) { const [a, b] = toScreen(pts[1][0], pts[1][1]), [a0, b0] = toScreen(pts[0][0], pts[0][1]), an = Math.atan2(b - b0, a - a0); c.beginPath(); c.moveTo(a, b); c.lineTo(a - 11 * Math.cos(an - 0.4), b - 11 * Math.sin(an - 0.4)); c.lineTo(a - 11 * Math.cos(an + 0.4), b - 11 * Math.sin(an + 0.4)); c.closePath(); c.fillStyle = '#7fe0ff'; c.fill(); } }
       if (E.section.pts && E.section.pts.length) { const pts = t === 'section' && E.stage === 'draw' && hov ? E.section.pts.concat([hov]) : E.section.pts; path(pts); stroke2('#ffffff', 1.6, [8, 3, 2, 3]); }
+      if (t && t !== 'brush') for (const q of this.mids()) { const [a, b] = toScreen(q.p[0], q.p[1]); if ((W && (a < 0 || a > W)) || (H && (b < 0 || b > H))) continue; c.beginPath(); c.arc(a, b, 4, 0, TAU); c.fillStyle = '#0b1513b0'; c.fill(); c.strokeStyle = '#d8f58acc'; c.lineWidth = 1.2; c.stroke(); c.beginPath(); c.moveTo(a - 2.2, b); c.lineTo(a + 2.2, b); c.moveTo(a, b - 2.2); c.lineTo(a, b + 2.2); c.stroke(); }
       if (t && t !== 'brush') for (const [arr, i] of this.handles()) { const p = arr[i], [a, b] = toScreen(p[0], p[1]); c.beginPath(); c.arc(a, b, arr === d.pts && i === 0 ? 6 : 4.5, 0, TAU); c.fillStyle = arr === d.line ? '#7fe0ff' : i === 'spill' ? '#ff5ad0' : arr === E.section.pts ? '#fff' : '#d8f58a'; c.fill(); c.strokeStyle = '#0b1513'; c.lineWidth = 1.5; c.stroke(); }
       if (t === 'brush' && E.cursor) { const P = E.P.brush, [a, b] = toScreen(E.cursor[0], E.cursor[1]), R = P.diameter / 2 * scale, col = P.mode === 'lower' ? '#ff8a4c' : P.mode === 'raise' ? '#7fd0ff' : '#d8f58a'; c.beginPath(); c.arc(a, b, R, 0, TAU); stroke2(col, 1.6); if (P.falloff > 3) { c.beginPath(); c.arc(a, b, R * (1 - P.falloff / 100), 0, TAU); c.strokeStyle = col; c.lineWidth = 1; c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]); } }
       if (typeof window.wcPlanDraw === 'function') window.wcPlanDraw(c, toScreen, scale);
@@ -417,7 +441,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     if (t === 'section') return E.stage === 'ready' ? 'Drag the ends to move the section' : 'Click the ends of the section line (double-click or Enter to finish), or drag it on the plan';
     if (E.stage === 'line') return 'Now the grade line: click where the fall STARTS, then where it ENDS';
     if (E.stage === 'spill') return 'Click on the outline where the spillway goes';
-    if (E.stage === 'ready') return 'Previewed. Adjust the settings or drag the corners on the plan, then Apply';
+    if (E.stage === 'ready') return 'Previewed. Adjust the settings or drag the points on the plan (+ adds one, Alt-click takes one away), then Apply';
     return KIND[t] === 'polygon' ? (n ? `${n} corner${n === 1 ? '' : 's'} · click the first corner, double-click or press Enter to close` : 'Click the corners of the area in either view, or drag a freehand outline on the plan') : (n ? `${n} point${n === 1 ? '' : 's'} · double-click or press Enter to finish` : 'Click along the centreline in either view (start → end), or drag it freehand on the plan');
   }
 
@@ -504,9 +528,15 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     <div class="ew-body" id="ewBody"></div>
     <div class="ew-section" id="ewSection" hidden><canvas id="ewProfile"></canvas><div id="ewCrossWrap"><canvas id="ewCross"></canvas><label class="ew-station">Station <input type="range" id="ewStation" min="0" max="1000" step="1" /><output id="ewStationLbl"></output></label><label class="ew-station">Half-width <input type="range" id="ewHalf" min="3" max="80" step="1" /></label></div>
       <small class="ew-note">Grey dashes: source. Green: design. Blue dots: the profile asked for. Warm: cut. Blue: fill, with the conceptual layers counted down from the finished surface and a line every lift.</small></div>`;
-  const host = document.getElementById('stuView') || document.getElementById('app'); host.append(panel); const sectionEl = panel.querySelector('#ewSection');
+  // In the Studio the panel is a pane of the editor on the right, as every design studio's is: nothing floats over the
+  // viewport or the plan view. Without the Studio shell it floats over the viewport.
+  const OS = window.OzoneStudio && window.OzoneStudio.addPane ? window.OzoneStudio : null, host = document.getElementById('stuView') || document.getElementById('app');
+  if (OS) { panel.classList.remove('panel'); panel.classList.add('ew-docked'); OS.addPane('ew', 'Earthworks', panel, () => ({ title: 'Earthworks', sub: E.free ? 'Sculpt · visual only' : E.ops.length ? `${E.ops.length} operation${E.ops.length === 1 ? '' : 's'} on the design surface` : 'A design surface over the source', icon: 'terrain' })); }
+  else host.append(panel);
+  document.body.classList.toggle('ew-in-editor', !!OS);
+  const sectionEl = panel.querySelector('#ewSection');
   // The panel follows the room the VIEWPORT has (the docks take theirs first): a sheet along the bottom when it is narrow or short.
-  const fitHost = () => { const r = host.getBoundingClientRect(), sheet = r.width < 720 || r.height < 480; panel.classList.toggle('ew-sheet', sheet); document.body.classList.toggle('ew-wide', !sheet && r.width >= 900); if (E.open) drawSections(); };
+  const fitHost = () => { const r = host.getBoundingClientRect(), sheet = !OS && (r.width < 720 || r.height < 480); panel.classList.toggle('ew-sheet', sheet); document.body.classList.toggle('ew-wide', !sheet && r.width >= 900); if (E.open) drawSections(); };
   new ResizeObserver(fitHost).observe(host);
   for (const ev of ['pointerdown', 'wheel', 'dblclick', 'click', 'touchstart']) panel.addEventListener(ev, (e) => e.stopPropagation(), ev === 'wheel' || ev === 'touchstart' ? { passive: true } : undefined);
   const status = (msg) => { const s = $e('ewStatus'); if (!s) return; const t = msg || E.busy; s.textContent = t || ''; s.hidden = !t; };
@@ -596,7 +626,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
     notify(); if (!panel || panel.hidden) return; if (!E.G) bind();
     for (const b of panel.querySelectorAll('.ew-tool')) { const on = b.dataset.tool === E.tool; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     for (const b of panel.querySelectorAll('.ew-tabs button')) { const on = b.dataset.tab === E.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-    $e('ewViewDesign').classList.toggle('on', !S.viewSource); $e('ewViewSource').classList.toggle('on', !!S.viewSource); $e('ewUndo').disabled = !E.undo.length; $e('ewRedo').disabled = !E.redo.length; panel.classList.toggle('folded', E.collapsed);
+    $e('ewViewDesign').classList.toggle('on', !S.viewSource); $e('ewViewSource').classList.toggle('on', !!S.viewSource); $e('ewUndo').disabled = !E.undo.length; $e('ewRedo').disabled = !E.redo.length; panel.classList.toggle('folded', E.collapsed && !OS);
     const T = totals(); $e('ewTotals').innerHTML = E.ops.length ? `<span><b>${E.ops.length}</b> op${E.ops.length === 1 ? '' : 's'}</span><span class="cut">cut ${vol(T.cutM3)}</span><span class="fill">fill ${vol(T.fillM3)}</span><span>net ${(T.netM3 > 0 ? '+' : '') + vol(T.netM3)}</span>` : '<span>Design = source · no operations</span>';
     const body = $e('ewBody'), keepScroll = body.dataset.tab === E.tab ? body.scrollTop : 0, ae = document.activeElement, focusId = ae && body.contains(ae) ? ae.id : null; body.dataset.tab = E.tab;
     sectionEl.remove(); body.innerHTML = E.tab === 'history' ? historyPane() : E.tab === 'layers' ? layersPane() : E.tab === 'drain' ? drainPane() : E.tab === 'export' ? exportPane() : toolPane(); if (E.tab === 'tool') body.append(sectionEl); body.scrollTop = keepScroll;
@@ -659,7 +689,9 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
 
   /* ================================================================ open and close */
   function show(on) {
-    on = !!on; if (on === E.open) return; E.open = on; panel.hidden = !on; document.body.classList.toggle('earthworking', on);
+    on = !!on; if (on === E.open) return; E.open = on; document.body.classList.toggle('earthworking', on);
+    // Docked: shown in the editor, unless another studio's pane is showing there (a road, a watercourse: they open this too).
+    if (OS) { const p = OS.pane(); OS.showPane('ew', on, { quiet: on && !['props', 'tool', 'ew'].includes(p) }); } else panel.hidden = !on;
     if (on) { bind(); if (!E.results.length && E.ops.length) setOps(E.ops, true); refDesign(); texUpdate(null); E.linesDirty = true; render(); if (!E.hy.des && !E.hy.running) drainage().then(render); }
     else { E.free = false; panel.classList.remove('ew-free'); if (S.viewSource) viewSource(false); cancel(); E.tool = null; E.cursor = null; for (const k of Object.keys(lineMesh)) { destroyMesh(lineMesh[k]); lineMesh[k] = null; } }
     planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
@@ -672,6 +704,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   window.Earthworks = { state: E, show: (on) => { if (on && E.free) { E.free = false; panel.classList.remove('ew-free'); render(); } show(on); }, freeSculpt, toggle: () => (E.open && E.free ? (E.free = false, panel.classList.remove('ew-free'), E.tool = null, render()) : show(!E.open)), setTool, addPoint, finishShape, apply, cancel, undo, redo, reset: resetToSource, setOps: (ops) => { pushUndo(); setOps(ops); }, preview: () => preview(true), previewSoon: () => preview(false), report, geojson, drainage, strokeBegin, strokeTo, strokeEnd, render,
     // for the Watercourse Studio (watercourse-studio.js)
     editOp, select: (i) => { E.selected = i; E.tool = 'select'; E.tab = 'tool'; E.linesDirty = true; render(); planRedraw(); }, persist: () => keep(), ctx, bind, dirtyLines: () => { E.linesDirty = true; planRedraw(); },
+    kind: (t) => KIND[t], removeOp, drawShape, transformOp,
     beginLine: (tool, pts) => { show(true); setTool(tool); E.draft.pts = pts.map((p) => p.slice()); E.stage = 'draw'; finishShape(); }, goTo, goXZ, datum, lonLat: (p) => lonLat(p), fold: (on) => { E.collapsed = !!on; render(); } };
   // The terrain may already be up (this script loads after the first one is built).
   if (typeof sourceGrid === 'function') { try { window.earthNewTerrain(); if (E.ops.length) { refDesign(); setTimeout(recompute, 800); } } catch (err) { console.warn('[earthworks] start', err); } }

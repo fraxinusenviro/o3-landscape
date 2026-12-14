@@ -951,6 +951,33 @@ below), **Earthworks** (grade, slope, platform, channel, berm, pond, breakline, 
 **Watercourse**, **Road**, **Waterbody** and **Geology**. Each mode has its own column of tools at the left of the plan
 and its own groups on the Design tab; the other modes' tools are out of the way. Choosing a mode opens the plan view.
 
+**One layout while designing.** With the plan view open in the Studio, the screen keeps one arrangement: Contents at the
+left, the plan (its mode tabs, its tools down the side, the map) in the middle, and the **editor at the right showing the
+panel of the mode in hand** — the brush's options (Biomes), Earthworks, the Watercourse, Road or Waterbody Studio, the
+Geological Studio. Changing mode changes that one pane and closes the other modes' studios, so the editor does not collect a
+tab for every studio opened. Nothing floats over the map: the Earthworks panel is a pane of the editor like the others. The
+asset browser (models to place in 3D) folds away while the plan view is open and comes back as it was when it closes.
+
+**Draw.** While a tool takes points (a design tool, a geology line or outline, the Polygon paint tool, Measure) a bar along
+the top of the map chooses how they are drawn, and finishes, takes back or cancels for a mouse or a finger:
+
+- **Polyline** — click point by point (the tool's own way; a drag draws freehand).
+- **Rectangle** — two opposite corners, square to north. **3-pt rectangle** — both ends of one side, then a point on the
+  opposite side: a rectangle at any bearing.
+- **Circle** — the centre, then a point on it (or type the radius: `12`).
+- **Arc** — its start, a point it passes through, its end; on a line already begun it starts from the last point, so lines
+  can mix straight and curved runs.
+- **Undo point** (Backspace), **Finish** (Enter; **Apply** once a design is previewed) and **Cancel** (Esc).
+
+A rectangle or a circle is handed to the tool whole — an outline for the area tools (grade, slope, platform, pond, smooth,
+waterbody, outcrop, paint), a closed loop for the line tools (a berm round a pad). Curves are broken into sides within
+0.1 m of the true curve. Snapping and typed points work for every click of a shape.
+
+**Edit.** With **Select** in hand, click a design: the bar shows it and offers **Edit points** (drag them; click the **+** on
+a side to add one; Alt-click one to take it away; then Apply), **Move** (a base point, then where it goes, or `@east,north`),
+**Rotate** (the pivot, then the bearing to turn from and to, or a typed angle in degrees clockwise), **Copy** (as Move, a
+new design) and **Delete**. Each is one Undo step.
+
 **Drafting.** In every mode, a bar along the bottom of the map draws with precision:
 
 - **POINTS** snaps to points already drawn — the designs' vertices, the draft so far, the square's corners and middle.

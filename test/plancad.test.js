@@ -50,3 +50,29 @@ test('plancad: design modes and their tools; wired into the page, the plan view 
   const pv = r('planview.js'); for (const id of ['pvModes', 'pvModeTools', 'pvMeasure', 'pvCad', 'pvSnapV', 'pvSnapG', 'pvSnapA', 'pvEntry']) assert.ok(pv.includes(`id="${id}"`), id);
   const st = r('studio.js'); assert.ok(/id: 'design', label: 'Design'/.test(st)); for (const gone of ["id: 'navigate'", "id: 'paint', label", "id: 'hydrology'", "label: 'Models', sec"]) assert.ok(!st.includes(gone), gone + ' merged');
 });
+
+test('plancad: shapes — rectangle, 3-point rectangle, circle and arc', () => {
+  const r = C.shapePoints('rect', [[0, 0], [10, -5]]); assert.equal(r.closed, true); assert.deepEqual(r.pts, [[0, 0], [10, 0], [10, -5], [0, -5]]); assert.ok(near(C.area(r.pts), 50));
+  assert.equal(C.shapePoints('rect', [[0, 0]]), null, 'one corner is not yet a rectangle'); assert.equal(C.shapePoints('rect', [[0, 0], [0, 5]]), null, 'no width');
+  const q = C.shapePoints('rect3', [[0, 0], [10, 10], [0, 20]]); assert.equal(q.pts.length, 4); assert.ok(near(C.area(q.pts), 200, 1e-6), 'side √200 by width √200');
+  assert.ok(near(C.dist(q.pts[1], q.pts[2]), C.dist(q.pts[0], q.pts[3])) && near(C.dist(q.pts[0], q.pts[1]), Math.hypot(10, 10)), 'opposite sides equal');
+  const dot = (a, b, c) => (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]); assert.ok(near(dot(q.pts[0], q.pts[1], q.pts[2]), 0, 1e-6), 'square corners');
+  const c = C.shapePoints('circle', [[5, 5], [15, 5]]); assert.ok(c.closed && c.pts.length >= 12 && c.pts.length <= 96); assert.deepEqual(c.pts[0], [15, 5], 'starts at the point clicked');
+  for (const p of c.pts) assert.ok(near(C.dist(p, [5, 5]), 10, 1e-3)); assert.ok(Math.abs(C.area(c.pts) - Math.PI * 100) / (Math.PI * 100) < 0.02, 'area within 2 % (sides within 0.1 m of the curve)');
+  const big = C.circle([0, 0], [200, 0], 0.1); const step = C.dist(big[0], big[1]); assert.ok(200 - Math.sqrt(200 * 200 - (step / 2) ** 2) <= 0.1 + 1e-6 || big.length === 96, 'sagitta within the tolerance (or the most sides)');
+  const a = C.shapePoints('arc', [[-10, 0], [0, -10], [10, 0]]); assert.equal(a.closed, false); assert.deepEqual(a.pts[0], [-10, 0]); assert.deepEqual(a.pts[a.pts.length - 1], [10, 0]);
+  for (const p of a.pts) { assert.ok(near(C.dist(p, [0, 0]), 10, 1e-3)); assert.ok(p[1] <= 1e-9, 'the half through the middle point (north)'); }
+  const a2 = C.arc([-10, 0], [0, 10], [10, 0]); for (const p of a2) assert.ok(p[1] >= -1e-9, 'the other way round');
+  assert.deepEqual(C.arc([0, 0], [5, 0], [10, 0]), [[0, 0], [10, 0]], 'three points on a line: the straight line');
+  assert.equal(C.shapeInfo('circle', [[0, 0], [3, 4]]).startsWith('r 5.00 m'), true); assert.equal(C.shapeInfo('rect', [[0, 0], [20, 10]]), '20.0 m × 10.0 m');
+});
+
+test('plancad: moving, turning (clockwise on the plan) and the nearest side', () => {
+  assert.deepEqual(C.translate([[1, 1], [2, 3]], 10, -1), [[11, 0], [12, 2]]);
+  const t = C.rotate([[0, -10]], [0, 0], 90); assert.ok(near(t[0][0], 10) && near(t[0][1], 0), 'north turned 90° is east');
+  const back = C.rotate(C.rotate([[3, 7], [-2, 4]], [1, 1], 37), [1, 1], -37); assert.ok(near(back[0][0], 3, 1e-3) && near(back[1][1], 4, 1e-3));
+  assert.deepEqual(C.centroid([[0, 0], [10, 0], [10, 10], [0, 10]]), [5, 5]);
+  const s = C.nearestSide([[0, 0], [10, 0], [10, 10], [0, 10]], [5, 1], true); assert.equal(s.i, 0); assert.ok(near(s.d, 1) && near(s.q[0], 5));
+  const s2 = C.nearestSide([[0, 0], [10, 0], [10, 10], [0, 10]], [-1, 5], true); assert.equal(s2.i, 3, 'the closing side of a ring');
+  assert.equal(C.nearestSide([[0, 0], [10, 0], [10, 10], [0, 10]], [-1, 5], false).i, 0, 'a line has no closing side');
+});

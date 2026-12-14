@@ -406,3 +406,7 @@ body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value spa
 #app.stu .drive-hud .dh-slope,#app.stu .drive-hud .dh-surf,#app.stu .drive-hud .dh-keys{display:none}
 #app.stu .drive-hud .dh-wacky:not([hidden]){padding-right:6px}
 #app.stu .drive-bar{left:30px;transform:none;top:46px}
+
+/* While the plan view is open in the main window (planview.js: body.plan-focus) the asset browser folds away — it holds the
+   models placed in 3D — so the plan has the room between Contents and the editor, whose pane follows the design mode. */
+body.plan-focus:not([data-layout=mobile]) #app.stu .stu-bottom,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.a,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.b,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-edge.b{display:none!important}

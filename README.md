@@ -550,15 +550,19 @@ as the planet, the planet with its rivers, or any diagnostic layer, so the setti
 opened; water layers work the rivers (and, with evolution on, the wearing down) out coarsely first. At their defaults the
 planet is made exactly as before.
 
-**Channels begin at** sets how much drained area (weighted by how wet the climate is, as all the planet's thresholds are)
-a stream needs before it begins: as made, a third of a km²; down to 20, 10, 5, 2 or 1 ha, for a dense network of small
-channels, each in a valley of its own (the valleys begin there too). It is never under two of the hydrology's cells: on a
-planet of 10 km a cell is about 60 m, so 1 ha holds; on the largest planets the floor is higher. **Dendritic drainage**
+**Watercourse classes** makes streams begin from small drained areas (weighted by how wet the climate is, as all the
+planet's thresholds are), in three kinds, each from an area set beside it: an **ephemeral** drainage from 1 ha (a channel
+cut in a valley of its own, its bed dry: it runs only after rain), an **intermittent** watercourse from 5 ha (shallow water
+down the middle of its bed, half its depth below the bank-full level) and a **permanent** watercourse from 10 ha (a river,
+water across its whole bed). All three can be changed (half hectares, 1–500; ephemeral ≤ intermittent ≤ permanent, and 0
+leaves out an ephemeral or intermittent class). Off, a stream begins at a third of a km² and is always permanent. No
+threshold is under two of the hydrology's cells: on a planet of 10 km a cell is about 60 m, so 1 ha holds; on the largest
+planets the floor is higher. A landed square takes in the intermittent and permanent streams, not the dry beds. **Dendritic drainage**
 makes the streams join into branching trees. Steepest descent alone sends the paths down an even slope side by side to the
 sea; with this on, (1) each cell drains to one of its lower neighbours chosen with some chance, weighted by the fall (so
 the paths wander and meet, as random walks down a slope do), and (2) three times over, each channel's valley (deeper and
 wider the more it drains) is taken into account, so a larger channel takes in the smaller ones running beside it as
-tributaries. On a 10 km planet with channels from 1 ha, about a fifth fewer streams reach the sea or a lake on their
+tributaries. On a 10 km planet with streams from 1 ha, about a fifth fewer streams reach the sea or a lake on their
 own, and each has half again as many tributaries. Roads still bridge only the streams as made.
 
 **Clouds from orbit.** Seen from high orbit the cloud cover fades away (between two and four cloud heights above the

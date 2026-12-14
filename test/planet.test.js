@@ -390,20 +390,36 @@ test('where a river\'s floor meets the sea, the sea comes in over it; a lake\'s 
   assert.ok(deep > 0, 'the lake\'s bed dips below the sea here');
 });
 
-test('channels from as little as 1 ha, and dendritic drainage: settings kept in a square\'s id, older ids read the same', () => {
-  // The settings: snapped to the choices, written only when set, and an id written before them still reads (and writes) the same.
-  assert.equal(PL.normalize({ chan: 1.4 }).chan, 1); assert.equal(PL.normalize({ chan: 7 }).chan, 5); assert.equal(PL.normalize({}).chan, 0); assert.equal(PL.normalize({ dendr: true }).dendr, 1);
+test('watercourse classes (ephemeral, intermittent, permanent) and dendritic drainage: settings kept in a square\'s id, older ids read the same', () => {
+  // The settings: half hectares, in order (ephemeral ≤ intermittent ≤ permanent), none without a permanent start; written only
+  // when set, and an id written before them still reads (and writes) the same.
+  assert.deepEqual(PL.CLASS_HA, { che: 1, chi: 5, chp: 10 });
+  const cl = (o) => { const p = PL.normalize(o); return [p.che, p.chi, p.chp]; };
+  assert.deepEqual(cl({}), [0, 0, 0]); assert.deepEqual(cl({ che: 1, chi: 5 }), [0, 0, 0]); assert.deepEqual(cl({ che: 1.3, chi: 5.2, chp: 10 }), [1.5, 5, 10]);
+  assert.deepEqual(cl({ che: 8, chi: 20, chp: 6 }), [6, 6, 6]); assert.deepEqual(cl({ che: 3, chi: 0, chp: 9000 }), [3, 0, 500]); assert.deepEqual(cl({ che: 0.2, chi: 0, chp: 2 }), [1, 0, 2]);
+  assert.equal(PL.normalize({ dendr: true }).dendr, 1);
   const oldId = 'planet:9:10000:0:1:0:g1,0,0,1.25,0,1.6,1,1,-0.4,1.8:1.50000:-2.50000', op = PL.parseSource(oldId);
-  assert.ok(op && op.p.geo === 1 && op.p.perm === 1.8 && op.p.chan === 0 && op.p.dendr === 0, 'an id from before');
+  assert.ok(op && op.p.geo === 1 && op.p.perm === 1.8 && op.p.chp === 0 && op.p.dendr === 0, 'an id from before');
   assert.equal(PL.sourceId(op.p, 1.5, -2.5), oldId);
-  const q = PL.normalize({ seed: 9, chan: 2, dendr: 1 }), id = PL.sourceId(q, 1, 2); assert.match(id, /:g0,0,0,0,0,1,1,1,0,1,2,1:/); assert.deepEqual(PL.parseSource(id).p, q);
-  assert.deepEqual(PL.hydroOptionsFor(q), { chanHa: 2, dendritic: true }); assert.deepEqual(PL.hydroOptionsFor(PL.normalize({})), {});
-  // The network: from 1 ha there are many times the streams, beginning where asked; dendritic, fewer reach the sea or a lake on
-  // their own and more join, and every bit of the area still reaches the sea once.
-  const net = (o) => { const w = PL.make(PL.normalize({ seed: 909861, ...o })); w.setHydroOptions({ fields: true }); const H = w.enableWater(), D = H.data, A = D.PCA; let out = 0;
-    for (let k = 0; k < A.length; k += D.HS) if (A[k + 17] > A[k + 11] * 1.5) out++; const st = H.stats(); return { st, out, joins: st.pieces - st.streams - out, ledger: D.ledger }; };
-  const a = net({}), b = net({ chan: 1 }), c = net({ chan: 1, dendr: 1 });
-  assert.equal(a.st.channelHa, 33); assert.equal(b.st.channelHa, 1); assert.ok(b.st.streams > a.st.streams * 8, `${a.st.streams} → ${b.st.streams}`);
+  const q = PL.normalize({ seed: 9, ...PL.CLASS_HA, dendr: 1 }), id = PL.sourceId(q, 1, 2); assert.match(id, /:g0,0,0,0,0,1,1,1,0,1,1,5,10,1:/); assert.deepEqual(PL.parseSource(id).p, q);
+  assert.deepEqual(PL.hydroOptionsFor(q), { classes: { e: 1, i: 5, p: 10 }, dendritic: true }); assert.deepEqual(PL.hydroOptionsFor(PL.normalize({})), {});
+  // The network: from 1 ha there are many times the streams, beginning where asked, each piece of its class by its area;
+  // dendritic, fewer reach the sea or a lake on their own and more join, and every bit of the area still reaches the sea once.
+  const net = (o) => { const p = PL.normalize({ seed: 909861, ...o }), w = PL.make(p); w.setHydroOptions({ ...PL.hydroOptionsFor(p), fields: true }); const H = w.enableWater(), D = H.data, A = D.PCA; let out = 0;
+    for (let k = 0; k < A.length; k += D.HS) if (A[k + 17] > A[k + 11] * 1.5) out++; const st = H.stats(); return { w, H, st, out, joins: st.pieces - st.streams - out, ledger: D.ledger }; };
+  const a = net({}), b = net({ ...PL.CLASS_HA }), c = net({ ...PL.CLASS_HA, dendr: 1 });
+  assert.deepEqual(a.st.classHa, [33, 33, 33]); assert.deepEqual(b.st.classHa, [10, 5, 1]); assert.ok(b.st.streams > a.st.streams * 8, `${a.st.streams} → ${b.st.streams}`);
   assert.ok(c.out < b.out * 0.9, `outlets ${b.out} → ${c.out}`); assert.ok(c.joins / c.out > (b.joins / b.out) * 1.3, `joins per outlet ${(b.joins / b.out).toFixed(2)} → ${(c.joins / c.out).toFixed(2)}`);
   for (const r of [b, c]) assert.ok(Math.abs(r.ledger.areaIn - r.ledger.areaOut) < r.ledger.areaIn * 1e-6, 'area conserved');
+  // Down the middle of each piece: an ephemeral bed is cut but dry; an intermittent one holds water, lower than a full
+  // river's; a permanent one is a river as always. Without the classes every stream is permanent.
+  const { w, H } = b, D = H.data, A = D.PCA, out = new Float64Array(6), n = [0, 0, 0], wet = [0, 0, 0], seen = [0, 0, 0], drop = [0, 0, 0];
+  for (let k = 0; k < A.length; k += D.HS) { const cls = A[k + 18]; n[cls]++; if (n[cls] % 5) continue;
+    const p = [0, 1, 2].map((i) => 0.25 * A[k + i] + 0.5 * A[k + 3 + i] + 0.25 * A[k + 6 + i]), L = Math.hypot(...p), d = p.map((v) => v / L), s = H.ask(d[0], d[1], d[2]);
+    if (s.c !== cls || s.d > 0.5 || s.L <= 0.5 || s.lake >= 0 || s.lakeNear >= 0) continue; seen[cls]++; const le = s.Le, kind = w.water(d[0], d[1], d[2], 1, out);
+    if (kind === 3) { wet[cls]++; drop[cls] += le - out[3]; } if (cls === 2) { assert.ok(H.channel(d[0], d[1], d[2], 1e4) < le - 0.05, 'an ephemeral bed is cut'); } }
+  assert.ok(n[0] > 1000 && n[1] > 1000 && n[2] > 10000, `pieces per class ${n}`);
+  assert.ok(seen.every((v) => v > 100), `${seen}`); assert.equal(wet[2], 0, 'ephemeral beds are dry'); assert.ok(wet[1] > seen[1] * 0.9 && wet[0] > seen[0] * 0.9, `${wet} of ${seen}`);
+  assert.ok(drop[0] / wet[0] < 0.01 && drop[1] / wet[1] > 0.1, `level under the full stream: ${drop.map((v, i) => (v / (wet[i] || 1)).toFixed(2))}`);
+  assert.ok(a.H.data.PCA.every((v, i) => i % a.H.data.HS !== 18 || v === 0), 'all permanent as made');
 });

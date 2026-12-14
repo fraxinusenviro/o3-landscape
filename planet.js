@@ -62,7 +62,11 @@
    *  rivers), 0 none. ridge: the mountains' kind (-1 rolling, 0 as
    *  generated since the first planets, 1 long ranges of sharp crests); sharp: 0.5 (full, rounded) .. 2 (high peaks over
    *  flatter lowlands), 1 as before. At 0 and 1 a planet is the same as it always was. */
-  const CHAN_HA = [0, 20, 10, 5, 2, 1]; // where the streams may be set to begin (ha; 0 as made)
+  const CLASS_HA = { che: 1, chi: 5, chp: 10 }; // the watercourse classes as first switched on (ha): ephemeral, intermittent, permanent
+  // The watercourse classes made whole: none (all 0: the streams as made), or a permanent start (1–500 ha) with an
+  // intermittent one no higher (0: none) and an ephemeral one no higher than either (0: none); half hectares.
+  const classes = (e, i, c) => { const h = (v) => (v > 0 ? clamp(Math.round(v * 2) / 2, 1, 500) : 0); c = h(c); if (!c) return { che: 0, chi: 0, chp: 0 };
+    i = Math.min(h(i), c); e = Math.min(h(e), i || c); return { che: e, chi: i, chp: c }; };
   function normalize(p) {
     p = p || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
@@ -73,7 +77,7 @@
       geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
       volc: clamp(Math.round(num(p.volc, 1) * 10) / 10, 0, 2), fold: clamp(Math.round(num(p.fold, 1) * 10) / 10, 0, 2), prov: clamp(Math.round(num(p.prov, 1) * 10) / 10, 0.5, 2),
       rain: clamp(Math.round(num(p.rain, 0) * 10) / 10, -1, 1), perm: clamp(Math.round(num(p.perm, 1) * 10) / 10, 0.5, 2),
-      chan: CHAN_HA.reduce((b, v) => (Math.abs(v - num(p.chan, 0)) < Math.abs(b - num(p.chan, 0)) ? v : b), 0), dendr: num(p.dendr, 0) > 0 ? 1 : 0 };
+      ...classes(num(p.che, 0), num(p.chi, 0), num(p.chp, 0)), dendr: num(p.dendr, 0) > 0 ? 1 : 0 };
   }
   /* GEOLOGY AND WATER, a planet's own (experimental; set on the planet chooser, where a preview shows them; planetenv.js
    * reads the geological ones):
@@ -83,17 +87,19 @@
    *   volc    0..2: how much volcanic ground (1 as made)              fold  0..2: how strongly the beds are folded and tilted
    *   prov    0.5..2: how large the provinces are                     rain  -1..1: drier or wetter climate (0 as made)
    *   perm    0.5..2: how permeable the ground is (the water table deeper where higher)
-   *   chan    where the streams begin, in hectares drained (weighted by wetness, as every threshold here): 0 as made (a third
-   *           of a km²), or one of CHAN_HA down to 1 ha (never under two cells); the valleys begin there too
+   *   che, chi, chp  WATERCOURSE CLASSES, by the area drained (hectares, weighted by wetness as every threshold here; never
+   *           under two cells): an EPHEMERAL channel from che (a channel and its valley, its bed dry), INTERMITTENT from chi
+   *           (shallow water down the middle of its bed), PERMANENT from chp (a river, as always). chp 0: none of it, the
+   *           streams as made (permanent from a third of a km²); che or chi 0: no such class. Switched on as CLASS_HA.
    *   dendr   1: dendritic drainage (each cell drains to a downhill neighbour chosen with some chance, so paths join: see FLOW)
    * Like the land cover, they are not part of paramKey (the planet's edits are kept whatever they are) but are written into
    * a landed square's source id (':g…'), only when not as made, so every older id reads the same. */
-  const GEO_DEFAULTS = { geo: 0, incise: 0, route: 0, evolve: 0, gbio: 0, volc: 1, fold: 1, prov: 1, rain: 0, perm: 1, chan: 0, dendr: 0 }, GEO_KEYS = Object.keys(GEO_DEFAULTS);
-  // Written as far as the last setting not as made, and never shorter than the ten written before chan and dendr were added,
+  const GEO_DEFAULTS = { geo: 0, incise: 0, route: 0, evolve: 0, gbio: 0, volc: 1, fold: 1, prov: 1, rain: 0, perm: 1, che: 0, chi: 0, chp: 0, dendr: 0 }, GEO_KEYS = Object.keys(GEO_DEFAULTS);
+  // Written as far as the last setting not as made, and never shorter than the ten written before the classes and dendr were added,
   // so an id made before them reads (and is written) the same.
   const geoKey = (p) => { let n = 0; GEO_KEYS.forEach((k, i) => { if (p[k] !== GEO_DEFAULTS[k]) n = i + 1; }); return n ? ':g' + GEO_KEYS.slice(0, Math.max(10, n)).map((k) => p[k]).join(',') : ''; };
   /** The hydrology options a planet's own settings ask for (planet.js setHydroOptions adds to them). */
-  const hydroOptionsFor = (p) => { const o = {}; if (p.chan > 0) o.chanHa = p.chan; if (p.dendr) o.dendritic = true; if (p.geo || p.incise || p.route || p.evolve > 0 || p.gbio || p.rain || p.perm !== 1) o.fields = true; if (p.route) o.routing = 'hybrid'; if (p.incise) o.geology = true; if (p.evolve > 0) o.evolve = true; if (p.gbio) o.biome = true; return o; };
+  const hydroOptionsFor = (p) => { const o = {}; if (p.chp > 0) o.classes = { e: p.che, i: p.chi, p: p.chp }; if (p.dendr) o.dendritic = true; if (p.geo || p.incise || p.route || p.evolve > 0 || p.gbio || p.rain || p.perm !== 1) o.fields = true; if (p.route) o.routing = 'hybrid'; if (p.incise) o.geology = true; if (p.evolve > 0) o.evolve = true; if (p.gbio) o.biome = true; return o; };
   /* LAND COVER. Three settings say how much of the land is wooded, apart from what the climate makes of it (the biomes,
    * which stay as they are underneath, so putting the forest back is the same forest):
    *   open   0..1   how open the world is: 0 forest wherever the biome is forest; up to 1, clearings widen into open
@@ -202,7 +208,8 @@
    *              lake's water finds its outlet), and the flow is summed downstream: the area that drains through each cell,
    *              weighted by how wet the climate is (a desert yields a fifth of what a rain forest does).
    *              With dendritic drainage (dendr) the neighbour is chosen with some chance among the lower ones, so paths join.
-   *   STREAMS    where that area passes about a third of a square kilometre (chan: as little as 1 ha). A river's width goes with the root of its
+   *   STREAMS    where that area passes about a third of a square kilometre (or the watercourse classes: ephemeral, intermittent
+   *              and permanent from areas of the planet's own, as little as 1 ha). A river's width goes with the root of its
    *              area (2 m from a third of a km², 22 m from 100 km², 70 m from 1000 km²), its depth with the width's 0.55
    *              power. Its course is a chain of curves through the cells' sample points, each tributary led into the
    *              curve of the river it joins. On gentle ground each point is pushed aside from the line of flow (up to a
@@ -227,7 +234,7 @@
    * bump of the fine relief does not stand in a river. All of it is made from the ground as it is, edits included;
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
-  const HS = 18; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b
+  const HS = 19; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral)
   function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
     const hash = (k) => { let t = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); t ^= t >>> 13; t = Math.imul(t, 0xC2B2AE35); t ^= t >>> 16; return (t >>> 0) / 4294967296; };
@@ -308,9 +315,12 @@
       L.wet /= L.cells; L.dry = L.wet < 0.25 && L.inflow < L.cells * area * (5 + 60 * (0.25 - L.wet)); L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
     // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
     for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
-    // A0: where a stream begins. As made, a third of a km² (at least six cells); opt.chanHa (hectares, the planet's `chan`) moves
-    // it down as far as 1 ha (at least two cells). The roads take as rivers to cross only the streams as made (STR).
-    const A0m = Math.max(0.33e6, area * 6), A0 = opt && opt.chanHa > 0 ? Math.max(opt.chanHa * 1e4, area * 2) : A0m, width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
+    // A0: where a stream begins. As made, a third of a km² (at least six cells), every stream permanent. With the watercourse
+    // classes (opt.classes { e, i, p } in hectares: the planet's che, chi, chp), permanent from Ap, intermittent from Ai and
+    // ephemeral from Ae (each at least two cells; a class not asked for starts with the next): A0 = Ae. CLS: a stream's class
+    // by its area (0 permanent, 1 intermittent, 2 ephemeral). The roads take as rivers to cross only the streams as made (STR).
+    const A0m = Math.max(0.33e6, area * 6), CO = opt && opt.classes && opt.classes.p > 0 ? opt.classes : null, thr = (ha) => Math.max(ha * 1e4, area * 2);
+    const Ap = CO ? thr(CO.p) : A0m, Ai = CO && CO.i > 0 ? thr(CO.i) : Ap, Ae = CO && CO.e > 0 ? thr(CO.e) : Ai, A0 = Ae, CLS = (a) => (a >= Ap ? 0 : a >= Ai ? 1 : 2), width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
     const ST = new Uint8Array(M), MU = new Int32Array(M).fill(-1); let streams = 0;
     for (let k = 0; k < M; k++) if (E[k] > 0 && A[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
     let STR = ST; if (A0 < A0m) { STR = new Uint8Array(M); for (let k = 0; k < M; k++) if (ST[k] && A[k] >= A0m) STR[k] = 1; }
@@ -365,20 +375,20 @@
     for (let i = 0; i < own.length; i += 2) { vfirst[own[i] + 1]++; if (own[i + 1] !== own[i]) vfirst[own[i + 1] + 1]++; }
     for (let k = 0; k < M; k++) vfirst[k + 1] += vfirst[k]; const VL = new Int32Array(vfirst[M]); { const fill = vfirst.slice(0, M); for (let i = 0; i < own.length; i += 2) { VL[fill[own[i]]++] = i / 2; if (own[i + 1] !== own[i]) VL[fill[own[i + 1]]++] = i / 2; } }
     const valleys = VC.length / HV - fans;
-    const piece = (a, c, b, la, lb, w, wb) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
+    const piece = (a, c, b, la, lb, w, wb, cls) => { wb = wb || w; const D = 0.25 + 0.27 * Math.pow(w, 0.55), cx = (a[0] + 2 * c[0] + b[0]) / 4, cy = (a[1] + 2 * c[1] + b[1]) / 4, cz = (a[2] + 2 * c[2] + b[2]) / 4;
       const rad = Math.max(Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz), Math.hypot(b[0] - cx, b[1] - cy, b[2] - cz), Math.hypot(c[0] - cx, c[1] - cy, c[2] - cz));
-      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb); };
+      PC.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], la, lb, w, D, cx, cy, cz, rad, wb, cls || 0); };
     const curve = (k) => { const r = RCV[k], u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, pk = at(k), pr = at(r), s = u >= 0 ? mid(at(u), pk) : pk, e = mid(pk, pr);
       return { s, e, pk, ls: u >= 0 ? (lvl(u) + lvl(k)) / 2 : lvl(k), le: (lvl(k) + lvl(r)) / 2 }; };
-    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k);
-      piece(C.s, C.pk, C.e, C.ls, C.le, w);
-      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * (E[r] <= 0 ? 2.6 : 1.6)); } // into the sea (an estuary) or a lake
-      else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w); } } // a tributary, into its river
+    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = width(A[k]), C = curve(k), ck = CLS(A[k]);
+      piece(C.s, C.pk, C.e, C.ls, C.le, w, w, ck);
+      if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * (E[r] <= 0 ? 2.6 : 1.6), ck); } // into the sea (an estuary) or a lake
+      else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w, w, ck); } } // a tributary, into its river
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
-    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, A0 };
+    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, A0, Ai, Ap };
     D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
     // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
     // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
@@ -552,7 +562,7 @@
       { const z = pts[pts.length - 1], l = Math.hypot(z[0], z[1], z[2]); lin.push([z[0] / l, z[1] / l, z[2] / l]); }
       const n = lin.length, e0 = new Float64Array(n), lv = new Float64Array(n).fill(-Infinity), h = new Float64Array(n);
       for (let q = 0; q < n; q++) { const [x, y, z] = lin[q], g = HQ.carve(x, y, z, ground(x, y, z, 4)); e0[q] = g; const a = HQ.ask(x, y, z);
-        if (a.d < a.w / 2 + 3) lv[q] = a.L; if (a.lake >= 0 && a.mask > 0 && g < HQ.lakeLevel(a.lake)) lv[q] = Math.max(lv[q], HQ.lakeLevel(a.lake)); if (g < 0.3) lv[q] = Math.max(lv[q], 0); h[q] = g; }
+        if (a.ww > 0 && a.d < a.ww / 2 + 3) lv[q] = a.L; if (a.lake >= 0 && a.mask > 0 && g < HQ.lakeLevel(a.lake)) lv[q] = Math.max(lv[q], HQ.lakeLevel(a.lake)); if (g < 0.3) lv[q] = Math.max(lv[q], 0); h[q] = g; }
       const clear = kind ? 2.2 : 3.2;
       for (let it = 0; it < 6; it++) { for (let q = 1; q < n - 1; q++) h[q] = (h[q - 1] + 2 * h[q] + h[q + 1]) / 4; for (let q = 0; q < n; q++) if (lv[q] > -Infinity) h[q] = Math.max(h[q], lv[q] + clear); }
       // The ramps down from a bridge, at most 8%: over each piece's own length (the last piece of a road can be short).
@@ -641,9 +651,12 @@
     /* THE QUESTION. What water there is at a direction: the nearest river's piece within reach (its distance, width, depth
      * and level there), and the lake the place is in or beside. Into `Q` (kept: the same point asked twice is answered once). */
     // fx, fy, fz: which way the river flows there (a unit vector along the ground); v: how fast (m/s); fall: 1 at a waterfall.
-    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, D: 0, L: 0, Le: 0, g: 1, S: -Infinity, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9);
+    // c: the nearest piece's class (0 permanent, 1 intermittent, 2 ephemeral); ww: the width its water covers (all of the bed in a
+    // permanent stream; the middle of it, 0.7 of the width, in an intermittent one, whose water stands half its depth lower;
+    // none in an ephemeral one, whose bed is dry); see water().
+    const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, ww: 0, c: 0, D: 0, L: 0, Le: 0, g: 1, S: -Infinity, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9), WETW = [1, Math.SQRT1_2, 0];
     function ask(x, y, z) {
-      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
+      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.ww = 0; Q.c = 0; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
       const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       const fi = (Math.atan(a) * 4 / PI + 1) / 2 * N, fj = (Math.atan(b) * 4 / PI + 1) / 2 * N, i = Math.min(N - 1, Math.floor(fi)), j = Math.min(N - 1, Math.floor(fj)), k = (f * N + j) * N + i;
@@ -661,7 +674,7 @@
         for (let st = 1; st <= 4; st++) { const t = st / 4, u = 1 - t, rx = u * u * PCA[o] + 2 * u * t * PCA[o + 3] + t * t * PCA[o + 6], ry = u * u * PCA[o + 1] + 2 * u * t * PCA[o + 4] + t * t * PCA[o + 7], rz = u * u * PCA[o + 2] + 2 * u * t * PCA[o + 5] + t * t * PCA[o + 8];
           const ex = rx - qx, ey = ry - qy, ez = rz - qz, l2 = ex * ex + ey * ey + ez * ez || 1e-9, h = clamp(((px - qx) * ex + (py - qy) * ey + (pz - qz) * ez) / l2, 0, 1), dd = Math.hypot(px - qx - ex * h, py - qy - ey * h, pz - qz - ez * h);
           if (dd < bd) { bd = dd; bt = (st - 1 + h) / 4; } qx = rx; qy = ry; qz = rz; }
-        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = Q.Le = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
+        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.c = PCA[o + 18] || 0; Q.ww = w * WETW[Q.c]; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = Q.Le = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
       if (bo >= 0) { // the way it flows (the curve's tangent there) and how fast (Manning: the fall of the water over the piece, and its depth)
         const o = bo, t = bbt, u = 1 - t; let tx = 2 * u * (PCA[o + 3] - PCA[o]) + 2 * t * (PCA[o + 6] - PCA[o + 3]), ty = 2 * u * (PCA[o + 4] - PCA[o + 1]) + 2 * t * (PCA[o + 7] - PCA[o + 4]), tz = 2 * u * (PCA[o + 5] - PCA[o + 2]) + 2 * t * (PCA[o + 8] - PCA[o + 5]);
         const up = tx * x + ty * y + tz * z; tx -= x * up; ty -= y * up; tz -= z * up; const tl = Math.hypot(tx, ty, tz) || 1; Q.fx = tx / tl; Q.fy = ty / tl; Q.fz = tz / tl;
@@ -701,7 +714,7 @@
       return e;
     }
     const FQ = { k: -1, area: 0, drain: 0, head: NaN }, field = D.AREA && D.DRN ? (x, y, z) => { const k = cellOf(x, y, z); FQ.k = k; FQ.area = D.AREA[k]; FQ.drain = D.DRN[k]; FQ.head = D.HEAD ? D.HEAD[k] : NaN; return FQ; } : null;
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLedger: D.lakeLedger || null, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, channelHa: (D.A0 || 0) / 1e4, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLedger: D.lakeLedger || null, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, channelHa: (D.A0 || 0) / 1e4, classHa: [(D.Ap || D.A0 || 0) / 1e4, (D.Ai || D.A0 || 0) / 1e4, (D.A0 || 0) / 1e4], pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
   }
 
   function make(params, edits) {
@@ -733,14 +746,16 @@
       const e = elev(x, y, z, res); out[1] = e; out[3] = NaN;
       // A river is a river while its water stands above the sea's or its lake's (see channel: q.Le its level here, eased down
       // to that water's where it meets it; q.g how much of a river it still is). Past that it is the sea, or the lake.
-      const q = H ? H.ask(x, y, z) : null, river = q && q.d < q.w / 2 && q.g > 0.02 && q.Le > q.S + 0.05;
+      // Its water: over the whole bed of a permanent stream; in an intermittent one half its depth lower, so over the middle of
+      // the bed only (q.ww); none in an ephemeral one (a dry bed).
+      const q = H ? H.ask(x, y, z) : null, lw = q ? (q.c === 1 ? q.Le - 0.5 * q.D : q.Le) : 0, river = q && q.d < q.ww / 2 && q.g > 0.02 && lw > q.S + 0.05;
       // Below the sea's level is the sea, unless it is the bed of a lake that stands above it (most of the way inside the lake).
       const inLake = q && q.lake >= 0 && q.mask >= 0.5 && e < H.lakeLevel(q.lake);
       if (e < 0 && !river && !inLake) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
       out[0] = e; out[2] = 0; if (!H) return 0;
-      if (river) { out[0] = Math.max(e, q.Le); out[2] = 3; out[3] = q.Le; return 3; }
+      if (river) { out[0] = Math.max(e, lw); out[2] = 3; out[3] = lw; return 3; }
       if (q.lake >= 0 && q.mask > 0) { const lv = H.lakeLevel(q.lake); out[3] = lv; if (e < lv) { out[0] = lv; out[2] = 2; return 2; } }
-      if (q.d < q.w / 2 + 6) out[3] = q.Le; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
+      if (q.ww > 0 && q.d < q.ww / 2 + 6) out[3] = lw; else if (q.lakeNear >= 0 && isNaN(out[3])) out[3] = H.lakeLevel(q.lakeNear);
       return 0;
     }
     /* WHAT KIND OF WATER. The plain facts of the water a place is in or beside, for waterlab.js's classify (a river or a
@@ -751,7 +766,7 @@
     const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0 };
     function waterFacts(x, y, z) {
       WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; if (!H) return WFX; const q = H.ask(x, y, z);
-      if (q.d < q.w / 2 + 8) { WFX.width = q.w; WFX.tidal = q.L < 0.6; }
+      if (q.ww > 0 && q.d < q.ww / 2 + 8) { WFX.width = q.ww; WFX.tidal = q.L < 0.6; }
       const id = q.lake >= 0 && q.mask > 0 ? q.lake : q.lakeNear; if (id >= 0 && !H.lakes[id].dry) { const l = H.lakes[id]; WFX.lake = true; WFX.area = l.area; WFX.depth = l.deep * 0.5; WFX.wet = l.wet; }
       return WFX;
     }
@@ -821,7 +836,7 @@
         if (dp < 6 && slope < 10 && t > 0.22 && t < 0.82 && rk < 0.12) return 'eelgrass';
         if (dp > 2.5 && dp < 26 && t > 0.12 && t < 0.62 && rk > 0.05) return 'kelp';
         return 'ocean'; }
-      if (H) { const q = H.ask(x, y, z); if (q.d < q.w / 2) return 'river'; if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) return 'lake'; if (q.dry >= 0 && e < H.lakeLevel(q.dry) + 0.3) return 'saltflat'; }
+      if (H) { const q = H.ask(x, y, z); if (q.d < q.ww / 2) return 'river'; if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) return 'lake'; if (q.dry >= 0 && e < H.lakeLevel(q.dry) + 0.3) return 'saltflat'; }
       if (index) { const l = index.get(editCell(x, y, z)); if (l) for (let q = l.paint.length - 1; q >= 0; q--) { const st = l.paint[q], dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r * (1 + 2.4 * j)) return st.b; } } // painted: the brush's edge is ragged too
       if (t < 0.1) return 'ice';
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
@@ -956,7 +971,7 @@
       // Beside a river, the shore is told by how far the bank is, not by the height alone: the ground beside a
       // lowland river is nearly level with its water, and a shore found from heights that close would follow the mesh's own
       // vertices in steps. With the distance, the water's edge between two vertices falls on the river's bank.
-      if (Hq && res < 12) { const q = Hq.ask(d[0], d[1], d[2]), so = q.d - q.w / 2; if (so < 6) { RV[k] = so <= 0 ? 1 : 0; const sl = 2 * q.D / q.w; if (!kind && so > 0) S[k] = Math.min(S[k], -so * sl); } } D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
+      if (Hq && res < 12) { const q = Hq.ask(d[0], d[1], d[2]), so = q.ww > 0 ? q.d - q.ww / 2 : Infinity; if (so < 6) { RV[k] = so <= 0 ? 1 : 0; const sl = 2 * q.D / q.w; if (!kind && so > 0) S[k] = Math.min(S[k], -so * sl); } } D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
     const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1, FW = VERT_BYTES / 4;
     const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak, CL = new Float32Array(g * g), SLP = new Float32Array(g * g), BIO = new Uint8Array(g * g), cvr = world.cover || null;
@@ -1102,16 +1117,17 @@
       const tx = dx - u[0] * ca, ty = dy - u[1] * ca, tz = dz - u[2] * ca, k = ang * R / (Math.hypot(tx, ty, tz) || 1); return [(tx * E[0] + ty * E[1] + tz * E[2]) * k, -(tx * Nn[0] + ty * Nn[1] + tz * Nn[2]) * k]; };
     function streams(reach) {
       if (!Hq) return []; const D = Hq.data, A = D.PCA, HS = D.HS, n = A.length / HS, segs = [], key = (o) => Math.round(A[o] * 4) + ',' + Math.round(A[o + 1] * 4) + ',' + Math.round(A[o + 2] * 4);
-      for (let s = 0; s < n; s++) { const o = s * HS; if (Math.hypot(A[o + 13] - c0[0], A[o + 14] - c0[1], A[o + 15] - c0[2]) - A[o + 16] > reach * 1.45) continue; const pts = [];
+      for (let s = 0; s < n; s++) { const o = s * HS; if (A[o + 18] === 2) continue; // an ephemeral bed is dry: no stream of the square
+        if (Math.hypot(A[o + 13] - c0[0], A[o + 14] - c0[1], A[o + 15] - c0[2]) - A[o + 16] > reach * 1.45) continue; const pts = [];
         for (let i = 0; i <= 6; i++) { const t = i / 6, w = 1 - t; pts.push(toXZ(w * w * A[o] + 2 * w * t * A[o + 3] + t * t * A[o + 6], w * w * A[o + 1] + 2 * w * t * A[o + 4] + t * t * A[o + 7], w * w * A[o + 2] + 2 * w * t * A[o + 5] + t * t * A[o + 8])); }
         segs.push({ pts, a: key(o), b: key(o + 6) }); }
       const from = new Map(), ends = new Set(), used = new Uint8Array(segs.length), lines = []; segs.forEach((sg, i) => { if (!from.has(sg.a)) from.set(sg.a, i); ends.add(sg.b); });
       const run = (i) => { const pts = segs[i].pts.slice(); used[i] = 1; let b = segs[i].b; for (;;) { const j = from.get(b); if (j == null || used[j]) break; used[j] = 1; for (let q = 1; q < segs[j].pts.length; q++) pts.push(segs[j].pts[q]); b = segs[j].b; } lines.push(pts); };
       segs.forEach((sg, i) => { if (!used[i] && !ends.has(sg.a)) run(i); }); segs.forEach((sg, i) => { if (!used[i]) run(i); }); return lines;
     }
-    const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.w / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
+    const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
       // The lake's level where a place lies well inside a lake (NaN elsewhere): there its bed is the lake's even below the sea's level, as water() has it.
-      inLake: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.w / 2 && q.lake >= 0 && q.mask >= 0.5 ? Hq.lakeLevel(q.lake) : NaN; },
+      inLake: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask >= 0.5 ? Hq.lakeLevel(q.lake) : NaN; },
       facts: (x, z) => { const d = dirAt(x, z); return world.waterFacts(d[0], d[1], d[2]); }, coastSlope: (x, z) => { const d = dirAt(x, z); return world.coastSlope(d[0], d[1], d[2]); } } : null;
     // Where one stands: the ground, the sea, or the lake over it.
     const surface = (x, z) => { let h = height(x, z); if (level != null && h < 0) h = 0; if (waters) { const lv = waters.level(x, z); if (lv > h) h = lv; } return h; };
@@ -1199,7 +1215,7 @@
       // Shade: relief from a second sample toward the light, the sun from the upper left, haze toward the limb.
       const hx = x - (E[0] - Nn[0]) * 0.012, hy = y - (E[1] - Nn[1]) * 0.012, hz = z - (E[2] - Nn[2]) * 0.012, hl = Math.hypot(hx, hy, hz), e2 = world.elev(hx / hl, hy / hl, hz / hl, res);
       if (c[3] > 0 && (H || o.colour)) { let wet = false; const d = [x, y, z];
-        if (H) { const q = H.ask(x, y, z); if (q.w > 0 && q.d < Math.max(q.w / 2, res * 0.6)) { c = [70, 128, 172, c[3]]; wet = true; } else if (q.lake >= 0 && q.mask > 0 && c[3] < H.lakeLevel(q.lake)) { c = [58, 112, 158, c[3]]; wet = true; } }
+        if (H) { const q = H.ask(x, y, z); if (q.ww > 0 && q.d < Math.max(q.ww / 2, res * 0.6)) { c = [70, 128, 172, c[3]]; wet = true; } else if (q.lake >= 0 && q.mask > 0 && c[3] < H.lakeLevel(q.lake)) { c = [58, 112, 158, c[3]]; wet = true; } }
         if (o.colour && !wet) { const dc = o.colour(d, c[3], Math.atan(Math.abs(e2 - c[3]) / (world.R * 0.017)) * 180 / PI); if (dc) c = [dc[0], dc[1], dc[2], c[3]]; } }
       const rel = c[3] > 0 ? clamp(1 + (Math.max(e2, 0) - c[3]) / world.peak * 2.6, 0.6, 1.35) : 1, sun = clamp(0.3 + 0.9 * (-sx * 0.45 + sy * 0.45 + sz * 0.77), 0.08, 1.15), haze = Math.pow(1 - sz, 2.4) * 0.75, sh = rel * sun;
       img[k] = c[0] * sh * (1 - haze) + 120 * haze * sun; img[k + 1] = c[1] * sh * (1 - haze) + 170 * haze * sun; img[k + 2] = c[2] * sh * (1 - haze) + 240 * haze * sun; img[k + 3] = 255;
@@ -1223,7 +1239,7 @@
       else for (let i = 0; i < w; i++) {
         const lon = o.lon0 + (i + 0.5) * dLon, d = dirOf(lat, lon), e = world.elev(d[0], d[1], d[2], res), k = row + i * 4; let c, wet = e < 0;
         if (e < 0) { const t = clamp(-e / (world.peak * 0.2), 0, 1); c = [46 - 30 * t, 104 - 56 * t, 150 - 62 * t]; }
-        else { c = null; if (H) { const q = H.ask(d[0], d[1], d[2]); if (q.w > 0 && q.d < Math.max(q.w / 2, px * 0.55)) c = [70, 128, 172]; else if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) c = [58, 112, 158]; wet = !!c; }
+        else { c = null; if (H) { const q = H.ask(d[0], d[1], d[2]); if (q.ww > 0 && q.d < Math.max(q.ww / 2, px * 0.55)) c = [70, 128, 172]; else if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) c = [58, 112, 158]; wet = !!c; }
           if (!c) c = colourAt(world, d[0], d[1], d[2], res, e); }
         // The slope toward the light: the ground a pixel to the north-west, against this one.
         const d2 = dirOf(Math.min(lat + lt, 90), lon - ln), e2 = Math.max(world.elev(d2[0], d2[1], d2[2], res), 0), sh = clamp(1 + (Math.max(e, 0) - e2) / (px * 1.41) * 0.9, 0.55, 1.4);
@@ -1242,5 +1258,5 @@
     return { land: land / count, top, share };
   }
 
-  return { dinfFan, GEO_DEFAULTS, GEO_KEYS, CHAN_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return { dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

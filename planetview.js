@@ -42,7 +42,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     for (const [id, k, f] of GEO_SLIDERS) { const r = $p(id); if (!r) continue; r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     for (const [id, k] of GEO_CHECKS) if ($p(id)) $p(id).checked = !!pick[k];
-    if ($p('plChan')) $p('plChan').value = String(pick.chan);
+    if ($p('plClasses')) { const on = pick.chp > 0; $p('plClasses').checked = on; for (const k of ['che', 'chi', 'chp']) { const e = $p('pl' + k[0].toUpperCase() + k.slice(1)); e.value = on ? pick[k] : PL.CLASS_HA[k]; e.disabled = !on; } }
     if ($p('plGeoNote')) { const n = PL.GEO_KEYS.filter((k) => pick[k] !== PL.GEO_DEFAULTS[k]).length; $p('plGeoNote').textContent = n ? `${n} setting${n > 1 ? 's' : ''} changed · they stay with the planet, and with any square landed on it` : 'At the defaults: the planet is made as it always was'; }
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
@@ -67,7 +67,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (wet && !PVW.wet) { PVW.wet = true; const ho = PL.hydroOptionsFor(pick), t0 = performance.now(), f = [];
       if (EVX && !w.env) EVX.attach(w, PL, ho);
       if (pick.evolve > 0) { const evo = w.evolveData({ cap: 48 }); w.setEvolution(evo); const L = evo.ledger; f.push(`evolution: cut up to ${Math.round(-L.maxCut)} m, filled up to ${Math.round(L.maxFill)} m`); }
-      w.setWater(w.hydroData(96, { ...ho, fields: true })); const st = w.hydro.stats(); f.unshift(`${st.streams.toLocaleString()} stream pieces · ${st.lakes} lakes` + (pick.chan ? ` · streams from ${+st.channelHa.toFixed(1)} ha at this coarse preview` : ''));
+      w.setWater(w.hydroData(96, { ...ho, fields: true })); const st = w.hydro.stats(); f.unshift(`${st.streams.toLocaleString()} stream pieces · ${st.lakes} lakes` + (pick.chp > 0 ? ` · ephemeral, intermittent and permanent from ${st.classHa.slice().reverse().map((v) => +v.toFixed(1)).join(', ')} ha at this coarse preview` : ''));
       PVW.facts = f.join(' · ') + ` · worked out coarsely in ${Math.round(performance.now() - t0)} ms`; }
     return w;
   }
@@ -102,7 +102,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('plPreview').value = PVW.layer; $p('plPreview').addEventListener('change', (e) => { PVW.layer = e.target.value; lsSet('ozone.planetPreview', PVW.layer); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 30); });
     for (const [id, k] of GEO_SLIDERS) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
     for (const [id, k] of GEO_CHECKS) $p(id).addEventListener('change', (e) => set({ [k]: e.target.checked ? 1 : 0 }));
-    if ($p('plChan')) { $p('plChan').innerHTML = PL.CHAN_HA.map((v) => `<option value="${v}">${v ? v + ' ha' : 'As made (33 ha or more)'}</option>`).join(''); $p('plChan').value = String(pick.chan); $p('plChan').addEventListener('change', (e) => set({ chan: e.target.value })); }
+    if ($p('plClasses')) { $p('plClasses').addEventListener('change', (e) => set(e.target.checked ? { ...PL.CLASS_HA } : { che: 0, chi: 0, chp: 0 }));
+      for (const k of ['che', 'chi', 'chp']) $p('pl' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { if (pick.chp > 0 || k !== 'chp') set({ [k]: Math.max(k === 'chp' ? 1 : 0, +e.target.value || 0) }); }); }
     $p('plGeoReset').addEventListener('click', () => set({ ...PL.GEO_DEFAULTS }));
     if (PL.GEO_KEYS.some((k) => pick[k] !== PL.GEO_DEFAULTS[k])) $p('plGeoBox').open = true;
   }

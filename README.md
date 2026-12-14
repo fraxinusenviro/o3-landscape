@@ -340,7 +340,11 @@ shallow swales and the mountains deep valleys. The floors are worked out downstr
 rises downstream**: it runs down to the sea or its lake without a pit. Each valley has a **floor**, wider where a large
 river wanders over gentle ground (a **floodplain**: on level ground about eight times the river's width, so it grows
 with the river; up to half a cell), and **sides** up to the ground, steep and
-V-shaped in the hills, gentle in the lowlands. Rivers run on these floors. Where a steep stream or gully comes out on
+V-shaped in the hills, gentle in the lowlands. Rivers run on these floors. Where a stream's floor runs out to the
+sea within half a metre of its level, its last stretch is **drowned**: cut below the sea (by up to a metre or more at
+the coast, less upstream, none past four to ten cells inland or within a few cells of a lake's outlet), so the sea comes
+in over the floor as an estuary as wide as the floor. A lake whose bed dips below the sea's level keeps its own water
+there (the sea is only where the ground is below 0 m and no lake stands over it). Where a steep stream or gully comes out on
 gentle ground (falling more than 12 % above, under 4 % below), it lays down an **alluvial fan**: a low cone up to 6 m
 high. The valleys show from closer than about six cells (fading out beyond, as the rivers' cuts do), and everything
 that sits on the ground (plants, stones, roads, the vehicle) follows them.

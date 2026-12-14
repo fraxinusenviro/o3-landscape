@@ -369,3 +369,23 @@ test('where a river meets the sea or a lake it comes down to that water\'s level
     if (q.d > q.w / 4 || q.lakeNear >= 0) continue; inland++; assert.equal(w.water(d[0], d[1], d[2], 0.5, o4), 3); assert.ok(Math.abs(o4[0] - q.L) < 1e-6 && o4[1] < q.L - 0.04); }
   assert.ok(inland > 10);
 });
+
+test('where a river\'s floor meets the sea, the sea comes in over it; a lake\'s bed below the sea\'s level stays the lake\'s', () => {
+  const w = PL.make({ seed: 909861 }), H = w.enableWater(), D = H.data, A = D.PCA, out = [0, 0, 0, 0];
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  // Beside each river's last piece (the one that flares into the sea), two widths out from its line, at its start and 60 m up.
+  let mouths = 0, at0 = 0, at60 = 0;
+  for (let o = 0; o < A.length; o += D.HS) { if (!(A[o + 17] > A[o + 11] * 2.2)) continue; mouths++;
+    const a = [A[o], A[o + 1], A[o + 2]], t = unit([A[o] - A[o + 6], A[o + 1] - A[o + 7], A[o + 2] - A[o + 8]]), u = unit(a), s = unit([u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]), wa = A[o + 11];
+    for (const sg of [1, -1]) { const p0 = unit([a[0] + s[0] * sg * 2 * wa, a[1] + s[1] * sg * 2 * wa, a[2] + s[2] * sg * 2 * wa]), p1 = unit([a[0] + t[0] * 60 + s[0] * sg * 2 * wa, a[1] + t[1] * 60 + s[1] * sg * 2 * wa, a[2] + t[2] * 60 + s[2] * sg * 2 * wa]);
+      if (w.water(p0[0], p0[1], p0[2], 1, out) === 1) at0++; if (w.water(p1[0], p1[1], p1[2], 1, out) === 1) at60++; } }
+  assert.ok(mouths > 50, 'mouths: ' + mouths);
+  assert.ok(at0 > mouths * 2 * 0.9, `the floor at the mouth is the sea's: ${at0} of ${mouths * 2}`); assert.ok(at60 > mouths * 2 * 0.3, `and some way up: ${at60} of ${mouths * 2}`);
+  // The valleys' floors still never rise downstream, drowned ones included.
+  const V = D.VCA; for (let o = 0; o < V.length; o += D.HV) if (!V[o + 11]) assert.ok(V[o + 6] >= V[o + 7] - 1e-3, 'the floor falls (or is level) downstream');
+  // A lake (level 1.07 m) whose bed dips below the sea's level: the lake's water, not a hole of sea in it; and nowhere is the sea inside a lake.
+  const P = PL.patch(w, -4.09, -104.54, 1000); let deep = 0;
+  for (let j = 0; j <= 50; j++) for (let i = 0; i <= 50; i++) { const d = P.dirAt(-300 + i * 12, -300 + j * 12).slice(), k = w.water(d[0], d[1], d[2], 1, out), q = H.ask(d[0], d[1], d[2]);
+    if (q.lake >= 0 && q.mask >= 0.5 && out[1] < H.lakeLevel(q.lake)) { assert.notEqual(k, 1, 'no sea inside a lake'); if (out[1] < 0) { deep++; assert.equal(k, 2); } } }
+  assert.ok(deep > 0, 'the lake\'s bed dips below the sea here');
+});

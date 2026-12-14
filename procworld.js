@@ -332,7 +332,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     status('Filling the lakes and tracing the drainage…', 'busy'); await tick();
     const cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, hz = new Float32Array(NH * NH), W = world.waters || null, mask = L == null && !W ? null : new Uint8Array(NH * NH); let any = 0;
     // A square of a planet brings the planet's lakes (world.waters, planet.js): each lies flat at the planet's own level.
-    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) { const x = (i - hc) * cell - size / 2, z = (j - hc) * cell - size / 2, h = world.height(x, z), k = j * NH + i; let lv = L != null && h < L - 0.03 ? L : NaN;
+    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) { const x = (i - hc) * cell - size / 2, z = (j - hc) * cell - size / 2, h = world.height(x, z), k = j * NH + i; let lv = W && W.inLake ? W.inLake(x, z) : NaN; if (!(h < lv - 0.03)) lv = NaN; // a lake's bed below the sea's level is the lake's
+      if (lv !== lv && L != null && h < L - 0.03) lv = L;
       if (W && lv !== lv) { const wl = W.level(x, z); if (h < wl - 0.03) lv = wl; } if (lv === lv) { mask[k] = 1; any++; hz[k] = lv; } else hz[k] = h; }
     const hgrid = { z: hz, n: NH, hc, haloM: hc * cell, nodata: null, mappedLine: null, mappedWater: any ? mask : null };
     // The watercourses handed over as mapped ones: the river valley's stream, or a planet's own rivers (world.streams).

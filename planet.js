@@ -295,6 +295,20 @@
         const kf = ER ? clamp(Math.sqrt(ER(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], E[k]) / 0.9), 0.5, 1.6) : 1;
         D = Math.min(60, 1.5 + 0.7 * mx, (4 + 16 * Math.pow(A[k] / 1e6, 0.4)) * kf * (0.3 + 0.7 * sstep(0.003, 0.06, S))) * sstep(AG, AG * 4, A[k]); }
       VD[k] = D; VF[k] = Math.min(F[k], Math.max(F[k] - D, VF[r] + 2e-4 * dk)); }
+    // DROWNED RIVER MOUTHS. A stream's floor runs down to the sea a hair above its level (it never falls below the floor
+    // it drains to), so it would end as dry ground a few centimetres above the water. Where a stream's floor drains to
+    // the sea without passing a lake and lies within TIDE of the sea's level, the valley is cut below it: by DR at the
+    // coast (more for a larger river), to nothing where the floor stands TIDE above the sea and over the first 4–10 cells
+    // inland, so the sea comes in over the floor as an estuary as wide as the floor. VW is the floor as the valleys cut it
+    // (VF stays the rivers' level: channel() eases a river down to the sea where it meets it). Still never lower than the
+    // floor it drains to: the cut shrinks upstream as the floor rises. Not under a lake's outlet: the cut fades in from one
+    // to three cells below the last lake upstream (LU, the distance down the flow from it), so a lake keeps its sill.
+    const VW = Float64Array.from(VF), TS = new Uint8Array(M), DS = new Float32Array(M), LU = new Float32Array(M).fill(Infinity), TIDE = 0.5;
+    for (let t = M - 1; t >= 0; t--) { const k = ord[t], r = RCV[k]; if (lakeAt(k)) LU[k] = 0; if (r >= 0 && LU[k] < Infinity) LU[r] = Math.min(LU[r], LU[k] + dist(k, r)); }
+    for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; if (E[k] <= 0 || r < 0 || LK[k] >= 0) continue;
+      if (E[r] <= 0) { TS[k] = 1; DS[k] = dist(k, r); } else if (TS[r]) { TS[k] = 1; DS[k] = DS[r] + dist(k, r); }
+      if (TS[k] && A[k] >= A0 && VF[k] < TIDE) { const DR = Math.min(3, 0.5 + 0.25 * width(A[k]));
+        VW[k] = VF[k] - DR * (1 - Math.max(0, VF[k]) / TIDE) * (1 - sstep(4 * cell, 10 * cell, DS[k])) * sstep(cell, 3 * cell, LU[k]); } }
     const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : E[k] <= 0 ? 0 : VF[k]);
     // A stream's point, pushed aside from its line of flow on gentle ground (so the course winds), by up to a quarter of a cell.
     const at = (k) => { const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], r = RCV[k]; if (!ST[k] || r < 0) return [x * R, y * R, z * R];
@@ -310,8 +324,8 @@
     const FP = 3.5;
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (r < 0 || E[k] <= 0 || LK[k] >= 0) continue; const S = SL[k];
       if (VD[k] > 0.3) { const flat = 1 - sstep(0.004, 0.05, S), Wf = Math.min(rmax * 0.5, (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + FP * width(A[k]) * flat);
-        const D = Math.min(VF[k] < F[k] ? F[k] - VF[k] : 0, (rmax - Wf) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wf)), a = at(k), b = at(r);
-          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VF[k], VF[r], Wf, side, Math.min(rmax, Wf + D / side + 4), 0); own.push(k, r); } }
+        const D = Math.min(VW[k] < F[k] ? F[k] - VW[k] : 0, (rmax - Wf) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wf)), a = at(k), b = at(r);
+          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VW[k], E[r] <= 0 ? Math.min(VW[r], VW[k]) : VW[r], Wf, side, Math.min(rmax, Wf + D / side + 4), 0); own.push(k, r); } }
       // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
       if (A[k] >= AG && A[k] < 30e6 && UP[k] > 0.12 && S < 0.04) { const h0 = Math.min(6, (UP[k] - S) * cell * 0.12), rf = Math.min(cell * 0.8, h0 / 0.06); if (h0 > 0.5) { const a = at(k);
         VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1); own.push(k, k); fans++; } } }
@@ -688,7 +702,9 @@
       // A river is a river while its water stands above the sea's or its lake's (see channel: q.Le its level here, eased down
       // to that water's where it meets it; q.g how much of a river it still is). Past that it is the sea, or the lake.
       const q = H ? H.ask(x, y, z) : null, river = q && q.d < q.w / 2 && q.g > 0.02 && q.Le > q.S + 0.05;
-      if (e < 0 && !river) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
+      // Below the sea's level is the sea, unless it is the bed of a lake that stands above it (most of the way inside the lake).
+      const inLake = q && q.lake >= 0 && q.mask >= 0.5 && e < H.lakeLevel(q.lake);
+      if (e < 0 && !river && !inLake) { out[0] = 0; out[2] = 1; out[3] = 0; return 1; }
       out[0] = e; out[2] = 0; if (!H) return 0;
       if (river) { out[0] = Math.max(e, q.Le); out[2] = 3; out[3] = q.Le; return 3; }
       if (q.lake >= 0 && q.mask > 0) { const lv = H.lakeLevel(q.lake); out[3] = lv; if (e < lv) { out[0] = lv; out[2] = 2; return 2; } }
@@ -1062,6 +1078,8 @@
       segs.forEach((sg, i) => { if (!used[i] && !ends.has(sg.a)) run(i); }); segs.forEach((sg, i) => { if (!used[i]) run(i); }); return lines;
     }
     const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.w / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
+      // The lake's level where a place lies well inside a lake (NaN elsewhere): there its bed is the lake's even below the sea's level, as water() has it.
+      inLake: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.w / 2 && q.lake >= 0 && q.mask >= 0.5 ? Hq.lakeLevel(q.lake) : NaN; },
       facts: (x, z) => { const d = dirAt(x, z); return world.waterFacts(d[0], d[1], d[2]); }, coastSlope: (x, z) => { const d = dirAt(x, z); return world.coastSlope(d[0], d[1], d[2]); } } : null;
     // Where one stands: the ground, the sea, or the lake over it.
     const surface = (x, z) => { let h = height(x, z); if (level != null && h < 0) h = 0; if (waters) { const lv = waters.level(x, z); if (lv > h) h = lv; } return h; };

@@ -402,8 +402,12 @@ function oceanCells(M, NB, Z) {
     // by its area (0 permanent, 1 intermittent, 2 ephemeral). The roads take as rivers to cross only the streams as made (STR).
     const A0m = Math.max(0.33e6, area * 6), CO = opt && opt.classes && opt.classes.p > 0 ? opt.classes : null, thr = (ha) => Math.max(ha * 1e4, area * 2);
     const Ap = CO ? thr(CO.p) : A0m, Ai = CO && CO.i > 0 ? thr(CO.i) : Ap, Ae = CO && CO.e > 0 ? thr(CO.e) : Ai, A0 = Ae, CLS = (a) => (a >= Ap ? 0 : a >= Ai ? 1 : 2), width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
+    // SLOPE-AREA CHANNEL HEADS: a channel begins where the water's power to cut is enough, area times the square of the slope
+    // (Montgomery and Dietrich), not at one area: on ground steeper than 1 in 10 from less (to a quarter of A0 at 1 in 5).
+    // AE: the area a cell's stream is reckoned by (its class too); its width and depth are still its own area's.
+    const AE = new Float64Array(M); for (let k = 0; k < M; k++) { const r = RCV[k]; const S = r >= 0 ? Math.max(1e-6, (F[k] - F[r]) / dist(k, r)) : 1e-6; AE[k] = A[k] / clamp((0.15 / S) * (0.15 / S), 0.5, 1); }
     const ST = new Uint8Array(M), MU = new Int32Array(M).fill(-1); let streams = 0;
-    for (let k = 0; k < M; k++) if (!(OC[k] === 1) && A[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
+    for (let k = 0; k < M; k++) if (!(OC[k] === 1) && AE[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
     let STR = ST; if (A0 < A0m) { STR = new Uint8Array(M); for (let k = 0; k < M; k++) if (ST[k] && A[k] >= A0m) STR[k] = 1; }
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
     // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
@@ -438,11 +442,18 @@ function oceanCells(M, NB, Z) {
       if ((OC[r] === 1)) { TS[k] = 1; DS[k] = dist(k, r); } else if (TS[r]) { TS[k] = 1; DS[k] = DS[r] + dist(k, r); }
       if (TS[k] && A[k] >= A0 && VF[k] < TIDE) { const DR = Math.min(3, 0.5 + 0.25 * width(A[k]));
         VW[k] = VF[k] - DR * (1 - Math.max(0, VF[k]) / TIDE) * (1 - sstep(4 * cell, 10 * cell, DS[k])) * sstep(cell, 3 * cell, LU[k]); } }
+    /* REACH CHARACTER: what kind of river each stream cell is, by its fall and its country (after Montgomery and Buffington):
+     *   1 BEDROCK   steeper than 1 in 25: cascades and step-pools over rock and boulders;
+     *   2 GRAVEL    1 in 250 to 1 in 25: plane beds and pool-riffles, gravel and cobble;
+     *   3 MEANDER   gentler: a winding sand or silt bed between its own banks;
+     *   4 WETLAND   as gentle, in wet country and not yet a large river: a slow, reedy channel through a fen or marsh.
+     * The stones laid in a river (planetview.js), its wandering (at) and what the water is called (waterFacts) follow it. */
+    const RCH = new Uint8Array(M); for (let k = 0; k < M; k++) { if (!ST[k]) continue; const S = SL[k]; RCH[k] = S > 0.04 ? 1 : S > 0.004 ? 2 : WET[k] > 0.6 && A[k] < 30e6 ? 4 : 3; }
     const PC = [], first = new Int32Array(M + 1); const lvl = (k) => (lakeAt(k) ? lakes[LK[k]].level : (OC[k] === 1) ? 0 : VF[k]);
     // A stream's point, pushed aside from its line of flow on gentle ground (so the course winds), by up to a quarter of a cell.
     const at = (k) => { const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], r = RCV[k]; if (!ST[k] || r < 0) return [x * R, y * R, z * R];
       let tx = P[r * 3] - x, ty = P[r * 3 + 1] - y, tz = P[r * 3 + 2] - z; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
-      const sx = ty * z - tz * y, sy = tz * x - tx * z, sz = tx * y - ty * x, fall = (F[k] - F[r]) / (tl * R), a = cell * 0.25 * (1 - sstep(0.01, 0.08, fall)) * (hash(k * 7 + 3) * 2 - 1);
+      const sx = ty * z - tz * y, sy = tz * x - tx * z, sz = tx * y - ty * x, fall = (F[k] - F[r]) / (tl * R), a = cell * (RCH[k] === 3 ? 0.36 : 0.25) * (1 - sstep(0.01, 0.08, fall)) * (hash(k * 7 + 3) * 2 - 1); // a meandering reach winds further
       return [(x + sx * a / R) * R, (y + sy * a / R) * R, (z + sz * a / R) * R]; };
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
     // The valleys' pieces (HV numbers each: a, b, the floor at a and b, the floor's half-width, the side's slope, the reach, the
@@ -485,7 +496,7 @@ function oceanCells(M, NB, Z) {
     // each piece (a piece starts at the width between its own and the one above on the main stem, and ends at the width
     // between its own and the next's), so a river widens over a cell where a tributary comes in, not at a step.
     const WR = (k) => width(A[k]) * (1 + 0.15 * VAR[k]);
-    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = WR(k), u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, C = curve(k), ck = CLS(A[k]);
+    for (let k = 0; k < M; k++) { first[k] = PC.length / HS; if (!ST[k]) continue; const r = RCV[k]; if (r < 0) continue; const w = WR(k), u = MU[k] >= 0 && ST[MU[k]] ? MU[k] : -1, C = curve(k), ck = CLS(AE[k]);
       const ws = u >= 0 ? (WR(u) + w) / 2 : w, we = ST[r] && MU[r] === k ? (w + WR(r)) / 2 : w;
       piece(C.s, C.pk, C.e, C.ls, C.le, ws, we, ck);
       if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * ((OC[r] === 1) ? 2.6 : 1.6), ck, 1); } // into the sea (an estuary) or a lake
@@ -493,11 +504,11 @@ function oceanCells(M, NB, Z) {
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     // Each piece's drained area (m², wetness-weighted as A): what a square landed here takes in where a river enters it. A
     // piece's reach is its cell (the pieces of cell k are first[k] .. first[k+1]): the id a river keeps in a landed square.
-    const PA = new Float32Array(first[M]); for (let k = 0; k < M; k++) for (let s2 = first[k]; s2 < first[k + 1]; s2++) PA[s2] = A[k];
+    const PA = new Float32Array(first[M]), PCH = new Uint8Array(first[M]); for (let k = 0; k < M; k++) for (let s2 = first[k]; s2 < first[k + 1]; s2++) { PA[s2] = A[k]; PCH[s2] = RCH[k]; }
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
-    const D0 = { R, N, cell, OC, LK, levels, dry, larea, ldeep, lwet, PCA, PA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, flats, A0, Ai, Ap };
+    const D0 = { R, N, cell, OC, LK, levels, dry, larea, ldeep, lwet, PCA, PA, PCH, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, flats, A0, Ai, Ap };
     D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
     // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
     // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
@@ -741,7 +752,7 @@ function oceanCells(M, NB, Z) {
   }
   /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
   function hydroQuery(D) {
-    const { R, N, cell, LK, levels, PCA, first } = D, OCD = D.OC || null, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], kind: D.lkind ? D.lkind[i] : 0, area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
+    const { R, N, cell, LK, levels, PCA, first } = D, PCH = D.PCH || null, OCD = D.OC || null, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], kind: D.lkind ? D.lkind[i] : 0, area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
     const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
@@ -754,7 +765,7 @@ function oceanCells(M, NB, Z) {
     const NX9 = [1, 0, 1, 2, 0, 2, 0, 1, 2], NY9 = [1, 0, 0, 0, 1, 1, 2, 2, 2]; // where each of near9 lies (0 the cell before the point's own, 1 its own, 2 the one after)
     const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, ww: 0, c: 0, D: 0, L: 0, Le: 0, g: 1, S: -Infinity, lake: -1, mask: 0, lakeNear: -1, dry: -1, ocean: 1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9), WETW = [1, Math.SQRT1_2, 0];
     function ask(x, y, z) {
-      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.ww = 0; Q.c = 0; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1; Q.ocean = 1;
+      if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.ww = 0; Q.c = 0; Q.ch = 0; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1; Q.ocean = 1;
       const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       const fi = (Math.atan(a) * 4 / PI + 1) / 2 * N, fj = (Math.atan(b) * 4 / PI + 1) / 2 * N, i = Math.min(N - 1, Math.floor(fi)), j = Math.min(N - 1, Math.floor(fj)), k = (f * N + j) * N + i;
@@ -778,7 +789,7 @@ function oceanCells(M, NB, Z) {
         for (let st = 1; st <= 4; st++) { const t = st / 4, u = 1 - t, rx = u * u * PCA[o] + 2 * u * t * PCA[o + 3] + t * t * PCA[o + 6], ry = u * u * PCA[o + 1] + 2 * u * t * PCA[o + 4] + t * t * PCA[o + 7], rz = u * u * PCA[o + 2] + 2 * u * t * PCA[o + 5] + t * t * PCA[o + 8];
           const ex = rx - qx, ey = ry - qy, ez = rz - qz, l2 = ex * ex + ey * ey + ez * ez || 1e-9, h = clamp(((px - qx) * ex + (py - qy) * ey + (pz - qz) * ez) / l2, 0, 1), dd = Math.hypot(px - qx - ex * h, py - qy - ey * h, pz - qz - ez * h);
           if (dd < bd) { bd = dd; bt = (st - 1 + h) / 4; } qx = rx; qy = ry; qz = rz; }
-        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.c = PCA[o + 18] || 0; Q.ww = w * WETW[Q.c]; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = Q.Le = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
+        const w = PCA[o + 11] + (PCA[o + 17] - PCA[o + 11]) * bt * bt; if (bd - w / 2 < best) { best = bd - w / 2; Q.d = bd; Q.w = w; Q.c = PCA[o + 18] || 0; Q.ch = PCH ? PCH[o / HS] : 0; Q.ww = w * WETW[Q.c]; Q.D = PCA[o + 12] * (1 + (w / PCA[o + 11] - 1) * 0.3); Q.L = Q.Le = PCA[o + 9] + (PCA[o + 10] - PCA[o + 9]) * bt; bo = o; bbt = bt; } } }
       if (bo >= 0) { // the way it flows (the curve's tangent there) and how fast (Manning: the fall of the water over the piece, and its depth)
         const o = bo, t = bbt, u = 1 - t; let tx = 2 * u * (PCA[o + 3] - PCA[o]) + 2 * t * (PCA[o + 6] - PCA[o + 3]), ty = 2 * u * (PCA[o + 4] - PCA[o + 1]) + 2 * t * (PCA[o + 7] - PCA[o + 4]), tz = 2 * u * (PCA[o + 5] - PCA[o + 2]) + 2 * t * (PCA[o + 8] - PCA[o + 5]);
         const up = tx * x + ty * y + tz * z; tx -= x * up; ty -= y * up; tz -= z * up; const tl = Math.hypot(tx, ty, tz) || 1; Q.fx = tx / tl; Q.fy = ty / tl; Q.fz = tz / tl;
@@ -875,10 +886,10 @@ function oceanCells(M, NB, Z) {
      * country wet). The globe's stones and a square landed from the planet ask this of the same place, so they agree.
      * Into the object returned (the same each time): width, the river's there in metres (0: none within a few metres of its
      * bank); tidal; lake (a lake's water or its shore); area (m²); depth (about its mean, m); wet (0..1). */
-    const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0, closed: false, seasonal: false };
+    const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0, closed: false, seasonal: false, reach: '' }, REACH_NAMES = ['', 'bedrock', 'gravel', 'meander', 'wetland'];
     function waterFacts(x, y, z) {
-      WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; WFX.closed = false; WFX.seasonal = false; if (!H) return WFX; const q = H.ask(x, y, z);
-      if (q.ww > 0 && q.d < q.ww / 2 + 8) { WFX.width = q.ww; WFX.tidal = q.L < 0.6; }
+      WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; WFX.closed = false; WFX.seasonal = false; WFX.reach = ''; if (!H) return WFX; const q = H.ask(x, y, z);
+      if (q.ww > 0 && q.d < q.ww / 2 + 8) { WFX.width = q.ww; WFX.tidal = q.L < 0.6; WFX.reach = REACH_NAMES[q.ch] || ''; }
       const id = q.lake >= 0 && q.mask > 0 ? q.lake : q.lakeNear; if (id >= 0 && !H.lakes[id].dry) { const l = H.lakes[id]; WFX.lake = true; WFX.area = l.area; WFX.depth = l.deep * 0.5; WFX.wet = l.wet; WFX.closed = l.kind > 0; WFX.seasonal = l.kind === 2; }
       return WFX;
     }

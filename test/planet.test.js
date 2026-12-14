@@ -357,10 +357,11 @@ test('where a river meets the sea or a lake it comes down to that water\'s level
   const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
   let mouths = 0, inSea = 0, steps = 0, strips = 0, raised = 0, rivers = 0;
   for (let s = 0; s < P.length / HS; s++) { const o = s * HS; if (!P[o + 19]) continue; mouths++; // a last reach: it widens into the sea (2.6 times) or a lake (1.6)
+    const cascade = D.PCH && D.PCH[s] === 1; // a bedrock reach (steeper than 1 in 25) comes down in steps of its own: its water is not asked to be smooth
     const a = [P[o], P[o + 1], P[o + 2]], b = [P[o + 6], P[o + 7], P[o + 8]], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tn = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len]; let prev = null;
     for (let m = -60; m <= len; m += 1) { const p = [a[0] + tn[0] * m, a[1] + tn[1] * m, a[2] + tn[2] * m], d = unit(p), sd = [tn[1] * d[2] - tn[2] * d[1], tn[2] * d[0] - tn[0] * d[2], tn[0] * d[1] - tn[1] * d[0]];
       // Along the middle: the water's surface goes down to the sea or the lake without a step.
-      const k = w.water(d[0], d[1], d[2], 0.5, o4), surf = o4[0]; if (k === 3) rivers++; if (k && prev != null && Math.abs(surf - prev) > 0.12) steps++; prev = k ? surf : null;
+      const k = w.water(d[0], d[1], d[2], 0.5, o4), surf = o4[0]; if (k === 3) rivers++; if (k && prev != null && Math.abs(surf - prev) > 0.12 && !cascade) steps++; prev = k ? surf : null;
       // Across it: where the ground was under the sea before the river was cut (the open sea), there is the sea at its level: no river above it, and no bank standing out of it.
       for (const x of [-8, -4, -2.5, -1.2, 0, 1.2, 2.5, 4, 8]) { const q = unit([p[0] + sd[0] * x, p[1] + sd[1] * x, p[2] + sd[2] * x]); if (w.ground(q[0], q[1], q[2], 0.5) > -0.25) continue;
         // A closed basin under the sea's level (a lagoon behind a bar: not joined to the sea) is a lake at its spill, not the sea.

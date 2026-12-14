@@ -1473,6 +1473,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
      * course is taken in steps of about 12 m, each with its own seed, so a stone is the same whichever tile is made first,
      * and each lies in one tile only. A stone is set on the ground as it is there: the bed's under the water, the bank's on
      * dry ground beside it; none where the river has become the sea or a lake. */
+    // The river's character (planet.js: bedrock, gravel, meander, wetland) sets what its bed is made of: a bedrock reach's
+    // stones larger and more of them, a meander's fewer and finer, a wetland channel's next to none (its banks reeds, not rock).
+    const reachRecipe = (P, ch) => { const f = [null, [1.8, 1.5, 1.2], null, [0.6, 0.5, 0.6], [0.5, 0.15, 0.3]][ch]; return f ? { ...P, bedSize: P.bedSize * f[0], bedD: P.bedD * f[1], bankD: P.bankD * f[2] } : P; };
     if (REACH) { const HD = world.hydro.data, PC = HD.PCA, HN = HD.HS, m = 1 << L, wq = [0, 0, 0, 0], trad = edge * 0.75 + 8, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
       for (let o = 0, pi = 0; o < PC.length; o += HN, pi++) {
         if (Math.hypot(PC[o + 13] - center[0], PC[o + 14] - center[1], PC[o + 15] - center[2]) > PC[o + 16] + trad + 14) continue;
@@ -1480,7 +1483,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         const plen = Math.hypot(C[0] - A[0], C[1] - A[1], C[2] - A[2]) + Math.hypot(B[0] - C[0], B[1] - C[1], B[2] - C[2]), K = Math.max(1, Math.round(plen / 12)), seg = plen / K;
         const at = (t, c) => { const u = 1 - t; return u * u * A[c] + 2 * u * t * C[c] + t * t * B[c]; };
         for (let k = 0; k < K; k++) { const tm = (k + 0.5) / K, pm = [at(tm, 0), at(tm, 1), at(tm, 2)]; if (Math.hypot(pm[0] - center[0], pm[1] - center[1], pm[2] - center[2]) > trad + seg + 14) continue;
-          const um = unit(pm), w = wa + (wb - wa) * tm * tm, wf = world.waterFacts(um[0], um[1], um[2]), kind = WLB.classify({ water: 3, width: w, tidal: wf.tidal }), P = WLB.recipeFor(kind);
+          const um = unit(pm), w = wa + (wb - wa) * tm * tm, wf = world.waterFacts(um[0], um[1], um[2]), kind = WLB.classify({ water: 3, width: w, tidal: wf.tidal }), P = reachRecipe(WLB.recipeFor(kind), HD.PCH ? HD.PCH[pi] : 0);
           const RR = WLB.reach(kind, P, w, seg, (world.p.seed * 7919 + pi * 131 + k) | 0), id = world.biome(um[0], um[1], um[2], Math.max(0.5, world.elev(um[0], um[1], um[2], 4)), 0, 4), cold = STN_SNOW[id] ? 2 + STN_SNOW[id] : 0;
           for (const st of RR.stones) { const t = (k + st.t) / K, u = 1 - t, c0 = [at(t, 0), at(t, 1), at(t, 2)], up0 = unit(c0), tn = [0, 1, 2].map((c) => 2 * u * (C[c] - A[c]) + 2 * t * (B[c] - C[c])), sd = unit(cross(up0, tn)), wt = wa + (wb - wa) * t * t;
             const nn = st.zone === 'bed' ? st.n * wt / w : Math.sign(st.n) * (wt / 2 + Math.abs(st.n) - w / 2), d = unit([c0[0] + sd[0] * nn, c0[1] + sd[1] * nn, c0[2] + sd[2] * nn]), fc = PL.dirFace(d[0], d[1], d[2]);

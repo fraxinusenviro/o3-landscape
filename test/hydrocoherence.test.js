@@ -115,3 +115,16 @@ test('the same water at every level of detail: inside a lake or out at sea, a pl
     n++; if (lake) lakes++; const k = w.water(d[0], d[1], d[2], 1, out); for (const res of [4, 16, 64]) if (w.water(d[0], d[1], d[2], res, out) !== k) { diff++; break; } }
   assert.ok(n > 20000 && lakes > 100, `${n} places, ${lakes} in lakes`); assert.equal(diff, 0, 'places whose water changes with the detail');
 });
+
+test('each river reach has a character by its fall and its country, and steep ground starts its channels sooner', () => {
+  const w = PL.make({ seed: 593347, radius: 10000 }); w.enableWater(); const H = w.hydro, D = H.data, A = D.PCA, HS = D.HS, n = [0, 0, 0, 0, 0], fall = [[], [], [], [], []];
+  assert.equal(D.PCH.length, A.length / HS);
+  for (let s = 0; s < D.PCH.length; s++) { const o = s * HS, ch = D.PCH[s]; n[ch]++; if (A[o + 19]) continue; const len = Math.hypot(A[o + 6] - A[o], A[o + 7] - A[o + 1], A[o + 8] - A[o + 2]); if (len > 1) fall[ch].push((A[o + 9] - A[o + 10]) / len); }
+  for (const ch of [1, 2, 3]) assert.ok(n[ch] > 20, 'every character on a whole planet: ' + n);
+  const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1]; assert.ok(med(fall[1]) > med(fall[2]) && med(fall[2]) > med(fall[3]), 'bedrock falls fastest, then gravel, then a meander');
+  // What the water is called where one stands by it.
+  let named = 0; for (let s = 0; s < D.PCH.length && named < 30; s += 7) { const o = s * HS, d = unit([A[o + 3], A[o + 4], A[o + 5]]), f = w.waterFacts(d[0], d[1], d[2]); if (!f.width) continue; named++; assert.ok(['bedrock', 'gravel', 'meander', 'wetland'].includes(f.reach), f.reach); }
+  assert.ok(named > 10);
+  // The heads: on the same planet, more channels begin on its steep ground than a single area threshold would give.
+  let steepHeads = 0; for (let s = 0; s < D.PCH.length; s++) if (D.PCH[s] === 1 && D.PA[s] < D.A0) steepHeads++; assert.ok(steepHeads > 0, 'channels begun on steep ground from less than A0');
+});

@@ -362,7 +362,9 @@ test('where a river meets the sea or a lake it comes down to that water\'s level
       // Along the middle: the water's surface goes down to the sea or the lake without a step.
       const k = w.water(d[0], d[1], d[2], 0.5, o4), surf = o4[0]; if (k === 3) rivers++; if (k && prev != null && Math.abs(surf - prev) > 0.12) steps++; prev = k ? surf : null;
       // Across it: where the ground was under the sea before the river was cut (the open sea), there is the sea at its level: no river above it, and no bank standing out of it.
-      for (const x of [-8, -4, -2.5, -1.2, 0, 1.2, 2.5, 4, 8]) { const q = unit([p[0] + sd[0] * x, p[1] + sd[1] * x, p[2] + sd[2] * x]); if (w.ground(q[0], q[1], q[2], 0.5) > -0.25) continue; inSea++;
+      for (const x of [-8, -4, -2.5, -1.2, 0, 1.2, 2.5, 4, 8]) { const q = unit([p[0] + sd[0] * x, p[1] + sd[1] * x, p[2] + sd[2] * x]); if (w.ground(q[0], q[1], q[2], 0.5) > -0.25) continue;
+        // A closed basin under the sea's level (a lagoon behind a bar: not joined to the sea) is a lake at its spill, not the sea.
+        if (!H.ask(q[0], q[1], q[2]).ocean) { const kl = w.water(q[0], q[1], q[2], 0.5, o4); assert.ok(kl === 2 || kl === 3, 'a closed basin\'s water is a lake\'s (or the river\'s in it)'); continue; } inSea++;
         const kq = w.water(q[0], q[1], q[2], 0.5, o4); if (kq === 0) strips++; else if (kq !== 1 || o4[0] !== 0) raised++; } } }
   assert.ok(mouths > 20 && inSea > 500 && rivers > 20, `${mouths} mouths, ${inSea} places in the sea, ${rivers} in a river`);
   assert.equal(strips, 0, 'no land standing in the sea beside a river\'s course'); assert.equal(raised, 0, 'no river standing above the sea'); assert.equal(steps, 0, 'no step in the water on the way down');

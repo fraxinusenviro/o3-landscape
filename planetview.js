@@ -1709,7 +1709,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (!world) return; const gen = ++HY.gen, w = world, done = (D, evo) => { if (gen !== HY.gen || world !== w) return; const had = !!world.evolution; world.setEvolution(evo || null); world.setWater(D); redraw(); bridgesBuild(); if (had || evo) forestRedo(); }; // the trees stand on the evolved ground
     if (!HY.worker && !HY.none) { try { HY.worker = new Worker('planetworker.js'); HY.worker.onmessage = (ev) => { const m = ev.data; if (m.t === 'water') { HY.ms = m.ms; if (HY.cb) HY.cb(m); } else if (m.t === 'tint') envTintReply(m); };
       HY.worker.onerror = (e) => { console.warn('[planet] the water worker failed; the rivers are worked out on the page instead: ' + (e.message || e)); try { HY.worker.terminate(); } catch (x) { /* gone */ } HY.worker = null; HY.none = true; if (HY.cb) HY.cb(null); }; } catch (e) { HY.none = true; } }
-    const local = () => setTimeout(() => { if (gen !== HY.gen || world !== w) return; const ho = w.hydroOptions; if (!ho.evolve) { done(w.hydroData()); return; } w.setEvolution(null); const evo = w.evolveData(); w.setEvolution(evo); done(w.hydroData(), evo); }, 60);
+    const local = () => setTimeout(() => { if (gen !== HY.gen || world !== w) return; const r = PL.prepareWater(w, w.hydroOptions, PENV); done(r.D, r.evo); }, 60); // as the worker makes it (planet.js prepareWater)
     if (HY.worker) { HY.cb = (m) => { if (!m) local(); else if (m.gen === gen) { HY.kept = m.kept ? gen : -1; ENV.cache.clear(); done(m.D, m.evo); } }; HY.worker.postMessage({ t: 'water', p: world.p, edits: world.edits.map((s) => ({ ...s })), gen, ho: world.hydroOptions, keep: !!world.hydroOptions.fields }); } else local();
   }
   function forestFree(c) { if (c.buf) { gl.deleteBuffer(c.buf); FL.tot.freed++; } }
@@ -2327,7 +2327,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       p = PL.normalize(p); const w = world && active && JSON.stringify(world.p) === JSON.stringify(p) ? world : PL.make(p, loadEdits(p)), source = PL.sourceId(p, lat, lon);
       // The square is cut from the planet with its rivers and lakes, as the globe shows it: worked out here if they are not there yet
       // (a planet opened from the list, or landed on before its water had come).
-      if (!w.hydro) { note('Tracing the planet\'s rivers and lakes…', 'busy'); await new Promise((r) => setTimeout(r, 30)); w.enableWater(); }
+      if (!w.hydro && w === world && HY.gen > 0 && !HY.none) { // the worker is at it: wait for its answer (the globe's own water), not a second one made here
+        note('Waiting for the planet\'s rivers and lakes…', 'busy'); const t0 = performance.now(); while (!w.hydro && performance.now() - t0 < 120000 && world === w) await new Promise((r) => setTimeout(r, 120)); }
+      if (!w.hydro) { note('Tracing the planet\'s rivers and lakes…', 'busy'); await new Promise((r) => setTimeout(r, 30)); const r = PL.prepareWater(w, w === world ? w.hydroOptions : PL.hydroOptionsFor(p), PENV); w.setWater(r.D); }
       const P = PL.patch(w, lat, lon, size);
       // Open sea is not a place to work: a square needs some land in it.
       { let dry = 0; for (let j = 0; j < 24 && !dry; j++) for (let i = 0; i < 24 && !dry; i++) if (P.height((i / 23 - 0.5) * size, (j / 23 - 0.5) * size) > 0.3) dry = 1; if (!dry) { note('That square is all sea. Choose a spot with some land in it.', 'error'); return; } }

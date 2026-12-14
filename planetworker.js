@@ -9,8 +9,8 @@ self.onmessage = (ev) => {
   const m = ev.data; if (m.t === 'tint') { tint(m); return; } if (m.t !== 'water') return;
   // With the experimental options (planetenv.js): the rock's erodibility for the incision and the evolution; the evolution
   // layer first (made from the ground before it), then the rivers over the evolved ground.
-  const t0 = performance.now(), W = OzonePlanet.make(m.p, m.edits); if (m.ho && (m.ho.geology || m.ho.evolve)) OzonePlanetEnv.attach(W, OzonePlanet, m.ho);
-  const evo = m.ho && m.ho.evolve ? W.evolveData() : null; if (evo) W.setEvolution(evo); const D = W.hydroData(undefined, m.ho);
+  // Made as the page makes it when it must (planet.js's prepareWater): the same steps, so the globe and a square agree.
+  const t0 = performance.now(), W = OzonePlanet.make(m.p, m.edits), { D, evo } = OzonePlanet.prepareWater(W, m.ho || OzonePlanet.hydroOptionsFor(W.p), OzonePlanetEnv);
   const T = [D.LK.buffer, D.OC.buffer, D.levels.buffer, D.dry.buffer, D.PCA.buffer, D.first.buffer, D.VCA.buffer, D.VL.buffer, D.vfirst.buffer]; if (D.AREA) T.push(D.AREA.buffer, D.DRN.buffer, D.HEAD.buffer); if (D.roads) for (const k of ['P', 'H', 'B', 'L', 'K', 'T']) T.push(D.roads[k].buffer);
   // KEEP (the experimental environment is on): this worker keeps the world it made, rivers and all, to answer the diagnostic's
   // colours (TINT below) off the page's thread; so the arrays are copied to the page, not handed over.

@@ -27,3 +27,19 @@ test('a bowl cut below the sea\'s level inside higher ground is a lake (or a sal
   let open = null; for (let la = -60; la <= 60 && !open; la += 2) for (let lo = -180; lo < 180 && !open; lo += 2) { const u = PL.dirOf(la, lo); if (w.ground(u[0], u[1], u[2], 20) < -40) open = u; }
   assert.equal(w.water(open[0], open[1], open[2], 1, out), 1); assert.equal(out[0], 0);
 });
+
+test('the water is made one way: the worker, the page and a square landed before the worker answers all use prepareWater', () => {
+  const fs = require('node:fs'), path = require('node:path'), src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const EV = require('../planetenv.js'), p = PL.normalize({ seed: 4242, radius: 6000, evolve: 1, incise: 1 }), ho = PL.hydroOptionsFor(p);
+  assert.ok(ho.evolve && ho.geology, 'these settings ask for the evolution and the rock');
+  // Made twice the one way: the same rivers and lakes, and the same evolved ground (what the worker hands the page).
+  const a = PL.prepareWater(PL.make(p), ho, EV), b = PL.prepareWater(PL.make(p), ho, EV);
+  assert.ok(a.evo && b.evo); assert.deepEqual(Array.from(a.D.LK), Array.from(b.D.LK)); assert.deepEqual(Array.from(a.D.PCA), Array.from(b.D.PCA));
+  // Made the old fallback's way (enableWater, without the rock or the evolution) the rivers differ: why a landed square drifted.
+  const old = PL.make(p); old.enableWater(); const c = old.hydro.data; assert.notDeepEqual(Array.from(c.PCA), Array.from(a.D.PCA), 'the old way gave other rivers');
+  // The wiring: the worker and the page's own fallback and the landing all go through it; the landing waits for the worker's answer.
+  assert.match(src('planetworker.js'), /OzonePlanet\.prepareWater\(W, /);
+  const pv = src('planetview.js'), land = pv.slice(pv.indexOf('async function land('), pv.indexOf('async function land(') + 2500);
+  assert.match(pv, /const local = \(\) => setTimeout\(\(\) => \{[^\n]*PL\.prepareWater\(w, w\.hydroOptions, PENV\)/);
+  assert.match(land, /Waiting for the planet\\'s rivers and lakes/); assert.match(land, /PL\.prepareWater\(w, /); assert.doesNotMatch(land, /w\.enableWater\(\)/);
+});

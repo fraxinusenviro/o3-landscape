@@ -1322,5 +1322,17 @@
     return { land: land / count, top, share };
   }
 
-  return { dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  /** THE WATER, MADE ONE WAY. The rivers and lakes of world W with the hydrology options ho (W's own by default): the rock's
+   *  erodibility attached first where the options ask for it (ENV: planetenv.js's OzonePlanetEnv, where it is loaded), then
+   *  the evolution layer (made from the ground before it), then the drainage over the evolved ground. The water worker, the
+   *  page when the worker cannot run, and a square landed before the worker has answered all make it here, so the globe and
+   *  the square never disagree for having been made two ways. Returns { D, evo } (W's evolution is set; its water is not). */
+  function prepareWater(W, ho, ENV) {
+    ho = ho || W.hydroOptions || hydroOptionsFor(W.p);
+    if (ENV && (ho.geology || ho.evolve || ho.biome || ho.fields)) ENV.attach(W, API, ho);
+    W.setEvolution(null); const evo = ho.evolve ? W.evolveData() : null; if (evo) W.setEvolution(evo);
+    return { D: W.hydroData(undefined, ho), evo };
+  }
+  const API = { prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return API;
 });

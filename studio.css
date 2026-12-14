@@ -128,7 +128,10 @@ body.stu-resizing{user-select:none;cursor:col-resize}body.stu-resizing.h{cursor:
 .stu-ed-title div{min-width:0;display:flex;flex-direction:column;line-height:1.15}
 .stu-ed-title b{font-size:13px;font-weight:600;color:var(--stu-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stu-ed-title small{font-size:10px;color:var(--stu-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stu-panes{flex:0 0 auto;display:flex;padding:0 8px;border-bottom:1px solid var(--stu-line)}
+/* one inspector at a time (studio.js: inHand): the pane follows the tool or studio in hand, so there is no tab strip */
+.stu-panes{display:none!important}
+.stu-ed-back{flex:0 1 auto;min-width:0;max-width:46%;display:flex;align-items:center;gap:4px;height:26px;padding:0 9px 0 5px;border:1px solid var(--stu-line);border-radius:13px;background:transparent;color:var(--stu-mute);font-size:11px;font-weight:500;white-space:nowrap}
+.stu-ed-back span{overflow:hidden;text-overflow:ellipsis}.stu-ed-back:hover{color:var(--stu-lime);border-color:var(--stu-lime)}.stu-ed-back[hidden]{display:none}
 .stu-pane-tab{position:relative;border:0;background:transparent;color:var(--stu-mute);font-size:12px;font-weight:500;height:30px;padding:0 12px}
 .stu-pane-tab:hover{color:var(--stu-ink)}.stu-pane-tab.on{color:var(--stu-lime);font-weight:600}
 .stu-pane-tab.on::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--stu-lime);border-radius:2px}
@@ -410,3 +413,4 @@ body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value spa
 /* While the plan view is open in the main window (planview.js: body.plan-focus) the asset browser folds away — it holds the
    models placed in 3D — so the plan has the room between Contents and the editor, whose pane follows the design mode. */
 body.plan-focus:not([data-layout=mobile]) #app.stu .stu-bottom,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.a,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.b,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-edge.b{display:none!important}
+body[data-layout=mobile] .stu-ed-back{height:36px;font-size:12px;padding:0 12px 0 8px}

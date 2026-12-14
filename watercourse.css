@@ -46,7 +46,7 @@ body.wc-on .ew-panel.ew-sheet{display:none}
 .wc-dock.wc-wide{right:10px}
 body[data-sheet=editor] .wc-dock.wc-dsheet{display:none}
 /* the Road and Waterbody studios (design-studios.js) share these panels */
-.ds-panel .ew-head .ds-sp{flex:1 1 auto}.wc-docked.ds-panel .ew-head b{display:flex}
+.ds-panel .ew-head .ds-sp{flex:1 1 auto}.wc-docked.ds-panel .ew-head b{display:none}
 .ds-pvi .ew-num input{width:64px}.ds-pvi td,.ds-pvi th{vertical-align:middle}
 /* Road Studio ▸ From map roads (NSRN) */
 .ds-net { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }

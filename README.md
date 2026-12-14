@@ -954,9 +954,14 @@ and its own groups on the Design tab; the other modes' tools are out of the way.
 **One layout while designing.** With the plan view open in the Studio, the screen keeps one arrangement: Contents at the
 left, the plan (its mode tabs, its tools down the side, the map) in the middle, and the **editor at the right showing the
 panel of the mode in hand** — the brush's options (Biomes), Earthworks, the Watercourse, Road or Waterbody Studio, the
-Geological Studio. Changing mode changes that one pane and closes the other modes' studios, so the editor does not collect a
-tab for every studio opened. Nothing floats over the map: the Earthworks panel is a pane of the editor like the others. The
+Geological Studio. Changing mode changes that one pane and closes the other modes' studios. Nothing floats over the map: the Earthworks panel is a pane of the editor like the others. The
 asset browser (models to place in 3D) folds away while the plan view is open and comes back as it was when it closes.
+
+**One inspector.** The editor on the right shows one pane at a time and has no tabs: it follows what is in hand — the
+studio opened last, else the options of the tool in hand (the biome brush, scatter, place; Identify and Pin say what they
+do), else the Properties of what is chosen in Contents. Choosing something in Contents shows its Properties, and a small
+button in the editor's head (‹ Road, ‹ Biome brush…) returns to the studio or tool in hand. Closing a studio shows the one
+beneath it, if any.
 
 **Draw.** While a tool takes points (a design tool, a geology line or outline, the Polygon paint tool, Measure) a bar along
 the top of the map chooses how they are drawn, and finishes, takes back or cancels for a mouse or a finger:
@@ -1253,7 +1258,7 @@ exported exactly as a pad or a berm is, and the drainage is routed again on Appl
   character (from the slope, lowland, pool–riffle, step–pool, cascade). Sketches are not volumed and are not read by the
   drainage or the hydrology. They are kept with the terrain, have their own undo, and can be **promoted** to a design.
 
-**Where it sits.** The inspector is a **Watercourse** tab of the editor on the right, beside Properties and Tool (on a phone,
+**Where it sits.** The inspector is the **Watercourse** pane of the editor on the right (on a phone,
 in the editor sheet); the profile, cross-section, hydraulics and cut/fill charts are a panel along the bottom of the view.
 
 **Locking the view and moving a line.** The **lock** (the padlock in the panel's head, or *Watercourse ▸ View ▸ Lock view*)
@@ -1448,8 +1453,8 @@ by it, and the sun's shadows follow the key light. **The skies are artistic and 
 sun's arc, the moon's phase and the order of twilight colours follow nature.
 
 **Where it sits.** *Atmosphere* on the ribbon has every sky as a button showing a swatch of it, the studio, *Animate*,
-*Time-lapse*, and compact sliders for the solar hour, exposure and haze. The studio is an **Atmosphere** tab of the editor
-(beside Properties and Tool; on a phone, in the editor sheet) with each sky as a rendered thumbnail — drawn by the sky
+*Time-lapse*, and compact sliders for the solar hour, exposure and haze. The studio is the **Atmosphere** pane of the editor
+(on a phone, in the editor sheet) with each sky as a rendered thumbnail — drawn by the sky
 shader, with two ridges in front lit by that sky's own light — and the chosen sky's parameters. *Properties ▸ Sky* has a
 button to the studio. **Every sky is a studio sky, and Broken cumulus is the default** in Design and in Play (since 1.13.2,
 the old Simple and Simulated engine skies are gone; a browser that had one selected opens on Broken cumulus). A change of sky cross-fades its light and
@@ -1512,8 +1517,8 @@ Bedrock outcrops, cliffs, escarpments, boulders and glacial erratics made by **L
 limits are in `docs/GEOLOGY.md`.
 
 **Where it sits.** *Geology* on the ribbon has the studio, the tools (*Select*, *Point*, *Line*, *Polygon*, *Move*,
-*Rotate*), *New seed*, *Delete*, *Undo* / *Redo*, the exports and *Show*. The studio is a **Geology** tab of the editor
-(beside Properties and Tool; on a phone, in the editor sheet). *Contents* has a Geology group listing each exposure
+*Rotate*), *New seed*, *Delete*, *Undo* / *Redo*, the exports and *Show*. The studio is the **Geology** pane of the editor
+(on a phone, in the editor sheet). *Contents* has a Geology group listing each exposure
 with its eye, and the plan view a *Geology* layer.
 
 **Drawing.** *Point* places a boulder, an erratic or a small outcrop at a click; *Line* draws a cliff, escarpment or ridge

@@ -1434,7 +1434,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const cliff = U[q + 36] / 255, scree = U[q + 37] / 255, boulder = U[q + 38] / 255, convex = U[q + 40] / 255, talus = U[q + 42] / 255, id = PL.BIOME_IDS[b.bio[o]] || 'grassland', bare = STN_BARE[id] || 0;
       const shoreH = !wk && dep < 0 ? -dep : NaN, seaShore = !wk && e > 0 && e < 1.6 && Math.abs(shoreH - e) < 0.2, shore = Number.isFinite(shoreH) && shoreH < 3 ? shoreH : NaN;
       // Water with a Water Lab recipe in use for its kind (waterlab.js) takes the recipe's rocks; all else, and every kind without one, rockgen's own.
-      let lab = null; if (LABON && (wk || Number.isFinite(shore))) { const f = world.waterFacts(u0[0], u0[1], u0[2]), salt = wk === 1 || seaShore;
+      let lab = null; if (LABON && (wk || Number.isFinite(shore))) { const f = world.waterFacts(u0[0], u0[1], u0[2]), salt = wk === 1 || seaShore || (wk && f.closed);
         lab = WLB.site({ water: wk, depth: wk ? dep : 0, shore, seaShore, slope: salt ? world.coastSlope(u0[0], u0[1], u0[2]) : slope, cliff: salt ? 0 : cliff, beside: f.width > 0 ? 3 : 2, width: f.width, tidal: f.tidal, area: f.lake ? f.area : undefined, meanDepth: f.lake ? f.depth : undefined, wet: f.lake ? f.wet : 0 }, 0.3);
         if (lab && REACH && (lab.lab === 'stream' || lab.lab === 'river' || lab.lab === 'estuary')) continue; } // a river's bank: below
       const fld = stoneField(u0), site = lab || RGN.site({ slope, above: slope, hi: Math.max(0, e) / world.peak, convex, water: wk, depth: wk ? dep : 0, shore, seaShore, bare, cliff, scree, talus, boulder, biome: id, field: fld });

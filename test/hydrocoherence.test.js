@@ -4,6 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const PL = require('../planet.js');
 
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} vs ${b} (±${tol})`);
 const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
 const ring = (u, R, rad, n, f) => { const fr = PL.frame(u); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, x = Math.cos(a) * rad / R, z = Math.sin(a) * rad / R; f(unit([u[0] + fr.e[0] * x + fr.n[0] * z, u[1] + fr.e[1] * x + fr.n[1] * z, u[2] + fr.e[2] * x + fr.n[2] * z])); } };
 
@@ -42,4 +43,35 @@ test('the water is made one way: the worker, the page and a square landed before
   const pv = src('planetview.js'), land = pv.slice(pv.indexOf('async function land('), pv.indexOf('async function land(') + 2500);
   assert.match(pv, /const local = \(\) => setTimeout\(\(\) => \{[^\n]*PL\.prepareWater\(w, w\.hydroOptions, PENV\)/);
   assert.match(land, /Waiting for the planet\\'s rivers and lakes/); assert.match(land, /PL\.prepareWater\(w, /); assert.doesNotMatch(land, /w\.enableWater\(\)/);
+});
+
+test('a lake stands where its water balances: open lakes at their spill, closed ones lower and letting nothing out, salt pans dry; the ledger closes', () => {
+  const kinds = (o) => { const w = PL.make(PL.normalize(o)), D = w.hydroData(), L = D.lakeLedger, live = new Set(D.LK), c = [0, 0, 0, 0]; for (const id of live) if (id >= 0) c[D.lkind[id]]++; return { w, D, L, c }; };
+  const { w, D, L, c } = kinds({ seed: 42, radius: 6000 });
+  near((L.evapM3 + L.exportM3) / L.inM3, 1, 1e-9, 'what runs off is evaporated or leaves');
+  assert.ok(c[1] + c[2] > 0 && c[0] > (c[1] + c[2] + c[3]) * 3, 'most lakes are open, some closed: ' + c);
+  for (let id = 0; id < L.kind.length; id++) {
+    assert.ok(L.held[id] <= L.capacity[id] + 1e-6, 'never holds more than its basin');
+    if (L.kind[id] === 0) assert.ok(L.overflow[id] >= -1e-6, 'an open lake lets out what it does not lose');
+    else { assert.equal(L.overflow[id], 0, 'a closed lake lets nothing out'); assert.ok(L.held[id] < L.capacity[id] + 1e-6, 'and stands below its rim'); }
+    if (L.kind[id] === 1 || L.kind[id] === 2) near(D.levels[id], L.stage[id], 1e-9, 'its water at its stage'); }
+  // Where a river runs into a closed lake its water ends at the lake's stage (below the rim), and the lake's water is there.
+  w.setWater(D); const H = w.hydro, A = D.PCA, out = [0, 0, 0, 0]; let met = 0;
+  for (let o = 0; o < A.length; o += D.HS) { if (!A[o + 19]) continue; const b = unit([A[o + 6], A[o + 7], A[o + 8]]), q = H.ask(b[0], b[1], b[2]); if (q.lake < 0 || !(D.lkind[q.lake] === 1 || D.lkind[q.lake] === 2) || q.mask < 0.5) continue;
+    met++; near(A[o + 10], L.stage[q.lake], 1e-3, 'the river ends at the stage'); assert.equal(w.water(b[0], b[1], b[2], 0.5, out), 2, 'and the lake is there'); near(out[3], L.stage[q.lake], 1e-6); }
+  assert.ok(met > 0, 'rivers met closed lakes');
+  // A wetter planet closes fewer of its lakes than a dry one.
+  const share = (o) => { const k = kinds(o).c; return (k[1] + k[2] + k[3]) / (k[0] + k[1] + k[2] + k[3]); };
+  assert.ok(share({ seed: 11, radius: 6000, rain: 1.6 }) < share({ seed: 11, radius: 6000, temp: 1.5, rain: 0.5 }), 'dry country closes more lakes');
+});
+
+test('no water climbs on its way down: river pieces never rise, and a walk down a river\'s drawn surface never climbs a step', () => {
+  for (const p of [{ seed: 882744, radius: 5000 }, { seed: 7, radius: 6000, temp: 1.5, rain: 0.5 }]) {
+    const w = PL.make(PL.normalize(p)); w.enableWater(); const D = w.hydro.data, A = D.PCA, HS = D.HS, out = [0, 0, 0, 0]; let rise = 0, steps = 0, n = 0;
+    for (let o = 0; o < A.length; o += HS) if (A[o + 10] > A[o + 9] + 0.01) rise++;
+    assert.equal(rise, 0, 'pieces whose water rises downstream');
+    for (let o = 0; o < A.length; o += HS * 2) { if (A[o + 18]) continue; let prev = Infinity;
+      for (let s = 0; s <= 20; s++) { const t = s / 20, u = 1 - t, d = unit([u * u * A[o] + 2 * u * t * A[o + 3] + t * t * A[o + 6], u * u * A[o + 1] + 2 * u * t * A[o + 4] + t * t * A[o + 7], u * u * A[o + 2] + 2 * u * t * A[o + 5] + t * t * A[o + 8]]);
+        if (w.water(d[0], d[1], d[2], 0.5, out) !== 3) { prev = Infinity; continue; } n++; if (out[3] > prev + 0.15) steps++; prev = Math.min(prev, out[3]); } }
+    assert.ok(n > 500, 'walked ' + n); assert.equal(steps, 0, 'steps up in the drawn water'); }
 });

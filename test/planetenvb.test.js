@@ -27,7 +27,7 @@ test('the groundwater head lies between the drainage and the ground, pinned at t
 
 test('the lakes\' ledger: what runs off is held or exported, exactly, and the spill graph has no cycles', () => {
   for (const R of [4000, 10000]) { const D = PL.make({ seed: 42, radius: R }).hydroData(undefined, { fields: true }), L = D.lakeLedger;
-    near((L.heldM3 + L.exportM3) / L.inM3, 1, 1e-9, 'ledger');
+    near((L.evapM3 + L.exportM3) / L.inM3, 1, 1e-9, 'ledger: what runs off is evaporated or leaves');
     for (let i = 0; i < L.to.length; i++) { let j = i, s = 0; while (j >= 0 && s <= L.to.length) { j = L.to[j]; s++; } assert.ok(s <= L.to.length, 'acyclic from lake ' + i); assert.ok(L.held[i] <= L.capacity[i] + 1e-6); assert.ok(L.capacity[i] >= 0); } }
 });
 

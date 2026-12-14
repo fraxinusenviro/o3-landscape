@@ -247,7 +247,19 @@
    *  piece, or in a piece big enough to be a sea of its own (OCEAN_FRAC of the largest, or OCEAN_CELLS cells). The rest of
    *  the ground under the sea's level is inland: a closed basin, which the fill makes a lake (or a salt pan). */
   const OCEAN_FRAC = 0.05, OCEAN_CELLS = 2000;
-  function oceanCells(M, NB, Z) {
+  // A drainage order (ord, and rank its inverse) in which every cell comes after the one it drains to (RCV, -1 for none):
+// Kahn's, taking first the cell the old order took first, so an order that already holds is kept as it was.
+function reorder(M, RCV, rank, ord) {
+  const kids = new Int32Array(M + 1); for (let k = 0; k < M; k++) if (RCV[k] >= 0) kids[RCV[k] + 1]++;
+  for (let k = 0; k < M; k++) kids[k + 1] += kids[k]; const ch = new Int32Array(kids[M]), fill = kids.slice(0, M);
+  for (let k = 0; k < M; k++) if (RCV[k] >= 0) ch[fill[RCV[k]]++] = k;
+  const heap = [], key = Int32Array.from(rank), push = (k) => { heap.push(k); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (key[heap[p]] <= key[k]) break; heap[i] = heap[p]; i = p; } heap[i] = k; };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && key[heap[c + 1]] < key[heap[c]]) c++; if (key[heap[c]] >= key[last]) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
+  for (let k = 0; k < M; k++) if (RCV[k] < 0) push(k);
+  let t = 0; while (heap.length) { const k = pop(); ord[t] = k; rank[k] = t++; for (let j = kids[k]; j < kids[k + 1]; j++) push(ch[j]); }
+  if (t !== M) throw new Error('drainage order: a cycle');
+}
+function oceanCells(M, NB, Z) {
     const comp = new Int32Array(M).fill(-1), size = [], st = []; let big = 0;
     for (let k = 0; k < M; k++) { if (Z[k] > 0 || comp[k] >= 0) continue; const id = size.length; let n = 0; comp[k] = id; st.push(k);
       while (st.length) { const c = st.pop(); n++; for (let q = 0; q < 8; q++) { const m = NB[c * 8 + q]; if (comp[m] < 0 && Z[m] <= 0) { comp[m] = id; st.push(m); } } }
@@ -322,6 +334,56 @@
             if (DEN && s < 0) { const j = -s * (1 + DEN * hash((k * 8 + q) ^ 0x2c1b3c6d)); if (j > bjs) { bjs = j; bj = n; } } }
           if (best >= 0) RCV[k] = bj >= 0 ? bj : best; } }
       A.set(own); }
+    // LAKES: what the fill raised, in connected pieces; each at the level of its highest filled cell (its spill).
+    const LK = new Int32Array(M).fill(-1), lakes = []; const stack = [];
+    for (let k = 0; k < M; k++) { if (LK[k] !== -1 || (OC[k] === 1) || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false, kind: 0, spill: 0 }; lakes.push(L); stack.push(k); LK[k] = id;
+      while (stack.length) { const c = stack.pop(); L.cells++; L.wet += WET[c]; L.level = Math.max(L.level, F[c]); L.deep = Math.max(L.deep, F[c] - E[c]);
+        for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (LK[n] === -1 && !(OC[n] === 1) && F[n] - E[n] >= 0.15) { LK[n] = id; stack.push(n); } } }
+      // Whether it is a lake, a closed lake lower than its rim or a salt pan is the balance's (below); a pit is not a lake.
+      L.wet /= L.cells; L.spill = L.level; L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
+    for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
+    /* THE LAKES' BALANCE. A lake's level is what it holds, not its rim: each year it gathers the runoff of what drains to it
+     * first (RUNOFF·wet^1.5 m a year over each cell: half a metre where it is wettest, a centimetre or two in desert) and
+     * what the lakes above it spill, and it loses to the sun what its water's surface evaporates less what rain falls on it
+     * (EVAP m a year where the lake's country is driest, none where it is wet past 0.6). Upstream first (the spill graph):
+     *   OPEN      it gathers more than its full surface loses: it stands at its spill and the rest runs out (to the next lake
+     *             down its outlet's flow line, or the sea).
+     *   CLOSED    it does not: it stands where its surface loses what it gathers (the level whose wetted area, the basin's
+     *             cells taken from the lowest, evaporates the supply), lower than its rim, and nothing runs out: its basin
+     *             is a sink (the drainage of all it gathers ends in it). SEASONAL where it is shallow at that level (under
+     *             1.5 m) or covers under a third of its basin: its level comes and goes with the seasons.
+     *   SALT PAN  it holds next to nothing (under half a metre, or a tenth of its basin; in desert, where the lake's own
+ *             country is under a quarter wet, a third): a dry floor, its water a sheet after rain; a sink still.
+     * A closed lake's basin above its water is ground again: it is filled only to its level (F), its cells drain down the
+     * ground to the water (steepest descent within the basin; the lowest are its sinks), and they are put in the fill's
+     * order among the basin's own places by their height, so every cell still drains to one taken before it. The ledger
+     * balances: what runs off = what the lakes evaporate + what reaches the sea or a sink of land. */
+    const RUNOFF = 0.5, EVAP = 1.5, roff = (w) => RUNOFF * Math.pow(w, 1.5), NL = lakes.length, dest = new Int32Array(M).fill(-1), lspill = new Int32Array(NL).fill(-1), lto = new Int32Array(NL).fill(-1), lsup = new Float64Array(NL), lcap = new Float64Array(NL), lheld = new Float64Array(NL), lover = new Float64Array(NL), levap = new Float64Array(NL), lstage = new Float64Array(NL), lkind = new Uint8Array(NL), lcells = lakes.map(() => []);
+    for (let k = 0; k < M; k++) { const id = LK[k]; if (id < 0) continue; lcells[id].push(k); if (lspill[id] < 0 || rank[k] > rank[lspill[id]]) lspill[id] = k; }
+    for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; dest[k] = LK[k] >= 0 ? LK[k] : r >= 0 ? dest[r] : -1; }
+    let lrIn = 0, lrExport = 0, lrEvap = 0; for (let k = 0; k < M; k++) { if (OC[k] === 1) continue; const v = roff(WET[k]) * CA[k % (N * N)]; lrIn += v; if (dest[k] >= 0) lsup[dest[k]] += v; else lrExport += v; }
+    for (let id = 0; id < NL; id++) { let c = lspill[id], g = 0; while (c >= 0 && g++ < M) { const r = RCV[c]; if (r < 0) break; if (LK[r] >= 0 && LK[r] !== id) { lto[id] = LK[r]; break; } c = r; } }
+    { const indeg = new Int32Array(NL); for (let id = 0; id < NL; id++) if (lto[id] >= 0) indeg[lto[id]]++; const lord = []; for (let id = 0; id < NL; id++) if (!indeg[id]) lord.push(id);
+      for (let q = 0; q < lord.length; q++) { const t2 = lto[lord[q]]; if (t2 >= 0 && --indeg[t2] === 0) lord.push(t2); }
+      for (const id of lord) { const L = lakes[id], cs = lcells[id].sort((x, y) => E[x] - E[y]), ev = EVAP * clamp(0.6 - L.wet, 0, 0.6) / 0.6; let full = 0; for (const k of cs) { full += CA[k % (N * N)]; lcap[id] += Math.max(0, L.spill - E[k]) * CA[k % (N * N)]; }
+        if (L.small || lsup[id] >= ev * full) { lstage[id] = L.spill; levap[id] = ev * full; lover[id] = lsup[id] - levap[id]; }
+        else { let cum = 0, h = L.spill; for (let i = 0; i < cs.length; i++) { cum += CA[cs[i] % (N * N)]; if (ev * cum >= lsup[id]) { h = i + 1 < cs.length ? E[cs[i + 1]] : L.spill; break; } }
+          lstage[id] = clamp(h, E[cs[0]] + 0.05, L.spill); levap[id] = lsup[id]; lover[id] = 0; const depth = lstage[id] - E[cs[0]];
+          lkind[id] = depth < 0.5 || cum < full / (L.wet < 0.25 ? 3 : 10) ? 3 : depth < 1.5 || cum < full / 3 ? 2 : 1; }
+        for (const k of cs) lheld[id] += Math.max(0, lstage[id] - E[k]) * CA[k % (N * N)]; lrEvap += levap[id];
+        if (lto[id] >= 0) lsup[lto[id]] += lover[id]; else lrExport += lover[id]; } }
+    // The closed lakes' basins, made sinks; a salt pan keeps its floor (its crust over the basin, as far as its rim).
+    let changed = false;
+    for (let id = 0; id < NL; id++) { if (!lkind[id]) continue; const L = lakes[id], cs = lcells[id], st = lstage[id]; L.kind = lkind[id]; L.dry = lkind[id] === 3;
+      if (L.dry) { for (const k of cs) RCV[k] = -1; changed = true; continue; }
+      L.level = st; L.deep = 0; L.cells = 0; const inB = new Set(cs);
+      for (const k of cs) { F[k] = Math.max(E[k], st); if (st - E[k] >= 0.15) { RCV[k] = -1; L.deep = Math.max(L.deep, st - E[k]); L.cells++; continue; } LK[k] = -1;
+        let best = -1, bs = 0; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (!inB.has(n) || E[n] >= E[k]) continue; const s2 = (E[k] - E[n]) / dist(k, n); if (s2 > bs) { bs = s2; best = n; } } RCV[k] = best; }
+      changed = true; }
+    // The order the fill took, kept wherever it still holds (a planet without closed lakes is ordered as before), and remade
+    // only as far as the closed basins ask: each cell after the one it drains to (Kahn's, the fill's order first).
+    if (changed) reorder(M, RCV, rank, ord);
+    // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
     let splits = 0, areaIn = 0; for (let k = 0; k < M; k++) areaIn += A[k];
     if (opt && opt.routing === 'hybrid') { const xs = new Float64Array(8), ys = new Float64Array(8), dz = new Float64Array(8), id = new Int32Array(8), fo = [0, 0, 0, 0], HYB_CAPTURE = 0.10e6;
       for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r < 0) continue;
@@ -334,16 +396,6 @@
         const a = id[fo[0]], b = id[fo[1]]; if (rank[a] >= rank[c] || rank[b] >= rank[c]) { A[r] += A[c]; continue; }
         if (fo[2] >= 1 || a === b) A[a] += A[c]; else { A[a] += A[c] * fo[2]; A[b] += A[c] * (1 - fo[2]); splits++; } } }
     else for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
-    // LAKES: what the fill raised, in connected pieces; each at the level of its highest filled cell (its spill).
-    const LK = new Int32Array(M).fill(-1), lakes = []; const stack = [];
-    for (let k = 0; k < M; k++) { if (LK[k] !== -1 || (OC[k] === 1) || F[k] - E[k] < 0.15) continue; const id = lakes.length, L = { level: -Infinity, cells: 0, wet: 0, deep: 0, dry: false, inflow: 0 }; lakes.push(L); stack.push(k); LK[k] = id;
-      while (stack.length) { const c = stack.pop(); L.cells++; L.wet += WET[c]; L.level = Math.max(L.level, F[c]); L.deep = Math.max(L.deep, F[c] - E[c]); L.inflow = Math.max(L.inflow, A[c]);
-        for (let q = 0; q < 8; q++) { const n = NB[c * 8 + q]; if (LK[n] === -1 && !(OC[n] === 1) && F[n] - E[n] >= 0.15) { LK[n] = id; stack.push(n); } } }
-      // A basin in dry country is a salt pan only if what drains into it is too little to keep it filled against the sun: a
-      // river from wetter country (its drained area, weighted by wetness, many times the basin's own) keeps a lake there.
-      L.wet /= L.cells; L.dry = L.wet < 0.25 && L.inflow < L.cells * area * (5 + 60 * (0.25 - L.wet)); L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
-    // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
-    for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
     // A0: where a stream begins. As made, a third of a km² (at least six cells), every stream permanent. With the watercourse
     // classes (opt.classes { e, i, p } in hectares: the planet's che, chi, chp), permanent from Ap, intermittent from Ai and
     // ephemeral from Ae (each at least two cells; a class not asked for starts with the next): A0 = Ae. CLS: a stream's class
@@ -404,7 +456,7 @@
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (r < 0 || (OC[k] === 1) || LK[k] >= 0) continue; const S = SL[k];
       if (VD[k] > 0.3) { const Wf = Math.min(rmax * 0.5, WF[k]), Wb = Math.min(rmax * 0.5, WF[r] || WF[k]), Wm = Math.max(Wf, Wb);
         const D = Math.min(VW[k] < F[k] ? F[k] - VW[k] : 0, (rmax - Wm) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wm)), a = at(k), b = at(r);
-          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VW[k], (OC[r] === 1) ? Math.min(VW[r], VW[k]) : VW[r], Wf, side, Math.min(rmax, Wm + D / side + 4), 0, Wb); own.push(k, r); } }
+          VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VW[k], (OC[r] === 1) ? Math.min(VW[r], VW[k]) : LK[r] >= 0 && lakes[LK[r]].kind ? Math.min(VW[r], E[r]) : VW[r], Wf, side, Math.min(rmax, Wm + D / side + 4), 0, Wb); own.push(k, r); } }
       // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
       if (A[k] >= AG && A[k] < 30e6 && UP[k] > 0.12 && S < 0.04) { const h0 = Math.min(6, (UP[k] - S) * cell * 0.12), rf = Math.min(cell * 0.8, h0 / 0.06); if (h0 > 0.5) { const a = at(k);
         VC.push(a[0], a[1], a[2], a[0], a[1], a[2], VF[k] + h0, 0, 0, h0 / rf, rf, 1, 0); own.push(k, k); fans++; } } }
@@ -433,7 +485,7 @@
       const ws = u >= 0 ? (WR(u) + w) / 2 : w, we = ST[r] && MU[r] === k ? (w + WR(r)) / 2 : w;
       piece(C.s, C.pk, C.e, C.ls, C.le, ws, we, ck);
       if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * ((OC[r] === 1) ? 2.6 : 1.6), ck, 1); } // into the sea (an estuary) or a lake
-      else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, (D.ls + D.le) / 2, w, w, ck); } } // a tributary, into its river
+      else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, Math.min(C.le, (D.ls + D.le) / 2), w, w, ck); } } // a tributary, into its river (never rising to it: where the river's eased level there stands higher, the tributary ends under it)
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
@@ -455,23 +507,11 @@
       for (let k = 0; k < M; k++) { if ((OC[k] === 1) || lakeAt(k) || ST[k]) { fix[k] = 1; HEAD[k] = (OC[k] === 1) ? 0 : DRN[k]; } else HEAD[k] = DRN[k] + Math.max(0, E[k] - DRN[k]) * (0.2 + 0.5 * WET[k]) / PERM; }
       for (let it = 0; it < HEAD_ITER; it++) for (let k = 0; k < M; k++) { if (fix[k]) continue; let m = 0; for (let q = 0; q < 8; q++) m += HEAD[NB[k * 8 + q]];
         const rch = cell * 0.004 * WET[k] / PERM; /* more permeable ground drains: a lower water table */ HEAD[k] = Math.min(E[k], Math.max(DRN[k], 0.5 * HEAD[k] + 0.5 * (m / 8 + rch))); }
-      D0.HEAD = HEAD;
-      /* THE LAKES' LEDGER (STRATA v4's lakes, on OZONE's lakes): each lake's capacity (m³, its level less the ground over its
-       * cells), where its overflow goes (the next lake down its outlet's flow line, or -1: the sea or a sink), and the water
-       * it holds from a nominal runoff (LAKE_RUNOFF m over the drained area, weighted by wetness as the drained area is):
-       * lakes upstream first, each holding what it can and passing the rest on. In: the runoff; out: held + exported. */
-      const NL = lakes.length, lcap = new Float64Array(NL), lto = new Int32Array(NL).fill(-1), lspill = new Int32Array(NL).fill(-1), lsup = new Float64Array(NL), lheld = new Float64Array(NL), lover = new Float64Array(NL), LAKE_RUNOFF = 0.3;
-      for (let k = 0; k < M; k++) { const id = LK[k]; if (id < 0) continue; lcap[id] += Math.max(0, lakes[id].level - E[k]) * CA[k % (N * N)]; if (lspill[id] < 0 || rank[k] > rank[lspill[id]]) lspill[id] = k; }
-      for (let id = 0; id < NL; id++) { let c = lspill[id], g = 0; while (c >= 0 && g++ < M) { const r = RCV[c]; if (r < 0) break; if (LK[r] >= 0 && LK[r] !== id) { lto[id] = LK[r]; break; } c = r; } }
-      // The runoff each lake gathers of its own: a cell's runoff goes to the first lake down its flow line (dest, downstream first).
-      const dest = new Int32Array(M).fill(-1); let lrIn = 0, lrDirect = 0;
-      for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; dest[k] = LK[k] >= 0 ? LK[k] : r >= 0 ? dest[r] : -1; }
-      for (let k = 0; k < M; k++) { if ((OC[k] === 1)) continue; const v = LAKE_RUNOFF * CA[k % (N * N)] * (0.2 + 1.3 * WET[k] * WET[k]); lrIn += v; if (dest[k] >= 0) lsup[dest[k]] += v; else lrDirect += v; }
-      // Upstream first, by the spill graph itself (Kahn's order): a lake is settled only after every lake that overflows into it.
-      const indeg = new Int32Array(NL); for (let id = 0; id < NL; id++) if (lto[id] >= 0) indeg[lto[id]]++; const lord = []; for (let id = 0; id < NL; id++) if (!indeg[id]) lord.push(id);
-      for (let q = 0; q < lord.length; q++) { const t2 = lto[lord[q]]; if (t2 >= 0 && --indeg[t2] === 0) lord.push(t2); } let lrExport = lrDirect, lrHeld = 0;
-      for (const id of lord) { lheld[id] = Math.min(lsup[id], lcap[id]); lover[id] = lsup[id] - lheld[id]; lrHeld += lheld[id]; if (lto[id] >= 0) lsup[lto[id]] += lover[id]; else lrExport += lover[id]; }
-      D0.lakeLedger = { capacity: lcap, to: lto, held: lheld, overflow: lover, runoffM: LAKE_RUNOFF, inM3: lrIn, heldM3: lrHeld, exportM3: lrExport }; }
+      D0.HEAD = HEAD; }
+    // The lakes' ledger (the balance above): capacity to the rim, the water held at the level, where each spills, what it
+    // evaporates and lets out; and the planet's: what runs off = what the lakes evaporate + what leaves (the sea, sinks of land).
+    D0.lakeLedger = { capacity: lcap, to: lto, held: lheld, overflow: lover, evaporated: levap, stage: lstage, kind: lkind, runoffM: RUNOFF, evapM: EVAP, inM3: lrIn, heldM3: lheld.reduce((x, y) => x + y, 0), evapM3: lrEvap, exportM3: lrExport };
+    D0.lkind = lkind;
     if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST: STR, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
   }
@@ -694,7 +734,7 @@
   }
   /** The rivers and lakes as answers (hydrology's data, here or sent from a worker). */
   function hydroQuery(D) {
-    const { R, N, cell, LK, levels, PCA, first } = D, OCD = D.OC || null, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
+    const { R, N, cell, LK, levels, PCA, first } = D, OCD = D.OC || null, lakes = Array.from(levels, (level, i) => ({ level, dry: !!D.dry[i], kind: D.lkind ? D.lkind[i] : 0, area: D.larea ? D.larea[i] : 0, deep: D.ldeep ? D.ldeep[i] : 0, wet: D.lwet ? D.lwet[i] : 0 })), dd = [0, 0, 0];
     const cellOf = (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, a, b;
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       return (f * N + Math.min(N - 1, Math.floor((Math.atan(b) * 4 / PI + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((Math.atan(a) * 4 / PI + 1) / 2 * N)); };
@@ -743,12 +783,13 @@
      *  height (between its two ends), as wide as the piece says, then its sides up to the ground at their slope; faded to
      *  nothing over the outer quarter of its reach, so it meets the ground without a step. */
     const { VCA, VL, vfirst, HV } = D;
+    const DEPO_MAX = 6;
     function valley(x, y, z, e) {
       if (!VCA || !VL.length) return e; ask(x, y, z); const px = x * R, py = y * R, pz = z * R; let lo = e, hi = -Infinity;
       for (let q = 0; q < 9; q++) { const c = near9[q]; if (q && c === near9[0]) continue; for (let s = vfirst[c]; s < vfirst[c + 1]; s++) { const o = VL[s] * HV, reach = VCA[o + 10];
         const ax = VCA[o], ay = VCA[o + 1], az = VCA[o + 2], ex = VCA[o + 3] - ax, ey = VCA[o + 4] - ay, ez = VCA[o + 5] - az, l2 = ex * ex + ey * ey + ez * ez || 1e-9, t = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / l2, 0, 1);
         const d = Math.hypot(px - ax - ex * t, py - ay - ey * t, pz - az - ez * t); if (d >= reach) continue; const fade = 1 - sstep(reach * 0.7, reach, d);
-        if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + (top - e) * fade); continue; } // a fan (1), or a filled hollow's flat (2: no slope)
+        if (VCA[o + 11]) { const top = VCA[o + 6] - d * VCA[o + 9]; if (top > e) hi = Math.max(hi, e + Math.min(top - e, DEPO_MAX) * fade); continue; } // a fan (1), or a filled hollow's flat (2: no slope); never deeper than a fan's apex can be (where it spreads over a drop, as a lake's steep shore)
         const sfc = VCA[o + 6] + (VCA[o + 7] - VCA[o + 6]) * t + Math.max(0, d - VCA[o + 8] - (VCA[o + 12] - VCA[o + 8]) * t) * VCA[o + 9]; if (sfc < e) lo = Math.min(lo, e + (sfc - e) * fade); } }
       return hi > lo ? hi : lo;
     }
@@ -826,11 +867,11 @@
      * country wet). The globe's stones and a square landed from the planet ask this of the same place, so they agree.
      * Into the object returned (the same each time): width, the river's there in metres (0: none within a few metres of its
      * bank); tidal; lake (a lake's water or its shore); area (m²); depth (about its mean, m); wet (0..1). */
-    const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0 };
+    const WFX = { width: 0, tidal: false, lake: false, area: 0, depth: 0, wet: 0, closed: false, seasonal: false };
     function waterFacts(x, y, z) {
-      WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; if (!H) return WFX; const q = H.ask(x, y, z);
+      WFX.width = 0; WFX.tidal = false; WFX.lake = false; WFX.area = 0; WFX.depth = 0; WFX.wet = 0; WFX.closed = false; WFX.seasonal = false; if (!H) return WFX; const q = H.ask(x, y, z);
       if (q.ww > 0 && q.d < q.ww / 2 + 8) { WFX.width = q.ww; WFX.tidal = q.L < 0.6; }
-      const id = q.lake >= 0 && q.mask > 0 ? q.lake : q.lakeNear; if (id >= 0 && !H.lakes[id].dry) { const l = H.lakes[id]; WFX.lake = true; WFX.area = l.area; WFX.depth = l.deep * 0.5; WFX.wet = l.wet; }
+      const id = q.lake >= 0 && q.mask > 0 ? q.lake : q.lakeNear; if (id >= 0 && !H.lakes[id].dry) { const l = H.lakes[id]; WFX.lake = true; WFX.area = l.area; WFX.depth = l.deep * 0.5; WFX.wet = l.wet; WFX.closed = l.kind > 0; WFX.seasonal = l.kind === 2; }
       return WFX;
     }
     /** The slope of the coast at a place (degrees), over about 25 m: what makes a shore a beach or a rocky one. Asked of the

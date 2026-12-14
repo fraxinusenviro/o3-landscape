@@ -186,7 +186,7 @@
       out.province = pk; out.provinceName = P.name; out.rock = rock; out.lithology = L.name; out.phi = ST.phi; out.fault = ST.faultNear; out.fracture = frac; out.erodibility = K;
       out.permeability = perm; out.weathering = weath; out.regolith = regolith; out.surficial = surf; out.surficialName = SURFICIAL[surf]; out.exposure = exposure;
       out.area = area; out.hand = hand; out.twi = twi; out.dtw = dtw; out.wetland = wet; out.soil = soil; out.soilName = SOIL[soil]; out.base = L.base; out.temp = T; out.moist = M;
-      const LL = H2 && H2.lakeLedger, li = lid >= 0 && LL ? lid : -1; out.lake = li; out.lakeCapacity = li >= 0 ? LL.capacity[li] : NaN; out.lakeHeld = li >= 0 ? LL.held[li] : NaN; out.lakeSpillsTo = li >= 0 ? LL.to[li] : -1;
+      const LL = H2 && H2.lakeLedger, li = lid >= 0 && LL ? lid : -1; out.lake = li; out.lakeCapacity = li >= 0 ? LL.capacity[li] : NaN; out.lakeHeld = li >= 0 ? LL.held[li] : NaN; out.lakeSpillsTo = li >= 0 ? LL.to[li] : -1; out.lakeKind = li >= 0 && LL.kind ? ['open', 'closed', 'seasonal', 'salt pan'][LL.kind[li]] : '';
       out.evo = world.evolution ? world.evolution.at(d[0], d[1], d[2]) : NaN; // the evolution layer's change here (m), where one is made
       out.e = e; out.slope = slope; out.convex = convex; out.hydro = !!f; return out;
     }

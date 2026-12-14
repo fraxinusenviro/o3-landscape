@@ -318,7 +318,10 @@ switches leave out the mid-ground cover (512), the reflections (1024), and the g
 **The weather.** **Weather** (LIGHT & WEATHER) sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade
-the ground and the plants beneath them. Seen from above they have form: their edges billow, the side of each heap away
+the ground and the plants beneath them. Their noise is bent by a slower noise, and a slower one still gathers them into
+fields of cloud with clearer sky between, so they are not one even pattern of like blobs; the shells over the lowest rise
+and fall a little, each a little offset from the one under it and with its own uneven top, so a heap's sides lean and
+its tops are not all at one height. Seen from above they have form: their edges billow, the side of each heap away
 from the sun is in its own shade (more so as the sun gets low), and their thin sunward edges are lit through. They are still shells, not a volume: inside the layer you see sheets. Haze and
 fog are the same air with more dust and damp in it, lit from every side the thicker it is, so the sky, the distance,
 the colour of sunlight and the plants all change together. Fog lies on the ground where you are, at any height, and
@@ -340,7 +343,10 @@ river under 1 m/s, a mountain stream several), and where it falls steeply it run
 filled level stands more than 15 cm over the ground, the water lies at the basin's spill level, out to its rim; a pit of
 a few cells is not a lake (the river runs through it), and a lake in a dry climate is a **salt pan**. Rivers are cut
 into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
-them) and a lake's rim is kept above its water. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+them) and a lake's rim is kept above its water. **A lake's outline** is a smooth curve over its cells (a quadratic
+B-spline of which cells are lake: not the cells' stair, nor a step that falls between a tile's points), and its bed
+shelves down from that line, gently and then steeper, so the water deepens from nothing at the shore; outside the line
+the rim rises from the water's level to a hand above it over a few metres. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
 **Where a river meets standing water** it comes down to that water's level: over the last 0.6 m of ground above the sea
 (or above the lake it runs into) the river's own level is eased down to the sea's, so it arrives at the shore level with
 it and is the sea from there on, its bed's cut dying out as the water deepens over the next metre and a half; its low
@@ -388,7 +394,8 @@ wind ripples; a river is the most turbid, with quick small ripples. The waves ar
 over them, fading as they get finer than a pixel; the sea foams on the shore, and **surf** runs in lines toward the
 beach, steepening and breaking as the water shoals; a **river's ripples are carried downstream** at the river's own speed
 (glassy where it is slow, choppy where it is fast) with streaks of foam on its rapids; under shallow water the bed shows the
-light rippled by the waves over it (caustics). The water **bends the light**: the bed is drawn where it is seen to be,
+light rippled by the waves over it (caustics): thin lines bent by slow noise, in patches, fading in over the first
+hand of depth and gone where a pixel is wider than the lines (from the air they would only shimmer). The water **bends the light**: the bed is drawn where it is seen to be,
 raised to about three quarters of its depth straight down and shallower still at a slant (as it truly lies only from
 under the water), and it wavers as the surface over it moves. The shoreline is exact from orbit and from the beach. Polar seas freeze.
 

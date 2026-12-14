@@ -241,6 +241,7 @@
    * refresh() makes it again after the ground is changed. Not made unless asked for (enable): a planet seen only from far
    * off, as in the planet chooser, does not pay for it. */
   const FLAT_MIN = 0.3; // a filled hollow deeper than this (m) under its water is filled with sediment to the water's level (see hydrology)
+  const LAKE_T = 0.25; // how much of the cells round a point must be lake (smoothly weighed) for it to be the lake's water (see ask)
   const HS = 20; // numbers to a river's piece: a, control, b (9), its level at a and b, its width at a, its depth, the middle and radius of a ball round it (4), its width at b, its class (0 permanent, 1 intermittent, 2 ephemeral), 1 where it ends in the sea or a lake (flaring out)
   function hydrology(R, seed, ground, climate, opt) {
     const N = clamp(Math.round(PI * R / 2 / 60), 96, (opt && opt.cap) || 384), M = 6 * N * N, cell = PI * R / 2 / N, area = 4 * PI * R * R / M, d = [0, 0, 0], cl = [0, 0];
@@ -682,6 +683,7 @@
     // c: the nearest piece's class (0 permanent, 1 intermittent, 2 ephemeral); ww: the width its water covers (all of the bed in a
     // permanent stream; the middle of it, 0.7 of the width, in an intermittent one, whose water stands half its depth lower;
     // none in an ephemeral one, whose bed is dry); see water().
+    const NX9 = [1, 0, 1, 2, 0, 2, 0, 1, 2], NY9 = [1, 0, 0, 0, 1, 1, 2, 2, 2]; // where each of near9 lies (0 the cell before the point's own, 1 its own, 2 the one after)
     const Q = { x: NaN, y: 0, z: 0, d: Infinity, w: 0, ww: 0, c: 0, D: 0, L: 0, Le: 0, g: 1, S: -Infinity, lake: -1, mask: 0, lakeNear: -1, dry: -1, fx: 0, fy: 0, fz: 0, v: 0, fall: 0 }, near9 = new Int32Array(9), WETW = [1, Math.SQRT1_2, 0];
     function ask(x, y, z) {
       if (x === Q.x && y === Q.y && z === Q.z) return Q; Q.x = x; Q.y = y; Q.z = z; Q.d = Infinity; Q.ww = 0; Q.c = 0; Q.g = 1; Q.S = -Infinity; Q.lake = -1; Q.mask = 0; Q.lakeNear = -1; Q.dry = -1;
@@ -689,10 +691,13 @@
       if (ax >= ay && ax >= az) { if (x > 0) { f = 0; a = -z / ax; b = y / ax; } else { f = 1; a = z / ax; b = y / ax; } } else if (ay >= az) { if (y > 0) { f = 2; a = x / ay; b = -z / ay; } else { f = 3; a = x / ay; b = z / ay; } } else if (z > 0) { f = 4; a = x / az; b = y / az; } else { f = 5; a = -x / az; b = y / az; }
       const fi = (Math.atan(a) * 4 / PI + 1) / 2 * N, fj = (Math.atan(b) * 4 / PI + 1) / 2 * N, i = Math.min(N - 1, Math.floor(fi)), j = Math.min(N - 1, Math.floor(fj)), k = (f * N + j) * N + i;
       near9[0] = k; const inner = i > 0 && j > 0 && i < N - 1 && j < N - 1; for (let q = 0; q < 8; q++) { const di = q < 3 ? q - 1 : q === 3 ? -1 : q === 4 ? 1 : q - 6, dj = q < 3 ? -1 : q < 5 ? 0 : 1; if (inner) near9[q + 1] = k + dj * N + di; else { faceDir(f, -1 + (i + 0.5 + di) * 2 / N, -1 + (j + 0.5 + dj) * 2 / N, dd); near9[q + 1] = cellOf(dd[0], dd[1], dd[2]); } }
-      // The lake: the four samples round the point, weighed by nearness (within the face).
-      const i0 = clamp(Math.floor(fi - 0.5), 0, N - 2), j0 = clamp(Math.floor(fj - 0.5), 0, N - 2), tx = clamp(fi - 0.5 - i0, 0, 1), ty = clamp(fj - 0.5 - j0, 0, 1);
-      for (let q = 0; q < 4; q++) { const c = (f * N + j0 + (q >> 1)) * N + i0 + (q & 1), wq = (q & 1 ? tx : 1 - tx) * (q >> 1 ? ty : 1 - ty), id = LK[c]; if (id < 0) continue; if (lakes[id].dry) { Q.dry = id; continue; } Q.mask += wq; Q.lake = id; }
-      for (let q = 0; q < 9; q++) { const id = LK[near9[q]]; if (id >= 0 && !lakes[id].dry) { Q.lakeNear = id; break; } }
+      // The lake: how much of the nine cells round the point are lake, weighed by a smooth bell over them (a quadratic
+      // B-spline, so the shore is a curve and not the cells' stair). Q.mask is that, less LAKE_T, scaled: over 0 is the
+      // lake's own water (as far as its ground is under its level), 0 its shore line, under 0 the shore's rim (see channel).
+      { const dx = fi - i - 0.5, dy = fj - j - 0.5, bx = [(0.5 - dx) * (0.5 - dx) / 2, 0.75 - dx * dx, (0.5 + dx) * (0.5 + dx) / 2], by = [(0.5 - dy) * (0.5 - dy) / 2, 0.75 - dy * dy, (0.5 + dy) * (0.5 + dy) / 2];
+        let m = 0, wb = 0; for (let q = 0; q < 9; q++) { const id = LK[near9[q]]; if (id < 0) continue; if (lakes[id].dry) { Q.dry = id; continue; }
+          const w = bx[NX9[q]] * by[NY9[q]]; m += w; if (w > wb) { wb = w; Q.lake = id; } }
+        if (Q.lake >= 0) { Q.lakeNear = Q.lake; Q.mask = (m - LAKE_T) / (1 - LAKE_T); } }
       // The river: the nearest piece among the nine cells', by distance less half its width.
       const px = x * R, py = y * R, pz = z * R; let best = Infinity, bo = -1, bbt = 0;
       for (let q = 0; q < 9; q++) { const c = near9[q]; for (let s = first[c]; s < first[c + 1]; s++) { const o = s * HS, wm = Math.max(PCA[o + 11], PCA[o + 17]);
@@ -733,10 +738,16 @@
       // banks stop at the shore (they are not built out into the water); and its bed's cut dies out as the water deepens.
       if (q.d < Infinity) { const S = q.lake >= 0 && q.mask > 0 ? lakes[q.lake].level : 0, g = sstep(0, 0.6, e - S), L = S + (q.L - S) * g, s = q.d - q.w / 2, cut = 1 - sstep(0, 1.5, S - e); q.S = S; q.g = g; q.Le = L;
         if (s < 3 * q.w + 30) e = Math.min(e, L + 0.2 + Math.max(0, s) * 0.3); if (s > 0 && s < 1.5 && g > 0) e = Math.max(e, L + 0.12 * (1 - s / 1.5) * g); if (s <= 0 && cut > 0) { const r = 2 * q.d / q.w; e = Math.min(e, L - Math.max(0.05, q.D * (1 - r * r)) * cut); } }
-      // A LAKE'S RIM, kept a hand above its water outside the lake. It is not built across a river that runs INTO the lake
-      // (there the river's own bed and banks stand, down to the lake); where a river runs OUT, the rim is the lake's sill, and
-      // the water spills over it in the river's bed, a hand deep, at the lake's level, until the rim ends and it falls away.
-      if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level, rim = lv + 0.1; if (e < rim) { const s = q.d < Infinity ? q.d - q.w / 2 : Infinity;
+      // A LAKE'S SHORE. Under its water (Q.mask over 0) the bed shelves down from the shore line, gently at first and then
+      // steeper, and never stands higher than that shelf: so the water deepens from nothing at the line, the line is where
+      // the lake's smooth outline is (not where a step in its bed happens to fall between the points of a tile), and deeper
+      // in, where the shelf has fallen away, the lake keeps its own bed.
+      if (q.lake >= 0 && q.mask > 0) { const lv = lakes[q.lake].level, x = q.mask * (1 - LAKE_T) * cell, sh = lv - (0.06 * x + 0.004 * x * x) / Math.max(1 - q.mask, 1e-3); if (e < sh) e = sh; }
+      // A LAKE'S RIM, outside the lake: rising from its water's level at the shore line to a hand above it a few metres
+      // back. It is not built across a river that runs INTO the lake (there the river's own bed and banks stand, down to the
+      // lake); where a river runs OUT, the rim is the lake's sill, and the water spills over it in the river's bed, a hand
+      // deep, at the lake's level, until the rim ends and it falls away.
+      if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level, rim = lv + 0.1 * Math.min(1, -q.mask * (1 - LAKE_T) * cell / 8); if (e < rim) { const s = q.d < Infinity ? q.d - q.w / 2 : Infinity;
         if (s >= 2) e = rim; else if (q.L >= lv - 0.05) e += (rim - e) * sstep(0, 2, s);
         else if (s > 0) e = Math.max(e, lv + 0.02 + 0.08 * sstep(0, 2, s)); else { const r = 2 * q.d / q.w; e = Math.max(e, lv - 0.12 * (1 - r * r)); q.Le = lv + 0.02; q.g = 1; q.S = lv - 1; } } }
       return e;

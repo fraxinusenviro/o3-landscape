@@ -280,7 +280,10 @@ float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(m
   const CLOUD = `
 uniform vec4 uCloud; // cover (0 none), the shell's radius, how far it has drifted (radians), 1 / the size of a cloud
 vec3 cloudQ(vec3 p){float c=cos(uCloud.z),s=sin(uCloud.z);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c)*uCloud.w;}
-float cloudN(vec3 q){return .55*vnoise(q)+.28*vnoise(q*2.3+11.)+.17*vnoise(q*5.1+5.);}
+// The noise is bent by slower noise first (so the clouds are not one even field of like blobs), and a slower noise still
+// gathers them into fields of cloud with clearer sky between.
+float cloudN(vec3 q){q+=(vec3(vnoise(q*.43+2.),vnoise(q*.43+17.),vnoise(q*.43+31.))-.5)*1.1;
+  return .5*vnoise(q)+.26*vnoise(q*2.17+11.)+.14*vnoise(q*4.63+5.)+.1*vnoise(q*9.7+23.)+(vnoise(q*.19+41.)-.5)*.32;}
 float cloudAt(vec3 p){if(uCloud.x<=0.)return 0.;float m=.78-.5*uCloud.x;return smoothstep(m-.07,m+.07,cloudN(cloudQ(p)));}
 float cloudShade(vec3 wp,vec3 sd){if(uCloud.x<=0.)return 1.;float t=(uCloud.y-length(wp))/max(dot(normalize(wp),sd),.18);return t<0.?1.:1.-.7*cloudAt(wp+sd*t);}`;
   // The air between the eye and a plant: what of its colour comes through, and the haze's own light in its place.
@@ -356,7 +359,10 @@ vec3 waves(vec3 p,vec3 up,float kind,float t,float pix){vec3 e1=normalize(cross(
   if(fa>0.){float a0=vnoise(q1);g+=(e1*(a0-vnoise(q1+e1*.35))+e2*(a0-vnoise(q1+e2*.35)))*.36*fa;}
   if(fb>0.){float b0=vnoise(q2);g+=(e1*(b0-vnoise(q2+e1*.35))+e2*(b0-vnoise(q2+e2*.35)))*.26*fb;}
   return normalize(up-g);}
-float caustic(vec3 p,float t){vec3 q=p*1.9;float a=sin(q.x+t*1.1+sin(q.z*.8+t))+sin(q.z*1.13-t*.9+sin(q.y*.7-t*.6))+sin((q.x+q.y)*.71+t*.7+sin(q.x*.6+t*.8));return pow(clamp(1.-abs(a)*.42,0.,1.),5.);}
+// The light the waves gather on a shallow bed: thin bright lines, bent by slow noise so they do not repeat, in patches
+// (where the waves over it happen to focus it), and gone where a pixel is wider than the lines (they would only shimmer).
+float caustic(vec3 p,float t,float px){float fade=1.-smoothstep(.05,.2,px);if(fade<=0.)return 0.;vec3 q=p*1.9+(vec3(vnoise(p*.23+vec3(t*.05,0.,0.)),vnoise(p*.23+vec3(7.,-t*.04,0.)),vnoise(p*.23+vec3(0.,13.,t*.03)))-.5)*3.;
+  float a=sin(q.x+t*1.1+sin(q.z*.8+t))+sin(q.z*1.13-t*.9+sin(q.y*.7-t*.6))+sin((q.x+q.y)*.71+t*.7+sin(q.x*.6+t*.8));return pow(clamp(1.-abs(a)*.42,0.,1.),5.)*fade*smoothstep(.3,.7,vnoise(p*.09+vec3(0.,t*.02,3.)));}
 // (the kind is carried by the vertices: between a river's and the sea's, or a lake's, the water's colour passes from one to the other, with no line where they meet)
 vec3 wExt(float kind){return kind<2.?mix(vec3(.30,.065,.04),vec3(.42,.21,.26),clamp(kind-1.,0.,1.)):mix(vec3(.42,.21,.26),vec3(.75,.55,.6),clamp(kind-2.,0.,1.));}
 vec3 wScat(float kind){return kind<2.?mix(vec3(.006,.034,.07),vec3(.012,.03,.026),clamp(kind-1.,0.,1.)):mix(vec3(.012,.03,.026),vec3(.03,.036,.024),clamp(kind-2.,0.,1.));}`;
@@ -614,8 +620,8 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
     if(wet){ // the bed: wet, and the light on it rippled by the waves over it, wavering as the surface over it moves (refraction); in a river the ripples run downstream
       vec3 fl=vFl.xyz*vFl.w*4.54*(vKind>2.5?1.:0.),tq=vTex*3.2-fl*uTime*.6;vec2 wv=vec2(vnoise(tq*.9+vec3(uTime*.35,0.,0.)),vnoise(tq*.9+vec3(0.,uTime*.3,5.)))-.5;
       vec3 e1=normalize(cross(up,abs(up.y)<.9?vec3(0,1,0):vec3(1,0,0))),e2=cross(up,e1);tq+=(e1*wv.x+e2*wv.y)*min(vDep,4.)*.35*(uPass>.5?1.:0.);
-      alb*=.78*(.92+.16*vnoise(tq*2.));float ndl=max(dot(n,uSunDir),0.),cau=uPass>.5?caustic(tq,uTime)*exp(-vDep*.12)*(1.-smoothstep(300.,900.,dist)):0.;
-      c=alb*(sun*ndl*2.6*(.75+1.6*cau)+amb);
+      alb*=.78*(.92+.16*vnoise(tq*2.));float ndl=max(dot(n,uSunDir),0.),cau=uPass>.5?caustic(tq,uTime,fp)*exp(-vDep*.12)*smoothstep(.02,.25,vDep)*(1.-smoothstep(300.,900.,dist)):0.; // fading in over the first hand of depth: at the very edge the water is too thin to gather any
+      c=alb*(sun*ndl*2.6*(.86+.75*cau)+amb);
     }else{
       if(uTexOn<=0.)alb=mix(alb,alb*vec3(.75,.62,.42)+vec3(.012,.01,.006),nearT*cover*.75); // under the trees: litter, not canopy
       // Wet ground: the shore's edge, rain, and the wet hollows and banks the land's form gives: darker, and glossier.
@@ -804,13 +810,16 @@ void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;vec4 m=texture(uImpN,vUV
   // each other as the eye moves; where the lowest is thick is the same sum of noise the ground and the plants ask for
   // their shade.
   const CLD_VS = `#version 300 es
-precision highp float;layout(location=0) in vec3 aD;uniform mat4 uVP;uniform vec3 uCam;uniform float uShell;out vec3 vW;void main(){vW=aD*uShell;gl_Position=uVP*vec4(vW-uCam,1.);}`;
+precision highp float;${NOISE}${CLOUD}layout(location=0) in vec3 aD;uniform mat4 uVP;uniform vec3 uCam;uniform float uShell,uLay,uCldD;out vec3 vW;
+// The shells over the lowest rise and fall a little with a slow noise of their own (more the higher they are, and never
+// so much that one crosses the next): the cloud's base is flat, its tops are not all at one height.
+void main(){vW=aD*(uShell+uCldD*.5*uLay*(vnoise(cloudQ(aD*uCloud.y)*.8+19.)-.5));gl_Position=uVP*vec4(vW-uCam,1.);}`;
   const CLD_FS = `#version 300 es
 precision highp float;
 ${NOISE}${CLOUD}${AIRP}
 uniform vec3 uCam,uSunDir,uCldT;uniform float uInside,uLay;in vec3 vW;out vec4 o;
-void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y);float bl=abs(vnoise(q*7.3+9.)*2.-1.); // billows: heaped edges, not smooth ones
-  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07+(vnoise(q*29.+5.)-.5)*.05+(abs(vnoise(q*61.+8.)*2.-1.)-.5)*.03,m=.78-.5*uCloud.x+.2*uLay*uLay,a=smoothstep(m-.035,m+.035,n); // finer billows, and a sharper edge: heaps, not smearsif(a<.01)discard;
+void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y)+vec3(.05,.02,-.04)*uLay;float bl=abs(vnoise(q*7.3+9.)*2.-1.); // billows: heaped edges, not smooth ones
+  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07+(vnoise(q*29.+5.)-.5)*.05+(abs(vnoise(q*61.+8.)*2.-1.)-.5)*.03,m=.78-.5*uCloud.x+(.2+.12*vnoise(q*1.7+7.))*uLay*uLay,a=smoothstep(m-.03,m+.05,n);if(a<.01)discard; // finer billows, a varied height to each heap's top, and an edge a little soft inward: heaps, not smears
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
   float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.45,1.,uLay)*(.8+.4*vnoise(q*23.+1.)); // from under, a thick cloud is grey; its top is the brightest of it
   // Seen from over them, the clouds have form: where a cloud thickens toward the sun, this side of it is in its own shade
@@ -2800,7 +2809,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
           for (let k = 0; k < c.m.length; k++) { const m = c.m[k]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[k].n, m.n); } }
         gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0); } }
     if (A.cover > 0 && !WL) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
-      const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); setWx(u, A, Hc, now);
+      const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); gl.uniform1f(u.uCldD, cloudDeep(A)); setWx(u, A, Hc, now);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao);
       const lay = []; for (let i = 0; i < CLOUD_LAYERS; i++) lay.push(i / (CLOUD_LAYERS - 1)); lay.sort((a, b) => Math.abs(cloudH(A) + cloudDeep(A) * b - alt) - Math.abs(cloudH(A) + cloudDeep(A) * a - alt));
       for (const l of lay) { gl.uniform1f(u.uShell, R + cloudH(A) + cloudDeep(A) * l); gl.uniform1f(u.uLay, l); gl.drawElements(gl.TRIANGLES, G.cldN, gl.UNSIGNED_SHORT, 0); }

@@ -42,6 +42,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     for (const [id, k, f] of GEO_SLIDERS) { const r = $p(id); if (!r) continue; r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     for (const [id, k] of GEO_CHECKS) if ($p(id)) $p(id).checked = !!pick[k];
+    if ($p('plChan')) $p('plChan').value = String(pick.chan);
     if ($p('plGeoNote')) { const n = PL.GEO_KEYS.filter((k) => pick[k] !== PL.GEO_DEFAULTS[k]).length; $p('plGeoNote').textContent = n ? `${n} setting${n > 1 ? 's' : ''} changed · they stay with the planet, and with any square landed on it` : 'At the defaults: the planet is made as it always was'; }
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
@@ -57,7 +58,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const times = (v) => v.toFixed(2) + '×';
   const GEO_SLIDERS = [['plProv', 'prov', times], ['plFold', 'fold', (v) => (v === 0 ? 'flat' : times(v))], ['plVolc', 'volc', (v) => (v === 0 ? 'none' : times(v))],
     ['plRain', 'rain', (v) => (v === 0 ? 'as the climate' : (v > 0 ? 'wetter ' : 'drier ') + Math.abs(v).toFixed(1))], ['plPerm', 'perm', times], ['plEvolve', 'evolve', (v) => (v === 0 ? 'off' : times(v))]];
-  const GEO_CHECKS = [['plGeo', 'geo'], ['plRoute', 'route'], ['plIncise', 'incise'], ['plGbio', 'gbio']];
+  const GEO_CHECKS = [['plGeo', 'geo'], ['plRoute', 'route'], ['plIncise', 'incise'], ['plGbio', 'gbio'], ['plDendr', 'dendr']];
   /** The world for the preview, with its water and evolution where the layer asks for them (kept while pick is unchanged). */
   function previewWorld() {
     const key = JSON.stringify(pick), wet = PVW.layer !== 'off' && !GEO_ROCK.has(PVW.layer);
@@ -66,7 +67,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (wet && !PVW.wet) { PVW.wet = true; const ho = PL.hydroOptionsFor(pick), t0 = performance.now(), f = [];
       if (EVX && !w.env) EVX.attach(w, PL, ho);
       if (pick.evolve > 0) { const evo = w.evolveData({ cap: 48 }); w.setEvolution(evo); const L = evo.ledger; f.push(`evolution: cut up to ${Math.round(-L.maxCut)} m, filled up to ${Math.round(L.maxFill)} m`); }
-      w.setWater(w.hydroData(96, { ...ho, fields: true })); const st = w.hydro.stats(); f.unshift(`${st.streams.toLocaleString()} stream pieces · ${st.lakes} lakes`);
+      w.setWater(w.hydroData(96, { ...ho, fields: true })); const st = w.hydro.stats(); f.unshift(`${st.streams.toLocaleString()} stream pieces · ${st.lakes} lakes` + (pick.chan ? ` · streams from ${+st.channelHa.toFixed(1)} ha at this coarse preview` : ''));
       PVW.facts = f.join(' · ') + ` · worked out coarsely in ${Math.round(performance.now() - t0)} ms`; }
     return w;
   }
@@ -101,6 +102,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('plPreview').value = PVW.layer; $p('plPreview').addEventListener('change', (e) => { PVW.layer = e.target.value; lsSet('ozone.planetPreview', PVW.layer); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 30); });
     for (const [id, k] of GEO_SLIDERS) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
     for (const [id, k] of GEO_CHECKS) $p(id).addEventListener('change', (e) => set({ [k]: e.target.checked ? 1 : 0 }));
+    if ($p('plChan')) { $p('plChan').innerHTML = PL.CHAN_HA.map((v) => `<option value="${v}">${v ? v + ' ha' : 'As made (33 ha or more)'}</option>`).join(''); $p('plChan').value = String(pick.chan); $p('plChan').addEventListener('change', (e) => set({ chan: e.target.value })); }
     $p('plGeoReset').addEventListener('click', () => set({ ...PL.GEO_DEFAULTS }));
     if (PL.GEO_KEYS.some((k) => pick[k] !== PL.GEO_DEFAULTS[k])) $p('plGeoBox').open = true;
   }

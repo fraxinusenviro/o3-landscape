@@ -389,3 +389,21 @@ test('where a river\'s floor meets the sea, the sea comes in over it; a lake\'s 
     if (q.lake >= 0 && q.mask >= 0.5 && out[1] < H.lakeLevel(q.lake)) { assert.notEqual(k, 1, 'no sea inside a lake'); if (out[1] < 0) { deep++; assert.equal(k, 2); } } }
   assert.ok(deep > 0, 'the lake\'s bed dips below the sea here');
 });
+
+test('channels from as little as 1 ha, and dendritic drainage: settings kept in a square\'s id, older ids read the same', () => {
+  // The settings: snapped to the choices, written only when set, and an id written before them still reads (and writes) the same.
+  assert.equal(PL.normalize({ chan: 1.4 }).chan, 1); assert.equal(PL.normalize({ chan: 7 }).chan, 5); assert.equal(PL.normalize({}).chan, 0); assert.equal(PL.normalize({ dendr: true }).dendr, 1);
+  const oldId = 'planet:9:10000:0:1:0:g1,0,0,1.25,0,1.6,1,1,-0.4,1.8:1.50000:-2.50000', op = PL.parseSource(oldId);
+  assert.ok(op && op.p.geo === 1 && op.p.perm === 1.8 && op.p.chan === 0 && op.p.dendr === 0, 'an id from before');
+  assert.equal(PL.sourceId(op.p, 1.5, -2.5), oldId);
+  const q = PL.normalize({ seed: 9, chan: 2, dendr: 1 }), id = PL.sourceId(q, 1, 2); assert.match(id, /:g0,0,0,0,0,1,1,1,0,1,2,1:/); assert.deepEqual(PL.parseSource(id).p, q);
+  assert.deepEqual(PL.hydroOptionsFor(q), { chanHa: 2, dendritic: true }); assert.deepEqual(PL.hydroOptionsFor(PL.normalize({})), {});
+  // The network: from 1 ha there are many times the streams, beginning where asked; dendritic, fewer reach the sea or a lake on
+  // their own and more join, and every bit of the area still reaches the sea once.
+  const net = (o) => { const w = PL.make(PL.normalize({ seed: 909861, ...o })); w.setHydroOptions({ fields: true }); const H = w.enableWater(), D = H.data, A = D.PCA; let out = 0;
+    for (let k = 0; k < A.length; k += D.HS) if (A[k + 17] > A[k + 11] * 1.5) out++; const st = H.stats(); return { st, out, joins: st.pieces - st.streams - out, ledger: D.ledger }; };
+  const a = net({}), b = net({ chan: 1 }), c = net({ chan: 1, dendr: 1 });
+  assert.equal(a.st.channelHa, 33); assert.equal(b.st.channelHa, 1); assert.ok(b.st.streams > a.st.streams * 8, `${a.st.streams} → ${b.st.streams}`);
+  assert.ok(c.out < b.out * 0.9, `outlets ${b.out} → ${c.out}`); assert.ok(c.joins / c.out > (b.joins / b.out) * 1.3, `joins per outlet ${(b.joins / b.out).toFixed(2)} → ${(c.joins / c.out).toFixed(2)}`);
+  for (const r of [b, c]) assert.ok(Math.abs(r.ledger.areaIn - r.ledger.areaOut) < r.ledger.areaIn * 1e-6, 'area conserved');
+});

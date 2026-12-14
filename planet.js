@@ -62,6 +62,7 @@
    *  rivers), 0 none. ridge: the mountains' kind (-1 rolling, 0 as
    *  generated since the first planets, 1 long ranges of sharp crests); sharp: 0.5 (full, rounded) .. 2 (high peaks over
    *  flatter lowlands), 1 as before. At 0 and 1 a planet is the same as it always was. */
+  const CHAN_HA = [0, 20, 10, 5, 2, 1]; // where the streams may be set to begin (ha; 0 as made)
   function normalize(p) {
     p = p || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
@@ -71,7 +72,8 @@
       // GEOLOGY AND WATER (experimental; see GEO_DEFAULTS): absent, a planet is exactly as it was.
       geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
       volc: clamp(Math.round(num(p.volc, 1) * 10) / 10, 0, 2), fold: clamp(Math.round(num(p.fold, 1) * 10) / 10, 0, 2), prov: clamp(Math.round(num(p.prov, 1) * 10) / 10, 0.5, 2),
-      rain: clamp(Math.round(num(p.rain, 0) * 10) / 10, -1, 1), perm: clamp(Math.round(num(p.perm, 1) * 10) / 10, 0.5, 2) };
+      rain: clamp(Math.round(num(p.rain, 0) * 10) / 10, -1, 1), perm: clamp(Math.round(num(p.perm, 1) * 10) / 10, 0.5, 2),
+      chan: CHAN_HA.reduce((b, v) => (Math.abs(v - num(p.chan, 0)) < Math.abs(b - num(p.chan, 0)) ? v : b), 0), dendr: num(p.dendr, 0) > 0 ? 1 : 0 };
   }
   /* GEOLOGY AND WATER, a planet's own (experimental; set on the planet chooser, where a preview shows them; planetenv.js
    * reads the geological ones):
@@ -81,12 +83,17 @@
    *   volc    0..2: how much volcanic ground (1 as made)              fold  0..2: how strongly the beds are folded and tilted
    *   prov    0.5..2: how large the provinces are                     rain  -1..1: drier or wetter climate (0 as made)
    *   perm    0.5..2: how permeable the ground is (the water table deeper where higher)
+   *   chan    where the streams begin, in hectares drained (weighted by wetness, as every threshold here): 0 as made (a third
+   *           of a km²), or one of CHAN_HA down to 1 ha (never under two cells); the valleys begin there too
+   *   dendr   1: dendritic drainage (each cell drains to a downhill neighbour chosen with some chance, so paths join: see FLOW)
    * Like the land cover, they are not part of paramKey (the planet's edits are kept whatever they are) but are written into
    * a landed square's source id (':g…'), only when not as made, so every older id reads the same. */
-  const GEO_DEFAULTS = { geo: 0, incise: 0, route: 0, evolve: 0, gbio: 0, volc: 1, fold: 1, prov: 1, rain: 0, perm: 1 }, GEO_KEYS = Object.keys(GEO_DEFAULTS);
-  const geoKey = (p) => (GEO_KEYS.some((k) => p[k] !== GEO_DEFAULTS[k]) ? ':g' + GEO_KEYS.map((k) => p[k]).join(',') : '');
+  const GEO_DEFAULTS = { geo: 0, incise: 0, route: 0, evolve: 0, gbio: 0, volc: 1, fold: 1, prov: 1, rain: 0, perm: 1, chan: 0, dendr: 0 }, GEO_KEYS = Object.keys(GEO_DEFAULTS);
+  // Written as far as the last setting not as made, and never shorter than the ten written before chan and dendr were added,
+  // so an id made before them reads (and is written) the same.
+  const geoKey = (p) => { let n = 0; GEO_KEYS.forEach((k, i) => { if (p[k] !== GEO_DEFAULTS[k]) n = i + 1; }); return n ? ':g' + GEO_KEYS.slice(0, Math.max(10, n)).map((k) => p[k]).join(',') : ''; };
   /** The hydrology options a planet's own settings ask for (planet.js setHydroOptions adds to them). */
-  const hydroOptionsFor = (p) => { const o = {}; if (p.geo || p.incise || p.route || p.evolve > 0 || p.gbio || p.rain || p.perm !== 1) o.fields = true; if (p.route) o.routing = 'hybrid'; if (p.incise) o.geology = true; if (p.evolve > 0) o.evolve = true; if (p.gbio) o.biome = true; return o; };
+  const hydroOptionsFor = (p) => { const o = {}; if (p.chan > 0) o.chanHa = p.chan; if (p.dendr) o.dendritic = true; if (p.geo || p.incise || p.route || p.evolve > 0 || p.gbio || p.rain || p.perm !== 1) o.fields = true; if (p.route) o.routing = 'hybrid'; if (p.incise) o.geology = true; if (p.evolve > 0) o.evolve = true; if (p.gbio) o.biome = true; return o; };
   /* LAND COVER. Three settings say how much of the land is wooded, apart from what the climate makes of it (the biomes,
    * which stay as they are underneath, so putting the forest back is the same forest):
    *   open   0..1   how open the world is: 0 forest wherever the biome is forest; up to 1, clearings widen into open
@@ -106,7 +113,7 @@
   // The land cover, when it is not as generated, adds ':v' with its three settings.
   const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
   function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
-    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length === GEO_KEYS.length ? Object.fromEntries(GEO_KEYS.map((k, i) => [k, g[i]])) : {}) }), lat: +m[13], lon: +m[14] } : null; }
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}) }), lat: +m[13], lon: +m[14] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -194,7 +201,8 @@
    *   FLOW       each cell drains to its steepest neighbour among those taken before it (D8, over the filled ground, so a
    *              lake's water finds its outlet), and the flow is summed downstream: the area that drains through each cell,
    *              weighted by how wet the climate is (a desert yields a fifth of what a rain forest does).
-   *   STREAMS    where that area passes about a third of a square kilometre. A river's width goes with the root of its
+   *              With dendritic drainage (dendr) the neighbour is chosen with some chance among the lower ones, so paths join.
+   *   STREAMS    where that area passes about a third of a square kilometre (chan: as little as 1 ha). A river's width goes with the root of its
    *              area (2 m from a third of a km², 22 m from 100 km², 70 m from 1000 km²), its depth with the width's 0.55
    *              power. Its course is a chain of curves through the cells' sample points, each tributary led into the
    *              curve of the river it joins. On gentle ground each point is pushed aside from the line of flow (up to a
@@ -249,14 +257,35 @@
       CA[j * N + i] = (tri(c00, c10, c11) + tri(c00, c11, c01)) * R * R; }
     { let t = 0; for (let q = 0; q < N * N; q++) t += CA[q]; const sc = (4 * PI * R * R / 6) / t; for (let q = 0; q < N * N; q++) CA[q] *= sc; }
     const RCV = new Int32Array(M).fill(-1), A = new Float32Array(M), WET = new Float32Array(M);
+    // DENDRITIC (opt.dendritic; off by default): each cell drains to the downhill neighbour taken earlier whose fall, times
+    // 1 + DEN·u (u fixed per cell and neighbour, from the seed), is the greatest, not always to the steepest: on a long even
+    // slope the steepest-descent paths run side by side and never meet, while these wander a little and join, as random
+    // walks down a slope do (Scheidegger's model of a river network), so the channels branch into a tree. Where the ground
+    // converges the steepest way still wins; only neighbours lower and taken earlier, so it stays acyclic.
+    const DO = opt && opt.dendritic ? { jit: 1.5, ki: 6, sv: 0.005, it: 3, ...(typeof opt.dendritic === 'object' ? opt.dendritic : {}) } : null, DEN = DO ? DO.jit : 0;
     for (let k = 0; k < M; k++) { climate(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], Math.max(0, E[k]), cl); WET[k] = cl[1]; A[k] = E[k] > 0 ? CA[k % (N * N)] * (0.2 + 1.3 * cl[1] * cl[1]) : 0;
-      if (E[k] <= 0) continue; let best = -1, bs = Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; } } RCV[k] = best; }
+      if (E[k] <= 0) continue; let best = -1, bs = Infinity, bj = -1, bjs = 0; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - F[k]) / dist(k, n); if (s < bs) { bs = s; best = n; }
+        if (DEN && s < 0) { const j = -s * (1 + DEN * hash((k * 8 + q) ^ 0x2c1b3c6d)); if (j > bjs) { bjs = j; bj = n; } } } RCV[k] = bj >= 0 ? bj : best; }
     // HYBRID ROUTING (experimental, opt.routing 'hybrid'; off by default, when the area is summed down the D8 receivers as
     // always): on the hillslopes, where a cell drains less than HYB_CAPTURE, its area is SPLIT between the two neighbours
     // of the steepest facet of its own tangent plane (D-infinity, Tarboton 1997, on the cube-sphere's true neighbour
     // geometry: dinfFan); past it, the whole of it goes down the D8 receiver, so the channels are the same single
     // threads either way (STRATA v4's hybrid). Only to neighbours taken earlier by the fill, so it stays acyclic and every
     // cell's area reaches the sea exactly once (conserved: test/planetenv.test.js).
+    // CAPTURE (dendritic only): a channel wears a valley, deeper and wider the more it drains, and the ground round it falls
+    // into it; so a larger channel takes in the smaller ones running beside it, and they join it as tributaries instead of
+    // reaching the sea or a lake on their own. DO.it times: the areas summed; each cell's incision KI·√(A / 1 km²) (m),
+    // spread to the cells round it as a valley side falling SV a metre (three cells out); each cell then drains to its
+    // steepest neighbour taken earlier over the ground less that valley (still only to one taken earlier: acyclic).
+    if (DO && DO.it > 0) { const own = Float32Array.from(A), I = new Float32Array(M), J = new Float32Array(M);
+      for (let it = 0; it < DO.it; it++) { A.set(own); for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r >= 0) A[r] += A[c]; }
+        for (let k = 0; k < M; k++) I[k] = E[k] > 0 ? DO.ki * Math.sqrt(A[k] / 1e6) : 0;
+        for (let pass = 0; pass < 3; pass++) { J.set(I); for (let k = 0; k < M; k++) { if (E[k] <= 0) continue; let m = J[k]; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; const v = J[n] - DO.sv * dist(k, n); if (v > m) m = v; } I[k] = m; } }
+        for (let k = 0; k < M; k++) { if (E[k] <= 0) continue; let best = -1, bs = Infinity, bj = -1, bjs = 0; const zk = F[k] - I[k];
+          for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (rank[n] >= rank[k]) continue; const s = (F[n] - I[n] - zk) / dist(k, n); if (s < bs) { bs = s; best = n; }
+            if (DEN && s < 0) { const j = -s * (1 + DEN * hash((k * 8 + q) ^ 0x2c1b3c6d)); if (j > bjs) { bjs = j; bj = n; } } }
+          if (best >= 0) RCV[k] = bj >= 0 ? bj : best; } }
+      A.set(own); }
     let splits = 0, areaIn = 0; for (let k = 0; k < M; k++) areaIn += A[k];
     if (opt && opt.routing === 'hybrid') { const xs = new Float64Array(8), ys = new Float64Array(8), dz = new Float64Array(8), id = new Int32Array(8), fo = [0, 0, 0, 0], HYB_CAPTURE = 0.10e6;
       for (let t = M - 1; t >= 0; t--) { const c = ord[t], r = RCV[c]; if (r < 0) continue;
@@ -279,14 +308,17 @@
       L.wet /= L.cells; L.dry = L.wet < 0.25 && L.inflow < L.cells * area * (5 + 60 * (0.25 - L.wet)); L.small = L.cells < 10 && L.deep < 3; } // a pit of a cell or three is not a lake: the river runs through it
     // STREAMS: the cells past the threshold, each the main stem's upstream neighbour, and the pieces of their courses.
     for (let k = 0; k < M; k++) if (LK[k] >= 0 && lakes[LK[k]].small) LK[k] = -1;
-    const A0 = Math.max(0.33e6, area * 6), width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
+    // A0: where a stream begins. As made, a third of a km² (at least six cells); opt.chanHa (hectares, the planet's `chan`) moves
+    // it down as far as 1 ha (at least two cells). The roads take as rivers to cross only the streams as made (STR).
+    const A0m = Math.max(0.33e6, area * 6), A0 = opt && opt.chanHa > 0 ? Math.max(opt.chanHa * 1e4, area * 2) : A0m, width = (a) => 0.6 + 2.2 * Math.sqrt(a / 1e6), lakeAt = (k) => LK[k] >= 0 && !lakes[LK[k]].dry;
     const ST = new Uint8Array(M), MU = new Int32Array(M).fill(-1); let streams = 0;
     for (let k = 0; k < M; k++) if (E[k] > 0 && A[k] >= A0 && (!lakeAt(k) || (RCV[k] >= 0 && !lakeAt(RCV[k])))) { ST[k] = 1; streams++; }
+    let STR = ST; if (A0 < A0m) { STR = new Uint8Array(M); for (let k = 0; k < M; k++) if (ST[k] && A[k] >= A0m) STR[k] = 1; }
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (!ST[k] || r < 0) continue; if (MU[r] < 0 || A[k] > A[MU[r]]) MU[r] = k; }
     // A piece: a quadratic curve (a, control, b) or a line (control = the middle), with the water's level at each end, its
     // width at each end and its depth (HS numbers: see hydroQuery).
     // VALLEYS: each cell's valley floor, downstream first, so a floor is never below the one it drains to (see above).
-    const ER = opt && opt.erod ? opt.erod : null, AG = Math.max(0.02e6, area * 2), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
+    const ER = opt && opt.erod ? opt.erod : null, AG = Math.min(Math.max(0.02e6, area * 2), A0), VF = new Float64Array(M), SL = new Float32Array(M), VD = new Float32Array(M), UP = new Float32Array(M), rmax = cell * 0.95;
     for (let t = 0; t < M; t++) { const k = ord[t], r = RCV[k]; VF[k] = F[k]; if (E[k] <= 0 || r < 0 || LK[k] >= 0) continue;
       const dk = dist(k, r), S = Math.max(0, F[k] - F[r]) / dk; SL[k] = S; if (A[k] >= AG) UP[r] = Math.max(UP[r], S);
       let D = 0; if (A[k] >= AG) { let mx = 0; for (let q = 0; q < 8; q++) mx = Math.max(mx, E[NB[k * 8 + q]] - E[k]);
@@ -346,7 +378,7 @@
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
-    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans };
+    const D0 = { R, N, cell, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, A0 };
     D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
     // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
     // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
@@ -380,7 +412,7 @@
       for (let q = 0; q < lord.length; q++) { const t2 = lto[lord[q]]; if (t2 >= 0 && --indeg[t2] === 0) lord.push(t2); } let lrExport = lrDirect, lrHeld = 0;
       for (const id of lord) { lheld[id] = Math.min(lsup[id], lcap[id]); lover[id] = lsup[id] - lheld[id]; lrHeld += lheld[id]; if (lto[id] >= 0) lsup[lto[id]] += lover[id]; else lrExport += lover[id]; }
       D0.lakeLedger = { capacity: lcap, to: lto, held: lheld, overflow: lover, runoffM: LAKE_RUNOFF, inM3: lrIn, heldM3: lrHeld, exportM3: lrExport }; }
-    if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
+    if (opt && opt.roads) D0.roads = roadNet({ R, N, M, P, E, NB, ST: STR, A, LK, lakeAt, width, cell, area, hash, dist, ground, climate, HQ: hydroQuery(D0) });
     return D0;
   }
 
@@ -669,7 +701,7 @@
       return e;
     }
     const FQ = { k: -1, area: 0, drain: 0, head: NaN }, field = D.AREA && D.DRN ? (x, y, z) => { const k = cellOf(x, y, z); FQ.k = k; FQ.area = D.AREA[k]; FQ.drain = D.DRN[k]; FQ.head = D.HEAD ? D.HEAD[k] : NaN; return FQ; } : null;
-    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLedger: D.lakeLedger || null, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
+    const LIVE = new Set(LK); return { N, cell, lakes, data: D, ask, carve, valley, channel, field, routing: D.routing || 'd8', lakeLedger: D.lakeLedger || null, lakeLevel: (id) => lakes[id].level, stats: () => ({ N, cell, lakes: lakes.filter((l, i) => !l.dry && LIVE.has(i)).length, dryLakes: lakes.filter((l, i) => l.dry && LIVE.has(i)).length, streams: D.streams, channelHa: (D.A0 || 0) / 1e4, pieces: PCA.length / HS, valleys: D.valleys || 0, fans: D.fans || 0 }) };
   }
 
   function make(params, edits) {
@@ -1210,5 +1242,5 @@
     return { land: land / count, top, share };
   }
 
-  return { dinfFan, GEO_DEFAULTS, GEO_KEYS, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  return { dinfFan, GEO_DEFAULTS, GEO_KEYS, CHAN_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
 });

@@ -419,7 +419,11 @@ function oceanCells(M, NB, Z) {
         // (the stream-power term scaled by √(K/0.9), 0.5–1.6×); the relief cap is unchanged.
         const kf = ER ? clamp(Math.sqrt(ER(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], E[k]) / 0.9), 0.5, 1.6) : 1;
         D = Math.min(60, 1.5 + 0.7 * mx, (4 + 16 * Math.pow(A[k] / 1e6, 0.4)) * kf * (0.3 + 0.7 * sstep(0.003, 0.06, S))) * sstep(AG, AG * 4, A[k]); }
-      VD[k] = D; VF[k] = Math.min(F[k], Math.max(F[k] - D, VF[r] + 2e-4 * dk)); }
+      VD[k] = D; VF[k] = Math.min(F[k], Math.max(F[k] - D, VF[r] + 2e-4 * dk));
+      // Beside a lake a valley is not cut below the lake's water (the ground between them is the lake's rim, and a river
+      // lower than the lake beside it would breach it): the floor stays at the level of the highest lake it touches, and
+      // so does every floor above it (each never below the one it drains to); past the lake's side it falls again.
+      let lk = -Infinity; for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; if (lakeAt(n)) lk = Math.max(lk, lakes[LK[n]].level); for (let q2 = 0; q2 < 8; q2++) { const m = NB[n * 8 + q2]; if (lakeAt(m)) lk = Math.max(lk, lakes[LK[m]].level); } } if (VF[k] < lk) VF[k] = Math.min(F[k], lk); }
     // DROWNED RIVER MOUTHS. A stream's floor runs down to the sea a hair above its level (it never falls below the floor
     // it drains to), so it would end as dry ground a few centimetres above the water. Where a stream's floor drains to
     // the sea without passing a lake and lies within TIDE of the sea's level, the valley is cut below it: by DR at the
@@ -813,7 +817,7 @@ function oceanCells(M, NB, Z) {
       // lake); where a river runs OUT, the rim is the lake's sill, and the water spills over it in the river's bed, a hand
       // deep, at the lake's level, until the rim ends and it falls away.
       if (q.lakeNear >= 0 && q.mask <= 0) { const lv = lakes[q.lakeNear].level, rim = lv + 0.1 * Math.min(1, -q.mask * (1 - LAKE_T) * cell / 8); if (e < rim) { const s = q.d < Infinity ? q.d - q.w / 2 : Infinity;
-        if (s >= 2) e = rim; else if (q.L >= lv - 0.05) e += (rim - e) * sstep(0, 2, s);
+        if (s >= 2) e = rim; else if (q.L >= lv - 0.05 || q.L < lv - 1) e += (rim - e) * sstep(0, 2, s); // into the lake, or a river passing beside it well below its water (not its outlet): its bed stands, the rim a bank beside it
         else if (s > 0) e = Math.max(e, lv + 0.02 + 0.08 * sstep(0, 2, s)); else { const r = 2 * q.d / q.w; e = Math.max(e, lv - 0.12 * (1 - r * r)); q.Le = lv + 0.02; q.g = 1; q.S = lv - 1; } } }
       return e;
     }

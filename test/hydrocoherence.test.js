@@ -73,5 +73,13 @@ test('no water climbs on its way down: river pieces never rise, and a walk down 
     for (let o = 0; o < A.length; o += HS * 2) { if (A[o + 18]) continue; let prev = Infinity;
       for (let s = 0; s <= 20; s++) { const t = s / 20, u = 1 - t, d = unit([u * u * A[o] + 2 * u * t * A[o + 3] + t * t * A[o + 6], u * u * A[o + 1] + 2 * u * t * A[o + 4] + t * t * A[o + 7], u * u * A[o + 2] + 2 * u * t * A[o + 5] + t * t * A[o + 8]]);
         if (w.water(d[0], d[1], d[2], 0.5, out) !== 3) { prev = Infinity; continue; } n++; if (out[3] > prev + 0.15) steps++; prev = Math.min(prev, out[3]); } }
-    assert.ok(n > 500, 'walked ' + n); assert.equal(steps, 0, 'steps up in the drawn water'); }
+    assert.ok(n > 500, 'walked ' + n); assert.equal(steps, 0, 'steps up in the drawn water');
+    // Down the middle of every river outside its lakes the bed is under the river's water: nowhere a bank or a lake's rim
+    // built across it (a lake's own outlet runs over its sill, within a metre of the lake's level).
+    let dams = 0, m = 0;
+    for (let o = 0; o < A.length; o += HS) { if (A[o + 18]) continue;
+      for (let s = 0; s <= 10; s++) { const t = s / 10, u = 1 - t, d = unit([u * u * A[o] + 2 * u * t * A[o + 3] + t * t * A[o + 6], u * u * A[o + 1] + 2 * u * t * A[o + 4] + t * t * A[o + 7], u * u * A[o + 2] + 2 * u * t * A[o + 5] + t * t * A[o + 8]]);
+        const e = w.elev(d[0], d[1], d[2], 0.5), q = w.hydro.ask(d[0], d[1], d[2]); if (q.d > q.w * 0.25 || (q.lake >= 0 && q.mask > 0) || e < 0) continue; m++;
+        if (e > q.L + (q.lakeNear >= 0 ? 1 : 0.05)) dams++; } }
+    assert.ok(m > 1000, 'sampled ' + m); assert.equal(dams, 0, 'the bed above the water'); }
 });

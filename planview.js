@@ -49,6 +49,7 @@
     dock: '<path d="M10 14H4v6"/><path d="M4 20l8-8"/><path d="M14 4h5a1 1 0 011 1v14a1 1 0 01-1 1H9"/>',
   };
   const svg = (k, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+  const CAD = window.PlanCAD || null, cadIcon = (k, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(CAD && CAD.ICONS[k]) || ''}</svg>`;
   const TOOLS = [['brush', 'Brush (B): paint the biome', 'b'], ['eraser', 'Eraser (E): rub paint out with the brush', 'e'], ['line', 'Line (L): drag to paint a straight stroke the width of the brush', 'l'],
     ['rect', 'Rectangle (R): drag to fill a rectangle', 'r'], ['ellipse', 'Ellipse (O): drag to fill an ellipse', 'o'], ['lasso', 'Lasso (A): draw an outline freehand; it is filled when you let go', 'a'],
     ['polygon', 'Polygon (G): click the corners; double-click, Enter or the first corner closes it', 'g'], ['fill', 'Fill (F): fill the patch of ground painted alike (or unpainted) that you click', 'f'],
@@ -94,6 +95,7 @@
   pane.innerHTML = `
     <div class="pv-head">
       <b class="pv-title">${svg('plan', 16)} PLAN VIEW</b>
+      <div class="pv-modes" id="pvModes" role="tablist" aria-label="Design mode">${CAD ? CAD.MODES.map((m) => `<button type="button" role="tab" class="pv-mode" data-mode="${m.id}" title="${m.title}" aria-selected="false">${m.label}</button>`).join('') : ''}</div>
       <div class="pv-brush" role="group" aria-label="Brush"><i id="pvSwatch"></i><select id="pvBiome" aria-label="Biome to paint" title="The biome every tool paints"></select>
         <label title="Brush size: its radius (Shift + wheel, or [ and ])">SIZE <input id="pvSize" class="range" type="range" min="2" max="80" step="1" /><output id="pvSizeValue"></output></label></div>
       <div class="pv-layers" role="group" aria-label="Map layers"><button type="button" class="pv-btn pv-tocb" id="pvTocBtn" title="Layers: the table of contents (show, hide, order, opacity and legends)" aria-controls="pvToc" aria-expanded="true">${svg('layers', 15)} LAYERS</button><span class="pv-tocsum" id="pvTocSum"></span></div>
@@ -102,12 +104,23 @@
     </div>
     <div class="pv-body">
       <div class="pv-tools" role="toolbar" aria-label="Plan view tools" aria-orientation="vertical">
+        <div class="pv-tset" data-set="biomes">
         ${TOOLS.map(([k, t]) => `<button type="button" class="pv-tool" data-tool="${k}" title="${t}" aria-label="${t}" aria-pressed="false">${svg(k)}</button>`).join('')}
         <i class="pv-sep"></i>
         <button type="button" class="pv-tool pv-erase" id="pvErase" title="Erase (X): every tool takes paint away instead of laying it down" aria-label="Erase mode" aria-pressed="false">${svg('erase')}<small>ERASE</small></button>
+        </div>
+        <div class="pv-tset" data-set="design" id="pvModeTools"></div>
+        <i class="pv-sep"></i>
+        <button type="button" class="pv-tool" id="pvMeasure" title="Measure (U): click along a line or round an outline for its lengths, bearings and area; double-click or Enter ends it, the first point closes it" aria-label="Measure" aria-pressed="false">${cadIcon('measure')}<small>MEASURE</small></button>
       </div>
       <div class="pv-map"><canvas id="pvCanvas" aria-label="Plan view map: drag to paint"></canvas>
-        <div class="pv-status" id="pvStatus"></div><div class="pv-credit" id="pvCredit"></div><div class="pv-load" id="pvLoad" hidden></div></div>
+        <div class="pv-status" id="pvStatus"></div><div class="pv-credit" id="pvCredit"></div>
+        <div class="pv-cad" id="pvCad" role="toolbar" aria-label="Drafting">
+          <button type="button" class="pv-cadb" id="pvSnapV" title="Snap to points already drawn: the designs' vertices, the draft, the square's corners and middle" aria-pressed="false">${cadIcon('vertex', 14)}<span>POINTS</span></button>
+          <button type="button" class="pv-cadb" id="pvSnapG" title="Snap to a grid (its spacing beside; auto suits the zoom)" aria-pressed="false">${cadIcon('grid', 14)}<span>GRID</span></button><select id="pvGrid" aria-label="Grid spacing" title="Grid spacing"><option value="0">auto</option><option value="0.5">0.5 m</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="25">25 m</option><option value="50">50 m</option><option value="100">100 m</option></select>
+          <button type="button" class="pv-cadb" id="pvSnapA" title="Snap bearings to steps from the last point (hold Shift for it at any time)" aria-pressed="false">${cadIcon('angle', 14)}<span>ANGLE</span></button><select id="pvAngle" aria-label="Angle step" title="Angle step"><option value="5">5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select>
+          <input id="pvEntry" type="text" spellcheck="false" autocomplete="off" placeholder="25<40 · @10,-5 · #120,80" title="Type the next point and press Enter: 25<40 is 25 m at a bearing of 40°; 25 is 25 m toward the pointer; @10,-5 is 10 m east and 5 m south of the last point; #120,80 is 120 m east and 80 m north of the middle. Typing a number while drawing starts here" aria-label="Type the next point" />
+        </div><div class="pv-load" id="pvLoad" hidden></div></div>
       <aside class="pv-toc" id="pvToc" aria-label="Layers">${tocHTML()}</aside>
     </div>`;
   // In the Studio workspace the pane lies over the viewport (#stuView), so it takes the viewport's place and size.
@@ -403,7 +416,8 @@
         for (let k = 0; k < n; k++) { const p = S.placed[k], [x, z] = toScreen(p.x, p.z); if (x < -5 || z < -5 || x > W + 5 || z > H + 5) continue; ctx.beginPath(); ctx.arc(x, z, r, 0, TAU); ctx.fill(); if (r > 2) ctx.stroke(); } } };
     for (const k of drawOrder()) if (Lr[k] && DRAW[k]) DRAW[k]();
     ctx.strokeStyle = '#d9f2e2aa'; ctx.lineWidth = 1; ctx.strokeRect(sx0 + 0.5, sz0 + 0.5, sw - 1, sh - 1);
-    drawViewer(); { const OV = overlay(); if (OV) { OV.draw(ctx, toScreen, PV.scale, W, H); cv.dataset.overlay = '1'; $p('pvStatus').textContent = OV.hint(PV.pointer); } else { delete cv.dataset.overlay; drawOp(); } } drawScale();
+    drawViewer(); { const OV = overlay(); if (OV) { OV.draw(ctx, toScreen, PV.scale, W, H); cv.dataset.overlay = '1'; $p('pvStatus').textContent = OV.hint(PV.pointer); } else { delete cv.dataset.overlay; drawOp(); } } drawCad(); drawScale();
+    if (DR.measure) $p('pvStatus').textContent = 'MEASURE · click along a line; double-click or Enter ends it; the first point closes it; Esc clears' + (PV.pointer ? ' · ' + cadHint() : '');
     $p('pvZoomValue').textContent = Math.round(PV.scale / fitScale() * 100) + '%';
   }
   function drawStreams() {
@@ -482,11 +496,16 @@
     PV.pointers.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
     if (PV.pointers.size === 2) { // a second finger: this is a pinch, not a stroke
       if (PAINT.stroke && typeof paintCancelStroke === 'function') paintCancelStroke(); if (PlanView.overlay && PlanView.overlay.cancel) PlanView.overlay.cancel(); PV.op = null; const [a, b] = [...PV.pointers.values()]; PV.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; draw(); return; }
-    const w = evWorld(e); PV.pointer = w;
+    let w = evWorld(e); PV.pointer = w;
+    if (DR.measure && e.button === 0 && !PV.space) { e.preventDefault(); w = snapAt(w, e); PV.pointer = w; const M = PV.meas;
+      if (M && !M.done && M.pts.length > 2) { const [a, b] = toScreen(...M.pts[0]), [c2, d] = toScreen(...w); if (Math.hypot(a - c2, b - d) < 10) { measureEnd(true); return; } }
+      placePoint(w); PV.op = { kind: 'measure' }; return; }
+    if (e.button === 0 && !PV.space) { w = snapAt(w, e); PV.pointer = w; }
     { const OV = overlay(); if (OV) { if (e.button === 1 || e.button === 2 || PV.space) { PV.op = { kind: 'pan', last: [e.clientX, e.clientY] }; cv.classList.add('panning'); e.preventDefault(); return; }
       if (e.button !== 0) return; e.preventDefault(); PV.op = { kind: 'overlay' }; OV.down(w, e, PV.scale); draw(); return; } }
-    if (!(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass')) && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint');
-    if (e.button === 1 || e.button === 2 || PV.space || PV.tool === 'pan') { PV.op = { kind: 'pan', last: [e.clientX, e.clientY], from: e.button === 0 && !PV.space ? [e.clientX, e.clientY] : null }; cv.classList.add('panning'); e.preventDefault(); return; }
+    const designing = designMode() !== 'biomes'; // a design mode with no tool in hand: the map is only moved (and read with a click)
+    if (!designing && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass')) && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint');
+    if (e.button === 1 || e.button === 2 || PV.space || PV.tool === 'pan' || designing) { PV.op = { kind: 'pan', last: [e.clientX, e.clientY], from: e.button === 0 && !PV.space ? [e.clientX, e.clientY] : null }; cv.classList.add('panning'); e.preventDefault(); return; }
     if (e.button !== 0) return; e.preventDefault();
     const t = PV.tool;
     if (t === 'brush' || t === 'eraser') { PV.op = { kind: 'stroke' }; PAINT.erasing = erasing(); PaintBiomes.beginStroke(); PaintBiomes.strokeTo(w[0], w[1]); draw(); return; }
@@ -502,9 +521,10 @@
     if (PV.pointers.has(e.pointerId)) PV.pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (PV.pinch && PV.pointers.size >= 2) { const [a, b] = [...PV.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = cv.getBoundingClientRect();
       PV.cx -= (m[0] - PV.pinch.m[0]) / PV.scale; PV.cz -= (m[1] - PV.pinch.m[1]) / PV.scale; zoomAt(d / Math.max(1, PV.pinch.d), m[0] - r.left, m[1] - r.top); PV.pinch = { d, m }; return; }
-    const w = evWorld(e); PV.pointer = w; const op = PV.op;
+    const raw = evWorld(e), op = PV.op, w = op && op.kind === 'pan' ? raw : snapAt(raw, e); PV.pointer = w;
     if (op && op.kind === 'pan') { PV.cx -= (e.clientX - op.last[0]) / PV.scale; PV.cz -= (e.clientY - op.last[1]) / PV.scale; op.last = [e.clientX, e.clientY]; clampView(); }
-    else if (overlay()) { overlay().move(w, e, !!(op && op.kind === 'overlay'), PV.scale); $p('pvStatus').textContent = overlay().hint(w); draw(); return; }
+    else if (DR.measure) { $p('pvStatus').textContent = 'MEASURE · click along a line; double-click or Enter ends it; the first point closes it; Esc clears · ' + cadHint(); draw(); return; }
+    else if (overlay()) { overlay().move(w, e, !!(op && op.kind === 'overlay'), PV.scale); $p('pvStatus').textContent = overlay().hint(w) + (PV.snap ? ' · snapped' : ''); draw(); return; }
     else if (op && op.kind === 'stroke' && PAINT.stroke) PaintBiomes.strokeTo(w[0], w[1]);
     else if (op && (op.kind === 'line' || op.kind === 'rect' || op.kind === 'ellipse')) { let b = w; if (e.shiftKey && op.kind !== 'line') { const s = Math.max(Math.abs(w[0] - op.a[0]), Math.abs(w[1] - op.a[1])); b = [op.a[0] + Math.sign(w[0] - op.a[0]) * s, op.a[1] + Math.sign(w[1] - op.a[1]) * s]; } op.b = b; }
     else if (op && op.kind === 'lasso') { const l = op.pts[op.pts.length - 1]; if (Math.hypot(w[0] - l[0], w[1] - l[1]) * PV.scale > 3) op.pts.push(w); }
@@ -513,7 +533,8 @@
   function up(e) {
     PV.pointers.delete(e.pointerId); if (PV.pinch) { if (PV.pointers.size < 2) PV.pinch = null; return; }
     const op = PV.op; PV.op = null; cv.classList.remove('panning'); if (!op) return;
-    if (op.kind === 'overlay') { if (PlanView.overlay) PlanView.overlay.up(evWorld(e), e, PV.scale); draw(); return; }
+    if (op.kind === 'measure') { draw(); return; }
+    if (op.kind === 'overlay') { if (PlanView.overlay) PlanView.overlay.up(PV.snap ? PV.snap.p : evWorld(e), e, PV.scale); draw(); return; }
     // A click with the Pan tool (no drag) reads what is there: the project's data layers and the site model (datalayers.js).
     if (op.kind === 'pan' && op.from && Math.hypot(e.clientX - op.from[0], e.clientY - op.from[1]) < 4 && window.DataLayers) { const [x, z] = evWorld(e); if (Math.abs(x) <= S.width / 2 && Math.abs(z) <= S.depth / 2) DataLayers.planIdentify(x, z, e, pane); return; }
     if (op.kind === 'stroke') { PaintBiomes.endStroke(); PAINT.erasing = false; }
@@ -528,9 +549,123 @@
   }
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { PV.pointers.delete(e.pointerId); PV.pinch = null; if (PV.op && PV.op.kind === 'stroke' && typeof paintCancelStroke === 'function') paintCancelStroke(); PV.op = null; draw(); });
   cv.addEventListener('pointerleave', () => { if (!PV.op) { PV.pointer = null; hint(); draw(); } });
-  cv.addEventListener('dblclick', (e) => { if (overlay()) { e.preventDefault(); overlay().dbl(evWorld(e), e); draw(); return; } if (PV.tool === 'polygon' && PV.poly) { e.preventDefault(); const pts = PV.poly.slice(0, -1); PV.poly = null; polygonDone(pts, 'Polygon'); } });
+  cv.addEventListener('dblclick', (e) => { if (DR.measure) { e.preventDefault(); if (PV.meas && !PV.meas.done) { PV.meas.pts.pop(); measureEnd(false); } return; } if (overlay()) { e.preventDefault(); overlay().dbl(evWorld(e), e); draw(); return; } if (PV.tool === 'polygon' && PV.poly) { e.preventDefault(); const pts = PV.poly.slice(0, -1); PV.poly = null; polygonDone(pts, 'Polygon'); } });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); if (e.shiftKey && (PV.tool === 'brush' || PV.tool === 'eraser' || PV.tool === 'line')) { PaintBiomes.setRadius(PAINT.radius * Math.exp(-(e.deltaY || e.deltaX) * 0.0015)); draw(); return; } zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+
+  /* ---------------------------------------------------------------- design modes and drafting (plancad.js)
+   * The mode chooses the tools down the side: BIOMES the paint tools; the others their design tools (each a button that
+   * takes up that tool of Earthworks, a studio or the Geological Studio, which then take the pointer as an overlay). Whatever
+   * places points is snapped (to points, a grid, bearings), can be typed (the entry box), and is measured as it is drawn. */
+  const DR = CAD ? CAD.DRAFT : { vertex: false, gridOn: false, angleOn: false, measure: false, grid: 0, angle: 15 };
+  const EWs = () => (window.Earthworks && Earthworks.state) || null, GEOs = () => (window.Geology && Geology.state) || null;
+  const designMode = () => (CAD ? CAD.mode : 'biomes');
+  /** The line being drawn now (measure, a design's draft, a geology draft, the paint polygon): its points, or null. */
+  function chain() {
+    if (DR.measure) return PV.meas && !PV.meas.done ? PV.meas.pts : null;
+    const E = EWs(); if (overlay() && E && E.open && E.tool && E.tool !== 'brush') { if (E.tool === 'section') return E.section.pts && E.stage === 'draw' ? E.section.pts : null; if (E.stage === 'line') return E.draft.line; if (E.stage === 'draw') return E.draft.pts; return null; }
+    const G = GEOs(); if (overlay() && G && G.draft && G.draft.pts) return G.draft.pts;
+    if (!overlay() && PV.tool === 'polygon' && PV.poly) return PV.poly; return null;
+  }
+  /** Is the pointer placing points (so it is snapped)? Not while brushing, panning or picking. */
+  function drafting() {
+    if (DR.measure) return true; const E = EWs(), G = GEOs();
+    if (overlay()) { if (E && E.open && E.tool) return E.tool !== 'brush'; if (G && G.tool) return true; return false; }
+    return designMode() === 'biomes' && ['line', 'rect', 'ellipse', 'polygon'].includes(PV.tool);
+  }
+  /** Every point there is to snap to. */
+  function snapVerts() {
+    const v = [[-S.width / 2, -S.depth / 2], [S.width / 2, -S.depth / 2], [S.width / 2, S.depth / 2], [-S.width / 2, S.depth / 2], [0, 0]], E = EWs();
+    if (E) { for (const op of E.ops || []) for (const q of op.pts || []) v.push(q); for (const q of E.draft.pts) v.push(q); for (const q of E.draft.line) v.push(q); if (E.section.pts) for (const q of E.section.pts) v.push(q); }
+    const G = GEOs(); if (G) { if (G.draft && G.draft.pts) for (const q of G.draft.pts) v.push(q); const vx = window.Geology.model && window.Geology.model.vertices; if (vx) for (const x of G.exposures || []) { try { for (const q of vx(x)) if (Array.isArray(q)) v.push(q); } catch (e) { /* an odd exposure */ } } }
+    if (PV.poly) for (const q of PV.poly) v.push(q); if (PV.meas) for (const q of PV.meas.pts) v.push(q); return v;
+  }
+  /** The pointer's place, snapped as the drafting settings say (Shift: bearings in steps). */
+  function snapAt(w, e) {
+    PV.snap = null; if (!CAD || !drafting() || !w) return w; const ch = chain(), op = PV.op, anchor = ch && ch.length ? ch[ch.length - 1] : op && op.kind === 'line' ? op.a : null;
+    const r = CAD.snap(w, { verts: DR.vertex ? snapVerts() : null, tol: 10 / PV.scale, grid: DR.gridOn ? DR.grid || CAD.autoGrid(PV.scale) : 0, angle: (DR.angleOn || (e && e.shiftKey)) && anchor ? DR.angle : 0, anchor });
+    if (r.kind) PV.snap = { p: r.p, kind: r.kind, anchor }; return r.p;
+  }
+  /** Place a point as a click there would: the measure, the design tool's draft, a geology draft, the paint polygon. */
+  function placePoint(p) {
+    if (DR.measure) { if (!PV.meas || PV.meas.done) PV.meas = { pts: [], done: false }; PV.meas.pts.push(p); draw(); return true; }
+    const E = EWs(); if (overlay() && E && E.open && E.tool && E.tool !== 'brush' && E.tool !== 'select') { Earthworks.addPoint(p, 10 / PV.scale); draw(); return true; }
+    const OV = overlay(), G = GEOs(); if (OV && G && G.tool && G.tool !== 'select' && G.tool !== 'move' && G.tool !== 'rotate') { const ev = { button: 0, shiftKey: false, preventDefault() {} }; OV.down(p, ev, PV.scale); OV.up(p, ev, PV.scale); draw(); return true; }
+    if (!OV && designMode() === 'biomes' && PV.tool === 'polygon') { (PV.poly = PV.poly || []).push(p); draw(); return true; }
+    return false;
+  }
+  function entry() {
+    const inp = $p('pvEntry'), ch = chain(), last = ch && ch.length ? ch[ch.length - 1] : null, r = CAD.parseEntry(inp.value, last, PV.pointer);
+    if (r.error) { flash(r.error); return; }
+    if (Math.abs(r.p[0]) > S.width / 2 + 1e-6 || Math.abs(r.p[1]) > S.depth / 2 + 1e-6) { flash('That point is off the square (' + CAD.fmtXY(r.p) + ')'); return; }
+    if (!placePoint(r.p)) { flash('Typed points go to Measure, the Polygon paint tool and the design tools that draw lines and outlines'); return; }
+    inp.value = ''; PV.pointer = r.p;
+  }
+  function measureOn(on) { DR.measure = !!on; if (!on) PV.meas = null; const b = $p('pvMeasure'); b.classList.toggle('on', DR.measure); b.setAttribute('aria-pressed', DR.measure ? 'true' : 'false'); cv.dataset.measure = DR.measure ? '1' : ''; draw(); }
+  function measureEnd(close) { const M = PV.meas; if (!M || M.done) return; if (M.pts.length < 2) { PV.meas = null; draw(); return; } M.done = true; M.closed = !!close && M.pts.length > 2; draw(); }
+  /** The drafting layer: the grid, the measure, the lengths along the line being drawn, the snap. */
+  function drawCad() {
+    if (!CAD) return; const c = ctx, sc = PV.scale; c.save(); c.setLineDash([]);
+    if (DR.gridOn && drafting()) { const g = DR.grid || CAD.autoGrid(sc); if (g * sc >= 7) { const [wx0, wz0] = toWorld(0, 0), [wx1, wz1] = toWorld(W, H), i0 = Math.ceil(Math.max(wx0, -S.width / 2) / g), i1 = Math.floor(Math.min(wx1, S.width / 2) / g), j0 = Math.ceil(Math.max(wz0, -S.depth / 2) / g), j1 = Math.floor(Math.min(wz1, S.depth / 2) / g);
+      if ((i1 - i0 + 1) * (j1 - j0 + 1) < 40000) { c.fillStyle = '#e9f2ed66'; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const [a, b] = toScreen(i * g, j * g); c.fillRect(a - 0.75, b - 0.75, 1.5, 1.5); } } } }
+    const label = (t, a, b, hot) => { c.font = '600 10.5px DM Sans, system-ui, sans-serif'; const w = c.measureText(t).width + 8; c.fillStyle = hot ? '#d8f58ae8' : '#0e1a19d8'; c.fillRect(a - w / 2, b - 8, w, 16); c.fillStyle = hot ? '#14271e' : '#e9f2ed'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, a, b + 0.5); };
+    const sides = (pts, hot) => { for (let i = 1; i < pts.length; i++) { const L = CAD.dist(pts[i - 1], pts[i]); if (L * sc < 34) continue; const [a, b] = toScreen((pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2); label(CAD.fmtLen(L), a, b - 10, hot); } };
+    const M = PV.meas;
+    if (M && M.pts.length) {
+      const live = !M.done && PV.pointer ? M.pts.concat([PV.pointer]) : M.pts; c.beginPath(); live.forEach((q, i) => { const [a, b] = toScreen(q[0], q[1]); i ? c.lineTo(a, b) : c.moveTo(a, b); }); if (M.closed) c.closePath();
+      if (M.closed) { c.fillStyle = '#ffd16626'; c.fill(); } c.strokeStyle = '#0b1513'; c.lineWidth = 4; c.stroke(); c.strokeStyle = '#ffd166'; c.lineWidth = 2; c.setLineDash(M.done ? [] : [6, 4]); c.stroke(); c.setLineDash([]);
+      for (const q of M.pts) { const [a, b] = toScreen(q[0], q[1]); c.beginPath(); c.arc(a, b, 3.5, 0, TAU); c.fillStyle = '#ffd166'; c.fill(); c.strokeStyle = '#0b1513'; c.lineWidth = 1.4; c.stroke(); }
+      sides(M.closed ? live.concat([live[0]]) : live, false); const R = CAD.measure(live, M.closed), last = live[live.length - 1], [a, b] = toScreen(last[0], last[1]);
+      const lines = [(M.closed ? 'Perimeter ' + CAD.fmtLen(R.perimeter) : 'Length ' + CAD.fmtLen(R.total))]; if (R.sides.length) lines.push('Last ' + CAD.fmtLen(R.sides[R.sides.length - 1].len) + ' at ' + CAD.fmtBrg(R.sides[R.sides.length - 1].brg));
+      if (M.closed) lines.push('Area ' + CAD.fmtArea(R.area)); else if (live.length > 2) lines.push('Closed, it would hold ' + CAD.fmtArea(CAD.area(live)));
+      c.font = '600 11px DM Sans, system-ui, sans-serif'; const bw = Math.max(...lines.map((t) => c.measureText(t).width)) + 14, bx = Math.min(a + 14, W - bw - 6), by = Math.min(b + 12, H - lines.length * 15 - 12);
+      c.fillStyle = '#0e1a19e8'; c.fillRect(bx, by, bw, lines.length * 15 + 8); c.strokeStyle = '#ffd166aa'; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw - 1, lines.length * 15 + 7); c.fillStyle = '#ffe9b3'; c.textAlign = 'left'; c.textBaseline = 'top'; lines.forEach((t, i) => c.fillText(t, bx + 7, by + 5 + i * 15));
+    }
+    // The line being drawn by a tool: each side's length, and the side to the pointer with its bearing.
+    const ch = DR.measure ? null : chain();
+    if (ch && ch.length) { sides(ch, false); const p = PV.pointer; if (p) { const l = ch[ch.length - 1], L = CAD.dist(l, p); if (L > 1e-3) { const [a, b] = toScreen(p[0], p[1]); label(CAD.fmtLen(L) + ' · ' + CAD.fmtBrg(CAD.bearing(l, p)), a, b + 22, true); } } }
+    // The snap.
+    const sn = PV.snap; if (sn && PV.pointer) { const [a, b] = toScreen(sn.p[0], sn.p[1]); c.strokeStyle = '#ff9d2e'; c.lineWidth = 2;
+      if (sn.kind === 'vertex') c.strokeRect(a - 6, b - 6, 12, 12); else if (sn.kind === 'grid') { c.beginPath(); c.moveTo(a - 6, b); c.lineTo(a + 6, b); c.moveTo(a, b - 6); c.lineTo(a, b + 6); c.stroke(); }
+      else { c.beginPath(); c.arc(a, b, 5, 0, TAU); c.stroke(); if (sn.anchor) { const [a0, b0] = toScreen(sn.anchor[0], sn.anchor[1]), dx = a - a0, dy = b - b0, L = Math.hypot(dx, dy) || 1; c.setLineDash([3, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(a0, b0); c.lineTo(a0 + dx / L * Math.max(W, H) * 2, b0 + dy / L * Math.max(W, H) * 2); c.stroke(); c.setLineDash([]); } } }
+    c.restore();
+  }
+  /** The hint for drafting: where the pointer is, and what is snapped. */
+  const cadHint = () => { if (!CAD) return ''; const p = PV.pointer; if (!p) return ''; const sn = PV.snap; return CAD.fmtXY(p) + (sn ? ' · snapped to ' + ({ vertex: 'a point', grid: 'the grid', angle: 'a bearing step' }[sn.kind]) : ''); };
+  /* The modes. */
+  function modeTools() {
+    const box = $p('pvModeTools'), id = designMode(), set = (CAD && CAD.TOOLSETS[id]) || []; box.innerHTML = '';
+    for (const t of set) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-tool pv-dtool'; b.dataset.k = t.k; b.title = t.title; b.setAttribute('aria-label', t.title); b.setAttribute('aria-pressed', 'false'); b.innerHTML = cadIcon(t.icon) + '<small></small>'; b.lastChild.textContent = t.label.toUpperCase();
+      b.addEventListener('click', () => { t.act(); b.blur(); PV.snap = null; setTimeout(modeSync, 0); draw(); }); box.append(b); }
+    modeSync();
+  }
+  function modeSync() {
+    const id = designMode(), set = (CAD && CAD.TOOLSETS[id]) || []; pane.dataset.mode = id;
+    for (const b of pane.querySelectorAll('.pv-mode')) { const on = b.dataset.mode === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    for (const b of pane.querySelectorAll('.pv-dtool')) { const t = set.find((x) => x.k === b.dataset.k), on = !!(t && t.on()); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  }
+  /** Take up a mode's tools: leaving BIOMES puts the paint brush down; leaving a design mode puts its tool down. */
+  function modeActivate(id) {
+    const E = window.Earthworks, G = window.Geology;
+    if (id !== 'geology' && G && G.state.tool) G.setTool(G.state.tool); // setTool toggles: the same tool again puts it down
+    if (id === 'biomes' || id === 'geology') { if (E && E.state.open && E.state.tool) E.setTool(null); }
+    if (id === 'biomes') { if (window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) TerrainExplorer.setTool('paint'); setTool(PV.tool === 'pan' ? PV.lastTool || 'brush' : PV.tool); }
+    else { if (PAINT.active && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint'); // the paint brush put down
+      if (id === 'geology') { if (G && !G.state.tool) G.setTool('select'); }
+      else if (E) { E.show(true); const t = E.state.tool, mine = (CAD.TOOLSETS[id] || []).some((x) => x.k === t); if (!mine) E.setTool(id === 'earthworks' ? 'select' : id); } }
+    PV.poly = null; PV.op = null; PV.snap = null; modeSync(); draw();
+  }
+  if (CAD) {
+    for (const b of pane.querySelectorAll('.pv-mode')) b.addEventListener('click', () => { b.blur(); CAD.setMode(b.dataset.mode, { by: 'plan' }); });
+    window.addEventListener('ozone-designmode', (e) => { modeTools(); if (e.detail && e.detail.by && PV.open) modeActivate(e.detail.id); });
+    const tog = (id, k) => { const b = $p(id), sync = () => { b.classList.toggle('on', !!DR[k]); b.setAttribute('aria-pressed', DR[k] ? 'true' : 'false'); }; sync(); b.addEventListener('click', () => { DR[k] = !DR[k]; CAD.keepDraft(); sync(); b.blur(); draw(); }); };
+    tog('pvSnapV', 'vertex'); tog('pvSnapG', 'gridOn'); tog('pvSnapA', 'angleOn');
+    $p('pvGrid').value = String(DR.grid || 0); $p('pvGrid').addEventListener('change', (e) => { DR.grid = +e.target.value; DR.gridOn = true; $p('pvSnapG').classList.add('on'); CAD.keepDraft(); e.target.blur(); draw(); });
+    $p('pvAngle').value = String(DR.angle || 15); $p('pvAngle').addEventListener('change', (e) => { DR.angle = +e.target.value; DR.angleOn = true; $p('pvSnapA').classList.add('on'); CAD.keepDraft(); e.target.blur(); draw(); });
+    $p('pvMeasure').addEventListener('click', (e) => { measureOn(!DR.measure); e.currentTarget.blur(); });
+    $p('pvEntry').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); entry(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.target.value = ''; e.target.blur(); } });
+    modeTools();
+  } else { $p('pvModes').hidden = true; $p('pvCad').hidden = true; $p('pvMeasure').hidden = true; }
 
   /* ---------------------------------------------------------------- the controls */
   for (const b of pane.querySelectorAll('.pv-tool[data-tool]')) b.addEventListener('click', () => { if (b.dataset.tool !== 'picker') PV.lastTool = b.dataset.tool; else PV.lastTool = PV.tool === 'picker' ? PV.lastTool : PV.tool; setTool(b.dataset.tool); b.blur(); });
@@ -564,6 +699,9 @@
   function onKey(e) {
     if (!PV.open || e.ozoneForwarded) return; const ae = pane.ownerDocument.activeElement, tag = (ae?.tagName || '').toLowerCase(), typing = (tag === 'input' && !['range', 'checkbox'].includes(ae.type)) || tag === 'textarea' || tag === 'select'; if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase(); let used = true;
+    const chn = CAD ? chain() : null; if (chn && (/^[0-9@.]$/.test(e.key) && chn.length || e.key === '#')) { const inp = $p('pvEntry'); inp.focus(); inp.value = e.key; e.preventDefault(); e.stopImmediatePropagation(); return; } // typing a point
+    if (CAD && k === 'u') { measureOn(!DR.measure); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (DR.measure && (k === 'enter' || k === 'escape' || k === 'backspace')) { const M = PV.meas; if (k === 'enter') measureEnd(false); else if (k === 'backspace' && M && !M.done) { M.pts.pop(); if (!M.pts.length) PV.meas = null; draw(); } else if (k === 'escape') { if (M) { PV.meas = null; draw(); } else measureOn(false); } e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k !== ' ' && k !== 'm' && k !== '+' && k !== '=' && k !== '-' && overlay()) { if (overlay().key(e)) { e.preventDefault(); e.stopImmediatePropagation(); draw(); } return; }
     if (k === ' ') { PV.space = true; cv.classList.add('pan-ready'); }
     else if (k === 'escape') { if (PV.poly || PV.op) { PV.poly = null; PV.op = null; draw(); } else if (!popped()) planShow(false); }
@@ -590,18 +728,19 @@
   window.planShow = function (on, opts) {
     on = !!on; const browse = !!(opts && opts.browse); if (on === PV.open) return; PV.open = on; pane.hidden = !on; document.body.classList.toggle('planning', on); const b = $p('bdPlan'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if (on) {
-      if (!browse && !overlay() && typeof builderShow === 'function' && $p('buildDock')?.hidden) builderShow(true);
-      if (!browse && !overlay() && window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) TerrainExplorer.setTool('paint');
+      if (!browse && designMode() !== 'biomes') modeActivate(designMode());
+      if (!browse && !overlay() && designMode() === 'biomes' && typeof builderShow === 'function' && $p('buildDock')?.hidden) builderShow(true);
+      if (!browse && !overlay() && designMode() === 'biomes' && window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) TerrainExplorer.setTool('paint');
       fitAboveDock(); setTool(browse && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass')) ? 'pan' : PV.tool); setErase(PV.erase); credit(); syncBrush(); hostWin().requestAnimationFrame(() => { fitAboveDock(); if (!PV.seen) fit(); draw(); });
     }
-    else { PV.op = null; PV.poly = null; if (PAINT.stroke) PaintBiomes.endStroke(); }
+    else { PV.op = null; PV.poly = null; PV.snap = null; if (PAINT.stroke) PaintBiomes.endStroke(); }
   };
   // Keep the map current: the paint as it changes, the viewer as it moves, the water and terrain when they are rebuilt.
   if (typeof buildMiniBackground === 'function') { const f = buildMiniBackground; buildMiniBackground = function () { const r = f.apply(this, arguments); PV.waterDirty = true; draw(); return r; }; }
   if (typeof createTerrainMesh === 'function') { const f = createTerrainMesh; createTerrainMesh = function () { const r = f.apply(this, arguments); PV.terrainVer++; draw(); return r; }; }
   let lastSig = '';
-  setInterval(() => { if (!PV.open) return; fitAboveDock(); const c = S.camera, sig = [PAINT.cells, PAINT.undo.length, PAINT.redo.length, S.placed.length, Math.round(c.x), Math.round(c.z), Math.round(c.yaw * 20), PAINT.biome, PAINT.radius].join('|'); if (sig !== lastSig) { lastSig = sig; syncBrush(); hint(); draw(); } }, 250);
-  window.addEventListener('ozone-brush', () => { if (overlay()) return; if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !document.body.classList.contains('vt-keep-plan') && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) planShow(false); });
+  setInterval(() => { if (!PV.open) return; fitAboveDock(); const c = S.camera, sig = [PAINT.cells, PAINT.undo.length, PAINT.redo.length, S.placed.length, Math.round(c.x), Math.round(c.z), Math.round(c.yaw * 20), PAINT.biome, PAINT.radius].join('|'); if (sig !== lastSig) { lastSig = sig; syncBrush(); hint(); draw(); } if (CAD) modeSync(); }, 250);
+  window.addEventListener('ozone-brush', () => { if (overlay() || designMode() !== 'biomes' || DR.measure) return; if (PV.open && !popped() && !document.body.classList.contains('scene-popped') && !document.body.classList.contains('vt-keep-plan') && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) planShow(false); });
   // A way in from the small plan view too.
   { const top = document.querySelector('.minimap-top'); if (top) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-open-mini'; b.title = 'Open the full-size plan view (M)'; b.setAttribute('aria-label', b.title); b.innerHTML = svg('plan', 13); b.addEventListener('click', (e) => { e.stopPropagation(); planShow(true); }); top.append(b); } }
   // Moving the pane to another window (popout.js): watch its size and keys there, and draw at its pixel ratio.
@@ -613,7 +752,7 @@
     pane.style.top = pane.style.bottom = ''; raf = 0; const pb = $p('pvPop'); pb.innerHTML = svg(w !== window ? 'dock' : 'popout', 15); pb.title = w !== window ? 'Put the plan view back in the main window' : 'Pop the plan view out into a window of its own'; pb.setAttribute('aria-label', pb.title);
     $p('pvClose').hidden = w !== window; onResize(); fitAboveDock(); draw();
   }
-  window.PlanView = { overlay: (window.PlanView && window.PlanView.overlay) || null, state: PV, rehost, pane: () => pane, draw, show: (on) => planShow(on), setTool, setErase, fit, zoomAt, toScreen, toWorld,
+  window.PlanView = { overlay: (window.PlanView && window.PlanView.overlay) || null, state: PV, /** Measure on or off; a typed point (as the entry box takes it). */ measure: (on) => measureOn(on), entry: (t) => { $p('pvEntry').value = t; entry(); }, placePoint, snapAt: (w, e) => snapAt(w, e), rehost, pane: () => pane, draw, show: (on) => planShow(on), setTool, setErase, fit, zoomAt, toScreen, toWorld,
     // for the layout sheets (layout-studio.js): the layers this pane builds, and contours at any interval
     parts: () => { ensureLayers(); return { hill: PV.hill, img: PV.img, water: waterCanvas, paint: buildPaint() ? paintCanvas : null, stands: standCanvas(), wet: wetCanvas(), chm: chmCanvas(), canopy: canopyCanvas(), shot: PV.shot && PV.shot.canvas }; }, renderShot, contoursFor, loadImagery, niceInterval };
 })();

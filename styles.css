@@ -531,3 +531,36 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 /* Update available, wherever it is offered: once a newer build is found every one of them shows (app.js) */
 html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:flex!important}
 .mp-head .mp-update{margin:2px 10px 0 auto}
+/* The globe: the track over it, the mini map, the pin's GO bar, the track log's controls. */
+.gv-track-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gv-mini{position:absolute;z-index:2;right:12px;top:100px;width:184px;border:1px solid #9fb8cf55;border-radius:7px;background:#0b141de6;overflow:hidden;box-shadow:0 4px 16px #0006}.gv-mini[hidden]{display:none}
+.gv-mini-head{display:flex;align-items:center;gap:4px;padding:4px 5px 4px 9px;border-bottom:1px solid #9fb8cf33}.gv-mini-head b{flex:1;font-size:10px;letter-spacing:2px;color:#c9d6e2}
+.gv-mini-head button{width:24px;height:22px;padding:0;border:1px solid #9fb8cf55;border-radius:4px;background:none;color:#e4edf5;font-size:13px;line-height:1;cursor:pointer}.gv-mini-head button:hover{background:#ffffff14}
+.gv-mini canvas{display:block;width:184px;height:184px;cursor:pointer;touch-action:manipulation}
+.gv-mini small{position:absolute;left:8px;bottom:5px;font-size:10px;color:#e4edf5;text-shadow:0 1px 2px #000,0 0 6px #000;pointer-events:none;font-variant-numeric:tabular-nums}
+.gv-mini-show{position:absolute;z-index:2;right:12px;top:100px;padding:7px 10px;border:1px solid #9fb8cf66;border-radius:5px;background:#0b141dcc;color:#c9d6e2;font-size:10px;font-weight:700;letter-spacing:1.2px;cursor:pointer}.gv-mini-show[hidden]{display:none}
+.gv-go{z-index:3;bottom:40px}.gv-go .quiet-button{background:none;border:1px solid #9fb8cf66;border-radius:5px;color:#c9d6e2;font-size:11px;padding:7px 9px}
+.gv-track-stats{color:#b8c8d6;font-size:11px;font-variant-numeric:tabular-nums}
+.gv-track-legend{font-size:10.5px;color:#c9d6e2;white-space:nowrap}.gv-track-legend i{display:inline-block;width:18px;margin:0 4px 0 6px;vertical-align:middle;border-top:3px dotted #ffb35c}.gv-track-legend i:first-child{margin-left:0}
+.gv-track-legend i[data-tk=drive]{border-top-style:solid;border-top-color:#ff6b9a}.gv-track-legend i[data-tk=fly]{border-top-style:dashed;border-top-color:#7fd3ff}
+.gv-track-btns{display:flex;gap:6px}.gv-track-btns .quiet-button{background:#0b141dcc;border:1px solid #9fb8cf66;border-radius:5px;color:#c9d6e2;font-size:10px;font-weight:700;letter-spacing:1.1px;padding:6px 9px}
+@media(max-width:860px){.gv-mini,.gv-mini-show{top:88px;right:8px}.gv-mini{width:140px}.gv-mini canvas{width:140px;height:140px}.gv-go{bottom:36px}}
+@media(pointer:coarse){.planet-view[data-mode=drive] .gv-go{bottom:140px}}
+/* The plan view's design modes and drafting bar (plancad.js). */
+.pv-modes{display:flex;gap:2px;padding:2px;border:1px solid #47665c72;border-radius:6px;background:#0d1a1b;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.pv-mode{border:0;border-radius:4px;background:none;color:#b9cfc4;font:700 9.5px/1 'DM Sans',system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase;padding:6px 8px;cursor:pointer;white-space:nowrap}
+.pv-mode:hover{background:#24352f;color:#fff}.pv-mode.on{background:var(--lime);color:#14271e}
+.plan-pane:not([data-mode=biomes]) .pv-brush{display:none}
+.pv-tset{display:flex;flex-direction:column;gap:4px}.plan-pane[data-mode=biomes] .pv-tset[data-set=design],.plan-pane:not([data-mode=biomes]) .pv-tset[data-set=biomes]{display:none}
+.pv-tset[data-set=design]:empty{display:none}
+.pv-dtool small,#pvMeasure small{font-size:6.5px;letter-spacing:.4px}
+#pvMeasure.on{background:#ffd166;color:#2a1d05;border-color:#ffe9b3}
+.pv-map{container-type:inline-size;container-name:pvmap}
+.pv-cad{position:absolute;left:10px;bottom:34px;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;padding:4px;border:1px solid #47665c72;border-radius:6px;background:#0e1a19d8}
+.pv-cadb{display:flex;align-items:center;gap:4px;height:24px;padding:0 7px;border:1px solid #47665c72;border-radius:4px;background:#24352f80;color:#cfe0d6;font:700 9px/1 'DM Sans',system-ui,sans-serif;letter-spacing:.9px;cursor:pointer}
+.pv-cadb:hover{background:#2f463e;color:#fff}.pv-cadb.on{background:#ff9d2e;color:#2a1605;border-color:#ffc27a}
+.pv-cad select{height:24px;background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;font-size:10.5px;padding:0 2px}
+.pv-cad input{width:150px;height:24px;background:#0d1a1b;color:#ffe9b3;border:1px solid #86b9a37f;border-radius:3px;font:500 11px ui-monospace,Menlo,monospace;padding:0 6px}.pv-cad input:focus{outline:1px solid #ff9d2e;border-color:#ff9d2e}
+.pv-cad[hidden],.pv-modes[hidden]{display:none}
+@container pvmap (max-width:560px){.pv-cadb span{display:none}.pv-cadb{padding:0 5px}.pv-cad input{width:110px}}
+@container pvmap (max-width:360px){.pv-cad select{display:none}.pv-cad input{width:84px}}

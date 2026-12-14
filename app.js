@@ -1924,7 +1924,7 @@ function groundAt(nx,ny){const h=surfaceHit(nx,ny);return h&&[h[0],h[2]];}
 function currentItem(){const v=$('modelItem').value,sz=Number($('modelSize').value);if(v.startsWith('glb:')||v.startsWith('wk:')||v.startsWith('st:'))return{item:v,scale:sz};const [g,i]=v.split('.').map(Number),e=LIBRARY[g][1][i];return{item:e[1],scale:e[2]*sz};}
 function placeItem(x,z,quiet,what){const it=what||currentItem();S.placed.push({...it,x,z,yaw:Math.random()*TAU,variant:Math.floor(Math.random()*1000),c1:Math.random(),c2:Math.random()});if(!quiet)afterPlacing();}
 let placeDebounce,placeSig='0|0',placeGrow=false;function afterPlacing(){window.dispatchEvent(new Event('ozone-placed-changed')); // structures.js keeps a planet's structures in step
-  $('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed (this session only)':'';
+  $('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed · saved with the project':'';
   // The forest is grown again only when something of it changed: a structure is drawn on its own and is no part of it.
   {let n=0,q=0;for(const it of S.placed)if(!it.item.startsWith('st:')){n++;q+=it.x*1.37+it.z;}const sig=n+'|'+q;if(sig!==placeSig){placeSig=sig;placeGrow=true;}}
   clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{if(placeGrow){placeGrow=false;buildForest();}SHADOW.dirty=true;},60);}

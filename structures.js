@@ -247,7 +247,7 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1
   const SYNC = { key: null };
   // The planet's list changed what stands in the square: the count, the shadows and what a vehicle can hit follow. (Not afterPlacing:
   // a structure is not part of the forest, which need not be grown again, and this must not write back to the planet.)
-  function shown() { const el = document.getElementById('modelStats'); if (el) el.textContent = S.placed.length ? S.placed.length + ' item' + (S.placed.length === 1 ? '' : 's') + ' placed (this session only)' : '';
+  function shown() { const el = document.getElementById('modelStats'); if (el) el.textContent = S.placed.length ? S.placed.length + ' item' + (S.placed.length === 1 ? '' : 's') + ' placed · saved with the project' : '';
     if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; if (typeof DRIVE !== 'undefined') DRIVE.obstSig = ''; window.dispatchEvent(new Event('ozone-placed')); }
   /** The planet's structures that stand in the square now open, set down in it (planetview.js calls this on landing, and
    *  whenever the planet's list changes); those the square had from the planet before are taken up first. */

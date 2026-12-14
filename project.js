@@ -74,7 +74,7 @@
   /* ---------------------------------------------------------------- the project file */
   const noSecrets = (l) => { const s = { ...l.src }; delete s.token; return { ...l, src: s }; };
   /** The file: the record (no credentials), the per-terrain values other modules keep, and the layers' stored text. */
-  function pack(p, legacy, blobs) { return { kind: FILE_KIND, v: VERSION, exported: new Date().toISOString(), project: { ...normalize(p), layers: p.layers.map(noSecrets) }, legacy: legacy || {}, blobs: blobs || {} }; }
+  function pack(p, legacy, blobs) { return { kind: FILE_KIND, v: VERSION, exported: new Date().toISOString(), project: { ...normalize(p), layers: p.layers.map(noSecrets), versions: undefined }, legacy: legacy || {}, blobs: blobs || {} }; }
   /** Read a file back. Throws with a plain reason when it is not one of ours or was written by a newer build. */
   function unpack(f) {
     if (typeof f === 'string') { try { f = JSON.parse(f); } catch (e) { throw new Error('This is not a project file (it is not JSON)'); } }

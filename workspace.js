@@ -89,6 +89,25 @@
         el('div', { class: 'ws-actions' }, btn('download', 'Pins as CSV', () => document.getElementById('pinCsv')?.click()), btn('download', 'Pins as GeoJSON', () => document.getElementById('pinGeojson')?.click()), btn('pin', 'Drop pins', () => { VT.show('scene'); OzoneStudio.select('pins'); })),
         pins.length ? el('table', { class: 'ws-table' }, el('thead', {}, el('tr', {}, ['Pin', 'Latitude', 'Longitude', 'Elevation'].map((h) => el('th', { text: h })))), el('tbody', {}, pins.map((q) => el('tr', {}, el('td', { text: q.name }), el('td', { text: q.lat.toFixed(6) }), el('td', { text: q.lon.toFixed(6) }), el('td', { text: q.elev.toFixed(2) + ' m' })))))
           : el('p', { class: 'ws-empty', text: 'No pins dropped on this terrain.' })]; }],
+    ['versions', 'Saving and versions', 'history', (p) => (Array.isArray(p.versions) && p.versions.length ? p.versions.length + ' version' + (p.versions.length === 1 ? '' : 's') : ''), (p) => {
+      const SV = window.ProjectSave; if (!SV) return [el('p', { class: 'ws-note', text: 'Saving is not loaded.' })];
+      const st = SV.status(), list = SV.versions(), kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB');
+      let name = null;
+      return [el('p', { class: 'ws-note', text: 'Everything in the project is saved as it changes: designs, paint, grass, pins, layers, views, sheets, geology, the placed models and the flight path. A version keeps the whole project as it is at that moment, to come back to.' }),
+        el('div', { class: 'ws-facts' }, fact('Kept on', st.storage.label), fact('Last saved', st.saved ? SV.clock(st.saved) : '—'), fact('Versions', String(list.length)), fact('Automatic', `the last ${SV.AUTO_KEEP}`)),
+        el('p', { class: 'ws-note', text: st.storage.note }),
+        el('div', { class: 'ws-actions' }, btn('save', 'Save now', () => SV.save(), 'Write the project now (Ctrl+S)'),
+          (name = el('input', { class: 'ws-search', type: 'text', placeholder: 'Name of the version, e.g. Option B — wider road', 'aria-label': 'Version name', onkeydown: (e) => { if (e.key === 'Enter') e.target.nextSibling.click(); } })),
+          btn('history', 'Keep a version', async () => { await SV.saveVersion(name.value, false); render(); }, 'Keep the project as it is now as a named version (Ctrl+Shift+S)', 'primary'),
+          btn('download', 'Export file', () => Project.exportFile(), 'Save the project as a file, to keep elsewhere or to send')),
+        list.length ? el('table', { class: 'ws-table' }, el('thead', {}, el('tr', {}, ['Version', 'Kept', 'What it holds', 'Size', ''].map((h) => el('th', { text: h })))),
+          el('tbody', {}, list.map((v) => el('tr', {},
+            el('td', {}, el('input', { class: 'ws-card-name', type: 'text', value: v.name, 'aria-label': 'Version name', title: v.auto ? 'Kept automatically; renaming it keeps it for good' : '', onchange: (e) => { SV.renameVersion(v.id, e.target.value); render(); } }), v.auto ? el('small', { class: 'ws-note', text: ' automatic' }) : null),
+            el('td', { text: SV.day(v.at) }), el('td', { text: SV.describe(v.sum || {}) }), el('td', { text: kb(v.size || 0) }),
+            el('td', { class: 'ws-rowact' }, btn('refresh', 'Restore', async () => { if (await SV.restore(v.id)) render(); }, 'Bring the project back to this version (the project as it is now is kept first)'),
+              btn('trash', 'Delete', async () => { if (confirm(`Delete the version “${v.name}”?`)) { await SV.removeVersion(v.id); render(); } }))))))
+          : el('p', { class: 'ws-empty', text: 'No versions yet. One is kept at the start of each session and every twenty minutes of changes; keep your own with a name at any time.' })];
+    }],
   ];
 
   /* ---------------------------------------------------------------- all projects */
@@ -130,6 +149,6 @@
     refresh();
   }
   let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { if (W.el && !W.el.hidden && !W.el.contains(document.activeElement?.matches?.('input,textarea') ? document.activeElement : null)) refresh(); }, 250); };
-  window.addEventListener('ozone-project', soon); window.addEventListener('ozone-layers', soon);
+  window.addEventListener('ozone-project', soon); window.addEventListener('ozone-layers', soon); window.addEventListener('ozone-project-versions', soon);
   window.Workspace = { open, saveView, goView, refresh, state: W };
 })();

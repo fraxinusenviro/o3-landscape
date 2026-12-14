@@ -335,6 +335,8 @@
   const X = (window.OzoneExt = window.OzoneExt || { tabs: [], toc: [] }), VT = () => window.ViewTabs, mode = (m) => () => !!VT() && VT().state.mode === m;
   X.tabs.push(({ fn, nav }) => ({ id: 'project', label: 'Project', sec: 'map', groups: [nav,
     { label: 'Project', items: [fn('Workspace', 'layers', () => window.Workspace && Workspace.open(), () => !!VT() && VT().state.doc === 'workspace', 'The project workspace: terrain, designs, data layers, saved views and layouts, and your other projects'),
+      fn('Save', 'save', () => (window.ProjectSave ? ProjectSave.save() : Project.flush()), null, 'Save the project now (Ctrl+S). It is also saved as it changes'),
+      fn('Versions', 'history', () => window.Workspace && Workspace.open('versions'), () => !!VT() && VT().state.doc === 'workspace' && window.Workspace && Workspace.state.sec === 'versions', 'Keep the project as a named version, or go back to one (Ctrl+Shift+S keeps one)'),
       fn('Save view', 'camera', () => window.Workspace && Workspace.saveView(), null, 'Keep the 3D view as it is now, to come back to'), fn('Export', 'file', () => Project.exportFile(), null, 'Save the project as a file: its layers, views, layouts, earthworks, paint and pins'),
       fn('Import', 'upload', async () => { const f = await U.pickFile('.json,.ozone'); if (f) Project.importFile(f).catch((e) => showToast(e.message)); }, null, 'Open a project file')] },
     { label: 'Views', items: [fn('3D', 'cube', () => VT() && VT().show('scene'), mode('scene'), 'The 3D view'), fn('Plan', 'map', () => VT() && VT().show('plan'), mode('plan'), 'The plan view, full pane, with its layers'), fn('Split', 'panelR', () => VT() && VT().show('split'), mode('split'), '3D and plan side by side'),

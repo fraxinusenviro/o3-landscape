@@ -30,15 +30,42 @@
     return ST.opening;
   }
   const tx = async (store, mode, fn) => { const d = await open(); if (!d) return undefined; try { return await fn(d.transaction(store, mode).objectStore(store)); } catch (e) { console.warn('[project]', e); return undefined; } };
-  async function byKey(key) { const d = await open(); if (!d) return [...ST.mem.values()].find((p) => p.key === key) || null; const r = await tx('projects', 'readonly', (s) => req(s.index('key').getAll(key))); return r && r.length ? r.sort((a, b) => b.updated - a.updated)[0] : null; }
-  async function put(p) { ST.mem.set(p.id, p); await tx('projects', 'readwrite', (s) => req(s.put(p))); }
-  async function list() { const d = await open(); const all = d ? (await tx('projects', 'readonly', (s) => req(s.getAll()))) || [] : [...ST.mem.values()]; return all.map(PM.normalize).sort((a, b) => (b.opened || b.updated) - (a.opened || a.updated)); }
-  async function get(id) { const d = await open(); const p = d ? await tx('projects', 'readonly', (s) => req(s.get(id))) : ST.mem.get(id); return p ? PM.normalize(p) : null; }
+  /* ---------------------------------------------------------------- where projects are kept: the STORAGE ADAPTER
+   * Everything below reads and writes through ST.ad. LOCAL is this device (IndexedDB, or memory when that is missing).
+   * A cloud store is another object with the same methods, passed to Project.useAdapter: nothing else changes.
+   *   byKey(terrainKey) → record | null     put(record)      list() → records      get(id) → record | null      del(id)
+   *   blobPut(key, value)    blobGet(key) → value | null    blobDel(key)    blobKeys(prefix) → keys (whole, with the prefix)
+   * A blob's key is `<project id>/<name>`. Records come back as stored: the store normalizes them. */
+  const LOCAL = {
+    id: 'local', label: 'This device', note: "This browser's storage on this device (IndexedDB). Export a project file to keep a copy elsewhere.",
+    async byKey(key) { const d = await open(); if (!d) return [...ST.mem.values()].find((p) => p.key === key) || null; const r = await tx('projects', 'readonly', (s) => req(s.index('key').getAll(key))); return r && r.length ? r.sort((a, b) => b.updated - a.updated)[0] : null; },
+    async put(p) { ST.mem.set(p.id, p); await tx('projects', 'readwrite', (s) => req(s.put(p))); },
+    async list() { const d = await open(); return d ? (await tx('projects', 'readonly', (s) => req(s.getAll()))) || [] : [...ST.mem.values()]; },
+    async get(id) { const d = await open(); return d ? (await tx('projects', 'readonly', (s) => req(s.get(id)))) || null : ST.mem.get(id) || null; },
+    async del(id) { ST.mem.delete(id); await tx('projects', 'readwrite', (s) => req(s.delete(id))); },
+    async blobPut(k, value) { ST.memBlobs.set(k, value); const d = await open(); if (d) { await tx('blobs', 'readwrite', (s) => req(s.put(value, k))); ST.memBlobs.delete(k); } },
+    async blobGet(k) { if (ST.memBlobs.has(k)) return ST.memBlobs.get(k); return (await tx('blobs', 'readonly', (s) => req(s.get(k)))) ?? null; },
+    async blobDel(k) { ST.memBlobs.delete(k); await tx('blobs', 'readwrite', (s) => req(s.delete(k))); },
+    async blobKeys(pre) { const d = await open(); if (!d) return [...ST.memBlobs.keys()].filter((k) => k.startsWith(pre)); const ks = (await tx('blobs', 'readonly', (s) => req(s.getAllKeys(IDBKeyRange.bound(pre, pre + '\uffff'))))) || []; return ks.map(String); },
+  };
+  const NEED = ['byKey', 'put', 'list', 'get', 'del', 'blobPut', 'blobGet', 'blobDel', 'blobKeys'];
+  ST.ad = LOCAL; ST.saved = 0;
+  const byKey = (key) => ST.ad.byKey(key);
+  async function put(p) { await ST.ad.put(p); ST.saved = Date.now(); window.dispatchEvent(new CustomEvent('ozone-project-saved', { detail: { id: p.id, at: ST.saved } })); }
+  async function list() { return ((await ST.ad.list()) || []).map(PM.normalize).sort((a, b) => (b.opened || b.updated) - (a.opened || a.updated)); }
+  async function get(id) { const p = await ST.ad.get(id); return p ? PM.normalize(p) : null; }
   const bkey = (id, name) => id + '/' + name;
-  async function blobPut(name, value, id) { const k = bkey(id || ST.cur.id, name); ST.memBlobs.set(k, value); const d = await open(); if (d) { await tx('blobs', 'readwrite', (s) => req(s.put(value, k))); ST.memBlobs.delete(k); } }
-  async function blobGet(name, id) { const k = bkey(id || ST.cur.id, name); if (ST.memBlobs.has(k)) return ST.memBlobs.get(k); return (await tx('blobs', 'readonly', (s) => req(s.get(k)))) ?? null; }
-  async function blobDel(name, id) { const k = bkey(id || ST.cur.id, name); ST.memBlobs.delete(k); await tx('blobs', 'readwrite', (s) => req(s.delete(k))); }
-  async function blobKeys(id) { const d = await open(), pre = id + '/'; if (!d) return [...ST.memBlobs.keys()].filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length)); const ks = (await tx('blobs', 'readonly', (s) => req(s.getAllKeys(IDBKeyRange.bound(pre, pre + '￿'))))) || []; return ks.map((k) => String(k).slice(pre.length)); }
+  const blobPut = (name, value, id) => ST.ad.blobPut(bkey(id || ST.cur.id, name), value);
+  const blobGet = (name, id) => ST.ad.blobGet(bkey(id || ST.cur.id, name));
+  const blobDel = (name, id) => ST.ad.blobDel(bkey(id || ST.cur.id, name));
+  async function blobKeys(id) { const pre = id + '/'; return ((await ST.ad.blobKeys(pre)) || []).map((k) => String(k).slice(pre.length)); }
+  /** Keep projects somewhere else from now on (a cloud store, one day). The current terrain's project is bound again from it. */
+  function useAdapter(a) {
+    if (!a || NEED.some((m) => typeof a[m] !== 'function')) throw new Error('A project store needs ' + NEED.join(', '));
+    if (ST.ad === a) return; flush(); ST.ad = a; ST.cur = null; fire('list'); return bind();
+  }
+  /** Version blobs (`ver/…`) belong to the device's history of a project, not to its file. */
+  const fileBlob = (k) => !k.startsWith('ver/');
 
   /* ---------------------------------------------------------------- the current project */
   const terrain = () => ({ source: S.source, origin: S.origin, width: S.width, depth: S.depth, georef: !!S.georef });
@@ -68,7 +95,9 @@
   }
   function refreshThumb() { const p = ST.cur; if (!p || document.hidden) return; const t = snapshot(); if (t && t.length > 2000) { p.thumb = t; touch(true); fire('list'); } }
 
-  async function remove(id) { const p = await get(id); if (!p) return; for (const k of await blobKeys(id)) await blobDel(k, id); ST.mem.delete(id); await tx('projects', 'readwrite', (s) => req(s.delete(id))); fire('list'); }
+  async function remove(id) { const p = await get(id); if (!p) return; for (const k of await blobKeys(id)) await blobDel(k, id); await ST.ad.del(id);
+    if (!ST.cur || ST.cur.key !== p.key) for (const key of Object.values(PM.legacyKeys(p.key))) { try { localStorage.removeItem(key); } catch (e) { /* nothing kept */ } }
+    fire('list'); }
 
   /* ---------------------------------------------------------------- the project file */
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -77,7 +106,7 @@
     await flush(); const p = id && (!ST.cur || id !== ST.cur.id) ? await get(id) : ST.cur; if (!p) return;
     const legacy = {}; for (const [k, key] of Object.entries(PM.legacyKeys(p.key))) { const v = lsGet(key); if (v != null) legacy[k] = v; }
     const a = aoiOf(p); if (a) legacy.aoi = JSON.stringify(a);
-    const blobs = {}; for (const k of await blobKeys(p.id)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
+    const blobs = {}; for (const k of (await blobKeys(p.id)).filter(fileBlob)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
     const text = JSON.stringify(PM.pack(p, legacy, blobs)), el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); el.download = PM.fileStem(p.name) + '.ozone.json'; el.click(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
     showToast(`Project file saved · ${(text.length / 1048576).toFixed(text.length > 1048576 ? 1 : 2)} MB`);
   }
@@ -85,14 +114,14 @@
   async function packCurrent() {
     await flush(); const p = ST.cur; if (!p) return null;
     const legacy = {}; for (const [k, key] of Object.entries(PM.legacyKeys(p.key))) { const v = lsGet(key); if (v != null) legacy[k] = v; }
-    const blobs = {}; for (const k of await blobKeys(p.id)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
+    const blobs = {}; for (const k of (await blobKeys(p.id)).filter(fileBlob)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
     return PM.pack(p, legacy, blobs);
   }
   /** A pack brought in under another terrain (a game level's own key), replacing whatever that terrain had, without asking:
    *  a level's terrain belongs to the level alone, so nobody's design is overwritten. */
   async function importPacked(pack, terrain, id, name) {
     const f = PM.unpack(pack), p = f.project; p.terrain = { ...p.terrain, ...terrain }; p.key = PM.terrainKey(p.terrain); p.id = id; if (name) p.name = name; p.aoi = '';
-    const old = await get(id); if (old) for (const k of await blobKeys(id)) await blobDel(k, id);
+    const old = await get(id); if (old) { for (const k of (await blobKeys(id)).filter(fileBlob)) await blobDel(k, id); p.versions = old.versions || []; }
     const keys = PM.legacyKeys(p.key); for (const k of Object.keys(keys)) { try { if (f.legacy[k] != null) localStorage.setItem(keys[k], f.legacy[k]); else localStorage.removeItem(keys[k]); } catch (e) { console.warn('[level] stored', k, 'did not fit'); } }
     for (const [k, v] of Object.entries(f.blobs)) await blobPut(k, v, id);
     p.updated = Date.now(); await put(p); return p;
@@ -101,7 +130,7 @@
   async function importFile(file) {
     const f = PM.unpack(await file.text()), p = f.project, old = await byKey(p.key);
     if (old && !confirm(`“${old.name}” is already here for this terrain. Replace it with the file's project?`)) return null;
-    if (old) { p.id = old.id; for (const k of await blobKeys(old.id)) await blobDel(k, old.id); }
+    if (old) { p.id = old.id; p.versions = old.versions || []; for (const k of (await blobKeys(old.id)).filter(fileBlob)) await blobDel(k, old.id); }
     const keys = PM.legacyKeys(p.key), failed = [];
     for (const [k, v] of Object.entries(f.legacy)) { if (k === 'aoi' || !keys[k]) continue; try { localStorage.setItem(keys[k], v); } catch (e) { failed.push(k); } }
     if (f.legacy.aoi) { try { const a = JSON.parse(f.legacy.aoi), all = JSON.parse(lsGet('ozone.aois') || '[]') || []; if (a && a.id && !all.some((x) => x.id === a.id)) { all.unshift(a); localStorage.setItem('ozone.aois', JSON.stringify(all)); } } catch (e) { failed.push('area'); } }
@@ -122,9 +151,20 @@
     showToast('This project stands on an imported elevation file: import that file again and the project opens with it');
   }
 
+  /** Write a terrain's per-module values (a file's or a version's `legacy`): each one there is set, each one missing is
+   *  removed. Returns the names that did not fit. */
+  function writeLegacy(key, legacy) {
+    const keys = PM.legacyKeys(key), failed = [];
+    for (const k of Object.keys(keys)) { try { if (legacy[k] != null) localStorage.setItem(keys[k], legacy[k]); else localStorage.removeItem(keys[k]); } catch (e) { failed.push(k); } }
+    return failed;
+  }
+  /** Put a record in the current one's place (a version brought back) and tell everything it was opened. */
+  async function replace(p) { clearTimeout(ST.timer); ST.cur = PM.normalize(p); await put(ST.cur); fire('open'); return ST.cur; }
+
   // Follow the terrain. layersNewTerrain is called by rebuildWorld for every new terrain.
   if (typeof layersNewTerrain === 'function') { const f = layersNewTerrain; layersNewTerrain = function () { const r = f.apply(this, arguments); bind(); return r; }; }
-  window.Project = { packCurrent, importPacked, model: PM, current: () => ST.cur, ready: () => (ST.cur ? Promise.resolve(ST.cur) : bind()), bind, adopt, touch, flush, list, get, remove, open: openProject, exportFile, importFile, blobPut, blobGet, blobDel, snapshot, refreshThumb,
+  window.Project = { packCurrent, importPacked, useAdapter, adapters: { local: LOCAL }, storage: () => ({ id: ST.ad.id, label: ST.ad.label || ST.ad.id, note: ST.ad.note || '' }), lastSaved: () => ST.saved,
+    terrainKey: () => PM.terrainKey(terrain()), blobKeys, fileBlob, writeLegacy, replace, model: PM, current: () => ST.cur, ready: () => (ST.cur ? Promise.resolve(ST.cur) : bind()), bind, adopt, touch, flush, list, get, remove, open: openProject, exportFile, importFile, blobPut, blobGet, blobDel, snapshot, refreshThumb,
     rename: (name) => { if (ST.cur && name && name.trim()) { ST.cur.name = name.trim().slice(0, 120); if (window.TerrainExplorer && TerrainExplorer.setProject) TerrainExplorer.setProject(ST.cur.name); touch(); fire('list'); } } };
   if (typeof S !== 'undefined' && S.source) bind();
   setTimeout(() => { if (ST.cur && !ST.cur.thumb) refreshThumb(); }, 9000);

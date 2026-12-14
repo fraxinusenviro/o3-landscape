@@ -32,7 +32,7 @@ deploy is a new build; raise the number in `version.js` for a release.
 ## Opening the app, and OZONE Games (`launch.js`, `games/`)
 
 The app opens straight on the map: open a project or start a new one. The games have a site of their own, **OZONE Games**
-(`games/`), reached from the editor's **OZONE Games ↗** button (Navigate ▸ Game, and the ribbon's Game group), which opens
+(`games/`), reached from the editor's **OZONE Games ↗** button (View ▸ Game), which opens
 it in a tab of its own so the work in hand stays open.
 
 In the editor, a game can still be played on a **1 km square of Nova Scotia picked at random** (the game's levels card,
@@ -175,7 +175,7 @@ vehicle (the way you travel now, to begin with); a double tap goes at once. The 
 **The menus and the quick bar.** The globe's settings are in a **ribbon**, not a side panel: a row of menus under the
 top bar — **LIGHT & WEATHER** (sun, sky, night light and filmic light), **EDIT** (the tools, the biome and brush, undo),
 **PLANTS & GROUND** (trees and forest, land cover, rocks, the ground's quality and debug), **GEOLOGY** (the experimental
-diagnostics and the planet's geology and water settings), **FIGURE & VEHICLE** and **LAND HERE** (the working square).
+diagnostics and the planet's geology and water settings), **TRAVEL & TRACK** (the figure and vehicle, the track log and the mini map) and **LAND HERE** (the working square).
 A menu opens a band across the view with its controls in captioned groups; one is open at a time, and its menu again,
 the ✕, Esc or P closes it (P, or **MENU** in the bar, opens the last one again; which is kept in this browser). On a
 narrow screen the menus scroll sideways and the band stacks its groups. The bar down the left holds the map, the tools
@@ -183,7 +183,22 @@ that work on the ground (Look, Paint, Raise, Lower, Level; taking up Paint opens
 and Undo; while driving it shows only the map, Look and the menu. **UPDATE AVAILABLE** shows in the globe's top bar,
 on the start screen and in a project's top bar as soon as a newer build is published.
 
-**Driving** (`planetdrive.js`). The **Vehicle** (FIGURE & VEHICLE) is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
+**A pin on the globe.** In orbit or flying, a tap on the planet puts a pin there, as the map does: a bar at the bottom
+says where it is (latitude, longitude, what grows there, how far), with the way to arrive (**ORBIT · FLY · WALK ·
+DRIVE**, the last kept) and **GO**; ✕ or Esc takes the pin away. A tap on the sky does nothing.
+
+**The mini map** (TRAVEL & TRACK ▸ Mini map, or ▴ at the top right when it is folded) is a small north-up map of the
+ground round you, drawn from the planet itself with the track over it, at four scales (− and +). ▾ folds it to a
+button; a tap on it opens the full map with a pin where you tapped. Whether it is shown and its scale are kept.
+
+**The track log** (`planettrack.js`). While **Log my track** is ticked, where you go is recorded — a point every few
+metres on foot, every 10 m driving and every 25 m flying (fewer on straight going), in pieces by the way you travelled,
+and a new piece after a hop (GO, the map, LAND HERE). Walked is drawn in orange dots, driven in solid pink, flown in
+blue dashes: on the full map and the mini map always (**On the map**), and over the globe itself (**On the globe**,
+off at first). The log is kept per planet in this browser (`ozone.planetTrack.<planet>`, the last 40 000 points),
+with its length by way of travel; **SAVE GEOJSON** writes it as a file of lines, **CLEAR** starts again.
+
+**Driving** (`planetdrive.js`). The **Vehicle** (TRAVEL & TRACK) is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
 engine's own model files, coloured as the Studio's driving colours them (a part coloured by a picture in the file
 takes the picture's colour: the tyres, the trim and the bumpers; the glass and lamps their finish's), with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
 one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
@@ -806,8 +821,11 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
 
 - **Header** — the OZONE mark, the scene's name, the data source, **Open area** (the map of projects and HRDEM terrain),
   help, full screen and the workspace menu.
-- **Ribbon** — tabs **Home · Navigate · Terrain · Vegetation · Paint · Hydrology · Watercourse · Road · Waterbody · Water · Models · Analysis · Atmosphere · View**, each a row of labelled groups (Terrain carries **Earthworks**). The
-  Navigate group (walk · fly · orbit · drive) is on every tab. A ribbon button presses the control it stands for and reads its
+- **Ribbon** — nine tabs: **Home · Project · View · Terrain · Design · Vegetation · Water · Analysis · Atmosphere**, each a
+  row of labelled groups. The Navigate group (walk · fly · orbit · drive) is on every tab. 1.70 brought sixteen tabs down
+  to these: Navigate went into View; Paint and Models into Vegetation; Hydrology into Water; and Watercourse, Road,
+  Waterbody, Geology and Earthworks into **Design**, which shows the tools of one design mode at a time (below). A tab
+  kept from before opens its new home. A ribbon button presses the control it stands for and reads its
   lit state back from it, so the ribbon, Contents and the editor cannot disagree. Double-click a tab, or the chevron at the
   right, folds the ribbon to its tab row. Choosing a tab also shows that subject in the editor.
 - **Contents** (left) — what the scene holds, as the engine holds it: terrain (surface, ground photographs, land cover,
@@ -853,13 +871,35 @@ Each button drives the same control as the editor, so the two always agree.
 - **Tools** — one click tool at a time: **Identify** (I) — click the ground to read latitude/longitude, UTM, elevation, canopy
   height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
   closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B); **Paint grass** (T; the
-  build toolbar's GRASS, and Paint ▸ Vegetation ▸ Grass).
+  build toolbar's GRASS, and Vegetation ▸ Paint ▸ Grass).
 - **Show** — buildings, contours, shadows, haze.
 - **Settings** (Home and View) — compact sliders for solar hour, view distance, vertical exaggeration, forest density and
   travel speed; each moves the editor's own slider.
 - **Windows** (Home and View) — **Plan view** (M): the full-size plan view over the viewport; **Plan out**: the plan view in a
   window of its own; **3D out**: the viewport in a window of its own. Press either again to put it back.
 - Open an area, import an elevation file, the Plant Studio and capture view (Home ▸ Scene).
+
+### Design modes and drafting (`plancad.js`)
+
+The plan view works in one **design mode** at a time, chosen by the tabs across its header or the **Mode** group of the
+Design tab (the two agree, and the choice is kept): **Biomes** (painting and editing biome boundaries; the paint tools
+below), **Earthworks** (grade, slope, platform, channel, berm, pond, breakline, smooth, brush, section, pour),
+**Watercourse**, **Road**, **Waterbody** and **Geology**. Each mode has its own column of tools at the left of the plan
+and its own groups on the Design tab; the other modes' tools are out of the way. Choosing a mode opens the plan view.
+
+**Drafting.** In every mode, a bar along the bottom of the map draws with precision:
+
+- **POINTS** snaps to points already drawn — the designs' vertices, the draft so far, the square's corners and middle.
+- **GRID** snaps to a grid (auto, by the zoom, or 0.1 to 100 m).
+- **ANGLE** snaps the bearing from the last point to steps (5° to 90°); hold Shift for it at any time.
+- **Typed points**: type the next point and press Enter (typing a digit, @ or # on the map starts it). `25<40` is 25 m
+  at a bearing of 40° (from north, clockwise); `25` is 25 m toward the pointer; `@10,-5` is 10 m east and 5 m south of
+  the last point; `#120,80` is a point east and north of the square's middle. The draft shows each segment's length and
+  bearing as it is drawn.
+
+**Measure** (U, or the ruler under the tools) measures in any mode: click along a line (or type points) for each length
+and bearing and the total; click the first point to close it into an outline, with its area. Double-click or Enter ends
+it, Backspace takes back a point, Esc clears it.
 
 ### The plan view and windows of their own
 
@@ -912,6 +952,21 @@ belong to the same project.
 **Workspace** (header button, the folder name at the right of the tab strip, or ＋ ▸ Workspace) is a tab with one page per
 kind of thing: Overview, Designs, Data layers, Saved views, Layout sheets, Pins and models, and **All projects** — every
 project on this device with its picture, opened with one click.
+
+**Saving** (`projectsave.js`). Everything is saved as it changes, the **placed models** and the **flight path** too
+(kept in the record's `state`, so they come back when the terrain is opened again and travel in the project file).
+**Ctrl+S** (or **Project ▸ Save**) writes it all at once and says so. **Versions** (Project ▸ Versions, or Workspace ▸
+Saving and versions) keep the whole project as it is at a moment, on this device: keep one with a name at any time
+(Ctrl+Shift+S), and one is kept by itself at the start of a session and every twenty minutes of changes (the last five
+of those). **Restore** brings one back — designs, paint, grass, pins, sketches, layers, views, sheets, geology, models,
+the flight path and where the camera was — after keeping the project as it is now as a version, so a restore can be
+undone. A version can be renamed (which keeps it for good) or deleted; deleting a project deletes its versions and its
+per-terrain values.
+
+*Where it is kept.* The store reads and writes through one **storage adapter** (`projectstore.js`): today the device's
+(IndexedDB, or memory where the browser has none); a cloud store is another adapter with the same nine calls, set with
+`Project.useAdapter`, and nothing else changes. Any module can save state with the project by
+`Project.section(name, { save, load })`.
 
 *Export project file* writes one `.ozone.json` holding the record, the designs and the files you added as layers;
 *Import* reads it back on another device. An access token for an OZONE connection is never written to the file. The
@@ -988,7 +1043,7 @@ Limits, stated: plan frames and 3D captures are pictures inside the PDF (the 3D 
 writer is fetched from a CDN the first time, so the first PDF export needs a connection; sheets are conceptual design
 drawings from LiDAR terrain and say so in the title block.
 
-## Earthworks: sculpting a design surface (Terrain ▸ Earthworks)
+## Earthworks: sculpting a design surface (Design ▸ Earthworks)
 
 A **design surface** laid over the terrain: cuts, fills, grades, channels, berms and basins drawn in the 3D view or on the plan
 view, each previewed with its volumes before it is applied, and the drainage routed again on the result. The cut/fill model is
@@ -1078,7 +1133,7 @@ same design on the same source; and the features as GeoJSON (WGS 84) where the t
 round it. One square at a time, so nothing crosses a tile seam, and an edit cannot extend past the square. Trees are regrown
 after an edit (it can be switched off) but are not cleared from a footprint. A flow-routing change is not a flood assessment.
 
-## Watercourse Studio (Watercourse tab)
+## Watercourse Studio (Design ▸ Watercourse)
 
 Design a watercourse as a **system**: a centreline, a cross-section that can change along it, a longitudinal profile,
 pools, riffles, runs, glides and step–pools, a substrate mixture and indicative hydraulics. All of it is kept as one
@@ -1146,7 +1201,7 @@ approximation instead of backwater; designed pools appear as depressions in the 
 are in the drawn channel only, never in the analytical surface. Presets and generated sequences are starting points,
 not design standards.
 
-## Road Studio (Road tab)
+## Road Studio (Design ▸ Road)
 
 A road drawn along a centreline and built into the design surface with its cut, fill, ditches and shoulders (`road.js`,
 `design-studios.js`). Like a watercourse it is one **Earthworks operation**: previewed with its volumes, applied, undone,
@@ -1221,7 +1276,7 @@ Presets (forest/resource road, rural gravel road, two-lane paved road, driveway,
 typical values, **not standards**: local road design guidance governs. Pavement structure, bearing capacity, sight distance,
 culvert sizing and barrier warrants are not assessed.
 
-## Waterbody Studio (Waterbody tab)
+## Waterbody Studio (Design ▸ Waterbody)
 
 Water held at a level **the ground can hold** (`waterbody.js`, `design-studios.js`). Painted water takes the median ground it
 covers as its level, so on a slope it can stand above the ground at its upper edge. A designed waterbody cannot:
@@ -1245,7 +1300,7 @@ covers as its level, so on a slope it can stand above the ground at its upper ed
 **What this is not.** Storage to a level is geometry. Whether a pond fills, how it rises in a storm and what leaves it need a
 water balance (inflow, evaporation, seepage, outlet), which is not computed.
 
-## Water Lab (Watercourse, Waterbody and Water tabs)
+## Water Lab (Design ▸ Watercourse and Waterbody, and the Water tab)
 
 The rocks of a piece of water, to a **recipe** (`waterlab.js`, `waterlab-studio.js`, `waterlab.css`). It began as the
 River Rock Lab prototype (a river's bed and bank stones on a channel's cross-section) and covers eight kinds of water:
@@ -1358,7 +1413,7 @@ in a minute) with the clouds racing; moving the hour stops it.
 no ray marching. Cloud shadows add three noise octaves to each lit pixel of the ground and plants while there are clouds;
 under water the caustics take their place.
 
-## Geological Studio (Geology tab)
+## Geological Studio (Design ▸ Geology)
 
 Bedrock outcrops, cliffs, escarpments, boulders and glacial erratics made by **LITHOS**, a procedural geology engine
 (`lithos.js`, run in workers by `lithos-worker.js`), placed on the terrain and drawn with the rest of the scene
@@ -1407,17 +1462,17 @@ None of these changes an elevation or a model result.
 - **Elevation colours** (Contents ▸ Terrain ▸ Elevation colours, or *Terrain ▸ Display ▸ Elevation*). The elevation surface in a
   colour ramp over its true range — terrain, viridis, spectral, earth, grey or magma — continuous or in 5 to 20 bands, with an
   opacity and a legend.
-- **Depth to water** (Contents ▸ Water ▸ Depth to water, or *Hydrology ▸ Depth to water*). The cartographic depth to water the
+- **Depth to water** (Contents ▸ Water ▸ Depth to water, or *Water ▸ Depth to water*). The cartographic depth to water the
   hydrology models, from the **first run on the source surface** — it stays the site as surveyed, whatever is sculpted since —
   draped on the ground from 0 m to a depth you set, in a choice of ramps, continuous or in classes with a line at each class
   edge. It is a terrain index of how near the ground is to water, not a measured water table. Real terrain only.
-- **The forest's trees** have their own eye in Contents (and *Paint ▸ Vegetation ▸ Trees*): ground plants and deadwood stay.
+- **The forest's trees** have their own eye in Contents (and *Vegetation ▸ Forest ▸ Trees*): ground plants and deadwood stay.
 
 **Ribbons.** *Navigate* (how you move, the walking figure, cruise, hiking pace, speed, view distance, flight path, camera),
 *Paint* (biomes · vegetation · models · water · terrain) and *Hydrology* (watercourses and channel initiation, channel shape,
 depth to water, wet areas, the design's drainage) join the others.
 
-**Free sculpting** (*Terrain ▸ Sculpt*, *Paint ▸ Terrain*). The brush alone — raise, lower, smooth, flatten — for shaping what is
+**Free sculpting** (*Terrain ▸ Shape ▸ Sculpt*). The brush alone — raise, lower, smooth, flatten — for shaping what is
 seen, outside the earthworks workflow. Its strokes are **visual only**: the surface you see and walk on changes, but the
 hydrology (channels, wet areas, depth to water, the drainage comparison) keeps reading the terrain without them. They are kept
 with the terrain, undone stroke by stroke, cleared together, and marked `visual` in the operation log. For cuts and fills the
@@ -1649,13 +1704,13 @@ The landscape editor makes the levels; each game runs as a web app of its own.
 - **Touch movement** in every game is one stick (`games/stick.js`): put a thumb down anywhere in the lower left of
   the view and slide; the further, the faster, and on foot the rim runs. It replaces the four-button pad while a game
   is played (the editor uses the same stick in walk, fly and drive). A drag anywhere else still looks around.
-- **Levels** are made here, in the editor: **Navigate ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
+- **Levels** are made here, in the editor: **View ▸ Game ▸ Export as game level…** downloads a `.o3level` holding
   the terrain, layers, design, sky, vegetation and the game's settings; it plays with no service calls. Publish it by
   adding the file to `games/<game>/levels/` and its line to that folder's `index.json`. `games/README.md` has the details.
 
 ## Botany Blast: a plant-finding game (`games/botanyblast/`)
 
-**Move ▸ Game ▸ Botany Blast** (Studio: Navigate ▸ Game). Plants of Nova Scotia are placed across the current
+**Move ▸ Game ▸ Botany Blast** (Studio: View ▸ Game). Plants of Nova Scotia are placed across the current
 landscape, each on ground that suits it. Each shows as a floating badge on a beam of light. Go to one and it is
 collected: a species card appears (photo, names, family, rank, origin, habitat, the points and why) and the species
 joins your list.
@@ -1787,7 +1842,7 @@ again) stops. On a keyboard it is **R**, and it is also *Cruise* in Move (Naviga
 - **Small trees are young or stunted trees, not mature ones scaled down.** Each species has three saplings (to about 3.4 m: crowned to the ground) and two poles (to about 10 m: the engine's juvenile stage). On **barrens, bogs, lichen barrens, outcrops and burns** a tree under 9 m takes the **stunted** growth form instead — a thick, crooked stem, a crown wide for its height and green to the ground, lopsided — for the spruces, fir, tamarack, white and jack pine, red maple and white birch.
 - **Foliage** is painted at life size (a sugar maple leaf about 12 cm, a few hundred leaves to a spray) and lit leaf by leaf: the
   atlas carries a relief texture — each leaf's tilt and depth — so a flat card catches the sun unevenly and shows a sheen. It varies in brightness and hue within a crown, is darker and bluer inside than on its sunlit surface, glows when backlit, and no two crowns have the same outline.
-- **Scatter** (Models tab) places any number from 1 to 500 of the chosen item; larger numbers spread over a wider area.
+- **Scatter** (Vegetation ▸ Paint) places any number from 1 to 500 of the chosen item; larger numbers spread over a wider area.
 
 ## Plant library
 
@@ -1996,7 +2051,7 @@ is worked out from the land model when that changes (a moment after the biome br
 painted grass yourself, the denser of the two is drawn; *Grass with biomes* in the grass panel switches the land's own grass
 off. It needs a land model — painted biomes or loaded GIS layers with *vegetation from layers* on.
 
-*Paint grass* (`T`, the build toolbar's **GRASS**, or Paint ▸ Vegetation ▸ **Grass**) paints a dense cover of grass — a lawn, a
+*Paint grass* (`T`, the build toolbar's **GRASS**, or Vegetation ▸ Paint ▸ **Grass**) paints a dense cover of grass — a lawn, a
 hay meadow, a sedge meadow — far denser than the scattered grass tufts of the ground vegetation, with the same brush in 3D and
 on the plan view. It is **visual vegetation**: it changes what the scene looks like where it is painted, not the land model, the
 biomes, the forest, Identify or any mapped or modelled land cover.

@@ -95,7 +95,7 @@
   }
   function thumbs() {
     if (thumbed) return; thumbed = true;
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 120)), cv = (k) => box.querySelector(`[data-thumb="${k}"]`);
+    let wait = 60; const idle = (f) => setTimeout(f, (wait += 140)), cv = (k) => box.querySelector(`[data-thumb="${k}"]`);
     // Real terrain: a hillshade of a LiDAR-like ridge and valley (drawn, not fetched: the start screen works offline).
     idle(() => {
       const c = cv('real'); if (!c) return; const W = c.width, H = c.height, img = new Uint8ClampedArray(W * H * 4), N = window.OzoneProcWorld && window.OzoneProcWorld.makeNoise ? window.OzoneProcWorld.makeNoise(17) : null;

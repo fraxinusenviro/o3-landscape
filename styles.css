@@ -634,3 +634,5 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .mp-set input{margin-top:3px;accent-color:#9ecf7c}.mp-set b{display:block;font-size:12.5px;color:#e9f2ed;font-weight:600}.mp-set small{display:block;font-size:11px;color:#9fb0a5;line-height:1.45;margin-top:2px}
 .mp-set-info{cursor:default;background:#ffffff05}
 @media(max-width:860px){.mp-nav{gap:10px;flex-wrap:wrap;padding:8px 10px}.mp-nav .mp-side-brand small{display:none}.mp-nav-tabs{order:3;flex-basis:100%;overflow-x:auto}.mp-body{flex-direction:column;overflow:auto}.mp-side{border-radius:0}.mp-src-thumb{height:56px}.mp-view{padding:12px}#mpProjSearch{width:100%}.pl-eco{flex-direction:column;align-items:flex-start}}
+.mp-body>.mp-main{min-height:0;overflow:auto}
+.mp-side-btn{font-size:10.5px;line-height:1.2;padding:0 6px;text-align:left}

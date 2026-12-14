@@ -694,10 +694,10 @@ function makeRibbon(fn,widthFn,offset){let verts=[],indices=[],steps=170;for(let
 function computeHydro(){S.hydro=null;if(S.source==='demo'||!window.HRDEMHydro)return;
   // The model runs on the square plus its analysis halo (when the loader supplied one); every product is then cropped to the square.
   const g0=S.hgrid||{z:S.heights,n:N,hc:0},g=(typeof earthHydroGrid==='function'&&earthHydroGrid(g0))||g0,cx=S.width/(N-1),cz=S.depth/(N-1),NH=g.n,hc=g.hc;
-  const F=HRDEMHydro.compute(g.z,NH,cx,cz,{channelAreaM2:S.hyd.channelHa*1e4,waterMask:g.nodata,mappedLine:g.mappedLine,mappedWater:g.mappedWater});
+  const F=HRDEMHydro.compute(g.z,NH,cx,cz,{channelAreaM2:S.hyd.channelHa*1e4,waterMask:g.nodata,mappedLine:g.mappedLine,mappedWater:g.mappedWater,inflow:g.inflow});
   const crop=(src,T)=>{const o=new T(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)o[j*N+i]=src[(j+hc)*NH+i+hc];return o;};
   const H={filled:crop(F.filled,Float32Array),wei:crop(F.wei,Float32Array),support:crop(F.support,Float32Array),water:crop(F.water,Uint8Array),waterKind:crop(F.waterKind,Uint8Array),
-    chanDist:crop(F.chanDist,Float32Array),area:crop(F.area,Float32Array),strahler:crop(F.strahler,Uint8Array),channel:crop(F.channel,Uint8Array),dtw:crop(F.dtw,Float32Array),hand:crop(F.hand,Float32Array),profile:F.profile,haloM:hc*cx};
+    chanDist:crop(F.chanDist,Float32Array),area:crop(F.area,Float32Array),strahler:crop(F.strahler,Uint8Array),channel:crop(F.channel,Uint8Array),dtw:crop(F.dtw,Float32Array),hand:crop(F.hand,Float32Array),profile:F.profile,haloM:hc*cx,inflow:g.inflow?g.inflow.length:0};
   const toXZ=k=>[((k%NH)-hc)/(N-1)*S.width-S.width/2,(((k/NH)|0)-hc)/(N-1)*S.depth-S.depth/2];
   H.lines=F.lines.flatMap(l=>clipRuns(l.cells.map(k=>[...toXZ(k),F.strahler[k]||1])));
   H.mappedLines=S.mapped?S.mapped.lines.flatMap(l=>clipRuns(densify(l,Math.max(cx,cz)).map(p=>[p[0],p[1],0]))):[];
@@ -712,7 +712,8 @@ function applyWeiThreshold(){const H=S.hydro;if(!H)return;const cx=S.width/(N-1)
   const len=ls=>ls.reduce((s,l)=>{for(let q=1;q<l.length;q++)s+=Math.hypot(l[q][0]-l[q-1][0],l[q][1]-l[q-1][1]);return s;},0);
   let water=0,maxOrder=0;for(let k=0;k<N*N;k++){if(H.water[k])water++;if(H.strahler[k]>maxOrder)maxOrder=H.strahler[k];}
   H.stats={threshold:thr,wetlandHa:c.cells*cx*cz/1e4,wetlandPct:c.cells/(N*N)*100,wetlandPatches:c.patches,boundaryM:len(H.boundary),modelledChannelM:len(H.lines),mappedWatercourseM:len(H.mappedLines),
-    openWaterPct:water/(N*N)*100,maxOrder,channelAreaM2:S.hyd.channelHa*1e4,haloM:H.haloM,mapped:!!S.mapped};
+    openWaterPct:water/(N*N)*100,maxOrder,channelAreaM2:S.hyd.channelHa*1e4,haloM:H.haloM,mapped:!!S.mapped,
+    globeRivers:S.mapped?S.mapped.lines.filter(l=>l.id!=null).length:0,inflowRivers:H.inflow||0};
   updateHydroPanel();}
 const inSquare=p=>Math.abs(p[0])<=S.width/2&&Math.abs(p[1])<=S.depth/2;
 function clipRuns(pts){const out=[];let run=[];for(const p of pts){if(inSquare(p))run.push(p);else{if(run.length>1)out.push(run);run=[];}}if(run.length>1)out.push(run);return out;}
@@ -1995,7 +1996,7 @@ function updateHydroPanel(){const on=S.source!=='demo'&&!!S.hydro;$('hydroSectio
     :`<div><i style="background:#4a4a20"></i>Wet ground (index ≥ threshold)</div><div><i style="background:#2f6f7a"></i>Water: mapped (deeper tone) and modelled</div><div class="hl-lines"><i class="hl-line" style="color:#ffdb40"></i>Potential wetland boundary</div>`;
   $('weiStyleBox').style.display=S.hyd.style==='classified'?'':'none';
   if(on){const st=S.hydro.stats;$('hydroStats').textContent=`Potential wetland ${st.wetlandHa.toFixed(2)} ha (${st.wetlandPct.toFixed(1)}%) in ${st.wetlandPatches} patch${st.wetlandPatches===1?'':'es'} at index ≥ ${st.threshold.toFixed(2)} · `
-    +(st.mapped?`${(st.mappedWatercourseM/1000).toFixed(2)} km mapped watercourse · `:'')+`${(st.modelledChannelM/1000).toFixed(2)} km modelled channel beyond mapped water · ${st.openWaterPct.toFixed(1)}% open water`+(st.haloM?` · modelled with a ${Math.round(st.haloM)} m halo`:' · no halo: drainage from outside the area is not counted');}else $('hydroStats').textContent='';
+    +(st.mapped?`${(st.mappedWatercourseM/1000).toFixed(2)} km mapped watercourse · `:'')+`${(st.modelledChannelM/1000).toFixed(2)} km modelled channel beyond mapped water · ${st.openWaterPct.toFixed(1)}% open water`+(st.haloM?` · modelled with a ${Math.round(st.haloM)} m halo`:' · no halo: drainage from outside the area is not counted')+(st.globeRivers?` · ${st.globeRivers} of the planet's rivers kept by id, ${st.inflowRivers} bringing in what they drain beyond the halo`:'');}else $('hydroStats').textContent='';
   $('mappedToggle').disabled=!S.mapped;$('mappedToggle').parentElement.style.opacity=S.mapped||!on?'':'.42';}
 /* The Vegetation tab's source: procedural forest, forest on the DSM canopy heights, plant communities (veg engine, vegapp.js)
  * or the LiDAR point cloud. Each shows only its own controls. */

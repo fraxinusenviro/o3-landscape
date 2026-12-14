@@ -491,10 +491,13 @@ function oceanCells(M, NB, Z) {
       if (!ST[r]) { const pr = at(r); piece(C.e, mid(C.e, pr), pr, C.le, lvl(r), w, w * ((OC[r] === 1) ? 2.6 : 1.6), ck, 1); } // into the sea (an estuary) or a lake
       else if (MU[r] !== k && RCV[r] >= 0) { const D = curve(r), m = [(D.s[0] + 2 * D.pk[0] + D.e[0]) / 4, (D.s[1] + 2 * D.pk[1] + D.e[1]) / 4, (D.s[2] + 2 * D.pk[2] + D.e[2]) / 4]; piece(C.e, mid(C.e, m), m, C.le, Math.min(C.le, (D.ls + D.le) / 2), w, w, ck); } } // a tributary, into its river (never rising to it: where the river's eased level there stands higher, the tributary ends under it)
     first[M] = PC.length / HS; const PCA = Float32Array.from(PC);
+    // Each piece's drained area (m², wetness-weighted as A): what a square landed here takes in where a river enters it. A
+    // piece's reach is its cell (the pieces of cell k are first[k] .. first[k+1]): the id a river keeps in a landed square.
+    const PA = new Float32Array(first[M]); for (let k = 0; k < M; k++) for (let s2 = first[k]; s2 < first[k + 1]; s2++) PA[s2] = A[k];
     const levels = new Float64Array(lakes.length), dry = new Uint8Array(lakes.length); lakes.forEach((l, i) => { levels[i] = l.level; dry[i] = l.dry ? 1 : 0; });
     // Each lake's area (m²), its deepest water (m) and how wet its country is (0..1): what kind of water it is (see waterFacts).
     const larea = new Float32Array(lakes.length), ldeep = new Float32Array(lakes.length), lwet = new Float32Array(lakes.length); lakes.forEach((l, i) => { larea[i] = l.cells * area; ldeep[i] = l.deep; lwet[i] = l.wet; });
-    const D0 = { R, N, cell, OC, LK, levels, dry, larea, ldeep, lwet, PCA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, flats, A0, Ai, Ap };
+    const D0 = { R, N, cell, OC, LK, levels, dry, larea, ldeep, lwet, PCA, PA, first, streams, HS, VCA, VL, vfirst: VL.length ? vfirst : new Int32Array(0), HV, valleys, fans, flats, A0, Ai, Ap };
     D0.routing = opt && opt.routing === 'hybrid' ? 'hybrid' : 'd8'; D0.splits = splits;
     // FIELDS (opt.fields; off by default): each cell's drained area (m², weighted by the climate's wetness, as the streams are)
     // and the level of the water it drains to first (a stream's floor, a lake's level, the sea's 0), for the environmental
@@ -811,7 +814,8 @@ function oceanCells(M, NB, Z) {
       // steeper, and never stands higher than that shelf: so the water deepens from nothing at the line, the line is where
       // the lake's smooth outline is (not where a step in its bed happens to fall between the points of a tile), and deeper
       // in, where the shelf has fallen away, the lake keeps its own bed.
-      if (q.lake >= 0 && q.mask > 0) { const lv = lakes[q.lake].level, x = q.mask * (1 - LAKE_T) * cell, sh = lv - (0.06 * x + 0.004 * x * x) / Math.max(1 - q.mask, 1e-3); if (e < sh) e = sh; }
+      // And never above its water inside the line (a bump of the fine detail would be an islet seen close and gone from afar).
+      if (q.lake >= 0 && q.mask > 0) { const lv = lakes[q.lake].level, x = q.mask * (1 - LAKE_T) * cell, sh = lv - (0.06 * x + 0.004 * x * x) / Math.max(1 - q.mask, 1e-3); if (e < sh) e = sh; if (e > lv - 0.3 * q.mask) e = lv - 0.3 * q.mask; }
       // A LAKE'S RIM, outside the lake: rising from its water's level at the shore line to a hand above it a few metres
       // back. It is not built across a river that runs INTO the lake (there the river's own bed and banks stand, down to the
       // lake); where a river runs OUT, the rim is the lake's sill, and the water spills over it in the river's bed, a hand
@@ -1225,23 +1229,28 @@ function oceanCells(M, NB, Z) {
     const toXZ = (px, py, pz) => { const l = Math.hypot(px, py, pz), dx = px / l, dy = py / l, dz = pz / l, ca = clamp(dx * u[0] + dy * u[1] + dz * u[2], -1, 1), ang = Math.acos(ca); if (ang < 1e-9) return [0, 0];
       const tx = dx - u[0] * ca, ty = dy - u[1] * ca, tz = dz - u[2] * ca, k = ang * R / (Math.hypot(tx, ty, tz) || 1); return [(tx * E[0] + ty * E[1] + tz * E[2]) * k, -(tx * Nn[0] + ty * Nn[1] + tz * Nn[2]) * k]; };
     function streams(reach) {
-      if (!Hq) return []; const D = Hq.data, A = D.PCA, HS = D.HS, n = A.length / HS, segs = [], key = (o) => Math.round(A[o] * 4) + ',' + Math.round(A[o + 1] * 4) + ',' + Math.round(A[o + 2] * 4);
+      if (!Hq) return []; const D = Hq.data, A = D.PCA, HS = D.HS, n = A.length / HS, segs = [], reachOf = (s) => { let lo = 0, hi = D.first.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (D.first[m] <= s) lo = m; else hi = m - 1; } return lo; }, key = (o) => Math.round(A[o] * 4) + ',' + Math.round(A[o + 1] * 4) + ',' + Math.round(A[o + 2] * 4);
       for (let s = 0; s < n; s++) { const o = s * HS; if (A[o + 18] === 2) continue; // an ephemeral bed is dry: no stream of the square
         if (Math.hypot(A[o + 13] - c0[0], A[o + 14] - c0[1], A[o + 15] - c0[2]) - A[o + 16] > reach * 1.45) continue; const pts = [];
         for (let i = 0; i <= 6; i++) { const t = i / 6, w = 1 - t; pts.push(toXZ(w * w * A[o] + 2 * w * t * A[o + 3] + t * t * A[o + 6], w * w * A[o + 1] + 2 * w * t * A[o + 4] + t * t * A[o + 7], w * w * A[o + 2] + 2 * w * t * A[o + 5] + t * t * A[o + 8])); }
-        segs.push({ pts, a: key(o), b: key(o + 6) }); }
+        segs.push({ pts, a: key(o), b: key(o + 6), reach: reachOf(s), area: D.PA ? D.PA[s] : 0 }); }
       const from = new Map(), ends = new Set(), used = new Uint8Array(segs.length), lines = []; segs.forEach((sg, i) => { if (!from.has(sg.a)) from.set(sg.a, i); ends.add(sg.b); });
-      const run = (i) => { const pts = segs[i].pts.slice(); used[i] = 1; let b = segs[i].b; for (;;) { const j = from.get(b); if (j == null || used[j]) break; used[j] = 1; for (let q = 1; q < segs[j].pts.length; q++) pts.push(segs[j].pts[q]); b = segs[j].b; } lines.push(pts); };
+      // A line keeps the globe's own names: id, the reach (the globe's cell) it begins at; reaches, each of its points'; area,
+      // each point's drained area (m²): so a landed square knows which of the globe's rivers is which, and what comes in.
+      const run = (i) => { const pts = segs[i].pts.slice(), reaches = pts.map(() => segs[i].reach), area = pts.map(() => segs[i].area); used[i] = 1; let b = segs[i].b;
+        for (;;) { const j = from.get(b); if (j == null || used[j]) break; used[j] = 1; for (let q = 1; q < segs[j].pts.length; q++) { pts.push(segs[j].pts[q]); reaches.push(segs[j].reach); area.push(segs[j].area); } b = segs[j].b; }
+        pts.id = reaches[0]; pts.reaches = reaches; pts.area = area; lines.push(pts); };
       segs.forEach((sg, i) => { if (!used[i] && !ends.has(sg.a)) run(i); }); segs.forEach((sg, i) => { if (!used[i]) run(i); }); return lines;
     }
     const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
       // The lake's level where a place lies well inside a lake (NaN elsewhere): there its bed is the lake's even below the sea's level, as water() has it.
+      lakeId: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.lake >= 0 && q.mask > 0 ? q.lake : -1; }, // the globe's own lake id (-1: none)
       inLake: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; },
       facts: (x, z) => { const d = dirAt(x, z); return world.waterFacts(d[0], d[1], d[2]); }, coastSlope: (x, z) => { const d = dirAt(x, z); return world.coastSlope(d[0], d[1], d[2]); } } : null;
     // Where one stands: the ground, the sea, or the lake over it.
     const surface = (x, z) => { let h = height(x, z); if (level != null && h < 0) h = 0; if (waters) { const lv = waters.level(x, z); if (lv > h) h = lv; } return h; };
     const P = { p, form, level, salt: !!sea, height, surface: level == null && !waters ? height : surface, floor: () => 0, stream: () => null, streams, waters, dirAt,
-      planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M] };
+      planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M], wetWeight: 0.2 + 1.3 * M * M }; // wetWeight: the planet's drained areas are weighted so (as the hydrology's A)
     P.layout = (n) => layout(world, P, n);
     /* THE PLANET'S ENVIRONMENT, carried into the square (experimental: where the planet has one, planetenv.js): the same
      * function of direction the globe asks, at the square's own places (dirAt is the exponential map, as planetenv.js's

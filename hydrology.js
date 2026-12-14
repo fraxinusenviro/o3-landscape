@@ -150,6 +150,11 @@ function compute(z,N,cellX,cellZ,opts={}){
   // --- Flow accumulation (donors before receivers).
   const area=new Float64Array(n).fill(cellArea);
   for(let t=n-1;t>=0;t--){const k=order[t],r=dir[k];if(r>=0)area[r]+=area[k];}
+  // What comes in from beyond the window (opts.inflow: [{k, a}], a cell and the area in m² it is known to drain, as a larger
+  // model of the land has it): where the window's own drainage falls short there, the shortfall is added at the cell and
+  // carried down from it. Upstream targets first, so one below another counts what the one above brought only once.
+  if(opts.inflow&&opts.inflow.length){const rk=new Int32Array(n);for(let t=0;t<n;t++)rk[order[t]]=t;
+    for(const f of opts.inflow.filter(f=>f.k>=0&&f.k<n&&f.a>0).sort((a,b)=>rk[b.k]-rk[a.k])){const d=f.a-area[f.k];if(d<=0)continue;let k=f.k,g=0;while(k>=0&&g++<n){area[k]+=d;k=dir[k];}}}
   // --- Modelled channels and Strahler order.
   const channel=new Uint8Array(n);for(let k=0;k<n;k++)if(area[k]>=channelArea)channel[k]=1;
   const strahler=new Uint8Array(n),maxIn=new Uint8Array(n),cntMax=new Uint8Array(n);

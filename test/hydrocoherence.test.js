@@ -83,3 +83,35 @@ test('no water climbs on its way down: river pieces never rise, and a walk down 
         if (e > q.L + (q.lakeNear >= 0 ? 1 : 0.05)) dams++; } }
     assert.ok(m > 1000, 'sampled ' + m); assert.equal(dams, 0, 'the bed above the water'); }
 });
+
+test('a square landed from the globe keeps the globe\'s rivers and lakes: their ids, their levels, and the area its rivers drain', () => {
+  const HY = require('../hydrology.js'), PW = require('../procworld.js'), w = PL.make({ seed: 882744, radius: 5000 }); w.enableWater(); const D = w.hydro.data, A = D.PCA, HS = D.HS;
+  let best = -1; for (let s = 0; s < D.PA.length; s++) { const o = s * HS; if (A[o + 19] || A[o + 9] < 5) continue; if (best < 0 || D.PA[s] > D.PA[best]) best = s; } // the largest river on land
+  const o = best * HS, ll = PL.latLon(unit([A[o + 3], A[o + 4], A[o + 5]])), size = 1000, P = PL.patch(w, ll[0], ll[1], size);
+  // As procworld.js lands it: the hydrology's window (the square and its halo), the planet's rivers burned in as mapped lines.
+  const N = 129, cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, c = (NH - 1) / 2, hz = new Float32Array(NH * NH);
+  for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) hz[j * NH + i] = P.height((i - hc) * cell - size / 2, (j - hc) * cell - size / 2);
+  const lines = P.streams(size * 0.75 + hc * cell * 1.5); assert.ok(lines.length > 2, 'rivers round the square');
+  for (const l of lines) { assert.ok(D.first[l.id] < D.first[l.id + 1], 'a line\'s id is a reach of the globe'); assert.equal(l.reaches.length, l.length); assert.equal(l.area.length, l.length);
+    for (let q = 1; q < l.length; q++) assert.ok(l.area[q] >= l.area[q - 1] - 1e-3, 'a line runs down its river: its area never shrinks'); }
+  const ml = HY.rasterizeLines(lines.map((ln) => ln.map((q) => [q[0] / cell + c, q[1] / cell + c])), NH), inflow = PW.inflowFor(lines, NH, cell, P.wetWeight);
+  const agree = (inf) => { const F = HY.compute(hz, NH, cell, cell, { channelAreaM2: 1e4, mappedLine: ml, inflow: inf }); let n = 0, ok = 0;
+    for (const l of lines) for (let q = 0; q < l.length; q += 3) { const g = l.area[q] / P.wetWeight, i = Math.round(l[q][0] / cell + c), j = Math.round(l[q][1] / cell + c);
+      if (g < 1e6 || i < 1 || j < 1 || i >= NH - 1 || j >= NH - 1 || P.waters.lakeId(l[q][0], l[q][1]) >= 0) continue; // a river's open course in the window (not where it runs on into a lake)
+      let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a = Math.max(a, F.area[(j + dj) * NH + i + di]); n++; if (Math.abs(a - g) < 0.25 * g) ok++; }
+    return { n, ok }; };
+  const withIn = agree(inflow), without = agree(null);
+  assert.ok(withIn.n > 20, 'river points compared: ' + withIn.n); assert.ok(withIn.ok > withIn.n * 0.8, `the square's rivers drain what the globe's do: ${withIn.ok}/${withIn.n}`);
+  assert.ok(without.ok < withIn.ok * 0.6, `and would not without the inflow: ${without.ok}/${without.n}`);
+  // Its lakes: the globe's ids, at the globe's levels.
+  let lakes = 0; for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) { const x = (i / 39 - 0.5) * size, z = (j / 39 - 0.5) * size, id = P.waters.lakeId(x, z); if (id < 0) continue; const lv = P.waters.level(x, z); if (lv !== lv) continue; lakes++; near(lv, w.hydro.lakeLevel(id), 1e-9, 'the globe\'s level'); }
+  void lakes;
+});
+
+test('the same water at every level of detail: inside a lake or out at sea, a place is the same water near and far', () => {
+  const w = PL.make({ seed: 882744, radius: 5000 }); w.enableWater(); const H = w.hydro, out = [0, 0, 0, 0]; let n = 0, lakes = 0, diff = 0;
+  for (let i = 0, M = 60000; i < M; i++) { const y = 1 - 2 * (i + 0.5) / M, r = Math.sqrt(1 - y * y), a = i * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)], q = H.ask(d[0], d[1], d[2]);
+    const lake = q.lake >= 0 && q.mask > 0.6 && q.d > q.w * 2 + 20, sea = q.lake < 0 && q.lakeNear < 0 && q.d === Infinity && w.elev(d[0], d[1], d[2], 60) < -3; if (!lake && !sea) continue;
+    n++; if (lake) lakes++; const k = w.water(d[0], d[1], d[2], 1, out); for (const res of [4, 16, 64]) if (w.water(d[0], d[1], d[2], res, out) !== k) { diff++; break; } }
+  assert.ok(n > 20000 && lakes > 100, `${n} places, ${lakes} in lakes`); assert.equal(diff, 0, 'places whose water changes with the detail');
+});

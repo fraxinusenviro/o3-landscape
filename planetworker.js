@@ -11,7 +11,7 @@ self.onmessage = (ev) => {
   // layer first (made from the ground before it), then the rivers over the evolved ground.
   // Made as the page makes it when it must (planet.js's prepareWater): the same steps, so the globe and a square agree.
   const t0 = performance.now(), W = OzonePlanet.make(m.p, m.edits), { D, evo } = OzonePlanet.prepareWater(W, m.ho || OzonePlanet.hydroOptionsFor(W.p), OzonePlanetEnv);
-  const T = [D.LK.buffer, D.OC.buffer, D.levels.buffer, D.dry.buffer, D.PCA.buffer, D.first.buffer, D.VCA.buffer, D.VL.buffer, D.vfirst.buffer]; if (D.AREA) T.push(D.AREA.buffer, D.DRN.buffer, D.HEAD.buffer); if (D.roads) for (const k of ['P', 'H', 'B', 'L', 'K', 'T']) T.push(D.roads[k].buffer);
+  const T = [D.LK.buffer, D.OC.buffer, D.levels.buffer, D.dry.buffer, D.PCA.buffer, D.PA.buffer, D.first.buffer, D.VCA.buffer, D.VL.buffer, D.vfirst.buffer]; if (D.AREA) T.push(D.AREA.buffer, D.DRN.buffer, D.HEAD.buffer); if (D.roads) for (const k of ['P', 'H', 'B', 'L', 'K', 'T']) T.push(D.roads[k].buffer);
   // KEEP (the experimental environment is on): this worker keeps the world it made, rivers and all, to answer the diagnostic's
   // colours (TINT below) off the page's thread; so the arrays are copied to the page, not handed over.
   if (m.keep) { W.setWater(D); KEEP = { gen: m.gen, W }; self.postMessage({ t: 'water', gen: m.gen, ms: performance.now() - t0, D, evo, kept: true }); return; }

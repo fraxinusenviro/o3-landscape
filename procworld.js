@@ -142,6 +142,17 @@
     return out;
   }
 
+  /** What the rivers bring in from beyond a hydrology window NH cells a side, `cell` metres apart, centred on the square: for
+   *  each line (of [x, z], downstream, carrying `area`, each point's drained area in m², as a planet's streams do), its first
+   *  cell inside the window and the area known there, over `weight` (the planet's area is weighted by the climate's wetness:
+   *  its weight here makes it plain m² again): [{ k, a, id }], hydrology.js's inflow (it adds only what the window lacks). */
+  function inflowFor(lines, NH, cell, weight) {
+    const out = [], c = (NH - 1) / 2, wt = weight > 0 ? weight : 1;
+    for (const ln of lines) { if (!ln.area || ln.length < 2) continue; const cellOf = (q) => { const i = Math.round(q[0] / cell + c), j = Math.round(q[1] / cell + c); return i >= 0 && j >= 0 && i < NH && j < NH ? j * NH + i : -1; };
+      for (let q = 0; q < ln.length; q++) { const k = cellOf(ln[q]); if (k >= 0) { out.push({ k, a: ln.area[q] / wt, id: ln.id }); break; } } }
+    return out;
+  }
+
   /* ------------------------------------------------------------------------------------------------ the biomes */
   // The biomes used (ids are paint.js's), each with a natural colour for the preview, whether it is a forest (a forest has
   // a stand age) and the crown closure or cover it is painted at.
@@ -252,7 +263,7 @@
     }
     return { px, rgba: img, biomes: B };
   }
-  return { LANDFORMS, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, biomes, preview, makeNoise, fbm };
+  return { LANDFORMS, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, inflowFor, biomes, preview, makeNoise, fbm };
 });
 
 /* ------------------------------------------------------------------------------------------- the start screen's pane */
@@ -338,7 +349,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const hgrid = { z: hz, n: NH, hc, haloM: hc * cell, nodata: null, mappedLine: null, mappedWater: any ? mask : null };
     // The watercourses handed over as mapped ones: the river valley's stream, or a planet's own rivers (world.streams).
     let mapped = null; const reach = size * 0.75 + hc * cell * 1.5, line = world.stream(reach), lines = (line ? [line] : []).concat(world.streams ? world.streams(reach) : []).filter((l) => l.length > 1);
-    if (lines.length && window.HRDEMHydro) { mapped = { lines, polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines(lines.map((ln) => ln.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])), NH); }
+    if (lines.length && window.HRDEMHydro) { mapped = { lines, polys: [] }; hgrid.mappedLine = HRDEMHydro.rasterizeLines(lines.map((ln) => ln.map((q) => [q[0] / cell + (NH - 1) / 2, q[1] / cell + (NH - 1) / 2])), NH);
+      // A planet's river that comes in from beyond the window brings the globe's drained area with it (its line's area where it
+      // enters), so the square's drainage carries the same river, not only what falls on the square and its halo.
+      hgrid.inflow = PW.inflowFor ? PW.inflowFor(lines, NH, cell, world.wetWeight) : null; }
     let B = null; if (fresh && typeof PAINT !== 'undefined') { status('Laying out the biomes…', 'busy'); await tick(); B = world.layout ? world.layout(PAINT.n) : PW.biomes(world, PAINT.n); /* a square of a planet brings the globe's own biomes (planet.js) */ PAINT.incoming = { grid: B.grid, brushes: B.brushes }; }
     status('Growing the forest…', 'busy'); await tick();
     T.applyDEM(heights, size, size, { origin: [45, -63], georef: false, proc: world, detail: { values: dv, w, h: w }, hgrid, mapped, ...info });

@@ -338,7 +338,8 @@ stream begins), the ground is cut down by **stream-power incision**: deeper the 
 power) and the steeper the fall, at most 60 m, and never deeper than the ground round it stands, so a plain gets
 shallow swales and the mountains deep valleys. The floors are worked out downstream first, so **a valley's floor never
 rises downstream**: it runs down to the sea or its lake without a pit. Each valley has a **floor**, wider where a large
-river wanders over gentle ground (a **floodplain**, up to half a cell), and **sides** up to the ground, steep and
+river wanders over gentle ground (a **floodplain**: on level ground about eight times the river's width, so it grows
+with the river; up to half a cell), and **sides** up to the ground, steep and
 V-shaped in the hills, gentle in the lowlands. Rivers run on these floors. Where a steep stream or gully comes out on
 gentle ground (falling more than 12 % above, under 4 % below), it lays down an **alluvial fan**: a low cone up to 6 m
 high. The valleys show from closer than about six cells (fading out beyond, as the rivers' cuts do), and everything

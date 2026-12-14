@@ -208,8 +208,10 @@
    *              height of the ground round it, so a plain gets shallow swales and a mountain deep ones). From a fiftieth of a
    *              km² drained (gullies, well above where a stream begins); taken downstream first, so a valley's floor is never
    *              lower than the one it drains to, and reaches the sea or its lake. Each valley is a floor, wider where a large
-   *              river wanders over gentle ground (a floodplain), with sides up to the ground: steep and V-shaped in the hills,
-   *              gentle in the lowlands; within a cell of its line. The rivers run on these floors.
+   *              river wanders over gentle ground (a floodplain: on level ground three and a half of the river's widths
+   *              either side of it, a floor about eight times as wide as the channel, so it grows with the river), with
+   *              sides up to the ground: steep and V-shaped in the hills, gentle in the lowlands; within a cell of its line.
+   *              The rivers run on these floors.
    *   FANS       where a steep stream or gully comes out on gentle ground (falling more than 12 % above, under 4 % below), a
    *              low cone of what it brought down, up to 6 m high, sloping away at 6 % or more.
    * A lake in a dry climate (moisture under a quarter) is a salt pan, not water. The rivers are cut into the ground: their
@@ -303,8 +305,11 @@
     // The valleys' pieces (HV numbers each: a, b, the floor at a and b, the floor's half-width, the side's slope, the reach, the
     // kind: 0 a valley, 1 a fan), each listed under the cells at both its ends (so a point finds it among its nine cells).
     const HV = 12, VC = [], own = []; let fans = 0;
+    // The floodplain: FP channel widths either side of the river on gentle ground (a floor some eight times the channel's
+    // width), none on steep ground; a gully's as the stream it would carry. Held under half a cell, as the reach is.
+    const FP = 3.5;
     for (let k = 0; k < M; k++) { const r = RCV[k]; if (r < 0 || E[k] <= 0 || LK[k] >= 0) continue; const S = SL[k];
-      if (VD[k] > 0.3) { const flat = 1 - sstep(0.004, 0.05, S), Wf = Math.min(rmax * 0.5, (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + Math.min(0.45 * cell, 0.02 * Math.sqrt(A[k])) * flat);
+      if (VD[k] > 0.3) { const flat = 1 - sstep(0.004, 0.05, S), Wf = Math.min(rmax * 0.5, (A[k] >= A0 ? width(A[k]) / 2 : 0) + 1 + FP * width(A[k]) * flat);
         const D = Math.min(VF[k] < F[k] ? F[k] - VF[k] : 0, (rmax - Wf) * 1.2); if (D > 0.3) { const side = Math.max(0.22 + 0.5 * sstep(0.02, 0.2, S), D / Math.max(1, rmax - Wf)), a = at(k), b = at(r);
           VC.push(a[0], a[1], a[2], b[0], b[1], b[2], VF[k], VF[r], Wf, side, Math.min(rmax, Wf + D / side + 4), 0); own.push(k, r); } }
       // A FAN where a steep stream (or gully) comes out on gentle ground, and is not yet a large river: a low cone of what it brought down.
@@ -1008,7 +1013,7 @@
     const cl = [0, 0];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const o = j * g + i, q = o * VERT_BYTES, si = clamp(i, 1, n + 1), sj = clamp(j, 1, n + 1), k = sj * g + si; if (W[k]) { U8[q + 40] = 128; continue; }
       const conc = clamp(CV[o] * 18, -1, 1), dx = D[k * 3], dy = D[k * 3 + 1], dz = D[k * 3 + 2], sl = SLP[o]; world.climate(dx, dy, dz, Math.max(0, E[k]), cl);
-      let bank = 0, sed = 0; if (H && res < 80) { const a = H.ask(dx, dy, dz); if (a.d < Infinity) { const hw = a.w / 2; bank = 1 - sstep(hw, hw + 10 + a.w * 2, a.d); sed = (1 - sstep(hw, hw + 3 + a.w * 0.6, a.d)) * (1 - sstep(4, 14, sl)); } if (a.lakeNear >= 0) bank = Math.max(bank, 0.5 * (1 - sstep(0, 3, E[k] - H.lakeLevel(a.lakeNear)))); }
+      let bank = 0, sed = 0; if (H && res < 80) { const a = H.ask(dx, dy, dz); if (a.d < Infinity) { const hw = a.w / 2; bank = 1 - sstep(hw, hw + 2 + a.w, a.d); /* the bank: wet ground a channel's width from the water, not the whole floor */ sed = (1 - sstep(hw, hw + 3 + a.w * 0.6, a.d)) * (1 - sstep(4, 14, sl)); } if (a.lakeNear >= 0) bank = Math.max(bank, 0.5 * (1 - sstep(0, 3, E[k] - H.lakeLevel(a.lakeNear)))); }
       const wet = clamp(0.5 * sstep(0.05, 0.7, conc) + 0.7 * bank + 0.5 * (cl[1] - 0.45), 0, 1), talus = TL[o] * (1 - CL[o]) * (1 - sstep(38, 46, sl)) * (0.55 + 0.45 * sstep(-0.1, 0.5, conc));
       U8[q + 40] = Math.round(clamp(128 - conc * 127, 1, 255)); U8[q + 41] = Math.round(wet * 255); U8[q + 42] = Math.round(clamp(talus, 0, 1) * 255); U8[q + 43] = Math.round(sed * 255); }
   }

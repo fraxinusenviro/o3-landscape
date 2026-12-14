@@ -88,10 +88,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     else $p('plLegend').innerHTML = Object.entries(sv.share).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([b, v]) => `<span><i style="background:rgb(${PL.BIOMES[b].rgb.join(',')})"></i>${PL.BIOMES[b].name} ${v >= 0.01 ? Math.round(v * 100) : '<1'}%</span>`).join('') + (L === 'water' ? '<span><i style="background:rgb(70,128,172)"></i>Rivers and lakes</span>' : '');
     donut(sv);
   }
-  /* LAND COVER (the Ecology tab): the share of the land in each biome, as a ring; the eight largest named, the rest together. */
+  /* LAND COVER (the Ecology tab): the share of the land (the sea's biomes left out) in each biome, as a ring; the eight largest named, the rest together. */
   function donut(sv) {
     const cv = $p('plDonut'), key = $p('plDonutKey'); if (!cv || !key) return;
-    const all = Object.entries(sv.share).sort((a, b) => b[1] - a[1]), top = all.slice(0, 8), rest = all.slice(8).reduce((s, [, v]) => s + v, 0);
+    const all = Object.entries(sv.share).filter(([b]) => PL.BIOMES[b] && !PL.BIOMES[b].sea).sort((a, b) => b[1] - a[1]), top = all.slice(0, 8), rest = all.slice(8).reduce((s, [, v]) => s + v, 0);
     const parts = top.map(([b, v]) => [PL.BIOMES[b].name, v, `rgb(${PL.BIOMES[b].rgb.join(',')})`]); if (rest > 0.001) parts.push(['Other', rest, '#59616b']);
     const tot = parts.reduce((s, p) => s + p[1], 0) || 1, g = cv.getContext('2d'), W = cv.width, c = W / 2, R = W / 2 - 4, r = R * 0.62; let a0 = -Math.PI / 2;
     g.clearRect(0, 0, W, W);

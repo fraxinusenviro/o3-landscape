@@ -95,3 +95,20 @@ test('driving responds to surface, grade and braking, and resets the view on exi
   for(let i=0;i<8;i++)flat.tick({brake:true},.1);
   assert.equal(flat.s.speed,0);
 });
+test('stream crossings provide a continuous driveable deck above the channel',()=>{
+  assert.ok(surface.bridges.length>0);
+  for(const b of surface.bridges){
+    const a=surface.sample(b.x,b.z);
+    assert.ok(a.river<0&&a.depth>0&&a.wadeDepth===0);
+    assert.ok(a.y-a.renderY>1);
+    let previous;
+    for(let d=-b.margin-.5;d<=b.margin+.5;d+=.25){
+      const y=surface.sample(b.x+d*b.ux,b.z+d*b.uz).y;
+      if(previous!==undefined)assert.ok(Math.abs(y-previous)<.18);
+      previous=y;
+    }
+    const c=T.controller(surface,b.x,b.z);
+    assert.ok(c.mode('drive'));
+    assert.ok(Math.abs(c.s.y-a.y-2.1)<1e-8);
+  }
+});

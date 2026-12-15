@@ -99,7 +99,23 @@
         }
       return false;
     }
-    return {sample,blocked,tree,trunk,height:world.height,limit:g.span/2-2};
+    // A half-metre lattice, streamed in 8 m blocks. Keep the road
+    // shoulder, open water, bare substrates and building footprints clear.
+    function grassBlock(i,j){
+      const points=[],a={};
+      for(let u=i*16;u<i*16+16;u++)for(let v=j*16;v<j*16+16;v++){
+        const x=(u+mix(u,v,11))*.5,z=(v+mix(u,v,12))*.5;
+        sample(x,z,a);
+        const [woods,heath,rock,sand]=materials[a.biome];
+        if(rock||sand||a.depth>-.06||a.river<.4||a.road<.9||blocked(x,z,.3))continue;
+        const patch=offset(x/4,z/4);
+        if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
+        const h=(.16+.27*mix(u,v,14))*(1-.3*woods+.24*patch);
+        points.push(x,a.ground-.035,z,h,heath,mix(u,v,15));
+      }
+      return new Float32Array(points);
+    }
+    return {sample,blocked,tree,trunk,grassBlock,height:world.height,limit:g.span/2-2};
   }
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
@@ -139,7 +155,12 @@
       s.yaw=Math.atan2(line[1][0]-x,z-line[1][1]);
     }
     function follow(dt){
-      s.speed=Math.min(s.speed+4*dt,18,Math.sqrt(10*(route.length-route.progress)));
+      // Check heading changes ahead to brake before tight bends.
+      const [a,b]=route.point(route.progress+10),[u2,v2]=route.point(route.progress+28);
+      const bend=Math.abs(Math.atan2((a-s.x)*(v2-b)-(b-s.z)*(u2-a),
+        (a-s.x)*(u2-a)+(b-s.z)*(v2-b)));
+      const target=Math.min(18,Math.sqrt(60/Math.max(.01,bend)),Math.sqrt(10*(route.length-route.progress)));
+      s.speed+=clamp(target-s.speed,-6*dt,4*dt);
       let move=Math.min(route.length-route.progress,s.speed*dt);
       while(move>0){
         const step=Math.min(.35,move),[x,z]=route.point(route.progress+step);
@@ -167,6 +188,7 @@
     function place(x,z,altitude=150){
       stopTour();
       s.x=clamp(x,-surface.limit,surface.limit);s.z=clamp(z,-surface.limit,surface.limit);
+      s.bodyPitch=0;s.eyeY=null;
       s.mode='fly';s.y=at().y+altitude;s.speed=0;s.message='';s.pitch=-.42;
     }
     function mode(next){
@@ -175,11 +197,28 @@
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
+      s.bodyPitch=0;s.eyeY=null;
       s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?2.1:1.74);
       return true;
     }
     function tick(input,dt){
       dt=clamp(dt,0,.1);
+      step(input,dt);
+      if(s.mode==='drive'){
+        // Dampen the view independently of the collision surface.
+        const {grade,height}=axles();
+        s.bodyPitch+=(Math.atan(grade)-s.bodyPitch)*(1-Math.exp(-6*dt));
+        const eye=s.eyeY??s.y;
+        s.eyeY=clamp(eye+(height+2.1-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
+      }
+      return s;
+    }
+    function axles(){
+      const x=Math.sin(s.yaw)*1.45,z=-Math.cos(s.yaw)*1.45;
+      const front=surface.sample(s.x+x,s.z+z).y,rear=surface.sample(s.x-x,s.z-z).y;
+      return {grade:clamp((front-rear)/2.9,-.7,.7),height:(front+rear)*.5};
+    }
+    function step(input,dt){
       const fly=s.mode==='fly',drive=s.mode==='drive',here=at();
       const axis=key=>clamp(input[key]||0,-1,1);
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
@@ -187,12 +226,23 @@
         if(forward||side||turn||input.brake)stopTour();
         else return follow(dt);
       }
-      const reverse=s.speed<0?-1:1;
-      s.yaw+=dt*(turn*1.65+(drive?side*reverse*clamp(Math.abs(s.speed)*.46,0,1.28):0));
+      const steer=clamp(side+turn,-1,1);
+      // Bicycle model with reduced steering lock at road speeds.
+      s.yaw+=dt*(drive?s.speed/2.9*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const max=fly?(input.fast?260:62):drive?(here.road<.6?26:10):(input.fast?5.8:2.1);
-      const goal=forward*(drive&&forward<0?6:max),rate=drive?(input.brake?22:forward?7:5):max*8;
-      s.speed+=clamp((input.brake?0:goal)-s.speed,-rate*dt,rate*dt);
+      const road=here.road<.6;
+      const max=fly?(input.fast?260:62):drive?(road?(here.paved?26:17):10):(input.fast?5.8:2.1);
+      const stopping=input.brake||(drive&&s.speed*forward<0);
+      const goal=stopping?0:forward*(drive&&forward<0?6:max);
+      let rate=max*8;
+      if(drive){
+        const grip=road?(here.paved?1:.78):.57;
+        const slope=9.81*axles().grade;
+        if(stopping)rate=12*grip;
+        else if(forward&&Math.abs(goal)>Math.abs(s.speed))rate=Math.max(.6,6*grip-slope*Math.sign(forward));
+        else rate=Math.max(.4,1.6+(1-grip)*6+slope*Math.sign(s.speed));
+      }
+      s.speed+=clamp(goal-s.speed,-rate*dt,rate*dt);
       const strafe=drive?0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
       const distance=Math.hypot(dx,dz),steps=fly?1:Math.max(1,Math.ceil(distance/.36));
@@ -253,8 +303,18 @@
     return {edge,idx:new Uint16Array(idx)};
   }
   const layout=topology();
+  // The last four channels carry forest floor, heath, exposed rock and
+  // beach fractions. Grass takes the remaining area. Interpolate across ecotones.
+  const STRIDE=13;
+  function material(name){
+    if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat')return [0,0,0,1];
+    if(name==='outcrop'||name==='lichen')return [0,0,1,0];
+    if(['barren','bog','blueberry','krummholz','thicket'].includes(name))return [0,1,0,0];
+    return PW.BIOMES[name]?.[1]?[1,0,0,0]:[0,0,0,0];
+  }
+  const materials=I.names.map(material);
   function mesh(t,surface){
-    const v=new Float32Array(((N+1)**2+layout.edge.length)*9),a={},step=t.w/N;
+    const v=new Float32Array(((N+1)**2+layout.edge.length)*STRIDE),a={},step=t.w/N;
     for(let j=0,k=0;j<=N;j++)for(let i=0;i<=N;i++){
       const x=t.x+i*step,z=t.z+j*step;
       surface.sample(x,z,a);
@@ -263,6 +323,8 @@
       v[k++]=c[0]/255;v[k++]=c[1]/255;v[k++]=c[2]/255;
       v[k++]=a.depth;v[k++]=a.road;v[k++]=a.paved?1:0;
       if(a.river<3&&a.road>.1)v[k-3]=Math.max(a.depth,-a.river*.2);
+      const weights=materials[a.biome];
+      for(let c=0;c<4;c++)v[k++]=weights[c];
     }
     // Project the nearby crowns onto the ground along the sun vector.
     // Generate from a halo so shading agrees across visible tile boundaries.
@@ -282,14 +344,14 @@
             }
         }
       for(let k=0;k<shade.length;k++)if(shade[k]){
-        for(let c=3;c<6;c++)v[k*9+c]*=1-shade[k];
+        for(let c=3;c<6;c++)v[k*STRIDE+c]*=1-shade[k];
       }
     }
-    let offset=(N+1)**2*9;
+    let offset=(N+1)**2*STRIDE;
     for(const i of layout.edge){
-      v.copyWithin(offset,i*9,i*9+9);v[offset+1]-=step*2.5;offset+=9;
+      v.copyWithin(offset,i*STRIDE,(i+1)*STRIDE);v[offset+1]-=step*2.5;offset+=STRIDE;
     }
     return v;
   }
-  return {surface,controller,tiles,mesh,indices:layout.idx};
+  return {surface,controller,tiles,mesh,material,STRIDE,indices:layout.idx};
 });

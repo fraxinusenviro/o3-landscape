@@ -181,6 +181,19 @@
     }
     // Scatter low stones on dry banks, exposed rock and heath. Keep travel
     // corridors clear, and embed the meshes in the same heightfield as trees.
+    function flightFloor(x,z,base){
+      let floor=base;
+      for(const b of homes.get(x,z)||[]){
+        if(nearWall(b.rings[0],x,z,2))floor=Math.max(floor,world.height(b.x,b.z)+(b.height||6)+4);
+      }
+      for(let i=Math.floor((x-4)/6);i<=Math.floor((x+4)/6);i++){
+        for(let j=Math.floor((z-4)/6);j<=Math.floor((z+4)/6);j++){
+          const t=tree(i,j);
+          if(t&&Math.hypot(t.x-x,t.z-z)<Math.max(1.5,.24*t.h))floor=Math.max(floor,t.y+t.h);
+        }
+      }
+      return floor;
+    }
     function rockBlock(i,j){
       const groups=[[],[],[]],a={};
       for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
@@ -197,7 +210,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {sample,blocked,tree,trunk,grassBlock,rockBlock,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {sample,blocked,tree,trunk,grassBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -241,9 +254,95 @@
     for(let i=1;i<line.length;i++)length+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
     return {line,length,gap:nearest.gap};
   }
+  const FLIGHT_SPEEDS=Object.freeze([12,62,130]);
+  const FLIGHT_CLEARANCE=3,FLIGHT_CEILING=12000;
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
     const at=()=>surface.sample(s.x,s.z);
+    s.altitudeMode='asl';s.speedIndex=1;
+    let vx=0,vz=0;
+    function altitudeDatum(){
+      return s.altitudeMode==='agl'?at().y:0;
+    }
+    function setAltitude(value){
+      if(s.mode!=='fly'||!Number.isFinite(value))return;
+      s.altitudeTarget=clamp(value,s.altitudeMode==='agl'?FLIGHT_CLEARANCE:0,FLIGHT_CEILING);
+    }
+    function nudgeAltitude(delta){
+      setAltitude(s.altitudeTarget+delta);
+    }
+    function toggleAltitudeMode(){
+      if(s.mode!=='fly')return;
+      s.altitudeMode=s.altitudeMode==='agl'?'asl':'agl';
+      setAltitude(s.y-altitudeDatum());
+    }
+    function cycleSpeed(){
+      s.speedIndex=(s.speedIndex+1)%FLIGHT_SPEEDS.length;
+    }
+    function stopFlight(){
+      if(s.mode!=='fly')return;
+      s.cruise=false;vx=vz=0;s.speed=0;s.verticalSpeed=0;
+      setAltitude(s.y-altitudeDatum());
+    }
+    function fly(input,dt){
+      const axis=key=>clamp(input[key]||0,-1,1);
+      const turn=axis('turn'),lift=axis('lift');
+      const direct=axis('forward'),side=axis('side');
+      if(direct<0||input.brake)s.cruise=false;
+      s.yaw+=turn*1.65*dt;
+      s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
+      const forward=s.cruise?1:direct;
+      const scale=Math.max(1,Math.hypot(forward,side));
+      const max=input.fast?260:FLIGHT_SPEEDS[s.speedIndex];
+      const east=Math.sin(s.yaw),north=Math.cos(s.yaw);
+      const targetX=input.brake?0:(forward*east+side*north)*max/scale;
+      const targetZ=input.brake?0:(side*east-forward*north)*max/scale;
+      const response=1-Math.exp(-(input.brake?15:5)*dt);
+      vx+=(targetX-vx)*response;vz+=(targetZ-vz)*response;
+      if(!forward&&!side&&Math.hypot(vx,vz)<.04)vx=vz=0;
+      const startX=s.x,startZ=s.z;
+      const x=clamp(s.x+vx*dt,-surface.limit,surface.limit),z=clamp(s.z+vz*dt,-surface.limit,surface.limit);
+      const boundary=x!==s.x+vx*dt||z!==s.z+vz*dt;
+      if(x!==s.x+vx*dt)vx=0;
+      if(z!==s.z+vz*dt)vz=0;
+      s.x=x;s.z=z;s.speed=Math.hypot(vx,vz);
+      const floor=at().y;
+      const limit=input.fast?55:s.speedIndex===0?9:24;
+      if(lift){
+        if(!s.lifting)setAltitude(s.y-altitudeDatum());
+        nudgeAltitude(lift*limit*dt);
+      }else if(s.lifting){
+        setAltitude(s.y-altitudeDatum());
+      }
+      s.lifting=!!lift;
+      const planned=clamp(altitudeDatum()+s.altitudeTarget,floor+FLIGHT_CLEARANCE,FLIGHT_CEILING);
+      let safe=floor+FLIGHT_CLEARANCE;
+      const obstacle=surface.flightFloor?.(x,z,floor)??floor;
+      safe=Math.max(safe,obstacle+FLIGHT_CLEARANCE);
+      const segments=Math.ceil(Math.hypot(x-startX,z-startZ)/4);
+      for(let i=1;i<segments;i++){
+        const px=startX+(x-startX)*i/segments,pz=startZ+(z-startZ)*i/segments;
+        const ground=surface.sample(px,pz).y;
+        safe=Math.max(safe,(surface.flightFloor?.(px,pz,ground)??ground)+FLIGHT_CLEARANCE);
+      }
+      let anticipate=safe;
+      // Look beneath the flight path so the floor can raise the camera
+      // before a ridge. Leave the selected altitude intact for open terrain.
+      for(const time of [.18,.42,.8]){
+        const px=clamp(x+vx*time,-surface.limit,surface.limit),pz=clamp(z+vz*time,-surface.limit,surface.limit);
+        const ground=surface.sample(px,pz).y;
+        const top=surface.flightFloor?.(px,pz,ground)??ground;
+        anticipate=Math.max(anticipate,top+FLIGHT_CLEARANCE);
+      }
+      const target=clamp(Math.max(planned,anticipate),safe,FLIGHT_CEILING);
+      const rate=clamp((target-s.y)*2.8,-limit,anticipate>planned?Math.max(60,limit):limit);
+      const smooth=1-Math.exp(-7*dt);
+      const vertical=s.verticalSpeed+(rate-s.verticalSpeed)*smooth;
+      const y=clamp(s.y+vertical*dt,safe,FLIGHT_CEILING);
+      s.verticalSpeed=dt?(y-s.y)/dt:0;
+      s.y=y;
+      s.message=boundary?'Ocean boundary':anticipate>altitudeDatum()+s.altitudeTarget+.5?'Clearance assist':'';
+    }
     // Optional guided drive along the generated network. Keep arc length
     // in metres. Manual input takes over at the current speed and position.
     let route=null;
@@ -335,10 +434,12 @@
       stopTour();
       s.x=clamp(x,-surface.limit,surface.limit);s.z=clamp(z,-surface.limit,surface.limit);
       s.bodyPitch=0;s.eyeY=null;
-      s.mode='fly';s.y=at().y+altitude;s.speed=0;s.message='';s.pitch=-.42;
+      s.mode='fly';s.y=clamp(at().y+altitude,at().y+FLIGHT_CLEARANCE,FLIGHT_CEILING);
+      stopFlight();s.lifting=false;s.message='';s.pitch=-.42;
     }
     function mode(next){
       stopTour();
+      if(next==='fly'&&s.mode==='fly')return true;
       if(next==='fly'){place(s.x,s.z,Math.max(35,s.y-at().y));return true;}
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
@@ -365,7 +466,8 @@
       return {grade:clamp((front-rear)/2.9,-.7,.7),height:(front+rear)*.5};
     }
     function step(input,dt){
-      const fly=s.mode==='fly',drive=s.mode==='drive',here=at();
+      if(s.mode==='fly'){fly(input,dt);return s;}
+      const drive=s.mode==='drive',here=at();
       const axis=key=>clamp(input[key]||0,-1,1);
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
       if(route){
@@ -377,7 +479,7 @@
       s.yaw+=dt*(drive?s.speed/2.9*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const road=here.road<.6;
-      const max=fly?(input.fast?260:62):drive?(road?(here.paved?26:17):10):(input.fast?5.8:2.1);
+      const max=drive?(road?(here.paved?26:17):10):(input.fast?5.8:2.1);
       const stopping=input.brake||(drive&&s.speed*forward<0);
       const goal=stopping?0:forward*(drive&&forward<0?6:max);
       let rate=max*8;
@@ -391,13 +493,13 @@
       s.speed+=clamp(goal-s.speed,-rate*dt,rate*dt);
       const strafe=drive?0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
-      const distance=Math.hypot(dx,dz),steps=fly?1:Math.max(1,Math.ceil(distance/.36));
+      const distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.36));
       if(distance>0){
         s.message='';
         for(let i=0;i<steps;i++){
           const nx=s.x+dx/steps,nz=s.z+dz/steps;
           let reason=Math.max(Math.abs(nx),Math.abs(nz))>surface.limit?'Ocean boundary':'';
-          if(!reason&&!fly){
+          if(!reason){
             reason=groundCheck(nx,nz,drive);
             const next=surface.sample(nx,nz);
             if(!reason&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps)reason='Steep slope';
@@ -407,11 +509,11 @@
         }
       }
       const floor=at().y;
-      s.y=fly?clamp(s.y+axis('lift')*(input.fast?130:28)*dt,floor+3,12000):floor+(drive?2.1:1.74);
+      s.y=floor+(drive?2.1:1.74);
       return s;
     }
     place(x,z);
-    return {s,place,mode,tick,tour,startRoute,inspectRoute};
+    return {s,place,mode,tick,tour,startRoute,inspectRoute,setAltitude,nudgeAltitude,toggleAltitudeMode,cycleSpeed,stopFlight};
   }
   // Planar quadtree with shared nodes and skirts. The tile list is bounded
   // by screen distance, independent of the area already travelled.
@@ -499,5 +601,5 @@
     }
     return v;
   }
-  return {surface,controller,roadRoute,tiles,mesh,material,STRIDE,indices:layout.idx};
+  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,indices:layout.idx};
 });

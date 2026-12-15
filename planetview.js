@@ -353,19 +353,20 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDep,vKind,vIce;
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce;
 void main(){vec3 rel=aPos.xyz+uOff;
   // Geomorphing: toward the far end of the distances a tile is drawn at, it eases into its parent's shape (planet.js buildTile's
   // morph), so when the parent takes its place, or it takes the parent's, the ground does not jump.
-  {float mo=smoothstep(uMorph.x,uMorph.y,length(rel));if(mo>0.)rel+=normalize(uCam+rel)*aMo*mo;}vDep=aPos.w;vKind=floor(aNrm.w*127.+.5);vIce=0.;if(vKind>15.5){vKind-=16.;vIce=1.;}if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
+  {float mo=smoothstep(uMorph.x,uMorph.y,length(rel));if(mo>0.)rel+=normalize(uCam+rel)*aMo*mo;}vDepth=aPos.w;vShore=aShore;float vKind=floor(aNrm.w*127.+.5);vIce=0.;if(vKind>15.5){vKind-=16.;vIce=1.;}if(vKind>7.5){vKind-=8.;if(uPass>1.5)rel+=normalize(uCam+rel)*uSink;} // the skirt: hung under the ground's edge, but the water's surface keeps to its level
   // The ground pass (1) lays the ground under the water where it is seen to be: raised by the water's bending of the light
   // (straight down, it looks three quarters as deep; at a slant, shallower still), as it truly lies only from under the water.
   // The water's pass (2) and the one-pass drawing (0) keep the water's surface.
-  if(uPass>.5&&uPass<1.5&&vDep>0.){vec3 u0=normalize(uCam+rel);float ci=clamp(dot(-rel,u0)/max(length(rel),1e-3),0.,1.);rel-=u0*(uUnder>.5?vDep:vDep*ci/sqrt(1.7769-(1.-ci*ci)));}
+  if(uPass>.5&&uPass<1.5&&vDepth>0.){vec3 u0=normalize(uCam+rel);float ci=clamp(dot(-rel,u0)/max(length(rel),1e-3),0.,1.);rel-=u0*(uUnder>.5?vDepth:vDepth*ci/sqrt(1.7769-(1.-ci*ci)));}
   // In the water's pass a dry vertex beside the water is brought down to the water's level (it carries its height above it):
   // the water's surface is then level out to its edge, and does not climb the bank on the triangles that cross it.
-  if(uPass>1.5&&vDep<0.)rel-=normalize(uCam+rel)*min(-vDep,40.);
+  if(uPass>1.5&&vDepth<0.)rel-=normalize(uCam+rel)*min(-vDepth,40.);
+  vWaterKind=vKind;vWaterShare=step(.5,vKind);
   vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
    * a river, the most turbid, with quick small ripples. Its colour is what the water scatters back and what comes up from
@@ -401,7 +402,7 @@ uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTi
 uniform vec4 uDbg;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
-in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDep,vKind,vIce;out vec4 o;
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
@@ -596,7 +597,11 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   col*=1.-(gl-.5)*1.1*steep*clamp(w[4]+w[8]+w[9]+.3,0.,1.); // the gullies' beds darker (damp, in shade), the ribs between them lighter
   col=mix(col,vec3(.84,.87,.91)*mix(vec3(1.),vec3(.9,.95,1.04),sCav),snow);rough=mix(rough,.4,snow);
   return vec4(col,clamp(rough,.15,1.));}
-void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e-3);bool wet=vDep>0.;if(uPass>1.5&&!wet)discard;
+void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e-3);float edgeWidth=max(fwidth(vShore),.001);
+  bool wet=vShore>0.;if(uPass>1.5&&!wet)discard;
+  float vKind=floor(vWaterKind/max(.001,vWaterShare)+.5);
+  float vDep=max(0.,vDepth);
+  float shoreCover=smoothstep(0.,edgeWidth,vShore);
   vec3 wp=uCam+vRel,up=normalize(wp),n=normalize(vN);float dist=length(vRel);vec3 v=-vRel/max(dist,1e-4);
   float day=clamp(dot(vSun,vec3(.3,.5,.2))*1.4,0.,1.),cs=cloudShade(wp,uSunDir);vec2 shd=off(64)?vec2(1.,0.):shadowAt(vRel,n);vec3 sun=vSun*cs*uSunT*shd.x;
   vec3 alb=pow(vCol.rgb,vec3(2.2)),alb0=alb;float fine=exp(-dist/900.);float kind=wet?max(vKind,1.):0.;vec3 ng=n;
@@ -710,6 +715,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
     float ndl=max(dot(ni,uSunDir),0.),rg=mix(.12,.42,sn);vec3 hv=normalize(uSunDir+v);float nh=max(dot(ni,hv),0.),a2=pow(rg,4.),dd=nh*nh*(a2-1.)+1.,Dg=a2/(3.14159*dd*dd),Fr=.02+.98*pow(1.-max(dot(ni,v),0.),5.);
     vec3 sky=mix(vec3(.5,.6,.72),vec3(.16,.3,.6),clamp(dot(reflect(-v,ni),up),0.,1.))*day;
     c=ice*(sun*ndl*2.6+amb*1.15)+sun*ndl*2.6*Dg*Fr*.25*3.14159+sky*Fr*(1.-sn)*.3;alpha=1.;}
+  if(uPass>1.5)alpha*=shoreCover;
   if(uUnder>.5){vec3 T=exp(-uWExt*dist);o=vec4(tone(c*T+uWCol*(1.-T)),alpha);}
   else{vec3 rim=uHalo.w>0.?halo(wp,0.,1.)*pow(1.-max(dot(v,up),0.),5.)*.5:vec3(0.);o=vec4(tone(c*vTr+vIn*uFogT+rim),alpha);}
   // The developer's views: colour alone (unlit, with no air), the normal, the materials' shares, the tile's level.
@@ -1168,7 +1174,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function upload(t) {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 409.6) + 409.6) % 409.6), water: t.water || 0, skirt: t.skirt || 0 };
   }

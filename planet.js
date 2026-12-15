@@ -1077,16 +1077,16 @@ function oceanCells(M, NB, Z) {
     for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i, b = a + 1, c = a + g, d = c + 1; ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; }
     return ix;
   }
-  const VERT_BYTES = 48;
+  const VERT_BYTES = 52;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
-   *  data (ArrayBuffer of (n + 3)² vertices of VERT_BYTES (48) bytes: position relative to the centre and −height as 4 floats, the
+   *  data (ArrayBuffer of (n + 3)² vertices of VERT_BYTES (52) bytes: position relative to the centre and signed water depth as 4 floats, the
    *  normal and the water's kind (0 none, 1 sea, 2 lake, 3 river; + 8 on the skirt) as 4 signed bytes, colour and tree cover as 4 unsigned bytes,
    *  the shares of the eight GROUNDS as 8 unsigned bytes, the water's flow as 4 signed bytes (a river: which way it runs, along
    *  the ground; the sea: which way the shore lies; and in the fourth, a river's speed, 28 to 1 m/s), and the ground's make
    *  as 4 unsigned bytes (cliff, scree, boulders, and white water on a river), the lie of the land as 4 unsigned bytes
    *  (see LANDFORM below), and the morph as a float: how far the parent tile's surface lies above this one's here (m,
    *  along the up), so that as a tile nears the distance it is swapped for its parent the shader can ease it into the
-   *  parent's shape and the swap shows nothing), min, max (heights of the ground), water (a bit for each kind in it),
+   *  parent's shape and the swap shows nothing), followed by the signed shoreline field as a float, min, max (heights of the ground), water (a bit for each kind in it),
    *  bio (each vertex's biome, as an index into BIOME_IDS: its colour no longer says which it is) }.
    *  The colour, tree cover and ground of a vertex are the land cover's (see make's cover): a forest biome with its
    *  forest thinned or taken off has the colour and ground of its open country, in the share the canopy has gone.
@@ -1099,15 +1099,33 @@ function oceanCells(M, NB, Z) {
    *  from it and the shoreline is as sharp as the picture, not as the mesh. The colour under water is the bed's. */
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
-    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0], RV = new Uint8Array(g * g), Hq = world.hydro;
+    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), shore = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0], RV = new Uint8Array(g * g), Hq = world.hydro;
     faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0; const clF = [0, 0];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
       Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e;
-      // Beside a river, the shore is told by how far the bank is, not by the height alone: the ground beside a
-      // lowland river is nearly level with its water, and a shore found from heights that close would follow the mesh's own
-      // vertices in steps. With the distance, the water's edge between two vertices falls on the river's bank.
-      if (Hq && res < 12) { const q = Hq.ask(d[0], d[1], d[2]), so = q.ww > 0 ? q.d - q.ww / 2 : Infinity; if (so < 6) { RV[k] = so <= 0 ? 1 : 0; const sl = 2 * q.D / q.w; if (!kind && so > 0) S[k] = Math.min(S[k], -so * sl); } } D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
+      // Sample a continuous outline independently of depth. Shallow lake
+      // shelves and tall dry banks have very different depth gradients, which
+      // otherwise pull the interpolated zero to the wet vertices.
+      let margin = S[k];
+      if (Hq) {
+        const q = Hq.ask(d[0], d[1], d[2]);
+        const lake = q.lakeNear >= 0 ? q.mask * (1 - LAKE_T) * Hq.cell : -Infinity;
+        const bank = q.ww > 0 ? q.d - q.ww / 2 : Infinity;
+        const riverLevel = q.c === 1 ? q.Le - q.D / 2 : q.Le;
+        const flowing = q.g > 0.02 && riverLevel > q.S + 0.05;
+        if (kind === 2) margin = lake;
+        else if (kind === 3) margin = -bank;
+        else if (!kind) {
+          const inland = Math.max(lake, flowing ? -bank : -Infinity);
+          if (Number.isFinite(inland)) margin = inland;
+          if (flowing && bank < Math.max(6, res * 2) && (lake === -Infinity || -bank > lake))
+            S[k] = Math.min(-0.001, riverLevel - e);
+        }
+        if (res < 12 && bank <= 0) RV[k] = 1;
+      }
+      shore[k] = kind ? Math.max(margin, 0.001) : Math.min(margin, -0.001);
+      D[k * 3] = d[0]; D[k * 3 + 1] = d[1]; D[k * 3 + 2] = d[2]; P[k * 3] = d[0] * r - cx; P[k * 3 + 1] = d[1] * r - cy; P[k * 3 + 2] = d[2] * r - cz;
     }
     const data = new ArrayBuffer(g * g * VERT_BYTES), F = new Float32Array(data), I8 = new Int8Array(data), U8 = new Uint8Array(data), skirt = tileEdge(R, L) * 0.1 + 1, FW = VERT_BYTES / 4;
     const bn = world.bn || (world.bn = makeNoise3(world.p.seed * 13 + 5)), H = world.hydro, peak = world.peak, CL = new Float32Array(g * g), SLP = new Float32Array(g * g), BIO = new Uint8Array(g * g), cvr = world.cover || null;
@@ -1123,7 +1141,8 @@ function oceanCells(M, NB, Z) {
       // The land cover: where a forest is thinned or gone, its open country's colour and ground show in the share the canopy has gone.
       let col = wet ? B.bed || BED : B.rgb, gr = B.ground, canopy = B.trees; BIO[o] = BIOME_INDEX[id] || 0; SLP[o] = slope;
       if (!wet && cvr) { const cv = cvr(dx, dy, dz, id), kk = clamp(cv.k, 0, 1.25); canopy = cv.c; if (cv.open !== id && kk < 0.999) { const O = BIOMES[cv.open], t = Math.min(kk, 1); col = mixc(O.rgb, B.rgb, t); gr = mixg(O.ground, B.ground, t); } else if (kk > 1) col = col.map((v) => v * (1 - 0.5 * (kk - 1))); }
-      F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.02) : Math.min(S[k], -0.01);
+      F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.001) : Math.min(S[k], -0.001);
+      F[o * FW + 12] = id === 'seaice' ? -Math.max(0.001, Math.abs(shore[k])) : shore[k];
       const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0) + (wet && W[k] > 1 && world.climate(dx, dy, dz, Math.max(0, e), clF)[0] < 0.1 ? 16 : 0); // +16: a lake or river frozen over (as cold as the ice biome)
       if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
         let r0 = col[0], g0 = col[1], b0 = col[2], tr = canopy, nn = 1;

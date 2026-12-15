@@ -505,8 +505,10 @@
     }):[];
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
-    const pickup=root.ozoneTravelPickup?.();
-    const vehicle=pickup?make(pickup,grid):null;
+    const vehicles=new Map();
+    function vehicleMesh(id,data){
+      if(!gl.isContextLost()&&!vehicles.has(id))vehicles.set(id,{...make(data,grid),vertices:data.length/T.STRIDE});
+    }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
@@ -515,16 +517,18 @@
     attr(5,3,osm.stride,3);attr(6,1,osm.stride,9);
     const cache=new Map();
     let frame=0,land=[],forest=[],grass=[],last='',farKey='';
-    let farCount=0;
+    let farCount=0,previousSplit=new Set();
     function get(id,create){
       if(!cache.has(id))cache.set(id,create());
       const m=cache.get(id);m.frame=frame;return m;
     }
     function update(s,full){
-      const id=[full,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
+      const id=[full,s.mode,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
       if(id===last)return;
       last=id;frame++;
-      land=T.tiles(s,surface.limit).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid)));
+      const split=new Set();
+      land=T.tiles(s,surface.limit,previousSplit,split).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid)));
+      previousSplit=split;
       forest=[];
       if(s.agl<355){
         const cx=Math.floor(s.x/96),cz=Math.floor(s.z/96);
@@ -621,16 +625,18 @@
         cache.delete(key);
       }
     }
-    return function render(s,time,full=true,chase=false){
+    function render(s,time,full=true,chase=false){
       s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
       gl.uniform1f(quality,+(full&&detailed));
       update(s,full);
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       gl.viewport(0,0,w,h);
-      const showVehicle=chase&&vehicle&&s.mode==='drive';
+      const vehicle=vehicles.get(s.vehicleId);
+      const showVehicle=chase&&s.mode==='drive';
+      const [raise,trail]=s.vehicle.cam;
       const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
-      const ex=s.x-(showVehicle?7*Math.sin(s.yaw):0),ez=s.z+(showVehicle?7*Math.cos(s.yaw):0);
-      const ey=showVehicle?Math.max(s.y+1.7,surface.sample(ex,ez).y+1.8):(s.eyeY??s.y);
+      const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):0),ez=s.z+(showVehicle?trail*Math.cos(s.yaw):0);
+      const ey=showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):(s.eyeY??s.y);
       gl.uniform3f(U.eye,ex,ey,ez);
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       gl.uniform3f(U.lens,w/h,Math.max(.12,s.agl*.012),Math.min(g.span+12000,3500+Math.max(0,s.y)*5));
@@ -645,11 +651,11 @@
       gl.drawArrays(gl.TRIANGLES,0,decks.length/T.STRIDE);
       gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
       gl.drawArrays(gl.TRIANGLES,0,rails.length/T.STRIDE);
-      if(showVehicle){
+      if(showVehicle&&vehicle){
         gl.uniform1i(U.kind,7);gl.bindVertexArray(vehicle.vao);
-        gl.uniform3f(U.vehicleOrigin,s.x,s.y-2.1,s.z);
+        gl.uniform3f(U.vehicleOrigin,s.x,s.y-s.vehicle.eye[1],s.z);
         gl.uniform4f(U.vehiclePose,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(s.bodyPitch),Math.sin(s.bodyPitch));
-        gl.drawArrays(gl.TRIANGLES,0,pickup.length/T.STRIDE);
+        gl.drawArrays(gl.TRIANGLES,0,vehicle.vertices);
       }
       gl.uniform1i(U.kind,8);
       if(farCount){
@@ -676,7 +682,9 @@
         gl.bindVertexArray(m.vao);
         gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,m.count);
       }
-    };
+    }
+    render.vehicleMesh=vehicleMesh;
+    return render;
   }
   let activeDialog=null;
   function open(g,map,p,onSelect,start){
@@ -704,6 +712,14 @@
       .is-trip .chart{top:86px;right:14px;width:clamp(114px,18vw,194px);height:auto;border:1px solid #e5f4ecaa;border-radius:8px;cursor:crosshair}
       .is-trip .lift{right:18px;bottom:30px;flex-direction:column}
       .is-trip .lift button{min-width:56px;font-size:15px}
+      .is-trip .keyboard-tips{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:65%;padding:5px 9px;border-radius:6px;background:#10241fe8;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
+      .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
+      .is-trip .vehicle-picker select{padding:6px;background:#132e2b;color:white}
+            .is-trip .keys-toggle{display:none}
+      @media(pointer:coarse),(max-width:600px){
+        .is-trip .keys-toggle{display:inline-block}
+        .is-trip:not(.show-keys) .keyboard-tips{display:none}
+      }
       .is-trip .flight-settings{position:absolute;right:14px;bottom:151px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;background:#10241fe8;border-radius:8px}
       .is-trip .flight-settings[hidden]{display:none}
       .is-trip .flight-settings button{height:36px;padding:0 7px}
@@ -719,7 +735,7 @@
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
-    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="detail" aria-pressed="true">Detail</button></nav>
+    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="keys-toggle" aria-pressed="false">Keys</button><button class="detail" aria-pressed="true">Detail</button></nav>
     <section id="island-route-panel" class="route-panel" hidden>
       <label>Destination <select class="destination"></select></label>
       <p class="route-status" role="status"></p>
@@ -728,6 +744,8 @@
     <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
+    <div class="keyboard-tips" aria-label="Keyboard controls"></div>
+    <label class="vehicle-picker" hidden>Vehicle <select class="vehicle"></select></label>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
     <div class="pad"><i></i></div><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
@@ -771,9 +789,31 @@
       document.getElementById('pwStatus').textContent='Could not open Island Travel. '+e.message;
       return false;
     }
+    const fleet=root.OzonePlanetDrive,vehicleSelect=$('.vehicle');
+    let vehicleError='';
+    if(fleet)for(const [id,spec] of Object.entries(fleet.SPECS))vehicleSelect.add(new Option(spec.name,id));
+    function selectVehicle(id){
+      const spec=fleet?.SPECS[id];
+      if(!spec)return;
+      s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;
+      if(s.mode==='drive'){s.y=surface.sample(s.x,s.z).y+spec.eye[1];s.eyeY=null;s.speed=0;}
+      vehicleError='Loading '+spec.name+'…';
+      fleet.travelMesh(id).then(data=>{
+        if(!d.open)return;
+        render.vehicleMesh(id,data);
+        if(s.vehicleId===id)vehicleError='';
+      }).catch(()=>{if(s.vehicleId===id)vehicleError='Could not load '+spec.name;});
+    }
+    if(fleet){s.vehicle=fleet.SPECS.raptor;s.vehicleId='raptor';vehicleSelect.value='raptor';}
+    vehicleSelect.onchange=()=>selectVehicle(vehicleSelect.value);
     function sync(){
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
-      $('.chase').hidden=s.mode!=='drive'||!root.ozoneTravelPickup;
+      $('.chase').hidden=s.mode!=='drive';
+      $('.vehicle-picker').hidden=s.mode!=='drive'||!fleet;
+      $('.keyboard-tips').textContent=s.mode==='fly'?
+        'WASD move · Drag / arrows look · E/Q climb/descend · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake':
+        s.mode==='drive'?'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle':
+        'WASD walk · Drag / arrows look · Shift run';
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
@@ -810,13 +850,21 @@
         syncFlight();
       }
     },{passive:false,signal:events.signal});
-    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();sync();};
-    let full=true,chase=false;
-    $('.chase').onclick=()=>{chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));};
+    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    let full=true,chase=true;
+    function toggleChase(){
+      chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));$('.chase').textContent=chase?'Chase':'Cab';
+    }
+    $('.chase').setAttribute('aria-pressed','true');
+    $('.chase').onclick=toggleChase;
+    $('.keys-toggle').onclick=()=>{
+      const on=d.classList.toggle('show-keys');
+      $('.keys-toggle').setAttribute('aria-pressed',String(on));
+    };
     $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
     $('.tour').hidden=!g.roads.some(r=>r.name==='Island road');
-    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads);sync();};
+    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     const panel=$('.route-panel'),destination=$('.destination'),routeStart=$('.route-start');
     let planned=null,obstruction=null;
     $('.routes').hidden=$('.tour').hidden;
@@ -844,6 +892,7 @@
       if(routeStart.disabled)return;
       fast=false;clear();
       if(ctl.startRoute(planned.line)){
+        if(fleet)selectVehicle(s.vehicleId);
         panel.hidden=true;
         $('.routes').setAttribute('aria-expanded','false');
       }
@@ -905,6 +954,17 @@
       if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
       if(e.code==='Space'&&e.target?.matches?.('button'))return;
       if(e.metaKey||e.ctrlKey||e.altKey)return;
+      if(s.mode==='drive'&&(e.code==='KeyV'||e.code==='KeyN')){
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat){
+          if(e.code==='KeyV')toggleChase();
+          else if(fleet){
+            const ids=Object.keys(fleet.SPECS);
+            selectVehicle(ids[(ids.indexOf(s.vehicleId)+(e.shiftKey?-1:1)+ids.length)%ids.length]);
+          }
+        }
+        return;
+      }
       if(s.mode==='fly'&&flightKeys.has(e.code)){
         e.preventDefault();e.stopPropagation();
         if(e.code==='PageUp'||e.code==='PageDown')ctl.nudgeAltitude((e.code==='PageUp'?1:-1)*(e.shiftKey?50:10));
@@ -952,7 +1012,7 @@
           hdg+'°   '+Math.round(s.speed*3.6)+' km/h   '+(vertical>0?'+':'')+vertical.toFixed(1)+' m/s\n'+
           Math.round(s.y)+' m ASL   '+Math.round(s.agl)+' m AGL'+(s.message?'\n'+s.message:''):
           hdg+'°   '+Math.round(Math.abs(s.speed)*3.6)+' km/h   '+Math.round(s.agl)+' m AGL\n'+
-          (s.message||(s.touring?(s.remaining/1000).toFixed(2)+' km left':a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore'));
+          (s.message||(s.mode==='drive'&&vehicleError)|| (s.touring?(s.remaining/1000).toFixed(2)+' km left':a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore'));
         const m=mapWindow(),f=map.width/g.span;
         ctx.drawImage(map,(m.x+g.span/2)*f,(m.z+g.span/2)*f,m.side*f,m.side*f,0,0,384,384);
         if(local){

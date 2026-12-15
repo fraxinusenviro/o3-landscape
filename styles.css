@@ -655,3 +655,32 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 /* In the Studio the plan's head is one row: its title gives way to the mode tabs (the view tab already says Plan) */
 #stuView .pv-title{display:none}
 .pv-head .pv-tocb{font-size:10px}
+
+.nav-keys{position:absolute;left:50%;transform:translateX(-50%);bottom:75px;z-index:8;width:max-content;max-width:68%;padding:5px 9px;border-radius:6px;background:#10241fe0;color:#edf4ef;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
+.gv-keys{position:absolute;top:100px;left:50%;transform:translateX(-50%);width:max-content;max-width:64%;padding:5px 9px;border-radius:6px;background:#0b141dd9;color:#e4edf5;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
+.planet-view[data-mode=drive] .gv-keys{top:140px}
+.gv-keys-toggle{display:none;position:absolute;top:76px;right:12px;padding:6px 9px;background:#0b141ddd;border:1px solid #94aabd99;border-radius:5px;color:#e4edf5}
+.gv-flight{position:absolute;right:15px;bottom:62px;display:grid;grid-template-columns:auto auto;gap:4px;max-width:230px;padding:7px;border:1px solid #94aabd66;border-radius:8px;background:#0b141deb;color:#e4edf5;font:12px system-ui}
+.gv-flight[hidden]{display:none}
+.gv-flight button,.gv-flight input{min-height:36px;padding:5px 7px;color:inherit;background:#142631;border:1px solid #94aabd99;border-radius:5px}
+.gv-flight button[aria-pressed=true]{background:#bde99a;color:#132722}
+.gv-flight input{width:7ch}
+.gv-flight output{grid-column:1/-1;color:#d5ebf5;font-size:11px;line-height:1.5}
+.gv-stick{display:none;position:absolute;left:18px;bottom:54px;width:104px;height:104px;place-items:center;border:1px solid #9fb8cf88;border-radius:50%;background:#0b141db3;touch-action:none}
+.gv-stick i{width:32px;height:32px;border-radius:50%;background:#d5ebf5aa;pointer-events:none}
+@media(pointer:coarse){
+  .gv-keys-toggle{display:block}
+  .planet-view:not(.show-keys) .gv-keys{display:none}
+  .nav-keys{display:none}
+  .planet-view[data-mode=fly] .gv-stick,.planet-view[data-mode=walk] .gv-stick{display:grid}
+  .planet-view[data-mode=fly] .gv-fwd,.planet-view[data-mode=walk] .gv-fwd{display:none}
+  .planet-view[data-mode=fly] .gv-dive{display:block;left:auto;right:16px}
+  .planet-view[data-mode=fly] .gv-flight{right:70px}
+  .planet-view[data-mode=walk][data-swim="1"] .gv-dive{left:130px}
+}
+.gv-road-controls{position:absolute;right:15px;bottom:65px;display:flex;gap:5px;flex-wrap:wrap;max-width:245px;padding:7px;border:1px solid #94aabd66;border-radius:8px;background:#0b141deb;color:#e4edf5;font:12px system-ui}
+.gv-road-controls[hidden]{display:none}
+.gv-road-controls button{min-height:38px;padding:5px 8px;background:#142631;color:inherit;border:1px solid #94aabd99;border-radius:5px}
+.gv-road-controls button:disabled{opacity:.45}
+.gv-road-controls output{flex-basis:100%}
+@media(pointer:coarse){.gv-road-controls{bottom:116px}}

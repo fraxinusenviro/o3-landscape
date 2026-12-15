@@ -27,7 +27,7 @@
     // its own walk, paced by the ground covered (`walker.pace`, m a turn of the clip). Its "wheels" are where its feet stand; it
     // wades water to `wade` m before it stops.
     atst: { name: 'AT-ST walker', glb: 'vehicles/at_st.glb', walker: { height: 8.6, pace: 33.3, clips: { idle: 'Stationary pose', walk: 'Walking action' } }, WB: 3.0, TR: 2.6, WR: 0.35, half: [2.0, 3.0], eye: [0, 7.3, 2.2], cam: [8.5, 21], power: 1.2, top: 0.3, grip: 1.4, climb: 1.5, wade: 4, paint: [0.5, 0.5, 0.5] },
-    classic: { name: 'Classic pickup', glb: 'vehicles/classic_pickup.glb', scale: 0.85, WB: 2.65, TR: 1.6, WR: 0.37, half: [0.99, 2.2], eye: [-0.38, 1.37, -0.22], cam: [1.5, 7.2], power: 1, top: 1.04, grip: 0.95, climb: 1, paint: [0.31, 0.54, 0.67] },
+
   };
   const G = 9.8, WHEELS = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; // [side, end]: front-left, front-right, rear-left, rear-right
 
@@ -103,6 +103,7 @@
   /** The model of vehicle id: { body: [{ v, color, mat }], wheels: [{ c, parts: [{ v, color, mat }] }] × 4 }, v being
    *  triangles of 6 floats a vertex (where, which way it faces), car space; a wheel's about its own middle c. */
   function model(id) {
+    if (!Object.hasOwn(SPECS,id)) id='raptor';
     if (CACHE[id]) return CACHE[id]; const S = SPECS[id] || SPECS.raptor, DV = (typeof DRIVE !== 'undefined' && DRIVE.VEHICLES) ? DRIVE.VEHICLES[id] : null, MAT = (typeof DRIVE !== 'undefined' && DRIVE.MAT) || {};
     return (CACHE[id] = fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then(async (file) => {
       const sc = S.scale || 1, srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055), hex = (c) => c.map((q) => Math.round(q * 255).toString(16).padStart(2, '0')).join('');
@@ -137,5 +138,113 @@
       return { body: [...groups.values()], wheels };
     }));
   }
-  return { SPECS, car, model, under };
+  // Shared CPU mesh for the island's separate rendering context.
+  const travelCache={};
+  function travelMesh(id){
+    if(!Object.hasOwn(SPECS,id))id='raptor';
+    if(travelCache[id])return travelCache[id];
+    const spec=SPECS[id];
+    async function load(){
+      const vertices=[];
+      function emit(x,y,z,nx,ny,nz,color,gloss){
+        vertices.push(x,y,z,...color,nx,ny,nz,gloss,0,0,0);
+      }
+      if(spec.walker){
+        const response=await fetch(spec.glb);
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const F=globalThis.OzoneFigure;
+        const W=await F.parse({name:spec.name,height:spec.walker.height,clips:spec.walker.clips},await response.arrayBuffer());
+        F.skin(W,[[W.clips.idle,0,1]]);
+        const v=W.out,k=W.scale,lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
+        for(let i=0;i<v.length;i+=8){
+          lo[0]=Math.min(lo[0],v[i]);hi[0]=Math.max(hi[0],v[i]);
+          lo[1]=Math.min(lo[1],v[i+2]);hi[1]=Math.max(hi[1],v[i+2]);
+        }
+        const x=(lo[0]+hi[0])/2,z=(lo[1]+hi[1])/2;
+        for(const part of W.ranges)for(let j=part.start;j<part.start+part.count;j++){
+          const i=W.index[j]*8;
+          emit((x-v[i])*k,(v[i+1]-W.foot)*k,(v[i+2]-z)*k,-v[i+3],v[i+4],v[i+5],part.color.slice(0,3),.35);
+        }
+      }else{
+        const M=await model(id);
+        function append(parts,offset){
+          const [x,y,z]=offset;
+          for(const {v,color,mat} of parts)for(let i=0;i<v.length;i+=6){
+            emit(v[i]+x,v[i+1]+y,v[i+2]+z,v[i+3],v[i+4],v[i+5],color.slice(0,3),mat[0]*.55);
+          }
+        }
+        append(M.body,[0,0,0]);
+        for(const wheel of M.wheels)append(wheel.parts,wheel.c);
+      }
+      return new Float32Array(vertices);
+    }
+    return travelCache[id]=load().catch(error=>{delete travelCache[id];delete CACHE[id];throw error;});
+  }
+  // Generated planet roads join at town endpoints. Split only the two
+  // roads used for entry and exit so routing stays small on large planets.
+  function roadRoute(data,R,from,to){
+    const {P,L}=data;
+    const point=i=>[P[3*i],P[3*i+1],P[3*i+2]];
+    const dist=(a,b)=>R*Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    let start=-1,finish=-1,bestStart=Infinity,bestFinish=Infinity,startLine=-1;
+    for(let l=0;l<L.length-1;l++)for(let i=L[l];i<L[l+1];i++){
+      const p=point(i),a=dist(from,p),b=to?dist(to,p):Infinity;
+      if(a<bestStart){start=i;bestStart=a;startLine=l;}
+      if(b<bestFinish){finish=i;bestFinish=b;}
+    }
+    if(start<0||bestStart>3000||to&&bestFinish>3000)return null;
+    if(!to){
+      const left=L[startLine],right=L[startLine+1]-1;
+      finish=start-left>right-start?left:right;
+    }
+    const graph=new Map(),key=i=>point(i).map(v=>Math.round(v*1e7)).join('/');
+    const link=(a,b,length)=>{
+      const id=key(a);
+      if(!graph.has(id))graph.set(id,[]);
+      graph.get(id).push({b,a,length});
+    };
+    for(let l=0;l<L.length-1;l++){
+      const a=L[l],b=L[l+1]-1;
+      const stops=[...new Set([a,b,...[start,finish].filter(i=>i>a&&i<b)])].sort((a,b)=>a-b);
+      for(let i=1;i<stops.length;i++){
+        const first=stops[i-1],last=stops[i];
+        let length=0;
+        for(let j=first+1;j<=last;j++)length+=dist(point(j-1),point(j));
+        link(first,last,length);link(last,first,length);
+      }
+    }
+    const origin=key(start),end=key(finish),open=new Set([origin]),cost=new Map([[origin,0]]),prev=new Map();
+    while(open.size){
+      let node,near=Infinity;
+      for(const id of open)if(cost.get(id)<near){node=id;near=cost.get(id);}
+      open.delete(node);
+      if(node===end)break;
+      for(const edge of graph.get(node)||[]){
+        const next=key(edge.b),distance=near+edge.length;
+        if(distance>=(cost.get(next)??Infinity))continue;
+        cost.set(next,distance);prev.set(next,edge);open.add(next);
+      }
+    }
+    if(!prev.has(end))return null;
+    const edges=[];
+    for(let id=end;id!==origin;){
+      const edge=prev.get(id);edges.push(edge);id=key(edge.a);
+    }
+    const points=[point(start)],lengths=[0];
+    for(const {a,b} of edges.reverse()){
+      const dir=Math.sign(b-a);
+      for(let i=a+dir;dir*(b-i)>=0;i+=dir){
+        const p=point(i);lengths.push(lengths.at(-1)+dist(points.at(-1),p));points.push(p);
+      }
+    }
+    function at(distance){
+      const d=clamp(distance,0,lengths.at(-1));
+      let a=0,b=lengths.length-1;
+      while(b-a>1){const m=(a+b)>>1;if(lengths[m]<d)a=m;else b=m;}
+      const t=(d-lengths[a])/(lengths[b]-lengths[a]||1);
+      return unit(points[a].map((v,j)=>v+(points[b][j]-v)*t));
+    }
+    return {points,at,length:lengths.at(-1),startGap:bestStart,endGap:to?bestFinish:0};
+  }
+  return { SPECS, car, model, under, travelMesh, roadRoute };
 });

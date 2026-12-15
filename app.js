@@ -680,8 +680,17 @@ function drawTerrain(vp,fixed){const m=terrainMesh;if(!m)return;gl.uniform1i(gl.
   const T=m.lod;if(!T){gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);return;}
   const P=TerrainLOD.planes(vp),w=T.w,h=T.h,cx=S.width/(w-1),cz=S.depth/(h-1),c=S.camera,px=canvas.height/(2*Math.tan(rad(35))),flat=fixed!=null||!TLOD.on||S.hillshade;
   const box=ch=>[(ch.i0/(w-1)-.5)*S.width,ch.ymin,(ch.j0/(h-1)-.5)*S.depth,((ch.i0+ch.mi)/(w-1)-.5)*S.width,ch.ymax,((ch.j0+ch.mj)/(h-1)-.5)*S.depth];
-  const level=ch=>{if(flat)return fixed||0;const b=box(ch),dx=Math.max(b[0]-c.x,0,c.x-b[3]),dy=Math.max(b[1]-c.y,0,c.y-b[4]),dz=Math.max(b[2]-c.z,0,c.z-b[5]),d=Math.max(Math.hypot(dx,dy,dz),1);
-    let l=0;while(l+1<ch.levels&&ch.err[l+1]*px/d<=TLOD.tol&&Math.max(cx,cz)*(2<<l)*px/d<=TLOD.maxPx)l++;return l;};
+  const level=(ch,index)=>{if(flat)return fixed||0;const b=box(ch),dx=Math.max(b[0]-c.x,0,c.x-b[3]),dy=Math.max(b[1]-c.y,0,c.y-b[4]),dz=Math.max(b[2]-c.z,0,c.z-b[5]),d=Math.max(Math.hypot(dx,dy,dz),1);
+    const priority=(S.mode==='walk'||S.mode==='drive')?.86:(S.mode==='fly'?1:1.13);
+    const prior=TLOD.sel?.lod[index]??0;
+    let l=0;
+    while(l+1<ch.levels){
+      const band=prior>l?1.12:.92;
+      if(ch.err[l+1]*px/d>TLOD.tol*priority*band||Math.max(cx,cz)*(2<<l)*px/d>TLOD.maxPx*priority*band)break;
+      l++;
+    }
+    return l;
+  };
   const sel=TerrainLOD.select(T,level,ch=>{const b=box(ch);return TerrainLOD.boxInside(P,b[0],b[1]-1,b[2],b[3],b[4]+1,b[5]);},fixed==null?TLOD.sel:null);
   if(fixed==null){TLOD.sel=sel;const st=TLOD.stats;st.chunks=sel.chunks;st.of=T.chunks.length;st.triangles=sel.triangles;st.full=(w-1)*(h-1)*2;}
   if(multiDraw)multiDraw.multiDrawElementsWEBGL(gl.TRIANGLES,sel.count,0,gl.UNSIGNED_INT,sel.first,0,sel.n);
@@ -1778,7 +1787,18 @@ function loop(t){if(window.OzonePlanetView?.active||window.IslandFlight?.active)
   if(t-S.lastMini>200){drawMinimap();S.lastMini=t;}
   requestAnimationFrame(loop);
 }
-function updateInstruments(){let c=S.camera,ground=rawHeightAt(clamp(c.x,-S.width*.5,S.width*.5),clamp(c.z,-S.depth*.5,S.depth*.5));
+function updateInstruments(){
+  const tips=$('navKeys');
+  if(tips&&tips.dataset.mode!==S.mode){
+    tips.dataset.mode=S.mode;
+    tips.textContent={
+      orbit:'WASD pan · Drag / right-drag orbit controls · Wheel zoom · 2 Fly',
+      fly:'WASD move · Mouse look · Space ascend · Ctrl descend · Shift boost',
+      walk:'WASD move · Mouse look · Shift run · Space jump · 2 Fly',
+      drive:'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle'
+    }[S.mode]||'';
+  }
+  let c=S.camera,ground=rawHeightAt(clamp(c.x,-S.width*.5,S.width*.5),clamp(c.z,-S.depth*.5,S.depth*.5));
   $('elevValue').textContent=ground.toFixed(1);
   let bearing=((c.yaw*180/Math.PI)%360+360)%360;$('bearingValue').textContent=String(Math.round(bearing)).padStart(3,'0')+'°';
   $('posX').textContent=(c.x>=0?'+':'')+c.x.toFixed(1)+' m';$('posZ').textContent=(c.z>=0?'+':'')+c.z.toFixed(1)+' m';

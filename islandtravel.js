@@ -259,6 +259,7 @@
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
     const at=()=>surface.sample(s.x,s.z);
+    s.vehicle={WB:3.57,half:[1.18,2.95],eye:[0,2.1,0],cam:[1.9,8.6],top:1.08};
     s.altitudeMode='asl';s.speedIndex=1;
     let vx=0,vz=0;
     function altitudeDatum(){
@@ -404,7 +405,7 @@
       const [a,b]=route.point(route.progress+10),[u2,v2]=route.point(route.progress+28);
       const bend=Math.abs(Math.atan2((a-s.x)*(v2-b)-(b-s.z)*(u2-a),
         (a-s.x)*(u2-a)+(b-s.z)*(v2-b)));
-      const target=Math.min(18,Math.sqrt(60/Math.max(.01,bend)),Math.sqrt(10*(route.length-route.progress)));
+      const target=Math.min(18*s.vehicle.top/1.08,Math.sqrt(60/Math.max(.01,bend)),Math.sqrt(10*(route.length-route.progress)));
       s.speed+=clamp(target-s.speed,-6*dt,4*dt);
       let move=Math.min(route.length-route.progress,s.speed*dt);
       while(move>0){
@@ -414,7 +415,7 @@
           s.message=reason||'Steep slope';s.speed=0;stopTour();return s;
         }
         s.x=x;s.z=z;route.progress+=step;move-=step;
-        s.y=at().y+2.1;
+        s.y=at().y+s.vehicle.eye[1];
       }
       const [u,v]=route.point(route.progress+Math.max(8,s.speed*.85));
       const delta=Math.atan2(u-s.x,s.z-v)-s.yaw;
@@ -425,9 +426,9 @@
     }
     function groundCheck(x,z,drive){
       const a=surface.sample(x,z);
-      if((a.wadeDepth??a.depth)>(drive?.35:.55))return 'Deep water';
-      if(surface.blocked(x,z,drive?1.35:.42))return 'Building';
-      if(surface.trunk(x,z,drive?1.22:.37))return 'Tree';
+      if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
+      if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
+      if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
       return '';
     }
     function place(x,z,altitude=150){
@@ -445,7 +446,7 @@
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
       s.bodyPitch=0;s.eyeY=null;
-      s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?2.1:1.74);
+      s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:1.74);
       return true;
     }
     function tick(input,dt){
@@ -456,14 +457,15 @@
         const {grade,height}=axles();
         s.bodyPitch+=(Math.atan(grade)-s.bodyPitch)*(1-Math.exp(-6*dt));
         const eye=s.eyeY??s.y;
-        s.eyeY=clamp(eye+(height+2.1-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
+        s.eyeY=clamp(eye+(height+s.vehicle.eye[1]-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
       }
       return s;
     }
     function axles(){
-      const x=Math.sin(s.yaw)*1.45,z=-Math.cos(s.yaw)*1.45;
+      const half=s.vehicle.WB/2;
+      const x=Math.sin(s.yaw)*half,z=-Math.cos(s.yaw)*half;
       const front=surface.sample(s.x+x,s.z+z).y,rear=surface.sample(s.x-x,s.z-z).y;
-      return {grade:clamp((front-rear)/2.9,-.7,.7),height:(front+rear)*.5};
+      return {grade:clamp((front-rear)/s.vehicle.WB,-.7,.7),height:(front+rear)*.5};
     }
     function step(input,dt){
       if(s.mode==='fly'){fly(input,dt);return s;}
@@ -476,10 +478,10 @@
       }
       const steer=clamp(side+turn,-1,1);
       // Bicycle model with reduced steering lock at road speeds.
-      s.yaw+=dt*(drive?s.speed/2.9*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
+      s.yaw+=dt*(drive?s.speed/s.vehicle.WB*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const road=here.road<.6;
-      const max=drive?(road?(here.paved?26:17):10):(input.fast?5.8:2.1);
+      const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?5.8:2.1);
       const stopping=input.brake||(drive&&s.speed*forward<0);
       const goal=stopping?0:forward*(drive&&forward<0?6:max);
       let rate=max*8;
@@ -509,7 +511,7 @@
         }
       }
       const floor=at().y;
-      s.y=floor+(drive?2.1:1.74);
+      s.y=floor+(drive?s.vehicle.eye[1]:1.74);
       return s;
     }
     place(x,z);
@@ -517,7 +519,7 @@
   }
   // Planar quadtree with shared nodes and skirts. The tile list is bounded
   // by screen distance, independent of the area already travelled.
-  function tiles(s,half){
+  function tiles(s,half,previous,split){
     let size=64;
     while(size<2*half)size*=2;
     const out=[],reach=Math.min(half*2,3800+Math.max(0,s.y)*6);
@@ -525,9 +527,13 @@
       const dx=Math.max(0,Math.abs(x+w/2-s.x)-w/2),dz=Math.max(0,Math.abs(z+w/2-s.z)-w/2);
       const d=Math.hypot(dx,dz);
       if(d>reach)return;
-      if(w>32&&d<w*1.03&&w>Math.max(32,(s.agl||0)*.55)){
+      const id=x+','+z+','+w,keep=previous?.has(id);
+      const agl=Math.max(0,s.agl||0),nearFly=s.mode==='fly'&&agl<120;
+      const range=(nearFly?1.18:1.03)*(keep?1.16:1);
+      if(w>32&&d<w*range&&w>Math.max(32,agl*(nearFly?.44:.55)/(keep?1.12:1))){
+        split?.add(id);
         for(const i of [0,w/2])for(const j of [0,w/2])visit(x+i,z+j,w/2);
-      }else out.push({x,z,w,d,id:x+','+z+','+w});
+      }else out.push({x,z,w,d,id});
     }
     visit(-size/2,-size/2,size);
     return out.sort((a,b)=>a.d-b.d);

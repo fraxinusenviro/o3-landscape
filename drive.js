@@ -286,28 +286,6 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       for (let k = 0; k < v.spokes; k++) { const a = k / v.spokes * Math.PI * 2; rim.tube([x - sd * 0.01, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17], [x - sd * 0.04, Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55], R * 0.045, 6, R * 0.035); } }
     return { tyre: toMesh(tyre), rim: toMesh(rim), hub: toMesh(hub) };
   }
-  // Travel uses a separate WebGL context. Share the pickup's CPU geometry
-  // so its camera can show the Studio model without touching Studio state.
-  window.ozoneTravelPickup=function(){
-    const parts={},v=VEHICLES.pickup,vertices=[];
-    pickupBody(name=>parts[name]||(parts[name]=new Geo()));
-    function append(geo,color,gloss,x=0,y=0,z=0){
-      for(let i=0;i<geo.v.length;i+=8){
-        vertices.push(geo.v[i]+x,geo.v[i+1]+y,geo.v[i+2]+z,...color,geo.v[i+3],geo.v[i+4],geo.v[i+5],gloss,0,0,0);
-      }
-    }
-    for(const [name,geo] of Object.entries(parts)){
-      const color=name==='paint'||name==='cabPaint'?[.68,.73,.73]:(MAT[name]||MAT.trim)[0];
-      append(geo,color,name==='glass'?.9:name==='paint'||name==='cabPaint'?.62:.18);
-    }
-    const wheel=buildWheel(v,geo=>geo);
-    for(const side of [-1,1])for(const axle of [-1,1]){
-      for(const [name,geo] of Object.entries(wheel)){
-        append(geo,MAT[name==='hub'?'chrome':name][0],name==='tyre'?.06:.56,side*v.TR/2,v.WR,axle*v.WB/2);
-      }
-    }
-    return new Float32Array(vertices);
-  };
   const MESHES = {}, LOADING = {};
   function meshesFor(id) {
     if (MESHES[id]) return MESHES[id];
@@ -386,10 +364,10 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   }
   // The vehicle asked for. The Raptor is the default; until its file has been read (the first time Drive is entered) the field
   // pickup stands in for it, and goes on doing so if the file cannot be read.
-  const DEFAULT = 'raptor'; let WANT = DEFAULT;
+  const DEFAULT = 'raptor', selectable = ['raptor', 'atv', 'atst']; let WANT = DEFAULT;
   // Choose the vehicle. A model vehicle is read first (once): the current one stays until it is ready. Returns a promise then.
   function setVehicle(id) {
-    if (!VEHICLES[id]) id = DEFAULT; WANT = id;
+    if (!selectable.includes(id)) id = DEFAULT; WANT = id;
     if (VEHICLES[id].glb && !MESHES[id]) { const el = document.getElementById('driveVehicle'); if (el) el.value = VEHICLES[DRIVE.vehicle].hidden ? id : DRIVE.vehicle; syncBar(id);
       return (LOADING[id] = LOADING[id] || loadModel(id)).then(() => { if (WANT === id) setVehicle(id); else syncBar(); return WANT === id; }, (e) => { delete LOADING[id]; console.warn('[drive] ' + VEHICLES[id].name + ' not loaded: ' + e.message); showToast(VEHICLES[id].name + ' could not be loaded'); syncBar(); return false; }); }
     DRIVE.vehicle = id; V = VEHICLES[id]; WB = V.WB; TR = V.TR; WR = V.WR; HALF_W = V.half[0]; HALF_L = V.half[1];
@@ -400,7 +378,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   function syncBar(loading) { for (const b of document.querySelectorAll('#driveBar .db-btn')) { b.classList.toggle('active', b.dataset.v === DRIVE.vehicle); b.classList.toggle('loading', b.dataset.v === loading); b.setAttribute('aria-pressed', b.dataset.v === DRIVE.vehicle); } }
   // Switch vehicle from a control (the bar, the Move tab, N): the toast names it once it is the one being driven.
   function pickVehicle(id) { return Promise.resolve(setVehicle(id)).then((ok) => { if (ok !== false) showToast(V.name); return ok; }); }
-  function nextVehicle(step = 1) { const ids = Object.keys(VEHICLES).filter((k) => !VEHICLES[k].hidden); return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
+  function nextVehicle(step = 1) { const ids = selectable; return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
 
   /* ---------------------------------------------------------------- the ground under the vehicle */
   const F2 = (h) => [Math.sin(h), -Math.cos(h)], R2 = (h) => [Math.cos(h), Math.sin(h)];
@@ -616,7 +594,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     gl.uniformMatrix4fv(U('uModel'), false, mat(B.R, B.U, B.F, B.O)); return F;
   }
   window.drawVehicle = function (proj, view) {
-    const D = DRIVE; if (!D.spawned || D.terrain !== S.heights) return; const M = meshesFor(D.vehicle);
+    const D = DRIVE; if (!D.spawned || D.terrain !== S.heights || !selectable.includes(D.vehicle)) return; const M = meshesFor(D.vehicle);
     const B = basis(), U = (n) => gl.getUniformLocation(modelProgram, n), inCab = D.on && D.cab && S.mode === 'drive' && !S.tour.playing;
     commonUniforms(modelProgram, proj, view, 0); gl.uniform1f(U('uHasTex'), 0); gl.disable(gl.CULL_FACE);
     const mat = (X, Y, Z, O) => new Float32Array([X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, O[0], O[1], O[2], 1]);
@@ -687,7 +665,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   // The vehicle bar: one button per vehicle, above the read-out while driving (N steps to the next, for when the mouse is looking around).
   const bar = document.createElement('div'); bar.id = 'driveBar'; bar.className = 'drive-bar panel'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Vehicle');
   { const s = document.createElement('small'); s.textContent = 'VEHICLE · N'; bar.append(s);
-    for (const id in VEHICLES) { if (VEHICLES[id].hidden) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'db-btn'; b.dataset.v = id; b.textContent = VEHICLES[id].tag || VEHICLES[id].name; b.title = VEHICLES[id].name;
+    for (const id of selectable) { const b = document.createElement('button'); b.type = 'button'; b.className = 'db-btn'; b.dataset.v = id; b.textContent = VEHICLES[id].tag || VEHICLES[id].name; b.title = VEHICLES[id].name;
       b.addEventListener('click', () => { b.blur(); pickVehicle(id); }); bar.append(b); } }
   document.getElementById('app').append(bar); syncBar();
   window.driveHud = function () {
@@ -714,5 +692,5 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   if (document.getElementById('driveTop')) bindRange('driveTop', 'driveTopValue', ' km/h', (v) => { DRIVE.top = v; });
   // Fetch the default vehicle's file ahead, once the page has settled (it is read into meshes only when Drive is entered).
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!MESHES[DEFAULT]) fetchModel(DEFAULT).catch(() => {}); }), 5000);
-  if (window.TerrainExplorer) window.TerrainExplorer.drive = { state: DRIVE, enter: () => setMode('drive'), to: (x, z, heading) => { seat(x, z, heading ?? DRIVE.heading); }, surfaceAt, setVehicle, setWacky, right: rightVehicle, vehicles: VEHICLES, meshes: MESHES, pickVehicle, nextVehicle };
+  if (window.TerrainExplorer) window.TerrainExplorer.drive = { state: DRIVE, enter: () => setMode('drive'), to: (x, z, heading) => { seat(x, z, heading ?? DRIVE.heading); }, surfaceAt, setVehicle, setWacky, right: rightVehicle, vehicles: Object.fromEntries(selectable.map(id=>[id,VEHICLES[id]])), meshes: MESHES, pickVehicle, nextVehicle };
 })();

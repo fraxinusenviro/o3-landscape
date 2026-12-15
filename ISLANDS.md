@@ -22,7 +22,7 @@ Choose **Travel island** to fly continuously from the selected square at true sc
 | Drag the scene or use arrow keys | Turn and pitch the camera. Left/right arrows steer in Drive |
 | ↑ / ↓ buttons or E / Q | Climb and descend in flight |
 | Boost or Shift | Faster walking and flying |
-| Brake or Space | Brake while driving |
+| Brake or Space | Brake in Drive. In Fly, Space brakes and cancels cruise |
 | Detail | Toggle grass, nearby tree meshes and distant crowns. Off also caps the view at 1100 pixels wide |
 | Chase | Show the Studio field pickup from behind in Drive |
 | Village | Fly over the next settlement |
@@ -36,6 +36,23 @@ Switching to Walk or Drive lands on clear ground at the current coordinates. Tre
 Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. With Detail enabled, spruce, maple, hemlock and birch meshes replace simplified crowns inside 93 m. Sparse, simplified crowns carry forest cover out to 1.45 km. Bent grass blades and wetland sedges fade out by 27 m. Detail also adds low stones on banks, beaches and outcrops using the Studio rock generator. The same surfaces appear when walking, driving and flying close to the ground. Ground photographs blend with regional colours and the planet ground-cover shader. Shallow water blends the visible bed with sky reflections, animated ripples and foam. Building materials use the Studio mesh classifications for siding, roofing and foundations. Bridge decks have abutments and solid rail profiles. Stream locations still follow the regional drainage model. Travel reads the generated island before local Studio edits.
 
 Drive uses a 2.9 m wheelbase, speed-sensitive steering, surface-dependent acceleration and braking, and a damped view that follows the grade. The road tour looks ahead for bends. Chase mode uses the Studio field pickup geometry and the island controller. Wheel animation and the Studio suspension simulation are outside this model.
+
+## Flight controls
+
+Fly behaves like a stabilized survey drone. WASD and the left touch stick move relative to the heading, and dragging the scene or using the arrows aims the camera. The left stick has a centre dead zone. Touch climb and descent buttons can be held while moving.
+
+| Flight control | Action |
+| --- | --- |
+| Survey / Travel / Transit or V | Cycle speed limits of 43, 223 and 468 km/h |
+| Boost or Shift | Temporarily raise the flight speed limit |
+| Cruise or C | Maintain forward movement at the selected speed. Reverse, Space, Hover or leaving the page cancels cruise |
+| Q / E or ↓ / ↑ | Descend or climb. Release to capture the current altitude |
+| Page Down / Page Up or mouse wheel | Adjust the target in 10 m steps. Hold Shift for 50 m steps |
+| Numeric altitude field | Enter a target in metres, referenced to the selected altitude mode |
+| Hold ASL / Follow AGL or H | Hold height above sea level or clearance above the local surface. Switching captures the current height in the new reference |
+| Hover | Stop horizontal movement and capture the current altitude |
+
+The flight readout shows speed, heading, vertical rate, and altitude in both references. Clearance assist can override the selected target temporarily over terrain, roofs and tree crowns. It samples the path ahead, then returns to the selected target when clear. The controller uses conservative height estimates for vegetation and buildings. It does not simulate aircraft aerodynamics.
 
 ## Implementation
 

@@ -165,7 +165,7 @@
     let stations = null; if (f.designs && v.al) { const al = v.al, e0 = al.line[0], e1 = al.line[al.line.length - 1], closed = KIND()[al.op.type] === 'polygon' || Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) < al.L * 0.12; let mx = 0, mz = 0; for (const q of al.line) { mx += q[0]; mz += q[1]; } const mid = toPx(mx / al.line.length, mz / al.line.length);
       stations = planStations(sheet, al).map((s) => { const a = SH.pointAt(al.line, al.s, Math.max(0, s - 0.5)), b = SH.pointAt(al.line, al.s, Math.min(al.L, s + 0.5)), c = SH.pointAt(al.line, al.s, s), pa = toPx(a[0], a[1]), pb = toPx(b[0], b[1]), pc = toPx(c[0], c[1]), d = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1; let nx = (pb[1] - pa[1]) / d, ny = -(pb[0] - pa[0]) / d; if (closed && nx * (pc[0] - mid[0]) + ny * (pc[1] - mid[1]) < 0) { nx = -nx; ny = -ny; } return { s, x: pc[0] / ppm, y: pc[1] / ppm, nx, ny }; }); }
     const ci = coordInfo(), span = Math.max(f.w, f.h) * v.mPerMm, ticks = f.grid ? SH.edgeTicks(f, v, ci.fn, SH.niceStep(span, 5)) : [];
-    return { href: c.toDataURL('image/jpeg', dpi > 150 ? 0.9 : 0.82), scale: v.N, rot: v.rot, ticks, stations, px: [W, H], dpi: Math.round(dpi * kcap), label: f.strip && f.s0 != null ? `STA ${SH.fmtSta(f.s0)} to ${SH.fmtSta(f.s1)}` : '' };
+    return { href: c.toDataURL('image/jpeg', dpi > 150 ? 0.9 : 0.82), view: { cx: v.cx, cz: v.cz, mPerMm: v.mPerMm, rot: v.rot }, scale: v.N, rot: v.rot, ticks, stations, px: [W, H], dpi: Math.round(dpi * kcap), label: f.strip && f.s0 != null ? `STA ${SH.fmtSta(f.s0)} to ${SH.fmtSta(f.s1)}` : '' };
   }
   const path = (g, pts, close) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); if (close) g.closePath(); };
   function drawDesigns(g, k, lw, sheet, f, v) {
@@ -234,7 +234,7 @@
   }
   const openLast = () => { const s = sheets()[0]; if (s) open(s.id); else create(); };
   function mount(host, id) {
-    const ED = { sel: null, zoom: 0, timer: 0, token: 0, busy: false }, sheet = () => find(id);
+    const ED = { sel: null, map: null, tap: null, zoom: 0, timer: 0, token: 0, busy: false }, sheet = () => find(id);
     const stage = el('div', { class: 'ls-stage' }), paper = el('div', { class: 'ls-paper' }), over = el('div', { class: 'ls-over' }), side = el('div', { class: 'ls-side' }), bar = el('div', { class: 'ls-bar' }), status = el('span', { class: 'ls-status' });
     const pic = el('div', { class: 'ls-pic' }); paper.append(pic, over); stage.append(paper); host.append(bar, el('div', { class: 'ls-main' }, stage, side));
     const dim = () => SH.pageDims(sheet().page, sheet().orient);
@@ -251,16 +251,64 @@
     const changed = (ms) => { save(sheet(), true); soon(ms); };
     let tt = 0; function thumbSoon(svg) { clearTimeout(tt); tt = setTimeout(async () => { const s = sheet(); if (!s) return; try { const d = dim(), w = 360, c = await rasterize(svg, w, Math.round(w * d.h / d.w), false); s.thumb = c.toDataURL('image/jpeg', 0.7); Project.touch(true); } catch (e) { /* the picture of a sheet is a nicety */ } }, 1500); }
 
-    /* frames on the page: select, move, resize */
-    function drawOver() { const s = sheet(); if (!s) return; const z = zoom(); over.textContent = '';
-      for (const f of s.frames) { const b = el('div', { class: 'ls-frame' + (ED.sel === f.id ? ' sel' : ''), title: SH.FRAME_LABEL[f.type] + ' frame — drag to move' }, el('span', { class: 'ls-ftag', text: SH.FRAME_LABEL[f.type] }), el('i', { class: 'ls-grip' })); Object.assign(b.style, { left: f.x * z + 'px', top: f.y * z + 'px', width: f.w * z + 'px', height: f.h * z + 'px' });
-        b.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); const grip = e.target.classList.contains('ls-grip'), start = { x: e.clientX, y: e.clientY, fx: f.x, fy: f.y, fw: f.w, fh: f.h }, d = dim(); let moved = false; b.setPointerCapture(e.pointerId); if (ED.sel !== f.id) { ED.sel = f.id; for (const q of over.children) q.classList.toggle('sel', q === b); renderSide(); }
-          const mv = (ev) => { const dx = (ev.clientX - start.x) / z, dy = (ev.clientY - start.y) / z; if (Math.abs(dx) + Math.abs(dy) > 0.6) moved = true; const snap = (v) => Math.round(v * 2) / 2; if (grip) { f.w = clamp(snap(start.fw + dx), 15, d.w - f.x); f.h = clamp(snap(start.fh + dy), 12, d.h - f.y); } else { f.x = clamp(snap(start.fx + dx), 0, d.w - f.w); f.y = clamp(snap(start.fy + dy), 0, d.h - f.h); } Object.assign(b.style, { left: f.x * z + 'px', top: f.y * z + 'px', width: f.w * z + 'px', height: f.h * z + 'px' }); };
-          const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); if (moved) changed(60); };
-          b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); });
+    /* FRAMES ON THE PAGE: select, move, resize. A LOCKED frame (f.lock) is selected but not moved or resized.
+     * A PLAN FRAME'S MAP is panned and zoomed in place: "Pan & zoom" on the selected frame (or a double-tap / double-click
+     * on it) turns its map on — drag to pan, the wheel, a pinch or − / + to zoom through the standard scales — and Done,
+     * Esc or a tap off the frame turns it off. The map is then held as a centre you set (East, South) at that scale.
+     * While it moves, the frame shows the picture last drawn, slid and scaled to match (.ls-live); the sheet is drawn
+     * again when the gesture ends. */
+    const SCALES = SH.SCALES, sMin = SCALES[0], sMax = SCALES[SCALES.length - 1];
+    const stepScale = (N, dir) => { if (dir < 0) { for (let i = SCALES.length - 1; i >= 0; i--) if (SCALES[i] < N - 1e-6) return SCALES[i]; return sMin; } for (const n of SCALES) if (n > N + 1e-6) return n; return sMax; };
+    const nearScale = (N) => SCALES.reduce((a, n) => (Math.abs(Math.log(n / N)) < Math.abs(Math.log(a / N)) ? n : a), sMin);
+    function mapHold(f) { if (f.focus === 'custom' && f.scale > 0) return; const v = planView(sheet(), f); f.cx = v.cx; f.cz = v.cz; f.scale = v.N; f.focus = 'custom'; }
+    const turn = (f) => { const r = (f.rot || 0) * Math.PI / 180; return [Math.cos(r), Math.sin(r)]; };
+    // du, dv: the millimetres on the page the map is dragged by
+    function mapPan(f, du, dv) { mapHold(f); const m = f.scale / 1000, [c, sn] = turn(f); f.cx = clamp(f.cx - (du * c - dv * sn) * m, -S.width, S.width); f.cz = clamp(f.cz - (du * sn + dv * c) * m, -S.depth, S.depth); }
+    // to the scale 1:N about a point u, v millimetres from the frame's middle, which stays where it is
+    function mapZoom(f, N, u = 0, v = 0) { mapHold(f); N = clamp(N, sMin, sMax); const m = f.scale / 1000, m2 = N / 1000, [c, sn] = turn(f); f.cx += (u * c - v * sn) * (m - m2); f.cz += (u * sn + v * c) * (m - m2); f.scale = N; }
+    function liveSync(f, box) {
+      const live = box && box.querySelector('.ls-live'), r = L.cache.get(f.id); if (!live) return; if (!r || !r.view) { live.hidden = true; return; }
+      const v = planView(sheet(), f), z = zoom(), k = r.view.mPerMm / v.mPerMm, [c, sn] = turn(f), dx = r.view.cx - v.cx, dz = r.view.cz - v.cz, tx = (dx * c + dz * sn) / v.mPerMm, ty = (-dx * sn + dz * c) / v.mPerMm;
+      live.hidden = Math.abs(k - 1) < 1e-6 && Math.abs(tx) < 0.02 && Math.abs(ty) < 0.02; live.firstChild.style.transform = `translate(${tx * z}px, ${ty * z}px) scale(${k})`;
+    }
+    function setMap(id) { ED.map = id; if (id) ED.sel = id; drawOver(); renderSide(); }
+    const tidy = (f) => { if (f.cx != null) f.cx = Math.round(f.cx * 10) / 10; if (f.cz != null) f.cz = Math.round(f.cz * 10) / 10; };
+    const mapDone = (f) => { tidy(f); changed(40); renderSide(); };
+    const fbtn = (ic, text, title, fn) => { const q = el('button', { class: 'ls-fbtn', type: 'button', title, 'aria-label': title }, U.icon(ic, 13), text ? el('span', { text }) : null); q.addEventListener('pointerdown', (e) => e.stopPropagation()); q.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return q; };
+    function drawOver() { if (ED.gest) { ED.stale = true; return; } ED.stale = false; const s = sheet(); if (!s) return; const z = zoom(); over.textContent = ''; if (ED.map && !s.frames.some((q) => q.id === ED.map && q.type === 'plan')) ED.map = null;
+      for (const f of s.frames) { const mapOn = ED.map === f.id, plan = f.type === 'plan';
+        const b = el('div', { class: 'ls-frame' + (ED.sel === f.id ? ' sel' : '') + (f.lock ? ' locked' : '') + (mapOn ? ' map' : ''), title: mapOn ? 'Drag to pan the map; the wheel, a pinch or − / + to zoom' : SH.FRAME_LABEL[f.type] + ' frame — ' + (f.lock ? 'locked' : 'drag to move') + (plan ? '; double-click to pan and zoom its map' : '') },
+          el('span', { class: 'ls-ftag' }, f.lock ? U.icon('lock', 10) : null, el('span', { text: SH.FRAME_LABEL[f.type] })), f.lock ? null : el('i', { class: 'ls-grip' }));
+        Object.assign(b.style, { left: f.x * z + 'px', top: f.y * z + 'px', width: f.w * z + 'px', height: f.h * z + 'px' });
+        if (plan) { const r = L.cache.get(f.id); if (r && r.href) { const live = el('div', { class: 'ls-live' }, el('img', { src: r.href, alt: '' })); live.hidden = true; b.prepend(live); liveSync(f, b); }
+          if (mapOn) b.append(el('div', { class: 'ls-fbar' }, fbtn('minus', '', 'Zoom out: the next smaller scale', () => { mapZoom(f, stepScale(f.scale || planView(s, f).N, 1)); liveSync(f, b); changed(300); renderSide(); }), fbtn('plus', '', 'Zoom in: the next larger scale', () => { mapZoom(f, stepScale(f.scale || planView(s, f).N, -1)); liveSync(f, b); changed(300); renderSide(); }), fbtn('check', 'Done', 'Done: back to moving frames', () => setMap(null))));
+          else if (ED.sel === f.id) b.append(el('div', { class: 'ls-fbar' }, fbtn('pan', 'Pan & zoom', 'Pan and zoom this frame’s map on the sheet (or double-click the frame)', () => setMap(f.id)))); }
+        // moving, resizing, selecting; a double-tap on a plan frame turns its map on
+        b.addEventListener('pointerdown', (e) => { if (e.button || mapOn) return; e.preventDefault();
+          if (plan) { const t = performance.now(), T = ED.tap; if (T && T.id === f.id && t - T.t < 400 && Math.hypot(e.clientX - T.x, e.clientY - T.y) < 24) { ED.tap = null; setMap(f.id); return; } ED.tap = { id: f.id, t, x: e.clientX, y: e.clientY }; }
+          if (ED.sel !== f.id || ED.map) { ED.sel = f.id; ED.map = null; drawOver(); renderSide(); return; }
+          if (f.lock) return;
+          const nb = b, grip = e.target.classList.contains('ls-grip'), start = { x: e.clientX, y: e.clientY, fx: f.x, fy: f.y, fw: f.w, fh: f.h }, d = dim(); let moved = false; nb.setPointerCapture(e.pointerId);
+          const mv = (ev) => { const dx = (ev.clientX - start.x) / z, dy = (ev.clientY - start.y) / z; if (Math.abs(dx) + Math.abs(dy) > 0.6) moved = true; const snap = (v) => Math.round(v * 2) / 2; if (grip) { f.w = clamp(snap(start.fw + dx), 15, d.w - f.x); f.h = clamp(snap(start.fh + dy), 12, d.h - f.y); } else { f.x = clamp(snap(start.fx + dx), 0, d.w - f.w); f.y = clamp(snap(start.fy + dy), 0, d.h - f.h); } Object.assign(nb.style, { left: f.x * z + 'px', top: f.y * z + 'px', width: f.w * z + 'px', height: f.h * z + 'px' }); };
+          const up = () => { nb.removeEventListener('pointermove', mv); nb.removeEventListener('pointerup', up); nb.removeEventListener('pointercancel', up); if (moved) { ED.tap = null; changed(60); } };
+          nb.addEventListener('pointermove', mv); nb.addEventListener('pointerup', up); nb.addEventListener('pointercancel', up); });
+        if (mapOn) { // the map: one finger or the mouse pans, two fingers pinch
+          const pts = new Map(); let pinch = null, moved = false;
+          const at = (x, y) => { const r = b.getBoundingClientRect(); return [(x - r.left) / z - f.w / 2, (y - r.top) / z - f.h / 2]; };
+          const two = () => { const [p, q] = [...pts.values()]; return { d: Math.hypot(q.x - p.x, q.y - p.y) || 1, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
+          b.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); b.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); ED.gest = true; if (pts.size === 2) { mapHold(f); const t = two(); pinch = { d0: t.d, N0: f.scale }; } });
+          b.addEventListener('pointermove', (e) => { const p = pts.get(e.pointerId); if (!p) return; const dx = (e.clientX - p.x) / z, dy = (e.clientY - p.y) / z; p.x = e.clientX; p.y = e.clientY; if (Math.abs(dx) + Math.abs(dy) > 0) moved = true;
+            if (pinch && pts.size >= 2) { mapPan(f, dx / 2, dy / 2); const t = two(), [u, v] = at(t.x, t.y); mapZoom(f, pinch.N0 * pinch.d0 / t.d, u, v); } else mapPan(f, dx, dy); liveSync(f, b); });
+          const end = (e) => { if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId); pts.delete(e.pointerId);
+            if (pinch && pts.size < 2) { const q = [...pts.values()][0] || p, [u, v] = at((q.x + p.x) / 2, (q.y + p.y) / 2); mapZoom(f, nearScale(f.scale), u, v); pinch = null; liveSync(f, b); }
+            if (!pts.size) { ED.gest = false; if (moved) { moved = false; mapDone(f); } else if (ED.stale) drawOver(); } };
+          b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+          let acc = 0; b.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); acc += e.deltaY; const th = e.ctrlKey ? 14 : 60; if (Math.abs(acc) < th) return; const dir = acc > 0 ? 1 : -1; acc = 0; const [u, v] = at(e.clientX, e.clientY); mapZoom(f, stepScale(f.scale || planView(s, f).N, dir), u, v); liveSync(f, b); tidy(f); changed(350); clearTimeout(ED.sideT); ED.sideT = setTimeout(renderSide, 400); }, { passive: false });
+        }
         over.append(b); } }
-    stage.addEventListener('pointerdown', (e) => { if (e.target === stage || e.target === paper || e.target === over) { ED.sel = null; drawOver(); renderSide(); } });
+    stage.addEventListener('pointerdown', (e) => { if (e.target === stage || e.target === paper || e.target === over) { ED.sel = null; ED.map = null; drawOver(); renderSide(); } });
     stage.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); ED.zoom = clamp(zoom() * Math.exp(-e.deltaY * 0.0015), 0.3, 12); sizePaper(); }, { passive: false });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ED.map && !host.hidden) setMap(null); });
 
     /* the top bar */
     const b = (ic, text, fn, title, cls) => el('button', { class: 'oz-btn' + (cls ? ' ' + cls : ''), type: 'button', title: title || text, onclick: fn }, ic ? U.icon(ic, 14) : null, text);
@@ -280,9 +328,11 @@
     const pick = (o, k, opts, after) => el('select', { onchange: (e) => { const v = e.target.value; o[k] = /^-?\d+(\.\d+)?$/.test(v) ? +v : v === '' ? null : v; changed(); after && after(); } }, opts.map(([v, t]) => el('option', { value: v == null ? '' : v, text: t, selected: String(o[k] ?? '') === String(v ?? '') })));
     const tick = (o, k, lab, title) => el('label', { class: 'ls-tick', title: title || null }, el('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; changed(); } }), lab);
     function renderSide() { const s = sheet(); if (!s) return; side.textContent = ''; const was = { page: s.page, orient: s.orient, margin: s.margin }, repage = () => { SH.relayout(s, was); L.cache.clear(); ED.zoom = 0; changed(30); renderSide(); }; const f = s.frames.find((x) => x.id === ED.sel), lines = lineDesigns();
-      if (f) { side.append(el('div', { class: 'ls-h' }, el('b', { text: SH.FRAME_LABEL[f.type] + ' frame' }), b('trash', 'Remove', () => { s.frames = s.frames.filter((x) => x.id !== f.id); if (f.type === 'scene') Project.blobDel('scene/' + f.id); ED.sel = null; changed(60); renderSide(); })));
-        side.append(el('div', { class: 'ls-grid4' }, row('X', numIn(f, 'x', 0, 2000, 0.5)), row('Y', numIn(f, 'y', 0, 2000, 0.5)), row('W', numIn(f, 'w', 12, 2000, 0.5)), row('H', numIn(f, 'h', 10, 2000, 0.5))), el('small', { class: 'ls-hint', text: 'Millimetres from the page’s top-left corner.' }));
+      if (f) { side.append(el('div', { class: 'ls-h' }, el('b', { text: SH.FRAME_LABEL[f.type] + ' frame' }), b(f.lock ? 'lock' : 'unlock', f.lock ? 'Locked' : 'Lock', () => { f.lock = !f.lock; if (!f.lock) delete f.lock; save(s, true); drawOver(); renderSide(); }, f.lock ? 'Unlock: the frame can be moved and resized again' : 'Lock the frame where it is: it cannot be moved or resized until it is unlocked', f.lock ? 'on' : ''), b('trash', 'Remove', () => { s.frames = s.frames.filter((x) => x.id !== f.id); if (f.type === 'scene') Project.blobDel('scene/' + f.id); ED.sel = null; changed(60); renderSide(); })));
+        const pos = el('div', { class: 'ls-grid4' }, row('X', numIn(f, 'x', 0, 2000, 0.5)), row('Y', numIn(f, 'y', 0, 2000, 0.5)), row('W', numIn(f, 'w', 12, 2000, 0.5)), row('H', numIn(f, 'h', 10, 2000, 0.5))); if (f.lock) for (const q of pos.querySelectorAll('input,select')) q.disabled = true;
+        side.append(pos, el('small', { class: 'ls-hint', text: f.lock ? 'Locked: unlock to move or resize it.' : 'Millimetres from the page’s top-left corner.' }));
         if (f.type === 'plan') { const v = planView(s, f);
+          side.append(b('pan', ED.map === f.id ? 'Done panning and zooming' : 'Pan & zoom the map on the sheet', () => setMap(ED.map === f.id ? null : f.id), 'Drag the map in the frame to pan it; the wheel, a pinch or − / + zoom through the standard scales. Or double-click the frame', ED.map === f.id ? 'on' : ''));
           side.append(row('Shows', pick(f, 'focus', [['design', 'The sheet’s line or design'], ['square', 'The whole square'], ['custom', 'A centre you set']], renderSide)), row('Scale 1:', pick(f, 'scale', [[0, `Fit (1:${v.N.toLocaleString('en-CA')})`], ...SH.SCALES.map((n) => [n, n.toLocaleString('en-CA')])]), 'The scale is exact: the ground is in metres on a plane'), row('Rotation', numIn(f, 'rot', -180, 180, 1), 'Degrees: the direction that runs across the page, east = 0, clockwise'));
           if (f.focus === 'custom') side.append(el('div', { class: 'ls-grid4' }, row('East', numIn(f, 'cx', -S.width, S.width, 1)), row('South', numIn(f, 'cz', -S.depth, S.depth, 1))), b('target', 'Centre on the 3D view', () => { f.cx = Math.round(S.mode === 'orbit' ? S.orbit.x : S.camera.x); f.cz = Math.round(S.mode === 'orbit' ? S.orbit.z : S.camera.z); changed(); renderSide(); }));
           side.append(row('Base', pick(f, 'base', [['hill', 'Hillshade'], ['imagery', 'Aerial imagery'], ['none', 'Plain']])), row('Contours', pick(f, 'interval', [[0, 'automatic'], [0.5, '0.5 m'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m']])),
@@ -299,7 +349,7 @@
         row('Page', pick(s, 'page', Object.entries(SH.PAGES).map(([k, v]) => [k, v[0]]), repage)), row('Turn', pick(s, 'orient', [['landscape', 'Landscape'], ['portrait', 'Portrait']], repage)), row('Colours', pick(s, 'scheme', [['fraxinus', 'Fraxinus green'], ['slate', 'Slate'], ['terracotta', 'Terracotta'], ['grey', 'Grey']])),
         el('label', { class: 'ls-row col' }, el('span', { text: 'Disclaimer' }), el('textarea', { class: 'ls-text', value: s.disclaimer, oninput: (e) => { s.disclaimer = e.target.value; changed(700); } })),
         el('small', { class: 'ls-hint', text: 'Project, client, location, number and company come from Workspace ▸ Overview and are the same on every sheet.' }),
-        el('div', { class: 'ls-h' }, el('b', { text: 'Frames' })), ...s.frames.map((q) => el('button', { class: 'ls-frow' + (q.id === ED.sel ? ' on' : ''), type: 'button', onclick: () => { ED.sel = q.id; drawOver(); renderSide(); } }, el('span', { text: SH.FRAME_LABEL[q.type] }), el('small', { text: `${Math.round(q.w)} × ${Math.round(q.h)} mm` }))));
+        el('div', { class: 'ls-h' }, el('b', { text: 'Frames' })), ...s.frames.map((q) => el('button', { class: 'ls-frow' + (q.id === ED.sel ? ' on' : ''), type: 'button', onclick: () => { ED.sel = q.id; drawOver(); renderSide(); } }, el('span', {}, q.lock ? U.icon('lock', 11) : null, ' ' + SH.FRAME_LABEL[q.type]), el('small', { text: `${Math.round(q.w)} × ${Math.round(q.h)} mm` }))));
     }
     function addFrame(type) { const s = sheet(), C = SH.contentBox(s), f = SH.normFrame({ type, x: C.x + C.w * 0.3, y: C.y + C.h * 0.3, w: C.w * 0.4, h: C.h * 0.4, ...(type === 'table' ? { kind: 'quantities' } : {}) }); s.frames.push(f); ED.sel = f.id; changed(30); renderSide(); }
     /** One line over as many sheets as it needs: this sheet becomes the first, the others are made after it. */

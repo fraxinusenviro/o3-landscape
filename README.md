@@ -1140,6 +1140,16 @@ Templates: **Plan and profile**, **Grading plan**, **Cross-sections**, **3D rend
 to the line and numbered. Export is **PDF** (text and linework as vectors, one file for one sheet or all of them),
 **PNG** or **SVG**. The same drawing makes the screen, the PDF and the picture.
 
+**Pan and zoom a plan on the sheet.** Select a plan frame and press **Pan & zoom** on it (or double-click / double-tap
+the frame, or the button in the frame's settings): drag in the frame to slide the map, and zoom with the wheel, a pinch
+or the frame's − and + buttons, which step through the standard scales (a pinch settles on the nearest). The picture
+follows the finger at once and the sheet is drawn again, exactly, when you let go. **Done**, Esc or a tap off the frame
+ends it. The frame then shows *a centre you set* (East, South) at that scale, which its settings also edit.
+
+**Lock a frame.** **Lock** in a selected frame's settings keeps it where it is: it cannot be dragged or resized, and its
+X, Y, W and H are greyed, until it is unlocked (a lock on its tab and in the list of frames). A locked plan's map can still be
+panned and zoomed with Pan & zoom.
+
 **Stations on the plan.** A plan that follows a line ticks its stations — the cross-sections' own stations where the
 sheet has them, otherwise every 20 m (10 m or 5 m on a line shorter than 150 m or 60 m) — and labels them with their chainage (0+000, 0+050 …) as vector type. Labels are
 thinned to one round interval at which none touch, keep clear of the north arrow and scale bar, and stand outside a

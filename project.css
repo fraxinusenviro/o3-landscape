@@ -173,3 +173,16 @@ div.ws-card-pic{cursor:default}.ws-card b.ws-card-name{border:0;background:trans
 @media (max-width:860px){.ls-main{grid-template-columns:1fr;grid-template-rows:1fr minmax(180px,42%)}.ls-side{border-left:0;border-top:1px solid var(--line)}}
 /* a document tab takes the whole row: the docks are for the scene, and come back with it */
 body.vt-doc #app.stu .stu-left,body.vt-doc #app.stu .stu-right,body.vt-doc #app.stu .stu-bottom,body.vt-doc #app.stu .stu-split,body.vt-doc #app.stu .stu-ctx{display:none!important}
+/* frames on the sheet (layout-studio.js): locked, a plan frame's map panned and zoomed in place, the picture sliding as it moves */
+.ls-ftag{display:none;align-items:center;gap:4px}.ls-frame.sel .ls-ftag{display:flex}
+.ls-frame.locked{cursor:default}.ls-frame.locked.sel{border-style:dashed}.ls-frame.locked .ls-ftag{background:#6b7c74}
+.ls-frame.map{cursor:grab;border:2px solid #7cc242;background:transparent;overflow:visible}.ls-frame.map:active{cursor:grabbing}
+.ls-frame.map .ls-ftag{display:flex;background:#4f8f2a}.ls-frame.map .ls-grip{display:none}
+.ls-live{position:absolute;inset:0;overflow:hidden;background:#f4f5f2;pointer-events:none}
+.ls-live img{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+.ls-fbar{position:absolute;left:4px;top:4px;display:flex;gap:3px;z-index:2}
+.ls-fbtn{display:inline-flex;align-items:center;gap:4px;height:26px;min-width:26px;justify-content:center;padding:0 8px;border:1px solid #2f7fd0;border-radius:5px;background:#ffffffee;color:#1d5fa3;font:600 11px/1 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px #0003}
+.ls-fbtn:hover{background:#fff;color:#0f4c8a}.ls-frame.map .ls-fbtn{border-color:#4f8f2a;color:#2f6a12}
+@media (pointer:coarse){.ls-fbtn{height:34px;min-width:34px;font-size:12px}}
+.ls-side .oz-btn.on{border-color:var(--lime);color:var(--lime)}
+.ls-frow span{display:inline-flex;align-items:center;gap:3px}

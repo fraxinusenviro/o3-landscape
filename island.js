@@ -1,0 +1,348 @@
+/* Island v1. All plan coordinates in metres, +z south. Regional arrays have
+ * nodes on the edges. A Studio square only translates this coordinate system. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'));
+  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro);
+})(typeof self === 'object' ? self : this, function (PW, Hydro) {
+  'use strict';
+  const types = { maritime: 'Glaciated Maritime', granite: 'Granitic coast', highlands: 'Highland plateau', lowlands: 'Sedimentary lowland' };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const names = ['', ...Object.keys(PW.BIOMES)];
+  const code = b => names.indexOf(b);
+  function settings(o = {}) {
+    const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
+    return { diameter: num(o.diameter, 3000, 40000, 12000), type: Object.hasOwn(types, o.type) ? o.type : 'maritime',
+      coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
+      settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
+      x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true };
+  }
+  function encode(p) {
+    const o = settings(p);
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':');
+  }
+  function decode(s) {
+    const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto] = s.split(':');
+    return settings({diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1'});
+  }
+  function generate(p) {
+    const o = settings(p.island || p), D = o.diameter, span = D * 1.8;
+    const n = D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
+    const H = new Float32Array(count), sea = new Uint8Array(count), biome = new Uint8Array(count);
+    const noise = PW.makeNoise(p.seed), ice = PW.makeNoise(p.seed+2741), soil = PW.makeNoise(p.seed+478);
+    const angle = 3.14 * noise(.47,.28), ca = Math.cos(angle), sa = Math.sin(angle);
+    const high = o.type==='highlands', low = o.type==='lowlands', granite = o.type==='granite';
+    const peak = (high?490:low?100:granite?210:265)*Math.sqrt(D/12000)*p.relief;
+    const target = Math.PI*(D/2/cell)**2;
+    const X = i => i*cell-span/2;
+    // Warped structural spine, drowned side valleys and elongated glacial relief.
+    for(let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++) {
+      const x=X(i), z=X(j), u=(x*ca+z*sa)/D, v=(z*ca-x*sa)/D;
+      const a=u+.075*noise(4*u,4*v), b=v+.095*Math.sin(8*u+angle);
+      const coast=PW.fbm(noise,4*u+18,4*v,5)*(.16+.006*o.coast);
+      const spine=1-Math.hypot(a*1.72,b*2.34)+coast;
+      const till=ice((x+z)/300,(x-z)/940)*.055+ice(x/140,z/140)*.012;
+      const ridge=1-Math.abs(soil(u*6,v*11));
+      const land=spine*(.86+.46*noise(u*3,v*4))+till*(low?.5:1)+(ridge-.72)*(granite?.26:.085);
+      H[k]=Math.min(land, 1.18-1.5*Math.hypot(x,z)/D);
+    }
+    // Measure the connected mainland, excluding satellite islands. A continuous
+    // central core makes the area search monotone even for rugged coastlines.
+    const q=new Int32Array(count), seen=new Uint8Array(count), mid=(count-1)/2;
+    const nb=[-1,1,-n,n,-n-1,-n+1,n-1,n+1];
+    function flood(start, above, level, mask) {
+      mask.fill(0); let end=1; q[0]=start; mask[start]=1;
+      for(let t=0;t<end;t++) {
+        const k=q[t];
+        for(let l=0;l<4;l++) {
+          const r=k+nb[l];
+          if(r<0||r>=count||mask[r]||(H[r]>level)!==above) continue;
+          mask[r]=1; q[end++]=r;
+        }
+      }
+      return end;
+    }
+    let lo=-.17,hi=.34,cut=0,best=Infinity;
+    for(let pass=0;pass<16;pass++){
+      const t=(lo+hi)/2, size=flood(mid,true,t,seen);
+      if(Math.abs(size-target)<best){best=Math.abs(size-target);cut=t;}
+      if(size>target) lo=t; else hi=t;
+    }
+    const area=flood(mid,true,cut,seen)*cell*cell/1e6;
+    flood(0,false,cut,sea);
+    for(let k=0;k<count;k++) {
+      const h=H[k]-cut;
+      H[k]=h<0 ? Math.max(-95,h*peak*.65) : peak*(high?Math.tanh(h*1.9):h)*(.64+.36*Math.min(1,h*5));
+    }
+    const {filled,order}=Hydro.priorityFlood(H,n);
+    const lake=new Float32Array(count), flow=new Float32Array(count), next=new Int32Array(count).fill(-1);
+    const coastDist=new Float32Array(count).fill(1e6);
+    let top=0;
+    for(let k=0;k<count;k++){
+      if(sea[k]) {coastDist[k]=0;continue;}
+      top=Math.max(top,H[k]);
+      if(filled[k]-H[k]>.15 && filled[k]>0) lake[k]=Math.round(filled[k]*100)/100;
+      else if(H[k]<0) H[k]=.01;
+    }
+    for(let t=count-1;t>=0;t--){
+      const k=order[t]; if(sea[k])continue;
+      flow[k]+=cell*cell;
+      let slope=0;
+      for(let l=0;l<8;l++){
+        const r=k+nb[l], s=(filled[k]-filled[r])*(l<4?1:.7071);
+        if(s>slope){slope=s;next[k]=r;}
+      }
+      if(next[k]>=0)flow[next[k]]+=flow[k];
+    }
+    for(const step of [1,-1])for(let i=0;i<count;i++){
+      const k=step===1?i:count-1-i;
+      if(!sea[k])coastDist[k]=Math.min(coastDist[k],cell+Math.min(coastDist[k-step],coastDist[k-step*n]),
+        1.414*cell+Math.min(coastDist[k-step*n-1],coastDist[k-step*n+1]));
+    }
+    const slope=new Float32Array(count), candidates=[], share={};
+    const threshold=Math.max(65000,Math.min(300000,D*17));
+    const streams=[];
+    for(let k=0;k<count;k++){
+      if(sea[k]||lake[k])continue;
+      const x=X(k%n),z=X(Math.floor(k/n)),h=H[k],d=coastDist[k];
+      const s=slope[k]=Math.hypot(H[k+1]-H[k-1],H[k+n]-H[k-n])/(2*cell);
+      const dry=soil(x/510,z/510),stand=ice(x/270,z/270),wind=sea[k-Math.min(k%n,Math.ceil(350/cell))];
+      const wet=flow[k]/(cell*cell),cold=h/peak+.25*(H[k+n]-H[k-n])/cell;
+      const edge=nb.some(r=>lake[k+r]>0);
+      let b;
+      if(s>.64)b='outcrop';
+      else if(d<80&&h<3)b=s>.21?'cobblebeach':!wind&&s<.06?'saltmarsh':dry>0||low?'sandbeach':'gravelbeach';
+      else if(d<150&&h<7&&low)b='dune';
+      else if(edge&&s<.12)b='marsh';
+      else if(flow[k]>threshold*.45)b=s<.07?'floodplain':'thicket';
+      else if(s<.07&&(wet>5||dry<-.35))b=wet>16?'fen':dry<-.32?'bog':'swamp';
+      else if(wind&&d<260)b=d<95?'barren':'krummholz';
+      else if(cold>(high?.64:.89)||granite&&dry>.24)b=stand>.14?'lichen':'barren';
+      else if(stand>o.forestCover/100*1.55-.62)b=low?'pasture':'meadow';
+      else if(dry>.4)b=granite?'jackpine':'pine';
+      else if(wet>6&&s>.13)b='hemlock';
+      else if(stand<-.48)b='birch';
+      else b=cold+.35*stand+(p.forest==='conifer'?.38:p.forest==='hardwood'?-.38:0)>.48?'sprucefir':cold<.23?'hardwood':'mixedwood';
+      if(!o.forestCover&&PW.BIOMES[b][1])b='meadow';
+      biome[k]=code(b);share[b]=(share[b]||0)+1;
+      if(flow[k]>=threshold&&next[k]>=0)streams.push(k);
+      if(seen[k]&&s<.105&&d>65&&h>4&&wet<5&&!edge&&!['bog','marsh','saltmarsh','swamp','fen'].includes(b))
+        candidates.push({k,x,z,score:s*100+Math.abs(d-145)/42+wind*6+4*soil(x/600+o.townSeed,z/600)});
+    }
+    // Use one spill level per connected lake. Keep its footprint for Water Lab.
+    const lakeArea=new Float32Array(count);
+    for(let k=0;k<count;k++){
+      if(!lake[k]||lakeArea[k])continue;
+      let end=1,level=lake[k]; q[0]=k;lakeArea[k]=1;
+      for(let t=0;t<end;t++)for(const delta of nb){
+        const r=q[t]+delta;
+        if(lake[r]&&!lakeArea[r]&&Math.abs(lake[r]-level)<.1){
+          q[end++]=r;lakeArea[r]=1;
+        }
+      }
+      for(let t=0;t<end;t++){lakeArea[q[t]]=cell*cell*end;lake[q[t]]=level;}
+    }
+    const data={n,span,cell,H,sea,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,roads:[],buildings:[],centres:[]};
+    if(o.settlement)settle(data,candidates,slope,o);
+    if(data.centres.length>1)linkVillages(data);
+    return data;
+  }
+  function sampler(g) {
+    const {span,n,cell,H,lake,sea}=g;
+    const ix=x=>clamp((x+span/2)/cell,0,n-1.00001);
+    const key=(x,z)=>Math.round(ix(z))*n+Math.round(ix(x));
+    function ground(x,z){
+      const i=ix(x),j=ix(z),k=Math.floor(i)+n*Math.floor(j),a=i%1,b=j%1;
+      return (H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+n]*(1-a)+H[k+n+1]*a)*b;
+    }
+    function level(x,z){
+      const k=key(x,z);
+      if(sea[k])return 0;
+      if(lake[k])return lake[k];
+      if(ground(x,z)<0)return 0;
+      return NaN;
+    }
+    return {key,ground,level};
+  }
+  function settle(g,candidates,slope,o){
+    const {key,ground}=sampler(g),{roads,buildings,centres,cell}=g;
+    const noise=PW.makeNoise(o.townSeed),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    const good=(x,z)=>{
+      const k=key(x,z);
+      return g.H[k]>3&&!g.lake[k]&&slope[k]<.22&&g.flow[k]<65000&&
+        !['marsh','saltmarsh','bog','fen','swamp','floodplain'].includes(names[g.biome[k]]);
+    };
+    candidates.sort((a,b)=>a.score-b.score);
+    const total=Math.min(16,Math.max(1,Math.round(o.diameter**2/48e6)));
+    for(const c of candidates){
+      if(centres.length>=total)break;
+      if(centres.some(a=>dist(a,c)<o.diameter*.22)||![0,1,2,3].every(i=>good(c.x+30*Math.cos(i*1.57),c.z+30*Math.sin(i*1.57))))continue;
+      const base=centres.length, start=buildings.length, firstRoad=roads.length;
+      const angle=Math.atan2(g.H[c.k+1]-g.H[c.k-1],g.H[c.k-g.n]-g.H[c.k+g.n]);
+      for(let arm=0;arm<(o.settlement===1?2:4);arm++){
+        let x=c.x,z=c.z,a=angle+[0,Math.PI,1.57,-1.57][arm];
+        const line=[[x,z]], lots=[0,3,13,26][o.settlement];
+        for(let t=0;t<lots;t++){
+          let best=Infinity,dir;
+          for(const turn of [0,.22,-.22,.46,-.46]){
+            const b=a+turn,xx=x+32*Math.cos(b),zz=z+32*Math.sin(b);
+            if(!good(xx,zz)||!good((x+xx)/2,(z+zz)/2)||buildings.some(h=>Math.hypot(h.x-xx,h.z-zz)<24))continue;
+            const grade=Math.abs(ground(x,z)-ground(xx,zz))/32;
+            const score=grade+Math.abs(turn)*.09;
+            if(grade<.13&&score<best){best=score;dir=b;}
+          }
+          if(dir===undefined)break;
+          a=dir;const u=Math.cos(a),v=Math.sin(a);
+          x+=32*u;z+=32*v;line.push([x,z]);
+          if(t===0)continue;
+          for(const side of [-1,1]){
+            const r=noise(x/37,z/37+side);
+            if(r>(o.settlement===1?0:.48))continue;
+            const setback=side*(21+5*r),cx=x-v*setback,cz=z+u*setback;
+            if(!good(cx,cz)||buildings.some(h=>Math.hypot(cx-h.x,cz-h.z)<22))continue;
+            const w=6+2*r,d=4.5+r;
+            const ring=[[-w,-d],[w,-d],[w,d],[-w,d],[-w,-d]].map(([i,j])=>[cx+i*u-j*v,cz+i*v+j*u]);
+            const heights=ring.map(q=>ground(...q));
+            if(!ring.every(q=>good(...q))||Math.max(...heights)-Math.min(...heights)>1.8)continue;
+            buildings.push({id:'isl-'+base+'-'+arm+'-'+t+'-'+side,x:cx,z:cz,rings:[ring],height:r>.12?6.5:3.6,source:'Island'});
+            roads.push({line:[[x,z],[cx,cz]],half:1.7,paved:false,name:'Driveway'});
+          }
+        }
+        if(line.length>1)roads.push({line,half:3,paved:arm<2&&o.settlement>1,name:'Harbour '+(base+1)});
+      }
+      if(buildings.length>start)centres.push(c);
+      else roads.splice(firstRoad);
+    }
+  }
+  // A least-cost tree from the first village. Reuse common corridors. Reject
+  // open water and steep grades, penalise crossings and saturated soils.
+  function linkVillages(g){
+    const {n,cell,H,biome,centres,span}=g, start=centres[0].k;
+    const cost=new Float64Array(H.length).fill(Infinity), prev=new Int32Array(H.length).fill(-1);
+    const heap=[],pending=new Set(centres.slice(1).map(c=>c.k));
+    const blocked=new Uint8Array(H.length);
+    const {key}=sampler(g);
+    if(cell<24)for(const b of g.buildings)for(let x=-10;x<=10;x+=5)for(let z=-10;z<=10;z+=5)blocked[key(b.x+x,b.z+z)]=1;
+    const nb=[-1,1,-n,n,-n-1,-n+1,n-1,n+1];
+    function push(k,d){
+      cost[k]=d;
+      let i=heap.length;
+      while(i>0){
+        const parent=(i-1)>>1;
+        if(heap[parent].d<=d)break;
+        heap[i]=heap[parent];i=parent;
+      }
+      heap[i]={k,d};
+    }
+    push(start,0);
+    while(heap.length&&pending.size){
+      const {k,d}=heap[0],tail=heap.pop();
+      if(heap.length){
+        let i=0;
+        while(2*i+1<heap.length){
+          let v=2*i+1;
+          if(v+1<heap.length&&heap[v+1].d<heap[v].d)v++;
+          if(heap[v].d>=tail.d)break;
+          heap[i]=heap[v];i=v;
+        }
+        heap[i]=tail;
+      }
+      if(cost[k]<d)continue;
+      pending.delete(k);
+      for(let i=0;i<8;i++){
+        const r=k+nb[i];if(!biome[r]||blocked[r]||cost[r]<=d)continue;
+        const len=i<4?1:Math.SQRT2,grade=Math.abs(H[k]-H[r])/(len*cell);
+        if(grade>.24)continue;
+        if(i>=4&&(!biome[k+Math.sign(nb[i])*n]||!biome[r-Math.sign(nb[i])*n]))continue;
+        const wet=['fen','swamp','bog','saltmarsh','marsh'].includes(names[biome[r]]);
+        const candidate=d+len*(1+100*grade*grade+(wet?12:0)+(g.flow[r]>g.threshold?6:0));
+        if(candidate<cost[r]){prev[r]=k;push(r,candidate);}
+      }
+    }
+    const used=new Set([start]);
+    for(const c of centres.slice(1)){
+      if(prev[c.k]<0)continue;
+      const line=[];
+      for(let k=c.k;k>=0;k=prev[k]){
+        line.push([(k%n)*cell-span/2,Math.floor(k/n)*cell-span/2]);
+        if(used.has(k))break;
+        used.add(k);
+      }
+      if(line.length>1)g.roads.push({line,half:3.2,paved:true,name:'Island road'});
+    }
+  }
+  function origin(g,p){
+    const o=p.island;
+    if(!o.auto)return [o.x,o.z];
+    const c=g.centres[0];if(c)return [Math.round(c.x),Math.round(c.z)];
+    let limit=Infinity,at=[0,0];
+    for(let k=0;k<g.biome.length;k++)if(g.biome[k]){
+      const x=k%g.n*g.cell-g.span/2,z=Math.floor(k/g.n)*g.cell-g.span/2;
+      if(x*x+z*z<limit){at=[Math.round(x),Math.round(z)];limit=x*x+z*z;}
+    }
+    return at;
+  }
+  function windowFor(g,p){
+    const [ox,oz]=origin(g,p),{key,ground,level}=sampler(g),noise=PW.makeNoise(p.seed+654);
+    const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
+    const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
+    const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+40)));
+    // Index pads by 32 m bin so terrain sampling costs stay local.
+    const pads=new Map(),bin=(x,z)=>Math.floor(x/32)+65536*Math.floor(z/32);
+    for(const b of buildings){
+      b.pad=ground(b.x+ox,b.z+oz);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const k=bin(b.x+32*i,b.z+32*j);if(!pads.has(k))pads.set(k,[]);pads.get(k).push(b);
+      }
+    }
+    function height(x,z){
+      const X=x+ox,Z=z+oz,h=ground(X,Z);
+      let y=h+Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
+      const near=pads.get(bin(x,z));
+      if(near)for(const b of near)y+=(b.pad-y)*clamp((15-Math.hypot(x-b.x,z-b.z))/5,0,1);
+      return y;
+    }
+    const water=(x,z)=>level(x+ox,z+oz);
+    const point=k=>local([(k%g.n)*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2]);
+    function streams(reach){
+      const lines=[],links=new Set(),heads=new Map();
+      for(const k of g.streams){
+        const a=point(k);if(!inside(a,reach+g.cell))continue;
+        links.add(k);
+        const r=g.next[k];heads.set(r,(heads.get(r)||0)+1);
+      }
+      for(const start of links){
+        if(heads.get(start)===1)continue;
+        const line=[point(start)];line.area=[g.flow[start]];line.id=start;
+        let k=start;
+        do{
+          k=g.next[k];line.push(point(k));line.area.push(g.flow[k]);
+        }while(links.has(k)&&heads.get(k)===1);
+        lines.push(line);
+      }
+      return lines;
+    }
+    function layout(n){
+      const grid=new Uint8Array(n*n),brushes=[],ids=new Map(),share={};
+      for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){
+        const x=((i+.5)/n-.5)*p.size,z=((j+.5)/n-.5)*p.size;
+        let b=names[g.biome[key(x+ox,z+oz)]];
+        if(!b)continue;
+        if(pads.get(bin(x,z))?.some(h=>Math.hypot(h.x-x,h.z-z)<17))b='meadow';
+        const B=PW.BIOMES[b],v=noise((x+ox)/225,(z+oz)/225),a=B[1]?(v>.35?'old':v<-.35?'young':'mature'):'mature';
+        if(!ids.has(b+a))ids.set(b+a,brushes.push({b,a,d:B[2]}));
+        grid[k]=ids.get(b+a);share[b]=(share[b]||0)+1/grid.length;
+      }
+      return {n,grid,brushes,share};
+    }
+    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,height,stream:()=>null,streams,layout,buildings,roads,
+      floor:()=>0,waters:{inLake:(x,z)=>g.lake[key(x+ox,z+oz)]||NaN,level:water,
+        coastSlope:(x,z)=>Math.atan(Math.hypot(height(x+12,z)-height(x-12,z),height(x,z+12)-height(x,z-12))/24)*180/Math.PI,
+        facts(x,z){
+          const k=key(x+ox,z+oz);
+          return {lake:!!g.lake[k],depth:Math.max(0,g.lake[k]-g.H[k]),area:g.lakeArea[k],
+            wet:g.lake[k]?1:0,tidal:g.H[k]<.6,width:!g.sea[k]&&g.flow[k]>=g.threshold?.6+2.2*Math.sqrt(g.flow[k]/1e6):0};
+        }},
+      surface:(x,z)=>Math.max(height(x,z),water(x,z)||0)};
+  }
+  return {types,names,settings,encode,decode,generate,sampler,origin,windowFor};
+});

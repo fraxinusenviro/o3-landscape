@@ -47,7 +47,7 @@
     if(!o){displayed=null;return;}
     last=o;
     for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
-    $('isExplore').disabled=true;
+    $('isTravel').disabled=$('isExplore').disabled=true;
   }
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
   $('isIsland').onclick=()=>{if(!UI.state().island)UI.set({island:last||I.settings(),size:1000});};
@@ -96,7 +96,7 @@
       ctx.fillStyle='white';ctx.fillRect(15,w-18,km*1000*f,2);ctx.font='12px system-ui';ctx.fillText(km+' km',15,w-24);
       $('pwFacts').textContent=g.area.toFixed(1)+' km² mainland · '+Math.round(g.top)+' m peak · '+Object.keys(g.share).length+' communities · '+g.buildings.length+' buildings';
       $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+'</span>').join('');
-      $('isExplore').disabled=false;
+      $('isTravel').disabled=$('isExplore').disabled=false;
     }catch(e){if(turn===revision)$('pwFacts').textContent=e.message;}
   }
   cv.addEventListener('click',e=>{
@@ -105,6 +105,7 @@
     if(!g.biome[I.sampler(g).key(x,z)]){$('pwStatus').textContent='Choose a point on land.';return;}
     change({auto:false,x,z});
   });
+  $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);
   $('isExplore').onclick=()=>explore(displayed.g,displayed.map,UI.state());
   window.IslandUI={sync,draw,region};
   sync(UI.state());

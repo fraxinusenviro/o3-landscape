@@ -19,10 +19,11 @@ Choose **Travel island** to fly continuously from the selected square at true sc
 | --- | --- |
 | Left stick or W/S | Forward and reverse |
 | Stick sideways or A/D | Strafe on foot or in flight, steer when driving |
-| Drag the scene or use arrow keys | Turn and pitch the camera |
+| Drag the scene or use arrow keys | Turn and pitch the camera. Left/right arrows steer in Drive |
 | ↑ / ↓ buttons or E / Q | Climb and descend in flight |
 | Boost or Shift | Faster walking and flying |
 | Brake or Space | Brake while driving |
+| Detail | Toggle nearby tree meshes and grass. Off also caps the view at 1100 pixels wide |
 | Village | Fly over the next settlement |
 | Local map | Toggle between the full island and a 1.4 km map |
 | Tap either map | Fly to that point |
@@ -30,7 +31,9 @@ Choose **Travel island** to fly continuously from the selected square at true sc
 
 Switching to Walk or Drive lands on clear ground at the current coordinates. Trees, buildings, steep slopes and deep water block travel on the ground. Return to Fly to get around obstacles. Road tour checks for obstructions and stops when blocked. Steer or brake to take over. Ending a tour leaves the camera on the road.
 
-Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. Forest blocks are generated on a fixed 96 m lattice and crowns fade at distance. Driving is a first-person movement model without the Studio vehicle mesh or suspension. The travel renderer uses simplified vegetation, streams and surface materials. It reads the generated island before local Studio edits.
+Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. Forest blocks are generated on a fixed 96 m lattice and crowns fade at distance. With Detail enabled, spruce and maple meshes replace simplified crowns inside 93 m. Grass tufts fade out by 23 m. Ground photographs blend with regional colours and the planet ground-cover shader. Water reflects the sky colour with animated ripples and shallow foam. Stream locations still follow the regional drainage model. Travel reads the generated island before local Studio edits.
+
+Drive uses a 2.9 m wheelbase, speed-sensitive steering, surface-dependent acceleration and braking, and a damped view that follows the grade. The road tour looks ahead for bends. This is a first-person approximation without the Studio vehicle mesh or wheel suspension.
 
 ## Implementation
 

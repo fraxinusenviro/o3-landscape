@@ -688,12 +688,27 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
       geometry: poly ? { type: 'Polygon', coordinates: [ll.concat([ll[0]])] } : ll.length > 1 ? { type: 'LineString', coordinates: ll } : { type: 'Point', coordinates: ll[0] } }; }) }; }
 
   /* ================================================================ open and close */
+  /* HOSTED. A studio (Watercourse in Design, Road, Waterbody) opens Earthworks to do its grading (host(true)); opened that
+   * way it closes again with the last such studio (host(false)), so closing the studio leaves the ordinary view. Opened by
+   * hand (the ribbon, the Earthworks mode) it stays until it is closed by hand. */
+  let byHost = false;
+  const hosted = () => { const W = window.WatercourseStudio, R = window.RoadStudio, B = window.WaterbodyStudio; return !!((W && W.state.open && W.state.mode === 'design') || (R && R.state.open) || (B && B.state.open)); };
+  function hostBy(on) { if (on) { if (!E.open) { show(true); byHost = true; } return; } setTimeout(() => { if (byHost && E.open && !hosted()) show(false); }, 0); }
+  /* CLEAN VIEW. The cut-and-fill colours and the design and drainage lines off together (and back as they were), so the
+   * applied design and its water are seen as they are, with the panels still open. */
+  const isClean = () => !E.show.overlay && !E.show.lines;
+  function clean(on) {
+    on = on == null ? !isClean() : !!on; if (on === isClean()) return;
+    if (on) { E.show.was = { overlay: E.show.overlay, lines: E.show.lines }; E.show.overlay = false; E.show.lines = false; }
+    else { const w = E.show.was || {}; E.show.overlay = w.overlay !== false; E.show.lines = w.lines !== false; delete E.show.was; }
+    E.linesDirty = true; render(); planRedraw(); window.dispatchEvent(new Event('ozone-earthclean'));
+  }
   function show(on) {
     on = !!on; if (on === E.open) return; E.open = on; document.body.classList.toggle('earthworking', on);
     // Docked: shown in the editor, unless another studio's pane is showing there (a road, a watercourse: they open this too).
     if (OS) { const p = OS.pane(); OS.showPane('ew', on, { quiet: on && !['props', 'tool', 'ew'].includes(p) }); } else panel.hidden = !on;
     if (on) { bind(); if (!E.results.length && E.ops.length) setOps(E.ops, true); refDesign(); texUpdate(null); E.linesDirty = true; render(); if (!E.hy.des && !E.hy.running) drainage().then(render); }
-    else { E.free = false; panel.classList.remove('ew-free'); if (S.viewSource) viewSource(false); cancel(); E.tool = null; E.cursor = null; for (const k of Object.keys(lineMesh)) { destroyMesh(lineMesh[k]); lineMesh[k] = null; } }
+    else { byHost = false; if (E.show.was) clean(false); E.free = false; panel.classList.remove('ew-free'); if (S.viewSource) viewSource(false); cancel(); E.tool = null; E.cursor = null; for (const k of Object.keys(lineMesh)) { destroyMesh(lineMesh[k]); lineMesh[k] = null; } }
     planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
   }
   panel.querySelector('#ewStation').value = 500; panel.querySelector('#ewHalf').value = E.section.half;
@@ -701,7 +716,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   if (window.PlanView) PlanView.overlay = overlay; else window.PlanView = { overlay };
   // Free sculpting: the brush alone, outside the earthworks workflow, for shaping what is SEEN. Its strokes are marked visual.
   function freeSculpt(on) { on = on == null ? !(E.open && E.free) : !!on; if (!on) { if (E.free) show(false); return; } show(true); E.free = true; panel.classList.add('ew-free'); E.collapsed = false; E.tab = 'tool'; if (E.tool !== 'brush') setTool('brush'); else render(); }
-  window.Earthworks = { state: E, show: (on) => { if (on && E.free) { E.free = false; panel.classList.remove('ew-free'); render(); } show(on); }, freeSculpt, toggle: () => (E.open && E.free ? (E.free = false, panel.classList.remove('ew-free'), E.tool = null, render()) : show(!E.open)), setTool, addPoint, finishShape, apply, cancel, undo, redo, reset: resetToSource, setOps: (ops) => { pushUndo(); setOps(ops); }, preview: () => preview(true), previewSoon: () => preview(false), report, geojson, drainage, strokeBegin, strokeTo, strokeEnd, render,
+  window.Earthworks = { state: E, host: hostBy, clean, isClean, show: (on) => { if (on) byHost = false; if (on && E.free) { E.free = false; panel.classList.remove('ew-free'); render(); } show(on); }, freeSculpt, toggle: () => (E.open && E.free ? (E.free = false, panel.classList.remove('ew-free'), E.tool = null, render()) : show(!E.open)), setTool, addPoint, finishShape, apply, cancel, undo, redo, reset: resetToSource, setOps: (ops) => { pushUndo(); setOps(ops); }, preview: () => preview(true), previewSoon: () => preview(false), report, geojson, drainage, strokeBegin, strokeTo, strokeEnd, render,
     // for the Watercourse Studio (watercourse-studio.js)
     editOp, select: (i) => { E.selected = i; E.tool = 'select'; E.tab = 'tool'; E.linesDirty = true; render(); planRedraw(); }, persist: () => keep(), ctx, bind, dirtyLines: () => { E.linesDirty = true; planRedraw(); },
     kind: (t) => KIND[t], removeOp, drawShape, transformOp,

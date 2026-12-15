@@ -976,6 +976,14 @@ do), else the Properties of what is chosen in Contents. Choosing something in Co
 button in the editor's head (‹ Road, ‹ Biome brush…) returns to the studio or tool in hand. Closing a studio shows the one
 beneath it, if any.
 
+**Seeing the design as built.** The Watercourse (Design), Road and Waterbody Studios open Earthworks to do their
+grading; opened that way, Earthworks closes again with the last of them, so closing the studio (× in the editor's head)
+leaves the ordinary view: the applied design stays in the ground and a waterbody's water stays at its level, without the
+cut and fill colours, outlines, drainage lines or charts. Earthworks opened by hand (its ribbon button, the Earthworks
+mode) stays open until it is closed. **Clean view** (the eye in the editor's head while Earthworks is open, or Design ▸
+Display ▸ Clean view) hides the cut and fill colours and every design and drainage line at once with the panels still
+open, and shows them again; closing Earthworks puts them back for next time.
+
 **Draw.** While a tool takes points (a design tool, a geology line or outline, the Polygon paint tool, Measure) a bar along
 the top of the map chooses how they are drawn, and finishes, takes back or cancels for a mouse or a finger:
 

@@ -408,11 +408,11 @@
     const b = e.target.closest('[data-act],[data-mode],[data-tab],#wcClose,#wcFold,#wcDockBtn,#wcLock'); if (!b) return; const c = cur(), d = b.dataset;
     if (b.id === 'wcLock') return setLock();
     if (b.id === 'wcClose') return show(false); if (b.id === 'wcFold') { panel.classList.toggle('folded'); return; } if (b.id === 'wcDockBtn') { WS.dock.open = !WS.dock.open; render(); return; }
-    if (d.mode) { WS.mode = d.mode; WS.paint = null; WS.placing = null; if (d.mode === 'design') EW.show(true); render(); planRedraw(); if (OS) OS.editorHead(); return; }
+    if (d.mode) { WS.mode = d.mode; WS.paint = null; WS.placing = null; if (d.mode === 'design') EW.host(true); else EW.host(false); render(); planRedraw(); if (OS) OS.editorHead(); return; }
     if (d.tab) { WS.tab = d.tab; render(); return; }
     switch (d.act) {
       case 'paint': setPaint(WS.paint === 'design' ? null : 'design'); break;
-      case 'points': WS.paint = null; EW.show(true); EW.setTool('watercourse'); showToast('Click the centreline point by point (start upstream or down; it is turned to run downstream). Double-click or Enter to finish.'); render(); break;
+      case 'points': WS.paint = null; EW.host(true); EW.setTool('watercourse'); showToast('Click the centreline point by point (start upstream or down; it is turned to run downstream). Double-click or Enter to finish.'); render(); break;
       case 'import': $w('wcImport').click(); break;
       case 'enhance': WS.placing = WS.placing === 'enhance' ? null : 'enhance'; WS.paint = null; if (WS.placing) showToast('Click a mapped or modelled watercourse in 3D or on the plan'); render(); planRedraw(); break;
       case 'pick': { const i = +d.i; if (E.pv && E.editing !== i) EW.cancel(); EW.select(i); WS.s = cl(WS.s, 0, (WC.result(E.ops[i]) || { A: { L: 0 } }).A.L); render(); lines3d(); break; }
@@ -440,7 +440,7 @@
       case 'skpromote': promote(+d.i); break;
     }
   });
-  function setPaint(kind) { WS.paint = kind; WS.placing = null; if (kind === 'design') { EW.show(true); EW.setTool('watercourse'); showToast('Drag along the ground in 3D or on the plan to paint the centreline'); } else if (kind === 'sketch') showToast('Drag along the ground in 3D or on the plan to sketch a stream'); render(); planRedraw(); }
+  function setPaint(kind) { WS.paint = kind; WS.placing = null; if (kind === 'design') { EW.host(true); EW.setTool('watercourse'); showToast('Drag along the ground in 3D or on the plan to paint the centreline'); } else if (kind === 'sketch') showToast('Drag along the ground in 3D or on the plan to sketch a stream'); render(); planRedraw(); }
   function promote(i) {
     const k = WS.sk[i]; if (!k) return; WS.mode = 'design'; WS.paint = null; Object.assign(E.P.watercourse, clone(WC.DEFAULTS), { name: k.name.replace(/^Sketch/, 'Watercourse'), bankfullWidth: +k.width.toFixed(2), bankfullDepth: +k.depth.toFixed(2), template: 'u', id: null });
     EW.beginLine('watercourse', k.pts); showToast('The sketch, as a design: preview with volumes and checks, then Apply. The sketch stays until you delete it.'); render();
@@ -613,8 +613,8 @@
   /* ================================================================ open and close */
   function show(on, mode) {
     on = on == null ? !WS.open : !!on; if (mode) WS.mode = mode; WS.open = on; if (OS) OS.showPane('wc', on); else panel.hidden = !on; document.body.classList.toggle('wc-on', on);
-    if (on) { if (WS.mode === 'design') { EW.show(true); EW.fold(true); } const c = cur(); if (!c) { const d = designs(); if (d.length) EW.select(d[d.length - 1].i); } fitHost(); render(); }
-    else { WS.paint = null; WS.placing = null; WS.cap = null; WS.drag = null; WS.ghost = null; WS.lock = false; dock.hidden = true; }
+    if (on) { if (WS.mode === 'design') { EW.host(true); EW.fold(true); } const c = cur(); if (!c) { const d = designs(); if (d.length) EW.select(d[d.length - 1].i); } fitHost(); render(); }
+    else { WS.paint = null; WS.placing = null; WS.cap = null; WS.drag = null; WS.ghost = null; WS.lock = false; dock.hidden = true; EW.host(false); }
     lines3d(); planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
   }
   window.WatercourseStudio = { state: WS, show, lock: (on) => { show(true); setLock(on); }, toggle: () => show(!WS.open), mode: (m) => { show(true, m); render(); }, paint: (k) => { show(true, k === 'sketch' ? 'sketch' : 'design'); setPaint(WS.paint === k ? null : k); },

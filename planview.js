@@ -769,7 +769,7 @@
     if (id === 'biomes') { if (window.TerrainExplorer && TerrainExplorer.setTool && !(PAINT.active && (PAINT.tool === 'biome' || PAINT.tool === 'grass'))) TerrainExplorer.setTool('paint'); setTool(PV.tool === 'pan' ? PV.lastTool || 'brush' : PV.tool); }
     else { if (PAINT.active && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('paint'); // the paint brush put down
       if (id === 'geology') { if (G && !G.state.tool) G.setTool('select'); }
-      else if (E) { E.show(true); const t = E.state.tool, mine = (CAD.TOOLSETS[id] || []).some((x) => x.k === t); if (!mine) E.setTool(id === 'earthworks' ? 'select' : id); } }
+      else if (E) { (id !== 'earthworks' && E.host ? E.host : E.show)(true); const t = E.state.tool, mine = (CAD.TOOLSETS[id] || []).some((x) => x.k === t); if (!mine) E.setTool(id === 'earthworks' ? 'select' : id); } }
     PV.poly = null; PV.op = null; PV.snap = null; PV.con = []; PV.xf = null; modePanel(id); modeSync(); draw();
   }
   /* ONE PANEL PER MODE. In the Studio, the editor on the right shows the panel of the mode in hand — the brush (Biomes),

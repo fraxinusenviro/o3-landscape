@@ -116,7 +116,13 @@
   const edClose = make('button', 'stu-ic', svg('panelR', 16)); edClose.type = 'button'; edClose.title = 'Hide the editor'; edClose.setAttribute('aria-label', 'Hide the editor');
   const edBack = make('button', 'stu-ed-back'); edBack.type = 'button'; edBack.hidden = true; edBack.addEventListener('click', () => { edBack.blur(); setPane(inHand()); });
   const edTools = make('div', 'stu-ed-tools');
-  edHead.append(edTitle, edBack, edTools, edClose);
+  // CLEAN VIEW (earthworks.js): while Earthworks is open, one press hides its cut-and-fill colours and its lines, and brings them back
+  const edClean = make('button', 'stu-ic stu-ed-clean', svg('eye', 16)); edClean.type = 'button'; edClean.hidden = true;
+  edClean.addEventListener('click', () => { const e = window.Earthworks; if (e && e.clean) e.clean(); edClean.blur(); cleanSync(); });
+  function cleanSync() { const e = window.Earthworks, open = !!(e && e.clean && e.state.open), on = open && e.isClean(); edClean.hidden = !open; edClean.classList.toggle('on', on); edClean.setAttribute('aria-pressed', String(on));
+    const t = on ? 'Show the design again: cut and fill colours, outlines and drainage lines' : 'Clean view: hide the cut and fill colours, outlines and drainage lines (the design stays applied)'; if (edClean.title !== t) { edClean.title = t; edClean.setAttribute('aria-label', t); edClean.innerHTML = svg(on ? 'eyeOff' : 'eye', 16); } }
+  window.addEventListener('ozone-earthclean', () => cleanSync());
+  edHead.append(edTitle, edBack, edClean, edTools, edClose);
   /* ONE HEAD. A studio's own head row (undo, redo, its charts, close) would sit under the editor's: its icon buttons are
    * shown in the editor's head instead, as stand-ins that press the originals and follow their state, and the studio's
    * row goes when nothing else is left in it (the Watercourse Studio keeps its Design / Sketch switch there). */
@@ -156,7 +162,7 @@
     if (on) { opened.push(id); setPane(id); if (layout === 'mobile') setSheet('editor'); else reveal('right'); } else if (pane === id) setPane(inHand()); else { x.el.hidden = true; editorHead(); } }
   const section = () => tabStrip.querySelector('button.active')?.dataset.tab || 'terrain';
   function editorHead() {
-    headTools(); const t = tool(); let title, sub, icon;
+    headTools(); cleanSync(); const t = tool(); let title, sub, icon;
     if (extraPanes.has(pane)) { const h = extraPanes.get(pane).head(); title = h.title; sub = h.sub; icon = h.icon; }
     else if (pane === 'tool') { title = TOOLS[t]?.[0] || 'No tool in hand'; sub = t ? 'Tool options' : 'Pick one from the ribbon'; icon = TOOLS[t]?.[1] || 'tools'; }
     else { const sec = SECTIONS[section()]; title = selTitle || sec[0]; sub = selTitle && selTitle !== sec[0] ? sec[0] : 'Properties'; icon = sec[1]; }
@@ -218,7 +224,7 @@
   const WCS = () => window.WatercourseStudio, wcOpen = () => !!WCS() && WCS().state.open, wcFn = (label, icon, act, lit, title) => fn(label, icon, () => WCS() && act(WCS()), () => !!WCS() && lit(WCS().state), title);
   const WATERCOURSE = { id: 'watercourse', label: 'Watercourse', sec: 'water', groups: [NAV(true),
     { label: 'Create', items: [wcFn('Studio', 'stream', (w) => w.toggle(), (s) => s.open && s.mode === 'design', 'The Watercourse Studio: design a channel with its sections, profile, morphology, substrate and indicative hydraulics'), wcFn('Paint', 'brush', (w) => w.paint('design'), (s) => s.open && s.paint === 'design', 'Paint a watercourse centreline in 3D or on the plan'),
-      wcFn('Points', 'path', (w) => { w.show(true, 'design'); EW() && (EW().show(true), EW().setTool('watercourse')); }, () => !!EW() && EW().state.open && EW().state.tool === 'watercourse', 'Click the centreline point by point'), wcFn('Import', 'upload', (w) => { w.show(true, 'design'); document.querySelector('[data-act="import"]')?.click(); }, () => false, 'A centreline from GeoJSON')] },
+      wcFn('Points', 'path', (w) => { w.show(true, 'design'); EW() && ((EW().host || EW().show)(true), EW().setTool('watercourse')); }, () => !!EW() && EW().state.open && EW().state.tool === 'watercourse', 'Click the centreline point by point'), wcFn('Import', 'upload', (w) => { w.show(true, 'design'); document.querySelector('[data-act="import"]')?.click(); }, () => false, 'A centreline from GeoJSON')] },
     { label: 'Channel', items: [wcFn('Section', 'grid', (w) => w.tab('reach'), (s) => s.open && s.tab === 'reach', 'Cross-section template, widths, depths, bank slopes, benches and stops along the reach'), wcFn('Profile', 'contours', (w) => w.dock('profile'), (s) => s.open && s.dock.open && s.dock.tab === 'profile', 'The longitudinal profile: control points, grade, inverts')] },
     { label: 'Morphology', items: [wcFn('Pool', 'drop', (w) => w.place('pool'), (s) => s.placing === 'pool', 'Click the channel to add a pool'), wcFn('Riffle', 'points', (w) => w.place('riffle'), (s) => s.placing === 'riffle', 'Click the channel to add a riffle'), wcFn('Run', 'path', (w) => w.place('run'), (s) => s.placing === 'run', 'Click the channel to add a run'), wcFn('Step–pool', 'grid', (w) => w.place('step'), (s) => s.placing === 'step', 'Click the channel to add a step–pool sequence'), wcFn('Generate', 'refresh', (w) => w.generate(), (s) => s.open && s.tab === 'morph', 'A procedural sequence of units for the reach')] },
     { label: 'Substrate', items: [wcFn('Substrate', 'cover', (w) => w.tab('sub'), (s) => s.open && s.tab === 'sub', 'Bed and bank mixtures by class, patches and units')] },
@@ -247,7 +253,8 @@
     draftTog('vertex', 'Snap points', 'points', 'Snap to the points already drawn'), draftTog('gridOn', 'Snap grid', 'grid', 'Snap to a grid (its spacing on the plan view)'), draftTog('angleOn', 'Snap angle', 'path', 'Snap bearings to steps from the last point (Shift at any time)')] };
   const dm = (id, G) => ({ ...G, dm: id });
   const EWfn = (label, icon, act, title) => fn(label, icon, () => EW() && act(EW()), () => false, title);
-  const DESIGN = { id: 'design', label: 'Design', groups: [NAV(true), { label: 'Mode', planOff: true, items: CADm() ? CADm().MODES.map(modeBtn) : [] }, DRAFTING,
+  const CLEAN = { label: 'Display', items: [fn('Clean view', 'eye', () => { const e = EW(); if (e && e.clean) e.clean(); }, () => !!EW() && !!EW().isClean && EW().isClean(), 'Clean view: hide the earthworks cut and fill colours, outlines and drainage lines; the applied design and its water stay')] };
+  const DESIGN = { id: 'design', label: 'Design', groups: [NAV(true), { label: 'Mode', planOff: true, items: CADm() ? CADm().MODES.map(modeBtn) : [] }, DRAFTING, CLEAN,
     dm('biomes', { label: 'Biomes', items: [tb('paint'), bd('bdUndo', 'Undo', 'reset'), bd('bdClear', 'Clear', 'close')] }),
     dm('biomes', { label: 'Water', items: [waterBiome('openwater', 'Open water', 'water', 'Paint open water: the ground is dug into a pond about 1.8 m deep'), waterBiome('shallows', 'Shallows', 'wet', 'Paint shallow vegetated water, about 0.4 m deep'), sw('floodToggle', 'Flood', 'flood')] }),
     dm('earthworks', { label: 'Earthworks', items: [fn('Panel', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'The Earthworks panel: tools, settings, the list of designs, drainage'), ewTool('select', 'Select', 'tools', 'Select a design to edit it'), ewTool('grade', 'Grade', 'terrain', 'Grade an area to an elevation, or by an offset'), ewTool('slope', 'Slope', 'path', 'Grade an area to a slope along a grade line'),

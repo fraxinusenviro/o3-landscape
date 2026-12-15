@@ -354,8 +354,8 @@ void main(){
     if (d.tab) { ST[t].tab = d.tab; render(); return; }
     switch (d.act) {
       case 'close': show(t, false); break; case 'dock': ST[t].dockOn = ST[t].dockOn === false; render(); break;
-      case 'paint': ST[t].paint = !ST[t].paint; ST[t === 'road' ? 'waterbody' : 'road'].paint = false; if (ST[t].paint) { EW.show(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Drag the centreline from its start, in 3D (or on the plan view)' : 'Drag round the outline in 3D (or draw it on the plan view)'); } render(); break;
-      case 'points': ST[t].paint = false; EW.show(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Click the centreline from its start; double-click or Enter to finish' : 'Click the corners; click the first again, double-click or Enter to close'); render(); break;
+      case 'paint': ST[t].paint = !ST[t].paint; ST[t === 'road' ? 'waterbody' : 'road'].paint = false; if (ST[t].paint) { EW.host(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Drag the centreline from its start, in 3D (or on the plan view)' : 'Drag round the outline in 3D (or draw it on the plan view)'); } render(); break;
+      case 'points': ST[t].paint = false; EW.host(true); EW.setTool(t); EW.fold(true); showToast(t === 'road' ? 'Click the centreline from its start; double-click or Enter to finish' : 'Click the corners; click the first again, double-click or Enter to close'); render(); break;
       case 'import': panes[t].querySelector('.ds-file').click(); break;
       case 'network': openNetwork(); break;
       case 'netadd': netAdd(); break;
@@ -483,8 +483,8 @@ void main(){
 
   /* ================================================================ open and close */
   function show(t, on) {
-    const s = ST[t]; on = on == null ? !s.open : !!on; s.open = on; if (on) { const o = t === 'road' ? 'waterbody' : 'road'; if (ST[o].open) show(o, false); ST.active = t; EW.show(true); EW.fold(true); if (!cur(t)) { const d = designs(t); if (d.length) EW.select(d[d.length - 1].i); } }
-    else { s.paint = false; if (ST.active === t) ST.active = null; }
+    const s = ST[t]; on = on == null ? !s.open : !!on; s.open = on; if (on) { const o = t === 'road' ? 'waterbody' : 'road'; if (ST[o].open) show(o, false); ST.active = t; EW.host(true); EW.fold(true); if (!cur(t)) { const d = designs(t); if (d.length) EW.select(d[d.length - 1].i); } }
+    else { s.paint = false; if (ST.active === t) ST.active = null; EW.host(false); }   // Earthworks, if this studio opened it, closes with it
     if (OS) OS.showPane(t, on); else panes[t].hidden = !on; render(); EW.dirtyLines(); planRedraw(); if (window.TerrainStudioSync) TerrainStudioSync();
   }
   const api = (t) => ({ state: ST[t], show: (on) => show(t, on), toggle: () => show(t, !ST[t].open), paint: () => { show(t, true); ST[t].paint = !ST[t].paint; if (ST[t].paint) { EW.setTool(t); EW.fold(true); } render(); }, points: () => { show(t, true); EW.setTool(t); EW.fold(true); }, tab: (k) => { show(t, true); ST[t].tab = k; render(); }, dock: (k) => { show(t, true); ST[t].dockOn = true; ST[t].dock = k; render(); }, cur: () => cur(t), render });

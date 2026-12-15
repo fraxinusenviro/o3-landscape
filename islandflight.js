@@ -12,6 +12,8 @@
   out vec4 weights;
   uniform float clock;
   uniform float detailed;
+  uniform vec3 vehicleOrigin;
+  uniform vec4 vehiclePose;
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
@@ -26,6 +28,11 @@
     }
     vec3 world=pos;
     colour=tint;data=params;
+    if(kind==7){
+      float y=vehiclePose.z*pos.y+vehiclePose.w*pos.z;
+      float z=vehiclePose.z*pos.z-vehiclePose.w*pos.y;
+      world=vehicleOrigin+vec3(vehiclePose.x*pos.x+vehiclePose.y*z,y,vehiclePose.y*pos.x-vehiclePose.x*z);
+    }
     if(kind==5){
       float blade=float(gl_VertexID/3),tip=gl_VertexID%3==2?1.:0.;
       float a=species.y*6.283+blade*2.4;
@@ -45,11 +52,17 @@
       q.xz=yaw*q.xz;
       q.x+=.024*tree.w*pos.y*pos.y*sin(clock*1.7+tree.z+pos.y*6.);
       world=tree.xyz+q;
-      colour=mix(vec3(.13,.29,.18),vec3(.32,.46,.18),species.x)*(.73+.45*species.y);
-      weights=vec4(mat.x,species.x,pos.y,0.);
+      colour=mix(vec3(.13,.29,.18),vec3(.32,.46,.18),mod(species.x,2.))*(.73+.45*species.y);
+      weights=vec4(mat.x,mod(species.x,2.),pos.y,0.);
+    }
+    if(kind==8){
+      float range=length(tree.xyz-eye);
+      float fade=smoothstep(265.,350.,range)*(1.-smoothstep(1050.,1450.,range));
+      world=tree.xyz+vec3(pos.x*1.6,pos.y,pos.z*1.6)*tree.w*fade;
+      colour=mix(vec3(.16,.26,.16),vec3(.30,.40,.18),mod(species.x,2.))*(.72+.52*species.y);
     }
     if(kind==2){
-      float broad=species.x;
+      float broad=mod(species.x,2.);
       float range=length(tree.xyz-eye);
       float h=tree.w*(1.-smoothstep(244.,350.,range));
       if(detailed>.5&&range<93.){gl_Position=vec4(0.,0.,2.,1.);return;}
@@ -122,7 +135,7 @@
     vec3 n=normalize(cross(dFdx(delta),dFdy(delta)));
     vec3 p=delta+eye,c=colour;
     float d=length(delta),light=.68+.57*max(0.,dot(n,normalize(vec3(-.52,.82,.38))));
-    if(kind==0){
+    if(kind==0||kind==6){
       vec2 dx=dFdx(delta.xz),dy=dFdy(delta.xz);
       float fp=max(length(dx),length(dy));
       float macro=noise(p.xz*.071),det=.77+.34*noise(p.xz*1.42)+.13*macro;
@@ -146,7 +159,9 @@
         vec3 reflected=mix(haze,vec3(.28,.53,.72),clamp(r.y,0.,1.));
         c=mix(bed,reflected,fresnel)+.027*wave+.12*chop+.18*fine;
         c+=vec3(1.,.92,.78)*pow(max(0.,dot(r,normalize(vec3(-.52,.82,.38)))),240.);
-        float foam=(1.-smoothstep(.01,.46,data.x))*smoothstep(.4,.74,macro+chop*.75+wave*.2);
+        float wash=noise(q*.30+clock*.13);
+        float foam=(1.-smoothstep(.04,.55,data.x))*smoothstep(.42,.78,wash+chop*.65+wave*.18);
+        foam*=.4+.6*mgVis(2.,fp);
         c=mix(c,vec3(.86,.94,.9),foam*.76);
         light=1.;
       }else{
@@ -165,6 +180,8 @@
           if(weights.w>.001)soil+=material(u,dx*.29,dy*.29,4.,mask)*weights.w;
           c=mix(c,soil*(.62+c*.83),near*.91);
         }
+        float damp=weights.w*(1.-smoothstep(.05,.42,-data.x));
+        c*=1.-.24*damp;
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,near,det);
         float shoulder=1.-smoothstep(.08,.85,edge);
         if(shoulder>.0){
@@ -210,7 +227,7 @@
     }
     frag=vec4(mix(c*light,haze,smoothstep(.05,1.,d/lens.z)),1.);
   }`;
-  function treeShape(){
+  function treeShape(sides=7,far=false){
     // A single instanced mesh interpolates between tiered conifers and rounded crowns.
     const v=[],e=[];
     function rings(profile,sides,foliage){
@@ -226,10 +243,45 @@
         }
       });
     }
-    rings([[.014,-.07,.015,-.07],[.008,.56,.008,.56]],5,0);
-    rings([[.015,.17,.012,.32],[.19,.24,.18,.43],[.085,.48,.235,.61],
-      [.145,.43,.224,.76],[.055,.72,.15,.91],[.10,.66,.09,.96],[.001,1,.001,1]],7,1);
+    if(!far)rings([[.014,-.07,.015,-.07],[.008,.56,.008,.56]],5,0);
+    if(far)rings([[.06,.21,.13,.34],[.19,.38,.24,.62],[.001,1,.001,1]],sides,1);
+    else rings([[.015,.17,.012,.32],[.19,.24,.18,.43],[.085,.48,.235,.61],
+      [.145,.43,.224,.76],[.055,.72,.15,.91],[.10,.66,.09,.96],[.001,1,.001,1]],sides,1);
     return {verts:new Float32Array(v),indices:new Uint16Array(e)};
+  }
+  function bridgeMeshes(surface){
+    const decks=[],rails=[];
+    for(const b of surface.bridges){
+      const point=(along,side,raise)=>[
+        b.x+b.ux*along-b.uz*side,surface.deckHeight(b,along,side)+raise,
+        b.z+b.uz*along+b.ux*side
+      ];
+      function quad(dst,a,b,c,d,color,params){
+        for(const v of [a,b,c,a,c,d])dst.push(...v,...color,...params,0,0,0,0);
+      }
+      const count=Math.ceil(b.margin*4);
+      for(let i=0;i<count;i++){
+        const a=-b.margin+i*2*b.margin/count,z=-b.margin+(i+1)*2*b.margin/count;
+        for(const [left,right] of [[-b.width,-b.width+.65],[-b.width+.65,b.width-.65],[b.width-.65,b.width]]){
+          const strip=[point(a,left,.015),point(a,right,.015),point(z,right,.015),point(z,left,.015)];
+          for(const n of [0,1,2,0,2,3]){
+            const side=n===0||n===3?left:right;
+            decks.push(...strip[n],.29,.3,.3,-1,Math.abs(side)-b.width,+b.paved,0,0,0,0);
+          }
+        }
+      }
+      const metal=[.56,.58,.58],concrete=[.39,.37,.33],params=[0,0,0];
+      for(const side of [-b.width,b.width]){
+        const sections=Math.ceil(b.halfSpan);
+        for(let i=0;i<sections;i++){
+          const a=-b.halfSpan+2*b.halfSpan*i/sections,z=-b.halfSpan+2*b.halfSpan*(i+1)/sections;
+          quad(rails,point(a,side,-.30),point(z,side,-.30),point(z,side,.04),point(a,side,.04),concrete,params);
+          quad(rails,point(a,side,.66),point(z,side,.66),point(z,side,.79),point(a,side,.79),metal,params);
+          quad(rails,point(a,side,.04),point(a+.12,side,.04),point(a+.12,side,.79),point(a,side,.79),metal,params);
+        }
+      }
+    }
+    return {decks:new Float32Array(decks),rails:new Float32Array(rails)};
   }
   const materials=['ground_grass','ground_litter','ground_heath','ground_rock','ground_sand','ground_gravel','road_asphalt','bark_spruce'];
   function textures(gl,prog,atlas,images){
@@ -279,7 +331,7 @@
     gl.linkProgram(prog);
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-    const U={};for(const name of ['eye','rot','lens','kind','clock'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','rot','lens','kind','clock','vehicleOrigin','vehiclePose'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -293,7 +345,7 @@
     // Reuse the Studio skeleton for both detailed levels. Only instance
     // buffers change as new 8 m cells enter the active view.
     const models=[];
-    if(detailed)for(const species of ['rspruce','smaple']){
+    if(detailed)for(const species of ['rspruce','smaple','hemlock','wbirch']){
       const V=root.VegTrees;
       const skeleton=V.growTree(V.resolveTreeParams(species,{seed:4211}));
       for(const lod of [1,2]){
@@ -307,15 +359,17 @@
       }
     }
     gl.bindVertexArray(null);
+    const farShape=treeShape(4,true),farTrees=buffer(gl.ARRAY_BUFFER,farShape.verts);
+    const farCrowns=buffer(gl.ELEMENT_ARRAY_BUFFER,farShape.indices);
     const shape=treeShape(),trees=buffer(gl.ARRAY_BUFFER,shape.verts);
     const crowns=buffer(gl.ELEMENT_ARRAY_BUFFER,shape.indices);
     const grid=buffer(gl.ELEMENT_ARRAY_BUFFER,T.indices);
-    function make(verts,index,forest=false){
+    function make(verts,index,forest=false,far=false){
       const vao=gl.createVertexArray();gl.bindVertexArray(vao);
       const b=buffer(gl.ARRAY_BUFFER,verts);
       if(forest){
         attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
-        gl.bindBuffer(gl.ARRAY_BUFFER,trees);
+        gl.bindBuffer(gl.ARRAY_BUFFER,far?farTrees:trees);
       }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
       const stride=forest?9:T.STRIDE;
@@ -323,12 +377,18 @@
       if(!forest)attr(5,4,stride,9);
       return {vao,b,count:verts.length/6};
     }
+    const {decks,rails}=bridgeMeshes(surface);
+    const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
+    const pickup=root.ozoneTravelPickup?.();
+    const vehicle=pickup?make(pickup,grid):null;
+    const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,9);
     const cache=new Map();
-    let frame=0,land=[],forest=[],grass=[],last='';
+    let frame=0,land=[],forest=[],grass=[],last='',farKey='';
+    let farCount=0;
     function get(id,create){
       if(!cache.has(id))cache.set(id,create());
       const m=cache.get(id);m.frame=frame;return m;
@@ -347,13 +407,40 @@
             const data=[];
             for(let x=i*16;x<i*16+16;x++)for(let z=j*16;z<j*16+16;z++){
               const t=surface.tree(x,z);
-              if(t)data.push(t.x,t.y,t.z,t.h,+t.broad,t.tone);
+              if(t)data.push(t.x,t.y,t.z,t.h,t.model,t.tone);
             }
             if(!data.length)return {count:0};
             const points=new Float32Array(data);
             return {...make(points,crowns,true),points};
           });
           if(block.count)forest.push(block);
+        }
+      }
+      const cx=Math.floor(s.x/192),cz=Math.floor(s.z/192);
+      const farVisible=full&&s.agl<1500;
+      const nextFarKey=farVisible?cx+'/'+cz:'';
+      if(nextFarKey!==farKey){
+        farKey=nextFarKey;
+        farCount=0;
+        if(farVisible){
+          const blocks=[];
+          for(let i=cx-8;i<=cx+8;i++)for(let j=cz-8;j<=cz+8;j++){
+            if(Math.hypot(i-cx,j-cz)*192>1730)continue;
+            const points=get('d/'+i+'/'+j,()=>{
+              const data=[];
+              for(let x=i*32;x<i*32+32;x+=2)for(let z=j*32;z<j*32+32;z+=2){
+                const tree=surface.tree(x,z);
+                if(tree)data.push(tree.x,tree.y,tree.z,tree.h,tree.model,tree.tone);
+              }
+              return {points:new Float32Array(data)};
+            }).points;
+            if(points.length){blocks.push(points);farCount+=points.length/6;}
+          }
+          const instances=new Float32Array(farCount*6);
+          let offset=0;
+          for(const block of blocks){instances.set(block,offset);offset+=block.length;}
+          gl.bindBuffer(gl.ARRAY_BUFFER,distantMesh.b);
+          gl.bufferData(gl.ARRAY_BUFFER,instances,gl.DYNAMIC_DRAW);
         }
       }
       grass=[];
@@ -388,14 +475,17 @@
         cache.delete(key);
       }
     }
-    return function render(s,time,full=true){
+    return function render(s,time,full=true,chase=false){
       s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
       gl.uniform1f(quality,+(full&&detailed));
       update(s,full);
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       gl.viewport(0,0,w,h);
-      const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)));
-      gl.uniform3f(U.eye,s.x,s.eyeY??s.y,s.z);
+      const showVehicle=chase&&vehicle&&s.mode==='drive';
+      const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
+      const ex=s.x-(showVehicle?7*Math.sin(s.yaw):0),ez=s.z+(showVehicle?7*Math.cos(s.yaw):0);
+      const ey=showVehicle?Math.max(s.y+1.7,surface.sample(ex,ez).y+1.8):(s.eyeY??s.y);
+      gl.uniform3f(U.eye,ex,ey,ez);
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       gl.uniform3f(U.lens,w/h,Math.max(.12,s.agl*.012),Math.min(g.span+12000,3500+Math.max(0,s.y)*5));
       gl.uniform1f(U.clock,time*.001);
@@ -405,6 +495,21 @@
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
       gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
+      gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
+      gl.drawArrays(gl.TRIANGLES,0,decks.length/T.STRIDE);
+      gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
+      gl.drawArrays(gl.TRIANGLES,0,rails.length/T.STRIDE);
+      if(showVehicle){
+        gl.uniform1i(U.kind,7);gl.bindVertexArray(vehicle.vao);
+        gl.uniform3f(U.vehicleOrigin,s.x,s.y-2.1,s.z);
+        gl.uniform4f(U.vehiclePose,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(s.bodyPitch),Math.sin(s.bodyPitch));
+        gl.drawArrays(gl.TRIANGLES,0,pickup.length/T.STRIDE);
+      }
+      gl.uniform1i(U.kind,8);
+      if(farCount){
+        gl.bindVertexArray(distantMesh.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES,farShape.indices.length,gl.UNSIGNED_SHORT,0,farCount);
+      }
       gl.uniform1i(U.kind,5);
       for(const m of grass){
         gl.bindVertexArray(m.vao);
@@ -450,7 +555,7 @@
     </style>
     <canvas class="scene" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
-    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="detail" aria-pressed="true">Detail</button></nav>
+    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="detail" aria-pressed="true">Detail</button></nav>
     <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
@@ -474,13 +579,15 @@
     catch(e){$('.hint').textContent='Could not open island travel. '+e.message;console.error(e);return;}
     function sync(){
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
+      $('.chase').hidden=s.mode!=='drive'||!root.ozoneTravelPickup;
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.fast').textContent=s.mode==='drive'?'Brake':'Boost';
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
     }
     for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();sync();};
-    let full=true;
+    let full=true,chase=false;
+    $('.chase').onclick=()=>{chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));};
     $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
     $('.tour').hidden=!g.roads.some(r=>r.name==='Island road');
@@ -541,7 +648,7 @@
       const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth));
       const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-      render(s,time,full);
+      render(s,time,full,chase);
       if(!read||time-read>120){
         read=time;
         const a=surface.sample(s.x,s.z);

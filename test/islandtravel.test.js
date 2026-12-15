@@ -11,8 +11,8 @@ test('first-person surface matches Studio and tile edges match at negative coord
   }
   const a=T.mesh({x:-32,z:-32,w:32},surface),b=T.mesh({x:0,z:-32,w:32},surface);
   assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite));
-  assert.ok(Math.max(...T.indices)<a.length/9);
-  for(let i=0;i<=24;i++)assert.deepEqual(a.slice((i*25+24)*9,(i*25+25)*9),b.slice(i*225,i*225+9));
+  assert.ok(Math.max(...T.indices)<a.length/T.STRIDE);
+  for(let i=0;i<=24;i++)assert.deepEqual(a.slice((i*25+24)*T.STRIDE,(i*25+25)*T.STRIDE),b.slice(i*25*T.STRIDE,(i*25+1)*T.STRIDE));
 });
 test('flight crosses Studio extents, clears terrain, respects the outer ocean and disallows landing on water',()=>{
   const c=T.controller(surface,...origin),s=c.s;
@@ -56,4 +56,42 @@ test('ground controls and brakes, deterministic bounded terrain selection',()=>{
     assert.ok(list.some(t=>t.d===0));
     assert.deepEqual(T.tiles(s,36000),list);
   }
+});
+test('ground cover regenerates consistently and avoids roads, walls and water',()=>{
+  const i=Math.floor(origin[0]/8),j=Math.floor(origin[1]/8);
+  let count=0;
+  for(let x=i-2;x<=i+2;x++)for(let z=j-2;z<=j+2;z++){
+    const points=surface.grassBlock(x,z);
+    assert.deepEqual(points,surface.grassBlock(x,z));
+    for(let n=0;n<points.length;n+=6){
+      const a=surface.sample(points[n],points[n+2]);
+      assert.ok(a.road>.899&&a.river>.399&&a.depth<-.059);
+      assert.ok(!surface.blocked(points[n],points[n+2],.29));
+      assert.ok(points[n+3]>0);
+      count++;
+    }
+  }
+  assert.ok(count>100);
+  for(const name of I.names){
+    const weights=T.material(name);
+    assert.ok(weights.every(w=>w>=0)&&weights.reduce((a,b)=>a+b)<=1);
+  }
+});
+test('driving responds to surface, grade and braking, and resets the view on exit',()=>{
+  function start(grade,paved){
+    const c=T.controller({limit:500,blocked:()=>false,trunk:()=>false,
+      sample:(x,z)=>({y:100-z*grade,depth:-10,road:-2,paved})},0,0);
+    assert.ok(c.mode('drive'));
+    c.tick({side:1},.1);assert.equal(c.s.yaw,0);
+    for(let i=0;i<10;i++)c.tick({forward:1},.1);
+    return c;
+  }
+  const flat=start(0,true),hill=start(.2,true),gravel=start(0,false);
+  assert.ok(gravel.s.speed<flat.s.speed&&hill.s.speed<flat.s.speed);
+  assert.ok(hill.s.bodyPitch>.18&&hill.s.eyeY<hill.s.y);
+  assert.ok(hill.s.y-hill.s.eyeY<=.321);
+  hill.mode('walk');assert.equal(hill.s.bodyPitch,0);assert.equal(hill.s.eyeY,null);
+  flat.tick({forward:-1},.1);assert.ok(flat.s.speed>0);
+  for(let i=0;i<8;i++)flat.tick({brake:true},.1);
+  assert.equal(flat.s.speed,0);
 });

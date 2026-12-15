@@ -291,19 +291,19 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   window.ozoneTravelPickup=function(){
     const parts={},v=VEHICLES.pickup,vertices=[];
     pickupBody(name=>parts[name]||(parts[name]=new Geo()));
-    function append(geo,color,x=0,y=0,z=0){
+    function append(geo,color,gloss,x=0,y=0,z=0){
       for(let i=0;i<geo.v.length;i+=8){
-        vertices.push(geo.v[i]+x,geo.v[i+1]+y,geo.v[i+2]+z,...color,0,0,0,0,0,0,0);
+        vertices.push(geo.v[i]+x,geo.v[i+1]+y,geo.v[i+2]+z,...color,geo.v[i+3],geo.v[i+4],geo.v[i+5],gloss,0,0,0);
       }
     }
     for(const [name,geo] of Object.entries(parts)){
       const color=name==='paint'||name==='cabPaint'?[.68,.73,.73]:(MAT[name]||MAT.trim)[0];
-      append(geo,color);
+      append(geo,color,name==='glass'?.9:name==='paint'||name==='cabPaint'?.62:.18);
     }
     const wheel=buildWheel(v,geo=>geo);
     for(const side of [-1,1])for(const axle of [-1,1]){
       for(const [name,geo] of Object.entries(wheel)){
-        append(geo,MAT[name==='hub'?'chrome':name][0],side*v.TR/2,v.WR,axle*v.WB/2);
+        append(geo,MAT[name==='hub'?'chrome':name][0],name==='tyre'?.06:.56,side*v.TR/2,v.WR,axle*v.WB/2);
       }
     }
     return new Float32Array(vertices);

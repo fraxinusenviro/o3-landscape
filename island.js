@@ -219,9 +219,29 @@
     const {n,cell,H,biome,centres,span}=g, start=centres[0].k;
     const cost=new Float64Array(H.length).fill(Infinity), prev=new Int32Array(H.length).fill(-1);
     const heap=[],pending=new Set(centres.slice(1).map(c=>c.k));
-    const blocked=new Uint8Array(H.length);
-    const {key}=sampler(g);
-    if(cell<24)for(const b of g.buildings)for(let x=-10;x<=10;x+=5)for(let z=-10;z<=10;z+=5)blocked[key(b.x+x,b.z+z)]=1;
+    // Check the entire road segment. At regional resolution the endpoints
+    // may both miss a building that lies in the middle of the segment.
+    const houses=new Map();
+    for(const b of g.buildings){
+      const cx=Math.round((b.x+span/2)/cell),cz=Math.round((b.z+span/2)/cell);
+      const radius=3.4+Math.hypot(b.x-b.rings[0][0][0],b.z-b.rings[0][0][1]);
+      const reach=Math.ceil(radius/cell)+1;
+      for(let j=cz-reach;j<=cz+reach;j++)for(let i=cx-reach;i<=cx+reach;i++){
+        const k=j*n+i;
+        if(!houses.has(k))houses.set(k,[]);
+        houses.get(k).push({x:b.x,z:b.z,r2:radius*radius});
+      }
+    }
+    function obstructed(k,r){
+      const near=houses.get(k);if(!near)return false;
+      const x=k%n*cell-span/2,z=Math.floor(k/n)*cell-span/2;
+      const dx=(r%n-k%n)*cell,dz=(Math.floor(r/n)-Math.floor(k/n))*cell;
+      for(const b of near){
+        const t=clamp(((b.x-x)*dx+(b.z-z)*dz)/(dx*dx+dz*dz),0,1);
+        if((x+t*dx-b.x)**2+(z+t*dz-b.z)**2<b.r2)return true;
+      }
+      return false;
+    }
     const nb=[-1,1,-n,n,-n-1,-n+1,n-1,n+1];
     function push(k,d){
       cost[k]=d;
@@ -249,13 +269,13 @@
       if(cost[k]<d)continue;
       pending.delete(k);
       for(let i=0;i<8;i++){
-        const r=k+nb[i];if(!biome[r]||blocked[r]||cost[r]<=d)continue;
+        const r=k+nb[i];if(!biome[r]||cost[r]<=d)continue;
         const len=i<4?1:Math.SQRT2,grade=Math.abs(H[k]-H[r])/(len*cell);
         if(grade>.24)continue;
         if(i>=4&&(!biome[k+Math.sign(nb[i])*n]||!biome[r-Math.sign(nb[i])*n]))continue;
         const wet=['fen','swamp','bog','saltmarsh','marsh'].includes(names[biome[r]]);
         const candidate=d+len*(1+100*grade*grade+(wet?12:0)+(g.flow[r]>g.threshold?6:0));
-        if(candidate<cost[r]){prev[r]=k;push(r,candidate);}
+        if(candidate<cost[r]&&!obstructed(k,r)){prev[r]=k;push(r,candidate);}
       }
     }
     const used=new Set([start]);

@@ -537,6 +537,9 @@
       .is-trip .scene{width:100%;height:100%}
       .is-trip nav,.is-trip aside,.is-trip output,.is-trip .pad,.is-trip .chart,.is-trip .lift{position:absolute;display:flex;gap:5px;align-items:center}
       .is-trip nav,.is-trip output,.is-trip aside{padding:6px;background:#10241fea;border:1px solid #d2e3cb55;border-radius:10px}
+      .is-trip .route-panel{position:absolute;left:12px;top:64px;max-width:min(310px,calc(100% - 40px));padding:9px;background:#10241ff2;border:1px solid #d2e3cb55;border-radius:10px;color:white;font:13px system-ui;z-index:2}
+      .is-trip .route-panel select{max-width:100%;margin:4px 8px 4px 0;padding:6px;background:#132e2b;color:white;border:1px solid #c1d6ce;border-radius:4px}
+      .is-trip .route-panel p{margin:7px 0}
       .is-trip nav{left:12px;top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;max-width:calc(100% - 42px)}
       .is-trip button{height:42px;border:1px solid #c1d6ce4d;border-radius:6px;background:#132e2bdd;color:#fff;padding:0 13px;font:600 13px system-ui;touch-action:none}
       .is-trip button[aria-pressed=true],.is-trip button:active{background:#d0f2a0;color:#132920}
@@ -555,7 +558,12 @@
     </style>
     <canvas class="scene" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
-    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="detail" aria-pressed="true">Detail</button></nav>
+    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="detail" aria-pressed="true">Detail</button></nav>
+    <section id="island-route-panel" class="route-panel" hidden>
+      <label>Destination <select class="destination"></select></label>
+      <p class="route-status" role="status"></p>
+      <button class="route-start" disabled>Drive from route start</button>
+    </section>
     <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
@@ -592,6 +600,38 @@
     $('.fast').onclick=()=>{fast=!fast;sync();};
     $('.tour').hidden=!g.roads.some(r=>r.name==='Island road');
     $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads);sync();};
+    const panel=$('.route-panel'),destination=$('.destination'),routeStart=$('.route-start');
+    let planned=null,obstruction=null;
+    $('.routes').hidden=$('.tour').hidden;
+    g.centres.forEach((_,i)=>destination.add(new Option('Village '+(i+1),String(i))));
+    if(g.centres.length>1)destination.value='1';
+    function plan(){
+      planned=T.roadRoute(g.roads,s.x,s.z,g.centres[Number(destination.value)]);
+      obstruction=planned?ctl.inspectRoute(planned.line):null;
+      const distance=planned&&(planned.length/1000).toFixed(2)+' km';
+      $('.route-status').textContent=!planned?'No road connection to this village':
+        obstruction?distance+' · blocked by '+obstruction.reason.toLowerCase():
+        planned.line.length<2?'Already at destination':
+        distance+' by road · start is '+Math.round(planned.gap)+' m away';
+      routeStart.disabled=!planned||!!obstruction||planned.line.length<2;
+      read=0;
+    }
+    $('.routes').onclick=()=>{
+      panel.hidden=!panel.hidden;
+      $('.routes').setAttribute('aria-expanded',String(!panel.hidden));
+      if(!panel.hidden)plan();
+    };
+    destination.onchange=plan;
+    routeStart.onclick=()=>{
+      plan();
+      if(routeStart.disabled)return;
+      fast=false;clear();
+      if(ctl.startRoute(planned.line)){
+        panel.hidden=true;
+        $('.routes').setAttribute('aria-expanded','false');
+      }
+      sync();
+    };
     $('.village').disabled=!g.centres.length;
     $('.village').onclick=()=>{const c=g.centres[village++%g.centres.length];ctl.place(c.x,c.z,60);s.pitch=-1;fast=false;sync();};
     $('.edit').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();};
@@ -607,6 +647,7 @@
       const m=mapWindow();
       ctl.place(m.x+(e.clientX-r.left)/r.width*m.side,m.z+(e.clientY-r.top)/r.height*m.side,local?65:200);
       s.pitch=-1.15;fast=false;sync();
+      if(!panel.hidden)plan();
     };
     canvas.onpointerdown=e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag=e;};
     canvas.onpointermove=e=>{
@@ -631,6 +672,7 @@
       b.onlostpointercapture=()=>{lift=0;};
     });
     function key(e){
+      if(e.target===destination&&e.type==='keydown')return;
       if(e.metaKey||e.ctrlKey||e.altKey||!['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return;
       e.preventDefault();e.stopPropagation();
       if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code);
@@ -672,6 +714,32 @@
             }
           }
           ctx.stroke();
+        }
+        const chartX=x=>(x-m.x)*384/m.side,chartZ=z=>(z-m.z)*384/m.side;
+        if(local){
+          ctx.fillStyle='#d4eaff';
+          for(const b of surface.bridges)ctx.fillRect(chartX(b.x)-2,chartZ(b.z)-2,4,4);
+        }
+        if(planned){
+          ctx.beginPath();
+          for(const [i,[x,z]] of planned.line.entries()){
+            if(i===0)ctx.moveTo(chartX(x),chartZ(z));else ctx.lineTo(chartX(x),chartZ(z));
+          }
+          ctx.lineWidth=5;ctx.strokeStyle=obstruction?'#ffb069':'#84edff';ctx.stroke();
+          if(obstruction){
+            ctx.fillStyle='#fa7249';
+            ctx.beginPath();ctx.arc(chartX(obstruction.x),chartZ(obstruction.z),7,0,Math.PI*2);ctx.fill();
+          }
+        }
+        if(!local||planned){
+          ctx.font='bold 14px system-ui';
+          ctx.textAlign='center';ctx.textBaseline='middle';
+          g.centres.forEach((v,i)=>{
+            const x=chartX(v.x),z=chartZ(v.z);
+            ctx.beginPath();ctx.arc(x,z,10,0,Math.PI*2);
+            ctx.fillStyle=planned&&i===Number(destination.value)?'#84edff':'#fff4cf';ctx.fill();
+            ctx.fillStyle='#10241f';ctx.fillText(String(i+1),x,z);
+          });
         }
         ctx.save();ctx.translate((s.x-m.x)*384/m.side,(s.z-m.z)*384/m.side);ctx.rotate(s.yaw);
         ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(12,12);ctx.lineTo(0,7);ctx.lineTo(-12,12);ctx.closePath();

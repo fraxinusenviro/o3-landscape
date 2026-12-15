@@ -112,3 +112,42 @@ test('stream crossings provide a continuous driveable deck above the channel',()
     assert.ok(Math.abs(c.s.y-a.y-2.1)<1e-8);
   }
 });
+test('village routing follows the shared junction and completes a multi-road journey',()=>{
+  const [a,,b]=g.centres,c=T.controller(surface,a.x,a.z);
+  const trip=T.roadRoute(g.roads,a.x,a.z,b);
+  assert.ok(trip.length>10000);
+  assert.equal(trip.gap,0);
+  assert.deepEqual(trip.line.at(-1),[b.x,b.z]);
+  const trunk=g.roads.filter(r=>r.name==='Island road');
+  assert.ok(trip.line.includes(trunk[1].line.at(-1))||
+    trip.line.some(p=>p.join('/')===trunk[1].line.at(-1).join('/')));
+  assert.equal(c.inspectRoute(trip.line),null);
+  assert.ok(c.startRoute(trip.line));
+  for(let i=0;i<30000&&c.s.touring;i++)c.tick({},.1);
+  assert.equal(c.s.message,'Route complete');
+  assert.ok(Math.hypot(c.s.x-b.x,c.s.z-b.z)<.05);
+});
+test('route starts at the nearest point and reports disconnected villages and obstructions',()=>{
+  const roads=[
+    {name:'Island road',line:[[0,0],[50,0],[100,0]]},
+    {name:'Island road',line:[[500,0],[560,0]]}
+  ];
+  const trip=T.roadRoute(roads,25,4,{x:100,z:0});
+  assert.deepEqual(trip,{line:[[25,0],[50,0],[100,0]],length:75,gap:4});
+  assert.equal(T.roadRoute(roads,25,4,{x:560,z:0}),null);
+  const c=T.controller({sample:(x)=>({y:10,depth:x>55?.6:0}),blocked:()=>false,trunk:()=>false},25,0);
+  const problem=c.inspectRoute(trip.line);
+  assert.equal(problem.reason,'Deep water');
+  assert.ok(problem.x>55&&problem.x<55.36);
+  assert.equal(c.s.mode,'fly');
+});
+test('a straight bridge can span a regional road node',()=>{
+  const b=surface.bridges[0],offset=b.margin+1;
+  const point=d=>[b.x+d*b.ux,b.z+d*b.uz];
+  const road={name:'Island road',paved:b.paved,half:b.width,line:[point(-offset),point(0),point(offset)]};
+  const changed=T.surface({...g,roads:[road]},p);
+  assert.ok(changed.bridges.some(c=>Math.hypot(c.x-b.x,c.z-b.z)<.01));
+  const at=changed.sample(b.x,b.z);
+  assert.equal(at.wadeDepth,0);
+  assert.ok(at.y-at.renderY>1);
+});

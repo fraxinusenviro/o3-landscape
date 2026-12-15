@@ -200,6 +200,7 @@ void main(){
   host.append(dock); for (const ev of ['pointerdown', 'wheel', 'dblclick', 'click', 'touchstart']) dock.addEventListener(ev, (e) => e.stopPropagation(), ev === 'wheel' || ev === 'touchstart' ? { passive: true } : undefined);
   const chart = dock.querySelector('canvas'), dhtml = dock.querySelector('.wc-dhtml'), stIn = dock.querySelector('input'), stOut = dock.querySelector('output');
   new ResizeObserver(() => { const r = host.getBoundingClientRect(); dock.classList.toggle('wc-dsheet', r.width < 720 || r.height < 480); drawDock(); }).observe(host);
+  window.addEventListener('ozone-chartsize', () => drawDock());   // the Studio's chart strip dragged taller or shorter
 
   const M = (min, max, step) => ({ min, max, step, unit: 'm' }), HV = { min: 0.1, max: 20, step: 0.1, unit: ': 1' }, PCT = (min, max, step = 0.1) => ({ min, max, step, unit: '%' });
   const numIn = (k, v, o = {}) => `<span class="ew-num"><input type="number" inputmode="decimal" data-k="${k}" value="${v == null || !isNum(+v) ? '' : v}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} step="${o.step || 0.1}" placeholder="${esc(o.blank || '')}" /><i>${o.unit || ''}</i></span>`;
@@ -380,7 +381,7 @@ void main(){
   /* ================================================================ the dock: plan/profile, section, mass haul; stage–storage */
   dock.addEventListener('click', (e) => { const b = e.target.closest('[data-dtab]'); if (!b || !ST.active) return; ST[ST.active].dock = b.dataset.dtab; drawDock(); });
   stIn.addEventListener('input', () => { const c = cur('road'); if (!c || !c.res) return; ST.road.s = +stIn.value / 1000 * c.res.A.L; drawDock(); drawXs(); EW.dirtyLines(); planRedraw(); });
-  function setupCanvas(cv, h) { const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b1513'; g.fillRect(0, 0, W, h); g.font = '10px DM Sans, system-ui, sans-serif'; return { g, W, H: h }; }
+  function setupCanvas(cv, h) { if (window.OzoneChartH && cv.closest('.wc-dock')) h = window.OzoneChartH; const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b1513'; g.fillRect(0, 0, W, h); g.font = '10px DM Sans, system-ui, sans-serif'; return { g, W, H: h }; }
   const niceStep = (L) => { const r = L / 6, p = 10 ** Math.floor(Math.log10(Math.max(1e-6, r))); return [1, 2, 5, 10].map((m) => m * p).find((v) => v >= r) || r; };
   function legend(g, W, items) { let x = W - 8; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; for (let k = items.length - 1; k >= 0; k--) { const [col, lab, dash] = items[k]; g.fillStyle = '#cfdcd6'; g.fillText(lab, x, 11); x -= g.measureText(lab).width + 4; g.strokeStyle = col; g.lineWidth = 2; g.setLineDash(dash ? [4, 2] : []); g.beginPath(); g.moveTo(x - 14, 7); g.lineTo(x, 7); g.stroke(); g.setLineDash([]); x -= 24; } }
   let geo = null, drag = null;

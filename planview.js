@@ -29,6 +29,7 @@
   // Before the table of contents, Hillshade off meant the elevation tint alone: now that is a terrain style, and the checkbox shows or hides the ground.
   if (!PV.layers.terrain) { PV.layers.terrain = PV.layers.hill === false ? 'tint' : 'relief'; PV.layers.hill = true; }
   PV.layers.shot = false; // a rendered view is not kept between visits
+  PV.layers.toc = false;  // the layer list is a drawer over the map: closed at each visit, opened by the Layers button
   const keepLayers = () => { try { localStorage.setItem('ozone.planview', JSON.stringify(PV.layers)); } catch (e) { /* private window */ } };
   const I = {
     brush: '<path d="M15 3l6 6-8.5 8.5-6-6z"/><path d="M6.5 11.5L3 15c-1 2 0 5 0 6 2 0 4 0 6-1l3.5-3.5"/>',
@@ -98,9 +99,8 @@
       <div class="pv-modes" id="pvModes" role="tablist" aria-label="Design mode">${CAD ? CAD.MODES.map((m) => `<button type="button" role="tab" class="pv-mode" data-mode="${m.id}" title="${m.title}" aria-selected="false">${m.label}</button>`).join('') : ''}</div>
       <div class="pv-brush" role="group" aria-label="Brush"><i id="pvSwatch"></i><select id="pvBiome" aria-label="Biome to paint" title="The biome every tool paints"></select>
         <label title="Brush size: its radius (Shift + wheel, or [ and ])">SIZE <input id="pvSize" class="range" type="range" min="2" max="80" step="1" /><output id="pvSizeValue"></output></label></div>
-      <div class="pv-layers" role="group" aria-label="Map layers"><button type="button" class="pv-btn pv-tocb" id="pvTocBtn" title="Layers: the table of contents (show, hide, order, opacity and legends)" aria-controls="pvToc" aria-expanded="true">${svg('layers', 15)} LAYERS</button><span class="pv-tocsum" id="pvTocSum"></span></div>
-      <div class="pv-zoom"><button type="button" class="pv-btn" id="pvOut" title="Zoom out (−)" aria-label="Zoom out">−</button><button type="button" class="pv-zoomval" id="pvZoomValue" title="Zoom (click to fit the square)">100%</button><button type="button" class="pv-btn" id="pvIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" class="pv-btn pv-fit" id="pvFit" title="Fit the square in the pane">FIT</button>
-        <button type="button" class="pv-btn pv-pop" id="pvPop" title="Pop the plan view out into a window of its own" aria-label="Pop the plan view out into its own window">${svg('popout', 15)}</button><button type="button" class="pv-btn" id="pvClose" title="Close the plan view (M)" aria-label="Close the plan view">${svg('close', 16)}</button></div>
+      <div class="pv-layers" role="group" aria-label="Map layers"><button type="button" class="pv-btn pv-tocb" id="pvTocBtn" title="Layers: the table of contents (show, hide, order, opacity and legends)" aria-controls="pvToc" aria-expanded="false">${svg('layers', 15)}<span>LAYERS</span><span class="pv-tocsum" id="pvTocSum"></span></button></div>
+      <div class="pv-win"><button type="button" class="pv-btn pv-pop" id="pvPop" title="Pop the plan view out into a window of its own" aria-label="Pop the plan view out into its own window">${svg('popout', 15)}</button><button type="button" class="pv-btn" id="pvClose" title="Close the plan view (M)" aria-label="Close the plan view">${svg('close', 16)}</button></div>
     </div>
     <div class="pv-body">
       <div class="pv-tools" role="toolbar" aria-label="Plan view tools" aria-orientation="vertical">
@@ -129,6 +129,7 @@
           <button type="button" class="pv-cadb" data-xf="rotate" title="Turn it: click the pivot, then the bearing to turn from and the bearing to turn to (or type the angle, degrees clockwise)">${cadIcon('rotate', 14)}<span>ROTATE</span></button>
           <button type="button" class="pv-cadb" data-xf="copy" title="Copy it: click a base point, then where the copy goes">${cadIcon('copy', 14)}<span>COPY</span></button>
           <button type="button" class="pv-cadb pv-danger" data-xf="delete" title="Delete it (Undo brings it back)">${cadIcon('del', 14)}<span>DELETE</span></button></div>
+        <div class="pv-zoom" role="group" aria-label="Zoom"><button type="button" class="pv-btn" id="pvIn" title="Zoom in (+)" aria-label="Zoom in">+</button><button type="button" class="pv-zoomval" id="pvZoomValue" title="Zoom (click to fit the square)">100%</button><button type="button" class="pv-btn" id="pvOut" title="Zoom out (−)" aria-label="Zoom out">−</button><button type="button" class="pv-btn pv-fit" id="pvFit" title="Fit the square in the pane">FIT</button></div>
         <div class="pv-load" id="pvLoad" hidden></div></div>
       <aside class="pv-toc" id="pvToc" aria-label="Layers">${tocHTML()}</aside>
     </div>`;
@@ -363,7 +364,7 @@
   function tocSync() {
     if (!pane) return; const Lr = PV.layers, has = present(); let on = 0, all = 0;
     for (const row of pane.querySelectorAll('.pv-row')) { const k = row.dataset.k, empty = k in has && !has[k]; row.classList.toggle('empty', empty); row.classList.toggle('off', !Lr[k]); all++; if (Lr[k] && !empty) on++; }
-    $p('pvTocSum').textContent = `${on} of ${all} shown`;
+    $p('pvTocSum').textContent = `${on}/${all}`; $p('pvTocBtn').title = `Layers: ${on} of ${all} shown — the table of contents (show, hide, order, opacity and legends)`;
     const toc = $p('pvToc'), b = $p('pvTocBtn'); toc.hidden = !Lr.toc; b.setAttribute('aria-expanded', String(!!Lr.toc)); b.classList.toggle('on', !!Lr.toc);
     const note = $p('pvShotNote'); if (note && PV.shot) note.textContent = PV.shot.sig !== vegSig() ? 'out of date: render again' : `${PV.shot.canvas.width} × ${PV.shot.canvas.height} px`; else if (note && note.textContent !== 'rendering…') note.textContent = 'not rendered yet';
     for (const bt of pane.querySelectorAll('.pv-legb')) { const k = bt.dataset.leg, open = !!(Lr.legend && Lr.legend[k]), box = $p('pvLeg_' + k); bt.setAttribute('aria-expanded', String(open)); bt.textContent = open ? '▾' : '▸'; box.hidden = !open; if (open) box.innerHTML = legendHTML(k); }

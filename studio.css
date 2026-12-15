@@ -414,3 +414,35 @@ body[data-layout=mobile] #app.stu .telemetry-panel.driving .instrument-value spa
    models placed in 3D — so the plan has the room between Contents and the editor, whose pane follows the design mode. */
 body.plan-focus:not([data-layout=mobile]) #app.stu .stu-bottom,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.a,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-split.b,body.plan-focus:not([data-layout=mobile]) #app.stu .stu-edge.b{display:none!important}
 body[data-layout=mobile] .stu-ed-back{height:36px;font-size:12px;padding:0 12px 0 8px}
+/* While the plan view fills the middle (studio.js: peek) the ribbon folds to its tabs, and a tab opens its groups over the
+ * plan; the Mode and Drafting groups, which the plan view carries itself, are left out. */
+body.plan-focus:not([data-layout=mobile]) .stu-ribbon{position:relative;z-index:30}
+body.plan-focus:not([data-layout=mobile]) .stu-ribbon:not(.peek) .stu-rbody{display:none}
+body.plan-focus:not([data-layout=mobile]) .stu-ribbon.peek .stu-rbody{display:flex;position:absolute;left:0;right:0;top:100%;background:var(--stu-1);border-bottom:1px solid var(--stu-line);box-shadow:0 14px 30px #0008}
+body.plan-focus:not([data-layout=mobile]) .stu-ribbon:not(.peek) .stu-fold svg{transform:rotate(180deg)}
+body.plan-focus .stu-group[data-planoff]{display:none!important}
+/* A studio's charts (studio.js: CHART STRIP) are a strip along the bottom of the viewport; the plan view stops above it */
+#app.stu .plan-pane,body.planning #app.stu .plan-pane{bottom:var(--stu-strip,0px)}
+#stuView>.wc-dock{left:0!important;right:0!important;bottom:0;border-radius:0;border-width:1px 0 0;box-shadow:0 -6px 18px #0005;padding-top:4px}
+#stuView>.wc-dock .wc-dhtml{max-height:var(--stu-chart-h,180px)}
+.stu-strip-grip{position:absolute;left:0;right:0;top:-5px;height:10px;cursor:ns-resize;touch-action:none;z-index:2}
+.stu-strip-grip::after{content:'';position:absolute;left:50%;top:4px;width:40px;height:3px;margin-left:-20px;border-radius:2px;background:#ffffff38}
+.stu-strip-grip:hover::after{background:var(--stu-lime)}
+body[data-layout=mobile] .stu-strip-grip{display:none}
+/* the studio's head buttons stand in the editor's head (studio.js: ONE HEAD) */
+.stu-ed-tools{flex:0 0 auto;display:flex;align-items:center;gap:1px}
+.stu-ed-tools:empty{display:none}
+.stu-ed-tools .stu-ic.on{background:var(--stu-lime);color:var(--stu-on)}
+.stu-ed-tools .stu-ic svg{width:16px;height:16px}
+.stu-proxied,.stu-merged{display:none!important}
+/* Contents as a rail of its groups' icons while the plan view fills the middle (studio.js: RAIL); open, it lies over the plan */
+#app.stu.rail .stu-main{padding-left:46px}
+#app.stu.rail .stu-left{position:absolute;left:0;top:0;bottom:0;width:46px;z-index:27;overflow:hidden;transition:width .16s ease,box-shadow .16s ease}
+#app.stu.rail .stu-split.l{display:none}
+#app.stu.rail:not(.rail-open) .stu-left :is(.stu-search,.stu-toc-foot,.stu-kids,.stu-none,.stu-rl,.stu-eye,.stu-caret,.stu-dock-head h3,.stu-dock-head .stu-sp){display:none}
+#app.stu.rail:not(.rail-open) .stu-left .stu-dock-head{padding:0;justify-content:center}
+#app.stu.rail:not(.rail-open) .stu-toc{padding:4px 5px;overflow-x:hidden}
+#app.stu.rail:not(.rail-open) .stu-left .stu-row.head{grid-template-columns:1fr;justify-items:center;min-height:34px;padding:0}
+#app.stu.rail:not(.rail-open) .stu-left .stu-tg{padding:2px 0}
+#app.stu.rail.rail-open .stu-left{width:var(--stu-lw,272px);box-shadow:14px 0 36px #0009}
+@media (prefers-reduced-motion:reduce){#app.stu.rail .stu-left{transition:none}}

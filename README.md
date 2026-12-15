@@ -945,8 +945,8 @@ Each button drives the same control as the editor, so the two always agree.
 
 ### Design modes and drafting (`plancad.js`)
 
-The plan view works in one **design mode** at a time, chosen by the tabs across its header or the **Mode** group of the
-Design tab (the two agree, and the choice is kept): **Biomes** (painting and editing biome boundaries; the paint tools
+The plan view works in one **design mode** at a time, chosen by the tabs across its header or, while the plan is closed, the
+**Mode** group of the Design tab (the two agree, and the choice is kept): **Biomes** (painting and editing biome boundaries; the paint tools
 below), **Earthworks** (grade, slope, platform, channel, berm, pond, breakline, smooth, brush, section, pour),
 **Watercourse**, **Road**, **Waterbody** and **Geology**. Each mode has its own column of tools at the left of the plan
 and its own groups on the Design tab; the other modes' tools are out of the way. Choosing a mode opens the plan view.
@@ -954,8 +954,21 @@ and its own groups on the Design tab; the other modes' tools are out of the way.
 **One layout while designing.** With the plan view open in the Studio, the screen keeps one arrangement: Contents at the
 left, the plan (its mode tabs, its tools down the side, the map) in the middle, and the **editor at the right showing the
 panel of the mode in hand** — the brush's options (Biomes), Earthworks, the Watercourse, Road or Waterbody Studio, the
-Geological Studio. Changing mode changes that one pane and closes the other modes' studios. Nothing floats over the map: the Earthworks panel is a pane of the editor like the others. The
-asset browser (models to place in 3D) folds away while the plan view is open and comes back as it was when it closes.
+Geological Studio. Changing mode changes that one pane and closes the other modes' studios. Nothing floats over the map: the
+Earthworks panel is a pane of the editor like the others. While the plan view is open the rest of the Studio makes room:
+
+- the **asset browser** (models to place in 3D) folds away, and comes back as it was when the plan closes;
+- the **ribbon** folds to its tabs; a tab opens its groups over the plan until one is used, the plan is touched or Esc. The
+  Mode and Drafting groups are left out (the plan's header tabs, its tool column and its drafting bar carry them);
+- **Contents** folds to a rail of its groups' icons (on a wide screen); its button or a group's icon opens it over the plan,
+  and choosing something in it folds it again;
+- the plan's **header is one row** — the mode tabs, the biome brush in Biomes, Layers, pop-out and close — and the zoom
+  (+, the scale, −, Fit) is a column at the map's lower right;
+- a studio's **charts** (profile, cross-section, mass haul, stage, hydraulics) are a strip along the bottom of the viewport,
+  under the map rather than over it: drag its top edge to make the charts taller or shorter (double-click: as they were;
+  the height is kept with the workspace);
+- a studio's own head buttons (undo, redo, its charts, close) stand in the **editor's head**, so the pane has no second
+  title row; the editor's own button at the far right hides the editor.
 
 **One inspector.** The editor on the right shows one pane at a time and has no tabs: it follows what is in hand — the
 studio opened last, else the options of the tool in hand (the biome brush, scatter, place; Identify and Pin say what they
@@ -1000,7 +1013,8 @@ it, Backspace takes back a point, Esc clears it.
 ### The plan view and windows of their own
 
 The **plan view** (`planview.js`) is a full-size map of the square, north up, over the viewport. Its layers are listed in a
-**table of contents** at the right (LAYERS in the header shows or hides it), in groups that stack as they do on the map — what is
+**table of contents**, a drawer over the right of the map (LAYERS in the header opens and closes it, and shows how many layers
+are shown; it starts closed), in groups that stack as they do on the map — what is
 higher in the list is drawn over what is lower. Drag a row by its grip (or Alt + ↑/↓) to reorder it within its group; the order,
 what is shown and each opacity are remembered (`ozone.planview`). Rows with a ▸ open a legend built from what is in the square
 (the biomes painted and their share of it, the species in the canopy, the stand types, the height or slope ramp). A layer with

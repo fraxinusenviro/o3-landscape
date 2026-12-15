@@ -113,9 +113,25 @@
   const SECTIONS = { terrain: ['Terrain', 'terrain'], move: ['Camera and navigation', 'person'], forest: ['Vegetation', 'veg'], water: ['Water', 'water'], map: ['Map layers and pins', 'layers'], models: ['Models', 'cube'], sky: ['Sky and atmosphere', 'sun'] };
   const edHead = make('div', 'stu-dock-head'), edTitle = make('div', 'stu-ed-title'), panes = make('div', 'stu-panes'), toolPane = make('div', 'stu-tool');
   const grabR = make('button', 'stu-grab'); grabR.type = 'button'; grabR.setAttribute('aria-label', 'Make the editor taller or shorter');
-  const edClose = make('button', 'stu-ic', svg('close', 16)); edClose.type = 'button'; edClose.title = 'Close the editor'; edClose.setAttribute('aria-label', 'Close the editor');
+  const edClose = make('button', 'stu-ic', svg('panelR', 16)); edClose.type = 'button'; edClose.title = 'Hide the editor'; edClose.setAttribute('aria-label', 'Hide the editor');
   const edBack = make('button', 'stu-ed-back'); edBack.type = 'button'; edBack.hidden = true; edBack.addEventListener('click', () => { edBack.blur(); setPane(inHand()); });
-  edHead.append(edTitle, edBack, edClose);
+  const edTools = make('div', 'stu-ed-tools');
+  edHead.append(edTitle, edBack, edTools, edClose);
+  /* ONE HEAD. A studio's own head row (undo, redo, its charts, close) would sit under the editor's: its icon buttons are
+   * shown in the editor's head instead, as stand-ins that press the originals and follow their state, and the studio's
+   * row goes when nothing else is left in it (the Watercourse Studio keeps its Design / Sketch switch there). */
+  const proxyOf = new Map(); let proxied = [];
+  function headTools() {
+    const x = extraPanes.get(pane), h = x && x.el.querySelector(':scope > .ew-head, :scope > .geo-head, :scope > .at-head');
+    const list = h ? [...h.querySelectorAll('.ew-ic,.geo-ic,.at-ic')].filter((b) => !b.hidden && getComputedStyle(b).display !== 'none' || b.classList.contains('stu-proxied')) : [];
+    if (list.length !== proxied.length || list.some((b, i) => b !== proxied[i])) {
+      for (const b of proxied) if (!list.includes(b)) b.classList.remove('stu-proxied');
+      proxied = list; edTools.textContent = '';
+      for (const b of list) { let q = proxyOf.get(b); if (!q) { q = make('button', 'stu-ic'); q.type = 'button'; q.innerHTML = b.innerHTML; q.addEventListener('click', () => { b.click(); q.blur(); setTimeout(headTools, 0); }); proxyOf.set(b, q); } b.classList.add('stu-proxied'); edTools.append(q); }
+      if (h) { const rest = [...h.children].filter((c) => !c.classList.contains('stu-proxied') && !c.matches('b,.geo-title,.at-title,.ds-sp') && getComputedStyle(c).display !== 'none'); h.classList.toggle('stu-merged', !rest.length); }
+    }
+    for (const b of list) { const q = proxyOf.get(b), on = b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true'; q.classList.toggle('on', on); q.disabled = b.disabled; if (q.title !== b.title) { q.title = b.title; q.setAttribute('aria-label', b.getAttribute('aria-label') || b.title); } q.hidden = b.hidden; }
+  }
   panes.setAttribute('role', 'tablist');
   const paneBtn = (id, label) => { const b = make('button', 'stu-pane-tab'); b.type = 'button'; b.dataset.pane = id; b.setAttribute('role', 'tab'); b.textContent = label; b.addEventListener('click', () => setPane(id)); panes.append(b); return b; };
   const paneProps = paneBtn('props', 'Properties'), paneTool = paneBtn('tool', 'Tool');
@@ -140,7 +156,7 @@
     if (on) { opened.push(id); setPane(id); if (layout === 'mobile') setSheet('editor'); else reveal('right'); } else if (pane === id) setPane(inHand()); else { x.el.hidden = true; editorHead(); } }
   const section = () => tabStrip.querySelector('button.active')?.dataset.tab || 'terrain';
   function editorHead() {
-    const t = tool(); let title, sub, icon;
+    headTools(); const t = tool(); let title, sub, icon;
     if (extraPanes.has(pane)) { const h = extraPanes.get(pane).head(); title = h.title; sub = h.sub; icon = h.icon; }
     else if (pane === 'tool') { title = TOOLS[t]?.[0] || 'No tool in hand'; sub = t ? 'Tool options' : 'Pick one from the ribbon'; icon = TOOLS[t]?.[1] || 'tools'; }
     else { const sec = SECTIONS[section()]; title = selTitle || sec[0]; sub = selTitle && selTitle !== sec[0] ? sec[0] : 'Properties'; icon = sec[1]; }
@@ -226,12 +242,12 @@
   const MODE_IC = { biomes: 'brush', earthworks: 'terrain', watercourse: 'stream', road: 'path', waterbody: 'water', geology: 'rock' };
   const modeBtn = (m) => fn(m.label, MODE_IC[m.id] || 'map', () => { if (!CADm()) return; CADm().setMode(m.id, { by: 'ribbon' }); if (window.planShow && !(PVs() && PVs().open)) planShow(true); }, () => dmode() === m.id, m.title + ' (opens the plan view in this mode)');
   const draftTog = (k, label, icon, title) => fn(label, icon, () => { const C = CADm(); if (!C) return; C.DRAFT[k] = !C.DRAFT[k]; C.keepDraft(); if (window.PlanView) PlanView.draw(); }, () => !!CADm() && !!CADm().DRAFT[k], title);
-  const DRAFTING = { label: 'Drafting', items: [fn('Plan view', 'map', () => planToggle(), () => !!PVs() && PVs().open && popKind() !== 'plan', 'The plan view: a full-size map over the viewport (M)'),
+  const DRAFTING = { label: 'Drafting', planOff: true, items: [fn('Plan view', 'map', () => planToggle(), () => !!PVs() && PVs().open && popKind() !== 'plan', 'The plan view: a full-size map over the viewport (M)'),
     fn('Measure', 'gauge', () => { if (!window.PlanView) return; if (!PVs().open) planShow(true); PlanView.measure(!(CADm() && CADm().DRAFT.measure)); }, () => !!CADm() && CADm().DRAFT.measure, 'Measure lengths, bearings and areas on the plan (U)'),
     draftTog('vertex', 'Snap points', 'points', 'Snap to the points already drawn'), draftTog('gridOn', 'Snap grid', 'grid', 'Snap to a grid (its spacing on the plan view)'), draftTog('angleOn', 'Snap angle', 'path', 'Snap bearings to steps from the last point (Shift at any time)')] };
   const dm = (id, G) => ({ ...G, dm: id });
   const EWfn = (label, icon, act, title) => fn(label, icon, () => EW() && act(EW()), () => false, title);
-  const DESIGN = { id: 'design', label: 'Design', groups: [NAV(true), { label: 'Mode', items: CADm() ? CADm().MODES.map(modeBtn) : [] }, DRAFTING,
+  const DESIGN = { id: 'design', label: 'Design', groups: [NAV(true), { label: 'Mode', planOff: true, items: CADm() ? CADm().MODES.map(modeBtn) : [] }, DRAFTING,
     dm('biomes', { label: 'Biomes', items: [tb('paint'), bd('bdUndo', 'Undo', 'reset'), bd('bdClear', 'Clear', 'close')] }),
     dm('biomes', { label: 'Water', items: [waterBiome('openwater', 'Open water', 'water', 'Paint open water: the ground is dug into a pond about 1.8 m deep'), waterBiome('shallows', 'Shallows', 'wet', 'Paint shallow vegetated water, about 0.4 m deep'), sw('floodToggle', 'Flood', 'flood')] }),
     dm('earthworks', { label: 'Earthworks', items: [fn('Panel', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'The Earthworks panel: tools, settings, the list of designs, drainage'), ewTool('select', 'Select', 'tools', 'Select a design to edit it'), ewTool('grade', 'Grade', 'terrain', 'Grade an area to an elevation, or by an offset'), ewTool('slope', 'Slope', 'path', 'Grade an area to a slope along a grade line'),
@@ -280,10 +296,10 @@
   const live = [], rgLive = [];   // [button, lit(), disabled(), tab id]; [sync(), tab id]
   const hiddenInPanel = (el) => { for (let n = el; n && !n.classList.contains('control-section'); n = n.parentElement) if (getComputedStyle(n).display === 'none') return true; return false; };
   for (const T of TABS) {
-    const t = make('button', 'stu-tab'); t.type = 'button'; t.dataset.tab = T.id; t.setAttribute('role', 'tab'); t.textContent = T.label; t.addEventListener('click', () => setTab(T.id, true)); t.addEventListener('dblclick', () => { if (layout !== 'mobile') foldRibbon(!P.ribbon.collapsed); }); tabList.append(t);
+    const t = make('button', 'stu-tab'); t.type = 'button'; t.dataset.tab = T.id; t.setAttribute('role', 'tab'); t.textContent = T.label; t.addEventListener('click', () => { if (peekable()) { const again = P.ribbon.tab === T.id && ribbon.classList.contains('peek'); setTab(T.id); peek(!again); return; } setTab(T.id, true); }); t.addEventListener('dblclick', () => { if (layout !== 'mobile') foldRibbon(!P.ribbon.collapsed); }); tabList.append(t);
     T.tabEl = t; T.groupEls = [];
     for (const G of T.groups) {
-      const g = make('div', 'stu-group' + (G.compact ? ' compact' : '')); g.setAttribute('role', 'group'); g.setAttribute('aria-label', G.label); g.dataset.tab = T.id; if (G.dm) g.dataset.dm = G.dm; const row = make('div', 'stu-group-row');
+      const g = make('div', 'stu-group' + (G.compact ? ' compact' : '')); g.setAttribute('role', 'group'); g.setAttribute('aria-label', G.label); g.dataset.tab = T.id; if (G.dm) g.dataset.dm = G.dm; if (G.planOff) g.dataset.planoff = ''; const row = make('div', 'stu-group-row');
       for (const it of G.items) {
         if (it.kind === 'rg') { const m = window.ozoneSettingSlider && window.OZONE_SETTINGS ? ozoneSettingSlider(document, Array.isArray(it.n) ? it.n : OZONE_SETTINGS[it.n]) : null; if (m) { m[0].classList.add('stu-rg'); row.append(m[0]); rgLive.push([m[1], T.id]); } continue; }
         const src = it.kind === 'tb' ? tbBtn(it.k) : it.id ? $s(it.id) : null; if ((it.kind === 'tb' || it.kind === 'bd' || it.kind === 'go' || it.kind === 'sw') && !src) continue;
@@ -294,7 +310,7 @@
         const lit = it.kind === 'sw' ? () => src.checked : it.kind === 'tb' || it.kind === 'bd' ? () => isOn(src) : it.lit;
         const inPanel = !!src?.closest('.control-section');
         const dis = it.kind === 'fn' ? null : it.kind === 'tb' ? null : () => src.disabled || (inPanel && (hiddenInPanel(src) || (!!src.closest('#hydroSection.disabled') && !src.closest('#chanBox,#floodBox'))));
-        b.addEventListener('click', (e) => { act(); if (e.detail) b.blur(); if (layout === 'mobile' && it.kind !== 'sw' && !(it.kind === 'tb' && ['shadows', 'haze', 'buildings', 'contours'].includes(it.k))) setSheet(null); ribbonSync(); afterTool(); });
+        b.addEventListener('click', (e) => { act(); if (e.detail) b.blur(); if (it.kind !== 'sw') peek(false); if (layout === 'mobile' && it.kind !== 'sw' && !(it.kind === 'tb' && ['shadows', 'haze', 'buildings', 'contours'].includes(it.k))) setSheet(null); ribbonSync(); afterTool(); });
         row.append(b); live.push([b, lit, dis, T.id]);
       }
       const cap = make('small'); cap.textContent = G.label; g.append(row, cap); rbody.append(g); T.groupEls.push(g);
@@ -309,7 +325,14 @@
   // The design mode changed (here or on the plan view): the Design tab shows that mode's groups.
   window.addEventListener('ozone-designmode', () => { if (P.ribbon.tab === 'design') setTab('design'); else ribbonSync(); });
   function foldRibbon(on) { P.ribbon.collapsed = !!on; ribbon.classList.toggle('collapsed', P.ribbon.collapsed); foldBtn.title = P.ribbon.collapsed ? 'Show the ribbon' : 'Fold the ribbon to its tabs'; foldBtn.setAttribute('aria-label', foldBtn.title); foldBtn.setAttribute('aria-expanded', !P.ribbon.collapsed); save(); }
-  foldBtn.addEventListener('click', () => foldRibbon(!P.ribbon.collapsed));
+  foldBtn.addEventListener('click', () => { if (peekable()) peek(!ribbon.classList.contains('peek')); else foldRibbon(!P.ribbon.collapsed); });
+  /* PEEK. While the plan view fills the middle (body.plan-focus) the ribbon folds to its tabs — the plan carries the mode's
+   * tools, its drafting bar and its modes — and a tab opens its groups over the plan until one is used or the plan is touched. */
+  const peekable = () => layout !== 'mobile' && document.body.classList.contains('plan-focus');
+  function peek(on) { ribbon.classList.toggle('peek', !!on && peekable()); }
+  document.addEventListener('pointerdown', (e) => { if (ribbon.classList.contains('peek') && !ribbon.contains(e.target) && !e.target.closest('.stu-menu')) peek(false); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ribbon.classList.contains('peek')) peek(false); });
+  new MutationObserver(() => { if (!peekable()) peek(false); if (typeof railSync === 'function') railSync(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.TerrainStudioSync = () => ribbonSync();
   function ribbonSync() { for (const [f, tab] of rgLive) if (tab === P.ribbon.tab) f(); for (const [b, lit, dis, tab] of live) { if (tab !== P.ribbon.tab) continue; if (lit) { const on = !!lit(); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } } if (dis) { const d = !!dis(); if (b.disabled !== d) b.disabled = d; } } }
 
@@ -414,7 +437,7 @@
   // Selecting names what the editor shows. It never changes what is drawn: that is the eye's job.
   function select(id, focus) {
     const e = tocIndex.get(id) || (tocRender(true), tocIndex.get(id)); if (!e) return; selected = id; selTitle = e.title; if (e.pick) e.pick();
-    showSection(e.tab, focus || e.focus); tocRender(); if (layout === 'hybrid') setSheet(null); reveal('right');
+    showSection(e.tab, focus || e.focus); tocRender(); if (layout === 'hybrid') setSheet(null); reveal('right'); if (app.classList.contains('rail-open')) railOpen(false);
   }
   tocEl.addEventListener('keydown', (e) => {
     const row = e.target.closest?.('.stu-row'); if (!row || e.target !== row) return; const rows = [...tocEl.querySelectorAll('.stu-tg:not(.shut) .stu-row, .stu-tg.shut .stu-row.head')], i = rows.indexOf(row), id = row.dataset.toc, head = row.classList.contains('head');
@@ -423,7 +446,16 @@
     else if (head && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); P.shut[id] = e.key === 'ArrowLeft'; save(); tocRender(); }
   });
   lSearch.querySelector('input').addEventListener('input', () => tocRender());
-  lClose.addEventListener('click', () => (layout === 'desktop' ? toggleDock('left', false) : setSheet(null)));
+  lClose.addEventListener('click', () => { if (railed()) return railOpen(!app.classList.contains('rail-open')); if (layout === 'desktop') toggleDock('left', false); else setSheet(null); });
+  /* RAIL. While the plan view fills the middle (body.plan-focus) Contents folds to a rail of its groups' icons; the rail's
+   * button, or a group's icon, opens it over the plan, and choosing something in it, or touching the plan, folds it again. */
+  const railed = () => layout === 'desktop' && P.left.open && document.body.classList.contains('plan-focus');
+  function railOpen(on) { app.classList.toggle('rail-open', !!on && railed()); railHead(); }
+  function railHead() { const open = app.classList.contains('rail-open'), r = railed(); lClose.title = r ? (open ? 'Fold Contents to its rail' : 'Open Contents') : 'Close Contents'; lClose.setAttribute('aria-label', lClose.title); lClose.setAttribute('aria-expanded', r ? String(open) : 'true'); }
+  function railSync() { const r = railed(); if (app.classList.contains('rail') !== r) { app.classList.toggle('rail', r); if (!r) app.classList.remove('rail-open'); railHead(); } }
+  tocEl.addEventListener('click', (e) => { if (!railed() || app.classList.contains('rail-open')) return; const row = e.target.closest('.stu-row'); e.preventDefault(); e.stopPropagation(); railOpen(true); if (row) requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' })); }, true);
+  document.addEventListener('pointerdown', (e) => { if (app.classList.contains('rail-open') && !left.contains(e.target) && !e.target.closest('.stu-menu')) railOpen(false); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.classList.contains('rail-open')) railOpen(false); });
 
   /* ---------------------------------------------------------------- the asset browser (bottom) */
   const aHead = make('div', 'stu-dock-head', '<h3>Asset browser</h3>'), chips = make('div', 'stu-chips'); chips.setAttribute('role', 'tablist'); chips.setAttribute('aria-label', 'Asset categories');
@@ -484,7 +516,7 @@
     if ((lOn ? lw : 0) + (rOn ? rw : 0) > room) { const over = (lOn ? lw : 0) + (rOn ? rw : 0) - room; if (lOn) lw = Math.max(LIMIT.left[0], lw - over * (rOn ? 0.5 : 1)); if (rOn) rw = Math.max(LIMIT.right[0], room - (lOn ? lw : 0)); }
     bh = Math.min(bh, Math.max(LIMIT.bottom[0], H - MIN_VIEW[1]));
     app.style.setProperty('--stu-lw', lw + 'px'); app.style.setProperty('--stu-rw', rw + 'px'); app.style.setProperty('--stu-bh', bh + 'px'); app.style.setProperty('--stu-aw', aw + 'px');
-    app.dataset.left = P.left.open ? 'open' : 'closed'; app.dataset.right = P.right.open ? 'open' : 'closed'; app.dataset.bottom = P.bottom.open ? 'open' : 'closed';
+    railSync(); app.dataset.left = P.left.open ? 'open' : 'closed'; app.dataset.right = P.right.open ? 'open' : 'closed'; app.dataset.bottom = P.bottom.open ? 'open' : 'closed';
     for (const [s, v, lim] of [[splitL, lw, LIMIT.left], [splitR, rw, LIMIT.right], [splitB, bh, LIMIT.bottom]]) { s.setAttribute('aria-valuenow', Math.round(v)); s.setAttribute('aria-valuemin', lim[0]); s.setAttribute('aria-valuemax', lim[1]); }
   }
   function toggleDock(d, on) {
@@ -605,7 +637,32 @@
 
   /* ---------------------------------------------------------------- start */
   foldRibbon(P.ribbon.collapsed); setTab(TABS.some((t) => t.id === P.ribbon.tab) ? P.ribbon.tab : 'home'); setMini(P.mini); setPane('props'); arrange(); tocRender(true); afterTool();
-  setInterval(() => { ribbonSync(); tocRender(); afterTool(); }, 450);
+  /* CHART STRIP. A studio's charts (the Watercourse, Road and Waterbody docks: profile, cross-section, mass haul, stage)
+   * lie along the bottom of the viewport as a strip, not over the map: the plan view stops above it (--stu-strip), and
+   * the strip's top edge drags it taller or shorter (window.OzoneChartH, the charts' height, kept with the workspace). */
+  const CH = (h) => Math.round(Math.min(420, Math.max(90, h)));
+  window.OzoneChartH = P.chartH ? CH(P.chartH) : null;
+  const chartVar = () => { if (window.OzoneChartH) view.style.setProperty('--stu-chart-h', window.OzoneChartH + 'px'); else view.style.removeProperty('--stu-chart-h'); };
+  chartVar(); window.addEventListener('ozone-chartsize', chartVar);
+  const stripRO = new ResizeObserver(() => stripSync());
+  function stripGrip(g, d) {
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId); const cv = d.querySelector('canvas'), y0 = e.clientY, h0 = window.OzoneChartH || (cv && cv.clientHeight) || 170;
+      const mv = (ev) => { window.OzoneChartH = CH(h0 + y0 - ev.clientY); window.dispatchEvent(new Event('ozone-chartsize')); };
+      const up = () => { g.removeEventListener('pointermove', mv); P.chartH = window.OzoneChartH; save(); };
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up, { once: true }); g.addEventListener('pointercancel', up, { once: true });
+    });
+    g.addEventListener('dblclick', () => { window.OzoneChartH = null; delete P.chartH; save(); window.dispatchEvent(new Event('ozone-chartsize')); });
+  }
+  function stripSync() {
+    const docks = [...view.querySelectorAll(':scope > .wc-dock')]; let h = 0;
+    for (const d of docks) {
+      if (!d.querySelector(':scope > .stu-strip-grip')) { const g = make('div', 'stu-strip-grip'); g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'horizontal'); g.title = 'Drag to make the charts taller or shorter (double-click: as they were)'; d.prepend(g); stripGrip(g, d); stripRO.observe(d); }
+      if (!d.hidden && d.offsetParent) h = Math.max(h, Math.round(d.getBoundingClientRect().height));
+    }
+    if (view.style.getPropertyValue('--stu-strip') !== h + 'px') view.style.setProperty('--stu-strip', h + 'px');
+  }
+  setInterval(() => { ribbonSync(); tocRender(); afterTool(); stripSync(); }, 450);
   window.addEventListener('ozone-popout', () => setTimeout(ribbonSync, 0));
   window.OzoneStudio = { view, center, icon: svg, menu: openMenu, addPane, showPane, setPane: (p) => { setPane(p); if (layout === 'mobile') setSheet('editor'); }, pane: () => pane, editorHead: () => editorHead(), layout: () => layout, prefs: () => JSON.parse(JSON.stringify(P)), select, setTab, toggleDock, setSheet, reset: resetWorkspace, assetSide, planToggle };
 })();

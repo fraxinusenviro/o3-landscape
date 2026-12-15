@@ -227,7 +227,7 @@
   for (const el of [panel, dock]) for (const ev of ['pointerdown', 'wheel', 'dblclick', 'click', 'touchstart', 'keydown']) el.addEventListener(ev, (e) => { if (ev !== 'keydown' || !['Escape'].includes(e.key)) e.stopPropagation(); }, ev === 'wheel' || ev === 'touchstart' ? { passive: true } : undefined);
   dock.classList.toggle('wc-wide', !!OS);
   const fitHost = () => { const r = host.getBoundingClientRect(), sheet = r.width < 720 || r.height < 480; panel.classList.toggle('wc-sheet', sheet && !OS); dock.classList.toggle('wc-dsheet', sheet); if (WS.open) drawDock(); };
-  new ResizeObserver(fitHost).observe(host);
+  new ResizeObserver(fitHost).observe(host); window.addEventListener('ozone-chartsize', () => { if (WS.open) drawDock(); });
 
   const numIn = (attrs, v, o = {}) => `<span class="ew-num"><input type="number" inputmode="decimal" ${attrs} value="${v == null || !isNum(+v) ? '' : v}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} step="${o.step || 0.1}" placeholder="${esc(o.blank || '')}" /><i>${o.unit || ''}</i></span>`;
   const row = (label, ctl, title) => `<label class="ew-row"${title ? ` title="${esc(title)}"` : ''}><span>${label}</span>${ctl}</label>`;
@@ -490,7 +490,7 @@
     if (html) { dhtml.innerHTML = volumesHtml(c); return; }
     if (WS.dock.tab === 'section') drawSection(chart, res, WS.s, 150); else if (WS.dock.tab === 'flow') drawFlow(chart, res); else drawProfile(chart, res, c);
   }
-  function setupCanvas(cv, h) { const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b1513'; g.fillRect(0, 0, W, h); g.font = '10px DM Sans, system-ui, sans-serif'; return { g, W, H: h }; }
+  function setupCanvas(cv, h) { if (window.OzoneChartH && cv.closest('.wc-dock')) h = window.OzoneChartH; const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b1513'; g.fillRect(0, 0, W, h); g.font = '10px DM Sans, system-ui, sans-serif'; return { g, W, H: h }; }
   function drawProfile(cv, res, c) {
     const rows = WC.profileRows(res, E.G, E.source), A = res.A, { g, W, H } = setupCanvas(cv, 168), L0 = 40, R0 = 8, T = 16, B = 18; if (rows.length < 2) return;
     let lo = Infinity, hi = -Infinity; for (const r of rows) for (const v of [r.source, r.existing, r.bed, r.bankfull, r.wse, r.bankTop]) if (isNum(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const pad = Math.max(0.2, (hi - lo) * 0.08); lo -= pad; hi += pad;

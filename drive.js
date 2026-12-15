@@ -274,7 +274,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   }
   const BODIES = { pickup: pickupBody, jeep: jeepBody, monster: monsterBody };
   // A wheel about its own axle (x): tyre with rounded shoulders (and tread lugs on the off-road tyres), a spoked rim and hub.
-  function buildWheel(v) {
+  function buildWheel(v, toMesh=upload) {
     const R = v.WR, W = v.WW, tyre = new Geo(), rim = new Geo(), hub = new Geo(), rr = v.lugs ? 0.62 : 0.6;
     tyre.lathe([[-W / 2, R * rr], [-W / 2, R * 0.86], [-W * 0.42, R * (v.lugs ? 0.95 : 0.985)], [-W * 0.3, R * (v.lugs ? 0.96 : 1)], [W * 0.3, R * (v.lugs ? 0.96 : 1)], [W * 0.42, R * (v.lugs ? 0.95 : 0.985)], [W / 2, R * 0.86], [W / 2, R * rr]], 32);
     if (v.lugs) for (let k = 0; k < v.lugs; k++) { const a = k / v.lugs * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), off = (k % 2 ? 1 : -1) * W * 0.16, tw = R * 0.05;
@@ -284,8 +284,30 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     rim.lathe([[-W / 2 + 0.01, R * 0.58], [-W / 2 + 0.03, R * rr + 0.01], [-W * 0.2, R * rr + 0.01], [W / 2 - 0.03, R * rr + 0.01], [W / 2 - 0.01, R * 0.58], [W / 2 - 0.02, R * 0.54]], 32);
     for (const sd of [-1, 1]) { const x = sd * (W / 2 - 0.03); hub.lathe([[x, 0.001], [x, R * 0.16], [x - sd * 0.02, R * 0.2]], 18);
       for (let k = 0; k < v.spokes; k++) { const a = k / v.spokes * Math.PI * 2; rim.tube([x - sd * 0.01, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17], [x - sd * 0.04, Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55], R * 0.045, 6, R * 0.035); } }
-    return { tyre: upload(tyre), rim: upload(rim), hub: upload(hub) };
+    return { tyre: toMesh(tyre), rim: toMesh(rim), hub: toMesh(hub) };
   }
+  // Travel uses a separate WebGL context. Share the pickup's CPU geometry
+  // so its camera can show the Studio model without touching Studio state.
+  window.ozoneTravelPickup=function(){
+    const parts={},v=VEHICLES.pickup,vertices=[];
+    pickupBody(name=>parts[name]||(parts[name]=new Geo()));
+    function append(geo,color,x=0,y=0,z=0){
+      for(let i=0;i<geo.v.length;i+=8){
+        vertices.push(geo.v[i]+x,geo.v[i+1]+y,geo.v[i+2]+z,...color,0,0,0,0,0,0,0);
+      }
+    }
+    for(const [name,geo] of Object.entries(parts)){
+      const color=name==='paint'||name==='cabPaint'?[.68,.73,.73]:(MAT[name]||MAT.trim)[0];
+      append(geo,color);
+    }
+    const wheel=buildWheel(v,geo=>geo);
+    for(const side of [-1,1])for(const axle of [-1,1]){
+      for(const [name,geo] of Object.entries(wheel)){
+        append(geo,MAT[name==='hub'?'chrome':name][0],side*v.TR/2,v.WR,axle*v.WB/2);
+      }
+    }
+    return new Float32Array(vertices);
+  };
   const MESHES = {}, LOADING = {};
   function meshesFor(id) {
     if (MESHES[id]) return MESHES[id];

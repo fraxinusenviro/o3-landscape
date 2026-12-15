@@ -6,10 +6,31 @@ For a repeatable example, use **Glaciated Maritime**, seed **4211**, diameter **
 
 ## Explore and edit
 
-- **Explore in 3D** opens the regional mesh with threefold vertical exaggeration. Drag to rotate, switch to Pan to move the centre, and use the zoom buttons or cycle through villages. Centre square transfers the centre to the launch map.
+- **3D overview** opens the regional mesh with threefold vertical exaggeration. Drag to rotate, switch to Pan to move the centre, and use the zoom buttons or cycle through villages. Centre square transfers the centre to the launch map.
 - Tap dry land on the map to move the white square. Auto locate selects the first settlement or dry land near the centre.
 - **Open Studio square** loads 500 m, 1 km, 2 km or 4 km into the ordinary editor. Vegetation uses streamed communities. The same procedural world project can be reopened through the recent project list. The source key includes regional parameters and the square location. Give separate windows distinctive project names.
 - Each Studio square keeps its own paint and edits. Overlapping squares share the original regional model. Studio changes do not propagate to other windows or back into the regional mesh.
+
+## Travel island
+
+Choose **Travel island** to fly continuously from the selected square at true scale. You can travel between settlements without loading new Studio projects. Try seed 4211 and select **Road tour** for an automatic drive along a main road from the nearest available route endpoint.
+
+| Control | Action |
+| --- | --- |
+| Left stick or W/S | Forward and reverse |
+| Stick sideways or A/D | Strafe on foot or in flight, steer when driving |
+| Drag the scene or use arrow keys | Turn and pitch the camera |
+| ↑ / ↓ buttons or E / Q | Climb and descend in flight |
+| Boost or Shift | Faster walking and flying |
+| Brake or Space | Brake while driving |
+| Village | Fly over the next settlement |
+| Local map | Toggle between the full island and a 1.4 km map |
+| Tap either map | Fly to that point |
+| Set Studio square | Return to the picker with the square centred on your position |
+
+Switching to Walk or Drive lands on clear ground at the current coordinates. Trees, buildings, steep slopes and deep water block travel on the ground. Return to Fly to get around obstacles. Road tour checks for obstructions and stops when blocked. Steer or brake to take over. Ending a tour leaves the camera on the road.
+
+Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. Forest blocks are generated on a fixed 96 m lattice and crowns fade at distance. Driving is a first-person movement model without the Studio vehicle mesh or suspension. The travel renderer uses simplified vegetation, streams and surface materials. It reads the generated island before local Studio edits.
 
 ## Implementation
 
@@ -17,8 +38,8 @@ The worker runs the same generator as the synchronous fallback. Regional resolut
 
 Coast distance, westward exposure, slope, elevation, lake adjacency, flow and patch noise select existing paint brushes. The settlement pass selects dry, gentle sites, lays out local roads, frontage buildings and driveways, then attempts least-cost connections. The Studio adapter grades building pads and passes footprint rings to the existing OSM mesh renderer. Roads and buildings are synthetic and require no map service.
 
-The regional viewer is for inspection. Detailed plants, driving, walking and terrain editing run inside Studio squares. The regional viewer uses the land-cover raster and building meshes. The road solver does not construct bridges, guarantee every connection or perform detailed cut and fill. Crossings, steep lots and coarse shoreline cells merit inspection. There is no dynamic tide, island-wide edit reconciliation or device-specific performance calibration.
+The regional viewer is for inspection. Studio squares provide the detailed plant models, vehicle simulation and editing tools. The regional viewer uses the land-cover raster and building meshes. The road solver does not construct bridges, guarantee every connection or perform detailed cut and fill. Crossings, steep lots and coarse shoreline cells merit inspection. There is no dynamic tide, island-wide edit reconciliation or device-specific performance calibration.
 
 ## Verification
 
-Run `node --test test/procworld.test.js test/island.test.js test/island-launch.test.js`. The launch test simulates DOM, storage and the terrain handoff. Check real WebGL2 and touch behaviour separately. Test switching between Island, Landscape and Real Terrain, reopening painted projects, zooming the largest island and inspecting buildings and road crossings at ground level.
+Run `node --test test/procworld.test.js test/island.test.js test/island-launch.test.js test/islandtravel.test.js`. The launch test simulates DOM, storage and the terrain handoff. Check real WebGL2 and touch behaviour separately. Test switching between Island, Landscape and Real Terrain, reopening painted projects, zooming the largest island and inspecting buildings and road crossings at ground level.

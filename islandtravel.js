@@ -34,7 +34,7 @@
   function surface(g,p){
     const {key}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
-    const roads=bins(),homes=bins(),streams=bins();
+    const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[];
     // Soften regional raster boundaries without moving water or the drainage model.
     const offset=PW.makeNoise(p.seed+419);
     function cover(x,z,k){
@@ -48,9 +48,51 @@
         Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
     for(const b of g.buildings)homes.add(b,b.x-22,b.z-22,b.x+22,b.z+22);
-    for(const r of g.roads)for(let i=1;i<r.line.length;i++)segment(roads,r.line[i-1],r.line[i],r.half,r.paved);
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
+    for(const r of g.roads)for(let i=1;i<r.line.length;i++){
+      const start=r.line[i-1],end=r.line[i];
+      segment(roads,start,end,r.half,r.paved);
+      if(r.name==='Driveway')continue;
+      const [x,z]=start,dx=end[0]-x,dz=end[1]-z,length=Math.hypot(dx,dz);
+      if(length<10)continue;
+      const ux=dx/length,uz=dz/length;
+      const candidates=new Set();
+      for(let along=0;along<=length+32;along+=32){
+        const d=Math.min(along,length);
+        for(const stream of streams.get(x+d*ux,z+d*uz)||[])candidates.add(stream);
+      }
+      for(const stream of candidates){
+        const cross=ux*stream.dz-uz*stream.dx;
+        const sine=Math.abs(cross)/Math.sqrt(stream.len2);
+        if(sine<.35)continue;
+        const sx=stream.x-x,sz=stream.z-z;
+        const along=(sx*stream.dz-sz*stream.dx)/cross;
+        const t=(sx*uz-sz*ux)/cross;
+        if(t<0||t>1||along<=0||along>=length)continue;
+        const halfSpan=(stream.half+1.3+r.half*Math.sqrt(1-sine*sine))/sine;
+        const margin=halfSpan+4;
+        if(along<margin||length-along<margin)continue;
+        const cx=x+along*ux,cz=z+along*uz;
+        if(world.height(cx,cz)<1||g.lake[key(cx,cz)]||crossings.get(cx,cz)?.some(b=>Math.hypot(b.x-cx,b.z-cz)<b.margin+margin))continue;
+        const bridge={x:cx,z:cz,ux,uz,halfSpan,margin,width:r.half,paved:r.paved};
+        const pad=margin+r.half+2;
+        crossings.add(bridge,cx-pad,cz-pad,cx+pad,cz+pad);
+        bridges.push(bridge);
+      }
+    }
+    function deckHeight(bridge,along,side){
+      const {x,z,ux,uz,halfSpan,margin}=bridge;
+      const blend=clamp((margin-Math.abs(along))/(margin-halfSpan),0,1);
+      return world.height(x+along*ux-side*uz,z+along*uz+side*ux)+1.1*blend*blend*(3-2*blend);
+    }
+    function deckAt(x,z){
+      for(const b of crossings.get(x,z)||[]){
+        const dx=x-b.x,dz=z-b.z,along=dx*b.ux+dz*b.uz,side=dz*b.ux-dx*b.uz;
+        if(Math.abs(along)<b.margin&&Math.abs(side)<=b.width)return deckHeight(b,along,side);
+      }
+      return -Infinity;
+    }
     function edge(index,x,z,out){
       let best=6;
       const items=index.get(x,z);
@@ -71,9 +113,14 @@
       o.road=edge(roads,x,z,o);
       o.river=edge(streams,x,z);
       o.water=Math.max(0,g.lake[k]);
+      // Lower the visible stream surface slightly below the adjacent bank.
+      o.deck=deckAt(x,z);
+      const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity);
       o.ground=h;
-      o.depth=o.water-h;
-      o.y=Math.max(h,o.water);
+      o.depth=stream?Math.max(o.water-h,.12):o.water-h;
+      o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
+      o.y=Math.max(stream?h-.3:h,o.water,o.deck);
+      o.wadeDepth=o.deck>=o.y?0:o.depth;
       return o;
     }
     // Fixed lattice and independent hashes keep the same tree in every tile.
@@ -85,12 +132,15 @@
     function tree(i,j){
       const x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       const b=I.names[cover(x,z,key(x,z))],def=PW.BIOMES[b];
-      if(!def?.[1]||mix(i,j,3)>def[2]||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
+      const stand=offset(x/86,z/86);
+      if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
       if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
       const y=world.height(x,z);
       if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
-      return {x,z,y,h:(b==='krummholz'?3:b==='swamp'?9:17)*(.57+.63*mix(i,j,5)),broad,tone:mix(i,j,6)};
+      const model=b==='hemlock'?2:b==='birch'?3:+broad;
+      const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
+      return {x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6)};
     }
     function trunk(x,z,r){
       for(let i=Math.floor((x-r)/6);i<=Math.floor((x+r)/6);i++)
@@ -115,7 +165,7 @@
       }
       return new Float32Array(points);
     }
-    return {sample,blocked,tree,trunk,grassBlock,height:world.height,limit:g.span/2-2};
+    return {sample,blocked,tree,trunk,grassBlock,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
@@ -180,7 +230,7 @@
     }
     function groundCheck(x,z,drive){
       const a=surface.sample(x,z);
-      if(a.depth>(drive?.35:.55))return 'Deep water';
+      if((a.wadeDepth??a.depth)>(drive?.35:.55))return 'Deep water';
       if(surface.blocked(x,z,drive?1.35:.42))return 'Building';
       if(surface.trunk(x,z,drive?1.22:.37))return 'Tree';
       return '';
@@ -319,10 +369,10 @@
       const x=t.x+i*step,z=t.z+j*step;
       surface.sample(x,z,a);
       const c=PW.BIOMES[I.names[a.biome]]?.[0]||[169,157,124];
-      v[k++]=x;v[k++]=a.y;v[k++]=z;
+      v[k++]=x;v[k++]=a.renderY;v[k++]=z;
       v[k++]=c[0]/255;v[k++]=c[1]/255;v[k++]=c[2]/255;
-      v[k++]=a.depth;v[k++]=a.road;v[k++]=a.paved?1:0;
-      if(a.river<3&&a.road>.1)v[k-3]=Math.max(a.depth,-a.river*.2);
+      v[k++]=a.depth;v[k++]=a.deck>-Infinity?6:a.road;v[k++]=a.paved?1:0;
+      if(a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
     }

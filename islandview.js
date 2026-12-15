@@ -5,7 +5,7 @@
   const change=patch=>UI.set({island:{...UI.state().island,...patch}});
   const mix=$('pwForest').parentElement,oldParent=mix?.parentElement;
   const home=mix?.nextSibling;
-  let last,job,revision=0,displayed;
+  let last,job,revision=0,displayed,regionalMap;
   function region(p){
     const key=JSON.stringify([p.seed,p.relief,p.forest,{...p.island,x:0,z:0,auto:true}]);
     if(job?.key===key)return job.promise;
@@ -24,6 +24,7 @@
         w.postMessage(p);
       }catch(e){fallback();}
     });
+    entry.promise.catch(()=>{if(job===entry)job=null;});
     return entry.promise;
   }
   function sync(p){
@@ -81,12 +82,29 @@
     for(const b of g.buildings)ctx.fillRect(b.x-5,b.z-5,10,10);
     return c;
   }
+  function mapFor(g){
+    if(regionalMap?.g!==g)regionalMap={g,map:raster(g)};
+    return regionalMap;
+  }
+  async function openStudioTravel(source,size,camera,isCurrent){
+    // The loaded Studio source contains the island seed and square origin.
+    // Launcher settings can describe a different island.
+    const p=PW.parseSource(source,size);
+    if(!p?.island)throw Error('The loaded terrain has no island settings');
+    if(!window.IslandFlight)throw Error('Reload OZONE to load the Island Travel controls');
+    const g=await region(p);
+    if(!isCurrent())return false;
+    const [x,z]=I.origin(g,p);
+    return IslandFlight.open(g,mapFor(g).map,p,null,{
+      ...camera,x:x+camera.x,z:z+camera.z
+    });
+  }
   async function draw(p){
     const turn=++revision;
     $('pwFacts').textContent='Mapping coast, catchments and settlements…';
     try{
       const g=await region(p);if(turn!==revision)return;
-      if(displayed?.g!==g)displayed={g,map:raster(g)};
+      displayed=mapFor(g);
       const ctx=cv.getContext('2d'),w=cv.width,f=w/g.span;
       ctx.drawImage(displayed.map,0,0,w,w);
       const [x,z]=I.origin(g,p);
@@ -107,7 +125,7 @@
   });
   $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);
   $('isExplore').onclick=()=>explore(displayed.g,displayed.map,UI.state());
-  window.IslandUI={sync,draw,region};
+  window.IslandUI={sync,draw,region,openStudioTravel};
   sync(UI.state());
   if(UI.state().island)draw(UI.state());
 

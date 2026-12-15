@@ -102,7 +102,7 @@
 
   /* ---------------------------------------------------------------- the bar */
   const GROUPS = [
-    { label: 'MOVE', items: [['walk', 'Walk (1)', () => setMode('walk'), () => S.mode === 'walk'], ['fly', 'Fly (2)', () => setMode('fly'), () => S.mode === 'fly'], ['orbit', 'Orbit (3)', () => setMode('orbit'), () => S.mode === 'orbit'], ['drive', 'Drive the field truck (4)', () => setMode('drive'), () => S.mode === 'drive']] },
+    { label: 'MOVE', items: [['walk', 'Walk (1)', () => navigateStudio('walk'), () => S.mode === 'walk'], ['fly', 'Fly (2)', () => navigateStudio('fly'), () => S.mode === 'fly'], ['orbit', 'Orbit (3)', () => navigateStudio('orbit'), () => S.mode === 'orbit'], ['drive', 'Drive the field truck (4)', () => navigateStudio('drive'), () => S.mode === 'drive']] },
     { label: 'VIEW', cls: 'tb-view', items: [['natural', 'Natural view (5)', () => setView('natural'), () => S.view === 'natural'], ['xray', 'X-ray: see through the foliage, plants coloured by species (6 or X)', () => setView(S.view === 'xray' ? 'natural' : 'xray'), () => S.view === 'xray'],
       ['stands', 'Stands: the forest inventory draped on the ground (7)', () => setView(S.view === 'stands' ? 'natural' : 'stands'), () => S.view === 'stands'], ['relief', 'Relief: bare earth (8)', () => setView(S.view === 'relief' ? 'natural' : 'relief'), () => S.view === 'relief']] },
     { label: 'TOOLS', items: [['identify', 'Identify: click the ground to read what is there (I)', () => setTool('identify'), () => activeTool() === 'identify'], ['pin', 'Drop pins: lat/long, UTM, elevation (P)', () => setTool('pin'), () => activeTool() === 'pin'], ['place', 'Place a model from the library', () => setTool('place'), () => activeTool() === 'place'], ['paint', 'Paint biomes: brush vegetation types onto the land (B)', () => setTool('paint'), () => activeTool() === 'paint']] },
@@ -130,7 +130,7 @@
   input('bareToggle')?.addEventListener('change', (e) => { if (e.target.checked) { S.view = 'relief'; S.xray = false; } else if (S.view === 'relief') S.view = 'natural'; renderLegend(); sync(); });
 
   document.addEventListener('keydown', (e) => {
-    const tag = (document.activeElement?.tagName || '').toLowerCase(); if (document.body.dataset.play) return; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase(); if (document.body.dataset.play || window.IslandFlight?.active) return; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const k = e.key.toLowerCase(); if (e.altKey && /^Digit/.test(e.code || '')) return; // Alt+digit is the Orbit view's (app.js)
     if (k === '5') setView('natural'); else if (k === '6' || k === 'x') setView(S.view === 'xray' ? 'natural' : 'xray'); else if (k === '7') setView(S.view === 'stands' ? 'natural' : 'stands'); else if (k === '8') setView(S.view === 'relief' ? 'natural' : 'relief');
     else if (k === 'i') setTool('identify'); else if (k === 'p') setTool('pin'); else if (k === 'b' && !e.ctrlKey && !e.metaKey) setTool('paint'); else if (k === 't' && !e.ctrlKey && !e.metaKey && !e.altKey && window.GrassPaint) setTool('grass');

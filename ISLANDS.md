@@ -13,7 +13,7 @@ For a repeatable example, use **Glaciated Maritime**, seed **4211**, diameter **
 
 ## Travel island
 
-Choose **Travel island** to fly continuously from the selected square at true scale. You can travel between settlements without loading new Studio projects. Try seed 4211 and select **Road tour** for an automatic drive along a main road from the nearest available route endpoint.
+Choose **Travel island** from the launcher, or select **Fly** (shortcut **2**) from a loaded island in Studio. Flight from Studio begins at your current map position, then continues across the whole island at true scale. In Island Travel you can switch to **Walk** or **Drive** anywhere you can land. Choose **Back to Studio** to return to the same editing square and camera. You can travel between settlements without loading new Studio projects. Try seed 4211 and select **Road tour** for an automatic drive along a main road from the nearest available route endpoint.
 
 | Control | Action |
 | --- | --- |

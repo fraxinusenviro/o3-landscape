@@ -1768,7 +1768,9 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
     const palm=add(wr,mul(dirF,.05)),tip=add(wr,mul(dirF,.11)),inward=mul(Rs,-sd);
     ell(add(wr,mul(dirF,.005)),palm,.036,.017,skin,.6,Rs);ell(palm,add(tip,mul(inward,.012)),.034,.016,skin,.5,Rs);ell(add(wr,add(mul(dirF,.02),mul(inward,.022))),add(wr,add(mul(dirF,.065),add(mul(inward,.03),mul(Fs,.012)))),.011,.011,skin,.6,Rs);}
   gl.enable(gl.CULL_FACE);}
-function loop(t){if(window.OzonePlanetView&&OzonePlanetView.active){requestAnimationFrame(loop);return;} // planetview.js has the screen: the engine rests
+function loop(t){if(window.OzonePlanetView?.active||window.IslandFlight?.active){
+  S.lastTime=t;requestAnimationFrame(loop);return;
+} // A separate regional view is rendering the screen.
   if(window.PERF&&PERF.skip(t)){requestAnimationFrame(loop);return;} // perf.js: a frame cap, or power saving while nothing moves
   if(!S.lastTime)S.lastTime=t;let dt=clamp((t-S.lastTime)/1000,0,.12);S.lastTime=t;S.frame++;
   S.dt=dt;const c0=performance.now();update(dt);draw(t*.001);if(window.PERF)PERF.frame(t,performance.now()-c0);
@@ -1812,6 +1814,31 @@ mapCanvas.addEventListener('click',e=>{const r=mapCanvas.getBoundingClientRect()
   lodAnchor=null;});
 let toastTimeout=null;
 function showToast(msg){let el=$('toast');el.textContent=msg;el.classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('visible'),4000);}
+// Explicit navigation commands can leave Studio. Internal camera changes
+// (project restore, scripted tours and saved views) still use setMode.
+let islandTravelRequest=0;
+function navigateStudio(mode){
+  const request=++islandTravelRequest;
+  if(mode!=='fly'||!S.source.startsWith('proc:island:')){
+    setMode(mode);
+    return;
+  }
+  const source=S.source,terrain=S.demInput;
+  const current=()=>request===islandTravelRequest&&S.source===source&&S.demInput===terrain;
+  const view=S.mode==='orbit'?S.orbit:S.camera;
+  const camera={x:view.x,z:view.z,yaw:S.camera.yaw,pitch:S.camera.pitch,
+    agl:Math.max(18,S.camera.y-heightAt(view.x,view.z))};
+  S.keys.clear();
+  document.exitPointerLock?.();
+  showToast('Opening whole-island flight…');
+  if(!window.IslandUI?.openStudioTravel){
+    showToast('Island Travel is unavailable. Reload OZONE and try again.');
+    return;
+  }
+  IslandUI.openStudioTravel(source,S.width,camera,current).catch(error=>{
+    if(current())showToast('Island Travel could not open: '+error.message);
+  });
+}
 function setMode(mode){setTimeout(()=>{window.OzoneNightUI&&OzoneNightUI.sync();window.OzoneStick&&OzoneStick.sync();},0);const prev=S.mode;if(mode==='drive'&&typeof driveEnter!=='function')mode='walk';if(S.tour.playing&&mode!=='fly')tourStop();if(prev==='drive'&&mode!=='drive')driveExit();S.mode=mode;$('navigator').hidden=mode==='walk'||mode==='drive';$('cruiseBadge').hidden=!S.cruise||mode!=='walk';document.querySelectorAll('.mode-button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   $('spaceHelp').textContent=mode==='fly'?'UP / ASCEND':mode==='orbit'?'ORBIT':mode==='drive'?'HANDBRAKE':'JUMP / UP';
   if(mode==='drive')driveEnter(prev);if(typeof driveHud==='function')driveHud();
@@ -2078,7 +2105,7 @@ $('closeHelp').addEventListener('click',()=>$('helpModal').hidden=true);
 $('startExploring').addEventListener('click',()=>{$('helpModal').hidden=true;canvas.requestPointerLock?.();});
 $('collapsePanel').addEventListener('click',()=>{$('sidePanel').classList.add('collapsed');$('sidePanel').classList.remove('mobile-open');$('expandPanel').classList.add('visible');});
 $('expandPanel').addEventListener('click',()=>{$('sidePanel').classList.remove('collapsed');$('sidePanel').classList.add('mobile-open');$('expandPanel').classList.remove('visible');});
-document.querySelectorAll('.mode-button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.querySelectorAll('.mode-button').forEach(b=>b.addEventListener('click',()=>navigateStudio(b.dataset.mode)));
 // A click (or a tap) on the scene. A press that became a drag (orbiting, panning) is not a click.
 function canvasTap(e){const used=canvasTapTool(e);if(used)NAVG.tapUsed=performance.now();return used;}
 function canvasTapTool(e){if(!$('helpModal').hidden)return true;
@@ -2184,11 +2211,11 @@ canvas.addEventListener('contextmenu',e=>{if(grabNav())e.preventDefault();});
 canvas.addEventListener('dblclick',e=>{if(!grabNav()||e.button!==0||navLocked()||navToolHasLeft()||performance.now()-NAVG.tapUsed<700)return;const pk=navPick(e.clientX,e.clientY);if(pk.kind!=='ray'){e.preventDefault();navFlyTo(pk.P);}});
 canvas.addEventListener('wheel',e=>{if(typeof viewLocked==='function'&&viewLocked()){e.preventDefault();return;}if(grabNav()){e.preventDefault();tourStop();NAVG.tween=null;NAVG.zoom.wheel+=OzoneNav.wheelStep(e.deltaY,e.deltaMode);NAVG.zoom.at=[e.clientX,e.clientY];}else if(S.mode==='orbit'){e.preventDefault();orbitZoom(Math.exp((e.deltaMode===1?e.deltaY*33:e.deltaY)*.0015));}}, {passive:false});
 const ignored=new Set(['input','textarea','select','button']);
-document.addEventListener('keydown',e=>{if(ignored.has((document.activeElement?.tagName||'').toLowerCase()))return;let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();S.keys.add(k);if(S.tour.playing&&['w','a','s','d','escape','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))tourStop();
+document.addEventListener('keydown',e=>{if(window.IslandFlight?.active||ignored.has((document.activeElement?.tagName||'').toLowerCase()))return;let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();S.keys.add(k);if(S.tour.playing&&['w','a','s','d','escape','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))tourStop();
   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-5]$/.test(e.code||'')&&grabNav()){e.preventDefault();navPreset(Number(e.code[5])-1);return;} // Alt+1…5: the view from above and from the four sides
   if(e.altKey)return;
   if(k==='n'&&!e.ctrlKey&&!e.metaKey&&S.mode==='orbit')navNorthGo();
-  if(k==='1')setMode('walk');if(k==='2')setMode('fly');if(k==='3')setMode('orbit');if(k==='4')setMode('drive');if(k==='r'&&S.mode==='walk')setCruise(!S.cruise);if(k==='v'){if(S.mode==='drive'&&typeof driveToggleView==='function')driveToggleView();else{S.avatar=!S.avatar;$('avatarToggle').checked=S.avatar;}}});
+  if(k==='1')navigateStudio('walk');if(k==='2'&&!e.repeat)navigateStudio('fly');if(k==='3')navigateStudio('orbit');if(k==='4')navigateStudio('drive');if(k==='r'&&S.mode==='walk')setCruise(!S.cruise);if(k==='v'){if(S.mode==='drive'&&typeof driveToggleView==='function')driveToggleView();else{S.avatar=!S.avatar;$('avatarToggle').checked=S.avatar;}}});
 document.addEventListener('keyup',e=>S.keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>S.keys.clear());
 // Mobile: left-side buttons move; a touch/drag anywhere on the canvas looks around.
 // Touch. One finger looks (turns, in orbit); two fingers pinch, pan and twist (orbit) or pinch to fly in and out (fly). A short

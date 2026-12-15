@@ -591,7 +591,7 @@
   for (const b of [modeChip, toolChip, undoChip, dropChip]) b.type = 'button';
   modeChip.title = 'How you move: tap for the next'; undoChip.title = 'Undo'; undoChip.setAttribute('aria-label', 'Undo'); dropChip.title = 'Put the tool away'; dropChip.setAttribute('aria-label', 'Put the tool away');
   ctx.append(modeChip, toolChip, undoChip, dropChip);
-  modeChip.addEventListener('click', () => { setMode(MODES[(MODES.indexOf(S.mode) + 1) % MODES.length]); ctxSync(); });
+  modeChip.addEventListener('click', () => { navigateStudio(MODES[(MODES.indexOf(S.mode) + 1) % MODES.length]); ctxSync(); });
   toolChip.addEventListener('click', () => { if (tool()) { setPane('tool'); setSheet('editor'); } else setSheet('tools'); });
   undoChip.addEventListener('click', () => { press('bdUndo'); ctxSync(); });
   dropChip.addEventListener('click', () => { dropTool(); afterTool(); });

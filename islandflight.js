@@ -678,7 +678,9 @@
       }
     };
   }
-  function open(g,map,p,onSelect){
+  let activeDialog=null;
+  function open(g,map,p,onSelect,start){
+    if(activeDialog?.open)return false;
     const d=document.createElement('dialog');
     d.className='is-trip';
     d.innerHTML=`<style>
@@ -715,7 +717,7 @@
       @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
       @media(max-height:510px){.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
-    <canvas class="scene" aria-label="First person island view"></canvas>
+    <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
     <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="detail" aria-pressed="true">Detail</button></nav>
     <section id="island-route-panel" class="route-panel" hidden>
@@ -737,21 +739,38 @@
     </div>
     <output></output>`;
     document.body.append(d);d.showModal();
+    activeDialog=d;
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
     const keys=new Set(),surface=T.surface(g,p),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
-    // Face the island interior at a coastal start.
-    s.yaw=Math.atan2(-s.x,s.z);s.pitch=-.67;
+    if(start){
+      ctl.place(start.x,start.z,start.agl);
+      s.yaw=start.yaw;s.pitch=start.pitch;
+      $('.close').textContent='Back to Studio';
+    }else{
+      s.yaw=Math.atan2(-s.x,s.z);s.pitch=-.67;
+    }
+    $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
     function clear(){keys.clear();lifts.clear();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
-    d.onclose=()=>{cancelAnimationFrame(frame);events.abort();gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();};
+    d.onclose=()=>{
+      cancelAnimationFrame(frame);events.abort();
+      if(activeDialog===d)activeDialog=null;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
+    };
     $('.close').onclick=()=>d.close();
     let render;
     try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);}
-    catch(e){$('.hint').textContent='Could not open island travel. '+e.message;console.error(e);return;}
+    catch(e){
+      d.close();
+      if(start)throw e;
+      console.error(e);
+      document.getElementById('pwStatus').textContent='Could not open Island Travel. '+e.message;
+      return false;
+    }
     function sync(){
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
       $('.chase').hidden=s.mode!=='drive'||!root.ozoneTravelPickup;
@@ -832,7 +851,7 @@
     };
     $('.village').disabled=!g.centres.length;
     $('.village').onclick=()=>{const c=g.centres[village++%g.centres.length];ctl.place(c.x,c.z,60);s.pitch=-1;fast=false;sync();};
-    $('.edit').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();};
+    if(onSelect)$('.edit').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();};
     let local=false;
     function mapWindow(){
       const side=local?Math.min(1400,g.span):g.span;
@@ -983,7 +1002,9 @@
     }
     listen(canvas,'webglcontextlost',()=>{cancelAnimationFrame(frame);$('.hint').hidden=false;$('.hint').textContent='Graphics context lost. Close travel and reopen it.';});
     setTimeout(()=>{if(d.open)$('.hint').hidden=true;},8500);
+    canvas.focus({preventScroll:true});
     sync();frame=requestAnimationFrame(draw);
+    return true;
   }
-  root.IslandFlight={open,renderer,materials};
+  root.IslandFlight={open,renderer,materials,get active(){return !!activeDialog?.open;}};
 })(typeof self==='object'?self:this,IslandTravel);

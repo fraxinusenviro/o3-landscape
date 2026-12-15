@@ -701,7 +701,15 @@
       .is-trip .pad i{height:46px;width:46px;border-radius:50%;background:#e0f0d8aa;pointer-events:none}
       .is-trip .chart{top:86px;right:14px;width:clamp(114px,18vw,194px);height:auto;border:1px solid #e5f4ecaa;border-radius:8px;cursor:crosshair}
       .is-trip .lift{right:18px;bottom:30px;flex-direction:column}
-      .is-trip .lift button{min-width:64px;font-size:17px}
+      .is-trip .lift button{min-width:56px;font-size:15px}
+      .is-trip .flight-settings{position:absolute;right:14px;bottom:151px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;background:#10241fe8;border-radius:8px}
+      .is-trip .flight-settings[hidden]{display:none}
+      .is-trip .flight-settings button{height:36px;padding:0 7px}
+      .is-trip .hover{grid-column:1/-1}
+      .is-trip .flight-settings input{width:6ch;padding:6px;background:#132e2b;color:white;border:1px solid #c1d6ce;border-radius:4px;font:inherit}
+      .is-trip .altitude-target{display:flex;align-items:center;justify-content:center;gap:3px;font:12px system-ui}
+      @media(max-height:510px){.is-trip .flight-settings{bottom:111px}}
+      @media(max-width:460px){.is-trip .flight-settings{right:12px;grid-template-columns:auto auto}}
       .is-trip .zoom{position:absolute;top:calc(92px + clamp(114px,18vw,194px));right:14px;height:32px;font-size:12px}
       .is-trip .hint{position:absolute;left:15px;top:86px;background:#10241fcc;padding:9px 12px;max-width:45%;line-height:1.55;border-radius:7px;pointer-events:none}
       @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
@@ -718,8 +726,15 @@
     <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
-    <div class="hint">Move with the left stick or WASD. Drag to look. Use Q/E to descend or climb. Tap the map to relocate.</div>
+    <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
     <div class="pad"><i></i></div><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
+    <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
+      <button class="speed-profile" title="Cycle flight speed">Travel</button>
+      <button class="cruise" aria-pressed="false" title="Maintain forward flight">Cruise</button>
+      <button class="alt-mode" title="Switch between sea-level and terrain-relative altitude">Hold ASL</button>
+      <label class="altitude-target"><input class="alt-value" type="number" inputmode="decimal" min="0" max="12000" step="1" aria-label="Target altitude in metres"> m</label>
+      <button class="hover" title="Stop forward flight and capture current altitude">Hover</button>
+    </div>
     <output></output>`;
     document.body.append(d);d.showModal();
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
@@ -727,8 +742,9 @@
     const keys=new Set(),surface=T.surface(g,p),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
     // Face the island interior at a coastal start.
     s.yaw=Math.atan2(-s.x,s.z);s.pitch=-.67;
-    let frame=0,prev=0,read=0,village=0,fast=false,lift=0,drag=null,stick=null,side=0,forward=0;
-    function clear(){keys.clear();drag=stick=null;side=forward=lift=0;$('.pad i').style.transform='';}
+    let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
+    const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
+    function clear(){keys.clear();lifts.clear();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
     d.onclose=()=>{cancelAnimationFrame(frame);events.abort();gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();};
@@ -740,10 +756,41 @@
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
       $('.chase').hidden=s.mode!=='drive'||!root.ozoneTravelPickup;
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
+      $('.flight-settings').hidden=s.mode!=='fly';
+      syncFlight();
       $('.fast').textContent=s.mode==='drive'?'Brake':'Boost';
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
     }
+    function syncFlight(){
+      if(s.mode!=='fly')return;
+      const agl=s.altitudeMode==='agl';
+      $('.alt-mode').textContent=agl?'Follow AGL':'Hold ASL';
+      $('.cruise').setAttribute('aria-pressed',String(!!s.cruise));
+      $('.speed-profile').textContent=profiles[s.speedIndex];
+      altitude.min=agl?'3':'0';
+      if(document.activeElement!==altitude)altitude.value=String(Math.round(s.altitudeTarget));
+    }
+    $('.alt-mode').onclick=()=>{ctl.toggleAltitudeMode();syncFlight();};
+    $('.speed-profile').onclick=()=>{ctl.cycleSpeed();syncFlight();};
+    $('.cruise').onclick=()=>{s.cruise=!s.cruise;syncFlight();};
+    $('.hover').onclick=()=>{clear();ctl.stopFlight();syncFlight();};
+    altitude.onchange=()=>{ctl.setAltitude(altitude.valueAsNumber);altitude.blur();syncFlight();};
+    altitude.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();altitude.onchange();}};
+    let wheelDistance=0,wheelTime=0;
+    canvas.addEventListener('wheel',e=>{
+      if(s.mode!=='fly'||!e.deltaY||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();
+      if(e.timeStamp-wheelTime>150)wheelDistance=0;
+      wheelTime=e.timeStamp;
+      wheelDistance+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1);
+      const steps=Math.trunc(wheelDistance/48);
+      if(steps){
+        wheelDistance-=steps*48;
+        ctl.nudgeAltitude(-Math.max(-3,Math.min(3,steps))*(e.shiftKey?50:10));
+        syncFlight();
+      }
+    },{passive:false,signal:events.signal});
     for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();sync();};
     let full=true,chase=false;
     $('.chase').onclick=()=>{chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));};
@@ -800,40 +847,71 @@
       s.pitch=-1.15;fast=false;sync();
       if(!panel.hidden)plan();
     };
-    canvas.onpointerdown=e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag=e;};
+    canvas.oncontextmenu=e=>e.preventDefault();
+    canvas.onpointerdown=e=>{if(drag||e.button===1)return;canvas.setPointerCapture(e.pointerId);drag=e;};
     canvas.onpointermove=e=>{
       if(drag?.pointerId!==e.pointerId)return;
       s.yaw+=(e.clientX-drag.clientX)*.004;
       s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.clientY-drag.clientY)*.004));drag=e;
     };
-    canvas.onlostpointercapture=()=>{drag=null;};
+    canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
     const pad=$('.pad');
     function move(e){
       if(e.pointerId!==stick)return;
       const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-      const len=Math.max(1,Math.hypot(x,y)/38);
-      side=x/len/38;forward=-y/len/38;
-      $('.pad i').style.transform='translate('+side*38+'px,'+(-forward*38)+'px)';
+      const radius=Math.min(r.width,r.height)*.32,distance=Math.hypot(x,y);
+      const magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));
+      side=distance?x/distance*magnitude:0;
+      forward=distance?-y/distance*magnitude:0;
+      $('.pad i').style.transform='translate('+side*radius+'px,'+(-forward*radius)+'px)';
     }
-    pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);move(e);};
+    pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);move(e);};
     pad.onpointermove=move;
-    pad.onlostpointercapture=()=>{stick=null;side=forward=0;$('.pad i').style.transform='';};
-    d.querySelectorAll('.lift button').forEach((b,i)=>{
-      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);lift=i?-1:1;};
-      b.onlostpointercapture=()=>{lift=0;};
+    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+      if(e.pointerId!==stick)return;
+      stick=null;side=forward=0;$('.pad i').style.transform='';
+    };
+    d.querySelectorAll('.lift button').forEach((button,i)=>{
+      const direction=i?-1:1;
+      button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);lifts.set(e.pointerId,direction);};
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>lifts.delete(e.pointerId);
+      // Keyboard and accessibility activation step the setpoint.
+      button.onclick=e=>{if(e.detail===0){ctl.nudgeAltitude(direction*10);syncFlight();}};
     });
+    const motionKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight',
+      'ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+    const flightKeys=new Set(['KeyC','KeyH','KeyV','PageUp','PageDown']);
     function key(e){
-      if(e.target===destination&&e.type==='keydown')return;
-      if(e.metaKey||e.ctrlKey||e.altKey||!['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return;
-      e.preventDefault();e.stopPropagation();
-      if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code);
+      if(e.type==='keyup'){keys.delete(e.code);return;}
+      if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
+      if(e.code==='Space'&&e.target?.matches?.('button'))return;
+      if(e.metaKey||e.ctrlKey||e.altKey)return;
+      if(s.mode==='fly'&&flightKeys.has(e.code)){
+        e.preventDefault();e.stopPropagation();
+        if(e.code==='PageUp'||e.code==='PageDown')ctl.nudgeAltitude((e.code==='PageUp'?1:-1)*(e.shiftKey?50:10));
+        else if(!e.repeat){
+          if(e.code==='KeyC')s.cruise=!s.cruise;
+          if(e.code==='KeyH')ctl.toggleAltitudeMode();
+          if(e.code==='KeyV')ctl.cycleSpeed();
+        }
+        syncFlight();
+        return;
+      }
+      if(!motionKeys.has(e.code))return;
+      e.preventDefault();e.stopPropagation();keys.add(e.code);
     }
-    listen(window,'blur',clear);listen(document,'visibilitychange',clear);
+    function pauseFlight(){
+      clear();ctl.stopFlight();prev=0;syncFlight();
+    }
+    listen(window,'blur',pauseFlight);
+    listen(document,'visibilitychange',()=>{if(document.hidden)pauseFlight();});
     for(const name of ['keydown','keyup'])window.addEventListener(name,key,{capture:true,signal:events.signal});
     const down=k=>+keys.has(k);
     function draw(time){
       if(!d.open)return;
       const dt=prev?(time-prev)/1000:0;prev=time;
+      let lift=0;
+      for(const direction of lifts.values())lift+=direction;
       ctl.tick({forward:forward+down('KeyW')-down('KeyS'),side:side+down('KeyD')-down('KeyA'),
         lift:lift+down('KeyE')-down('KeyQ'),turn:down('ArrowRight')-down('ArrowLeft'),
         pitch:down('ArrowUp')-down('ArrowDown'),fast:fast||down('ShiftLeft')||down('ShiftRight'),
@@ -849,7 +927,12 @@
         $('.tour').setAttribute('aria-pressed',String(!!s.touring));
         $('.edit').disabled=!a.biome||a.depth>0;
         const hdg=(Math.round(s.yaw*180/Math.PI)%360+360)%360;
-        $('output').textContent=hdg+'°   '+Math.round(Math.abs(s.speed)*3.6)+' km/h   '+Math.round(s.agl)+' m AGL\n'+
+        syncFlight();
+        const vertical=Math.abs(s.verticalSpeed)<.15?0:s.verticalSpeed;
+        $('output').textContent=s.mode==='fly'?
+          hdg+'°   '+Math.round(s.speed*3.6)+' km/h   '+(vertical>0?'+':'')+vertical.toFixed(1)+' m/s\n'+
+          Math.round(s.y)+' m ASL   '+Math.round(s.agl)+' m AGL'+(s.message?'\n'+s.message:''):
+          hdg+'°   '+Math.round(Math.abs(s.speed)*3.6)+' km/h   '+Math.round(s.agl)+' m AGL\n'+
           (s.message||(s.touring?(s.remaining/1000).toFixed(2)+' km left':a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore'));
         const m=mapWindow(),f=map.width/g.span;
         ctx.drawImage(map,(m.x+g.span/2)*f,(m.z+g.span/2)*f,m.side*f,m.side*f,0,0,384,384);

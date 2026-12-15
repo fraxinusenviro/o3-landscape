@@ -151,3 +151,20 @@ test('a straight bridge can span a regional road node',()=>{
   assert.equal(at.wadeDepth,0);
   assert.ok(at.y-at.renderY>1);
 });
+test('nearby rocks are deterministic, terrain-bound and clear of travel corridors',()=>{
+  const i=Math.floor(origin[0]/16),j=Math.floor(origin[1]/16);
+  let count=0;
+  for(let u=i-3;u<=i+3;u++)for(let v=j-3;v<=j+3;v++){
+    const groups=surface.rockBlock(u,v);
+    assert.deepEqual(groups,surface.rockBlock(u,v));
+    for(const stones of groups)for(let k=0;k<stones.length;k+=6){
+      const x=stones[k],z=stones[k+2],a=surface.sample(x,z);
+      assert.ok(a.depth<-.079&&a.road>1.999&&a.river>-.151);
+      assert.ok(!surface.blocked(x,z,.799));
+      assert.ok(stones[k+3]>=.129&&stones[k+3]<=1.1);
+      assert.ok(Math.abs(stones[k+1]-a.ground+.04)<.002);
+      count++;
+    }
+  }
+  assert.ok(count>25);
+});

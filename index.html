@@ -439,6 +439,26 @@
             <div id="pwLegend" class="pw-legend"></div>
           </div>
           <div class="pw-form">
+            <div class="pw-preset-row" id="isModes">
+              <button type="button" class="mp-chip" id="isLandscape">Landscape</button>
+              <button type="button" class="mp-chip" id="isIsland">Island</button>
+            </div>
+            <div id="isOptions" hidden>
+              <div class="mp-opts">
+                <label>Island type <select id="isType"></select></label>
+                <label>Diameter (km) <input id="isDiameter" type="number" min="3" max="40" step="0.1" style="width:80px"></label>
+                <label>Coast detail <input id="isCoast" type="number" min="0" max="100" style="width:68px"></label>
+                <label>Forest tendency <input id="isForest" type="number" min="0" max="100" style="width:68px"></label>
+                <label>Settlement <select id="isSettlement"><option value="0">Wilderness</option><option value="1">Cabins</option><option value="2">Rural</option><option value="3">Villages</option></select></label>
+                <button type="button" class="mp-chip" id="isRoll">Resettle</button>
+              </div>
+              <div class="mp-opts" style="margin-top:10px">
+                <label>Studio square <select id="isSize"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="4000">4 km</option></select></label>
+                <button type="button" class="mp-chip" id="isHome">Auto locate</button>
+                <button type="button" class="mp-chip" id="isExplore">Explore in 3D</button>
+              </div>
+              <p class="mp-note">Diameter uses equivalent mainland area. Tap the map to place the editable square. Each square saves its own edits.</p>
+            </div>
             <div class="pw-presets"><span class="eyebrow">QUICK PRESETS</span><div id="pwPresets" class="pw-preset-row"></div></div>
             <div class="pw-forms" id="pwForms" role="radiogroup" aria-label="Landform"></div>
             <div class="mp-opts mp-project">
@@ -585,6 +605,8 @@
   <script src="grass.js" defer></script>
   <script src="maploader.js" defer></script>
   <script src="procworld.js" defer></script>
+  <script src="island.js" defer></script>
+  <script src="islandview.js" defer></script>
   <script src="planet.js" defer></script>
   <script src="forestlayer.js" defer></script>
   <script src="planetdrive.js" defer></script>

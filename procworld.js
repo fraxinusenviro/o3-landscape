@@ -74,18 +74,25 @@
   /** Settings made whole: { seed, size, landform, relief, water, forest }. */
   function normalize(p) {
     p = p || {};
-    return { seed: (Math.abs(Math.round(Number(p.seed))) || 1) % 1000000, size: Math.round(clamp(Number(p.size) || 1000, LIMITS.min, LIMITS.max)), landform: LANDFORMS[p.landform] ? p.landform : 'hills',
+    return { ...(p.island ? { island: typeof OzoneIsland !== 'undefined' ? OzoneIsland.settings(p.island) : p.island } : {}), seed: (Math.abs(Math.round(Number(p.seed))) || 1) % 1000000, size: Math.round(clamp(Number(p.size) || 1000, LIMITS.min, LIMITS.max)), landform: LANDFORMS[p.landform] ? p.landform : 'hills',
       relief: Math.round(clamp(Number(p.relief) || 1, 0.4, 2) * 20) / 20, water: Math.round(clamp(Number(p.water) || 0, -1, 1) * 10) / 10, forest: FORESTS[p.forest] ? p.forest : 'mixed' };
   }
   /** The terrain's source id: every setting but the size, which the terrain key carries beside it. */
-  const sourceId = (p) => { p = normalize(p); return `proc:${p.landform}:${p.seed}:${p.relief}:${p.water}:${p.forest}`; };
-  function parseSource(s, size) { const m = /^proc:([a-z]+):(\d+):([\d.]+):(-?[\d.]+):([a-z]+)$/.exec(String(s || '')); return m && LANDFORMS[m[1]] ? normalize({ landform: m[1], seed: +m[2], relief: +m[3], water: +m[4], forest: m[5], size }) : null; }
+  const sourceId = (p) => {
+    p = normalize(p);
+    if (p.island) return ['proc','island','v1',p.seed,p.relief,p.forest,OzoneIsland.encode(p.island)].join(':');
+    return `proc:${p.landform}:${p.seed}:${p.relief}:${p.water}:${p.forest}`; };
+  function parseSource(s, size) {
+    const island = /^proc:island:v1:(\d+):([\d.]+):([a-z]+):([a-z0-9:-]+)$/.exec(s);
+    if (island && typeof OzoneIsland !== 'undefined') return normalize({size,seed:island[1],relief:island[2],forest:island[3],island:OzoneIsland.decode(island[4])});
+    const m = /^proc:([a-z]+):(\d+):([\d.]+):(-?[\d.]+):([a-z]+)$/.exec(String(s || '')); return m && LANDFORMS[m[1]] ? normalize({ landform: m[1], seed: +m[2], relief: +m[3], water: +m[4], forest: m[5], size }) : null; }
   const isProc = (s) => /^proc:/.test(String(s || ''));
 
   /** A name for a world that has none, the same for the same seed. */
   function nameFor(p) {
     p = normalize(p); const r = rng(p.seed * 7919 + 13), pick = (a) => a[Math.floor(r() * a.length)];
     const first = pick(['Tamarack', 'Loon', 'Heron', 'Raven', 'Otter', 'Cedar', 'Birch', 'Granite', 'Fox', 'Osprey', 'Marten', 'Juniper', 'Alder', 'Lynx', 'Hemlock', 'Cranberry', 'Sable', 'Kestrel', 'Spruce', 'Moose', 'Sorrel', 'Wren']);
+    if (p.island) return first + ' Island';
     const last = pick({ hills: ['Hills', 'Ridge', 'Hollow', 'Uplands'], lakes: ['Lakes', 'Lake', 'Ponds', 'Narrows'], valley: ['Valley', 'Intervale', 'Brook', 'Meadows'], coast: ['Cove', 'Head', 'Harbour', 'Shore'], highland: ['Barrens', 'Plateau', 'Highlands', 'Tarns'], peatland: ['Bog', 'Barrens', 'Flats', 'Heath'] }[p.landform]);
     return first + ' ' + last;
   }
@@ -298,11 +305,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const c = PW.cellFor(pick.size), a = pick.size / 256;
     $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m ground cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (vegFor(pick.size) === 'communities' ? ' · plants grown around you as you move, the forest beyond drawn as canopy' : pick.size > STREAM_OVER ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here` : '');
     $p('pwVeg').value = plant; $p('pwVeg').options[0].textContent = 'Auto · ' + (pick.size > STREAM_OVER ? 'around you' : 'whole square');
-    lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
+    window.IslandUI?.sync(pick); lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
   }
   /* The preview: the square from above, and what it holds. */
   function draw() {
-    if ($p('pwPane').hidden) return; const cv = $p('pwCanvas'), world = PW.make(pick), pv = PW.preview(world, 192), B = pv.biomes;
+    if ($p('pwPane').hidden) return; if (pick.island) return IslandUI.draw(pick); const cv = $p('pwCanvas'), world = PW.make(pick), pv = PW.preview(world, 192), B = pv.biomes;
     const small = document.createElement('canvas'); small.width = small.height = pv.px; small.getContext('2d').putImageData(new ImageData(pv.rgba, pv.px, pv.px), 0, 0);
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, cv.width, cv.height);
     // A scale bar: a round length near a quarter of the side.
@@ -324,7 +331,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Make the world and hand it to the engine as a terrain. `fresh`: lay out its biomes (the first time; afterwards the
    *  paint kept for the terrain is used, with whatever was repainted). */
   async function generate(p, nm, fresh) {
-    p = PW.normalize(p); const world = PW.make(p), F = world.form, L = world.level, size = p.size;
+    p = PW.normalize(p);
+    if (p.island) {
+      status('Tracing the island watersheds…', 'busy');
+      const g = await IslandUI.region(p), world = OzoneIsland.windowFor(g,p);
+      return build(world,p.size,{source:PW.sourceId(p),name:'Island · '+OzoneIsland.types[p.island.type],
+        details:`${g.area.toFixed(1)} km² mainland · ${p.size} m Studio square · ${world.buildings.length} buildings · seed ${p.seed}`,
+        badge:'ISLAND',location:nm.toUpperCase(),sub:'GENERATED ISLAND'},fresh);
+    }
+    const world = PW.make(p), F = world.form, L = world.level, size = p.size;
     return build(world, size, { source: PW.sourceId(p), name: 'Procedural world · ' + F.name,
       details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
       badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' }, fresh);
@@ -360,8 +375,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     { const fs = $p('fogSlider'); if (fs && size > 1250 && Number(fs.value) < size * 0.6) { fs.value = String(Math.round(size * 0.6)); fs.dispatchEvent(new Event('input', { bubbles: true })); } }
     // Stand on dry, gentle ground, looking at the middle.
     if (typeof S !== 'undefined' && typeof heightAt === 'function') {
-      const dry = (x, z) => (L == null || world.height(x, z) > L + 0.6) && !(world.waters && world.height(x, z) < world.waters.level(x, z) + 0.6) && Math.abs(world.height(x + 3, z) - world.height(x - 3, z)) < 2.2;
+      const dry = (x, z) => (!world.buildings || !world.buildings.some(b => Math.hypot(b.x-x,b.z-z)<12)) && (L == null || world.height(x, z) > L + 0.6) && !(world.waters && world.height(x, z) < world.waters.level(x, z) + 0.6) && Math.abs(world.height(x + 3, z) - world.height(x - 3, z)) < 2.2;
       let at = null; for (let r = 0; r < size * 0.45 && !at; r += size / 40) for (let q = 0; q < 12 && !at; q++) { const x = -size * 0.18 + r * Math.cos(q * 0.524), z = size * 0.29 + r * Math.sin(q * 0.524); if (Math.abs(x) < size * 0.47 && Math.abs(z) < size * 0.47 && dry(x, z)) at = [x, z]; }
+      if (world.p?.island?.auto && world.buildings?.length && dry(0,0)) at = [0,0];
       if (at) { S.camera.x = at[0]; S.camera.z = at[1]; S.camera.y = heightAt(at[0], at[1]) + 2.05; S.camera.yaw = Math.atan2(-at[0], at[1]) || 0; }
     }
     return { world, biomes: B };
@@ -373,7 +389,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       // Biomes are laid out for a new world, and for one whose paint is no longer kept in this browser.
       const stored = !!lsGet('ozone.paint.' + `${PW.sourceId(p)}|${(45).toFixed(5)},${(-63).toFixed(5)}|${p.size}x${p.size}`);
       const made = await generate(p, nm, !(known && known.painted && stored));
-      const a = remember(p, nm, known && known.id, aoi ? null : vegFor(p.size)); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
+      const a = remember(p, nm, known && known.id, aoi ? null : p.island ? 'communities' : vegFor(p.size)); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
       if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode(a.mode || 'procedural', a.veg || 'forest'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
       name = a.name; status(''); box.hidden = true;
       T.showToast(`${a.name} · a generated world · ${km(p.size)} square` + (made.biomes ? ` · ${Object.keys(made.biomes.share).length} biomes` : ''));
@@ -394,10 +410,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // The pane's controls.
   $p('pwForms').innerHTML = Object.entries(PW.LANDFORMS).map(([k, f]) => `<button type="button" class="pw-formcard" role="radio" data-form="${k}"><b>${f.name}</b><small>${f.blurb}</small></button>`).join('');
   $p('pwForest').innerHTML = Object.entries(PW.FORESTS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('');
-  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); status(''); sync(); };
+  const set = (o) => { pick = PW.normalize({ ...pick, ...(o.landform ? {island:null} : {}), ...o }); status(''); sync(); };
   $p('pwForms').addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) set({ landform: b.dataset.form }); });
   $p('pwSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
-  $p('pwDice').addEventListener('click', () => set({ seed: newSeed() }));
+  $p('pwDice').addEventListener('click', () => set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }));
   $p('pwSize').addEventListener('change', (e) => set({ size: e.target.value === 'custom' ? $p('pwSizeCustom').value : e.target.value }));
   $p('pwSizeCustom').addEventListener('change', (e) => set({ size: e.target.value }));
   $p('pwForest').addEventListener('change', (e) => set({ forest: e.target.value }));
@@ -409,7 +425,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
   for (const b of box.querySelectorAll('[data-src]')) b.addEventListener('click', () => { if (!busy && !(ML().isBusy && ML().isBusy())) show(b.dataset.src); });
   // NEW PROJECT while this pane is up: another seed, no name.
-  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed() }); status('A new world: choose its landform and extent, then generate it.'); $p('pwName').focus(); });
+  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }); status('A new world: choose its landform and extent, then generate it.'); $p('pwName').focus(); });
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   show(lsGet(SRC));

@@ -173,12 +173,31 @@
         if(rock||sand||a.depth>-.06||a.river<.4||a.road<.9||blocked(x,z,.3))continue;
         const patch=offset(x/4,z/4);
         if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
-        const h=(.16+.27*mix(u,v,14))*(1-.3*woods+.24*patch);
-        points.push(x,a.ground-.035,z,h,heath,mix(u,v,15));
+        const wet=['marsh','saltmarsh','fen','floodplain'].includes(I.names[a.biome]);
+        const h=(.16+.27*mix(u,v,14))*(1-.3*woods+.24*patch)*(wet?1.55:1);
+        points.push(x,a.ground-.035,z,h,wet?2:heath,mix(u,v,15));
       }
       return new Float32Array(points);
     }
-    return {sample,blocked,tree,trunk,grassBlock,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    // Scatter low stones on dry banks, exposed rock and heath. Keep travel
+    // corridors clear, and embed the meshes in the same heightfield as trees.
+    function rockBlock(i,j){
+      const groups=[[],[],[]],a={};
+      for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
+        const x=(u+mix(u,v,21))*2,z=(v+mix(u,v,22))*2;
+        sample(x,z,a);
+        if(a.depth>-.08||a.road<2||a.river<-.15||blocked(x,z,.8))continue;
+        const [,heath,rock,sand]=materials[a.biome];
+        const bank=a.river<1.5,coast=sand&&a.ground<6;
+        const density=rock?.46:bank?.30:coast?.18:heath?.09:.018;
+        if(mix(u,v,23)>density)continue;
+        const size=.13+(rock?.97:.48)*mix(u,v,24)**2;
+        const shape=bank||coast?0:rock?1:2;
+        groups[shape].push(x,a.ground-.04,z,size,0,mix(u,v,25));
+      }
+      return groups.map(points=>new Float32Array(points));
+    }
+    return {sample,blocked,tree,trunk,grassBlock,rockBlock,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.

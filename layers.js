@@ -282,6 +282,17 @@ function wireLayersPanel() {
   updateLayersPanel(); loadPins();
 }
 // A new terrain: forget the old one's layers, and show its own pins.
-function layersNewTerrain() { if (LAYERS.loading) { LAYERS.loading.abort(); LAYERS.loading = null; } landReset(); PINS.open = null; loadPins(); if (typeof paintNewTerrain === 'function') paintNewTerrain(); }
+function layersNewTerrain() { if (LAYERS.loading) { LAYERS.loading.abort(); LAYERS.loading = null; } landReset();
+  if (S.proc?.p?.island) {
+    const L = LAYERS.baseLand = HRDEMGis.buildLand({}, {n:256,width:S.width,depth:S.depth,lat:45,lon:-63});
+    LAYERS.buildings = S.proc.buildings;
+    L.roads = S.proc.roads;
+    for (const b of LAYERS.buildings) HRDEMGis.fillPolygon(b.rings,L.n,L.width,L.depth,k=>{ L.built[k]=255; });
+    for (const r of L.roads) {
+      HRDEMGis.strokeLine(r.line,r.half,L.n,L.width,L.depth,L.road);
+      if (r.paved) HRDEMGis.strokeLine(r.line,r.half*.7,L.n,L.width,L.depth,L.hard);
+    }
+  }
+  PINS.open = null; loadPins(); if (typeof paintNewTerrain === 'function') paintNewTerrain(); }
 wireLayersPanel();
 if (window.TerrainExplorer) Object.assign(window.TerrainExplorer, { loadLayers, dropPin, pins: () => PINS.list.map((p) => ({ name: p.name, ...pinCoords(p) })), layers: () => ({ status: LAYERS.status, share: LAYERS.land?.share || null, stands: LAYERS.land?.stands.length || 0, buildings: LAYERS.bmesh?.buildings || 0 }) });

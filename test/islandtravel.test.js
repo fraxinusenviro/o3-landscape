@@ -168,3 +168,47 @@ test('nearby rocks are deterministic, terrain-bound and clear of travel corridor
   }
   assert.ok(count>25);
 });
+test('flight holds selected ASL and terrain-relative altitude independently',()=>{
+  const c=T.controller({limit:2000,sample:(x,z)=>({y:100+x*.12,depth:-10})},0,0);
+  const run=(input,n)=>{for(let i=0;i<n;i++)c.tick(input,.05);};
+  c.setAltitude(220);
+  run({},180);
+  assert.ok(Math.abs(c.s.y-220)<.05);
+  run({side:1},140);
+  assert.ok(c.s.x>300);
+  assert.ok(Math.abs(c.s.y-220)<.05);
+  c.toggleAltitudeMode();
+  const target=c.s.altitudeTarget;
+  assert.ok(Math.abs(target-(c.s.y-100-c.s.x*.12))<.01);
+  c.cycleSpeed();c.cycleSpeed(); // Survey
+  run({side:-1},160);
+  run({},160);
+  assert.ok(Math.abs(c.s.y-100-c.s.x*.12-target)<.05);
+  run({lift:1},40);
+  const released=c.s.y;c.tick({},.05);
+  run({},180);
+  assert.ok(Math.abs(c.s.y-released)<.08);
+});
+test('flight cruise brakes cleanly, limits diagonal speed, and clears rising ground',()=>{
+  const c=T.controller({limit:4000,sample:(x,z)=>({y:z<-100&&z>-350?58:0,depth:-10}),
+    flightFloor:(x,z,floor)=>z<-140&&z>-190?floor+14:floor},0,0);
+  c.place(0,0,12);
+  c.s.cruise=true;
+  for(let i=0;i<170;i++){
+    c.tick({side:i<15?1:0},.05);
+    const {x,y,z,speed}=c.s, floor=z<-100&&z>-350?58:0;
+    const obstacle=z<-140&&z>-190?14:0;
+    assert.ok(y>=floor+obstacle+2.999);
+    assert.ok(speed<=T.FLIGHT_SPEEDS[1]+.001);
+  }
+  assert.equal(c.s.altitudeTarget,12);
+  assert.ok(c.s.z<-350);
+  for(let i=0;i<45;i++)c.tick({brake:true},.05);
+  assert.equal(c.s.cruise,false);
+  assert.ok(c.s.speed<.05);
+  for(let i=0;i<140;i++)c.tick({},.05);
+  assert.ok(Math.abs(c.s.y-12)<.05);
+  c.place(0,0,40);c.s.cruise=true;c.tick({},.05);c.stopFlight();
+  assert.equal(c.s.speed,0);
+  assert.equal(c.s.cruise,false);
+});

@@ -23,7 +23,8 @@ Choose **Travel island** to fly continuously from the selected square at true sc
 | ↑ / ↓ buttons or E / Q | Climb and descend in flight |
 | Boost or Shift | Faster walking and flying |
 | Brake or Space | Brake while driving |
-| Detail | Toggle nearby tree meshes and grass. Off also caps the view at 1100 pixels wide |
+| Detail | Toggle grass, nearby tree meshes and distant crowns. Off also caps the view at 1100 pixels wide |
+| Chase | Show the Studio field pickup from behind in Drive |
 | Village | Fly over the next settlement |
 | Local map | Toggle between the full island and a 1.4 km map |
 | Tap either map | Fly to that point |
@@ -31,9 +32,9 @@ Choose **Travel island** to fly continuously from the selected square at true sc
 
 Switching to Walk or Drive lands on clear ground at the current coordinates. Trees, buildings, steep slopes and deep water block travel on the ground. Return to Fly to get around obstacles. Road tour checks for obstructions and stops when blocked. Steer or brake to take over. Ending a tour leaves the camera on the road.
 
-Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. Forest blocks are generated on a fixed 96 m lattice and crowns fade at distance. With Detail enabled, spruce and maple meshes replace simplified crowns inside 93 m. Grass tufts fade out by 23 m. Ground photographs blend with regional colours and the planet ground-cover shader. Water reflects the sky colour with animated ripples and shallow foam. Stream locations still follow the regional drainage model. Travel reads the generated island before local Studio edits.
+Travel uses a separate first-person renderer with a cached quadtree, instanced trees, graded building pads and the existing building meshes. The closest tile is 32 m across with 24 subdivisions. The extra detail comes from procedural sampling. Regional elevation and lake grids retain their original resolution. With Detail enabled, spruce, maple, hemlock and birch meshes replace simplified crowns inside 93 m. Sparse, simplified crowns carry forest cover out to 1.45 km. Grass tufts fade out by 23 m. Ground photographs blend with regional colours and the planet ground-cover shader. Water reflects the sky colour with animated ripples and shallow foam. Stream locations still follow the regional drainage model. Travel reads the generated island before local Studio edits.
 
-Drive uses a 2.9 m wheelbase, speed-sensitive steering, surface-dependent acceleration and braking, and a damped view that follows the grade. The road tour looks ahead for bends. This is a first-person approximation without the Studio vehicle mesh or wheel suspension.
+Drive uses a 2.9 m wheelbase, speed-sensitive steering, surface-dependent acceleration and braking, and a damped view that follows the grade. The road tour looks ahead for bends. Chase mode uses the Studio field pickup geometry and the island controller. Wheel animation and the Studio suspension simulation are outside this model.
 
 ## Implementation
 
@@ -41,7 +42,7 @@ The worker runs the same generator as the synchronous fallback. Regional resolut
 
 Coast distance, westward exposure, slope, elevation, lake adjacency, flow and patch noise select existing paint brushes. The settlement pass selects dry, gentle sites, lays out local roads, frontage buildings and driveways, then attempts least-cost connections. The Studio adapter grades building pads and passes footprint rings to the existing OSM mesh renderer. Roads and buildings are synthetic and require no map service.
 
-The regional viewer is for inspection. Studio squares provide the detailed plant models, vehicle simulation and editing tools. The regional viewer uses the land-cover raster and building meshes. The road solver does not construct bridges, guarantee every connection or perform detailed cut and fill. Crossings, steep lots and coarse shoreline cells merit inspection. There is no dynamic tide, island-wide edit reconciliation or device-specific performance calibration.
+The regional viewer is for inspection. Studio squares provide the detailed plant models, vehicle simulation and editing tools. The regional viewer uses the land-cover raster and building meshes. Travel places short bridge decks at stream intersections where the crossing and approaches fit a road segment. The bridge geometry and driving surface share the same grade profile. Acute crossings, intersections near segment ends and large water bodies can remain at grade or disconnected. Bridge decks are generated for Travel and are absent from Studio squares. Crossings, steep lots and coarse shoreline cells merit inspection. There is no dynamic tide, island-wide edit reconciliation or device-specific performance calibration.
 
 ## Verification
 

@@ -1,0 +1,255 @@
+{
+ "about": "Tung Tung Tung Sahur (Sketchfab, Eks.Art, CC BY 4.0): one fused mesh, beater and all, with no skeleton. Joint positions read off the mesh by slicing it by height; the beater's axis fitted to its vertices. Scene coordinates (Y up, the model facing +z, +x its left), as the file's root matrices place the mesh, about 14.15 units tall. The log (body and head in one) is one rigid bone; limbs blend at their joints; the beater, fused to the right fist, goes whole to the right hand.",
+ "metric": "surface",
+ "blend": 0.35,
+ "component": 0,
+ "force": [
+  {
+   "joint": "RightHand",
+   "from": [
+    -4.052,
+    -0.056,
+    4.761
+   ],
+   "to": [
+    -2.604,
+    3.518,
+    0.56
+   ],
+   "radius": 0.85
+  },
+  {
+   "joint": "RightHand",
+   "from": [
+    -2.604,
+    3.518,
+    0.56
+   ],
+   "to": [
+    -1.105,
+    7.217,
+    -3.788
+   ],
+   "radius": 0.34
+  }
+ ],
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "pos": [
+    0.0,
+    5.2,
+    -0.8
+   ],
+   "radius": 0.3,
+   "empty": true
+  },
+  {
+   "name": "Spine",
+   "parent": "Hips",
+   "pos": [
+    0.0,
+    5.45,
+    -0.66
+   ],
+   "radius": 1.62,
+   "tail": [
+    0.0,
+    13.6,
+    -0.66
+   ],
+   "ymin": 5.25,
+   "rigid": true
+  },
+  {
+   "name": "Head",
+   "parent": "Spine",
+   "pos": [
+    0.0,
+    12.0,
+    -0.66
+   ],
+   "radius": 0.3,
+   "empty": true
+  },
+  {
+   "name": "LeftUpLeg",
+   "parent": "Hips",
+   "pos": [
+    0.92,
+    5.2,
+    -0.85
+   ],
+   "radius": 0.42
+  },
+  {
+   "name": "LeftLeg",
+   "parent": "LeftUpLeg",
+   "pos": [
+    0.85,
+    3.55,
+    -0.95
+   ],
+   "radius": 0.35,
+   "ymin": 0.95
+  },
+  {
+   "name": "LeftFoot",
+   "parent": "LeftLeg",
+   "pos": [
+    0.86,
+    1.1,
+    -1.05
+   ],
+   "radius": 0.35,
+   "ymax": 1.35
+  },
+  {
+   "name": "LeftToeBase",
+   "parent": "LeftFoot",
+   "pos": [
+    0.92,
+    0.2,
+    0.45
+   ],
+   "radius": 0.3,
+   "ymax": 1.0
+  },
+  {
+   "name": "LeftToe_End",
+   "parent": "LeftToeBase",
+   "pos": [
+    0.92,
+    0.1,
+    1.3
+   ],
+   "radius": 0.1,
+   "empty": true
+  },
+  {
+   "name": "LeftArm",
+   "parent": "Spine",
+   "pos": [
+    1.93,
+    9.0,
+    -1.12
+   ],
+   "radius": 0.33
+  },
+  {
+   "name": "LeftForeArm",
+   "parent": "LeftArm",
+   "pos": [
+    2.22,
+    7.4,
+    -1.1
+   ],
+   "radius": 0.3
+  },
+  {
+   "name": "LeftHand",
+   "parent": "LeftForeArm",
+   "pos": [
+    2.3,
+    5.9,
+    -0.3
+   ],
+   "radius": 0.35,
+   "tail": [
+    2.2,
+    4.3,
+    0.0
+   ]
+  },
+  {
+   "name": "RightUpLeg",
+   "parent": "Hips",
+   "pos": [
+    -0.95,
+    5.2,
+    -0.88
+   ],
+   "radius": 0.42
+  },
+  {
+   "name": "RightLeg",
+   "parent": "RightUpLeg",
+   "pos": [
+    -1.0,
+    3.55,
+    -0.95
+   ],
+   "radius": 0.35,
+   "ymin": 0.95
+  },
+  {
+   "name": "RightFoot",
+   "parent": "RightLeg",
+   "pos": [
+    -1.04,
+    1.1,
+    -1.05
+   ],
+   "radius": 0.35,
+   "ymax": 1.35
+  },
+  {
+   "name": "RightToeBase",
+   "parent": "RightFoot",
+   "pos": [
+    -1.05,
+    0.2,
+    0.45
+   ],
+   "radius": 0.3,
+   "ymax": 1.0
+  },
+  {
+   "name": "RightToe_End",
+   "parent": "RightToeBase",
+   "pos": [
+    -1.05,
+    0.1,
+    1.3
+   ],
+   "radius": 0.1,
+   "empty": true
+  },
+  {
+   "name": "RightArm",
+   "parent": "Spine",
+   "pos": [
+    -1.9,
+    9.0,
+    -1.12
+   ],
+   "radius": 0.33
+  },
+  {
+   "name": "RightForeArm",
+   "parent": "RightArm",
+   "pos": [
+    -2.1,
+    7.4,
+    -1.28
+   ],
+   "radius": 0.3
+  },
+  {
+   "name": "RightHand",
+   "parent": "RightForeArm",
+   "pos": [
+    -2.18,
+    5.8,
+    -0.65
+   ],
+   "radius": 0.35,
+   "tail": [
+    -2.1,
+    4.7,
+    -0.35
+   ]
+  }
+ ]
+}

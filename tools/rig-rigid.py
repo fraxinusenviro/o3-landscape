@@ -3,6 +3,8 @@
 
     python3 tools/rig-rigid.py K-2SO.glb tools/rigs/k2so.json /tmp/k2so_rigged.glb [--cell 0.012]
     python3 tools/pack-walker.py /tmp/k2so_rigged.glb figures/k2so.glb --height 2.16 --kmeans 7
+    python3 tools/rig-rigid.py tung_tung_tung_sahur.glb tools/rigs/tung_sahur.json /tmp/sahur_rigged.glb
+    python3 tools/pack-walker.py /tmp/sahur_rigged.glb figures/tung_sahur.glb --height 2.2 --kmeans 8
 
 A rigid machine needs no smooth skin: each piece belongs to one joint. The skeleton is given by a small file (tools/rigs/):
 each joint's name (the Mixamo names pack-walker writes its gait for: Hips, Spine, LeftUpLeg, LeftLeg, LeftFoot, LeftArm …),
@@ -13,6 +15,14 @@ THE WEIGHTS  Each vertex goes to the joint whose bone (the segment from the join
              `tail`) is nearest, the distance divided by the joint's radius. A piece smaller than `component` (a bolt, a
              plate, a finger: the triangles joined through shared corners) goes whole to the joint most of it chose, so no
              piece is torn between two joints.
+OPTIONS      (in the rig file; none of them changes a rig that does not use them)
+             `metric: "surface"` measures each vertex by how far it is outside a bone's radius rather than in radii, so a
+               fat body beside thin limbs keeps its own sides. `blend: w` shares a vertex between its bone and that bone's
+               parent or child where the two are within w of each other (half and half on the border), so one fused skin
+               bends at a knee instead of tearing. A joint's `rigid` keeps it out of any sharing; `empty` gives it no
+               vertices; `ymin` / `ymax` give it none below / above a height. `force: [{joint, from, to, radius}]` gives
+               every vertex within a capsule to one joint, whatever is nearer (a held tool fused to the hand).
+               `component: 0` turns off the small-piece rule.
 THE DETAIL   `--cell` merges the vertices of one joint that fall in one cell of a grid (model units) and drops the triangles
              that collapse — a figure is skinned on the processor every frame.
 THE OUTPUT   one skinned mesh under the skeleton, every primitive keeping its base-colour texture and coordinates (which
@@ -101,10 +111,18 @@ def main():
             ix = acc(pr['indices']).ravel().astype(np.int64) if 'indices' in pr else np.arange(len(P))
             prims.append({'P': P, 'N': Nn, 'UV': UV, 'ix': ix, 'material': pr.get('material')})
 
-    # ---- the weights: nearest bone in radii; small pieces whole
+    # ---- the weights: nearest bone in radii (or past its surface); small pieces whole; forced capsules; blended bands
+    surface, blend = rig.get('metric') == 'surface', float(rig.get('blend', 0))
+    rigid = [bool(j.get('rigid')) for j in J]
+    kin = [{par[i]} - {-1} | {k for k in range(len(J)) if par[k] == i} for i in range(len(J))]  # a joint blends with its parent and children
     stats = {k: 0 for k in names}
     for pr in prims:
-        P = pr['P']; D = np.stack([seg_dist(P, pos[i], tail[i]) / rad[i] for i in range(len(J))], 1); bone = D.argmin(1)
+        P = pr['P']; D = np.stack([seg_dist(P, pos[i], tail[i]) - rad[i] if surface else seg_dist(P, pos[i], tail[i]) / rad[i] for i in range(len(J))], 1)
+        for i, j in enumerate(J):  # a joint that takes nothing, or nothing below / above a height
+            if j.get('empty'): D[:, i] = np.inf
+            if 'ymin' in j: D[P[:, 1] < j['ymin'], i] = np.inf
+            if 'ymax' in j: D[P[:, 1] > j['ymax'], i] = np.inf
+        bone = D.argmin(1)
         key = np.round(P / 1e-5).astype(np.int64); _, weld = np.unique(key, axis=0, return_inverse=True); weld = weld.ravel()  # corners at one place are one
         root = np.arange(weld.max() + 1)
         def find(x):
@@ -118,7 +136,19 @@ def main():
         for c in np.unique(comp):
             m = comp == c; ext = np.linalg.norm(P[m].max(0) - P[m].min(0))
             if ext < rig.get('component', 0.3): bone[m] = np.bincount(bone[m]).argmax()
-        pr['bone'] = bone
+        forced = np.zeros(len(P), bool)
+        for f in rig.get('force', []):  # a capsule whose vertices all go to one joint (a held tool fused to the hand)
+            m = seg_dist(P, np.array(f['from'], float), np.array(f['to'], float)) < f['radius']; bone[m] = idx[f['joint']]; forced |= m
+        jw = np.zeros((len(P), 4), np.int64); ww = np.zeros((len(P), 4)); jw[:, 0] = bone; ww[:, 0] = 1
+        if blend > 0:  # near the border with its parent or a child, a vertex is shared: half and half on the border, none `blend` inside
+            d0 = D[np.arange(len(P)), bone]
+            for b in range(len(J)):
+                vs = np.where((bone == b) & ~forced)[0]
+                if rigid[b] or not len(vs): continue
+                ks = [k for k in sorted(kin[b]) if not rigid[k]][:3]
+                for s, k in enumerate(ks): jw[vs, s + 1] = k; ww[vs, s + 1] = np.clip(1 - (D[vs, k] - d0[vs]) / blend, 0, 1)
+            ww /= ww.sum(1, keepdims=True)
+        pr['bone'], pr['jw'], pr['ww'] = bone, jw, ww
         for b in bone: stats[names[b]] += 1
     # ---- the detail
     if a.cell > 0:
@@ -126,7 +156,7 @@ def main():
             key = np.concatenate([pr['bone'][:, None], np.floor(pr['P'] / a.cell).astype(np.int64)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
             t = inv[pr['ix']].reshape(-1, 3); ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t = t[ok]
             _, u = np.unique(np.sort(t, 1), axis=0, return_index=True); u.sort(); t = t[u]
-            for k in ('P', 'N', 'UV', 'bone'): pr[k] = pr[k][first]
+            for k in ('P', 'N', 'UV', 'bone', 'jw', 'ww'): pr[k] = pr[k][first]
             pr['ix'] = t.ravel()
 
     # ---- the file
@@ -155,7 +185,7 @@ def main():
         materials.append(new); mmap[mi] = len(materials) - 1; return mmap[mi]
     gp = []; nv = nt = 0
     for pr in prims:
-        nvv = len(pr['P']); jn = np.zeros((nvv, 4), np.int64); jn[:, 0] = pr['bone']; wt = np.zeros((nvv, 4)); wt[:, 0] = 1  # joint k of the skin is node k+1 (node 0 is the root)
+        nvv = len(pr['P']); jn, wt = pr['jw'], pr['ww']  # joint k of the skin is node k+1 (node 0 is the root)
         gp.append({'attributes': {'POSITION': put(pr['P'].astype(np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': put(pr['N'].astype(np.float32), 5126, 'VEC3', 34962),
                                   'TEXCOORD_0': put(pr['UV'].astype(np.float32), 5126, 'VEC2', 34962), 'JOINTS_0': put(jn, 5121, 'VEC4', 34962), 'WEIGHTS_0': put(wt.astype(np.float32), 5126, 'VEC4', 34962)},
                    'indices': put(pr['ix'].astype(np.uint32), 5125, 'SCALAR', 34963), 'material': material(pr['material']), 'mode': 4})

@@ -27,9 +27,11 @@
   // The Trail rider is the reduced-detail version of its file (42,000 vertices): it is skinned here, every frame, on the processor.
   const FIGURES = {
     rider: { name: 'Trail rider', glb: 'figures/trail_rider.glb', native: true, clips: { idle: 'Idle', walk: 'Walk', run: 'Run', ride: 'ATV_Ride' } },
-    // A carved wooden character with a beater: Idle, Walk_InPlace and Wave clips, no run (it walks faster instead). `pace`: the
-    // ground one turn of its walk covers at the size it is drawn (m); planetview.js keeps its feet to that.
-    sahur: { name: 'Tung Tung Sahur', glb: 'figures/tung_sahur.glb', height: 2.2, pace: 0.93, clips: { idle: 'Idle', walk: 'Walk_InPlace' } },
+    // A carved wooden log with a beater (CC BY 4.0, Eks.Art: see README). Its file was one fused mesh with no skeleton:
+    // tools/rig-rigid.py gave it one from tools/rigs/tung_sahur.json (the log one rigid bone, the limbs blended at their joints,
+    // the beater held whole in the right hand), then pack-walker.py its Idle, Walk and Run. `pace`: the ground one turn of its
+    // walk covers at the size it is drawn (m); planetview.js keeps its feet to that.
+    sahur: { name: 'Tung Tung Tung Sahur', glb: 'figures/tung_sahur.glb', height: 2.2, pace: 1.08, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     // A trooper in white armour (CC BY 4.0, Martin Fauré: see README). Its file came with a skeleton and no clips: tools/pack-walker.py
     // made its Idle, Walk and Run in code and sorted its triangles into four flat shades. 70,000 vertices, 152 joints.
     trooper: { name: 'Stormtrooper', glb: 'figures/stormtrooper.glb', height: 1.83, pace: 1.31, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },

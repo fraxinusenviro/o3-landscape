@@ -500,13 +500,13 @@ in its colour, near and far; nothing about its plants is modelled beyond that. A
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
 
 **A walking figure.** Walking the globe, **Figure** (FIGURE & VEHICLE) puts one of the explorer's rigged characters in your
-place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Sahur**
-(`figures/tung_sahur.glb`, a carved wooden character with a beater: 17 joints, about 51,000 triangles, drawn 2.2 m
+place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Tung Sahur**
+(`figures/tung_sahur.glb`, a carved wooden log with a beater: 19 joints, about 36,000 triangles, drawn 2.2 m
 tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m)
 or **K-2SO** (`figures/k2so.glb`, 2.16 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
 it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
-of its texture), as in the explorer, and its Wave clip is not played. **None** is the view from your own eyes. **Figure view** chooses how far
+of its texture), as in the explorer. **None** is the view from your own eyes. **Figure view** chooses how far
 behind it the view stands: **Far** shows the figure whole with the ground round it, **Near** brings it into the
 foreground, seen over its shoulder. The explorer's Move tab has the same choice for its walking figure.
 
@@ -1676,8 +1676,13 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   doing, and the mesh is skinned to it on the processor. Textured materials are drawn in the mean colour of their texture.
   Walk and run follow the distance covered, so the feet keep pace with the ground. It stands on the terrain under you but
   does not yet place each foot on a slope as the surveyor does. The surveyor, modelled in code, is no longer in the menu: it
-  is drawn only while the Trail rider's file is read, or if it cannot be read. **Tung Tung Sahur** (`figures/tung_sahur.glb`) is the
-  other choice: it has no run clip, so it walks faster where the rider would run. The earlier "Adventurer" (`figures/adventurer.glb`)
+  is drawn only while the Trail rider's file is read, or if it cannot be read. **Tung Tung Tung Sahur** (`figures/tung_sahur.glb`) is the
+  other choice: a carved wooden log with a beater ("Tung Tung Tung Sahur" by Eks.Art, sketchfab.com/Eks.Art, CC BY 4.0, from
+  sketchfab.com/3d-models/tung-tung-tung-sahur-91ddd9079bd84019ba4a12e01d93a0d6; given a skeleton and clips, textures reduced to
+  flat shades). Its file was one fused mesh, beater and all, with no skeleton: `tools/rig-rigid.py` rigs it from
+  `tools/rigs/tung_sahur.json`, with the log (head and body in one) on one rigid bone, the limbs shared between bones at the
+  knees, ankles and elbows so they bend without tearing, and the beater held whole in the right fist; `pack-walker.py` then
+  writes its idle, walk and run, as for K-2SO below. The earlier "Adventurer" (`figures/adventurer.glb`)
   is off the menu too. `tools/pack-figure.py` packs another character (it keeps the clips the explorer plays); add it to `FIGURES`.
   The **Stormtrooper** (`figures/stormtrooper.glb`: 152 joints, 70,000 vertices, drawn 1.83 m tall) is a third choice, in the
   explorer and on the globe alike. Its file came with a skeleton (Mixamo's) standing arms out and no animation, so
@@ -1696,7 +1701,11 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   and `--kmeans K` sorts a model's colours into K flat shades where its materials do not name its parts. K-2SO came with no
   skeleton at all: `tools/rig-rigid.py` gives an unrigged machine one from a short joint list (`tools/rigs/k2so.json`), each
   vertex going wholly to its nearest bone and each small loose part wholly to the bone most of it is near, so its plates move
-  as rigid pieces, as a droid's should; `pack-walker.py` then writes its clips. Credits for these models are in **About OZONE
+  as rigid pieces, as a droid's should; `pack-walker.py` then writes its clips. A joint list may also measure nearness from
+  each limb's surface (`metric: "surface"`, for a fat body beside thin arms), share vertices between neighbouring bones in a
+  band (`blend`, for a single fused skin), keep a joint empty or above or below a height (`empty`, `ymin`, `ymax`), keep a
+  bone out of any sharing (`rigid`), and hand a capsule of vertices whole to one joint (`force`, for a held tool fused to
+  the hand). Credits for these models are in **About OZONE
   and model credits** (Studio menu, and the help screen), listed in `credits.js`.
   **A looser gait** (`figure.js`, `swingMore` and `spread`): every rigged figure's walk and run are played with more swing —
   each upper arm's, forearm's, thigh's and shin's rotation away from its idle pose is enlarged (arms by 40 % walking and 30 %

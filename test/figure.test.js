@@ -41,7 +41,7 @@ test('its walk and run step left foot first from their lead, loop, and keep a fo
 // The figures added from Sketchfab (CC BY 4.0): Obi-Wan (a Biped skeleton given its clips) and K-2SO (no skeleton at all:
 // rigged rigidly by tools/rig-rigid.py), and the looser gait figure.js lays over every figure's clips while it moves.
 const load = (id) => { const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)); return F.parse(sp, bb.buffer.slice(bb.byteOffset, bb.byteOffset + bb.byteLength)); };
-for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgamerprotasoepiclol/], ['k2so', 'K-2SO', 2.16, /mikmlonek/]]) {
+for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgamerprotasoepiclol/], ['k2so', 'K-2SO', 2.16, /mikmlonek/], ['sahur', 'Tung Tung Tung Sahur', 2.2, /Eks\.Art/]]) {
   test(name + ' stands at its height on its feet, faces +z, credits its author, and walks and runs left foot first', async () => {
     const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)), json = JSON.parse(bb.subarray(20, 20 + bb.readUInt32LE(12)).toString());
     assert.strictEqual(sp.name, name); assert.match(json.asset.extras.license, /CC-BY-4\.0/); assert.match(json.asset.extras.author, author);
@@ -53,7 +53,7 @@ for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgame
   });
 }
 test('the looser gait swings the arms further and holds them out from the body while walking; standing, it changes nothing', async () => {
-  for (const id of ['trooper', 'obiwan', 'k2so', 'rider']) {
+  for (const id of ['trooper', 'obiwan', 'k2so', 'sahur', 'rider']) {
     const M = await load(id), C = M.clips, J = (re) => joint(M, M.names.find((n) => re.test(n)));
     const pose = (amp, ph, loose) => { F.skin(M, [[C.idle, 0, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp]], false, null, loose ? { amp, run: 0, idle: C.idle, t: 0 } : null); return { l: J(/^(LeftHand|Hand_L)$/), r: J(/^(RightHand|Hand_R)$/) }; };
     F.skin(M, [[C.idle, 0, 1]]); const H = J(/^Head$/)[1] - J(/^(LeftFoot|Foot_L)$/)[1]; // the skeleton's own units (a skeleton may be drawn at 1/100)
@@ -70,11 +70,34 @@ test('every figure sits on the ATV: pelvis on the saddle, feet on the footboards
   const seat = { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3, turn: [0, 0, 0, 1] };
   const drive = fs.readFileSync(path.join(__dirname, '../drive.js'), 'utf8'), globe = fs.readFileSync(path.join(__dirname, '../planetdrive.js'), 'utf8');
   for (const v of [seat.hip, seat.feet[0], seat.grips[0]]) { assert.ok(drive.includes(JSON.stringify(v).replace(/,/g, ', ')), 'drive.js seats on the same ATV: ' + v); assert.ok(globe.includes(JSON.stringify(v).replace(/,/g, ', ')), 'the globe seats on the same ATV: ' + v); }
-  for (const id of ['rider', 'trooper', 'obiwan', 'k2so']) {
+  for (const id of ['rider', 'trooper', 'obiwan', 'k2so', 'sahur']) {
     const M = await load(id), r = F.ride(M, 0, seat); assert.ok(r, id + ' can be seated');
     const at = (re) => { const i = M.names.findIndex((n) => re.test(n)); assert.ok(i >= 0, id + ' ' + re); return [0, 1, 2].map((c) => r.off[c] + r.k * M.world[i * 16 + 12 + c]); }, near = (a, b, tol, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < tol, id + ': ' + what + ' ' + a.map((x) => x.toFixed(3)) + ' vs ' + b);
     near(at(/^(LeftHand|Hand_L)$/), seat.grips[0], 0.01, 'left hand on its grip'); near(at(/^(RightHand|Hand_R)$/), seat.grips[1], 0.01, 'right hand on its grip');
-    if (id !== 'rider') { near(at(/^Hips$/), seat.hip, 0.01, 'pelvis on the saddle'); near(at(/^LeftFoot$/), seat.feet[0], 0.01, 'left foot on its board'); near(at(/^RightFoot$/), seat.feet[1], 0.01, 'right foot on its board');
+    // Tung Tung Tung Sahur's legs are short for its 2.2 m (a log on two sticks): seated, its feet reach to within 3 cm of the boards.
+    const foot = id === 'sahur' ? 0.03 : 0.01;
+    if (id !== 'rider') { near(at(/^Hips$/), seat.hip, 0.01, 'pelvis on the saddle'); near(at(/^LeftFoot$/), seat.feet[0], foot, 'left foot on its board'); near(at(/^RightFoot$/), seat.feet[1], foot, 'right foot on its board');
       assert.ok(at(/^Head$/)[1] > seat.hip[1] + 0.3, id + ': sitting up, head over the saddle'); assert.ok(at(/^(LeftUpLeg)$/)[0] > 0 && at(/^LeftLeg$/)[2] > at(/^LeftUpLeg$/)[2], id + ': the knee is forward of the hip'); }
   }
+});
+
+// Tung Tung Tung Sahur came as one fused mesh, beater and all: rigged by tools/rig-rigid.py with the log on one bone, the limbs
+// blended at their joints and the beater whole in the right hand.
+test('Tung Tung Tung Sahur: its log moves as one piece, its beater stays in its right fist, and its pace is its stride', async () => {
+  const M = await load('sahur'), C = M.clips, k = M.scale, sp = F.FIGURES.sahur;
+  F.skin(M, [[C.walk, 0.25 * C.walk.dur, 1]], true); const reach = (joint(M, 'LeftFoot')[2] - joint(M, 'RightFoot')[2]) * k; assert.ok(Math.abs(2 * reach - sp.pace) < 0.15, 'pace ' + sp.pace + ' against ' + 2 * reach);
+  const b = fs.readFileSync(path.join(__dirname, '..', sp.glb)), json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+  assert.deepStrictEqual(json.animations.map((a) => a.name), ['Idle', 'Walk', 'Run']); assert.ok(json.nodes.some((n) => n.name === 'RightHand'));
+  // Rest and mid-stride: every vertex of the log (above the hips, within its radius of the head's upright: the arms hang just
+  // outside it) keeps its distance to the head, so the log moves as one piece.
+  F.skin(M, [[C.idle, 0, 1]]); const rest = M.out.slice(), h0 = joint(M, 'Head'), hip = joint(M, 'Hips')[1], top = joint(M, 'Head')[1];
+  F.skin(M, [[C.walk, 0.4 * C.walk.dur, 1]]); const h1 = joint(M, 'Head');
+  let n = 0, worst = 0; for (let v = 0; v < M.nv; v++) { const y = rest[v * 8 + 1], x = rest[v * 8]; if (y < hip + 0.25 * (top - hip) || Math.hypot(x - h0[0], rest[v * 8 + 2] - h0[2]) > 0.11 * M.tall) continue; n++;
+    const d0 = Math.hypot(rest[v * 8] - h0[0], y - h0[1], rest[v * 8 + 2] - h0[2]), d1 = Math.hypot(M.out[v * 8] - h1[0], M.out[v * 8 + 1] - h1[1], M.out[v * 8 + 2] - h1[2]); worst = Math.max(worst, Math.abs(d1 - d0)); }
+  assert.ok(n > 3000 && worst < 1e-3 * M.tall, 'the log is rigid: ' + n + ' vertices, worst ' + worst);
+  // The beater's club, the lowest point ahead of the feet at rest, keeps its distance to the right hand as the arm swings.
+  F.skin(M, [[C.idle, 0, 1]]); const r0 = joint(M, 'RightHand'); let club = -1; for (let v = 0; v < M.nv; v++) if (M.out[v * 8 + 2] > joint(M, 'RightToeBase')[2] + 0.1 * M.tall && (club < 0 || M.out[v * 8 + 2] > M.out[club * 8 + 2])) club = v;
+  assert.ok(club >= 0 && M.out[club * 8] < 0, 'the club is ahead, on the right');
+  const dist = (h) => Math.hypot(M.out[club * 8] - h[0], M.out[club * 8 + 1] - h[1], M.out[club * 8 + 2] - h[2]), d0 = dist(r0);
+  for (const ph of [0.1, 0.35, 0.6, 0.85]) { F.skin(M, [[C.walk, ph * C.walk.dur, 1]]); assert.ok(Math.abs(dist(joint(M, 'RightHand')) - d0) < 1e-3 * M.tall, 'the beater stays in the fist at ' + ph); }
 });

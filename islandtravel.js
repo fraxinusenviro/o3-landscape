@@ -50,12 +50,25 @@
     for(const b of g.buildings)homes.add(b,b.x-22,b.z-22,b.x+22,b.z+22);
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
-    for(const r of g.roads)for(let i=1;i<r.line.length;i++){
-      const start=r.line[i-1],end=r.line[i];
-      segment(roads,start,end,r.half,r.paved);
-      if(r.name==='Driveway')continue;
+    for(const road of g.roads){
+      for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved);
+      if(road.name==='Driveway')continue;
+      // A regional grid node on a straight road is not a physical break.
+      // Extend the search across those nodes so a deck can straddle one.
+      const points=[];
+      for(const point of road.line){
+        if(points.length>=2){
+          const [a,b]=points.slice(-2),dx=b[0]-a[0],dz=b[1]-a[1];
+          const ex=point[0]-b[0],ez=point[1]-b[1];
+          if(Math.abs(dx*ez-dz*ex)<1e-6&&dx*ex+dz*ez>0)points.pop();
+        }
+        points.push(point);
+      }
+      for(let i=1;i<points.length;i++)addCrossings(road,points[i-1],points[i]);
+    }
+    function addCrossings(road,start,end){
       const [x,z]=start,dx=end[0]-x,dz=end[1]-z,length=Math.hypot(dx,dz);
-      if(length<10)continue;
+      if(length<10)return;
       const ux=dx/length,uz=dz/length;
       const candidates=new Set();
       for(let along=0;along<=length+32;along+=32){
@@ -70,13 +83,13 @@
         const along=(sx*stream.dz-sz*stream.dx)/cross;
         const t=(sx*uz-sz*ux)/cross;
         if(t<0||t>1||along<=0||along>=length)continue;
-        const halfSpan=(stream.half+1.3+r.half*Math.sqrt(1-sine*sine))/sine;
+        const halfSpan=(stream.half+1.3+road.half*Math.sqrt(1-sine*sine))/sine;
         const margin=halfSpan+4;
         if(along<margin||length-along<margin)continue;
         const cx=x+along*ux,cz=z+along*uz;
         if(world.height(cx,cz)<1||g.lake[key(cx,cz)]||crossings.get(cx,cz)?.some(b=>Math.hypot(b.x-cx,b.z-cz)<b.margin+margin))continue;
-        const bridge={x:cx,z:cz,ux,uz,halfSpan,margin,width:r.half,paved:r.paved};
-        const pad=margin+r.half+2;
+        const bridge={x:cx,z:cz,ux,uz,halfSpan,margin,width:road.half,paved:road.paved};
+        const pad=margin+road.half+2;
         crossings.add(bridge,cx-pad,cz-pad,cx+pad,cz+pad);
         bridges.push(bridge);
       }
@@ -167,6 +180,48 @@
     }
     return {sample,blocked,tree,trunk,grassBlock,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
+  // Trunk roads share exact regional-grid nodes at their junctions.
+  // Insert the current position projected onto the nearest road segment.
+  function roadRoute(roads, x, z, destination){
+    const nodes=new Map();
+    function node(point){
+      const key=point.join('/');
+      if(!nodes.has(key))nodes.set(key,{point,links:[]});
+      return nodes.get(key);
+    }
+    let nearest=null;
+    for(const road of roads){
+      if(road.name!=='Island road')continue;
+      for(let i=1;i<road.line.length;i++){
+        const a=node(road.line[i-1]),b=node(road.line[i]);
+        if(a===b)continue;
+        a.links.push(b);b.links.push(a);
+        const dx=b.point[0]-a.point[0],dz=b.point[1]-a.point[1];
+        const t=clamp(((x-a.point[0])*dx+(z-a.point[1])*dz)/(dx*dx+dz*dz),0,1);
+        const point=[a.point[0]+t*dx,a.point[1]+t*dz];
+        const gap=Math.hypot(x-point[0],z-point[1]);
+        if(!nearest||gap<nearest.gap)nearest={a,b,t,point,gap};
+      }
+    }
+    const end=nodes.get([destination.x,destination.z].join('/'));
+    if(!nearest||!end)return null;
+    const start=nearest.t===0?nearest.a:nearest.t===1?nearest.b:{point:nearest.point,links:[nearest.a,nearest.b]};
+    // The generator emits a tree per connected road network. A breadth-first
+    // search gives the only route to the destination and visits each node once.
+    const queue=[start],previous=new Map([[start,null]]);
+    for(let i=0;i<queue.length&&!previous.has(end);i++){
+      for(const next of queue[i].links)if(!previous.has(next)){
+        previous.set(next,queue[i]);queue.push(next);
+      }
+    }
+    if(!previous.has(end))return null;
+    const line=[];
+    for(let current=end;current;current=previous.get(current))line.push(current.point);
+    line.reverse();
+    let length=0;
+    for(let i=1;i<line.length;i++)length+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
+    return {line,length,gap:nearest.gap};
+  }
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
     const at=()=>surface.sample(s.x,s.z);
@@ -184,10 +239,31 @@
           if(d<best){best=d;line=reverse?r.line.slice().reverse():r.line;}
         }
       }
-      if(!line)return;
+      if(line)startRoute(line);
+    }
+    function inspectRoute(line){
+      let [x,z]=line[0],height=surface.sample(x,z).y;
+      let reason=groundCheck(x,z,true);
+      if(reason)return {x,z,reason};
+      for(let i=1;i<line.length;i++){
+        const [a,b]=line[i-1],[u,v]=line[i],length=Math.hypot(u-a,v-b);
+        if(!length)continue;
+        const count=Math.ceil(length/.35),step=length/count;
+        for(let k=1;k<=count;k++){
+          x=a+(u-a)*k/count;z=b+(v-b)*k/count;
+          const next=surface.sample(x,z).y;
+          reason=groundCheck(x,z,true);
+          if(reason||Math.abs(next-height)>.7*step+.0001)return {x,z,reason:reason||'Steep slope'};
+          height=next;
+        }
+      }
+      return null;
+    }
+    function startRoute(line){
+      if(line.length<2){s.message='Already at destination';return false;}
       const [x,z]=line[0];
       const reason=groundCheck(x,z,true);
-      if(reason){s.message='Route blocked · '+reason;return;}
+      if(reason){s.message='Route blocked · '+reason;return false;}
       s.x=x;s.z=z;mode('drive');
       const distances=[0];
       for(let j=1;j<line.length;j++){
@@ -201,8 +277,9 @@
         const t=clamp((distance-distances[a])/(distances[b]-distances[a]||1),0,1);
         return [line[a][0]*(1-t)+t*line[b][0],line[a][1]*(1-t)+t*line[b][1]];
       }
-      route={point,length,progress:0};s.touring=true;
+      route={point,length,progress:0};s.touring=true;s.remaining=length;
       s.yaw=Math.atan2(line[1][0]-x,z-line[1][1]);
+      return true;
     }
     function follow(dt){
       // Check heading changes ahead to brake before tight bends.
@@ -315,7 +392,7 @@
       return s;
     }
     place(x,z);
-    return {s,place,mode,tick,tour};
+    return {s,place,mode,tick,tour,startRoute,inspectRoute};
   }
   // Planar quadtree with shared nodes and skirts. The tile list is bounded
   // by screen distance, independent of the area already travelled.
@@ -403,5 +480,5 @@
     }
     return v;
   }
-  return {surface,controller,tiles,mesh,material,STRIDE,indices:layout.idx};
+  return {surface,controller,roadRoute,tiles,mesh,material,STRIDE,indices:layout.idx};
 });

@@ -8,12 +8,17 @@
   layout(location=2) in vec3 params;
   layout(location=3) in vec4 tree;
   layout(location=4) in vec2 species;
+  layout(location=5) in vec4 mat;
+  out vec4 weights;
+  uniform float clock;
+  uniform float detailed;
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
   uniform highp int kind;
   out vec3 delta, colour, data;
   void main(){
+    weights=mat;
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
       gl_Position=vec4(p,1.,1.);
@@ -21,10 +26,33 @@
     }
     vec3 world=pos;
     colour=tint;data=params;
+    if(kind==5){
+      float blade=float(gl_VertexID/3),tip=gl_VertexID%3==2?1.:0.;
+      float a=species.y*6.283+blade*2.4;
+      vec2 dir=vec2(cos(a),sin(a));
+      float h=tree.w*(1.-smoothstep(14.,23.,length(tree.xyz-eye)));
+      world=tree.xyz;
+      world.xz+=dir*(blade*.022+tip*h*.46)+vec2(dir.y,-dir.x)*float(gl_VertexID%3*2-1)*.024*(1.-tip);
+      world.x+=tip*h*.12*sin(clock*1.9+tree.x+tree.z);
+      world.y+=tip*h*(1.-.068*blade);
+      colour=mix(vec3(.36,.43,.145),vec3(.46,.35,.16),species.x)*(.45+.42*tip+.38*species.y);
+    }
+    if(kind==4){
+      if(length(tree.xyz-eye)>=93.){gl_Position=vec4(0.,0.,2.,1.);return;}
+      float a=species.y*6.2831853;
+      mat2 yaw=mat2(cos(a),sin(a),-sin(a),cos(a));
+      vec3 q=pos*tree.w;
+      q.xz=yaw*q.xz;
+      q.x+=.024*tree.w*pos.y*pos.y*sin(clock*1.7+tree.z+pos.y*6.);
+      world=tree.xyz+q;
+      colour=mix(vec3(.13,.29,.18),vec3(.32,.46,.18),species.x)*(.73+.45*species.y);
+      weights=vec4(mat.x,species.x,pos.y,0.);
+    }
     if(kind==2){
       float broad=species.x;
       float range=length(tree.xyz-eye);
-      float h=tree.w*(1.-smoothstep(235.,350.,range));
+      float h=tree.w*(1.-smoothstep(244.,350.,range));
+      if(detailed>.5&&range<93.){gl_Position=vec4(0.,0.,2.,1.);return;}
       float crown=mix(pos.x,params.x,broad);
       world=tree.xyz+vec3(crown,mix(pos.y,params.y,broad),mix(pos.z,params.z,broad))*h;
       colour=mix(vec3(.12,.26,.16),vec3(.31,.45,.17),broad);
@@ -47,6 +75,11 @@
   const fragment=`#version 300 es
   precision highp float;
   in vec3 delta,colour,data;
+  in vec4 weights;
+  uniform highp sampler2DArray photos;
+  uniform sampler2D leaves;
+  uniform float loaded;
+  ${root.OzoneMidground.GLSL}
   uniform vec3 eye,lens;
   uniform vec4 rot;
   uniform highp int kind;
@@ -61,29 +94,109 @@
     vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
   }
+  // Blend two orientations at different scales in world metres. Use
+  // explicit gradients so oblique surfaces keep their mip level at seams.
+  vec3 material(vec2 uv,vec2 dx,vec2 dy,float layer,float mask){
+    mat2 turn=mat2(.73,.56,-.56,.73);
+    vec3 c=textureGrad(photos,vec3(uv,layer),dx,dy).rgb;
+    vec3 alt=textureGrad(photos,vec3(turn*uv+vec2(.38,.74),layer),turn*dx,turn*dy).rgb;
+    return mix(c,alt,mask);
+  }
+  vec3 sky(vec3 ray){
+    vec3 sun=normalize(vec3(-.52,.82,.38));
+    float y=max(.0,ray.y),glint=max(0.,dot(ray,sun));
+    vec3 base=mix(vec3(.81,.865,.886),vec3(.19,.43,.69),sqrt(clamp(y*1.37,0.,1.)));
+    if(y>.025){
+      vec2 q=ray.xz/(y+.04)*1.7+clock*.0015;
+      float cloud=noise(q)*.57+noise(q*3.8)*.28+noise(q*10.)*.15;
+      base=mix(base,vec3(.985,.968,.945),smoothstep(.49,.74,cloud)*smoothstep(.025,.28,y)*.75);
+    }
+    return base+vec3(1.,.87,.65)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
+  }
   void main(){
     vec3 haze=vec3(.77,.845,.87);
     if(kind==3){
-      float h=normalize(delta).y*rot.z+normalize(delta).z*rot.w;
-      frag=vec4(mix(haze,vec3(.21,.47,.73),sqrt(clamp(h*1.6,0.,1.))),1.);return;
+      float f=rot.z*delta.z-rot.w*delta.y;
+      frag=vec4(sky(normalize(vec3(rot.x*delta.x+rot.y*f,rot.z*delta.y+rot.w*delta.z,rot.y*delta.x-rot.x*f))),1.);return;
     }
     vec3 n=normalize(cross(dFdx(delta),dFdy(delta)));
     vec3 p=delta+eye,c=colour;
     float d=length(delta),light=.68+.57*max(0.,dot(n,normalize(vec3(-.52,.82,.38))));
     if(kind==0){
-      float grain=noise(p.xz*2.7)*.24+noise(p.xz*.23)*.23+noise(p.xz*.037)*.21;
-      float fine=(1.-smoothstep(8.,48.,d))*(noise(p.xz*37.)-.5);
-      grain+=fine*.36;
-      c*=.7+grain;
-      float road=1.-smoothstep(-.26,.3,data.y);
-      vec3 gravel=mix(vec3(.61,.53,.42),vec3(.32,.33,.32),smoothstep(.15,.85,data.z));
-      c=mix(c,gravel*(.8+.55*grain),road);
+      vec2 dx=dFdx(delta.xz),dy=dFdy(delta.xz);
+      float fp=max(length(dx),length(dy));
+      float macro=noise(p.xz*.071),det=.77+.34*noise(p.xz*1.42)+.13*macro;
+      float mask=smoothstep(.30,.69,noise(p.xz*.38));
+      float edge=data.y+(macro-.5)*.22;
+      float road=1.-smoothstep(-.13,.13,edge);
+      float paved=smoothstep(.15,.83,data.z);
       if(data.x>0.&&road<.45){
-        float waves=noise(p.xz*vec2(.21,1.3)+vec2(.07,.46)*clock);
-        c=mix(vec3(.11,.49,.53),vec3(.036,.19,.29),smoothstep(0.,18.,data.x));
-        c+=.09*waves+.13*pow(waves,5.);
-        c=mix(c,haze,.23*pow(1.-abs(normalize(delta).y),4.));
+        // Short ripples ride longer crossing swells. Screen footprint
+        // suppresses unresolved waves at the horizon.
+        vec2 q=p.xz;
+        float warp=noise(q*.09+clock*.04)*4.;
+        float wave=(.58*sin(dot(q,vec2(.43,.18))+clock*1.15+warp)
+                   +.42*sin(dot(q,vec2(-.19,.61))+clock*.82+warp))*mgVis(10.,fp);
+        float chop=(noise(q*vec2(.62,1.8)+clock*vec2(.28,.57))-.5)*mgVis(1.3,fp);
+        float fine=(noise(q*vec2(4.,7.)-clock*.75)-.5)*mgVis(.56,fp);
+        vec3 wn=normalize(vec3(.066*wave+.23*chop,1.,.15*chop+.18*fine));
+        vec3 v=normalize(delta),r=reflect(v,wn);
+        float fresnel=.045+.77*pow(1.-abs(dot(v,wn)),4.);
+        vec3 bed=mix(vec3(.11,.47,.45),vec3(.025,.16,.23),smoothstep(0.,10.,data.x));
+        vec3 reflected=mix(haze,vec3(.28,.53,.72),clamp(r.y,0.,1.));
+        c=mix(bed,reflected,fresnel)+.027*wave+.12*chop+.18*fine;
+        c+=vec3(1.,.92,.78)*pow(max(0.,dot(r,normalize(vec3(-.52,.82,.38)))),240.);
+        float foam=(1.-smoothstep(.01,.46,data.x))*smoothstep(.4,.74,macro+chop*.75+wave*.2);
+        c=mix(c,vec3(.86,.94,.9),foam*.76);
         light=1.;
+      }else{
+        float grass=max(0.,1.-dot(weights,vec4(1.)));
+        float near=1.-smoothstep(36.,190.,d);
+        if(near>0.&&loaded>.5){
+          vec2 u=p.xz*.29;
+          vec3 soil=material(u,dx*.29,dy*.29,0.,mask)*grass;
+          if(weights.x>.001)soil+=material(u,dx*.29,dy*.29,1.,mask)*weights.x;
+          if(weights.y>.001)soil+=material(u,dx*.29,dy*.29,2.,mask)*weights.y;
+          if(weights.z>.001||n.y<.8){
+            vec2 rockUV=abs(n.y)>.68?p.xz:(abs(n.z)>abs(n.x)?p.xy:p.zy);
+            vec3 rock=material(rockUV*.18,dx*.18,dy*.18,3.,mask);
+            soil+=rock*weights.z;soil=mix(soil,rock,1.-smoothstep(.35,.8,abs(n.y)));
+          }
+          if(weights.w>.001)soil+=material(u,dx*.29,dy*.29,4.,mask)*weights.w;
+          c=mix(c,soil*(.62+c*.83),near*.91);
+        }
+        c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,near,det);
+        float shoulder=1.-smoothstep(.08,.85,edge);
+        if(shoulder>.0){
+          vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
+          if(near>.0&&loaded>.5){
+            gravel=mix(gravel,material(p.xz*.31,dx*.31,dy*.31,5.,mask),near);
+            vec2 uv=p.xz*.126+vec2(macro,noise(p.xz*.06+31.))*.24;
+            asphalt=mix(asphalt,material(uv,dx*.126,dy*.126,6.,mask)*.79,near*(.45+.52*macro));
+          }
+          vec3 lane=mix(gravel,asphalt,paved*road);
+          float stripe=(1.-smoothstep(.042,.088+fp,abs(edge+.38)))*mgVis(.4,fp);
+          lane=mix(lane,vec3(.87,.86,.76),stripe*paved*.76);
+          c=mix(c,lane*det,shoulder);
+        }
+      }
+    }else if(kind==4){
+      if(data.z<1.5){
+        c=vec3(.27,.21,.16);
+        if(loaded>.5)c=mix(c,texture(photos,vec3(data.xy,7.)).rgb,.84);
+        c*=.72+.43*weights.x;
+      }else{
+        if(data.z>2.5){
+          vec4 card=texture(leaves,data.xy);
+          if(card.a<.31)discard;
+          c=mix(c,card.rgb,.60);
+        }else{
+          float cut=noise(p.xz*3.+p.y*5.);
+          if(cut<.26)discard;
+          c*=.62+.57*cut;
+        }
+        c*=.58+.67*weights.x;
+        light=.84+.34*abs(dot(n,normalize(vec3(-.52,.82,.38))));
       }
     }else if(kind==2){
       float fleck=(noise(p.xz*2.6+p.y*3.)-.5)*.46+(noise(p.xy*12.)-.5)*.27;
@@ -118,7 +231,44 @@
       [.145,.43,.224,.76],[.055,.72,.15,.91],[.10,.66,.09,.96],[.001,1,.001,1]],7,1);
     return {verts:new Float32Array(v),indices:new Uint16Array(e)};
   }
-  function renderer(gl,g,surface){
+  const materials=['ground_grass','ground_litter','ground_heath','ground_rock','ground_sand','ground_gravel','road_asphalt','bark_spruce'];
+  function textures(gl,prog,atlas,images){
+    const target=gl.TEXTURE_2D_ARRAY;
+    const array=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(target,array);
+    gl.texStorage3D(target,10,gl.RGBA8,512,512,materials.length);
+    gl.uniform1i(gl.getUniformLocation(prog,'photos'),0);
+    const loaded=gl.getUniformLocation(prog,'loaded');
+    const upload=images=>{
+      if(gl.isContextLost()||!gl.isTexture(array))return;
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(target,array);
+      images.forEach((image,i)=>gl.texSubImage3D(target,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,image));
+      gl.generateMipmap(target);
+      gl.useProgram(prog);gl.uniform1f(loaded,1);
+    };
+    if(images)upload(images);
+    else if(typeof Image!=='undefined'){
+      Promise.all(materials.map(name=>new Promise((resolve,reject)=>{
+        const image=new Image();
+        image.onload=()=>image.width===512&&image.height===512?resolve(image):reject(Error(name));
+        image.onerror=()=>reject(Error(name));image.src='textures/'+name+'.jpg';
+      }))).then(upload).catch(e=>console.warn('Using procedural island materials',e));
+    }
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.uniform1i(gl.getUniformLocation(prog,'leaves'),1);
+    // Reuse the page's atlas at half resolution in this second GL context.
+    const w=atlas?atlas.width/2:1,h=atlas?atlas.height/2:1;
+    const px=new Uint32Array(w*h);
+    if(atlas){
+      const src=new Uint32Array(atlas.pixels.buffer,atlas.pixels.byteOffset);
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++)px[j*w+i]=src[j*w*4+i*2];
+    }
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(px.buffer));
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  function renderer(gl,g,surface,images){
     const prog=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
       const sh=gl.createShader(type);
@@ -136,6 +286,27 @@
     function attr(i,n,stride,offset){
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,4*stride,4*offset);
     }
+    const atlas=typeof treeAtlas!=='undefined'?treeAtlas:null;
+    textures(gl,prog,atlas,images);
+    const detailed=!!(atlas&&root.VegTrees);
+    const quality=gl.getUniformLocation(prog,'detailed');
+    // Reuse the Studio skeleton for both detailed levels. Only instance
+    // buffers change as new 8 m cells enter the active view.
+    const models=[];
+    if(detailed)for(const species of ['rspruce','smaple']){
+      const V=root.VegTrees;
+      const skeleton=V.growTree(V.resolveTreeParams(species,{seed:4211}));
+      for(const lod of [1,2]){
+        const vertices=V.meshTree(skeleton,lod,.35).array();
+        const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+        buffer(gl.ARRAY_BUFFER,vertices);attr(0,3,10,0);attr(1,3,10,3);attr(2,3,10,6);attr(5,1,10,9);
+        const b=buffer(gl.ARRAY_BUFFER,new Float32Array(6));
+        attr(3,4,6,0);attr(4,2,6,4);
+        gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+        models.push({vao,b,vertices:vertices.length/10,instances:0});
+      }
+    }
+    gl.bindVertexArray(null);
     const shape=treeShape(),trees=buffer(gl.ARRAY_BUFFER,shape.verts);
     const crowns=buffer(gl.ELEMENT_ARRAY_BUFFER,shape.indices);
     const grid=buffer(gl.ELEMENT_ARRAY_BUFFER,T.indices);
@@ -147,7 +318,9 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,trees);
       }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
-      attr(0,3,9,0);attr(1,3,9,3);attr(2,3,9,6);
+      const stride=forest?9:T.STRIDE;
+      attr(0,3,stride,0);attr(1,3,stride,3);attr(2,3,stride,6);
+      if(!forest)attr(5,4,stride,9);
       return {vao,b,count:verts.length/6};
     }
     const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
@@ -155,13 +328,13 @@
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,9);
     const cache=new Map();
-    let frame=0,land=[],forest=[],last='';
+    let frame=0,land=[],forest=[],grass=[],last='';
     function get(id,create){
       if(!cache.has(id))cache.set(id,create());
       const m=cache.get(id);m.frame=frame;return m;
     }
-    function update(s){
-      const id=[Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
+    function update(s,full){
+      const id=[full,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
       if(id===last)return;
       last=id;frame++;
       land=T.tiles(s,surface.limit).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid)));
@@ -176,23 +349,54 @@
               const t=surface.tree(x,z);
               if(t)data.push(t.x,t.y,t.z,t.h,+t.broad,t.tone);
             }
-            return data.length?make(new Float32Array(data),crowns,true):{count:0};
+            if(!data.length)return {count:0};
+            const points=new Float32Array(data);
+            return {...make(points,crowns,true),points};
           });
           if(block.count)forest.push(block);
         }
+      }
+      grass=[];
+      if(full&&s.agl<32){
+        const cx=Math.floor(s.x/8),cz=Math.floor(s.z/8);
+        for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){
+          const m=get('g/'+i+'/'+j,()=>{
+            const points=surface.grassBlock(i,j);
+            return points.length?make(points,crowns,true):{count:0};
+          });
+          if(m.count)grass.push(m);
+        }
+      }
+      if(full&&detailed){
+        const groups=models.map(()=>[]);
+        if(s.agl<135)for(const {points} of forest)for(let i=0;i<points.length;i+=6){
+          const x=points[i],y=points[i+1],z=points[i+2],r=Math.hypot(x-s.x,y-s.y,z-s.z);
+          if(r>117)continue;
+          const group=groups[points[i+4]*2+(r<32?0:1)];
+          group.push(x,y,z,points[i+3],points[i+4],points[i+5]);
+        }
+        models.forEach((m,i)=>{
+          m.instances=groups[i].length/6;
+          if(m.instances){
+            gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
+            gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(groups[i]),gl.DYNAMIC_DRAW);
+          }
+        });
       }
       for(const [key,m] of cache)if(m.frame!==frame&&(frame-m.frame>6||cache.size>390)){
         if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}
         cache.delete(key);
       }
     }
-    return function render(s,time){
+    return function render(s,time,full=true){
       s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
-      update(s);
+      gl.uniform1f(quality,+(full&&detailed));
+      update(s,full);
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       gl.viewport(0,0,w,h);
-      gl.uniform3f(U.eye,s.x,s.y,s.z);
-      gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(s.pitch),Math.sin(s.pitch));
+      const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)));
+      gl.uniform3f(U.eye,s.x,s.eyeY??s.y,s.z);
+      gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       gl.uniform3f(U.lens,w/h,Math.max(.12,s.agl*.012),Math.min(g.span+12000,3500+Math.max(0,s.y)*5));
       gl.uniform1f(U.clock,time*.001);
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
@@ -201,6 +405,16 @@
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
       gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
+      gl.uniform1i(U.kind,5);
+      for(const m of grass){
+        gl.bindVertexArray(m.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES,0,24,m.count);
+      }
+      gl.uniform1i(U.kind,4);
+      for(const m of models)if(full&&m.instances){
+        gl.bindVertexArray(m.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.instances);
+      }
       gl.uniform1i(U.kind,2);
       for(const m of forest){
         gl.bindVertexArray(m.vao);
@@ -236,7 +450,7 @@
     </style>
     <canvas class="scene" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
-    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button></nav>
+    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="detail" aria-pressed="true">Detail</button></nav>
     <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
@@ -266,6 +480,8 @@
       read=0;
     }
     for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();sync();};
+    let full=true;
+    $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
     $('.tour').hidden=!g.roads.some(r=>r.name==='Island road');
     $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads);sync();};
@@ -322,10 +538,10 @@
         lift:lift+down('KeyE')-down('KeyQ'),turn:down('ArrowRight')-down('ArrowLeft'),
         pitch:down('ArrowUp')-down('ArrowDown'),fast:fast||down('ShiftLeft')||down('ShiftRight'),
         brake:down('Space')||(s.mode==='drive'&&fast)},dt);
-      const scale=Math.min(devicePixelRatio||1,1.4,1550/Math.max(1,canvas.clientWidth));
+      const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth));
       const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-      render(s,time);
+      render(s,time,full);
       if(!read||time-read>120){
         read=time;
         const a=surface.sample(s.x,s.z);
@@ -360,5 +576,5 @@
     setTimeout(()=>{if(d.open)$('.hint').hidden=true;},8500);
     sync();frame=requestAnimationFrame(draw);
   }
-  root.IslandFlight={open,renderer};
+  root.IslandFlight={open,renderer,materials};
 })(typeof self==='object'?self:this,IslandTravel);

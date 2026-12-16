@@ -3,7 +3,7 @@
 NRCan HRDEM terrain of Atlantic Canada in 3D — modelled hydrology and wet areas, watercourses cut into the ground as real
 channels, and procedural vegetation communities — as a standalone WebGL2 site with no framework or 3D engine. It opens on
 a **start screen**: open a recent project, or start a new one — on **real terrain**, by placing an area of interest on the
-map, as a **procedural world** generated from scratch with its own water and biomes, or on a **small planet**: a whole
+map, as a generated island in the **Island Creator**, made from scratch with its own coast, water, biomes and settlements, or on a **small planet**: a whole
 generated globe to orbit, fly over and walk on, any spot of which can be landed and opened as a project (below). A synthetic
 demonstration landscape (inspired by the Wentworth Valley / Cobequid Hills, Nova Scotia; **not** surveyed) is one click
 away and works offline. A bare-earth DTM can also be imported as a GeoTIFF or an ESRI ASCII grid.
@@ -38,7 +38,7 @@ The start screen has a bar across its top: **Start · Projects · Library · Set
   grouped as real terrain, generated worlds and planet squares, with chips to show one kind (each row's **…** opens,
   renames or removes it); then **templates** (a maritime island, a granite coast, a highland island, a lowland island, a
   dry planet, a wet planet: each sets up its pane with a new seed, to be changed and generated); and the demonstration
-  terrain. On the right are the three **sources**, each with a picture: real terrain (the map), a procedural world (an
+  terrain. On the right are the three **sources**, each with a picture: real terrain (the map), the **Island Creator** (an
   island: its type, size, coast, forest and settlement, and **OPEN STUDIO SQUARE**; see `ISLANDS.md`), and a planet (its settings in five tabs,
   **World · Geology · Climate · Hydrology · Ecology**, the Ecology tab with a ring of the land's cover by biome, and
   **GENERATE PLANET**).
@@ -75,10 +75,10 @@ The game's read-out is one bar at the foot of the view (full width on a phone), 
 buttons sit above it, so nothing covers the controls. The species card goes under whatever holds the top of the view
 (instruments, a vehicle's chooser and dial), and the list stops above the pad. Finish and Play again ask once more.
 
-## Procedural worlds (`procworld.js`)
+## Island Creator: procedural worlds (`procworld.js`)
 
 The start screen offers three sources side by side: **Real terrain** (a LiDAR square placed on the map, as before),
-**Small planet** (the next section) and **Procedural world** — an island that never existed, generated from a seed, with
+**Small planet** (the next section) and the **Island Creator** — an island that never existed, generated from a seed, with
 its coast, ground, water, biomes and settlements. It needs no connection. **Islands are the only new world the pane
 makes**: its island type, diameter, coast detail, forest tendency and settlement, and the square of it to open in the
 Studio, are described in `ISLANDS.md`; **Open studio square** opens that square as an ordinary project. The landform

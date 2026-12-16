@@ -155,23 +155,42 @@
   }
   // Lobe polygon in a local frame: base at o, pointing along `dir`, width across `side`, lying in the plane with normal `nrm`.
   function lobe(M, o, dir, side, nrm, len, wid, shape, col, ao, detail) {
-    const P = (x, y) => V.add(o, V.add(V.mul(dir, y * len), V.mul(side, x * wid)));
-    const nf = nrm;
+    // A slightly keeled pinnule. Keep the vein lit and vary the
+    // normal across the two faces, even on a two-triangle leaflet.
+    const vertex = (x, y) => {
+      const crown = wid * (0.12 * Math.sin(Math.PI * y) - 0.32 * x * x) - 0.052 * len * y * y;
+      const point = V.add(o, V.add(V.mul(dir, y * len), V.add(V.mul(side, x * wid), V.mul(nrm, crown))));
+      const normal = V.norm(V.add(nrm, V.add(V.mul(side, x * .62), V.mul(dir, (y - .4) * .22))));
+      return leafVert(point, normal, col, 1.03 + .09 * y - .28 * Math.abs(x), ao * (.9 + .1 * y));
+    };
+    if (detail < .8) {
+      const root = vertex(0, 0), tip = vertex(.04, 1), broad = shape === 'narrow' ? .37 : .51;
+      M.tri(root, vertex(-broad, .43), tip);
+      M.tri(root, tip, vertex(broad, .53));
+      return;
+    }
     let outline;
     if (shape === 'round') outline = [[-0.5, 0], [-0.52, 0.45], [-0.3, 0.85], [0, 1], [0.3, 0.85], [0.52, 0.45], [0.5, 0]];
     else if (shape === 'narrow') outline = [[-0.5, 0], [-0.4, 0.55], [0, 1], [0.4, 0.55], [0.5, 0]];
     else outline = [[-0.5, 0], [-0.48, 0.6], [-0.25, 0.92], [0.05, 1], [0.32, 0.86], [0.5, 0.5], [0.5, 0]];
-    if (detail < 0.8) outline = [outline[0], outline[Math.floor(outline.length / 2)], outline[outline.length - 1]];
-    const c = leafVert(P(0, 0.35), nf, col, 1, ao);
-    for (let i = 0; i < outline.length - 1; i++) M.tri(c, leafVert(P(...outline[i]), nf, col, 0.95 + 0.1 * outline[i][1], ao), leafVert(P(...outline[i + 1]), nf, col, 0.95 + 0.1 * outline[i + 1][1], ao));
+    const c = vertex(0, .35);
+    for (let i = 0; i < outline.length; i++) M.tri(c, vertex(...outline[i]), vertex(...outline[(i+1)%outline.length]));
   }
   // A strip along a polyline of centres with half-widths: lamina along a midrib (pinna wing, winged rachis, LOD silhouettes).
   function strip(M, centres, halfW, side, nrm, col, ao, serrate = 0) {
-    for (let i = 0; i < centres.length - 1; i++) {
-      const s0 = V.mul(side[i], halfW[i] * (1 + (i % 2 ? serrate : 0))), s1 = V.mul(side[i + 1], halfW[i + 1] * (1 + ((i + 1) % 2 ? serrate : 0)));
-      const a = leafVert(V.sub(centres[i], s0), nrm[i], col, 0.95, ao), b = leafVert(V.add(centres[i], s0), nrm[i], col, 0.95, ao);
-      const c = leafVert(V.add(centres[i + 1], s1), nrm[i + 1], col, 1, ao), d = leafVert(V.sub(centres[i + 1], s1), nrm[i + 1], col, 1, ao);
-      M.quad(a, b, c, d);
+    // Share both edge positions and their normals along the rachis.
+    let prev;
+    for (let i = 0; i < centres.length; i++) {
+      const t = i / (centres.length-1), roll = Math.sin(4.3*t + col*7) * .12;
+      const edge = sign => {
+        const w = halfW[i]*(1+(i%2 ? serrate : 0));
+        const p = V.add(centres[i],V.add(V.mul(side[i], w*sign),V.mul(nrm[i],w*(roll*sign-.08))));
+        const n = V.norm(V.add(nrm[i],V.mul(side[i],.29*sign-roll)));
+        return leafVert(p,n,col,.87+.17*t+.05*sign,ao*(.85+.15*t));
+      };
+      const row = [edge(-1),edge(1)];
+      if(prev) M.quad(prev[0],prev[1],row[1],row[0]);
+      prev=row;
     }
   }
 
@@ -230,9 +249,9 @@
     // LOD 0, pinnatifid or further divided: a narrow wing along the costa and lobes (pinnules) along it.
     const nL = clamp(Math.round(pin.lobes * Math.min(1.5, detail)), 3, 32);
     const deep = pin.division === 'bipinnate' || pin.division === 'tripinnate';
-    if (!deep) {
+    { // Even fully divided blades need a continuous costa between pinnules.
       const wingN = Math.max(2, Math.round(nL / 3)), cs = [], hw = [], sd = [], nr = [];
-      for (let i = 0; i <= wingN; i++) { const s = i / wingN; cs.push(at(s)); hw.push(wid * 0.16 * (1 - 0.7 * s) + 0.0008); sd.push(side); nr.push(nrm); }
+      for (let i = 0; i <= wingN; i++) { const s = i / wingN; cs.push(at(s)); hw.push((deep ? .025 : .16) * wid * (1 - .7 * s) + .00045); sd.push(side); nr.push(nrm); }
       strip(M, cs, hw, sd, nr, col, ao);
     }
     for (let i = 0; i < nL; i++) {
@@ -316,7 +335,7 @@
       const ao = 0.55 + 0.45 * (inner ? 0.6 : 1);
       // stipe + rachis
       if (lod <= 1) {
-        const rad = curve.pts.map((_, i) => Math.max(0.0008, (0.006 + 0.004 * L) * (1 - 0.85 * i / ringN)));
+        const rad = curve.pts.map((_, i) => Math.max(.00038, (.0014 + .0027 * L) * (1 - .88 * i / ringN)));
         stalk(M, curve.pts, rad, lod === 0 ? 4 : 3, P.id === 'cinnamon' ? 0.3 : 0.12, ao);
       }
       const wMax = F.width * L * 0.5;
@@ -337,12 +356,13 @@
           let rel = OUTLINES[F.outline](v); if (rel < 0.02) continue;
           // Bracken: the lowest pair is much larger (the three-part triangle), the next pairs scaled down.
           if (pin.division === 'tripinnate') rel *= k === 0 ? 1.25 : 0.9;
-          const plen = wMax * rel, ang = pin.angle * DEG * (1 - 0.15 * v);
+          const asym = Math.sin(2.41*k + fi*4.6 + sgn);
+          const plen = wMax * rel * (1 + .061*asym), ang = pin.angle * DEG * (1 - .15*v) + .052*asym;
           const dirP = V.norm(V.add(V.mul(t, Math.cos(ang)), V.mul(s, sgn * Math.sin(ang))));
           const fertilePinna = isInterrupted && fertileNow && v >= fert.pairs[0] && v <= fert.pairs[1];
           const col = fertilePinna ? 1 : clamp(0.05 + 0.15 * fr.next() + 0.12 * v, 0, 0.35);
           const pw = Math.max(0.004, (pin.division === 'lobed' ? plen * 0.32 : pin.division === 'tripinnate' ? plen * 0.42 : (L * (1 - stipeF) / pairs) * 1.1));
-          pinnaGeometry(M, P, o, dirP, nb, plen * (fertilePinna ? 0.55 : 1), fertilePinna ? pw * 0.6 : pw, fr, lod, fertilePinna, col, ao);
+          pinnaGeometry(M, P, o, dirP, V.rot(nb, dirP, sgn*(.14+.09*asym)), plen * (fertilePinna ? 0.55 : 1), fertilePinna ? pw * 0.6 : pw, fr, lod, fertilePinna, col, ao*(.84+.16*v));
         }
       }
       if (pin.winged && lod <= 1) {

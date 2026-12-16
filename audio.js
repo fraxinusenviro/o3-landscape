@@ -64,7 +64,7 @@
     if (o.built > 0.3 || o.hard > 0.3) return 'hard';
     if (o.road > 0.3) return 'gravel';
     const b = o.biome, c = o.cls;
-    if (b === 'sandbeach' || b === 'dune') return 'sand'; if (b === 'gravelbeach' || b === 'cobblebeach' || b === 'bare') return 'gravel'; if (b === 'outcrop') return 'rock';
+    if (b === 'sandbeach' || b === 'dune') return 'sand'; if (b === 'gravelbeach' || b === 'cobblebeach' || b === 'bare') return 'gravel'; if (b === 'outcrop' || b === 'wavecut') return 'rock';
     if (MUDDY.includes(b) || c === 'bog' || o.wet > 0.5) return 'mud';
     if (o.ny != null && o.ny < 0.74) return 'rock';
     if (GRASSY.includes(b) || c === 'agri' || c === 'oldfield' || c === 'meadow' || c === 'utility') return 'grass';

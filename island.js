@@ -24,6 +24,25 @@
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto] = s.split(':');
     return settings({diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1'});
   }
+  // Direction-independent exposure to swell: trace eight rays through
+  // ocean-connected cells only. A single opening into a cove counts less
+  // than the open half-plane facing a headland. A lake never counts.
+  function fetchAt(sea,n,cell,k) {
+    const x=k%n,z=Math.floor(k/n),reach=Math.max(3,Math.ceil(760/cell));
+    let sum=0;
+    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dz)continue;
+      const steps=dx&&dz?Math.ceil(reach*.707):reach;
+      let j=1;
+      for(;j<=steps;j++){
+        const u=x+j*dx,v=z+j*dz;
+        if(u<0||u>=n||v<0||v>=n){j=steps+1;break;}
+        if(!sea[v*n+u])break;
+      }
+      sum+=(j-1)/steps;
+    }
+    return Math.min(1,sum/4);
+  }
   function generate(p) {
     const o = settings(p.island || p), D = o.diameter, span = D * 1.8;
     const n = D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
@@ -98,6 +117,11 @@
       if(!sea[k])coastDist[k]=Math.min(coastDist[k],cell+Math.min(coastDist[k-step],coastDist[k-step*n]),
         1.414*cell+Math.min(coastDist[k-step*n-1],coastDist[k-step*n+1]));
     }
+    const exposure=new Uint8Array(count);
+    for(let k=0;k<count;k++){
+      if(lake[k]||coastDist[k]>Math.max(80,cell*1.5))continue;
+      exposure[k]=Math.round(255*(H[k]<-20?1:fetchAt(sea,n,cell,k)));
+    }
     const slope=new Float32Array(count), candidates=[], share={};
     const threshold=Math.max(65000,Math.min(300000,D*17));
     const streams=[];
@@ -109,7 +133,9 @@
       const wet=flow[k]/(cell*cell),cold=h/peak+.25*(H[k+n]-H[k-n])/cell;
       const edge=nb.some(r=>lake[k+r]>0);
       let b;
-      if(s>.64)b='outcrop';
+      if(d<=cell*1.5 && h<Math.max(5,cell*.24) && exposure[k]>=130 &&
+         s>(granite?.07:low?.21:.115) && !edge && flow[k]<threshold)b='wavecut';
+      else if(s>.64)b='outcrop';
       else if(d<80&&h<3)b=s>.21?'cobblebeach':!wind&&s<.06?'saltmarsh':dry>0||low?'sandbeach':'gravelbeach';
       else if(d<150&&h<7&&low)b='dune';
       else if(edge&&s<.12)b='marsh';
@@ -141,7 +167,7 @@
       }
       for(let t=0;t<end;t++){lakeArea[q[t]]=cell*cell*end;lake[q[t]]=level;}
     }
-    const data={n,span,cell,H,sea,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,roads:[],buildings:[],centres:[]};
+    const data={n,span,cell,H,sea,exposure,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,roads:[],buildings:[],centres:[]};
     if(o.settlement)settle(data,candidates,slope,o);
     if(data.centres.length>1)linkVillages(data);
     return data;
@@ -150,10 +176,12 @@
     const {span,n,cell,H,lake,sea}=g;
     const ix=x=>clamp((x+span/2)/cell,0,n-1.00001);
     const key=(x,z)=>Math.round(ix(z))*n+Math.round(ix(x));
-    function ground(x,z){
+    function sampleGrid(values,x,z){
       const i=ix(x),j=ix(z),k=Math.floor(i)+n*Math.floor(j),a=i%1,b=j%1;
-      return (H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+n]*(1-a)+H[k+n+1]*a)*b;
+      return (values[k]*(1-a)+values[k+1]*a)*(1-b)+(values[k+n]*(1-a)+values[k+n+1]*a)*b;
     }
+    const ground=(x,z)=>sampleGrid(H,x,z);
+    const swell=(x,z)=>g.exposure?sampleGrid(g.exposure,x,z)/255:sea[key(x,z)];
     function level(x,z){
       const k=key(x,z);
       if(sea[k])return 0;
@@ -161,7 +189,7 @@
       if(ground(x,z)<0)return 0;
       return NaN;
     }
-    return {key,ground,level};
+    return {key,ground,level,swell};
   }
   function settle(g,candidates,slope,o){
     const {key,ground}=sampler(g),{roads,buildings,centres,cell}=g;
@@ -302,7 +330,7 @@
     return at;
   }
   function windowFor(g,p){
-    const [ox,oz]=origin(g,p),{key,ground,level}=sampler(g),noise=PW.makeNoise(p.seed+654);
+    const [ox,oz]=origin(g,p),{key,ground,level,swell}=sampler(g),noise=PW.makeNoise(p.seed+654);
     const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
     const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
     const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+40)));
@@ -317,6 +345,13 @@
     function height(x,z){
       const X=x+ox,Z=z+oz,h=ground(X,Z);
       let y=h+Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
+      // Water-worn shelves cross the strike of the headland. Fade the
+      // microrelief through the waterline and out across exposure contours.
+      if(h>0 && h<5 && !g.lake[key(X,Z)]){
+        const strength=clamp((swell(X,Z)-.36)*2.5,0,1)*Math.min(1,h,5-h);
+        const bed=h/.64+X*.037-Z*.024+noise(X/14,Z/14)*.28;
+        y+=strength*(.08*noise(X/2,Z/2)-.085*Math.sin(2*Math.PI*bed));
+      }
       const near=pads.get(bin(x,z));
       if(near)for(const b of near)y+=(b.pad-y)*clamp((15-Math.hypot(x-b.x,z-b.z))/5,0,1);
       return y;
@@ -354,8 +389,8 @@
       }
       return {n,grid,brushes,share};
     }
-    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,height,stream:()=>null,streams,layout,buildings,roads,
-      floor:()=>0,waters:{inLake:(x,z)=>g.lake[key(x+ox,z+oz)]||NaN,level:water,
+    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,swell:(x,z)=>swell(x+ox,z+oz),seaOrigin:[ox,oz],height,stream:()=>null,streams,layout,buildings,roads,
+      floor:()=>0,waters:{marine:(x,z)=>!g.lake[key(x+ox,z+oz)]&&swell(x+ox,z+oz)>0,inLake:(x,z)=>g.lake[key(x+ox,z+oz)]||NaN,level:water,
         coastSlope:(x,z)=>Math.atan(Math.hypot(height(x+12,z)-height(x-12,z),height(x,z+12)-height(x,z-12))/24)*180/Math.PI,
         facts(x,z){
           const k=key(x+ox,z+oz);
@@ -364,5 +399,5 @@
         }},
       surface:(x,z)=>Math.max(height(x,z),water(x,z)||0)};
   }
-  return {types,names,settings,encode,decode,generate,sampler,origin,windowFor};
+  return {types,names,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor};
 });

@@ -299,6 +299,15 @@
       edge.forEach(([x, w], i) => { const px = bx + x * ca - w * sa, py = by + x * sa + w * ca; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
       for (let i = edge.length - 1; i >= 0; i--) { const [x, w] = edge[i]; ctx.lineTo(bx + x * ca + w * sa, by + x * sa - w * ca); }
       ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      if (L > 26) {
+        ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(178,203,104,.4)'; ctx.beginPath();
+        for (let i = 3; i < 23; i += 3) for (const sd of [-1, 1]) {
+          const [x, w] = edge[i], a = x - 0.09 * L;
+          ctx.moveTo(bx + a * ca, by + a * sa);
+          ctx.lineTo(bx + x * ca - sd * w * sa * 0.8, by + x * sa + sd * w * ca * 0.8);
+        }
+        ctx.stroke();
+      }
       ctx.strokeStyle = 'rgba(40,70,25,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + L * 0.9 * ca, by + L * 0.9 * sa); ctx.stroke();
     };
     let side = 1;
@@ -324,11 +333,20 @@
       ctx.bezierCurveTo(L * 0.3, -W * 0.62, L * 0.78, -W * 0.5, L, 0);
       ctx.bezierCurveTo(L * 0.78, W * 0.5, L * 0.3, W * 0.62, 4, 0);
       const k = 0.85 + r() * 0.25;
-      ctx.fillStyle = `rgb(${(44 * k) | 0},${(86 * k) | 0},${(40 * k) | 0})`; ctx.fill();
+      const green = ctx.createLinearGradient(0, -W * .4, 0, W * .4);
+      for (const [at, light] of [[0,.77],[.43,1.18],[.5,.93],[.56,1.03],[1,.69]]) {
+        const f = k * light;
+        green.addColorStop(at, `rgb(${44*f|0},${86*f|0},${40*f|0})`);
+      }
+      ctx.fillStyle = green; ctx.fill();
       ctx.strokeStyle = 'rgba(20,45,18,0.6)'; ctx.lineWidth = 1.3; ctx.stroke();
       ctx.strokeStyle = 'rgba(140,175,110,0.45)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(L * 0.95, 0);
       for (const sgn of [-1, 1]) { ctx.moveTo(10, 0); ctx.quadraticCurveTo(L * 0.45, sgn * W * 0.42, L * 0.92, sgn * 2); }
+      ctx.stroke(); ctx.beginPath(); ctx.lineWidth = .8; ctx.strokeStyle = 'rgba(166,190,98,.3)';
+      for (const sd of [-1, 1]) for (const d of [.18, .28]) {
+        ctx.moveTo(L*d, 0); ctx.quadraticCurveTo(.55*L, sd*(.83-2*d)*W, L*.87, sd*1.2);
+      }
       ctx.stroke(); ctx.restore();
     }
     if (kind === 'flower') {

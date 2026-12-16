@@ -31,9 +31,10 @@ test('Island picker, paint, new project, reopen and return to Landscape',async()
 
 test('Studio Fly opens the saved island with live controls beyond the editing square',async()=>{
   const picker={},elements={},windowEvents={};
-  let drawFrame,dialog,eye;
+  let drawFrame,dialog,eye,sea;
   const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(t,k)=>t[k]||(()=>{})});
   const gl=new Proxy({getUniformLocation:(_,k)=>k,getExtension:()=>null,drawingBufferWidth:800,drawingBufferHeight:600,
+    uniform4fv:(k,v)=>{if(k==='uSea')sea=v;},
     uniform3f:(k,x,y,z)=>{if(k==='eye')eye=[x,y,z];}},
   {get:(t,k)=>t[k]||(()=>true)});
   const node=(table,k)=>table[k]??={
@@ -59,7 +60,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
     OzoneMidground:require('../midground')
   };
   c.window=c.self=c;vm.createContext(c);
-  for(const f of ['hydrology.js','procworld.js','island.js','islandtravel.js','islandflight.js','islandview.js'])
+  for(const f of ['hydrology.js','procworld.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
     vm.runInContext(read(f),c,{filename:f});
   // Use a loaded square with an offset, while the launcher still shows Landscape.
   const p={seed:4211,size:1000,island:c.OzoneIsland.settings({auto:false,x:2700,z:4800})};
@@ -81,6 +82,11 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
   assert.equal(elements['.alt-mode'].textContent,'Hold ASL');
   let time=100;
   drawFrame(time);
+  const calm=sea[2];
+  elements['.sky-select'].value='squall';
+  elements['.sky-select'].onchange();
+  drawFrame(time+=16);
+  assert.ok(sea[2]>calm,'sky selector drives wind sea');
   assert.equal(eye[0],2780);
   assert.equal(eye[2],4920);
   function key(code,type='keydown'){

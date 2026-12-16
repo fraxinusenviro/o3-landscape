@@ -439,7 +439,7 @@ test('river widths and valley floors ease from cell to cell (and vary along the 
   // The valleys' floors: each piece from its own half-width to the next's (HV 13: the 13th number the floor's half-width at b).
   const V = D.VCA; let vs = 0, vd = 0; for (let o = 0; o < V.length; o += D.HV) { if (V[o + 11]) continue; vs++; if (Math.abs(V[o + 12] - V[o + 8]) > 0.01) vd++; } assert.ok(vs > 1000 && vd / vs > 0.5, `${vd} of ${vs} floors change width along their piece`);
   // The cactus desert: added after the others (so every saved edit and tile keeps its biomes), found on the hot dry land of some planets.
-  assert.deepEqual(PL.BIOME_IDS.slice(-3), ['cactus', 'floodplain', 'marsh'], 'new biomes come after it (the ground the water made, 1.71)'); assert.deepEqual(PL.LANDED.cactus, ['desert', 0.9]);
+  assert.deepEqual(PL.BIOME_IDS.slice(-4), ['cactus', 'floodplain', 'marsh', 'wavecut'], 'new biomes come after it (the ground the water made, 1.71)'); assert.deepEqual(PL.LANDED.cactus, ['desert', 0.9]);
   let n = 0; for (const seed of [7, 123]) { const p = PL.make({ seed }); fib(8000, (x, y, z) => { const e = p.elev(x, y, z, 20); if (e > 0 && p.biome(x, y, z, e, 0) === 'cactus') n++; }); } assert.ok(n > 50, `${n} cactus-desert samples`);
 });
 

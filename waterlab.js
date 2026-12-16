@@ -100,6 +100,7 @@
       ground: [[.30, .31, .31], [.38, .38, .37], [.36, .41, .30]], tone: [[.09, .38, .44], [.58, .80, .84]],
       presets: [['basalt', 'Basalt ledges', { width: 7, depth: 3, bend: 3.5, slope: 1.6, water: .3, bedSize: .7, bedSpread: .6, bedShape: 'Slab', bedType: 'Basalt', bedFinish: 'Tide-stained', bedD: 2.6, bankSize: 1.6, bankSpread: .6, bankShape: 'Angular', bankType: 'Basalt', bankFinish: 'Tide-stained', bankD: 4, seed: 815 }],
         ['granite', 'Granite headland', { width: 6, depth: 3.4, bend: 4.5, slope: 1.3, water: .28, bedSize: .8, bedSpread: .7, bedShape: 'Rounded', bedType: 'Granite', bedFinish: 'Tide-stained', bedD: 2, bankSize: 2.1, bankSpread: .5, bankShape: 'Rounded', bankType: 'Granite', bankFinish: 'Coarse grain', bankD: 3, seed: 2204 }],
+        ['wavecut', 'Wave-cut Atlantic platform', { width: 13, depth: 3.1, bend: 3.7, slope: 2.5, water: .46, bedSize: .32, bedSpread: .92, bedShape: 'Mixed', bedType: 'Granite', bedFinish: 'Water-worn', bedD: 1.3, bankSize: 2.18, bankSpread: .56, bankShape: 'Slab', bankType: 'Granite', bankFinish: 'Tide-stained', bankD: 3.1, seed: 4871 }],
         ['slate', 'Slate skerries', { width: 9, depth: 2.2, bend: 5, slope: 2.2, water: .4, bedSize: .9, bedShape: 'Slab', bedType: 'Slate', bedFinish: 'Tide-stained', bedD: 1.8, bankSize: 1.4, bankShape: 'Slab', bankType: 'Slate', bankFinish: 'Stratified', bankD: 3.6, seed: 9321 }]] },
     estuary: { label: 'Estuary', family: 'coast', form: 'channel', rise: 'flat', drop: 0, motion: 'tide', bias: 'toe', salt: true, blurb: 'A tidal channel between wide flats, a river meeting the sea.',
       labels: L('Channel width', 'Flat height', 'Channel wander', 'Flat run / rise', 'Tide', 'Channel rocks', 'Flat and margin rocks'),
@@ -184,13 +185,16 @@
       else { const ang = a * TAU, rr = Math.max(0, S.edge.rad(ang) + tt); x = rr * Math.cos(ang); z = rr * Math.sin(ang) * S.edge.el; }
       const shape = P[zone + 'Shape'] === 'Mixed' ? SHAPES[Math.floor(r() * 3)] : P[zone + 'Shape'], yaw = r() * TAU, sx = .8 + r() * .37, sz = .72 + r() * .39, sy = shape === 'Slab' ? .7 + r() * .4 : .8 + r() * .45, tilt = (r() - .5) * (shape === 'Slab' ? .46 : .29), ci = Math.floor(r() * pal.length), shade = .83 + r() * .29, v = Math.floor(r() * VARIANTS);
       if (Math.abs(x) + size * .55 > S.B || Math.abs(z) + size * .55 > H) continue;
-      out.push({ x, y: S.floor(x, z) - size * (bed ? .04 : .10), z, size, shape, kind: rockKind(shape, size), v, yaw, sx, sz, sy, tilt, ci, shade });
+      // Storm cobbles keep their own orientation. Fractured bedrock
+      // shares a strike along the platform, with local variation.
+      const strike = S.kind === 'rockyshore' && shape === 'Slab' ? 1.16 + .21*Math.sin(z*.19) + .06*yaw : yaw;
+      out.push({ x, y: S.floor(x, z) - size * (bed ? .04 : .10), z, size, shape, kind: rockKind(shape, size), v, yaw: strike, sx, sz, sy, tilt, ci, shade });
     }
     return { list: out, asked, capped: asked > max };
   }
 
   /* Vertices are twelve numbers: position, normal, colour, and three of material: [what it is (0..4 a rock's finish, 6
-   * ground, 7 water), height above the water there (m; for water, how near the edge: 0 open water .. 1 the shore), bank share]. */
+   * ground, 7 water), height above the water there (m; for water, how near the edge: 0 open water .. 1 the shore), bank share or local sea depth]. */
   const FLOATS = 12, MAT_GROUND = 6, MAT_WATER = 7;
   function rocksMesh(S, zone, list) {
     const P = S.P, fin = FINISHES.indexOf(P[zone + 'Finish']), pal = PALETTE[P[zone + 'Type']], bank = zone !== 'bed'; let tris = 0;
@@ -221,7 +225,7 @@
     return a;
   }
   function waterMesh(S) {
-    const a = [], form = S.form, B = S.B, pad = .3, v = (x, z, e) => { a.push(x, S.level(z), z, 0, 1, 0, 0, 0, 0, MAT_WATER, e, 0); }, quad = (p, q, r, s) => { v(...p); v(...q); v(...r); v(...p); v(...r); v(...s); };
+    const a = [], form = S.form, B = S.B, pad = .3, v = (x, z, e) => { a.push(x, S.level(z), z, 0, 1, 0, 0, 0, 0, MAT_WATER, e, S.K.motion === 'swash' ? Math.max(0, S.level(z) - S.floor(x, z)) : 0); }, quad = (p, q, r, s) => { v(...p); v(...q); v(...r); v(...p); v(...r); v(...s); };
     if (form === 'channel') { const nz = 160, nx = 16, P0 = (z, l) => [S.edge.center(z) + l * (S.edge.wid(z) + S.wet + pad), z, Math.abs(l)];
       for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const z0 = mix(-H + .025, H - .025, i / nz), z1 = mix(-H + .025, H - .025, (i + 1) / nz), u = mix(-1, 1, j / nx), w = mix(-1, 1, (j + 1) / nx); quad(P0(z0, u), P0(z1, u), P0(z1, w), P0(z0, w)); } }
     else if (form === 'shore') { const nz = 120, nx = 20, P0 = (z, l) => { const xs = S.edge.sx(z) - S.wet - pad; return [mix(xs, B - .025, l), z, 1 - l]; };

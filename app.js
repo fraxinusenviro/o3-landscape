@@ -90,7 +90,14 @@ uniform vec4 uClouds;uniform vec4 uCloudB;
 float atHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float atNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(atHash(i),atHash(i+vec2(1,0)),f.x),mix(atHash(i+vec2(0,1)),atHash(i+vec2(1)),f.x),f.y);}
 float atFbm(vec2 p,int oct){float s=0.,a=.5,t=0.;for(int i=0;i<6;i++){if(i>=oct)break;s+=a*atNoise(p);t+=a;p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(3.1,1.7);a*=.5;}return s/t;}
-float atCloud(vec2 xz,int oct){if(uClouds.x>.97)return 1.;float n=atFbm((xz+uClouds.zw)/uCloudB.x,oct),t=mix(.72,.26,uClouds.x);return smoothstep(t,t+.16,n);}
+// The same bent, clustered field drives both the visible bases and moving shadows.
+float atMass(vec2 q,int oct){
+ q=mat2(.932,.362,-.362,.932)*q+vec2(7.14,19.97);
+ vec2 bend=vec2(atNoise(q*.74),atNoise(q*.74+11.))-.5;
+ vec2 p=q+bend*.87;
+ return atFbm(p,oct)+.24*(atNoise(p*.29+15.)-.5);}
+float atCloud(vec2 xz,int oct){float n=atMass((xz+uClouds.zw)/uCloudB.x,oct),t=mix(.75,.17,uClouds.x);
+ return mix(smoothstep(t,t+.14,n),1.,smoothstep(.88,.98,uClouds.x));}
 float atRidge(vec2 p){return pow(1.-abs(atNoise(p)*2.-1.),6.);}
 float atCaustic(vec2 p,float t){p+=vec2(atNoise(p*.6+t*.19),atNoise(p*.6-t*.15+5.2))*1.7;return atRidge(p+vec2(t*.31,0.))*.7+atRidge(p*1.41+vec2(-1.3,t*.23))*.6;}
 // Sunlight reaching a world point through the clouds (1 = clear); under water, the caustic light instead.
@@ -401,6 +408,8 @@ vec3 skyLight(vec3 n,vec3 L){vec2 s=normalize(L.xz+vec2(1e-4,0.));float x=dot(n.
 float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
   mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+uniform float uSeaLevel;
+${OzoneRockGen.finishGLSL('noise3')}
 void main(){
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
  vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5||vPart>7.5;
@@ -409,7 +418,14 @@ void main(){
   // with a bump from the texture's height channel. Layers: 0 red spruce (scaly plates), 1 sugar maple
   // (long furrows), 2 weathered deadwood. uBarkLayer < 0 keeps a flat two-tone colour (cattail spikes).
   float layer=vPart>.5?2.:uBarkLayer;
-  if(layer<0.){base=mix(uBarkA,uBarkB,noise3(vec3(vUV*vec2(24.,3.),1.7)));}
+  if(abs(layer-5.)<.1){
+   // Project the stone photograph on the three axes to avoid polar pinching.
+   vec3 w=pow(abs(n),vec3(4.));w/=max(.001,w.x+w.y+w.z);
+   vec3 q=vWorld*.74;
+   base=(texture(uBark,vec3(q.yz,layer)).rgb*w.x+texture(uBark,vec3(q.xz,layer)).rgb*w.y+texture(uBark,vec3(q.xy,layer)).rgb*w.z)*vTint;
+   float moss=uMoss*smoothstep(.32,.74,n.y*.42+noise3(vWorld*2.4)*.62);
+   base=mix(base,vec3(.18,.25,.10),moss);
+  }else if(layer<0.){base=mix(uBarkA,uBarkB,noise3(vec3(vUV*vec2(24.,3.),1.7)));}
   else{vec2 uv=vec2(vUV.x*2.,vUV.y/30.*vSc*.7);vec4 t=texture(uBark,vec3(uv,layer));
    float near=1.-smoothstep(25.,90.,length(vWorld-uCamera));
    if(near>0.){vec3 T=normalize(cross(n,cross(vec3(0.,1.,0.),n)+vec3(1e-4,0.,0.))),B=cross(n,T);vec3 nm=uBarkNOn>.5?texture(uBarkN,vec3(uv,layer)).rgb:vec3(.5,.5,1.);
@@ -474,6 +490,12 @@ void main(){
   base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.4)*vTint;
   float v1=noise3(vWorld*2.1),v2=noise3(vWorld*.41+3.7);base*=mix(.82,1.14,v1);base=mix(base,base*vec3(1.1,1.04,.8),smoothstep(.6,.9,v2)*.4);
   base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));}
+ float wetRock=0.;
+ if(!leaf&&((vPart<.5&&abs(uBarkLayer-5.)<.1)||vPart>6.5)){
+  float h=vWorld.y-uSeaLevel;
+  wetRock=1.-smoothstep(.02,.84,h+.21*(noise3(vWorld*2.6)-.5));
+  base=stoneFinish(base,vWorld,h,wetRock)*(1.-.45*wetRock);
+ }
  if(leaf)base=mix(vec3(dot(base,vec3(.3,.59,.11))),base,.86);
  float ao=vAO,ndl=dot(n,L);
  float diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.);
@@ -482,6 +504,7 @@ void main(){
  float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
  float sh=sunShadow(vWorld+n*(leaf?.35:.12),.002),cs=atSky(vWorld,L);vec3 sunC=(1.+uSunTint)*cs;
  vec3 c=base*(amb*(1.+uAmbTint)*mix(.3,1.,uSunPower)*mix(leaf?.86:.78,1.,min(sh*cs,1.))+vec3(1.06,1.,warmth)*sunC*.92*diff*sunVis*uSunPower*mix(leaf?.3:.12,1.,sh));
+ if(wetRock>0.)c+=sunC*wetRock*.38*sh*uSunPower*pow(max(0.,dot(reflect(-L,n),V)),44.);
  if(leaf){c+=base*vec3(1.05,1.,.45)*sunC*(pow(max(dot(-V,L),0.),3.)+.35*max(-ndl,0.))*uTrans*ao*sh*uSunPower;
   bool card=(vPart>2.5&&vPart<3.5)||vPart>5.5;c+=vec3(.9,.95,.8)*pow(max(dot(reflect(-L,n),V),0.),card?26.:18.)*(card?.17*sh*uSunPower:.04)*ao;}
  if(uXray>.5){if(leaf){ivec2 q=ivec2(gl_FragCoord.xy)&3;if((BAYER[q.y*4+q.x]+.5)/16.>uXKeep)discard;alpha=1.;}
@@ -946,15 +969,15 @@ function vegRenderSpec(species,season='summer',o={}){const tree=!!VegTrees.prese
 function vegForestDesc(name,i){const F=VEG_FOREST[name],[seed,form,sp,stage]=F.v[i];return{species:sp||F.veg,stage:stage||'mature',seed,form:form&&form!=='young'&&form!=='pole'?form:undefined,quality:1};}
 const SPECIES={
   ...Object.fromEntries(Object.keys(VEG_FOREST).map(k=>{const F=VEG_FOREST[k],r=vegRenderSpec(F.veg,'summer',F.spec||{});if(F.name)r.name=F.name;return[k,r];})),
-  sedge:{lod:[65],fade:65,tint:[[.85,.92,.75],[1.15,1.08,.80]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.10,.02,3.3],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.33,.40,.19]},
-  forb:{lod:[45],fade:45,tint:[[.85,.95,.85],[1.10,1.10,1.]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[0,.01,3.],trans:.3,proj:regVec(REG.forb[0]),projScale:1,avg:[.32,.42,.24]},
-  grass:{lod:[55],fade:55,tint:[[.95,.98,.70],[1.25,1.15,.78]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.12,.02,3.6],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.40,.43,.20]},
-  rush:{lod:[60],fade:60,tint:[[.80,.95,.80],[1.0,1.10,.85]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.06,.01,2.6],trans:.3,proj:regVec(REG.fern[0]),projScale:1,avg:[.22,.36,.20]},
+  sedge:{lod:[10,65],fade:65,tint:[[.85,.92,.75],[1.15,1.08,.80]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.10,.02,3.3],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.33,.40,.19]},
+  forb:{lod:[10,45],fade:45,tint:[[.85,.95,.85],[1.10,1.10,1.]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[0,.01,3.],trans:.3,proj:regVec(REG.forb[0]),projScale:1,avg:[.32,.42,.24]},
+  grass:{lod:[10,55],fade:55,tint:[[.95,.98,.70],[1.25,1.15,.78]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.12,.02,3.6],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.40,.43,.20]},
+  rush:{lod:[10,60],fade:60,tint:[[.80,.95,.80],[1.0,1.10,.85]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.06,.01,2.6],trans:.3,proj:regVec(REG.fern[0]),projScale:1,avg:[.22,.36,.20]},
   snag:{girth:1,lod:[60,Infinity],fade:0,tint:[[.9,.9,.9],[1.05,1.05,1.05]],bark:[[.3,.3,.3],[.5,.5,.5]],barkStyle:0,barkLayer:2,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.4,.4,.38]},
   log:{lod:[90],fade:90,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:0,barkLayer:0,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   stump:{lod:[80],fade:80,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:1,barkLayer:1,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   rock:{lod:[25,80,160],fade:160,tint:[[.9,.9,.9],[1.1,1.1,1.1]],bark:[[.4,.4,.4],[.6,.6,.6]],barkStyle:0,barkLayer:5,moss:.4,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.45,.45,.43]},
-  cattail:{lod:[110],fade:110,tint:[[.85,.95,.75],[1.10,1.10,.80]],bark:[[.26,.15,.08],[.40,.25,.14]],barkStyle:0,barkLayer:-1,wind:[.05,.01,2.2],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.36,.46,.22]},
+  cattail:{lod:[17,110],fade:110,tint:[[.85,.95,.75],[1.10,1.10,.80]],bark:[[.26,.15,.08],[.40,.25,.14]],barkStyle:0,barkLayer:-1,wind:[.05,.01,2.2],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.36,.46,.22]},
 };
 // Birch bark: chalk-white, with dark horizontal lenticels, a few black branch scars and faint peeling bands. Returns [r,g,b,height] in 0..1.
 /* Birch bark, drawn (no CC0 photograph of birch bark was found). kind 0 WHITE (paper) birch: chalk-white sheets in thin
@@ -1433,7 +1456,13 @@ if(S.rocks>0){const count=Math.min(12000,Math.floor(900*footprint*S.rocks/100));
   if(inWater(x,z,.5)||(typeof landAt==='function'&&(landAt(x,z)?.road>.3||landAt(x,z)?.hard>.3||landAt(x,z)?.built>.3))||rand()>.12+2.2*(1-nrm[1])+.5*Math.max(0,fbm(x*.02+3.3,z*.02-8.1)))continue;const big=rand();put('rock',x,heightAt(x,z),z,big>.97?1.6+rand()*2.4:big>.8?.6+rand()*.9:.15+rand()*.4);placed++;}}
 // Painted rocky biomes (paint.js: cobble beach, rock outcrop): their own stones, sized by the biome.
 if(typeof PAINT!=='undefined'&&PAINT.cells&&PAINT.stands.some(st=>st.rocks)){const tries=Math.floor(26000*footprint);for(let k=0,placed=0;k<tries&&placed<12000;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,L=landJ(x,z),st=L&&L.stand;
-    if(!st||!st.rocks||rand()>=st.rocks.density||wDepth(x,z)>.3)continue;const [a,b]=st.rocks.size,sz=a+(b-a)*Math.pow(rand(),2.2);put('rock',x,heightAt(x,z)-sz*.12,z,sz);placed++;}}
+    if(!st||!st.rocks||rand()>=st.rocks.density||wDepth(x,z)>.3)continue;const [a,b]=st.rocks.size,sz=a+(b-a)*Math.pow(rand(),2.2);if(st.biome==='wavecut'&&G.rock.length>=7){
+      // The large beds share a strike, with free cobbles between them.
+      const loose=sz<.71,variant=loose?6:rand()<.55?5:4;
+      const yaw=loose?rand()*TAU:1.12+.38*Math.sin(x*.013+z*.02)+.23*rand();
+      lists[G.rock[variant]].push(x,heightAt(x,z)-.04,z,sz,yaw,rand(),rand(),0);
+    }else put('rock',x,heightAt(x,z)-sz*.12,z,sz);
+    placed++;}}
 // Items the user placed from the model library.
 for(const it of S.placed)if(SPECIES[it.item]){const gs=G[it.item==='rock'?rockKey(it.scale,it.x,it.z):it.item];lists[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
 // The channels' own pieces: cobbles and boulders on the bed, large wood across and along it, root wads at undercut banks.
@@ -1475,6 +1504,7 @@ function drawGroup(g,m,n,lod,st){const sp=g.sp,tt=g.pv&&window.VegApp?VegApp.tin
     if(st.xr)uniform3(treeProgram,'uXCol',xrayColor(g));
     if(sp.own!==st.own){st.own=sp.own;gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,sp.own||atlasTexture);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,sp.ownN||atlasTexture);gl.activeTexture(gl.TEXTURE0);uniform1(treeProgram,'uOwnNOn',sp.ownN&&!SHADOW.pass?1:0);}
     uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
+    uniform1(treeProgram,'uSeaLevel',S.proc?.salt && Number.isFinite(S.proc.level) ? S.min+(S.proc.level-S.min)*S.ve : -1e6);
     uniform3(treeProgram,'uWind',sp.wind);uniform3(treeProgram,'uAvg',sp.avg);uniform1(treeProgram,'uBarkStyle',sp.barkStyle);uniform1(treeProgram,'uBarkLayer',sp.barkLayer??sp.barkStyle);uniform1(treeProgram,'uMoss',sp.moss||0);uniform3(treeProgram,'uBarkTint',sp.barkTint||[1,1,1]);uniform1(treeProgram,'uGirth',sp.girth||0);uniform1(treeProgram,'uBarkPhoto',TEX.barkPhoto?1:0);uniform1(treeProgram,'uTrans',sp.trans);
     uniform1(treeProgram,'uFade',sp.fade);uniform1(treeProgram,'uProjScale',sp.projScale);gl.uniform4fv(st.proj4,sp.proj);
     gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertexCount,n);}

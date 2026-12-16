@@ -2,7 +2,7 @@
  * makeProgram, SHADOW, showToast, setRangeBackground). The model is atmosphere.js (OzoneAtmosphere); this file draws it.
  *
  *  SKY      One full-screen pass: the clear sky by the sun's height, haze, stars by hashing the view direction, the Milky Way,
- *           the moon with its phase, aurora as noise curtains, noctilucent clouds, meteors, one layer of fbm clouds drifting on
+ *           the moon with its phase, aurora as noise curtains, noctilucent clouds, meteors, layered clouds drifting on
  *           the wind, a storm's shelf cloud and lightning, and the special skies (eclipse, twin suns and a ringed planet,
  *           impressionist strokes, a synthwave sun, the sea surface seen from below). A few fbm octaves; no ray marching.
  *  LIGHT    The same computed atmosphere gives app.js its key light (sun or moon: direction, strength, colour), the sky's light
@@ -42,7 +42,7 @@ in vec2 vUV;out vec4 frag;
 uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uCam;uniform float uGround;
 uniform vec3 uSun;uniform vec3 uMoon;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uGlow;uniform vec3 uSunCol;uniform vec3 uCloudLit;uniform vec3 uCloudShade;uniform vec3 uAurA;uniform vec3 uAurB;
 uniform float uMoonK;uniform float uPhase;uniform float uStars;uniform float uMilky;uniform float uAurora;uniform float uNlc;uniform float uMeteors;uniform float uShelf;
-uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uHdr;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom;uniform vec4 uFlash;uniform int uMode;
+uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uHdr;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom,uShape;uniform vec3 uKey;uniform vec4 uFlash;uniform int uMode;
 ${ATMOS_GLSL}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
@@ -133,12 +133,38 @@ void main(){
     vec3 tc=X-C;float shade=1.-.85*step(length(tc-s*dot(tc,s)),Rp)*step(dot(tc,s),0.);vec3 rc=vec3(.92,.82,.68)*(.35+.65*abs(dot(s,rn)))*shade;
     if(tr<tp){pc=mix(pc,rc,ring*.85);pa=max(pa,ring*.85);}else if(pa<.5){pc=rc;pa=ring*.85;}}}
    sky=mix(sky,pc,pa*(1.-.25*uSkyHaze));}}
- // the cloud layer: drawn where the eye's ray meets the cloud base, the same field whose shadows lie on the ground
- float cloudA=0.;
- if(uClouds.x>0.){float H=uClouds.y-uCam.y;if(H>1.){float t=H/max(d.y,.015);vec2 xz=uCam.xz+d.xz*t;float fade=exp(-t/(uCloudB.x*16.))*smoothstep(0.,.05,d.y),c=atCloud(xz,5);
-  if(c*fade>.002){float thick=uClouds.x>.97?.35+.65*atFbm((xz+uClouds.zw)/uCloudB.x*1.3,4):atCloud(xz+normalize(s.xz+1e-5)*uCloudB.x*.1,4);
-   vec3 cc=mix(uCloudShade,uCloudLit,clamp(1.15-thick*.9,0.,1.));cc+=uCloudLit*.7*pow(max(ca,0.),14.)*(1.-smoothstep(.2,.9,c));
-   cloudA=c*fade;sky=mix(sky,cc,cloudA);}}}
+ // Cirrus travels faster than the lower deck. Stretch its fibres downwind.
+ float cloudA=0.,H=uClouds.y-uCam.y;
+ if(uShape.y>0.&&H+5300.>0.){
+   vec2 p=(uCam.xz+d.xz*((H+5300.)/max(d.y,.035))+1.85*uClouds.zw)/4600.;
+   vec2 q=vec2(dot(p,uWindFrom),dot(p,vec2(-uWindFrom.y,uWindFrom.x)));
+   q.y+=.55*atNoise(q*.85)+.09*atNoise(q*3.8);
+   float veil=smoothstep(.37,.79,atFbm(q*vec2(.72,5.8)+4.,4))*(.35+.65*atNoise(p));
+   sky=mix(sky,uCloudLit+.58*uGlow,veil*uShape.y*.85*smoothstep(.04,.2,d.y));}
+ // Three sections through a sheared cloud, composited from top to base.
+ // The up-light density sample shades thick cores and backlights the thin rims.
+ if(uClouds.x>0.&&d.y>.005){
+   float growth=uShape.x,mu=max(dot(d,uKey),0.),deck=smoothstep(.88,.98,uClouds.x);
+   for(int i=2;i>=0;i--){
+     float h=float(i)*.5,t=(H+uCloudB.x*h*(.055+.48*growth))/max(d.y,.015);
+     if(t<=0.)continue;
+     vec2 q=(uCam.xz+d.xz*t+uClouds.zw)/uCloudB.x-uWindFrom*h*.12;
+     float mass=atMass(q,5);
+     vec2 curl=q+.15*vec2(atNoise(q*3.3),atNoise(q*3.3+13.));
+     float billow=atFbm(curl*8.4+3.,3);
+     float cut=mix(.75,.17,uClouds.x)+h*h*(.19-.09*growth);
+     float body=mass+.18*(billow-.5)-cut;
+     float alpha=mix(smoothstep(-.018,.135,body),1.,deck*(1.-h));
+     if(alpha<.005)continue;
+     float shadow=atMass(q+uKey.xz*(.14+.12*growth),3);
+     float occlusion=smoothstep(-.09,.4,shadow-cut+max(0.,body)*.36);
+     float rim=pow(mu,12.)*(1.-smoothstep(.0,.18,body));
+     float lit=clamp(.70-.61*occlusion+.23*h+.24*(billow-.5)-.17*deck,0.,1.);
+     vec3 cc=mix(uCloudShade,uCloudLit,lit)+uCloudLit*rim*.54;
+     if(uHdr<.5){vec3 peak=max(vec3(0.),cc-.74);cc=cc-peak+peak/(1.+peak*4.);}
+     float a=alpha*exp(-t/(uCloudB.x*14.))*smoothstep(.012,.17,d.y)*smoothstep(0.,60.,t);
+     sky=mix(sky,cc,a);cloudA+=a*(1.-cloudA);
+   }}
  if(uShelf>0.){
   // the storm's shelf cloud: a dark, layered wedge low on the side the wind comes from, with brighter sky beneath it
   float az=atan(d.x,d.z),side=smoothstep(-.35,.45,dot(hz,normalize(uWindFrom+1e-5)))*uShelf,base=.03+.03*atFbm(vec2(az*4.,uTime*.005*uMotion),3),top=base+.1+.06*atNoise(vec2(az*3.,2.));
@@ -161,26 +187,45 @@ void main(){
     try { AT.prog = makeProgram(SKY_V, SKY_F()); } catch (e) { console.error(e); AT.failed = true; if (typeof showToast === 'function') showToast('The studio sky could not be compiled here · using the classic sky'); }
     return AT.prog;
   }
-  const U = (p, n) => { const k = n; let l = AT.loc.get(k); if (l === undefined) { l = gl.getUniformLocation(p, n); AT.loc.set(k, l); } return l; };
-  const u1 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform1f(l, v); }, u2 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform2fv(l, v); };
-  const u3 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform3fv(l, v); }, u4 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform4fv(l, v); };
-  const ui = (p, n, v) => { const l = U(p, n); if (l) gl.uniform1i(l, v); };
   const windFrom = (deg) => { const r = deg * Math.PI / 180; return [Math.sin(r), -Math.cos(r)]; }; // scene x east, z south
   const cloudBase = (A) => (S.min || 0) + A.cloudAlt + Math.max(0, (S.max - S.min) * ((S.ve || 1) - 1));
-  function skyUniforms(p, A, cam, view, tan, time, mo) {
-    u3(p, 'uRight', [view[0], view[4], view[8]]); u3(p, 'uUp', [view[1], view[5], view[9]]); u3(p, 'uFwd', [-view[2], -view[6], -view[10]]); u2(p, 'uTan', tan);
-    u3(p, 'uCam', cam); u1(p, 'uGround', S.min || 0);
-    u3(p, 'uSun', A.sunDir); u3(p, 'uMoon', A.moonDir); u3(p, 'uZen', A.zen); u3(p, 'uHor', A.hor); u3(p, 'uGlow', A.glow); u3(p, 'uSunCol', A.sunDisk);
-    u3(p, 'uCloudLit', A.cloudLit); u3(p, 'uCloudShade', A.cloudShade); u3(p, 'uAurA', A.aurA); u3(p, 'uAurB', A.aurB);
-    u1(p, 'uMoonK', A.moonVis); u1(p, 'uPhase', A.moonPhase); u1(p, 'uStars', A.stars); u1(p, 'uMilky', A.milky); u1(p, 'uAurora', A.aurora); u1(p, 'uNlc', A.nlc);
-    u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure); u1(p, 'uHdr', typeof POST !== 'undefined' && POST.bright() ? 1 : 0);
-    u1(p, 'uTime', time); u1(p, 'uMotion', mo ? 1 : 0); u2(p, 'uWindFrom', windFrom(A.windDir)); ui(p, 'uMode', Math.round(A.mode));
-    const F = AT.flash; u4(p, 'uFlash', [A.flash || 0, F.dir[0], F.dir[1], F.bolt ? F.seed : 0]);
-    cloudUniforms(p, A);
+  // Uniform locations belong to one WebGL program and its context. Island
+  // Travel has its own canvas and wind clock, independent of the Studio square.
+  function skyBinder(gl, loc, travel) {
+    const U = (p, n) => { const k = n; let l = loc.get(k); if (l === undefined) { l = gl.getUniformLocation(p, n); loc.set(k, l); } return l; };
+    const u1 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform1f(l, v); }, u2 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform2fv(l, v); };
+    const u3 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform3fv(l, v); }, u4 = (p, n, v) => { const l = U(p, n); if (l) gl.uniform4fv(l, v); };
+    const ui = (p, n, v) => { const l = U(p, n); if (l) gl.uniform1i(l, v); };
+    return function (p, A, cam, view, tan, time, mo, wind = AT.wind) {
+      u3(p, 'uRight', [view[0], view[4], view[8]]); u3(p, 'uUp', [view[1], view[5], view[9]]); u3(p, 'uFwd', [-view[2], -view[6], -view[10]]); u2(p, 'uTan', tan);
+      u3(p, 'uCam', cam); u1(p, 'uGround', travel ? 0 : S.min || 0);
+      u3(p, 'uSun', A.sunDir); u3(p, 'uMoon', A.moonDir); u3(p, 'uZen', A.zen); u3(p, 'uHor', A.hor); u3(p, 'uGlow', A.glow); u3(p, 'uSunCol', A.sunDisk);
+      u2(p, 'uShape', [A.towers, A.cirrus]); u3(p, 'uKey', A.keyDir); u3(p, 'uCloudLit', A.cloudLit); u3(p, 'uCloudShade', A.cloudShade); u3(p, 'uAurA', A.aurA); u3(p, 'uAurB', A.aurB);
+      u1(p, 'uMoonK', A.moonVis); u1(p, 'uPhase', A.moonPhase); u1(p, 'uStars', A.stars); u1(p, 'uMilky', A.milky); u1(p, 'uAurora', A.aurora); u1(p, 'uNlc', A.nlc);
+      u1(p, 'uMeteors', mo ? A.meteors : 0); u1(p, 'uShelf', A.shelf); u1(p, 'uHorPow', A.horPow); u1(p, 'uSkyHaze', A.skyHaze); u1(p, 'uExposure', A.exposure); u1(p, 'uHdr', !travel && typeof POST !== 'undefined' && POST.bright() ? 1 : 0);
+      u1(p, 'uTime', time); u1(p, 'uMotion', mo ? 1 : 0); u2(p, 'uWindFrom', windFrom(A.windDir)); ui(p, 'uMode', Math.round(A.mode));
+      const F = AT.flash; u4(p, 'uFlash', [A.flash || 0, F.dir[0], F.dir[1], F.bolt ? F.seed : 0]);
+      const on = A.caustics ? 1 : A.cover;
+      u4(p, 'uClouds', [on > 0.004 ? on : 0, travel ? A.cloudAlt : cloudBase(A), wind[0], wind[1]]);
+      u4(p, 'uCloudB', [A.cloudSize, A.cloudOpacity, A.caustics, time]);
+    };
   }
-  function cloudUniforms(p, A) {
-    const on = A.caustics ? 1 : A.cover;
-    u4(p, 'uClouds', [on > 0.004 ? on : 0, cloudBase(A), AT.wind[0], AT.wind[1]]); u4(p, 'uCloudB', [A.cloudSize, A.cloudOpacity, A.caustics, AT.clock]);
+  const skyUniforms = skyBinder(gl, AT.loc, false);
+  function travelSky(context) {
+    const bind = skyBinder(context, new Map(), true);
+    let last, clock = AT.clock;
+    const wind = AT.wind.slice();
+    return { vertex: SKY_V, fragment: SKY_F(), draw(p, A, eye, yaw, pitch, aspect, time) {
+      const mo = motion(), dt = mo && last != null ? clamp(time - last, 0, .25) : 0;
+      last = time; clock += dt;
+      const w = windFrom(A.windDir);
+      wind[0] += w[0] * A.cloudSpeed * dt; wind[1] += w[1] * A.cloudSpeed * dt;
+      const c = Math.cos(yaw), s = Math.sin(yaw), h = Math.cos(pitch), v = Math.sin(pitch);
+      const view = [c, -s*v, -s*h, 0, 0, h, -v, 0, s, c*v, c*h];
+      context.useProgram(p);
+      bind(p, A, eye, view, [aspect / 1.45, 1 / 1.45], clock, mo, wind);
+      context.drawArrays(context.TRIANGLES, 0, 3);
+    } };
   }
 
   /* ================================================================ the frame: time, wind, lightning, the time-lapse, the fade */
@@ -315,7 +360,7 @@ void main(){
     const hourRow = make('label', 'at-row'); hourRow.innerHTML = `<span>Solar hour</span><input type="range" id="atHour" min="0" max="24" step="0.05" class="range" aria-label="Solar hour" /><output id="atHourValue"></output>`;
     sec('Light'); box.append(hourRow);
     hourRow.querySelector('input').addEventListener('input', (e) => { if (AT.timelapse) setTimelapse(false); AT.fade = null; setHour(Number(e.target.value)); save(); });
-    const order = [['Light', ['exposure']], ['Clouds', ['cover', 'cloudAlt', 'cloudSpeed', 'windDir']], ['Haze', ['haze', 'hazeTint']], ['Night sky', ['stars', 'moon', 'nlc', 'meteors']], ['Aurora', ['aurora', 'auroraA', 'auroraB']], ['Storm', ['lightning']]];
+    const order = [['Light', ['exposure']], ['Clouds', ['cover', 'towers', 'cirrus', 'cloudAlt', 'cloudSpeed', 'windDir']], ['Haze', ['haze', 'hazeTint']], ['Night sky', ['stars', 'moon', 'nlc', 'meteors']], ['Aurora', ['aurora', 'auroraA', 'auroraB']], ['Storm', ['lightning']]];
     for (const [title, keys] of order) {
       const h = title === 'Light' ? null : sec(title);
       for (const k of keys) {
@@ -393,8 +438,8 @@ void main(){
   function thumbCanvas(id) { let c = AT.thumbs.get(id); if (!c) { c = make('canvas'); c.width = TW; c.height = TH; c.setAttribute('aria-hidden', 'true'); AT.thumbs.set(id, c); } return c; }
   function lookFor(s, A) {
     // toward the sun, or north for the aurora and the night, a little up so the horizon sits low
-    const north = A && (A.aurora > 0 || (A.dark > 0.6 && A.moonVis < 0.1) || s.id === 'nlc'), d = north ? [0, 0, -1] : s.id === 'night' ? A.moonDir : A ? A.sunDir : [0, 0, -1];
-    const yaw = Math.atan2(d[0], -d[2]); let pitch = 0.18; if (s.id === 'eclipse') pitch = 0.62; if (s.id === 'night') pitch = clamp(Math.asin(d[1]) * 0.6, 0.15, 0.5);
+    const north = A && (A.aurora > 0 || (A.dark > 0.6 && A.moonVis < 0.1) || s.id === 'nlc'), d = north ? [0, 0, -1] : s.group === 'night' && A.moonVis > .1 ? A.moonDir : A ? A.sunDir : [0, 0, -1];
+    const yaw = Math.atan2(d[0], -d[2]); let pitch = 0.18; if (s.id === 'eclipse') pitch = 0.62; if (s.group === 'night' && A.moonVis > .1) pitch = clamp(Math.asin(d[1]) * 0.6, 0.15, 0.5);
     const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], r = [Math.cos(yaw), 0, Math.sin(yaw)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
     const v = new Float32Array(16); v[0] = r[0]; v[4] = r[1]; v[8] = r[2]; v[1] = u[0]; v[5] = u[1]; v[9] = u[2]; v[2] = -f[0]; v[6] = -f[1]; v[10] = -f[2]; return { view: v, pitch };
   }
@@ -410,7 +455,7 @@ void main(){
       else { g.addColorStop(0, '#2f6fb5'); g.addColorStop(0.45, '#9cc4e6'); g.addColorStop(0.6, '#f2d9b8'); g.addColorStop(0.62, '#55643a'); g.addColorStop(1, '#33401f'); }
       x.fillStyle = g; x.fillRect(0, 0, TW, TH); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '600 10px system-ui,sans-serif'; x.fillText(s.engine === 'simple' ? 'CLASSIC' : 'MODEL', 6, 14); return;
     }
-    const p = paramsOf(id), A0 = AM.compute(id, p, AT.preset === id ? S.hour : s.hour, {}), A = Object.assign({}, A0, { stars: A0.stars * 0.4 }); const prog = program(); if (!prog) return cssThumb(cv, A);
+    const p = paramsOf(id), A0 = AM.compute(id, p, AT.preset === id ? S.hour : s.hour, { glow: window.nightMoon?.(p.moon)?.glow ?? 0.55 }), A = Object.assign({}, A0, { stars: A0.stars * 0.4 }); const prog = program(); if (!prog) return cssThumb(cv, A);
     if (!AT.fbo) { AT.ftex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, AT.ftex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TW, TH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       AT.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, AT.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, AT.ftex, 0); }
     const L = lookFor(s, A), fov = 1.25, tan = [Math.tan(fov / 2) * TW / TH, Math.tan(fov / 2)];
@@ -465,7 +510,7 @@ void main(){
   }
 
   /* ================================================================ wiring */
-  window.AtmosphereStudio = { state: AT, set, show, toggle: () => show(!AT.open), animate: (on) => setAnimate(on), timelapse: (on) => setTimelapse(on), setParam, params: () => (studioSky() ? paramsOf(AT.preset) : null),
+  window.AtmosphereStudio = { travelSky, state: AT, set, show, toggle: () => show(!AT.open), animate: (on) => setAnimate(on), timelapse: (on) => setTimelapse(on), setParam, params: () => (studioSky() ? paramsOf(AT.preset) : null),
     current: () => AT.cur, skies: () => AM.SKIES.map((s) => ({ id: s.id, name: s.name, group: s.group })), renderThumbs: () => { thumbsDone = false; thumbsLater(); } };
   doc.addEventListener('DOMContentLoaded', () => {
     OS = window.OzoneStudio && window.OzoneStudio.addPane ? window.OzoneStudio : null;

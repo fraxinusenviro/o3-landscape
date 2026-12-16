@@ -10,6 +10,8 @@
   layout(location=4) in vec2 species;
   layout(location=5) in vec4 mat;
   layout(location=6) in float buildingPart;
+  ${root.OzoneMarine.GLSL}
+  out float marine;
   out vec4 weights;
   uniform float clock;
   uniform float detailed;
@@ -22,6 +24,7 @@
   out vec3 delta, colour, data;
   void main(){
     weights=mat;
+    marine=kind==0?buildingPart:0.;
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
       gl_Position=vec4(p,1.,1.);
@@ -29,6 +32,11 @@
     }
     vec3 world=pos;
     colour=tint;data=params;
+    if(marine>0.&&params.x>0.){
+      float foam;
+      vec4 swell=oceanWave(vec3(pos.x,0.,pos.z),vec3(0.,1.,0.),params.x,marine,foam);
+      world.y+=swell.x*(1.-smoothstep(115.,320.,length(world-eye)));
+    }
     if(kind==1)weights=vec4(mat.xyz,buildingPart);
     if(kind==10){
       float a=species.y*6.2831853;
@@ -39,6 +47,7 @@
       q.xz=yaw*q.xz;
       world=tree.xyz+q;
       data.xz=yaw*data.xz;
+      weights.y=species.x;
       colour*=.83+.3*species.y;
     }
     if(kind==7){
@@ -62,12 +71,27 @@
       world=tree.xyz;
       float rush=step(1.5,species.x);
       float heath=step(.5,species.x)*(1.-rush);
-      world.xz+=dir*(blade*.022+t*t*h*mix(.61,.32,rush))+vec2(dir.y,-dir.x)*side*.023*(1.-t)*(1.+.48*heath);
+      float roll=a+t*.85*sin(3.*a);
+      weights.xy=vec2(index==8?0.:side,t);
+      world.xz+=dir*(blade*.014+t*t*h*mix(.61,.32,rush))+vec2(sin(roll),-cos(roll))*side*.010*(1.-t)*(1.+.75*heath);
       world.x+=t*t*h*.23*sin(clock*1.7+tree.x*.18+tree.z*.22);
       world.y+=t*h;
       colour=mix(vec3(.31,.40,.13),vec3(.41,.31,.19),heath);
       colour=mix(colour,vec3(.52,.49,.22),rush);
       colour*=.56+.39*t+.30*species.y;
+    }
+    if(kind==11){
+      float k=1.-smoothstep(11.,19.,length(tree.xyz-eye));
+      if(k<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
+      float a=species.y*6.2831853;
+      mat2 yaw=mat2(cos(a),sin(a),-sin(a),cos(a));
+      vec3 q=pos*tree.w*k;
+      q.xz=yaw*q.xz;
+      q.x+=.035*pos.y*q.y*sin(clock*1.35+tree.x);
+      world=tree.xyz+q;
+      data=tint;data.xz=yaw*data.xz;
+      colour=mix(vec3(.18,.34,.095),vec3(.45,.57,.15),clamp(params.x,0.,1.))
+        *clamp(params.y,.52,1.35)*(.48+.57*mat.x);
     }
     if(kind==4){
       if(length(tree.xyz-eye)>=93.){gl_Position=vec4(0.,0.,2.,1.);return;}
@@ -113,12 +137,16 @@
   const fragment=`#version 300 es
   precision highp float;
   in vec3 delta,colour,data;
+  ${root.OzoneMarine.GLSL}
+  in float marine;
   in vec4 weights;
   uniform highp sampler2DArray photos;
   uniform sampler2D leaves;
   uniform float loaded;
   ${root.OzoneMidground.GLSL}
   uniform vec3 eye,lens;
+  uniform vec3 keyLight, skyTop, horizon, sceneLight;
+  uniform float daylight;
   uniform vec4 rot;
   uniform highp int kind;
   uniform float clock;
@@ -134,6 +162,8 @@
   }
   // Blend two orientations at different scales in world metres. Use
   // explicit gradients so oblique surfaces keep their mip level at seams.
+  float mineral(vec3 p){return noise(p.xz+vec2(.47,-.72)*p.y);}
+  ${root.OzoneRockGen.finishGLSL('mineral')}
   vec3 material(vec2 uv,vec2 dx,vec2 dy,float layer,float mask){
     mat2 turn=mat2(.73,.56,-.56,.73);
     vec3 c=textureGrad(photos,vec3(uv,layer),dx,dy).rgb;
@@ -141,15 +171,15 @@
     return mix(c,alt,mask);
   }
   vec3 sky(vec3 ray){
-    vec3 sun=normalize(vec3(-.52,.82,.38));
+    vec3 sun=keyLight;
     float y=max(.0,ray.y),glint=max(0.,dot(ray,sun));
-    vec3 base=mix(vec3(.81,.865,.886),vec3(.19,.43,.69),sqrt(clamp(y*1.37,0.,1.)));
+    vec3 base=mix(horizon,skyTop,sqrt(clamp(y*1.37,0.,1.)));
     if(y>.025){
       vec2 q=ray.xz/(y+.04)*1.7+clock*.0015;
       float cloud=noise(q)*.57+noise(q*3.8)*.28+noise(q*10.)*.15;
-      base=mix(base,vec3(.985,.968,.945),smoothstep(.49,.74,cloud)*smoothstep(.025,.28,y)*.75);
+      base=mix(base,vec3(.985,.968,.945)*sceneLight,smoothstep(.49,.74,cloud)*smoothstep(.025,.28,y)*.75);
     }
-    return base+vec3(1.,.87,.65)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
+    return base+mix(vec3(.38,.48,.65),vec3(1.,.87,.65),daylight)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
   }
   float seam(float x,float spacing,float width){
     float f=abs(fract(x/spacing+.5)-.5)*spacing;
@@ -195,14 +225,14 @@
     return c;
   }
   void main(){
-    vec3 haze=vec3(.77,.845,.87);
+    vec3 haze=horizon;
     if(kind==3){
       float f=rot.z*delta.z-rot.w*delta.y;
       frag=vec4(sky(normalize(vec3(rot.x*delta.x+rot.y*f,rot.z*delta.y+rot.w*delta.z,rot.y*delta.x-rot.x*f))),1.);return;
     }
     vec3 n=normalize(cross(dFdx(delta),dFdy(delta)));
     vec3 p=delta+eye,c=colour,view=normalize(-delta);
-    vec3 sun=normalize(vec3(-.52,.82,.38));
+    vec3 sun=keyLight;
     if(kind==1)n=normalize(weights.xyz);
     if(kind==7||kind==10)n=normalize(data);
     float d=length(delta),light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun));
@@ -224,6 +254,11 @@
         float chop=(noise(q*vec2(.62,1.8)+clock*vec2(.28,.57))-.5)*mgVis(1.3,fp);
         float fine=(noise(q*vec2(4.,7.)-clock*.75)-.5)*mgVis(.56,fp);
         vec3 wn=normalize(vec3(.066*wave+.23*chop,1.,.15*chop+.18*fine));
+        float surf=0.;
+        if(marine>0.&&fp<12.){
+          vec4 swell=oceanWave(vec3(q.x,0.,q.y),vec3(0.,1.,0.),data.x,marine,surf);
+          wn=normalize(wn-swell.yzw*mgVis(18.,fp));
+        }
         vec3 v=normalize(delta),r=reflect(v,wn);
         float fresnel=.045+.77*pow(1.-abs(dot(v,wn)),4.);
         vec3 bed=mix(vec3(.11,.47,.45),vec3(.025,.16,.23),smoothstep(0.,10.,data.x));
@@ -236,10 +271,11 @@
         vec3 reflected=sky(normalize(vec3(r.x,max(0.,r.y),r.z)));
         c=mix(bed,reflected,fresnel)+.027*wave+.12*chop+.18*fine;
         c*=mix(1.,.82,shallow*(1.-weights.w));
-        c+=vec3(1.,.92,.78)*pow(max(0.,dot(r,normalize(vec3(-.52,.82,.38)))),240.);
+        c+=vec3(1.,.92,.78)*pow(max(0.,dot(r,sun)),240.);
         float wash=noise(q*.30+clock*.13);
-        float foam=(1.-smoothstep(.04,.55,data.x))*smoothstep(.42,.78,wash+chop*.65+wave*.18);
+        float foam=marine*(1.-smoothstep(.04,.55,data.x))*smoothstep(.42,.78,wash+chop*.65+wave*.18);
         foam*=.4+.6*mgVis(2.,fp);
+        foam=max(foam,surf*(.55+.45*wash)*mgVis(12.,fp));
         c=mix(c,vec3(.86,.94,.9),foam*.76);
         light=1.;
       }else{
@@ -258,7 +294,7 @@
           if(weights.w>.001)soil+=material(u,dx*.29,dy*.29,4.,mask)*weights.w;
           c=mix(c,soil*(.62+c*.83),near*.91);
         }
-        float damp=weights.w*(1.-smoothstep(.05,.42,-data.x));
+        float damp=max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
         c*=1.-.24*damp;
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,near,det);
         float shoulder=1.-smoothstep(.08,.85,edge);
@@ -296,7 +332,7 @@
         float vein=noise(p.xz*14.+p.y*18.);
         c*=(.58+.67*weights.x)*(.89+.20*vein);
         c+=vec3(.035,.055,.012)*max(0.,dot(n,-sun));
-        light=.84+.34*abs(dot(n,normalize(vec3(-.52,.82,.38))));
+        light=.84+.34*abs(dot(n,sun));
       }
     }else if(kind==2){
       float fleck=(noise(p.xz*2.6+p.y*3.)-.5)*.46+(noise(p.xy*12.)-.5)*.27;
@@ -310,7 +346,11 @@
       if(loaded>.5)stone=texture(photos,vec3(q.yz,3.)).rgb*w.x
         +texture(photos,vec3(q.xz,3.)).rgb*w.y+texture(photos,vec3(q.xy,3.)).rgb*w.z;
       float crust=smoothstep(.51,.74,noise(p.xz*2.+p.y*2.5))*max(n.y,0.);
-      c*=mix(stone,vec3(.42,.45,.30),crust*.66)*1.65;
+      float h=weights.y>.5?p.y:100.;
+      float wet=1.-smoothstep(.04,.85,h+.15*mineral(p*3.));
+      stone=stoneFinish(stone,p,h,wet);
+      c*=mix(stone,vec3(.42,.45,.30),crust*.58*(1.-wet))*1.65*(1.-.49*wet);
+      c+=wet*.34*pow(max(0.,dot(n,normalize(sun+view))),36.);
       light*=weights.x;
     }else if(kind==9){
       float grain=noise(p.xz*24.+p.y*17.);
@@ -321,10 +361,15 @@
       vec3 reflection=sky(reflect(-view,n));
       c=mix(c,reflection,gloss*(.10+.36*pow(1.-abs(dot(n,view)),4.)));
       c+=vec3(.57,.55,.50)*gloss*pow(max(0.,dot(n,normalize(sun+view))),44.);
+    }else if(kind==11){
+      vec3 leaf=normalize(data);
+      light=.58+.53*abs(dot(leaf,sun))+.28*pow(max(0.,dot(-view,sun)),3.);
     }else if(kind==5){
-      light=.65+.43*abs(dot(n,sun));
+      float rib=1.-smoothstep(.03,.25,abs(weights.x));
+      c*=.89+.18*rib+.1*weights.y;
+      light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
     }
-    frag=vec4(mix(c*light,haze,smoothstep(.05,1.,d/lens.z)),1.);
+    frag=vec4(mix(c*light*sceneLight,haze,smoothstep(.05,1.,d/lens.z)),1.);
   }`;
   function treeShape(sides=7,far=false){
     // A single instanced mesh interpolates between tiered conifers and rounded crowns.
@@ -433,17 +478,26 @@
     gl.activeTexture(gl.TEXTURE0);
   }
   function renderer(gl,g,surface,images){
-    const prog=gl.createProgram();
-    for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-      const sh=gl.createShader(type);
-      gl.shaderSource(sh,src);gl.compileShader(sh);
-      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
-      gl.attachShader(prog,sh);gl.deleteShader(sh);
+    function link(vertex,fragment){
+      const prog=gl.createProgram();
+      for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const sh=gl.createShader(type);
+        gl.shaderSource(sh,src);gl.compileShader(sh);
+        if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+        gl.attachShader(prog,sh);gl.deleteShader(sh);
+      }
+      gl.linkProgram(prog);
+      if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+      return prog;
     }
-    gl.linkProgram(prog);
-    if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+    const prog=link(vertex,fragment);
+    let skyProgram,skyRenderer;
+    if(root.AtmosphereStudio?.travelSky)try{
+      skyRenderer=root.AtmosphereStudio.travelSky(gl);
+      skyProgram=link(skyRenderer.vertex,skyRenderer.fragment);
+    }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
-    const U={};for(const name of ['eye','rot','lens','kind','clock','vehicleOrigin','vehiclePose'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehiclePose'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -462,21 +516,26 @@
       const skeleton=V.growTree(V.resolveTreeParams(species,{seed:4211}));
       for(const lod of [1,2]){
         const vertices=V.meshTree(skeleton,lod,.35).array();
-        const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-        buffer(gl.ARRAY_BUFFER,vertices);attr(0,3,10,0);attr(1,3,10,3);attr(2,3,10,6);attr(5,1,10,9);
-        const b=buffer(gl.ARRAY_BUFFER,new Float32Array(6));
-        attr(3,4,6,0);attr(4,2,6,4);
-        gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
-        models.push({vao,b,vertices:vertices.length/10,instances:0});
+        models.push(plantMesh(vertices));
       }
     }
+    function plantMesh(vertices){
+      const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+      buffer(gl.ARRAY_BUFFER,vertices);attr(0,3,10,0);attr(1,3,10,3);attr(2,3,10,6);attr(5,1,10,9);
+      const b=buffer(gl.ARRAY_BUFFER,new Float32Array(6));
+      attr(3,4,6,0);attr(4,2,6,4);
+      gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+      return {vao,b,vertices:vertices.length/10,instances:0};
+    }
+    const ferns=root.VegFerns?['nyfern','sensitive'].map(id=>
+      plantMesh(root.VegFerns.generateFern(id,{seed:4211,quality:.35}).lods[1])):[];
     gl.bindVertexArray(null);
     const farShape=treeShape(4,true),farTrees=buffer(gl.ARRAY_BUFFER,farShape.verts);
     const farCrowns=buffer(gl.ELEMENT_ARRAY_BUFFER,farShape.indices);
     const shape=treeShape(),trees=buffer(gl.ARRAY_BUFFER,shape.verts);
     const crowns=buffer(gl.ELEMENT_ARRAY_BUFFER,shape.indices);
     const grid=buffer(gl.ELEMENT_ARRAY_BUFFER,T.indices);
-    function make(verts,index,forest=false,far=false){
+    function make(verts,index,forest=false,far=false,terrain=false){
       const vao=gl.createVertexArray();gl.bindVertexArray(vao);
       const b=buffer(gl.ARRAY_BUFFER,verts);
       if(forest){
@@ -484,30 +543,31 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,far?farTrees:trees);
       }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
-      const stride=forest?9:T.STRIDE;
+      const stride=forest?9:terrain?T.STRIDE:T.PROP_STRIDE;
+      if(terrain)attr(6,1,stride,T.PROP_STRIDE);
       attr(0,3,stride,0);attr(1,3,stride,3);attr(2,3,stride,6);
       if(!forest)attr(5,4,stride,9);
       return {vao,b,count:verts.length/6};
     }
     // Reuse the Studio rock generator. Each shape has one instance buffer,
     // rebuilt only when the travel tiles around the camera change.
-    const rocks=root.OzoneRockGen?['cobble','block','boulder'].map((kind,index)=>{
-      const rock=root.OzoneRockGen.make(kind,425+index,{levels:[1]}).lods[0];
-      const vertices=new Float32Array(rock.length/10*T.STRIDE);
-      for(let i=0,j=0;i<rock.length;i+=10,j+=T.STRIDE){
+    const rocks=root.OzoneRockGen?['cobble','block','boulder','slab','shelf'].map((kind,index)=>{
+      const rock=root.OzoneRockGen.make(kind,425+index,{levels:[index>1?2:1]}).lods[0];
+      const vertices=new Float32Array(rock.length/10*T.PROP_STRIDE);
+      for(let i=0,j=0;i<rock.length;i+=10,j+=T.PROP_STRIDE){
         vertices.set([rock[i],rock[i+1],rock[i+2],.85,.83,.78,rock[i+3],rock[i+4],rock[i+5],rock[i+9]],j);
       }
       const mesh=make(vertices,grid);
       const instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0));
       attr(3,4,6,0);attr(4,2,6,4);
       gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
-      return {...mesh,instances,count:0,vertices:vertices.length/T.STRIDE};
+      return {...mesh,instances,count:0,vertices:vertices.length/T.PROP_STRIDE};
     }):[];
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
     const vehicles=new Map();
     function vehicleMesh(id,data){
-      if(!gl.isContextLost()&&!vehicles.has(id))vehicles.set(id,{...make(data,grid),vertices:data.length/T.STRIDE});
+      if(!gl.isContextLost()&&!vehicles.has(id))vehicles.set(id,{...make(data,grid),vertices:data.length/T.PROP_STRIDE});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
@@ -527,7 +587,7 @@
       if(id===last)return;
       last=id;frame++;
       const split=new Set();
-      land=T.tiles(s,surface.limit,previousSplit,split).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid)));
+      land=T.tiles(s,surface.limit,previousSplit,split).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid,false,false,true)));
       previousSplit=split;
       forest=[];
       if(s.agl<355){
@@ -575,16 +635,25 @@
         }
       }
       grass=[];
+      const fronds=ferns.map(()=>[]);
       if(full&&s.agl<32){
         const cx=Math.floor(s.x/8),cz=Math.floor(s.z/8);
         for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){
           const m=get('g/'+i+'/'+j,()=>{
             const points=surface.grassBlock(i,j);
-            return points.length?make(points,crowns,true):{count:0};
+            return points.length?{...make(points,crowns,true),ferns:ferns.length?surface.fernSites(points):null}:{count:0};
           });
           if(m.count)grass.push(m);
+          // Allow for the whole 8 m camera cell between buffer updates.
+          if(Math.hypot(i-cx,j-cz)<4)m.ferns?.forEach((sites,k)=>fronds[k].push(...sites));
         }
       }
+      ferns.forEach((m,i)=>{
+        m.instances=fronds[i].length/6;
+        if(!m.instances)return;
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(fronds[i]),gl.DYNAMIC_DRAW);
+      });
       if(rocks.length){
         const groups=rocks.map(()=>[]);
         if(full&&s.agl<80){
@@ -641,16 +710,30 @@
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       gl.uniform3f(U.lens,w/h,Math.max(.12,s.agl*.012),Math.min(g.span+12000,3500+Math.max(0,s.y)*5));
       gl.uniform1f(U.clock,time*.001);
+      const sky=s.sky || root.AtmosphereStudio?.current?.();
+      gl.uniform3fv(U.keyLight,sky?.keyDir||[-.5,.8,.33]);
+      gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
+      gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
+      gl.uniform1f(U.daylight,sky?.day??1);
+      // Travel writes directly to an sRGB canvas. Lift the shadows with
+      // the same night light that illuminates the Studio's forest.
+      gl.uniform3fv(U.sceneLight,sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(
+        Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1]);
+      gl.uniform4fv(U.uSea,root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir));
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
-      gl.bindVertexArray(null);gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindVertexArray(null);
+      if(sky&&skyProgram){
+        skyRenderer.draw(skyProgram,sky,[ex,ey,ez],s.yaw,pitch,w/h,time*.001);
+        gl.useProgram(prog);
+      }else{gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);}
       gl.enable(gl.DEPTH_TEST);gl.uniform1i(U.kind,0);
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
       gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
       gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
-      gl.drawArrays(gl.TRIANGLES,0,decks.length/T.STRIDE);
+      gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
       gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
-      gl.drawArrays(gl.TRIANGLES,0,rails.length/T.STRIDE);
+      gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
       if(showVehicle&&vehicle){
         gl.uniform1i(U.kind,7);gl.bindVertexArray(vehicle.vao);
         gl.uniform3f(U.vehicleOrigin,s.x,s.y-s.vehicle.eye[1],s.z);
@@ -671,6 +754,11 @@
       for(const m of grass){
         gl.bindVertexArray(m.vao);
         gl.drawArraysInstanced(gl.TRIANGLES,0,72,m.count);
+      }
+      gl.uniform1i(U.kind,11);
+      for(const m of ferns)if(m.instances){
+        gl.bindVertexArray(m.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.instances);
       }
       gl.uniform1i(U.kind,4);
       for(const m of models)if(full&&m.instances){
@@ -701,7 +789,8 @@
       .is-trip .route-panel{position:absolute;left:12px;top:64px;max-width:min(310px,calc(100% - 40px));padding:9px;background:#10241ff2;border:1px solid #d2e3cb55;border-radius:10px;color:white;font:13px system-ui;z-index:2}
       .is-trip .route-panel select{max-width:100%;margin:4px 8px 4px 0;padding:6px;background:#132e2b;color:white;border:1px solid #c1d6ce;border-radius:4px}
       .is-trip .route-panel p{margin:7px 0}
-      .is-trip nav{left:12px;top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;max-width:calc(100% - 42px)}
+      .is-trip .sky-select{height:42px;min-width:70px;max-width:110px;background:#132e2bdd;color:white;border:1px solid #c1d6ce4d;border-radius:6px;font:600 12px system-ui}
+      .is-trip nav{left:12px;top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;max-width:calc(100% - 250px)}
       .is-trip button{height:42px;border:1px solid #c1d6ce4d;border-radius:6px;background:#132e2bdd;color:#fff;padding:0 13px;font:600 13px system-ui;touch-action:none}
       .is-trip button[aria-pressed=true],.is-trip button:active{background:#d0f2a0;color:#132920}
       .is-trip button:disabled{opacity:.47}
@@ -735,7 +824,8 @@
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
-    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="keys-toggle" aria-pressed="false">Keys</button><button class="detail" aria-pressed="true">Detail</button></nav>
+    <button class="fast">Boost</button><button class="village">Village</button><button class="tour">Road tour</button><button class="routes" aria-expanded="false" aria-controls="island-route-panel">Route</button><button class="chase" aria-pressed="false" hidden>Chase</button><button class="keys-toggle" aria-pressed="false">Keys</button><button class="detail" aria-pressed="true">Detail</button>
+    <select class="sky-select" aria-label="Island sky and lighting" hidden></select></nav>
     <section id="island-route-panel" class="route-panel" hidden>
       <label>Destination <select class="destination"></select></label>
       <p class="route-status" role="status"></p>
@@ -788,6 +878,20 @@
       console.error(e);
       document.getElementById('pwStatus').textContent='Could not open Island Travel. '+e.message;
       return false;
+    }
+    // Choose a look for the trip without changing the saved editing square.
+    const AM=root.OzoneAtmosphere,skySelect=$('.sky-select');
+    if(AM){
+      skySelect.hidden=false;
+      skySelect.add(new Option('Studio sky',''));
+      for(const look of AM.SKIES)if(!look.engine&&look.id!=='underwater')skySelect.add(new Option(look.name,look.id));
+      skySelect.onchange=()=>{
+        const id=skySelect.value,look=id&&AM.byId(id);
+        const moon=root.nightMoon?.(look?.params?.moon??.5);
+        s.sky=look?AM.compute(id,{moon:moon?.phase??look.params.moon},look.hour,
+          {glow:moon?.glow??.55,moonOff:!!moon?.off,moonGain:moon?.gain??1}):null;
+        canvas.focus();
+      };
     }
     const fleet=root.OzonePlanetDrive,vehicleSelect=$('.vehicle');
     let vehicleError='';

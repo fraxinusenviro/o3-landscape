@@ -73,13 +73,20 @@
   const VS = `#version 300 es
 precision highp float;
 layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;layout(location=3)in vec3 m;
-uniform mat4 vp;out vec3 P,N,C,M;
-void main(){P=p;N=n;C=c;M=m;gl_Position=vp*vec4(p,1.);}`;
+${OzoneMarine.GLSL}
+uniform float motion;uniform mat4 vp;out vec3 P,N,C,M;
+void main(){P=p;N=n;C=c;M=m;
+ if(m.x>6.5&&abs(motion-2.)<.5){
+   float foam;
+   P.y+=oceanWave(vec3(p.x,0.,p.z),vec3(0.,1.,0.),m.z,1.,foam).x;
+ }
+ gl_Position=vp*vec4(P,1.);}`;
   // M.x: 0..4 a rock's finish (water-worn, coarse grain, stratified, moss and lichen, tide-stained), 6 ground, 7 water.
-  // M.y: metres above the water there (for water: how near its edge, 0..1). M.z: 1 on the bank.
+  // M.y: metres above the water there (for water: how near its edge, 0..1). M.z: 1 on the bank, local depth for marine water.
   // motion: 0 running, 1 still, 2 breaking on a shore (the land toward -x), 3 tidal.
   const FS = `#version 300 es
 precision highp float;
+${OzoneMarine.GLSL}
 in vec3 P,N,C,M;uniform vec3 eye,tone0,tone1;uniform float time,detail,motion,wet,far;out vec4 frag;
 float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -91,12 +98,26 @@ void main(){
   if(motion<.5){ph=q.y*1.65-time*2.2+sin(q.x*2.2+q.y*.35)*.9;w=sin(ph)+.48*sin(q.x*5.4+q.y*2.1-time*3.3)+.23*sin(q.y*7.1-q.x*2.2-time*5.4);nw=normalize(vec3(.055*sin(ph+q.x),1.,.097*w));
    seams=smoothstep(.91,.996,M.y)*smoothstep(.08,.65,.5+.5*sin(q.y*5.8-time*1.1+q.x*3.6));}
   else if(motion<1.5){ph=q.y*.8+q.x*.5-time*.45+sin(q.x*.7-q.y*.4)*.8;w=.5*sin(ph)+.3*sin(q.x*3.1-q.y*2.3+time*.7)+.16*sin(q.y*6.3+q.x*4.1-time*1.1);nw=normalize(vec3(.03*sin(ph+q.x),1.,.04*w));seams=smoothstep(.93,.999,M.y)*.25;}
-  else if(motion<2.5){ph=q.x*1.05+time*1.5+sin(q.y*.33+q.x*.2)*1.1;w=sin(ph)+.42*sin(q.x*3.9+q.y*1.7+time*2.4)+.2*sin(q.y*6.1+q.x*2.2+time*3.6);nw=normalize(vec3(.11*w,1.,.04*sin(ph+q.y)));
-   float run=.5+.5*sin(time*1.15+q.y*.55+sin(q.y*.21)*2.);seams=smoothstep(.72-.2*run,.985,M.y)*(.45+.55*run)*smoothstep(.25,.7,noise(vec3(q*3.2,time*.6))+.35*run)*2.2;}
+  else if(motion<2.5){
+   float foam;
+   vec4 wave=oceanWave(vec3(P.x,0.,P.z),vec3(0.,1.,0.),M.z,1.,foam);
+   vec2 flow=q+vec2(time*.55,-time*.16);
+   float ripple=noise(vec3(flow*vec2(1.9,4.1),time*.72))-.5;
+   float crossSea=noise(vec3(flow.yx*vec2(1.8,3.5)+ripple,7.+time*.41))-.5;
+   w=wave.x;nw=normalize(vec3(.14*ripple,1.,.19*crossSea)-wave.yzw);
+   float lace=noise(vec3(q*3.2,time*.6))+.4*noise(vec3(q*9.6,time));
+   seams=foam*smoothstep(.26,.85,lace)*3.5;}
   else{ph=q.y*.9-time*.7+sin(q.x*1.2+q.y*.3)*.9;w=.6*sin(ph)+.3*sin(q.x*3.4+q.y*1.6-time*1.2)+.15*sin(q.y*5.1-q.x*2.-time*1.9);nw=normalize(vec3(.04*sin(ph+q.x),1.,.06*w));seams=smoothstep(.93,.997,M.y)*.5*smoothstep(.2,.7,.5+.5*sin(q.y*3.1-time*.5+q.x*2.6));}
   float fres=pow(1.-max(.0,dot(en,nw)),3.6),gleam=pow(max(0.,dot(nw,normalize(sun+en))),50.);
   vec3 rgb=mix(tone0,tone1,fres*.82)+gleam*.28+seams*.14+max(0.,w)*.022;
-  frag=vec4(mix(rgb,vec3(.30,.42,.45),fog*.55),clamp(.29+.37*fres+seams*.11+(motion>.5&&motion<1.5?.12:0.),0.,.92));return;}
+  float alpha=.29+.37*fres+seams*.11+(motion>.5&&motion<1.5?.12:0.);
+  if(abs(motion-2.)<.5){
+   float deep=1.-exp(-M.z*.44);
+   rgb=mix(rgb,vec3(.045,.19,.24),deep*.74*(1.-fres));
+   rgb=mix(rgb,vec3(.91,.97,.94),smoothstep(.38,3.4,seams));
+   alpha+=.56*deep;
+  }
+  frag=vec4(mix(rgb,vec3(.30,.42,.45),fog*.55),clamp(alpha,0.,.96));return;}
  vec3 nm=normalize(N);float f=length(fwidth(P)),s=noise(P*3.1),micro=noise(P*43.)-.5;
  float grain=(noise(P*19.)-.5)*(1.-smoothstep(.05,.2,f));
  float line=noise(vec3(P.x*.47,P.y*20.+P.z*.44,P.z*.64));
@@ -124,7 +145,7 @@ void main(){
     try { const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); }
     catch (e) { fail(e.message); gl = null; lost = true; return false; }
-    for (const n of ['vp', 'eye', 'tone0', 'tone1', 'time', 'detail', 'motion', 'wet', 'far']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['vp', 'eye', 'tone0', 'tone1', 'time', 'detail', 'motion', 'wet', 'far', 'uSea']) U[n] = gl.getUniformLocation(prog, n);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; gl = null; parts = []; fail('The 3D graphics context was lost. Close and open the Water Lab to restore the specimen.'); });
     return true;
   }
@@ -175,6 +196,7 @@ void main(){
     gl.viewport(0, 0, w, h); gl.clearColor(.102, .155, .18, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
     const dd = cam.d * Math.max(1, 1.05 * h / w), eye = [cam.t[0] + dd * Math.cos(cam.el) * Math.sin(cam.az), cam.t[1] + dd * Math.sin(cam.el), cam.t[2] + dd * Math.cos(cam.el) * Math.cos(cam.az)], far = Math.max(1, built.B / 13), k = K();
     gl.uniformMatrix4fv(U.vp, false, matrix(eye, cam.t, w / h, 210 * far + dd)); gl.uniform3fv(U.eye, eye); gl.uniform1f(U.time, t * .001); gl.uniform1f(U.detail, P().grain); gl.uniform1f(U.far, far * Math.max(1, dd / 80));
+    gl.uniform4fv(U.uSea, OzoneMarine.state(t*.001, 14, 90));
     gl.uniform3fv(U.tone0, k.tone[0]); gl.uniform3fv(U.tone1, k.tone[1]); gl.uniform1f(U.motion, MOTION[k.motion] || 0); gl.uniform1f(U.wet, ST.waterOn ? 1 : 0);
     for (let i = 0; i < (ST.waterOn ? 4 : 3); i++) { const p = parts[i]; if (!p.count) continue; gl.bindVertexArray(p.v); if (i === 3) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } gl.drawArrays(gl.TRIANGLES, 0, p.count); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);

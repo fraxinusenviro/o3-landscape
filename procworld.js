@@ -171,10 +171,11 @@
     outcrop: [[134, 132, 128], 0, 0.8], saltmarsh: [[150, 160, 92], 0, 0.8], mudflat: [[120, 104, 88], 0, 0.8], sandbeach: [[224, 208, 160], 0, 0.8], gravelbeach: [[168, 162, 150], 0, 0.8], cobblebeach: [[142, 134, 122], 0, 0.8], dune: [[214, 200, 140], 0, 0.8],
     // Laid out only on a square landed from a planet (planet.js's LANDED), which brings the globe's biomes with it.
     desert: [[206, 178, 126], 0, 0.8], tundra: [[134, 132, 100], 0, 0.8], drygrass: [[160, 150, 90], 0, 0.8], bare: [[150, 146, 140], 0, 0.8],
+    wavecut: [[97, 100, 97], 0, 0.9],
   };
   const LABELS = { sprucefir: 'Spruce–fir forest', mixedwood: 'Acadian mixedwood', hardwood: 'Tolerant hardwood', hemlock: 'Hemlock grove', pine: 'White pine', redpine: 'Red pine', jackpine: 'Jack pine', birch: 'Young birch and maple', swamp: 'Treed swamp', floodplain: 'Floodplain forest', krummholz: 'Coastal krummholz', burnt: 'Burnt forest',
     bog: 'Open bog', fen: 'Fen', marsh: 'Marsh', sedgemeadow: 'Sedge meadow', thicket: 'Alder thicket', regen: 'Regenerating cut', meadow: 'Meadow', wildflower: 'Wildflower meadow', pasture: 'Pasture', blueberry: 'Blueberry field', barren: 'Heath barren', lichen: 'Lichen barren',
-    outcrop: 'Rock outcrop', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune', desert: 'Desert', tundra: 'Tundra', drygrass: 'Dry grassland', bare: 'Bare ground' };
+    outcrop: 'Rock outcrop', wavecut: 'Wave-cut shore', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune', desert: 'Desert', tundra: 'Tundra', drygrass: 'Dry grassland', bare: 'Bare ground' };
 
   /** The biome of every cell of an n × n raster over the square (cell centres, row 0 north), as paint.js keeps paint:
    *  { n, grid (0 = water, else an index into brushes, from 1), brushes [{ b, d, a }], share { id: 0..1 }, water 0..1, min, max }. */
@@ -213,7 +214,8 @@
       let b = null;
       if (world.salt) {
         const sheltered = shore > 0.05 && slope < 3.5;
-        if (d < 0.3 && slope < 3 && shore > -0.15) b = 'mudflat';
+        if (d < 4.5 && near < 55 && slope > 10 && shore < 0.12) b = 'wavecut';
+        else if (d < 0.3 && slope < 3 && shore > -0.15) b = 'mudflat';
         else if (d < 1.0 && sheltered) b = 'saltmarsh';
         else if (d < 1.5) b = slope > 7 || shore < -0.55 ? 'cobblebeach' : shore < -0.25 ? 'gravelbeach' : shore < 0.05 ? 'sandbeach' : 'saltmarsh';
         else if (d < 4 && near < 80 && shore < 0.1 && shore > -0.3 && slope < 12) b = 'dune';

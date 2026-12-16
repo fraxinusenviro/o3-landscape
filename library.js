@@ -75,6 +75,8 @@ function renderLibraryPanel(models) {
       if (rock) SPECIES[key] = { ...SPECIES.rock, name: M.name, lod: [view], fade: view, moss: M.moss ?? 0.3, own: tex, ownN: ntex, stone: true, sized: 1, library: M };
       else SPECIES[key] = { name: M.name, lod: [view], fade: view, tint: [[.80, .90, .78], [1.06, 1.05, .92]], bark: [[.3, .3, .2], [.4, .4, .3]], barkStyle: 1, wind: [.035, .03, 3.2], trans: .5,
         proj: regVec(REG.fern[0]), projScale: 1, avg: [.26, .38, .15], own: tex, ownN: ntex, library: M };
+      const herb = ['fern','tallfern','forb','sedge','grass','rush','tussock','cattail','cottongrass'].includes(M.role);
+      if (herb) SPECIES[key].trans = .58;
       if (M.role === 'sapling') Object.assign(SPECIES[key], { wind: [.012, .02, 3.6], tint: [[.82, .9, .82], [1.04, 1.04, .96]] });
       if (M.tint) SPECIES[key].tint = M.tint;
       if (['grass', 'sedge', 'rush', 'cattail', 'cottongrass', 'tussock'].includes(M.role)) SPECIES[key].wind = [M.role === 'cattail' ? 0.05 : M.role === 'tussock' ? 0.07 : 0.11, 0.02, 3.4]; // grasses sway from the base
@@ -89,6 +91,14 @@ function renderLibraryPanel(models) {
           R = D / 2 / H, n = ps.reduce((t, p) => t + p.idx.length, 0), out = new Float32Array(n * 10); let o = 0;
         for (const p of ps) for (const i of p.idx) { const k = i * 8, x = (p.v[k] - cx) / unit, y = (p.v[k + 1] - base) / unit, z = (p.v[k + 2] - cz) / unit, nl = Math.hypot(p.v[k + 3], p.v[k + 4], p.v[k + 5]) || 1;
           out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = p.v[k + 3] / nl; out[o + 4] = p.v[k + 4] / nl; out[o + 5] = p.v[k + 5] / nl; out[o + 6] = p.v[k + 6]; out[o + 7] = p.v[k + 7]; out[o + 8] = rock ? 7 : 6;
+          // Soften flat card lighting towards the outside of the clump. Keep
+          // the photographed normal map in charge where the scan has one.
+          if (herb && !ntex) {
+            const bend = .19 * Math.min(1, Math.max(0, y)) / Math.max(.1, R);
+            const nx = out[o+3] + bend*x, ny = out[o+4] + .12, nz = out[o+5] + bend*z;
+            const scale = 1 / (Math.hypot(nx, ny, nz) || 1);
+            out[o+3] = nx*scale; out[o+4] = ny*scale; out[o+5] = nz*scale;
+          }
           // A vertex-coloured plant (COLOR_0, linear) carries its colour, sRGB like a photograph's, as red and green in uv and
           // blue in the fraction of part 8 (the shader's vertex-colour branch), kept off the whole number: a part of exactly 8 can be
           // interpolated to 7.9999…, which would read back as full blue.

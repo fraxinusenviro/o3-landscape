@@ -64,6 +64,8 @@
     if (K.horizontal) { const n = norm([R(-0.15, 0.15), 1, R(-0.15, 0.15)]); planes.push([n, ext(n) * R(0.8, 0.95)]); } // a flat top
     for (let i = 0; i < K.chips; i++) { const c = norm([R(-1, 1) * ax[0], R(-0.2, 1) * ax[1], R(-1, 1) * ax[2]]), n = norm([c[0] / ax[0], c[1] / ax[1], c[2] / ax[2]]); planes.push([n, ext(n) * R(0.86, 0.97)]); }
     const soft = Math.max(1e-3, K.round * 0.12), bedGap = K.bed ? K.bed[1] * ax[1] * 2 : 0, bedOff = R(0, 1);
+    // One dipping set of beds and an oblique joint per stone, held across LODs.
+    const dip = norm([R(-.14,.14), 1, R(-.14,.14)]), joint = dir(false), offset = R(-.26,.26);
     // The surface along one direction: the soft minimum of the solid and the planes, then its lumps, cracks, pits and beds.
     const radius = (d) => { const ts = [ext(d)]; for (const [n, h] of planes) { const c = dot(d, n); if (c > 1e-4) ts.push(h / c); }
       let m = Infinity; for (const t of ts) m = Math.min(m, t); let s = 0; for (const t of ts) s += Math.exp(-(t - m) / soft); let rr = m - soft * Math.log(s);
@@ -71,8 +73,21 @@
       rr *= 1 + K.lump * 2 * ((N(q[0], q[1], q[2]) - 0.5) + 0.5 * (N(q[0] * 2.1 + 5, q[1] * 2.1, q[2] * 2.1) - 0.5));
       if (K.crack) { const c = 1 - Math.abs(2 * Nc(q[0] * 1.6, q[1] * 1.6, q[2] * 1.6) - 1); rr -= K.crack * sstep(0.9, 0.985, c); }
       if (K.pit) rr -= K.pit * sstep(0.68, 0.8, Np(q[0] * 3, q[1] * 3, q[2] * 3));
-      if (bedGap) { const y = (d[1] * rr) / bedGap + bedOff, f = y - Math.floor(y); rr -= K.bed[0] * (1 - Math.abs(d[1])) * (1 - sstep(0, 0.3, Math.min(f, 1 - f))); }
-      return rr; };
+      const warp = Np(q[0] + 2, q[1], q[2]) - .5;
+      if (bedGap) {
+        const y = dot(d, dip) * rr / bedGap + bedOff + .32 * warp;
+        const seam = 1 - sstep(0, .31, Math.abs(y - Math.round(y)));
+        rr -= K.bed[0] * (1 - Math.abs(dot(d, dip))) * seam * (1 + .65 * warp);
+      }
+      if (K.crack) {
+        // Split out a wedge at the daylighting end of the fracture.
+        const seam = dot(joint, d) * rr + offset + .08 * warp;
+        rr -= K.crack * (1 - sstep(.008, .10, Math.abs(seam))) * (.6 + 1.4 * sstep(-.2,.75,d[1]));
+      } else {
+        // A stream-worn cobble retains a broad abraded face and a rounded shoulder.
+        rr *= 1 - .065 * sstep(.46, .93, dot(d, joint));
+      }
+      return Math.max(.06, rr); };
     const levels = opt.levels || [3, 2, 1], out = [], tris = []; let height = 1;
     const fine = ico(levels[0]), Rf = fine.verts.map(radius), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     fine.verts.forEach((d, i) => { for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], d[q] * Rf[i]); hi[q] = Math.max(hi[q], d[q] * Rf[i]); } });
@@ -85,7 +100,9 @@
         return clamp((0.5 + 0.5 * Math.pow(h, 0.6)) * (1 - 0.45 * hol) * (1 - 0.25 * sstep(0.2, -0.6, S.verts[i][1])), 0.25, 1); });
       const A = new Float32Array(S.faces.length * 30); let o = 0;
       for (const [a, b, c] of S.faces) { const fn = norm(cross(sub(P[b], P[a]), sub(P[c], P[a])));
-        for (const i of [a, b, c]) { const vn = norm(VN[i]), n = norm([vn[0] + (fn[0] - vn[0]) * K.facet, vn[1] + (fn[1] - vn[1]) * K.facet, vn[2] + (fn[2] - vn[2]) * K.facet]), d = S.verts[i];
+        for (const i of [a, b, c]) { const vn = norm(VN[i]);
+          const facet = K.facet * (.28 + 1.16 * sstep(.012, .19, 1 - dot(vn, fn)));
+          const n = norm([vn[0] + (fn[0] - vn[0]) * facet, vn[1] + (fn[1] - vn[1]) * facet, vn[2] + (fn[2] - vn[2]) * facet]), d = S.verts[i];
           A[o++] = P[i][0]; A[o++] = P[i][1]; A[o++] = P[i][2]; A[o++] = n[0]; A[o++] = n[1]; A[o++] = n[2]; A[o++] = Math.atan2(d[2], d[0]) / TAU + 0.5; A[o++] = P[i][1] * 30; A[o++] = 0; A[o++] = AO[i]; } }
       out.push(A); tris.push(S.faces.length); }
     return { kind, seed, lods: out, triangles: tris, height };
@@ -119,6 +136,7 @@
     if (s > 50 || cliff > 0.75) return null; // a cliff's face: the ground's own rock
     if (c.water && c.depth > 0) { if (c.depth > 6) return null; const d = sstep(6, 1, c.depth);
       return c.water === 3 ? { name: 'riverbed', den: 0.05 * d, kinds: [['cobble', 5], ['boulder', 2]], size: [0.15, 1.6], wet: 1, algae: 0.35 } : { name: 'underwater', den: 0.025 * d, kinds: [['cobble', 3], ['boulder', 3], ['block', 1]], size: [0.2, 2.2], wet: 1, algae: 0.8 }; }
+    if (c.biome === 'wavecut') return { name: 'wavecut', den: .085, kinds: [['shelf', 4], ['slab', 3], ['block', 1], ['cobble', 3]], size: [.24, 3.5], wet: .95, algae: .7 };
     if (sh < 1.2) return { name: c.seaShore ? 'beach' : 'bank', den: c.seaShore ? 0.035 : 0.06, kinds: [['cobble', 5], ['boulder', 2]], size: [0.12, c.seaShore ? 1.4 : 1.1], wet: 1 - sstep(0.1, 1.2, sh), algae: c.seaShore ? 0.2 : 0.1 };
     const foot = Math.max(sstep(36, 50, c.above || 0) * (1 - sstep(30, 42, s)), c.talus || 0); // under a cliff: the blocks fallen from it
     if (foot > 0.15) return { name: 'talus', den: 0.06 * foot, kinds: [['block', 4], ['rubble', 3], ['boulder', 2]], size: [0.25, 3.2], wet: 0, algae: 0 };
@@ -160,5 +178,22 @@
   /** A size drawn from [a, b] (m), smaller ones far commoner (most stones are small), from a number 0..1. */
   const size = (sz, t) => sz[0] + (sz[1] - sz[0]) * Math.pow(t, 2.6);
 
-  return { KINDS, OPEN, make, site, size, noise3 };
+  // Filter the veins and mineral speckle by pixel footprint at grazing angles.
+  // p is in metres, h is above mean sea level (large positive on dry land).
+  const finishGLSL = (noise) => `
+vec3 stoneFinish(vec3 base,vec3 p,float h,float wet){
+  float scale=length(fwidth(p));
+  if(scale>.14)return base;
+  float fault=${noise}(p*1.7),grain=${noise}(p*34.);
+  float s=dot(p,vec3(1.31,.68,-.74))+.48*fault+.035*grain;
+  float thin=1.-smoothstep(.006,.025+scale,abs(fract(s)-.5));
+  float detail=1.-smoothstep(.005,.045,scale);
+  base*=1.+detail*(grain-.5)*.31;
+  base=mix(base,vec3(.79,.77,.71),detail*thin*.42*smoothstep(.38,.74,fault));
+  float wrack=1.-smoothstep(-.16,.38,h+.24*(fault-.5));
+  base=mix(base,vec3(.12,.15,.065),wet*wrack*smoothstep(.31,.7,grain*.4+fault*.6)*.69);
+  float shells=smoothstep(.22,.53,h)*(1.-smoothstep(.64,1.15,h));
+  return mix(base,vec3(.74,.72,.63),detail*shells*smoothstep(.73,.87,grain)*.78);
+}`;
+  return { KINDS, OPEN, make, site, size, noise3, finishGLSL };
 });

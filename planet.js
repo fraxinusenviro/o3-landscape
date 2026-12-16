@@ -177,6 +177,7 @@
     // low fringe of a lake. After the rest, so the indices before them are as they were.
     floodplain: { name: 'Floodplain', rgb: [88, 124, 62], trees: 0.3, mix: [0.05, 0.75, 0.2], ground: [0.7, 0, 0.3, 0, 0, 0, 0, 0] },
     marsh: { name: 'Marsh', rgb: [98, 116, 72], trees: 0.03, mix: [0, 0.25, 0.75], ground: [0.65, 0.25, 0.1, 0, 0, 0, 0, 0] },
+    wavecut: { name: 'Wave-cut shore', rgb: [100, 103, 99], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.93, 0, 0.07, 0] },
   };
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
@@ -975,6 +976,14 @@ function oceanCells(M, NB, Z) {
         if (q.d < Infinity && (q.ch === 3 || q.ch === 2) && slope < 4 && q.d < (q.w * 4 + 12) * rag && e - q.Le < 2.2 && m > 0.14) return 'floodplain';
         if (q.lakeNear >= 0 && q.mask <= 0 && m > 0.38 && slope < 3 && e < H.lakeLevel(q.lakeNear) + 0.8 * rag && !H.lakes[q.lakeNear].dry) return 'marsh'; }
       if (t < 0.1) return 'ice';
+      // Only adjacent ocean qualifies. Test in the local tangent frame so
+      // the sampled shore does not depend on which cube face owns the tile.
+      if (e > 0 && e < 3.5 && slope >= 9 && slope < 48 && !(res > 12)) {
+        const fr = frame([x, y, z]), step = 32 / R, inv = 1 / Math.sqrt(1 + step * step);
+        for (const axis of [fr.e, fr.n]) for (const t of [-step, step]) {
+          if (water((x + t * axis[0]) * inv, (y + t * axis[1]) * inv, (z + t * axis[2]) * inv, 4, wo) === 1 && wo[1] < -1) return 'wavecut';
+        }
+      }
       if (slope > 41 || (slope > 32 && t < 0.3)) return 'rock';
       if (e < 1.5 && slope < 9 && !(res > 12)) return 'beach'; // a beach is a few metres wide: from far off it is not seen
       // Strange country: a few regions of a planet, some hundreds of kilometres across on a large one, where what grows is
@@ -1159,7 +1168,7 @@ function oceanCells(M, NB, Z) {
       // what there is; at 128 m, almost none), so the share of steep ground finer than the mesh is added back, as measured
       // on the planets (it grows with the cell's size, with height in the mountains, and with the slope the mesh does show).
       // Then a mountain is as rocky seen from afar as close to, and its rock does not appear as the tiles split.
-      if (!wet) { const hi = e / peak, bare = id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, sub = subSteep(slope, res, hi), cliff = 1 - (1 - sstep(33, 47, slope)) * (1 - sub), scree = (1 - cliff) * clamp(sstep(21, 31, slope) + sub * 0.7, 0, 1) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
+      if (!wet) { const hi = e / peak, bare = id === 'wavecut' || id === 'rock' || id === 'alpine' || id === 'tundra' || id === 'volcanic' || id === 'badlands' || id === 'glass' ? 1 : 0, sub = subSteep(slope, res, hi), cliff = 1 - (1 - sstep(33, 47, slope)) * (1 - sub), scree = (1 - cliff) * clamp(sstep(21, 31, slope) + sub * 0.7, 0, 1) * Math.max(sstep(0.14, 0.36, hi), bare * 0.85);
         const bp = sstep(0.52, 0.74, 0.5 + 0.5 * bn(dx * R / 38, dy * R / 38, dz * R / 38)), boulder = bp * clamp(scree * 0.9 + bare * 0.6 + sstep(0.25, 0.5, hi) * 0.4, 0, 1) * (1 - sstep(38, 44, slope));
         U8[q + 36] = Math.round(cliff * 255); U8[q + 37] = Math.round(scree * 255); U8[q + 38] = Math.round(boulder * 255); CL[o] = cliff; }
       if (!edge) { if (e < min) min = e; if (e > max) max = e; if (wet) water |= 1 << W[k]; const r2 = F[o * FW] * F[o * FW] + F[o * FW + 1] * F[o * FW + 1] + F[o * FW + 2] * F[o * FW + 2]; if (r2 > rad) rad = r2; }
@@ -1287,6 +1296,7 @@ function oceanCells(M, NB, Z) {
     }
     const waters = Hq ? { level: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; }, // a river running into a lake is the river's (as the globe's water() has it)
       // The lake's level where a place lies well inside a lake (NaN elsewhere): there its bed is the lake's even below the sea's level, as water() has it.
+      marine: (x, z) => { const d = dirAt(x, z), q = Hq.ask(...d); return q.ocean && !(q.lake >= 0 && q.mask > 0) && q.d >= q.ww / 2; },
       lakeId: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.lake >= 0 && q.mask > 0 ? q.lake : -1; }, // the globe's own lake id (-1: none)
       inLake: (x, z) => { const d = dirAt(x, z), q = Hq.ask(d[0], d[1], d[2]); return q.d >= q.ww / 2 && q.lake >= 0 && q.mask > 0 ? Hq.lakeLevel(q.lake) : NaN; },
       facts: (x, z) => { const d = dirAt(x, z); return world.waterFacts(d[0], d[1], d[2]); }, coastSlope: (x, z) => { const d = dirAt(x, z); return world.coastSlope(d[0], d[1], d[2]); } } : null;
@@ -1319,7 +1329,7 @@ function oceanCells(M, NB, Z) {
    * the nearest of its northern ones. The sea and what grows under it are water, not paint. */
   const LANDED = {
     ice: ['bare', 0.8], tundra: ['tundra', 0.8], taiga: ['sprucefir', 0.9], steppe: ['drygrass', 0.7], temperate: ['mixedwood', 0.85], grassland: ['meadow', 0.8],
-    desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], mangrove: ['swamp', 0.8],
+    desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], wavecut: ['wavecut', 0.9], mangrove: ['swamp', 0.8],
     alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], cactus: ['desert', 0.9], floodplain: ['floodplain', 0.85], marsh: ['marsh', 0.9], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
     crimson: ['hardwood', 0.85], violet: ['meadow', 0.8], azure: ['sprucefir', 0.85], gold: ['drygrass', 0.8], heath: ['barren', 0.8], glass: ['bare', 0.8],
   };

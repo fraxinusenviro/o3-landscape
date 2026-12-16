@@ -121,12 +121,23 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
   };
 
   /* ---------------------------------------------------------------- the surface */
+  // The ocean alone moves off the reference plane. The generated
+  // world identifies the marine component before the other water overlays.
   const waterV = `#version 300 es
+${OzoneMarine.GLSL}
+in vec2 aSea;out float vSea;uniform vec2 uSeaOrigin;uniform vec3 uCamera;
 in vec3 aPos;in float aLevel;in float aKind;in float aMask;uniform mat4 uProjection;uniform mat4 uView;
 out vec3 vWorld;out vec3 vNorm;out float vLevel;out float vKind;out float vMask;
-void main(){vWorld=aPos;vNorm=vec3(0.,1.,0.);vLevel=aLevel;vKind=aKind;vMask=aMask;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+void main(){
+ vWorld=aPos;vNorm=vec3(0.,1.,0.);vLevel=aLevel;vKind=aKind;vMask=aMask;vSea=aSea.x;
+ if(aSea.x>0.&&aSea.y>0.){
+   float foam;vec2 p=aPos.xz+uSeaOrigin;
+   vWorld.y+=oceanWave(vec3(p.x,0.,p.y),vNorm,aSea.y,aSea.x,foam).x*(1.-smoothstep(180.,440.,length(uCamera-aPos)));
+ }
+ gl_Position=uProjection*uView*vec4(vWorld,1.);}`;
   const waterF = `#version 300 es
-${commonFrag}
+${commonFrag}${OzoneMarine.GLSL}
+uniform vec2 uSeaOrigin;in float vSea;
 in float vLevel;in float vKind;in float vMask;uniform float uTime;uniform vec3 uSky;uniform highp sampler2D uH;uniform vec2 uExtent;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uProjection,uView; // the picture drawn so far (colour, depth), for what stands over the water to be reflected (midground.js; post.js's mirror)
 ${OzoneMidground.GLSL}${OzoneMidground.MIRROR}
@@ -140,6 +151,13 @@ void main(){
   vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float dist=length(vWorld-uCamera);
   vec2 p=vWorld.xz;float e=.3,calm=vKind>1.5&&vKind<2.5?.45:1.,r0=rip(p,uTime),rx=rip(p+vec2(e,0.),uTime),rz=rip(p+vec2(0.,e),uTime);
   float chop=calm*(1.-.85*smoothstep(40.,260.,dist))*(.35+1.1*smoothstep(.3,.7,groundNoise(p*.021+vec2(uTime*.012,uTime*.008))));vec3 n=normalize(vec3((r0-rx)*chop,1.,(r0-rz)*chop));
+  float surf=0.;
+  if(vSea>0.&&vKind<.5){
+    vec2 q=p+uSeaOrigin;
+    vec4 swell=oceanWave(vec3(q.x,0.,q.y),vec3(0.,1.,0.),depth,vSea,surf);
+    n=normalize(n-swell.yzw*(1.-smoothstep(400.,1000.,dist)));
+    surf*=.5+.5*groundNoise(q*.8+uSea.w*.29);
+  }
   // Body colour by depth: clear and bed-coloured in the shallows, dark in the deep; shallow vegetated water is tea-brown.
   vec3 deep=vKind>1.5&&vKind<2.5?vec3(.07,.07,.035):vec3(.025,.085,.11),shallow=vKind>1.5&&vKind<2.5?vec3(.20,.19,.10):vec3(.11,.25,.24);
   if(vKind>2.5){deep=vec3(.06,.08,.07);shallow=vec3(.24,.24,.18);} // flood water: silty
@@ -156,7 +174,8 @@ void main(){
   if(vKind>1.5&&vKind<2.5){float dw=smoothstep(.55,.7,groundNoise(p*.6+3.1)*.7+groundNoise(p*3.7)*.4);c=mix(c,vec3(.24,.36,.10)*(.6+.5*d),dw*.8);}
   // Clear at the edge, opaque in the deep; a thin bright line where the water meets the shore.
   float a=clamp(.18+dk*1.1+fres*.4,0.,.96)*mix(.45,1.,edgeM);c=mix(c,vec3(.85,.88,.84),max(1.-smoothstep(.0,.07,depth),1.-edgeM)*.3*(1.-smoothstep(20.,90.,dist)));
-  frag=vec4(addFog(c),a);}`;
+  c=mix(c,vec3(.85,.92,.94)*clamp(.18+uSunPower,.18,1.1),surf);
+  frag=vec4(addFog(c),max(a,surf*.94));}`;
   const program = makeProgram(waterV, waterF);
   function uploadHeights() {
     const g = surfaceGrid(); if (WATER.htex) gl.deleteTexture(WATER.htex);
@@ -167,15 +186,21 @@ void main(){
   }
   function rebuildMesh() {
     if (WATER.mesh) { gl.deleteVertexArray(WATER.mesh.vao); gl.deleteBuffer(WATER.mesh.vb); gl.deleteBuffer(WATER.mesh.ib); WATER.mesh = null; }
-    const n = WATER.n, L = WATER.level; if (!L) return; const v = new Float32Array(n * n * 6), idx = [], M = WATER.mask;
+    const n = WATER.n, L = WATER.level; if (!L) return; const v = new Float32Array(n * n * 8), idx = [], M = WATER.mask;
+    const world = S.proc, sea = world?.salt && Number.isFinite(world.level) ? world.level : null;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = (i / (n - 1) - 0.5) * S.width, z = (j / (n - 1) - 0.5) * S.depth, lv = L[k], has = !Number.isNaN(lv);
-      v.set([x, has ? S.min + (lv - S.min) * S.ve : 0, z, has ? lv : -1e9, WATER.kind[k], M ? M[k] : 1], k * 6); }
+      // Mapped water sits 3 cm above the median filled level. Exclude
+      // painted water, flood overlays, lake basins and river channels.
+      const ocean = has && sea != null && WATER.kind[k] === 0 && Math.abs(lv-sea-.03) < .01 &&
+        (world.waters?.marine?.(x,z) ?? true);
+      const fetch = ocean ? (world.swell?.(x,z) ?? 1) : 0;
+      v.set([x, has ? S.min + (lv - S.min) * S.ve : 0, z, has ? lv : -1e9, WATER.kind[k], M ? M[k] : 1, fetch, ocean ? lv - rawHeightAt(x,z) : 0], k * 8); }
     // A quad where all four corners have water and some corner lies under it (the rest of the laid-past margin is dropped).
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
       if (Number.isNaN(L[a]) || Number.isNaN(L[b]) || Number.isNaN(L[c]) || Number.isNaN(L[d])) continue; idx.push(a, c, b, b, c, d); }
     if (!idx.length) return;
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-    for (const [nm, c, o] of [['aPos', 3, 0], ['aLevel', 1, 12], ['aKind', 1, 16], ['aMask', 1, 20]]) { const loc = gl.getAttribLocation(program, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, c, gl.FLOAT, false, 24, o); }
+    for (const [nm, c, o] of [['aPos', 3, 0], ['aLevel', 1, 12], ['aKind', 1, 16], ['aMask', 1, 20], ['aSea', 2, 24]]) { const loc = gl.getAttribLocation(program, nm); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, c, gl.FLOAT, false, 32, o); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW); gl.bindVertexArray(null);
     WATER.mesh = { vao, vb, ib, count: idx.length };
   }
@@ -184,6 +209,9 @@ void main(){
   window.drawWater = function (proj, view, time) {
     const m = WATER.mesh; if (!m || S.bare) return;
     commonUniforms(program, proj, view, time); const fc = getFogColor(); uniform3(program, 'uSky', [fc[0] * 0.62 + 0.08, fc[1] * 0.72 + 0.1, fc[2] * 0.8 + 0.16]);
+    const A = window.AtmosphereStudio?.current();
+    gl.uniform4fv(gl.getUniformLocation(program, 'uSea'), OzoneMarine.state(time, A?.cloudSpeed, A?.windDir));
+    gl.uniform2fv(gl.getUniformLocation(program, 'uSeaOrigin'), S.proc?.seaOrigin || [0, 0]);
     gl.uniform2f(gl.getUniformLocation(program, 'uExtent'), S.width, S.depth);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, WATER.htex); gl.uniform1i(gl.getUniformLocation(program, 'uH'), 6);
     // The picture so far, to reflect (post.js). Without the frame pipeline, or in a view read against a legend: the sky alone.

@@ -77,6 +77,8 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       note: 'Sand, with a little beach grass (marram) toward its back.' },
     gravelbeach: { group: 'Shore', label: 'Gravel beach', color: [0.62, 0.60, 0.56], cls: 'coastal', trees: 0, shrubs: 0, ground: 0.1, tex: { gravel: 0.75, sand: 0.25 }, rocks: { density: 0.15, size: [0.06, 0.2] }, plants: { grass: 0.6, _: 0 },
       note: 'Shingle: gravel and pea stone with a little sand.' },
+    wavecut: { group: 'Shore', label: 'Wave-cut shore', color: [0.38, 0.39, 0.38], cls: 'coastal', trees: 0, shrubs: 0, ground: 0, tex: { rock: 0.78, cobble: 0.22 }, rocks: { density: 0.77, size: [0.22, 2.8] }, plants: { _: 0 },
+      note: 'Exposed marine ledges, fractured blocks and storm cobbles with a dark splash zone.' },
     cobblebeach: { group: 'Shore', label: 'Cobble beach', color: [0.55, 0.50, 0.44], cls: 'coastal', trees: 0, shrubs: 0, ground: 0.05, tex: { cobble: 1 }, rocks: { density: 0.55, size: [0.12, 0.45] }, plants: { _: 0 },
       note: 'Rounded cobbles and boulders, as on a storm beach or a river bar.' },
     // Rock and lichen

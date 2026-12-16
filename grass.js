@@ -163,7 +163,7 @@
   const BIOME_GRASS = {
     sprucefir: ['hair', 0.15], mixedwood: ['hair', 0.22], hardwood: ['hair', 0.22], hemlock: ['hair', 0.08], pine: ['hair', 0.35], redpine: ['hair', 0.3], jackpine: ['hair', 0.4], birch: ['meadow', 0.35],
     swamp: ['sedge', 0.45], bog: ['sedge', 0.16], marsh: ['sedge', 0.85], thicket: ['sedge', 0.5], regen: ['meadow', 0.5], meadow: ['meadow', 0.9], pasture: ['lawn', 0.95], barren: ['hair', 0.5], bare: ['hair', 0.08],
-    openwater: null, shallows: ['sedge', 0.6], saltmarsh: ['sedge', 0.9], mudflat: null, sandbeach: ['dune', 0.3], gravelbeach: ['dune', 0.12], cobblebeach: null, lichen: ['hair', 0.2], outcrop: ['hair', 0.12],
+    openwater: null, shallows: ['sedge', 0.6], saltmarsh: ['sedge', 0.9], mudflat: null, sandbeach: ['dune', 0.3], gravelbeach: ['dune', 0.12], cobblebeach: null, wavecut: null, lichen: ['hair', 0.2], outcrop: ['hair', 0.12],
     wildflower: ['meadow', 0.75], burnt: ['hair', 0.3],
     dune: ['dune', 0.75], fen: ['sedge', 0.55], sedgemeadow: ['sedge', 0.95], krummholz: ['hair', 0.15], blueberry: ['hair', 0.25], floodplain: ['meadow', 0.3] };
   const CLASS_GRASS = { forest: ['hair', 0.18], harvest: ['meadow', 0.4], brush: ['meadow', 0.45], dead: ['hair', 0.35], treated: ['hair', 0.3], meadow: ['sedge', 0.7], barren: ['hair', 0.45], bog: ['sedge', 0.5],
@@ -400,9 +400,12 @@ void main(){
  // width: a tapering leaf, or a thin stem carrying its seed head in the top quarter; far blades stay at least ~0.6 px wide
  float w0=P0.z,w=head?(t<.74?w0*.35:t<.99?w0*1.9:0.):(t<.99?w0*(1.-.8*pow(t,1.5)):0.);
  float pix=d*uLod.w*.6;w=w>0.?max(w*uLod.y,pix*(1.-.6*t)):0.;
- vec3 sideV=vec3(side.x,0.,side.y);
+ vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));
+  vec3 sideV=vec3(side.x,0.,side.y);
+  float roll=(b3-.5)*1.64*t;
+  sideV=cos(roll)*sideV+sin(roll)*cross(tang,sideV);
  vec2 ho=dir*hv.x+wv;vec3 p=vec3(root.x+ho.x,gy-.02+hv.y-.5*dot(wv,wv)/max(hv.y,.02),root.y+ho.y)+sideV*w*aBlade.z;
- vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));vNorm=normalize(cross(sideV,tang));
+ vNorm=normalize(cross(sideV,tang)+.28*sideV*aBlade.z);
  // colour: dark at the root, lighter to the tip; patches and blades vary; drying blades go to straw; seed heads their own colour
  vec3 cb=uTP[ty*7+3].rgb,ct=uTP[ty*7+4].rgb,cd=uTP[ty*7+5].rgb,chd=uTP[ty*7+6].rgb;
  vec3 col=mix(cb,ct,pow(t,.8))*(.84+.32*b6)*mix(.9,1.1,patchN);

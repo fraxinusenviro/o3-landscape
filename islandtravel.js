@@ -32,7 +32,7 @@
     return inside;
   }
   function surface(g,p){
-    const {key}=I.sampler(g);
+    const {key,swell}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
     const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[];
     // Soften regional raster boundaries without moving water or the drainage model.
@@ -129,6 +129,7 @@
       // Lower the visible stream surface slightly below the adjacent bank.
       o.deck=deckAt(x,z);
       const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity);
+      o.marine=!stream&&!g.lake[k]&&h<.6?swell(x,z):0;
       o.ground=h;
       o.depth=stream?Math.max(o.water-h,.12):o.water-h;
       o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
@@ -179,8 +180,20 @@
       }
       return new Float32Array(points);
     }
-    // Scatter low stones on dry banks, exposed rock and heath. Keep travel
-    // corridors clear, and embed the meshes in the same heightfield as trees.
+    // Small colonies on the forest floor. Use the same half-metre sites
+    // already cleared of water, buildings and roads by grassBlock.
+    function fernSites(points) {
+      const groups=[[],[]];
+      for(let k=0;k<points.length;k+=6){
+        const x=points[k],z=points[k+2],r=points[k+5];
+        if(r>.036||offset(x*.15,z*.15)<.06)continue;
+        const id=I.names[g.biome[key(x,z)]];
+        const wet=id==='swamp'||id==='floodplain';
+        if(!wet&&!['mixedwood','hardwood','birch','hemlock','sprucefir'].includes(id))continue;
+        groups[+wet].push(x,points[k+1],z,.28+8.6*r+(wet?.14:0),+wet,r/.036);
+      }
+      return groups;
+    }
     function flightFloor(x,z,base){
       let floor=base;
       for(const b of homes.get(x,z)||[]){
@@ -194,12 +207,22 @@
       }
       return floor;
     }
+    // Embed low stones in the same heightfield as trees.
     function rockBlock(i,j){
-      const groups=[[],[],[]],a={};
+      const groups=[[],[],[],[],[]],a={};
       for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
         const x=(u+mix(u,v,21))*2,z=(v+mix(u,v,22))*2;
         sample(x,z,a);
         if(a.depth>-.08||a.road<2||a.river<-.15||blocked(x,z,.8))continue;
+        if(I.names[a.biome]==='wavecut' && a.ground<5){
+          // Parallel beds with individually rotated cobbles lodged in the gaps.
+          const strike=.22+.16*offset(x/83,z/83),broken=mix(u,v,24);
+          const shelf=broken>.48,shape=shelf?(broken>.76?4:3):0;
+          const size=shelf?1.15+2.1*mix(u,v,25):.13+.46*mix(u,v,25);
+          if(mix(u,v,23)<.68&&!blocked(x,z,size*.6)&&a.road>size*.6)
+            groups[shape].push(x,a.ground-.04,z,size,1,shelf?strike+.04*mix(u,v,26):mix(u,v,26));
+          continue;
+        }
         const [,heath,rock,sand]=materials[a.biome];
         const bank=a.river<1.5,coast=sand&&a.ground<6;
         const density=rock?.46:bank?.30:coast?.18:heath?.09:.018;
@@ -210,7 +233,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {sample,blocked,tree,trunk,grassBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {sample,blocked,tree,trunk,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -557,12 +580,13 @@
     return {edge,idx:new Uint16Array(idx)};
   }
   const layout=topology();
-  // The last four channels carry forest floor, heath, exposed rock and
+  // Four material channels carry forest floor, heath, exposed rock and
   // beach fractions. Grass takes the remaining area. Interpolate across ecotones.
-  const STRIDE=13;
+  // Only terrain carries the last channel, marine exposure.
+  const PROP_STRIDE=13,STRIDE=PROP_STRIDE+1;
   function material(name){
     if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat')return [0,0,0,1];
-    if(name==='outcrop'||name==='lichen')return [0,0,1,0];
+    if(name==='wavecut'||name==='outcrop'||name==='lichen')return [0,0,1,0];
     if(['barren','bog','blueberry','krummholz','thicket'].includes(name))return [0,1,0,0];
     return PW.BIOMES[name]?.[1]?[1,0,0,0]:[0,0,0,0];
   }
@@ -579,6 +603,7 @@
       if(a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
+      v[k++]=a.marine;
     }
     // Project the nearby crowns onto the ground along the sun vector.
     // Generate from a halo so shading agrees across visible tile boundaries.
@@ -607,5 +632,5 @@
     }
     return v;
   }
-  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,indices:layout.idx};
+  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,PROP_STRIDE,indices:layout.idx};
 });

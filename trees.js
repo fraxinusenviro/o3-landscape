@@ -511,26 +511,13 @@
 
   /* ================================================================ GROUND VEGETATION */
   /* Sedge / grass tuft: arching, tapering blades. */
-  function buildSedge(seed) {
-    const r = rng(seed), R = (a, b) => a + (b - a) * r(), M = new Mesh(), n = 16 + Math.floor(r() * 8);
-    for (let i = 0; i < n; i++) {
-      const az = r() * TAU, out = [Math.cos(az), 0, Math.sin(az)], side = [-Math.sin(az), 0, Math.cos(az)];
-      const base = mul(out, R(0, 0.07)), H = R(0.6, 1.0), lean = R(0.1, 0.55), curl = R(0.3, 1.1), w0 = R(0.018, 0.03), N = 4;
-      let p = base; const rows = [];
-      for (let k = 0; k <= N; k++) {
-        const s = k / N, th = lean + curl * s * s;
-        if (k) p = add(p, add(mul(out, Math.sin(th) * H / N), [0, Math.cos(th) * H / N, 0]));
-        const w = w0 * (1 - s * 0.92), t = norm(add(mul(out, Math.sin(th)), [0, Math.cos(th), 0]));
-        const nb = norm(cross(side, t)), n = norm(add(mul(nb[1] < 0 ? mul(nb, -1) : nb, 0.45), [0, 0.7, 0]));
-        const ao = 0.3 + 0.7 * s;
-        rows.push([{ p: add(p, mul(side, -w)), n, u: 0, v: s, part: PART.BLADE, ao }, { p: add(p, mul(side, w)), n, u: 1, v: s, part: PART.BLADE, ao }]);
-      }
-      for (let k = 0; k < N; k++) M.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]);
-    }
+  function buildSedge(seed, fine) {
+    const r = rng(seed), M = new Mesh();
+    bladeTuft(M, r, { n: 16 + Math.floor(r() * 8), H: [0.6, 1], lean: [0.1, 0.55], curl: [0.3, 1.1], w: [0.014, 0.024], spread: 0.07, seg: 4 }, fine);
     return [M];
   }
   /* Generic blade tuft: n arching, tapering blades. O = {n, H:[a,b], lean:[a,b], curl:[a,b], w:[a,b], spread, seg} */
-  function bladeTuft(M, r, O) {
+  function bladeTuft(M, r, O, fine) {
     const R = (a, b) => a + (b - a) * r();
     for (let i = 0; i < O.n; i++) {
       const az = r() * TAU, out = [Math.cos(az), 0, Math.sin(az)], side = [-Math.sin(az), 0, Math.cos(az)];
@@ -540,29 +527,37 @@
         const s = k / N, th = lean + curl * s * s;
         if (k) p = add(p, add(mul(out, Math.sin(th) * H / N), [0, Math.cos(th) * H / N, 0]));
         const w = w0 * (1 - s * (O.taper == null ? 0.92 : O.taper)), t = norm(add(mul(out, Math.sin(th)), [0, Math.cos(th), 0]));
-        const nb = norm(cross(side, t)), n = norm(add(mul(nb[1] < 0 ? mul(nb, -1) : nb, 0.45), [0, 0.7, 0]));
-        const ao = 0.3 + 0.7 * s;
-        rows.push([{ p: add(p, mul(side, -w)), n, u: 0, v: s, part: PART.BLADE, ao }, { p: add(p, mul(side, w)), n, u: 1, v: s, part: PART.BLADE, ao }]);
+        // Roll about the centreline, keeping the same silhouette at both distances.
+        const roll = Math.sin(az * 3) * s * (O.round ? 0.18 : 0.85);
+        const across = add(mul(side, Math.cos(roll)), mul(cross(side, t), Math.sin(roll)));
+        const face = cross(across, t), ridge = O.round ? 0.78 : 0.28;
+        rows.push((fine ? [-1, 0, 1] : [-1, 1]).map((u) => ({
+          p: add(p, add(mul(across, w * u), mul(face, w * ridge * (1 - Math.abs(u))))),
+          n: norm(add(add(face, mul(across, ridge * u)), [0, 0.27, 0])),
+          u: 0.5 + u * 0.5, v: s, part: PART.BLADE,
+          ao: (0.34 + 0.66 * s) * (u ? 0.9 : 1) * (0.96 + 0.04 * Math.sin(az * 7))
+        })));
       }
-      for (let k = 0; k < N; k++) M.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]);
+      for (let k = 0; k < N; k++) for (let j = 1; j < rows[k].length; j++)
+        M.quad(rows[k][j - 1], rows[k + 1][j - 1], rows[k + 1][j], rows[k][j]);
     }
   }
   /* Upland grass tuft (hair grass / fescue): many fine, short, spreading blades. */
-  function buildGrass(seed) {
+  function buildGrass(seed, fine) {
     const r = rng(seed), M = new Mesh();
-    bladeTuft(M, r, { n: 26 + Math.floor(r() * 10), H: [0.45, 1.0], lean: [0.15, 0.8], curl: [0.4, 1.4], w: [0.008, 0.015], spread: 0.1, seg: 3 });
+    bladeTuft(M, r, { n: 26 + Math.floor(r() * 10), H: [0.45, 1.0], lean: [0.15, 0.8], curl: [0.4, 1.4], w: [0.008, 0.015], spread: 0.1, seg: 3 }, fine);
     return [M];
   }
   /* Soft rush: a dense clump of stiff, near-vertical, needle-thin stems. */
-  function buildRush(seed) {
+  function buildRush(seed, fine) {
     const r = rng(seed), M = new Mesh();
-    bladeTuft(M, r, { n: 30 + Math.floor(r() * 12), H: [0.6, 1.0], lean: [0.02, 0.28], curl: [0.0, 0.35], w: [0.006, 0.010], spread: 0.09, seg: 2, taper: 0.7 });
+    bladeTuft(M, r, { n: 30 + Math.floor(r() * 12), H: [0.6, 1.0], lean: [0.02, 0.28], curl: [0.0, 0.35], w: [0.006, 0.010], spread: 0.09, seg: 2, taper: 0.7, round: true }, fine);
     return [M];
   }
   /* Cattail: tall strap leaves, near vertical, and a few stalks carrying the brown seed spike. */
-  function buildCattail(seed) {
+  function buildCattail(seed, fine) {
     const r = rng(seed), R = (a, b) => a + (b - a) * r(), M = new Mesh();
-    bladeTuft(M, r, { n: 9 + Math.floor(r() * 5), H: [0.7, 1.0], lean: [0.03, 0.2], curl: [0.05, 0.5], w: [0.012, 0.02], spread: 0.1, seg: 4, taper: 0.8 });
+    bladeTuft(M, r, { n: 9 + Math.floor(r() * 5), H: [0.7, 1.0], lean: [0.03, 0.2], curl: [0.05, 0.5], w: [0.012, 0.02], spread: 0.1, seg: 4, taper: 0.8 }, fine);
     const stalks = 2 + Math.floor(r() * 3);
     for (let i = 0; i < stalks; i++) {
       const a = r() * TAU, d = R(0.01, 0.09), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(0.72, 0.9), lx = R(-0.04, 0.04), lz = R(-0.04, 0.04);
@@ -574,15 +569,25 @@
     return [M];
   }
   /* Bunchberry patch: a few low whorls of leaves on short stems, some flowering. */
-  function buildForb(seed) {
+  function buildForb(seed, fine) {
     const r = rng(seed), R = (a, b) => a + (b - a) * r(), M = new Mesh(), n = 5 + Math.floor(r() * 4);
     for (let i = 0; i < n; i++) {
       const a = r() * TAU, d = R(0, 0.55), c = [Math.cos(a) * d, R(0.55, 1.0), Math.sin(a) * d];
       const reg = REG.forb[Math.floor(r() * 4)], size = R(0.55, 0.8);
       const tiltAx = norm([R(-1, 1), 0, R(-1, 1)]), tilt = R(0, 0.35), q = qMul(qAxis(tiltAx, tilt), qAxis(UP, r() * TAU));
       const X = qRot(q, XAXIS), Z = qRot(q, ZAXIS), nn = qRot(q, UP);
-      const V = (sx, sz) => ({ p: add(c, add(mul(X, sx * size * 0.5), mul(Z, sz * size * 0.5))), n: norm(add(nn, [0, 0.5, 0])), u: sx < 0 ? reg.u0 : reg.u1, v: sz < 0 ? reg.v0 : reg.v1, part: PART.CARD, ao: 0.85 });
-      M.quad(V(-1, -1), V(-1, 1), V(1, 1), V(1, -1));
+      // Arch each whorl up from its stem, then turn the outer leaf tips down.
+      const V = (x, z) => {
+        const radial = add(mul(X, x), mul(Z, z)), r = Math.hypot(x, z);
+        const h = fine ? r * (0.37 - 0.33 * r) : 0;
+        return { p: add(c, mul(add(radial, mul(nn, h)), size * 0.5)),
+          n: norm(add(nn, mul(radial, (0.66 * r - 0.37) / (r || 1)))),
+          u: reg.u0 + (x + 1) * 0.5 * (reg.u1 - reg.u0), v: reg.v0 + (z + 1) * 0.5 * (reg.v1 - reg.v0),
+          part: PART.CARD, ao: 0.73 + 0.23 * Math.min(1, r) };
+      };
+      const step = fine ? 0.5 : 2;
+      for (let x = -1; x < 1; x += step) for (let z = -1; z < 1; z += step)
+        M.quad(V(x, z), V(x, z + step), V(x + step, z + step), V(x + step, z));
       tube(M, [[c[0] * 0.8, 0, c[2] * 0.8], c], [0.02, 0.012], 3, PART.BLADE, () => 0.5);
     }
     return [M];
@@ -666,16 +671,16 @@
       shrub: [7703, 7919, 7937].map((s) => pack(buildShrub(s))),
       alder: [7411, 7433, 7451].map((s) => pack(buildShrub(s, 'alder'))),
       heath: [7511, 7523, 7541].map((s) => pack(buildShrub(s, 'heath'))),
-      sedge: [9101, 9203].map((s) => pack(buildSedge(s))),
-      forb: [9301, 9402].map((s) => pack(buildForb(s))),
-      grass: [9501, 9602].map((s) => pack(buildGrass(s))),
-      rush: [9701, 9802].map((s) => pack(buildRush(s))),
-      cattail: [9901, 9952].map((s) => pack(buildCattail(s))),
+      sedge: [9101, 9203].map((s) => pack([...buildSedge(s, true), ...buildSedge(s, false)])),
+      forb: [9301, 9402].map((s) => pack([...buildForb(s, true), ...buildForb(s, false)])),
+      grass: [9501, 9602].map((s) => pack([...buildGrass(s, true), ...buildGrass(s, false)])),
+      rush: [9701, 9802].map((s) => pack([...buildRush(s, true), ...buildRush(s, false)])),
+      cattail: [9901, 9952].map((s) => pack([...buildCattail(s, true), ...buildCattail(s, false)])),
       snag: [601, 602, 603, 604].map((s) => pack(buildSnag(s))),
       log: [701, 702, 703].map((s) => pack(buildLog(s))),
       stump: [801, 802].map((s) => pack(buildStump(s))),
       // Stones from rockgen.js (broken and worn, three levels of detail) where it is loaded; else the lumpy ones below.
-      rock: typeof OzoneRockGen !== 'undefined' ? [['boulder', 811], ['block', 823], ['boulder', 839], ['rubble', 853], ['slab', 867]].map(([k, s]) => { const r = OzoneRockGen.make(k, s); return { lods: r.lods, triangles: r.triangles }; }) : [811, 823, 839, 853, 867].map((s) => pack(buildRock(s))),
+      rock: typeof OzoneRockGen !== 'undefined' ? [['boulder', 811], ['block', 823], ['boulder', 839], ['rubble', 853], ['slab', 867], ['shelf', 881], ['cobble', 887]].map(([k, s]) => { const r = OzoneRockGen.make(k, s); return { lods: r.lods, triangles: r.triangles }; }) : [811, 823, 839, 853, 867].map((s) => pack(buildRock(s))),
     };
   }
 

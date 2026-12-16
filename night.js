@@ -52,7 +52,8 @@
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneNight && typeof S !== 'undefined') (function () {
   'use strict';
   const NT = window.OzoneNight, $n = (id) => document.getElementById(id), KEY = 'ozone.night';
-  let st = NT.DEF; try { st = NT.normalize(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { st = NT.normalize(null); }
+  let st = NT.normalize({ glow: 0.55 });
+  try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved) st = NT.normalize(saved); } catch (e) { /* use the new-view default */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* not kept */ } };
   const power = () => (typeof sunPower === 'function' ? sunPower() : 1);
   const ambLevel = () => { const A = window.AtmosphereStudio && AtmosphereStudio.state && AtmosphereStudio.state.cur; return A && A.amb ? 0.2126 * A.amb[0] + 0.7152 * A.amb[1] + 0.0722 * A.amb[2] : null; };

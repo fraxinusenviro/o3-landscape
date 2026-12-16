@@ -27,7 +27,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, UI = () => window.OzoneProcUI;
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, newSeed = () => 1 + Math.floor(Math.random() * 999998);
-  const NIGHT = { glow: clamp(Number(lsGet('ozone.planetNightLight')) || 0, 0, 1) }; // the Night light (Light and weather), 0..1
+  const NIGHT = { glow: clamp(Number(lsGet('ozone.planetNightLight') ?? 0.55) || 0, 0, 1) }; // the Night light (Light and weather), 0..1
   const km = (m) => (m >= 1000 ? +(m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km' : Math.round(m) + ' m');
   const where = (lat, lon) => `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -352,7 +352,7 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
   const TER_VS = `#version 300 es
 precision highp float;
 #define NS 12
-${ATMO}
+${ATMO}${window.OzoneMarine.GLSL}
 layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;
 uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce;
 void main(){vec3 rel=aPos.xyz+uOff;
@@ -366,6 +366,11 @@ void main(){vec3 rel=aPos.xyz+uOff;
   // In the water's pass a dry vertex beside the water is brought down to the water's level (it carries its height above it):
   // the water's surface is then level out to its edge, and does not climb the bank on the triangles that cross it.
   if(uPass>1.5&&vDepth<0.)rel-=normalize(uCam+rel)*min(-vDepth,40.);
+  // Displace the actual sea surface, never the bed, dry banks or ice.
+  if(vKind==1.&&vDepth>0.&&(uPass<.5||uPass>1.5)&&length(rel)<420.){
+    vec3 up=normalize(uCam+rel);float foam;
+    rel+=up*oceanWave(up*uR,up,vDepth,1.,foam).x*(1.-smoothstep(160.,420.,length(rel)));
+  }
   vWaterKind=vKind;vWaterShare=step(.5,vKind);
   vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
@@ -403,7 +408,7 @@ uniform vec4 uDbg;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
 in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce;out vec4 o;
-${NOISE}${CLOUD}${WATER}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
+${NOISE}${CLOUD}${WATER}${window.OzoneMarine.GLSL}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
 // FILTERING. fp: how much ground one pixel covers here (m), the larger of the screen's two directions; dpx, dpy: the
@@ -673,9 +678,17 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
       nw=normalize(mix(n2,n1,wa));nw=normalize(mix(up,nw,clamp(.7+spd*.25+wh,.7,2.2)));
     }else nw=waves(p3,up,kind,uTime,pix);
     if(kind>1.5&&kind<2.5){float cp=vis(40.);if(cp>0.)nw=normalize(mix(up,nw,mix(1.,.35+1.1*smoothstep(.3,.7,vnoise(p3*.021+vec3(uTime*.012,0.,uTime*.008))),cp)));} // a lake: the wind touches it in patches (cat's paws), ruffled here and glassy there
-    // The sea at the shore: lines of surf running in (shoreward is told by each vertex), steepening and breaking as the water shoals.
-    float surf=0.;if(kind<1.5&&vDep<4.&&length(fd)>.2){vec3 sd2=normalize(fd);float ph=dot(wp,sd2)*(TAU/14.)-uTime*1.3+vnoise(wp*.04)*7.,sh=(1.-smoothstep(.4,3.5,vDep))*smoothstep(0.,.15,vDep),cr=pow(.5+.5*sin(ph),6.);
-      nw=normalize(nw-sd2*cos(ph)*.3*sh*fine);surf=cr*sh*fine*(.55+.45*vnoise(wp*.3+vec3(0.,uTime*.2,0.)));}
+    float surf=0.;
+    if(kind<1.5&&pix<12.){
+      vec4 wave=oceanWave(up*uPR,up,vDep,1.,surf);
+      float resolved=1.-smoothstep(2.,12.,pix);
+      // Turn the steep face shoreward using the bed gradient. The
+      // elevation phase stays fixed in world metres across tile seams.
+      vec3 slope=wave.yzw;
+      if(length(fd)>.2)slope-=normalize(fd)*.22*surf;
+      nw=normalize(nw-slope*resolved);
+      surf*=resolved*(.62+.38*vnoise(wp*.64+vec3(0.,uSea.w*.32,0.)));
+    }
     if(uWx.x>0.)nw=normalize(nw+(vec3(vnoise(wp*3.+uTime*7.),vnoise(wp*3.1-uTime*6.),0.)-.5)*.12*uWx.x); // rain on it
     vec3 L=sun*max(dot(up,uSunDir),0.)*2.6+amb,ext=wExt(kind)*(19./max(uDeep,6.))*mix(1.,1.6,uWx.x),sc=wScat(kind);
     if(uUnder>.5&&dot(v,up)<0.){ // seen from under the water: the sky through a window over the eye, the water's light round it
@@ -845,13 +858,21 @@ void main(){vec4 t=texture(uImp,vUV);if(t.a<.42)discard;vec4 m=texture(uImpN,vUV
 precision highp float;${NOISE}${CLOUD}layout(location=0) in vec3 aD;uniform mat4 uVP;uniform vec3 uCam;uniform float uShell,uLay,uCldD;out vec3 vW;
 // The shells over the lowest rise and fall a little with a slow noise of their own (more the higher they are, and never
 // so much that one crosses the next): the cloud's base is flat, its tops are not all at one height.
-void main(){vW=aD*(uShell+uCldD*.5*uLay*(vnoise(cloudQ(aD*uCloud.y)*.8+19.)-.5));gl_Position=uVP*vec4(vW-uCam,1.);}`;
+void main(){vW=aD*(uShell+uCldD*.5*min(uLay,1.)*(vnoise(cloudQ(aD*uCloud.y)*.8+19.)-.5));gl_Position=uVP*vec4(vW-uCam,1.);}`;
   const CLD_FS = `#version 300 es
 precision highp float;
 ${NOISE}${CLOUD}${AIRP}
-uniform vec3 uCam,uSunDir,uCldT;uniform float uInside,uLay;in vec3 vW;out vec4 o;
+uniform vec3 uCam,uSunDir,uCldT,uCldShade;uniform vec2 uProfile;uniform float uInside,uLay;in vec3 vW;out vec4 o;
 void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y)+vec3(.05,.02,-.04)*uLay;float bl=abs(vnoise(q*7.3+9.)*2.-1.); // billows: heaped edges, not smooth ones
-  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07+(vnoise(q*29.+5.)-.5)*.05+(abs(vnoise(q*61.+8.)*2.-1.)-.5)*.03,m=.78-.5*uCloud.x+(.2+.12*vnoise(q*1.7+7.))*uLay*uLay,a=smoothstep(m-.03,m+.05,n);if(a<.01)discard; // finer billows, a varied height to each heap's top, and an edge a little soft inward: heaps, not smears
+  // Stretch the high layer along latitude. Rotate faster than the cloud base.
+  if(uLay>1.01){
+    float a=uCloud.z*.7;vec3 cir=vec3(q.x*cos(a)-q.z*sin(a),q.y*5.,q.z*cos(a)+q.x*sin(a));
+    cir.y+=1.4*vnoise(q*1.7);
+    float veil=smoothstep(.38,.76,.62*vnoise(cir)+.25*vnoise(2.23*cir)+.13*vnoise(5.2*cir));
+    float mu=dot(up,uSunDir);
+    vec3 c=uCldT*mix(vec3(1.,.45,.27),vec3(1.),smoothstep(.0,.35,mu))*smoothstep(-.24,.12,mu)+vec3(.006,.009,.016);
+    o=vec4(pow(1.-exp(-airMix(c,length(vW-uCam))*1.15),vec3(1./2.2)),veil*uProfile.y*.64);return;}
+  float n=cloudN(q)+(vnoise(q*11.+3.)-.5)*.09+(bl-.5)*.07+(vnoise(q*29.+5.)-.5)*.05+(abs(vnoise(q*61.+8.)*2.-1.)-.5)*.03,m=.78-.5*uCloud.x+(.26-.12*uProfile.x+.12*vnoise(q*1.7+7.))*uLay*uLay,a=smoothstep(m-.03,m+.05,n);if(a<.01)discard; // finer billows, a varied height to each heap's top, and an edge a little soft inward: heaps, not smears
   float mu=dot(up,uSunDir),day=smoothstep(-.1,.15,mu),dist=length(vW-uCam);vec3 tint=mix(vec3(1.,.5,.28),vec3(1.),smoothstep(0.,.35,mu));
   float body=mix(1.,mix(1.,.42,uInside),a*a)*mix(.45,1.,uLay)*(.8+.4*vnoise(q*23.+1.)); // from under, a thick cloud is grey; its top is the brightest of it
   // Seen from over them, the clouds have form: where a cloud thickens toward the sun, this side of it is in its own shade
@@ -859,7 +880,11 @@ void main(){vec3 up=normalize(vW),q=cloudQ(up*uCloud.y)+vec3(.05,.02,-.04)*uLay;
   vec3 sT=uSunDir-up*mu;float sl=length(sT);
   if(uInside<.5&&sl>.02){float n2=cloudN(cloudQ(up*uCloud.y+sT/sl*(.3/uCloud.w))),lee=clamp((n2-n)*5.,-1.,1.),low=1.-smoothstep(.15,.7,mu);
     body*=1.-max(lee,0.)*(.3+.35*low)*a;body+=max(-lee,0.)*(1.-a)*.6*day;}
-  vec3 c=.93*uCldT*(tint*day*1.6*body+vec3(.16,.22,.32)*1.3*day)+vec3(.006,.008,.014);
+  float rim=pow(max(0.,dot(normalize(vW-uCam),uSunDir)),14.)*(1.-smoothstep(.0,.16,n-m));
+  float density=smoothstep(.0,.24,n-m)*(1.-uLay*.78);
+  vec3 shade=mix(uCldT,uCldShade,density);
+  vec3 c=.93*shade*(tint*day*(1.6*body+.92*rim)+vec3(.16,.22,.32)*1.3*day)
+        +vec3(.004,.006,.012)*(.32+.38*body);
   o=vec4(pow(1.-exp(-airMix(c,dist)*1.15),vec3(1./2.2)),a*.8*smoothstep(8.,60.,dist));}`;
   // Rain and snow: drawn over the picture, falling toward the ground wherever that is on the screen.
   const FALL_FS = `#version 300 es
@@ -907,9 +932,12 @@ void main(){vRel=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;vSh=1.;
   vec2 wd=vec2(.8,.6);float ph=dot(rw,vec3(.31,.17,.23)),gust=.62+.38*sin(uTime*.31+ph*.06),wave=.5+.5*sin(ph*1.2-uTime*1.7+fine*1.3),fl=sin(uTime*3.1+b0*40.)*.25;
   vec2 wv=wd*(gust*(.35+.65*wave)+fl)*t*t*H*.3/P2.x;
   float w0=P0.z,w=head?(t<.74?w0*.35:t<.99?w0*1.9:0.):flw?(t<.74?w0*.4:t<.99?w0*3.2:0.):(t<.99?w0*(1.-.8*pow(t,1.5)):0.);w=w>0.?max(w*uLod.y,d*uLod.w*.6*(1.-.6*t)):0.;
-  vec3 sideV=vec3(side.x,0.,side.y);vec2 ho=dir*hv.x+wv,fo=root+ho;
+  vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));
+  vec3 sideV=vec3(side.x,0.,side.y);
+  float roll=(b3-.5)*1.64*t;
+  sideV=cos(roll)*sideV+sin(roll)*cross(tang,sideV);vec2 ho=dir*hv.x+wv,fo=root+ho;
   vec3 p=vec3(fo.x,dot(iSl.xy,root)-.02+hv.y-.5*dot(wv,wv)/max(hv.y,.02),fo.y)+sideV*w*aBlade.z;
-  vec3 tang=normalize(vec3(dir.x*sin(th),cos(th),dir.y*sin(th)));vNorm=uB*normalize(cross(sideV,tang));
+  vNorm=uB*normalize(cross(sideV,tang)+.28*sideV*aBlade.z);
   vec3 cb=uTP[ty*7+3].rgb,ct=uTP[ty*7+4].rgb,cd=uTP[ty*7+5].rgb,chd=uTP[ty*7+6].rgb;
   vec3 col=mix(cb,ct,pow(t,.8))*(.76+.48*b6)*mix(.88,1.12,patchN)*mix(1.,1.18,smoothstep(.6,1.,t));col=mix(col,col*vec3(1.25,1.1,.62),smoothstep(.45,.85,vnoise(rw*.021+7.7))*.55); // lighter tips; patches gone goldencol=mix(col,col*vec3(1.12,1.04,.78),smoothstep(.55,.95,vnoise(rw*.05+3.1))*.5);
   if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);if(dryv>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,dryv)*(.3+.6*t));col=alien(col,hq);
@@ -945,9 +973,11 @@ precision highp float;
 ${AIRP}${NOISE}
 in vec3 vRel,vN,vW,vUp;in vec4 vM;in float vAO,vH,vSh,vTint;flat in float vLay;uniform highp sampler2DArray uGT;uniform vec3 uGAvg[10];uniform vec4 uGM[10];uniform float uTexOn;uniform vec3 uSunDir,uSunCol;uniform vec2 uWx;out vec4 o;
 ${SHADOW}
+${OzoneRockGen.finishGLSL('vnoise')}
 void main(){vec3 n=normalize(vN),up=vUp,V=normalize(-vRel);int L=int(vLay+.5);float fl=float(L),s=uGM[L].x;vec3 bw=pow(abs(n),vec3(4.));bw/=bw.x+bw.y+bw.z;
   vec3 alb=uTexOn>.5?texture(uGT,vec3(vW.yz*s,fl)).rgb*bw.x+texture(uGT,vec3(vW.xz*s,fl)).rgb*bw.y+texture(uGT,vec3(vW.xy*s,fl)).rgb*bw.z:uGAvg[L];alb*=vTint;
-  float top=smoothstep(.5,.85,dot(n,up)),wl=vM.w,wetK=vM.x*(wl>-50.?smoothstep(wl+.3,wl-.02,vH):smoothstep(.45,0.,vH)),alg=wl>-50.?vM.y*smoothstep(wl+.03,wl-.25,vH):0.;
+  float top=smoothstep(.5,.85,dot(n,up)),wl=vM.w,wetK=vM.x*(wl>-50.?1.-smoothstep(wl-.02,wl+.76,vH+.18*(vnoise(vW*3.)-.5)):1.-smoothstep(0.,.45,vH)),alg=wl>-50.?vM.y*(1.-smoothstep(wl-.25,wl+.03,vH)):0.;
+  alb=stoneFinish(alb,vW,wl>-50.&&vM.y>.5?vH-wl:100.,wetK);
   if(vM.z<0.){float wm=-vM.z;alb=mix(alb,alb*vec3(1.28,1.,.68)+vec3(.05,.03,0.),wm*.75); // dry country's rock: weathered warm
     alb=mix(alb,alb*vec3(.5,.36,.28),wm*smoothstep(.35,.9,dot(n,up))*smoothstep(.4,.7,vnoise(vW*1.3)+.3*vnoise(vW*5.))*.7);} // and the dark varnish on its tops, in patches
   float mz=vM.z>1.5?0.:max(vM.z,0.),sw=vM.z>1.5?vM.z-2.:0.;
@@ -1233,14 +1263,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   const COVER = {
     grassland: [['grass', 0.7, 0.55, 0.5], ['forb', 0.1, 0.4, 0.4], ['sedge', 0.08, 0.5, 0.4]], savanna: [['grass', 0.42, 0.75, 0.6]],
     steppe: [['grass', 0.28, 0.4, 0.5], ['heath', 0.015, 0.35, 0.4]], tundra: [['heath', 0.16, 0.2, 0.5], ['sedge', 0.12, 0.3, 0.4]], heath: [['heath', 0.18, 0.24, 0.5], ['sedge', 0.1, 0.3, 0.4], ['grass', 0.1, 0.35, 0.5]],
-    taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4]],
+    taiga: [['forb', 0.07, 0.35, 0.4], ['heath', 0.035, 0.4, 0.4], ['sedge', 0.03, 0.35, 0.4], ['fern', 0.022, 0.48, 0.45]], temperate: [['forb', 0.16, 0.45, 0.4], ['grass', 0.05, 0.4, 0.4], ['fern', 0.022, 0.48, 0.45]],
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], cactus: [['grass', 0.03, 0.3, 0.5], ['heath', 0.012, 0.3, 0.4], ['shrub', 0.01, 0.6, 0.5]], rock: [],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
-    mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
+    mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4], ['fern', 0.022, 0.48, 0.45]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
   const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
-  const COVER_MAT = { grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
+  const COVER_MAT = { fern: ['fern', [0.23, 0.39, 0.12], [0.025, 0.018, 2.6]], grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
   /* TREE VARIANTS, as the Studio has them. The Studio's forest (app.js VEG_FOREST) draws each species in several seeded
@@ -1286,8 +1316,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (protos.size || !plantsOn) return; const N = nursery(); if (!N) return; under.clear(); const reg = (nm) => { const r = N.VA.regionsFor(nm)[0]; return [r.u0, r.v0, r.u1, r.v1]; };
     for (const id in FLORA) for (const e of FLORA[id]) { const k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: 10, tall: 0 }); growing.push(k); } }
     if (FL.on) for (const a of FO.ARCHETYPES) { const e = [1, a[1], a[2], a[3], a[4]], k = pkey(e); if (!protos.has(k)) { protos.set(k, { key: k, e, ready: false, h: a[5] }); growing.push(k); } }
-    for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = N.models[nm] || []; vs.forEach((m, i) => { // the finest model of each close to, and for the bushy ones the next beyond
-      protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: (/heath|shrub|alder/.test(nm) ? m.lods.slice(0, 2) : m.lods.slice(0, 1)).map(meshOf), mat: { leafA: M[1], leafB: M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
+    for (const nm in COVER_MAT) { const M = COVER_MAT[nm], vs = nm === 'fern' && window.VegFerns
+      ? ['nyfern', 'sensitive'].map((id) => ({ lods: VegFerns.generateFern(id, { seed: 4211, quality: 0.35 }).lods.slice(1) }))
+      : N.models[nm] || []; vs.forEach((m, i) => { // the finest model of each close to, and for the bushy ones the next beyond
+      protos.set('~' + nm + i, { key: '~' + nm + i, ready: true, cover: true, h: 1, lods: (m.lods.slice(0, nm === 'rock' ? 1 : 2)).map(meshOf), mat: { leafA: M[1], leafB: nm === 'fern' ? [0.42, 0.54, 0.17] : M[1], bark: nm === 'rock' ? [0.5, 0.49, 0.47] : [0.3, 0.28, 0.2], dead: [0.42, 0.4, 0.37], avg: M[1], proj: reg(M[0]), projScale: 1, recolor: [0, 0, 0, 0], wind: M[2] } }); }); COVER_MAT[nm].n = vs.length; }
     // Sizes are needed at once, to plant by (the shapes far off are the same plants): the generator's own figure for each.
     for (const k of growing) { const P = protos.get(k), e = P.e; try { const o = { stage: e[2] || 'mature' }; if (e[3]) o.form = e[3]; P.h = (Number(N.VT.resolveTreeParams(e[1], o).heightM) || 6) * (e[4] || 1); } catch (err) { P.h = 6; }
       P.kind = kindOf(e[1], P.h); }
@@ -1437,7 +1469,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * outcrops on shoulders, cobbles and boulders in river beds, on banks and beaches and in shallow water, a few boulders
    * anywhere, more in bare country. Further off, the ground's own painted boulders stand in for them. You can stand on them. */
   const RGN = window.OzoneRockGen, STN = { on: lsGet('ozone.planetRocks') !== 'off', R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
-  const STN_BARE = { rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, cactus: 0.45, steppe: 0.3 }, STN_WARM = { desert: 0.8, cactus: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_SNOW = { ice: 1, seaice: 1 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
+  const STN_BARE = { wavecut: 1, rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, cactus: 0.45, steppe: 0.3 }, STN_WARM = { desert: 0.8, cactus: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_SNOW = { ice: 1, seaice: 1 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
   function stoneMeshes() { // a few each frame until all are made
     if (!RGN) return; if (!STN.todo) { STN.todo = []; for (const k in RGN.KINDS) for (let v = 0; v < STN.VAR; v++) STN.todo.push([k, v]); }
     const t0 = performance.now(); while (STN.todo.length && performance.now() - t0 < 6) { const [k, v] = STN.todo.shift(), r = RGN.make(k, 1000 + v * 97 + (world.p.seed % 1000));
@@ -1475,11 +1507,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (!site) continue; let cnt = site.den * cell * cell; cnt = Math.floor(cnt) + (r0 < cnt % 1 ? 1 : 0); if (!cnt) continue;
       // The ground's tilt here (from the cell's neighbours), so a stone off the vertex sits on the slope.
       const pe = pos(o + 1), pn = pos(o + g), ge = (len(pe) - rho) / cell, gn2 = (len(pn) - rho) / cell, ex = unit([pe[0] - p0[0], pe[1] - p0[1], pe[2] - p0[2]]), ny = unit([pn[0] - p0[0], pn[1] - p0[1], pn[2] - p0[2]]);
-      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : Number.isFinite(shore) ? -shore : -99, moss = lab ? lab.moss * (wk ? 0 : 1) : STN_SNOW[id] && !wk ? 2 + STN_SNOW[id] : STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish; over 1.5, snow on it (2 + how much)
+      const kw = site.kinds.reduce((t, k) => t + k[1], 0), wl = wk ? dep : id === 'wavecut' ? -e : Number.isFinite(shore) ? -shore : -99, moss = lab ? lab.moss * (wk ? 0 : 1) : STN_SNOW[id] && !wk ? 2 + STN_SNOW[id] : STN_WARM[id] && !wk ? -STN_WARM[id] : (STN_MOSS[id] || 0.12) * (wk ? 0 : 1) * (1 - site.wet); // dry country: no moss; under zero, how warm the rock and its varnish; over 1.5, snow on it (2 + how much)
       // A place's stones share a look (one rock, weathered alike): their tint from the field, a little of their own.
       const lith = lab ? lab.tone : stoneField(u0, 1);
       const put = (ox, oz, kind, v, dia, tint, child) => {
-        if (ox < -cell || oz < -cell || ox > 2 * cell || oz > 2 * cell) return; const e0 = e + ge * ox + gn2 * oz, yaw = rnd() * 6.2832;
+        if (ox < -cell || oz < -cell || ox > 2 * cell || oz > 2 * cell) return; const e0 = e + ge * ox + gn2 * oz, yaw = site.name === 'wavecut' && (kind === 'shelf' || kind === 'slab') ? lith * 3.14 + rnd() * .26 : rnd() * 6.2832;
         // Shapes vary past the models' own: stretched along, squat or tall, a little; rubble and fragments the most.
         const st = 1 + (kind === 'rubble' || child ? 0.45 : 0.25) * rnd(), sq = (0.82 + 0.3 * rnd()) / Math.sqrt(st), fl = kind === 'slab' || kind === 'shelf' ? 0.8 + 0.4 * rnd() : 0.75 + 0.45 * rnd();
         // Its up: mostly the ground's (a stone lies on the slope), a little the sky's, and tipped a little at random (more for the small and the broken).
@@ -2557,7 +2589,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     clear: ['Clear', 0, 0.8, 1, 0.45, 0, 0, 0], fair: ['Fair, some cloud', 0.34, 1.1, 1, 0.55, 0, 0, 0], cloudy: ['Cloudy', 0.6, 1.8, 1, 0.7, 0.1, 0, 0], overcast: ['Overcast', 0.93, 3, 1, 0.8, 0.3, 0, 0],
     hazy: ['Hazy', 0.14, 6, 1.2, 1, 0.3, 0, 0], fog: ['Fog', 0.5, 70, 0.8, 1, 0.85, 1, 0], rain: ['Rain', 0.96, 10, 1.6, 0.8, 0.6, 0, 1], snow: ['Snow', 0.95, 18, 1.6, 0.8, 0.8, 0, 2] };
   let wxKey = WEATHER[lsGet('ozone.planetWeather')] ? lsGet('ozone.planetWeather') : 'fair', fogBase = 0;
-  const cloudH = (A) => A.Hr * 1.6, cloudDeep = (A) => A.Hr * 0.9, CLOUD_LAYERS = 5;
+  const cloudH = (A) => A.Hr * A.K.base, cloudDeep = (A) => A.Hr * (0.38 + 1.04 * A.K.towers), CLOUD_LAYERS = 5;
   /* CLOUDS FROM ORBIT. Looking at the whole planet, the clouds hide the ground one came to see: in orbit they fade out as
    * the eye climbs from twice to four times the cloud layer's height above the ground, unless the panel's "Clouds seen
    * from orbit" is on. Flying, walking and driving keep them. */
@@ -2572,9 +2604,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   const ONE = [1, 1, 1], NAT_ZEN = [0.2, 0.35, 0.62], NAT_HOR = [0.62, 0.66, 0.72], hexRGB = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) / 255 || 1);
   function atmLook() {
     const AT = window.OzoneAtmosphere, S = atmKey !== 'natural' && AT ? AT.byId(atmKey) : null; if (atmMemo && atmMemo.key === atmKey) return atmMemo;
-    if (!S) return (atmMemo = { key: atmKey, cover: 0, hazeK: 1, Ms: 0, fog: false, sun: ONE, amb: ONE, fogT: ONE, zen: ONE, hor: ONE, cld: ONE, exposure: 1 });
+    if (!S) return (atmMemo = { key: atmKey, base: 1.6, towers: 0.5, cirrus: 0, shade: ONE, drift: 5, scale: 1, cover: 0, hazeK: 1, Ms: 0, fog: false, sun: ONE, amb: ONE, fogT: ONE, zen: ONE, hor: ONE, cld: ONE, exposure: 1 });
     const P = AT.paramsFor(S.id), L = S.look, fs = (hz) => Math.exp(Math.log(2.4) + (Math.log(0.1) - Math.log(2.4)) * clamp(hz, 0, 1)), tint = hexRGB(P.hazeTint), m3 = (a, b, k) => [a[0] * b[0] * k, a[1] * b[1] * k, a[2] * b[2] * k];
-    return (atmMemo = { key: atmKey, hour: S.hour, cover: P.cover * (L.mode === 5 ? 0 : 1), hazeK: fs(0.3) / fs(P.haze), Ms: clamp((P.haze - 0.5) / 0.4, 0, 1) * 0.85, fog: P.haze >= 0.8, sun: m3(L.sun, ONE, L.sunK * (L.disk === 0 && L.mode === 1 ? 0.6 : 1)), amb: m3(L.amb, ONE, L.ambK),
+    return (atmMemo = { key: atmKey, hour: S.hour, base: clamp(1.6 * Math.sqrt(P.cloudAlt / 1300), 1.1, 2.5),
+      towers: P.towers, cirrus: P.cirrus, shade: L.cloudShade, drift: P.cloudSpeed, windDir: P.windDir, scale: 1100 / L.cloudSize, cover: P.cover * (L.mode === 5 ? 0 : 1), hazeK: fs(0.3) / fs(P.haze), Ms: clamp((P.haze - 0.5) / 0.4, 0, 1) * 0.85, fog: P.haze >= 0.8, sun: m3(L.sun, ONE, L.sunK * (L.disk === 0 && L.mode === 1 ? 0.6 : 1)), amb: m3(L.amb, ONE, L.ambK),
       fogT: m3(L.fog, tint, 1), zen: L.zenFix ? L.zenFix.map((v, i) => v / NAT_ZEN[i]) : L.zen, hor: L.horFix ? L.horFix.map((v, i) => v / NAT_HOR[i]) : L.hor, cld: m3(L.cloudLit, ONE, 1), exposure: P.exposure });
   }
   /** Choose a look; `now`: also turn the sun to its hour over where you are. */
@@ -2593,7 +2626,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   const tintHaze = (H, t) => { if (t === ONE) return H; const col = H.col.map((c, i) => c * t[i]); return { ext: H.ext, col, tone: col.map((c) => Math.pow(1 - Math.exp(-c * 1.15), 1 / 2.2)) }; };
   /** What every plant's shader is told of the weather. */
-  function setWx(u, A, H, now) { gl.uniform3fv(u.uCam, cam.pos); gl.uniform4f(u.uCloud, A.cover, A.R + cloudH(A), now / 1000 * 5 / A.R, 5 / A.R); if (u.uAirExt) gl.uniform3fv(u.uAirExt, H.ext); if (u.uAirCol) gl.uniform3fv(u.uAirCol, H.col); if (u.uAirTone) gl.uniform3fv(u.uAirTone, H.tone); if (u.uWx) gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0); }
+  function setWx(u, A, H, now) { gl.uniform3fv(u.uCam, cam.pos); gl.uniform4f(u.uCloud, A.cover, A.R + cloudH(A), now / 1000 * A.K.drift / A.R, 5 * A.K.scale / A.R); if (u.uAirExt) gl.uniform3fv(u.uAirExt, H.ext); if (u.uAirCol) gl.uniform3fv(u.uAirCol, H.col); if (u.uAirTone) gl.uniform3fv(u.uAirTone, H.tone); if (u.uWx) gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0); }
   /** Under the water: what a metre of it takes out of the light (ext) and the light it gives back (col), by its kind (the
    *  sea clearest and bluest, a river the most turbid) and by how deep the eye is (the light fades going down). */
   const W_EXT = { 1: [0.16, 0.05, 0.035], 2: [0.3, 0.17, 0.2], 3: [0.55, 0.42, 0.45] }, W_SCAT = { 1: [0.012, 0.07, 0.1], 2: [0.02, 0.05, 0.04], 3: [0.05, 0.055, 0.035] };
@@ -2968,7 +3001,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
     if (anim) stepAnim(dt); else move(dt); settle(); resize();
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
-    const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
+    const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + 1.65 * cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
     // The view: the eye at the origin (positions are handed over relative to it), then the lens.
     const figM = figModel(), driving = cam.mode === 'drive' && !anim && DRV.car, EO = figM ? figEye(figM, B) : driving ? driveEye(B) : [0, 0, 0]; /* with a figure walking, the eye stands off from where you are (EO): everything is still handed over relative to where you are */
     const f = 1 / ty, V = [B.r[0], B.cu[0], -B.f[0], 0, B.r[1], B.cu[1], -B.f[1], 0, B.r[2], B.cu[2], -B.f[2], 0, -dot(B.r, EO), -dot(B.cu, EO), dot(B.f, EO), 1], Pm = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], VP = new Float32Array(16);
@@ -2989,13 +3022,15 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const post = postBegin(); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     // NIGHT LIGHT (Light and weather): a cool, even light over the ground and everything on it as the sun goes down (none by
     // day), for seeing the land at night without the torch: up to about a bright moonlit night's, read as a soft blue-grey.
-    const nk = NIGHT.glow * (1 - sstep(-0.06, 0.1, dot(sd, B.u))), nightA = [0.004 + 0.05 * nk, 0.006 + 0.06 * nk, 0.012 + 0.085 * nk];
+    const nk = NIGHT.glow * (1 - sstep(-0.12, 0.08, dot(sd, B.u))) * (1 - sstep(A.Hr * 2, A.Hr * 8, agl));
+    const nightA = [0.004 + 0.085 * nk, 0.006 + 0.108 * nk, 0.012 + 0.155 * nk];
     const K = A.K, ambC = [0.16 * K.amb[0], 0.22 * K.amb[1], 0.32 * K.amb[2]]; for (const k in G) { const q = G[k]; if (q && q.u && q.u.uAmbC) { gl.useProgram(q.p); gl.uniform3fv(q.u.uAmbC, ambC); } if (q && q.u && q.u.uNightA) { gl.useProgram(q.p); gl.uniform3fv(q.u.uNightA, nightA); } if (q && q.u && q.u.uShP) { gl.useProgram(q.p); gl.uniform4fv(q.u.uShP, SH.P); gl.uniformMatrix4fv(q.u.uShM, false, SH.M); } }
     const WL = wetEye ? waterLook(wetEye, sd, B, A) : null; let u = G.sky.u;
     if (WL) { gl.clearColor(WL.tone[0], WL.tone[1], WL.tone[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); } // under the water there is no sky: only the water's own light
     else { gl.useProgram(G.sky.p); setAir(u, A, sd); gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uF, B.f); gl.uniform3fv(u.uRt, B.r); gl.uniform3fv(u.uUp, B.cu); gl.uniform2f(u.uTan, tx, ty); gl.uniform3fv(u.uZenT, K.zen); gl.uniform3fv(u.uHorT, K.hor); setHalo(u, A); const NB = nebula(); gl.uniform3fv(u.uNebA, NB.a); gl.uniform3fv(u.uNebB, NB.b); gl.uniform3fv(u.uNebX, NB.x); gl.bindVertexArray(G.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
-    const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * 5 / R, 5 / R); gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0);
+    const vegOn = veg.length && agl <= 500 ? VEG_R : 0; u = G.ter.u; gl.useProgram(G.ter.p); setAir(u, A, sd); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam.pos); gl.uniform4fv(u.uSea, window.OzoneMarine.state(now * .001, Math.max(K.drift, A.fall === 1 ? 16 : 0), K.windDir));
+    gl.uniform1f(u.uVegR, vegOn); gl.uniform1f(u.uDeep, world.peak * 0.05 + 3); gl.uniform1f(u.uTime, now / 1000 % 1000); gl.uniform4f(u.uCloud, A.cover, R + cloudH(A), now / 1000 * K.drift / R, 5 * K.scale / R); gl.uniform2f(u.uWx, A.fall === 1 ? 1 : 0, A.fall === 2 ? 1 : 0);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gn); gl.uniform1i(u.uGN, 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.gt); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.texOn && agl < 2500 ? 1 : 0); gl.uniform1f(u.uPR, R); gl.uniform1f(u.uTreeR, FL.on ? FL.range : FAR_R); gl.uniform3fv(u.uGeoA, geoAxes()[0]); gl.uniform3fv(u.uGeoB, geoAxes()[1]); gl.uniform4f(u.uDbg, GD.view, GD.off, GD.quality, 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.gavg); gl.uniform4fv(u['uGM[0]'] || u.uGM, G.gm);
     // Tiles with water near the eye are drawn twice: the ground under the water now, the water over it once all that stands
     // in it is drawn. Further off (and dry), once: the water's surface, with what is under it worked out in the same pass.
@@ -3055,10 +3090,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
           if (c.far) { gl.uniform1f(u.uVegR, FAR_R + agl * 0.6); gl.uniform1f(u.uNear, nearOn ? VEG_R * 0.94 : 0); } else { gl.uniform1f(u.uVegR, VEG_R); gl.uniform1f(u.uNear, real ? DETAIL : 0); } gl.uniformMatrix3fv(u.uB, false, c.basis);
           for (let k = 0; k < c.m.length; k++) { const m = c.m[k]; if (!m) continue; gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.mesh[k].n, m.n); } }
         gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.activeTexture(gl.TEXTURE0); } }
-    if (A.cover > 0 && !WL) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
-      const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); gl.uniform1f(u.uCldD, cloudDeep(A)); setWx(u, A, Hc, now);
+    if ((A.cover > 0 || K.cirrus * orbitClouds(A.Hr) > 0) && !WL) { // the clouds, over everything solid: seen through where they are thin. The shell furthest from the eye first.
+      const alt = len(cam.pos) - R, inside = alt < cloudH(A), Hc = inside ? hazeFor(A, sd, B, cloudH(A)) : { ext: [0, 0, 0], col: [0, 0, 0] }; u = G.cld.u; gl.useProgram(G.cld.p); gl.uniform3fv(u.uCldT, K.cld); gl.uniform3fv(u.uCldShade, K.shade); gl.uniform2f(u.uProfile, K.towers, K.cirrus * orbitClouds(A.Hr)); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform1f(u.uInside, inside ? 1 : 0); gl.uniform1f(u.uCldD, cloudDeep(A)); setWx(u, A, Hc, now);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.cldVao);
-      const lay = []; for (let i = 0; i < CLOUD_LAYERS; i++) lay.push(i / (CLOUD_LAYERS - 1)); lay.sort((a, b) => Math.abs(cloudH(A) + cloudDeep(A) * b - alt) - Math.abs(cloudH(A) + cloudDeep(A) * a - alt));
+      const lay = K.cirrus > 0 ? [1.6] : []; if (A.cover > 0) for (let i = 0; i < CLOUD_LAYERS; i++) lay.push(i / (CLOUD_LAYERS - 1)); lay.sort((a, b) => Math.abs(cloudH(A) + cloudDeep(A) * b - alt) - Math.abs(cloudH(A) + cloudDeep(A) * a - alt));
       for (const l of lay) { gl.uniform1f(u.uShell, R + cloudH(A) + cloudDeep(A) * l); gl.uniform1f(u.uLay, l); gl.drawElements(gl.TRIANGLES, G.cldN, gl.UNSIGNED_SHORT, 0); }
       gl.disable(gl.BLEND); gl.depthMask(true); }
     if (A.fall && !WL && len(cam.pos) - R < cloudH(A)) { // rain or snow, under the cloud

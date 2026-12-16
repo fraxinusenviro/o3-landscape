@@ -280,21 +280,27 @@
     for (let q = 0; q < n; q++) {
       const a = P[Math.max(0, q - 1)], b = P[Math.min(n - 1, q + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       let nn = norm(cross(Sd[q], t)); if (nn[1] < 0) nn = nn.map((v) => -v);
-      for (const sg of [-1, 1]) this.add([P[q][0] + Sd[q][0] * W[q] * 0.5 * sg, P[q][1] + Sd[q][1] * W[q] * 0.5 * sg, P[q][2] + Sd[q][2] * W[q] * 0.5 * sg], nn, shade * (0.82 + 0.18 * q / (n - 1)), piece);
+      for (const sg of [-1, 1]) this.add([P[q][0] + Sd[q][0] * W[q] * 0.5 * sg, P[q][1] + Sd[q][1] * W[q] * 0.5 * sg, P[q][2] + Sd[q][2] * W[q] * 0.5 * sg], norm(nn.map((x,k)=>x-.28*sg*Sd[q][k])), shade * (0.76 + 0.24 * q / (n - 1)), piece);
     }
     for (let q = 0; q < n - 1; q++) { const a = f + q * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   };
-  // A frond's blade along its rachis `P` (points from base to tip), `side` across: one triangle a pinna, out to `wid(t)` each side
-  // and angled towards the tip — the saw-toothed outline of a once-cut fern at a few triangles a frond.
+  // Each pinna has a folded ridge, an asymmetric tip and gaps to
+  // adjacent pinnae. P follows the parent frond's arch.
   Mesh.prototype.pinnae = function (P, side, n, wid, shade, piece) {
     const at = (t) => { const x = t * (P.length - 1), q = Math.min(P.length - 2, Math.floor(x)), u = x - q; return [0, 1, 2].map((k) => P[q][k] + (P[q + 1][k] - P[q][k]) * u); };
     for (const sg of [-1, 1]) {
       for (let q = 0; q < n; q++) {
-        const t0 = q / n, t1 = (q + 1) / n, tm = (t0 + t1) / 2, a = at(t0), b = at(t1), m = at(Math.min(1, tm + 0.6 / n)), w = wid(tm);
+        const t0 = (q+.11) / n, t1 = (q+.89) / n, tm = (t0 + t1) / 2, a = at(t0), b = at(t1), m = at(Math.min(1, tm + 0.6 / n)), w = wid(tm);
         if (w < 0.002) continue;
         const tip = [m[0] + side[0] * w * sg, m[1] + side[1] * w * sg - w * 0.18, m[2] + side[2] * w * sg];
         let nn = norm(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [tip[0] - a[0], tip[1] - a[1], tip[2] - a[2]])); if (nn[1] < 0) nn = nn.map((v) => -v);
-        const f = this.v.length / 8; this.add(a, nn, shade * 0.85, piece); this.add(tip, nn, shade * (0.95 + 0.1 * tm), piece); this.add(b, nn, shade * 0.9, piece); this.i.push(f, f + 1, f + 2);
+        const mid = at(tm), rib = mid.map((x,k)=>x+.39*(tip[k]-x)+.07*w*nn[k]);
+        const f = this.v.length / 8;
+        this.add(a, norm(nn.map((x,k)=>x-.21*side[k]*sg)), shade*.77, piece);
+        this.add(tip, norm(nn.map((x,k)=>x+.34*side[k]*sg)), shade*(.98+.1*tm), piece);
+        this.add(b, nn, shade*.88, piece);
+        this.add(rib, nn, shade*1.13, piece);
+        this.i.push(f,f+1,f+3, f+3,f+1,f+2, f+2,f,f+3);
       }
     }
   };
@@ -311,9 +317,18 @@
     const f = this.v.length / 8;
     for (const [t, w] of rows) {
       const d = droop * len * t * t, mid = [o[0] + dir[0] * len * t, o[1] + dir[1] * len * t - d, o[2] + dir[2] * len * t];
-      for (const sg of [-1, 1]) { const off = sg * w * wid * 0.5, lift = cup * w * w * wid; this.add([mid[0] + side[0] * off + up[0] * lift, mid[1] + side[1] * off + up[1] * lift, mid[2] + side[2] * off + up[2] * lift], norm([up[0] - side[0] * sg * cup * 2, up[1], up[2] - side[2] * sg * cup * 2]), shade * (0.78 + 0.22 * w), piece); }
+      for (const sg of [-1,0,1]) {
+        const off=sg*w*wid*.5, lift=cup*w*w*wid*Math.abs(sg);
+        const p=mid.map((x,k)=>x+side[k]*off+up[k]*lift);
+        const n=norm(up.map((x,k)=>x-side[k]*sg*cup*2+dir[k]*droop*t*2));
+        this.add(p,n,shade*(.78+.22*w)*(sg?1:1.10),piece);
+      }
     }
-    for (let r = 0; r < rows.length - 1; r++) { const a = f + r * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    for (let r=0;r<rows.length-1;r++) for(let s=0;s<2;s++){
+      const a=f+r*3+s;
+      if(rows[r][1])this.i.push(a,a+1,a+3);
+      if(rows[r+1][1])this.i.push(a+1,a+4,a+3);
+    }
   };
   const OVATE = [[0, 0], [0.16, 0.5], [0.42, 1], [0.72, 0.78], [1, 0]], OBCORDATE = [[0, 0], [0.35, 0.62], [0.7, 1], [1, 0.72]], PETAL = [[0, 0], [0.5, 1], [1, 0.4]];
   const dirOf = (a, rise) => norm([Math.cos(a), rise, Math.sin(a)]), sideOf = (a) => [-Math.sin(a), 0, Math.cos(a)];
@@ -351,7 +366,7 @@
     nyfern: () => { const r = rng(5307), M = new Mesh(), ra = U(r, 0, TAU), along = [Math.cos(ra), 0, Math.sin(ra)];
       for (let n = 0; n < 6; n++) { const s = (n / 5 - 0.5) * 0.55 + U(r, -0.04, 0.04), o = [along[0] * s + U(r, -0.05, 0.05), 0, along[2] * s + U(r, -0.05, 0.05)];
         const a = (n % 2 ? ra + Math.PI / 2 : ra - Math.PI / 2) + U(r, -0.7, 0.7), L = U(r, 0.28, 0.5), lean = U(r, 0.45, 0.85), out = [Math.cos(a), 0, Math.sin(a)];
-        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.7 * t, o[1] + L * (t * (1 - lean * 0.22) - 0.22 * lean * t * t), o[2] + out[2] * L * lean * 0.7 * t]; });
+        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.7 * t, o[1] + L * (t * (1 - lean * 0.22) - 0.22 * lean * t * t * t), o[2] + out[2] * L * lean * 0.7 * t]; });
         M.strip(P, P.map(() => sideOf(a)), P.map((_, q) => 0.004 * (1 - q / 6)), 0.8, 1.3);
         M.pinnae(P.slice(1), sideOf(a), 14, (t) => 0.06 * L * 1.6 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 1.3), U(r, 0.9, 1.1), r() * 0.99);
       }
@@ -359,7 +374,7 @@
     // a wood fern (Dryopteris intermedia / carthusiana): a vase of eight to ten fronds 35–60 cm, broadest near the base, dark green
     woodfern: () => { const r = rng(5411), M = new Mesh(), nf = 8 + Math.floor(r() * 3), tw = U(r, 0, TAU);
       for (let n = 0; n < nf; n++) { const a = tw + n * TAU / nf + U(r, -0.25, 0.25), L = U(r, 0.35, 0.6), lean = U(r, 0.55, 0.95), out = [Math.cos(a), 0, Math.sin(a)], o = [out[0] * 0.025, 0, out[2] * 0.025];
-        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.75 * t, o[1] + L * (t * (1 - lean * 0.2) - 0.3 * lean * t * t), o[2] + out[2] * L * lean * 0.75 * t]; });
+        const P = [0, 1, 2, 3, 4, 5].map((q) => { const t = q / 5; return [o[0] + out[0] * L * lean * 0.75 * t, o[1] + L * (t * (1 - lean * 0.2) - 0.3 * lean * t * t * t), o[2] + out[2] * L * lean * 0.75 * t]; });
         M.strip(P, P.map(() => sideOf(a)), P.map((_, q) => 0.005 * (1 - q / 6)), 0.75, 1.4);
         M.pinnae(P.slice(1), sideOf(a), 12, (t) => 0.1 * L * Math.pow(1 - t, 0.8) * smooth(0, 0.1, t), U(r, 0.85, 1.05), r() * 0.99);
       }

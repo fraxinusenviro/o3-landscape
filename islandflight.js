@@ -508,6 +508,23 @@
     }
     const atlas=typeof treeAtlas!=='undefined'?treeAtlas:null;
     textures(gl,prog,atlas,images);
+    // High dynamic range and the Studio's tone curve: the shared post kit (post.js) on this context. The scene is drawn
+    // into a multisampled half-float target; what is above white (the sun's disc) is kept and bloomed, and the composite
+    // applies the SAME exposure, tone curve, bloom and vignette as the Studio (its settings object is shared, so
+    // Atmosphere > Rendering governs both). Without post.js, without float targets, or with Detail off, Travel draws
+    // straight to the canvas as it always did.
+    let post=null;
+    if(root.OzonePost&&gl.canvas)try{
+      gl.activeTexture(gl.TEXTURE1);const leaves=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.activeTexture(gl.TEXTURE0);
+      const studio=typeof POST!=='undefined'&&POST.cfg?POST.cfg:null;
+      post=root.OzonePost.create(gl,gl.canvas,{cfg:studio,share:!!studio,samples:root.OzoneQuality?.profile().lowPower?2:4,aoFar:160,
+        restore(){ // the composite used texture unit 1 and its own program: Travel's are put back
+          gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,leaves);gl.activeTexture(gl.TEXTURE0);
+          gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
+        }});
+      if(!post.ok){console.info('Island Travel: no HDR here ('+post.why+')');post=null;}
+    }catch(e){console.warn('Island Travel draws without the post kit',e);post=null;gl.useProgram(prog);}
+    gl.useProgram(prog);
     const detailed=!!(atlas&&root.VegTrees);
     const quality=gl.getUniformLocation(prog,'detailed');
     // Reuse the Studio skeleton for both detailed levels. Only instance
@@ -584,6 +601,55 @@
       if(!cache.has(id))cache.set(id,create());
       const m=cache.get(id);m.frame=frame;return m;
     }
+    function forestBlock(i,j){
+      const data=[];
+      for(let x=i*16;x<i*16+16;x++)for(let z=j*16;z<j*16+16;z++){
+        const t=surface.tree(x,z);
+        if(t)data.push(t.x,t.y,t.z,t.h,t.model,t.tone);
+      }
+      if(!data.length)return {count:0};
+      const points=new Float32Array(data);
+      return {...make(points,crowns,true),points};
+    }
+    // Predictive streaming (stream.js). The ground and the forest are otherwise made in the frame that first needs them,
+    // which is a hitch each time the camera crosses into new country. While it moves, what it is heading for (its place
+    // a couple of seconds on) is made ahead, nearest the line of travel first, a few milliseconds a frame. At rest
+    // nothing is made ahead and the tiles are chosen exactly as before.
+    const track=root.OzoneStream?root.OzoneStream.tracker():null,aheadAt=[0,0,0],aheadState={x:0,y:0,z:0,agl:0,mode:'walk',lod:1};
+    const stats={tiles:0,chunks:0,queued:0,prefetched:0};
+    let wanted=[],aheadKey='',lastTime=0,frameMs=0;
+    function prefetch(s,time){
+      const ST=root.OzoneStream,dt=lastTime?(time-lastTime)/1000:0;lastTime=time;
+      if(!ST||!track||gl.isContextLost())return;
+      if(dt>0&&dt<.5)frameMs=frameMs?frameMs+(dt*1000-frameMs)*.1:dt*1000;
+      track.update(s.x,s.y,s.z,dt,600);
+      if(track.speed<2){wanted.length=0;aheadKey='';stats.queued=0;return;}
+      ST.ahead(aheadAt,s.x,s.y,s.z,track,2.2,900);
+      const key=Math.floor(aheadAt[0]/32)+'/'+Math.floor(aheadAt[2]/32)+'/'+Math.floor(s.agl/16)+'/'+s.mode;
+      if(key!==aheadKey){
+        aheadKey=key;wanted.length=0;
+        aheadState.x=aheadAt[0];aheadState.z=aheadAt[2];aheadState.y=s.y;aheadState.agl=s.agl;aheadState.mode=s.mode;aheadState.lod=s.lod;
+        for(const t of T.tiles(aheadState,surface.limit,previousSplit,null)){
+          if(!cache.has(t.id))wanted.push({id:t.id,tile:t,p:ST.score(t.x+t.w/2-s.x,0,t.z+t.w/2-s.z,track)});
+        }
+        if(s.agl<355){
+          const cx=Math.floor(aheadAt[0]/96),cz=Math.floor(aheadAt[2]/96);
+          for(let i=cx-4;i<=cx+4;i++)for(let j=cz-4;j<=cz+4;j++){
+            if(Math.hypot(i*96+48-aheadAt[0],j*96+48-aheadAt[2])>425||cache.has('f/'+i+'/'+j))continue;
+            wanted.push({id:'f/'+i+'/'+j,i,j,p:ST.score(i*96+48-s.x,0,j*96+48-s.z,track)});
+          }
+        }
+        wanted.sort((a,b)=>b.p-a.p); // the soonest needed last: taken with pop()
+      }
+      const now=root.performance,t0=now.now(),ms=ST.budget(frameMs,{base:4,min:1.5});
+      while(wanted.length&&now.now()-t0<ms){
+        const q=wanted.pop();
+        if(cache.has(q.id))continue;
+        const m=q.tile?make(T.mesh(q.tile,surface),grid,false,false,true):forestBlock(q.i,q.j);
+        m.frame=frame;cache.set(q.id,m);stats.prefetched++;
+      }
+      stats.queued=wanted.length;
+    }
     function update(s,full){
       const id=[full,s.mode,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
       if(id===last)return;
@@ -596,16 +662,7 @@
         const cx=Math.floor(s.x/96),cz=Math.floor(s.z/96);
         for(let i=cx-4;i<=cx+4;i++)for(let j=cz-4;j<=cz+4;j++){
           if(Math.hypot(i*96+48-s.x,j*96+48-s.z)>425)continue;
-          const block=get('f/'+i+'/'+j,()=>{
-            const data=[];
-            for(let x=i*16;x<i*16+16;x++)for(let z=j*16;z<j*16+16;z++){
-              const t=surface.tree(x,z);
-              if(t)data.push(t.x,t.y,t.z,t.h,t.model,t.tone);
-            }
-            if(!data.length)return {count:0};
-            const points=new Float32Array(data);
-            return {...make(points,crowns,true),points};
-          });
+          const block=get('f/'+i+'/'+j,()=>forestBlock(i,j));
           if(block.count)forest.push(block);
         }
       }
@@ -700,8 +757,13 @@
       s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
       gl.uniform1f(quality,+(full&&detailed));
       update(s,full);
+      prefetch(s,time);
+      stats.tiles=land.length;stats.chunks=forest.length+grass.length;
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       gl.viewport(0,0,w,h);
+      const hdr=!!(post&&full&&post.begin()); // post.js: into the HDR target; false = straight to the canvas
+      gl.ozHdr=hdr&&post.bright(); // the sky keeps the sun above white only when the tone curve will bring it back
+      stats.hdr=hdr;
       const vehicle=vehicles.get(s.vehicleId);
       const showVehicle=chase&&s.mode==='drive';
       const [raise,trail]=s.vehicle.cam;
@@ -710,7 +772,8 @@
       const ey=showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):(s.eyeY??s.y);
       gl.uniform3f(U.eye,ex,ey,ez);
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
-      gl.uniform3f(U.lens,w/h,Math.max(.12,s.agl*.012),Math.min(g.span+12000,3500+Math.max(0,s.y)*5));
+      const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
+      gl.uniform3f(U.lens,w/h,nearZ,farZ);
       gl.uniform1f(U.clock,time*.001);
       const sky=s.sky || root.AtmosphereStudio?.current?.();
       gl.uniform3fv(U.keyLight,sky?.keyDir||[-.5,.8,.33]);
@@ -772,11 +835,17 @@
         gl.bindVertexArray(m.vao);
         gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,m.count);
       }
+      if(hdr){ // resolve, ambient occlusion, bloom, exposure, tone curve: the picture, on the canvas
+        PROJ[0]=1.45*h/w;PROJ[5]=1.45;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
+        post.end(PROJ);
+      }
     }
-    render.vehicleMesh=vehicleMesh;
+    const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
+    render.vehicleMesh=vehicleMesh;render.stats=stats;
     return render;
   }
   let activeDialog=null;
+  const FOV_Y=2*Math.atan(1/1.45); // the lens of the vertex shader (1.45)
   function open(g,map,p,onSelect,start){
     if(activeDialog?.open)return false;
     const d=document.createElement('dialog');
@@ -860,6 +929,24 @@
     }else{
       s.yaw=Math.atan2(-s.x,s.z);s.pitch=-.67;
     }
+    // Places kept for this island (bookmarks.js): its bookmarks, and where it was left, by the island itself and not by the
+    // square placed on it. A pose is { mode, x, y, z, yaw, pitch }. All of it is optional: without the module nothing is kept.
+    const BM=root.OzoneBookmarks,worldKey=BM?BM.worldKey('island',root.OzoneShell?.islandKey?.(p)||{seed:p?.seed,island:p?.island}):'';
+    const pose=()=>({mode:s.mode,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});
+    function setPose(q){ // in the air over (x, z) at the height y, looking the way kept
+      if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.z))return false;
+      const x=Math.max(-surface.limit,Math.min(surface.limit,q.x)),z=Math.max(-surface.limit,Math.min(surface.limit,q.z));
+      ctl.place(x,z,Number.isFinite(q.y)?Math.max(0,q.y-surface.sample(x,z).y):150);
+      if(Number.isFinite(q.yaw))s.yaw=q.yaw;
+      if(Number.isFinite(q.pitch))s.pitch=Math.max(-1.53,Math.min(1.42,q.pitch));
+      return true;
+    }
+    function arrive(q){ // …and then on foot or in the vehicle, if that is how it was kept (the mode buttons do what a press does)
+      if(!setPose(q))return;
+      if(q.mode==='walk'||q.mode==='drive'){d.querySelector('nav [data-mode="'+q.mode+'"]')?.click();if(Number.isFinite(q.yaw))s.yaw=q.yaw;if(s.mode===q.mode&&Number.isFinite(q.pitch))s.pitch=Math.max(-1.53,Math.min(1.42,q.pitch));}
+    }
+    const resume=!start&&BM&&worldKey?BM.last(worldKey):null;
+    let glide=null,ready=false,lockEnd=0;
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
@@ -867,6 +954,9 @@
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
     d.onclose=()=>{
+      if(ready&&BM&&worldKey){try{BM.setLast(worldKey,glide?glide.to:pose());}catch(e){/* nothing kept */}}
+      if(root.document?.pointerLockElement===canvas)root.document.exitPointerLock?.();
+      try{hud?.destroy();}catch(e){/* no bar */}
       cancelAnimationFrame(frame);events.abort();
       if(activeDialog===d)activeDialog=null;
       gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
@@ -1008,7 +1098,28 @@
     // The shell's two ways out: Home, and the ground underfoot opened as a Studio project (the square is centred here first).
     $('.home').hidden=!root.OzoneShell?.home;$('.home').onclick=()=>{d.close();root.OzoneShell?.home?.();};
     $('.studio').hidden=!onSelect||!root.document?.getElementById('pwGo');
-    $('.studio').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();const m=root.document.getElementById('mapPicker');if(m)m.dataset.env='studio';root.document.getElementById('pwGo').click();};
+    $('.studio').onclick=()=>{
+      // The extraction dialog (extract.js) asks what to bring; without it, the square is built at once as before.
+      const direct=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();const m=root.document.getElementById('mapPicker');if(m)m.dataset.env='studio';root.document.getElementById('pwGo').click();};
+      if(root.OzoneExtract?.fromIsland){keys.clear();root.OzoneExtract.fromIsland({g,map,p,s,sky:$('.sky-select')?.value||'',centre:onSelect,close:()=>d.close(),direct});}
+      else direct();
+    };
+    // The exploration bar every environment shares (hud.js): the ways of travelling, compass, elevation, speed, where you
+    // are, bookmarks, Home and Open in Studio. It presses this view's own buttons, so each still does what it did; the
+    // buttons and the read-out it stands in for are put away by hud.css (.ozn-hud-on). Without hud.js nothing changes.
+    function toggleLook(){const D=root.document;if(!D||!canvas.requestPointerLock)return;if(D.pointerLockElement===canvas)D.exitPointerLock?.();else canvas.requestPointerLock();}
+    let hud=null;
+    if(root.OzoneHud?.mount){
+      try{
+        hud=root.OzoneHud.mount(d,{env:'island',modes:ISLAND_MODES,
+          onMode:m=>d.querySelector('nav [data-mode="'+m+'"]')?.click(),
+          onHome:$('.home').hidden?null:()=>$('.home').click(),
+          onStudio:$('.studio').hidden?null:()=>$('.studio').click(),
+          onLook:toggleLook,refocus:()=>canvas.focus({preventScroll:true}),
+          bookmarks:BM&&worldKey?{key:()=>worldKey,pose,go:q=>{fast=false;clear();glide=BM.glide({...pose(),mode:'fly'},q);}}:null});
+        if(hud)d.classList?.add('ozn-hud-on');
+      }catch(e){console.warn('[island] exploration bar',e);hud=null;}
+    }
     let local=false;
     function mapWindow(){
       const side=local?Math.min(1400,g.span):g.span;
@@ -1031,6 +1142,15 @@
       s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.clientY-drag.clientY)*NAV.LOOK_DRAG));drag=e;
     };
     canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
+    // Mouse look with the pointer taken (L, or the bar's button), at Studio's sensitivity (controls.js LOOK_LOCK). Esc gives
+    // the pointer back; that Esc is not also taken as closing the trip.
+    listen(document,'mousemove',e=>{
+      if(document.pointerLockElement!==canvas)return;
+      s.yaw+=(e.movementX||0)*NAV.LOOK_LOCK;
+      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.movementY||0)*NAV.LOOK_LOCK));
+    });
+    listen(document,'pointerlockchange',()=>{if(document.pointerLockElement!==canvas)lockEnd=Date.now();read=0;});
+    d.oncancel=e=>{if(document.pointerLockElement===canvas||Date.now()-lockEnd<400)e.preventDefault();};
     const pad=$('.pad');
     function move(e){
       if(e.pointerId!==stick)return;
@@ -1064,6 +1184,7 @@
       if(e.metaKey||e.ctrlKey||e.altKey)return;
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
       {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
+      if(e.code==='KeyL'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleLook();return;}
       if(s.mode==='drive'&&(e.code==='KeyV'||e.code==='KeyN')){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat){
@@ -1096,19 +1217,45 @@
     listen(document,'visibilitychange',()=>{if(document.hidden)pauseFlight();});
     for(const name of ['keydown','keyup'])window.addEventListener(name,key,{capture:true,signal:events.signal});
     const down=k=>+keys.has(k);
+    const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};
     function draw(time){
       if(!d.open)return;
       const dt=prev?(time-prev)/1000:0;prev=time;
       let lift=0;
       for(const direction of lifts.values())lift+=direction;
-      ctl.tick({forward:forward+down('KeyW')-down('KeyS'),side:side+down('KeyD')-down('KeyA'),
-        lift:lift+down('KeyE')-down('KeyQ'),turn:down('ArrowRight')-down('ArrowLeft'),
-        pitch:down('ArrowUp')-down('ArrowDown'),fast:fast||down('ShiftLeft')||down('ShiftRight'),
-        brake:down('Space')},dt);
-      const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth));
-      const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale);
+      // The arrow keys mean what controls.js says they mean in this way of travelling; a gamepad (gamepad.js) adds its
+      // sticks, triggers and buttons to the same axes, and its bumpers step through Walk, Fly and Drive.
+      const AR=NAV.arrows(s.mode,down('ArrowRight')-down('ArrowLeft'),down('ArrowUp')-down('ArrowDown'));
+      const gp=root.OzoneGamepad?root.OzoneGamepad.read(s.mode,time):null;
+      if(gp&&gp.step){const next=NAV.cycleMode(ISLAND_MODES,s.mode,gp.step);if(next!==s.mode)d.querySelector('nav [data-mode="'+next+'"]')?.click();}
+      if(gp&&(gp.turn||gp.pitch)){
+        if(s.mode!=='drive')s.yaw+=gp.turn*NAV.PAD_LOOK*dt;
+        s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch+gp.pitch*NAV.PAD_LOOK*NAV.PAD_PITCH*dt));
+      }
+      const moving=forward||side||lift||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
+      if(glide&&moving)glide=null; // a hand on the controls takes over from a bookmark being gone to
+      if(glide){
+        const q=glide.step(dt),end=glide.done;
+        if(end){glide=null;arrive(q);sync();}else setPose(q);
+        ctl.tick({},0);
+      }else ctl.tick({forward:forward+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
+        lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
+        pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||!!(gp&&gp.fast),
+        brake:down('Space')||!!(gp&&gp.brake)},dt);
+      // The ceiling is Travel's own (the Detail switch and a width cap); under it the shared governor (quality.js) holds the
+      // frame rate by lowering the resolution, as perf.js does in the Studio.
+      const governed=root.OzoneQuality?root.OzoneQuality.scaleFor('island',dt*1000,time):1;
+      const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth))*governed;
+      const w=Math.max(2,Math.round(canvas.clientWidth*scale)),h=Math.max(2,Math.round(canvas.clientHeight*scale));
+      // Tile detail by its size in pixels (stream.js): the split distances were tuned on a view 1000 px high.
+      s.lod=root.OzoneStream?Math.max(.75,Math.min(1.25,root.OzoneStream.scaleDistance(1,FOV_Y,canvas.clientHeight||1000,FOV_Y,1000))):1;
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       render(s,time,full,chase);
+      if(root.OzoneBench){
+        const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;
+        if(R){benchInfo.tiles=R.tiles;benchInfo.chunks=R.chunks;benchInfo.queued=R.queued;}
+        root.OzoneBench.frame('island',dt*1000,benchInfo);
+      }
       if(!read||time-read>120){
         read=time;
         const a=surface.sample(s.x,s.z);
@@ -1123,6 +1270,14 @@
           Math.round(s.y)+' m ASL   '+Math.round(s.agl)+' m AGL'+(s.message?'\n'+s.message:''):
           hdg+'°   '+Math.round(Math.abs(s.speed)*3.6)+' km/h   '+Math.round(s.agl)+' m AGL\n'+
           (s.message||(s.mode==='drive'&&vehicleError)|| (s.touring?(s.remaining/1000).toFixed(2)+' km left':a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore'));
+        if(hud){
+          const look=skySelect.value&&AM?AM.byId(skySelect.value):null;
+          hud.update({mode:s.mode,running:s.mode==='walk'&&Math.abs(s.speed)>NAV.WALK+.5,heading:hdg,elevation:s.mode==='fly'?s.y:a.y,agl:s.agl,speed:s.speed,x:s.x,z:s.z,
+            biome:a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore',
+            status:s.message||(s.mode==='drive'&&vehicleError)||(s.touring?(s.remaining/1000).toFixed(2)+' km left':glide?'Going to the bookmark':''),
+            hour:look&&Number.isFinite(look.hour)?look.hour:undefined,studio:!$('.edit').disabled,studioWhy:'Open water or the shore cannot be opened in Studio: go over land',
+            looking:root.document?.pointerLockElement===canvas});
+        }
         const m=mapWindow(),f=map.width/g.span;
         ctx.drawImage(map,(m.x+g.span/2)*f,(m.z+g.span/2)*f,m.side*f,m.side*f,0,0,384,384);
         if(local){
@@ -1173,6 +1328,8 @@
     listen(canvas,'webglcontextlost',()=>{cancelAnimationFrame(frame);$('.hint').hidden=false;$('.hint').textContent='Graphics context lost. Close travel and reopen it.';});
     setTimeout(()=>{if(d.open)$('.hint').hidden=true;},8500);
     canvas.focus({preventScroll:true});
+    if(resume)arrive(resume); // where this island was left (Resume, from Home or the creator)
+    ready=true;
     sync();frame=requestAnimationFrame(draw);
     return true;
   }

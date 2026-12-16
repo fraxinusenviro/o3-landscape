@@ -104,6 +104,7 @@ void main(){vec2 p=vWorld.xz;
   }
 
   /* ------------------------------------------------------------------ each frame */
+  const AHEAD = { track: null, at: 0, p: [0, 0, 0], key: '', want: [] };
   function stream() {
     const P = provider(), id = identOf();
     if (id !== SURROUND.ident) { clear(); SURROUND.ident = id; }
@@ -118,6 +119,24 @@ void main(){vec2 p=vWorld.xz;
       if (t.state === 'new' || again) { if (P.sync) { if (started < 2) { ask([t], P); started++; } } else { if (!missing.has(r.k)) missing.set(r.k, []); missing.get(r.k).push(t); } }
     }
     for (const list of missing.values()) if (SURROUND.busy < 3) ask(list, P); // coarsest level first: `want` is in that order
+    // Predictive streaming (stream.js): in flight, the blocks round where the viewer WILL be in a few seconds are asked for
+    // now, after what is wanted here, so the ground is there on arrival. They are held, not drawn, until they are wanted
+    // (drawSurround draws `want` only). At rest, or without stream.js, nothing is asked ahead.
+    const ST = window.OzoneStream;
+    if (ST) {
+      const T = AHEAD.track || (AHEAD.track = ST.tracker()); T.update(c.x, 0, c.z, AHEAD.at ? (now - AHEAD.at) / 1000 : 0, 500); AHEAD.at = now;
+      if (T.speed >= 3) {
+        ST.ahead(AHEAD.p, c.x, 0, c.z, T, 4, Math.max(S.width, S.depth) * 1.5); const key = id + '|' + Math.round(AHEAD.p[0] / (S.width / 2)) + ',' + Math.round(AHEAD.p[2] / (S.depth / 2));
+        if (key !== AHEAD.key) { AHEAD.key = key; AHEAD.want = R.wanted(AHEAD.p[0], AHEAD.p[2], S.width, S.depth, levels()); }
+        const more = new Map();
+        for (const r of AHEAD.want) {
+          let t = SURROUND.tiles.get(r.key); if (!t) { t = { r, state: 'new' }; SURROUND.tiles.set(r.key, t); }
+          t.seen = now; if (t.state !== 'new') continue;
+          if (P.sync) { if (started < 2) { ask([t], P); started++; } } else { if (!more.has(r.k)) more.set(r.k, []); more.get(r.k).push(t); }
+        }
+        for (const list of more.values()) if (SURROUND.busy < 3) ask(list, P);
+      } else if (AHEAD.want.length) { AHEAD.want = []; AHEAD.key = ''; }
+    }
     for (const [k, t] of SURROUND.tiles) if (now - t.seen > 15000) { if (t.state !== 'loading') { free(t.gl); SURROUND.tiles.delete(k); } } // one on its way stays until it lands: its request is shared
     SURROUND.ready = ready; SURROUND.failed = failedN; SURROUND.empty = empty; return P;
   }

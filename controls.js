@@ -34,18 +34,59 @@
   /* Flying (Island and Planet: flight with momentum; V steps through the three). */
   const FLIGHT_SPEEDS = [12, 62, 130], FLIGHT_BOOST = 260, FLIGHT_PROFILES = ['Survey', 'Travel', 'Transit'];
 
+  /* The arrow keys, decided once: left and right TURN (they steer a vehicle); up and down MOVE on foot and in orbit, tilt the
+   * view in flight (where W and S already move), and are the throttle in a vehicle. `lr` and `ud` are −1, 0 or 1. */
+  const ARROWS = { walk: ['turn', 'forward'], fly: ['turn', 'pitch'], orbit: ['turn', 'forward'], drive: ['steer', 'forward'] };
+  function arrows(mode, lr, ud) { const A = ARROWS[mode] || ARROWS.walk, o = { turn: 0, pitch: 0, forward: 0, steer: 0 }; o[A[0]] += lr || 0; o[A[1]] += ud || 0; return o; }
+  /* Space, decided once: it never climbs. In flight it brakes (to a stop, where flight has no momentum); on foot it jumps or
+   * swims up; in a vehicle it is the handbrake. */
+  const SPACE = { walk: 'jump', fly: 'brake', orbit: '', drive: 'brake' };
+
+  /* A gamepad (the standard mapping). Left stick moves, right stick looks, the triggers are throttle and brake in a vehicle and
+   * climb and descend in flight, the bumpers step through the ways of travelling, A is Space, B or a pressed left stick is Shift. */
+  const PAD_DEADZONE = 0.16;  // of a stick's travel, radial
+  const PAD_TRIGGER = 0.06;   // of a trigger's travel
+  const PAD_LOOK = 2.2;       // rad/s, the right stick hard over (yaw); pitch is PAD_LOOK * PAD_PITCH
+  const PAD_PITCH = 0.62;
+  const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, space: 0, fast: [1, 10], prev: 4, next: 5, down: 6, up: 7 };
+  const padClamp = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
+  /** A stick with its dead zone taken out radially (so a diagonal is not lost) and the rest rescaled to 0…1, squared for a fine centre. */
+  function padStick(x, y, dead) { x = Number(x) || 0; y = Number(y) || 0; const dz = dead == null ? PAD_DEADZONE : dead, r = Math.hypot(x, y); if (r <= dz) return [0, 0]; const m = Math.min(1, (r - dz) / (1 - dz)), k = m * m / r; return [padClamp(x * k), padClamp(y * k)]; }
+  const padButton = (b) => (b == null ? 0 : typeof b === 'number' ? b : b.value != null ? Number(b.value) || (b.pressed ? 1 : 0) : b.pressed ? 1 : 0);
+  const padTrigger = (b) => { const v = padButton(b); return v <= PAD_TRIGGER ? 0 : Math.min(1, (v - PAD_TRIGGER) / (1 - PAD_TRIGGER)); };
+  /** A gamepad's sticks and buttons (navigator.getGamepads()[i], or anything of that shape) as plain axes, each −1…1 or 0/1:
+   *  { x, y (forward +), lookX (right +), lookY (up +), up, down (the triggers), space, fast, prev, next, any }. Pure. */
+  function padAxes(pad) {
+    const a = (pad && pad.axes) || [], b = (pad && pad.buttons) || [], mv = padStick(a[PAD.moveX], a[PAD.moveY]), lk = padStick(a[PAD.lookX], a[PAD.lookY]);
+    const o = { x: mv[0], y: -mv[1] || 0, lookX: lk[0], lookY: -lk[1] || 0, up: padTrigger(b[PAD.up]), down: padTrigger(b[PAD.down]), space: padButton(b[PAD.space]) > 0.5 ? 1 : 0, fast: PAD.fast.some((i) => padButton(b[i]) > 0.5) ? 1 : 0, prev: padButton(b[PAD.prev]) > 0.5 ? 1 : 0, next: padButton(b[PAD.next]) > 0.5 ? 1 : 0 };
+    o.any = !!(o.x || o.y || o.lookX || o.lookY || o.up || o.down || o.space || o.fast || o.prev || o.next); return o;
+  }
+  /** What those axes ask of a way of travelling, in the words every renderer's step already uses:
+   *  { forward, side, lift, turn, pitch, fast, brake, jump }. In a vehicle the triggers are throttle and brake/reverse and the
+   *  left stick steers; in flight they climb and descend; on foot (swimming) and in orbit they rise and sink. Pure. */
+  function padInput(mode, a) {
+    const o = { forward: 0, side: 0, lift: 0, turn: 0, pitch: 0, fast: false, brake: false, jump: false }; if (!a) return o;
+    o.turn = a.lookX || 0; o.pitch = a.lookY || 0; o.fast = !!a.fast; o.side = a.x || 0;
+    if (mode === 'drive') { o.forward = padClamp((a.up || 0) - (a.down || 0) + (a.y || 0)); o.brake = !!a.space; }
+    else { o.forward = a.y || 0; o.lift = (a.up || 0) - (a.down || 0); if (SPACE[mode] === 'brake') o.brake = !!a.space; else if (SPACE[mode] === 'jump') o.jump = !!a.space; }
+    return o;
+  }
+  /** The next (step 1) or previous (−1) way of travelling among those an environment has. */
+  function cycleMode(modes, mode, step) { const M = modes && modes.length ? modes : MODES, i = M.indexOf(mode), n = M.length; return M[(((i < 0 ? 0 : i + (step < 0 ? -1 : 1)) % n) + n) % n]; }
+
   /* What each HUD's line of key tips says. Where an environment differs it is because the travelling differs (Studio's
    * flight has no momentum to brake, so Space rises; a planet has a map and water to swim in), not because of habit. */
   const COMMON = { fly: 'WASD move · E/Q climb/descend · Shift fast', walk: 'WASD move · Shift run', drive: 'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle' };
   const TIPS = {
-    studio: { walk: COMMON.walk + ' · Mouse look · Q/E turn · Space jump · R cruise', fly: COMMON.fly + ' · Mouse look · Space/C also climb/descend', orbit: 'WASD pan · Drag orbit · Wheel zoom · N north', drive: COMMON.drive + ' · Shift boost · R right the vehicle' },
-    island: { walk: COMMON.walk + ' · Drag / arrows look', fly: COMMON.fly + ' · Drag / arrows look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
-    planet: { walk: COMMON.walk + ' · Drag look · E/Q swim up/down · M map', fly: COMMON.fly + ' · Drag / arrows look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', orbit: 'Drag pan · Right-drag look · Wheel zoom · WASD pan · M map', drive: COMMON.drive + ' · R back to the road' },
+    studio: { walk: COMMON.walk + ' · Mouse look · Q/E or arrows turn · Space jump · R cruise', fly: COMMON.fly + ' · Mouse look · Arrows turn/tilt · C also descends · Space stop', orbit: 'WASD pan · Drag orbit · Wheel zoom · N north', drive: COMMON.drive + ' · Shift boost · R right the vehicle' },
+    island: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
+    planet: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look · E/Q swim up/down · M map', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', orbit: 'Drag pan · Right-drag look · Wheel zoom · WASD pan · M map', drive: COMMON.drive + ' · R back to the road' },
   };
   /** The modes an environment has, in key order. */
   const modesOf = (env) => MODES.filter((m) => TIPS[env] && TIPS[env][m]);
   /** The key tips for a way of travelling in an environment, ending with the keys that change it. */
   function tips(env, mode) { const T = TIPS[env] || {}, t = T[mode]; if (!t) return ''; return t + ' · ' + modesOf(env).map((m) => keyOfMode(m) + ' ' + MODE_LABEL[m]).join(' · '); }
 
-  return { MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips };
+  return { MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips,
+    ARROWS, arrows, SPACE, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
 });

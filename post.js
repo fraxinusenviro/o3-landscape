@@ -25,17 +25,29 @@
  * Where the browser cannot draw to a half-float multisampled target (no EXT_color_buffer_float), or a target cannot be
  * made, POST.ok is false and the explorer draws straight to the canvas as before. Thumbnails and the shadow maps are
  * drawn outside this pipeline and are unchanged. */
-const POST = (() => {
-  const KEY = 'ozone.post', coarse = matchMedia('(pointer:coarse)').matches;
+/* THE SHARED POST KIT. The pipeline is a factory, OzonePost.create(gl, canvas, options), so any WebGL2 context can have it:
+ * the Studio's own (POST, below) and Island Travel's (islandflight.js) are two instances of the same code, with the same
+ * tone curves. Options: key (where the settings are kept in this browser; none: not kept), cfg (settings over the
+ * defaults — or, with `share: true`, the very object to read, so one instance follows another's controls), samples
+ * (antialiasing), plain() (true for a frame that must reach the screen as drawn), torch() (night.js's torch, or null),
+ * aoFar / aoRadius (metres), restore() (called after the composite, to put back the GL state the renderer expects; the
+ * default re-enables depth testing and back-face culling, which is what the Studio's renderer assumes). */
+function ozonePostKit(gl, canvas, O) {
+  O = O || {};
+  const KEY = O.key || '', coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
   const DEF = { on: true, tone: 'filmic', exposure: 1, bloom: 0.35, ao: !coarse, aoStrength: 0.7, vignette: 0.22 };
-  const cfg = Object.assign({}, DEF);
-  try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k && typeof k === 'object') for (const n in DEF) if (typeof k[n] === typeof DEF[n]) cfg[n] = k[n]; } catch (e) { /* no storage */ }
+  const cfg = O.share && O.cfg ? O.cfg : Object.assign({}, DEF, O.cfg || {});
+  if (KEY) try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k && typeof k === 'object') for (const n in DEF) if (typeof k[n] === typeof DEF[n]) cfg[n] = k[n]; } catch (e) { /* no storage */ }
   const P = { cfg, DEF, ok: false, active: false, w: 0, h: 0, ms: null, res: null, mips: [], ao: null, why: '' };
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
+  const keep = () => { if (KEY) try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
+  // Programs are compiled on THIS context (the Studio's makeProgram is bound to its own).
+  const makeProgram = (v, f) => { const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) || 'shader'); return x; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Shader link failed: ' + gl.getProgramInfoLog(p)); return p; };
+  const plainOf = typeof O.plain === 'function' ? O.plain : () => false, torchOf = typeof O.torch === 'function' ? O.torch : () => null, AO_FAR = O.aoFar || 140, AO_RADIUS = O.aoRadius || 0.9;
   P.keep = keep;
   if (!gl.getExtension('EXT_color_buffer_float')) { P.why = 'this browser cannot draw to a floating-point target'; return P; }
   const maxSamples = Math.min(8, gl.getParameter(gl.MAX_SAMPLES) || 0);
-  let samples = Math.min(4, maxSamples);
+  let samples = Math.max(2, Math.min(O.samples || 4, maxSamples));
   if (samples < 2) { P.why = 'no multisampled targets'; return P; }
   // Antialiasing samples (perf.js): 2 is cheaper, 4 the default; the targets are made again at the next frame.
   P.maxSamples = maxSamples; P.samples = () => samples;
@@ -118,7 +130,7 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
   let prog;
   try { prog = { ao: makeProgram(V, AO_F), aob: makeProgram(V, AOB_F), pre: makeProgram(V, PRE_F), down: makeProgram(V, DOWN_F), up: makeProgram(V, UP_F), out: makeProgram(V, OUT_F) }; }
   catch (e) { console.warn('[post] shaders', e.message); P.why = 'its shaders did not compile'; return P; }
-  const U = (p, n) => gl.getUniformLocation(p, n);
+  const UL = new Map(), U = (p, n) => { let m = UL.get(p); if (!m) { m = new Map(); UL.set(p, m); } let l = m.get(n); if (l === undefined) { l = gl.getUniformLocation(p, n); m.set(n, l); } return l; }; // looked up once (perf.js does the same for the Studio's context)
 
   /* ------------------------------------------------------------------ targets */
   const tex = (w, h, internal, format, type, filter) => {
@@ -167,7 +179,7 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
   /** The views that are read against a legend — hillshade, bare earth, elevation colours, depth to water, classified wet
    *  areas, the Stands view, x-ray — are shown as they are drawn: no tone curve, exposure, bloom, occlusion or vignette, so a
    *  colour on the ground is the colour in its legend. */
-  P.plain = () => !!(S.hillshade || S.bare || S.xray || (typeof DISPLAY !== 'undefined' && (DISPLAY.elev.on || DISPLAY.dtw.on)) || (S.source !== 'demo' && S.hydro && S.hyd && S.hyd.style === 'classified') || S.view === 'stands');
+  P.plain = () => !!plainOf();
   /** May a surface write above white this frame? Only while the frame is in the target AND the tone curve will bring it back. */
   P.bright = () => P.active && !P.plain();
   /** True for the frame's own target (the atmosphere asks, to tell the scene from a thumbnail). */
@@ -194,7 +206,7 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
     const ao = cfg.ao && cfg.aoStrength > 0 && !plain;
     if (ao) {
       const A = P.ao; pass(prog.ao, A.a); bind(0, P.res.depth); gl.uniform1i(U(prog.ao, 'uDepth'), 0);
-      gl.uniform4f(U(prog.ao, 'uProj'), proj[0], proj[5], proj[10], proj[14]); gl.uniform2f(U(prog.ao, 'uPx'), 1 / w, 1 / h); gl.uniform1f(U(prog.ao, 'uRadius'), 0.9); gl.uniform1f(U(prog.ao, 'uFar'), 140); tri();
+      gl.uniform4f(U(prog.ao, 'uProj'), proj[0], proj[5], proj[10], proj[14]); gl.uniform2f(U(prog.ao, 'uPx'), 1 / w, 1 / h); gl.uniform1f(U(prog.ao, 'uRadius'), AO_RADIUS); gl.uniform1f(U(prog.ao, 'uFar'), AO_FAR); tri();
       pass(prog.aob, A.b); bind(0, A.a.tex); gl.uniform1i(U(prog.aob, 'uTex'), 0); gl.uniform2f(U(prog.aob, 'uPx'), 1 / A.a.w, 1 / A.a.h); tri();
     }
     const bloom = cfg.bloom > 0 && P.mips.length > 1 && !plain, M = P.mips;
@@ -210,16 +222,23 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
     gl.uniform1i(U(prog.out, 'uTex'), 0); gl.uniform1i(U(prog.out, 'uBloom'), 1); gl.uniform1i(U(prog.out, 'uAO'), 2);
     gl.uniform1f(U(prog.out, 'uExposure'), plain ? 1 : cfg.exposure); gl.uniform1f(U(prog.out, 'uBloomK'), bloom ? cfg.bloom / Math.max(1, M.length - 1) * 2.2 : 0);
     gl.uniform1f(U(prog.out, 'uAOK'), ao ? cfg.aoStrength : 0); gl.uniform1f(U(prog.out, 'uVignette'), plain ? 0 : cfg.vignette);
-    const T = !plain && typeof window.nightTorch === 'function' ? window.nightTorch() : null; bind(3, P.res.depth);
+    const T = !plain ? torchOf() : null; bind(3, P.res.depth);
     gl.uniform1i(U(prog.out, 'uDepth'), 3); gl.uniform4f(U(prog.out, 'uProj'), proj[0], proj[5], proj[10], proj[14]); gl.uniform2f(U(prog.out, 'uPx'), 1 / w, 1 / h);
     gl.uniform1f(U(prog.out, 'uTorch'), T ? T.k : 0); gl.uniform1f(U(prog.out, 'uTorchLight'), T ? T.light : 1); gl.uniform1f(U(prog.out, 'uTorchRange'), T ? T.range : 1);
     gl.uniform1i(U(prog.out, 'uTone'), plain ? 0 : cfg.tone === 'filmic' ? 1 : cfg.tone === 'neutral' ? 2 : 0); tri();
     bind(3, null);
     bind(2, null); bind(1, null); bind(0, null); gl.activeTexture(gl.TEXTURE0);
-    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+    if (typeof O.restore === 'function') O.restore(); else { gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
   };
+  /** Let go of the targets and programs (a renderer that is closing its context need not call it). */
+  P.dispose = function () { dispose(); for (const k in prog) gl.deleteProgram(prog[k]); P.ok = false; P.active = false; };
   return P;
-})();
+}
+window.OzonePost = { create: ozonePostKit };
+/* The Studio's instance: its settings kept in this browser, its legend views drawn plain, its night torch. */
+const POST = ozonePostKit(gl, canvas, { key: 'ozone.post',
+  plain: () => !!(S.hillshade || S.bare || S.xray || (typeof DISPLAY !== 'undefined' && (DISPLAY.elev.on || DISPLAY.dtw.on)) || (S.source !== 'demo' && S.hydro && S.hyd && S.hyd.style === 'classified') || S.view === 'stands'),
+  torch: () => (typeof window.nightTorch === 'function' ? window.nightTorch() : null) });
 
 /* ---------------------------------------------------------------------- the controls (Atmosphere ▸ Rendering) */
 (function () {

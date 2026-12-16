@@ -1202,7 +1202,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
 
   /* ------------------------------------------------------------------------------------------------------- tiles */
   function upload(t) {
-    const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW);
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW); STRM.tileBytes = t.data.byteLength; /* for the benchmark's estimate of what is held (bench.js) */
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
@@ -2511,7 +2511,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       $p('gvAtmos').value = atmKey; $p('gvAtmos').addEventListener('change', (e) => atmSet(e.target.value, true)); $p('gvNight').value = NIGHT.glow; $p('gvNightValue').textContent = Math.round(NIGHT.glow * 100) + '%'; $p('gvNight').addEventListener('input', (e) => { NIGHT.glow = clamp(Number(e.target.value), 0, 1); $p('gvNightValue').textContent = Math.round(NIGHT.glow * 100) + '%'; lsSet('ozone.planetNightLight', String(NIGHT.glow)); }); $p('gvPost').checked = PO.on; $p('gvPost').addEventListener('change', (e) => { PO.on = e.target.checked; lsSet('ozone.planetPost', PO.on ? '1' : '0'); }); }
     $p('gvWeather').innerHTML = Object.keys(WEATHER).map((k) => `<option value="${k}">${WEATHER[k][0]}</option>`).join(''); $p('gvWeather').value = wxKey; $p('gvWeather').addEventListener('change', (e) => { wxKey = e.target.value; lsSet('ozone.planetWeather', wxKey); }); $p('gvOrbitClouds').checked = orbitCloudsOn; $p('gvOrbitClouds').addEventListener('change', (e) => { orbitCloudsOn = e.target.checked; lsSet('ozone.planetOrbitClouds', orbitCloudsOn ? 'on' : 'off'); });
     $p('gvSize').addEventListener('change', (e) => { landSize = Number(e.target.value); spotAt = 0; footKey = ''; });
-    $p('gvLand').addEventListener('click', () => { const s = target(); if (s) land(world.p, PL.latLon(s)[0], PL.latLon(s)[1], landSize, wname, null); });
+    $p('gvLand').addEventListener('click', () => { const s = target(); if (!s) return; const ll = PL.latLon(s), p = world.p, nm = wname, direct = () => land(p, ll[0], ll[1], landSize, nm, null);
+      // The extraction dialog (extract.js) asks what to bring; without it, the square is cut at once as before.
+      if (window.OzoneExtract && OzoneExtract.fromPlanet) { keys.clear(); const cl = PL.latLon(unit(cam.pos)); OzoneExtract.fromPlanet({ world, lat: ll[0], lon: ll[1], size: landSize, name: nm, sunLon, atmosphere: atmKey, weather: wxKey, ready: !!world.hydro, camera: { lat: cl[0], lon: cl[1], alt: len(cam.pos) - world.R, pitch: cam.pitch, mode: cam.mode }, land: (lat, lon, size, aoi) => land(p, lat, lon, size, nm, aoi || null), direct }); }
+      else direct(); });
     $p('gvStart').addEventListener('click', async () => { if (busy) return; hide(); if (window.OzoneShell && OzoneShell.home) return OzoneShell.home(); if (ML().open) await ML().open(); UI().show('planet'); });
     window.addEventListener('resize', () => { if (active) resize(); });
   }
@@ -2522,7 +2525,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     else if (cam.mode === 'fly') { const s = -d * Math.max(agl, 8) * 1.2; cam.pos = [cam.pos[0] + B.f[0] * s, cam.pos[1] + B.f[1] * s, cam.pos[2] + B.f[2] * s]; }
     else slide(B.h, -d * 14);
   }
-  function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  /* The resolution: the screen's own, 1.75 at most (the ceiling), times what the shared governor (quality.js) allows to hold
+   * the frame rate — the policy perf.js applies in the Studio. STRM is the frame's measure for the streaming (stream.js):
+   * the camera's motion, the smoothed frame time, and what the benchmark (bench.js) is told. */
+  const STRM = { scale: 1, ms: 0, track: window.OzoneStream ? OzoneStream.tracker() : null, on: false, rel: [0, 0, 0], opt: { lookahead: 2, bias: 0.35, minSpeed: 0.5, fullSpeed: 12, maxAhead: Infinity }, budget: { base: 7, min: 2.5 }, tileBytes: 0, info: { scale: 1, width: 0, height: 0, tiles: 0, chunks: 0, queued: 0, cpuMs: 0, gpuMB: 0 } };
+  function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 1.75) * STRM.scale, w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 
   /* --------------------------------------------------------------------------------------------------- the square */
   /** Where a square would be landed now: the marked spot, else the middle of the view (orbit) or where you are. */
@@ -2906,7 +2913,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     // The detail asked for goes with the view's size in pixels (a larger view, finer tiles: the same error in pixels), and
     // a tile once split stays split until the eye is a little further off than where it split (no flicker on the edge).
     const priority=cam.mode==='orbit'?1.65:cam.mode==='fly'?1.68+.48*(1-sstep(70,550,agl)):2.15;
-    LOD.k = priority * clamp(cv.clientHeight / 800, 0.8, 1.3); const split = new Set(), want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: LOD.k, prev: LOD.split, split }), ready = [], covers = new Map(), inter = new Map(); LOD.split = split; queue = []; parts = [];
+    LOD.k = priority * clamp(window.OzoneStream ? OzoneStream.scaleDistance(1, FOV, cv.clientHeight, FOV, 800) : cv.clientHeight / 800, 0.8, 1.3); /* the same error in pixels at any view height (stream.js) */ const split = new Set(), want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: LOD.k, prev: LOD.split, split }), ready = [], covers = new Map(), inter = new Map(); LOD.split = split; queue = []; parts = [];
     const out0 = [], finer = (f, L, ix, iy, deep) => { const r = []; for (let q = 0; q < 4; q++) { const cx = ix * 2 + (q & 1), cy = iy * 2 + (q >> 1), t = tiles.get(f + '/' + (L + 1) + '/' + cx + '/' + cy); if (t) r.push(t); else { const g = deep > 1 ? finer(f, L + 1, cx, cy, deep - 1) : null; if (!g) return null; for (const c of g) r.push(c); } } return r; };
     for (const w of want) {
       const key = w[0] + '/' + w[1] + '/' + w[2] + '/' + w[3], t = tiles.get(key); if (t) { ready.push([key, t, w]); if (t.stale) queue.push(w); continue; } // worked on since it was drawn: shown as it was until it is drawn again
@@ -2925,7 +2932,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const out = [...covers.values()], under = (w) => { let hid = false; if (covers.size) { let L = w[1], ix = w[2], iy = w[3]; while (L > 0 && !hid) { L--; ix >>= 1; iy >>= 1; hid = covers.has(w[0] + '/' + L + '/' + ix + '/' + iy); } } return hid; };
     for (const [, t, w] of ready) if (!under(w)) out.push(t); for (const [fill, w] of out0) if (!under(w)) for (const t of fill) out.push(t);
     // What is still to be made: what is in view first, then the nearest.
-    for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); w[5] = cull([d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]], PL.tileEdge(world.R, w[1])) ? 1 : 0; }
+    for (const w of queue) { const d = [0, 0, 0], s = 2 / (1 << w[1]); PL.faceDir(w[0], -1 + (w[2] + 0.5) * s, -1 + (w[3] + 0.5) * s, d); const rel = [d[0] * world.R - cam.pos[0], d[1] * world.R - cam.pos[1], d[2] * world.R - cam.pos[2]]; w[5] = cull(rel, PL.tileEdge(world.R, w[1])) ? 1 : 0;
+      // While the camera moves, "nearest" is nearest to where it will be in two seconds, and what lies along its heading counts as nearer (stream.js). At rest the order is the distance, as it was.
+      if (STRM.on) w[4] = OzoneStream.score(rel[0], rel[1], rel[2], STRM.track, STRM.opt); }
     queue.sort((a, b) => a[5] - b[5] || a[4] - b[4]); queue.unshift(...inter.values()); return out;
   }
   /* Two rings of plants: every one of them within VEG_R, and beyond that to FAR_R (and from higher up) about one in
@@ -2933,12 +2942,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function chooseChunks() {
     vqueue = []; if (agl > (FL.on ? 150 : 3200) || anim && agl > 200) return [];
     const R = world.R, L0 = clamp(Math.round(Math.log2(PI * R / 2 / 48)), 0, 20), u = unit(cam.pos), fr = PL.frame(u), out = [];
+    // The camera's motion over the ground (east, north), for the order the missing pieces are made in: those it is heading for first (stream.js).
+    let mv = null; if (STRM.on) { const T = STRM.track, ve = T.vx * fr.e[0] + T.vy * fr.e[1] + T.vz * fr.e[2], vn = T.vx * fr.n[0] + T.vy * fr.n[1] + T.vz * fr.n[2], sp = Math.hypot(ve, vn); if (sp >= STRM.opt.minSpeed) mv = { vx: ve, vy: 0, vz: vn, speed: sp, hx: ve / sp, hy: 0, hz: vn / sp }; }
     for (const far of FL.on ? [0] : [0, 1]) { if (!far && agl > 500) continue; const L = Math.max(0, L0 - 2 * far), rad = FL.on ? COVER_R + 20 : far ? FAR_R : VEG_R, edge = PL.tileEdge(R, L), n = Math.ceil(rad / (edge * 0.8)), seen = new Set();
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
         const x = i * edge * 0.8, z = j * edge * 0.8, dd = Math.hypot(x, z); if (dd > rad + edge || far && agl < 500 && dd < VEG_R * 0.8 - edge) continue; const a = dd / R, ca = Math.cos(a), sa = dd ? Math.sin(a) / dd : 0;
         const d = [u[0] * ca + (fr.e[0] * x + fr.n[0] * z) * sa, u[1] * ca + (fr.e[1] * x + fr.n[1] * z) * sa, u[2] * ca + (fr.e[2] * x + fr.n[2] * z) * sa], fc = PL.dirFace(d[0], d[1], d[2]), m = 1 << L;
         const ix = clamp(Math.floor((fc[1] + 1) / 2 * m), 0, m - 1), iy = clamp(Math.floor((fc[2] + 1) / 2 * m), 0, m - 1), key = (far ? 'F' : FL.on ? 'C' : '') + fc[0] + '/' + ix + '/' + iy; if (seen.has(key)) continue; seen.add(key);
-        const c = chunks.get(key); if (c) { c.used = frame; out.push(c); } else vqueue.push([fc[0], L, ix, iy, dd * (far ? 0.5 : 1), key, far, FL.on]);
+        const c = chunks.get(key); if (c) { c.used = frame; out.push(c); } else vqueue.push([fc[0], L, ix, iy, (mv ? OzoneStream.score(x, 0, z, mv, STRM.opt) : dd) * (far ? 0.5 : 1), key, far, FL.on]);
       } }
     vqueue.sort((a, b) => a[4] - b[4]); return out;
   }
@@ -2994,7 +3005,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function render(now) {
     raf = requestAnimationFrame(render); if (!active || !world) return; if (MAP.open) { last = now; return; } /* the map covers the globe: it is not drawn */ if (ENV.layer !== 'off' || envFlag('struct')) envInspect(); const c0 = performance.now(), rawDt = now - last, dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; frame++;
     if (spin) { sunLon = (sunLon + 360 - dt * 360 / 480) % 360; $p('gvSun').value = String(Math.round(sunLon)); }
-    if (anim) stepAnim(dt); else move(dt); settle(); resize();
+    if (anim) stepAnim(dt); else move(dt); settle();
+    STRM.scale = window.OzoneQuality ? OzoneQuality.scaleFor('planet', rawDt, now) : 1; if (rawDt > 0 && rawDt < 500) STRM.ms = STRM.ms ? STRM.ms + (rawDt - STRM.ms) * 0.1 : rawDt;
+    if (!STRM.track && window.OzoneStream) STRM.track = OzoneStream.tracker(); /* stream.js may arrive after this file */ if (STRM.track) { STRM.track.update(cam.pos[0], cam.pos[1], cam.pos[2], rawDt / 1000, Math.max(3000, agl * 3)); STRM.on = STRM.track.speed >= STRM.opt.minSpeed; STRM.opt.maxAhead = Math.max(60, agl * 4); }
+    resize();
     const B = basis(), w = cv.width, h = cv.height, R = world.R, d = len(cam.pos), ty = Math.tan(FOV / 2), tx = ty * w / h, sd = sunDir(); fogBase += (Math.max(ground, 0) - fogBase) * Math.min(1, dt * 0.6); const A = air(); // fog lies on the ground where you are, and follows you up a hill slowly
     const far = Math.sqrt(Math.max(d * d - R * R, 0)) + Math.sqrt(Math.pow(R + Math.max(world.peak * 1.5, cloudH(A) + 1.65 * cloudDeep(A) + 40), 2) - R * R) + 100, near = clamp(agl * 0.2, 0.2, far / 200);
     // The view: the eye at the origin (positions are handed over relative to it), then the lens.
@@ -3004,8 +3018,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const sx = Math.hypot(1, tx), sy = Math.hypot(1, ty), cull = (c0, r) => { const c = [c0[0] - EO[0], c0[1] - EO[1], c0[2] - EO[2]], z = dot(c, B.f); if (z < -r) return true; const x = Math.abs(dot(c, B.r)), y = Math.abs(dot(c, B.cu)); return x > z * tx + r * sx || y > z * ty + r * sy; };
     const draw = chooseTiles(B, cull), veg = chooseChunks();
     // Make what is missing: a few milliseconds of it a frame.
-    { const t0 = performance.now(); let made = 0; while (queue.length && (made < 1 || performance.now() - t0 < 7)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
-      while (vqueue.length && performance.now() - t0 < 10) { const q = vqueue.shift(), c = makeChunk(q[0], q[1], q[2], q[3], q[6], q[7]); chunks.set(q[5], c); veg.push(c); } }
+    { const t0 = performance.now(); let made = 0; const ms = window.OzoneStream ? OzoneStream.budget(STRM.ms, STRM.budget) : 7; /* 7 ms while frames are on time, less as they run late (stream.js) */ while (queue.length && (made < 1 || performance.now() - t0 < ms)) { const q = queue.shift(); makeTile(q[0], q[1], q[2], q[3]); made++; }
+      while (vqueue.length && performance.now() - t0 < ms + 3) { const q = vqueue.shift(), c = makeChunk(q[0], q[1], q[2], q[3], q[6], q[7]); chunks.set(q[5], c); veg.push(c); } }
     const real = plantsOn && grown && veg.length > 0 && syncAtlas(), bare = (GD.off & 128) !== 0; // bare: the developer's view of the ground with nothing growing on it
     // The engine's plants near the eye: gathered by kind (one set of colours each), each quarter-tile at the detail its distance asks.
     let by = null; if (real && !bare) { by = new Map(); let budget = 1; const add = (g, c, o, lod) => { let l = by.get(g.key); if (!l) by.set(g.key, l = []); l.push(g, c, o, lod); };
@@ -3103,6 +3117,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     gl.bindVertexArray(null); if (post) postEnd(Pm, agl < 400 && !anim, ONE, K.exposure);
     // Forget what has not been looked at for a while.
     if (frame % 90 === 0) { if (tiles.size > 650) for (const [k, t] of tiles) if (t.L > 0 && frame - t.used > 200) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.vbo); tiles.delete(k); } for (const [k, c] of chunks) if (frame - c.used > 240) { dropChunk(c); chunks.delete(k); } }
+    if (window.OzoneBench) { const I = STRM.info; I.scale = cv.width / Math.max(1, cv.clientWidth); I.width = cv.width; I.height = cv.height; I.tiles = nt; I.chunks = chunks.size; I.queued = queue.length + vqueue.length; I.cpuMs = performance.now() - c0;
+      I.gpuMB = (tiles.size * STRM.tileBytes + (FL.on && FL.s.bytes || 0)) / 1048576 /* the ground's tiles and the forest's instances: what is known */; OzoneBench.frame('planet', rawDt, I); }
     if (bench) { gl.finish(); bench.dt.push(rawDt); bench.cpu.push(performance.now() - c0); const S = FL.s, pk = bench.peak, mx = (k, v) => { if (!(pk[k] >= v)) pk[k] = v; }; mx('tiles', nt); mx('simplePlants', np); if (FL.on && S.inst) { mx('candidates', S.candidates); mx('survivors', S.survivors); mx('full', S.inst[0]); mx('light', S.inst[1]); mx('pictures', S.inst[2]); mx('draws', S.draws); mx('bytes', S.bytes); mx('cells', S.ready); mx('overCells', S.overCells); mx('overTrees', S.overInst); mx('overQueue', S.overQueue); } }
     stats = { shadow: SH.P[0], things: stats.things || 0, thingLods: stats.thingLods || [], stones: stats.stones || 0, geology: stats.geology || 0, geologyMade: GEO.assets.size, geologyWaiting: GEO.q.length, figure: FG.id, figureReady: !!FG.models[FG.id], grass: stats.grass || 0, grassRing: stats.grassRing, grassWait: stats.grassWait, forest: FL.on ? { ...FL.s } : null, tiles: nt, kept: tiles.size, waiting: queue.length, plants: np, real: nr, grown, kinds: protos.size, chunks: chunks.size, agl, mode: cam.mode, tool, edits: world.edits.length, photos: G.texOn };
   }

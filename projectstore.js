@@ -80,6 +80,8 @@
     // A square cut from an island or a planet remembers the world it came from (shell.js sourceWorld): where on it, how
     // large, and every setting that makes that world again. The project is its own from here on; this is only the way back.
     if (!p.sourceWorld && window.OzoneShell && OzoneShell.sourceWorld) { try { const o = OzoneShell.sourceWorld(p.terrain, { island: (s, n) => (window.OzoneProcWorld ? OzoneProcWorld.parseSource(s, n) : null), planet: (s) => (window.OzonePlanet ? OzonePlanet.parseSource(s) : null) }, Date.now()); if (o) p.sourceWorld = { ...o, engine: self.OZONE_VERSION || '' }; } catch (e) { console.warn('[project] source world', e); } }
+    // What was chosen when it was cut (extract.js): extent, resolution, components, the camera and the sky there. The latest extraction of this square is the one kept.
+    if (p.sourceWorld && window.OzoneExtract && OzoneExtract.recordFor) { try { const x = OzoneExtract.recordFor(p.terrain.source, p.terrain.width); if (x && (!p.sourceWorld.extraction || p.sourceWorld.extraction.when !== x.when)) p.sourceWorld = { ...p.sourceWorld, extraction: x }; } catch (e) { console.warn('[project] extraction', e); } }
     ST.cur = p; await put(p); fire('open'); return p;
   }
   /** The map loader's word on which named area the terrain just loaded is. */

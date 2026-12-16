@@ -51,13 +51,21 @@ const PERF = (() => {
   for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) window.addEventListener(ev, () => { P.lastInput = performance.now(); }, { passive: true, capture: true });
 
   /* ------------------------------------------------------------------ measuring, and the adaptive resolution */
+  // The governor is the shared one (quality.js: the same policy governs Island Travel and Planet); without that file, adapt() below.
+  let GOV = null; const gov = () => GOV || (window.OzoneQuality ? (GOV = OzoneQuality.adopt('studio', OzoneQuality.governor({ min: MIN_ADAPT, target: cfg.target }))) : null);
   P.frame = (t, cpuMs) => {
+    const interval = P.lastDraw ? t - P.lastDraw : 0;
     if (P.lastDraw) P.frames.push(t - P.lastDraw); P.cpu.push(cpuMs); P.lastDraw = t;
     if (P.frames.length > 90) P.frames.shift(); if (P.cpu.length > 90) P.cpu.shift();
     const now = performance.now();
     if (now - (P._stat || 0) > 500) { P._stat = now; const f = recent(1000); P.fps = f.length ? 1000 / median(f) : 0; P.ms = P.cpu.length ? P.cpu.reduce((a, b) => a + b, 0) / P.cpu.length : 0; readout(); }
-    if (cfg.adaptive && !P.idleNow && !document.hidden) adapt(now);
+    if (cfg.adaptive && !P.idleNow && !document.hidden) {
+      const G = gov(); if (!G) adapt(now);
+      else { if (G.scale !== P.adapt) G.force(P.adapt); /* a preset or a setting put it back */ G.target = Math.min(cfg.target, cfg.cap > 0 ? cfg.cap : Infinity); const a = G.sample(interval, now); if (a !== P.adapt) { P.adapt = a; P.lastChange = now; P.frames.length = 0; } }
+    }
+    if (window.OzoneBench) { BI.scale = P.pixelRatio(); BI.width = canvas.width; BI.height = canvas.height; BI.cpuMs = cpuMs; if (typeof TLOD !== 'undefined' && TLOD.stats) BI.chunks = TLOD.stats.chunks; OzoneBench.frame('studio', interval, BI); } // bench.js
   };
+  const BI = { scale: 1, width: 0, height: 0, cpuMs: 0, chunks: 0 };
   const median = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
   const recent = (ms) => { const out = []; let acc = 0; for (let i = P.frames.length - 1; i >= 0 && acc < ms; i--) { out.push(P.frames[i]); acc += P.frames[i]; } return out; };
   function adapt(now) {

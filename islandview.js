@@ -119,7 +119,8 @@
   $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);
   $('isExplore').onclick=()=>explore(displayed.g,displayed.map,UI.state());
   /** Island Travel on the island of settings p, with no pane open first (Home's Resume): its region is made again from its seed. */
-  async function travel(p){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change);}
+  // `start` (optional): where to arrive, in the island's own metres { x, z, yaw, pitch, agl } (extract.js: back to where a Studio square was cut).
+  async function travel(p,start){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change,start||undefined);}
   window.IslandUI={sync,draw,region,openStudioTravel,travel};
   if(!UI.state().island)UI.set({island:I.settings(),size:1000});
   sync(UI.state());

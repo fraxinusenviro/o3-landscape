@@ -1,0 +1,74 @@
+/* OZONE LANDSCAPE — the extraction dialog (extract.js): a square of an island or a planet, cut out as a Studio project.
+ * Every class is prefixed ozx- ; the look is the shell's (shell.css): dark green panels, lime accent. */
+.ozx-dlg{--ozx-lime:var(--lime,#c9ee9d);width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #89ad9a66;border-radius:12px;background:#142722;color:var(--ink,#e9f2ed);box-shadow:0 30px 100px #0008;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;user-select:text;-webkit-user-select:text;touch-action:auto}
+.ozx-dlg[open]{display:flex;flex-direction:column}
+.ozx-dlg::backdrop{background:#061415c7;backdrop-filter:blur(4px)}
+.ozx-dlg button,.ozx-dlg input{font-family:inherit}
+.ozx-dlg button{cursor:pointer}
+
+.ozx-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 12px;border-bottom:1px solid #ffffff14;flex:0 0 auto}
+.ozx-ic{flex:0 0 auto;width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:#c9ee9d1f;color:var(--ozx-lime)}
+.ozx-head>div{flex:1 1 auto;min-width:0}
+.ozx-eyebrow{font:600 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2.4px;color:var(--ozx-lime)}
+.ozx-head h2{margin:5px 0 4px;font-size:20px;line-height:1.2;font-weight:700;color:#fff}
+.ozx-head p{margin:0;color:#a9bdb5;font-size:12.5px}
+.ozx-dlg .ozx-x{flex:0 0 auto;width:32px;height:32px;padding:0;border-radius:8px;border:1px solid #ffffff22;background:transparent;color:#cfdcd6;font-size:20px;line-height:1}
+.ozx-dlg .ozx-x:hover{border-color:var(--ozx-lime);color:#fff}
+
+.ozx-body{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:20px;padding:16px 20px;overflow:auto;flex:1 1 auto;min-height:0}
+.ozx-left{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ozx-mapwrap{border-radius:9px;overflow:hidden;border:1px solid #ffffff22;background:#0c1d1f;aspect-ratio:1/1}
+.ozx-dlg canvas.ozx-map{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+.ozx-map:focus-visible{outline:2px solid var(--ozx-lime);outline-offset:-2px}
+.ozx-mapnote{margin:0;font-size:11.5px;color:#9fb3ab;min-height:2.9em}
+.ozx-dlg .ozx-link{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;border:1px solid #ffffff22;background:transparent;color:#cfdcd6;font-size:11.5px;font-weight:500}
+.ozx-dlg .ozx-link:hover{border-color:var(--ozx-lime);color:#fff}
+
+.ozx-right{min-width:0}
+.ozx-right h3{margin:14px 0 6px;font:600 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:1.8px;text-transform:uppercase;color:#8fa59c}
+.ozx-right h3:first-child{margin-top:0}
+.ozx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ozx-seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.ozx-dlg .ozx-seg button{height:32px;padding:0 12px;border-radius:7px;border:1px solid #ffffff22;background:#ffffff08;color:#dbe7e1;font-size:12px;font-weight:600}
+.ozx-dlg .ozx-seg button:hover{border-color:#c9ee9d99}
+.ozx-dlg .ozx-seg button.on{border-color:var(--ozx-lime);background:#c9ee9d1f;color:#fff}
+.ozx-custom{display:inline-flex;align-items:center;gap:5px;color:#9fb3ab;font-size:12px}
+.ozx-dlg .ozx-num{width:84px;height:32px;padding:0 8px;border-radius:7px;border:1px solid #ffffff22;background:#0c1d1f;color:#fff;font-size:12.5px}
+.ozx-dlg .ozx-name{width:100%;height:34px;padding:0 10px;border-radius:7px;border:1px solid #ffffff22;background:#0c1d1f;color:#fff;font-size:13px;box-sizing:border-box}
+.ozx-dlg .ozx-num:focus,.ozx-dlg .ozx-name:focus{outline:none;border-color:var(--ozx-lime)}
+.ozx-fixed{margin:0;font-size:12.5px;color:#e9f2ed}
+.ozx-hint{margin:3px 0 0;font-size:11.5px;color:#8fa59c}
+
+.ozx-comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.ozx-comp{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start;padding:8px 10px;border-radius:8px;border:1px solid #ffffff1c;background:#ffffff08;cursor:pointer}
+.ozx-comp:hover{border-color:#c9ee9d66}
+.ozx-comp.ozx-on{cursor:default;border-style:dashed}
+.ozx-comp input{margin:2px 0 0;width:15px;height:15px;accent-color:#c9ee9d}
+.ozx-comp b{display:block;font-size:12.5px;font-weight:600;color:#fff}
+.ozx-comp small{display:block;font-size:11px;line-height:1.4;color:#9fb3ab}
+
+.ozx-est{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0;font-size:12px}
+.ozx-est dt{color:#8fa59c}
+.ozx-est dd{margin:0;color:#e9f2ed}
+.ozx-notes p{margin:8px 0 0;padding:7px 10px;border-radius:7px;background:#c9ee9d12;border:1px solid #c9ee9d33;font-size:11.5px;color:#cfe3c0}
+.ozx-notes p.ozx-err,.ozx-busy.ozx-err{color:#ffb3a4}
+.ozx-notes p.ozx-err{background:#ff8f7a14;border-color:#ff8f7a55}
+
+.ozx-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #ffffff14;flex:0 0 auto}
+.ozx-busy{margin:0 auto 0 0;font-size:12px;color:#cfe3c0;min-width:0}
+.ozx-dlg .ozx-btn{height:38px;padding:0 20px;border-radius:8px;border:1px solid var(--ozx-lime);background:var(--ozx-lime);color:#081412;font-weight:700;font-size:12px;letter-spacing:.9px;text-transform:uppercase}
+.ozx-dlg .ozx-btn:hover{filter:brightness(1.08)}
+.ozx-dlg .ozx-btn.ozx-ghost{background:transparent;color:#fff;border-color:#ffffff55}
+.ozx-dlg .ozx-btn.ozx-ghost:hover{border-color:var(--ozx-lime)}
+.ozx-dlg .ozx-btn:disabled{opacity:.42;cursor:default;filter:none}
+.ozx-dlg .ozx-btn:focus-visible,.ozx-dlg .ozx-seg button:focus-visible,.ozx-dlg .ozx-link:focus-visible,.ozx-dlg .ozx-x:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ozx-working .ozx-body{opacity:.45;pointer-events:none}
+
+@media (max-width:640px){
+  .ozx-body{grid-template-columns:1fr;gap:12px;padding:12px 14px}
+  .ozx-left{flex-direction:row;flex-wrap:wrap;align-items:flex-start}
+  .ozx-mapwrap{width:min(46vw,200px);flex:0 0 auto}
+  .ozx-mapnote{flex:1 1 120px;min-height:0}
+  .ozx-head{padding:14px 14px 10px}.ozx-foot{padding:10px 14px;flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){.ozx-dlg::backdrop{backdrop-filter:none}}

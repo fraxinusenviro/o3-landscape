@@ -553,7 +553,9 @@
       if(d>reach)return;
       const id=x+','+z+','+w,keep=previous?.has(id);
       const agl=Math.max(0,s.agl||0),nearFly=s.mode==='fly'&&agl<120;
-      const range=(nearFly?1.18:1.03)*(keep?1.16:1);
+      // s.lod: the view's height in pixels over the height the distances were tuned at (islandflight.js, stream.js), so a
+      // tile is split where its cells would be the same size on the screen whatever the screen.
+      const range=(nearFly?1.18:1.03)*(keep?1.16:1)*(s.lod||1);
       if(w>32&&d<w*range&&w>Math.max(32,agl*(nearFly?.44:.55)/(keep?1.12:1))){
         split?.add(id);
         for(const i of [0,w/2])for(const j of [0,w/2])visit(x+i,z+j,w/2);

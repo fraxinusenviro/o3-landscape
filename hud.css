@@ -1,0 +1,91 @@
+/* OZONE LANDSCAPE — the exploration HUD (hud.js): one bar in Studio's Explore, on an Island and on a Planet.
+   Three sizes: everything in the bar (1280 px and wider), the essentials with the rest in the panel, and — on a phone or a
+   short window (.ozn-compact) — the way you travel now, the compass, elevation and speed, and one button for the rest. */
+
+.ozn-hud{position:absolute;z-index:6;display:flex;align-items:center;gap:6px;padding:4px;max-width:calc(100% - 24px);box-sizing:border-box;border-radius:21px;background:#0b1917d9;border:1px solid #ffffff2b;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#dfeee6;font:500 11.5px/1.2 'DM Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;pointer-events:auto;white-space:nowrap}
+.ozn-hud *{box-sizing:border-box}
+.ozn-hud svg{flex:0 0 auto;display:block}
+div.ozn-hud button.ozn-hud-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;height:32px;min-width:32px;margin:0;padding:0 7px;border:0;border-radius:16px;background:transparent;color:#dfeee6;font:600 11.5px/1 'DM Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;cursor:pointer;touch-action:manipulation;opacity:1}
+div.ozn-hud button.ozn-hud-btn:hover{background:#ffffff18;color:#fff}
+div.ozn-hud button.ozn-hud-btn:active{background:#ffffff2e;color:#fff}
+div.ozn-hud button.ozn-hud-btn:focus-visible,div.ozn-hud button.ozn-hud-mark:focus-visible,div.ozn-hud button.ozn-hud-del:focus-visible{outline:2px solid #c9ee9d;outline-offset:1px}
+div.ozn-hud button.ozn-hud-btn.ozn-on,div.ozn-hud button.ozn-hud-btn.ozn-on:hover{background:#c9ee9d;color:#0a1716}
+div.ozn-hud button.ozn-hud-btn:disabled{opacity:.42;cursor:default;background:transparent;color:#dfeee6}
+div.ozn-hud button.ozn-hud-go{color:#c9ee9d}
+.ozn-hud-modes{display:flex;align-items:center;gap:2px;flex:0 0 auto;border-radius:16px;background:#ffffff0f}
+.ozn-hud-acts{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.ozn-hud-read{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;padding:0 6px;font-variant-numeric:tabular-nums}
+.ozn-hud-f{flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;max-width:190px}.ozn-hud-f:empty{display:none}
+.ozn-hud-f[data-f=agl],.ozn-hud-f[data-f=time],.ozn-hud-f[data-f=coords]{color:#a9bdb5}
+.ozn-hud-compass{display:inline-flex;align-items:center;gap:5px;overflow:visible;flex:0 0 auto}
+.ozn-hud-compass b{font-weight:700;min-width:3.4ch;color:#fff}.ozn-hud-compass i{font-style:normal;font-weight:600;min-width:2.2ch;color:#c9ee9d}
+.ozn-hud-rose{display:inline-grid;place-items:center;width:22px;height:22px;color:#c9ee9d}.ozn-hud-rose svg{transform-origin:50% 50%}
+
+/* The panel: this world's bookmarks, and what the bar has no room for. */
+.ozn-hud-panel{position:absolute;z-index:4;left:0;top:calc(100% + 8px);width:min(304px,calc(100vw - 24px));max-height:min(60vh,420px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:#0b1917f5;border:1px solid #ffffff2b;box-shadow:0 14px 40px #000a;white-space:normal;cursor:default}
+.ozn-hud-panel[hidden]{display:none}
+.ozn-hud-detail{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:#c6d5cf;font-variant-numeric:tabular-nums}.ozn-hud-detail span:empty{display:none}.ozn-hud-detail:not(:has(span:not(:empty))){display:none}
+.ozn-hud-panel-title{font:600 9.5px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2.4px;color:#8ea39b}
+.ozn-hud-panel-head{display:flex;gap:6px;align-items:center}
+.ozn-hud input.ozn-hud-name{flex:1 1 auto;min-width:0;width:auto;height:32px;padding:0 10px;border-radius:8px;border:1px solid #ffffff2b;background:#ffffff0d;color:#fff;font:500 12px/1 'DM Sans',system-ui,sans-serif;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.ozn-hud input.ozn-hud-name::placeholder{color:#8ea39b}.ozn-hud input.ozn-hud-name:focus{outline:0;border-color:#c9ee9d}
+div.ozn-hud button.ozn-hud-save{border-radius:8px;padding:0 10px;background:#c9ee9d;color:#0a1716}div.ozn-hud button.ozn-hud-save:hover{background:#d8f5b4;color:#0a1716}
+.ozn-hud-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.ozn-hud-list:empty{display:none}
+.ozn-hud-list li{display:flex;align-items:stretch;gap:4px}
+div.ozn-hud button.ozn-hud-mark{flex:1 1 auto;min-width:0;height:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;padding:7px 10px;border:1px solid #ffffff1c;border-radius:8px;background:#ffffff08;color:#dfeee6;font:500 12px/1.2 'DM Sans',system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
+div.ozn-hud button.ozn-hud-mark:hover{border-color:#c9ee9d99;background:#ffffff12}
+.ozn-hud-mark b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ozn-hud-mark small{font-size:10.5px;color:#9fb3ab;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+div.ozn-hud button.ozn-hud-del{flex:0 0 32px;height:auto;min-height:32px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#9fb3ab;cursor:pointer;touch-action:manipulation}
+div.ozn-hud button.ozn-hud-del:hover{background:#ffffff14;color:#ffb4a8}
+.ozn-hud-empty{margin:0;font-size:11.5px;line-height:1.45;color:#9fb3ab}.ozn-hud-empty[hidden]{display:none}
+.ozn-hud-outs{display:none;gap:6px;padding-top:8px;border-top:1px solid #ffffff1c}
+.ozn-hud-outs button.ozn-hud-btn{flex:1 1 0;border-radius:8px;background:#ffffff0d}
+
+/* Sizes. */
+@media(max-width:1499px){.ozn-hud-mode span,.ozn-hud-wide span{display:none}}
+@media(max-width:1279px){.ozn-hud .ozn-hud-more{display:none}}
+@media(min-width:1280px){.ozn-hud:not(.ozn-compact) .ozn-hud-detail{display:none}}
+.ozn-hud.ozn-compact .ozn-hud-more,.ozn-hud.ozn-compact .ozn-hud-wide,.ozn-hud.ozn-compact [data-act=look]{display:none}
+.ozn-hud.ozn-compact .ozn-hud-outs{display:flex}.ozn-hud.ozn-compact .ozn-hud-outs:empty{display:none}
+.ozn-hud.ozn-compact .ozn-hud-read{display:grid;grid-template-columns:auto auto;gap:1px 8px;padding:0 4px;font-size:10.5px;line-height:1.15}
+.ozn-hud.ozn-compact .ozn-hud-compass{grid-column:1/-1;gap:4px}.ozn-hud.ozn-compact .ozn-hud-rose,.ozn-hud.ozn-compact .ozn-hud-rose svg{width:15px;height:15px}
+/* The small bar shows the way you travel now; a tap opens the others, in a column that hangs from it. */
+.ozn-hud.ozn-compact .ozn-hud-modes{position:relative;z-index:5;flex-direction:column;align-items:stretch;justify-content:flex-start;height:32px;gap:3px;overflow:visible;background:none}
+.ozn-hud.ozn-compact .ozn-hud-mode{display:none;flex:0 0 32px;justify-content:flex-start;padding:0 10px 0 8px}
+.ozn-hud.ozn-compact .ozn-hud-mode span{display:inline}
+.ozn-hud.ozn-compact .ozn-hud-mode.ozn-on{display:inline-flex;order:-1}
+.ozn-hud.ozn-compact .ozn-hud-modes:not(:has(.ozn-on)) .ozn-hud-mode:first-child{display:inline-flex}
+.ozn-hud.ozn-compact .ozn-hud-modes.ozn-open .ozn-hud-mode{display:inline-flex}
+div.ozn-hud.ozn-compact .ozn-hud-modes.ozn-open button.ozn-hud-mode:not(.ozn-on){background:#0b1917f7;box-shadow:0 0 0 1px #ffffff33,0 6px 18px #0009}
+@media(pointer:coarse){div.ozn-hud button.ozn-hud-btn{height:36px;min-width:36px}.ozn-hud.ozn-compact .ozn-hud-modes{height:36px}.ozn-hud.ozn-compact .ozn-hud-mode{flex-basis:36px}}
+
+/* ------------------------------------------------------------------------------------------- Studio: Explore only */
+#app>.ozn-hud{display:none;left:10px;top:46px}
+body.oz-explore:not([data-play]) #app>.ozn-hud{display:flex}
+body[data-layout=mobile] #app>.ozn-hud{left:6px;top:40px}
+body.planet-open #app>.ozn-hud,body[data-env=home] #app>.ozn-hud,body[data-lab] #app>.ozn-hud{display:none!important}
+
+/* --------------------------------------------------------------------------------------------------- Island Travel */
+/* Along the bottom, where the read-out was; on a phone under the two rows at the top, clear of the chart on the right and
+   of the stick, the lift buttons and the flight settings at the bottom. Its own mode buttons, read-out, Home and Open in
+   Studio are put away (they are still there for the keys and for the bar, which presses them). */
+.is-trip .ozn-hud{z-index:1;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 330px)}
+.is-trip .ozn-hud .ozn-hud-panel{left:50%;top:auto;bottom:calc(100% + 8px);transform:translateX(-50%)}
+.is-trip.ozn-hud-on output,.is-trip.ozn-hud-on nav [data-mode],.is-trip.ozn-hud-on aside .home,.is-trip.ozn-hud-on aside .studio{display:none}
+.is-trip.ozn-hud-on .keyboard-tips{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 52px)}
+.is-trip .route-panel{z-index:3}
+@media(min-width:761px){.is-trip .ozn-hud.ozn-compact{bottom:max(8px,env(safe-area-inset-bottom))}.is-trip .ozn-hud.ozn-compact .ozn-hud-modes{flex-direction:column-reverse}}
+@media(max-width:760px){
+  .is-trip .ozn-hud{left:12px;top:132px;bottom:auto;transform:none;max-width:calc(100% - 150px)}
+  .is-trip .ozn-hud .ozn-hud-panel{left:0;top:calc(100% + 8px);bottom:auto;transform:none}
+  .is-trip.ozn-hud-on .hint{top:184px}
+}
+
+/* ---------------------------------------------------------------------------------------------------------- Planet */
+/* In the bar across the top, in place of the mode buttons and HOME; the line of text at the bottom left is put away (the
+   bar and its panel say the same). */
+.gv-top .ozn-hud{position:relative;flex:0 1 auto;min-width:0;max-width:none}
+.gv-top .ozn-hud .ozn-hud-panel{left:auto;right:0}
+.planet-view.ozn-hud-on .gv-top{z-index:4}
+.planet-view.ozn-hud-on .gv-modes,.planet-view.ozn-hud-on #gvStart,.planet-view.ozn-hud-on .gv-read{display:none}
+.planet-view.ozn-hud-on .gv-title{overflow:hidden}.planet-view.ozn-hud-on .gv-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

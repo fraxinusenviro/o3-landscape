@@ -469,8 +469,9 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   const wrap = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   window.driveUpdate = function (dt) {
     const D = DRIVE, k = S.keys; if (!D.spawned || D.terrain !== S.heights) seat(S.camera.x, S.camera.z, S.camera.yaw);
-    const thr = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) - S.nav.jy, st = clamp((k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + S.nav.jx, -1, 1);
-    const space = k.has(' ') || k.has('space'), boost = k.has('shift'), W = D.wacky, G = 9.81 * (W ? 0.42 : 1);
+    const PADG = S.pad || {}; // a gamepad's axes for this frame (app.js studioPad; nothing without one)
+    const thr = clamp((k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) - S.nav.jy + (PADG.forward || 0), -1, 1), st = clamp((k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + S.nav.jx + (PADG.side || 0), -1, 1);
+    const space = k.has(' ') || k.has('space') || !!PADG.brake, boost = k.has('shift') || !!PADG.fast, W = D.wacky, G = 9.81 * (W ? 0.42 : 1);
     const hand = space && !W;
     const now = performance.now(); if (now - D.obstT > 600) { D.obstT = now; const sig = obstacleSig(); if (sig !== D.obstSig) { D.obstSig = sig; buildObstacles(); } }
     const steps = 3, h = dt / steps; let accF = 0, accL = 0;

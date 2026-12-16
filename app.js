@@ -1633,16 +1633,58 @@ function captureTopDown(opts={}){const W=S.width,D=S.depth,cap=Math.min(4096,gl.
   return out;}
 // Tobler's hiking function: walking pace against slope, as a share of the pace on the level (fastest on a gentle downgrade).
 function toblerFactor(x,z,dx,dz){const l=Math.hypot(dx,dz)||1,g=(rawHeightAt(x+dx/l*2,z+dz/l*2)-rawHeightAt(x,z))/2;return Math.exp(-3.5*Math.abs(g+.05))/Math.exp(-3.5*.05);}
+/* A gamepad in Studio (gamepad.js, through controls.js): read once a frame while Studio is in front. Its right stick turns
+ * the view exactly as the mouse does (setMouseLook), its bumpers step through the ways of travelling. Without the module,
+ * or with another environment in front, every axis is zero. */
+const PAD_IDLE=Object.freeze({forward:0,side:0,lift:0,turn:0,pitch:0,fast:false,brake:false,jump:false,step:0,active:false});
+function studioPad(dt){
+  const GP=window.OzoneGamepad,C=window.OzoneControls,env=document.body.dataset.env;
+  if(!GP||!C||!C.padInput||(env&&env!=='studio')||window.IslandFlight?.active)return S.pad=PAD_IDLE;
+  const g=S.pad=GP.read(S.mode,S.frame);if(!g.active&&!g.step)return g;
+  if(g.turn||g.pitch){const sc=S.mode==='orbit'?.004:.00225;setMouseLook(g.turn*C.PAD_LOOK*dt/sc,-g.pitch*C.PAD_LOOK*C.PAD_PITCH*dt/sc);}
+  if(g.step){const next=C.cycleMode(C.modesOf('studio'),S.mode,g.step);if(next!==S.mode)navigateStudio(next);}
+  return g;
+}
+/* Places kept for this terrain (bookmarks.js), by its source id: a pose is { mode, x, y, z, yaw, pitch } and, in orbit, the
+ * point orbited and the distance from it. Going to one is eased; any key, the stick or a gamepad takes over. */
+let STUDIO_GLIDE=null;
+const studioPlaceKey=()=>(window.OzoneBookmarks&&S.source?OzoneBookmarks.worldKey('studio',S.source+'|'+Math.round(S.width)+'x'+Math.round(S.depth)):'');
+function studioPose(){const c=S.camera,o={mode:S.mode,x:c.x,y:c.y,z:c.z,yaw:c.yaw,pitch:c.pitch};if(S.mode==='orbit'){o.ox=S.orbit.x;o.oy=S.orbit.y;o.oz=S.orbit.z;o.dist=S.orbit.dist;}return o;}
+function studioPoseSet(q){const c=S.camera,fin=Number.isFinite;if(!q||!fin(q.x)||!fin(q.z))return;
+  c.x=clamp(q.x,-S.width*.485,S.width*.485);c.z=clamp(q.z,-S.depth*.485,S.depth*.485);if(fin(q.y))c.y=Math.max(q.y,heightAt(c.x,c.z)+1.2);if(fin(q.yaw))c.yaw=q.yaw;if(fin(q.pitch))c.pitch=q.pitch;
+  if(S.mode==='orbit'&&fin(q.ox)&&fin(q.oz)){S.orbit.x=clamp(q.ox,-S.width*.48,S.width*.48);S.orbit.z=clamp(q.oz,-S.depth*.48,S.depth*.48);if(fin(q.oy))S.orbit.y=q.oy;if(fin(q.dist))S.orbit.dist=Math.max(12,q.dist);}}
+function studioGoPose(q){
+  const B=window.OzoneBookmarks;if(!B||!q)return;if(S.tour.playing)tourStop();
+  const orbit=q.mode==='orbit'&&Number.isFinite(q.ox);
+  if(orbit){if(S.mode!=='orbit')setMode('orbit');}else if(S.mode!=='fly')setMode('fly'); // travel through the air (or round the orbit), then arrive as it was kept
+  const from=studioPose(),to={...q,mode:orbit?'orbit':'fly'};
+  if(orbit){from.ox=S.orbit.x;from.oy=S.orbit.y;from.oz=S.orbit.z;from.dist=S.orbit.dist;}
+  STUDIO_GLIDE={g:B.glide(from,to),mode:q.mode};
+}
+function studioGlide(dt){
+  const G=STUDIO_GLIDE,k=S.keys,n=S.nav;if(!G)return false;studioPad(dt);
+  if(k.size||n.jx||n.jy||n.hold||(S.pad&&S.pad.active)||S.tour.playing||S.mode==='drive'){STUDIO_GLIDE=null;return false;}
+  studioPoseSet(G.g.step(dt));
+  if(G.g.done){STUDIO_GLIDE=null;if((G.mode==='walk'||G.mode==='drive')&&S.mode!==G.mode){const yaw=S.camera.yaw,pitch=S.camera.pitch;setMode(G.mode);S.camera.yaw=yaw;if(G.mode==='walk')S.camera.pitch=clamp(pitch,-1,1);}}
+  return true;
+}
 function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(dt,.07);navFrame(dt);
   if(S.tour.playing){tourStep(dt);return;}
+  if(STUDIO_GLIDE&&studioGlide(dt))return; // on the way to a bookmark (bookmarks.js)
+  const GP=studioPad(dt); // a gamepad's axes for this frame, beside the keys' and the stick's (gamepad.js; all zero without one)
   if(S.mode==='drive'&&typeof driveUpdate==='function'){driveUpdate(dt);return;}
-  let front=(k.has('w')||k.has('arrowup')?1:0)-(k.has('s')||k.has('arrowdown')?1:0)-n.jy;
-  let side=(k.has('d')||k.has('arrowright')?1:0)-(k.has('a')||k.has('arrowleft')?1:0)+n.jx;
+  // The arrow keys mean what controls.js says they mean: left and right turn; up and down move, or tilt the view in flight.
+  const AR=OzoneControls.arrows(S.mode,(k.has('arrowright')?1:0)-(k.has('arrowleft')?1:0),(k.has('arrowup')?1:0)-(k.has('arrowdown')?1:0));
+  let front=(k.has('w')?1:0)-(k.has('s')?1:0)+AR.forward-n.jy+GP.forward;
+  let side=(k.has('d')?1:0)-(k.has('a')?1:0)+n.jx+GP.side;
   // Q and E turn; under cruise control A and D turn too, so one hand steers.
-  let turn=S.mode==='fly'?0:(k.has('e')?1:0)-(k.has('q')?1:0); // in flight E and Q climb and descend, as on an island and a planet (controls.js)
+  let turn=(S.mode==='fly'?0:(k.has('e')?1:0)-(k.has('q')?1:0))+AR.turn; // in flight E and Q climb and descend, as on an island and a planet (controls.js)
+  if(AR.pitch)c.pitch=clamp(c.pitch+AR.pitch*dt,-1.38,1.38);
+  // Space in flight brakes, as on an island and a planet; this flight has no momentum, so it stops (controls.js SPACE).
+  const halt=S.mode==='fly'&&(k.has(' ')||k.has('space')||GP.brake);if(halt)front=side=0;
   if(S.mode==='walk'&&S.cruise){if(k.has('s')||k.has('arrowdown'))setCruise(false);else{turn+=side;side=0;front=1;}}
   if(turn)c.yaw+=turn*dt*1.6*(S.mode==='orbit'?-1:1);
-  const hold=n.hold,sprint=k.has('shift')?2.5:1,step=dt*S.speed*sprint;
+  const hold=n.hold,sprint=k.has('shift')||GP.fast?2.5:1,step=dt*S.speed*sprint;
   if(hold==='tiltup')c.pitch=clamp(c.pitch+dt*.8,S.mode==='orbit'?-1.4:-1.38,S.mode==='orbit'?-.04:1.38);
   if(hold==='tiltdown')c.pitch=clamp(c.pitch-dt*.8,S.mode==='orbit'?-1.4:-1.38,S.mode==='orbit'?-.04:1.38);
   if(S.mode==='orbit'){
@@ -1669,11 +1711,11 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
   if(!away&&typeof geologyGround==='function'){const rg=geologyGround(c.x,c.z);if(rg!=null&&rg>ground){if(S.mode==='walk'&&rg-(c.y-2.05)>1.4&&S.air<=0){c.x=was[0];c.z=was[1];ground=Math.max(heightAt(c.x,c.z),geologyGround(c.x,c.z)??-1e9);}else ground=rg;}}
   if(S.mode==='walk'){
     // Jump: a simple ballistic hop; the eye otherwise follows the ground with a little easing, and bobs with the stride in first person.
-    if((k.has(' ')||k.has('space'))&&S.air<=0&&S.vy<=0)S.vy=4.4;
+    if((k.has(' ')||k.has('space')||GP.jump)&&S.air<=0&&S.vy<=0)S.vy=4.4;
     if(S.air>0||S.vy>0){S.vy-=9.81*dt;S.air=Math.max(0,S.air+S.vy*dt);if(S.air===0)S.vy=0;}
     S.stride+=moved*(S.speed>5?.9:1.5);const bob=!S.avatar&&moved?Math.sin(S.stride*2)*.035:0;
     c.y=lerp(c.y,ground+2.05+S.air+bob,S.air>0?1:Math.min(1,dt*13));}
-  else{if(k.has(' ')||k.has('space')||k.has('e')||hold==='up')c.y+=step;if(k.has('control')||k.has('c')||k.has('q')||hold==='down')c.y-=step;c.y=Math.max(ground+2.1,c.y);c.y=Math.min(c.y,ground+600);}
+  else{if(!halt)c.y+=clamp((k.has('e')||hold==='up'?1:0)-(k.has('control')||k.has('c')||k.has('q')||hold==='down'?1:0)+GP.lift,-1,1)*step;c.y=Math.max(ground+2.1,c.y);c.y=Math.min(c.y,ground+600);}
 }
 function setCruise(on){S.cruise=on;$('cruiseToggle').checked=on;$('cruiseBadge').hidden=!on||S.mode!=='walk';}
 
@@ -1827,7 +1869,25 @@ function updateInstruments(){
   $('elevValue').textContent=ground.toFixed(1);
   let bearing=((c.yaw*180/Math.PI)%360+360)%360;$('bearingValue').textContent=String(Math.round(bearing)).padStart(3,'0')+'°';
   $('posX').textContent=(c.x>=0?'+':'')+c.x.toFixed(1)+' m';$('posZ').textContent=(c.z>=0?'+':'')+c.z.toFixed(1)+' m';
-  $('fpsValue').textContent=Math.round(S.fps);$('frameLabel').textContent=S.source==='demo'?'ILLUSTRATIVE TERRAIN':S.proc?'GENERATED TERRAIN':'IMPORTED DTM';}
+  $('fpsValue').textContent=Math.round(S.fps);$('frameLabel').textContent=S.source==='demo'?'ILLUSTRATIVE TERRAIN':S.proc?'GENERATED TERRAIN':'IMPORTED DTM';
+  studioHud(c,ground,bearing);}
+/* The exploration bar every environment shares (hud.js), shown in Explore (body.oz-explore; shell.js): put up the first time
+ * Explore is entered and fed from here, a few times a second. Without hud.js, or on a game's own page, there is none. */
+let STUDIO_HUD=null,STUDIO_HUD_TRIED=false;const HUD_WAS={x:0,y:0,z:0,t:0,v:0};
+function studioHud(c,ground,bearing){
+  if(!document.body.classList.contains('oz-explore')||document.body.dataset.play)return;
+  if(!STUDIO_HUD&&!STUDIO_HUD_TRIED){STUDIO_HUD_TRIED=true;
+    if(window.OzoneHud&&OzoneHud.mount){try{STUDIO_HUD=OzoneHud.mount($('app'),{env:'studio',modes:OzoneControls.modesOf('studio'),onMode:m=>navigateStudio(m),
+      onHome:window.OzoneShell&&OzoneShell.home?()=>OzoneShell.home():null,refocus:()=>{try{canvas.focus({preventScroll:true});}catch(e){}},
+      bookmarks:window.OzoneBookmarks?{key:studioPlaceKey,pose:studioPose,go:studioGoPose}:null});}catch(e){console.warn('[studio] exploration bar',e);}}}
+  if(!STUDIO_HUD)return;
+  const t=performance.now(),veh=S.mode==='drive'&&typeof DRIVE!=='undefined'?DRIVE:null,at=S.mode==='orbit'?S.orbit:c,W=HUD_WAS;
+  if(W.t&&t-W.t>30)W.v=Math.hypot(at.x-W.x,at.y-W.y,at.z-W.z)/((t-W.t)/1000);W.x=at.x;W.y=at.y;W.z=at.z;W.t=t;
+  const geo=S.georef&&Array.isArray(S.origin)&&Number.isFinite(S.origin[0])&&Number.isFinite(S.origin[1]),lat=geo?S.origin[0]-c.z/111320:null;
+  STUDIO_HUD.update({mode:S.mode,running:S.mode==='walk'&&S.keys.has('shift')&&W.v>.5,heading:bearing,elevation:S.mode==='fly'||S.mode==='orbit'?c.y:ground,agl:c.y-ground,speed:veh?Math.abs(veh.vf):W.v<.05?0:W.v,
+    lat:geo?lat:undefined,lon:geo?S.origin[1]+c.x/(111320*Math.max(.05,Math.cos(lat*Math.PI/180))):undefined,x:c.x,z:c.z,
+    status:STUDIO_GLIDE?'Going to the bookmark':S.cruise&&S.mode==='walk'?'Cruise':'',hour:S.hour,looking:document.pointerLockElement===canvas});
+}
 const mapCanvas=$('minimap'),mc=mapCanvas.getContext('2d');let mapBackground=null;
 function buildMiniBackground(){let off=document.createElement('canvas');off.width=180;off.height=180;let ctx=off.getContext('2d'),im=ctx.createImageData(180,180);for(let py=0;py<180;py++)for(let px=0;px<180;px++){
   let x=(px/179-.5)*S.width,z=(py/179-.5)*S.depth,h=heightAt(x,z);let v=clamp((h-S.min)/Math.max(1,S.max-S.min),0,1);let n=normalAt(x,z);let brightness=(.5+.5*n[1])*(.89+.12*(n[0]-n[2]));let p=(py*180+px)*4;
@@ -1885,13 +1945,13 @@ function navigateStudio(mode){
   });
 }
 function setMode(mode){setTimeout(()=>{window.OzoneNightUI&&OzoneNightUI.sync();window.OzoneStick&&OzoneStick.sync();},0);const prev=S.mode;if(mode==='drive'&&typeof driveEnter!=='function')mode='walk';if(S.tour.playing&&mode!=='fly')tourStop();if(prev==='drive'&&mode!=='drive')driveExit();S.mode=mode;$('navigator').hidden=mode==='walk'||mode==='drive';$('cruiseBadge').hidden=!S.cruise||mode!=='walk';document.querySelectorAll('.mode-button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
-  $('spaceHelp').textContent=mode==='fly'?'UP / ASCEND':mode==='orbit'?'ORBIT':mode==='drive'?'HANDBRAKE':'JUMP / UP';
+  $('spaceHelp').textContent=mode==='fly'?'BRAKE / STOP':mode==='orbit'?'ORBIT':mode==='drive'?'HANDBRAKE':'JUMP / UP';
   if(mode==='drive')driveEnter(prev);if(typeof driveHud==='function')driveHud();
   if(mode==='walk'){S.camera.y=heightAt(S.camera.x,S.camera.z)+2.05;S.camera.pitch=clamp(S.camera.pitch,-1,1);}
   if(mode==='fly'){S.camera.y=Math.max(S.camera.y,heightAt(S.camera.x,S.camera.z)+8);}
   if(mode==='orbit'){S.orbit.x=clamp(S.camera.x,-S.width*.45,S.width*.45);S.orbit.z=clamp(S.camera.z,-S.depth*.45,S.depth*.45);S.orbit.y=heightAt(S.orbit.x,S.orbit.z)+(NAVG.style==='grab'?0:18);S.camera.pitch=-.47;}
   navReset();if(navHint(mode==='orbit'&&NAVG.style==='grab'))return;
-  showToast(({drive:'Driving · W S throttle and brake · A D steer · SPACE handbrake · V cab view',walk:'Walking mode · follow terrain',fly:'Flight mode · SPACE ascends, CTRL descends',orbit:NAVG.style==='grab'?'Orbit · drag to move, right-drag to look, wheel to zoom':'Orbit mode · drag to rotate, wheel to zoom'})[mode]);}
+  showToast(({drive:'Driving · W S throttle and brake · A D steer · SPACE handbrake · V cab view',walk:'Walking mode · follow terrain',fly:'Flight mode · E climbs, Q descends · SPACE stops',orbit:NAVG.style==='grab'?'Orbit · drag to move, right-drag to look, wheel to zoom':'Orbit mode · drag to rotate, wheel to zoom'})[mode]);}
 function setMouseLook(dx,dy){if(S.mode==='drive'&&typeof driveLook==='function'){driveLook(dx,dy);return;}let scale=S.mode==='orbit'?.004:.00225;S.camera.yaw-=dx*scale;
   S.camera.pitch=clamp(S.camera.pitch-dy*scale,S.mode==='orbit'?-1.4:-1.38,S.mode==='orbit'?-.04:1.38);}
 function setRangeBackground(el){let a=Number(el.min),b=Number(el.max),v=Number(el.value);el.style.background=`linear-gradient(90deg,#bde99a ${(v-a)/(b-a)*100}%,#546b62 ${(v-a)/(b-a)*100}%)`;}

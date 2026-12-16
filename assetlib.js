@@ -208,7 +208,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const DB = { p: null };
   function idb() {
     if (DB.p) return DB.p;
-    DB.p = new Promise((ok) => { let r; try { r = indexedDB.open('ozone-assets', 1); } catch (e) { ok(null); return; }
+    DB.p = new Promise((ok) => { let r; try { r = indexedDB.open('ozone-assets', 1); } catch (e) { ok(null); return; } setTimeout(() => ok(null), 4000); // a store that never answers is a store that is not there
       r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('models')) d.createObjectStore('models', { keyPath: 'id' }); for (const s of ['bytes', 'thumbs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
       r.onsuccess = () => { const d = r.result; d.onversionchange = () => { try { d.close(); } catch (e) { /* closed */ } DB.p = null; }; ok(d); }; r.onerror = () => ok(null); r.onblocked = () => ok(null); });
     return DB.p;
@@ -301,10 +301,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   function enqueue(job) { if (job.queued || THUMB.has(job.key)) return; job.queued = true; queue.push(job); if (!busy) { busy = true; idle(pump); } }
   const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(() => f(), { timeout: 600 }) : setTimeout(f, 40));
-  function watchList(list) {
+  function watchList() {
     if (io) { try { io.disconnect(); } catch (e) { /* gone */ } io = null; } queue = [];
     if (typeof IntersectionObserver !== 'function') return;
-    io = new IntersectionObserver((seen) => { for (const s of seen) { const job = JOBS.get(s.target); if (!job) continue; job.wanted = s.isIntersecting; if (s.isIntersecting) enqueue(job); } }, { root: list, rootMargin: '160px' });
+    io = new IntersectionObserver((seen) => { for (const s of seen) { const job = JOBS.get(s.target); if (!job) continue; job.wanted = s.isIntersecting; if (s.isIntersecting) enqueue(job); } }, { rootMargin: '160px' }); // against the window: a card scrolled out of the list is clipped by it, on a wide page and a narrow one alike
   }
   function vegThumb(e) {
     if (!thumbGL) { const c = document.createElement('canvas'); c.width = c.height = 220; c.style.cssText = 'position:fixed;left:-400px;top:0;width:220px;height:220px;pointer-events:none'; document.body.append(c); thumbGL = new VegPreview(c, { atlas: G('treeAtlas') }); }
@@ -360,9 +360,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function meshRows(e, mesh, tex) {
     const k = kindOf(e), unit = !!mesh.unit, sizes = [...new Set((tex || []).map((t) => t.width + ' × ' + t.height))];
     return [['Triangles (measured)', mesh.triangles.toLocaleString()], ['Vertices', mesh.vertices.toLocaleString()],
-      [unit ? 'Proportions (W × H × D)' : 'Bounds (W × H × D)', AV.fmtSize(mesh.bounds.size) + (unit ? ' of its diameter' : ' m')],
+      [unit ? 'Proportions (W × H × D)' : k === 'figure' ? 'Bounds as stored (W × H × D)' : 'Bounds (W × H × D)', AV.fmtSize(mesh.bounds.size) + (unit ? ' of its diameter' : k === 'figure' ? ' in the file’s own units, unposed' : ' m')],
       ['On the graphics card', A.fmtBytes(AV.gpuBytes(mesh, unit ? 40 : 32, tex)) + (tex && tex.length ? ` (geometry and ${tex.length} ${tex.length === 1 ? 'picture' : 'pictures'})` : ' (geometry; no pictures of its own)')],
-      ['Textures', sizes.length ? sizes.join(', ') + ' px' : k === 'rock' || k === 'formation' || k === 'boulder' ? 'none: surfaced by each renderer' : 'none: flat colours'],
+      ['Textures', sizes.length ? sizes.join(', ') + ' px' : k === 'rock' ? 'none: surfaced by each renderer with its own rock' : k === 'formation' || k === 'boulder' ? 'none: coloured point by point by its geology' : 'none: flat colours'],
       ['Variants in the file', mesh.variants > 1 ? mesh.variants + ' (the largest is shown)' : ''], ['File', mesh.fileBytes ? A.fmtBytes(mesh.fileBytes) : '']].filter((r) => r[1]).map(([a, b]) => metaRow(a, b));
   }
   const XSVG = '<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
@@ -428,7 +428,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       // In the distribution: the share of its species this definition stands in for, wherever Plant communities grow it.
       const cur = +e.def.distribute || 0, sel = el('select', { 'aria-label': 'Use in plant communities', onchange: (ev) => { saveDefinition({ distribute: +ev.target.value }, e.def.id); toast(+ev.target.value ? `“${e.name}” now grows as ${Math.round(+ev.target.value * 100)}% of its species in Plant communities` : `“${e.name}” is no longer grown by Plant communities`); } },
         [[0, 'Not used: placed by hand only'], [0.25, 'A quarter of its species'], [0.5, 'Half of its species'], [1, 'All of its species']].map(([v, t]) => { const o = el('option', { value: String(v), text: t }); o.selected = Math.abs(cur - v) < 1e-6; return o; }));
-      extra = el('label', { class: 'oz-asset-field' }, el('span', { text: 'In Plant communities' }), sel);
+      const grown = !!(window.VegEcology && VegEcology.PLANT_KINDS && VegEcology.PLANT_KINDS[e.species]);
+      extra = grown ? el('label', { class: 'oz-asset-field', title: 'Studio ▸ Vegetation ▸ Plant communities: this definition is grown in place of its species for the share chosen' }, el('span', { text: 'In Plant communities' }), sel) : el('p', { class: 'oz-asset-none', text: 'No plant community grows this species, so this definition is placed by hand.' });
     }
     if (e.imported) {
       const rec = e.imported, shelf = el('select', { 'aria-label': 'Shelf', onchange: async (ev) => { await saveModel(A.editModel(rec, { category: ev.target.value }, rec.updated)); refresh(); } }, A.CATEGORIES.filter((c) => !['materials', 'environment', 'assemblies'].includes(c.id)).map((c) => { const o = el('option', { value: c.id, text: c.name }); o.selected = c.id === e.category; return o; }));

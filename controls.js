@@ -38,8 +38,8 @@
    * view in flight (where W and S already move), and are the throttle in a vehicle. `lr` and `ud` are −1, 0 or 1. */
   const ARROWS = { walk: ['turn', 'forward'], fly: ['turn', 'pitch'], orbit: ['turn', 'forward'], drive: ['steer', 'forward'] };
   function arrows(mode, lr, ud) { const A = ARROWS[mode] || ARROWS.walk, o = { turn: 0, pitch: 0, forward: 0, steer: 0 }; o[A[0]] += lr || 0; o[A[1]] += ud || 0; return o; }
-  /* Space, decided once: it never climbs. In flight it brakes (to a stop, where flight has no momentum); on foot it jumps or
-   * swims up; in a vehicle it is the handbrake. */
+  /* Space, decided once: in flight it never climbs — it brakes (to a stop, where flight has no momentum); on foot it jumps or
+   * swims up; in a vehicle it is the handbrake. (Orbit has no use for it in Studio; over a planet it still rises.) */
   const SPACE = { walk: 'jump', fly: 'brake', orbit: '', drive: 'brake' };
 
   /* A gamepad (the standard mapping). Left stick moves, right stick looks, the triggers are throttle and brake in a vehicle and

@@ -83,6 +83,9 @@
   /* ---------------------------------------------------------------- the engine */
   const DEFAULTS = { seed: 2026, community: 'demo', density: 1, quality: 1, variants: 3, chunkSize: 32, viewDistance: 360, maxInstances: 60000, season: 'summer', fernStage: 'mature', strata: ['canopy', 'understorey', 'ground'], useCanopy: true, suitabilityStrength: 1, composition: {}, weights: {} };
 
+  /** One of a species' variants by a number in [0, 1): each takes its `share` of the range in turn; past them all, none (the preset). */
+  function pickVariant(list, r) { let t = 0; for (const v of list || []) { const s = Math.max(0, +v.share || 0); if (r >= t && r < t + s) return v; t += s; } return null; }
+
   class VegetationEngine {
     constructor(opts) {
       this.sampler = opts.sampler;
@@ -130,10 +133,19 @@
       if (!c) { c = E.placeChunk(this.placementConfig(), this.sampler, cx, cz, this.cfg.chunkSize); this.chunks.set(k, c); }
       return c;
     }
+    /* SAVED DEFINITIONS AS VARIANTS (cfg.definitions: { species: [{ id, share, params, form }] }, from the Asset Library's
+     * definitions marked for the distribution). A placed plant of that species is grown from a definition's parameters
+     * instead of the preset's for `share` of them. Which ones is decided by the plant's stable id alone, so it is the same
+     * plant every time and in every chunk; where it stands, its stage and its height are the community's, unchanged.
+     * A plant the user has given parameters or a seed of its own is left as it is. */
+    variantOf(p) {
+      const D = this.cfg.definitions, L = D && D[p.species]; if (!L || !L.length || p.params || p.seed != null) return p;
+      const v = pickVariant(L, hashSeed('definition', p.id) / 4294967296); return v ? Object.assign({}, p, { params: v.params, form: v.form || p.form, definition: v.id }) : p;
+    }
     // Plants with the user's edits applied: deletions dropped, moves/resizes/reseeds applied, user-added plants appended.
     applyEdits(list, bounds) {
       const O = this.edits.data.overrides, out = [];
-      for (const p of list) { const o = O[p.id]; if (!o) { out.push(p); continue; } if (o.deleted) continue; out.push(Object.assign({}, p, o, { edited: true })); }
+      for (const p of list) { const o = O[p.id]; if (!o) { out.push(this.variantOf(p)); continue; } if (o.deleted) continue; out.push(this.variantOf(Object.assign({}, p, o, { edited: true }))); }
       for (const a of this.edits.data.added) if (!bounds || (a.x >= bounds[0] && a.x < bounds[1] && a.z >= bounds[2] && a.z < bounds[3])) out.push(Object.assign({ stratum: 'user', c1: 0.5, c2: 0.5, lean: 0, variant: 0, user: true, kind: kindOf(a.species) }, a));
       return out;
     }
@@ -203,5 +215,5 @@
     }
   }
 
-  return { VegetationEngine, PrototypeLibrary, EditStore, protoKey, buildPlant, stageHeights, kindOf, speciesName, DEFAULTS };
+  return { VegetationEngine, PrototypeLibrary, EditStore, protoKey, buildPlant, stageHeights, kindOf, speciesName, pickVariant, DEFAULTS };
 });

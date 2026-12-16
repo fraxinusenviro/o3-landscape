@@ -48,7 +48,7 @@
   /** The pose a fraction t (0…1, eased) of the way from one to another: numbers are mixed, angles the short way round
    *  (yaw in radians; heading and lon in degrees), anything else is `to`'s from the start. */
   function ease(from, to, t) {
-    const s = smooth(t), o = { ...to }; if (!from) return o;
+    const s = smooth(t), o = { ...to }; if (!from || s >= 1) return o;
     for (const k of Object.keys(to)) {
       const a = from[k], b = to[k]; if (typeof a !== 'number' || typeof b !== 'number') continue;
       if (ANGLES[k]) { const turn = ANGLES[k] === 1 ? 2 * Math.PI : 360; let d = (b - a) % turn; if (d > turn / 2) d -= turn; if (d < -turn / 2) d += turn; o[k] = a + d * s; }

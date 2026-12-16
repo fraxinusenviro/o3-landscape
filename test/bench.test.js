@@ -111,3 +111,17 @@ test('stream: the work a frame may do shrinks as frames run late, and never to n
   const mid = S.budget(26), late = S.budget(40), very = S.budget(400); assert.ok(mid < 7 && mid > late); assert.equal(late, 2.5); assert.equal(very, 2.5);
   assert.equal(S.budget(33.3, { target: 33.3, base: 10 }), 10, 'against the target the device is held to'); assert.equal(S.budget(100, { base: 2, min: 5 }), 2, 'the minimum is never above the base');
 });
+
+test('wiring: the three renderers report to the benchmark, share the governor and the streaming helpers, and the post kit is a factory', () => {
+  const fs = require('node:fs'), path = require('node:path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const perf = read('perf.js'), fl = read('islandflight.js'), tr = read('islandtravel.js'), pv = read('planetview.js'), post = read('post.js'), sur = read('surround.js');
+  for (const [name, src, env] of [['perf.js', perf, 'studio'], ['islandflight.js', fl, 'island'], ['planetview.js', pv, 'planet']]) assert.ok(src.includes(`OzoneBench.frame('${env}'`), name + ' reports its frames');
+  assert.ok(/OzoneQuality\.governor\(/.test(perf) && /window\.OzoneQuality \?/.test(perf), 'Studio: perf.js runs the shared governor, and its own without it');
+  assert.ok(fl.includes("OzoneQuality.scaleFor('island'") && pv.includes("OzoneQuality.scaleFor('planet'"), 'Island Travel and Planet scale their resolution by it');
+  assert.ok(/Math\.min\(devicePixelRatio\|\|1,full\?1\.4:1,[^;]*\)\*governed/.test(fl), 'under Travel\'s own ceiling'); assert.ok(/Math\.min\(window\.devicePixelRatio \|\| 1, 1\.75\) \* STRM\.scale/.test(pv), 'and the planet\'s');
+  assert.ok(/OzoneStream\.score\(rel\[0\]/.test(pv) && /if \(STRM\.on\) w\[4\] =/.test(pv), 'the planet\'s tile queue looks ahead only while the camera moves'); assert.ok(/OzoneStream\.budget\(STRM\.ms/.test(pv), 'and builds within a budget');
+  assert.ok(/function prefetch\(/.test(fl) && /track\.speed<2/.test(fl) && /ST\.budget\(/.test(fl), 'Island Travel makes tiles ahead while moving'); assert.ok(tr.includes('*(s.lod||1)'), 'and splits tiles by size in pixels');
+  assert.ok(/window\.OzoneStream/.test(sur) && /AHEAD\.want/.test(sur), 'Studio\'s surround asks ahead in flight');
+  assert.ok(/function ozonePostKit\(gl, canvas, O\)/.test(post) && /window\.OzonePost = \{ create: ozonePostKit \}/.test(post) && /const POST = ozonePostKit\(gl, canvas,/.test(post), 'post.js is a factory; the Studio\'s POST is one instance');
+  assert.ok(/root\.OzonePost\.create\(gl,gl\.canvas/.test(fl) && /post\.end\(PROJ\)/.test(fl), 'Island Travel is another');
+});

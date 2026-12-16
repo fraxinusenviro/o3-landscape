@@ -2031,7 +2031,9 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     let u = om < 1e-6 ? a.to.u : unit(mix3(a.from.u, a.to.u, Math.sin((1 - s) * om) / Math.sin(om), Math.sin(s * om) / Math.sin(om)));
     // Height is eased as a ratio (a descent from orbit slows as the ground comes up), with a rise in the middle of a long hop.
     const g0 = a.from.alt + 20, g1 = a.to.alt + 20, hop = om * world.R * 0.35 * Math.sin(PI * s), alt = Math.exp(Math.log(g0) * (1 - s) + Math.log(g1) * s) - 20 + hop, rho = world.R + Math.max(alt, cam.mode === 'fly' ? world.elev(u[0], u[1], u[2], 2) + 1.5 : elevAt(u, 2) + EYE);
-    cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.pitch = a.from.pitch + (a.to.pitch - a.from.pitch) * s; if (k >= 1) anim = null;
+    cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; cam.pitch = a.from.pitch + (a.to.pitch - a.from.pitch) * s;
+    if (a.heading != null) { const cur = headingDeg(u), df = ((a.heading - cur + 540) % 360 + 360) % 360 - 180; cam.h = headingVec(u, k >= 1 ? a.heading : cur + df * (1 - Math.exp(-dt * 5 / a.dur))); } // a kept view: the heading comes round on the way (poseGo)
+    if (k >= 1) anim = null;
   }
   /* ------------------------------------------------------------------------------------------- the panel and the quick bar */
   /* The panel folds to its title (P, or PANEL in the bar down the left), and each of its sections folds on its own; both are
@@ -2328,7 +2330,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     syncModes();
   }
   const FLIGHT={mode:'asl',target:NaN,profile:1,cruise:false,forward:0,side:0,lifting:false,vertical:0,wheel:0,wheelTime:0};
-  const STICK={x:0,y:0,id:null};
+  const STICK={x:0,y:0,id:null},PADIN={forward:0,side:0,lift:0,fast:false,brake:false}; // the touch stick, and a gamepad's axes for this frame (gamepad.js; zero without one)
   const flightSpeeds=NAV.FLIGHT_SPEEDS,flightNames=NAV.FLIGHT_PROFILES;
   const flightWater=[0,0,0,0];
   function flightGround(u){
@@ -2373,11 +2375,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const turn=k('arrowright','arrowleft');
     if(turn)yaw(-turn*dt*1.6);
     cam.pitch=clamp(cam.pitch+k('arrowup','arrowdown')*dt,-1.53,1.45);
-    const B=basis(),forward=clamp(k('w','s')+STICK.y,-1,1),side=clamp(k('d','a')+STICK.x,-1,1);
-    const brake=keys.has(' ');
+    const B=basis(),forward=clamp(k('w','s')+STICK.y+PADIN.forward,-1,1),side=clamp(k('d','a')+STICK.x+PADIN.side,-1,1);
+    const brake=keys.has(' ')||PADIN.brake,boost=keys.has('shift')||PADIN.fast;
     if(brake||forward<0)FLIGHT.cruise=false;
     const drive=FLIGHT.cruise?1:forward,scale=Math.max(1,Math.hypot(drive,side));
-    const speed=keys.has('shift')?NAV.FLIGHT_BOOST:flightSpeeds[FLIGHT.profile];
+    const speed=boost?NAV.FLIGHT_BOOST:flightSpeeds[FLIGHT.profile];
     const ease=1-Math.exp(-dt*(brake?15:5));
     FLIGHT.forward+=((brake?0:drive*speed/scale)-FLIGHT.forward)*ease;
     FLIGHT.side+=((brake?0:side*speed/scale)-FLIGHT.side)*ease;
@@ -2388,8 +2390,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     }
     const u=unit(cam.pos),alt=len(cam.pos)-world.R,ground=flightGround(u);
     const datum=FLIGHT.mode==='agl'?ground:0;
-    const lift=clamp(k('e','q')+k('rise','dive'),-1,1);
-    const rate=keys.has('shift')?55:FLIGHT.profile===0?9:24;
+    const lift=clamp(k('e','q')+k('rise','dive')+PADIN.lift,-1,1);
+    const rate=boost?55:FLIGHT.profile===0?9:24;
     if(lift){
       if(!FLIGHT.lifting)flightTarget(alt-datum);
       flightTarget(FLIGHT.target+lift*rate*dt);
@@ -2418,12 +2420,59 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if ($p('gvSpeed')) $p('gvSpeed').hidden = cam.mode !== 'drive'; $p('gvHint').textContent = cam.mode === 'orbit' ? 'Click the globe to mark a spot; otherwise the square is where the view is centred.' : 'The square is where you are, unless a spot is marked (ORBIT, click).'; }
 
   /* ------------------------------------------------------------------------------------------------------ controls */
+  /** Turn the view by angles (rad): to the right and up are positive. The limits are those of a drag. */
+  function lookBy(right, up) { if (right) yaw(-right); if (up) cam.pitch = clamp(cam.pitch + up, cam.mode === 'orbit' ? -PI / 2 : -1.45, cam.mode === 'orbit' ? 0.35 : 1.45); }
+  /** A gamepad for this frame (gamepad.js, through controls.js): its axes beside the keys' and the stick's, its right stick on the view, its bumpers through the ways of travelling. */
+  function padFrame(dt) {
+    const GP = window.OzoneGamepad, g = GP && !MAP.open ? GP.read(cam.mode, last) : null; PADIN.forward = g ? g.forward : 0; PADIN.side = g ? g.side : 0; PADIN.lift = g ? g.lift : 0; PADIN.fast = !!(g && g.fast); PADIN.brake = !!(g && g.brake); if (!g) return;
+    if (g.turn || g.pitch) lookBy(g.turn * NAV.PAD_LOOK * dt, g.pitch * NAV.PAD_LOOK * NAV.PAD_PITCH * dt);
+    if (g.step) setMode(NAV.cycleMode(NAV.modesOf('planet'), cam.mode, g.step));
+  }
   function move(dt) {
-    const B = basis(), run = keys.has('shift') ? 4 : 1, k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), fw = k('w', 's') + k('arrowup', 'arrowdown') + (keys.has('fwd') ? 1 : 0) + STICK.y, sd = k('d', 'a') + STICK.x, tr = k('arrowright', 'arrowleft'), vt = k('e', 'q') + k(' ', 'c') + k('rise', 'dive');
+    padFrame(dt); if (anim) return; // a bumper pressed: the way of travelling is changing
+    const B = basis(), fast = keys.has('shift') || PADIN.fast, run = fast ? 4 : 1, k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), fw = k('w', 's') + k('arrowup', 'arrowdown') + (keys.has('fwd') ? 1 : 0) + STICK.y + PADIN.forward, sd = k('d', 'a') + STICK.x + PADIN.side, tr = k('arrowright', 'arrowleft'), vt = k('e', 'q') + k(' ', 'c') + k('rise', 'dive') + PADIN.lift;
     if (cam.mode === 'orbit') { const sp = Math.max(agl, 30) * 0.9 * dt * run; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.2); if (vt) { const u = unit(cam.pos), rho = len(cam.pos) + vt * Math.max(agl, 20) * dt * 0.9; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; } }
     else if (cam.mode === 'drive') { if (PD) driveStep(dt); }
-    else if (cam.mode === 'walk') { const sp = (swim ? NAV.SWIM : NAV.WALK) * (keys.has('shift') ? NAV.RUN_FACTOR : 1) * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); if (vt && swim) cam.dive = Math.max(0, (cam.dive || 0) - vt * 1.6 * run * dt); }
+    else if (cam.mode === 'walk') { const sp = (swim ? NAV.SWIM : NAV.WALK) * (fast ? NAV.RUN_FACTOR : 1) * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); if (vt && swim) cam.dive = Math.max(0, (cam.dive || 0) - vt * 1.6 * run * dt); }
     else flightStep(dt,k);
+  }
+  /* ---------------------------------------------------------------- the shared bar, bookmarks, and where a planet was left */
+  /* hud.js is the bar every environment shares (the ways of travelling, compass, elevation, speed, where you are, bookmarks,
+   * Home, Open in Studio); bookmarks.js keeps poses for this planet — { mode, lat, lon, alt (m over the sea), heading (°),
+   * pitch } — and the one it was left at, which a planet opened again comes back to. Neither is needed: without them the
+   * planet is as it was. */
+  const HUDS = { u: null, t: 0, alt: 0, speed: 0 }; let hud = null, BMK = null; // BMK: bookmarks.js, looked for when the planet is first shown (bind), so the order the scripts load in does not matter
+  const placeKey = () => (BMK && world ? BMK.worldKey('planet', { ...world.p, open: 0, dens: 1, cover: 0 }) : ''); // the planet, whatever grows on it
+  function headingDeg(u) { const B = basis(), fr = PL.frame(u); return ((Math.atan2(dot(B.h, fr.e), dot(B.h, fr.n)) * 180 / PI) % 360 + 360) % 360; }
+  const headingVec = (d, deg) => { const fr = PL.frame(d), a = (Number(deg) || 0) * PI / 180; return unit(mix3(fr.n, fr.e, Math.cos(a), Math.sin(a))); };
+  function poseNow() {
+    if (anim) { const ll = PL.latLon(anim.to.u); return { mode: cam.mode, lat: ll[0], lon: ll[1], alt: anim.to.alt, heading: anim.heading != null ? anim.heading : headingDeg(unit(cam.pos)), pitch: anim.to.pitch }; } // on the way somewhere: where it is going
+    const u = cam.mode === 'drive' && DRV.car ? DRV.car.up : unit(cam.pos), ll = PL.latLon(u); return { mode: cam.mode, lat: ll[0], lon: ll[1], alt: len(cam.pos) - world.R, heading: headingDeg(unit(cam.pos)), pitch: cam.pitch };
+  }
+  /** Put the eye at a kept pose at once (a planet opened where it was left). A vehicle is not kept: you stand where it was. */
+  function poseSet(q) {
+    if (!world || !q || !Number.isFinite(q.lat) || !Number.isFinite(q.lon)) return false; const d = PL.dirOf(clamp(q.lat, -89.9, 89.9), q.lon), R = world.R, g = elevAt(d, 0.6), mode = q.mode === 'fly' || q.mode === 'orbit' ? q.mode : 'walk';
+    const alt = mode === 'walk' ? g + EYE : clamp(Number.isFinite(q.alt) ? q.alt : g + 400, g + (mode === 'orbit' ? 25 : 2.5), R * 6), pitch = Number.isFinite(q.pitch) ? q.pitch : 0;
+    cam.pos = [d[0] * (R + alt), d[1] * (R + alt), d[2] * (R + alt)]; cam.h = headingVec(d, q.heading); cam.pitch = clamp(pitch, mode === 'orbit' ? -PI / 2 : -1.45, mode === 'orbit' ? 0.35 : 1.45); cam.mode = mode; cam.dive = 0; marker = null; return true;
+  }
+  /** Travel to a kept pose, eased as the map's GO is (flyTo); the heading comes round on the way (stepAnim). */
+  function poseGo(q) {
+    if (!world || !q || !Number.isFinite(q.lat) || !Number.isFinite(q.lon)) return; const d = PL.dirOf(clamp(q.lat, -89.9, 89.9), q.lon), R = world.R, g = elevAt(d, 0.6), far = Math.acos(clamp(dot(d, unit(cam.pos)), -1, 1)) * R, dur = clamp(1.2 + Math.log10(1 + far / 150) * 0.85, 1.2, 4.6), pitch = Number.isFinite(q.pitch) ? q.pitch : 0;
+    resetRoad(); anim = null; marker = null; spotAt = 0; globeUnpin();
+    if (q.mode === 'orbit') flyTo(d, clamp(Number.isFinite(q.alt) ? q.alt : R * 0.2, g + 25, R * 6), clamp(pitch, -PI / 2, 0.35), 'orbit', dur);
+    else if (q.mode === 'fly') flyTo(d, Math.max(Number.isFinite(q.alt) ? q.alt : 0, g + 2.5), clamp(pitch, -1.45, 1.45), 'fly', dur);
+    else if (q.mode === 'drive' && PD) { const nr = nearRoad(d, 30); DRV.car = null; DRV.spawn = nr || { dir: d, f: headingVec(d, q.heading) }; flyTo(DRV.spawn.dir, elevAt(DRV.spawn.dir, 0.6) + 3, -0.16, 'drive', dur); driveModel(DRV.id); }
+    else flyTo(d, g + EYE, clamp(pitch, -1.45, 1.45), 'walk', dur);
+    if (anim && q.mode !== 'drive' && Number.isFinite(q.heading)) anim.heading = q.heading; syncModes();
+  }
+  function placeSave() { if (!BMK || !world || !active) return; try { const k = placeKey(); if (k) BMK.setLast(k, poseNow()); } catch (e) { /* nothing kept */ } }
+  /** Mouse look with the pointer taken (L, or the bar's button), at Studio's sensitivity (controls.js LOOK_LOCK); Esc gives it back. */
+  function lookLock() { if (!cv) return; if (document.pointerLockElement === cv) { if (document.exitPointerLock) document.exitPointerLock(); } else if (cv.requestPointerLock) cv.requestPointerLock(); }
+  function hudFeed(ll, id, hr) {
+    if (!hud) return; const now = performance.now(), u = unit(cam.pos), alt = len(cam.pos) - world.R;
+    if (HUDS.u && now - HUDS.t > 30) HUDS.speed = Math.hypot(Math.acos(clamp(dot(u, HUDS.u), -1, 1)) * (world.R + alt), alt - HUDS.alt) / ((now - HUDS.t) / 1000); HUDS.u = u; HUDS.t = now; HUDS.alt = alt;
+    hud.update({ mode: cam.mode, running: cam.mode === 'walk' && !swim && (keys.has('shift') || PADIN.fast), heading: headingDeg(u), elevation: cam.mode === 'fly' || cam.mode === 'orbit' ? alt : ground, agl, speed: HUDS.speed < 0.05 ? 0 : HUDS.speed, lat: ll[0], lon: ll[1], biome: PL.BIOMES[id].name,
+      status: [wetEye ? 'under the ' + ['', 'sea', 'lake', 'river'][wetEye.kind] + ', ' + (wetEye.depth < 10 ? wetEye.depth.toFixed(1) : Math.round(wetEye.depth)) + ' m down' : swim ? 'swimming' : '', stats.waiting ? 'drawing…' : ''].filter(Boolean).join(' · '), hour: hr, mapOpen: MAP.open, looking: document.pointerLockElement === cv });
   }
   function bind() {
     const pts = new Map(); let moved = 0, pinch = 0, midY = 0;
@@ -2452,7 +2501,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     },{passive:false});
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
     window.addEventListener('keydown', (e) => { if (!active || typing(e) || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if(k===' '&&e.target.tagName==='BUTTON')return; e.stopPropagation(); if (MAP.open) { if (k === 'escape' || k === 'm') mapClose(); return; } if (k === 'escape' && rbOpen) { ribbon(null); return; } if (k === 'escape') { if (marker) { marker = null; spotAt = 0; } globeUnpin(); return; }
-      if (k === 'm') { mapOpen(); return; } if (k === 'p') { panelFold(); return; }
+      if (k === 'm') { mapOpen(); return; } if (k === 'p') { panelFold(); return; } if (k === 'l') { if (!e.repeat) lookLock(); return; }
       if(cam.mode==='fly'&&['h','v','c','pageup','pagedown'].includes(k)){
         e.preventDefault();
         if(k==='pageup'||k==='pagedown')flightNudge((k==='pageup'?1:-1)*(e.shiftKey?50:10));
@@ -2504,7 +2553,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const fwd = $p('gvFwd'); fwd.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('fwd'); fwd.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fwd.addEventListener(ev, () => keys.delete('fwd'));
     for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode)); bindTools(); bindPanel(); mapBind(); trackBind(); miniBind();
     $p('gvGoBtn').addEventListener('click', globeGo); $p('gvGoX').addEventListener('click', () => { marker = null; spotAt = 0; globeUnpin(); });
-    window.addEventListener('pagehide', () => trackSave()); document.addEventListener('visibilitychange', () => { if (document.hidden) trackSave(); });
+    window.addEventListener('pagehide', () => { trackSave(); placeSave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) trackSave(); });
     $p('gvSun').addEventListener('input', (e) => { sunLon = Number(e.target.value); if (typeof setRangeBackground === 'function') setRangeBackground(e.target); });
     $p('gvSpin').addEventListener('change', (e) => { spin = e.target.checked; });
     { const AT = window.OzoneAtmosphere, list = AT ? AT.SKIES.filter((k) => k.id !== 'underwater') : []; $p('gvAtmos').innerHTML = '<option value="natural">Natural (as the sun stands)</option>' + list.map((k) => `<option value="${k.id}">${k.name}</option>`).join('');
@@ -2515,6 +2564,11 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       // The extraction dialog (extract.js) asks what to bring; without it, the square is cut at once as before.
       if (window.OzoneExtract && OzoneExtract.fromPlanet) { keys.clear(); const cl = PL.latLon(unit(cam.pos)); OzoneExtract.fromPlanet({ world, lat: ll[0], lon: ll[1], size: landSize, name: nm, sunLon, atmosphere: atmKey, weather: wxKey, ready: !!world.hydro, camera: { lat: cl[0], lon: cl[1], alt: len(cam.pos) - world.R, pitch: cam.pitch, mode: cam.mode }, land: (lat, lon, size, aoi) => land(p, lat, lon, size, nm, aoi || null), direct }); }
       else direct(); });
+    BMK = window.OzoneBookmarks || null;
+    document.addEventListener('mousemove', (e) => { if (!active || anim || document.pointerLockElement !== cv) return; lookBy((e.movementX || 0) * NAV.LOOK_LOCK, -(e.movementY || 0) * NAV.LOOK_LOCK); });
+    // The exploration bar (hud.js), in the bar across the top in place of the mode buttons and HOME (hud.css puts those away); it presses this view's own controls.
+    if (window.OzoneHud && OzoneHud.mount) { try { hud = OzoneHud.mount(el.querySelector('.gv-top'), { env: 'planet', modes: NAV.modesOf('planet'), map: true, onMode: (m) => setMode(m), onMap: () => (MAP.open ? mapClose() : mapOpen()), onHome: () => $p('gvStart').click(), onStudio: () => $p('gvLand').click(),
+      onLook: lookLock, refocus: () => cv.focus({ preventScroll: true }), bookmarks: BMK ? { key: placeKey, pose: () => (world ? poseNow() : null), go: poseGo } : null }); if (hud) el.classList.add('ozn-hud-on'); } catch (e) { console.warn('[planet] exploration bar', e); hud = null; } }
     $p('gvStart').addEventListener('click', async () => { if (busy) return; hide(); if (window.OzoneShell && OzoneShell.home) return OzoneShell.home(); if (ML().open) await ML().open(); UI().show('planet'); });
     window.addEventListener('resize', () => { if (active) resize(); });
   }
@@ -2733,12 +2787,12 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** One frame of driving: the controls to the vehicle, the eye to it. */
   function driveStep(dt) {
     if (!DRV.car) { if (!DRV.spawn || anim) return; DRV.car = PD.car(world, DRV.id, DRV.spawn.dir, DRV.spawn.f); DRV.spawn = null; cam.h = DRV.car.fwd; cam.pitch = -0.16; driveModel(DRV.id); }
-    const k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), c = DRV.car, thr = clamp(k('w', 's') + k('arrowup', 'arrowdown') + k('gas', 'brake'), -1, 1), steer = clamp(k('d', 'a') + k('arrowright', 'arrowleft') + k('right', 'left'), -1, 1);
+    const k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), c = DRV.car, thr = clamp(k('w', 's') + k('arrowup', 'arrowdown') + k('gas', 'brake') + PADIN.forward, -1, 1), steer = clamp(k('d', 'a') + k('arrowright', 'arrowleft') + k('right', 'left') + PADIN.side, -1, 1);
     if (keys.has('r')) { if(ROAD.tour){ROAD.tour=null;roadRead('Manual driving');} keys.delete('r'); const nr = nearRoad(c.up, 3000); if (nr) c.place(nr.dir, nr.f); else c.place(c.up, c.fwd); }
-    const manual=!!(thr||steer||keys.has(' ')||keys.has('r'));
+    const manual=!!(thr||steer||keys.has(' ')||keys.has('r')||PADIN.brake);
     if(ROAD.tour&&manual){ROAD.tour=null;roadRead('Manual driving');}
     if(ROAD.tour)roadStep(c,dt);
-    else c.step(dt,{throttle:thr,steer,brake:keys.has(' ')?1:0});
+    else c.step(dt,{throttle:thr,steer,brake:keys.has(' ')||PADIN.brake?1:0});
     // The eye: on the vehicle, a little over it; behind, it turns after it (faster the faster it goes).
     const u = c.up, rho = world.R + c.alt + 1.2; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho];
     if (DRV.view === 'cab') { cam.h = c.fwd; }
@@ -3125,6 +3179,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
     $p('gvRead').textContent = `${where(ll[0], ll[1])} · ${wetEye ? 'under the ' + ['', 'sea', 'lake', 'river'][wetEye.kind] + ', ' + (wetEye.depth < 10 ? wetEye.depth.toFixed(1) : Math.round(wetEye.depth)) + ' m down' : swim ? 'swimming' : agl < 3 ? 'on the ground' : km(agl) + ' up'} · over ${PL.BIOMES[id].name.toLowerCase()}${ground > 0 ? ' at ' + Math.round(ground) + ' m' : ''} · local time ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')}` + (stats.waiting ? ' · drawing…' : '');
+    hudFeed(ll, id, hr);
   }
 
   /* ------------------------------------------------------------------------------------------------ open and close */
@@ -3145,6 +3200,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       let best = PL.dirOf(20, 30), bs = -1; for (let i = 0; i < 60; i++) { const y = 0.7 - 1.4 * (i + 0.5) / 60, r = Math.sqrt(1 - y * y), a = i * 2.399963, u = [r * Math.cos(a), y, r * Math.sin(a)], e = world.elev(u[0], u[1], u[2], R / 30), s = e > 0 ? 1 + Math.min(e / world.peak, 0.5) - Math.abs(y) : 0; if (s > bs) { bs = s; best = u; } }
       const rho = R * 3.1; cam.pos = [best[0] * rho, best[1] * rho, best[2] * rho]; cam.h = PL.frame(best).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = null; sunLon = ((PL.latLon(best)[1] - 38) % 360 + 360) % 360;
     }
+    if (!at && !same && BMK) { let q = null; try { q = BMK.last(placeKey()); } catch (e) { /* none kept */ } if (q && poseSet(q)) sunLon = ((q.lon - 38) % 360 + 360) % 360; } HUDS.u = null; if (hud) hud.sync(); // a planet opened again: where it was left
     anim = null; keys.clear(); spotAt = 0; footKey = ''; $p('gvSun').value = String(Math.round(sunLon)); if (typeof setRangeBackground === 'function') setRangeBackground($p('gvSun')); say('');
     el.hidden = false; active = true; document.body.classList.add('planet-open'); window.dispatchEvent(new Event('ozone-env')); miniSync(); syncModes(); resize(); settle(); growAll();
     { const b = $p('gvBrush'); brushR = clamp(brushR, 3, brushMax()); b.value = String(brushTo(brushR)); if (typeof setRangeBackground === 'function') setRangeBackground(b); stroke = null; hover = null; syncTools(); }
@@ -3152,7 +3208,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     { const t0 = performance.now(); for (let f = 0; f < 6; f++) makeTile(f, 0, 0, 0); const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }); for (const w of want) { if (performance.now() - t0 > 700) break; makeTile(w[0], w[1], w[2], w[3]); } }
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); cv.focus({ preventScroll: true });
   }
-  function hide() { if (!el) return; if (MAP.open) mapClose(); trackSave(); active = false; flightReset(); resetRoad(); STICK.x=STICK.y=0;STICK.id=null; el.hidden = true; document.body.classList.remove('planet-open'); cancelAnimationFrame(raf); keys.clear(); window.dispatchEvent(new Event('ozone-env')); }
+  function hide() { if (!el) return; placeSave(); if (document.pointerLockElement === cv && document.exitPointerLock) document.exitPointerLock(); if (hud) hud.close(); if (MAP.open) mapClose(); trackSave(); active = false; flightReset(); resetRoad(); STICK.x=STICK.y=0;STICK.id=null; el.hidden = true; document.body.classList.remove('planet-open'); cancelAnimationFrame(raf); keys.clear(); window.dispatchEvent(new Event('ozone-env')); }
 
   /* The engine's own button back to the planet, shown while the terrain is a square cut from one. */
   function syncButton() { const b = $p('planetButton'); if (!b) return; let on = false; try { on = typeof S !== 'undefined' && !!(S.proc && S.proc.planet); } catch (e) { /* engine not up */ } b.hidden = !on; }

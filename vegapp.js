@@ -67,8 +67,12 @@
       season: st.season, fernStage: fernStage(), suitabilityStrength: st.suit, composition: st.composition, useCanopy: st.useCanopy,
       excluded: S.source === 'demo' ? (x, z) => Math.abs(z - trailZ(x)) < 2.2 : (typeof landAt === 'function' && LAYERS.land && LAYERS.useVeg) ? (x, z) => { const L = landAt(x, z); return !!L && (L.road > 0.3 || L.hard > 0.3 || L.built > 0.3); } : null,
       stands: typeof LAYERS !== 'undefined' && LAYERS.land && LAYERS.useVeg ? LAYERS.land.stands : null,
+      // Definitions saved to the Asset Library and marked for the distribution stand in for a share of their species (veg/engine.js variantOf).
+      definitions: window.OzoneAssets && window.OzoneAssetsUI && OzoneAssets.variantsFor ? OzoneAssets.variantsFor(OzoneAssetsUI.definitions()) : null,
     };
   }
+  // A definition saved, changed or deleted in the library: the plants in view are grown again from the definitions as they now stand.
+  window.addEventListener('ozone-assets', () => { if (!V.engine) return; try { const cfg = engineConfig(); if (JSON.stringify(cfg.definitions || {}) === JSON.stringify(V.engine.cfg.definitions || {})) return; V.engine.configure(cfg); if (V.settings.on) refresh(true); } catch (e) { console.warn('[vegetation] definitions not applied: ' + (e.message || e)); } });
   function ensureEngine() {
     const key = terrainKey(), sampler = makeSampler();
     if (!V.engine || V.key !== key) {

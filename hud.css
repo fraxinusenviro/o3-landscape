@@ -19,7 +19,7 @@ div.ozn-hud button.ozn-hud-go{color:#c9ee9d}
 .ozn-hud-f[data-f=agl],.ozn-hud-f[data-f=time],.ozn-hud-f[data-f=coords]{color:#a9bdb5}
 .ozn-hud-compass{display:inline-flex;align-items:center;gap:5px;overflow:visible;flex:0 0 auto}
 .ozn-hud-compass b{font-weight:700;min-width:3.4ch;color:#fff}.ozn-hud-compass i{font-style:normal;font-weight:600;min-width:2.2ch;color:#c9ee9d}
-.ozn-hud-rose{display:inline-grid;place-items:center;width:22px;height:22px;color:#c9ee9d}.ozn-hud-rose svg{transform-origin:50% 50%}
+.ozn-hud-rose{display:inline-grid;place-items:center;width:22px;height:22px;color:#c9ee9d;transform-origin:50% 50%}
 
 /* The panel: this world's bookmarks, and what the bar has no room for. */
 .ozn-hud-panel{position:absolute;z-index:4;left:0;top:calc(100% + 8px);width:min(304px,calc(100vw - 24px));max-height:min(60vh,420px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:#0b1917f5;border:1px solid #ffffff2b;box-shadow:0 14px 40px #000a;white-space:normal;cursor:default}
@@ -44,7 +44,7 @@ div.ozn-hud button.ozn-hud-del:hover{background:#ffffff14;color:#ffb4a8}
 /* Sizes. */
 @media(max-width:1499px){.ozn-hud-mode span,.ozn-hud-wide span{display:none}}
 @media(max-width:1279px){.ozn-hud .ozn-hud-more{display:none}}
-@media(min-width:1280px){.ozn-hud:not(.ozn-compact) .ozn-hud-detail{display:none}}
+@media(min-width:1280px){.ozn-hud:not(.ozn-compact) .ozn-hud-detail,.ozn-hud:not(.ozn-compact) .ozn-hud-nomarks{display:none}}
 .ozn-hud.ozn-compact .ozn-hud-more,.ozn-hud.ozn-compact .ozn-hud-wide,.ozn-hud.ozn-compact [data-act=look]{display:none}
 .ozn-hud.ozn-compact .ozn-hud-outs{display:flex}.ozn-hud.ozn-compact .ozn-hud-outs:empty{display:none}
 .ozn-hud.ozn-compact .ozn-hud-read{display:grid;grid-template-columns:auto auto;gap:1px 8px;padding:0 4px;font-size:10.5px;line-height:1.15}

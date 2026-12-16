@@ -18,7 +18,7 @@
  * can be tested with pads that are not there (test/gamepad.test.js). */
 (function (root, factory) { const M = factory(root); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneGamepad = M; })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
-  const NAV = root.OzoneControls || (typeof require === 'function' ? require('./controls') : null);
+  let NAV = root.OzoneControls || (typeof require === 'function' && typeof module === 'object' ? require('./controls') : null); // looked for again at the first read, if controls.js came later
   const IDLE = Object.freeze({ forward: 0, side: 0, lift: 0, turn: 0, pitch: 0, fast: false, brake: false, jump: false, step: 0, active: false });
   /** The pad to listen to: the first connected one with the standard mapping, else the first with two sticks. */
   function choose(pads) { let other = null; for (const p of pads || []) { if (!p || p.connected === false || !p.axes || !p.buttons) continue; if (p.mapping === 'standard') return p; if (!other && p.axes.length >= 4) other = p; } return other; }
@@ -30,7 +30,7 @@
   function create(getPads) {
     let at = null, axes = null, was = { prev: 0, next: 0 }, step = 0, seen = false;
     function poll(now) {
-      if (now != null && now === at) return axes; at = now == null ? null : now;
+      if (now != null && now === at) return axes; at = now == null ? null : now; if (!NAV) NAV = root.OzoneControls || null; if (!NAV || !NAV.padAxes) { axes = null; step = 0; return null; }
       let pad = null; try { pad = choose(getPads ? getPads() : null); } catch (e) { pad = null; }
       if (!pad) { axes = null; step = 0; was = { prev: 0, next: 0 }; return null; }
       axes = NAV.padAxes(pad); step = (axes.next && !was.next ? 1 : 0) - (axes.prev && !was.prev ? 1 : 0); was = { prev: axes.prev, next: axes.next }; if (axes.any) seen = true;

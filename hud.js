@@ -17,7 +17,7 @@
  * The first part is a pure core (state to text; no DOM), tested in test/hud.test.js. */
 (function (root, factory) { const M = factory(root); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneHud = M; })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
-  const NAV = root.OzoneControls || (typeof require === 'function' ? require('./controls') : null);
+  const NAV = root.OzoneControls || (typeof require === 'function' && typeof module === 'object' ? require('./controls') : null), nav = () => NAV || root.OzoneControls || null;
   const LABEL = { ...(NAV ? NAV.MODE_LABEL : { walk: 'Walk', fly: 'Fly', orbit: 'Orbit', drive: 'Drive' }), map: 'Map' };
   const HINT = { walk: 'Walk · hold Shift to run', fly: 'Fly', orbit: 'Orbit: look down on a place and turn about it', drive: 'Drive a vehicle', map: 'The map: choose a place and travel there' };
   /** The ways of travelling in the order the bar shows them, of those an environment has. */
@@ -44,7 +44,7 @@
   }
   /** The buttons of the mode selector: [{ id, label, key, on, hint }], the Map last where there is one. */
   function modeItems(modes, mode, hasMap, mapOpen) {
-    const have = modes && modes.length ? modes : ORDER, out = ORDER.filter((m) => have.includes(m)).map((m) => ({ id: m, label: LABEL[m], key: NAV ? NAV.keyOfMode(m) : '', on: m === mode && !mapOpen, hint: HINT[m] }));
+    const have = modes && modes.length ? modes : ORDER, N = nav(), out = ORDER.filter((m) => have.includes(m)).map((m) => ({ id: m, label: LABEL[m], key: N ? N.keyOfMode(m) : '', on: m === mode && !mapOpen, hint: HINT[m] }));
     if (hasMap) out.push({ id: 'map', label: LABEL.map, key: 'M', on: !!mapOpen, hint: HINT.map });
     return out;
   }
@@ -92,10 +92,10 @@
     const o = opts || {}, BM = root.OzoneBookmarks, marks = o.bookmarks && BM ? o.bookmarks : null;
     const el = (tag, attrs, html) => { const e = doc.createElement(tag); for (const k of Object.keys(attrs || {})) { const v = attrs[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v === true ? '' : v); } if (html != null) e.innerHTML = html; return e; };
     const bar = el('div', { class: 'ozn-hud', 'data-env': o.env || '', role: 'toolbar', 'aria-label': 'Exploration' });
-    const modes = el('div', { class: 'ozn-hud-modes', role: 'radiogroup', 'aria-label': 'Way of travelling' });
-    for (const m of modeItems(o.modes || (NAV && NAV.modesOf(o.env)) || ORDER, '', !!(o.map && o.onMap), false)) {
-      const b = el('button', { type: 'button', class: 'ozn-hud-btn ozn-hud-mode', role: 'radio', 'aria-checked': 'false', 'data-ozn-mode': m.id, title: m.hint + (m.key ? ' (' + m.key + ')' : ''), 'aria-label': m.label }, svg(ICON[m.id]) + '<span></span>');
-      b.lastChild.textContent = m.label; modes.append(b);
+    const modes = el('div', { class: 'ozn-hud-modes', role: 'radiogroup', 'aria-label': 'Way of travelling' }), studioBtns = []; let walkLabel = null;
+    for (const m of modeItems(o.modes || (nav() && nav().modesOf(o.env)) || ORDER, '', !!(o.map && o.onMap), false)) {
+      const b = el('button', { type: 'button', class: 'ozn-hud-btn ozn-hud-mode', role: 'radio', 'aria-checked': 'false', 'data-ozn-mode': m.id, title: m.hint + (m.key ? ' (' + m.key + ')' : ''), 'aria-label': m.label }, svg(ICON[m.id])), sp = el('span', { text: m.label });
+      b.append(sp); modes.append(b); if (m.id === 'walk') walkLabel = sp;
     }
     const read = el('div', { class: 'ozn-hud-read' });
     const field = (name, title, more) => { const s = el('span', { class: 'ozn-hud-f' + (more ? ' ozn-hud-more' : ''), 'data-f': name, title }); read.append(s); return s; };
@@ -103,10 +103,10 @@
     const F = { compass: field('compass', 'Heading'), elevation: field('elevation', 'Elevation above the sea'), agl: field('agl', 'Height above the ground', true), speed: field('speed', 'Speed'), coords: field('coords', 'Where you are', true), biome: field('biome', 'The ground here', true), time: field('time', 'Time of day', true) };
     const hdg = el('b', {}), pt = el('i', {}); F.compass.classList.add('ozn-hud-compass'); F.compass.append(rose, hdg, pt);
     const acts = el('div', { class: 'ozn-hud-acts' });
-    const act = (id, label, title, cls, text) => { const b = el('button', { type: 'button', class: 'ozn-hud-btn' + (cls ? ' ' + cls : ''), 'data-act': id, title, 'aria-label': label }, svg(ICON[id]) + (text ? '<span></span>' : '')); if (text) b.lastChild.textContent = text; return b; };
+    const act = (id, label, title, cls, text) => { const b = el('button', { type: 'button', class: 'ozn-hud-btn' + (cls ? ' ' + cls : ''), 'data-act': id, title, 'aria-label': label }, svg(ICON[id])); if (text) b.append(el('span', { text })); if (id === 'studio') studioBtns.push(b); return b; };
     const fine = !root.matchMedia || !root.matchMedia('(pointer:coarse)').matches;
     const bLook = o.onLook && fine ? act('look', 'Mouse look', 'Mouse look: the pointer is taken and moving the mouse turns the view (L; Esc gives it back)') : null;
-    const bMarks = act('marks', 'Bookmarks and more', 'Bookmarks: keep this view, or go back to one'); bMarks.setAttribute('aria-expanded', 'false');
+    const bMarks = act('marks', marks ? 'Bookmarks and more' : 'More', marks ? 'Bookmarks: keep this view, or go back to one' : 'More', marks ? '' : 'ozn-hud-nomarks'); bMarks.setAttribute('aria-expanded', 'false');
     const bStudio = o.onStudio ? act('studio', 'Open in Studio', 'Open the ground around you as a Studio project, to edit it in detail', 'ozn-hud-wide ozn-hud-go', 'Open in Studio') : null;
     const bHome = o.onHome ? act('home', 'Home', 'Back to OZONE Landscape Home: Studio, Island, Planet', 'ozn-hud-wide') : null;
     acts.append(...[bLook, bMarks, bStudio, bHome].filter(Boolean));
@@ -114,7 +114,7 @@
     const panel = el('div', { class: 'ozn-hud-panel', hidden: true, role: 'group', 'aria-label': 'Bookmarks' });
     const detail = el('div', { class: 'ozn-hud-detail' }), D = { coords: el('span', {}), biome: el('span', {}), time: el('span', {}) }; detail.append(D.coords, D.biome, D.time);
     const name = el('input', { type: 'text', class: 'ozn-hud-name', maxlength: '48', placeholder: 'Name this view (optional)', 'aria-label': 'Name for the bookmark', autocomplete: 'off', spellcheck: 'false' });
-    const bSave = el('button', { type: 'button', class: 'ozn-hud-btn ozn-hud-save', 'data-act': 'save', title: 'Keep this view as a bookmark of this world' }, svg(ICON.plus, 14) + '<span>Save view</span>');
+    const bSave = el('button', { type: 'button', class: 'ozn-hud-btn ozn-hud-save', 'data-act': 'save', title: 'Keep this view as a bookmark of this world' }, svg(ICON.plus, 14)); bSave.append(el('span', { text: 'Save view' }));
     const head = el('div', { class: 'ozn-hud-panel-head' }); head.append(name, bSave);
     const list = el('ul', { class: 'ozn-hud-list' }), empty = el('p', { class: 'ozn-hud-empty' });
     const outs = el('div', { class: 'ozn-hud-outs' });
@@ -137,7 +137,7 @@
     const give = (e) => { if (e && e.detail > 0) { const a = doc.activeElement; if (a && a.blur && bar.contains(a) && a.tagName !== 'INPUT') a.blur(); if (o.refocus) o.refocus(); } };
     const call = (fn, ...args) => { try { return fn && fn(...args); } catch (err) { if (root.console) console.warn('[hud]', err); } };
     bar.addEventListener('click', (e) => {
-      const t = e.target.closest && e.target.closest('button'); if (!t || !bar.contains(t)) return;
+      const t = e.target && e.target.closest && e.target.closest('button'); if (!t || !bar.contains(t)) return;
       if (t.dataset.oznMode) {
         const id = t.dataset.oznMode, small = bar.classList.contains('ozn-compact');
         if (small && !modes.classList.contains('ozn-open')) { modes.classList.add('ozn-open'); openPanel(false); return; } // the small bar shows the way you travel now; a tap opens the others
@@ -169,11 +169,11 @@
       update(state) {
         const s = state || {}, v = view(s);
         if (v.mode !== mode || !!s.mapOpen !== mapOpen) { mode = v.mode; mapOpen = !!s.mapOpen; syncModes(); }
-        const mb = modes.querySelector('[data-ozn-mode="walk"] span'); if (mb) set(mb, 'walkLabel', s.mode === 'walk' && s.running ? 'Run' : LABEL.walk);
-        set(hdg, 'heading', v.heading); set(pt, 'point', v.point); if (last.needle !== v.needle) { last.needle = v.needle; rose.firstChild.style.transform = 'rotate(' + v.needle.toFixed(1) + 'deg)'; }
+        if (walkLabel) set(walkLabel, 'walkLabel', s.mode === 'walk' && s.running ? 'Run' : LABEL.walk);
+        set(hdg, 'heading', v.heading); set(pt, 'point', v.point); if (last.needle !== v.needle) { last.needle = v.needle; rose.style.transform = 'rotate(' + v.needle.toFixed(1) + 'deg)'; }
         set(F.elevation, 'elevation', v.elevation); set(F.agl, 'agl', v.agl); set(F.speed, 'speed', v.speed); set(F.coords, 'coords', v.coords); set(F.biome, 'biome', v.biome); set(F.time, 'time', v.time);
         set(D.coords, 'dcoords', v.coords); set(D.biome, 'dbiome', v.biome); set(D.time, 'dtime', v.time);
-        const off = s.studio === false; if (off !== studioOff) { studioOff = off; for (const b of bar.querySelectorAll('[data-act=studio]')) { b.disabled = off; b.title = off ? (s.studioWhy || 'This ground cannot be opened in Studio (open water, or off the land)') : 'Open the ground around you as a Studio project, to edit it in detail'; } }
+        const off = s.studio === false; if (off !== studioOff) { studioOff = off; for (const b of studioBtns) { b.disabled = off; b.title = off ? (s.studioWhy || 'This ground cannot be opened in Studio (open water, or off the land)') : 'Open the ground around you as a Studio project, to edit it in detail'; } }
         if (bLook && !!s.looking !== lookOn) { lookOn = !!s.looking; bLook.classList.toggle('ozn-on', lookOn); bLook.setAttribute('aria-pressed', String(lookOn)); }
       },
       /** The bookmarks again (after the world changed). */

@@ -128,7 +128,7 @@
     opts = opts || {}; if (rec) throw new Error('OzoneBench: a run is already recording');
     const env = opts.env || active(), seconds = Math.max(0.2, +opts.seconds || 10), E = slot(env), R = M._rec || (M._rec = recorder(36000));
     watch(env); R.reset(); E.sum.fill(0); E.max.fill(-Infinity); E.cnt.fill(0);
-    const heap0 = heapMB(), f0 = E.frames; rec = { env, R, skip: opts.warmup == null ? 5 : opts.warmup | 0 };
+    const heap0 = heapMB(), f0 = E.frames; rec = { env, R, skip: opts.warmup == null ? 2 : opts.warmup | 0 };
     try { await sleep(seconds * 1000); } finally { rec = null; if (!M.enabled) unwatch(env); }
     const r = summarize(R.ms, R.n), L = E.last, counts = {};
     for (let i = 0; i < NF; i++) if (E.cnt[i] > 0 && i !== F.scale && i !== F.width && i !== F.height) counts[FIELDS[i]] = { avg: round(E.sum[i] / E.cnt[i], FIELDS[i] === 'cpuMs' || FIELDS[i] === 'gpuMB' ? 2 : 0), max: round(E.max[i], 2) };
@@ -166,7 +166,7 @@
     }
     if (root.OzoneShell && root.OzoneShell.home && opts.stay !== true) root.OzoneShell.home();
     const rows = table(reports), out = { suite: true, label: opts.label || '', version: root.OZONE_VERSION || '', when: new Date().toISOString(), device: device(), table: rows, text: tableText(rows), reports };
-    M.last = out; if (root.console) { if (root.console.table) root.console.table(rows); root.console.log('[OzoneBench] ' + JSON.stringify(out)); }
+    M.last = out; if (M.onstatus) M.onstatus(out.text); if (root.console) { if (root.console.table) root.console.table(rows); root.console.log('[OzoneBench] ' + JSON.stringify(out)); }
     return out;
   };
 

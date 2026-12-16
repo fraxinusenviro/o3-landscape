@@ -1215,6 +1215,7 @@
     }
     listen(window,'blur',pauseFlight);
     listen(document,'visibilitychange',()=>{if(document.hidden)pauseFlight();});
+    listen(window,'pagehide',()=>{if(ready&&BM&&worldKey){try{BM.setLast(worldKey,glide?glide.to:pose());}catch(e){/* nothing kept */}}});
     for(const name of ['keydown','keyup'])window.addEventListener(name,key,{capture:true,signal:events.signal});
     const down=k=>+keys.has(k);
     const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};

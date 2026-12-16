@@ -502,8 +502,8 @@ brush. A planet made before this version keeps its shape and seas, but some of i
 **A walking figure.** Walking the globe, **Figure** (FIGURE & VEHICLE) puts one of the explorer's rigged characters in your
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden log with a beater: 19 joints, about 36,000 triangles, drawn 2.2 m
-tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m)
-or **K-2SO** (`figures/k2so.glb`, 2.16 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
+tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m),
+**K-2SO** (`figures/k2so.glb`, 2.16 m) or the **Hooded character** (`figures/hooded.glb`, 1.8 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
 it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
 of its texture), as in the explorer. **None** is the view from your own eyes. **Figure view** chooses how far
@@ -1705,7 +1705,12 @@ The editor's Properties are organised by subject — Terrain, Move, Vegetation, 
   each limb's surface (`metric: "surface"`, for a fat body beside thin arms), share vertices between neighbouring bones in a
   band (`blend`, for a single fused skin), keep a joint empty or above or below a height (`empty`, `ymin`, `ymax`), keep a
   bone out of any sharing (`rigid`), and hand a capsule of vertices whole to one joint (`force`, for a held tool fused to
-  the hand). Credits for these models are in **About OZONE
+  the hand). The **Hooded character** (`figures/hooded.glb`, 1.8 m, cloaked and hooded) came with a Mixamo skeleton and one
+  baked idle clip: `pack-walker.py` writes its own idle, walk and run in place of that clip and sorts it into six shades
+  (`--kmeans 6`); one turn of its walk covers 1.40 m. Model: "Male Hooded Character - IDLE [MESHY]" by Ethan Cox
+  (sketchfab.com/EthanfromEngland), CC BY 4.0, from
+  sketchfab.com/3d-models/male-hooded-character-idle-meshy-324bb454193f41e9b46e286a06a5a5f9 (mesh and textures generated with
+  Meshy); changed here as described. Credits for these models are in **About OZONE
   and model credits** (Studio menu, and the help screen), listed in `credits.js`.
   **A looser gait** (`figure.js`, `swingMore` and `spread`): every rigged figure's walk and run are played with more swing —
   each upper arm's, forearm's, thigh's and shin's rotation away from its idle pose is enlarged (arms by 40 % walking and 30 %
@@ -2678,7 +2683,7 @@ hand), not grown from the site. Only elevation from imported DTM is geographical
 Layout sheet fonts: Lato and Oswald, SIL Open Font License 1.1 (`brand/fonts/`). PDF export uses jsPDF and svg2pdf.js (MIT), fetched when first used.
 
 Credits: public HRDEM source information — Natural Resources Canada, CanElevation. GIS layers © Province of Nova Scotia (GeoNOVA). Buildings © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap. Bark and ground textures, and the scanned plants and stones in `library/`, from Poly Haven and ambientCG (CC0; each model's source in `library/index.json`). Simulated sky by @takustaqu/atmosphere (MIT). Shrub and snag branching adapted from ez-tree by Daniel Greenheck (MIT License; notice in `trees.js`). The OZONE brand is Fraxinus Environmental's. Code and scene generation created for this prototype. Stormtrooper walking figure: "Star Wars Rigged StormTrooper Model" by Martin Fauré; Obi-Wan: "Obi Wan rig" by
-luigielgamerprotasoepiclol; K-2SO: "K-2SO fanart from Star Wars: Rouge One" by mikmlonek; AT-ST walker: "Star Wars AT-ST
-[Rigged]" by smithson17 — all CC BY 4.0 (Sketchfab), modified (see Figure and Drive, above); the designs belong to Lucasfilm.
+luigielgamerprotasoepiclol; K-2SO: "K-2SO fanart from Star Wars: Rouge One" by mikmlonek; Hooded character: "Male Hooded Character - IDLE [MESHY]" by Ethan Cox; AT-ST walker: "Star Wars AT-ST
+[Rigged]" by smithson17 — all CC BY 4.0 (Sketchfab), modified (see Figure and Drive, above); the Star Wars designs belong to Lucasfilm.
 Every model's credit is listed in the app under **About OZONE and model credits**, from `credits.js`: a new model with a
 licence that asks for credit is added there (`test/credits.test.js` checks each CC BY model file is listed).

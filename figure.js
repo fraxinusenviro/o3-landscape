@@ -42,6 +42,9 @@
     // A security droid (CC BY 4.0, mikmlonek). Its file had no skeleton at all: tools/rig-rigid.py gave it one from
     // tools/rigs/k2so.json, each piece of it moving with one joint, as a machine's parts do; then pack-walker.py as above.
     k2so: { name: 'K-2SO', glb: 'figures/k2so.glb', height: 2.16, pace: 1.92, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // A hooded traveller in a cloak (CC BY 4.0, Ethan Cox: see README). Its file came with a Mixamo skeleton and one baked idle:
+    // tools/pack-walker.py wrote its own Idle, Walk and Run in place of it and sorted it into six shades by colour. 10,000 triangles, 42 joints.
+    hooded: { name: 'Hooded character', glb: 'figures/hooded.glb', height: 1.8, pace: 1.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
   const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };

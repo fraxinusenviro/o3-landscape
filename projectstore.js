@@ -77,6 +77,9 @@
     p.terrain = { ...p.terrain, ...t, origin: t.origin.slice(0, 2) }; p.opened = Date.now();
     if (ST.pending && ST.pending.key === key) { p.name = ST.pending.name || p.name; p.aoi = ST.pending.aoi || p.aoi; ST.pending = null; }
     if (!p.name) p.name = sceneName() || (S.source === 'demo' ? 'Demonstration terrain' : 'Untitled terrain');
+    // A square cut from an island or a planet remembers the world it came from (shell.js sourceWorld): where on it, how
+    // large, and every setting that makes that world again. The project is its own from here on; this is only the way back.
+    if (!p.sourceWorld && window.OzoneShell && OzoneShell.sourceWorld) { try { const o = OzoneShell.sourceWorld(p.terrain, { island: (s, n) => (window.OzoneProcWorld ? OzoneProcWorld.parseSource(s, n) : null), planet: (s) => (window.OzonePlanet ? OzonePlanet.parseSource(s) : null) }, Date.now()); if (o) p.sourceWorld = { ...o, engine: self.OZONE_VERSION || '' }; } catch (e) { console.warn('[project] source world', e); } }
     ST.cur = p; await put(p); fire('open'); return p;
   }
   /** The map loader's word on which named area the terrain just loaded is. */

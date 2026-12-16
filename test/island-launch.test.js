@@ -61,7 +61,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
     OzoneMidground:require('../midground')
   };
   c.window=c.self=c;vm.createContext(c);
-  for(const f of ['hydrology.js','procworld.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
+  for(const f of ['controls.js','hydrology.js','procworld.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
     vm.runInContext(read(f),c,{filename:f});
   // Use a loaded square with an offset, while the launcher shows another island.
   const p={seed:4211,size:1000,island:c.OzoneIsland.settings({auto:false,x:2700,z:4800})};

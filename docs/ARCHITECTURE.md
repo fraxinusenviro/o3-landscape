@@ -1,0 +1,412 @@
+# OZONE Landscape: application architecture
+
+This document records the audit of the application as it stood at 1.78.1, the architecture adopted in 1.79, what 1.79
+changed, and what is still to do. It is the reference for the phases that follow.
+
+**Studio is where landscapes are authored. Island is where regional landscapes are explored. Planet is where entire
+worlds are discovered. The Asset Library is where reusable resources are managed. Labs are where those resources are
+created and refined.**
+
+- [1. The audit (1.78.1)](#1-the-audit-1781)
+- [2. The architecture](#2-the-architecture)
+- [3. What 1.79 changed](#3-what-179-changed)
+- [4. Outstanding work, by phase](#4-outstanding-work-by-phase)
+- [5. Acceptance criteria](#5-acceptance-criteria)
+- [6. Regression risks](#6-regression-risks)
+
+---
+
+## 1. The audit (1.78.1)
+
+### 1.1 Entry points and environment selection
+
+| | 1.78.1 |
+|---|---|
+| Page | `index.html`: 95 classic `<script defer>` files in order, globals on `window`, no bundler, no framework, raw WebGL2 |
+| Boot | `app.js` `finishSplash()` built the demonstration terrain, then opened the map picker with `HRDEMMapLoader.open({start:true})` |
+| Start screen | `#mapPicker` (`maploader.js`) with top-level views Start, Projects, Library, Settings (`startscreen.js`); Start held three *terrain source* tabs: Real terrain, Island Creator (`procworld.js`), Small planet (`planetview.js`) |
+| Environment flag | None. The active environment was implied by `body.planet-open`, `IslandFlight.active`, `S.source`, `S.proc.planet` and a dozen body classes |
+| Way back | Studio: "Open area" reopened the picker. Planet: START SCREEN. Island Travel: Close |
+| Games | A separate site (`games/`), each page generated from `index.html` by `tools/build-game-page.mjs` |
+
+The three environments were presented as three ways of *making a Studio terrain*, which is why their boundaries read as
+ambiguous: an island was a pane whose main button was "Open Studio square", and the planet was a pane that ended in
+"Land here".
+
+### 1.2 Rendering pipelines
+
+There are **three renderers in three WebGL2 contexts**, each with its own shader programs:
+
+| | Studio | Island | Planet |
+|---|---|---|---|
+| Renderer | `app.js` on `canvas#world` (plus `post.js`, `water.js`, `atmosphere-studio.js`, `night.js` on the same context) | `islandflight.js`, one uber-program in a `<dialog>`; `islandview.js` has a third, orbit-only overview | `planetview.js` on `#planetCanvas`, 17 programs |
+| Ground level drawn by | `app.js` | `islandflight.js` (walk, drive and fly) | `planetview.js` (walk, drive and fly) |
+| "Open in Studio" | — | `OzoneIsland.windowFor` → `OzoneProcUI.build` → `TerrainExplorer.applyDEM` | `OzonePlanet.patch` → `OzoneProcUI.build` → `applyDEM` |
+| While another is up | `loop()` keeps its frame callback but skips drawing | context lost and dialog removed on close | `hide()` cancelled the frame loop and kept everything else |
+
+Capability comparison. **Bold** marks the strongest implementation of each.
+
+| Capability | Studio | Island Travel | Planet |
+|---|---|---|---|
+| Terrain LOD | `TerrainLOD`: 64² chunks, 5 levels, screen-space error ≈1.5 px, stitched, no morph; rings beyond the square | planar quadtree by distance and height above ground, hysteresis, skirts, no morph | **cube-sphere quadtree, screen-space, hysteresis, geomorph, skirts, parent drawn until children are ready** |
+| Ground material | photo array, `untiled()` anti-repeat, planar mapping, substrate raster | photos, two-scale blend | **triplanar, stochastic sampling, height-blended photos, three scales, footprint fading** |
+| Grass and ground cover | **`grass.js` and `groundcover.js`: painted, ecological, substrate-driven** | instanced blocks, fades by 27 m | grass rings |
+| Trees near | **`VegTrees` via `veg/worker.js`, three mesh LODs, shrubs, snags** | `VegTrees` meshes for four species within 93 m | `VegTrees` via `veg/worker.js` |
+| Trees far | nothing beyond the square | procedural crowns to 1.45 km | **`OzoneForest` layer: screen-pixel tiers, three-view impostors, worker-built** |
+| Rocks | `OzoneRockGen`; Lithos formations through the Geology Studio | `OzoneRockGen` | **boulder fields and Lithos formations streamed by `lithos-worker.js`** |
+| Rivers and lakes | **depth-cut water plane, foam, mirror reflection, channels** | water kind in the uber-shader | sea and lakes in the terrain shader, mirror, Water Lab river kinds |
+| Ocean waves | `OzoneMarine` (shared) | `OzoneMarine` (shared) | `OzoneMarine` (shared) |
+| Sky | **artistic range: 22 skies, layered clouds, cloud shadows** | borrows Studio's sky (`AtmosphereStudio.travelSky`) | **physical: marched Rayleigh and Mie**, cloud shells |
+| HDR, tone curve, bloom, AO | **`post.js`** | none: writes sRGB directly | its own re-implementation of `post.js` |
+| Shadows | **cascades: the square plus up to three following maps** | none | one sun map within about 140 m |
+| Night | **torch, moon, night light** | moon gain only | night light, torch |
+| Adaptive quality | **`perf.js`: adaptive resolution, frame caps, MSAA** | a Detail toggle and a resolution cap | Standard / Enhanced, resolution cap |
+| Streaming | viewer-centred rings, horizon first | distance and altitude quadtree, built on the main thread | distance × mode priority; forest, stones and hydrology in workers |
+
+Two findings shape the rendering phase:
+
+1. **No renderer is strongest everywhere.** Planet leads on terrain LOD, ground material, far forest and rocks; Studio on
+   near vegetation, ground cover, water, shadows, post-processing and adaptive quality; Island Travel is the thinnest of
+   the three (no shadows, no HDR, no morphing, main-thread building).
+2. **Nothing predicts movement.** No environment uses velocity or heading in streaming. Look-ahead exists only for
+   terrain clearance in flight.
+
+Shader and code sharing that already exists and should be the model for more: `OzoneMidground.GLSL` and `.MIRROR`,
+`OzoneMarine.GLSL` and `.state()`, `OzoneRockGen.finishGLSL`, `AtmosphereStudio.travelSky`, `OzoneAtmosphere`,
+`VegTrees` / `VegFerns` / the foliage atlas, `OzoneLithos`, `OzoneWaterLab`. Each is a module that exports GLSL text or
+pure functions and is consumed by more than one renderer.
+
+### 1.3 Navigation
+
+`nav.js` is pure maths for Studio's grab-orbit only. The three environments each had their own controller, keys, speeds
+and vehicle model.
+
+| Behaviour | Studio | Island | Planet |
+|---|---|---|---|
+| Mode keys | 1 walk, 2 fly, 3 orbit, 4 drive | none (buttons) | 1 orbit, 2 fly, 3 walk, 4 drive |
+| Fly up / down | Space / Ctrl or C (Q and E turned) | E / Q | E / Q |
+| Space in flight | climb | brake | brake |
+| Walk / run | 4 / 10 m/s | 2.1 / 5.8 m/s | 6 / 24 m/s |
+| Eye height | 2.05 m | 1.74 m | 1.7 m |
+| Look | pointer lock, 0.00225 rad/px | drag, 0.004 | drag, 0.0042 |
+| Flight | position stepped directly, no momentum | eased, three speeds (12 / 62 / 130 m/s), Shift 260 | the same algorithm, copied |
+| Shift in a vehicle | boost | **brake** | nothing |
+| Touch | `games/stick.js` and the SVG navigator | its own pad | its own stick |
+| Vehicle physics | `drive.js`: four-wheel pose, surface grip, three substeps | bicycle model in `islandtravel.js` | `planetdrive.js` on a sphere |
+| Mode change | instant snap | instant, pitch reset | animated `flyTo` |
+| Gamepad | none | none | none |
+| Bookmarks | none | none | none |
+| Field of view | 70° | ≈69° | 55° |
+
+### 1.4 Persistence and extraction
+
+- **Studio project**: `project.js` (`VERSION = 1`, `FILE_KIND = 'ozone-landscape-project'`), stored in IndexedDB
+  `ozone-projects` (`projects`, `blobs`) by `projectstore.js`, autosaved with versions by `projectsave.js`. One record per
+  terrain key (`source|lat,lon|WxD`). `normalize()` keeps fields it does not know, and there is no migration code because
+  none has been needed: source ids only ever gained optional trailing segments.
+- **`terrain.source`** carries the whole recipe of a generated terrain: `proc:island:v1:<seed>:…:<x>:<z>:<auto>`,
+  `planet:<seed>:<radius>:…:<lat>:<lon>`. A generated project stores no height grid and is regenerated on open.
+- **Worlds were not records.** An island or a planet existed only as the last settings of its pane (`ozone.procPick`,
+  `ozone.planetPick`) and as the entries of `ozone.aois`, one per *square opened*.
+- **Extraction, island**: heights, sea level, lakes, streams with upstream inflow, biomes, buildings and roads carry over.
+  Atmosphere and time of day do not. Resolution follows size (`nodesFor`), with no choice.
+- **Extraction, planet**: heights, sea level, lakes and rivers with upstream inflow, biomes, climate, lithology and
+  land-cover settings carry over, in an azimuthal-equidistant frame about (lat, lon). The project kept lat/lon only inside
+  `source` and `origin`.
+- **Per-terrain data outside the record**: `ozone.earth.`, `ozone.paint.`, `ozone.grass.`, `ozone.pins.`,
+  `ozone.wcsketch.`, `ozone.groundtex.`, `veg.edits.` + terrain key, in localStorage.
+
+### 1.5 Assets
+
+| Registry | Module | Items | Metadata |
+|---|---|---|---|
+| Scanned models | `library/index.json`, `library.js` | 26 (most with a far model) | source, licence, URL, triangles, height |
+| Tree, shrub, fern species | `veg/trees.js`, `veg/ferns.js` | 15 + 10 + 6 | name, Latin name, type; dimensions only once grown |
+| Plant communities | `veg/ecology.js` | 9 | description, layers, species shares |
+| Stones | `rockgen.js` | 7 kinds | shape parameters |
+| Formations, boulders | `lithos.js` | 13 + 2 | parameters |
+| Structures | `structures/index.json` | 1 | LODs with triangles, height, licence |
+| Figures | `figure.js` | 6 | height, clips |
+| Vehicles | `planetdrive.js` `SPECS`; `drive.js` (private table) | 3 shared | dimensions |
+| Skies | `atmosphere.js` | 22 | group, hour, parameters |
+| Odd objects | `wacky.js` | 154 | none |
+| Imported `.glb` | `app.js` `IMPORTED` | session only, never stored | name, height, triangles |
+
+The start screen's Library tab was a text list of `library/index.json`. The Plant Studio (`vegapp.js`) could already run
+without a terrain (its preview, `veg/preview.js`, has a context of its own) but was reachable only from a project, offered
+trees and ferns but not the shrub presets, and saved nothing except a JSON file. Island Travel and the Planet read
+`VegTrees`, `VegFerns` and `OzoneRockGen` directly and never the scanned-model library.
+
+### 1.6 Constraints
+
+- No build step: a new file is a `<script>` in `index.html`, an entry in `sw.js` `ASSETS` (hand-maintained, with a cache
+  suffix to bump) and a rebuild of the three game pages.
+- Up to three WebGL contexts can be alive at once (Studio's is never released). Mobile Safari is the limiting case.
+- Files are large and dense (`planetview.js` 430 KB, `app.js` 310 KB). Their renderers share state through closure
+  variables, which is what makes "lift this out and share it" expensive.
+- 443 tests (`node --test test/*.test.js`) cover pure cores and pin wiring by reading source text.
+
+---
+
+## 2. The architecture
+
+```mermaid
+flowchart TD
+    SH[Application shell · shell.js] --> ST[Studio]
+    SH --> IS[Island]
+    SH --> PL[Planet]
+    SH --> RES[Resources and Labs]
+    ST --> DE[Design environments]
+    IS --> X[Open in Studio]
+    PL --> X
+    X --> ST
+    RES --> AL[Asset Library · assetlib.js]
+    RES --> VL[Vegetation Lab · vegapp.js]
+    ST --> ENG[Shared engine services]
+    IS --> ENG
+    PL --> ENG
+    RES --> ENG
+    ENG --> NAV[Controls · controls.js]
+    ENG --> GEN[Generation · procworld, island, planet, hydrology]
+    ENG --> AST[Assets · veg, rockgen, lithos, library]
+    ENG --> ENV[Environment · atmosphere, marine, waterlab]
+    ENG --> RND[Render kit · midground, marine, rockgen GLSL]
+```
+
+The rule the shell follows: **it chooses between environments and starts them; it owns none of their panes.** The
+environments keep their modules. What is shared moves into modules that are pure cores (testable under Node) plus, where
+needed, GLSL text, following the pattern `marine.js` and `midground.js` already set. This is the route to parity that
+does not require merging three renderers into one: a spherical terrain and a planar one keep their own meshes and
+streaming, and share materials, vegetation, water, sky, post-processing and controls as modules.
+
+| Service | Owner | State in 1.79 |
+|---|---|---|
+| Environment in front, Home, way back | `shell.js` (`body[data-env]`, `ozone-environment` event) | new |
+| Studio design environments | `shell.js` (`body[data-denv]`, `ozone-designenv` event) | new |
+| Controls: mode keys, pace, eye, look, flight speeds, key tips | `controls.js` | new, read by all three |
+| Asset catalogue, user definitions, favourites | `assetlib.js` | new |
+| Resource and lab registry | `OzoneShell.register()` | new |
+| Project and world persistence | `project.js`, `projectstore.js`; worlds derived from `ozone.aois` by `OzoneShell.worlds()` | project gains `sourceWorld` |
+| Terrain generation | `procworld.js`, `island.js`, `planet.js`, `hydrology.js` | already shared |
+| Vegetation generation | `veg/*` | already shared |
+| Ocean, water recipes, sky model | `marine.js`, `waterlab.js`, `atmosphere.js` | already shared |
+| Vehicle physics | `drive.js`, `islandtravel.js`, `planetdrive.js` | **three models, not yet shared** |
+| Flight step | `islandtravel.js`, `planetview.js` | **two copies of one algorithm** |
+| Post-processing | `post.js`, and a copy in `planetview.js` | **two copies** |
+| Adaptive quality | `perf.js` | **Studio only** |
+| Terrain and asset streaming | per renderer | **no shared policy, no prediction** |
+
+Adding a lab is one module and one call, with nothing in the shell rearranged:
+
+```js
+OzoneShell.register({ id: 'geolab', name: 'Geology Lab', about: '…', group: 'lab', icon: 'rock', open: () => … });
+```
+
+---
+
+## 3. What 1.79 changed
+
+### 3.1 Application shell and Home (phase 2)
+
+- Every session opens on **OZONE Landscape Home** (`shell.js`): three environment cards (Studio: New Project / Open
+  Project; Island: New Island / Resume; Planet: New Planet / Resume), a **Resources & Labs** shelf, Settings and Help,
+  and a **Recent** list that merges Studio projects, areas with no project yet, and the islands and planets behind them,
+  filterable by environment, with thumbnails where a project has one.
+- `body[data-env]` is `home`, `studio`, `island`, `planet` or `lab`, kept by the shell from what is on screen; a change
+  fires `ozone-environment`. The planet and Island Travel announce opening and closing with `ozone-env`.
+- **Home is reachable from everywhere**: a Home button in Studio's top bar, in the picker, in Island Travel, in the
+  planet's bar (which replaces START SCREEN), and in Explore's corner.
+- The picker opens *inside* an environment (`#mapPicker[data-env]`): Studio offers its three terrain sources; Island and
+  Planet show only their own pane, and Island gains **Explore island** as its primary action, with "Open Studio square"
+  second.
+- **Resume** goes straight into Island Travel (`IslandUI.travel`) or onto the planet, without passing through a pane.
+- Going Home hides the planet and lets go of its tiles, plants, grass and stones on the graphics card
+  (`OzonePlanetView.release()`); Island Travel already lost its context on close.
+
+### 3.2 Navigation (phase 3, first part)
+
+`controls.js` is the one place the conventions are written, and all three renderers read it:
+
+| | Before | 1.79 |
+|---|---|---|
+| Mode keys | three schemes | **1 Walk · 2 Fly · 3 Orbit · 4 Drive** in Studio and on a Planet; 1, 2 and 4 on an Island (which has no orbit) |
+| Planet's mode buttons | Orbit, Fly, Walk, Drive | Walk, Fly, Orbit, Drive, in key order |
+| Fly up / down | Space and Ctrl in Studio, E and Q elsewhere | **E / Q everywhere** (Studio also keeps Space and C) |
+| Walk / run | 4/10, 2.1/5.8, 6/24 m/s | **4 / 10 m/s everywhere** |
+| Eye height | 2.05, 1.74, 1.7 m | 1.7 m on Island and Planet (Studio: see §4) |
+| Drag look | 0.004 and 0.0042 rad/px | 0.004 in both |
+| Flight speeds | two copies of `[12, 62, 130]` and 260 | one, in `controls.js` |
+| Shift in an island vehicle | braked | no longer brakes |
+| Key tips | three hand-written sets | `OzoneControls.tips(env, mode)`, each ending with that environment's mode keys |
+
+### 3.3 Studio design environments (phase 5)
+
+A design environment **arranges** Studio and touches nothing else, which is how the camera, project, layers, selection,
+simulation and undo history survive a switch: they are never involved. The selector is the chip beside Home in the top
+bar; a chooser with descriptions opens when a project is opened from Home.
+
+| Environment | Ribbon it offers (besides Home and Project) | Opens on |
+|---|---|---|
+| Explore | none: the chrome is put away | the viewport |
+| Terrain | Terrain, Design ▸ Earthworks | Terrain |
+| Hydrology | Water, Design ▸ Watercourse and Waterbody | Water |
+| Vegetation | Vegetation, Design ▸ Biomes | Vegetation |
+| Geology | Design ▸ Geology | Design ▸ Geology |
+| Atmosphere | Atmosphere | Atmosphere |
+| Infrastructure | Design ▸ Road | Design ▸ Road |
+| Objects | Vegetation (models) | Home, with the asset browser opened |
+| Analysis | Analysis | Analysis |
+| Presentation | View | View |
+| All tools | everything | unchanged: the ribbon as it was |
+
+- **`` ` `` (the key under Esc) enters and leaves Explore** from any environment and returns to the one that was left.
+- Picking a ribbon tab or a design mode by hand moves the selector to the environment that tab belongs to.
+- **Materials** is folded into Terrain: today it is one ribbon group and one panel, and an environment of its own would
+  be nearly empty.
+- "All tools" is the default for an existing user, so nothing is hidden until an environment is chosen.
+
+### 3.4 Extraction (phase 6, first part)
+
+- A project cut from an island or a planet now records **`sourceWorld`** on its record: `{ v, kind, source, params, at,
+  size, frame, extracted, engine }`. `params` and `at` rebuild the source id exactly (tested), which is what returning to
+  the place, refreshing, widening and comparing will need. Nothing reads it yet and nothing synchronises.
+- Island Travel has **Open in Studio**: it centres the square on where you stand and builds the project.
+- Existing projects are unchanged; the field is added the next time one is opened.
+
+### 3.5 Asset Library and Vegetation Lab (phase 7)
+
+- **Asset Library** (`assetlib.js`), opened from Home with no project, from Studio's environment menu, and by the
+  picker's Library tab: one catalogue of 114 entries from eleven registries in the categories of §8.1, with search across
+  names, Latin names, tags and sources, category and kind filters, thumbnail and list views, favourites, metadata
+  (dimensions, triangles per level of detail, estimated size on the graphics card, source, licence, file), an interactive
+  3D preview with **Near / Mid / Far** for every grown plant, and thumbnails rendered from the engine.
+- It distinguishes imported models, procedural species, parametric shapes, presets, ecological assemblages and the
+  user's own **definitions**. It is a catalogue, not a new store: every entry still lives where it did.
+- **Vegetation Lab**: the Plant Studio with nothing behind it (`body[data-lab=veglab]`), filling the window, opened from
+  Home. It gains the ten **shrub** presets, and **Save to Asset Library**: a named definition (species, stage, form,
+  seed, every changed parameter) kept in this browser, listed first on its shelf, with Edit in Lab, Duplicate, Rename,
+  Export, Import and Delete.
+- Inside a project the same window is still the Plant Studio, where a definition opened from the library can be added to
+  the terrain.
+
+### 3.6 Files
+
+| New | Purpose |
+|---|---|
+| `shell.js`, `shell.css` | Home, environment state, design environments, Explore |
+| `controls.js` | shared controls |
+| `assetlib.js` | Asset Library, definitions, Vegetation Lab host |
+| `test/shell.test.js`, `test/controls.test.js`, `test/assetlib.test.js` | 23 tests |
+| `docs/ARCHITECTURE.md` | this document |
+
+Changed in place: `app.js` (opens on Home, shared tips, E/Q in flight), `planetview.js`, `islandflight.js`,
+`islandtravel.js`, `islandview.js` (shared controls, Home, environment events, `travel`, `release`), `vegapp.js` (shrubs,
+definitions, lab entry), `projectstore.js` (`sourceWorld`), `index.html`, `sw.js`, the three generated game pages.
+
+---
+
+## 4. Outstanding work, by phase
+
+### Phase 3: navigation consolidation
+
+| Still different | Why it was left | Next step |
+|---|---|---|
+| Studio's eye height (2.05 m) | the value is repeated in `app.js`, `drive.js` and Deadfall, and the walking figure is sized to it | one constant read from `controls.js`, checked against the games |
+| Space in flight (rises in Studio, brakes elsewhere) | Studio's flight has no momentum to brake | give Studio the shared flight step (below) |
+| Arrow left/right (strafe in Studio, turn elsewhere) | Studio also has Q/E to turn | decide once, in `controls.js` |
+| Look: pointer lock in Studio, drag elsewhere | different interaction, not only a number | offer pointer lock in Island and Planet |
+| Flight step | two copies of one algorithm, and Studio's own | lift `flightStep` into a pure `flight.js` taking a ground sampler; use it in all three |
+| Vehicle physics | three models | one `vehicle.js` core over a `{height, normal, surface}` sampler; Studio's `drive.js` is the strongest |
+| Touch | three sticks | `games/stick.js` everywhere |
+| Field of view | 70°, 69°, 55° | the planet's 55° feeds its LOD budget; change the two together |
+| Mode transitions | Studio and Island snap; Planet animates | the planet's `flyTo` easing as a shared helper |
+| Gamepad, bookmarks | absent everywhere | new, on the shared controls |
+| Exploration HUD | three HUDs | one HUD component over a small state object (mode, heading, elevation, speed, position, biome, time) |
+
+### Phase 4: rendering parity
+
+Nothing in the renderers changed in 1.79. In order of value for effort:
+
+1. **Island Travel**: HDR and tone curve through a shared post kit; a sun shadow map; geomorphing between tile levels.
+2. **`post.js` as a module** that takes a context, replacing the copy in `planetview.js`.
+3. **`perf.js` governing all three**, so adaptive resolution and frame caps are one policy.
+4. **Ground material kit**: the planet's triplanar and stochastic sampling as GLSL text for Studio and Island.
+5. **Far forest**: `OzoneForest` impostor tiers for Island Travel and for Studio's surround.
+6. **Predictive streaming**: bias every tile and vegetation queue by velocity and heading, with a shared helper.
+
+### Phase 6: extraction
+
+- An extraction dialog: area of interest centred on the camera, extent, resolution, components to include, estimated
+  memory and time, and a preview before building. Today size is the only choice.
+- Carry the atmosphere and the time of day into the project.
+- Read `sourceWorld`: return to the source location, refresh, widen, compare.
+- Individual procedural asset identities are not preserved: vegetation is regrown from the biomes.
+
+### Phase 7: assets
+
+- Previews and thumbnails for scanned `.glb` models, stones and structures (a small glTF viewer over `parseGLB`).
+- Saved definitions join the distribution systems (communities, scatter); today they are opened and placed by hand.
+- Imported `.glb` files are still session-only; store them in IndexedDB and list them.
+- Ground materials have no registry (`textures/` has provenance only), so that category is absent.
+- Tags and collections beyond the generated tags; texture resolution; impostor generation in the Lab.
+- A world record of its own for islands and planets (name, thumbnail, bookmarks, last camera), instead of deriving
+  worlds from squares opened. Resume currently restores the world, not the camera.
+
+### Phase 8: validation
+
+- **What was checked, and how.** `node --test test/*.test.js` (466 tests) and a walkthrough in headless Chromium at
+  800 × 500 and 390 × 780: Home; the demonstration project; design environments (Hydrology, Geology, Terrain, with the
+  camera unchanged across each); Explore in and out with `` ` ``; the planet in orbit, flight and on foot by the shared
+  keys, and back Home; Island Travel by Resume, and back Home; the Asset Library, a preview with levels of detail, Edit
+  in Lab, and saving a definition. Not exercised: gamepad, a real touch device, Open in Studio from Island Travel, and
+  import/export of definitions through a file dialog.
+- **Performance was not measured.** The work was verified in headless Chromium on a software rasteriser, where frame
+  times say nothing about a GPU. Before-and-after profiling on desktop and iPad hardware is still owed.
+- Memory across repeated environment changes was not profiled. Studio's context is never released, and the planet's
+  workers (`veg/worker.js`, `forestworker.js`, `planetworker.js`, `lithos-worker.js`) stay alive while it is hidden.
+
+---
+
+## 5. Acceptance criteria
+
+| Criterion | State |
+|---|---|
+| A new session presents three clearly differentiated primary environments | Done |
+| Existing projects and saved worlds remain accessible | Done: Recent, All projects, and the picker unchanged underneath |
+| Studio provides a coherent set of context-specific design environments | Done (ten, plus All tools) |
+| Switching design environments preserves the active project and camera | Done, by construction; checked in the browser |
+| Island and Planet share consistent navigation controls | Mostly: keys, pace, eye, look, flight speeds, tips. Touch and vehicles still differ |
+| Walking, driving and flying transitions are seamless | Not started |
+| Comparable landscapes exhibit comparable ground-level visual quality | Not started (audit only) |
+| Terrain and vegetation LOD transitions are substantially less apparent | Not started |
+| High-speed navigation does not routinely outrun terrain generation | Not started |
+| Island and Planet locations can be extracted into recognisable Studio landscapes | As before, plus `sourceWorld` and Open in Studio from Island Travel |
+| Asset Library is accessible independently of a project | Done |
+| Vegetation Lab can create and save reusable plant definitions | Done |
+| Existing functionality has been preserved or deliberately migrated | Done: All tools keeps the whole ribbon; the picker's Library tab now opens the Asset Library |
+| Desktop, tablet and mobile interfaces remain functional | Home, the library, the chooser, Studio, Explore and Island Travel were checked at 390 px wide in headless Chromium; not tested on devices |
+| GPU resources and workers are released when switching environments | Partly: planet GPU buffers on Home, island and library contexts on close. Workers and Studio's context are not |
+| Repeated environment changes do not produce progressive memory growth | Not measured |
+| Existing project formats remain compatible | Done: one optional field added; `VERSION` unchanged; the format tests pass |
+
+---
+
+## 6. Regression risks
+
+- **Muscle memory on the Planet.** 1 was Orbit and 3 was Walk. The buttons are reordered to match and the key tips name
+  the keys, but a returning user will press the old ones.
+- **Pace.** A planet walker runs at 10 m/s, not 24, and an island walker walks at 4 m/s, not 2.1.
+- **Q and E in Studio flight** climb and descend instead of turning.
+- **The picker's Library tab** opens the Asset Library instead of the text list.
+- **`sw.js`** lists the new files and its cache suffix is bumped; a stale cache would load a page whose scripts are
+  missing.
+- **Game pages** are regenerated. They load `controls.js` and skip the shell and the library by design.
+
+---
+
+## Screenshots
+
+`docs/screenshots/` holds the start screen before (`before-start-screen.jpg`) and the application after: Home, the Asset
+Library, the Vegetation Lab, Studio's design environments and Explore, the planet, Island Travel, and Home and the
+library at phone width. They were taken in headless Chromium on a software rasteriser. (The Explore capture predates
+moving its Home / Tools pill from the top left to the top right, clear of the telemetry.)

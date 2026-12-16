@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="geology.css" />
   <link rel="stylesheet" href="waterlab.css" />
   <link rel="stylesheet" href="project.css" />
+  <link rel="stylesheet" href="shell.css" />
 </head>
 <body>
   <canvas id="world" aria-label="Interactive 3D landscape viewport"></canvas>
@@ -537,6 +538,7 @@
     <div id="helpModal" class="modal-backdrop" hidden><div class="modal"><button id="closeHelp" class="modal-close" aria-label="Close">×</button><div class="eyebrow">FIELD NOTES / 001</div><h2>Entering the landscape</h2><p>Explore a procedurally generated Cobequid Hills-inspired landscape, or load real NRCan HRDEM terrain by placing a square anywhere on a map of Atlantic Canada (or import a clipped raster). The demonstration terrain and vegetation are illustrative, not an actual reconstruction.</p><div class="help-grid"><div><strong>W A S D</strong><small>Move through the environment</small></div><div><strong>MOUSE / DRAG</strong><small>Look around, orbit in orbit mode</small></div><div><strong>SHIFT</strong><small>Sprint or faster flight</small></div><div><strong>SPACE / CTRL</strong><small>Rise / descend in flight mode</small></div><div><strong>ESC</strong><small>Release mouse pointer</small></div><div><strong>MOUSE WHEEL</strong><small>Zoom in orbit mode</small></div></div><p class="subtle-note">For real HRDEM, use a DTM GeoTIFF in a metre-based projected CRS, ideally cropped to approximately 500 × 500 m. GeoTIFF decoding uses geotiff.js loaded on demand via CDN. ESRI ASCII grids (.asc) work offline.</p><button class="primary-button modal-start" id="startExploring">BEGIN EXPLORING →</button></div></div>
   </div>
   <script src="version.js"></script>
+  <script src="controls.js" defer></script>
   <script src="veg/core.js" defer></script>
   <script src="veg/atlas.js" defer></script>
   <script src="marine.js" defer></script>
@@ -630,6 +632,8 @@
   <script src="games/deadfall/rig.js" defer></script>
   <script src="games/deadfall/zombie.js" defer></script>
   <script src="launch.js" defer></script>
+  <script src="shell.js" defer></script>
+  <script src="assetlib.js" defer></script>
   <script src="night.js" defer></script>
 </body>
 </html>

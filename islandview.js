@@ -118,7 +118,9 @@
   });
   $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);
   $('isExplore').onclick=()=>explore(displayed.g,displayed.map,UI.state());
-  window.IslandUI={sync,draw,region,openStudioTravel};
+  /** Island Travel on the island of settings p, with no pane open first (Home's Resume): its region is made again from its seed. */
+  async function travel(p){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change);}
+  window.IslandUI={sync,draw,region,openStudioTravel,travel};
   if(!UI.state().island)UI.set({island:I.settings(),size:1000});
   sync(UI.state());
   draw(UI.state());

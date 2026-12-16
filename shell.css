@@ -1,0 +1,146 @@
+/* OZONE LANDSCAPE — the application shell (shell.js): Home, the environment selector, Explore, and the design-environment chooser. */
+
+/* ------------------------------------------------------------------------------------------------------------ Home */
+.oz-home{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 0%,#12302c 0%,#0a1917 55%,#06100f 100%);color:var(--ink,#e9f2ed);overflow:auto;-webkit-overflow-scrolling:touch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.oz-home[hidden]{display:none}
+.oz-home button{font-family:inherit;cursor:pointer}
+.oz-home-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px) 6px;flex:0 0 auto}
+.oz-home-brand{display:flex;align-items:center;gap:12px}.oz-home-brand>div{display:flex;flex-direction:column;gap:3px}
+.oz-home-brand small{font:600 9px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:5.2px;color:var(--lime,#c9ee9d)}
+.oz-home-tools{display:flex;align-items:center;gap:6px}
+.oz-tool{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid transparent;border-radius:17px;background:transparent;color:#b9cbc4;font-size:12px}
+.oz-tool:hover{background:#ffffff10;color:#fff}.oz-home-ver{font-size:10px;letter-spacing:.8px;color:#6f857d;margin-left:8px}
+.oz-home-main{flex:1 0 auto;display:flex;flex-direction:column;gap:22px;width:min(1320px,100%);margin:0 auto;padding:14px clamp(16px,4vw,48px) 10px}
+.oz-envs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.oz-env{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(300px,44vh,440px);border-radius:14px;overflow:hidden;border:1px solid #ffffff1c;background:#10221f;isolation:isolate;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.oz-env:hover,.oz-env:focus-within{transform:translateY(-3px);border-color:var(--env,#c9ee9d);box-shadow:0 18px 50px #0009}
+.oz-env-pic{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;transition:transform .5s ease}
+.oz-env:hover .oz-env-pic{transform:scale(1.04)}
+.oz-env::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#07121100 0%,#07121130 34%,#071211d9 68%,#071211f5 100%)}
+/* Each environment's own colour and picture (brand/home/*.webp are frames from the engine; the gradients stand in until they load). */
+.oz-env[data-env=studio]{--env:#c9ee9d}.oz-env[data-env=island]{--env:#8fd6e8}.oz-env[data-env=planet]{--env:#c7b6ff}
+.oz-env[data-env=studio] .oz-env-pic{background-image:url(brand/home/studio.webp),linear-gradient(160deg,#5d8a6a,#2c4a3a 55%,#1a2c26)}
+.oz-env[data-env=island] .oz-env-pic{background-image:url(brand/home/island.webp),linear-gradient(160deg,#7fb8c9,#2f6f86 50%,#173a44)}
+.oz-env[data-env=planet] .oz-env-pic{background-image:url(brand/home/planet.webp),radial-gradient(circle at 50% 38%,#4b6fb0 0%,#22335e 38%,#070a17 72%)}
+.oz-env-body{padding:20px 20px 18px;display:flex;flex-direction:column;gap:5px}
+.oz-env-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#081412;background:var(--env);margin-bottom:6px}
+.oz-env h2{margin:0;font:700 30px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:3px;color:#fff}
+.oz-env-tag{margin:0;font-size:14px;font-weight:600;color:var(--env)}
+.oz-env-about{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:#c6d5cf;max-width:44ch}
+.oz-env-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ozh-btn{height:40px;padding:0 18px;border-radius:8px;border:1px solid var(--env,#c9ee9d);background:var(--env,#c9ee9d);color:#081412;font-weight:700;font-size:12px;letter-spacing:.9px;text-transform:uppercase}
+.ozh-btn:hover{filter:brightness(1.08)}.ozh-btn.ghost{background:#0a1716b3;color:#fff;border-color:#ffffff55}.ozh-btn.ghost:hover{border-color:var(--env)}
+.ozh-btn:disabled{opacity:.42;cursor:default;filter:none}
+.oz-home h3{margin:0;font:600 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2.6px;color:#8ea39b}
+.oz-home-busy{padding:10px 14px;border-radius:8px;background:#c9ee9d1c;border:1px solid #c9ee9d55;color:#dff3c6;font-size:12.5px}
+.oz-home.busy .oz-envs{opacity:.55;pointer-events:none}
+.oz-shelf{display:flex;flex-direction:column;gap:10px}
+.oz-res-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.oz-res{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid #ffffff1c;background:#ffffff08;color:inherit}
+.oz-res:hover{border-color:#c9ee9d99;background:#ffffff10}.oz-res-ic{flex:0 0 38px;height:38px;border-radius:9px;display:grid;place-items:center;background:#c9ee9d1f;color:#c9ee9d}
+.oz-res b{display:block;font-size:13.5px;margin-bottom:2px}.oz-res small{display:block;font-size:11.5px;color:#9fb3ab;line-height:1.4}
+.oz-recents{display:flex;flex-direction:column;gap:10px;min-width:0}
+.oz-recents-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.oz-seg{display:inline-flex;border:1px solid #ffffff22;border-radius:16px;padding:2px}.oz-seg button{border:0;background:transparent;color:#a9bdb5;font-size:11.5px;padding:5px 12px;border-radius:14px}.oz-seg button.on{background:#c9ee9d;color:#0a1716;font-weight:700}
+.oz-link{border:0;background:transparent;color:#c9ee9d;font-size:12px;padding:6px 0;margin-left:auto}.oz-link:hover{text-decoration:underline}
+.oz-recent-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.oz-recent{position:relative;display:flex;flex-direction:column;gap:3px;text-align:left;padding:8px 8px 10px;border-radius:10px;border:1px solid #ffffff1c;background:#ffffff08;color:inherit;min-width:0}
+.oz-recent:hover{border-color:#c9ee9d99;background:#ffffff10}
+.oz-recent-pic{display:block;aspect-ratio:16/10;border-radius:7px;overflow:hidden;background:linear-gradient(150deg,#1d3a33,#0f201d);margin-bottom:5px}
+.oz-recent-pic img{width:100%;height:100%;object-fit:cover;display:block}.oz-recent-ic{width:100%;height:100%;display:grid;place-items:center;color:#7fa293}
+.oz-recent[data-env=island] .oz-recent-pic{background:linear-gradient(150deg,#2f6f86,#12313a)}.oz-recent[data-env=planet] .oz-recent-pic{background:radial-gradient(circle at 50% 45%,#3d5c99,#0b1024 70%)}
+.oz-recent[data-env=island] .oz-recent-ic,.oz-recent[data-env=planet] .oz-recent-ic{color:#d6e6f5}
+.oz-recent-env{position:absolute;top:14px;left:14px;display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:10px;background:#071211cc;font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:#c9ee9d}
+.oz-recent[data-env=island] .oz-recent-env{color:#8fd6e8}.oz-recent[data-env=planet] .oz-recent-env{color:#c7b6ff}.oz-recent-env i{display:none}
+.oz-recent b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oz-recent small{font-size:11px;color:#a9bdb5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oz-recent small.dim{color:#74897f}
+.oz-empty{margin:0;padding:16px;border:1px dashed #ffffff26;border-radius:10px;color:#9fb3ab;font-size:12.5px;line-height:1.5}
+.oz-home-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px clamp(16px,4vw,48px) 18px;width:min(1320px,100%);margin:0 auto;font-size:11px;color:#6f857d}
+.oz-home-foot .oz-link{margin-left:0}
+@media(max-width:900px){.oz-envs{grid-template-columns:1fr}.oz-env{min-height:230px}.oz-env h2{font-size:24px}.oz-tool span{display:none}.oz-home-foot>span{display:none}}
+@media(max-width:900px) and (orientation:landscape){.oz-envs{grid-template-columns:repeat(3,minmax(0,1fr))}.oz-env{min-height:210px}.oz-env-about{display:none}}
+@media(prefers-reduced-motion:reduce){.oz-env,.oz-env-pic{transition:none}.oz-env:hover{transform:none}.oz-env:hover .oz-env-pic{transform:none}}
+/* Home is the application; nothing of an environment shows through it. */
+body[data-env=home] #app,body[data-env=home] #world{visibility:hidden}
+
+/* ------------------------------------------------------------------------------------ the picker, in an environment */
+.mp-home{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line,#ffffff22);background:transparent;color:#cfe0d8;font-size:12px;flex:0 0 auto}
+.mp-home:hover{border-color:#c9ee9d;color:#fff}
+#mapPicker[data-env=island] .mp-src,#mapPicker[data-env=planet] .mp-src{display:none}
+#mapPicker:not([data-env=island]) .oz-island-go{display:none}
+#mapPicker[data-env=island] #pwGo{background:transparent;color:#dfeee6;border:1px solid #ffffff44;box-shadow:none}
+
+/* --------------------------------------------------------------------------------- Studio: environment and Explore */
+#app.stu .oz-homebtn{order:0}
+#app.stu .oz-envchip{gap:7px;padding:0 10px}
+#app.stu .oz-envchip b{font:700 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:1.8px;color:var(--stu-lime,#c9ee9d)}
+#app.stu .oz-envchip i{width:1px;height:14px;background:var(--stu-line2,#ffffff33)}
+#app.stu .oz-envchip span{font-weight:600}
+.oz-explore-back{display:none}
+/* EXPLORE: the landscape alone. What moves you and tells you where you are stays (navigator, telemetry, mini map). */
+body.oz-explore #app .topbar,body.oz-explore #app .stu-ribbon,body.oz-explore #app .stu-dock,body.oz-explore #app .stu-split,body.oz-explore #app .stu-edge,body.oz-explore #app .stu-ctx,
+body.oz-explore #app .stu-mbar,body.oz-explore #app .stu-scrim,body.oz-explore #app .vt-strip,body.oz-explore #app .footer,body.oz-explore #buildDock{display:none!important}
+body.oz-explore:not([data-play]) .oz-explore-back{position:absolute;z-index:8;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:inline-flex;gap:4px;padding:4px;border-radius:19px;background:#0b1917cc;border:1px solid #ffffff2b;backdrop-filter:blur(6px);opacity:.72;transition:opacity .15s}
+body.oz-explore .oz-explore-back:hover,body.oz-explore .oz-explore-back:focus-within{opacity:1}
+.oz-explore-back button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:14px;background:transparent;color:#dfeee6;font-size:11.5px}
+.oz-explore-back button:hover{background:#ffffff18}.oz-explore-back kbd{font:600 10px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid #ffffff44;border-radius:4px;color:#c9ee9d}
+body.planet-open .oz-explore-back,body[data-env=home] .oz-explore-back{display:none!important}
+
+/* ------------------------------------------------------------------------------- the design-environment chooser */
+.oz-chooser{position:fixed;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;padding:18px;background:#061415c7;backdrop-filter:blur(4px)}
+.oz-chooser-card{position:relative;width:min(980px,100%);max-height:100%;overflow:auto;background:#142722;border:1px solid #89ad9a66;border-radius:12px;box-shadow:0 30px 100px #0008;padding:22px 24px 16px;color:var(--ink,#e9f2ed)}
+.oz-chooser-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}
+.oz-chooser-head h2{margin:4px 0 6px;font-size:21px}.oz-chooser-head p{margin:0;max-width:70ch;color:#a9bdb5;font-size:12.5px;line-height:1.5}
+.oz-chooser-head .modal-close{position:static;flex:0 0 auto}
+.oz-chooser-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px}
+.oz-chooser-item{display:grid;grid-template-columns:38px 1fr;grid-template-rows:auto auto;column-gap:11px;row-gap:2px;align-items:start;text-align:left;padding:12px;border-radius:9px;border:1px solid #ffffff1c;background:#ffffff08;color:inherit;font-family:inherit;cursor:pointer}
+.oz-chooser-item:hover{border-color:#c9ee9d99;background:#ffffff10}.oz-chooser-item.on{border-color:#c9ee9d;background:#c9ee9d14}
+.oz-chooser-ic{grid-row:1/3;width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:#c9ee9d1f;color:#c9ee9d}
+.oz-chooser-item b{font-size:13.5px;align-self:end}.oz-chooser-item small{font-size:11.5px;color:#9fb3ab;line-height:1.4}
+.oz-chooser-item[data-denv=all]{border-style:dashed}
+.oz-chooser-ask{display:flex;align-items:center;gap:7px;margin-top:14px;font-size:11.5px;color:#9fb3ab}
+
+/* --------------------------------------------------------------------------------------------- the Asset Library */
+.oz-assets{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;background:#0a1917;color:var(--ink,#e9f2ed);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.oz-assets[hidden]{display:none}.oz-assets button,.oz-assets input,.oz-assets select{font-family:inherit}
+.oz-assets-head{flex:0 0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid #ffffff1c;background:#0c1d1a}
+.oz-assets-title small{display:block;font:600 9px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2.2px;color:#8ea39b;margin-bottom:4px}.oz-assets-title h2{margin:0;font-size:19px}
+.oz-assets-head input[type=search]{flex:1 1 240px;min-width:160px;height:36px;padding:0 12px;border-radius:8px;border:1px solid #ffffff2b;background:#07121180;color:#fff;font-size:13px}
+.oz-assets-head select{height:36px;padding:0 8px;border-radius:8px;border:1px solid #ffffff2b;background:#0f2420;color:#e9f2ed;font-size:12px}
+.oz-assets .oz-tool{border-color:#ffffff2b;border-radius:8px}.oz-assets .oz-tool:disabled{opacity:.4;cursor:default}
+.oz-assets-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) 360px}
+.oz-assets-cats{display:flex;flex-direction:column;gap:2px;padding:12px 10px;border-right:1px solid #ffffff14;overflow:auto}
+.oz-assets-cats button{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:7px;background:transparent;color:#cfe0d8;font-size:12.5px;text-align:left;cursor:pointer}
+.oz-assets-cats button:hover{background:#ffffff0d}.oz-assets-cats button.on{background:#c9ee9d;color:#0a1716;font-weight:700}.oz-assets-cats small{font-size:10.5px;opacity:.7}
+.oz-assets-cats hr{width:100%;border:0;border-top:1px solid #ffffff14;margin:6px 0}.oz-assets-cats .oz-lab-link{color:#c9ee9d}
+.oz-assets-list{overflow:auto;padding:14px;align-content:start}
+.oz-assets-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.oz-assets-list.list{display:flex;flex-direction:column;gap:4px}
+.oz-asset{position:relative;border:1px solid #ffffff1a;border-radius:10px;background:#ffffff07}.oz-asset.on{border-color:#c9ee9d;background:#c9ee9d12}.oz-asset:hover{border-color:#c9ee9d88}
+.oz-asset-main{display:flex;flex-direction:column;gap:6px;width:100%;padding:8px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;border-radius:10px}
+.oz-asset-pic{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:7px;overflow:hidden;background:linear-gradient(160deg,#243f38,#12241f);color:#86a898}
+.oz-asset-pic[data-cat=geology],.oz-asset-stage[data-cat=geology]{background:linear-gradient(160deg,#3d423f,#1a1f1d)}.oz-asset-pic[data-cat=environment],.oz-asset-stage[data-cat=environment]{background:linear-gradient(160deg,#48709a,#172a44)}
+.oz-asset-pic[data-cat=aquatic],.oz-asset-stage[data-cat=aquatic]{background:linear-gradient(160deg,#2f6f86,#12313a)}.oz-asset-pic[data-cat=vehicles],.oz-asset-pic[data-cat=infrastructure],.oz-asset-pic[data-cat=characters]{background:linear-gradient(160deg,#3a3f4a,#181b22)}
+.oz-asset-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.oz-asset-glyph svg{width:44px;height:44px;display:block}.oz-asset-glyph.big svg{width:96px;height:96px}
+.oz-asset-text{display:flex;flex-direction:column;gap:1px;min-width:0}.oz-asset-text b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oz-asset-text i{font-size:11px;color:#a9bdb5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oz-asset-text small{font-size:10.5px;color:#8ea39b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oz-asset-text small.dim{color:#6f857d}
+.oz-assets-list.list .oz-asset-main{flex-direction:row;align-items:center;gap:12px;padding:6px 44px 6px 6px}.oz-assets-list.list .oz-asset-pic{flex:0 0 52px;width:52px}.oz-assets-list.list .oz-asset-glyph svg{width:26px;height:26px}
+.oz-asset-star{position:absolute;top:10px;right:10px;width:28px;height:28px;border:0;border-radius:14px;background:#071211b3;color:#cfe0d8;font-size:15px;line-height:1;cursor:pointer}.oz-asset-star.on{color:#ffd76a}
+.oz-assets-list.list .oz-asset-star{top:50%;transform:translateY(-50%)}
+.oz-asset-detail{border-left:1px solid #ffffff14;padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}.oz-asset-detail.empty{justify-content:center;color:#8ea39b;font-size:12.5px;line-height:1.5;text-align:center}
+.oz-asset-stage{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(160deg,#243f38,#12241f);color:#86a898;flex:0 0 auto}
+.oz-asset-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.oz-asset-lods{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:4px;flex-wrap:wrap}.oz-asset-lods button{flex:1 1 auto;padding:5px 6px;border:1px solid #ffffff33;border-radius:6px;background:#071211cc;color:#dfeee6;font-size:10.5px;cursor:pointer}.oz-asset-lods button.on{background:#c9ee9d;color:#0a1716;border-color:#c9ee9d;font-weight:700}
+.oz-asset-detail h3{margin:2px 0 0;font-size:17px}.oz-asset-latin{color:#a9bdb5;font-size:12.5px;margin-top:-6px}.oz-asset-detail p{margin:0;font-size:12.5px;line-height:1.5;color:#c6d5cf}
+.ozh-metas,.oz-asset-stats{display:flex;flex-direction:column}.ozh-meta{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #ffffff10;font-size:12px}.ozh-meta span{color:#8ea39b;flex:0 0 auto}.ozh-meta b{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.oz-asset-acts{display:flex;flex-wrap:wrap;gap:6px}.oz-asset-acts .ozh-btn{height:34px;padding:0 13px;display:inline-flex;align-items:center;text-decoration:none;font-size:11px}.oz-asset-acts .ozh-btn.danger:hover{border-color:#ff8f7a;color:#ffb3a4}
+.oz-asset-tags{display:flex;flex-wrap:wrap;gap:4px}.oz-asset-tags button{padding:3px 8px;border:1px solid #ffffff22;border-radius:10px;background:transparent;color:#a9bdb5;font-size:10.5px;cursor:pointer}.oz-asset-tags button:hover{border-color:#c9ee9d;color:#fff}
+.oz-asset-none{padding:20px;font-size:12px;color:#a9bdb5;text-align:center}
+@media(max-width:1000px){.oz-assets-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:auto}.oz-assets-cats{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #ffffff14;padding:8px}.oz-assets-cats button{flex:0 0 auto;white-space:nowrap}.oz-assets-cats hr{display:none}.oz-assets-list{overflow:visible}.oz-asset-detail{border-left:0;border-top:1px solid #ffffff14}.oz-asset-detail.empty{display:none}.oz-asset-stage{max-width:360px;width:100%;align-self:center}}
+
+/* --------------------------------------------------------------------------------------------- the Vegetation Lab */
+/* The Plant Studio with nothing behind it (body[data-lab=veglab]): its window fills the page, and placing on a terrain is put away. */
+body[data-lab] #app,body[data-lab] #world{visibility:hidden}
+body[data-lab=veglab] #vegStudio{visibility:visible;position:fixed!important;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;min-width:0;max-width:none;resize:none;border-radius:0;z-index:59}
+body[data-lab=veglab] #vegStudio [data-veg-mode=place],body[data-lab=veglab] #vegStudioMax,body[data-lab=veglab] #vegHeadSeed{display:none}
+body[data-lab] .oz-explore-back{display:none!important}
+.veg-save-lib{border-color:#c9ee9d99!important;color:#c9ee9d!important}

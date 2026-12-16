@@ -1,9 +1,9 @@
 /* Continuous island travel. East is +x, north is -z. The camera and tile
  * sampler share one island-space surface, independent of Studio extent. */
 (function(root, factory) {
-  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'));
-  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld);
-})(typeof self==='object'?self:this,function(I,PW){
+  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'));
+  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls);
+})(typeof self==='object'?self:this,function(I,PW,NAV){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bin=(x,z)=>Math.floor(x/64)+65536*Math.floor(z/64);
@@ -277,7 +277,8 @@
     for(let i=1;i<line.length;i++)length+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
     return {line,length,gap:nearest.gap};
   }
-  const FLIGHT_SPEEDS=Object.freeze([12,62,130]);
+  // The walker's eye and pace and the flight speeds are the application's (controls.js), the same on a planet.
+  const FLIGHT_SPEEDS=Object.freeze([...NAV.FLIGHT_SPEEDS]),EYE=NAV.EYE;
   const FLIGHT_CLEARANCE=3,FLIGHT_CEILING=12000;
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
@@ -317,7 +318,7 @@
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const forward=s.cruise?1:direct;
       const scale=Math.max(1,Math.hypot(forward,side));
-      const max=input.fast?260:FLIGHT_SPEEDS[s.speedIndex];
+      const max=input.fast?NAV.FLIGHT_BOOST:FLIGHT_SPEEDS[s.speedIndex];
       const east=Math.sin(s.yaw),north=Math.cos(s.yaw);
       const targetX=input.brake?0:(forward*east+side*north)*max/scale;
       const targetZ=input.brake?0:(side*east-forward*north)*max/scale;
@@ -469,7 +470,7 @@
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
       s.bodyPitch=0;s.eyeY=null;
-      s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:1.74);
+      s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:EYE);
       return true;
     }
     function tick(input,dt){
@@ -504,7 +505,7 @@
       s.yaw+=dt*(drive?s.speed/s.vehicle.WB*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const road=here.road<.6;
-      const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?5.8:2.1);
+      const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
       const stopping=input.brake||(drive&&s.speed*forward<0);
       const goal=stopping?0:forward*(drive&&forward<0?6:max);
       let rate=max*8;
@@ -534,7 +535,7 @@
         }
       }
       const floor=at().y;
-      s.y=floor+(drive?s.vehicle.eye[1]:1.74);
+      s.y=floor+(drive?s.vehicle.eye[1]:EYE);
       return s;
     }
     place(x,z);

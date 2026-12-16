@@ -45,7 +45,7 @@ test('planet flight targets retain height above sea level and then hold terrain 
   const c={len,unit,mix3,cam,keys,world,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),yaw(){},
     basis(){const u=unit(cam.pos);return {h:[u[2],0,-u[0]],r:[0,1,0]};},
     slide(t,d){const u=unit(cam.pos);cam.pos=mix3(u,t,Math.cos(d/R),Math.sin(d/R)).map(x=>x*len(cam.pos));},
-    document:{},$p:()=>({setAttribute(){}})};
+    document:{},$p:()=>({setAttribute(){}}),NAV:require('../controls')};
   vm.createContext(c);vm.runInContext(src.slice(from,to)+'\nthis.flight={FLIGHT,flightStep,flightTarget,flightCapture};',c);
   const {FLIGHT,flightStep,flightTarget,flightCapture}=c.flight;
   flightTarget(160);

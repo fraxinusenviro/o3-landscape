@@ -1639,7 +1639,7 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
   let front=(k.has('w')||k.has('arrowup')?1:0)-(k.has('s')||k.has('arrowdown')?1:0)-n.jy;
   let side=(k.has('d')||k.has('arrowright')?1:0)-(k.has('a')||k.has('arrowleft')?1:0)+n.jx;
   // Q and E turn; under cruise control A and D turn too, so one hand steers.
-  let turn=(k.has('e')?1:0)-(k.has('q')?1:0);
+  let turn=S.mode==='fly'?0:(k.has('e')?1:0)-(k.has('q')?1:0); // in flight E and Q climb and descend, as on an island and a planet (controls.js)
   if(S.mode==='walk'&&S.cruise){if(k.has('s')||k.has('arrowdown'))setCruise(false);else{turn+=side;side=0;front=1;}}
   if(turn)c.yaw+=turn*dt*1.6*(S.mode==='orbit'?-1:1);
   const hold=n.hold,sprint=k.has('shift')?2.5:1,step=dt*S.speed*sprint;
@@ -1673,7 +1673,7 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
     if(S.air>0||S.vy>0){S.vy-=9.81*dt;S.air=Math.max(0,S.air+S.vy*dt);if(S.air===0)S.vy=0;}
     S.stride+=moved*(S.speed>5?.9:1.5);const bob=!S.avatar&&moved?Math.sin(S.stride*2)*.035:0;
     c.y=lerp(c.y,ground+2.05+S.air+bob,S.air>0?1:Math.min(1,dt*13));}
-  else{if(k.has(' ')||k.has('space')||hold==='up')c.y+=step;if(k.has('control')||k.has('c')||hold==='down')c.y-=step;c.y=Math.max(ground+2.1,c.y);c.y=Math.min(c.y,ground+600);}
+  else{if(k.has(' ')||k.has('space')||k.has('e')||hold==='up')c.y+=step;if(k.has('control')||k.has('c')||k.has('q')||hold==='down')c.y-=step;c.y=Math.max(ground+2.1,c.y);c.y=Math.min(c.y,ground+600);}
 }
 function setCruise(on){S.cruise=on;$('cruiseToggle').checked=on;$('cruiseBadge').hidden=!on||S.mode!=='walk';}
 
@@ -1821,12 +1821,7 @@ function updateInstruments(){
   const tips=$('navKeys');
   if(tips&&tips.dataset.mode!==S.mode){
     tips.dataset.mode=S.mode;
-    tips.textContent={
-      orbit:'WASD pan · Drag / right-drag orbit controls · Wheel zoom · 2 Fly',
-      fly:'WASD move · Mouse look · Space ascend · Ctrl descend · Shift boost',
-      walk:'WASD move · Mouse look · Shift run · Space jump · 2 Fly',
-      drive:'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle'
-    }[S.mode]||'';
+    tips.textContent=OzoneControls.tips('studio',S.mode);
   }
   let c=S.camera,ground=rawHeightAt(clamp(c.x,-S.width*.5,S.width*.5),clamp(c.z,-S.depth*.5,S.depth*.5));
   $('elevValue').textContent=ground.toFixed(1);
@@ -2397,7 +2392,7 @@ function setProject(name){if(name)$('locationName').textContent=String(name).toU
 const SPLASH={t0:performance.now(),gone:false};
 function splash(msg,frac){if(SPLASH.gone)return;const st=$('ozStatus'),bar=$('ozBar');if(st&&msg)st.textContent=msg;if(bar&&frac!=null){bar.style.transform=`scaleX(${clamp(frac,.04,1)})`;bar.parentElement.setAttribute('aria-valuenow',Math.round(frac*100));}}
 function finishSplash(){if(SPLASH.gone)return;SPLASH.gone=true;splash('Ready',1);const wait=Math.max(0,2300-(performance.now()-SPLASH.t0));
-  setTimeout(()=>{$('loading').classList.add('hidden');const q=new URLSearchParams(location.search);if(!q.has('demo')&&location.hash!=='#demo'&&window.HRDEMMapLoader){if(window.OzoneLaunchUI&&OzoneLaunchUI.kiosk)OzoneLaunchUI.open();else HRDEMMapLoader.open({start:true});}},wait);}
+  setTimeout(()=>{$('loading').classList.add('hidden');const q=new URLSearchParams(location.search);if(!q.has('demo')&&location.hash!=='#demo'&&window.HRDEMMapLoader){if(window.OzoneLaunchUI&&OzoneLaunchUI.kiosk)OzoneLaunchUI.open();else if(window.OzoneShell&&OzoneShell.home)OzoneShell.home();else HRDEMMapLoader.open({start:true});}},wait);}
 (function splashProgress(){if(SPLASH.gone)return;const T=VEGLOAD.total||1,D=VEGLOAD.done;
   if(D<T)splash(`Growing trees and ferns · ${D} of ${T}`,.3+.65*D/T);else return finishSplash();
   if(performance.now()-SPLASH.t0>15000)return finishSplash(); // trees go on arriving behind the start screen

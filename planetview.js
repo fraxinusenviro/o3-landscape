@@ -23,7 +23,7 @@
  *                 the square is not drawn back onto the globe. */
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzonePlanet && document.getElementById('plPane')) (function () {
   'use strict';
-  const PL = window.OzonePlanet, MG = window.OzoneMidground, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.planetPick', PI = Math.PI;
+  const PL = window.OzonePlanet, NAV = window.OzoneControls, MG = window.OzoneMidground, $p = (id) => document.getElementById(id), box = $p('mapPicker'), STORE = 'ozone.planetPick', PI = Math.PI;
   const ML = () => window.HRDEMMapLoader, TE = () => window.TerrainExplorer, UI = () => window.OzoneProcUI;
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, newSeed = () => 1 + Math.floor(Math.random() * 999998);
@@ -134,15 +134,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ====================================================================================================== the view */
   const IMP_C = 5; // the far trees' pictures: a grid of IMP_C × IMP_C kinds (forestlayer.js has at most that many archetypes drawn)
-  const TILE_N = 48, VEG_R = 300, FAR_R = 1500, EYE = 1.7, WATER_NEAR = 6000, FOV = 55 * PI / 180;
+  const TILE_N = 48, VEG_R = 300, FAR_R = 1500, EYE = NAV.EYE, WATER_NEAR = 6000, FOV = 55 * PI / 180;
   let el = null, cv = null, gl = null, G = null, world = null, wname = '', active = false, raf = 0, last = 0, frame = 0;
   const cam = { pos: [0, 0, 1], h: [0, 1, 0], pitch: -PI / 2, mode: 'orbit' }, keys = new Set();
   let sunLon = 0, spin = false, marker = null, auto = null, spot = null, spotAt = 0, anim = null, tiles = new Map(), chunks = new Map(), queue = [], vqueue = [], agl = 1, ground = 0, landSize = 1000, foot = null, footKey = '', stats = {};
 
   const HTML = `<canvas id="planetCanvas" tabindex="0" aria-label="The planet"></canvas>
 <div class="gv-top"><div class="gv-title"><b id="gvName"></b><small id="gvSub"></small></div>
-<div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button><button type="button" data-gvmode="drive" title="Drive a vehicle (4): W or ↑ for the throttle, S or ↓ to brake and reverse, A D or ← → to steer, Space for the handbrake, V for the view from the cab, R to put it back on a road. It starts on the nearest road, if the planet has roads">DRIVE</button></div>
-<button type="button" class="update-button oz-update" hidden title="A newer version has been published. Click to load it (what is kept in this browser stays)"><span class="tiny-dot"></span>UPDATE AVAILABLE</button><button id="gvStart" class="quiet-button" type="button" title="Back to the start screen">START SCREEN</button></div>
+<div class="gv-modes" role="radiogroup" aria-label="How you travel"><button type="button" data-gvmode="walk" title="Walk on the ground: drag to look, W A S D to move, Shift to run">WALK</button><button type="button" data-gvmode="fly" title="Fly freely: drag to look, W A S D to move, E and Q to climb and sink, Shift for speed">FLY</button><button type="button" data-gvmode="orbit" title="Hang over a point: drag to turn the globe, wheel to come down or go up, right-drag (or Shift-drag) to tilt and turn">ORBIT</button><button type="button" data-gvmode="drive" title="Drive a vehicle (4): W or ↑ for the throttle, S or ↓ to brake and reverse, A D or ← → to steer, Space for the handbrake, V for the view from the cab, R to put it back on a road. It starts on the nearest road, if the planet has roads">DRIVE</button></div>
+<button type="button" class="update-button oz-update" hidden title="A newer version has been published. Click to load it (what is kept in this browser stays)"><span class="tiny-dot"></span>UPDATE AVAILABLE</button><button id="gvStart" class="quiet-button" type="button" title="Back to OZONE Landscape Home: Studio, Island, Planet">⌂ HOME</button></div>
 <div id="gvRead" class="gv-read" aria-live="off"></div>
 <canvas id="gvTrackCv" class="gv-track-cv" aria-hidden="true"></canvas>
 <div id="gvMini" class="gv-mini" hidden><div class="gv-mini-head"><b>MAP</b><button type="button" id="gvMiniOut" title="Show more country (zoom out)">−</button><button type="button" id="gvMiniIn" title="Show less country (zoom in)">+</button><button type="button" id="gvMiniFold" title="Fold the mini map away" aria-label="Fold the mini map">▾</button></div><canvas id="gvMiniCv" aria-label="Mini map: tap to open the map with a pin there"></canvas><small id="gvMiniScale"></small></div>
@@ -2329,7 +2329,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   const FLIGHT={mode:'asl',target:NaN,profile:1,cruise:false,forward:0,side:0,lifting:false,vertical:0,wheel:0,wheelTime:0};
   const STICK={x:0,y:0,id:null};
-  const flightSpeeds=[12,62,130],flightNames=['Survey','Travel','Transit'];
+  const flightSpeeds=NAV.FLIGHT_SPEEDS,flightNames=NAV.FLIGHT_PROFILES;
   const flightWater=[0,0,0,0];
   function flightGround(u){
     world.water(u[0],u[1],u[2],.7,flightWater);
@@ -2377,7 +2377,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const brake=keys.has(' ');
     if(brake||forward<0)FLIGHT.cruise=false;
     const drive=FLIGHT.cruise?1:forward,scale=Math.max(1,Math.hypot(drive,side));
-    const speed=keys.has('shift')?260:flightSpeeds[FLIGHT.profile];
+    const speed=keys.has('shift')?NAV.FLIGHT_BOOST:flightSpeeds[FLIGHT.profile];
     const ease=1-Math.exp(-dt*(brake?15:5));
     FLIGHT.forward+=((brake?0:drive*speed/scale)-FLIGHT.forward)*ease;
     FLIGHT.side+=((brake?0:side*speed/scale)-FLIGHT.side)*ease;
@@ -2414,12 +2414,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     el.dataset.mode = cam.mode;
     $p('gvFlight').hidden=cam.mode!=='fly';
     $p('gvRoadControls').hidden=cam.mode!=='drive';
-    $p('gvKeys').textContent={
-      orbit:'Drag pan · Right-drag look · Wheel zoom · WASD pan · M map · 2 Fly',
-      fly:'WASD move · Drag / arrows look · E/Q climb/descend · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake',
-      walk:'WASD move · Drag look · Shift run · E/Q swim up/down · M map',
-      drive:'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle · R road'
-    }[cam.mode]||'';
+    $p('gvKeys').textContent=NAV.tips('planet',cam.mode);
     if ($p('gvSpeed')) $p('gvSpeed').hidden = cam.mode !== 'drive'; $p('gvHint').textContent = cam.mode === 'orbit' ? 'Click the globe to mark a spot; otherwise the square is where the view is centred.' : 'The square is where you are, unless a spot is marked (ORBIT, click).'; }
 
   /* ------------------------------------------------------------------------------------------------------ controls */
@@ -2427,7 +2422,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const B = basis(), run = keys.has('shift') ? 4 : 1, k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), fw = k('w', 's') + k('arrowup', 'arrowdown') + (keys.has('fwd') ? 1 : 0) + STICK.y, sd = k('d', 'a') + STICK.x, tr = k('arrowright', 'arrowleft'), vt = k('e', 'q') + k(' ', 'c') + k('rise', 'dive');
     if (cam.mode === 'orbit') { const sp = Math.max(agl, 30) * 0.9 * dt * run; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.2); if (vt) { const u = unit(cam.pos), rho = len(cam.pos) + vt * Math.max(agl, 20) * dt * 0.9; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho]; } }
     else if (cam.mode === 'drive') { if (PD) driveStep(dt); }
-    else if (cam.mode === 'walk') { const sp = (swim ? 2.2 : 6) * run * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); if (vt && swim) cam.dive = Math.max(0, (cam.dive || 0) - vt * 1.6 * run * dt); }
+    else if (cam.mode === 'walk') { const sp = (swim ? NAV.SWIM : NAV.WALK) * (keys.has('shift') ? NAV.RUN_FACTOR : 1) * dt; if (fw) slide(B.h, fw * sp); if (sd) slide(B.r, sd * sp); if (tr) yaw(-tr * dt * 1.6); if (vt && swim) cam.dive = Math.max(0, (cam.dive || 0) - vt * 1.6 * run * dt); }
     else flightStep(dt,k);
   }
   function bind() {
@@ -2439,7 +2434,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const p = pts.get(e.pointerId); if (brushMove(e, p)) return; if (!p || !world || anim) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), my = (a.y + b.y) / 2; if(cam.mode==='fly')flightNudge(Math.log(Math.max(d,1)/pinch)*Math.max(30,agl*.3)); else zoom(Math.log(pinch / Math.max(d, 1)) * 1.6); pinch = d; if (cam.mode === 'orbit') cam.pitch = clamp(cam.pitch + (my - midY) * 0.004, -PI / 2, 0.35); midY = my; return; }
       const turnIt = cam.mode !== 'orbit' || p.b === 2 || p.sh || tool !== 'look';
-      if (turnIt) { yaw(dx * 0.0042); cam.pitch = clamp(cam.pitch + dy * 0.0042, cam.mode === 'orbit' ? -PI / 2 : -1.45, cam.mode === 'orbit' ? 0.35 : 1.45); }
+      if (turnIt) { yaw(dx * NAV.LOOK_DRAG); cam.pitch = clamp(cam.pitch + dy * NAV.LOOK_DRAG, cam.mode === 'orbit' ? -PI / 2 : -1.45, cam.mode === 'orbit' ? 0.35 : 1.45); }
       else { const B = basis(), D = agl / Math.max(0.25, Math.sin(-cam.pitch)), mpp = Math.min(2 * D * Math.tan(FOV / 2) / cv.clientHeight, world.R * 0.004); slide(B.r, -dx * mpp); slide(basis().h, dy * mpp); }
     });
     const up = (e) => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (brushUp()) return; if (p && moved < 5 && world && !anim && tool === 'look' && (cam.mode === 'orbit' || cam.mode === 'fly') && p.b === 0) { const r = cv.getBoundingClientRect(), hit = pickAt(e.clientX - r.left, e.clientY - r.top); if (hit) globePin(hit); } };
@@ -2472,7 +2467,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if(cam.mode==='drive'&&k==='n'&&!e.repeat&&PD){
         const ids=Object.keys(PD.SPECS);driveSet(ids[(ids.indexOf(DRV.id)+(e.shiftKey?-1:1)+ids.length)%ids.length]);return;
       }
-      if (k === '1') setMode('orbit'); else if (k === '2') setMode('fly'); else if (k === '3') setMode('walk'); else if (k === '4') setMode('drive'); else if (k === 'v' && cam.mode === 'drive') { DRV.view = DRV.view === 'cab' ? 'chase' : 'cab'; $p('gvDriveView').value = DRV.view; lsSet('ozone.planetDriveView', DRV.view); } keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
+      { const next = NAV.modeForKey(k); if (next) { if (!e.repeat) setMode(next); return; } } /* 1 Walk · 2 Fly · 3 Orbit · 4 Drive, as in Studio and on an island (controls.js) */ if (k === 'v' && cam.mode === 'drive') { DRV.view = DRV.view === 'cab' ? 'chase' : 'cab'; $p('gvDriveView').value = DRV.view; lsSet('ozone.planetDriveView', DRV.view); } keys.add(k); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); }, true);
     window.addEventListener('keyup', (e) => { if (!active) return; keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); e.stopPropagation(); }, true);
     function clearMotion(){
       keys.clear();STICK.x=STICK.y=0;STICK.id=null;$p('gvStick').firstElementChild.style.transform='';
@@ -2517,7 +2512,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     $p('gvWeather').innerHTML = Object.keys(WEATHER).map((k) => `<option value="${k}">${WEATHER[k][0]}</option>`).join(''); $p('gvWeather').value = wxKey; $p('gvWeather').addEventListener('change', (e) => { wxKey = e.target.value; lsSet('ozone.planetWeather', wxKey); }); $p('gvOrbitClouds').checked = orbitCloudsOn; $p('gvOrbitClouds').addEventListener('change', (e) => { orbitCloudsOn = e.target.checked; lsSet('ozone.planetOrbitClouds', orbitCloudsOn ? 'on' : 'off'); });
     $p('gvSize').addEventListener('change', (e) => { landSize = Number(e.target.value); spotAt = 0; footKey = ''; });
     $p('gvLand').addEventListener('click', () => { const s = target(); if (s) land(world.p, PL.latLon(s)[0], PL.latLon(s)[1], landSize, wname, null); });
-    $p('gvStart').addEventListener('click', async () => { if (busy) return; hide(); if (ML().open) await ML().open(); UI().show('planet'); });
+    $p('gvStart').addEventListener('click', async () => { if (busy) return; hide(); if (window.OzoneShell && OzoneShell.home) return OzoneShell.home(); if (ML().open) await ML().open(); UI().show('planet'); });
     window.addEventListener('resize', () => { if (active) resize(); });
   }
   /** Nearer or farther: in orbit the height changes; flying and walking it is a step forward or back. */
@@ -3135,13 +3130,13 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       const rho = R * 3.1; cam.pos = [best[0] * rho, best[1] * rho, best[2] * rho]; cam.h = PL.frame(best).n; cam.pitch = -PI / 2; cam.mode = 'orbit'; marker = null; sunLon = ((PL.latLon(best)[1] - 38) % 360 + 360) % 360;
     }
     anim = null; keys.clear(); spotAt = 0; footKey = ''; $p('gvSun').value = String(Math.round(sunLon)); if (typeof setRangeBackground === 'function') setRangeBackground($p('gvSun')); say('');
-    el.hidden = false; active = true; document.body.classList.add('planet-open'); miniSync(); syncModes(); resize(); settle(); growAll();
+    el.hidden = false; active = true; document.body.classList.add('planet-open'); window.dispatchEvent(new Event('ozone-env')); miniSync(); syncModes(); resize(); settle(); growAll();
     { const b = $p('gvBrush'); brushR = clamp(brushR, 3, brushMax()); b.value = String(brushTo(brushR)); if (typeof setRangeBackground === 'function') setRangeBackground(b); stroke = null; hover = null; syncTools(); }
     // The first picture whole: the tiles it needs are made before it is shown (a fraction of a second).
     { const t0 = performance.now(); for (let f = 0; f < 6; f++) makeTile(f, 0, 0, 0); const want = PL.lodTiles(world, cam.pos, { n: TILE_N, agl, minLevel: 2, k: 1.9 }); for (const w of want) { if (performance.now() - t0 > 700) break; makeTile(w[0], w[1], w[2], w[3]); } }
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); cv.focus({ preventScroll: true });
   }
-  function hide() { if (!el) return; if (MAP.open) mapClose(); trackSave(); active = false; flightReset(); resetRoad(); STICK.x=STICK.y=0;STICK.id=null; el.hidden = true; document.body.classList.remove('planet-open'); cancelAnimationFrame(raf); keys.clear(); }
+  function hide() { if (!el) return; if (MAP.open) mapClose(); trackSave(); active = false; flightReset(); resetRoad(); STICK.x=STICK.y=0;STICK.id=null; el.hidden = true; document.body.classList.remove('planet-open'); cancelAnimationFrame(raf); keys.clear(); window.dispatchEvent(new Event('ozone-env')); }
 
   /* The engine's own button back to the planet, shown while the terrain is a square cut from one. */
   function syncButton() { const b = $p('planetButton'); if (!b) return; let on = false; try { on = typeof S !== 'undefined' && !!(S.proc && S.proc.planet); } catch (e) { /* engine not up */ } b.hidden = !on; }
@@ -3159,7 +3154,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   if (lsGet('ozone.startSource') === 'planet') UI().show('planet');
   window.OzonePlanetUI = { select, openSource, explore, land, set: (o, nm) => { if (nm != null) name = nm; set(o); }, state: () => ({ ...pick }) };
-  window.OzonePlanetView = { get active() { return active; }, open, hide, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The track log of this planet: its lengths by way of travel (m) and its points, or null. */ track: () => (TRK.T && world ? PT.stats(TRK.T, world.R) : null), /** Mark a spot on the globe as a tap does (the pin and its GO bar). */ pin: (lat, lon) => globePin(PL.dirOf(lat, lon)), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, /** The rock formations made round the eye (planetgeology.js): up to n, as { lat, lon, radius (m), preset, province }. */ geology: (n) => [...GEO.assets.values()].slice(0, n || 50).map((a) => { const ll = PL.latLon(unit(a.center)); return { lat: ll[0], lon: ll[1], radius: a.radius, preset: a.preset, province: a.prov, center: a.center }; }), /** The environment (experimental, planetenv.js): set({ layer, struct, hybrid }), the attributes at (lat, lon), the state and the diagnostic's cost. */ env: { set: (o) => envSet(o), at: (lat, lon) => (world && world.env ? world.env.sample(PL.dirOf(lat, lon)) : null), get state() { return { layer: ENV.layer, struct: envFlag('struct'), hybrid: envFlag('hybrid'), incise: envFlag('incise'), evolve: envFlag('evolve'), biome: envFlag('biome'), evolution: world && world.evolution ? world.evolution.data.ledger : null, lakes: world && world.hydro && world.hydro.lakeLedger ? { inM3: world.hydro.lakeLedger.inM3, heldM3: world.hydro.lakeLedger.heldM3, exportM3: world.hydro.lakeLedger.exportM3 } : null, routing: world && world.hydro ? world.hydro.routing : null, fields: !!(world && world.hydro && world.hydro.field), tintMs: ENV.n ? ENV.ms / ENV.n : 0, tinted: ENV.n, worker: { kept: HY.kept === HY.gen && HY.kept >= 0, asked: ENV.asked, answered: ENV.answered, hits: ENV.hits, ms: ENV.answered ? ENV.wms / ENV.answered : 0, cached: ENV.cache.size } }; } }, cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
+  window.OzonePlanetView = { get active() { return active; }, open, hide, /** Let go of what the globe holds on the graphics card (tiles, plants, grass, stones) while it is not shown; it is made again, as needed, when the planet is opened. */ release: () => { if (el && !active && world) { try { dropAll(); } catch (e) { console.warn('[planet] release', e); } } }, setMode, stats: () => ({ ...stats }), /** Go to (lat, lon), arriving as 'orbit', 'fly', 'walk' or 'drive' (the way you travel now, by default), as the map's GO does. */ travel: (lat, lon, as) => travel(PL.dirOf(lat, lon), as || cam.mode), /** Open (or, with false, close) the map. */ map: (on) => (on === false ? mapClose() : mapOpen()), /** The track log of this planet: its lengths by way of travel (m) and its points, or null. */ track: () => (TRK.T && world ? PT.stats(TRK.T, world.R) : null), /** Mark a spot on the globe as a tap does (the pin and its GO bar). */ pin: (lat, lon) => globePin(PL.dirOf(lat, lon)), /** The stones laid round the eye (STONES): up to n of them, nearest tiles first, as { lat, lon, size (m), kind }. */ stones: (n) => { const out = []; for (const t of STN.tiles.values()) for (let i = 0; i < t.hits.length && out.length < (n || 50); i += 6) { const ll = PL.latLon(unit([t.hits[i], t.hits[i + 1], t.hits[i + 2]])); out.push({ lat: ll[0], lon: ll[1], size: t.hits[i + 4], kind: t.hits[i + 5] }); } return out; }, /** The rock formations made round the eye (planetgeology.js): up to n, as { lat, lon, radius (m), preset, province }. */ geology: (n) => [...GEO.assets.values()].slice(0, n || 50).map((a) => { const ll = PL.latLon(unit(a.center)); return { lat: ll[0], lon: ll[1], radius: a.radius, preset: a.preset, province: a.prov, center: a.center }; }), /** The environment (experimental, planetenv.js): set({ layer, struct, hybrid }), the attributes at (lat, lon), the state and the diagnostic's cost. */ env: { set: (o) => envSet(o), at: (lat, lon) => (world && world.env ? world.env.sample(PL.dirOf(lat, lon)) : null), get state() { return { layer: ENV.layer, struct: envFlag('struct'), hybrid: envFlag('hybrid'), incise: envFlag('incise'), evolve: envFlag('evolve'), biome: envFlag('biome'), evolution: world && world.evolution ? world.evolution.data.ledger : null, lakes: world && world.hydro && world.hydro.lakeLedger ? { inM3: world.hydro.lakeLedger.inM3, heldM3: world.hydro.lakeLedger.heldM3, exportM3: world.hydro.lakeLedger.exportM3 } : null, routing: world && world.hydro ? world.hydro.routing : null, fields: !!(world && world.hydro && world.hydro.field), tintMs: ENV.n ? ENV.ms / ENV.n : 0, tinted: ENV.n, worker: { kept: HY.kept === HY.gen && HY.kept >= 0, asked: ENV.asked, answered: ENV.answered, hits: ENV.hits, ms: ENV.answered ? ENV.wms / ENV.answered : 0, cached: ENV.cache.size } }; } }, cam, flyTo: (lat, lon, alt, pitch, mode) => { const u = PL.dirOf(lat, lon); flyTo(u, alt, pitch == null ? -PI / 2 : pitch, mode || 'orbit', 0.01); },
     /** Finish what is being made, at once (for tests and pictures). */
     finish() { if (!world) return; if (anim) { stepAnim(anim.dur * 2); } settle(); const B = basis(); chooseTiles(B, () => false); for (const q of queue.splice(0)) makeTile(q[0], q[1], q[2], q[3]); chooseChunks(); for (const q of vqueue.splice(0)) chunks.set(q[5], makeChunk(q[0], q[1], q[2], q[3], q[6], q[7])); },
     set sun(v) { sunLon = v; }, /** The ground's quality and developer's views: { view, off, quality } (see GD). */ get ground() { return { ...GD }; }, set ground(o) { Object.assign(GD, o || {}); }, set atmosphere(id) { atmSet(id, true); }, get atmosphere() { return atmKey; }, route, set figure(id) { figSet(id); }, set figureView(v) { FG.near = v === 'near'; if ($p('gvFigView')) $p('gvFigView').value = FG.near ? 'near' : 'far'; }, get figure() { return FG.id; }, set weather(k) { if (WEATHER[k]) { wxKey = k; if ($p('gvWeather')) $p('gvWeather').value = k; } }, get weather() { return wxKey; }, _gl: () => G, forest: { set: forestSet, get on() { return FL.on; }, set debug(v) { FL.debug = v | 0; forestHud(); }, get preset() { return FL.preset; }, set range(v) { FL.range = clamp(Number(v) || FCAP.range, 200, 20000); }, stats: () => ({ ...FL.s, totals: { ...FL.tot }, cells: FL.cells.size, worker: !!FL.worker }), sums: () => { const o = {}; for (const [k, c] of FL.cells) if (!c.wait) o[k] = [c.sum, c.survivors]; return o; } }, setTool, undo() { if (world) undo(); }, get grown() { return grown; }, edits: () => (world ? world.edits.length : 0),

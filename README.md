@@ -2,7 +2,7 @@
 
 NRCan HRDEM terrain of Atlantic Canada in 3D — modelled hydrology and wet areas, watercourses cut into the ground as real
 channels, and procedural vegetation communities — as a standalone WebGL2 site with no framework or 3D engine. It opens on
-a **start screen**: open a recent project, or start a new one — on **real terrain**, by placing an area of interest on the
+**Home** — Studio, Island, Planet, and the Asset Library and labs (below) — and Studio's picker starts a project on **real terrain**, by placing an area of interest on the
 map, as a generated island in the **Island Creator**, made from scratch with its own coast, water, biomes and settlements, or on a **small planet**: a whole
 generated globe to orbit, fly over and walk on, any spot of which can be landed and opened as a project (below). A synthetic
 demonstration landscape (inspired by the Wentworth Valley / Cobequid Hills, Nova Scotia; **not** surveyed) is one click
@@ -21,6 +21,63 @@ trees and ferns are grown in background workers), then the start screen opens. `
 screen and opens the demonstration landscape directly. The demonstration landscape works offline; the map, HRDEM and the
 fonts need a connection.
 
+## OZONE Landscape: three environments and a shelf of resources (`shell.js`, 1.79)
+
+OZONE Landscape is one application with three purpose-built environments over a common engine. **Studio is where
+landscapes are authored. Island is where regional landscapes are explored. Planet is where entire worlds are discovered.
+The Asset Library is where reusable resources are managed. Labs are where those resources are created and refined.**
+`docs/ARCHITECTURE.md` holds the audit this arrangement came from, the capability comparison of the three renderers, what
+is shared and what is not yet, and the work still to do.
+
+**Home.** Every session opens on **OZONE Landscape Home**: three cards — **Studio** (New Project · Open Project),
+**Island** (New Island · Resume) and **Planet** (New Planet · Resume) — a **Resources & Labs** shelf (Asset Library,
+Vegetation Lab), Settings and Help, and a **Recent** list of Studio projects and of the islands and planets explored,
+together or one environment at a time. Home is one click away from anywhere: the **Home** button in Studio's top bar, in
+the picker, in Island Travel and on the planet. The page says which environment is in front in `body[data-env]` (`home`,
+`studio`, `island`, `planet`, `lab`) and fires `ozone-environment` when it changes.
+
+- **New Project** opens the picker described below on its three sources of ground; **New Island** and **New Planet** open
+  it on their own pane alone. On an island the primary action is **Explore island** (Island Travel); *Open Studio square*
+  is second. **Resume** goes straight into Island Travel, or onto the planet, without a pane.
+- Going Home hides the planet and lets go of its tiles, plants, grass and stones on the graphics card; they are made again
+  when it is opened.
+
+**Studio's design environments.** One project, one landscape, several kinds of work. The chip beside Home in Studio's top
+bar chooses a **design environment** — Explore, Terrain, Hydrology, Vegetation, Geology, Atmosphere, Infrastructure,
+Objects, Analysis, Presentation, or **All tools** (the whole ribbon, as before, and what an existing user starts in). An
+environment arranges Studio — which ribbon tabs are offered, which is in front, which design mode the plan view drafts in —
+and touches nothing else, so the camera, the project, its layers, the selection, the simulation and the undo history are
+as they were. Home and Project are offered in every environment. Picking a tab or a design mode by hand moves the selector
+with it. A chooser with a line about each opens when a project is opened from Home (it can be told not to).
+**`` ` `` (the key under Esc) enters and leaves Explore** from any environment: the ribbon, docks and bars are put away,
+the navigator, telemetry and mini map stay, and the same key brings back the environment that was left.
+
+**Controls are one set** (`controls.js`), read by all three renderers: **1 Walk · 2 Fly · 3 Orbit · 4 Drive** (an island
+has no orbit), `W A S D` to move, `Shift` to run or go fast, `E` / `Q` to climb and descend in flight, 4 m/s on foot and
+10 at a run, the same eye height on an island and a planet, the same drag to look, the same three flight speeds, and one
+function for the line of key tips each HUD shows. What still differs between the three, and why, is listed in
+`docs/ARCHITECTURE.md`.
+
+**Asset Library** (`assetlib.js`). One catalogue of everything the environments draw — scanned models, tree, shrub and
+fern species, plant communities, stones and formations, structures, vehicles, figures and skies — read from the
+registries they already live in, with no project open. Search covers names, Latin names, tags and sources; the shelves
+are the categories; a kind filter separates imported models, procedural species, parametric shapes, presets, ecological
+assemblages and your own definitions; thumbnails or a list; favourites; and for each asset its dimensions, triangles,
+an estimate of its size on the graphics card, source, licence and file. Grown plants are drawn from the engine, turn in a
+3D preview, and show their **Near / Mid / Far** levels. It also opens from Studio (the environment chip's menu) and is
+what the picker's **Library** tab now shows.
+
+**Vegetation Lab.** The Plant Studio with nothing behind it: opened from Home, it fills the window and makes a plant —
+tree, **shrub** (new: the ten shrub species) or fern — without a project. **Save to Asset Library** keeps it as a named
+definition (species, stage, form, seed and every changed parameter) in this browser, listed first on its shelf, where
+**Edit in Lab**, Duplicate, Rename, Export, Import and Delete act on it. Making a plant is the Lab's business; where it
+grows is Studio's (Vegetation), where the same window is still the Plant Studio and adds to the terrain.
+
+**Where a project came from.** A project cut from an island or a planet keeps `sourceWorld` on its record: the world's
+settings, the place on it, the size and the frame. Nothing is synchronised; it is the way back for what comes later
+(returning to the place, cutting it again, widening it, comparing). Island Travel has **Open in Studio**, which centres
+the square where you stand and opens it.
+
 ## Version and updates
 
 The splash and the status bar show the running build's version (`version.js`). When a newer build has been published
@@ -30,6 +87,9 @@ edits kept in this browser are not touched. The GitHub Pages deploy stamps each 
 deploy is a new build; raise the number in `version.js` for a release.
 
 ## The start screen (`startscreen.js`)
+
+*Since 1.79 this picker is opened from Home (above), inside an environment: Studio's New Project shows it as described
+here; Island and Planet show their own pane alone; its Library tab opens the Asset Library.*
 
 The start screen has a bar across its top: **Start · Projects · Library · Settings**. It opens on **Start**.
 
@@ -1663,6 +1723,10 @@ per terrain in this browser.
 ## Controls
 
 The editor's Properties are organised by subject — Terrain, Move, Vegetation, Water, Map, Models and Sky — reached from Contents or the ribbon ("the Move tab" below is Contents ▸ Camera and navigation, or Home ▸ Navigate ▸ Options; "the Map tab" is the Analysis tab).
+
+*The keys that choose a way of travelling, the pace on foot and the keys of flight are the same in Studio, on an island
+and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio's flight `E` and `Q` climb and descend
+(they turn on foot and in orbit), and `Space` and `C` still do as well.*
 
 **Walk** (`1`)
 - Click inside the landscape to capture your mouse (ESC to release); drag to look on touch screens.

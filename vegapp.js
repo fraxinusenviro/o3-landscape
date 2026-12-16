@@ -178,7 +178,7 @@
     setCommunities(on, community) { V.settings.on = !!on; if (community) { V.settings.community = community; V.settings.composition = {}; } saveSettings(); if (community) syncLandscapeControls(); },
     reseed() { V.settings.seed = (V.settings.seed + 7919) % 1e6; saveSettings(); if ($v('vegLSeed')) $v('vegLSeed').value = V.settings.seed; },
     syncSource(eff) { const box = document.getElementById('vegCommunityBox'); if (box) box.hidden = eff !== 'communities'; if (typeof setStatus === 'function' && V.engine) setStatus(); },
-    openStudio: () => openStudio(),
+    openStudio: (o) => openStudio(o), closeStudio: () => closeStudio(), isOpen: () => !studio.hidden, preset: () => presetOut(false), loadPreset: (j, def) => { presetIn(j); V.spec.defId = def ? def.id : null; V.spec.defName = def ? def.name : null; },
     afterForest() { ensureEngine(); refresh(true); },
     invalidate() { if (!V.engine) return; ensureEngine(); V.engine.invalidate(); refresh(true); },
     tintFor(g, lod) { if (!V.settings.debugLod) return null; const c = [[1.5, 0.5, 0.45], [1.4, 1.25, 0.35], [0.45, 0.7, 1.5]][lod]; return [c, c]; },
@@ -311,7 +311,7 @@
         <div class="veg-lod" role="group" aria-label="Level of detail"><button data-veg-lod="0" class="active" title="Near: full geometry">NEAR</button><button data-veg-lod="1" title="Mid distance">MID</button><button data-veg-lod="2" title="Far">FAR</button></div>
         <div class="veg-studio-stats" id="vegSpecStats"></div></div>
       <div class="veg-studio-side">
-        <div class="hstyle-row veg-kind"><button class="hstyle-button" data-veg-kind="tree">TREE</button><button class="hstyle-button" data-veg-kind="fern">FERN</button></div>
+        <div class="hstyle-row veg-kind"><button class="hstyle-button" data-veg-kind="tree">TREE</button><button class="hstyle-button" data-veg-kind="shrub">SHRUB</button><button class="hstyle-button" data-veg-kind="fern">FERN</button></div>
         <div class="select-row"><label for="vegSpecies">Species</label><select id="vegSpecies"></select></div>
         <div class="select-row"><label for="vegStage">Growth stage</label><select id="vegStage"></select></div>
         <div class="select-row" id="vegFormRow"><label for="vegForm" title="How the tree grew: in a stand, in the open, suppressed under others…">Growth form</label><select id="vegForm"></select></div>
@@ -319,6 +319,7 @@
         <div id="vegParams"></div>
         <div class="hstyle-row" style="grid-template-columns:1fr 1fr"><button class="hstyle-button" id="vegReset">RESET TO SPECIES</button><button class="hstyle-button" data-veg-mode="place" title="Click the ground to add this plant (repeat clicks add more)">ADD TO TERRAIN</button></div>
         <div class="hstyle-row" style="grid-template-columns:1fr 1fr 1fr"><button class="hstyle-button" id="vegGlb" title="Binary glTF of this plant: metres, Y up, origin at the base">EXPORT .GLB</button><button class="hstyle-button" id="vegJson" title="The parameters and seed as JSON">PRESET JSON</button><button class="hstyle-button" id="vegJsonIn" title="Load a preset JSON">LOAD JSON</button></div>
+        <div class="hstyle-row" style="grid-template-columns:1fr"><button class="hstyle-button veg-save-lib" id="vegSaveLib" title="Keep this plant as a named definition in the Asset Library, to open and place again in any project">SAVE TO ASSET LIBRARY</button></div>
         <input type="file" id="vegJsonFile" accept=".json,application/json" hidden />
       </div>
     </div>`;
@@ -328,12 +329,13 @@
   /* ---- studio window: open, close, move, resize, maximise */
   let preview = null, studioMinimised = false;
   window.addEventListener('ozone-atlas', () => { if (preview) preview.setAtlas(treeAtlas); }); // the atlas was repainted with scanned leaves (app.js)
-  function openStudio() {
+  function openStudio(o) {
+    if (o && o.preset) { try { presetIn(o.preset); V.spec.defId = o.def ? o.def.id : null; V.spec.defName = o.def ? o.def.name : null; } catch (e) { showToast('That definition could not be opened: ' + e.message); } }
     studio.hidden = false; studio.classList.remove('veg-studio-min'); studioMinimised = false;
     if (!V.spec.plant) regenerateSpecimen(); else if (preview) preview.render();
     $v('vegStudioOpen').classList.add('active'); syncTurn();
   }
-  function closeStudio() { studio.hidden = true; if (V.mode === 'place') setVegMode('place'); syncTurn(); $v('vegStudioOpen').classList.remove('active'); }
+  function closeStudio() { window.dispatchEvent(new Event('ozone-vegstudio-close')); studio.hidden = true; if (V.mode === 'place') setVegMode('place'); syncTurn(); $v('vegStudioOpen').classList.remove('active'); }
   function minimiseStudio(on) { studioMinimised = on; studio.classList.toggle('veg-studio-min', on); syncTurn(); if (!on && preview) requestAnimationFrame(() => preview.render()); }
   /* Turntable: ROTATE turns the plant slowly until PAUSE. The choice is kept while the studio is closed or folded into its bar
    * (the turning itself stops then, as nothing is shown). */
@@ -362,19 +364,20 @@
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (preview && !studio.hidden) preview.render(); }).observe($v('vegPreview'));
 
   /* ---- individual plant */
-  function presets() { return V.spec.kind === 'tree' ? VT.TREE_PRESETS : VF.FERN_PRESETS; }
+  const isShrub = () => V.spec.kind === 'tree' && !!VT.SHRUB_PRESETS[V.spec.species], woody = (id) => VT.TREE_PRESETS[id] || VT.SHRUB_PRESETS[id];
+  function presets() { return V.spec.kind !== 'tree' ? VF.FERN_PRESETS : V.spec.shrub ? VT.SHRUB_PRESETS : VT.TREE_PRESETS; }
   function stages() { return V.spec.kind === 'tree' ? VT.STAGES : VF.FERN_STAGES; }
   function fillSpecimenSelectors() {
-    document.querySelectorAll('[data-veg-kind]').forEach((b) => b.classList.toggle('active', b.dataset.vegKind === V.spec.kind));
+    V.spec.shrub = isShrub() || (V.spec.kind === 'tree' && !!V.spec.shrub && !VT.TREE_PRESETS[V.spec.species]); document.querySelectorAll('[data-veg-kind]').forEach((b) => b.classList.toggle('active', b.dataset.vegKind === (V.spec.kind === 'tree' && V.spec.shrub ? 'shrub' : V.spec.kind)));
     $v('vegSpecies').innerHTML = optionList(presets(), V.spec.species);
     $v('vegStage').innerHTML = stages().map((s) => `<option value="${s}"${s === V.spec.stage ? ' selected' : ''}>${stageNames[s]}</option>`).join('');
     $v('vegSeed').value = V.spec.seed; $v('vegHeadSeedNo').textContent = V.spec.seed;
     const tree = V.spec.kind === 'tree'; $v('vegFormRow').hidden = !tree;
-    if (tree) { const fs = VT.formsFor(VT.TREE_PRESETS[V.spec.species].type); if (!fs.includes(V.spec.form)) V.spec.form = 'forest'; $v('vegForm').innerHTML = fs.map((f) => `<option value="${f}"${f === V.spec.form ? ' selected' : ''}>${esc(VT.GROWTH_FORMS[f].name)}</option>`).join(''); }
+    if (tree) { const fs = VT.formsFor(woody(V.spec.species).type); if (!fs.includes(V.spec.form)) V.spec.form = 'forest'; $v('vegForm').innerHTML = fs.map((f) => `<option value="${f}"${f === V.spec.form ? ' selected' : ''}>${esc(VT.GROWTH_FORMS[f].name)}</option>`).join(''); }
   }
   function schema() {
     if (V.spec.kind === 'fern') return VF.FERN_SCHEMA;
-    const type = VT.TREE_PRESETS[V.spec.species].type;
+    const type = woody(V.spec.species).type;
     return VT.TREE_SCHEMA.filter((f) => !(f.conifer && type !== 'conifer') && !(f.broadleaf && type !== 'broadleaf'));
   }
   const fmt = (f, v) => (f.step >= 1 ? Math.round(v) : v < 0.1 ? v.toFixed(3) : v.toFixed(2)) + (f.unit ? ' ' + f.unit : '');
@@ -411,7 +414,7 @@
       if (rebuildControls !== false) buildParamControls();
     }, rebuildControls === false ? 120 : 0);
   }
-  document.querySelectorAll('[data-veg-kind]').forEach((b) => b.addEventListener('click', () => { V.spec.kind = b.dataset.vegKind; V.spec.species = Object.keys(presets())[0]; V.spec.stage = 'mature'; V.spec.params = {}; fillSpecimenSelectors(); regenerateSpecimen(); }));
+  document.querySelectorAll('[data-veg-kind]').forEach((b) => b.addEventListener('click', () => { V.spec.shrub = b.dataset.vegKind === 'shrub'; V.spec.kind = V.spec.shrub ? 'tree' : b.dataset.vegKind; V.spec.species = Object.keys(presets())[0]; V.spec.stage = 'mature'; V.spec.params = {}; fillSpecimenSelectors(); regenerateSpecimen(); }));
   $v('vegSpecies').addEventListener('change', (e) => { V.spec.species = e.target.value; V.spec.params = {}; fillSpecimenSelectors(); regenerateSpecimen(); });
   $v('vegStage').addEventListener('change', (e) => { V.spec.stage = e.target.value; V.spec.params = {}; regenerateSpecimen(); });
   $v('vegForm').addEventListener('change', (e) => { V.spec.form = e.target.value; V.spec.params = {}; regenerateSpecimen(); });
@@ -424,17 +427,21 @@
   document.querySelectorAll('[data-veg-lod]').forEach((b) => b.addEventListener('click', () => { V.spec.lod = +b.dataset.vegLod; document.querySelectorAll('[data-veg-lod]').forEach((x) => x.classList.toggle('active', x === b)); if (preview) preview.setLod(V.spec.lod); }));
   $v('vegGlb').addEventListener('click', () => { const p = V.spec.plant; if (!p) return; download(VegGLB.exportPlant(p, material(V.spec.species), glbOpts), fileSafe(`${V.spec.species}-${V.spec.stage}-seed${V.spec.seed}.glb`), 'model/gltf-binary'); });
   $v('vegJson').addEventListener('click', () => {
-    const sp = V.spec, out = { generator: 'HRDEM Procedural Vegetation Engine', version: VC.ENGINE_VERSION, kind: sp.kind, species: sp.species, stage: sp.stage, form: sp.kind === 'tree' ? sp.form : undefined, seed: sp.seed, season: V.settings.season, overrides: sp.params, resolved: sp.plant && sp.plant.params };
+    const sp = V.spec, out = presetOut(true);
     download(JSON.stringify(out, null, 2), fileSafe(`${sp.species}-${sp.stage}-seed${sp.seed}.json`), 'application/json');
   });
+  /** The plant in the studio as a definition: what is needed to grow it again (`full` adds every resolved parameter, for a file). */
+  function presetOut(full) { const sp = V.spec, st = sp.plant && sp.plant.stats; return { generator: 'HRDEM Procedural Vegetation Engine', version: VC.ENGINE_VERSION, kind: sp.kind, species: sp.species, stage: sp.stage, form: sp.kind === 'tree' ? sp.form : undefined, seed: sp.seed, season: V.settings.season, overrides: JSON.parse(JSON.stringify(sp.params || {})), ...(full ? { resolved: sp.plant && sp.plant.params } : { triangles: sp.plant ? sp.plant.triangles.map(Math.round) : undefined, heightM: st ? +st.heightM.toFixed(2) : undefined }) }; }
+  /** Put a definition (a preset file, or one kept in the Asset Library) in the studio. */
+  function presetIn(j) { if (!j || !VE.kindOf(j.species)) throw new Error('unknown species ' + (j && j.species)); Object.assign(V.spec, { kind: VE.kindOf(j.species), species: j.species, stage: j.stage || 'mature', form: j.form || 'forest', seed: j.seed >>> 0, params: JSON.parse(JSON.stringify(j.overrides || {})) }); V.spec.shrub = isShrub(); fillSpecimenSelectors(); regenerateSpecimen(); }
+  // SAVE TO LIBRARY: the definition is kept in the Asset Library (assetlib.js), to open again here or anywhere a plant is chosen.
+  $v('vegSaveLib').addEventListener('click', () => { const A = window.OzoneAssetsUI; if (!A || !V.spec.plant) return; const P = V.spec.plant.params, was = V.spec.defName || `${P.name} · ${stageNames[P.stage] || P.stage}`, nm = prompt('Name this plant definition', was); if (!nm || !nm.trim()) return; V.spec.defName = nm.trim(); const d = A.saveDefinition({ name: V.spec.defName, latin: P.latin, lab: 'veglab', preset: presetOut(false) }, V.spec.defId); V.spec.defId = d.id; showToast(`“${d.name}” saved to the Asset Library`); });
   $v('vegJsonIn').addEventListener('click', () => $v('vegJsonFile').click());
   $v('vegJsonFile').addEventListener('change', async (e) => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (!VE.kindOf(j.species)) throw new Error('unknown species ' + j.species);
-      Object.assign(V.spec, { kind: VE.kindOf(j.species), species: j.species, stage: j.stage || 'mature', form: j.form || 'forest', seed: j.seed >>> 0, params: j.overrides || {} });
-      fillSpecimenSelectors(); regenerateSpecimen(); showToast('Preset loaded: ' + VE.speciesName(j.species));
+      presetIn(j); showToast('Preset loaded: ' + VE.speciesName(j.species));
     } catch (err) { showToast('Preset not loaded: ' + err.message); }
   });
 

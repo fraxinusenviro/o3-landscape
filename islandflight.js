@@ -2,6 +2,8 @@
  * terrain tiles and deterministic 96 m forest blocks follows the camera. */
 (function(root,T){
   'use strict';
+  // The application's controls (controls.js): mode keys, key tips and how far a drag turns the view.
+  const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -790,7 +792,7 @@
       .is-trip .route-panel select{max-width:100%;margin:4px 8px 4px 0;padding:6px;background:#132e2b;color:white;border:1px solid #c1d6ce;border-radius:4px}
       .is-trip .route-panel p{margin:7px 0}
       .is-trip .sky-select{height:42px;min-width:70px;max-width:110px;background:#132e2bdd;color:white;border:1px solid #c1d6ce4d;border-radius:6px;font:600 12px system-ui}
-      .is-trip nav{left:12px;top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;max-width:calc(100% - 250px)}
+      .is-trip nav{left:12px;top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;max-width:calc(100% - 460px)}
       .is-trip button{height:42px;border:1px solid #c1d6ce4d;border-radius:6px;background:#132e2bdd;color:#fff;padding:0 13px;font:600 13px system-ui;touch-action:none}
       .is-trip button[aria-pressed=true],.is-trip button:active{background:#d0f2a0;color:#132920}
       .is-trip button:disabled{opacity:.47}
@@ -819,7 +821,7 @@
       @media(max-width:460px){.is-trip .flight-settings{right:12px;grid-template-columns:auto auto}}
       .is-trip .zoom{position:absolute;top:calc(92px + clamp(114px,18vw,194px));right:14px;height:32px;font-size:12px}
       .is-trip .hint{position:absolute;left:15px;top:86px;background:#10241fcc;padding:9px 12px;max-width:45%;line-height:1.55;border-radius:7px;pointer-events:none}
-      @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
+      @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto;max-width:calc(100% - 150px);overflow-x:auto}.is-trip aside button{white-space:nowrap;flex-shrink:0}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
       @media(max-height:510px){.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
@@ -831,7 +833,7 @@
       <p class="route-status" role="status"></p>
       <button class="route-start" disabled>Drive from route start</button>
     </section>
-    <aside><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
+    <aside><button class="home" title="Back to OZONE Landscape Home: Studio, Island, Planet">⌂ Home</button><button class="studio" title="Open the ground around you as a Studio project, to edit it in detail" hidden>Open in Studio</button><button class="edit">Set Studio square</button><button class="close">Close</button></aside>
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
@@ -847,7 +849,7 @@
     </div>
     <output></output>`;
     document.body.append(d);d.showModal();
-    activeDialog=d;
+    activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
     const keys=new Set(),surface=T.surface(g,p),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
@@ -868,6 +870,7 @@
       cancelAnimationFrame(frame);events.abort();
       if(activeDialog===d)activeDialog=null;
       gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
+      root.dispatchEvent?.(new Event('ozone-env'));
     };
     $('.close').onclick=()=>d.close();
     let render;
@@ -914,10 +917,7 @@
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
       $('.chase').hidden=s.mode!=='drive';
       $('.vehicle-picker').hidden=s.mode!=='drive'||!fleet;
-      $('.keyboard-tips').textContent=s.mode==='fly'?
-        'WASD move · Drag / arrows look · E/Q climb/descend · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake':
-        s.mode==='drive'?'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle':
-        'WASD walk · Drag / arrows look · Shift run';
+      $('.keyboard-tips').textContent=NAV.tips('island',s.mode);
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
@@ -1005,6 +1005,10 @@
     $('.village').disabled=!g.centres.length;
     $('.village').onclick=()=>{const c=g.centres[village++%g.centres.length];ctl.place(c.x,c.z,60);s.pitch=-1;fast=false;sync();};
     if(onSelect)$('.edit').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();};
+    // The shell's two ways out: Home, and the ground underfoot opened as a Studio project (the square is centred here first).
+    $('.home').hidden=!root.OzoneShell?.home;$('.home').onclick=()=>{d.close();root.OzoneShell?.home?.();};
+    $('.studio').hidden=!onSelect||!root.document?.getElementById('pwGo');
+    $('.studio').onclick=()=>{onSelect({auto:false,x:s.x,z:s.z});d.close();const m=root.document.getElementById('mapPicker');if(m)m.dataset.env='studio';root.document.getElementById('pwGo').click();};
     let local=false;
     function mapWindow(){
       const side=local?Math.min(1400,g.span):g.span;
@@ -1023,8 +1027,8 @@
     canvas.onpointerdown=e=>{if(drag||e.button===1)return;canvas.setPointerCapture(e.pointerId);drag=e;};
     canvas.onpointermove=e=>{
       if(drag?.pointerId!==e.pointerId)return;
-      s.yaw+=(e.clientX-drag.clientX)*.004;
-      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.clientY-drag.clientY)*.004));drag=e;
+      s.yaw+=(e.clientX-drag.clientX)*NAV.LOOK_DRAG;
+      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.clientY-drag.clientY)*NAV.LOOK_DRAG));drag=e;
     };
     canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
     const pad=$('.pad');
@@ -1058,6 +1062,8 @@
       if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
       if(e.code==='Space'&&e.target?.matches?.('button'))return;
       if(e.metaKey||e.ctrlKey||e.altKey)return;
+      // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
+      {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
       if(s.mode==='drive'&&(e.code==='KeyV'||e.code==='KeyN')){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat){
@@ -1098,7 +1104,7 @@
       ctl.tick({forward:forward+down('KeyW')-down('KeyS'),side:side+down('KeyD')-down('KeyA'),
         lift:lift+down('KeyE')-down('KeyQ'),turn:down('ArrowRight')-down('ArrowLeft'),
         pitch:down('ArrowUp')-down('ArrowDown'),fast:fast||down('ShiftLeft')||down('ShiftRight'),
-        brake:down('Space')||(s.mode==='drive'&&fast)},dt);
+        brake:down('Space')},dt);
       const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth));
       const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}

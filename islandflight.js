@@ -517,7 +517,7 @@
     if(root.OzonePost&&gl.canvas)try{
       gl.activeTexture(gl.TEXTURE1);const leaves=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.activeTexture(gl.TEXTURE0);
       const studio=typeof POST!=='undefined'&&POST.cfg?POST.cfg:null;
-      post=root.OzonePost.create(gl,gl.canvas,{cfg:studio,share:!!studio,samples:root.OzoneQuality?.profile().lowPower?2:4,aoFar:160,
+      post=root.OzonePost.create(gl,gl.canvas,{cfg:studio,share:!!studio,samples:root.OzoneQuality?.profile().lowPower?2:4,ao:false, // no ambient occlusion yet: Travel's instanced crowns have not been checked under it
         restore(){ // the composite used texture unit 1 and its own program: Travel's are put back
           gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,leaves);gl.activeTexture(gl.TEXTURE0);
           gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);

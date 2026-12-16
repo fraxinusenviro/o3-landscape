@@ -78,6 +78,22 @@ settings, the place on it, the size and the frame. Nothing is synchronised; it i
 (returning to the place, cutting it again, widening it, comparing). Island Travel has **Open in Studio**, which centres
 the square where you stand and opens it.
 
+### 1.80: one HUD, extraction, previews, and a benchmark
+
+- **Exploration HUD** (`hud.js`): the same bar in Island Travel, on the planet and in Studio's Explore — way of
+  travelling, compass, elevation, speed, position, time, **bookmarks**, Home and Open in Studio. Islands and planets
+  are resumed where you left them. A **gamepad** works in all three (sticks move and look, triggers throttle or climb,
+  bumpers change mode). `L` locks the pointer to look on an island and a planet. In Studio's flight `Space` now stops,
+  and the arrow keys turn.
+- **Extract a Studio project** (`extract.js`): Open in Studio and LAND HERE open a dialog with a map of the square, its
+  extent, what to bring, a name and estimates. The project remembers where it came from, and Studio's environment menu
+  goes back there.
+- **Asset Library**: models, stones, structures, vehicles and figures have engine-drawn thumbnails and a 3D preview;
+  imported `.glb` files are kept between sessions; ground materials have a shelf; tags and collections.
+- **Quality and streaming** (`quality.js`, `stream.js`): one adaptive-resolution policy for all three renderers, tiles
+  and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
+- **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
+
 ## Version and updates
 
 The splash and the status bar show the running build's version (`version.js`). When a newer build has been published

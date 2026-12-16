@@ -10,7 +10,8 @@ created and refined.**
 - [1. The audit (1.78.1)](#1-the-audit-1781)
 - [2. The architecture](#2-the-architecture)
 - [3. What 1.79 changed](#3-what-179-changed)
-- [4. Outstanding work, by phase](#4-outstanding-work-by-phase)
+- [3b. What 1.80 changed](#3b-what-180-changed)
+- [4. Outstanding work](#4-outstanding-work)
 - [5. Acceptance criteria](#5-acceptance-criteria)
 - [6. Regression risks](#6-regression-risks)
 
@@ -305,65 +306,74 @@ definitions, lab entry), `projectstore.js` (`sourceWorld`), `index.html`, `sw.js
 
 ---
 
-## 4. Outstanding work, by phase
+## 3b. What 1.80 changed
 
-### Phase 3: navigation consolidation
+### Navigation (phase 3)
 
-| Still different | Why it was left | Next step |
-|---|---|---|
-| Studio's eye height (2.05 m) | the value is repeated in `app.js`, `drive.js` and Deadfall, and the walking figure is sized to it | one constant read from `controls.js`, checked against the games |
-| Space in flight (rises in Studio, brakes elsewhere) | Studio's flight has no momentum to brake | give Studio the shared flight step (below) |
-| Arrow left/right (strafe in Studio, turn elsewhere) | Studio also has Q/E to turn | decide once, in `controls.js` |
-| Look: pointer lock in Studio, drag elsewhere | different interaction, not only a number | offer pointer lock in Island and Planet |
-| Flight step | two copies of one algorithm, and Studio's own | lift `flightStep` into a pure `flight.js` taking a ground sampler; use it in all three |
-| Vehicle physics | three models | one `vehicle.js` core over a `{height, normal, surface}` sampler; Studio's `drive.js` is the strongest |
-| Touch | three sticks | `games/stick.js` everywhere |
-| Field of view | 70°, 69°, 55° | the planet's 55° feeds its LOD budget; change the two together |
-| Mode transitions | Studio and Island snap; Planet animates | the planet's `flyTo` easing as a shared helper |
-| Gamepad, bookmarks | absent everywhere | new, on the shared controls |
-| Exploration HUD | three HUDs | one HUD component over a small state object (mode, heading, elevation, speed, position, biome, time) |
+- **One exploration HUD** (`hud.js`, `hud.css`) in Island Travel, on the planet and in Studio's Explore: the way of
+  travelling, compass and heading, elevation, speed, position, biome where the environment reports one, time of day,
+  bookmarks, Home, and Open in Studio (Island and Planet). Each renderer hands it a small state object; it hands back
+  mode changes. It folds to a compact bar at phone size.
+- **Bookmarks** (`bookmarks.js`): camera poses kept per world in `ozone.places`; recall eases the camera in all three.
+- **Resume** returns to the last pose and mode on an island and a planet, not only to the world.
+- **Gamepad** (`gamepad.js`, standard mapping): left stick moves, right stick looks, triggers throttle/brake or
+  climb/descend, bumpers change mode, A is Space, B or L3 is Shift. Dead zone and sensitivity are in `controls.js`.
+- Arrow keys and Space are decided once in `controls.js`: arrows turn (and move or tilt), Space stops in flight,
+  including Studio's (E/Q, C and Ctrl still climb and descend). `L` offers pointer-lock look on Island and Planet.
 
-### Phase 4: rendering parity
+### Rendering and quality (phase 4)
 
-Nothing in the renderers changed in 1.79. In order of value for effort:
+- **One adaptive-quality policy** (`quality.js`): a frame-time governor with hysteresis, a floor and a low-power
+  profile sets the render scale in Studio (`perf.js`), Island Travel and the planet, under each one's own ceiling.
+- **Screen-space LOD and predictive streaming** (`stream.js`): the planet's tile and vegetation queues are ordered by
+  where the camera is going while it moves; Island Travel prefetches tiles and forest blocks ahead of travel and scales
+  its split distance with the view's height in pixels; Studio's surround asks for the ring ahead in flight.
+- **`post.js` is a factory over any context.** Island Travel now draws in HDR through it, with Studio's exposure, tone
+  curve, bloom and vignette (Detail on). The planet keeps its own post: its shaders write linear radiance to a
+  different curve and grade, and swapping it would change the picture.
 
-1. **Island Travel**: HDR and tone curve through a shared post kit; a sun shadow map; geomorphing between tile levels.
-2. **`post.js` as a module** that takes a context, replacing the copy in `planetview.js`.
-3. **`perf.js` governing all three**, so adaptive resolution and frame caps are one policy.
-4. **Ground material kit**: the planet's triplanar and stochastic sampling as GLSL text for Studio and Island.
-5. **Far forest**: `OzoneForest` impostor tiers for Island Travel and for Studio's surround.
-6. **Predictive streaming**: bias every tile and vegetation queue by velocity and heading, with a shared helper.
+### Extraction (phase 6)
 
-### Phase 6: extraction
+- **Extract a Studio project** (`extract.js`) opens from Open in Studio and LAND HERE: a map of the place with the
+  square, extent, what to bring (rivers and inflow, biomes and vegetation, roads and buildings on an island, bedrock on
+  a planet, sky and time of day), a name, and estimates of memory and time. Resolution is shown, not chosen: the
+  builder fixes it from the extent.
+- The choices are kept in `sourceWorld.extraction`; Studio's environment menu has **Return to the island / planet**.
+  Nothing is written back to the source.
 
-- An extraction dialog: area of interest centred on the camera, extent, resolution, components to include, estimated
-  memory and time, and a preview before building. Today size is the only choice.
-- Carry the atmosphere and the time of day into the project.
-- Read `sourceWorld`: return to the source location, refresh, widen, compare.
-- Individual procedural asset identities are not preserved: vegetation is regrown from the biomes.
+### Assets (phase 7)
 
-### Phase 7: assets
+- `assetview.js` draws scanned models, stones, formations, structures, vehicles and figures: thumbnails made lazily
+  and cached, and an orbiting preview with measured triangles, bounds and graphics-card size.
+- Imported `.glb` files are kept in IndexedDB (`ozone-assets`) and come back at start. Ground materials are a shelf of
+  their own, with source and licence. Tags and collections on any asset. A saved plant definition can stand in for a
+  share of its species in Plant communities.
 
-- Previews and thumbnails for scanned `.glb` models, stones and structures (a small glTF viewer over `parseGLB`).
-- Saved definitions join the distribution systems (communities, scatter); today they are opened and placed by hand.
-- Imported `.glb` files are still session-only; store them in IndexedDB and list them.
-- Ground materials have no registry (`textures/` has provenance only), so that category is absent.
-- Tags and collections beyond the generated tags; texture resolution; impostor generation in the Lab.
-- A world record of its own for islands and planets (name, thumbnail, bookmarks, last camera), instead of deriving
-  worlds from squares opened. Resume currently restores the world, not the camera.
+### Validation (phase 8)
 
-### Phase 8: validation
+- **`bench.js`**: every renderer reports frames to `OzoneBench`. `?bench` shows live numbers with **Run 10 s**,
+  **Suite** (Studio, Island Travel, Planet in turn) and **Copy report**; from the console,
+  `await OzoneBench.suite({seconds: 10})`. A report has frame-time percentiles, hitches, draw calls, triangles, tiles,
+  queue length, render scale, heap and the device. This is the instrument for the before-and-after figures.
 
-- **What was checked, and how.** `node --test test/*.test.js` (466 tests) and a walkthrough in headless Chromium at
-  800 × 500 and 390 × 780: Home; the demonstration project; design environments (Hydrology, Geology, Terrain, with the
-  camera unchanged across each); Explore in and out with `` ` ``; the planet in orbit, flight and on foot by the shared
-  keys, and back Home; Island Travel by Resume, and back Home; the Asset Library, a preview with levels of detail, Edit
-  in Lab, and saving a definition. Not exercised: gamepad, a real touch device, Open in Studio from Island Travel, and
-  import/export of definitions through a file dialog.
-- **Performance was not measured.** The work was verified in headless Chromium on a software rasteriser, where frame
-  times say nothing about a GPU. Before-and-after profiling on desktop and iPad hardware is still owed.
-- Memory across repeated environment changes was not profiled. Studio's context is never released, and the planet's
-  workers (`veg/worker.js`, `forestworker.js`, `planetworker.js`, `lithos-worker.js`) stay alive while it is hidden.
+---
+
+## 4. Outstanding work
+
+- **Performance figures are still owed.** Everything was run on a software rasteriser, where timings mean nothing.
+  Run the suite with `?bench` on desktop and iPad hardware, on 1.78.1 and on this version, to have the comparison.
+- **Navigation:** Studio's eye height is still 2.05 m (the games and the walking figure are sized to it); the flight
+  step and the vehicle models are still three; touch sticks and field of view differ; changing mode still snaps in
+  Studio and on an island. Drag-look is FPS-style on an island and grab-style on a planet.
+- **Rendering:** Island Travel has no sun shadow map, geomorphing or far-forest impostors; the planet's post is its
+  own; the governor's feature tiers are not used by any renderer; the ground material kit is not shared.
+- **Extraction:** resolution cannot be chosen; component choices live in this browser; a planet's structures and
+  weather are not separable; Studio's sky is global, so it is set at extraction but not again when the project is
+  reopened; returning to a planet frames the square from orbit rather than restoring the camera.
+- **Assets:** skinned figures are drawn unposed; placed imported models are still not saved with a project (they need
+  stable ids); saved definitions reach Plant communities only, not the ecological forest, islands or planets.
+- **Not exercised:** a real gamepad, a real touch device, clipboard copy of the benchmark report, IndexedDB refusal
+  (private windows), memory across many environment changes.
 
 ---
 
@@ -375,18 +385,18 @@ Nothing in the renderers changed in 1.79. In order of value for effort:
 | Existing projects and saved worlds remain accessible | Done: Recent, All projects, and the picker unchanged underneath |
 | Studio provides a coherent set of context-specific design environments | Done (ten, plus All tools) |
 | Switching design environments preserves the active project and camera | Done, by construction; checked in the browser |
-| Island and Planet share consistent navigation controls | Mostly: keys, pace, eye, look, flight speeds, tips. Touch and vehicles still differ |
-| Walking, driving and flying transitions are seamless | Not started |
-| Comparable landscapes exhibit comparable ground-level visual quality | Not started (audit only) |
-| Terrain and vegetation LOD transitions are substantially less apparent | Not started |
-| High-speed navigation does not routinely outrun terrain generation | Not started |
-| Island and Planet locations can be extracted into recognisable Studio landscapes | As before, plus `sourceWorld` and Open in Studio from Island Travel |
+| Island and Planet share consistent navigation controls | Mostly: keys, pace, eye, look, flight speeds, tips, one HUD, gamepad, bookmarks. Touch sticks and vehicle models still differ |
+| Walking, driving and flying transitions are seamless | Partly: bookmark recall eases everywhere; changing mode still snaps in Studio and on an island |
+| Comparable landscapes exhibit comparable ground-level visual quality | Partly: Island Travel now has Studio's HDR, tone curve and bloom; no shadow map on an island; the planet's post is its own |
+| Terrain and vegetation LOD transitions are substantially less apparent | Partly: thresholds follow the view's size in pixels; Island Travel still has no geomorphing. Not judged in motion |
+| High-speed navigation does not routinely outrun terrain generation | Predictive streaming is in all three; not confirmed at speed on real hardware |
+| Island and Planet locations can be extracted into recognisable Studio landscapes | Done: the extraction dialog from both, with `sourceWorld` and a way back. Resolution is fixed by the builder |
 | Asset Library is accessible independently of a project | Done |
 | Vegetation Lab can create and save reusable plant definitions | Done |
 | Existing functionality has been preserved or deliberately migrated | Done: All tools keeps the whole ribbon; the picker's Library tab now opens the Asset Library |
 | Desktop, tablet and mobile interfaces remain functional | Home, the library, the chooser, Studio, Explore and Island Travel were checked at 390 px wide in headless Chromium; not tested on devices |
 | GPU resources and workers are released when switching environments | Partly: planet GPU buffers on Home, island and library contexts on close. Workers and Studio's context are not |
-| Repeated environment changes do not produce progressive memory growth | Not measured |
+| Repeated environment changes do not produce progressive memory growth | Not measured; `OzoneBench` reports the heap for this |
 | Existing project formats remain compatible | Done: one optional field added; `VERSION` unchanged; the format tests pass |
 
 ---

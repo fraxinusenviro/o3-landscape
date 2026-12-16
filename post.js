@@ -203,7 +203,7 @@ void main(){vec3 c=pow(max(texture(uTex,vUV).rgb,0.),vec3(2.2));
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.res.fbo);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-    const ao = cfg.ao && cfg.aoStrength > 0 && !plain;
+    const ao = O.ao !== false && cfg.ao && cfg.aoStrength > 0 && !plain; // O.ao === false: an instance that never occludes, whatever the shared settings say
     if (ao) {
       const A = P.ao; pass(prog.ao, A.a); bind(0, P.res.depth); gl.uniform1i(U(prog.ao, 'uDepth'), 0);
       gl.uniform4f(U(prog.ao, 'uProj'), proj[0], proj[5], proj[10], proj[14]); gl.uniform2f(U(prog.ao, 'uPx'), 1 / w, 1 / h); gl.uniform1f(U(prog.ao, 'uRadius'), AO_RADIUS); gl.uniform1f(U(prog.ao, 'uFar'), AO_FAR); tri();

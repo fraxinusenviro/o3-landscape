@@ -726,6 +726,8 @@ function makeRibbon(fn,widthFn,offset){let verts=[],indices=[],steps=170;for(let
 function computeHydro(){S.hydro=null;if(S.source==='demo'||!window.HRDEMHydro)return;
   // The model runs on the square plus its analysis halo (when the loader supplied one); every product is then cropped to the square.
   const g0=S.hgrid||{z:S.heights,n:N,hc:0},g=(typeof earthHydroGrid==='function'&&earthHydroGrid(g0))||g0,cx=S.width/(N-1),cz=S.depth/(N-1),NH=g.n,hc=g.hc;
+  // Ground with no relief at all (the Scene Designer's empty flat site, procworld.js SITES) drains nowhere: there is nothing to model until it is sculpted.
+  {let lo=Infinity,hi=-Infinity;for(let k=0;k<g.z.length;k++){const v=g.z[k];if(v<lo)lo=v;if(v>hi)hi=v;}if(hi-lo<.02)return;}
   const F=HRDEMHydro.compute(g.z,NH,cx,cz,{channelAreaM2:S.hyd.channelHa*1e4,waterMask:g.nodata,mappedLine:g.mappedLine,mappedWater:g.mappedWater,inflow:g.inflow});
   const crop=(src,T)=>{const o=new T(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)o[j*N+i]=src[(j+hc)*NH+i+hc];return o;};
   const H={filled:crop(F.filled,Float32Array),wei:crop(F.wei,Float32Array),support:crop(F.support,Float32Array),water:crop(F.water,Uint8Array),waterKind:crop(F.waterKind,Uint8Array),
@@ -1218,8 +1220,16 @@ function chmAt(x,z){const C=S.chm;return C?HRDEMCanopy.sample(C.values,C.width,C
  * local stem density is whatever fills the measured canopy; heights are the CHM's own.
  * Ground plants are placed by WETNESS (the Wetland Evidence Index and distance to water). */
 const STRATA={tree:7,tallShrub:2,low:.5};
-function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map(()=>[]);for(const it of S.placed)if(SPECIES[it.item]){const gs=groupsOf(it.item);ls[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)-.03,it.z,it.scale,it.yaw,it.c1,it.c2,0);}
-    forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=new Float32Array(ls[i]);g.n=ls[i].length/8;});updateLOD(true);if(window.Groundcover)Groundcover.forest(null);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
+/* PLACED ITEMS (the Scene Designer, sceneobjects.js) ride on top of the site's forest. Each group keeps the instances the site
+ * grew (g.site) and the placed ones are appended to them, so moving, turning, resizing, hiding or deleting a placed item lays
+ * the placed items out again (applyPlaced) and leaves the forest as it stands. A hidden item has no instance. */
+const PLACED_LAYER={rock:null};
+function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of S.placed){if(it.hidden||!SPECIES[it.item])continue;const gs=groupsOf(it.item==='rock'&&rk?rk(it.scale,it.x,it.z):it.item);if(!gs.length)continue;
+    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
+function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
+    if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;});updateLOD(true);SHADOW.dirty=true;}
+function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map(()=>[]);PLACED_LAYER.rock=null;
+    forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=g.site=new Float32Array(ls[i]);g.n=ls[i].length/8;});applyPlaced();if(window.Groundcover)Groundcover.forest(null);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
   let rand=randomSeed(S.seed),lists=forestGroups.map(()=>[]),treeCount=0,shrubCount=0,lowCount=0;
 // Procedural Vegetation Engine (veg/, vegapp.js): in community mode it owns the trees, understorey and fern layer; the
 // built-in passes below then place only rocks, deadwood and items from the model library.
@@ -1463,8 +1473,7 @@ if(typeof PAINT!=='undefined'&&PAINT.cells&&PAINT.stands.some(st=>st.rocks)){con
       lists[G.rock[variant]].push(x,heightAt(x,z)-.04,z,sz,yaw,rand(),rand(),0);
     }else put('rock',x,heightAt(x,z)-sz*.12,z,sz);
     placed++;}}
-// Items the user placed from the model library.
-for(const it of S.placed)if(SPECIES[it.item]){const gs=G[it.item==='rock'?rockKey(it.scale,it.x,it.z):it.item];lists[gs[it.variant%gs.length]].push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
+// Items the user placed from the model library are laid over the site's instances once those are set (applyPlaced, above).
 // The channels' own pieces: cobbles and boulders on the bed, large wood across and along it, root wads at undercut banks.
 // The Water Lab's recipes in use (waterlab.js, waterlab-studio.js): their rocks on the channels' beds and banks (in place of the
 // channels' own stones) and round the standing water and the coast. A stone's shape picks its model (rounded, angular, slab), and
@@ -1481,7 +1490,8 @@ if(S.deadwood){
     if(!wooded(x,z)||inWater(x,z,1.5)||normalAt(x,z)[1]<.8)continue;const sc=size();put(name,x,heightAt(x,z)-sink*sc,z,sc);placed++;logCount++;}};
   drop('log',2400,()=>3+rand()*rand()*11,.006);drop('stump',900,()=>.35+rand()*.75,.04);
 }
-forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=new Float32Array(lists[i]);g.n=lists[i].length/8;});updateLOD(true);
+forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=g.site=new Float32Array(lists[i]);g.n=lists[i].length/8;});PLACED_LAYER.rock=rockKey;applyPlaced();
+{const L=placedLists();for(const [i,a] of L)for(const v of a)lists[i].push(v);} // the forest floor reads the placed wood too
 if(window.Groundcover)Groundcover.forest(lists); // the forest floor: the wood goes in, and the field is worked out in the background
 S.trees=treeCount;S.cover={species:speciesCount,trees:treeCount,snags:snagCount,deadwood:logCount,tallShrubs:shrubCount,low:lowCount,ground:forestGroups.reduce((s,g)=>s+(g.pv||['spruce','maple','shrub','tallshrub','alder','heath','snag','log','stump'].includes(g.name)||g.name==='rock'||g.sp.stone||VEG_TREES.includes(g.name)?0:g.n),0)};$('speciesStats').textContent=Object.entries(speciesCount).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SPECIES[k].name} ${Math.round(n/Math.max(1,treeCount-snagCount)*100)}%`).join(' · ');
 {const ec=Object.entries(ecoCount),et=ec.reduce((t,[,n])=>t+n,0);S.cover.communities=ECO?Object.fromEntries(ec):null;if(ECO&&et)$('speciesStats').textContent='Communities: '+ec.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${VegEcology.COMMUNITIES[k]?.name||k} ${Math.round(n/et*100)}%`).join(' · ')+' — Trees: '+$('speciesStats').textContent;}
@@ -2036,7 +2046,7 @@ async function parseGLB(buf,name,opts){const dv=new DataView(buf);if(dv.getUint3
     const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,r.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,count:r.idx.length,tex:r.tex,color:r.color};});
   return{id:'glb:'+IMPORTED.length,name,prims,height:hi[1]-lo[1],radius:Math.max(hi[0]-lo[0],hi[2]-lo[2])/2,triangles:raw.reduce((t,r)=>t+r.idx.length/3,0)};}
 function drawImported(proj,view){if(window.OzoneStructures&&OzoneStructures.draw)OzoneStructures.draw(proj,view); // structures (structures.js), at their level of detail
-  const items=S.placed.filter(it=>it.item.startsWith('glb:')||it.item.startsWith('wk:'));if(!items.length)return;const cam=S.camera,far=1100*1100; // imported models and the wacky library (wacky.js)
+  const items=S.placed.filter(it=>!it.hidden&&(it.item.startsWith('glb:')||it.item.startsWith('wk:')));if(!items.length)return;const cam=S.camera,far=1100*1100; // imported models and the wacky library (wacky.js)
   commonUniforms(modelProgram,proj,view,0);const U=n=>gl.getUniformLocation(modelProgram,n);gl.disable(gl.CULL_FACE);
   gl.uniform1i(U('uTex'),0);gl.activeTexture(gl.TEXTURE0);
   for(const it of items){if((it.x-cam.x)**2+(it.z-cam.z)**2>far)continue;const m=it.item.charCodeAt(0)===119?WackyLibrary.model(it.item):IMPORTED.find(q=>q.id===it.item);if(!m)continue;const c=Math.cos(it.yaw)*it.scale,sn=Math.sin(it.yaw)*it.scale;
@@ -2055,12 +2065,14 @@ function surfaceHit(nx,ny,o={}){const v=o.view||getCameraView(),d=rayDir(nx,ny,v
 // Where a screen point's view ray meets the ground, as [x, z] (null if it leaves the square first).
 function groundAt(nx,ny){const h=surfaceHit(nx,ny);return h&&[h[0],h[2]];}
 function currentItem(){const v=$('modelItem').value,sz=Number($('modelSize').value);if(v.startsWith('glb:')||v.startsWith('wk:')||v.startsWith('st:'))return{item:v,scale:sz};const [g,i]=v.split('.').map(Number),e=LIBRARY[g][1][i];return{item:e[1],scale:e[2]*sz};}
-function placeItem(x,z,quiet,what){const it=what||currentItem();S.placed.push({...it,x,z,yaw:Math.random()*TAU,variant:Math.floor(Math.random()*1000),c1:Math.random(),c2:Math.random()});if(!quiet)afterPlacing();}
+let placeSeq=0;const placedId=()=>'p'+Date.now().toString(36)+(placeSeq++).toString(36)+Math.floor(Math.random()*1296).toString(36); // a placed item's stable id (sceneobjects.js: selection, the hierarchy, undo)
+function placeItem(x,z,quiet,what){const it=what||currentItem(),o={...it,id:placedId(),x,z,yaw:Math.random()*TAU,variant:Math.floor(Math.random()*1000),c1:Math.random(),c2:Math.random()};S.placed.push(o);if(!quiet)afterPlacing();return o;}
 let placeDebounce,placeSig='0|0',placeGrow=false;function afterPlacing(){window.dispatchEvent(new Event('ozone-placed-changed')); // structures.js keeps a planet's structures in step
   $('modelStats').textContent=S.placed.length?S.placed.length+' item'+(S.placed.length===1?'':'s')+' placed · saved with the project':'';
-  // The forest is grown again only when something of it changed: a structure is drawn on its own and is no part of it.
-  {let n=0,q=0;for(const it of S.placed)if(!it.item.startsWith('st:')){n++;q+=it.x*1.37+it.z;}const sig=n+'|'+q;if(sig!==placeSig){placeSig=sig;placeGrow=true;}}
-  clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{if(placeGrow){placeGrow=false;buildForest();}SHADOW.dirty=true;},60);}
+  // The placed items are laid out again only when something of them changed (a structure is drawn on its own and is no part
+  // of the forest's groups). The site's own forest is NOT grown again: placed instances are a layer over it (applyPlaced).
+  {let n=0,q=0;for(const it of S.placed)if(!it.item.startsWith('st:')){n++;q+=it.x*1.37+it.z+(it.yaw||0)*.31+(it.scale||0)*.73+(it.hidden?3.1:0);}const sig=n+'|'+q;if(sig!==placeSig){placeSig=sig;placeGrow=true;}}
+  clearTimeout(placeDebounce);placeDebounce=setTimeout(()=>{if(placeGrow){placeGrow=false;applyPlaced();S.forestRev=(S.forestRev||0)+1;}SHADOW.dirty=true;},60);}
 function fillModelList(){$('modelItem').innerHTML=LIBRARY.map(([g,items],gi)=>`<optgroup label="${g}">${items.map((e,i)=>`<option value="${gi}.${i}">${e[0]}</option>`).join('')}</optgroup>`).join('')
   +(window.WackyLibrary?WackyLibrary.groups().map(([g,items])=>`<optgroup label="${g}">${items.map(e=>`<option value="${e[1]}">${e[0]}</option>`).join('')}</optgroup>`).join(''):'')
   +(window.OzoneStructures&&OzoneStructures.groups?OzoneStructures.groups().map(([g,items])=>`<optgroup label="${g}">${items.map(e=>`<option value="${e[1]}">${e[0]}</option>`).join('')}</optgroup>`).join(''):'')
@@ -2070,9 +2082,10 @@ fillModelList();
 bindRange('modelSize','modelSizeValue',v=>v.toFixed(2)+'×',()=>{});
 bindRange('rockSlider','rockValue','%',v=>{S.rocks=v;clearTimeout(forestDebounce);forestDebounce=setTimeout(buildForest,160);});
 $('placeToggle').addEventListener('change',e=>{S.placing=e.target.checked;if(S.placing){document.exitPointerLock?.();showToast('Click the ground to place · turn off to look around by click');}});
-$('scatterButton').addEventListener('click',()=>{const c=groundAt(0,0)||[S.camera.x,S.camera.z];const n=clamp(Math.round(Number($('scatterCount').value)||20),1,500),R=clamp(25*Math.sqrt(n/20),8,120);$('scatterCount').value=n;for(let k=0;k<n;k++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*R,x=clamp(c[0]+Math.cos(a)*r,-S.width*.48,S.width*.48),z=clamp(c[1]+Math.sin(a)*r,-S.depth*.48,S.depth*.48);placeItem(x,z,true);}afterPlacing();showToast(n+' scattered within '+Math.round(R)+' m of the view centre');});
-$('undoPlace').addEventListener('click',()=>{S.placed.pop();afterPlacing();});
-$('clearPlaced').addEventListener('click',()=>{S.placed.length=0;afterPlacing();});
+$('scatterButton').addEventListener('click',()=>{const SC=window.OzoneScene&&OzoneScene.begin?OzoneScene:null;if(SC)SC.begin();const c=groundAt(0,0)||[S.camera.x,S.camera.z];const n=clamp(Math.round(Number($('scatterCount').value)||20),1,500),R=clamp(25*Math.sqrt(n/20),8,120);$('scatterCount').value=n;for(let k=0;k<n;k++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*R,x=clamp(c[0]+Math.cos(a)*r,-S.width*.48,S.width*.48),z=clamp(c[1]+Math.sin(a)*r,-S.depth*.48,S.depth*.48);placeItem(x,z,true);}afterPlacing();if(SC)SC.commit('Scatter');showToast(n+' scattered within '+Math.round(R)+' m of the view centre');});
+// Undo and Clear go through the Scene Designer's history where it is there (sceneobjects.js), so they can be undone and redone.
+$('undoPlace').addEventListener('click',()=>{if(window.OzoneScene&&OzoneScene.undo){OzoneScene.undo();return;}S.placed.pop();afterPlacing();});
+$('clearPlaced').addEventListener('click',()=>{if(window.OzoneScene&&OzoneScene.clear){OzoneScene.clear();return;}S.placed.length=0;afterPlacing();});
 $('glbButton').addEventListener('click',()=>$('glbFile').click());
 $('glbFile').addEventListener('change',async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;try{const m=await parseGLB(await f.arrayBuffer(),f.name.replace(/\.glb$/i,''));IMPORTED.push(m);fillModelList();$('modelItem').value=m.id;
     showToast(`Imported ${m.name}: ${Math.round(m.triangles).toLocaleString()} triangles, ${m.height.toFixed(2)} m tall · place it with the size slider as a multiplier`);}catch(err){console.error(err);showToast('Model import failed: '+err.message);}});
@@ -2220,7 +2233,8 @@ function canvasTapTool(e){if(!$('helpModal').hidden)return true;
   if(window.VegApp&&VegApp.onCanvasClick(e))return true;
   if(typeof identifyClick==='function'&&identifyClick(e))return true;
   if(typeof pinClick==='function'&&pinClick(e))return true;
-  if(S.placing){const locked=document.pointerLockElement===canvas,r=canvas.getBoundingClientRect(),g=groundAt(locked?0:(e.clientX-r.left)/r.width*2-1,locked?0:1-(e.clientY-r.top)/r.height*2);if(g)placeItem(g[0],g[1]);else showToast('That point is off the terrain');return true;}
+  if(typeof sceneClick==='function'&&sceneClick(e))return true; // the Scene Designer's Select and Erase tools, and an asset armed from the library (sceneobjects.js)
+  if(S.placing){const locked=document.pointerLockElement===canvas,r=canvas.getBoundingClientRect(),g=groundAt(locked?0:(e.clientX-r.left)/r.width*2-1,locked?0:1-(e.clientY-r.top)/r.height*2);if(g){if(window.OzoneScene&&OzoneScene.placeAt)OzoneScene.placeAt(g[0],g[1]);else placeItem(g[0],g[1]);}else showToast('That point is off the terrain');return true;}
   if(!matchMedia('(pointer:coarse)').matches&&S.mode!=='orbit')canvas.requestPointerLock?.();else $('centerPrompt').classList.add('hidden');return false;}
 canvas.addEventListener('click',e=>{if(S.downAt&&Math.hypot(e.clientX-S.downAt[0],e.clientY-S.downAt[1])>6)return;canvasTap(e);});
 document.addEventListener('pointerlockchange',()=>{$('centerPrompt').classList.toggle('hidden',document.pointerLockElement===canvas||S.clicked);});
@@ -2300,7 +2314,7 @@ $('navHintClose').addEventListener('click',()=>{try{localStorage.setItem('ozone.
 $('orbitStyle').value=NAVG.style;
 $('orbitStyle').addEventListener('change',e=>{NAVG.style=e.target.value==='classic'?'classic':'grab';try{localStorage.setItem('ozone.orbitStyle',NAVG.style);}catch(err){}navReset();if(S.mode==='orbit'){if(NAVG.style==='grab')navReseat();navHint(NAVG.style==='grab');}S.dragging=S.panning=false;});
 canvas.addEventListener('pointerdown',e=>{S.downAt=[e.clientX,e.clientY];S.dragAt=[e.clientX,e.clientY];
-  if(typeof earthPointerDown==='function'&&earthPointerDown(e)||typeof geologyPointerDown==='function'&&geologyPointerDown(e)||typeof paintPointerDown==='function'&&paintPointerDown(e)){ // a tool has the press; what it leaves to the view (middle, right, Alt) moves and turns it
+  if(typeof earthPointerDown==='function'&&earthPointerDown(e)||typeof geologyPointerDown==='function'&&geologyPointerDown(e)||typeof paintPointerDown==='function'&&paintPointerDown(e)||typeof scenePointerDown==='function'&&scenePointerDown(e)){ // a tool has the press; what it leaves to the view (middle, right, Alt) moves and turns it
     if(S.dragging&&e.pointerType==='mouse'&&grabNav()){S.dragging=false;navBegin(e.button===1?'pan':'turn',e.clientX,e.clientY,e.button,true);}return;}
   if(e.pointerType==='mouse'&&S.mode==='orbit'){
     if(NAVG.style==='grab'){navBegin(e.button===2||e.button===0&&navMod(e)?'turn':'pan',e.clientX,e.clientY,e.button);if(e.button===1)e.preventDefault();}

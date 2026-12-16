@@ -201,16 +201,22 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   // Scattering: models dropped under the brush as it moves, `amount` per 100 m² of ground newly covered.
   function sprinkle(st, x, z, area) {
     const r = PAINT.radius, want = PAINT.amount * area / 100 + st.carry, n = Math.floor(want); st.carry = want - n; let made = 0;
+    // The Scene Designer's rules (sceneobjects.js): minimum spacing, slope and elevation limits, a size and a turn range and a
+    // weighted palette decide whether a point takes a model and which; without it, the chosen model goes down as before.
+    const SC = window.OzoneScene && OzoneScene.scatterDrop ? OzoneScene : null;
     for (let k = 0; k < n && S.placed.length < 8000; k++) for (let tries = 0; tries < 10; tries++) {
       const dx = (Math.random() * 2 - 1) * r, dz = (Math.random() * 2 - 1) * r, d = reach(dx, dz); if (d > r || cover(d, r) < Math.random()) continue;
       const px = x + dx, pz = z + dz; if (Math.abs(px) > S.width * 0.49 || Math.abs(pz) > S.depth * 0.49) continue;
-      placeItem(px, pz, true, typeof builderScatterItem === 'function' ? builderScatterItem() : undefined); made++; break; }
+      if (SC) { if (!SC.scatterDrop(px, pz)) continue; } else placeItem(px, pz, true, typeof builderScatterItem === 'function' ? builderScatterItem() : undefined);
+      made++; break; }
     return made;
   }
   const grassTool = () => PAINT.tool === 'grass' && !!window.GrassPaint;
   function strokeTo(x, z) {
     const st = PAINT.stroke; if (!st) return; let changed = 0;
     if (st.grass) { GrassPaint.to(x, z); return; }
+    // The erase brush (sceneobjects.js) is the scatter brush taking models away: every placed item under it goes.
+    if (st.scatter && st.erase) { const n = OzoneScene.eraseAt(x, z, PAINT.radius, st.last); st.last = [x, z]; if (n) { st.changed += n; afterPlacing(); } return; }
     if (st.scatter) { const r = PAINT.radius, wide = PAINT.shape === 'diamond' ? 1.4 * r : 2 * r;
       if (st.last) { const l = Math.hypot(x - st.last[0], z - st.last[1]); if (l < Math.max(0.5, r * 0.2)) return; changed = sprinkle(st, x, z, l * wide); }
       else changed = sprinkle(st, x, z, PAINT.shape === 'round' ? Math.PI * r * r : PAINT.shape === 'square' ? 4 * r * r : 2 * r * r);
@@ -220,7 +226,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     st.last = [x, z]; if (changed) { st.changed += changed; recompose(false); }
   }
   function beginStroke() {
-    if (PAINT.tool === 'scatter') { PAINT.stroke = { scatter: true, from: S.placed.length, last: null, changed: 0, carry: Math.random() }; return; }
+    if (PAINT.tool === 'scatter') { const SC = window.OzoneScene && OzoneScene.begin ? OzoneScene : null; if (SC) SC.begin(); PAINT.stroke = { scatter: true, erase: !!(SC && SC.erasing()), from: S.placed.length, last: null, changed: 0, carry: Math.random() }; return; } // one undo step per stroke
     if (grassTool()) { PAINT.stroke = { grass: true }; GrassPaint.begin(); return; }
     ensureGrid();
     // Paint is drawn through the land model's two switches; a stroke turns them on.
@@ -230,13 +236,13 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   function endStroke() {
     const st = PAINT.stroke; PAINT.stroke = null; if (!st) return;
     if (st.grass) { GrassPaint.end(); return; }
-    if (st.scatter) { if (st.changed) { PAINT.drops.push({ from: st.from, to: S.placed.length }); if (PAINT.drops.length > 60) PAINT.drops.shift(); afterPlacing(); window.dispatchEvent(new Event('ozone-placed')); } return; }
+    if (st.scatter) { const SC = window.OzoneScene && OzoneScene.commit ? OzoneScene : null; if (SC) SC.commit(st.erase ? 'Erase stroke' : 'Scatter stroke'); if (st.changed) { if (!SC) { PAINT.drops.push({ from: st.from, to: S.placed.length }); if (PAINT.drops.length > 60) PAINT.drops.shift(); } afterPlacing(); window.dispatchEvent(new Event('ozone-placed')); } return; }
     if (!st.changed) { if (PAINT.brushes.length > st.brushes) { PAINT.brushes.length = st.brushes; PAINT.stands.length = st.brushes; } return; }
     PAINT.undo.push({ grid: st.before, cells: st.cells }); if (PAINT.undo.length > 24) PAINT.undo.shift(); PAINT.redo.length = 0;
     recompose(true); regrow(120); save(); syncButtons();
   }
   // A second finger arrived: the stroke the first one began was the start of a pinch, not paint. Put the land back as it was.
-  window.paintCancelStroke = function () { const st = PAINT.stroke; if (!st) return; PAINT.stroke = null; if (st.grass) { GrassPaint.cancel(); return; } if (st.scatter) { S.placed.length = Math.min(S.placed.length, st.from); afterPlacing(); return; } PAINT.grid = st.before; PAINT.cells = st.cells; if (PAINT.brushes.length > st.brushes) { PAINT.brushes.length = st.brushes; PAINT.stands.length = st.brushes; } if (st.changed) { recompose(true); buildMiniBackground(); } };
+  window.paintCancelStroke = function () { const st = PAINT.stroke; if (!st) return; PAINT.stroke = null; if (st.grass) { GrassPaint.cancel(); return; } if (st.scatter) { if (window.OzoneScene && OzoneScene.cancel) OzoneScene.cancel(); else S.placed.length = Math.min(S.placed.length, st.from); afterPlacing(); return; } PAINT.grid = st.before; PAINT.cells = st.cells; if (PAINT.brushes.length > st.brushes) { PAINT.brushes.length = st.brushes; PAINT.stands.length = st.brushes; } if (st.changed) { recompose(true); buildMiniBackground(); } };
   function swapHistory(from, to) {
     const h = from.pop(); if (!h) return; ensureGrid(); to.push({ grid: PAINT.grid.slice(), cells: PAINT.cells }); PAINT.grid = h.grid; PAINT.cells = h.cells;
     recompose(true); regrow(60); save(); syncButtons();
@@ -298,7 +304,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     mapCanvas.addEventListener('pointerdown', (e) => { if (!PAINT.active || e.button !== 0) return; try { mapCanvas.setPointerCapture(e.pointerId); } catch (err) { /* */ } beginStroke(); PAINT.stroke.map = true; const p = mapXZ(e); PAINT.cursor = p; strokeTo(p[0], p[1]); drawMinimap(); e.preventDefault(); });
     mapCanvas.addEventListener('pointermove', (e) => { if (!PAINT.active) return; const p = mapXZ(e); PAINT.cursor = p; if (PAINT.stroke && PAINT.stroke.map) { strokeTo(p[0], p[1]); buildMiniBackground(); drawMinimap(); } }); }
   window.paintUniforms = function (program) {
-    const c = PAINT.active ? PAINT.cursor : null, col = PAINT.tool === 'scatter' ? [0.79, 0.93, 0.62] : grassTool() ? GrassPaint.color() : PAINT.biome === ERASE || PAINT.erasing ? [1, 0.35, 0.3] : BIOMES[PAINT.biome].color;
+    const c = PAINT.active ? PAINT.cursor : null, col = PAINT.tool === 'scatter' ? (window.OzoneScene && OzoneScene.erasing && OzoneScene.erasing() ? [1, 0.35, 0.3] : [0.79, 0.93, 0.62]) : grassTool() ? GrassPaint.color() : PAINT.biome === ERASE || PAINT.erasing ? [1, 0.35, 0.3] : BIOMES[PAINT.biome].color;
     gl.uniform2f(gl.getUniformLocation(program, 'uBrushShape'), SHAPES.indexOf(PAINT.shape), PAINT.hard);
     gl.uniform4f(gl.getUniformLocation(program, 'uBrush'), c ? c[0] : 0, c ? c[1] : 0, PAINT.radius, c && !S.bare ? 1 : 0); gl.uniform3f(gl.getUniformLocation(program, 'uBrushCol'), col[0], col[1], col[2]);
   };
@@ -352,6 +358,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   }
   // Scattered models are undone a stroke at a time; a model placed by a click, one at a time.
   function undoDrop() {
+    if (window.OzoneScene && OzoneScene.undo) { OzoneScene.undo(); return; } // the Scene Designer's history: placing, strokes, moves, hiding, deleting
     const d = PAINT.drops[PAINT.drops.length - 1];
     if (d && d.to === S.placed.length) { PAINT.drops.pop(); S.placed.length = d.from; } else S.placed.pop();
     while (PAINT.drops.length && PAINT.drops[PAINT.drops.length - 1].to > S.placed.length) PAINT.drops.pop();
@@ -384,7 +391,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     const k = e.key.toLowerCase(), scatter = PAINT.tool === 'scatter';
     if (k === '[') setRadius(PAINT.radius / 1.25 - 0.5); else if (k === ']') setRadius(PAINT.radius * 1.25 + 0.5);
     else if (grassTool() && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) GrassPaint.redo(); else GrassPaint.undo(); }
-    else if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (scatter) undoDrop(); else swapHistory(e.shiftKey ? PAINT.redo : PAINT.undo, e.shiftKey ? PAINT.undo : PAINT.redo); }
+    else if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (scatter && e.shiftKey && window.OzoneScene && OzoneScene.redo) OzoneScene.redo(); else if (scatter) undoDrop(); else swapHistory(e.shiftKey ? PAINT.redo : PAINT.undo, e.shiftKey ? PAINT.undo : PAINT.redo); }
     else if ((e.ctrlKey || e.metaKey) && k === 'y' && !scatter) { e.preventDefault(); swapHistory(PAINT.redo, PAINT.undo); }
     else if (k === 'escape') closeBrush();
   });

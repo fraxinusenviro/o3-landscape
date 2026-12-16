@@ -146,7 +146,7 @@
     applyEdits(list, bounds) {
       const O = this.edits.data.overrides, out = [];
       for (const p of list) { const o = O[p.id]; if (!o) { out.push(this.variantOf(p)); continue; } if (o.deleted) continue; out.push(this.variantOf(Object.assign({}, p, o, { edited: true }))); }
-      for (const a of this.edits.data.added) if (!bounds || (a.x >= bounds[0] && a.x < bounds[1] && a.z >= bounds[2] && a.z < bounds[3])) out.push(Object.assign({ stratum: 'user', c1: 0.5, c2: 0.5, lean: 0, variant: 0, user: true, kind: kindOf(a.species) }, a));
+      for (const a of this.edits.data.added) if (!a.hidden && (!bounds || (a.x >= bounds[0] && a.x < bounds[1] && a.z >= bounds[2] && a.z < bounds[3]))) out.push(Object.assign({ stratum: 'user', c1: 0.5, c2: 0.5, lean: 0, variant: 0, user: true, kind: kindOf(a.species) }, a));
       return out;
     }
     /* Placements in the view, nearest chunks first, at most `maxChunks` newly generated per call (so streaming

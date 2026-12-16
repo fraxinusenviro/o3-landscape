@@ -17,7 +17,7 @@
   'use strict';
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
-    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
+    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']], more: [['empty', 'Start from an empty scene →', 'Scene Designer: a flat site with nothing on it, built up from the asset browser']] },
     { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']] },
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
@@ -178,6 +178,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const ACT = {
     'studio:new': () => picker('studio', lsGet('ozone.studioSource') || 'real'),
     'studio:open': async () => { await picker('studio', 'real'); if (window.OzoneStart) OzoneStart.go('projects'); },
+    // The Scene Designer's empty flat site (procworld.js emptySceneDialog; sceneobjects.js): no picker, straight into Objects.
+    'studio:empty': () => { const UI = window.OzoneProcUI; if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
     'island:new': () => picker('island', 'proc'),
     'island:resume': () => resumeIsland(),
     'planet:new': () => picker('planet', 'planet'),
@@ -217,7 +219,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const card = (E) => el('section', { class: 'oz-env', 'data-env': E.id, 'aria-labelledby': 'ozEnv_' + E.id },
       el('div', { class: 'oz-env-pic', 'aria-hidden': 'true' }), el('div', { class: 'oz-env-body' },
         el('div', { class: 'oz-env-ic', html: icon(E.id, 22) }), el('h2', { id: 'ozEnv_' + E.id, text: E.name.toUpperCase() }), el('p', { class: 'oz-env-tag', text: E.tag }), el('p', { class: 'oz-env-about', text: E.about }),
-        el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label })))));
+        el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label }))),
+        E.more ? el('div', { class: 'oz-env-more' }, E.more.map(([k, label, title]) => el('button', { type: 'button', class: 'oz-link', title, onclick: () => ACT[E.id + ':' + k](), text: label }))) : null));
     const res = (r) => el('button', { class: 'oz-res', type: 'button', 'data-res': r.id, title: r.about, onclick: () => { r.open(); } }, el('span', { class: 'oz-res-ic', html: icon(r.icon || r.id, 20) }), el('span', {}, el('b', { text: r.name }), el('small', { text: r.about })));
     const libs = SH.RESOURCES.filter((r) => r.group !== 'app'), apps = SH.RESOURCES.filter((r) => r.group === 'app');
     const tabs = [['all', 'All'], ['studio', 'Studio'], ['island', 'Island'], ['planet', 'Planet']];

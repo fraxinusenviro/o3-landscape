@@ -205,7 +205,7 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1
   function draw(proj, view) {
     let on = false; const cam = S.camera, now = performance.now() / 1000, shadow = typeof SHADOW !== 'undefined' && SHADOW.pass, lods = [];
     for (const it of S.placed) {
-      if (!isStructure(it.item)) continue; const B = built(it.item); if (!B) continue; face(it);
+      if (!isStructure(it.item) || it.hidden) continue; const B = built(it.item); if (!B) continue; face(it); // hidden: the Scene Designer's eye (sceneobjects.js)
       const s = it.scale || 1, y = groundUnder(it.x, it.z, (B.M.foot || 0) * s), dist = reach([it.x - cam.x, y - cam.y, it.z - cam.z], [0, 1, 0], B.height * s) / s; if (dist > (B.M.view || 6000)) continue;
       let rt = RT.get(it); if (!rt) RT.set(it, rt = { lod: null }); if (!shadow) rt.lod = lodIndex(dist, B.tos, rt.lod);
       const k = have(B, rt.lod == null ? lodIndex(dist, B.tos, null) : rt.lod); if (k < 0) continue; const L = B.lods[k]; if (!shadow) lods.push(k);

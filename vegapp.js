@@ -184,6 +184,10 @@
     syncSource(eff) { const box = document.getElementById('vegCommunityBox'); if (box) box.hidden = eff !== 'communities'; if (typeof setStatus === 'function' && V.engine) setStatus(); },
     openStudio: (o) => openStudio(o), closeStudio: () => closeStudio(), isOpen: () => !studio.hidden, preset: () => presetOut(false), loadPreset: (j, def) => { presetIn(j); V.spec.defId = def ? def.id : null; V.spec.defName = def ? def.name : null; },
     afterForest() { ensureEngine(); refresh(true); },
+    /** The terrain's edit store (veg/engine.js EditStore), for the Scene Designer's list of what is placed (sceneobjects.js). */
+    edits() { if (!VE) return null; try { ensureEngine(); } catch (e) { return null; } return V.engine ? V.engine.edits : null; },
+    /** The added plants changed from outside (the Scene Designer; a version brought back): read or draw them again. `reload` reads the store's own key first. */
+    refreshEdits(reload) { if (!V.engine) return; if (reload) { V.engine.edits.data = { overrides: {}, added: [], regions: [], seq: 0 }; V.engine.edits.load(); V.engine.invalidate(); } afterEdit(); },
     invalidate() { if (!V.engine) return; ensureEngine(); V.engine.invalidate(); refresh(true); },
     tintFor(g, lod) { if (!V.settings.debugLod) return null; const c = [[1.5, 0.5, 0.45], [1.4, 1.25, 0.35], [0.45, 0.7, 1.5]][lod]; return [c, c]; },
     onCanvasClick(e) {

@@ -47,11 +47,15 @@
   // Placed models. Those a module made for itself (planet structures, seeded oddities) are its own, and stay; imported
   // GLB models live in the session only (their bytes are not kept), so they are not saved either.
   const generated = (it) => !!(it && (it.planet || it.seeded));
+  // A model imported into the Asset Library IS kept (assetlib.js, IndexedDB `ozone-assets`), so its placements are saved under
+  // its library id (`imp:<id>`) and found again in the session's models on load (sceneobjects.js saveItem / loadItem); a model
+  // imported for the session only still is not. Every item carries a stable id (given on load to one saved before ids).
+  const SO = () => window.OzoneScene || null;
   const keepItem = (it) => !!it && typeof it.item === 'string' && !it.item.startsWith('glb:') && !generated(it) && Number.isFinite(it.x) && Number.isFinite(it.z);
   section('placed', {
     label: 'Placed models',
-    save: () => S.placed.filter(keepItem).map((it) => ({ ...it })),
-    load: (v) => { const own = S.placed.filter(generated); S.placed.length = 0; S.placed.push(...own); if (Array.isArray(v)) for (const it of v) if (keepItem(it)) S.placed.push(it); if (typeof afterPlacing === 'function') afterPlacing(); },
+    save: () => { const so = SO(), out = []; for (const it of S.placed) { if (generated(it)) continue; const o = so ? so.saveItem(it, so.impOf) : { ...it }; if (keepItem(o)) out.push(o); } return out; },
+    load: (v) => { const so = SO(), own = S.placed.filter(generated); S.placed.length = 0; S.placed.push(...own); if (Array.isArray(v)) for (const it of v) if (keepItem(it)) S.placed.push(so ? so.loadItem(it, so.sessionOf) : it); if (so) { so.ensureIds(S.placed); if (so.loaded) so.loaded(); } if (typeof afterPlacing === 'function') afterPlacing(); },
     count: (v) => (Array.isArray(v) ? v.length : 0),
   });
   // The flight path: its points (the speed, the look and the loop are settings of the panel, not of the terrain).
@@ -163,6 +167,7 @@
     try { if (typeof loadPins === 'function') loadPins(); } catch (e) { console.warn('[save] pins', e); }
     try { if (typeof paintNewTerrain === 'function') paintNewTerrain(); } catch (e) { console.warn('[save] paint', e); }
     try { if (window.GrassPaint) GrassPaint.state.key = ''; } catch (e) { /* read again on its next frame */ }
+    try { if (window.VegApp && VegApp.refreshEdits) VegApp.refreshEdits(true); } catch (e) { console.warn('[save] plants', e); }
   }
 
   // Automatic versions: one at the start of a session on a terrain (if the last is older than six hours), then one every

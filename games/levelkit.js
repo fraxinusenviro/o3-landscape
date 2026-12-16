@@ -123,7 +123,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         hgrid: I.hgrid ? { n: H.n, hc: H.hc, haloM: H.haloM, z: LV.encodeGrid(H.z), nodata: LV.encodeBytes(H.nodata), mappedLine: LV.encodeBytes(H.mappedLine), mappedWater: LV.encodeBytes(H.mappedWater) } : null,
         mapped: LV.trimMapped(I.mapped || null, Math.max(D.metersX, D.metersZ) / 2 + ((I.hgrid && I.hgrid.haloM) || 0) + 20) },
       gis: typeof LAYERS !== 'undefined' && LAYERS.raw ? trimGis(LAYERS.raw) : null,
-      placed: S.placed.filter((p) => p && typeof p.item === 'string' && !p.item.startsWith('glb:')).map((p) => ({ ...p })),
+      placed: S.placed.filter((p) => p && typeof p.item === 'string' && !/^(glb|imp):/.test(p.item) && !p.hidden).map((p) => ({ ...p })), // imported models (session `glb:`, kept `imp:`) and hidden items stay out of a level
       project: pack,
     };
   }
@@ -154,7 +154,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (typeof setProject === 'function') setProject(L.name);
     if (typeof setProjectMode === 'function') setProjectMode((L.vegetation && L.vegetation.mode) || 'procedural', L.vegetation && L.vegetation.veg);
     if (L.gis && L.gis.data && typeof loadLayers === 'function') { status('Laying the roads, wetlands and forest stands…'); await loadLayers(L.gis.choices, { data: L.gis.data }); }
-    if (Array.isArray(L.placed) && L.placed.length) { S.placed = L.placed.filter((p) => p && typeof p.item === 'string' && !p.item.startsWith('glb:')); if (typeof afterPlacing === 'function') afterPlacing(); }
+    if (Array.isArray(L.placed) && L.placed.length) { S.placed = L.placed.filter((p) => p && typeof p.item === 'string' && !/^(glb|imp):/.test(p.item)); if (typeof afterPlacing === 'function') afterPlacing(); }
     if (L.sky && window.AtmosphereStudio && L.sky.preset) { const A = AtmosphereStudio; if (L.sky.params) { A.state.params[L.sky.preset] = L.sky.params; } A.set(L.sky.preset, { instant: true, keepHour: true }); }
     if (L.sky && Number.isFinite(L.sky.hour)) { const el = $g('sunSlider'); if (el) { el.value = L.sky.hour; el.dispatchEvent(new Event('input')); } }
     if (L.start) { Object.assign(S.camera, { x: L.start.x, z: L.start.z, yaw: L.start.yaw, pitch: L.start.pitch }); S.camera.y = heightAt(L.start.x, L.start.z) + 2.05; }

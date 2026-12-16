@@ -411,9 +411,9 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       for (let i = 0, d = g.data; i < g.n; i++) { const o = i * 8, h = d[o + 3];
         if (tree ? h < 3.5 : h < 0.9) continue; addO(d[o], d[o + 2], tree ? 0.07 + 0.0115 * h : 0.42 * h); n++; } }
     // Wacky objects (wacky.js) of any height are solid too: a circle inside the narrower of their two sides.
-    if (window.WackyLibrary) for (const it of S.placed) { if (it.item.charCodeAt(0) !== 119) continue; const m = WackyLibrary.model(it.item); if (!m || m.height * it.scale < 0.7) continue; addO(it.x, it.z, Math.min(3.5, Math.min(m.size[0], m.size[2]) * 0.45 * it.scale)); n++; }
+    if (window.WackyLibrary) for (const it of S.placed) { if (it.hidden || it.item.charCodeAt(0) !== 119) continue; const m = WackyLibrary.model(it.item); if (!m || m.height * it.scale < 0.7) continue; addO(it.x, it.z, Math.min(3.5, Math.min(m.size[0], m.size[2]) * 0.45 * it.scale)); n++; }
     // Structures (structures.js): a turbine's tower.
-    if (window.OzoneStructures && OzoneStructures.footOf) for (const it of S.placed) { if (!OzoneStructures.isStructure(it.item)) continue; const r = OzoneStructures.footOf(it); if (r > 0) { addO(it.x, it.z, Math.min(3.5, r)); n++; } }
+    if (window.OzoneStructures && OzoneStructures.footOf) for (const it of S.placed) { if (it.hidden || !OzoneStructures.isStructure(it.item)) continue; const r = OzoneStructures.footOf(it); if (r > 0) { addO(it.x, it.z, Math.min(3.5, r)); n++; } }
     // Rock from the Geological Studio (geology.js): circles round the cells where it stands more than 0.9 m proud of the ground.
     if (window.Geology && Geology.obstacles) for (const [x, z, r] of Geology.obstacles()) { addO(x, z, Math.min(3.5, r)); n++; }
     DRIVE.obst = map; DRIVE.obstN = n;

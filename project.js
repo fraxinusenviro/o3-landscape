@@ -30,7 +30,7 @@
   /** The key every per-terrain store uses: the source, the origin to five places and the size in whole metres. */
   function terrainKey(t) { const o = arr(t && t.origin); return `${t.source}|${[0, 1].map((i) => (+o[i] || 0).toFixed(5)).join(',')}|${Math.round(t.width)}x${Math.round(t.depth)}`; }
   /** The localStorage keys other modules keep for a terrain, by what they hold. */
-  const LEGACY = { earthworks: 'ozone.earth.', paint: 'ozone.paint.', grass: 'ozone.grass.', pins: 'ozone.pins.', sketches: 'ozone.wcsketch.', groundtex: 'ozone.groundtex.' };
+  const LEGACY = { earthworks: 'ozone.earth.', paint: 'ozone.paint.', grass: 'ozone.grass.', pins: 'ozone.pins.', sketches: 'ozone.wcsketch.', groundtex: 'ozone.groundtex.', plants: 'veg.edits.' }; // plants: the Plant Studio's added and edited plants (veg/engine.js EditStore)
   const legacyKeys = (key) => Object.fromEntries(Object.entries(LEGACY).map(([k, p]) => [k, p + key]));
 
   /* ---------------------------------------------------------------- layers */

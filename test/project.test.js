@@ -28,4 +28,4 @@ test('a project file round-trips and never carries a token', () => {
 });
 test('a file of another kind is refused', () => { assert.throws(() => P.unpack({ kind: 'something-else' })); assert.throws(() => P.unpack(null)); });
 test('a file stem is safe for a file name', () => { assert.match(P.fileStem('Wentworth Valley / Lot #4'), /^[a-z0-9-]+$/); });
-test('every legacy key is named for the terrain', () => { const k = Object.values(P.legacyKeys('abc')); assert.ok(k.length >= 5); for (const v of k) assert.ok(v.startsWith('ozone.') && v.endsWith('.abc'), v); });
+test('every legacy key is named for the terrain', () => { const k = Object.values(P.legacyKeys('abc')); assert.ok(k.length >= 5); for (const v of k) assert.ok((v.startsWith('ozone.') || v.startsWith('veg.edits.')) && v.endsWith('.abc'), v); assert.equal(P.legacyKeys('abc').plants, 'veg.edits.abc', 'the Plant Studio’s placements travel with the project'); });

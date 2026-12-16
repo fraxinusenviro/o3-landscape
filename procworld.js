@@ -64,6 +64,11 @@
     peatland: { name: 'Bog and barrens', blurb: 'Nearly flat, wet ground: open bog with pools, fens, treed swamp and low islands of spruce.',
       base: 40, broad: 9, hill: 8, ridge: 0, valley: 0, water: -1.9, span: 2, depth: 2.5, cool: 0.2, expose: 0.05, peat: 0.24, fields: 0 },
   };
+  /* A SITE is ground with no country in it: `flat` is the Scene Designer's empty scene (sceneobjects.js) — level ground at one
+   * height, no water, no stream, and no biomes laid out, to be built up by hand. It is kept apart from LANDFORMS so the
+   * world maker's pane, its previews and the island builder never offer it; its source id is `proc:flat:<seed>:1:0:mixed`. */
+  const SITES = { flat: { name: 'Empty flat site', blurb: 'Level ground with nothing on it: a scene to build by hand.', base: 20, broad: 0, hill: 0, ridge: 0, valley: 0, water: null, span: 0, depth: 0, cool: 0, expose: 0, peat: 0, fields: 0, flat: true } };
+  const formOf = (k) => LANDFORMS[k] || SITES[k] || null, isFlat = (p) => !!(p && !p.island && SITES[p.landform]);
   const FORESTS = { mixed: ['Acadian mix', 0], conifer: ['More conifer', 0.45], hardwood: ['More hardwood', -0.45] };
   /* THE EXTENT. A square, this many metres a side. The engine sets the bounds: the drawn surface is at most about a thousand
    * nodes a side, so its cell is the side / 1000 (1 m up to 1 km, 2 m at 2 km, 4 m at 4 km; under a metre below 256 m); the analysis and paint rasters
@@ -74,7 +79,7 @@
   /** Settings made whole: { seed, size, landform, relief, water, forest }. */
   function normalize(p) {
     p = p || {};
-    return { ...(p.island ? { island: typeof OzoneIsland !== 'undefined' ? OzoneIsland.settings(p.island) : p.island } : {}), seed: (Math.abs(Math.round(Number(p.seed))) || 1) % 1000000, size: Math.round(clamp(Number(p.size) || 1000, LIMITS.min, LIMITS.max)), landform: LANDFORMS[p.landform] ? p.landform : 'hills',
+    return { ...(p.island ? { island: typeof OzoneIsland !== 'undefined' ? OzoneIsland.settings(p.island) : p.island } : {}), seed: (Math.abs(Math.round(Number(p.seed))) || 1) % 1000000, size: Math.round(clamp(Number(p.size) || 1000, LIMITS.min, LIMITS.max)), landform: formOf(p.landform) ? p.landform : 'hills',
       relief: Math.round(clamp(Number(p.relief) || 1, 0.4, 2) * 20) / 20, water: Math.round(clamp(Number(p.water) || 0, -1, 1) * 10) / 10, forest: FORESTS[p.forest] ? p.forest : 'mixed' };
   }
   /** The terrain's source id: every setting but the size, which the terrain key carries beside it. */
@@ -85,7 +90,7 @@
   function parseSource(s, size) {
     const island = /^proc:island:v1:(\d+):([\d.]+):([a-z]+):([a-z0-9:-]+)$/.exec(s);
     if (island && typeof OzoneIsland !== 'undefined') return normalize({size,seed:island[1],relief:island[2],forest:island[3],island:OzoneIsland.decode(island[4])});
-    const m = /^proc:([a-z]+):(\d+):([\d.]+):(-?[\d.]+):([a-z]+)$/.exec(String(s || '')); return m && LANDFORMS[m[1]] ? normalize({ landform: m[1], seed: +m[2], relief: +m[3], water: +m[4], forest: m[5], size }) : null; }
+    const m = /^proc:([a-z]+):(\d+):([\d.]+):(-?[\d.]+):([a-z]+)$/.exec(String(s || '')); return m && formOf(m[1]) ? normalize({ landform: m[1], seed: +m[2], relief: +m[3], water: +m[4], forest: m[5], size }) : null; }
   const isProc = (s) => /^proc:/.test(String(s || ''));
 
   /** A name for a world that has none, the same for the same seed. */
@@ -93,6 +98,7 @@
     p = normalize(p); const r = rng(p.seed * 7919 + 13), pick = (a) => a[Math.floor(r() * a.length)];
     const first = pick(['Tamarack', 'Loon', 'Heron', 'Raven', 'Otter', 'Cedar', 'Birch', 'Granite', 'Fox', 'Osprey', 'Marten', 'Juniper', 'Alder', 'Lynx', 'Hemlock', 'Cranberry', 'Sable', 'Kestrel', 'Spruce', 'Moose', 'Sorrel', 'Wren']);
     if (p.island) return first + ' Island';
+    if (SITES[p.landform]) return 'Empty scene';
     const last = pick({ hills: ['Hills', 'Ridge', 'Hollow', 'Uplands'], lakes: ['Lakes', 'Lake', 'Ponds', 'Narrows'], valley: ['Valley', 'Intervale', 'Brook', 'Meadows'], coast: ['Cove', 'Head', 'Harbour', 'Shore'], highland: ['Barrens', 'Plateau', 'Highlands', 'Tarns'], peatland: ['Bog', 'Barrens', 'Flats', 'Heath'] }[p.landform]);
     return first + ' ' + last;
   }
@@ -100,7 +106,7 @@
   /** The world of these settings: { p, form, level, salt, height(x, z), surface(x, z), floor(x, z), stream(reach) }.
    *  height is the ground (lake bed included); surface is the ground with the water lying flat on it. */
   function make(params) {
-    const p = normalize(params), F = LANDFORMS[p.landform], R = p.relief, s0 = p.seed * 131 + 7;
+    const p = normalize(params), F = formOf(p.landform), R = p.relief, s0 = p.seed * 131 + 7;
     const nW1 = makeNoise(s0 + 1), nW2 = makeNoise(s0 + 2), nB = makeNoise(s0 + 3), nH = makeNoise(s0 + 4), nR = makeNoise(s0 + 5), nV = makeNoise(s0 + 6), nM = makeNoise(s0 + 7), nm = makeNoise(s0 + 8);
     const r = rng(s0), th = r() * TAU, ct = Math.cos(th), st = Math.sin(th), ph = [r() * TAU, r() * TAU, r() * TAU, r() * TAU], ox = r() * 4000, oz = r() * 4000;
     const level = F.water == null ? null : F.base + F.water + p.water * F.span;
@@ -136,6 +142,7 @@
       }
       return h;
     }
+    if (F.flat) { const flat = () => F.base; return { p, form: F, level: null, salt: false, height: flat, surface: flat, floor: () => 0, stream: () => null }; } // an empty scene: one height, nothing else
     const surface = level == null ? height : (x, z) => Math.max(height(x, z), level);
     const floor = F.trough ? (x, z) => { const a = along(x, z), hw = half(a); return 1 - sstep(hw, hw + 430, Math.abs(across(x, z) - axis(a))); } : () => 0;
     /** The stream of the river valley as a line of [x, z], out to `reach` metres from the centre (null elsewhere). */
@@ -272,7 +279,7 @@
     }
     return { px, rgba: img, biomes: B };
   }
-  return { LANDFORMS, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, inflowFor, biomes, preview, makeNoise, fbm };
+  return { LANDFORMS, SITES, formOf, isFlat, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, inflowFor, biomes, preview, makeNoise, fbm };
 });
 
 /* ------------------------------------------------------------------------------------------- the start screen's pane */
@@ -326,8 +333,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function remember(p, nm, id, veg) {
     const A = ML().areas, list = A.read(), now = Date.now(); let a = id && list.find((x) => x.id === id && x.kind === 'procedural');
     if (a && PW.sourceId(a.proc) + '|' + a.size !== PW.sourceId(p) + '|' + p.size) a = null; // changed settings are another world
-    if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'procedural', lat: 45, lon: -63, mode: veg === 'communities' ? 'ecological' : 'procedural', veg: veg || 'forest' }; list.unshift(a); }
-    if (veg) { a.veg = veg; a.mode = veg === 'communities' ? 'ecological' : 'procedural'; } // the pane's choice; an area opened from the list keeps its own
+    const modeFor = (v) => (v === 'communities' ? 'ecological' : v === 'blank' ? 'blank' : 'procedural'); // an empty scene (emptyScene, below) is a blank project
+    if (!a) { a = { id: 'aoi' + now.toString(36) + Math.random().toString(36).slice(2, 6), created: now, kind: 'procedural', lat: 45, lon: -63, mode: modeFor(veg), veg: veg || 'forest' }; list.unshift(a); }
+    if (veg) { a.veg = veg; a.mode = modeFor(veg); } // the pane's choice; an area opened from the list keeps its own
     Object.assign(a, { name: nm, size: p.size, proc: { ...p }, opened: now }); A.active(a.id); A.write(list); A.render(); return a;
   }
   /** Make the world and hand it to the engine as a terrain. `fresh`: lay out its biomes (the first time; afterwards the
@@ -342,6 +350,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         badge:'ISLAND',location:nm.toUpperCase(),sub:'GENERATED ISLAND'},fresh);
     }
     const world = PW.make(p), F = world.form, L = world.level, size = p.size;
+    if (F.flat) return build(world, size, { source: PW.sourceId(p), name: 'Empty scene · flat site', details: `${km(size)} × ${km(size)} · level ground at {min} m · ${+PW.cellFor(size).toFixed(2)} m cells · nothing on it yet`, badge: 'EMPTY SCENE', location: nm.toUpperCase(), sub: 'EMPTY SCENE · BUILT BY HAND' }, false); // no biomes are laid out
     return build(world, size, { source: PW.sourceId(p), name: 'Procedural world · ' + F.name,
       details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
       badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' }, fresh);
@@ -398,14 +407,46 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     } catch (e) { console.error(e); status('The world could not be made: ' + (e.message || e), 'error'); }
     finally { busy = false; box.classList.remove('busy'); $p('pwGo').disabled = false; }
   }
+  /* THE EMPTY SCENE (the Scene Designer, sceneobjects.js): a flat site of one of the SIZES, opened as a BLANK project — nothing
+   * grows unpainted, no biomes are laid out — in Studio's Objects environment, with the asset browser out. It never passes
+   * through this pane: Home's Studio card and the picker's own button come here. o: { size, name, seed } or { aoi }. */
+  async function emptyScene(o) {
+    o = o || {}; if (busy || (ML().isBusy && ML().isBusy())) return null; busy = true; box.classList.add('busy');
+    try {
+      const a0 = o.aoi || null, p = PW.normalize(a0 ? { ...a0.proc, size: a0.size } : { landform: 'flat', seed: o.seed || newSeed(), size: o.size || 500 }), nm = String((a0 ? a0.name : o.name) || '').trim() || 'Empty scene';
+      const known = a0 || ML().areas.read().find((x) => x.kind === 'procedural' && PW.sourceId(x.proc) + '|' + x.size === PW.sourceId(p) + '|' + p.size);
+      await generate(p, nm, false);
+      const a = remember(p, nm, known && known.id, 'blank'); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
+      if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode('blank', 'blank'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
+      status(''); box.hidden = true; const SH = window.OzoneShell; if (SH) { if (SH.closeHome) SH.closeHome(); if (SH.setDesignEnvironment) SH.setDesignEnvironment('objects', { quiet: true }); }
+      T.showToast(`${a.name} · an empty flat scene, ${km(p.size)} a side · pick an asset below and click the ground`);
+      return a;
+    } catch (e) { console.error(e); status('The empty scene could not be made: ' + (e.message || e), 'error'); if (TE() && TE().showToast) TE().showToast('The empty scene could not be made: ' + (e.message || e)); return null; }
+    finally { busy = false; box.classList.remove('busy'); }
+  }
+  /** Ask how large (one of the SIZES) and what to call it, then make it. */
+  function emptySceneDialog() {
+    document.getElementById('ozEmptyScene')?.remove();
+    const c = document.createElement('div'); c.id = 'ozEmptyScene'; c.className = 'oz-chooser ozs-empty'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'New empty scene');
+    c.innerHTML = `<div class="oz-chooser-card"><div class="oz-chooser-head"><div><div class="eyebrow">STUDIO / SCENE DESIGNER</div><h2>Start from an empty scene</h2><p>A flat site with nothing on it. Pick plants, stones, structures and your own models from the asset browser and click or brush them in; select, move, turn, resize, duplicate, hide and delete them from the Contents list.</p></div><button class="modal-close" type="button" aria-label="Close">×</button></div>
+      <label class="ozs-empty-name">Name <input type="text" maxlength="60" placeholder="Empty scene" /></label>
+      <div class="oz-chooser-grid">${PW.SIZES.map((s) => `<button type="button" class="oz-chooser-item" data-size="${s}"><span class="oz-chooser-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l9 4 9-4-9-4z"/><path d="M12 13V5M9 8l3-3 3 3"/></svg></span><b>${km(s)} × ${km(s)}</b><small>${+PW.cellFor(s).toFixed(2)} m ground cells${s > 1000 ? ' · a large site: far ground is coarser' : ''}</small></button>`).join('')}</div></div>`;
+    const shut = () => c.remove();
+    c.addEventListener('click', (e) => { if (e.target === c || e.target.closest('.modal-close')) return shut(); const b = e.target.closest('[data-size]'); if (!b) return; const name = c.querySelector('input').value; shut(); emptyScene({ size: +b.dataset.size, name }); });
+    c.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); }); c.addEventListener('keyup', (e) => e.stopPropagation());
+    document.body.append(c); (c.querySelector('[data-size="500"]') || c.querySelector('[data-size]')).focus({ preventScroll: true });
+  }
+  { const b = $p('mpEmpty'); if (b) b.addEventListener('click', () => { if (!busy) emptySceneDialog(); }); }
   /** An area of the list picked: its settings in the pane, and opened if asked. */
   async function select(a, open) {
+    if (PW.isFlat(a.proc)) { if (open) return emptyScene({ aoi: a }); if (box.hidden && ML().open) await ML().open(); status(`“${a.name}” — an empty flat scene.`); return; }
     if (box.hidden && ML().open) await ML().open(); show('proc'); pick = PW.normalize({ ...a.proc, size: a.size }); name = a.name || ''; sync();
     status(open ? '' : `“${a.name}” — open it, or change a setting to make another world.`); if (open) return go(a);
   }
   /** A project whose area is no longer listed: its terrain's source id still says how the world is made. */
   function openSource(source, size, nm) {
     const p = PW.parseSource(source, Math.round(size)); if (!p) return false;
+    if (PW.isFlat(p)) { emptyScene({ seed: p.seed, size: p.size, name: nm }); return true; }
     (async () => { if (ML().open) await ML().open(); show('proc'); pick = p; name = nm || ''; sync(); ML().areas.active(null); await go(); })(); return true;
   }
 
@@ -432,5 +473,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   show(lsGet(SRC));
-  window.OzoneProcUI = { show, select, openSource, build, set: (o, nm) => { if (nm != null) { name = nm; $p('pwName').value = nm; } set(o); }, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
+  window.OzoneProcUI = { show, select, openSource, build, emptyScene, emptySceneDialog, set: (o, nm) => { if (nm != null) { name = nm; $p('pwName').value = nm; } set(o); }, generate: (p, nm) => generate(p, nm || PW.nameFor(p), true), state: () => ({ ...pick }) };
 })();

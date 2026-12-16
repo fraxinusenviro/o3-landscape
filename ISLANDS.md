@@ -1,6 +1,6 @@
 # Procedural Islands
 
-Open **Procedural World → Island** in the start screen. Choose a mainland diameter from 3 to 40 km. The target area is π × (diameter / 2)². The calculation counts connected mainland cells inside the shoreline, including inland lakes. Offshore islands are extra. A narrow land bridge can change the area abruptly between iterations.
+Open **Procedural world** in the start screen: every new world it makes is an island. Choose a mainland diameter from 3 to 40 km. The target area is π × (diameter / 2)². The calculation counts connected mainland cells inside the shoreline, including inland lakes. Offshore islands are extra. A narrow land bridge can change the area abruptly between iterations.
 
 For a repeatable example, use **Glaciated Maritime**, seed **4211**, diameter **12 km**, coast detail **65**, forest tendency **75**, Acadian mix, relief **1.00**, Rural and the initial settlement seed **42**. The expected result is 113.10 km² of mainland, three village centres and 83 buildings. Resettle changes the settlement seed independently of relief and drainage. Forest tendency adjusts the likelihood of woodland on suitable sites. It is not a percentage of the island.
 

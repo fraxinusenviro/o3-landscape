@@ -36,10 +36,10 @@ The start screen has a bar across its top: **Start · Projects · Library · Set
 - **Start** is where a project begins. Down the left: **＋ NEW PROJECT**, **Open project** (the Projects view) and
   **Import** (an OZONE project file, or an elevation file: a GeoTIFF or an ESRI ASCII grid); then the **recent projects**,
   grouped as real terrain, generated worlds and planet squares, with chips to show one kind (each row's **…** opens,
-  renames or removes it); then **templates** (lake country, a river valley, a coast, highland barrens, a dry planet, a wet
-  planet: each sets up its pane with a new seed, to be changed and generated); and the demonstration terrain. On the right
-  are the three **sources**, each with a picture: real terrain (the map), a procedural world (landform cards, **quick
-  presets** — gentle, natural, rugged, flooded, large — and **GENERATE WORLD**), and a planet (its settings in five tabs,
+  renames or removes it); then **templates** (a maritime island, a granite coast, a highland island, a lowland island, a
+  dry planet, a wet planet: each sets up its pane with a new seed, to be changed and generated); and the demonstration
+  terrain. On the right are the three **sources**, each with a picture: real terrain (the map), a procedural world (an
+  island: its type, size, coast, forest and settlement, and **OPEN STUDIO SQUARE**; see `ISLANDS.md`), and a planet (its settings in five tabs,
   **World · Geology · Climate · Hydrology · Ecology**, the Ecology tab with a ring of the land's cover by biome, and
   **GENERATE PLANET**).
 - **Projects** lists every project saved in this browser, with its picture and when it was last worked on, and every area
@@ -78,11 +78,14 @@ buttons sit above it, so nothing covers the controls. The species card goes unde
 ## Procedural worlds (`procworld.js`)
 
 The start screen offers three sources side by side: **Real terrain** (a LiDAR square placed on the map, as before),
-**Small planet** (the next section) and **Procedural world** — a landscape that never existed, generated from a seed, with its ground, its water and its biomes.
-It needs no connection. The pane shows the world from above as the settings change, with its relief, its share of water
-and its main biomes; **Generate world** builds it and opens it as an ordinary project.
+**Small planet** (the next section) and **Procedural world** — an island that never existed, generated from a seed, with
+its coast, ground, water, biomes and settlements. It needs no connection. **Islands are the only new world the pane
+makes**: its island type, diameter, coast detail, forest tendency and settlement, and the square of it to open in the
+Studio, are described in `ISLANDS.md`; **Open studio square** opens that square as an ordinary project. The landform
+worlds below are no longer offered for a new world; a landform world saved before (in the recent list, or as a project)
+still opens with its own settings.
 
-| Setting | What it does |
+| Setting (landform worlds) | What it does |
 |---|---|
 | **Landform** | *Acadian hills* (forested uplands, small valleys, a lake or two) · *Lake country* (drumlin hills, many lakes, wet margins) · *River valley* (a stream on a flat intervale between steep sides) · *Coast* (sea on one side: beaches, dunes, salt marsh, headlands) · *Highland barrens* (rocky plateau, heath, lichen, tarns) · *Bog and barrens* (flat peatland with pools) |
 | **Seed** | The number the world is grown from. The same seed and settings always give the same world; *New seed* gives another of the same kind |

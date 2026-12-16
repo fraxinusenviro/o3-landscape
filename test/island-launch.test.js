@@ -1,7 +1,7 @@
 /* Browser script order and project lifecycle, using stand-ins for DOM and GPU. */
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-test('Island picker, paint, new project, reopen and return to Landscape',async()=>{
+test('Island picker, paint, new project and reopen; islands are the only new world',async()=>{
   const controls={},storage=new Map(),html=read('index.html');
   const el=id=>{
     assert.ok(html.includes('id="'+id+'"'),id);
@@ -18,7 +18,7 @@ test('Island picker, paint, new project, reopen and return to Landscape',async()
     HRDEMMapLoader:{areas:{read:()=>list,write:l=>{list=l;},active:id=>id?active=id:active,render(){}}}};
   c.window=c.self=c;vm.createContext(c);
   for(const f of ['hydrology.js','procworld.js','island.js','islandview.js'])vm.runInContext(read(f),c,{filename:f});
-  const ui=c.OzoneProcUI;ui.show('proc');ui.set({seed:4211});el('isIsland').onclick();
+  const ui=c.OzoneProcUI;ui.show('proc');ui.set({seed:4211});assert.ok(ui.state().island,'a new world is an island');
   await c.IslandUI.draw(ui.state());assert.match(el('pwFacts').textContent,/mainland/);
   await el('pwGo').onclick();
   assert.equal(list.length,1);assert.equal(list[0].veg,'communities');assert.ok(info.proc.buildings.length);
@@ -26,7 +26,8 @@ test('Island picker, paint, new project, reopen and return to Landscape',async()
   const src=info.source;
   assert.equal(c.OzoneProcWorld.sourceId(c.OzoneProcWorld.parseSource(src,1000)),src);
   info=null;await ui.select(list[0],true);assert.equal(info.source,src);assert.equal(list.length,1);
-  el('isLandscape').onclick();assert.ok(!ui.state().island);el('pwPane').hidden=true;
+  assert.ok(!html.includes('id="isLandscape"')&&!html.includes('id="pwPresets"'),'no Landscape switch or landform presets');
+  ui.set({landform:'lakes'});assert.ok(ui.state().island,'still an island');el('pwPane').hidden=true;
 });
 
 test('Studio Fly opens the saved island with live controls beyond the editing square',async()=>{
@@ -38,7 +39,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
     uniform3f:(k,x,y,z)=>{if(k==='eye')eye=[x,y,z];}},
   {get:(t,k)=>t[k]||(()=>true)});
   const node=(table,k)=>table[k]??={
-    dataset:{},style:{},options:[{}],width:384,height:384,clientWidth:800,clientHeight:600,
+    dataset:{},style:{},options:[{}],children:[],width:384,height:384,clientWidth:800,clientHeight:600,
     add(){},closest(){return {style:{}};},setAttribute(name,value){this[name]=value;},focus(){},
     addEventListener(name,callback){this[name]=callback;},
     getContext(type){return type==='webgl2'?gl:ctx;},
@@ -62,10 +63,10 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
   c.window=c.self=c;vm.createContext(c);
   for(const f of ['hydrology.js','procworld.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
     vm.runInContext(read(f),c,{filename:f});
-  // Use a loaded square with an offset, while the launcher still shows Landscape.
+  // Use a loaded square with an offset, while the launcher shows another island.
   const p={seed:4211,size:1000,island:c.OzoneIsland.settings({auto:false,x:2700,z:4800})};
   const source=c.OzoneProcWorld.sourceId(p);
-  assert.ok(!c.OzoneProcUI.state().island);
+  assert.notEqual(c.OzoneProcWorld.sourceId(c.OzoneProcUI.state()),source);
   // Run the production Studio command with stand-ins for unrelated Studio state.
   const app=read('app.js');
   const start=app.indexOf('let islandTravelRequest=0;'),end=app.indexOf('function setMode(mode)',start);

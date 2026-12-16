@@ -35,15 +35,10 @@
       else if(!o&&mix.parentElement!==oldParent)oldParent.insertBefore(mix,home);
     }
     $('isOptions').hidden=!o;
-    for(const el of [$('pwForms'),document.querySelector('#pwPane .pw-presets'),$('pwSize').closest('.mp-opts'),$('pwWaterRow')])
-      el.style.display=o?'none':'';
-    for(const id of ['isIsland','isLandscape']){
-      const active=(id==='isIsland')===!!o;
-      $(id).setAttribute('aria-pressed',String(active));
-      $(id).style.background=active?'#d1efab':'';
-      $(id).style.color=active?'#173427':'';
-    }
-    $('pwGo').textContent=o?'OPEN STUDIO SQUARE':'GENERATE WORLD';
+    // Islands are the only new world the pane makes: the landscape controls stay hidden. A landscape world saved before
+    // (picked from the recent list) still opens, with its own settings.
+    for(const el of [$('pwForms'),$('pwSize').closest('.mp-opts'),$('pwWaterRow')])el.style.display='none';
+    $('pwGo').textContent=o?'OPEN STUDIO SQUARE':'OPEN WORLD';
     cv.style.cursor=o?'crosshair':'';
     if(!o){displayed=null;return;}
     last=o;
@@ -51,8 +46,6 @@
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
-  $('isIsland').onclick=()=>{if(!UI.state().island)UI.set({island:last||I.settings(),size:1000});};
-  $('isLandscape').onclick=()=>UI.set({island:null});
   for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
   $('isSize').onchange=e=>UI.set({size:+e.target.value});
@@ -126,8 +119,9 @@
   $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);
   $('isExplore').onclick=()=>explore(displayed.g,displayed.map,UI.state());
   window.IslandUI={sync,draw,region,openStudioTravel};
+  if(!UI.state().island)UI.set({island:I.settings(),size:1000});
   sync(UI.state());
-  if(UI.state().island)draw(UI.state());
+  draw(UI.state());
 
   // Render the same regional mesh and land-cover raster from an orbit camera.
   // Only redraw on input. Keep the Studio GL context and camera untouched.

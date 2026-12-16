@@ -51,10 +51,10 @@
 
   /* TEMPLATES: a place to start from, set up in its pane (nothing is loaded until GENERATE or LOAD). */
   const TEMPLATES = [
-    { name: 'Lake country', sub: 'Generated · 1 km', src: 'proc', p: { landform: 'lakes', size: 1000, relief: 1, water: 0 } },
-    { name: 'River valley', sub: 'Generated · 500 m', src: 'proc', p: { landform: 'valley', size: 500, relief: 1.1 } },
-    { name: 'Coast', sub: 'Generated · 1 km', src: 'proc', p: { landform: 'coast', size: 1000, relief: 1, water: 0 } },
-    { name: 'Highland barrens', sub: 'Generated · 2 km', src: 'proc', p: { landform: 'highland', size: 2000, relief: 1.2, water: 0 } },
+    { name: 'Maritime island', sub: 'Island · 12 km across', src: 'proc', p: { island: { type: 'maritime', diameter: 12000 }, size: 1000, relief: 1 } },
+    { name: 'Granite coast', sub: 'Island · 8 km across', src: 'proc', p: { island: { type: 'granite', diameter: 8000, coast: 85 }, size: 1000, relief: 1 } },
+    { name: 'Highland island', sub: 'Island · 20 km across', src: 'proc', p: { island: { type: 'highlands', diameter: 20000, settlement: 1 }, size: 1000, relief: 1.2 } },
+    { name: 'Lowland island', sub: 'Island · 15 km across', src: 'proc', p: { island: { type: 'lowlands', diameter: 15000, settlement: 3 }, size: 1000, relief: 0.8 } },
     { name: 'Dry planet', sub: 'Closed lakes and salt pans', src: 'planet', p: { radius: 10000, temp: 0.6, rain: -0.8, sea: -0.3 } },
     { name: 'Wet planet', sub: 'Rivers, wetlands, forest', src: 'planet', p: { radius: 10000, temp: 0, rain: 0.8, sea: 0.2, perm: 0.7 } },
   ];
@@ -73,19 +73,6 @@
     for (const x of plTabs.querySelectorAll('[data-pltab]')) { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); }
     for (const p of box.querySelectorAll('.pl-tab[data-pltab]')) p.hidden = p.dataset.pltab !== t;
   });
-
-  /* ---------------------------------------------------------------- quick presets (the procedural pane) */
-  const PRESETS = [
-    { name: 'Gentle', title: 'Low relief, high water', p: { relief: 0.6, water: 0.5 } },
-    { name: 'Natural', title: "The landform's own relief and water", p: { relief: 1, water: 0 } },
-    { name: 'Rugged', title: 'High relief, low water', p: { relief: 1.6, water: -0.4 } },
-    { name: 'Flooded', title: 'The water high over the low ground', p: { relief: 0.9, water: 1 } },
-    { name: 'Large', title: 'A 2 km square', p: { size: 2000 } },
-  ];
-  if ($('pwPresets')) {
-    $('pwPresets').innerHTML = PRESETS.map((p, i) => `<button type="button" class="mp-chip" data-preset="${i}" title="${esc(p.title)}">${esc(p.name)}</button>`).join('');
-    $('pwPresets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b && window.OzoneProcUI && window.OzoneProcUI.set) window.OzoneProcUI.set(PRESETS[+b.dataset.preset].p); });
-  }
 
   /* ---------------------------------------------------------------- the source cards' pictures */
   let thumbed = false;
@@ -106,7 +93,7 @@
       }
       c.getContext('2d').putImageData(new ImageData(img, W, H), 0, 0);
     });
-    idle(() => { const c = cv('proc'), PW = window.OzoneProcWorld; if (!c || !PW) return; try { const v = PW.preview(PW.make({ landform: 'lakes', seed: 4211, size: 500 }), 96); paint(c, v.px, v.rgba); } catch (e) { console.warn('[start] world picture', e); } });
+    idle(() => { const c = cv('proc'), PW = window.OzoneProcWorld; if (!c || !PW) return; try { const v = PW.preview(PW.make({ landform: 'coast', seed: 4211, size: 500 }), 96); paint(c, v.px, v.rgba); } catch (e) { console.warn('[start] world picture', e); } });
     idle(() => {
       const c = cv('planet'), PL = window.OzonePlanet; if (!c || !PL) return;
       try { const v = PL.preview(PL.make({ seed: 3, radius: 10000 }), 112, 18, 40), g = c.getContext('2d'); g.fillStyle = '#05080c'; g.fillRect(0, 0, c.width, c.height); const s = document.createElement('canvas'); s.width = s.height = v.px; s.getContext('2d').putImageData(new ImageData(v.rgba, v.px, v.px), 0, 0); g.drawImage(s, (c.width - c.height * 1.1) / 2, -c.height * 0.05, c.height * 1.1, c.height * 1.1); } catch (e) { console.warn('[start] planet picture', e); }

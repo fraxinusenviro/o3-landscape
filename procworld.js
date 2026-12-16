@@ -412,7 +412,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // The pane's controls.
   $p('pwForms').innerHTML = Object.entries(PW.LANDFORMS).map(([k, f]) => `<button type="button" class="pw-formcard" role="radio" data-form="${k}"><b>${f.name}</b><small>${f.blurb}</small></button>`).join('');
   $p('pwForest').innerHTML = Object.entries(PW.FORESTS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('');
-  const set = (o) => { pick = PW.normalize({ ...pick, ...(o.landform ? {island:null} : {}), ...o }); status(''); sync(); };
+  // Every world made here is an island (islandview.js): a change to one without its island settings gives it the defaults.
+  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); if (!pick.island && typeof OzoneIsland !== 'undefined') pick = PW.normalize({ ...pick, island: OzoneIsland.settings() }); status(''); sync(); };
   $p('pwForms').addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) set({ landform: b.dataset.form }); });
   $p('pwSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
   $p('pwDice').addEventListener('click', () => set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }));
@@ -427,7 +428,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
   for (const b of box.querySelectorAll('[data-src]')) b.addEventListener('click', () => { if (!busy && !(ML().isBusy && ML().isBusy())) show(b.dataset.src); });
   // NEW PROJECT while this pane is up: another seed, no name.
-  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }); status('A new world: choose its landform and extent, then generate it.'); $p('pwName').focus(); });
+  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }); status('A new island: choose its type and size, then open a studio square.'); $p('pwName').focus(); });
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   show(lsGet(SRC));

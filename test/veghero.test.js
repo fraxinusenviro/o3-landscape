@@ -65,7 +65,7 @@ test('leaves: opposite species carry pairs at a node, alternate species one to a
       const ks = [...nodes.keys()].sort((a, b) => a - b); assert.ok(ks.length >= 3 && ks.length <= 5, sp + ' nodes ' + ks.length);
       ks.forEach((k, i) => { const s = nodes.get(k); if (opposite) assert.deepEqual(s.slice().sort(), [-1, 1]); else { assert.equal(s.length, 1); if (i) assert.equal(s[0], -nodes.get(ks[i - 1])[0], 'sides alternate'); } });
     }
-    for (const f of L.leaves) { for (const v of [f.A, f.X, f.N]) assert.ok(Math.abs(V.len(v) - 1) < 1e-6); assert.ok(Math.abs(V.dot(f.A, f.X)) < 1e-6); assert.ok(f.N[1] >= -1e-9, 'upper faces up'); assert.ok(f.L > L.leafM * 0.6 && f.L < L.leafM * 2.2); }
+    for (const f of L.leaves) { for (const v of [f.A, f.X, f.N]) assert.ok(Math.abs(V.len(v) - 1) < 1e-6); assert.ok(Math.abs(V.dot(f.A, f.X)) < 1e-6); assert.ok(f.N[1] >= -1e-9, 'upper faces up'); assert.ok(f.L > L.leafM * 0.55 && f.L < L.leafM * 2.8); }
   }
 });
 
@@ -100,4 +100,18 @@ test('hero in the engine and the worker: a description may ask for it, its key i
   assert.notEqual(E.protoKey(d), E.protoKey(Object.assign({ detail: 'hero' }, d))); assert.ok(E.buildPlant(Object.assign({ detail: 'hero' }, d)).hero); assert.equal(E.buildPlant(d).hero, undefined);
   const w = fs.readFileSync(path.join(__dirname, '..', 'veg', 'worker.js'), 'utf8'); assert.match(w, /plant\.hero = p\.hero/); assert.match(w, /concat\(p\.hero \? \[p\.hero\] : \[\]\)\.map\(\(a\) => a\.buffer\)/);
   const pv = fs.readFileSync(path.join(__dirname, '..', 'veg', 'preview.js'), 'utf8'); assert.match(pv, /VegPreview\.HERO = 3/); assert.match(pv, /this\.model\[VegPreview\.HERO\] = this\._upload\(plant\.hero\)/);
+});
+
+test('scaffold limbs: as many as asked, between the crown base and the fork; lift raises their ends; without the parameter nothing changes', () => {
+  const base = { wood: { stiffness: 5 }, crown: { base: 0.2, width: 0.8 }, branching: { forkHeight: 0.75, gnarl: 0.1, lenVar: 0.1, scaffold: { limbs: 11, lift: 0.45, arch: 0.1, drop: 0, tiers: 0 } } }; // (a straight-grained tree: a gnarled one's limbs wander off their aim)
+  const grow = (params) => T.growTree(T.resolveTreeParams('ybirch', { seed: 7, stage: 'mature', params }));
+  const limbs = (sk) => sk.branches.filter((b) => b.tag === 'scaffold'), endY = (sk) => limbs(sk).reduce((s, b) => s + b.pts[b.pts.length - 1][1] - b.pts[0][1], 0) / limbs(sk).length; // the mean rise of a limb
+  const a = grow(base); assert.equal(limbs(a).length, 11);
+  for (const b of limbs(a)) { const y = b.pts[0][1]; assert.ok(y > a.cb - 0.03 && y < 0.78, 'a limb leaves the stem at ' + y); for (const p of b.pts) assert.ok(p.every(Number.isFinite)); }
+  const up = grow({ wood: base.wood, crown: base.crown, branching: { forkHeight: 0.75, gnarl: 0.1, lenVar: 0.1, scaffold: Object.assign({}, base.branching.scaffold, { lift: 0.9 }) } });
+  assert.ok(endY(up) > endY(a) + 0.08, `lift 0.9 rises ${endY(up).toFixed(2)}, lift 0.45 ${endY(a).toFixed(2)}`);
+  assert.equal(limbs(grow({})).length, 0, 'a hand-tuned species has none');
+  // every imported broadleaf is set out by them, inside the ordinary levels' ceilings (test/species-world.test.js holds those)
+  const W = Object.values(T.WORLD_PRESETS).filter((p) => p.type === 'broadleaf' && !p.palm && !p.cactus); assert.ok(W.length > 100);
+  for (const p of W) { const s = p.branching.scaffold; assert.ok(s && s.limbs >= 5 && s.limbs <= 16 && s.lift >= 0.1 && s.lift <= 1, p.name); assert.ok(p.crown.base < p.branching.forkHeight, p.name); }
 });

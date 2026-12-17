@@ -94,6 +94,26 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.82: a Vegetation Lab workbench, and trees with real leaves
+
+- **Vegetation Lab** is now a three-pane workbench: an asset library on the left (search, filters by type, category,
+  region and habitat, favourites, grid / list / details), the viewport in the middle (ground shadow, grid, scale figure,
+  four lights, wind, Shaded / Wood only / Clay) and an Inspector on the right with Shape, Material, Scene and LODs tabs,
+  collapsible structure rows with live summaries, and a status bar (triangles, leaves, branches, draw calls, build time).
+  Six render styles (Realism, Anime, Blossom, Woodcut, Aurora, Ember) with an editable palette apply to the preview.
+- **Hero detail.** `generateTree(id, { detail: 'hero' })` adds a close-look mesh beside the three ordinary levels:
+  about 40,000–140,000 triangles, with up to ~22,000 individual leaves or needle shoots set along the twigs by the
+  species' leaf arrangement. The Lab opens on it; Asset Library thumbnails and previews use it. Placed trees in Studio
+  do not use it yet.
+- **Species with their own structure.** Imported broadleaves grow scaffold limbs and forks from the source recipe's
+  open-grown form instead of one leader with a ball on top; crown base, width, spray size and wood stiffness follow
+  the recipe. The pack was regenerated (258 species).
+- **Baked bark and leaf art.** Twelve bark tiles and ten leaf sheets baked offline from TreeGen Studio's procedural
+  textures (MIT, © 2026 SamG-Coder and contributors) — `tools/bake-treegen-textures.mjs`, `textures/`.
+- **Mesher.** Branch junction sockets and collars, bark UVs that tile by girth, buttresses and surface roots.
+
+![The Lab at hero detail](docs/screenshots/182-lab-oak-hero.jpg)
+
 ### 1.81: a Scene Designer, and trees from beyond Nova Scotia
 
 - **Empty scene.** *Start from an empty scene* under Home's Studio card (and in the Studio picker) makes a flat site of

@@ -97,8 +97,10 @@ test('a sample across the forms grows at every stage and season', () => {
 });
 
 test('the translation agrees with the hand-tuned species it was calibrated on', () => {
-  // [translated, hand]. Tolerances, stated: height within 35 %, girth within 25 %, crown base within 0.22 of the height,
-  // crown width within 0.12 of the height — and the medians far tighter. Red Maple's height and girth are left out: the
+  // [translated, hand]. Tolerances, stated: height within 35 %, girth within 25 % — and the medians far tighter. The crown is
+  // NOT held to the hand species': theirs is an open-grown specimen, ours a forest tree, and the translation now keeps theirs
+  // (it was fitted to ours, and every import came out a pole with a ball on it). So the crown begins no higher than the
+  // forest tree's (+0.1) and within 0.22 below it, and is as wide or wider (−0.05), by no more than 0.2 of the height. Red Maple's height and girth are left out: the
   // source's Red Maple is a 9 m garden tree, ours a 19 m forest one (its crown base and width are still held).
   assert.equal(W.calibration.length, 13);
   const rel = (p) => Math.abs(p[0] / p[1] - 1), abs = (p) => Math.abs(p[0] - p[1]), med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
@@ -106,11 +108,11 @@ test('the translation agrees with the hand-tuned species it was calibrated on', 
   for (const c of W.calibration) {
     assert.ok(T.TREE_PRESETS[c.id], c.id);
     if (c.id !== 'rmaple') { assert.ok(rel(c.height) <= 0.35, c.name + ' height ' + c.height); assert.ok(rel(c.dbh) <= 0.25, c.name + ' dbh ' + c.dbh); e.height.push(rel(c.height)); e.dbh.push(rel(c.dbh)); }
-    assert.ok(abs(c.base) <= 0.22, c.name + ' base ' + c.base); assert.ok(abs(c.width) <= 0.12, c.name + ' width ' + c.width);
+    assert.ok(c.base[0] - c.base[1] <= 0.1 && c.base[1] - c.base[0] <= 0.22, c.name + ' base ' + c.base); assert.ok(c.width[0] - c.width[1] >= -0.05 && c.width[0] - c.width[1] <= 0.2, c.name + ' width ' + c.width);
     e.base.push(abs(c.base)); e.width.push(abs(c.width));
   }
   assert.ok(med(e.height) <= 0.12, 'median height error ' + med(e.height)); assert.ok(med(e.dbh) <= 0.12, 'median girth error ' + med(e.dbh));
-  assert.ok(med(e.base) <= 0.06, 'median base error ' + med(e.base)); assert.ok(med(e.width) <= 0.05, 'median width error ' + med(e.width));
+  assert.ok(med(e.base) <= 0.14, 'median base difference ' + med(e.base)); assert.ok(med(e.width) <= 0.12, 'median width difference ' + med(e.width));
 });
 
 test('a table crown follows its own outline', () => {

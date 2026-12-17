@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048 × 6912 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays, and a fourth row of elm, magnolia, tulip-tree and ginkgo sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read. The world species' broadleaf sprays carry baked leaves in the same way (`LEAF_ART`, `textures/leaves/`, `loadLeafArt`), a drawn leaf standing in. The file also lists the **bark layers** (`BARK_TILES`: layers 7 onward of the renderers' bark texture array are baked tiles in `textures/bark/`, each with the layer that stands in if its file cannot be read; `fillBarkTiles`, `loadBarkTiles`) |
+| `atlas.js` | The foliage atlas: one painted 2048 × 7680 texture (its last rows, from y = 6912, hold single leaves — four of each of thirteen kinds, `LEAF1` / `leafRegionsFor` — for the hero level) and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays, and a fourth row of elm, magnolia, tulip-tree and ginkgo sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read. The world species' broadleaf sprays carry baked leaves in the same way (`LEAF_ART`, `textures/leaves/`, `loadLeafArt`), a drawn leaf standing in. The file also lists the **bark layers** (`BARK_TILES`: layers 7 onward of the renderers' bark texture array are baked tiles in `textures/bark/`, each with the layer that stands in if its file cannot be read; `fillBarkTiles`, `loadBarkTiles`) |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -162,6 +162,35 @@ from TreeGen Studio (MIT, © 2026 SamG-Coder and contributors), re-written for t
   yellow birch opt in; among the imported species `tools/import-treegen.mjs` gives them to the large broadleaves that stand on
   root swellings when old and fluted boles to dawn redwood, giant sequoia and water tupelo, cut back or dropped where they would
   cost more than 7% of a tree's near-level triangles.
+
+### The hero level (`detail: 'hero'`)
+
+`generateTree(species, { detail: 'hero' })` returns, beside the three levels (which are bit-identical with or without it),
+`plant.hero` (a vertex array in the same format), `plant.heroTriangles` and `stats.leaves`. It is the tree for a close look —
+the Lab's and the Asset Library's previews and thumbnails, the few placed trees nearest the camera — never a forest's:
+about 40,000–120,000 triangles and 6,000–24,000 leaves or shoots, built in 0.1–0.5 s.
+
+- **Wood**: the same skeleton, kept to finer twigs (3 mm), with rounder tubes (up to 24 sides) and more rings along a limb.
+- **Broadleaves** (`heroLeafLayout(skeleton)`): leafy shoots along every outer twig, each with its leaves at nodes by the
+  species' `branching.arrangement` — opposite pairs or alternate, to either side in turn — and one at its end; a compound
+  leaf is one card of the whole leaf. Each leaf is a picture of one leaf on a card folded along its midrib and curled at the
+  tip (4 triangles). Pendulous species hang their shoots as strands. The count follows `HERO_BUDGET.leaf` × foliage
+  density (met by the spacing of the shoots), so big crowns carry leaves a little over life size.
+- **Conifers** (`heroShootLayout(skeleton)`): a side shoot every few centimetres along every live branch and branchlet,
+  to either side in the branchlet's plane, each the species' single-shoot picture on a V-folded card; scale-leaved species
+  hang small fans of their spray; pines keep their tufts, more of them, each drawn three ways crossed.
+- Palms: the near level with half as many leaflets again. Cacti: the near level.
+- `VegEngine.buildPlant({ …, detail: 'hero' })` and `veg/worker.js` pass it through (the worker transfers the buffer; the
+  prototype key gains `|hero`). `VegPreview.setPlant` uploads it and `setLod(VegPreview.HERO)` shows it (a plant without
+  one shows its near level there).
+
+### Scaffold limbs (`branching.scaffold`)
+
+`{ limbs, lift, arch, drop, tiers }` on a broadleaf (the imported species use it; absent, nothing changes): the stem runs to
+`forkHeight` carrying `limbs` main limbs in turn from the crown base, each set out by where its end should be — out by the
+crown's half-width × `crown.table` read by the limb's place on the stem, up by a share of the height above it (`lift`: a low
+dome, a vase, a column). `arch` bows a limb over, `drop` lets the lowest descend, `tiers` gathers them in storeys. The layout
+is after TreeGen Studio (MIT, © 2026 SamG-Coder and contributors).
 
 ### Species presets
 

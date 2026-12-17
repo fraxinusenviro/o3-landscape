@@ -343,7 +343,7 @@
       </aside>
       <div class="veg-studio-stage ozv-stage"><canvas id="vegPreview" class="veg-preview" aria-label="Specimen preview: drag to turn, wheel or pinch to zoom, Shift-drag or two fingers to slide, double-click to frame"></canvas>
         <div class="ozv-viewbar">
-          <div class="veg-lod ozv-seg" role="group" aria-label="Level of detail"><button data-veg-lod="auto" title="Auto: the level the landscape would draw at this distance">AUTO</button><button data-veg-lod="0" title="Near: full geometry">NEAR</button><button data-veg-lod="1" title="Mid distance">MID</button><button data-veg-lod="2" title="Far">FAR</button></div>
+          <div class="veg-lod ozv-seg" role="group" aria-label="Level of detail"><button data-veg-lod="auto" title="Auto: the level the landscape would draw at this distance">AUTO</button><button data-veg-lod="hero" title="Hero: every leaf and shoot, for close looks and thumbnails">HERO</button><button data-veg-lod="0" title="Near: full geometry">NEAR</button><button data-veg-lod="1" title="Mid distance">MID</button><button data-veg-lod="2" title="Far">FAR</button></div>
           <label class="ozv-pill" title="How the plant is drawn">${IC.cube}<select id="vegViewMode" aria-label="How the plant is drawn"><option value="0">Shaded</option><option value="1">Wood only</option><option value="2">Clay</option></select></label>
         </div>
         <div class="ozv-gizmo" id="vegGizmo" role="button" tabindex="0" title="Orientation · click an axis to look along it, the middle to reset the view" aria-label="Orientation: reset the view"></div>
@@ -398,7 +398,7 @@
   document.getElementById('app').appendChild(studio);
   const $v = (id) => document.getElementById(id);
   /* What the workbench remembers between visits (this browser): how the panes are laid out and how the library is listed. */
-  const LAB = Object.assign({ lib: true, insp: true, filters: true, view: 'grid', sort: 'library', tab: 'shape', open: [], lod: 'auto', grid: true, figure: false, wind: false, light: 0, mode: 0 }, (() => { try { return JSON.parse(store.get('veg.lab') || '{}'); } catch (e) { return {}; } })());
+  const LAB = Object.assign({ lib: true, insp: true, filters: true, view: 'grid', sort: 'library', tab: 'shape', open: [], lod: 'hero', grid: true, figure: false, wind: false, light: 0, mode: 0 }, (() => { try { return JSON.parse(store.get('veg.lab') || '{}'); } catch (e) { return {}; } })());
   const keepLab = () => store.set('veg.lab', JSON.stringify(LAB));
   const LF = { q: '', type: '', cat: '', region: '', habitat: '', onlyFavourites: false }; // the library pane's filters (for the visit)
   const STYLE = { id: 'realism', custom: {} }; // the viewport's render style and the user's own palettes over it
@@ -587,11 +587,11 @@
     specTimer = setTimeout(() => {
       const t0 = performance.now(), sp = V.spec;
       try {
-        sp.plant = sp.kind === 'tree' ? VT.generateTree(sp.species, { seed: sp.seed, stage: sp.stage, form: sp.form, params: sp.params, quality: Math.max(1, q().proto) }) : VF.generateFern(sp.species, { seed: sp.seed, stage: sp.stage, params: sp.params, quality: q().proto, season: V.settings.season });
+        sp.plant = sp.kind === 'tree' ? VT.generateTree(sp.species, { seed: sp.seed, stage: sp.stage, form: sp.form, params: sp.params, quality: Math.max(1, q().proto), detail: LAB.lod === 'hero' ? 'hero' : undefined }) : VF.generateFern(sp.species, { seed: sp.seed, stage: sp.stage, params: sp.params, quality: q().proto, season: V.settings.season });
       } catch (e) { showToast('Generation failed: ' + e.message); return; }
       buildMs = performance.now() - t0; const st = sp.plant.stats;
       if (!preview) { try { preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas }); preview.onview = onView; applyView(); syncTurn(); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
-      readLevels(); if (preview) { if (LAB.lod !== 'auto') sp.lod = +LAB.lod; sp.lod = Math.min(sp.lod, sp.plant.lods.length - 1); preview.lod = sp.lod; preview.setPlant(sp.plant, labMaterial()); }
+      readLevels(); if (preview) { if (LAB.lod === 'hero') sp.lod = 0; else if (LAB.lod !== 'auto') sp.lod = +LAB.lod; sp.lod = Math.min(sp.lod, sp.plant.lods.length - 1); preview.lod = heroOn() ? VegPreview.HERO : sp.lod; preview.setPlant(sp.plant, labMaterial()); }
       const P = sp.plant.params;
       $v('vegStudioTitle').textContent = `${P.name} · ${stageNames[P.stage] || P.stage}${sp.kind === 'tree' && P.form !== 'forest' ? ' · ' + VT.GROWTH_FORMS[P.form].name.toLowerCase() : ''}`;
       $v('vegSpecStats').textContent = sp.kind === 'tree'
@@ -619,11 +619,15 @@
   function readLevels() {
     const pl = V.spec.plant; if (!pl) return; const L = VL.lodLevels(pl.lods.length, pl.lodNames || VT.LOD_NAMES || VegPreview.LOD_NAMES), same = L.names.join('|') === LOD_NAMES.join('|');
     LOD_NAMES = L.names; LOD_AUTO = L.auto; if (LAB.lod !== 'auto' && LAB.lod >= pl.lods.length) LAB.lod = 'auto';
-    const bar = studio.querySelector('.ozv-viewbar .veg-lod'); if (same && bar.children.length === LOD_NAMES.length + 1) return;
-    bar.innerHTML = '<button data-veg-lod="auto" title="Auto: the level the landscape would draw at this distance">AUTO</button>' + LOD_NAMES.map((n, i) => `<button data-veg-lod="${i}" title="${esc(n)}">${esc(n.toUpperCase())}</button>`).join('');
+    const bar = studio.querySelector('.ozv-viewbar .veg-lod'); if (same && bar.children.length === LOD_NAMES.length + 2) return;
+    bar.innerHTML = '<button data-veg-lod="auto" title="Auto: the level the landscape would draw at this distance">AUTO</button>' + '<button data-veg-lod="hero" title="Hero: every leaf and shoot, for close looks and thumbnails">HERO</button>' + LOD_NAMES.map((n, i) => `<button data-veg-lod="${i}" title="${esc(n)}">${esc(n.toUpperCase())}</button>`).join('');
   }
   /** The level shown: 'auto' follows the distance the plant is looked at from, by the distances the landscape itself changes level at. */
-  function setLodMode(m) { LAB.lod = m === 'auto' ? 'auto' : +m; keepLab(); if (LAB.lod !== 'auto') { V.spec.lod = LAB.lod; if (preview) preview.setLod(V.spec.lod); } else if (preview) preview.render(); syncLod(); }
+  const heroOn = () => LAB.lod === 'hero' && V.spec.kind === 'tree' && !!(V.spec.plant && V.spec.plant.hero);
+  function setLodMode(m) {
+    LAB.lod = m === 'auto' || m === 'hero' ? m : +m; keepLab();
+    if (LAB.lod === 'hero') { V.spec.lod = 0; if (V.spec.kind === 'tree' && V.spec.plant && !V.spec.plant.hero) { syncLod(); regenerateSpecimen(false); return; } if (preview) preview.setLod(heroOn() ? VegPreview.HERO : 0); }
+    else if (LAB.lod !== 'auto') { V.spec.lod = LAB.lod; if (preview) preview.setLod(V.spec.lod); } else if (preview) preview.render(); syncLod(); }
   function onView(p) {
     if (LAB.lod === 'auto' && V.spec.plant) { const l = Math.min(LOD_AUTO[VL.autoLod(p.dist, lodLimits(V.spec.kind))], V.spec.plant.lods.length - 1); if (l !== V.spec.lod) { V.spec.lod = l; p.setLod(l); syncLod(); return; } }
     drawGizmo(p);
@@ -764,13 +768,13 @@
 
   /* The status bar: what the last generation made, and what is on screen. */
   function showStatus() {
-    const sp = V.spec, pl = sp.plant; if (!pl) return; const st = pl.stats, lod = Math.min(sp.lod, pl.triangles.length - 1), tree = sp.kind === 'tree';
+    const sp = V.spec, pl = sp.plant; if (!pl) return; const st = pl.stats, lod = Math.min(sp.lod, pl.triangles.length - 1), tree = sp.kind === 'tree', hero = heroOn();
     const cell = (ic, v, label, title) => `<span${title ? ` title="${esc(title)}"` : ''}>${ic ? IC[ic] : ''}<b>${v}</b>${label ? ' ' + label : ''}</span>`;
     $v('vegStatus').innerHTML = `<span class="ozv-live"><i></i>${document.body.dataset.lab ? 'Lab' : 'Plant Studio'}</span>`
-      + cell('triangle', Math.round(pl.triangles[lod]).toLocaleString(), 'tris', 'Triangles at the level of detail shown')
-      + (tree ? cell('leaf', (st.cards || 0).toLocaleString(), 'sprays', 'Foliage sprays (textured cards) at full detail') + cell('branch', (st.branches || 0).toLocaleString(), 'branches', 'Branches grown') : cell('leaf', String(st.fronds), 'fronds', 'Fronds') + cell('branch', String(st.pinnaPairs), 'pinna pairs', ''))
+      + cell('triangle', Math.round(hero ? pl.heroTriangles : pl.triangles[lod]).toLocaleString(), 'tris', 'Triangles at the level of detail shown')
+      + (tree ? (hero ? cell('leaf', (st.leaves || 0).toLocaleString(), 'leaves', 'Individual leaves and shoots at hero detail') : cell('leaf', (st.cards || 0).toLocaleString(), 'sprays', 'Foliage sprays (textured cards) at full detail')) + cell('branch', (st.branches || 0).toLocaleString(), 'branches', 'Branches grown') : cell('leaf', String(st.fronds), 'fronds', 'Fronds') + cell('branch', String(st.pinnaPairs), 'pinna pairs', ''))
       + cell('drawcall', String(preview ? preview.draws : 1), preview && preview.draws === 1 ? 'draw call' : 'draw calls', 'Draw calls this plant takes in the viewport: itself and its shadow. On a terrain every plant of one species and level is one instanced call.')
-      + cell('cube', LOD_NAMES[lod] || String(lod), LAB.lod === 'auto' ? 'auto' : 'detail', 'Level of detail shown')
+      + cell('cube', hero ? 'Hero' : LOD_NAMES[lod] || String(lod), LAB.lod === 'auto' ? 'auto' : 'detail', 'Level of detail shown')
       + `<span class="ozv-right">` + cell('clock', buildMs.toFixed(0), 'ms build', 'Time the last generation took') + `<span class="ozv-ver">engine ${esc(String(VC.ENGINE_VERSION))}</span></span>`;
   }
 

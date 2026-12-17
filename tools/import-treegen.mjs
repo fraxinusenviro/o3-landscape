@@ -268,7 +268,7 @@ function translate(name, rec, meta) {
    * translation fitted both to our forest-grown hand species (base + 0.12, 0.65 of the width) and every import came out a
    * pole with a small ball on it. K.dbh is still fitted (a stem's girth does not depend on its neighbours). */
   const reachMax = cr && cr.widths ? Math.max(...cr.widths) : 1;
-  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + (type === 'conifer' ? 0.03 : 0.01), 0.04, 0.8)), width: r2(clamp((type === 'conifer' ? 0.86 : 0.96) * 2 * R.spread * reachMax, 0.1, 1.2)) });
+  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + (type === 'broadleaf' ? 0.01 : 0.03), 0.04, 0.8)), width: r2(clamp((type === 'broadleaf' ? 0.8 : 0.86) * 2 * R.spread * reachMax, 0.1, type === 'pine' ? 0.62 : 1.2)) }); // (a pine's long bare limbs sag under their tufts when set wider)
   if (conifer) {
     const scale = R.shape === 'scale' || /^(Thuja|Chamaecyparis|Cupressus|Juniperus|Calocedrus|Cryptomeria|Sequoiadendron|Platycladus|Callitris|Hesperocyparis|Xanthocyparis|Cupressocyparis|Austrocedrus|Fitzroya|Libocedrus|Tetraclinis|Widdringtonia)/.test(genus);
     if (scale) lookalike = 'bfir';
@@ -278,7 +278,7 @@ function translate(name, rec, meta) {
     else if (/^(Larix|Pseudolarix|Metasequoia|Taxodium|Cedrus|Glyptostrobus)/.test(genus)) lookalike = 'tamarack';
     else if (/^Pinus/.test(genus)) lookalike = (rec.needles === 5 || FIVE_NEEDLE.test(latin)) ? 'wpine' : R.leafSize >= 0.24 ? 'rpine' : 'jpine';
     else return { skip: 'a conifer we have no foliage picture for (' + genus + ')' };
-    P = copy(HAND[lookalike]); const t = HAND[lookalike], d = dims('conifer'), B = P.branching;
+    P = copy(HAND[lookalike]); const t = HAND[lookalike], d = dims(/pine$/.test(lookalike) ? 'pine' : 'conifer'), B = P.branching;
     Object.assign(P.trunk, { dbh: d.dbh, curvature: r2(clamp(0.5 * R.bend, 0.04, 0.6)), irregularity: r2(clamp(0.6 * R.bend, 0.05, 0.6)), lean: r2(clamp(0.6 + 5 * R.bend, 0.5, 6)) });
     P.crown.base = d.base; P.crown.width = d.width; P.crown.asymmetry = r2(clamp(0.06 + 0.45 * R.bend, 0.05, 0.45));
     if (cr) { P.crown.shape = 'table'; P.crown.table = tableOf(cr); delete B.skirt; delete B.club; } else if (P.crown.shape === 'spire') P.crown.shape = 'conical';
@@ -315,12 +315,12 @@ function translate(name, rec, meta) {
     B.scaffold = { limbs: Math.round(clamp(R.branches * 0.7, 5, 16)), lift: r2(clamp(R.lift, 0.1, 1)), arch: r2(clamp(cr ? cr.arch : 0.1, -0.1, 0.3)), drop: r2(clamp((R.droop - 0.2) * 0.6, 0, 0.35)), tiers: (cr && cr.tiers) || 0 };
     B.stemAngle = Math.round(clamp(46 - 34 * R.lift, 14, 40));
     const ca = clamp(70 - 40 * R.lift, 30, 62) - t.branching.childAngle[1]; B.childAngle = t.branching.childAngle.map((a, i) => (i ? Math.round(clamp(a + ca * (i === 1 ? 1 : 0.5), 28, 66)) : 0));
-    B.childDensity = t.branching.childDensity.map((v, i) => (i === 1 ? r2(v * clamp((R.forks || 8) / 8, 0.75, 1.3)) : v)); // their `forks`: how often a limb divides
+    B.childDensity = t.branching.childDensity.map((v, i) => r2(v * (i === 1 ? 0.56 * clamp((R.forks || 8) / 8, 0.75, 1.3) : i === 2 ? 0.72 : 0.68))); // their `forks`: how often a limb divides (fewer to the metre than a forest tree's: an open-grown limb is three times as long)
     B.gnarl = r2(clamp(0.05 + 0.3 * R.bend, 0.08, 0.36)); B.lenVar = r2(clamp(0.18 + 0.3 * R.bend, 0.18, 0.4)); B.phototropism = r2(clamp(0.2 + 0.3 * R.lift, 0.2, 0.5));
     if (weeping) { B.pendulous = r2(clamp((R.droop - 0.3) * 1.5, 0.3, 0.9)); notes.push('weeping'); } else if (R.droop > 0.3) B.pendulous = r2((R.droop - 0.3) * 0.8); else delete B.pendulous;
     P.foliage = { kind: 'leaf', leaf: r3(clamp(ourLeaf * R.leafSize / theirLeaf, ourLeaf * 0.6, ourLeaf * 1.6)), density: r2(clamp(R.density / 1.15, 0.75, 1.4)), start: 0.35, spacing: 0.1, cardScale: 0.78 }; // more sprays and smaller: a crown of many small masses with sky between them, not a few big cards
     P.render = { wind: atlas === 'round' ? [0.009, 0.1, 6.2] : weeping ? [0.012, 0.1, 4.2] : t.render.wind, trans: 0.62, atlas };
-    P.wood = { stiffness: weeping ? 0.3 : white || /^(Betula|Salix|Populus)/.test(genus) ? 0.7 : 1.4 };
+    P.wood = { stiffness: weeping ? 0.5 : white || /^(Betula|Salix|Populus)/.test(genus) ? 2 : 4.5 }; // an open-grown limb is thick for its length (it is drawn thinner): stiff enough to hold the rise its `lift` gives it
   }
   P.name = name; P.latin = latin; P.height = stagesOf(h); if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
@@ -369,7 +369,7 @@ function trancheOf(m, rec) {
   if (/ asia /.test(reg)) return 4;
   return 0;
 }
-const BUDGET = [18000, 8200, 2250];   // triangles: near, mid, far
+const BUDGET = [17500, 8000, 2050];   // triangles: near, mid, far
 const species = [], skipped = [], ids = new Set(Object.keys(HAND).concat(Object.keys(T.SHRUB_PRESETS)));
 const order = [...records.keys()];
 for (const name of order) {
@@ -397,7 +397,7 @@ for (const name of order) {
       delete T.WORLD_PRESETS.zz_budget;
       if (over <= 1) break;
       const k = Math.min(1.3, Math.max(1.06, over));
-      if (t.preset.type === 'conifer') t.preset.branching.internode = r2(t.preset.branching.internode * k); else t.preset.foliage.density = r2(t.preset.foliage.density / k);
+      if (t.preset.type === 'conifer') t.preset.branching.internode = r2(t.preset.branching.internode * k); else { t.preset.foliage.density = r2(t.preset.foliage.density / k); if (pass > 1) t.preset.branching.childDensity = t.preset.branching.childDensity.map((v) => r2(v / Math.sqrt(k))); }
       if (pass === 0) m.notes = (m.notes ? m.notes + '; ' : '') + 'thinned to the triangle budget';
     }
     // Ridges and roots are near-level geometry: on a tree of few triangles they are cut back, then dropped, to stay within 7% of it.

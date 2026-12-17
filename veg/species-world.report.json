@@ -36,11 +36,11 @@
     0.584
    ],
    "base": [
-    0.22,
+    0.11,
     0.2
    ],
    "width": [
-    0.39,
+    0.47,
     0.44
    ],
    "lookalike": "hemlock"
@@ -58,11 +58,11 @@
     0.291
    ],
    "base": [
-    0.42,
+    0.29,
     0.45
    ],
    "width": [
-    0.45,
+    0.56,
     0.42
    ],
    "lookalike": "wbirch"
@@ -80,11 +80,11 @@
     0.153
    ],
    "base": [
-    0.36,
+    0.23,
     0.32
    ],
    "width": [
-    0.56,
+    0.69,
     0.55
    ],
    "lookalike": "smaple"
@@ -102,11 +102,11 @@
     0.229
    ],
    "base": [
-    0.33,
+    0.22,
     0.12
    ],
    "width": [
-    0.17,
+    0.21,
     0.17
    ],
    "lookalike": "bspruce"
@@ -124,11 +124,11 @@
     0.554
    ],
    "base": [
-    0.42,
+    0.31,
     0.45
    ],
    "width": [
-    0.41,
+    0.5,
     0.48
    ],
    "lookalike": "wpine"
@@ -146,11 +146,11 @@
     0.413
    ],
    "base": [
-    0.38,
+    0.25,
     0.42
    ],
    "width": [
-    0.55,
+    0.67,
     0.55
    ],
    "lookalike": "smaple"
@@ -168,11 +168,11 @@
     0.337
    ],
    "base": [
-    0.31,
+    0.2,
     0.32
    ],
    "width": [
-    0.31,
+    0.38,
     0.3
    ],
    "lookalike": "tamarack"
@@ -190,11 +190,11 @@
     0.273
    ],
    "base": [
-    0.48,
+    0.37,
     0.4
    ],
    "width": [
-    0.45,
+    0.54,
     0.38
    ],
    "lookalike": "jpine"
@@ -212,11 +212,11 @@
     0.55
    ],
    "base": [
-    0.45,
+    0.32,
     0.34
    ],
    "width": [
-    0.56,
+    0.69,
     0.62
    ],
    "lookalike": "ybirch"
@@ -234,11 +234,11 @@
     0.562
    ],
    "base": [
-    0.55,
+    0.44,
     0.55
    ],
    "width": [
-    0.36,
+    0.42,
     0.38
    ],
    "lookalike": "rpine"
@@ -256,11 +256,11 @@
     0.455
    ],
    "base": [
-    0.25,
+    0.14,
     0.16
    ],
    "width": [
-    0.27,
+    0.34,
     0.38
    ],
    "lookalike": "wspruce"
@@ -278,11 +278,11 @@
     0.398
    ],
    "base": [
-    0.28,
+    0.17,
     0.35
    ],
    "width": [
-    0.33,
+    0.42,
     0.32
    ],
    "lookalike": "rspruce"
@@ -300,11 +300,11 @@
     0.339
    ],
    "base": [
-    0.22,
+    0.11,
     0.22
    ],
    "width": [
-    0.27,
+    0.34,
     0.27
    ],
    "lookalike": "bfir"
@@ -327,7 +327,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "american_hophornbeam",
@@ -345,7 +345,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "shagbark_hickory",
@@ -354,7 +354,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "american_beech",
@@ -363,7 +363,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "sassafras",
@@ -408,7 +408,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "weeping; buttress roots when old"
+   "notes": "weeping; buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "black_tupelo",
@@ -435,7 +435,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "striped_maple",
@@ -498,7 +498,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "bigtooth_aspen",
@@ -525,7 +525,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "green_ash",
@@ -534,7 +534,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "black_ash",
@@ -570,7 +570,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "flowering_dogwood",
@@ -606,7 +606,7 @@
    "from": "src/plants/field.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "subalpine_fir",
@@ -615,7 +615,7 @@
    "from": "src/plants/field.js",
    "lookalike": "bfir",
    "atlas": "bfir",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "rocky_mountain_juniper",
@@ -633,7 +633,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "gray_pine",
@@ -669,7 +669,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "smaple",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "pagoda_dogwood",
@@ -705,7 +705,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "giant_sequoia",
@@ -714,7 +714,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "bfir",
    "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray; fluted, buttressed bole"
+   "notes": "scale-leaved: the cedar spray; fluted, buttressed bole; thinned to the triangle budget"
   },
   {
    "id": "blue_spruce",
@@ -741,7 +741,7 @@
    "from": "src/rules.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "american_tulip_tree",
@@ -750,7 +750,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "tulip",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "great_basin_bristlecone_pine",
@@ -795,7 +795,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "post_oak",
@@ -813,7 +813,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "chinkapin_oak",
@@ -822,7 +822,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "overcup_oak",
@@ -849,7 +849,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "black_oak",
@@ -858,7 +858,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "shumard_oak",
@@ -867,7 +867,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "willow_oak",
@@ -876,7 +876,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "cherrybark_oak",
@@ -885,7 +885,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "southern_red_oak",
@@ -894,7 +894,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "coast_live_oak",
@@ -903,7 +903,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "blue_oak",
@@ -921,7 +921,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "garry_oak",
@@ -930,7 +930,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "canyon_live_oak",
@@ -957,7 +957,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "black_maple",
@@ -966,7 +966,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rmaple",
    "atlas": "redmaple",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "chalk_maple",
@@ -1020,7 +1020,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "coulter_pine",
@@ -1029,7 +1029,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "torrey_pine",
@@ -1110,7 +1110,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "slash_pine",
@@ -1119,7 +1119,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "shortleaf_pine",
@@ -1218,7 +1218,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "black_willow",
@@ -1227,7 +1227,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping"
+   "notes": "weeping; thinned to the triangle budget"
   },
   {
    "id": "peachleaf_willow",
@@ -1245,7 +1245,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "rock_elm",
@@ -1263,7 +1263,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "sugarberry",
@@ -1272,7 +1272,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "pumpkin_ash",
@@ -1281,7 +1281,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "pecan",
@@ -1290,7 +1290,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "bitternut_hickory",
@@ -1335,7 +1335,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "northern_catalpa",
@@ -1344,7 +1344,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "round",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "water_tupelo",
@@ -1353,7 +1353,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "fluted, buttressed bole"
+   "notes": "fluted, buttressed bole; thinned to the triangle budget"
   },
   {
    "id": "sourwood",
@@ -1389,7 +1389,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "common_hawthorn",
@@ -1407,7 +1407,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping"
+   "notes": "weeping; thinned to the triangle budget"
   },
   {
    "id": "oriental_plane",
@@ -1416,7 +1416,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "carob",
@@ -1479,7 +1479,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "holm_oak",
@@ -1515,7 +1515,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "small_leaved_lime",
@@ -1587,7 +1587,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "italian_stone_pine",
@@ -1623,7 +1623,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "cork_oak",
@@ -1677,7 +1677,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "downy_oak",
@@ -1695,7 +1695,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "pyrenean_oak",
@@ -1713,7 +1713,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "magnolia",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "kermes_oak",
@@ -1731,7 +1731,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "tatar_maple",
@@ -1902,7 +1902,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "wych_elm",
@@ -1911,7 +1911,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "field_elm",
@@ -1929,7 +1929,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "silver_lime",
@@ -1938,7 +1938,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "oriental_hackberry",
@@ -1974,7 +1974,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping"
+   "notes": "weeping; thinned to the triangle budget"
   },
   {
    "id": "manna_ash",
@@ -1992,7 +1992,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "bay_laurel",
@@ -2064,7 +2064,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "palmate",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "japanese_cedar",
@@ -2073,7 +2073,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "bfir",
    "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray"
+   "notes": "scale-leaved: the cedar spray; thinned to the triangle budget"
   },
   {
    "id": "japanese_beech",
@@ -2082,7 +2082,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "paperbark_maple",
@@ -2127,7 +2127,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "tamarack",
    "atlas": "tamarack",
-   "notes": "fluted, buttressed bole"
+   "notes": "fluted, buttressed bole; thinned to the triangle budget"
   },
   {
    "id": "cherry_bloom",
@@ -2181,7 +2181,7 @@
    "from": "src/rules.js",
    "lookalike": "bfir",
    "atlas": "bfir",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "sawtooth_oak",
@@ -2199,7 +2199,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "mongolian_oak",
@@ -2208,7 +2208,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "konara_oak",
@@ -2226,7 +2226,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_blue_oak",
@@ -2280,7 +2280,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "himalayan_maple",
@@ -2289,7 +2289,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "japanese_red_maple",
@@ -2334,7 +2334,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "japanese_cherry_birch",
@@ -2397,7 +2397,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "oriental_spruce",
@@ -2442,7 +2442,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "chinese_elm",
@@ -2451,7 +2451,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "siberian_elm",
@@ -2460,7 +2460,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "magnolia",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_elm",
@@ -2469,7 +2469,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "japanese_hornbeam",
@@ -2496,7 +2496,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "japanese_snowbell",
@@ -2523,7 +2523,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "thinned to the triangle budget"
   },
   {
    "id": "golden_rain_tree",

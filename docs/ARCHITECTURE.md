@@ -370,7 +370,7 @@ definitions, lab entry), `projectstore.js` (`sourceWorld`), `index.html`, `sw.js
   recipe tables (text-parsed, not executed): 257 species, with what was skipped and why in
   `veg/species-world.report.json`. The forest layer's 5-bit archetypes are unchanged: a registered species stands in
   for a look-alike where a stand names it, and is otherwise an individual.
-- The atlas is 2048 × 6400 (seven new sprays below the old regions, none of which moved); crown `shape: 'table'`;
+- The atlas was 2048 × 6400 at 1.81 (2048 × 7680 since 1.82; seven new sprays below the old regions, none of which moved); crown `shape: 'table'`;
   `palmSkeleton` / `meshPalm`.
 
 **Outstanding from 1.81:** the offline bake of bark and leaf textures was not done; about 279 tropical and southern
@@ -380,6 +380,30 @@ species were seen in the Vegetation Lab and placed in Studio, not on islands or 
 girth and buttress roots (the techniques, as distinct from the species) are not ported.
 
 ---
+
+## 3d. What 1.82 changed
+
+- **Lab UI**: `veglab.js` (pure core: library filtering and sorting, schema grouping and summaries, LOD level list,
+  style and palette maths), `veglab.css` (`ozv-` prefix), the Studio section of `vegapp.js` rebuilt as a workbench.
+  It reuses the Asset Library's thumbnail queue and favourites (`OzoneAssetsUI.thumbs`); there is one thumbnailer.
+- **Hero tier**: `plant.hero` / `plant.heroTriangles` / `stats.leaves` from `generateTree(..., { detail: 'hero' })`;
+  the three ordinary levels are bit-identical with or without it. `veg/engine.js` and `veg/worker.js` pass it through;
+  `VegPreview.HERO` shows it. Single-leaf atlas rows start at y = 6912 (atlas 2048 × 7680); no earlier region moved.
+- **Importer**: `branching.scaffold { limbs, lift, arch, drop, tiers }` (absent = old behaviour) and open-grown crown
+  mapping in `tools/import-treegen.mjs`.
+- **Textures**: bark array is 19 layers (7 painted + 12 baked); `textures/bark`, `textures/leaves`, 2.3 MB.
+- **Mesher**: `limbSocket`, `collarProfile`, `barkLoops`/`barkTile`, `rootPlan`/`buttressRings`/`meshRoots`.
+
+Known shortfalls of 1.82, judged against TreeGen Studio's own renders
+(`docs/screenshots/182-trees-normal-and-hero.jpg` beside `182-treegen-reference.jpg`):
+
+- Crowns are thinner and shallower than theirs: foliage sits toward limb ends; trunks are slimmer.
+- Hero is not used for placed trees in Studio. It needs a lazy per-group hero VAO, a nearest-few bucket in
+  `updateLOD`, both draw loops and eviction in `app.js`; the engine and worker side is ready.
+- The preview lights leaves seen from behind; the Studio and Planet shaders do not, so placed back-lit cards are darker.
+- The 16 hand-tuned Acadian species keep their forest-grown form (Sugar Maple is still a pole with a high crown).
+- Pines are poor at both tiers; cedar lacks a proper scale-spray picture; the weeping habit exists only at hero.
+- Render styles apply to the Lab preview only. Thumbnail speed on a real GPU was not measured.
 
 ## 4. Outstanding work
 

@@ -1639,11 +1639,12 @@
     const smallK = clamp((5 - H) / 3, 0, 1); // a small tree or a shrub has few cards to begin with: its coarser levels keep more of them, so it does not fall to a stem and a lump
     const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.17) + (conifer ? 0.3 : 0.2) * smallK][lod];
     const grow = [1, 1.3, 1.75][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
+    const open = !!(P.branching.scaffold && P.branching.scaffold.limbs > 0); // an open-grown crown on scaffold limbs is seen into from below: no core near, a small one at the middle level
     if (conifer) {
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
       if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (tufts ? 0.6 : shoots ? (lod === 1 ? 0.55 : 0.8) : 1) * (1 - 0.3 * smallK), lod === 2);
       else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
-    } else if (!(lod === 0 && H < 10)) broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1), lod === 2 ? 1 : 1, lod === 2);
+    } else if (!(lod === 0 && (H < 10 || open))) broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1) * (open && lod === 1 ? 0.6 : 1), lod === 2 ? 1 : 1, lod === 2);
     // A crown of a few clusters keeps them all at every level: there is no core behind them, and dropping most would leave a bare stem.
     const keepF = !conifer && cards.length <= 30 ? (lod === 2 ? Math.min(1, 16 / cards.length) : 1) : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
     for (const c of cards) if (c.keep < keepF) drawCard(M, sk, c, regions, grow, lod === 0, 1, tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined);

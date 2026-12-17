@@ -217,9 +217,9 @@
    *   d: sand · cobble · lichen (Cladonia) · burnt          e: mud · wildflowers · salt-marsh grass · (spare)   — painted biomes
    * A forest stand's floor is split into needle and leaf litter by its conifer share (by species, or by the inventory's
    * softwood / mixedwood / hardwood cover type when no species are listed). Mapped wetland adds peat; roads are laid on top. */
-  const CONIFERS = new Set(['rspruce', 'bspruce', 'wspruce', 'bfir', 'hemlock', 'wpine', 'rpine', 'jpine', 'tamarack']);
+  const CONIFERS = new Set(['rspruce', 'bspruce', 'wspruce', 'bfir', 'hemlock', 'wpine', 'rpine', 'jpine', 'tamarack']), NS_KNOWN = new Set(Object.values(NS_SPECIES));
   function coniferShare(st) {
-    if (st.comp) { let c = 0; for (const k in st.comp) if (CONIFERS.has(k)) c += st.comp[k]; return c; }
+    if (st.comp) { let c = 0; for (const k in st.comp) if (CONIFERS.has(k) || (!NS_KNOWN.has(k) && typeof VegTrees !== 'undefined' && VegTrees.isConifer && VegTrees.isConifer(k))) c += st.comp[k]; return c; } // a registered species (veg/trees.js) is a conifer by its preset
     return st.kind === 'softwood' ? 0.9 : st.kind === 'hardwood' ? 0.1 : 0.5;
   }
   function textureRaster(land) {

@@ -21,6 +21,10 @@
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
   const m = factory(node ? require('./core.js') : root.VegCore, node ? require('./atlas.js') : root.VegAtlas);
+  // Species packs (veg/species-world.js): under node the generator loads the pack itself; in a page or a worker the pack is a
+  // script after this one and registers itself (it may also have loaded first, and is then picked up here).
+  let pack = null; if (node) { try { pack = require('./species-world.js'); } catch (e) { pack = null; } } else pack = root.VegSpeciesWorld || null;
+  if (pack) m.registerPack(pack);
   if (node) module.exports = m; else root.VegTrees = m;
 })(typeof self !== 'undefined' ? self : this, function (C, VA) {
   'use strict';
@@ -244,7 +248,81 @@
   SHRUB_PRESETS.barrel = Object.assign(cactus('Barrel Cactus', 'Ferocactus wislizeni', [0.7, 1.5], 0.72, { ribs: 22, rib: 0.06, armFrom: Infinity, arms: 0 }, { layer: 4, tint: [0.46, 0.5, 0.36], color: [0.27, 0.34, 0.2] }), { shrub: true });
   SHRUB_PRESETS.creosote = shrub('Creosote Bush', 'Larrea tridentata', [1, 2.2], { branching: { stems: [7, 12], stemAngle: 30, childAngle: [0, 34, 40, 46], lengthRatio: [0, 0.5, 0.42, 0.36], gnarl: 0.4 }, crown: { base: 0.25, width: 0.8 }, foliage: { leaf: 0.02, density: 0.8, start: 0.4 },
     colors: { summer: [[0.24, 0.3, 0.1], [0.42, 0.46, 0.18]], autumn: [[0.26, 0.3, 0.12], [0.44, 0.46, 0.2]], spring: [[0.28, 0.36, 0.1], [0.5, 0.54, 0.2]] }, bark: { layer: 4, tint: [0.5, 0.46, 0.4], color: [0.34, 0.3, 0.26] } });
-  const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id];
+  /* PALMS, like the cacti, are not grown from a branching skeleton (palmSkeleton, meshPalm): a palm is one unbranched, ringed
+   * stem — nearly as thick young as old, straight (date) or leaning and curving up (coconut) — and a crown of fronds from its
+   * tip, the youngest standing up in the middle, the oldest hanging. `palm` holds the crown: kind 'feather' (a rachis with
+   * two ranks of leaflets) or 'fan' (a stalk and a pleated, split blade); fronds (count) and frondLen (m, on a mature palm);
+   * high / low (degrees above the horizon of the youngest and the oldest frond); arch (how far a frond bends over along its
+   * length); leaflets (pairs on a feather frond, segments of a fan); leafletLen (m; a fan's blade radius is frondLen less its
+   * stalk); vee (degrees the leaflets stand above the frond's plane; negative hangs them); hang (droop of leaflet and segment
+   * tips); stalk (share of the frond that is bare petiole); skirt (dead fronds kept hanging against the stem, 0..1). */
+  const palmPreset = (name, latin, h, dbh, palm, colors, bark, o = {}) => Object.assign(shrub(name, latin, h, { trunk: Object.assign({ dbh, taper: 0.12, flare: 0.25, curvature: 0.1, lean: 2, irregularity: 0.1 }, o.trunk || {}), crown: { shape: 'round', base: 0.7, width: 0.5, asymmetry: 0.1 },
+    foliage: { kind: 'frond', density: 1, start: 0, spacing: 0.1 }, colors, bark, render: Object.assign({ wind: [0.01, 0.07, 2.6], trans: 0.5, atlas: 'birch' }, o.render || {}) }),
+    { shrub: false, palm: Object.assign({ kind: 'feather', fronds: 24, frondLen: 4, high: 78, low: -35, arch: 0.9, leaflets: 36, leafletLen: 0.7, vee: 20, hang: 0.3, stalk: 0.12, skirt: 0 }, palm),
+      height: { sapling: [Math.max(0.8, h[0] * 0.12), Math.max(1.4, h[0] * 0.22)], juvenile: [h[0] * 0.35, h[0] * 0.6], mature: h, senescent: [h[1] * 0.95, h[1] * 1.2] } });
+
+  /* ================================================================ SPECIES REGISTRY
+   * ONE PLACE to add a species: registerSpecies(id, preset, meta) — or a row of a species pack (veg/species-world.js, written by
+   * tools/import-treegen.mjs), which registerPack feeds through it. A registered species is grown by the same generator (presetOf),
+   * so it is drawn, edited, saved and exported like any other, and it is listed wherever the species are listed from here:
+   * allTrees() (the Asset Library, the Vegetation Lab, anything that offers a tree to place) and speciesMeta(id) (names, tags,
+   * x-ray colour, inventory code, nominal height, and the hand-tuned species it most resembles: `lookalike`).
+   *
+   * TREE_PRESETS stays the hand-tuned Acadian list: the Forest's species (app.js VEG_FOREST), the plant communities
+   * (ecology.js), the planet's biome mixes and the streamed forest's archetypes (forestlayer.js, a five-bit field) are built from
+   * it. A registered species is NOT a forest-layer archetype or a community member: it is an individual to place or scatter.
+   * Where a table keyed by species meets one it does not know (a stand's composition, an inventory code, an x-ray colour), it
+   * asks lookalike(id) / speciesMeta(id) instead of failing. */
+  const WORLD_PRESETS = {}, SPECIES_META = {}, SPECIES_PACKS = [];
+  // The hand-tuned species: where they grow and their Nova Scotia forest-inventory code (gis.js NS_SPECIES reads the same codes).
+  const ACADIAN = 'north-america canada usa acadian';
+  const BUILTIN_META = {
+    rspruce: { code: 'RS', regions: ACADIAN, habitats: 'forest mountain temperate' }, bfir: { code: 'BF', regions: ACADIAN, habitats: 'boreal forest mountain' },
+    wpine: { code: 'WP', regions: ACADIAN, habitats: 'forest dry temperate' }, rpine: { code: 'RP', regions: ACADIAN, habitats: 'forest dry sandy' }, jpine: { code: 'JP', regions: ACADIAN, habitats: 'boreal barrens dry' },
+    hemlock: { code: 'EH', regions: ACADIAN, habitats: 'forest shade ravine' }, bspruce: { code: 'BS', regions: ACADIAN, habitats: 'boreal bog wetland' }, wspruce: { code: 'WS', regions: ACADIAN, habitats: 'boreal coastal old-field' },
+    tamarack: { code: 'TL', regions: ACADIAN, habitats: 'boreal bog wetland' }, smaple: { code: 'SM', regions: ACADIAN, habitats: 'forest temperate upland' }, rmaple: { code: 'RM', regions: ACADIAN, habitats: 'forest wetland temperate' },
+    ybirch: { code: 'YB', regions: ACADIAN, habitats: 'forest temperate' }, wbirch: { code: 'WB', regions: ACADIAN, habitats: 'boreal forest pioneer' },
+    mangrove: { regions: 'north-america central-america south-america africa tropical', habitats: 'coastal mangrove wetland' }, saguaro: { regions: 'north-america usa mexico', habitats: 'desert dry' },
+  };
+  const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id] || WORLD_PRESETS[id];
+  let allCache = null;
+  /** Every tree species: the hand-tuned ones first, then the registered ones in the order they were registered. */
+  function allTrees() { return allCache || (allCache = Object.assign({}, TREE_PRESETS, WORLD_PRESETS)); }
+  // A stable x-ray hue for a species that has none of its own: from its id, conifers toward blue-green, broadleaves toward yellow-red.
+  function hueColour(id, conifer) {
+    const h = (hashSeed('xray', id) % 1000) / 1000, hue = conifer ? 0.38 + 0.3 * h : (0.92 + 0.36 * h) % 1, s = 0.62, v = 0.55 + 0.35 * ((hashSeed('xray2', id) % 100) / 100);
+    const f = (n) => { const k = (n + hue * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)].map((x) => Math.round(x * 100) / 100);
+  }
+  /** Register a tree species. `preset` is a full preset in TREE_PRESETS' schema; `meta` (all optional): regions, habitats, traits
+   * (space-separated words), lookalike (a hand-tuned species id), xray [r, g, b], code (an inventory code), fallbackH (m), source. */
+  function registerSpecies(id, preset, meta = {}) {
+    if (!id || !/^[a-z][a-z0-9_]*$/.test(id)) throw new Error('Species id must be lower-case letters, digits and _: ' + id);
+    if (TREE_PRESETS[id] || SHRUB_PRESETS[id]) throw new Error('Species ' + id + ' is a built-in species');
+    for (const k of ['name', 'type', 'height', 'trunk', 'crown', 'branching', 'foliage', 'colors', 'bark', 'render']) if (preset[k] == null) throw new Error('Species ' + id + ': the preset has no ' + k);
+    if (preset.type !== 'conifer' && preset.type !== 'broadleaf') throw new Error('Species ' + id + ': type must be conifer or broadleaf');
+    for (const st of STAGES) if (!Array.isArray(preset.height[st]) || !(preset.height[st][1] >= preset.height[st][0])) throw new Error('Species ' + id + ': height.' + st);
+    if (meta.lookalike && !TREE_PRESETS[meta.lookalike]) throw new Error('Species ' + id + ': lookalike ' + meta.lookalike + ' is not a built-in species');
+    WORLD_PRESETS[id] = preset; SPECIES_META[id] = Object.assign({}, meta); allCache = null;
+    return preset;
+  }
+  /** Register every species of a pack: { source, version, licence, species: [{ id, preset, meta }] }. Returns how many. */
+  function registerPack(pack) {
+    if (!pack || !Array.isArray(pack.species) || SPECIES_PACKS.some((p) => p.source === pack.source && p.version === pack.version)) return 0;
+    let n = 0; for (const s of pack.species) { if (WORLD_PRESETS[s.id]) continue; registerSpecies(s.id, s.preset, Object.assign({ source: pack.source }, s.meta)); n++; }
+    SPECIES_PACKS.push({ source: pack.source, version: pack.version, licence: pack.licence, url: pack.url, count: n });
+    return n;
+  }
+  /** What is known about a species beyond its preset; never null for a tree or shrub the engine can grow. */
+  function speciesMeta(id) {
+    const p = presetOf(id); if (!p) return null;
+    const m = SPECIES_META[id] || BUILTIN_META[id] || {}, con = p.type === 'conifer';
+    return { id, name: p.name, latin: p.latin || '', type: p.type, shrub: !!p.shrub, builtin: !WORLD_PRESETS[id], regions: m.regions || '', habitats: m.habitats || '', traits: m.traits || '',
+      lookalike: WORLD_PRESETS[id] ? (m.lookalike || (con ? 'rspruce' : 'smaple')) : id, xray: m.xray || hueColour(id, con), code: m.code || '', fallbackH: m.fallbackH || nominalHeight(p, 'mature'), source: m.source || '' };
+  }
+  /** The hand-tuned species a table that only knows those should use for this one (itself, for a hand-tuned species). */
+  const lookalike = (id) => (WORLD_PRESETS[id] ? speciesMeta(id).lookalike : id);
+  const isConifer = (id) => { const p = presetOf(id); return !!p && p.type === 'conifer'; };
 
   // Growth-stage modifiers: what changes as a tree ages, applied on top of the species preset.
   const STAGE_MODS = {
@@ -304,7 +382,24 @@
     { key: 'foliage.needle', label: 'Needle length', unit: 'm', min: 0.006, max: 0.18, step: 0.002, group: 'Foliage', conifer: true },
     { key: 'foliage.leaf', label: 'Leaf size', unit: 'm', min: 0.03, max: 0.25, step: 0.005, group: 'Foliage', broadleaf: true },
     { key: 'variation', label: 'Randomization strength', min: 0, max: 1, step: 0.05, group: 'Variation' },
+    // Palms (a preset with a `palm` block): schemaFor shows these with the trunk's, in place of the branching and foliage ones.
+    { key: 'palm.fronds', label: 'Fronds', min: 6, max: 60, step: 1, group: 'Crown', palm: true },
+    { key: 'palm.frondLen', label: 'Frond length', unit: 'm', min: 0.5, max: 7, step: 0.1, group: 'Crown', palm: true },
+    { key: 'palm.arch', label: 'Frond arch', min: 0, max: 1.6, step: 0.02, group: 'Crown', palm: true },
+    { key: 'palm.high', label: 'Youngest frond angle', unit: '°', min: 30, max: 90, step: 1, group: 'Crown', palm: true },
+    { key: 'palm.low', label: 'Oldest frond angle', unit: '°', min: -85, max: 40, step: 1, group: 'Crown', palm: true },
+    { key: 'palm.leaflets', label: 'Leaflet pairs / fan segments', min: 8, max: 60, step: 1, group: 'Foliage', palm: true },
+    { key: 'palm.leafletLen', label: 'Leaflet length', unit: 'm', min: 0.1, max: 1.5, step: 0.02, group: 'Foliage', palm: true },
+    { key: 'palm.hang', label: 'Leaflet droop', min: 0, max: 1, step: 0.02, group: 'Foliage', palm: true },
+    { key: 'palm.skirt', label: 'Dead frond skirt', min: 0, max: 1, step: 0.02, group: 'Foliage', palm: true },
   ];
+  const PALM_KEYS = new Set(['heightM', 'trunk.dbh', 'trunk.taper', 'trunk.flare', 'trunk.curvature', 'trunk.lean', 'foliage.density', 'variation']);
+  /** The schema entries that apply to a species: by its type (conifer / broadleaf), and a palm's own in place of the branching ones. */
+  function schemaFor(speciesId) {
+    const p = presetOf(speciesId); if (!p) return [];
+    if (p.palm) return TREE_SCHEMA.filter((f) => f.palm || PALM_KEYS.has(f.key));
+    return TREE_SCHEMA.filter((f) => !f.palm && !(f.conifer && p.type !== 'conifer') && !(f.broadleaf && p.type !== 'broadleaf'));
+  }
 
   /* ------------------------------------------------------------ parameter resolution */
   const deepCopy = (o) => JSON.parse(JSON.stringify(o));
@@ -313,7 +408,7 @@
   function mergeDeep(a, b) { for (const k of Object.keys(b || {})) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) mergeDeep(a[k], b[k]); else a[k] = deepCopy(b[k]); } return a; }
   const nominalHeight = (preset, stage) => { const r = preset.height[stage]; return (r[0] + r[1]) / 2; };
   // Allometry: DBH scales with height^1.35 from the species' mature nominal size.
-  const dbhFor = (preset, heightM) => preset.trunk.dbh * Math.pow(heightM / nominalHeight(preset, 'mature'), 1.35);
+  const dbhFor = (preset, heightM) => preset.trunk.dbh * Math.pow(heightM / nominalHeight(preset, 'mature'), preset.palm ? 0.22 : 1.35); // a palm's stem is nearly its full girth from the start
 
   /* The full parameter set a tree is grown from: preset → stage → random envelope → user overrides.
    * Overrides win over everything (they are what the user typed); the envelope varies only what
@@ -350,7 +445,7 @@
     P.leanDir = r.range(0, TAU);
     mergeDeep(P, ov);
     if (ov.heightM == null && opts.heightM) P.heightM = opts.heightM;
-    if (getPath(ov, 'trunk.dbh') == null) P.trunk.dbh = dbhFor(preset, P.heightM) * M.dbhMul * P._dbhMul * (1 + 0.15 * v * r.normal() * 0.5);
+    if (getPath(ov, 'trunk.dbh') == null) P.trunk.dbh = dbhFor(preset, P.heightM) * (preset.palm ? 1 : M.dbhMul) * P._dbhMul * (1 + 0.15 * v * r.normal() * 0.5);
     delete P._dbhMul;
     return P;
   }
@@ -371,6 +466,14 @@
       case 'oval': return Math.sqrt(Math.max(0, 1 - Math.pow((c - 0.48) / 0.52, 2)));
       case 'round': return Math.sqrt(Math.max(0, 1 - Math.pow((c - 0.44) / 0.56, 2)));
       case 'narrowoval': return Math.sqrt(Math.max(0, 1 - Math.pow((c - 0.5) / 0.5, 2))) * 0.95;
+      case 'table': {
+        // An outline given as radii at equal steps from the crown base (first) to the top (last), usually five: interpolated
+        // smoothly (Catmull-Rom, never below zero) and closed over the last tenth, so the crown ends in a top and not a lid.
+        const t = P.crown.table; if (!Array.isArray(t) || t.length < 2) return 1 - c;
+        const n = t.length - 1, f = c * n, i = Math.min(n - 1, Math.floor(f)), u = f - i, p0 = t[Math.max(0, i - 1)], p1 = t[i], p2 = t[i + 1], p3 = t[Math.min(n, i + 2)];
+        const v = 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+        return clamp(v, 0, 1.3) * (c > 0.9 ? Math.sqrt(Math.max(0, 1 - Math.pow((c - 0.9) / 0.1, 2))) * 0.85 + 0.15 * (1 - (c - 0.9) / 0.1) : 1);
+      }
       default: return 1 - c;
     }
   }
@@ -530,7 +633,7 @@
       if (brokenAt >= 1) grow(tpts[nT], [0, 1, 0], 0.012, trad[nT], 2, { tag: 'leader', parent: 0 });
     } else {
       // ---- broadleaf: lower laterals between the crown base and the fork, then codominant stems
-      const lowN = Math.floor(Math.max(0, forkY - cb) * H * Math.max(0.35, 3 / H) + rng.next());
+      const lowN = Math.floor(Math.max(0, forkY - cb) * H * Math.max(0.35, 3 / H) * (B.laterals || 1) + rng.next()); // `laterals`: a single-leader broadleaf (aspen, poplar) carries its crown on these
       for (let i = 0; i < lowN; i++) {
         const y = rng.range(cb, forkY), a = at(tpts, trad, y / trunkTop), az = rng.range(0, TAU);
         const ang = rng.range(45, 70) * DEG, reach = envelopeR(y) * rng.range(0.7, 1.05);
@@ -1170,13 +1273,99 @@
     return M;
   }
 
+  /* ================================================================ PALMS
+   * The skeleton of a palm (see palmPreset): the stem's axis and radii in metres, and its fronds — each a rachis curve with
+   * the frame its leaflets are set in. Everything is drawn from streams forked by the frond's index, and the three levels of
+   * detail are meshed from this one skeleton: every leaflet near; every third, wider, at middle distance; far off each frond
+   * is two plain strips. */
+  function palmSkeleton(P) {
+    const pre = presetOf(P.id), c = P.palm, rng = new Rand(hashSeed('palm', P.id, P.seed, P.stage)), H = P.heightM, grown = clamp(H / nominalHeight(pre, 'mature'), 0.04, 1.5);
+    // The crown is nearly full size long before the stem is: a young palm is a tuft of full-length fronds at the ground.
+    const fl = c.frondLen * clamp(0.32 + 0.68 * Math.pow(grown, 0.55), 0.25, 1.15), n = Math.max(5, Math.round(c.fronds * clamp(0.4 + 0.6 * grown, 0.35, 1.1) * clamp(P.foliage.density, 0.2, 2)));
+    const hi = c.high * DEG, lo = c.low * DEG, rise = fl * Math.max(0.3, Math.sin(hi)) * (0.86 - 0.22 * clamp(c.arch, 0, 1.6) / 1.6), top = Math.max(H * 0.1, H - rise);
+    const R0 = P.trunk.dbh / 2, lean = P.trunk.lean * DEG, ld = [Math.cos(P.leanDir), Math.sin(P.leanDir)], curv = P.trunk.curvature, sw = rng.range(0, TAU);
+    // The stem leaves the ground leaning and curves back up toward the light (a coconut's sweep), with a slight wander.
+    const axis = (t) => { const d = top * (Math.tan(lean) * t + curv * 0.42 * (1 - Math.pow(1 - t, 2.2)) * (0.7 + 0.3 * t)), w = P.trunk.irregularity * 0.05 * top * Math.sin(sw + t * 5) * t; return [ld[0] * d + ld[1] * w, top * t, ld[1] * d - ld[0] * w]; };
+    const radius = (t) => R0 * (1 - P.trunk.taper * t) * (1 + P.trunk.flare * Math.exp(-t * top / 0.35));
+    const tipT = V.norm(V.sub(axis(1), axis(0.96))), head = axis(1), fronds = [];
+    const frond = (i, u, dead) => { // u: 0 the youngest (centre) … 1 the oldest (lowest)
+      const fr = new Rand(hashSeed('frond', P.seed, i, dead ? 1 : 0)), az = i * 2.399963 + fr.range(-0.25, 0.25);
+      const e = dead ? fr.range(-84, -68) * DEG : lerp(hi, lo, Math.pow(u, 1.15)) + fr.range(-0.07, 0.07), L = fl * (dead ? fr.range(0.6, 0.85) : (0.62 + 0.38 * Math.sin(Math.PI * clamp(0.18 + 0.82 * u, 0, 1))) * fr.range(0.92, 1.06));
+      const K = 9, pts = [], out = [Math.cos(az), 0, Math.sin(az)], across = [-Math.sin(az), 0, Math.cos(az)], arch = c.arch * (dead ? 0.25 : 0.75 + 0.5 * u) * fr.range(0.85, 1.15);
+      let p = V.add(head, V.add(V.mul(out, radius(1) * 0.7), V.mul(tipT, -radius(1) * (dead ? 1.4 + 2.2 * fr.next() : 0.9 * u)))), pitch = e;
+      pts.push(p);
+      for (let k = 1; k <= K; k++) { const s = (k - 0.5) / K; pitch = e - arch * 1.55 * Math.pow(s, 1.5); p = V.add(p, V.mul(V.add(V.mul(out, Math.cos(pitch)), [0, Math.sin(pitch), 0]), L / K)); if (p[1] < 0.03) p = [p[0], 0.03, p[2]]; pts.push(p); }
+      return { i, u, dead, az, L, pts, across, twist: fr.range(-0.25, 0.25), jit: fr.range(0, 100) };
+    };
+    for (let i = 0; i < n; i++) fronds.push(frond(i, n === 1 ? 0 : i / (n - 1), false));
+    const nd = Math.round(clamp(c.skirt, 0, 1) * n * 0.9 * clamp((grown - 0.25) / 0.5, 0, 1) * (P.stage === 'senescent' ? 1.3 : 1));
+    for (let i = 0; i < nd; i++) fronds.push(frond(n + i, 1, true));
+    return { P, H, top, axis, radius, fronds, head, palm: true };
+  }
+  function meshPalm(sk, lod, quality = 1) {
+    const { P, H, top, fronds } = sk, c = P.palm, M = new MeshBuilder(lod === 0 ? 1 << 15 : 1 << 12), s = 1 / H, U = (p) => V.mul(p, s), fan = c.kind === 'fan';
+    // ---- the stem: rings a hand apart up close (each a slight step out and back), a plain tapering column further off
+    const ringM = clamp(P.trunk.dbh * 0.42, 0.07, 0.22), nR = lod === 0 ? clamp(Math.round(top / ringM), 6, 70) : lod === 1 ? 10 : 5, pts = [], radii = [];
+    for (let k = 0; k <= nR; k++) { const t = k / nR; pts.push(U(sk.axis(t))); radii.push(sk.radius(t) * s * (lod === 0 && k % 2 ? 1.045 : 1)); }
+    const sides = lod === 0 ? clamp(Math.round(10 + P.trunk.dbh * 8), 8, 14) : lod === 1 ? 7 : 5, crownY = top / H;
+    tube(M, pts, radii, sides, PART.BARK, (p) => clamp(0.6 + 0.4 * Math.min(1, p[1] * H / 0.8), 0.45, 1) * (0.72 + 0.28 * clamp((crownY - p[1]) * H / 1.2, 0, 1)), { cap: true });
+    // ---- the fronds
+    const at = (f, q) => { const x = clamp(q, 0, 1) * (f.pts.length - 1), i = Math.min(f.pts.length - 2, Math.floor(x)), k = x - i; return { p: V.lerp(f.pts[i], f.pts[i + 1], k), t: V.norm(V.sub(f.pts[i + 1], f.pts[i])) }; };
+    const vert = (p, n, col, bright, ao, part) => ({ p: U(p), n, u: col, v: bright, part, ao });
+    const every = lod === 0 ? 1 : lod === 1 ? 3 : 0, wide = lod === 1 ? 2.7 : 1, det = clamp(quality, 0.3, 2);
+    for (const f of fronds) {
+      const part = f.dead ? PART.DEAD : PART.LEAF, col = f.dead ? 0 : clamp(0.82 - 0.62 * f.u, 0, 1), ao0 = f.dead ? 0.7 : 0.62 + 0.3 * (1 - f.u), nrmAt = (t) => { const n = V.cross(f.across, t); return n[1] < 0 ? V.mul(n, -1) : n; };
+      const stalk = clamp(c.stalk, 0.02, 0.7), rw = Math.max(0.012, P.trunk.dbh * 0.06) * (fan ? 0.8 : 1);
+      // the rachis (or a fan's stalk): a narrow strip, lit as the frond is
+      const rEnd = fan ? stalk : 0.985, rSeg = lod === 0 ? 8 : lod === 1 ? 4 : 2;
+      for (let k = 0; k < rSeg; k++) { const a = at(f, rEnd * k / rSeg), b = at(f, rEnd * (k + 1) / rSeg), wa = rw * (1 - 0.75 * k / rSeg), wb = rw * (1 - 0.75 * (k + 1) / rSeg), na = nrmAt(a.t), nb = nrmAt(b.t);
+        M.quad(vert(V.add(a.p, V.mul(f.across, -wa)), na, col * 0.5, 0.8, ao0, part), vert(V.add(a.p, V.mul(f.across, wa)), na, col * 0.5, 0.8, ao0, part), vert(V.add(b.p, V.mul(f.across, wb)), nb, col * 0.5, 0.8, ao0, part), vert(V.add(b.p, V.mul(f.across, -wb)), nb, col * 0.5, 0.8, ao0, part)); }
+      if (fan) {
+        // A fan: pleated segments from the stalk's end, joined for the inner part of the blade and free, drooping, beyond it.
+        const hub = at(f, stalk), R = f.L * (1 - stalk), t = hub.t, nrm = nrmAt(t), segs = Math.max(4, Math.round(c.leaflets * (lod === 0 ? 1 : lod === 1 ? 0.5 : 0.25) * (lod === 0 ? Math.min(1.5, det) : 1))), A = 4.6;
+        const dir = (phi) => V.add(V.mul(t, Math.cos(phi)), V.mul(f.across, Math.sin(phi))), hang = c.hang * (f.dead ? 2 : 0.6 + 0.8 * f.u);
+        const rim = (phi, rr, lift) => V.add(V.add(hub.p, V.mul(dir(phi), R * rr)), V.add(V.mul(nrm, lift * R), [0, -hang * R * rr * rr * 0.55 * (0.4 + 0.6 * Math.abs(Math.sin(phi * 0.5))), 0]));
+        const hv = vert(hub.p, nrm, col * 0.7, 0.85, ao0 * 0.85, part), join = lod === 2 ? 1 : 0.62;
+        for (let k = 0; k < segs; k++) {
+          const p0 = -A / 2 + A * k / segs, p1 = -A / 2 + A * (k + 1) / segs, pm = (p0 + p1) / 2, len = 0.8 + 0.2 * Math.cos(pm * 0.6) + 0.06 * Math.sin(f.jit + k * 2.1);
+          const a = rim(p0, join * len, 0.03), b = rim(p1, join * len, 0.03), m = rim(pm, join * len, -0.03), n0 = V.norm(V.add(nrm, V.mul(dir(pm + 1.57), 0.5))), n1 = V.norm(V.add(nrm, V.mul(dir(pm + 1.57), -0.5)));
+          const va = vert(a, n0, col, 0.95, ao0 + 0.1, part), vb = vert(b, n1, col, 0.95, ao0 + 0.1, part), vm0 = vert(m, n0, col * 0.9, 0.86, ao0, part), vm1 = vert(m, n1, col * 0.9, 0.86, ao0, part);
+          M.tri(hv, va, vm0); M.tri(hv, vm1, vb);
+          if (lod < 2) { const tip = vert(rim(pm, len, 0), nrm, Math.min(1, col + 0.12), 1.05, Math.min(1, ao0 + 0.25), part); M.tri(va, tip, vm0); M.tri(vm1, tip, vb); }
+        }
+        continue;
+      }
+      if (!every) { // far: each side of the frond is one strip as wide as its leaflets are long
+        const seg = 4; for (let k = 0; k < seg; k++) for (const sd of [-1, 1]) { const q0 = stalk + (1 - stalk) * k / seg, q1 = stalk + (1 - stalk) * (k + 1) / seg, a = at(f, q0), b = at(f, q1), w0 = c.leafletLen * Math.pow(Math.sin(Math.PI * clamp(0.12 + 0.86 * (k / seg), 0, 1)), 0.6) * 0.8, w1 = k + 1 === seg ? 0.02 : c.leafletLen * Math.pow(Math.sin(Math.PI * clamp(0.12 + 0.86 * ((k + 1) / seg), 0, 1)), 0.6) * 0.8;
+          const vee = c.vee * DEG, na = nrmAt(a.t), nb = nrmAt(b.t), oa = V.add(V.mul(f.across, sd * Math.cos(vee)), V.mul(na, Math.sin(vee))), ob = V.add(V.mul(f.across, sd * Math.cos(vee)), V.mul(nb, Math.sin(vee)));
+          M.quad(vert(a.p, na, col * 0.8, 0.88, ao0, part), vert(V.add(V.add(a.p, V.mul(oa, w0)), [0, -c.hang * w0 * 0.5, 0]), na, col, 1, ao0 + 0.2, part), vert(V.add(V.add(b.p, V.mul(ob, w1)), [0, -c.hang * w1 * 0.5, 0]), nb, col, 1, ao0 + 0.2, part), vert(b.p, nb, col * 0.8, 0.88, ao0, part)); }
+        continue;
+      }
+      // A feather: two ranks of leaflets, longest a third of the way out, standing in a V (or hanging) and drooping at their tips.
+      const pairs = Math.max(4, Math.round(c.leaflets * (f.dead ? 0.5 : 1) * (lod === 0 ? Math.min(1.5, det) : 1))), fr = new Rand(hashSeed('leaflets', P.seed, f.i));
+      for (let j = 0; j < pairs; j += every) {
+        const q = stalk + (1 - stalk) * (j + 0.5) / pairs, a = at(f, q), nrm = nrmAt(a.t), prof = Math.pow(Math.sin(Math.PI * clamp(0.12 + 0.86 * (j + 0.5) / pairs, 0, 1)), 0.6);
+        const ll = c.leafletLen * prof * (0.9 + 0.2 * fr.next()) * (f.L / Math.max(0.3, c.frondLen)) * (f.dead ? 0.8 : 1), w = Math.max(0.012, f.L * (1 - stalk) / pairs * 0.5) * wide, vee = (c.vee + (f.dead ? -40 : 0)) * DEG + fr.range(-0.12, 0.12), fwd = 0.22 + 0.5 * q;
+        for (const sd of [-1, 1]) {
+          const d = V.norm(V.add(V.add(V.mul(f.across, sd * Math.cos(vee)), V.mul(nrm, Math.sin(vee))), V.mul(a.t, fwd))), hang = c.hang * (f.dead ? 1.6 : 1) * ll;
+          const mid = V.add(V.add(a.p, V.mul(d, ll * 0.55)), [0, -hang * 0.25, 0]), tip = V.add(V.add(a.p, V.mul(d, ll)), [0, -hang, 0]);
+          let ln = V.cross(a.t, d); if (ln[1] < 0) ln = V.mul(ln, -1); ln = V.norm(V.add(ln, V.mul(nrm, 0.6)));
+          const b0 = vert(V.add(a.p, V.mul(a.t, -w)), ln, col * 0.85, 0.86, ao0, part), b1 = vert(V.add(a.p, V.mul(a.t, w)), ln, col * 0.85, 0.86, ao0, part);
+          const m0 = vert(V.add(mid, V.mul(a.t, -w * 0.8)), ln, col, 0.98, Math.min(1, ao0 + 0.18), part), m1 = vert(V.add(mid, V.mul(a.t, w * 0.8)), ln, col, 0.98, Math.min(1, ao0 + 0.18), part);
+          M.quad(b0, b1, m1, m0); M.tri(m0, m1, vert(tip, ln, Math.min(1, col + 0.12), 1.06, Math.min(1, ao0 + 0.3), part));
+        }
+      }
+    }
+    return M;
+  }
+
   /* ================================================================ PUBLIC API */
   /* Generate a tree: {params, lods:[Float32Array ×3], triangles:[n ×3], stats}. */
   function generateTree(speciesId, opts = {}) {
     const P = resolveTreeParams(speciesId, opts);
-    const sk = P.cactus ? cactusSkeleton(P) : growTree(P);
+    const sk = P.cactus ? cactusSkeleton(P) : P.palm ? palmSkeleton(P) : growTree(P);
     const q = opts.quality ?? 1;
-    const meshes = [0, 1, 2].map((l) => (P.cactus ? meshCactus(sk, l) : meshTree(sk, l, q)));
+    const meshes = [0, 1, 2].map((l) => (P.cactus ? meshCactus(sk, l) : P.palm ? meshPalm(sk, l, q) : meshTree(sk, l, q)));
     const lods = meshes.map((m) => m.array());
     // The model is at unit height: renormalise so the highest point is exactly y = 1 and the instance scale is the height.
     let top = 0; for (let o = 1; o < lods[0].length; o += 10) if (lods[0][o] > top) top = lods[0][o];
@@ -1187,14 +1376,14 @@
     const crownW = Math.max(m0.max[0] - m0.min[0], m0.max[2] - m0.min[2]) * P.heightM;
     return {
       kind: 'tree', species: speciesId, params: P, lods, triangles: meshes.map((m) => m.triangles),
-      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: (sk.branches || sk.pieces).length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: !P.cactus && sk.brokenAt < 1 },
+      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: (sk.branches || sk.pieces || sk.fronds).length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: !P.cactus && !P.palm && sk.brokenAt < 1 },
     };
   }
 
   // Material description shared by the renderer, the preview and the GLB exporter.
   // The foliage atlas region, the scale its texture is projected onto the crown mass at, and how strongly the season's
   // colour is laid over the painted foliage (luminance kept, so the painted needles and leaves still read).
-  const PROJ_SCALE = { spruce: 0.42, flat: 0.42, pine: 0.42, maple: 0.36, redmaple: 0.36, birch: 0.4 };
+  const PROJ_SCALE = { spruce: 0.42, flat: 0.42, pine: 0.42, maple: 0.36, redmaple: 0.36, birch: 0.4, oak: 0.36, redoak: 0.36, ash: 0.36, willow: 0.4, round: 0.4, palmate: 0.36, cedar: 0.42 };
   function treeMaterial(speciesId, season = 'summer') {
     const p = presetOf(speciesId), col = (p.colors[season] || p.colors.summer), reg = VA.regionsFor(p.render.atlas)[0];
     const turns = (p.type === 'broadleaf' || p.deciduous) && season === 'autumn', mid = [0, 1, 2].map((k) => (col[0][k] + col[1][k]) / 2);
@@ -1204,5 +1393,5 @@
     };
   }
 
-  return { TREE_PRESETS, SHRUB_PRESETS, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
+  return { TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
 });

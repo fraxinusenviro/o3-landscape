@@ -29,6 +29,11 @@ window.OZONE_CREDITS = [
     changes: 'Wheels cut out to turn; colours sorted into finishes.', files: ['vehicles/classic_pickup.glb'] },
   { what: 'Structure: wind turbine', title: 'wind-turbine-v2', author: 'tevy.dev', authorUrl: 'https://tevy.dev', licence: 'CC0 1.0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
     files: ['structures/wind_turbine_lod0.glb'] },
+  { what: 'Scene Designer: the scatter brush\'s rules (minimum spacing by a hash grid, slope and elevation limits, a weighted palette) and the shape of its undo history', title: 'TreeGen Studio (ProcThreeTree): Scene Designer', author: 'SamG-Coder and contributors', authorUrl: 'https://github.com/SamG-Coder/ProcThreeTree',
+    licence: 'MIT', licenceUrl: 'https://github.com/SamG-Coder/ProcThreeTree/blob/main/LICENSE', changes: 'The ideas written again for this engine (sceneobjects.js); no file of the project is shipped.' },
+  { what: 'Trees of the world: the species recipes (heights, girths, crown outlines, limb habits, leaf forms and bark families) that the imported tree species are translated from', title: 'TreeGen Studio (threejs-tree-gen 2.17.3): species catalogue', author: 'SamG-Coder and contributors', authorUrl: 'https://github.com/SamG-Coder/ProcThreeTree',
+    licence: 'MIT', licenceUrl: 'https://github.com/SamG-Coder/ProcThreeTree/blob/main/LICENSE', source: 'https://github.com/SamG-Coder/ProcThreeTree', files: ['veg/species-world.js'],
+    changes: 'Each recipe translated offline (tools/import-treegen.mjs) into this engine\'s own preset schema and grown by its own generator; none of the project\'s code, models or textures is shipped. Copyright (c) 2026 SamG-Coder and contributors.' },
   { what: 'Scanned plants, stones and boulders; bark and ground photographs', title: 'Various (each model\'s source in library/index.json, each texture\'s in textures/README.md)',
     author: 'Poly Haven and ambientCG', authorUrl: 'https://polyhaven.com', licence: 'CC0 1.0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
 ];

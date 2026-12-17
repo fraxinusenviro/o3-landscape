@@ -1,0 +1,4660 @@
+{
+ "generated": "tools/import-treegen.mjs",
+ "source": "threejs-tree-gen 2.17.3",
+ "licence": "Copyright (c) 2026 SamG-Coder and contributors",
+ "read": 663,
+ "imported": 255,
+ "byTranche": {
+  "Acadian and north-eastern North America": 27,
+  "North America": 90,
+  "Europe": 72,
+  "Asia (temperate)": 61,
+  "Palms": 5
+ },
+ "fit": {
+  "dbh": 1.09,
+  "width": {
+   "conifer": 0.71,
+   "broadleaf": 0.65
+  },
+  "base": {
+   "conifer": 0.14,
+   "broadleaf": 0.14
+  }
+ },
+ "calibration": [
+  {
+   "name": "Eastern Hemlock",
+   "id": "hemlock",
+   "source": "src/plants/field.js",
+   "height": [
+    23,
+    22
+   ],
+   "dbh": [
+    0.643,
+    0.584
+   ],
+   "base": [
+    0.22,
+    0.2
+   ],
+   "width": [
+    0.39,
+    0.44
+   ],
+   "lookalike": "hemlock"
+  },
+  {
+   "name": "Paper Birch",
+   "id": "wbirch",
+   "source": "src/plants/canopy.js",
+   "height": [
+    18,
+    17.5
+   ],
+   "dbh": [
+    0.256,
+    0.291
+   ],
+   "base": [
+    0.42,
+    0.45
+   ],
+   "width": [
+    0.45,
+    0.42
+   ],
+   "lookalike": "wbirch"
+  },
+  {
+   "name": "Red Maple",
+   "id": "rmaple",
+   "source": "src/rules.js",
+   "height": [
+    9,
+    19
+   ],
+   "dbh": [
+    0.316,
+    0.153
+   ],
+   "base": [
+    0.36,
+    0.32
+   ],
+   "width": [
+    0.56,
+    0.55
+   ],
+   "lookalike": "smaple"
+  },
+  {
+   "name": "Black Spruce",
+   "id": "bspruce",
+   "source": "src/rules.js",
+   "height": [
+    15,
+    11.5
+   ],
+   "dbh": [
+    0.229,
+    0.229
+   ],
+   "base": [
+    0.33,
+    0.12
+   ],
+   "width": [
+    0.17,
+    0.17
+   ],
+   "lookalike": "bspruce"
+  },
+  {
+   "name": "Eastern White Pine",
+   "id": "wpine",
+   "source": "src/rules.js",
+   "height": [
+    23,
+    25
+   ],
+   "dbh": [
+    0.512,
+    0.554
+   ],
+   "base": [
+    0.42,
+    0.45
+   ],
+   "width": [
+    0.41,
+    0.48
+   ],
+   "lookalike": "wpine"
+  },
+  {
+   "name": "Sugar Maple",
+   "id": "smaple",
+   "source": "src/rules.js",
+   "height": [
+    19,
+    23.5
+   ],
+   "dbh": [
+    0.501,
+    0.413
+   ],
+   "base": [
+    0.38,
+    0.42
+   ],
+   "width": [
+    0.55,
+    0.55
+   ],
+   "lookalike": "smaple"
+  },
+  {
+   "name": "Tamarack",
+   "id": "tamarack",
+   "source": "src/rules.js",
+   "height": [
+    18,
+    16.5
+   ],
+   "dbh": [
+    0.349,
+    0.337
+   ],
+   "base": [
+    0.31,
+    0.32
+   ],
+   "width": [
+    0.31,
+    0.3
+   ],
+   "lookalike": "tamarack"
+  },
+  {
+   "name": "Jack Pine",
+   "id": "jpine",
+   "source": "src/rules.js",
+   "height": [
+    14,
+    15
+   ],
+   "dbh": [
+    0.261,
+    0.273
+   ],
+   "base": [
+    0.48,
+    0.4
+   ],
+   "width": [
+    0.45,
+    0.38
+   ],
+   "lookalike": "jpine"
+  },
+  {
+   "name": "Yellow Birch",
+   "id": "ybirch",
+   "source": "src/plants/tree-records.js",
+   "height": [
+    22,
+    20.5
+   ],
+   "dbh": [
+    0.534,
+    0.55
+   ],
+   "base": [
+    0.45,
+    0.34
+   ],
+   "width": [
+    0.56,
+    0.62
+   ],
+   "lookalike": "ybirch"
+  },
+  {
+   "name": "Red Pine",
+   "id": "rpine",
+   "source": "src/plants/tree-records.js",
+   "height": [
+    24,
+    22
+   ],
+   "dbh": [
+    0.491,
+    0.562
+   ],
+   "base": [
+    0.55,
+    0.55
+   ],
+   "width": [
+    0.36,
+    0.38
+   ],
+   "lookalike": "rpine"
+  },
+  {
+   "name": "White Spruce",
+   "id": "wspruce",
+   "source": "src/plants/tree-records.js",
+   "height": [
+    22,
+    20
+   ],
+   "dbh": [
+    0.425,
+    0.455
+   ],
+   "base": [
+    0.25,
+    0.16
+   ],
+   "width": [
+    0.27,
+    0.38
+   ],
+   "lookalike": "wspruce"
+  },
+  {
+   "name": "Red Spruce",
+   "id": "rspruce",
+   "source": "src/plants/tree-records.js",
+   "height": [
+    21,
+    19.5
+   ],
+   "dbh": [
+    0.425,
+    0.398
+   ],
+   "base": [
+    0.28,
+    0.35
+   ],
+   "width": [
+    0.33,
+    0.32
+   ],
+   "lookalike": "rspruce"
+  },
+  {
+   "name": "Balsam Fir",
+   "id": "bfir",
+   "source": "src/plants/tree-records.js",
+   "height": [
+    19,
+    16.5
+   ],
+   "dbh": [
+    0.36,
+    0.339
+   ],
+   "base": [
+    0.22,
+    0.22
+   ],
+   "width": [
+    0.27,
+    0.27
+   ],
+   "lookalike": "bfir"
+  }
+ ],
+ "imported_species": [
+  {
+   "id": "american_mountain_ash",
+   "name": "American Mountain Ash",
+   "latin": "Sorbus americana",
+   "from": "src/plants/countries/canada.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "american_basswood",
+   "name": "American Basswood",
+   "latin": "Tilia americana",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "american_hophornbeam",
+   "name": "American Hophornbeam",
+   "latin": "Ostrya virginiana",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "white_oak",
+   "name": "White Oak",
+   "latin": "Quercus alba",
+   "from": "src/plants/regions.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "shagbark_hickory",
+   "name": "Shagbark Hickory",
+   "latin": "Carya ovata",
+   "from": "src/plants/regions.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "american_beech",
+   "name": "American Beech",
+   "latin": "Fagus grandifolia",
+   "from": "src/plants/specimens.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "sassafras",
+   "name": "Sassafras",
+   "latin": "Sassafras albidum",
+   "from": "src/plants/specimens.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "leaf outline approximated (mixed)"
+  },
+  {
+   "id": "northern_white_cedar",
+   "name": "Northern White Cedar",
+   "latin": "Thuja occidentalis",
+   "from": "src/plants/woody.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "serviceberry",
+   "name": "Serviceberry",
+   "latin": "Amelanchier laevis",
+   "from": "src/plants/woody.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom; drawn in blossom in the source: summer is a plain green here"
+  },
+  {
+   "id": "black_cherry",
+   "name": "Black Cherry",
+   "latin": "Prunus serotina",
+   "from": "src/plants/woody.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "american_elm",
+   "name": "American Elm",
+   "latin": "Ulmus americana",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "weeping"
+  },
+  {
+   "id": "black_tupelo",
+   "name": "Black Tupelo",
+   "latin": "Nyssa sylvatica",
+   "from": "src/plants/canopy.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "quaking_aspen",
+   "name": "Quaking Aspen",
+   "latin": "Populus tremuloides",
+   "from": "src/rules.js",
+   "lookalike": "wbirch",
+   "atlas": "round",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "northern_red_oak",
+   "name": "Northern Red Oak",
+   "latin": "Quercus rubra",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "striped_maple",
+   "name": "Striped Maple",
+   "latin": "Acer pensylvanicum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "mountain_maple",
+   "name": "Mountain Maple",
+   "latin": "Acer spicatum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "sweet_birch",
+   "name": "Sweet Birch",
+   "latin": "Betula lenta",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "gray_birch",
+   "name": "Gray Birch",
+   "latin": "Betula populifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wbirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "heart_leaved_paper_birch",
+   "name": "Heart-leaved Paper Birch",
+   "latin": "Betula cordifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wbirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "pitch_pine",
+   "name": "Pitch Pine",
+   "latin": "Pinus rigida",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "balsam_poplar",
+   "name": "Balsam Poplar",
+   "latin": "Populus balsamifera",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "bigtooth_aspen",
+   "name": "Bigtooth Aspen",
+   "latin": "Populus grandidentata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "american_hornbeam",
+   "name": "American Hornbeam",
+   "latin": "Carpinus caroliniana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "white_ash",
+   "name": "White Ash",
+   "latin": "Fraxinus americana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "green_ash",
+   "name": "Green Ash",
+   "latin": "Fraxinus pennsylvanica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "black_ash",
+   "name": "Black Ash",
+   "latin": "Fraxinus nigra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "butternut",
+   "name": "Butternut",
+   "latin": "Juglans cinerea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "water_oak",
+   "name": "Water Oak",
+   "latin": "Quercus nigra",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "flowering_dogwood",
+   "name": "Flowering Dogwood",
+   "latin": "Cornus florida",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "sweetbay_magnolia",
+   "name": "Sweetbay Magnolia",
+   "latin": "Magnolia virginiana",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "kentucky_coffeetree",
+   "name": "Kentucky Coffeetree",
+   "latin": "Gymnocladus dioicus",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": "twice-pinnate leaves drawn with the once-pinnate spray"
+  },
+  {
+   "id": "ponderosa_pine",
+   "name": "Ponderosa Pine",
+   "latin": "Pinus ponderosa",
+   "from": "src/plants/field.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "subalpine_fir",
+   "name": "Subalpine Fir",
+   "latin": "Abies lasiocarpa",
+   "from": "src/plants/field.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": ""
+  },
+  {
+   "id": "rocky_mountain_juniper",
+   "name": "Rocky Mountain Juniper",
+   "latin": "Juniperus scopulorum",
+   "from": "src/plants/field.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "boxelder",
+   "name": "Boxelder",
+   "latin": "Acer negundo",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "gray_pine",
+   "name": "Gray Pine",
+   "latin": "Pinus sabiniana",
+   "from": "src/plants/regions.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "river_birch",
+   "name": "River Birch",
+   "latin": "Betula nigra",
+   "from": "src/plants/specimens.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "american_persimmon",
+   "name": "American Persimmon",
+   "latin": "Diospyros virginiana",
+   "from": "src/plants/specimens.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "silver_maple",
+   "name": "Silver Maple",
+   "latin": "Acer saccharinum",
+   "from": "src/plants/specimens.js",
+   "lookalike": "smaple",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "pagoda_dogwood",
+   "name": "Pagoda Dogwood",
+   "latin": "Cornus alternifolia",
+   "from": "src/plants/woody.js",
+   "lookalike": "smaple",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "staghorn_sumac",
+   "name": "Staghorn Sumac",
+   "latin": "Rhus typhina",
+   "from": "src/plants/woody.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "black_walnut",
+   "name": "Black Walnut",
+   "latin": "Juglans nigra",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "eastern_cottonwood",
+   "name": "Eastern Cottonwood",
+   "latin": "Populus deltoides",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "giant_sequoia",
+   "name": "Giant Sequoia",
+   "latin": "Sequoiadendron giganteum",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "blue_spruce",
+   "name": "Blue Spruce",
+   "latin": "Picea pungens",
+   "from": "src/rules.js",
+   "lookalike": "wspruce",
+   "atlas": "wspruce",
+   "notes": ""
+  },
+  {
+   "id": "eastern_redbud",
+   "name": "Eastern Redbud",
+   "latin": "Cercis canadensis",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "american_sycamore",
+   "name": "American Sycamore",
+   "latin": "Platanus occidentalis",
+   "from": "src/rules.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "american_tulip_tree",
+   "name": "American Tulip Tree",
+   "latin": "Liriodendron tulipifera",
+   "from": "src/rules.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": "leaf outline approximated (tulip); drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "great_basin_bristlecone_pine",
+   "name": "Great Basin Bristlecone Pine",
+   "latin": "Pinus longaeva",
+   "from": "src/rules.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "apple_tree",
+   "name": "Apple Tree",
+   "latin": "Malus domestica",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "monterey_cypress",
+   "name": "Monterey Cypress",
+   "latin": "Hesperocyparis macrocarpa",
+   "from": "src/rules.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "southern_live_oak",
+   "name": "Southern Live Oak",
+   "latin": "Quercus virginiana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "swamp_white_oak",
+   "name": "Swamp White Oak",
+   "latin": "Quercus bicolor",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "post_oak",
+   "name": "Post Oak",
+   "latin": "Quercus stellata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "chestnut_oak",
+   "name": "Chestnut Oak",
+   "latin": "Quercus montana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "chinkapin_oak",
+   "name": "Chinkapin Oak",
+   "latin": "Quercus muehlenbergii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "overcup_oak",
+   "name": "Overcup Oak",
+   "latin": "Quercus lyrata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "pin_oak",
+   "name": "Pin Oak",
+   "latin": "Quercus palustris",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "scarlet_oak",
+   "name": "Scarlet Oak",
+   "latin": "Quercus coccinea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "black_oak",
+   "name": "Black Oak",
+   "latin": "Quercus velutina",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "shumard_oak",
+   "name": "Shumard Oak",
+   "latin": "Quercus shumardii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "willow_oak",
+   "name": "Willow Oak",
+   "latin": "Quercus phellos",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "cherrybark_oak",
+   "name": "Cherrybark Oak",
+   "latin": "Quercus pagoda",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "southern_red_oak",
+   "name": "Southern Red Oak",
+   "latin": "Quercus falcata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "coast_live_oak",
+   "name": "Coast Live Oak",
+   "latin": "Quercus agrifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "blue_oak",
+   "name": "Blue Oak",
+   "latin": "Quercus douglasii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "california_black_oak",
+   "name": "California Black Oak",
+   "latin": "Quercus kelloggii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "garry_oak",
+   "name": "Garry Oak",
+   "latin": "Quercus garryana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "canyon_live_oak",
+   "name": "Canyon Live Oak",
+   "latin": "Quercus chrysolepis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "gambel_oak",
+   "name": "Gambel Oak",
+   "latin": "Quercus gambelii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "bigleaf_maple",
+   "name": "Bigleaf Maple",
+   "latin": "Acer macrophyllum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "black_maple",
+   "name": "Black Maple",
+   "latin": "Acer nigrum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "chalk_maple",
+   "name": "Chalk Maple",
+   "latin": "Acer leucoderme",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "bigtooth_maple",
+   "name": "Bigtooth Maple",
+   "latin": "Acer grandidentatum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "water_birch",
+   "name": "Water Birch",
+   "latin": "Betula occidentalis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "lodgepole_pine",
+   "name": "Lodgepole Pine",
+   "latin": "Pinus contorta",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "sugar_pine",
+   "name": "Sugar Pine",
+   "latin": "Pinus lambertiana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "jeffrey_pine",
+   "name": "Jeffrey Pine",
+   "latin": "Pinus jeffreyi",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "coulter_pine",
+   "name": "Coulter Pine",
+   "latin": "Pinus coulteri",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "torrey_pine",
+   "name": "Torrey Pine",
+   "latin": "Pinus torreyana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "knobcone_pine",
+   "name": "Knobcone Pine",
+   "latin": "Pinus attenuata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "bishop_pine",
+   "name": "Bishop Pine",
+   "latin": "Pinus muricata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "western_white_pine",
+   "name": "Western White Pine",
+   "latin": "Pinus monticola",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "whitebark_pine",
+   "name": "Whitebark Pine",
+   "latin": "Pinus albicaulis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "limber_pine",
+   "name": "Limber Pine",
+   "latin": "Pinus flexilis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "rocky_mountain_bristlecone_pine",
+   "name": "Rocky Mountain Bristlecone Pine",
+   "latin": "Pinus aristata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "two_needle_pinyon",
+   "name": "Two-needle Pinyon",
+   "latin": "Pinus edulis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "loblolly_pine",
+   "name": "Loblolly Pine",
+   "latin": "Pinus taeda",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "slash_pine",
+   "name": "Slash Pine",
+   "latin": "Pinus elliottii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "shortleaf_pine",
+   "name": "Shortleaf Pine",
+   "latin": "Pinus echinata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "virginia_pine",
+   "name": "Virginia Pine",
+   "latin": "Pinus virginiana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "engelmann_spruce",
+   "name": "Engelmann Spruce",
+   "latin": "Picea engelmannii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wspruce",
+   "atlas": "wspruce",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "grand_fir",
+   "name": "Grand Fir",
+   "latin": "Abies grandis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "noble_fir",
+   "name": "Noble Fir",
+   "latin": "Abies procera",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "white_fir",
+   "name": "White Fir",
+   "latin": "Abies concolor",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "western_larch",
+   "name": "Western Larch",
+   "latin": "Larix occidentalis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "tamarack",
+   "atlas": "tamarack",
+   "notes": ""
+  },
+  {
+   "id": "florida_maple",
+   "name": "Florida Maple",
+   "latin": "Acer floridanum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "red_alder",
+   "name": "Red Alder",
+   "latin": "Alnus rubra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "white_alder",
+   "name": "White Alder",
+   "latin": "Alnus rhombifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "fremont_cottonwood",
+   "name": "Fremont Cottonwood",
+   "latin": "Populus fremontii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "black_willow",
+   "name": "Black Willow",
+   "latin": "Salix nigra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": "weeping"
+  },
+  {
+   "id": "peachleaf_willow",
+   "name": "Peachleaf Willow",
+   "latin": "Salix amygdaloides",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "slippery_elm",
+   "name": "Slippery Elm",
+   "latin": "Ulmus rubra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "rock_elm",
+   "name": "Rock Elm",
+   "latin": "Ulmus thomasii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "hackberry",
+   "name": "Hackberry",
+   "latin": "Celtis occidentalis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "sugarberry",
+   "name": "Sugarberry",
+   "latin": "Celtis laevigata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "pumpkin_ash",
+   "name": "Pumpkin Ash",
+   "latin": "Fraxinus profunda",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "pecan",
+   "name": "Pecan",
+   "latin": "Carya illinoinensis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "bitternut_hickory",
+   "name": "Bitternut Hickory",
+   "latin": "Carya cordiformis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "shellbark_hickory",
+   "name": "Shellbark Hickory",
+   "latin": "Carya laciniosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "mockernut_hickory",
+   "name": "Mockernut Hickory",
+   "latin": "Carya tomentosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "black_locust",
+   "name": "Black Locust",
+   "latin": "Robinia pseudoacacia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "honey_locust",
+   "name": "Honey Locust",
+   "latin": "Gleditsia triacanthos",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "northern_catalpa",
+   "name": "Northern Catalpa",
+   "latin": "Catalpa speciosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "water_tupelo",
+   "name": "Water Tupelo",
+   "latin": "Nyssa aquatica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "sourwood",
+   "name": "Sourwood",
+   "latin": "Oxydendrum arboreum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "american_holly",
+   "name": "American Holly",
+   "latin": "Ilex opaca",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "european_rowan",
+   "name": "European Rowan",
+   "latin": "Sorbus aucuparia",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "field_maple",
+   "name": "Field Maple",
+   "latin": "Acer campestre",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "common_hawthorn",
+   "name": "Common Hawthorn",
+   "latin": "Crataegus monogyna",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "white_willow",
+   "name": "White Willow",
+   "latin": "Salix alba",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": "weeping"
+  },
+  {
+   "id": "oriental_plane",
+   "name": "Oriental Plane",
+   "latin": "Platanus orientalis",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "carob",
+   "name": "Carob",
+   "latin": "Ceratonia siliqua",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "european_nettle_tree",
+   "name": "European Nettle Tree",
+   "latin": "Celtis australis",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "strawberry_tree",
+   "name": "Strawberry Tree",
+   "latin": "Arbutus unedo",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "european_aspen",
+   "name": "European Aspen",
+   "latin": "Populus tremula",
+   "from": "src/plants/regions.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "downy_birch",
+   "name": "Downy Birch",
+   "latin": "Betula pubescens",
+   "from": "src/plants/regions.js",
+   "lookalike": "wbirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "european_silver_fir",
+   "name": "European Silver Fir",
+   "latin": "Abies alba",
+   "from": "src/plants/regions.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "sycamore_maple",
+   "name": "Sycamore Maple",
+   "latin": "Acer pseudoplatanus",
+   "from": "src/plants/regions.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "holm_oak",
+   "name": "Holm Oak",
+   "latin": "Quercus ilex",
+   "from": "src/plants/regions.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "aleppo_pine",
+   "name": "Aleppo Pine",
+   "latin": "Pinus halepensis",
+   "from": "src/plants/regions.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "english_yew",
+   "name": "English Yew",
+   "latin": "Taxus baccata",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "hemlock",
+   "atlas": "hemlock",
+   "notes": "flat-needled: drawn with the hemlock’s sprays"
+  },
+  {
+   "id": "sweet_chestnut",
+   "name": "Sweet Chestnut",
+   "latin": "Castanea sativa",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "small_leaved_lime",
+   "name": "Small-leaved Lime",
+   "latin": "Tilia cordata",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "silver_birch",
+   "name": "Silver Birch",
+   "latin": "Betula pendula",
+   "from": "src/rules.js",
+   "lookalike": "wbirch",
+   "atlas": "birch",
+   "notes": "weeping"
+  },
+  {
+   "id": "golden_ash",
+   "name": "Golden Ash",
+   "latin": "Fraxinus excelsior",
+   "from": "src/rules.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "scots_pine",
+   "name": "Scots Pine",
+   "latin": "Pinus sylvestris",
+   "from": "src/rules.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "lombardy",
+   "name": "Lombardy",
+   "latin": "Populus nigra",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "italian_cypress",
+   "name": "Italian Cypress",
+   "latin": "Cupressus sempervirens",
+   "from": "src/rules.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "mediterranean_olive",
+   "name": "Mediterranean Olive",
+   "latin": "Olea europaea",
+   "from": "src/rules.js",
+   "lookalike": "smaple",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "european_beech",
+   "name": "European Beech",
+   "latin": "Fagus sylvatica",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "italian_stone_pine",
+   "name": "Italian Stone Pine",
+   "latin": "Pinus pinea",
+   "from": "src/rules.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "european_larch",
+   "name": "European Larch",
+   "latin": "Larix decidua",
+   "from": "src/rules.js",
+   "lookalike": "tamarack",
+   "atlas": "tamarack",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "norway_spruce",
+   "name": "Norway Spruce",
+   "latin": "Picea abies",
+   "from": "src/rules.js",
+   "lookalike": "wspruce",
+   "atlas": "wspruce",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "european_hornbeam",
+   "name": "European Hornbeam",
+   "latin": "Carpinus betulus",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "cork_oak",
+   "name": "Cork Oak",
+   "latin": "Quercus suber",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "black_alder",
+   "name": "Black Alder",
+   "latin": "Alnus glutinosa",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "swiss_stone_pine",
+   "name": "Swiss Stone Pine",
+   "latin": "Pinus cembra",
+   "from": "src/rules.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "mountain_birch",
+   "name": "Mountain Birch",
+   "latin": "Betula pubescens subsp. czerepanovii",
+   "from": "src/rules.js",
+   "lookalike": "wbirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "sessile_oak",
+   "name": "Sessile Oak",
+   "latin": "Quercus petraea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "turkey_oak",
+   "name": "Turkey Oak",
+   "latin": "Quercus cerris",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "redoak",
+   "notes": ""
+  },
+  {
+   "id": "downy_oak",
+   "name": "Downy Oak",
+   "latin": "Quercus pubescens",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "hungarian_oak",
+   "name": "Hungarian Oak",
+   "latin": "Quercus frainetto",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "pyrenean_oak",
+   "name": "Pyrenean Oak",
+   "latin": "Quercus pyrenaica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "portuguese_oak",
+   "name": "Portuguese Oak",
+   "latin": "Quercus faginea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "kermes_oak",
+   "name": "Kermes Oak",
+   "latin": "Quercus coccifera",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "norway_maple",
+   "name": "Norway Maple",
+   "latin": "Acer platanoides",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "tatar_maple",
+   "name": "Tatar Maple",
+   "latin": "Acer tataricum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "montpellier_maple",
+   "name": "Montpellier Maple",
+   "latin": "Acer monspessulanum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "austrian_pine",
+   "name": "Austrian Pine",
+   "latin": "Pinus nigra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "mountain_pine",
+   "name": "Mountain Pine",
+   "latin": "Pinus mugo",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "canary_island_pine",
+   "name": "Canary Island Pine",
+   "latin": "Pinus canariensis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "turkish_pine",
+   "name": "Turkish Pine",
+   "latin": "Pinus brutia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "serbian_spruce",
+   "name": "Serbian Spruce",
+   "latin": "Picea omorika",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bspruce",
+   "atlas": "bspruce",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "turkish_hazel",
+   "name": "Turkish Hazel",
+   "latin": "Corylus colurna",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "grey_alder",
+   "name": "Grey Alder",
+   "latin": "Alnus incana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "italian_alder",
+   "name": "Italian Alder",
+   "latin": "Alnus cordata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "white_beam",
+   "name": "White Beam",
+   "latin": "Sorbus aria",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "wild_service_tree",
+   "name": "Wild Service Tree",
+   "latin": "Sorbus torminalis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "service_tree",
+   "name": "Service Tree",
+   "latin": "Sorbus domestica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "bird_cherry",
+   "name": "Bird Cherry",
+   "latin": "Prunus padus",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "mahaleb_cherry",
+   "name": "Mahaleb Cherry",
+   "latin": "Prunus mahaleb",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "cherry_plum",
+   "name": "Cherry Plum",
+   "latin": "Prunus cerasifera",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "drawn in blossom in the source: summer is a plain green here"
+  },
+  {
+   "id": "european_crab_apple",
+   "name": "European Crab Apple",
+   "latin": "Malus sylvestris",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "almond_leaved_pear",
+   "name": "Almond-leaved Pear",
+   "latin": "Pyrus spinosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "european_white_elm",
+   "name": "European White Elm",
+   "latin": "Ulmus laevis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "wych_elm",
+   "name": "Wych Elm",
+   "latin": "Ulmus glabra",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "field_elm",
+   "name": "Field Elm",
+   "latin": "Ulmus minor",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "large_leaved_lime",
+   "name": "Large-leaved Lime",
+   "latin": "Tilia platyphyllos",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "silver_lime",
+   "name": "Silver Lime",
+   "latin": "Tilia tomentosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "oriental_hackberry",
+   "name": "Oriental Hackberry",
+   "latin": "Celtis tournefortii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "grey_willow",
+   "name": "Grey Willow",
+   "latin": "Salix cinerea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "goat_willow",
+   "name": "Goat Willow",
+   "latin": "Salix caprea",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "crack_willow",
+   "name": "Crack Willow",
+   "latin": "Salix euxina",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": "weeping"
+  },
+  {
+   "id": "manna_ash",
+   "name": "Manna Ash",
+   "latin": "Fraxinus ornus",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "narrow_leaved_ash",
+   "name": "Narrow-leaved Ash",
+   "latin": "Fraxinus angustifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "bay_laurel",
+   "name": "Bay Laurel",
+   "latin": "Laurus nobilis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "european_hop_hornbeam",
+   "name": "European Hop Hornbeam",
+   "latin": "Ostrya carpinifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "judas_tree",
+   "name": "Judas Tree",
+   "latin": "Cercis siliquastrum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "katsura",
+   "name": "Katsura",
+   "latin": "Cercidiphyllum japonicum",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "hinoki_cypress",
+   "name": "Hinoki Cypress",
+   "latin": "Chamaecyparis obtusa",
+   "from": "src/plants/field.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "chinese_pistache",
+   "name": "Chinese Pistache",
+   "latin": "Pistacia chinensis",
+   "from": "src/plants/field.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "kousa_dogwood",
+   "name": "Kousa Dogwood",
+   "latin": "Cornus kousa",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "japanese_cedar",
+   "name": "Japanese Cedar",
+   "latin": "Cryptomeria japonica",
+   "from": "src/plants/regions.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "japanese_beech",
+   "name": "Japanese Beech",
+   "latin": "Fagus crenata",
+   "from": "src/plants/regions.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "paperbark_maple",
+   "name": "Paperbark Maple",
+   "latin": "Acer griseum",
+   "from": "src/plants/specimens.js",
+   "lookalike": "smaple",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "tibetan_cherry",
+   "name": "Tibetan Cherry",
+   "latin": "Prunus serrula",
+   "from": "src/plants/specimens.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "lacebark_pine",
+   "name": "Lacebark Pine",
+   "latin": "Pinus bungeana",
+   "from": "src/plants/specimens.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "japanese_zelkova",
+   "name": "Japanese Zelkova",
+   "latin": "Zelkova serrata",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "dawn_redwood",
+   "name": "Dawn Redwood",
+   "latin": "Metasequoia glyptostroboides",
+   "from": "src/plants/woodlands.js",
+   "lookalike": "tamarack",
+   "atlas": "tamarack",
+   "notes": ""
+  },
+  {
+   "id": "cherry_bloom",
+   "name": "Cherry Bloom",
+   "latin": "Prunus serrulata",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "a flowering tree: drawn in leaf, without its blossom"
+  },
+  {
+   "id": "weeping_willow",
+   "name": "Weeping Willow",
+   "latin": "Salix babylonica",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": "weeping"
+  },
+  {
+   "id": "japanese_maple",
+   "name": "Japanese Maple",
+   "latin": "Acer palmatum",
+   "from": "src/rules.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
+   "id": "japanese_black_pine",
+   "name": "Japanese Black Pine",
+   "latin": "Pinus thunbergii",
+   "from": "src/rules.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "siberian_fir",
+   "name": "Siberian Fir",
+   "latin": "Abies sibirica",
+   "from": "src/rules.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": ""
+  },
+  {
+   "id": "sawtooth_oak",
+   "name": "Sawtooth Oak",
+   "latin": "Quercus acutissima",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_emperor_oak",
+   "name": "Japanese Emperor Oak",
+   "latin": "Quercus dentata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "mongolian_oak",
+   "name": "Mongolian Oak",
+   "latin": "Quercus mongolica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "oak",
+   "notes": ""
+  },
+  {
+   "id": "konara_oak",
+   "name": "Konara Oak",
+   "latin": "Quercus serrata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_evergreen_oak",
+   "name": "Japanese Evergreen Oak",
+   "latin": "Quercus myrsinifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "willow",
+   "notes": ""
+  },
+  {
+   "id": "japanese_blue_oak",
+   "name": "Japanese Blue Oak",
+   "latin": "Quercus glauca",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "fullmoon_maple",
+   "name": "Fullmoon Maple",
+   "latin": "Acer japonicum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "korean_maple",
+   "name": "Korean Maple",
+   "latin": "Acer pseudosieboldianum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "trident_maple",
+   "name": "Trident Maple",
+   "latin": "Acer buergerianum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "shantung_maple",
+   "name": "Shantung Maple",
+   "latin": "Acer truncatum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "cappadocian_maple",
+   "name": "Cappadocian Maple",
+   "latin": "Acer cappadocicum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "himalayan_maple",
+   "name": "Himalayan Maple",
+   "latin": "Acer caesium",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": ""
+  },
+  {
+   "id": "japanese_red_maple",
+   "name": "Japanese Red Maple",
+   "latin": "Acer pycnanthum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "red_snakebark_maple",
+   "name": "Red Snakebark Maple",
+   "latin": "Acer capillipes",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rmaple",
+   "atlas": "redmaple",
+   "notes": ""
+  },
+  {
+   "id": "ermans_birch",
+   "name": "Erman’s Birch",
+   "latin": "Betula ermanii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wbirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "dahurian_birch",
+   "name": "Dahurian Birch",
+   "latin": "Betula dahurica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "monarch_birch",
+   "name": "Monarch Birch",
+   "latin": "Betula maximowicziana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "japanese_cherry_birch",
+   "name": "Japanese Cherry Birch",
+   "latin": "Betula grossa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "manchurian_birch",
+   "name": "Manchurian Birch",
+   "latin": "Betula costata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": "weeping"
+  },
+  {
+   "id": "japanese_red_pine",
+   "name": "Japanese Red Pine",
+   "latin": "Pinus densiflora",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "jpine",
+   "atlas": "jpine",
+   "notes": ""
+  },
+  {
+   "id": "japanese_white_pine",
+   "name": "Japanese White Pine",
+   "latin": "Pinus parviflora",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "chinese_pine",
+   "name": "Chinese Pine",
+   "latin": "Pinus tabuliformis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "korean_pine",
+   "name": "Korean Pine",
+   "latin": "Pinus koraiensis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wpine",
+   "atlas": "wpine",
+   "notes": ""
+  },
+  {
+   "id": "chir_pine",
+   "name": "Chir Pine",
+   "latin": "Pinus roxburghii",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "rpine",
+   "atlas": "rpine",
+   "notes": ""
+  },
+  {
+   "id": "oriental_spruce",
+   "name": "Oriental Spruce",
+   "latin": "Picea orientalis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "wspruce",
+   "atlas": "wspruce",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "nordmann_fir",
+   "name": "Nordmann Fir",
+   "latin": "Abies nordmanniana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
+   "id": "korean_fir",
+   "name": "Korean Fir",
+   "latin": "Abies koreana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": ""
+  },
+  {
+   "id": "siberian_larch",
+   "name": "Siberian Larch",
+   "latin": "Larix sibirica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "tamarack",
+   "atlas": "tamarack",
+   "notes": ""
+  },
+  {
+   "id": "chinese_zelkova",
+   "name": "Chinese Zelkova",
+   "latin": "Zelkova schneideriana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "chinese_elm",
+   "name": "Chinese Elm",
+   "latin": "Ulmus parvifolia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "siberian_elm",
+   "name": "Siberian Elm",
+   "latin": "Ulmus pumila",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_elm",
+   "name": "Japanese Elm",
+   "latin": "Ulmus davidiana",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_hornbeam",
+   "name": "Japanese Hornbeam",
+   "latin": "Carpinus japonica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_hop_hornbeam",
+   "name": "Japanese Hop Hornbeam",
+   "latin": "Ostrya japonica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_linden",
+   "name": "Japanese Linden",
+   "latin": "Tilia japonica",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "japanese_snowbell",
+   "name": "Japanese Snowbell",
+   "latin": "Styrax japonicus",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_stewartia",
+   "name": "Japanese Stewartia",
+   "latin": "Stewartia pseudocamellia",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "japanese_pagoda_tree",
+   "name": "Japanese Pagoda Tree",
+   "latin": "Styphnolobium japonicum",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "golden_rain_tree",
+   "name": "Golden Rain Tree",
+   "latin": "Koelreuteria paniculata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "empress_tree",
+   "name": "Empress Tree",
+   "latin": "Paulownia tomentosa",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "dove_tree",
+   "name": "Dove Tree",
+   "latin": "Davidia involucrata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "round",
+   "notes": ""
+  },
+  {
+   "id": "chinese_tulip_tree",
+   "name": "Chinese Tulip Tree",
+   "latin": "Liriodendron chinense",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "smaple",
+   "atlas": "maple",
+   "notes": "leaf outline approximated (tulip)"
+  },
+  {
+   "id": "kobushi_magnolia",
+   "name": "Kobushi Magnolia",
+   "latin": "Magnolia kobus",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "star_magnolia",
+   "name": "Star Magnolia",
+   "latin": "Magnolia stellata",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "chinese_toon",
+   "name": "Chinese Toon",
+   "latin": "Toona sinensis",
+   "from": "src/plants/tree-records.js",
+   "lookalike": "ybirch",
+   "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "coconut_palm",
+   "name": "Coconut Palm",
+   "latin": "Cocos nucifera",
+   "from": "src/rules.js",
+   "lookalike": "mangrove",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "canary_island_date_palm",
+   "name": "Canary Island Date Palm",
+   "latin": "Phoenix canariensis",
+   "from": "src/rules.js",
+   "lookalike": "mangrove",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "california_fan_palm",
+   "name": "California Fan Palm",
+   "latin": "Washingtonia filifera",
+   "from": "src/rules.js",
+   "lookalike": "mangrove",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "cuban_royal_palm",
+   "name": "Cuban Royal Palm",
+   "latin": "Roystonea regia",
+   "from": "src/rules.js",
+   "lookalike": "mangrove",
+   "atlas": "birch",
+   "notes": ""
+  },
+  {
+   "id": "date_palm",
+   "name": "Date Palm",
+   "latin": "Phoenix dactylifera",
+   "from": "src/rules.js",
+   "lookalike": "mangrove",
+   "atlas": "birch",
+   "notes": ""
+  }
+ ],
+ "skipped_summary": {
+  "no name row (…) in the source": 7,
+  "translatable, but outside the first tranche (…)": 280,
+  "a conifer we have no foliage picture for (…)": 4,
+  "leaf form not represented": 28,
+  "a palm outside the first five (…)": 35,
+  "aerial roots and a spreading fig habit grown by code of its own": 7,
+  "an araucarian or podocarp foliage we have no picture for": 9,
+  "prop roots grown by code of its own": 3,
+  "a swollen or buttressed stem grown by code of its own": 13,
+  "already hand-tuned here as … (…)": 13,
+  "a rosette or monocot habit grown by code of its own": 6,
+  "already here as mangrove; theirs is grown by code of its own": 1,
+  "not a tree (…)": 2
+ },
+ "skipped": [
+  {
+   "name": "Quindío Wax Palm",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Andean Oak",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Polylepis",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Yellow Tingle",
+   "latin": "Eucalyptus guilfoylei",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sheoak",
+   "latin": "Allocasuarina fraseriana",
+   "why": "a conifer we have no foliage picture for (Allocasuarina)"
+  },
+  {
+   "name": "Firewood Banksia",
+   "latin": "Banksia menziesii",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Blackwood",
+   "latin": "Acacia melanoxylon",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Angelim",
+   "latin": "Dinizia excelsa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tonka Bean Tree",
+   "latin": "Dipteryx odorata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "West Indian Locust",
+   "latin": "Hymenaea courbaril",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Crabwood",
+   "latin": "Carapa guianensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Bigleaf Mahogany",
+   "latin": "Swietenia macrophylla",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Spanish Cedar",
+   "latin": "Cedrela odorata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cannonball Tree",
+   "latin": "Couroupita guianensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Hanging Pod Tree",
+   "latin": "Parkia pendula",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Virola surinamensis",
+   "latin": "Virola surinamensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Guiana Chestnut",
+   "latin": "Pachira aquatica",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Sandbox Tree",
+   "latin": "Hura crepitans",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Lemonwood",
+   "latin": "Calycophyllum spruceanum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pseudobombax munguba",
+   "latin": "Pseudobombax munguba",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Moriche Palm",
+   "latin": "Mauritia flexuosa",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Oenocarpus bataua",
+   "latin": "Oenocarpus bataua",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Peach Palm",
+   "latin": "Bactris gasipaes",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Walking Palm",
+   "latin": "Socratea exorrhiza",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Cupuaçu",
+   "latin": "Theobroma grandiflorum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ice Cream Bean",
+   "latin": "Inga edulis",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Brazilwood",
+   "latin": "Paubrasilia echinata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cariniana legalis",
+   "latin": "Cariniana legalis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Brazilian Peroba",
+   "latin": "Aspidosperma polyneuron",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Imbuia",
+   "latin": "Ocotea porosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silver Cecropia",
+   "latin": "Cecropia glaziovii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Heart of Palm",
+   "latin": "Euterpe edulis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Queen Palm",
+   "latin": "Syagrus romanzoffiana",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Geonoma schottiana",
+   "latin": "Geonoma schottiana",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Brazilian Pepper Tree",
+   "latin": "Schinus terebinthifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rio Grande Cherry",
+   "latin": "Eugenia involucrata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Purple Glory Tree",
+   "latin": "Pleroma granulosum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pleroma mutabile",
+   "latin": "Pleroma mutabile",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Brazilian Coral Tree",
+   "latin": "Erythrina speciosa",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Umbu Tree",
+   "latin": "Spondias tuberosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Myracrodruon urundeuva",
+   "latin": "Myracrodruon urundeuva",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Schinopsis brasiliensis",
+   "latin": "Schinopsis brasiliensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Amburana cearensis",
+   "latin": "Amburana cearensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Commiphora leptophloeos",
+   "latin": "Commiphora leptophloeos",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cenostigma pyramidale",
+   "latin": "Cenostigma pyramidale",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Leopard Tree",
+   "latin": "Libidibia ferrea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Erythrina velutina",
+   "latin": "Erythrina velutina",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pink Lapacho",
+   "latin": "Handroanthus impetiginosus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Licuri Palm",
+   "latin": "Syagrus coronata",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Pequi",
+   "latin": "Caryocar brasiliense",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Kielmeyera coriacea",
+   "latin": "Kielmeyera coriacea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sandpaper Tree",
+   "latin": "Curatella americana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Annona crassiflora",
+   "latin": "Annona crassiflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Hancornia speciosa",
+   "latin": "Hancornia speciosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Stryphnodendron adstringens",
+   "latin": "Stryphnodendron adstringens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Bowdichia virgilioides",
+   "latin": "Bowdichia virgilioides",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Baru Tree",
+   "latin": "Dipteryx alata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Nance",
+   "latin": "Byrsonima crassifolia",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Erythroxylum suberosum",
+   "latin": "Erythroxylum suberosum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Qualea parviflora",
+   "latin": "Qualea parviflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Magonia pubescens",
+   "latin": "Magonia pubescens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Hymenaea stigonocarpa",
+   "latin": "Hymenaea stigonocarpa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cockspur Coral Tree",
+   "latin": "Erythrina crista-galli",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Jelly Palm",
+   "latin": "Butia odorata",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Peruvian Pepper Tree",
+   "latin": "Schinus molle",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ombu",
+   "latin": "Phytolacca dioica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Vachellia caven",
+   "latin": "Vachellia caven",
+   "why": "leaf form not represented: wattle phyllodes and blossom"
+  },
+  {
+   "name": "Parapiptadenia rigida",
+   "latin": "Parapiptadenia rigida",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Vochysia divergens",
+   "latin": "Vochysia divergens",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Silver Trumpet Tree",
+   "latin": "Tabebuia aurea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Genip Tree",
+   "latin": "Genipa americana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pacara Earpod Tree",
+   "latin": "Enterolobium contortisiliquum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pseudobombax longiflorum",
+   "latin": "Pseudobombax longiflorum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Caranday Palm",
+   "latin": "Copernicia alba",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Chinese Fringetree",
+   "latin": "Chionanthus retusus",
+   "why": "leaf form not represented: bottlebrush flower spikes"
+  },
+  {
+   "name": "Chinese Wingnut",
+   "latin": "Pterocarya stenoptera",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Chinese Quince",
+   "latin": "Pseudocydonia sinensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Andean Alder",
+   "latin": "Alnus acuminata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Andean Walnut",
+   "latin": "Juglans neotropica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Trumpet Tree",
+   "latin": "Cecropia peltata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pink Trumpet Tree",
+   "latin": "Tabebuia rosea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Balsa",
+   "latin": "Ochroma pyramidale",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "South American Cedar",
+   "latin": "Cedrela fissilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cecropia sciadophylla",
+   "latin": "Cecropia sciadophylla",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mountain Immortelle",
+   "latin": "Erythrina poeppigiana",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Ant Tree",
+   "latin": "Triplaris americana",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Wild Fig",
+   "latin": "Ficus insipida",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Dipteryx micrantha",
+   "latin": "Dipteryx micrantha",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Swamp Immortelle",
+   "latin": "Erythrina fusca",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Jacaranda copaia",
+   "latin": "Jacaranda copaia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Mombin",
+   "latin": "Spondias mombin",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Amazon Grape",
+   "latin": "Pourouma cecropiifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Balsam of Peru",
+   "latin": "Myroxylon balsamum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "South American Sapote",
+   "latin": "Matisia cordata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Quinine Tree",
+   "latin": "Cinchona officinalis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Cinchona",
+   "latin": "Cinchona pubescens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Andean Cedar",
+   "latin": "Cedrela montana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Andean Podocarp",
+   "latin": "Podocarpus oleifolius",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Andean Coral Tree",
+   "latin": "Erythrina edulis",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Andesanthus lepidotus",
+   "latin": "Andesanthus lepidotus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Black Mangrove",
+   "latin": "Avicennia germinans",
+   "why": "prop roots grown by code of its own"
+  },
+  {
+   "name": "White Mangrove",
+   "latin": "Laguncularia racemosa",
+   "why": "prop roots grown by code of its own"
+  },
+  {
+   "name": "Rhizophora racemosa",
+   "latin": "Rhizophora racemosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Buttonwood",
+   "latin": "Conocarpus erectus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sea Hibiscus",
+   "latin": "Hibiscus tiliaceus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ceiba trischistandra",
+   "latin": "Ceiba trischistandra",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Ceiba insignis",
+   "latin": "Ceiba insignis",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Handroanthus chrysanthus",
+   "latin": "Handroanthus chrysanthus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Palo Santo",
+   "latin": "Bursera graveolens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Vachellia macracantha",
+   "latin": "Vachellia macracantha",
+   "why": "leaf form not represented: wattle phyllodes and blossom"
+  },
+  {
+   "name": "Buttercup Tree",
+   "latin": "Cochlospermum vitifolium",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Loxopterygium huasango",
+   "latin": "Loxopterygium huasango",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cavanillesia platanifolia",
+   "latin": "Cavanillesia platanifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Golden Wonder Tree",
+   "latin": "Senna spectabilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Polylepis reticulata",
+   "latin": "Polylepis reticulata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Polylepis incana",
+   "latin": "Polylepis incana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Polylepis pauta",
+   "latin": "Polylepis pauta",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Galápagos Tree Daisy",
+   "latin": "Scalesia pedunculata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ecuador Ivory Palm",
+   "latin": "Phytelephas aequatorialis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Solitary Açaí Palm",
+   "latin": "Euterpe precatoria",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Iriartea deltoidea",
+   "latin": "Iriartea deltoidea",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Attalea colenda",
+   "latin": "Attalea colenda",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Geonoma undata",
+   "latin": "Geonoma undata",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Bactris major",
+   "latin": "Bactris major",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Attalea butyracea",
+   "latin": "Attalea butyracea",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Ceroxylon vogelianum",
+   "latin": "Ceroxylon vogelianum",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Flame of the Forest",
+   "latin": "Butea monosperma",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Indian Gooseberry",
+   "latin": "Phyllanthus emblica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Arjun Tree",
+   "latin": "Terminalia arjuna",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Japanese Hemlock",
+   "latin": "Tsuga sieboldii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Japanese Fir",
+   "latin": "Abies firma",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Japanese Cherry",
+   "latin": "Prunus jamasakura",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Fuji Cherry",
+   "latin": "Prunus incisa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Longstalk Holly",
+   "latin": "Ilex pedunculosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Fony Baobab",
+   "latin": "Adansonia fony",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Madagascar Baobab",
+   "latin": "Adansonia madagascariensis",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Perrier’s Baobab",
+   "latin": "Adansonia perrieri",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Suarez Baobab",
+   "latin": "Adansonia suarezensis",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Za Baobab",
+   "latin": "Adansonia za",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Madagascar Bottle Tree",
+   "latin": "Moringa drouhardii",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Hildebrandt’s Moringa",
+   "latin": "Moringa hildebrandtii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Decary’s Delonix",
+   "latin": "Delonix decaryi",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Strawberry Snowball Tree",
+   "latin": "Dombeya cacuminum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Baron’s Rosewood",
+   "latin": "Dalbergia baronii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Giant Yellow Fig",
+   "latin": "Ficus lutea",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Madagascar Cycad",
+   "latin": "Cycas thouarsii",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Uapaca bojeri",
+   "latin": "Uapaca bojeri",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Golden Cane Palm",
+   "latin": "Chrysalidocarpus lutescens",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Chrysalidocarpus decipiens",
+   "latin": "Chrysalidocarpus decipiens",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Madagascar Cane Palm",
+   "latin": "Chrysalidocarpus madagascariensis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Baron’s Palm",
+   "latin": "Chrysalidocarpus baronii",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "High Plateau Coconut",
+   "latin": "Beccariophoenix alfredii",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Madagascar Window Palm",
+   "latin": "Beccariophoenix madagascariensis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Majesty Palm",
+   "latin": "Ravenea rivularis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Ravenea xerophila",
+   "latin": "Ravenea xerophila",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Tahina Palm",
+   "latin": "Tahina spectabilis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Satranala Palm",
+   "latin": "Satranala decussilvae",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Fish Poison Tree",
+   "latin": "Barringtonia asiatica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Delonix",
+   "latin": "Delonix floribunda",
+   "why": "leaf form not represented: wattle phyllodes and blossom"
+  },
+  {
+   "name": "Colville’s Glory",
+   "latin": "Colvillea racemosa",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Madagascar Elephant Tree",
+   "latin": "Operculicarya decaryi",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Operculicarya pachypus",
+   "latin": "Operculicarya pachypus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Beach Calophyllum",
+   "latin": "Calophyllum inophyllum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Madagascar Almond",
+   "latin": "Terminalia mantaly",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sacred Fir",
+   "latin": "Abies religiosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mexican Blue Pine",
+   "latin": "Pinus maximartinezii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mexican White Oak",
+   "latin": "Quercus polymorpha",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silver Tree",
+   "latin": "Leucadendron argenteum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tree Wisteria",
+   "latin": "Bolusanthus speciosus",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "White Stinkwood",
+   "latin": "Celtis africana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Bay Willow",
+   "latin": "Salix pentandra",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pacific Silver Fir",
+   "latin": "Abies amabilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pacific Dogwood",
+   "latin": "Cornus nuttallii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "California Buckeye",
+   "latin": "Aesculus californica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Eastern Redcedar",
+   "latin": "Juniperus virginiana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Atlantic White Cedar",
+   "latin": "Chamaecyparis thyoides",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Velvet Mesquite",
+   "latin": "Neltuma velutina",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Gumbo Limbo",
+   "latin": "Bursera simaruba",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Alaska Yellow Cedar",
+   "latin": "Callitropsis nootkatensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Coastal Sandalwood",
+   "latin": "Santalum ellipticum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Longleaf Pine",
+   "latin": "Pinus palustris",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Eastern Hemlock",
+   "latin": "Tsuga canadensis",
+   "why": "already hand-tuned here as hemlock (used to calibrate the mapping)"
+  },
+  {
+   "name": "Himalayan Blue Pine",
+   "latin": "Pinus wallichiana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "West Himalayan Spruce",
+   "latin": "Picea smithiana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Himalayan Horse Chestnut",
+   "latin": "Aesculus indica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Indian Rosewood",
+   "latin": "Dalbergia sissoo",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sydney Red Gum",
+   "latin": "Angophora costata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mountain Ash Eucalypt",
+   "latin": "Eucalyptus regnans",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Broad-leaved Paperbark",
+   "latin": "Melaleuca quinquenervia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Illawarra Flame Tree",
+   "latin": "Brachychiton acerifolius",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cape Chestnut",
+   "latin": "Calodendrum capense",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Real Yellowwood",
+   "latin": "Podocarpus latifolius",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Wild Plum",
+   "latin": "Harpephyllum caffrum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Camel Thorn",
+   "latin": "Vachellia erioloba",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Coihue",
+   "latin": "Nothofagus dombeyi",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Patagonian Cypress",
+   "latin": "Fitzroya cupressoides",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chilean Cedar",
+   "latin": "Austrocedrus chilensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Winter’s Bark",
+   "latin": "Drimys winteri",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Babul",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Ber Tree",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Hingot",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Grey Mangrove",
+   "why": "no name row (botanical name, regions) in the source"
+  },
+  {
+   "name": "Sitka Spruce",
+   "latin": "Picea sitchensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Western Hemlock",
+   "latin": "Tsuga heterophylla",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Box",
+   "latin": "Eucalyptus melliodora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Blakely’s Red Gum",
+   "latin": "Eucalyptus blakelyi",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sweet Thorn",
+   "latin": "Vachellia karroo",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "White Karee",
+   "latin": "Searsia pendulina",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Ipê",
+   "latin": "Handroanthus ochraceus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Pau-terra",
+   "latin": "Qualea grandiflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Valley Oak",
+   "latin": "Quercus lobata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mugga Ironbark",
+   "latin": "Eucalyptus sideroxylon",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Stringybark",
+   "latin": "Eucalyptus macrorhyncha",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Scribbly Gum",
+   "latin": "Eucalyptus haemastoma",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Spotted Gum",
+   "latin": "Corymbia maculata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Manna Gum",
+   "latin": "Eucalyptus viminalis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Old Man Banksia",
+   "latin": "Banksia serrata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Lilly Pilly",
+   "latin": "Syzygium smithii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silver Wattle",
+   "latin": "Acacia dealbata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Orchid Tree",
+   "latin": "Bauhinia variegata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sacred Fig",
+   "latin": "Ficus religiosa",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Fiddle-leaf Fig",
+   "latin": "Ficus lyrata",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Breadfruit",
+   "latin": "Artocarpus altilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Radiata Pine",
+   "latin": "Pinus radiata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Japanese Umbrella Pine",
+   "latin": "Sciadopitys verticillata",
+   "why": "a conifer we have no foliage picture for (Sciadopitys)"
+  },
+  {
+   "name": "Lancewood",
+   "latin": "Pseudopanax crassifolius",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Surinam Cherry",
+   "latin": "Eugenia uniflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Western Redcedar",
+   "latin": "Thuja plicata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Neem",
+   "latin": "Azadirachta indica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Mahogany",
+   "latin": "Khaya senegalensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Outeniqua Yellowwood",
+   "latin": "Afrocarpus falcatus",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Jarrah",
+   "latin": "Eucalyptus marginata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rubber Tree",
+   "latin": "Hevea brasiliensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Paper Birch",
+   "latin": "Betula papyrifera",
+   "why": "already hand-tuned here as wbirch (used to calibrate the mapping)"
+  },
+  {
+   "name": "Mango",
+   "latin": "Mangifera indica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tawa",
+   "latin": "Beilschmiedia tawa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Maple",
+   "latin": "Acer rubrum",
+   "why": "already hand-tuned here as rmaple (used to calibrate the mapping)"
+  },
+  {
+   "name": "River Red Gum",
+   "latin": "Eucalyptus camaldulensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Flat-top Acacia",
+   "latin": "Vachellia tortilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Atlas Cedar",
+   "latin": "Cedrus atlantica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Jacaranda",
+   "latin": "Jacaranda mimosifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Baobab",
+   "latin": "Adansonia digitata",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Coast Redwood",
+   "latin": "Sequoia sempervirens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ginkgo",
+   "latin": "Ginkgo biloba",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Monkey Puzzle",
+   "latin": "Araucaria araucana",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Dragon's Blood Tree",
+   "latin": "Dracaena cinnabari",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Indian Banyan",
+   "latin": "Ficus benghalensis",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Royal Poinciana",
+   "latin": "Delonix regia",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Bald Cypress",
+   "latin": "Taxodium distichum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Joshua Tree",
+   "latin": "Yucca brevifolia",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Red Mangrove",
+   "latin": "Rhizophora mangle",
+   "why": "already here as mangrove; theirs is grown by code of its own"
+  },
+  {
+   "name": "Bismarck Palm",
+   "latin": "Bismarckia nobilis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Rainbow Eucalyptus",
+   "latin": "Eucalyptus deglupta",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Golden Chain Tree",
+   "latin": "Laburnum anagyroides",
+   "why": "leaf form not represented: hanging flower racemes"
+  },
+  {
+   "name": "Kapok",
+   "latin": "Ceiba pentandra",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Douglas Fir",
+   "latin": "Pseudotsuga menziesii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Black Spruce",
+   "latin": "Picea mariana",
+   "why": "already hand-tuned here as bspruce (used to calibrate the mapping)"
+  },
+  {
+   "name": "Eastern White Pine",
+   "latin": "Pinus strobus",
+   "why": "already hand-tuned here as wpine (used to calibrate the mapping)"
+  },
+  {
+   "name": "Deodar Cedar",
+   "latin": "Cedrus deodara",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cabbage Tree",
+   "latin": "Cordyline australis",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Sugar Maple",
+   "latin": "Acer saccharum",
+   "why": "already hand-tuned here as smaple (used to calibrate the mapping)"
+  },
+  {
+   "name": "Sweetgum",
+   "latin": "Liquidambar styraciflua",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Southern Magnolia",
+   "latin": "Magnolia grandiflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Golden Trumpet Tree",
+   "latin": "Handroanthus chrysotrichus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silk Floss Tree",
+   "latin": "Ceiba speciosa",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Marula",
+   "latin": "Sclerocarya birrea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Moreton Bay Fig",
+   "latin": "Ficus macrophylla",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Norfolk Island Pine",
+   "latin": "Araucaria heterophylla",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Grandidier’s Baobab",
+   "latin": "Adansonia grandidieri",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Himalayan Birch",
+   "latin": "Betula utilis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Blue Palo Verde",
+   "latin": "Parkinsonia florida",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Paraná Pine",
+   "latin": "Araucaria angustifolia",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Persian Silk Tree",
+   "latin": "Albizia julibrissin",
+   "why": "leaf form not represented: silk-tree blossom"
+  },
+  {
+   "name": "Windmill Palm",
+   "latin": "Trachycarpus fortunei",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Fever Tree",
+   "latin": "Vachellia xanthophloea",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tamarack",
+   "latin": "Larix laricina",
+   "why": "already hand-tuned here as tamarack (used to calibrate the mapping)"
+  },
+  {
+   "name": "Golden Wattle",
+   "latin": "Acacia pycnantha",
+   "why": "leaf form not represented: wattle phyllodes and blossom"
+  },
+  {
+   "name": "Quiver Tree",
+   "latin": "Aloidendron dichotomum",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Brazil Nut Tree",
+   "latin": "Bertholletia excelsa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tasmanian Tree Fern",
+   "latin": "Dicksonia antarctica",
+   "why": "not a tree (Fern)"
+  },
+  {
+   "name": "Chilean Firebush",
+   "latin": "Embothrium coccineum",
+   "why": "leaf form not represented: firebush blossom"
+  },
+  {
+   "name": "Doum Palm",
+   "latin": "Hyphaene thebaica",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Snow Gum",
+   "latin": "Eucalyptus pauciflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Guanacaste",
+   "latin": "Enterolobium cyclocarpum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Açaí Palm",
+   "latin": "Euterpe oleracea",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Desert Ironwood",
+   "latin": "Olneya tesota",
+   "why": "leaf form not represented: flame-tree blossom crown"
+  },
+  {
+   "name": "Kauri",
+   "latin": "Agathis australis",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Lenga Beech",
+   "latin": "Nothofagus pumilio",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Loop-root Mangrove",
+   "latin": "Rhizophora mucronata",
+   "why": "prop roots grown by code of its own"
+  },
+  {
+   "name": "Jack Pine",
+   "latin": "Pinus banksiana",
+   "why": "already hand-tuned here as jpine (used to calibrate the mapping)"
+  },
+  {
+   "name": "Tualang",
+   "latin": "Koompassia excelsa",
+   "why": "a swollen or buttressed stem grown by code of its own"
+  },
+  {
+   "name": "Himalayan Rhododendron",
+   "latin": "Rhododendron arboreum",
+   "why": "leaf form not represented: rhododendron trusses"
+  },
+  {
+   "name": "Andean Polylepis",
+   "latin": "Polylepis tarapacana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silver Tree Fern",
+   "latin": "Cyathea dealbata",
+   "why": "not a tree (Fern)"
+  },
+  {
+   "name": "Chilean Wine Palm",
+   "latin": "Jubaea chilensis",
+   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
+  },
+  {
+   "name": "Traveller’s Tree",
+   "latin": "Ravenala madagascariensis",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Sea Grape",
+   "latin": "Coccoloba uvifera",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Argan Tree",
+   "latin": "Sideroxylon spinosum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sweet Orange",
+   "latin": "Citrus × sinensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Ghaf Tree",
+   "latin": "Prosopis cineraria",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mexican Weeping Pine",
+   "latin": "Pinus patula",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Alpine Ash",
+   "latin": "Eucalyptus delegatensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Karri",
+   "latin": "Eucalyptus diversicolor",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Messmate",
+   "latin": "Eucalyptus obliqua",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Blackbutt",
+   "latin": "Eucalyptus pilularis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tallowwood",
+   "latin": "Eucalyptus microcorys",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sydney Blue Gum",
+   "latin": "Eucalyptus saligna",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Grey Ironbark",
+   "latin": "Eucalyptus paniculata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Broad-leaved Ironbark",
+   "latin": "Eucalyptus fibrosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Gum",
+   "latin": "Eucalyptus leucoxylon",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Candlebark",
+   "latin": "Eucalyptus rubida",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mountain Grey Gum",
+   "latin": "Eucalyptus cypellocarpa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Swamp Gum",
+   "latin": "Eucalyptus ovata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Black Box",
+   "latin": "Eucalyptus largiflorens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "White Box",
+   "latin": "Eucalyptus albens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Grey Box",
+   "latin": "Eucalyptus microcarpa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Forest Red Gum",
+   "latin": "Eucalyptus tereticornis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rose Gum",
+   "latin": "Eucalyptus grandis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mountain Gum",
+   "latin": "Eucalyptus dalrympleana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Brown Stringybark",
+   "latin": "Eucalyptus baxteri",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Narrow-leaved Peppermint",
+   "latin": "Eucalyptus radiata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Broad-leaved Peppermint",
+   "latin": "Eucalyptus dives",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Tingle",
+   "latin": "Eucalyptus jacksonii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Wandoo",
+   "latin": "Eucalyptus wandoo",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Coral Gum",
+   "latin": "Eucalyptus torquata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Salmon Gum",
+   "latin": "Eucalyptus salmonophloia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sugar Gum",
+   "latin": "Eucalyptus cladocalyx",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Flowering Gum",
+   "latin": "Corymbia ficifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Lemon-scented Gum",
+   "latin": "Corymbia citriodora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Red Bloodwood",
+   "latin": "Corymbia gummifera",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Marri",
+   "latin": "Corymbia calophylla",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Dwarf Apple",
+   "latin": "Angophora hispida",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rough-barked Apple",
+   "latin": "Angophora floribunda",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Coastal Tea Tree",
+   "latin": "Leptospermum laevigatum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Swamp Paperbark",
+   "latin": "Melaleuca ericifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Narrow-leaved Paperbark",
+   "latin": "Melaleuca alternifolia",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Vine Maple",
+   "latin": "Acer circinatum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Yellow Birch",
+   "latin": "Betula alleghaniensis",
+   "why": "already hand-tuned here as ybirch (used to calibrate the mapping)"
+  },
+  {
+   "name": "Red Pine",
+   "latin": "Pinus resinosa",
+   "why": "already hand-tuned here as rpine (used to calibrate the mapping)"
+  },
+  {
+   "name": "White Spruce",
+   "latin": "Picea glauca",
+   "why": "already hand-tuned here as wspruce (used to calibrate the mapping)"
+  },
+  {
+   "name": "Red Spruce",
+   "latin": "Picea rubens",
+   "why": "already hand-tuned here as rspruce (used to calibrate the mapping)"
+  },
+  {
+   "name": "Balsam Fir",
+   "latin": "Abies balsamea",
+   "why": "already hand-tuned here as bfir (used to calibrate the mapping)"
+  },
+  {
+   "name": "Chinese Sweetgum",
+   "latin": "Liquidambar formosana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chinese Tallow Tree",
+   "latin": "Triadica sebifera",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Camphor Tree",
+   "latin": "Cinnamomum camphora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Indian Laburnum",
+   "latin": "Cassia fistula",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Indian Beech",
+   "latin": "Pongamia pinnata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Indian Almond",
+   "latin": "Terminalia catappa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Teak",
+   "latin": "Tectona grandis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sal",
+   "latin": "Shorea robusta",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Jackfruit",
+   "latin": "Artocarpus heterophyllus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chempedak",
+   "latin": "Artocarpus integer",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Durian",
+   "latin": "Durio zibethinus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rambutan",
+   "latin": "Nephelium lappaceum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Lychee",
+   "latin": "Litchi chinensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Longan",
+   "latin": "Dimocarpus longan",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mangosteen",
+   "latin": "Garcinia mangostana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Guava",
+   "latin": "Psidium guajava",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Strawberry Guava",
+   "latin": "Psidium cattleyanum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Java Plum",
+   "latin": "Syzygium cumini",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rose Apple",
+   "latin": "Syzygium jambos",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Wax Apple",
+   "latin": "Syzygium samarangense",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Malay Apple",
+   "latin": "Syzygium malaccense",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Starfruit",
+   "latin": "Averrhoa carambola",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tamarind",
+   "latin": "Tamarindus indica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cashew",
+   "latin": "Anacardium occidentale",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Soursop",
+   "latin": "Annona muricata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sugar Apple",
+   "latin": "Annona squamosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cherimoya",
+   "latin": "Annona cherimola",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sapodilla",
+   "latin": "Manilkara zapota",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "White Sapote",
+   "latin": "Casimiroa edulis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Grumichama",
+   "latin": "Eugenia brasiliensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Jaboticaba",
+   "latin": "Plinia cauliflora",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Black Sapote",
+   "latin": "Diospyros nigra",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Sausage Tree",
+   "latin": "Kigelia africana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Tulip Tree",
+   "latin": "Spathodea campanulata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Natal Mahogany",
+   "latin": "Trichilia emetica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Blackwood",
+   "latin": "Dalbergia melanoxylon",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Leadwood",
+   "latin": "Combretum imberbe",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Wild Fig",
+   "latin": "Ficus sycomorus",
+   "why": "aerial roots and a spreading fig habit grown by code of its own"
+  },
+  {
+   "name": "Weeping Boer-bean",
+   "latin": "Schotia brachypetala",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Shea Tree",
+   "latin": "Vitellaria paradoxa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Locust Bean",
+   "latin": "Parkia biglobosa",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Wild Date Plum",
+   "latin": "Diospyros mespiliformis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Kiaat",
+   "latin": "Pterocarpus angolensis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Cape Beech",
+   "latin": "Myrsine melanophloeos",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "African Pencil Cedar",
+   "latin": "Juniperus procera",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tree Fuchsia",
+   "latin": "Halleria lucida",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Msasa",
+   "latin": "Brachystegia spiciformis",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Rimu",
+   "latin": "Dacrydium cupressinum",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Kahikatea",
+   "latin": "Dacrycarpus dacrydioides",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Tōtara",
+   "latin": "Podocarpus totara",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  },
+  {
+   "name": "Mataī",
+   "latin": "Prumnopitys taxifolia",
+   "why": "a conifer we have no foliage picture for (Prumnopitys)"
+  },
+  {
+   "name": "Pūriri",
+   "latin": "Vitex lucens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Karaka",
+   "latin": "Corynocarpus laevigatus",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Mountain Cabbage Tree",
+   "latin": "Cordyline indivisa",
+   "why": "a rosette or monocot habit grown by code of its own"
+  },
+  {
+   "name": "Kōwhai",
+   "latin": "Sophora microphylla",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silver Beech",
+   "latin": "Nothofagus menziesii",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Antarctic Beech",
+   "latin": "Nothofagus antarctica",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Raulí",
+   "latin": "Nothofagus alpina",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Roble Beech",
+   "latin": "Nothofagus obliqua",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chilean Myrtle",
+   "latin": "Luma apiculata",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chilean Hazelnut",
+   "latin": "Gevuina avellana",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chilean Laurel",
+   "latin": "Laurelia sempervirens",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Chilean Plum Yew",
+   "latin": "Prumnopitys andina",
+   "why": "a conifer we have no foliage picture for (Prumnopitys)"
+  },
+  {
+   "name": "Brazilian Rosewood",
+   "latin": "Dalbergia nigra",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Silky Oak",
+   "latin": "Grevillea robusta",
+   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
+  },
+  {
+   "name": "Queensland Kauri",
+   "latin": "Agathis robusta",
+   "why": "an araucarian or podocarp foliage we have no picture for"
+  }
+ ]
+}

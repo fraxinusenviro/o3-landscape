@@ -1335,9 +1335,12 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   const under = new Map();
   function understory(id) { let l = under.get(id); if (l === undefined) { const all = FLORA[id] || [], tw = all.reduce((a, q) => a + q[0], 0); l = all.filter((q) => plantOf(q).kind >= 2); const sw = l.reduce((a, q) => a + q[0], 0); l.den = PL.BIOMES[id].trees * Math.min(0.5, sw / (tw || 1) * 3); if (!l.length) l = null; under.set(id, l); } return l; }
   /** The size and kind of a plant of the list, whether or not the engine is there to grow it. */
-  function plantOf(e) { const P = protos.get(pkey(e)); if (P) return P; const con = /spruce|fir|pine|hemlock|tamarack/.test(e[1]); let h = (FALLBACK_H[e[1]] || 1.2) * (e[4] || 1); if (e[2] === 'juvenile') h *= 0.4; if (e[3] === 'stunted') h *= 0.45; return { h, kind: kindOf(e[1], h), key: pkey(e) }; }
+  function plantOf(e) { const P = protos.get(pkey(e)); if (P) return P; const con = /spruce|fir|pine|hemlock|tamarack/.test(e[1]); let h = (FALLBACK_H[e[1]] || regH(e[1]) || 1.2) * (e[4] || 1); if (e[2] === 'juvenile') h *= 0.4; if (e[3] === 'stunted') h *= 0.45; return { h, kind: kindOf(e[1], h), key: pkey(e) }; }
   /** A plant's simple shape: 0 a conifer, 1 a broadleaf tree, 2 a shrub (under 4.5 m), 3 a column (a saguaro, over 2 m). */
-  function kindOf(sp, h) { return /saguaro/.test(sp) && h > 2 ? 3 : /spruce|fir|pine|hemlock|tamarack/.test(sp) ? 0 : h < 4.5 ? 2 : 1; }
+  function kindOf(sp, h) { return /saguaro/.test(sp) && h > 2 ? 3 : /spruce|fir|pine|hemlock|tamarack/.test(sp) || regCon(sp) ? 0 : h < 4.5 ? 2 : 1; }
+  // A species registered with the generator (veg/trees.js registerSpecies) and not in the tables above: its height and kind from its own preset.
+  function regH(sp) { try { return typeof VegTrees !== 'undefined' && VegTrees.WORLD_PRESETS[sp] ? VegTrees.speciesMeta(sp).fallbackH : 0; } catch (e) { return 0; } }
+  function regCon(sp) { try { return typeof VegTrees !== 'undefined' && !!VegTrees.WORLD_PRESETS[sp] && VegTrees.isConifer(sp); } catch (e) { return false; } }
 
   /* The plants of one small tile: grown from the biome, the same every time. Each is filed twice: as a simple shape
    * (drawn far off), and by its kind in one of four quarters of the tile (drawn near, each quarter at its own detail). */

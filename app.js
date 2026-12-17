@@ -959,7 +959,7 @@ const XRAY_KIND={nyfern:'fern',sensitive:'fern',bracken:'fern',cinnamon:'fern',o
   shrub:'shrub',alder:'shrub',heath:'shrub',tallshrub:'shrub',sapling:'shrub',forb:'ground',grass:'ground',sedge:'ground',rush:'ground',cattail:'ground',
   snag:'dead',log:'dead',stump:'dead',rock:'rock'};
 function xraySpecies(g){return g.veg?.species||g.desc?.species||g.name;}
-function xrayColor(g){if(!g.xcol){const k=xraySpecies(g);g.xcol=XRAY_COLORS[k]||XRAY_COLORS[XRAY_KIND[k]]||XRAY_COLORS[XRAY_KIND[g.name]]||[.6,.6,.6];}return g.xcol;}
+function xrayColor(g){if(!g.xcol){const k=xraySpecies(g);g.xcol=XRAY_COLORS[k]||XRAY_COLORS[XRAY_KIND[k]]||XRAY_COLORS[XRAY_KIND[g.name]]||(VegTrees.WORLD_PRESETS[k]&&VegTrees.speciesMeta(k).xray)||[.6,.6,.6];}return g.xcol;} // a registered species (veg/species-world.js) brings its own hue
 const VEG_APP_KEY={};for(const k in VEG_FOREST)if(!VEG_FOREST[k].ground&&!VEG_FOREST[k].shrub)VEG_APP_KEY[VEG_FOREST[k].veg]=k; // engine species → forest key
 const VEG_TREES=Object.keys(VEG_FOREST).filter(k=>!VEG_FOREST[k].ground&&!VEG_FOREST[k].shrub);
 /* The renderer's description of a veg species (bark texture layer, foliage atlas region, wind, translucency, the season's
@@ -1271,7 +1271,7 @@ const synthCanopy=(st,x,z)=>{const c=clamp(st.f.canopy,0,1.3),n=f01(x*.13+S.seed
   const u=st.f.understorey||0,m=f01(x*.21+1.7,z*.21+8.8);return u>.75&&m>.42?1.6+3.4*m*Math.min(u,1.6)/1.6:u>.05?.25+1.5*m*Math.min(1,u):.1;};
 const canH=(x,z)=>{const st=S.chm&&S.canopy==='chm'?paintedAt(x,z):null;return st?synthCanopy(st,x,z):chmAt(x,z);};
 const gisStand=(x,z)=>{const L=landJ(x,z);return L&&(L.stand||L.wet>.5)?(L.stand&&(L.stand.comp||L.stand.wet)?L.stand:L.wet>.5?{wet:true,comp:null}:null):null;};
-const standSpecies=st=>{if(st.comp){const w={};for(const k in st.comp)if(VEG_APP_KEY[k])w[VEG_APP_KEY[k]]=(w[VEG_APP_KEY[k]]||0)+st.comp[k];return weighted(w);}return st.wet?weighted({bspruce:.65,tamarack:.35}):null;};
+const standSpecies=st=>{if(st.comp){const w={};for(const k in st.comp){const f=VEG_APP_KEY[k]||VEG_APP_KEY[VegTrees.lookalike(k)];if(f)w[f]=(w[f]||0)+st.comp[k];}return weighted(w);}return st.wet?weighted({bspruce:.65,tamarack:.35}):null;};
 const landGate=(x,z,layer)=>{if(S.paintOnly){const P=landJ(x,z);if(!(P&&P.stand&&P.stand.painted))return 0;}const L0=landX(x,z);if(!L0)return 1;if(L0.road>.3)return 0;const L=landJ(x,z);return L.stand?L.stand.f[layer]:L.wet>.5?(layer==='canopy'?.15:.8):1;};
 const formIdx={};for(const sp of VEG_TREES){formIdx[sp]={};VEG_FOREST[sp].v.forEach(([,f],i)=>(formIdx[sp][f]=formIdx[sp][f]||[]).push(i));}
 const pickForm=(sp,weights)=>{let t=0;for(const k in weights)if(formIdx[sp][k])t+=weights[k];let r=rand()*t;for(const k in weights){if(!formIdx[sp][k])continue;r-=weights[k];if(r<=0){const a=formIdx[sp][k];return a[Math.floor(rand()*a.length)];}}return 0;};

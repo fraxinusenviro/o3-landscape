@@ -2,7 +2,7 @@
  * Generates plant prototypes off the main thread so streaming a forest never stalls the frame. Same code as
  * the main thread (VegEngine.buildPlant), so a prototype is bit-identical wherever it was built. */
 /* global importScripts, VegEngine */
-importScripts('core.js', 'atlas.js', 'trees.js', 'ferns.js', 'ecology.js', 'engine.js');
+importScripts('core.js', 'atlas.js', 'trees.js', 'species-world.js', 'ferns.js', 'ecology.js', 'engine.js');
 self.onmessage = (e) => {
   const { id, desc } = e.data;
   try {

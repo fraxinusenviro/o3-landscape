@@ -31,7 +31,7 @@
     terrain: '<path d="M2 19l6-10 4 6 3-4 7 8z"/>', grid: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>', image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
     cover: '<path d="M3 17c3-4 6 1 9-3s6-1 9-4"/><path d="M3 21h18"/><path d="M7 14v-3M12 13V9M17 11V8"/>', contours: '<path d="M3 17c3-4 6 1 9-3s6-1 9-4"/><path d="M3 12c3-4 6 1 9-3s6-1 9-4" opacity=".6"/><path d="M3 21c3-3 6 0 9-2s6 0 9-2" opacity=".6"/>',
     veg: '<path d="M12 21V11"/><path d="M12 11c-5 0-7-4-7-7 4 0 7 2 7 7zM12 13c4 0 7-3 7-6-4 0-7 2-7 6z"/>', tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>', fern: '<path d="M5 20C9 16 14 10 19 4"/><path d="M8 17l-3-1M10 14.500l-4-1.500M12.500 12l-4-2M15 9l-3-2M9 16l1 3M11.500 13.500l1.500 3.500M14 10.500l2 3M16.500 7.500l2 2"/>',
-    log: '<ellipse cx="6" cy="14" rx="3" ry="4"/><path d="M6 10h12a3 4 0 010 8H6"/><path d="M11 6l2 4"/>', brush: '<path d="M15 3l6 6-8.5 8.5-6-6z"/><path d="M6.5 11.5L3 15c-1 2 0 5 0 6 2 0 4 0 6-1l3.5-3.5"/>', points: '<circle cx="6" cy="7" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="18" cy="8" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="6" cy="19" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="18" cy="18" r="1.2"/>',
+    log: '<ellipse cx="6" cy="14" rx="3" ry="4"/><path d="M6 10h12a3 4 0 010 8H6"/><path d="M11 6l2 4"/>', brush: '<path d="M15 3l6 6-8.5 8.5-6-6z"/><path d="M6.5 11.5L3 15c-1 2 0 5 0 6 2 0 4 0 6-1l3.5-3.5"/>', cursor: '<path d="M5 3l14 8-6 2-2 6z"/>', points: '<circle cx="6" cy="7" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="18" cy="8" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="6" cy="19" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="18" cy="18" r="1.2"/>',
     water: '<path d="M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>', stream: '<path d="M6 3c0 5 6 5 6 9s-6 4-6 9"/><path d="M13 3c0 5 6 5 6 9s-6 4-6 9" opacity=".6"/>', drop: '<path d="M12 3s6 6.500 6 11a6 6 0 01-12 0c0-4.500 6-11 6-11z"/>',
     wet: '<path d="M4 18h16"/><path d="M7 18v-6M7 12l-2-3M7 13l2-3M13 18v-8M13 10l-2-3M13 11l2-3M18 18v-5M18 13l-1.500-2M18 14l1.500-2"/>', dash: '<path d="M4 16c3-8 13-8 16 0" stroke-dasharray="3 2.5"/>', flood: '<path d="M3 10l9-6 9 6"/><path d="M6 9v5M18 9v5"/><path d="M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
     layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/>', building: '<path d="M4 21V9l6-3v15M10 21V4l8 3v14M3 21h18"/>', pin: '<path d="M12 21s-6-6.200-6-11a6 6 0 0112 0c0 4.800-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
@@ -183,10 +183,10 @@
   edClose.addEventListener('click', () => (layout === 'mobile' ? setSheet(null) : toggleDock('right', false)));
 
   /* ---------------------------------------------------------------- tools: which is in hand (read from the buttons that own them) */
-  const TOOLS = { paint: ['Biome brush', 'brush'], scatter: ['Scatter models', 'points'], place: ['Place a model', 'cube'], identify: ['Identify', 'help'], pin: ['Drop pins', 'pin'] };
+  const TOOLS = { select: ['Select objects', 'cursor'], paint: ['Biome brush', 'brush'], scatter: ['Scatter models', 'points'], place: ['Place a model', 'cube'], identify: ['Identify', 'help'], pin: ['Drop pins', 'pin'] };
   const tbBtn = (k) => document.querySelector('#toolBar [data-tool="' + k + '"]');
   const isOn = (el) => !!el && el.classList.contains('on');
-  function tool() { if (isOn($s('bdSpray')) || (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'scatter')) return 'scatter'; for (const k of ['paint', 'place', 'identify', 'pin']) if (isOn(tbBtn(k))) return k; return null; }
+  function tool() { if (isOn($s('bdSpray')) || (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'scatter')) return 'scatter'; for (const k of ['paint', 'place', 'identify', 'pin']) if (isOn(tbBtn(k))) return k; return window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null; }
   const setTool = (k) => window.TerrainExplorer?.setTool?.(k);
   const dropTool = () => { const t = tool(); if (t) setTool(t); };
 
@@ -263,7 +263,7 @@
     dm('earthworks', { label: 'Edit', items: [EWfn('Undo', 'reset', (e) => e.undo(), 'Undo the last earthworks change'), EWfn('Redo', 'chevR', (e) => e.redo(), 'Redo')] }),
     ...WATERCOURSE.groups.slice(1).map((G) => dm('watercourse', G)), ...ROAD.groups.slice(1).map((G) => dm('road', G)), ...WATERBODY.groups.slice(1).map((G) => dm('waterbody', G))] };
   const TABS = [
-    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points'), fn('Earthworks', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'Earthworks: sculpt a design surface over the terrain and see the drainage follow')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
+    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [bd('bdSelect', 'Select', 'cursor'), tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points'), fn('Earthworks', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'Earthworks: sculpt a design surface over the terrain and see the drainage follow')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
     // VIEW: moving about and looking (was Navigate and View).
     { id: 'view', label: 'View', sec: 'move', groups: [NAV(false), { label: 'Options', items: [sw('avatarToggle', 'Figure', 'person', 'Show the walking figure'), sw('cruiseToggle', 'Cruise', 'play'), sw('toblerToggle', 'Hiking pace', 'gauge')] },
       { label: 'Pace and reach', items: [rg(4), rg(1), rg(2)] }, { label: 'Atmosphere', items: [tb('shadows'), tb('haze')] },
@@ -276,7 +276,7 @@
       { label: 'Surface', items: [sw('photoGroundToggle', 'Photo ground', 'image'), sw('coverToggle', 'Land cover', 'cover')] }] },
     DESIGN,
     // VEGETATION: what grows and what is placed (was Vegetation, Paint and Models).
-    { id: 'vegetation', label: 'Vegetation', sec: 'forest', groups: [NAV(true), { label: 'Paint', items: [tb('paint'), bd('bdSpray', 'Scatter', 'points'), tb('place'), bd('bdGrass', 'Grass', 'fern')] }, EDIT,
+    { id: 'vegetation', label: 'Vegetation', sec: 'forest', groups: [NAV(true), { label: 'Paint', items: [bd('bdSelect', 'Select', 'cursor'), tb('paint'), bd('bdSpray', 'Scatter', 'points'), tb('place'), bd('bdGrass', 'Grass', 'fern')] }, EDIT,
       { label: 'Forest', items: [FOREST_EYE, go('regenButton', 'Regenerate', 'refresh', 'Regrow the vegetation from a new seed'), sw('understoreyToggle', 'Ground veg', 'fern'), sw('deadwoodToggle', 'Deadwood', 'log')] },
       { label: 'Models', items: [go('glbButton', 'Import .glb', 'upload', 'Add your own 3D model (.glb)'), sw('wackyToggle', 'Wacky', 'egg'), fn('Browser', 'panelB', () => reveal('bottom', true), () => isOpen('bottom'), 'Show or hide the asset browser')] },
       { label: 'Sources', items: [go('cloudButton', 'LiDAR cloud', 'points', 'Read the classified LiDAR returns for this square'), tb('studio')] }, { label: 'View', items: [tb('xray'), tb('stands')] }] },
@@ -379,7 +379,7 @@
       { id: 'pins', label: 'Pins', icon: 'pin', focus: 'pinToggle', vis: pinVis, meta: () => { const n = $s('pinList')?.querySelectorAll('.pin-row').length || 0; return n ? n + ' pin' + (n === 1 ? '' : 's') : 'none dropped'; } }] },
     { id: 'models', label: 'Models', icon: 'cube', tab: 'models', items: () => [
       { id: 'rocks', label: 'Rocks and boulders', icon: 'rock', focus: 'rockSlider', meta: () => txt('rockValue') },
-      { id: 'placed', label: 'Placed models', icon: 'cube', focus: 'modelItem', meta: () => (S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed') },
+      !(window.OzoneScene && OzoneScene.treeEl) && { id: 'placed', label: 'Placed models', icon: 'cube', focus: 'modelItem', meta: () => (S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed') }, // with the Scene Designer, each placed object has a row of its own below (sceneobjects.js)
       ...importedItems(),
       { id: 'library', label: 'Plant library', icon: 'fern', focus: 'libraryList', meta: () => { const n = $s('libraryList')?.querySelectorAll('.library-row').length || 0; return n ? n + ' scanned plant' + (n === 1 ? '' : 's') : ''; } },
       $s('wackyToggle') && { id: 'wacky', label: 'Wacky objects', icon: 'egg', focus: 'wackyToggle', vis: chk('wackyToggle') }] },
@@ -414,6 +414,7 @@
     return out;
   }
   function tocRender(force) {
+    if (window.OzoneScene && OzoneScene.treeFilter) OzoneScene.treeFilter(lSearch.querySelector('input').value);
     const model = tocModel(), sig = JSON.stringify(model.map((g) => [g.G.id, g.gv, g.mixed, !!P.shut[g.G.id], g.none, g.items.map((i) => [i.id, i.label, i.m, i.v])])) + '|' + selected;
     if (!force && sig === tocSig) return; tocSig = sig; tocIndex = new Map(); const keep = tocEl.scrollTop, focus = document.activeElement?.dataset?.toc;
     tocEl.textContent = '';
@@ -438,6 +439,7 @@
       box.append(kids); tocEl.append(box);
     }
     if (!model.length) { const n = make('div', 'stu-none'); n.style.paddingLeft = '10px'; n.textContent = 'Nothing in the scene matches.'; tocEl.append(n); }
+    if (window.OzoneScene && OzoneScene.treeEl) tocEl.append(OzoneScene.treeEl(lSearch.querySelector('input').value)); // the placed objects, by asset: the Scene Designer's own rows
     tocEl.scrollTop = keep; if (focus) tocEl.querySelector('[data-toc="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
     lNote.textContent = txt('mapSize').toLowerCase();
   }
@@ -609,7 +611,7 @@
     const t = tool(); right.dataset.tool = t === 'paint' ? 'biome' : t || '';
     if (t !== toolWas) {
       toolWas = t;
-      if (t === 'paint' || t === 'scatter' || t === 'place') { setPane('tool'); if (layout !== 'mobile') reveal('right'); }   // a tool with options: show them
+      if (t === 'paint' || t === 'scatter' || t === 'place' || t === 'select') { setPane('tool'); if (layout !== 'mobile') reveal('right'); }   // a tool with options: show them
       else if (t) { if (pane === 'props') setPane('tool'); }   // a tool without options: what it does, and Put away
       else if (pane === 'tool') setPane(inHand());
       paneTool.innerHTML = 'Tool' + (t ? '<i></i>' : '');
@@ -617,7 +619,7 @@
     if (toolName.dataset.t !== String(t)) { toolName.dataset.t = String(t);   // only on a change: the button must not be replaced under a press
       toolName.innerHTML = svg(t ? TOOLS[t][1] : 'tools', 18) + '<span></span>'; toolName.lastChild.textContent = t ? TOOLS[t][0] : 'No tool in hand';
       if (t) { const b = make('button', 'stu-btn'); b.type = 'button'; b.textContent = 'Put away'; b.addEventListener('click', () => { dropTool(); afterTool(); }); toolName.append(b); } }
-    toolNote.textContent = t === 'identify' ? 'Click the ground to read what is there: coordinates, elevation, canopy height and what each loaded layer says.' : t === 'pin' ? 'Click the ground to drop a pin. The pins are listed under Map layers ▸ Pins, where they can be renamed and exported.' : t === 'paint' ? 'Choose the biome here or in the asset browser.' : t === 'place' || t === 'scatter' ? 'Choose the model in the asset browser.' : '';
+    toolNote.textContent = t === 'identify' ? 'Click the ground to read what is there: coordinates, elevation, canopy height and what each loaded layer says.' : t === 'pin' ? 'Click the ground to drop a pin. The pins are listed under Map layers ▸ Pins, where they can be renamed and exported.' : t === 'paint' ? 'Choose the biome here or in the asset browser.' : t === 'place' || t === 'scatter' ? 'Choose the model in the asset browser.' : t === 'select' ? 'Click an object in the view or in Contents. Drag it to move it; G, R and K make a drag move, turn or resize; the numbers are under Selection.' : '';
     toolNote.hidden = !toolNote.textContent; editorHead(); assetSync(); ctxSync();
   }
   window.addEventListener('ozone-brush', () => setTimeout(afterTool, 0)); window.addEventListener('ozone-placed', () => { tocRender(); ctxSync(); }); window.addEventListener('ozone-mode', () => setTimeout(() => { tocRender(true); ribbonSync(); }, 0));

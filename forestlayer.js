@@ -50,6 +50,11 @@
     ['tallmaple', 'smaple', 'mature', '', 1.5, 33, 1], ['openmaple', 'rmaple', 'mature', 'open', 0.7, 13, 1], ['mangrove', 'mangrove', 'mature', '', 1, 7, 1], ['youngfir', 'bfir', 'juvenile', '', 1, 5, 0], ['bogtamarack', 'tamarack', 'juvenile', 'stunted', 1, 4, 0],
   ];
   const ARCH = {}; ARCHETYPES.forEach((a, i) => { ARCH[a[0]] = i; });
+  /* The kind field is five bits and the rows above are the Acadian archetypes: a species REGISTERED with the generator
+   * (veg/trees.js registerSpecies, veg/species-world.js) is not a forest-layer archetype. Where a stand names one, it is
+   * drawn as the hand-tuned species it most resembles (its `lookalike`) if the generator is loaded here, and left out if not
+   * (this file also runs in a worker that has no generator). */
+  const look = (k) => { try { return typeof VegTrees !== 'undefined' && VegTrees.lookalike ? VegTrees.lookalike(k) : k; } catch (e) { return k; } };
   /* Each archetype is drawn as VARIANTS models (the same species and stage, another seed and growth form, as the Studio's
    * forest has them); a tree's variant is its own draw, and a cell files its trees by archetype and variant. */
   const VARIANTS = 3;
@@ -251,7 +256,7 @@
       { sp: { rmaple: 4, rspruce: 3, bfir: 2, wbirch: 1 }, h: 18, cc: 0.78, rgb: [50, 86, 50] }, { sp: { hemlock: 5, rspruce: 3, ybirch: 2 }, h: 22, cc: 0.88, rgb: [38, 70, 46] }, { sp: { wpine: 4, rspruce: 4, rmaple: 2 }, h: 24, cc: 0.7, rgb: [46, 80, 50] },
     ];
     const standAt = (x, z) => STANDS[Math.floor(hsh(Math.floor((x + 90 * vn(x / 200, z / 200, 5)) / 420), Math.floor((z + 90 * vn(x / 200, z / 200, 6)) / 420), 7) * STANDS.length) % STANDS.length];
-    const toW = (sp) => { const w = {}; for (const k in sp) w[ARCH[k]] = sp[k]; return w; };
+    const toW = (sp) => { const w = {}; for (const k in sp) { const i = ARCH[k] ?? ARCH[look(k)]; if (i != null) w[i] = (w[i] || 0) + sp[k]; } return w; }; // a species that is not an archetype (a registered one) is drawn as the archetype it resembles, or left out
     function classify(x, z) {
       if (x > W - 150 && z < 300) return { kind: 'nodata' }; if (lake(x, z) < 1) return { kind: 'water' };
       const bg = bog(x, z); if (bg < 0.62) return { kind: 'openbog' }; if (bg < 1) return { kind: 'treedbog' }; if (brook(x, z) < 6) return { kind: 'water' }; if (brook(x, z) < 55) return { kind: 'swamp' };

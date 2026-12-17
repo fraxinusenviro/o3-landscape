@@ -269,6 +269,13 @@
   const sec = document.getElementById('vegSection');
   const H = (strings, ...vals) => strings.reduce((a, s, i) => a + s + (i < vals.length ? vals[i] : ''), '');
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // The tree species, grouped: the hand-tuned Acadian ones, then the registered ones by where they grow.
+  const TREE_GROUPS = [['north-america', 'North America'], ['europe', 'Europe'], ['asia', 'Asia'], ['', 'Elsewhere']];
+  function treeOptions(sel) {
+    const all = allTrees(), groups = new Map([['Acadian forest', []], ...TREE_GROUPS.map((g) => [g[1], []])]);
+    for (const [k, p] of Object.entries(all)) { const m = VT.speciesMeta ? VT.speciesMeta(k) : { builtin: true }, g = m.builtin ? 'Acadian forest' : (TREE_GROUPS.find((q) => q[0] && (' ' + m.regions + ' ').includes(' ' + q[0] + ' ')) || TREE_GROUPS[TREE_GROUPS.length - 1])[1]; groups.get(g).push([k, p]); }
+    return [...groups].filter(([, l]) => l.length).map(([g, l]) => `<optgroup label="${esc(g)}">` + (g === 'Acadian forest' ? l : l.sort((a, b) => a[1].name.localeCompare(b[1].name))).map(([k, p]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('') + '</optgroup>').join('');
+  }
   function optionList(obj, sel) { return Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
   const stageNames = { sapling: 'Sapling', juvenile: 'Juvenile', mature: 'Mature', senescent: 'Senescent', fiddlehead: 'Fiddlehead (spring)' };
 
@@ -372,12 +379,12 @@
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (preview && !studio.hidden) preview.render(); }).observe($v('vegPreview'));
 
   /* ---- individual plant */
-  const isShrub = () => V.spec.kind === 'tree' && !!VT.SHRUB_PRESETS[V.spec.species], woody = (id) => VT.TREE_PRESETS[id] || VT.SHRUB_PRESETS[id];
-  function presets() { return V.spec.kind !== 'tree' ? VF.FERN_PRESETS : V.spec.shrub ? VT.SHRUB_PRESETS : VT.TREE_PRESETS; }
+  const isShrub = () => V.spec.kind === 'tree' && !!VT.SHRUB_PRESETS[V.spec.species], woody = (id) => VT.presetOf(id), allTrees = () => (VT.allTrees ? VT.allTrees() : VT.TREE_PRESETS); // every tree species: the hand-tuned and the registered (veg/species-world.js)
+  function presets() { return V.spec.kind !== 'tree' ? VF.FERN_PRESETS : V.spec.shrub ? VT.SHRUB_PRESETS : allTrees(); }
   function stages() { return V.spec.kind === 'tree' ? VT.STAGES : VF.FERN_STAGES; }
   function fillSpecimenSelectors() {
-    V.spec.shrub = isShrub() || (V.spec.kind === 'tree' && !!V.spec.shrub && !VT.TREE_PRESETS[V.spec.species]); document.querySelectorAll('[data-veg-kind]').forEach((b) => b.classList.toggle('active', b.dataset.vegKind === (V.spec.kind === 'tree' && V.spec.shrub ? 'shrub' : V.spec.kind)));
-    $v('vegSpecies').innerHTML = optionList(presets(), V.spec.species);
+    V.spec.shrub = isShrub() || (V.spec.kind === 'tree' && !!V.spec.shrub && !allTrees()[V.spec.species]); document.querySelectorAll('[data-veg-kind]').forEach((b) => b.classList.toggle('active', b.dataset.vegKind === (V.spec.kind === 'tree' && V.spec.shrub ? 'shrub' : V.spec.kind)));
+    $v('vegSpecies').innerHTML = V.spec.kind === 'tree' && !V.spec.shrub ? treeOptions(V.spec.species) : optionList(presets(), V.spec.species);
     $v('vegStage').innerHTML = stages().map((s) => `<option value="${s}"${s === V.spec.stage ? ' selected' : ''}>${stageNames[s]}</option>`).join('');
     $v('vegSeed').value = V.spec.seed; $v('vegHeadSeedNo').textContent = V.spec.seed;
     const tree = V.spec.kind === 'tree'; $v('vegFormRow').hidden = !tree;
@@ -386,6 +393,7 @@
   function schema() {
     if (V.spec.kind === 'fern') return VF.FERN_SCHEMA;
     const type = woody(V.spec.species).type;
+    if (VT.schemaFor) return VT.schemaFor(V.spec.species); // by type, and a palm's own controls
     return VT.TREE_SCHEMA.filter((f) => !(f.conifer && type !== 'conifer') && !(f.broadleaf && type !== 'broadleaf'));
   }
   const fmt = (f, v) => (f.step >= 1 ? Math.round(v) : v < 0.1 ? v.toFixed(3) : v.toFixed(2)) + (f.unit ? ' ' + f.unit : '');

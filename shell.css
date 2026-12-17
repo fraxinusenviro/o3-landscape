@@ -157,3 +157,40 @@ body[data-lab=veglab] #vegStudio{visibility:visible;position:fixed!important;ins
 body[data-lab=veglab] #vegStudio [data-veg-mode=place],body[data-lab=veglab] #vegStudioMax,body[data-lab=veglab] #vegHeadSeed{display:none}
 body[data-lab] .oz-explore-back{display:none!important}
 .veg-save-lib{border-color:#c9ee9d99!important;color:#c9ee9d!important}
+
+/* ---- The Scene Designer (sceneobjects.js): the Select tool's markers, the Selection pane, the objects in Contents, the scatter rules ---- */
+.oz-env-more{display:flex;margin-top:-4px}.oz-env-more .oz-link{margin-left:0;text-align:left}
+.ozs-empty .oz-chooser-card{width:min(520px,100%)}
+.ozs-empty-name{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:12px;color:#a9bdb5}
+.ozs-empty-name input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #89ad9a66;border-radius:6px;background:#0d1a1b;color:var(--ink,#e9f2ed);font:inherit;font-size:13px}
+.ozs-empty-sizes{display:flex;flex-wrap:wrap;gap:8px}
+.ozs-overlay{position:fixed;z-index:3;pointer-events:none;display:none}
+.ozs-tip{position:fixed;z-index:4;pointer-events:none;padding:3px 7px;border-radius:4px;background:#0b1513e6;border:1px solid #c9ee9d88;color:#eaf6dc;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozs-tip[hidden]{display:none}
+canvas.ozs-selecting{cursor:default}
+body[data-play] .ozs-overlay,body[data-play] .ozs-tip,html[data-kiosk] .ozs-overlay{display:none!important}
+.ozs-pane{display:flex;flex-direction:column;gap:10px;padding:10px 12px 14px;font-size:12px;color:#d3dfd8}
+.ozs-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.ozs-mode{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;border:1px solid rgba(210,232,226,.2);border-radius:6px;background:transparent;color:#d3dfd8;font-size:10.5px;position:relative}
+.ozs-mode:hover{border-color:#c9ee9d;color:#c9ee9d}.ozs-mode.on{background:#c9ee9d;border-color:#c9ee9d;color:#14271e;font-weight:600}
+.ozs-mode kbd{position:absolute;top:2px;right:4px;font:inherit;font-size:8.5px;opacity:.65}
+.ozs-what{display:flex;flex-direction:column;gap:2px;line-height:1.3}.ozs-what b{font-size:13px;color:#eef5ef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ozs-what small{font-size:10.5px;color:#93a8a0}
+.ozs-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.ozs-fields label{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#a9bdb5;min-width:0}.ozs-fields label span{color:#7f958c;font-size:9.5px;margin-left:4px;display:inline}
+.ozs-fields label{position:relative}.ozs-wide{grid-column:1/-1}
+.ozs-pane input[type=number],.ozs-pane input[type=text]{height:28px;min-width:0;width:100%;box-sizing:border-box;padding:0 7px;border:1px solid rgba(210,232,226,.2);border-radius:5px;background:#091412;color:#e6efe9;font:inherit;font-size:12px}
+.ozs-pane input:focus{border-color:#c9ee9d;outline:0}.ozs-pane input:disabled,.ozs-pane button:disabled{opacity:.45}
+.ozs-fields label.ozs-check,.ozs-check{display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#d3dfd8}.ozs-check input{accent-color:#c9ee9d;margin:0}.ozs-check small{flex-basis:100%;font-size:10px;color:#93a8a0}
+.ozs-acts{display:flex;gap:6px;flex-wrap:wrap}.ozs-acts .stu-btn{flex:1 1 auto;justify-content:center}.ozs-danger:hover{border-color:#ff9c8a!important;color:#ff9c8a!important}
+.ozs-snap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px}.ozs-snap input[type=number]{width:58px}.ozs-snap small{flex-basis:100%;font-size:10px;color:#93a8a0}
+.ozs-note{font-size:10px;line-height:1.45;color:#7f958c}
+.ozs-tree .ozs-g.shut .stu-caret svg{transform:rotate(-90deg)}.ozs-tree:not(.shut) .ozs-g:not(.shut)>.stu-row .stu-caret svg{transform:none}
+.ozs-tree .ozs-gh.has .stu-rl b{color:#c9ee9d}
+.ozs-it{padding-left:34px!important;min-height:26px}.ozs-n{font-size:9.5px;color:#6f857c;text-align:right;font-variant-numeric:tabular-nums}
+.ozs-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 6px 6px 46px;font-size:10px;color:#93a8a0}.ozs-pager .stu-btn{height:24px;padding:0 8px;font-size:10.5px}
+.ozs-selbar .bb-f.ozs-wide,.ozs-rules .bb-f.ozs-wide{grid-column:auto}
+.ozs-selbar .hstyle-button:disabled{opacity:.4}.ozs-selbar output{font-size:10px;color:#93a8a0;margin-left:4px}
+.bb-f.ozs-two{grid-template-columns:auto auto auto auto}.bb-f.ozs-two input[type=number]{width:50px}.bb-f.ozs-two i{font-style:normal;font-size:9.5px;color:#8fb19c}.bb-f.ozs-two em{font-style:normal;font-size:10px;color:#93a8a0}
+.ozs-pal-list{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;max-height:92px;overflow:auto}.ozs-pal-list small{color:#93a8a0;font-size:10px}
+.ozs-pal-row{display:flex;align-items:center;gap:5px}.ozs-pal-row b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}.ozs-pal-row input[type=number]{width:48px!important;height:22px!important}
+.ozs-x{width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:#93a8a0;padding:0;font-size:14px;line-height:1}.ozs-x:hover{background:#ffffff14;color:#fff}

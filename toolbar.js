@@ -55,10 +55,11 @@
   function setTool(t) {
     const cur = activeTool(), next = cur === t ? null : t;
     S.identify = next === 'identify'; if (typeof paintSetActive === 'function') paintSetActive(next === 'paint' || next === 'scatter' || next === 'grass', next === 'scatter' || next === 'grass' ? next : 'biome'); for (const [k, id] of Object.entries(TOOL_INPUT)) setInput(id, next === k);
+    if (window.OzoneScene && OzoneScene.toolSet) OzoneScene.toolSet(next === 'select' ? 'select' : null); // the Scene Designer's Select tool (sceneobjects.js)
     if (next === 'identify') { document.exitPointerLock?.(); showToast('Identify: click the ground to read what is there'); }
     if (!S.identify) hideProbe(); sync();
   }
-  function activeTool() { return typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' || PAINT.tool === 'grass' ? PAINT.tool : 'paint') : S.identify ? 'identify' : input('pinToggle')?.checked ? 'pin' : input('placeToggle')?.checked ? 'place' : null; }
+  function activeTool() { return typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' || PAINT.tool === 'grass' ? PAINT.tool : 'paint') : S.identify ? 'identify' : input('pinToggle')?.checked ? 'pin' : input('placeToggle')?.checked ? 'place' : window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null; }
 
   /* ---------------------------------------------------------------- the identify probe */
   const probe = document.createElement('div'); probe.className = 'probe'; probe.hidden = true;

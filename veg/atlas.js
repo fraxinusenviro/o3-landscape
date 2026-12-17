@@ -1,6 +1,6 @@
 /* Procedural Vegetation Engine — the foliage atlas (VegAtlas).
  *
- * One 2048 × 4864 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
+ * One 2048 × 6400 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
  * explorer samples: conifer shoots (spruce, fir, hemlock and tamarack branchlets, pine tufts),
  * broadleaf leaf clusters (sugar maple, red maple, birch), fern fronds, forest-floor forbs
  * and the understorey shrub. The LAYOUT (which rectangle holds what, as UV regions) is pure data and
@@ -17,7 +17,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 4864;
+  const ATLAS_W = 2048, ATLAS_H = 6400;
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -40,6 +40,18 @@
     // Hemlock and tamarack, the same two pictures, in the strip below (branchlets, then the single shoots under them).
     hemlock: [[0, 4608, 512, 4864], [0, 4096, 1024, 4608]],
     tamarack: [[512, 4608, 1024, 4864], [1024, 4096, 2048, 4608]],
+    // THE WORLD SPECIES' LEAVES (veg/species-world.js), in three rows added below the original 4864: nothing above moved, so
+    // every earlier region keeps its pixels. Leaf sprays like the maples' (twigs carrying life-size leaves): lobed oak (round
+    // lobes, two pictures; pointed, bristle-tipped red oak, one), pinnate ash (also walnut, hickory, locust, rowan), lance
+    // willow (also gum and olive), round poplar and aspen (also linden, redbud), palmate horse chestnut; and a scale-leaved
+    // cedar spray (arborvitae, cypress, juniper), which runs along its card like the conifers' sprays.
+    oak: [[0, 4864, 512, 5376], [512, 4864, 1024, 5376]],
+    ash: [[1024, 4864, 1536, 5376], [1536, 4864, 2048, 5376]],
+    willow: [[0, 5376, 512, 5888], [512, 5376, 1024, 5888]],
+    round: [[1024, 5376, 1536, 5888], [1536, 5376, 2048, 5888]],
+    cedar: [0, 5888, 1024, 6400],
+    redoak: [[1024, 5888, 1536, 6400]],
+    palmate: [[1536, 5888, 2048, 6400]],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -50,14 +62,16 @@
     rpine: PX.rpine.map((p) => region(p)), wpine: PX.wpine.map((p) => region(p)), jpine: PX.jpine.map((p) => region(p)),
     rspruce: PX.rspruce.map((p) => region(p, 2)), wspruce: PX.wspruce.map((p) => region(p, 2)), bspruce: PX.bspruce.map((p) => region(p, 2)), bfir: PX.bfir.map((p) => region(p, 2)),
     hemlock: PX.hemlock.map((p) => region(p, 2)), tamarack: PX.tamarack.map((p) => region(p, 2)),
+    oak: PX.oak.map((p) => region(p)), ash: PX.ash.map((p) => region(p)), willow: PX.willow.map((p) => region(p)), round: PX.round.map((p) => region(p)),
+    redoak: PX.redoak.map((p) => region(p)), palmate: PX.palmate.map((p) => region(p)), cedar: region(PX.cedar),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
-  REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W;
+  REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W; REG.cedar.u0 = PX.cedar[0] / ATLAS_W;
   for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
   // Which texture a tree's foliage cards use: shoot sprays run ALONG the card (alongU), leaf clusters face it.
   // TUFTS are pine shoot tips, round in section: drawn as three crossed cards about the shoot.
   // SHOOTS are spruce and fir branchlets (SHOOT_SPRAYS): set along the tree's own shoots, in a shallow V of two cards.
-  const SPRAYS = { spruce: true, flat: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
+  const SPRAYS = { spruce: true, flat: true, cedar: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
   const TUFTS = { rpine: true, wpine: true, jpine: true };
   const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
@@ -755,6 +769,116 @@
     return out;
   }
 
+  /* BROADLEAF SPRAYS OF THE WORLD SPECIES. The same picture as the maples' (paintMapleCluster): twigs leave the middle of the
+   * card, curve and fork, and carry their leaves as the species does; leaves are painted from the deepest up, each laying a
+   * contact shadow, shaded across its width and folded at the midrib, and painted again on the tilt canvas for the relief.
+   * What differs is the LEAF: its outline (half-width at t from the tip, 0, to the base, 1, in units of its length), whether
+   * it is compound (a rachis of leaflets: ash; leaflets from one point: horse chestnut), how the leaves sit on the twig
+   * (opposite pairs or alternate) and how long their stalks are (a poplar's leaf hangs on a long one).
+   *   L0: leaf (or whole compound leaf) length in pixels; step: spacing along the twig; pair: opposite;
+   *   pet: petiole range; fwd: how far the leaves lean toward the twig's tip; cA, cB: deep and top colour. */
+  const tri = (x) => 1 - Math.abs(2 * (x - Math.floor(x)) - 1);
+  const LEAF_SPRAYS = {
+    oak: { L0: 31, step: 19, pair: false, pet: [3, 6], fwd: 0.3, wide: 0.36, cA: [40, 78, 30], cB: [82, 120, 44], vein: 4,
+      hw: (t) => 0.37 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.68)), 0.8) * (0.48 + 0.52 * Math.pow(0.5 - 0.5 * Math.cos(TAU * 4 * t), 0.75)) + 0.02 * smoothstep(1, 0.9, t) * smoothstep(0, 0.04, t) },
+    redoak: { L0: 34, step: 21, pair: false, pet: [6, 11], fwd: 0.3, wide: 0.44, cA: [36, 74, 30], cB: [76, 114, 44], vein: 4,
+      hw: (t) => 0.46 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.7) * (0.3 + 0.7 * Math.pow(tri(3.5 * t + 0.5), 1.7)) + 0.025 * smoothstep(1, 0.9, t) * smoothstep(0, 0.03, t) },
+    willow: { L0: 40, step: 10, pair: false, pet: [2, 4], fwd: 0.55, wide: 0.1, cA: [52, 88, 40], cB: [110, 142, 70], vein: 0,
+      hw: (t) => 0.085 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.9) },
+    round: { L0: 20, step: 15, pair: false, pet: [10, 18], fwd: 0.1, wide: 0.47, cA: [46, 88, 30], cB: [100, 138, 46], vein: 3,
+      hw: (t) => 0.47 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.86))), 0.5) * smoothstep(0, 0.1, t) * (1 + 0.035 * tri(16 * t)) * (1 - 0.3 * smoothstep(0.86, 1, t)) },
+    ash: { L0: 66, step: 40, pair: true, pet: [4, 8], fwd: 0.25, wide: 0.42, cA: [40, 82, 32], cB: [84, 124, 48], vein: 0, leaflets: 4,
+      hw: (t) => 0.2 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.85) },
+    palmate: { L0: 50, step: 42, pair: true, pet: [14, 24], fwd: 0.1, wide: 0.7, cA: [38, 78, 30], cB: [80, 120, 44], vein: 0, fingers: 6,
+      hw: (t) => 0.2 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.55)), 0.85) * (1 + 0.04 * tri(14 * t)) },
+  };
+  function paintLeafSpray(ctx, ox, oy, r, kind, nctx) {
+    const K = LEAF_SPRAYS[kind], S = 512, cx = ox + S / 2, cy = oy + S / 2;
+    // one blade (or leaflet) of length L standing up from the origin, as a path on context c
+    const blade = (c, L) => { const N = 44; c.moveTo(0, -L); for (let i = 1; i <= N; i++) { const t = i / N; c.lineTo(K.hw(t) * L, -(1 - t) * L); } for (let i = N - 1; i >= 0; i--) { const t = i / N; c.lineTo(-K.hw(t) * L, -(1 - t) * L); } c.closePath(); };
+    // the parts of a leaf: [x, y, rotation, length] of each blade, in the leaf's own frame (stalk end at the origin, tip up)
+    const parts = (L) => {
+      if (K.leaflets) { const out = [[0, -L * 0.66, 0, L * 0.36]]; for (let k = 0; k < K.leaflets; k++) { const y = -L * (0.12 + 0.56 * k / (K.leaflets - 0.4)), l = L * (0.27 + 0.07 * Math.sin(Math.PI * (k + 0.6) / K.leaflets)); out.push([0, y, 1.0, l], [0, y, -1.0, l]); } return out; }
+      if (K.fingers) { const out = []; for (let k = 0; k < K.fingers; k++) { const a = (k / (K.fingers - 1) - 0.5) * 3.7; out.push([0, 0, a, L * (0.62 + 0.38 * Math.cos(a * 0.55))]); } return out; }
+      return [[0, 0, 0, L]];
+    };
+    const leafPath = (c, L) => { c.beginPath(); for (const [x, y, a, l] of parts(L)) { const ca = Math.cos(a), sa = Math.sin(a); c.save(); c.transform(ca, sa, -sa, ca, x, y); blade(c, l); c.restore(); } };
+    const twigs = [], leaves = [];
+    const twig = (x, y, a, len, bend, w) => { const pts = [[x, y]]; let ang = a; for (let d = 0; d < len; d += 6) { ang += bend * 6 / 100 + (r() - 0.5) * 0.09; x += Math.cos(ang) * 6; y += Math.sin(ang) * 6; pts.push([x, y, ang]); } twigs.push({ pts, w }); return pts; };
+    const leafOn = (pts) => {
+      let side = r() < 0.5 ? 1 : -1;
+      for (let i = Math.max(2, Math.round(pts.length * 0.16)); i < pts.length; i += Math.max(1, Math.round(K.step / 6 * (0.8 + r() * 0.4)))) {
+        const [x, y, ang] = pts[i], tipward = i / pts.length;
+        for (const sd of K.pair ? [-1, 1] : [side]) {
+          const la = ang + sd * (0.8 + r() * 0.5) * (1 - K.fwd) * (1 - 0.3 * tipward), pet = K.pet[0] + r() * (K.pet[1] - K.pet[0]);
+          leaves.push({ bx: x, by: y, x: x + Math.cos(la) * pet, y: y + Math.sin(la) * pet, rot: la + Math.PI / 2 + (r() - 0.5) * 0.5, L: K.L0 * (0.74 + r() * 0.46) * (0.88 + 0.2 * tipward), depth: clamp(0.15 + 0.55 * r() + 0.3 * tipward, 0, 1) });
+        }
+        side = -side;
+      }
+      const [x, y, ang] = pts[pts.length - 1]; leaves.push({ bx: x, by: y, x: x + Math.cos(ang) * 4, y: y + Math.sin(ang) * 4, rot: ang + Math.PI / 2 + (r() - 0.5) * 0.3, L: K.L0 * (0.95 + r() * 0.25), depth: 0.6 + 0.4 * r() });
+    };
+    const nMain = 6 + ((r() * 3) | 0), a0 = r() * TAU;
+    for (let i = 0; i < nMain; i++) {
+      const a = a0 + (i + (r() - 0.5) * 0.7) / nMain * TAU, len = 130 + r() * 78, main = twig(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, a, len, (r() - 0.5) * 1.1, 2.6);
+      leafOn(main);
+      let sd = r() < 0.5 ? 1 : -1;
+      for (let d = 34 + r() * 22; d < len - 30; d += 36 + r() * 30, sd = -sd) { const q = main[Math.min(main.length - 1, Math.round(d / 6))], sub = twig(q[0], q[1], q[2] + sd * (0.55 + r() * 0.4), Math.min(len - d, 45 + r() * 55), sd * (r() - 0.3) * 0.9, 1.5); leafOn(sub); }
+    }
+    for (const t of twigs) { ctx.strokeStyle = t.w > 2 ? '#4b3a26' : '#55452b'; ctx.lineWidth = t.w; ctx.lineCap = 'round'; ctx.beginPath(); t.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+    leaves.sort((a, b) => a.depth - b.depth);
+    const cA = K.cA, cB = K.cB, mixc = (t, m) => `rgb(${clamp((cA[0] + (cB[0] - cA[0]) * t) * m, 0, 255) | 0},${clamp((cA[1] + (cB[1] - cA[1]) * t) * m, 0, 255) | 0},${clamp((cA[2] + (cB[2] - cA[2]) * t * (t > 0.7 ? 0.8 : 1)) * m, 0, 255) | 0})`;
+    for (const f of leaves) {
+      ctx.strokeStyle = 'rgba(96,110,50,0.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.bx, f.by); ctx.lineTo(f.x, f.y); ctx.stroke();
+      ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.translate(f.x + 2.2, f.y + 3.2); ctx.rotate(f.rot); leafPath(ctx, f.L * 1.1); ctx.fillStyle = `rgba(4,16,8,${0.22 + 0.2 * f.depth})`; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+      const t = clamp(f.depth + (r() - 0.5) * 0.3, 0, 1), m = 0.6 + 0.5 * f.depth, tilt = (r() - 0.5) * 0.5, fold = 0.06 + r() * 0.1, W = f.L * K.wide;
+      const g = ctx.createLinearGradient(-W, 0, W, 0);
+      g.addColorStop(0, mixc(t, m * (1 - tilt - fold))); g.addColorStop(0.495, mixc(t, m * (1 - fold * 0.4))); g.addColorStop(0.505, mixc(t, m * (1 + fold * 0.4))); g.addColorStop(1, mixc(t, m * (1 + tilt + fold)));
+      leafPath(ctx, f.L); ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(12,28,10,0.3)'; ctx.lineWidth = 0.7; ctx.stroke();
+      // midribs (every blade), the side veins of a simple leaf, and a compound leaf's rachis
+      ctx.strokeStyle = `rgba(176,204,124,${0.2 + f.depth * 0.22})`; ctx.lineWidth = 0.8; ctx.beginPath();
+      for (const [x, y, a, l] of parts(f.L)) { ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(a) * l * 0.93, y - Math.cos(a) * l * 0.93); }
+      if (K.leaflets) { ctx.moveTo(0, 0); ctx.lineTo(0, -f.L * 0.68); }
+      for (let j = 1; j <= K.vein; j++) for (const sd of [-1, 1]) { const y = j / (K.vein + 1); ctx.moveTo(0, -f.L * y); ctx.lineTo(sd * f.L * K.hw(1 - y - 0.1) * 0.85, -f.L * (y + 0.1)); }
+      ctx.stroke(); ctx.restore();
+      if (nctx) { const ta = r() * TAU, tm = 0.5 * Math.sqrt(r()), tx = Math.cos(ta) * tm, ty = Math.sin(ta) * tm, ax = Math.cos(f.rot), ay = Math.sin(f.rot), fd = 0.16 + r() * 0.14;
+        const col = (sg) => `rgb(${clamp(128 + (tx + sg * fd * ax) * 127, 0, 255) | 0},${clamp(128 + (ty + sg * fd * ay) * 127, 0, 255) | 0},${(60 + 195 * f.depth) | 0})`;
+        nctx.save(); nctx.translate(f.x, f.y); nctx.rotate(f.rot); const g2 = nctx.createLinearGradient(-W, 0, W, 0); g2.addColorStop(0, col(-1)); g2.addColorStop(0.5, col(-1)); g2.addColorStop(0.5, col(1)); g2.addColorStop(1, col(1));
+        leafPath(nctx, f.L); nctx.fillStyle = g2; nctx.fill(); nctx.restore(); }
+    }
+  }
+  /* A SCALE-LEAVED SPRAY (arborvitae, cypress, juniper): a flat fan of branchlets, each clothed in overlapping scales, dividing
+   * again and again in one plane and widest beyond its middle. Painted like the flat needle spray: the shoot runs along the
+   * card from its base at the left edge; a dark layer, a mid layer and the pale new growth at the branchlet tips. */
+  function paintCedarSpray(ctx, ox, oy, r) {
+    const W = 1000, H = 512, cy = oy + H / 2, half = (s) => 232 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 1.15))), 0.6);
+    const shoots = [], add = (x, y, a, L, order) => {
+      const pts = [[x, y]]; let ang = a; const n = Math.max(2, Math.round(L / 9));
+      for (let i = 1; i <= n; i++) { ang += (r() - 0.5) * 0.1; x += Math.cos(ang) * L / n; y += Math.sin(ang) * L / n; if (Math.abs(y - cy) > half((x - ox) / W) + 4 || x > ox + W - 8) break; pts.push([x, y]); }
+      if (pts.length < 2) return; shoots.push({ pts, order });
+      if (order >= 3) return;
+      let side = r() < 0.5 ? 1 : -1; const gap = order === 0 ? 30 : order === 1 ? 17 : 12;
+      for (let d = gap * (0.5 + r()); d < L * 0.94; d += gap * (0.8 + 0.4 * r()), side = -side) { const q = pts[Math.min(pts.length - 1, Math.round(d / L * n))]; if (!q) break; add(q[0], q[1], a + side * (0.62 + r() * 0.2), (L - d) * (order === 0 ? 0.52 : 0.46) + 8, order + 1); }
+    };
+    add(ox, cy, 0, W - 14, 0);
+    ctx.lineCap = 'round';
+    for (const sh of shoots) if (sh.order < 2) strokeLine(ctx, sh.pts, '#4a3828', sh.order ? 2.2 : 5.5);
+    const dark = ['#15301a', '#183420', '#132c1c'], mid = ['#285230', '#2e5a34', '#24492c', '#32603a'], pale = ['#5a8450', '#668f58'];
+    shoots.sort((a, b) => a.order - b.order);
+    for (const pass of [0, 1, 2]) for (const sh of shoots) {
+      const pts = sh.pts, w = [7.5, 6.6, 5.6, 4.8][sh.order];
+      if (pass === 2) { // the scales, as short pale ticks alternating across the branchlet, and its paler tip
+        ctx.strokeStyle = pale[(r() * pale.length) | 0]; ctx.lineWidth = 1.2; ctx.beginPath();
+        for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, sd = i % 2 ? 1 : -1; ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2); ctx.lineTo((x0 + x1) / 2 + (nx * sd * 0.6 + dx / l * 0.5) * w * 0.4, (y0 + y1) / 2 + (ny * sd * 0.6 + dy / l * 0.5) * w * 0.4); }
+        ctx.stroke();
+        if (sh.order >= 2) { const a = pts[pts.length - 2], b = pts[pts.length - 1]; ctx.lineWidth = w * 0.5; ctx.beginPath(); ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+        continue;
+      }
+      strokeLine(ctx, pts, pass ? mid[(r() * mid.length) | 0] : dark[(r() * dark.length) | 0], pass ? w * 0.62 : w);
+    }
+  }
+
   /* Paint the whole atlas. `canvasFactory(w, h)` returns a canvas (document or OffscreenCanvas). `scans` (optional) holds
    * prepared scanned leaves by species — { maple, redmaple, birch } from prepareScans; a species without them is drawn.
    * `pictures` (optional) holds conifer pictures read from CONIFER_PICTURES' files: { rspruce: [{ img, depth }, …], … }, in
@@ -775,6 +899,9 @@
     PX.forb.forEach((p, i) => clip(p, 4, () => paintForb(ctx, p[0], p[1], r, ['flower', 'leaf', 'flower', 'berry'][i])));
     clip(PX.shrub, 6, () => paintShrubCluster(ctx, PX.shrub[0], PX.shrub[1], r));
     const rf = rng(5531); clip(PX.flat, 6, () => paintFlatSpray(ctx, PX.flat[0], PX.flat[1], rf));
+    // The world species' sprays, each from its own seed: the draws above are not disturbed, so the earlier pictures are unchanged.
+    for (const [k, seed] of [['oak', 8111], ['redoak', 8219], ['ash', 8311], ['willow', 8419], ['round', 8521], ['palmate', 8623]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 6, () => paintLeafSpray(ctx, p[0], p[1], rt, k, nctx)); });
+    { const rt = rng(8731); clip(PX.cedar, 6, () => paintCedarSpray(ctx, PX.cedar[0], PX.cedar[1], rt)); }
     // Conifer pictures: from a file where one was read (its depth map drawn alongside), else painted.
     let dctx = null; const toned = [];
     const picture = (k, i, p) => {
@@ -794,7 +921,8 @@
     const dep = dctx ? dctx.getImageData(0, 0, ATLAS_W, ATLAS_H).data : null;
     // Average opaque colour per region (solid crown mass, distant models), then bleed it
     // into transparent texels so mipmaps don't darken the cut-out edges.
-    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack };
+    const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack,
+      oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar] };
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
       const s = [0, 0, 0]; let n = 0;
@@ -822,5 +950,5 @@
     return { width: ATLAS_W, height: ATLAS_H, pixels: new Uint8Array(d.buffer), relief, avg };
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, prepareScans };
+  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, prepareScans };
 });

@@ -50,7 +50,9 @@
   function catalogue(src) {
     const S = src || {}, out = [], add = (e) => out.push({ latin: '', sub: '', lab: null, source: 'OZONE', licence: '', url: '', triangles: null, far: false, height: null, file: '', about: '', tags: [], ...e });
     for (const m of (S.library && S.library.models) || []) add({ id: 'lib:' + m.id, name: m.name, category: ROLE_CATEGORY[m.role] || 'herbs', sub: cap(m.role), type: 'static', source: m.source || '', licence: m.licence || '', url: m.url || '', triangles: m.triangles || null, far: !!m.far, height: span(m.height || m.size), file: 'library/' + m.file, lodFiles: ['library/' + m.file].concat(m.far ? ['library/' + m.far] : []), variants: m.variants || '', tags: ['scanned', m.role].filter(Boolean) });
-    for (const [id, p] of Object.entries(S.trees || {})) add({ id: 'tree:' + id, name: p.name, latin: p.latin || '', category: 'trees', sub: cap(p.type), type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: [p.type, 'procedural'].filter(Boolean), about: 'Grown from a seed by the vegetation engine, at four growth stages and three levels of detail.' });
+    for (const [id, p] of Object.entries(S.trees || {})) { const m = (S.speciesMeta && S.speciesMeta(id)) || {}, world = !!m.source; // a registered species (veg/species-world.js) carries where it grows and whose recipe it was
+      add({ id: 'tree:' + id, name: p.name, latin: p.latin || '', category: 'trees', sub: p.palm ? 'Palm' : cap(p.type), type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: [p.type, p.palm ? 'palm' : '', 'procedural', ...(m.regions || '').split(' ')].filter(Boolean), ...(world ? { source: m.source, licence: 'MIT' } : {}),
+        about: world ? 'Grown from a seed by the vegetation engine, from a recipe translated from ' + m.source + '. ' + [m.habitats, m.traits].filter(Boolean).join('; ') + '.' : 'Grown from a seed by the vegetation engine, at four growth stages and three levels of detail.' }); }
     for (const [id, p] of Object.entries(S.shrubs || {})) add({ id: 'shrub:' + id, name: p.name, latin: p.latin || '', category: 'shrubs', sub: cap(p.type), type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: [p.type, 'procedural', 'shrub'].filter(Boolean), about: 'A woody shrub grown by the tree generator from its own preset.' });
     for (const [id, p] of Object.entries(S.ferns || {})) add({ id: 'fern:' + id, name: p.name, latin: p.latin || '', category: 'herbs', sub: 'Fern', type: 'procedural', lab: 'veglab', species: id, kind: 'fern', tags: ['fern', 'procedural'], about: 'Fronds grown from a seed, with fertile fronds and seasons.' });
     for (const [id, c] of Object.entries(S.communities || {})) { const sp = new Set(); for (const k of ['canopy', 'understorey', 'ground']) for (const s of Object.keys((c[k] && c[k].species) || {})) sp.add(s);
@@ -254,7 +256,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   async function load() {
     if (!fetched) { const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null); fetched = Promise.all([get('library/index.json'), get('structures/index.json')]); }
     const [library, structures] = await fetched, VT = window.VegTrees || {}, L = window.OzoneLithos || {}; await loadModels();
-    entries = A.catalogue({ library, structures, trees: VT.TREE_PRESETS, shrubs: VT.SHRUB_PRESETS, ferns: (window.VegFerns || {}).FERN_PRESETS, communities: (window.VegEcology || {}).COMMUNITIES, rocks: (window.OzoneRockGen || {}).KINDS,
+    entries = A.catalogue({ library, structures, trees: VT.allTrees ? VT.allTrees() : VT.TREE_PRESETS, speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, ferns: (window.VegFerns || {}).FERN_PRESETS, communities: (window.VegEcology || {}).COMMUNITIES, rocks: (window.OzoneRockGen || {}).KINDS,
       formations: L.PRESETS, boulders: L.BOULDERS, vehicles: (window.OzonePlanetDrive || {}).SPECS, figures: (window.OzoneFigure || {}).FIGURES, skies: (window.OzoneAtmosphere || {}).SKIES, definitions: defs, imported: models, materials: A.materials(G('GROUND_LAYERS')) });
   }
 
@@ -416,6 +418,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     }
     row('Source', e.source); row('Licence', e.licence); row('File', e.file); if (e.imported) { row('File size', A.fmtBytes(e.bytes)); row('Brought in', e.imported.added ? new Date(e.imported.added).toLocaleDateString() : ''); row('In Studio', SESSION.has(e.imported.id) ? 'in the Models list (Imported models)' : engine() ? 'not read this session' : ''); }
     if (e.species && Array.isArray(e.species)) row('Species', e.species.length + ' in its canopy, understorey and ground layer');
+    if (window.OzoneScene && OzoneScene.placeFromLibrary && OzoneScene.placeable(e.id)) acts.append(el('button', { type: 'button', class: 'ozh-btn', title: 'Close the library and click the ground in Studio to place this (sceneobjects.js)', onclick: () => OzoneScene.placeFromLibrary(e.id), text: 'Place in Studio' }));
     if (e.lab === 'veglab' && window.VegApp) acts.append(el('button', { type: 'button', class: 'ozh-btn', onclick: () => editInLab(e), text: 'Edit in Lab' }));
     if (e.type === 'procedural') acts.append(el('button', { type: 'button', class: 'ozh-btn ghost', title: 'Keep a copy of this species as a definition of your own, to change in the Lab', onclick: () => { const d = saveDefinition({ name: e.name + ' (mine)', latin: e.latin, lab: 'veglab', preset: { kind: e.kind, species: e.species, stage: 'mature', form: e.kind === 'tree' ? 'forest' : undefined, seed: 7, overrides: {} } }); F.sel = 'def:' + d.id; refresh(); toast(`“${d.name}” added to your definitions`); }, text: 'Duplicate' }));
     let extra = null;
@@ -485,7 +488,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   /** Open the library. `from`: 'home' (the way back is Home) or 'studio' (it closes to the project in hand). */
   async function open(from) { back = from || (SH.isHome() ? 'home' : 'studio'); box.hidden = false; document.body.dataset.assets = '1'; await loadThumbs(); await refresh(); pruneThumbs(); const s = document.getElementById('ozAssetSearch'); if (s) s.focus({ preventScroll: true }); }
-  function close() { box.hidden = true; delete document.body.dataset.assets; clearTimeout(typing); dropGL(); box.replaceChildren(); if (back === 'home' && !SH.isHome()) SH.home(); }
+  function close(stay) { box.hidden = true; delete document.body.dataset.assets; clearTimeout(typing); dropGL(); box.replaceChildren(); if (stay !== true && back === 'home' && !SH.isHome()) SH.home(); } // stay: the caller goes on into Studio (Place in Studio)
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target.id === 'ozAssetSearch' && e.target.value)) { e.stopPropagation(); close(); } });
 
   /* ------------------------------------------------------------------------------------- the Vegetation Lab */
@@ -508,6 +511,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   SH.register({ id: 'assets', name: 'Asset Library', about: 'Every plant, stone, structure, vehicle, sky and community the engine draws — and the plants you have made', group: 'library', icon: 'assets', open: () => open('home') });
   SH.register({ id: 'veglab', name: 'Vegetation Lab', about: 'Grow a tree, shrub or fern: architecture, foliage, growth stage and levels of detail — and save it to the library', group: 'lab', icon: 'veglab', open: () => openLab() });
-  window.OzoneAssetsUI = { open, close, openLab, saveDefinition, definitions: () => defs.slice(), entries: async () => { await load(); return entries.slice(); },
+  window.OzoneAssetsUI = { open, close, openLab, saveDefinition, definitions: () => defs.slice(), sessionId: (rec) => SESSION.get(rec) || null, recordOf: (glb) => { for (const [r, g] of SESSION) if (g === glb) return r; return null; }, entries: async () => { await load(); return entries.slice(); },
     importModel, models: async () => { await loadModels(); return models.slice(); }, tags: () => JSON.parse(JSON.stringify(utags)), collections: () => JSON.parse(JSON.stringify(colls)) };
 })();

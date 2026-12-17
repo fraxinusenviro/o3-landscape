@@ -232,7 +232,7 @@
   const CLASS_NAMES = { forest: 'Forest', harvest: 'Recent harvest', brush: 'Brush / regeneration', dead: 'Dead or dying forest', treated: 'Treated (thinned, planted)', meadow: 'Meadow', barren: 'Barren / rock', bog: 'Bog and fen',
     oldfield: 'Old field', agri: 'Agriculture', water: 'Water', coastal: 'Coastal (beach, dune, marsh)', urban: 'Developed', utility: 'Utility corridor' };
   const CONIFER = new Set(['rspruce', 'bfir', 'bspruce', 'wspruce', 'hemlock', 'wpine', 'rpine', 'jpine', 'tamarack', 'cedar']);
-  const spName = (k) => SP_NAMES[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : '?');
+  const spName = (k) => SP_NAMES[k] || (typeof VegTrees !== 'undefined' && VegTrees.presetOf(k) && VegTrees.presetOf(k).name) || (k ? k.charAt(0).toUpperCase() + k.slice(1) : '?'); // a registered species (veg/trees.js registerSpecies) is named by its preset
   const gisLand = () => (typeof LAYERS !== 'undefined' && LAYERS.baseLand) || null;
   const ids = new WeakMap(); let idn = 0; const idOf = (o) => (o && typeof o === 'object' ? ids.get(o) || (ids.set(o, ++idn), idn) : 0);
   // A cheap fingerprint of the plants: the counts and a few positions of every group (the arrays are refilled when the forest is built again).

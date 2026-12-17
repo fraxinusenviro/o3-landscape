@@ -28,12 +28,14 @@
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
     clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     hide: '<path d="M6 9l6 6 6-6"/>',
+    select: '<path d="M5 3l14 8-6 2-2 6z"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
   const dock = document.createElement('div'); dock.id = 'buildDock'; dock.className = 'build-dock panel'; dock.hidden = true; dock.setAttribute('role', 'toolbar'); dock.setAttribute('aria-label', 'Build tools');
   dock.innerHTML = `
     <div class="bd-main">
       <div class="bd-tools">
+        <button type="button" class="bd-tool" id="bdSelect" title="Select placed objects: click one, drag it to move it, drag empty ground for a box; G move, R turn, K resize">${svg('select')}<span>SELECT</span></button>
         <button type="button" class="bd-tool" id="bdBrush" title="Paint biomes onto the ground with the brush (B)">${svg('brush')}<span>BIOMES</span></button>
         <button type="button" class="bd-tool" id="bdGrass" title="Paint a dense cover of grass with the brush: lawn, meadow, sedge, hair-grass, dune (T)">${svg('grass')}<span>GRASS</span></button>
         <button type="button" class="bd-tool" id="bdSpray" title="Scatter models with the brush: drag on the ground">${svg('scatter')}<span>SCATTER</span></button>
@@ -64,13 +66,15 @@
   // The brush's own controls (paint.js made them) live in the dock, ahead of the scatter options.
   { const brush = $b('brushTools'); if (brush) $b('bdOpts').prepend(brush); }
   const thumbs = new Map(); let big = { key: null, url: null }, group = null, autoShown = false;
-  const isWacky = (key) => key.startsWith('wk:'), thumbOf = (key, px) => (isWacky(key) ? WackyLibrary.thumbnail(key, px) : key.startsWith('st:') ? OzoneStructures.thumbnail(key, px) : renderThumbnail(key, px));
+  const isWacky = (key) => key.startsWith('wk:'), thumbOf = (key, px) => (isWacky(key) ? WackyLibrary.thumbnail(key, px) : key.startsWith('st:') ? OzoneStructures.thumbnail(key, px) : key.startsWith('def:') ? null : renderThumbnail(key, px));
   // Every model there is, as the Models tab lists them: [group label, [[label, item key, nominal size, select value]…]…]
   function items() {
     const out = []; LIBRARY.forEach(([g, list], gi) => out.push([g, list.map((e, i) => [e[0], e[1], e[2], gi + '.' + i])]));
     if (window.WackyLibrary) for (const [g, list] of WackyLibrary.groups()) out.push([g, list.map((e) => [e[0], e[1], 1, e[1]])]);
     if (window.OzoneStructures && OzoneStructures.groups) for (const [g, list] of OzoneStructures.groups()) out.push([g, list.map((e) => [e[0], e[1], 1, e[1]])]); // structures.js: real size at 1×
     if (IMPORTED.length) out.push(['Your models', IMPORTED.map((m) => [m.name, m.id, m.height, m.id])]);
+    const defs = window.OzoneScene && OzoneScene.arm && window.OzoneAssetsUI && OzoneAssetsUI.definitions ? OzoneAssetsUI.definitions().filter((d) => OzoneScene.placeable('def:' + d.id)) : []; // the Asset Library's saved plants: placed through the vegetation engine (sceneobjects.js)
+    if (defs.length) out.push(['Your definitions', defs.map((d) => [d.name, 'def:' + d.id, 1, 'def:' + d.id])]);
     return out;
   }
   const groupOf = (val) => { for (const [g, list] of items()) if (list.some((e) => e[3] === val)) return g; return null; };
@@ -86,24 +90,25 @@
       b.addEventListener('click', () => choose(val)); strip.append(b);
     }
   }
-  function markChosen() { const v = $b('modelItem').value; for (const b of $b('bdStrip').querySelectorAll('.bd-item')) { const on = b.dataset.val === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); } }
+  function markChosen() { const v = (window.OzoneScene && OzoneScene.armed && OzoneScene.armed()) || $b('modelItem').value; for (const b of $b('bdStrip').querySelectorAll('.bd-item')) { const on = b.dataset.val === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); } }
   // Choosing a model takes up PLACE, unless the scatter brush is already in hand.
   function choose(val) {
+    if (val.startsWith('def:')) { const R = OzoneScene.arm(val); if (R) { $b('bdName').textContent = R.label; $b('bdBig').removeAttribute('src'); big = { key: val, url: null }; $b('bdBigWait').textContent = 'your definition'; } markChosen(); return; }
     const sel = $b('modelItem'); sel.value = val; sel.dispatchEvent(new Event('change', { bubbles: true })); markChosen(); showChosen();
     if (tool() !== 'scatter' && tool() !== 'place' && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('place');
   }
-  function chosen() { const v = $b('modelItem').value; for (const [, list] of items()) for (const e of list) if (e[3] === v) return e; return null; }
+  function chosen() { const v = (window.OzoneScene && OzoneScene.armed && OzoneScene.armed()) || $b('modelItem').value; for (const [, list] of items()) for (const e of list) if (e[3] === v) return e; return null; }
   function showChosen() {
     const e = chosen(); $b('bdName').textContent = e ? e[0] : '—'; if (!e) return;
     if (big.key !== e[1]) { big = { key: e[1], url: null }; $b('bdBig').removeAttribute('src'); }
     if (!big.url && !e[1].startsWith('glb:')) { big.url = thumbOf(e[1], 176); if (big.url) $b('bdBig').src = big.url; }
-    $b('bdBigWait').textContent = big.url ? '' : e[1].startsWith('glb:') ? 'your model' : 'preview arriving…';
+    $b('bdBigWait').textContent = big.url ? '' : e[1].startsWith('glb:') ? 'your model' : e[1].startsWith('def:') ? 'your definition' : 'preview arriving…';
   }
   // Thumbnails are drawn a few per tick as their models arrive (trees and ferns are grown in workers after start-up).
   function fillThumbs() {
     if (dock.hidden || $b('bdModels').hidden) return; let made = 0;
     for (const b of $b('bdStrip').querySelectorAll('.bd-item')) {
-      const key = b.dataset.key; if (key.startsWith('glb:') || thumbs.get(key)) continue;
+      const key = b.dataset.key; if (key.startsWith('glb:') || key.startsWith('def:') || thumbs.get(key)) continue;
       const url = thumbOf(key, 72); if (!url) continue; thumbs.set(key, url); b.querySelector('img').src = url; if (++made >= (isWacky(key) ? 10 : 4)) break;
     }
     if (!big.url) showChosen();
@@ -113,30 +118,31 @@
     if (!$b('bdMix').checked) return undefined; const list = shown()[1]; if (!list.length) return undefined;
     const e = list[Math.floor(Math.random() * list.length)], sz = +$b('modelSize').value || 1; return { item: e[1], scale: (e[1].includes(':') ? 1 : e[2]) * sz * (0.85 + Math.random() * 0.3) };
   };
-  const tool = () => (typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' ? 'scatter' : PAINT.tool === 'grass' ? 'grass' : 'biome') : $b('placeToggle').checked ? 'place' : null);
+  const tool = () => (typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' ? 'scatter' : PAINT.tool === 'grass' ? 'grass' : 'biome') : $b('placeToggle').checked ? 'place' : window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null);
   function sync() {
     if (dock.hidden) return; const t = tool();
     dock.classList.toggle('driving', S.mode === 'drive'); dock.dataset.tool = t || '';
-    $b('bdBrush').classList.toggle('on', t === 'biome'); $b('bdGrass').classList.toggle('on', t === 'grass'); $b('bdSpray').classList.toggle('on', t === 'scatter'); $b('bdPlace').classList.toggle('on', t === 'place');
-    for (const [id, on] of [['bdBrush', t === 'biome'], ['bdGrass', t === 'grass'], ['bdSpray', t === 'scatter'], ['bdPlace', t === 'place']]) $b(id).setAttribute('aria-pressed', on ? 'true' : 'false');
-    $b('bdScatterBar').hidden = t !== 'scatter'; $b('bdOpts').hidden = t !== 'biome' && t !== 'scatter' && t !== 'grass'; const models = t !== 'biome' && t !== 'grass'; if ($b('bdModels').hidden === models) { $b('bdModels').hidden = !models; if (models) { renderStrip(); showChosen(); } }
-    $b('bdHint').textContent = t === 'place' ? 'Click the ground to place the chosen model.' : t === 'biome' ? 'Drag on the ground or the plan view to paint.' : t === 'grass' ? 'Drag on the ground or the plan view to paint grass.' : t === 'scatter' ? 'Drag on the ground to scatter the chosen model.' : 'Pick a tool: paint BIOMES or GRASS, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
+    $b('bdBrush').classList.toggle('on', t === 'biome'); $b('bdGrass').classList.toggle('on', t === 'grass'); $b('bdSpray').classList.toggle('on', t === 'scatter'); $b('bdPlace').classList.toggle('on', t === 'place'); $b('bdSelect').classList.toggle('on', t === 'select'); $b('bdSelect').hidden = !(window.OzoneScene && OzoneScene.toolSet);
+    for (const [id, on] of [['bdSelect', t === 'select'], ['bdBrush', t === 'biome'], ['bdGrass', t === 'grass'], ['bdSpray', t === 'scatter'], ['bdPlace', t === 'place']]) $b(id).setAttribute('aria-pressed', on ? 'true' : 'false');
+    $b('bdScatterBar').hidden = t !== 'scatter'; $b('bdOpts').hidden = t !== 'biome' && t !== 'scatter' && t !== 'grass' && t !== 'select'; { const sb = $b('ozsSelectBar'); if (sb) sb.hidden = t !== 'select'; } const models = t !== 'biome' && t !== 'grass'; if ($b('bdModels').hidden === models) { $b('bdModels').hidden = !models; if (models) { renderStrip(); showChosen(); } }
+    $b('bdHint').textContent = t === 'select' ? 'Click an object to select it; drag it to move it; drag empty ground for a box. Right-drag turns the view.' : t === 'place' ? 'Click the ground to place the chosen model.' : t === 'biome' ? 'Drag on the ground or the plan view to paint.' : t === 'grass' ? 'Drag on the ground or the plan view to paint grass.' : t === 'scatter' ? (window.OzoneScene && OzoneScene.erasing() ? 'Drag on the ground to erase placed objects.' : 'Drag on the ground to scatter the chosen model.') : 'Pick a tool: SELECT what is placed, paint BIOMES or GRASS, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
     $b('bdPlaced').textContent = S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed yet';
     const gs = t === 'grass' && window.GrassPaint ? GrassPaint.state : null;
-    $b('bdUndo').disabled = gs ? !gs.undo.length : t === 'biome' ? !PAINT.undo.length : !S.placed.length; $b('bdClear').disabled = gs ? !gs.cells : t === 'biome' ? !PAINT.cells : !S.placed.length;
+    $b('bdUndo').disabled = gs ? !gs.undo.length : t === 'biome' ? !PAINT.undo.length : window.OzoneScene ? !OzoneScene.canUndo() : !S.placed.length; $b('bdClear').disabled = gs ? !gs.cells : t === 'biome' ? !PAINT.cells : !S.placed.length;
   }
   const mirror = (from, to, ev = 'input') => { const a = $b(from), b = $b(to); a.addEventListener(ev, () => { b.value = a.value; b.dispatchEvent(new Event(ev, { bubbles: true })); if (a.type === 'range') setRangeBackground(a); }); };
   mirror('bdSize', 'modelSize'); mirror('bdCount', 'scatterCount', 'change');
   $b('modelSize').addEventListener('input', () => { const a = $b('bdSize'); a.value = $b('modelSize').value; setRangeBackground(a); $b('bdSizeValue').textContent = (+a.value).toFixed(2) + '×'; });
   $b('bdSize').addEventListener('input', () => { $b('bdSizeValue').textContent = (+$b('bdSize').value).toFixed(2) + '×'; });
   $b('modelItem').addEventListener('change', () => { const g = groupOf($b('modelItem').value); if (g && g !== group) { group = g; if (!dock.hidden) renderStrip(); } markChosen(); showChosen(); });
-  $b('bdGroup').addEventListener('change', (e) => { group = e.target.value; e.target.blur(); renderStrip(); const list = shown()[1]; if (list.length && !list.some((q) => q[3] === $b('modelItem').value)) { const sel = $b('modelItem'); sel.value = list[0][3]; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
+  $b('bdGroup').addEventListener('change', (e) => { group = e.target.value; e.target.blur(); renderStrip(); const list = shown()[1]; if (list.length && !list[0][3].startsWith('def:') && !list.some((q) => q[3] === $b('modelItem').value)) { const sel = $b('modelItem'); sel.value = list[0][3]; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
   const setAmount = (v) => { PAINT.amount = clamp(+v || 3, 0.2, 20); const a = $b('bdAmount'); a.value = PAINT.amount; setRangeBackground(a); $b('bdAmountValue').textContent = (PAINT.amount < 10 ? PAINT.amount.toFixed(1) : Math.round(PAINT.amount)) + ' / 100 m²'; };
   $b('bdAmount').addEventListener('input', (e) => setAmount(e.target.value));
   $b('bdBrush').addEventListener('click', () => { TerrainExplorer.setTool('paint'); sync(); });
   $b('bdGrass').addEventListener('click', () => { TerrainExplorer.setTool('grass'); sync(); });
   $b('bdSpray').addEventListener('click', () => { TerrainExplorer.setTool('scatter'); sync(); });
   $b('bdPlace').addEventListener('click', () => { TerrainExplorer.setTool('place'); sync(); });
+  $b('bdSelect').addEventListener('click', () => { TerrainExplorer.setTool('select'); sync(); });
   // All at once: round the middle of the view (the Models tab's own Scatter), or over the whole square.
   const count = () => { const n = clamp(Math.round(+$b('bdCount').value || 20), 1, 500); $b('bdCount').value = n; $b('scatterCount').value = n; return n; };
   function allAtOnce(site) {

@@ -2,7 +2,7 @@
  * The species to choose from on the left, the plant in the middle, the Inspector on the right. Every rule is under .ozv or
  * prefixed ozv-; the window's older rules (styles.css .veg-studio*) are overridden here where the workbench lays things out anew.
  * The arrangement follows TreeGen Studio's "Mesh" workspace (MIT); the look is OZONE's own. */
-#vegStudio.ozv{--ozv-bg:#0b1716;--ozv-pane:#0e1d1b;--ozv-line:#ffffff14;--ozv-line2:#ffffff24;--ozv-ink:#e9f2ed;--ozv-dim:#8ea39b;--ozv-soft:#b9cbc4;--ozv-lime:#c9ee9d;--ozv-libw:276px;--ozv-inspw:340px;background:var(--ozv-bg);color:var(--ozv-ink);min-height:300px}
+#vegStudio.ozv{--ozv-bg:#0b1716;--ozv-pane:#0e1d1b;--ozv-line:#ffffff14;--ozv-line2:#ffffff24;--ozv-ink:#e9f2ed;--ozv-dim:#8ea39b;--ozv-soft:#b9cbc4;--ozv-lime:#c9ee9d;--ozv-libw:276px;--ozv-inspw:348px;background:var(--ozv-bg);color:var(--ozv-ink);min-height:300px}
 #vegStudio.ozv.ozv-mid{--ozv-libw:214px;--ozv-inspw:304px}
 .ozv svg{display:block;flex:0 0 auto}
 .ozv button{font-family:inherit}
@@ -62,7 +62,7 @@
 .ozv-card-main{display:flex;flex-direction:column;gap:6px;width:100%;padding:6px 6px 8px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:center;cursor:pointer}
 .ozv-card-pic,.oz-asset-pic{position:relative;display:grid;place-items:center;aspect-ratio:1/1.08;border-radius:7px;overflow:hidden;background:radial-gradient(90% 80% at 50% 46%,#33443f 0%,#1a2925 58%,#111c1a 100%);color:#5f7a70}
 .ozv-card-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ozv-card-glyph svg{width:34px;height:34px}
-.ozv-card-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ozv-card-text{display:flex;flex-direction:column;gap:2px;min-width:0}.ozv-lib-list.list .ozv-card-text,.ozv-lib-list.details .ozv-card-text{flex:1 1 0}
 .ozv-card-text b{font-size:11.5px;font-weight:500;line-height:1.25;color:#e3ede8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ozv-card.on .ozv-card-text b{color:var(--ozv-lime)}
 .ozv-card-text i{font-size:10.5px;color:var(--ozv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -163,7 +163,7 @@ button.ozv-chip{cursor:pointer;font-family:inherit}button.ozv-chip:hover{backgro
 .ozv-lod-bar{height:4px;border-radius:2px;background:#ffffff12;overflow:hidden}.ozv-lod-bar i{display:block;height:100%;border-radius:2px;background:var(--ozv-lime)}
 .ozv-lod-num{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:#b9cbc4;font-variant-numeric:tabular-nums}.ozv-lod-num span{display:inline-flex;align-items:center;gap:5px}.ozv-lod-num svg{width:12px;height:12px;color:var(--ozv-dim)}
 .ozv-actions{flex:0 0 auto;display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--ozv-line);background:#0a1514}
-.ozv-actions .ozv-btn{padding:0 10px;height:36px;font-size:11.5px}.ozv-actions .veg-save-lib{flex:1 1 auto;border-color:var(--ozv-lime)!important;color:#0a1716!important}
+.ozv-actions .ozv-btn{padding:0 9px;gap:6px;height:36px;font-size:11.5px;min-width:36px}.ozv-actions #vegJsonIn span{display:none}.ozv-actions .veg-save-lib{flex:1 1 auto;border-color:var(--ozv-lime)!important;color:#0a1716!important}
 
 /* ---------------------------------------------------------------------------------------------------- the status bar */
 .ozv-status{grid-area:status;display:flex;align-items:center;gap:0;min-height:30px;padding:0 12px;border-top:1px solid var(--ozv-line);background:#081211;color:#8ea39b;font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden}

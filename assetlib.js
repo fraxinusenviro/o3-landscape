@@ -266,7 +266,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
    * the user's own models). A picture is made once: kept for the session (THUMB) and in this browser (`thumbs`), under a
    * key that changes when the asset does. Only cards in view are pictured (IntersectionObserver), one at a time, when
    * the page is idle, and never within a moment of a key typed in the search box. */
-  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't2|', JOBS = new WeakMap(); let thumbHold = null, thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
+  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't3|', JOBS = new WeakMap(); let thumbHold = null, thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
   const thumbLive = () => !box.hidden || !!thumbHold; // the pictures are wanted: the library is open, or the Vegetation Lab's own list is (thumbs.begin, below)
   const season = () => (window.VegApp && VegApp.state && VegApp.state.settings.season) || 'summer';
   function grow(e, quality) {
@@ -311,7 +311,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   function vegThumb(e) {
     if (!thumbGL) { const c = document.createElement('canvas'); c.width = c.height = 220; c.style.cssText = 'position:fixed;left:-400px;top:0;width:220px;height:220px;pointer-events:none'; document.body.append(c); thumbGL = new VegPreview(c, { atlas: G('treeAtlas'), thumb: true }); }
-    const g = grow(e, 1); thumbGL.setLod(1); thumbGL.setPlant(g.plant, g.material); thumbGL.render(); return thumbGL.canvas.toDataURL('image/webp', 0.8);
+    const g = grow(e, 1); thumbGL.setLod(0); thumbGL.setPlant(g.plant, g.material); thumbGL.render(); return thumbGL.canvas.toDataURL('image/webp', 0.8);
   }
   function dropMeshThumb() { if (meshThumb) { try { meshThumb.dispose(); } catch (e) { /* gone */ } meshThumb = null; } }
   /** A picture of a mesh entry: a data URL; '' when it cannot be drawn; null when the library closed meanwhile. */
@@ -321,8 +321,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const mesh = await meshOf(e, 'thumb'); if (box.hidden) return null; if (!meshThumb) return ''; const v = meshThumb;
     await v.setMesh(mesh); if (box.hidden) return null; if (v.dead || v.lost) return ''; v.view(0.62, 0.3, 1); const url = v.snapshot('image/webp', 0.82); await v.setMesh(null); return url || '';
   }
-  async function pump() {
-    if (!thumbLive()) { busy = false; queue = []; return; }
+  async function pump(t0) {
+    if (!thumbLive()) { busy = false; queue = []; return; } const began = typeof t0 === 'number' ? t0 : performance.now();
     if (performance.now() - lastType < 450) { setTimeout(() => idle(pump), 220); return; }
     const job = queue.shift(); if (!job) { busy = false; return; } job.queued = false;
     if (job.wanted && job.img.isConnected && !FAILED.has(job.key)) {
@@ -332,6 +332,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         if (url) { const img = job.img.isConnected ? job.img : [...document.querySelectorAll('img[data-thumb]')].find((i) => i.dataset.thumb === job.key); if (img) showThumb(img, url); }
       } catch (err) { FAILED.add(job.key); console.warn('[assets] thumbnail', job.e.id, err && err.message ? err.message : err); }
     }
+    if (queue.length && performance.now() - began < 14) return pump(began); // a few pictures in one idle moment, where they are quick to make
     idle(pump);
   }
   function dropDetail() { detailSeq++; detailKey = null; detailNode = null; detailUser = null; if (detailGL) { try { detailGL.dispose(); const x = detailGL.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* already gone */ } detailGL = null; } if (detailView) { try { detailView.dispose(); } catch (e) { /* gone */ } detailView = null; } }

@@ -34,9 +34,9 @@ void main(){
  // · 3 the plant's shadow · 4 the 1.8 m figure. uOpt = grid, view (0 shaded, 1 wood only, 2 clay), shadow strength, crown radius.
  if(uGround==2){vec2 q=gl_FragCoord.xy/uRes;float d=length((q-vec2(.5,.46))*vec2(1.,1.12));frag=vec4(mix(uBgA,uBgB,smoothstep(.04,.78,d)),1.);return;}
  if(uGround==1){float d=length(vP.xz),R=uDead.x;vec2 fw=fwidth(vP.xz)+1e-4;vec2 g=abs(fract(vP.xz-.5)-.5)/fw,g5=abs(fract(vP.xz/5.-.5)-.5)/(fw/5.);
-  float line=1.-clamp(min(g.x,g.y),0.,1.),line5=1.-clamp(min(g5.x,g5.y),0.,1.),pool=1.-smoothstep(0.,.85,d/R);
-  vec3 c=uFloor*(.7+.55*pool*pool);c+=vec3(.5)*uOpt.x*max(line*.1,line5*.2)*(1.-smoothstep(.2,.7,d/R));
-  c*=1.-.4*exp(-d*d/(uOpt.w*uOpt.w*.45+.04));frag=vec4(c,1.-smoothstep(.5,1.,d/R));return;}
+  float line=1.-clamp(min(g.x,g.y),0.,1.),line5=1.-clamp(min(g5.x,g5.y),0.,1.),pool=1.-smoothstep(.04,.66,d/R),far=1.-smoothstep(.3,.95,d/R),grid=uOpt.x*max(line*.5,line5)*far;
+  vec3 c=uFloor*(.84+.3*pool)+vec3(.16)*grid;c*=1.-.42*exp(-d*d/(uOpt.w*uOpt.w*.45+.04));
+  frag=vec4(c,max(pool*pool*(3.-2.*pool),grid*.5));return;} // the floor is a pool of light that thins out into the backdrop: there is no horizon
  if(uOpt.y>.5&&uOpt.y<1.5&&vPart>1.5)discard;
  if(uGround==3){if(vPart>2.5&&vPart<3.5&&uHasAtlas==1&&texture(uAtlas,vUV).a<.4)discard;frag=vec4(0.,0.,0.,uOpt.z);return;}
  if(uGround==4){float dl=max(dot(normalize(vN),normalize(uLight)),0.);frag=vec4(uStyle.x>0.?mix(uPal[3],uPal[5],.35+.5*dl):vec3(.60,.65,.62)*(.5+.6*dl),1.);return;}
@@ -154,7 +154,7 @@ void main(){
     }
     /** A standing figure 1.8 m tall, in metres, a little to one side of the stem: boxes for the legs, the body, the arms and the head. */
     _figure() {
-      const v = [], ox = 1.15, oz = 0.55, quad = (a, b, c, d, n) => { for (const q of [a, b, c, a, c, d]) v.push(q[0] + ox, q[1], q[2] + oz, n[0], n[1], n[2], 0, 0, 1, 1); };
+      const v = [], ox = 1.7, oz = 0.7, quad = (a, b, c, d, n) => { for (const q of [a, b, c, a, c, d]) v.push(q[0] + ox, q[1], q[2] + oz, n[0], n[1], n[2], 0, 0, 1, 1); };
       const box = (cx, y0, y1, cz, sx, sz) => { const x0 = cx - sx / 2, x1 = cx + sx / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
         quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
         quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
@@ -163,7 +163,13 @@ void main(){
       return new Float32Array(v);
     }
     /** The plant's measured reach, for framing: the widest it gets from its axis and its top, in metres. */
-    _bounds(arr, H) { let r2 = 0, top = 0; for (let i = 0; i < arr.length; i += 10) { const x = arr[i], y = arr[i + 1], z = arr[i + 2], d = x * x + z * z; if (d > r2) r2 = d; if (y > top) top = y; } return { r: Math.max(0.05, Math.sqrt(r2) * H), top: Math.max(0.05, top * H) }; }
+    _bounds(arr, H) {
+      let r2 = 0, top = 0; for (let i = 0; i < arr.length; i += 10) { const x = arr[i], y = arr[i + 1], z = arr[i + 2], d = x * x + z * z; if (d > r2) r2 = d; if (y > top) top = y; }
+      // the reach is what all but the last hundredth of the mesh stays within: one long root or a stray spray does not push the plant out of the picture
+      const N = 64, rm = Math.sqrt(r2) || 1e-6, bins = new Uint32Array(N); let n = 0; for (let i = 0; i < arr.length; i += 10) { bins[Math.min(N - 1, Math.floor(Math.hypot(arr[i], arr[i + 2]) / rm * N))]++; n++; }
+      let k = N - 1, out = 0; while (k > 0 && out + bins[k] < n * 0.012) out += bins[k--];
+      return { r: Math.max(0.05, (k + 1) / N * rm * H), top: Math.max(0.05, top * H) };
+    }
     _light() { return VegPreview.LIGHTS[this.view.light] || VegPreview.LIGHTS[0]; }
     /** View options: { grid, figure, wind, shadow: booleans · mode: 0 shaded, 1 wood only, 2 clay · light: an index of VegPreview.LIGHTS }. */
     setView(o) { Object.assign(this.view, o || {}); this._animate(); this.render(); }
@@ -180,7 +186,7 @@ void main(){
      * below its middle; `zoom` scales that distance and `panX`, `panY` slide the point looked at across the picture, in metres. */
     _camera(asp) {
       const H = this.height, B = this.bounds || { r: H * 0.3, top: H }, tf = Math.tan(0.35), fill = this.thumb ? 0.92 : 0.8;
-      const fit = Math.max(B.top / 2 / tf / fill, B.r / (tf * asp) / Math.min(0.95, fill + 0.1)) + B.r * 0.55, dist = fit * this.zoom + 0.05;
+      const fit = Math.max(B.top / 2 / tf / fill, B.r / (tf * asp) / Math.min(0.95, fill + 0.1)) + B.r * (this.thumb ? 0.3 : 0.5), dist = fit * this.zoom + 0.05;
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
       const ty = this.focus != null ? H * this.focus : B.top * (0.48 - 0.3 * Math.max(0, 0.5 - this.zoom)); // focus: an optional height to look at, × H
       const tgt = [cy * this.panX - sp * sy * this.panY, ty + cp * this.panY, -sy * this.panX - sp * cy * this.panY];
@@ -251,6 +257,6 @@ void main(){
     dispose() { this.autoTurn = false; if (this.model) this.model.forEach((m) => this._free(m)); this._free(this.ground); this._free(this.quad); this._free(this.figure); if (this.atlas) this.gl.deleteTexture(this.atlas.tex); for (const t of this.barks.values()) if (t && t !== 'wait') this.gl.deleteTexture(t); this.barks.clear(); this.gl.deleteProgram(this.prog); this.prog = null; this.model = null; }
   }
   /** The lights the viewport offers: a direction (towards the sun), the sun's colour, and how dark the shadow falls. */
-  VegPreview.LIGHTS = [{ name: 'Midday', dir: [0.5, 0.85, 0.35], sun: [1, 0.96, 0.88], shadow: 0.36 }, { name: 'Morning', dir: [0.78, 0.5, 0.38], sun: [1, 0.9, 0.74], shadow: 0.32 }, { name: 'Evening', dir: [-0.74, 0.42, 0.54], sun: [1, 0.8, 0.6], shadow: 0.3 }, { name: 'Overcast', dir: [0.15, 1, 0.1], sun: [0.84, 0.87, 0.92], shadow: 0.16 }];
+  VegPreview.LIGHTS = [{ name: 'Midday', dir: [0.5, 0.85, 0.35], sun: [1.14, 1.08, 0.97], shadow: 0.36 }, { name: 'Morning', dir: [0.78, 0.5, 0.38], sun: [1, 0.9, 0.74], shadow: 0.32 }, { name: 'Evening', dir: [-0.74, 0.42, 0.54], sun: [1, 0.8, 0.6], shadow: 0.3 }, { name: 'Overcast', dir: [0.15, 1, 0.1], sun: [0.84, 0.87, 0.92], shadow: 0.16 }];
   root.VegPreview = VegPreview;
 })(typeof self !== 'undefined' ? self : this);

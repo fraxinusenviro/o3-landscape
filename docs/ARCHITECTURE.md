@@ -428,6 +428,15 @@ Known shortfalls of 1.83:
 - Hero trees through the Scene Designer placed layer were checked by tests only, not in the browser.
 - Real iPad context loss and GPU performance were not measured (software GL only).
 
+## 3f. What 1.84 changed
+
+- Atlas 2048 × 8192: needle-brush rows from y = 7680 (`pinelong`, `pineshort`, `pinesoft`, `gspruce`; free
+  [1280,7936,2048,8192]); `NEEDLE_BRUSHES`, `paintNeedleBrush`, `GLAUCOUS`. `veg/trees.js` `collectBrushes`/`drawBrush`,
+  `CARD_BUDGET.tuft` 2700. Importer picks brushes from needle length (`NEEDLE_MM`), glaucous spruces, scale-leaved
+  columns; the conifer fit drifted (width factor 0.76, base 0.10).
+- Home Update button (`shell.js` `updateButton`): fetch `version.js` uncached → drop `ozone-terrain-*` caches → reload;
+  offline it does nothing.
+
 ## 4. Outstanding work
 
 - **Performance figures are still owed.** Everything was run on a software rasteriser, where timings mean nothing.

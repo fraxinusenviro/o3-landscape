@@ -186,6 +186,16 @@ const BESPOKE = [[/baobab|bottle tree|pachypodium|silk floss|kapok|ceiba|tualang
   [/mangrove/i, 'prop roots grown by code of its own'], [/tree fern|joshua|quiver|dragon|cabbage tree|traveller|yucca|pandan|bamboo|cactus|saguaro|aloe|protea/i, 'a rosette or monocot habit grown by code of its own'],
   [/monkey puzzle|norfolk island pine|paran. pine|bunya|wollemi|kauri|araucaria|podocarp|yellowwood/i, 'an araucarian or podocarp foliage we have no picture for']];
 const GENUS_OPPOSITE = /^(Acer|Fraxinus|Cornus|Aesculus|Catalpa|Paulownia|Syringa|Viburnum|Olea|Ligustrum|Phellodendron|Tabebuia|Handroanthus|Jacaranda)$/;
+/* Needle length (mm) by species, from TreeGen Studio's pine shoots (src/pine.js `reach`; MIT, © 2026 SamG-Coder and contributors):
+ * the brush a pine is drawn with (veg/atlas.js NEEDLE_BRUSHES) and how big — a long-needled pine (≥ 80 mm: red, ponderosa,
+ * loblolly, pitch, Austrian) takes the long brush, a short-needled one (jack, lodgepole, Scots) the short, a five-needle pine the
+ * soft plume — and `foliage.needle`, which sizes the brush. */
+const NEEDLE_MM = { 'Scots Pine': 52, 'Italian Stone Pine': 125, 'Eastern White Pine': 90, 'Japanese Black Pine': 103, 'Jack Pine': 34, 'Great Basin Bristlecone Pine': 24,
+  'Swiss Stone Pine': 72, 'Mexican Blue Pine': 83, 'Mexican Weeping Pine': 190, 'Maritime Pine': 165, 'Aleppo Pine': 87, 'Gray Pine': 240, 'Longleaf Pine': 310, 'Ponderosa Pine': 180,
+  'Himalayan Blue Pine': 140, 'Lacebark Pine': 76, 'Radiata Pine': 121, 'Lodgepole Pine': 53, 'Sugar Pine': 82, 'Jeffrey Pine': 178, 'Coulter Pine': 210, 'Torrey Pine': 242,
+  'Knobcone Pine': 116, 'Bishop Pine': 110, 'Western White Pine': 82, 'Whitebark Pine': 58, 'Limber Pine': 57, 'Rocky Mountain Bristlecone Pine': 28, 'Two-needle Pinyon': 39,
+  'Loblolly Pine': 174, 'Slash Pine': 228, 'Shortleaf Pine': 94, 'Pitch Pine': 98, 'Red Pine': 135, 'Virginia Pine': 53, 'Austrian Pine': 130, 'Mountain Pine': 54,
+  'Canary Island Pine': 253, 'Turkish Pine': 125, 'Japanese Red Pine': 93, 'Japanese White Pine': 48, 'Chinese Pine': 126, 'Korean Pine': 94, 'Chir Pine': 255, 'Dwarf Stone Pine': 55 };
 const FIVE_NEEDLE = /^Pinus (strobus|monticola|lambertiana|flexilis|albicaulis|cembra|koraiensis|parviflora|wallichiana|aristata|longaeva|peuce|armandii|ayacahuite|pumila|sibirica)\b/;
 const NS_CODE = { 'Fagus grandifolia': 'BE', 'Quercus rubra': 'RO', 'Populus tremuloides': 'TA', 'Populus grandidentata': 'LA', 'Fraxinus americana': 'WA', 'Fraxinus nigra': 'BA', 'Thuja occidentalis': 'EC', 'Acer pensylvanicum': 'MM',
   'Sorbus americana': 'AS', 'Betula populifolia': 'GB', 'Populus balsamifera': 'BP', 'Ostrya virginiana': 'IW' }; // Nova Scotia forest-inventory codes (gis.js NS_SPECIES)
@@ -281,7 +291,7 @@ function translate(name, rec, meta) {
     else if (/^(Abies|Pseudotsuga|Keteleeria)/.test(genus)) lookalike = 'bfir';
     else if (/^(Tsuga|Taxus|Sequoia|Torreya|Cephalotaxus)$/.test(genus)) lookalike = 'hemlock';
     else if (/^(Larix|Pseudolarix|Metasequoia|Taxodium|Cedrus|Glyptostrobus)/.test(genus)) lookalike = 'tamarack';
-    else if (/^Pinus/.test(genus)) lookalike = (rec.needles === 5 || FIVE_NEEDLE.test(latin)) ? 'wpine' : R.leafSize >= 0.24 ? 'rpine' : 'jpine';
+    else if (/^Pinus/.test(genus)) lookalike = (rec.needles === 5 || FIVE_NEEDLE.test(latin)) ? 'wpine' : NEEDLE_MM[name] ? (NEEDLE_MM[name] >= 80 ? 'rpine' : 'jpine') : R.leafSize >= 0.24 ? 'rpine' : 'jpine';
     else return { skip: 'a conifer we have no foliage picture for (' + genus + ')' };
     P = copy(HAND[lookalike]); const t = HAND[lookalike], d = dims(/pine$/.test(lookalike) ? 'pine' : 'conifer'), B = P.branching;
     Object.assign(P.trunk, { dbh: d.dbh, curvature: r2(clamp(0.5 * R.bend, 0.04, 0.6)), irregularity: r2(clamp(0.6 * R.bend, 0.05, 0.6)), lean: r2(clamp(0.6 + 5 * R.bend, 0.5, 6)) });
@@ -294,7 +304,9 @@ function translate(name, rec, meta) {
     // Their `branches` counts main limbs; ours come from the spacing of the whorls: scaled from the look-alike's by the ratio of the counts.
     const refN = REF[lookalike]; if (refN) B.internode = r2(clamp(t.branching.internode * clamp(refN.branches / R.branches * (h / refN.height), 0.7, 1.6), 0.2, 1.1));
     P.foliage.density = r2(clamp(t.foliage.density * clamp(R.density / (refN ? refN.density : 1.2), 0.8, 1.25), 0.5, 1.5));
-    if (scale) { P.foliage = { kind: 'flat', needle: 0.004, spray: 0.09, density: r2(clamp(1.3 * R.density / 1.4, 0.9, 1.5)), start: 0.1, spacing: 0.09, cardScale: 0.8 }; P.render.atlas = 'cedar'; P.branching.upturn = 0.3; P.wood = { stiffness: 1.4 }; notes.push('scale-leaved: the cedar spray'); }
+    if (scale) { P.foliage = { kind: 'flat', needle: 0.004, spray: 0.09, density: r2(clamp(1.3 * R.density / 1.4, 0.9, 1.5)), start: 0.1, spacing: 0.09, cardScale: 0.8 }; P.render.atlas = 'cedar'; P.branching.upturn = 0.3; P.wood = { stiffness: 1.4 }; notes.push('scale-leaved: the cedar spray');
+      // an arborvitae, false cypress or juniper holds its sprays close: a dense, dark column or narrow cone, not a broad one
+      if (/^(Thuja|Chamaecyparis|Juniperus|Platycladus)$/.test(genus)) { P.crown.width = r2(P.crown.width * 0.72); P.foliage.spray = 0.07; P.foliage.density = r2(Math.min(1.6, P.foliage.density * 1.15)); } }
     // A pine whose mature crown is a head on a clear stem, not a cone of whorls: set out on scaffold limbs (veg/trees.js grows a pine
     // with `branching.scaffold` like a broadleaf, its limbs carrying the pine's own shoots and tufts) — the stone pine's umbrella,
     // the rounded or flat-topped heads of the Scots, Aleppo, Turkish, maritime and Japanese pines.
@@ -303,8 +315,11 @@ function translate(name, rec, meta) {
       B.scaffold = { limbs: head.limbs, lift: head.lift, arch: head.arch, drop: head.drop || 0, tiers: 0 }; B.forkHeight = head.fork; B.stems = head.stems; B.stemAngle = head.stemAngle; B.levels = 4;
       B.childDensity = [0, 1.6, 2.2, 2.4]; B.childAngle = [0, 46, 44, 42]; B.lengthRatio = [0, 0.4, 0.42, 0.4]; B.apical = 0.3;
       P.crown.shape = 'table'; P.crown.table = head.table; P.crown.base = r2(clamp(head.base, 0.15, 0.7)); P.crown.width = r2(clamp(2 * R.spread * reachMax * 0.85, 0.5, head.width || 1));
-      P.foliage.flat = head.flat || 0; notes.push(head.note);
+      P.foliage.flat = head.flat || 0; P.foliage.life = 1.7; P.foliage.lateral = 2.4; notes.push(head.note); // (a head's foliage is the whole of its outer limbs, not their tips: a dense canopy)
     }
+    if (/pine$/.test(lookalike) && NEEDLE_MM[name]) { P.foliage.needle = r3(clamp(NEEDLE_MM[name] / 1000, 0.025, 0.26)); notes.push('needles ' + NEEDLE_MM[name] + ' mm'); }
+    // A glaucous spruce (blue, Engelmann): the white spruce's shoots under the waxy bloom's silver-blue (veg/atlas.js gspruce).
+    if (/spruce$/.test(lookalike) && / (silver|blue|glaucous) /.test(traits)) { P.render.atlas = 'gspruce'; notes.push('glaucous: the silver-blue shoots'); }
     if (lookalike === 'tamarack' && !deciduous) { delete P.deciduous; notes.push('evergreen, drawn with the larch’s spur-shoot pictures'); } else if (lookalike === 'tamarack') P.deciduous = true;
     if (lookalike === 'hemlock' && genus !== 'Tsuga') { B.pendulous = 0.25; delete P.trunk.nod; notes.push('flat-needled: drawn with the hemlock’s sprays'); }
   } else {
@@ -341,6 +356,7 @@ function translate(name, rec, meta) {
   }
   P.name = name; P.latin = latin; P.height = stagesOf(h); P.openGrown = true; delete P.open; // (set out as it grows in the open: the 'open' form leaves it as it is) if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
+  if (P.render.atlas === 'cedar' && /^(Thuja|Chamaecyparis|Juniperus|Platycladus)$/.test(genus)) for (const k of ['summer', 'autumn']) P.colors[k] = P.colors[k].map((q) => col(mul(q, 0.82))); // (deep in a dense column)
   rootsOf(P, rec, latin, h, notes);
   P.bark = barkOf(R, conifer, name, genus);
   return { preset: P, lookalike, notes };
@@ -396,6 +412,9 @@ function trancheOf(m, rec) {
   if (TEMPERATE_ANYWAY[m.latin]) return TEMPERATE_ANYWAY[m.latin];
   if (!TEMPERATE(m)) return 0;
   if (/ north-america | usa | canada /.test(reg) && !/ mexico | central-america | caribbean /.test(reg) || (m.place && /Boreal|Prairies|forest/.test(m.place) && rec.file.includes('canada'))) return 2;
+  // the conifers of the United States' own file carry a region of the country ('Northeast', 'Southeast' …), not region words:
+  // eastern redcedar, Atlantic white cedar
+  if (m.category === 'Conifer' && !(m.regions || '').trim() && /countries\/usa\.js$/.test(rec.file) && TEMPERATE(m)) return 2;
   if (/ europe /.test(reg)) return 3;
   if (/ asia /.test(reg)) return 4;
   return 0;

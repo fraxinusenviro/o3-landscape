@@ -1,6 +1,6 @@
 /* Procedural Vegetation Engine — the foliage atlas (VegAtlas).
  *
- * One 2048 × 6912 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
+ * One 2048 × 8192 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
  * explorer samples: conifer shoots (spruce, fir, hemlock and tamarack branchlets, pine tufts),
  * broadleaf leaf clusters (sugar maple, red maple, birch), fern fronds, forest-floor forbs
  * and the understorey shrub. The LAYOUT (which rectangle holds what, as UV regions) is pure data and
@@ -21,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 7680; // (6912 of sprays and shoots, then four rows of single leaves: LEAF1)
+  const ATLAS_W = 2048, ATLAS_H = 8192; // (6912 of sprays and shoots, then four rows of single leaves: LEAF1, then from 7680 the needle brushes)
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -63,6 +63,15 @@
     magnolia: [[512, 6400, 1024, 6912]],
     tulip: [[1024, 6400, 1536, 6912]],
     ginkgo: [[1536, 6400, 2048, 6912]],
+    // 1.84: two rows added below the single leaves (7680 … 8192; the sheet grew from 7680 to 8192 and nothing above moved). The PINE
+    // NEEDLE BRUSHES (NEEDLE_BRUSHES), each kind a side view (512 × 256, the shoot along u from its bare base) and an end view
+    // (256 × 256, down the shoot): long, stiff needles (red, ponderosa, pitch pine), short ones on a forked tip (jack, lodgepole,
+    // Scots), soft five-needle plumes (white pines). Then a GLAUCOUS spruce's shoot and branchlet (blue spruce, Engelmann
+    // spruce: the white spruce's pictures with the waxy bloom's silver-blue, at half the branchlet's size).
+    pinelong: [[0, 7680, 512, 7936], [512, 7680, 768, 7936]],
+    pineshort: [[768, 7680, 1280, 7936], [1280, 7680, 1536, 7936]],
+    pinesoft: [[1536, 7680, 2048, 7936], [0, 7936, 256, 8192]],
+    gspruce: [[256, 7936, 768, 8192], [768, 7936, 1280, 8192]],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -76,16 +85,20 @@
     oak: PX.oak.map((p) => region(p)), ash: PX.ash.map((p) => region(p)), willow: PX.willow.map((p) => region(p)), round: PX.round.map((p) => region(p)),
     redoak: PX.redoak.map((p) => region(p)), palmate: PX.palmate.map((p) => region(p)), cedar: region(PX.cedar),
     elm: PX.elm.map((p) => region(p)), magnolia: PX.magnolia.map((p) => region(p)), tulip: PX.tulip.map((p) => region(p)), ginkgo: PX.ginkgo.map((p) => region(p)),
+    pinelong: PX.pinelong.map((p) => region(p, 2)), pineshort: PX.pineshort.map((p) => region(p, 2)), pinesoft: PX.pinesoft.map((p) => region(p, 2)), gspruce: PX.gspruce.map((p) => region(p, 2)),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
   REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W; REG.cedar.u0 = PX.cedar[0] / ATLAS_W;
-  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
+  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack', 'gspruce']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
+  for (const k of ['pinelong', 'pineshort', 'pinesoft']) REG[k][0].u0 = PX[k][0][0] / ATLAS_W; // (the side view's shoot base on its branch; the end view is centred)
   // Which texture a tree's foliage cards use: shoot sprays run ALONG the card (alongU), leaf clusters face it.
   // TUFTS are pine shoot tips, round in section: drawn as three crossed cards about the shoot.
   // SHOOTS are spruce and fir branchlets (SHOOT_SPRAYS): set along the tree's own shoots, in a shallow V of two cards.
-  const SPRAYS = { spruce: true, flat: true, cedar: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
-  const TUFTS = { rpine: true, wpine: true, jpine: true };
-  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
+  // (1.84: the pines draw the needle brushes — pinelong, pineshort, pinesoft — with an end-on card; rpine, wpine and jpine keep their
+  // pictures and regions for whatever still names them.)
+  const SPRAYS = { spruce: true, flat: true, cedar: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, pinelong: true, pineshort: true, pinesoft: true, gspruce: true };
+  const TUFTS = { rpine: true, wpine: true, jpine: true, pinelong: true, pineshort: true, pinesoft: true };
+  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, gspruce: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
 
   /* SINGLE LEAVES (the hero level of veg/trees.js: one small bent card per leaf, set along the twigs by the species' leaf
@@ -555,6 +568,111 @@
   }
   const lerp2 = (a, b, t) => a + (b - a) * t;
 
+  /* PINE NEEDLE BRUSHES (1.84). The tufts above read, at a tree's distance, as pale leafy sprigs: a flat feather of needles in
+   * two rows, three of them fanned into a branch end, is a leaf's outline. A pine's tuft is a BRUSH: fascicles spiralling round
+   * the last years' wood, each a sheath of two, three or five needles splaying at the tip, the old needles at the base standing
+   * out widest, the young ones swept forward round the bud, long needles bending out and down under their own weight. Seen
+   * from the side it is a dark bottle brush, dense at its core and fine at its edge; seen down the shoot it is a star. Each
+   * kind is painted both ways from ONE 3D model (the needles drawn back to front, darker at their base inside the brush and on
+   * its far side, lighter toward their tips and on the young growth), so a tuft can be drawn as crossed side cards with an
+   * end-on card across them (veg/trees.js collectTufts, drawCard) and read as round from every side. The model follows
+   * TreeGen Studio's pine shoots (MIT, © 2026 SamG-Coder and contributors): fascicles from one socket spiralling by the
+   * golden angle, the sheath holding the bases together while the tips splay, long needles first along the shoot and then
+   * bent out and down, light rising with the needle's youth.
+   *   needle: needle length in units of the side picture's length (the generator sizes a card from the species'
+   *   `foliage.needle` ÷ this); n: needles per fascicle; fasc: fascicles per picture length of foliated shoot; bare: the bare
+   *   base; theta: angle off the shoot at the old base and at the tip (deg); splay: spread of a fascicle's needles (rad);
+   *   droop: how far long needles bend down; curve: forward bow; w: needle width at base and tip (px); sides: side shoots
+   *   { at (along the leader), az (round it, rad: 0 up, π/2 toward the viewer), off (deg off the leader), L (× length) };
+   *   dark, light, tip, old: needle colours (deep, lit, young tip, yellowing); oldShare; twig; bud.
+   *   aspect: the side picture's height ÷ length; endAt: where along the side card the end-on card is set (× length); scale: how
+   *   much over life size the generator draws the kind's brushes (a crown's worth of them in a near level's budget: short-needled
+   *   brushes, being slimmer, are drawn larger). */
+  const NEEDLE_BRUSHES = {
+    // red, ponderosa, Austrian, loblolly, pitch pine: long, stiff two- and three-needle fascicles in heavy dark brushes
+    pinelong: { needle: 0.24, n: 2, fasc: 210, bare: 0.18, theta: [74, 26], splay: 0.2, droop: 0.2, curve: 0.2, twist: 0.04, w: [3.4, 0.45],
+      sides: [], dark: [10, 22, 16], light: [46, 72, 48], tip: [74, 98, 60], old: [132, 108, 46], oldShare: 0.05,
+      twig: [[112, 66, 40], [60, 38, 26]], twigW: [7, 4], bud: [[170, 140, 104], [216, 196, 160]], aspect: 0.5, endAt: 0.6, scale: 1.65 },
+    // jack, lodgepole, Scots, Virginia, mountain pine: short, stout, twisted needles, a side shoot at the tip
+    pineshort: { needle: 0.1, n: 2, fasc: 240, bare: 0.1, theta: [64, 30], splay: 0.32, droop: 0.04, curve: 0.08, twist: 0.5, w: [3.2, 0.6],
+      sides: [{ at: 0.5, az: 1.9, off: 30, L: 0.3 }],
+      dark: [14, 26, 16], light: [52, 74, 42], tip: [80, 100, 54], old: [140, 118, 50], oldShare: 0.06,
+      twig: [[104, 76, 54], [58, 44, 34]], twigW: [6, 3], bud: [[150, 120, 86], [196, 172, 132]], aspect: 0.5, endAt: 0.55, scale: 2.6 },
+    // eastern white, sugar, western white, limber pine: soft, slender five-needle fascicles in feathery, drooping, blue-green plumes
+    pinesoft: { needle: 0.24, n: 5, fasc: 105, bare: 0.2, theta: [60, 16], splay: 0.12, droop: 0.36, curve: 0.3, twist: 0.06, w: [2.2, 0.4],
+      sides: [], dark: [14, 30, 30], light: [56, 86, 82], tip: [92, 118, 112], old: [130, 120, 70], oldShare: 0.02,
+      twig: [[100, 84, 62], [62, 52, 42]], twigW: [5, 2.5], bud: [[140, 112, 82], [190, 166, 132]], aspect: 0.5, endAt: 0.58, scale: 2.4 },
+  };
+  // The brushes as tuft kinds for the tree generator: lengthM is the side picture's length at the kind's typical needle
+  // (red pine 14 cm, jack pine 3.5 cm, white pine 9 cm); a species scales it by its own `foliage.needle`.
+  for (const [k, nM] of [['pinelong', 0.14], ['pineshort', 0.035], ['pinesoft', 0.09]]) PINE_TUFTS[k] = Object.assign({ brush: true, lengthM: nM / NEEDLE_BRUSHES[k].needle, needleM: nM }, NEEDLE_BRUSHES[k]);
+  function paintNeedleBrush(ctx, ox, oy, W, H, r, spec, view) {
+    const end = view === 'end', S = end ? H : W, cx = end ? ox + W / 2 : 0, cy = oy + H / 2, Wm = end ? 2 * H : W; // (the end-on picture is the side's height square, at the side's scale)
+    const rgb = (c, k) => `rgb(${clamp(c[0] * k, 0, 255) | 0},${clamp(c[1] * k, 0, 255) | 0},${clamp(c[2] * k, 0, 255) | 0})`;
+    const mix3 = (a, b, t) => [lerp2(a[0], b[0], t), lerp2(a[1], b[1], t), lerp2(a[2], b[2], t)];
+    const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // 3D, in pixels of the side picture: x along the leader from its base, y up, z toward the viewer of the side picture.
+    const proj = (p) => (end ? [cx + p[2], cy - p[1], p[0]] : [ox + p[0], cy - p[1], p[2]]); // canvas x, y, depth (larger nearer)
+    const xTip = Wm * (1 - spec.needle * Math.cos(spec.theta[1] * DEG) * 0.95 - 0.05);
+    const shoots = [{ a: [0, 0, 0], d: [1, 0.035, 0], L: xTip, bare: spec.bare, main: true }];
+    for (const s of spec.sides) {
+      const a = [xTip * s.at, 0, 0], off = s.off * DEG, d = norm([Math.cos(off), Math.sin(off) * Math.cos(s.az), Math.sin(off) * Math.sin(s.az)]);
+      shoots.push({ a, d: norm([d[0], d[1] + 0.12, d[2]]), L: xTip * s.L, bare: 0.08, main: false });
+    }
+    const items = [];
+    for (const sh of shoots) {
+      const t0 = sh.d, e1 = norm(cross(t0, Math.abs(t0[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), e2 = cross(t0, e1);
+      const at = (u) => [sh.a[0] + t0[0] * sh.L * u, sh.a[1] + t0[1] * sh.L * u, sh.a[2] + t0[2] * sh.L * u];
+      // the shoot: bark in two widths, drawn at its own depth among the needles
+      const w0 = spec.twigW[0] * (sh.main ? 1 : 0.6), w1 = spec.twigW[1] * (sh.main ? 1 : 0.7);
+      for (let i = 0; i < 12; i++) {
+        const A = proj(at(i / 12)), B = proj(at((i + 1) / 12)), w = lerp2(w0, w1, i / 12);
+        items.push({ z: (A[2] + B[2]) / 2 - 0.5, draw() { ctx.lineCap = 'round'; ctx.strokeStyle = rgb(spec.twig[1], 1); ctx.lineWidth = w + 1.5; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.strokeStyle = rgb(spec.twig[0], 1); ctx.lineWidth = w; ctx.stroke(); } });
+      }
+      // the fascicles round the foliated part, by the golden angle
+      const nF = Math.round(spec.fasc * (sh.L / Wm) * (1 - sh.bare) * (sh.main ? 1 : 0.9)), nl0 = spec.needle * Wm * (sh.main ? 1 : 0.86);
+      let phi = r() * TAU;
+      for (let f = 0; f < nF; f++, phi += 2.39996 + (r() - 0.5) * 0.3) {
+        const u = sh.bare + (1 - sh.bare) * Math.pow((f + r()) / nF, 0.9), base = at(u), age = 1 - (u - sh.bare) / (1 - sh.bare);
+        const th = lerp2(spec.theta[1], spec.theta[0], Math.pow(age, 0.8)) * DEG * (0.9 + 0.2 * r()), len = nl0 * (0.62 + 0.38 * Math.min(1, age * 2.5 + 0.15)) * (0.86 + 0.24 * r());
+        const old = age > 0.7 && r() < spec.oldShare * 4 * (age - 0.6);
+        for (let k = 0; k < spec.n; k++) {
+          const ang = (k + 0.3 * (r() - 0.5)) * TAU / spec.n, ph = phi + Math.cos(ang) * spec.splay, thk = th + Math.sin(ang) * spec.splay * 0.7;
+          const rad = [e1[0] * Math.cos(ph) + e2[0] * Math.sin(ph), e1[1] * Math.cos(ph) + e2[1] * Math.sin(ph), e1[2] * Math.cos(ph) + e2[2] * Math.sin(ph)];
+          let d = norm([t0[0] * Math.cos(thk) + rad[0] * Math.sin(thk), t0[1] * Math.cos(thk) + rad[1] * Math.sin(thk), t0[2] * Math.cos(thk) + rad[2] * Math.sin(thk)]);
+          d = norm([d[0], d[1] - spec.droop * Math.sin(thk) * (0.4 + 0.6 * age), d[2]]);
+          const L = len * (0.62 + 0.5 * r()), tw = spec.twist * (r() - 0.5) * 2; // (lengths that differ, so the brush's edge breaks into points)
+          const mid = [base[0] + (d[0] * 0.5 + t0[0] * spec.curve * 0.3) * L + rad[0] * tw * L * 0.12, base[1] + (d[1] * 0.5 + t0[1] * spec.curve * 0.3) * L + spec.droop * L * 0.06, base[2] + (d[2] * 0.5 + t0[2] * spec.curve * 0.3) * L + rad[2] * tw * L * 0.12];
+          const tip = [base[0] + d[0] * L, base[1] + d[1] * L - spec.droop * L * 0.1, base[2] + d[2] * L];
+          const P0 = proj(base), P1 = proj(mid), P2 = proj(tip);
+          // how much light the needle has: up and toward the viewer, young, on the near side of the brush; dark at its base deep in the brush
+          const facing = end ? -0.6 * d[0] : d[2], // (down the shoot one looks into the brush: its heart is dark, the splayed tips round it lit)
+             v = clamp(0.34 + 0.26 * d[1] + 0.16 * facing + 0.26 * (1 - age) + 0.18 * clamp(P2[2] / (nl0 * 0.8), -1, 1) + (r() - 0.5) * 0.22, 0, 1);
+          const col = old ? spec.old : mix3(spec.dark, spec.light, v), tcol = old ? spec.old : mix3(col, spec.tip, 0.25 + 0.4 * (1 - age));
+          items.push({ z: (P0[2] + P1[2] + P2[2]) / 3 + (r() - 0.5) * 0.4, draw() {
+            ctx.lineCap = 'round';
+            const q = (t) => [(1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1]];
+            for (let j = 0; j < 4; j++) {
+              const a = q(j / 4), b = q((j + 1) / 4), c = mix3(mix3(spec.dark, col, 0.55), tcol, j / 3);
+              ctx.strokeStyle = rgb(c, j ? 1 : 0.8); ctx.lineWidth = lerp2(spec.w[0], spec.w[1], (j + 0.5) / 4);
+              ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+            }
+          } });
+        }
+      }
+      // the bud at the tip (a pale candle on the leader)
+      const T = proj(at(1)), Tb = proj(at(1.06)), bl = (sh.main ? 1 : 0.7) * spec.twigW[0];
+      items.push({ z: T[2] + 0.2, draw() {
+        const a = Math.atan2(Tb[1] - T[1], Tb[0] - T[0]), long = end ? bl * 0.8 : bl * 2.2;
+        ctx.fillStyle = rgb(spec.bud[0], 1); ctx.beginPath(); ctx.ellipse((T[0] + Tb[0]) / 2, (T[1] + Tb[1]) / 2, long, bl * 0.8, a, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgb(spec.bud[1], 1); ctx.beginPath(); ctx.ellipse((T[0] + Tb[0]) / 2, (T[1] + Tb[1]) / 2 - bl * 0.2, long * 0.55, bl * 0.35, a, 0, TAU); ctx.fill();
+      } });
+    }
+    items.sort((a, b) => a.z - b.z);
+    for (const it of items) it.draw();
+  }
+
   /* Balsam fir and eastern hemlock: a FLAT, two-ranked spray — side shoots in one plane, the needles in two
    * opposite rows along every shoot, short and blunt, dark glossy green above with paler rows. */
   function paintFlatSpray(ctx, ox, oy, r) {
@@ -646,16 +764,21 @@
    * atlas size by the project's consultant and reduced to the region size. Per species, the two pictures in the order of
    * its PX regions. `tone` scales their brightness to the painted pictures' (the renderer keeps a picture's values while
    * it recolours, and these pictures are lit brighter). */
+  /* GLAUCOUS SPRUCE (blue spruce, Engelmann, the blue firs of the pack): the white spruce's shoot and branchlet under a waxy bloom
+   * that greys and lightens every needle, the shaded ones too (GLAUCOUS). Painted from this spec where the pictures are not read. */
+  SHOOT_SPRAYS.gspruce = Object.assign({}, SHOOT_SPRAYS.wspruce, { upper: 0.3, cols: [[104, 140, 140], [118, 152, 150], [92, 126, 128], [130, 162, 158]], newCols: [[150, 184, 176], [162, 192, 184]], hi: [206, 222, 218], oldCols: [[150, 150, 120], [130, 130, 106]] });
+  const GLAUCOUS = { lift: 0.1, gain: 1.5, tint: [0.84, 1.0, 1.03], keep: 0.22 }; // l' = lift + gain × l, toward the bloom's silver-blue, keeping a little of the picture's hue
   const CONIFER_PICTURES = {
     rspruce: { files: ['rspruce_shoot', 'rspruce_branchlet'], tone: 0.62 },
     wspruce: { files: ['wspruce_shoot', 'wspruce_branchlet'], tone: 0.58 },
     bspruce: { files: ['bspruce_shoot', 'bspruce_branchlet'], tone: 0.66 },
     bfir: { files: ['bfir_shoot', 'bfir_branchlet'], tone: 0.65 },
     hemlock: { files: ['hemlock_shoot', 'hemlock_branchlet'], tone: 0.62 },
-    tamarack: { files: ['tamarack_shoot', 'tamarack_branchlet'], tone: 0.62 },
+    tamarack: { files: ['tamarack_shoot', 'tamarack_branchlet'], tone: 0.76 }, // (1.84: lighter: a larch's soft new needles are a pale, light green)
     rpine: { files: ['rpine_tip', 'rpine_end'], tone: 0.68 },
     wpine: { files: ['wpine_tip', 'wpine_end'], tone: 0.76 },
     jpine: { files: ['jpine_tip', 'jpine_end'], tone: 0.79 },
+    gspruce: { files: ['wspruce_shoot', 'wspruce_branchlet'], tone: 0.58, glaucous: true },
   };
   function paintShootSystem(ctx, ox, oy, W, H, r, spec, variant) {
     const cy = oy + H / 2, rgb = (c, k) => `rgb(${clamp(c[0] * k, 0, 255) | 0},${clamp(c[1] * k, 0, 255) | 0},${clamp(c[2] * k, 0, 255) | 0})`;
@@ -945,7 +1068,7 @@
       }
     };
     add(ox + 4, cy, 0, W - 16, 0);
-    const Wd = [11, 9, 7.5, 6], dark = ['#132a17', '#16301b', '#112617'], mid = ['#244d26', '#285429', '#214823', '#2d5c2d'], pale = ['#55803f', '#5f8a44', '#6a9349'];
+    const Wd = [11, 9, 7.5, 6], dark = ['#0b1c10', '#0e2013', '#0a1a0f'], mid = ['#16321a', '#19381c', '#142f18', '#1d3f20'], pale = ['#34582b', '#3b5f2f', '#426633']; // (1.84: darker: an arborvitae is a dark, dense column)
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     strokeLine(ctx, segs[0].pts.slice(0, 22), '#5a4630', 4.5); // the woody stalk at the base
     for (const pass of [0, 1]) for (const sg of segs) strokeLine(ctx, sg.pts, pass ? mid[(r() * mid.length) | 0] : dark[(r() * dark.length) | 0], pass ? Wd[sg.order] * 0.6 : Wd[sg.order]);
@@ -1032,15 +1155,26 @@
       return true;
     };
     for (const [k, seed] of [['rpine', 6211], ['wpine', 6323], ['jpine', 6437]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 2, () => paintPineTuft(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, PINE_TUFTS[k], i)); });
-    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489], ['hemlock', 7537], ['tamarack', 7621]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
+    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489], ['hemlock', 7537], ['tamarack', 7621], ['gspruce', 7717]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
+    // The needle brushes (1.84), each from its own seed: the side view and the end view of one model.
+    for (const [k, seed] of [['pinelong', 6911], ['pineshort', 6923], ['pinesoft', 6937]]) PX[k].forEach((p, i) => { const rt = rng(seed); clip(p, 1, () => paintNeedleBrush(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, NEEDLE_BRUSHES[k], i ? 'end' : 'side')); });
     const img = ctx.getImageData(0, 0, ATLAS_W, ATLAS_H), d = img.data;
     for (const [p, t] of toned) for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) { d[i] *= t; d[i + 1] *= t; d[i + 2] *= t; }
+    // A glaucous picture taken from another species' file: its needles greyed and lightened toward the bloom's silver-blue.
+    for (const p of PX.gspruce) if (pictures.gspruce && pictures.gspruce.some((q) => q && q.img)) {
+      const G = GLAUCOUS, tl = G.tint[0] * 0.3 + G.tint[1] * 0.59 + G.tint[2] * 0.11;
+      for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) {
+        const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, l2 = Math.min(0.92, G.lift + G.gain * l);
+        for (let c = 0; c < 3; c++) d[i + c] = clamp(255 * (l2 * G.tint[c] / tl * (1 - G.keep) + (d[i + c] / 255) * (l2 / Math.max(l, 0.02)) * G.keep), 0, 255);
+      }
+    }
     // The pictures' depth (white = nearest the viewer): it stands for the painted brightness as the relief's height (below).
     const dep = dctx ? dctx.getImageData(0, 0, ATLAS_W, ATLAS_H).data : null;
     // Average opaque colour per region (solid crown mass, distant models), then bleed it
     // into transparent texels so mipmaps don't darken the cut-out edges.
     const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack,
-      oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar], elm: PX.elm, magnolia: PX.magnolia, tulip: PX.tulip, ginkgo: PX.ginkgo };
+      oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar], elm: PX.elm, magnolia: PX.magnolia, tulip: PX.tulip, ginkgo: PX.ginkgo,
+      pinelong: PX.pinelong, pineshort: PX.pineshort, pinesoft: PX.pinesoft, gspruce: PX.gspruce };
     for (const k in PX1) rects['leaf1_' + k] = PX1[k];
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
@@ -1126,6 +1260,6 @@
     return Promise.all(BARK_TILES.map(async (t) => { const [img, height] = await Promise.all([quiet(t.file), quiet(t.height)]); return img ? { img, height } : null; }));
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, LEAF1, PX1, REG1, LEAF1_CELL, leafRegionsFor, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
+  return { ATLAS_W, ATLAS_H, PX, REG, LEAF1, PX1, REG1, LEAF1_CELL, leafRegionsFor, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, NEEDLE_BRUSHES, GLAUCOUS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
     BARK_BASE, BARK_TILES, BARK_LAYERS, barkLayerOf, barkTilePixels, barkFallbackPixels, fillBarkTiles, loadBarkTiles };
 });

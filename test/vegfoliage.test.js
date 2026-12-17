@@ -13,7 +13,9 @@ test('the three pines are species with their own tuft pictures in the atlas', ()
     const regs = A.regionsFor(p.render.atlas);
     assert.equal(regs.length, 2, `${sp}: a shoot tip and a branch end`);
     for (const r of regs) assert.ok(r.u0 >= 0 && r.u1 <= 1 && r.v0 >= 0 && r.v1 <= 1 && r.u1 > r.u0 && r.v1 > r.v0);
-    assert.ok(A.PINE_TUFTS[p.render.atlas].lengthM > 0 && A.PINE_TUFTS[p.render.atlas].cluster.lengthM > 0);
+    const tf = A.PINE_TUFTS[p.render.atlas];
+    // 1.84: needle brushes (side-on and end-on pictures) after TreeGen Studio; the older tuft specs carry a cluster
+    assert.ok(tf.lengthM > 0 && (tf.brush ? tf.needleM > 0 && A.NEEDLE_BRUSHES[p.render.atlas] : tf.cluster.lengthM > 0), sp);
   }
   // no two atlas regions overlap
   const rects = []; for (const v of Object.values(A.PX)) for (const r of Array.isArray(v[0]) ? v : [v]) rects.push(r);
@@ -140,7 +142,8 @@ test('every conifer picture file exists at its atlas region size, with a depth m
     c.files.forEach((f, i) => {
       const r = A.PX[k][i], dir = path.join(__dirname, '..', 'textures', 'conifers');
       const [w, h, type] = pngSize(path.join(dir, f + '.png'));
-      assert.deepEqual([w, h], [r[2] - r[0], r[3] - r[1]], f);
+      // a glaucous picture reuses another species' files, drawn scaled into its own regions
+      if (c.glaucous) assert.ok(Math.abs(w / h - (r[2] - r[0]) / (r[3] - r[1])) < 0.01, f); else assert.deepEqual([w, h], [r[2] - r[0], r[3] - r[1]], f);
       assert.equal(type, 6, `${f}: RGBA`);
       assert.deepEqual(pngSize(path.join(dir, f + '_depth.png')).slice(0, 2), [w, h], f + '_depth');
     });

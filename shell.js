@@ -151,6 +151,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const ICON = {
     home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>', studio: '<path d="M3 18l5-9 4 6 3-4 6 7z"/><path d="M15 5l4 4M13 11l6-6"/>', island: '<path d="M3 17c3-1 4 1 6 0s3-1 6 0 3 1 6 0"/><path d="M7 14c1-4 4-6 6-6s4 2 5 6"/><path d="M13 8V4m0 0c-1 0-2 1-2 2m2-2c1 0 2 1 2 2"/>',
     planet: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>', assets: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', veglab: '<path d="M12 21v-9"/><path d="M12 12c0-4 2-7 6-8 0 5-2 8-6 8zM12 15c0-3-2-5-6-6 0 4 2 6 6 6z"/>',
+    update: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/><path d="M12 8v5l3 2"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>', perf: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-6"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-2 4-4 2 2-4z"/>', terrain: '<path d="M3 18l6-10 4 6 2-3 6 7z"/>', water: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', fern: '<path d="M12 21V8"/><path d="M12 9c-3 0-5-2-6-5 3 0 5 2 6 5zM12 13c3 0 5-2 6-5-3 0-5 2-6 5zM12 17c-3 0-5-2-6-5 3 0 5 2 6 5z"/>',
     rock: '<path d="M4 18l3-8 5-4 5 3 3 9z"/><path d="M12 6l1 6-3 6M13 12l5 2"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', road: '<path d="M8 21L10 3M16 21L14 3M12 5v3M12 11v3M12 17v3"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
@@ -243,10 +244,33 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const res = (r) => el('button', { class: 'oz-res', type: 'button', 'data-res': r.id, title: r.about, onclick: () => { r.open(); } }, el('span', { class: 'oz-res-ic', html: icon(r.icon || r.id, 20) }), el('span', {}, el('b', { text: r.name }), el('small', { text: r.about })));
     const tier2 = new Set(SH.HOME_TOOLS.map((t) => t.id)), libs = SH.RESOURCES.filter((r) => r.group !== 'app' && !tier2.has(r.id)), apps = SH.RESOURCES.filter((r) => r.group === 'app');
     const tabs = [['all', 'All'], ['studio', 'Studio'], ['scene', 'Scenes'], ['island', 'Island'], ['planet', 'Planet']];
+    /* UPDATE: always on the Home bar. It asks the server for version.js uncached; reachable, it drops this app's cached
+     * files and reloads, so the newest published build is what opens (an installed iPad app included). Unreachable
+     * (offline), it keeps the cached files, so the app still opens. Projects and settings in this browser are not touched.
+     * When a newer build is already known (html[data-update], set by app.js's checker), the button says so. */
+    function updateButton() {
+      const known = document.documentElement.dataset.update === '1';
+      const b = el('button', { class: 'oz-tool ozh-update' + (known ? ' due' : ''), type: 'button', title: known ? 'A newer version has been published: load it' : 'Load the newest published version of OZONE Landscape', html: icon('update', 16) + '<span></span>' });
+      b.querySelector('span').textContent = known ? 'Update available' : 'Update';
+      b.addEventListener('click', async () => {
+        if (b.disabled) return; b.disabled = true; const sp = b.querySelector('span'); sp.textContent = 'Checking…';
+        let txt = '';
+        try { const r = await fetch('version.js', { cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch (e) { /* offline */ }
+        if (!txt) { sp.textContent = 'Offline'; b.title = 'The server could not be reached: this version stays in use'; setTimeout(() => { b.disabled = false; sp.textContent = 'Update'; }, 3000); return; }
+        const v = /OZONE_VERSION\s*=\s*'([^']+)'/.exec(txt); sp.textContent = v && v[1] !== self.OZONE_VERSION ? 'Updating to v' + v[1] + '…' : 'Refreshing…';
+        try { if (self.caches) for (const k of await caches.keys()) if (k.startsWith('ozone-terrain-')) await caches.delete(k);
+          if (navigator.serviceWorker) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } } catch (e) { /* reload regardless */ }
+        location.reload();
+      });
+      // a newer build noticed while Home is open (app.js sets html[data-update]) lights the button up
+      if (!known && window.MutationObserver) { const mo = new MutationObserver(() => { if (document.documentElement.dataset.update !== '1') return; mo.disconnect(); b.classList.add('due'); b.title = 'A newer version has been published: load it'; if (!b.disabled) b.querySelector('span').textContent = 'Update available'; }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-update'] }); }
+      return b;
+    }
     home.replaceChildren(
       el('header', { class: 'oz-home-head' },
         el('div', { class: 'oz-home-brand' }, el('img', { src: 'brand/ozone_logo_96.png', alt: '', width: 38, height: 38 }), el('div', {}, el('img', { src: 'brand/ozone_word_light.png', alt: 'OZONE', width: 104, height: 27 }), el('small', { text: 'LANDSCAPE' }))),
         el('div', { class: 'oz-home-tools' }, apps.map((r) => el('button', { class: 'oz-tool', type: 'button', title: r.about, onclick: () => r.open(), html: icon(r.icon || r.id, 16) + '<span></span>' })).map((b, i) => { b.querySelector('span').textContent = apps[i].name; return b; }),
+          updateButton(),
           el('span', { class: 'oz-home-ver', text: 'v' + (self.OZONE_VERSION || '') }))),
       el('main', { class: 'oz-home-main' },
         el('div', { class: 'oz-envs' }, SH.ENVIRONMENTS.map(card)),

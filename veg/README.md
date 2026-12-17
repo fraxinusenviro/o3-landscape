@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048 × 7680 texture (its last rows, from y = 6912, hold single leaves — four of each of thirteen kinds, `LEAF1` / `leafRegionsFor` — for the hero level) and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays, and a fourth row of elm, magnolia, tulip-tree and ginkgo sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read. The world species' broadleaf sprays carry baked leaves in the same way (`LEAF_ART`, `textures/leaves/`, `loadLeafArt`), a drawn leaf standing in. The file also lists the **bark layers** (`BARK_TILES`: layers 7 onward of the renderers' bark texture array are baked tiles in `textures/bark/`, each with the layer that stands in if its file cannot be read; `fillBarkTiles`, `loadBarkTiles`) |
+| `atlas.js` | The foliage atlas: one painted 2048 × 8192 texture (rows y = 6912–7680 hold single leaves — four of each of thirteen kinds, `LEAF1` / `leafRegionsFor` — for the hero level; the last rows, from y = 7680, hold the pines' needle brushes and the glaucous spruce — see *Needle brushes*) and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays, and a fourth row of elm, magnolia, tulip-tree and ginkgo sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read. The world species' broadleaf sprays carry baked leaves in the same way (`LEAF_ART`, `textures/leaves/`, `loadLeafArt`), a drawn leaf standing in. The file also lists the **bark layers** (`BARK_TILES`: layers 7 onward of the renderers' bark texture array are baked tiles in `textures/bark/`, each with the layer that stands in if its file cannot be read; `fillBarkTiles`, `loadBarkTiles`) |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -93,6 +93,7 @@ then meshed three times.
     shoots leave all round their limb (`branching.shoots: 'round'`), not in flat sprays, and the inner ones have
     died: the limbs are bare toward the stem. Red pine carries long, stiff two-needle brushes held up; white pine
     soft five-needle tufts held level; jack pine short, twisted needles on much-branched shoot ends.
+    Since 1.84 the pines draw **needle brushes** instead (below).
   - Broadleaves: **leaf clusters** (sugar maple five-lobed, red maple three-lobed, birch ovate and toothed) on
     the outer twigs, standing out on every side and turned to the light, over a solid core shaped to where the
     clusters actually are.
@@ -214,7 +215,33 @@ is after TreeGen Studio's weeping shoots, h × droop × (0.17 + 0.4 r) × (0.5 +
 
 A pine's side shoots turn up at their ends (`branching.upturn` × 0.8 on its shoots, 0.4 on other trees'), and `foliage.flat`
 (0..1) holds its shoots and tufts in the plane of the limb, so a white pine's crown reads in level layers. Tufts are drawn
-`foliage.cardScale` (default 1.3) × their old size and `CARD_BUDGET.tuft` is 2,000 at the near level.
+`foliage.cardScale` (default 1.3) × their old size and `CARD_BUDGET.tuft` is 2,700 at the near level.
+
+### Needle brushes (1.84)
+
+After TreeGen Studio (MIT, © 2026 SamG-Coder and contributors): a pine shoot is a dark, dense brush of fascicles spiralling
+round the twig by the golden angle, each a few needles splaying from its sheath, long needles bending out and down, the
+youngest lightest. `NEEDLE_BRUSHES` in `atlas.js` holds three, painted by `paintNeedleBrush` as projections of that 3D
+brush, each seen side-on and end-on:
+
+| region | side-on (px) | end-on (px) | for |
+|---|---|---|---|
+| `pinelong` | 0,7680 – 512,7936 | 512,7680 – 768,7936 | long two- and three-needle pines (red, ponderosa, loblolly, pitch, Austrian…): stiff, 14 cm |
+| `pineshort` | 768,7680 – 1280,7936 | 1280,7680 – 1536,7936 | short-needled pines (jack, lodgepole, Scots…): 3.5 cm, twisted, a side shoot |
+| `pinesoft` | 1536,7680 – 2048,7936 | 0,7936 – 256,8192 | five-needle pines (white, sugar…): soft, drooping, blue-green |
+| `gspruce` | 256,7936 – 768,8192 | 768,7936 – 1280,8192 | glaucous spruce shoot and branchlet (the white spruce pictures lifted toward silver-blue, `GLAUCOUS`) |
+
+`PINE_TUFTS[k]` for these carries `brush: true` and the needle length it was painted at; `foliage.needle` scales the
+cards. `collectBrushes` (trees.js) gives every live shoot a leading brush turned up to the light, a whorl of smaller
+laterals round it and older brushes back along `foliage.life`; up close a brush is two crossed side cards and an end-on
+card at its centre (three sides at the hero level), at middle distance one side and the end, far off one side. Pines'
+mid and far levels lay their mass as clumps where the brushes are (`broadleafCore`), not a smooth cone. The older
+`rpine`/`wpine`/`jpine` tuft regions stay in the atlas, unused.
+
+`tools/import-treegen.mjs` takes each imported pine's needle length from TreeGen Studio's table (`NEEDLE_MM`): five-needle
+pines get `pinesoft`, needles of 8 cm or more `pinelong`, shorter `pineshort`, and `foliage.needle` the real length.
+Glaucous spruces draw `gspruce`. Scale-leaved conifers (*Thuja*, *Chamaecyparis*, *Juniperus*, *Platycladus*) are
+narrowed to dense dark columns, and US conifers with no region listed (eastern redcedar, Atlantic white cedar) are imported.
 
 ### Species presets
 

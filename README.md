@@ -94,6 +94,22 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.84: conifers with needles, and an Update button
+
+- **Needle brushes**: pines are built from painted needle brushes (long two-needle, short twisted, soft five-needle;
+  side-on and end-on pictures in new atlas rows, 2048 × 8192), set by each species' needle length. Red Pine is a dark
+  dense oval head on an orange trunk; stone pine an umbrella.
+- **Silver-blue spruces**: glaucous spruces (Blue Spruce) get a silver-blue shoot picture and a full pyramid.
+- **Cedars and junipers**: dense, dark, narrow columns. Eastern Redcedar and Atlantic White Cedar are now imported
+  (261 species).
+- **Update** on the Home bar: checks the server, then loads the newest published build (offline it keeps the current
+  one). It lights up when a newer version has been published.
+
+Still short of TreeGen Studio: Eastern White, Jack and Scots pine crowns are too open; Black Spruce is too thin;
+White Fir and Rocky Mountain Juniper are not yet glaucous; Eastern Redcedar is brighter than it should be.
+
+![Conifers beside TreeGen Studio's](docs/screenshots/184-conifers-vs-treegen.jpg)
+
 ### 1.83: a Scene Editor, a two-tier Home, and close-up trees in Studio
 
 - **Scene Editor** (Home → Scene Editor): build a scene by hand on an empty site, as in TreeGen Studio's Scene Designer.

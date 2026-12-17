@@ -3,10 +3,10 @@
  "source": "threejs-tree-gen 2.17.3",
  "licence": "Copyright (c) 2026 SamG-Coder and contributors",
  "read": 663,
- "imported": 258,
+ "imported": 261,
  "byTranche": {
   "Acadian and north-eastern North America": 27,
-  "North America": 91,
+  "North America": 94,
   "Europe": 72,
   "Asia (temperate)": 63,
   "Palms": 5
@@ -14,11 +14,11 @@
  "fit": {
   "dbh": 1.53,
   "width": {
-   "conifer": 0.71,
+   "conifer": 0.76,
    "broadleaf": 0.65
   },
   "base": {
-   "conifer": 0.14,
+   "conifer": 0.1,
    "broadleaf": 0.14
   }
  },
@@ -125,7 +125,7 @@
    ],
    "base": [
     0.31,
-    0.45
+    0.38
    ],
    "width": [
     0.5,
@@ -169,11 +169,11 @@
    ],
    "base": [
     0.2,
-    0.32
+    0.3
    ],
    "width": [
     0.41,
-    0.3
+    0.34
    ],
    "lookalike": "tamarack"
   },
@@ -235,7 +235,7 @@
    ],
    "base": [
     0.44,
-    0.55
+    0.44
    ],
    "width": [
     0.42,
@@ -279,7 +279,7 @@
    ],
    "base": [
     0.17,
-    0.35
+    0.3
    ],
    "width": [
     0.45,
@@ -327,7 +327,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_hophornbeam",
@@ -345,7 +345,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "shagbark_hickory",
@@ -354,7 +354,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_beech",
@@ -363,7 +363,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "sassafras",
@@ -408,7 +408,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "weeping; buttress roots when old; thinned to the triangle budget"
+   "notes": "weeping; buttress roots when old"
   },
   {
    "id": "black_tupelo",
@@ -417,7 +417,7 @@
    "from": "src/plants/canopy.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; thinned to the triangle budget"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
   },
   {
    "id": "quaking_aspen",
@@ -435,7 +435,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old; thinned to the triangle budget"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "striped_maple",
@@ -487,9 +487,9 @@
    "name": "Pitch Pine",
    "latin": "Pinus rigida",
    "from": "src/plants/tree-records.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": ""
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "needles 98 mm; thinned to the triangle budget"
   },
   {
    "id": "balsam_poplar",
@@ -498,7 +498,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "bigtooth_aspen",
@@ -525,7 +525,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "green_ash",
@@ -534,7 +534,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "black_ash",
@@ -555,13 +555,40 @@
    "notes": "buttress roots when old"
   },
   {
+   "id": "pacific_silver_fir",
+   "name": "Pacific Silver Fir",
+   "latin": "Abies amabilis",
+   "from": "src/plants/countries/usa.js",
+   "lookalike": "bfir",
+   "atlas": "bfir",
+   "notes": "thinned to the triangle budget"
+  },
+  {
    "id": "california_buckeye",
    "name": "California Buckeye",
    "latin": "Aesculus californica",
    "from": "src/plants/countries/usa.js",
    "lookalike": "smaple",
    "atlas": "palmate",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
+  },
+  {
+   "id": "eastern_redcedar",
+   "name": "Eastern Redcedar",
+   "latin": "Juniperus virginiana",
+   "from": "src/plants/countries/usa.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
+  },
+  {
+   "id": "atlantic_white_cedar",
+   "name": "Atlantic White Cedar",
+   "latin": "Chamaecyparis thyoides",
+   "from": "src/plants/countries/usa.js",
+   "lookalike": "bfir",
+   "atlas": "cedar",
+   "notes": "scale-leaved: the cedar spray"
   },
   {
    "id": "water_oak",
@@ -570,7 +597,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "flowering_dogwood",
@@ -605,8 +632,8 @@
    "latin": "Pinus ponderosa",
    "from": "src/plants/field.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 180 mm; thinned to the triangle budget"
   },
   {
    "id": "subalpine_fir",
@@ -633,7 +660,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "gray_pine",
@@ -641,8 +668,8 @@
    "latin": "Pinus sabiniana",
    "from": "src/plants/regions.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 240 mm; thinned to the triangle budget"
   },
   {
    "id": "river_birch",
@@ -651,7 +678,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "american_persimmon",
@@ -669,7 +696,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "smaple",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "pagoda_dogwood",
@@ -696,7 +723,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "eastern_cottonwood",
@@ -705,7 +732,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "giant_sequoia",
@@ -722,8 +749,8 @@
    "latin": "Picea pungens",
    "from": "src/rules.js",
    "lookalike": "wspruce",
-   "atlas": "wspruce",
-   "notes": "thinned to the triangle budget"
+   "atlas": "gspruce",
+   "notes": "glaucous: the silver-blue shoots; thinned to the triangle budget"
   },
   {
    "id": "eastern_redbud",
@@ -741,7 +768,7 @@
    "from": "src/rules.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_tulip_tree",
@@ -750,7 +777,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "tulip",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old; thinned to the triangle budget"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "great_basin_bristlecone_pine",
@@ -758,8 +785,8 @@
    "latin": "Pinus longaeva",
    "from": "src/rules.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 24 mm"
   },
   {
    "id": "apple_tree",
@@ -777,7 +804,7 @@
    "from": "src/rules.js",
    "lookalike": "bfir",
    "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray; buttress roots when old; thinned to the triangle budget"
+   "notes": "scale-leaved: the cedar spray; buttress roots when old"
   },
   {
    "id": "southern_live_oak",
@@ -795,7 +822,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "post_oak",
@@ -813,7 +840,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "chinkapin_oak",
@@ -822,7 +849,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "overcup_oak",
@@ -831,7 +858,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "pin_oak",
@@ -849,7 +876,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_oak",
@@ -858,7 +885,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "shumard_oak",
@@ -867,7 +894,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "willow_oak",
@@ -876,7 +903,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "cherrybark_oak",
@@ -885,7 +912,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "southern_red_oak",
@@ -894,7 +921,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "coast_live_oak",
@@ -903,7 +930,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "blue_oak",
@@ -921,7 +948,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "garry_oak",
@@ -930,7 +957,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "canyon_live_oak",
@@ -957,7 +984,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_maple",
@@ -966,7 +993,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rmaple",
    "atlas": "redmaple",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "chalk_maple",
@@ -1000,9 +1027,9 @@
    "name": "Lodgepole Pine",
    "latin": "Pinus contorta",
    "from": "src/plants/tree-records.js",
-   "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": ""
+   "lookalike": "jpine",
+   "atlas": "pineshort",
+   "notes": "needles 53 mm; thinned to the triangle budget"
   },
   {
    "id": "sugar_pine",
@@ -1010,8 +1037,8 @@
    "latin": "Pinus lambertiana",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinesoft",
+   "notes": "needles 82 mm; thinned to the triangle budget"
   },
   {
    "id": "jeffrey_pine",
@@ -1019,8 +1046,8 @@
    "latin": "Pinus jeffreyi",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 178 mm; thinned to the triangle budget"
   },
   {
    "id": "coulter_pine",
@@ -1028,8 +1055,8 @@
    "latin": "Pinus coulteri",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 210 mm; thinned to the triangle budget"
   },
   {
    "id": "torrey_pine",
@@ -1037,8 +1064,8 @@
    "latin": "Pinus torreyana",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 242 mm"
   },
   {
    "id": "knobcone_pine",
@@ -1046,8 +1073,8 @@
    "latin": "Pinus attenuata",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": ""
+   "atlas": "pinelong",
+   "notes": "needles 116 mm; thinned to the triangle budget"
   },
   {
    "id": "bishop_pine",
@@ -1055,8 +1082,8 @@
    "latin": "Pinus muricata",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": ""
+   "atlas": "pinelong",
+   "notes": "needles 110 mm; thinned to the triangle budget"
   },
   {
    "id": "western_white_pine",
@@ -1064,8 +1091,8 @@
    "latin": "Pinus monticola",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinesoft",
+   "notes": "needles 82 mm; thinned to the triangle budget"
   },
   {
    "id": "whitebark_pine",
@@ -1073,8 +1100,8 @@
    "latin": "Pinus albicaulis",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 58 mm"
   },
   {
    "id": "limber_pine",
@@ -1082,8 +1109,8 @@
    "latin": "Pinus flexilis",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 57 mm"
   },
   {
    "id": "rocky_mountain_bristlecone_pine",
@@ -1091,8 +1118,8 @@
    "latin": "Pinus aristata",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 28 mm"
   },
   {
    "id": "two_needle_pinyon",
@@ -1100,8 +1127,8 @@
    "latin": "Pinus edulis",
    "from": "src/plants/tree-records.js",
    "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": ""
+   "atlas": "pineshort",
+   "notes": "needles 39 mm"
   },
   {
    "id": "loblolly_pine",
@@ -1109,8 +1136,8 @@
    "latin": "Pinus taeda",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 174 mm; thinned to the triangle budget"
   },
   {
    "id": "slash_pine",
@@ -1118,17 +1145,17 @@
    "latin": "Pinus elliottii",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 228 mm; thinned to the triangle budget"
   },
   {
    "id": "shortleaf_pine",
    "name": "Shortleaf Pine",
    "latin": "Pinus echinata",
    "from": "src/plants/tree-records.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "thinned to the triangle budget"
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "needles 94 mm; thinned to the triangle budget"
   },
   {
    "id": "virginia_pine",
@@ -1136,8 +1163,8 @@
    "latin": "Pinus virginiana",
    "from": "src/plants/tree-records.js",
    "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": ""
+   "atlas": "pineshort",
+   "notes": "needles 53 mm; thinned to the triangle budget"
   },
   {
    "id": "engelmann_spruce",
@@ -1145,8 +1172,8 @@
    "latin": "Picea engelmannii",
    "from": "src/plants/tree-records.js",
    "lookalike": "wspruce",
-   "atlas": "wspruce",
-   "notes": "thinned to the triangle budget"
+   "atlas": "gspruce",
+   "notes": "glaucous: the silver-blue shoots; thinned to the triangle budget"
   },
   {
    "id": "grand_fir",
@@ -1182,7 +1209,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "tamarack",
    "atlas": "tamarack",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "florida_maple",
@@ -1200,7 +1227,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "white_alder",
@@ -1209,7 +1236,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "fremont_cottonwood",
@@ -1218,7 +1245,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "black_willow",
@@ -1227,7 +1254,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping; thinned to the triangle budget"
+   "notes": "weeping"
   },
   {
    "id": "peachleaf_willow",
@@ -1245,7 +1272,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "rock_elm",
@@ -1254,7 +1281,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "hackberry",
@@ -1263,7 +1290,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "sugarberry",
@@ -1272,7 +1299,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "pumpkin_ash",
@@ -1281,7 +1308,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "pecan",
@@ -1290,7 +1317,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "bitternut_hickory",
@@ -1299,7 +1326,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "shellbark_hickory",
@@ -1317,7 +1344,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_locust",
@@ -1335,7 +1362,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "northern_catalpa",
@@ -1344,7 +1371,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "water_tupelo",
@@ -1353,7 +1380,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "fluted, buttressed bole; thinned to the triangle budget"
+   "notes": "fluted, buttressed bole"
   },
   {
    "id": "sourwood",
@@ -1407,7 +1434,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping; thinned to the triangle budget"
+   "notes": "weeping"
   },
   {
    "id": "oriental_plane",
@@ -1416,7 +1443,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "carob",
@@ -1434,7 +1461,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "strawberry_tree",
@@ -1452,7 +1479,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "downy_birch",
@@ -1479,7 +1506,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "holm_oak",
@@ -1488,16 +1515,16 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "aleppo_pine",
    "name": "Aleppo Pine",
    "latin": "Pinus halepensis",
    "from": "src/plants/regions.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "an open, irregular head"
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "an open, irregular head; needles 87 mm; thinned to the triangle budget"
   },
   {
    "id": "english_yew",
@@ -1515,7 +1542,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "small_leaved_lime",
@@ -1524,7 +1551,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "silver_birch",
@@ -1550,8 +1577,8 @@
    "latin": "Pinus sylvestris",
    "from": "src/rules.js",
    "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "a rounded head on a clear stem"
+   "atlas": "pineshort",
+   "notes": "a rounded head on a clear stem; needles 52 mm"
   },
   {
    "id": "lombardy",
@@ -1560,7 +1587,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "italian_cypress",
@@ -1587,16 +1614,16 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "italian_stone_pine",
    "name": "Italian Stone Pine",
    "latin": "Pinus pinea",
    "from": "src/rules.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "an umbrella of scaffold limbs; thinned to the triangle budget"
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "an umbrella of scaffold limbs; needles 125 mm; thinned to the triangle budget"
   },
   {
    "id": "european_larch",
@@ -1623,7 +1650,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "cork_oak",
@@ -1649,8 +1676,8 @@
    "latin": "Pinus cembra",
    "from": "src/rules.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 72 mm; thinned to the triangle budget"
   },
   {
    "id": "mountain_birch",
@@ -1668,7 +1695,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "turkey_oak",
@@ -1677,7 +1704,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "downy_oak",
@@ -1686,7 +1713,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "hungarian_oak",
@@ -1695,7 +1722,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "pyrenean_oak",
@@ -1757,8 +1784,8 @@
    "latin": "Pinus nigra",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 130 mm; thinned to the triangle budget"
   },
   {
    "id": "mountain_pine",
@@ -1766,8 +1793,8 @@
    "latin": "Pinus mugo",
    "from": "src/plants/tree-records.js",
    "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": ""
+   "atlas": "pineshort",
+   "notes": "needles 54 mm"
   },
   {
    "id": "canary_island_pine",
@@ -1775,8 +1802,8 @@
    "latin": "Pinus canariensis",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 253 mm; thinned to the triangle budget"
   },
   {
    "id": "turkish_pine",
@@ -1784,8 +1811,8 @@
    "latin": "Pinus brutia",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "an open, irregular head"
+   "atlas": "pinelong",
+   "notes": "an open, irregular head; needles 125 mm; thinned to the triangle budget"
   },
   {
    "id": "serbian_spruce",
@@ -1821,7 +1848,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "white_beam",
@@ -1839,7 +1866,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "service_tree",
@@ -1902,7 +1929,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "wych_elm",
@@ -1911,7 +1938,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "field_elm",
@@ -1920,7 +1947,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "large_leaved_lime",
@@ -1929,7 +1956,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "silver_lime",
@@ -1938,7 +1965,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "oriental_hackberry",
@@ -1974,7 +2001,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": "weeping; thinned to the triangle budget"
+   "notes": "weeping"
   },
   {
    "id": "manna_ash",
@@ -1983,7 +2010,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "narrow_leaved_ash",
@@ -1992,7 +2019,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "bay_laurel",
@@ -2028,7 +2055,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "hinoki_cypress",
@@ -2064,7 +2091,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "palmate",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_cedar",
@@ -2082,7 +2109,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "paperbark_maple",
@@ -2108,8 +2135,8 @@
    "latin": "Pinus bungeana",
    "from": "src/plants/specimens.js",
    "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pineshort",
+   "notes": "needles 76 mm; thinned to the triangle budget"
   },
   {
    "id": "japanese_zelkova",
@@ -2118,7 +2145,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old; thinned to the triangle budget"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "dawn_redwood",
@@ -2170,9 +2197,9 @@
    "name": "Japanese Black Pine",
    "latin": "Pinus thunbergii",
    "from": "src/rules.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "a spreading, layered head"
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "a spreading, layered head; needles 103 mm"
   },
   {
    "id": "siberian_fir",
@@ -2190,7 +2217,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_emperor_oak",
@@ -2199,7 +2226,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "mongolian_oak",
@@ -2208,7 +2235,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "konara_oak",
@@ -2235,7 +2262,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "magnolia",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "fullmoon_maple",
@@ -2280,7 +2307,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "himalayan_maple",
@@ -2289,7 +2316,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "japanese_red_maple",
@@ -2334,7 +2361,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "japanese_cherry_birch",
@@ -2359,9 +2386,9 @@
    "name": "Japanese Red Pine",
    "latin": "Pinus densiflora",
    "from": "src/plants/tree-records.js",
-   "lookalike": "jpine",
-   "atlas": "jpine",
-   "notes": "a spreading, layered head; thinned to the triangle budget"
+   "lookalike": "rpine",
+   "atlas": "pinelong",
+   "notes": "a spreading, layered head; needles 93 mm; thinned to the triangle budget"
   },
   {
    "id": "japanese_white_pine",
@@ -2369,8 +2396,8 @@
    "latin": "Pinus parviflora",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": ""
+   "atlas": "pinesoft",
+   "notes": "needles 48 mm"
   },
   {
    "id": "chinese_pine",
@@ -2378,8 +2405,8 @@
    "latin": "Pinus tabuliformis",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 126 mm; thinned to the triangle budget"
   },
   {
    "id": "korean_pine",
@@ -2387,8 +2414,8 @@
    "latin": "Pinus koraiensis",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "wpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinesoft",
+   "notes": "needles 94 mm; thinned to the triangle budget"
   },
   {
    "id": "chir_pine",
@@ -2396,8 +2423,8 @@
    "latin": "Pinus roxburghii",
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
-   "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "atlas": "pinelong",
+   "notes": "needles 255 mm; thinned to the triangle budget"
   },
   {
    "id": "oriental_spruce",
@@ -2442,7 +2469,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "chinese_elm",
@@ -2451,7 +2478,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "siberian_elm",
@@ -2469,7 +2496,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "elm",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_hornbeam",
@@ -2496,7 +2523,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_snowbell",
@@ -2523,7 +2550,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "golden_rain_tree",
@@ -2541,7 +2568,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "round",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "dove_tree",
@@ -2559,7 +2586,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "tulip",
-   "notes": "buttress roots when old; thinned to the triangle budget"
+   "notes": "buttress roots when old"
   },
   {
    "id": "kobushi_magnolia",
@@ -2636,7 +2663,7 @@
  ],
  "skipped_summary": {
   "no name row (…) in the source": 7,
-  "translatable, but outside the first tranche (…)": 278,
+  "translatable, but outside the first tranche (…)": 275,
   "a conifer we have no foliage picture for (…)": 4,
   "leaf form not represented": 28,
   "a palm outside the first five (…)": 34,
@@ -3503,23 +3530,8 @@
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
   },
   {
-   "name": "Pacific Silver Fir",
-   "latin": "Abies amabilis",
-   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
    "name": "Pacific Dogwood",
    "latin": "Cornus nuttallii",
-   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
-   "name": "Eastern Redcedar",
-   "latin": "Juniperus virginiana",
-   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
-   "name": "Atlantic White Cedar",
-   "latin": "Chamaecyparis thyoides",
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
   },
   {

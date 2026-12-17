@@ -9,12 +9,13 @@ const skel = (sp, o = {}) => T.growTree(T.resolveTreeParams(sp, Object.assign({ 
 const hero = (sp, o = {}) => T.generateTree(sp, Object.assign({ seed: 7, detail: 'hero' }, o));
 
 test('atlas: the single-leaf rows lie below every older region, inside the sheet, and none of the older regions moved', () => {
-  assert.equal(A.ATLAS_H, 7680);
-  for (const k in A.PX) for (const r of Array.isArray(A.PX[k][0]) ? A.PX[k] : [A.PX[k]]) assert.ok(r[3] <= 6912, k + ' stays in the rows it had');
+  assert.equal(A.ATLAS_H, 8192);
+  const BELOW = ['pinelong', 'pineshort', 'pinesoft', 'gspruce']; // 1.84: a row below the single leaves
+  for (const k in A.PX) for (const r of Array.isArray(A.PX[k][0]) ? A.PX[k] : [A.PX[k]]) assert.ok(BELOW.includes(k) ? r[1] >= 7680 : r[3] <= 6912, k + ' stays in the rows it had');
   const seen = [];
   for (const k in A.PX1) {
     assert.ok(A.LEAF1[k] && A.LEAF1[k].blade > 0.3 && A.LEAF1[k].blade <= 1, k); assert.equal(A.PX1[k].length, 4, k + ': four leaves');
-    for (const r of A.PX1[k]) { assert.ok(r[0] >= 0 && r[2] <= A.ATLAS_W && r[1] >= 6912 && r[3] <= A.ATLAS_H && r[2] > r[0] && r[3] > r[1], k + ' ' + r); for (const s of seen) assert.ok(r[2] <= s[0] || r[0] >= s[2] || r[3] <= s[1] || r[1] >= s[3], k + ' overlaps another'); seen.push(r); }
+    for (const r of A.PX1[k]) { assert.ok(r[0] >= 0 && r[2] <= A.ATLAS_W && r[1] >= 6912 && r[3] <= 7680 && r[2] > r[0] && r[3] > r[1], k + ' ' + r); for (const s of seen) assert.ok(r[2] <= s[0] || r[0] >= s[2] || r[3] <= s[1] || r[1] >= s[3], k + ' overlaps another'); seen.push(r); }
     A.REG1[k].forEach((g, i) => { assert.ok(Math.abs(g.u0 - A.PX1[k][i][0] / A.ATLAS_W) < 2 / A.ATLAS_W && Math.abs(g.v1 - A.PX1[k][i][3] / A.ATLAS_H) < 2 / A.ATLAS_H && g.u1 > g.u0 && g.v1 > g.v0); });
   }
   // every broadleaf foliage kind a species can name has leaves of its own or says which it borrows

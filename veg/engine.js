@@ -32,11 +32,11 @@
   /* ---------------------------------------------------------------- prototypes */
   function protoKey(d) {
     const params = d.params && Object.keys(d.params).length ? '|p' + hashSeed(JSON.stringify(d.params)).toString(36) : '';
-    return `${d.species}|${d.stage}|${d.seed != null ? 's' + d.seed : 'v' + (d.variant || 0)}|q${d.quality ?? 1}|${kindOf(d.species) === 'fern' ? d.season || 'summer' : '-'}${d.form && d.form !== 'forest' ? '|f' + d.form : ''}${params}`;
+    return `${d.species}|${d.stage}|${d.seed != null ? 's' + d.seed : 'v' + (d.variant || 0)}|q${d.quality ?? 1}|${kindOf(d.species) === 'fern' ? d.season || 'summer' : '-'}${d.form && d.form !== 'forest' ? '|f' + d.form : ''}${d.detail === 'hero' ? '|hero' : ''}${params}`;
   }
   function buildPlant(d) {
     const seed = d.seed != null ? d.seed >>> 0 : hashSeed('proto', d.species, d.stage, d.variant || 0);
-    if (kindOf(d.species) === 'tree') return T.generateTree(d.species, { seed, stage: d.stage, form: d.form, quality: d.quality ?? 1, params: d.params });
+    if (kindOf(d.species) === 'tree') return T.generateTree(d.species, { seed, stage: d.stage, form: d.form, quality: d.quality ?? 1, params: d.params, detail: d.detail });
     if (kindOf(d.species) === 'fern') return F.generateFern(d.species, { seed, stage: d.stage, quality: d.quality ?? 1, params: d.params, season: d.season });
     throw new Error('Unknown species ' + d.species);
   }

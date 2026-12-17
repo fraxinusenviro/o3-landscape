@@ -72,6 +72,15 @@ test('a folded group of the schema is summed up from the plant itself, whatever 
   assert.deepStrictEqual([10, 45, 46, 180, 181].map((d) => L.autoLod(d, [45, 180, Infinity])), [0, 0, 1, 1, 2]);
 });
 
+test('the levels of detail are read, not assumed: three today, and one more is listed as it comes', () => {
+  assert.deepStrictEqual(L.lodLevels(3), { names: ['Near', 'Mid', 'Far'], auto: [0, 1, 2] });
+  assert.deepStrictEqual(L.lodLevels(4), { names: ['Hero', 'Near', 'Mid', 'Far'], auto: [1, 2, 3] }, 'a fourth level with no names given is a closer one');
+  assert.deepStrictEqual(L.lodLevels(4, ['near', 'mid', 'far', 'hero']), { names: ['Near', 'Mid', 'Far', 'Hero'], auto: [0, 1, 2] }, 'the engine’s own names win, wherever the new level sits');
+  assert.deepStrictEqual(L.lodLevels(4, ['hero', 'near']).names, ['Hero', 'Near', 'Mid', 'Far'], 'too few names are not used');
+  assert.deepStrictEqual(L.lodLevels(2).auto, [0, 1, 1]); assert.deepStrictEqual(L.lodLevels(1), { names: ['Near'], auto: [0, 0, 0] }); const six = L.lodLevels(6); assert.equal(six.names.length, 6); assert.deepStrictEqual(six.auto, [3, 4, 5]);
+  const app = src('vegapp.js'); assert.match(app, /VL\.lodLevels\(pl\.lods\.length, pl\.lodNames \|\| VT\.LOD_NAMES/); assert.match(app, /pl\.triangles\.map\(\(t, i\) => `<div class="ozv-lod"/);
+});
+
 test('the styles: colours to numbers and back, tones to bands, tones to a palette of three', () => {
   assert.deepStrictEqual(L.hexToRgb('#ff0080'), [1, 0, 128 / 255]); assert.deepStrictEqual(L.hexToRgb('fff'), [1, 1, 1]); for (const bad of ['', '#12', 'green', '#12345g', null, undefined]) assert.equal(L.hexToRgb(bad), null);
   for (const h of ['#17375a', '#35a16c', '#e2f579', '#000000', '#ffffff']) assert.equal(L.rgbToHex(L.hexToRgb(h)), h); assert.equal(L.rgbToHex([2, -1, 0.5]), '#ff0080');

@@ -63,8 +63,9 @@ void main(){
  else if(vPart<4.5)base=uLeafA*(.85+.25*h(floor(vP.xz*8.)));
  else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
  if(uOpt.y>1.5)base=vec3(.64,.64,.61); // clay: the form without its colours
- if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
+ bool back=leaf&&dot(n,V)<0.&&vPart>2.5;if(back)n=-n;
  float ndl=dot(n,normalize(uLight)),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.);
+ if(back)diff=max(diff,.78*clamp((.45-ndl)/1.45,0.,1.)); // a leaf seen from behind with the sun on its other face is lit through, not black
  vec3 amb=mix(vec3(.30,.29,.22),vec3(.54,.64,.72),n.y*.5+.5)*(.42+.58*vAO);
  vec3 c=base*(amb*.8+uSun*diff*.95*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
  if(leaf){float tr=pow(max(dot(-V,normalize(uLight)),0.),4.)*.35;c+=base*vec3(1.,1.05,.6)*tr;}
@@ -134,6 +135,8 @@ void main(){
     setPlant(plant, material) {
       if (this.model) this.model.forEach((m) => this._free(m));
       this.model = plant.lods.map((a) => this._upload(a));
+      // the close-look mesh (generateTree's detail: 'hero'), shown by setLod(VegPreview.HERO); a plant without one shows its near level there
+      this.hasHero = !!plant.hero; if (plant.hero) this.model[VegPreview.HERO] = this._upload(plant.hero);
       this.height = plant.stats.heightM; this.material = material; this.bounds = this._bounds(plant.lods[0], this.height); this.render();
     }
     setMaterial(material) { this.material = material; this.render(); }
@@ -185,7 +188,7 @@ void main(){
     /* The camera: the plant fills about four fifths of the height of the picture (or of its width, when it is the wider), looked at a little
      * below its middle; `zoom` scales that distance and `panX`, `panY` slide the point looked at across the picture, in metres. */
     _camera(asp) {
-      const H = this.height, B = this.bounds || { r: H * 0.3, top: H }, tf = Math.tan(0.35), fill = this.thumb ? 0.92 : 0.8;
+      const H = this.height, B = this.bounds || { r: H * 0.3, top: H }, tf = Math.tan(0.35), fill = this.thumb ? 0.97 : 0.8;
       const fit = Math.max(B.top / 2 / tf / fill, B.r / (tf * asp) / Math.min(0.95, fill + 0.1)) + B.r * (this.thumb ? 0.3 : 0.5), dist = fit * this.zoom + 0.05;
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
       const ty = this.focus != null ? H * this.focus : B.top * (0.48 - 0.3 * Math.max(0, 0.5 - this.zoom)); // focus: an optional height to look at, × H
@@ -194,14 +197,14 @@ void main(){
     }
     /* Everything drawn after the plant's material is set: the backdrop, the floor, the shadow, the plant, the figure. */
     _scene(U, M, H, w, h) {
-      const gl = this.gl, v = this.view, st = this.style, L = this._light(), B = this.bounds || { r: H * 0.3, top: H }, ln = Math.hypot(L.dir[0], L.dir[1], L.dir[2]), m = this.model[Math.min(this.lod, this.model.length - 1)];
+      const gl = this.gl, v = this.view, st = this.style, L = this._light(), B = this.bounds || { r: H * 0.3, top: H }, ln = Math.hypot(L.dir[0], L.dir[1], L.dir[2]), m = this.model[this.lod === VegPreview.HERO && !this.hasHero ? 0 : Math.min(this.lod, this.model.length - 1)];
       const bg = st && st.bg ? st.bg : this.thumb ? [[0.2, 0.27, 0.25], [0.07, 0.115, 0.105]] : [[0.31, 0.365, 0.345], [0.07, 0.1, 0.098]], wind = v.wind ? [performance.now() / 1000 * 1.7, 1, 0, 0] : [0, 0, 0, 0];
       gl.uniform3fv(U('uSun'), L.sun); gl.uniform3fv(U('uBgA'), bg[0]); gl.uniform3fv(U('uBgB'), bg[1]); gl.uniform3fv(U('uFloor'), (st && st.floor) || (this.thumb ? [0.22, 0.28, 0.25] : [0.27, 0.315, 0.29])); gl.uniform2f(U('uRes'), w, h);
       gl.uniform3fv(U('uLightV'), [L.dir[0] / ln, L.dir[1] / ln, L.dir[2] / ln]); gl.uniform4f(U('uOpt'), v.grid ? 1 : 0, v.mode || 0, st && st.shadow != null ? st.shadow : L.shadow, Math.max(0.3, B.r));
       gl.uniform4f(U('uStyle'), st ? st.mix : 0, st ? st.bands : 0, st ? st.lit : 0, st ? st.mid : 0.5); if (st) gl.uniform3fv(U('uPal[0]'), new Float32Array([].concat(...st.leaf, ...st.bark)));
       gl.uniform4f(U('uWind'), 0, 0, 0, 0);
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.uniform1i(U('uGround'), 2); gl.uniform1f(U('uMode'), 2); gl.uniform1f(U('uScale'), 1); gl.bindVertexArray(this.quad.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      const R = Math.max(3, H * 2.2 + B.r);
+      const R = this.thumb ? Math.max(1, H * 0.9 + B.r * 1.6) : Math.max(3, H * 2.2 + B.r); // a picture for a card keeps the pool close under the plant
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1i(U('uGround'), 1); gl.uniform1f(U('uMode'), 0); gl.uniform1f(U('uScale'), R); gl.uniform3fv(U('uDead'), [R, 0, 0]); gl.bindVertexArray(this.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.ground.count);
       let draws = 1;
@@ -258,5 +261,6 @@ void main(){
   }
   /** The lights the viewport offers: a direction (towards the sun), the sun's colour, and how dark the shadow falls. */
   VegPreview.LIGHTS = [{ name: 'Midday', dir: [0.5, 0.85, 0.35], sun: [1.14, 1.08, 0.97], shadow: 0.36 }, { name: 'Morning', dir: [0.78, 0.5, 0.38], sun: [1, 0.9, 0.74], shadow: 0.32 }, { name: 'Evening', dir: [-0.74, 0.42, 0.54], sun: [1, 0.8, 0.6], shadow: 0.3 }, { name: 'Overcast', dir: [0.15, 1, 0.1], sun: [0.84, 0.87, 0.92], shadow: 0.16 }];
+  VegPreview.HERO = 3; // setLod(VegPreview.HERO): the hero mesh of a plant generated with detail: 'hero'
   root.VegPreview = VegPreview;
 })(typeof self !== 'undefined' ? self : this);

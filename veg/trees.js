@@ -523,7 +523,20 @@
       const f = clamp(u, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), k = f - i;
       return { p: V.lerp(pts[i], pts[i + 1], k), r: lerp(rad[i], rad[i + 1], k), t: V.norm(V.sub(pts[i + 1], pts[i])) };
     };
-    const envelopeR = (y) => { const c = (y - cb) / Math.max(1e-3, 1 - cb); return halfW * crownProfile(P, c); };
+    // A tree set out by scaffold limbs (below) has its outline from where those limbs end, not from a profile by height.
+    const SC = !conifer && B.scaffold && B.scaffold.limbs > 0 ? B.scaffold : null, scTab = SC && Array.isArray(P.crown.table) && P.crown.table.length > 1 ? P.crown.table : null;
+    const scProf = (u) => { if (!scTab) return Math.sqrt(Math.max(0.05, 1 - Math.pow((u - 0.35) / 0.75, 2))); const f = clamp(u, 0, 1) * (scTab.length - 1), i = Math.min(scTab.length - 2, Math.floor(f)); return lerp(scTab[i], scTab[i + 1], f - i); };
+    const scRise = (y, u, k) => (1 - y) * ((SC.lift ?? 0.5) * (0.71 + 0.27 * u) + 0.15 * u + 0.115 * k);
+    let scEnv = null;
+    if (SC) {
+      const pts = [[cb * 0.8, scProf(0) * 0.55]];
+      for (let i = 0; i <= 10; i++) { const u = i / 10, y = lerp(cb, forkY * 0.985, u), rise = scRise(y, u, 0.5) - halfW * scProf(u) * (SC.drop || 0) * (1 - u) * (1 - u); pts.push([Math.max(pts[pts.length - 1][0] + 1e-4, y + rise * 0.9), scProf(u)]); pts[0][1] = Math.max(pts[0][1], rise < 0.05 ? scProf(0) : 0); }
+      // limbs low on the stem end low and wide: the outline below the first limb's end is held out to it
+      const y0 = pts[1][0]; pts.splice(1, 0, [Math.min(y0 - 1e-4, lerp(cb, y0, 0.35)), pts[1][1] * 0.9]);
+      pts.push([Math.max(pts[pts.length - 1][0] + 0.02, 1.02), 0.1]);
+      scEnv = (y) => { if (y <= pts[0][0]) return halfW * pts[0][1]; for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) { const k = (y - pts[i - 1][0]) / Math.max(1e-6, pts[i][0] - pts[i - 1][0]); return halfW * lerp(pts[i - 1][1], pts[i][1], k * k * (3 - 2 * k)); } return halfW * 0.1; };
+    }
+    const envelopeR = (y) => { if (scEnv) return scEnv(y) * 1.08; const c = (y - cb) / Math.max(1e-3, 1 - cb); return halfW * crownProfile(P, c); };
 
     /* Grow one branch as an integrated curve: heading bent by droop (gravity, heavier toward the tip),
      * tip upturn, pendulous tips, phototropism and gnarl; for broadleaves stopped at the crown envelope. */
@@ -540,6 +553,7 @@
       for (let s = 1; s <= segs; s++) {
         const u = s / segs;
         let bend = -droop * 0.55 * u + up * 0.9 * smoothstep(0.55, 1, u) - pend * 1.1 * smoothstep(0.45, 1, u) * u + photo * 0.5;
+        if (opts.arch) bend -= opts.arch * 0.9 + photo * 0.5; // a scaffold limb's bow is its own (no phototropism on top of it)
         d = V.norm(V.add(d, [br.normal() * gn * 0.35, bend * (step * H) / Math.max(0.5, lm * 0.25), br.normal() * gn * 0.35]));
         let np = V.add(p, V.mul(d, step));
         if (!conifer && opts.envelope && level >= 1) {
@@ -639,8 +653,32 @@
       // Leader shoots on the very top so the crown ends in a spire, not a cut.
       if (brokenAt >= 1) grow(tpts[nT], [0, 1, 0], 0.012, trad[nT], 2, { tag: 'leader', parent: 0 });
     } else {
+      if (B.scaffold && B.scaffold.limbs > 0) {
+        /* SCAFFOLD LIMBS (`branching.scaffold`: { limbs, lift, arch, drop, tiers }; the species of veg/species-world.js). The stem
+         * runs on to `forkHeight` carrying its main limbs in turn from the crown base, each set out by where its end should be:
+         * out by the crown's width at that level (crown.table read by the limb's place on the stem, not by height) and up by a
+         * share of the height left above it, so `lift` alone turns a low, wide dome into a vase of ascending stems or a
+         * fastigiate column. `arch` bows a limb over (negative: it sags and turns up), `drop` lets the oldest, lowest limbs
+         * descend, `tiers` gathers them in storeys. The layout — reach by a five-point profile, rise = (H − y)·(lift·(0.71 +
+         * 0.27u) + 0.15u), limbs staggered in turns of four to six — is after TreeGen Studio (MIT, © 2026 SamG-Coder and
+         * contributors), re-stated for this grower; the limbs then branch by this generator's own rules. */
+        const S = B.scaffold, N = Math.max(2, Math.round(S.limbs)), prof = scProf;
+        let done = 0, turn = 0;
+        while (done < N) {
+          const cnt = Math.min(N - done, S.tiers ? Math.max(3, Math.round(N / S.tiers)) : 4 + Math.floor(3 * rng.next())), phase = rng.range(0, TAU);
+          for (let q = 0; q < cnt; q++, done++) {
+            const u = S.tiers ? clamp((turn + 0.5 + 0.12 * rng.normal() * 0.5) / Math.ceil(N / cnt), 0.02, 0.98) : clamp((done + cnt * (0.3 + 0.25 * (q + 0.5) / cnt + 0.12 * rng.next()) - 0.5) / N, 0.01, 0.985);
+            const y = lerp(cb, forkY * 0.985, u), a = at(tpts, trad, y / trunkTop), az = phase + q * TAU / cnt + rng.normal() * 0.16;
+            const reach = halfW * prof(u) * (1 + P.crown.asymmetry * Math.cos(az - P.asymDir)) * (0.87 + (0.11 + 0.5 * B.lenVar) * rng.next());
+            let rise = scRise(y, u, rng.next()) - reach * (S.drop || 0) * (1 - u) * (1 - u);
+            const arch = (S.arch || 0) * (1 - 0.55 * u), len = Math.hypot(reach, rise), dir = V.norm([Math.cos(az) * reach, rise + arch * len * 1.5, Math.sin(az) * reach]);
+            grow(a.p, dir, len * (1 + 0.6 * Math.abs(arch)), a.r * clamp(B.radiusRatio * (1.1 - 0.5 * u), 0.2, 0.7), 1, { tag: 'scaffold', parent: 0, attach: y / trunkTop, arch, envelope: false });
+          }
+          turn++;
+        }
+      }
       // ---- broadleaf: lower laterals between the crown base and the fork, then codominant stems
-      const lowN = Math.floor(Math.max(0, forkY - cb) * H * Math.max(0.35, 3 / H) * (B.laterals || 1) + rng.next()); // `laterals`: a single-leader broadleaf (aspen, poplar) carries its crown on these
+      const lowN = B.scaffold && B.scaffold.limbs > 0 ? 0 :Math.floor(Math.max(0, forkY - cb) * H * Math.max(0.35, 3 / H) * (B.laterals || 1) + rng.next()); // `laterals`: a single-leader broadleaf (aspen, poplar) carries its crown on these
       for (let i = 0; i < lowN; i++) {
         const y = rng.range(cb, forkY), a = at(tpts, trad, y / trunkTop), az = rng.range(0, TAU);
         const ang = rng.range(45, 70) * DEG, reach = envelopeR(y) * rng.range(0.7, 1.05);
@@ -1157,8 +1195,11 @@
     const rel = pts.map((p) => { const q = [(p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]], l = V.len(q) || 1e-4; return { d: V.mul(q, 1 / l), l }; });
     const reach = (d) => {
       let best = 0.35, w = 0, acc = 0;
-      for (const e of rel) { const cd = V.dot(d, e.d); if (cd > 0.82) { best = Math.max(best, e.l * cd); acc += e.l * (cd - 0.82); w += cd - 0.82; } }
-      return w ? lerp(acc / w, best, 0.6) : best;
+      let n = 0;
+      for (const e of rel) { const cd = V.dot(d, e.d); if (cd > 0.82) { best = Math.max(best, e.l * cd); acc += e.l * (cd - 0.82); w += cd - 0.82; n++; } }
+      // Where only a spray or two lies between the core and the eye (the side of an aspen's narrow crown, a gap between
+      // limbs) there is nothing to hide it, and it showed as a dark faceted cone inside the crown: it draws back there.
+      return (w ? lerp(acc / w, best, 0.6) : best) * (far || n >= 5 ? 1 : 0.25 + 0.15 * n);
     };
     blob(M, level, (d) => { const s = reach(d) * depth; return [c[0] + d[0] * r[0] * s, Math.max(sk.cb * 0.6, c[1] + d[1] * r[1] * s), c[2] + d[2] * r[2] * s]; },
       PART.SOLID, (n, d, p) => V.norm(V.add(V.mul(n, 0.5), V.mul(foliageNormal(sk, p, n), 0.5))),
@@ -1179,11 +1220,175 @@
     }
   }
 
+  /* ================================================================ THE HERO LEVEL
+   * For the few trees looked at closely (the Lab's and the Asset Library's previews, their thumbnails, and — when the host asks
+   * — the placed trees nearest the camera): the same skeleton, its wood drawn finer (meshTree, `hero`), and in place of the
+   * few thousand sprays of the near level REAL FOLIAGE DENSITY — some twenty thousand small bent cards:
+   *  - a broadleaf carries LEAFY SHOOTS along every outer twig (one more order of twig than the skeleton has), each with its
+   *    leaves at nodes by the species' arrangement — opposite pairs (maples, ashes) or alternate, to either side in turn
+   *    (birches, oaks, elms) — and a leaf at its end; a compound leaf (ash, walnut, horse chestnut) is one card of the whole
+   *    leaf. Each leaf is a life-size picture of ONE leaf (veg/atlas.js LEAF1) on a card folded along its midrib and curled
+   *    at its tip, hung by its stalk, turned its own way; pendulous species (willow, weeping birch) let their shoots hang
+   *    as long strands.
+   *  - a spruce, fir, hemlock or larch carries a SIDE SHOOT every few centimetres along every branch and branchlet, to
+   *    either side in the branchlet's own plane (so the boughs stay layered and sag and turn up with the skeleton), each
+   *    the species' single-shoot picture on a card folded into a V; a scale-leaved conifer (arborvitae, cypress) the same
+   *    with small hanging fans of its spray; a pine keeps its tufts, denser and all drawn three ways crossed.
+   * The number is set by a budget (HERO_BUDGET × foliage density), met by the spacing of the shoots along the twigs, so a
+   * tree with more twig carries the same number of leaves further apart (and then a little larger). Everything is drawn from
+   * its own random stream: the other levels are bit-identical with or without a hero mesh. After TreeGen Studio (MIT, © 2026
+   * SamG-Coder and contributors) in what it sets out to do — leaves and needle shoots as individual cards along the twigs,
+   * staggered to either side and folded about a common upper surface — written for this skeleton and this vertex format. */
+  const HERO_BUDGET = { leaf: 22000, shoot: 18000, scale: 16000, tuft: 8500 };
+
+  /* One card folded along its midline, 4 triangles written straight into the mesh. `o` the base of the midline, A along it
+   * (length Hc), X across (width Wc), N the side the fold opens toward; `fold` lifts the two edges (× half the width), `curl`
+   * drops the far end (× the length). Normals are `nOut` leaned out to either edge. uv: across u and along v (a leaf's cell,
+   * stalk at v1) or, `alongU`, along u from u0 and across v (a shoot's picture). */
+  function foldCard(M, o, A, X, N, Hc, Wc, reg, alongU, fold, curl, nOut, part, ao0, ao1, flip) {
+    const hw = Wc * 0.5, lf = fold * hw, hx = X[0] * hw, hy = X[1] * hw, hz = X[2] * hw, lx = N[0] * lf, ly = N[1] * lf, lz = N[2] * lf;
+    const tx = o[0] + A[0] * Hc - N[0] * curl * Hc, ty = o[1] + A[1] * Hc - N[1] * curl * Hc, tz = o[2] + A[2] * Hc - N[2] * curl * Hc;
+    const k = fold * 0.9; let n0x = nOut[0] + X[0] * k, n0y = nOut[1] + X[1] * k, n0z = nOut[2] + X[2] * k, n1x = nOut[0] - X[0] * k, n1y = nOut[1] - X[1] * k, n1z = nOut[2] - X[2] * k;
+    let l = 1 / (Math.hypot(n0x, n0y, n0z) || 1); n0x *= l; n0y *= l; n0z *= l; l = 1 / (Math.hypot(n1x, n1y, n1z) || 1); n1x *= l; n1y *= l; n1z *= l;
+    const ua = flip ? reg.u1 : reg.u0, ub = flip ? reg.u0 : reg.u1, va = flip ? reg.v1 : reg.v0, vb = flip ? reg.v0 : reg.v1, um = (reg.u0 + reg.u1) * 0.5, vm = (reg.v0 + reg.v1) * 0.5;
+    // six corners: 0 base left, 1 base mid, 2 base right, 3 tip left, 4 tip mid, 5 tip right
+    const px = [o[0] - hx + lx, o[0], o[0] + hx + lx, tx - hx + lx, tx, tx + hx + lx], py = [o[1] - hy + ly, o[1], o[1] + hy + ly, ty - hy + ly, ty, ty + hy + ly], pz = [o[2] - hz + lz, o[2], o[2] + hz + lz, tz - hz + lz, tz, tz + hz + lz];
+    const uu = alongU ? [reg.u0, reg.u0, reg.u0, reg.u1, reg.u1, reg.u1] : [ua, um, ub, ua, um, ub], vv = alongU ? [va, vm, vb, va, vm, vb] : [reg.v1, reg.v1, reg.v1, reg.v0, reg.v0, reg.v0];
+    const a = M.a, order = FOLD_ORDER; let q = M.alloc(12); const arr = M.a;
+    for (let i = 0; i < 12; i++, q += 10) {
+      const c = order[i], side = c % 3;
+      arr[q] = px[c]; arr[q + 1] = py[c]; arr[q + 2] = pz[c];
+      if (side === 0) { arr[q + 3] = n0x; arr[q + 4] = n0y; arr[q + 5] = n0z; } else if (side === 2) { arr[q + 3] = n1x; arr[q + 4] = n1y; arr[q + 5] = n1z; } else { arr[q + 3] = nOut[0]; arr[q + 4] = nOut[1]; arr[q + 5] = nOut[2]; }
+      arr[q + 6] = uu[c]; arr[q + 7] = vv[c]; arr[q + 8] = part; arr[q + 9] = c < 3 ? ao0 : ao1;
+    }
+    return a;
+  }
+  const FOLD_ORDER = [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4];
+  const outOf = (sk, p) => { const c = sk.crownCentre, x = p[0] - c[0], y = (p[1] - c[1]) * 0.7 + 0.15, z = p[2] - c[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+
+  /** The leaves of a broadleaf at the hero level: { leaves: [{ o, A, X, N, L (m), sprig, node, side }], sprigs: [{ a, b, twig }],
+   * leafM, gap (m between leafy shoots along a twig), opposite, compound }, or null for a species without single-leaf pictures.
+   * `node` counts from the shoot's base (its end leaf is node −1); `side` is −1 / +1 across the shoot (0 for the end leaf). */
+  function heroLeafLayout(sk, quality = 1) {
+    if (sk.heroLeaves !== undefined) return sk.heroLeaves;
+    const P = sk.P, F = P.foliage, B = P.branching, H = P.heightM, unit = 1 / H, info = P.type === 'broadleaf' && !P.palm && !P.cactus ? VA.leafRegionsFor(P.render.atlas) : null;
+    if (!info) return (sk.heroLeaves = null);
+    const rng = new Rand(hashSeed('heroleaves', P.id, P.seed, P.stage, P.form || '')), pend = clamp(B.pendulous || 0, 0, 1), opposite = B.arrangement === 'opposite', K = VA.LEAF_SPRAYS[P.render.atlas];
+    const leafM = clamp((F.leaf || 0.09) * (info.compound ? Math.max(1.6, (K ? K.L0 : 60) / 31) : 1), 0.015, 0.5);
+    const twigs = sk.branches.filter((b) => !b.dead && b.level >= 1 && b.terminal && b.pts.length > 1 && b.length * H > 0.05), start = Math.max(F.start, 0.3);
+    let Ltot = 0; for (const b of twigs) Ltot += b.length * H * (1 - start);
+    const nodesAvg = info.compound ? 2.5 : 4, perSprig = nodesAvg * (1 + 1.6 * pend) * (opposite && !info.compound ? 2 : 1) + 1;
+    const target = HERO_BUDGET.leaf * clamp(F.density, 0.5, 1.4) * clamp(quality, 0.25, 1.5) * clamp(H / 9, 0.12, 1);
+    // every twig's own leading shoot comes first (fewer of them, where a crown has more twigs than the budget has shoots)
+    const lead = clamp(target * 0.7 / (twigs.length * perSprig), 0, 1);
+    const gap = clamp(Ltot / Math.max(1, target / perSprig - lead * twigs.length), leafM * 0.45, 8), big = clamp(Math.sqrt(gap / Math.max(0.1, leafM * 1.2)), 1, 2) * 1.15; // (a big crown's leaves a little over life size: twenty thousand cards for a quarter of a million leaves)
+    const leaves = [], sprigs = [], UPV = [0, 1, 0];
+    const sprig = (p, d, twig, lead) => {
+      const Ls = leafM * rng.range(2.0, 3.4) * (1 + 3.2 * pend) * (lead ? 0.8 : 1), n = Math.min(14, Math.round((info.compound ? rng.int(2, 3) : rng.int(3, 5)) * (1 + 1.6 * pend))), sag = 0.12 + 0.95 * pend, id = sprigs.length;
+      const at = (s) => [p[0] + (d[0] * s * Ls) * unit, p[1] + (d[1] * s * Ls - sag * s * s * Ls) * unit, p[2] + (d[2] * s * Ls) * unit];
+      sprigs.push({ a: p, b: at(1), twig });
+      for (let i = 0; i <= n; i++) {
+        const end = i === n, s = end ? 1 : (i + 0.6) / (n + 0.3), q = at(s), dt = V.norm([d[0], d[1] - 2 * sag * s, d[2]]);
+        let w = V.cross(UPV, dt); w = V.len(w) < 1e-3 ? V.perp(dt) : V.norm(w); let nrm = V.cross(dt, w); if (nrm[1] < 0) nrm = V.mul(nrm, -1);
+        for (const side of end ? [0] : opposite && !info.compound ? [-1, 1] : [i % 2 ? 1 : -1]) {
+          const b = end ? rng.range(-0.25, 0.25) : rng.range(48, 72) * DEG, lf = rng.range(-0.3, 0.16) - 0.5 * pend;
+          const A = V.norm(V.add(V.add(V.mul(dt, Math.cos(b)), V.mul(w, (side || 1) * Math.sin(b))), V.mul(nrm, lf)));
+          let X = V.cross(A, nrm); X = V.len(X) < 1e-3 ? V.perp(A) : V.norm(X); X = V.rot(X, A, rng.range(-0.55, 0.55));
+          let N = V.cross(X, A); if (N[1] < 0) { N = V.mul(N, -1); X = V.mul(X, -1); }
+          leaves.push({ o: q, A, X, N, L: leafM * big * rng.range(0.74, 1.14) * (0.82 + 0.18 * s), sprig: id, node: end ? -1 : i, side });
+        }
+      }
+    };
+    for (const br of twigs) {
+      const lenM = br.length * H * (1 - start), n = Math.max(0, Math.round(lenM / gap + rng.next() - 0.5)); let az = rng.range(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const u = lerp(start, 1, (i + 0.2 + 0.6 * rng.next()) / n), a = atU(br, u), ref = V.perp(a.t), bin = V.cross(a.t, ref), radial = V.add(V.mul(ref, Math.cos(az)), V.mul(bin, Math.sin(az)));
+        sprig(a.p, V.norm(V.add(V.add(V.mul(a.t, 0.55), V.mul(radial, 0.78)), [0, 0.3 - 1.3 * pend, 0])), br.id, false); az += 2.399963 + rng.range(-0.4, 0.4);
+      }
+      if (lead >= 1 || rng.next() < lead) { const e = atU(br, 1); sprig(e.p, V.norm(V.add(e.t, [0, 0.12 - 0.9 * pend, 0])), br.id, true); } // the twig's own leading shoot
+    }
+    return (sk.heroLeaves = { leaves, sprigs, leafM, gap, opposite, compound: info.compound, info });
+  }
+
+  /** The side shoots of a conifer at the hero level: [{ o, A, X, N, L (m), branch, side }], set along every live branch. */
+  function heroShootLayout(sk, quality = 1) {
+    if (sk.heroShoots) return sk.heroShoots;
+    const P = sk.P, F = P.foliage, B = P.branching, H = P.heightM, spec = VA.SHOOTS[P.render.atlas] ? VA.SHOOT_SPRAYS[P.render.atlas] : null, scale = !spec;
+    const rng = new Rand(hashSeed('heroshoots', P.id, P.seed, P.stage, P.form || '')), small = (0.6 + 0.4 * clamp(H / 8, 0, 1)) * (F.cardScale || 1);
+    const Lsh = spec ? spec.lengthM[0] * small : clamp(0.46 * sizeFor(H) * ((F.spray || 0.12) / 0.12), 0.16, 0.6), fir = !!(spec && spec.ranks);
+    const lift = F.lift ?? (0.08 + (B.upturn || 0) * 0.3 - (B.pendulous || 0) * 0.2) - (scale ? 0.42 : 0), live = sk.branches.filter((b) => !b.dead && b.level >= 1 && b.pts.length > 1);
+    const clothed = (b) => b.length * H * (b.level === 1 ? 1 - Math.max(F.start || 0.2, 0.1) : 0.97);
+    let Ltot = 0; for (const b of live) Ltot += clothed(b);
+    const target = (scale ? HERO_BUDGET.scale : HERO_BUDGET.shoot) * clamp(F.density, 0.5, 1.4) * clamp(quality, 0.25, 1.5) * clamp(H / 9, 0.12, 1);
+    const gap = clamp(Ltot / Math.max(1, target - live.length), Lsh * 0.09, Lsh * 0.9), big = clamp(Math.pow(gap / (Lsh * 0.16), 0.4), 0.8, 1.35), out = [];
+    const push = (p, t, y, L, branch, side) => {
+      let across = V.cross([0, 1, 0], t); across = V.len(across) < 1e-3 ? V.perp(t) : V.norm(across); let N0 = V.cross(t, across); if (N0[1] < 0) N0 = V.mul(N0, -1);
+      const A = turnUp(y, lift); let X = V.cross(N0, A); X = V.len(X) < 1e-3 ? V.perp(A) : V.norm(X); X = V.rot(X, A, rng.range(-1, 1) * (scale ? 1.15 : fir ? 0.22 : 0.42));
+      let N = V.cross(A, X); if (N[1] < 0) { N = V.mul(N, -1); X = V.mul(X, -1); }
+      out.push({ o: p, A, X, N, L, branch, side });
+    };
+    for (const br of live) {
+      const len = clothed(br), n = Math.max(0, Math.round(len / gap + rng.next() - 0.5)), lenM = br.length * H; let sd = rng.sign();
+      for (let i = 0; i < n; i++, sd = -sd) {
+        const d = len * (i + 0.25 + 0.5 * rng.next()) / n, a = fromTip(br, d, H); let across = V.cross([0, 1, 0], a.t); across = V.len(across) < 1e-3 ? V.perp(a.t) : V.norm(across);
+        const radial = V.norm(V.rot(across, a.t, rng.range(-0.5, 0.5) * (fir ? 0.35 : scale ? 1.3 : 0.9))), ang = rng.range(38, 64) * DEG * (fir ? 1.15 : 1);
+        push(a.p, a.t, V.norm(V.add(V.mul(a.t, Math.cos(ang)), V.mul(radial, sd * Math.sin(ang)))), Lsh * big * rng.range(0.72, 1.08) * (0.72 + 0.28 * Math.min(1, d / Math.max(0.05, lenM * 0.5))), br.id, sd);
+      }
+      const e = fromTip(br, Math.min(lenM * 0.5, Lsh * 0.5), H), tip = br.pts[br.pts.length - 1], dir = V.sub(tip, e.p);
+      push(e.p, e.t, V.len(dir) > 1e-7 ? V.norm(dir) : e.t, Lsh * big * rng.range(0.95, 1.15), br.id, 0); // the branch's own leading shoot
+    }
+    const tr = sk.branches[0], top = tr.pts[tr.pts.length - 1];
+    if (sk.brokenAt >= 1) { push([top[0], top[1] - Lsh * 0.8 / H, top[2]], [0, 1, 0], dirFrom(rng.range(0, TAU), 0.05), Lsh * 1.1, 0, 0); for (let i = 0; i < 6; i++) push([top[0], top[1] - Lsh * (0.5 + 0.1 * i) / H, top[2]], [0, 1, 0], dirFrom(i * TAU / 6 + rng.range(-0.4, 0.4), rng.range(45, 65) * DEG), Lsh * 0.85, 0, i % 2 ? 1 : -1); }
+    return (sk.heroShoots = { shoots: out, Lsh, gap, scale, fir });
+  }
+
+  function heroFoliage(M, sk, quality = 1) {
+    const P = sk.P, F = P.foliage, H = P.heightM, unit = 1 / H, conifer = P.type === 'conifer', cards = sk.cards, shade = sk.shade, regions = VA.regionsFor(P.render.atlas);
+    const rng = new Rand(hashSeed('heromesh', P.id, P.seed, P.stage)), aoAt = (p) => clamp(0.8 * shade(p) + 0.2 * foliageAO(sk, p), 0.12, 1);
+    sk.heroCount = 0;
+    if (cards.length && cards[0].tuft) {
+      // Pine: the same tufts, more of them (the short shoots the near level leaves out), every one three cards crossed.
+      const want = HERO_BUDGET.tuft * clamp(quality, 0.25, 1.5) * clamp(H / 9, 0.15, 1), d0 = clamp(F.density, 0.1, 3) * 2.6, tufts = (d) => collectTufts(sk, new Rand(hashSeed('herotufts', P.id, P.seed, P.stage)), d);
+      let t = tufts(d0); if (t.length < want * 0.8) t = tufts(d0 * clamp(want / Math.max(1, t.length), 1, 6));
+      const keep = Math.min(1, want * 1.15 / Math.max(1, t.length));
+      for (const c of t) { if (c.keep * 0.999 >= keep && keep < 1) continue; const m = V.add(c.o, V.mul(c.y, c.size * 0.5)); c.ao = aoAt(m); drawCard(M, sk, c, regions, 1, true, 1, 3); sk.heroCount++; }
+      return;
+    }
+    if (conifer) {
+      const L = heroShootLayout(sk, quality), reg = regions[0], wide = L.scale ? 0.56 : 0.5, fold = L.scale ? 0.18 : L.fir ? 0.2 : 0.52;
+      if (H > 4 && !VA.SHOOTS[P.render.atlas]) coniferCore(M, sk, rng, 0.3, false);
+      for (const s of L.shoots) {
+        const Lu = s.L * unit, mid = [s.o[0] + s.A[0] * Lu * 0.5, s.o[1] + s.A[1] * Lu * 0.5, s.o[2] + s.A[2] * Lu * 0.5], ao = aoAt(mid), o = outOf(sk, mid);
+        const nOut = V.norm([s.N[0] * 0.45 + o[0] * 0.7, s.N[1] * 0.45 + o[1] * 0.7 + 0.1, s.N[2] * 0.45 + o[2] * 0.7]);
+        foldCard(M, s.o, s.A, s.X, s.N, Lu, Lu * wide, reg, true, fold, L.scale ? 0.16 : 0.04, nOut, PART.CARD + 0.45 * clamp(rng.next() * 0.25 + (1 - ao) * 0.3, 0, 1), ao * 0.86, ao * 1.04 > 1 ? 1 : ao * 1.04, rng.next() < 0.5);
+      }
+      sk.heroCount = L.shoots.length; return;
+    }
+    const L = heroLeafLayout(sk, quality);
+    if (!L) { for (const c of cards) drawCard(M, sk, c, regions, 1, true); sk.heroCount = cards.length; return; }
+    const regs = L.info.regions, blade = L.info.blade, aspect = L.info.aspect, aoS = new Float32Array(L.sprigs.length);
+    for (let i = 0; i < L.sprigs.length; i++) {
+      const s = L.sprigs[i], ao = (aoS[i] = aoAt(s.b)), d = V.sub(s.b, s.a), dl = V.len(d); if (dl < 1e-7) continue;
+      // the shoot itself: a ribbon a few millimetres wide (a tube would cost six times the triangles for a line on the screen)
+      let w = V.cross(d, [0, 1, 0]); w = V.len(w) < 1e-9 ? [1, 0, 0] : V.norm(w); const hw = 0.0028 * unit, n = V.norm(V.cross(w, d)), nn = n[1] < 0 ? V.mul(n, -1) : n;
+      const vq = (p, sx, v) => ({ p: V.add(p, V.mul(w, sx * hw)), n: nn, u: sx > 0 ? 0.08 : 0, v, part: PART.BARK, ao: 0.5 + 0.4 * ao });
+      M.quad(vq(s.a, -1, 0), vq(s.a, 1, 0), vq(s.b, 0.5, dl * 40), vq(s.b, -0.5, dl * 40));
+    }
+    for (const f of L.leaves) {
+      const Hc = f.L / blade * unit, ao = clamp(aoS[f.sprig] * rng.range(0.9, 1.08), 0.12, 1), o = outOf(sk, f.o);
+      const nOut = V.norm([f.N[0] * 0.55 + o[0] * 0.62, f.N[1] * 0.55 + o[1] * 0.62 + 0.08, f.N[2] * 0.55 + o[2] * 0.62]);
+      foldCard(M, f.o, f.A, f.X, f.N, Hc, Hc * aspect, regs[(rng.next() * regs.length) | 0], false, rng.range(0.12, 0.38), rng.range(0.04, 0.22), nOut, PART.CARD + 0.45 * clamp(rng.next() * 0.3 + (1 - ao) * 0.3, 0, 1), ao * 0.94, ao, rng.next() < 0.5);
+    }
+    sk.heroCount = L.leaves.length;
+  }
+
   /* ================================================================ MESHING */
   function sidesFor(rM, lod) {
     const s = rM > 0.18 ? 12 : rM > 0.07 ? 9 : rM > 0.03 ? 6 : rM > 0.016 ? 4 : 3;
     return lod === 0 ? s : lod === 1 ? Math.max(3, Math.ceil(s * 0.55)) : Math.max(3, Math.ceil(s * 0.4));
   }
+  // The hero level's tubes: rounder at every girth (a 40 cm stem 20 sides, a 3 cm branch 8, a twig 4).
+  const heroSides = (rM) => (rM > 0.3 ? 24 : rM > 0.18 ? 20 : rM > 0.1 ? 16 : rM > 0.05 ? 12 : rM > 0.025 ? 8 : rM > 0.012 ? 6 : rM > 0.006 ? 5 : 4);
   function thin(pts, rad, keep) { if (pts.length <= keep) return [pts, rad]; const P = [], R = []; for (let i = 0; i < keep; i++) { const k = Math.round(i / (keep - 1) * (pts.length - 1)); P.push(pts[k]); R.push(rad[k]); } return [P, R]; }
 
   /* ---- LIMBS: girth-true bark, junction sockets and collars, tip closures, buttresses and surface roots.
@@ -1348,13 +1553,9 @@
     }
   }
 
-  function meshTree(sk, lod, quality = 1) {
-    const P = sk.P, H = P.heightM, M = new MeshBuilder(lod === 0 ? 1 << 15 : 1 << 12), conifer = P.type === 'conifer';
-    const detail = clamp(quality, 0.2, 3);
-    const maxLevel = lod === 0 ? 9 : lod === 1 ? (conifer ? 1 : 2) : (conifer ? 0 : 1);
-    const twigCut = P.wood.physics ? (conifer ? WOOD_TWIG_CUT.conifer : WOOD_TWIG_CUT.broadleaf) : 1;
-    const cards = sk.cards || (sk.cards = collectCards(sk));
-    // Shade from the foliage itself (computed once per tree): cards keep it as their ao, bark inside the crown is darkened by it.
+  // The card set and the shade from the foliage itself (computed once per tree): cards keep it as their ao, bark inside the crown is darkened by it.
+  function ensureShade(sk) {
+    const P = sk.P, cards = sk.cards || (sk.cards = collectCards(sk));
     if (!sk.shade) {
       sk.shade = cards.length ? foliageShade(sk, cards) : () => 1;
       const sr = new Rand(hashSeed('shade', P.id, P.seed, P.stage));
@@ -1364,7 +1565,16 @@
         if (c.shade == null) c.shade = clamp(sr.next() * 0.22 + (1 - c.ao) * 0.3, 0, 1);
       }
     }
-    const shade = sk.shade;
+    return cards;
+  }
+
+  function meshTree(sk, lod, quality = 1) {
+    const P = sk.P, H = P.heightM, M = new MeshBuilder(lod === 3 ? 1 << 18 : lod === 0 ? 1 << 15 : 1 << 12), conifer = P.type === 'conifer';
+    const detail = clamp(quality, 0.2, 3);
+    const maxLevel = lod === 0 ? 9 : lod === 1 ? (conifer ? 1 : 2) : (conifer ? 0 : 1);
+    const twigCut = P.wood.physics ? (conifer ? WOOD_TWIG_CUT.conifer : WOOD_TWIG_CUT.broadleaf) : 1;
+    const hero = lod === 3; if (hero) lod = 0; // the hero level: the near level's wood drawn finer, and leaves and shoots in place of the cards (heroFoliage)
+    const cards = ensureShade(sk), shade = sk.shade;
     const barkAO = (p) => clamp(0.55 + 0.45 * Math.min(1, p[1] * 3) * (conifer && p[1] > sk.cb ? 0.8 : 1), 0.4, 1) * (0.4 + 0.6 * shade(p));
     // Limbs. `meshed` keeps each limb as it was drawn at this level, so a child's socket is seated on the surface that is there.
     const meshed = new Map(), scale = P.bark.scale || 1, trunk = sk.branches[0], RP = rootPlan(sk), probe = sk.probe;
@@ -1375,14 +1585,15 @@
       if (lod === 1) [pts, rad] = thin(pts, rad, br.level === 0 ? 12 : 4);
       if (lod === 2) [pts, rad] = thin(pts, rad, br.level === 0 ? 7 : 3);
       if (lod > 0 && !(!conifer && H < 5 && br.level <= 1) && rad[0] * H < (lod === 2 ? 0.04 * Math.min(1, Math.max(0.35, H / 5)) : 0.01)) continue; // a small plant's stems are all thin: the cut-off follows its size
-      if (lod === 0 && br.level >= 2) [pts, rad] = thin(pts, rad, br.level >= 3 ? 2 : P.branching.shoots === 'round' ? 5 : 3); // pine shoots are bare and seen: keep their curve
-      if (lod === 0 && br.level === 1 && conifer) [pts, rad] = thin(pts, rad, 4);
-      if (lod === 0 && br.level === 1 && !conifer) [pts, rad] = thin(pts, rad, 6);
+      if (hero) { if (br.level >= 2) [pts, rad] = thin(pts, rad, br.level >= 3 ? 3 : 5); else if (br.level === 1) [pts, rad] = thin(pts, rad, conifer ? 7 : 10); }
+      if (lod === 0 && !hero && br.level >= 2) [pts, rad] = thin(pts, rad, br.level >= 3 ? 2 : P.branching.shoots === 'round' ? 5 : 3); // pine shoots are bare and seen: keep their curve
+      if (lod === 0 && !hero && br.level === 1 && conifer) [pts, rad] = thin(pts, rad, 4);
+      if (lod === 0 && !hero && br.level === 1 && !conifer) [pts, rad] = thin(pts, rad, 6);
       // Fine twigs are carried by the foliage texture: conifer secondaries thinner than ~1 cm, broadleaf twigs under ~6 mm.
       // Pipe-model twigs are thicker where they carry foliage, so the cut is raised to spend about the same triangles.
-      if (lod === 0 && br.level >= 2 && rad[0] * H < (conifer ? 0.012 : br.level >= 3 ? 0.009 : 0.004) * twigCut) continue;
+      if (lod === 0 && br.level >= 2 && rad[0] * H < (hero ? (conifer ? 0.0045 : 0.003) : (conifer ? 0.012 : br.level >= 3 ? 0.009 : 0.004) * twigCut)) continue;
       const part = br.dead ? PART.DEAD : PART.BARK;
-      let sides = Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
+      let sides = hero ? heroSides(rad[0] * H) : Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
       if (br.level === 0) {
         // The trunk: turns of bark from its girth at breast height; buttress ridges (their mean swelling at the coarser levels,
         // which have too few sides to carry them); a broadleaf's fork closed over with a low dome between its stems.
@@ -1420,6 +1631,7 @@
     }
     if (lod === 0 && RP.roots.length) meshRoots(M, sk, trunkFrame, barkAO);
     const regions = VA.regionsFor(P.render.atlas), tufts = cards.length > 0 && !!cards[0].tuft, shoots = cards.length > 0 && !!cards[0].shoot;
+    if (hero) { heroFoliage(M, sk, detail); return M; }
     const rng = new Rand(hashSeed('crown', P.id, P.seed, P.stage, lod));
     // The near level keeps every card up to the budget; beyond it cards are dropped evenly (by their `keep` draw)
     // and the survivors grown to cover the same crown.
@@ -1573,17 +1785,29 @@
     const q = opts.quality ?? 1;
     const meshes = [0, 1, 2].map((l) => (P.cactus ? meshCactus(sk, l) : P.palm ? meshPalm(sk, l, q) : meshTree(sk, l, q)));
     const lods = meshes.map((m) => m.array());
+    /* `detail: 'hero'`: a fourth mesh beside the three levels (never in `lods`: whatever draws or exports the levels is
+     * unchanged): the tree for a close look — see THE HERO LEVEL. `hero` is its vertex array, `heroTriangles` its count,
+     * stats.leaves how many leaves or shoots it carries. A palm's is its near level with half as many leaflets again; a
+     * cactus's is its near level. */
+    let hero = null, heroN = 0;
+    if (opts.detail === 'hero') {
+      const hm = P.cactus ? null : P.palm ? meshPalm(sk, 0, 2) : meshTree(sk, 3, opts.heroQuality ?? 1);
+      hero = hm ? hm.array() : lods[0].slice(); heroN = P.cactus ? 0 : P.palm ? sk.fronds.length : sk.heroCount || 0;
+    }
+    const all = hero ? lods.concat([hero]) : lods;
     // The model is at unit height: renormalise so the highest point is exactly y = 1 and the instance scale is the height.
     let top = 0; for (let o = 1; o < lods[0].length; o += 10) if (lods[0][o] > top) top = lods[0][o];
     if (top > 0 && Math.abs(top - 1) > 1e-6) for (const a of lods) for (let o = 0; o < a.length; o += 10) { a[o] /= top; a[o + 1] /= top; a[o + 2] /= top; }
+    // (the hero mesh by its own top: its leaves end where the twigs do, a little under the tops of the near level's sprays)
+    if (hero) { let ht = 0; for (let o = 1; o < hero.length; o += 10) if (hero[o] > ht) ht = hero[o]; if (ht > 0 && Math.abs(ht - 1) > 1e-6) for (let o = 0; o < hero.length; o += 10) { hero[o] /= ht; hero[o + 1] /= ht; hero[o + 2] /= ht; } }
     // Foliage never goes below the ground (a skirt of branches lies on it); stems may enter it.
-    for (const a of lods) for (let o = 0; o < a.length; o += 10) if (a[o + 8] >= 2 && a[o + 1] < 0.0015) a[o + 1] = 0.0015;
+    for (const a of all) for (let o = 0; o < a.length; o += 10) if (a[o + 8] >= 2 && a[o + 1] < 0.0015) a[o + 1] = 0.0015;
     const m0 = C.measure(lods[0]);
     const crownW = Math.max(m0.max[0] - m0.min[0], m0.max[2] - m0.min[2]) * P.heightM;
-    return {
+    return Object.assign(hero ? { hero, heroTriangles: hero.length / 30 } : {}, {
       kind: 'tree', species: speciesId, params: P, lods, triangles: meshes.map((m) => m.triangles),
-      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: (sk.branches || sk.pieces || sk.fronds).length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: !P.cactus && !P.palm && sk.brokenAt < 1 },
-    };
+      stats: { heightM: P.heightM, dbhM: P.trunk.dbh, crownWidthM: crownW, crownBaseM: P.crown.base * P.heightM, branches: (sk.branches || sk.pieces || sk.fronds).length, stage: P.stage, form: P.form, cards: (sk.cards || []).length, brokenTop: !P.cactus && !P.palm && sk.brokenAt < 1, leaves: hero ? heroN : undefined },
+    });
   }
 
   // Material description shared by the renderer, the preview and the GLB exporter.
@@ -1599,5 +1823,5 @@
     };
   }
 
-  return { barkLoops, barkTile, collarProfile, limbSocket, rootPlan, BARK_TILE_M, TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
+  return { HERO_BUDGET, heroLeafLayout, heroShootLayout, barkLoops, barkTile, collarProfile, limbSocket, rootPlan, BARK_TILE_M, TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
 });

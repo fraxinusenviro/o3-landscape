@@ -266,12 +266,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
    * the user's own models). A picture is made once: kept for the session (THUMB) and in this browser (`thumbs`), under a
    * key that changes when the asset does. Only cards in view are pictured (IntersectionObserver), one at a time, when
    * the page is idle, and never within a moment of a key typed in the search box. */
-  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't3|', JOBS = new WeakMap(); let thumbHold = null, thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
+  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't5|', JOBS = new WeakMap(); let thumbHold = null, thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
   const thumbLive = () => !box.hidden || !!thumbHold; // the pictures are wanted: the library is open, or the Vegetation Lab's own list is (thumbs.begin, below)
   const season = () => (window.VegApp && VegApp.state && VegApp.state.settings.season) || 'summer';
-  function grow(e, quality) {
+  function grow(e, quality, hero) { // hero: also the close-look mesh (veg/trees.js THE HERO LEVEL), for a picture or a preview of one tree
     const VT = window.VegTrees, VF = window.VegFerns, p = (e.def && e.def.preset) || { species: e.species, kind: e.kind, stage: 'mature', form: 'forest', seed: 7, overrides: {} };
-    const plant = p.kind === 'fern' ? VF.generateFern(p.species, { seed: p.seed, stage: p.stage, params: p.overrides, quality, season: season() }) : VT.generateTree(p.species, { seed: p.seed, stage: p.stage, form: p.form, params: p.overrides, quality });
+    const plant = p.kind === 'fern' ? VF.generateFern(p.species, { seed: p.seed, stage: p.stage, params: p.overrides, quality, season: season() }) : VT.generateTree(p.species, { seed: p.seed, stage: p.stage, form: p.form, params: p.overrides, quality, detail: hero ? 'hero' : undefined });
     return { plant, material: p.kind === 'fern' ? VF.fernMaterial(p.species, season()) : VT.treeMaterial(p.species, season()) };
   }
   const growable = (e) => (e.type === 'procedural' || e.type === 'definition') && e.species && window.VegPreview && window.VegTrees && window.VegFerns;
@@ -311,7 +311,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   function vegThumb(e) {
     if (!thumbGL) { const c = document.createElement('canvas'); c.width = c.height = 220; c.style.cssText = 'position:fixed;left:-400px;top:0;width:220px;height:220px;pointer-events:none'; document.body.append(c); thumbGL = new VegPreview(c, { atlas: G('treeAtlas'), thumb: true }); }
-    const g = grow(e, 1); thumbGL.setLod(0); thumbGL.setPlant(g.plant, g.material); thumbGL.render(); return thumbGL.canvas.toDataURL('image/webp', 0.8);
+    const g = grow(e, 1, true); thumbGL.setLod(VegPreview.HERO); thumbGL.setPlant(g.plant, g.material); thumbGL.render(); return thumbGL.canvas.toDataURL('image/webp', 0.8);
   }
   function dropMeshThumb() { if (meshThumb) { try { meshThumb.dispose(); } catch (e) { /* gone */ } meshThumb = null; } }
   /** A picture of a mesh entry: a data URL; '' when it cannot be drawn; null when the library closed meanwhile. */
@@ -394,8 +394,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       const cv = el('canvas', { class: 'oz-asset-canvas', 'aria-label': 'Preview: drag to turn, wheel to zoom' }), lods = el('div', { class: 'oz-asset-lods', role: 'group', 'aria-label': 'Level of detail' });
       stage.append(cv, lods);
       setTimeout(() => { if (seq !== detailSeq || !cv.isConnected) return; try {
-        const g = grow(e, 2), st = g.plant.stats; if (detailGL) { try { detailGL.dispose(); } catch (x) { /* gone */ } } detailGL = new VegPreview(cv, { atlas: G('treeAtlas') }); detailGL.setLod(0); detailGL.setPlant(g.plant, g.material);
-        ['Near', 'Mid', 'Far'].forEach((n, i) => lods.append(el('button', { type: 'button', class: i ? '' : 'on', onclick: (ev) => { detailGL.setLod(i); for (const b of lods.children) b.classList.toggle('on', b === ev.currentTarget); }, text: `${n} · ${Math.round(g.plant.triangles[i]).toLocaleString()}` })));
+        const g = grow(e, 2, true), st = g.plant.stats, hero = g.plant.hero ? VegPreview.HERO : -1; if (detailGL) { try { detailGL.dispose(); } catch (x) { /* gone */ } } detailGL = new VegPreview(cv, { atlas: G('treeAtlas') }); detailGL.setLod(hero < 0 ? 0 : hero); detailGL.setPlant(g.plant, g.material);
+        (hero < 0 ? [] : [['Hero', hero, g.plant.heroTriangles]]).concat(['Near', 'Mid', 'Far'].map((n, i) => [n, i, g.plant.triangles[i]])).forEach(([n, i, tris], at) => lods.append(el('button', { type: 'button', class: at ? '' : 'on', onclick: (ev) => { detailGL.setLod(i); for (const b of lods.children) b.classList.toggle('on', b === ev.currentTarget); }, text: `${n} · ${Math.round(tris).toLocaleString()}` })));
         stats.replaceChildren(...[['Height', st.heightM != null ? st.heightM.toFixed(2) + ' m' : ''], ['Crown / spread', st.crownWidthM != null ? st.crownWidthM.toFixed(1) + ' m' : st.spreadM != null ? st.spreadM.toFixed(2) + ' m' : ''], ['Stem (DBH)', st.dbhM ? (st.dbhM * 100).toFixed(0) + ' cm' : ''], ['Triangles near / mid / far', g.plant.triangles.map((t) => Math.round(t).toLocaleString()).join(' / ')], ['Estimated on the graphics card', g.plant.triangles.map((t) => A.fmtBytes(A.estimateBytes(t))).join(' / ')], ['Foliage texture', 'shared atlas (one for every species)']].filter((r) => r[1]).map(([k, v]) => metaRow(k, v)));
       } catch (err) { stage.replaceChildren(el('p', { class: 'oz-asset-none', text: 'No preview: ' + (err.message || err) })); } }, 20);
     } else if (meshable(e)) {

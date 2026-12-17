@@ -8,7 +8,9 @@ self.onmessage = (e) => {
   try {
     const p = VegEngine.buildPlant(desc);
     const plant = { kind: p.kind, species: p.species, params: p.params, lods: p.lods, triangles: p.triangles, stats: p.stats };
-    self.postMessage({ id, plant }, p.lods.map((a) => a.buffer));
+    // desc.detail === 'hero': the close-look mesh rides along (veg/trees.js THE HERO LEVEL), transferred like the levels
+    if (p.hero) { plant.hero = p.hero; plant.heroTriangles = p.heroTriangles; }
+    self.postMessage({ id, plant }, p.lods.concat(p.hero ? [p.hero] : []).map((a) => a.buffer));
   } catch (err) {
     self.postMessage({ id, error: String(err && err.message || err) });
   }

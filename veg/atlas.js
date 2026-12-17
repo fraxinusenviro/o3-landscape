@@ -21,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 6912;
+  const ATLAS_W = 2048, ATLAS_H = 7680; // (6912 of sprays and shoots, then four rows of single leaves: LEAF1)
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -87,6 +87,23 @@
   const TUFTS = { rpine: true, wpine: true, jpine: true };
   const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
+
+  /* SINGLE LEAVES (the hero level of veg/trees.js: one small bent card per leaf, set along the twigs by the species' leaf
+   * arrangement). Four rows of 128 × 192 cells added below the sprays (6912 … 7680; nothing above moved): four leaves of each
+   * broadleaf kind side by side, each standing stalk-end down at the bottom centre of its cell with its tip `LEAF1_TOP` below
+   * the top, the BLADE taking `blade` of the cell's height (so a card of height leaf ÷ blade shows a life-size leaf; a
+   * compound leaf's cell — ash, palmate — holds the whole leaf). Kept apart from PX: these are not spray regions. They are
+   * painted from the same scanned or baked sprites as the sprays' leaves where those were read, and drawn otherwise. */
+  const LEAF1_CELL = [128, 192], LEAF1_Y = 6912, LEAF1_TOP = 0.03;
+  const LEAF1 = { maple: { blade: 0.6 }, redmaple: { blade: 0.62 }, birch: { blade: 0.8 }, oak: { blade: 0.82 }, redoak: { blade: 0.8 }, ash: { blade: 0.7, compound: true }, willow: { blade: 0.88 }, round: { blade: 0.56 },
+    palmate: { blade: 0.6, compound: true }, elm: { blade: 0.82 }, magnolia: { blade: 0.84 }, tulip: { blade: 0.52 }, ginkgo: { blade: 0.5 } };
+  const PX1 = {}, REG1 = {};
+  Object.keys(LEAF1).forEach((k, i) => {
+    const x = (i % 4) * 512, y = LEAF1_Y + Math.floor(i / 4) * LEAF1_CELL[1];
+    PX1[k] = [0, 1, 2, 3].map((c) => [x + c * LEAF1_CELL[0], y, x + (c + 1) * LEAF1_CELL[0], y + LEAF1_CELL[1]]); REG1[k] = PX1[k].map((q) => region(q, 1));
+  });
+  /** The single-leaf regions of a spray kind (four cells), with the share of a cell's height its blade takes; null for a kind without them (conifers, palms). */
+  function leafRegionsFor(name) { return REG1[name] ? { regions: REG1[name], blade: LEAF1[name].blade, compound: !!LEAF1[name].compound, aspect: LEAF1_CELL[0] / LEAF1_CELL[1] } : null; }
 
   function rng(seed) {
     let s = seed | 0;
@@ -933,6 +950,39 @@
     }
   }
 
+  /* One single leaf into its cell (LEAF1): the sprite of a scanned or baked leaf where there is one, scaled so that its blade
+   * takes the kind's share of the cell; else drawn — the sprays' own outline (LEAF_SPRAYS) for the world kinds, a lobed
+   * outline for the maples and an ovate, toothed one for birch. */
+  function paintSingleLeaf(ctx, kind, cell, i, r, scan) {
+    const [x0, y0, x1, y1] = cell, W = x1 - x0, H = y1 - y0, s = LEAF1[kind].blade, cx = x0 + W / 2, top = y0 + H * LEAF1_TOP, Lb = H * s;
+    ctx.save(); ctx.beginPath(); ctx.rect(x0 + 1, y0 + 1, W - 2, H - 2); ctx.clip();
+    if (scan && scan.leaves.length) {
+      const q = scan.leaves[i % scan.leaves.length], Hs = Lb / scan.blade, Ws = Hs * q.w / q.h, sh = q.shades[q.shades.length - 1 - (i % 2)];
+      ctx.drawImage(sh, cx - Ws / 2, top, Ws, Hs); ctx.restore(); return;
+    }
+    const K = LEAF_SPRAYS[kind], cA = K ? K.cA : [44, 84, 30], cB = K ? K.cB : [92, 132, 46], m = 0.86 + 0.14 * r();
+    const col = (t) => `rgb(${(cA[0] + (cB[0] - cA[0]) * t) * m | 0},${(cA[1] + (cB[1] - cA[1]) * t) * m | 0},${(cA[2] + (cB[2] - cA[2]) * t) * m | 0})`;
+    ctx.translate(cx, top + Lb); // the blade's base; its tip is Lb above
+    ctx.strokeStyle = 'rgb(96,110,50)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, H - H * LEAF1_TOP - Lb); ctx.stroke();
+    const blade = (L, hw) => { const N = 44; ctx.moveTo(0, -L); for (let k = 1; k <= N; k++) { const t = k / N; ctx.lineTo(hw(t) * L, -(1 - t) * L); } for (let k = N - 1; k >= 0; k--) { const t = k / N; ctx.lineTo(-hw(t) * L, -(1 - t) * L); } ctx.closePath(); };
+    const parts = [];
+    if (K && K.leaflets) { parts.push([0, -Lb * 0.66, 0, Lb * 0.36]); for (let k = 0; k < K.leaflets; k++) { const y = -Lb * (0.12 + 0.56 * k / (K.leaflets - 0.4)), l = Lb * (0.27 + 0.07 * Math.sin(Math.PI * (k + 0.6) / K.leaflets)); parts.push([0, y, 1.0, l], [0, y, -1.0, l]); } }
+    else if (K && K.fingers) for (let k = 0; k < K.fingers; k++) { const a = (k / (K.fingers - 1) - 0.5) * 3.7; parts.push([0, 0, a, Lb * (0.62 + 0.38 * Math.cos(a * 0.55))]); }
+    const g = ctx.createLinearGradient(-W / 2, 0, W / 2, 0); g.addColorStop(0, col(0.35)); g.addColorStop(0.49, col(0.7)); g.addColorStop(0.51, col(0.95)); g.addColorStop(1, col(0.6));
+    ctx.fillStyle = g; ctx.beginPath();
+    if (parts.length) for (const [x, y, a, l] of parts) { const ca = Math.cos(a), sa = Math.sin(a); ctx.save(); ctx.transform(ca, sa, -sa, ca, x, y); blade(l, K.hw); ctx.restore(); }
+    else if (K) blade(Lb, K.hw);
+    else if (kind === 'birch') blade(Lb, (t) => 0.34 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.9) * (0.4 + 0.6 * smoothstep(0, 0.32, t)) * (1 + 0.07 * tri(18 * t)));
+    else { // a maple: lobes set round the stalk's end (five on a sugar maple, three and two small on a red)
+      const lobes = kind === 'redmaple' ? [[0, 1.0, 0.36], [0.845, 0.95, 0.33], [-0.845, 0.95, 0.33], [1.47, 0.61, 0.3], [-1.47, 0.61, 0.3]] : [[0, 1.0, 0.42], [0.91, 1.0, 0.40], [-0.91, 1.0, 0.40], [1.6, 0.64, 0.36], [-1.6, 0.64, 0.36]], L = Lb * 0.92;
+      ctx.translate(0, -Lb * 0.08);
+      for (let k = 0; k <= 96; k++) { const phi = -Math.PI + k / 96 * TAU; let rr = 0.14; for (const [c, h, w] of lobes) rr = Math.max(rr, h * Math.exp(-Math.pow(Math.abs((phi - c) / w), 2.2))); rr = Math.max(rr, 0.5 * smoothstep(2.5, 1.6, Math.abs(phi))) * (1 + 0.06 * Math.abs(Math.sin(phi * 18))); const x = Math.sin(phi) * rr * L, y = -Math.cos(phi) * rr * L; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.closePath();
+    }
+    ctx.fill(); ctx.strokeStyle = 'rgba(190,214,136,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -Lb * 0.92); ctx.stroke();
+    ctx.restore();
+  }
+
   /* Paint the whole atlas. `canvasFactory(w, h)` returns a canvas (document or OffscreenCanvas). `scans` (optional) holds
    * prepared leaf pictures by spray — { maple, redmaple, birch } scanned (prepareScans) and the world sprays' baked leaves
    * (loadLeafArt: oak, ash, elm …); a spray without them is drawn.
@@ -957,6 +1007,8 @@
     // The world species' sprays, each from its own seed: the draws above are not disturbed, so the earlier pictures are unchanged.
     for (const [k, seed] of [['oak', 8111], ['redoak', 8219], ['ash', 8311], ['willow', 8419], ['round', 8521], ['palmate', 8623], ['elm', 8807], ['magnolia', 8923], ['tulip', 9029], ['ginkgo', 9133]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 6, () => paintLeafSpray(ctx, p[0], p[1], rt, k, nctx, scans[k])); });
     { const rt = rng(8731); clip(PX.cedar, 6, () => paintCedarSpray(ctx, PX.cedar[0], PX.cedar[1], rt)); }
+    // The single leaves (LEAF1), from their own seed: the draws above are not disturbed.
+    { const rt = rng(9311); for (const k in PX1) PX1[k].forEach((cell, i) => paintSingleLeaf(ctx, k, cell, i, rt, scans[k])); }
     // Conifer pictures: from a file where one was read (its depth map drawn alongside), else painted.
     let dctx = null; const toned = [];
     const picture = (k, i, p) => {
@@ -978,6 +1030,7 @@
     // into transparent texels so mipmaps don't darken the cut-out edges.
     const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack,
       oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar], elm: PX.elm, magnolia: PX.magnolia, tulip: PX.tulip, ginkgo: PX.ginkgo };
+    for (const k in PX1) rects['leaf1_' + k] = PX1[k];
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
       const s = [0, 0, 0]; let n = 0;
@@ -1062,6 +1115,6 @@
     return Promise.all(BARK_TILES.map(async (t) => { const [img, height] = await Promise.all([quiet(t.file), quiet(t.height)]); return img ? { img, height } : null; }));
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
+  return { ATLAS_W, ATLAS_H, PX, REG, LEAF1, PX1, REG1, LEAF1_CELL, leafRegionsFor, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
     BARK_BASE, BARK_TILES, BARK_LAYERS, barkLayerOf, barkTilePixels, barkFallbackPixels, fillBarkTiles, loadBarkTiles };
 });

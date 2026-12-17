@@ -459,14 +459,14 @@
 
   /* ---- the library pane: every species the engine grows and every definition saved, to search, filter and choose from. The list and
    * its pictures are the Asset Library's own (assetlib.js: one catalogue, one cache of thumbnails, one queue that draws them). */
-  let libAll = [], libOn = false, libTimer = 0, favs = new Set();
+  let libAll = [], libOn = false, thumbsOn = false, libTimer = 0, favs = new Set();
   const metaOf = (id) => { const p = woody(id); if (!p) return null; const m = (VT.speciesMeta && VT.speciesMeta(id)) || {}; return { type: p.type, shrub: !!VT.SHRUB_PRESETS[id], palm: !!p.palm, regions: m.regions, habitats: m.habitats, traits: m.traits, heightM: m.fallbackH || 0 }; };
   const currentId = () => (V.spec.defId ? 'def:' + V.spec.defId : (V.spec.kind === 'fern' ? 'fern:' : VT.SHRUB_PRESETS[V.spec.species] ? 'shrub:' : 'tree:') + V.spec.species);
   const currentEntry = () => libAll.find((e) => e.id === currentId()) || libAll.find((e) => !e.mine && e.species === V.spec.species) || null;
-  async function loadLibrary() {
+  async function loadLibrary(local) {
     const A = AUI(); let entries;
-    if (A) { entries = await A.entries(); favs = A.favourites(); }
-    else entries = window.OzoneAssets ? OzoneAssets.catalogue({ trees: allTrees(), speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, ferns: VF.FERN_PRESETS }) : [];
+    if (A && !local) { entries = await A.entries(); favs = A.favourites(); }
+    else { entries = window.OzoneAssets ? OzoneAssets.catalogue({ trees: allTrees(), speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, ferns: VF.FERN_PRESETS, definitions: A ? A.definitions() : [] }) : []; if (A) favs = A.favourites(); }
     libAll = VL.labEntries(entries, metaOf);
     const fc = VL.facets(libAll), opt = (v, t, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;
     if (LF.region && !fc.regions.some((r) => r[0] === LF.region)) LF.region = ''; if (LF.habitat && !fc.habitats.some((r) => r[0] === LF.habitat)) LF.habitat = '';
@@ -479,10 +479,11 @@
   }
   async function openLibrary() {
     if (libOn) { syncSelection(); return; } libOn = true; const A = AUI();
-    try { if (A) await A.thumbs.begin(() => { if (libOn && !studio.hidden) renderLibrary(); }); await loadLibrary(); } catch (e) { console.warn('[veglab] the library pane could not be filled: ' + (e.message || e)); }
+    if (!libAll.length) { try { await loadLibrary(true); renderLibrary(); showHeader(); } catch (e) { /* the full list follows */ } } // the species at once, from what the page holds; the definitions and the pictures as they are read
+    try { if (A) { await A.thumbs.begin(() => { if (libOn && !studio.hidden) renderLibrary(); }); thumbsOn = libOn; } if (libOn) await loadLibrary(); } catch (e) { console.warn('[veglab] the library pane could not be filled: ' + (e.message || e)); }
     if (!libOn) return; renderLibrary(); showHeader();
   }
-  function closeLibrary() { if (!libOn) return; libOn = false; clearTimeout(libTimer); $v('vegLibList').replaceChildren(); const A = AUI(); if (A) A.thumbs.end(); }
+  function closeLibrary() { if (!libOn) return; libOn = false; clearTimeout(libTimer); $v('vegLibList').replaceChildren(); const A = AUI(); thumbsOn = false; if (A) A.thumbs.end(); }
   window.addEventListener('ozone-assets', () => { if (libOn && !studio.hidden) loadLibrary().then(() => { renderLibrary(); showHeader(); }).catch(() => { /* the list stays as it was */ }); });
   function libCard(e) {
     const d = document.createElement('div'), view = LAB.view, fav = favs.has(e.id), ch = view === 'details' ? VL.chips(e, 3) : null;
@@ -491,12 +492,12 @@
       + `<span class="ozv-card-text"><b>${esc(e.name)}</b>${view !== 'grid' && e.latin ? `<i>${esc(e.latin)}</i>` : ''}${ch ? `<span class="ozv-chips">${ch.shown.map((t) => `<span class="ozv-chip">${esc(t)}</span>`).join('')}${ch.more ? `<span class="ozv-chip more">+${ch.more}</span>` : ''}</span>` : ''}</span>`
       + `${view !== 'grid' && e.heightM ? `<span class="ozv-card-h">${e.heightM >= 10 ? Math.round(e.heightM) : +e.heightM.toFixed(1)} m</span>` : ''}</button>`
       + `<span class="ozv-tick">${IC.check}</span><button type="button" class="ozv-card-star${fav ? ' on' : ''}" title="${fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${fav}">${IC[fav ? 'starOn' : 'star']}</button>`;
-    const A = AUI(); if (A) A.thumbs.want(e.entry, d.querySelector('img'), d.querySelector('.ozv-card-pic'));
+    const A = AUI(); if (A && thumbsOn) A.thumbs.want(e.entry, d.querySelector('img'), d.querySelector('.ozv-card-pic'));
     return d;
   }
   function renderLibrary() {
     if (!libOn) return; const list = $v('vegLibList'), A = AUI(), shown = VL.sortEntries(VL.filterEntries(libAll, Object.assign({ favourites: favs }, LF)), LAB.sort, favs);
-    if (A) A.thumbs.watch(); // the queue starts again with the cards about to be made
+    if (A && thumbsOn) A.thumbs.watch(); // the queue starts again with the cards about to be made
     list.className = 'ozv-lib-list ' + LAB.view; list.scrollTop = 0;
     if (shown.length) list.replaceChildren(...shown.map(libCard)); else { const p = document.createElement('p'); p.className = 'ozv-empty'; p.textContent = libAll.length ? 'Nothing matches. Clear the search or the filters.' : 'The library is being read…'; list.replaceChildren(p); }
     $v('vegLibCount').textContent = shown.length === libAll.length ? String(libAll.length) : shown.length + ' / ' + libAll.length;
@@ -590,7 +591,7 @@
       } catch (e) { showToast('Generation failed: ' + e.message); return; }
       buildMs = performance.now() - t0; const st = sp.plant.stats;
       if (!preview) { try { preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas }); preview.onview = onView; applyView(); syncTurn(); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
-      if (preview) { if (LAB.lod !== 'auto') sp.lod = +LAB.lod; preview.lod = sp.lod; preview.setPlant(sp.plant, labMaterial()); }
+      readLevels(); if (preview) { if (LAB.lod !== 'auto') sp.lod = +LAB.lod; sp.lod = Math.min(sp.lod, sp.plant.lods.length - 1); preview.lod = sp.lod; preview.setPlant(sp.plant, labMaterial()); }
       const P = sp.plant.params;
       $v('vegStudioTitle').textContent = `${P.name} · ${stageNames[P.stage] || P.stage}${sp.kind === 'tree' && P.form !== 'forest' ? ' · ' + VT.GROWTH_FORMS[P.form].name.toLowerCase() : ''}`;
       $v('vegSpecStats').textContent = sp.kind === 'tree'
@@ -612,17 +613,25 @@
   $v('vegReset').addEventListener('click', () => { V.spec.params = {}; regenerateSpecimen(); });
 
   /* ---- the viewport: level of detail, how the plant is drawn, and the floating toolbar */
-  const LOD_NAMES = ['Near', 'Mid', 'Far'];
+  /* The levels are the plant's own, however many the generator made (three today; a closer "hero" level is read the same way): their names
+   * from the engine when it gives them, and the three the landscape changes between by distance. */
+  let LOD_NAMES = ['Near', 'Mid', 'Far'], LOD_AUTO = [0, 1, 2];
+  function readLevels() {
+    const pl = V.spec.plant; if (!pl) return; const L = VL.lodLevels(pl.lods.length, pl.lodNames || VT.LOD_NAMES || VegPreview.LOD_NAMES), same = L.names.join('|') === LOD_NAMES.join('|');
+    LOD_NAMES = L.names; LOD_AUTO = L.auto; if (LAB.lod !== 'auto' && LAB.lod >= pl.lods.length) LAB.lod = 'auto';
+    const bar = studio.querySelector('.ozv-viewbar .veg-lod'); if (same && bar.children.length === LOD_NAMES.length + 1) return;
+    bar.innerHTML = '<button data-veg-lod="auto" title="Auto: the level the landscape would draw at this distance">AUTO</button>' + LOD_NAMES.map((n, i) => `<button data-veg-lod="${i}" title="${esc(n)}">${esc(n.toUpperCase())}</button>`).join('');
+  }
   /** The level shown: 'auto' follows the distance the plant is looked at from, by the distances the landscape itself changes level at. */
   function setLodMode(m) { LAB.lod = m === 'auto' ? 'auto' : +m; keepLab(); if (LAB.lod !== 'auto') { V.spec.lod = LAB.lod; if (preview) preview.setLod(V.spec.lod); } else if (preview) preview.render(); syncLod(); }
   function onView(p) {
-    if (LAB.lod === 'auto' && V.spec.plant) { const l = Math.min(VL.autoLod(p.dist, lodLimits(V.spec.kind)), V.spec.plant.lods.length - 1); if (l !== V.spec.lod) { V.spec.lod = l; p.setLod(l); syncLod(); return; } }
+    if (LAB.lod === 'auto' && V.spec.plant) { const l = Math.min(LOD_AUTO[VL.autoLod(p.dist, lodLimits(V.spec.kind))], V.spec.plant.lods.length - 1); if (l !== V.spec.lod) { V.spec.lod = l; p.setLod(l); syncLod(); return; } }
     drawGizmo(p);
   }
   function syncLod() {
     document.querySelectorAll('[data-veg-lod]').forEach((x) => { x.classList.toggle('active', x.dataset.vegLod === String(LAB.lod)); x.classList.toggle('now', LAB.lod === 'auto' && x.dataset.vegLod === String(V.spec.lod)); });
     showStatus(); for (const r of $v('vegLods').querySelectorAll('[data-lod-row]')) r.classList.toggle('on', +r.dataset.lodRow === V.spec.lod);
-    const a = $v('vegLods').querySelector('[data-lod-auto]'); if (a) { a.classList.toggle('active', LAB.lod === 'auto'); const d = $v('vegLods').querySelector('[data-lod-dist]'); if (d && preview) d.textContent = `Looked at from ${preview.dist < 10 ? preview.dist.toFixed(1) : Math.round(preview.dist)} m: ${LOD_NAMES[V.spec.lod].toLowerCase()}`; }
+    const a = $v('vegLods').querySelector('[data-lod-auto]'); if (a) { a.classList.toggle('active', LAB.lod === 'auto'); const d = $v('vegLods').querySelector('[data-lod-dist]'); if (d && preview) d.textContent = `Looked at from ${preview.dist < 10 ? preview.dist.toFixed(1) : Math.round(preview.dist)} m: ${(LOD_NAMES[V.spec.lod] || '').toLowerCase()}`; }
   }
   studio.addEventListener('click', (e) => { const b = e.target.closest('[data-veg-lod]'); if (b) setLodMode(b.dataset.vegLod); });
   $v('vegViewMode').value = String(LAB.mode); $v('vegViewMode').addEventListener('change', (e) => { LAB.mode = +e.target.value; keepLab(); applyView(); });
@@ -644,6 +653,7 @@
     const ax = [['X', [1, 0, 0], '#ef9a86'], ['Y', [0, 1, 0], '#c9ee9d'], ['Z', [0, 0, 1], '#8fd6e8']].map(([n, a, col]) => ({ n, col, x: a[0] * cy - a[2] * sy, y: -a[0] * sp * sy + a[1] * cp - a[2] * sp * cy, z: a[0] * cp * sy + a[1] * sp + a[2] * cp * cy })).sort((a, b) => a.z - b.z);
     $v('vegGizmo').innerHTML = `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">${ax.map((a) => { const x = C + a.x * R, y = C - a.y * R, o = (0.55 + 0.45 * (a.z + 1) / 2).toFixed(2); return `<g opacity="${o}" data-axis="${a.n}"><path d="M${C} ${C}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${a.col}" stroke-width="2" stroke-linecap="round"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5" fill="${a.col}"/><text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0a1716">${a.n}</text></g>`; }).join('')}</svg>`;
   }
+  $v('vegGizmo').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && preview) { e.preventDefault(); preview.resetView(); } });
   $v('vegGizmo').addEventListener('click', (e) => { if (!preview) return; const g = e.target.closest('[data-axis]'), a = g && g.dataset.axis; if (a === 'X') { preview.yaw = Math.PI / 2; preview.pitch = 0.05; } else if (a === 'Z') { preview.yaw = 0; preview.pitch = 0.05; } else if (a === 'Y') { preview.pitch = 1.45; } else { preview.resetView(); return; } preview.frame(); });
 
   /* ---- the Inspector: what the plant is, then four tabs */
@@ -741,12 +751,12 @@
 
   /* The LODs tab: the three levels the generator makes, what each weighs, how far away the landscape draws it, and a button to look at it. */
   function showLods() {
-    const sp = V.spec, pl = sp.plant; if (!pl) return; const lim = lodLimits(sp.kind), OA = window.OzoneAssets, t0 = pl.triangles[0] || 1;
-    const range = (i) => (i === 0 ? `to ${Math.round(lim[0])} m` : isFinite(lim[i]) ? `${Math.round(lim[i - 1])}–${Math.round(lim[i])} m` : `beyond ${Math.round(lim[i - 1])} m`);
-    $v('vegLods').innerHTML = `<p class="ozv-note">Every plant is grown at three levels of detail. The landscape draws the one for the distance; the figures are this plant’s own.</p>`
+    const sp = V.spec, pl = sp.plant; if (!pl) return; const lim = lodLimits(sp.kind), OA = window.OzoneAssets, t0 = Math.max(...pl.triangles, 1);
+    const range = (i) => { const k = LOD_AUTO.indexOf(i); return k < 0 ? 'close views, on request' : k === 0 ? `to ${Math.round(lim[0])} m` : isFinite(lim[k]) ? `${Math.round(lim[k - 1])}–${Math.round(lim[k])} m` : `beyond ${Math.round(lim[k - 1])} m`; };
+    $v('vegLods').innerHTML = `<p class="ozv-note">Every plant is grown at ${pl.triangles.length === 3 ? 'three' : pl.triangles.length} levels of detail. The landscape draws the one for the distance; the figures are this plant’s own.</p>`
       + pl.triangles.map((t, i) => `<div class="ozv-lod" data-lod-row="${i}"><div class="ozv-lod-top"><b>${LOD_NAMES[i] || 'Level ' + i}</b><span>${range(i)}</span><button class="ozv-btn sm" data-veg-lod="${i}" title="Look at this level">${IC.eye}<span>View</span></button></div>
         <div class="ozv-lod-bar"><i style="width:${Math.max(2, Math.round(t / t0 * 100))}%"></i></div>
-        <div class="ozv-lod-num"><span>${IC.triangle}${Math.round(t).toLocaleString()} triangles</span><span>${Math.round(t / t0 * 100)}% of near</span><span>${OA ? '≈ ' + OA.fmtBytes(OA.estimateBytes(t)) : ''}</span></div></div>`).join('')
+        <div class="ozv-lod-num"><span>${IC.triangle}${Math.round(t).toLocaleString()} triangles</span><span>${Math.round(t / t0 * 100)}% of the fullest</span><span>${OA ? '≈ ' + OA.fmtBytes(OA.estimateBytes(t)) : ''}</span></div></div>`).join('')
       + `<div class="ozv-lod auto"><div class="ozv-lod-top"><b>Auto</b><span data-lod-dist></span><button class="ozv-btn sm" data-veg-lod="auto" data-lod-auto title="Follow the distance the plant is looked at from">${IC.eye}<span>Follow</span></button></div></div>`
       + `<p class="ozv-note">${sp.kind === 'tree' ? 'The far level is geometry too — the stem and a few crown masses — not a baked picture: there is no impostor texture to show. Beyond the community view distance the terrain’s far canopy stands in for the trees.' : 'Ferns fade out beyond their far level.'} Sizes on the graphics card are estimates (about 40 bytes a corner).</p>`;
     syncLod();

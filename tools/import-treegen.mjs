@@ -263,7 +263,12 @@ function translate(name, rec, meta) {
   if (R.height < 2.5) return { skip: 'under 2.5 m: a shrub in our terms' };
   const deciduous = / deciduous /.test(traits) || (!/ evergreen /.test(traits) && !conifer && !/tropical|rainforest/.test(meta.habitats || ''));
   let P, lookalike, cr = rec.crown;
-  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + K.base[type], 0.04, 0.8)), width: r2(clamp(K.width[type] * 2 * R.spread, 0.1, 1.2)) });
+  /* Their tree is OPEN-GROWN, as a specimen stands in a garden or a scene: the crown begins where their `start` puts the first
+   * limb and is as wide as their limbs reach (spread × the widest of the habit's five reaches, to either side). The first
+   * translation fitted both to our forest-grown hand species (base + 0.12, 0.65 of the width) and every import came out a
+   * pole with a small ball on it. K.dbh is still fitted (a stem's girth does not depend on its neighbours). */
+  const reachMax = cr && cr.widths ? Math.max(...cr.widths) : 1;
+  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + (type === 'conifer' ? 0.03 : 0.01), 0.04, 0.8)), width: r2(clamp((type === 'conifer' ? 0.86 : 0.96) * 2 * R.spread * reachMax, 0.1, 1.2)) });
   if (conifer) {
     const scale = R.shape === 'scale' || /^(Thuja|Chamaecyparis|Cupressus|Juniperus|Calocedrus|Cryptomeria|Sequoiadendron|Platycladus|Callitris|Hesperocyparis|Xanthocyparis|Cupressocyparis|Austrocedrus|Fitzroya|Libocedrus|Tetraclinis|Widdringtonia)/.test(genus);
     if (scale) lookalike = 'bfir';
@@ -282,7 +287,7 @@ function translate(name, rec, meta) {
     // Their `branches` counts main limbs; ours come from the spacing of the whorls: scaled from the look-alike's by the ratio of the counts.
     const refN = REF[lookalike]; if (refN) B.internode = r2(clamp(t.branching.internode * clamp(refN.branches / R.branches * (h / refN.height), 0.7, 1.6), 0.2, 1.1));
     P.foliage.density = r2(clamp(t.foliage.density * clamp(R.density / (refN ? refN.density : 1.2), 0.8, 1.25), 0.5, 1.5));
-    if (scale) { P.foliage = { kind: 'flat', needle: 0.004, spray: 0.12, density: r2(clamp(1.05 * R.density / 1.4, 0.8, 1.35)), start: 0.12, spacing: 0.12 }; P.render.atlas = 'cedar'; P.branching.upturn = 0.3; P.wood = { stiffness: 1.4 }; notes.push('scale-leaved: the cedar spray'); }
+    if (scale) { P.foliage = { kind: 'flat', needle: 0.004, spray: 0.09, density: r2(clamp(1.3 * R.density / 1.4, 0.9, 1.5)), start: 0.1, spacing: 0.09, cardScale: 0.8 }; P.render.atlas = 'cedar'; P.branching.upturn = 0.3; P.wood = { stiffness: 1.4 }; notes.push('scale-leaved: the cedar spray'); }
     if (lookalike === 'tamarack' && !deciduous) { delete P.deciduous; notes.push('evergreen, drawn with the larch’s spur-shoot pictures'); } else if (lookalike === 'tamarack') P.deciduous = true;
     if (lookalike === 'hemlock' && genus !== 'Tsuga') { B.pendulous = 0.25; delete P.trunk.nod; notes.push('flat-needled: drawn with the hemlock’s sprays'); }
   } else {
@@ -304,13 +309,16 @@ function translate(name, rec, meta) {
     // Where the stem divides: their `stem` is how far up the leader persists. A leader that runs to the top (aspen, poplar, beech)
     // is a single stem carrying its crown on laterals; a short one divides low into a vase or a dome.
     B.arrangement = opposite ? 'opposite' : 'alternate';
-    B.forkHeight = r2(clamp(d.base + (stem - d.base) * 0.55, d.base + 0.04, 0.88)); B.stems = stem >= 0.9 ? [1, 2] : stem >= 0.78 ? [2, 3] : [2, 4]; if (stem >= 0.9) B.laterals = 2.2;
+    // The stem runs as far as theirs does, carrying its main limbs in turn (veg/trees.js SCAFFOLD LIMBS): how many, how steeply
+    // they rise (`lift`: a dome, a vase, a column), how they bow (`arch`), whether the lowest descend, whether they stand in storeys.
+    B.forkHeight = r2(clamp(stem * 0.97, d.base + 0.12, 0.9)); B.stems = stem >= 0.9 ? [1, 1] : stem >= 0.78 ? [2, 3] : [2, 4]; delete B.laterals;
+    B.scaffold = { limbs: Math.round(clamp(R.branches * 0.7, 5, 16)), lift: r2(clamp(R.lift, 0.1, 1)), arch: r2(clamp(cr ? cr.arch : 0.1, -0.1, 0.3)), drop: r2(clamp((R.droop - 0.2) * 0.6, 0, 0.35)), tiers: (cr && cr.tiers) || 0 };
     B.stemAngle = Math.round(clamp(46 - 34 * R.lift, 14, 40));
     const ca = clamp(70 - 40 * R.lift, 30, 62) - t.branching.childAngle[1]; B.childAngle = t.branching.childAngle.map((a, i) => (i ? Math.round(clamp(a + ca * (i === 1 ? 1 : 0.5), 28, 66)) : 0));
-    B.childDensity = t.branching.childDensity.map((v, i) => (i === 1 ? r2(v * clamp(R.branches / 20, 0.75, 1.35)) : v));
+    B.childDensity = t.branching.childDensity.map((v, i) => (i === 1 ? r2(v * clamp((R.forks || 8) / 8, 0.75, 1.3)) : v)); // their `forks`: how often a limb divides
     B.gnarl = r2(clamp(0.05 + 0.3 * R.bend, 0.08, 0.36)); B.lenVar = r2(clamp(0.18 + 0.3 * R.bend, 0.18, 0.4)); B.phototropism = r2(clamp(0.2 + 0.3 * R.lift, 0.2, 0.5));
     if (weeping) { B.pendulous = r2(clamp((R.droop - 0.3) * 1.5, 0.3, 0.9)); notes.push('weeping'); } else if (R.droop > 0.3) B.pendulous = r2((R.droop - 0.3) * 0.8); else delete B.pendulous;
-    P.foliage = { kind: 'leaf', leaf: r3(clamp(ourLeaf * R.leafSize / theirLeaf, ourLeaf * 0.6, ourLeaf * 1.6)), density: r2(clamp(R.density / 1.3, 0.7, 1.25)), start: 0.35, spacing: 0.1 };
+    P.foliage = { kind: 'leaf', leaf: r3(clamp(ourLeaf * R.leafSize / theirLeaf, ourLeaf * 0.6, ourLeaf * 1.6)), density: r2(clamp(R.density / 1.15, 0.75, 1.4)), start: 0.35, spacing: 0.1, cardScale: 0.78 }; // more sprays and smaller: a crown of many small masses with sky between them, not a few big cards
     P.render = { wind: atlas === 'round' ? [0.009, 0.1, 6.2] : weeping ? [0.012, 0.1, 4.2] : t.render.wind, trans: 0.62, atlas };
     P.wood = { stiffness: weeping ? 0.3 : white || /^(Betula|Salix|Populus)/.test(genus) ? 0.7 : 1.4 };
   }

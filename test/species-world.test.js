@@ -131,7 +131,7 @@ test('the palms: a grower of their own, with sliders of their own', () => {
 });
 
 test('the new leaf sprays extend the atlas without moving a region', () => {
-  assert.equal(A.ATLAS_W, 2048); assert.equal(A.ATLAS_H, 6912);
+  assert.equal(A.ATLAS_W, 2048); assert.equal(A.ATLAS_H, 7680);
   const ROW4 = ['elm', 'magnolia', 'tulip', 'ginkgo']; // the fourth row, below 6400 (the baked-leaf forms)
   for (const k of ROW4) for (const r of A.PX[k]) assert.ok(r[1] >= 6400 && r[3] <= 6912, k + ' lies in the fourth row');
   for (const k of ['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar']) assert.ok(A.PX[k], k);

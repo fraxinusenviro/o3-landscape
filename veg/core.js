@@ -98,6 +98,8 @@
     // A vertex object: {p, n, u, v, part, ao}
     tri(A, B, C) { for (const q of [A, B, C]) this.vert(q.p, q.n, q.u, q.v, q.part, q.ao); }
     quad(A, B, C, D) { this.tri(A, B, C); this.tri(A, C, D); }
+    /** Room for `count` vertices written straight into `this.a` by the caller (10 floats each): returns the offset of the first. */
+    alloc(count) { this._grow(count); const o = this.n * FLOATS; this.n += count; return o; }
     get triangles() { return this.n / 3; }
     array() { return this.a.slice(0, this.n * FLOATS); }
   }

@@ -101,6 +101,15 @@
   function changedIn(fields, overrides) { let n = 0; for (const f of fields || []) { let o = overrides; for (const k of f.key.split('.')) o = o == null ? undefined : o[k]; if (o !== undefined) n++; } return n; }
   /** The level of detail the landscape would draw at this distance: `limits` = [near, mid, …] m (vegapp.js lodLimits). */
   const autoLod = (dist, limits) => (dist <= limits[0] ? 0 : dist <= limits[1] ? 1 : 2);
+  /** The levels of detail a plant was grown at, however many: their names, and which of them the landscape changes between by distance.
+   *  `n` levels; `names` the engine's own for them when it gives any (a plant's `lodNames`, or VegTrees.LOD_NAMES). With none given, three
+   *  are Near, Mid, Far, and a fourth before them is a Hero level for close views. → { names: [n], auto: [near, mid, far] (indices) } */
+  function lodLevels(n, names) {
+    const N = Math.max(1, n | 0), given = Array.isArray(names) && names.length >= N ? names.slice(0, N).map((s) => String(s)) : null, base = ['Near', 'Mid', 'Far'];
+    const out = given || Array.from({ length: N }, (_, i) => (N <= 3 ? base[i] : N === 4 ? ['Hero', ...base][i] : 'Level ' + i));
+    const at = (w, d) => { const i = out.findIndex((s) => s.toLowerCase() === w); return i >= 0 ? i : Math.max(0, Math.min(N - 1, N - 3 + d)); };
+    return { names: out.map((s) => s[0].toUpperCase() + s.slice(1)), auto: [at('near', 0), at('mid', 1), at('far', 2)] };
+  }
 
   /* ---------------------------------------------------------------------------------------------------- the styles */
   /* A render style of the viewport: the plant's lit tone mapped to three colours (shadows, midtones, lights), one palette
@@ -187,6 +196,6 @@
   /** The icon a group of the schema is shown with: by what its name says, a set of sliders when it says nothing known. */
   function groupIcon(group) { const g = String(group || '').toLowerCase(); return /root|buttress/.test(g) ? 'roots' : /trunk|stem/.test(g) ? 'trunk' : /crown/.test(g) ? 'crown' : /branch/.test(g) ? 'branch' : /foliage|leaf|frond|pinna/.test(g) ? 'leaf' : /wood|bark/.test(g) ? 'wood' : /variation|random/.test(g) ? 'dice' : 'sliders'; }
 
-  return { title, KIND_NAMES, CAT_NAMES, TYPE_FILTERS, SORTS, labEntries, filterEntries, sortEntries, facets, chips, fmtValue, groupFields, groupSummary, changedIn, autoLod,
+  return { title, KIND_NAMES, CAT_NAMES, TYPE_FILTERS, SORTS, labEntries, filterEntries, sortEntries, facets, chips, fmtValue, groupFields, groupSummary, changedIn, autoLod, lodLevels,
     STYLES, styleOf, hexToRgb, rgbToHex, bandTone, palette3, styleUniforms, packStyle, readStyle, ICONS, groupIcon };
 });

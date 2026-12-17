@@ -25,7 +25,7 @@
  "refit": {
   "dbh": 1.53,
   "width": {
-   "conifer": 0.77,
+   "conifer": 0.78,
    "broadleaf": 0.65
   },
   "base": {
@@ -294,7 +294,7 @@
    ],
    "width": [
     0.45,
-    0.32
+    0.36
    ],
    "lookalike": "rspruce"
   },
@@ -500,7 +500,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 98 mm; thinned to the triangle budget"
+   "notes": "needles 98 mm"
   },
   {
    "id": "balsam_poplar",
@@ -644,7 +644,7 @@
    "from": "src/plants/field.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 180 mm; thinned to the triangle budget"
+   "notes": "needles 180 mm"
   },
   {
    "id": "subalpine_fir",
@@ -680,7 +680,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 240 mm; thinned to the triangle budget"
+   "notes": "needles 240 mm"
   },
   {
    "id": "river_birch",
@@ -761,7 +761,7 @@
    "from": "src/rules.js",
    "lookalike": "wspruce",
    "atlas": "gspruce",
-   "notes": "glaucous: the silver-blue shoots; thinned to the triangle budget"
+   "notes": "glaucous: the silver-blue shoots"
   },
   {
    "id": "eastern_redbud",
@@ -796,7 +796,7 @@
    "latin": "Pinus longaeva",
    "from": "src/rules.js",
    "lookalike": "wpine",
-   "atlas": "pinesoft",
+   "atlas": "pineshort",
    "notes": "needles 24 mm"
   },
   {
@@ -1049,7 +1049,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
    "atlas": "pinesoft",
-   "notes": "needles 82 mm; thinned to the triangle budget"
+   "notes": "needles 82 mm"
   },
   {
    "id": "jeffrey_pine",
@@ -1067,7 +1067,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 210 mm; thinned to the triangle budget"
+   "notes": "needles 210 mm"
   },
   {
    "id": "torrey_pine",
@@ -1085,7 +1085,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 116 mm; thinned to the triangle budget"
+   "notes": "needles 116 mm"
   },
   {
    "id": "bishop_pine",
@@ -1094,7 +1094,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 110 mm; thinned to the triangle budget"
+   "notes": "needles 110 mm"
   },
   {
    "id": "western_white_pine",
@@ -1103,7 +1103,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
    "atlas": "pinesoft",
-   "notes": "needles 82 mm; thinned to the triangle budget"
+   "notes": "needles 82 mm"
   },
   {
    "id": "whitebark_pine",
@@ -1111,7 +1111,7 @@
    "latin": "Pinus albicaulis",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "pinesoft",
+   "atlas": "pineshort",
    "notes": "needles 58 mm"
   },
   {
@@ -1120,7 +1120,7 @@
    "latin": "Pinus flexilis",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "pinesoft",
+   "atlas": "pineshort",
    "notes": "needles 57 mm"
   },
   {
@@ -1129,7 +1129,7 @@
    "latin": "Pinus aristata",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "pinesoft",
+   "atlas": "pineshort",
    "notes": "needles 28 mm"
   },
   {
@@ -1148,7 +1148,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 174 mm; thinned to the triangle budget"
+   "notes": "needles 174 mm"
   },
   {
    "id": "slash_pine",
@@ -1157,7 +1157,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 228 mm; thinned to the triangle budget"
+   "notes": "needles 228 mm"
   },
   {
    "id": "shortleaf_pine",
@@ -1166,7 +1166,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 94 mm; thinned to the triangle budget"
+   "notes": "needles 94 mm"
   },
   {
    "id": "virginia_pine",
@@ -1589,7 +1589,7 @@
    "from": "src/rules.js",
    "lookalike": "rpine",
    "atlas": "pineshort",
-   "notes": "needles 52 mm; thinned to the triangle budget"
+   "notes": "needles 52 mm"
   },
   {
    "id": "lombardy",
@@ -1643,7 +1643,7 @@
    "from": "src/rules.js",
    "lookalike": "tamarack",
    "atlas": "tamarack",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here; thinned to the triangle budget"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
   },
   {
    "id": "norway_spruce",
@@ -1652,7 +1652,7 @@
    "from": "src/rules.js",
    "lookalike": "wspruce",
    "atlas": "wspruce",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "european_hornbeam",
@@ -1796,7 +1796,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 130 mm; thinned to the triangle budget"
+   "notes": "needles 130 mm"
   },
   {
    "id": "mountain_pine",
@@ -2147,7 +2147,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "jpine",
    "atlas": "pineshort",
-   "notes": "needles 76 mm; thinned to the triangle budget"
+   "notes": "needles 76 mm"
   },
   {
    "id": "japanese_zelkova",
@@ -2165,7 +2165,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "tamarack",
    "atlas": "tamarack",
-   "notes": "fluted, buttressed bole; thinned to the triangle budget"
+   "notes": "fluted, buttressed bole"
   },
   {
    "id": "cherry_bloom",
@@ -2407,7 +2407,7 @@
    "latin": "Pinus parviflora",
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
-   "atlas": "pinesoft",
+   "atlas": "pineshort",
    "notes": "needles 48 mm"
   },
   {
@@ -2417,7 +2417,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 126 mm; thinned to the triangle budget"
+   "notes": "needles 126 mm"
   },
   {
    "id": "korean_pine",
@@ -2426,7 +2426,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "wpine",
    "atlas": "pinesoft",
-   "notes": "needles 94 mm; thinned to the triangle budget"
+   "notes": "needles 94 mm"
   },
   {
    "id": "chir_pine",
@@ -2435,7 +2435,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "pinelong",
-   "notes": "needles 255 mm; thinned to the triangle budget"
+   "notes": "needles 255 mm"
   },
   {
    "id": "oriental_spruce",

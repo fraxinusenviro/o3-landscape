@@ -252,6 +252,17 @@ with the tree (× 1.5 by 22 m). The bloom (`GLAUCOUS`) reaches past the spruces:
 every import; the report's `refit` shows what a fresh fit would give. The Scots pine grows as the red pine does (a full
 rounded head) under short brushes; an imported pine's brush follows its needle length, whatever pine it grows as.
 
+**1.86.** `render.tone` (default 1) scales a species' foliage brightness, where recolouring keeps the picture's: it rides in
+`treeMaterial().recolor[3]` as whole hundredths above 1 (tone 0.66, strength 0.35 → 66.35), and the four plant shaders
+(`veg/preview.js`, `app.js`, `planetview.js`; `vegapp.js` for the baked GLB texture) read a value over 1.5 so. Arborvitae and
+junipers take 0.66, false cypresses 0.82, the Scots pine 1.15, silver pines 1.25, hemlock 0.85, jack pine 1.1.
+`foliage.core` (near level, brush pines) fills a dense head's bare middle (the Scots pine). A hand conifer may set
+`openConifer: { base, width }` for its open-grown form (the red pine keeps a narrow oval). Spruce and fir hero shoots keep
+nearer the level as their branchlets sag. Every conifer's near twigs are held to 4,000 triangles, and the importer thins a
+whorled conifer only when its wood crowds out the shoots (`woodOver`), not whenever the whole passes a budget the generator
+already keeps (big firs had come out with whorls 1.8 m apart). Short-needled five-needle pines draw `pineshort`; a brush is
+never under 0.32 of its picture's needle length (a bristlecone's 24 mm needles had made it look bare).
+
 ### Species presets
 
 | Id | Species | Architecture | What makes it itself |

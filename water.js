@@ -102,6 +102,8 @@ const WATER = { n: 0, level: null, kind: null, mesh: null, htex: null, hw: 0, hh
     }
     // Designed waterbodies (waterbody.js): each at the level its ground can hold, over the cells its water reaches.
     if (typeof window.waterbodyLevels === 'function') window.waterbodyLevels(level, kind, mask, n, xOf, zOf);
+    // The Scene Editor's water (sceneland.js): its groundwater, the ponds dug and the streams drawn there.
+    if (typeof window.sceneWaterLevels === 'function') { try { window.sceneWaterLevels(level, kind, mask, n, xOf, zOf); } catch (err) { console.warn('[water] scene water', err); } }
     // The flood.
     const F = WATER.flood;
     if (F.on && Number.isFinite(F.level)) for (let k = 0; k < n * n; k++) { if (!(level[k] >= F.level)) { level[k] = F.level; kind[k] = 3; } mask[k] = 1; }

@@ -118,6 +118,28 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse[data-layout=tablet] .ozse-brand{flex-basis:200px}.ozse[data-layout=tablet] .ozse-tools{gap:4px}.ozse[data-layout=tablet] .ozse-tb{min-width:30px;padding:0 5px}
 .ozse[data-layout=tablet] .ozse-tb.accent span{display:none}.ozse[data-layout=tablet] .ozse-grid{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
 .ozse[data-layout=tablet] .ozse-opts{width:230px}
+/* ---- the Terrain and Water panels (sceneland.js), and a tree's own form in the inspector (scenetree.js) ---- */
+.ozse-opts.land{width:270px;max-height:calc(100% - var(--ozse-t,52px) - var(--ozse-b,30px) - 24px);overflow:auto}
+.ozse-seg{display:flex;flex-wrap:wrap;gap:3px}.ozse-seg button{flex:1 1 auto;min-width:0;height:26px;padding:0 7px;border:1px solid #ffffff26;border-radius:5px;background:transparent;color:#cfe0d8;font-size:10.5px;cursor:pointer}
+.ozse-seg button:hover{border-color:#c9ee9d88}.ozse-seg button.on{background:var(--se-lime);border-color:var(--se-lime);color:#0b1917;font-weight:700}
+.ozse-mini{height:22px;min-width:24px;padding:0 6px;border:1px solid #ffffff2b;border-radius:5px;background:transparent;color:#cfe0d8;font-size:10px;cursor:pointer}.ozse-mini:hover:not([disabled]){border-color:var(--se-lime)}.ozse-mini[disabled]{opacity:.4;cursor:default}
+.ozse-opts-sub{display:flex;flex-direction:column;gap:6px;padding-top:7px;border-top:1px solid #ffffff1a}
+.ozse-note{font-size:10px;color:var(--se-dim);line-height:1.35}
+.ozse-wrow{display:grid;grid-template-columns:auto 1fr 64px auto auto;align-items:center;gap:5px;font-size:11px;color:#cfe0d8}.ozse-wrow small{font-size:9.5px;color:var(--se-dim)}
+.ozse-wrow input{min-width:0;height:22px;padding:0 4px;border:1px solid #ffffff2b;border-radius:5px;background:#091412;color:#e6efe9;font-size:10.5px}
+.ozse-wacts{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--se-dim)}.ozse-wacts span{flex:1}.ozse-wacts .ozh-btn{height:26px;padding:0 9px;font-size:10px}
+.ozse-treep{display:flex;flex-direction:column;gap:8px;padding:9px 0 2px;border-top:1px solid #ffffff1a}.ozse-treep[hidden]{display:none}
+.ozse-tp-h{display:flex;flex-direction:column;gap:2px}.ozse-tp-h b{font:700 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:1.8px;color:var(--se-lime)}.ozse-tp-h small{font-size:10px;color:var(--se-dim);line-height:1.35}
+.ozse-tp-shape{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px}.ozse-tp-shape label{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#a9bdb5;min-width:0}.ozse-tp-shape .wide{grid-column:1/-1}
+.ozse-tp-shape input,.ozse-tp-shape select{height:28px;min-width:0;width:100%;box-sizing:border-box;padding:0 7px;border:1px solid #ffffff2b;border-radius:5px;background:#091412;color:#e6efe9;font-size:12px}
+.ozse-tp-rows{display:flex;flex-direction:column;gap:3px}
+.ozse-tp-row{border:1px solid #ffffff17;border-radius:6px;background:#ffffff05}.ozse-tp-row[open]{border-color:#c9ee9d33}
+.ozse-tp-row summary{display:flex;align-items:baseline;gap:8px;padding:6px 8px;cursor:pointer;list-style:none;font-size:11.5px;color:#e6efe9}.ozse-tp-row summary::-webkit-details-marker{display:none}
+.ozse-tp-row summary::before{content:'▸';color:var(--se-dim);font-size:9px}.ozse-tp-row[open] summary::before{content:'▾'}
+.ozse-tp-sum{flex:1;text-align:right;font-size:10px;color:var(--se-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ozse-tp-sum.changed{color:var(--se-lime)}
+.ozse-tp-s{display:flex;flex-direction:column;gap:1px;padding:3px 9px 5px;font-size:10.5px;color:#cfe0d8}.ozse-tp-s span{display:flex;justify-content:space-between;gap:6px}.ozse-tp-s output{color:var(--se-lime);font-variant-numeric:tabular-nums}
+.ozse-tp-s input{width:100%;accent-color:var(--se-lime);margin:0}
+.ozse-tp-acts{display:flex;gap:5px;flex-wrap:wrap}.ozse-tp-acts .ozh-btn{height:28px;padding:0 9px;font-size:10px;flex:1 1 auto}
 @media(max-width:1060px){.ozse[data-layout=tablet] .ozse-tb[data-act=save] span{display:none}.ozse[data-layout=tablet] .ozse-tb kbd{display:none}}
 
 /* ---- a phone: the palette is a drawer, the outliner and inspector a bottom sheet ---- */
@@ -135,6 +157,7 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse[data-layout=phone].sheet .ozse-side{transform:none}
 .ozse[data-layout=phone] .ozse-out{flex-basis:42%}
 .ozse[data-layout=phone] .ozse-opts{left:8px;right:8px;width:auto;top:calc(var(--ozse-t) + 8px)}
+.ozse[data-layout=phone] .ozse-opts.land{max-height:42vh}
 .ozse[data-layout=phone] .ozse-hint{display:none}
 .ozse[data-layout=phone] .ozse-card .ozse-star{opacity:1}
 @media(prefers-reduced-motion:reduce){.ozse-pal,.ozse-side{transition:none!important}}

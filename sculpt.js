@@ -100,8 +100,8 @@
   function densify(pts, ds) { const o = [pts[0].slice(0, 2)]; for (let q = 1; q < pts.length; q++) { const a = pts[q - 1], b = pts[q], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / ds)); for (let s = 1; s <= n; s++) o.push([lerp(a[0], b[0], s / n), lerp(a[1], b[1], s / n)]); } return o; }
 
   /* ------------------------------------------------------------------ validation */
-  const KIND = { brush: 'path', grade: 'polygon', slope: 'polygon', platform: 'polygon', pond: 'polygon', smooth: 'polygon', channel: 'line', berm: 'line', breakline: 'line' };
-  const LABEL = { brush: 'Brush', grade: 'Grade to elevation', slope: 'Grade to slope', platform: 'Platform', channel: 'Channel', berm: 'Berm', pond: 'Pond', breakline: 'Breakline', smooth: 'Smooth / blend' };
+  const KIND = { relief: 'polygon', brush: 'path', grade: 'polygon', slope: 'polygon', platform: 'polygon', pond: 'polygon', smooth: 'polygon', channel: 'line', berm: 'line', breakline: 'line' };
+  const LABEL = { relief: 'Relief', brush: 'Brush', grade: 'Grade to elevation', slope: 'Grade to slope', platform: 'Platform', channel: 'Channel', berm: 'Berm', pond: 'Pond', breakline: 'Breakline', smooth: 'Smooth / blend' };
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const hvOk = (v) => v === null || v === undefined || (num(v) && v > 0);
   /** Errors that stop an operation outright. Warnings come from evaluating it. */
@@ -388,6 +388,23 @@
     return { box, out, warnings, meta: { areaM2: Math.abs(ringArea(pts)), mode } };
   }
 
+  /* ------------------------------------------------------------------ relief: the lie of the land, re-seeded */
+  /* A smooth value noise in [0, 1] (integer lattice, smoothstep between), and fBm of it. Pure arithmetic on the coordinates and a
+   * seed, so an operation replays to the same surface everywhere. */
+  function hash2(i, j, seed) { let h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul(seed | 0, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+  function valueNoise(x, z, seed) { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+    const a = hash2(i, j, seed), b = hash2(i + 1, j, seed), c = hash2(i, j + 1, seed), d = hash2(i + 1, j + 1, seed); return lerp(lerp(a, b, u), lerp(c, d, u), w); }
+  function fbm2(x, z, seed, oct) { let s = 0, a = 0.5, f = 1, n = 0; for (let o = 0; o < (oct || 4); o++) { s += a * (valueNoise(x * f, z * f, seed + o * 101) - 0.5) * 2; n += a; a *= 0.5; f *= 2.03; } return s / n; }
+  /** The RELIEF operation (the Scene Editor's Ground ▸ Shuffle): low hills and hollows over the whole square, `amp` metres either
+   *  way at most, of about `size` metres across, from `seed`. It ADDS to the surface it is given, so it sits under (before) the
+   *  sculpting that follows it in the list and a shuffle changes only the swells. params: { seed, amp, size }. */
+  function reliefAt(x, z, p) { const s = Math.max(5, num(p.size) ? p.size : 120); return (num(p.amp) ? p.amp : 0) * (fbm2(x / s + 17.3, z / s - 4.1, (p.seed >>> 0) || 1, 4) * 0.85 + 0.15 * fbm2(x / (s * 0.31), z / (s * 0.31), ((p.seed >>> 0) || 1) + 7, 2)); }
+  function evalRelief(G, cur, op) {
+    const p = op.params || {}, box = [0, 0, G.w - 1, G.h - 1], out = new Float32Array(G.w * G.h); if (!(Math.abs(p.amp) > 0)) { out.set(cur); return { box, out, warnings: [], meta: { amp: 0 } }; }
+    for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) out[j * G.w + i] = cur[j * G.w + i] + reliefAt(xOf(G, i), zOf(G, j), p);
+    return { box, out, warnings: [], meta: { amp: p.amp, size: p.size, seed: p.seed } };
+  }
+
   /* ------------------------------------------------------------------ the brush */
   const dabSpacing = (G, r) => Math.max(0.25 * r, Math.min(G.cx, G.cz) * 0.5);
   const dabFalloff = (d, r, hard) => d >= r ? 0 : d <= hard * r ? 1 : 1 - sstep((d - hard * r) / Math.max(1e-6, r - hard * r));
@@ -399,6 +416,7 @@
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const f = dabFalloff(Math.hypot(xOf(G, i) - x, zOf(G, j) - z), r, hard); if (!f) continue; const q = j * G.w + i;
       if (mode === 'raise') v[q] += amt * f; else if (mode === 'lower') v[q] -= amt * f; else if (mode === 'flatten') v[q] += (p.target - v[q]) * Math.min(1, k * f);
+      else if (mode === 'noise') v[q] += amt * f * 2 * (valueNoise((xOf(G, i) + (p.wx || 0)) / Math.max(1.2, r * 0.3), (zOf(G, j) + (p.wz || 0)) / Math.max(1.2, r * 0.3), 977) - 0.5); // roughen: a fixed field, so a replay is the same
       else { if (protect && protect[q] === 1) continue; let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a - si0, jj = j + b - sj0; if (ii < 0 || jj < 0 || ii >= sw || jj >= sh) continue; s += snap[jj * sw + ii]; c++; } v[q] += (s / c - v[q]) * k * f; }
     }
     return box;
@@ -408,7 +426,8 @@
     // Dabs run on a full-size scratch only inside the stroke's box: copy the box out, run, copy the result back out.
     const [i0, j0, i1, j1] = box, bw = i1 - i0 + 1, bh = j1 - j0 + 1, L = makeGrid(copyBox(G, cur, box), bw, bh, (bw - 1) * G.cx, (bh - 1) * G.cz), ox = xOf(G, i0) + L.width / 2, oz = zOf(G, j0) + L.depth / 2;
     let lp = null; if (ctx && ctx.protect) { lp = new Uint8Array(bw * bh); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) lp[j * bw + i] = ctx.protect[(j + j0) * G.w + i + i0] === 1 ? 1 : 0; }
-    for (const q of op.pts) applyDab(L, L.v, q[0] - ox, q[1] - oz, p, lp);
+    const pw = p.mode === 'noise' ? { ...p, wx: ox, wz: oz } : p; // the roughening field is the world's, wherever the scratch box lies
+    for (const q of op.pts) applyDab(L, L.v, q[0] - ox, q[1] - oz, pw, lp);
     let out = L.v;
     if ((p.mode === 'raise' || p.mode === 'lower') && p.smooth > 0) { // optional: soften what the stroke changed
       const before = copyBox(G, cur, box), bl = blurBox(out, bw, bh, Math.max(1, Math.round(p.smooth * r * 0.35 / cell))), res = Float32Array.from(out);
@@ -417,7 +436,7 @@
   }
 
   /* ------------------------------------------------------------------ evaluate · apply · replay */
-  const EVAL = { brush: evalBrush, grade: evalPad, slope: evalPad, platform: evalPad, channel: evalChannel, berm: evalBerm, pond: evalPond, breakline: evalBreakline, smooth: evalSmooth };
+  const EVAL = { relief: evalRelief, brush: evalBrush, grade: evalPad, slope: evalPad, platform: evalPad, channel: evalChannel, berm: evalBerm, pond: evalPond, breakline: evalBreakline, smooth: evalSmooth };
   /**
    * Operations defined by other modules (watercourse.js): { kind: 'line'|'polygon'|'path', label, validate(G, op) → [errors],
    * evaluate(G, cur, op, ctx) → { box, out, warnings, meta, protect }, ownSinks (true when the module classifies the closed
@@ -439,7 +458,7 @@
     for (let o = 0; o < r.out.length; o++) if (!Number.isFinite(r.out[o])) { r.errors.push('The operation produced an invalid elevation; nothing was changed.'); r.box = null; r.out = null; return r; }
     if (ctx && ctx.nodata && r.stats.areaM2 > 0) { const [i0, j0, i1, j1] = r.box, bw = i1 - i0 + 1; let nd = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.abs(r.out[(j - j0) * bw + i - i0] - cur[j * G.w + i]) > EPS && ctx.nodata(xOf(G, i), zOf(G, j))) nd++;
       if (nd) r.warnings.push({ code: 'nodata', text: `${Math.round(nd * G.cx * G.cz).toLocaleString()} m² of this edit lies where the source has no measured elevation (water or NoData, filled at a level). Volumes there are against that fill, not against real ground.` }); }
-    if (op.type !== 'pond' && op.type !== 'brush' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
+    if (op.type !== 'pond' && op.type !== 'brush' && op.type !== 'relief' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
     return r;
   }
   /** Area, depths and volumes of a change: before → after over a box. Prism method (see the header). */
@@ -595,6 +614,6 @@
   }
 
   return { VERSION, KIND, LABEL, BREAK_KINDS, EPS, TOUCH, register, makeGrid, sample, xOf, zOf, boxOf, copyBox, writeBox, bounds, lineIndex, nearLine, nearRing, pointAt, ringArea, selfIntersects, simplify, densify,
-    validate, evaluate, replay, stats, balancedElevation, applyDab, dabSpacing, newSinks, layerVolumes, profile, crossSection, designProfile,
+    validate, evaluate, replay, stats, balancedElevation, applyDab, valueNoise, reliefAt, dabSpacing, newSinks, layerVolumes, profile, crossSection, designProfile,
     routeRaw, d8, depressions, catchment, basins, divides, flowPaths, pathFrom, deltaToAnalysis, grow, daylightCheck, floodWindow };
 });

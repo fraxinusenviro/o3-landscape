@@ -41,13 +41,13 @@
       name: 'Red Spruce', latin: 'Picea rubens', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [5, 11], mature: [15, 24], senescent: [18, 27] },
       trunk: { dbh: 0.36, taper: 0.85, flare: 0.28, curvature: 0.12, lean: 1, irregularity: 0.15 },
-      crown: { shape: 'conical', base: 0.28, width: 0.32, asymmetry: 0.12 },
+      crown: { shape: 'conical', base: 0.28, width: 0.36, asymmetry: 0.12 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.42, interwhorl: 1, inclBase: 104, inclTop: 58, droop: 0.38, upturn: 0.55, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 2.8, 3.4], childAngle: [0, 58, 52], lengthRatio: [0, 0.36, 0.42], radiusRatio: 0.32, mortality: 0.25, lenVar: 0.22, gnarl: 0.06, stubs: 1 },
       foliage: { kind: 'brush', needle: 0.016, spray: 0.11, density: 1, start: 0.2, spacing: 0.13, axial: 2.2 },
       colors: { summer: [[0.10, 0.20, 0.13], [0.22, 0.34, 0.22]], autumn: [[0.10, 0.19, 0.13], [0.21, 0.32, 0.21]], spring: [[0.11, 0.22, 0.13], [0.36, 0.50, 0.24]] },
       bark: { layer: 0, tint: [0.95, 0.86, 0.80], color: [0.30, 0.21, 0.16] },
       render: { wind: [0.007, 0.025, 2.4], trans: 0.22, atlas: 'rspruce' },
-      wood: { stiffness: 1.75 },
+      wood: { stiffness: 3 },
     },
     bfir: {
       name: 'Balsam Fir', latin: 'Abies balsamea', type: 'conifer',
@@ -85,6 +85,7 @@
       foliage: { kind: 'fascicle', needle: 0.14, density: 1, start: 0.55, spacing: 0.16, life: 2.0, lateral: 2.2, lift: 0.5 },
       colors: { summer: [[0.09, 0.17, 0.11], [0.21, 0.31, 0.21]], autumn: [[0.10, 0.17, 0.11], [0.23, 0.31, 0.20]], spring: [[0.11, 0.20, 0.12], [0.28, 0.40, 0.22]] },
       bark: { layer: 0, tint: [0.98, 0.66, 0.52], color: [0.46, 0.29, 0.21] },
+      openConifer: { base: 0.75, width: 0.95 },
       render: { wind: [0.007, 0.03, 2.0], trans: 0.28, atlas: 'pinelong' },
       wood: { stiffness: 5.2, leafLoad: 0.9 },
     },
@@ -94,11 +95,11 @@
       // Often crooked and open, with several whorls a year, short twisted needles and dead branches held for decades.
       trunk: { dbh: 0.3, taper: 0.82, flare: 0.2, curvature: 0.3, lean: 3, irregularity: 0.35 },
       crown: { shape: 'irregular', base: 0.4, width: 0.38, asymmetry: 0.35 },
-      branching: { arrangement: 'whorl', perWhorl: [2, 4], internode: 0.42, interwhorl: 1, inclBase: 86, inclTop: 46, droop: 0.05, upturn: 0.5, pendulous: 0, apical: 0.55, levels: 3, childDensity: [0, 2.6, 2.6], childAngle: [0, 50, 45], lengthRatio: [0, 0.42, 0.42], radiusRatio: 0.42, mortality: 0.4, lenVar: 0.5, gnarl: 0.3, stubs: 1.6, shoots: 'round' },
-      foliage: { kind: 'fascicle', needle: 0.034, density: 1, start: 0.5, spacing: 0.12, life: 2.0, lateral: 3.0, lift: 0.4 },
+      branching: { arrangement: 'whorl', perWhorl: [2, 4], internode: 0.42, interwhorl: 1, inclBase: 86, inclTop: 46, droop: 0.05, upturn: 0.5, pendulous: 0, apical: 0.55, levels: 3, childDensity: [0, 2.6, 2.6], childAngle: [0, 50, 45], lengthRatio: [0, 0.42, 0.42], radiusRatio: 0.42, mortality: 0.25, lenVar: 0.5, gnarl: 0.3, stubs: 1.6, shoots: 'round' },
+      foliage: { kind: 'fascicle', needle: 0.034, density: 1.4, start: 0.5, spacing: 0.12, life: 2.0, lateral: 4.0, cardScale: 2.0, lift: 0.4 },
       colors: { summer: [[0.14, 0.21, 0.10], [0.28, 0.36, 0.16]], autumn: [[0.15, 0.21, 0.10], [0.30, 0.36, 0.15]], spring: [[0.16, 0.24, 0.11], [0.34, 0.43, 0.18]] },
       bark: { layer: 0, tint: [0.74, 0.62, 0.56], color: [0.30, 0.25, 0.22] },
-      render: { wind: [0.008, 0.035, 2.4], trans: 0.3, atlas: 'pineshort' },
+      render: { wind: [0.008, 0.035, 2.4], trans: 0.3, atlas: 'pineshort', tone: 1.1 },
       wood: { stiffness: 5.9, leafLoad: 0.8 },
     },
     hemlock: {
@@ -106,12 +107,12 @@
       height: { sapling: [1, 3], juvenile: [5, 12], mature: [18, 26], senescent: [20, 28] },
       trunk: { dbh: 0.55, taper: 0.8, flare: 0.32, curvature: 0.15, lean: 1.2, irregularity: 0.22, nod: 0.06 },
       crown: { shape: 'broadcone', base: 0.16, width: 0.52, asymmetry: 0.2 },
-      branching: { arrangement: 'alternate', frequency: 3.6, perWhorl: [1, 1], internode: 0.3, interwhorl: 0, inclBase: 96, inclTop: 70, droop: 0.42, upturn: 0, pendulous: 0.75, apical: 0.9, levels: 3, childDensity: [0, 3.4, 3.6], childAngle: [0, 60, 55], lengthRatio: [0, 0.4, 0.42], radiusRatio: 0.28, mortality: 0.2, lenVar: 0.3, gnarl: 0.08, stubs: 0.5 },
-      foliage: { kind: 'flat', needle: 0.013, spray: 0.10, density: 1.15, start: 0.2, spacing: 0.1, axial: 6 },
-      colors: { summer: [[0.08, 0.18, 0.10], [0.20, 0.32, 0.16]], autumn: [[0.08, 0.17, 0.10], [0.19, 0.30, 0.15]], spring: [[0.09, 0.20, 0.10], [0.40, 0.54, 0.20]] },
+      branching: { arrangement: 'alternate', frequency: 3.6, perWhorl: [1, 1], internode: 0.3, interwhorl: 0, inclBase: 92, inclTop: 70, droop: 0.3, upturn: 0, pendulous: 0.2, apical: 0.9, levels: 3, childDensity: [0, 3.4, 3.6], childAngle: [0, 60, 55], lengthRatio: [0, 0.4, 0.42], radiusRatio: 0.28, mortality: 0.2, lenVar: 0.3, gnarl: 0.08, stubs: 0.5 },
+      foliage: { kind: 'flat', needle: 0.013, spray: 0.10, density: 1.5, start: 0.2, spacing: 0.1, axial: 6, cardScale: 0.78 },
+      colors: { summer: [[0.06, 0.15, 0.08], [0.16, 0.27, 0.13]], autumn: [[0.08, 0.17, 0.10], [0.19, 0.30, 0.15]], spring: [[0.09, 0.20, 0.10], [0.40, 0.54, 0.20]] },
       bark: { layer: 0, tint: [0.78, 0.58, 0.48], color: [0.33, 0.20, 0.15] },
-      render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'hemlock' },
-      wood: { stiffness: 0.55, leafLoad: 1.1 },
+      render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'hemlock', tone: 0.85 },
+      wood: { stiffness: 1.2, leafLoad: 1.1 },
     },
     bspruce: {
       name: 'Black Spruce', latin: 'Picea mariana', type: 'conifer',
@@ -344,7 +345,7 @@
    * point that can still be edited. The landscape chooses a tree's form from its surroundings. */
   const GROWTH_FORMS = {
     forest: { name: 'Stand-grown', apply() {} },
-    open: { name: 'Open-grown', apply(P, preset) { if (P.openGrown) return; if (openScaffold(P, preset)) return; P.crown.base *= 0.4; P.crown.width *= 1.3; P._dbhMul *= OPEN_DBH.conifer; P.branching.lengthRatio[1] *= 1.1; P.foliage.density *= 1.1; if (P.foliage.kind === 'fascicle') { P.foliage.lateral = (P.foliage.lateral || 1) * 0.6; P.branching.childDensity[2] *= 0.8; } } }, // (a pine crowned to the ground has twice the shoots: fewer short-shoot tufts each, to stay in the budget)
+    open: { name: 'Open-grown', apply(P, preset) { if (P.openGrown) return; if (openScaffold(P, preset)) return; P.crown.base *= preset.openConifer ? preset.openConifer.base : 0.4; P.crown.width *= preset.openConifer ? preset.openConifer.width : 1.3; /* (1.86: `openConifer` { base, width }, a species' own — a red pine in the open keeps a narrow oval on a clear bole) */ P._dbhMul *= OPEN_DBH.conifer; P.branching.lengthRatio[1] *= 1.1; P.foliage.density *= 1.1; if (P.foliage.kind === 'fascicle') { P.foliage.lateral = (P.foliage.lateral || 1) * 0.6; P.branching.childDensity[2] *= 0.8; } } }, // (a pine crowned to the ground has twice the shoots: fewer short-shoot tufts each, to stay in the budget)
     spire: { name: 'Spire (dense stand)', conifer: true, apply(P) { P.crown.width *= 0.7; P.crown.base = Math.min(0.75, P.crown.base + 0.12); P.branching.droop = Math.min(1, (P.branching.droop || 0) + 0.2); } },
     suppressed: { name: 'Suppressed (understorey)', apply(P) { P.crown.base = Math.min(0.72, P.crown.base + 0.22); P.crown.width *= 0.75; P.branching.childDensity[1] *= 0.6; P.foliage.density *= 0.7; P.trunk.curvature = Math.min(1, P.trunk.curvature + 0.25); P._dbhMul *= 0.75; } },
     slender: { name: 'Slender pole', broadleaf: true, apply(P) { P.branching.forkHeight = Math.min(0.88, P.branching.forkHeight + 0.2); P.crown.width *= 0.7; P.crown.base = Math.min(0.8, P.crown.base + 0.12); } },
@@ -940,9 +941,9 @@
    * left the skirt of a broad, dense cone — a blue spruce's — nearly black). */
   function skyAO(sk, p) {
     const c = sk.crownCentre, er = Math.max(0.01, sk.envelopeR(p[1]) || sk.halfW * 0.3), out = clamp((Math.hypot(p[0] - c[0], p[2] - c[2]) / er - 0.55) / 0.45, 0, 1);
-    const low = clamp(1 - (p[1] - sk.cb) / 0.35, 0, 1);
+    const low = clamp(1 - (p[1] - sk.cb) / 0.45, 0, 1); // (1.86: from 0.35)
     // (1.85: × 0.45, from 0.3: a white spruce's lowest boughs still read as a dark band round the foot of its cone)
-    return clamp(0.8 * sk.shade(p) + 0.2 * foliageAO(sk, p) + 0.45 * out * low, 0.12, 1);
+    return clamp(0.8 * sk.shade(p) + 0.2 * foliageAO(sk, p) + ((sk.P.foliage.kind === 'fascicle' ? 0 : 0.25) + 0.35 * out) * low, 0.12, 1); // (1.86: and a spruce's or fir's inner skirt a little too: a norway spruce's lowest boughs were near-black)
   }
   const atU = (br, u) => { const f = clamp(u, 0, 1) * (br.pts.length - 1), i = Math.min(br.pts.length - 2, Math.floor(f)), k = f - i; return { p: V.lerp(br.pts[i], br.pts[i + 1], k), t: V.norm(V.sub(br.pts[i + 1], br.pts[i])) }; };
   const LOD_CEIL = [19600, 9300, 2550]; // triangles a tree may have at each level, at most (the cards give way: meshTree)
@@ -1117,7 +1118,7 @@
     const P = sk.P, F = P.foliage, H = P.heightM, unit = 1 / H, spec = VA.PINE_TUFTS[P.render.atlas], cards = [];
     // (1.85: and larger on a big tree — × 1.5 at 22 m — a brush standing for the clump of shoots at a branch end that a big crown is seen as)
     const small = (0.55 + 0.45 * clamp(H / 8, 0, 1)) * (1 + 0.5 * clamp((H - 10) / 12, 0, 1)) * (F.cardScale || spec.scale || 1.3);
-    const Lt = clamp((F.needle || spec.needleM) / spec.needle, 0.14, 1.3) * small, lift = F.lift ?? 0.3, life = F.life || 1, flat = F.flat || 0;
+    const Lt = clamp((F.needle || spec.needleM) / spec.needle, 0.32, 1.3) * small, lift = F.lift ?? 0.3, life = F.life || 1, flat = F.flat || 0;
     const whorl = F.whorl ?? (spec.sides.length > 1 ? 2 : 3), back = (br, d) => fromTip(br, d, H), base = 0.4; // (the brush's card starts this far back of the shoot end, × its length)
     const push = (o, y, L, lateral, vig) => cards.push({ o, y, size: L * unit, pick: 0, keep: rng.next() * (lateral ? 1 : 0.55), spray: true, tuft: true, brush: true, aspect: spec.aspect, endAt: spec.endAt, roll: rng.range(0, Math.PI), shade: clamp(rng.next() * 0.3 + (1 - vig) * 0.45 + (lateral ? 0.1 : 0), 0, 1) });
     const outward = (a, az, ang) => {
@@ -1369,9 +1370,9 @@
   function coniferCore(M, sk, rng, scale, far) {
     const H = sk.P.heightM, tiers = clamp(Math.round((1 - sk.cb) * H / (far ? 2.2 : 1.6)), 3, far ? 9 : 13), top = sk.brokenAt;
     // (1.85: a glaucous crown's far core in shade: its pale picture, lit in full, showed as white lumps up a blue spruce)
-    const pic = VA.CONIFER_PICTURES[sk.P.render.atlas], bloom = pic && pic.glaucous ? 0.6 : 1;
+    const pic = VA.CONIFER_PICTURES[sk.P.render.atlas], bloom = (pic && pic.glaucous) || sk.P.render.atlas === 'gcedar' ? 0.6 : 1;
     for (let i = 0; i < tiers; i++) {
-      const y0 = lerp(sk.cb, top, i / tiers), y1 = lerp(sk.cb, top, (i + 1) / tiers), rw = Math.max(0.008, sk.envelopeR(y0) * scale);
+      const y0 = lerp(sk.cb, top, i / tiers), y1 = lerp(sk.cb, top, (i + 1) / tiers), rw = Math.max(0.008, Math.min(sk.envelopeR(y0), sk.halfW * 1.05) * scale); // (1.86: no wider than the crown: a skirted spire's lowest tier was a ball at its foot)
       clump(M, sk, [0, (y0 + y1) / 2 - (y1 - y0) * 0.1, 0], rw, (y1 - y0) * 0.72, rw, 1, rng, far ? bloom : 0.6);
     }
   }
@@ -1398,7 +1399,7 @@
   const HERO_BUDGET = { leaf: 22000, shoot: 18000, scale: 16000, tuft: 8500 };
   const MID_WOOD = 5200; // and of limbs and branches at the middle level
   const NEAR_WOOD = 9000; // triangles of twigs at the near level, at most
-  const NEAR_WOOD_PINE = 4000; // (1.85) a pine's: its brushes hide most of its twigs, and want the triangles more
+  const NEAR_WOOD_PINE = 4000; // (1.85) a pine's: its brushes hide most of its twigs, and want the triangles more (1.86: every conifer's: its shoots and sprays hide them too)
   const HERO_WOOD = 70000; // triangles of twigs (branch orders 2 and up) at the hero level, at most
 
   /* One card folded along its midline, 4 triangles written straight into the mesh. `o` the base of the midline, A along it
@@ -1502,7 +1503,11 @@
     for (const br of live) {
       const len = clothed(br), n = Math.max(0, Math.round(len / gap + rng.next() - 0.5)), lenM = br.length * H; let sd = rng.sign();
       for (let i = 0; i < n; i++, sd = -sd) {
-        const d = len * (i + 0.25 + 0.5 * rng.next()) / n, a = fromTip(br, d, H); let across = V.cross([0, 1, 0], a.t); across = V.len(across) < 1e-3 ? V.perp(a.t) : V.norm(across);
+        const d = len * (i + 0.25 + 0.5 * rng.next()) / n, a0 = fromTip(br, d, H);
+        // (1.86) a spruce's or fir's side shoots keep to the level as their branchlet sags under its load (they grew out before the
+        // weight came on, and turn back toward the light): set out from its run with the fall taken half out, not along a drooping limb
+        const tl = spec && Math.hypot(a0.t[0], a0.t[2]) > 0.25 ? V.norm([a0.t[0], a0.t[1] * 0.5, a0.t[2]]) : a0.t, a = { p: a0.p, t: tl };
+        let across = V.cross([0, 1, 0], a.t); across = V.len(across) < 1e-3 ? V.perp(a.t) : V.norm(across);
         const radial = V.norm(V.rot(across, a.t, rng.range(-0.5, 0.5) * (fir ? 0.35 : scale ? 1.3 : 0.9))), ang = rng.range(38, 64) * DEG * (fir ? 1.15 : 1);
         push(a.p, a.t, V.norm(V.add(V.mul(a.t, Math.cos(ang)), V.mul(radial, sd * Math.sin(ang)))), Lsh * big * rng.range(0.72, 1.08) * (0.72 + 0.28 * Math.min(1, d / Math.max(0.05, lenM * 0.5))), br.id, sd);
       }
@@ -1759,7 +1764,7 @@
     if (lod === 0 && !hero) {
       const cutOf = (b) => (conifer ? 0.012 : b.level >= 3 ? 0.009 : 0.004) * twigCut;
       const tw = sk.branches.filter((b) => b.level >= 2 && b.radii[0] * H >= cutOf(b)).map((b) => { const sd = Math.min(sidesFor(b.radii[0] * H, 0), b.level === 2 ? 4 : 3); return [b.radii[0] * H, sd * 2 * (Math.min(b.pts.length, b.level >= 3 ? 2 : P.branching.shoots === 'round' ? 5 : 3) - 1) + sd]; }).sort((a, b) => b[0] - a[0]);
-      let sum = 0; for (const [r, c] of tw) { sum += c; if (sum > (P.foliage.kind === 'fascicle' ? NEAR_WOOD_PINE : NEAR_WOOD)) { nearCut = r; break; } }
+      let sum = 0; for (const [r, c] of tw) { sum += c; if (sum > (conifer ? NEAR_WOOD_PINE : NEAR_WOOD)) { nearCut = r; break; } }
     }
     // and the middle level's limbs and branches (orders 1 and 2: a broadleaf's open crown has hundreds) to MID_WOOD.
     let midCut = 0;
@@ -1840,7 +1845,9 @@
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
       // (1.84: a pine's core is shaped to where its brushes are, as a broadleaf's is: a stack of clumps up the stem showed as a
       // dark column through an open pine's crown, and under a stone pine's umbrella)
-      if (lod > 0 && tufts) broadleafCore(M, sk, cards, (lod === 1 ? 0.6 : 0.85) * (1 - 0.3 * smallK), 1, lod === 2);
+      // (1.86: `foliage.core`, near: a dense-headed pine — the Scots — shows sky through the bare middle of its head without one)
+      if (lod === 0 && tufts && P.foliage.core) broadleafCore(M, sk, cards, P.foliage.core, 1, false);
+      else if (lod > 0 && tufts) broadleafCore(M, sk, cards, (lod === 1 ? 0.5 : 0.66) * (1 - 0.3 * smallK), 1, lod === 2); // (1.86: from 0.6 and 0.85: far off a pine was a smooth dark ball)
       else if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (shoots ? (lod === 1 ? 0.55 : 0.8) : 1) * (1 - 0.3 * smallK), lod === 2);
       else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
     } else if (!(lod === 0 && (H < 10 || open))) broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1) * (open && lod === 1 ? 0.6 : 1), lod === 2 ? 1 : 1, lod === 2);
@@ -2030,8 +2037,14 @@
     const turns = (p.type === 'broadleaf' || p.deciduous) && season === 'autumn', mid = [0, 1, 2].map((k) => (col[0][k] + col[1][k]) / 2);
     return {
       leafA: col[0], leafB: col[1], bark: p.bark.color, barkLayer: p.bark.layer, barkTint: p.bark.tint, dead: [0.42, 0.40, 0.37], wind: p.render.wind, trans: p.render.trans, atlas: p.render.atlas, type: p.type,
-      proj: [reg.u0, reg.v0, reg.u1, reg.v1], projScale: PROJ_SCALE[p.render.atlas] || 0.42, recolor: [...mid, turns ? 0.88 : season === 'spring' ? 0.5 : 0.35],
+      proj: [reg.u0, reg.v0, reg.u1, reg.v1], projScale: PROJ_SCALE[p.render.atlas] || 0.42, recolor: [...mid, (turns ? 0.88 : season === 'spring' ? 0.5 : 0.35) + toneCode(p.render.tone)],
     };
+  }
+  /* 1.86: `render.tone` (default 1) scales the foliage's brightness, where recolouring alone keeps the picture's: the near-black of
+   * an eastern redcedar. It rides in the recolour's fourth component as whole hundredths above 1 (0.62 → 62 + strength); the
+   * shaders (veg/preview.js, app.js, planetview.js) read a value over 1.5 so, and anything else as before. */
+  function toneCode(t) {
+    return t == null || Math.abs(t - 1) < 0.005 ? 0 : Math.round(clamp(t, 0.02, 2.5) * 100);
   }
 
   return { HERO_BUDGET, heroLeafLayout, heroShootLayout, barkLoops, barkTile, collarProfile, limbSocket, rootPlan, BARK_TILE_M, TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };

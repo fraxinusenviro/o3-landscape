@@ -28,7 +28,7 @@ uniform vec3 uSun;uniform vec3 uBgA;uniform vec3 uBgB;uniform vec3 uFloor;unifor
 out vec4 frag;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
-vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
+vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float s=uRecolor.a,tn=1.;if(s>1.5){tn=floor(s)*.01;s=fract(s);}float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),s)*tn;}
 void main(){
  // presentation: 2 the graded backdrop · 1 the floor (a pool of light, a 1 m / 5 m grid, the dark under the crown, fading into the backdrop)
  // · 3 the plant's shadow · 4 the 1.8 m figure. uOpt = grid, view (0 shaded, 1 wood only, 2 clay), shadow strength, crown radius.

@@ -134,6 +134,8 @@
     move: 'Move: drag the selection over the ground (G)', rotate: 'Turn: drag sideways to turn the selection (R)', scale: 'Resize: drag up or down (K)',
     place: 'Place: click the ground to put down the asset in hand · Esc puts it away', scatter: 'Scatter: drag over the ground to brush the asset in hand · Shift + wheel sizes the brush',
     erase: 'Erase: drag over the ground to take placed objects away',
+    sculpt: 'Terrain: drag over the ground to shape it · placed objects stay on it · Esc puts the brush down',
+    water: 'Water: dig a pond, or click along a stream’s course · the groundwater fills hollows below it · Esc puts it down',
   };
 
   return { CATS, PLACEABLE, prefixOf, catsOf, paletteEntries, filterPalette, catCounts, regionsOf, regionName, BRUSH, normBrush, rulesOf, GROUNDS, groundFile, RELIEFS, LIGHTS, hourText,
@@ -165,7 +167,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     chev: '<path d="M6 9l6 6 6-6"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>', leaf: '<path d="M12 21v-9"/><path d="M12 12c0-4 2-7 6-8 0 5-2 8-6 8zM12 15c0-3-2-5-6-6 0 4 2 6 6 6z"/>',
     tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>', rock: '<path d="M4 18l3-8 5-4 5 3 3 9z"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>', scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', sculpt: '<path d="M2 19c3-6 5-9 8-9s4 4 7 4 3-2 5-3"/><path d="M14 3l3 3-5 5-3-3z"/>', water: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 01-12 0c0-3.4 3-6.5 6-11z"/><path d="M9 15a3 3 0 003 3"/>', scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
   };
   const icon = (k, n) => I(ICON[k] || ICON.cube, n);
   const GLYPH = { trees: 'tree', shrubs: 'leaf', ferns: 'leaf', ground: 'leaf', rocks: 'rock', structures: 'cube', imported: 'cube', mine: 'leaf' };
@@ -190,6 +192,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         tb('select', 'cursor', 'Select', 'Select: click or box-select objects (V)', { kbd: 'V' }), tb('move', 'move', 'Move', 'Move the selection: drag (G)', { kbd: 'G' }), tb('rotate', 'turn', 'Turn', 'Turn the selection: drag sideways (R)', { kbd: 'R' }), tb('scale', 'size', 'Resize', 'Resize the selection: drag up or down (K)', { kbd: 'K' })),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Put down' },
         tb('place', 'place', 'Place', 'Place: click the ground to put down the asset in hand (P)', { kbd: 'P' }), tb('scatter', 'brush', 'Scatter', 'Scatter brush: drag to brush many of the asset in hand (B)', { kbd: 'B' }), tb('erase', 'eraser', 'Erase', 'Erase brush: drag to take placed objects away (N)', { kbd: 'N' })),
+      el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Shape the ground' },
+        tb('sculpt', 'sculpt', 'Terrain', 'Terrain: raise, lower, smooth, flatten, level or roughen the ground with a brush'), tb('water', 'water', 'Water', 'Water: dig ponds, draw streams, and set the groundwater')),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Edit' },
         tb('dup', 'copy', 'Duplicate', 'A copy of the selection 2 m aside (Ctrl+D)'), tb('del', 'trash', 'Delete', 'Delete the selection (Delete)', { cls: 'danger' }), tb('undo', 'undo', 'Undo', 'Undo (Ctrl+Z)'), tb('redo', 'redo', 'Redo', 'Redo (Ctrl+Shift+Z)'), tb('frame', 'frame', 'Frame', 'Bring the view round the selection, or the whole scene (F)')),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'View' },
@@ -245,7 +249,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   /** Leave: to Home, or to Studio with the same project. */
   function leave(to) {
-    if (!SE.on) return; SE.on = false; SE.drawer = SE.sheet = false; root.hidden = true; menu.hidden = true; document.body.classList.remove('oz-scene'); delete document.body.dataset.sceneLayout; thumbsOff();
+    if (!SE.on) return; if (LAND() && LAND().tool()) { LAND().end(); SE.tool = 'select'; } SE.on = false; SE.drawer = SE.sheet = false; root.hidden = true; menu.hidden = true; document.body.classList.remove('oz-scene'); delete document.body.dataset.sceneLayout; thumbsOff();
     const so = SO(); if (so && so.disarm) so.disarm();
     if (to === 'studio') { if (SH.setDesignEnvironment) SH.setDesignEnvironment('objects', { quiet: true }); toast('Studio · the Objects environment, on the same scene · Home ▸ Scene Editor brings the focused tools back'); }
     if (to === 'home') SH.home(); else SH.sync(); window.dispatchEvent(new Event('resize'));
@@ -339,14 +343,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ---------------------------------------------------------------- tools */
   const T = () => TE() || {};
+  const LAND = () => window.OzoneSceneLand || null;
+  const landTool = (t) => t === 'sculpt' || t === 'water';
   function toolNow() {
+    if (LAND() && landTool(LAND().tool())) return LAND().tool();
     const so = SO(), t = T().activeTool ? T().activeTool() : null;
     if (t === 'scatter') return so && so.erasing && so.erasing() ? 'erase' : 'scatter'; if (t === 'place') return 'place';
     if (t === 'select') { const m = so && so.mode ? so.mode() : 'select'; return m === 'select' ? 'select' : m; } return t || 'none';
   }
   /** Take a tool up: select, move, rotate, scale, place, scatter, erase. */
   function useTool(t) {
-    const so = SO(), E = T(); if (!so || !E.setTool) return; const want = t === 'erase' ? 'scatter' : t === 'move' || t === 'rotate' || t === 'scale' ? 'select' : t;
+    const so = SO(), E = T(); if (!so || !E.setTool) return;
+    if (landTool(t)) { if (!LAND()) { toast('Shaping the ground did not load'); return; } if (so.disarm) so.disarm(); if (so.setErase) so.setErase(false); if (E.activeTool() !== 'select') E.setTool('select'); if (so.setMode) so.setMode('select');
+      if (!LAND().begin(t)) return; SE.tool = t; renderTools(); renderOpts(); hint(); return; }
+    if (LAND() && LAND().tool()) LAND().end();
+    const want = t === 'erase' ? 'scatter' : t === 'move' || t === 'rotate' || t === 'scale' ? 'select' : t;
     if (want === 'place' && !SE.asset) { toast('Pick an asset in the palette first'); t = 'select'; return useTool('select'); }
     if (E.activeTool() !== want) E.setTool(want);
     if (so.setErase) so.setErase(t === 'erase');
@@ -372,12 +383,29 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     so.setRules(C.rulesOf(B, pal || undefined));
   }
 
+  /* ---------------------------------------------------------------- one Undo for objects and ground */
+  // Two histories: the objects' (sceneobjects.js) and the ground's and water's (sceneland.js). Their steps are taken back in the
+  // order they were made: each new step notes which history it went to.
+  SE.order = []; SE.redoOrder = []; SE.undoing = false;
+  const noteStep = (kind) => (e) => { if (e.detail !== 'history' || SE.undoing) return; SE.order.push(kind); if (SE.order.length > 400) SE.order.shift(); SE.redoOrder.length = 0; later(); };
+  window.addEventListener('ozone-scene', noteStep('scene')); window.addEventListener('ozone-land', noteStep('land'));
+  const hist = (k) => (k === 'land' ? LAND() : SO());
+  const canU = (k) => { const h = hist(k); return !!(h && h.canUndo()); }, canR = (k) => { const h = hist(k); return !!(h && h.canRedo()); };
+  function stepBack(from, to, can, run) {
+    while (from.length) { const k = from.pop(); if (!can(k)) continue; SE.undoing = true; try { run(k); } finally { SE.undoing = false; } to.push(k); later(); return true; }
+    for (const k of ['scene', 'land']) if (can(k)) { SE.undoing = true; try { run(k); } finally { SE.undoing = false; } to.push(k); later(); return true; } return false;
+  }
+  const undoAny = () => stepBack(SE.order, SE.redoOrder, canU, (k) => hist(k).undo());
+  const redoAny = () => stepBack(SE.redoOrder, SE.order, canR, (k) => hist(k).redo());
+  function nextUndo() { for (let i = SE.order.length - 1; i >= 0; i--) { const k = SE.order[i]; if (canU(k)) return k === 'land' ? LAND().peek() : SO().history().next; } return canU('scene') ? SO().history().next : canU('land') ? LAND().peek() : ''; }
+  const canRedoAny = () => canR('scene') || canR('land');
+
   /* ---------------------------------------------------------------- the top bar */
   function renderTools() {
     const t = toolNow(), so = SO(), n = so ? so.selection().length : 0, mode = typeof S !== 'undefined' ? S.mode : '';
     for (const b of top.querySelectorAll('[data-act]')) {
-      const a = b.dataset.act, on = a === t || (a === mode && /^(orbit|fly|walk)$/.test(a)); b.classList.toggle('on', on); if (/^(select|move|rotate|scale|place|scatter|erase|orbit|fly|walk)$/.test(a)) b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (a === 'dup' || a === 'del') b.disabled = !n; if (a === 'undo') { b.disabled = !(so && so.canUndo()); b.title = 'Undo' + (so && so.canUndo() ? ': ' + so.history().next : '') + ' (Ctrl+Z)'; } if (a === 'redo') b.disabled = !(so && so.canRedo());
+      const a = b.dataset.act, on = a === t || (a === mode && /^(orbit|fly|walk)$/.test(a)); b.classList.toggle('on', on); if (/^(select|move|rotate|scale|place|scatter|erase|sculpt|water|orbit|fly|walk)$/.test(a)) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (a === 'dup' || a === 'del') b.disabled = !n; if (a === 'undo') { const nx = nextUndo(); b.disabled = !nx; b.title = 'Undo' + (nx ? ': ' + nx : '') + ' (Ctrl+Z)'; } if (a === 'redo') b.disabled = !canRedoAny();
       if (a === 'place') b.disabled = !SE.asset;
     }
   }
@@ -386,8 +414,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, so = SO(); e.stopPropagation();
     switch (a) {
       case 'home': leave('home'); break; case 'drawer': toggleDrawer(); break; case 'sheet': toggleSheet(); break;
-      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': useTool(a); break;
-      case 'dup': so.duplicate(null, 2, 0); break; case 'del': so.remove(); break; case 'undo': so.undo(); break; case 'redo': so.redo(); break; case 'frame': frameAll(); break;
+      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': case 'sculpt': case 'water': useTool(a); break;
+      case 'dup': so.duplicate(null, 2, 0); break; case 'del': so.remove(); break; case 'undo': undoAny(); break; case 'redo': redoAny(); break; case 'frame': frameAll(); break;
       case 'orbit': case 'fly': case 'walk': if (typeof navigateStudio === 'function') navigateStudio(a); setTimeout(renderTools, 50); break;
       case 'ground': showMenu(b, groundMenu()); break; case 'light': showMenu(b, lightMenu()); break; case 'export': showMenu(b, exportMenu()); break;
       case 'save': save(); break; case 'saveas': saveAs(); break; case 'open': openDialog(); break; case 'studio': leave('studio'); break;
@@ -417,9 +445,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; }, true);
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); menu.hidden = true; } });
   function groundMenu() {
-    const p = PJ() && PJ().current(), g = (p && p.meta && p.meta.ground) || 'grass', site = siteOf(), rel = site && site.landform === 'gentle' ? 'gentle' : 'flat';
-    return ['Surface', ...C.GROUNDS.map((x) => ({ label: x.name, on: x.id === g, act: () => setGround(x.id) })), '-', 'The lie of the land',
-      ...C.RELIEFS.map((r) => ({ label: r.name, note: r.id === rel ? 'now' : r.about + ' · a new site, with everything placed carried over', on: r.id === rel, disabled: !site, act: () => setRelief(r.id) }))];
+    const p = PJ() && PJ().current(), g = (p && p.meta && p.meta.ground) || 'grass', Ld = LAND(), surface = ['Surface', ...C.GROUNDS.map((x) => ({ label: x.name, on: x.id === g, act: () => setGround(x.id) }))];
+    if (!Ld) { const site = siteOf(), rel = site && site.landform === 'gentle' ? 'gentle' : 'flat';
+      return [...surface, '-', 'The lie of the land', ...C.RELIEFS.map((r) => ({ label: r.name, note: r.id === rel ? 'now' : r.about + ' · a new site, with everything placed carried over', on: r.id === rel, disabled: !site, act: () => setRelief(r.id) }))]; }
+    // The undulation: a relief laid over the site, under what has been sculpted; everything placed stays, on the new ground.
+    const R = Ld.relief(), now = Ld.core.reliefName(R);
+    const slider = (label, key, min, max, step, unit, title) => { const i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label }); i.value = R[key]; const o = el('output', { text: R[key] + unit });
+      i.addEventListener('input', () => { o.textContent = (+i.value) + unit; }); i.addEventListener('change', () => { Ld.setRelief({ [key]: +i.value, ...(key === 'amp' && R.amp === 0 ? { size: 140 } : {}) }, label + ' of the relief'); });
+      return { node: el('label', { class: 'ozse-hour', title }, el('span', { text: label }), i, o) }; };
+    const shuffle = { label: 'Shuffle the undulation', note: 'another lie of the land like this one · what you sculpted and placed stays', act: () => { Ld.shuffle(); toast('A new lie of the land · Undo brings the last one back'); } };
+    return ['The lie of the land', shuffle, ...Ld.core.RELIEFS.map((r) => ({ label: r.name, note: r.id === now ? 'now' : r.about, on: r.id === now, act: () => Ld.setRelief({ amp: r.amp, size: r.size }, 'Relief: ' + r.name) })),
+      slider('Height', 'amp', 0, 30, 0.1, ' m', 'How high the swells rise and how deep the hollows go'), slider('Spacing', 'size', 20, 400, 5, ' m', 'How far apart the swells are'), '-', ...surface];
   }
   function lightMenu() {
     const A = window.AtmosphereStudio, now = A && A.state ? A.state.preset : '';
@@ -528,6 +564,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ---------------------------------------------------------------- the brush's options, over the view */
   function renderOpts() {
+    if (landTool(SE.tool) && SE.on && LAND()) { opts.hidden = false; opts.classList.add('land'); LAND().render(opts); return; } opts.classList.remove('land');
     const t = SE.tool, show = t === 'scatter' || t === 'erase'; opts.hidden = !show || !SE.on; if (!show) return; const B = SE.brush;
     const row = (label, key, min, max, step, unit, title) => `<label class="ozse-opt" title="${title}"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${B[key]}" /><output>${B[key]}${unit}</output></label>`;
     opts.innerHTML = `<div class="ozse-opts-h"><b>${t === 'erase' ? 'ERASE BRUSH' : 'SCATTER BRUSH'}</b><small>${t === 'erase' ? 'everything under it goes · one undo step a stroke' : esc(SE.asset ? 'brushing ' + labelOf(SE.asset) : 'pick an asset in the palette')}</small></div>` + row('Radius', 'radius', 2, 80, 0.5, ' m', 'The brush’s radius (Shift + wheel, or [ and ])') +
@@ -581,8 +618,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const so = SO(), box = q('ozseInsp'); if (!so) return; const ids = so.selection(), it = ids.length ? so.get(so.state.primary || ids[ids.length - 1]) || so.get(ids[0]) : null;
     if (!it) { box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3></div><p class="ozse-none">Nothing selected. Click an object in the view or the outliner; drag empty ground for a box; Ctrl+A takes them all.</p>
       <div class="ozse-scene-acts"><button type="button" class="ozh-btn ghost" data-do="studio">Open in Studio</button></div>`; return; }
+    if (window.OzoneSceneTree && OzoneSceneTree.editing()) return; // a tree's slider is being dragged: the inspector stays as it is
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && box.dataset.id === it.id && box.dataset.n === String(ids.length)) { fill(box, it); return; }
-    const sp = speciesOf(it), y = typeof heightAt === 'function' ? heightAt(it.x, it.z) : 0, rec = it.source === 'placed' ? S.placed.find((r) => r.id === it.id) : null;
+    const sp = speciesOf(it), TP = window.OzoneSceneTree, treeP = !!(TP && TP.trees(ids).length), y = typeof heightAt === 'function' ? heightAt(it.x, it.z) : 0, rec = it.source === 'placed' ? S.placed.find((r) => r.id === it.id) : null;
     box.dataset.id = it.id; box.dataset.n = String(ids.length);
     box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>${ids.length > 1 ? ids.length + ' selected · the numbers are the last one picked' : esc(it.source === 'veg' ? 'a plant of the vegetation engine' : 'a placed model')}</small></div>
       <div class="ozse-what"><b>${esc(it.name || it.label)}</b><small>${esc(it.label)}${sp && sp.def ? ' · your definition' : ''}</small></div>
@@ -592,12 +630,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         <label>Y <span>ground, m</span><input data-f="y" type="number" disabled value="${y.toFixed(2)}" /></label>
         <label>Rotation <span>°</span><input data-f="yaw" type="number" step="5" min="0" max="360" /></label>
         <label>${it.source === 'veg' ? 'Height <span>m</span>' : 'Scale <span>' + (it.key.includes(':') ? '× real size' : 'm, about') + '</span>'}<input data-f="scale" type="number" step="0.05" min="0.01" /></label>
-        ${it.source === 'veg' ? `<label>Seed <span>its form</span><input data-f="seed" type="number" disabled value="${sp && sp.seed != null ? sp.seed : ''}" /></label>` : rec && rec.variant != null ? `<label>Variant <span>its form</span><div class="ozse-var"><input data-f="variant" type="number" disabled value="${rec.variant}" /><button type="button" data-do="reroll" title="Another variant" aria-label="Another variant">${icon('dice', 15)}</button></div></label>` : ''}
+        ${treeP ? '' : it.source === 'veg' ? `<label>Seed <span>its form</span><input data-f="seed" type="number" disabled value="${sp && sp.seed != null ? sp.seed : ''}" /></label>` : rec && rec.variant != null ? `<label>Variant <span>its form</span><div class="ozse-var"><input data-f="variant" type="number" disabled value="${rec.variant}" /><button type="button" data-do="reroll" title="Another variant" aria-label="Another variant">${icon('dice', 15)}</button></div></label>` : ''}
         <label class="check wide"><input data-f="hidden" type="checkbox" /> Hidden <small>kept in the scene, not drawn</small></label>
       </div>
+      ${treeP ? '<div id="ozseTreeP" class="ozse-treep"></div>' : ''}
       <div class="ozse-acts"><button type="button" class="ozh-btn ghost" data-do="dup">Duplicate</button><button type="button" class="ozh-btn ghost" data-do="frame">Frame</button><button type="button" class="ozh-btn ghost danger" data-do="del">Delete</button></div>
-      <div class="ozse-scene-acts">${sp ? '<button type="button" class="ozh-btn" data-do="lab">Edit in Vegetation Lab</button>' : ''}<button type="button" class="ozh-btn ghost" data-do="studio">Open in Studio</button></div>`;
-    fill(box, it);
+      <div class="ozse-scene-acts">${sp ? '<button type="button" class="ozh-btn" data-do="lab">' + (treeP ? 'Open in Vegetation Lab' : 'Edit in Vegetation Lab') + '</button>' : ''}<button type="button" class="ozh-btn ghost" data-do="studio">Open in Studio</button></div>`;
+    fill(box, it); if (treeP) TP.render(box.querySelector('#ozseTreeP'), ids);
   }
   function fill(box, it) { const put = (f, v) => { const i = box.querySelector(`[data-f="${f}"]`); if (i && i !== document.activeElement) { if (i.type === 'checkbox') i.checked = !!v; else i.value = v; } }; put('name', it.name); put('x', +it.x.toFixed(2)); put('z', +it.z.toFixed(2)); put('yaw', deg(it.yaw)); put('scale', +it.scale.toFixed(3)); put('hidden', it.hidden); }
   q('ozseInsp').addEventListener('change', (e) => {
@@ -617,10 +656,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function editInLab() {
     const so = SO(), A = AUI(); if (!so || !A || !A.openLab) return; const it = so.get(q('ozseInsp').dataset.id), sp = speciesOf(it); if (!sp) return;
     const def = sp.def && A.definitions ? A.definitions().find((d) => d.id === sp.def) : null, kind = window.VegEngine && VegEngine.kindOf ? VegEngine.kindOf(sp.species) : 'tree';
-    const preset = def ? def.preset : { kind: kind || 'tree', species: sp.species, stage: sp.stage || 'mature', form: sp.form || 'forest', seed: sp.seed != null ? sp.seed : 7, overrides: {} };
-    leave(null); SE.labBack = true; document.body.dataset.lab = 'veglab'; SH.sync(); A.openLab(preset, def || null);
+    const TP = window.OzoneSceneTree, own = TP ? TP.labPreset(it.id) : null; // a tree goes in with its own form, and comes back with what the Lab has
+    const preset = own || (def ? def.preset : { kind: kind || 'tree', species: sp.species, stage: sp.stage || 'mature', form: sp.form || 'forest', seed: sp.seed != null ? sp.seed : 7, overrides: {} });
+    SE.labItem = own ? { id: it.id, was: JSON.stringify(own) } : null; leave(null); SE.labBack = true; document.body.dataset.lab = 'veglab'; SH.sync(); A.openLab(preset, def || null);
   }
-  window.addEventListener('ozone-vegstudio-close', () => { if (!SE.labBack) return; SE.labBack = false; setTimeout(() => { SE.loaded = false; enter({ keepView: true, keepTool: true }); }, 60); });
+  window.addEventListener('ozone-vegstudio-close', () => { if (!SE.labBack) return; SE.labBack = false;
+    const li = SE.labItem; SE.labItem = null; if (li && window.OzoneSceneTree && window.VegApp && VegApp.preset) { let pr = null; try { pr = VegApp.preset(); } catch (e) { /* none */ }
+      if (pr && pr.species && JSON.stringify(OzoneSceneTree.core.presetOf(OzoneSceneTree.core.fromPreset({}, pr))) !== li.was) setTimeout(() => { if (OzoneSceneTree.fromLab(li.id, pr)) toast('The tree has its form from the Vegetation Lab · Undo takes it back'); }, 120); } setTimeout(() => { SE.loaded = false; enter({ keepView: true, keepTool: true }); }, 60); });
 
   /* ---------------------------------------------------------------- following the scene */
   function renderAll() { if (!SE.on) return; renderTools(); renderTree(); renderInsp(); renderStatus(); nameSync(); hint(); renderHand(); }
@@ -631,7 +673,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     q('ozseStatus').textContent = C.statusText({ n: list.length, kinds: new Set(list.map((i) => i.key)).size, hidden: list.filter((i) => i.hidden).length, sel: so.selection().length, tris: last && last.tris, size: typeof S !== 'undefined' ? S.width : 0 });
   }
   // The tool can change outside the bar (keys, Esc, a click of Studio's own); the bar follows.
-  setInterval(() => { if (!SE.on || $('ozseDlg')) return; const t = toolNow(); if (t === 'none') useTool('select'); else if (t !== SE.tool) { SE.tool = t; renderOpts(); hint(); } renderTools(); renderStatus(); }, 500);
+  setInterval(() => { if (!SE.on || $('ozseDlg')) return; const t = toolNow(); if (landTool(SE.tool) && t !== SE.tool) { SE.tool = t === 'none' ? 'select' : t; if (SE.tool === 'select') useTool('select'); } if (t === 'none') useTool('select'); else if (t !== SE.tool) { SE.tool = t; renderOpts(); hint(); } renderTools(); renderStatus(); }, 500);
 
   /* ---------------------------------------------------------------- keys */
   window.addEventListener('keydown', (e) => {
@@ -639,11 +681,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (tag === 'textarea' || tag === 'select' || (tag === 'input' && !/^(range|checkbox|radio|button)$/.test(a.type)) || (a && a.isContentEditable) || $('ozseDlg') || document.querySelector('dialog[open]')) return;
     if (document.pointerLockElement) return; const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey, take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (mod && k === 's' && !e.shiftKey) { take(); save(); return; }
+    if (mod && (k === 'z' || k === 'y') && !(SO() && SO().state && SO().state.txn)) { take(); if (k === 'y' || e.shiftKey) redoAny(); else undoAny(); return; }
     if (mod) return;
     if (k === 'v') { take(); useTool('select'); } else if (k === 'p') { take(); useTool(SE.asset ? 'place' : 'select'); } else if (k === 'b') { take(); useTool('scatter'); } else if (k === 'n') { take(); useTool('erase'); }
     else if (k === 'f' && !(SO() && SO().selection().length)) { take(); frameAll(); }
     else if (k === 'escape' && !menu.hidden) { take(); menu.hidden = true; }
-    else if (k === 'escape' && (SE.tool === 'scatter' || SE.tool === 'erase')) { take(); useTool('select'); }
+    else if (k === 'escape' && (SE.tool === 'scatter' || SE.tool === 'erase' || landTool(SE.tool))) { take(); useTool('select'); }
     else if (k === 'g' || k === 'r' || k === 'k') setTimeout(() => { SE.tool = toolNow(); renderTools(); hint(); }, 0);
   }, true);
 
@@ -661,7 +704,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ---------------------------------------------------------------- the shell's tile, and the API */
   SH.register({ id: 'scene', name: 'Scene Editor', about: 'Build a scene by hand on an empty site: place, brush, arrange and light plants, stones and structures', group: 'lab', icon: 'scene', open: () => resume(), newScene: () => openDialog() });
-  window.OzoneSceneEditor = { enter, leave, active: isActive, resume, newScene, openProject, openDialog, save, saveAs, setRelief, setGround, setLight, useTool, tool: () => SE.tool, takeAsset, dropAt, asset: () => SE.asset,
+  window.OzoneSceneEditor = { enter, leave, ask, undo: undoAny, redo: redoAny, active: isActive, resume, newScene, openProject, openDialog, save, saveAs, setRelief, setGround, setLight, useTool, tool: () => SE.tool, takeAsset, dropAt, asset: () => SE.asset,
     wanted: () => SE.want, palette: () => C.filterPalette(SE.list, { q: SE.q, cat: SE.cat, region: SE.region, favs: SE.favs }).map((e) => e.id), setCategory: (c) => { SE.cat = c; renderPalette(); }, setBrush: (b) => { SE.brush = C.normBrush({ ...SE.brush, ...b }); keep(); brushApply(false); renderOpts(); return { ...SE.brush }; },
     sheet: toggleSheet, drawer: toggleDrawer, state: SE };
   if (SH.refresh) SH.refresh();

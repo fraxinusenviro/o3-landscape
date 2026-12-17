@@ -247,11 +247,11 @@
   // The cards' texture for a .glb: the species' region of the foliage atlas, with the season's colour baked in (as the shader does).
   function atlasPNG(rect, mat) {
     const A = treeAtlas, x0 = Math.round(rect[0] * A.width), y0 = Math.round(rect[1] * A.height), w = Math.round((rect[2] - rect[0]) * A.width), h = Math.round((rect[3] - rect[1]) * A.height);
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), im = ctx.createImageData(w, h), d = im.data, rc = mat.recolor || [0, 0, 0, 0], lt = rc[0] * 0.3 + rc[1] * 0.59 + rc[2] * 0.11 + 1e-3;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), im = ctx.createImageData(w, h), d = im.data, rc0 = mat.recolor || [0, 0, 0, 0], tn = rc0[3] > 1.5 ? Math.floor(rc0[3]) / 100 : 1, rc = [rc0[0], rc0[1], rc0[2], rc0[3] > 1.5 ? rc0[3] % 1 : rc0[3]], lt = rc[0] * 0.3 + rc[1] * 0.59 + rc[2] * 0.11 + 1e-3; // (1.86: a tone above 1.5, as the shaders read it)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = ((y0 + y) * A.width + x0 + x) * 4, o = (y * w + x) * 4; let r = A.pixels[i], g = A.pixels[i + 1], b = A.pixels[i + 2];
       if (rc[3] > 0) { const l = (r * 0.3 + g * 0.59 + b * 0.11) / lt; r += (rc[0] * l - r) * rc[3]; g += (rc[1] * l - g) * rc[3]; b += (rc[2] * l - b) * rc[3]; }
-      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = A.pixels[i + 3];
+      d[o] = r * tn; d[o + 1] = g * tn; d[o + 2] = b * tn; d[o + 3] = A.pixels[i + 3];
     }
     ctx.putImageData(im, 0, 0);
     const bin = atob(cv.toDataURL('image/png').split(',')[1]), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out;
@@ -582,7 +582,7 @@
   /* The plant's material as the viewport and a .glb take it: the species' own for the season, with the colours changed on the Material tab. */
   function labMaterial() {
     const sp = V.spec, M = Object.assign({}, material(sp.species)), o = sp.mat || {}, a = VL.hexToRgb(o.leafA), b = VL.hexToRgb(o.leafB), bk = VL.hexToRgb(o.bark);
-    if (a || b) { const A = a || M.leafA, B = b || M.leafB; M.leafA = A; M.leafB = B; if (M.recolor) M.recolor = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, Math.max(M.recolor[3], 0.8)]; }
+    if (a || b) { const A = a || M.leafA, B = b || M.leafB; M.leafA = A; M.leafB = B; if (M.recolor) M.recolor = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, M.recolor[3] > 1.5 ? Math.floor(M.recolor[3]) + Math.max(M.recolor[3] % 1, 0.8) : Math.max(M.recolor[3], 0.8)]; }
     if (bk && M.bark) { const base = M.bark, t = M.barkTint || [1, 1, 1]; M.barkTint = [0, 1, 2].map((i) => t[i] * bk[i] / Math.max(0.04, base[i])); M.bark = bk; }
     return M;
   }

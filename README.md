@@ -94,6 +94,28 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.86: Scene Editor ground, water and per-tree editing; a third conifer pass
+
+- **Edit one tree** (`scenetree.js`): select a tree in the Scene Editor and the Inspector shows its seed, growth stage,
+  growth form and the Lab's Trunk / Crown / Branches / Wood / Foliage / Variation rows. Edits change only that tree (it
+  becomes a plant of its own); **Reset**, **Apply to all**, **Save as definition** and **Open in Vegetation Lab** round-trip.
+  Each edit is one Undo step; edits are saved with the scene.
+- **Terrain tool** (`sceneland.js`): Raise, Lower, Smooth, Flatten, Level (to a typed height) and Roughen brushes with
+  radius, strength and falloff. Strokes are earthworks operations, saved and undoable; placed objects re-seat.
+- **Water tool**: dig a pond (fills to its rim; level per pond can be overridden), draw a stream, and set a
+  **groundwater** level from −6 to +2 m relative to the site's baseline surface; every hollow below it fills. Scatter
+  skips submerged ground and placing a plant in water is refused.
+- **Shuffle the undulation** (Ground menu): new random relief with Height and Spacing sliders and Flat / Gently rolling
+  / Rolling / Hilly presets. Sculpting and placed objects are kept; a shuffle is undoable.
+- One Undo/Redo covers objects, ground and water in the order they were made.
+- **Conifers, third pass**: species colour can now change brightness (`render.tone`), so Eastern Redcedar and the
+  arborvitae read near-black; White Fir full and silver-blue; Red Pine open-grown narrower; Red Spruce stand-grown
+  wider; Hemlock feathery up close; Scots Pine's hollow head filled. A sweep of all 72 conifers fixed sparse imported
+  firs and spruces, bare short-needled pines, dark spruce skirts and over-smooth far-level pines.
+- Known gaps: wetter-looking ground near groundwater is not drawn; Hemlock open-grown skirt still heavy; Scots Pine
+  darker and less domed than TreeGen's; Jack Pine stand-grown thin; Whitebark/Limber pine sparse; English Yew and
+  Monterey Cypress wrong habit.
+
 ### 1.85: a second pass on the conifers
 
 - Eastern White Pine is a layered cone on a clear stem; pitch, ponderosa, lodgepole, loblolly and Austrian pine are much

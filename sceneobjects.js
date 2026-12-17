@@ -359,6 +359,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Put one down. opts: { yaw (radians), scale (a multiplier of its own size, or `size` in metres for a plant), jitter, quiet, select }. → its id. */
   function place(asset, x, z, opts) {
     const o = opts || {}, R = typeof asset === 'object' && asset ? asset : resolveAsset(asset); if (!R) return null; [x, z] = inSquare(+x || 0, +z || 0);
+    if (isPlant(R) && !o.wet && wet(x, z)) { if (!o.quiet) toast(R.label + ' cannot stand in water: put it on dry ground'); return null; }
     const jit = o.jitter ? 0.9 + Math.random() * 0.2 : 1, k = (o.scale == null ? 1 : +o.scale) * jit; let id = null;
     const t = act('Place ' + R.label, () => {
       if (R.route === 'veg') { const E = edits(); if (!E) return null; id = E.add({ ...R.entry, x, z, height: R.entry.height * k, yaw: o.yaw == null ? Math.random() * C.TAU : +o.yaw, c1: Math.random(), c2: Math.random(), lean: 0 }); return { placed: false, veg: true }; }
@@ -398,12 +399,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const keepRules = () => { try { localStorage.setItem('ozone.scatterRules', JSON.stringify(SC.rules)); } catch (e) { /* not kept */ } };
   function setRules(r) { SC.rules = C.normRules({ ...SC.rules, ...r }); SC.brush = null; keepRules(); fire('rules'); return SC.rules; }
   const ground = (x, z) => ({ height: typeof rawHeightAt === 'function' ? rawHeightAt(x, z) : heightAt(x, z), slope: C.slopeDeg(heightAt, x, z, 1) });
+  // A plant does not stand in water: the scatter brush skips submerged ground (water.js waterDepthAt: lakes, ponds, a flood, the
+  // Scene Editor's groundwater) and Place refuses it. Stones and structures go where they are put.
+  const isPlant = (R) => !!R && (R.route === 'veg' || (typeof VEG_FOREST !== 'undefined' && !!VEG_FOREST[R.item]) || R.item === 'shrub');
+  const wet = (x, z) => typeof waterDepthAt === 'function' && waterDepthAt(x, z) > 0.05;
   const standing = () => AD.list().filter((it) => !it.hidden);
   function brushNow() { if (!SC.brush || SC.brush.txn !== SC.txn) SC.brush = { txn: SC.txn, s: C.scatterer(SC.rules, SC.rules.spacing > 0 ? standing() : []) }; return SC.brush.s; }
   /** One point under the scatter brush (paint.js sprinkle, inside its stroke): by the rules, the chosen model or one of the palette. → placed or not. */
   function scatterDrop(x, z) {
     const d = brushNow().drop(x, z, ground(x, z)); if (!d) return false;
-    const R = d.key ? resolveAsset(d.key) : null;
+    const R = d.key ? resolveAsset(d.key) : null; if ((R ? isPlant(R) : SC.armed && isPlant(SC.armed)) && wet(x, z)) return false;
     if (R && R.route === 'veg') { const E = edits(); if (!E) return false; E.add({ ...R.entry, x, z, height: R.entry.height * d.scale, yaw: d.yaw, c1: Math.random(), c2: Math.random(), lean: 0 }); SC.vegDirty = true; return true; }
     const what = R ? { item: R.item, scale: R.scale * (+$o('modelSize').value || 1) } : (typeof builderScatterItem === 'function' && builderScatterItem()) || currentItem();
     const it = placeItem(x, z, true, { item: what.item, scale: what.scale * d.scale }); it.yaw = d.yaw; if (R && R.variant != null) it.variant = R.variant; return true;
@@ -416,7 +421,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     o = o || {}; const made = [], cx = +o.x || 0, cz = +o.z || 0, rad = clamp(+o.radius || 20, 1, 2000), n = clamp(Math.round(+o.count || 20), 1, 2000), R0 = o.asset ? resolveAsset(o.asset) : null;
     act('Scatter', () => {
       const drops = C.scatterStroke([{ x: cx, z: cz }], { radius: rad, density: n * 6 }, SC.rules.spacing > 0 ? standing() : [], SC.rules, (x, z) => (Math.abs(x) > S.width * 0.49 || Math.abs(z) > S.depth * 0.49 ? null : ground(x, z)), Math.random, 8000).slice(0, n); let veg = false;
-      for (const d of drops) { const R = (d.key && resolveAsset(d.key)) || R0; if (R && R.route === 'veg') { const E = edits(); if (!E) continue; made.push(E.add({ ...R.entry, x: d.x, z: d.z, height: R.entry.height * d.scale, yaw: d.yaw, c1: Math.random(), c2: Math.random(), lean: 0 })); veg = true; continue; }
+      for (const d of drops) { const R = (d.key && resolveAsset(d.key)) || R0; if (isPlant(R) && wet(d.x, d.z)) continue; if (R && R.route === 'veg') { const E = edits(); if (!E) continue; made.push(E.add({ ...R.entry, x: d.x, z: d.z, height: R.entry.height * d.scale, yaw: d.yaw, c1: Math.random(), c2: Math.random(), lean: 0 })); veg = true; continue; }
         const what = R ? { item: R.item, scale: R.scale } : currentItem(), it = placeItem(d.x, d.z, true, { item: what.item, scale: what.scale * d.scale }); it.yaw = d.yaw; if (R && R.variant != null) it.variant = R.variant; made.push(it.id); }
       return made.length ? { placed: true, veg } : null;
     });

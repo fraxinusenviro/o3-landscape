@@ -344,6 +344,7 @@ const EARTH = { open: false, tool: null, ops: [], undo: [], redo: [], rev: 0, G:
   function keys(e) {
     if (!E.open || !E.tool) return false; const ae = document.activeElement, tag = (ae?.tagName || '').toLowerCase(); if ((tag === 'input' && !['range', 'checkbox'].includes(ae.type)) || tag === 'textarea' || tag === 'select') return false;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (E.free && document.body.classList.contains('oz-scene') && ((mod && (k === 'z' || k === 'y')) || k === 'escape')) return false; // the Scene Editor's brush: its Undo and Esc are the editor's
     if (mod && k === 'z') { e.shiftKey ? redo() : undo(); return true; } if (mod && k === 'y') { redo(); return true; } if (mod || e.altKey) return false;
     if (k === 'enter') { if (E.stage === 'draw' && (E.draft.pts.length || (E.tool === 'section' && E.section.pts))) { finishShape(); return true; } if (E.pv) { apply(); return true; } return false; }
     if (k === 'escape') { if (E.pv || E.draft.pts.length || E.stroke || E.editing >= 0 || (E.tool === 'section' && E.section.pts)) { cancel(); return true; } setTool(null); return true; }

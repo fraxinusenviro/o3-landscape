@@ -445,7 +445,7 @@ void main(){
   base=mix(uAvg*.82,mix(uAvg*.7,t.rgb,t.a),.85*near)*vTint;
   base*=mix(.78,1.15,noise3(vWorld*1.6));
   // Veg species: the atlas crown mass takes the species' (and season's) own leaf colour, keeping the atlas's texture.
-  if(uRecolor.a>0.){float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt),uRecolor.a);}
+  if(uRecolor.a>0.){float s=uRecolor.a,tn=1.;if(s>1.5){tn=floor(s)*.01;s=fract(s);}float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt),s)*tn;}
  }else if(vPart<3.5){
   vec4 t=texture(uAtlas,vUV);
   vec2 sz=vUV*uAtlasSize;float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
@@ -467,7 +467,7 @@ void main(){
   // Each card's age and vigour (veg/trees.js stores it in the fraction of its part): old, weak or shaded shoots run duller and yellower.
   {float age=clamp(fract(vPart)/.45,0.,1.);base=mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age);}
   // Veg species: the painted foliage takes the species' and the season's colour, keeping the painting's light and dark.
-  if(uRecolor.a>0.){float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt)*vTint,uRecolor.a);}
+  if(uRecolor.a>0.){float s=uRecolor.a,tn=1.;if(s>1.5){tn=floor(s)*.01;s=fract(s);}float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;base=mix(base,uRecolor.rgb*(dot(base,vec3(.3,.59,.11))/lt)*vTint,s)*tn;}
  }else if(vPart<4.5){base=uAvg*vTint*mix(.75,1.15,noise3(vWorld*9.));}
  else if(vPart>7.5){
   // Vertex-coloured library plants (library.js, e.g. the bog plants): the colour modelled into the plant itself, red and green

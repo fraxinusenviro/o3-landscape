@@ -437,6 +437,24 @@ Known shortfalls of 1.83:
 - Home Update button (`shell.js` `updateButton`): fetch `version.js` uncached → drop `ozone-terrain-*` caches → reload;
   offline it does nothing.
 
+## 3g. What 1.85 changed
+
+- Conifer pass 2: `gfir`/`gcedar` atlas regions, `CEDAR_TONE`, `CARD_BUDGET.tuft` 3800, `NEAR_WOOD_PINE`; importer fit
+  frozen as `KFIX`; `ROUND_HEAD` for Scots Pine.
+
+## 3h. What 1.86 changed
+
+- Foliage tone: `render.tone` travels in `treeMaterial().recolor[3]` as whole hundredths above 1 (tone 0.66, strength
+  0.35 → 66.35). The recolour shaders in `app.js`, `planetview.js` and `veg/preview.js` split values above 1.5; values
+  below behave as before. `vegapp.js` decodes it for the CPU GLB bake. `islandflight.js` has no recolour path.
+- Conifers: `foliage.core` filler, `openConifer` per-preset open-grown shape, spruce/fir hero shoots lose half their
+  sag, whorled-conifer thinning only when wood would crowd foliage, conifer near-level twigs capped at 4,000 triangles,
+  smaller pine mid/far filler.
+- Scene Editor: `scenetree.js` (per-tree parameters; a placed model becomes a plant record on first edit),
+  `sceneland.js` (sculpt, water, groundwater, relief shuffle). The relief is one earthworks operation kept under all
+  sculpting (`sculpt.js` relief op and Roughen mode); groundwater and ponds live in `meta.land`; `water.js` asks the
+  editor for water levels; `earthworks.js` passes Ctrl+Z/Y and Esc to the editor while it is open.
+
 ## 4. Outstanding work
 
 - **Performance figures are still owed.** Everything was run on a software rasteriser, where timings mean nothing.

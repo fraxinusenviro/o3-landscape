@@ -321,6 +321,11 @@ function translate(name, rec, meta) {
       notes.push(head.note); // (a head's foliage is the whole of its outer limbs, not their tips: a dense canopy)
     }
     if (/pine$/.test(lookalike) && NEEDLE_MM[name]) { P.foliage.needle = r3(clamp(NEEDLE_MM[name] / 1000, 0.025, 0.26)); notes.push('needles ' + NEEDLE_MM[name] + ' mm'); }
+    // 1.86: a five-needle pine with short, stiff needles (bristlecones, whitebark, limber) holds them in dense bottlebrushes, not soft plumes
+    if (lookalike === 'wpine' && NEEDLE_MM[name] && NEEDLE_MM[name] < 62) P.render.atlas = 'pineshort';
+    if (lookalike === 'wpine' && P.crown.shape === 'table') { B.apical = 0.6; B.mortality = 0.3; } // (a broad-headed five-needle pine — whitebark, limber, Japanese white — has no strong leader: not the white pine's cone)
+    // and a silver pine (gray, western white) is lighter than its brushes paint it
+    if (/pine$/.test(lookalike) && / (silver|blue|glaucous) /.test(traits)) P.render.tone = 1.25;
     if (lookalike !== 'wpine' && /pine$/.test(lookalike) && NEEDLE_MM[name]) P.render.atlas = NEEDLE_MM[name] >= 80 ? 'pinelong' : 'pineshort'; // (the brush by the needle's length, whichever pine it grows as)
     // A glaucous spruce (blue, Engelmann): the white spruce's shoots under the waxy bloom's silver-blue (veg/atlas.js gspruce).
     if (/spruce$/.test(lookalike) && / (silver|blue|glaucous) /.test(traits)) { P.render.atlas = 'gspruce'; notes.push('glaucous: the silver-blue shoots'); }
@@ -360,10 +365,13 @@ function translate(name, rec, meta) {
     P.render = { wind: atlas === 'round' ? [0.009, 0.1, 6.2] : weeping ? [0.012, 0.1, 4.2] : t.render.wind, trans: 0.62, atlas };
     P.wood = { stiffness: weeping ? (B.pendulous >= 0.85 ? 0.5 : 2) : white || /^(Betula|Salix|Populus)/.test(genus) ? 2 : 4.5 }; // an open-grown limb is thick for its length; only a true weeper's limbs are soft (an elm's drooping shoots on soft limbs sagged its vase into a dome) (it is drawn thinner): stiff enough to hold the rise its `lift` gives it
   }
-  P.name = name; P.latin = latin; P.height = stagesOf(h); P.openGrown = true; delete P.open; // (set out as it grows in the open: the 'open' form leaves it as it is) if (R.height > 34) notes.push('height limited to 34 m');
+  P.name = name; P.latin = latin; P.height = stagesOf(h); P.openGrown = true; delete P.open; delete P.openConifer; // (set out as it grows in the open: the 'open' form leaves it as it is) if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
   // a glaucous scale-leaved tree (Rocky Mountain juniper, the blue cedars) its spray under the bloom (gcedar), not darkened
   if (P.render.atlas === 'cedar' && conifer && / (silver|blue|glaucous) /.test(' ' + (meta.traits || '') + ' ')) { P.render.atlas = 'gcedar'; notes.push('glaucous: the silver-blue spray'); }
+  // 1.86: and their foliage darker than any recolouring makes it (veg/trees.js render.tone): the near-black of a redcedar or an arborvitae
+  if (P.render.atlas === 'cedar' && /^(Thuja|Juniperus)$/.test(genus)) P.render.tone = 0.66; else if (P.render.atlas === 'cedar' && /^(Chamaecyparis|Platycladus)$/.test(genus)) P.render.tone = 0.82;
+  if (ROUND_HEAD.test(latin)) { P.foliage.core = 0.5; P.render.tone = 1.15; P.foliage.lateral = 3; P.foliage.life = 2.6; P.crown.width = r2(Math.min(P.crown.width, 0.5)); P.crown.base = r2(Math.max(P.crown.base, 0.5)); P.crown.asymmetry = 0.32; P.branching.lenVar = 0.4; } // (a full, light head: filled, and lighter than the brushes paint it)
   if (P.render.atlas === 'cedar' && /^(Thuja|Chamaecyparis|Juniperus|Platycladus)$/.test(genus)) for (const k of ['summer', 'autumn']) P.colors[k] = P.colors[k].map((q) => col(mul(q, 0.82))); // (deep in a dense column)
   rootsOf(P, rec, latin, h, notes);
   P.bark = barkOf(R, conifer, name, genus);
@@ -431,7 +439,10 @@ function trancheOf(m, rec) {
   if (/ asia /.test(reg)) return 4;
   return 0;
 }
-const BUDGET = [17500, 8000, 2050];   // triangles: near, mid, far
+const BUDGET = [17500, 8000, 2050];
+const WOOD_SHARE = [0.45, 0.5], CEIL = [19600, 9300, 2550]; // (1.86) a whorled conifer's wood: at most this share of the near and middle levels' ceilings
+const woodOf = (a) => { let n = 0; for (let i = 0; i < a.length; i += 30) if (a[i + 8] < 2) n++; return n; };
+const woodOver = (g) => Math.max(woodOf(g.lods[0]) / (WOOD_SHARE[0] * CEIL[0]), woodOf(g.lods[1]) / (WOOD_SHARE[1] * CEIL[1]), g.triangles[0] / CEIL[0], g.triangles[1] / CEIL[1], g.triangles[2] / CEIL[2]);   // triangles: near, mid, far
 const species = [], skipped = [], ids = new Set(Object.keys(HAND).concat(Object.keys(T.SHRUB_PRESETS)));
 const order = [...records.keys()];
 for (const name of order) {
@@ -455,10 +466,14 @@ for (const name of order) {
   // Keep the model inside the generator's level-of-detail budgets (the hand species' own ceiling): a tall recipe is thinned, never the budget raised.
   if (!t.palm) {
     const dens0 = t.preset.foliage.density; // (kept for the hero level, which has a budget of its own: foliage.heroDensity)
+    // 1.86: a conifer of whorls (not on scaffold limbs) is measured by its WOOD: the generator keeps its shoots and sprays under the
+    // level's ceiling itself (veg/trees.js LOD_CEIL), dropping the least needed, so only wood that would crowd them out calls for
+    // fewer whorls. (Measured on the whole, big firs and spruces came out with whorls 1.8 m apart: a few rings of limbs, sky between.)
+    const coneOnly = t.preset.type === 'conifer' && !t.preset.branching.scaffold;
     for (let pass = 0; pass < 12; pass++) {
       // Under its own id and two seeds (the id seeds the tree: an open crown on scaffold limbs varies by a quarter from seed to seed).
       const had = T.WORLD_PRESETS[id]; T.WORLD_PRESETS[id] = t.preset; let over = 1;
-      for (const stage of ['mature', 'senescent']) for (const seed of [7, 11]) { const g = T.generateTree(id, { seed, stage }); over = Math.max(over, g.triangles[0] / BUDGET[0], g.triangles[1] / BUDGET[1], g.triangles[2] / BUDGET[2]); }
+      for (const stage of ['mature', 'senescent']) for (const seed of [7, 11]) { const g = T.generateTree(id, { seed, stage }); over = Math.max(over, coneOnly ? woodOver(g) : Math.max(g.triangles[0] / BUDGET[0], g.triangles[1] / BUDGET[1], g.triangles[2] / BUDGET[2])); }
       if (had) T.WORLD_PRESETS[id] = had; else delete T.WORLD_PRESETS[id];
       if (over <= 1) break;
       const k = Math.min(1.3, Math.max(1.06, over));

@@ -857,9 +857,9 @@
       const pts = [[x, y]]; let ang = a; const n = Math.max(2, Math.round(L / 9));
       for (let i = 1; i <= n; i++) { ang += (r() - 0.5) * 0.1; x += Math.cos(ang) * L / n; y += Math.sin(ang) * L / n; if (Math.abs(y - cy) > half((x - ox) / W) + 4 || x > ox + W - 8) break; pts.push([x, y]); }
       if (pts.length < 2) return; shoots.push({ pts, order });
-      if (order >= 3) return;
-      let side = r() < 0.5 ? 1 : -1; const gap = order === 0 ? 30 : order === 1 ? 17 : 12;
-      for (let d = gap * (0.5 + r()); d < L * 0.94; d += gap * (0.8 + 0.4 * r()), side = -side) { const q = pts[Math.min(pts.length - 1, Math.round(d / L * n))]; if (!q) break; add(q[0], q[1], a + side * (0.62 + r() * 0.2), (L - d) * (order === 0 ? 0.52 : 0.46) + 8, order + 1); }
+      if (order >= 2) return;
+      let side = r() < 0.5 ? 1 : -1; const gap = order === 0 ? 38 : 19;
+      for (let d = gap * (0.5 + r()); d < L * 0.94; d += gap * (0.8 + 0.4 * r()), side = -side) { const q = pts[Math.min(pts.length - 1, Math.round(d / L * n))]; if (!q) break; add(q[0], q[1], a + side * (0.62 + r() * 0.2), (L - d) * (order === 0 ? 0.5 : 0.42) + 8, order + 1); }
     };
     add(ox, cy, 0, W - 14, 0);
     ctx.lineCap = 'round';
@@ -867,7 +867,7 @@
     const dark = ['#15301a', '#183420', '#132c1c'], mid = ['#285230', '#2e5a34', '#24492c', '#32603a'], pale = ['#5a8450', '#668f58'];
     shoots.sort((a, b) => a.order - b.order);
     for (const pass of [0, 1, 2]) for (const sh of shoots) {
-      const pts = sh.pts, w = [7.5, 6.6, 5.6, 4.8][sh.order];
+      const pts = sh.pts, w = [10, 9.5, 9][sh.order];
       if (pass === 2) { // the scales, as short pale ticks alternating across the branchlet, and its paler tip
         ctx.strokeStyle = pale[(r() * pale.length) | 0]; ctx.lineWidth = 1.2; ctx.beginPath();
         for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, sd = i % 2 ? 1 : -1; ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2); ctx.lineTo((x0 + x1) / 2 + (nx * sd * 0.6 + dx / l * 0.5) * w * 0.4, (y0 + y1) / 2 + (ny * sd * 0.6 + dy / l * 0.5) * w * 0.4); }

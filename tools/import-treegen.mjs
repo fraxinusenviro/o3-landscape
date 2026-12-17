@@ -336,7 +336,7 @@ for (const name of order) {
   let id = slug(name); if (ids.has(id)) id = id + '_2'; if (ids.has(id) || !/^[a-z][a-z0-9_]*$/.test(id)) { skipped.push({ name, latin: meta.latin, why: 'no usable id' }); continue; } ids.add(id);
   if (species.some((s) => s.preset.latin === meta.latin)) { skipped.push({ name, latin: meta.latin, why: 'a second recipe for a species already imported' }); ids.delete(id); continue; }
   const nom = (t.preset.height.mature[0] + t.preset.height.mature[1]) / 2;
-  const regions = ((meta.regions || (rec.file.includes('canada') ? 'north-america canada' : '')) + (tranche === 1 ? ' acadian' : '')).trim();
+  const regions = ((meta.regions || (rec.file.includes('canada') ? 'north-america canada' : ['', 'north-america', 'north-america usa', 'europe', 'asia', ''][tranche])) + (tranche === 1 ? ' acadian' : '')).trim();
   const m = { regions, habitats: meta.habitats || '', traits: meta.traits || '', lookalike: t.lookalike, fallbackH: r2(nom), tranche };
   if (NS_CODE[meta.latin]) m.code = NS_CODE[meta.latin];
   if (t.notes.length) m.notes = t.notes.join('; ');

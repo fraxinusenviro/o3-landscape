@@ -94,6 +94,32 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.81: a Scene Designer, and trees from beyond Nova Scotia
+
+- **Empty scene.** *Start from an empty scene* under Home's Studio card (and in the Studio picker) makes a flat site of
+  the size you choose and opens it in the Objects environment, with the **Select** tool in hand.
+- **Scene objects** (`sceneobjects.js`). Everything placed has an identity. Click, Shift/Ctrl-click or drag a marquee to
+  select; drag to move; **G** move, **R** turn, **K** resize (W, E and R already move the view); **H** hide, **F** frame,
+  `Delete`, `Ctrl+D`, `Ctrl+A`, `Ctrl+Z` / `Ctrl+Shift+Z`. A Selection pane has the exact position, turn and size.
+  Objects turn about the vertical and have one size: no tilt, no per-axis scale. While Select is in hand, orbit with
+  the right or middle button or `Alt`-drag.
+- **Contents lists the scene**: objects grouped by asset ("Red Spruce · 5"), each with an eye, with search.
+- **Place in Studio** in the Asset Library, for plants, scanned models, rocks, structures, imported models and your own
+  plant definitions.
+- **Scatter with rules**: least spacing, slope and elevation limits, ranges of size and turn, a weighted mix of assets;
+  and **Erase with the brush**. A stroke is one step of undo. (Placement rules after TreeGen Studio, MIT.)
+- **Saved with the project**: placements of imported models, and plants added in the Plant Studio (which were kept only
+  in the browser before). Restoring a version from before this clears the Plant Studio's plants, as it does paint.
+- **257 more tree species** (`veg/species-world.js`): 27 of the Acadian forest and the north-east (American Beech,
+  Northern Red Oak, the aspens, the ashes, Northern White Cedar…), 91 of North America, 72 of Europe, 62 of temperate
+  Asia, and 5 palms. They are grown by this engine, to its budgets, and every one can be opened in the Vegetation Lab.
+  Their proportions and colours are translated from the species tables of
+  [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree) (MIT, © 2026 SamG-Coder and contributors) by
+  `tools/import-treegen.mjs`; none of its code or art is in the page. New leaf sprays (oak, red oak, ash, willow,
+  round, palmate, cedar), a crown drawn from a table of widths, and a grower for feather and fan palms came with them.
+  Imported species are placed and scattered as individuals; they do not grow in the plant communities.
+- A species is registered in one place: `VegTrees.registerSpecies(id, preset, meta)`.
+
 ## Version and updates
 
 The splash and the status bar show the running build's version (`version.js`). When a newer build has been published

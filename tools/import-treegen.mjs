@@ -308,9 +308,12 @@ const calibration = shared.map((s) => { const p = HAND[s.id], t = translate(s.na
 
 /* ------------------------------------------------------------------------------------------------ choosing and writing */
 const TEMPERATE = (m) => !/tropical|rainforest|savanna|mangrove|cerrado|caatinga|monsoon|cloud forest|páramo|paramo/.test(m.habitats || '') && !/\b(india|indonesia|malaysia|thailand|vietnam|philippines|sri-lanka|borneo|sumatra|new-guinea|arabia|middle-east)\b/.test(m.regions || '');
+// Temperate trees the region words would turn away (a Himalayan valley tree filed under india, a Californian one under mexico too).
+const TEMPERATE_ANYWAY = { 'Aesculus indica': 4, 'Aesculus californica': 2 };
 function trancheOf(m, rec) {
   const reg = ' ' + (m.regions || '') + ' ';
   if (ACADIAN.has(m.latin) || [...ACADIAN].some((a) => !a.includes(' ') && m.latin.startsWith(a + ' ') && / canada /.test(reg))) return 1;
+  if (TEMPERATE_ANYWAY[m.latin]) return TEMPERATE_ANYWAY[m.latin];
   if (!TEMPERATE(m)) return 0;
   if (/ north-america | usa | canada /.test(reg) && !/ mexico | central-america | caribbean /.test(reg) || (m.place && /Boreal|Prairies|forest/.test(m.place) && rec.file.includes('canada'))) return 2;
   if (/ europe /.test(reg)) return 3;

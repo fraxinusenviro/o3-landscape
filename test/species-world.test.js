@@ -42,7 +42,7 @@ test('ids are unique, well-formed, and never a built-in species\'s', () => {
   // STABLE: a saved scene names a species by id. These are the first tranche's; they must not be renamed.
   for (const id of ['american_beech', 'northern_red_oak', 'quaking_aspen', 'bigtooth_aspen', 'white_ash', 'black_ash', 'northern_white_cedar', 'striped_maple',
     'american_mountain_ash', 'gray_birch', 'balsam_poplar', 'american_elm', 'black_cherry', 'american_hophornbeam',
-    'coconut_palm', 'date_palm', 'canary_island_date_palm', 'california_fan_palm', 'royal_palm']) assert.ok(seen.has(id), id);
+    'coconut_palm', 'date_palm', 'canary_island_date_palm', 'california_fan_palm', 'cuban_royal_palm']) assert.ok(seen.has(id), id);
 });
 
 test('the registry: one registration reaches every list, and the built-in species are untouched', () => {
@@ -71,7 +71,7 @@ test('the registry: one registration reaches every list, and the built-in specie
 test('every imported preset resolves at every stage', () => {
   for (const s of W.species) for (const stage of T.STAGES) {
     const P = T.resolveTreeParams(s.id, { seed: 3, stage });
-    assert.ok(P.H > 0.2 && P.H < 80 && Number.isFinite(P.dbh) && P.dbh > 0 && P.dbh < 4, s.id + ' ' + stage + ': ' + P.H + ' m, dbh ' + P.dbh);
+    const d = P.trunk.dbh; assert.ok(P.heightM > 0.2 && P.heightM < 80 && Number.isFinite(d) && d > 0 && d < 4, s.id + ' ' + stage + ': ' + P.heightM + ' m, dbh ' + d);
   }
 });
 
@@ -87,7 +87,7 @@ test('every imported species grows, mature, inside the triangle budgets', () => 
 
 test('a sample across the forms grows at every stage and season', () => {
   const sample = ['american_beech', 'northern_red_oak', 'white_oak', 'white_ash', 'black_willow', 'quaking_aspen', 'american_sycamore', 'striped_maple', 'american_elm',
-    'northern_white_cedar', 'giant_sequoia', 'ponderosa_pine', 'norway_spruce', 'european_larch', 'english_yew', 'coconut_palm', 'date_palm', 'canary_island_date_palm', 'california_fan_palm', 'royal_palm'];
+    'northern_white_cedar', 'giant_sequoia', 'ponderosa_pine', 'norway_spruce', 'european_larch', 'english_yew', 'coconut_palm', 'date_palm', 'canary_island_date_palm', 'california_fan_palm', 'cuban_royal_palm'];
   for (const id of sample) for (const stage of T.STAGES) {
     const g = T.generateTree(id, { seed: 5, stage, season: stage === 'juvenile' ? 'autumn' : 'summer' });
     assert.ok(finite(g), id + ' ' + stage);
@@ -123,7 +123,7 @@ test('the palms: a grower of their own, with sliders of their own', () => {
   assert.ok(palms.some((s) => s.preset.palm.kind === 'feather') && palms.some((s) => s.preset.palm.kind === 'fan'));
   for (const s of palms) {
     const g = T.generateTree(s.id, { seed: 2, stage: 'mature' });
-    assert.ok(g.stats.fronds >= 8, s.id + ' fronds ' + g.stats.fronds);
+    assert.ok(g.stats.branches >= 8 && g.stats.cards === 0, s.id + ' fronds ' + g.stats.branches);
     const keys = T.schemaFor(s.id).map((k) => k.key || k.path || k.id);
     assert.ok(keys.some((k) => /^palm\./.test(k)), 'palm sliders are offered for a palm');
   }

@@ -166,6 +166,7 @@
   dock.addEventListener('pointerdown', (e) => e.stopPropagation());
   // The model list changes when the plant library loads or a model is imported: fillModelList rebuilds the select.
   new MutationObserver(() => { if (!dock.hidden) { renderStrip(); showChosen(); } }).observe($b('modelItem'), { childList: true });
+  window.addEventListener('ozone-assets', () => { if (!dock.hidden && !$b('bdModels').hidden) renderStrip(); }); // a definition saved or a model imported in the Asset Library: its group appears
   window.addEventListener('ozone-atlas', () => { for (const k of [...thumbs.keys()]) if (!isWacky(k)) thumbs.delete(k); if (!isWacky(big.key || '')) big.url = null; if (!dock.hidden) renderStrip(); });
   // The brush brings the toolbar out with it, and takes it away again if that is all it was out for.
   window.addEventListener('ozone-brush', () => {

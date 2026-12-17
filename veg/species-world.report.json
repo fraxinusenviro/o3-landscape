@@ -3,12 +3,12 @@
  "source": "threejs-tree-gen 2.17.3",
  "licence": "Copyright (c) 2026 SamG-Coder and contributors",
  "read": 663,
- "imported": 255,
+ "imported": 257,
  "byTranche": {
   "Acadian and north-eastern North America": 27,
-  "North America": 90,
+  "North America": 91,
   "Europe": 72,
-  "Asia (temperate)": 61,
+  "Asia (temperate)": 62,
   "Palms": 5
  },
  "fit": {
@@ -552,6 +552,15 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
+   "notes": ""
+  },
+  {
+   "id": "california_buckeye",
+   "name": "California Buckeye",
+   "latin": "Aesculus californica",
+   "from": "src/plants/countries/usa.js",
+   "lookalike": "smaple",
+   "atlas": "palmate",
    "notes": ""
   },
   {
@@ -2049,6 +2058,15 @@
    "notes": "a flowering tree: drawn in leaf, without its blossom"
   },
   {
+   "id": "himalayan_horse_chestnut",
+   "name": "Himalayan Horse Chestnut",
+   "latin": "Aesculus indica",
+   "from": "src/plants/field.js",
+   "lookalike": "smaple",
+   "atlas": "palmate",
+   "notes": ""
+  },
+  {
    "id": "japanese_cedar",
    "name": "Japanese Cedar",
    "latin": "Cryptomeria japonica",
@@ -2609,7 +2627,7 @@
  ],
  "skipped_summary": {
   "no name row (…) in the source": 7,
-  "translatable, but outside the first tranche (…)": 280,
+  "translatable, but outside the first tranche (…)": 278,
   "a conifer we have no foliage picture for (…)": 4,
   "leaf form not represented": 28,
   "a palm outside the first five (…)": 35,
@@ -3486,11 +3504,6 @@
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
   },
   {
-   "name": "California Buckeye",
-   "latin": "Aesculus californica",
-   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
    "name": "Eastern Redcedar",
    "latin": "Juniperus virginiana",
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
@@ -3538,11 +3551,6 @@
   {
    "name": "West Himalayan Spruce",
    "latin": "Picea smithiana",
-   "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
-   "name": "Himalayan Horse Chestnut",
-   "latin": "Aesculus indica",
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
   },
   {

@@ -464,6 +464,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // The ground under the cursor for a drag: the terrain, or failing that the level plane through where the drag began.
   function dragGround(e, y0) { const [nx, ny] = ndcOf(e), g = groundAt(nx, ny); if (g) return g; const d = rayDir(nx, ny), c = S.camera; if (Math.abs(d[1]) < 1e-3) return null; const t = (y0 - c.y) / d[1]; return t > 0 && t < 5000 ? [c.x + d[0] * t, c.z + d[2] * t] : null; }
 
+  /** Where an object is on the screen (client pixels), or null when it is behind the eye: for tests and for anything that points at one. */
+  API.screenOf = (id) => { const it = AD.get(id); if (!it) return null; const r = canvas.getBoundingClientRect(), p = toScreen(cameraMats(), it.x, heightAt(it.x, it.z) + Math.min(1, it.size * 0.3), it.z, r); return p && [p[0] + r.left, p[1] + r.top]; };
   window.scenePointerDown = function (e) {
     if (SC.tool !== 'select' || playing() || locked() || e.button !== 0 || e.altKey) return false;
     if (e.pointerType === 'touch' && SC.press) { SC.press = SC.drag = null; return false; } // a second finger: the view's
@@ -473,7 +475,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   window.sceneClick = function () { if (playing() || locked()) return false; if (SC.tool === 'select') return true; return false; };
   function startDrag(e) {
     const P = SC.press, mode = SC.mode; let kind = mode === 'select' ? (P.hit ? 'move' : 'box') : mode;
-    if (kind !== 'box') { if (P.hit && !SC.sel.has(P.hit)) select([P.hit], P.add || P.toggle ? 'add' : null); else if (P.hit) SC.primary = P.hit; if (!SC.sel.size) kind = 'box'; }
+    const keep = (kind === 'rotate' || kind === 'scale') && SC.sel.size > 0; // a turn or a resize acts on what is selected, wherever the drag starts
+    if (kind !== 'box' && !keep) { if (P.hit && !SC.sel.has(P.hit)) select([P.hit], P.add || P.toggle ? 'add' : null); else if (P.hit) SC.primary = P.hit; }
+    if (kind !== 'box' && !SC.sel.size) kind = 'box';
     if (kind === 'box') { SC.drag = { kind, x0: P.x, y0: P.y, x1: e.clientX, y1: e.clientY }; return; }
     const st = starts(), g0 = P.ground || (st[0] ? [st[0].x, st[0].z] : [0, 0]);
     SC.drag = { kind, st, g0, y0: heightAt(g0[0], g0[1]), x0: P.x, y0px: P.y, pv: st.map((s) => ({ id: s.id, x: s.x, z: s.z, yaw: s.yaw, scale: s.scale })), note: '' };

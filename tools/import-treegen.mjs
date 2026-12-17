@@ -148,7 +148,7 @@ for (const [n, r] of records) { if (!r.crown && crowns.has(n)) r.crown = crowns.
 
 
 /* ------------------------------------------------------------------------------------------------ translating a recipe */
-const T = require(path.join(REPO, 'veg/trees.js')), HAND = T.TREE_PRESETS;
+const T = require(path.join(REPO, 'veg/trees.js')), HAND = T.TREE_PRESETS, VA = require(path.join(REPO, 'veg/atlas.js'));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -172,10 +172,12 @@ const LEAF = {
   maple: ['maple', 0.11, 0.215], maple3: ['redmaple', 0.09, 0.2], star: ['maple', 0.1, 0.2], tulip: ['maple', 0.11, 0.22],
   oak: ['oak', 0.11, 0.2], pointedOak: ['redoak', 0.115, 0.2], compound: ['ash', 0.1, 0.33], lance: ['willow', 0.085, 0.22],
   round: ['round', 0.075, 0.18], palmate: ['palmate', 0.11, 0.3], oval: ['birch', 0.08, 0.17],
+  // the atlas's fourth row (baked leaves, textures/leaves/): the elm's toothed oval, an entire ellipse, the tulip tree's leaf, the ginkgo's fan
+  elm: ['elm', 0.11, 0.2], entire: ['magnolia', 0.13, 0.225], tulip: ['tulip', 0.12, 0.2], ginkgo: ['ginkgo', 0.1, 0.18],
 };
-const FORM = { maple: 'maple', star: 'star', tulip: 'tulip', rounded: 'oak', lobed: 'oak', oak: 'oak', pointedOak: 'pointedOak', compound: 'compound', even: 'compound', twice: 'compound', palmate: 'palmate',
+const FORM = { maple: 'maple', star: 'star', tulip: 'tulip', fan: 'ginkgo', rounded: 'oak', lobed: 'oak', oak: 'oak', pointedOak: 'pointedOak', compound: 'compound', even: 'compound', twice: 'compound', palmate: 'palmate',
   lance: 'lance', strap: 'lance', gum: 'lance', round: 'round', cordate: 'round', triangle: 'round', diamond: 'round', redbud: 'round', seagrape: 'round',
-  oval: 'oval', ovate: 'oval', obovate: 'oval', oblong: 'oval', ellipse: 'oval', pointed: 'oval', elm: 'oval', hackberry: 'oval', chestnut: 'oval', spoon: 'oval', mixed: 'oval', fiddle: 'oval', bilobed: 'round', magnolia: 'oval', apple: 'oval', citrus: 'oval', bloom: 'oval' };
+  oval: 'oval', ovate: 'oval', obovate: 'oval', oblong: 'entire', ellipse: 'entire', pointed: 'oval', elm: 'elm', hackberry: 'elm', chestnut: 'elm', spoon: 'oval', mixed: 'oval', fiddle: 'oval', bilobed: 'round', magnolia: 'entire', apple: 'oval', citrus: 'entire', bloom: 'oval' };
 const UNSUPPORTED_SHAPE = { brush: 'bottlebrush flower spikes', raceme: 'hanging flower racemes', wattle: 'wattle phyllodes and blossom', flame: 'flame-tree blossom crown', floss: 'floss-silk blossom', sword: 'sword-leaved rosettes',
   silk: 'silk-tree blossom', succulent: 'succulent rosettes', fern: 'tree-fern fronds', firebush: 'firebush blossom', rhododendron: 'rhododendron trusses', paddle: 'paddle leaves (traveller’s tree)', spray: 'no leaf form given' };
 const BESPOKE = [[/baobab|bottle tree|pachypodium|silk floss|kapok|ceiba|tualang/i, 'a swollen or buttressed stem grown by code of its own'], [/banyan|\bfig\b|strangler/i, 'aerial roots and a spreading fig habit grown by code of its own'],
@@ -192,12 +194,25 @@ const AUTUMN = [[/^Acer/, [[0.80, 0.30, 0.06], [0.95, 0.60, 0.12]]], [/^Quercus/
   [/^(Prunus|Sorbus|Cornus|Nyssa|Liquidambar|Rhus|Oxydendrum|Amelanchier|Malus|Pyrus|Sassafras|Parrotia)/, [[0.60, 0.12, 0.06], [0.86, 0.34, 0.10]]],
   [/^(Betula|Populus|Fraxinus|Ulmus|Tilia|Carya|Juglans|Ginkgo|Liriodendron|Larix|Salix|Gleditsia|Robinia|Celtis|Alnus|Metasequoia|Taxodium|Pseudolarix)/, [[0.74, 0.58, 0.10], [0.93, 0.80, 0.26]]]];
 const AUTUMN_DEFAULT = [[0.62, 0.48, 0.12], [0.84, 0.70, 0.26]], GREEN = [0.27, 0.42, 0.18], GREEN_TIPS = [0.62, 0.74, 0.34];
-// Their bark family → [our bark layer, that layer's average colour] (app.js loads seven: 0 spruce, 1 maple, 2 dead, 3 birch, 4 smooth, 5 rock, 6 yellow birch).
+/* Their bark family → our bark layer, and the tint that gives the recipe's colour on it (tint = colour ÷ the layer's average).
+ * The explorer has seven layers of its own (app.js: 0 spruce, 1 maple, 2 dead, 3 birch, 4 smooth, 5 rock, 6 yellow birch); the
+ * rest are tiles baked from their own bark painter, one per family (veg/atlas.js BARK_TILES, tools/bake-treegen-textures.mjs).
+ * A recipe's family is its tuple's `barkType`, or the finish family their src/plants/finishes.js files the species under
+ * (read as text: `family: 'Name|Name|…'`), which is what their generator paints it with. */
 const BARK_AVG = { 0: [0.36, 0.3, 0.27], 1: [0.48, 0.46, 0.42], 3: [0.86, 0.86, 0.84], 4: [0.55, 0.54, 0.52], 6: [0.72, 0.59, 0.34] };
-const SMOOTH_BARK = new Set(['smooth', 'fine', 'satin', 'spotted', 'lenticel', 'mottled', 'lace', 'scribbly', 'ringed', 'rainbow']);
-function barkOf(R, conifer) {
-  const c = hex(R.bark), light = (c[0] + c[1] + c[2]) / 3, t = R.barkType;
-  const layer = t === 'paper' ? (light > 0.62 ? 3 : 6) : t === 'scroll' || t === 'ribbon' ? 6 : SMOOTH_BARK.has(t) ? 4 : conifer || t === 'scaly' || t === 'plate' && conifer ? 0 : 1, avg = BARK_AVG[layer];
+for (const t of VA.BARK_TILES) BARK_AVG[t.layer] = t.avg;
+const BARK_FAMILY = { furrowed: 'furrowed', plate: 'plate', scaly: 'scaly', smooth: 'smoothbark', fine: 'smoothbark', lenticel: 'lenticel', satin: 'lenticel', spotted: 'lenticel', shaggy: 'shaggy', fibrous: 'fibrous', stringybark: 'fibrous',
+  ringed: 'ringed', mottled: 'mottled', lace: 'mottled', rainbow: 'mottled', scribbly: 'mottled', cork: 'cork', box: 'cork', ironbark: 'cork', reticulate: 'reticulate', diamond: 'reticulate', block: 'block', scroll: 'ybirch', ribbon: 'ybirch' };
+const FINISH = new Map();
+{ const text = read('src/plants/finishes.js'), a = text.indexOf('const families = {'), body = a < 0 ? '' : text.slice(a, text.indexOf('\n}', a)), re = new RegExp(`(\\w+):\\s*${STR}`, 'g'); let m;
+  while ((m = re.exec(body))) for (const n of (m[2] ?? m[3] ?? '').replace(/\\'/g, "'").split('|')) if (n) FINISH.set(n, m[1]); }
+const STRINGY = /^(Thuja|Chamaecyparis|Cupressus|Juniperus|Calocedrus|Cryptomeria|Sequoia|Sequoiadendron|Metasequoia|Taxodium|Platycladus|Hesperocyparis|Xanthocyparis|Cupressocyparis|Thujopsis|Cunninghamia)$/;
+function barkOf(R, conifer, name, genus) {
+  const c = hex(R.bark), light = (c[0] + c[1] + c[2]) / 3; let t = FINISH.get(name) || R.barkType;
+  if (t === 'furrowed' && STRINGY.test(genus || '')) t = 'fibrous'; // the cypress family's bark is furrowed in soft, stringy strips
+  // paper: a white or a bronze birch (painted layers); a fir's smooth skin keeps the fir photograph; an unknown family the spruce or maple photograph
+  const id = t === 'paper' ? (light > 0.62 ? 'birch' : 'ybirch') : conifer && (t === 'smooth' || t === 'fine') ? 'smooth' : BARK_FAMILY[t] || (conifer ? 'spruce' : 'maple');
+  const layer = VA.barkLayerOf(id), avg = BARK_AVG[layer];
   return { layer, tint: c.map((v, i) => r2(clamp(v / avg[i], 0.35, 1.5))), color: col(c) };
 }
 function colorsOf(R, meta, conifer, deciduous) {
@@ -214,11 +229,34 @@ const stagesOf = (h) => ({ sapling: [r2(Math.min(1.2, h * 0.08)), r2(clamp(h * 0
 // crown.shape 'table': their five radii (first branch tier to the tip), scaled so the widest is 1.
 const tableOf = (cr) => { const mx = Math.max(...cr.widths); return cr.widths.map((w) => r2(clamp(w / mx, 0.02, 1))); };
 
+/* Buttress ridges and surface roots (trunk.buttresses / buttress / buttressHeight / roots / rootLength in veg/trees.js, which
+ * grows them in with the tree's age). From the recipe's own hints where it has them — `surfaceRoots`, a strong `flare` written
+ * for the species — and otherwise by what the tree is: the large broadleaves that stand on root swellings when old (beech, oaks,
+ * elms, planes, limes, chestnuts, sugar, silver and sycamore maple …), and the swamp and giant conifers with fluted, buttressed
+ * boles (bald cypress, dawn redwood, redwoods, western red cedar). Small and slender trees get none. The look-alike's own are
+ * dropped first: a preset copied from sugar maple must not inherit its roots. */
+const ROOTED = /^(Fagus|Quercus|Ulmus|Platanus|Tilia|Castanea|Aesculus|Zelkova|Liriodendron|Juglans|Carya|Celtis|Nothofagus|Liquidambar|Acer (saccharum|saccharinum|pseudoplatanus|macrophyllum|platanoides))\b/;
+const FLUTED = /^(Taxodium|Metasequoia|Glyptostrobus|Sequoia|Sequoiadendron|Thuja plicata|Nyssa aquatica)\b/;
+function rootsOf(P, rec, latin, h, notes) {
+  const R = rec.recipe, t = P.trunk, own = rec.own || []; for (const k of ['buttresses', 'buttress', 'buttressHeight', 'roots', 'rootLength']) delete t[k];
+  if (h < 10 || t.dbh < 0.32) return;
+  const sr = +R.surfaceRoots || 0, flare = own.includes('flare') ? +R.flare : 0, big = clamp((t.dbh - 0.3) / 0.6, 0, 1);
+  if (FLUTED.test(latin)) {
+    // a fluted bole: many ridges running a few metres up a strongly flared base
+    Object.assign(t, { flare: r2(Math.max(t.flare || 0, 0.42)), buttresses: 8, buttress: r2(0.32 + 0.2 * big), buttressHeight: r2(clamp(t.dbh * 3.2, 1, 3.2)) });
+    if (!/^(Taxodium|Nyssa)/.test(latin)) t.buttresses = 6; // (the swamp trees' bases are many-ridged cones; the redwoods' fewer, broader)
+    notes.push('fluted, buttressed bole');
+  } else if (ROOTED.test(latin) || sr > 0.2 || flare >= 0.75) {
+    const k = clamp(0.5 * big + 0.5 * sr + (flare >= 0.75 ? 0.25 : 0), 0.15, 1);
+    Object.assign(t, { buttresses: big > 0.5 ? 5 : 4, buttress: r2(0.18 + 0.22 * k), roots: 3 + Math.round(2 * Math.max(big, sr)), rootLength: r2(clamp(t.dbh * (1.4 + 1.2 * k), 0.6, 2.6)) });
+    notes.push('buttress roots when old');
+  }
+}
 /** One recipe into a preset of our schema. Returns { preset, meta, notes } or { skip: reason }. */
 function translate(name, rec, meta) {
   const R = rec.recipe, latin = meta.latin || '', genus = latin.split(' ')[0], traits = ' ' + (meta.traits || '') + ' ', notes = [];
   for (const [re, why] of BESPOKE) if (re.test(name) || re.test(latin)) return { skip: why };
-  if (rec.palm || meta.category === 'Palm' || ['frond', 'fan', 'pleated'].includes(R.shape)) return translatePalm(name, rec, meta);
+  if (rec.palm || meta.category === 'Palm' || ['frond', 'fan', 'pleated'].includes(R.shape) && latin !== 'Ginkgo biloba') return translatePalm(name, rec, meta); // a ginkgo's leaf is a fan, but it is no palm
   if (UNSUPPORTED_SHAPE[R.shape]) return { skip: 'leaf form not represented: ' + UNSUPPORTED_SHAPE[R.shape] };
   const conifer = meta.category === 'Conifer' || ['needle', 'pine', 'scale'].includes(R.shape), h = clamp(R.height, 2.5, 34);
   if (meta.category === 'Fern' || meta.category === 'Shrub') return { skip: 'not a tree' };
@@ -251,10 +289,12 @@ function translate(name, rec, meta) {
     const form0 = rec.leafForm && FORM[rec.leafForm] ? rec.leafForm : R.shape, kind0 = FORM[form0] || FORM[R.shape];
     if (!kind0) return { skip: 'leaf form not represented: ' + (rec.leafForm || R.shape) };
     let kind = kind0; if (kind === 'maple' && rec.lobes === 3) kind = 'maple3';
+    // an oval leaf that the genus says more about: the elms' lopsided, doubly toothed leaf; a magnolia's large entire one
+    if (kind === 'oval' && /^(Ulmus|Zelkova|Celtis|Planera|Hemiptelea)$/.test(genus)) kind = 'elm'; else if (kind === 'oval' && /^(Magnolia|Persea|Laurus|Umbellularia)$/.test(genus)) kind = 'entire';
     if (kind === 'oak' && /^Quercus (rubra|palustris|coccinea|velutina|shumardii|falcata|kelloggii|ellipsoidalis|texana|nigra|phellos|laurifolia|imbricaria)/.test(latin)) kind = 'pointedOak';
     if (R.shape === 'bloom' || rec.leafForm === 'bloom') notes.push('a flowering tree: drawn in leaf, without its blossom');
     if (form0 === 'twice') notes.push('twice-pinnate leaves drawn with the once-pinnate spray');
-    if (['tulip', 'star', 'bilobed', 'fiddle', 'mixed'].includes(form0)) notes.push('leaf outline approximated (' + form0 + ')');
+    if (['star', 'bilobed', 'fiddle', 'mixed'].includes(form0)) notes.push('leaf outline approximated (' + form0 + ')');
     const [atlas, ourLeaf, theirLeaf] = LEAF[kind], opposite = / opposite /.test(traits) || GENUS_OPPOSITE.test(genus), white = R.barkType === 'paper' && hex(R.bark).reduce((a, b) => a + b) / 3 > 0.62;
     lookalike = atlas === 'maple' ? 'smaple' : atlas === 'redmaple' ? 'rmaple' : opposite ? 'smaple' : white ? 'wbirch' : 'ybirch';
     const t = HAND[opposite ? 'smaple' : 'ybirch']; P = copy(t); const d = dims('broadleaf'), B = P.branching, stem = cr ? cr.stem : 0.8, weeping = R.droop > 0.5;
@@ -276,7 +316,8 @@ function translate(name, rec, meta) {
   }
   P.name = name; P.latin = latin; P.height = stagesOf(h); if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
-  P.bark = barkOf(R, conifer);
+  rootsOf(P, rec, latin, h, notes);
+  P.bark = barkOf(R, conifer, name, genus);
   return { preset: P, lookalike, notes };
 }
 function translatePalm(name, rec, meta) {
@@ -286,7 +327,7 @@ function translatePalm(name, rec, meta) {
   const h = clamp(R.height, 3, 30), L = r2(clamp(0.85 * R.spread * h, 1, 6.5)), c = colorsOf(R, meta, false, false), g = c.colors.summer;
   const palm = fanned ? { kind: 'fan', fronds: Math.round(clamp(R.branches, 14, 50)), frondLen: L, high: 80, low: Math.round(-58 + 30 * R.lift), arch: r2(clamp(0.3 + 0.8 * R.droop, 0.25, 1)), leaflets: 26, leafletLen: r2(L * 0.55), vee: 0, hang: r2(clamp(0.9 * R.droop, 0.15, 0.6)), stalk: 0.42, skirt: genus === 'Washingtonia' ? 0.85 : genus === 'Trachycarpus' ? 0.35 : 0 }
     : { kind: 'feather', fronds: Math.round(clamp(R.branches, 12, 56)), frondLen: L, high: 80, low: Math.round(-50 + 35 * R.lift), arch: r2(clamp(0.45 + 1.1 * R.droop, 0.4, 1.4)), leaflets: Math.round(clamp(30 + 14 * (R.density || 1), 30, 52)), leafletLen: r2(L * clamp(0.1 + 0.13 * R.droop, 0.1, 0.19)), vee: Math.round(32 - 70 * R.droop), hang: r2(clamp(0.9 * R.droop, 0.08, 0.6)), stalk: 0.13, skirt: 0 };
-  const P = T.palmPreset(name, latin, [r2(h * 0.85), r2(h * 1.15)], r3(clamp(K.dbh * R.radius, 0.1, 1.1)), palm, { summer: g, autumn: g, spring: g }, barkOf(R, false), { trunk: { curvature: r2(clamp(0.8 * R.bend, 0.03, 0.7)), lean: r2(clamp(8 * R.bend, 1, 9)), flare: r2(clamp(0.5 * (R.flare ?? 0.65), 0.1, 0.5)), taper: fanned ? 0.08 : 0.14 } });
+  const P = T.palmPreset(name, latin, [r2(h * 0.85), r2(h * 1.15)], r3(clamp(K.dbh * R.radius, 0.1, 1.1)), palm, { summer: g, autumn: g, spring: g }, barkOf(R, false, name), { trunk: { curvature: r2(clamp(0.8 * R.bend, 0.03, 0.7)), lean: r2(clamp(8 * R.bend, 1, 9)), flare: r2(clamp(0.5 * (R.flare ?? 0.65), 0.1, 0.5)), taper: fanned ? 0.08 : 0.14 } });
   return { preset: copy(P), lookalike: 'mangrove', notes: c.note ? [c.note] : [], palm: true };
 }
 // The first palms: the iconic feather and fan palms, by botanical name.
@@ -351,6 +392,9 @@ for (const name of order) {
       if (t.preset.type === 'conifer') t.preset.branching.internode = r2(t.preset.branching.internode * k); else t.preset.foliage.density = r2(t.preset.foliage.density / k);
       if (pass === 0) m.notes = (m.notes ? m.notes + '; ' : '') + 'thinned to the triangle budget';
     }
+    // Ridges and roots are near-level geometry: on a tree of few triangles they are cut back, then dropped, to stay within 7% of it.
+    const tr = t.preset.trunk, cost = () => { const had = T.WORLD_PRESETS[id]; T.WORLD_PRESETS[id] = t.preset; let k = 0; for (const stage of ['mature', 'senescent']) for (const seed of [7, 11]) { const a = T.generateTree(id, { seed, stage }).triangles[0], b = T.generateTree(id, { seed, stage, params: { trunk: { buttresses: 0, buttress: 0, roots: 0 } } }).triangles[0]; k = Math.max(k, a / b - 1); } if (had) T.WORLD_PRESETS[id] = had; else delete T.WORLD_PRESETS[id]; return k; }; // (under its own id: the id seeds the tree)
+    if (tr.buttresses && cost() > 0.07) { tr.buttresses = Math.min(tr.buttresses, 4); if (tr.roots) tr.roots = 3; if (cost() > 0.07) { for (const k of ['buttresses', 'buttress', 'buttressHeight', 'roots', 'rootLength']) delete tr[k]; if (m.notes) m.notes = m.notes.split('; ').filter((x) => !/buttress/.test(x)).join('; '); if (!m.notes) delete m.notes; } }
   }
   species.push({ id, preset: t.preset, meta: m, file: rec.file });
 }

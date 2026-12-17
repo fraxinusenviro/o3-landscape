@@ -152,7 +152,8 @@
     smaple: {
       name: 'Sugar Maple', latin: 'Acer saccharum', type: 'broadleaf',
       height: { sapling: [1.2, 3.5], juvenile: [6, 12], mature: [20, 27], senescent: [21, 28] },
-      trunk: { dbh: 0.55, taper: 0.72, flare: 0.3, curvature: 0.1, lean: 1, irregularity: 0.15 },
+      // An old sugar maple stands on a few broad root swellings that run out into surface roots (grown in with age: STAGE_MODS.roots).
+      trunk: { dbh: 0.55, taper: 0.72, flare: 0.3, curvature: 0.1, lean: 1, irregularity: 0.15, buttresses: 5, buttress: 0.3, roots: 5, rootLength: 1.3 },
       crown: { shape: 'oval', base: 0.42, width: 0.55, asymmetry: 0.15 },
       branching: { arrangement: 'opposite', forkHeight: 0.55, stems: [2, 4], stemAngle: 22, levels: 4, childDensity: [0, 1.8, 2.6, 3.2], childAngle: [0, 36, 44, 50], lengthRatio: [0, 0.48, 0.42, 0.36], radiusRatio: 0.52, mortality: 0.08, lenVar: 0.22, gnarl: 0.12, phototropism: 0.4 },
       foliage: { kind: 'leaf', leaf: 0.11, density: 1, start: 0.35, spacing: 0.11 },
@@ -164,7 +165,7 @@
     rmaple: {
       name: 'Red Maple', latin: 'Acer rubrum', type: 'broadleaf',
       height: { sapling: [1.2, 3.5], juvenile: [5, 11], mature: [15, 23], senescent: [16, 24] },
-      trunk: { dbh: 0.42, taper: 0.75, flare: 0.3, curvature: 0.18, lean: 2, irregularity: 0.25 },
+      trunk: { dbh: 0.42, taper: 0.75, flare: 0.3, curvature: 0.18, lean: 2, irregularity: 0.25, buttresses: 4, buttress: 0.25, roots: 4, rootLength: 1.0 },
       crown: { shape: 'oval', base: 0.32, width: 0.55, asymmetry: 0.2 },
       branching: { arrangement: 'opposite', forkHeight: 0.42, stems: [2, 3], stemAngle: 24, levels: 4, childDensity: [0, 2.0, 2.8, 3.2], childAngle: [0, 40, 46, 52], lengthRatio: [0, 0.48, 0.42, 0.36], radiusRatio: 0.52, mortality: 0.08, lenVar: 0.28, gnarl: 0.16, phototropism: 0.35 },
       foliage: { kind: 'leaf', leaf: 0.09, density: 1, start: 0.35, spacing: 0.11 },
@@ -176,7 +177,7 @@
     ybirch: {
       name: 'Yellow Birch', latin: 'Betula alleghaniensis', type: 'broadleaf',
       height: { sapling: [1.2, 3.5], juvenile: [5, 11], mature: [17, 24], senescent: [18, 25] },
-      trunk: { dbh: 0.5, taper: 0.72, flare: 0.35, curvature: 0.28, lean: 3, irregularity: 0.35 },
+      trunk: { dbh: 0.5, taper: 0.72, flare: 0.35, curvature: 0.28, lean: 3, irregularity: 0.35, buttresses: 4, buttress: 0.35, roots: 4, rootLength: 1.2 }, // yellow birch: often on stilted roots
       crown: { shape: 'round', base: 0.34, width: 0.62, asymmetry: 0.28 },
       branching: { arrangement: 'alternate', forkHeight: 0.46, stems: [2, 4], stemAngle: 32, levels: 4, childDensity: [0, 2.0, 2.8, 3.6], childAngle: [0, 46, 48, 50], lengthRatio: [0, 0.5, 0.42, 0.36], radiusRatio: 0.5, mortality: 0.1, lenVar: 0.35, gnarl: 0.3, phototropism: 0.25 },
       foliage: { kind: 'leaf', leaf: 0.085, density: 1, start: 0.35, spacing: 0.1 },
@@ -326,10 +327,10 @@
 
   // Growth-stage modifiers: what changes as a tree ages, applied on top of the species preset.
   const STAGE_MODS = {
-    sapling: { crownBase: 0, widthMul: 1.15, levelsDelta: -1, dbhMul: 0.8, foliageMul: 1.1, mortalityMul: 0.2, internodeMul: 0.55, irregMul: 0.6, leafMul: 1.15, broken: 0, forkMul: 1.25, apicalMin: 1 },
-    juvenile: { crownBase: 0.55, widthMul: 0.95, levelsDelta: 0, dbhMul: 0.9, foliageMul: 1.05, mortalityMul: 0.6, internodeMul: 0.8, irregMul: 0.8, leafMul: 1.05, broken: 0, forkMul: 1.1, apicalMin: 0.9 },
-    mature: { crownBase: 1, widthMul: 1, levelsDelta: 0, dbhMul: 1, foliageMul: 1, mortalityMul: 1, internodeMul: 1, irregMul: 1, leafMul: 1, broken: 0, forkMul: 1, apicalMin: 0 },
-    senescent: { crownBase: 1.25, widthMul: 1.05, levelsDelta: 0, dbhMul: 1.35, foliageMul: 0.6, mortalityMul: 2.2, internodeMul: 1, irregMul: 1.7, leafMul: 0.95, broken: 0.6, forkMul: 0.95, apicalMin: 0 },
+    sapling: { crownBase: 0, widthMul: 1.15, levelsDelta: -1, dbhMul: 0.8, foliageMul: 1.1, mortalityMul: 0.2, internodeMul: 0.55, irregMul: 0.6, leafMul: 1.15, broken: 0, forkMul: 1.25, apicalMin: 1, roots: 0 },
+    juvenile: { crownBase: 0.55, widthMul: 0.95, levelsDelta: 0, dbhMul: 0.9, foliageMul: 1.05, mortalityMul: 0.6, internodeMul: 0.8, irregMul: 0.8, leafMul: 1.05, broken: 0, forkMul: 1.1, apicalMin: 0.9, roots: 0 },
+    mature: { crownBase: 1, widthMul: 1, levelsDelta: 0, dbhMul: 1, foliageMul: 1, mortalityMul: 1, internodeMul: 1, irregMul: 1, leafMul: 1, broken: 0, forkMul: 1, apicalMin: 0, roots: 0.75 },
+    senescent: { crownBase: 1.25, widthMul: 1.05, levelsDelta: 0, dbhMul: 1.35, foliageMul: 0.6, mortalityMul: 2.2, internodeMul: 1, irregMul: 1.7, leafMul: 0.95, broken: 0.6, forkMul: 0.95, apicalMin: 0, roots: 1 },
   };
 
 
@@ -357,6 +358,10 @@
     { key: 'trunk.dbh', label: 'DBH (at this height)', unit: 'm', min: 0.01, max: 1.5, step: 0.01, group: 'Trunk' },
     { key: 'trunk.taper', label: 'Trunk taper', min: 0.4, max: 1.4, step: 0.02, group: 'Trunk' },
     { key: 'trunk.flare', label: 'Root flare', min: 0, max: 0.8, step: 0.02, group: 'Trunk' },
+    { key: 'trunk.buttresses', label: 'Buttress ridges', min: 0, max: 10, step: 1, group: 'Trunk' },
+    { key: 'trunk.buttress', label: 'Buttress strength', min: 0, max: 1, step: 0.02, group: 'Trunk' },
+    { key: 'trunk.roots', label: 'Surface roots', min: 0, max: 10, step: 1, group: 'Trunk' },
+    { key: 'trunk.rootLength', label: 'Surface root length', unit: 'm', min: 0.2, max: 4, step: 0.05, group: 'Trunk' },
     { key: 'trunk.curvature', label: 'Trunk curvature', min: 0, max: 1, step: 0.02, group: 'Trunk' },
     { key: 'trunk.lean', label: 'Trunk lean', unit: '°', min: 0, max: 20, step: 0.5, group: 'Trunk' },
     { key: 'trunk.irregularity', label: 'Trunk irregularity', min: 0, max: 1, step: 0.02, group: 'Trunk' },
@@ -419,6 +424,7 @@
     const seed = opts.seed >>> 0, M = STAGE_MODS[stage];
     const P = deepCopy(preset); P.id = speciesId; P.stage = stage; P.seed = seed; P.variation = 0.5;
     P.wood = Object.assign({}, WOOD_DEFAULTS[preset.type], preset.wood || {});
+    P.trunk = Object.assign({ buttresses: 0, buttress: 0, roots: 0, rootLength: 1.2 }, P.trunk);
     if (opts.physiology === false) P.wood.physics = false; // the shape-only skeleton of earlier versions
     P.heightM = nominalHeight(preset, stage);
     P.crown.base = clamp(preset.crown.base * M.crownBase, 0, 0.85);
@@ -432,6 +438,7 @@
     P.foliage.density *= M.foliageMul;
     if (P.foliage.leaf) P.foliage.leaf *= M.leafMul;
     P.brokenTop = M.broken;
+    P.rootAge = M.roots; // how far the buttresses and surface roots a species has (trunk.buttress, trunk.roots) have grown in
     P._dbhMul = 1; P.form = opts.form && GROWTH_FORMS[opts.form] && formsFor(P.type).includes(opts.form) ? opts.form : 'forest';
     GROWTH_FORMS[P.form].apply(P);
     const ov = opts.params || {};
@@ -1179,6 +1186,168 @@
   }
   function thin(pts, rad, keep) { if (pts.length <= keep) return [pts, rad]; const P = [], R = []; for (let i = 0; i < keep; i++) { const k = Math.round(i / (keep - 1) * (pts.length - 1)); P.push(pts[k]); R.push(rad[k]); } return [P, R]; }
 
+  /* ---- LIMBS: girth-true bark, junction sockets and collars, tip closures, buttresses and surface roots.
+   * The mesh techniques of this section are adapted, in this generator's own terms, after TreeGen Studio (MIT, © 2026
+   * SamG-Coder and contributors): whole turns of bark chosen from the limb's girth, a collar that swells toward the parent, a
+   * socket ring seated on the parent's surface with its normals blended into it, fan-closed tips, buttress ridges that decay
+   * with height, and anchoring roots that leave the root flare.
+   *
+   * BARK BY GIRTH. The renderers read a bark vertex's uv as (u × 2 turns of the texture, v × 0.7 repeats per metre of the
+   * instance's height) — see the tree shaders of app.js and planetview.js. So that one repeat of the bark covers about the same
+   * patch of wood on the trunk as on a limb, u carries a WHOLE number of turns chosen from the limb's girth at its base (held
+   * along the limb: no seam jump), and v advances by arc length over a tile height that follows the local girth (so the grain
+   * keeps its proportions as the limb tapers) between a floor for twigs and the nominal tile. */
+  const BARK_TILE_M = 0.8, BARK_TILE_MIN = 0.04, BARK_GRAIN = 1.3; // one repeat of the bark across (m); the finest tile; how much longer than wide the grain may run
+  /** How many whole turns of the bark texture go round a stem of this circumference (metres). */
+  const barkLoops = (circM, scale = 1) => Math.max(1, Math.round(circM / (BARK_TILE_M * scale)));
+  /** The height in metres one repeat of the bark covers on a stem of this circumference carrying `loops` turns. */
+  const barkTile = (circM, loops, scale = 1) => clamp(BARK_GRAIN * circM / loops, BARK_TILE_MIN, 1.15 * BARK_TILE_M * scale);
+  // A branch's base swells toward the stem it leaves (the branch collar): × (1 + k·e^(−s/λ)), s metres out from the parent's
+  // surface, λ a little over the branch's own radius (and never under 2% of its length). Levels 1 and 2 only.
+  const COLLAR = [0, 0.38, 0.26];
+  const COLLAR_RING_M = 0.022; // the base radius from which a limb off the trunk gets a ring of its own for the collar's ease-back (near level)
+  /** The collar's radius multiplier `sM` metres along a branch of base radius rM and length lenM at `level`. */
+  const collarProfile = (sM, rM, lenM, level) => 1 + (COLLAR[level] || 0) * Math.exp(-Math.max(0, sM) / Math.max(1.1 * rM, 0.02 * lenM, 1e-6));
+
+  /* The SOCKET of a branch on its parent: instead of starting on the parent's axis, buried, the branch's first ring is seated
+   * on the parent's surface (a little under the bark), each of its vertices where that side of the branch — swollen by its
+   * collar — comes out of the parent, with a normal turned most of the way to the parent's, so light runs across the join
+   * without a crease. `par` is the parent AS MESHED at this level of detail ({ pts, rad }), so the ring sits on the surface that
+   * is drawn. Returns null where there is nothing to seat (the branch leaves the parent's end, runs nearly along it, or never
+   * comes out of it). All lengths are in the skeleton's unit space. */
+  function limbSocket(par, pts, rad, sides, k) {
+    const p0 = pts[0], np = par.pts.length; let best = Infinity, A = null, tp = null, Rp = 0, slope = 0, atEnd = false;
+    for (let i = 0; i < np - 1; i++) {
+      const a = par.pts[i], b = par.pts[i + 1], ab = V.sub(b, a), L2 = V.dot(ab, ab) || 1e-12, u = clamp(V.dot(V.sub(p0, a), ab) / L2, 0, 1), q = V.add(a, V.mul(ab, u)), dd = V.sub(p0, q), d2 = V.dot(dd, dd);
+      if (d2 < best) { best = d2; A = q; const L = Math.sqrt(L2); tp = V.mul(ab, 1 / L); Rp = lerp(par.rad[i], par.rad[i + 1], u); slope = (par.rad[i + 1] - par.rad[i]) / L; atEnd = i === np - 2 && u > 0.985; }
+    }
+    if (!A || atEnd) return null;
+    const rc = rad[0]; let j = 1;
+    for (; j < pts.length - 1; j++) { const w = V.sub(pts[j], A), ax = V.dot(w, tp); if (Math.sqrt(Math.max(0, V.dot(w, w) - ax * ax)) > Rp + rc) break; }
+    let d = V.sub(pts[j], A); const dl = V.len(d); if (dl < 1e-9) return null; d = V.mul(d, 1 / dl);
+    const ct = V.dot(d, tp), s2 = 1 - ct * ct; if (s2 < 0.07) return null; // under ~15° off the parent: it runs along it
+    const rS = Math.min(rc * (1 + k), 0.94 * Rp), e1 = V.norm(V.sub(tp, V.mul(d, ct))), e2 = V.cross(d, e1), dperp = V.sub(d, V.mul(tp, ct));
+    const ring = []; let tmax = -Infinity, tmin = Infinity;
+    for (let q = 0; q < sides; q++) {
+      const a = q / sides * TAU, e = V.add(V.mul(e1, Math.cos(a)), V.mul(e2, Math.sin(a))), w = V.mul(e, rS), wa = V.dot(w, tp), wp = V.sub(w, V.mul(tp, wa));
+      const b = 2 * V.dot(wp, dperp), c0 = V.dot(wp, wp); let Rin = Rp * 0.95, t = 0;
+      for (let pass = 0; pass < 2; pass++) { t = (-b + Math.sqrt(Math.max(0, b * b - 4 * s2 * (c0 - Rin * Rin)))) / (2 * s2); Rin = Math.max(0, Rp + slope * (wa + ct * t)) * 0.95; }
+      const off = V.add(w, V.mul(d, t)), nP = V.norm(V.add(wp, V.mul(dperp, t))), n = V.norm(V.add(V.mul(nP, 0.62), V.mul(e, 0.38)));
+      // The parent is a bent, tapering tube, not the cylinder solved against: a vertex that came out beyond the surface as drawn
+      // (past a bend, or where the parent thins) is drawn back to just under it.
+      let p = V.add(A, off), bd = Infinity, bq = null, br = 0;
+      for (let i = 0; i < np - 1; i++) { const a0 = par.pts[i], ab = V.sub(par.pts[i + 1], a0), u = clamp(V.dot(V.sub(p, a0), ab) / (V.dot(ab, ab) || 1e-12), 0, 1), q0 = V.add(a0, V.mul(ab, u)), dq = V.len(V.sub(p, q0)); if (dq < bd) { bd = dq; bq = q0; br = lerp(par.rad[i], par.rad[i + 1], u); } }
+      if (bd > 0.97 * br && bd > 1e-12) p = V.add(bq, V.mul(V.sub(p, bq), 0.95 * br / bd));
+      ring.push({ p, n: V.len(n) > 0.5 ? n : nP, t, crotch: Math.max(0, V.dot(e, tp) * Math.sign(ct)) * Math.abs(ct) });
+      if (t > tmax) tmax = t; if (t < tmin) tmin = t;
+    }
+    if (!(tmax < dl)) return null; // the branch never clears its parent
+    ring.push(ring[0]);
+    return { A, d, e1, ring, tmax, tmin, rS, rc, j, dl, Rp };
+  }
+
+  /* One limb as a swept tube (parallel-transport frames, as core.js `tube`), with what a tree's wood needs on top of it:
+   *  o.H        the tree's height in metres (the skeleton is unit-high);
+   *  o.loops    whole turns of bark round the limb, o.scale the species' bark scale (see BARK BY GIRTH);
+   *  o.frame    the first ring's reference direction; o.ring0 a seated socket ring (limbSocket) in place of the first ring;
+   *  o.shape    (i, angle) → a radius multiplier round ring i (buttress ridges), normals following it;
+   *  o.lean     (i) → [direction, weight]: ring i's normals turned that far toward a direction (a root's toward the stem's face);
+   *  o.ringAO   (i, k) → an ambient-occlusion multiplier (junction crotches, the root collar);
+   *  o.tip      'point' closes the last segment to an apex (a live shoot's end: fewer triangles than the open ring it
+   *             replaces), 'cap' closes the last ring with a fan (cut and broken ends), o.dome how far the fan's centre stands
+   *             out (× the end radius), o.capPart its part. Fan and apex triangles take their own u at the apex, so the bark on
+   *             them is not pulled to a point. */
+  function limbTube(M, pts, radii, sides, part, aoFn, o) {
+    const n = pts.length; if (n < 2 || sides < 3) return;
+    const H = o.H, loops = o.loops || 1, scale = o.scale || 1, uK = loops * 0.5 / sides, vK = 30 / 0.7;
+    const tang = pts.map((p, i) => V.norm(V.sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])));
+    let nrm = o.frame || V.perp(tang[0]), v = 0; const rings = [];
+    for (let i = 0; i < n; i++) {
+      const t = tang[i]; nrm = V.norm(V.sub(nrm, V.mul(t, V.dot(nrm, t))));
+      const bin = V.cross(t, nrm), tile = barkTile(TAU * radii[i] * H, loops, scale);
+      if (i > 0) v += V.len(V.sub(pts[i], pts[i - 1])) / barkTile(TAU * (radii[i] + radii[i - 1]) * 0.5 * H, loops, scale);
+      const ring = [];
+      if (i === 0 && o.ring0) {
+        for (let k = 0; k <= sides; k++) { const s = o.ring0[k]; ring.push({ p: s.p, n: s.n, u: k * uK, v: (s.t - o.t0) / tile * vK, part, ao: (aoFn ? aoFn(s.p) : 1) * (o.ringAO ? o.ringAO(0, k) : 1) }); }
+        rings.push(ring); continue;
+      }
+      const ao = aoFn ? aoFn(pts[i], i / (n - 1)) : 1, lean = o.lean ? o.lean(i) : null;
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * TAU, d = V.add(V.mul(nrm, Math.cos(a)), V.mul(bin, Math.sin(a))), f = o.shape ? o.shape(i, a) : 1;
+        ring.push({ p: V.add(pts[i], V.mul(d, radii[i] * f)), n: lean && lean[1] > 0 ? V.norm(V.add(V.mul(d, 1 - lean[1]), V.mul(lean[0], lean[1]))) : d, u: k * uK, v: v * vK, part, ao: o.ringAO ? ao * o.ringAO(i, k) : ao });
+      }
+      if (o.shape) for (let k = 0; k <= sides; k++) { // a ridged ring: the normal is square to the ring's own outline
+        const a = ring[(k + sides - 1) % sides].p, b = ring[(k + 1) % sides].p, nn = V.cross(V.sub(b, a), t);
+        if (V.len(nn) > 1e-12) ring[k] = Object.assign({}, ring[k], { n: V.norm(nn) });
+      }
+      rings.push(ring);
+    }
+    const point = o.tip === 'point' && n >= 3, last = rings[n - 1], endT = tang[n - 1];
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) {
+      const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k + 1], d = rings[i + 1][k];
+      if (point && i === n - 2) M.tri(a, { p: pts[n - 1], n: V.norm(V.add(V.add(a.n, b.n), endT)), u: (a.u + b.u) / 2, v: d.v, part, ao: d.ao }, b);
+      else M.quad(a, d, c, b);
+    }
+    if (o.tip === 'cap' && radii[n - 1] > 0) {
+      const r = radii[n - 1], dome = o.dome || 0, cp = o.capPart ?? part, centre = V.add(pts[n - 1], V.mul(endT, r * dome)), vc = last[0].v + r / barkTile(TAU * r * H, loops, scale) * vK;
+      for (let k = 0; k < sides; k++) {
+        const a = last[k], b = last[k + 1], na = dome ? V.norm(V.add(a.n, V.mul(endT, 0.6))) : endT, nb = dome ? V.norm(V.add(b.n, V.mul(endT, 0.6))) : endT;
+        M.tri({ p: centre, n: endT, u: (a.u + b.u) / 2, v: vc, part: cp, ao: a.ao }, { ...a, n: na, part: cp }, { ...b, n: nb, part: cp });
+      }
+    }
+  }
+
+  /* BUTTRESSES AND SURFACE ROOTS (trunk.buttresses / trunk.buttress, trunk.roots / trunk.rootLength; all 0 unless a species
+   * opts in, and grown in with age: rootAge 0 on a sapling … 1 on an old tree). Buttress ridges are an angular modulation of
+   * the trunk's radius that decays with height — after TreeGen Studio's `ridge · (1 − t/h)^2.6` — each ridge with a strength of
+   * its own. A surface root is a short tapering tube that leaves the flare low on the stem (down a ridge where there are
+   * ridges, else on golden-angle azimuths), lies half in the ground and dives at its end. Deterministic per seed. */
+  function rootPlan(sk) {
+    if (sk.rootPlan) return sk.rootPlan;
+    const P = sk.P, T = P.trunk, H = P.heightM, age = P.rootAge ?? 1, N = age > 0 ? Math.round(clamp(T.buttresses || 0, 0, 12)) : 0, S = N ? clamp(T.buttress || 0, 0, 1) * age : 0;
+    const nR = Math.round(clamp(T.roots || 0, 0, 12) * Math.min(1, age * 1.25)), r = new Rand(hashSeed('roots', P.id, P.seed, P.stage));
+    const amp = []; for (let j = 0; j < Math.max(N, 1); j++) amp.push(0.55 + 0.9 * r.next());
+    const hB = N && S > 0 ? clamp(T.buttressHeight || P.trunk.dbh * (1.6 + 3.4 * S), 0.3, 0.3 * H) : 0, phase = r.range(0, TAU), roots = [];
+    for (let i = 0; i < nR; i++) roots.push({ ridge: N ? (N >= nR ? Math.round(i * N / nR) % N : i % N) : -1, az: N ? 0 : phase + i * 2.399963, jit: r.range(-0.25, 0.25), len: r.range(0.7, 1.3), wig: r.range(0, TAU), sway: r.range(0.04, 0.12) });
+    // ridge j stands at angle j·TAU/N round the trunk's first ring; `at` is the multiplier at angle a and height hM
+    const decay = (hM) => (hB > 0 && hM < hB ? Math.pow(1 - hM / hB, 2.6) : 0);
+    const toe = (hM) => (hB > 0 && hM < hB ? 2.2 * Math.exp(-hM / (0.12 * hB)) : 0); // the foot of a ridge sweeps out along the ground, where its root leaves it
+    const ridge = (a) => { const x = a * N / TAU, j = Math.round(x); return amp[((j % N) + N) % N] * Math.pow(Math.cos(Math.PI * (x - j)), 2); };
+    return (sk.rootPlan = { N, S, hB, amp, roots, decay, at: (a, hM) => (S > 0 ? 1 + S * ridge(a) * (1.8 * decay(hM) + toe(hM)) : 1), mean: (hM) => (S > 0 ? 1 + 0.9 * S * decay(hM) * amp.reduce((x, y) => x + y, 0) / N : 1) });
+  }
+  // The trunk's points with rings added low on the stem where the ridges change fastest (the flare is put back on them exactly).
+  function buttressRings(sk, pts, rad) {
+    const P = sk.P, H = P.heightM, R = rootPlan(sk), fl = (y) => 1 + P.trunk.flare * Math.exp(-y * H / 0.55), outP = [pts[0]], outR = [rad[0]];
+    const want = [0.08, 0.25, 0.55].map((f) => f * R.hB / H); let w = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const y0 = pts[i - 1][1], y1 = pts[i][1];
+      for (; w < want.length && want[w] < y1 - 0.03 / H; w++) {
+        const y = want[w]; if (y < y0 + 0.03 / H || !(y1 > y0)) continue;
+        const k = (y - y0) / (y1 - y0); outP.push(V.lerp(pts[i - 1], pts[i], k)); outR.push(lerp(rad[i - 1] / fl(y0), rad[i] / fl(y1), k) * fl(y));
+      }
+      outP.push(pts[i]); outR.push(rad[i]);
+    }
+    return [outP, outR];
+  }
+  function meshRoots(M, sk, frame, aoFn) {
+    const P = sk.P, H = P.heightM, R = rootPlan(sk), trunk = sk.branches[0], c0 = trunk.pts[0], Rg0 = trunk.radii[0], scale = P.bark.scale || 1;
+    const rBH = P.trunk.dbh / 2 / H, t0 = V.norm(V.sub(trunk.pts[1], c0)), nrm = V.norm(V.sub(frame, V.mul(t0, V.dot(frame, t0)))), bin = V.cross(t0, nrm);
+    for (const ro of R.roots) {
+      const a = ro.ridge >= 0 ? ro.ridge * TAU / R.N : ro.az, k = ro.ridge >= 0 ? R.at(a, 0) : 1;
+      let o = V.add(V.mul(nrm, Math.cos(a)), V.mul(bin, Math.sin(a))); o = V.norm([o[0], 0, o[2]]); const side = [-o[2], 0, o[0]];
+      const Rg = Rg0 * k, L = Math.max(0.05, (P.trunk.rootLength || 1.2) * ro.len) / H * Math.min(1, 0.5 + 0.5 * (P.rootAge ?? 1));
+      // its girth where it leaves the stem, after TreeGen Studio's anchoring roots: radius × (0.24 + 0.21·flare)
+      const rr = Math.min(0.2 * Rg, rBH * (0.24 + 0.21 * P.trunk.flare) * (1 + R.S)) * (0.85 + 0.5 * (ro.len - 0.7));
+      // [distance out from the stem's centre, height of its axis (× its radius), radius (× rr)]: it starts inside the stem under the
+      // ridge (whose foot is the web above it), comes out at the ridge's end, runs out half buried and dives.
+      const prof = [[0.8 * Rg0, 1.25, 1.3], [0.5 * (Rg0 + Rg), 0.95, 1.12], [Rg, 0.7, 0.96], [Rg + 0.26 * L, 0.38, 0.82], [Rg + 0.56 * L, 0.1, 0.6], [Rg + 0.82 * L, -0.2, 0.38], [Rg + L, -0.9, 0.14]];
+      const pts = prof.map(([rho, y]) => { const s = Math.max(0, rho - Rg) / L, wob = Math.sin(ro.wig + s * 3.3) * ro.sway * L * s + ro.jit * L * s * s; return [c0[0] + o[0] * rho + side[0] * wob, c0[1] + y * rr, c0[2] + o[2] * rho + side[2] * wob]; });
+      const rad = prof.map((q) => q[2] * rr), sides = rr * H > 0.035 ? 5 : 4;
+      const face = V.norm([o[0], 0.45, o[2]]); // the stem's own face where the root leaves it: the root's first rings are lit as that is, so the join does not read as a cut
+      limbTube(M, pts, rad, sides, PART.BARK, aoFn, { H, loops: barkLoops(TAU * rr * H, scale), scale, tip: 'point', frame: [0, 1, 0], lean: (i) => [face, [0.6, 0.5, 0.3, 0.12][i] || 0], ringAO: (i) => 0.6 + 0.4 * Math.min(1, i / 3) });
+    }
+  }
+
   function meshTree(sk, lod, quality = 1) {
     const P = sk.P, H = P.heightM, M = new MeshBuilder(lod === 0 ? 1 << 15 : 1 << 12), conifer = P.type === 'conifer';
     const detail = clamp(quality, 0.2, 3);
@@ -1197,6 +1366,9 @@
     }
     const shade = sk.shade;
     const barkAO = (p) => clamp(0.55 + 0.45 * Math.min(1, p[1] * 3) * (conifer && p[1] > sk.cb ? 0.8 : 1), 0.4, 1) * (0.4 + 0.6 * shade(p));
+    // Limbs. `meshed` keeps each limb as it was drawn at this level, so a child's socket is seated on the surface that is there.
+    const meshed = new Map(), scale = P.bark.scale || 1, trunk = sk.branches[0], RP = rootPlan(sk), probe = sk.probe;
+    let trunkFrame = null;
     for (const br of sk.branches) {
       if (br.level > maxLevel) continue;
       let pts = br.pts, rad = br.radii;
@@ -1210,9 +1382,43 @@
       // Pipe-model twigs are thicker where they carry foliage, so the cut is raised to spend about the same triangles.
       if (lod === 0 && br.level >= 2 && rad[0] * H < (conifer ? 0.012 : br.level >= 3 ? 0.009 : 0.004) * twigCut) continue;
       const part = br.dead ? PART.DEAD : PART.BARK;
-      const sides = Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
-      tube(M, pts, rad, sides, part, barkAO, { cap: br.level === 0 && br.broken, capPart: PART.DEAD });
+      let sides = Math.min(sidesFor(rad[0] * H, lod), br.level === 0 ? 99 : br.level === 1 ? (conifer ? 4 : 7) : br.level === 2 ? 4 : 3);
+      if (br.level === 0) {
+        // The trunk: turns of bark from its girth at breast height; buttress ridges (their mean swelling at the coarser levels,
+        // which have too few sides to carry them); a broadleaf's fork closed over with a low dome between its stems.
+        const o = { H, scale, loops: barkLoops(TAU * rad[Math.min(rad.length - 1, Math.round(Math.min(0.5, 1.3 / H) / Math.max(pts[pts.length - 1][1], 1e-6) * (rad.length - 1)))] * H, scale) };
+        if (RP.S > 0) {
+          if (lod === 0) { sides = Math.max(sides, RP.N * (RP.N <= 6 ? 3 : 2)); [pts, rad] = buttressRings(sk, pts, rad); o.shape = (i, a) => RP.at(a, pts[i][1] * H); o.ringAO = (i, k) => { const hM = pts[i][1] * H, d = RP.decay(hM); return d > 0 ? 1 - 0.3 * d * (1 - Math.min(1, (RP.at(k / sides * TAU, hM) - 1) / (1.8 * RP.S * d + 1e-6))) : 1; }; }
+          else rad = rad.map((r, i) => r * RP.mean(pts[i][1] * H));
+        }
+        o.frame = trunkFrame = V.perp(V.norm(V.sub(pts[1], pts[0])));
+        meshed.set(br.id, { pts, rad });
+        if (br.broken) Object.assign(o, { tip: 'cap', capPart: PART.DEAD });
+        else if (!conifer && lod === 0) { const n = pts.length, r = rad[n - 1], t = V.norm(V.sub(pts[n - 1], pts[n - 2])); pts = pts.concat([V.add(pts[n - 1], V.mul(t, r * 0.3))]); rad = rad.concat([r * 0.82]); Object.assign(o, { tip: 'cap', dome: 0.42 }); }
+        limbTube(M, pts, rad, sides, part, barkAO, o);
+        continue;
+      }
+      const par = meshed.get(br.parent), o = { H, scale, loops: barkLoops(TAU * rad[0] * H, scale), tip: br.dead && rad[rad.length - 1] * H > 0.008 ? 'cap' : br.dead || br.terminal ? 'point' : null, dome: 0.35 }; // a shoot that carries others keeps its end ring: they are seated on it
+      if (par && br.parent === trunk.id && !conifer && (br.attach ?? 1) >= 0.999) {
+        // A stem of the fork: set out from the trunk's centre so that its outer side runs on from the trunk's.
+        const n = par.pts.length, tp = V.norm(V.sub(par.pts[n - 1], par.pts[n - 2])), d = V.norm(V.sub(pts[1], pts[0])), out = V.sub(d, V.mul(tp, V.dot(d, tp)));
+        if (V.len(out) > 0.05) { pts = pts.slice(); pts[0] = V.add(pts[0], V.mul(V.norm(out), Math.max(0, par.rad[n - 1] - rad[0]) * 0.9)); }
+      } else if (par && lod < 2 && br.level <= 2) {
+        const K = COLLAR[br.level], so = limbSocket(par, pts, rad, sides, K);
+        if (so) {
+          // The seated ring, then (near, on a limb off the trunk) one ring where the collar has eased most of the way back, then the limb.
+          const lenM = (br.length || so.dl) * H, rM = so.rc * H, np = [V.add(so.A, V.mul(so.d, so.tmax))], nr = [so.rS], tMid = (so.tmax + so.tmin) / 2, t1 = so.tmax + 0.8 * so.rc;
+          const eased = lod === 0 && br.level === 1 && rM >= COLLAR_RING_M && t1 < so.dl - 0.6 * so.rc; // (a thin limb's collar is carried by its seated ring alone)
+          if (eased) { np.push(V.add(so.A, V.mul(so.d, t1))); nr.push(so.rc * collarProfile((t1 - tMid) * H, rM, lenM, br.level)); }
+          for (let i = so.j; i < pts.length; i++) { np.push(pts[i]); nr.push(i === so.j ? rad[i] * collarProfile((so.dl - tMid) * H, rM, lenM, br.level) : rad[i]); }
+          pts = np; rad = nr; Object.assign(o, { frame: so.e1, ring0: so.ring, t0: so.tmax, ringAO: (i, k) => (i === 0 ? 0.74 - 0.3 * so.ring[k].crotch : i === 1 && eased ? 0.9 : 1) });
+          if (probe) probe.push({ id: br.id, level: br.level, lod, parent: br.parent, A: so.A, Rp: so.Rp, rc: so.rc, rS: so.rS, ring: so.ring.map((s) => s.p), par });
+        }
+      }
+      meshed.set(br.id, { pts, rad });
+      limbTube(M, pts, rad, sides, part, barkAO, o);
     }
+    if (lod === 0 && RP.roots.length) meshRoots(M, sk, trunkFrame, barkAO);
     const regions = VA.regionsFor(P.render.atlas), tufts = cards.length > 0 && !!cards[0].tuft, shoots = cards.length > 0 && !!cards[0].shoot;
     const rng = new Rand(hashSeed('crown', P.id, P.seed, P.stage, lod));
     // The near level keeps every card up to the budget; beyond it cards are dropped evenly (by their `keep` draw)
@@ -1393,5 +1599,5 @@
     };
   }
 
-  return { TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
+  return { barkLoops, barkTile, collarProfile, limbSocket, rootPlan, BARK_TILE_M, TREE_PRESETS, SHRUB_PRESETS, WORLD_PRESETS, SPECIES_PACKS, registerSpecies, registerPack, allTrees, speciesMeta, lookalike, isConifer, palmPreset, schemaFor, palmSkeleton, meshPalm, presetOf, STAGE_MODS, STAGES, TREE_SCHEMA, GROWTH_FORMS, formsFor, resolveTreeParams, growTree, meshTree, generateTree, treeMaterial, crownProfile, nominalHeight, dbhFor, getPath, setPath };
 });

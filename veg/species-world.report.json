@@ -3,12 +3,12 @@
  "source": "threejs-tree-gen 2.17.3",
  "licence": "Copyright (c) 2026 SamG-Coder and contributors",
  "read": 663,
- "imported": 257,
+ "imported": 258,
  "byTranche": {
   "Acadian and north-eastern North America": 27,
   "North America": 91,
   "Europe": 72,
-  "Asia (temperate)": 62,
+  "Asia (temperate)": 63,
   "Palms": 5
  },
  "fit": {
@@ -327,7 +327,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_hophornbeam",
@@ -345,7 +345,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "shagbark_hickory",
@@ -354,7 +354,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_beech",
@@ -363,7 +363,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "sassafras",
@@ -407,8 +407,8 @@
    "latin": "Ulmus americana",
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": "weeping"
+   "atlas": "elm",
+   "notes": "weeping; buttress roots when old"
   },
   {
    "id": "black_tupelo",
@@ -435,7 +435,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "striped_maple",
@@ -515,7 +515,7 @@
    "latin": "Carpinus caroliniana",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "elm",
    "notes": ""
   },
   {
@@ -552,7 +552,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "california_buckeye",
@@ -570,7 +570,7 @@
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "flowering_dogwood",
@@ -587,7 +587,7 @@
    "latin": "Magnolia virginiana",
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -669,7 +669,7 @@
    "from": "src/plants/specimens.js",
    "lookalike": "smaple",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "pagoda_dogwood",
@@ -696,7 +696,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "eastern_cottonwood",
@@ -714,7 +714,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "bfir",
    "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray"
+   "notes": "scale-leaved: the cedar spray; fluted, buttressed bole"
   },
   {
    "id": "blue_spruce",
@@ -741,16 +741,16 @@
    "from": "src/rules.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "american_tulip_tree",
    "name": "American Tulip Tree",
    "latin": "Liriodendron tulipifera",
    "from": "src/rules.js",
-   "lookalike": "smaple",
-   "atlas": "maple",
-   "notes": "leaf outline approximated (tulip); drawn in autumn colour in the source: summer is a plain green here"
+   "lookalike": "ybirch",
+   "atlas": "tulip",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "great_basin_bristlecone_pine",
@@ -777,7 +777,7 @@
    "from": "src/rules.js",
    "lookalike": "bfir",
    "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray"
+   "notes": "scale-leaved: the cedar spray; buttress roots when old"
   },
   {
    "id": "southern_live_oak",
@@ -785,8 +785,8 @@
    "latin": "Quercus virginiana",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "magnolia",
+   "notes": "buttress roots when old"
   },
   {
    "id": "swamp_white_oak",
@@ -795,7 +795,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "post_oak",
@@ -804,7 +804,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "chestnut_oak",
@@ -813,7 +813,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "chinkapin_oak",
@@ -821,8 +821,8 @@
    "latin": "Quercus muehlenbergii",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "overcup_oak",
@@ -831,7 +831,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "pin_oak",
@@ -840,7 +840,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "scarlet_oak",
@@ -849,7 +849,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_oak",
@@ -858,7 +858,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "shumard_oak",
@@ -867,7 +867,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "willow_oak",
@@ -876,7 +876,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "cherrybark_oak",
@@ -885,7 +885,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "southern_red_oak",
@@ -894,7 +894,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "coast_live_oak",
@@ -912,7 +912,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "california_black_oak",
@@ -921,7 +921,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "garry_oak",
@@ -930,7 +930,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "canyon_live_oak",
@@ -938,8 +938,8 @@
    "latin": "Quercus chrysolepis",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "magnolia",
+   "notes": "buttress roots when old"
   },
   {
    "id": "gambel_oak",
@@ -957,7 +957,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_maple",
@@ -1020,7 +1020,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "rpine",
    "atlas": "rpine",
-   "notes": "thinned to the triangle budget"
+   "notes": ""
   },
   {
    "id": "coulter_pine",
@@ -1244,8 +1244,8 @@
    "latin": "Ulmus rubra",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "rock_elm",
@@ -1253,8 +1253,8 @@
    "latin": "Ulmus thomasii",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "hackberry",
@@ -1262,8 +1262,8 @@
    "latin": "Celtis occidentalis",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "sugarberry",
@@ -1271,8 +1271,8 @@
    "latin": "Celtis laevigata",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "pumpkin_ash",
@@ -1290,7 +1290,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "bitternut_hickory",
@@ -1299,7 +1299,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "shellbark_hickory",
@@ -1308,7 +1308,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "mockernut_hickory",
@@ -1317,7 +1317,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "ash",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "black_locust",
@@ -1353,7 +1353,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "fluted, buttressed bole"
   },
   {
    "id": "sourwood",
@@ -1370,7 +1370,7 @@
    "latin": "Ilex opaca",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -1416,7 +1416,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "carob",
@@ -1433,8 +1433,8 @@
    "latin": "Celtis australis",
    "from": "src/plants/field.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "strawberry_tree",
@@ -1479,7 +1479,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "holm_oak",
@@ -1488,7 +1488,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "aleppo_pine",
@@ -1515,7 +1515,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "willow",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "small_leaved_lime",
@@ -1524,7 +1524,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "silver_birch",
@@ -1587,7 +1587,7 @@
    "from": "src/rules.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "italian_stone_pine",
@@ -1668,7 +1668,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": "thinned to the triangle budget"
+   "notes": "buttress roots when old; thinned to the triangle budget"
   },
   {
    "id": "turkey_oak",
@@ -1677,7 +1677,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "redoak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "downy_oak",
@@ -1686,7 +1686,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "hungarian_oak",
@@ -1695,7 +1695,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "pyrenean_oak",
@@ -1704,7 +1704,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "portuguese_oak",
@@ -1712,7 +1712,7 @@
    "latin": "Quercus faginea",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -1721,7 +1721,7 @@
    "latin": "Quercus coccifera",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -1731,7 +1731,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "smaple",
    "atlas": "maple",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "tatar_maple",
@@ -1829,7 +1829,7 @@
    "latin": "Sorbus aria",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -1856,7 +1856,7 @@
    "latin": "Prunus padus",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -1901,8 +1901,8 @@
    "latin": "Ulmus laevis",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "wych_elm",
@@ -1910,8 +1910,8 @@
    "latin": "Ulmus glabra",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "field_elm",
@@ -1919,8 +1919,8 @@
    "latin": "Ulmus minor",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "large_leaved_lime",
@@ -1929,7 +1929,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "silver_lime",
@@ -1938,7 +1938,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "oriental_hackberry",
@@ -1946,7 +1946,7 @@
    "latin": "Celtis tournefortii",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "elm",
    "notes": ""
   },
   {
@@ -1964,7 +1964,7 @@
    "latin": "Salix caprea",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -2009,7 +2009,7 @@
    "latin": "Ostrya carpinifolia",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "elm",
    "notes": ""
   },
   {
@@ -2064,7 +2064,7 @@
    "from": "src/plants/field.js",
    "lookalike": "smaple",
    "atlas": "palmate",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_cedar",
@@ -2082,7 +2082,7 @@
    "from": "src/plants/regions.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "paperbark_maple",
@@ -2117,8 +2117,8 @@
    "latin": "Zelkova serrata",
    "from": "src/plants/woodlands.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+   "atlas": "elm",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here; buttress roots when old"
   },
   {
    "id": "dawn_redwood",
@@ -2127,7 +2127,7 @@
    "from": "src/plants/woodlands.js",
    "lookalike": "tamarack",
    "atlas": "tamarack",
-   "notes": ""
+   "notes": "fluted, buttressed bole"
   },
   {
    "id": "cherry_bloom",
@@ -2157,6 +2157,15 @@
    "notes": "drawn in autumn colour in the source: summer is a plain green here"
   },
   {
+   "id": "ginkgo",
+   "name": "Ginkgo",
+   "latin": "Ginkgo biloba",
+   "from": "src/rules.js",
+   "lookalike": "ybirch",
+   "atlas": "ginkgo",
+   "notes": "drawn in autumn colour in the source: summer is a plain green here"
+  },
+  {
    "id": "japanese_black_pine",
    "name": "Japanese Black Pine",
    "latin": "Pinus thunbergii",
@@ -2180,8 +2189,8 @@
    "latin": "Quercus acutissima",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_emperor_oak",
@@ -2190,7 +2199,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "mongolian_oak",
@@ -2199,7 +2208,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "oak",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "konara_oak",
@@ -2208,7 +2217,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "birch",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_evergreen_oak",
@@ -2225,8 +2234,8 @@
    "latin": "Quercus glauca",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "magnolia",
+   "notes": "buttress roots when old"
   },
   {
    "id": "fullmoon_maple",
@@ -2432,8 +2441,8 @@
    "latin": "Zelkova schneideriana",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "chinese_elm",
@@ -2441,8 +2450,8 @@
    "latin": "Ulmus parvifolia",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "siberian_elm",
@@ -2450,7 +2459,7 @@
    "latin": "Ulmus pumila",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -2459,8 +2468,8 @@
    "latin": "Ulmus davidiana",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
-   "notes": ""
+   "atlas": "elm",
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_hornbeam",
@@ -2487,7 +2496,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
    "atlas": "round",
-   "notes": ""
+   "notes": "buttress roots when old"
   },
   {
    "id": "japanese_snowbell",
@@ -2495,7 +2504,7 @@
    "latin": "Styrax japonicus",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -2548,9 +2557,9 @@
    "name": "Chinese Tulip Tree",
    "latin": "Liriodendron chinense",
    "from": "src/plants/tree-records.js",
-   "lookalike": "smaple",
-   "atlas": "maple",
-   "notes": "leaf outline approximated (tulip)"
+   "lookalike": "ybirch",
+   "atlas": "tulip",
+   "notes": "buttress roots when old"
   },
   {
    "id": "kobushi_magnolia",
@@ -2558,7 +2567,7 @@
    "latin": "Magnolia kobus",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -2567,7 +2576,7 @@
    "latin": "Magnolia stellata",
    "from": "src/plants/tree-records.js",
    "lookalike": "ybirch",
-   "atlas": "birch",
+   "atlas": "magnolia",
    "notes": ""
   },
   {
@@ -2630,7 +2639,7 @@
   "translatable, but outside the first tranche (…)": 278,
   "a conifer we have no foliage picture for (…)": 4,
   "leaf form not represented": 28,
-  "a palm outside the first five (…)": 35,
+  "a palm outside the first five (…)": 34,
   "aerial roots and a spreading fig habit grown by code of its own": 7,
   "an araucarian or podocarp foliage we have no picture for": 9,
   "prop roots grown by code of its own": 3,
@@ -3838,11 +3847,6 @@
    "name": "Coast Redwood",
    "latin": "Sequoia sempervirens",
    "why": "translatable, but outside the first tranche (temperate North America, Europe and Asia): tropical or southern-hemisphere"
-  },
-  {
-   "name": "Ginkgo",
-   "latin": "Ginkgo biloba",
-   "why": "a palm outside the first five (the palm grower takes any feather or fan palm: add its botanical name to PALMS)"
   },
   {
    "name": "Monkey Puzzle",

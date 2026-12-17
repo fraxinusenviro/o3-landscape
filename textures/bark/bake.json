@@ -1,0 +1,142 @@
+{
+ "generated": "tools/bake-treegen-textures.mjs",
+ "source": "threejs-tree-gen 2.17.3",
+ "licence": "MIT, Copyright (c) 2026 SamG-Coder and contributors",
+ "painters": "src/maps.js generateMaps (src/bark.js, src/bark-patterns.js, the leaf painter, src/leaf-design.js)",
+ "size": 512,
+ "tint": "#a0a0a0",
+ "tiles": [
+  {
+   "id": "furrowed",
+   "from": "English Oak",
+   "family": "furrowed",
+   "avg": [
+    0.465,
+    0.48,
+    0.493
+   ],
+   "seam": 1.02
+  },
+  {
+   "id": "plate",
+   "from": "Scots Pine",
+   "family": "plate",
+   "avg": [
+    0.466,
+    0.476,
+    0.486
+   ],
+   "seam": 0.93
+  },
+  {
+   "id": "scaly",
+   "from": "Norway Spruce",
+   "family": "scaly",
+   "avg": [
+    0.524,
+    0.547,
+    0.569
+   ],
+   "seam": 0.99
+  },
+  {
+   "id": "smoothbark",
+   "from": "American Beech",
+   "family": "smooth",
+   "avg": [
+    0.59,
+    0.615,
+    0.64
+   ],
+   "seam": 1.02
+  },
+  {
+   "id": "lenticel",
+   "from": "Southern Magnolia",
+   "family": "lenticel",
+   "avg": [
+    0.542,
+    0.556,
+    0.571
+   ],
+   "seam": 0.95
+  },
+  {
+   "id": "shaggy",
+   "from": "Shagbark Hickory",
+   "family": "shaggy",
+   "avg": [
+    0.514,
+    0.529,
+    0.542
+   ],
+   "seam": 0.95
+  },
+  {
+   "id": "fibrous",
+   "from": "Western Redcedar",
+   "family": "fibrous",
+   "avg": [
+    0.524,
+    0.535,
+    0.545
+   ],
+   "seam": 0.99
+  },
+  {
+   "id": "ringed",
+   "from": "Coconut Palm",
+   "family": "ringed",
+   "avg": [
+    0.546,
+    0.568,
+    0.59
+   ],
+   "seam": 1
+  },
+  {
+   "id": "mottled",
+   "from": "American Sycamore",
+   "family": "lace",
+   "avg": [
+    0.659,
+    0.642,
+    0.641
+   ],
+   "seam": 1.08
+  },
+  {
+   "id": "cork",
+   "from": "Cork Oak",
+   "family": "cork",
+   "avg": [
+    0.425,
+    0.447,
+    0.468
+   ],
+   "seam": 0.85
+  },
+  {
+   "id": "reticulate",
+   "from": "White Ash",
+   "family": "diamond",
+   "avg": [
+    0.424,
+    0.437,
+    0.449
+   ],
+   "seam": 1.01
+  },
+  {
+   "id": "block",
+   "from": "Black Tupelo",
+   "family": "block",
+   "avg": [
+    0.453,
+    0.468,
+    0.482
+   ],
+   "seam": 1
+  }
+ ]
+}

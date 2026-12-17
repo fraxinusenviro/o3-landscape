@@ -1,6 +1,6 @@
 /* Procedural Vegetation Engine — the foliage atlas (VegAtlas).
  *
- * One 2048 × 6400 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
+ * One 2048 × 6912 texture, painted once at start-up on a 2D canvas, that every textured foliage card in the
  * explorer samples: conifer shoots (spruce, fir, hemlock and tamarack branchlets, pine tufts),
  * broadleaf leaf clusters (sugar maple, red maple, birch), fern fronds, forest-floor forbs
  * and the understorey shrub. The LAYOUT (which rectangle holds what, as UV regions) is pure data and
@@ -9,7 +9,11 @@
  *
  * Painting is deterministic (seeded); the texture is the same on every load and every machine. The conifers' pictures
  * can instead come from image files (CONIFER_PICTURES, textures/conifers/): the page draws the atlas first, then
- * repaints it with whatever pictures it could read, a painted one standing in for any it could not.
+ * repaints it with whatever pictures it could read, a painted one standing in for any it could not. The world species'
+ * broadleaf sprays can carry baked leaves in the same way (LEAF_ART, textures/leaves/), a drawn leaf standing in.
+ *
+ * It also holds the list of BARK LAYERS (BARK_TILES, textures/bark/): which layers of the renderers' bark texture array are
+ * baked tiles, the files they come from, and the layer that stands in for one whose file cannot be read.
  */
 (function (root, factory) {
   const m = factory();
@@ -17,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const ATLAS_W = 2048, ATLAS_H = 6400;
+  const ATLAS_W = 2048, ATLAS_H = 6912;
   // Atlas regions in pixels [x0, y0, x1, y1]
   const PX = {
     spruce: [0, 0, 1000, 512],
@@ -52,6 +56,13 @@
     cedar: [0, 5888, 1024, 6400],
     redoak: [[1024, 5888, 1536, 6400]],
     palmate: [[1536, 5888, 2048, 6400]],
+    // A fourth row, added below 6400 in the same way (nothing above moved): leaf forms the sprays above did not have. An elm's
+    // lopsided, doubly toothed oval (also hornbeam, hackberry, zelkova); a magnolia's large entire ellipse (also laurel-leaved
+    // trees: bay, tupelo, persimmon); the tulip tree's four-lobed, cut-off leaf; the ginkgo's fan.
+    elm: [[0, 6400, 512, 6912]],
+    magnolia: [[512, 6400, 1024, 6912]],
+    tulip: [[1024, 6400, 1536, 6912]],
+    ginkgo: [[1536, 6400, 2048, 6912]],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -64,6 +75,7 @@
     hemlock: PX.hemlock.map((p) => region(p, 2)), tamarack: PX.tamarack.map((p) => region(p, 2)),
     oak: PX.oak.map((p) => region(p)), ash: PX.ash.map((p) => region(p)), willow: PX.willow.map((p) => region(p)), round: PX.round.map((p) => region(p)),
     redoak: PX.redoak.map((p) => region(p)), palmate: PX.palmate.map((p) => region(p)), cedar: region(PX.cedar),
+    elm: PX.elm.map((p) => region(p)), magnolia: PX.magnolia.map((p) => region(p)), tulip: PX.tulip.map((p) => region(p)), ginkgo: PX.ginkgo.map((p) => region(p)),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
   REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W; REG.cedar.u0 = PX.cedar[0] / ATLAS_W;
@@ -791,8 +803,37 @@
       hw: (t) => 0.2 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.85) },
     palmate: { L0: 50, step: 42, pair: true, pet: [14, 24], fwd: 0.1, wide: 0.7, cA: [38, 78, 30], cB: [80, 120, 44], vein: 0, fingers: 6,
       hw: (t) => 0.2 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.55)), 0.85) * (1 + 0.04 * tri(14 * t)) },
+    // The fourth row's leaves, drawn (what stands in when textures/leaves/<kind>.png cannot be read):
+    elm: { L0: 30, step: 15, pair: false, pet: [2, 4], fwd: 0.35, wide: 0.33, cA: [40, 80, 30], cB: [84, 124, 46], vein: 7,
+      hw: (t) => 0.31 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.78)), 0.78) * (1 + 0.06 * tri(22 * t)) },
+    magnolia: { L0: 46, step: 24, pair: false, pet: [5, 9], fwd: 0.4, wide: 0.29, cA: [26, 62, 30], cB: [62, 104, 44], vein: 6,
+      hw: (t) => 0.275 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.9)), 0.8) },
+    tulip: { L0: 30, step: 24, pair: false, pet: [12, 20], fwd: 0.15, wide: 0.55, cA: [42, 84, 30], cB: [90, 130, 46], vein: 3,
+      hw: (t) => (0.34 * smoothstep(0, 0.035, t) * (1 - 0.42 * smoothstep(0.3, 0.46, t)) + 0.33 * smoothstep(0.44, 0.6, t)) * Math.pow(Math.max(0, 1 - smoothstep(0.82, 1, t)), 0.6) },
+    ginkgo: { L0: 22, step: 13, pair: false, pet: [9, 15], fwd: 0.2, wide: 0.62, cA: [48, 90, 30], cB: [104, 140, 50], vein: 0,
+      hw: (t) => 0.62 * smoothstep(0, 0.07, t) * Math.pow(Math.max(0, 1 - t), 0.85) * (1 + 0.03 * tri(9 * t)) },
   };
-  function paintLeafSpray(ctx, ox, oy, r, kind, nctx) {
+  /* BAKED LEAVES for those sprays (textures/leaves/<kind>.png): sprite sheets of `cells` leaves, each standing stalk-end down at
+   * the bottom centre of a 128 × 184 cell, like the scanned leaves' sheets (prepareScans reads both). They were painted offline
+   * by TreeGen Studio's leaf painter (tools/bake-treegen-textures.mjs; MIT, see textures/README.md) — one green; the renderer
+   * gives each species and season its colour. `blade`: the share of a cell's height that is blade (the rest stalk or empty);
+   * `tone` (at most 1: it can only darken) brings the sprite to the value of the drawn leaf it replaces. A compound leaf's sprite (ash, palmate) is the WHOLE
+   * leaf. A kind whose file cannot be read keeps its drawn leaves (LEAF_SPRAYS). test/barktiles.test.js holds this list to
+   * the files and to the bake's own record (textures/leaves/bake.json). */
+  const LEAF_ART = {
+    oak: { cells: 4, blade: 0.91, tone: [0.92, 0.97, 0.86] }, redoak: { cells: 4, blade: 0.79, tone: [0.82, 0.89, 0.83] }, ash: { cells: 4, blade: 0.73, tone: [0.88, 0.96, 0.84] },
+    willow: { cells: 4, blade: 0.92, tone: [1, 1, 1] }, round: { cells: 4, blade: 0.54, tone: [1, 1, 0.89] }, palmate: { cells: 4, blade: 0.61, tone: [0.86, 0.97, 0.78] },
+    elm: { cells: 4, blade: 0.91, tone: [0.96, 1, 0.93] }, magnolia: { cells: 2, blade: 0.88, tone: [0.91, 0.97, 1.0] }, tulip: { cells: 4, blade: 0.48, tone: [0.95, 1, 0.85] }, ginkgo: { cells: 4, blade: 0.47, tone: [0.95, 0.97, 0.79] },
+  };
+  for (const k in LEAF_ART) LEAF_ART[k].file = 'textures/leaves/' + k + '.png';
+  /* Read the baked leaves: `loadImage(src)` resolves to an image. Resolves to { kind: prepared scans } for buildAtlas's `scans`,
+   * with whatever could be read; a kind whose file is missing is left out (and drawn). */
+  async function loadLeafArt(loadImage, canvasFactory) {
+    const out = {};
+    await Promise.all(Object.entries(LEAF_ART).map(async ([k, a]) => { try { out[k] = prepareScans(await loadImage(a.file), a.cells, a.blade, a.tone, canvasFactory); } catch (e) { /* drawn instead */ } }));
+    return out;
+  }
+  function paintLeafSpray(ctx, ox, oy, r, kind, nctx, scans) {
     const K = LEAF_SPRAYS[kind], S = 512, cx = ox + S / 2, cy = oy + S / 2;
     // one blade (or leaflet) of length L standing up from the origin, as a path on context c
     const blade = (c, L) => { const N = 44; c.moveTo(0, -L); for (let i = 1; i <= N; i++) { const t = i / N; c.lineTo(K.hw(t) * L, -(1 - t) * L); } for (let i = N - 1; i >= 0; i--) { const t = i / N; c.lineTo(-K.hw(t) * L, -(1 - t) * L); } c.closePath(); };
@@ -827,6 +868,19 @@
     for (const t of twigs) { ctx.strokeStyle = t.w > 2 ? '#4b3a26' : '#55452b'; ctx.lineWidth = t.w; ctx.lineCap = 'round'; ctx.beginPath(); t.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
     leaves.sort((a, b) => a.depth - b.depth);
     const cA = K.cA, cB = K.cB, mixc = (t, m) => `rgb(${clamp((cA[0] + (cB[0] - cA[0]) * t) * m, 0, 255) | 0},${clamp((cA[1] + (cB[1] - cA[1]) * t) * m, 0, 255) | 0},${clamp((cA[2] + (cB[2] - cA[2]) * t * (t > 0.7 ? 0.8 : 1)) * m, 0, 255) | 0})`;
+    if (scans) {
+      /* BAKED LEAVES (LEAF_ART): the same twigs carry a picture of each leaf in place of the drawn one, hung from its node by
+       * the stalk in the picture, as the maples' scanned leaves are (paintMapleCluster). A compound leaf's picture is the whole
+       * leaf. Deep leaves use a darker copy; each lays a contact shadow from its own outline; the tilt canvas takes the outline
+       * in one of a few lean directions. */
+      for (const f of leaves) {
+        const q = scans.leaves[(r() * scans.leaves.length) | 0], Hs = f.L / scans.blade * (1.02 + 0.12 * r()), Ws = Hs * q.w / q.h, lvl = clamp(Math.round(f.depth * (q.shades.length - 1) + (r() - 0.5)), 0, q.shades.length - 1);
+        ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 0.24 + 0.2 * f.depth; ctx.translate(f.bx + 2.2, f.by + 3.2); ctx.rotate(f.rot); ctx.drawImage(q.sil, -Ws * 0.55, -Hs * 1.08, Ws * 1.1, Hs * 1.1); ctx.restore();
+        ctx.save(); ctx.translate(f.bx, f.by); ctx.rotate(f.rot); if (r() < 0.5) ctx.scale(-1, 1); ctx.drawImage(q.shades[lvl], -Ws / 2, -Hs, Ws, Hs); ctx.restore();
+        if (nctx) { nctx.save(); nctx.translate(f.bx, f.by); nctx.rotate(f.rot); nctx.drawImage(q.tilts[(r() * q.tilts.length) | 0], -Ws / 2, -Hs, Ws, Hs); nctx.restore(); }
+      }
+      return;
+    }
     for (const f of leaves) {
       ctx.strokeStyle = 'rgba(96,110,50,0.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.bx, f.by); ctx.lineTo(f.x, f.y); ctx.stroke();
       ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.translate(f.x + 2.2, f.y + 3.2); ctx.rotate(f.rot); leafPath(ctx, f.L * 1.1); ctx.fillStyle = `rgba(4,16,8,${0.22 + 0.2 * f.depth})`; ctx.fill(); ctx.restore();
@@ -880,7 +934,8 @@
   }
 
   /* Paint the whole atlas. `canvasFactory(w, h)` returns a canvas (document or OffscreenCanvas). `scans` (optional) holds
-   * prepared scanned leaves by species — { maple, redmaple, birch } from prepareScans; a species without them is drawn.
+   * prepared leaf pictures by spray — { maple, redmaple, birch } scanned (prepareScans) and the world sprays' baked leaves
+   * (loadLeafArt: oak, ash, elm …); a spray without them is drawn.
    * `pictures` (optional) holds conifer pictures read from CONIFER_PICTURES' files: { rspruce: [{ img, depth }, …], … }, in
    * the order of the species' regions; a picture that is missing is painted. */
   function buildAtlas(canvasFactory, scans, pictures) {
@@ -900,7 +955,7 @@
     clip(PX.shrub, 6, () => paintShrubCluster(ctx, PX.shrub[0], PX.shrub[1], r));
     const rf = rng(5531); clip(PX.flat, 6, () => paintFlatSpray(ctx, PX.flat[0], PX.flat[1], rf));
     // The world species' sprays, each from its own seed: the draws above are not disturbed, so the earlier pictures are unchanged.
-    for (const [k, seed] of [['oak', 8111], ['redoak', 8219], ['ash', 8311], ['willow', 8419], ['round', 8521], ['palmate', 8623]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 6, () => paintLeafSpray(ctx, p[0], p[1], rt, k, nctx)); });
+    for (const [k, seed] of [['oak', 8111], ['redoak', 8219], ['ash', 8311], ['willow', 8419], ['round', 8521], ['palmate', 8623], ['elm', 8807], ['magnolia', 8923], ['tulip', 9029], ['ginkgo', 9133]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 6, () => paintLeafSpray(ctx, p[0], p[1], rt, k, nctx, scans[k])); });
     { const rt = rng(8731); clip(PX.cedar, 6, () => paintCedarSpray(ctx, PX.cedar[0], PX.cedar[1], rt)); }
     // Conifer pictures: from a file where one was read (its depth map drawn alongside), else painted.
     let dctx = null; const toned = [];
@@ -922,7 +977,7 @@
     // Average opaque colour per region (solid crown mass, distant models), then bleed it
     // into transparent texels so mipmaps don't darken the cut-out edges.
     const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack,
-      oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar] };
+      oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar], elm: PX.elm, magnolia: PX.magnolia, tulip: PX.tulip, ginkgo: PX.ginkgo };
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {
       const s = [0, 0, 0]; let n = 0;
@@ -950,5 +1005,63 @@
     return { width: ATLAS_W, height: ATLAS_H, pixels: new Uint8Array(d.buffer), relief, avg };
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, prepareScans };
+  /* THE BARK LAYERS. The renderers draw stems from one texture array, a layer per kind of bark (colour in rgb, relief in alpha;
+   * a species names its layer and a tint: `bark.layer`, `bark.tint` in veg/trees.js). Layers 0–6 are the explorer's own
+   * (app.js): 0 spruce, 1 maple, 2 dead wood, 3 white birch, 4 smooth (fir), 5 rock, 6 yellow birch — photographs, and the two
+   * birches painted. Layers 7 onward are BAKED TILES: textures/bark/<id>.webp with its relief <id>_h.webp, 512 × 512, painted
+   * offline by TreeGen Studio's bark painter in a neutral grey (tools/bake-treegen-textures.mjs; MIT, see textures/README.md),
+   * so a tile takes a species' colour from its tint: tint = the bark's colour ÷ the tile's `avg`.
+   * `fallback`: the layer whose picture stands in when a tile's file cannot be read (brought to the tile's average colour, so
+   * the tint still gives the species' colour) — a stem is never drawn from an empty layer. THE ORDER IS THE LAYER NUMBER: add
+   * new tiles at the end. test/barktiles.test.js holds this list to the files, the bake's record and every species' layer. */
+  const BARK_BASE = ['spruce', 'maple', 'dead', 'birch', 'smooth', 'rock', 'ybirch'];
+  const BARK_TILES = [
+    { id: 'furrowed', layer: 7, fallback: 1, avg: [0.465, 0.48, 0.493], from: 'English Oak', about: 'deep interlacing furrows: oaks, poplars, basswood, Douglas fir' },
+    { id: 'plate', layer: 8, fallback: 0, avg: [0.466, 0.476, 0.486], from: 'Scots Pine', about: 'broad flat plates between cracks: pines, larches, old cherries' },
+    { id: 'scaly', layer: 9, fallback: 0, avg: [0.524, 0.547, 0.569], from: 'Norway Spruce', about: 'small round scales: spruces, true cedars' },
+    { id: 'smoothbark', layer: 10, fallback: 4, avg: [0.59, 0.615, 0.64], from: 'American Beech', about: 'a thin smooth skin with healed scars: beech, hornbeam, holly' },
+    { id: 'lenticel', layer: 11, fallback: 4, avg: [0.542, 0.556, 0.571], from: 'Southern Magnolia', about: 'a smooth skin crossed by lenticels: cherries, aspens, rowans, young maples' },
+    { id: 'shaggy', layer: 12, fallback: 1, avg: [0.514, 0.529, 0.542], from: 'Shagbark Hickory', about: 'long plates curling free: hickories, silver maple, white oak' },
+    { id: 'fibrous', layer: 13, fallback: 1, avg: [0.524, 0.535, 0.545], from: 'Western Redcedar', about: 'soft stringy strips: redwoods, cypresses, junipers, arborvitae' },
+    { id: 'ringed', layer: 14, fallback: 4, avg: [0.546, 0.568, 0.59], from: 'Coconut Palm', about: 'leaf-scar rings: palms' },
+    { id: 'mottled', layer: 15, fallback: 4, avg: [0.659, 0.642, 0.641], from: 'American Sycamore', about: 'flaking patches of several ages: planes, sycamore, lacebark pine' },
+    { id: 'cork', layer: 16, fallback: 1, avg: [0.425, 0.447, 0.468], from: 'Cork Oak', about: 'thick spongy ridges: cork oak, hackberry, bur oak' },
+    { id: 'reticulate', layer: 17, fallback: 1, avg: [0.424, 0.437, 0.449], from: 'White Ash', about: 'a net of ridges crossing in diamonds: ashes, walnuts, elms, red oaks, willows' },
+    { id: 'block', layer: 18, fallback: 0, avg: [0.453, 0.468, 0.482], from: 'Black Tupelo', about: 'square blocks: tupelo, persimmon, dogwood, old pines' },
+  ];
+  for (const t of BARK_TILES) { t.file = 'textures/bark/' + t.id + '.webp'; t.height = 'textures/bark/' + t.id + '_h.webp'; }
+  const BARK_LAYERS = BARK_BASE.length + BARK_TILES.length;
+  const barkLayerOf = (id) => { const i = BARK_BASE.indexOf(id); if (i >= 0) return i; const t = BARK_TILES.find((q) => q.id === id); return t ? t.layer : -1; };
+  /* A baked tile's pixels for a layer of `size`: RGBA, colour from `img`, relief (alpha) from `himg` or else the colour's
+   * brightness. `ctx` is a 2D context of a size × size canvas. */
+  function barkTilePixels(ctx, size, img, himg) {
+    ctx.clearRect(0, 0, size, size); ctx.drawImage(img, 0, 0, size, size); const d = ctx.getImageData(0, 0, size, size).data, out = new Uint8Array(size * size * 4); let h = null;
+    if (himg) { ctx.clearRect(0, 0, size, size); ctx.drawImage(himg, 0, 0, size, size); h = ctx.getImageData(0, 0, size, size).data; }
+    for (let i = 0; i < d.length; i += 4) { out[i] = d[i]; out[i + 1] = d[i + 1]; out[i + 2] = d[i + 2]; out[i + 3] = h ? h[i] : 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; }
+    return out;
+  }
+  /* The stand-in for a tile that could not be read: `src` (RGBA, the fallback layer's pixels) copied into `dst`, its colour
+   * scaled so its average is the tile's — the species' tints were worked out against that. Relief is kept. Pure. */
+  function barkFallbackPixels(src, tile, dst) {
+    const n = src.length >> 2, s = [0, 0, 0]; for (let i = 0; i < src.length; i += 4) { s[0] += src[i]; s[1] += src[i + 1]; s[2] += src[i + 2]; }
+    const k = s.map((v, c) => tile.avg[c] * 255 / Math.max(1, v / n)); dst = dst || new Uint8Array(src.length);
+    for (let i = 0; i < src.length; i += 4) { dst[i] = Math.min(255, src[i] * k[0]); dst[i + 1] = Math.min(255, src[i + 1] * k[1]); dst[i + 2] = Math.min(255, src[i + 2] * k[2]); dst[i + 3] = src[i + 3]; }
+    return dst;
+  }
+  /* Fill layers 7… of a bark array's pixels (`px`: size × size × 4 bytes a layer, layers 0–6 already in place). `imgs` is
+   * loadBarkTiles's result, or null to fill every tile from its fallback layer (the painted start-up array). Returns, per
+   * tile, whether its own picture was used. */
+  function fillBarkTiles(px, size, ctx, imgs) {
+    const L = size * size * 4;
+    return BARK_TILES.map((t, i) => { const q = imgs && imgs[i]; if (q && q.img) { px.set(barkTilePixels(ctx, size, q.img, q.height), t.layer * L); return true; }
+      barkFallbackPixels(px.subarray(t.fallback * L, (t.fallback + 1) * L), t, px.subarray(t.layer * L, (t.layer + 1) * L)); return false; });
+  }
+  /* Read the tiles: `loadImage(src)` resolves to an image. Resolves to [{ img, height } | null, …] in BARK_TILES' order. */
+  function loadBarkTiles(loadImage) {
+    const quiet = (src) => loadImage(src).catch(() => null);
+    return Promise.all(BARK_TILES.map(async (t) => { const [img, height] = await Promise.all([quiet(t.file), quiet(t.height)]); return img ? { img, height } : null; }));
+  }
+
+  return { ATLAS_W, ATLAS_H, PX, REG, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
+    BARK_BASE, BARK_TILES, BARK_LAYERS, barkLayerOf, barkTilePixels, barkFallbackPixels, fillBarkTiles, loadBarkTiles };
 });

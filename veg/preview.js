@@ -11,24 +11,42 @@
   'use strict';
   const VS = `#version 300 es
 in vec3 aPos;in vec3 aNorm;in vec2 aUV;in float aPart;in float aAO;
-uniform mat4 uMVP;uniform float uScale;
+uniform mat4 uMVP;uniform float uScale;uniform float uMode;uniform vec3 uLightV;uniform vec4 uWind;
 out vec3 vN;out vec2 vUV;out float vPart;out float vAO;out vec3 vP;
-void main(){vec3 p=aPos*uScale;vP=p;vN=aNorm;vUV=aUV;vPart=aPart;vAO=aAO;gl_Position=uMVP*vec4(p,1.);}`;
+void main(){vec3 p=aPos*uScale;
+ // presentation (VegPreview view options): a sway in the wind, the plant laid on the ground along the light as its shadow, and the backdrop's own quad
+ if(uWind.y>0.){float k=clamp(aPos.y,0.,1.),ph=uWind.x+p.x*.31+p.z*.23,lf=aPart>1.5?1.:.4;p.x+=(sin(ph)+.45*sin(ph*2.7+1.3)*lf)*uWind.y*k*k*uScale*.014;p.z+=cos(ph*.8+.6)*uWind.y*k*k*uScale*.009;}
+ vP=p;vN=aNorm;vUV=aUV;vPart=aPart;vAO=aAO;
+ if(uMode>.5&&uMode<1.5){p.xz-=uLightV.xz*(p.y/max(uLightV.y,.15));p.y=0.;}
+ gl_Position=uMode>1.5?vec4(aPos.xy,.9999,1.):uMVP*vec4(p,1.);}`;
   const FS = `#version 300 es
 precision highp float;
 in vec3 vN;in vec2 vUV;in float vPart;in float vAO;in vec3 vP;
 uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec3 uBark;uniform vec3 uDead;uniform vec3 uLight;uniform vec3 uEye;uniform int uGround;
-uniform sampler2D uAtlas;uniform int uHasAtlas;uniform vec4 uProj;uniform float uProjScale;uniform vec3 uAvg;uniform vec4 uRecolor;uniform float uHeight;
+uniform sampler2D uAtlas;uniform int uHasAtlas;uniform sampler2D uBarkTex;uniform int uHasBark;uniform vec3 uBarkTint;uniform vec4 uProj;uniform float uProjScale;uniform vec3 uAvg;uniform vec4 uRecolor;uniform float uHeight;
+uniform vec3 uSun;uniform vec3 uBgA;uniform vec3 uBgB;uniform vec3 uFloor;uniform vec4 uOpt;uniform vec2 uRes;uniform vec4 uStyle;uniform vec3 uPal[6];
 out vec4 frag;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),uRecolor.a);}
 void main(){
- if(uGround==1){float d=length(vP.xz);vec2 g=abs(fract(vP.xz)-.5);float line=step(.485,max(g.x,g.y));
-  vec3 c=mix(vec3(.17,.20,.15),vec3(.25,.29,.22),line*.6)*(1.-smoothstep(.6,1.,d/uDead.x))*(.85+.15*n3(vec3(vP.xz*3.,0.)));frag=vec4(c,1.);return;}
+ // presentation: 2 the graded backdrop · 1 the floor (a pool of light, a 1 m / 5 m grid, the dark under the crown, fading into the backdrop)
+ // · 3 the plant's shadow · 4 the 1.8 m figure. uOpt = grid, view (0 shaded, 1 wood only, 2 clay), shadow strength, crown radius.
+ if(uGround==2){vec2 q=gl_FragCoord.xy/uRes;float d=length((q-vec2(.5,.46))*vec2(1.,1.12));frag=vec4(mix(uBgA,uBgB,smoothstep(.04,.78,d)),1.);return;}
+ if(uGround==1){float d=length(vP.xz),R=uDead.x;vec2 fw=fwidth(vP.xz)+1e-4;vec2 g=abs(fract(vP.xz-.5)-.5)/fw,g5=abs(fract(vP.xz/5.-.5)-.5)/(fw/5.);
+  float line=1.-clamp(min(g.x,g.y),0.,1.),line5=1.-clamp(min(g5.x,g5.y),0.,1.),pool=1.-smoothstep(0.,.85,d/R);
+  vec3 c=uFloor*(.7+.55*pool*pool);c+=vec3(.5)*uOpt.x*max(line*.1,line5*.2)*(1.-smoothstep(.2,.7,d/R));
+  c*=1.-.4*exp(-d*d/(uOpt.w*uOpt.w*.45+.04));frag=vec4(c,1.-smoothstep(.5,1.,d/R));return;}
+ if(uOpt.y>.5&&uOpt.y<1.5&&vPart>1.5)discard;
+ if(uGround==3){if(vPart>2.5&&vPart<3.5&&uHasAtlas==1&&texture(uAtlas,vUV).a<.4)discard;frag=vec4(0.,0.,0.,uOpt.z);return;}
+ if(uGround==4){float dl=max(dot(normalize(vN),normalize(uLight)),0.);frag=vec4(uStyle.x>0.?mix(uPal[3],uPal[5],.35+.5*dl):vec3(.60,.65,.62)*(.5+.6*dl),1.);return;}
  vec3 n=normalize(vN);bool leaf=vPart>1.5;vec3 V=normalize(uEye-vP);
  vec3 base;float alpha=1.;
- if(vPart<.5){float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}
+ if(vPart<.5){
+  if(uHasBark==1){ // a baked bark tile (VegAtlas.BARK_TILES), wrapped and tinted as the landscape does it: twice round the stem, relief from its height
+   vec2 uv=vec2(vUV.x*2.,vUV.y/30.*uHeight*.7);vec4 t=texture(uBarkTex,uv);float e=.006,hu=texture(uBarkTex,uv+vec2(e,0.)).a,hv=texture(uBarkTex,uv+vec2(0.,e)).a;
+   vec3 T=normalize(cross(n,cross(vec3(0.,1.,0.),n)+vec3(1e-4,0.,0.))),B=cross(n,T);n=normalize(n-(B*(hu-t.a)+T*(hv-t.a))*5.);base=t.rgb*uBarkTint*(.78+.3*t.a);}
+  else{float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}}
  else if(vPart<1.5)base=uDead*(.8+.3*n3(vP*18.));
  else if(vPart<2.5){
   vec3 wp=vP*uProjScale;vec3 an=abs(n);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);
@@ -44,12 +62,18 @@ void main(){
   float age=clamp(fract(vPart)/.45,0.,1.);base=mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age);base=recolor(base);}
  else if(vPart<4.5)base=uLeafA*(.85+.25*h(floor(vP.xz*8.)));
  else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
+ if(uOpt.y>1.5)base=vec3(.64,.64,.61); // clay: the form without its colours
  if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
  float ndl=dot(n,normalize(uLight)),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.);
  vec3 amb=mix(vec3(.30,.29,.22),vec3(.54,.64,.72),n.y*.5+.5)*(.42+.58*vAO);
- vec3 c=base*(amb*.8+vec3(1.,.96,.88)*diff*.95*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
+ vec3 c=base*(amb*.8+uSun*diff*.95*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
  if(leaf){float tr=pow(max(dot(-V,normalize(uLight)),0.),4.)*.35;c+=base*vec3(1.,1.05,.6)*tr;}
- frag=vec4(pow(c,vec3(.9)),alpha);}`;
+ c=pow(c,vec3(.9));
+ // presentation: a render STYLE (OzoneVegLab.STYLES) maps the lit tone to a three-colour palette, in bands when it is a cel style. uStyle = mix, bands, weight of the lighting over the picture's own tone, midpoint.
+ if(uStyle.x>0.){float lt=clamp(diff*(leaf?mix(.35,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO))*.86+(n.y*.5+.5)*.16,0.,1.),lm=smoothstep(.02,.62,dot(c,vec3(.3,.59,.11))),t=mix(lm,lt,uStyle.z);
+  if(uStyle.y>1.5)t=min(floor(t*uStyle.y),uStyle.y-1.)/(uStyle.y-1.);
+  int o=leaf?0:3;vec3 pc=t<uStyle.w?mix(uPal[o],uPal[o+1],t/uStyle.w):mix(uPal[o+1],uPal[o+2],(t-uStyle.w)/(1.-uStyle.w));c=mix(c,pc,uStyle.x);}
+ frag=vec4(c,alpha);}`;
 
   function mat4Persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2), o = new Float32Array(16); o[0] = t / a; o[5] = t; o[10] = (fa + n) / (n - fa); o[11] = -1; o[14] = 2 * fa * n / (n - fa); return o; }
   function lookAt(e, c) {
@@ -63,13 +87,15 @@ void main(){
   class VegPreview {
     constructor(canvas, opts = {}) {
       this.canvas = canvas;
-      const gl = (this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true }));
+      const gl = (this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true }));
       if (!gl) throw new Error('WebGL 2 unavailable for the preview');
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       const p = (this.prog = gl.createProgram()); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
       this.yaw = 0.6; this.pitch = 0.18; this.zoom = 1; this.model = null; this.lod = 0; this.height = 1; this.autoTurn = false;
       this.ground = this._upload(this._disc());
+      this._present(opts); // the view options, the backdrop's quad and the scale figure (below)
       this.atlas = null; if (opts.atlas) this.setAtlas(opts.atlas);
+      this.barks = new Map(); // bark layer → a texture of its baked tile, 'wait' while it is read, or null where there is none
       this._wire();
     }
     setAtlas(a) {
@@ -79,6 +105,24 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       if (this.atlas) gl.deleteTexture(this.atlas.tex);
       this.atlas = { tex: t, avg: a.avg || {} };
+    }
+    /* The bark of the plant shown. A species on one of the BAKED layers (VegAtlas.BARK_TILES, textures/bark/) is drawn with its
+     * tile, read the first time it is wanted; the explorer's own seven layers, a tile that cannot be read, and the moment before
+     * one arrives are drawn with the flat two-tone bark this preview always had. Returns the texture, or null. */
+    _bark(layer) {
+      const VA = root.VegAtlas, tile = VA && VA.BARK_TILES ? VA.BARK_TILES.find((t) => t.layer === layer) : null; if (!tile || typeof Image === 'undefined') return null;
+      const have = this.barks.get(layer); if (have !== undefined) return have === 'wait' ? null : have;
+      this.barks.set(layer, 'wait');
+      const read = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+      Promise.all([read(tile.file), read(tile.height)]).then(([img, himg]) => {
+        if (!this.prog) return; if (!img) { this.barks.set(layer, null); return; }
+        const size = 512, cv = document.createElement('canvas'); cv.width = cv.height = size; const px = VA.barkTilePixels(cv.getContext('2d', { willReadFrequently: true }), size, img, himg);
+        const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        this.barks.set(layer, t); this.render();
+      }).catch(() => { this.barks.set(layer, null); });
+      return null;
     }
     _disc() { const v = [], n = 48; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; v.push(0, 0, 0, 0, 1, 0, 0, 0, 0, 1, Math.cos(b), 0, Math.sin(b), 0, 1, 0, 0, 0, 0, 1, Math.cos(a), 0, Math.sin(a), 0, 1, 0, 0, 0, 0, 1); } return new Float32Array(v); }
     _upload(arr) {
@@ -90,51 +134,123 @@ void main(){
     setPlant(plant, material) {
       if (this.model) this.model.forEach((m) => this._free(m));
       this.model = plant.lods.map((a) => this._upload(a));
-      this.height = plant.stats.heightM; this.material = material; this.render();
+      this.height = plant.stats.heightM; this.material = material; this.bounds = this._bounds(plant.lods[0], this.height); this.render();
     }
     setMaterial(material) { this.material = material; this.render(); }
     setLod(i) { this.lod = i; this.render(); }
-    resetView() { this.yaw = 0.6; this.pitch = 0.18; this.zoom = 1; this.render(); }
-    setAutoTurn(on) {
-      this.autoTurn = on; if (!on || this._turning) return; this._turning = true;
-      let last = performance.now();
-      const step = (t) => { if (!this.autoTurn || !this.prog) { this._turning = false; return; } this.yaw += (t - last) * 0.00035; last = t; this.render(); requestAnimationFrame(step); };
+    resetView() { this.yaw = 0.6; this.pitch = 0.16; this.zoom = 1; this.panX = this.panY = 0; this.render(); }
+    setAutoTurn(on) { this.autoTurn = on; this._animate(); }
+    /* ------------------------------------------------------------------------------------------------ presentation
+     * What the Vegetation Lab's viewport shows round the plant, and how it is looked at: a graded backdrop, a floor with a
+     * pool of light and a 1 m / 5 m grid, the plant's own shadow laid on that floor along the light (the mesh drawn flat, once
+     * a pixel by the stencil), a 1.8 m figure for scale, the light, a sway in the wind, a view of the wood alone or of the
+     * form in clay, a render style (a three-colour palette, in bands for a cel look), and a camera that frames the plant by
+     * its measured bounds and orbits, zooms and pans by mouse and by touch. None of it touches how the plant is built. */
+    _present(opts) {
+      this.thumb = !!opts.thumb; this.panX = this.panY = 0; this.pitch = 0.16; this.bounds = null; this.draws = 0; this.dist = 1; this.onview = null; this.style = null;
+      this.view = { grid: !this.thumb, figure: false, wind: false, mode: 0, light: 0, shadow: true };
+      this.quad = this._upload(new Float32Array([-1, -1, 0, 0, 0, 1, 0, 0, 0, 1, 3, -1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 3, 0, 0, 0, 1, 0, 0, 0, 1]));
+      this.figure = this._upload(this._figure());
+    }
+    /** A standing figure 1.8 m tall, in metres, a little to one side of the stem: boxes for the legs, the body, the arms and the head. */
+    _figure() {
+      const v = [], ox = 1.15, oz = 0.55, quad = (a, b, c, d, n) => { for (const q of [a, b, c, a, c, d]) v.push(q[0] + ox, q[1], q[2] + oz, n[0], n[1], n[2], 0, 0, 1, 1); };
+      const box = (cx, y0, y1, cz, sx, sz) => { const x0 = cx - sx / 2, x1 = cx + sx / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+        quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
+        quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+        quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]); };
+      box(-0.095, 0, 0.86, 0, 0.14, 0.16); box(0.095, 0, 0.86, 0, 0.14, 0.16); box(0, 0.86, 1.48, 0, 0.38, 0.2); box(-0.25, 0.84, 1.46, 0, 0.09, 0.11); box(0.25, 0.84, 1.46, 0, 0.09, 0.11); box(0, 1.48, 1.56, 0, 0.1, 0.1); box(0, 1.56, 1.8, 0, 0.19, 0.21);
+      return new Float32Array(v);
+    }
+    /** The plant's measured reach, for framing: the widest it gets from its axis and its top, in metres. */
+    _bounds(arr, H) { let r2 = 0, top = 0; for (let i = 0; i < arr.length; i += 10) { const x = arr[i], y = arr[i + 1], z = arr[i + 2], d = x * x + z * z; if (d > r2) r2 = d; if (y > top) top = y; } return { r: Math.max(0.05, Math.sqrt(r2) * H), top: Math.max(0.05, top * H) }; }
+    _light() { return VegPreview.LIGHTS[this.view.light] || VegPreview.LIGHTS[0]; }
+    /** View options: { grid, figure, wind, shadow: booleans · mode: 0 shaded, 1 wood only, 2 clay · light: an index of VegPreview.LIGHTS }. */
+    setView(o) { Object.assign(this.view, o || {}); this._animate(); this.render(); }
+    /** A render style, or null for the plant's own colours: { mix, bands, lit, mid, leaf: [3 × rgb], bark: [3 × rgb], bg: [2 × rgb], floor: rgb, shadow }. */
+    setStyle(st) { this.style = st || null; this.render(); }
+    /** Frame the plant again without turning it. */
+    frame() { this.zoom = 1; this.panX = this.panY = 0; this.render(); }
+    _animate() {
+      if (this._turning || !(this.autoTurn || this.view.wind)) return; this._turning = true; let last = performance.now();
+      const step = (t) => { if (!(this.autoTurn || this.view.wind) || !this.prog) { this._turning = false; return; } if (this.autoTurn) this.yaw += (t - last) * 0.00035; last = t; if (this.canvas.clientWidth > 2) this.render(); requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
+    /* The camera: the plant fills about four fifths of the height of the picture (or of its width, when it is the wider), looked at a little
+     * below its middle; `zoom` scales that distance and `panX`, `panY` slide the point looked at across the picture, in metres. */
+    _camera(asp) {
+      const H = this.height, B = this.bounds || { r: H * 0.3, top: H }, tf = Math.tan(0.35), fill = this.thumb ? 0.92 : 0.8;
+      const fit = Math.max(B.top / 2 / tf / fill, B.r / (tf * asp) / Math.min(0.95, fill + 0.1)) + B.r * 0.55, dist = fit * this.zoom + 0.05;
+      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+      const ty = this.focus != null ? H * this.focus : B.top * (0.48 - 0.3 * Math.max(0, 0.5 - this.zoom)); // focus: an optional height to look at, × H
+      const tgt = [cy * this.panX - sp * sy * this.panY, ty + cp * this.panY, -sy * this.panX - sp * cy * this.panY];
+      this.dist = dist; return { dist, tgt, eye: [tgt[0] + cp * sy * dist, tgt[1] + sp * dist, tgt[2] + cp * cy * dist] };
+    }
+    /* Everything drawn after the plant's material is set: the backdrop, the floor, the shadow, the plant, the figure. */
+    _scene(U, M, H, w, h) {
+      const gl = this.gl, v = this.view, st = this.style, L = this._light(), B = this.bounds || { r: H * 0.3, top: H }, ln = Math.hypot(L.dir[0], L.dir[1], L.dir[2]), m = this.model[Math.min(this.lod, this.model.length - 1)];
+      const bg = st && st.bg ? st.bg : this.thumb ? [[0.2, 0.27, 0.25], [0.07, 0.115, 0.105]] : [[0.31, 0.365, 0.345], [0.07, 0.1, 0.098]], wind = v.wind ? [performance.now() / 1000 * 1.7, 1, 0, 0] : [0, 0, 0, 0];
+      gl.uniform3fv(U('uSun'), L.sun); gl.uniform3fv(U('uBgA'), bg[0]); gl.uniform3fv(U('uBgB'), bg[1]); gl.uniform3fv(U('uFloor'), (st && st.floor) || (this.thumb ? [0.22, 0.28, 0.25] : [0.27, 0.315, 0.29])); gl.uniform2f(U('uRes'), w, h);
+      gl.uniform3fv(U('uLightV'), [L.dir[0] / ln, L.dir[1] / ln, L.dir[2] / ln]); gl.uniform4f(U('uOpt'), v.grid ? 1 : 0, v.mode || 0, st && st.shadow != null ? st.shadow : L.shadow, Math.max(0.3, B.r));
+      gl.uniform4f(U('uStyle'), st ? st.mix : 0, st ? st.bands : 0, st ? st.lit : 0, st ? st.mid : 0.5); if (st) gl.uniform3fv(U('uPal[0]'), new Float32Array([].concat(...st.leaf, ...st.bark)));
+      gl.uniform4f(U('uWind'), 0, 0, 0, 0);
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.uniform1i(U('uGround'), 2); gl.uniform1f(U('uMode'), 2); gl.uniform1f(U('uScale'), 1); gl.bindVertexArray(this.quad.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const R = Math.max(3, H * 2.2 + B.r);
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform1i(U('uGround'), 1); gl.uniform1f(U('uMode'), 0); gl.uniform1f(U('uScale'), R); gl.uniform3fv(U('uDead'), [R, 0, 0]); gl.bindVertexArray(this.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.ground.count);
+      let draws = 1;
+      if (v.shadow) {
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+        gl.uniform1i(U('uGround'), 3); gl.uniform1f(U('uMode'), 1); gl.uniform1f(U('uScale'), H); gl.uniform4fv(U('uWind'), wind); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count);
+        if (v.figure) { gl.uniform1f(U('uScale'), 1); gl.uniform4f(U('uWind'), 0, 0, 0, 0); gl.bindVertexArray(this.figure.vao); gl.drawArrays(gl.TRIANGLES, 0, this.figure.count); }
+        gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); draws++;
+      }
+      gl.disable(gl.BLEND);
+      gl.uniform1i(U('uGround'), 0); gl.uniform1f(U('uMode'), 0); gl.uniform1f(U('uScale'), H); gl.uniform3fv(U('uDead'), M.dead || [0.42, 0.4, 0.37]); gl.uniform4fv(U('uWind'), wind);
+      gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count);
+      if (v.figure) { gl.uniform1i(U('uGround'), 4); gl.uniform1f(U('uScale'), 1); gl.uniform4f(U('uWind'), 0, 0, 0, 0); gl.bindVertexArray(this.figure.vao); gl.drawArrays(gl.TRIANGLES, 0, this.figure.count); }
+      gl.bindVertexArray(null); this.draws = draws; // draw calls the plant itself takes here: one, and one more for its shadow
+    }
     _wire() {
-      const c = this.canvas; let drag = null, pinch = null;
-      c.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
-      c.addEventListener('pointermove', (e) => { if (!drag) return; this.yaw += (e.clientX - drag[0]) * 0.01; this.pitch = Math.max(-0.15, Math.min(1.45, this.pitch + (e.clientY - drag[1]) * 0.008)); drag = [e.clientX, e.clientY]; this.render(); });
-      c.addEventListener('pointerup', () => { drag = null; });
-      c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = Math.max(0.08, Math.min(4, this.zoom * Math.exp(e.deltaY * 0.0015))); this.render(); }, { passive: false });
-      c.addEventListener('touchmove', (e) => { if (e.touches.length !== 2) return; const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) this.zoom = Math.max(0.08, Math.min(4, this.zoom * pinch / d)); pinch = d; this.render(); }, { passive: true });
-      c.addEventListener('touchend', () => { pinch = null; });
+      // One pointer turns the plant (with Shift, or the right or middle button: slides it); two pointers pinch to zoom and slide it; the wheel zooms; a double click frames it again.
+      const c = this.canvas, pts = new Map(), zc = (z) => Math.max(0.08, Math.min(4, z)); let last = null;
+      const gesture = () => { const a = [...pts.values()]; return a.length === 1 ? { n: 1, x: a[0].x, y: a[0].y, d: 0, pan: a[0].pan } : { n: 2, x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), pan: true }; };
+      c.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.button === 2 || e.shiftKey }); try { c.setPointerCapture(e.pointerId); } catch (x) { /* a pointer that cannot be held */ } last = gesture(); });
+      c.addEventListener('pointermove', (e) => {
+        const p = pts.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; const g = gesture(); if (!last || last.n !== g.n) { last = g; return; }
+        const dx = g.x - last.x, dy = g.y - last.y, lim = Math.max(2, this.height * 2);
+        if (g.pan) { const k = this.dist * 2 * Math.tan(0.35) / Math.max(1, c.clientHeight); this.panX = Math.max(-lim, Math.min(lim, this.panX - dx * k)); this.panY = Math.max(-lim, Math.min(lim, this.panY + dy * k)); if (g.n === 2 && last.d > 4 && g.d > 4) this.zoom = zc(this.zoom * last.d / g.d); }
+        else { this.yaw += dx * 0.01; this.pitch = Math.max(-0.15, Math.min(1.45, this.pitch + dy * 0.008)); }
+        last = g; this.render();
+      });
+      const up = (e) => { pts.delete(e.pointerId); last = pts.size ? gesture() : null; };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', (e) => e.preventDefault());
+      c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = zc(this.zoom * Math.exp(e.deltaY * 0.0015)); this.render(); }, { passive: false });
+      c.addEventListener('dblclick', () => this.resetView());
     }
     render() {
       const gl = this.gl, c = this.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      gl.viewport(0, 0, w, h); gl.clearColor(0.07, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.viewport(0, 0, w, h); gl.clearColor(0.07, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       if (!this.model) return;
-      const H = this.height, dist = H * 1.75 * this.zoom + 0.4, tgt = [0, H * (this.focus != null ? this.focus : 0.45 - 0.3 * Math.max(0, 0.5 - this.zoom)), 0]; // focus: an optional height to look at, × H
-      const eye = [tgt[0] + Math.cos(this.pitch) * Math.sin(this.yaw) * dist, tgt[1] + Math.sin(this.pitch) * dist, tgt[2] + Math.cos(this.pitch) * Math.cos(this.yaw) * dist];
-      const mvp = mul(mat4Persp(0.7, w / h, Math.max(0.01, dist * 0.02), dist * 6 + H * 2), lookAt(eye, tgt));
+      const H = this.height, cam = this._camera(w / h), dist = cam.dist, tgt = cam.tgt, eye = cam.eye; // the camera: see _camera (presentation)
+      const mvp = mul(mat4Persp(0.7, w / h, Math.max(0.01, dist * 0.02), dist * 6 + H * 8), lookAt(eye, tgt));
       const M = this.material || {}, U = (n) => gl.getUniformLocation(this.prog, n);
       gl.useProgram(this.prog); gl.uniformMatrix4fv(U('uMVP'), false, mvp);
       gl.uniform3fv(U('uLeafA'), M.leafA || [0.2, 0.35, 0.15]); gl.uniform3fv(U('uLeafB'), M.leafB || [0.35, 0.5, 0.2]); gl.uniform3fv(U('uBark'), M.bark || [0.3, 0.22, 0.17]);
-      gl.uniform3fv(U('uLight'), [0.5, 0.85, 0.35]); gl.uniform3fv(U('uEye'), eye); gl.uniform1f(U('uHeight'), H);
+      gl.uniform3fv(U('uLight'), this._light().dir); gl.uniform3fv(U('uEye'), eye); gl.uniform1f(U('uHeight'), H);
       const has = !!(this.atlas && M.proj);
       gl.uniform1i(U('uHasAtlas'), has ? 1 : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, has ? this.atlas.tex : null); gl.uniform1i(U('uAtlas'), 0);
       gl.uniform4fv(U('uProj'), M.proj || [0, 0, 1, 1]); gl.uniform1f(U('uProjScale'), M.projScale || 0.4);
       gl.uniform3fv(U('uAvg'), (this.atlas && M.atlas && this.atlas.avg[M.atlas]) || M.leafA || [0.2, 0.32, 0.15]);
       gl.uniform4fv(U('uRecolor'), M.recolor || [0, 0, 0, 0]);
-      // ground disc, radius ~ crown + margin
-      const R = Math.max(1.5, H * 0.6);
-      gl.uniform1i(U('uGround'), 1); gl.uniform1f(U('uScale'), R); gl.uniform3fv(U('uDead'), [R, 0, 0]);
-      gl.bindVertexArray(this.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.ground.count);
-      gl.uniform1i(U('uGround'), 0); gl.uniform1f(U('uScale'), H); gl.uniform3fv(U('uDead'), M.dead || [0.42, 0.4, 0.37]);
-      const m = this.model[Math.min(this.lod, this.model.length - 1)]; gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); gl.bindVertexArray(null);
+      const bark = M.barkLayer != null ? this._bark(M.barkLayer) : null; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bark); gl.uniform1i(U('uBarkTex'), 1); gl.uniform1i(U('uHasBark'), bark ? 1 : 0); gl.uniform3fv(U('uBarkTint'), M.barkTint || [1, 1, 1]); gl.activeTexture(gl.TEXTURE0);
+      this._scene(U, M, H, w, h); // the backdrop, the floor, the shadow, the plant and the figure (presentation)
+      if (this.onview) this.onview(this);
     }
-    dispose() { this.autoTurn = false; if (this.model) this.model.forEach((m) => this._free(m)); this._free(this.ground); if (this.atlas) this.gl.deleteTexture(this.atlas.tex); this.gl.deleteProgram(this.prog); this.prog = null; this.model = null; }
+    dispose() { this.autoTurn = false; if (this.model) this.model.forEach((m) => this._free(m)); this._free(this.ground); this._free(this.quad); this._free(this.figure); if (this.atlas) this.gl.deleteTexture(this.atlas.tex); for (const t of this.barks.values()) if (t && t !== 'wait') this.gl.deleteTexture(t); this.barks.clear(); this.gl.deleteProgram(this.prog); this.prog = null; this.model = null; }
   }
+  /** The lights the viewport offers: a direction (towards the sun), the sun's colour, and how dark the shadow falls. */
+  VegPreview.LIGHTS = [{ name: 'Midday', dir: [0.5, 0.85, 0.35], sun: [1, 0.96, 0.88], shadow: 0.36 }, { name: 'Morning', dir: [0.78, 0.5, 0.38], sun: [1, 0.9, 0.74], shadow: 0.32 }, { name: 'Evening', dir: [-0.74, 0.42, 0.54], sun: [1, 0.8, 0.6], shadow: 0.3 }, { name: 'Overcast', dir: [0.15, 1, 0.1], sun: [0.84, 0.87, 0.92], shadow: 0.16 }];
   root.VegPreview = VegPreview;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,0 +1,205 @@
+/* OZONE LANDSCAPE — the Vegetation Lab's workbench (vegapp.js, the window #vegStudio; veglab.js): three panes over a status bar.
+ * The species to choose from on the left, the plant in the middle, the Inspector on the right. Every rule is under .ozv or
+ * prefixed ozv-; the window's older rules (styles.css .veg-studio*) are overridden here where the workbench lays things out anew.
+ * The arrangement follows TreeGen Studio's "Mesh" workspace (MIT); the look is OZONE's own. */
+#vegStudio.ozv{--ozv-bg:#0b1716;--ozv-pane:#0e1d1b;--ozv-line:#ffffff14;--ozv-line2:#ffffff24;--ozv-ink:#e9f2ed;--ozv-dim:#8ea39b;--ozv-soft:#b9cbc4;--ozv-lime:#c9ee9d;--ozv-libw:276px;--ozv-inspw:340px;background:var(--ozv-bg);color:var(--ozv-ink);min-height:300px}
+#vegStudio.ozv.ozv-mid{--ozv-libw:214px;--ozv-inspw:304px}
+.ozv svg{display:block;flex:0 0 auto}
+.ozv button{font-family:inherit}
+
+/* ------------------------------------------------------------------------------------------------------------ the bar */
+.ozv .veg-studio-head{gap:10px;padding:8px 10px 8px 10px;background:#0a1514;border-bottom:1px solid var(--ozv-line)}
+.ozv .veg-studio-head .eyebrow{font:600 9px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2.6px;color:var(--ozv-lime);white-space:nowrap;margin:0}
+.ozv .veg-studio-tools{gap:6px;align-items:center}
+.ozv .veg-studio-tools button{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--ozv-line2);background:#ffffff08;color:var(--ozv-soft)}
+.ozv .veg-studio-tools button svg{width:16px;height:16px}
+.ozv .veg-studio-tools button:hover{border-color:#c9ee9d88;color:#fff;background:#ffffff12}
+.ozv .veg-studio-tools .veg-head-add,.ozv .veg-studio-tools .veg-head-seed{width:auto;height:32px;padding:0 12px}
+.ozv .veg-studio-tools .veg-head-add{background:var(--ozv-lime);color:#0a1716;border-color:var(--ozv-lime)}.ozv .veg-studio-tools .veg-head-add:hover{background:#dcf7b9;color:#0a1716}
+.ozv .veg-studio-tools .veg-head-seed{display:none;grid-auto-flow:column;gap:6px}.ozv.veg-studio-min .veg-head-seed{display:inline-grid}
+.ozv .veg-studio-tools button[aria-pressed=false]{color:#6f857d}
+.ozv-ib{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ozv-soft);cursor:pointer;flex:0 0 auto}
+.ozv-ib svg{width:17px;height:17px}.ozv-ib:hover{background:#ffffff10;color:#fff}
+.ozv-ib.ozv-sq{width:36px;height:36px;border-color:var(--ozv-line2);background:#ffffff08}.ozv-ib.ozv-sq[aria-pressed=true],.ozv-ib.ozv-sq.on{border-color:#c9ee9d77;background:#c9ee9d1c;color:var(--ozv-lime)}
+.ozv-ib.dot{position:relative}.ozv-ib.dot::after{content:'';position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--ozv-lime);box-shadow:0 0 0 2px var(--ozv-pane)}
+.ozv .ozv-head-lib{border-color:var(--ozv-line2);background:#ffffff08;width:32px;height:32px}.ozv .ozv-head-lib[aria-pressed=false]{color:#6f857d}
+.ozv.veg-studio-min .ozv-head-lib,.ozv.veg-studio-min #vegInspToggle{display:none}
+
+/* ---------------------------------------------------------------------------------------------------------- the panes */
+#vegStudio .ozv-body{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:var(--ozv-libw) minmax(0,1fr) var(--ozv-inspw);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"lib stage insp" "status status status"}
+#vegStudio.ozv-nolib .ozv-body{grid-template-columns:0 minmax(0,1fr) var(--ozv-inspw)}#vegStudio.ozv-noinsp .ozv-body{grid-template-columns:var(--ozv-libw) minmax(0,1fr) 0}#vegStudio.ozv-nolib.ozv-noinsp .ozv-body{grid-template-columns:0 minmax(0,1fr) 0}
+#vegStudio.ozv-nolib .ozv-lib,#vegStudio.ozv-noinsp .ozv-insp{display:none}
+#vegStudio.veg-studio-min .ozv-body{display:none}
+.ozv-lib{grid-area:lib;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--ozv-pane);border-right:1px solid var(--ozv-line)}
+#vegStudio .ozv-stage{grid-area:stage;position:relative;min-width:0;min-height:0;border:0;overflow:hidden;background:#0a1413}
+#vegStudio .ozv-insp{grid-area:insp;min-width:0;min-height:0;display:flex;flex-direction:column;padding:0;overflow:hidden;background:var(--ozv-pane);border-left:1px solid var(--ozv-line)}
+.ozv-pane-head{display:flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 14px;border-bottom:1px solid var(--ozv-line);flex:0 0 auto}
+.ozv-pane-head b{font:600 13px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:.2px;color:#f2f8f4}
+.ozv-pane-head .ozv-ib{margin-left:auto;color:#7f958d}
+.ozv-count{padding:3px 7px;border-radius:6px;background:#ffffff10;color:var(--ozv-soft);font-size:10.5px;font-variant-numeric:tabular-nums}
+
+/* ------------------------------------------------------------------------------------------------------- the library */
+.ozv-lib-tools{display:flex;flex-direction:column;gap:9px;padding:12px 12px 10px;flex:0 0 auto}
+.ozv-search-row{display:flex;gap:8px}
+.ozv-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid var(--ozv-line2);border-radius:8px;background:#07121180;color:var(--ozv-dim)}
+.ozv-search:focus-within{border-color:#c9ee9d88}
+.ozv-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--ozv-ink);font-size:12.5px}.ozv-search input::placeholder{color:#789088}
+.ozv-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ozv-filters label{display:flex;flex-direction:column;gap:4px;min-width:0}.ozv-filters label>span:first-child{font-size:10px;color:var(--ozv-dim)}.ozv-filters .ozv-wide{grid-column:1/-1}
+.ozv-sortrow{display:flex;gap:8px}.ozv-sortrow select{flex:1}
+.ozv select{min-width:0;height:34px;padding:0 26px 0 10px;border:1px solid var(--ozv-line2);border-radius:8px;background:#0a1716 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a9bdb5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 8px center/11px;color:var(--ozv-ink);font:inherit;font-size:12px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.ozv select:hover{border-color:#c9ee9d66}
+.ozv-seg{display:flex;gap:2px;padding:3px;border-radius:9px;background:#07121199;border:1px solid var(--ozv-line)}
+.ozv-seg button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#9fb3ab;font-size:11.5px;font-weight:500;letter-spacing:0;cursor:pointer;white-space:nowrap}
+.ozv-seg button svg{width:14px;height:14px}.ozv-seg button:hover{color:#fff}
+.ozv-seg button.active{background:#c9ee9d1f;color:var(--ozv-lime);box-shadow:inset 0 0 0 1px #c9ee9d40}
+.ozv-lib-list{flex:1;min-height:0;overflow:auto;padding:2px 12px 14px;scrollbar-width:thin;scrollbar-color:#3d5650 transparent;align-content:start}
+.ozv-lib-list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.ozv-lib-list.list,.ozv-lib-list.details{display:flex;flex-direction:column;gap:4px}
+.ozv-empty{grid-column:1/-1;margin:24px 8px;text-align:center;color:var(--ozv-dim);font-size:12px;line-height:1.5}
+.ozv-card{position:relative;border:1px solid var(--ozv-line);border-radius:10px;background:#ffffff06;transition:border-color .12s,background .12s}
+.ozv-card:hover{border-color:#c9ee9d66;background:#ffffff0c}.ozv-card.on{border-color:var(--ozv-lime);background:#c9ee9d14;box-shadow:0 0 0 1px #c9ee9d55}
+.ozv-card-main{display:flex;flex-direction:column;gap:6px;width:100%;padding:6px 6px 8px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:center;cursor:pointer}
+.ozv-card-pic,.oz-asset-pic{position:relative;display:grid;place-items:center;aspect-ratio:1/1.08;border-radius:7px;overflow:hidden;background:radial-gradient(90% 80% at 50% 46%,#33443f 0%,#1a2925 58%,#111c1a 100%);color:#5f7a70}
+.ozv-card-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ozv-card-glyph svg{width:34px;height:34px}
+.ozv-card-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ozv-card-text b{font-size:11.5px;font-weight:500;line-height:1.25;color:#e3ede8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozv-card.on .ozv-card-text b{color:var(--ozv-lime)}
+.ozv-card-text i{font-size:10.5px;color:var(--ozv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozv-card-h{margin-left:auto;flex:0 0 auto;font-size:10.5px;color:var(--ozv-dim);font-variant-numeric:tabular-nums}
+.ozv-tick{display:none;position:absolute;top:9px;right:9px;width:18px;height:18px;border-radius:50%;place-items:center;background:var(--ozv-lime);color:#0a1716;pointer-events:none}.ozv-tick svg{width:11px;height:11px}
+.ozv-card.on .ozv-tick,.oz-asset.on .ozv-tick{display:grid}
+.ozv-card-star{position:absolute;top:8px;left:8px;display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:#071211b8;color:#cfe0d8;opacity:0;cursor:pointer;transition:opacity .12s}
+.ozv-card-star svg{width:13px;height:13px}.ozv-card:hover .ozv-card-star,.ozv-card-star:focus-visible,.ozv-card-star.on{opacity:1}.ozv-card-star.on{color:#ffd76a}
+@media(hover:none){.ozv-card-star{opacity:.75}}
+.ozv-lib-list.list .ozv-card-main,.ozv-lib-list.details .ozv-card-main{flex-direction:row;align-items:center;gap:10px;padding:5px 34px 5px 5px;text-align:left}
+.ozv-lib-list.list .ozv-card-pic{flex:0 0 38px;width:38px;aspect-ratio:1}.ozv-lib-list.details .ozv-card-pic{flex:0 0 58px;width:58px;aspect-ratio:1}
+.ozv-lib-list.list .ozv-card-glyph svg,.ozv-lib-list.details .ozv-card-glyph svg{width:20px;height:20px}
+.ozv-lib-list.list .ozv-card-text b,.ozv-lib-list.details .ozv-card-text b{-webkit-line-clamp:1}
+.ozv-lib-list.list .ozv-card-star,.ozv-lib-list.details .ozv-card-star{left:auto;right:6px;top:50%;transform:translateY(-50%);background:transparent}
+.ozv-lib-list.list .ozv-tick,.ozv-lib-list.details .ozv-tick{top:4px;right:auto;left:30px;width:15px;height:15px}.ozv-lib-list.details .ozv-tick{left:50px}
+.ozv-lib-list.list .ozv-card-h,.ozv-lib-list.details .ozv-card-h{margin-right:0}
+.ozv-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.ozv-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:0;border-radius:6px;background:#ffffff12;color:#cfe0d8;font-size:10.5px;font-weight:500;white-space:nowrap}
+button.ozv-chip{cursor:pointer;font-family:inherit}button.ozv-chip:hover{background:#c9ee9d26;color:#fff}.ozv-chip.more{color:var(--ozv-dim)}
+.ozv-card .ozv-chips{gap:3px;margin-top:2px;flex-wrap:nowrap;overflow:hidden}.ozv-card .ozv-chip{height:17px;padding:0 5px;font-size:9.5px;border-radius:4px}
+
+/* ------------------------------------------------------------------------------------------------------ the viewport */
+#vegStudio.ozv .veg-preview{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#0a1413;cursor:grab;touch-action:none}
+#vegStudio.ozv .veg-preview:active{cursor:grabbing}
+.ozv-viewbar{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 100px);pointer-events:none}.ozv-viewbar>*{pointer-events:auto}
+.ozv .veg-lod,.ozv .veg-turn{position:static;right:auto;top:auto;gap:2px}
+.ozv .veg-lod.ozv-seg,.ozv-pill,.ozv-toolbar,.ozv-hint{background:#0a1716d9;border:1px solid #ffffff22;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px #0006}
+.ozv .veg-lod button{flex:0 0 auto;height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#9fb3ab;font-size:10px;font-weight:700;letter-spacing:.9px}
+.ozv .veg-lod button.active{background:#c9ee9d1f;color:var(--ozv-lime);box-shadow:inset 0 0 0 1px #c9ee9d40;border:0}
+.ozv .veg-lod button.now:not(.active){color:#fff;box-shadow:inset 0 -2px 0 var(--ozv-lime)}
+.ozv-pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 4px 0 10px;border-radius:9px;color:#9fb3ab}.ozv-pill svg{width:15px;height:15px}
+.ozv-pill select{height:28px;border:0;background-color:transparent;padding-left:2px;font-size:11.5px}
+.ozv-gizmo{position:absolute;right:10px;top:8px;width:64px;height:64px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
+.ozv-gizmo:hover{background:#ffffff10}.ozv-gizmo svg{width:64px;height:64px}.ozv-gizmo g{cursor:pointer}
+.ozv-toolbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px;border-radius:12px;max-width:calc(100% - 20px)}
+.ozv-toolbar button{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:8px;background:transparent;color:#b9cbc4;cursor:pointer;flex:0 0 auto}
+.ozv-toolbar button svg{width:19px;height:19px}.ozv-toolbar button:hover{background:#ffffff14;color:#fff}
+.ozv-toolbar button.active,.ozv-toolbar button[aria-pressed=true]{background:#c9ee9d24;color:var(--ozv-lime);box-shadow:inset 0 0 0 1px #c9ee9d45}
+.ozv-toolbar i{width:1px;height:22px;margin:0 4px;background:#ffffff26;flex:0 0 auto}
+.ozv .veg-turn{display:flex;border:0}.ozv .veg-turn button{border:0;border-radius:8px;background:transparent;color:#b9cbc4;padding:0;font-size:inherit}
+.ozv .veg-turn #vegTurnOff.active{background:transparent;color:#6f857d;box-shadow:none}.ozv .veg-turn #vegTurnOn.active{background:#c9ee9d24;color:var(--ozv-lime)}
+.ozv-hint{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);padding:6px 12px;border-radius:8px;font-size:11.5px;color:#e9f2ed;pointer-events:none;white-space:nowrap}
+
+/* ----------------------------------------------------------------------------------------------------- the Inspector */
+.ozv-insp-scroll{flex:1;min-height:0;overflow:auto;padding:16px 16px 18px;scrollbar-width:thin;scrollbar-color:#3d5650 transparent}
+.ozv-title{display:flex;align-items:flex-start;gap:10px}.ozv-title>div{flex:1;min-width:0}
+.ozv-title h3{margin:0;font:600 21px/1.15 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.2px;color:#fff;overflow-wrap:anywhere}
+.ozv-title i{display:block;margin-top:4px;font-size:13px;color:#9fb3ab}
+#vegChips{margin-top:12px}
+#vegStudio.ozv .ozv-dims{position:static;margin-top:10px;color:var(--ozv-dim);font-size:11px;line-height:1.5;text-shadow:none;pointer-events:auto}
+.ozv-pick{display:none;margin-top:10px}.ozv-nolib .ozv-pick{display:block}.ozv-pick .hstyle-row{grid-template-columns:1fr 1fr 1fr}.ozv-pick .select-row select{max-width:62%}
+.ozv-tabs{display:flex;gap:4px;margin:14px -16px 0;padding:0 16px;border-bottom:1px solid var(--ozv-line)}
+.ozv-tabs button{flex:1 1 0;height:40px;padding:0 2px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:transparent;color:#9fb3ab;font-size:12.5px;font-weight:500;cursor:pointer}
+.ozv-tabs button:hover{color:#fff}.ozv-tabs button.active{color:var(--ozv-lime);border-bottom-color:var(--ozv-lime)}
+.ozv-pane{padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.ozv-seedrow{display:flex;gap:8px}
+#vegStudio .ozv-seed{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border:1px solid var(--ozv-line2);border-radius:8px;background:#07121180;color:var(--ozv-dim)}
+#vegStudio .ozv-seed input{flex:1;min-width:0;width:auto;height:100%;border:0;outline:0;background:transparent;color:var(--ozv-ink);font-size:13px;font-variant-numeric:tabular-nums;padding:0;-moz-appearance:textfield}
+.ozv-seed input::-webkit-outer-spin-button,.ozv-seed input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ozv-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 13px;border:1px solid var(--ozv-line2);border-radius:8px;background:#ffffff0a;color:#dfeae5;font-size:12px;font-weight:600;letter-spacing:.1px;cursor:pointer;white-space:nowrap}
+.ozv-btn svg{width:15px;height:15px}.ozv-btn:hover{border-color:#c9ee9d88;color:#fff;background:#ffffff12}
+.ozv-btn.tint{border-color:#c9ee9d40;background:#c9ee9d1c;color:var(--ozv-lime)}.ozv-btn.tint:hover{background:#c9ee9d2e}
+.ozv-btn.primary{border-color:var(--ozv-lime);background:var(--ozv-lime);color:#0a1716}.ozv-btn.primary:hover{background:#dcf7b9;color:#0a1716}
+.ozv-btn.primary.active{background:#375f49;color:#d0f6b1;border-color:#9ecf7c}
+.ozv-btn.ghost{background:transparent;color:#b9cbc4}.ozv-btn.wide{width:100%}.ozv-btn.sm{height:28px;padding:0 9px;font-size:11px;border-radius:7px}.ozv-btn.sm svg{width:13px;height:13px}
+.ozv-btn.sm.active{border-color:#c9ee9d77;background:#c9ee9d1c;color:var(--ozv-lime)}
+.ozv .ozv-pane .select-row{margin:0;font-size:12px;color:#c6d5cf;gap:12px}.ozv .ozv-pane .select-row select{max-width:58%;flex:0 1 58%}
+.ozv-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px -16px 0;padding:9px 16px;background:#ffffff07;border-top:1px solid var(--ozv-line);border-bottom:1px solid var(--ozv-line)}
+.ozv-sec span{font:600 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#9fb3ab}
+.ozv-sec button{padding:2px 0;border:0;background:transparent;color:var(--ozv-lime);font-size:11.5px;font-weight:600;cursor:pointer}.ozv-sec button:hover{text-decoration:underline}.ozv-sec small{font-size:10.5px;color:#6f857d}
+#vegParams{margin:-10px -16px 0}
+.ozv .ozv-row{margin:0;padding:0;border-top:0;border-bottom:1px solid var(--ozv-line)}
+.ozv .ozv-row>summary{display:flex;align-items:center;gap:11px;min-height:48px;padding:0 12px 0 16px;list-style:none;cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--ozv-ink)}
+.ozv .ozv-row>summary::-webkit-details-marker{display:none}.ozv .ozv-row>summary:hover{background:#ffffff08}
+.ozv-row-ic{color:var(--ozv-lime);opacity:.9}.ozv-row-ic svg{width:17px;height:17px}
+.ozv .ozv-row>summary b{font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;color:#f2f8f4;flex:0 0 auto}
+.ozv-row-sum{margin-left:auto;min-width:0;font-size:11.5px;color:#9fb3ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ozv-row-sum.changed{color:var(--ozv-lime)}.ozv-row-sum.changed::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--ozv-lime);vertical-align:1px}
+.ozv-row-chev{color:#7f958d;transition:transform .14s}.ozv-row-chev svg{width:14px;height:14px}.ozv-row[open] .ozv-row-chev{transform:rotate(90deg)}
+.ozv-row-body{padding:2px 16px 14px;background:#07121166}
+.ozv .ozv-row-body .slider-label{margin-top:10px;font-size:11.5px;color:#c6d5cf}.ozv .ozv-row-body .slider-label output{color:#e9f2ed;font-variant-numeric:tabular-nums}
+.ozv-note{margin:0;font-size:11.5px;line-height:1.55;color:var(--ozv-dim)}
+.ozv-field{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#c6d5cf}.ozv-field .ozv-seg{flex:0 1 64%}
+.ozv-styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ozv-styles button{display:flex;flex-direction:column;gap:0;padding:0;border:1px solid var(--ozv-line2);border-radius:9px;overflow:hidden;background:#ffffff08;color:#dfeae5;font-size:11.5px;font-weight:500;cursor:pointer}
+.ozv-styles button>span:last-child{padding:6px 4px 7px;text-align:center}
+.ozv-styles button:hover{border-color:#c9ee9d88}.ozv-styles button.active{border-color:var(--ozv-lime);box-shadow:0 0 0 1px var(--ozv-lime);color:var(--ozv-lime)}
+.ozv-style-pic{position:relative;display:block;aspect-ratio:1/1;background:radial-gradient(90% 80% at 50% 46%,#33443f 0%,#1a2925 58%,#111c1a 100%)}.ozv-style-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ozv-palette{display:flex;flex-direction:column;gap:8px}
+.ozv-colour{display:flex;align-items:center;gap:10px;font-size:12px;color:#c6d5cf}.ozv-colour>span{flex:1;min-width:0}
+.ozv-colour input[type=color]{flex:0 0 78px;width:78px;height:30px;padding:0;border:1px solid var(--ozv-line2);border-radius:7px;background:transparent;cursor:pointer}
+.ozv-colour input[type=color]::-webkit-color-swatch-wrapper{padding:2px}.ozv-colour input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}.ozv-colour input[type=color]::-moz-color-swatch{border:0;border-radius:5px}
+.ozv-hex{flex:0 0 76px;width:76px;height:30px;padding:0 8px;border:1px solid var(--ozv-line2);border-radius:7px;background:#07121180;color:var(--ozv-ink);font:500 11.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+.ozv-kv{display:flex;flex-direction:column}.ozv-kv>div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid #ffffff10;font-size:12px}.ozv-kv span{color:var(--ozv-dim);flex:0 0 auto}.ozv-kv b{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.ozv-in-lab{display:none}body[data-lab=veglab] #vegStudio .ozv-in-lab{display:inline-flex}body[data-lab=veglab] #vegStudio p.ozv-in-lab{display:block}body[data-lab=veglab] #vegStudio .ozv-in-project{display:none}
+.ozv-lod{padding:10px 12px;border:1px solid var(--ozv-line);border-radius:10px;background:#ffffff06;display:flex;flex-direction:column;gap:8px}.ozv-lod.on{border-color:#c9ee9d88;background:#c9ee9d10}
+.ozv-lod-top{display:flex;align-items:center;gap:10px}.ozv-lod-top b{font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;color:#f2f8f4}.ozv-lod-top>span{flex:1;min-width:0;font-size:11px;color:var(--ozv-dim)}
+.ozv-lod-bar{height:4px;border-radius:2px;background:#ffffff12;overflow:hidden}.ozv-lod-bar i{display:block;height:100%;border-radius:2px;background:var(--ozv-lime)}
+.ozv-lod-num{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:#b9cbc4;font-variant-numeric:tabular-nums}.ozv-lod-num span{display:inline-flex;align-items:center;gap:5px}.ozv-lod-num svg{width:12px;height:12px;color:var(--ozv-dim)}
+.ozv-actions{flex:0 0 auto;display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--ozv-line);background:#0a1514}
+.ozv-actions .ozv-btn{padding:0 10px;height:36px;font-size:11.5px}.ozv-actions .veg-save-lib{flex:1 1 auto;border-color:var(--ozv-lime)!important;color:#0a1716!important}
+
+/* ---------------------------------------------------------------------------------------------------- the status bar */
+.ozv-status{grid-area:status;display:flex;align-items:center;gap:0;min-height:30px;padding:0 12px;border-top:1px solid var(--ozv-line);background:#081211;color:#8ea39b;font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden}
+.ozv-status>span,.ozv-right>span{display:inline-flex;align-items:center;gap:6px;padding:0 12px;height:14px;border-right:1px solid #ffffff1a}.ozv-status>span:first-child{padding-left:2px}
+.ozv-status svg{width:13px;height:13px;color:#6f857d}.ozv-status b{font-weight:600;color:#dfeae5}
+.ozv-live{color:#dfeae5;font-family:'DM Sans',system-ui,sans-serif;font-weight:600;font-size:11.5px}.ozv-live i{width:7px;height:7px;border-radius:50%;background:var(--ozv-lime);box-shadow:0 0 0 3px #c9ee9d26}
+.ozv-status .ozv-right{margin-left:auto;border-right:0;padding:0;gap:0}.ozv-right>span:last-child{border-right:0;padding-right:0}.ozv-ver{color:#6f857d}
+
+/* ------------------------------------------------------------------------------- the Lab: the window with nothing behind it */
+body[data-lab=veglab] #vegStudio.ozv{box-shadow:none;border:0}
+body[data-lab=veglab] #vegStudio .veg-studio-head{cursor:default;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+body[data-lab=veglab] #vegStudio #vegStudioTitle{font-size:15px}
+
+/* ------------------------------------------------------------------- narrow: the plant over the Inspector, the library a drawer */
+#vegStudio.ozv-narrow .ozv-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(210px,42%) minmax(0,1fr) auto;grid-template-areas:"stage" "insp" "status"}
+#vegStudio.ozv-narrow .ozv-insp{border-left:0;border-top:1px solid var(--ozv-line)}
+#vegStudio.ozv-narrow .ozv-insp>.ozv-pane-head,#vegStudio.ozv-narrow #vegInspToggle,#vegStudio.ozv-narrow .eyebrow{display:none}
+#vegStudio.ozv-narrow .ozv-lib{position:absolute;z-index:8;left:0;top:0;bottom:0;width:min(88%,340px);box-shadow:12px 0 40px #000a}
+#vegStudio.ozv-narrow:not(.ozv-nolib) .ozv-body::before{content:'';position:absolute;inset:0;z-index:7;background:#040a09b0}
+#vegStudio.ozv-narrow .ozv-pick{display:none}
+#vegStudio.ozv-narrow .ozv-insp-scroll{padding:12px 14px 16px}#vegStudio.ozv-narrow .ozv-title h3{font-size:18px}#vegStudio.ozv-narrow .ozv-tabs{margin-top:10px}
+#vegStudio.ozv-narrow .ozv-dims{display:none}
+#vegStudio.ozv-narrow .ozv-viewbar{left:8px;top:8px;gap:6px}#vegStudio.ozv-narrow .ozv-pill{display:none}
+#vegStudio.ozv-narrow .ozv-gizmo{right:4px;top:2px;transform:scale(.84);transform-origin:top right}
+#vegStudio.ozv-narrow .ozv-toolbar{bottom:8px;padding:4px;gap:1px}#vegStudio.ozv-narrow .ozv-toolbar button{width:36px;height:36px}#vegStudio.ozv-narrow .ozv-toolbar i{margin:0 2px}
+#vegStudio.ozv-narrow .ozv-hint{bottom:58px}
+#vegStudio.ozv-narrow .ozv-actions .ozv-btn:not(.veg-save-lib) span{display:none}
+#vegStudio.ozv-narrow .ozv-status{overflow-x:auto;scrollbar-width:none}#vegStudio.ozv-narrow .ozv-ver{display:none}
+#vegStudio.ozv-narrow .ozv-lib-list.grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+#vegStudio.ozv-mid .ozv-actions .ozv-btn:not(.veg-save-lib) span{display:none}
+#vegStudio.ozv-mid .ozv-lib-list.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* ---------------------------------------------------------------- the Asset Library's cards (assetlib.js), in the same design */
+.oz-asset .ozv-chips{gap:4px;margin-top:3px}.oz-asset .ozv-chip{height:18px;padding:0 6px;font-size:9.5px;border-radius:4px}
+.oz-asset.on{box-shadow:0 0 0 1px #c9ee9d55}.oz-asset.on .oz-asset-text b{color:#c9ee9d}
+.oz-asset .oz-asset-star{display:grid;place-items:center;top:12px;left:12px;right:auto;width:24px;height:24px;padding:0}.oz-asset .oz-asset-star svg{width:14px;height:14px}
+.oz-asset .ozv-tick{top:13px;right:13px}
+.oz-assets-list.list .oz-asset .oz-asset-star{left:auto;right:10px}.oz-assets-list.list .oz-asset .ozv-tick{top:6px;right:auto;left:44px}
+.oz-assets-list.list .oz-asset-pic{aspect-ratio:1}

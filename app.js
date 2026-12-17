@@ -1014,7 +1014,7 @@ function birchBark(u,v,pn,kind){const Y=kind===1,h1=(n,s)=>{const t=Math.sin(n*1
 /* Bark textures, generated once: three tiling 256² layers (rgb colour, alpha = relief height) in a texture array,
  * wrapped round each stem the way ez-tree maps its bark maps. 0 red spruce: reddish-brown scaly plates.
  * 1 sugar maple: grey, long interlacing vertical furrows. 2 deadwood: silver-grey, fine grain and drying checks. */
-let barkTexture=(()=>{const W=256,L=7,px=new Uint8Array(W*W*4*L);
+let barkTexture=(()=>{const W=256,L=7,LA=VegAtlas.BARK_LAYERS,px=new Uint8Array(W*W*4*LA); // 7 painted here; the baked tiles' layers (VegAtlas.BARK_TILES) start as copies of their stand-ins
   const h2=(i,j,s)=>{const t=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return t-Math.floor(t);};
   // Periodic value noise: period (px,py) cells across the tile, so the texture repeats without a seam.
   const pn=(u,v,fx,fy,s)=>{const x=u*fx,y=v*fy,i=Math.floor(x),j=Math.floor(y),a=smooth(x-i),b=smooth(y-j),g=(ii,jj)=>h2(((ii%fx)+fx)%fx,((jj%fy)+fy)%fy,s);
@@ -1034,7 +1034,8 @@ let barkTexture=(()=>{const W=256,L=7,px=new Uint8Array(W*W*4*L);
     else{const grain=pn(u,v,90,3,21),wave=pn(u,v,10,2,22),crack=1-smooth(clamp(Math.abs(2*pn(u+(wave-.5)*.05,v,18,1,23)-1)*9,0,1));
       h=clamp(.55+.3*(grain-.5)+.25*(wave-.5)-.55*crack,0,1);const t=.8+.2*wave;r=lerp(.20,.60*t,h);g=lerp(.19,.58*t,h);b=lerp(.18,.54*t,h);}
     px[o]=r*255;px[o+1]=g*255;px[o+2]=b*255;px[o+3]=h*255;}
-  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,W,W,L,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  VegAtlas.fillBarkTiles(px,W,null,null);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,W,W,LA,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);return t;})();
 /* Photographic textures (textures/, Poly Haven CC0), loaded after start-up. Until they arrive — or if they never do —
@@ -1073,21 +1074,26 @@ function fillGroundTexList(){const el=$('groundTexList');if(!el)return;el.innerH
   const acts=document.createElement('div');acts.className='tex-acts';const rep=document.createElement('button');rep.className='quiet-button';rep.textContent='Replace…';rep.addEventListener('click',()=>{const f=$('groundTexFile');f.dataset.layer=l;f.click();});acts.append(rep);
   if(custom){const rs=document.createElement('button');rs.className='quiet-button';rs.textContent='Reset';rs.addEventListener('click',()=>setGroundLayer(l,null,true));acts.append(rs);}
   row.append(img,t,acts);el.append(row);});}
-function loadTextureArray(names,size,heights){return Promise.all(names.map(n=>typeof n==='function'?n:new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('texture '+n));im.src='textures/'+n+'.jpg';})).concat(names.map(n=>heights&&typeof n==='string'&&heights.includes(n)?loadImage('textures/'+n+'_h.jpg').catch(()=>null):null))).then(all=>{const imgs=all.slice(0,names.length),hts=all.slice(names.length);
-  const cv=document.createElement('canvas');cv.width=cv.height=size;const ctx=cv.getContext('2d',{willReadFrequently:true}),px=new Uint8Array(size*size*4*imgs.length);
-  imgs.forEach((im,l)=>px.set(layerPixels(ctx,im,size,hts[l]),l*size*size*4));
-  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,size,size,imgs.length,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+/* `tiles` (the bark array only): VegAtlas.loadBarkTiles's pictures, laid in after the named layers — a tile that was not read
+ * is a copy of its stand-in layer (VegAtlas.fillBarkTiles), so every layer a species can name has a picture. */
+function loadTextureArray(names,size,heights,tiles){return Promise.all(names.map(n=>typeof n==='function'?n:new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('texture '+n));im.src='textures/'+n+'.jpg';})).concat(names.map(n=>heights&&typeof n==='string'&&heights.includes(n)?loadImage('textures/'+n+'_h.jpg').catch(()=>null):null))).then(all=>{const imgs=all.slice(0,names.length),hts=all.slice(names.length);
+  const cv=document.createElement('canvas');cv.width=cv.height=size;const depth=imgs.length+(tiles?VegAtlas.BARK_TILES.length:0),ctx=cv.getContext('2d',{willReadFrequently:true}),px=new Uint8Array(size*size*4*depth);
+  imgs.forEach((im,l)=>px.set(layerPixels(ctx,im,size,hts[l]),l*size*size*4));if(tiles)TEX.barkTiles=VegAtlas.fillBarkTiles(px,size,ctx,tiles);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,size,size,depth,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return t;});}
 const birchPainter=kind=>{const f=(d,size)=>{const fx=(u,v,a,b,s)=>{const x=u*a,y=v*b,i=Math.floor(x),j=Math.floor(y),p=smooth(x-i),q=smooth(y-j),g=(ii,jj)=>{const t=Math.sin((((ii%a)+a)%a)*127.1+(((jj%b)+b)%b)*311.7+s*74.7)*43758.5453;return t-Math.floor(t);};return lerp(lerp(g(i,j),g(i+1,j),p),lerp(g(i,j+1),g(i+1,j+1),p),q);};
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){const c=birchBark(i/size,j/size,fx,kind),o=(j*size+i)*4;d[o]=c[0]*255;d[o+1]=c[1]*255;d[o+2]=c[2]*255;d[o+3]=c[3]*255;}};f.relief=true;return f;},paintBirch=birchPainter(0),paintYBirch=birchPainter(1);
 function loadPhotoTextures(){
   // The barks' scanned normal maps, layer for layer with the bark photographs; a layer with none (birch, rock) is flat.
+  // The baked tiles (layers 7 on) have none either and need no layers here: a layer past the array's end reads its LAST layer
+  // (yellow birch: flat), so they take their relief from their height alone, like the birches.
   Promise.all(['bark_spruce','bark_maple','bark_dead',null,'bark_smooth',null,null].map(n=>n?loadImage('textures/'+n+'_n.jpg').catch(()=>null):null)).then(imgs=>{if(!imgs.some(Boolean))return;const size=512,cv=document.createElement('canvas');cv.width=cv.height=size;
     const ctx=cv.getContext('2d',{willReadFrequently:true}),px=new Uint8Array(size*size*4*imgs.length);imgs.forEach((im,l)=>{if(im){ctx.drawImage(im,0,0,size,size);px.set(ctx.getImageData(0,0,size,size).data,l*size*size*4);}else for(let o=l*size*size*4,e=o+size*size*4;o<e;o+=4){px[o]=px[o+1]=128;px[o+2]=px[o+3]=255;}});
     const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA,size,size,imgs.length,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);TEX.barkN=t;});
-  loadTextureArray(['bark_spruce','bark_maple','bark_dead',paintBirch,'bark_smooth','ground_rock',paintYBirch],512,['bark_spruce','bark_maple','bark_dead','bark_smooth']).then(t=>{gl.deleteTexture(barkTexture);barkTexture=t;TEX.barkPhoto=true;}).catch(e=>console.warn('[textures] bark photos unavailable, using generated bark',e));
+  // The bark array: the seven layers here, then the baked tiles (textures/bark/, VegAtlas.BARK_TILES).
+  VegAtlas.loadBarkTiles(loadImage).then(tiles=>loadTextureArray(['bark_spruce','bark_maple','bark_dead',paintBirch,'bark_smooth','ground_rock',paintYBirch],512,['bark_spruce','bark_maple','bark_dead','bark_smooth'],tiles)).then(t=>{gl.deleteTexture(barkTexture);barkTexture=t;TEX.barkPhoto=true;}).catch(e=>console.warn('[textures] bark photos unavailable, using generated bark',e));
   loadTextureArray(GROUND_LAYERS.map(L=>L.file),512).then(t=>{TEX.ground=t;GROUND_LAYERS.forEach((L,l)=>{const c=groundLayerSrc(l);if(c)setGroundLayer(l,c,false).catch(()=>{});});fillGroundTexList();}).catch(e=>console.warn('[textures] ground photos unavailable, using procedural ground',e));}
 const useA2C=gl.getParameter(gl.SAMPLES)>0;
 const atlasTexture=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -1104,10 +1110,12 @@ const reliefTexture=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2
  * works offline; then the leaf scans (textures/leaves_*.png: ambientCG, CC0) and the conifer pictures (textures/conifers/:
  * rendered shoots, branchlets and pine tufts, each with a depth map) are read, the atlas is repainted with them — photographs
  * of real sugar maple-form, red maple-form and birch-form leaves on the same twigs, and the pictures in place of the painted
- * conifer shoots — and both textures are replaced in place. Whatever could not be read stays painted. */
+ * conifer shoots — and both textures are replaced in place. Whatever could not be read stays painted. The world species'
+ * sprays (oak, ash, elm …) take their baked leaves (textures/leaves/, VegAtlas.LEAF_ART) in the same pass. */
 const LEAF_SCANS={maple:['textures/leaves_maple.png',4,.56,[.56,.70,.52]],redmaple:['textures/leaves_redmaple.png',7,.6,[.80,.84,.74]],birch:['textures/leaves_birch.png',6,.93,[.58,.72,.46]]};
 (async function loadLeafScans(){try{const scans={};
   await Promise.all(Object.entries(LEAF_SCANS).map(async([k,[src,n,blade,tone]])=>{try{scans[k]=VegAtlas.prepareScans(await loadImage(src),n,blade,tone);}catch(e){console.warn('[trees] leaf scan not read, drawn leaves kept: '+src);}}));
+  Object.assign(scans,await VegAtlas.loadLeafArt(loadImage).catch(()=>({})));
   const pics=await VegAtlas.loadConiferPictures(loadImage).catch(()=>({})),picked=Object.keys(pics).filter(k=>pics[k].some(Boolean));
   if(!Object.keys(scans).length&&!picked.length)return;const t0=performance.now(),A=VegAtlas.buildAtlas(null,scans,pics);
   for(const [tex,px] of[[atlasTexture,A.pixels],[reliefTexture,A.relief]]){gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,A.width,A.height,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D);}

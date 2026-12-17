@@ -131,10 +131,12 @@ test('the palms: a grower of their own, with sliders of their own', () => {
 });
 
 test('the new leaf sprays extend the atlas without moving a region', () => {
-  assert.equal(A.ATLAS_W, 2048); assert.equal(A.ATLAS_H, 6400);
+  assert.equal(A.ATLAS_W, 2048); assert.equal(A.ATLAS_H, 6912);
+  const ROW4 = ['elm', 'magnolia', 'tulip', 'ginkgo']; // the fourth row, below 6400 (the baked-leaf forms)
+  for (const k of ROW4) for (const r of A.PX[k]) assert.ok(r[1] >= 6400 && r[3] <= 6912, k + ' lies in the fourth row');
   for (const k of ['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar']) assert.ok(A.PX[k], k);
   const flat = (v) => (Array.isArray(v[0]) ? v : [v]);
   for (const k of ['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar']) for (const r of flat(A.PX[k])) assert.ok(r[1] >= 4864 && r[3] <= 6400, k + ' lies in the extension');
-  for (const k in A.PX) if (!['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar'].includes(k)) for (const r of flat(A.PX[k])) if (typeof r[1] === 'number') assert.ok(r[3] <= 4864, k + ' stays where it was');
+  for (const k in A.PX) if (!['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar'].concat(ROW4).includes(k)) for (const r of flat(A.PX[k])) if (typeof r[1] === 'number') assert.ok(r[3] <= 4864, k + ' stays where it was');
   for (const s of W.species) if (s.preset.render.atlas) assert.ok(A.REG[s.preset.render.atlas] || A.PX[s.preset.render.atlas], s.id + ' names atlas region ' + s.preset.render.atlas);
 });

@@ -1,0 +1,106 @@
+{
+ "generated": "tools/bake-treegen-textures.mjs",
+ "source": "threejs-tree-gen 2.17.3",
+ "licence": "MIT, Copyright (c) 2026 SamG-Coder and contributors",
+ "painters": "src/maps.js generateMaps (src/bark.js, src/bark-patterns.js, the leaf painter, src/leaf-design.js)",
+ "cell": [
+  128,
+  184
+ ],
+ "colours": {
+  "leaf": "#4b7230",
+  "tips": "#8fb04a"
+ },
+ "sheets": [
+  {
+   "id": "oak",
+   "from": "English Oak",
+   "shape": "oak",
+   "form": "",
+   "cells": 4,
+   "blade": 0.91,
+   "aspect": 0.7
+  },
+  {
+   "id": "redoak",
+   "from": "Northern Red Oak",
+   "shape": "oak",
+   "form": "",
+   "cells": 4,
+   "blade": 0.79,
+   "aspect": 0.74
+  },
+  {
+   "id": "ash",
+   "from": "White Ash",
+   "shape": "compound",
+   "form": "",
+   "cells": 4,
+   "blade": 0.73,
+   "aspect": 0.86
+  },
+  {
+   "id": "willow",
+   "from": "Black Willow",
+   "shape": "lance",
+   "form": "lance",
+   "cells": 4,
+   "blade": 0.92,
+   "aspect": 0.17
+  },
+  {
+   "id": "round",
+   "from": "Quaking Aspen",
+   "shape": "round",
+   "form": "round",
+   "cells": 4,
+   "blade": 0.54,
+   "aspect": 0.98
+  },
+  {
+   "id": "palmate",
+   "from": "Horse Chestnut",
+   "shape": "palmate",
+   "form": "",
+   "cells": 4,
+   "blade": 0.61,
+   "aspect": 1.06
+  },
+  {
+   "id": "elm",
+   "from": "American Elm",
+   "shape": "oval",
+   "form": "elm",
+   "cells": 4,
+   "blade": 0.91,
+   "aspect": 0.64
+  },
+  {
+   "id": "magnolia",
+   "from": "Southern Magnolia",
+   "shape": "magnolia",
+   "form": "ellipse",
+   "cells": 2,
+   "blade": 0.88,
+   "aspect": 0.56
+  },
+  {
+   "id": "tulip",
+   "from": "American Tulip Tree",
+   "shape": "tulip",
+   "form": "",
+   "cells": 4,
+   "blade": 0.48,
+   "aspect": 1.1
+  },
+  {
+   "id": "ginkgo",
+   "from": "Ginkgo",
+   "shape": "fan",
+   "form": "",
+   "cells": 4,
+   "blade": 0.47,
+   "aspect": 1.24
+  }
+ ]
+}

@@ -189,7 +189,7 @@
 /* ========================================================================================================== the page */
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneAssets && window.OzoneShell && OzoneShell.home) (function () {
   'use strict';
-  const A = window.OzoneAssets, AV = window.OzoneAssetView || null, SH = window.OzoneShell, DEFS = 'ozone.assetDefs', FAVS = 'ozone.assetFavs', VIEW = 'ozone.assetView', TAGS = 'ozone.assetTags', COLLS = 'ozone.assetCollections';
+  const A = window.OzoneAssets, AV = window.OzoneAssetView || null, VL = window.OzoneVegLab || null, SH = window.OzoneShell, DEFS = 'ozone.assetDefs', FAVS = 'ozone.assetFavs', VIEW = 'ozone.assetView', TAGS = 'ozone.assetTags', COLLS = 'ozone.assetCollections';
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const toast = (m) => (window.TerrainExplorer && TerrainExplorer.showToast ? TerrainExplorer.showToast(m) : console.log(m));
   const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; };
@@ -266,7 +266,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
    * the user's own models). A picture is made once: kept for the session (THUMB) and in this browser (`thumbs`), under a
    * key that changes when the asset does. Only cards in view are pictured (IntersectionObserver), one at a time, when
    * the page is idle, and never within a moment of a key typed in the search box. */
-  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't1|', JOBS = new WeakMap(); let thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
+  const THUMB = new Map(), FAILED = new Set(), THUMB_V = 't2|', JOBS = new WeakMap(); let thumbHold = null, thumbGL = null, meshThumb = null, noMeshGL = false, queue = [], busy = false, lastType = -1e9, io = null, thumbsRead = null;
+  const thumbLive = () => !box.hidden || !!thumbHold; // the pictures are wanted: the library is open, or the Vegetation Lab's own list is (thumbs.begin, below)
   const season = () => (window.VegApp && VegApp.state && VegApp.state.settings.season) || 'summer';
   function grow(e, quality) {
     const VT = window.VegTrees, VF = window.VegFerns, p = (e.def && e.def.preset) || { species: e.species, kind: e.kind, stage: 'mature', form: 'forest', seed: 7, overrides: {} };
@@ -309,7 +310,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     io = new IntersectionObserver((seen) => { for (const s of seen) { const job = JOBS.get(s.target); if (!job) continue; job.wanted = s.isIntersecting; if (s.isIntersecting) enqueue(job); } }, { rootMargin: '160px' }); // against the window: a card scrolled out of the list is clipped by it, on a wide page and a narrow one alike
   }
   function vegThumb(e) {
-    if (!thumbGL) { const c = document.createElement('canvas'); c.width = c.height = 220; c.style.cssText = 'position:fixed;left:-400px;top:0;width:220px;height:220px;pointer-events:none'; document.body.append(c); thumbGL = new VegPreview(c, { atlas: G('treeAtlas') }); }
+    if (!thumbGL) { const c = document.createElement('canvas'); c.width = c.height = 220; c.style.cssText = 'position:fixed;left:-400px;top:0;width:220px;height:220px;pointer-events:none'; document.body.append(c); thumbGL = new VegPreview(c, { atlas: G('treeAtlas'), thumb: true }); }
     const g = grow(e, 1); thumbGL.setLod(1); thumbGL.setPlant(g.plant, g.material); thumbGL.render(); return thumbGL.canvas.toDataURL('image/webp', 0.8);
   }
   function dropMeshThumb() { if (meshThumb) { try { meshThumb.dispose(); } catch (e) { /* gone */ } meshThumb = null; } }
@@ -321,14 +322,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     await v.setMesh(mesh); if (box.hidden) return null; if (v.dead || v.lost) return ''; v.view(0.62, 0.3, 1); const url = v.snapshot('image/webp', 0.82); await v.setMesh(null); return url || '';
   }
   async function pump() {
-    if (box.hidden) { busy = false; queue = []; return; }
+    if (!thumbLive()) { busy = false; queue = []; return; }
     if (performance.now() - lastType < 450) { setTimeout(() => idle(pump), 220); return; }
     const job = queue.shift(); if (!job) { busy = false; return; } job.queued = false;
     if (job.wanted && job.img.isConnected && !FAILED.has(job.key)) {
       try {
         let url = THUMB.get(job.key);
         if (!url) { url = growable(job.e) ? vegThumb(job.e) : await meshThumbnail(job.e); if (url) { THUMB.set(job.key, url); tx('thumbs', 'readwrite', (s) => s.put(url, job.key)); } else if (url === '') FAILED.add(job.key); }
-        if (url) { const img = job.img.isConnected ? job.img : [...box.querySelectorAll('img[data-thumb]')].find((i) => i.dataset.thumb === job.key); if (img) showThumb(img, url); }
+        if (url) { const img = job.img.isConnected ? job.img : [...document.querySelectorAll('img[data-thumb]')].find((i) => i.dataset.thumb === job.key); if (img) showThumb(img, url); }
       } catch (err) { FAILED.add(job.key); console.warn('[assets] thumbnail', job.e.id, err && err.message ? err.message : err); }
     }
     idle(pump);
@@ -345,7 +346,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const box = el('div', { id: 'ozAssets', class: 'oz-assets', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Asset Library' }); document.body.append(box);
   let detailGL = null, detailView = null, detailSeq = 0, detailKey = null, detailNode = null, detailUser = null, back = 'home', typing = 0;
   const filters = () => { const c = F.collection && colls.find((x) => x.id === F.collection); return { q: F.q, category: F.category, type: F.type, onlyFavourites: F.onlyFavourites, favourites: favs, userTags: utags, tag: F.tag, items: c ? new Set(c.items) : null }; };
-  function star(e) { if (favs.has(e.id)) favs.delete(e.id); else favs.add(e.id); lsSet(FAVS, JSON.stringify([...favs])); refresh(); }
+  function toggleFavourite(id) { if (favs.has(id)) favs.delete(id); else favs.add(id); lsSet(FAVS, JSON.stringify([...favs])); return favs.has(id); }
+  function star(e) { toggleFavourite(e.id); refresh(); }
   const metaRow = (k, v) => el('div', { class: 'ozh-meta' }, el('span', { text: k }), el('b', { text: v }));
   function card(e) {
     const img = el('img', { alt: '', hidden: true, decoding: 'async' }), pic = el('span', { class: 'oz-asset-pic', 'data-cat': e.category }, el('span', { class: 'oz-asset-glyph', html: GLYPH[e.category] || '' }), img);
@@ -354,9 +356,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const mine = utags[e.id] || [];
     return el('div', { class: 'oz-asset' + (F.sel === e.id ? ' on' : ''), role: 'listitem' },
       el('button', { type: 'button', class: 'oz-asset-main', onclick: () => { F.sel = e.id; refresh(); }, 'aria-pressed': String(F.sel === e.id) }, pic,
-        el('span', { class: 'oz-asset-text' }, el('b', { text: e.name }), e.latin ? el('i', { text: e.latin }) : null, el('small', { text: [e.sub, A.TYPES[e.type]].filter(Boolean).join(' · ') }),
+        el('span', { class: 'oz-asset-text' }, el('b', { text: e.name }), e.latin ? el('i', { text: e.latin }) : null, el('span', { class: 'ozv-chips' }, [e.sub, A.TYPES[e.type], F.view === 'grid' && e.height ? A.fmtHeight(e.height) : ''].filter(Boolean).map((t) => el('span', { class: 'ozv-chip', text: t }))),
           F.view === 'list' ? el('small', { class: 'dim', text: [A.fmtHeight(e.height), e.triangles ? e.triangles.toLocaleString() + ' triangles' : '', e.resolution ? e.resolution.join(' × ') + ' px' : '', e.licence, e.source, mine.length ? 'tags: ' + mine.join(', ') : ''].filter(Boolean).join(' · ') }) : null)),
-      el('button', { type: 'button', class: 'oz-asset-star' + (favs.has(e.id) ? ' on' : ''), title: favs.has(e.id) ? 'Remove from favourites' : 'Add to favourites', 'aria-pressed': String(favs.has(e.id)), onclick: () => star(e), text: favs.has(e.id) ? '★' : '☆' }));
+      el('button', { type: 'button', class: 'oz-asset-star' + (favs.has(e.id) ? ' on' : ''), title: favs.has(e.id) ? 'Remove from favourites' : 'Add to favourites', 'aria-pressed': String(favs.has(e.id)), onclick: () => star(e), html: VL ? VL.ICONS[favs.has(e.id) ? 'starOn' : 'star'] : favs.has(e.id) ? '★' : '☆' }), F.sel === e.id && VL ? el('span', { class: 'ozv-tick', html: VL.ICONS.check }) : null);
   }
   /* What a mesh measures, for the detail panel: counted from the mesh that is drawn, not estimated. */
   function meshRows(e, mesh, tex) {
@@ -488,7 +490,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   /** Open the library. `from`: 'home' (the way back is Home) or 'studio' (it closes to the project in hand). */
   async function open(from) { back = from || (SH.isHome() ? 'home' : 'studio'); box.hidden = false; document.body.dataset.assets = '1'; await loadThumbs(); await refresh(); pruneThumbs(); const s = document.getElementById('ozAssetSearch'); if (s) s.focus({ preventScroll: true }); }
-  function close(stay) { box.hidden = true; delete document.body.dataset.assets; clearTimeout(typing); dropGL(); box.replaceChildren(); if (stay !== true && back === 'home' && !SH.isHome()) SH.home(); } // stay: the caller goes on into Studio (Place in Studio)
+  function close(stay) { box.hidden = true; delete document.body.dataset.assets; clearTimeout(typing); if (thumbHold) { dropDetail(); dropMeshThumb(); } else dropGL(); box.replaceChildren(); if (thumbHold) { try { thumbHold(); } catch (e) { /* the Lab's list is gone */ } } if (stay !== true && back === 'home' && !SH.isHome()) SH.home(); } // stay: the caller goes on into Studio (Place in Studio)
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target.id === 'ozAssetSearch' && e.target.value)) { e.stopPropagation(); close(); } });
 
   /* ------------------------------------------------------------------------------------- the Vegetation Lab */
@@ -509,8 +511,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     setTimeout(() => { if (was === 'assets-home') open('home'); else if (was === 'assets-studio') open('studio'); else if (lab) SH.home(); else SH.sync(); }, 0); });
   function editInLab(e) { const p = (e.def && e.def.preset) || { kind: e.kind, species: e.species, stage: 'mature', form: 'forest', seed: 7, overrides: {} }; openLab(p, e.def || null); }
 
+  /* The Vegetation Lab's library pane (vegapp.js) shows the same pictures, from the same cache and the same queue: it says when its
+   * list is up (`begin`, with what to call when this window has had the queue and gives it back), asks for a picture as a card is made
+   * (`want`), and says when its list is gone (`end`). One list has the queue at a time: this window's, while it is open. */
+  const thumbs = {
+    async begin(again) { thumbHold = typeof again === 'function' ? again : () => {}; await loadThumbs(); if (box.hidden) watchList(); },
+    watch() { if (box.hidden) watchList(); },
+    want(e, img, pic) { if (growable(e)) wantThumb(e, img, pic); },
+    typing() { lastType = performance.now(); },
+    end() { thumbHold = null; if (box.hidden) dropGL(); },
+  };
   SH.register({ id: 'assets', name: 'Asset Library', about: 'Every plant, stone, structure, vehicle, sky and community the engine draws — and the plants you have made', group: 'library', icon: 'assets', open: () => open('home') });
   SH.register({ id: 'veglab', name: 'Vegetation Lab', about: 'Grow a tree, shrub or fern: architecture, foliage, growth stage and levels of detail — and save it to the library', group: 'lab', icon: 'veglab', open: () => openLab() });
-  window.OzoneAssetsUI = { open, close, openLab, saveDefinition, definitions: () => defs.slice(), sessionId: (rec) => SESSION.get(rec) || null, recordOf: (glb) => { for (const [r, g] of SESSION) if (g === glb) return r; return null; }, entries: async () => { await load(); return entries.slice(); },
+  window.OzoneAssetsUI = { open, close, openLab, saveDefinition, thumbs, favourites: () => new Set(favs), toggleFavourite, isOpen: () => !box.hidden, definitions: () => defs.slice(), sessionId: (rec) => SESSION.get(rec) || null, recordOf: (glb) => { for (const [r, g] of SESSION) if (g === glb) return r; return null; }, entries: async () => { await load(); return entries.slice(); },
     importModel, models: async () => { await loadModels(); return models.slice(); }, tags: () => JSON.parse(JSON.stringify(utags)), collections: () => JSON.parse(JSON.stringify(colls)) };
 })();

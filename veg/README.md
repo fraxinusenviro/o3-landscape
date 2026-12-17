@@ -19,7 +19,7 @@ It works at three levels, kept apart:
 | File | Role |
 |---|---|
 | `core.js` | Seeded random numbers (`Rand`, `hashSeed`, `hash2`), vector maths, the mesh builder, swept tubes with parallel-transport frames, leaf fans, value noise, mesh validation |
-| `atlas.js` | The foliage atlas: one painted 2048 × 6400 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read |
+| `atlas.js` | The foliage atlas: one painted 2048 × 6912 texture and its relief (each painted leaf's tilt off the card and depth in the spray; broadleaf sprays are twigs carrying a few hundred life-size leaves, opposite on maples, alternate on birch) (red, white and black spruce, balsam fir, hemlock and tamarack shoots and branchlets; red, white and jack pine shoot tips and branch ends; sugar maple, red maple and birch leaf clusters; fern fronds, forbs, shrub leaves; and, for the species of `species-world.js`, oak, red oak, ash, willow, round, palmate and cedar sprays, and a fourth row of elm, magnolia, tulip-tree and ginkgo sprays). Its layout (UV regions) loads anywhere; painting needs a canvas. The conifers' pictures can come from image files instead (`CONIFER_PICTURES`, `textures/conifers/`, each with a depth map; `loadConiferPictures`): the page repaints the atlas with them once read, a painted picture standing in for any file it could not read. The world species' broadleaf sprays carry baked leaves in the same way (`LEAF_ART`, `textures/leaves/`, `loadLeafArt`), a drawn leaf standing in. The file also lists the **bark layers** (`BARK_TILES`: layers 7 onward of the renderers' bark texture array are baked tiles in `textures/bark/`, each with the layer that stands in if its file cannot be read; `fillBarkTiles`, `loadBarkTiles`) |
 | `trees.js` | Tree skeletons (excurrent conifers, decurrent broadleaves), textured foliage cards and crown masses, three levels of detail, eleven species presets, growth stages, growth forms, the parameter schema |
 | `ferns.js` | Crown or rhizome → frond → pinna → pinnule geometry, six species presets, fertile fronds, fiddleheads, the parameter schema |
 | `ecology.js` | `TerrainSampler`, habitat suitability, communities, deterministic lattice placement |
@@ -39,7 +39,7 @@ normal xyz, uv, part, ambient occlusion.
 
 | Part | Meaning | Drawn as |
 |---|---|---|
-| 0 | bark | the explorer's bark texture array (layer per species) |
+| 0 | bark | the explorer's bark texture array (a layer per kind of bark: seven of its own, then the baked tiles of `atlas.js` `BARK_TILES`; a species names its layer and a tint) |
 | 1 | dead wood | weathered deadwood texture |
 | 2 | solid foliage mass | crown clumps projected with the foliage atlas, recoloured to the species' leaf colour |
 | 3 | atlas card | **tree foliage**: alpha-cut cards textured from the foliage atlas, recoloured to the species' and season's leaf colour. The fraction of the part (3 + 0.45 × age) is the card's age and vigour: old, weak or shaded shoots run duller and yellower. Readers round it to 3 |
@@ -131,6 +131,38 @@ deterministic and draw no random numbers.
 
 `generateTree(id, { physiology: false })` builds the skeleton of earlier versions, without either pass.
 
+### Wood: limbs, junctions, bark and roots
+
+How the skeleton becomes wood (`limbTube`, `limbSocket`, `rootPlan`, `meshRoots` in `trees.js`). The techniques are adapted
+from TreeGen Studio (MIT, © 2026 SamG-Coder and contributors), re-written for this mesher.
+
+- **Junctions.** A first- or second-order branch no longer starts buried on its parent's axis. Its first ring is a **socket**
+  seated on the parent's surface as that level of detail draws it (each vertex where that side of the branch comes out of the
+  parent, a little under the bark, its normal turned most of the way to the parent's so light crosses the join without a
+  crease), swollen by a **collar**: radius × (1 + k·e^(−s/λ)), k = 0.38 off the trunk and 0.26 on a second-order branch, λ a
+  little over the branch's own radius. A limb off the trunk at least 2.2 cm in radius gets one more ring where the collar has
+  eased back (near level only). The middle level seats the ring without adding one; the far level is unchanged. A branch off
+  its parent's end is not socketed: the stems of a broadleaf fork are set out from the centre so their outer sides run on from
+  the trunk's, over a low dome that closes the trunk between them. The junction's rings are darkened a little through the
+  ambient-occlusion channel, most in the crotch.
+- **Bark by girth.** The renderers read bark uv as (u × 2 turns, v × 0.7 repeats per metre of height). The mesher now writes u
+  as a **whole number of turns** chosen from the limb's girth at its base (`barkLoops`: one turn per 0.8 m of circumference ×
+  `bark.scale`, at least one; held along the limb, so no seam) and advances v by arc length over a tile that follows the local
+  girth (`barkTile`: 1.3 × the width of one turn, between 4 cm and 0.92 m). One repeat of the bark therefore covers a patch of
+  about the same shape on the trunk as on a limb, where it used to be stretched 20–50 times along a twig. Limbs thinner than one
+  tile round still take one whole turn, so the bark is finer on them, not stretched.
+- **Tips.** A shoot that carries no others ends in a point (fewer triangles than the open ring it replaces); a dead or broken
+  end thicker than 8 mm is capped with a fan whose triangles keep their own u.
+- **Buttresses and surface roots** (`trunk.buttresses`, `trunk.buttress`, `trunk.buttressHeight`, `trunk.roots`,
+  `trunk.rootLength`; 0 unless a species opts in). Ridges are an angular modulation of the trunk's radius that decays with
+  height, each ridge with a strength of its own and a foot that sweeps out along the ground; a root leaves from under a ridge
+  (or on golden-angle azimuths where there are none), runs out half buried and dives. They grow in with age (`STAGE_MODS.roots`:
+  none on a sapling or juvenile, 0.75 mature, 1 senescent). Near level only: the ridges need 3 sides each (2 from seven up) and a
+  few added rings low on the stem; the middle and far levels carry their mean swelling and no roots. Sugar maple, red maple and
+  yellow birch opt in; among the imported species `tools/import-treegen.mjs` gives them to the large broadleaves that stand on
+  root swellings when old and fluted boles to dawn redwood, giant sequoia and water tupelo, cut back or dropped where they would
+  cost more than 7% of a tree's near-level triangles.
+
 ### Species presets
 
 | Id | Species | Architecture | What makes it itself |
@@ -176,6 +208,9 @@ Paths into the resolved parameters. An override wins over the preset, the stage 
 | `trunk.dbh` | diameter at breast height (1.3 m) | m |
 | `trunk.taper` | taper exponent (radius ∝ (1 − h)^taper) | – |
 | `trunk.flare` | root flare at the base | – |
+| `trunk.buttresses`, `trunk.buttress` | buttress ridges at the base: how many, and how strong (0 = none) | –, 0–1 |
+| `trunk.roots`, `trunk.rootLength` | surface roots: how many, and how far they run | –, m |
+| `bark.scale` | size of the bark's pattern (× the 0.8 m tile; not in the panel) | × |
 | `trunk.curvature`, `trunk.irregularity` | sweep and wander of the stem | 0–1 |
 | `trunk.lean` | lean off vertical | ° |
 | `crown.base` | branch initiation (live-crown base) height | × height |

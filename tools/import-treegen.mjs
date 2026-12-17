@@ -196,6 +196,7 @@ const NEEDLE_MM = { 'Scots Pine': 52, 'Italian Stone Pine': 125, 'Eastern White 
   'Knobcone Pine': 116, 'Bishop Pine': 110, 'Western White Pine': 82, 'Whitebark Pine': 58, 'Limber Pine': 57, 'Rocky Mountain Bristlecone Pine': 28, 'Two-needle Pinyon': 39,
   'Loblolly Pine': 174, 'Slash Pine': 228, 'Shortleaf Pine': 94, 'Pitch Pine': 98, 'Red Pine': 135, 'Virginia Pine': 53, 'Austrian Pine': 130, 'Mountain Pine': 54,
   'Canary Island Pine': 253, 'Turkish Pine': 125, 'Japanese Red Pine': 93, 'Japanese White Pine': 48, 'Chinese Pine': 126, 'Korean Pine': 94, 'Chir Pine': 255, 'Dwarf Stone Pine': 55 };
+const ROUND_HEAD = /^Pinus sylvestris\b/;
 const FIVE_NEEDLE = /^Pinus (strobus|monticola|lambertiana|flexilis|albicaulis|cembra|koraiensis|parviflora|wallichiana|aristata|longaeva|peuce|armandii|ayacahuite|pumila|sibirica)\b/;
 const NS_CODE = { 'Fagus grandifolia': 'BE', 'Quercus rubra': 'RO', 'Populus tremuloides': 'TA', 'Populus grandidentata': 'LA', 'Fraxinus americana': 'WA', 'Fraxinus nigra': 'BA', 'Thuja occidentalis': 'EC', 'Acer pensylvanicum': 'MM',
   'Sorbus americana': 'AS', 'Betula populifolia': 'GB', 'Populus balsamifera': 'BP', 'Ostrya virginiana': 'IW' }; // Nova Scotia forest-inventory codes (gis.js NS_SPECIES)
@@ -291,7 +292,8 @@ function translate(name, rec, meta) {
     else if (/^(Abies|Pseudotsuga|Keteleeria)/.test(genus)) lookalike = 'bfir';
     else if (/^(Tsuga|Taxus|Sequoia|Torreya|Cephalotaxus)$/.test(genus)) lookalike = 'hemlock';
     else if (/^(Larix|Pseudolarix|Metasequoia|Taxodium|Cedrus|Glyptostrobus)/.test(genus)) lookalike = 'tamarack';
-    else if (/^Pinus/.test(genus)) lookalike = (rec.needles === 5 || FIVE_NEEDLE.test(latin)) ? 'wpine' : NEEDLE_MM[name] ? (NEEDLE_MM[name] >= 80 ? 'rpine' : 'jpine') : R.leafSize >= 0.24 ? 'rpine' : 'jpine';
+    // (1.85: a short-needled pine with a full, rounded head — the Scots pine — is grown as the red pine is, under its own short brushes)
+    else if (/^Pinus/.test(genus)) lookalike = (rec.needles === 5 || FIVE_NEEDLE.test(latin)) ? 'wpine' : ROUND_HEAD.test(latin) ? 'rpine' : NEEDLE_MM[name] ? (NEEDLE_MM[name] >= 80 ? 'rpine' : 'jpine') : R.leafSize >= 0.24 ? 'rpine' : 'jpine';
     else return { skip: 'a conifer we have no foliage picture for (' + genus + ')' };
     P = copy(HAND[lookalike]); const t = HAND[lookalike], d = dims(/pine$/.test(lookalike) ? 'pine' : 'conifer'), B = P.branching;
     Object.assign(P.trunk, { dbh: d.dbh, curvature: r2(clamp(0.5 * R.bend, 0.04, 0.6)), irregularity: r2(clamp(0.6 * R.bend, 0.05, 0.6)), lean: r2(clamp(0.6 + 5 * R.bend, 0.5, 6)) });
@@ -315,11 +317,15 @@ function translate(name, rec, meta) {
       B.scaffold = { limbs: head.limbs, lift: head.lift, arch: head.arch, drop: head.drop || 0, tiers: 0 }; B.forkHeight = head.fork; B.stems = head.stems; B.stemAngle = head.stemAngle; B.levels = 4;
       B.childDensity = [0, 1.6, 2.2, 2.4]; B.childAngle = [0, 46, 44, 42]; B.lengthRatio = [0, 0.4, 0.42, 0.4]; B.apical = 0.3;
       P.crown.shape = 'table'; P.crown.table = head.table; P.crown.base = r2(clamp(head.base, 0.15, 0.7)); P.crown.width = r2(clamp(2 * R.spread * reachMax * 0.85, 0.5, head.width || 1));
-      P.foliage.flat = head.flat || 0; P.foliage.life = 1.7; P.foliage.lateral = 2.4; notes.push(head.note); // (a head's foliage is the whole of its outer limbs, not their tips: a dense canopy)
+      P.foliage.flat = head.flat || 0; P.foliage.life = 2.4; P.foliage.lateral = 3.2; P.foliage.density = r2(Math.max(P.foliage.density, 1)); // (1.85: from 1.7 and 2.4, the limbs were seen bare through the head)
+      notes.push(head.note); // (a head's foliage is the whole of its outer limbs, not their tips: a dense canopy)
     }
     if (/pine$/.test(lookalike) && NEEDLE_MM[name]) { P.foliage.needle = r3(clamp(NEEDLE_MM[name] / 1000, 0.025, 0.26)); notes.push('needles ' + NEEDLE_MM[name] + ' mm'); }
+    if (lookalike !== 'wpine' && /pine$/.test(lookalike) && NEEDLE_MM[name]) P.render.atlas = NEEDLE_MM[name] >= 80 ? 'pinelong' : 'pineshort'; // (the brush by the needle's length, whichever pine it grows as)
     // A glaucous spruce (blue, Engelmann): the white spruce's shoots under the waxy bloom's silver-blue (veg/atlas.js gspruce).
     if (/spruce$/.test(lookalike) && / (silver|blue|glaucous) /.test(traits)) { P.render.atlas = 'gspruce'; notes.push('glaucous: the silver-blue shoots'); }
+    // 1.85: and a glaucous fir (white, noble, subalpine) the balsam fir's under the same bloom (gfir).
+    if (P.render.atlas === 'bfir' && / (silver|blue|glaucous) /.test(traits)) { P.render.atlas = 'gfir'; notes.push('glaucous: the silver-blue shoots'); }
     if (lookalike === 'tamarack' && !deciduous) { delete P.deciduous; notes.push('evergreen, drawn with the larch’s spur-shoot pictures'); } else if (lookalike === 'tamarack') P.deciduous = true;
     if (lookalike === 'hemlock' && genus !== 'Tsuga') { B.pendulous = 0.25; delete P.trunk.nod; notes.push('flat-needled: drawn with the hemlock’s sprays'); }
   } else {
@@ -356,6 +362,8 @@ function translate(name, rec, meta) {
   }
   P.name = name; P.latin = latin; P.height = stagesOf(h); P.openGrown = true; delete P.open; // (set out as it grows in the open: the 'open' form leaves it as it is) if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
+  // a glaucous scale-leaved tree (Rocky Mountain juniper, the blue cedars) its spray under the bloom (gcedar), not darkened
+  if (P.render.atlas === 'cedar' && conifer && / (silver|blue|glaucous) /.test(' ' + (meta.traits || '') + ' ')) { P.render.atlas = 'gcedar'; notes.push('glaucous: the silver-blue spray'); }
   if (P.render.atlas === 'cedar' && /^(Thuja|Chamaecyparis|Juniperus|Platycladus)$/.test(genus)) for (const k of ['summer', 'autumn']) P.colors[k] = P.colors[k].map((q) => col(mul(q, 0.82))); // (deep in a dense column)
   rootsOf(P, rec, latin, h, notes);
   P.bark = barkOf(R, conifer, name, genus);
@@ -374,7 +382,6 @@ function translatePalm(name, rec, meta) {
 // Pines with a head of scaffold limbs (see translate): limbs, lift, arch, where the crown starts and the stem divides, the outline.
 const PINE_HEAD = {
   'Pinus pinea': { limbs: 10, lift: 1.05, arch: -0.05, base: 0.42, fork: 0.48, stems: [3, 4], stemAngle: 34, table: [1, 0.97, 0.86, 0.66, 0.4], width: 1.25, flat: 0.75, note: 'an umbrella of scaffold limbs' },
-  'Pinus sylvestris': { limbs: 12, lift: 0.66, arch: 0.04, drop: 0.06, base: 0.42, fork: 0.8, stems: [2, 3], stemAngle: 22, table: [0.78, 0.96, 1, 0.84, 0.42], width: 0.85, flat: 0.3, note: 'a rounded head on a clear stem' },
   'Pinus halepensis': { limbs: 11, lift: 0.7, arch: 0.02, base: 0.36, fork: 0.7, stems: [2, 3], stemAngle: 26, table: [0.7, 0.95, 1, 0.8, 0.4], width: 0.9, flat: 0.3, note: 'an open, irregular head' },
   'Pinus brutia': { limbs: 11, lift: 0.72, arch: 0.02, base: 0.36, fork: 0.72, stems: [2, 3], stemAngle: 24, table: [0.72, 0.95, 1, 0.8, 0.4], width: 0.9, flat: 0.3, note: 'an open, irregular head' },
   'Pinus pinaster': { limbs: 11, lift: 0.75, arch: 0.02, base: 0.5, fork: 0.8, stems: [2, 3], stemAngle: 20, table: [0.75, 0.95, 1, 0.8, 0.4], width: 0.75, flat: 0.25, note: 'a high, open head' },
@@ -392,6 +399,10 @@ const REF = {}; for (const s of shared) REF[s.id] = { branches: s.rec.recipe.bra
  * are drawn with about twice the diameter of our forest trees). So `dbh` is fitted to our hand species as they grow in the OPEN
  * (form 'open': veg/trees.js OPEN_DBH), at the recipe's height. */
 const openDbh = (id, h) => T.resolveTreeParams(id, { seed: 1, form: 'open', heightM: h, params: { variation: 0 } }).trunk.dbh;
+/* 1.85: the constants are FROZEN at the fit of 1.84 (K, above), so that tuning a hand species' look no longer moves every
+ * imported tree (widening the red spruce widened all 260). fit() still runs, against the hand species as they are now, and
+ * the report carries what it found (`refit`) beside the constants used, to show when the two have drifted apart. */
+const KFIX = { dbh: 1.53, width: { conifer: 0.76, broadleaf: 0.65 }, base: { conifer: 0.1, broadleaf: 0.14 } };
 function fit() {
   const nomH = (p) => (p.height.mature[0] + p.height.mature[1]) / 2, med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
   const rows = shared.map((s) => { const p = HAND[s.id], R = s.rec.recipe; return { type: p.type, dbh: openDbh(s.id, R.height) / R.radius, width: p.crown.width / (2 * R.spread), base: p.crown.base - R.start }; });
@@ -399,6 +410,7 @@ function fit() {
   for (const t of ['conifer', 'broadleaf']) { const q = rows.filter((r) => r.type === t); K.width[t] = r2(med(q.map((r) => r.width))); K.base[t] = r2(med(q.map((r) => r.base))); }
 }
 fit();
+const REFIT = JSON.parse(JSON.stringify(K)); Object.assign(K, JSON.parse(JSON.stringify(KFIX)));
 const calibration = shared.map((s) => { const p = HAND[s.id], t = translate(s.name, s.rec, s.meta), q = t.preset, nomH = (x) => (x.height.mature[0] + x.height.mature[1]) / 2, hT = nomH(q), hO = nomH(p), dO = openDbh(s.id, hT);
   return { name: s.name, id: s.id, source: s.rec.file, height: [r2(hT), r2(hO)], dbh: [q.trunk.dbh, r3(dO)], base: [q.crown.base, p.crown.base], width: [q.crown.width, p.crown.width], lookalike: t.lookalike }; });
 
@@ -517,8 +529,8 @@ ${species.map((s) => '      ' + JSON.stringify({ id: s.id, preset: s.preset, met
 });
 `;
 fs.writeFileSync(OUT, head);
-fs.writeFileSync(OUT.replace(/\.js$/, '.report.json'), JSON.stringify({ generated: 'tools/import-treegen.mjs', source: 'threejs-tree-gen ' + VERSION, licence, read: records.size, imported: species.length, byTranche: Object.fromEntries(TR.map((t, i) => [t || 'none', byTranche[i]]).slice(1)), fit: K, calibration,
+fs.writeFileSync(OUT.replace(/\.js$/, '.report.json'), JSON.stringify({ generated: 'tools/import-treegen.mjs', source: 'threejs-tree-gen ' + VERSION, licence, read: records.size, imported: species.length, byTranche: Object.fromEntries(TR.map((t, i) => [t || 'none', byTranche[i]]).slice(1)), fit: K, refit: REFIT, calibration,
   imported_species: species.map((s) => ({ id: s.id, name: s.preset.name, latin: s.preset.latin, from: s.file, lookalike: s.meta.lookalike, atlas: s.preset.render.atlas, notes: s.meta.notes || '' })), skipped_summary: reasons, skipped }, null, 1) + '\n');
 console.log(`read ${records.size} recipes → imported ${species.length} (${TR.map((t, i) => (i ? t + ' ' + byTranche[i] : '')).filter(Boolean).join(', ')}); skipped ${skipped.length}`);
-console.log('fit', JSON.stringify(K)); console.table(calibration.map((c) => ({ species: c.name, height: c.height.join(' / '), dbh: c.dbh.join(' / '), base: c.base.join(' / '), width: c.width.join(' / ') })));
+console.log('fit', JSON.stringify(K), 'refit', JSON.stringify(REFIT)); console.table(calibration.map((c) => ({ species: c.name, height: c.height.join(' / '), dbh: c.dbh.join(' / '), base: c.base.join(' / '), width: c.width.join(' / ') })));
 for (const [k, n] of Object.entries(reasons).sort((a, b) => b[1] - a[1])) console.log(String(n).padStart(4), k);

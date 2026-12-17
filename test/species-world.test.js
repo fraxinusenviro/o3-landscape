@@ -134,8 +134,9 @@ test('the palms: a grower of their own, with sliders of their own', () => {
 
 test('the new leaf sprays extend the atlas without moving a region', () => {
   assert.equal(A.ATLAS_W, 2048); assert.equal(A.ATLAS_H, 8192);
-  const ROW5 = ['pinelong', 'pineshort', 'pinesoft', 'gspruce']; // 1.84: needle brushes and the glaucous spruce, below 7680
+  const ROW5 = ['pinelong', 'pineshort', 'pinesoft', 'gspruce', 'gfir']; // 1.84: needle brushes and the glaucous spruce, below 7680 (1.85: and fir)
   for (const k of ROW5) for (const r of A.PX[k]) assert.ok(r[1] >= 7680 && r[3] <= 8192, k + ' lies in the fifth row');
+  ROW5.push('gcedar'); assert.ok(A.PX.gcedar[1] >= 7488 && A.PX.gcedar[0] >= 512 && A.PX.gcedar[3] <= 7680, 'gcedar beside the last single leaves'); // 1.85
   const ROW4 = ['elm', 'magnolia', 'tulip', 'ginkgo']; // the fourth row, below 6400 (the baked-leaf forms)
   for (const k of ROW4) for (const r of A.PX[k]) assert.ok(r[1] >= 6400 && r[3] <= 6912, k + ' lies in the fourth row');
   for (const k of ['oak', 'redoak', 'ash', 'willow', 'round', 'palmate', 'cedar']) assert.ok(A.PX[k], k);

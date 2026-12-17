@@ -22,6 +22,17 @@
    "broadleaf": 0.14
   }
  },
+ "refit": {
+  "dbh": 1.53,
+  "width": {
+   "conifer": 0.77,
+   "broadleaf": 0.65
+  },
+  "base": {
+   "conifer": 0.08,
+   "broadleaf": 0.14
+  }
+ },
  "calibration": [
   {
    "name": "Eastern Hemlock",
@@ -37,11 +48,11 @@
    ],
    "base": [
     0.11,
-    0.2
+    0.16
    ],
    "width": [
     0.53,
-    0.44
+    0.52
    ],
    "lookalike": "hemlock"
   },
@@ -103,11 +114,11 @@
    ],
    "base": [
     0.22,
-    0.12
+    0.13
    ],
    "width": [
     0.24,
-    0.17
+    0.27
    ],
    "lookalike": "bspruce"
   },
@@ -125,11 +136,11 @@
    ],
    "base": [
     0.31,
-    0.38
+    0.3
    ],
    "width": [
     0.5,
-    0.48
+    0.42
    ],
    "lookalike": "wpine"
   },
@@ -257,7 +268,7 @@
    ],
    "base": [
     0.14,
-    0.16
+    0.2
    ],
    "width": [
     0.34,
@@ -279,7 +290,7 @@
    ],
    "base": [
     0.17,
-    0.3
+    0.28
    ],
    "width": [
     0.45,
@@ -301,11 +312,11 @@
    ],
    "base": [
     0.11,
-    0.22
+    0.18
    ],
    "width": [
     0.34,
-    0.27
+    0.34
    ],
    "lookalike": "bfir"
   }
@@ -650,8 +661,8 @@
    "latin": "Juniperus scopulorum",
    "from": "src/plants/field.js",
    "lookalike": "bfir",
-   "atlas": "cedar",
-   "notes": "scale-leaved: the cedar spray"
+   "atlas": "gcedar",
+   "notes": "scale-leaved: the cedar spray; glaucous: the silver-blue spray"
   },
   {
    "id": "boxelder",
@@ -1029,7 +1040,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "jpine",
    "atlas": "pineshort",
-   "notes": "needles 53 mm; thinned to the triangle budget"
+   "notes": "needles 53 mm"
   },
   {
    "id": "sugar_pine",
@@ -1164,7 +1175,7 @@
    "from": "src/plants/tree-records.js",
    "lookalike": "jpine",
    "atlas": "pineshort",
-   "notes": "needles 53 mm; thinned to the triangle budget"
+   "notes": "needles 53 mm"
   },
   {
    "id": "engelmann_spruce",
@@ -1190,8 +1201,8 @@
    "latin": "Abies procera",
    "from": "src/plants/tree-records.js",
    "lookalike": "bfir",
-   "atlas": "bfir",
-   "notes": "thinned to the triangle budget"
+   "atlas": "gfir",
+   "notes": "glaucous: the silver-blue shoots; thinned to the triangle budget"
   },
   {
    "id": "white_fir",
@@ -1199,8 +1210,8 @@
    "latin": "Abies concolor",
    "from": "src/plants/tree-records.js",
    "lookalike": "bfir",
-   "atlas": "bfir",
-   "notes": "thinned to the triangle budget"
+   "atlas": "gfir",
+   "notes": "glaucous: the silver-blue shoots; thinned to the triangle budget"
   },
   {
    "id": "western_larch",
@@ -1576,9 +1587,9 @@
    "name": "Scots Pine",
    "latin": "Pinus sylvestris",
    "from": "src/rules.js",
-   "lookalike": "jpine",
+   "lookalike": "rpine",
    "atlas": "pineshort",
-   "notes": "a rounded head on a clear stem; needles 52 mm"
+   "notes": "needles 52 mm; thinned to the triangle budget"
   },
   {
    "id": "lombardy",
@@ -1677,7 +1688,7 @@
    "from": "src/rules.js",
    "lookalike": "wpine",
    "atlas": "pinesoft",
-   "notes": "needles 72 mm; thinned to the triangle budget"
+   "notes": "needles 72 mm"
   },
   {
    "id": "mountain_birch",

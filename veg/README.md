@@ -215,7 +215,7 @@ is after TreeGen Studio's weeping shoots, h × droop × (0.17 + 0.4 r) × (0.5 +
 
 A pine's side shoots turn up at their ends (`branching.upturn` × 0.8 on its shoots, 0.4 on other trees'), and `foliage.flat`
 (0..1) holds its shoots and tufts in the plane of the limb, so a white pine's crown reads in level layers. Tufts are drawn
-`foliage.cardScale` (default 1.3) × their old size and `CARD_BUDGET.tuft` is 2,700 at the near level.
+`foliage.cardScale` (default 1.3) × their old size and `CARD_BUDGET.tuft` is 3,800 at the near level (1.85).
 
 ### Needle brushes (1.84)
 
@@ -242,6 +242,15 @@ mid and far levels lay their mass as clumps where the brushes are (`broadleafCor
 pines get `pinesoft`, needles of 8 cm or more `pinelong`, shorter `pineshort`, and `foliage.needle` the real length.
 Glaucous spruces draw `gspruce`. Scale-leaved conifers (*Thuja*, *Chamaecyparis*, *Juniperus*, *Platycladus*) are
 narrowed to dense dark columns, and US conifers with no region listed (eastern redcedar, Atlantic white cedar) are imported.
+
+**1.85.** A brush near is two cards (its side and its end), at middle distance and far one: `CARD_BUDGET.tuft` is 3,800 and a
+pine's twigs at the near level are held to `NEAR_WOOD_PINE` (4,000) triangles, so the triangles go to foliage. Brushes grow
+with the tree (× 1.5 by 22 m). The bloom (`GLAUCOUS`) reaches past the spruces: `gfir` (balsam fir pictures at half size,
+1792,7936 – 2048,8064 and 1280,7936 – 1792,8192; white and noble fir) and `gcedar` (the cedar spray at 3/8 size,
+512,7488 – 896,7680, beside the last single leaves; Rocky Mountain juniper). The cedar spray itself is darker and duller
+(`CEDAR_TONE`). The importer's fit is frozen (`KFIX` in `tools/import-treegen.mjs`): retuning a hand species no longer moves
+every import; the report's `refit` shows what a fresh fit would give. The Scots pine grows as the red pine does (a full
+rounded head) under short brushes; an imported pine's brush follows its needle length, whatever pine it grows as.
 
 ### Species presets
 

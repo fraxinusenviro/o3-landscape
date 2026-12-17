@@ -10,8 +10,12 @@ const hero = (sp, o = {}) => T.generateTree(sp, Object.assign({ seed: 7, detail:
 
 test('atlas: the single-leaf rows lie below every older region, inside the sheet, and none of the older regions moved', () => {
   assert.equal(A.ATLAS_H, 8192);
-  const BELOW = ['pinelong', 'pineshort', 'pinesoft', 'gspruce']; // 1.84: a row below the single leaves
-  for (const k in A.PX) for (const r of Array.isArray(A.PX[k][0]) ? A.PX[k] : [A.PX[k]]) assert.ok(BELOW.includes(k) ? r[1] >= 7680 : r[3] <= 6912, k + ' stays in the rows it had');
+  const BELOW = ['pinelong', 'pineshort', 'pinesoft', 'gspruce', 'gfir']; // 1.84: a row below the single leaves (1.85: gfir)
+  const cells = []; for (const k in A.PX1) cells.push(...A.PX1[k]);
+  for (const k in A.PX) for (const r of Array.isArray(A.PX[k][0]) ? A.PX[k] : [A.PX[k]]) {
+    if (k === 'gcedar') { assert.ok(r[1] >= 6912 && r[3] <= 7680 && cells.every((c) => r[2] <= c[0] || c[2] <= r[0] || r[3] <= c[1] || c[3] <= r[1]), 'gcedar clear of the single leaves'); continue; } // 1.85: in the leaves' rows, where they leave room
+    assert.ok(BELOW.includes(k) ? r[1] >= 7680 : r[3] <= 6912, k + ' stays in the rows it had');
+  }
   const seen = [];
   for (const k in A.PX1) {
     assert.ok(A.LEAF1[k] && A.LEAF1[k].blade > 0.3 && A.LEAF1[k].blade <= 1, k); assert.equal(A.PX1[k].length, 4, k + ': four leaves');

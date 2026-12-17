@@ -94,6 +94,21 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.85: a second pass on the conifers
+
+- Eastern White Pine is a layered cone on a clear stem; pitch, ponderosa, lodgepole, loblolly and Austrian pine are much
+  denser (pine near levels spend their budget on needle brushes rather than twigs); Scots Pine grows a full head on an
+  orange stem instead of an umbrella.
+- Black Spruce is a full narrow spire with a club top; White Spruce has lost its dark low band; Balsam Fir and Eastern
+  Hemlock are wider; Blue Spruce's far level is one even blue-grey cone.
+- Silver-blue now reaches beyond spruces: White and Noble Fir, Rocky Mountain Juniper. Eastern Redcedar is darker.
+- The importer's fit is frozen (`KFIX`), so tuning the hand species no longer shifts the 261 imported ones.
+
+Still short: the Scots Pine head is boxy with gaps; Jack Pine is thinner than TreeGen's; Eastern Hemlock reads weeping
+rather than feathery; Eastern Redcedar is not as dark; White Fir is sparse.
+
+![Conifers beside TreeGen Studio's](docs/screenshots/185-conifers-vs-treegen.jpg)
+
 ### 1.84: conifers with needles, and an Update button
 
 - **Needle brushes**: pines are built from painted needle brushes (long two-needle, short twisted, soft five-needle;

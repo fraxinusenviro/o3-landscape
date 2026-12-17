@@ -72,6 +72,10 @@
     pineshort: [[768, 7680, 1280, 7936], [1280, 7680, 1536, 7936]],
     pinesoft: [[1536, 7680, 2048, 7936], [0, 7936, 256, 8192]],
     gspruce: [[256, 7936, 768, 8192], [768, 7936, 1280, 8192]],
+    // 1.85: the bloom on other conifers. A glaucous fir's shoot and branchlet (white, noble, subalpine fir: the balsam fir's
+    // pictures, at half size) and a glaucous scale spray (Rocky Mountain juniper, blue cedars: the cedar spray at 3/8 size).
+    gfir: [[1792, 7936, 2048, 8064], [1280, 7936, 1792, 8192]],
+    gcedar: [512, 7488, 896, 7680],
   };
   const region = (p, inset = 4) => ({ u0: (p[0] + inset) / ATLAS_W, v0: (p[1] + inset) / ATLAS_H, u1: (p[2] - inset) / ATLAS_W, v1: (p[3] - inset) / ATLAS_H });
   const REG = {
@@ -86,19 +90,20 @@
     redoak: PX.redoak.map((p) => region(p)), palmate: PX.palmate.map((p) => region(p)), cedar: region(PX.cedar),
     elm: PX.elm.map((p) => region(p)), magnolia: PX.magnolia.map((p) => region(p)), tulip: PX.tulip.map((p) => region(p)), ginkgo: PX.ginkgo.map((p) => region(p)),
     pinelong: PX.pinelong.map((p) => region(p, 2)), pineshort: PX.pineshort.map((p) => region(p, 2)), pinesoft: PX.pinesoft.map((p) => region(p, 2)), gspruce: PX.gspruce.map((p) => region(p, 2)),
+    gfir: PX.gfir.map((p) => region(p, 2)), gcedar: region(PX.gcedar, 2),
   };
   // Shoot sprays start at the region's left edge (the twig base), so the card's base sits on its branch.
-  REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W; REG.cedar.u0 = PX.cedar[0] / ATLAS_W;
-  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack', 'gspruce']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
+  REG.spruce.u0 = 0; REG.flat.u0 = PX.flat[0] / ATLAS_W; REG.cedar.u0 = PX.cedar[0] / ATLAS_W; REG.gcedar.u0 = PX.gcedar[0] / ATLAS_W;
+  for (const k of ['rpine', 'wpine', 'jpine', 'rspruce', 'wspruce', 'bspruce', 'bfir', 'hemlock', 'tamarack', 'gspruce', 'gfir']) REG[k].forEach((g, i) => { g.u0 = PX[k][i][0] / ATLAS_W; });
   for (const k of ['pinelong', 'pineshort', 'pinesoft']) REG[k][0].u0 = PX[k][0][0] / ATLAS_W; // (the side view's shoot base on its branch; the end view is centred)
   // Which texture a tree's foliage cards use: shoot sprays run ALONG the card (alongU), leaf clusters face it.
   // TUFTS are pine shoot tips, round in section: drawn as three crossed cards about the shoot.
   // SHOOTS are spruce and fir branchlets (SHOOT_SPRAYS): set along the tree's own shoots, in a shallow V of two cards.
   // (1.84: the pines draw the needle brushes — pinelong, pineshort, pinesoft — with an end-on card; rpine, wpine and jpine keep their
   // pictures and regions for whatever still names them.)
-  const SPRAYS = { spruce: true, flat: true, cedar: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, pinelong: true, pineshort: true, pinesoft: true, gspruce: true };
+  const SPRAYS = { spruce: true, flat: true, cedar: true, rpine: true, wpine: true, jpine: true, rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, pinelong: true, pineshort: true, pinesoft: true, gspruce: true, gfir: true, gcedar: true };
   const TUFTS = { rpine: true, wpine: true, jpine: true, pinelong: true, pineshort: true, pinesoft: true };
-  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, gspruce: true };
+  const SHOOTS = { rspruce: true, wspruce: true, bspruce: true, bfir: true, hemlock: true, tamarack: true, gspruce: true, gfir: true };
   function regionsFor(name) { const r = REG[name] || REG.spruce; return Array.isArray(r) ? r : [r]; }
 
   /* SINGLE LEAVES (the hero level of veg/trees.js: one small bent card per leaf, set along the twigs by the species' leaf
@@ -600,7 +605,7 @@
       twig: [[104, 76, 54], [58, 44, 34]], twigW: [6, 3], bud: [[150, 120, 86], [196, 172, 132]], aspect: 0.5, endAt: 0.55, scale: 2.6 },
     // eastern white, sugar, western white, limber pine: soft, slender five-needle fascicles in feathery, drooping, blue-green plumes
     pinesoft: { needle: 0.24, n: 5, fasc: 105, bare: 0.2, theta: [60, 16], splay: 0.12, droop: 0.36, curve: 0.3, twist: 0.06, w: [2.2, 0.4],
-      sides: [], dark: [14, 30, 30], light: [56, 86, 82], tip: [92, 118, 112], old: [130, 120, 70], oldShare: 0.02,
+      sides: [], dark: [14, 30, 26], light: [54, 84, 72], tip: [90, 116, 100], old: [130, 120, 70], oldShare: 0.02,
       twig: [[100, 84, 62], [62, 52, 42]], twigW: [5, 2.5], bud: [[140, 112, 82], [190, 166, 132]], aspect: 0.5, endAt: 0.58, scale: 2.4 },
   };
   // The brushes as tuft kinds for the tree generator: lengthM is the side picture's length at the kind's typical needle
@@ -767,6 +772,8 @@
   /* GLAUCOUS SPRUCE (blue spruce, Engelmann, the blue firs of the pack): the white spruce's shoot and branchlet under a waxy bloom
    * that greys and lightens every needle, the shaded ones too (GLAUCOUS). Painted from this spec where the pictures are not read. */
   SHOOT_SPRAYS.gspruce = Object.assign({}, SHOOT_SPRAYS.wspruce, { upper: 0.3, cols: [[104, 140, 140], [118, 152, 150], [92, 126, 128], [130, 162, 158]], newCols: [[150, 184, 176], [162, 192, 184]], hi: [206, 222, 218], oldCols: [[150, 150, 120], [130, 130, 106]] });
+  const CEDAR_TONE = { tone: 0.68, sat: 0.66 };
+  SHOOT_SPRAYS.gfir = SHOOT_SPRAYS.bfir; // (its painted stand-in takes the bloom in buildAtlas, as its pictures do)
   const GLAUCOUS = { lift: 0.1, gain: 1.5, tint: [0.84, 1.0, 1.03], keep: 0.22 }; // l' = lift + gain × l, toward the bloom's silver-blue, keeping a little of the picture's hue
   const CONIFER_PICTURES = {
     rspruce: { files: ['rspruce_shoot', 'rspruce_branchlet'], tone: 0.62 },
@@ -779,6 +786,7 @@
     wpine: { files: ['wpine_tip', 'wpine_end'], tone: 0.76 },
     jpine: { files: ['jpine_tip', 'jpine_end'], tone: 0.79 },
     gspruce: { files: ['wspruce_shoot', 'wspruce_branchlet'], tone: 0.58, glaucous: true },
+    gfir: { files: ['bfir_shoot', 'bfir_branchlet'], tone: 0.65, glaucous: true },
   };
   function paintShootSystem(ctx, ox, oy, W, H, r, spec, variant) {
     const cy = oy + H / 2, rgb = (c, k) => `rgb(${clamp(c[0] * k, 0, 255) | 0},${clamp(c[1] * k, 0, 255) | 0},${clamp(c[2] * k, 0, 255) | 0})`;
@@ -1141,6 +1149,8 @@
     // The world species' sprays, each from its own seed: the draws above are not disturbed, so the earlier pictures are unchanged.
     for (const [k, seed] of [['oak', 8111], ['redoak', 8219], ['ash', 8311], ['willow', 8419], ['round', 8521], ['palmate', 8623], ['elm', 8807], ['magnolia', 8923], ['tulip', 9029], ['ginkgo', 9133]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); clip(p, 6, () => paintLeafSpray(ctx, p[0], p[1], rt, k, nctx, scans[k])); });
     { const rt = rng(8731); clip(PX.cedar, 6, () => paintCedarSpray(ctx, PX.cedar[0], PX.cedar[1], rt)); }
+    // 1.85: the same spray again, smaller, for the glaucous scale-leaved (bloomed below with the others)
+    { const rt = rng(8731), g = PX.gcedar, k = (g[2] - g[0]) / (PX.cedar[2] - PX.cedar[0]); clip(g, 3, () => { ctx.translate(g[0], g[1]); ctx.scale(k, k); paintCedarSpray(ctx, 0, 0, rt); }); }
     // The single leaves (LEAF1), from their own seed: the draws above are not disturbed.
     { const rt = rng(9311); for (const k in PX1) PX1[k].forEach((cell, i) => paintSingleLeaf(ctx, k, cell, i, rt, scans[k])); }
     // Conifer pictures: from a file where one was read (its depth map drawn alongside), else painted.
@@ -1155,13 +1165,16 @@
       return true;
     };
     for (const [k, seed] of [['rpine', 6211], ['wpine', 6323], ['jpine', 6437]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 2, () => paintPineTuft(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, PINE_TUFTS[k], i)); });
-    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489], ['hemlock', 7537], ['tamarack', 7621], ['gspruce', 7717]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
+    for (const [k, seed] of [['rspruce', 7121], ['wspruce', 7243], ['bspruce', 7369], ['bfir', 7489], ['hemlock', 7537], ['tamarack', 7621], ['gspruce', 7717], ['gfir', 7489]]) PX[k].forEach((p, i) => { const rt = rng(seed + i * 101); if (!picture(k, i, p)) clip(p, 1, () => paintShootSystem(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, SHOOT_SPRAYS[k], i)); });
     // The needle brushes (1.84), each from its own seed: the side view and the end view of one model.
     for (const [k, seed] of [['pinelong', 6911], ['pineshort', 6923], ['pinesoft', 6937]]) PX[k].forEach((p, i) => { const rt = rng(seed); clip(p, 1, () => paintNeedleBrush(ctx, p[0], p[1], p[2] - p[0], p[3] - p[1], rt, NEEDLE_BRUSHES[k], i ? 'end' : 'side')); });
     const img = ctx.getImageData(0, 0, ATLAS_W, ATLAS_H), d = img.data;
     for (const [p, t] of toned) for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) { d[i] *= t; d[i + 1] *= t; d[i + 2] *= t; }
+    // 1.85: the scale-leaved spray darker and duller (eastern redcedar, the arborvitae: a deep, dull green, nearly black inside).
+    { const p = PX.cedar, t = CEDAR_TONE; for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; for (let c = 0; c < 3; c++) d[i + c] = t.tone * (l + (d[i + c] - l) * t.sat); } }
     // A glaucous picture taken from another species' file: its needles greyed and lightened toward the bloom's silver-blue.
-    for (const p of PX.gspruce) if (pictures.gspruce && pictures.gspruce.some((q) => q && q.img)) {
+    // (gspruce's painted stand-in is painted pale already; a fir's and the cedar spray take the bloom either way)
+    for (const p of PX.gspruce.filter(() => pictures.gspruce && pictures.gspruce.some((q) => q && q.img)).concat(PX.gfir, [PX.gcedar])) {
       const G = GLAUCOUS, tl = G.tint[0] * 0.3 + G.tint[1] * 0.59 + G.tint[2] * 0.11;
       for (let y = p[1]; y < p[3]; y++) for (let x = p[0], i = (y * ATLAS_W + x) * 4; x < p[2]; x++, i += 4) {
         const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, l2 = Math.min(0.92, G.lift + G.gain * l);
@@ -1174,7 +1187,7 @@
     // into transparent texels so mipmaps don't darken the cut-out edges.
     const rects = { redmaple: PX.redmaple, birch: PX.birch, spruce: [[0, 0, 1024, 512]], maple: PX.maple, fern: PX.fern, forb: PX.forb, shrub: [PX.shrub], flat: [PX.flat], rpine: PX.rpine, wpine: PX.wpine, jpine: PX.jpine, rspruce: PX.rspruce, wspruce: PX.wspruce, bspruce: PX.bspruce, bfir: PX.bfir, hemlock: PX.hemlock, tamarack: PX.tamarack,
       oak: PX.oak, redoak: PX.redoak, ash: PX.ash, willow: PX.willow, round: PX.round, palmate: PX.palmate, cedar: [PX.cedar], elm: PX.elm, magnolia: PX.magnolia, tulip: PX.tulip, ginkgo: PX.ginkgo,
-      pinelong: PX.pinelong, pineshort: PX.pineshort, pinesoft: PX.pinesoft, gspruce: PX.gspruce };
+      pinelong: PX.pinelong, pineshort: PX.pineshort, pinesoft: PX.pinesoft, gspruce: PX.gspruce, gfir: PX.gfir, gcedar: [PX.gcedar] };
     for (const k in PX1) rects['leaf1_' + k] = PX1[k];
     const avg = {};
     for (const [name, list] of Object.entries(rects)) {

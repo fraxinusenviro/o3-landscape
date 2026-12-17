@@ -41,7 +41,7 @@
       name: 'Red Spruce', latin: 'Picea rubens', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [5, 11], mature: [15, 24], senescent: [18, 27] },
       trunk: { dbh: 0.36, taper: 0.85, flare: 0.28, curvature: 0.12, lean: 1, irregularity: 0.15 },
-      crown: { shape: 'conical', base: 0.3, width: 0.32, asymmetry: 0.12 },
+      crown: { shape: 'conical', base: 0.28, width: 0.32, asymmetry: 0.12 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.42, interwhorl: 1, inclBase: 104, inclTop: 58, droop: 0.38, upturn: 0.55, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 2.8, 3.4], childAngle: [0, 58, 52], lengthRatio: [0, 0.36, 0.42], radiusRatio: 0.32, mortality: 0.25, lenVar: 0.22, gnarl: 0.06, stubs: 1 },
       foliage: { kind: 'brush', needle: 0.016, spray: 0.11, density: 1, start: 0.2, spacing: 0.13, axial: 2.2 },
       colors: { summer: [[0.10, 0.20, 0.13], [0.22, 0.34, 0.22]], autumn: [[0.10, 0.19, 0.13], [0.21, 0.32, 0.21]], spring: [[0.11, 0.22, 0.13], [0.36, 0.50, 0.24]] },
@@ -53,22 +53,22 @@
       name: 'Balsam Fir', latin: 'Abies balsamea', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [4, 10], mature: [13, 20], senescent: [14, 21] },
       trunk: { dbh: 0.28, taper: 0.95, flare: 0.18, curvature: 0.06, lean: 0.6, irregularity: 0.08 },
-      crown: { shape: 'pyramidal', base: 0.22, width: 0.27, asymmetry: 0.06 },
+      crown: { shape: 'pyramidal', base: 0.18, width: 0.34, asymmetry: 0.06 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.36, interwhorl: 0, inclBase: 94, inclTop: 64, droop: 0.12, upturn: 0.22, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 3.6, 3.0], childAngle: [0, 62, 55], lengthRatio: [0, 0.34, 0.38], radiusRatio: 0.3, mortality: 0.15, lenVar: 0.12, gnarl: 0.03, stubs: 0.6 },
-      foliage: { kind: 'flat', needle: 0.024, spray: 0.13, density: 1.1, start: 0.15, spacing: 0.12, axial: 8, cardScale: 1.35 },
+      foliage: { kind: 'flat', needle: 0.024, spray: 0.13, density: 1.25, start: 0.15, spacing: 0.12, axial: 8, cardScale: 1.35 },
       colors: { summer: [[0.08, 0.19, 0.11], [0.18, 0.31, 0.17]], autumn: [[0.08, 0.18, 0.11], [0.17, 0.29, 0.16]], spring: [[0.09, 0.21, 0.12], [0.34, 0.50, 0.24]] },
       bark: { layer: 4, tint: [0.72, 0.74, 0.72], color: [0.42, 0.42, 0.40] },
       render: { wind: [0.006, 0.02, 2.4], trans: 0.2, atlas: 'bfir' },
-      wood: { stiffness: 1 },
+      wood: { stiffness: 1.5 },
     },
     wpine: {
       name: 'Eastern White Pine', latin: 'Pinus strobus', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [6, 13], mature: [20, 30], senescent: [24, 34] },
       trunk: { dbh: 0.62, taper: 0.78, flare: 0.3, curvature: 0.14, lean: 1.4, irregularity: 0.2 },
-      crown: { shape: 'irregular', base: 0.38, width: 0.48, asymmetry: 0.3 },
-      branching: { arrangement: 'whorl', perWhorl: [3, 5], internode: 0.78, interwhorl: 0, inclBase: 88, inclTop: 50, droop: 0.08, upturn: 0.38, pendulous: 0, apical: 0.7, levels: 3, childDensity: [0, 1.9, 2.4], childAngle: [0, 48, 45], lengthRatio: [0, 0.38, 0.4], radiusRatio: 0.38, mortality: 0.45, lenVar: 0.45, gnarl: 0.12, stubs: 0.8, shoots: 'round' },
+      crown: { shape: 'conical', base: 0.3, width: 0.42, asymmetry: 0.3 },
+      branching: { arrangement: 'whorl', perWhorl: [3, 5], internode: 0.78, interwhorl: 0, inclBase: 88, inclTop: 50, droop: 0.08, upturn: 0.38, pendulous: 0, apical: 0.95, levels: 3, childDensity: [0, 1.9, 1.9], childAngle: [0, 48, 45], lengthRatio: [0, 0.38, 0.4], radiusRatio: 0.38, mortality: 0.2, lenVar: 0.45, gnarl: 0.12, stubs: 0.8, shoots: 'round' },
       // Soft five-needle fascicles 7–13 cm long in feathery tufts held level along the layered limbs.
-      foliage: { kind: 'fascicle', needle: 0.10, density: 1, start: 0.55, spacing: 0.16, life: 1.5, lateral: 1.2, lift: 0.12, flat: 0.45 },
+      foliage: { kind: 'fascicle', needle: 0.10, density: 1, start: 0.55, spacing: 0.16, life: 2.4, lateral: 3.4, lift: 0.08, flat: 0.7 },
       colors: { summer: [[0.12, 0.23, 0.20], [0.25, 0.38, 0.32]], autumn: [[0.12, 0.22, 0.19], [0.27, 0.37, 0.28]], spring: [[0.14, 0.26, 0.21], [0.33, 0.47, 0.35]] },
       bark: { layer: 0, tint: [0.70, 0.66, 0.64], color: [0.27, 0.23, 0.21] },
       render: { wind: [0.008, 0.035, 2.2], trans: 0.3, atlas: 'pinesoft' },
@@ -82,7 +82,7 @@
       crown: { shape: 'oval', base: 0.44, width: 0.38, asymmetry: 0.15 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.62, interwhorl: 0, inclBase: 92, inclTop: 52, droop: 0.06, upturn: 0.5, pendulous: 0, apical: 0.75, levels: 3, childDensity: [0, 2.1, 2.4], childAngle: [0, 46, 45], lengthRatio: [0, 0.36, 0.4], radiusRatio: 0.42, mortality: 0.3, lenVar: 0.3, gnarl: 0.08, stubs: 0.45, shoots: 'round' },
       // Two stiff, brittle needles 10–16 cm long in dense brushes at the shoot ends, held up toward the light.
-      foliage: { kind: 'fascicle', needle: 0.14, density: 1, start: 0.55, spacing: 0.16, life: 1.0, lateral: 1.1, lift: 0.5 },
+      foliage: { kind: 'fascicle', needle: 0.14, density: 1, start: 0.55, spacing: 0.16, life: 2.0, lateral: 2.2, lift: 0.5 },
       colors: { summer: [[0.09, 0.17, 0.11], [0.21, 0.31, 0.21]], autumn: [[0.10, 0.17, 0.11], [0.23, 0.31, 0.20]], spring: [[0.11, 0.20, 0.12], [0.28, 0.40, 0.22]] },
       bark: { layer: 0, tint: [0.98, 0.66, 0.52], color: [0.46, 0.29, 0.21] },
       render: { wind: [0.007, 0.03, 2.0], trans: 0.28, atlas: 'pinelong' },
@@ -94,8 +94,8 @@
       // Often crooked and open, with several whorls a year, short twisted needles and dead branches held for decades.
       trunk: { dbh: 0.3, taper: 0.82, flare: 0.2, curvature: 0.3, lean: 3, irregularity: 0.35 },
       crown: { shape: 'irregular', base: 0.4, width: 0.38, asymmetry: 0.35 },
-      branching: { arrangement: 'whorl', perWhorl: [2, 4], internode: 0.42, interwhorl: 1, inclBase: 86, inclTop: 46, droop: 0.05, upturn: 0.5, pendulous: 0, apical: 0.55, levels: 3, childDensity: [0, 2.6, 2.6], childAngle: [0, 50, 45], lengthRatio: [0, 0.42, 0.42], radiusRatio: 0.42, mortality: 0.55, lenVar: 0.5, gnarl: 0.3, stubs: 1.6, shoots: 'round' },
-      foliage: { kind: 'fascicle', needle: 0.034, density: 1, start: 0.5, spacing: 0.12, life: 1.0, lateral: 2.0, lift: 0.4 },
+      branching: { arrangement: 'whorl', perWhorl: [2, 4], internode: 0.42, interwhorl: 1, inclBase: 86, inclTop: 46, droop: 0.05, upturn: 0.5, pendulous: 0, apical: 0.55, levels: 3, childDensity: [0, 2.6, 2.6], childAngle: [0, 50, 45], lengthRatio: [0, 0.42, 0.42], radiusRatio: 0.42, mortality: 0.4, lenVar: 0.5, gnarl: 0.3, stubs: 1.6, shoots: 'round' },
+      foliage: { kind: 'fascicle', needle: 0.034, density: 1, start: 0.5, spacing: 0.12, life: 2.0, lateral: 3.0, lift: 0.4 },
       colors: { summer: [[0.14, 0.21, 0.10], [0.28, 0.36, 0.16]], autumn: [[0.15, 0.21, 0.10], [0.30, 0.36, 0.15]], spring: [[0.16, 0.24, 0.11], [0.34, 0.43, 0.18]] },
       bark: { layer: 0, tint: [0.74, 0.62, 0.56], color: [0.30, 0.25, 0.22] },
       render: { wind: [0.008, 0.035, 2.4], trans: 0.3, atlas: 'pineshort' },
@@ -105,31 +105,31 @@
       name: 'Eastern Hemlock', latin: 'Tsuga canadensis', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [5, 12], mature: [18, 26], senescent: [20, 28] },
       trunk: { dbh: 0.55, taper: 0.8, flare: 0.32, curvature: 0.15, lean: 1.2, irregularity: 0.22, nod: 0.06 },
-      crown: { shape: 'broadcone', base: 0.2, width: 0.44, asymmetry: 0.2 },
+      crown: { shape: 'broadcone', base: 0.16, width: 0.52, asymmetry: 0.2 },
       branching: { arrangement: 'alternate', frequency: 3.6, perWhorl: [1, 1], internode: 0.3, interwhorl: 0, inclBase: 96, inclTop: 70, droop: 0.42, upturn: 0, pendulous: 0.75, apical: 0.9, levels: 3, childDensity: [0, 3.4, 3.6], childAngle: [0, 60, 55], lengthRatio: [0, 0.4, 0.42], radiusRatio: 0.28, mortality: 0.2, lenVar: 0.3, gnarl: 0.08, stubs: 0.5 },
       foliage: { kind: 'flat', needle: 0.013, spray: 0.10, density: 1.15, start: 0.2, spacing: 0.1, axial: 6 },
       colors: { summer: [[0.08, 0.18, 0.10], [0.20, 0.32, 0.16]], autumn: [[0.08, 0.17, 0.10], [0.19, 0.30, 0.15]], spring: [[0.09, 0.20, 0.10], [0.40, 0.54, 0.20]] },
       bark: { layer: 0, tint: [0.78, 0.58, 0.48], color: [0.33, 0.20, 0.15] },
       render: { wind: [0.007, 0.04, 2.6], trans: 0.25, atlas: 'hemlock' },
-      wood: { stiffness: 0.38, leafLoad: 1.1 },
+      wood: { stiffness: 0.55, leafLoad: 1.1 },
     },
     bspruce: {
       name: 'Black Spruce', latin: 'Picea mariana', type: 'conifer',
       height: { sapling: [0.8, 2.5], juvenile: [3, 7], mature: [8, 15], senescent: [10, 16] },
       trunk: { dbh: 0.16, taper: 0.9, flare: 0.15, curvature: 0.18, lean: 2, irregularity: 0.2 },
-      crown: { shape: 'spire', base: 0.12, width: 0.17, asymmetry: 0.15 },
-      branching: { arrangement: 'whorl', perWhorl: [3, 5], internode: 0.24, interwhorl: 1, inclBase: 116, inclTop: 66, droop: 0.6, upturn: 0.35, pendulous: 0.2, apical: 1, levels: 3, childDensity: [0, 3.2, 3.0], childAngle: [0, 55, 50], lengthRatio: [0, 0.34, 0.36], radiusRatio: 0.3, mortality: 0.35, lenVar: 0.3, gnarl: 0.1, stubs: 1, skirt: 0.55, club: 0.35 },
-      foliage: { kind: 'brush', needle: 0.011, spray: 0.08, density: 1.1, start: 0.15, spacing: 0.11, axial: 7, cardScale: 1.3 },
+      crown: { shape: 'spire', base: 0.13, width: 0.27, asymmetry: 0.15 },
+      branching: { arrangement: 'whorl', perWhorl: [3, 5], internode: 0.24, interwhorl: 1, inclBase: 116, inclTop: 66, droop: 0.6, upturn: 0.35, pendulous: 0.2, apical: 1, levels: 3, childDensity: [0, 3.2, 3.0], childAngle: [0, 55, 50], lengthRatio: [0, 0.34, 0.36], radiusRatio: 0.3, mortality: 0.22, lenVar: 0.3, gnarl: 0.1, stubs: 1, skirt: 0.55, club: 0.5 },
+      foliage: { kind: 'brush', needle: 0.011, spray: 0.08, density: 1.35, start: 0.15, spacing: 0.11, axial: 7, cardScale: 1.3 },
       colors: { summer: [[0.09, 0.18, 0.14], [0.19, 0.29, 0.22]], autumn: [[0.09, 0.17, 0.14], [0.18, 0.27, 0.20]], spring: [[0.10, 0.20, 0.14], [0.30, 0.42, 0.26]] },
       bark: { layer: 0, tint: [0.72, 0.68, 0.68], color: [0.25, 0.21, 0.19] },
       render: { wind: [0.008, 0.025, 2.4], trans: 0.2, atlas: 'bspruce' },
-      wood: { stiffness: 0.4 },
+      wood: { stiffness: 1.5 },
     },
     wspruce: {
       name: 'White Spruce', latin: 'Picea glauca', type: 'conifer',
       height: { sapling: [1, 3], juvenile: [5, 11], mature: [16, 24], senescent: [18, 26] },
       trunk: { dbh: 0.4, taper: 0.85, flare: 0.3, curvature: 0.1, lean: 1, irregularity: 0.12 },
-      crown: { shape: 'conical', base: 0.16, width: 0.38, asymmetry: 0.1 },
+      crown: { shape: 'conical', base: 0.2, width: 0.38, asymmetry: 0.1 },
       branching: { arrangement: 'whorl', perWhorl: [4, 6], internode: 0.45, interwhorl: 1, inclBase: 98, inclTop: 56, droop: 0.3, upturn: 0.5, pendulous: 0, apical: 1, levels: 3, childDensity: [0, 2.9, 3.3], childAngle: [0, 58, 52], lengthRatio: [0, 0.36, 0.42], radiusRatio: 0.32, mortality: 0.2, lenVar: 0.2, gnarl: 0.05, stubs: 0.8 },
       foliage: { kind: 'brush', needle: 0.018, spray: 0.12, density: 1, start: 0.2, spacing: 0.13, axial: 2.2 },
       colors: { summer: [[0.12, 0.22, 0.17], [0.28, 0.38, 0.30]], autumn: [[0.12, 0.21, 0.16], [0.27, 0.36, 0.28]], spring: [[0.13, 0.24, 0.17], [0.38, 0.52, 0.32]] },
@@ -941,11 +941,12 @@
   function skyAO(sk, p) {
     const c = sk.crownCentre, er = Math.max(0.01, sk.envelopeR(p[1]) || sk.halfW * 0.3), out = clamp((Math.hypot(p[0] - c[0], p[2] - c[2]) / er - 0.55) / 0.45, 0, 1);
     const low = clamp(1 - (p[1] - sk.cb) / 0.35, 0, 1);
-    return clamp(0.8 * sk.shade(p) + 0.2 * foliageAO(sk, p) + 0.3 * out * low, 0.12, 1);
+    // (1.85: × 0.45, from 0.3: a white spruce's lowest boughs still read as a dark band round the foot of its cone)
+    return clamp(0.8 * sk.shade(p) + 0.2 * foliageAO(sk, p) + 0.45 * out * low, 0.12, 1);
   }
   const atU = (br, u) => { const f = clamp(u, 0, 1) * (br.pts.length - 1), i = Math.min(br.pts.length - 2, Math.floor(f)), k = f - i; return { p: V.lerp(br.pts[i], br.pts[i + 1], k), t: V.norm(V.sub(br.pts[i + 1], br.pts[i])) }; };
   const LOD_CEIL = [19600, 9300, 2550]; // triangles a tree may have at each level, at most (the cards give way: meshTree)
-  const CARD_BUDGET = { conifer: 2400, broadleaf: 1900, tuft: 2700, shoot: 3600 };
+  const CARD_BUDGET = { conifer: 2400, broadleaf: 1900, tuft: 3800, shoot: 3600 }; // (1.85: tuft 2,700 → 3,800, a needle brush being two cards near)
   const TUFT_ASPECT = 512 / 682; // across / along of a painted pine tuft (veg/atlas.js)
   // A tree too small for full-size sprays carries smaller ones: card size follows the tree up to ~18 m.
   const sizeFor = (H) => 0.45 + 0.55 * clamp(H / 18, 0, 1);
@@ -1114,7 +1115,8 @@
    * foliage gathers in dense, dark, upturned clumps at the branch ends with sky between them, as a pine's does. */
   function collectBrushes(sk, rng, dens, live, Lref) {
     const P = sk.P, F = P.foliage, H = P.heightM, unit = 1 / H, spec = VA.PINE_TUFTS[P.render.atlas], cards = [];
-    const small = (0.55 + 0.45 * clamp(H / 8, 0, 1)) * (F.cardScale || spec.scale || 1.3);
+    // (1.85: and larger on a big tree — × 1.5 at 22 m — a brush standing for the clump of shoots at a branch end that a big crown is seen as)
+    const small = (0.55 + 0.45 * clamp(H / 8, 0, 1)) * (1 + 0.5 * clamp((H - 10) / 12, 0, 1)) * (F.cardScale || spec.scale || 1.3);
     const Lt = clamp((F.needle || spec.needleM) / spec.needle, 0.14, 1.3) * small, lift = F.lift ?? 0.3, life = F.life || 1, flat = F.flat || 0;
     const whorl = F.whorl ?? (spec.sides.length > 1 ? 2 : 3), back = (br, d) => fromTip(br, d, H), base = 0.4; // (the brush's card starts this far back of the shoot end, × its length)
     const push = (o, y, L, lateral, vig) => cards.push({ o, y, size: L * unit, pick: 0, keep: rng.next() * (lateral ? 1 : 0.55), spray: true, tuft: true, brush: true, aspect: spec.aspect, endAt: spec.endAt, roll: rng.range(0, Math.PI), shade: clamp(rng.next() * 0.3 + (1 - vig) * 0.45 + (lateral ? 0.1 : 0), 0, 1) });
@@ -1366,9 +1368,11 @@
   }
   function coniferCore(M, sk, rng, scale, far) {
     const H = sk.P.heightM, tiers = clamp(Math.round((1 - sk.cb) * H / (far ? 2.2 : 1.6)), 3, far ? 9 : 13), top = sk.brokenAt;
+    // (1.85: a glaucous crown's far core in shade: its pale picture, lit in full, showed as white lumps up a blue spruce)
+    const pic = VA.CONIFER_PICTURES[sk.P.render.atlas], bloom = pic && pic.glaucous ? 0.6 : 1;
     for (let i = 0; i < tiers; i++) {
       const y0 = lerp(sk.cb, top, i / tiers), y1 = lerp(sk.cb, top, (i + 1) / tiers), rw = Math.max(0.008, sk.envelopeR(y0) * scale);
-      clump(M, sk, [0, (y0 + y1) / 2 - (y1 - y0) * 0.1, 0], rw, (y1 - y0) * 0.72, rw, 1, rng, far ? 1 : 0.6);
+      clump(M, sk, [0, (y0 + y1) / 2 - (y1 - y0) * 0.1, 0], rw, (y1 - y0) * 0.72, rw, 1, rng, far ? bloom : 0.6);
     }
   }
 
@@ -1394,6 +1398,7 @@
   const HERO_BUDGET = { leaf: 22000, shoot: 18000, scale: 16000, tuft: 8500 };
   const MID_WOOD = 5200; // and of limbs and branches at the middle level
   const NEAR_WOOD = 9000; // triangles of twigs at the near level, at most
+  const NEAR_WOOD_PINE = 4000; // (1.85) a pine's: its brushes hide most of its twigs, and want the triangles more
   const HERO_WOOD = 70000; // triangles of twigs (branch orders 2 and up) at the hero level, at most
 
   /* One card folded along its midline, 4 triangles written straight into the mesh. `o` the base of the midline, A along it
@@ -1754,7 +1759,7 @@
     if (lod === 0 && !hero) {
       const cutOf = (b) => (conifer ? 0.012 : b.level >= 3 ? 0.009 : 0.004) * twigCut;
       const tw = sk.branches.filter((b) => b.level >= 2 && b.radii[0] * H >= cutOf(b)).map((b) => { const sd = Math.min(sidesFor(b.radii[0] * H, 0), b.level === 2 ? 4 : 3); return [b.radii[0] * H, sd * 2 * (Math.min(b.pts.length, b.level >= 3 ? 2 : P.branching.shoots === 'round' ? 5 : 3) - 1) + sd]; }).sort((a, b) => b[0] - a[0]);
-      let sum = 0; for (const [r, c] of tw) { sum += c; if (sum > NEAR_WOOD) { nearCut = r; break; } }
+      let sum = 0; for (const [r, c] of tw) { sum += c; if (sum > (P.foliage.kind === 'fascicle' ? NEAR_WOOD_PINE : NEAR_WOOD)) { nearCut = r; break; } }
     }
     // and the middle level's limbs and branches (orders 1 and 2: a broadleaf's open crown has hundreds) to MID_WOOD.
     let midCut = 0;
@@ -1828,7 +1833,7 @@
     // and the survivors grown to cover the same crown.
     const budget = (tufts ? CARD_BUDGET.tuft : shoots ? CARD_BUDGET.shoot : conifer ? CARD_BUDGET.conifer : CARD_BUDGET.broadleaf) * detail;
     const smallK = clamp((5 - H) / 3, 0, 1); // a small tree or a shrub has few cards to begin with: its coarser levels keep more of them, so it does not fall to a stem and a lump
-    const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.17) + (conifer ? 0.3 : 0.2) * smallK][lod];
+    const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : tufts && cards[0].brush ? 0.85 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.17) + (conifer ? 0.3 : 0.2) * smallK][lod];
     const grow = [1, 1.3, 1.75][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
     const open = !!(P.branching.scaffold && P.branching.scaffold.limbs > 0); // an open-grown crown on scaffold limbs is seen into from below: no core near, a small one at the middle level
     if (conifer) {
@@ -1843,7 +1848,8 @@
     const keepF = !conifer && cards.length <= 30 ? (lod === 2 ? Math.min(1, 16 / cards.length) : 1) : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
     // Under the level's ceiling (LOD_CEIL): where the wood and the cards together would pass it (an open-grown or an old crown, a
     // big one), the cards with the highest `keep` draws are left out, so the crown thins evenly. Under it nothing changes.
-    const cross = tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined, sel = cards.filter((c) => c.keep < keepF);
+    const brushes = tufts && !!cards[0].brush; // (1.85: a needle brush near is its side and its end, not two sides and the end, further off its side alone: more brushes for the triangles)
+    const cross = brushes ? (lod === 0 ? 2 : 1) : tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined, sel = cards.filter((c) => c.keep < keepF);
     let kf = keepF;
     if (sel.length) {
       const n0 = M.n; drawCard(M, sk, sel[0], regions, grow, lod === 0, 1, cross);

@@ -17,12 +17,20 @@
   'use strict';
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
-    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']], more: [['empty', 'Start from an empty scene →', 'Scene Designer: a flat site with nothing on it, built up from the asset browser']] },
+    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
     { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']] },
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
-  /** Which environment is in front, from what is on screen: { home, planet, flight }. Studio is what is left. */
-  const environmentOf = (s) => (s && s.home ? 'home' : s && s.lab ? 'lab' : s && s.planet ? 'planet' : s && s.flight ? 'island' : 'studio');
+  /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
+   *  registers itself (register(), below: assetlib.js, sceneeditor.js); this is how Home shows it — a picture of the tool
+   *  (brand/home/*.webp, captured from the engine), a line, and its action. One that is not registered is shown unavailable. */
+  const HOME_TOOLS = [
+    { id: 'veglab', name: 'Vegetation Lab', tag: 'Grow and tune plants', about: 'Trees, shrubs and ferns: architecture, foliage, growth stage and levels of detail — saved to the library.', action: 'Open Lab', pic: 'brand/home/lab.webp' },
+    { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
+    { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
+  ];
+  /** Which environment is in front, from what is on screen: { home, lab, planet, flight, scene }. Studio is what is left. */
+  const environmentOf = (s) => (s && s.home ? 'home' : s && s.lab ? 'lab' : s && s.planet ? 'planet' : s && s.flight ? 'island' : s && s.scene ? 'scene' : 'studio');
 
   /* ------------------------------------------------------------------------------------------ shared resources */
   /* The shelf under the three environments. A lab or a library registers itself here (register()), so another one —
@@ -64,8 +72,8 @@
   function recents(projects, aois, limit) {
     const out = [], held = new Set();
     for (const p of projects || []) {
-      const t = p.terrain || {}, kind = kindOfSource(t.source); if (p.aoi) held.add(p.aoi);
-      out.push({ env: 'studio', type: 'project', id: p.id, name: p.name || 'Untitled', kind, sub: [t.width ? km(t.width) : '', KIND_LABEL[kind]].filter(Boolean).join(' · '), thumb: p.thumb || '', when: p.opened || p.updated || 0,
+      const t = p.terrain || {}, kind = kindOfSource(t.source), scene = !!(p.meta && p.meta.editor === 'scene'); if (p.aoi) held.add(p.aoi);
+      out.push({ env: scene ? 'scene' : 'studio', type: 'project', id: p.id, name: p.name || 'Untitled', kind, sub: [t.width ? km(t.width) : '', scene ? 'Scene' : KIND_LABEL[kind]].filter(Boolean).join(' · '), thumb: p.thumb || '', when: p.opened || p.updated || 0,
         where: t.georef && t.origin ? t.origin[0].toFixed(3) + '°, ' + t.origin[1].toFixed(3) + '°' : '' });
     }
     for (const a of aois || []) {
@@ -127,7 +135,7 @@
     if (cur && has(cur)) return cur.id; const e = DESIGN_ENVS.find((x) => x.id !== 'explore' && has(x)); return e ? e.id : 'all';
   }
 
-  return { ENVIRONMENTS, RESOURCES, DESIGN_ENVS, ALWAYS, KIND_LABEL, environmentOf, register, resource, kindOfSource, islandKey, worlds, recents, sourceWorld, designEnv, tabsFor, landing, envForTab, km };
+  return { ENVIRONMENTS, HOME_TOOLS, RESOURCES, DESIGN_ENVS, ALWAYS, KIND_LABEL, environmentOf, register, resource, kindOfSource, islandKey, worlds, recents, sourceWorld, designEnv, tabsFor, landing, envForTab, km };
 });
 
 /* ========================================================================================================== the page */
@@ -146,13 +154,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>', perf: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-6"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-2 4-4 2 2-4z"/>', terrain: '<path d="M3 18l6-10 4 6 2-3 6 7z"/>', water: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', fern: '<path d="M12 21V8"/><path d="M12 9c-3 0-5-2-6-5 3 0 5 2 6 5zM12 13c3 0 5-2 6-5-3 0-5 2-6 5zM12 17c-3 0-5-2-6-5 3 0 5 2 6 5z"/>',
     rock: '<path d="M4 18l3-8 5-4 5 3 3 9z"/><path d="M12 6l1 6-3 6M13 12l5 2"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', road: '<path d="M8 21L10 3M16 21L14 3M12 5v3M12 11v3M12 17v3"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
     gauge: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', chev: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   };
   const icon = (k, n) => I(ICON[k] || ICON.grid, n);
 
   /* ---------------------------------------------------------------------------------- which environment is in front */
   const state = { home: false };
-  const live = () => ({ home: state.home, lab: !!document.body.dataset.lab, planet: !!(window.OzonePlanetView && OzonePlanetView.active), flight: !!(window.IslandFlight && IslandFlight.active) });
+  const live = () => ({ home: state.home, lab: !!document.body.dataset.lab, scene: document.body.classList.contains('oz-scene'), planet: !!(window.OzonePlanetView && OzonePlanetView.active), flight: !!(window.IslandFlight && IslandFlight.active) });
   function sync() {
     const env = SH.environmentOf(live()), was = document.body.dataset.env; document.body.dataset.env = env;
     if (env !== was) window.dispatchEvent(new CustomEvent('ozone-environment', { detail: { env, was: was || null } }));
@@ -179,7 +188,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     'studio:new': () => picker('studio', lsGet('ozone.studioSource') || 'real'),
     'studio:open': async () => { await picker('studio', 'real'); if (window.OzoneStart) OzoneStart.go('projects'); },
     // The Scene Designer's empty flat site (procworld.js emptySceneDialog; sceneobjects.js): no picker, straight into Objects.
-    'studio:empty': () => { const UI = window.OzoneProcUI; if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
+    'studio:empty': () => { const SE = window.OzoneSceneEditor, UI = window.OzoneProcUI; if (SE) SE.openDialog(); else if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
     'island:new': () => picker('island', 'proc'),
     'island:resume': () => resumeIsland(),
     'planet:new': () => picker('planet', 'planet'),
@@ -200,15 +209,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function busy(msg) { let b = home.querySelector('.oz-home-busy'); if (!b) return; b.textContent = msg || ''; b.hidden = !msg; home.classList.toggle('busy', !!msg); }
   async function openRecent(r) {
     if (r.type === 'world') { if (r.env === 'planet') return resumePlanet(r.world.params, r.world.name); return resumeIsland(r.world.params); }
+    if (r.env === 'scene' && window.OzoneSceneEditor) return OzoneSceneEditor.openProject(r.id); // a scene made in the Scene Editor opens there again
     hideHome(); const m = $('mapPicker'); if (m) m.dataset.env = 'studio'; chooserDue = true;
     if (r.type === 'project' && PJ()) { const cur = PJ().current(); if (cur && cur.id === r.id) { closePicker(); maybeChooser(); return; } await PJ().open(r.id); return; }
     if (r.type === 'area' && ML()) { const a = ML().aois().find((x) => x.id === r.id); if (!a) return; if (a.kind === 'planet' && window.OzonePlanetUI) return OzonePlanetUI.select(a, true); if (a.kind === 'procedural' && window.OzoneProcUI) return OzoneProcUI.select(a, true); ML().openAoi(a.id); }
   }
-  const KIND_ICON = { island: 'island', planet: 'planet', generated: 'terrain', real: 'studio', demo: 'studio', file: 'studio' };
+  const KIND_ICON = { island: 'island', planet: 'planet', generated: 'terrain', real: 'studio', demo: 'studio', file: 'studio' }, ENV_NAME = { studio: 'Studio', island: 'Island', planet: 'Planet', scene: 'Scene' };
   function recentCard(r) {
     return el('button', { class: 'oz-recent', type: 'button', 'data-env': r.env, title: `${r.name} — ${r.sub}`, onclick: () => openRecent(r) },
-      el('span', { class: 'oz-recent-pic' }, r.thumb ? el('img', { src: r.thumb, alt: '', loading: 'lazy' }) : el('span', { class: 'oz-recent-ic', html: icon(KIND_ICON[r.kind] || 'studio', 26) })),
-      el('span', { class: 'oz-recent-env', html: icon(r.env, 12) + '<i></i>' }, r.env === 'studio' ? 'Studio' : r.env === 'island' ? 'Island' : 'Planet'),
+      el('span', { class: 'oz-recent-pic' }, r.thumb ? el('img', { src: r.thumb, alt: '', loading: 'lazy' }) : el('span', { class: 'oz-recent-ic', html: icon(r.env === 'scene' ? 'scene' : KIND_ICON[r.kind] || 'studio', 26) })),
+      el('span', { class: 'oz-recent-env', html: icon(r.env, 12) + '<i></i>' }, ENV_NAME[r.env] || 'Studio'),
       el('b', { text: r.name }), el('small', { text: r.sub }), el('small', { class: 'dim', text: [r.where, ago(r.when)].filter(Boolean).join(' · ') }));
   }
   async function renderHome() {
@@ -221,9 +231,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         el('div', { class: 'oz-env-ic', html: icon(E.id, 22) }), el('h2', { id: 'ozEnv_' + E.id, text: E.name.toUpperCase() }), el('p', { class: 'oz-env-tag', text: E.tag }), el('p', { class: 'oz-env-about', text: E.about }),
         el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label }))),
         E.more ? el('div', { class: 'oz-env-more' }, E.more.map(([k, label, title]) => el('button', { type: 'button', class: 'oz-link', title, onclick: () => ACT[E.id + ':' + k](), text: label }))) : null));
+    // The second tier: the Vegetation Lab, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
+    const tool = (T) => { const r = SH.resource(T.id);
+      return el('section', { class: 'oz-tool-card', 'data-tool': T.id, 'aria-labelledby': 'ozTool_' + T.id },
+        el('button', { type: 'button', class: 'oz-tool-pic', tabindex: '-1', 'aria-hidden': 'true', disabled: !r, onclick: () => r && r.open() }, el('span', { style: `background-image:url(${T.pic})` })),
+        el('div', { class: 'oz-tool-body' },
+          el('div', { class: 'oz-tool-head' }, el('span', { class: 'oz-tool-ic', html: icon(T.id === 'assets' ? 'assets' : T.id === 'veglab' ? 'veglab' : 'scene', 17) }), el('div', {}, el('h3', { id: 'ozTool_' + T.id, text: T.name }), el('small', { text: T.tag }))),
+          el('p', { text: T.about }),
+          el('div', { class: 'oz-tool-acts' }, el('button', { type: 'button', class: 'ozh-btn', disabled: !r, title: r ? r.about : 'Not available in this build', onclick: () => r.open(), text: T.action }),
+            T.more && r && r.newScene ? el('button', { type: 'button', class: 'oz-link', onclick: () => r.newScene(), text: T.more + ' →' }) : null))); };
     const res = (r) => el('button', { class: 'oz-res', type: 'button', 'data-res': r.id, title: r.about, onclick: () => { r.open(); } }, el('span', { class: 'oz-res-ic', html: icon(r.icon || r.id, 20) }), el('span', {}, el('b', { text: r.name }), el('small', { text: r.about })));
-    const libs = SH.RESOURCES.filter((r) => r.group !== 'app'), apps = SH.RESOURCES.filter((r) => r.group === 'app');
-    const tabs = [['all', 'All'], ['studio', 'Studio'], ['island', 'Island'], ['planet', 'Planet']];
+    const tier2 = new Set(SH.HOME_TOOLS.map((t) => t.id)), libs = SH.RESOURCES.filter((r) => r.group !== 'app' && !tier2.has(r.id)), apps = SH.RESOURCES.filter((r) => r.group === 'app');
+    const tabs = [['all', 'All'], ['studio', 'Studio'], ['scene', 'Scenes'], ['island', 'Island'], ['planet', 'Planet']];
     home.replaceChildren(
       el('header', { class: 'oz-home-head' },
         el('div', { class: 'oz-home-brand' }, el('img', { src: 'brand/ozone_logo_96.png', alt: '', width: 38, height: 38 }), el('div', {}, el('img', { src: 'brand/ozone_word_light.png', alt: 'OZONE', width: 104, height: 27 }), el('small', { text: 'LANDSCAPE' }))),
@@ -232,7 +251,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       el('main', { class: 'oz-home-main' },
         el('div', { class: 'oz-envs' }, SH.ENVIRONMENTS.map(card)),
         el('div', { class: 'oz-home-busy', hidden: true, role: 'status' }),
-        el('section', { class: 'oz-shelf', 'aria-label': 'Resources and labs' }, el('h3', { text: 'RESOURCES & LABS' }), el('div', { class: 'oz-res-row' }, libs.map(res))),
+        el('section', { class: 'oz-shelf', 'aria-label': 'Labs, library and scenes' }, el('h3', { text: 'LABS, LIBRARY & SCENES' }), el('div', { class: 'oz-tools' }, SH.HOME_TOOLS.map(tool)), libs.length ? el('div', { class: 'oz-res-row' }, libs.map(res)) : null),
         el('section', { class: 'oz-recents', 'aria-label': 'Recent projects and worlds' },
           el('div', { class: 'oz-recents-head' }, el('h3', { text: 'RECENT' }), el('div', { class: 'oz-seg', role: 'radiogroup', 'aria-label': 'Show one environment' }, tabs.map(([k, t]) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(filt === k), class: filt === k ? 'on' : '', onclick: () => { home.dataset.filter = k; renderHome(); }, text: t }))),
             el('button', { class: 'oz-link', type: 'button', onclick: ACT['studio:open'], text: 'All projects →' })),
@@ -284,7 +303,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const toggleExplore = () => setDesignEnv(DE.id === 'explore' ? DE.before || lsGet('ozone.designEnv') || 'all' : 'explore');
   function envMenu(anchor) {
     const items = ['Design environment', ...SH.DESIGN_ENVS.map((e) => (e.id === 'all' ? ['-', { label: e.name, state: DE.id === e.id ? 'now' : '', act: () => setDesignEnv(e.id) }] : [{ label: e.name + (e.id === 'explore' ? '   `' : ''), state: DE.id === e.id ? 'now' : '', act: () => setDesignEnv(e.id) }])).flat(), '-', { label: 'Choose with descriptions…', act: () => chooser(true) },
-      ...(window.OzoneAssetsUI ? ['Resources', { label: 'Asset Library…', act: () => OzoneAssetsUI.open('studio') }, { label: 'Vegetation Lab…', act: () => OzoneAssetsUI.openLab() }] : [])];
+      ...(window.OzoneAssetsUI ? ['Resources', { label: 'Asset Library…', act: () => OzoneAssetsUI.open('studio') }, { label: 'Vegetation Lab…', act: () => OzoneAssetsUI.openLab() }] : []),
+      ...(window.OzoneSceneEditor ? [{ label: 'Scene Editor', act: () => OzoneSceneEditor.enter() }] : [])];
     // A project cut from an island or a planet can go back to the place (extract.js). The project stays as it is.
     const sw = PJ() && PJ().current && PJ().current() ? PJ().current().sourceWorld : null, back = sw && window.OzoneExtract && OzoneExtract.returnLabel ? OzoneExtract.returnLabel(sw) : '';
     if (back) items.push('Source world', { label: back, act: () => OzoneExtract.returnToSource(sw) });

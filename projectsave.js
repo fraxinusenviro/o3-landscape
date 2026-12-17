@@ -52,10 +52,25 @@
   // imported for the session only still is not. Every item carries a stable id (given on load to one saved before ids).
   const SO = () => window.OzoneScene || null;
   const keepItem = (it) => !!it && typeof it.item === 'string' && !it.item.startsWith('glb:') && !generated(it) && Number.isFinite(it.x) && Number.isFinite(it.z);
+  // A new terrain's record is bound a while after the terrain is drawn (the store is read and written first: seconds, and far
+  // more on a slow device), and an empty scene (procworld.js) is handed back before that. Models put down on the new terrain
+  // in between belong to it, not to the record it replaces: they are noted here (`early`, with the terrain they went onto) and
+  // kept when that terrain's record opens, rather than wiped by its saved list. `known`: the ids there were when last bound.
+  const unbound = () => { const p = cur(); return !here(p) || SV.applied !== p.id; };
+  const EARLY = { known: new Set(), early: new Map() };
+  function track() {
+    if (SV.loading) return;
+    if (!unbound()) { EARLY.early.clear(); EARLY.known = new Set(S.placed.map((it) => it && it.id)); return; }
+    const key = Project.terrainKey(); for (const it of S.placed) if (it && it.id && !generated(it) && !EARLY.known.has(it.id) && !EARLY.early.has(it.id)) EARLY.early.set(it.id, { it, key });
+  }
+  /** The models put down early on this record's terrain that are still in the scene. */
+  const earlyFor = (p) => { const live = new Set(S.placed), out = []; for (const { it, key } of EARLY.early.values()) if (key === p.key && live.has(it)) out.push(it); return out; };
   section('placed', {
     label: 'Placed models',
     save: () => { const so = SO(), out = []; for (const it of S.placed) { if (generated(it)) continue; const o = so ? so.saveItem(it, so.impOf) : { ...it }; if (keepItem(o)) out.push(o); } return out; },
-    load: (v) => { const so = SO(), own = S.placed.filter(generated); S.placed.length = 0; S.placed.push(...own); if (Array.isArray(v)) for (const it of v) if (keepItem(it)) S.placed.push(so ? so.loadItem(it, so.sessionOf) : it); if (so) { so.ensureIds(S.placed); if (so.loaded) so.loaded(); } if (typeof afterPlacing === 'function') afterPlacing(); },
+    load: (v, why) => { const so = SO(), own = S.placed.filter(generated), p = cur(), carry = why === 'open' && p ? earlyFor(p) : []; S.placed.length = 0; S.placed.push(...own);
+      if (carry.length) { const have = new Set((Array.isArray(v) ? v : []).map((it) => it && it.id).filter(Boolean)); S.placed.push(...carry.filter((it) => !have.has(it.id))); setTimeout(changed, 0); } // and written into the record once it is applied
+      EARLY.early.clear(); if (Array.isArray(v)) for (const it of v) if (keepItem(it)) S.placed.push(so ? so.loadItem(it, so.sessionOf) : it); if (so) { so.ensureIds(S.placed); if (so.loaded) so.loaded(); } if (typeof afterPlacing === 'function') afterPlacing(); EARLY.known = new Set(S.placed.map((it) => it && it.id)); },
     count: (v) => (Array.isArray(v) ? v.length : 0),
   });
   // The flight path: its points (the speed, the look and the loop are settings of the panel, not of the terrain).
@@ -73,7 +88,7 @@
   });
 
   // Follow the changes: models placed or removed, the flight path drawn or cleared.
-  window.addEventListener('ozone-placed-changed', changed);
+  window.addEventListener('ozone-placed-changed', () => { track(); changed(); });
   if (typeof window.tourBuild === 'function') { const f = window.tourBuild; window.tourBuild = function () { const r = f.apply(this, arguments); changed(); return r; }; }
   window.addEventListener('ozone-project', (e) => { if (e.detail && e.detail.reason === 'open') { const p = cur(); if (here(p)) apply(p.state, 'open'); fire(); startVersion(); } });
   const last = () => { store(); Project.flush(); };

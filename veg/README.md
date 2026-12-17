@@ -168,9 +168,10 @@ from TreeGen Studio (MIT, © 2026 SamG-Coder and contributors), re-written for t
 `generateTree(species, { detail: 'hero' })` returns, beside the three levels (which are bit-identical with or without it),
 `plant.hero` (a vertex array in the same format), `plant.heroTriangles` and `stats.leaves`. It is the tree for a close look —
 the Lab's and the Asset Library's previews and thumbnails, the few placed trees nearest the camera — never a forest's:
-about 40,000–120,000 triangles and 6,000–24,000 leaves or shoots, built in 0.1–0.5 s.
+about 40,000–180,000 triangles and 6,000–24,000 leaves or shoots, built in 0.1–0.5 s.
 
-- **Wood**: the same skeleton, kept to finer twigs (3 mm), with rounder tubes (up to 24 sides) and more rings along a limb.
+- **Wood**: the same skeleton, every branch order, kept to finer twigs (6 mm; 7 mm on a conifer; thicker where a big crown's
+  twigs would cost more than `HERO_WOOD`, 70,000 triangles), with rounder tubes (up to 24 sides) and more rings along a limb.
 - **Broadleaves** (`heroLeafLayout(skeleton)`): leafy shoots along every outer twig, each with its leaves at nodes by the
   species' `branching.arrangement` — opposite pairs or alternate, to either side in turn — and one at its end; a compound
   leaf is one card of the whole leaf. Each leaf is a picture of one leaf on a card folded along its midrib and curled at the
@@ -191,6 +192,29 @@ about 40,000–120,000 triangles and 6,000–24,000 leaves or shoots, built in 0
 crown's half-width × `crown.table` read by the limb's place on the stem, up by a share of the height above it (`lift`: a low
 dome, a vase, a column). `arch` bows a limb over, `drop` lets the lowest descend, `tiers` gathers them in storeys. The layout
 is after TreeGen Studio (MIT, © 2026 SamG-Coder and contributors).
+
+- **Habit.** The branches off a scaffold limb go out level and hang at their ends low in a dome's crown (low `lift`), and rise
+  along the limbs in a vase's (high `lift`), so the V of a vase stays open below and its crown widens upward.
+- **Inner foliage** (`foliage.inner`, default 0.9 on a scaffold crown): leafy clusters along the inner length of every live
+  limb and branch, from 17% of a limb's length (12% of a branch's) out, not only at the twig ends, so an open crown is full
+  and deep, not a shell (at the hero level as leafy sprigs, counted at half weight against the leaf budget).
+- **Pines on scaffolds.** A pine (`shoots: 'round'`) with `branching.scaffold` grows like a broadleaf from its fork, its limbs
+  carrying the pine's own shoots and tufts: the stone pine's umbrella, an old Scots pine's head.
+- **The open form of the hand-tuned broadleaves** (`GROWTH_FORMS.open`, `openScaffold`) sets the sugar and red maples and the
+  birches out on scaffold limbs with a hint of each species' own (`preset.open`: limbs, lift, arch, drop, base, width, fork,
+  table, stiffness), on a stouter stem (`OPEN_DBH`: × 1.65 broadleaf, × 1.4 conifer).
+
+### Weeping (`branching.pendulous` ≥ 0.85)
+
+From the end of every outer twig of a true weeper (weeping willow) a strand of up to six narrow clusters hangs straight down,
+a curtain a quarter to a half of the tree's height long (longer from the outer, higher twigs), held off the ground; its length
+is after TreeGen Studio's weeping shoots, h × droop × (0.17 + 0.4 r) × (0.5 + 0.52 q). Below 0.85 shoots only droop.
+
+### Pine shoots
+
+A pine's side shoots turn up at their ends (`branching.upturn` × 0.8 on its shoots, 0.4 on other trees'), and `foliage.flat`
+(0..1) holds its shoots and tufts in the plane of the limb, so a white pine's crown reads in level layers. Tufts are drawn
+`foliage.cardScale` (default 1.3) × their old size and `CARD_BUDGET.tuft` is 2,000 at the near level.
 
 ### Species presets
 
@@ -224,7 +248,8 @@ How the tree grew where it stands, applied after the stage and before the user's
 (stand-grown, the default) · `open` (crown nearly to the ground, wider, stouter) · `spire` (conifers: narrow,
 drooping, dense stands) · `suppressed` (understorey: short sparse crown high on a wandering stem, thinner) ·
 `slender` (broadleaves: long bole, small high crown) · `forked` (broadleaves: low fork into co-dominant stems) ·
-`crooked` (sweeping, leaning, irregular). `formsFor(type)` lists the ones that apply. A plant's form is part of
+`crooked` (sweeping, leaning, irregular). `formsFor(type)` lists the ones that apply. The open form of a broadleaf is set
+out on scaffold limbs (above); an imported species (`openGrown: true`) is already open-grown and is left as it is. A plant's form is part of
 its prototype key and is stored with an edit or an added plant.
 
 ### Tree parameter schema (`TREE_SCHEMA`)

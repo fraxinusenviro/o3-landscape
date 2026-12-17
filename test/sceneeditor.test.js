@@ -1,0 +1,92 @@
+// The Scene Editor (sceneeditor.js): its pure core — the palette, the brush, scenes as projects, the layout — and how it is
+// wired into the page, the shell, the Scene Designer and the world maker.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const C = require('../sceneeditor.js'), SH = require('../shell.js'), PW = require('../procworld.js'), PM = require('../project.js');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+const ENTRIES = [
+  { id: 'tree:redmaple', name: 'Red Maple', latin: 'Acer rubrum', category: 'trees', species: 'redmaple', tags: ['deciduous'] },
+  { id: 'tree:coconut_palm', name: 'Coconut Palm', latin: 'Cocos nucifera', category: 'trees', species: 'coconut_palm', tags: ['palm'] },
+  { id: 'shrub:lowbush', name: 'Lowbush blueberry', category: 'shrubs', species: 'lowbush' },
+  { id: 'fern:ostrich', name: 'Ostrich fern', category: 'herbs', species: 'ostrich', kind: 'fern' },
+  { id: 'lib:boulder_01', name: 'Boulder', category: 'geology' }, { id: 'lib:moss_clump', name: 'Moss clump', category: 'bryophytes' },
+  { id: 'rock:granite', name: 'Granite stone', category: 'geology' }, { id: 'structure:wind_turbine', name: 'Wind turbine', category: 'infrastructure' },
+  { id: 'imp:abc', name: 'My shed', category: 'infrastructure', mine: true }, { id: 'def:d1', name: 'My tall spruce', category: 'trees', kind: 'tree', species: 'redspruce', mine: true },
+  { id: 'sky:clear', name: 'Clear day', category: 'environment' }, { id: 'vehicle:truck', name: 'Truck', category: 'vehicles' }, { id: 'community:bog', name: 'Bog', category: 'assemblies' },
+];
+const META = { redmaple: { regions: 'north-america eastern' }, coconut_palm: { regions: 'tropical pacific' }, redspruce: { regions: 'north-america' } };
+
+test('the palette: only what can be placed, on its shelves, searchable, by region and favourite', () => {
+  const L = C.paletteEntries(ENTRIES, (s) => META[s] || null);
+  assert.deepStrictEqual(L.map((e) => e.id), ['tree:redmaple', 'tree:coconut_palm', 'shrub:lowbush', 'fern:ostrich', 'lib:boulder_01', 'lib:moss_clump', 'rock:granite', 'structure:wind_turbine', 'imp:abc', 'def:d1'], 'skies, vehicles and communities are not placed by hand');
+  const by = Object.fromEntries(L.map((e) => [e.id, e.cats]));
+  assert.deepStrictEqual(by['lib:boulder_01'], ['rocks']); assert.deepStrictEqual(by['lib:moss_clump'], ['ground']); assert.deepStrictEqual(by['def:d1'], ['mine', 'trees']); assert.deepStrictEqual(by['imp:abc'], ['imported', 'structures']);
+  assert.deepStrictEqual(C.filterPalette(L, { cat: 'trees' }).map((e) => e.id), ['tree:redmaple', 'tree:coconut_palm', 'def:d1'], 'a definition stands on its plant’s shelf too');
+  assert.deepStrictEqual(C.filterPalette(L, { cat: 'rocks' }).map((e) => e.id), ['lib:boulder_01', 'rock:granite']);
+  assert.deepStrictEqual(C.filterPalette(L, { q: 'acer' }).map((e) => e.id), ['tree:redmaple'], 'the Latin name is searched');
+  assert.deepStrictEqual(C.filterPalette(L, { cat: 'trees', region: 'tropical' }).map((e) => e.id), ['tree:coconut_palm']);
+  assert.deepStrictEqual(C.filterPalette(L, { cat: 'favs', favs: new Set(['rock:granite']) }).map((e) => e.id), ['rock:granite']);
+  assert.strictEqual(C.filterPalette(L, { q: 'zzz' }).length, 0);
+  assert.deepStrictEqual(C.regionsOf(C.filterPalette(L, { cat: 'trees' }))[0], ['north-america', 2]); assert.strictEqual(C.regionName('north-america'), 'North America');
+  const n = C.catCounts(L, new Set(['tree:redmaple'])); assert.deepStrictEqual([n.all, n.trees, n.favs, n.mine], [10, 3, 1, 1]);
+  assert.strictEqual(C.paletteEntries(ENTRIES, null, (id) => !id.startsWith('imp:')).some((e) => e.id === 'imp:abc'), false, 'one that cannot be placed yet is left out');
+  for (const c of ['trees', 'shrubs', 'ferns', 'rocks', 'structures', 'imported', 'mine', 'favs']) assert.ok(C.CATS.some((x) => x.id === c), c);
+});
+
+test('the scatter brush: values in range, and the Scene Designer’s rules made from it', () => {
+  assert.deepStrictEqual(C.normBrush({}), C.BRUSH);
+  const b = C.normBrush({ radius: 500, density: -1, spacing: 'x', scaleMin: 2, scaleMax: 0.5, turn: false });
+  assert.deepStrictEqual(b, { radius: 80, density: 0.2, spacing: 2, scaleMin: 0.5, scaleMax: 2, turn: false });
+  assert.deepStrictEqual(C.rulesOf(b), { spacing: 2, scaleMin: 0.5, scaleMax: 2, yawMin: 0, yawMax: 0 });
+  assert.deepStrictEqual(C.rulesOf({ turn: true }, [{ key: 'tree:redmaple', weight: 1 }]).palette, [{ key: 'tree:redmaple', weight: 1 }]);
+  const SC = require('../sceneobjects.js'), R = SC.normRules(C.rulesOf(C.normBrush({ spacing: 3 }))); assert.strictEqual(R.spacing, 3); assert.strictEqual(R.yawMax, 360);
+});
+
+test('scenes are projects: marked in meta, kept by the project format at VERSION 1, listed apart on Home', () => {
+  const p = PM.create({ source: 'proc:flat:9:1:0:mixed', origin: [0, 0], width: 250, depth: 250 }, 'Glade');
+  assert.ok(!C.isScene(p)); const m = C.markScene({ ...p, meta: { ground: 'sand' } }); assert.ok(C.isScene(m)); assert.strictEqual(m.meta.ground, 'sand', 'what else meta holds is kept');
+  const back = PM.unpack(JSON.parse(JSON.stringify(PM.pack(m)))); assert.strictEqual(PM.VERSION, 1); assert.ok(C.isScene(back.project), 'the flag survives a project file');
+  assert.ok(C.isSiteSource('proc:flat:9:1:0:mixed') && C.isSiteSource('proc:gentle:3:1:0:mixed') && !C.isSiteSource('proc:hills:3:1:0:mixed') && !C.isSiteSource('hrdem'));
+  const other = PM.create({ source: 'hrdem', origin: [45, -63], width: 500, depth: 500 }, 'Brook'); other.opened = 5; m.opened = 9;
+  assert.deepStrictEqual(C.scenesOf([other, m]).map((x) => x.name), ['Glade']);
+  const r = SH.recents([m, other], []); assert.deepStrictEqual(r.map((x) => x.env), ['scene', 'studio']); assert.match(r[0].sub, /Scene/);
+  assert.strictEqual(C.nextName(['Scene', 'scene 2']), 'Scene 3'); assert.strictEqual(C.nextName([], 'Glade copy'), 'Glade copy');
+});
+
+test('the gentle site: an empty site of its own, rolling a little, that parses back', () => {
+  assert.ok(PW.SITES.gentle && !PW.LANDFORMS.gentle); const p = PW.normalize({ landform: 'gentle', seed: 4, size: 250 }), id = PW.sourceId(p);
+  assert.match(id, /^proc:gentle:4:/); assert.ok(PW.isFlat(p)); assert.deepStrictEqual(PW.parseSource(id, 250), p); assert.strictEqual(PW.nameFor(p), 'Empty scene');
+  const w = PW.make(p); let lo = Infinity, hi = -Infinity; for (let x = -120; x <= 120; x += 12) for (let z = -120; z <= 120; z += 12) { const h = w.height(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  assert.ok(hi - lo > 0.3 && hi - lo < 6, 'low swells: ' + (hi - lo).toFixed(2) + ' m'); assert.strictEqual(w.level, null); assert.strictEqual(w.stream(10), null);
+});
+
+test('layout, status and the other small parts', () => {
+  assert.strictEqual(C.layoutOf(390, 844), 'phone'); assert.strictEqual(C.layoutOf(1024, 768), 'tablet'); assert.strictEqual(C.layoutOf(1366, 1024), 'desk'); assert.strictEqual(C.layoutOf(900, 400), 'phone');
+  assert.strictEqual(C.statusText({}), 'Nothing placed yet'); assert.strictEqual(C.statusText({ n: 1200, kinds: 3, sel: 2, size: 250 }), '1,200 objects · 3 kinds · 2 selected · 250 m site');
+  assert.match(C.statusText({ n: 1, tris: 2.4e6 }), /2\.4 M triangles/); assert.strictEqual(C.hourText(9.5), '09:30'); assert.strictEqual(C.groundFile('sand'), 'textures/ground_sand.jpg'); assert.strictEqual(C.groundFile('nope'), 'textures/ground_grass.jpg');
+  for (const g of C.GROUNDS) assert.ok(fs.existsSync(path.join(__dirname, '..', C.groundFile(g.id))), g.id + ' has a picture');
+  const AM = require('../atmosphere.js'); for (const L of C.LIGHTS) assert.ok(AM.byId(L.sky), L.sky + ' is a sky');
+  for (const t of ['select', 'move', 'rotate', 'scale', 'place', 'scatter', 'erase']) assert.ok(C.TOOL_HINT[t], t);
+});
+
+test('Home: three environments, then the Lab, the Library and the Scene Editor as a second tier with pictures', () => {
+  assert.deepStrictEqual(SH.ENVIRONMENTS.map((e) => e.id), ['studio', 'island', 'planet']);
+  assert.deepStrictEqual(SH.HOME_TOOLS.map((t) => t.id), ['veglab', 'assets', 'scene']);
+  for (const t of SH.HOME_TOOLS) { const f = path.join(__dirname, '..', t.pic); assert.ok(fs.existsSync(f), t.pic); assert.ok(fs.statSync(f).size < 70000, t.pic + ' is small'); assert.ok(read('sw.js').includes(`'./${t.pic}'`), t.pic + ' is cached'); assert.ok(t.action && t.about && t.tag); }
+  assert.strictEqual(SH.environmentOf({ scene: true }), 'scene'); assert.strictEqual(SH.environmentOf({ scene: true, home: true }), 'home'); assert.strictEqual(SH.environmentOf({ scene: true, lab: true }), 'lab');
+  const sh = read('shell.js'); assert.ok(sh.includes("scene: document.body.classList.contains('oz-scene')") && sh.includes('OzoneSceneEditor.openProject(r.id)') && sh.includes("SH.HOME_TOOLS.map(tool)"));
+  const css = read('shell.css'); assert.ok(/\.oz-tools\{[^}]*repeat\(3/.test(css) && /\.oz-env\{[^}]*min-height:clamp\(300px/.test(css), 'the second tier is three across and smaller than the environments');
+});
+
+test('wiring: loaded after the Scene Designer, cached, off in a game page; reuses Studio and OzoneScene, no renderer of its own', () => {
+  const html = read('index.html'), sw = read('sw.js'), src = read('sceneeditor.js'), at = (f) => html.indexOf('src="' + f + '"');
+  assert.ok(at('sceneeditor.js') > at('sceneobjects.js') && at('sceneobjects.js') > at('shell.js')); assert.ok(html.includes('href="sceneeditor.css"'));
+  assert.ok(sw.includes("'./sceneeditor.js'") && sw.includes("'./sceneeditor.css'"));
+  assert.ok(src.includes('!document.documentElement.dataset.kiosk && !window.OZONE_GAME'), 'a game page gets the core only'); assert.ok(read('sceneeditor.css').includes('body[data-play] .ozse'));
+  assert.ok(!/getContext\(['"]webgl/.test(src) && !src.includes('createProgram'), 'no renderer of its own');
+  for (const s of ['so.place(', 'so.arm(', 'so.select(', 'so.duplicate(', 'so.remove(', 'so.undo(', 'so.redo(', 'so.setRules(', 'so.setErase(', 'so.frame(', 'U.emptyScene(', 'A.thumbs.begin(', 'A.thumbs.want(', 'P.exportFile(', "SH.register({ id: 'scene'"]) assert.ok(src.includes(s), s);
+  for (const g of ['botanyblast', 'acornalley', 'deadfall']) assert.ok(read('games/' + g + '/index.html').includes('src="sceneeditor.js"'), g + ' page is in step');
+  const so = read('sceneobjects.js'); assert.ok(so.includes("document.body.dataset.env === 'scene'") && so.includes('SE.takeAsset(asset)'));
+  const pw = read('procworld.js'); assert.ok(pw.includes("o.landform === 'gentle' ? 'gentle' : 'flat'") && pw.includes('!editor) SH.setDesignEnvironment(\'objects\''));
+  assert.ok(read('shell.js').includes("{ label: 'Scene Editor', act: () => OzoneSceneEditor.enter() }"), 'Studio’s environment menu reaches it');
+});

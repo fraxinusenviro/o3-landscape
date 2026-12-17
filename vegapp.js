@@ -21,7 +21,7 @@
     settings: (() => { const o = JSON.parse(store.get('veg.settings') || '{}'); if (!o.rev) { if (o.density === 1) delete o.density; if (o.nearLod === 30) delete o.nearLod; } return Object.assign({}, DEFAULT_SETTINGS, o, { rev: 2 }); })(),
     engine: null, key: null, groups: new Map(), pending: new Set(), worker: null, wseq: 0, wcb: new Map(), queue: [],
     plants: [], lastPack: null, anchor: null, mode: null, selected: null,
-    spec: { kind: 'tree', species: 'rspruce', stage: 'mature', form: 'forest', seed: 1, params: {}, mat: {}, plant: null, lod: 0 },
+    spec: { kind: 'tree', species: 'rspruce', stage: 'mature', form: 'open', seed: 1, params: {}, mat: {}, plant: null, lod: 0 },
   };
   const saveSettings = () => store.set('veg.settings', JSON.stringify(V.settings));
   const q = () => QUALITY[V.settings.quality] || QUALITY.medium;
@@ -109,6 +109,7 @@
   function disposeGroup(key) {
     const g = V.groups.get(key); if (!g) return;
     for (const m of g.lods) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
+    if (typeof releaseHero === 'function') releaseHero(g); // its hero model, if it had one (app.js HERO)
     const i = forestGroups.indexOf(g); if (i >= 0) forestGroups.splice(i, 1);
     V.groups.delete(key);
   }
@@ -149,7 +150,11 @@
     for (const [key, pg] of V.lastPack) {
       const g = V.groups.get(key);
       if (!g) { requestPrototype(pg.desc); continue; }
-      g.data = pg.data; g.n = pg.data.length / 8;
+      // The plants added by hand go last, after the community's (herotrees.js: the nearest placed trees may be drawn at the hero level).
+      let data = pg.data, nu = 0; const it = pg.items || [];
+      for (const p of it) if (p.user) nu++;
+      if (nu && nu < it.length) { data = new Float32Array(pg.data.length); let a = 0, b = (it.length - nu) * 8; it.forEach((p, i) => { data.set(pg.data.subarray(i * 8, i * 8 + 8), p.user ? b : a); if (p.user) b += 8; else a += 8; }); }
+      g.data = data; g.n = data.length / 8; g.placedFrom = g.n - nu; g.placedData = data;
     }
     updateLOD(true); SHADOW.dirty = true;
   }
@@ -410,7 +415,7 @@
   function openStudio(o) {
     if (o && o.preset) { try { presetIn(o.preset); V.spec.defId = o.def ? o.def.id : null; V.spec.defName = o.def ? o.def.name : null; } catch (e) { showToast('That definition could not be opened: ' + e.message); } }
     studio.hidden = false; studio.classList.remove('veg-studio-min'); studioMinimised = false;
-    if (!V.spec.plant) regenerateSpecimen(); else if (preview) preview.render();
+    if (!V.spec.plant) regenerateSpecimen(); else if (preview) { if (preview.lost) revivePreview(); else preview.render(); } // its context may have gone while the Lab was shut
     $v('vegStudioOpen').classList.add('active'); syncTurn(); syncLayout(); openLibrary();
   }
   function closeStudio() { window.dispatchEvent(new Event('ozone-vegstudio-close')); studio.hidden = true; if (V.mode === 'place') setVegMode('place'); syncTurn(); $v('vegStudioOpen').classList.remove('active'); closeLibrary(); }
@@ -440,7 +445,8 @@
     head.addEventListener('pointermove', (e) => { if (!d) return; studio.classList.remove('veg-studio-full'); studio.style.left = clamp(e.clientX - d[0], 0, innerWidth - 120) + 'px'; studio.style.top = clamp(e.clientY - d[1], 0, innerHeight - 40) + 'px'; });
     head.addEventListener('pointerup', () => { d = null; });
   })();
-  if (typeof ResizeObserver === 'function') { new ResizeObserver(() => { if (preview && !studio.hidden) preview.render(); }).observe($v('vegPreview')); new ResizeObserver(() => syncLayout()).observe(studio); }
+  let previewRO = null; // re-pointed at a new canvas when the viewport is made again (revivePreview)
+  if (typeof ResizeObserver === 'function') { previewRO = new ResizeObserver(() => { if (preview && !studio.hidden) preview.render(); }); previewRO.observe($v('vegPreview')); new ResizeObserver(() => syncLayout()).observe(studio); }
 
   /* ---- the panes: the library on the left and the Inspector on the right fold away; a narrow window (a phone) stacks the plant over
    * the Inspector and brings the library in as a drawer over them. */
@@ -511,7 +517,7 @@
   /** Put a library entry in the viewport: a species as it comes, or a saved definition as it was kept. */
   function loadEntry(e) {
     if (e.def && e.def.preset) { try { presetIn(e.def.preset); V.spec.defId = e.def.id; V.spec.defName = e.def.name; } catch (err) { showToast('That definition could not be opened: ' + err.message); return; } }
-    else { const fern = e.kind === 'fern'; Object.assign(V.spec, { kind: fern ? 'fern' : 'tree', species: e.species, stage: 'mature', form: 'forest', params: {}, mat: {}, defId: null, defName: null }); V.spec.shrub = e.kind === 'shrub'; fillSpecimenSelectors(); regenerateSpecimen(); }
+    else { const fern = e.kind === 'fern'; Object.assign(V.spec, { kind: fern ? 'fern' : 'tree', species: e.species, stage: 'mature', form: 'open', params: {}, mat: {}, defId: null, defName: null }); V.spec.shrub = e.kind === 'shrub'; fillSpecimenSelectors(); regenerateSpecimen(); }
     syncSelection(); if (narrow) setDrawer(false);
   }
   $v('vegLibList').addEventListener('click', (ev) => {
@@ -581,6 +587,30 @@
     return M;
   }
   function applyView() { if (!preview) return; preview.setView({ grid: LAB.grid, figure: LAB.figure, wind: LAB.wind && !studio.hidden && !studioMinimised, light: LAB.light, mode: LAB.mode }); preview.setStyle(VL.styleUniforms(STYLE.id, STYLE.custom)); }
+  /* The viewport's WebGL context. A browser takes contexts away (iPad Safari when the app goes to the background or memory runs short,
+   * any browser after a GPU reset or with too many open): the preview puts itself back when the context is given back; if it is not given
+   * back soon, or the Lab is looked at again with it still gone, a new canvas and context are made and the plant drawn on them. */
+  const lowMem = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // a tablet or a phone: less memory for the drawing buffer
+  let lostTimer = 0;
+  function makePreview() {
+    preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas, maxPixels: lowMem ? 2.2e6 : 4.2e6 }); preview.onview = onView;
+    preview.onlost = () => { console.warn('[veglab] the viewport\'s graphics context was lost'); hint('Graphics context lost: restoring the view…'); clearTimeout(lostTimer); lostTimer = setTimeout(reviveSoon, 2500); };
+    preview.onrestored = () => { clearTimeout(lostTimer); clearTimeout(hintTimer); $v('vegHint').hidden = true; thumbKey = ''; applyView(); syncTurn(); styleThumbsSoon(); console.info('[veglab] the viewport\'s graphics context was restored'); };
+    applyView(); syncTurn();
+  }
+  function reviveSoon() { if (preview && preview.lost && !studio.hidden && !document.hidden) revivePreview(); }
+  function revivePreview() {
+    const old = $v('vegPreview'), keep = preview, cv = old.cloneNode(false); clearTimeout(lostTimer);
+    try { keep.onlost = keep.onrestored = null; keep.dispose(false); } catch (e) { /* gone */ }
+    old.replaceWith(cv); if (previewRO) { previewRO.disconnect(); previewRO.observe(cv); }
+    try {
+      makePreview(); for (const k of ['yaw', 'pitch', 'zoom', 'panX', 'panY', 'lod']) preview[k] = keep[k];
+      if (V.spec.plant) preview.setPlant(V.spec.plant, labMaterial()); thumbKey = ''; styleThumbsSoon(); clearTimeout(hintTimer); $v('vegHint').hidden = true; console.info('[veglab] the viewport was made again on a new graphics context');
+    } catch (e) { preview = null; $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; }
+  }
+  // Back to the page (a tablet's app switcher, another tab): draw again, or make the viewport again if its context did not come back.
+  const lookAgain = () => { if (document.hidden || !preview || studio.hidden) return; if (preview.lost) { clearTimeout(lostTimer); lostTimer = setTimeout(reviveSoon, 800); } else requestAnimationFrame(() => preview && preview.render()); };
+  document.addEventListener('visibilitychange', lookAgain); window.addEventListener('pageshow', lookAgain); window.addEventListener('focus', lookAgain);
   let specTimer = null;
   function regenerateSpecimen(rebuildControls) {
     clearTimeout(specTimer);
@@ -590,7 +620,7 @@
         sp.plant = sp.kind === 'tree' ? VT.generateTree(sp.species, { seed: sp.seed, stage: sp.stage, form: sp.form, params: sp.params, quality: Math.max(1, q().proto), detail: LAB.lod === 'hero' ? 'hero' : undefined }) : VF.generateFern(sp.species, { seed: sp.seed, stage: sp.stage, params: sp.params, quality: q().proto, season: V.settings.season });
       } catch (e) { showToast('Generation failed: ' + e.message); return; }
       buildMs = performance.now() - t0; const st = sp.plant.stats;
-      if (!preview) { try { preview = new VegPreview($v('vegPreview'), { atlas: treeAtlas }); preview.onview = onView; applyView(); syncTurn(); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
+      if (!preview) { try { makePreview(); } catch (e) { $v('vegSpecStats').textContent = 'Preview unavailable: ' + e.message; } }
       readLevels(); if (preview) { if (LAB.lod === 'hero') sp.lod = 0; else if (LAB.lod !== 'auto') sp.lod = +LAB.lod; sp.lod = Math.min(sp.lod, sp.plant.lods.length - 1); preview.lod = heroOn() ? VegPreview.HERO : sp.lod; preview.setPlant(sp.plant, labMaterial()); }
       const P = sp.plant.params;
       $v('vegStudioTitle').textContent = `${P.name} · ${stageNames[P.stage] || P.stage}${sp.kind === 'tree' && P.form !== 'forest' ? ' · ' + VT.GROWTH_FORMS[P.form].name.toLowerCase() : ''}`;
@@ -723,7 +753,7 @@
   let thumbTimer = 0, thumbKey = '';
   function styleThumbsSoon() { clearTimeout(thumbTimer); if (LAB.tab !== 'material' || studio.hidden) return; thumbTimer = setTimeout(styleThumbs, 260); }
   function styleThumbs() {
-    if (!preview || !V.spec.plant || LAB.tab !== 'material' || studio.hidden || studioMinimised) return; const cv = preview.canvas; if (cv.width < 8 || cv.height < 8) return;
+    if (!preview || preview.lost || !V.spec.plant || LAB.tab !== 'material' || studio.hidden || studioMinimised) return; const cv = preview.canvas; // (a lost context would give empty pictures) if (cv.width < 8 || cv.height < 8) return;
     const sp = V.spec, key = [sp.species, sp.stage, sp.form, sp.seed, JSON.stringify(sp.params), JSON.stringify(sp.mat || {}), V.settings.season].join('|'), imgs = [...$v('vegMaterial').querySelectorAll('img[data-style-img]')];
     if (key === thumbKey && imgs.every((i) => !i.hidden)) return;
     const c2 = document.createElement('canvas'), S = 132; c2.width = c2.height = S; const ctx = c2.getContext('2d'), keep = { yaw: preview.yaw, pitch: preview.pitch, zoom: preview.zoom, panX: preview.panX, panY: preview.panY, view: Object.assign({}, preview.view), thumb: preview.thumb, onview: preview.onview, lod: preview.lod };
@@ -911,7 +941,7 @@
       const sp = $('speciesStats'); if (sp) sp.textContent = 'Plant communities: ' + (VEC.COMMUNITIES[st.community] || { name: 'mosaic by site' }).name;
     } else $v('vegLandStats').textContent = 'Plants added from the Plant Studio appear with any source.';
     $v('vegInputs').innerHTML = Object.entries(sum.inputs).map(([k, v]) => `<b>${esc(k)}</b>: ${esc(v)}`).join('<br>') + '<br><i>Species–site rules are simplified demonstrations, not predictive habitat models.</i>';
-    let tris = 0; for (const g of V.groups.values()) g.lods.forEach((m, i) => { tris += (m.vis || 0) * g.lods[i].vertexCount / 3; });
+    let tris = 0; for (const g of V.groups.values()) { g.lods.forEach((m, i) => { tris += (m.vis || 0) * g.lods[i].vertexCount / 3; }); if (g.hero && g.hero.vis) tris += g.hero.vis * g.hero.vertexCount / 3; } // hero trees count at their own size (app.js HERO)
     $v('vegPerf').textContent = `${V.groups.size} prototypes on the GPU${V.pending.size ? ` (${V.pending.size} generating)` : ''} · ${Math.round(tris / 1e6 * 10) / 10} M triangles in view`;
     const n = V.engine.edits.count; $v('vegEditStats').textContent = n ? `${n} edit${n === 1 ? '' : 's'} saved for this terrain (this browser)` : '';
   }

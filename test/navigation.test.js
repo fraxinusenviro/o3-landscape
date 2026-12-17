@@ -59,7 +59,7 @@ test('planet flight targets retain height above sea level and then hold terrain 
   assert.ok(Math.abs(len(cam.pos)-R-ground(unit(cam.pos)[0])-desired)<.1);
 });
 
-test('Island loads the correct mesh asset for each vehicle, including the walker',async()=>{
+test('Island loads the correct model for each vehicle, its wheels apart and the walker skinnable',async()=>{
   const loaded=[];
   const flat={v:[0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0],idx:[0,1,2],color:[.5,.5,.5,1]};
   const c={module:{exports:{}},fetch:async url=>{loaded.push(url);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};},
@@ -67,10 +67,16 @@ test('Island loads the correct mesh asset for each vehicle, including the walker
     OzoneFigure:{parse:async()=>({out:flat.v,scale:2,foot:0,index:flat.idx,ranges:[{start:0,count:3,color:flat.color}],clips:{idle:{}}}),skin(){}}};
   vm.createContext(c);vm.runInContext(fs.readFileSync('planetdrive.js','utf8'),c);
   const api=c.module.exports;
-  for(const id of ['raptor','atv','atst']){
-    const mesh=await api.travelMesh(id);
-    assert.equal(mesh.length,39);
-    assert.ok(mesh.every(Number.isFinite));
+  for(const id of ['raptor','atv']){
+    const parts=await api.travelParts(id);
+    // The body and four wheels apart, so the island can steer and turn the wheels (13 floats a vertex).
+    assert.equal(parts.body.length+parts.wheels.reduce((n,w)=>n+w.data.length,0),39);
+    assert.equal(parts.wheels.length,4);
+    for(const w of parts.wheels){assert.equal(w.c.length,3);assert.ok(w.c.every(Number.isFinite));}
+    assert.ok([...parts.body,...parts.wheels.flatMap(w=>[...w.data])].every(Number.isFinite));
   }
+  // The walker is kept skinnable (drawn in its walk), centred over the vehicle.
+  const walker=(await api.travelParts('atst')).walker;
+  assert.ok(walker&&walker.centre.every(Number.isFinite));
   assert.deepEqual(loaded,['vehicles/raptor_4x4_mobile.glb','vehicles/atv_4x4_mobile.glb','vehicles/at_st.glb']);
 });

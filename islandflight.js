@@ -18,7 +18,7 @@
   uniform float clock;
   uniform float detailed;
   uniform vec3 vehicleOrigin;
-  uniform vec4 vehiclePose;
+  uniform mat3 vehicleAxes;
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
@@ -53,12 +53,9 @@
       colour*=.83+.3*species.y;
     }
     if(kind==7){
-      float y=vehiclePose.z*pos.y+vehiclePose.w*pos.z;
-      float z=vehiclePose.z*pos.z-vehiclePose.w*pos.y;
-      world=vehicleOrigin+vec3(vehiclePose.x*pos.x+vehiclePose.y*z,y,vehiclePose.y*pos.x-vehiclePose.x*z);
-      float ny=vehiclePose.z*params.y+vehiclePose.w*params.z;
-      float nz=vehiclePose.z*params.z-vehiclePose.w*params.y;
-      data=vec3(vehiclePose.x*params.x+vehiclePose.y*nz,ny,vehiclePose.y*params.x-vehiclePose.x*nz);
+      // A part of the vehicle (or its rider): its own axes and place, the body's pose and the part's rig in one (planetdrive.js rig).
+      world=vehicleOrigin+vehicleAxes*pos;
+      data=vehicleAxes*params;
     }
     if(kind==5){
       // Two tapered sections per blade give the bend a continuous shape.
@@ -499,7 +496,7 @@
       skyProgram=link(skyRenderer.vertex,skyRenderer.fragment);
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
-    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehiclePose'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -584,9 +581,62 @@
     }):[];
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
-    const vehicles=new Map();
-    function vehicleMesh(id,data){
-      if(!gl.isContextLost()&&!vehicles.has(id))vehicles.set(id,{...make(data,grid),vertices:data.length/T.PROP_STRIDE});
+    // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
+    // or a walker; and the riders (figure.js). A skinned model is re-skinned on the processor each frame it is seen and
+    // its positions and normals sent again; its colours and gloss are set per material (the attributes left constant).
+    const vehicles=new Map(),skinned=new Map();
+    function vehicleMesh(id,parts){
+      if(gl.isContextLost()||vehicles.has(id))return;
+      const solid=data=>({...make(data,grid),vertices:data.length/T.PROP_STRIDE});
+      vehicles.set(id,parts.walker?{walker:parts.walker,amp:0}:{body:solid(parts.body),wheels:parts.wheels.map(w=>({c:w.c,...solid(w.data)}))});
+    }
+    function skinnedMesh(M){
+      let m=skinned.get(M);if(m)return m;
+      const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+      const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,M.out.byteLength,gl.DYNAMIC_DRAW);
+      attr(0,3,8,0);attr(2,3,8,3);
+      buffer(gl.ELEMENT_ARRAY_BUFFER,M.index);
+      gl.bindVertexArray(null);
+      skinned.set(M,m={vao,b});return m;
+    }
+    const RIG=root.OzonePlanetDrive?.rig;
+    function partAt(B,origin,place){ // the body's axes B at origin, then a part's own axes and place in car space
+      gl.uniform3fv(U.vehicleOrigin,RIG.apply3(B,place.at).map((v,i)=>v+origin[i]));
+      gl.uniformMatrix3fv(U.vehicleAxes,false,RIG.mul3(B,place.axes));
+    }
+    function drawSkinned(M,B,origin,place){
+      const m=skinnedMesh(M);
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,M.out);
+      partAt(B,origin,place);gl.bindVertexArray(m.vao);
+      for(const r of M.ranges){
+        gl.vertexAttrib3f(1,r.color[0],r.color[1],r.color[2]);
+        gl.vertexAttrib4f(5,Math.min(.6,(r.mat?.[0]??.3)*.4),0,0,0);
+        gl.drawElements(gl.TRIANGLES,r.count,gl.UNSIGNED_INT,r.start*4);
+      }
+      gl.vertexAttrib3f(1,0,0,0);gl.vertexAttrib4f(5,0,0,0,1); // the defaults, for the meshes that leave them constant
+    }
+    const SOLID={axes:[1,0,0,0,1,0,0,0,1],at:[0,0,0]};
+    let rigTime=0;
+    /** The vehicle as rigged: the walker in its walk, or the body with its wheels steered and turning; the rider on it. */
+    function drawVehicle(s,vehicle,time){
+      const F=root.OzoneFigure,spec=s.vehicle,dt=rigTime?Math.min(.1,(time-rigTime)/1000):0;rigTime=time;
+      const B=RIG.islandAxes(s.yaw,s.bodyPitch||0,s.bodyRoll||0),origin=[s.x,s.y-spec.eye[1],s.z];
+      gl.uniform1i(U.kind,7);
+      if(vehicle.walker){
+        const W=vehicle.walker,C=W.clips,G=RIG.walkerGait(spec,s.spin||0,vehicle.amp,s.speed,dt);vehicle.amp=G.amp;
+        F.skin(W,[[C.idle,0,1-G.amp],[C.walk,G.phase*C.walk.dur,G.amp]]);
+        drawSkinned(W,B,origin,RIG.walkerPlace(W));
+      }else{
+        partAt(B,origin,SOLID);gl.bindVertexArray(vehicle.body.vao);gl.drawArrays(gl.TRIANGLES,0,vehicle.body.vertices);
+        vehicle.wheels.forEach((w,i)=>{
+          if(!w.vertices)return;
+          partAt(B,origin,{axes:RIG.wheelAxes(i<2?s.steer||0:0,s.spin||0),at:w.c});
+          gl.bindVertexArray(w.vao);gl.drawArrays(gl.TRIANGLES,0,w.vertices);
+        });
+      }
+      // The rider (the ATV's): the figure chosen, else the Trail rider, seated as on the globe (figure.js ride).
+      const seat=RIG.riderSeat(spec),M=seat&&F&&s.riderModel?.();
+      if(M){const P=F.ride(M,time/1000,seat);if(P)drawSkinned(M,B,origin,RIG.riderPlace(P));}
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
@@ -799,12 +849,7 @@
       gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
       gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
       gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
-      if(showVehicle&&vehicle){
-        gl.uniform1i(U.kind,7);gl.bindVertexArray(vehicle.vao);
-        gl.uniform3f(U.vehicleOrigin,s.x,s.y-s.vehicle.eye[1],s.z);
-        gl.uniform4f(U.vehiclePose,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(s.bodyPitch),Math.sin(s.bodyPitch));
-        gl.drawArrays(gl.TRIANGLES,0,vehicle.vertices);
-      }
+      if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
@@ -873,7 +918,8 @@
       .is-trip .lift{right:18px;bottom:30px;flex-direction:column}
       .is-trip .lift button{min-width:56px;font-size:15px}
       .is-trip .keyboard-tips{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:65%;padding:5px 9px;border-radius:6px;background:#10241fe8;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
-      .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
+      .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;display:flex;gap:8px;align-items:center;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
+      .is-trip .vehicle-picker[hidden],.is-trip .rider-picker[hidden]{display:none}
       .is-trip .vehicle-picker select{padding:6px;background:#132e2b;color:white}
             .is-trip .keys-toggle{display:none}
       @media(pointer:coarse),(max-width:600px){
@@ -906,7 +952,7 @@
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
-    <label class="vehicle-picker" hidden>Vehicle <select class="vehicle"></select></label>
+    <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden>Rider <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
     <div class="pad"><i></i></div><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
@@ -989,20 +1035,39 @@
     const fleet=root.OzonePlanetDrive,vehicleSelect=$('.vehicle');
     let vehicleError='';
     if(fleet)for(const [id,spec] of Object.entries(fleet.SPECS))vehicleSelect.add(new Option(spec.name,id));
+    // The vehicle and its rider are kept between trips (and the rider is the globe's Figure until one is chosen here).
+    const store={get(k){try{return root.localStorage?.getItem(k);}catch(e){return null;}},set(k,v){try{root.localStorage?.setItem(k,v);}catch(e){/* not kept */}}};
     function selectVehicle(id){
       const spec=fleet?.SPECS[id];
       if(!spec)return;
-      s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;
-      if(s.mode==='drive'){s.y=surface.sample(s.x,s.z).y+spec.eye[1];s.eyeY=null;s.speed=0;}
+      s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;store.set('ozone.islandVehicle',id);
+      if(s.mode==='drive'){s.y=surface.sample(s.x,s.z).y+spec.eye[1];s.eyeY=null;s.speed=0;s.steer=0;}
+      $('.rider-picker').hidden=!spec.rider||!riderSelect.options.length;
       vehicleError='Loading '+spec.name+'…';
-      fleet.travelMesh(id).then(data=>{
+      fleet.travelParts(id).then(parts=>{
         if(!d.open)return;
-        render.vehicleMesh(id,data);
+        render.vehicleMesh(id,parts);
         if(s.vehicleId===id)vehicleError='';
       }).catch(()=>{if(s.vehicleId===id)vehicleError='Could not load '+spec.name;});
+      if(spec.rider)s.riderModel();
     }
-    if(fleet){s.vehicle=fleet.SPECS.raptor;s.vehicleId='raptor';vehicleSelect.value='raptor';}
-    vehicleSelect.onchange=()=>selectVehicle(vehicleSelect.value);
+    // The rider (figure.js): any model figure, read the first time it is wanted; the Trail rider until it has been read.
+    const FIG=root.OzoneFigure,riderSelect=$('.rider'),riders={models:{},loading:{},failed:{}};
+    if(FIG)for(const [id,f] of Object.entries(FIG.FIGURES))if(f.glb&&!f.hidden)riderSelect.add(new Option(f.name,id));
+    function riderLoad(id){
+      if(riders.models[id]||riders.loading[id]||riders.failed[id]||!FIG?.FIGURES[id])return riders.models[id]||null;
+      const spec=FIG.FIGURES[id];
+      riders.loading[id]=fetch(spec.glb).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>FIG.parse(spec,buf))
+        .then(M=>{riders.models[id]=M;}).catch(e=>{riders.failed[id]=true;console.warn('[island] '+spec.name+' not loaded: '+e.message);})
+        .finally(()=>{delete riders.loading[id];});
+      return null;
+    }
+    s.riderId=fleet?fleet.rig.riderId(FIG?.FIGURES,store.get('ozone.islandFigure')||store.get('ozone.planetFigure')):'rider';
+    riderSelect.value=s.riderId;
+    s.riderModel=()=>riderLoad(riders.failed[s.riderId]?'rider':s.riderId);
+    riderSelect.onchange=()=>{s.riderId=fleet.rig.riderId(FIG?.FIGURES,riderSelect.value);store.set('ozone.islandFigure',s.riderId);s.riderModel();canvas.focus({preventScroll:true});};
+    if(fleet){const id=Object.hasOwn(fleet.SPECS,store.get('ozone.islandVehicle')||'')?store.get('ozone.islandVehicle'):'raptor';s.vehicle=fleet.SPECS[id];s.vehicleId=id;vehicleSelect.value=id;}
+    vehicleSelect.onchange=()=>{selectVehicle(vehicleSelect.value);canvas.focus({preventScroll:true});};
     function sync(){
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
       $('.chase').hidden=s.mode!=='drive';

@@ -439,15 +439,23 @@
           s.message=reason||'Steep slope';s.speed=0;stopTour();return s;
         }
         s.x=x;s.z=z;route.progress+=step;move-=step;
-        s.y=at().y+s.vehicle.eye[1];
+        s.y=at().y+s.vehicle.eye[1];roll(step);
       }
       const [u,v]=route.point(route.progress+Math.max(8,s.speed*.85));
       const delta=Math.atan2(u-s.x,s.z-v)-s.yaw;
-      s.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
+      const turn=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
+      s.yaw+=turn;
+      // The front wheels at the angle that turn takes (the bicycle model run backwards).
+      steerTo(dt>0?Math.atan(turn/dt*s.vehicle.WB/Math.max(1,Math.abs(s.speed))):0,dt);
       s.remaining=route.length-route.progress;
       if(s.remaining<.04){s.message='Route complete';s.speed=0;stopTour();}
       return s;
     }
+    // The rig's state (drawn by islandflight.js as planetdrive.js's rig): the front wheels' angle (rad, right +) and the
+    // wheels' turn (rad, from the ground covered: a walker's gait is paced by it too).
+    s.steer=0;s.spin=0;s.bodyRoll=0;
+    function roll(distance){s.spin+=distance/(s.vehicle?.WR||.5);}
+    function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-.6,.6)-s.steer,-2.2*dt,2.2*dt);}
     function groundCheck(x,z,drive){
       const a=surface.sample(x,z);
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
@@ -458,7 +466,7 @@
     function place(x,z,altitude=150){
       stopTour();
       s.x=clamp(x,-surface.limit,surface.limit);s.z=clamp(z,-surface.limit,surface.limit);
-      s.bodyPitch=0;s.eyeY=null;
+      s.bodyPitch=0;s.bodyRoll=0;s.eyeY=null;
       s.mode='fly';s.y=clamp(at().y+altitude,at().y+FLIGHT_CLEARANCE,FLIGHT_CEILING);
       stopFlight();s.lifting=false;s.message='';s.pitch=-.42;
     }
@@ -469,7 +477,7 @@
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
-      s.bodyPitch=0;s.eyeY=null;
+      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;
       s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:EYE);
       return true;
     }
@@ -478,8 +486,9 @@
       step(input,dt);
       if(s.mode==='drive'){
         // Dampen the view independently of the collision surface.
-        const {grade,height}=axles();
+        const {grade,height,bank}=axles();
         s.bodyPitch+=(Math.atan(grade)-s.bodyPitch)*(1-Math.exp(-6*dt));
+        s.bodyRoll+=(Math.atan(bank)-s.bodyRoll)*(1-Math.exp(-6*dt));
         const eye=s.eyeY??s.y;
         s.eyeY=clamp(eye+(height+s.vehicle.eye[1]-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
       }
@@ -489,7 +498,10 @@
       const half=s.vehicle.WB/2;
       const x=Math.sin(s.yaw)*half,z=-Math.cos(s.yaw)*half;
       const front=surface.sample(s.x+x,s.z+z).y,rear=surface.sample(s.x-x,s.z-z).y;
-      return {grade:clamp((front-rear)/s.vehicle.WB,-.7,.7),height:(front+rear)*.5};
+      // Across: the right side is (cos yaw, sin yaw); the bank is right side up.
+      const TR=s.vehicle.TR||1.6,track=TR/2,rx=Math.cos(s.yaw)*track,rz=Math.sin(s.yaw)*track;
+      const right=surface.sample(s.x+rx,s.z+rz).y,left=surface.sample(s.x-rx,s.z-rz).y;
+      return {grade:clamp((front-rear)/s.vehicle.WB,-.7,.7),bank:clamp((right-left)/TR,-.6,.6),height:(front+rear)*.5};
     }
     function step(input,dt){
       if(s.mode==='fly'){fly(input,dt);return s;}
@@ -502,7 +514,9 @@
       }
       const steer=clamp(side+turn,-1,1);
       // Bicycle model with reduced steering lock at road speeds.
-      s.yaw+=dt*(drive?s.speed/s.vehicle.WB*Math.tan(steer*.54/(1+.013*s.speed*s.speed)):turn*1.65);
+      const lock=steer*.54/(1+.013*s.speed*s.speed);
+      s.yaw+=dt*(drive?s.speed/s.vehicle.WB*Math.tan(lock):turn*1.65);
+      if(drive)steerTo(lock,dt);
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const road=here.road<.6;
       const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
@@ -532,6 +546,7 @@
           }
           if(reason){s.message=reason;s.speed=0;break;}
           s.x=nx;s.z=nz;
+          if(drive)roll(Math.sign(s.speed)*distance/steps);
         }
       }
       const floor=at().y;

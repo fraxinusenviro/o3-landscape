@@ -405,6 +405,29 @@ Known shortfalls of 1.82, judged against TreeGen Studio's own renders
 - Pines are poor at both tiers; cedar lacks a proper scale-spray picture; the weeping habit exists only at hero.
 - Render styles apply to the Lab preview only. Thumbnail speed on a real GPU was not measured.
 
+## 3e. What 1.83 changed
+
+- **Scene Editor**: `sceneeditor.js` / `sceneeditor.css`, `body[data-env="scene"]`; `OzoneShell.environmentOf` → `'scene'`;
+  scene projects carry `meta.editor = 'scene'` (project `VERSION` stays 1). `procworld.js` `emptyScene()` waits for the
+  new record to open; `projectsave.js` keeps models placed on a new terrain before its record opens.
+- **Hero trees in Studio**: `herotrees.js` (`OzoneHero.budget/select/eligible/heroDesc`, pure); `app.js` `VEGPOOL`
+  (shared worker pool), `HERO` (lazy per-group hero VAO, 60 MB cap, eviction after 15 s unused), a hero bucket in
+  `updateLOD`, drawn in the main pass only (shadows come from the normal level). Placed instances are marked with
+  `g.placedFrom`. Hero meshes are scaled by the near level's top so the swap does not pop.
+- **Generator**: `preset.open`, `openGrown`, `foliage.inner`, `foliage.flat`, `foliage.heroDensity`, scaffold pines,
+  `OPEN_DBH`, `LOD_CEIL`, `NEAR_WOOD`, `MID_WOOD`, `HERO_WOOD`, `skyAO`; importer `--only`. Every hand species changed.
+- **Lab**: `VegPreview` handles `webglcontextlost`/`restored`, caps the drawing buffer, `atlasScale: 0.5` for
+  thumbnails; the Studio loop pauses while the full-screen Lab is open.
+- **Island drive**: `planetdrive.js` `PD.rig` (wheel axes, walker gait, rider placement) and `travelParts(id)`;
+  `islandflight.js` `drawVehicle`; rider choice saved as `ozone.islandFigure`. Planet does not use `PD.rig` yet.
+
+Known shortfalls of 1.83:
+- Red, jack and pitch pine tufts still read as leafy sprigs (needs a needle-brush atlas picture); Blue Spruce is
+  greener than silver-blue; Northern White Cedar is broader than its column.
+- Scene Editor: GLB export disabled; rock and structure palette cards show icons; no Home keyboard shortcut.
+- Hero trees through the Scene Designer placed layer were checked by tests only, not in the browser.
+- Real iPad context loss and GPU performance were not measured (software GL only).
+
 ## 4. Outstanding work
 
 - **Performance figures are still owed.** Everything was run on a software rasteriser, where timings mean nothing.

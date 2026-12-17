@@ -94,6 +94,28 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.83: a Scene Editor, a two-tier Home, and close-up trees in Studio
+
+- **Scene Editor** (Home → Scene Editor): build a scene by hand on an empty site, as in TreeGen Studio's Scene Designer.
+  Asset palette (search, categories, favourites; click or drag to place), scatter and erase brushes, move / turn / resize,
+  duplicate, undo, outliner and inspector, ground and lighting presets, save and reopen from recents; "Open in Studio"
+  hands the same project over. It runs on the Studio renderer and the `OzoneScene` API (`sceneeditor.js`).
+- **Home**: Studio, Island and Planet stay as the large first tier; Vegetation Lab, Asset Library and Scene Editor are a
+  second tier of picture tiles.
+- **Trees close up in Studio**: the nearest placed trees (0–8 by quality preset, at most 2 on iPad, within 30 m) draw at
+  hero detail with individual leaves (`herotrees.js`); forests keep their normal levels. Leaves seen from behind are lit
+  through in Studio and Planet.
+- **Fuller, more distinct crowns**: foliage along the inner limbs, thicker open-grown trunks, an open-grown form for the
+  hand-tuned maples and birches (the Lab and library now show single trees open-grown), scaffold pines and a stone-pine
+  umbrella, weeping only for true weepers, a new cedar spray, Blue Spruce without the dark skirt.
+- **Fixes**: the Vegetation Lab view no longer stays black after the browser drops its graphics context (it is rebuilt;
+  thumbnails use a half-size atlas; the terrain stops drawing under the full-screen Lab); Island drive animates the
+  vehicle's rig (wheels roll and steer, the walker walks) and seats the chosen rider; Planet messages fade and can be
+  tapped away instead of covering the vehicle chooser; items placed right after making an empty scene are no longer
+  wiped when its project opens.
+
+![Scene Editor](docs/screenshots/183-scene-editor.jpg)
+
 ### 1.82: a Vegetation Lab workbench, and trees with real leaves
 
 - **Vegetation Lab** is now a three-pane workbench: an asset library on the left (search, filters by type, category,

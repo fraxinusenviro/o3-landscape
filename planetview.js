@@ -810,10 +810,10 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
   else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
   if(vPart>1.5){float r=fract(sin(vId*91.7+3.1)*43758.5);base*=mix(.86,1.14,r);base=mix(base,base*vec3(1.08,1.05,.78),step(.68,fract(r*7.3))*.5);base=alien(base,vHue);} // no two crowns quite the same green
   base=(vTint.y<0.?mix(base,base*vec3(1.75,.6,.38)+vec3(.02,0.,0.),-vTint.y):mix(base,base*vec3(1.4,1.12,.55),vTint.y))*vTint.x; // dry: straw; under 0 (cold country's dwarf shrubs): russet
-  if(leaf&&dot(n,V)<0.&&vPart>2.5)n=-n;
+  bool back=leaf&&dot(n,V)<0.&&vPart>2.5;if(back)n=-n; // a card seen from behind faces the eye with its other side
   if(uBake>.5){o=uBake<1.5?vec4(base,1.):vec4(n*.5+.5,clamp(vAO,0.,1.));return;} // for a far tree's pictures: its colour before any light, then which way each part of it faces and how shut in it is
   base=mix(base,vec3(.9,.92,.95),uWx.y*smoothstep(.15,.7,dot(n,uUpDir))*(leaf?.7:.45));
-  float ndl=dot(n,uSunDir),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
+  float ndl=dot(n,uSunDir),diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.),day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.);if(back)diff=max(diff,.78*clamp((.45-ndl)/1.45,0.,1.)); /* lit through from its other face, as veg/preview.js */vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x;
   vec3 lin=pow(base,vec3(2.2)),amb=(vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012))*(.42+.58*vAO);
   amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.22,.24,.16)*(.42+.58*vAO); // light thrown up from the sunlit ground
   vec3 c=lin*(amb+sun*diff*2.6*(leaf?mix(.5,1.,smoothstep(.2,.85,vAO)):mix(.55,1.,vAO)));
@@ -1202,7 +1202,12 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     sharp(gl.TEXTURE_2D); G.atlasPx = A.pixels; G.atlasAvg = A.avg || {}; return true;
   }
-  const say = (m, kind) => { const e = $p('gvStatus'); if (!e) return; e.textContent = m || ''; e.dataset.kind = kind || ''; e.hidden = !m; };
+  // A message: an error stays until the next one; anything else fades after a few seconds, so it never sits over the
+  // panels (it covered the vehicle chooser on a planet without roads). A tap on it dismisses it either way.
+  let sayTimer = 0;
+  const say = (m, kind) => { const e = $p('gvStatus'); if (!e) return; clearTimeout(sayTimer); e.textContent = m || ''; e.dataset.kind = kind || ''; e.hidden = !m;
+    if (!e.dataset.tap) { e.dataset.tap = '1'; e.addEventListener('click', () => { clearTimeout(sayTimer); e.hidden = true; }); }
+    if (m && kind !== 'error') sayTimer = setTimeout(() => { e.hidden = true; }, 6000); };
 
   /* ------------------------------------------------------------------------------------------------------- tiles */
   function upload(t) {

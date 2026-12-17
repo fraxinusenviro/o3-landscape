@@ -922,31 +922,42 @@
   /* A SCALE-LEAVED SPRAY (arborvitae, cypress, juniper): a flat fan of branchlets, each clothed in overlapping scales, dividing
    * again and again in one plane and widest beyond its middle. Painted like the flat needle spray: the shoot runs along the
    * card from its base at the left edge; a dark layer, a mid layer and the pale new growth at the branchlet tips. */
+  /* SCALE-LEAVED SPRAY (arborvitae, false cypress, cypress, juniper). The foliage of a Thuja is not needles but flattened FANS: a
+   * green axis branching alternately, in one plane, into shorter and shorter branchlets — four orders, each a chain of tiny
+   * overlapping scale leaves two or three millimetres wide — so densely that a spray reads as a lacy, fern-like plate, narrow at
+   * its stalk, widest two-thirds of the way out and rounded at its end. Painted as such: every segment a dark core, a mid-green
+   * body and alternate pale scale tips along it, the youngest ends paler and a little yellow; the plate is two-thirds filled,
+   * so at a distance the card still reads as a flat green spray and not as a mesh. (Replaces 1.81's sparse lattice; same region.) */
   function paintCedarSpray(ctx, ox, oy, r) {
-    const W = 1000, H = 512, cy = oy + H / 2, half = (s) => 232 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 1.15))), 0.6);
-    const shoots = [], add = (x, y, a, L, order) => {
-      const pts = [[x, y]]; let ang = a; const n = Math.max(2, Math.round(L / 9));
-      for (let i = 1; i <= n; i++) { ang += (r() - 0.5) * 0.1; x += Math.cos(ang) * L / n; y += Math.sin(ang) * L / n; if (Math.abs(y - cy) > half((x - ox) / W) + 4 || x > ox + W - 8) break; pts.push([x, y]); }
-      if (pts.length < 2) return; shoots.push({ pts, order });
-      if (order >= 2) return;
-      let side = r() < 0.5 ? 1 : -1; const gap = order === 0 ? 38 : 19;
-      for (let d = gap * (0.5 + r()); d < L * 0.94; d += gap * (0.8 + 0.4 * r()), side = -side) { const q = pts[Math.min(pts.length - 1, Math.round(d / L * n))]; if (!q) break; add(q[0], q[1], a + side * (0.62 + r() * 0.2), (L - d) * (order === 0 ? 0.5 : 0.42) + 8, order + 1); }
-    };
-    add(ox, cy, 0, W - 14, 0);
-    ctx.lineCap = 'round';
-    for (const sh of shoots) if (sh.order < 2) strokeLine(ctx, sh.pts, '#4a3828', sh.order ? 2.2 : 5.5);
-    const dark = ['#15301a', '#183420', '#132c1c'], mid = ['#285230', '#2e5a34', '#24492c', '#32603a'], pale = ['#5a8450', '#668f58'];
-    shoots.sort((a, b) => a.order - b.order);
-    for (const pass of [0, 1, 2]) for (const sh of shoots) {
-      const pts = sh.pts, w = [10, 9.5, 9][sh.order];
-      if (pass === 2) { // the scales, as short pale ticks alternating across the branchlet, and its paler tip
-        ctx.strokeStyle = pale[(r() * pale.length) | 0]; ctx.lineWidth = 1.2; ctx.beginPath();
-        for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, sd = i % 2 ? 1 : -1; ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2); ctx.lineTo((x0 + x1) / 2 + (nx * sd * 0.6 + dx / l * 0.5) * w * 0.4, (y0 + y1) / 2 + (ny * sd * 0.6 + dy / l * 0.5) * w * 0.4); }
-        ctx.stroke();
-        if (sh.order >= 2) { const a = pts[pts.length - 2], b = pts[pts.length - 1]; ctx.lineWidth = w * 0.5; ctx.beginPath(); ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-        continue;
+    const W = 1000, H = 512, cy = oy + H / 2;
+    const half = (s) => 238 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 0.72))), 0.5) * clamp(s * 5, 0.12, 1);
+    const inside = (x, y) => x < ox + W - 6 && Math.abs(y - cy) < half((x - ox) / W) + 2;
+    const segs = [], GAP = [30, 17, 10, 0], ANG = [0.78, 0.82, 0.86], LEN = [0.52, 0.5, 0.46];
+    const add = (x, y, a, L, order) => {
+      const pts = [[x, y]], step = 6, n = Math.max(2, Math.round(L / step)); let ang = a;
+      for (let i = 1; i <= n; i++) { ang += (r() - 0.5) * 0.06 + (a - ang) * 0.08; const nx = x + Math.cos(ang) * step, ny = y + Math.sin(ang) * step; if (!inside(nx, ny)) break; x = nx; y = ny; pts.push([x, y]); }
+      if (pts.length < 2) return; segs.push({ pts, order });
+      if (order >= 3) return;
+      const len = (pts.length - 1) * step; let side = r() < 0.5 ? 1 : -1;
+      for (let d = GAP[order] * (0.4 + 0.6 * r()); d < len - 4; d += GAP[order] * (0.85 + 0.3 * r()), side = -side) {
+        const q = pts[Math.min(pts.length - 1, Math.round(d / step))], k = pts[Math.min(pts.length - 1, Math.round(d / step) + 1)], base = Math.atan2(k[1] - q[1], k[0] - q[0]);
+        add(q[0], q[1], base + side * ANG[order] * (0.85 + 0.3 * r()), Math.max(10, (len - d) * LEN[order] * (0.8 + 0.4 * r()) + 10), order + 1);
       }
-      strokeLine(ctx, pts, pass ? mid[(r() * mid.length) | 0] : dark[(r() * dark.length) | 0], pass ? w * 0.62 : w);
+    };
+    add(ox + 4, cy, 0, W - 16, 0);
+    const Wd = [11, 9, 7.5, 6], dark = ['#132a17', '#16301b', '#112617'], mid = ['#244d26', '#285429', '#214823', '#2d5c2d'], pale = ['#55803f', '#5f8a44', '#6a9349'];
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    strokeLine(ctx, segs[0].pts.slice(0, 22), '#5a4630', 4.5); // the woody stalk at the base
+    for (const pass of [0, 1]) for (const sg of segs) strokeLine(ctx, sg.pts, pass ? mid[(r() * mid.length) | 0] : dark[(r() * dark.length) | 0], pass ? Wd[sg.order] * 0.6 : Wd[sg.order]);
+    // the scales: small pale lozenges alternating across every segment, more of them and paler toward the young tips
+    for (const sg of segs) {
+      const pts = sg.pts, w = Wd[sg.order];
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, sd = i % 2 ? 1 : -1, young = i / pts.length;
+        ctx.fillStyle = young > 0.75 && sg.order >= 2 ? pale[(r() * pale.length) | 0] : mid[3]; ctx.beginPath();
+        ctx.ellipse((x0 + x1) / 2 + nx * sd * w * 0.22, (y0 + y1) / 2 + ny * sd * w * 0.22, w * 0.32, w * 0.16, Math.atan2(dy, dx) + sd * 0.5, 0, TAU); ctx.fill();
+      }
+      if (sg.order >= 2) { const a = pts[Math.max(0, pts.length - 3)], b = pts[pts.length - 1]; strokeLine(ctx, [a, b], pale[(r() * pale.length) | 0], w * 0.55); }
     }
   }
 

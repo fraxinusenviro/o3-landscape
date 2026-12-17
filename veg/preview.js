@@ -90,16 +90,39 @@ void main(){
       this.canvas = canvas;
       const gl = (this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true }));
       if (!gl) throw new Error('WebGL 2 unavailable for the preview');
-      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-      const p = (this.prog = gl.createProgram()); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
-      this.yaw = 0.6; this.pitch = 0.18; this.zoom = 1; this.model = null; this.lod = 0; this.height = 1; this.autoTurn = false;
-      this.ground = this._upload(this._disc());
+      // atlasScale: a picture for a card (220 px) has no use for the full 2048 × 7680 atlas (63 MB, 84 MB with its mipmaps, on top of the
+      // landscape's and the Lab's own copies): 0.5 keeps a quarter of it. maxPixels: the drawing buffer is held under this many pixels
+      // (an iPad at 2× fills a big viewport with 4–6 M pixels, each multisampled, with depth, stencil and a preserved copy).
+      this.atlasScale = opts.atlasScale || 1; this.maxPixels = opts.maxPixels || 0;
+      this.yaw = 0.6; this.pitch = 0.18; this.zoom = 1; this.model = null; this.lod = 0; this.height = 1; this.autoTurn = false; this.lost = false; this.onlost = null; this.onrestored = null; this._gen = 0;
+      this._gpu(); // the program, the floor's disc (and, below, the backdrop's quad and the figure)
       this._present(opts); // the view options, the backdrop's quad and the scale figure (below)
-      this.atlas = null; if (opts.atlas) this.setAtlas(opts.atlas);
+      this.atlas = null; this._atlasSrc = null; if (opts.atlas) this.setAtlas(opts.atlas);
       this.barks = new Map(); // bark layer → a texture of its baked tile, 'wait' while it is read, or null where there is none
       this._wire();
+      /* The context can be taken away at any moment — by the browser when too many are open or memory runs short (iPad Safari does it
+       * when the app is sent to the background, or under pressure), or by a GPU reset. Without this the viewport stays black for good:
+       * the loss is accepted (preventDefault, so the browser may give it back), nothing is drawn meanwhile, and on its return everything
+       * is put back on the card — the program, the atlas, the plant shown — and drawn again. */
+      this._onLost = (e) => { e.preventDefault(); this.lost = true; this._gen++; this.prog = null; this.model = null; this.atlas = null; this.barks = new Map(); this.ground = this.quad = this.figure = null; if (this.onlost) try { this.onlost(this); } catch (x) { /* the caller's */ } };
+      this._onRestored = () => { if (this.disposed) return; try { this._restore(); } catch (x) { this.lost = true; return; } if (this.onrestored) try { this.onrestored(this); } catch (x) { /* the caller's */ } };
+      canvas.addEventListener('webglcontextlost', this._onLost); canvas.addEventListener('webglcontextrestored', this._onRestored);
+    }
+    _gpu() {
+      const gl = this.gl, sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.isContextLost() ? 'the graphics context was lost' : gl.getShaderInfoLog(o)); return o; };
+      const p = (this.prog = gl.createProgram()); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
+      this.ground = this._upload(this._disc());
+    }
+    _restore() {
+      const gl = this.gl; if (gl.isContextLost()) return;
+      this._gpu(); this.quad = this._upload(VegPreview._QUAD); this.figure = this._upload(this._figure());
+      this.lost = false; if (this._atlasSrc) this.setAtlas(this._atlasSrc);
+      if (this._plant) this.setPlant(this._plant, this.material); else this.render();
+      this._animate(); // the turntable and the wind stopped with the loss
     }
     setAtlas(a) {
+      this._atlasSrc = a; if (this.lost) return;
+      if (this.atlasScale < 1) a = VegPreview.halveAtlas(a); // a quarter of the pixels, for pictures that small
       const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a.width, a.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, a.pixels); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -113,10 +136,10 @@ void main(){
     _bark(layer) {
       const VA = root.VegAtlas, tile = VA && VA.BARK_TILES ? VA.BARK_TILES.find((t) => t.layer === layer) : null; if (!tile || typeof Image === 'undefined') return null;
       const have = this.barks.get(layer); if (have !== undefined) return have === 'wait' ? null : have;
-      this.barks.set(layer, 'wait');
+      this.barks.set(layer, 'wait'); const gen = this._gen;
       const read = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
       Promise.all([read(tile.file), read(tile.height)]).then(([img, himg]) => {
-        if (!this.prog) return; if (!img) { this.barks.set(layer, null); return; }
+        if (!this.prog || this.lost || gen !== this._gen) return; if (!img) { this.barks.set(layer, null); return; } // read for a context since lost: the new one asks again
         const size = 512, cv = document.createElement('canvas'); cv.width = cv.height = size; const px = VA.barkTilePixels(cv.getContext('2d', { willReadFrequently: true }), size, img, himg);
         const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D);
@@ -133,12 +156,17 @@ void main(){
     }
     _free(m) { if (!m) return; this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.vb); }
     setPlant(plant, material) {
+      // the plant is kept (the caller holds it anyway) so that a context given back after a loss can be filled again
+      this._plant = plant; this.material = material; this.height = plant.stats.heightM; this.bounds = this._bounds(plant.lods[0], this.height);
+      if (this.lost) return;
       if (this.model) this.model.forEach((m) => this._free(m));
       this.model = plant.lods.map((a) => this._upload(a));
       // the close-look mesh (generateTree's detail: 'hero'), shown by setLod(VegPreview.HERO); a plant without one shows its near level there
       this.hasHero = !!plant.hero; if (plant.hero) this.model[VegPreview.HERO] = this._upload(plant.hero);
-      this.height = plant.stats.heightM; this.material = material; this.bounds = this._bounds(plant.lods[0], this.height); this.render();
+      this.render();
     }
+    /** Let go of the plant shown (its buffers and the reference kept for a restore): a thumbnail maker between pictures. */
+    clearPlant() { if (this.model && !this.lost) this.model.forEach((m) => this._free(m)); this.model = null; this._plant = null; }
     setMaterial(material) { this.material = material; this.render(); }
     setLod(i) { this.lod = i; this.render(); }
     resetView() { this.yaw = 0.6; this.pitch = 0.16; this.zoom = 1; this.panX = this.panY = 0; this.render(); }
@@ -152,7 +180,7 @@ void main(){
     _present(opts) {
       this.thumb = !!opts.thumb; this.panX = this.panY = 0; this.pitch = 0.16; this.bounds = null; this.draws = 0; this.dist = 1; this.onview = null; this.style = null;
       this.view = { grid: !this.thumb, figure: false, wind: false, mode: 0, light: 0, shadow: true };
-      this.quad = this._upload(new Float32Array([-1, -1, 0, 0, 0, 1, 0, 0, 0, 1, 3, -1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 3, 0, 0, 0, 1, 0, 0, 0, 1]));
+      this.quad = this._upload(VegPreview._QUAD);
       this.figure = this._upload(this._figure());
     }
     /** A standing figure 1.8 m tall, in metres, a little to one side of the stem: boxes for the legs, the body, the arms and the head. */
@@ -182,7 +210,7 @@ void main(){
     frame() { this.zoom = 1; this.panX = this.panY = 0; this.render(); }
     _animate() {
       if (this._turning || !(this.autoTurn || this.view.wind)) return; this._turning = true; let last = performance.now();
-      const step = (t) => { if (!(this.autoTurn || this.view.wind) || !this.prog) { this._turning = false; return; } if (this.autoTurn) this.yaw += (t - last) * 0.00035; last = t; if (this.canvas.clientWidth > 2) this.render(); requestAnimationFrame(step); };
+      const step = (t) => { if (!(this.autoTurn || this.view.wind) || !this.prog || this.lost) { this._turning = false; return; } if (this.autoTurn) this.yaw += (t - last) * 0.00035; last = t; if (this.canvas.clientWidth > 2) this.render(); requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
     /* The camera: the plant fills about four fifths of the height of the picture (or of its width, when it is the wider), looked at a little
@@ -238,8 +266,8 @@ void main(){
       c.addEventListener('dblclick', () => this.resetView());
     }
     render() {
-      const gl = this.gl, c = this.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const gl = this.gl, c = this.canvas; if (this.lost || !this.prog || gl.isContextLost()) return; // nothing to draw on until the context is given back
+      const [w, h] = VegPreview.bufferSize(c.clientWidth, c.clientHeight, window.devicePixelRatio || 1, this.maxPixels); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       gl.viewport(0, 0, w, h); gl.clearColor(0.07, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       if (!this.model) return;
       const H = this.height, cam = this._camera(w / h), dist = cam.dist, tgt = cam.tgt, eye = cam.eye; // the camera: see _camera (presentation)
@@ -257,8 +285,33 @@ void main(){
       this._scene(U, M, H, w, h); // the backdrop, the floor, the shadow, the plant and the figure (presentation)
       if (this.onview) this.onview(this);
     }
-    dispose() { this.autoTurn = false; if (this.model) this.model.forEach((m) => this._free(m)); this._free(this.ground); this._free(this.quad); this._free(this.figure); if (this.atlas) this.gl.deleteTexture(this.atlas.tex); for (const t of this.barks.values()) if (t && t !== 'wait') this.gl.deleteTexture(t); this.barks.clear(); this.gl.deleteProgram(this.prog); this.prog = null; this.model = null; }
+    /** Let everything go. `lose`: give the context itself back to the browser too (there are only so many, and each holds its own atlas). */
+    dispose(lose) {
+      if (this.disposed) return; this.disposed = true; this.autoTurn = false; this.view.wind = false; this.canvas.removeEventListener('webglcontextlost', this._onLost); this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
+      if (!this.lost) { try { if (this.model) this.model.forEach((m) => this._free(m)); this._free(this.ground); this._free(this.quad); this._free(this.figure); if (this.atlas) this.gl.deleteTexture(this.atlas.tex); for (const t of this.barks.values()) if (t && t !== 'wait') this.gl.deleteTexture(t); this.gl.deleteProgram(this.prog); } catch (e) { /* gone with the context */ } }
+      this.barks.clear(); this.prog = null; this.model = null; this._plant = null; this._atlasSrc = null; this.atlas = null;
+      if (lose) { try { const x = this.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* already gone */ } }
+    }
   }
+  VegPreview._QUAD = new Float32Array([-1, -1, 0, 0, 0, 1, 0, 0, 0, 1, 3, -1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 3, 0, 0, 0, 1, 0, 0, 0, 1]);
+  /** The drawing buffer's size for a canvas shown `cw` × `ch` CSS pixels: at the device's ratio (at most 2), and, with `maxPixels`, scaled
+   *  down to stay under that many pixels. Never below 1 × 1. */
+  VegPreview.bufferSize = function (cw, ch, dpr, maxPixels) {
+    let k = Math.min(2, dpr > 0 ? dpr : 1); const a = Math.max(0, cw) * Math.max(0, ch);
+    if (maxPixels > 0 && a * k * k > maxPixels) k = Math.sqrt(maxPixels / a);
+    return [Math.max(1, Math.round(cw * k)), Math.max(1, Math.round(ch * k))];
+  };
+  /** The atlas at half its size each way (a 2 × 2 box, alpha averaged as the mipmaps are). Not kept: made when a context is filled
+   *  (some 60–100 ms), the 16 MB copy is let go once it is on the card. */
+  VegPreview.halveAtlas = function (a) {
+    if (!a || !a.pixels || a.width < 2 || a.height < 2) return a;
+    const W = a.width >> 1, H = a.height >> 1, s = a.pixels, o = new Uint8Array(W * H * 4), r = a.width * 4;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * 2) * r + x * 8, j = (y * W + x) * 4;
+      for (let c = 0; c < 4; c++) o[j + c] = (s[i + c] + s[i + 4 + c] + s[i + r + c] + s[i + r + 4 + c] + 2) >> 2;
+    }
+    return { width: W, height: H, pixels: o, avg: a.avg };
+  };
   /** The lights the viewport offers: a direction (towards the sun), the sun's colour, and how dark the shadow falls. */
   VegPreview.LIGHTS = [{ name: 'Midday', dir: [0.5, 0.85, 0.35], sun: [1.14, 1.08, 0.97], shadow: 0.36 }, { name: 'Morning', dir: [0.78, 0.5, 0.38], sun: [1, 0.9, 0.74], shadow: 0.32 }, { name: 'Evening', dir: [-0.74, 0.42, 0.54], sun: [1, 0.8, 0.6], shadow: 0.3 }, { name: 'Overcast', dir: [0.15, 1, 0.1], sun: [0.84, 0.87, 0.92], shadow: 0.16 }];
   VegPreview.HERO = 3; // setLod(VegPreview.HERO): the hero mesh of a plant generated with detail: 'hero'

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* tools/import-treegen.mjs — species recipes from TreeGen Studio into this engine's own schema.
  *
- *   node tools/import-treegen.mjs --src <checkout of threejs-tree-gen> [--out veg/species-world.js] [--list]
+ *   node tools/import-treegen.mjs --src <checkout of threejs-tree-gen> [--out veg/species-world.js] [--list] [--only 'Name,Name']
  *
  * Reads the library's species tables AS TEXT (nothing of it is imported or executed, nothing is fetched): the hand-written
  * presets in src/rules.js, the `tree(…)` / `crown(…)` / `canopy(…)` / `palm(…)` tuples under src/plants/, the arboretum rows in
@@ -28,6 +28,8 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..');
 const args = process.argv.slice(2), arg = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const SRC = arg('--src', process.env.TREEGEN_SRC), OUT = path.resolve(REPO, arg('--out', 'veg/species-world.js')), LIST = args.includes('--list');
+// --only 'Name,Name': translate just these (to try a change of the mapping on a few species; write them with --out elsewhere)
+const ONLY = arg('--only', '') ? new Set(arg('--only', '').split(',').map((s) => s.trim())) : null;
 if (!SRC || !fs.existsSync(path.join(SRC, 'src/rules.js'))) { console.error('usage: node tools/import-treegen.mjs --src <checkout of threejs-tree-gen>'); process.exit(2); }
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const pkg = JSON.parse(read('package.json')), VERSION = pkg.version;
@@ -162,7 +164,7 @@ const CALIBRATION = { 'Picea rubens': 'rspruce', 'Picea glauca': 'wspruce', 'Pic
 // In both libraries but not comparable: theirs is grown by code of its own (prop roots; a ribbed column), not from the table.
 const SHARED_BESPOKE = { 'Rhizophora mangle': 'mangrove', 'Carnegiea gigantea': 'saguaro' };
 /* What the mapping's constants are fitted to (see fit(), below): our hand preset against their recipe, for the shared species.
- *   dbh         = K.dbh × radius                    (their `radius` is the stem's girth figure at the stated height)
+ *   dbh         = K.dbh × radius                    (their `radius` is the stem's radius at its foot; fitted to ours grown in the open)
  *   crown.width = K.width[type] × 2 × spread        (their spread is the crown's radius over the height, open-grown)
  *   crown.base  = start + K.base[type]              (ours are stand-grown: the live crown starts higher) */
 const K = { dbh: 1, width: { conifer: 0.75, broadleaf: 0.65 }, base: { conifer: 0.1, broadleaf: 0.12 } };
@@ -221,7 +223,10 @@ function colorsOf(R, meta, conifer, deciduous) {
   const off = h < 50 || h > 175; let autumn = null;
   if (off) { note = 'drawn ' + (/flower|bloom/i.test(meta.traits + meta.category) ? 'in blossom' : 'in autumn colour') + ' in the source: summer is a plain green here'; if (deciduous && !/flower/i.test(meta.traits)) autumn = [mul(leaf, 0.85), mix(leaf, [1, 0.9, 0.4], 0.25)]; leaf = GREEN; tips = GREEN_TIPS; }
   else if (ht >= 0 && (ht < 45 || ht > 185)) tips = mix(leaf, [0.75, 0.85, 0.45], 0.5); // tips in flower colour
-  const summer = [mul(leaf, 0.62), mul(mix(leaf, tips, 0.2), 1.0)], spring = [mul(mix(leaf, tips, 0.3), 0.8), mix(leaf, tips, 0.65)];
+  // A glaucous conifer (blue spruce, blue Atlas cedar, the silver firs) is pale all through: its waxy bloom lights even the shaded inner
+  // needles, so the shade end of its ramp is lifted and the light end leans to the silvery tips (the dark ramp made a blue spruce black).
+  const glaucous = conifer && / (silver|blue|glaucous) /.test(' ' + (meta.traits || '') + ' ');
+  const summer = glaucous ? [mul(leaf, 0.82), mix(leaf, tips, 0.42)] : [mul(leaf, 0.62), mul(mix(leaf, tips, 0.2), 1.0)], spring = [mul(mix(leaf, tips, 0.3), 0.8), mix(leaf, tips, 0.65)];
   if (!autumn) autumn = deciduous ? (AUTUMN.find((a) => a[0].test(meta.latin)) || [0, AUTUMN_DEFAULT])[1] : [mul(summer[0], 0.98), mul(summer[1], 0.96)];
   return { colors: { summer: summer.map(col), autumn: autumn.map(col), spring: spring.map(col) }, note };
 }
@@ -268,7 +273,7 @@ function translate(name, rec, meta) {
    * translation fitted both to our forest-grown hand species (base + 0.12, 0.65 of the width) and every import came out a
    * pole with a small ball on it. K.dbh is still fitted (a stem's girth does not depend on its neighbours). */
   const reachMax = cr && cr.widths ? Math.max(...cr.widths) : 1;
-  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + (type === 'broadleaf' ? 0.01 : 0.03), 0.04, 0.8)), width: r2(clamp((type === 'broadleaf' ? 0.8 : 0.86) * 2 * R.spread * reachMax, 0.1, type === 'pine' ? 0.62 : 1.2)) }); // (a pine's long bare limbs sag under their tufts when set wider)
+  const dims = (type) => ({ dbh: r3(clamp(K.dbh * R.radius, 0.05, 1.45)), base: r2(clamp(R.start + (type === 'broadleaf' ? -0.03 : 0.03), 0.04, 0.8)), /* (a broadleaf's lowest limbs hang their foliage below where they leave the stem) */ width: r2(clamp((type === 'broadleaf' ? 0.8 : 0.86) * 2 * R.spread * reachMax, 0.1, type === 'pine' ? 0.62 : 1.2)) }); // (a pine's long bare limbs sag under their tufts when set wider)
   if (conifer) {
     const scale = R.shape === 'scale' || /^(Thuja|Chamaecyparis|Cupressus|Juniperus|Calocedrus|Cryptomeria|Sequoiadendron|Platycladus|Callitris|Hesperocyparis|Xanthocyparis|Cupressocyparis|Austrocedrus|Fitzroya|Libocedrus|Tetraclinis|Widdringtonia)/.test(genus);
     if (scale) lookalike = 'bfir';
@@ -280,7 +285,9 @@ function translate(name, rec, meta) {
     else return { skip: 'a conifer we have no foliage picture for (' + genus + ')' };
     P = copy(HAND[lookalike]); const t = HAND[lookalike], d = dims(/pine$/.test(lookalike) ? 'pine' : 'conifer'), B = P.branching;
     Object.assign(P.trunk, { dbh: d.dbh, curvature: r2(clamp(0.5 * R.bend, 0.04, 0.6)), irregularity: r2(clamp(0.6 * R.bend, 0.05, 0.6)), lean: r2(clamp(0.6 + 5 * R.bend, 0.5, 6)) });
-    P.crown.base = d.base; P.crown.width = d.width; P.crown.asymmetry = r2(clamp(0.06 + 0.45 * R.bend, 0.05, 0.45));
+    // Level limbs (a low `lift`) reach farther out than their `spread` says for a cone: theirs are held out flat, ours sag (a blue
+    // spruce came out at 0.43 of its height wide where theirs is near 0.6).
+    P.crown.base = d.base; P.crown.width = /pine$/.test(lookalike) ? d.width : r2(Math.min(1.2, d.width * (1 + 2 * Math.max(0, 0.3 - R.lift)))); P.crown.asymmetry = r2(clamp(0.06 + 0.45 * R.bend, 0.05, 0.45));
     if (cr) { P.crown.shape = 'table'; P.crown.table = tableOf(cr); delete B.skirt; delete B.club; } else if (P.crown.shape === 'spire') P.crown.shape = 'conical';
     B.inclTop = Math.round(clamp(82 - 70 * R.lift, 38, 76)); B.inclBase = Math.round(clamp(B.inclTop + 34 + 30 * R.droop, 70, 124));
     B.droop = r2(clamp(1.4 * R.droop, 0, 0.7)); B.gnarl = r2(clamp(0.03 + 0.3 * R.bend, 0.03, 0.34)); B.lenVar = r2(clamp(0.12 + 0.5 * R.bend, 0.12, 0.5));
@@ -288,6 +295,16 @@ function translate(name, rec, meta) {
     const refN = REF[lookalike]; if (refN) B.internode = r2(clamp(t.branching.internode * clamp(refN.branches / R.branches * (h / refN.height), 0.7, 1.6), 0.2, 1.1));
     P.foliage.density = r2(clamp(t.foliage.density * clamp(R.density / (refN ? refN.density : 1.2), 0.8, 1.25), 0.5, 1.5));
     if (scale) { P.foliage = { kind: 'flat', needle: 0.004, spray: 0.09, density: r2(clamp(1.3 * R.density / 1.4, 0.9, 1.5)), start: 0.1, spacing: 0.09, cardScale: 0.8 }; P.render.atlas = 'cedar'; P.branching.upturn = 0.3; P.wood = { stiffness: 1.4 }; notes.push('scale-leaved: the cedar spray'); }
+    // A pine whose mature crown is a head on a clear stem, not a cone of whorls: set out on scaffold limbs (veg/trees.js grows a pine
+    // with `branching.scaffold` like a broadleaf, its limbs carrying the pine's own shoots and tufts) — the stone pine's umbrella,
+    // the rounded or flat-topped heads of the Scots, Aleppo, Turkish, maritime and Japanese pines.
+    const head = PINE_HEAD[latin.split(' ').slice(0, 2).join(' ')];
+    if (head && /pine$/.test(lookalike)) {
+      B.scaffold = { limbs: head.limbs, lift: head.lift, arch: head.arch, drop: head.drop || 0, tiers: 0 }; B.forkHeight = head.fork; B.stems = head.stems; B.stemAngle = head.stemAngle; B.levels = 4;
+      B.childDensity = [0, 1.6, 2.2, 2.4]; B.childAngle = [0, 46, 44, 42]; B.lengthRatio = [0, 0.4, 0.42, 0.4]; B.apical = 0.3;
+      P.crown.shape = 'table'; P.crown.table = head.table; P.crown.base = r2(clamp(head.base, 0.15, 0.7)); P.crown.width = r2(clamp(2 * R.spread * reachMax * 0.85, 0.5, head.width || 1));
+      P.foliage.flat = head.flat || 0; notes.push(head.note);
+    }
     if (lookalike === 'tamarack' && !deciduous) { delete P.deciduous; notes.push('evergreen, drawn with the larch’s spur-shoot pictures'); } else if (lookalike === 'tamarack') P.deciduous = true;
     if (lookalike === 'hemlock' && genus !== 'Tsuga') { B.pendulous = 0.25; delete P.trunk.nod; notes.push('flat-needled: drawn with the hemlock’s sprays'); }
   } else {
@@ -320,9 +337,9 @@ function translate(name, rec, meta) {
     if (weeping) { B.pendulous = r2(clamp((R.droop - 0.3) * 1.5, 0.3, 0.9)); notes.push('weeping'); } else if (R.droop > 0.3) B.pendulous = r2((R.droop - 0.3) * 0.8); else delete B.pendulous;
     P.foliage = { kind: 'leaf', leaf: r3(clamp(ourLeaf * R.leafSize / theirLeaf, ourLeaf * 0.6, ourLeaf * 1.6)), density: r2(clamp(R.density / 1.15, 0.75, 1.4)), start: 0.35, spacing: 0.1, cardScale: 0.78 }; // more sprays and smaller: a crown of many small masses with sky between them, not a few big cards
     P.render = { wind: atlas === 'round' ? [0.009, 0.1, 6.2] : weeping ? [0.012, 0.1, 4.2] : t.render.wind, trans: 0.62, atlas };
-    P.wood = { stiffness: weeping ? 0.5 : white || /^(Betula|Salix|Populus)/.test(genus) ? 2 : 4.5 }; // an open-grown limb is thick for its length (it is drawn thinner): stiff enough to hold the rise its `lift` gives it
+    P.wood = { stiffness: weeping ? (B.pendulous >= 0.85 ? 0.5 : 2) : white || /^(Betula|Salix|Populus)/.test(genus) ? 2 : 4.5 }; // an open-grown limb is thick for its length; only a true weeper's limbs are soft (an elm's drooping shoots on soft limbs sagged its vase into a dome) (it is drawn thinner): stiff enough to hold the rise its `lift` gives it
   }
-  P.name = name; P.latin = latin; P.height = stagesOf(h); if (R.height > 34) notes.push('height limited to 34 m');
+  P.name = name; P.latin = latin; P.height = stagesOf(h); P.openGrown = true; delete P.open; // (set out as it grows in the open: the 'open' form leaves it as it is) if (R.height > 34) notes.push('height limited to 34 m');
   const c = colorsOf(R, meta, conifer, deciduous || !!P.deciduous); P.colors = c.colors; if (c.note) notes.push(c.note);
   rootsOf(P, rec, latin, h, notes);
   P.bark = barkOf(R, conifer, name, genus);
@@ -338,6 +355,16 @@ function translatePalm(name, rec, meta) {
   const P = T.palmPreset(name, latin, [r2(h * 0.85), r2(h * 1.15)], r3(clamp(K.dbh * R.radius, 0.1, 1.1)), palm, { summer: g, autumn: g, spring: g }, barkOf(R, false, name), { trunk: { curvature: r2(clamp(0.8 * R.bend, 0.03, 0.7)), lean: r2(clamp(8 * R.bend, 1, 9)), flare: r2(clamp(0.5 * (R.flare ?? 0.65), 0.1, 0.5)), taper: fanned ? 0.08 : 0.14 } });
   return { preset: copy(P), lookalike: 'mangrove', notes: c.note ? [c.note] : [], palm: true };
 }
+// Pines with a head of scaffold limbs (see translate): limbs, lift, arch, where the crown starts and the stem divides, the outline.
+const PINE_HEAD = {
+  'Pinus pinea': { limbs: 10, lift: 1.05, arch: -0.05, base: 0.42, fork: 0.48, stems: [3, 4], stemAngle: 34, table: [1, 0.97, 0.86, 0.66, 0.4], width: 1.25, flat: 0.75, note: 'an umbrella of scaffold limbs' },
+  'Pinus sylvestris': { limbs: 12, lift: 0.66, arch: 0.04, drop: 0.06, base: 0.42, fork: 0.8, stems: [2, 3], stemAngle: 22, table: [0.78, 0.96, 1, 0.84, 0.42], width: 0.85, flat: 0.3, note: 'a rounded head on a clear stem' },
+  'Pinus halepensis': { limbs: 11, lift: 0.7, arch: 0.02, base: 0.36, fork: 0.7, stems: [2, 3], stemAngle: 26, table: [0.7, 0.95, 1, 0.8, 0.4], width: 0.9, flat: 0.3, note: 'an open, irregular head' },
+  'Pinus brutia': { limbs: 11, lift: 0.72, arch: 0.02, base: 0.36, fork: 0.72, stems: [2, 3], stemAngle: 24, table: [0.72, 0.95, 1, 0.8, 0.4], width: 0.9, flat: 0.3, note: 'an open, irregular head' },
+  'Pinus pinaster': { limbs: 11, lift: 0.75, arch: 0.02, base: 0.5, fork: 0.8, stems: [2, 3], stemAngle: 20, table: [0.75, 0.95, 1, 0.8, 0.4], width: 0.75, flat: 0.25, note: 'a high, open head' },
+  'Pinus densiflora': { limbs: 11, lift: 0.6, arch: 0.06, drop: 0.08, base: 0.34, fork: 0.66, stems: [2, 3], stemAngle: 30, table: [0.85, 1, 0.95, 0.75, 0.38], width: 0.95, flat: 0.55, note: 'a spreading, layered head' },
+  'Pinus thunbergii': { limbs: 11, lift: 0.5, arch: 0.08, drop: 0.12, base: 0.3, fork: 0.6, stems: [2, 3], stemAngle: 32, table: [0.9, 1, 0.92, 0.72, 0.36], width: 1, flat: 0.6, note: 'a spreading, layered head' },
+};
 // The first palms: the iconic feather and fan palms, by botanical name.
 const PALMS = new Set(['Cocos nucifera', 'Phoenix dactylifera', 'Phoenix canariensis', 'Washingtonia filifera', 'Roystonea regia']);
 
@@ -345,14 +372,18 @@ const PALMS = new Set(['Cocos nucifera', 'Phoenix dactylifera', 'Phoenix canarie
 const shared = []; for (const [n, r] of records) { const m = names.get(n); if (m && CALIBRATION[m.latin]) shared.push({ name: n, id: CALIBRATION[m.latin], rec: r, meta: m }); }
 // What a look-alike's own recipe says of the things ours measures differently (limb count, density): the reference for scaling.
 const REF = {}; for (const s of shared) REF[s.id] = { branches: s.rec.recipe.branches, density: s.rec.recipe.density, height: s.rec.recipe.height };
+/* Girth: their tree is open-grown, and a tree grown in the open is far stouter for its height than one grown in a stand (theirs
+ * are drawn with about twice the diameter of our forest trees). So `dbh` is fitted to our hand species as they grow in the OPEN
+ * (form 'open': veg/trees.js OPEN_DBH), at the recipe's height. */
+const openDbh = (id, h) => T.resolveTreeParams(id, { seed: 1, form: 'open', heightM: h, params: { variation: 0 } }).trunk.dbh;
 function fit() {
   const nomH = (p) => (p.height.mature[0] + p.height.mature[1]) / 2, med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
-  const rows = shared.map((s) => { const p = HAND[s.id], R = s.rec.recipe; return { type: p.type, dbh: p.trunk.dbh * Math.pow(R.height / nomH(p), 1.35) / R.radius, width: p.crown.width / (2 * R.spread), base: p.crown.base - R.start }; });
+  const rows = shared.map((s) => { const p = HAND[s.id], R = s.rec.recipe; return { type: p.type, dbh: openDbh(s.id, R.height) / R.radius, width: p.crown.width / (2 * R.spread), base: p.crown.base - R.start }; });
   K.dbh = r2(med(rows.map((r) => r.dbh)));
   for (const t of ['conifer', 'broadleaf']) { const q = rows.filter((r) => r.type === t); K.width[t] = r2(med(q.map((r) => r.width))); K.base[t] = r2(med(q.map((r) => r.base))); }
 }
 fit();
-const calibration = shared.map((s) => { const p = HAND[s.id], t = translate(s.name, s.rec, s.meta), q = t.preset, nomH = (x) => (x.height.mature[0] + x.height.mature[1]) / 2, hT = nomH(q), hO = nomH(p), dO = p.trunk.dbh * Math.pow(hT / hO, 1.35);
+const calibration = shared.map((s) => { const p = HAND[s.id], t = translate(s.name, s.rec, s.meta), q = t.preset, nomH = (x) => (x.height.mature[0] + x.height.mature[1]) / 2, hT = nomH(q), hO = nomH(p), dO = openDbh(s.id, hT);
   return { name: s.name, id: s.id, source: s.rec.file, height: [r2(hT), r2(hO)], dbh: [q.trunk.dbh, r3(dO)], base: [q.crown.base, p.crown.base], width: [q.crown.width, p.crown.width], lookalike: t.lookalike }; });
 
 /* ------------------------------------------------------------------------------------------------ choosing and writing */
@@ -373,6 +404,7 @@ const BUDGET = [17500, 8000, 2050];   // triangles: near, mid, far
 const species = [], skipped = [], ids = new Set(Object.keys(HAND).concat(Object.keys(T.SHRUB_PRESETS)));
 const order = [...records.keys()];
 for (const name of order) {
+  if (ONLY && !ONLY.has(name)) continue;
   const rec = records.get(name), meta = names.get(name);
   if (!meta) { skipped.push({ name, why: 'no name row (botanical name, regions) in the source' }); continue; }
   if (!['Conifer', 'Broadleaf', 'Flowering', 'Palm'].includes(meta.category)) { skipped.push({ name, latin: meta.latin, why: 'not a tree (' + meta.category + ')' }); continue; }
@@ -391,15 +423,19 @@ for (const name of order) {
   if (t.notes.length) m.notes = t.notes.join('; ');
   // Keep the model inside the generator's level-of-detail budgets (the hand species' own ceiling): a tall recipe is thinned, never the budget raised.
   if (!t.palm) {
-    for (let pass = 0; pass < 8; pass++) {
-      T.WORLD_PRESETS.zz_budget = t.preset; let over = 1;
-      for (const stage of ['mature', 'senescent']) { const g = T.generateTree('zz_budget', { seed: 7, stage }); over = Math.max(over, g.triangles[0] / BUDGET[0], g.triangles[1] / BUDGET[1], g.triangles[2] / BUDGET[2]); }
-      delete T.WORLD_PRESETS.zz_budget;
+    const dens0 = t.preset.foliage.density; // (kept for the hero level, which has a budget of its own: foliage.heroDensity)
+    for (let pass = 0; pass < 12; pass++) {
+      // Under its own id and two seeds (the id seeds the tree: an open crown on scaffold limbs varies by a quarter from seed to seed).
+      const had = T.WORLD_PRESETS[id]; T.WORLD_PRESETS[id] = t.preset; let over = 1;
+      for (const stage of ['mature', 'senescent']) for (const seed of [7, 11]) { const g = T.generateTree(id, { seed, stage }); over = Math.max(over, g.triangles[0] / BUDGET[0], g.triangles[1] / BUDGET[1], g.triangles[2] / BUDGET[2]); }
+      if (had) T.WORLD_PRESETS[id] = had; else delete T.WORLD_PRESETS[id];
       if (over <= 1) break;
       const k = Math.min(1.3, Math.max(1.06, over));
-      if (t.preset.type === 'conifer') t.preset.branching.internode = r2(t.preset.branching.internode * k); else { t.preset.foliage.density = r2(t.preset.foliage.density / k); if (pass > 1) t.preset.branching.childDensity = t.preset.branching.childDensity.map((v) => r2(v / Math.sqrt(k))); }
+      if (t.preset.type === 'conifer' && !t.preset.branching.scaffold) t.preset.branching.internode = r2(t.preset.branching.internode * k); else if (t.preset.foliage.density / k >= 0.45) { t.preset.foliage.density = r2(t.preset.foliage.density / k); if (pass > 1) t.preset.branching.childDensity = t.preset.branching.childDensity.map((v) => r2(v / Math.sqrt(k))); }
+      else t.preset.branching.childDensity = t.preset.branching.childDensity.map((v, i) => r2(i >= 2 ? v / k : v)); // where the wood is what is over (a big open crown on a stout stem), fewer branches, not a bare crown
       if (pass === 0) m.notes = (m.notes ? m.notes + '; ' : '') + 'thinned to the triangle budget';
     }
+    if (t.preset.foliage.density < dens0) t.preset.foliage.heroDensity = dens0;
     // Ridges and roots are near-level geometry: on a tree of few triangles they are cut back, then dropped, to stay within 7% of it.
     const tr = t.preset.trunk, cost = () => { const had = T.WORLD_PRESETS[id]; T.WORLD_PRESETS[id] = t.preset; let k = 0; for (const stage of ['mature', 'senescent']) for (const seed of [7, 11]) { const a = T.generateTree(id, { seed, stage }).triangles[0], b = T.generateTree(id, { seed, stage, params: { trunk: { buttresses: 0, buttress: 0, roots: 0 } } }).triangles[0]; k = Math.max(k, a / b - 1); } if (had) T.WORLD_PRESETS[id] = had; else delete T.WORLD_PRESETS[id]; return k; }; // (under its own id: the id seeds the tree)
     if (tr.buttresses && cost() > 0.07) { tr.buttresses = Math.min(tr.buttresses, 4); if (tr.roots) tr.roots = 3; if (cost() > 0.07) { for (const k of ['buttresses', 'buttress', 'buttressHeight', 'roots', 'rootLength']) delete tr[k]; if (m.notes) m.notes = m.notes.split('; ').filter((x) => !/buttress/.test(x)).join('; '); if (!m.notes) delete m.notes; } }

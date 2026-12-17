@@ -387,7 +387,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** From the Asset Library: close it, come into Studio's Objects environment, and take the asset in hand. */
   function placeFromLibrary(asset) {
     const R = resolveAsset(asset); if (!R) { toast('That asset cannot be placed in Studio yet'); return false; }
-    const A = AUI(), SH = window.OzoneShell; if (A && A.close) A.close(true); if (SH) { if (SH.closeHome) SH.closeHome(); const m = $o('mapPicker'); if (m) m.hidden = true; if (SH.setDesignEnvironment && SH.designEnvironment() !== 'objects') SH.setDesignEnvironment('objects', { quiet: true }); }
+    const A = AUI(), SH = window.OzoneShell, SE = window.OzoneSceneEditor; if (A && A.close) A.close(true);
+    if (SE && SE.active()) { SE.takeAsset(asset); return true; } // the Scene Editor in front: the asset goes to its hand
+    if (SH) { if (SH.closeHome) SH.closeHome(); const m = $o('mapPicker'); if (m) m.hidden = true; if (SH.setDesignEnvironment && SH.designEnvironment() !== 'objects') SH.setDesignEnvironment('objects', { quiet: true }); }
     if (S.mode === 'walk' && typeof setMode === 'function') setMode('orbit'); document.exitPointerLock?.();
     return !!arm(asset);
   }
@@ -445,7 +447,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const svg = (k, px) => `<svg viewBox="0 0 24 24" width="${px || 16}" height="${px || 16}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
   const MODES = { select: ['Select', 'cursor', ''], move: ['Move', 'move', 'G'], rotate: ['Turn', 'turn', 'R'], scale: ['Resize', 'size', 'K'] };
   const locked = () => document.pointerLockElement === canvas;
-  const studioFront = () => document.body.dataset.env === 'studio' && !playing() && !(window.IslandFlight && IslandFlight.active);
+  const onView = () => document.body.dataset.env === 'studio' || document.body.dataset.env === 'scene'; // Studio, or the Scene Editor over it (sceneeditor.js)
+  const studioFront = () => onView() && !playing() && !(window.IslandFlight && IslandFlight.active);
   function toolSet(t) { t = t === 'select' ? 'select' : null; if (SC.tool === t) return; SC.tool = t; SC.press = SC.drag = null; if (t) { SC.mode = 'select'; document.exitPointerLock?.(); toast('Select: click an object, drag one to move it, drag empty ground for a box · right-drag turns the view' + (SC.sel.size ? '' : ' · G move, R turn, K resize once something is selected')); } canvas.classList.toggle('ozs-selecting', !!t); fire('tool'); selSync(); }
   function setMode(m) { if (!MODES[m]) m = 'select'; SC.mode = m; if (SC.tool !== 'select' && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('select'); fire('mode'); }
   Object.assign(API, { tool: () => SC.tool, toolSet, mode: () => SC.mode, setMode, snap: (on, grid) => { if (on != null) SC.snap = !!on; if (grid > 0) SC.grid = +grid; fire('mode'); return { on: SC.snap, grid: SC.grid }; } });
@@ -511,7 +514,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   let drawn = false;
   function markers() {
     requestAnimationFrame(markers);
-    const want = (SC.sel.size || SC.drag) && document.body.dataset.env === 'studio' && !playing();
+    const want = (SC.sel.size || SC.drag) && onView() && !playing();
     if (!want) { if (drawn) { overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height); overlay.style.display = 'none'; tip.hidden = true; drawn = false; } return; }
     const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }

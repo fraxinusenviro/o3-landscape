@@ -497,8 +497,12 @@ void main(){
   base=stoneFinish(base,vWorld,h,wetRock)*(1.-.45*wetRock);
  }
  if(leaf)base=mix(vec3(dot(base,vec3(.3,.59,.11))),base,.86);
+ // A leaf or needle card seen from behind faces the eye with its other side (as veg/preview.js): with the sun on the far side
+ // it is lit through, not black.
+ bool back=leaf&&vPart>2.5&&vPart<5.5&&dot(n,V)<0.;if(back)n=-n;
  float ao=vAO,ndl=dot(n,L);
  float diff=leaf?clamp((ndl+.45)/1.45,0.,1.):max(ndl,0.);
+ if(back)diff=max(diff,.78*clamp((.45-ndl)/1.45,0.,1.));
  float sunVis=leaf?mix(.30,1.,smoothstep(.2,.85,ao)):mix(.55,1.,ao);
  vec3 amb=skyLight(n,L)*(leaf?.52+.48*ao:.42+.58*ao)*.5;
  float warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
@@ -1132,20 +1136,57 @@ function createModelVAO(vertices){const bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let 
 const forestGroups=[];for(const name of Object.keys(SPECIES)){
   if(VEG_FOREST[name])VEG_FOREST[name].v.forEach((v,i)=>{const desc=vegForestDesc(name,i);forestGroups.push({name,sp:i&&desc.species!==VEG_FOREST[name].veg?vegRenderSpec(desc.species,'summer',VEG_FOREST[name].spec||{}):SPECIES[name],lods:[],data:new Float32Array(0),n:0,buckets:[],veg:desc,tree:!VEG_FOREST[name].shrub&&!/fern|cinnamon/i.test(name+VEG_FOREST[name].veg)});});
   else treeModelData[name].forEach(m=>forestGroups.push({name,sp:SPECIES[name],lods:m.lods.map(createModelVAO),data:new Float32Array(0),n:0,buckets:[]}));}
-/* Forest trees and ferns: generated off the main thread, uploaded as they arrive (main-thread fallback, one per tick). */
+/* Forest trees and ferns: generated off the main thread, uploaded as they arrive (main-thread fallback, one per tick).
+ * VEGPOOL is a small pool of workers (veg/worker.js; fewer on small machines), kept while it has work and closed 20 s after its
+ * last job; the hero models of placed trees (HERO, below) are built by the same pool. */
+const VEGPOOL=(()=>{const size=clamp((navigator.hardwareConcurrency||2)-1,1,3),cbs=new Map(),q=[];let pool=null,failed=false,seq=0,rr=0,idle=0,pumping=false;
+  const stop=()=>{if(pool)pool.forEach(w=>w.terminate());pool=null;};
+  const rest=()=>{clearTimeout(idle);if(!cbs.size)idle=setTimeout(()=>{if(!cbs.size)stop();},20000);};
+  const local=(desc,cb)=>{q.push([desc,cb]);if(pumping)return;pumping=true;const step=()=>{const j=q.shift();if(!j){pumping=false;return;}let r;try{r={plant:VegEngine.buildPlant(j[0])};}catch(e){r={error:e};}j[1](r);setTimeout(step,0);};setTimeout(step,0);};
+  const start=()=>{if(pool||failed)return;const ws=[];try{for(let k=0;k<size;k++)ws.push(new Worker('veg/worker.js'));}catch(e){ws.forEach(w=>w.terminate());failed=true;return;}pool=ws;
+    for(const w of pool){w.onmessage=e=>{const cb=cbs.get(e.data.id);cbs.delete(e.data.id);if(cb)cb(e.data.error?{error:e.data.error}:{plant:e.data.plant});rest();};
+      w.onerror=e=>{if(failed)return;failed=true;console.warn('[trees] worker unavailable, generating on the main thread',e.message);stop();const left=[...cbs.values()];cbs.clear();left.forEach(cb=>cb({retry:true}));};}};
+  return{build(desc,cb){if(!failed)start();if(!pool){local(desc,cb);return;}const id=++seq;clearTimeout(idle);cbs.set(id,r=>r.retry?local(desc,cb):cb(r));pool[rr++%pool.length].postMessage({id,desc});}};})();
 const VEGLOAD={total:0,done:0,t0:0};
 (function loadVegForest(){const todo=forestGroups.filter(g=>g.veg&&!g.lods.length);VEGLOAD.total=todo.length;VEGLOAD.t0=performance.now();if(!todo.length)return;
   const arrive=(g,plant)=>{g.lods=plant.lods.map(createModelVAO);g.triangles=plant.triangles;VEGLOAD.done++;updateLOD(true);SHADOW.dirty=true;
     if(VEGLOAD.done===VEGLOAD.total)console.log('[trees] '+VEGLOAD.total+' tree and fern models generated in '+Math.round(performance.now()-VEGLOAD.t0)+' ms');};
-  const local=()=>{const q=todo.filter(g=>!g.lods.length);const step=()=>{const g=q.shift();if(!g)return;try{arrive(g,VegEngine.buildPlant(g.veg));}catch(e){console.warn('[trees] model failed',g.veg,e);}setTimeout(step,0);};step();};
-  // A small pool of workers (fewer on small machines); trees are queued before ferns, so the canopy fills in first.
-  const n=clamp((navigator.hardwareConcurrency||2)-1,1,3),pool=[];let failed=false;
-  try{for(let k=0;k<n;k++)pool.push(new Worker('veg/worker.js'));}catch(e){pool.forEach(w=>w.terminate());local();return;}
-  const byId=new Map();todo.forEach((g,i)=>byId.set(i+1,g));
-  const done=()=>{if(!byId.size)pool.forEach(w=>w.terminate());};
-  for(const w of pool){w.onmessage=e=>{const g=byId.get(e.data.id);if(!g)return;byId.delete(e.data.id);if(e.data.error)console.warn('[trees] model failed',g.veg,e.data.error);else arrive(g,e.data.plant);done();};
-    w.onerror=e=>{if(failed)return;failed=true;console.warn('[trees] worker unavailable, generating on the main thread',e.message);pool.forEach(x=>x.terminate());local();};}
-  [...byId].forEach(([id,g],k)=>pool[k%pool.length].postMessage({id,desc:g.veg}));})();
+  // trees are queued before ferns, so the canopy fills in first
+  for(const g of todo)VEGPOOL.build(g.veg,r=>{if(r.error)console.warn('[trees] model failed',g.veg,r.error);else arrive(g,r.plant);});})();
+/* HERO TREES (veg/trees.js THE HERO LEVEL; herotrees.js): the few placed trees nearest the eye, in view and within ~30 m, are
+ * drawn with a fourth model of single leaves and needle shoots in place of their near level. A group's hero model is built only
+ * when one of its placed trees is chosen (off the main thread, by VEGPOOL), uploaded beside its levels (g.hero), and released
+ * when none of its trees has been chosen for 15 s, or sooner to keep all hero models under HERO.cap bytes of GPU memory.
+ * The main pass draws the chosen trees with it; the shadow pass draws them at their ordinary level (the tail of that level's
+ * bucket, past m.vis): a shadow map is redrawn for the whole square, and the near level's crown casts nearly the same shadow. */
+const HERO={cap:window.OzoneHero?OzoneHero.CAP_BYTES:0,bytes:0,keys:new Set(),stats:{trees:0,triangles:0,models:0,bytes:0,groups:[]},prof:null,seq:0};
+function heroBytes(m){return m.vertexCount*40;}
+const heroKey=(g,d,o)=>(g.hid||(g.hid=++HERO.seq))+':'+Math.round(d[o]*4)+','+Math.round(d[o+2]*4);
+function releaseHero(g){const m=g.hero;if(!m)return;gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vb);gl.deleteBuffer(m.ib);HERO.bytes-=heroBytes(m);g.hero=null;g.heroState=null;}
+function heroEvict(now){for(const g of forestGroups)if(g.hero&&!g.hero.vis&&now-g.hero.used>15000)releaseHero(g);}
+setInterval(()=>heroEvict(performance.now()),5000); // also while the eye stands still
+function heroBudget(){const P=window.PERF,c=P&&P.cfg;if(!HERO.prof)HERO.prof=window.OzoneQuality?OzoneQuality.profile():{lowPower:false};
+  return OzoneHero.budget({preset:c?c.preset:'balanced',lod:P?P.lodBias:1,lowPower:HERO.prof.lowPower,adaptive:!!(c&&c.adaptive),adapt:P?P.adapt:1});}
+function requestHero(g){if(g.heroState)return;const desc=OzoneHero.heroDesc(g);if(!desc)return;g.heroState='pending';
+  VEGPOOL.build(desc,r=>{const plant=r.plant;if(r.error||!plant||!plant.hero){g.heroState='failed';if(r.error)console.warn('[trees] hero model failed',desc,r.error);return;}
+    if(!forestGroups.includes(g)){g.heroState=null;return;} // its group was disposed meanwhile (vegapp.js)
+    const need=plant.hero.length*4;
+    // room under the cap: the models not in use go first, the longest unused first
+    if(HERO.bytes+need>HERO.cap)for(const o of forestGroups.filter(o=>o.hero&&o!==g&&!o.hero.vis).sort((a,b)=>a.hero.used-b.hero.used)){if(HERO.bytes+need<=HERO.cap)break;releaseHero(o);}
+    if(HERO.bytes+need>HERO.cap){g.heroState='full';g.heroRetry=performance.now()+15000;return;}
+    g.hero=createModelVAO(plant.hero);g.hero.used=performance.now();g.hero.tris=plant.heroTriangles;HERO.bytes+=heroBytes(g.hero);g.heroState='ready';
+    console.log('[trees] hero model for '+(g.pv?g.key:g.name)+': '+plant.heroTriangles.toLocaleString()+' triangles, '+(heroBytes(g.hero)/1048576).toFixed(1)+' MB');updateLOD(true);});}
+/* The placed trees to draw as heroes now: HERO.keys (a tree's key is its group and where it stands, so a tree keeps its key while
+ * others are placed, moved or deleted around it). */
+function chooseHeroes(c,fw,half){if(!window.OzoneHero)return HERO.keys;const B=heroBudget(),cands=[];
+  if(B.n>0)forestGroups.forEach(g=>{if(!OzoneHero.eligible(g))return;const d=g.data;
+    for(let i=g.placedFrom;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);if(dist>B.range+OzoneHero.MARGIN)continue;
+      const r=d[o+3]*.6+1,inView=dist<r*1.5||(dx*fw[0]+dy*fw[1]+dz*fw[2])/dist>Math.cos(Math.min(Math.PI,half+Math.atan(r/dist)));
+      cands.push({key:heroKey(g,d,o),dist,inView,g});}});
+  const keys=OzoneHero.select(cands,HERO.keys,{n:B.n,range:B.range}),now=performance.now();HERO.keys=keys;
+  for(const cd of cands)if(keys.has(cd.key)){const g=cd.g;if(g.heroState==='full'&&now>g.heroRetry)g.heroState=null;if(g.heroState==='failed')continue;if(!g.hero)requestHero(g);}
+  heroEvict(now); // a model none of whose trees has been chosen for 15 s
+  return keys;}
 const groupsOf=name=>forestGroups.map((g,i)=>g.name===name?i:-1).filter(i=>i>=0);
 let lodAnchor=null,lodLook=null;
 /* Instances are bucketed by distance into each model's level of detail. Within a bucket the ones inside the view
@@ -1162,16 +1203,25 @@ function updateLOD(force){const c=S.camera,v=getCameraView(),fw=[-v[2],-v[6],-v[
   if(force)SHADOW.dirty=true;else if(moved)SHADOW.soft=true;lodAnchor=[c.x,c.y,c.z];lodLook=fw;
   const aspect=canvas.width/Math.max(1,canvas.height),half=Math.atan(Math.tan(rad(35))*Math.hypot(1,aspect))+rad(18);
   const LB=window.PERF?PERF.lodBias:1; // perf.js: vegetation detail distance
+  const heroKeys=chooseHeroes(c,fw,half),now=performance.now(),HS=HERO.stats;HS.trees=HS.triangles=HS.models=0;HS.groups=[];
   for(const g of forestGroups){const lim=LB===1?g.sp.lod:g.sp.lod.map(v=>v*LB),L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
+    // hero trees (HERO): drawn from g.heroBuf with the hero model; their ordinary level keeps them past m.vis, for the shadow pass
+    const H=g.hero&&heroKeys.size&&window.OzoneHero&&OzoneHero.eligible(g)?g.hero:null,ht=H?(g.heroTail||(g.heroTail=[[],[],[]])):null;let hn=0;
+    if(H){if(!g.heroBuf||g.heroBuf.length<d.length)g.heroBuf=new Float32Array(d.length);for(const t of ht)t.length=0;}
     for(let i=0;i<L;i++){if(!g.buckets[i]||g.buckets[i].length<d.length)g.buckets[i]=new Float32Array(d.length);if(!g.hidden)g.hidden=[];if(!g.hidden[i]||g.hidden[i].length<d.length)g.hidden[i]=new Float32Array(d.length);}
     for(let i=0;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
       // A tree's level of detail follows its size on screen, not distance alone: a 3 m sapling is switched as if it were a little over twice as far off (it was six times, which showed small trees at their coarsest level from 25 m).
       // A scanned stone (sp.sized, library.js) keeps its full scan out to a distance that grows with its size (a boulder far, a cobble
       // near), then its coarse level; any size is drawn out to the last limit.
       const ld=small?dist*clamp(9/Math.max(d[o+3],.5),1,2.4):dist;let li=0;if(g.sp.sized)li=dist*clamp(g.sp.sized/Math.max(d[o+3],.05),.25,4)<lim[0]?0:dist<lim[lim.length-1]?L-1:L;else while(li<L&&ld>=lim[li])li++;if(li>=L)continue;
+      if(H&&i>=g.placedFrom&&heroKeys.has(heroKey(g,d,o))){g.heroBuf.set(d.subarray(o,o+8),hn*8);hn++;ht[li].push(o);continue;}
       const r=d[o+3]*.6+1,inView=dist<r*1.5||(dx*fw[0]+dy*fw[1]+dz*fw[2])/dist>Math.cos(Math.min(Math.PI,half+Math.atan(r/dist)));
       if(inView){g.buckets[li].set(d.subarray(o,o+8),counts[li]*8);counts[li]++;}else{g.hidden[li].set(d.subarray(o,o+8),hid[li]*8);hid[li]++;}}
-    g.lods.forEach((m,i)=>{if(hid[i])g.buckets[i].set(g.hidden[i].subarray(0,hid[i]*8),counts[i]*8);m.vis=counts[i];m.count=counts[i]+hid[i];if(m.count){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.buckets[i].subarray(0,m.count*8),gl.DYNAMIC_DRAW);}});}}
+    g.lods.forEach((m,i)=>{if(hid[i])g.buckets[i].set(g.hidden[i].subarray(0,hid[i]*8),counts[i]*8);m.vis=counts[i];m.count=counts[i]+hid[i];
+      if(ht&&ht[i].length)for(const o of ht[i]){g.buckets[i].set(d.subarray(o,o+8),m.count*8);m.count++;}
+      if(m.count){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.buckets[i].subarray(0,m.count*8),gl.DYNAMIC_DRAW);}});
+    if(g.hero){const m=g.hero;m.vis=hn;m.count=0;HS.models++;if(hn){m.used=now;gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.heroBuf.subarray(0,hn*8),gl.DYNAMIC_DRAW);HS.trees+=hn;HS.triangles+=hn*m.vertexCount/3;HS.groups.push((g.pv?g.key:g.name)+' ×'+hn);}}}
+  HS.bytes=HERO.bytes;}
 /* LAND COVER for the ground texture: a 256² raster over the square, RGBA = (tree canopy, low vegetation, building, ground brightness).
  * From the canopy height model alone it knows canopy (≥ 2 m) and low vegetation (0.3–2 m). A loaded LiDAR point cloud
  * refines it: canopy and low vegetation as the share of returns at those heights, buildings from the building class, and the
@@ -1235,7 +1285,8 @@ const PLACED_LAYER={rock:null};
 function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of S.placed){if(it.hidden||!SPECIES[it.item])continue;const gs=groupsOf(it.item==='rock'&&rk?rk(it.scale,it.x,it.z):it.item);if(!gs.length)continue;
     const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
 function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
-    if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;});updateLOD(true);SHADOW.dirty=true;}
+    if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;
+    g.placedFrom=g.site.length/8;g.placedData=g.data;});updateLOD(true);SHADOW.dirty=true;} // the placed instances follow the site's (herotrees.js: the nearest may be drawn at the hero level)
 function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map(()=>[]);PLACED_LAYER.rock=null;
     forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=g.site=new Float32Array(ls[i]);g.n=ls[i].length/8;});applyPlaced();if(window.Groundcover)Groundcover.forest(null);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
   let rand=randomSeed(S.seed),lists=forestGroups.map(()=>[]),treeCount=0,shrubCount=0,lowCount=0;
@@ -1515,6 +1566,8 @@ function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);i
   gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D_ARRAY,TEX.barkN||barkTexture);gl.uniform1i(U('uBarkN'),13);uniform1(treeProgram,'uBarkNOn',TEX.barkN&&TEX.barkPhoto&&!SHADOW.pass?1:0);gl.activeTexture(gl.TEXTURE0);
   const xr=!SHADOW.pass&&S.xray;uniform1(treeProgram,'uXray',xr?1:0);uniform1(treeProgram,'uXKeep',S.xrayKeep);
   const st={own:null,xr,U,proj4};
+  // hero trees (HERO) first, in the main pass only: the shadow pass has them at their ordinary level
+  if(!SHADOW.pass)for(const g of forestGroups){const m=g.hero;if(!m||!m.vis||(S.hideTrees&&g.tree))continue;drawGroup(g,m,m.vis,0,st);}
   for(let lod=0;lod<3;lod++)for(const g of forestGroups){if(S.hideTrees&&g.tree)continue;const m=g.lods[lod],n=SHADOW.pass?m&&m.count:m&&(m.vis??m.count);if(!n)continue;drawGroup(g,m,n,lod,st);}
   if(useA2C)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.enable(gl.CULL_FACE);}
 // One group's instances at one level of detail, with its species' uniforms. st carries what is already bound between calls.
@@ -1638,7 +1691,7 @@ function captureTopDown(opts={}){const W=S.width,D=S.depth,cap=Math.min(4096,gl.
   const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,cam={...S.camera},haze=S.haze,ground=opts.ground!==false;let out=null;
   try{if(!ok)throw new Error('the target could not be made at '+w+' × '+h);
     // every plant at its finest model (the LOD buckets are filled again from where the viewer is, below)
-    for(const g of forestGroups)g.lods.forEach((m,i)=>{if(i===0&&g.n){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.data.subarray(0,g.n*8),gl.DYNAMIC_DRAW);m.vis=m.count=g.n;}else m.vis=m.count=0;});
+    for(const g of forestGroups){if(g.hero)g.hero.vis=g.hero.count=0;g.lods.forEach((m,i)=>{if(i===0&&g.n){gl.bindBuffer(gl.ARRAY_BUFFER,m.ib);gl.bufferData(gl.ARRAY_BUFFER,g.data.subarray(0,g.n*8),gl.DYNAMIC_DRAW);m.vis=m.count=g.n;}else m.vis=m.count=0;});}
     S.camera.x=0;S.camera.z=0;S.camera.y=top;S.haze=false;
     SHOT={fbo,w,h,ground,view:new Float32Array([1,0,0,0,0,0,1,0,0,-1,0,0,0,0,-top,1]),proj:ortho(-W/2,W/2,-D/2,D/2,1,far)};draw(performance.now()*.001,SHOT);
     const raw=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,raw);
@@ -1867,7 +1920,7 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
     const palm=add(wr,mul(dirF,.05)),tip=add(wr,mul(dirF,.11)),inward=mul(Rs,-sd);
     ell(add(wr,mul(dirF,.005)),palm,.036,.017,skin,.6,Rs);ell(palm,add(tip,mul(inward,.012)),.034,.016,skin,.5,Rs);ell(add(wr,add(mul(dirF,.02),mul(inward,.022))),add(wr,add(mul(dirF,.065),add(mul(inward,.03),mul(Fs,.012)))),.011,.011,skin,.6,Rs);}
   gl.enable(gl.CULL_FACE);}
-function loop(t){if(window.OzonePlanetView?.active||window.IslandFlight?.active){
+function loop(t){if(window.OzonePlanetView?.active||window.IslandFlight?.active||(document.body.dataset.env==='lab'&&document.body.dataset.lab)){ // the full-screen Vegetation Lab covers the terrain: drawing it under the Lab only spends the GPU (and on an iPad, the memory the Lab's view needs)
   S.lastTime=t;requestAnimationFrame(loop);return;
 } // A separate regional view is rendering the screen.
   if(window.PERF&&PERF.skip(t)){requestAnimationFrame(loop);return;} // perf.js: a frame cap, or power saving while nothing moves

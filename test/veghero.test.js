@@ -39,10 +39,19 @@ test('hero: every hand-tuned species is a valid mesh inside its bounds, determin
     assert.ok(g.heroTriangles <= 190000, `${sp}: ${g.heroTriangles}`);
     if (!special) { assert.ok(g.heroTriangles >= 20000, `${sp}: ${g.heroTriangles} triangles`); assert.ok(g.heroTriangles > g.triangles[0] * 2.5, sp + ' is far finer than the near level'); assert.ok(g.stats.leaves >= (pine ? 3500 : 5000) && g.stats.leaves <= 30000, `${sp}: ${g.stats.leaves} leaves`); }
     let top = -1, low = 1, r = 0; for (let o = 0; o < g.hero.length; o += 10) { const y = g.hero[o + 1]; if (y > top) top = y; if (g.hero[o + 8] >= 2 && y < low) low = y; r = Math.max(r, Math.abs(g.hero[o]), Math.abs(g.hero[o + 2])); }
-    assert.ok(Math.abs(top - 1) < 1e-4, sp + " top " + top);
+    // scaled by the near level's own top (not its own), so the swap near ↔ hero does not move the trunk: its top is near 1, under it on a broadleaf
+    assert.ok(top > 0.9 && top < 1.02, sp + " top " + top);
   }
   for (const sp of ['smaple', 'rspruce', 'wpine']) assert.ok(C.sameArray(hero(sp).hero, hero(sp).hero), sp + ' twice the same');
   assert.ok(!C.sameArray(hero('smaple').hero, hero('smaple', { seed: 8 }).hero), 'another seed, another tree');
+});
+
+test('hero: drawn at the near level scale, so a placed tree swapped between the two keeps its trunk where it was', () => {
+  const stem = (a) => { let r = 0; for (let o = 0; o < a.length; o += 10) if (a[o + 8] < 0.5 && a[o + 1] > 0.05 && a[o + 1] < 0.08) r = Math.max(r, Math.hypot(a[o], a[o + 2])); return r; };
+  for (const sp of ['smaple', 'rmaple', 'ybirch', 'northern_red_oak']) {
+    const g = hero(sp), rh = stem(g.hero), rn = stem(g.lods[0]); assert.ok(rn > 0 && Math.abs(rh / rn - 1) < 0.015, `${sp}: stem ${rh} at hero, ${rn} near`);
+  }
+  const c = hero('saguaro'); assert.ok(C.sameArray(c.hero, c.lods[0]), 'a cactus hero is its near level, at the same scale');
 });
 
 test('hero: the whole library builds one, valid and bounded, each within a second and a half', () => {
@@ -71,7 +80,7 @@ test('leaves: opposite species carry pairs at a node, alternate species one to a
 
 test('leaves: the count follows the budget and the foliage density, not the size of the crown; a compound leaf is one long card', () => {
   for (const sp of ['smaple', 'ybirch', 'wbirch', 'northern_red_oak', 'american_beech']) {
-    const sk = skel(sp), L = T.heroLeafLayout(sk), want = T.HERO_BUDGET.leaf * Math.min(1.4, Math.max(0.5, sk.P.foliage.density)) * Math.min(1, Math.max(0.12, sk.P.heightM / 9));
+    const sk = skel(sp), L = T.heroLeafLayout(sk), want = T.HERO_BUDGET.leaf * Math.min(1.4, Math.max(0.5, sk.P.foliage.heroDensity ?? sk.P.foliage.density)) * Math.min(1, Math.max(0.12, sk.P.heightM / 9));
     assert.ok(L.leaves.length > want * 0.55 && L.leaves.length < want * 1.45, `${sp}: ${L.leaves.length} of ${want.toFixed(0)}`);
     const half = T.heroLeafLayout(skel(sp), 0.5); assert.ok(half.leaves.length < L.leaves.length * 0.75, sp + ' at half quality');
   }

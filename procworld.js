@@ -67,7 +67,9 @@
   /* A SITE is ground with no country in it: `flat` is the Scene Designer's empty scene (sceneobjects.js) — level ground at one
    * height, no water, no stream, and no biomes laid out, to be built up by hand. It is kept apart from LANDFORMS so the
    * world maker's pane, its previews and the island builder never offer it; its source id is `proc:flat:<seed>:1:0:mixed`. */
-  const SITES = { flat: { name: 'Empty flat site', blurb: 'Level ground with nothing on it: a scene to build by hand.', base: 20, broad: 0, hill: 0, ridge: 0, valley: 0, water: null, span: 0, depth: 0, cool: 0, expose: 0, peat: 0, fields: 0, flat: true } };
+  const SITES = { flat: { name: 'Empty flat site', blurb: 'Level ground with nothing on it: a scene to build by hand.', base: 20, broad: 0, hill: 0, ridge: 0, valley: 0, water: null, span: 0, depth: 0, cool: 0, expose: 0, peat: 0, fields: 0, flat: true },
+    // The Scene Editor's second ground (sceneeditor.js): the same empty site with low swells, a metre or two high, and nothing else.
+    gentle: { name: 'Empty rolling site', blurb: 'Gently rolling ground with nothing on it: a scene to build by hand.', base: 20, broad: 0, hill: 0, ridge: 0, valley: 0, water: null, span: 0, depth: 0, cool: 0, expose: 0, peat: 0, fields: 0, flat: true, swell: 1.6 } };
   const formOf = (k) => LANDFORMS[k] || SITES[k] || null, isFlat = (p) => !!(p && !p.island && SITES[p.landform]);
   const FORESTS = { mixed: ['Acadian mix', 0], conifer: ['More conifer', 0.45], hardwood: ['More hardwood', -0.45] };
   /* THE EXTENT. A square, this many metres a side. The engine sets the bounds: the drawn surface is at most about a thousand
@@ -142,7 +144,9 @@
       }
       return h;
     }
-    if (F.flat) { const flat = () => F.base; return { p, form: F, level: null, salt: false, height: flat, surface: flat, floor: () => 0, stream: () => null }; } // an empty scene: one height, nothing else
+    if (F.flat) { // an empty scene: one height (or low swells about it), nothing else
+      const flat = F.swell ? (x, z) => F.base + F.swell * R * (fbm(nH, (x + ox) / 160, (z + oz) / 160, 3) + 0.35 * fbm(nM, (x + ox) / 55, (z + oz) / 55, 2)) : () => F.base;
+      return { p, form: F, level: null, salt: false, height: flat, surface: flat, floor: () => 0, stream: () => null }; }
     const surface = level == null ? height : (x, z) => Math.max(height(x, z), level);
     const floor = F.trough ? (x, z) => { const a = along(x, z), hw = half(a); return 1 - sstep(hw, hw + 430, Math.abs(across(x, z) - axis(a))); } : () => 0;
     /** The stream of the river valley as a line of [x, z], out to `reach` metres from the centre (null elsewhere). */
@@ -350,7 +354,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         badge:'ISLAND',location:nm.toUpperCase(),sub:'GENERATED ISLAND'},fresh);
     }
     const world = PW.make(p), F = world.form, L = world.level, size = p.size;
-    if (F.flat) return build(world, size, { source: PW.sourceId(p), name: 'Empty scene · flat site', details: `${km(size)} × ${km(size)} · level ground at {min} m · ${+PW.cellFor(size).toFixed(2)} m cells · nothing on it yet`, badge: 'EMPTY SCENE', location: nm.toUpperCase(), sub: 'EMPTY SCENE · BUILT BY HAND' }, false); // no biomes are laid out
+    if (F.flat) return build(world, size, { source: PW.sourceId(p), name: 'Empty scene · ' + (F.swell ? 'rolling' : 'flat') + ' site', details: `${km(size)} × ${km(size)} · ${F.swell ? 'gently rolling ground' : 'level ground at {min} m'} · ${+PW.cellFor(size).toFixed(2)} m cells · nothing on it yet`, badge: 'EMPTY SCENE', location: nm.toUpperCase(), sub: 'EMPTY SCENE · BUILT BY HAND' }, false); // no biomes are laid out
     return build(world, size, { source: PW.sourceId(p), name: 'Procedural world · ' + F.name,
       details: `${km(size)} × ${km(size)} · ${F.name.toLowerCase()} · seed ${p.seed} · ${+PW.cellFor(size).toFixed(2)} m cells · generated, NOT surveyed · elevations {min}–{max} m` + (L != null ? ` · water at ${L.toFixed(1)} m` : ' · one stream, as a mapped watercourse'),
       badge: 'PROCEDURAL WORLD', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE' }, fresh);
@@ -410,16 +414,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /* THE EMPTY SCENE (the Scene Designer, sceneobjects.js): a flat site of one of the SIZES, opened as a BLANK project — nothing
    * grows unpainted, no biomes are laid out — in Studio's Objects environment, with the asset browser out. It never passes
    * through this pane: Home's Studio card and the picker's own button come here. o: { size, name, seed } or { aoi }. */
+  /** Listens for the new terrain's project record opening (projectstore.js bind → 'ozone-project' open); `wait(ms)` → when it
+   *  has (true), or after ms more at most (false). Listening starts before the terrain is made: the record can open meanwhile. */
+  function boundSoon() {
+    const P = window.Project; let seen = !P, wake = null;
+    const on = (e) => { if (e.detail && e.detail.reason === 'open' && P.current() && P.current().key === P.terrainKey()) setTimeout(() => { seen = true; if (wake) wake(); }, 0); };
+    if (P) window.addEventListener('ozone-project', on);
+    return { wait: (ms) => new Promise((ok) => { const end = (v) => { window.removeEventListener('ozone-project', on); ok(v); }; if (seen) return end(true); const t = setTimeout(() => end(false), ms); wake = () => { clearTimeout(t); end(true); }; }) };
+  }
   async function emptyScene(o) {
     o = o || {}; if (busy || (ML().isBusy && ML().isBusy())) return null; busy = true; box.classList.add('busy');
     try {
-      const a0 = o.aoi || null, p = PW.normalize(a0 ? { ...a0.proc, size: a0.size } : { landform: 'flat', seed: o.seed || newSeed(), size: o.size || 500 }), nm = String((a0 ? a0.name : o.name) || '').trim() || 'Empty scene';
+      const a0 = o.aoi || null, p = PW.normalize(a0 ? { ...a0.proc, size: a0.size } : { landform: o.landform === 'gentle' ? 'gentle' : 'flat', seed: o.seed || newSeed(), size: o.size || 500 }), nm = String((a0 ? a0.name : o.name) || '').trim() || 'Empty scene';
       const known = a0 || ML().areas.read().find((x) => x.kind === 'procedural' && PW.sourceId(x.proc) + '|' + x.size === PW.sourceId(p) + '|' + p.size);
-      await generate(p, nm, false);
+      const bound = boundSoon(); await generate(p, nm, false);
       const a = remember(p, nm, known && known.id, 'blank'); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
       if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode('blank', 'blank'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
-      status(''); box.hidden = true; const SH = window.OzoneShell; if (SH) { if (SH.closeHome) SH.closeHome(); if (SH.setDesignEnvironment) SH.setDesignEnvironment('objects', { quiet: true }); }
-      T.showToast(`${a.name} · an empty flat scene, ${km(p.size)} a side · pick an asset below and click the ground`);
+      // The Scene Editor (sceneeditor.js) asked for this scene: it comes in on the project's 'open' and keeps Studio's arrangement as it was.
+      const SE = window.OzoneSceneEditor, editor = !!(SE && (SE.wanted() || SE.active()));
+      status(''); box.hidden = true; const SH = window.OzoneShell; if (SH) { if (SH.closeHome) SH.closeHome(); if (SH.setDesignEnvironment && !editor) SH.setDesignEnvironment('objects', { quiet: true }); }
+      await bound.wait(15000); // its record has opened (and been read back) before anything is put down on it: see projectsave.js
+      T.showToast(`${a.name} · an empty ${PW.SITES[p.landform] && PW.SITES[p.landform].swell ? 'rolling' : 'flat'} scene, ${km(p.size)} a side · ` + (editor ? 'pick an asset in the palette and click the ground' : 'pick an asset below and click the ground'));
       return a;
     } catch (e) { console.error(e); status('The empty scene could not be made: ' + (e.message || e), 'error'); if (TE() && TE().showToast) TE().showToast('The empty scene could not be made: ' + (e.message || e)); return null; }
     finally { busy = false; box.classList.remove('busy'); }

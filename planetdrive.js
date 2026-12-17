@@ -138,45 +138,69 @@
       return { body: [...groups.values()], wheels };
     }));
   }
-  // Shared CPU mesh for the island's separate rendering context.
+  /* ---------------------------------------------------------------------------------------------------- the rig
+   * The moving parts as the globe draws them (planetview.js driveDraw / driveRider), as pure pieces, so the island's
+   * separate drawing (islandflight.js) moves them the same way: the wheels steered and turning, a walker in its own walk
+   * paced by the ground covered, and a rider seated on the ATV. Car space as above (x right, y up, z forward); a 3×3
+   * matrix is 9 numbers, column-major (its columns the images of x, y and z). */
+  const mul3 = (a, b) => { const r = new Array(9); for (let c = 0; c < 3; c++) for (let q = 0; q < 3; q++) r[c * 3 + q] = a[q] * b[c * 3] + a[3 + q] * b[c * 3 + 1] + a[6 + q] * b[c * 3 + 2]; return r; };
+  const apply3 = (m, p) => [m[0] * p[0] + m[3] * p[1] + m[6] * p[2], m[1] * p[0] + m[4] * p[1] + m[7] * p[2], m[2] * p[0] + m[5] * p[1] + m[8] * p[2]];
+  /** A wheel's axes: steered by `steer` (rad, right +) about the body's up, then turned by `spin` (rad, rolling forward +) about its own axle. */
+  function wheelAxes(steer, spin) {
+    const cs = Math.cos(steer), ss = Math.sin(steer), sa = Math.cos(spin), sb = Math.sin(spin);
+    return [cs, 0, -ss, ss * sb, sa, cs * sb, ss * sa, -sb, cs * sa];
+  }
+  /** A walker's gait: `amp` (0 standing … 1 walking) eased toward the speed v (m/s), dt s on (the globe's 0.15 a frame at 60
+   *  fps), and the point (0–1) in its walk clip, by the ground covered (the "wheels'" turn `spin` × their radius). */
+  function walkerGait(spec, spin, amp, v, dt) {
+    const k = 1 - Math.pow(0.85, clamp((dt == null ? 1 / 60 : dt) * 60, 0, 6)), cyc = spin * spec.WR / spec.walker.pace;
+    return { amp: amp + (clamp(Math.abs(v) / 0.8, 0, 1) - amp) * k, phase: cyc - Math.floor(cyc) };
+  }
+  /** Where a skinned model (figure.js; its file's +x is its left) stands in car space: car point = axes × model point + at.
+   *  A walker (parsed with figure.js): centred over the vehicle's origin, its soles on the ground. */
+  function walkerPlace(W) {
+    if (!W.centre) { const lo = [1e9, 1e9], hi = [-1e9, -1e9]; F_IDLE(W); for (let i = 0; i < W.nv; i++) for (const [c, q] of [[0, 0], [2, 1]]) { const x = W.out[i * 8 + c]; lo[q] = Math.min(lo[q], x); hi[q] = Math.max(hi[q], x); } W.centre = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]; }
+    const k = W.scale; return { axes: [-k, 0, 0, 0, k, 0, 0, 0, k], at: [W.centre[0] * k, -W.foot * k, -W.centre[1] * k] };
+  }
+  const F_IDLE = (W) => { const F = globalThis.OzoneFigure; if (F && W.clips && W.clips.idle && W.clips.idle.tracks) F.skin(W, [[W.clips.idle, 0, 1]]); };
+  /** A rider posed by figure.js ride() (→ { k, off }: file point = off + k × model point) in car space. */
+  function riderPlace(P) { const k = P.k; return { axes: [-k, 0, 0, 0, k, 0, 0, 0, k], at: [-P.off[0], P.off[1], P.off[2]] }; }
+  /** The seat figure.js ride() is given for vehicle spec S (null for a vehicle nobody is seen on). */
+  function riderSeat(S) { const r = S && S.rider; return r ? { hip: r.hip, feet: r.feet, grips: r.grips, lean: r.lean, turn: [0, 0, 0, 1] } : null; }
+  /** The figure that rides: `want` if it is a model figure, else the Trail rider (as on the globe and in Studio). */
+  function riderId(FIGURES, want) { return want && FIGURES && FIGURES[want] && FIGURES[want].glb ? want : 'rider'; }
+  /** A body's axes on an island (islandflight.js: y up, heading `yaw` with forward (sin yaw, 0, −cos yaw)), pitched nose-up
+   *  by `pitch` and rolled right side up by `roll` (rad). */
+  function islandAxes(yaw, pitch, roll) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll || 0), sr = Math.sin(roll || 0);
+    return mul3([cy, 0, sy, 0, 1, 0, sy, 0, -cy], mul3([1, 0, 0, 0, cp, -sp, 0, sp, cp], [cr, sr, 0, -sr, cr, 0, 0, 0, 1]));
+  }
+  const rig = { mul3, apply3, wheelAxes, walkerGait, walkerPlace, riderPlace, riderSeat, riderId, islandAxes };
+
+  /* The vehicle's parts for the island's separate rendering context (islandflight.js), on the processor: the body and
+   * each wheel (about its own middle, c) as triangles of 13 floats a vertex (where, colour, which way it faces, gloss, 3
+   * spare: islandtravel.js PROP_STRIDE), or a walker as figure.js parsed it, skinned and drawn each frame. */
   const travelCache={};
-  function travelMesh(id){
+  function travelParts(id){
     if(!Object.hasOwn(SPECS,id))id='raptor';
     if(travelCache[id])return travelCache[id];
     const spec=SPECS[id];
     async function load(){
-      const vertices=[];
-      function emit(x,y,z,nx,ny,nz,color,gloss){
-        vertices.push(x,y,z,...color,nx,ny,nz,gloss,0,0,0);
-      }
       if(spec.walker){
         const response=await fetch(spec.glb);
         if(!response.ok)throw Error('HTTP '+response.status);
-        const F=globalThis.OzoneFigure;
-        const W=await F.parse({name:spec.name,height:spec.walker.height,clips:spec.walker.clips},await response.arrayBuffer());
-        F.skin(W,[[W.clips.idle,0,1]]);
-        const v=W.out,k=W.scale,lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
-        for(let i=0;i<v.length;i+=8){
-          lo[0]=Math.min(lo[0],v[i]);hi[0]=Math.max(hi[0],v[i]);
-          lo[1]=Math.min(lo[1],v[i+2]);hi[1]=Math.max(hi[1],v[i+2]);
-        }
-        const x=(lo[0]+hi[0])/2,z=(lo[1]+hi[1])/2;
-        for(const part of W.ranges)for(let j=part.start;j<part.start+part.count;j++){
-          const i=W.index[j]*8;
-          emit((x-v[i])*k,(v[i+1]-W.foot)*k,(v[i+2]-z)*k,-v[i+3],v[i+4],v[i+5],part.color.slice(0,3),.35);
-        }
-      }else{
-        const M=await model(id);
-        function append(parts,offset){
-          const [x,y,z]=offset;
-          for(const {v,color,mat} of parts)for(let i=0;i<v.length;i+=6){
-            emit(v[i]+x,v[i+1]+y,v[i+2]+z,v[i+3],v[i+4],v[i+5],color.slice(0,3),mat[0]*.55);
-          }
-        }
-        append(M.body,[0,0,0]);
-        for(const wheel of M.wheels)append(wheel.parts,wheel.c);
+        const W=await globalThis.OzoneFigure.parse({name:spec.name,height:spec.walker.height,clips:spec.walker.clips},await response.arrayBuffer());
+        walkerPlace(W);
+        return {walker:W};
       }
-      return new Float32Array(vertices);
+      const M=await model(id);
+      function mesh(parts){
+        const vertices=[];
+        for(const {v,color,mat} of parts)for(let i=0;i<v.length;i+=6)
+          vertices.push(v[i],v[i+1],v[i+2],color[0],color[1],color[2],v[i+3],v[i+4],v[i+5],mat[0]*.55,0,0,0);
+        return new Float32Array(vertices);
+      }
+      return {body:mesh(M.body),wheels:M.wheels.map(w=>({c:w.c,data:mesh(w.parts)}))};
     }
     return travelCache[id]=load().catch(error=>{delete travelCache[id];delete CACHE[id];throw error;});
   }
@@ -246,5 +270,5 @@
     }
     return {points,at,length:lengths.at(-1),startGap:bestStart,endGap:to?bestFinish:0};
   }
-  return { SPECS, car, model, under, travelMesh, roadRoute };
+  return { SPECS, car, model, under, rig, travelParts, roadRoute };
 });

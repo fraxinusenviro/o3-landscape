@@ -121,7 +121,7 @@ function renderLibraryPanel(models) {
   if (!added.length && !stones.length) return;
   // Scanned stones join the picker's Stones group (after the generated ones, so earlier choices keep their places in the list).
   if (stones.length) LIBRARY.find(([g]) => g === 'Stones')?.[1].push(...stones);
-  if (added.length) LIBRARY.push(['Plant library (scanned)', added]);
+  if (added.length) LIBRARY.push(['Plant library', added]);
   fillModelList();
   buildForest(); SHADOW.dirty = true;
 })();

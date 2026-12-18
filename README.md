@@ -94,7 +94,7 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
-### 1.87.1: Grass painting in the Scene Editor; Studio's grass options found again
+### 1.87.2: Grass painting in the Scene Editor; Studio's grass options found again
 
 - **Scene Editor → Grass** (rail, T): the grass brush, with its options beside the rail: grass type, density, natural
   edges, amount, height, detail, brush size, hardness and shape, Undo/Redo (Ctrl+Z), Fill and Clear. A second tap, or

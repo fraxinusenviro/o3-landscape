@@ -1296,6 +1296,16 @@ function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of 
 function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
     if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;
     g.placedFrom=g.site.length/8;g.placedData=g.data;});updateLOD(true);SHADOW.dirty=true;} // the placed instances follow the site's (herotrees.js: the nearest may be drawn at the hero level)
+// Use existing wetland sites, with patch-scale variation independent of the forest RNG.
+// The library share stays zero so these species never replace dry grass globally.
+function wetlandClump(role,wetness,edge,shade,patch){
+  if(shade>.76 || edge<.3 || (edge>5 && wetness<.48))return null;
+  if(role==='rush')return patch>0?'lib_juncus_effusus':null;
+  if(role!=='sedge'||patch<-.08)return null;
+  if(edge<3)return patch>.23?'lib_scirpus_cyperinus':'lib_scirpus_microcarpus';
+  if(wetness>.74)return patch>.29?'lib_scirpus_cyperinus':'lib_carex_lasiocarpa';
+  return 'lib_calamagrostis_canadensis';
+}
 function buildForest(){if(S.canopy==='cloud'&&S.cloud){const ls=forestGroups.map(()=>[]);PLACED_LAYER.rock=null;
     forestGroups.forEach((g,i)=>{if(g.pv){g.n=0;return;}g.data=g.site=new Float32Array(ls[i]);g.n=ls[i].length/8;});applyPlaced();if(window.Groundcover)Groundcover.forest(null);S.trees=0;S.cover={pointCloud:S.cloud.count};$('treeCount').textContent='LiDAR';$('speciesStats').textContent='';if(window.VegApp)VegApp.afterForest();return;}
   let rand=randomSeed(S.seed),lists=forestGroups.map(()=>[]),treeCount=0,shrubCount=0,lowCount=0;
@@ -1310,7 +1320,13 @@ const G={};for(const n of Object.keys(SPECIES))G[n]=groupsOf(n);
 const ROCKS=typeof LIBROCKS!=='undefined'?LIBROCKS.filter(q=>SPECIES[q.key]):[],rockAll=Math.min(1,ROCKS.reduce((t,q)=>t+q.share,0));
 const rockKey=(sc,x,z)=>{if(!ROCKS.length)return 'rock';let r=Math.sin(x*12.9898+z*78.233)*43758.5453;r-=Math.floor(r);if(r>=rockAll)return 'rock';
   const fit=ROCKS.filter(q=>sc>=q.size[0]&&sc<=q.size[1]),l=fit.length?fit:ROCKS;let w=r/rockAll*l.reduce((t,q)=>t+q.share,0);for(const q of l){w-=q.share;if(w<=0)return q.key;}return l[l.length-1].key;};
-const put=(name,x,y,z,scale,lean=0,gi=-1)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}const gs=G[name],SZ=gi<0&&VEG_FOREST[name]&&VEG_FOREST[name].size;
+const put=(name,x,y,z,scale,lean=0,gi=-1,clump=null)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}
+  // Keep the original draw sequence, including library stand-ins, if a model is missing.
+  if(clump&&G[clump]?.length){
+    const [min,max]=SPECIES[clump].library.height;
+    scale=lerp(min,max,hash(x+13.7,z-31.8));name=clump;gi=-1;
+  }
+  const gs=G[name],SZ=gi<0&&VEG_FOREST[name]&&VEG_FOREST[name].size;
   // A shrub role holds several species: one that grows to about this height is taken.
   if(SZ){const fit=[];for(let i=0;i<SZ.length&&i<gs.length;i++)if(scale>=SZ[i][0]&&scale<=SZ[i][1])fit.push(i);if(fit.length)gi=fit[Math.floor(rand()*fit.length)];}
   lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
@@ -1481,7 +1497,9 @@ if(S.understorey&&gd>0){
   // colony: a plant that takes in damp floor gathers more of its kind round it, out to about this many metres (ferns spread by rhizome).
   const scatter=(name,count,prob,size,tries=8,colony=0,sink=.03)=>{count=Math.min(60000,Math.floor(count*footprint*gd));let placed=0;
     for(let k=0;k<count*tries&&placed<count;k++){const x=(rand()-.5)*S.width*.98,z=(rand()-.5)*S.depth*.98,e=edge(x,z);
-      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;if(rand()>=prob(wet(x,z),e,x,z)*plantMul(x,z,name)*(FLR?FLR.bias(x,z,name):1))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;put(name,x,heightAt(x,z)-sink,z,size());placed++;
+      if(e<.3||trail(x,z)<1.6||normalAt(x,z)[1]<.62)continue;const moisture=wet(x,z);if(rand()>=prob(moisture,e,x,z)*plantMul(x,z,name)*(FLR?FLR.bias(x,z,name):1))continue;if(rand()>=Math.min(1,landGate(x,z,'ground')))continue;
+      const clump=(name==='sedge'||name==='rush')?wetlandClump(name,moisture,e,shade(x,z),patch(x,z,.085,9.2,-6.4)):null;
+      put(name,x,heightAt(x,z)-sink,z,size(),0,-1,clump);placed++;
       if(colony&&FLR){const m=FLR.colony(x,z,rand());for(let q=0;q<m&&placed<count;q++){const a=rand()*TAU,r=(.3+1.1*rand())*colony,cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r;
         if(Math.abs(cx)>S.width*.49||Math.abs(cz)>S.depth*.49||edge(cx,cz)<.3||trail(cx,cz)<1.6||normalAt(cx,cz)[1]<.62||FLR.damp(cx,cz)<.12)continue;put(name,cx,heightAt(cx,cz)-.03,cz,size()*(.7+.3*rand()));placed++;}}}};
   const patch=(x,z,f,ox,oz)=>fbm(x*f+ox,z*f+oz);

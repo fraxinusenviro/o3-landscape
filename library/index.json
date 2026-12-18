@@ -606,6 +606,176 @@
       "url": "https://polyhaven.com/a/namaqualand_boulder_02",
       "licence": "CC0",
       "triangles": 3771
+    },
+    {
+      "id": "calamagrostis_canadensis",
+      "name": "Bluejoint reedgrass (Calamagrostis canadensis)",
+      "file": "calamagrostis_canadensis.glb",
+      "far": "calamagrostis_canadensis_far.glb",
+      "near": 7,
+      "view": 45,
+      "role": "grass",
+      "height": [
+        0.75,
+        1.55
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "triangles": 18592,
+      "source": "OZONE Wetland Graminoids",
+      "tags": [
+        "wetland",
+        "graminoid",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "juncus_effusus",
+      "name": "Soft rush (Juncus effusus)",
+      "file": "juncus_effusus.glb",
+      "far": "juncus_effusus_far.glb",
+      "near": 7,
+      "view": 45,
+      "role": "rush",
+      "height": [
+        0.5,
+        1.15
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "triangles": 18912,
+      "source": "OZONE Wetland Graminoids",
+      "tags": [
+        "wetland",
+        "graminoid",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "scirpus_microcarpus",
+      "name": "Small-fruited bulrush (Scirpus microcarpus)",
+      "file": "scirpus_microcarpus.glb",
+      "far": "scirpus_microcarpus_far.glb",
+      "near": 7,
+      "view": 45,
+      "role": "sedge",
+      "height": [
+        0.7,
+        1.45
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "triangles": 17028,
+      "source": "OZONE Wetland Graminoids",
+      "tags": [
+        "wetland",
+        "graminoid",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "carex_lasiocarpa",
+      "name": "Wiregrass sedge (Carex lasiocarpa)",
+      "file": "carex_lasiocarpa.glb",
+      "far": "carex_lasiocarpa_far.glb",
+      "near": 7,
+      "view": 45,
+      "role": "sedge",
+      "height": [
+        0.45,
+        1.05
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "triangles": 15842,
+      "source": "OZONE Wetland Graminoids",
+      "tags": [
+        "wetland",
+        "graminoid",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "scirpus_cyperinus",
+      "name": "Woolgrass (Scirpus cyperinus)",
+      "file": "scirpus_cyperinus.glb",
+      "far": "scirpus_cyperinus_far.glb",
+      "near": 7,
+      "view": 45,
+      "role": "sedge",
+      "height": [
+        0.85,
+        1.72
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.94,
+          0.95,
+          0.92
+        ],
+        [
+          1.05,
+          1.05,
+          1.02
+        ]
+      ],
+      "triangles": 20868,
+      "source": "OZONE Wetland Graminoids",
+      "tags": [
+        "wetland",
+        "graminoid",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
     }
   ]
 }

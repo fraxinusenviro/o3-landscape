@@ -776,6 +776,244 @@
         "modelled"
       ],
       "licence": "© Fraxinus"
+    },
+    {
+      "id": "ilex_verticillata_a",
+      "name": "Winterberry A (Ilex verticillata)",
+      "file": "ilex_verticillata_a.glb",
+      "far": "ilex_verticillata_a_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.31,
+        1.97
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 67768,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "ilex_verticillata_b",
+      "name": "Winterberry B (Ilex verticillata)",
+      "file": "ilex_verticillata_b.glb",
+      "far": "ilex_verticillata_b_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.09,
+        1.63
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 56624,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "ilex_verticillata_winter",
+      "name": "Winterberry winter (Ilex verticillata)",
+      "file": "ilex_verticillata_winter.glb",
+      "far": "ilex_verticillata_winter_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.31,
+        1.97
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 41416,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "viburnum_cassinoides_a",
+      "name": "Wild raisin A (Viburnum cassinoides)",
+      "file": "viburnum_cassinoides_a.glb",
+      "far": "viburnum_cassinoides_a_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.46,
+        2.18
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 77274,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "viburnum_cassinoides_b",
+      "name": "Wild raisin B (Viburnum cassinoides)",
+      "file": "viburnum_cassinoides_b.glb",
+      "far": "viburnum_cassinoides_b_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.21,
+        1.81
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 61224,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "alnus_incana_a",
+      "name": "Speckled alder A (Alnus incana subsp. rugosa)",
+      "file": "alnus_incana_a.glb",
+      "far": "alnus_incana_a_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        2.06,
+        3.1
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 57563,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "alnus_incana_b",
+      "name": "Speckled alder B (Alnus incana subsp. rugosa)",
+      "file": "alnus_incana_b.glb",
+      "far": "alnus_incana_b_far.glb",
+      "near": 10,
+      "view": 85,
+      "role": "heath",
+      "height": [
+        1.71,
+        2.57
+      ],
+      "share": 0,
+      "tint": [
+        [
+          0.98,
+          0.99,
+          0.95
+        ],
+        [
+          1.03,
+          1.02,
+          1.01
+        ]
+      ],
+      "triangles": 45093,
+      "source": "OZONE wetland shrubs",
+      "tags": [
+        "shrub",
+        "wetland",
+        "modelled"
+      ],
+      "licence": "© Fraxinus"
     }
   ]
 }

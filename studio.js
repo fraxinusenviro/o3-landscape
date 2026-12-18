@@ -183,10 +183,11 @@
   edClose.addEventListener('click', () => (layout === 'mobile' ? setSheet(null) : toggleDock('right', false)));
 
   /* ---------------------------------------------------------------- tools: which is in hand (read from the buttons that own them) */
-  const TOOLS = { select: ['Select objects', 'cursor'], paint: ['Biome brush', 'brush'], scatter: ['Scatter models', 'points'], place: ['Place a model', 'cube'], identify: ['Identify', 'help'], pin: ['Drop pins', 'pin'] };
+  const TOOLS = { select: ['Select objects', 'cursor'], paint: ['Biome brush', 'brush'], grass: ['Grass brush', 'brush'], scatter: ['Scatter models', 'points'], place: ['Place a model', 'cube'], identify: ['Identify', 'help'], pin: ['Drop pins', 'pin'] };
   const tbBtn = (k) => document.querySelector('#toolBar [data-tool="' + k + '"]');
   const isOn = (el) => !!el && el.classList.contains('on');
-  function tool() { if (isOn($s('bdSpray')) || (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'scatter')) return 'scatter'; for (const k of ['paint', 'place', 'identify', 'pin']) if (isOn(tbBtn(k))) return k; return window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null; }
+  function tool() { if (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'grass') return 'grass'; // the grass brush (grass.js): its own options, in the Tool pane
+    if (isOn($s('bdSpray')) || (typeof PAINT !== 'undefined' && PAINT.active && PAINT.tool === 'scatter')) return 'scatter'; for (const k of ['paint', 'place', 'identify', 'pin']) if (isOn(tbBtn(k))) return k; return window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null; }
   const setTool = (k) => window.TerrainExplorer?.setTool?.(k);
   const dropTool = () => { const t = tool(); if (t) setTool(t); };
 
@@ -263,7 +264,7 @@
     dm('earthworks', { label: 'Edit', items: [EWfn('Undo', 'reset', (e) => e.undo(), 'Undo the last earthworks change'), EWfn('Redo', 'chevR', (e) => e.redo(), 'Redo')] }),
     ...WATERCOURSE.groups.slice(1).map((G) => dm('watercourse', G)), ...ROAD.groups.slice(1).map((G) => dm('road', G)), ...WATERBODY.groups.slice(1).map((G) => dm('waterbody', G))] };
   const TABS = [
-    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [bd('bdSelect', 'Select', 'cursor'), tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdSpray', 'Scatter', 'points'), fn('Earthworks', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'Earthworks: sculpt a design surface over the terrain and see the drainage follow')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
+    { id: 'home', label: 'Home', groups: [NAV(false), VIEWS, { label: 'Tools', items: [bd('bdSelect', 'Select', 'cursor'), tb('identify'), tb('pin'), tb('place'), tb('paint'), bd('bdGrass', 'Grass', 'fern'), bd('bdSpray', 'Scatter', 'points'), fn('Earthworks', 'terrain', () => EW() && EW().toggle(), () => !!EW() && EW().state.open, 'Earthworks: sculpt a design surface over the terrain and see the drainage follow')] }, WINDOWS, SETTINGS, { label: 'Scene', items: [tb('map'), go('importButton', 'Import', 'upload', 'Import an elevation file (GeoTIFF or ESRI ASCII)'), tb('capture'), tb('studio')] }] },
     // VIEW: moving about and looking (was Navigate and View).
     { id: 'view', label: 'View', sec: 'move', groups: [NAV(false), { label: 'Options', items: [sw('avatarToggle', 'Figure', 'person', 'Show the walking figure'), sw('cruiseToggle', 'Cruise', 'play'), sw('toblerToggle', 'Hiking pace', 'gauge')] },
       { label: 'Pace and reach', items: [rg(4), rg(1), rg(2)] }, { label: 'Atmosphere', items: [tb('shadows'), tb('haze')] },
@@ -611,7 +612,7 @@
     const t = tool(); right.dataset.tool = t === 'paint' ? 'biome' : t || '';
     if (t !== toolWas) {
       toolWas = t;
-      if (t === 'paint' || t === 'scatter' || t === 'place' || t === 'select') { setPane('tool'); if (layout !== 'mobile') reveal('right'); }   // a tool with options: show them
+      if (t === 'paint' || t === 'grass' || t === 'scatter' || t === 'place' || t === 'select') { setPane('tool'); if (layout !== 'mobile') reveal('right'); }   // a tool with options: show them
       else if (t) { if (pane === 'props') setPane('tool'); }   // a tool without options: what it does, and Put away
       else if (pane === 'tool') setPane(inHand());
       paneTool.innerHTML = 'Tool' + (t ? '<i></i>' : '');
@@ -619,7 +620,7 @@
     if (toolName.dataset.t !== String(t)) { toolName.dataset.t = String(t);   // only on a change: the button must not be replaced under a press
       toolName.innerHTML = svg(t ? TOOLS[t][1] : 'tools', 18) + '<span></span>'; toolName.lastChild.textContent = t ? TOOLS[t][0] : 'No tool in hand';
       if (t) { const b = make('button', 'stu-btn'); b.type = 'button'; b.textContent = 'Put away'; b.addEventListener('click', () => { dropTool(); afterTool(); }); toolName.append(b); } }
-    toolNote.textContent = t === 'identify' ? 'Click the ground to read what is there: coordinates, elevation, canopy height and what each loaded layer says.' : t === 'pin' ? 'Click the ground to drop a pin. The pins are listed under Map layers ▸ Pins, where they can be renamed and exported.' : t === 'paint' ? 'Choose the biome here or in the asset browser.' : t === 'place' || t === 'scatter' ? 'Choose the model in the asset browser.' : t === 'select' ? 'Click an object in the view or in Contents. Drag it to move it; G, R and K make a drag move, turn or resize; the numbers are under Selection.' : '';
+    toolNote.textContent = t === 'identify' ? 'Click the ground to read what is there: coordinates, elevation, canopy height and what each loaded layer says.' : t === 'pin' ? 'Click the ground to drop a pin. The pins are listed under Map layers ▸ Pins, where they can be renamed and exported.' : t === 'paint' ? 'Choose the biome here or in the asset browser.' :  t === 'place' || t === 'scatter' ? 'Choose the model in the asset browser.' : t === 'select' ? 'Click an object in the view or in Contents. Drag it to move it; G, R and K make a drag move, turn or resize; the numbers are under Selection.' : '';
     toolNote.hidden = !toolNote.textContent; editorHead(); assetSync(); ctxSync();
   }
   window.addEventListener('ozone-brush', () => setTimeout(afterTool, 0)); window.addEventListener('ozone-placed', () => { tocRender(); ctxSync(); }); window.addEventListener('ozone-mode', () => setTimeout(() => { tocRender(true); ribbonSync(); }, 0));

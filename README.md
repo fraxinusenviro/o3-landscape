@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.87.1: Grass painting in the Scene Editor; Studio's grass options found again
+
+- **Scene Editor → Grass** (rail, T): the grass brush, with its options beside the rail: grass type, density, natural
+  edges, amount, height, detail, brush size, hardness and shape, Undo/Redo (Ctrl+Z), Fill and Clear. A second tap, or
+  Esc, puts it down. The grass is kept with the terrain, as in Studio. It is not drawn over the "Grid only" surface.
+- **Studio**: with the grass brush in hand, the Tool pane now opens with its options (the type picker and the rest
+  were built but hidden). Home ▸ Tools has a Grass button.
+
 ### 1.87: Scene Editor laid out like a scene designer; one tree, one look at every distance
 
 - **Tool rail** on the view's left edge (Select, Move, Turn, Resize · Place, Scatter, Erase · Terrain, Water); the top bar

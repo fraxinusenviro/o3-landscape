@@ -140,6 +140,7 @@
     place: 'Place: click the ground to put down the asset in hand · Esc puts it away', scatter: 'Scatter: drag over the ground to brush the asset in hand · Shift + wheel sizes the brush',
     erase: 'Erase: drag over the ground to take placed objects away',
     sculpt: 'Terrain: drag over the ground to shape it · placed objects stay on it · Esc puts the brush down',
+    grass: 'Grass: drag over the ground to paint the grass type in hand · its options are beside the rail · Esc puts the brush down',
     water: 'Water: dig a pond, or click along a stream’s course · the groundwater fills hollows below it · Esc puts it down',
   };
 
@@ -172,7 +173,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     chev: '<path d="M6 9l6 6 6-6"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>', leaf: '<path d="M12 21v-9"/><path d="M12 12c0-4 2-7 6-8 0 5-2 8-6 8zM12 15c0-3-2-5-6-6 0 4 2 6 6 6z"/>',
     tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>', rock: '<path d="M4 18l3-8 5-4 5 3 3 9z"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>', sculpt: '<path d="M2 19c3-6 5-9 8-9s4 4 7 4 3-2 5-3"/><path d="M14 3l3 3-5 5-3-3z"/>', water: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 01-12 0c0-3.4 3-6.5 6-11z"/><path d="M9 15a3 3 0 003 3"/>', scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', grass: '<path d="M4 21c1-5 1-9-1-13M8 21c0-6 1-10 4-14M12 21c0-5 2-9 6-11M16 21c1-4 2-6 5-7"/>', sculpt: '<path d="M2 19c3-6 5-9 8-9s4 4 7 4 3-2 5-3"/><path d="M14 3l3 3-5 5-3-3z"/>', water: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 01-12 0c0-3.4 3-6.5 6-11z"/><path d="M9 15a3 3 0 003 3"/>', scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
   };
   const icon = (k, n) => I(ICON[k] || ICON.cube, n);
   const GLYPH = { trees: 'tree', shrubs: 'leaf', ferns: 'leaf', ground: 'leaf', rocks: 'rock', structures: 'cube', imported: 'cube', mine: 'leaf' };
@@ -212,7 +213,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       tb('select', 'cursor', 'Select', 'Select: tap or box-select objects (V)', { kbd: 'V' }), tb('move', 'move', 'Move', 'Move: drag an arrow along X or Z, or the square or the object freely (G) · tap again to put it down', { kbd: 'G' }),
       tb('rotate', 'turn', 'Turn', 'Turn the selection: drag sideways (R) · tap again to put it down', { kbd: 'R' }), tb('scale', 'size', 'Resize', 'Resize the selection: drag up or down (K) · tap again to put it down', { kbd: 'K' })),
     el('div', { class: 'ozse-rgrp', role: 'group', 'aria-label': 'Put down' },
-      tb('place', 'place', 'Place', 'Place: tap the ground to put down the asset in hand (P)', { kbd: 'P' }), tb('scatter', 'brush', 'Scatter', 'Scatter brush: drag to brush many of the asset in hand (B)', { kbd: 'B' }), tb('erase', 'eraser', 'Erase', 'Erase brush: drag to take placed objects away (N)', { kbd: 'N' })),
+      tb('place', 'place', 'Place', 'Place: tap the ground to put down the asset in hand (P)', { kbd: 'P' }), tb('scatter', 'brush', 'Scatter', 'Scatter brush: drag to brush many of the asset in hand (B)', { kbd: 'B' }), tb('erase', 'eraser', 'Erase', 'Erase brush: drag to take placed objects away (N)', { kbd: 'N' }),
+      tb('grass', 'grass', 'Grass', 'Grass brush: drag to paint grass, choosing its type, density and height (T) · tap again to put it down', { kbd: 'T' })),
     el('div', { class: 'ozse-rgrp', role: 'group', 'aria-label': 'Shape the ground' },
       tb('sculpt', 'sculpt', 'Terrain', 'Terrain: raise, lower, smooth, flatten, level or roughen the ground with a brush'), tb('water', 'water', 'Water', 'Water: dig ponds, draw streams, and set the groundwater')));
 
@@ -292,7 +294,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   /** Leave: to Home, or to Studio with the same project. */
   function leave(to) {
-    if (!SE.on) return; if (LAND() && LAND().tool()) { LAND().end(); SE.tool = 'select'; } SE.on = false; SE.drawer = SE.sheet = false; root.hidden = true; menu.hidden = true; document.body.classList.remove('oz-scene'); delete document.body.dataset.sceneLayout; thumbsOff();
+    if (!SE.on) return; if (LAND() && LAND().tool()) { LAND().end(); SE.tool = 'select'; } if (SE.tool === 'grass') { const E = T(); if (E.setTool) E.setTool('select'); SE.tool = 'select'; } lendBrush(false); opts.classList.remove('grass'); opts.hidden = true; SE.on = false; SE.drawer = SE.sheet = false; root.hidden = true; menu.hidden = true; document.body.classList.remove('oz-scene'); delete document.body.dataset.sceneLayout; thumbsOff();
     const so = SO(); if (so && so.disarm) so.disarm();
     if (to === 'studio') { if (SH.setDesignEnvironment) SH.setDesignEnvironment('objects', { quiet: true }); toast('Studio · the Objects environment, on the same scene · Home ▸ Scene Editor brings the focused tools back'); }
     if (to === 'home') SH.home(); else SH.sync(); window.dispatchEvent(new Event('resize'));
@@ -413,6 +415,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (t === 'select' || t === 'move' || t === 'rotate' || t === 'scale') { if (so.setMode) so.setMode(t); }
     if (t === 'place' && SE.asset && so.armed && so.armed() !== SE.asset) so.arm(SE.asset);
     if (t === 'scatter') brushApply(true);
+    if (t === 'grass') { if (!window.GrassPaint) { toast('The grass brush did not load'); return useTool('select'); } if (typeof S !== 'undefined' && (S.groundGrid || S.bare)) toast('Grass is not drawn on this ground surface: pick a ground under Surface to see it'); }
     SE.tool = t; renderTools(); renderOpts(); hint();
   }
   /** Take an asset in hand: Place it, or (with the scatter brush in hand) brush it; `add` puts it in the brush's mix. */
@@ -463,7 +466,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, so = SO(); e.stopPropagation();
     switch (a) {
       case 'home': leave('home'); break; case 'drawer': toggleDrawer(); break; case 'sheet': toggleSheet(); break;
-      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': case 'sculpt': case 'water': useTool(a !== 'select' && toolNow() === a ? 'select' : a); break; // a second click on the tool in use puts it down
+      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': case 'grass': case 'sculpt': case 'water': useTool(a !== 'select' && toolNow() === a ? 'select' : a); break; // a second click on the tool in use puts it down
       case 'dup': so.duplicate(null, 2, 0); break; case 'del': so.remove(); break; case 'undo': undoAny(); break; case 'redo': redoAny(); break; case 'frame': frameAll(); break;
       case 'orbit': case 'fly': case 'walk': if (typeof navigateStudio === 'function') navigateStudio(a); setTimeout(renderTools, 50); break;
       case 'ground': showMenu(b, groundMenu()); break; case 'surface': showMenu(b, surfaceMenu()); break; case 'light': showMenu(b, lightMenu()); break; case 'export': showMenu(b, exportMenu()); break;
@@ -677,7 +680,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
 
   /* ---------------------------------------------------------------- the brush's options, over the view */
+  // The grass brush shows Studio's own brush controls (paint.js #brushTools: size, shape, hardness, and grass.js's
+  // #grassBar: type, density, height...), lent to the popover while it is in hand and given back after.
+  const brushBox = () => $('brushTools');
+  function lendBrush(on) {
+    const b = brushBox(); if (!b) return;
+    if (on) { if (b.parentNode !== opts) opts.append(b); return; }
+    if (b.parentNode === opts) { const home = $('bdOpts'); if (home) home.prepend(b); else (document.getElementById('app') || document.body).append(b); }
+  }
   function renderOpts() {
+    if (SE.tool === 'grass' && SE.on && brushBox()) { lendBrush(true); opts.hidden = false; opts.classList.add('grass'); opts.classList.remove('land');
+      for (const n of [...opts.children]) if (n !== brushBox()) n.remove();
+      opts.prepend(el('div', { class: 'ozse-opts-h' }, el('b', { text: 'GRASS BRUSH' }), el('small', { text: 'drag over the ground · Ctrl+Z undoes a stroke' })));
+      return; }
+    lendBrush(false); opts.classList.remove('grass');
     if (landTool(SE.tool) && SE.on && LAND()) { opts.hidden = false; opts.classList.add('land'); LAND().render(opts); return; } opts.classList.remove('land');
     const t = SE.tool, show = t === 'scatter' || t === 'erase'; opts.hidden = !show || !SE.on; if (!show) return; const B = SE.brush;
     const row = (label, key, min, max, step, unit, title) => `<label class="ozse-opt" title="${title}"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${B[key]}" /><output>${B[key]}${unit}</output></label>`;
@@ -836,12 +852,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (tag === 'textarea' || tag === 'select' || (tag === 'input' && !/^(range|checkbox|radio|button)$/.test(a.type)) || (a && a.isContentEditable) || $('ozseDlg') || document.querySelector('dialog[open]')) return;
     if (document.pointerLockElement) return; const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey, take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (mod && k === 's' && !e.shiftKey) { take(); save(); return; }
+    if (mod && (k === 'z' || k === 'y') && SE.tool === 'grass' && window.GrassPaint) { take(); if (k === 'y' || e.shiftKey) GrassPaint.redo(); else GrassPaint.undo(); return; }
     if (mod && (k === 'z' || k === 'y') && !(SO() && SO().state && SO().state.txn)) { take(); if (k === 'y' || e.shiftKey) redoAny(); else undoAny(); return; }
     if (mod) return;
-    if (k === 'v') { take(); useTool('select'); } else if (k === 'p') { take(); useTool(SE.asset ? 'place' : 'select'); } else if (k === 'b') { take(); useTool('scatter'); } else if (k === 'n') { take(); useTool('erase'); }
+    if (k === 'v') { take(); useTool('select'); } else if (k === 'p') { take(); useTool(SE.asset ? 'place' : 'select'); } else if (k === 'b') { take(); useTool('scatter'); } else if (k === 'n') { take(); useTool('erase'); } else if (k === 't' && window.GrassPaint) { take(); useTool(SE.tool === 'grass' ? 'select' : 'grass'); }
     else if (k === 'f' && !(SO() && SO().selection().length)) { take(); frameAll(); }
     else if (k === 'escape' && !menu.hidden) { take(); menu.hidden = true; }
-    else if (k === 'escape' && (SE.tool === 'scatter' || SE.tool === 'erase' || landTool(SE.tool))) { take(); useTool('select'); }
+    else if (k === 'escape' && (SE.tool === 'scatter' || SE.tool === 'erase' || SE.tool === 'grass' || landTool(SE.tool))) { take(); useTool('select'); }
     else if (k === 'g' || k === 'r' || k === 'k') setTimeout(() => { SE.tool = toolNow(); renderTools(); hint(); }, 0);
   }, true);
 

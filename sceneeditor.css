@@ -228,3 +228,13 @@ body[data-play] .ozse,html[data-kiosk] .ozse{display:none!important}
 .ozse-fld{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:#a9bdb5}.ozse-fld select{height:34px;border-radius:7px;border:1px solid #ffffff2b;background:#0f2420;color:#e9f2ed;font-size:12.5px;padding:0 8px}
 .ozse-chk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;font-size:12px;color:#d3dfd8}.ozse-chk input{width:18px;height:18px;accent-color:var(--se-lime);margin:0}.ozse-chk small{flex-basis:100%;padding-left:26px;margin-top:-4px;font-size:10px;color:#7f958c}
 .ozse-ss .ozse-opt{grid-template-columns:44px 1fr 52px}.ozse-ss .ozse-seg button{height:30px}
+/* The grass brush: Studio's brush controls (paint.js, grass.js), lent to the popover while the Grass tool is in hand */
+.ozse-opts.grass{width:280px;max-height:calc(100% - var(--ozse-t,52px) - var(--ozse-b,30px) - 24px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-items:end}
+.ozse-opts.grass>.ozse-opts-h,.ozse-opts.grass .bb-biome,.ozse-opts.grass .bb-acts,.ozse-opts.grass .bb-stats,.ozse-opts.grass .bb-checks,.ozse-opts.grass .bb-hint,.ozse-opts.grass .bb-row{grid-column:1/-1}
+.ozse-opts.grass .bb-f{grid-template-columns:minmax(0,1fr) auto;min-width:0}.ozse-opts.grass .bb-f .range{width:100%}
+.ozse-opts.grass .bb-f select{max-width:none;width:100%;min-width:0}.ozse-opts.grass .bb-pick{min-width:0}
+.ozse-opts.grass .bb-checks{flex-direction:row;flex-wrap:wrap;gap:6px 14px}.ozse-opts.grass .bb-acts{flex-wrap:wrap}.ozse-opts.grass .bb-acts .hstyle-button{flex:1 1 auto}
+.ozse-opts.grass .bb-stats{max-width:none}.ozse-opts.grass .bb-row{flex-wrap:wrap}.ozse-opts.grass .bb-hint{display:block;max-width:none;font-size:10.5px}
+.ozse[data-layout=phone] .ozse-opts.grass{max-height:46vh}
+.ozse-opts.grass[hidden]{display:none}
+.ozse-opts.grass .bb-checks{display:flex;flex-direction:column;align-items:flex-start;gap:4px}

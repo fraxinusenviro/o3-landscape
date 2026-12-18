@@ -94,6 +94,12 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.86.1: smooth streams
+
+- Scene Editor streams run on a smooth curve through the clicked points, and the water's edge follows the ground's
+  contour instead of the terrain grid's square cells (no more stair-stepped banks). Ponds and groundwater edges get the
+  same treatment. Streams drawn before this keep their straight runs between clicks; their edges are smooth.
+
 ### 1.86: Scene Editor ground, water and per-tree editing; a third conifer pass
 
 - **Edit one tree** (`scenetree.js`): select a tree in the Scene Editor and the Inspector shows its seed, growth stage,

@@ -60,6 +60,11 @@ test('the scene’s water: groundwater fills what lies below it, a pond fills to
   const flatG = new Float32Array(n * n).fill(5); for (let i = 0; i < n; i++) for (const j of [19, 20, 21]) flatG[j * n + i] = 4.4;
   const st = L.waterGrid({ ...o, ground: flatG, groundAt: () => 4.4, land: { streams: [{ id: 's1', pts: [[-15, 0], [15, 0]], width: 3, depth: 0.6 }] } });
   assert.ok(Math.abs(st.level[20 * n + 20] - (4.4 + 0.36)) < 1e-5, 'water 60 % of its depth up the bed'); assert.ok(st.level[10 * n + 20] !== st.level[10 * n + 20], 'not beside it');
+  const rim = st.level[22 * n + 20]; assert.ok(Math.abs(rim - 4.76) < 1e-5 && flatG[22 * n + 20] >= rim, 'a dry margin carries the level, so the ground cuts the shore (no stair-step)');
+  for (let k = 0; k < n * n; k++) if (st.level[k] === st.level[k] && flatG[k] < st.level[k]) assert.ok([19, 20, 21].includes((k / n) | 0), 'the margin makes no new water');
+  const sc = L.smoothCourse([[0, 0], [10, 0], [10, 10]], 1); assert.deepStrictEqual(sc[0], [0, 0]); assert.deepStrictEqual(sc[sc.length - 1], [10, 10]); assert.ok(sc.length > 15, 'sampled along the curve');
+  assert.ok(sc.some((q) => Math.abs(q[0] - 10) < 1e-6 && q[1] === 0), 'passes through every click'); assert.ok(sc.some((q) => q[0] > 10.05), 'bends round the corner rather than turning it');
+  assert.deepStrictEqual(L.smoothCourse([[0, 0], [5, 5]]), [[0, 0], [5, 5]], 'two points: a straight line');
   assert.ok(L.spillLevel(ground, n, 20 * n + 24) > 4.9);
   const N = L.normLand({ gw: 9, ponds: [{ x: 1, z: 2, level: 'x' }, null], streams: [{ pts: [[0, 0]] }] }); assert.strictEqual(N.gw, 2, 'groundwater within its range'); assert.strictEqual(N.ponds.length, 1); assert.strictEqual(N.ponds[0].level, null); assert.strictEqual(N.streams.length, 0, 'a stream needs two points');
   assert.ok(L.isEmpty(L.normLand({}))); assert.strictEqual(L.newId([{ id: 'p1' }], 'p'), 'p2');

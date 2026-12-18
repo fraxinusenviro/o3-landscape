@@ -117,8 +117,19 @@
    * → { level: Float32Array (NaN where dry), pond: [{ id, level, auto, cells }], gwCells }
    * Groundwater: every connected patch where the ground lies below baseline + gw holds water at one level, the median of
    * baseline + gw over the patch. A pond: from the cell under it, to its own level or (null) just under its rim. A stream: the
-   * cells within its half-width of the line, at the bed below the line plus 60 % of its depth (the bed is sampled from `ground`).
+   * cells within its half-width (plus the 2.5 : 1 banks up to its water) of the line, at the bed below the line plus 60 % of its depth (the bed is sampled from `ground`).
    */
+  /** A stream's course as clicked → a smooth curve through every click (Catmull-Rom), sampled about every `step` metres, so
+   *  the channel and its water bend rather than turn sharp corners at the clicks. Two points stay a straight line. */
+  function smoothCourse(pts, step) {
+    const P = (pts || []).filter((q) => q && Number.isFinite(q[0]) && Number.isFinite(q[1])); if (P.length < 3) return P.map((q) => [q[0], q[1]]);
+    step = Math.max(0.25, step || 1.5); let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    step = Math.max(step, total / 400); const out = [[P[0][0], P[0][1]]];
+    for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], k = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+      for (let s = 1; s <= k; s++) { const t = s / k, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+        out.push([+f(p0[0], p1[0], p2[0], p3[0]).toFixed(2), +f(p0[1], p1[1], p2[1], p3[1]).toFixed(2)]); } }
+    return out;
+  }
   function waterGrid(o) {
     const n = o.n, G = o.ground, B = o.base, L = normLand(o.land), out = new Float32Array(n * n).fill(NaN), xOf = o.xOf, zOf = o.zOf, cell = o.cell || 1;
     const raise = (k, v) => { if (!(out[k] >= v)) out[k] = v; };
@@ -137,7 +148,7 @@
       const cells = floodFrom(G, n, seed, lv, Math.floor(n * n * 0.5)); for (const k of cells) raise(k, lv); pond.push({ id: p.id, level: lv, auto, cells: cells.length });
     }
     for (const s of L.streams) {
-      const half = Math.max(s.width / 2, cell * 0.75), pts = s.pts, wl = pts.map((q) => o.groundAt(q[0], q[1]) + s.depth * 0.6);
+      const half = Math.max(s.width / 2 + s.depth * 0.6 * 2.5 + cell * 0.5, cell * 0.75), pts = s.pts, wl = pts.map((q) => o.groundAt(q[0], q[1]) + s.depth * 0.6);
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
       for (let j = 0; j < n; j++) { const z = zOf(j); if (z < z0 - half || z > z1 + half) continue;
         for (let i = 0; i < n; i++) { const x = xOf(i); if (x < x0 - half || x > x1 + half) continue; let best = Infinity, lv = NaN;
@@ -145,10 +156,18 @@
             if (d < best) { best = d; lv = wl[q - 1] + (wl[q] - wl[q - 1]) * t; } }
           const k = j * n + i; if (best <= half && G[k] < lv) raise(k, lv); } }
     }
+    // A margin round every wet patch: the dry cells next to it (two deep) carry the patch's level too, but only where the ground
+    // stands at or above it, so no new water is made. water.js draws its surface only where the mask is set and cuts it where
+    // the ground rises through it, so the shore then follows the ground's smooth contour rather than the cells' square edges
+    // (a stream drawn across the grid no longer ends on a stair-step).
+    for (let pass = 0; pass < 2; pass++) { const src = out.slice();
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (src[k] === src[k]) continue; let best = NaN;
+        for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { if (a < 0 || b < 0 || a >= n || b >= n) continue; const v = src[b * n + a]; if (v === v && G[k] >= v && !(best >= v)) best = v; }
+        if (best === best) out[k] = best; } }
     return { level: out, pond, gwCells };
   }
 
-  return { SCULPT, SCULPT_DEF, normSculpt, toEarth, RELIEFS, normRelief, reliefName, reliefOp, reliefOf, withRelief, reseed, GW_RANGE, normLand, isEmpty, newId, bottom, spillLevel, floodFrom, waterGrid };
+  return { SCULPT, SCULPT_DEF, normSculpt, toEarth, RELIEFS, normRelief, reliefName, reliefOp, reliefOf, withRelief, reseed, GW_RANGE, normLand, isEmpty, newId, bottom, spillLevel, floodFrom, smoothCourse, waterGrid };
 });
 
 /* ========================================================================================================== the page */
@@ -248,12 +267,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /* ---------------------------------------------------------------- streams: points clicked on the ground, then a channel cut along them */
   function drawDraft() { /* the points show in the panel; the channel shows once it is cut */ }
   function finishStream() {
-    const pts = L.draft.slice(); L.draft = []; if (pts.length < 2) { toast('A stream needs two points or more: click along its course'); return false; }
+    const clicks = L.draft.length, pts = C.smoothCourse(L.draft, 1.5); L.draft = []; if (pts.length < 2) { toast('A stream needs two points or more: click along its course'); return false; }
     const E = EW(); if (!usable()) return false; const pre = snap(), w = L.water.width, d = L.water.sdepth;
     const op = { type: 'channel', pts, params: { shape: 'trapezoid', width: w, widthEnd: null, profile: 'depth', depth: d, gradePct: 1, zStart: null, zEnd: null, fall: true, leftHV: 2.5, rightHV: 2.5, tieLimit: 30 }, visual: true };
     const S2 = SC(); if (E.bind) E.bind(); const errs = S2.validate(E.state.G, op); if (errs.length) { toast(errs[0]); return false; }
     E.setOps(E.state.ops.concat([op])); E.state.undo.pop();
-    const Ld = land(); Ld.streams.push({ id: C.newId(Ld.streams, 's'), pts, width: w, depth: d }); setLand(Ld); record(pre, 'Draw a stream'); changed(true); toast('A stream along ' + pts.length + ' points · its water stands 60 % of its depth'); return true;
+    const Ld = land(); Ld.streams.push({ id: C.newId(Ld.streams, 's'), pts, width: w, depth: d }); setLand(Ld); record(pre, 'Draw a stream'); changed(true); toast('A stream along ' + clicks + ' points · its water stands 60 % of its depth'); return true;
   }
 
   /* ---------------------------------------------------------------- groundwater and the ponds' levels */
@@ -292,7 +311,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const W = L.water, Ld = land(), info = L.info, gwOn = Ld.gw != null;
     const pondRows = Ld.ponds.map((p, i) => { const r = info && info.pond.find((x) => x.id === p.id), lv = p.level != null ? p.level : r ? r.auto : null;
       return `<div class="ozse-wrow"><b>Pond ${i + 1}</b><small>${r ? r.cells ? Math.round(r.cells * Math.pow(S.width / ((typeof WATER !== 'undefined' && WATER.n) || 256), 2)) + ' m²' : 'dry' : ''}</small><input type="number" step="0.05" data-pond="${esc(p.id)}" value="${lv != null ? lv.toFixed(2) : ''}" title="Its water level, m (empty: just under its rim)" aria-label="Pond ${i + 1} water level" /><button type="button" class="ozse-mini" data-pond-auto="${esc(p.id)}" title="Fill to the rim"${p.level == null ? ' disabled' : ''}>Rim</button><button type="button" class="ozse-mini" data-rm="ponds:${esc(p.id)}" title="Remove the pond’s water (the hollow stays)">×</button></div>`; }).join('');
-    const streamRows = Ld.streams.map((s, i) => `<div class="ozse-wrow"><b>Stream ${i + 1}</b><small>${s.pts.length} points · ${s.width} m wide</small><button type="button" class="ozse-mini" data-rm="streams:${esc(s.id)}" title="Remove the stream’s water (the channel stays: Undo takes it back)">×</button></div>`).join('');
+    const streamRows = Ld.streams.map((s, i) => `<div class="ozse-wrow"><b>Stream ${i + 1}</b><small>${s.width} m wide</small><button type="button" class="ozse-mini" data-rm="streams:${esc(s.id)}" title="Remove the stream’s water (the channel stays: Undo takes it back)">×</button></div>`).join('');
     box.innerHTML = `<div class="ozse-opts-h"><b>WATER</b><small>${W.mode === 'stream' ? 'click along the course · double-click or Finish' : 'drag to dig · it fills to its rim'}</small></div>
       <div class="ozse-seg" role="radiogroup" aria-label="Water tool"><button type="button" role="radio" aria-checked="${W.mode === 'pond'}" class="${W.mode === 'pond' ? 'on' : ''}" data-lw="pond">Dig a pond</button><button type="button" role="radio" aria-checked="${W.mode === 'stream'}" class="${W.mode === 'stream' ? 'on' : ''}" data-lw="stream">Draw a stream</button></div>`
       + (W.mode === 'pond' ? rng('Radius', 'pradius', 2, 30, 0.5, W.radius, ' m') + rng('Depth', 'pdepth', 0.3, 6, 0.1, W.depth, ' m', 'About how deep a stroke digs')

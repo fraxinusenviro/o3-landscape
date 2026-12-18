@@ -320,12 +320,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   function dropThumbGL() { if (!thumbGL) return; try { thumbGL.dispose(true); } catch (e) { /* already gone */ } thumbGL.canvas.remove(); thumbGL = null; }
   function dropMeshThumb() { if (meshThumb) { try { meshThumb.dispose(); } catch (e) { /* gone */ } meshThumb = null; } }
-  /** A picture of a mesh entry: a data URL; '' when it cannot be drawn; null when the library closed meanwhile. */
+  /** A picture of a mesh entry: a data URL; '' when it cannot be drawn; null when no list wants pictures any more (the library,
+   *  the Lab's list and the Scene Editor's palette all closed meanwhile). */
   async function meshThumbnail(e) {
     if (noMeshGL) return '';
     if (!meshThumb) { const c = document.createElement('canvas'); c.width = c.height = 240; try { meshThumb = new AV.Viewer(c, { snapshot: true, onerror: () => dropMeshThumb() }); } catch (err) { noMeshGL = true; console.warn('[assets] no mesh previews: ' + (err.message || err)); return ''; } }
-    const mesh = await meshOf(e, 'thumb'); if (box.hidden) return null; if (!meshThumb) return ''; const v = meshThumb;
-    await v.setMesh(mesh); if (box.hidden) return null; if (v.dead || v.lost) { dropMeshThumb(); return null; } v.view(0.62, 0.3, 1); const url = v.snapshot('image/webp', 0.82); if (v.dead || v.lost) { dropMeshThumb(); return null; } await v.setMesh(null); return url || ''; // lost under it: not now, rather than an empty picture kept for good
+    const mesh = await meshOf(e, 'thumb'); if (!thumbLive()) return null; if (!meshThumb) return ''; const v = meshThumb;
+    await v.setMesh(mesh); if (!thumbLive()) return null; if (v.dead || v.lost) { dropMeshThumb(); return null; } v.view(0.62, 0.3, 1); const url = v.snapshot('image/webp', 0.82); if (v.dead || v.lost) { dropMeshThumb(); return null; } await v.setMesh(null); return url || ''; // lost under it: not now, rather than an empty picture kept for good
   }
   async function pump(t0) {
     if (!thumbLive()) { busy = false; queue = []; return; } const began = typeof t0 === 'number' ? t0 : performance.now();
@@ -525,7 +526,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const thumbs = {
     async begin(again) { thumbHold = typeof again === 'function' ? again : () => {}; await loadThumbs(); if (box.hidden) watchList(); },
     watch() { if (box.hidden) watchList(); },
-    want(e, img, pic) { if (growable(e)) wantThumb(e, img, pic); },
+    want(e, img, pic) { if (e && e.id) wantThumb(e, img, pic); }, // plants and meshes alike (the Scene Editor's palette has stones and structures too)
     typing() { lastType = performance.now(); },
     end() { thumbHold = null; if (box.hidden) dropGL(); },
   };

@@ -519,7 +519,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   let drawn = false;
   function markers() {
     requestAnimationFrame(markers);
-    const want = (SC.sel.size || SC.drag) && onView() && !playing();
+    // A course being drawn elsewhere (sceneland.js, the Water tool's stream): its clicked points and the curve it will follow.
+    let course = null; try { course = typeof window.sceneDraftCourse === 'function' ? window.sceneDraftCourse() : null; } catch (err) { course = null; }
+    const want = (SC.sel.size || SC.drag || (course && course.pts && course.pts.length)) && onView() && !playing();
     if (!want) { if (drawn) { overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height); overlay.style.display = 'none'; tip.hidden = true; drawn = false; } return; }
     const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
@@ -535,6 +537,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       if (a0 && a1) { g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.lineWidth = 1.6; g.stroke(); }
       if (a0 && top && (p || prim)) { g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(top[0], top[1]); g.setLineDash([3, 3]); g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(top[0], top[1], 2.4, 0, C.TAU); g.fillStyle = g.strokeStyle; g.fill(); }
       if (prim && a0) tipAt = a0;
+    }
+    if (course && course.pts && course.pts.length) {
+      const at = (q) => toScreen(M, q[0], heightAt(q[0], q[1]) + 0.15, q[1], r), line = (pts) => { g.beginPath(); let on = false; for (const q of pts) { const s = at(q); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else { g.moveTo(s[0], s[1]); on = true; } } };
+      if (course.curve && course.curve.length > 1) { line(course.curve); g.lineWidth = 5; g.strokeStyle = '#0b1513aa'; g.stroke(); g.lineWidth = 2.4; g.strokeStyle = '#7cc8ff'; g.stroke(); }
+      if (course.pts.length > 1) { line(course.pts); g.setLineDash([4, 4]); g.lineWidth = 1; g.strokeStyle = '#ffffff99'; g.stroke(); g.setLineDash([]); }
+      course.pts.forEach((q, k) => { const s = at(q); if (!s) return; const last = k === course.pts.length - 1; g.beginPath(); g.arc(s[0], s[1], last ? 7 : 5.5, 0, C.TAU); g.fillStyle = last ? '#c9ee9d' : '#7cc8ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b1513'; g.stroke();
+        g.font = '600 10px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#0b1513'; g.fillText(String(k + 1), s[0], s[1] + 0.5); });
     }
     if (D && D.kind === 'box') { const x = Math.min(D.x0, D.x1) - r.left, y = Math.min(D.y0, D.y1) - r.top, bw = Math.abs(D.x1 - D.x0), bh = Math.abs(D.y1 - D.y0); g.fillStyle = '#c9ee9d22'; g.fillRect(x, y, bw, bh); g.strokeStyle = '#c9ee9d'; g.lineWidth = 1; g.setLineDash([5, 3]); g.strokeRect(x + 0.5, y + 0.5, bw, bh); g.setLineDash([]); }
     if (D && D.note && tipAt) { tip.hidden = false; tip.textContent = D.note; tip.style.left = (r.left + tipAt[0] + 14) + 'px'; tip.style.top = (r.top + tipAt[1] - 26) + 'px'; } else tip.hidden = true;

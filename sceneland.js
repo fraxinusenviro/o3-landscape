@@ -265,7 +265,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   installPointer();
 
   /* ---------------------------------------------------------------- streams: points clicked on the ground, then a channel cut along them */
-  function drawDraft() { /* the points show in the panel; the channel shows once it is cut */ }
+  // The stream being drawn shows on the view (sceneobjects.js's marker layer asks for it each frame): the clicked points,
+  // numbered, the last one lime, and the smooth curve the channel will be cut along.
+  window.sceneDraftCourse = () => (L.tool === 'water' && L.water.mode === 'stream' && L.draft.length ? { pts: L.draft, curve: L.draft.length > 2 ? C.smoothCourse(L.draft, 1.5) : L.draft } : null);
+  function drawDraft() { /* drawn each frame by the marker layer, from window.sceneDraftCourse */ }
   function finishStream() {
     const clicks = L.draft.length, pts = C.smoothCourse(L.draft, 1.5); L.draft = []; if (pts.length < 2) { toast('A stream needs two points or more: click along its course'); return false; }
     const E = EW(); if (!usable()) return false; const pre = snap(), w = L.water.width, d = L.water.sdepth;

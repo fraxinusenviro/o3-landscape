@@ -150,6 +150,7 @@ const terrainF=`#version 300 es
 ${commonFrag}
 in vec2 vBiome;
 uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;uniform vec3 uSky;uniform float uAlpha;
+uniform vec3 uGridOnly; // the Scene Editor's "Grid only" ground (sceneeditor.js): on, minor and major spacing (m): a neutral surface ruled in a grid
 uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js, Synthwave): rgb colour × strength, w spacing (m)
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
@@ -306,8 +307,8 @@ void main(){
       else cls=wet>=.85?uWeiCol[3]:wet>=.65?uWeiCol[2]:wet>=.45?uWeiCol[1]:uWeiCol[0];
       c=mix(c,cls,uWeiAlpha);}
     float ao=mix(1.,length(vNorm),uBare>.5?1.:.55);vec3 n=normalize(vNorm);
-    if(uBare>.5){
-      // Bare earth: no ground cover, a neutral surface lit from the sun plus two fill directions, so relief reads from every side.
+    if(uBare>.5||uGridOnly.x>.5){
+      // Bare earth (and the grid-only ground): no ground cover, a neutral surface lit from the sun plus two fill directions, so relief reads from every side.
       c=vec3(.74,.72,.67);if(uHydro==1&&wet>=.25){vec3 cls=wet>=.85?uWeiCol[3]:wet>=.65?uWeiCol[2]:wet>=.45?uWeiCol[1]:uWeiCol[0];c=mix(c,cls,uWeiAlpha);}
       float f1=max(dot(n,normalize(vec3(-.6,.55,-.6))),0.),f2=max(dot(n,normalize(vec3(.7,.5,.5))),0.);c=lit(c,n)*.8+c*(.16*f1+.10*f2);c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.7);w=0.;}
     else{
@@ -350,6 +351,10 @@ void main(){
       if(uCIndex>0.){float fi=f/uCIndex,wi=fwidth(fi),di=abs(fract(fi-.5)-.5)/max(wi,1e-5),hw=uCWidth*uCIdxScale;line=max(line,(1.-smoothstep(hw-.5,hw+.5,di))*(1.-smoothstep(.3,.6,wi)));}
       c=mix(c,uCColor,line*uCAlpha);}
   }
+  if(uKind==0&&uGridOnly.x>.5){ // grid only: thin lines every minor spacing, stronger every major, each fading where it is finer than a pixel
+    vec2 gm=vWorld.xz/uGridOnly.y,wm=fwidth(gm),am=abs(fract(gm-.5)-.5)/max(wm,vec2(1e-4));float lm=(1.-min(min(am.x,am.y),1.))*(1.-smoothstep(.12,.4,max(wm.x,wm.y)));
+    vec2 gM=vWorld.xz/uGridOnly.z,wM=fwidth(gM),aM=abs(fract(gM-.5)-.5)/max(wM,vec2(1e-4));float lM=(1.-min(min(aM.x,aM.y)/1.6,1.))*(1.-smoothstep(.15,.5,max(wM.x,wM.y)));
+    c=mix(c,vec3(.20,.24,.23),max(lm*.38,lM*.75));}
   if(uKind==0&&uAtGrid.w>0.){vec2 g=vWorld.xz/uAtGrid.w,gw=fwidth(g),ga=abs(fract(g-.5)-.5)/max(gw,1e-4);c+=uAtGrid.rgb*(1.-min(min(ga.x,ga.y),1.))*(1.-smoothstep(.15,.5,max(gw.x,gw.y)));}
   if(uKind==0&&uHill.x>.5){ // display.js: a crisp analytical hillshade — the facet's own normal (no smoothing, no texture), one light, no haze
     vec3 fn=normalize(cross(dFdx(vWorld),dFdy(vWorld)));if(fn.y<0.)fn=-fn;fn=normalize(vec3(fn.x*uHill.y,fn.y,fn.z*uHill.y));
@@ -1642,7 +1647,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D_ARRAY,TEX.ground||barkTexture);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uGround'),2);uniform1(terrainProgram,'uGroundTex',TEX.ground&&S.photoGround?1:0);gl.activeTexture(gl.TEXTURE0);
   gl.uniform3fv(gl.getUniformLocation(terrainProgram,'uWeiCol'),WEI_RAMPS[S.hyd.ramp].flat);uniform1(terrainProgram,'uWeiCont',S.hyd.continuous?1:0);uniform1(terrainProgram,'uWeiAlpha',S.hyd.alpha);
   gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,COVER.tex);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uCover'),5);gl.activeTexture(gl.TEXTURE0);uniform1(terrainProgram,'uCoverOn',COVER.on&&S.coverGround?1:0);uniform1(terrainProgram,'uGreen',S.green);uniform1(terrainProgram,'uTexScale',S.texScale);uniform1(terrainProgram,'uTexContrast',S.texContrast);{const av=S.mode==='walk'&&S.avatar&&!S.tour.playing,c=S.camera;gl.uniform4f(gl.getUniformLocation(terrainProgram,'uAvatar'),c.x,av?heightAt(c.x,c.z)+S.air:0,c.z,av?1:0);}gl.uniform2f(gl.getUniformLocation(terrainProgram,'uExtent'),S.width,S.depth);
-  uniform1(terrainProgram,'uBare',S.bare?1:0);uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
+  uniform1(terrainProgram,'uBare',S.bare?1:0);{const g=terrainProgram.__gridLoc||(terrainProgram.__gridLoc=gl.getUniformLocation(terrainProgram,'uGridOnly'));gl.uniform3f(g,S.groundGrid?1:0,1,10);}uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
   {const fc4=window.VegApp&&VegApp.farCanopy?VegApp.farCanopy():null;gl.uniform4fv(gl.getUniformLocation(terrainProgram,'uFarCan'),fc4||[0,0,0,0]);}
@@ -1659,8 +1664,8 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(!shot&&typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
   if(ground&&!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
-  if(!shot&&!S.bare&&!S.hillshade&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
-  if(!shot&&!S.bare&&!S.hillshade&&typeof drawFloor==='function')drawFloor(proj,view,time); // forest-floor detail (groundcover.js)
+  if(!shot&&!S.bare&&!S.hillshade&&!S.groundGrid&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
+  if(!shot&&!S.bare&&!S.hillshade&&!S.groundGrid&&typeof drawFloor==='function')drawFloor(proj,view,time); // forest-floor detail (groundcover.js)
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
   if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);

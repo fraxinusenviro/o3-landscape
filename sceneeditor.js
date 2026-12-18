@@ -95,9 +95,9 @@
 
   /* ------------------------------------------------------------------------------------------------ ground and light */
   /** What the open ground is surfaced with: one of the engine's ground pictures (app.js GROUND_LAYERS), laid on its open-ground layer. */
-  const GROUNDS = [{ id: 'grass', name: 'Grass' }, { id: 'lawn', name: 'Lawn' }, { id: 'moss', name: 'Moss' }, { id: 'litter', name: 'Forest litter' }, { id: 'needles', name: 'Needle litter' },
+  const GROUNDS = [{ id: 'grid', name: 'Grid only', about: 'No surface: a neutral ground ruled every 1 m and 10 m' }, { id: 'grass', name: 'Grass' }, { id: 'lawn', name: 'Lawn' }, { id: 'moss', name: 'Moss' }, { id: 'litter', name: 'Forest litter' }, { id: 'needles', name: 'Needle litter' },
     { id: 'heath', name: 'Heath' }, { id: 'gravel', name: 'Gravel' }, { id: 'sand', name: 'Sand' }, { id: 'mud', name: 'Mud and peat' }, { id: 'lichen', name: 'Lichen' }, { id: 'rock', name: 'Stony ground' }];
-  const groundFile = (id) => 'textures/ground_' + (GROUNDS.some((g) => g.id === id) ? id : 'grass') + '.jpg';
+  const groundFile = (id) => 'textures/ground_' + (id !== 'grid' && GROUNDS.some((g) => g.id === id) ? id : 'grass') + '.jpg';
   /** The lie of the land: the empty site's two forms (procworld.js SITES). */
   const RELIEFS = [{ id: 'flat', name: 'Flat', about: 'Level ground at one height' }, { id: 'gentle', name: 'Gentle relief', about: 'Low swells a metre or two high' }];
   /** Light presets: a sky of the Atmosphere Studio and an hour (null: the sky's own). */
@@ -160,7 +160,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     eraser: '<path d="M4 16l9-9 6 6-7 7H8z"/><path d="M9 11l6 6M12 20h8"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>', frame: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/>',
     orbit: '<ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2.2"/>', fly: '<path d="M3 13l18-8-6 16-3-7-9-1z"/>', walk: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10l4-3 4 3"/>',
-    ground: '<path d="M3 17l9 4 9-4-9-4z"/><path d="M3 13l9 4 9-4"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    ground: '<path d="M3 17l9 4 9-4-9-4z"/><path d="M3 13l9 4 9-4"/>', surface: '<path d="M3 15l9-5 9 5-9 5z"/><path d="M7.5 12.5l9 5M12 10l9 5M7.5 17.5l9-5M3 15l9-5" opacity=".55"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
     save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><rect x="8" y="13" width="8" height="5" rx=".5"/>', saveas: '<path d="M5 3h11l3 3v6"/><path d="M5 3v18h7"/><path d="M8 3v6h8V3"/><path d="M15 21l6-6-2-2-6 6v2z"/>',
     open: '<path d="M3 7h6l2 2h10v10H3z"/>', export: '<path d="M12 4v11M7 9l5-5 5 5"/><path d="M4 15v5h16v-5"/>', studio: '<path d="M3 18l5-9 4 6 3-4 6 7z"/><path d="M15 5l4 4M13 11l6-6"/>',
     eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>', eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.7A10 10 0 0112 5.5c6.5 0 10 6.5 10 6.5a17 17 0 01-3.2 3.9M6.3 7.3A17 17 0 002 12s3.5 6.5 10 6.5a10 10 0 004.2-.9"/>',
@@ -198,7 +198,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         tb('dup', 'copy', 'Duplicate', 'A copy of the selection 2 m aside (Ctrl+D)'), tb('del', 'trash', 'Delete', 'Delete the selection (Delete)', { cls: 'danger' }), tb('undo', 'undo', 'Undo', 'Undo (Ctrl+Z)'), tb('redo', 'redo', 'Redo', 'Redo (Ctrl+Shift+Z)'), tb('frame', 'frame', 'Frame', 'Bring the view round the selection, or the whole scene (F)')),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'View' },
         tb('orbit', 'orbit', 'Orbit', 'Orbit round the scene (3)'), tb('fly', 'fly', 'Fly', 'Fly (2)'), tb('walk', 'walk', 'Walk', 'Walk on the ground (1)'),
-        tb('ground', 'ground', 'Ground', 'The ground: its surface, and flat or gently rolling', { cls: 'menu' }), tb('light', 'sun', 'Light', 'Time of day and lighting', { cls: 'menu' })),
+        tb('surface', 'surface', 'Surface', 'The ground’s surface: grass, moss, gravel, sand… or Grid only', { cls: 'menu' }), tb('ground', 'ground', 'Ground', 'The lie of the land: flat, rolling or hilly, and Shuffle', { cls: 'menu' }), tb('light', 'sun', 'Light', 'Time of day and lighting', { cls: 'menu' })),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Scene' },
         tb('save', 'save', 'Save', 'Save the scene now (it is also saved as it changes) · Ctrl+S'), tb('saveas', 'saveas', 'Save as', 'A copy of the scene under another name'), tb('open', 'open', 'Open', 'Open another scene, or start a new one'), tb('export', 'export', 'Export', 'Export the scene', { cls: 'menu' }),
         tb('studio', 'studio', 'Open in Studio', 'Hand this scene to Studio, with every tool (the project, camera, selection and undo are kept)', { cls: 'accent' }))),
@@ -228,6 +228,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /* ---------------------------------------------------------------- the view's room: #app is inset between the panes */
   function layout() {
     if (!SE.on) return; const w = window.innerWidth, h = window.innerHeight, L = C.layoutOf(w, h); root.dataset.layout = L; document.body.dataset.sceneLayout = L;
+    // The toolbar closes up step by step until it fits beside the title (an iPad in landscape is under the room it wants).
+    const tools = top.querySelector('.ozse-tools'); root.classList.remove('tight', 'tighter');
+    if (L !== 'phone' && tools) { const over = () => tools.scrollWidth > tools.clientWidth + 1; if (over()) { root.classList.add('tight'); if (over()) root.classList.add('tighter'); } }
     const tH = top.getBoundingClientRect().height, sH = status.getBoundingClientRect().height, pW = L === 'phone' ? 0 : pal.getBoundingClientRect().width, rW = L === 'phone' ? 0 : side.getBoundingClientRect().width;
     const s = document.documentElement.style; s.setProperty('--ozse-t', Math.round(tH) + 'px'); s.setProperty('--ozse-b', Math.round(sH) + 'px'); s.setProperty('--ozse-l', Math.round(pW) + 'px'); s.setProperty('--ozse-r', Math.round(rW) + 'px');
   }
@@ -327,11 +330,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   let groundNow = 'grass';
   function applyGround() {
     const p = PJ() && PJ().current(), want = (p && p.meta && p.meta.ground) || 'grass'; if (want === groundNow || typeof setGroundLayer !== 'function') return;
-    groundNow = want; try { setGroundLayer(GROUND_LAYER, want === 'grass' ? null : C.groundFile(want)); } catch (e) { console.warn('[scene editor] ground', e); }
+    const grid = want === 'grid'; if (typeof S !== 'undefined') { S.groundGrid = grid; if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; } // grid only: no texture to lay, the shader rules the ground (app.js uGridOnly)
+    const was = groundNow; groundNow = want; if (grid) return; if (was === 'grid' && want === 'grass') { try { setGroundLayer(GROUND_LAYER, null); } catch (e) { /* */ } return; }
+    try { setGroundLayer(GROUND_LAYER, want === 'grass' ? null : C.groundFile(want)); } catch (e) { console.warn('[scene editor] ground', e); }
   }
   function setGround(id) { const P = PJ(), p = P && P.current(); if (!p) return; p.meta = { ...(p.meta || {}), ground: id }; P.touch(); applyGround(); toast('Ground: ' + (C.GROUNDS.find((g) => g.id === id) || { name: id }).name); }
   // A project that is not a scene gets the engine's own ground back.
-  window.addEventListener('ozone-project', (e) => { if (!e.detail || e.detail.reason !== 'open') return; setTimeout(() => { const p = PJ() && PJ().current(); if (!(p && p.meta && p.meta.ground) && groundNow !== 'grass' && typeof setGroundLayer === 'function') { groundNow = 'grass'; try { setGroundLayer(GROUND_LAYER, null); } catch (err) { /* */ } } }, 50); });
+  window.addEventListener('ozone-project', (e) => { if (!e.detail || e.detail.reason !== 'open') return; setTimeout(() => { const p = PJ() && PJ().current(); if (!(p && p.meta && p.meta.ground) && groundNow !== 'grass' && typeof setGroundLayer === 'function') { groundNow = 'grass'; if (typeof S !== 'undefined') S.groundGrid = false; try { setGroundLayer(GROUND_LAYER, null); } catch (err) { /* */ } } }, 50); });
 
   /* ---------------------------------------------------------------- light */
   function setLight(id) {
@@ -414,10 +419,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, so = SO(); e.stopPropagation();
     switch (a) {
       case 'home': leave('home'); break; case 'drawer': toggleDrawer(); break; case 'sheet': toggleSheet(); break;
-      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': case 'sculpt': case 'water': useTool(a); break;
+      case 'select': case 'move': case 'rotate': case 'scale': case 'place': case 'scatter': case 'erase': case 'sculpt': case 'water': useTool(a !== 'select' && toolNow() === a ? 'select' : a); break; // a second click on the tool in use puts it down
       case 'dup': so.duplicate(null, 2, 0); break; case 'del': so.remove(); break; case 'undo': undoAny(); break; case 'redo': redoAny(); break; case 'frame': frameAll(); break;
       case 'orbit': case 'fly': case 'walk': if (typeof navigateStudio === 'function') navigateStudio(a); setTimeout(renderTools, 50); break;
-      case 'ground': showMenu(b, groundMenu()); break; case 'light': showMenu(b, lightMenu()); break; case 'export': showMenu(b, exportMenu()); break;
+      case 'ground': showMenu(b, groundMenu()); break; case 'surface': showMenu(b, surfaceMenu()); break; case 'light': showMenu(b, lightMenu()); break; case 'export': showMenu(b, exportMenu()); break;
       case 'save': save(); break; case 'saveas': saveAs(); break; case 'open': openDialog(); break; case 'studio': leave('studio'); break;
     }
     renderTools();
@@ -444,10 +449,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; }, true);
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); menu.hidden = true; } });
+  /** The ground's surface: a picture of each, and Grid only. */
+  function surfaceMenu() {
+    const p = PJ() && PJ().current(), g = (p && p.meta && p.meta.ground) || 'grass';
+    const grid = el('div', { class: 'ozse-surf', role: 'group', 'aria-label': 'Ground surface' }, ...C.GROUNDS.map((x) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x.id === g), class: 'ozse-surf-b' + (x.id === g ? ' on' : ''), title: x.about || x.name,
+      onclick: () => { menu.hidden = true; setGround(x.id); } }, x.id === 'grid' ? el('span', { class: 'ozse-surf-pic grid' }) : el('img', { class: 'ozse-surf-pic', src: C.groundFile(x.id), alt: '', loading: 'lazy', draggable: 'false' }), el('span', { text: x.name }))));
+    return ['Surface', { node: grid }];
+  }
   function groundMenu() {
-    const p = PJ() && PJ().current(), g = (p && p.meta && p.meta.ground) || 'grass', Ld = LAND(), surface = ['Surface', ...C.GROUNDS.map((x) => ({ label: x.name, on: x.id === g, act: () => setGround(x.id) }))];
+    const Ld = LAND();
     if (!Ld) { const site = siteOf(), rel = site && site.landform === 'gentle' ? 'gentle' : 'flat';
-      return [...surface, '-', 'The lie of the land', ...C.RELIEFS.map((r) => ({ label: r.name, note: r.id === rel ? 'now' : r.about + ' · a new site, with everything placed carried over', on: r.id === rel, disabled: !site, act: () => setRelief(r.id) }))]; }
+      return ['The lie of the land', ...C.RELIEFS.map((r) => ({ label: r.name, note: r.id === rel ? 'now' : r.about + ' · a new site, with everything placed carried over', on: r.id === rel, disabled: !site, act: () => setRelief(r.id) }))]; }
     // The undulation: a relief laid over the site, under what has been sculpted; everything placed stays, on the new ground.
     const R = Ld.relief(), now = Ld.core.reliefName(R);
     const slider = (label, key, min, max, step, unit, title) => { const i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label }); i.value = R[key]; const o = el('output', { text: R[key] + unit });
@@ -455,7 +467,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       return { node: el('label', { class: 'ozse-hour', title }, el('span', { text: label }), i, o) }; };
     const shuffle = { label: 'Shuffle the undulation', note: 'another lie of the land like this one · what you sculpted and placed stays', act: () => { Ld.shuffle(); toast('A new lie of the land · Undo brings the last one back'); } };
     return ['The lie of the land', shuffle, ...Ld.core.RELIEFS.map((r) => ({ label: r.name, note: r.id === now ? 'now' : r.about, on: r.id === now, act: () => Ld.setRelief({ amp: r.amp, size: r.size }, 'Relief: ' + r.name) })),
-      slider('Height', 'amp', 0, 30, 0.1, ' m', 'How high the swells rise and how deep the hollows go'), slider('Spacing', 'size', 20, 400, 5, ' m', 'How far apart the swells are'), '-', ...surface];
+      slider('Height', 'amp', 0, 30, 0.1, ' m', 'How high the swells rise and how deep the hollows go'), slider('Spacing', 'size', 20, 400, 5, ' m', 'How far apart the swells are')];
   }
   function lightMenu() {
     const A = window.AtmosphereStudio, now = A && A.state ? A.state.preset : '';

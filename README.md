@@ -94,6 +94,15 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.86.2: Scene Editor polish
+
+- The toolbar no longer runs over the scene's name on an iPad: it closes up (labels, then spacing) and, failing that, scrolls.
+- Stones, structures and other models now have pictures in the palette (they were drawn only while the Asset Library was open).
+- Clicking the tool in use a second time puts it down (back to Select), Terrain and Water included.
+- While drawing a stream, its points show on the view, numbered, with the curve the channel will follow.
+- **Surface** button: a picture of each ground, and **Grid only**: a neutral surface ruled every 1 m and 10 m, without the
+  grass; placed objects and water still show.
+
 ### 1.86.1: smooth streams
 
 - Scene Editor streams run on a smooth curve through the clicked points, and the water's edge follows the ground's

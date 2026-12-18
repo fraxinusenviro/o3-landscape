@@ -90,3 +90,21 @@ test('wiring: loaded after the Scene Designer, cached, off in a game page; reuse
   const pw = read('procworld.js'); assert.ok(pw.includes("o.landform === 'gentle' ? 'gentle' : 'flat'") && pw.includes('!editor) SH.setDesignEnvironment(\'objects\''));
   assert.ok(read('shell.js').includes("{ label: 'Scene Editor', act: () => OzoneSceneEditor.enter() }"), 'Studio’s environment menu reaches it');
 });
+
+test('1.86.2 polish: toolbar fits, previews for every asset, tools toggle, stream points shown, Grid-only surface', () => {
+  const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const se = rd('sceneeditor.js'), css = rd('sceneeditor.css'), al = rd('assetlib.js'), so = rd('sceneobjects.js'), sl = rd('sceneland.js'), app = rd('app.js');
+  // 1. the toolbar never spills over the title: it scrolls, and closes up when it would not fit
+  assert.ok(/\.ozse-tools\{[^}]*overflow-x:auto/.test(css) && !/\.ozse-tools\{[^}]*justify-content:flex-end/.test(css), 'tools scroll, not spill left');
+  assert.ok(se.includes("root.classList.add('tight')") && se.includes("root.classList.add('tighter')"), 'layout() closes the toolbar up');
+  // 2. stones, structures and other meshes get pictures in the palette too, while the Asset Library itself is closed
+  assert.ok(/want\(e, img, pic\) \{ if \(e && e\.id\) wantThumb/.test(al), 'thumbs.want takes every kind of entry');
+  assert.ok(!/meshOf\(e, 'thumb'\); if \(box\.hidden\)/.test(al) && al.includes("meshOf(e, 'thumb'); if (!thumbLive())"), 'mesh pictures go on while any list wants them');
+  // 3. a second click on the tool in use puts it down
+  assert.ok(se.includes("toolNow() === a ? 'select' : a"), 'tool toggles off');
+  // 4. the stream being drawn shows its points on the view
+  assert.ok(sl.includes('window.sceneDraftCourse') && so.includes('window.sceneDraftCourse()'), 'draft course drawn by the marker layer');
+  // 5. a surface menu with Grid only
+  assert.strictEqual(C.GROUNDS[0].id, 'grid'); assert.ok(se.includes("case 'surface': showMenu(b, surfaceMenu())"));
+  assert.ok(app.includes('uniform vec3 uGridOnly') && app.includes('S.groundGrid?1:0') && app.includes('!S.groundGrid&&typeof drawGrass'), 'the shader rules the ground and the grass stays off');
+});

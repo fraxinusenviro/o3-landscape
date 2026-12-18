@@ -108,3 +108,13 @@ test('1.86.2 polish: toolbar fits, previews for every asset, tools toggle, strea
   assert.strictEqual(C.GROUNDS[0].id, 'grid'); assert.ok(se.includes("case 'surface': showMenu(b, surfaceMenu())"));
   assert.ok(app.includes('uniform vec3 uGridOnly') && app.includes('S.groundGrid?1:0') && app.includes('!S.groundGrid&&typeof drawGrass'), 'the shader rules the ground and the grass stays off');
 });
+
+test('1.86.3 touch: a finger on an object (or the selection, with Move/Turn/Resize) holds it and the view stays still', () => {
+  const so = read('sceneobjects.js'), app = read('app.js');
+  assert.ok(so.includes('window.sceneHolding = () => !!(SC.press && !SC.press.view)'), 'the scene says when a finger holds something');
+  assert.ok(so.includes("const view = touch && !p.id && !(SC.mode !== 'select' && SC.sel.size)"), 'empty ground with plain Select is left to the view');
+  assert.ok(so.includes('if (P.view) { SC.press = null; return; }'), 'a drag on empty ground becomes the view’s pan');
+  assert.ok(/navToolHasLeft=\(\)=>[^;]*sceneHolding\(\)/.test(app), 'grab navigation leaves a held finger alone');
+  assert.ok(app.includes('if(navToolHasLeft())return; // one finger paints'), 'and so does the one-finger look');
+  assert.ok(so.includes("e.pointerType === 'touch') { // a fingertip covers more than a cursor"), 'touch picks within ~32 px on screen');
+});

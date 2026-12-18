@@ -467,7 +467,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function pickAt(e) {
     const [nx, ny] = ndcOf(e), v = getCameraView(), hit = surfaceHit(nx, ny, { view: v, far: Math.max(3000, Math.max(S.width, S.depth) * 3) }), d = rayDir(nx, ny, v), c = S.camera;
     const items = AD.list().filter((it) => !it.hidden).map((it) => ({ id: it.id, x: it.x, y: heightAt(it.x, it.z), z: it.z, size: it.size }));
-    return { id: C.pick(items, { o: [c.x, c.y, c.z], d }, hit), ground: hit ? [hit[0], hit[2]] : null };
+    let id = C.pick(items, { o: [c.x, c.y, c.z], d }, hit);
+    if (!id && e.pointerType === 'touch') { // a fingertip covers more than a cursor: the object whose stem is nearest the touch on screen, within ~32 px
+      const r = canvas.getBoundingClientRect(), M = cameraMats(), tx = e.clientX - r.left, ty = e.clientY - r.top; let best = 32 * 32;
+      for (const it of items) { for (const f of [0.1, 0.5]) { const s = toScreen(M, it.x, it.y + it.size * f, it.z, r); if (!s) continue; const dd = (s[0] - tx) ** 2 + (s[1] - ty) ** 2; if (dd < best) { best = dd; id = it.id; } } } }
+    return { id, ground: hit ? [hit[0], hit[2]] : null };
   }
   // The ground under the cursor for a drag: the terrain, or failing that the level plane through where the drag began.
   function dragGround(e, y0) { const [nx, ny] = ndcOf(e), g = groundAt(nx, ny); if (g) return g; const d = rayDir(nx, ny), c = S.camera; if (Math.abs(d[1]) < 1e-3) return null; const t = (y0 - c.y) / d[1]; return t > 0 && t < 5000 ? [c.x + d[0] * t, c.z + d[2] * t] : null; }
@@ -478,8 +482,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (SC.tool !== 'select' || playing() || locked() || e.button !== 0 || e.altKey) return false;
     if (e.pointerType === 'touch' && SC.press) { SC.press = SC.drag = null; return false; } // a second finger: the view's
     S.clicked = true; $o('centerPrompt') && $o('centerPrompt').classList.add('hidden'); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
-    const p = pickAt(e); SC.press = { x: e.clientX, y: e.clientY, hit: p.id, ground: p.ground, add: e.shiftKey, toggle: e.ctrlKey || e.metaKey, pid: e.pointerId }; SC.drag = null; e.preventDefault(); return true;
+    const p = pickAt(e), touch = e.pointerType === 'touch';
+    // On a touch screen one finger also moves the view (app.js grab navigation). The press keeps the finger, and the view stays
+    // still, when it has something to act on: an object under the finger, or a selection to move, turn or resize. On empty
+    // ground with plain Select, it is a tap (select nothing) until it moves, and then it is the view's: the finger pans.
+    const view = touch && !p.id && !(SC.mode !== 'select' && SC.sel.size);
+    SC.press = { x: e.clientX, y: e.clientY, hit: p.id, ground: p.ground, add: e.shiftKey, toggle: e.ctrlKey || e.metaKey, pid: e.pointerId, touch, view }; SC.drag = null; e.preventDefault(); return true;
   };
+  /** A finger is holding an object or the selection (app.js: the view leaves that finger alone). */
+  window.sceneHolding = () => !!(SC.press && !SC.press.view);
   window.sceneClick = function () { if (playing() || locked()) return false; if (SC.tool === 'select') return true; return false; };
   function startDrag(e) {
     const P = SC.press, mode = SC.mode; let kind = mode === 'select' ? (P.hit ? 'move' : 'box') : mode;
@@ -510,7 +521,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (changed.length) write(label, changed.map((p) => ({ id: p.id, x: p.x, z: p.z, yaw: p.yaw, scale: p.scale })));
     void e;
   }
-  window.addEventListener('pointermove', (e) => { const P = SC.press; if (!P || e.pointerId !== P.pid) return; if (!SC.drag) { if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 5) return; startDrag(e); } dragTo(e); });
+  window.addEventListener('pointermove', (e) => { const P = SC.press; if (!P || e.pointerId !== P.pid) return;
+    if (!SC.drag) { const d = Math.hypot(e.clientX - P.x, e.clientY - P.y); if (d < (P.touch ? 8 : 5)) return; if (P.view) { SC.press = null; return; } startDrag(e); } dragTo(e); });
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (!SC.press || e.pointerId !== SC.press.pid) return; if (ev === 'pointercancel') { SC.press = SC.drag = null; return; } endDrag(e); });
 
   /* ---------------------------------------------------------------- the markers: a 2D layer over the view */

@@ -2323,7 +2323,7 @@ function orbitZoom(f){S.orbit.dist=clamp(S.orbit.dist*f,12,Math.max(S.width,S.de
  * is put where the middle of the view meets the surface, so the navigator and the keys turn about what is looked at. */
 const grabNav=()=>S.mode==='orbit'&&NAVG.style==='grab';
 const navLocked=()=>typeof viewLocked==='function'&&viewLocked();
-const navToolHasLeft=()=>typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing();
+const navToolHasLeft=()=>typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing()||typeof sceneHolding==='function'&&sceneHolding(); // sceneobjects.js: a finger moving, turning or resizing objects
 const navMod=e=>!!(e&&(e.shiftKey||e.ctrlKey||e.metaKey))||S.keys.has(' ');
 const navNdc=(cx,cy)=>{const r=canvas.getBoundingClientRect();return[(cx-r.left)/r.width*2-1,1-(cy-r.top)/r.height*2];};
 const navFar=()=>Math.max(3000,Math.max(S.width,S.depth)*3),navMaxOut=()=>Math.max(S.width,S.depth)*2.2;
@@ -2425,7 +2425,7 @@ canvas.addEventListener('touchmove',e=>{e.preventDefault();const prev=new Map(TO
     else if(S.mode==='orbit'){orbitZoom(o.span/Math.max(n.span,1));orbitPan(n.mx-o.mx,n.my-o.my);let da=n.ang-o.ang;da=((da+Math.PI)%TAU+TAU)%TAU-Math.PI;S.camera.yaw+=da;}
     else if(S.mode==='fly'){const f=forwardVector(),d=(n.span-o.span)*.08*Math.max(1,S.speed/4);S.camera.x=clamp(S.camera.x+f[0]*d,-S.width*.485,S.width*.485);S.camera.z=clamp(S.camera.z+f[2]*d,-S.depth*.485,S.depth*.485);S.camera.y=Math.max(heightAt(S.camera.x,S.camera.z)+2.1,S.camera.y+f[1]*d);setMouseLook(0,0);}
     TOUCH.two=n;return;}
-  if(typeof PAINT!=='undefined'&&PAINT.active||typeof earthBrushing==='function'&&earthBrushing()||typeof viewDrawing==='function'&&viewDrawing())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
+  if(navToolHasLeft())return; // one finger paints (pointer events, paint.js) or sculpts (earthworks.js)
   if(grabNav()){const p=[...TOUCH.pts.values()][0];if(p&&NAVG.g&&NAVG.g.kind==='pan')navMove(p.x,p.y);return;}
   for(const t of e.changedTouches){const p=prev.get(t.identifier);if(p)setMouseLook((t.clientX-p.x)*1.3,(t.clientY-p.y)*1.3);}},{passive:false});
 const touchEnd=e=>{for(const t of e.changedTouches)TOUCH.pts.delete(t.identifier);if(TOUCH.pts.size<2)TOUCH.two=null;else TOUCH.two=twoOf();

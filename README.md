@@ -94,6 +94,13 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.86.3: moving objects by touch
+
+- On a touch screen, a finger on an object (or, with Move, Turn or Resize, anywhere while something is selected) now holds
+  it and the view stays still; before, the view panned under the finger at the same time, so the object hardly moved.
+  On empty ground with Select, one finger still pans the view; a tap there still clears the selection.
+- A fingertip picks the object whose stem is nearest the touch on screen (within about 32 px) when it misses the object itself.
+
 ### 1.86.2: Scene Editor polish
 
 - The toolbar no longer runs over the scene's name on an iPad: it closes up (labels, then spacing) and, failing that, scrolls.

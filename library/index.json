@@ -1014,6 +1014,382 @@
         "modelled"
       ],
       "licence": "© Fraxinus"
+    },
+    {
+      "id": "myrica_gale_a",
+      "name": "Sweet gale A (Myrica gale)",
+      "role": "heath",
+      "file": "myrica_gale_a.glb",
+      "far": "myrica_gale_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.252,
+        1.531
+      ],
+      "triangles": 59700,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "myrica_gale_b",
+      "name": "Sweet gale B (Myrica gale)",
+      "role": "heath",
+      "file": "myrica_gale_b.glb",
+      "far": "myrica_gale_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.02,
+        1.247
+      ],
+      "triangles": 59730,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "chamaedaphne_calyculata_a",
+      "name": "Leatherleaf A (Chamaedaphne calyculata)",
+      "role": "heath",
+      "file": "chamaedaphne_calyculata_a.glb",
+      "far": "chamaedaphne_calyculata_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.755,
+        0.922
+      ],
+      "triangles": 98016,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "chamaedaphne_calyculata_b",
+      "name": "Leatherleaf B (Chamaedaphne calyculata)",
+      "role": "heath",
+      "file": "chamaedaphne_calyculata_b.glb",
+      "far": "chamaedaphne_calyculata_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.649,
+        0.793
+      ],
+      "triangles": 96504,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "rhododendron_groenlandicum_a",
+      "name": "Labrador tea A (Rhododendron groenlandicum)",
+      "role": "heath",
+      "file": "rhododendron_groenlandicum_a.glb",
+      "far": "rhododendron_groenlandicum_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.912,
+        1.115
+      ],
+      "triangles": 92322,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "rhododendron_groenlandicum_b",
+      "name": "Labrador tea B (Rhododendron groenlandicum)",
+      "role": "heath",
+      "file": "rhododendron_groenlandicum_b.glb",
+      "far": "rhododendron_groenlandicum_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.965,
+        1.18
+      ],
+      "triangles": 93258,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "cornus_sericea_a",
+      "name": "Red-osier dogwood A (Cornus sericea)",
+      "role": "heath",
+      "file": "cornus_sericea_a.glb",
+      "far": "cornus_sericea_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.814,
+        2.217
+      ],
+      "triangles": 52536,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "cornus_sericea_b",
+      "name": "Red-osier dogwood B (Cornus sericea)",
+      "role": "heath",
+      "file": "cornus_sericea_b.glb",
+      "far": "cornus_sericea_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.592,
+        1.946
+      ],
+      "triangles": 48216,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "cornus_sericea_winter",
+      "name": "Red-osier dogwood winter (Cornus sericea)",
+      "role": "heath",
+      "file": "cornus_sericea_winter.glb",
+      "far": "cornus_sericea_winter_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.767,
+        2.16
+      ],
+      "triangles": 12600,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "heath"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "osmunda_spectabilis_a",
+      "name": "Royal fern A (Osmunda spectabilis)",
+      "role": "fern",
+      "file": "osmunda_spectabilis_a.glb",
+      "far": "osmunda_spectabilis_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.185,
+        1.448
+      ],
+      "triangles": 45944,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "fern"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "osmunda_spectabilis_b",
+      "name": "Royal fern B (Osmunda spectabilis)",
+      "role": "fern",
+      "file": "osmunda_spectabilis_b.glb",
+      "far": "osmunda_spectabilis_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.895,
+        1.093
+      ],
+      "triangles": 37016,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "fern"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "symplocarpus_foetidus_a",
+      "name": "Skunk cabbage A (Symplocarpus foetidus)",
+      "role": "forb",
+      "file": "symplocarpus_foetidus_a.glb",
+      "far": "symplocarpus_foetidus_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.579,
+        0.708
+      ],
+      "triangles": 13398,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "forb"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "symplocarpus_foetidus_b",
+      "name": "Skunk cabbage B (Symplocarpus foetidus)",
+      "role": "forb",
+      "file": "symplocarpus_foetidus_b.glb",
+      "far": "symplocarpus_foetidus_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.551,
+        0.673
+      ],
+      "triangles": 13398,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "forb"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "schoenoplectus_tabernaemontani_a",
+      "name": "Softstem bulrush A (Schoenoplectus tabernaemontani)",
+      "role": "rush",
+      "file": "schoenoplectus_tabernaemontani_a.glb",
+      "far": "schoenoplectus_tabernaemontani_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.694,
+        2.07
+      ],
+      "triangles": 13996,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "rush"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "schoenoplectus_tabernaemontani_b",
+      "name": "Softstem bulrush B (Schoenoplectus tabernaemontani)",
+      "role": "rush",
+      "file": "schoenoplectus_tabernaemontani_b.glb",
+      "far": "schoenoplectus_tabernaemontani_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        1.434,
+        1.753
+      ],
+      "triangles": 13996,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "rush"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "nuphar_variegata_a",
+      "name": "Yellow pond-lily A (Nuphar variegata)",
+      "role": "forb",
+      "file": "nuphar_variegata_a.glb",
+      "far": "nuphar_variegata_a_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.178,
+        0.218
+      ],
+      "triangles": 19358,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "forb",
+        "floating"
+      ],
+      "licence": "© Fraxinus"
+    },
+    {
+      "id": "nuphar_variegata_b",
+      "name": "Yellow pond-lily B (Nuphar variegata)",
+      "role": "forb",
+      "file": "nuphar_variegata_b.glb",
+      "far": "nuphar_variegata_b_far.glb",
+      "near": 9,
+      "view": 70,
+      "share": 0,
+      "height": [
+        0.17,
+        0.208
+      ],
+      "triangles": 19358,
+      "source": "OZONE structural wetlands",
+      "tags": [
+        "wetland",
+        "modelled",
+        "forb",
+        "floating"
+      ],
+      "licence": "© Fraxinus"
     }
   ]
 }

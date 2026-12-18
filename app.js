@@ -1291,8 +1291,15 @@ const STRATA={tree:7,tallShrub:2,low:.5};
  * grew (g.site) and the placed ones are appended to them, so moving, turning, resizing, hiding or deleting a placed item lays
  * the placed items out again (applyPlaced) and leaves the forest as it stands. A hidden item has no instance. */
 const PLACED_LAYER={rock:null};
+function wetlandPlacedHeight(it){
+  if(it.item.startsWith('lib_nuphar_variegata_') && typeof waterDepthAt==='function'){
+    const depth=waterDepthAt(it.x,it.z);
+    if(depth>=0)return heightAt(it.x,it.z)+depth*S.ve;
+  }
+  return heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03);
+}
 function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of S.placed){if(it.hidden||!SPECIES[it.item])continue;const gs=groupsOf(it.item==='rock'&&rk?rk(it.scale,it.x,it.z):it.item);if(!gs.length)continue;
-    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
+    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,wetlandPlacedHeight(it),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
 function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
     if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;
     g.placedFrom=g.site.length/8;g.placedData=g.data;});updateLOD(true);SHADOW.dirty=true;} // the placed instances follow the site's (herotrees.js: the nearest may be drawn at the hero level)

@@ -94,6 +94,24 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.87: Scene Editor laid out like a scene designer; one tree, one look at every distance
+
+- **Tool rail** on the view's left edge (Select, Move, Turn, Resize · Place, Scatter, Erase · Terrain, Water); the top bar
+  keeps the scene's actions.
+- **Move gizmo**: a red X arrow and a blue Z arrow (drag along one axis), a square for free movement; constant size on
+  screen, finger-sized hit areas, the view stays still under the finger, one Undo step per drag.
+- **Asset shelf** under the view: search, categories, region, picture size, grid or list, fold, drag its edge to resize.
+  The Outliner has the left column, the Inspector the right.
+- **Show grid** over any surface (Grid only stays). **Axis widget** in the corner (tap an axis to look along it), **Top**
+  and **3D** views. Orthographic projection is not offered (the renderer assumes a perspective eye throughout).
+- **Inspector with nothing selected**: Terrain (Shuffle, relief, surface, grid), Water (groundwater, ponds, streams) and
+  Light (hour, presets).
+- **Levels of detail**: the colour shifts between distances were the "Show level of detail" diagnostic tint, which had
+  been saved and came back on every visit; it is no longer saved, and while it is on a chip says so with **Turn off**.
+  The far level of broadleaves is now sprays rather than a smooth crown shell (far 823 → 1,996 triangles on average,
+  mid +31 %). In the Scene Editor the near level reaches 90 m (60 m on touch) and up to 8–16 trees (3 on touch) are drawn
+  at full detail within 60 m (40 m on touch).
+
 ### 1.86.3: moving objects by touch
 
 - On a touch screen, a finger on an object (or, with Move, Turn or Resize, anywhere while something is selected) now holds

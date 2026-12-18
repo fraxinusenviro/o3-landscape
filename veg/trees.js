@@ -1838,8 +1838,12 @@
     // and the survivors grown to cover the same crown.
     const budget = (tufts ? CARD_BUDGET.tuft : shoots ? CARD_BUDGET.shoot : conifer ? CARD_BUDGET.conifer : CARD_BUDGET.broadleaf) * detail;
     const smallK = clamp((5 - H) / 3, 0, 1); // a small tree or a shrub has few cards to begin with: its coarser levels keep more of them, so it does not fall to a stem and a lump
-    const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : tufts && cards[0].brush ? 0.85 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.17) + (conifer ? 0.3 : 0.2) * smallK][lod];
-    const grow = [1, 1.3, 1.75][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
+    // (1.87: a broadleaf's middle and far levels cross their sprays as the near level does — one card alone faded out edge-on — and
+    // the far level keeps nearly twice the sprays it did, grown less, about a smaller core (0.98 → 0.72): it read as a smooth dark
+    // hull with a few sprays poking out of it, unlike the same tree a step nearer. LOD_CEIL still holds: the cards give way.)
+    const crossLeaf = lod > 0 && !conifer;
+    const frac = [Math.min(1, budget / Math.max(1, cards.length)), (shoots ? 0.62 : tufts && cards[0].brush ? 0.85 : conifer ? 0.5 : 0.45) + (conifer ? 0.25 : 0.12) * smallK, (shoots ? 0.25 : conifer ? 0.2 : 0.32) + (conifer ? 0.3 : 0.2) * smallK][lod];
+    const grow = [1, 1.3, conifer ? 1.75 : 1.5][lod] * (lod === 0 ? Math.min(1.45, 1 / Math.sqrt(Math.max(frac, 0.2))) : 1) * (lod > 0 ? Math.pow(Math.min(1, budget / Math.max(1, cards.length)), -0.25) : 1);
     const open = !!(P.branching.scaffold && P.branching.scaffold.limbs > 0); // an open-grown crown on scaffold limbs is seen into from below: no core near, a small one at the middle level
     if (conifer) {
       // A pine's crown is open, its foliage in clumps at the branch ends: only a small core stands in for the far side.
@@ -1850,7 +1854,7 @@
       else if (lod > 0 && tufts) broadleafCore(M, sk, cards, (lod === 1 ? 0.5 : 0.66) * (1 - 0.3 * smallK), 1, lod === 2); // (1.86: from 0.6 and 0.85: far off a pine was a smooth dark ball)
       else if (lod > 0) coniferCore(M, sk, rng, (lod === 1 ? 0.62 : 0.9) * (shoots ? (lod === 1 ? 0.55 : 0.8) : 1) * (1 - 0.3 * smallK), lod === 2);
       else if (H > 4 && P.foliage.kind !== 'fascicle' && !shoots) coniferCore(M, sk, rng, 0.32, false); // the dark inside of the crown, seen through the sprays (a spruce's own shoots fill it)
-    } else if (!(lod === 0 && (H < 10 || open))) broadleafCore(M, sk, cards, [0.45, 0.8, 0.98][lod] * (lod ? 1 - 0.3 * smallK : 1) * (open && lod === 1 ? 0.6 : 1), lod === 2 ? 1 : 1, lod === 2);
+    } else if (!(lod === 0 && (H < 10 || open))) broadleafCore(M, sk, cards, [0.45, 0.8, 0.72][lod] * (lod ? 1 - 0.3 * smallK : 1) * (open && lod === 1 ? 0.6 : 1), lod === 2 ? 1 : 1, lod === 2);
     // A crown of a few clusters keeps them all at every level: there is no core behind them, and dropping most would leave a bare stem.
     const keepF = !conifer && cards.length <= 30 ? (lod === 2 ? Math.min(1, 16 / cards.length) : 1) : lod === 0 ? frac : Math.max(frac * Math.min(1, budget / Math.max(1, cards.length)), !conifer ? Math.min(1, 12 / cards.length) : 0);
     // Under the level's ceiling (LOD_CEIL): where the wood and the cards together would pass it (an open-grown or an old crown, a
@@ -1859,11 +1863,11 @@
     const cross = brushes ? (lod === 0 ? 2 : 1) : tufts ? 3 - lod : shoots ? (lod === 0 ? 2 : 1) : undefined, sel = cards.filter((c) => c.keep < keepF);
     let kf = keepF;
     if (sel.length) {
-      const n0 = M.n; drawCard(M, sk, sel[0], regions, grow, lod === 0, 1, cross);
+      const n0 = M.n; drawCard(M, sk, sel[0], regions, grow, lod === 0 || crossLeaf, 1, cross);
       const per = (M.n - n0) / 3, room = LOD_CEIL[lod] - M.n / 3;
       if (per > 0 && per * (sel.length - 1) > room) { const ks = sel.slice(1).map((c) => c.keep).sort((a, b) => a - b); kf = ks[clamp(Math.floor(room / per), 0, ks.length - 1)]; }
     }
-    for (let i = 1; i < sel.length; i++) if (sel[i].keep < kf) drawCard(M, sk, sel[i], regions, grow, lod === 0, 1, cross);
+    for (let i = 1; i < sel.length; i++) if (sel[i].keep < kf) drawCard(M, sk, sel[i], regions, grow, lod === 0 || crossLeaf, 1, cross);
     return M;
   }
 

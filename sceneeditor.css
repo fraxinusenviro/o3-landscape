@@ -1,5 +1,6 @@
-/* OZONE LANDSCAPE — the Scene Editor (sceneeditor.js): a top bar, the asset palette on the left, the outliner and inspector on
- * the right and a status line, round Studio's own view (#app, inset into the room between them). Prefix `ozse-`. */
+/* OZONE LANDSCAPE — the Scene Editor (sceneeditor.js): a top bar, the outliner on the left, the inspector on the right, the asset
+ * shelf under the view and a status line, round Studio's own view (#app, inset into the room between them), with the tool rail
+ * and the axis gizmo floating on the view. Prefix `ozse-`. */
 .ozse{position:fixed;inset:0;z-index:21;pointer-events:none;color:var(--ink,#e9f2ed);font-family:'DM Sans',system-ui,sans-serif;font-size:12px;--se-bg:#0c1a18;--se-bg2:#11231f;--se-line:#ffffff1a;--se-lime:#c9ee9d;--se-dim:#93a8a0}
 .ozse[hidden]{display:none}
 .ozse>*{pointer-events:auto}
@@ -12,6 +13,9 @@ body.oz-scene #app .topbar,body.oz-scene #app .stu-ribbon,body.oz-scene #app .st
 body.oz-scene #app .vt-strip,body.oz-scene #app .footer,body.oz-scene #buildDock,body.oz-scene #app .telemetry-panel,body.oz-scene #app .minimap-wrap,body.oz-scene #app #toolBar,body.oz-scene #app .side-panel,body.oz-scene #app .expand-control,
 body.oz-scene #app .stu-status,body.oz-scene #app .oz-explore-back,body.oz-scene #app .center-prompt,body.oz-scene #app .reticle,body.oz-scene #app .xray-legend,body.oz-scene .ozn-hud{display:none!important}
 body.oz-scene #app .stu-view{border-radius:0}
+/* Studio's navigator keeps to the view's bottom right, under the axis gizmo and clear of the rail, whatever the view's height */
+body.oz-scene #app .navigator{left:auto!important;top:auto!important;right:8px!important;bottom:8px!important;transform:scale(.78)!important;transform-origin:bottom right!important;z-index:4}
+body.oz-scene[data-scene-layout=phone] #app .navigator{transform:scale(.62)!important}
 body.oz-scene #world{outline:1px solid #ffffff12}
 
 /* ---- the top bar ---- */
@@ -39,9 +43,24 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse-phone{display:none!important}
 @media(min-width:1560px){.ozse-grp:first-child .ozse-tb span,.ozse-grp:nth-child(2) .ozse-tb span{display:inline}.ozse-tb kbd{display:none}}
 
-/* ---- the palette ---- */
-.ozse-pal{position:absolute;left:0;top:var(--ozse-t,52px);bottom:var(--ozse-b,26px);width:280px;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px calc(10px + env(safe-area-inset-left));background:var(--se-bg2);border-right:1px solid var(--se-line);box-sizing:border-box;min-height:0}
-.ozse-pal-head,.ozse-sec-head{display:flex;align-items:center;gap:8px}.ozse-pal-head small,.ozse-sec-head small{color:var(--se-dim);font-size:10.5px;margin-right:auto}
+/* ---- the asset shelf, under the view between the outliner and the inspector ---- */
+.ozse-shelf{position:absolute;left:var(--ozse-l,240px);right:var(--ozse-r,300px);bottom:var(--ozse-s,26px);height:240px;display:flex;flex-direction:column;gap:6px;padding:4px 10px 6px;background:var(--se-bg2);border-top:1px solid var(--se-line);box-sizing:border-box;min-height:0}
+.ozse-shelf.shut{height:auto}.ozse-shelf.shut .ozse-shelf-cats,.ozse-shelf.shut .ozse-grid{display:none}.ozse-shelf.shut .ozse-shut svg{transform:rotate(180deg)}
+.ozse-grip{position:absolute;left:0;right:0;top:-7px;height:14px;cursor:ns-resize;touch-action:none;z-index:2}
+.ozse-grip::after{content:'';position:absolute;left:50%;top:5px;width:46px;height:4px;margin-left:-23px;border-radius:2px;background:#ffffff2e;transition:background .12s}.ozse-grip:hover::after,.ozse-grip.on::after{background:var(--se-lime)}
+.ozse-shelf-head{display:flex;align-items:center;gap:8px;min-height:36px;min-width:0}
+.ozse-shelf-head h3{flex:0 0 auto}.ozse-paln{flex:0 0 auto;color:var(--se-dim);font-size:10.5px;white-space:nowrap}
+.ozse-sec-head{display:flex;align-items:center;gap:8px}.ozse-sec-head small{color:var(--se-dim);font-size:10.5px;margin-right:auto}
+.ozse-shelf-head,.ozse-shelf-cats{flex:0 0 auto}
+.ozse-shelf-head .ozse-search{flex:0 1 230px;min-width:150px}
+.ozse-shelf-cats{display:flex;align-items:center;gap:10px;min-width:0}
+.ozse-shelf-cats .ozse-chips{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:1px 0}.ozse-shelf-cats .ozse-chips::-webkit-scrollbar{display:none}
+.ozse-shelf-cats .ozse-chip{flex:0 0 auto;padding:6px 11px;font-size:11.5px}
+.ozse-shelf-cats .ozse-region{flex:0 0 210px}
+.ozse-csize{display:flex;align-items:center;gap:5px;flex:0 0 auto;color:var(--se-dim)}.ozse-csize input{width:86px;accent-color:var(--se-lime)}
+.ozse-vseg{display:flex;flex:0 0 auto;padding:2px;border-radius:8px;border:1px solid #ffffff1c}.ozse-vseg button{width:30px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:#cfdcd5;display:grid;place-items:center}.ozse-vseg button.on{background:var(--se-lime);color:#0b1714}
+.ozse-shut,.ozse-x{flex:0 0 32px;height:32px;padding:0;border:1px solid #ffffff22;border-radius:8px;background:transparent;color:#cfdcd5;display:grid;place-items:center}.ozse-shut:hover,.ozse-x:hover{border-color:var(--se-lime);color:#fff}
+.ozse-x{flex-basis:28px;height:28px}
 .ozse-search{display:flex;align-items:center;gap:6px;height:32px;padding:0 9px;border-radius:8px;border:1px solid #ffffff26;background:#07121180;color:var(--se-dim)}
 .ozse-search:focus-within{border-color:var(--se-lime)}.ozse-search input{flex:1;min-width:0;border:0;background:transparent;color:#fff;font-size:12.5px;outline:0;height:100%}
 .ozse-search.small{height:28px}
@@ -50,25 +69,29 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse-chip small{font-size:9.5px;opacity:.6}.ozse-chip:hover{border-color:#c9ee9d99}.ozse-chip.on{background:var(--se-lime);border-color:var(--se-lime);color:#0a1716;font-weight:700}
 .ozse-region{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--se-dim)}.ozse-region[hidden]{display:none}
 .ozse-region select{flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid #ffffff2b;background:#0f2420;color:#e9f2ed;font-size:11.5px}
-.ozse-grid{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;align-content:start;padding:1px 2px 6px 0;scrollbar-width:thin;scrollbar-color:#576d67 transparent}
-.ozse-card{position:relative;display:flex;flex-direction:column;gap:3px;padding:4px 4px 6px;border:1px solid #ffffff16;border-radius:8px;background:#ffffff06;cursor:grab;user-select:none;-webkit-user-select:none;min-width:0}
+.ozse-grid{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ozse-card,96px),1fr));gap:8px;align-content:start;padding:1px 2px 6px 0;scrollbar-width:thin;scrollbar-color:#576d67 transparent;-webkit-overflow-scrolling:touch}
+.ozse-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:5px 5px 7px;touch-action:pan-y;border:1px solid #ffffff16;border-radius:8px;background:#ffffff06;cursor:grab;user-select:none;-webkit-user-select:none;min-width:0}
 .ozse-card:hover{border-color:#c9ee9d88}.ozse-card.on{border-color:var(--se-lime);background:#c9ee9d18;box-shadow:inset 0 0 0 1px var(--se-lime)}.ozse-card:focus-visible{outline:2px solid var(--se-lime);outline-offset:1px}
 .ozse-card:active{cursor:grabbing}
 .ozse-pic{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:6px;overflow:hidden;background:linear-gradient(160deg,#243f38,#12241f);color:#86a898}
 .ozse-pic[data-cat=rocks]{background:linear-gradient(160deg,#3d423f,#1a1f1d)}.ozse-pic[data-cat=structures],.ozse-pic[data-cat=imported]{background:linear-gradient(160deg,#3a3f4a,#181b22)}
 .ozse-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}.ozse-pic.has .ozse-glyph{visibility:hidden}
-.ozse-card-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}.ozse-card-t b{font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ozse-card-t small{font-size:9px;color:#8ea39b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
-.ozse-star{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border:0;border-radius:11px;background:#071211b3;color:#cfe0d8;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.ozse-card-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}.ozse-card-t b{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ozse-card-t small{font-size:9px;color:#8ea39b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.ozse-star{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;border:0;border-radius:14px;background:#071211b3;color:#cfe0d8;display:grid;place-items:center;opacity:0;transition:opacity .12s}
 .ozse-card:hover .ozse-star,.ozse-star.on,.ozse-star:focus-visible{opacity:1}.ozse-star.on{color:#ffd76a}.ozse-star.on svg{fill:currentColor}
+/* the list: a row each, a small picture */
+.ozse-grid.list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px}.ozse-grid.list .ozse-card{flex-direction:row;align-items:center;gap:8px;padding:4px 30px 4px 4px}.ozse-grid.list .ozse-pic{flex:0 0 44px;width:44px;aspect-ratio:1}.ozse-grid.list .ozse-card-t b{font-size:12px}.ozse-grid.list .ozse-star{top:50%;margin-top:-11px;opacity:.7}
 .ozse-more{grid-column:1/-1;margin:4px 0;color:var(--se-dim);font-size:11px;line-height:1.4;text-align:center}
-.ozse-hand{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:8px;border:1px solid #c9ee9d33;background:#c9ee9d0d;font-size:11.5px;min-height:20px}
-.ozse-hand small{font-size:9.5px;letter-spacing:1px;color:var(--se-dim)}.ozse-hand b{color:#e9f7da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozse-hand{flex:1 1 0;min-width:0;display:flex;align-items:baseline;gap:6px;padding:0 4px;font-size:11.5px;white-space:nowrap;overflow:hidden}.ozse-hand.has{align-self:stretch;align-items:center;padding:0 10px;border-radius:8px;border:1px solid #c9ee9d33;background:#c9ee9d0d}
+.ozse-hand small{font-size:9.5px;letter-spacing:1px;color:var(--se-dim);overflow:hidden;text-overflow:ellipsis}.ozse-hand b{color:#e9f7da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ozse-hand small+b+small{display:none}
 
-/* ---- the outliner and the inspector ---- */
-.ozse-side{position:absolute;right:0;top:var(--ozse-t,52px);bottom:var(--ozse-b,26px);width:300px;display:flex;flex-direction:column;background:var(--se-bg2);border-left:1px solid var(--se-line);box-sizing:border-box;min-height:0;padding-right:env(safe-area-inset-right)}
+/* ---- the outliner (left) and the inspector (right), each the full height ---- */
+.ozse-outl{position:absolute;left:0;top:var(--ozse-t,52px);bottom:var(--ozse-s,26px);width:240px;display:flex;flex-direction:column;background:var(--se-bg2);border-right:1px solid var(--se-line);box-sizing:border-box;min-height:0;padding-left:env(safe-area-inset-left)}
+.ozse-outl .ozse-out{flex:1 1 auto;border-bottom:0}
+.ozse-side{position:absolute;right:0;top:var(--ozse-t,52px);bottom:var(--ozse-s,26px);width:300px;display:flex;flex-direction:column;background:var(--se-bg2);border-left:1px solid var(--se-line);box-sizing:border-box;min-height:0;padding-right:env(safe-area-inset-right)}
 .ozse-out{flex:1 1 50%;min-height:120px;display:flex;flex-direction:column;gap:7px;padding:10px;border-bottom:1px solid var(--se-line)}
 .ozse-tree{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#576d67 transparent}
-.ozse-row{display:flex;align-items:center;gap:6px;min-height:26px;padding:0 4px 0 2px;border-radius:5px;cursor:pointer;font-size:12px}
+.ozse-row{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 4px 0 2px;border-radius:5px;cursor:pointer;font-size:12px}
 .ozse-row:hover{background:#ffffff0c}.ozse-row:focus-visible{outline:1px solid var(--se-lime)}
 .ozse-row.gh b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ozse-row.gh small{color:var(--se-dim);font-size:10.5px;font-variant-numeric:tabular-nums}
 .ozse-row.gh.has b{color:var(--se-lime)}.ozse-row.off{opacity:.5}
@@ -77,7 +100,7 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse-caret{width:18px;height:18px;padding:0;border:0;background:transparent;color:#a9bdb5;display:grid;place-items:center}.ozse-g.shut .ozse-caret svg{transform:rotate(-90deg)}
 .ozse-eye{width:24px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:#a9bdb5;display:grid;place-items:center}.ozse-eye:hover{background:#ffffff14;color:#fff}.ozse-eye.mixed{color:var(--se-lime)}
 .ozse-none{margin:6px 2px;color:var(--se-dim);font-size:11.5px;line-height:1.5}.ozse-none.small{font-size:10.5px;padding-left:24px}
-.ozse-insp{flex:1 1 50%;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:10px 12px 14px}
+.ozse-insp{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:10px 12px 14px}
 .ozse-what{display:flex;flex-direction:column;gap:2px}.ozse-what b{font-size:14px;color:#f1f7f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ozse-what small{font-size:11px;color:var(--se-dim)}
 .ozse-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .ozse-fields label{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#a9bdb5;min-width:0}.ozse-fields label span{color:#7f958c;font-size:9.5px}.ozse-fields .wide{grid-column:1/-1}
@@ -89,7 +112,7 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse .ozh-btn{--env:#c9ee9d}.ozse .ozh-btn.danger:hover{border-color:#ff8f7a;color:#ffb3a4}
 
 /* ---- the brush's options, over the view's top left ---- */
-.ozse-opts{position:absolute;left:calc(var(--ozse-l,280px) + 10px);top:calc(var(--ozse-t,52px) + 10px);width:250px;display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:10px;background:#0b1917e6;border:1px solid #c9ee9d44;backdrop-filter:blur(6px);box-shadow:0 10px 30px #0006}
+.ozse-opts{position:absolute;left:calc(var(--ozse-l,240px) + 72px);top:calc(var(--ozse-t,52px) + 10px);width:250px;display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:10px;background:#0b1917e6;border:1px solid #c9ee9d44;backdrop-filter:blur(6px);box-shadow:0 10px 30px #0006}
 .ozse-opts[hidden]{display:none}
 .ozse-opts-h{display:flex;flex-direction:column;gap:2px}.ozse-opts-h b{font:700 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:1.8px;color:var(--se-lime)}.ozse-opts-h small{font-size:10.5px;color:var(--se-dim)}
 .ozse-opt{display:grid;grid-template-columns:60px 1fr 74px;align-items:center;gap:6px;font-size:11px;color:#cfe0d8}.ozse-opt output{font-size:10.5px;color:var(--se-lime);text-align:right;font-variant-numeric:tabular-nums}
@@ -119,9 +142,9 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse-busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:69;padding:12px 18px;border-radius:9px;background:#142722ee;border:1px solid #c9ee9d66;color:#e6f7e2;font-size:12.5px;box-shadow:0 18px 50px #0009}
 
 /* ---- narrower windows ---- */
-.ozse[data-layout=tablet] .ozse-pal{width:236px}.ozse[data-layout=tablet] .ozse-side{width:262px}
+.ozse[data-layout=tablet] .ozse-outl{width:206px}.ozse[data-layout=tablet] .ozse-side{width:262px}
 .ozse[data-layout=tablet] .ozse-brand{flex-basis:200px}.ozse[data-layout=tablet] .ozse-tools{gap:4px}.ozse[data-layout=tablet] .ozse-tb{min-width:30px;padding:0 5px}
-.ozse[data-layout=tablet] .ozse-tb.accent span{display:none}.ozse[data-layout=tablet] .ozse-grid{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
+.ozse[data-layout=tablet] .ozse-tb.accent span{display:none}.ozse[data-layout=tablet] .ozse-csize input{width:64px}.ozse[data-layout=tablet] .ozse-shelf-head .ozse-search{flex-basis:170px}
 .ozse[data-layout=tablet] .ozse-opts{width:230px}
 /* ---- the Terrain and Water panels (sceneland.js), and a tree's own form in the inspector (scenetree.js) ---- */
 .ozse-opts.land{width:270px;max-height:calc(100% - var(--ozse-t,52px) - var(--ozse-b,30px) - 24px);overflow:auto}
@@ -155,17 +178,20 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse[data-layout=phone] .ozse-tools::-webkit-scrollbar{display:none}
 .ozse[data-layout=phone] .ozse-tb{min-width:38px;height:38px}.ozse[data-layout=phone] .ozse-tb kbd,.ozse[data-layout=phone] .ozse-tb.accent span,.ozse[data-layout=phone] .ozse-tb[data-act=save] span{display:none}
 .ozse[data-layout=phone] .ozse-top>.ozse-phone span{display:none}
-.ozse[data-layout=phone] .ozse-pal{width:min(86vw,330px);z-index:3;transform:translateX(-102%);transition:transform .2s ease;box-shadow:12px 0 40px #0008}
-.ozse[data-layout=phone].drawer .ozse-pal{transform:none}
-.ozse[data-layout=phone] .ozse-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.ozse[data-layout=phone] .ozse-outl{display:none}
+.ozse[data-layout=phone] .ozse-shelf{left:0;right:0;bottom:0;height:min(62vh,520px);border-top:1px solid #c9ee9d55;border-radius:14px 14px 0 0;z-index:3;transform:translateY(105%);transition:transform .2s ease;box-shadow:0 -12px 40px #0008;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+.ozse[data-layout=phone].drawer .ozse-shelf{transform:none}
+.ozse[data-layout=phone] .ozse-grip,.ozse[data-layout=phone] .ozse-shut,.ozse[data-layout=phone] .ozse-csize{display:none}
+.ozse[data-layout=phone] .ozse-shelf-head{flex-wrap:wrap;row-gap:6px}.ozse[data-layout=phone] .ozse-shelf-head .ozse-search{order:5;flex:1 1 100%}.ozse[data-layout=phone] .ozse-hand{order:6;flex-basis:100%}
+.ozse[data-layout=phone] .ozse-shelf-cats{flex-wrap:wrap;row-gap:6px}.ozse[data-layout=phone] .ozse-shelf-cats .ozse-region{flex:1 1 100%}
 .ozse[data-layout=phone] .ozse-side{left:0;right:0;width:auto;top:auto;height:min(48vh,420px);border-left:0;border-top:1px solid #c9ee9d55;border-radius:14px 14px 0 0;z-index:3;transform:translateY(105%);transition:transform .2s ease;box-shadow:0 -12px 40px #0008}
 .ozse[data-layout=phone].sheet .ozse-side{transform:none}
 .ozse[data-layout=phone] .ozse-out{flex-basis:42%}
-.ozse[data-layout=phone] .ozse-opts{left:8px;right:8px;width:auto;top:calc(var(--ozse-t) + 8px)}
+.ozse[data-layout=phone] .ozse-opts{left:62px;right:8px;width:auto;top:calc(var(--ozse-t) + 8px)}
 .ozse[data-layout=phone] .ozse-opts.land{max-height:42vh}
 .ozse[data-layout=phone] .ozse-hint{display:none}
 .ozse[data-layout=phone] .ozse-card .ozse-star{opacity:1}
-@media(prefers-reduced-motion:reduce){.ozse-pal,.ozse-side{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.ozse-shelf,.ozse-side{transition:none!important}}
 
 /* a game page and a kiosk never show it */
 body[data-play] .ozse,html[data-kiosk] .ozse{display:none!important}
@@ -176,3 +202,29 @@ body[data-play] .ozse,html[data-kiosk] .ozse{display:none!important}
 .ozse-surf-pic{display:block;width:100%;height:52px;border-radius:5px;object-fit:cover;background:#2a302e}
 .ozse-surf-pic.grid{background-color:#b9b8b1;background-image:linear-gradient(#33403c 1px,transparent 1px),linear-gradient(90deg,#33403c 1px,transparent 1px),linear-gradient(#33403c66 1px,transparent 1px),linear-gradient(90deg,#33403c66 1px,transparent 1px);background-size:26px 26px,26px 26px,6.5px 6.5px,6.5px 6.5px}
 .ozse-surf-b>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- the tool rail, floating on the view's left edge (after TreeGen Studio's) ---- */
+.ozse-rail{position:absolute;left:calc(var(--ozse-l,240px) + 10px);top:calc(var(--ozse-t,52px) + 10px);z-index:2;display:flex;flex-direction:column;gap:6px;padding:5px;border-radius:12px;background:#0b1917e6;border:1px solid #ffffff1f;backdrop-filter:blur(6px);box-shadow:0 8px 24px #0006;max-height:calc(100vh - var(--ozse-t,52px) - var(--ozse-b,26px) - 20px);overflow-y:auto;scrollbar-width:none}
+.ozse-rail::-webkit-scrollbar{display:none}
+.ozse-rgrp{display:flex;flex-direction:column;gap:3px}.ozse-rgrp+.ozse-rgrp{padding-top:6px;border-top:1px solid #ffffff1a}
+.ozse-rail .ozse-tb{width:42px;height:42px;min-width:42px;padding:0;border-radius:9px}.ozse-rail .ozse-tb span{display:none!important}.ozse-rail .ozse-tb kbd{display:block}
+.ozse-rail .ozse-tb svg{width:20px;height:20px}
+/* ---- the view's corner: the axes, Top, 3D and the grid ---- */
+.ozse-viewctl{position:absolute;right:calc(var(--ozse-r,300px) + 10px);top:calc(var(--ozse-t,52px) + 10px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ozse-axis{width:96px;height:96px;border-radius:50%;background:radial-gradient(#0b1917cc 55%,#0b191799);border:1px solid #ffffff1f;box-shadow:0 8px 24px #0005;cursor:pointer;touch-action:manipulation}
+.ozse-vbtns{display:flex;gap:4px;padding:3px;border-radius:10px;background:#0b1917e6;border:1px solid #ffffff1f;backdrop-filter:blur(6px)}
+.ozse-vb{min-width:34px;height:32px;padding:0 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:#dfeee6;font:700 11px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:.6px;display:grid;place-items:center}
+.ozse-vb:hover{background:#ffffff14}.ozse-vb.on{background:var(--se-lime);color:#0b1714}
+.ozse[data-layout=phone] .ozse-rail{left:8px;top:calc(var(--ozse-t) + 8px);padding:4px;gap:4px}.ozse[data-layout=phone] .ozse-rail .ozse-tb{width:40px;height:40px;min-width:40px}
+.ozse[data-layout=phone] .ozse-viewctl{right:8px;top:calc(var(--ozse-t) + 8px)}.ozse[data-layout=phone] .ozse-axis{width:76px;height:76px}
+/* ---- the inspector with nothing selected: the scene's terrain, water and light ---- */
+.ozse-ss{border:1px solid #ffffff17;border-radius:8px;background:#ffffff05}.ozse-ss[open]{border-color:#c9ee9d33}
+.ozse-ss summary{display:flex;align-items:baseline;gap:8px;min-height:36px;padding:0 10px;cursor:pointer;list-style:none}.ozse-ss summary::-webkit-details-marker{display:none}
+.ozse-ss summary::before{content:'▸';color:var(--se-dim);font-size:10px;align-self:center}.ozse-ss[open] summary::before{content:'▾'}
+.ozse-ss summary h3{align-self:center}.ozse-ss summary small{flex:1;min-width:0;text-align:right;font-size:10.5px;color:var(--se-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center}
+.ozse-ss-b{display:flex;flex-direction:column;gap:8px;padding:2px 10px 11px}
+.ozse-kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--se-dim)}.ozse-kv b{color:#e6efe9;font-weight:600;text-align:right}
+.ozse-ss-acts{display:flex;gap:6px;flex-wrap:wrap}.ozse-ss-acts .ozh-btn{height:32px;padding:0 10px;font-size:10.5px;flex:1 1 auto}
+.ozse-fld{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:#a9bdb5}.ozse-fld select{height:34px;border-radius:7px;border:1px solid #ffffff2b;background:#0f2420;color:#e9f2ed;font-size:12.5px;padding:0 8px}
+.ozse-chk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;font-size:12px;color:#d3dfd8}.ozse-chk input{width:18px;height:18px;accent-color:var(--se-lime);margin:0}.ozse-chk small{flex-basis:100%;padding-left:26px;margin-top:-4px;font-size:10px;color:#7f958c}
+.ozse-ss .ozse-opt{grid-template-columns:44px 1fr 52px}.ozse-ss .ozse-seg button{height:30px}

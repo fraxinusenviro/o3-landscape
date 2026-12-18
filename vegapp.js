@@ -18,12 +18,26 @@
   const V = {
     // Settings saved before the community defaults were raised (density 1 → 1.5, full detail 30 → 45 m) take the new defaults
     // where they still hold the old ones.
-    settings: (() => { const o = JSON.parse(store.get('veg.settings') || '{}'); if (!o.rev) { if (o.density === 1) delete o.density; if (o.nearLod === 30) delete o.nearLod; } return Object.assign({}, DEFAULT_SETTINGS, o, { rev: 2 }); })(),
+    settings: (() => { const o = JSON.parse(store.get('veg.settings') || '{}'); if (!o.rev) { if (o.density === 1) delete o.density; if (o.nearLod === 30) delete o.nearLod; } return Object.assign({}, DEFAULT_SETTINGS, o, { rev: 2, debugLod: false }); })(), // (1.87: the level-of-detail tint is never brought back from a saved setting: it was, and a tree read red near, yellow mid and blue far as if it changed season)
     engine: null, key: null, groups: new Map(), pending: new Set(), worker: null, wseq: 0, wcb: new Map(), queue: [],
     plants: [], lastPack: null, anchor: null, mode: null, selected: null,
     spec: { kind: 'tree', species: 'rspruce', stage: 'mature', form: 'open', seed: 1, params: {}, mat: {}, plant: null, lod: 0 },
   };
-  const saveSettings = () => store.set('veg.settings', JSON.stringify(V.settings));
+  const saveSettings = () => { const o = Object.assign({}, V.settings); delete o.debugLod; store.set('veg.settings', JSON.stringify(o)); };
+  const LOD_TINT = [[1.5, 0.5, 0.45], [1.4, 1.25, 0.35], [0.45, 0.7, 1.5], [1.45, 0.55, 1.5]]; // near, mid, far, hero
+  /* While the level-of-detail tint is on, a chip over the view says so (and what each colour is), with a button to turn it off:
+   * the tint reaches every placed tree, the Scene Editor's too, where the switch itself is out of sight. */
+  function lodBadge() {
+    let b = document.getElementById('vegLodBadge');
+    if (!V.settings.debugLod) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('div'); b.id = 'vegLodBadge'; b.setAttribute('role', 'status');
+    b.style.cssText = 'position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:60;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:rgba(14,22,18,.88);color:#e8efe6;font:12px/1.3 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    const sw = (c, t) => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin:0 3px 0 6px"></span>${t}`;
+    b.innerHTML = `<span>Level-of-detail colours:</span>${sw('#e0604f', 'near')}${sw('#d8c440', 'mid')}${sw('#5f8fe0', 'far')}${sw('#d85fe0', 'hero')}<button type="button" style="margin-left:8px;font:inherit;padding:2px 8px;border-radius:5px;border:1px solid #6b8a72;background:#24352b;color:inherit;cursor:pointer">Turn off</button>`;
+    b.querySelector('button').addEventListener('click', () => { V.settings.debugLod = false; const e = $v('vegDebug'); if (e) e.checked = false; lodBadge(); });
+    document.body.appendChild(b);
+  }
   const q = () => QUALITY[V.settings.quality] || QUALITY.medium;
   const fernStage = () => SEASON_FERN_STAGE[V.settings.season] || 'mature';
 
@@ -194,7 +208,8 @@
     /** The added plants changed from outside (the Scene Designer; a version brought back): read or draw them again. `reload` reads the store's own key first. */
     refreshEdits(reload) { if (!V.engine) return; if (reload) { V.engine.edits.data = { overrides: {}, added: [], regions: [], seq: 0 }; V.engine.edits.load(); V.engine.invalidate(); } afterEdit(); },
     invalidate() { if (!V.engine) return; ensureEngine(); V.engine.invalidate(); refresh(true); },
-    tintFor(g, lod) { if (!V.settings.debugLod) return null; const c = [[1.5, 0.5, 0.45], [1.4, 1.25, 0.35], [0.45, 0.7, 1.5]][lod]; return [c, c]; },
+    /** The level-of-detail tint ("Show level of detail", a diagnostic): red near, yellow mid, blue far, magenta the hero model (app.js passes lod 3 for it); null when off. */
+    tintFor(g, lod) { if (!V.settings.debugLod) return null; const c = LOD_TINT[lod] || LOD_TINT[0]; return [c, c]; },
     onCanvasClick(e) {
       if (!V.mode) return false;
       const locked = document.pointerLockElement === canvas, r = canvas.getBoundingClientRect();
@@ -315,7 +330,7 @@
       <div class="slider-label"><span title="Community trees closer than this are drawn with full geometry; mid detail to four times as far">Full-detail distance (trees)</span><output id="vegNearValue"></output></div><input id="vegNear" class="range" type="range" min="10" max="80" step="1" />
       <div class="select-row"><label for="vegMax">Maximum community plants</label><input id="vegMax" type="number" min="1000" max="200000" step="1000" class="veg-num" /></div>
       <div class="switch-row"><label for="vegWind" title="Trees and ferns sway in the wind (all sources)">Wind</label><input id="vegWind" type="checkbox" role="switch" /></div>
-      <div class="switch-row"><label for="vegDebug" title="Tint community plants by level of detail: red near, yellow mid, blue far">Show level of detail</label><input id="vegDebug" type="checkbox" role="switch" /></div>
+      <div class="switch-row"><label for="vegDebug" title="Tint placed and community plants by level of detail: red near, yellow mid, blue far, magenta hero. Not kept between visits">Show level of detail</label><input id="vegDebug" type="checkbox" role="switch" /></div>
       <div class="hydro-stats" id="vegPerf"></div>
     </details>`;
 
@@ -898,7 +913,7 @@
   $v('vegSeason').addEventListener('change', (e) => { V.settings.season = e.target.value; saveSettings(); restyleGroups(); landscapeChanged(true); regenerateSpecimen(false); if (window.onVegSeason) window.onVegSeason(); });
   $v('vegMax').addEventListener('change', (e) => { V.settings.maxInstances = clamp(Math.round(Number(e.target.value) || 60000), 1000, 200000); e.target.value = V.settings.maxInstances; landscapeChanged(true); });
   $v('vegWind').addEventListener('change', (e) => { V.settings.wind = e.target.checked; saveSettings(); restyleGroups(); });
-  $v('vegDebug').addEventListener('change', (e) => { V.settings.debugLod = e.target.checked; saveSettings(); });
+  $v('vegDebug').addEventListener('change', (e) => { V.settings.debugLod = e.target.checked; lodBadge(); });
   document.querySelectorAll('[data-veg-mode]').forEach((b) => b.addEventListener('click', () => setVegMode(b.dataset.vegMode)));
   $v('vegClearEdits').addEventListener('click', () => { if (!V.engine) return; V.engine.edits.clear(); V.engine.invalidate(); V.selected = null; showInspector(); refresh(true); showToast('Edits cleared for this terrain'); });
 

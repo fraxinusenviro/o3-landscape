@@ -118,3 +118,32 @@ test('1.86.3 touch: a finger on an object (or the selection, with Move/Turn/Resi
   assert.ok(app.includes('if(navToolHasLeft())return; // one finger paints'), 'and so does the one-finger look');
   assert.ok(so.includes("e.pointerType === 'touch') { // a fingertip covers more than a cursor"), 'touch picks within ~32 px on screen');
 });
+
+test('1.87 TreeGen layout: tool rail on the view, move gizmo, asset shelf, grid over any surface, axis gizmo, scene inspector', () => {
+  const se = read('sceneeditor.js'), css = read('sceneeditor.css'), so = read('sceneobjects.js'), app = read('app.js'), SO = require('../sceneobjects.js');
+  // 1. the object tools on a rail floating on the view; the top bar keeps the scene's own actions
+  assert.ok(se.includes("const rail = el('nav', { class: 'ozse-rail'") && /rail = [^;]*tb\('select'[^;]*tb\('move'[^;]*tb\('place'[^;]*tb\('sculpt'[^;]*tb\('water'/.test(se), 'the tools are on the rail');
+  assert.ok(!/const top = [^;]*tb\('select'/.test(se), 'and not in the top bar'); assert.ok(se.includes('rail.addEventListener(\'click\', onAct)') && se.includes("toolNow() === a ? 'select' : a"), 'a second tap puts a tool down');
+  assert.ok(/\.ozse-rail\{[^}]*left:calc\(var\(--ozse-l/.test(css) && /\.ozse-rail \.ozse-tb\{[^}]*width:42px;height:42px/.test(css), 'finger-sized, on the view');
+  assert.ok(/\.ozse-opts\{[^}]*left:calc\(var\(--ozse-l,240px\) \+ 72px\)/.test(css), 'the tool options beside the rail');
+  // 2. the move gizmo: arrows for X and Z, a square for the plane, hit with a finger's reach, one undo step a drag
+  const gz = { c: [100, 100], axes: { x: { u: [1, 0], ppm: 10, len: 78, on: true }, z: { u: [0, 1], ppm: 10, len: 78, on: true } }, sq: [14, 34] };
+  assert.strictEqual(SO.gizmoHit(gz, 160, 103), 'x'); assert.strictEqual(SO.gizmoHit(gz, 104, 150), 'z'); assert.strictEqual(SO.gizmoHit(gz, 124, 124), 'xz'); assert.strictEqual(SO.gizmoHit(gz, 100, 100), 'xz');
+  assert.strictEqual(SO.gizmoHit(gz, 160, 125), null, 'a cursor misses an arrow 25 px off'); assert.strictEqual(SO.gizmoHit(gz, 160, 120, 24), 'x', 'a finger reaches it'); assert.strictEqual(SO.gizmoHit(gz, 300, 300), null);
+  assert.strictEqual(SO.gizmoHit({ ...gz, axes: { ...gz.axes, x: { ...gz.axes.x, on: false } } }, 160, 103), null, 'an arrow seen end-on is left out');
+  assert.strictEqual(SO.axisDelta(gz.axes.x, 30, 7), 3); assert.strictEqual(SO.axisDelta({ u: [0, 1], ppm: 0 }, 5, 5), 0);
+  assert.ok(so.includes("C.gizmoHit(gz, e.clientX - rr.left, e.clientY - rr.top, touch ? 24 : 14)") && so.includes('view: view && !axis'), 'a finger on the gizmo holds (the view stays still)');
+  assert.ok(so.includes('C.axisDelta(D.ax, e.clientX - D.x0, e.clientY - D.y0px)') && so.includes('drawGizmo(g, gz,'), 'an arrow drags along its axis, drawn on the marker layer');
+  // 3. the asset shelf under the view, in the view's inset; outliner left, inspector right
+  assert.ok(se.includes("const shelf = el('section', { class: 'ozse-shelf'") && se.includes("s.setProperty('--ozse-b', Math.round(sH + bH) + 'px')"), 'the view stops above the shelf');
+  assert.ok(se.includes('A.thumbs.want(e.entry') && se.includes("SE.view === 'list'") && se.includes("q('ozseCard')") && se.includes('SE.shelfShut') && se.includes("shelf.querySelector('.ozse-grip')"), 'pictures, list, size, fold, resize');
+  assert.ok(/\.ozse-grid\{[^}]*minmax\(var\(--ozse-card/.test(css) && /\.ozse-outl\{[^}]*left:0/.test(css) && /\.ozse-side\{[^}]*bottom:var\(--ozse-s/.test(css));
+  assert.ok(/\.ozse\[data-layout=phone\]\.drawer \.ozse-shelf\{transform:none\}/.test(css) && se.includes('if (L === \'phone\' && outSec.parentNode !== side) side.prepend(outSec)'), 'a phone: the shelf a drawer, the outliner in the sheet');
+  // 4. Show grid over any surface, kept with the scene
+  assert.ok(app.includes('uniform float uGridLines') && app.includes('(uGridOnly.x>.5||uGridLines>.5)') && app.includes('S.gridLines?1:0'), 'the shader rules lines over any surface');
+  assert.ok(se.includes('p.meta.grid = true') && se.includes('S.gridLines = !!(p && p.meta && p.meta.grid)') && se.includes("'Show grid'"), 'in the project, the Surface menu and the view');
+  // 5. the axis gizmo and Top and 3D views (perspective only: no orthographic camera)
+  assert.ok(se.includes('function lookAlong(k, pos)') && se.includes('TOP_PITCH') && se.includes("class: 'ozse-axis'") && se.includes("'data-view': 'top'"));
+  // 6. with nothing selected the inspector is the scene's: terrain, water, light
+  assert.ok(se.includes("sec('terrain', 'Terrain'") && se.includes("sec('water', 'Water'") && se.includes("sec('light', 'Light'") && se.includes('LAND().setGroundwater(') && se.includes("data-do=\"shuffle\""));
+});

@@ -160,6 +160,25 @@
   /** Where to look to see them all: { x, z, radius }. */
   function frameOf(items) { if (!items.length) return null; const [x, z] = centre(items); let r = 0; for (const it of items) r = Math.max(r, Math.hypot(it.x - x, it.z - z) + (it.size || 1) * 0.6); return { x, z, radius: Math.max(2, r) }; }
 
+  /* ------------------------------------------------------------------------------------------------ the move gizmo */
+  /* With Move in hand, the selection wears a gizmo (after TreeGen Studio's): an arrow for X (east), one for Z (south) and a
+   * square for the ground's plane between them, drawn at one size on the screen whatever the distance. Objects stand on the
+   * ground (Y follows the terrain), so there is no Y arrow. The geometry is in screen pixels: { c: [x, y] the pivot,
+   * axes: { x, z: { u: [ux, uy] unit direction on the screen, ppm: pixels per metre along it, len: pixels drawn, on } },
+   * sq: [from, to] the square's corners along each axis, px }. */
+  /** Which handle a point (px, py, the gizmo's own pixels) is on: 'x', 'z' (within `reach` px of an arrow), 'xz' (the square,
+   *  or the pivot), or null. A finger gets a larger reach than a cursor. */
+  function gizmoHit(gz, px, py, reach) {
+    if (!gz || !gz.c) return null; reach = reach || 14; const dx = px - gz.c[0], dy = py - gz.c[1], X = gz.axes && gz.axes.x, Z = gz.axes && gz.axes.z;
+    if (X && Z && X.on && Z.on && gz.sq) { const det = X.u[0] * Z.u[1] - X.u[1] * Z.u[0];
+      if (Math.abs(det) > 0.15) { const a = (dx * Z.u[1] - dy * Z.u[0]) / det, b = (X.u[0] * dy - X.u[1] * dx) / det, p = reach * 0.35; if (a >= gz.sq[0] - p && a <= gz.sq[1] + p && b >= gz.sq[0] - p && b <= gz.sq[1] + p) return 'xz'; } }
+    let best = null, bd = reach;
+    for (const k of ['x', 'z']) { const A = gz.axes && gz.axes[k]; if (!A || !A.on) continue; const t = dx * A.u[0] + dy * A.u[1]; if (t < 6 || t > A.len + reach * 0.6) continue; const d = Math.abs(dx * A.u[1] - dy * A.u[0]); if (d < bd) { bd = d; best = k; } }
+    if (best) return best; return Math.hypot(dx, dy) < reach ? 'xz' : null;
+  }
+  /** Metres along an arrow for a drag of (dx, dy) screen pixels: the drag's share along the arrow, over its pixels per metre. */
+  const axisDelta = (A, dx, dy) => (A && A.ppm > 1e-6 ? (dx * A.u[0] + dy * A.u[1]) / A.ppm : 0);
+
   /* ------------------------------------------------------------------------------------------------ the scatter brush's rules */
   /* After TreeGen Studio (MIT, © 2026 SamG-Coder and contributors), scene-terrain.js plantStroke: a hash grid one spacing to
    * the cell, seeded with what already stands, so a point is refused in nine cell look-ups whatever the scene holds. */
@@ -227,7 +246,7 @@
   /** One page of a long group: { rows, page, pages, from }. */
   function pageOf(items, page, per) { per = per || 150; const pages = Math.max(1, Math.ceil(items.length / per)), p = clamp(Math.round(page) || 0, 0, pages - 1); return { rows: items.slice(p * per, p * per + per), page: p, pages, from: p * per }; }
 
-  return { TAU, newId, ensureIds, saveItem, loadItem, resolve, vegKey, adapter, diff, history, raySegment, pickRadius, pick, inRect, snapTo, moved, turned, resized, frameOf,
+  return { TAU, newId, ensureIds, saveItem, loadItem, resolve, vegKey, adapter, diff, history, raySegment, pickRadius, pick, inRect, snapTo, moved, turned, resized, frameOf, gizmoHit, axisDelta,
     RULES, normRules, hashGrid, pickWeighted, slopeDeg, scatterer, scatterStroke, eraseHits, groupsOf, pageOf, PER_PAGE: 150 };
 });
 
@@ -483,11 +502,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (e.pointerType === 'touch' && SC.press) { SC.press = SC.drag = null; return false; } // a second finger: the view's
     S.clicked = true; $o('centerPrompt') && $o('centerPrompt').classList.add('hidden'); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
     const p = pickAt(e), touch = e.pointerType === 'touch';
+    // With Move in hand, an arrow of the gizmo (or its square) takes the press first, over any object behind it.
+    const rr = canvas.getBoundingClientRect(), gz = gizmoOf(rr, cameraMats()), axis = gz ? C.gizmoHit(gz, e.clientX - rr.left, e.clientY - rr.top, touch ? 24 : 14) : null;
     // On a touch screen one finger also moves the view (app.js grab navigation). The press keeps the finger, and the view stays
     // still, when it has something to act on: an object under the finger, or a selection to move, turn or resize. On empty
     // ground with plain Select, it is a tap (select nothing) until it moves, and then it is the view's: the finger pans.
     const view = touch && !p.id && !(SC.mode !== 'select' && SC.sel.size);
-    SC.press = { x: e.clientX, y: e.clientY, hit: p.id, ground: p.ground, add: e.shiftKey, toggle: e.ctrlKey || e.metaKey, pid: e.pointerId, touch, view }; SC.drag = null; e.preventDefault(); return true;
+    SC.press = { x: e.clientX, y: e.clientY, hit: axis ? null : p.id, ground: axis ? dragGround(e, gz.y) : p.ground, add: e.shiftKey, toggle: e.ctrlKey || e.metaKey, pid: e.pointerId, touch, view: view && !axis, axis, gz: axis ? gz : null }; SC.drag = null; SC.hover = axis; e.preventDefault(); return true;
   };
   /** A finger is holding an object or the selection (app.js: the view leaves that finger alone). */
   window.sceneHolding = () => !!(SC.press && !SC.press.view);
@@ -499,18 +520,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (kind !== 'box' && !SC.sel.size) kind = 'box';
     if (kind === 'box') { SC.drag = { kind, x0: P.x, y0: P.y, x1: e.clientX, y1: e.clientY }; return; }
     const st = starts(), g0 = P.ground || (st[0] ? [st[0].x, st[0].z] : [0, 0]);
-    SC.drag = { kind, st, g0, y0: heightAt(g0[0], g0[1]), x0: P.x, y0px: P.y, pv: st.map((s) => ({ id: s.id, x: s.x, z: s.z, yaw: s.yaw, scale: s.scale })), note: '' };
+    SC.drag = { kind, st, g0, y0: heightAt(g0[0], g0[1]), x0: P.x, y0px: P.y, pv: st.map((s) => ({ id: s.id, x: s.x, z: s.z, yaw: s.yaw, scale: s.scale })), note: '', axis: kind === 'move' ? P.axis : null, ax: kind === 'move' && P.gz && (P.axis === 'x' || P.axis === 'z') ? P.gz.axes[P.axis] : null };
   }
   function dragTo(e) {
     const D = SC.drag; if (!D) return;
     if (D.kind === 'box') { D.x1 = e.clientX; D.y1 = e.clientY; return; }
     const by = new Map(D.st.map((s) => [s.id, s])), merge = (l) => l.map((p) => ({ ...by.get(p.id), ...p }));
-    if (D.kind === 'move') { const g = dragGround(e, D.y0); if (!g) return; const dx = g[0] - D.g0[0], dz = g[1] - D.g0[1]; D.pv = merge(C.moved(D.st, dx, dz, SC.snap ? SC.grid : 0)); D.note = Math.hypot(dx, dz).toFixed(1) + ' m'; }
+    if (D.kind === 'move' && D.ax) { // along one arrow: the drag's share along it on the screen, in metres; the other way stays put
+      const m = C.axisDelta(D.ax, e.clientX - D.x0, e.clientY - D.y0px), X = D.axis === 'x';
+      D.pv = merge(C.moved(D.st, X ? m : 0, X ? 0 : m, SC.snap ? SC.grid : 0).map((q, i) => (X ? { ...q, z: D.st[i].z } : { ...q, x: D.st[i].x }))); D.note = D.axis.toUpperCase() + ' ' + (m >= 0 ? '+' : '') + m.toFixed(1) + ' m'; }
+    else if (D.kind === 'move') { const g = dragGround(e, D.y0); if (!g) return; const dx = g[0] - D.g0[0], dz = g[1] - D.g0[1]; D.pv = merge(C.moved(D.st, dx, dz, SC.snap ? SC.grid : 0)); D.note = Math.hypot(dx, dz).toFixed(1) + ' m'; }
     else if (D.kind === 'rotate') { const a = (e.clientX - D.x0) * 0.012; D.pv = merge(C.turned(D.st, a, e.shiftKey || SC.snap ? Math.PI / 12 : 0)); const deg = (e.shiftKey || SC.snap ? Math.round(a / (Math.PI / 12)) * 15 : a * 180 / Math.PI); D.note = (deg > 0 ? '+' : '') + deg.toFixed(0) + '°'; }
     else if (D.kind === 'scale') { const f = Math.exp((D.y0px - e.clientY) * 0.006); D.pv = merge(C.resized(D.st, f)); D.note = '× ' + f.toFixed(2); }
   }
   function endDrag(e) {
-    const D = SC.drag, P = SC.press; SC.drag = null; SC.press = null; if (!P) return;
+    const D = SC.drag, P = SC.press; SC.drag = null; SC.press = null; SC.hover = null; if (!P) return;
     if (!D) { // a click
       if (P.hit) select([P.hit], P.toggle ? 'toggle' : P.add ? 'add' : null); else if (!P.add && !P.toggle) select([]); return; }
     if (D.kind === 'box') {
@@ -521,9 +545,36 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (changed.length) write(label, changed.map((p) => ({ id: p.id, x: p.x, z: p.z, yaw: p.yaw, scale: p.scale })));
     void e;
   }
-  window.addEventListener('pointermove', (e) => { const P = SC.press; if (!P || e.pointerId !== P.pid) return;
+  window.addEventListener('pointermove', (e) => { const P = SC.press; if (!P) { hoverGizmo(e); return; } if (e.pointerId !== P.pid) return;
     if (!SC.drag) { const d = Math.hypot(e.clientX - P.x, e.clientY - P.y); if (d < (P.touch ? 8 : 5)) return; if (P.view) { SC.press = null; return; } startDrag(e); } dragTo(e); });
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (!SC.press || e.pointerId !== SC.press.pid) return; if (ev === 'pointercancel') { SC.press = SC.drag = null; return; } endDrag(e); });
+  /** The move gizmo where the selection is now (or where a drag has it): screen pixels of the view's box (C.gizmoHit), or null. */
+  const GIZMO_LEN = 78;
+  function gizmoOf(r, M, pv) {
+    if (SC.tool !== 'select' || SC.mode !== 'move' || !SC.sel.size || !onView() || playing()) return null;
+    let x = 0, z = 0, n = 0; for (const id of SC.sel) { const it = AD.get(id); if (!it) continue; const p = pv && pv.get(id); x += p ? p.x : it.x; z += p ? p.z : it.z; if (++n > 400) break; } if (!n) return null; x /= n; z /= n;
+    const y = heightAt(x, z) + 0.05, c = toScreen(M, x, y, z, r); if (!c) return null; const cam = S.camera, d = Math.max(0.25, Math.hypot(cam.x - x, cam.y - y, cam.z - z) * 0.06);
+    const ax = (v) => { const s = toScreen(M, x + v[0] * d, y + v[1] * d, z + v[2] * d, r); if (!s) return { u: [1, 0], ppm: 0, len: GIZMO_LEN, on: false }; const ex = s[0] - c[0], ey = s[1] - c[1], l = Math.hypot(ex, ey); return { u: l > 1e-6 ? [ex / l, ey / l] : [1, 0], ppm: l / d, len: GIZMO_LEN, on: true }; };
+    const X = ax([1, 0, 0]), Z = ax([0, 0, 1]), Y = ax([0, 1, 0]), ref = Math.max(X.ppm, Z.ppm, Y.ppm) || 1;
+    for (const A of [X, Z]) A.on = A.on && A.ppm > ref * 0.18; // seen end-on, an arrow would be a dot: it is left out
+    return { c, axes: { x: X, z: Z }, sq: [14, 34], x, y, z };
+  }
+  /** The move gizmo in client pixels, or null (for tests and anything that points at it). */
+  API.gizmo = () => { const r = canvas.getBoundingClientRect(), gz = gizmoOf(r, cameraMats()); return gz && { c: [gz.c[0] + r.left, gz.c[1] + r.top], axes: gz.axes, sq: gz.sq }; };
+  function hoverGizmo(e) { if (e.pointerType === 'touch' || SC.mode !== 'move' || !SC.sel.size || e.target !== canvas) { if (SC.hover) SC.hover = null; return; } const r = canvas.getBoundingClientRect(), gz = gizmoOf(r, cameraMats()); SC.hover = gz ? C.gizmoHit(gz, e.clientX - r.left, e.clientY - r.top, 14) : null; }
+  function drawGizmo(g, gz, active) {
+    const { c, axes } = gz, hot = '#ffe27a';
+    const X = axes.x, Z = axes.z;
+    if (X.on && Z.on) { const q = (a, b) => [c[0] + X.u[0] * a + Z.u[0] * b, c[1] + X.u[1] * a + Z.u[1] * b], [s0, s1] = gz.sq, pts = [q(s0, s0), q(s1, s0), q(s1, s1), q(s0, s1)];
+      g.beginPath(); pts.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = active === 'xz' ? '#ffe27a66' : '#c9ee9d44'; g.fill(); g.lineWidth = 3.5; g.strokeStyle = '#0b1513aa'; g.stroke(); g.lineWidth = 1.6; g.strokeStyle = active === 'xz' ? hot : '#c9ee9d'; g.stroke(); }
+    for (const [k, A, col] of [['x', X, '#ff5d5d'], ['z', Z, '#4d8dff']]) {
+      if (!A.on) continue; const tip = [c[0] + A.u[0] * A.len, c[1] + A.u[1] * A.len], base = [c[0] + A.u[0] * (A.len - 15), c[1] + A.u[1] * (A.len - 15)], nx = -A.u[1], ny = A.u[0], on = active === k;
+      g.beginPath(); g.moveTo(c[0] + A.u[0] * 4, c[1] + A.u[1] * 4); g.lineTo(base[0], base[1]); g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = '#0b1513aa'; g.stroke(); g.lineWidth = on ? 4.5 : 3.5; g.strokeStyle = on ? hot : col; g.stroke(); g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(base[0] + nx * 8, base[1] + ny * 8); g.lineTo(base[0] - nx * 8, base[1] - ny * 8); g.closePath(); g.fillStyle = on ? hot : col; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#0b1513'; g.stroke();
+      g.font = '700 11px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const lx = c[0] + A.u[0] * (A.len + 12), ly = c[1] + A.u[1] * (A.len + 12); g.lineWidth = 3; g.strokeStyle = '#0b1513cc'; g.strokeText(k.toUpperCase(), lx, ly); g.fillStyle = on ? hot : col; g.fillText(k.toUpperCase(), lx, ly);
+    }
+    g.beginPath(); g.arc(c[0], c[1], 4.5, 0, C.TAU); g.fillStyle = '#f4fbef'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#0b1513'; g.stroke();
+  }
 
   /* ---------------------------------------------------------------- the markers: a 2D layer over the view */
   const overlay = document.createElement('canvas'); overlay.id = 'ozsOverlay'; overlay.className = 'ozs-overlay'; overlay.setAttribute('aria-hidden', 'true'); canvas.after(overlay);
@@ -550,6 +601,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       if (a0 && top && (p || prim)) { g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(top[0], top[1]); g.setLineDash([3, 3]); g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(top[0], top[1], 2.4, 0, C.TAU); g.fillStyle = g.strokeStyle; g.fill(); }
       if (prim && a0) tipAt = a0;
     }
+    { const gz = gizmoOf(r, M, pv); if (gz) drawGizmo(g, gz, D && D.kind === 'move' ? D.axis || 'xz' : SC.hover); }
     if (course && course.pts && course.pts.length) {
       const at = (q) => toScreen(M, q[0], heightAt(q[0], q[1]) + 0.15, q[1], r), line = (pts) => { g.beginPath(); let on = false; for (const q of pts) { const s = at(q); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else { g.moveTo(s[0], s[1]); on = true; } } };
       if (course.curve && course.curve.length > 1) { line(course.curve); g.lineWidth = 5; g.strokeStyle = '#0b1513aa'; g.stroke(); g.lineWidth = 2.4; g.strokeStyle = '#7cc8ff'; g.stroke(); }

@@ -151,6 +151,7 @@ ${commonFrag}
 in vec2 vBiome;
 uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;uniform vec3 uSky;uniform float uAlpha;
 uniform vec3 uGridOnly; // the Scene Editor's "Grid only" ground (sceneeditor.js): on, minor and major spacing (m): a neutral surface ruled in a grid
+uniform float uGridLines; // the Scene Editor's "Show grid" (sceneeditor.js): the same lines ruled over whatever surface the ground has
 uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js, Synthwave): rgb colour × strength, w spacing (m)
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
@@ -351,7 +352,7 @@ void main(){
       if(uCIndex>0.){float fi=f/uCIndex,wi=fwidth(fi),di=abs(fract(fi-.5)-.5)/max(wi,1e-5),hw=uCWidth*uCIdxScale;line=max(line,(1.-smoothstep(hw-.5,hw+.5,di))*(1.-smoothstep(.3,.6,wi)));}
       c=mix(c,uCColor,line*uCAlpha);}
   }
-  if(uKind==0&&uGridOnly.x>.5){ // grid only: thin lines every minor spacing, stronger every major, each fading where it is finer than a pixel
+  if(uKind==0&&(uGridOnly.x>.5||uGridLines>.5)){ // grid only (or Show grid over any surface): thin lines every minor spacing, stronger every major, each fading where it is finer than a pixel
     vec2 gm=vWorld.xz/uGridOnly.y,wm=fwidth(gm),am=abs(fract(gm-.5)-.5)/max(wm,vec2(1e-4));float lm=(1.-min(min(am.x,am.y),1.))*(1.-smoothstep(.12,.4,max(wm.x,wm.y)));
     vec2 gM=vWorld.xz/uGridOnly.z,wM=fwidth(gM),aM=abs(fract(gM-.5)-.5)/max(wM,vec2(1e-4));float lM=(1.-min(min(aM.x,aM.y)/1.6,1.))*(1.-smoothstep(.15,.5,max(wM.x,wM.y)));
     c=mix(c,vec3(.20,.24,.23),max(lm*.38,lM*.75));}
@@ -1171,7 +1172,7 @@ function releaseHero(g){const m=g.hero;if(!m)return;gl.deleteVertexArray(m.vao);
 function heroEvict(now){for(const g of forestGroups)if(g.hero&&!g.hero.vis&&now-g.hero.used>15000)releaseHero(g);}
 setInterval(()=>heroEvict(performance.now()),5000); // also while the eye stands still
 function heroBudget(){const P=window.PERF,c=P&&P.cfg;if(!HERO.prof)HERO.prof=window.OzoneQuality?OzoneQuality.profile():{lowPower:false};
-  return OzoneHero.budget({preset:c?c.preset:'balanced',lod:P?P.lodBias:1,lowPower:HERO.prof.lowPower,adaptive:!!(c&&c.adaptive),adapt:P?P.adapt:1});}
+  return OzoneHero.budget({preset:c?c.preset:'balanced',lod:P?P.lodBias:1,lowPower:HERO.prof.lowPower,adaptive:!!(c&&c.adaptive),adapt:P?P.adapt:1,scene:document.body.dataset.env==='scene'});} // the Scene Editor: more, further, under a larger cap on a desktop (herotrees.js)
 function requestHero(g){if(g.heroState)return;const desc=OzoneHero.heroDesc(g);if(!desc)return;g.heroState='pending';
   VEGPOOL.build(desc,r=>{const plant=r.plant;if(r.error||!plant||!plant.hero){g.heroState='failed';if(r.error)console.warn('[trees] hero model failed',desc,r.error);return;}
     if(!forestGroups.includes(g)){g.heroState=null;return;} // its group was disposed meanwhile (vegapp.js)
@@ -1188,7 +1189,7 @@ function chooseHeroes(c,fw,half){if(!window.OzoneHero)return HERO.keys;const B=h
     for(let i=g.placedFrom;i<g.n;i++){const o=i*8,dx=d[o]-c.x,dy=d[o+1]+d[o+3]*.5-c.y,dz=d[o+2]-c.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);if(dist>B.range+OzoneHero.MARGIN)continue;
       const r=d[o+3]*.6+1,inView=dist<r*1.5||(dx*fw[0]+dy*fw[1]+dz*fw[2])/dist>Math.cos(Math.min(Math.PI,half+Math.atan(r/dist)));
       cands.push({key:heroKey(g,d,o),dist,inView,g});}});
-  const keys=OzoneHero.select(cands,HERO.keys,{n:B.n,range:B.range}),now=performance.now();HERO.keys=keys;
+  const keys=OzoneHero.select(cands,HERO.keys,{n:B.n,range:B.range}),now=performance.now();HERO.keys=keys;if(B.cap)HERO.cap=B.cap;
   for(const cd of cands)if(keys.has(cd.key)){const g=cd.g;if(g.heroState==='full'&&now>g.heroRetry)g.heroState=null;if(g.heroState==='failed')continue;if(!g.hero)requestHero(g);}
   heroEvict(now); // a model none of whose trees has been chosen for 15 s
   return keys;}
@@ -1209,7 +1210,10 @@ function updateLOD(force){const c=S.camera,v=getCameraView(),fw=[-v[2],-v[6],-v[
   const aspect=canvas.width/Math.max(1,canvas.height),half=Math.atan(Math.tan(rad(35))*Math.hypot(1,aspect))+rad(18);
   const LB=window.PERF?PERF.lodBias:1; // perf.js: vegetation detail distance
   const heroKeys=chooseHeroes(c,fw,half),now=performance.now(),HS=HERO.stats;HS.trees=HS.triangles=HS.models=0;HS.groups=[];
-  for(const g of forestGroups){const lim=LB===1?g.sp.lod:g.sp.lod.map(v=>v*LB),L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
+  // The Scene Editor (body[data-env=scene]): a small site looked at closely: its trees keep their near level out to 90 m (60 m on a
+  // touch device), the middle to four times as far (herotrees.js sceneLod), whatever the detail distance.
+  const SCN=window.OzoneHero&&OzoneHero.sceneLod&&document.body.dataset.env==='scene'?{scene:true,lowPower:!!(HERO.prof&&HERO.prof.lowPower)}:null;
+  for(const g of forestGroups){let lim=LB===1?g.sp.lod:g.sp.lod.map(v=>v*LB);if(SCN&&(g.pv?g.kind==='tree':g.tree))lim=OzoneHero.sceneLod(lim,SCN);const L=g.lods.length,d=g.data,counts=new Array(L).fill(0),hid=new Array(L).fill(0),small=L===3&&lim[2]===Infinity;if(!L)continue;
     // hero trees (HERO): drawn from g.heroBuf with the hero model; their ordinary level keeps them past m.vis, for the shadow pass
     const H=g.hero&&heroKeys.size&&window.OzoneHero&&OzoneHero.eligible(g)?g.hero:null,ht=H?(g.heroTail||(g.heroTail=[[],[],[]])):null;let hn=0;
     if(H){if(!g.heroBuf||g.heroBuf.length<d.length)g.heroBuf=new Float32Array(d.length);for(const t of ht)t.length=0;}
@@ -1572,7 +1576,7 @@ function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);i
   const xr=!SHADOW.pass&&S.xray;uniform1(treeProgram,'uXray',xr?1:0);uniform1(treeProgram,'uXKeep',S.xrayKeep);
   const st={own:null,xr,U,proj4};
   // hero trees (HERO) first, in the main pass only: the shadow pass has them at their ordinary level
-  if(!SHADOW.pass)for(const g of forestGroups){const m=g.hero;if(!m||!m.vis||(S.hideTrees&&g.tree))continue;drawGroup(g,m,m.vis,0,st);}
+  if(!SHADOW.pass)for(const g of forestGroups){const m=g.hero;if(!m||!m.vis||(S.hideTrees&&g.tree))continue;drawGroup(g,m,m.vis,3,st);} // (lod 3: only the level-of-detail tint tells it apart)
   for(let lod=0;lod<3;lod++)for(const g of forestGroups){if(S.hideTrees&&g.tree)continue;const m=g.lods[lod],n=SHADOW.pass?m&&m.count:m&&(m.vis??m.count);if(!n)continue;drawGroup(g,m,n,lod,st);}
   if(useA2C)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.enable(gl.CULL_FACE);}
 // One group's instances at one level of detail, with its species' uniforms. st carries what is already bound between calls.
@@ -1647,7 +1651,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D_ARRAY,TEX.ground||barkTexture);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uGround'),2);uniform1(terrainProgram,'uGroundTex',TEX.ground&&S.photoGround?1:0);gl.activeTexture(gl.TEXTURE0);
   gl.uniform3fv(gl.getUniformLocation(terrainProgram,'uWeiCol'),WEI_RAMPS[S.hyd.ramp].flat);uniform1(terrainProgram,'uWeiCont',S.hyd.continuous?1:0);uniform1(terrainProgram,'uWeiAlpha',S.hyd.alpha);
   gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,COVER.tex);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uCover'),5);gl.activeTexture(gl.TEXTURE0);uniform1(terrainProgram,'uCoverOn',COVER.on&&S.coverGround?1:0);uniform1(terrainProgram,'uGreen',S.green);uniform1(terrainProgram,'uTexScale',S.texScale);uniform1(terrainProgram,'uTexContrast',S.texContrast);{const av=S.mode==='walk'&&S.avatar&&!S.tour.playing,c=S.camera;gl.uniform4f(gl.getUniformLocation(terrainProgram,'uAvatar'),c.x,av?heightAt(c.x,c.z)+S.air:0,c.z,av?1:0);}gl.uniform2f(gl.getUniformLocation(terrainProgram,'uExtent'),S.width,S.depth);
-  uniform1(terrainProgram,'uBare',S.bare?1:0);{const g=terrainProgram.__gridLoc||(terrainProgram.__gridLoc=gl.getUniformLocation(terrainProgram,'uGridOnly'));gl.uniform3f(g,S.groundGrid?1:0,1,10);}uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
+  uniform1(terrainProgram,'uBare',S.bare?1:0);{const g=terrainProgram.__gridLoc||(terrainProgram.__gridLoc=gl.getUniformLocation(terrainProgram,'uGridOnly'));gl.uniform3f(g,S.groundGrid?1:0,1,10);const gl2=terrainProgram.__gridLinesLoc||(terrainProgram.__gridLinesLoc=gl.getUniformLocation(terrainProgram,'uGridLines'));gl.uniform1f(gl2,S.gridLines?1:0);}uniform1(terrainProgram,'uAlpha',1);uniform1(terrainProgram,'uVE',S.ve);uniform1(terrainProgram,'uZRef',S.min);
   uniform3(terrainProgram,'uSky',[fc[0]*.62+.08,fc[1]*.72+.1,fc[2]*.8+.16]);
   if(typeof bindLandTextures==='function')bindLandTextures(terrainProgram);else{uniform1(terrainProgram,'uLandOn',0);uniform1(terrainProgram,'uStandOn',0);}
   {const fc4=window.VegApp&&VegApp.farCanopy?VegApp.farCanopy():null;gl.uniform4fv(gl.getUniformLocation(terrainProgram,'uFarCan'),fc4||[0,0,0,0]);}

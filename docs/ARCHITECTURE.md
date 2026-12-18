@@ -455,6 +455,15 @@ Known shortfalls of 1.83:
   sculpting (`sculpt.js` relief op and Roughen mode); groundwater and ponds live in `meta.land`; `water.js` asks the
   editor for water levels; `earthworks.js` passes Ctrl+Z/Y and Esc to the editor while it is open.
 
+## 3i. What 1.87 changed
+
+- `sceneeditor.js`: tool rail (`.ozse-rail`), bottom asset shelf (`--ozse-b` = status + shelf; side panes use `--ozse-s`),
+  view corner (axis widget, Top/3D, grid), scene inspector sections. `sceneobjects.js`: move gizmo (`gizmoHit`,
+  `axisDelta` in `OzoneSceneCore`, `OzoneScene.gizmo()`). `app.js` terrain shader `uGridLines` (grid over any surface).
+- LOD: `vegapp.js` `debugLod` is session-only (`lodBadge()`); the hero draws as lod 3. `herotrees.js` `budget({scene})`
+  and `sceneLod(lim)` widen hero and near ranges in the editor. `veg/trees.js`: broadleaf mid/far sprays crossed; far keeps
+  0.32 of sprays at 1.5× with a 0.72-deep core.
+
 ## 4. Outstanding work
 
 - **Performance figures are still owed.** Everything was run on a software rasteriser, where timings mean nothing.

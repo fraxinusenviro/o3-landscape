@@ -6,7 +6,7 @@ const H = require('../herotrees.js');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('budget: by quality preset, fewer on a touch device or iPad, halved while the governor holds the resolution low', () => {
-  assert.deepEqual(H.budget({ preset: 'battery' }), { n: 0, range: 0 });
+  assert.deepEqual(H.budget({ preset: 'battery' }), { n: 0, range: 0, cap: H.CAP_BYTES });
   assert.equal(H.budget({ preset: 'balanced' }).n, 4); assert.equal(H.budget({ preset: 'quality' }).n, 6); assert.equal(H.budget({ preset: 'ultra' }).n, 8);
   assert.equal(H.budget({ preset: 'quality' }).range, 30);
   assert.equal(H.budget({ preset: 'custom', lod: 1 }).n, 6); assert.equal(H.budget({ preset: 'custom', lod: 0.5 }).n, 0);
@@ -58,7 +58,7 @@ test('wiring: app.js builds hero models lazily in the worker pool, draws them in
   assert.match(a, /const heroKeys=chooseHeroes\(c,fw,half\)/, 'updateLOD chooses the heroes');
   assert.match(a, /if\(H&&i>=g\.placedFrom&&heroKeys\.has\(heroKey\(g,d,o\)\)\)\{g\.heroBuf\.set\([^\n]*ht\[li\]\.push\(o\);continue;\}/, 'a hero leaves its ordinary bucket\'s visible part');
   assert.match(a, /if\(ht&&ht\[i\]\.length\)for\(const o of ht\[i\]\)\{g\.buckets\[i\]\.set\(d\.subarray\(o,o\+8\),m\.count\*8\);m\.count\+\+;\}/, '…and stays in its tail, for the shadow pass');
-  assert.match(a, /if\(!SHADOW\.pass\)for\(const g of forestGroups\)\{const m=g\.hero;if\(!m\|\|!m\.vis[^\n]*drawGroup\(g,m,m\.vis,0,st\);\}/, 'main pass only');
+  assert.match(a, /if\(!SHADOW\.pass\)for\(const g of forestGroups\)\{const m=g\.hero;if\(!m\|\|!m\.vis[^\n]*drawGroup\(g,m,m\.vis,3,st\);\}/, 'main pass only (as lod 3: the level-of-detail tint tells it apart)');
   assert.match(a, /function releaseHero\(g\)\{const m=g\.hero;if\(!m\)return;gl\.deleteVertexArray\(m\.vao\);gl\.deleteBuffer\(m\.vb\);gl\.deleteBuffer\(m\.ib\);HERO\.bytes-=/);
   assert.match(a, /if\(HERO\.bytes\+need>HERO\.cap\)/, 'GPU memory capped');
   assert.match(a, /if\(g\.hero\)g\.hero\.vis=g\.hero\.count=0;/, 'the view from above draws every plant once');

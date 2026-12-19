@@ -1431,11 +1431,11 @@ const tree=(x,z,h,con,ctx)=>{const normal=normalAt(x,z),y=heightAt(x,z)-.12-(1-n
 const shadeNear=(x,z)=>clamp(Math.max(canH(x+4,z),canH(x-4,z),canH(x,z+4),canH(x,z-4))/9,0,1);
 // Stems are placed over a jittered lattice visited in random order. A point is taken when nothing already placed is closer
 // than the spacing it asks for; a spatial hash keeps that check local.
-const pitch=Math.max(1.2,S.width/380),nx=Math.floor(S.width*.975/pitch),nz=Math.floor(S.depth*.975/pitch),cellH=6,hw=Math.ceil(S.width/cellH)+2,hash=new Map();
+const pitch=Math.max(1.2,S.width/380),nx=Math.floor(S.width*.975/pitch),nz=Math.floor(S.depth*.975/pitch),cellH=6,hw=Math.ceil(S.width/cellH)+2,near=new Map();
 const key=(x,z)=>Math.floor(x/cellH+hw)*4096+Math.floor(z/cellH+hw);
 const free=(x,z,r)=>{const r2=r*r,a=Math.floor((x-r)/cellH+hw),b=Math.floor((x+r)/cellH+hw),c=Math.floor((z-r)/cellH+hw),d=Math.floor((z+r)/cellH+hw);
-  for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=hash.get(i*4096+j);if(l)for(let q=0;q<l.length;q+=3){const dx=l[q]-x,dz=l[q+1]-z,rr=Math.max(r,l[q+2]);if(dx*dx+dz*dz<Math.min(r2,rr*rr))return false;}}return true;};
-const take=(x,z,r)=>{const k=key(x,z);(hash.get(k)||hash.set(k,[]).get(k)).push(x,z,r);};
+  for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=near.get(i*4096+j);if(l)for(let q=0;q<l.length;q+=3){const dx=l[q]-x,dz=l[q+1]-z,rr=Math.max(r,l[q+2]);if(dx*dx+dz*dz<Math.min(r2,rr*rr))return false;}}return true;};
+const take=(x,z,r)=>{const k=key(x,z);(near.get(k)||near.set(k,[]).get(k)).push(x,z,r);};
 const latticeOrder=()=>{const order=new Uint32Array(nx*nz);for(let i=0;i<order.length;i++)order[i]=i;for(let i=order.length-1;i>0;i--){const j=Math.floor(rand()*(i+1)),t=order[i];order[i]=order[j];order[j]=t;}return order;};
 const latticeXZ=o=>[((o%nx)+rand())*pitch-nx*pitch/2,(((o/nx)|0)+rand())*pitch-nz*pitch/2];
 const tight=.55+.65*dens,TREE_CAP=24000,SHRUB_CAP=14000,LOW_CAP=14000;

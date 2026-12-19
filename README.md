@@ -94,6 +94,39 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.94.0: Terrain Lab, an erosion-based landscape generator (`terraingen.js`, `terrainlab.js`)
+
+**Terrain Lab** is on Home's shelf beside the Vegetation Lab and the Asset Library. It makes a square landscape from a
+seed and four groups of settings, and every change makes it again (in `terrainlabworker.js`; one still running is
+stopped):
+
+- **Area.** The grid (256, 512, 768 or 1024 nodes a side), the extent (0.5–8 km), the relief (50–2,500 m), the shape
+  (open terrain, a massif, a ridge line, or an island) and a sea level as a share of the relief (0 for none; an island
+  starts with 22 %). With a sea, the sea (ground below the level joined to the edge) is the base level and is never
+  changed; without one, the grid's edge is.
+- **1 · Base noise.** Domain-warped fBm blended with a ridged multifractal: feature scale, octaves, ridged mix, warp,
+  and a valley exponent that flattens the low ground.
+- **2 · Stream power, 3 · Particles, 4 · Thermal.** The three passes of `erosion.js` (1.93), each with its own numbers:
+  strength and iterations; droplets a cell, erosion rate and brush radius; talus angle and iterations.
+
+The preview is the lab's own WebGL2 view (made when the lab opens, let go when it closes): drag to turn, scroll to zoom,
+and step through the four stages with the buttons above it. The colours are read from the result: alluvium where sediment
+was laid down, darker rock where it was cut, rock on slopes over about 33°, streams where the drained area is large,
+beaches and the sea at the sea level. A shaded map sits in the corner. At 512 nodes a 3 km landscape takes about 4.5 s.
+
+**Export** writes the stage shown as a 16-bit raw heightmap (`.r16`, row 0 north, 0 = lowest, 65535 = highest; the
+range is in the message), an ESRI ASCII grid in metres (`.asc`, for QGIS or Studio's own DTM import) or the shaded
+colour map (`.png`).
+
+**Open in Studio** hands the middle of the landscape (500 m to 4 km, no larger than the landscape) to Studio through the
+picker's own `build()`: the heights at full resolution, the larger streams as mapped watercourses, the sea, and biomes
+laid out as for a generated world (the Coast landform's with a sea, the Acadian hills' without). Its id,
+`proc:terrain:<settings>`, holds every setting, so a project made on it opens again from the Workspace by making the same
+landscape again (`projectstore.js` asks `OzoneTerrainLab.openSource`).
+
+Also fixed: in Studio's forest, a library clump (the wetland graminoids) failed with "hash is not a function", because
+the forest's spatial index was named `hash` and hid the noise function of the same name.
+
 ### 1.93.0: Eroded islands (`erosion.js`)
 
 The Island Creator wears its land down before it maps the island. Three passes, all in real units, run in the island's

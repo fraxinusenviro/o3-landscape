@@ -25,6 +25,13 @@
   const now = () => (typeof performance === 'object' ? performance.now() : Date.now());
   function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+  /** Base-level cells: those given, and a border two cells wide round the edge (every neighbour of a land cell is then
+   *  inside the grid). */
+  function fixedMask(n, fixed) {
+    const count = n * n, FX = new Uint8Array(count);
+    for (let k = 0; k < count; k++) { const i = k % n, j = (k / n) | 0; FX[k] = (fixed && fixed[k]) || i < 2 || j < 2 || i > n - 3 || j > n - 3 ? 1 : 0; }
+    return FX;
+  }
   /** The settings each pass is given, from one strength (0..1). */
   function plan(s) {
     return {
@@ -35,17 +42,15 @@
   }
 
   /* ------------------------------------------------------------------------------------------------- stream power */
-  function streamPower(H, n, cell, FX, land, P) {
+  /* ROUTING: a priority flood from the outlets (fixed cells next to land) over the ground as it is, then each land cell's
+   * receiver (the steepest neighbour taken before it) and the area it drains (m²). B: buffers kept between calls. */
+  function router(n, cell, FX, land) {
     const count = n * n, L = land.length;
     const off = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1], dist = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2].map(d => d * cell);
-    const F = new Float64Array(count), rank = new Int32Array(count), ord = new Int32Array(L), rcv = new Int32Array(count), rd = new Float32Array(count), A = new Float64Array(count);
-    const heap = new Int32Array(count), hv = new Float64Array(count), H0 = new Float32Array(L);
-    let top0 = -Infinity;
-    for (let t = 0; t < L; t++) { const k = land[t]; H0[t] = Math.max(0, H[k]); if (H[k] > top0) top0 = H[k]; }
-    // The outlets: fixed cells next to land.
-    const seeds = [];
+    const F = new Float64Array(count), rank = new Int32Array(count), ord = new Int32Array(L), rcv = new Int32Array(count).fill(-1), rd = new Float32Array(count), A = new Float64Array(count);
+    const heap = new Int32Array(count), hv = new Float64Array(count), seeds = [];
     for (let k = 0; k < count; k++) if (FX[k]) { for (let q = 0; q < 8; q++) { const m = k + off[q]; if (m >= 0 && m < count && !FX[m]) { seeds.push(k); break; } } }
-    for (let step = 0; step < P.steps; step++) {
+    function route(H) {
       for (let t = 0; t < L; t++) rank[land[t]] = -1;
       let hn = 0, taken = 0;
       const push = (k, v) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; heap[i] = heap[p]; hv[i] = hv[p]; i = p; } heap[i] = k; hv[i] = v; };
@@ -63,11 +68,22 @@
         rcv[k] = best; rd[k] = bd; A[k] = cell * cell;
       }
       for (let t = taken - 1; t >= 0; t--) { const k = ord[t], r = rcv[k]; if (r >= 0 && !FX[r]) A[r] += A[k]; }
+      return taken;
+    }
+    return { route, F, ord, rcv, rd, A };
+  }
+
+  function streamPower(H, n, cell, FX, land, P) {
+    const L = land.length, R = router(n, cell, FX, land), { F, ord, rcv, rd, A } = R, H0 = new Float32Array(L);
+    let top0 = -Infinity;
+    for (let t = 0; t < L; t++) { const k = land[t]; H0[t] = Math.max(0, H[k] - (P.upliftBase || 0)); if (H[k] > top0) top0 = H[k]; }
+    for (let step = 0; step < P.steps; step++) {
+      const taken = R.route(H);
       for (let t = 0; t < L; t++) H[land[t]] += P.uplift * H0[t];
       // Incision, downstream first, each cell against its receiver's new height.
       for (let t = 0; t < taken; t++) {
         const k = ord[t], r = rcv[k]; if (r < 0 || F[k] - H[k] > P.lakeTol) continue;
-        const hr = FX[r] ? Math.min(0, H[r]) : H[r], f = P.K * Math.sqrt(A[k]) / rd[k];
+        const hr = H[r], f = P.K * Math.sqrt(A[k]) / rd[k];
         let h = (H[k] + f * hr) / (1 + f); h = Math.max(h, hr, P.floor); if (h < H[k]) H[k] = h;
       }
     }
@@ -78,7 +94,7 @@
 
   /* ---------------------------------------------------------------------------------------------------- particles */
   function particles(H, n, cell, FX, land, P, seed) {
-    const rand = rng(seed), R = cell < 25 ? 3 : 2, bo = [], bw = []; let ws = 0;
+    const rand = rng(seed), R = P.brush || (cell < 25 ? 3 : 2), bo = [], bw = []; let ws = 0;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy); if (d <= R) { const w = 1 - d / R; bo.push(dy * n + dx); bw.push(w); ws += w; } }
     for (let i = 0; i < bw.length; i++) bw[i] /= ws;
     // Working units: a fall of 1 in the units below is a slope of about 60 over a cell, as the droplet model was tuned.
@@ -134,19 +150,24 @@
     opts = opts || {};
     const s = clamp(+opts.strength || 0, 0, 1), count = n * n, t0 = now();
     if (!s) return null;
-    const P = { ...plan(s), floor: opts.floor == null ? 0.05 : opts.floor };
-    const FX = new Uint8Array(count);
-    for (let k = 0; k < count; k++) { const i = k % n, j = (k / n) | 0; FX[k] = (opts.fixed && opts.fixed[k]) || i === 0 || j === 0 || i === n - 1 || j === n - 1 ? 1 : 0; }
-    // A border of fixed cells round the edge keeps every neighbour of a land cell inside the grid.
-    for (let k = 0; k < count; k++) { const i = k % n, j = (k / n) | 0; if (i < 2 || j < 2 || i > n - 3 || j > n - 3) FX[k] = 1; }
+    const P = { ...plan(s), ...(opts.plan || {}), floor: opts.floor == null ? 0.05 : opts.floor }, stage = opts.stage || (() => {});
+    const FX = fixedMask(n, opts.fixed);
     const land = []; for (let k = 0; k < count; k++) if (!FX[k]) land.push(k);
     const L = Int32Array.from(land), before = H.slice();
-    const t1 = now(); streamPower(H, n, cell, FX, L, P);
-    const t2 = now(); particles(H, n, cell, FX, L, P, ((opts.seed | 0) * 7919 + 17) | 0);
-    const t3 = now(); thermal(H, n, cell, FX, L, P);
+    const t1 = now(); if (P.steps > 0 && P.K > 0) streamPower(H, n, cell, FX, L, P); stage('stream', H);
+    const t2 = now(); if (P.drops > 0) particles(H, n, cell, FX, L, P, ((opts.seed | 0) * 7919 + 17) | 0); stage('particles', H);
+    const t3 = now(); if (P.thermalSteps > 0) thermal(H, n, cell, FX, L, P); stage('thermal', H);
     const t4 = now(), change = new Float32Array(count); let cut = 0, fill = 0;
     for (const k of L) { const d = H[k] - before[k]; change[k] = d; if (d < cut) cut = d; if (d > fill) fill = d; }
     return { change, stats: { land: L.length, strength: s, ms: { stream: Math.round(t2 - t1), particles: Math.round(t3 - t2), thermal: Math.round(t4 - t3), total: Math.round(t4 - t0) }, cut, fill } };
   }
-  return { erode, plan };
+  /** The drainage of H as it is: { A: Float32Array (m² drained, 0 on fixed cells), rcv: Int32Array (-1 none), ord } with the
+   *  same routing the stream-power pass uses (opts.fixed: base-level cells; the grid's edge is always one). */
+  function drainage(H, n, cell, opts) {
+    opts = opts || {}; const count = n * n, FX = fixedMask(n, opts.fixed), land = [];
+    for (let k = 0; k < count; k++) if (!FX[k]) land.push(k);
+    const R = router(n, cell, FX, Int32Array.from(land)), taken = R.route(H);
+    return { A: Float32Array.from(R.A, (v, k) => (FX[k] ? 0 : v)), rcv: R.rcv, ord: R.ord.slice(0, taken) };
+  }
+  return { erode, plan, drainage };
 });

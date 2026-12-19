@@ -18,7 +18,7 @@
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
     { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
-    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']] },
+    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], more: [['city','City Creator →','Generate Atlantic Harbour']] },
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
   /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
@@ -183,14 +183,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const m = $('mapPicker'); if (!m || !ML()) return; m.dataset.env = env; hideHome(); if (env === 'studio') chooserDue = true;
     await ML().open({ start: true }); if (window.OzoneProcUI) OzoneProcUI.show(src);
     const t = $('mpTitle'), e = $('mpEyebrow');
-    if (e) e.textContent = 'OZONE / ' + env.toUpperCase(); if (t) t.textContent = env === 'island' ? 'Make an island, then explore it' : env === 'planet' ? 'Make a planet, then explore it' : 'New project: choose the ground';
+    if (e) e.textContent = 'OZONE / ' + env.toUpperCase(); if (t) t.textContent = env === 'island' ? 'Generate an island or coastal city' : env === 'planet' ? 'Make a planet, then explore it' : 'New project: choose the ground';
   }
   const ACT = {
     'studio:new': () => picker('studio', lsGet('ozone.studioSource') || 'real'),
     'studio:open': async () => { await picker('studio', 'real'); if (window.OzoneStart) OzoneStart.go('projects'); },
     // The Scene Designer's empty flat site (procworld.js emptySceneDialog; sceneobjects.js): no picker, straight into Objects.
     'studio:empty': () => { const SE = window.OzoneSceneEditor, UI = window.OzoneProcUI; if (SE) SE.openDialog(); else if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
-    'island:new': () => picker('island', 'proc'),
+    'island:new': async () => {
+      await picker('island','proc');
+      if(OzoneProcUI.state().island?.city)OzoneProcUI.set({island:OzoneIsland.settings()});
+    },
+    'island:city': async () => {
+      await picker('island','proc');
+      const current=OzoneProcUI.state().island;
+      OzoneProcUI.set({island:current?.city?current:OzoneIsland.settings({city:{}}),size:1000});
+    },
     'island:resume': () => resumeIsland(),
     'planet:new': () => picker('planet', 'planet'),
     'planet:resume': () => resumePlanet(),

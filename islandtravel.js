@@ -52,7 +52,14 @@
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved);
-      if(road.name==='Driveway')continue;
+      if(road.bridge&&road.city){
+        const [[x,a],[,b]]=road.line,z=(a+b)/2,margin=(b-a)/2;
+        const bridge={x,z,ux:0,uz:1,margin,halfSpan:margin-5,width:road.half,paved:true,city:true};
+        crossings.add(bridge,x-road.half,a,x+road.half,b);
+        bridges.push(bridge);
+        continue;
+      }
+      if(road.name==='Driveway'||g.city)continue;
       // A regional grid node on a straight road is not a physical break.
       // Extend the search across those nodes so a deck can straddle one.
       const points=[];
@@ -96,6 +103,10 @@
     }
     function deckHeight(bridge,along,side){
       const {x,z,ux,uz,halfSpan,margin}=bridge;
+      if(bridge.city){
+        const t=clamp(.5+.5*along/margin,0,1);
+        return (1-t)*world.height(x-side,z-margin)+t*world.height(x-side,z+margin)+4*t*(1-t)*1.4;
+      }
       const blend=clamp((margin-Math.abs(along))/(margin-halfSpan),0,1);
       return world.height(x+along*ux-side*uz,z+along*uz+side*ux)+1.1*blend*blend*(3-2*blend);
     }
@@ -146,6 +157,14 @@
     function tree(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       let b=I.names[cover(x,z,key(x,z))];
+      // Street trees occupy the boulevard beyond the sidewalk. Test
+      // each footprint, including warehouses with wide frontages.
+      if(g.city&&b==='meadow'&&Math.abs(x)<640&&Math.abs(z)<565){
+        const verge=edge(roads,x,z);
+        if(verge>2.9&&verge<5.6&&mix(i,j,3)<.66&&!blocked(x,z,3.4)){
+          return {x,z,y:world.height(x,z),h:6+5*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};
+        }
+      }
       // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
       if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
         if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
@@ -176,7 +195,7 @@
         const x=(u+mix(u,v,11))*.5,z=(v+mix(u,v,12))*.5;
         sample(x,z,a);
         const [woods,heath,rock,sand]=materials[a.biome];
-        if(rock||sand||a.depth>-.06||a.river<.4||a.road<.9||blocked(x,z,.3))continue;
+        if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)||blocked(x,z,.3))continue;
         const patch=offset(x/4,z/4);
         if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
         const wet=['marsh','saltmarsh','fen','floodplain'].includes(I.names[a.biome]);
@@ -218,7 +237,7 @@
       for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
         const x=(u+mix(u,v,21))*2,z=(v+mix(u,v,22))*2;
         sample(x,z,a);
-        if(a.depth>-.08||a.road<2||a.river<-.15||blocked(x,z,.8))continue;
+        if(a.depth>-.08||a.road<(g.city?2.7:2)||a.river<-.15||blocked(x,z,.8))continue;
         if(I.names[a.biome]==='wavecut' && a.ground<5){
           // Parallel beds with individually rotated cobbles lodged in the gaps.
           const strike=.22+.16*offset(x/83,z/83),broken=mix(u,v,24);
@@ -251,7 +270,7 @@
     }
     let nearest=null;
     for(const road of roads){
-      if(road.name!=='Island road')continue;
+      if(!road.city&&road.name!=='Island road')continue;
       for(let i=1;i<road.line.length;i++){
         const a=node(road.line[i-1]),b=node(road.line[i]);
         if(a===b)continue;
@@ -266,12 +285,29 @@
     const end=nodes.get([destination.x,destination.z].join('/'));
     if(!nearest||!end)return null;
     const start=nearest.t===0?nearest.a:nearest.t===1?nearest.b:{point:nearest.point,links:[nearest.a,nearest.b]};
-    // The generator emits a tree per connected road network. A breadth-first
-    // search gives the only route to the destination and visits each node once.
-    const queue=[start],previous=new Map([[start,null]]);
-    for(let i=0;i<queue.length&&!previous.has(end);i++){
-      for(const next of queue[i].links)if(!previous.has(next)){
-        previous.set(next,queue[i]);queue.push(next);
+    const previous=new Map([[start,null]]);
+    if(roads.some(r=>r.city)){
+      // Urban blocks form loops. Minimise metres travelled, including a
+      // partial first link when the driver is between junctions.
+      const open=new Set([start]),distance=new Map([[start,0]]);
+      while(open.size){
+        let u;
+        for(const n of open)if(!u||distance.get(n)<distance.get(u))u=n;
+        if(u===end)break;
+        open.delete(u);
+        for(const v of u.links){
+          const d=distance.get(u)+Math.hypot(u.point[0]-v.point[0],u.point[1]-v.point[1]);
+          if(d>=(distance.get(v)??Infinity))continue;
+          distance.set(v,d);previous.set(v,u);open.add(v);
+        }
+      }
+    }else{
+      // Island roads form a tree, so there is only one path.
+      const queue=[start];
+      for(let i=0;i<queue.length&&!previous.has(end);i++){
+        for(const next of queue[i].links)if(!previous.has(next)){
+          previous.set(next,queue[i]);queue.push(next);
+        }
       }
     }
     if(!previous.has(end))return null;
@@ -377,10 +413,21 @@
     // in metres. Manual input takes over at the current speed and position.
     let route=null;
     function stopTour(){route=null;s.touring=false;}
-    function tour(roads){
+    function tour(roads,stops){
       if(s.touring){stopTour();s.speed=0;return;}
+      if(stops?.length){
+        const trip=[];
+        let x=s.x,z=s.z;
+        for(const stop of stops){
+          const leg=roadRoute(roads,x,z,stop);
+          if(!leg){s.message='No road connection';return;}
+          trip.push(...leg.line.slice(trip.length?1:0));
+          x=stop.x;z=stop.z;
+        }
+        return startRoute(trip);
+      }
       let best=Infinity,line=null;
-      for(const r of roads)if(r.name==='Island road'){
+      for(const r of roads)if(r.city||r.name==='Island road'){
         for(const reverse of [false,true]){
           const [x,z]=r.line[reverse?r.line.length-1:0];
           const d=Math.hypot(x-s.x,z-s.z);

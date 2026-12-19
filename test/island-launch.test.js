@@ -17,7 +17,7 @@ test('Island picker, paint, new project and reopen; islands are the only new wor
     TerrainExplorer:{N:257,applyDEM:(h,x,z,o)=>{info=o;},showToast(){}},PAINT:{n:256},
     HRDEMMapLoader:{areas:{read:()=>list,write:l=>{list=l;},active:id=>id?active=id:active,render(){}}}};
   c.window=c.self=c;vm.createContext(c);
-  for(const f of ['hydrology.js','procworld.js','island.js','islandview.js'])vm.runInContext(read(f),c,{filename:f});
+  for(const f of ['hydrology.js','procworld.js','city.js','island.js','islandview.js'])vm.runInContext(read(f),c,{filename:f});
   const ui=c.OzoneProcUI;ui.show('proc');ui.set({seed:4211});assert.ok(ui.state().island,'a new world is an island');
   await c.IslandUI.draw(ui.state());assert.match(el('pwFacts').textContent,/mainland/);
   await el('pwGo').onclick();
@@ -27,7 +27,19 @@ test('Island picker, paint, new project and reopen; islands are the only new wor
   assert.equal(c.OzoneProcWorld.sourceId(c.OzoneProcWorld.parseSource(src,1000)),src);
   info=null;await ui.select(list[0],true);assert.equal(info.source,src);assert.equal(list.length,1);
   assert.ok(!html.includes('id="isLandscape"')&&!html.includes('id="pwPresets"'),'no Landscape switch or landform presets');
-  ui.set({landform:'lakes'});assert.ok(ui.state().island,'still an island');el('pwPane').hidden=true;
+  ui.set({landform:'lakes'});assert.ok(ui.state().island,'still an island');
+  el('isGenerator').onchange({target:{value:'city'}});
+  await c.IslandUI.draw(ui.state());
+  assert.match(el('pwFacts').textContent,/Atlantic Harbour/);
+  await el('pwGo').onclick();
+  const citySource=info.source;
+  assert.match(citySource,/:c1-/);
+  assert.ok(info.proc.buildings.some(b=>b.source==='City'));
+  assert.ok(info.proc.roads.some(r=>r.bridge));
+  const project=list.find(a=>a.proc.island.city);
+  assert.equal(c.OzoneProcWorld.sourceId(c.OzoneProcWorld.parseSource(citySource,1000)),citySource);
+  info=null;await ui.select(project,true);assert.equal(info.source,citySource);
+  el('pwPane').hidden=true;
 });
 
 test('Studio Fly opens the saved island with live controls beyond the editing square',async()=>{
@@ -61,7 +73,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
     OzoneMidground:require('../midground')
   };
   c.window=c.self=c;vm.createContext(c);
-  for(const f of ['controls.js','bookmarks.js','gamepad.js','hydrology.js','procworld.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
+  for(const f of ['controls.js','bookmarks.js','gamepad.js','hydrology.js','procworld.js','city.js','island.js','islandtravel.js','marine.js','rockgen.js','atmosphere.js','islandflight.js','islandview.js'])
     vm.runInContext(read(f),c,{filename:f});
   // Use a loaded square with an offset, while the launcher shows another island.
   const p={seed:4211,size:1000,island:c.OzoneIsland.settings({auto:false,x:2700,z:4800})};

@@ -99,7 +99,7 @@
   function nameFor(p) {
     p = normalize(p); const r = rng(p.seed * 7919 + 13), pick = (a) => a[Math.floor(r() * a.length)];
     const first = pick(['Tamarack', 'Loon', 'Heron', 'Raven', 'Otter', 'Cedar', 'Birch', 'Granite', 'Fox', 'Osprey', 'Marten', 'Juniper', 'Alder', 'Lynx', 'Hemlock', 'Cranberry', 'Sable', 'Kestrel', 'Spruce', 'Moose', 'Sorrel', 'Wren']);
-    if (p.island) return first + ' Island';
+    if (p.island) return first + (p.island.city?' Harbour':' Island');
     if (SITES[p.landform]) return 'Empty scene';
     const last = pick({ hills: ['Hills', 'Ridge', 'Hollow', 'Uplands'], lakes: ['Lakes', 'Lake', 'Ponds', 'Narrows'], valley: ['Valley', 'Intervale', 'Brook', 'Meadows'], coast: ['Cove', 'Head', 'Harbour', 'Shore'], highland: ['Barrens', 'Plateau', 'Highlands', 'Tarns'], peatland: ['Bog', 'Barrens', 'Flats', 'Heath'] }[p.landform]);
     return first + ' ' + last;
@@ -406,11 +406,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   async function generate(p, nm, fresh) {
     p = PW.normalize(p);
     if (p.island) {
-      status('Tracing the island watersheds…', 'busy');
+      status(p.island.city?'Building Atlantic Harbour…':'Tracing the island watersheds…', 'busy');
       const g = await IslandUI.region(p), world = OzoneIsland.windowFor(g,p);
-      return build(world,p.size,{source:PW.sourceId(p),name:'Island · '+OzoneIsland.types[p.island.type],
+      return build(world,p.size,{source:PW.sourceId(p),name:p.island.city?'City · Atlantic Harbour':'Island · '+OzoneIsland.types[p.island.type],
         details:`${g.area.toFixed(1)} km² mainland · ${p.size} m Studio square · ${world.buildings.length} buildings · seed ${p.seed}`,
-        badge:'ISLAND',location:nm.toUpperCase(),sub:'GENERATED ISLAND'},fresh);
+        badge:p.island.city?'CITY':'ISLAND',location:nm.toUpperCase(),sub:p.island.city?'ATLANTIC HARBOUR':'GENERATED ISLAND'},fresh);
     }
     const world = PW.make(p), F = world.form, L = world.level, size = p.size;
     if (F.flat) return build(world, size, { source: PW.sourceId(p), name: 'Empty scene · ' + (F.swell ? 'rolling' : 'flat') + ' site', details: `${km(size)} × ${km(size)} · ${F.swell ? 'gently rolling ground' : 'level ground at {min} m'} · ${+PW.cellFor(size).toFixed(2)} m cells · nothing on it yet`, badge: 'EMPTY SCENE', location: nm.toUpperCase(), sub: 'EMPTY SCENE · BUILT BY HAND' }, false); // no biomes are laid out
@@ -543,7 +543,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwCancel').addEventListener('click', () => { if (!busy) $p('mpCancel').click(); });
   for (const b of box.querySelectorAll('[data-src]')) b.addEventListener('click', () => { if (!busy && !(ML().isBusy && ML().isBusy())) show(b.dataset.src); });
   // NEW PROJECT while this pane is up: another seed, no name.
-  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }); status('A new island: choose its type and size, then open a studio square.'); $p('pwName').focus(); });
+  $p('mpNew').addEventListener('click', () => { if (box.dataset.src !== 'proc' || busy) return; ML().areas.active(null); ML().areas.render(); name = ''; set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }); status(pick.island?.city?'Choose a street plan and building density.':'A new island: choose its type and size, then open a studio square.'); $p('pwName').focus(); });
   // The picker shows the pane's own source each time it opens (the last one used).
   new MutationObserver(() => { if (!box.hidden && box.dataset.src === 'proc') { $p('pwCancel').textContent = $p('mpCancel').textContent; clearTimeout(drawTimer); drawTimer = setTimeout(draw, 60); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   show(lsGet(SRC));

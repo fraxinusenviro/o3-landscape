@@ -1,9 +1,9 @@
 /* Island v1. All plan coordinates in metres, +z south. Regional arrays have
  * nodes on the edges. A Studio square only translates this coordinate system. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'));
-  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro);
-})(typeof self === 'object' ? self : this, function (PW, Hydro) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'),require('./city'));
+  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro,root.OzoneCity);
+})(typeof self === 'object' ? self : this, function (PW, Hydro, City) {
   'use strict';
   const types = { maritime: 'Glaciated Maritime', granite: 'Granitic coast', highlands: 'Highland plateau', lowlands: 'Sedimentary lowland' };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -11,21 +11,23 @@
   const code = b => names.indexOf(b);
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
-    return { diameter: num(o.diameter, 3000, 40000, 12000), type: Object.hasOwn(types, o.type) ? o.type : 'maritime',
+    const city=o.city?{arch:num(o.city.arch,1,999999,314),density:num(o.city.density,65,125,100)}:null;
+    return { ...(city?{city}:{}), diameter: num(o.diameter, 3000, 40000, 12000), type: Object.hasOwn(types, o.type) ? o.type : 'maritime',
       coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
-      mix: PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
+      mix: city?null:PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
   }
   // The mix, when there is one, is written after the rest, so an island without one keeps the id it always had.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':c1-'+o.city.arch+'-'+o.city.density:'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'');
   }
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,mix] = s.split(':');
-    return settings({diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:mix||null});
+    const c=/^c1-(\d+)-(\d+)$/.exec(mix);
+    return settings({city:c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:mix||null});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -48,6 +50,7 @@
   }
   function generate(p) {
     const o = settings(p.island || p), D = o.diameter, span = D * 1.8;
+    if(o.city)return City.generate(p,o,names);
     const n = D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
     const H = new Float32Array(count), sea = new Uint8Array(count), biome = new Uint8Array(count);
     const noise = PW.makeNoise(p.seed), ice = PW.makeNoise(p.seed+2741), soil = PW.makeNoise(p.seed+478);
@@ -359,7 +362,7 @@
     const [ox,oz]=origin(g,p),{key,ground,level,swell}=sampler(g),noise=PW.makeNoise(p.seed+654);
     const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
     const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
-    const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+40)));
+    const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+(g.city?85:40))));
     // Index pads by 32 m bin so terrain sampling costs stay local.
     const pads=new Map(),bin=(x,z)=>Math.floor(x/32)+65536*Math.floor(z/32);
     for(const b of buildings){
@@ -370,16 +373,18 @@
     }
     function height(x,z){
       const X=x+ox,Z=z+oz,h=ground(X,Z);
-      let y=h+Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
+      const rough=g.city?clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
+      if(!rough)return h;
+      let y=h+rough*Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
       // Water-worn shelves cross the strike of the headland. Fade the
       // microrelief through the waterline and out across exposure contours.
       if(h>0 && h<5 && !g.lake[key(X,Z)]){
         const strength=clamp((swell(X,Z)-.36)*2.5,0,1)*Math.min(1,h,5-h);
         const bed=h/.64+X*.037-Z*.024+noise(X/14,Z/14)*.28;
-        y+=strength*(.08*noise(X/2,Z/2)-.085*Math.sin(2*Math.PI*bed));
+        y+=rough*strength*(.08*noise(X/2,Z/2)-.085*Math.sin(2*Math.PI*bed));
       }
       const near=pads.get(bin(x,z));
-      if(near)for(const b of near)y+=(b.pad-y)*clamp((15-Math.hypot(x-b.x,z-b.z))/5,0,1);
+      if(!g.city&&near)for(const b of near)y+=(b.pad-y)*clamp((15-Math.hypot(x-b.x,z-b.z))/5,0,1);
       return y;
     }
     const water=(x,z)=>level(x+ox,z+oz);

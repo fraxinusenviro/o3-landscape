@@ -356,7 +356,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   // which streams once the square is too large for the whole-square forest's budget of trees to fill.
   const STREAM_OVER = 1200, vegFor = (size) => (plant === 'auto' ? (size > STREAM_OVER ? 'communities' : 'forest') : plant);
   let plant = ['forest', 'communities'].includes(lsGet('ozone.procPlants')) ? lsGet('ozone.procPlants') : 'auto';
-  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PW.normalize(o || { seed: newSeed(), size: 1000 }); })(), name = '', busy = false, drawTimer = 0;
+  // A pick kept from before 1.93 has no erosion: the picker makes new islands, so it is given the default (an island already
+  // saved keeps its own ground: its id has no erosion).
+  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } if (o && o.island && !o.island.city && o.island.erosion == null && typeof OzoneIsland !== 'undefined') o.island.erosion = OzoneIsland.EROSION_DEFAULT; return PW.normalize(o || { seed: newSeed(), size: 1000 }); })(), name = '', busy = false, drawTimer = 0;
   const status = (m, kind) => { const e = $p('pwStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; }, say = status;
   const km = (s) => (s >= 1000 ? s / 1000 + ' km' : s + ' m');
 
@@ -529,7 +531,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwForms').innerHTML = Object.entries(PW.LANDFORMS).map(([k, f]) => `<button type="button" class="pw-formcard" role="radio" data-form="${k}"><b>${f.name}</b><small>${f.blurb}</small></button>`).join('');
   $p('pwForest').innerHTML = Object.entries(PW.FORESTS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('');
   // Every world made here is an island (islandview.js): a change to one without its island settings gives it the defaults.
-  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); if (!pick.island && typeof OzoneIsland !== 'undefined') pick = PW.normalize({ ...pick, island: OzoneIsland.settings() }); status(''); sync(); };
+  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); if (!pick.island && typeof OzoneIsland !== 'undefined') pick = PW.normalize({ ...pick, island: OzoneIsland.settings({ erosion: OzoneIsland.EROSION_DEFAULT }) }); status(''); sync(); };
   $p('pwForms').addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) set({ landform: b.dataset.form }); });
   $p('pwSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
   $p('pwDice').addEventListener('click', () => set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }));

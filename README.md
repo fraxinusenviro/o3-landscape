@@ -94,6 +94,31 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.93.0: Eroded islands (`erosion.js`)
+
+The Island Creator wears its land down before it maps the island. Three passes, all in real units, run in the island's
+worker over the island's own grid (513–1025 nodes a side, 18–70 m cells):
+
+- **Stream power.** Rivers cut their valleys: each land cell is drawn toward the cell it drains to by f / (1 + f),
+  f = K · √A / d (A the area drained in m², d the distance in m), solved implicitly downstream first (Braun and Willett
+  2013). The drainage is routed afresh each step by a priority flood from the sea, so every cell reaches the sea through
+  any hollow; cells in a hollow (a lake) are not cut. A gentle uplift in proportion to the first heights keeps the ridges
+  standing, and the land is scaled back to its highest point at the end.
+- **Particles.** Droplets with inertia run downhill, picking up sediment where they speed up and laying it down where
+  they slow, carving gullies and filling valley floors.
+- **Thermal.** Ground steeper than 33° slumps onto lower neighbours.
+
+The sea is the base level and is never changed, and land is never cut below 5 cm, so the coastline, the mainland area
+and the sea mask are the same as without erosion. Lakes, streams, biomes and settlements are worked out afterwards from
+the worn ground, so the streams lie in the valleys the erosion carved. With erosion the drainage branches like a real
+one and the many small hollows of the glaciated surface gather into fewer, larger lakes.
+
+**Erosion** (0–100) is a new setting beside Coast detail and Forest tendency. A new island is made with 60: in the
+picker, from Home's New Island and in the start screen's island examples. 0 leaves the ground as the noise makes it. The
+setting is written at the end of the island's id (`:e60`) only when it is not 0, so an island saved before 1.93, which
+has no erosion, keeps its id and its ground, and every Studio square cut from it opens as it was. A city's ground is not
+eroded and its id never carries the setting. A 12 km island takes about 1.5 s more to make, a 20 km one about 3 s.
+
 ### 1.92.0: City buildings with shape and dressed facades
 
 City Creator 2.0's buildings were boxes with painted windows. They now have plans, tiers and facades of their period and

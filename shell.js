@@ -192,7 +192,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     'studio:empty': () => { const SE = window.OzoneSceneEditor, UI = window.OzoneProcUI; if (SE) SE.openDialog(); else if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
     'island:new': async () => {
       await picker('island','proc');
-      if(OzoneProcUI.state().island?.city)OzoneProcUI.set({island:OzoneIsland.settings()});
+      if(OzoneProcUI.state().island?.city)OzoneProcUI.set({island:OzoneIsland.settings({erosion:OzoneIsland.EROSION_DEFAULT})});
     },
     'island:city': async () => {
       await picker('island','proc');

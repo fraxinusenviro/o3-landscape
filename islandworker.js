@@ -1,4 +1,4 @@
-importScripts('hydrology.js','procworld.js','city.js','island.js');
+importScripts('hydrology.js','procworld.js','city.js','erosion.js','island.js');
 onmessage = ({data:p}) => {
   const g = OzoneIsland.generate(p);
   postMessage(g,Object.values(g).filter(ArrayBuffer.isView).map(a=>a.buffer));

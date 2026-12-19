@@ -59,10 +59,10 @@
       $('cityFocus').disabled=$('cityExport').disabled=true;
       syncCity(city);
     }
-    for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
+    for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Erosion:o.erosion,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
-  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0});
+  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
   /* CITY CREATOR 2.0: a starting city (one of six, Custom, or the classic Atlantic Harbour of 1.89) and six panels of
    * settings drawn from city.js FIELDS. A change to any setting makes the city Custom and keeps every other value. */
   const City=window.OzoneCity,CLASSIC='classic';
@@ -153,7 +153,7 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
-  for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Settlement:'settlement'}))
+  for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Erosion:'erosion',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
   $('isSize').onchange=e=>UI.set({size:+e.target.value});
   // THE BIOME MIX (mixeditor.js): each biome's share of the island as the site makes it, or as set here.
@@ -271,7 +271,7 @@
   // `start` (optional): where to arrive, in the island's own metres { x, z, yaw, pitch, agl } (extract.js: back to where a Studio square was cut).
   async function travel(p,start){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change,start||undefined);}
   window.IslandUI={sync,draw,region,openStudioTravel,travel};
-  if(!UI.state().island)UI.set({island:I.settings(),size:1000});
+  if(!UI.state().island)UI.set({island:I.settings({erosion:I.EROSION_DEFAULT}),size:1000});
   sync(UI.state());
   draw(UI.state());
 

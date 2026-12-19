@@ -476,6 +476,7 @@
                 <label>Diameter (km) <input id="isDiameter" type="number" min="3" max="40" step="0.1" style="width:80px"></label>
                 <label>Coast detail <input id="isCoast" type="number" min="0" max="100" style="width:68px"></label>
                 <label>Forest tendency <input id="isForest" type="number" min="0" max="100" style="width:68px"></label>
+                <label title="How far the land is worn down: rivers cut branching valleys, rain carves gullies and fills the valley floors, steep ground slumps. 0 leaves the ground as the noise makes it">Erosion <input id="isErosion" type="number" min="0" max="100" step="5" style="width:68px"></label>
                 <label>Settlement <select id="isSettlement"><option value="0">Wilderness</option><option value="1">Cabins</option><option value="2">Rural</option><option value="3">Villages</option></select></label>
                 <button type="button" class="mp-chip" id="isRoll">Resettle</button>
               </div>
@@ -646,6 +647,7 @@
   <script src="maploader.js" defer></script>
   <script src="procworld.js" defer></script>
   <script src="city.js" defer></script>
+  <script src="erosion.js" defer></script>
   <script src="island.js" defer></script>
   <script src="islandtravel.js" defer></script>
   <script src="cityactivity.js" defer></script>

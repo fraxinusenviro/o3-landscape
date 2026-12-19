@@ -481,7 +481,7 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 
 .gv-fwd{display:none;position:absolute;left:18px;bottom:54px;width:62px;height:62px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:22px;touch-action:none}
 @media(pointer:coarse){.planet-view[data-mode=fly] .gv-fwd,.planet-view[data-mode=walk] .gv-fwd{display:block}}
-.gv-pedals{display:none;position:absolute;left:18px;right:18px;bottom:54px;pointer-events:none;align-items:flex-end;gap:12px}.gv-pedals span{flex:1}.gv-pedals button{pointer-events:auto;width:70px;height:70px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}.gv-pedals button:active{background:#2a4a3ac4}#gvGas{height:96px;border-radius:22px}
+.gv-pedals{display:none;position:absolute;left:18px;right:18px;bottom:54px;pointer-events:none;align-items:flex-end;gap:12px}.gv-pedals span{flex:1}.gv-pedals button{pointer-events:auto;width:70px;height:70px;border-radius:50%;border:1px solid #9fb8cf88;background:#0b141db3;color:#e4edf5;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.gv-pedals button:active{background:#2a4a3ac4}#gvGas{height:96px;border-radius:22px}
 @media(pointer:coarse){.planet-view[data-mode=drive] .gv-pedals{display:flex}}
 .gv-speed{position:absolute;left:50%;transform:translateX(-50%);top:100px;padding:6px 14px;border-radius:8px;background:#0b141dcc;color:#e4edf5;font:600 15px/1.2 Oswald,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}
 @media(max-width:860px){.mp-src{grid-template-columns:1fr}.gv-title small{display:none}.gv-read{right:10px;left:12px}.gv-hint{display:none}.gv-fwd{bottom:230px}.gv-top{padding:8px 10px;gap:8px}.gv-top .quiet-button{padding:8px 9px}}
@@ -695,3 +695,7 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .gv-road-controls button:disabled{opacity:.45}
 .gv-road-controls output{flex-basis:100%}
 @media(pointer:coarse){.gv-road-controls{bottom:116px}}
+/* 1.88.1: the view's graphics were taken back by the browser (app.js webglcontextlost) */
+.oz-gl-lost{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;width:min(420px,calc(100vw - 32px));padding:20px 22px;background:#12251fef;border:1px solid #c9ee9d77;border-radius:10px;color:#e6f2e7;box-shadow:0 20px 60px #000a;font:13px/1.5 'DM Sans',system-ui,sans-serif}
+.oz-gl-lost b{display:block;font:600 16px 'Space Grotesk',system-ui,sans-serif;margin-bottom:6px}.oz-gl-lost p{margin:0 0 14px;color:#b8cbc1}
+.oz-gl-lost button{border:0;border-radius:6px;background:#c9ee9d;color:#14271e;font-weight:700;padding:10px 16px;cursor:pointer}

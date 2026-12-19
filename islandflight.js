@@ -1232,6 +1232,9 @@
       if(e.pointerId!==stick)return;
       stick=null;side=forward=0;$('.pad i').style.transform='';
     };
+    // No finger left on the screen: nothing on it is held (a release the browser did not report leaves nothing driving on).
+    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
+    listen(window,'touchend',lifted);listen(window,'touchcancel',lifted);
     d.querySelectorAll('.lift button').forEach((button,i)=>{
       const direction=i?-1:1;
       button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);lifts.set(e.pointerId,direction);};

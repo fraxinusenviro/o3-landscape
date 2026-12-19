@@ -7,6 +7,17 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $('world');
 const gl = canvas.getContext('webgl2', {antialias:true, alpha:false, preserveDrawingBuffer:true, powerPreference:'high-performance'});
+/* 1.88.1: the browser can take the view's graphics context back (an iPad does when memory runs short, or when too many 3D
+ * views are open — the planet, an island, the Lab, the asset pictures). Nothing here can be made again in place, so the view
+ * said so by showing nothing at all: the page's background where the ground should be. Now it says what happened and offers
+ * to reload, the project saved first; a scene open in the Scene Editor is opened there again after the reload. */
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(document.getElementById('ozGlLost'))return;
+  const box=document.createElement('div');box.id='ozGlLost';box.className='oz-gl-lost';box.setAttribute('role','alertdialog');
+  box.innerHTML='<b>The 3D view lost its graphics</b><p>The browser took the view’s graphics memory back (it does when memory runs short or many 3D views are open). Your work is saved; reloading brings the view back.</p><button type="button">Reload the view</button>';
+  box.querySelector('button').onclick=async()=>{const P=window.Project||null;try{if(P&&P.flush)await P.flush();}catch(er){/* saved as it changed */}
+    try{if(window.OzoneSceneEditor&&OzoneSceneEditor.active())sessionStorage.setItem('ozone.glResume','scene');}catch(er){/* no storage */}location.reload();};
+  document.body.append(box);});
+canvas.addEventListener('webglcontextrestored',()=>{const b=document.querySelector('#ozGlLost p');if(b)b.textContent='The graphics are back, but the view has to be made again: reload to see it. Your work is saved.';});
 if (!gl) {
   $('loading').innerHTML = '<div class="loading-title">WebGL 2 unavailable</div><div class="loading-sub">Try an up-to-date Chrome, Safari or Firefox browser.</div>';
   throw new Error('WebGL 2 required');

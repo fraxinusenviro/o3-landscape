@@ -94,6 +94,21 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.88.1: Farm rows on planets, no more run-on driving, folding Scene Editor panes
+
+- **Planets: crops in rows.** Vines stand in rows 2.6 m apart with grass in the alleys; corn and row crops stand in
+  rows 0.76 m apart over bare soil. A field keeps one row direction and turns at its edge, so where the biome mix lays
+  out fields the rows turn with them.
+- **Planet driving: no run-on coasting.** Off the throttle a vehicle now brakes on its engine (about 1 m/s²) and feels
+  the slope while it rolls. Before, a car let go at speed on a long road rolled on at nearly that speed, as if cruise
+  control held it. On a touch screen, lifting every finger releases the pedals and the stick even when the browser does
+  not report a release (planets, island travel, Studio's touch stick).
+- **Scene Editor: fold the panes.** The outliner and the inspector each have a fold button in their heading. A folded
+  pane stays as a narrow strip, which opens it again. The view takes the room, and the choice is kept.
+- **The view's graphics taken back.** When the browser takes the 3D view's graphics context away (an iPad does under
+  memory pressure or with many 3D views open), the view used to show only the page background, with no ground. It now
+  says so and offers **Reload the view**; the project is saved first, and an open scene is reopened in the Scene Editor.
+
 ### 1.87.2: Grass painting in the Scene Editor; Studio's grass options found again
 
 - **Scene Editor → Grass** (rail, T): the grass brush, with its options beside the rail: grass type, density, natural

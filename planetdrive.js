@@ -70,10 +70,12 @@
         let a = 0; if (!C.air) {
           if (thr > 0 && C.v >= -0.3) a += thr * 6.5 * S.power * Math.min(1, grip) * clamp(1 - C.v / top, 0, 1) * (Math.tan(g.pitch) > 0.62 * S.climb ? 0.15 : 1);
           else if (thr < 0 && C.v <= 0.3) a += thr * 3.5 * S.power * clamp(1 + C.v / 8, 0, 1);
-          a -= G * Math.sin(g.pitch) * (Math.abs(Math.sin(g.pitch)) < 0.08 * grip && !thr ? 0 : 1); // a car held on a gentle slope by its brakes stays
+          a -= G * Math.sin(g.pitch) * (Math.abs(Math.sin(g.pitch)) < 0.08 * grip && !thr && Math.abs(C.v) < 0.5 ? 0 : 1); // a car held on a gentle slope by its brakes stays (one rolling feels the slope)
           C.v += a * h; a = 0; // the engine and the slope first, then the brakes take off what they can (so they hold a car on a hill)
           const stop = (thr < 0 && C.v > 0.3 ? -thr : thr > 0 && C.v < -0.3 ? thr : 0) + brake; if (stop > 0) { const d = 9 * grip * stop * h; C.v = Math.abs(C.v) <= d ? 0 : C.v - Math.sign(C.v) * d; }
-          const rr = go[1] + (C.deep > 0.05 ? (0.4 + C.deep) * S.WR * 2.6 / wade : 0); if (C.v !== 0) { const d = (rr * G + 0.0012 * C.v * C.v) * h; C.v = Math.abs(C.v) <= d && !thr ? 0 : C.v - Math.sign(C.v) * Math.min(Math.abs(C.v), d); }
+          // Off the throttle the engine brakes (about 1 m/s², as drive.js and an island's vehicles slow when let go): without it a car
+          // rolled on and on at nearly the speed it had, as if a cruise control held it.
+          const rr = go[1] + (C.deep > 0.05 ? (0.4 + C.deep) * S.WR * 2.6 / wade : 0); if (C.v !== 0) { const d = (rr * G + 0.0012 * C.v * C.v + (thr ? 0 : 0.75 + 0.012 * Math.abs(C.v))) * h; C.v = Math.abs(C.v) <= d && !thr ? 0 : C.v - Math.sign(C.v) * Math.min(Math.abs(C.v), d); }
         }
         C.v += a * h; C.v = clamp(C.v, -9, 60);
         // Steering: the wheels turn less as the speed rises; the turn is as tight as the wheels' angle allows and the grip holds.

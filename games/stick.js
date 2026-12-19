@@ -56,6 +56,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof S
     if (want) set(true, null, true); else if (st.editor) set(false, null, false);
   }
   window.addEventListener('blur', () => { if (pid != null) rest(); });
+  // No finger left on the screen: the stick is let go, even if its own release was not reported.
+  for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, (e) => { if (pid != null && !e.touches.length) rest(); }, true);
   window.addEventListener('resize', syncEditor); setInterval(syncEditor, 600);
   window.OzoneStick = { state: st, show, touchy, sync: syncEditor };
 })();

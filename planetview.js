@@ -1288,9 +1288,23 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], cactus: [['grass', 0.03, 0.3, 0.5], ['heath', 0.012, 0.3, 0.4], ['shrub', 0.01, 0.6, 0.5]], rock: [],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
-    hayfield: [['grass', 0.9, 0.6, 0.4], ['forb', 0.12, 0.45, 0.4]], fallow: [['grass', 0.4, 0.5, 0.5], ['forb', 0.3, 0.5, 0.5]], orchard: [['grass', 0.6, 0.3, 0.4]], vineyard: [['shrub', 0.25, 1.4, 0.3], ['grass', 0.3, 0.3, 0.4]], corn: [['grass', 0.5, 2.2, 0.25]], rowcrop: [['forb', 0.45, 0.5, 0.3]], grain: [['grass', 0.9, 0.85, 0.2]], plowed: [], erg: [], reg: [['heath', 0.003, 0.3, 0.4]], desertscrub: [['shrub', 0.06, 0.9, 0.4], ['heath', 0.03, 0.4, 0.4], ['grass', 0.04, 0.35, 0.5]],
+    hayfield: [['grass', 0.9, 0.6, 0.4], ['forb', 0.12, 0.45, 0.4]], fallow: [['grass', 0.4, 0.5, 0.5], ['forb', 0.3, 0.5, 0.5]], orchard: [['grass', 0.6, 0.3, 0.4]], vineyard: [['grass', 0.3, 0.3, 0.4]], corn: [], rowcrop: [], /* their vines and crops stand in rows (ROWS) */ grain: [['grass', 0.9, 0.85, 0.2]], plowed: [], erg: [], reg: [['heath', 0.003, 0.3, 0.4]], desertscrub: [['shrub', 0.06, 0.9, 0.4], ['heath', 0.03, 0.4, 0.4], ['grass', 0.04, 0.35, 0.5]],
     mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4], ['fern', 0.022, 0.48, 0.45]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
+  /* 1.88.1: the crops that are sown in rows stand in them: [model, row spacing (m), between plants in a row (m), height (m),
+   * height's spread]. A field's rows keep one way across it and turn at its edge: the way is drawn for each 190 m cube of
+   * space, planet.js's farm fields (make's mixScores, FIELD = R / 190), so where the biome mix lays fields out the rows turn
+   * with them. Vines 2.6 m apart with grass in the alleys; corn and other row crops 0.76 m apart over bare soil. */
+  const ROWS = { vineyard: [['shrub', 2.6, 1.15, 1.45, 0.15]], corn: [['sedge', 0.76, 0.8, 2.1, 0.2]], rowcrop: [['forb', 0.76, 0.55, 0.45, 0.3]] }, ROW_FIELD = 190;
+  /** The rows of a field (the 190 m cube holding direction d): its origin on the ground, across the rows and along them (world, unit). */
+  const rowFrames = new Map();
+  function rowFrame(d) {
+    const R = world.R, fi = Math.floor(d[0] * R / ROW_FIELD), fj = Math.floor(d[1] * R / ROW_FIELD), fk = Math.floor(d[2] * R / ROW_FIELD), key = fi + ',' + fj + ',' + fk; let F = rowFrames.get(key); if (F) return F;
+    const c = unit([(fi + 0.5) * ROW_FIELD, (fj + 0.5) * ROW_FIELD, (fk + 0.5) * ROW_FIELD]), fr = PL.frame(c);
+    let h = Math.imul(fi, 73856093) ^ Math.imul(fj, 19349663) ^ Math.imul(fk, 83492791) ^ Math.imul(world.p.seed | 0, 2654435761); h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13;
+    const a = ((h >>> 0) / 4294967296) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), along = [fr.e[0] * ca + fr.n[0] * sa, fr.e[1] * ca + fr.n[1] * sa, fr.e[2] * ca + fr.n[2] * sa], across = [-fr.e[0] * sa + fr.n[0] * ca, -fr.e[1] * sa + fr.n[1] * ca, -fr.e[2] * sa + fr.n[2] * ca];
+    if (rowFrames.size > 4000) rowFrames.clear(); F = { key, h: h | 0, o: [c[0] * R, c[1] * R, c[2] * R], across, along }; rowFrames.set(key, F); return F;
+  }
   const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1, grain: 0.8, desertscrub: 1, reg: 1, erg: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
   const COVER_MAT = { fern: ['fern', [0.23, 0.39, 0.12], [0.025, 0.018, 2.6]], grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
@@ -1406,6 +1420,25 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
         for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
           arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : DRY_LAND[bio[q]] ? (nm === 'sedge' ? 0.6 + 0.35 * ti : 0.45 + 0.25 * ti) : COLD_LAND[bio[q]] ? (nm === 'sedge' ? 0.4 + 0.4 * ti : nm === 'heath' && rnd() < 0.6 * COLD_LAND[bio[q]] ? 1.35 + 0.55 * ti : 0) : 0); } } }
+    // The crops in rows (ROWS): every place on a row in this quarter, field by field, where its cell's biome sows them.
+    if (bio.some((b) => ROWS[b])) {
+      const corners = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].map(([a, b]) => { const q = [0, 0, 0]; PL.faceDir(c.f, sb.u0 + a * c.size, sb.v0 + b * c.size, q); return q; }), fields = new Map();
+      for (const q of corners) { const F = rowFrame(q); fields.set(F.key, F); }
+      for (const F of fields.values()) {
+        const span = corners.map((q) => { const P = [q[0] * R - F.o[0], q[1] * R - F.o[1], q[2] * R - F.o[2]]; return [dot(P, F.across), dot(P, F.along)]; });
+        for (const id in ROWS) { if (!bio.includes(id)) continue;
+          for (const [nm, rs, st, hh, sp] of ROWS[id]) { const nv = COVER_MAT[nm].n; if (!nv) continue;
+            const x0 = Math.min(...span.map((p) => p[0])), x1 = Math.max(...span.map((p) => p[0])), y0 = Math.min(...span.map((p) => p[1])), y1 = Math.max(...span.map((p) => p[1]));
+            for (let xi = Math.floor(x0 / rs); xi * rs <= x1; xi++) for (let yi = Math.floor(y0 / st); yi * st <= y1; yi++) {
+              let h = Math.imul(xi, 668265263) ^ Math.imul(yi, 374761393) ^ F.h; h = Math.imul(h ^ (h >>> 13), 1274126177); const r1 = ((h >>> 0) % 10007) / 10007, r2 = ((h >>> 7) % 9973) / 9973, r3 = ((h >>> 3) % 8191) / 8191;
+              if (r1 < 0.04) continue; // the odd gap in a row
+              const x = (xi + 0.5) * rs + (r2 - 0.5) * 0.06, y = (yi + 0.5) * st + (r3 - 0.5) * st * 0.3;
+              const P = [F.o[0] + F.across[0] * x + F.along[0] * y, F.o[1] + F.across[1] * x + F.along[1] * y, F.o[2] + F.across[2] * x + F.along[2] * y], m = Math.hypot(P[0], P[1], P[2]); d[0] = P[0] / m; d[1] = P[1] / m; d[2] = P[2] / m;
+              if (rowFrame(d) !== F) continue; const fuv = PL.dirFace(d[0], d[1], d[2]); if (fuv[0] !== c.f) continue; const iu = Math.floor((fuv[1] - sb.u0) / c.size * G4), iv = Math.floor((fuv[2] - sb.v0) / c.size * G4); if (iu < 0 || iv < 0 || iu >= G4 || iv >= G4 || bio[iv * G4 + iu] !== id) continue;
+              if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
+              const rr = R + e - 0.04, key = '~' + nm + Math.floor(r2 * nv); let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
+              arr.push(d[0] * rr - c.center[0], d[1] * rr - c.center[1], d[2] * rr - c.center[2], hh * (1 - sp / 2 + sp * r3), r1 * 62.83, 0.85 + 0.3 * r2, 0); } } } }
+    }
     sb.cover = [...lists].map(([key, arr]) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { key, buf, n: arr.length / 7 }; });
   }
 
@@ -1417,7 +1450,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
   const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.3, 0.4], heath: ['hair', 0.28, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], cactus: ['hair', 0.08, 0.6], beach: ['dune', 0.18, 0],
     alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1],
-    hayfield: ['meadow', 1, 0.1], fallow: ['meadow', 0.55, 0.3], orchard: ['lawn', 0.8, 0], vineyard: ['hair', 0.35, 0.2], grain: ['meadow', 0.95, 0.85], corn: ['meadow', 0.3, 0], rowcrop: ['lawn', 0.2, 0], desertscrub: ['hair', 0.15, 0.6], reg: ['hair', 0.03, 0.7] };
+    hayfield: ['meadow', 1, 0.1], fallow: ['meadow', 0.55, 0.3], orchard: ['lawn', 0.8, 0], vineyard: ['hair', 0.35, 0.2], grain: ['meadow', 0.95, 0.85], corn: ['lawn', 0.12, 0], rowcrop: ['lawn', 0.1, 0], desertscrub: ['hair', 0.15, 0.6], reg: ['hair', 0.03, 0.7] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying
    * in the swell. (A kelp's height is handed over where a grass's dryness is.) */
@@ -2577,6 +2610,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     for (const [id, k] of [['gvRise', 'rise'], ['gvDive', 'dive']]) { const b = $p(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add(k); b.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(k)); }
     for (const [id, k] of [['gvGas', 'gas'], ['gvBrake', 'brake'], ['gvLeft', 'left'], ['gvRight', 'right']]) { const b = $p(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add(k); b.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(k)); }
     const fwd = $p('gvFwd'); fwd.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('fwd'); fwd.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fwd.addEventListener(ev, () => keys.delete('fwd'));
+    // With no finger left on the screen nothing on it can be held: a release the browser did not report (a long press taken
+    // by the system, a button hidden under the thumb) does not leave the throttle or the stick on.
+    const allLifted = (e) => { if (!active || (e.touches && e.touches.length)) return; for (const k of ['gas', 'brake', 'left', 'right', 'fwd', 'rise', 'dive']) keys.delete(k); if (STICK.id !== null || STICK.x || STICK.y) { STICK.id = null; STICK.x = STICK.y = 0; stick.firstElementChild.style.transform = ''; } };
+    window.addEventListener('touchend', allLifted, true); window.addEventListener('touchcancel', allLifted, true);
     for (const b of el.querySelectorAll('[data-gvmode]')) b.addEventListener('click', () => setMode(b.dataset.gvmode)); bindTools(); bindPanel(); mapBind(); trackBind(); miniBind();
     $p('gvGoBtn').addEventListener('click', globeGo); $p('gvGoX').addEventListener('click', () => { marker = null; spotAt = 0; globeUnpin(); });
     window.addEventListener('pagehide', () => { trackSave(); placeSave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) trackSave(); });

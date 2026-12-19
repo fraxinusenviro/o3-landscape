@@ -191,6 +191,15 @@ body.oz-scene #world{outline:1px solid #ffffff12}
 .ozse[data-layout=phone] .ozse-opts.land{max-height:42vh}
 .ozse[data-layout=phone] .ozse-hint{display:none}
 .ozse[data-layout=phone] .ozse-card .ozse-star{opacity:1}
+/* Folding the side panes (1.88.1): the heading's button folds a pane to a narrow strip, the strip opens it again; the view takes the room (layout() reads the panes' widths). */
+.ozse-fold{flex:0 0 28px;height:28px;padding:0;border:1px solid #ffffff22;border-radius:8px;background:transparent;color:#cfdcd5;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}.ozse-fold:hover{border-color:var(--se-lime);color:#fff}
+.ozse-out .ozse-fold svg{transform:rotate(90deg)}.ozse-insp .ozse-fold svg{transform:rotate(-90deg)}
+.ozse-unfold{display:none;flex:1 1 auto;width:100%;margin:0;padding:12px 0;border:0;background:transparent;color:#cfdcd5;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;cursor:pointer;font:700 10px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase;touch-action:manipulation}
+.ozse-unfold span{writing-mode:vertical-rl}.ozse-unfold:hover{color:var(--se-lime);background:#ffffff08}
+.ozse-outl .ozse-unfold svg{transform:rotate(-90deg)}.ozse-side .ozse-unfold svg{transform:rotate(90deg)}.ozse-side .ozse-unfold span{transform:rotate(180deg)}
+.ozse:not([data-layout=phone]).out-shut .ozse-outl{width:36px}.ozse:not([data-layout=phone]).out-shut .ozse-outl>.ozse-out{display:none}.ozse:not([data-layout=phone]).out-shut .ozse-outl>.ozse-unfold{display:flex}
+.ozse:not([data-layout=phone]).insp-shut .ozse-side{width:36px}.ozse:not([data-layout=phone]).insp-shut .ozse-side>.ozse-insp{display:none}.ozse:not([data-layout=phone]).insp-shut .ozse-side>.ozse-unfold{display:flex}
+.ozse[data-layout=phone] .ozse-fold{display:none}
 @media(prefers-reduced-motion:reduce){.ozse-shelf,.ozse-side{transition:none!important}}
 
 /* a game page and a kiosk never show it */

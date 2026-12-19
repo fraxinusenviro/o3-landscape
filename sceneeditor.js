@@ -183,8 +183,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const kept = (() => { try { return JSON.parse(lsGet(KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const SE = { on: false, want: false, carry: null, cat: kept.cat || 'all', q: '', region: '', asset: kept.asset || null, brush: C.normBrush(kept.brush), list: [], loaded: false, favs: new Set(), thumbs: false,
     tool: 'select', drawer: false, sheet: false, labBack: false, outQ: '', shut: new Set(), raf: 0, lastSel: '',
-    card: Number.isFinite(+kept.card) ? Math.min(180, Math.max(64, +kept.card)) : 96, view: kept.view === 'list' ? 'list' : 'grid', shelfH: +kept.shelfH || 0, shelfShut: !!kept.shelfShut, insp: new Set(Array.isArray(kept.insp) ? kept.insp : ['terrain', 'water', 'light']) };
-  const keep = () => lsSet(KEY, JSON.stringify({ cat: SE.cat, asset: SE.asset, brush: SE.brush, card: SE.card, view: SE.view, shelfH: SE.shelfH, shelfShut: SE.shelfShut, insp: [...SE.insp] }));
+    card: Number.isFinite(+kept.card) ? Math.min(180, Math.max(64, +kept.card)) : 96, view: kept.view === 'list' ? 'list' : 'grid', shelfH: +kept.shelfH || 0, shelfShut: !!kept.shelfShut, insp: new Set(Array.isArray(kept.insp) ? kept.insp : ['terrain', 'water', 'light']), outShut: !!kept.outShut, inspShut: !!kept.inspShut };
+  const keep = () => lsSet(KEY, JSON.stringify({ cat: SE.cat, asset: SE.asset, brush: SE.brush, card: SE.card, view: SE.view, shelfH: SE.shelfH, shelfShut: SE.shelfShut, insp: [...SE.insp], outShut: SE.outShut, inspShut: SE.inspShut }));
 
   /* ---------------------------------------------------------------- the frame */
   const root = el('div', { id: 'ozSceneEd', class: 'ozse', hidden: true, role: 'application', 'aria-label': 'Scene Editor' });
@@ -239,11 +239,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   // The outliner down the left, the inspector down the right: each the full height (a tree's form in the inspector is long).
   const outSec = el('section', { class: 'ozse-out' },
-    el('div', { class: 'ozse-sec-head' }, el('h3', { text: 'Outliner' }), el('small', { id: 'ozseOutN' }), el('button', { type: 'button', class: 'ozse-x ozse-phone', 'data-act': 'sheet', 'aria-label': 'Close', html: icon('x', 16) })),
+    el('div', { class: 'ozse-sec-head' }, el('h3', { text: 'Outliner' }), el('small', { id: 'ozseOutN' }), el('button', { type: 'button', class: 'ozse-fold', 'data-fold': 'out', title: 'Fold the outliner away', 'aria-label': 'Fold the outliner away', html: icon('chev', 15) }), el('button', { type: 'button', class: 'ozse-x ozse-phone', 'data-act': 'sheet', 'aria-label': 'Close', html: icon('x', 16) })),
     el('label', { class: 'ozse-search small' }, el('span', { html: icon('search', 14) }), el('input', { id: 'ozseOutQ', type: 'search', placeholder: 'Find in the scene', 'aria-label': 'Find in the scene', autocomplete: 'off' })),
     el('div', { id: 'ozseTree', class: 'ozse-tree', role: 'tree', 'aria-label': 'Placed objects' }));
-  const outl = el('aside', { class: 'ozse-outl', 'aria-label': 'Outliner' }, outSec);
-  const side = el('aside', { class: 'ozse-side', 'aria-label': 'Inspector' },
+  // Each side pane folds to a narrow strip (its button in its heading; the strip's opens it again), giving the view the room.
+  const unfold = (k, label) => el('button', { type: 'button', class: 'ozse-unfold', 'data-fold': k, title: 'Show the ' + label.toLowerCase() + (k === 'out' ? '' : ''), 'aria-label': 'Show the ' + label.toLowerCase(), html: icon('chev', 15) + `<span>${label}</span>` });
+  const outl = el('aside', { class: 'ozse-outl', 'aria-label': 'Outliner' }, unfold('out', 'Outliner'), outSec);
+  const side = el('aside', { class: 'ozse-side', 'aria-label': 'Inspector' }, unfold('insp', 'Inspector'),
     el('section', { id: 'ozseInsp', class: 'ozse-insp', 'aria-label': 'Inspector' }));
 
   // The view's own corner: an axis gizmo that turns with the camera (a tap looks along an axis), Top and 3D views, the grid.
@@ -278,6 +280,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function clampN(v, a, b) { return Math.min(b, Math.max(a, v)); }
   window.addEventListener('resize', () => { if (SE.on) { layout(); requestAnimationFrame(layout); } });
 
+  /** Fold a side pane to its strip, or open it again (k: 'out' the outliner, 'insp' the inspector; on: true folds). */
+  function fold(k, on) {
+    const f = k === 'out' ? 'outShut' : 'inspShut'; SE[f] = on == null ? !SE[f] : !!on; foldLook(); keep();
+    if (SE.on) { layout(); requestAnimationFrame(() => { layout(); window.dispatchEvent(new Event('resize')); }); }
+  }
+  function foldLook() { root.classList.toggle('out-shut', !!SE.outShut); root.classList.toggle('insp-shut', !!SE.inspShut); }
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-fold]'); if (!b || !root.contains(b)) return; e.stopPropagation(); fold(b.dataset.fold); });
+  foldLook();
+
   /* ---------------------------------------------------------------- in and out */
   const isActive = () => SE.on;
   /** Come into the Scene Editor over the project that is open. */
@@ -285,6 +296,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     o = o || {}; const so = SO(); if (!so) { toast('The Scene Editor needs Studio’s scene objects, which did not load'); return false; }
     const A = AUI(); if (A && A.isOpen && A.isOpen()) A.close(true); if (SH.closeHome) SH.closeHome(); const m = $('mapPicker'); if (m) m.hidden = true; $('ozEnvChooser')?.remove(); $('ozEmptyScene')?.remove();
     if (document.body.classList.contains('oz-explore') && SH.setDesignEnvironment) SH.setDesignEnvironment(SH.designEnvironment() === 'explore' ? 'objects' : SH.designEnvironment(), { quiet: true, keepTab: true });
+    // The Lab's mark left behind once the Lab is shut would keep Studio from drawing the view (app.js loop): the scene would show no ground.
+    if (document.body.dataset.lab) { const vs = document.getElementById('vegStudio'); if (!vs || vs.hidden || getComputedStyle(vs).display === 'none') delete document.body.dataset.lab; }
     SE.want = false; const was = SE.on; SE.on = true; root.hidden = false; document.body.classList.add('oz-scene'); SH.sync();
     markProject(); applyGround(); layout(); requestAnimationFrame(() => { layout(); window.dispatchEvent(new Event('resize')); });
     if (!was) { if (typeof S !== 'undefined' && S.mode !== 'orbit' && typeof navigateStudio === 'function') navigateStudio('orbit'); document.exitPointerLock?.(); if (!o.keepTool) useTool(SE.tool === 'place' && !SE.asset ? 'select' : SE.tool || 'select'); }
@@ -752,7 +765,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && box.dataset.id === it.id && box.dataset.n === String(ids.length)) { fill(box, it); return; }
     const sp = speciesOf(it), TP = window.OzoneSceneTree, treeP = !!(TP && TP.trees(ids).length), y = typeof heightAt === 'function' ? heightAt(it.x, it.z) : 0, rec = it.source === 'placed' ? S.placed.find((r) => r.id === it.id) : null;
     box.dataset.id = it.id; box.dataset.n = String(ids.length);
-    box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>${ids.length > 1 ? ids.length + ' selected · the numbers are the last one picked' : esc(it.source === 'veg' ? 'a plant of the vegetation engine' : 'a placed model')}</small></div>
+    box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>${ids.length > 1 ? ids.length + ' selected · the numbers are the last one picked' : esc(it.source === 'veg' ? 'a plant of the vegetation engine' : 'a placed model')}</small><button type="button" class="ozse-fold" data-fold="insp" title="Fold the inspector away" aria-label="Fold the inspector away">${icon('chev', 15)}</button></div>
       <div class="ozse-what"><b>${esc(it.name || it.label)}</b><small>${esc(it.label)}${sp && sp.def ? ' · your definition' : ''}</small></div>
       <div class="ozse-fields">
         <label class="wide">Name <input data-f="name" type="text" maxlength="80" placeholder="${esc(it.label)}" /></label>
@@ -793,7 +806,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       <div class="ozse-ss-acts"><button type="button" class="ozh-btn ghost" data-do="water">Dig or draw water</button></div>`;
     const light = `<label class="ozse-opt"><span>Hour</span><input type="range" data-s="hour" min="0" max="24" step="0.5" value="${f.hour}" /><output>${C.hourText(f.hour)}</output></label>
       <div class="ozse-seg">${C.LIGHTS.map((L) => `<button type="button" data-light="${L.id}" class="${f.sky === L.sky && (L.hour == null || Math.abs(f.hour - L.hour) < 0.3) ? 'on' : ''}" title="${esc(L.name + (L.hour != null ? ' · ' + C.hourText(L.hour) : ''))}">${esc(L.name)}</button>`).join('')}</div>`;
-    box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>the scene · nothing selected</small></div>
+    box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>the scene · nothing selected</small><button type="button" class="ozse-fold" data-fold="insp" title="Fold the inspector away" aria-label="Fold the inspector away">${icon('chev', 15)}</button></div>
       <p class="ozse-none">Tap an object in the view or the outliner to inspect it; drag empty ground for a box; Ctrl+A takes them all.</p>
       ${sec('terrain', 'Terrain', reliefTxt, terrain)}${sec('water', 'Water', gwOn ? 'groundwater ' + (+f.gw).toFixed(1) + ' m' : f.ponds + f.streams ? f.ponds + ' ponds · ' + f.streams + ' streams' : 'none yet', water)}${sec('light', 'Light', C.hourText(f.hour), light)}
       <div class="ozse-scene-acts"><button type="button" class="ozh-btn ghost" data-do="studio">Open in Studio</button></div>`;
@@ -880,4 +893,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     wanted: () => SE.want, palette: () => C.filterPalette(SE.list, { q: SE.q, cat: SE.cat, region: SE.region, favs: SE.favs }).map((e) => e.id), setCategory: (c) => { SE.cat = c; renderPalette(); }, setBrush: (b) => { SE.brush = C.normBrush({ ...SE.brush, ...b }); keep(); brushApply(false); renderOpts(); return { ...SE.brush }; },
     sheet: toggleSheet, drawer: toggleDrawer, state: SE };
   if (SH.refresh) SH.refresh();
+  // Reloaded because the view lost its graphics (app.js) while a scene was open here: back to it.
+  try { if (sessionStorage.getItem('ozone.glResume') === 'scene') { sessionStorage.removeItem('ozone.glResume'); const go = () => setTimeout(() => { resume(); }, 800); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } } catch (e) { /* no storage */ }
 })();

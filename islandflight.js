@@ -126,6 +126,29 @@
       }
       if(tint.r<.5)colour=vec3(.27,.2,.14);
     }
+    if(kind==12){
+      // Street life (cityactivity.js): a car, person, bus, tram or lamp at tree.xyz turned to heading tree.w; species is
+      // its variant and its walking phase (below zero: standing). mat: part, swing, glow, gloss.
+      if(length(tree.xyz-eye)>480.){gl_Position=vec4(0.,0.,2.,1.);return;}
+      float part=mat.x,v=species.x;
+      mat2 yaw=mat2(cos(tree.w),sin(tree.w),-sin(tree.w),cos(tree.w));
+      vec3 q=pos;
+      if(part>4.5&&part<7.5){
+        q*=.9+.17*fract(v*.37);
+        if(mat.y!=0.&&species.y>=0.)q.x+=((part>6.5?.86:1.42)-q.y)*.42*sin(species.y)*mat.y;
+      }
+      if(part<4.5&&v>7.5&&v<15.5)q.x*=1.23;
+      q.xz=yaw*q.xz;world=tree.xyz+q;
+      data=params;data.xz=yaw*data.xz;
+      int i=int(mod(v,8.));
+      const vec3 PAINT[8]=vec3[8](vec3(.70,.71,.72),vec3(.06,.065,.07),vec3(.86,.86,.84),vec3(.55,.07,.06),vec3(.12,.22,.45),vec3(.35,.36,.37),vec3(.12,.26,.18),vec3(.66,.58,.44));
+      const vec3 SHIRT[8]=vec3[8](vec3(.75,.2,.17),vec3(.2,.35,.6),vec3(.85,.83,.78),vec3(.15,.15,.17),vec3(.3,.5,.3),vec3(.85,.62,.2),vec3(.5,.3,.55),vec3(.55,.6,.65));
+      const vec3 ROUTE[8]=vec3[8](vec3(.78,.2,.17),vec3(.16,.44,.7),vec3(.89,.64,.11),vec3(.18,.56,.33),vec3(.48,.31,.64),vec3(.82,.4,.16),vec3(.12,.55,.55),vec3(.71,.2,.48));
+      colour=part<.5?PAINT[i]:part>4.5&&part<5.5?mix(vec3(.93,.76,.62),vec3(.38,.25,.17),fract(v*.618+tree.x*.013)):
+        part>5.5&&part<6.5?SHIRT[int(mod(v+floor(tree.z*.07),8.))]:part>6.5&&part<7.5?mix(vec3(.13,.15,.24),vec3(.34,.3,.24),fract(v*.41)):
+        part>9.5&&part<10.5?mix(ROUTE[i],vec3(.92,.9,.84),step(15.5,v)*.35):tint;
+      weights=vec4(mat.z,mat.w,0.,0.);
+    }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
     float forward=dot(delta.xz,vec2(rot.y,-rot.x));
@@ -152,7 +175,12 @@
   uniform vec4 rot;
   uniform highp int kind;
   uniform float clock;
+  // City night (cityactivity.js): how dark it is (0 day, 1 night), the street lighting and shop settings, and the light
+  // the street lamps throw on the ground, over the same square as cityPlan.
+  uniform float night,cityLighting,commerce;
+  uniform sampler2D cityLight;
   out vec4 frag;
+  vec3 glow=vec3(0.);
   float hash(vec2 q){
     vec3 p=fract(q.xyx*vec3(.1031,.103,.0973));
     p+=dot(p,p.yzx+33.33);
@@ -216,10 +244,16 @@
       vec3 reflection=mix(vec3(.10,.15,.18),sky(reflect(-view,n)),.28+.42*pow(1.-abs(dot(n,view)),3.));
       c=mix(c,vec3(.78,.77,.71),frame);
       c=mix(c,reflection,glass*(1.-sash*.93));
+      if(city&&night>0.){
+        // Some windows lit after dark: more in houses than in offices, a few in sheds.
+        float on=step(hash(vec2(floor(along/bay+seed*7.),floor(up/storey))+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
+        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,floor(up/storey))));
+      }
       if(city&&mat>4.5&&up>=0.&&up<3.5){
         float u=fract(along/3.4+seed);
         float trim=step(.045,u)*step(u,.955)*step(.24,up)*step(up,2.61);
         c=mix(c,reflection*.72+vec3(.10,.075,.035),trim);
+        glow+=vec3(1.,.86,.62)*trim*night*(.25+1.1*commerce)*step(.25,hash(vec2(seed*9.,floor(along/3.4+seed))));
         if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
         if(up>3.28)c*=.66;
       }
@@ -235,6 +269,7 @@
   }
   void main(){
     vec3 haze=horizon;
+    glow=vec3(0.);
     if(kind==3){
       float f=rot.z*delta.z-rot.w*delta.y;
       frag=vec4(sky(normalize(vec3(rot.x*delta.x+rot.y*f,rot.z*delta.y+rot.w*delta.z,rot.y*delta.x-rot.x*f))),1.);return;
@@ -243,7 +278,7 @@
     vec3 p=delta+eye,c=colour,view=normalize(-delta);
     vec3 sun=keyLight;
     if(kind==1)n=normalize(weights.xyz);
-    if(kind==7||kind==10)n=normalize(data);
+    if(kind==7||kind==10||kind==12)n=normalize(data);
     float d=length(delta),light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun));
     if(kind==0||kind==6){
       vec2 dx=dFdx(delta.xz),dy=dFdy(delta.xz);
@@ -335,6 +370,7 @@
           c=mix(c,vec3(.49,.48,.44)*det,urban.g*(1.-road));
           c=mix(c,vec3(.9,.87,.71),urban.b*road);
           c*=1.-urban.r*.39;
+          if(night>0.)glow+=c*vec3(1.,.8,.56)*textureGrad(cityLight,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).r*1.9*night*cityLighting;
         }
       }
     }else if(kind==4){
@@ -384,6 +420,12 @@
       vec3 reflection=sky(reflect(-view,n));
       c=mix(c,reflection,gloss*(.10+.36*pow(1.-abs(dot(n,view)),4.)));
       c+=vec3(.57,.55,.50)*gloss*pow(max(0.,dot(n,normalize(sun+view))),44.);
+    }else if(kind==12){
+      float gloss=weights.y,e=weights.x;
+      c=mix(c,sky(reflect(-view,n)),gloss*(.08+.4*pow(1.-abs(dot(n,view)),4.)));
+      c+=vec3(.5)*gloss*pow(max(0.,dot(n,normalize(sun+view))),40.);
+      // Headlights, tail lights, the lamps and lit transit windows after dark; tail lights glow a little by day.
+      if(e>.5)glow=e<1.5?vec3(1.,.94,.82)*2.4*night:e<2.5?vec3(1.,.09,.05)*(.25+1.1*night):e<3.5?vec3(1.,.83,.56)*3.2*night*step(.01,cityLighting):vec3(1.,.9,.72)*.85*night;
     }else if(kind==11){
       vec3 leaf=normalize(data);
       light=.58+.53*abs(dot(leaf,sun))+.28*pow(max(0.,dot(-view,sun)),3.);
@@ -392,7 +434,8 @@
       c*=.89+.18*rib+.1*weights.y;
       light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
     }
-    frag=vec4(mix(c*light*sceneLight,haze,smoothstep(.05,1.,d/lens.z)),1.);
+    float fogK=smoothstep(.05,1.,d/lens.z);
+    frag=vec4(mix(c*light*sceneLight,haze,fogK)+glow*(1.-fogK*.8),1.);
   }`;
   function treeShape(sides=7,far=false){
     // A single instanced mesh interpolates between tiered conifers and rounded crowns.
@@ -487,6 +530,8 @@
     if(g.city.zones){
       const {G,gc,zones,districts}=g.city,hard=new Set(['centre','market','port','industrial','civic']);
       for(let c=0;c<G*G;c++)if(hard.has(districts[zones[c]]))ctx.fillRect((c%G)*gc-g.span/2,Math.floor(c/G)*gc-g.span/2,gc+.5,gc+.5);
+      // Surface car parks (city.js activity2): paved squares; their stall lines go with the lane paint below.
+      for(const l of g.city.activity?.lots||[])ctx.fillRect(l.x-l.side/2,l.z-l.side/2,l.side,l.side);
     }
     ctx.fillStyle='red';
     for(const b of g.buildings){
@@ -503,6 +548,10 @@
       ctx.lineTo(u+dx,v+dz);ctx.lineTo(u,v);ctx.lineTo(x,v);ctx.fill();
     }
     ctx.fillStyle='blue';ctx.strokeStyle='blue';ctx.lineWidth=.42;
+    for(const l of g.city.activity?.lots||[]){
+      const x0=l.x-l.side/2,z0=l.z-l.side/2;
+      for(let z=z0+3;z<z0+l.side-2;z+=12)for(let x=x0+.15;x<x0+l.side-1;x+=2.7)ctx.fillRect(x,z-2.4,.12,4.8);
+    }
     ctx.setLineDash([3,6]);
     for(const road of g.roads){
       if(road.bridge||road.half<4)continue;
@@ -517,6 +566,27 @@
     }
     const tex=gl.createTexture();
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
+    return tex;
+  }
+  // The light the street lamps throw on the ground after dark, over the same square as the overlay: a soft pool under
+  // each lamp, added up. Red only; read through the cityLight sampler on unit 3.
+  function lampOverlay(gl,g){
+    const A=g.city.activity,lamps=A?.lamps;if(!lamps||!lamps.length||!root.OzoneCityActivity)return null;
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
+    const ctx=canvas.getContext('2d'),[ox,oz,half]=cityBox(g);
+    const sprite=document.createElement('canvas');sprite.width=sprite.height=64;
+    const sx=sprite.getContext('2d'),grad=sx.createRadialGradient(32,32,0,32,32,32);
+    grad.addColorStop(0,'rgba(255,0,0,.9)');grad.addColorStop(.35,'rgba(255,0,0,.45)');grad.addColorStop(1,'rgba(255,0,0,0)');
+    sx.fillStyle=grad;sx.fillRect(0,0,64,64);
+    ctx.fillStyle='black';ctx.fillRect(0,0,2048,2048);
+    ctx.translate(1024,1024);ctx.scale(1024/half,1024/half);ctx.translate(-ox,-oz);
+    ctx.globalCompositeOperation='lighter';
+    const R=11;
+    for(let i=0;i<lamps.length;i+=3){const [x,z]=root.OzoneCityActivity.poolOf(lamps[i],lamps[i+1],lamps[i+2]);ctx.drawImage(sprite,x-R,z-R,2*R,2*R);}
+    const tex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
     gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
     return tex;
@@ -578,7 +648,7 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -590,6 +660,11 @@
     // Non-city passes share the existing leaves binding for this unused sampler.
     gl.uniform1i(gl.getUniformLocation(prog,'cityPlan'),g.city?2:1);
     const overlay=g.city?urbanOverlay(gl,g):null;
+    // Street life and night lighting (cityactivity.js) for a City Creator 2.0 city: none for Atlantic Harbour or an island.
+    const lampLight=g.city?lampOverlay(gl,g):null;
+    gl.uniform1i(gl.getUniformLocation(prog,'cityLight'),lampLight?3:1);
+    const life=g.city?.activity&&root.OzoneCityActivity?root.OzoneCityActivity.create(g,{height:surface.height,sampleY:(x,z)=>surface.sample(x,z).y}):null;
+    gl.uniform1f(U.cityLighting,life?life.lighting:.7);gl.uniform1f(U.commerce,life?life.commerce:.5);
     // High dynamic range and the Studio's tone curve: the shared post kit (post.js) on this context. The scene is drawn
     // into a multisampled half-float target; what is above white (the sun's disc) is kept and bloomed, and the composite
     // applies the SAME exposure, tone curve, bloom and vignette as the Studio (its settings object is shared, so
@@ -666,6 +741,33 @@
     }):[];
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
+    // One instanced mesh per kind of street life, each with its own instance buffer (x, y, z, heading, variant, phase).
+    const street=life?(()=>{
+      const M=root.OzoneCityActivity.meshes(),one=(verts,source)=>{
+        const mesh=make(verts,grid),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0));
+        attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+        gl.bindVertexArray(null);
+        return {...mesh,instances,count:0,vertices:verts.length/M.VERTEX,source};
+      };
+      return [one(M.car,'cars'),one(M.car,'parked'),one(M.person,'people'),one(M.bus,'bus'),one(M.tram,'tram'),one(M.lamp,'lamps')];
+    })():null;
+    let lifeTime=0;
+    function drawStreet(s,time,ex,ez){
+      const dt=lifeTime?Math.min(.25,(time-lifeTime)/1000):0;lifeTime=time;
+      const moved=life.update(dt,ex,ez,Number.isFinite(s.hour)?s.hour:12),o=life.out;
+      // Buses and trams share one array: split it by the tram flag in the variant.
+      let bus=o.transit,tram=null;
+      if(o.transit.length){const b=[],t=[];for(let i=0;i<o.transit.length;i+=6)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+6));bus=new Float32Array(b);tram=new Float32Array(t);}
+      const data={cars:o.cars,people:o.people,bus,tram:tram||new Float32Array(0),parked:o.parked,lamps:o.lamps};
+      gl.uniform1i(U.kind,12);
+      for(const m of street){
+        const still=m.source==='parked'||m.source==='lamps';
+        if(!still||moved){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,data[m.source],gl.DYNAMIC_DRAW);m.count=data[m.source].length/6;}
+        if(!m.count)continue;
+        gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
+      }
+      stats.life=life.counts;
+    }
     // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
     // or a walker; and the riders (figure.js). A skinned model is re-skinned on the processor each frame it is seen and
     // its positions and normals sent again; its colours and gloss are set per material (the attributes left constant).
@@ -915,6 +1017,7 @@
       gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
       gl.uniform1f(U.daylight,sky?.day??1);
+      {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
       // the same night light that illuminates the Studio's forest.
       gl.uniform3fv(U.sceneLight,sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(
@@ -929,6 +1032,7 @@
       if(overlay){
         gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,overlay);gl.activeTexture(gl.TEXTURE0);
       }
+      if(lampLight){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,lampLight);gl.activeTexture(gl.TEXTURE0);}
       gl.enable(gl.DEPTH_TEST);gl.uniform1i(U.kind,0);
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
@@ -938,6 +1042,7 @@
       gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
       gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
       if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
+      if(street)drawStreet(s,time,ex,ez);
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
@@ -1408,6 +1513,8 @@
       // Tile detail by its size in pixels (stream.js): the split distances were tuned on a view 1000 px high.
       s.lod=root.OzoneStream?Math.max(.75,Math.min(1.25,root.OzoneStream.scaleDistance(1,FOV_Y,canvas.clientHeight||1000,FOV_Y,1000))):1;
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      // The hour, for the street life's daily rhythm: the chosen look's, else the Studio's (app.js S.hour).
+      {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
       render(s,time,full,chase);
       if(root.OzoneBench){
         const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;

@@ -94,6 +94,29 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.91.0: Urban activity: traffic, people, transit and night lighting
+
+City Creator 2.0's sixth panel. It sets what goes on in the city; the streets and buildings stay as they are, and the
+settings are kept in the source id like the rest. Cities saved with 1.90 open with their preset's activity.
+
+- **Settings**: pedestrians, traffic, public transit, parking, commercial activity and street lighting (0–100 %), and
+  whether the street life follows the time of day. Each starting city has its own: a quiet fishing village, a
+  busy metropolis.
+- **The plan** (`city.js`): street lamps along the sidewalks, facing the street, closer together as lighting rises;
+  parked cars along the kerbs (both sides of main streets, one side of local streets, most in the centre and the
+  market); surface car parks on vacant ground near the centre; bus lines (and tram lines in a European, Nordic,
+  Mediterranean or metropolitan city with plenty of transit) between the city's places, preferring main roads, with
+  stops every 300–450 m. The map shows the lines in their colours and the facts line counts them; the exported plan
+  includes all of it.
+- **In Travel** (`cityactivity.js`): cars drive in their lane, keep their distance, slow for junctions and turn onto
+  the next street; people walk the sidewalks, most in the centre (more with commercial activity), and stop now and
+  then; buses and trams run their lines, stopping at each stop. Only what is within a few hundred metres of you is
+  moved and drawn, so a large city costs no more than a small one. With the time of day on, traffic peaks at the
+  morning and evening rush, people are out most at midday and in the evening, and the streets empty at night.
+- **Night**: lamps light and throw pools of light on the street, windows light up (more in homes than offices),
+  shopfronts glow with commercial activity, and cars show headlights and tail lights. Choose a night look in Travel's
+  sky menu, or set the Studio hour.
+
 ### 1.90.0: City Creator 2.0
 
 The City Creator (Home ▸ Island ▸ City Creator →) now builds a city from settings instead of one fixed harbour town.
@@ -124,7 +147,7 @@ streets, land use, then buildings. Everything is kept in the island's source id 
   follow the district and the period: terraces and close-set houses in the old town, wide suburban lots later,
   townhouse rows and apartments, warehouses by the water, towers downtown. A large city is held to about twelve
   thousand buildings by widening its lots.
-- **6 · Urban activity** (pedestrians, traffic, transit, parking, night lighting) is not in this release.
+- **6 · Urban activity** came in 1.91.0 (below).
 - Travel, Flight and the Studio square work on any of these cities: bridges in any direction, street trees and smooth
   ground across the whole built area, the ground overlay sized to the city, and a tour of its places. Route finding
   is faster on large road networks.

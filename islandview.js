@@ -77,7 +77,11 @@
     ['Land use and density',[['downtown','Downtown intensity (%)'],['height','Tallest building (m)',{step:2}],['resid','Residential density (%)'],['industry','Industry and port (%)'],['civic','Civic sites (%)'],['waterfront','Working waterfront (%)'],
       ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['sprawl','Sprawl (%)']]],
     ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
-    ['Urban activity',[], 'Pedestrians, traffic, transit, parking and night lighting are the next stage of City Creator 2.0. They are not in this release.']];
+    ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
+      'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.']];
+  // Settings that change only what the city looks like or what goes on in it, not its streets and lots: they keep the
+  // preset's name and the chosen square.
+  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm']);
   const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
   function buildPanels(){
     const box=$('cityPanels');if(!box||!City||box.childElementCount)return;
@@ -101,7 +105,7 @@
         input.onchange=()=>{
           const c=UI.state().island.city,v=input.type==='checkbox'?+input.checked:list&&key!=='founded'?input.value:Math.round(+input.value*(opt.scale||1));
           if(key==='place'&&v){picking=true;$('pwStatus').textContent='Tap the map where the city centre should be.';return;}
-          const restyleOnly=key==='arch'||key==='density';
+          const restyleOnly=key==='arch'||key==='density'||ACTIVITY.has(key);
           change({city:{...c,[key]:v,preset:restyleOnly?c.preset:'custom'},...(restyleOnly?{}:{auto:true,x:0,z:0})});
         };
         d.append(row);
@@ -138,8 +142,11 @@
   };
   $('cityExport').onclick=()=>{
     const {city,centres,buildings,roads}=displayed.g;
-    const {mask,zones,...rest}=city;
-    const plan={version:city.v===2?2:1,coordinates:'Local metres from map centre, x east and z south',settings:UI.state(),...rest,centres,buildings,roads};
+    const {mask,zones,activity,...rest}=city;
+    // Street lamps and parked cars as plain lists: [x, z, heading] and [x, z, heading, variant], one after another.
+    const flat=a=>Array.from(a,v=>+v.toFixed(3));
+    const life=activity&&{...activity,lamps:flat(activity.lamps),parked:flat(activity.parked)};
+    const plan={version:city.v===2?2:1,coordinates:'Local metres from map centre, x east and z south',settings:UI.state(),...rest,...(life?{activity:life}:{}),centres,buildings,roads};
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(plan)],{type:'application/json'}));
     a.download=(city.v===2?city.name.replace(/\W+/g,'-'):'Atlantic-Harbour')+'-'+plan.settings.seed+'.json';a.click();
@@ -194,6 +201,11 @@
       if(b.angle!==undefined){ctx.beginPath();for(const q of b.rings[0])ctx.lineTo(...q);ctx.fill();continue;}
       ctx.fillRect(b.x-(b.w||10)/2,b.z-(b.depth||10)/2,b.w||10,b.depth||10);
     }
+    // City 2.0's bus and tram lines, in their own colours, with a dot at each stop.
+    for(const r of g.city?.activity?.routes||[]){
+      ctx.strokeStyle=r.colour;ctx.lineWidth=Math.max(cell*.5,4);ctx.globalAlpha=.85;
+      ctx.beginPath();for(const q of r.line)ctx.lineTo(...q);ctx.stroke();ctx.globalAlpha=1;
+    }
     return c;
   }
   function mapFor(g){
@@ -231,7 +243,7 @@
       $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b,v])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+' '+(v/all>=.01?Math.round(v/all*100):'<1')+'%</span>').join('');
       if(g.city){
         const st=g.city.stats;
-        $('pwFacts').textContent=g.city.v===2?g.city.name+' · '+st.population.toLocaleString()+' people · '+st.extent+' km² · '+st.streets+' km of streets · '+st.bridges+' bridges · '+st.buildings.toLocaleString()+' buildings':
+        $('pwFacts').textContent=g.city.v===2?g.city.name+' · '+st.population.toLocaleString()+' people · '+st.extent+' km² · '+st.streets+' km of streets · '+st.bridges+' bridges · '+st.buildings.toLocaleString()+' buildings'+(g.city.activity?.routes.length?' · '+g.city.activity.routes.length+' transit lines':''):
           'Atlantic Harbour · '+g.city.blocks.length+' blocks · '+g.buildings.length+' buildings · '+g.roads.filter(r=>r.bridge).length+' bridges';
         $('pwLegend').innerHTML=Object.entries(zone).filter(([k])=>g.city.v===2||!['industrial','vacant'].includes(k)).map(([k,v])=>'<span><i style="background:'+v+'"></i>'+k+'</span>').join('');
         const focus=$('cityFocus');

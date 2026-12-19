@@ -164,18 +164,21 @@
     ['downtown','dt',0,100],['height','hm',8,250],['resid','rd',0,100],['industry','in',0,60],['civic','ci',0,30],['waterfront','wf',0,100],
     ['parks','pk',0,40],['canopy','ca',0,80],['vacant','va',0,40],['agri','ag',0,100],['sprawl','sp',0,100],
     // 5 · architectural character
-    ['style','st',STYLES]];
+    ['style','st',STYLES],
+    // 6 · urban activity (does not change the streets or buildings)
+    ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1]];
   const BASE={arch:314,density:100,extent:0,orient:360,place:0,px:50000,pz:50000,wetlands:1,flood:1,setback:30,slope:20,relief:30,regularity:70,curvature:15,
     blockL:130,blockW:80,conform:50,hierarchy:50,connect:70,culdesac:10,bridges:50,founded:0,downtown:50,height:40,resid:50,industry:10,civic:5,waterfront:50,
-    parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000};
+    parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000,
+    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1};
   /** The six starting cities: procedural interpretations of regional settlement patterns, not maps of real places. */
   const PRESETS={
-    harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime'},
-    village:{name:'Fishing Village',after:'Lunenburg',pop:3000,setting:'coastal',pattern:'grid',centres:'single',founded:0,relief:45,slope:25,regularity:88,curvature:5,blockL:95,blockW:60,conform:30,hierarchy:35,connect:85,culdesac:3,bridges:30,downtown:25,height:14,resid:40,industry:8,civic:4,waterfront:85,parks:6,canopy:25,vacant:6,agri:45,sprawl:15,style:'maritime'},
-    valley:{name:'River Valley Town',after:'Wolfville',pop:8000,setting:'valley',pattern:'irregular',centres:'single',founded:1,relief:25,slope:18,regularity:55,curvature:20,blockL:140,blockW:90,conform:60,hierarchy:45,connect:70,culdesac:20,bridges:40,downtown:30,height:16,resid:40,industry:5,civic:8,waterfront:20,parks:12,canopy:50,vacant:6,agri:85,sprawl:35,style:'newengland'},
-    industrial:{name:'Industrial Port',after:'Sydney',pop:35000,setting:'estuary',pattern:'grid',centres:'poly',founded:1,relief:15,slope:18,regularity:75,curvature:8,blockL:150,blockW:90,conform:40,hierarchy:55,connect:75,culdesac:10,bridges:60,downtown:45,height:30,resid:50,industry:35,civic:5,waterfront:90,parks:8,canopy:25,vacant:12,agri:25,sprawl:45,style:'industrial'},
-    hillside:{name:'Historic Hillside',after:"St. John's",pop:75000,setting:'coastal',pattern:'organic',centres:'single',founded:0,relief:85,slope:35,regularity:35,curvature:45,blockL:110,blockW:70,conform:80,hierarchy:50,connect:65,culdesac:15,bridges:30,downtown:55,height:45,resid:60,industry:10,civic:6,waterfront:75,parks:10,canopy:20,vacant:5,agri:10,sprawl:40,style:'maritime'},
-    metro:{name:'Planned Metropolitan',after:'a modern North American city',pop:300000,setting:'lake',pattern:'grid',centres:'poly',founded:2,relief:10,slope:15,regularity:95,curvature:4,blockL:200,blockW:100,conform:25,hierarchy:85,connect:90,culdesac:25,bridges:70,downtown:85,height:200,resid:60,industry:15,civic:6,waterfront:60,parks:12,canopy:25,vacant:5,agri:30,sprawl:70,style:'metro'}};
+    harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime',pedestrians:60,traffic:60,transit:55,parking:50,commerce:60,lighting:75},
+    village:{name:'Fishing Village',after:'Lunenburg',pop:3000,setting:'coastal',pattern:'grid',centres:'single',founded:0,relief:45,slope:25,regularity:88,curvature:5,blockL:95,blockW:60,conform:30,hierarchy:35,connect:85,culdesac:3,bridges:30,downtown:25,height:14,resid:40,industry:8,civic:4,waterfront:85,parks:6,canopy:25,vacant:6,agri:45,sprawl:15,style:'maritime',pedestrians:40,traffic:20,transit:10,parking:35,commerce:35,lighting:50},
+    valley:{name:'River Valley Town',after:'Wolfville',pop:8000,setting:'valley',pattern:'irregular',centres:'single',founded:1,relief:25,slope:18,regularity:55,curvature:20,blockL:140,blockW:90,conform:60,hierarchy:45,connect:70,culdesac:20,bridges:40,downtown:30,height:16,resid:40,industry:5,civic:8,waterfront:20,parks:12,canopy:50,vacant:6,agri:85,sprawl:35,style:'newengland',pedestrians:35,traffic:30,transit:15,parking:45,commerce:40,lighting:55},
+    industrial:{name:'Industrial Port',after:'Sydney',pop:35000,setting:'estuary',pattern:'grid',centres:'poly',founded:1,relief:15,slope:18,regularity:75,curvature:8,blockL:150,blockW:90,conform:40,hierarchy:55,connect:75,culdesac:10,bridges:60,downtown:45,height:30,resid:50,industry:35,civic:5,waterfront:90,parks:8,canopy:25,vacant:12,agri:25,sprawl:45,style:'industrial',pedestrians:35,traffic:55,transit:35,parking:60,commerce:40,lighting:65},
+    hillside:{name:'Historic Hillside',after:"St. John's",pop:75000,setting:'coastal',pattern:'organic',centres:'single',founded:0,relief:85,slope:35,regularity:35,curvature:45,blockL:110,blockW:70,conform:80,hierarchy:50,connect:65,culdesac:15,bridges:30,downtown:55,height:45,resid:60,industry:10,civic:6,waterfront:75,parks:10,canopy:20,vacant:5,agri:10,sprawl:40,style:'maritime',pedestrians:55,traffic:45,transit:45,parking:40,commerce:55,lighting:70},
+    metro:{name:'Planned Metropolitan',after:'a modern North American city',pop:300000,setting:'lake',pattern:'grid',centres:'poly',founded:2,relief:10,slope:15,regularity:95,curvature:4,blockL:200,blockW:100,conform:25,hierarchy:85,connect:90,culdesac:25,bridges:70,downtown:85,height:200,resid:60,industry:15,civic:6,waterfront:60,parks:12,canopy:25,vacant:5,agri:30,sprawl:70,style:'metro',pedestrians:80,traffic:85,transit:85,parking:70,commerce:85,lighting:90}};
   const PRESET_IDS=[...Object.keys(PRESETS),'custom'];
   FIELDS[0][2]=PRESET_IDS;
   const num2=(v,a,b,d)=>Number.isFinite(+v)&&v!==''&&v!=null?Math.min(b,Math.max(a,Math.round(+v))):d;
@@ -762,6 +765,81 @@
       const m=Math.hypot(ax,az)*.3;if(a1<b0+m||b1<a0+m)return false;}
     return true;
   }
+  /* ------------------------------------------------------------------ urban activity: the fixed part
+   * What stays put: street lamps along the sidewalks, cars parked at the kerb and in surface lots, and transit routes
+   * (bus or tram) between the city's places with their stops. The moving part (cityactivity.js) runs in Travel. None of
+   * it changes the streets or buildings, and it has its own random numbers, so the city stays as it is. */
+  const roadCls=r=>r.cls??(r.half>=6?0:r.half>=4.4?1:2);
+  function activity2(C,L,Gr,Z,roads,buildings,centres,seed){
+    const rnd=random(seed*97+13),{span,H,sea,lake,n,cell}=L,{cellAt}=Gr,{zones,Rd,cd}=Z;
+    const fine=(x,z)=>Math.min(n-1,Math.max(0,Math.round((z+span/2)/cell)))*n+Math.min(n-1,Math.max(0,Math.round((x+span/2)/cell)));
+    const dry=(x,z)=>{const k=fine(x,z);return !sea[k]&&!lake[k]&&H[k]>1;};
+    const RB=40,rh=new Map(),hk=(i,j)=>i*100003+j;
+    for(const r of roads)for(let i=1;i<r.line.length;i++){const a=r.line[i-1],b=r.line[i],q={a,b,half:r.half};
+      for(let x=Math.floor((Math.min(a[0],b[0])-14)/RB);x<=Math.floor((Math.max(a[0],b[0])+14)/RB);x++)for(let z=Math.floor((Math.min(a[1],b[1])-14)/RB);z<=Math.floor((Math.max(a[1],b[1])+14)/RB);z++){const k=hk(x,z);if(!rh.has(k))rh.set(k,[]);rh.get(k).push(q);}}
+    const roadGap=(x,z)=>{let best=Infinity;for(const q of rh.get(hk(Math.floor(x/RB),Math.floor(z/RB)))||[])best=Math.min(best,proj(q.a,q.b,x,z).d-q.half);return best;};
+    const BB=30,bh=new Map();
+    // Each building in every bin its footprint (and 2 m about it) can reach, so one bin answers for a point.
+    for(const b of buildings){const r=Math.hypot(b.w,b.depth)/2+2;for(let i=Math.floor((b.x-r)/BB);i<=Math.floor((b.x+r)/BB);i++)for(let j=Math.floor((b.z-r)/BB);j<=Math.floor((b.z+r)/BB);j++){const k=hk(i,j);if(!bh.has(k))bh.set(k,[]);bh.get(k).push(b);}}
+    // Within m of a footprint: the turned rectangle itself, not the circle about it (a city block's circle reaches over the sidewalk).
+    const nearBuilding=(x,z,m)=>{for(const b of bh.get(hk(Math.floor(x/BB),Math.floor(z/BB)))||[]){
+      const dx=x-b.x,dz=z-b.z,ux=Math.cos(b.angle||0),uz=Math.sin(b.angle||0);if(Math.abs(dx*ux+dz*uz)<b.w/2+m&&Math.abs(dz*ux-dx*uz)<b.depth/2+m)return true;}return false;};
+    const along=(r,f)=>{const L0=[0];for(let i=1;i<r.line.length;i++)L0.push(L0[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
+      for(let t=f.start;t<L0.at(-1)-f.end;t+=f.step()){let i=1;while(i<L0.length-1&&L0[i]<t)i++;const a=r.line[i-1],b=r.line[i],l=Math.max(1e-6,L0[i]-L0[i-1]),u=(t-L0[i-1])/l,dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;f.at(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,dx,dz);}};
+    // Street lamps: on the sidewalk, facing the street (the heading), staggered on wide streets, closer together as the lighting setting rises.
+    const lamps=[],light=C.lighting/100;
+    if(light>0)for(const r of roads){if(r.bridge)continue;const cls=roadCls(r);let side=1;
+      along(r,{start:7,end:7,step:()=>(cls===0?30:cls===1?36:44)*(1.6-.7*light),at(x,z,dx,dz){
+        if(cls<2)side=-side;const o=r.half+1.1,px=x-dz*o*side,pz=z+dx*o*side;
+        if(lamps.length<180000&&dry(px,pz)&&!nearBuilding(px,pz,.6)&&roadGap(px,pz)>.6)lamps.push(Math.round(px*10)/10,Math.round(pz*10)/10,Math.round(Math.atan2(-dx*side,dz*side)*1000)/1000);}});}
+    // Kerbside parking: both sides of collectors and arterials, one side (half on the verge) of local streets.
+    const parked=[],park=C.parking/100,zoneW=[0,.6,1,1,.7,.5,.8,.1,.15];
+    if(park>0)for(const r of roads){if(r.bridge)continue;const cls=roadCls(r);
+      for(const side of cls<2?[1,-1]:[1])along(r,{start:12,end:12,step:()=>6.4,at(x,z,dx,dz){
+        const o=cls<2?r.half-1.15:r.half+.15,px=x-dz*o*side,pz=z+dx*o*side,w=zoneW[zones[cellAt(px,pz)]]||0;
+        if(rnd()<park*w*.85&&dry(px,pz)&&!nearBuilding(px,pz,1.2))parked.push(Math.round(px*10)/10,Math.round(pz*10)/10,Math.round(Math.atan2(dz,dx)*1000)/1000,Math.floor(rnd()*8));}});}
+    // At most 24000 at the kerb, thinned evenly over the whole city rather than cut off street by street.
+    if(parked.length>96000){const keep=96000/parked.length,kept=[];for(let i=0;i<parked.length;i+=4)if(rnd()<keep)kept.push(parked[i],parked[i+1],parked[i+2],parked[i+3]);parked.length=0;parked.push(...kept.slice(0,96000));}
+    // Surface lots on vacant ground near the centres: rows of stalls, as full as the parking setting.
+    const lots=[];
+    if(park>0){const G=Gr.G,gc=Gr.gc;
+      for(let c=0;c<G*G&&lots.length<400;c++){
+        if(zones[c]!==D_.vacant||cd[c]>Rd*2.6||rnd()>park*.7)continue;
+        const x0=Gr.cx(c)-gc/2+3,z0=Gr.cz(c)-gc/2+3,side=gc-6;if(side<14)continue;
+        const lot={x:x0+side/2,z:z0+side/2,side,cars:0};
+        for(let z=z0+3;z<z0+side-2;z+=6)for(let x=x0+1.5;x<x0+side-1;x+=2.7){
+          if(roadGap(x,z)<2.2||!dry(x,z)||nearBuilding(x,z,1.5))continue;
+          if(rnd()<.35+.6*park&&parked.length<120000){parked.push(Math.round(x*10)/10,Math.round(z*10)/10,Math.round(((Math.floor((z-z0)/6)%2?1:-1)*Math.PI/2)*1000)/1000,Math.floor(rnd()*8));lot.cars++;}}
+        if(lot.cars)lots.push(lot);
+      }}
+    // Transit: routes between the places, the shortest way with a preference for the main roads; stops every 300–450 m.
+    const routes=[],tr=C.transit/100;
+    if(tr>0&&centres.length>1){
+      const key=q=>q[0]+'/'+q[1],adj=new Map(),add=(a,b,r,i)=>{if(!adj.has(a))adj.set(a,[]);adj.get(a).push({to:b,r,rev:i});};
+      for(const r of roads){const a=key(r.line[0]),b=key(r.line.at(-1));add(a,b,r,false);add(b,a,r,true);}
+      const lengthOf=r=>{let l=0;for(let i=1;i<r.line.length;i++)l+=Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]);return l;};
+      function shortest(from,to){const dist=new Map([[from,0]]),prev=new Map(),heap=new Heap(),ids=new Map(),names=[];
+        const id=k=>{if(!ids.has(k)){ids.set(k,names.length);names.push(k);}return ids.get(k);};heap.push(id(from),0);
+        while(heap.size){const [i,d]=heap.pop();const k=names[i];if(d>dist.get(k))continue;if(k===to)break;
+          for(const e of adj.get(k)||[]){const w=lengthOf(e.r)*[1,1.25,1.9][roadCls(e.r)],nd=d+w;if(nd<(dist.get(e.to)??Infinity)){dist.set(e.to,nd);prev.set(e.to,{k,e});heap.push(id(e.to),nd);}}}
+        if(!prev.has(to))return null;const legs=[];for(let k=to;k!==from;k=prev.get(k).k)legs.unshift(prev.get(k).e);return legs;}
+      const count=Math.max(1,Math.min(8,Math.round(tr*(1+1.6*Math.log10(Math.max(1,C.pop/2000))))));
+      const tram=['european','metro','nordic','mediterranean'].includes(C.style)&&tr>.5,colours=['#c8342b','#2a6fb3','#e2a21b','#2f8f53','#7a4fa3','#d2652a','#1f8c8c','#b5337a'];
+      for(let t=0;t<count*3&&routes.length<count;t++){
+        const a=Math.floor(rnd()*centres.length);let b=Math.floor(rnd()*centres.length);if(a===b)b=(b+1)%centres.length;
+        const legs=shortest(key([centres[a].x,centres[a].z]),key([centres[b].x,centres[b].z]));if(!legs)continue;
+        const line=[],half=[];
+        for(const e of legs){const pts=e.rev?e.r.line.slice().reverse():e.r.line;for(const [i,q] of pts.entries())if(!(line.length&&i===0)){line.push(q);half.push(e.r.half);}}
+        let len=0;for(let i=1;i<line.length;i++)len+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
+        if(len<500||routes.some(r=>Math.abs(r.length-len)<1))continue;
+        const stops=[];for(let s=120;s<len-80;s+=300+150*rnd())stops.push(Math.round(s));stops.push(Math.round(len-15));
+        const kind=tram&&routes.length%2===0?'tram':'bus';
+        routes.push({name:(kind==='tram'?'Tram ':'Bus ')+(routes.length+1)+' · '+centres[a].name+' – '+centres[b].name,kind,colour:colours[routes.length%colours.length],line,half,length:Math.round(len),stops});
+      }
+    }
+    return {pedestrians:C.pedestrians,traffic:C.traffic,transit:C.transit,parking:C.parking,commerce:C.commerce,lighting:C.lighting,rhythm:C.rhythm,
+      lamps:new Float32Array(lamps),parked:new Float32Array(parked),lots,routes};
+  }
   /* ------------------------------------------------------------------ City Creator 2.0
    * terrain → suitability → placement → growth by period → land use → streets → road graph → lots and buildings →
    * cover (lawns, parks, street trees' verges, the agricultural fringe). The result has the same fields as an island,
@@ -810,13 +888,14 @@
     const tour=[0],left=new Set(centres.map((_,i)=>i).slice(1));
     while(left.size){const a=centres[tour.at(-1)];let best=-1,bd=Infinity;for(const i of left){const d=Math.hypot(centres[i].x-a.x,centres[i].z-a.z);if(d<bd){bd=d;best=i;}}tour.push(best);left.delete(best);}
     if(centres.length>1)tour.push(0);
+    const activity=activity2(C,L,Gr,Z,roads,buildings,centres,seed);
     const share={};let land=0,top=0;for(let k=0;k<N;k++)if(biome[k]){share[names[biome[k]]]=(share[names[biome[k]]]||0)+1;land++;top=Math.max(top,H[k]);}
     let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(let c=0;c<G*G;c++)if(order[c]>=0){x0=Math.min(x0,Gr.cx(c));x1=Math.max(x1,Gr.cx(c));z0=Math.min(z0,Gr.cz(c));z1=Math.max(z1,Gr.cz(c));}
     const pad=gc+40,bounds=[x0-pad,z0-pad,x1+pad,z1+pad];
     const lakeArea=new Float32Array(N);for(let k=0;k<N;k++)if(lake[k])lakeArea[k]=1e9;
     return {n,span,cell,H,sea,biome,exposure:L.exposure,share,natural:share,top,area:land*cell*cell/1e6,
       lake,lakeArea,streams:[],flow:new Float32Array(N),next:new Int32Array(N).fill(-1),threshold:Infinity,roads,buildings,centres,
-      city:{v:2,blocks:[],parcels,settings:C,name:PRESETS[C.preset]?.name||'Custom city',G,gc,mask,zones,districts:DISTRICTS,bounds,tour,
+      city:{v:2,blocks:[],parcels,settings:C,activity,name:PRESETS[C.preset]?.name||'Custom city',G,gc,mask,zones,districts:DISTRICTS,bounds,tour,
         stats:{population:C.pop,extent:Math.round(L.area*100)/100,setting:SETTING_LABEL[C.setting],pattern:PATTERN_LABEL[C.pattern],
           streets:Math.round(roads.reduce((s,r)=>s+r.line.reduce((a,q,i)=>i?a+Math.hypot(q[0]-r.line[i-1][0],q[1]-r.line[i-1][1]):0,0),0)/100)/10,
           bridges:roads.filter(r=>r.bridge).length,buildings:buildings.length}}};

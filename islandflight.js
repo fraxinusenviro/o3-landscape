@@ -142,6 +142,8 @@
   uniform highp sampler2DArray photos;
   uniform sampler2D leaves;
   uniform float loaded;
+  uniform bool city;
+  uniform sampler2D cityPlan;
   ${root.OzoneMidground.GLSL}
   uniform vec3 eye,lens;
   uniform vec3 keyLight, skyTop, horizon, sceneLight;
@@ -213,6 +215,13 @@
       vec3 reflection=mix(vec3(.10,.15,.18),sky(reflect(-view,n)),.28+.42*pow(1.-abs(dot(n,view)),3.));
       c=mix(c,vec3(.78,.77,.71),frame);
       c=mix(c,reflection,glass*(1.-sash*.93));
+      if(city&&mat>4.5&&up>=0.&&up<3.5){
+        float u=fract(along/3.4+seed);
+        float trim=step(.045,u)*step(u,.955)*step(.24,up)*step(up,2.61);
+        c=mix(c,reflection*.72+vec3(.10,.075,.035),trim);
+        if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
+        if(up>3.28)c*=.66;
+      }
       c*=1.-.14*(1.-smoothstep(0.,.5,up));
     }else if(part<1.5)c*=.88+.16*age;
     else if(part<2.5){
@@ -296,7 +305,14 @@
         float damp=max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
         c*=1.-.24*damp;
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,near,det);
-        float shoulder=1.-smoothstep(.08,.85,edge);
+        if(city&&kind==0&&edge<2.65){
+          float apron=1.-smoothstep(2.28,2.65,edge);
+          vec2 joint=abs(fract(p.xz/1.65)-.5);
+          float seams=(1.-smoothstep(.007,.023+fp,min(joint.x,joint.y)))*mgVis(.24,fp);
+          float curb=1.-smoothstep(.06,.16+fp,abs(edge-.15));
+          c=mix(c,vec3(.62,.61,.57)*(.94+.1*macro-.18*seams+.19*curb),apron);
+        }
+        float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
         if(shoulder>.0){
           vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
           if(near>.0&&loaded>.5){
@@ -311,6 +327,12 @@
           float wear=(noise(p.xz*.9)-.5)*.14*(1.-smoothstep(16.,75.,d));
           lane*=.96+wear+.11*grit;
           c=mix(c,lane*det,shoulder);
+        }
+        if(city&&kind==0&&max(abs(p.x),abs(p.z))<768.){
+          vec3 urban=textureGrad(cityPlan,p.xz/1536.+.5,dx/1536.,dy/1536.).rgb;
+          c=mix(c,vec3(.49,.48,.44)*det,urban.g*(1.-road));
+          c=mix(c,vec3(.9,.87,.71),urban.b*road);
+          c*=1.-urban.r*.39;
         }
       }
     }else if(kind==4){
@@ -440,6 +462,46 @@
     return {decks:new Float32Array(decks),rails:new Float32Array(rails)};
   }
   const materials=['ground_grass','ground_litter','ground_heath','ground_rock','ground_sand','ground_gravel','road_asphalt','bark_spruce'];
+  // A shared, mipmapped ground overlay across every LOD. Red carries
+  // building shade, green hardscape, blue lane paint and crossings.
+  function urbanOverlay(gl,g){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=2048;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='black';ctx.fillRect(0,0,2048,2048);
+    ctx.translate(1024,1024);ctx.scale(4/3,4/3);
+    ctx.globalCompositeOperation='lighter';
+    ctx.fillStyle='#00db00';
+    for(const b of g.city.blocks){
+      if(b.district==='park'||b.district==='residential')continue;
+      ctx.fillRect(b.west-5,b.north-5,b.east-b.west+10,b.south-b.north+10);
+    }
+    ctx.fillStyle='red';
+    for(const b of g.buildings){
+      const x=b.x-b.w/2,z=b.z-b.depth/2,u=x+b.w,v=z+b.depth;
+      const dx=b.height*.49,dz=-b.height*.32;
+      ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+dx,z+dz);ctx.lineTo(u+dx,z+dz);
+      ctx.lineTo(u+dx,v+dz);ctx.lineTo(u,v);ctx.lineTo(x,v);ctx.fill();
+    }
+    ctx.fillStyle='blue';ctx.strokeStyle='blue';ctx.lineWidth=.42;
+    ctx.setLineDash([3,6]);
+    for(const road of g.roads){
+      if(road.bridge||road.half<4)continue;
+      for(let i=1;i<road.line.length;i++){
+        const [x,z]=road.line[i-1],[u,v]=road.line[i];
+        ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(v-z,u-x));
+        const len=Math.hypot(v-z,u-x);
+        ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(len-11,0);ctx.stroke();
+        for(let j=-4;j<=4;j+=1.6)for(const a of [7,len-10])ctx.fillRect(a,j,3,.8);
+        ctx.restore();
+      }
+    }
+    const tex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
+    return tex;
+  }
   function textures(gl,prog,atlas,images){
     const target=gl.TEXTURE_2D_ARRAY;
     const array=gl.createTexture();
@@ -496,6 +558,7 @@
       skyProgram=link(skyRenderer.vertex,skyRenderer.fragment);
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
+    if(g.city)gl.uniform1i(gl.getUniformLocation(prog,'city'),1);
     const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
@@ -505,6 +568,9 @@
     }
     const atlas=typeof treeAtlas!=='undefined'?treeAtlas:null;
     textures(gl,prog,atlas,images);
+    // Non-city passes share the existing leaves binding for this unused sampler.
+    gl.uniform1i(gl.getUniformLocation(prog,'cityPlan'),g.city?2:1);
+    const overlay=g.city?urbanOverlay(gl,g):null;
     // High dynamic range and the Studio's tone curve: the shared post kit (post.js) on this context. The scene is drawn
     // into a multisampled half-float target; what is above white (the sun's disc) is kept and bloomed, and the composite
     // applies the SAME exposure, tone curve, bloom and vignette as the Studio (its settings object is shared, so
@@ -841,6 +907,9 @@
         skyRenderer.draw(skyProgram,sky,[ex,ey,ez],s.yaw,pitch,w/h,time*.001);
         gl.useProgram(prog);
       }else{gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);}
+      if(overlay){
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,overlay);gl.activeTexture(gl.TEXTURE0);
+      }
       gl.enable(gl.DEPTH_TEST);gl.uniform1i(U.kind,0);
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
@@ -1122,18 +1191,19 @@
     };
     $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
-    $('.tour').hidden=!g.roads.some(r=>r.name==='Island road');
-    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    $('.tour').hidden=!g.roads.some(r=>r.city||r.name==='Island road');
+    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads,g.city?[0,4,1,3,2,0].map(i=>g.centres[i]):null);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     const panel=$('.route-panel'),destination=$('.destination'),routeStart=$('.route-start');
     let planned=null,obstruction=null;
     $('.routes').hidden=$('.tour').hidden;
-    g.centres.forEach((_,i)=>destination.add(new Option('Village '+(i+1),String(i))));
+    if(g.city)$('.village').textContent='District';
+    g.centres.forEach((v,i)=>destination.add(new Option(v.name||'Village '+(i+1),String(i))));
     if(g.centres.length>1)destination.value='1';
     function plan(){
       planned=T.roadRoute(g.roads,s.x,s.z,g.centres[Number(destination.value)]);
       obstruction=planned?ctl.inspectRoute(planned.line):null;
       const distance=planned&&(planned.length/1000).toFixed(2)+' km';
-      $('.route-status').textContent=!planned?'No road connection to this village':
+      $('.route-status').textContent=!planned?'No road connection to this destination':
         obstruction?distance+' · blocked by '+obstruction.reason.toLowerCase():
         planned.line.length<2?'Already at destination':
         distance+' by road · start is '+Math.round(planned.gap)+' m away';

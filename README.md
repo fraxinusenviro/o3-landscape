@@ -94,7 +94,7 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
-### 1.88.1: Farm rows on planets, no more run-on driving, folding Scene Editor panes
+### 1.89.1: Farm rows on planets, no more run-on driving, folding Scene Editor panes
 
 - **Planets: crops in rows.** Vines stand in rows 2.6 m apart with grass in the alleys; corn and row crops stand in
   rows 0.76 m apart over bare soil. A field keeps one row direction and turns at its edge, so where the biome mix lays

@@ -31,7 +31,7 @@
     revision++;
     const o=p.island;
     if(oldParent){
-      if(o&&mix.parentElement===oldParent)$('isOptions').querySelector('.mp-opts').append(mix);
+      if(o&&mix.parentElement===oldParent)$('isLandscapeOptions').querySelector('.mp-opts').append(mix);
       else if(!o&&mix.parentElement!==oldParent)oldParent.insertBefore(mix,home);
     }
     $('isOptions').hidden=!o;
@@ -42,9 +42,44 @@
     cv.style.cursor=o?'crosshair':'';
     if(!o){displayed=null;return;}
     last=o;
+    const city=o.city;
+    $('isGenerator').value=city?'city':'island';
+    for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
+    $('cityControls').hidden=!city;
+    $('isTravel').textContent=city?'Travel city':'Travel island';
+    if(window.OzoneShell&&document.querySelector('#ozIslandExplore')){
+      const b=$('ozIslandExplore');
+      b.textContent=city?'EXPLORE CITY →':'EXPLORE ISLAND →';
+      b.title=city?'Explore Atlantic Harbour':'Explore island';
+    }
+    if(city){
+      $('cityPlan').value=o.townSeed;
+      $('cityArch').value=city.arch;
+      $('cityDensity').value=city.density;
+      $('cityFocus').disabled=$('cityExport').disabled=true;
+    }
     for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
+  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{}:null,auto:true,x:0,z:0});
+  const restyle=patch=>change({city:{...UI.state().island.city,...patch}});
+  $('cityArch').onchange=e=>restyle({arch:e.target.value});
+  $('cityDensity').onchange=e=>restyle({density:e.target.value});
+  $('cityPlan').onchange=e=>change({townSeed:e.target.value,auto:true});
+  $('cityRoll').onclick=()=>$('isRoll').onclick();
+  $('cityStyle').onclick=()=>restyle({arch:1+Math.floor(Math.random()*999999)});
+  $('cityFocus').onchange=e=>{
+    const c=displayed.g.centres[+e.target.value];
+    if(c)change({x:c.x,z:c.z,auto:false});
+  };
+  $('cityExport').onclick=()=>{
+    const {city,centres,buildings,roads}=displayed.g;
+    const plan={version:1,coordinates:'Local metres from map centre, x east and z south',settings:UI.state(),...city,centres,buildings,roads};
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(plan)],{type:'application/json'}));
+    a.download='Atlantic-Harbour-'+plan.settings.seed+'.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  };
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
   for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
@@ -58,6 +93,7 @@
     note:'Shares are of the land. Each biome keeps to the ground that suits it (farmland on gentle dry ground, wetland in hollows, desert where it is driest), and the site\'s own biome is kept wherever it can be.'}):null;
   $('isHome').onclick=()=>change({auto:true,x:0,z:0});
   $('isRoll').onclick=()=>change({townSeed:1+Math.floor(Math.random()*999999),auto:true,x:0,z:0});
+  const zone={residential:'#829583',park:'#39694c',centre:'#996344',port:'#596f82',market:'#a34234',civic:'#6a5577'};
   function raster(g){
     const {n,H,sea,biome,cell}=g,c=document.createElement('canvas');
     c.width=c.height=n;
@@ -74,12 +110,16 @@
     for(const k of g.streams){const r=g.next[k];ctx.moveTo(k%n,Math.floor(k/n));ctx.lineTo(r%n,Math.floor(r/n));}
     ctx.stroke();
     ctx.translate(n/2,n/2);ctx.scale(1/cell,1/cell);
+    if(g.city)for(const b of g.city.blocks){
+      ctx.fillStyle=zone[b.district];
+      ctx.fillRect(b.west,b.north,b.east-b.west,b.south-b.north);
+    }
     for(const road of g.roads){
       ctx.strokeStyle=road.paved?'#ffdf9b':'#cabb95';ctx.lineWidth=Math.max(cell*.8,road.half*2);
       ctx.beginPath();for(const q of road.line)ctx.lineTo(...q);ctx.stroke();
     }
     ctx.fillStyle='#fbf0dd';
-    for(const b of g.buildings)ctx.fillRect(b.x-5,b.z-5,10,10);
+    for(const b of g.buildings)ctx.fillRect(b.x-(b.w||10)/2,b.z-(b.depth||10)/2,b.w||10,b.depth||10);
     return c;
   }
   function mapFor(g){
@@ -115,6 +155,16 @@
       $('pwFacts').textContent=g.area.toFixed(1)+' km² mainland · '+Math.round(g.top)+' m peak · '+Object.keys(g.share).length+' communities · '+g.buildings.length+' buildings';
       const all=Object.values(g.share).reduce((a,v)=>a+v,0)||1;
       $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b,v])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+' '+(v/all>=.01?Math.round(v/all*100):'<1')+'%</span>').join('');
+      if(g.city){
+        $('pwFacts').textContent='Atlantic Harbour · '+g.city.blocks.length+' blocks · '+g.buildings.length+' buildings · '+g.roads.filter(r=>r.bridge).length+' bridges';
+        $('pwLegend').innerHTML=Object.entries(zone).map(([k,v])=>'<span><i style="background:'+v+'"></i>'+k+'</span>').join('');
+        const focus=$('cityFocus');
+        focus.textContent='';
+        focus.add(new Option('Map selection','-1'));
+        g.centres.forEach((c,i)=>focus.add(new Option(c.name,String(i))));
+        focus.value=String(g.centres.findIndex(c=>c.x===x&&c.z===z));
+        focus.disabled=$('cityExport').disabled=false;
+      }
       natural=g.natural||g.share;mixEd?.refresh();
       $('isTravel').disabled=$('isExplore').disabled=false;
     }catch(e){if(turn===revision)$('pwFacts').textContent=e.message;}

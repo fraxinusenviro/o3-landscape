@@ -51,6 +51,7 @@
 
   /* TEMPLATES: a place to start from, set up in its pane (nothing is loaded until GENERATE or LOAD). */
   const TEMPLATES = [
+    { name: 'Atlantic Harbour', sub: 'City · 4 km across', src: 'proc', p: { island: { city: {arch:314,density:100} }, size: 1000, relief: 1 } },
     { name: 'Maritime island', sub: 'Island · 12 km across', src: 'proc', p: { island: { type: 'maritime', diameter: 12000 }, size: 1000, relief: 1 } },
     { name: 'Granite coast', sub: 'Island · 8 km across', src: 'proc', p: { island: { type: 'granite', diameter: 8000, coast: 85 }, size: 1000, relief: 1 } },
     { name: 'Highland island', sub: 'Island · 20 km across', src: 'proc', p: { island: { type: 'highlands', diameter: 20000, settlement: 1 }, size: 1000, relief: 1.2 } },

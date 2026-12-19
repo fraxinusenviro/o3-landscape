@@ -228,9 +228,10 @@
         else if (area < 420 && hgt <= 12) form = rect > 0.88 ? (ob.L / ob.W < 1.25 && r(2) < 0.6 ? 'hip' : ['gable', 'gable', 'hip', 'gable', 'gambrel', 'hip', 'gable', 'hip'][Math.floor(r(2) * 8)]) : 'complex';
         else if (area < 1600 && hgt <= 10 && rect > 0.9 && ob.W < 26) form = r(3) < 0.4 ? 'gambrel' : 'lowgable';
       }
+      if (b.district === 'market') form = 'block';
       if (form === 'gambrel' && area < 70) form = 'gable';
       const house = form !== 'block', barn = form === 'lowgable' || (form === 'gambrel' && area >= 420);
-      const mat = house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
+      const mat = b.district === 'market' ? 5 : house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
       const wall = colour || (barn ? (form === 'gambrel' ? (r(5) < 0.7 ? [.58, .17, .14] : [.90, .89, .85]) : METAL[Math.floor(r(5) * METAL.length)]) : house ? (mat === 1 ? [.56, .47, .38] : HOUSE_WALLS[Math.floor(r(5) * HOUSE_WALLS.length)]) : BLOCK_WALLS[Math.floor(r(5) * BLOCK_WALLS.length)]);
       const metalRoof = barn || (house && r(6) < 0.22), roofC = house ? (metalRoof ? METAL[Math.floor(r(7) * METAL.length)] : SHINGLES[Math.floor(r(7) * SHINGLES.length)]) : FLAT[Math.floor(r(7) * FLAT.length)], roofPart = house ? (metalRoof ? 3 : 2) : 1;
       // floor: the ground floor (windows are laid from it); sill: the top of the visible foundation, a band above the lowest

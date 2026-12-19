@@ -183,10 +183,69 @@
     // Laid out only on a square landed from a planet (planet.js's LANDED), which brings the globe's biomes with it.
     desert: [[206, 178, 126], 0, 0.8], tundra: [[134, 132, 100], 0, 0.8], drygrass: [[160, 150, 90], 0, 0.8], bare: [[150, 146, 140], 0, 0.8],
     wavecut: [[97, 100, 97], 0, 0.9],
+    // 1.88: farmland and more desert, for the island's biome mix (and planet squares). After the rest: an island keeps its codes.
+    hayfield: [[150, 176, 84], 0, 0.8], rowcrop: [[104, 138, 62], 0, 0.8], corn: [[78, 122, 46], 0, 0.8], grain: [[214, 186, 104], 0, 0.8], plowed: [[122, 92, 66], 0, 0.8],
+    fallow: [[160, 150, 98], 0, 0.8], orchard: [[110, 150, 70], 1, 0.8], vineyard: [[112, 122, 72], 0, 0.8], erg: [[232, 200, 140], 0, 0.8], reg: [[164, 136, 104], 0, 0.8],
+    desertscrub: [[176, 166, 124], 0, 0.8],
   };
   const LABELS = { sprucefir: 'Spruce–fir forest', mixedwood: 'Acadian mixedwood', hardwood: 'Tolerant hardwood', hemlock: 'Hemlock grove', pine: 'White pine', redpine: 'Red pine', jackpine: 'Jack pine', birch: 'Young birch and maple', swamp: 'Treed swamp', floodplain: 'Floodplain forest', krummholz: 'Coastal krummholz', burnt: 'Burnt forest',
     bog: 'Open bog', fen: 'Fen', marsh: 'Marsh', sedgemeadow: 'Sedge meadow', thicket: 'Alder thicket', regen: 'Regenerating cut', meadow: 'Meadow', wildflower: 'Wildflower meadow', pasture: 'Pasture', blueberry: 'Blueberry field', barren: 'Heath barren', lichen: 'Lichen barren',
-    outcrop: 'Rock outcrop', wavecut: 'Wave-cut shore', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune', desert: 'Desert', tundra: 'Tundra', drygrass: 'Dry grassland', bare: 'Bare ground' };
+    outcrop: 'Rock outcrop', wavecut: 'Wave-cut shore', saltmarsh: 'Salt marsh', mudflat: 'Mudflat', sandbeach: 'Sand beach', gravelbeach: 'Gravel beach', cobblebeach: 'Cobble beach', dune: 'Sand dune', desert: 'Desert', tundra: 'Tundra', drygrass: 'Dry grassland', bare: 'Bare ground',
+    hayfield: 'Hayfield', rowcrop: 'Row crops', corn: 'Corn', grain: 'Grain field', plowed: 'Plowed field', fallow: 'Fallow field', orchard: 'Orchard', vineyard: 'Vineyard',
+    erg: 'Sand sea (erg)', reg: 'Stony desert', desertscrub: 'Desert scrub' };
+
+  /* ------------------------------------------------------------------------------------------- the biome mix (1.88)
+   * A generated place's biomes come from its site (above, and island.js). A MIX overrides how much of the land each takes:
+   * a list of [biome id, percent of the land], biomes left out removed, biomes added that the site never makes. It is met
+   * by giving every biome of the mix a score at every cell — its own biome as the site made it, how well the site suits it
+   * (NICHE: weights on the cell's wetness, dryness, height, steepness and nearness to the coast, each 0..1), and patches of
+   * its own (farmland in rectangular fields) — plus an offset per biome, fitted on a sample of cells so each biome's share of
+   * the land comes out at its percentage; every cell then takes the biome scoring highest. A mix as the site made it gives
+   * back nearly the same map. Percentages are of the land, and need not add up to 100: they are scaled to. */
+  const NICHE = {
+    sprucefir: { high: 0.5, wet: 0.2 }, mixedwood: {}, hardwood: { high: -0.2, dry: 0.2 }, hemlock: { steep: 0.6, wet: 0.3 }, pine: { dry: 1 }, redpine: { dry: 0.8 }, jackpine: { dry: 1.2, high: 0.3 },
+    birch: {}, swamp: { wet: 1.6, steep: -1 }, floodplain: { wet: 1.2, steep: -1, high: -0.8 }, krummholz: { coast: 1.4, high: 0.4 }, burnt: { dry: 0.6 },
+    bog: { wet: 1.6, steep: -1.5 }, fen: { wet: 1.8, steep: -1.5 }, marsh: { wet: 2, steep: -1.5, high: -0.8 }, sedgemeadow: { wet: 1.4, steep: -1 }, thicket: { wet: 0.8 }, regen: {},
+    meadow: { steep: -0.5 }, wildflower: { steep: -0.4, dry: 0.3 }, pasture: { steep: -1, high: -0.5 }, blueberry: { dry: 0.6, steep: -0.4 }, barren: { high: 0.8, dry: 0.4 }, lichen: { high: 1, dry: 0.6 },
+    outcrop: { steep: 2, high: 0.6 }, saltmarsh: { coast: 2, high: -1.5, steep: -1 }, mudflat: { coast: 2.2, high: -1.6, steep: -1 }, sandbeach: { coast: 2.5, high: -1.5 }, gravelbeach: { coast: 2.4, high: -1.2 },
+    cobblebeach: { coast: 2.4, steep: 0.5 }, dune: { coast: 2, dry: 0.6, high: -1 }, wavecut: { coast: 2.6, steep: 1 }, desert: { dry: 1.6, wet: -1.2, steep: -0.3 }, tundra: { high: 1.2 }, drygrass: { dry: 1.2, wet: -0.6 },
+    bare: { steep: 0.6, dry: 0.6 }, hayfield: { steep: -1.4, wet: -0.4, high: -0.5 }, rowcrop: { steep: -1.8, wet: -0.8, high: -0.6 }, corn: { steep: -1.8, wet: -0.6, high: -0.7 }, grain: { steep: -1.6, dry: 0.5, wet: -0.8 },
+    plowed: { steep: -1.8, wet: -0.6 }, fallow: { steep: -1.2 }, orchard: { steep: -0.6, wet: -1, dry: 0.3 }, vineyard: { steep: 0.3, dry: 0.8, wet: -1.2, high: -0.3 },
+    erg: { dry: 2, wet: -1.6, steep: -0.6 }, reg: { dry: 1.6, wet: -1.2 }, desertscrub: { dry: 1.4, wet: -1 },
+  };
+  const FARM = new Set(['hayfield', 'rowcrop', 'corn', 'grain', 'plowed', 'fallow', 'orchard', 'vineyard', 'pasture']);
+  const MIX_MAX = 32;
+  /** A mix as kept: [[id, percent 0..100 (one decimal)]] of known ids (`known`: an object with them as keys), none twice, none at 0; null if empty. */
+  function normalizeMix(m, known) {
+    if (typeof m === 'string') m = decodeMix(m); if (!Array.isArray(m)) return null; const out = [], seen = new Set();
+    for (const e of m) { const id = Array.isArray(e) ? e[0] : e && e.id, v = Math.round(clamp(Number(Array.isArray(e) ? e[1] : e && e.pct) || 0, 0, 100) * 10) / 10;
+      if (!known[id] || seen.has(id) || !(v > 0)) continue; seen.add(id); out.push([id, v]); if (out.length >= MIX_MAX) break; }
+    return out.length ? out : null;
+  }
+  /** As written into a source id: 'm' then id and percent (tenths), joined by '-' — letters, digits and '-' only. */
+  const encodeMix = (m) => 'm' + m.map(([b, v]) => b + Math.round(v * 10)).join('-');
+  function decodeMix(s) { s = String(s || ''); if (s[0] !== 'm') return null; const out = []; for (const t of s.slice(1).split('-')) { const q = /^([a-z]+)(\d+)$/.exec(t); if (q) out.push([q[1], +q[2] / 10]); } return out.length ? out : null; }
+  const hashId = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  /** How well a site suits biome id: f = [wet, dry, high, steep, coast], each 0..1. `niche`: a table like NICHE. */
+  const FEAT = ['wet', 'dry', 'high', 'steep', 'coast', 'warm'];
+  function affinity(niche, id, f) { const w = niche[id]; if (!w) return 0; let a = 0; for (let i = 0; i < FEAT.length; i++) { const k = w[FEAT[i]]; if (k) a += k * (f[i] || 0); } return a; }
+  /** Offsets for the mix's K biomes so that, over the N sample rows of `score` (N × K, each row a cell's scores), the cells
+   *  taking each biome (the highest score plus offset) come to the shares `target` (summing to 1). The best offsets met are kept. */
+  function fitMix(score, N, K, target) {
+    const off = new Float64Array(K), cnt = new Float64Array(K), best = new Float64Array(K); let bestErr = Infinity;
+    for (let it = 0; it < 90; it++) {
+      cnt.fill(0);
+      for (let n = 0, o = 0; n < N; n++, o += K) { let bi = 0, bv = -Infinity; for (let b = 0; b < K; b++) { const v = score[o + b] + off[b]; if (v > bv) { bv = v; bi = b; } } cnt[bi]++; }
+      let err = 0; for (let b = 0; b < K; b++) err += Math.abs(cnt[b] / N - target[b]);
+      if (err < bestErr) { bestErr = err; best.set(off); } if (err < 0.004) break;
+      const damp = it < 30 ? 0.6 : it < 60 ? 0.3 : 0.15;
+      for (let b = 0; b < K; b++) off[b] += damp * Math.log((target[b] + 0.003) / (cnt[b] / N + 0.003));
+    }
+    return best;
+  }
+  /** A field's own random number (0..1) for biome hash h at a cell of a rectangular grid of fields. */
+  const fieldRand = (h, i, j) => { let k = Math.imul(i, 1597334677) ^ Math.imul(j, 3812015801) ^ Math.imul(h, 2246822519); k = Math.imul(k ^ (k >>> 16), 0x7feb352d); k = Math.imul(k ^ (k >>> 15), 0x846ca68b); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
+  const MIX = { NICHE, FARM, FEAT, normalizeMix, encodeMix, decodeMix, hashId, affinity, fitMix, fieldRand, MAX: MIX_MAX };
 
   /** The biome of every cell of an n × n raster over the square (cell centres, row 0 north), as paint.js keeps paint:
    *  { n, grid (0 = water, else an index into brushes, from 1), brushes [{ b, d, a }], share { id: 0..1 }, water 0..1, min, max }. */
@@ -283,7 +342,7 @@
     }
     return { px, rgba: img, biomes: B };
   }
-  return { LANDFORMS, SITES, formOf, isFlat, FORESTS, SIZES, LIMITS, BIOMES, LABELS, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, inflowFor, biomes, preview, makeNoise, fbm };
+  return { LANDFORMS, SITES, formOf, isFlat, FORESTS, SIZES, LIMITS, BIOMES, LABELS, MIX, nodesFor, cellFor, normalize, sourceId, parseSource, isProc, nameFor, make, grid, inflowFor, biomes, preview, makeNoise, fbm };
 });
 
 /* ------------------------------------------------------------------------------------------- the start screen's pane */

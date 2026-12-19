@@ -144,8 +144,13 @@
       return ((k^(k>>>16))>>>0)/4294967296;
     };
     function tree(i,j){
-      const x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
-      const b=I.names[cover(x,z,key(x,z))],def=PW.BIOMES[b];
+      let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
+      let b=I.names[cover(x,z,key(x,z))];
+      // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
+      if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
+        if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
+        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};}
+      const def=PW.BIOMES[b];
       const stand=offset(x/86,z/86);
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
       if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
@@ -603,7 +608,9 @@
   // Only terrain carries the last channel, marine exposure.
   const PROP_STRIDE=13,STRIDE=PROP_STRIDE+1;
   function material(name){
-    if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat')return [0,0,0,1];
+    if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat'||name==='erg'||name==='desert'||name==='plowed')return [0,0,0,1];
+    if(name==='reg')return [0,0,.6,.4];
+    if(name==='desertscrub')return [0,.35,.2,.45];
     if(name==='wavecut'||name==='outcrop'||name==='lichen')return [0,0,1,0];
     if(['barren','bog','blueberry','krummholz','thicket'].includes(name))return [0,1,0,0];
     return PW.BIOMES[name]?.[1]?[1,0,0,0]:[0,0,0,0];

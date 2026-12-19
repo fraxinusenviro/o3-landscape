@@ -39,7 +39,7 @@
   }
   /** The going on bare ground off the road, by the biome and the slope: [grip, rolling resistance, top speed (m/s)]. */
   function going(world, d, h, slope) {
-    const b = world.biome(d[0], d[1], d[2], h, 0), rocky = /rock|alpine|volcanic|badlands|glass|ice|tundra/.test(b), sand = /desert|cactus|beach/.test(b), wet = /mangrove|jungle|cloudforest/.test(b);
+    const b = world.biome(d[0], d[1], d[2], h, 0), rocky = /rock|alpine|volcanic|badlands|glass|ice|tundra|^reg$/.test(b), sand = /desert|cactus|beach|erg|plowed/.test(b), wet = /mangrove|jungle|cloudforest/.test(b);
     let g = [0.8, 0.045, 22]; if (rocky) g = [0.7, 0.06, 15]; if (sand) g = [0.6, 0.09, 14]; if (wet) g = [0.62, 0.08, 13]; if (b === 'ice') g = [0.25, 0.02, 18];
     if (slope > 0.6) { g[0] *= 0.7; g[2] *= 0.6; } return g;
   }

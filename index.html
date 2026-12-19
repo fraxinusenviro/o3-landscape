@@ -429,6 +429,7 @@
             <div class="mp-opts">
               <label class="pl-check" title="The biomes follow the rock as well as the climate: volcanic ground grows its own plants"><input id="plGbio" type="checkbox" /> Biomes follow the rock</label>
             </div>
+            <div id="plMix"></div>
           </div>
             <div class="mp-opts pl-preview-row" id="plGeoBox">
               <label title="What the globe above shows: the planet as seen from space, or one of the geology and water layers. Water layers work the rivers out first, which takes a moment">Preview <select id="plPreview"><option value="off">The planet</option></select></label>
@@ -461,6 +462,7 @@
                 <button type="button" class="mp-chip" id="isExplore">3D overview</button>
                 <button type="button" class="mp-chip" id="isTravel" disabled>Travel island</button>
               </div>
+              <details class="is-mix-box" id="isMixBox"><summary>Biome mix <small>— each biome's share of the island, editable</small></summary><div id="isMix"></div></details>
               <p class="mp-note">Diameter uses equivalent mainland area. Tap the map to place the editable square. Each square saves its own edits.</p>
             </div>
             <div class="pw-forms" id="pwForms" role="radiogroup" aria-label="Landform"></div>
@@ -622,6 +624,7 @@
   <script src="island.js" defer></script>
   <script src="islandtravel.js" defer></script>
   <script src="islandflight.js" defer></script>
+  <script src="mixeditor.js" defer></script>
   <script src="islandview.js" defer></script>
   <script src="planet.js" defer></script>
   <script src="forestlayer.js" defer></script>

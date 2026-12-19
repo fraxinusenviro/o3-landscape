@@ -213,8 +213,8 @@
   /* Ground-surface weights per cell for the shader, in three RGBA rasters (each 0..255):
    *   a: peat (bog, wet) · rock · field (grass, lawn) · slash
    *   b: asphalt (paved roads) · gravel (unpaved roads, beaches, shores) · needle litter · leaf litter
-   *   c: heath (blueberry barren) · brush (regenerating shrubby ground) · urban (yards, hardstanding, lawn) · (spare)
-   *   d: sand · cobble · lichen (Cladonia) · burnt          e: mud · wildflowers · salt-marsh grass · (spare)   — painted biomes
+   *   c: heath (blueberry barren) · brush (regenerating shrubby ground) · urban (yards, hardstanding, lawn) · crop drills (green rows)
+   *   d: sand · cobble · lichen (Cladonia) · burnt          e: mud · wildflowers · salt-marsh grass · tilled soil   — painted biomes
    * A forest stand's floor is split into needle and leaf litter by its conifer share (by species, or by the inventory's
    * softwood / mixedwood / hardwood cover type when no species are listed). Mapped wetland adds peat; roads are laid on top. */
   const CONIFERS = new Set(['rspruce', 'bspruce', 'wspruce', 'bfir', 'hemlock', 'wpine', 'rpine', 'jpine', 'tamarack']), NS_KNOWN = new Set(Object.values(NS_SPECIES));
@@ -228,7 +228,7 @@
     const weights = (st) => { if (memo.has(st)) return memo.get(st); const T = st.tex || CLASSES[st.cls].tex, con = coniferShare(st), f = T.floor || 0; // st.tex: a painted biome's own surface
       const w = { peat: (T.peat || 0) + (st.wet && st.cls !== 'bog' && !st.tex ? 0.5 : 0), rock: T.rock || 0, field: T.field || 0, slash: T.slash || 0, gravel: T.gravel || 0,
         needle: f * con, leaf: f * (1 - con), heath: T.heath || 0, brush: T.brush || 0, urban: T.urban || 0,
-        sand: T.sand || 0, cobble: T.cobble || 0, lichen: T.lichen || 0, burnt: T.burnt || 0, mud: T.mud || 0, flowers: T.flowers || 0, saltmarsh: T.saltmarsh || 0 };
+        sand: T.sand || 0, cobble: T.cobble || 0, lichen: T.lichen || 0, burnt: T.burnt || 0, mud: T.mud || 0, flowers: T.flowers || 0, saltmarsh: T.saltmarsh || 0, soil: T.soil || 0, crop: T.crop || 0 };
       memo.set(st, w); return w; };
     for (let k = 0; k < n * n; k++) {
       const st = stand[k] >= 0 ? stands[stand[k]] : null, w = st ? weights(st) : {};
@@ -236,9 +236,9 @@
       const o = k * 4, q = (v) => Math.round(clamp(v || 0, 0, 1) * 255);
       A[o] = q(peat); A[o + 1] = q(w.rock); A[o + 2] = q(w.field); A[o + 3] = q(w.slash);
       B[o] = q(h); B[o + 1] = q(Math.max(w.gravel || 0, r * (1 - h))); B[o + 2] = q(w.needle); B[o + 3] = q(w.leaf);
-      C[o] = q(w.heath); C[o + 1] = q(w.brush); C[o + 2] = q(w.urban);
+      C[o] = q(w.heath); C[o + 1] = q(w.brush); C[o + 2] = q(w.urban); C[o + 3] = q(w.crop);
       Dr[o] = q(w.sand); Dr[o + 1] = q(w.cobble); Dr[o + 2] = q(w.lichen); Dr[o + 3] = q(w.burnt);
-      Er[o] = q(w.mud); Er[o + 1] = q(w.flowers); Er[o + 2] = q(w.saltmarsh);
+      Er[o] = q(w.mud); Er[o + 1] = q(w.flowers); Er[o + 2] = q(w.saltmarsh); Er[o + 3] = q(w.soil);
     }
     // One soft blur pass (radius 1 cell) so stand edges grade over a couple of metres rather than step.
     for (const px of [A, B, C, Dr, Er]) { const src = px.slice();

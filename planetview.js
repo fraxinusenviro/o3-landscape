@@ -86,8 +86,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (Array.isArray(lg)) $p('plLegend').innerHTML = `<span><b>${EVX.LAYERS[L]}</b></span>` + lg.map(([n, c]) => `<span>${sw(c)}${n}</span>`).join('');
     else if (lg) $p('plLegend').innerHTML = `<span><b>${EVX.LAYERS[L]}</b></span><span>${lg.low}</span><span><i style="width:90px;background:linear-gradient(90deg,${lg.stops.map((c) => `rgb(${c.join(',')})`).join(',')})"></i></span><span>${lg.high}</span>`;
     else $p('plLegend').innerHTML = Object.entries(sv.share).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([b, v]) => `<span><i style="background:rgb(${PL.BIOMES[b].rgb.join(',')})"></i>${PL.BIOMES[b].name} ${v >= 0.01 ? Math.round(v * 100) : '<1'}%</span>`).join('') + (L === 'water' ? '<span><i style="background:rgb(70,128,172)"></i>Rivers and lakes</span>' : '');
-    donut(sv);
+    donut(sv); naturalSurvey(); if (MIXED) MIXED.refresh();
   }
+  /* THE BIOME MIX (the Ecology tab; planet.js p.mix, mixeditor.js): the land's biomes as the climate makes them, or as set.
+   * The shares as generated come from the planet without its mix (kept while nothing else changes). */
+  const NAT = { key: '', share: {} };
+  function naturalSurvey() { const q = { ...pick }; delete q.mix; const key = JSON.stringify(q); if (NAT.key === key) return NAT.share;
+    const sv = pick.mix ? PL.survey(PL.make(q), 2500) : PL.survey(PVW.key === key ? PVW.w : PL.make(q), 2500), sh = {}; for (const [b, v] of Object.entries(sv.share)) if (!PL.MIX_FIXED.has(b) && !PL.BIOMES[b].sea) sh[b] = v; NAT.key = key; NAT.share = sh; return sh; }
+  const MIX_GROUP = (id) => (PL.BIOMES[id].farm ? 'Farmland' : /desert|erg|reg|cactus|saltflat|badlands|desertscrub/.test(id) ? 'Desert' : PL.BIOMES[id].hue ? 'Strange country' : /beach|wavecut|marsh|floodplain|mangrove/.test(id) ? 'Shore and wetland' : 'Natural');
+  const MIXED = window.OzoneMixEditor && $p('plMix') ? OzoneMixEditor($p('plMix'), {
+    biomes: ['Natural', 'Shore and wetland', 'Desert', 'Farmland', 'Strange country'].flatMap((g) => PL.BIOME_IDS.filter((id) => !PL.MIX_FIXED.has(id) && MIX_GROUP(id) === g).map((id) => ({ id, name: PL.BIOMES[id].name, rgb: PL.BIOMES[id].rgb, group: g }))),
+    natural: () => NAT.share, mix: () => pick.mix || null, apply: (m) => set({ mix: m }),
+    note: 'Shares are of the land; the sea, ice on it, the rivers and lakes and what is painted stay as they are. Each biome keeps to the climate and ground that suit it, and the one the climate makes is kept wherever it can be; farmland is laid out in fields. The mix stays with the planet and with any square landed on it.' }) : null;
   /* LAND COVER (the Ecology tab): the share of the land (the sea's biomes left out) in each biome, as a ring; the eight largest named, the rest together. */
   function donut(sv) {
     const cv = $p('plDonut'), key = $p('plDonutKey'); if (!cv || !key) return;
@@ -1267,6 +1277,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     mangrove: [[3, 'mangrove'], [1.2, 'mangrove', 'juvenile']],
     // The ground the water made: a riverside wood of alder, red maple and birch over meadow; a marsh's few alders and tamaracks.
     floodplain: [[2, 'rmaple'], [2, 'alder'], [1, 'wbirch'], [0.8, 'ybirch'], [0.8, 'witherod']], marsh: [[2, 'alder', 'juvenile'], [1, 'tamarack', 'juvenile', 'stunted'], [1, 'witherod']],
+    // 1.88: an orchard's small open-grown trees (birch for apple, as the Studio draws it), the odd hedge tree of the farmland, desert scrub.
+    orchard: [[3, 'ybirch', 'juvenile', 'open', 0.55], [1, 'rmaple', 'juvenile', 'open', 0.5]], fallow: [[1, 'alder', 'juvenile'], [1, 'witherod']], desertscrub: [[3, 'creosote'], [1.5, 'huckleberry'], [0.5, 'barrel']], reg: [[1, 'creosote']],
   };
   // What grows on the ground between them, plants a square metre: [model, density, height (m), height's spread].
   const COVER = {
@@ -1276,9 +1288,10 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     jungle: [['forb', 0.3, 0.7, 0.5]], desert: [['grass', 0.015, 0.35, 0.5], ['sedge', 0.012, 0.45, 0.4], ['heath', 0.008, 0.35, 0.4], ['shrub', 0.005, 0.65, 0.5]], cactus: [['grass', 0.03, 0.3, 0.5], ['heath', 0.012, 0.3, 0.4], ['shrub', 0.01, 0.6, 0.5]], rock: [],
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
+    hayfield: [['grass', 0.9, 0.6, 0.4], ['forb', 0.12, 0.45, 0.4]], fallow: [['grass', 0.4, 0.5, 0.5], ['forb', 0.3, 0.5, 0.5]], orchard: [['grass', 0.6, 0.3, 0.4]], vineyard: [['shrub', 0.25, 1.4, 0.3], ['grass', 0.3, 0.3, 0.4]], corn: [['grass', 0.5, 2.2, 0.25]], rowcrop: [['forb', 0.45, 0.5, 0.3]], grain: [['grass', 0.9, 0.85, 0.2]], plowed: [], erg: [], reg: [['heath', 0.003, 0.3, 0.4]], desertscrub: [['shrub', 0.06, 0.9, 0.4], ['heath', 0.03, 0.4, 0.4], ['grass', 0.04, 0.35, 0.5]],
     mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4], ['fern', 0.022, 0.48, 0.45]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
-  const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
+  const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1, grain: 0.8, desertscrub: 1, reg: 1, erg: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
   const COVER_MAT = { fern: ['fern', [0.23, 0.39, 0.12], [0.025, 0.018, 2.6]], grass: ['fern', [0.40, 0.43, 0.20], [0.12, 0.02, 3.6]], sedge: ['fern', [0.33, 0.40, 0.19], [0.10, 0.02, 3.3]], forb: ['forb', [0.32, 0.42, 0.24], [0, 0.01, 3]], heath: ['shrub', [0.26, 0.36, 0.18], [0.02, 0.01, 3]], shrub: ['shrub', [0.25, 0.38, 0.17], [0.03, 0.012, 3]], alder: ['shrub', [0.24, 0.36, 0.16], [0.03, 0.012, 3]], rock: ['fern', [0.45, 0.45, 0.43], [0, 0, 0]] };
   const protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
@@ -1403,7 +1416,8 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
   const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.3, 0.4], heath: ['hair', 0.28, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], cactus: ['hair', 0.08, 0.6], beach: ['dune', 0.18, 0],
-    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1] };
+    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1],
+    hayfield: ['meadow', 1, 0.1], fallow: ['meadow', 0.55, 0.3], orchard: ['lawn', 0.8, 0], vineyard: ['hair', 0.35, 0.2], grain: ['meadow', 0.95, 0.85], corn: ['meadow', 0.3, 0], rowcrop: ['lawn', 0.2, 0], desertscrub: ['hair', 0.15, 0.6], reg: ['hair', 0.03, 0.7] };
   /* Under the sea, two more kinds, drawn as grass is: eelgrass, long ribbons in meadows on sheltered sand a few metres
    * down, and kelp, olive-brown fronds rising from rock toward the light, as tall as the water is deep (to 15 m), swaying
    * in the swell. (A kelp's height is handed over where a grass's dryness is.) */
@@ -1481,7 +1495,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * outcrops on shoulders, cobbles and boulders in river beds, on banks and beaches and in shallow water, a few boulders
    * anywhere, more in bare country. Further off, the ground's own painted boulders stand in for them. You can stand on them. */
   const RGN = window.OzoneRockGen, STN = { on: lsGet('ozone.planetRocks') !== 'off', R: 110, VAR: 4, mesh: new Map(), todo: null, tiles: new Map(), q: [], made: 0 };
-  const STN_BARE = { wavecut: 1, rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, cactus: 0.45, steppe: 0.3 }, STN_WARM = { desert: 0.8, cactus: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_SNOW = { ice: 1, seaice: 1 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
+  const STN_BARE = { reg: 0.9, desertscrub: 0.4, wavecut: 1, rock: 1, alpine: 0.6, tundra: 0.5, volcanic: 1, badlands: 0.8, glass: 1, desert: 0.5, cactus: 0.45, steppe: 0.3 }, STN_WARM = { reg: 0.85, desertscrub: 0.7, desert: 0.8, cactus: 0.8, badlands: 0.9, gold: 0.7, savanna: 0.35, chaparral: 0.4, steppe: 0.25 }, STN_SNOW = { ice: 1, seaice: 1 }, STN_MOSS = { taiga: 0.5, temperate: 0.45, jungle: 0.6, cloudforest: 0.8, heath: 0.35, tundra: 0.3, alpine: 0.25, grassland: 0.2, azure: 0.4 };
   function stoneMeshes() { // a few each frame until all are made
     if (!RGN) return; if (!STN.todo) { STN.todo = []; for (const k in RGN.KINDS) for (let v = 0; v < STN.VAR; v++) STN.todo.push([k, v]); }
     const t0 = performance.now(); while (STN.todo.length && performance.now() - t0 < 6) { const [k, v] = STN.todo.shift(), r = RGN.make(k, 1000 + v * 97 + (world.p.seed % 1000));

@@ -49,6 +49,13 @@
   for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
   $('isSize').onchange=e=>UI.set({size:+e.target.value});
+  // THE BIOME MIX (mixeditor.js): each biome's share of the island as the site makes it, or as set here.
+  let natural={};
+  const mixEd=window.OzoneMixEditor&&$('isMix')?OzoneMixEditor($('isMix'),{
+    biomes:Object.keys(PW.BIOMES).map(id=>({id,name:PW.LABELS[id]||id,rgb:PW.BIOMES[id][0],group:window.PaintBiomes?.BIOMES[id]?.group||''})).sort((a,b)=>{const G=['Forest','Water and wetland','Shore','Open and barren','Agriculture','Desert','Disturbed'];return (G.indexOf(a.group)+1||99)-(G.indexOf(b.group)+1||99);}),
+    natural:()=>natural,mix:()=>UI.state().island?.mix||null,
+    apply:m=>change({mix:m}),
+    note:'Shares are of the land. Each biome keeps to the ground that suits it (farmland on gentle dry ground, wetland in hollows, desert where it is driest), and the site\'s own biome is kept wherever it can be.'}):null;
   $('isHome').onclick=()=>change({auto:true,x:0,z:0});
   $('isRoll').onclick=()=>change({townSeed:1+Math.floor(Math.random()*999999),auto:true,x:0,z:0});
   function raster(g){
@@ -106,7 +113,9 @@
       const km=g.span<12000?1:g.span<30000?2:5;
       ctx.fillStyle='white';ctx.fillRect(15,w-18,km*1000*f,2);ctx.font='12px system-ui';ctx.fillText(km+' km',15,w-24);
       $('pwFacts').textContent=g.area.toFixed(1)+' km² mainland · '+Math.round(g.top)+' m peak · '+Object.keys(g.share).length+' communities · '+g.buildings.length+' buildings';
-      $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+'</span>').join('');
+      const all=Object.values(g.share).reduce((a,v)=>a+v,0)||1;
+      $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b,v])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+' '+(v/all>=.01?Math.round(v/all*100):'<1')+'%</span>').join('');
+      natural=g.natural||g.share;mixEd?.refresh();
       $('isTravel').disabled=$('isExplore').disabled=false;
     }catch(e){if(turn===revision)$('pwFacts').textContent=e.message;}
   }

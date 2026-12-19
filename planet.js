@@ -77,8 +77,10 @@
       geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
       volc: clamp(Math.round(num(p.volc, 1) * 10) / 10, 0, 2), fold: clamp(Math.round(num(p.fold, 1) * 10) / 10, 0, 2), prov: clamp(Math.round(num(p.prov, 1) * 10) / 10, 0.5, 2),
       rain: clamp(Math.round(num(p.rain, 0) * 10) / 10, -1, 1), perm: clamp(Math.round(num(p.perm, 1) * 10) / 10, 0.5, 2),
-      ...classes(num(p.che, 0), num(p.chi, 0), num(p.chp, 0)), dendr: num(p.dendr, 0) > 0 ? 1 : 0 };
+      ...classes(num(p.che, 0), num(p.chi, 0), num(p.chp, 0)), dendr: num(p.dendr, 0) > 0 ? 1 : 0, ...mixOf(p.mix) };
   }
+  // The biome mix is kept only where there is one, so a planet without one is the object it always was.
+  const mixOf = (m) => { const v = normalizeMix(m); return v ? { mix: v } : {}; };
   /* GEOLOGY AND WATER, a planet's own (experimental; set on the planet chooser, where a preview shows them; planetenv.js
    * reads the geological ones):
    *   geo     1: structural geology (provinces from the relief, formations the bed they stand in)
@@ -117,9 +119,10 @@
   // A planet with roads adds ':1' after them.
   const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 || p.roads ? `:${p.ridge}:${p.sharp}` + (p.roads ? ':1' : '') : '');
   // The land cover, when it is not as generated, adds ':v' with its three settings.
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
-    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}) }), lat: +m[13], lon: +m[14] } : null; }
+  // The biome mix, when there is one, adds ':m' and its biomes and shares (tenths of a percent).
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}${p.mix ? ':' + encodeMix(p.mix) : ''}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?(?::(m[a-z0-9-]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}), mix: m[13] || null }), lat: +m[14], lon: +m[15] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -178,7 +181,57 @@
     floodplain: { name: 'Floodplain', rgb: [88, 124, 62], trees: 0.3, mix: [0.05, 0.75, 0.2], ground: [0.7, 0, 0.3, 0, 0, 0, 0, 0] },
     marsh: { name: 'Marsh', rgb: [98, 116, 72], trees: 0.03, mix: [0, 0.25, 0.75], ground: [0.65, 0.25, 0.1, 0, 0, 0, 0, 0] },
     wavecut: { name: 'Wave-cut shore', rgb: [100, 103, 99], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.93, 0, 0.07, 0] },
+    // 1.88: farmland, and more desert. The climate never makes them on its own: a planet's biome mix (below) sets them out,
+    // and the brush paints them. Last, so every saved edit and tile keeps its biomes. Farmland is laid out in fields.
+    hayfield: { name: 'Hayfield', rgb: [140, 170, 78], trees: 0, mix: [0, 0, 1], ground: [1, 0, 0, 0, 0, 0, 0, 0], farm: 1 },
+    rowcrop: { name: 'Row crops', rgb: [98, 132, 62], trees: 0, mix: [0, 0, 1], ground: [0.45, 0, 0.55, 0, 0, 0, 0, 0], farm: 1 },
+    corn: { name: 'Corn', rgb: [74, 118, 44], trees: 0, mix: [0, 0, 1], ground: [0.55, 0, 0.45, 0, 0, 0, 0, 0], farm: 1 },
+    grain: { name: 'Grain field', rgb: [206, 178, 98], trees: 0, mix: [0, 0, 1], ground: [0.6, 0, 0.1, 0, 0, 0.3, 0, 0], farm: 1 },
+    plowed: { name: 'Plowed field', rgb: [118, 88, 62], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0.8, 0, 0, 0.2, 0, 0], farm: 1 },
+    fallow: { name: 'Fallow field', rgb: [150, 142, 90], trees: 0.004, mix: [0, 0.3, 0.7], ground: [0.6, 0.1, 0.3, 0, 0, 0, 0, 0], farm: 1 },
+    orchard: { name: 'Orchard', rgb: [104, 146, 66], trees: 0.3, mix: [0, 1, 0], ground: [1, 0, 0, 0, 0, 0, 0, 0], farm: 1 },
+    vineyard: { name: 'Vineyard', rgb: [112, 118, 70], trees: 0, mix: [0, 0, 1], ground: [0.5, 0, 0.3, 0, 0, 0.2, 0, 0], farm: 1 },
+    erg: { name: 'Sand sea', rgb: [230, 196, 134], trees: 0, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0, 1, 0, 0] },
+    reg: { name: 'Stony desert', rgb: [160, 132, 100], trees: 0.003, mix: [0, 0, 1], ground: [0, 0, 0, 0, 0.55, 0.45, 0, 0] },
+    desertscrub: { name: 'Desert scrub', rgb: [172, 160, 118], trees: 0.04, mix: [0, 0.2, 0.8], ground: [0.15, 0, 0, 0, 0.25, 0.6, 0, 0] },
   };
+  /* THE BIOME MIX (1.88). p.mix: [[biome, percent of the land]] (procworld.js has the island's). Every biome of the mix
+   * scores each place — 1.6 if it is the biome the climate made there, how well the place suits it (MIX_NICHE: weights on
+   * its wetness and dryness (the climate's moisture), height, steepness and warmth, each 0..1), patches of its own some
+   * kilometres across, and for farmland fields of a couple of hundred metres — and an offset fitted when the planet is made,
+   * on a few thousand places spread over it, so the shares of the land come out as asked. The sea, its floor, ice on it, the
+   * rivers, lakes and salt pans, and what is painted, stay as they are. */
+  const MIX_FIXED = new Set(['ocean', 'seaice', 'kelp', 'eelgrass', 'lake', 'river']);
+  const MIX_NICHE = {
+    ice: { warm: -4 }, tundra: { warm: -3, high: 0.5 }, taiga: { warm: -1.5, wet: 0.5 }, steppe: { warm: -1, dry: 1.5 }, temperate: { wet: 1 }, grassland: { dry: 0.5 }, desert: { dry: 2.5, warm: 1 },
+    savanna: { warm: 1.5, dry: 0.8 }, jungle: { warm: 2.5, wet: 2 }, rock: { steep: 3, high: 1 }, beach: { high: -3, steep: -1 }, mangrove: { warm: 2, wet: 1.5, high: -3 }, alpine: { high: 2.5 },
+    chaparral: { warm: 1, dry: 1 }, cloudforest: { warm: 1.5, wet: 2, high: 1.5 }, badlands: { dry: 2, warm: 1, steep: 0.5 }, saltflat: { dry: 2.5, steep: -1.5 }, volcanic: {}, crimson: { wet: 1 },
+    violet: { dry: 0.5 }, azure: { warm: -1.5, wet: 0.5 }, gold: { dry: 1.5, warm: -0.5 }, heath: { warm: -1.5 }, glass: { dry: 2 }, cactus: { dry: 2, warm: 1.5 },
+    floodplain: { wet: 1.5, steep: -2, high: -1.5 }, marsh: { wet: 2, steep: -2, high: -1.5 }, wavecut: { steep: 1.5, high: -3 },
+    hayfield: { steep: -2, wet: 0.6, high: -0.6 }, rowcrop: { steep: -2.5, high: -0.8, warm: 0.5 }, corn: { steep: -2.5, warm: 0.8, wet: 0.4 }, grain: { steep: -2, dry: 0.8 }, plowed: { steep: -2.5 },
+    fallow: { steep: -1.5 }, orchard: { steep: -0.8, warm: 0.5 }, vineyard: { warm: 1.5, dry: 0.8, steep: 0.2 }, erg: { dry: 3, warm: 1, steep: -1 }, reg: { dry: 2.5, warm: 0.5 }, desertscrub: { dry: 2, warm: 0.8 },
+  };
+  const MIX_FEAT = ['wet', 'dry', 'high', 'steep', 'warm'];
+  /** A mix as kept: [[id, percent]] of biomes it may hold (land biomes), none twice, none at 0; null if empty. */
+  function normalizeMix(m) {
+    if (typeof m === 'string') m = decodeMix(m); if (!Array.isArray(m)) return null; const out = [], seen = new Set();
+    for (const e of m) { const id = Array.isArray(e) ? e[0] : e && e.id, v = Math.round(clamp(Number(Array.isArray(e) ? e[1] : e && e.pct) || 0, 0, 100) * 10) / 10;
+      if (!BIOMES[id] || MIX_FIXED.has(id) || seen.has(id) || !(v > 0)) continue; seen.add(id); out.push([id, v]); if (out.length >= 32) break; }
+    return out.length ? out : null;
+  }
+  const encodeMix = (m) => 'm' + m.map(([b, v]) => b + Math.round(v * 10)).join('-');
+  function decodeMix(s) { s = String(s || ''); if (s[0] !== 'm') return null; const out = []; for (const t of s.slice(1).split('-')) { const q = /^([a-z]+)(\d+)$/.exec(t); if (q) out.push([q[1], +q[2] / 10]); } return out.length ? out : null; }
+  const hashId = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const cellRand = (h, i, j, k) => { let q = Math.imul(i, 1597334677) ^ Math.imul(j, 3812015801) ^ Math.imul(k, 2654435761) ^ Math.imul(h, 2246822519); q = Math.imul(q ^ (q >>> 16), 0x7feb352d); q = Math.imul(q ^ (q >>> 15), 0x846ca68b); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+  /** Offsets for the mix's K biomes over N rows of scores (N × K), so the shares that take each come to `target`. */
+  function fitMix(score, N, K, target) {
+    const off = new Float64Array(K), cnt = new Float64Array(K), best = new Float64Array(K); let bestErr = Infinity;
+    for (let it = 0; it < 90; it++) { cnt.fill(0);
+      for (let n = 0, o = 0; n < N; n++, o += K) { let bi = 0, bv = -Infinity; for (let b = 0; b < K; b++) { const v = score[o + b] + off[b]; if (v > bv) { bv = v; bi = b; } } cnt[bi]++; }
+      let err = 0; for (let b = 0; b < K; b++) err += Math.abs(cnt[b] / N - target[b]); if (err < bestErr) { bestErr = err; best.set(off); } if (err < 0.004) break;
+      const damp = it < 30 ? 0.6 : it < 60 ? 0.3 : 0.15; for (let b = 0; b < K; b++) off[b] += damp * Math.log((target[b] + 0.003) / (cnt[b] / N + 0.003)); }
+    return best;
+  }
   const BED = [178, 168, 134]; // the sea bed, seen through the water
 
   /** The planet of these settings: { p, R, peak, elev(x, y, z, res), climate(x, y, z, e, out), biome(x, y, z, e, slope) }. */
@@ -956,10 +1009,11 @@ function oceanCells(M, NB, Z) {
     const cl = [0, 0];
     /** The biome at a point, from its height (m above the sea) and slope (degrees). Its edges are ragged, not ruled.
      *  `res`: the size of what is being coloured (metres), where that is coarse. */
-    function biome(x, y, z, e, slope, res) {
-      climate(x, y, z, e, cl); const j = nB(x * R / 260, y * R / 260, z * R / 260) * 0.05 + nB(x * 9 + 2, y * 9, z * 9) * 0.05, t = cl[0] + j, m = cl[1] - j * 0.8;
+    let BFIX = false, BT = 0, BM = 0; // of the last biome0: whether it is one the mix leaves alone (sea, fresh water, paint), its warmth and moisture
+    function biome0(x, y, z, e, slope, res) {
+      climate(x, y, z, e, cl); const j = nB(x * R / 260, y * R / 260, z * R / 260) * 0.05 + nB(x * 9 + 2, y * 9, z * 9) * 0.05, t = cl[0] + j, m = cl[1] - j * 0.8; BT = t; BM = m; BFIX = true;
       // Mangroves: the hot, wet coasts, from a metre or so under the sea to a couple above it, where the shore is flat.
-      if (t > 0.8 && m > 0.45 && e > -1.4 && e < 2.4 && slope < 8 && nG(x * R / 140 + 3, y * R / 140, z * R / 140) > -0.25 && !(index && index.get(editCell(x, y, z)))) return 'mangrove';
+      if (t > 0.8 && m > 0.45 && e > -1.4 && e < 2.4 && slope < 8 && nG(x * R / 140 + 3, y * R / 140, z * R / 140) > -0.25 && !(index && index.get(editCell(x, y, z)))) { BFIX = e <= 0; return 'mangrove'; }
       if (e <= 0 && (!H || H.ask(x, y, z).ocean)) { // the sea bed (the ocean's only: a closed basin under the sea's level is land, or a lake): eelgrass on sheltered sand a few metres down, kelp on rock in cool water down to about 25 m
         if (t < 0.07) return 'seaice'; const dp = -e, rk = nG(x * R / 90, y * R / 90 + 5, z * R / 90);
         if (dp < 6 && slope < 10 && t > 0.22 && t < 0.82 && rk < 0.12) return 'eelgrass';
@@ -967,6 +1021,7 @@ function oceanCells(M, NB, Z) {
         return 'ocean'; }
       if (H) { const q = H.ask(x, y, z); if (q.d < q.ww / 2) return 'river'; if (q.lake >= 0 && q.mask > 0 && e < H.lakeLevel(q.lake)) return 'lake'; if (q.dry >= 0 && e < H.lakeLevel(q.dry) + 0.3) return 'saltflat'; }
       if (index) { const l = index.get(editCell(x, y, z)); if (l) for (let q = l.paint.length - 1; q >= 0; q--) { const st = l.paint[q], dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r * (1 + 2.4 * j)) return st.b; } } // painted: the brush's edge is ragged too
+      BFIX = false;
       // THE GROUND THE WATER MADE (where the planet has its rivers and lakes; near enough to see it): a wetland reach runs
       // through marsh; a gravel or meandering river on gentle ground has its floodplain, as wide as a few of its widths and
       // no more than a couple of metres above its water; a lake has a fringe of marsh along its low shore where the country
@@ -994,6 +1049,33 @@ function oceanCells(M, NB, Z) {
       if (t < 0.46) return m < 0.27 ? (xo ? 'gold' : 'steppe') : xo ? 'azure' : 'taiga';
       if (t < 0.76) return m < 0.2 ? (xo ? 'glass' : m < 0.1 && slope < 4 ? 'saltflat' : t > 0.66 && m > 0.155 ? 'cactus' : 'desert') : m < 0.36 ? (xo ? 'violet' : t > 0.62 && m < 0.29 ? 'chaparral' : 'grassland') : xo ? 'crimson' : 'temperate';
       return m < 0.3 ? (xo ? 'glass' : m < 0.12 && slope < 4 ? 'saltflat' : m > 0.21 ? 'badlands' : m > 0.175 ? 'cactus' : 'desert') : m < 0.47 ? (xo ? 'violet' : 'savanna') : xo ? 'crimson' : e > peak * 0.22 ? 'cloudforest' : 'jungle';
+    }
+    // THE BIOME MIX (above make): the mix's biomes, their hashes, warmth-free patches and the offsets fitted below.
+    const MX = p.mix ? { ids: p.mix.map((e) => e[0]), farm: p.mix.map((e) => !!BIOMES[e[0]].farm), h: p.mix.map((e) => hashId(e[0])), off: null } : null;
+    const nPa = MX ? N(41) : null, nPb = MX ? N(42) : null, fPt = Math.max(2, R / 6000), FIELD = R / 190, mf = [0, 0, 0, 0, 0];
+    if (MX) MX.th = MX.h.map((h) => (h % 6283) / 1000);
+    /** The mix's scores at a place whose own biome is id (into out from o0). */
+    function mixScores(x, y, z, e, slope, id, out, o0) {
+      mf[0] = clamp(BM, 0, 1); mf[1] = 1 - mf[0]; mf[2] = clamp(e / peak, 0, 1); mf[3] = clamp(slope / 45, 0, 1); mf[4] = clamp(BT, 0, 1);
+      const a = nPa(x * fPt, y * fPt, z * fPt) + 0.5 * nPa(x * fPt * 3.1 + 7, y * fPt * 3.1, z * fPt * 3.1), c = nPb(x * fPt, y * fPt, z * fPt) + 0.5 * nPb(x * fPt * 3.1, y * fPt * 3.1 - 5, z * fPt * 3.1);
+      const fi = Math.floor(x * FIELD), fj = Math.floor(y * FIELD), fk = Math.floor(z * FIELD);
+      for (let b = 0; b < MX.ids.length; b++) { const w = MIX_NICHE[MX.ids[b]]; let s = 0; if (w) for (let q = 0; q < 5; q++) { const k = w[MIX_FEAT[q]]; if (k) s += k * mf[q]; }
+        s += (Math.cos(MX.th[b]) * a + Math.sin(MX.th[b]) * c) * (MX.farm[b] ? 0.7 : 1.1); if (MX.farm[b]) s += 1.1 * (cellRand(MX.h[b], fi, fj, fk) - 0.5); if (id === MX.ids[b]) s += 1.6; out[o0 + b] = s; }
+    }
+    const mrow = MX ? new Float64Array(MX.ids.length) : null;
+    /** The biome at a point, from its height (m above the sea) and slope (degrees), as the climate makes it and the mix sets it out. */
+    function biome(x, y, z, e, slope, res) {
+      const id = biome0(x, y, z, e, slope, res); if (!MX || !MX.off || BFIX) return id;
+      mixScores(x, y, z, e, slope, id, mrow, 0); let bi = 0, bv = -Infinity; for (let b = 0; b < mrow.length; b++) { const v = mrow[b] + MX.off[b]; if (v > bv) { bv = v; bi = b; } } return MX.ids[bi];
+    }
+    /** The mix's offsets, fitted on places spread evenly over the land (the slope from the ground 60 m off, as a tile sees it). */
+    function fitBiomeMix() {
+      if (!MX) return; const count = 3200, K = MX.ids.length, S = new Float64Array(count * K), fr = 60 / R; let n = 0;
+      const tot = p.mix.reduce((t, e) => t + e[1], 0), target = p.mix.map((e) => e[1] / tot);
+      for (let i = 0; i < count; i++) { const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), an = i * 2.399963, x = r * Math.cos(an), z = r * Math.sin(an), e = elev(x, y, z, 30); if (e <= 0) continue;
+        const F = frame([x, y, z]), d1 = elev(x + F.e[0] * fr, y + F.e[1] * fr, z + F.e[2] * fr, 30) - e, d2 = elev(x + F.n[0] * fr, y + F.n[1] * fr, z + F.n[2] * fr, 30) - e, slope = Math.atan(Math.hypot(d1, d2) / 60) * 57.2958;
+        const id = biome0(x, y, z, e, slope, 30); if (BFIX) continue; mixScores(x, y, z, e, slope, id, S, n * K); n++; }
+      MX.off = n ? fitMix(S, n, K, target) : new Float64Array(K);
     }
     /* The land cover at a place (see LAND COVER): into the object it returns (the same object each time):
      *   p     the chance a tree stands at a place where one could (each place has a fixed rank: a tree stands if its rank is under p)
@@ -1026,6 +1108,7 @@ function oceanCells(M, NB, Z) {
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
+    fitBiomeMix(); // with the ground as made (no evolution yet, no rivers): the same wherever the planet is made
     return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, setHydroOptions, setErodibility, setGeoBiome, get geoBiome() { return !!GB; }, evolveData, setEvolution, get evolution() { return EVQ; }, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
@@ -1332,6 +1415,9 @@ function oceanCells(M, NB, Z) {
     desert: ['desert', 0.8], savanna: ['drygrass', 0.9], jungle: ['hardwood', 1, 'old'], rock: ['outcrop', 0.8], beach: ['sandbeach', 0.8], wavecut: ['wavecut', 0.9], mangrove: ['swamp', 0.8],
     alpine: ['meadow', 0.6], chaparral: ['barren', 0.9], cloudforest: ['hardwood', 0.95], badlands: ['desert', 0.5], cactus: ['desert', 0.9], floodplain: ['floodplain', 0.85], marsh: ['marsh', 0.9], saltflat: ['desert', 0.3], volcanic: ['outcrop', 1],
     crimson: ['hardwood', 0.85], violet: ['meadow', 0.8], azure: ['sprucefir', 0.85], gold: ['drygrass', 0.8], heath: ['barren', 0.8], glass: ['bare', 0.8],
+    // 1.88: farmland and desert are the engine's own biomes of the same names.
+    hayfield: ['hayfield', 0.8], rowcrop: ['rowcrop', 0.8], corn: ['corn', 0.8], grain: ['grain', 0.8], plowed: ['plowed', 0.8], fallow: ['fallow', 0.8], orchard: ['orchard', 0.8], vineyard: ['vineyard', 0.8],
+    erg: ['erg', 0.8], reg: ['reg', 0.8], desertscrub: ['desertscrub', 0.8],
   };
   const FOREST_PAINT = { sprucefir: 1, mixedwood: 1, hardwood: 1, swamp: 1 };
   /** The biomes of the square P (a patch of `world`) on an n × n raster (cell centres, row 0 north), as procworld.js's
@@ -1424,8 +1510,11 @@ function oceanCells(M, NB, Z) {
   }
   /** Rough facts of the whole planet, from a few thousand points spread evenly: { land (0..1), top (m), share { biome: 0..1 } }. */
   function survey(world, count) {
-    count = count || 3000; const share = {}; let land = 0, top = 0, res = world.R / 40;
-    for (let i = 0; i < count; i++) { const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), a = i * 2.399963, x = r * Math.cos(a), z = r * Math.sin(a), e = world.elev(x, y, z, res), id = world.biome(x, y, z, e, 0); share[id] = (share[id] || 0) + 1 / count; if (e > 0) { land++; if (e > top) top = e; } }
+    // A planet with a biome mix is looked at as its mix was fitted (finer, and with the slope), so the shares read back as set.
+    count = count || 3000; const share = {}; let land = 0, top = 0; const mx = !!world.p.mix, res = mx ? 30 : world.R / 40, fr = 60 / world.R;
+    for (let i = 0; i < count; i++) { const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), a = i * 2.399963, x = r * Math.cos(a), z = r * Math.sin(a), e = world.elev(x, y, z, res);
+      let slope = 0; if (mx && e > 0) { const F = frame([x, y, z]), d1 = world.elev(x + F.e[0] * fr, y + F.e[1] * fr, z + F.e[2] * fr, res) - e, d2 = world.elev(x + F.n[0] * fr, y + F.n[1] * fr, z + F.n[2] * fr, res) - e; slope = Math.atan(Math.hypot(d1, d2) / 60) * 57.2958; }
+      const id = world.biome(x, y, z, e, slope); share[id] = (share[id] || 0) + 1 / count; if (e > 0) { land++; if (e > top) top = e; } }
     return { land: land / count, top, share };
   }
 
@@ -1440,6 +1529,6 @@ function oceanCells(M, NB, Z) {
     W.setEvolution(null); const evo = ho.evolve ? W.evolveData() : null; if (evo) W.setEvolution(evo);
     return { D: W.hydroData(undefined, ho), evo };
   }
-  const API = { prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  const API = { MIX_FIXED, MIX_NICHE, normalizeMix, encodeMix, decodeMix, prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
   return API;
 });

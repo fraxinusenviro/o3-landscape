@@ -250,8 +250,15 @@ void main(){
       if(Dl.a>.02){vec3 bt=ph?gtex(p,13.,farT)*.9:vec3(.12,.1,.09);c=mix(c,bt,Dl.a*.95);}
       if(El.g>.02&&near>0.){vec2 q=p*7.,cq=floor(q);float hs=rand2(cq+.7),pick=rand2(cq+3.3);vec2 o=vec2(rand2(cq+5.1),rand2(cq+9.2))*.6+.2;
         float fl=step(.55,hs)*(1.-smoothstep(.07,.16,length(fract(q)-o)))*near*El.g;vec3 fc=pick<.3?vec3(.95,.86,.18):pick<.55?vec3(.92,.92,.96):pick<.8?vec3(.62,.36,.78):vec3(.9,.42,.58);c=mix(c,fc,fl);}
-      {float known=clamp(A.r+A.g+A.b+A.a+B.r+B.g+B.b+B.a+C.r+C.g+C.b+Dl.r+Dl.g+Dl.b+Dl.a+El.r+El.g+El.b,0.,1.); // fields, brush, wildflowers and salt marsh are herb; barrens, brush and bog are shrub; lichen; the forest floors
-        mgSh=mix(mgSh,vec4(A.b+.5*C.g+El.b+El.g+.3*A.a,C.r+.5*C.g+.5*A.r,Dl.b,fl*.6),known);}
+      // Farmland (paint.js, 1.88): E.a tilled soil in furrows, C.a green crop drills (under .7 close rows 76 cm apart, over it wide
+      // rows 2.6 m apart, as vines). Both run north–south, as grass.js's crop grasses do; finer than a pixel they fade to their mean.
+      if(El.a>.02){vec3 soilC=ph?gtex(p,4.,farT)*vec3(1.08,.86,.64):vec3(.36,.27,.19);soilC=mix(soilC,soilC*vec3(.8,.76,.72),smoothstep(.45,.8,nM)*.5);
+        float rid=.5+.5*cos(fract(p.x/.76)*6.2832),aa=1.-smoothstep(.25,.6,fwidth(p.x/.76));soilC*=mix(1.,.7+.44*rid,aa);c=mix(c,soilC,El.a*.95);}
+      if(C.a>.02){float wide=step(.7,C.a),sp=mix(.76,2.6,wide),hw=mix(.2,.45,wide),fx=abs(fract(p.x/sp)-.5)*sp,fp=fwidth(p.x)*1.2;
+        float row=1.-smoothstep(hw-fp,hw+fp,fx),aa=1.-smoothstep(.15,.5,fwidth(p.x/sp)),cov=mix(hw*2./sp,row,aa);
+        vec3 leaf=(ph?gtex(p,2.,farT):vec3(.3,.42,.16))*mix(vec3(.62,.95,.46),vec3(.52,.78,.42),wide)*mix(.85,1.12,nF);c=mix(c,leaf,cov*clamp(C.a*2.5,0.,1.)*.92);}
+      {float known=clamp(A.r+A.g+A.b+A.a+B.r+B.g+B.b+B.a+C.r+C.g+C.b+C.a+Dl.r+Dl.g+Dl.b+Dl.a+El.r+El.g+El.b+El.a,0.,1.); // fields, brush, wildflowers and salt marsh are herb; barrens, brush and bog are shrub; lichen; the forest floors
+        mgSh=mix(mgSh,vec4(A.b+.5*C.g+El.b+El.g+.3*A.a+.4*C.a,C.r+.5*C.g+.5*A.r,Dl.b,fl*.6),known);}
       // THE FAR CANOPY. Where the vegetation is streamed round the viewer (vegapp.js), no tree stands beyond its reach: there
       // the forest's ground is drawn as its canopy seen from far off — crowns as mottled greens, darker where it is conifer —
       // coming in over the last part of the reach, so the forest does not end at a line. uFarCan: centre x, z, from, to (m).
@@ -1400,12 +1407,12 @@ const tree=(x,z,h,con,ctx)=>{const normal=normalAt(x,z),y=heightAt(x,z)-.12-(1-n
   {const st=landJ(x,z)?.stand;if(st&&st.burnt&&h>=3&&rand()<st.burnt){put('snag',x,y,z,h*(.5+.45*rand()),lean*1.5+.03);snagCount++;return;}} // burnt forest: standing dead
   // SPECIES by site: black spruce and tamarack on wet ground (tamarack where it is also open), balsam fir and hemlock in shade on moist ground,
   // white spruce and white pine in the open on dry ground (red pine with them, jack pine on the driest, most open ground), red spruce in stands; red maple where wet, sugar maple and yellow birch on upland, white birch in openings and young stands.
-  const young=clamp((16-h)/8,0,1),LS=gisStand(x,z),standSp=LS&&rand()<.85?standSpecies(LS):null,sp=standSp||(ECO?ecoSpecies(x,z,ctx&&ctx.layer||(h<7?'understorey':'canopy')):null)||(rand()<con?weighted(groved({spruce:1.1*(1-.6*wet),fir:.9*(1-.5*open)*(1-.4*wet),hemlock:.5*(1-.6*open)*(1-.5*wet),bspruce:.08+2.6*wet*wet,tamarack:.05+1.7*wet*open,wspruce:.25+1.5*open*(1-wet),pine:.12+.9*open*(1-wet)*(1-young),redpine:.04+.4*open*(1-wet)*(1-young),jackpine:.03+.45*open*open*(1-wet)},x,z))
+  const young=clamp((16-h)/8,0,1),LS=gisStand(x,z),standSp=LS&&(ctx&&ctx.rows||rand()<.85)?standSpecies(LS):null,sp=standSp||(ECO?ecoSpecies(x,z,ctx&&ctx.layer||(h<7?'understorey':'canopy')):null)||(rand()<con?weighted(groved({spruce:1.1*(1-.6*wet),fir:.9*(1-.5*open)*(1-.4*wet),hemlock:.5*(1-.6*open)*(1-.5*wet),bspruce:.08+2.6*wet*wet,tamarack:.05+1.7*wet*open,wspruce:.25+1.5*open*(1-wet),pine:.12+.9*open*(1-wet)*(1-young),redpine:.04+.4*open*(1-wet)*(1-young),jackpine:.03+.45*open*open*(1-wet)},x,z))
     :weighted(groved({maple:1.2*(1-wet)*(1-.5*open),redmaple:.35+2.2*wet,ybirch:.75*(1-.5*wet),wbirch:.3+1.5*open+.8*young},x,z)));
   speciesCount[sp]=(speciesCount[sp]||0)+1;
   // The smallest trees are library saplings (scanned models) where the library has one for the species.
   if(h<2.6&&libSap[sp]){const q=libSap[sp][Math.floor(rand()*libSap[sp].length)];put(q.key,x,y+.1,z,clamp(h,q.height[0],q.height[1]),lean*.5);return;}
-  put(sp,x,y,z,h,lean,(smallPick=(()=>{const F=formIdx[sp],any=a=>a[Math.floor(rand()*a.length)],st=landJ(x,z)?.stand,harsh=!!st&&(st.cls==='barren'||st.cls==='bog'||['barren','lichen','outcrop','bog','burnt'].includes(st.biome));
+  put(sp,x,y,z,h,ctx&&ctx.rows?lean*.4:lean,ctx&&ctx.rows?pickForm(sp,{open:1}):(smallPick=(()=>{const F=formIdx[sp],any=a=>a[Math.floor(rand()*a.length)],st=landJ(x,z)?.stand,harsh=!!st&&(st.cls==='barren'||st.cls==='bog'||['barren','lichen','outcrop','bog','burnt'].includes(st.biome));
     // Small trees are YOUNG trees, not mature ones scaled down: a sapling to about 3.4 m, a pole to about 10 m. On barrens, bogs
     // and rock a tree under 9 m is old and STUNTED instead (where its species has that form).
     return harsh&&h<9&&h>=1.6&&F.stunted?any(F.stunted):h<3.4&&F.young?any(F.young):h<10.5&&F.pole&&!(sub>.6&&h>6)?any(F.pole):-1;})())>=0?smallPick:pickForm(sp,sp==='spruce'?{forest:1.2*(1-open),spire:.5+.9*(1-open)+.6*wet,open:2.2*open*open,suppressed:2.5*sub}
@@ -1463,6 +1470,10 @@ if(real&&dens>0&&!VEGCOM){
   const order=latticeOrder(),regen=[];let regenCount=0;
   // Pass 1: the canopy.
   for(const o of order){if(treeCount>=TREE_CAP)break;const [x,z]=latticeXZ(o);
+    // An orchard (a painted stand with `rows`, paint.js): its trees stand on a grid, open-grown, of the stand's own height.
+    {const L0=landX(x,z),os=L0&&L0.stand;if(os&&os.rows){const R=os.rows,gx=(Math.floor(x/R)+.5)*R,gz=(Math.floor(z/R)+.5)*R,L1=landX(gx,gz),gs=L1&&L1.stand;
+      if(!gs||!gs.rows||inWater(gx,gz,1.5)||(L1.road>.3||L1.built>.3)||!free(gx,gz,R*.6))continue;take(gx,gz,R*.6);
+      if(rand()<Math.min(1,gs.f.canopy||1)){tree(gx,gz,(gs.height||5)*(.86+.24*rand()),0,{open:1,sub:0,rows:true});treeCount++;}continue;}}
     if(demo&&(nearStream(x,z,6+rand()*6)||Math.abs(z-trailZ(x))<3.0+rand()*2.5))continue;
     const normal=normalAt(x,z);if(normal[1]<.68&&rand()<.82)continue;
     if(inWater(x,z,2))continue;const wet=wetAt(x,z);if(wet>.75&&rand()<.7)continue;

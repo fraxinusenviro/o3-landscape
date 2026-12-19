@@ -6,8 +6,10 @@ const at = (g, x, z) => { const [i, j] = G.cellOf(g, EXT, x, z); return { d: g.d
 const brush = (o) => Object.assign({ radius: 10, shape: 'round', hard: 1, density: 0.8, type: G.KEYS.indexOf('meadow'), erase: false }, o);
 const stroke = (g, pts, b) => { const st = G.beginStroke(g); for (const [x, z] of pts) G.stamp(g, EXT, st, x, z, b); return G.endStroke(g, st); };
 
-test('the types are the five Atlantic grasses, each complete', () => {
-  assert.deepEqual(G.KEYS, ['lawn', 'meadow', 'sedge', 'hair', 'dune']);
+test('the types are the five Atlantic grasses, then the crops (after them, so stored grass keeps its types), each complete', () => {
+  assert.deepEqual(G.KEYS, ['lawn', 'meadow', 'sedge', 'hair', 'dune', 'grain', 'maize', 'rowcrop', 'vine']);
+  for (const t of G.TYPES.slice(5)) assert.ok(t.row && t.row[0] > 0 && t.row[1] > 0 && t.row[1] <= 1, t.key + ' is sown in rows');
+  for (const t of G.TYPES.slice(0, 5)) assert.ok(!t.row, t.key + ' is not');
   for (const t of G.TYPES) { for (const k of ['h', 'lean', 'curl', 'base', 'tip', 'dryC', 'head', 'tint', 'plan']) assert.ok(Array.isArray(t[k]), t.key + ' ' + k); assert.ok(t.h[0] < t.h[1] && t.w > 0 && t.far > 0 && t.label && t.note); }
   assert.ok(G.TYPES[0].h[1] <= 0.15, 'a lawn is short');
 });

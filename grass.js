@@ -50,6 +50,20 @@
     { key: 'dune', label: 'Dune grass (marram)', note: 'American beachgrass on sand dunes, 50–95 cm: stiff, rolled, grey-green blades arching over.',
       h: [0.5, 0.95], w: 0.005, blades: 0.72, lean: [0.2, 0.7], curl: [0.8, 1.8], stiff: 1.4, dry: 0.15, heads: 0.08, far: 80,
       base: [0.24, 0.31, 0.20], tip: [0.58, 0.64, 0.45], dryC: [0.72, 0.66, 0.47], head: [0.70, 0.64, 0.46], tint: [0.46, 0.50, 0.33], plan: [206, 206, 150] },
+    // Crops (1.88): sown in drills, so the clumps stand in rows (row: spacing and the share of it a row fills, m; rows run north–south,
+    // as the ground's furrows do in the terrain shader). After the five above, so stored grass keeps its types.
+    { key: 'grain', label: 'Grain (wheat, barley, oats)', note: 'A cereal sown in close drills, 70–100 cm: upright stems ripening to gold, nearly every one with its ear.',
+      h: [0.7, 1.0], w: 0.004, blades: 0.9, lean: [0.02, 0.18], curl: [0.05, 0.5], stiff: 1.3, dry: 0.55, heads: 0.75, far: 90, row: [0.2, 0.6],
+      base: [0.30, 0.34, 0.12], tip: [0.66, 0.60, 0.26], dryC: [0.80, 0.68, 0.36], head: [0.84, 0.70, 0.36], tint: [0.62, 0.54, 0.26], plan: [222, 192, 96] },
+    { key: 'maize', label: 'Maize (corn)', note: 'Corn in rows 76 cm apart, 1.8–2.6 m: broad arching leaves on stiff stalks, tassels at the top.',
+      h: [1.8, 2.6], w: 0.032, blades: 0.6, lean: [0.25, 0.7], curl: [0.6, 1.6], stiff: 2, dry: 0.08, heads: 0.1, far: 120, row: [0.76, 0.3],
+      base: [0.14, 0.26, 0.08], tip: [0.32, 0.50, 0.16], dryC: [0.66, 0.60, 0.36], head: [0.74, 0.62, 0.34], tint: [0.20, 0.32, 0.10], plan: [92, 150, 52] },
+    { key: 'rowcrop', label: 'Row crop (potato, soybean)', note: 'Low broad-leaved crops in ridged rows 76 cm apart, 35–60 cm: a dense green hedge along each ridge, bare soil between.',
+      h: [0.35, 0.6], w: 0.028, blades: 0.75, lean: [0.5, 1.1], curl: [0.4, 1.2], stiff: 1.2, dry: 0.05, heads: 0, far: 60, row: [0.76, 0.4],
+      base: [0.12, 0.24, 0.07], tip: [0.30, 0.48, 0.14], dryC: [0.56, 0.52, 0.30], head: [0.3, 0.45, 0.15], tint: [0.20, 0.34, 0.10], plan: [120, 176, 60] },
+    { key: 'vine', label: 'Grapevine rows', note: 'Trellised vines in rows 2.6 m apart, 1.2–1.7 m: a wall of broad leaves along each wire, a grass alley between.',
+      h: [1.2, 1.7], w: 0.04, blades: 0.7, lean: [0.6, 1.3], curl: [0.3, 1.0], stiff: 1.8, dry: 0.06, heads: 0, far: 110, row: [2.6, 0.22],
+      base: [0.12, 0.20, 0.07], tip: [0.28, 0.42, 0.14], dryC: [0.52, 0.42, 0.22], head: [0.26, 0.16, 0.26], tint: [0.18, 0.28, 0.10], plan: [110, 120, 70] },
   ];
   const KEYS = TYPES.map((t) => t.key);
   const SHAPES = ['round', 'square', 'diamond'];
@@ -165,6 +179,9 @@
     swamp: ['sedge', 0.45], bog: ['sedge', 0.16], marsh: ['sedge', 0.85], thicket: ['sedge', 0.5], regen: ['meadow', 0.5], meadow: ['meadow', 0.9], pasture: ['lawn', 0.95], barren: ['hair', 0.5], bare: ['hair', 0.08],
     openwater: null, shallows: ['sedge', 0.6], saltmarsh: ['sedge', 0.9], mudflat: null, sandbeach: ['dune', 0.3], gravelbeach: ['dune', 0.12], cobblebeach: null, wavecut: null, lichen: ['hair', 0.2], outcrop: ['hair', 0.12],
     wildflower: ['meadow', 0.75], burnt: ['hair', 0.3],
+    // 1.88: farmland and desert.
+    hayfield: ['meadow', 1], rowcrop: ['rowcrop', 1], corn: ['maize', 1], grain: ['grain', 1], plowed: null, fallow: ['meadow', 0.45], orchard: ['lawn', 0.85], vineyard: ['vine', 1],
+    erg: null, reg: ['hair', 0.03], desertscrub: ['hair', 0.22], desert: ['hair', 0.06], drygrass: ['hair', 0.7],
     dune: ['dune', 0.75], fen: ['sedge', 0.55], sedgemeadow: ['sedge', 0.95], krummholz: ['hair', 0.15], blueberry: ['hair', 0.25], floodplain: ['meadow', 0.3] };
   const CLASS_GRASS = { forest: ['hair', 0.18], harvest: ['meadow', 0.4], brush: ['meadow', 0.45], dead: ['hair', 0.35], treated: ['hair', 0.3], meadow: ['sedge', 0.7], barren: ['hair', 0.45], bog: ['sedge', 0.5],
     oldfield: ['meadow', 0.8], agri: ['meadow', 0.85], water: null, coastal: ['dune', 0.25], urban: ['lawn', 0.35], utility: ['meadow', 0.7] };
@@ -349,7 +366,7 @@ uniform vec4 uLod;   // blades in the template, widening, ring index, metres per
 uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
 uniform vec2 uExtent;uniform float uSeed;uniform vec2 uWindDir;
 uniform sampler2D uDens;uniform sampler2D uType;uniform highp sampler2D uH;uniform highp sampler2D uWL;
-uniform vec4 uTP[35];
+uniform vec4 uTP[63];
 out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vAO;
 uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 float h1(uint s){return float(hsh(s)&0xffffffu)/16777215.;}
@@ -372,7 +389,7 @@ void main(){
  bool dead=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||h1(cs+2u)>=dens*keep;
  // the clump's type, read a little off its centre so neighbouring types interfinger
  ivec2 tsz=textureSize(uType,0);ivec2 ti=clamp(ivec2((uv+(vec2(h1(cs+3u),h1(cs+4u))-.5)*1.6/vec2(tsz))*vec2(tsz)),ivec2(0),tsz-1);
- int ty=clamp(int(texelFetch(uType,ti,0).r*255.+.5),0,4);
+ int ty=clamp(int(texelFetch(uType,ti,0).r*255.+.5),0,8);
  vec4 P0=uTP[ty*7],P1=uTP[ty*7+1],P2=uTP[ty*7+2];
  float nact=max(1.,floor(uLod.x*P0.w+.5));
  if(aBlade.x>=nact)dead=true;
@@ -382,6 +399,7 @@ void main(){
  uint bs=hsh(cs^(uint(aBlade.x)+7u)*2654435761u);
  float b0=h1(bs),b1=h1(bs+1u),b2=h1(bs+2u),b3=h1(bs+3u),b4=h1(bs+4u),b5=h1(bs+5u),b6=h1(bs+6u),b7=h1(bs+7u);
  float ra=b0*6.2832,rr=sqrt(b1)*sp*(uLod.z<.5?.85:.7);vec2 root=cpos+vec2(cos(ra),sin(ra))*rr;
+ {float rs=uTP[ty*7+3].w;if(rs>0.&&abs(fract(root.x/rs)-.5)>uTP[ty*7+4].w*.5){gl_Position=vec4(0.,0.,2.,1.);return;}} // a crop: only along its drills
  float gy=groundY(root);
  if(gy<waterY(root)+.03){gl_Position=vec4(0.,0.,2.,1.);return;}
  float patchN=vn(root*.09+vec2(uSeed*.013,0.)),fine=vn(root*.7);
@@ -445,7 +463,7 @@ void main(){
     try { prog = makeProgram(grassV, grassF); } catch (e) { console.warn('[grass] shader', e.message); prog = false; return false; }
     for (const n of ['uTile', 'uRing', 'uLod', 'uGrass', 'uExtent', 'uSeed', 'uWindDir', 'uDens', 'uType', 'uH', 'uWL', 'uTP']) U[n] = gl.getUniformLocation(prog, n);
     lods = RINGS.map((r) => template(r[5], r[6]));
-    const tp = []; for (const t of G.TYPES) tp.push(t.h[0], t.h[1], t.w, t.blades, t.lean[0], t.lean[1], t.curl[0], t.curl[1], t.stiff, t.dry, t.heads, t.far, ...t.base, 0, ...t.tip, 0, ...t.dryC, 0, ...t.head, 0);
+    const tp = []; for (const t of G.TYPES) tp.push(t.h[0], t.h[1], t.w, t.blades, t.lean[0], t.lean[1], t.curl[0], t.curl[1], t.stiff, t.dry, t.heads, t.far, ...t.base, t.row ? t.row[0] : 0, ...t.tip, t.row ? t.row[1] : 0, ...t.dryC, 0, ...t.head, 0);
     gl.useProgram(prog); gl.uniform4fv(U.uTP, new Float32Array(tp)); gl.uniform1i(U.uDens, 18); gl.uniform1i(U.uType, 19); gl.uniform1i(U.uH, 20); gl.uniform1i(U.uWL, 21);
     gl.useProgram(terrainProgram); gl.uniform1i(gl.getUniformLocation(terrainProgram, 'uGrassMap'), 18);
     return true;

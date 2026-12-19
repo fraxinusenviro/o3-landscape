@@ -385,6 +385,13 @@ The biomes are **paint** (`paint.js`): the same biomes the brush paints, so they
 they are kept with the terrain like any paint. A project keeps only the world's settings (they are its terrain's source
 id); the world is generated again when the project is opened, and the paint, edits and designs kept for it come back.
 
+**Biome mix.** Under the island settings, **Biome mix…** lists the island's biomes with their share of the land. A share
+can be changed (slider or number), a biome removed (×) or added from the list (farmland, desert and every other paint
+biome); **Apply** regenerates the island with those shares. The biomes still go where they fit (marsh and bog in wet
+hollows, krummholz high up, dunes and beaches on the coast, farmland on gentle low ground in rectangular fields) and in
+patches, and their shares come out within a percent or so of the target. **As generated** returns to the island's own
+mix. The mix is part of the island's settings and source id; an island without one is made as before.
+
 It is scenery with the logic of Atlantic Canadian landscapes, not a model of one: nothing is surveyed or predicted. What
 needs a real place is not offered on it: GIS and data layers, the LiDAR point cloud, DSM canopy heights, and the export of
 a game level. From the console: `OzoneProcUI.generate({ seed, size, landform, relief, water, forest })`.
@@ -746,6 +753,15 @@ ribbed column with a rounded top (`veg/trees.js` cactusSkeleton, meshCactus), an
 column with two arms. It is the last biome in the list, so saved paint and edits keep their biomes. Strange country is grown from the engine's own plants, with leaves and grass
 in its colour, near and far; nothing about its plants is modelled beyond that. All of them can be painted with the
 brush. A planet made before this version keeps its shape and seas, but some of its land is now one of the new biomes.
+
+**Farmland, desert and the biome mix.** The paint brush (in the Studio, on islands and on planets) has an
+**Agriculture** group — **hayfield**, **row crops**, **corn**, **grain**, **plowed field**, **fallow field**,
+**orchard** (apple trees on a 6 m grid) and **vineyard** — and a **Desert** group — **desert**, **sand sea (erg)**,
+**stony desert (reg)** and **desert scrub**. Crops grow from the grass layer in drills (grain in close rows, corn and
+row crops 0.76 m apart, vines 2.6 m apart); plowed ground shows furrows. They are the last biomes in each list, so
+saved paint keeps its biomes. On the Ecology tab, under the ring, the planet's biome shares can be edited the same way
+as an island's: change a share, remove a biome or add one, then **Apply**. Seas, lakes, rivers and sea ice keep their
+place; the land is shared out by niche (wet, dry, high, steep, coastal, warm), in patches, with farmland in fields.
 
 **A walking figure.** Walking the globe, **Figure** (FIGURE & VEHICLE) puts one of the explorer's rigged characters in your
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Tung Sahur**

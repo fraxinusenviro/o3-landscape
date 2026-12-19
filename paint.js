@@ -108,12 +108,38 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       tex: { floor: 0.7, field: 0.3 }, plants: { tallfern: 3.6, forb: 1.2, grass: 0.6, fern: 0.4 },
       note: 'Silver and red maple (silver maple is drawn with the sugar maple model), elm and ash stand-ins, over a carpet of ostrich fern on silty river terraces.' },
     // Added in 1.53: the planet's own open country, so a square landed from the globe (planet.js's LANDED) is what the globe shows.
-    desert: { group: 'Open and barren', label: 'Desert', color: [0.86, 0.72, 0.48], cls: 'coastal', trees: 0, shrubs: 0.12, ground: 0.1, tex: { sand: 0.85, rock: 0.15 }, rocks: { density: 0.06, size: [0.15, 0.9] },
+    desert: { group: 'Desert', label: 'Desert', color: [0.86, 0.72, 0.48], cls: 'coastal', trees: 0, shrubs: 0.12, ground: 0.1, tex: { sand: 0.85, rock: 0.15 }, rocks: { density: 0.06, size: [0.15, 0.9] },
       plants: { grass: 0.5, shrub: 0.6, _: 0 }, note: 'Sand and stony ground, a few stones, dry scrub and a tuft of grass here and there; no trees.' },
     drygrass: { group: 'Open and barren', label: 'Dry grassland (steppe, savanna)', color: [0.72, 0.66, 0.36], cls: 'meadow', height: 8, trees: 0.04, comp: { rmaple: 0.6, wbirch: 0.4 }, shrubs: 0.3, ground: 1.1, tex: { field: 0.6, sand: 0.4 },
       plants: { grass: 2.6, forb: 0.5, shrub: 0.5, _: 0 }, note: 'Dry grass on sandy ground, low scrub and a tree here and there.' },
     tundra: { group: 'Open and barren', label: 'Tundra', color: [0.56, 0.54, 0.40], cls: 'barren', trees: 0, shrubs: 0.6, ground: 0.7, tex: { heath: 0.6, lichen: 0.4 }, rocks: { density: 0.05, size: [0.2, 1] },
       plants: { heath: 2.2, crowberry: 1.8, cladonia: 2, sedge: 0.8, cottongrass: 0.6, grass: 0.3, _: 0 }, note: 'Dwarf shrubs, crowberry, sedge and reindeer lichen over frost-heaved ground; no trees.' },
+    // Added in 1.88: farmland. Crops stand in rows (grass.js's crop grasses and the terrain shader's drills and furrows run
+    // north–south); an orchard's trees are set out on a grid (`rows`, m) by the procedural forest and by Island Travel.
+    // tex.soil: tilled soil with furrows; tex.crop: green drills (under 0.7 close rows, 76 cm; 0.7 and over, wide rows, 2.6 m).
+    hayfield: { group: 'Agriculture', label: 'Hayfield', color: [0.66, 0.86, 0.34], cls: 'agri', trees: 0, shrubs: 0, ground: 1.2, tex: { field: 1 },
+      plants: { grass: 2.8, forb: 1.1, _: 0 }, note: 'Timothy, clover and orchard grass grown for hay: a thick, even sward knee-high before the cut.' },
+    rowcrop: { group: 'Agriculture', label: 'Row crops (potato, soybean)', color: [0.40, 0.62, 0.20], cls: 'agri', trees: 0, shrubs: 0, ground: 0.12, tex: { soil: 0.85, crop: 0.5 },
+      plants: { forb: 0.6, _: 0 }, note: 'Potatoes or soybeans on ridges 76 cm apart: green rows over brown, tilled soil.' },
+    corn: { group: 'Agriculture', label: 'Corn (maize)', color: [0.24, 0.50, 0.14], cls: 'agri', trees: 0, shrubs: 0, ground: 0.05, tex: { soil: 0.7, crop: 0.45 },
+      plants: { _: 0 }, note: 'Field corn in rows 76 cm apart, head-high and more by late summer, tasselled at the top.' },
+    grain: { group: 'Agriculture', label: 'Grain (wheat, barley, oats)', color: [0.88, 0.76, 0.36], cls: 'agri', trees: 0, shrubs: 0, ground: 0.1, tex: { soil: 0.4, field: 0.35, sand: 0.25 },
+      plants: { _: 0 }, note: 'A cereal sown in close drills, ripening from green to gold.' },
+    plowed: { group: 'Agriculture', label: 'Plowed field', color: [0.48, 0.34, 0.22], cls: 'agri', trees: 0, shrubs: 0, ground: 0, tex: { soil: 1 },
+      plants: { _: 0 }, note: 'Turned soil in furrows, nothing growing yet.' },
+    fallow: { group: 'Agriculture', label: 'Fallow field', color: [0.66, 0.60, 0.36], cls: 'agri', trees: 0, shrubs: 0.05, ground: 0.9, tex: { soil: 0.5, field: 0.5 },
+      plants: { grass: 1.4, forb: 1.8, _: 0 }, note: 'Cropland rested for a season: old furrows grown over with weeds and volunteer grass.' },
+    orchard: { group: 'Agriculture', label: 'Orchard (apple)', color: [0.56, 0.74, 0.30], cls: 'agri', forest: true, height: 5, rows: 6, comp: { apple_tree: 1 }, shrubs: 0, ground: 0.6,
+      tex: { field: 1 }, plants: { grass: 1.6, forb: 0.4, _: 0 }, note: 'Apple trees about 5 m tall set out on a 6 m grid over mown grass alleys.' },
+    vineyard: { group: 'Agriculture', label: 'Vineyard', color: [0.42, 0.50, 0.26], cls: 'agri', trees: 0, shrubs: 0, ground: 0.4, tex: { field: 0.55, soil: 0.45, crop: 1 },
+      plants: { grass: 1, _: 0 }, note: 'Grapevines trained along wires in rows 2.6 m apart, grass alleys between.' },
+    // Added in 1.88: more desert.
+    erg: { group: 'Desert', label: 'Sand sea (erg)', color: [0.96, 0.80, 0.50], cls: 'coastal', trees: 0, shrubs: 0, ground: 0, dune: 3, tex: { sand: 1 }, plants: { _: 0 },
+      note: 'Bare drifting sand heaped into dunes (the ground is raised up to about 3 m); nothing grows.' },
+    reg: { group: 'Desert', label: 'Stony desert (reg)', color: [0.62, 0.50, 0.38], cls: 'coastal', trees: 0, shrubs: 0.02, ground: 0.02, tex: { gravel: 0.55, sand: 0.3, rock: 0.15 },
+      rocks: { density: 0.3, size: [0.05, 0.45] }, plants: { shrub: 0.3, _: 0 }, note: 'Desert pavement: wind-sorted gravel and stones packed over sand, almost bare.' },
+    desertscrub: { group: 'Desert', label: 'Desert scrub (sagebrush, creosote)', color: [0.68, 0.64, 0.46], cls: 'coastal', height: 2, trees: 0, shrubs: 1, ground: 0.6, tex: { sand: 0.6, field: 0.15, rock: 0.25 },
+      rocks: { density: 0.05, size: [0.1, 0.6] }, plants: { shrub: 2.4, heath: 1, grass: 0.5, _: 0 }, note: 'Grey-green shrubs a metre or so high standing apart on sand and gravel, bunch grass between.' },
     // Disturbance
     burnt: { group: 'Disturbed', label: 'Burnt forest', color: [0.26, 0.22, 0.20], cls: 'dead', forest: true, height: 15, burnt: 0.85, comp: { bspruce: 0.4, rspruce: 0.3, wbirch: 0.3 }, shrubs: 0.6, ground: 0.9,
       tex: { burnt: 0.85, slash: 0.15 }, plants: { forb: 2.2, grass: 1.2, fern: 0.6, heath: 0.4, _: 0.5 }, note: 'After fire: standing charred snags over burnt ground, fireweed and grasses coming in.' },
@@ -124,7 +150,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   /* ---------------------------------------------------------------- brushes → stands */
   function makeStand(br) {
     const B = BIOMES[br.b], C = HRDEMGis.CLASSES[B.cls], age = AGES[br.a] || AGES.mature, mul = br.d / 0.8;
-    const st = { painted: true, biome: br.b, cls: B.cls, color: B.color, comp: B.comp || null, codes: '', kind: null, wet: !!B.wet, wetness: B.wetness, plants: B.plants || null, tex: B.tex || null, water: B.water || 0, dune: B.dune || 0, rocks: B.rocks || null, burnt: B.burnt || 0,
+    const st = { painted: true, biome: br.b, cls: B.cls, color: B.color, comp: B.comp || null, codes: '', kind: null, wet: !!B.wet, wetness: B.wetness, plants: B.plants || null, tex: B.tex || null, water: B.water || 0, dune: B.dune || 0, rocks: B.rocks || null, burnt: B.burnt || 0, rows: B.rows || 0,
       crown: B.forest ? br.d : null, height: B.height ? Math.round(B.height * (B.forest ? age[1] : 1) * 10) / 10 : null,
       label: 'Painted · ' + B.label + (B.forest ? ' · ' + age[0].toLowerCase() : '') };
     // A regenerating forest stand is short and dense; an old one tall and a little more open beneath.
@@ -321,7 +347,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
    *   #brushBar       the brush itself — size, hardness, shape — for painting biomes and for scattering models alike
    *   #biomePalette   what a biome stroke paints — the biome (a dropdown), density, stand age, edges — and its history */
   const el = (id) => document.getElementById(id), rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
-  const GROUPS = ['Forest', 'Water and wetland', 'Shore', 'Open and barren', 'Disturbed'];
+  const GROUPS = ['Forest', 'Water and wetland', 'Shore', 'Open and barren', 'Agriculture', 'Desert', 'Disturbed'];
   const SHAPE_ICON = { round: '<circle cx="12" cy="12" r="8"/>', square: '<rect x="4.5" y="4.5" width="15" height="15" rx="1"/>', diamond: '<path d="M12 3l9 9-9 9-9-9z"/>' };
   const holder = document.createElement('div'); holder.id = 'brushTools'; holder.className = 'brush-tools'; holder.hidden = true;
   holder.innerHTML = `<div class="bb-bar" id="brushBar" role="group" aria-label="Brush">

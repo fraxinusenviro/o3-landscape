@@ -14,15 +14,18 @@
     return { diameter: num(o.diameter, 3000, 40000, 12000), type: Object.hasOwn(types, o.type) ? o.type : 'maritime',
       coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
-      x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true };
+      x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
+      // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
+      mix: PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
   }
+  // The mix, when there is one, is written after the rest, so an island without one keeps the id it always had.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'');
   }
   function decode(s) {
-    const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto] = s.split(':');
-    return settings({diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1'});
+    const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,mix] = s.split(':');
+    return settings({diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:mix||null});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -154,6 +157,29 @@
       if(seen[k]&&s<.105&&d>65&&h>4&&wet<5&&!edge&&!['bog','marsh','saltmarsh','swamp','fen'].includes(b))
         candidates.push({k,x,z,score:s*100+Math.abs(d-145)/42+wind*6+4*soil(x/600+o.townSeed,z/600)});
     }
+    // THE BIOME MIX: each biome's share of the land as asked, the site's own biome kept wherever it can be.
+    let natural=null;
+    if(o.mix){
+      natural={...share};
+      const M=PW.MIX,ids=o.mix.map(e=>e[0]),K=ids.length,tot=o.mix.reduce((t,e)=>t+e[1],0),target=o.mix.map(e=>e[1]/tot);
+      const codes=ids.map(code),farm=ids.map(b=>M.FARM.has(b)),hs=ids.map(M.hashId),th=hs.map(h=>(h%6283)/1000);
+      const pA=PW.makeNoise(p.seed+9311),pB=PW.makeNoise(p.seed+5527),f=[0,0,0,0,0,0];
+      const land=[];for(let k=0;k<count;k++)if(biome[k])land.push(k);
+      const scores=(k,out,o0)=>{
+        const x=X(k%n),z=X(Math.floor(k/n)),wet=flow[k]/(cell*cell);
+        f[0]=Math.min(1,Math.log2(1+wet)/5+(nb.some(r=>lake[k+r]>0)?.4:0));f[1]=clamp(.5+.9*soil(x/510,z/510),0,1);f[2]=clamp(H[k]/peak,0,1);
+        f[3]=clamp(slope[k]/.6,0,1);f[4]=clamp(1-coastDist[k]/600,0,1);f[5]=.5;
+        const a=pA(x/430,z/430),c=pB(x/430,z/430),u=(x*ca+z*sa),v=(z*ca-x*sa),fi=Math.floor(u/185),fj=Math.floor(v/115);
+        for(let b=0;b<K;b++)out[o0+b]=M.affinity(M.NICHE,ids[b],f)+(Math.cos(th[b])*a+Math.sin(th[b])*c)*(farm[b]?.7:1.1)+(farm[b]?1.1*(M.fieldRand(hs[b],fi,fj)-.5):0)+(biome[k]===codes[b]?1.6:0);
+      };
+      const step=Math.max(1,Math.floor(land.length/40000)),N=Math.ceil(land.length/step),S=new Float32Array(N*K);
+      for(let i=0,q=0;i<land.length;i+=step,q++)scores(land[i],S,q*K);
+      const off=M.fitMix(S,N,K,target),row=new Float32Array(K);
+      for(const b in share)delete share[b];
+      for(const k of land){scores(k,row,0);let bi=0,bv=-Infinity;for(let b=0;b<K;b++){const v=row[b]+off[b];if(v>bv){bv=v;bi=b;}}biome[k]=codes[bi];share[ids[bi]]=(share[ids[bi]]||0)+1;}
+      // Houses are not built on the wet ground the mix may have put where they were to stand.
+      for(let i=candidates.length-1;i>=0;i--)if(['bog','marsh','saltmarsh','swamp','fen','sedgemeadow','mudflat'].includes(names[biome[candidates[i].k]]))candidates.splice(i,1);
+    }
     // Use one spill level per connected lake. Keep its footprint for Water Lab.
     const lakeArea=new Float32Array(count);
     for(let k=0;k<count;k++){
@@ -167,7 +193,7 @@
       }
       for(let t=0;t<end;t++){lakeArea[q[t]]=cell*cell*end;lake[q[t]]=level;}
     }
-    const data={n,span,cell,H,sea,exposure,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,roads:[],buildings:[],centres:[]};
+    const data={n,span,cell,H,sea,exposure,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,natural:natural||share,roads:[],buildings:[],centres:[]};
     if(o.settlement)settle(data,candidates,slope,o);
     if(data.centres.length>1)linkVillages(data);
     return data;

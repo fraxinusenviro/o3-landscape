@@ -215,7 +215,7 @@
     taiga: { rspruce: 3, bspruce: 2, bfir: 2, tamarack: 0.8, wbirch: 1, youngfir: 0.8 }, temperate: { smaple: 3, rmaple: 2, ybirch: 2, hemlock: 1.1, wpine: 0.9 }, jungle: { tallmaple: 3, rmaple: 2, ybirch: 2 },
     savanna: { openmaple: 1 }, grassland: { openmaple: 1, wbirch: 1 }, tundra: { bogspruce: 1 }, heath: { bogspruce: 1, youngfir: 0.5 }, steppe: { scrubpine: 1 }, mangrove: { mangrove: 1 },
     alpine: { bogspruce: 1, youngfir: 1 }, chaparral: { scrubpine: 1 }, cloudforest: { tallmaple: 3, ybirch: 2, hemlock: 1.2 }, badlands: { scrubpine: 1 }, volcanic: { bogspruce: 1 },
-    crimson: { rmaple: 3, smaple: 2, ybirch: 2 }, violet: { openmaple: 1 }, azure: { rspruce: 3, bfir: 2, tamarack: 1, hemlock: 1 }, gold: { scrubpine: 1 },
+    crimson: { rmaple: 3, smaple: 2, ybirch: 2 }, violet: { openmaple: 1 }, orchard: { openmaple: 1 }, desertscrub: { scrubpine: 1 }, azure: { rspruce: 3, bfir: 2, tamarack: 1, hemlock: 1 }, gold: { scrubpine: 1 },
   };
   function planetSource(PL, world, opt) {
     opt = opt || {}; const wq = [0, 0, 0, 0], R = world.R, patch = opt.standM || 600, noises = ARCHETYPES.map((a, i) => PL.makeNoise3((world.p.seed | 0) * 31 + 977 + i * 131)), nSize = PL.makeNoise3((world.p.seed | 0) * 17 + 5), k = R / patch, a = [0, 0, 0], b = [0, 0, 0];

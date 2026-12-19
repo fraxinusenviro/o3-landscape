@@ -479,7 +479,8 @@
     let g = null;
     const add = (id, B) => { const b = make('button', 'bd-item'); b.type = 'button'; b.dataset.biome = id; b.setAttribute('role', 'option'); b.title = B ? B.label + ': ' + B.note : 'Removes paint: the land goes back to what the layers and the site say'; const sw2 = make('i', B ? '' : 'erase'); if (B) sw2.style.background = rgb(B.color); const t = make('span'); t.textContent = B ? B.label : 'Eraser'; b.append(sw2, t);
       b.addEventListener('click', () => { const s = $s('bpBiome'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); if (tool() !== 'paint') setTool('paint'); afterTool(); assetSync(); }); biomeGrid.append(b); };
-    for (const [id, B] of Object.entries(PaintBiomes.BIOMES)) { if (B.group !== g) { g = B.group; const h = make('div', 'stu-biome-head'); h.textContent = g || 'Other'; biomeGrid.append(h); } add(id, B); }
+    const byGroup = Object.entries(PaintBiomes.BIOMES).sort((a, b) => { const o = [...new Set(Object.values(PaintBiomes.BIOMES).map((B) => B.group))]; return o.indexOf(a[1].group) - o.indexOf(b[1].group); }); // a group's biomes together, wherever in the table they were added
+    for (const [id, B] of byGroup) { if (B.group !== g) { g = B.group; const h = make('div', 'stu-biome-head'); h.textContent = g || 'Other'; biomeGrid.append(h); } add(id, B); }
     const eraser = [...($s('bpBiome')?.options || [])].find((o) => !PaintBiomes.BIOMES[o.value]); if (eraser) add(eraser.value, null);
   }
   function setAssetMode(m) { aMode = m; assetSync(); }

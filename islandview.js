@@ -50,18 +50,82 @@
     if(window.OzoneShell&&document.querySelector('#ozIslandExplore')){
       const b=$('ozIslandExplore');
       b.textContent=city?'EXPLORE CITY →':'EXPLORE ISLAND →';
-      b.title=city?'Explore Atlantic Harbour':'Explore island';
+      b.title=city?'Explore '+(city.v===2?City?.PRESETS[city.preset]?.name||'the city':'Atlantic Harbour'):'Explore island';
     }
     if(city){
       $('cityPlan').value=o.townSeed;
       $('cityArch').value=city.arch;
       $('cityDensity').value=city.density;
       $('cityFocus').disabled=$('cityExport').disabled=true;
+      syncCity(city);
     }
     for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
-  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{}:null,auto:true,x:0,z:0});
+  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0});
+  /* CITY CREATOR 2.0: a starting city (one of six, Custom, or the classic Atlantic Harbour of 1.89) and six panels of
+   * settings drawn from city.js FIELDS. A change to any setting makes the city Custom and keeps every other value. */
+  const City=window.OzoneCity,CLASSIC='classic';
+  let picking=false;
+  const PANELS=[
+    ['Geography and placement',[['setting','Setting'],['pop','Population',{step:500}],['extent','Urban extent (km², 0 = from population)',{scale:10,step:.5}],['orient','Facing the water (°, 360 = any)',{step:5}],
+      ['centres','Settlement pattern'],['slope','Steepest buildable slope (%)'],['setback','Shore setback (m)'],['relief','Relief (%)'],['wetlands','Keep off wetlands',{check:1}],['flood','Keep off floodplains',{check:1}],['place','Centre placed on the map',{check:1}]],
+      'Auto placement finds gentle, dry ground near the water; tick the last box and tap the map to choose the centre yourself.'],
+    ['Street morphology',[['pattern','Street pattern'],['regularity','Grid regularity (%)'],['curvature','Curvature (%)'],['blockL','Block length (m)',{step:5}],['blockW','Block width (m)',{step:5}],['conform','Terrain conformity (%)'],
+      ['hierarchy','Road hierarchy (%)'],['connect','Connectivity (%)'],['culdesac','Cul-de-sacs (%)'],['bridges','Bridges (%)']]],
+    ['Historical development',[['founded','Founded']],'The city grows outward through each period from its founding: pre-1800 lanes, Victorian grids, streetcar suburbs, post-war curves, infill and new towers. A Hybrid historical street pattern lays out each period in its own way.'],
+    ['Land use and density',[['downtown','Downtown intensity (%)'],['height','Tallest building (m)',{step:2}],['resid','Residential density (%)'],['industry','Industry and port (%)'],['civic','Civic sites (%)'],['waterfront','Working waterfront (%)'],
+      ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['sprawl','Sprawl (%)']]],
+    ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
+    ['Urban activity',[], 'Pedestrians, traffic, transit, parking and night lighting are the next stage of City Creator 2.0. They are not in this release.']];
+  const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
+  function buildPanels(){
+    const box=$('cityPanels');if(!box||!City||box.childElementCount)return;
+    const sel=$('cityPreset');
+    for(const id of City.PRESET_IDS)sel.add(new Option(id==='custom'?'Custom':City.PRESETS[id].name,id));
+    sel.add(new Option('Classic Atlantic Harbour (4 km, 1.89)',CLASSIC));
+    sel.onchange=e=>{const v=e.target.value,c=UI.state().island.city||{};
+      change({city:v===CLASSIC?{arch:c.arch,density:c.density}:v==='custom'?{...c,v:2,preset:'custom'}:City.preset(v,c),auto:true,x:0,z:0});};
+    PANELS.forEach(([title,rows,note],i)=>{
+      const d=document.createElement('details');if(i<2)d.open=true;
+      d.innerHTML='<summary>'+(i+1)+' · '+title+'</summary>';
+      for(const [key,label,opt={}] of rows){
+        const f=City.FIELDS.find(f=>f[0]===key),row=document.createElement('label');row.className='cc-row';
+        const list=Array.isArray(f[2])?f[2]:key==='founded'?[0,1,2,3,4,5]:null;
+        let input;
+        if(list){input=document.createElement('select');for(const v of list)input.add(new Option(LABELS[key]?.[v]||v,v));row.append(label,input);}
+        else if(opt.check){input=document.createElement('input');input.type='checkbox';row.append(label,input);}
+        else if(opt.number){input=document.createElement('input');input.type='number';input.min=f[2];input.max=f[3];row.append(label,input);}
+        else{input=document.createElement('input');input.type='range';input.min=f[2]/(opt.scale||1);input.max=f[3]/(opt.scale||1);input.step=opt.step||1;const out=document.createElement('output');row.append(label,out,input);input.oninput=()=>{out.textContent=input.value;};}
+        input.dataset.key=key;input.dataset.scale=opt.scale||1;
+        input.onchange=()=>{
+          const c=UI.state().island.city,v=input.type==='checkbox'?+input.checked:list&&key!=='founded'?input.value:Math.round(+input.value*(opt.scale||1));
+          if(key==='place'&&v){picking=true;$('pwStatus').textContent='Tap the map where the city centre should be.';return;}
+          const restyleOnly=key==='arch'||key==='density';
+          change({city:{...c,[key]:v,preset:restyleOnly?c.preset:'custom'},...(restyleOnly?{}:{auto:true,x:0,z:0})});
+        };
+        d.append(row);
+      }
+      if(note){const p=document.createElement('p');p.className='mp-note';p.textContent=note;d.append(p);}
+      box.append(d);
+    });
+  }
+  function syncCity(city){
+    buildPanels();
+    const v2=city.v===2;
+    $('cityPreset').value=v2?city.preset:CLASSIC;
+    $('cityPanels').hidden=!v2;
+    for(const id of ['cityArch','cityDensity'])$(id).closest('label').hidden=v2;
+    const pre=v2&&City.PRESETS[city.preset];
+    $('cityPresetNote').textContent=pre?'Population '+pre.pop.toLocaleString()+' · after '+pre.after+' (a procedural interpretation, not a map)':v2?'Your own settings':'The 1.89 harbour town, kept as it was.';
+    if(v2)for(const el of $('cityPanels').querySelectorAll('[data-key]')){
+      const k=el.dataset.key,val=city[k];
+      if(el.type==='checkbox')el.checked=!!val;
+      else if(el.type==='range'){el.value=val/(+el.dataset.scale);el.previousSibling.textContent=el.value;}
+      else el.value=val;
+    }
+    $('cityNote').textContent=v2?Math.round(City.extentOf(city)*10)/10+' km² urban area · Select a place or tap the map to put the Studio square there. A new architecture seed keeps the same streets.':'4 × 4 km · Select a district or tap the map to place the Studio square. Restyling keeps the same lots.';
+  }
   const restyle=patch=>change({city:{...UI.state().island.city,...patch}});
   $('cityArch').onchange=e=>restyle({arch:e.target.value});
   $('cityDensity').onchange=e=>restyle({density:e.target.value});
@@ -74,10 +138,11 @@
   };
   $('cityExport').onclick=()=>{
     const {city,centres,buildings,roads}=displayed.g;
-    const plan={version:1,coordinates:'Local metres from map centre, x east and z south',settings:UI.state(),...city,centres,buildings,roads};
+    const {mask,zones,...rest}=city;
+    const plan={version:city.v===2?2:1,coordinates:'Local metres from map centre, x east and z south',settings:UI.state(),...rest,centres,buildings,roads};
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(plan)],{type:'application/json'}));
-    a.download='Atlantic-Harbour-'+plan.settings.seed+'.json';a.click();
+    a.download=(city.v===2?city.name.replace(/\W+/g,'-'):'Atlantic-Harbour')+'-'+plan.settings.seed+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
@@ -93,7 +158,7 @@
     note:'Shares are of the land. Each biome keeps to the ground that suits it (farmland on gentle dry ground, wetland in hollows, desert where it is driest), and the site\'s own biome is kept wherever it can be.'}):null;
   $('isHome').onclick=()=>change({auto:true,x:0,z:0});
   $('isRoll').onclick=()=>change({townSeed:1+Math.floor(Math.random()*999999),auto:true,x:0,z:0});
-  const zone={residential:'#829583',park:'#39694c',centre:'#996344',port:'#596f82',market:'#a34234',civic:'#6a5577'};
+  const zone={residential:'#829583',park:'#39694c',centre:'#996344',port:'#596f82',market:'#a34234',civic:'#6a5577',industrial:'#5d5f6e',vacant:'#9b9468'};
   function raster(g){
     const {n,H,sea,biome,cell}=g,c=document.createElement('canvas');
     c.width=c.height=n;
@@ -114,12 +179,21 @@
       ctx.fillStyle=zone[b.district];
       ctx.fillRect(b.west,b.north,b.east-b.west,b.south-b.north);
     }
+    // City 2.0: its land-use grid, a little transparent over the ground.
+    if(g.city?.zones){
+      const {G,gc,zones,districts}=g.city;ctx.globalAlpha=.55;
+      for(let k=0;k<G*G;k++){const d=districts[zones[k]];if(!d||!zone[d])continue;ctx.fillStyle=zone[d];ctx.fillRect((k%G)*gc-g.span/2,Math.floor(k/G)*gc-g.span/2,gc+.6,gc+.6);}
+      ctx.globalAlpha=1;
+    }
     for(const road of g.roads){
       ctx.strokeStyle=road.paved?'#ffdf9b':'#cabb95';ctx.lineWidth=Math.max(cell*.8,road.half*2);
       ctx.beginPath();for(const q of road.line)ctx.lineTo(...q);ctx.stroke();
     }
     ctx.fillStyle='#fbf0dd';
-    for(const b of g.buildings)ctx.fillRect(b.x-(b.w||10)/2,b.z-(b.depth||10)/2,b.w||10,b.depth||10);
+    for(const b of g.buildings){
+      if(b.angle!==undefined){ctx.beginPath();for(const q of b.rings[0])ctx.lineTo(...q);ctx.fill();continue;}
+      ctx.fillRect(b.x-(b.w||10)/2,b.z-(b.depth||10)/2,b.w||10,b.depth||10);
+    }
     return c;
   }
   function mapFor(g){
@@ -156,8 +230,10 @@
       const all=Object.values(g.share).reduce((a,v)=>a+v,0)||1;
       $('pwLegend').innerHTML=Object.entries(g.share).sort((a,b)=>b[1]-a[1]).slice(0,9).map(([b,v])=>'<span><i style="background:rgb('+PW.BIOMES[b][0]+')"></i>'+(PW.LABELS[b]||b)+' '+(v/all>=.01?Math.round(v/all*100):'<1')+'%</span>').join('');
       if(g.city){
-        $('pwFacts').textContent='Atlantic Harbour · '+g.city.blocks.length+' blocks · '+g.buildings.length+' buildings · '+g.roads.filter(r=>r.bridge).length+' bridges';
-        $('pwLegend').innerHTML=Object.entries(zone).map(([k,v])=>'<span><i style="background:'+v+'"></i>'+k+'</span>').join('');
+        const st=g.city.stats;
+        $('pwFacts').textContent=g.city.v===2?g.city.name+' · '+st.population.toLocaleString()+' people · '+st.extent+' km² · '+st.streets+' km of streets · '+st.bridges+' bridges · '+st.buildings.toLocaleString()+' buildings':
+          'Atlantic Harbour · '+g.city.blocks.length+' blocks · '+g.buildings.length+' buildings · '+g.roads.filter(r=>r.bridge).length+' bridges';
+        $('pwLegend').innerHTML=Object.entries(zone).filter(([k])=>g.city.v===2||!['industrial','vacant'].includes(k)).map(([k,v])=>'<span><i style="background:'+v+'"></i>'+k+'</span>').join('');
         const focus=$('cityFocus');
         focus.textContent='';
         focus.add(new Option('Map selection','-1'));
@@ -173,6 +249,8 @@
     if(!UI.state().island||!displayed||$('isExplore').disabled)return;
     const r=cv.getBoundingClientRect(),g=displayed.g,x=((e.clientX-r.left)/r.width-.5)*g.span,z=((e.clientY-r.top)/r.height-.5)*g.span;
     if(!g.biome[I.sampler(g).key(x,z)]){$('pwStatus').textContent='Choose a point on land.';return;}
+    if(picking){picking=false;$('pwStatus').textContent='';const c=UI.state().island.city;
+      change({city:{...c,preset:'custom',place:1,px:Math.round(x+50000),pz:Math.round(z+50000)},auto:true,x:0,z:0});return;}
     change({auto:false,x,z});
   });
   $('isTravel').onclick=()=>IslandFlight.open(displayed.g,displayed.map,UI.state(),change);

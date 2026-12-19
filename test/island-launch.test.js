@@ -6,7 +6,7 @@ test('Island picker, paint, new project and reopen; islands are the only new wor
   const el=id=>{
     assert.ok(html.includes('id="'+id+'"'),id);
     return controls[id]??={dataset:{},style:{},options:[{}],children:[],classList:{add(){},remove(){}},
-      closest(){return {style:{}};},add(){},querySelectorAll(){return [];},addEventListener(type,cb){this['on'+type]=cb;},
+      closest(){return {style:{}};},add(){},append(){},querySelectorAll(){return [];},addEventListener(type,cb){this['on'+type]=cb;},
       setAttribute(){},getContext(){return ctx;},width:384,height:384};
   };
   const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(t,k)=>t[k]||(()=>{})});
@@ -33,12 +33,17 @@ test('Island picker, paint, new project and reopen; islands are the only new wor
   assert.match(el('pwFacts').textContent,/Atlantic Harbour/);
   await el('pwGo').onclick();
   const citySource=info.source;
-  assert.match(citySource,/:c1-/);
+  assert.match(citySource,/:c2-/,'a new city is a City Creator 2.0 city');
   assert.ok(info.proc.buildings.some(b=>b.source==='City'));
   assert.ok(info.proc.roads.some(r=>r.bridge));
   const project=list.find(a=>a.proc.island.city);
   assert.equal(c.OzoneProcWorld.sourceId(c.OzoneProcWorld.parseSource(citySource,1000)),citySource);
   info=null;await ui.select(project,true);assert.equal(info.source,citySource);
+  // The classic Atlantic Harbour of 1.89 is still offered, with its own source id.
+  el('cityPreset').onchange({target:{value:'classic'}});
+  assert.ok(!ui.state().island.city.v);
+  await c.IslandUI.draw(ui.state());await el('pwGo').onclick();
+  assert.match(info.source,/:c1-/);
   el('pwPane').hidden=true;
 });
 

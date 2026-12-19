@@ -11,7 +11,8 @@
   const code = b => names.indexOf(b);
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
-    const city=o.city?{arch:num(o.city.arch,1,999999,314),density:num(o.city.density,65,125,100)}:null;
+    // A city: City Creator 2.0 (`v: 2` or a preset) or Atlantic Harbour 1.0 ({arch, density}).
+    const city=!o.city?null:o.city.v===2||o.city.preset?City.normalize2(o.city):{arch:num(o.city.arch,1,999999,314),density:num(o.city.density,65,125,100)};
     return { ...(city?{city}:{}), diameter: num(o.diameter, 3000, 40000, 12000), type: Object.hasOwn(types, o.type) ? o.type : 'maritime',
       coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
@@ -22,12 +23,12 @@
   // The mix, when there is one, is written after the rest, so an island without one keeps the id it always had.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':c1-'+o.city.arch+'-'+o.city.density:'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'');
   }
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,mix] = s.split(':');
-    const c=/^c1-(\d+)-(\d+)$/.exec(mix);
-    return settings({city:c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:mix||null});
+    const c=/^c1-(\d+)-(\d+)$/.exec(mix),c2=/^c2-/.test(mix||'')?City.decode2(mix):null;
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix||null});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -373,7 +374,7 @@
     }
     function height(x,z){
       const X=x+ox,Z=z+oz,h=ground(X,Z);
-      const rough=g.city?clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
+      const rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
       if(!rough)return h;
       let y=h+rough*Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
       // Water-worn shelves cross the strike of the headland. Fade the
@@ -430,5 +431,7 @@
         }},
       surface:(x,z)=>Math.max(height(x,z),water(x,z)||0)};
   }
-  return {types,names,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor};
+  // How urban a point is (0–1): City 2.0's mask, Atlantic Harbour's town box, 0 off a city.
+  const urbanAt=(g,x,z)=>City.urbanAt(g,x,z);
+  return {types,names,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
 });

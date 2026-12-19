@@ -94,6 +94,43 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.90.0: City Creator 2.0
+
+The City Creator (Home ▸ Island ▸ City Creator →) now builds a city from settings instead of one fixed harbour town.
+It runs in this order: terrain and water, the land fit to build on, where the city sits, how it grew period by period,
+streets, land use, then buildings. Everything is kept in the island's source id (`c2-…`), so a saved city opens the same.
+
+- **Six starting cities**: Atlantic Harbour (150,000 people, estuary, hybrid historical streets), Fishing Village
+  (3,000, tight coastal grid), River Valley Town (8,000, irregular grid and farmland), Industrial Port (35,000, docks
+  and works), Historic Hillside (75,000, organic streets on steep ground) and Planned Metropolitan (300,000, lakeshore
+  grid and towers). Each is a procedural interpretation of a regional pattern, not a map of a real place. Change any
+  setting and the city becomes **Custom**.
+- **1 · Geography and placement**: setting (coastal, estuarine, river valley, lakeshore, inland, mountain valley),
+  population or urban extent, which way the city faces the water, single centre, polycentric or satellite towns,
+  steepest buildable slope, shore setback, relief, and whether to keep off wetlands and floodplains. Placement is
+  automatic (gentle, dry ground near the water), or tick **Centre placed on the map** and tap where it should be.
+- **2 · Street morphology**: orthogonal grid, irregular grid, organic, radial, concentric, curvilinear suburban, linear
+  (along the shore or river) or hybrid historical, with grid regularity, curvature, block length and width, terrain
+  conformity, road hierarchy (arterial, collector and local widths), connectivity, cul-de-sacs and bridges. Streets
+  meet at shared junctions, so every road can be driven and every place reached. Bridges are straight spans over real
+  water.
+- **3 · Historical development**: the period the city was founded in. It grows outward through each
+  later period. A hybrid historical city lays out each period in its own pattern: old lanes, a Victorian grid,
+  streetcar suburbs, post-war curves.
+- **4 · Land use and density**: downtown intensity and the tallest building, residential density, industry and port,
+  civic sites, working waterfront, parks, tree canopy, vacant land, the farmland fringe around the town, and sprawl.
+- **5 · Architectural character**: Atlantic maritime, New England, traditional European, contemporary North American,
+  Nordic, Mediterranean, industrial port or modern metropolitan colours and street names. Lots, set-backs and heights
+  follow the district and the period: terraces and close-set houses in the old town, wide suburban lots later,
+  townhouse rows and apartments, warehouses by the water, towers downtown. A large city is held to about twelve
+  thousand buildings by widening its lots.
+- **6 · Urban activity** (pedestrians, traffic, transit, parking, night lighting) is not in this release.
+- Travel, Flight and the Studio square work on any of these cities: bridges in any direction, street trees and smooth
+  ground across the whole built area, the ground overlay sized to the city, and a tour of its places. Route finding
+  is faster on large road networks.
+- The 1.89 Atlantic Harbour is kept as **Classic Atlantic Harbour** in the starting-city list and on the start screen.
+  Cities saved with it open unchanged.
+
 ### 1.89.1: Farm rows on planets, no more run-on driving, folding Scene Editor panes
 
 - **Planets: crops in rows.** Vines stand in rows 2.6 m apart with grass in the alleys; corn and row crops stand in

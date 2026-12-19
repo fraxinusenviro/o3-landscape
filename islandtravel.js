@@ -47,15 +47,18 @@
       index.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved},
         Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
-    for(const b of g.buildings)homes.add(b,b.x-22,b.z-22,b.x+22,b.z+22);
+    // A home's bin reaches past its walls: 22 m, or half a large footprint's diagonal and a little more.
+    for(const b of g.buildings){const r=Math.max(22,Math.hypot(b.w||0,b.depth||0)/2+4);homes.add(b,b.x-r,b.z-r,b.x+r,b.z+r);}
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved);
       if(road.bridge&&road.city){
-        const [[x,a],[,b]]=road.line,z=(a+b)/2,margin=(b-a)/2;
-        const bridge={x,z,ux:0,uz:1,margin,halfSpan:margin-5,width:road.half,paved:true,city:true};
-        crossings.add(bridge,x-road.half,a,x+road.half,b);
+        // A city bridge is one straight span between its two ends (Atlantic Harbour's all run south).
+        const [[x0,z0],[x1,z1]]=road.line,length=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/length,uz=(z1-z0)/length;
+        const x=(x0+x1)/2,z=(z0+z1)/2,margin=length/2;
+        const bridge={x,z,ux,uz,margin,halfSpan:margin-5,width:road.half,paved:true,city:true};
+        crossings.add(bridge,Math.min(x0,x1)-road.half*Math.abs(uz),Math.min(z0,z1)-road.half*Math.abs(ux),Math.max(x0,x1)+road.half*Math.abs(uz),Math.max(z0,z1)+road.half*Math.abs(ux));
         bridges.push(bridge);
         continue;
       }
@@ -105,7 +108,7 @@
       const {x,z,ux,uz,halfSpan,margin}=bridge;
       if(bridge.city){
         const t=clamp(.5+.5*along/margin,0,1);
-        return (1-t)*world.height(x-side,z-margin)+t*world.height(x-side,z+margin)+4*t*(1-t)*1.4;
+        return (1-t)*world.height(x-margin*ux-side*uz,z-margin*uz+side*ux)+t*world.height(x+margin*ux-side*uz,z+margin*uz+side*ux)+4*t*(1-t)*1.4;
       }
       const blend=clamp((margin-Math.abs(along))/(margin-halfSpan),0,1);
       return world.height(x+along*ux-side*uz,z+along*uz+side*ux)+1.1*blend*blend*(3-2*blend);
@@ -159,7 +162,7 @@
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
       // each footprint, including warehouses with wide frontages.
-      if(g.city&&b==='meadow'&&Math.abs(x)<640&&Math.abs(z)<565){
+      if(g.city&&b==='meadow'&&(g.city.v===2?I.urbanAt(g,x,z)>.5:Math.abs(x)<640&&Math.abs(z)<565)){
         const verge=edge(roads,x,z);
         if(verge>2.9&&verge<5.6&&mix(i,j,3)<.66&&!blocked(x,z,3.4)){
           return {x,z,y:world.height(x,z),h:6+5*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};
@@ -289,16 +292,18 @@
     if(roads.some(r=>r.city)){
       // Urban blocks form loops. Minimise metres travelled, including a
       // partial first link when the driver is between junctions.
-      const open=new Set([start]),distance=new Map([[start,0]]);
-      while(open.size){
-        let u;
-        for(const n of open)if(!u||distance.get(n)<distance.get(u))u=n;
+      // A binary heap keeps this quick on a city of thousands of junctions.
+      const distance=new Map([[start,0]]),heap=[[0,start]];
+      const push=item=>{heap.push(item);for(let i=heap.length-1;i;){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
+      const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;for(let i=0;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+      while(heap.length){
+        const [du,u]=pop();
+        if(du>distance.get(u))continue;
         if(u===end)break;
-        open.delete(u);
         for(const v of u.links){
-          const d=distance.get(u)+Math.hypot(u.point[0]-v.point[0],u.point[1]-v.point[1]);
+          const d=du+Math.hypot(u.point[0]-v.point[0],u.point[1]-v.point[1]);
           if(d>=(distance.get(v)??Infinity))continue;
-          distance.set(v,d);previous.set(v,u);open.add(v);
+          distance.set(v,d);previous.set(v,u);push([d,v]);
         }
       }
     }else{

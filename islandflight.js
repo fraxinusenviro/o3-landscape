@@ -144,6 +144,7 @@
   uniform float loaded;
   uniform bool city;
   uniform sampler2D cityPlan;
+  uniform vec3 cityBox;
   ${root.OzoneMidground.GLSL}
   uniform vec3 eye,lens;
   uniform vec3 keyLight, skyTop, horizon, sceneLight;
@@ -328,8 +329,9 @@
           lane*=.96+wear+.11*grit;
           c=mix(c,lane*det,shoulder);
         }
-        if(city&&kind==0&&max(abs(p.x),abs(p.z))<768.){
-          vec3 urban=textureGrad(cityPlan,p.xz/1536.+.5,dx/1536.,dy/1536.).rgb;
+        if(city&&kind==0&&max(abs(p.x-cityBox.x),abs(p.z-cityBox.y))<cityBox.z){
+          float side=2.*cityBox.z;
+          vec3 urban=textureGrad(cityPlan,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).rgb;
           c=mix(c,vec3(.49,.48,.44)*det,urban.g*(1.-road));
           c=mix(c,vec3(.9,.87,.71),urban.b*road);
           c*=1.-urban.r*.39;
@@ -464,22 +466,39 @@
   const materials=['ground_grass','ground_litter','ground_heath','ground_rock','ground_sand','ground_gravel','road_asphalt','bark_spruce'];
   // A shared, mipmapped ground overlay across every LOD. Red carries
   // building shade, green hardscape, blue lane paint and crossings.
+  // The square the overlay covers: [centre x, centre z, half width]. Atlantic Harbour's is 1536 m about the origin.
+  function cityBox(g){
+    const b=g.city.bounds;if(!b)return [0,0,768];
+    return [(b[0]+b[2])/2,(b[1]+b[3])/2,Math.max(b[2]-b[0],b[3]-b[1])/2];
+  }
   function urbanOverlay(gl,g){
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=2048;
-    const ctx=canvas.getContext('2d');
+    const ctx=canvas.getContext('2d'),[ox,oz,half]=cityBox(g);
     ctx.fillStyle='black';ctx.fillRect(0,0,2048,2048);
-    ctx.translate(1024,1024);ctx.scale(4/3,4/3);
+    ctx.translate(1024,1024);ctx.scale(1024/half,1024/half);ctx.translate(-ox,-oz);
     ctx.globalCompositeOperation='lighter';
     ctx.fillStyle='#00db00';
     for(const b of g.city.blocks){
       if(b.district==='park'||b.district==='residential')continue;
       ctx.fillRect(b.west-5,b.north-5,b.east-b.west+10,b.south-b.north+10);
     }
+    // City 2.0: hardscape over the centre, market, port, industrial and civic cells of its land-use grid.
+    if(g.city.zones){
+      const {G,gc,zones,districts}=g.city,hard=new Set(['centre','market','port','industrial','civic']);
+      for(let c=0;c<G*G;c++)if(hard.has(districts[zones[c]]))ctx.fillRect((c%G)*gc-g.span/2,Math.floor(c/G)*gc-g.span/2,gc+.5,gc+.5);
+    }
     ctx.fillStyle='red';
     for(const b of g.buildings){
-      const x=b.x-b.w/2,z=b.z-b.depth/2,u=x+b.w,v=z+b.depth;
       const dx=b.height*.49,dz=-b.height*.32;
+      if(b.angle!==undefined){
+        // A turned footprint: the ring, the ring moved by the shadow, and the faces between them.
+        const r=b.rings[0];
+        for(const [ax,az] of [[0,0],[dx,dz]]){ctx.beginPath();r.forEach(([x,z],i)=>i?ctx.lineTo(x+ax,z+az):ctx.moveTo(x+ax,z+az));ctx.fill();}
+        for(let i=1;i<r.length;i++){const [x0,z0]=r[i-1],[x1,z1]=r[i];ctx.beginPath();ctx.moveTo(x0,z0);ctx.lineTo(x1,z1);ctx.lineTo(x1+dx,z1+dz);ctx.lineTo(x0+dx,z0+dz);ctx.fill();}
+        continue;
+      }
+      const x=b.x-b.w/2,z=b.z-b.depth/2,u=x+b.w,v=z+b.depth;
       ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+dx,z+dz);ctx.lineTo(u+dx,z+dz);
       ctx.lineTo(u+dx,v+dz);ctx.lineTo(u,v);ctx.lineTo(x,v);ctx.fill();
     }
@@ -558,7 +577,7 @@
       skyProgram=link(skyRenderer.vertex,skyRenderer.fragment);
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
-    if(g.city)gl.uniform1i(gl.getUniformLocation(prog,'city'),1);
+    if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
@@ -1192,7 +1211,7 @@
     $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
     $('.tour').hidden=!g.roads.some(r=>r.city||r.name==='Island road');
-    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads,g.city?[0,4,1,3,2,0].map(i=>g.centres[i]):null);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads,g.city?(g.city.tour||[0,4,1,3,2,0]).map(i=>g.centres[i]):null);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     const panel=$('.route-panel'),destination=$('.destination'),routeStart=$('.route-start');
     let planned=null,obstruction=null;
     $('.routes').hidden=$('.tour').hidden;

@@ -18,7 +18,7 @@
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
     { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
-    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], more: [['city','City Creator →','Generate Atlantic Harbour']] },
+    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], more: [['city','City Creator →','Generate a city: six starting cities, streets, periods and land use']] },
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
   /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
@@ -197,7 +197,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     'island:city': async () => {
       await picker('island','proc');
       const current=OzoneProcUI.state().island;
-      OzoneProcUI.set({island:current?.city?current:OzoneIsland.settings({city:{}}),size:1000});
+      OzoneProcUI.set({island:current?.city?current:OzoneIsland.settings({city:{preset:'harbour'}}),size:1000});
     },
     'island:resume': () => resumeIsland(),
     'planet:new': () => picker('planet', 'planet'),

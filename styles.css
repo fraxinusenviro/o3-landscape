@@ -699,3 +699,15 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .oz-gl-lost{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;width:min(420px,calc(100vw - 32px));padding:20px 22px;background:#12251fef;border:1px solid #c9ee9d77;border-radius:10px;color:#e6f2e7;box-shadow:0 20px 60px #000a;font:13px/1.5 'DM Sans',system-ui,sans-serif}
 .oz-gl-lost b{display:block;font:600 16px 'Space Grotesk',system-ui,sans-serif;margin-bottom:6px}.oz-gl-lost p{margin:0 0 14px;color:#b8cbc1}
 .oz-gl-lost button{border:0;border-radius:6px;background:#c9ee9d;color:#14271e;font-weight:700;padding:10px 16px;cursor:pointer}
+
+/* City Creator 2.0: six folding panels of settings in the island pane. */
+.cc-panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:10px}
+.cc-panels details{border:1px solid #86b9a33a;border-radius:4px;background:#0d1a1b80;padding:0 10px}
+.cc-panels summary{cursor:pointer;color:var(--ink);font-size:11px;letter-spacing:.5px;padding:8px 0;list-style-position:inside}
+.cc-panels details[open] summary{border-bottom:1px solid #86b9a326;margin-bottom:6px}
+.cc-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;color:var(--muted);font-size:11px;margin:5px 0}
+.cc-row input[type=range]{grid-column:1/-1;width:100%;margin:0}
+.cc-row output{color:var(--ink);font-variant-numeric:tabular-nums}
+.cc-row select,.cc-row input[type=number]{background:#0d1a1b;color:var(--ink);border:1px solid #86b9a37f;border-radius:3px;height:26px;padding:0 5px;font:inherit;font-size:11px}
+.cc-row input[type=number]{width:84px}
+.cc-panels .mp-note{margin:4px 0 8px}

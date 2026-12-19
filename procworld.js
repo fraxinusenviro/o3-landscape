@@ -406,11 +406,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   async function generate(p, nm, fresh) {
     p = PW.normalize(p);
     if (p.island) {
-      status(p.island.city?'Building Atlantic Harbour…':'Tracing the island watersheds…', 'busy');
+      const cityName=p.island.city?(p.island.city.v===2?((typeof OzoneCity!=='undefined'&&OzoneCity.PRESETS[p.island.city.preset]?.name)||'Custom city'):'Atlantic Harbour'):'';
+      status(p.island.city?'Building '+cityName+'…':'Tracing the island watersheds…', 'busy');
       const g = await IslandUI.region(p), world = OzoneIsland.windowFor(g,p);
-      return build(world,p.size,{source:PW.sourceId(p),name:p.island.city?'City · Atlantic Harbour':'Island · '+OzoneIsland.types[p.island.type],
+      return build(world,p.size,{source:PW.sourceId(p),name:p.island.city?'City · '+cityName:'Island · '+OzoneIsland.types[p.island.type],
         details:`${g.area.toFixed(1)} km² mainland · ${p.size} m Studio square · ${world.buildings.length} buildings · seed ${p.seed}`,
-        badge:p.island.city?'CITY':'ISLAND',location:nm.toUpperCase(),sub:p.island.city?'ATLANTIC HARBOUR':'GENERATED ISLAND'},fresh);
+        badge:p.island.city?'CITY':'ISLAND',location:nm.toUpperCase(),sub:p.island.city?cityName.toUpperCase():'GENERATED ISLAND'},fresh);
     }
     const world = PW.make(p), F = world.form, L = world.level, size = p.size;
     if (F.flat) return build(world, size, { source: PW.sourceId(p), name: 'Empty scene · ' + (F.swell ? 'rolling' : 'flat') + ' site', details: `${km(size)} × ${km(size)} · ${F.swell ? 'gently rolling ground' : 'level ground at {min} m'} · ${+PW.cellFor(size).toFixed(2)} m cells · nothing on it yet`, badge: 'EMPTY SCENE', location: nm.toUpperCase(), sub: 'EMPTY SCENE · BUILT BY HAND' }, false); // no biomes are laid out

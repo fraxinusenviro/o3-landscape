@@ -449,9 +449,14 @@
           <div class="pw-form">
             <div id="isOptions" hidden>
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px">
-                <label>Generator <select id="isGenerator"><option value="island">Island Creator</option><option value="city">City Creator · Atlantic Harbour</option></select></label>
+                <label>Generator <select id="isGenerator"><option value="island">Island Creator</option><option value="city">City Creator</option></select></label>
               </div>
               <div id="cityControls" hidden>
+                <div class="mp-opts" style="margin-bottom:10px">
+                  <label>Starting city <select id="cityPreset"></select></label>
+                  <span class="mp-note" id="cityPresetNote"></span>
+                </div>
+                <div id="cityPanels" class="cc-panels"></div>
                 <div class="mp-opts">
                   <label>Street seed <input id="cityPlan" type="number" min="1" max="999999" style="width:88px"></label>
                   <label>Architecture seed <input id="cityArch" type="number" min="1" max="999999" style="width:88px"></label>
@@ -461,7 +466,7 @@
                   <label>Go to <select id="cityFocus"></select></label>
                   <button type="button" class="mp-chip" id="cityExport">Save plan JSON</button>
                 </div>
-                <p class="mp-note">4 × 4 km · Select a district or tap the map to place the Studio square. Restyling keeps the same lots.</p>
+                <p class="mp-note" id="cityNote">4 × 4 km · Select a district or tap the map to place the Studio square. Restyling keeps the same lots.</p>
               </div>
               <div id="isLandscapeOptions">
               <div class="mp-opts">

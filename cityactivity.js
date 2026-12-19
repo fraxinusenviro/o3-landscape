@@ -8,7 +8,7 @@
   else root.OzoneCityActivity=factory();
 })(typeof self==='object'?self:this,function(){
   'use strict';
-  const STRIDE=6,NEAR=650,FAR=800,STATIC=420;
+  const STRIDE=6,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
   function random(seed){let s=seed>>>0||1;return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bump=(h,c,w)=>{const d=((h-c)%24+36)%24-12;return Math.exp(-(d/w)*(d/w));};
@@ -23,6 +23,7 @@
   const clsOf=r=>r.cls??(r.half>=6?0:r.half>=4.4?1:2);
   function create(g,world,opts={}){
     const A=g.city?.activity;if(!A)return null;
+    const details=opts.details||{};
     const rnd=random(opts.seed??(g.roads.length*7919+13));
     const height=world.height,deckY=world.sampleY||height;
     // The road graph: each road's length along its line, and the roads that meet at each end.
@@ -85,6 +86,8 @@
       out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>v.push(px,height(px,pz),pz,s[k+2],0,0));
       out.parked=pick(A.parked,4,(v,s,k,px,pz)=>v.push(px,height(px,pz),pz,s[k+2],s[k+3],0));
       counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/STRIDE;
+      // Facade parts nearer still: they are small.
+      for(const k in details){const src=details[k],v=[];for(let i=0;i<src.length;i+=STRIDE)if(Math.abs(src[i]-x)<DETAIL&&Math.abs(src[i+2]-z)<DETAIL)for(let j=0;j<STRIDE;j++)v.push(src[i+j]);out[k]=new Float32Array(v);counts[k]=v.length/STRIDE;}
       return true;
     }
     function update(dt,x,z,hour){
@@ -136,17 +139,18 @@
       counts.cars=cars.length;counts.people=people.length;
       return statics(x,z);
     }
-    return {update,out,counts,rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
+    return {update,out,counts,setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
       get hour(){return hourNow;},agents:{cars,people,transit},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,
    * gloss). Local metres with x forward, y up and z to the right; the vertex shader turns them by each instance's heading.
    * Parts: 0 paint (by variant), 1 glass, 2 dark trim and tyres, 3 headlight, 4 tail light, 5 skin, 6 shirt, 7 trousers,
    * 8 lamp post, 9 lamp, 10 transit paint (by route), 11 transit windows. Swing ±1 marks a leg or an arm that swings. */
-  const GLOW={3:1,4:2,9:3,11:4},GLOSS={0:.55,1:.9,10:.45,11:.8};
+  const GLOW={3:1,4:2,9:3,11:4},GLOSS={0:.55,1:.9,10:.45,11:.8,14:.3};
   function box(dst,x0,x1,y0,y1,z0,z1,part,swing=0){
     const P=[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];
-    const tone=part===2?[.07,.07,.075]:part===8?[.22,.23,.24]:part===9?[.95,.9,.78]:part===3?[.9,.9,.85]:part===4?[.6,.05,.04]:part===1||part===11?[.12,.16,.2]:[1,1,1];
+    const tone=part===2?[.07,.07,.075]:part===8?[.22,.23,.24]:part===9?[.95,.9,.78]:part===3?[.9,.9,.85]:part===4?[.6,.05,.04]:part===1||part===11?[.12,.16,.2]:
+      part===13?[.72,.71,.68]:part===14?[.18,.19,.2]:part===15?[.82,.82,.8]:part===16?[.55,.3,.2]:[1,1,1];
     for(const [f,n] of [[[0,1,2,3],[0,-1,0]],[[4,7,6,5],[0,1,0]],[[0,4,5,1],[0,0,-1]],[[3,2,6,7],[0,0,1]],[[0,3,7,4],[-1,0,0]],[[1,5,6,2],[1,0,0]]])
       for(const i of [0,1,2,0,2,3])dst.push(...P[f[i]],...tone,...n,part,swing,GLOW[part]||0,GLOSS[part]||0);
   }
@@ -176,8 +180,61 @@
   function lamp(){const v=[];
     box(v,-.07,.07,0,6.4,-.07,.07,8);box(v,-.05,1.7,6.25,6.38,-.04,.04,8);box(v,1.15,1.85,6.08,6.28,-.17,.17,9);
     return new Float32Array(v);}
-  function meshes(){return {car:car(),person:person(),bus:bus(),tram:tram(),lamp:lamp(),VERTEX:13};}
+  // Facade parts (1.92): x out from the wall, y up from where it hangs, z along the wall.
+  function balcony(){const v=[];box(v,0,1.3,-.18,0,-1.3,1.3,13);box(v,1.24,1.3,0,1,-1.3,1.3,14);for(const z of [-1.3,1.24])box(v,0,1.3,0,1,z,z+.06,14);return new Float32Array(v);}
+  function awning(){const v=[],y0=.35,y1=-.2,L=1.4,W=1.45;
+    // A sloping canvas from the wall out over the shop window, and the valance hanging from its edge.
+    const quad=(P,n)=>{for(const i of [0,1,2,0,2,3])v.push(...P[i],1,1,1,...n,12,0,0,.1);};
+    const ny=L/Math.hypot(L,y0-y1),nx=(y0-y1)/Math.hypot(L,y0-y1);
+    quad([[0,y0,-W],[L,y1,-W],[L,y1,W],[0,y0,W]],[nx,ny,0]);quad([[0,y0,W],[L,y1,W],[L,y1,-W],[0,y0,-W]],[-nx,-ny,0]);
+    box(v,L-.02,L,y1-.28,y1,-W,W,12);for(const z of [-W,W-.02])box(v,0,L,y1,y0,z,z+.02,12);
+    return new Float32Array(v);}
+  function unit(){const v=[];box(v,0,.42,0,.55,-.42,.42,15);box(v,.42,.44,.08,.47,-.3,.3,2);box(v,0,.5,-.06,0,-.45,.45,14);return new Float32Array(v);}
+  function planter(){const v=[];box(v,0,.24,0,.2,-.52,.52,16);box(v,.02,.24,.2,.36,-.5,.5,17);return new Float32Array(v);}
+  function meshes(){return {car:car(),person:person(),bus:bus(),tram:tram(),lamp:lamp(),balcony:balcony(),awning:awning(),unit:unit(),planter:planter(),VERTEX:13};}
+  /* Where the facade parts go (1.92), from buildMesh's record of each City 2.0 block (osm.js opts.meta: its outline, ground
+   * floor, top, seed, wall material and facade family), on the same grid of bays and storeys the facade shaders draw the
+   * windows on: balconies stacked in columns on apartments, awnings over shop windows, air conditioners and flower boxes
+   * under some windows. → { balcony, awning, unit, planter }: Float32Arrays of x, y, z, heading (out from the wall),
+   * variant, 0 — the street life's instance layout. style: the city's (city.js STYLES). */
+  // The facade shaders' hash (islandflight.js hash), in single precision, so the parts skip the windows they leave out.
+  const F=Math.fround,fr=x=>F(x-Math.floor(x));
+  function hashGL(x,y){
+    let p0=fr(F(x*F(.1031))),p1=fr(F(y*F(.103))),p2=fr(F(x*F(.0973)));
+    const d=F(F(p0*F(p1+F(33.33)))+F(F(p1*F(p2+F(33.33)))+F(p2*F(p0+F(33.33)))));
+    p0=F(p0+d);p1=F(p1+d);p2=F(p2+d);return fr(F(F(p0+p1)*p2));
+  }
+  const SILL={0:.215,1:.27,2:.25,3:.3,4:.3,5:.23,6:.22,7:.3},OMIT={3:0,4:0,7:.06};
+  function facadeDetails(meta,style){
+    const out={balcony:[],awning:[],unit:[],planter:[]},h=(a,b,c=0)=>{const x=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return x-Math.floor(x);};
+    const hot=style==='mediterranean'||style==='metro'||style==='contemporary',flowers=style==='european'||style==='mediterranean'||style==='nordic'||style==='newengland';
+    for(const m of meta){
+      const {b,pts,floor,top,seed,mat,family:f}=m;if(!f)continue;
+      const storey=3.5,bay=mat>3.5&&!f?6:f===7?4.2:3.2,floors=Math.floor((top-floor-.6)/storey),key=h(seed*91,3);
+      const home=b.district==='residential',shop=mat===5,apt=home&&floors>=3;
+      const pBal=apt?(f===4?.55:f===6?.35:f===5?.3:.15):b.district==='centre'&&f===4?.12:0;
+      for(let i=0;i<pts.length;i++){
+        const a=pts[i],q=pts[(i+1)%pts.length],L=Math.hypot(q[0]-a[0],q[1]-a[1]);if(L<4)continue;
+        const dx=(q[0]-a[0])/L,dz=(q[1]-a[1])/L,yaw=Math.atan2(-dx,dz),a0=a[0]*dx+a[1]*dz;
+        const put=(arr,c,y,v)=>{const t=c-a0;arr.push(a[0]+dx*t,y,a[1]+dz*t,yaw,v,0);};
+        if(shop)for(let k=Math.ceil(a0/3.4+seed-.5);(k+.5-seed)*3.4<a0+L-1.8;k++){const c=(k+.5-seed)*3.4;if(c<a0+1.8||h(seed,k,i)<.35)continue;put(out.awning,c,floor+2.62,Math.floor(h(seed,i,7)*8));}
+        for(let k=Math.ceil(a0/bay+seed*7-.5);(k+.5-seed*7)*bay<a0+L-1.4;k++){
+          const c=(k+.5-seed*7)*bay;if(c<a0+1.4)continue;
+          const column=h(key,k,i),stack=column<pBal&&c>a0+1.6&&c<a0+L-1.6;
+          for(let fl=1;fl<floors;fl++){
+            if(hashGL(F(k+F(seed)),F(fl+F(seed)))<(OMIT[f]??.14))continue; // a blank bay: no window here
+            const sill=floor+storey*(fl+.59-SILL[f])-.05;
+            if(stack)put(out.balcony,c,floor+storey*fl,f===5?1:f===4?2:0);
+            else if(hot&&(home||f!==4&&floors<=6)&&h(seed,k*31+fl,i)<.05)put(out.unit,c+(h(k,fl,seed)-.5)*.6,sill-.62,0);
+            else if(flowers&&(f===1||f===5||f===6)&&h(seed*3,k*17+fl,i)<.1)put(out.planter,c,sill-.24,Math.floor(h(k,fl,i)*8));
+          }
+        }
+      }
+    }
+    for(const k in out)out[k]=new Float32Array(out[k]);
+    return out;
+  }
   /** Where a lamp's light falls on the street: 1.5 m out from its post along its heading. */
   const poolOf=(x,z,yaw)=>[x+Math.cos(yaw)*1.5,z+Math.sin(yaw)*1.5];
-  return {create,rhythm,meshes,poolOf,STRIDE};
+  return {create,rhythm,meshes,poolOf,facadeDetails,STRIDE};
 });

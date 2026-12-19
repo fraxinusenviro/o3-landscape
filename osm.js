@@ -208,6 +208,36 @@
     const box = (cx, cz, u, hw, hd, y0, y1, c, part) => { const v = [-u[1], u[0]], P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([s, t]) => [cx + u[0] * s + v[0] * t, cz + u[1] * s + v[1] * t]), ws = signedArea(P) > 0 ? 1 : -1;
       for (let i = 0; i < 4; i++) wallQuad(P[i], P[(i + 1) % 4], y0, y1, y0, y1, c, part, ws); face(P.map((p) => [p[0], y1, p[1]]), c, part); };
     const flatTop = (poly, y, c, part) => { const t = triangulate(poly), o = V.length / STRIDE; for (const [x, z] of t.pts) push(x, y, z, 0, 1, 0, c, part); for (let i = 0; i < t.tris.length; i += 3) I.push(o + t.tris[i], o + t.tris[i + 1], o + t.tris[i + 2]); };
+    /* A city building's trim as real geometry (1.92): a crowning cornice, a string course over the ground floor, a plinth,
+     * piers or quoins at the outer corners. Each a band standing proud of the wall by its projection: its face, its top
+     * and its underside. Part 6, read by the facade shaders as stone trim. */
+    const TRIM = { 1: [.35, .55, .12, .1, .42], 2: [.5, .7, .14, .1, 0], 3: [0, 0, 0, .06, .5], 4: [0, 0, 0, 0, 0], 5: [.55, .45, 0, .12, 0], 6: [.16, .3, .08, 0, 0], 7: [.25, .45, .1, .14, .6] };
+    function band(pts, proj, y0, y1, c, under = true) {
+      const out = inset(pts, -proj); if (!out) return;
+      for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length;
+        wallQuad(out[i], out[j], y0, y1, y0, y1, c, 6, 1);
+        face([[pts[i][0], y1, pts[i][1]], [pts[j][0], y1, pts[j][1]], [out[j][0], y1, out[j][1]], [out[i][0], y1, out[i][1]]], c, 6, [0, 1, 0]);
+        if (under) face([[pts[i][0], y0, pts[i][1]], [pts[j][0], y0, pts[j][1]], [out[j][0], y0, out[j][1]], [out[i][0], y0, out[i][1]]], c, 6, [0, -1, 0]); }
+    }
+    function trims(fam, pts, wall, floor, base, top, minH) {
+      const [cp, ch, sp, pp, pier] = TRIM[fam] || TRIM[4], lum = wall[0] * .3 + wall[1] * .55 + wall[2] * .15;
+      const stone = fam === 7 ? wall.map((v) => v * .78) : fam === 3 ? wall.map((v) => Math.min(1, v * 1.1)) : lum > .72 ? [.80, .78, .72] : [.88, .86, .80];
+      if (cp && top - floor > 4) band(pts, cp, top - ch, top, stone);
+      // The string course over the ground floor is drawn by the shaders (as are those over the other floors): geometry
+      // for it would nearly double a city's walls.
+      if (pp && !minH && top - floor > 9) band(pts, pp, base, floor + 0.42, fam === 7 ? found7 : [.58, .57, .54], false); // on the larger blocks; the shaders darken the rest's base
+      if (pier) for (let i = 0; i < pts.length; i++) { // the convex corners only
+        const p = pts[(i + pts.length - 1) % pts.length], c = pts[i], q = pts[(i + 1) % pts.length];
+        if ((c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0]) <= 0) continue;
+        const e = [q[0] - c[0], q[1] - c[1]], l = Math.hypot(e[0], e[1]) || 1;
+        const u = [e[0] / l, e[1] / l], v = [-u[1], u[0]], y0 = minH ? floor : floor + 0.42, y1 = top - (cp ? ch : 0);
+        const P = [[-pier, -pier], [pier, -pier], [pier, pier], [-pier, pier]].map(([s, t]) => [c[0] + u[0] * s + v[0] * t, c[1] + u[1] * s + v[1] * t]), ws = signedArea(P) > 0 ? 1 : -1;
+        // Only the two faces outside the walls (the other two are inside the building), and no top: it is under the cornice.
+        const d1 = [c[0] - p[0], c[1] - p[1]], l1 = Math.hypot(d1[0], d1[1]) || 1, n1 = [d1[1] / l1, -d1[0] / l1], n2 = [u[1], -u[0]];
+        for (let k = 0; k < 4; k++) { const a = P[k], bq = P[(k + 1) % 4], nx = (bq[1] - a[1]) * ws, nz = -(bq[0] - a[0]) * ws, nl = Math.hypot(nx, nz) || 1;
+          if ((nx * n1[0] + nz * n1[1]) / nl > .3 || (nx * n2[0] + nz * n2[1]) / nl > .3) wallQuad(a, bq, y0, y1, y0, y1, stone, 6, ws); } }
+    }
+    const found7 = [.42, .26, .21];
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;
@@ -226,7 +256,8 @@
       if (!opts.simple && !minH && ob) {
         if (area < 45 && hgt <= 6 && rect > 0.85) form = r(1) < 0.45 ? 'shed' : 'gable';
         else if (area < 420 && hgt <= 12) form = rect > 0.88 ? (ob.L / ob.W < 1.25 && r(2) < 0.6 ? 'hip' : ['gable', 'gable', 'hip', 'gable', 'gambrel', 'hip', 'gable', 'hip'][Math.floor(r(2) * 8)]) : 'complex';
-        else if (area < 1600 && hgt <= 10 && rect > 0.9 && ob.W < 26) form = r(3) < 0.4 ? 'gambrel' : 'lowgable';
+        // Barns in the country (and sheds at a city's port); a large low building in a city's streets is a flat-roofed block.
+        else if (area < 1600 && hgt <= 10 && rect > 0.9 && ob.W < 26 && (b.source !== 'City' || b.district === 'port')) form = r(3) < 0.4 ? 'gambrel' : 'lowgable';
       }
       if (b.district === 'market') form = 'block';
       if (form === 'gambrel' && area < 70) form = 'gable';
@@ -237,7 +268,9 @@
       // floor: the ground floor (windows are laid from it); sill: the top of the visible foundation, a band above the lowest
       // ground, so on a slope the downhill side shows a walk-out wall of siding rather than a tall plinth.
       const floor = minH ? gmin - 0.35 + minH : Math.max(gmin, Math.min(gmax, gmean + 0.6)) + (house ? 0.45 : 0.15), base = minH ? floor : gmin - 0.35, sill = minH ? floor : Math.min(floor, gmin + 0.45);
-      info = [floor, k, mat];
+      // City Creator 2.0's facade family (city.js facadeOf) rides in the material: material + 8 × family.
+      const fam = !house && b.facade > 0 ? b.facade | 0 : 0, wmat = fam && mat !== 5 ? (fam === 7 || fam === 2 && r(14) < 0.7 ? 2 : fam === 1 && r(14) < 0.35 ? 2 : 3) : mat;
+      info = [floor, k, wmat + 8 * fam];
       const found = [.62, .61, .58];
       const pitched = form === 'shed' || form === 'gable' || form === 'hip' || form === 'gambrel' || form === 'lowgable';
       if (pitched) {
@@ -279,6 +312,8 @@
         const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form === 'block' && !minH && !opts.simple ? 0.6 + r(8) * 0.6 : 0;
         const top = form === 'block' ? Math.max(floor + 2.6, gmean + hgt) : floor + Math.max(2.6, Math.min(hgt - rise * 0.55, hgt * 0.8));
         for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); }
+        if (fam && form === 'block' && !opts.simple) trims(fam, pts, wall, floor, base, top + parapet, minH);
+        if (opts.meta) opts.meta.push({ b, pts, floor, top: top + parapet, seed: k, mat: wmat, family: fam });
         if (roofIn) {
           const ovp = inset(pts, -0.4) || pts, ye = top - 0.4 * Math.tan(pitchC), yr = top + rise;
           for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; face([[ovp[i][0], ye, ovp[i][1]], [ovp[j][0], ye, ovp[j][1]], [roofIn[j][0], yr, roofIn[j][1]], [roofIn[i][0], yr, roofIn[i][1]]], roofC, roofPart); }

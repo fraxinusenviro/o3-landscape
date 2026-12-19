@@ -116,7 +116,7 @@ const buildingV = `#version 300 es
 in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;uniform mat4 uProjection;uniform mat4 uView;
 out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;
 void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
-/* Materials by part (osm.js): 0 wall · 1 flat roof · 2 shingled roof · 3 standing-seam metal · 4 foundation · 5 plain.
+/* Materials by part (osm.js): 0 wall · 1 flat roof · 2 shingled roof · 3 standing-seam metal · 4 foundation · 5 plain · 6 trim.
  * vInfo = (ground-floor level, the building's seed, the wall material: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or
  * concrete · 4 metal siding). Windows are laid in storeys from the building's own ground floor, framed in white trim on a house,
  * in bands on a block; some are lit after dusk. */
@@ -125,7 +125,7 @@ ${commonFrag}
 in vec3 vCol;in float vPart;in vec3 vInfo;uniform float uBase;
 void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing)n=-n;vec3 c=vCol;float dist=length(vWorld-uCamera),near=1.-smoothstep(140.,300.,dist),glow=0.;
   if(vPart<.5){
-    float mat=vInfo.z,seed=vInfo.y,along=dot(vWorld.xz,vec2(-n.z,n.x)),up=vWorld.y-vInfo.x;
+    float fam=floor(vInfo.z/8.+.01),mat=vInfo.z-8.*fam,seed=vInfo.y,along=dot(vWorld.xz,vec2(-n.z,n.x)),up=vWorld.y-vInfo.x;
     bool house=mat<1.5,metal=mat>3.5;float sh=house?2.75:3.6,per=house?2.7:(metal?9.:3.1);
     float fl=fract(up/sh),st=floor(up/sh),u=fract(along/per+seed*7.);
     // siding: clapboard courses, shakes, brick coursing, metal ribs
@@ -136,6 +136,9 @@ void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing)n=-n;vec3 c=vCol;float di
     float wx=house?step(.34,u)*step(u,.66):(metal?step(.45,u)*step(u,.55):step(.12,u)*step(u,.88)),wy=step(.36,fl)*step(fl,.82)*step(0.,up);
     float win=wx*wy*near*(metal?step(.5,rand2(vec2(st,floor(along/per))+seed)):1.);
     if(house){float fx=step(.31,u)*step(u,.69),fy=step(.33,fl)*step(fl,.85);c=mix(c,vec3(.93,.93,.9),fx*fy*(1.-wx*wy)*near*step(0.,up));}
+    // City Creator 2.0 facade families (city.js facadeOf): string courses on the classical ones, ribbon windows on the modern.
+    if(fam>.5&&fam<2.5||fam>4.5&&fam<6.5)c=mix(c,vec3(.84,.82,.76),step(sh,up)*(1.-step(.07,fl))*near);
+    if(fam>3.5&&fam<4.5){win=step(.32,fl)*step(fl,.86)*step(0.,up)*near;}
     vec3 V=normalize(uCamera-vWorld);float fr=pow(1.-abs(dot(n,V)),3.);vec3 glass=mix(vec3(.10,.13,.17),vec3(.55,.65,.75),fr*.6);
     c=mix(c,glass,win*.92);
     // after dusk some windows are lit
@@ -144,6 +147,7 @@ void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing)n=-n;vec3 c=vCol;float di
   else if(vPart<2.5){float course=fract(vWorld.y/.14),tab=rand2(floor(vec2(dot(vWorld.xz,vec2(-n.z,n.x))/.33,vWorld.y/.14)));c*=(.86+.14*smoothstep(0.,.18,course))*(.9+.1*tab);}
   else if(vPart<3.5){float a=dot(vWorld.xz,normalize(vec2(-n.z,n.x)+1e-5));c*=.86+.14*smoothstep(0.,.1,abs(fract(a/.45)-.5)*2.);c+=vec3(.06)*pow(max(dot(reflect(-normalize(uSunDir),n),normalize(uCamera-vWorld)),0.),12.)*uSunPower;}
   else if(vPart<4.5)c*=.92+.08*rand2(floor(vWorld.xz*3.+vWorld.y*2.));
+  else if(vPart>5.5)c*=.9+.1*rand2(floor(vec2(dot(vWorld.xz,vec2(-n.z,n.x))/.6,vWorld.y/.42)));
   float d=max(dot(n,normalize(uSunDir)),0.)*mix(.15,1.,sunShadow(vWorld,.0015));
   c=c*(.47*mix(.3,1.,uSunPower)+.64*d*uSunPower)*vec3(1.04,1.,.96)+vec3(1.,.74,.42)*glow*1.3;frag=vec4(addFog(c),1.);}`;
 const buildingProgram = makeProgram(buildingV, buildingF);

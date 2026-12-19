@@ -146,7 +146,10 @@
       const vec3 ROUTE[8]=vec3[8](vec3(.78,.2,.17),vec3(.16,.44,.7),vec3(.89,.64,.11),vec3(.18,.56,.33),vec3(.48,.31,.64),vec3(.82,.4,.16),vec3(.12,.55,.55),vec3(.71,.2,.48));
       colour=part<.5?PAINT[i]:part>4.5&&part<5.5?mix(vec3(.93,.76,.62),vec3(.38,.25,.17),fract(v*.618+tree.x*.013)):
         part>5.5&&part<6.5?SHIRT[int(mod(v+floor(tree.z*.07),8.))]:part>6.5&&part<7.5?mix(vec3(.13,.15,.24),vec3(.34,.3,.24),fract(v*.41)):
-        part>9.5&&part<10.5?mix(ROUTE[i],vec3(.92,.9,.84),step(15.5,v)*.35):tint;
+        part>9.5&&part<10.5?mix(ROUTE[i],vec3(.92,.9,.84),step(15.5,v)*.35):
+        part>11.5&&part<12.5?mix(SHIRT[i],vec3(.9),.15)*(.9+.12*step(.5,fract(pos.z*1.6))):
+        part>16.5&&part<17.5?mix(vec3(.25,.45,.18),SHIRT[i]*1.1,step(.45,fract(sin(dot(pos.xz,vec2(41.,17.))+v)*93.))):
+        part>13.5&&part<14.5&&v>1.5&&v<2.5?vec3(.35,.45,.5):tint;
       weights=vec4(mat.z,mat.w,0.,0.);
     }
     delta=world-eye;
@@ -216,10 +219,19 @@
     float aa=max(.001,fwidth(x));
     return (1.-smoothstep(width,width+aa,f))*mgVis(spacing,aa);
   }
+  /* A wall's facade, procedural: siding or brick, then windows in bays and storeys from the ground floor (info.x), with
+   * the building's seed (info.y). info.z is the wall material + 8 × the facade family (city.js facadeOf; 0 everywhere but
+   * City Creator 2.0): 1 classical, 2 Victorian, 3 Art Deco, 4 modern, 5 Mediterranean, 6 Nordic, 7 industrial. The
+   * families set the windows' shape and the painted trim (string courses, lintels and sills, shutters, piers, spandrels);
+   * the cornices, plinths and corner piers are geometry (osm.js, part 6). Window openings are drawn set into the wall:
+   * the reveal shows on the side away from the eye. */
   vec3 facade(vec3 c,vec3 p,vec3 n,vec3 view,float part,vec3 info){
-    float along=dot(p.xz,normalize(vec2(-n.z,n.x)+vec2(1e-6)));
-    float up=p.y-info.x,seed=info.y,mat=info.z;
+    vec2 tan2=normalize(vec2(-n.z,n.x)+vec2(1e-6));
+    float along=dot(p.xz,tan2);
+    float fam=floor(info.z/8.+.01);
+    float up=p.y-info.x,seed=info.y,mat=info.z-8.*fam;
     float age=noise(vec2(along*.38,p.y*.51));
+    vec3 stone=mix(vec3(.84,.82,.76),c*1.12,.25);
     if(part<.5){
       if(mat<.5)c*=1.-.16*seam(up,.18,.012);
       else if(mat<1.5){
@@ -232,22 +244,67 @@
       }else if(mat>3.5)c*=1.-.18*seam(along,.32,.018);
       c*=.86+.2*age;
       bool house=mat<1.5;
-      float bay=house?2.7:mat>3.5?6.:3.2;
+      float bay=house?2.7:mat>3.5&&fam<.5?6.:fam>6.5?4.2:3.2;
       float storey=house?2.8:3.5;
+      vec2 cell=vec2(floor(along/bay+seed*7.),floor(up/storey));
       vec2 uv=vec2(fract(along/bay+seed*7.)-.5,fract(up/storey)-.59);
       vec2 a=abs(uv);
       vec2 inset=vec2(house?.15:.28,.215);
-      float omit=step(.14,hash(vec2(floor(along/bay+seed*7.),floor(up/storey))+seed));
-      float frame=step(a.x,inset.x+.022)*step(a.y,inset.y+.021)*step(.1,up)*omit;
-      float glass=step(a.x,inset.x)*step(a.y,inset.y)*frame;
+      float omitK=.14,frameW=.022;
+      if(fam>.5&&fam<1.5){inset=vec2(.17,.27);}
+      else if(fam<2.5&&fam>.5){inset=vec2(.2,.25);}
+      else if(fam<3.5&&fam>.5){inset=vec2(.21,.3);omitK=0.;}
+      else if(fam<4.5&&fam>.5){inset=vec2(.5,.3);omitK=0.;frameW=0.;}
+      else if(fam<5.5&&fam>.5){inset=vec2(.15,.23);}
+      else if(fam<6.5&&fam>.5){inset=vec2(.22,.22);frameW=.04;}
+      else if(fam>6.5){inset=vec2(.33,.3);omitK=.06;}
+      // Victorian upper windows: round-headed.
+      float archTop=inset.y;
+      if(fam>1.5&&fam<2.5&&up>storey)archTop=inset.y-inset.x*bay/storey*(1.-sqrt(max(0.,1.-uv.x*uv.x/(inset.x*inset.x))));
+      float omit=step(omitK,hash(cell+seed));
+      float opening=step(a.x,inset.x)*step(-inset.y,uv.y)*step(uv.y,archTop)*step(.1,up)*omit;
+      float frame=step(a.x,inset.x+frameW)*step(-inset.y-frameW,uv.y)*step(uv.y,archTop+frameW)*step(.1,up)*omit*step(.001,frameW);
+      // Set into the wall: the glass shifted against the view by the reveal's depth; between them, the reveal in shade.
+      float facing=max(.3,dot(n,view)),depth=fam>3.5&&fam<4.5?.05:.16;
+      vec2 shift=vec2(dot(view.xz,tan2)/bay,view.y/storey)*depth/facing;
+      vec2 g=uv-shift;
+      float glass=step(abs(g.x),inset.x)*step(-inset.y,g.y)*step(g.y,archTop)*opening;
       float sash=max(1.-smoothstep(.006,.013,a.x),1.-smoothstep(.008,.017,a.y));
+      if(fam>6.5)sash=max(1.-smoothstep(.012,.022,abs(fract(g.x*5.+.5)-.5)/5.),1.-smoothstep(.012,.022,abs(fract(g.y*5.)-.5)/5.)); // many panes
+      if(fam>3.5&&fam<4.5)sash=1.-smoothstep(.006,.014,.5-a.x); // mullions at the bay lines
       vec3 reflection=mix(vec3(.10,.15,.18),sky(reflect(-view,n)),.28+.42*pow(1.-abs(dot(n,view)),3.));
-      c=mix(c,vec3(.78,.77,.71),frame);
+      vec3 trimC=fam>.5?stone:vec3(.78,.77,.71);
+      if(fam>5.5&&fam<6.5)trimC=vec3(.93,.93,.9);
+      if(fam>3.5&&fam<4.5){
+        // Modern: floor bands between the ribbons of glass.
+        c=mix(c,c*.82+vec3(.04),1.-step(a.y,inset.y+.06));
+      }else if(fam>2.5&&fam<3.5&&up>storey){
+        // Art Deco: piers between the bays, dark spandrels between the windows.
+        float pier=step(inset.x+.08,a.x);
+        c=mix(c,stone*(.95+.1*age),pier);
+        c=mix(c,c*.55+vec3(.02,.025,.03),step(a.x,inset.x)*(1.-step(a.y,inset.y))*(1.-pier));
+      }
+      if(fam>.5&&fam<2.5||fam>4.5&&fam<5.5){
+        // A string course at each floor above the ground, a lintel over and a sill under each window.
+        float f=fract(up/storey)*storey;
+        c=mix(c,stone,step(storey*.9,up)*(1.-step(.24,f))*step(.02,f)*(fam<4.5?1.:.6));
+        float lintel=step(a.x,inset.x+.06)*step(archTop+frameW,uv.y)*step(uv.y,archTop+frameW+.07)*step(storey,up)*omit;
+        float sill=step(a.x,inset.x+.05)*step(-inset.y-frameW-.035,uv.y)*step(uv.y,-inset.y-frameW)*step(.1,up)*omit;
+        c=mix(c,stone*.96,max(lintel*(fam<4.5?1.:0.),sill));
+      }
+      if(fam>4.5&&fam<5.5&&up>storey*.9){
+        // Shutters either side of each window, in one of three colours, with slats.
+        float sw=step(inset.x+frameW,a.x)*step(a.x,2.*inset.x+frameW)*step(-inset.y,uv.y)*step(uv.y,inset.y)*omit;
+        vec3 sc=hash(vec2(seed*5.,1.))<.4?vec3(.22,.38,.28):hash(vec2(seed*5.,2.))<.5?vec3(.25,.38,.52):vec3(.48,.32,.2);
+        c=mix(c,sc*(.85+.2*step(.5,fract(uv.y*storey/.06))),sw);
+      }
+      c=mix(c,trimC,frame*(1.-opening));
+      c=mix(c,c*.5+vec3(.01),opening*(1.-glass)); // the reveal
       c=mix(c,reflection,glass*(1.-sash*.93));
       if(city&&night>0.){
         // Some windows lit after dark: more in houses than in offices, a few in sheds.
-        float on=step(hash(vec2(floor(along/bay+seed*7.),floor(up/storey))+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
-        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,floor(up/storey))));
+        float on=step(hash(cell+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
+        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
       }
       if(city&&mat>4.5&&up>=0.&&up<3.5){
         float u=fract(along/3.4+seed);
@@ -257,13 +314,20 @@
         if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
         if(up>3.28)c*=.66;
       }
-      c*=1.-.14*(1.-smoothstep(0.,.5,up));
+      c*=1.-.14*(1.-smoothstep(0.,.5,up))-(fam>.5?.1*(1.-step(.42,up)):0.);
     }else if(part<1.5)c*=.88+.16*age;
     else if(part<2.5){
       float stagger=.17*mod(floor(p.y/.11),2.);
       c*=.90+.16*hash(floor(vec2((along+stagger)/.34,p.y/.11)));
       c*=1.-.16*seam(p.y,.11,.009);
     }else if(part<3.5)c*=1.-.21*seam(along,.46,.022);
+    else if(part>5.5){
+      // Stone trim: cornices, plinths, corner piers. Quoins on a classical building, coursing on the rest.
+      float q=fract(up/.42*.5),side=step(.5,q);
+      c*=.9+.12*hash(floor(vec2(along/.6,up/.42)))-.12*seam(up,.42,.012);
+      if(fam>.5&&fam<1.5)c*=.94+.1*side;
+      c*=.9+.12*age;
+    }
     else c*=.76+.26*noise(vec2(along,p.y)*9.)+.14*age;
     return c;
   }
@@ -749,7 +813,8 @@
         gl.bindVertexArray(null);
         return {...mesh,instances,count:0,vertices:verts.length/M.VERTEX,source};
       };
-      return [one(M.car,'cars'),one(M.car,'parked'),one(M.person,'people'),one(M.bus,'bus'),one(M.tram,'tram'),one(M.lamp,'lamps')];
+      return [one(M.car,'cars'),one(M.car,'parked'),one(M.person,'people'),one(M.bus,'bus'),one(M.tram,'tram'),one(M.lamp,'lamps'),
+        one(M.balcony,'balcony'),one(M.awning,'awning'),one(M.unit,'unit'),one(M.planter,'planter')];
     })():null;
     let lifeTime=0;
     function drawStreet(s,time,ex,ez){
@@ -758,10 +823,10 @@
       // Buses and trams share one array: split it by the tram flag in the variant.
       let bus=o.transit,tram=null;
       if(o.transit.length){const b=[],t=[];for(let i=0;i<o.transit.length;i+=6)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+6));bus=new Float32Array(b);tram=new Float32Array(t);}
-      const data={cars:o.cars,people:o.people,bus,tram:tram||new Float32Array(0),parked:o.parked,lamps:o.lamps};
+      const none=new Float32Array(0),data={cars:o.cars,people:o.people,bus,tram:tram||none,parked:o.parked,lamps:o.lamps,balcony:o.balcony||none,awning:o.awning||none,unit:o.unit||none,planter:o.planter||none};
       gl.uniform1i(U.kind,12);
       for(const m of street){
-        const still=m.source==='parked'||m.source==='lamps';
+        const still=!['cars','people','bus','tram'].includes(m.source);
         if(!still||moved){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,data[m.source],gl.DYNAMIC_DRAW);m.count=data[m.source].length/6;}
         if(!m.count)continue;
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
@@ -826,7 +891,8 @@
       if(M){const P=F.ride(M,time/1000,seat);if(P)drawSkinned(M,B,origin,RIG.riderPlace(P));}
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
-    const osm=HRDEMOsm.buildMesh(g.buildings,surface.height);
+    const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,meta?{meta}:{});
+    if(life)life.setDetails(root.OzoneCityActivity.facadeDetails(meta,g.city.settings?.style));
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,10);

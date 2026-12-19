@@ -668,6 +668,25 @@
     industrial:['#8a999b','#a25344','#7b6f63','#b3b8b5','#5e6a6e','#9c8b74'],
     metro:['#9faeb6','#b7c4cc','#6d7f8b','#d4d8da','#43525c','#c3b9aa']};
   const TOWER={maritime:['#9faeb6','#b7b1a6','#a27461','#cad2d3'],metro:['#7f97a6','#a9bcc7','#58697a','#c9d3d8','#3f4c57'],contemporary:['#93a3ab','#b9c1c3','#6f7c84','#d6d3cb']};
+  /* The facade family a building is dressed in (osm.js buildMesh and the facade shaders): 0 plain, 1 classical (cornice,
+   * string course, corner quoins, tall windows with lintels), 2 Victorian commercial (cornice, arched upper windows),
+   * 3 Art Deco (piers between the bays, set-back tiers), 4 modern (ribbon windows and floor bands), 5 Mediterranean
+   * (shutters, a deep cornice, a plinth), 6 Nordic (plain render, framed windows), 7 industrial (brick piers, large
+   * many-paned windows). By the city's style, the period built in and the district. */
+  const FACADES=['plain','classical','victorian','deco','modern','mediterranean','nordic','industrial'];
+  function facadeOf(style,per,d,tower,height){
+    // per: 0 before 1800, 1 1800–1900, 2 1900–1945, 3 1945–1980, 4 1980–2010, 5 since 2010
+    const home=d===D_.residential,main=d===D_.centre||d===D_.market;
+    if(d===D_.industrial||d===D_.port)return per>=3?4:7;
+    if(tower)return per<=2||height>60&&style==='metro'&&per===3?3:4;
+    if(per>=3)return home&&per===3?6:4;
+    if(style==='mediterranean')return 5;
+    if(style==='nordic')return per===2&&main?3:6;
+    if(style==='industrial')return 7;
+    if(per===2)return main&&(style==='metro'||style==='contemporary')?3:home?1:2;
+    if(style==='european'||d===D_.civic||per===0)return 1;
+    return main?2:1;
+  }
   function build2(C,L,Gr,Z,roads,seed){
     const {span,H,sea,lake,n,cell,R}=L,{cellAt,period,order}=Gr,{zones,Rd,cd}=Z,rnd=random(C.arch*7+seed),lotR=random(seed*61+9);
     const fine=(x,z)=>Math.min(n-1,Math.max(0,Math.round((z+span/2)/cell)))*n+Math.min(n-1,Math.max(0,Math.round((x+span/2)/cell)));
@@ -712,17 +731,55 @@
     let frontage=0;for(const s of segs)if(!s.bridge)frontage+=2*Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);
     const budget=12000,scale=Math.max(1,Math.sqrt(frontage/(18*dens)/budget));
     const buildings=[],parcels=[],pal=PALETTE[style]||PALETTE.maritime,tow=TOWER[style]||TOWER.contemporary;
+    // Massing draws on each lot's own stream (the city's seed and the lot), and decides by the lot's height before the
+    // architecture seed varies it: a city's lots, colours and heights stay as they were before it, and a new
+    // architecture seed restyles the same plans.
+    // The building's footprint and tiers (1.92): an L or U plan on a deep lot, a cut corner in the centre, a podium and
+    // a tower set back above it, a top floor set back from the street. Local plan: s along the street, t away from it
+    // (t = -d/2 is the street face). Upper tiers are parts (OSM's building:part): minHeight, inside the footprint.
+    function massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt},r){
+      const w=b.w/2,dd=b.depth/2,cx=b.x,cz=b.z,at=([s,t])=>[Math.round((cx+ux*s+nx*t)*100)/100,Math.round((cz+uz*s+nz*t)*100)/100];
+      const ring=L=>{const q=L.map(at);q.push(q[0].slice());return [q];};
+      b.facade=facadeOf(style,per,d,tower,ht);
+      const civic=d===D_.civic,centre=d===D_.centre||d===D_.market,deep=b.depth>=17&&b.w>=20;
+      let plan=null;
+      if((apt||civic||centre&&!tower)&&deep&&r()<(civic?.6:apt?.5:.3)){
+        // The notch of a U starts behind the lot's centre, so the centre stays inside the building.
+        const a=Math.max(7,Math.min(b.w*.3,11)),t0=Math.max(1,-dd+Math.max(7,Math.min(b.depth*.45,12)));
+        if(b.w-2*a>=6&&r()<(style==='european'||style==='mediterranean'||civic?.65:.35))
+          plan=[[-w,-dd],[w,-dd],[w,dd],[w-a,dd],[w-a,t0],[-w+a,t0],[-w+a,dd],[-w,dd]],b.form='U';
+        else{const sd=r()<.5?1:-1,s0=sd*(w-Math.max(7,b.w*.45));plan=sd>0?[[-w,-dd],[w,-dd],[w,t0],[s0,t0],[s0,dd],[-w,dd]]:[[-w,-dd],[w,-dd],[w,dd],[s0,dd],[s0,t0],[-w,t0]];b.form='L';}
+      }else if(centre&&!tower&&b.w>=14&&r()<.28){
+        const c=Math.min(4,b.w*.2),sd=r()<.5?1:-1;
+        plan=sd>0?[[-w,-dd],[w-c,-dd],[w,-dd+c],[w,dd],[-w,dd]]:[[-w+c,-dd],[w,-dd],[w,dd],[-w,dd],[-w,-dd+c]];b.form='chamfer';
+      }
+      if(plan)b.rings=ring(plan);
+      const out=[b],part=(k,inS,inT,back,lo,hi)=>{const s0=-w+inS,s1=w-inS,t0=-dd+inT,t1=dd-back;if(s1-s0<6||t1-t0<6)return;
+        const [px,pz]=at([(s0+s1)/2,(t0+t1)/2]);
+        out.push({...b,id:b.id+'-'+k,x:px,z:pz,w:s1-s0,depth:t1-t0,rings:ring([[s0,t0],[s1,t0],[s1,t1],[s0,t1]]),minHeight:Math.round(lo*10)/10,height:Math.round(hi*10)/10,form:'tier',part:true});};
+      if(tower){
+        // A podium to the street wall, the tower set back above it; the tallest step back again near the top.
+        const pod=Math.min(b.height*.4,9+3.5*Math.floor(r()*3)),H0=b.height;b.height=Math.round(pod*10)/10;
+        const inS=Math.max(2,b.w*(.12+.1*r())),inT=Math.max(3,b.depth*(.15+.1*r()));
+        if(ht>50&&r()<.6){const k=.72+.12*r();part(1,inS,inT,inS*.6,pod-1.2,H0*k);part(2,inS*1.7,inT*1.6,inS*1.2,H0*k-1.2,H0);}
+        else part(1,inS,inT,inS*.6,pod-1.2,H0);
+      }else if(!plan&&(centre||apt)&&ht>=14&&per>=3&&r()<.45){
+        // A top floor set back from the street.
+        const top=3.2,H0=b.height;b.height=Math.round((H0-top)*10)/10;part(1,.8,2.4,.8,H0-top-1.2,H0);
+      }
+      return out;
+    }
     // Core first: streets by how early their ground was built.
     const list=roads.filter(r=>!r.bridge).map(r=>{const m=r.line[Math.floor(r.line.length/2)];return {r,o:order[cellAt(m[0],m[1])]};}).sort((a,b)=>(a.o<0?1e9:a.o)-(b.o<0?1e9:b.o));
     for(const {r} of list){
       // Lots by arc length along the whole street, junction to junction; each faces the chord across its frontage.
-      if(buildings.length>=budget)break;
+      if(parcels.length>=budget)break;
       const arc=[0];for(let i=1;i<r.line.length;i++)arc.push(arc[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       const Lt=arc.at(-1);if(Lt<20)continue;
       const at=t=>{let i=1;while(i<arc.length-1&&arc[i]<t)i++;const a=r.line[i-1],b=r.line[i],f=(t-arc[i-1])/Math.max(1e-6,arc[i]-arc[i-1]);return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];};
       for(const side of [1,-1]){
         let t=8+lotR()*4;
-        while(t<Lt-8&&buildings.length<budget){
+        while(t<Lt-8&&parcels.length<budget){
             const [px,pz]=at(t),q=at(Math.min(Lt,t+10)),l0=Math.hypot(q[0]-px,q[1]-pz)||1,nx0=-(q[1]-pz)/l0*side,nz0=(q[0]-px)/l0*side;
             const c=cellAt(px+nx0*(r.half+10),pz+nz0*(r.half+10)),d=zones[c];
             if(!d||d===D_.park||d===D_.vacant){t+=10;continue;}
@@ -742,11 +799,12 @@
             if(!clearOf(P,1.2))continue;
             if(overlaps(P))continue;
             P.push(P[0].slice());addHash(P);
-            const id=buildings.length,district=DISTRICTS[d],tower=d===D_.centre&&ht>28;
+            const id=parcels.length,district=DISTRICTS[d],tower=d===D_.centre&&ht>28;
             const colour=tower?tow[Math.floor(rnd()*tow.length)]:pal[Math.floor(rnd()*pal.length)];
             const height=Math.round((ht*(.9+.2*rnd()))*10)/10;
             parcels.push({id:'p'+id,street:r.name,district,period:PERIODS[per].id});
-            buildings.push({id:'city-'+id,parcel:'p'+id,x:cx0,z:cz0,w:bw,depth:dp,angle:Math.atan2(uz,ux),rings:[P.map(([x,z])=>[Math.round(x*100)/100,Math.round(z*100)/100])],height,colour,district:d===D_.industrial?'port':district==='centre'&&!tower&&ht<14?'market':district,period:PERIODS[per].id,source:'City'});
+            const b={id:'city-'+id,parcel:'p'+id,x:cx0,z:cz0,w:bw,depth:dp,angle:Math.atan2(uz,ux),rings:[P.map(([x,z])=>[Math.round(x*100)/100,Math.round(z*100)/100])],height,colour,district:d===D_.industrial?'port':district==='centre'&&!tower&&ht<14?'market':district,period:PERIODS[per].id,source:'City'};
+            buildings.push(...massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt:d===D_.residential&&bw>=22&&ht>=10},random(seed*131+id*7919+7)));
           }
         }
     }
@@ -898,7 +956,7 @@
       city:{v:2,blocks:[],parcels,settings:C,activity,name:PRESETS[C.preset]?.name||'Custom city',G,gc,mask,zones,districts:DISTRICTS,bounds,tour,
         stats:{population:C.pop,extent:Math.round(L.area*100)/100,setting:SETTING_LABEL[C.setting],pattern:PATTERN_LABEL[C.pattern],
           streets:Math.round(roads.reduce((s,r)=>s+r.line.reduce((a,q,i)=>i?a+Math.hypot(q[0]-r.line[i-1][0],q[1]-r.line[i-1][1]):0,0),0)/100)/10,
-          bridges:roads.filter(r=>r.bridge).length,buildings:buildings.length}}};
+          bridges:roads.filter(r=>r.bridge).length,buildings:buildings.filter(b=>!b.part).length}}};
   }
   /** How urban a point is, 0 to 1: the City 2.0 mask, softened; Atlantic Harbour's town box. */
   function urbanAt(g,x,z){
@@ -909,5 +967,5 @@
   }
   /** A city: City Creator 2.0 when its settings say so (`v: 2`), else Atlantic Harbour as it was. */
   const generate=(p,o,names)=>o.city&&o.city.v===2?generate2(p,o,names):generate1(p,o,names);
-  return {generate,generate2,normalize2,encode2,decode2,preset,extentOf,urbanAt,PRESETS,PRESET_IDS,FIELDS,SETTINGS,SETTING_LABEL,PATTERNS,PATTERN_LABEL,CENTRES,CENTRE_LABEL,STYLES,STYLE_LABEL,PERIODS,DISTRICTS};
+  return {generate,generate2,normalize2,encode2,decode2,preset,extentOf,urbanAt,PRESETS,PRESET_IDS,FIELDS,SETTINGS,SETTING_LABEL,PATTERNS,PATTERN_LABEL,CENTRES,CENTRE_LABEL,STYLES,STYLE_LABEL,PERIODS,DISTRICTS,FACADES};
 });

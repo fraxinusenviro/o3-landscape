@@ -94,6 +94,26 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.92.0: City buildings with shape and dressed facades
+
+City Creator 2.0's buildings were boxes with painted windows. They now have plans, tiers and facades of their period and
+style. A city's lots, colours and heights are unchanged; saved cities open with the new shapes.
+
+- **Massing** (`city.js`): L and U plans on deep lots (apartments, civic buildings, the centre), cut corners on some
+  centre buildings, towers on a podium set back from the street (the tallest stepping back again near the top), and
+  top floors set back on mid-rise blocks. Upper tiers are parts of their building, as in OpenStreetMap.
+- **Facade families** chosen by style, period and district: classical (string courses, lintels and sills, corner
+  quoins, tall windows), Victorian (round-headed upper windows under a cornice), Art Deco (piers between the bays,
+  dark spandrels), modern (ribbon windows and floor bands), Mediterranean (shutters, a deep cornice), Nordic (plain
+  render, framed windows) and industrial (brick piers, many-paned windows). Windows are drawn set into the wall: the
+  reveal shows as you pass, on every island's buildings.
+- **Real trim** (`osm.js`): cornices, plinths and corner piers stand proud of the walls, in Travel and in Studio.
+- **Facade parts near you** (`cityactivity.js`): balconies stacked on apartments, awnings over shop windows, air
+  conditioners and flower boxes under some windows, on the same grid as the windows (and never on a blank bay).
+  Drawn within about 280 m, so they cost nothing elsewhere.
+- In a city, a large low building is now a flat-roofed block rather than a barn (barns stay in the country and at
+  the port).
+
 ### 1.91.0: Urban activity: traffic, people, transit and night lighting
 
 City Creator 2.0's sixth panel. It sets what goes on in the city; the streets and buildings stay as they are, and the

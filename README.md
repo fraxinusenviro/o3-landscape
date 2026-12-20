@@ -94,6 +94,34 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.95.0: Eroded planets (`planet.js`)
+
+Planets are worn down by their rivers too, in two passes at two scales:
+
+- **The globe.** The same implicit stream power the islands use (`erosionLayer`), run on the cube-sphere's own grid
+  (cells of about 60 m, 64–256 a face's side, so 1.5–2 s in the water worker for a planet of any size), so a catchment
+  runs over the cube's edges as freely as across a face. The drainage is routed afresh each step by a priority flood from
+  the sea joined to the ocean; cells in a hollow are not cut; the land is lifted in proportion to its first height and
+  scaled back to its highest point at the end, so the peaks and the coast stay where they were and the valleys are what
+  changed. No land is cut under 8 m above the sea (or under where it was, if lower), so the finer noise drawn over the layer
+  does not break the coast into pools, and a few passes of talus slump what is left steeper than 33°. The result is the planet's evolution layer:
+  the tiles, the rivers (worked out over the worn ground), the trees and a landed square all stand on it. Where the
+  experimental landscape evolution is also on, it is made on the worn ground on the same grid and added to it.
+- **A landed square.** The globe's grid is too coarse for gullies, so a square cut from an eroded planet is worn again on
+  a grid of a few metres (`erosion.js`: stream power without uplift, then rain droplets and talus), with the sea and the
+  edge of a margin a tenth of the square's side held, and the change fading out across the margin, so the square still
+  meets the globe round it. It is worked out the first time a height is asked for (about 1.5 s for 384²) and is the same
+  for the same square every time.
+
+**Erosion** is a slider on the planet chooser (0–100, step 5). New planets start at 60; a planet chosen before this
+version takes 60 when the chooser next opens, while a planet saved with its squares keeps its own settings. The chooser's
+preview wears the land on a coarse grid (96 a face's side) so the setting shows before the planet is opened. A square's
+source id carries it as `:e60` after the geology settings, written only when it is on, so every id made before it reads
+(and is made) as it was; it is not part of `paramKey`, so a planet's edits are kept whatever its erosion.
+
+Tests: `test/planeterosion.test.js` (the setting and its id, the layer: deterministic, the sea untouched, nothing cut
+under the sea; evolveData and prepareWater; a landed square's fine erosion and its margin).
+
 ### 1.94.0: Terrain Lab, an erosion-based landscape generator (`terraingen.js`, `terrainlab.js`)
 
 **Terrain Lab** is on Home's shelf beside the Vegetation Lab and the Asset Library. It makes a square landscape from a

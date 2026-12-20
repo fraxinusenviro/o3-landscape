@@ -27,6 +27,8 @@
  * Pure (no DOM, no WebGL); tested in test/planet.test.js. */
 (function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzonePlanet = M; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  // erosion.js (the fine erosion of a landed square), wherever it is loaded: a global on the page, a module in Node.
+  const erosionLib = () => (typeof OzoneErosion !== 'undefined' ? OzoneErosion : typeof require === 'function' ? (() => { try { return require('./erosion'); } catch (e) { return null; } })() : null); /* global OzoneErosion */
   const PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   function rng(seed) { let s = seed | 0; return () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -72,6 +74,8 @@
     return { seed: clamp(Math.round(Math.abs(num(p.seed, 1))) || 1, 1, 999999), radius: clamp(Math.round(num(p.radius, 10000)), LIMITS.min, LIMITS.max),
       sea: clamp(Math.round(num(p.sea, 0) * 10) / 10, -1, 1), relief: clamp(Math.round(num(p.relief, 1) * 20) / 20, 0.4, 2), temp: clamp(Math.round(num(p.temp, 0) * 10) / 10, -1, 1),
       ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0,
+      // EROSION (1.95): how far the rivers have worn the land (0..100, 0 none). Absent, a planet is exactly as it was.
+      erosion: clamp(Math.round(num(p.erosion, 0) / 5) * 5, 0, 100),
       open: clamp(Math.round(num(p.open, 0) * 20) / 20, 0, 1), dens: clamp(Math.round(num(p.dens, 1) * 20) / 20, 0.25, 1.75), cover: clamp(Math.round(num(p.cover, 0)), 0, 2),
       // GEOLOGY AND WATER (experimental; see GEO_DEFAULTS): absent, a planet is exactly as it was.
       geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
@@ -120,9 +124,10 @@
   const extra = (p) => (p.ridge !== 0 || p.sharp !== 1 || p.roads ? `:${p.ridge}:${p.sharp}` + (p.roads ? ':1' : '') : '');
   // The land cover, when it is not as generated, adds ':v' with its three settings.
   // The biome mix, when there is one, adds ':m' and its biomes and shares (tenths of a percent).
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}${p.mix ? ':' + encodeMix(p.mix) : ''}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?(?::(m[a-z0-9-]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
-    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}), mix: m[13] || null }), lat: +m[14], lon: +m[15] } : null; }
+  // Erosion, when there is any, adds ':e' and its strength (before the mix), so every id made before it reads the same.
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}${p.erosion ? ':e' + p.erosion : ''}${p.mix ? ':' + encodeMix(p.mix) : ''}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?(?::e(\d+))?(?::(m[a-z0-9-]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}), erosion: m[13] == null ? 0 : +m[13], mix: m[14] || null }), lat: +m[15], lon: +m[16] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -611,7 +616,7 @@ function oceanCells(M, NB, Z) {
    * A LEDGER: eroded = deposited + exported, in m³ (bulk volumes; no porosity). The change is a proxy of what water and ice
    * would do to the ground the noise made: placed by rules, not a simulation of real time. */
   function evolution(R, seed, ground, climate, opt) {
-    opt = opt || {}; const N = clamp(Math.round(PI * R / 2 / 120), 48, opt.cap || 160), M = 6 * N * N, cell = PI * R / 2 / N, steps = opt.steps || 8, KF = opt.kf || 0.12, CUT_MAX = opt.cutMax || 6, KG = opt.kg || 0.02, KAPPA = opt.kappa || 0.08;
+    opt = opt || {}; const N = opt.N || clamp(Math.round(PI * R / 2 / 120), 48, opt.cap || 160), M = 6 * N * N, cell = PI * R / 2 / N, steps = opt.steps || 8, KF = opt.kf || 0.12, CUT_MAX = opt.cutMax || 6, KG = opt.kg || 0.02, KAPPA = opt.kappa || 0.08;
     const P = new Float32Array(M * 3), Z = new Float64Array(M), Z0 = new Float64Array(M), NB = new Int32Array(M * 8), CA = new Float64Array(M), K = new Float32Array(M), ICE = new Float32Array(M), WT = new Float32Array(M), d = [0, 0, 0], cl = [0, 0];
     const DI = [-1, 0, 1, -1, 1, -1, 0, 1], DJ = [-1, -1, -1, 0, 0, 1, 1, 1], cellOf = (x, y, z) => { const fa = dirFace(x, y, z); return (fa[0] * N + Math.min(N - 1, Math.floor((fa[2] + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((fa[1] + 1) / 2 * N)); };
     const at = (f, i, j, o) => faceDir(f, (i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1, o);
@@ -672,6 +677,75 @@ function oceanCells(M, NB, Z) {
       return sw > 0 ? sv / sw : 0;
     }
     return { at, data: EVD };
+  }
+
+  /* --------------------------------------------------------------------------------------------------- erosion (1.95)
+   * EROSION: the rivers' valleys worn into the whole planet, as erosion.js wears an island (Braun and Willett's implicit
+   * stream power), on the cube-sphere's own grid (cells of about 60 m, 64 to 256 a face's side, as the hydrology's), so a
+   * catchment runs over the cube's edges as freely as across a face. For `steps` steps:
+   *   ROUTE      a priority flood from the sea joined to the ocean (or from the lowest cell, on a world without one) over
+   *              the ground as it now is; each land cell drains to its steepest neighbour taken before it, and the area it
+   *              drains (m², each cell's true area on the sphere) is summed down the tree.
+   *   UPLIFT     every land cell raised in proportion to its first height above the sea, so the ridges keep standing.
+   *   INCISION   each cell drawn toward its receiver by f / (1 + f), f = K · √A / d, downstream first; never below its
+   *              receiver, never under 8 m above the sea (or its own height, if lower); not in a hollow (a lake, more than half a metre under its spill).
+   * Then the land is scaled back to its highest point, so the peaks and the coast stay where they were and the valleys are
+   * what changed, and a few passes of talus slump what is left steeper than 33°. The rock's erodibility (planetenv.js,
+   * where attached: opt.erod) makes K larger or smaller. The result is an evolution layer ({ N, cell, delta }) that
+   * evoQuery answers, so the tiles, the rivers, the trees and a landed square all stand on the same worn ground. */
+  function erosionLayer(R, ground, opt) {
+    opt = opt || {}; const t0 = Date.now(), s = clamp(+opt.strength || 0, 0, 1), N = opt.N || clamp(Math.round(PI * R / 2 / 60), 64, opt.cap || 256), M = 6 * N * N, cell = PI * R / 2 / N;
+    const steps = opt.steps || Math.round(10 + 22 * s), KS = (opt.kMul || 1) * 0.045 * s, UP = (opt.upMul || 1) * 0.024 * s, LAKE = 0.5, FLOOR = 0.05, TAN = Math.tan(33 * PI / 180), TSTEPS = s > 0 ? Math.round(3 + 7 * s) : 0;
+    const P = new Float64Array(M * 3), Z = new Float64Array(M), Z0 = new Float64Array(M), NB = new Int32Array(M * 8), DS = new Float32Array(M * 8), CA = new Float64Array(M), K = new Float32Array(M), d = [0, 0, 0];
+    const DI = [-1, 0, 1, -1, 1, -1, 0, 1], DJ = [-1, -1, -1, 0, 0, 1, 1, 1], cellOf = (x, y, z) => { const fa = dirFace(x, y, z); return (fa[0] * N + Math.min(N - 1, Math.floor((fa[2] + 1) / 2 * N))) * N + Math.min(N - 1, Math.floor((fa[1] + 1) / 2 * N)); };
+    const at = (f, i, j, o) => faceDir(f, (i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1, o);
+    for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (f * N + j) * N + i; at(f, i, j, d); P[k * 3] = d[0]; P[k * 3 + 1] = d[1]; P[k * 3 + 2] = d[2];
+      Z[k] = Z0[k] = ground(d[0], d[1], d[2], cell); K[k] = opt.erod ? clamp(opt.erod(d[0], d[1], d[2], Z[k]), 0.15, 4) : 1;
+      for (let q = 0; q < 8; q++) { const ii = i + DI[q], jj = j + DJ[q]; if (ii >= 0 && jj >= 0 && ii < N && jj < N) { NB[k * 8 + q] = (f * N + jj) * N + ii; continue; } at(f, ii, jj, d); NB[k * 8 + q] = cellOf(d[0], d[1], d[2]); } }
+    { let t = 0; const c = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const tri = (a, b, e) => { const w = cr([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [e[0] - a[0], e[1] - a[1], e[2] - a[2]]); return Math.hypot(w[0], w[1], w[2]) / 2; };
+      for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const g = (a, b, o) => faceDir(f, (i + a) / N * 2 - 1, (j + b) / N * 2 - 1, o); g(0, 0, c[0]); g(1, 0, c[1]); g(1, 1, c[2]); g(0, 1, c[3]);
+        const k = (f * N + j) * N + i; CA[k] = (tri(c[0], c[1], c[2]) + tri(c[0], c[2], c[3])) * R * R; t += CA[k]; }
+      const sc = 4 * PI * R * R / t; for (let k = 0; k < M; k++) CA[k] *= sc; }
+    for (let k = 0; k < M; k++) for (let q = 0; q < 8; q++) { const n = NB[k * 8 + q]; DS[k * 8 + q] = R * Math.hypot(P[k * 3] - P[n * 3], P[k * 3 + 1] - P[n * 3 + 1], P[k * 3 + 2] - P[n * 3 + 2]) || cell; }
+    // The base level: the sea joined to the ocean (as the hydrology's), or the lowest cell of a world without one.
+    const OZ = oceanCells(M, NB, Z0), FX = new Uint8Array(M); let lowest = 0, nfx = 0;
+    for (let k = 0; k < M; k++) { if (Z0[k] < Z0[lowest]) lowest = k; if (OZ[k] === 1) { FX[k] = 1; nfx++; } } if (!nfx) FX[lowest] = 1;
+    const land = []; for (let k = 0; k < M; k++) if (!FX[k]) land.push(k); const L = land.length, H0 = new Float64Array(M); let top0 = -Infinity;
+    // BASE: how low a cell may be cut: not under 8 m above the sea (or where it was, if lower), so the finer ground drawn
+    // over the layer does not break the coast into pools.
+    const BASE = new Float64Array(M); for (const k of land) { H0[k] = Math.max(0, Z0[k]); if (Z0[k] > top0) top0 = Z0[k]; BASE[k] = Math.max(FLOOR, Math.min(8, Z0[k])); }
+    const seeds = []; for (let k = 0; k < M; k++) if (FX[k]) for (let q = 0; q < 8; q++) if (!FX[NB[k * 8 + q]]) { seeds.push(k); break; }
+    const F = new Float64Array(M), rank = new Int32Array(M), ord = new Int32Array(L), RCV = new Int32Array(M), RD = new Float32Array(M), A = new Float64Array(M), heap = new Int32Array(M + 8 * seeds.length), hv = new Float64Array(heap.length);
+    let cutSum = 0;
+    for (let step = 0; step < steps && KS > 0; step++) {
+      // ROUTE
+      for (const k of land) rank[k] = -1; let hn = 0, taken = 0;
+      const push = (k, v) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; heap[i] = heap[p]; hv[i] = hv[p]; i = p; } heap[i] = k; hv[i] = v; };
+      const pop = () => { const top = heap[0], lk = heap[--hn], lv = hv[hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && hv[c + 1] < hv[c]) c++; if (hv[c] >= lv) break; heap[i] = heap[c]; hv[i] = hv[c]; i = c; } heap[i] = lk; hv[i] = lv; return top; };
+      for (const k of seeds) { F[k] = Z[k]; push(k, Z[k]); }
+      while (hn) { const c = pop(); if (!FX[c]) { rank[c] = taken; ord[taken++] = c; } const fc = F[c];
+        for (let q = 0; q < 8; q++) { const m = NB[c * 8 + q]; if (FX[m] || rank[m] !== -1) continue; rank[m] = -2; const v = Math.max(Z[m], fc + 1e-4); F[m] = v; push(m, v); } }
+      for (let t = 0; t < taken; t++) { const k = ord[t]; let best = -1, bs = -Infinity, bd = cell;
+        for (let q = 0; q < 8; q++) { const m = NB[k * 8 + q]; if (m === k || (!FX[m] && (rank[m] < 0 || rank[m] >= t))) continue; const sl = (F[k] - F[m]) / DS[k * 8 + q]; if (sl > bs) { bs = sl; best = m; bd = DS[k * 8 + q]; } }
+        RCV[k] = best; RD[k] = bd; A[k] = CA[k]; }
+      for (let t = taken - 1; t >= 0; t--) { const k = ord[t], r = RCV[k]; if (r >= 0 && !FX[r]) A[r] += A[k]; }
+      // UPLIFT, then INCISION downstream first
+      for (const k of land) Z[k] += UP * H0[k];
+      for (let t = 0; t < taken; t++) { const k = ord[t], r = RCV[k]; if (r < 0 || F[k] - Z[k] > LAKE) continue;
+        const hr = Z[r], f = KS * K[k] * Math.sqrt(A[k]) / RD[k]; let h = (Z[k] + f * hr) / (1 + f); h = Math.max(h, hr, BASE[k]); if (h < Z[k]) { cutSum += (Z[k] - h) * CA[k]; Z[k] = h; } }
+    }
+    // Back to the highest point, the coast where it was.
+    let top = -Infinity; for (const k of land) if (Z[k] > top) top = Z[k];
+    if (top > FLOOR && top0 > FLOOR && top !== top0) { const sc = (top0 - FLOOR) / (top - FLOOR); for (const k of land) if (Z[k] > FLOOR) Z[k] = FLOOR + (Z[k] - FLOOR) * sc; }
+    // TALUS
+    const df = new Float64Array(8);
+    for (let it = 0; it < TSTEPS; it++) for (const i of land) { const hi = Z[i]; let tot = 0, mx = 0;
+      for (let q = 0; q < 8; q++) { const j = NB[i * 8 + q], v = FX[j] || j === i ? 0 : hi - Z[j] - TAN * DS[i * 8 + q]; df[q] = v; if (v > 0) { tot += v; if (v > mx) mx = v; } }
+      if (tot <= 0) continue; const mv = Math.min(0.25 * mx, Math.max(0, hi - FLOOR)); if (mv <= 0) continue;
+      for (let q = 0; q < 8; q++) if (df[q] > 0) Z[NB[i * 8 + q]] += mv * df[q] / tot; Z[i] -= mv; }
+    const delta = new Float32Array(M); let maxCut = 0, maxFill = 0; for (let k = 0; k < M; k++) { const v = FX[k] ? 0 : Z[k] - Z0[k]; delta[k] = v; if (v < maxCut) maxCut = v; if (v > maxFill) maxFill = v; }
+    return { N, cell, delta, ledger: { kind: 'erosion', strength: s, steps, N, cell, land: L, maxCut, maxFill, cutM3: cutSum, ms: Date.now() - t0 }, params: { strength: s, steps, erod: !!opt.erod } };
   }
 
   /* ------------------------------------------------------------------------------------------------------- the roads
@@ -1103,7 +1177,12 @@ function oceanCells(M, NB, Z) {
     /** The rock's erodibility at a direction and height (planetenv.js), for HO.geology: hydrology then cuts weak rock deeper. */
     const setErodibility = (fn) => { ERO = fn || null; };
     /** The evolution layer (evolution, made here or in a worker: evolveData), or none (null). Made from the ground before it. */
-    const evolveData = (o) => { const k = p.evolve > 0 ? p.evolve : 1; return evolution(R, p.seed, groundBase, climate, { kf: 0.12 * k, kg: 0.02 * k, ...(o || {}), erod: ERO }); }, setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
+    // With erosion (1.95) the layer is the erosion's (erosionLayer), and the evolution, where asked for too, is made on the
+    // worn ground on the same grid and added to it: one layer either way.
+    const evolveData = (o) => { o = o || {}; const k = p.evolve > 0 ? p.evolve : 1, ero = p.erosion > 0 ? erosionLayer(R, groundBase, { strength: p.erosion / 100, cap: o.cap, erod: ERO }) : null;
+      if (!ero) return evolution(R, p.seed, groundBase, climate, { kf: 0.12 * k, kg: 0.02 * k, ...o, erod: ERO }); if (!(p.evolve > 0)) return ero;
+      const q = evoQuery(ero), ev = evolution(R, p.seed, (x, y, z, r) => groundBase(x, y, z, r) + q.at(x, y, z), climate, { kf: 0.12 * k, kg: 0.02 * k, ...o, N: ero.N, erod: ERO });
+      for (let i = 0; i < ev.delta.length; i++) ev.delta[i] += ero.delta[i]; ev.ledger.erosion = ero.ledger; ev.ledger.maxCut = Math.min(ev.ledger.maxCut, ero.ledger.maxCut); ev.ledger.maxFill = Math.max(ev.ledger.maxFill, ero.ledger.maxFill); return ev; }, setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
     const hydroData = (cap, o) => { const op = { ...HO, ...(o || {}), roads: p.roads, cap, perm: p.perm }; op.erod = op.geology ? ERO : null; return hydrology(R, p.seed, ground, climate, op); }, set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
@@ -1343,7 +1422,29 @@ function oceanCells(M, NB, Z) {
     }
     const res = Math.max(0.4, size / 1000 * 0.5);
     const oceanAt = (d) => !world.hydro || world.hydro.ask(d[0], d[1], d[2]).ocean; // the sea's, not a closed basin's under its level
-    function height(x, z) { const d = dirAt(x, z); let e = world.elev(d[0], d[1], d[2], res); if (e < 0 && oceanAt(d)) e = -DEPTH * (1 - Math.exp(e / DEPTH)); return e; }
+    /* FINE EROSION (1.95; where the planet has erosion and erosion.js is loaded): the globe's own erosion is on a grid of tens
+     * of metres, too coarse for gullies. The square's ground, and a margin a tenth of its side round it, is worn again on a
+     * grid of a few metres (erosion.js: stream power without uplift, then rain and talus), the sea and the margin's edge
+     * held; the change fades out across the margin, so the square still meets the globe round it. Worked out the first
+     * time a height is asked for, the same for the same square. */
+    let WEAR;
+    function wear() {
+      if (WEAR !== undefined) return WEAR; WEAR = null; const Ero = erosionLib(); if (!(world.p.erosion > 0) || !Ero) return null;
+      const ext = size * 1.2, n = clamp(Math.round(ext / 4), 128, 384), cell = ext / (n - 1), H = new Float32Array(n * n), fixed = new Uint8Array(n * n); let lo = Infinity, wet = false;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, d = dirAt(-ext / 2 + i * cell, -ext / 2 + j * cell), e = world.elev(d[0], d[1], d[2], cell); H[k] = e;
+        if (e <= 0 && oceanAt(d)) { fixed[k] = 1; wet = true; } else if (e < lo) lo = e; }
+      if (lo === Infinity) return null;
+      const H0 = H.slice(), r = Ero.erode(H, n, cell, { strength: world.p.erosion / 100, fixed, seed: p.seed, floor: wet ? 0.05 : lo, plan: { uplift: 0 } });
+      // Low ground by the sea is not cut under 4 m (or where it was, if lower), so the finer ground over it keeps the coast whole.
+      if (r && wet) for (let k = 0; k < n * n; k++) if (r.change[k] < 0 && H0[k] < 8) r.change[k] = Math.max(r.change[k], Math.min(0, 4 - H0[k]));
+      if (r) WEAR = { n, cell, ext, change: r.change, stats: r.stats }; return WEAR;
+    }
+    function wearAt(x, z) {
+      const W = WEAR === undefined ? wear() : WEAR; if (!W) return 0; const h = size / 2, m = Math.max(Math.abs(x), Math.abs(z)), t = m <= h ? 1 : 1 - (m - h) / (W.ext / 2 - h); if (t <= 0) return 0;
+      const n = W.n, fx = clamp((x + W.ext / 2) / W.cell, 0, n - 1.001), fz = clamp((z + W.ext / 2) / W.cell, 0, n - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * n + i, C = W.change;
+      return t * ((C[k] * (1 - u) + C[k + 1] * u) * (1 - v) + (C[k + n] * (1 - u) + C[k + n + 1] * u) * v);
+    }
+    function height(x, z) { const d = dirAt(x, z); let e = world.elev(d[0], d[1], d[2], res) + wearAt(x, z); if (e < 0 && oceanAt(d)) e = -DEPTH * (1 - Math.exp(e / DEPTH)); return e; }
     // Is the sea within reach (the square and the hydrology's halo)? And the middle height of the land.
     let sea = 0, sum = 0, cnt = 0; const reach = size * 0.5 + Math.min(600, Math.max(150, size * 0.6));
     for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) { const x = (i / 39 - 0.5) * 2 * reach, z = (j / 39 - 0.5) * 2 * reach, d = dirAt(x, z), e = world.elev(d[0], d[1], d[2], Math.max(4, reach / 40)); if (e < -0.05 && oceanAt(d)) sea++; else if (Math.abs(x) <= size / 2 && Math.abs(z) <= size / 2) { sum += e; cnt++; } }
@@ -1388,6 +1489,7 @@ function oceanCells(M, NB, Z) {
     const P = { p, form, level, salt: !!sea, height, surface: level == null && !waters ? height : surface, floor: () => 0, stream: () => null, streams, waters, dirAt,
       planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M], wetWeight: 0.2 + 1.3 * M * M }; // wetWeight: the planet's drained areas are weighted so (as the hydrology's A)
     P.layout = (n) => layout(world, P, n);
+    Object.defineProperty(P, 'wear', { get: () => (WEAR === undefined ? wear() : WEAR) }); // the fine erosion: { n, cell, ext, change, stats }, or null
     /* THE PLANET'S ENVIRONMENT, carried into the square (experimental: where the planet has one, planetenv.js): the same
      * function of direction the globe asks, at the square's own places (dirAt is the exponential map, as planetenv.js's
      * localToSphere), so a rock, a bed or a wetland potential here is the globe's there.
@@ -1526,9 +1628,10 @@ function oceanCells(M, NB, Z) {
   function prepareWater(W, ho, ENV) {
     ho = ho || W.hydroOptions || hydroOptionsFor(W.p);
     if (ENV && (ho.geology || ho.evolve || ho.biome || ho.fields)) ENV.attach(W, API, ho);
-    W.setEvolution(null); const evo = ho.evolve ? W.evolveData() : null; if (evo) W.setEvolution(evo);
+    W.setEvolution(null); const evo = ho.evolve || W.p.erosion > 0 ? W.evolveData() : null; if (evo) W.setEvolution(evo);
     return { D: W.hydroData(undefined, ho), evo };
   }
-  const API = { MIX_FIXED, MIX_NICHE, normalizeMix, encodeMix, decodeMix, prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  const EROSION_DEFAULT = 60; // a new planet's erosion (an older one, made without it, keeps 0)
+  const API = { EROSION_DEFAULT, erosionLayer, MIX_FIXED, MIX_NICHE, normalizeMix, encodeMix, decodeMix, prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
   return API;
 });

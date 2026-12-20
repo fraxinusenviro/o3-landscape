@@ -34,12 +34,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix3 = (a, b, s, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
 
   /* ============================================================================================ the start screen's pane */
-  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } return PL.normalize(o || { seed: newSeed() }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
+  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } // A planet chosen before erosion (1.95) takes the default; a planet saved with its squares keeps its own settings.
+    return PL.normalize(o ? ('erosion' in o ? o : { ...o, erosion: PL.EROSION_DEFAULT }) : { seed: newSeed(), erosion: PL.EROSION_DEFAULT }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
   const status = (m, kind) => { const e = $p('plStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
   function sync() {
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
-    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%']]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%'], ['plErosion', 'erosion', (v) => (v ? String(v) : 'off')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     for (const [id, k, f] of GEO_SLIDERS) { const r = $p(id); if (!r) continue; r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     for (const [id, k] of GEO_CHECKS) if ($p(id)) $p(id).checked = !!pick[k];
@@ -47,7 +48,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if ($p('plGeoNote')) { const n = PL.GEO_KEYS.filter((k) => pick[k] !== PL.GEO_DEFAULTS[k]).length; $p('plGeoNote').textContent = n ? `${n} setting${n > 1 ? 's' : ''} changed · they stay with the planet, and with any square landed on it` : 'At the defaults: the planet is made as it always was'; }
     const R = pick.radius, eye = Math.sqrt(2 * R * 1.7 + 1.7 * 1.7);
     $p('plNote').textContent = `${km(2 * PI * R)} round · ${Math.round(4 * PI * R * R / 1e6).toLocaleString()} km² · the horizon ${Math.round(eye)} m from a walker's eye · a walk round it ${(2 * PI * R / 6 / 3600).toFixed(1)} h at a run`;
-    lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, PVW.layer !== 'off' && PVW.key !== JSON.stringify(pick) ? 350 : 90);
+    lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, (PVW.layer !== 'off' || pick.erosion > 0) && PVW.key !== JSON.stringify(pick) ? 350 : 90);
   }
   /* GEOLOGY AND WATER: the planet's own settings (planet.js normalize, set here before it is made) and a preview of them on
    * the disc: the planet, the planet with its rivers, or a diagnostic layer (planetenv.js). Layers past the rock's own work
@@ -63,18 +64,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** The world for the preview, with its water and evolution where the layer asks for them (kept while pick is unchanged). */
   function previewWorld() {
     const key = JSON.stringify(pick), wet = PVW.layer !== 'off' && !GEO_ROCK.has(PVW.layer);
-    if (PVW.key !== key) { PVW.key = key; PVW.wet = false; PVW.facts = ''; PVW.w = PL.make(pick); const ho = PL.hydroOptionsFor(pick); if (EVX && (Object.keys(ho).length || PVW.layer !== 'off')) EVX.attach(PVW.w, PL, ho); }
+    if (PVW.key !== key) { PVW.key = key; PVW.wet = false; PVW.facts = ''; PVW.w = PL.make(pick); const ho = PL.hydroOptionsFor(pick); if (EVX && (Object.keys(ho).length || PVW.layer !== 'off')) EVX.attach(PVW.w, PL, ho);
+      // Erosion shows on the preview whatever the layer: worn on a coarse grid (96 a face's side), as the globe wears it finer.
+      if (pick.erosion > 0) { const evo = PVW.w.evolveData({ cap: 96 }); PVW.w.setEvolution(evo); PVW.ero = `erosion: valleys cut up to ${Math.round(-evo.ledger.maxCut)} m (coarsely, for the preview)`; } else PVW.ero = ''; }
     const w = PVW.w;
     if (wet && !PVW.wet) { PVW.wet = true; const ho = PL.hydroOptionsFor(pick), t0 = performance.now(), f = [];
       if (EVX && !w.env) EVX.attach(w, PL, ho);
-      if (pick.evolve > 0) { const evo = w.evolveData({ cap: 48 }); w.setEvolution(evo); const L = evo.ledger; f.push(`evolution: cut up to ${Math.round(-L.maxCut)} m, filled up to ${Math.round(L.maxFill)} m`); }
+      if (pick.erosion > 0) f.push(PVW.ero); else if (pick.evolve > 0) { const evo = w.evolveData({ cap: 48 }); w.setEvolution(evo); const L = evo.ledger; f.push(`evolution: cut up to ${Math.round(-L.maxCut)} m, filled up to ${Math.round(L.maxFill)} m`); }
       w.setWater(w.hydroData(96, { ...ho, fields: true })); const st = w.hydro.stats(); f.unshift(`${st.streams.toLocaleString()} stream pieces · ${st.lakes} lakes` + (pick.chp > 0 ? ` · ephemeral, intermittent and permanent from ${st.classHa.slice().reverse().map((v) => +v.toFixed(1)).join(', ')} ha at this coarse preview` : ''));
       PVW.facts = f.join(' · ') + ` · worked out coarsely in ${Math.round(performance.now() - t0)} ms`; }
     return w;
   }
   function draw() {
-    if ($p('plPane').hidden) return; const cv = $p('plCanvas'), heavy = PVW.layer !== 'off' && !GEO_ROCK.has(PVW.layer) && (PVW.key !== JSON.stringify(pick) || !PVW.wet);
-    if (heavy && !draw.waiting) { draw.waiting = true; status(pick.evolve > 0 ? 'Wearing the land down and working out the rivers…' : 'Working out the rivers…', 'busy'); setTimeout(() => { draw(); draw.waiting = false; }, 30); return; }
+    if ($p('plPane').hidden) return; const cv = $p('plCanvas'), heavy = (PVW.layer !== 'off' && !GEO_ROCK.has(PVW.layer) && (PVW.key !== JSON.stringify(pick) || !PVW.wet)) || (pick.erosion > 0 && PVW.key !== JSON.stringify(pick));
+    if (heavy && !draw.waiting) { draw.waiting = true; { const wetL = PVW.layer !== 'off' && !GEO_ROCK.has(PVW.layer), wear = pick.evolve > 0 || pick.erosion > 0; status(wetL ? (wear ? 'Wearing the land down and working out the rivers…' : 'Working out the rivers…') : 'Wearing the land down…', 'busy'); } setTimeout(() => { draw(); draw.waiting = false; }, 30); return; }
     let w; try { w = previewWorld(); } catch (e) { console.error(e); status('The preview could not be drawn: ' + (e.message || e), 'error'); return; }
     if (heavy) status('');
     const L = PVW.layer, env = EVX && L !== 'off' && L !== 'water' ? EVX.of(w, PL) : null, a = {};
@@ -116,7 +119,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
   $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
-  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens'], ['plErosion', 'erosion']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
   $p('plCover').addEventListener('change', (e) => set({ cover: e.target.value }));
   $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
   $p('plRoads').addEventListener('change', (e) => set({ roads: e.target.checked ? 1 : 0 }));

@@ -6,8 +6,8 @@ const fib = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5
 
 test('settings are made whole, and a landed square\'s source id carries them and the spot', () => {
   const p = PL.normalize({ seed: '77', radius: 1, sea: 9, relief: 0.01, temp: 'x' });
-  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1, roads: 0, open: 0, dens: 1, cover: 0, ...PL.GEO_DEFAULTS });
-  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1, roads: 0, open: 0, dens: 1, cover: 0, ...PL.GEO_DEFAULTS });
+  assert.deepEqual(p, { seed: 77, radius: PL.LIMITS.min, sea: 1, relief: 0.4, temp: 0, ridge: 0, sharp: 1, roads: 0, erosion: 0, open: 0, dens: 1, cover: 0, ...PL.GEO_DEFAULTS });
+  assert.deepEqual(PL.normalize({}), { seed: 1, radius: 10000, sea: 0, relief: 1, temp: 0, ridge: 0, sharp: 1, roads: 0, erosion: 0, open: 0, dens: 1, cover: 0, ...PL.GEO_DEFAULTS });
   // Geology and water settings: only written into a source id when not as made, and read back.
   { const g = PL.normalize({ seed: 9, geo: 1, evolve: 1.25, volc: 1.6, rain: -0.4, perm: 1.8 }), gid = PL.sourceId(g, 1.5, -2.5); assert.match(gid, /:g1,0,0,1.25,0,1.6,1,1,-0.4,1.8:/); assert.deepEqual(PL.parseSource(gid).p, g); assert.equal(PL.paramKey(g), PL.paramKey({ seed: 9 }), 'the edits are kept whatever the geology'); }
   const q = PL.normalize({ seed: 4242, radius: 25000, sea: -0.3, relief: 1.25, temp: 0.4 }), id = PL.sourceId(q, -12.34567, 123.45678);

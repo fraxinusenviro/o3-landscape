@@ -58,8 +58,8 @@
     { name: 'Granite coast', sub: 'Island · 8 km across', src: 'proc', p: { island: { type: 'granite', diameter: 8000, coast: 85, erosion: 60 }, size: 1000, relief: 1 } },
     { name: 'Highland island', sub: 'Island · 20 km across', src: 'proc', p: { island: { type: 'highlands', diameter: 20000, settlement: 1, erosion: 60 }, size: 1000, relief: 1.2 } },
     { name: 'Lowland island', sub: 'Island · 15 km across', src: 'proc', p: { island: { type: 'lowlands', diameter: 15000, settlement: 3, erosion: 60 }, size: 1000, relief: 0.8 } },
-    { name: 'Dry planet', sub: 'Closed lakes and salt pans', src: 'planet', p: { radius: 10000, temp: 0.6, rain: -0.8, sea: -0.3 } },
-    { name: 'Wet planet', sub: 'Rivers, wetlands, forest', src: 'planet', p: { radius: 10000, temp: 0, rain: 0.8, sea: 0.2, perm: 0.7 } },
+    { name: 'Dry planet', sub: 'Closed lakes and salt pans', src: 'planet', p: { radius: 10000, erosion: 60, temp: 0.6, rain: -0.8, sea: -0.3 } },
+    { name: 'Wet planet', sub: 'Rivers, wetlands, forest', src: 'planet', p: { radius: 10000, erosion: 60, temp: 0, rain: 0.8, sea: 0.2, perm: 0.7 } },
   ];
   $('mpTemplates').innerHTML = TEMPLATES.map((t, i) => `<button type="button" class="mp-tpl" data-tpl="${i}" title="Set up ${esc(t.name.toLowerCase())}: change anything, then generate it"><b>${esc(t.name)}</b><small>${esc(t.sub)}</small></button>`).join('');
   $('mpTemplates').addEventListener('click', (e) => {

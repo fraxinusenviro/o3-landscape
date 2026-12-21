@@ -180,8 +180,8 @@
   const rig = { mul3, apply3, wheelAxes, walkerGait, walkerPlace, riderPlace, riderSeat, riderId, islandAxes };
 
   /* The vehicle's parts for the island's separate rendering context (islandflight.js), on the processor: the body and
-   * each wheel (about its own middle, c) as triangles of 13 floats a vertex (where, colour, which way it faces, gloss, 3
-   * spare: islandtravel.js PROP_STRIDE), or a walker as figure.js parsed it, skinned and drawn each frame. */
+   * each wheel (about its own middle, c) as triangles of 13 floats a vertex (where, colour, which way it faces, specular,
+   * gloss, reflectivity, emission: islandtravel.js PROP_STRIDE), or a walker as figure.js parsed it, skinned and drawn each frame. */
   const travelCache={};
   function travelParts(id){
     if(!Object.hasOwn(SPECS,id))id='raptor';
@@ -199,7 +199,7 @@
       function mesh(parts){
         const vertices=[];
         for(const {v,color,mat} of parts)for(let i=0;i<v.length;i+=6)
-          vertices.push(v[i],v[i+1],v[i+2],color[0],color[1],color[2],v[i+3],v[i+4],v[i+5],mat[0]*.55,0,0,0);
+          vertices.push(v[i],v[i+1],v[i+2],color[0],color[1],color[2],v[i+3],v[i+4],v[i+5],mat[0],mat[1],mat[2],mat[3]);
         return new Float32Array(vertices);
       }
       return {body:mesh(M.body),wheels:M.wheels.map(w=>({c:w.c,data:mesh(w.parts)}))};

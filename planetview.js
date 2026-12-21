@@ -1016,7 +1016,19 @@ ${SHADOW}
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(-vRel);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x,lin=pow(uColor.rgb,vec3(2.2))*mix(1.,.6,uWx.x);
   vec3 amb=vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012);
   amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.27,.26,.2);
-  vec3 c=lin*(amb+sun*diff*2.6)+sun*uMat.x*.25*pow(max(dot(n,normalize(uSunDir+V)),0.),max(uMat.y,1.))*step(0.,dot(n,uSunDir)),T=exp(-uAirExt*length(vRel));
+  vec3 c=lin*(amb+sun*diff*2.6),T=exp(-uAirExt*length(vRel));
+  vec3 R=reflect(-V,n);
+  float spec=clamp(dot(R,uSunDir),0.,1.),gloss=smoothstep(8.,125.,uMat.y);
+  if(uMat.z>0.){
+    // Local up follows the globe. Blend the horizon over a wider angle on rough surfaces.
+    float y=dot(R,uUpDir),blur=mix(.32,.035,gloss);
+    vec3 sky=mix(uAirCol,vec3(.12,.29,.58)*day,sqrt(clamp(y,0.,1.)));
+    vec3 ground=vec3(.09,.082,.067)*day*(1.-.65*abs(y));
+    float edge=pow(1.-clamp(dot(n,V),0.,1.),5.);
+    c=mix(c,mix(ground,sky,smoothstep(-blur,blur,y)),mix(.24*uMat.z,min(.94,uMat.z+.38*gloss),edge));
+  }
+  c+=sun*uMat.x*(.82*pow(spec,max(uMat.y*2.,1.))+.1*pow(spec,max(uMat.y*.25,1.)))*smoothstep(0.,.14,diff);
+  c+=lin*uMat.w*2.;
   o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);}`;
   // The rock formations' shader: the figure's, with each vertex's own colour (lithos.js bakes the rock's colours, linear).
   const GEO_VS = FIG_VS.replace('layout(location=1) in vec3 aNorm;', 'layout(location=1) in vec3 aNorm;layout(location=2) in vec4 aCol;out vec3 vCol;').replace('void main(){', 'void main(){vCol=aCol.rgb;');

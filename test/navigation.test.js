@@ -63,6 +63,7 @@ test('Island loads the correct model for each vehicle, its wheels apart and the 
   const loaded=[];
   const flat={v:[0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0],idx:[0,1,2],color:[.5,.5,.5,1]};
   const c={module:{exports:{}},fetch:async url=>{loaded.push(url);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};},
+    DRIVE:{MAT:{trim:[null,[.25,18,.125,.5]]}},
     parseGLB:async()=>({parts:[flat]}),
     OzoneFigure:{parse:async()=>({out:flat.v,scale:2,foot:0,index:flat.idx,ranges:[{start:0,count:3,color:flat.color}],clips:{idle:{}}}),skin(){}}};
   vm.createContext(c);vm.runInContext(fs.readFileSync('planetdrive.js','utf8'),c);
@@ -72,6 +73,7 @@ test('Island loads the correct model for each vehicle, its wheels apart and the 
     // The body and four wheels apart, so the island can steer and turn the wheels (13 floats a vertex).
     assert.equal(parts.body.length+parts.wheels.reduce((n,w)=>n+w.data.length,0),39);
     assert.equal(parts.wheels.length,4);
+    assert.deepEqual([...parts.body.slice(9,13)],[.25,18,.125,.5]);
     for(const w of parts.wheels){assert.equal(w.c.length,3);assert.ok(w.c.every(Number.isFinite));}
     assert.ok([...parts.body,...parts.wheels.flatMap(w=>[...w.data])].every(Number.isFinite));
   }

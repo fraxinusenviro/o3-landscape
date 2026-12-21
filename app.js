@@ -2115,11 +2115,22 @@ in vec2 vUV;uniform sampler2D uTex;uniform float uHasTex;uniform vec4 uColor;uni
 void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);if(b.a<.5)discard;
  vec3 n=normalize(vNorm),V=normalize(uCamera-vWorld),L=normalize(uSunDir);if(uMat.x+uMat.z>0.&&dot(n,V)<0.)n=-n;
  float sh=sunShadow(vWorld+n*.1,.0015),d=max(dot(n,L),0.)*mix(.12,1.,sh);
- vec3 c=b.rgb*(.42*mix(.3,1.,uSunPower)*(.75+.25*n.y)*(1.+uAmbTint)+.72*d*atSky(vWorld,L)*uSunPower*(1.+uSunTint));
- if(uMat.x+uMat.z>0.){vec3 R=reflect(-V,n);
-  vec3 env=R.y>0.?mix(uFogColor,vec3(.30,.47,.72),pow(R.y,.55)):mix(uFogColor*.5,vec3(.16,.15,.11),clamp(-R.y*4.,0.,1.));
-  float fr=.04+.96*pow(1.-max(dot(n,V),0.),5.);c=mix(c,env*mix(.75,1.,sh),clamp(uMat.z*(fr*.85+.15),0.,1.));
-  c+=vec3(1.,.96,.9)*pow(max(dot(R,L),0.),uMat.y)*uMat.x*uSunPower*sh;}
+ float skyLight=atSky(vWorld,L)*uSunPower;
+ vec3 c=b.rgb*(.42*mix(.3,1.,uSunPower)*(.75+.25*n.y)*(1.+uAmbTint)+.72*d*skyLight*(1.+uSunTint));
+ if(uMat.x+uMat.z>0.){
+  vec3 R=reflect(-V,n);
+  float gloss=smoothstep(8.,125.,uMat.y),blur=mix(.32,.035,gloss);
+  vec3 sky=mix(atHaze(R,uFogColor,uFogSun,L),vec3(.30,.47,.72)*mix(.08,1.,uSunPower),sqrt(max(R.y,0.)));
+  if(gloss>.2&&R.y>.04&&uClouds.x>0.&&uCloudB.z<.5){
+   float cloud=atCloud(vWorld.xz+R.xz/R.y*max(uClouds.y-vWorld.y,0.),3);
+   sky=mix(sky,vec3(.94,.95,.97)*uSunPower,cloud*gloss*smoothstep(.04,.3,R.y));
+  }
+  vec3 ground=mix(uFogColor*.43,vec3(.16,.15,.11)*uSunPower,clamp(-R.y*3.,0.,1.));
+  vec3 env=mix(ground,sky,smoothstep(-blur,blur,R.y));
+  float edge=pow(1.-clamp(dot(n,V),0.,1.),5.);
+  c=mix(c,env*mix(.75,1.,sh),mix(.31*uMat.z,min(.94,uMat.z+.38*gloss),edge));
+  float spec=clamp(dot(R,L),0.,1.);
+  c+=(1.+uSunTint)*(.7*pow(spec,uMat.y*1.65)+.14*pow(spec,uMat.y*.16))*uMat.x*skyLight*sh*smoothstep(0.,.14,d);}
  c=mix(c,b.rgb*1.25,uMat.w);frag=vec4(addFog(c),1.);}`;
 const modelProgram=makeProgram(modelV,modelF);
 // A minimal glTF 2.0 binary reader: triangle meshes, node transforms, base colour factor and texture. No Draco, meshopt or KTX2.

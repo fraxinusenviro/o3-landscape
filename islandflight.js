@@ -1267,7 +1267,10 @@
       gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
       root.dispatchEvent?.(new Event('ozone-env'));
     };
-    $('.close').onclick=()=>d.close();
+    // Close: back to where the trip began. Opened from Studio (start), that is the Studio square; opened from Home or the
+    // island and city creators, there is no Studio work under it, so Home rather than the demonstration terrain behind.
+    $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
+    if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
     try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);}
     catch(e){

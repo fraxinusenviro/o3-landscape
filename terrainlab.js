@@ -40,9 +40,11 @@
         <p class="tl-sub">Warped noise, then rivers, rain and slumping wear it down. Every change makes it again.</p>
         <div class="tl-row"><label>Seed <input id="tlSeed" type="number" min="1" max="999999"></label><button type="button" class="tl-btn" id="tlDice">⚄ New seed</button></div>
         <div id="tlGroups"></div>
-        <div class="tl-group"><h4>Open in Studio</h4>
+        <div class="tl-group"><h4>Use this landscape</h4>
           <div class="tl-row"><label>Square <select id="tlSquare"></select></label><button type="button" class="tl-btn primary" id="tlStudio">Open in Studio →</button></div>
-          <p class="tl-note">The middle of the landscape becomes a Studio project: its streams, lakes and sea come with it, and it opens again from its settings.</p></div>
+          <p class="tl-note">Studio: the middle of the landscape becomes a project, with its streams, lakes and sea, and it opens again from its settings.</p>
+          <div class="tl-row"><button type="button" class="tl-btn" id="tlIsland" title="Island Creator on this landscape: its coast, rivers, forests and settlements, to walk, drive and fly">Island Creator →</button><button type="button" class="tl-btn" id="tlCity" title="City Creator on this landscape's hills and valleys, with the city's own shore or river">City Creator →</button></div>
+          <p class="tl-note">Island Creator takes the whole landscape as the island’s ground (with no sea of its own, the low ground round its edge is drowned). City Creator builds on its relief and keeps the city’s own water.</p></div>
         <div class="tl-group"><h4>Export</h4>
           <div class="tl-row"><button type="button" class="tl-btn" id="tlR16" title="16-bit unsigned raw, row 0 north, 0 = lowest, 65535 = highest">Heightmap .r16</button>
             <button type="button" class="tl-btn" id="tlAsc" title="ESRI ASCII grid in metres: QGIS, or Studio's own DTM import">Grid .asc</button>
@@ -75,6 +77,7 @@
     $('tlSeed').onchange = (e) => change({ seed: e.target.value });
     $('tlDice').onclick = () => change({ seed: 1 + Math.floor(Math.random() * 999998) });
     $('tlStudio').onclick = () => openInStudio(+$('tlSquare').value);
+    $('tlIsland').onclick = () => toCreator('island'); $('tlCity').onclick = () => toCreator('city');
     $('tlR16').onclick = exportR16; $('tlAsc').onclick = exportAsc; $('tlPng').onclick = exportPng; $('tlTill').onclick = exportTill;
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     viewer($('tlGl'));
@@ -87,9 +90,9 @@
     for (const k of ['cover', 'patch', 'psize', 'soft', 'ttalus']) { const el = box.querySelector(`[data-key=${k}]`); if (el) el.closest('label').classList.toggle('off', !(S.till > 0) || ((k === 'patch' || k === 'psize') && S.cover !== 'patchy')); }
     // Studio squares: up to 4 km, and no larger than the landscape.
     const sq = $('tlSquare'), was = +sq.value, ext = S.extent * 1000; sq.replaceChildren();
-    for (const s of [500, 1000, 2000, 4000]) if (s <= ext) sq.add(new Option(km(s), s));
+    for (const s of [250, 500, 1000, 2000, 4000]) if (s <= ext) sq.add(new Option(km(s), s));
     if (!sq.options.length) sq.add(new Option(km(ext), ext));
-    sq.value = [...sq.options].some((o) => +o.value === was) ? was : sq.options[Math.min(1, sq.options.length - 1)].value;
+    const pref = want || was; sq.value = [...sq.options].some((o) => +o.value === pref) ? pref : sq.options[Math.min(2, sq.options.length - 1)].value;
   }
   function change(patch) {
     if (patch.shape === 'island' && S.shape !== 'island' && !S.sea && patch.sea == null) patch.sea = 22; // an island needs a sea
@@ -314,6 +317,21 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
     try { leave(); await toStudio(r, side, nameFor(r.s)); }
     catch (e) { console.error(e); toast('The square could not be opened: ' + (e.message || e)); }
   }
+  /** The landscape handed to the Island or City Creator (island.js reads it from the island's `lab`: the lab's code). */
+  async function toCreator(kind) {
+    if (!R || !SH || !SH.picker || !window.OzoneProcUI || !window.OzoneIsland) return; const code = G.encode(R.s); leave();
+    await SH.picker('island', 'proc');
+    const I = window.OzoneIsland, cur = OzoneProcUI.state().island;
+    OzoneProcUI.set({ island: kind === 'city' ? I.settings({ ...(cur && cur.city ? cur : { city: { preset: 'harbour' } }), lab: code }) : I.settings({ lab: code }), size: 1000 });
+    toast(kind === 'city' ? 'City Creator on the Terrain Lab landscape' : 'Island Creator on the Terrain Lab landscape');
+  }
+  /** RANDOM (Studio's simplified start): a landscape drawn from a seed for a square `side` m across, made and opened in
+   *  Studio. It becomes the lab's own landscape too, so opening the lab shows it. */
+  async function randomStudio(side, seed, made) {
+    const s = G.random(seed || 1 + Math.floor(Math.random() * 999998), side); S = s; lsSet(STORE, JSON.stringify(S)); R = null;
+    toast('Making a random landscape…');
+    const r = await make(s, () => {}); R = r; if (made) made(s); await toStudio(r, side, nameFor(s)); return s;
+  }
   /** A project's terrain made again: true when the source is the lab's (projectstore.js asks every maker in turn). */
   function openSource(source, size, nm) {
     const s = G.parseSource(source); if (!s) return false;
@@ -325,7 +343,9 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
   }
 
   /* ------------------------------------------------------------------------------------------------ open and close */
-  function open() {
+  let want = 0; // the Studio square asked for when the lab was opened from Studio's simplified start
+  function open(o) {
+    want = (o && +o.side) || 0; if (want && S.extent * 1000 < want * 1.5) { S = G.settings({ ...S, extent: Math.ceil((want * 3) / 500) / 2 }); lsSet(STORE, JSON.stringify(S)); }
     if (!box) build();
     back = SH && SH.isHome && SH.isHome() ? 'home' : 'studio';
     if (SH && SH.closeHome) SH.closeHome(); document.body.dataset.lab = 'terrain'; if (SH && SH.sync) SH.sync();
@@ -341,5 +361,5 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
   function close() { const was = back; leave(); if (was === 'home' && SH && SH.home) SH.home(); }
 
   if (SH && SH.register) SH.register({ id: 'terrainlab', name: 'Terrain Lab', about: 'Erosion-based landscapes: noise worn down by rivers, rain and slumping, previewed in 3D, exported or opened in Studio', group: 'lab', icon: 'terrain', open });
-  window.OzoneTerrainLab = { open, close, openSource, isOpen: () => !!box && !box.hidden, state: () => ({ ...S }), set: (o) => change(o), result: () => R };
+  window.OzoneTerrainLab = { open, close, openSource, randomStudio, toCreator, isOpen: () => !!box && !box.hidden, state: () => ({ ...S }), set: (o) => change(o), result: () => R };
 })();

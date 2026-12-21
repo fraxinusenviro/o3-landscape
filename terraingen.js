@@ -57,6 +57,20 @@
     }
     return settings(o);
   }
+  /** RANDOM (1.98): settings drawn from a seed, for a landscape whose middle is a Studio square `side` metres across. The
+   *  landscape is about three squares wide, its nodes a metre or two apart, and its relief in proportion to its size, so
+   *  the square is a believable hillside, valley or upland rather than a cliff or a plain. Every draw is a valid lab
+   *  landscape: it opens in the lab as it is, and its id makes it again. */
+  function random(seed, side) {
+    const r = rng((seed | 0) * 7919 + 13), U = (a, b) => a + (b - a) * r(), pick = (a) => a[Math.floor(r() * a.length) % a.length];
+    side = clamp(+side || 500, 100, 4000);
+    const extent = clamp(Math.ceil((side * 3) / 500) / 2, 0.5, 8), grid = side <= 500 ? 768 : 1024; // about 2 m nodes for a small square, and quick to make
+    const shape = pick(['open', 'massif', 'massif', 'ridge', 'ridge', 'island']), till = r() < 0.5 ? U(2, 14) : 0;
+    return settings({ seed: 1 + Math.floor(r() * 999998), grid, extent, relief: clamp(extent * 1000 * U(0.04, 0.17), 50, 2500), shape, sea: shape === 'island' ? Math.round(U(14, 30)) : 0,
+      scale: U(1.8, 4.6), octaves: 7 + Math.floor(r() * 3), ridge: U(0.15, 0.9), warp: U(0.15, 0.9), valley: U(1.1, 2.3),
+      stream: Math.round(U(30, 75)), steps: 30, drops: U(0.6, 1.3), erode: U(0.25, 0.5), brush: 3, talus: Math.round(U(30, 38)), thermal: Math.round(U(6, 18)),
+      till, cover: pick(COVERS), patch: U(0.3, 0.8), psize: Math.round(U(150, 800)), soft: U(2, 5), ttalus: Math.round(U(26, 34)) });
+  }
   const sourceId = (o) => 'proc:terrain:' + encode(o);
   const parseSource = (s) => { const m = /^proc:terrain:([a-z0-9-]+)$/.exec(String(s || '')); return m ? decode(m[1]) : null; };
 
@@ -205,5 +219,5 @@
       surface: (x, z) => (level != null ? Math.max(height(x, z), level) : height(x, z)), floor: () => lo, stream: () => null, streams };
   }
 
-  return { FIELDS, GRIDS, SHAPES, SHAPE_LABEL, COVERS, COVER_LABEL, tillMap, settings, encode, decode, sourceId, parseSource, base, seaMask, generate, world };
+  return { FIELDS, GRIDS, SHAPES, SHAPE_LABEL, COVERS, COVER_LABEL, tillMap, settings, random, encode, decode, sourceId, parseSource, base, seaMask, generate, world };
 });

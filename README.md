@@ -94,6 +94,56 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.98.0: LiDAR worldwide, Studio's simple start, the City Creator's own tile, Terrain Lab hand-offs
+
+**LiDAR worldwide (`lidarsources.js`).** Real terrain is no longer held to Atlantic Canada. A square is read from the
+finest national service that covers it, each one a browser can reach directly:
+
+| Where | Source | Cell |
+|---|---|---|
+| Canada | NRCan HRDEM (WCS, then STAC COGs), as before | 1 m (2 m where 1 m is absent) |
+| United States | USGS 3DEP best available (ImageServer) | 1 m LiDAR in most places, ~10 m elsewhere |
+| France | IGN RGE ALTI (Géoplateforme WMS-R, raw float) | 1 m |
+| Netherlands | AHN DTM and DSM (PDOK WCS) | 0.5 m; the holes under buildings are filled from the ground round them |
+| England | Environment Agency LiDAR composite DTM (WCS, read in British National Grid) | 1 m |
+| Spain | IGN MDT05 from the PNOA LiDAR (WCS, ASCII grid) | 5 m |
+| Norway | Kartverket national DTM (WCS) | 1 m |
+| Japan | GSI DEM5A tiles | 5 m |
+| Anywhere else | Terrarium tiles on AWS (SRTM and others) | ~30 m, **not LiDAR** |
+
+The coverage is drawn on the map (finer is greener, 5 m amber), with a legend that flies to each country. The map opens
+on the world when no square has been placed. A square outside LiDAR says so before it loads. The badge, the details and
+the vertical datum name the source. The NS hydrography and NS layers are read only in Nova Scotia; OSM buildings anywhere.
+England's service limits how often it answers, and it could not be tested from the build machine: a square there falls
+back to the global terrain if it does not answer.
+
+**Studio's simple start.** New Project (Home ▸ Studio) asks the area of interest (250 m, 500 m, 1 km, 2 km), then:
+
+- **Real terrain** opens the LiDAR coverage map on its own (no projects, templates or other kinds of ground beside it),
+  the square at that size. *Back* returns to the simple start.
+- **Synthetic terrain** opens the **Terrain Lab** aimed at a square that size, or **Random**: a seed and settings drawn by
+  `terraingen.js random(seed, side)` (a landscape about three squares wide, relief in proportion), made in the lab's
+  worker and opened straight in Studio. It becomes the lab's own landscape, so opening the lab shows it.
+
+Everything the full start screen offered is one link away (*All the ways in*).
+
+**Terrain Lab hand-offs.** The lab's *Use this landscape* group opens it in Studio (as before, now from 250 m), or hands it
+to the **Island Creator** or the **City Creator**. The island's settings carry the landscape's code (`lab`; `:tl<code>`
+at the end of the island id):
+
+- An island takes the whole landscape as its ground, as wide as the landscape, at its nodes (up to 1,025). With no sea
+  of its own, the level that drowns the lower 60 % of its edge is the sea, and the outer tenth is taken under it, so the
+  island has a coast all round. The lab's erosion stands in for the island's own.
+- A city keeps its shore or river and builds on the landscape's relief, stretched over the city's map, in place of its
+  own hills.
+
+The island picker says when the ground is a lab landscape, and *Use generated ground* undoes it. The island worker is
+now kept between previews, so the landscape is made once, not on every change.
+
+**City Creator.** It has its own tile on Home (the link under Island is gone). In the island and city pane the preview
+stays in view while the settings scroll (on a narrow screen it sits on top, smaller). Closing a city or island trip that
+began from Home or a creator goes back to Home, not to the demonstration terrain behind it.
+
 ### 1.97.0: Glacial till in the Terrain Lab
 
 The Terrain Lab can lay **glacial till** over its bedrock before the erosion, and wear the two as different materials:

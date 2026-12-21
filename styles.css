@@ -28,6 +28,13 @@
 @keyframes mpspin{to{transform:rotate(360deg)}}
 .mp-note{margin:0;color:var(--muted);font-size:10px;line-height:1.45}
 .mp-map .leaflet-container{font:inherit}
+.mp-legend{background:#0d1a1be6;border:1px solid #86b9a37f;border-radius:4px;padding:4px 7px;color:#cfdbd3;font-size:10.5px;max-height:40vh;overflow:auto}
+.mp-legend summary{cursor:pointer;font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:#c9ee9d;font-weight:700;padding:2px 0}
+.mp-legend div{display:grid;grid-template-columns:repeat(2,auto);gap:0 10px;margin-top:3px}
+.mp-legend button,.mp-legend span{display:flex;align-items:center;gap:5px;background:none;border:0;color:inherit;font:inherit;padding:1px 0;text-align:left;cursor:pointer;white-space:nowrap}.mp-legend em{font-style:normal;color:#9eaead}
+.mp-legend span{cursor:default;color:#9eaead;grid-column:1/-1}.mp-legend button:hover{color:#fff}.mp-legend i{width:10px;height:10px;border-radius:2px;flex:0 0 10px;border:1px solid #0006}
+.map-picker.focus .mp-side,.map-picker.focus .mp-src,.map-picker.focus .mp-nav-tabs,.map-picker.focus #mpDemo{display:none!important}
+.map-picker.focus .mp-map{min-height:max(300px,48vh)}
 @media(max-width:700px){.map-picker{padding:0}.mp-card{border-radius:0;height:100%;padding:12px}.mp-head h2{font-size:16px}.mp-foot{grid-template-columns:1fr}.mp-actions{grid-column:1;grid-row:auto;justify-content:flex-end}.mp-note{display:none}}
 /* Hydrology & canopy controls */
 .select-row{display:flex;justify-content:space-between;align-items:center;color:#c8d4cb;margin:12px 0 4px;font-size:11px}
@@ -448,7 +455,7 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 .map-picker[data-src=proc] .mp-tools,.map-picker[data-src=proc] .mp-map,.map-picker[data-src=proc] .mp-foot,.map-picker[data-src=proc] .mp-main>.mp-note{display:none}
 .map-picker[data-src=planet] .mp-tools,.map-picker[data-src=planet] .mp-map,.map-picker[data-src=planet] .mp-foot,.map-picker[data-src=planet] .mp-main>.mp-note{display:none}
 .pw-pane{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(220px,42%) 1fr;gap:16px;overflow:auto}.pw-pane[hidden]{display:none}
-.pw-view{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pw-view{display:flex;flex-direction:column;gap:8px;min-width:0;position:sticky;top:0;align-self:start;z-index:2}
 #pwCanvas{width:100%;max-width:520px;aspect-ratio:1;border-radius:4px;border:1px solid var(--line);background:#0d1a1b;image-rendering:auto}
 .pw-facts{color:var(--ink);font-size:11.5px;letter-spacing:.3px}.pw-legend{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:10.5px}
 .pw-legend span{display:inline-flex;align-items:center;gap:5px}.pw-legend i{width:10px;height:10px;border-radius:2px;display:inline-block;border:1px solid #0006}
@@ -459,7 +466,7 @@ body[data-stick] .mobile-pad .dpad,body[data-stick] .mobile-pad .mobile-hint{dis
 .pw-formcard:hover{border-color:#9ecf7c}.pw-formcard.active{border-color:#c9ee9d;background:#2c4a3b;box-shadow:0 0 0 1px #c9ee9d inset}
 .pw-form #pwSeed{width:96px}.pw-form #pwName{width:200px}.pw-sliders label{flex:1 1 220px}.pw-sliders .range{flex:1;min-width:90px;margin:0}.pw-sliders output{min-width:44px;color:var(--ink);font-variant-numeric:tabular-nums}
 .pw-actions{justify-content:flex-end;margin-top:auto}.map-picker.busy .pw-form{pointer-events:none;opacity:.75}
-@media(max-width:860px){.pw-pane{grid-template-columns:1fr;overflow:visible}#pwCanvas{max-width:340px}.mp-src-tab small{display:none}}
+@media(max-width:860px){.pw-pane{grid-template-columns:1fr}.pw-view{background:#142722;padding-bottom:8px;box-shadow:0 10px 12px -10px #000c}#pwCanvas{width:auto;height:min(34vh,340px);max-width:100%;align-self:center}.pw-legend{max-height:3.2em;overflow:auto}.mp-src-tab small{display:none}}
 
 /* The small planet (planetview.js): its pane on the start screen, and the view itself over the engine. */
 #plCanvas{width:100%;max-width:448px;aspect-ratio:1;border-radius:6px;border:1px solid #47665c66;background:#05080c;cursor:grab;touch-action:none}
@@ -661,6 +668,8 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .mp-set-info{cursor:default;background:#ffffff05}
 @media(max-width:860px){.mp-nav{gap:10px;flex-wrap:wrap;padding:8px 10px}.mp-nav .mp-side-brand small{display:none}.mp-nav-tabs{order:3;flex-basis:100%;overflow-x:auto}.mp-body{flex-direction:column;overflow:auto}.mp-side{border-radius:0}.mp-src-thumb{height:56px}.mp-view{padding:12px}#mpProjSearch{width:100%}.pl-eco{flex-direction:column;align-items:flex-start}}
 .mp-body>.mp-main{min-height:0;overflow:auto}
+/* Stacked (portrait tablet, phone): the body scrolls as one, so the main pane keeps its height under the sidebar and the island or city preview sticks to the top as the settings scroll past (1.98). */
+@media(max-width:860px){.mp-body>.mp-main{flex:none;min-height:auto;overflow:visible}.mp-side{overflow:visible}.mp-body .pw-pane{overflow:visible;flex:none}}
 .mp-side-btn{font-size:10.5px;line-height:1.2;padding:0 6px;text-align:left}
 
 /* In the Studio the plan's head is one row: its title gives way to the mode tabs (the view tab already says Plan) */

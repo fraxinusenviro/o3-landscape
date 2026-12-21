@@ -935,7 +935,7 @@ function drawChannels(proj,view,time){if(!CHAN.net)return;const M=CHAN.mesh;comm
   gl.enable(gl.CULL_FACE);gl.bindVertexArray(null);}
 function updateChannelPanel(){const el=$('chanStats');if(!el)return;const s=CHAN.summary;
   if(!S.chan.on){el.textContent='Off: watercourses are drawn as ribbons on the terrain.';return;}
-  if(!s){el.textContent=S.source==='demo'?'':'No watercourses here at this channel size (load HRDEM to model them, or lower the smallest channel).';return;}
+  if(!s){el.textContent=S.source==='demo'?'':'No watercourses here at this channel size (load real terrain to model them, or lower the smallest channel).';return;}
   const pct=v=>Math.round(v/Math.max(1,s.lengthM)*100),u=s.units;
   el.innerHTML=`${s.reaches} reach${s.reaches===1?'':'es'} · ${Math.round(s.lengthM).toLocaleString()} m of channel · ${Math.round(s.positionShare*100)}% placed on a channel the DEM shows, ${Math.round(s.measuredShare*100)}% with its banks measured; the rest reconstructed<br>`+
     `Reach types: ${Object.entries(s.regimes).filter(([,v])=>v>0).map(([k,v])=>k+' '+pct(v)+'%').join(' · ')}<br>Units: ${Object.entries(u).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+pct(v)+'%').join(' · ')}`+

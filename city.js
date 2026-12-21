@@ -235,7 +235,8 @@
       const z=j*cell-span/2;
       for(let i=0;i<n;i++,k++){
         const x=i*cell-span/2,u=U(x,z),w=W(x,z);
-        const hills=rel*(Rk*.035*noise(x/(.8*Rk),z/(.8*Rk))+Rk*.012*n2(x/(.25*Rk),z/(.25*Rk)))+1.1*n3(x/90,z/90);
+        // Hills: the city's own noise, or a Terrain Lab landscape's relief stretched over the map (island.js labField).
+        const hills=o.labField?(.4+rel)*Rk*.06*o.labField(x/span,z/span)+.6*n3(x/90,z/90):rel*(Rk*.035*noise(x/(.8*Rk),z/(.8*Rk))+Rk*.012*n2(x/(.25*Rk),z/(.25*Rk)))+1.1*n3(x/90,z/90);
         let h,lv=NaN,edge=Infinity,bank=Infinity;
         if(coastLike){
           const d=shoreU(w)-u;edge=d;

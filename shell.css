@@ -41,13 +41,13 @@
 .oz-res b{display:block;font-size:13.5px;margin-bottom:2px}.oz-res small{display:block;font-size:11.5px;color:#9fb3ab;line-height:1.4}
 /* The second tier: Vegetation Lab, Terrain Lab, Asset Library, Scene Editor — four cards of one size, a picture of each tool
  * over its words, smaller than the three environments. */
-.oz-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.oz-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .oz-tool-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:120px auto;min-height:168px;border-radius:12px;overflow:hidden;border:1px solid #ffffff1c;background:#10221f;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
 .oz-tool-card:hover,.oz-tool-card:focus-within{transform:translateY(-2px);border-color:#c9ee9daa;box-shadow:0 14px 36px #0008}
 .oz-tool-pic{position:relative;display:block;padding:0;border:0;background:linear-gradient(160deg,#2c4a3a,#14261f);overflow:hidden;cursor:pointer}
 .oz-tool-pic span{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease}.oz-tool-card:hover .oz-tool-pic span{transform:scale(1.05)}
 .oz-tool-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#10221f00 55%,#10221f)}
-.oz-tool-card[data-tool=assets] .oz-tool-pic{background:linear-gradient(160deg,#3d423f,#1a1f1d)}.oz-tool-card[data-tool=scene] .oz-tool-pic{background:linear-gradient(160deg,#6f9a6a,#2c4a3a 60%,#1a2c26)}
+.oz-tool-card[data-tool=city] .oz-tool-pic{background:linear-gradient(160deg,#5b6f78,#1f2b30)}.oz-tool-card[data-tool=assets] .oz-tool-pic{background:linear-gradient(160deg,#3d423f,#1a1f1d)}.oz-tool-card[data-tool=scene] .oz-tool-pic{background:linear-gradient(160deg,#6f9a6a,#2c4a3a 60%,#1a2c26)}
 .oz-tool-body{display:flex;flex-direction:column;gap:7px;padding:14px 14px 13px 12px;min-width:0}
 .oz-tool-head{display:flex;align-items:center;gap:9px}.oz-tool-head>div{display:flex;flex-direction:column;gap:3px;min-width:0}
 .oz-tool-ic{flex:0 0 30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#c9ee9d;color:#081412}
@@ -55,9 +55,9 @@
 .oz-tool-head small{font-size:11.5px;font-weight:600;color:#c9ee9d}
 .oz-tool-body p{margin:0;font-size:11.5px;line-height:1.45;color:#b9cbc4}
 .oz-tool-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}.oz-tool-acts .ozh-btn{height:34px;padding:0 14px;font-size:11px;--env:#c9ee9d}.oz-tool-acts .oz-link{margin-left:0;font-size:11.5px}
-@media(max-width:1180px){.oz-tool-card{grid-template-rows:110px auto}}
+@media(max-width:1180px){.oz-tool-card{grid-template-rows:110px auto}.oz-tools{gap:10px}.oz-tool-body{padding:12px 11px 11px 10px}}
 @media(max-width:900px){.oz-tools{grid-template-columns:1fr}.oz-tool-card{grid-template-columns:minmax(0,38%) minmax(0,1fr);grid-template-rows:none;min-height:140px}.oz-tool-pic::after{background:linear-gradient(90deg,#10221f00 60%,#10221f)}.oz-tool-body p{font-size:11px}}
-@media(max-width:900px) and (orientation:landscape){.oz-tools{grid-template-columns:repeat(4,minmax(0,1fr))}.oz-tool-card{grid-template-columns:1fr;grid-template-rows:90px auto}.oz-tool-body p{display:none}}
+@media(max-width:900px) and (orientation:landscape){.oz-tools{grid-template-columns:repeat(5,minmax(0,1fr))}.oz-tool-card{grid-template-columns:1fr;grid-template-rows:90px auto}.oz-tool-body p{display:none}}
 @media(prefers-reduced-motion:reduce){.oz-tool-card,.oz-tool-pic span{transition:none}.oz-tool-card:hover{transform:none}}
 .oz-shelf>.oz-res-row{margin-top:4px}
 .oz-recent[data-env=scene] .oz-recent-env{color:#e7d38f}.oz-recent[data-env=scene] .oz-recent-pic{background:linear-gradient(150deg,#4d6b3f,#1b2a17)}
@@ -223,3 +223,24 @@ body[data-play] .ozs-overlay,body[data-play] .ozs-tip,html[data-kiosk] .ozs-over
 /* Home: the Update button (shell.js updateButton) — always there; brighter when a newer build is known */
 .ozh-update.due{background:#c6f08f;color:#10251b}.ozh-update.due:hover{background:#d6f7a8;color:#10251b}.ozh-update[disabled]{opacity:.7;cursor:progress}
 @media (max-width:900px){.oz-home-tools .ozh-update.due span{display:inline}}
+
+/* Studio's simple start (1.98): area of interest, then real or synthetic ground. */
+.oz-ss{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:#061415d9;backdrop-filter:blur(6px)}.oz-ss[hidden]{display:none}
+.oz-ss-card{width:min(860px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:22px 24px 18px;border-radius:14px;border:1px solid #ffffff1c;background:#10221f;box-shadow:0 30px 100px #000a;color:#e9f2ed}
+.oz-ss-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.oz-ss-head h2{margin:4px 0 0;font:700 24px/1.15 'Space Grotesk',system-ui,sans-serif;letter-spacing:.4px}
+.oz-ss-eyebrow{font-size:10.5px;letter-spacing:1.6px;color:#c9ee9d;font-weight:700}
+.oz-ss-x{width:36px;height:36px;border-radius:18px;border:1px solid #ffffff2b;background:transparent;color:#cfdbd3;font-size:20px;line-height:1}.oz-ss-x:hover{background:#ffffff14;color:#fff}
+.oz-ss-size{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.oz-ss-size>span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#9eaead;font-weight:700}.oz-ss-size small{flex-basis:100%;color:#9eaead;font-size:11.5px}
+.oz-ss-sizes{display:inline-flex;border:1px solid #86b9a37f;border-radius:9px;overflow:hidden}
+.oz-ss-sizes button{min-width:72px;height:38px;padding:0 14px;border:0;border-right:1px solid #86b9a355;background:transparent;color:#cfdbd3;font-weight:600;font-size:13px}.oz-ss-sizes button:last-child{border-right:0}
+.oz-ss-sizes button:hover{background:#ffffff10}.oz-ss-sizes button.active{background:#c9ee9d;color:#081412}
+.oz-ss-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.oz-ss-choice{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:12px;border:1px solid #ffffff1c;background:linear-gradient(160deg,#173229,#10221f)}
+.oz-ss-choice[data-kind=synthetic]{background:linear-gradient(160deg,#2a2f1f,#10221f)}.oz-ss-choice:hover{border-color:#c9ee9d88}
+.oz-ss-ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:#c9ee9d;color:#081412}
+.oz-ss-choice h3{margin:0;font:700 19px/1.1 'Space Grotesk',system-ui,sans-serif;color:#fff}.oz-ss-choice p{margin:0;font-size:12.5px;line-height:1.5;color:#b9cbc4}
+.oz-ss-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:4px}.oz-ss-acts .ozh-btn.ghost{background:transparent;color:#c9ee9d}
+.oz-ss-busy{margin:0;padding:10px 14px;border-radius:8px;background:#c9ee9d1c;border:1px solid #c9ee9d55;color:#dff3c6;font-size:12.5px}
+.oz-ss.busy .oz-ss-choices,.oz-ss.busy .oz-ss-size{opacity:.5;pointer-events:none}
+.oz-ss-foot{display:flex;justify-content:flex-end}.oz-ss-foot .oz-link{font-size:12px}
+@media(max-width:700px){.oz-ss{padding:0}.oz-ss-card{border-radius:0;height:100%;padding:16px}.oz-ss-choices{grid-template-columns:1fr}.oz-ss-head h2{font-size:20px}.oz-ss-sizes button{min-width:0;flex:1}.oz-ss-sizes{display:flex;width:100%}}

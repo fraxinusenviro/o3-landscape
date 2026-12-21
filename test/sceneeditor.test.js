@@ -69,13 +69,13 @@ test('layout, status and the other small parts', () => {
   for (const t of ['select', 'move', 'rotate', 'scale', 'place', 'scatter', 'erase']) assert.ok(C.TOOL_HINT[t], t);
 });
 
-test('Home: three environments, then the two Labs, the Library and the Scene Editor as a second tier with pictures', () => {
+test('Home: three environments, then the two Labs, the City Creator, the Library and the Scene Editor as a second tier with pictures', () => {
   assert.deepStrictEqual(SH.ENVIRONMENTS.map((e) => e.id), ['studio', 'island', 'planet']);
-  assert.deepStrictEqual(SH.HOME_TOOLS.map((t) => t.id), ['veglab', 'terrainlab', 'assets', 'scene']);
+  assert.deepStrictEqual(SH.HOME_TOOLS.map((t) => t.id), ['veglab', 'terrainlab', 'city', 'assets', 'scene']);
   for (const t of SH.HOME_TOOLS) { const f = path.join(__dirname, '..', t.pic); assert.ok(fs.existsSync(f), t.pic); assert.ok(fs.statSync(f).size < 70000, t.pic + ' is small'); assert.ok(read('sw.js').includes(`'./${t.pic}'`), t.pic + ' is cached'); assert.ok(t.action && t.about && t.tag); }
   assert.strictEqual(SH.environmentOf({ scene: true }), 'scene'); assert.strictEqual(SH.environmentOf({ scene: true, home: true }), 'home'); assert.strictEqual(SH.environmentOf({ scene: true, lab: true }), 'lab');
   const sh = read('shell.js'); assert.ok(sh.includes("scene: document.body.classList.contains('oz-scene')") && sh.includes('OzoneSceneEditor.openProject(r.id)') && sh.includes("SH.HOME_TOOLS.map(tool)"));
-  const css = read('shell.css'); assert.ok(/\.oz-tools\{[^}]*repeat\(4/.test(css) && /\.oz-env\{[^}]*min-height:clamp\(300px/.test(css), 'the second tier is four across and smaller than the environments');
+  const css = read('shell.css'); assert.ok(/\.oz-tools\{[^}]*repeat\(5/.test(css) && /\.oz-env\{[^}]*min-height:clamp\(300px/.test(css), 'the second tier is five across and smaller than the environments');
 });
 
 test('wiring: loaded after the Scene Designer, cached, off in a game page; reuses Studio and OzoneScene, no renderer of its own', () => {

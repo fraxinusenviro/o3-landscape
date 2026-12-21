@@ -12,6 +12,38 @@
   // EROSION (1.93; erosion.js): 0 to 100. An island saved without it has none, so it keeps the ground it always had; a new
   // island is given EROSION_DEFAULT where it is made (the picker, Home's New Island, the start screen's examples).
   const EROSION_DEFAULT = 60;
+  // TERRAIN LAB GROUND (1.98): `lab` is a Terrain Lab landscape's code (terraingen.js encode). An island takes the whole
+  // landscape as its ground, the island as wide as the landscape; a city builds on its relief and keeps its own water.
+  const LAB = /^sd\d+(-[a-z]{2}\d+)+$/;
+  const TGen = () => (typeof self === 'object' && self.OzoneTerrainGen) || (typeof require === 'function' ? require('./terraingen') : null);
+  let labMemo = { code: null, r: null };
+  function labLand(code) { // the landscape, made once and kept for the next call with the same code
+    if (labMemo.code === code) return labMemo.r;
+    const G = TGen(); if (!G) throw new Error('The Terrain Lab is not loaded');
+    const r = G.generate(G.decode(code)); let level = r.level;
+    // No sea of its own: the level that drowns the lower 60 % of its edge, so it is an island with a coast.
+    if (level == null) { const e = []; for (let i = 0; i < r.n; i++) e.push(r.H[i], r.H[(r.n - 1) * r.n + i], r.H[i * r.n], r.H[i * r.n + r.n - 1]); e.sort((a, b) => a - b); level = e[Math.floor(e.length * .6)]; }
+    labMemo = { code, r: { n: r.n, size: r.size, H: r.H, level, G } }; return labMemo.r;
+  }
+  /** The lab landscape on an n × n grid `span` m across (row 0 north): heights in metres above its sea, and the sea. */
+  function labGround(code, n, span) {
+    const L = labLand(code), m = L.n, H = new Float32Array(n * n), k0 = (m - 1) / (n - 1);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const fx = Math.min(m - 1.0001, i * k0), fy = Math.min(m - 1.0001, j * k0), a = Math.floor(fx), b = Math.floor(fy), u = fx - a, v = fy - b, q = b * m + a;
+      H[j * n + i] = (L.H[q] * (1 - u) + L.H[q + 1] * u) * (1 - v) + (L.H[q + m] * (1 - u) + L.H[q + m + 1] * u) * v - L.level;
+    }
+    // The outer tenth goes down under the sea, so the island has a coast all round and nothing runs off the map.
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.max(Math.abs(2 * i / (n - 1) - 1), Math.abs(2 * j / (n - 1) - 1)), t = clamp((r - .82) / .15, 0, 1), w = t * t * (3 - 2 * t), k = j * n + i; if (w > 0) H[k] -= (Math.max(0, H[k]) + 12) * w; }
+    const sea = L.G.seaMask(H, n, 0); for (let k = 0; k < n * n; k++) if (sea[k]) H[k] = Math.max(-95, H[k]);
+    return { H, sea };
+  }
+  /** For a city: the lab landscape's relief as a field over (−½…½)², −1 to 1 about its middle height. */
+  function labField(code) {
+    const L = labLand(code), m = L.n, V = L.H; let lo = Infinity, hi = -Infinity; for (const v of V) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const mid = (lo + hi) / 2, half = Math.max(1, (hi - lo) / 2);
+    return (u, v) => { const fx = clamp((u + .5) * (m - 1), 0, m - 1.0001), fy = clamp((v + .5) * (m - 1), 0, m - 1.0001), a = Math.floor(fx), b = Math.floor(fy), du = fx - a, dv = fy - b, q = b * m + a;
+      return ((V[q] * (1 - du) + V[q + 1] * du) * (1 - dv) + (V[q + m] * (1 - du) + V[q + m + 1] * du) * dv - mid) / half; };
+  }
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
     // A city: City Creator 2.0 (`v: 2` or a preset) or Atlantic Harbour 1.0 ({arch, density}).
@@ -20,7 +52,8 @@
       coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
-      erosion: num(o.erosion, 0, 100, 0),
+      erosion: LAB.test(o.lab||'')&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
+      ...(LAB.test(o.lab||'')?{lab:o.lab}:{}),
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
       mix: city?null:PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
   }
@@ -28,14 +61,14 @@
   // always had. Erosion is left out of a city's id: a city's ground is not eroded.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.lab?':tl'+o.lab:'');
   }
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,...rest] = s.split(':');
-    let c=null,c2=null,mix=null,erosion=0;
-    for(const t of rest){const e=/^e(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t);
-      if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
-    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion});
+    let c=null,c2=null,mix=null,erosion=0,lab=null;
+    for(const t of rest){const e=/^e(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t);
+      if(l)lab=l[1];else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -57,14 +90,14 @@
     return Math.min(1,sum/4);
   }
   function generate(p) {
-    const o = settings(p.island || p), D = o.diameter, span = D * 1.8;
-    if(o.city)return City.generate(p,o,names);
-    const n = D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
+    const o = settings(p.island || p), D = o.lab&&!o.city ? labLand(o.lab).size/1.8 : o.diameter, span = D * 1.8;
+    if(o.city)return City.generate(p,o.lab?{...o,labField:labField(o.lab)}:o,names);
+    const n = o.lab ? Math.min(1025, Math.max(513, labLand(o.lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
     const H = new Float32Array(count), sea = new Uint8Array(count), biome = new Uint8Array(count);
     const noise = PW.makeNoise(p.seed), ice = PW.makeNoise(p.seed+2741), soil = PW.makeNoise(p.seed+478);
     const angle = 3.14 * noise(.47,.28), ca = Math.cos(angle), sa = Math.sin(angle);
     const high = o.type==='highlands', low = o.type==='lowlands', granite = o.type==='granite';
-    const peak = (high?490:low?100:granite?210:265)*Math.sqrt(D/12000)*p.relief;
+    let peak = (high?490:low?100:granite?210:265)*Math.sqrt(D/12000)*p.relief;
     const target = Math.PI*(D/2/cell)**2;
     const X = i => i*cell-span/2;
     // Warped structural spine, drowned side valleys and elongated glacial relief.
@@ -100,12 +133,16 @@
       if(Math.abs(size-target)<best){best=Math.abs(size-target);cut=t;}
       if(size>target) lo=t; else hi=t;
     }
-    const area=flood(mid,true,cut,seen)*cell*cell/1e6;
+    let area=flood(mid,true,cut,seen)*cell*cell/1e6;
     flood(0,false,cut,sea);
     for(let k=0;k<count;k++) {
       const h=H[k]-cut;
       H[k]=h<0 ? Math.max(-95,h*peak*.65) : peak*(high?Math.tanh(h*1.9):h)*(.64+.36*Math.min(1,h*5));
     }
+    // A Terrain Lab landscape in place of the generated ground: its heights and sea; the mainland is all of its land.
+    if(o.lab){const g=labGround(o.lab,n,span);H.set(g.H);sea.set(g.sea);let land=0,hi=0;
+      for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}
+      area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
     // EROSION (erosion.js): rivers cut their valleys, rain carves gullies and fills the valley floors, steep ground slumps.
     // The sea is the base level and the coast stays where it is; the lakes, streams and biomes below follow the worn land.
     const eroded=o.erosion&&Ero?Ero.erode(H,n,cell,{strength:o.erosion/100,fixed:sea,seed:p.seed+911}):null;

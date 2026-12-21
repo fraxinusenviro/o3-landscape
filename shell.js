@@ -18,7 +18,7 @@
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
     { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
-    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], more: [['city','City Creator →','Generate a city: six starting cities, streets, periods and land use']] },
+    { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], },
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
   /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
@@ -27,6 +27,7 @@
   const HOME_TOOLS = [
     { id: 'veglab', name: 'Vegetation Lab', tag: 'Grow and tune plants', about: 'Trees, shrubs and ferns: architecture, foliage, growth stage and levels of detail — saved to the library.', action: 'Open Lab', pic: 'brand/home/lab.webp' },
     { id: 'terrainlab', name: 'Terrain Lab', tag: 'Erosion-based landscapes', about: 'Noise worn down by rivers, rain and slumping: previewed in 3D, exported as heightmaps or opened in Studio.', action: 'Open Lab', pic: 'brand/home/terrainlab.webp' },
+    { id: 'city', name: 'City Creator', tag: 'Streets, periods and land use', about: 'A city on its own ground: six starting cities, street plans, architecture periods and land use — then walk, drive or fly it.', action: 'Open City Creator', act: 'island:city', pic: 'brand/home/city.webp' },
     { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
     { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
   ];
@@ -154,6 +155,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     planet: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>', assets: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', veglab: '<path d="M12 21v-9"/><path d="M12 12c0-4 2-7 6-8 0 5-2 8-6 8zM12 15c0-3-2-5-6-6 0 4 2 6 6 6z"/>',
     update: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/><path d="M12 8v5l3 2"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>', perf: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-6"/>',
+    city: '<path d="M3 21h18M5 21V10l5-3v14M10 21V4h6v17M16 21v-9h3v9"/><path d="M12.5 8h1M12.5 11h1M12.5 14h1M7 13h1M7 16h1"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-2 4-4 2 2-4z"/>', terrain: '<path d="M3 18l6-10 4 6 2-3 6 7z"/>', water: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', fern: '<path d="M12 21V8"/><path d="M12 9c-3 0-5-2-6-5 3 0 5 2 6 5zM12 13c3 0 5-2 6-5-3 0-5 2-6 5zM12 17c-3 0-5-2-6-5 3 0 5 2 6 5z"/>',
     rock: '<path d="M4 18l3-8 5-4 5 3 3 9z"/><path d="M12 6l1 6-3 6M13 12l5 2"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', road: '<path d="M8 21L10 3M16 21L14 3M12 5v3M12 11v3M12 17v3"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     scene: '<path d="M3 18h18"/><path d="M6 18v-5M6 13l-2-3h4zM12 18V8M12 8l-3-4h6zM18 18v-4M18 14l-2-3h4z"/>',
@@ -180,14 +182,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   let lastWorlds = [];
   function closePicker() { const m = $('mapPicker'); if (m) m.hidden = true; }
   /** The picker, opened inside an environment: Studio offers its three terrain sources; Island and Planet are their own pane alone. */
-  async function picker(env, src) {
+  async function picker(env, src, opts) {
     const m = $('mapPicker'); if (!m || !ML()) return; m.dataset.env = env; hideHome(); if (env === 'studio') chooserDue = true;
-    await ML().open({ start: true }); if (window.OzoneProcUI) OzoneProcUI.show(src);
+    await ML().open({ start: true, ...(opts || {}) }); if (window.OzoneProcUI) OzoneProcUI.show(src);
     const t = $('mpTitle'), e = $('mpEyebrow');
     if (e) e.textContent = 'OZONE / ' + env.toUpperCase(); if (t) t.textContent = env === 'island' ? 'Generate an island or coastal city' : env === 'planet' ? 'Make a planet, then explore it' : 'New project: choose the ground';
   }
   const ACT = {
-    'studio:new': () => picker('studio', lsGet('ozone.studioSource') || 'real'),
+    'studio:new': () => studioStart(),
+    'studio:all': () => picker('studio', lsGet('ozone.studioSource') || 'real'),
     'studio:open': async () => { await picker('studio', 'real'); if (window.OzoneStart) OzoneStart.go('projects'); },
     // The Scene Designer's empty flat site (procworld.js emptySceneDialog; sceneobjects.js): no picker, straight into Objects.
     'studio:empty': () => { const SE = window.OzoneSceneEditor, UI = window.OzoneProcUI; if (SE) SE.openDialog(); else if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
@@ -204,6 +207,47 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     'planet:new': () => picker('planet', 'planet'),
     'planet:resume': () => resumePlanet(),
   };
+  /* STUDIO'S SIMPLE START (1.98). New Project from Home asks two things: how big the area is, and whether its ground is
+   * real or made. Real terrain opens the LiDAR coverage map to place the square; synthetic opens the Terrain Lab to design
+   * a landscape, or makes a random one (a seed and settings drawn by terraingen.js random()) and opens it straight in
+   * Studio. Everything else the full start screen offers is one link away. */
+  const AOI_SIZES = [[250, '250 m'], [500, '500 m'], [1000, '1 km'], [2000, '2 km']];
+  let startBox = null;
+  function studioStart() {
+    hideHome(); closePicker();
+    const size = () => +(lsGet('ozone.studioSize') || 500);
+    if (!startBox) {
+      const sizeRow = el('div', { class: 'oz-ss-sizes', role: 'radiogroup', 'aria-label': 'Area of interest' }, AOI_SIZES.map(([v, t]) => el('button', { type: 'button', role: 'radio', 'data-size': v, text: t, onclick: () => { lsSet('ozone.studioSize', String(v)); mark(); } })));
+      const mark = () => { for (const b of sizeRow.children) { const on = +b.dataset.size === size(); b.classList.toggle('active', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); } };
+      const say = el('p', { class: 'oz-ss-busy', hidden: true, role: 'status' });
+      const go = async (fn) => { try { await fn(); } catch (e) { console.error(e); say.hidden = false; say.textContent = 'That did not work: ' + (e.message || e); startBox.classList.remove('busy'); } };
+      const shut = () => { startBox.hidden = true; startBox.classList.remove('busy'); say.hidden = true; };
+      const real = () => go(async () => { shut(); lsSet('ozone.studioSource', 'real'); await picker('studio', 'real', { size: size(), focus: true }); const t = $('mpTitle'); if (t) t.textContent = 'Real terrain: place the square on the LiDAR map'; });
+      const lab = () => go(async () => { shut(); const TL = window.OzoneTerrainLab; if (!TL) throw new Error('the Terrain Lab did not load'); TL.open({ side: size() }); });
+      const random = () => go(async () => {
+        const TL = window.OzoneTerrainLab; if (!TL || !TL.randomStudio) throw new Error('the Terrain Lab did not load');
+        startBox.classList.add('busy'); say.hidden = false; say.textContent = `Drawing a random landscape for a ${SH.km(size())} square and wearing it down: a few seconds, up to a minute on a phone…`;
+        await TL.randomStudio(size(), 0, shut); shut();
+      });
+      startBox = el('div', { id: 'ozStudioStart', class: 'oz-ss', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ozSsTitle', hidden: true },
+        el('div', { class: 'oz-ss-card' },
+          el('div', { class: 'oz-ss-head' }, el('div', {}, el('div', { class: 'oz-ss-eyebrow', text: 'OZONE / STUDIO · NEW PROJECT' }), el('h2', { id: 'ozSsTitle', text: 'Where does the ground come from?' })),
+            el('button', { type: 'button', class: 'oz-ss-x', 'aria-label': 'Back to Home', title: 'Back to Home', text: '×', onclick: () => { shut(); showHome(); } })),
+          el('div', { class: 'oz-ss-size' }, el('span', { text: 'Area of interest' }), sizeRow, el('small', { text: 'A square this many metres a side, for either kind of ground.' })),
+          el('div', { class: 'oz-ss-choices' },
+            el('section', { class: 'oz-ss-choice', 'data-kind': 'real' }, el('span', { class: 'oz-ss-ic', html: icon('studio', 26) }), el('h3', { text: 'Real terrain' }),
+              el('p', { text: 'Surveyed ground from national LiDAR — Canada, the United States, France, the Netherlands, England, Spain, Norway and Japan — or global terrain (about 30 m) anywhere else. Place the square on the coverage map.' }),
+              el('div', { class: 'oz-ss-acts' }, el('button', { type: 'button', class: 'ozh-btn', onclick: real, text: 'Open the LiDAR map →' }))),
+            el('section', { class: 'oz-ss-choice', 'data-kind': 'synthetic' }, el('span', { class: 'oz-ss-ic', html: icon('terrain', 26) }), el('h3', { text: 'Synthetic terrain' }),
+              el('p', { text: 'An erosion-worn landscape from the Terrain Lab: design it yourself and open its middle in Studio, or let a random seed and settings choose one.' }),
+              el('div', { class: 'oz-ss-acts' }, el('button', { type: 'button', class: 'ozh-btn', onclick: lab, text: 'Design in Terrain Lab →' }), el('button', { type: 'button', class: 'ozh-btn ghost', onclick: random, text: '⚄ Random' })))),
+          say,
+          el('div', { class: 'oz-ss-foot' }, el('button', { type: 'button', class: 'oz-link', onclick: () => { shut(); ACT['studio:all'](); }, text: 'All the ways in: projects, templates, island or planet squares, the demonstration terrain →' }))));
+      startBox.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !startBox.classList.contains('busy')) { e.stopPropagation(); shut(); showHome(); } });
+      document.body.append(startBox); startBox._mark = mark;
+    }
+    startBox._mark(); startBox.hidden = false; startBox.querySelector('.oz-ss-size .active, .oz-ss-size button')?.focus({ preventScroll: true });
+  }
   /** The island last worked on, straight into Island Travel (its region is made again from its seed, in a worker). */
   async function resumeIsland(params) {
     const UI = window.OzoneProcUI, IU = window.IslandUI; if (!UI || !IU || !IU.travel) return picker('island', 'proc');
@@ -241,12 +285,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         el('div', { class: 'oz-env-ic', html: icon(E.id, 22) }), el('h2', { id: 'ozEnv_' + E.id, text: E.name.toUpperCase() }), el('p', { class: 'oz-env-tag', text: E.tag }), el('p', { class: 'oz-env-about', text: E.about }),
         el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label }))),
         E.more ? el('div', { class: 'oz-env-more' }, E.more.map(([k, label, title]) => el('button', { type: 'button', class: 'oz-link', title, onclick: () => ACT[E.id + ':' + k](), text: label }))) : null));
-    // The second tier: the Vegetation Lab, the Terrain Lab, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
-    const tool = (T) => { const r = SH.resource(T.id);
+    // The second tier: the Vegetation Lab, the Terrain Lab, the City Creator, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
+    const tool = (T) => { const r = T.act ? { open: () => ACT[T.act](), about: T.about } : SH.resource(T.id);
       return el('section', { class: 'oz-tool-card', 'data-tool': T.id, 'aria-labelledby': 'ozTool_' + T.id },
         el('button', { type: 'button', class: 'oz-tool-pic', tabindex: '-1', 'aria-hidden': 'true', disabled: !r, onclick: () => r && r.open() }, el('span', { style: `background-image:url(${T.pic})` })),
         el('div', { class: 'oz-tool-body' },
-          el('div', { class: 'oz-tool-head' }, el('span', { class: 'oz-tool-ic', html: icon({ assets: 'assets', veglab: 'veglab', terrainlab: 'terrain' }[T.id] || 'scene', 17) }), el('div', {}, el('h3', { id: 'ozTool_' + T.id, text: T.name }), el('small', { text: T.tag }))),
+          el('div', { class: 'oz-tool-head' }, el('span', { class: 'oz-tool-ic', html: icon({ assets: 'assets', veglab: 'veglab', terrainlab: 'terrain', city: 'city' }[T.id] || 'scene', 17) }), el('div', {}, el('h3', { id: 'ozTool_' + T.id, text: T.name }), el('small', { text: T.tag }))),
           el('p', { text: T.about }),
           el('div', { class: 'oz-tool-acts' }, el('button', { type: 'button', class: 'ozh-btn', disabled: !r, title: r ? r.about : 'Not available in this build', onclick: () => r.open(), text: T.action }),
             T.more && r && r.newScene ? el('button', { type: 'button', class: 'oz-link', onclick: () => r.newScene(), text: T.more + ' →' }) : null))); };
@@ -382,7 +426,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   SH.register({ id: 'settings', name: 'Settings', about: 'Graphics, performance and what this browser keeps', group: 'app', icon: 'gear', open: startView('settings') });
   SH.register({ id: 'help', name: 'Help', about: 'Controls, documentation and credits', group: 'app', icon: 'help', open: () => { hideHome(); if (window.OzoneAbout && OzoneAbout.open) OzoneAbout.open(); else { const h = $('helpButton'); if (h) h.click(); } } });
 
-  Object.assign(SH, { home: showHome, closeHome: hideHome, isHome: () => state.home, environment: () => document.body.dataset.env, sync, picker, resumeIsland, resumePlanet,
+  Object.assign(SH, { home: showHome, closeHome: hideHome, isHome: () => state.home, environment: () => document.body.dataset.env, sync, picker, studioStart, resumeIsland, resumePlanet,
     designEnvironment: () => DE.id, setDesignEnvironment: setDesignEnv, toggleExplore, chooseDesignEnvironment: () => chooser(true), refresh: () => { if (state.home) renderHome(); } });
   sync();
 })();

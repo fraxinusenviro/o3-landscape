@@ -6,20 +6,24 @@
   const mix=$('pwForest').parentElement,oldParent=mix?.parentElement;
   const home=mix?.nextSibling;
   let last,job,revision=0,displayed,regionalMap;
+  // One worker kept between jobs (1.98): an island or city on a Terrain Lab landscape makes that landscape once, in the
+  // worker, and every change after it reuses it. A job still running when the settings change is stopped with its worker.
+  let pool=null;const worker=()=>pool||(pool=new Worker('islandworker.js'));
+  const drop=w=>{if(!w)return;w.terminate();if(pool===w)pool=null;};
   function region(p){
     const key=JSON.stringify([p.seed,p.relief,p.forest,{...p.island,x:0,z:0,auto:true}]);
     if(job?.key===key)return job.promise;
-    if(job?.worker){job.worker.terminate();job.cancel();}
+    if(job?.worker){drop(job.worker);job.cancel();}
     const entry=job={key};
     entry.promise=new Promise((resolve,reject)=>{
       entry.cancel=()=>reject(new Error('Settings changed'));
       function fallback(){
-        entry.worker?.terminate();entry.worker=null;
+        drop(entry.worker);entry.worker=null;
         try{resolve(I.generate(p));}catch(e){reject(e);}
       }
       try{
-        const w=entry.worker=new Worker('islandworker.js');
-        w.onmessage=e=>{w.terminate();entry.worker=null;resolve(e.data);};
+        const w=entry.worker=worker();
+        w.onmessage=e=>{entry.worker=null;resolve(e.data);};
         w.onerror=e=>{e.preventDefault();fallback();};
         w.postMessage(p);
       }catch(e){fallback();}
@@ -27,6 +31,7 @@
     entry.promise.catch(()=>{if(job===entry)job=null;});
     return entry.promise;
   }
+  $('isLabOff')?.addEventListener('click',()=>{const o=UI.state().island;if(!o)return;const {lab,...rest}=o;UI.set({island:I.settings({...rest,erosion:rest.city?rest.erosion:I.EROSION_DEFAULT})});});
   function sync(p){
     revision++;
     const o=p.island;
@@ -44,6 +49,9 @@
     last=o;
     const city=o.city;
     $('isGenerator').value=city?'city':'island';
+    // A Terrain Lab landscape as the ground (island.js `lab`): said, and undone with one button.
+    { const G=window.OzoneTerrainGen,ls=o.lab&&G?G.decode(o.lab):null;$('isLab').hidden=$('isLabOff').hidden=!ls;
+      if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Ground: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
     for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
     $('cityControls').hidden=!city;
     $('isTravel').textContent=city?'Travel city':'Travel island';

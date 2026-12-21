@@ -25,7 +25,10 @@
     const A=g.city?.activity;if(!A)return null;
     const details=opts.details||{};
     const rnd=random(opts.seed??(g.roads.length*7919+13));
-    const height=world.height,deckY=world.sampleY||height;
+    const height=world.height,deckY=world.sampleY||height,footY=world.footY||height;
+    // KNOCKED OUT (2.0, cityphysics.js): lamps and parked cars a vehicle hit, by their place in the city's lists; they are
+    // drawn as wreckage instead, and do not come back.
+    const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const R=g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),bridge:!!r.bridge,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
@@ -83,15 +86,23 @@
       if(staticAt&&Math.hypot(staticAt[0]-x,staticAt[1]-z)<60)return false;
       staticAt=[x,z];
       const pick=(src,step,build)=>{const v=[];for(let k=0;k<src.length;k+=step){const px=src[k],pz=src[k+1];if(Math.abs(px-x)<STATIC&&Math.abs(pz-z)<STATIC)build(v,src,k,px,pz);}return new Float32Array(v);};
-      out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>v.push(px,height(px,pz),pz,s[k+2],0,0));
-      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>v.push(px,height(px,pz),pz,s[k+2],s[k+3],0));
+      out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>{if(!gone.lamps.has(k))v.push(px,footY(px,pz),pz,s[k+2],0,0);});
+      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,height(px,pz),pz,s[k+2],s[k+3],0);});
       counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/STRIDE;
       // Facade parts nearer still: they are small.
       for(const k in details){const src=details[k],v=[];for(let i=0;i<src.length;i+=STRIDE)if(Math.abs(src[i]-x)<DETAIL&&Math.abs(src[i+2]-z)<DETAIL)for(let j=0;j<STRIDE;j++)v.push(src[i+j]);out[k]=new Float32Array(v);counts[k]=v.length/STRIDE;}
       return true;
     }
-    function update(dt,x,z,hour){
-      dt=clamp(dt||0,0,.25);hourNow=hour;refresh(x,z);
+    // What a driven vehicle and the wreckage stand in: [x, z, radius] (2.0). Cars stop short of them, people wait.
+    let avoid=[];
+    const placeOf=(c)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95;return [px-hz*lane,pz+hx*lane,hx,hz];};
+    function blockedAhead(X,Z,hx,hz,reach,width){
+      let gap=Infinity;
+      for(const [ax,az,ar] of avoid){const dx=ax-X,dz=az-Z,along=dx*hx+dz*hz,across=Math.abs(dz*hx-dx*hz);if(along>-1&&along<reach&&across<width+ar)gap=Math.min(gap,along-ar);}
+      return gap;
+    }
+    function update(dt,x,z,hour,obstacles){
+      dt=clamp(dt||0,0,.25);hourNow=hour;refresh(x,z);avoid=obstacles||[];
       const [tf,pf]=rhythm(hour,!!A.rhythm);
       const wantCars=near.length?Math.min(360,Math.round(A.traffic/100*20*tf*nearKm)):0;
       const wantPeople=near.length?Math.min(560,Math.round(A.pedestrians/100*26*pf*nearKm)):0;
@@ -110,11 +121,13 @@
         let target=SPEED[r.cls]*(.85+.15*((c.variant%3)/2));
         if(left<20)target=Math.min(target,4+left*.35);
         if(lead){const gap=Math.abs(lead.s-c.s)-c.len-1.5;if(gap<20)target=Math.min(target,Math.max(0,lead.v*(gap<6?.4:1),gap<2?0:gap*.6));}
+        if(avoid.length){const [X,Z,hx,hz]=placeOf(c),gap=blockedAhead(X,Z,hx,hz,26,1.3)-c.len/2-2;if(gap<24)target=Math.min(target,Math.max(0,gap*.55));}
         c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;
         if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
       });
       for(const p of people){
         if(p.pause>0){p.pause-=dt;continue;}
+        if(avoid.length){const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side;if(blockedAhead(px-dz*o,pz+dx*o,dx*p.dir,dz*p.dir,3.5,.5)<2.5){p.pause=1.5;continue;}}
         const r=R[p.i];p.s+=p.dir*p.v*dt;p.phase+=p.v*dt*2.1;
         if(p.s>r.len||p.s<0){const over=p.s>r.len?p.s-r.len:-p.s;if(rnd()<.8)onward(p,over);else{p.dir=-p.dir;p.s=clamp(p.s,0,r.len);}}
         else if(rnd()<dt*.02)p.pause=2+6*rnd();
@@ -133,13 +146,31 @@
       out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,r.bridge?deckY(X,Z):height(X,Z),Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.v],j);});
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
-        a.set([X,r.bridge?deckY(X,Z):height(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase],j);});
+        a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase],j);});
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,height(X,Z),Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);});
       counts.cars=cars.length;counts.people=people.length;
       return statics(x,z);
     }
-    return {update,out,counts,setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
+    /** What is within r of (x, z), for knocks (cityphysics.js collide): cars and people on the move, buses and trams,
+     *  lamps and parked cars; each with its place, heading, velocity and a ref for remove(). */
+    function nearby(x,z,r){
+      const list=[],in_=(px,pz)=>Math.abs(px-x)<r&&Math.abs(pz-z)<r;
+      for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(in_(X,Z))list.push({kind:'car',x:X,y:R[c.i].bridge?deckY(X,Z):height(X,Z),z:Z,h:Math.atan2(hz,hx),vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+(c.len>5?8:0),ref:{list:cars,o:c}});}
+      for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
+        if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.variant,ref:{list:people,o:p}});}
+      for(let j=0;j<out.transit.length;j+=STRIDE){const X=out.transit[j],Z=out.transit[j+2];if(in_(X,Z))list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h:out.transit[j+3],vx:0,vz:0,len:out.transit[j+4]>15.5?13:6});}
+      for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}
+      for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(!gone.parked.has(k)&&in_(X,Z))list.push({kind:'parked',x:X,y:height(X,Z),z:Z,h:A.parked[k+2],variant:A.parked[k+3],len:2.2,ref:{set:gone.parked,k}});}
+      return list;
+    }
+    /** Take a thing near() gave from the street: a car or a person leaves its list, a lamp or a parked car is gone for good. */
+    function remove(ref){
+      if(!ref)return;
+      if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);}
+      else if(ref.set){ref.set.add(ref.k);staticAt=null;}
+    }
+    return {update,out,counts,near:nearby,remove,setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
       get hour(){return hourNow;},agents:{cars,people,transit},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,

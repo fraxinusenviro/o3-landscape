@@ -19,6 +19,8 @@
   uniform float detailed;
   uniform vec3 vehicleOrigin;
   uniform mat3 vehicleAxes;
+  // A loose body's rotation (cityphysics.js): a car rolled over, a person thrown, a lamp or a tree fallen. Identity else.
+  uniform mat3 tilt;
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
@@ -99,7 +101,7 @@
       vec3 q=pos*tree.w;
       q.xz=yaw*q.xz;
       q.x+=.024*tree.w*pos.y*pos.y*sin(clock*1.7+tree.z+pos.y*6.);
-      world=tree.xyz+q;
+      world=tree.xyz+tilt*q;
       colour=mix(vec3(.13,.29,.18),vec3(.32,.46,.18),mod(species.x,2.))*(.73+.45*species.y);
       weights=vec4(mat.x,mod(species.x,2.),pos.y,0.);
     }
@@ -115,15 +117,16 @@
       float h=tree.w*(1.-smoothstep(244.,350.,range));
       if(detailed>.5&&range<93.){gl_Position=vec4(0.,0.,2.,1.);return;}
       float crown=mix(pos.x,params.x,broad);
-      world=tree.xyz+vec3(crown,mix(pos.y,params.y,broad),mix(pos.z,params.z,broad))*h;
+      vec3 o=vec3(crown,mix(pos.y,params.y,broad),mix(pos.z,params.z,broad))*h;
       colour=mix(vec3(.12,.26,.16),vec3(.31,.45,.17),broad);
       colour*=.67+.56*species.y;
       colour*=.68+.43*pos.y;
       if(tint.r>.5){
         float variation=sin(dot(tree.xz,vec2(.52,.84))+pos.y*22.+pos.z*12.);
-        world.xz+=vec2(pos.x,pos.z)*h*.24*variation;
-        world.x+=species.y*.08*h*pos.y;
+        o.xz+=vec2(pos.x,pos.z)*h*.24*variation;
+        o.x+=species.y*.08*h*pos.y;
       }
+      world=tree.xyz+tilt*o;
       if(tint.r<.5)colour=vec3(.27,.2,.14);
     }
     if(kind==12){
@@ -138,8 +141,8 @@
         if(mat.y!=0.&&species.y>=0.)q.x+=((part>6.5?.86:1.42)-q.y)*.42*sin(species.y)*mat.y;
       }
       if(part<4.5&&v>7.5&&v<15.5)q.x*=1.23;
-      q.xz=yaw*q.xz;world=tree.xyz+q;
-      data=params;data.xz=yaw*data.xz;
+      q.xz=yaw*q.xz;world=tree.xyz+tilt*q;
+      data=params;data.xz=yaw*data.xz;data=tilt*data;
       int i=int(mod(v,8.));
       const vec3 PAINT[8]=vec3[8](vec3(.70,.71,.72),vec3(.06,.065,.07),vec3(.86,.86,.84),vec3(.55,.07,.06),vec3(.12,.22,.45),vec3(.35,.36,.37),vec3(.12,.26,.18),vec3(.66,.58,.44));
       const vec3 SHIRT[8]=vec3[8](vec3(.75,.2,.17),vec3(.2,.35,.6),vec3(.85,.83,.78),vec3(.15,.15,.17),vec3(.3,.5,.3),vec3(.85,.62,.2),vec3(.5,.3,.55),vec3(.55,.6,.65));
@@ -410,7 +413,10 @@
           vec2 joint=abs(fract(p.xz/1.65)-.5);
           float seams=(1.-smoothstep(.007,.023+fp,min(joint.x,joint.y)))*mgVis(.24,fp);
           float curb=1.-smoothstep(.06,.16+fp,abs(edge-.15));
-          c=mix(c,vec3(.62,.61,.57)*(.94+.1*macro-.18*seams+.19*curb),apron);
+          // Each sidewalk flag its own shade, a few stained (2.0).
+          float flag=fract(sin(dot(floor(p.xz/1.65),vec2(41.3,17.9)))*4375.85);
+          float stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
+          c=mix(c,vec3(.62,.61,.57)*(.94+.1*macro-.18*seams+.19*curb)*(.94+.09*flag-stain),apron);
         }
         float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
         if(shoulder>.0){
@@ -421,12 +427,35 @@
             asphalt=mix(asphalt,material(uv,dx*.126,dy*.126,6.,mask)*.79,near*(.45+.52*macro));
           }
           vec3 lane=mix(gravel,asphalt,paved*road);
-          float stripe=(1.-smoothstep(.042,.088+fp,abs(edge+.38)))*mgVis(.4,fp);
+          float stripe=city?0.:(1.-smoothstep(.042,.088+fp,abs(edge+.38)))*mgVis(.4,fp);
           lane=mix(lane,vec3(.87,.86,.76),stripe*paved*.76);
           float grit=noise(p.xz*13.)*mgVis(.15,fp);
           float wear=(noise(p.xz*.9)-.5)*.14*(1.-smoothstep(16.,75.,d));
           lane*=.96+wear+.11*grit;
+          if(city){
+            // CITY ASPHALT (2.0): crack networks in places, darker patches of newer asphalt, the polished tyre paths and the
+            // oil line down the middle of the lane.
+            float field=smoothstep(.5,.64,noise(p.xz*.045+7.));
+            float crack=(1.-smoothstep(.006,.02+fp*.5,abs(noise(p.xz*.42)-.5)))*field*mgVis(.35,fp);
+            vec2 cell=floor(p.xz/vec2(3.2,2.4));
+            float patchy=step(.9,fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453))*smoothstep(.55,.7,noise(p.xz*.03));
+            float tyres=exp(-pow((edge+1.05)/.35,2.))+exp(-pow((edge+2.75)/.35,2.));
+            float oil=exp(-pow((edge+1.9)/.25,2.))*noise(p.xz*.6);
+            lane*=(1.-.38*crack)*(1.-.07*tyres*paved)*(1.-.12*oil*paved);
+            lane=mix(lane,lane*.7,patchy*paved);
+          }
           c=mix(c,lane*det,shoulder);
+          // CURB AND GUTTER (2.0): the concrete gutter pan at the kerb's foot, its joint with the asphalt, and the grime
+          // that gathers in it.
+          if(city&&kind==0&&edge<.02&&edge>-.62){
+            float pan=smoothstep(-.5,-.44,edge);
+            float joint=(1.-smoothstep(.012,.03+fp,abs(edge+.45)))*mgVis(.2,fp);
+            float cut=(1.-smoothstep(.008,.02+fp,abs(fract(p.x*.33+p.z*.33)-.5)*2.))*mgVis(.3,fp)*.4;
+            float grime=(1.-smoothstep(-.2,0.,edge))*(.6+.4*noise(p.xz*2.3));
+            vec3 g=vec3(.58,.57,.53)*(.92+.1*macro)*(1.-.22*grime)*(1.-.25*cut);
+            c=mix(c,g*det,pan*paved);
+            c*=1.-.35*joint*paved;
+          }
         }
         if(city&&kind==0&&max(abs(p.x-cityBox.x),abs(p.z-cityBox.y))<cityBox.z){
           float side=2.*cityBox.z;
@@ -712,7 +741,7 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -727,7 +756,8 @@
     // Street life and night lighting (cityactivity.js) for a City Creator 2.0 city: none for Atlantic Harbour or an island.
     const lampLight=g.city?lampOverlay(gl,g):null;
     gl.uniform1i(gl.getUniformLocation(prog,'cityLight'),lampLight?3:1);
-    const life=g.city?.activity&&root.OzoneCityActivity?root.OzoneCityActivity.create(g,{height:surface.height,sampleY:(x,z)=>surface.sample(x,z).y}):null;
+    // People and lamps stand on the sidewalk's kerb (islandtravel.js sample: footY), cars on the road (height).
+    const life=g.city?.activity&&root.OzoneCityActivity?root.OzoneCityActivity.create(g,{height:surface.height,sampleY:(x,z)=>surface.sample(x,z).y,footY:(x,z)=>surface.sample(x,z).y}):null;
     gl.uniform1f(U.cityLighting,life?life.lighting:.7);gl.uniform1f(U.commerce,life?life.commerce:.5);
     // High dynamic range and the Studio's tone curve: the shared post kit (post.js) on this context. The scene is drawn
     // into a multisampled half-float target; what is above white (the sun's disc) is kept and bloomed, and the composite
@@ -750,13 +780,16 @@
     const quality=gl.getUniformLocation(prog,'detailed');
     // Reuse the Studio skeleton for both detailed levels. Only instance
     // buffers change as new 8 m cells enter the active view.
-    const models=[];
-    if(detailed)for(const species of ['rspruce','smaple','hemlock','wbirch']){
+    const models=[],modelVerts=[];
+    // A city adds red maple (model 5) and witherod shrubs (7) for its streets, parks and yards (islandtravel.js tree);
+    // a model's odd number marks it broadleaf, as the crowns read it.
+    if(detailed)for(const species of ['rspruce','smaple','hemlock','wbirch',...(g.city?[null,'rmaple',null,'witherod']:[])]){
       const V=root.VegTrees;
+      if(!species){models.push(null,null);modelVerts.push(null,null);continue;}
       const skeleton=V.growTree(V.resolveTreeParams(species,{seed:4211}));
       for(const lod of [1,2]){
         const vertices=V.meshTree(skeleton,lod,.35).array();
-        models.push(plantMesh(vertices));
+        models.push(plantMesh(vertices));modelVerts.push(vertices);
       }
     }
     function plantMesh(vertices){
@@ -819,7 +852,7 @@
     let lifeTime=0;
     function drawStreet(s,time,ex,ez){
       const dt=lifeTime?Math.min(.25,(time-lifeTime)/1000):0;lifeTime=time;
-      const moved=life.update(dt,ex,ez,Number.isFinite(s.hour)?s.hour:12),o=life.out;
+      const moved=life.update(dt,ex,ez,Number.isFinite(s.hour)?s.hour:12,obstacles),o=life.out;
       // Buses and trams share one array: split it by the tram flag in the variant.
       let bus=o.transit,tram=null;
       if(o.transit.length){const b=[],t=[];for(let i=0;i<o.transit.length;i+=6)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+6));bus=new Float32Array(b);tram=new Float32Array(t);}
@@ -832,6 +865,75 @@
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
       }
       stats.life=life.counts;
+    }
+    /* KNOCKS AND WRECKAGE (2.0, cityphysics.js). After each step of the controller, collide() finds what the driven
+     * vehicle touched among the street life near it and the loose bodies, the knock goes back to the vehicle
+     * (islandtravel.js impulse), what was hit leaves the street and becomes a loose body: a car shoved, spun or rolled, a
+     * person thrown, a lamp falling. A tree the controller snapped (its events) falls too, and the forest blocks it stood
+     * in are made again without it. Each body is drawn by its own rotation (the tilt uniform). */
+    const PH=root.OzoneCityPhysics,I3=[1,0,0,0,1,0,0,0,1];
+    gl.uniformMatrix3fv(U.tilt,false,I3);
+    const loose=PH?PH.world({ground:(x,z)=>surface.sample(x,z).y,wall:surface.wallHit}):null;
+    let obstacles=[];
+    const wreckMeshes={},looseGfx=new Map();
+    function wreckMesh(kind){
+      if(wreckMeshes[kind])return wreckMeshes[kind];
+      const M=root.OzoneCityActivity.meshes(),verts=M[kind];
+      const mesh=make(verts,grid),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(6));
+      attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);gl.bindVertexArray(null);
+      return wreckMeshes[kind]={...mesh,instances,vertices:verts.length/M.VERTEX};
+    }
+    function fellTree(e){
+      const t=e.tree,fall=PH.hinge('tree',t.x,t.y,t.z,0,e.vx||1,e.vz||0,Math.max(.25,Math.min(1.6,e.speed/t.h*.45)),{L:t.h,tree:t});
+      loose.add([fall]);
+      // The blocks the stem stood in are made again without it.
+      for(const k of ['f/'+Math.floor(t.i/16)+'/'+Math.floor(t.j/16),'d/'+Math.floor(t.i/32)+'/'+Math.floor(t.j/32)]){
+        const m=cache.get(k);if(!m)continue;if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}cache.delete(k);
+      }
+      last='';farKey='';
+    }
+    const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
+    function collide(ctl,dt){
+      if(!loose)return;
+      const s=ctl.s;
+      for(const e of s.events||[])if(e.type==='tree'&&e.tree)fellTree(e);
+      if(s.mode==='drive'&&!s.touring){
+        const things=life?life.near(s.x,s.z,34):[];
+        const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200},things,loose.bodies);
+        if(r.hits.length){
+          ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
+          for(const ref of r.remove)life&&life.remove(ref);
+          loose.add(r.spawn);
+          const top=r.hits.reduce((a,h)=>h.speed>a.speed?h:a);
+          s.message=top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':HIT[top.kind]||'';
+        }
+      }
+      loose.update(dt,s.x,s.z);
+      obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
+      for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
+      // Graphics of bodies that are gone.
+      for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}looseGfx.delete(id);}
+    }
+    function drawLoose(full){
+      if(!loose||!loose.bodies.length)return;
+      for(const b of loose.bodies){
+        const {origin,R}=PH.pose(b);
+        gl.uniformMatrix3fv(U.tilt,false,[R[0],R[3],R[6],R[1],R[4],R[7],R[2],R[5],R[8]]);
+        if(b.kind==='tree'){
+          const t=b.tree,inst=new Float32Array([t.x,t.y,t.z,t.h,t.model,t.tone]);
+          let gfx=looseGfx.get(b.id);
+          if(!gfx){gfx=[make(inst,crowns,true)];if(detailed&&modelVerts[t.model*2]){const pm=plantMesh(modelVerts[t.model*2]);gl.bindBuffer(gl.ARRAY_BUFFER,pm.b);gl.bufferData(gl.ARRAY_BUFFER,inst,gl.STATIC_DRAW);gfx.push(pm);}gl.bindVertexArray(null);looseGfx.set(b.id,gfx);}
+          gl.uniform1i(U.kind,2);gl.bindVertexArray(gfx[0].vao);gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,1);
+          if(gfx[1]&&full){gl.uniform1i(U.kind,4);gl.bindVertexArray(gfx[1].vao);gl.drawArraysInstanced(gl.TRIANGLES,0,gfx[1].vertices,1);}
+          continue;
+        }
+        if(!root.OzoneCityActivity)continue;
+        const m=wreckMesh(b.kind==='bus'?'bus':b.kind);
+        gl.uniform1i(U.kind,12);
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
+        gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);
+      }
+      gl.uniformMatrix3fv(U.tilt,false,I3);
     }
     // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
     // or a walker; and the riders (figure.js). A skinned model is re-skinned on the processor each frame it is seen and
@@ -889,6 +991,26 @@
       // The rider (the ATV's): the figure chosen, else the Trail rider, seated as on the globe (figure.js ride).
       const seat=RIG.riderSeat(spec),M=seat&&F&&s.riderModel?.();
       if(M){const P=F.ride(M,time/1000,seat);if(P)drawSkinned(M,B,origin,RIG.riderPlace(P));}
+    }
+    /* THE WALKER SEEN (2.0). On foot with the third-person view on, the figure chosen (figure.js: the Trail rider, the
+     * trooper…) walks where the eye is: idle standing, its walk and its run blended by the speed and paced by the ground
+     * covered, so its feet keep to the ground; facing the way the eye looks, its soles on the ground (the kerb included). */
+    const gait={amp:0,dist:0,idle:0,t:0};
+    function walkerBack(s){
+      let b=4.2;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
+      for(let d=.6;d<=4.2;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25)){b=Math.max(.6,d-.4);break;}
+      return b;
+    }
+    function drawWalker(s,time){
+      const F=root.OzoneFigure,M=F&&s.riderModel?.();if(!M)return;
+      const dt=gait.t?Math.min(.1,(time-gait.t)/1000):0;gait.t=time;
+      const v=Math.abs(s.speed||0),C=M.clips,pace=M.spec.pace||1.4*(M.tall*M.scale)/1.8;
+      gait.amp+=((v>.15?1:0)-gait.amp)*Math.min(1,dt*8);gait.dist+=v*dt;gait.idle+=dt;
+      const run=Math.max(0,Math.min(1,(v-NAV.WALK*1.2)/(NAV.RUN-NAV.WALK*1.2))),cyc=gait.dist/(pace*(1+run*.6)),ph=cyc-Math.floor(cyc),it=gait.idle%C.idle.dur;
+      F.skin(M,[[C.idle,it,1-gait.amp],[C.walk,(ph+C.walk.lead)%1*C.walk.dur,gait.amp*(1-run)],[C.run,(ph+C.run.lead)%1*C.run.dur,gait.amp*run]],false,null,{amp:gait.amp,run,idle:C.idle,t:it});
+      const k=M.scale,foot=s.y-NAV.EYE; // the walker's floor: the ground, a kerb, a bridge deck, the top of a jump
+      gl.uniform1i(U.kind,7);
+      drawSkinned(M,RIG.islandAxes(s.yaw,0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-M.foot*k,0]});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,meta?{meta}:{});
@@ -1041,9 +1163,10 @@
           const x=points[i],y=points[i+1],z=points[i+2],r=Math.hypot(x-s.x,y-s.y,z-s.z);
           if(r>117)continue;
           const group=groups[points[i+4]*2+(r<32?0:1)];
-          group.push(x,y,z,points[i+3],points[i+4],points[i+5]);
+          if(group)group.push(x,y,z,points[i+3],points[i+4],points[i+5]);
         }
         models.forEach((m,i)=>{
+          if(!m)return;
           m.instances=groups[i].length/6;
           if(m.instances){
             gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
@@ -1053,7 +1176,28 @@
       }
       for(const [key,m] of cache)if(m.frame!==frame&&(frame-m.frame>6||cache.size>390)){
         if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}
+        if(m.parts)for(const q of m.parts){gl.deleteVertexArray(q.vao);gl.deleteBuffer(q.b);}
         cache.delete(key);
+      }
+    }
+    /* STREETS UP CLOSE (2.0, islandtravel.js streetChunk): the sidewalk slabs with their kerbs, and the road paint, in
+     * 64 m chunks within 140 m of the eye, near the ground only; at most two are made a frame, nearest first, so walking
+     * or driving into a new block never stalls. */
+    let streets=[];
+    function streetsNear(s,full){
+      streets=[];
+      if(!g.city||!surface.streetChunk||!full||s.agl>70)return;
+      const S=64,cx=Math.floor(s.x/S),cz=Math.floor(s.z/S),want=[];
+      for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){const d=Math.hypot(i*S+S/2-s.x,j*S+S/2-s.z);if(d<140+S*.71)want.push([d,i,j]);}
+      want.sort((a,b)=>a[0]-b[0]);
+      let made=0;
+      for(const [,i,j] of want){
+        const id='k/'+i+'/'+j;let m=cache.get(id);
+        if(!m){if(made>=2)continue;made++;const r=surface.streetChunk(i,j,S),parts=[];
+          const slab=r.slab.length?make(r.slab,grid,false,false,true):null,paint=r.paint.length?make(r.paint,grid):null;
+          if(slab)parts.push(slab);if(paint)parts.push(paint);gl.bindVertexArray(null);
+          m={parts,slab,paint,ns:r.slab.length/T.STRIDE,np:r.paint.length/T.PROP_STRIDE};cache.set(id,m);}
+        m.frame=frame;streets.push(m);
       }
     }
     function render(s,time,full=true,chase=false){
@@ -1068,11 +1212,15 @@
       gl.ozHdr=hdr&&post.bright(); // the sky keeps the sun above white only when the tone curve will bring it back
       stats.hdr=hdr;
       const vehicle=vehicles.get(s.vehicleId);
-      const showVehicle=chase&&s.mode==='drive';
+      const showVehicle=chase&&s.mode==='drive',showWalker=s.mode==='walk'&&!!s.seeWalker&&!!RIG;
       const [raise,trail]=s.vehicle.cam;
       const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
-      const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):0),ez=s.z+(showVehicle?trail*Math.cos(s.yaw):0);
-      const ey=showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):(s.eyeY??s.y);
+      // A knock shakes the view (islandtravel.js impulse: s.shake), more in the chase view than from the cab.
+      const shake=s.mode==='drive'?(s.shake||0)*(showVehicle?.45:.16):0,jx=shake*Math.sin(time*.071)*Math.sin(time*.013),jy=shake*.6*Math.sin(time*.093);
+      // On foot seen from behind (2.0): the eye some 4 m back and a little above the head, drawn in where a wall is nearer.
+      const back=showWalker?walkerBack(s):0;
+      const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):back*Math.sin(s.yaw))+jx,ez=s.z+(showVehicle?trail*Math.cos(s.yaw):back*Math.cos(s.yaw));
+      const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
       gl.uniform3f(U.eye,ex,ey,ez);
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
@@ -1101,6 +1249,13 @@
       if(lampLight){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,lampLight);gl.activeTexture(gl.TEXTURE0);}
       gl.enable(gl.DEPTH_TEST);gl.uniform1i(U.kind,0);
       for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
+      streetsNear(s,full);
+      for(const m of streets)if(m.slab){gl.bindVertexArray(m.slab.vao);gl.drawArrays(gl.TRIANGLES,0,m.ns);}
+      if(streets.length){
+        gl.uniform1i(U.kind,9);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
+        for(const m of streets)if(m.paint){gl.bindVertexArray(m.paint.vao);gl.drawArrays(gl.TRIANGLES,0,m.np);}
+        gl.disable(gl.POLYGON_OFFSET_FILL);gl.uniform1i(U.kind,0);
+      }
       gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
       gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
       gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
@@ -1108,7 +1263,9 @@
       gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
       gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
       if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
+      if(showWalker)drawWalker(s,time);
       if(street)drawStreet(s,time,ex,ez);
+      drawLoose(full);
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
@@ -1130,7 +1287,7 @@
         gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.instances);
       }
       gl.uniform1i(U.kind,4);
-      for(const m of models)if(full&&m.instances){
+      for(const m of models)if(full&&m&&m.instances){
         gl.bindVertexArray(m.vao);
         gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.instances);
       }
@@ -1145,7 +1302,7 @@
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;
+    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;
     return render;
   }
   let activeDialog=null;
@@ -1178,7 +1335,7 @@
       .is-trip .lift button{min-width:56px;font-size:15px}
       .is-trip .keyboard-tips{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:65%;padding:5px 9px;border-radius:6px;background:#10241fe8;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
       .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;display:flex;gap:8px;align-items:center;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
-      .is-trip .vehicle-picker[hidden],.is-trip .rider-picker[hidden]{display:none}
+      .is-trip .vehicle-picker[hidden],.is-trip .rider-picker[hidden],.is-trip .vehicle-picker label[hidden]{display:none}
       .is-trip .vehicle-picker select{padding:6px;background:#132e2b;color:white}
             .is-trip .keys-toggle{display:none}
       @media(pointer:coarse),(max-width:600px){
@@ -1211,7 +1368,7 @@
     <canvas class="chart" width="384" height="384" aria-label="Tap to fly to a location"></canvas>
     <button class="zoom">Local map</button>
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
-    <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden>Rider <select class="rider"></select></label></div>
+    <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden><span class="rider-word">Rider</span> <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
     <div class="pad"><i></i></div><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
@@ -1227,6 +1384,7 @@
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
     const keys=new Set(),surface=T.surface(g,p),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
+    d.travel={s,ctl,surface}; // for the console and the browser checks
     if(start){
       ctl.place(start.x,start.z,start.agl);
       s.yaw=start.yaw;s.pitch=start.pitch;
@@ -1272,7 +1430,7 @@
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
-    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);}
+    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;}
     catch(e){
       d.close();
       if(start)throw e;
@@ -1327,13 +1485,21 @@
     s.riderId=fleet?fleet.rig.riderId(FIG?.FIGURES,store.get('ozone.islandFigure')||store.get('ozone.planetFigure')):'rider';
     riderSelect.value=s.riderId;
     s.riderModel=()=>riderLoad(riders.failed[s.riderId]?'rider':s.riderId);
-    riderSelect.onchange=()=>{s.riderId=fleet.rig.riderId(FIG?.FIGURES,riderSelect.value);store.set('ozone.islandFigure',s.riderId);s.riderModel();canvas.focus({preventScroll:true});};
+    riderSelect.onchange=()=>{s.riderId=RIG?RIG.riderId(FIG?.FIGURES,riderSelect.value):riderSelect.value;store.set('ozone.islandFigure',s.riderId);s.riderModel();canvas.focus({preventScroll:true});};
     if(fleet){const id=Object.hasOwn(fleet.SPECS,store.get('ozone.islandVehicle')||'')?store.get('ozone.islandVehicle'):'raptor';s.vehicle=fleet.SPECS[id];s.vehicleId=id;vehicleSelect.value=id;}
     vehicleSelect.onchange=()=>{selectVehicle(vehicleSelect.value);canvas.focus({preventScroll:true});};
     function sync(){
       for(const b of d.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));
-      $('.chase').hidden=s.mode!=='drive';
-      $('.vehicle-picker').hidden=s.mode!=='drive'||!fleet;
+      $('.chase').hidden=s.mode!=='drive'&&s.mode!=='walk';
+      if(s.mode==='walk'){$('.chase').textContent=s.seeWalker?'3rd person':'1st person';$('.chase').setAttribute('aria-pressed',String(!!s.seeWalker));$('.chase').title='Show or hide your walking figure (V)';}
+      else{$('.chase').textContent=chase?'Chase':'Cab';$('.chase').setAttribute('aria-pressed',String(chase));$('.chase').title='The view from behind the vehicle or from the cab (V)';}
+      // On foot with the figure shown, the figure is chosen where the rider is (the same choice).
+      const walker=s.mode==='walk'&&s.seeWalker&&!!FIG&&riderSelect.options.length>0;
+      $('.vehicle-picker').hidden=!(s.mode==='drive'&&fleet||walker);
+      $('.vehicle-picker > label:first-child').hidden=s.mode!=='drive';
+      if(s.mode==='walk')$('.rider-picker').hidden=!walker;
+      else if(fleet&&s.vehicle)$('.rider-picker').hidden=!s.vehicle.rider||!riderSelect.options.length;
+      $('.rider-word').textContent=s.mode==='walk'?'Figure':'Rider';
       $('.keyboard-tips').textContent=NAV.tips('island',s.mode);
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.flight-settings').hidden=s.mode!=='fly';
@@ -1373,7 +1539,9 @@
     },{passive:false,signal:events.signal});
     for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     let full=true,chase=true;
+    s.seeWalker=store.get('ozone.islandSeeWalker')==='1';
     function toggleChase(){
+      if(s.mode==='walk'){s.seeWalker=!s.seeWalker;store.set('ozone.islandSeeWalker',s.seeWalker?'1':'0');if(s.seeWalker)s.riderModel();sync();return;}
       chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));$('.chase').textContent=chase?'Chase':'Cab';
     }
     $('.chase').setAttribute('aria-pressed','true');
@@ -1516,6 +1684,7 @@
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
       {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
       if(e.code==='KeyL'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleLook();return;}
+      if(s.mode==='walk'&&e.code==='KeyV'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleChase();return;}
       if(s.mode==='drive'&&(e.code==='KeyV'||e.code==='KeyN')){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat){
@@ -1584,6 +1753,7 @@
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       // The hour, for the street life's daily rhythm: the chosen look's, else the Studio's (app.js S.hour).
       {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
+      if(render.collide)render.collide(ctl,dt);
       render(s,time,full,chase);
       if(root.OzoneBench){
         const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;

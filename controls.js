@@ -79,7 +79,7 @@
   const COMMON = { fly: 'WASD move · E/Q climb/descend · Shift fast', walk: 'WASD move · Shift run', drive: 'W/S throttle & reverse · A/D steer · Space brake · V camera · N vehicle' };
   const TIPS = {
     studio: { walk: COMMON.walk + ' · Mouse look · Q/E or arrows turn · Space jump · R cruise', fly: COMMON.fly + ' · Mouse look · Arrows turn/tilt · C also descends · Space stop', orbit: 'WASD pan · Drag orbit · Wheel zoom · N north', drive: COMMON.drive + ' · Shift boost · R right the vehicle' },
-    island: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
+    island: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look · V show yourself', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
     planet: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look · E/Q swim up/down · M map', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', orbit: 'Drag pan · Right-drag look · Wheel zoom · WASD pan · M map', drive: COMMON.drive + ' · R back to the road' },
   };
   /** The modes an environment has, in key order. */

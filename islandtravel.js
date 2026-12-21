@@ -31,6 +31,26 @@
     }
     return inside;
   }
+  /** WALL CONTACT (2.0): a circle (x, z, radius) against a footprint ring: how far it is in (m) and the way out of the
+   *  wall (nx, nz, a unit vector from the wall toward the centre), or null if it is clear. */
+  function wallContact(ring,x,z,radius){
+    let inside=false,best=Infinity,bx=0,bz=0;
+    for(let i=1;i<ring.length;i++){
+      const [a,b]=ring[i-1],[u,v]=ring[i],dx=u-a,dz=v-b;
+      const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1),px=a+t*dx,pz=b+t*dz,d2=(x-px)**2+(z-pz)**2;
+      if(d2<best){best=d2;bx=px;bz=pz;}
+      if((b>z)!==(v>z)&&x<a+dx*(z-b)/dz)inside=!inside;
+    }
+    const d=Math.sqrt(best);
+    if(!inside&&d>radius)return null;
+    let nx=(x-bx)/(d||1),nz=(z-bz)/(d||1);
+    if(inside){nx=-nx;nz=-nz;}
+    if(!d){nx=1;nz=0;}
+    return {nx,nz,depth:inside?radius+d:radius-d};
+  }
+  // CURB AND GUTTER (2.0): a city street's sidewalk stands a kerb above the road, a concrete gutter at its foot.
+  const KERB=.15,WALK=2.28,WALK_BACK=2.65,GUTTER=.45;
+  const kerbLift=e=>e<0||e>=WALK_BACK?0:e<WALK?KERB:KERB*(WALK_BACK-e)/(WALK_BACK-WALK);
   function surface(g,p){
     const {key,swell}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
@@ -42,9 +62,9 @@
       const scale=g.cell*.82;
       return g.biome[key(x+scale*offset(x/61,z/63),z+scale*offset(z/79,x/51))]||g.biome[k];
     }
-    function segment(index,[x,z],[u,v],half,paved){
+    function segment(index,[x,z],[u,v],half,paved,city=false){
       const dx=u-x,dz=v-z,pad=half+6;
-      index.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved},
+      index.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved,city},
         Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
     // A home's bin reaches past its walls: 22 m, or half a large footprint's diagonal and a little more.
@@ -52,7 +72,7 @@
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
     for(const road of g.roads){
-      for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved);
+      for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
         // A city bridge is one straight span between its two ends (Atlantic Harbour's all run south).
         const [[x0,z0],[x1,z1]]=road.line,length=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/length,uz=(z1-z0)/length;
@@ -126,17 +146,23 @@
       if(items)for(const s of items){
         const a=x-s.x,b=z-s.z,t=clamp((a*s.dx+b*s.dz)/s.len2,0,1);
         const d=Math.sqrt((a-s.dx*t)**2+(b-s.dz*t)**2)-s.half;
-        if(d<best){best=d;if(out)out.paved=s.paved;}
+        if(d<best){best=d;if(out){out.paved=s.paved;out.kerbed=s.city;}}
       }
       return best;
     }
     function blocked(x,z,radius){
       return !!homes.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,radius));
     }
+    /** The deepest wall a circle is in: {nx, nz, depth, building} or null. */
+    function wallHit(x,z,radius){
+      let hit=null;
+      for(const b of homes.get(x,z)||[]){const c=wallContact(b.rings[0],x,z,radius);if(c&&(!hit||c.depth>hit.depth)){c.building=b;hit=c;}}
+      return hit;
+    }
     function sample(x,z,o={}){
       const k=key(x,z),h=world.height(x,z);
       o.biome=cover(x,z,k);
-      o.paved=false;
+      o.paved=false;o.kerbed=false;
       o.road=edge(roads,x,z,o);
       o.river=edge(streams,x,z);
       o.water=Math.max(0,g.lake[k]);
@@ -148,8 +174,96 @@
       o.depth=stream?Math.max(o.water-h,.12):o.water-h;
       o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
       o.y=Math.max(stream?h-.3:h,o.water,o.deck);
+      // The sidewalk's kerb: what the wheels and the feet stand on (the slab drawn is islandflight.js's kerb chunks).
+      o.kerb=o.kerbed&&o.deck===-Infinity&&o.water<=h?kerbLift(o.road):0;
+      o.y+=o.kerb;
       o.wadeDepth=o.deck>=o.y?0:o.depth;
       return o;
+    }
+    /* STREETS UP CLOSE (2.0): for a city, the sidewalk slab a kerb above the road with its kerb face and the slope at its
+     * back, and the paint on the road (centre lines, lane lines, zebra crossings and stop lines at junctions, manhole
+     * covers), for one square chunk of the plan. The kerb is cut where the sidewalk runs into another street. Slab vertices
+     * are in the terrain layout (STRIDE: drawn as ground, its edge distance so the ground shader paves it); paint in the
+     * prop layout (PROP_STRIDE). Nothing for a world without a city. */
+    const streetRoads=g.city?g.roads.filter(r=>r.city&&!r.bridge&&r.line.length>1).map(r=>{
+      const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r.line){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+      return {r,cum,len:cum.at(-1),half:r.half,cls:r.cls??(r.half>=6?0:r.half>=4.4?1:2),box:[x0-r.half-4,z0-r.half-4,x1+r.half+4,z1+r.half+4],a:r.line[0].join('/'),b:r.line.at(-1).join('/')};
+    }):[];
+    const degree=new Map();for(const q of streetRoads)for(const k of [q.a,q.b])degree.set(k,(degree.get(k)||0)+1);
+    function along(q,s){
+      s=clamp(s,0,q.len);let i=1;while(i<q.cum.length-1&&q.cum[i]<s)i++;
+      const a=q.r.line[i-1],b=q.r.line[i],l=Math.max(1e-6,q.cum[i]-q.cum[i-1]),u=(s-q.cum[i-1])/l;
+      return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(b[0]-a[0])/l,(b[1]-a[1])/l];
+    }
+    // Where a street's own sidewalk begins, coming in from a junction at its start (end=false) or its end: the crossing.
+    const crossingMemo=new Map();
+    function crossingAt(q,end){
+      const id=streetRoads.indexOf(q)*2+(end?1:0);if(crossingMemo.has(id))return crossingMemo.get(id);
+      let at=null;
+      if((degree.get(end?q.b:q.a)||0)>=3)for(let d=0;d<Math.min(40,q.len/2-3);d+=.5){
+        const [x,z,dx,dz]=along(q,end?q.len-d:d),o=q.half+1.2;
+        if(edge(roads,x-dz*o,z+dx*o)>.85&&edge(roads,x+dz*o,z-dx*o)>.85){at=d;break;}
+      }
+      crossingMemo.set(id,at);return at;
+    }
+    const a0={};
+    function streetChunk(ci,cj,size){
+      const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
+      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0);};
+      const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
+      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23]};
+      const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
+      // A painted rectangle along the street: from s0 to s1 along it, from o0 to o1 across it (right +).
+      const stripe=(q,s0,s1,o0,o1,col)=>{
+        const [x0,z0,dx,dz]=along(q,s0),[x1,z1]=along(q,s1),P=[[x0,z0,o0],[x1,z1,o0],[x1,z1,o1],[x0,z0,o1]].map(([x,z,o])=>{const px=x-dz*o,pz=z+dx*o;return [px,sample(px,pz,a0).renderY+.035,pz];});
+        dab(P,col);
+      };
+      for(const q of streetRoads){
+        if(q.box[2]<X0||q.box[0]>X1||q.box[3]<Z0||q.box[1]>Z1)continue;
+        const inChunk=(x,z)=>x>=X0&&x<X1&&z>=Z0&&z<Z1;
+        // The kerb, both sides, in 1.25 m steps.
+        const step=1.25,n=Math.max(1,Math.ceil(q.len/step));
+        for(const side of [1,-1]){
+          let prev=null;
+          for(let k=0;k<=n;k++){
+            const s=Math.min(q.len,k*step),[x,z,dx,dz]=along(q,s),nx=-dz*side,nz=dx*side;
+            const at=e=>[x+nx*(q.half+e),z+nz*(q.half+e)];
+            const [kx,kz]=at(0),[wx,wz]=at(WALK),[bx,bz]=at(WALK_BACK);
+            // Cut where the sidewalk would stand in another street (a junction) or the kerb line is not this street's edge.
+            const ok=inChunk(kx,kz)&&edge(roads,wx,wz)>WALK-.3&&edge(roads,kx,kz)>-.25&&deckAt(kx,kz)===-Infinity;
+            if(!ok){prev=null;continue;}
+            const g0=sample(kx-nx*.05,kz-nz*.05,a0).renderY,g1=sample(wx,wz,a0).renderY,g2=sample(bx,bz,a0).renderY;
+            // The kerb face is shaded as the sidewalk's concrete (its edge distance past the road's shoulder blend).
+            const cur=[[kx,g0,kz,.3],[kx,g0+KERB,kz,.3],[wx,g1+KERB,wz,WALK],[bx,g2+.02,bz,WALK_BACK]];
+            if(prev){
+              const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;
+              if(side>0){quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}else{quad(A0,A1,B1,B0);quad(B0,B1,C1,C0);quad(C0,C1,D1,D0);}
+            }
+            prev=cur;
+          }
+        }
+        // Paint: only on the stretch between the crossings, in this chunk.
+        const sa=crossingAt(q,false),sb=crossingAt(q,true),from=(sa??0)+(sa!=null?3.6:0),to=q.len-((sb??0)+(sb!=null?3.6:0));
+        const mid=s=>{const [x,z]=along(q,s);return inChunk(x,z);};
+        if(q.cls<2&&to>from)for(let s=from;s<to;s+=q.cls===0?2:9){
+          if(!mid(s))continue;
+          if(q.cls===0)for(const o of [-.13,.13])stripe(q,s,Math.min(to,s+2),o-.06,o+.06,'yellow');
+          else stripe(q,s,Math.min(to,s+3),-.06,.06,'yellow');
+        }
+        if(q.half>=6&&to>from)for(let s=from;s<to;s+=9){if(!mid(s))continue;for(const o of [-q.half/2,q.half/2])stripe(q,s,Math.min(to,s+3),o-.06,o+.06,'white');}
+        // Manhole covers now and then, in the lane.
+        for(let s=from+11;s<to;s+=37+((Math.abs(q.box[0]*7+q.box[1]*3)|0)%17)){if(!mid(s))continue;const o=q.half*.3;stripe(q,s,s+.7,o-.35,o+.35,'cover');}
+        // At each crossing: the zebra across the street, and the stop line on the side coming in.
+        for(const [d,end] of [[sa,false],[sb,true]]){
+          if(d==null)continue;const s0=end?q.len-d-3:d,sx=end?q.len-d:d+3;
+          if(!mid(s0+1.5))continue;
+          for(let o=-q.half+.4;o<q.half-.3;o+=1)stripe(q,s0,s0+3,o,o+.5,'white');
+          // Coming in: at the end, the right-hand half (+); at the start, the left-hand (−) half, driven the other way.
+          if(end)stripe(q,s0-.9,s0-.5,0,q.half-.2,'white');else stripe(q,sx+.5,sx+.9,-q.half+.2,0,'white');
+        }
+      }
+      return {slab:new Float32Array(slab),paint:new Float32Array(paint)};
     }
     // Fixed lattice and independent hashes keep the same tree in every tile.
     const mix=(i,j,s)=>{
@@ -157,7 +271,17 @@
       k=Math.imul(k^(k>>>16),0x7feb352d);k=Math.imul(k^(k>>>15),0x846ca68b);
       return ((k^(k>>>16))>>>0)/4294967296;
     };
+    // The City Creator 2.0 district at a point ('' outside the grown city).
+    const district=(x,z)=>{const C=g.city;if(!C||!C.zones)return '';const G=C.G,gc=C.gc;
+      return C.districts[C.zones[clamp(Math.floor((z+g.span/2)/gc),0,G-1)*G+clamp(Math.floor((x+g.span/2)/gc),0,G-1)]]||'';};
+    // BROKEN TREES (2.0): a tree a vehicle snapped is gone from the lattice (islandflight.js draws it falling).
+    const broken=new Set(),brokenKey=(i,j)=>i+','+j;
     function tree(i,j){
+      if(broken.size&&broken.has(brokenKey(i,j)))return null;
+      return standing(i,j);
+    }
+    function breakTree(t){broken.add(brokenKey(t.i,t.j));}
+    function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
@@ -165,13 +289,26 @@
       if(g.city&&b==='meadow'&&(g.city.v===2?I.urbanAt(g,x,z)>.5:Math.abs(x)<640&&Math.abs(z)<565)){
         const verge=edge(roads,x,z);
         if(verge>2.9&&verge<5.6&&mix(i,j,3)<.66&&!blocked(x,z,3.4)){
-          return {x,z,y:world.height(x,z),h:6+5*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};
+          // CITY TREES (2.0): street trees of three kinds (sugar maple, red maple, birch), in runs of a kind.
+          const kind=offset(x/140+7,z/140)*.5+.5+(mix(i,j,8)-.5)*.3;
+          return {i,j,x,z,y:world.height(x,z),h:6+5*mix(i,j,5),broad:true,model:kind<.45?1:kind<.8?5:3,tone:mix(i,j,6),street:true};
+        }
+        // Parks: groves of mixed trees, conifers among them; yards: a tree here and there and shrubs by the houses;
+        // civic grounds: a few trees. (City Creator 2.0's districts.)
+        if(g.city.v===2&&verge>5.6){
+          const d=district(x,z),r=mix(i,j,7),y=world.height(x,z),pick=mix(i,j,9);
+          if(d==='park'&&r<.36+.28*offset(x/60,z/60)&&!blocked(x,z,5))
+            return {i,j,x,z,y,h:8+9*mix(i,j,5),broad:pick>.25,model:pick<.15?0:pick<.25?2:pick<.6?1:pick<.85?5:3,tone:mix(i,j,6)};
+          if(d==='residential'||d==='civic'){
+            if(r<(d==='civic'?.1:.14)&&!blocked(x,z,5))return {i,j,x,z,y,h:6+6*mix(i,j,5),broad:pick>.12,model:pick<.12?0:pick<.55?5:pick<.8?1:3,tone:mix(i,j,6)};
+            if(d==='residential'&&r>.55&&r<.85&&blocked(x,z,5)&&!blocked(x,z,1.7))return {i,j,x,z,y,h:1.1+1.1*mix(i,j,5),broad:true,model:7,tone:mix(i,j,6),shrub:true};
+          }
         }
       }
       // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
       if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
         if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
-        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};}
+        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};}
       const def=PW.BIOMES[b];
       const stand=offset(x/86,z/86);
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
@@ -181,7 +318,7 @@
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
       const model=b==='hemlock'?2:b==='birch'?3:+broad;
       const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
-      return {x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6)};
+      return {i,j,x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6)};
     }
     function trunk(x,z,r){
       for(let i=Math.floor((x-r)/6);i<=Math.floor((x+r)/6);i++)
@@ -189,6 +326,15 @@
           const t=tree(i,j);if(t&&t.h>4&&(x-t.x)**2+(z-t.z)**2<r*r)return true;
         }
       return false;
+    }
+    /** The nearest solid stem a circle touches (a tree over 4 m), or null. */
+    function trunkHit(x,z,r){
+      let best=null,bd=Infinity;
+      for(let i=Math.floor((x-r)/6);i<=Math.floor((x+r)/6);i++)
+        for(let j=Math.floor((z-r)/6);j<=Math.floor((z+r)/6);j++){
+          const t=tree(i,j);if(!t||t.h<=4)continue;const d=(x-t.x)**2+(z-t.z)**2;if(d<r*r&&d<bd){bd=d;best=t;}
+        }
+      return best;
     }
     // A half-metre lattice, streamed in 8 m blocks. Keep the road
     // shoulder, open water, bare substrates and building footprints clear.
@@ -260,7 +406,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {sample,blocked,tree,trunk,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -511,11 +657,28 @@
     // The rig's state (drawn by islandflight.js as planetdrive.js's rig): the front wheels' angle (rad, right +) and the
     // wheels' turn (rad, from the ground covered: a walker's gait is paced by it too).
     s.steer=0;s.spin=0;s.bodyRoll=0;
+    // DRIVING (2.0): besides the speed along the heading, a sideways slip (m/s, right +) and a turn rate (rad/s) the tyres
+    // pull toward what the steering asks, within their grip; knocks (walls, stems, slopes, other bodies) change all three.
+    // s.events: what the vehicle hit this frame, for the renderer (islandflight.js): {type:'wall'|'tree'|'slope', ...}.
+    s.slip=0;s.yawRate=0;s.events=[];s.shake=0;s.pitchDyn=0;s.rollDyn=0;s.vPitch=0;s.vRoll=0;
+    const SPAN=()=>s.vehicle.half[1]*.62;
+    /** A knock: a change of velocity (m/s, world x and z) at a point `along` metres ahead of the middle, and a jolt. */
+    function impulse(dvx,dvz,along=0,jolt=0){
+      const cs=Math.cos(s.yaw),sn=Math.sin(s.yaw),fx=sn,fz=-cs,rx=cs,rz=sn;
+      s.speed+=dvx*fx+dvz*fz;s.slip+=dvx*rx+dvz*rz;
+      const L=s.vehicle.half[1]*2,W=s.vehicle.half[0]*2,k=12/(L*L+W*W);
+      s.yawRate=clamp(s.yawRate+k*(along*fx*dvz-along*fz*dvx),-4,4);
+      const hit=Math.hypot(dvx,dvz);
+      s.shake=Math.min(1,s.shake+hit*.06+jolt);
+      s.vPitch-=(dvx*fx+dvz*fz)*.05;s.vRoll+=(dvx*rx+dvz*rz)*.07;
+    }
+    const breakSpeed=t=>t.h<5?3:3+.36*t.h; // the closing speed (m/s) that snaps a stem of this height
     function roll(distance){s.spin+=distance/(s.vehicle?.WR||.5);}
     function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-.6,.6)-s.steer,-2.2*dt,2.2*dt);}
-    function groundCheck(x,z,drive){
+    function groundCheck(x,z,drive,moving=false){
       const a=surface.sample(x,z);
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
+      if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
       if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
       if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
       return '';
@@ -534,18 +697,55 @@
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
-      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;
+      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;s.slip=0;s.yawRate=0;s.pitchDyn=s.rollDyn=s.vPitch=s.vRoll=0;
       s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:EYE);
       return true;
     }
+    /** KNOCKS (2.0): the vehicle's outline (three circles along it) at nx, nz against walls, stems and ground too steep to
+     *  climb. A wall or a slope turns the velocity back off it (a little bounce, the rest scrubbed along it) and swings the
+     *  vehicle about the point it hit; a stem the vehicle is going fast enough to snap is broken (surface.breakTree) and
+     *  costs some speed, else it is a wall. True if it hit: the move stops there for this frame. */
+    function knock(nx,nz,stepLength){
+      const cs=Math.cos(s.yaw),sn=Math.sin(s.yaw),fx=sn,fz=-cs,R=s.vehicle.half[0],A=SPAN();
+      const vx=s.speed*fx+s.slip*cs,vz=s.speed*fz+s.slip*sn;
+      for(const along of [A,0,-A]){
+        const px=nx+fx*along,pz=nz+fz*along;
+        let n=surface.wallHit?.(px,pz,R+.05),kind='wall',e=.22,t=null;
+        if(!n&&surface.trunkHit){t=surface.trunkHit(px,pz,R+.1);if(t){const d=Math.hypot(px-t.x,pz-t.z)||1;n={nx:(px-t.x)/d,nz:(pz-t.z)/d,depth:R+.1-d};kind='tree';e=.3;}}
+        if(!n){ // too steep: the ground ahead climbs more than the vehicle can
+          const a=surface.sample(px,pz).y,b=surface.sample(px+fx*.5*Math.sign(s.speed||1),pz+fz*.5*Math.sign(s.speed||1)).y;
+          if(b-a>.38){const gx=surface.sample(px+.5,pz).y-surface.sample(px-.5,pz).y,gz=surface.sample(px,pz+.5).y-surface.sample(px,pz-.5).y,gl=Math.hypot(gx,gz)||1;n={nx:-gx/gl,nz:-gz/gl,depth:0};kind='slope';e=.05;}
+        }
+        if(!n)continue;
+        const vn=vx*n.nx+vz*n.nz;if(vn>=0&&kind!=='wall')continue;
+        if(kind==='tree'&&-vn>breakSpeed(t)){
+          surface.breakTree(t);
+          const keep=clamp(.25+.025*t.h,.25,.75); // the share of the closing speed the stem takes
+          impulse(-vn*keep*n.nx,-vn*keep*n.nz,along,.25);
+          s.events.push({type:'tree',tree:t,vx,vz,speed:-vn});s.message='Snapped a tree';
+          continue;
+        }
+        if(vn<0){
+          const tx=vx-vn*n.nx,tz=vz-vn*n.nz,scrub=.18;
+          impulse(-(1+e)*vn*n.nx-scrub*tx,-(1+e)*vn*n.nz-scrub*tz,along,kind==='slope'?0:.1);
+          s.events.push({type:kind,speed:-vn,x:px,z:pz,building:n.building||null});
+        }
+        // Out of the wall, and no further this frame.
+        if(n.depth>0){s.x+=n.nx*Math.min(n.depth,.5);s.z+=n.nz*Math.min(n.depth,.5);}
+        s.message=kind==='wall'?'Hit a building':kind==='tree'?'Hit a tree':'Too steep';
+        return true;
+      }
+      return false;
+    }
     function tick(input,dt){
       dt=clamp(dt,0,.1);
+      s.events.length=0;
       step(input,dt);
       if(s.mode==='drive'){
         // Dampen the view independently of the collision surface.
         const {grade,height,bank}=axles();
-        s.bodyPitch+=(Math.atan(grade)-s.bodyPitch)*(1-Math.exp(-6*dt));
-        s.bodyRoll+=(Math.atan(bank)-s.bodyRoll)*(1-Math.exp(-6*dt));
+        s.bodyPitch+=(Math.atan(grade)+s.pitchDyn-s.bodyPitch)*(1-Math.exp(-6*dt));
+        s.bodyRoll+=(Math.atan(bank)+s.rollDyn-s.bodyRoll)*(1-Math.exp(-6*dt));
         const eye=s.eyeY??s.y;
         s.eyeY=clamp(eye+(height+s.vehicle.eye[1]-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
       }
@@ -572,38 +772,57 @@
       const steer=clamp(side+turn,-1,1);
       // Bicycle model with reduced steering lock at road speeds.
       const lock=steer*.54/(1+.013*s.speed*s.speed);
-      s.yaw+=dt*(drive?s.speed/s.vehicle.WB*Math.tan(lock):turn*1.65);
-      if(drive)steerTo(lock,dt);
+      const roadGrip=here.road<.6?(here.paved?1:.78):.57;
+      if(drive){
+        // The turn rate the steering asks for, within what the tyres can hold (about their grip in g); the tyres pull the
+        // actual rate toward it, and the sideways slip down, faster the better they grip.
+        const want=s.speed/s.vehicle.WB*Math.tan(lock),hold=.95*roadGrip*9.81/Math.max(2,Math.abs(s.speed));
+        s.yawRate+=(clamp(want,-hold,hold)-s.yawRate)*(1-Math.exp(-(3+6*roadGrip)*dt));
+        s.yaw+=s.yawRate*dt;
+        const before=s.slip,scrub=roadGrip*9.81*1.4*dt;
+        s.slip=Math.abs(s.slip)<=scrub?0:s.slip-Math.sign(s.slip)*scrub;
+        if(before)s.speed*=Math.exp(-.08*Math.abs(before)*dt);
+        steerTo(lock,dt);
+      }else s.yaw+=dt*turn*1.65;
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const road=here.road<.6;
       const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
       const stopping=input.brake||(drive&&s.speed*forward<0);
       const goal=stopping?0:forward*(drive&&forward<0?6:max);
       let rate=max*8;
+      const lastSpeed=s.speed;
       if(drive){
-        const grip=road?(here.paved?1:.78):.57;
+        const grip=roadGrip;
         const slope=9.81*axles().grade;
         if(stopping)rate=12*grip;
         else if(forward&&Math.abs(goal)>Math.abs(s.speed))rate=Math.max(.6,6*grip-slope*Math.sign(forward));
         else rate=Math.max(.4,1.6+(1-grip)*6+slope*Math.sign(s.speed));
       }
       s.speed+=clamp(goal-s.speed,-rate*dt,rate*dt);
-      const strafe=drive?0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+      if(drive){ // the body's own sway: it squats and dives with the speed's change and leans out of the turn
+        const ax=dt>0?(s.speed-lastSpeed)/dt:0,ay=s.speed*s.yawRate;
+        s.vPitch+=(-s.pitchDyn*90-s.vPitch*11+ax*.9*.06)*dt;s.vRoll+=(-s.rollDyn*90-s.vRoll*11+ay*.9*.05)*dt;
+        s.pitchDyn=clamp(s.pitchDyn+s.vPitch*dt,-.2,.2);s.rollDyn=clamp(s.rollDyn+s.vRoll*dt,-.2,.2);
+        s.shake*=Math.exp(-5*dt);
+      }
+      const strafe=drive?s.slip:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
       const distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.36));
       if(distance>0){
         s.message='';
         for(let i=0;i<steps;i++){
           const nx=s.x+dx/steps,nz=s.z+dz/steps;
+          if(drive&&knock(nx,nz,distance/steps))break;
           let reason=Math.max(Math.abs(nx),Math.abs(nz))>surface.limit?'Ocean boundary':'';
           if(!reason){
-            reason=groundCheck(nx,nz,drive);
+            reason=groundCheck(nx,nz,drive,true);
             const next=surface.sample(nx,nz);
-            if(!reason&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps)reason='Steep slope';
+            if(!reason&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps)reason='Steep slope';
           }
-          if(reason){s.message=reason;s.speed=0;break;}
+          if(reason){s.message=reason;s.speed=0;s.slip=0;break;}
+          const was=at().y;
           s.x=nx;s.z=nz;
-          if(drive)roll(Math.sign(s.speed)*distance/steps);
+          if(drive){roll(Math.sign(s.speed)*distance/steps);const up=at().y-was;if(Math.abs(up)>.06){s.vPitch+=up*Math.sign(s.speed)*1.6;s.shake=Math.min(1,s.shake+Math.abs(up)*.8);}}
         }
       }
       const floor=at().y;
@@ -611,7 +830,7 @@
       return s;
     }
     place(x,z);
-    return {s,place,mode,tick,tour,startRoute,inspectRoute,setAltitude,nudgeAltitude,toggleAltitudeMode,cycleSpeed,stopFlight};
+    return {s,place,mode,tick,impulse,tour,startRoute,inspectRoute,setAltitude,nudgeAltitude,toggleAltitudeMode,cycleSpeed,stopFlight};
   }
   // Planar quadtree with shared nodes and skirts. The tile list is bounded
   // by screen distance, independent of the area already travelled.

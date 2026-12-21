@@ -94,6 +94,40 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.0.0: Crashes, kerbs and greener streets in City Explorer; your walker on show
+
+**Driving.** Steering is limited by grip, so a fast car slides wide and scrubs speed in a hard turn instead of pivoting.
+A knock pitches and rolls the body and shakes the view. The same physics runs on islands and in cities.
+
+**Collisions (`cityphysics.js`).** What the vehicle hits reacts by its mass and how fast it was hit:
+
+| Hit | What happens |
+|---|---|
+| Building | The vehicle bounces off the wall and is pushed back out of it, swinging about the corner that hit |
+| Tree | A small tree snaps and falls the way you were going. A big one stops you unless you are fast (about 29 km/h for a 14 m tree, 43 km/h for 25 m). Fallen trees stay down for the trip |
+| Street light | Snaps at its foot above about 9 km/h and falls; slower, you bounce off it |
+| Car (moving or parked) | Shoved and spun. Hit hard on its side, it rolls over and can land on its roof or side |
+| Pedestrian | Thrown up and ahead, tumbling, then lies still |
+| Bus or tram | Does not move: you bounce off |
+| Wreck | Shoved again |
+
+Up to 40 loose bodies are kept, and each is dropped once you are 600 m away. Traffic slows behind a wreck and people
+stop walking into one.
+
+**Kerb and gutter.** City roads, but not bridges or country roads, now have a 15 cm concrete kerb with a gutter pan along
+the road edge. The sidewalk sits on top, and the walker and vehicles ride up onto it. Kerbs are cut down at junction
+corners. Roads carry paint: a double yellow centre line on main roads, a dashed one on secondary roads, white lane lines
+on wide roads, zebra crossings and stop lines at junctions, and manhole covers. The asphalt has cracks, patches, tyre
+tracks and an oil line; the sidewalk flags vary in shade and some are stained.
+
+**City vegetation.** Street trees mix three species (red maple among them) by neighbourhood. Parks have groves of mixed
+trees 8 to 17 m tall, and residential and civic lots have yard trees and shrubs along the houses.
+
+**See your walker.** On foot, the **1st person / 3rd person** button (or **V**) shows the figure you walk as, from about
+4 m behind. Pick the figure from the **Figure** list (the Trail rider, Stormtrooper, Obi-Wan, K-2SO, the hooded
+traveller…). It walks and runs in step with the ground covered. The camera moves in when a wall is close behind you.
+The choice is kept between trips.
+
 ### 1.99.0: New islands and cities grow on Terrain Lab ground
 
 **Island v2.** A new island is a Terrain Lab landscape made from the island's own settings, so its valleys are cut by the

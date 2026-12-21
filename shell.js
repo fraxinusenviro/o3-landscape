@@ -196,12 +196,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     'studio:empty': () => { const SE = window.OzoneSceneEditor, UI = window.OzoneProcUI; if (SE) SE.openDialog(); else if (UI && UI.emptySceneDialog) UI.emptySceneDialog(); else picker('studio', 'real'); },
     'island:new': async () => {
       await picker('island','proc');
-      if(OzoneProcUI.state().island?.city)OzoneProcUI.set({island:OzoneIsland.settings({erosion:OzoneIsland.EROSION_DEFAULT})});
+      const cur=OzoneProcUI.state().island;if(!cur||cur.city||cur.g!==2||cur.lab)OzoneProcUI.set({island:OzoneIsland.settings({...OzoneIsland.NEW})});
     },
     'island:city': async () => {
       await picker('island','proc');
       const current=OzoneProcUI.state().island;
-      OzoneProcUI.set({island:current?.city?current:OzoneIsland.settings({city:{preset:'harbour'}}),size:1000});
+      OzoneProcUI.set({island:current?.city&&current.g===2?current:OzoneIsland.settings({city:{preset:'harbour'},g:2}),size:1000});
     },
     'island:resume': () => resumeIsland(),
     'planet:new': () => picker('planet', 'planet'),

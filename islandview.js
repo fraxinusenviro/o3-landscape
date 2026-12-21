@@ -31,7 +31,23 @@
     entry.promise.catch(()=>{if(job===entry)job=null;});
     return entry.promise;
   }
-  $('isLabOff')?.addEventListener('click',()=>{const o=UI.state().island;if(!o)return;const {lab,...rest}=o;UI.set({island:I.settings({...rest,erosion:rest.city?rest.erosion:I.EROSION_DEFAULT})});});
+  $('isLabOff')?.addEventListener('click',()=>{const o=UI.state().island;if(!o)return;const {lab,...rest}=o;UI.set({island:I.settings({...rest,g:2,erosion:rest.city?rest.erosion:I.EROSION_DEFAULT})});});
+  /* TERRAIN (1.99): a new island's ground is a Terrain Lab landscape (island.js labPreset). The section shows the type's
+   * terrain settings with this island's changes (`tune`), and opens the whole landscape in the lab. */
+  const TG=()=>window.OzoneTerrainGen;
+  const tuneEls=()=>$('isTerrain')?.querySelectorAll?Array.from($('isTerrain').querySelectorAll('[data-tune]')):[];
+  for(const el of tuneEls())el.onchange=e=>{const o=UI.state().island;if(!o)return;const k=e.target.dataset.tune,v=k==='cover'?e.target.value:+e.target.value;
+    const tune={...(o.tune||{}),[k]:v};if(tune[k]===I.PRESETS[o.type][k])delete tune[k];change({tune:Object.keys(tune).length?tune:null,auto:true,x:0,z:0});};
+  $('isTuneReset')&&($('isTuneReset').onclick=()=>change({tune:null,auto:true,x:0,z:0}));
+  $('isTerrainOn')&&($('isTerrainOn').onclick=()=>change({g:2,auto:true,x:0,z:0}));
+  $('isTuneLab')&&($('isTuneLab').onclick=()=>{const TL=window.OzoneTerrainLab,p=UI.state(),o=p.island;if(!TL||!o)return;
+    const s=I.labPreset(I.settings(o),p.seed,p.relief);$('mapPicker').hidden=true;TL.open({settings:s,back:()=>{$('mapPicker').hidden=false;}});});
+  function syncTerrain(o){
+    const box=$('isTerrain');if(!box||!$('isTerrainOpts'))return;const v2=o.g===2&&!o.lab;box.hidden=!!o.city||!!o.lab;
+    $('isTerrainOpts').hidden=!v2;$('isTerrainOld').hidden=v2;$('isTerrainSub').textContent=v2?'— the Terrain Lab settings this island is made from':'— this island keeps its own ground';
+    if(v2){const P={...I.PRESETS[o.type],...(o.tune||{})},G=TG();
+      for(const el of tuneEls()){if(el.tagName==='SELECT'&&!el.options.length&&G)for(const c of G.COVERS)el.add(new Option(G.COVER_LABEL[c]||c,c));el.value=P[el.dataset.tune];}}
+  }
   function sync(p){
     revision++;
     const o=p.island;
@@ -53,6 +69,7 @@
     { const G=window.OzoneTerrainGen,ls=o.lab&&G?G.decode(o.lab):null;$('isLab').hidden=$('isLabOff').hidden=!ls;
       if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Ground: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
     for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
+    syncTerrain(o);
     $('cityControls').hidden=!city;
     $('isTravel').textContent=city?'Travel city':'Travel island';
     if(window.OzoneShell&&document.querySelector('#ozIslandExplore')){
@@ -70,7 +87,7 @@
     for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Erosion:o.erosion,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
-  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
+  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,g:2,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
   /* CITY CREATOR 2.0: a starting city (one of six, Custom, or the classic Atlantic Harbour of 1.89) and six panels of
    * settings drawn from city.js FIELDS. A change to any setting makes the city Custom and keeps every other value. */
   const City=window.OzoneCity,CLASSIC='classic';
@@ -279,7 +296,7 @@
   // `start` (optional): where to arrive, in the island's own metres { x, z, yaw, pitch, agl } (extract.js: back to where a Studio square was cut).
   async function travel(p,start){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change,start||undefined);}
   window.IslandUI={sync,draw,region,openStudioTravel,travel};
-  if(!UI.state().island)UI.set({island:I.settings({erosion:I.EROSION_DEFAULT}),size:1000});
+  if(!UI.state().island)UI.set({island:I.settings({...I.NEW}),size:1000});
   sync(UI.state());
   draw(UI.state());
 

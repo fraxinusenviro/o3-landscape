@@ -625,6 +625,7 @@ html[data-update="1"] .oz-update,html[data-update="1"] #app .oz-update{display:f
 .pl-tab-note{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
 .pl-eco{display:flex;gap:16px;align-items:center}
 /* The biome mix editor (mixeditor.js): the Island Creator's and the planet's Ecology tab */
+.is-terrain{margin-top:10px;border:1px solid #ffffff1f;border-radius:8px;padding:6px 10px;background:#0000001f}.is-terrain summary{cursor:pointer;font-size:12px;color:#dfe9e4}.is-terrain summary small{color:#93a39b}.is-terrain .mp-opts{margin-top:8px}
 .is-mix-box{margin-top:10px;border:1px solid #ffffff1f;border-radius:8px;padding:6px 10px;background:#0000001f}.is-mix-box summary{cursor:pointer;font-size:12px;color:#dfe9e4}.is-mix-box summary small{color:#93a39b}
 .mix-ed{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:11.5px;color:#cfdcd5}
 .mix-head{font-size:12px;color:#e9f2ed}.mix-head .mix-state{color:#93a39b;font-weight:400}

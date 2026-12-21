@@ -531,7 +531,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('pwForms').innerHTML = Object.entries(PW.LANDFORMS).map(([k, f]) => `<button type="button" class="pw-formcard" role="radio" data-form="${k}"><b>${f.name}</b><small>${f.blurb}</small></button>`).join('');
   $p('pwForest').innerHTML = Object.entries(PW.FORESTS).map(([k, f]) => `<option value="${k}">${f[0]}</option>`).join('');
   // Every world made here is an island (islandview.js): a change to one without its island settings gives it the defaults.
-  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); if (!pick.island && typeof OzoneIsland !== 'undefined') pick = PW.normalize({ ...pick, island: OzoneIsland.settings({ erosion: OzoneIsland.EROSION_DEFAULT }) }); status(''); sync(); };
+  const set = (o) => { pick = PW.normalize({ ...pick, ...o }); if (!pick.island && typeof OzoneIsland !== 'undefined') pick = PW.normalize({ ...pick, island: OzoneIsland.settings({ ...OzoneIsland.NEW }) }); status(''); sync(); };
   $p('pwForms').addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) set({ landform: b.dataset.form }); });
   $p('pwSeed').addEventListener('change', (e) => set({ seed: e.target.value }));
   $p('pwDice').addEventListener('click', () => set({ seed: newSeed(), ...(pick.island ? {island:{...pick.island,auto:true}} : {}) }));

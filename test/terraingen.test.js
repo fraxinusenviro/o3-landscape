@@ -4,7 +4,7 @@ const G=require('../terraingen'),PW=require('../procworld');
 
 test('settings are kept in range and in their steps; the id round-trips',()=>{
   const s=G.settings({extent:99,relief:'12',grid:300,shape:'nowhere',ridge:.333,seed:42});
-  assert.equal(s.extent,8);assert.equal(s.relief,50);assert.equal(s.grid,512);assert.equal(s.shape,'massif');assert.equal(s.ridge,.33);assert.equal(s.seed,42);
+  assert.equal(s.extent,72);assert.equal(s.relief,50);assert.equal(s.grid,512);assert.equal(s.shape,'massif');assert.equal(s.ridge,.33);assert.equal(s.seed,42);
   for(const o of [{},{shape:'island',sea:22,grid:768,extent:2.5,warp:1.23,valley:2.05,drops:0.7,seed:999999},{shape:'open',stream:0,steps:0,drops:0,thermal:0}]){
     const a=G.settings(o),id=G.sourceId(a);
     assert.match(id,/^proc:terrain:[a-z0-9-]+$/);assert.deepEqual(G.parseSource(id),a);

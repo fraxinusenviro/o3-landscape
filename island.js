@@ -44,6 +44,48 @@
     return (u, v) => { const fx = clamp((u + .5) * (m - 1), 0, m - 1.0001), fy = clamp((v + .5) * (m - 1), 0, m - 1.0001), a = Math.floor(fx), b = Math.floor(fy), du = fx - a, dv = fy - b, q = b * m + a;
       return ((V[q] * (1 - du) + V[q + 1] * du) * (1 - dv) + (V[q + m] * (1 - du) + V[q + m + 1] * du) * dv - mid) / half; };
   }
+  // ISLAND v2 (1.99): a new island (`g: 2`) is a Terrain Lab landscape made from its own settings: the type picks the
+  // lab's character, the coast its detail, the erosion its wear, the diameter its size, and the sea is set so the main
+  // island is about the diameter across. `tune` holds the Terrain section's changes to the type's settings. An island
+  // without `g` (made before 1.99) keeps the ground it always had.
+  const TUNE = ['ridge', 'warp', 'valley', 'scale', 'till', 'cover'];
+  const PRESETS = {
+    maritime: { ridge: .45, warp: .5, valley: 1.6, scale: 2.6, till: 6, cover: 'patchy', patch: .55, psize: 600, talus: 34 },
+    granite: { ridge: .8, warp: .35, valley: 1.3, scale: 3.4, till: 2, cover: 'valleys', talus: 40 },
+    highlands: { ridge: .55, warp: .45, valley: 2.2, scale: 2.2, till: 5, cover: 'valleys', talus: 36 },
+    lowlands: { ridge: .2, warp: .55, valley: 1.1, scale: 2, till: 12, cover: 'lowland', talus: 30 },
+  };
+  const PEAK = { maritime: 265, granite: 210, highlands: 490, lowlands: 100 }; // m, for a 12 km island at relief 1
+  let presetMemo = { key: null, s: null };
+  /** The Terrain Lab settings of a v2 island (island settings o, the world's seed and relief). */
+  function labPreset(o, seed, relief) {
+    const G = TGen(); if (!G) throw new Error('The Terrain Lab is not loaded');
+    const D = o.diameter, t = o.type, er = o.erosion, key = [D, t, o.coast, er, seed, relief, JSON.stringify(o.tune || {})].join('|');
+    if (presetMemo.key === key) return presetMemo.s;
+    const P = { ...PRESETS[t], ...(o.tune || {}) };
+    const s = G.settings({ ...P, seed: (Math.abs(Math.round(+seed || 0)) % 999999) + 1, shape: 'island', extent: D * 1.8 / 1000,
+      grid: D <= 5000 ? 512 : D <= 14000 ? 768 : 1024, relief: 1000, warp: P.warp + (o.coast - 65) * 0.004, octaves: 6 + Math.round(o.coast / 33),
+      stream: er * 0.85, drops: er / 100 * 2.3, steps: er ? 30 : 0, thermal: er ? 10 : 0 });
+    // The sea: the lowest level (1–60 % of the relief) that leaves land on about a quarter of the map, a disc the diameter across.
+    const m = 192, H = G.base({ ...s, grid: m }), want = Math.PI / 4 / 1.8 / 1.8; let sea = 60;
+    for (let lo = 1, hi = 60; lo <= hi;) { const mid = (lo + hi) >> 1, w = G.seaMask(H, m, 1000 * mid / 100); let land = 0; for (const v of w) if (!v) land++;
+      if (land / (m * m) <= want) { sea = mid; hi = mid - 1; } else lo = mid + 1; }
+    s.sea = sea;
+    s.relief = clamp(Math.round(PEAK[t] * Math.sqrt(D / 12000) * (+relief || 1) / (1 - sea / 100) * 1.1 / 10) * 10, 50, 2500);
+    presetMemo = { key, s }; return s;
+  }
+  /** The Terrain Lab code an island's ground comes from: its own `lab`, a v2 island's preset, or none (the old ground). */
+  const labCode = (o, seed, relief) => o.lab || (o.g === 2 && TGen() ? TGen().encode(labPreset(o, seed, relief)) : null);
+  function cleanTune(t) {
+    if (!t || typeof t !== 'object') return null; const G = TGen(); if (!G) return null; const out = {};
+    for (const k of TUNE) if (t[k] != null && t[k] !== '') out[k] = G.settings({ [k]: t[k] })[k];
+    return Object.keys(out).length ? out : null;
+  }
+  /** A v2 city's relief: an open lab landscape some 12 km across (256 nodes: only its broad relief is used), drawn from the city's seed. */
+  function cityLab(o, seed) {
+    const G = TGen(), r = Math.abs(((+seed | 0) * 1009 + o.townSeed) % 999999) + 1;
+    return G.encode({ seed: r, grid: 256, extent: 12, relief: 600, shape: 'open', ridge: .4, warp: .5, valley: 1.5, scale: 2.4, stream: 45, drops: 1.2, till: 0 });
+  }
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
     // A city: City Creator 2.0 (`v: 2` or a preset) or Atlantic Harbour 1.0 ({arch, density}).
@@ -54,6 +96,7 @@
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
       erosion: LAB.test(o.lab||'')&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
       ...(LAB.test(o.lab||'')?{lab:o.lab}:{}),
+      ...(+o.g===2?{g:2}:{}), ...(+o.g===2&&!city&&cleanTune(o.tune)?{tune:cleanTune(o.tune)}:{}),
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
       mix: city?null:PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
   }
@@ -61,14 +104,16 @@
   // always had. Erosion is left out of a city's id: a city's ground is not eroded.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.lab?':tl'+o.lab:'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
   }
+  // The Terrain section's changes, in the lab's own field codes ("rg80-tl12").
+  const tuneCode = (t) => { const G = TGen(); return G.FIELDS.filter(f => t[f[0]] != null).map(([k, c, a, , , step]) => c + (Array.isArray(a) ? a.indexOf(t[k]) : Math.round(t[k] / step))).join('-'); };
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,...rest] = s.split(':');
-    let c=null,c2=null,mix=null,erosion=0,lab=null;
-    for(const t of rest){const e=/^e(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t);
-      if(l)lab=l[1];else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
-    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab});
+    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null;
+    for(const t of rest){const e=/^e(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
+      if(l)lab=l[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -90,9 +135,11 @@
     return Math.min(1,sum/4);
   }
   function generate(p) {
-    const o = settings(p.island || p), D = o.lab&&!o.city ? labLand(o.lab).size/1.8 : o.diameter, span = D * 1.8;
-    if(o.city)return City.generate(p,o.lab?{...o,labField:labField(o.lab)}:o,names);
-    const n = o.lab ? Math.min(1025, Math.max(513, labLand(o.lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
+    const o = settings(p.island || p);
+    // A city on a lab hand-off takes its hills whole; a v2 city's lab relief stands in for the noise, at the noise's height.
+    if(o.city){const c=o.lab||(o.g===2&&TGen()?cityLab(o,p.seed):null);return City.generate(p,c?{...o,labField:labField(c),labSoft:!o.lab}:o,names);}
+    const lab = labCode(o, p.seed, p.relief), D = lab ? labLand(lab).size/1.8 : o.diameter, span = D * 1.8;
+    const n = lab ? Math.min(1025, Math.max(513, labLand(lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
     const H = new Float32Array(count), sea = new Uint8Array(count), biome = new Uint8Array(count);
     const noise = PW.makeNoise(p.seed), ice = PW.makeNoise(p.seed+2741), soil = PW.makeNoise(p.seed+478);
     const angle = 3.14 * noise(.47,.28), ca = Math.cos(angle), sa = Math.sin(angle);
@@ -140,12 +187,12 @@
       H[k]=h<0 ? Math.max(-95,h*peak*.65) : peak*(high?Math.tanh(h*1.9):h)*(.64+.36*Math.min(1,h*5));
     }
     // A Terrain Lab landscape in place of the generated ground: its heights and sea; the mainland is all of its land.
-    if(o.lab){const g=labGround(o.lab,n,span);H.set(g.H);sea.set(g.sea);let land=0,hi=0;
+    if(lab){const g=labGround(lab,n,span);H.set(g.H);sea.set(g.sea);let land=0,hi=0;
       for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}
       area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
     // EROSION (erosion.js): rivers cut their valleys, rain carves gullies and fills the valley floors, steep ground slumps.
     // The sea is the base level and the coast stays where it is; the lakes, streams and biomes below follow the worn land.
-    const eroded=o.erosion&&Ero?Ero.erode(H,n,cell,{strength:o.erosion/100,fixed:sea,seed:p.seed+911}):null;
+    const eroded=o.erosion&&Ero&&!lab?Ero.erode(H,n,cell,{strength:o.erosion/100,fixed:sea,seed:p.seed+911}):null;
     const {filled,order}=Hydro.priorityFlood(H,n);
     const lake=new Float32Array(count), flow=new Float32Array(count), next=new Int32Array(count).fill(-1);
     const coastDist=new Float32Array(count).fill(1e6);
@@ -481,5 +528,5 @@
   }
   // How urban a point is (0–1): City 2.0's mask, Atlantic Harbour's town box, 0 off a city.
   const urbanAt=(g,x,z)=>City.urbanAt(g,x,z);
-  return {types,names,EROSION_DEFAULT,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
+  return {types,names,EROSION_DEFAULT,NEW:{erosion:EROSION_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
 });

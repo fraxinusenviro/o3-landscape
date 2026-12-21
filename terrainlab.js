@@ -322,7 +322,7 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
     if (!R || !SH || !SH.picker || !window.OzoneProcUI || !window.OzoneIsland) return; const code = G.encode(R.s); leave();
     await SH.picker('island', 'proc');
     const I = window.OzoneIsland, cur = OzoneProcUI.state().island;
-    OzoneProcUI.set({ island: kind === 'city' ? I.settings({ ...(cur && cur.city ? cur : { city: { preset: 'harbour' } }), lab: code }) : I.settings({ lab: code }), size: 1000 });
+    OzoneProcUI.set({ island: kind === 'city' ? I.settings({ ...(cur && cur.city ? cur : { city: { preset: 'harbour' } }), lab: code }) : I.settings({ ...(cur && !cur.city ? cur : {}), lab: code }), size: 1000 });
     toast(kind === 'city' ? 'City Creator on the Terrain Lab landscape' : 'Island Creator on the Terrain Lab landscape');
   }
   /** RANDOM (Studio's simplified start): a landscape drawn from a seed for a square `side` m across, made and opened in
@@ -345,9 +345,10 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
   /* ------------------------------------------------------------------------------------------------ open and close */
   let want = 0; // the Studio square asked for when the lab was opened from Studio's simplified start
   function open(o) {
+    if (o && o.settings) { S = G.settings(o.settings); lsSet(STORE, JSON.stringify(S)); }
     want = (o && +o.side) || 0; if (want && S.extent * 1000 < want * 1.5) { S = G.settings({ ...S, extent: Math.ceil((want * 3) / 500) / 2 }); lsSet(STORE, JSON.stringify(S)); }
     if (!box) build();
-    back = SH && SH.isHome && SH.isHome() ? 'home' : 'studio';
+    back = o && typeof o.back === 'function' ? o.back : SH && SH.isHome && SH.isHome() ? 'home' : 'studio';
     if (SH && SH.closeHome) SH.closeHome(); document.body.dataset.lab = 'terrain'; if (SH && SH.sync) SH.sync();
     box.hidden = false; sync(); $('tlClose').focus({ preventScroll: true });
     if (R && R.s && G.encode(R.s) === G.encode(S)) { glInit(); show(CUR); } else generate();
@@ -358,7 +359,7 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
     clearTimeout(timer); if (job) { job.cancel(); job = null; }
     box.hidden = true; glDrop(); delete document.body.dataset.lab; if (SH && SH.sync) SH.sync();
   }
-  function close() { const was = back; leave(); if (was === 'home' && SH && SH.home) SH.home(); }
+  function close() { const was = back; leave(); if (typeof was === 'function') was(); else if (was === 'home' && SH && SH.home) SH.home(); }
 
   if (SH && SH.register) SH.register({ id: 'terrainlab', name: 'Terrain Lab', about: 'Erosion-based landscapes: noise worn down by rivers, rain and slumping, previewed in 3D, exported or opened in Studio', group: 'lab', icon: 'terrain', open });
   window.OzoneTerrainLab = { open, close, openSource, randomStudio, toCreator, isOpen: () => !!box && !box.hidden, state: () => ({ ...S }), set: (o) => change(o), result: () => R };

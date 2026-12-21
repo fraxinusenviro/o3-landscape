@@ -94,6 +94,37 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.99.0: New islands and cities grow on Terrain Lab ground
+
+**Island v2.** A new island is a Terrain Lab landscape made from the island's own settings, so its valleys are cut by the
+same stream-power, rain and slump passes as the lab's, with glacial till on the bedrock:
+
+| Type | Ridges | Valleys | Till |
+|---|---|---|---|
+| Glaciated Maritime | moderate | 1.6 | 6 m, in patches |
+| Granitic coast | sharp (0.8) | 1.3 | 2 m, in hollows |
+| Highland plateau | moderate | 2.2 (broad lowland, steep upland) | 5 m, in hollows |
+| Sedimentary lowland | soft (0.2) | 1.1 | 12 m, on the low ground |
+
+- The landscape is 1.8 × the diameter across, at 512, 768 or 1024 nodes by size.
+- The sea is set so that land covers about a quarter of the map: the main island comes out within a few per cent of the
+  diameter's area.
+- The relief is the type's, as before. Coast detail drives the warp and the octaves; Erosion drives the stream power and
+  the rain.
+- The lab's Extent now reaches 72 km, so every island fits.
+
+**Terrain section.** The island picker has a Terrain section with the main lab controls: Ridges, Warp, Valleys, Detail
+scale, Till and Till cover. Changes are kept in the island's id (`:g2:to…`). "Type defaults" undoes them.
+"Edit in Terrain Lab →" opens the whole landscape in the lab with every setting; "Island Creator →" brings it back.
+The hand-off now keeps the island's forest, settlement and biome mix.
+
+**Old islands keep their ground.** An island saved before 1.99 has no `g2` in its id and is made exactly as before
+(same heights and biomes as 1.98). Its Terrain section offers "Use Terrain Lab ground" to move it over.
+
+**Cities.** A new city takes its hills from an open lab landscape about 12 km across, drawn from the city's seed. It is
+scaled to the height the city's noise used, so streets, bridges and lots behave as they did. The city's water is still
+its own. Older cities are unchanged.
+
 ### 1.98.0: LiDAR worldwide, Studio's simple start, the City Creator's own tile, Terrain Lab hand-offs
 
 **LiDAR worldwide (`lidarsources.js`).** Real terrain is no longer held to Atlantic Canada. A square is read from the

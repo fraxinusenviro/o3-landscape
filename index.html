@@ -481,6 +481,19 @@
                 <label>Settlement <select id="isSettlement"><option value="0">Wilderness</option><option value="1">Cabins</option><option value="2">Rural</option><option value="3">Villages</option></select></label>
                 <button type="button" class="mp-chip" id="isRoll">Resettle</button>
               </div>
+              <details class="is-terrain" id="isTerrain"><summary>Terrain <small id="isTerrainSub">— the Terrain Lab settings this island is made from</small></summary>
+                <div class="mp-opts" id="isTerrainOpts">
+                  <label title="0: rounded hills; 1: sharp ridges and spurs">Ridges <input data-tune="ridge" type="number" min="0" max="1" step="0.05" style="width:68px"></label>
+                  <label title="How far the hills are twisted and dragged out of line">Warp <input data-tune="warp" type="number" min="0" max="1.5" step="0.05" style="width:68px"></label>
+                  <label title="Under 1: rounded uplands; over 1: broad low ground and steep high ground">Valleys <input data-tune="valley" type="number" min="0.6" max="3" step="0.05" style="width:68px"></label>
+                  <label title="How many hills and valleys across the map">Detail scale <input data-tune="scale" type="number" min="1" max="8" step="0.1" style="width:68px"></label>
+                  <label title="The glacial till's greatest thickness (0: bare bedrock)">Till (m) <input data-tune="till" type="number" min="0" max="40" step="0.5" style="width:68px"></label>
+                  <label>Till cover <select data-tune="cover"></select></label>
+                  <button type="button" class="mp-chip" id="isTuneReset" title="Back to the island type's own terrain">Type defaults</button>
+                  <button type="button" class="mp-chip" id="isTuneLab" title="Open this island's landscape in the Terrain Lab, with every setting; bring it back with Island Creator →">Edit in Terrain Lab →</button>
+                </div>
+                <p class="mp-note" id="isTerrainOld" hidden>This island was made before 1.99 and keeps the ground it was made with. <button type="button" class="mp-chip" id="isTerrainOn">Use Terrain Lab ground</button></p>
+              </details>
               </div>
               <div class="mp-opts" style="margin-top:10px">
                 <label>Studio square <select id="isSize"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="4000">4 km</option></select></label>

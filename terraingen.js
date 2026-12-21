@@ -24,7 +24,7 @@
   const COVER_LABEL = { blanket: 'Blanket (everywhere it can lie)', lowland: 'Lowlands', valleys: 'Valleys and hollows', patchy: 'Patchy' };
   /** [key, code, min, max, default, step]: the settings, how each is written in the id, and its range. Lists are by index. */
   const FIELDS = [
-    ['seed', 'sd', 1, 999999, 1337, 1], ['grid', 'gr', GRIDS, null, 512], ['extent', 'ex', 0.5, 8, 3, 0.5], ['relief', 'rl', 50, 2500, 700, 10],
+    ['seed', 'sd', 1, 999999, 1337, 1], ['grid', 'gr', GRIDS, null, 512], ['extent', 'ex', 0.5, 72, 3, 0.5], ['relief', 'rl', 50, 2500, 700, 10],
     ['shape', 'sh', SHAPES, null, 'massif'], ['sea', 'se', 0, 60, 0, 1],
     ['scale', 'fs', 1, 8, 2.6, 0.1], ['octaves', 'oc', 3, 10, 8, 1], ['ridge', 'rg', 0, 1, 0.55, 0.01], ['warp', 'wp', 0, 1.5, 0.45, 0.01], ['valley', 'vx', 0.6, 3, 1.6, 0.05],
     ['stream', 'st', 0, 100, 50, 1], ['steps', 'ss', 0, 80, 30, 1],

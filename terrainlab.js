@@ -113,9 +113,11 @@
   }
   async function generate() {
     if (!box || box.hidden) return;
-    const s = S; status('Starting…'); box.classList.add('busy');
+    // A large grid takes a while (about four times as long for each doubling of the side): say so while it is made.
+    const s = S, big = s.grid > 1024 ? ` (a ${s.grid} grid: ${s.grid > 1536 ? '10–15 s' : '5–8 s'} on a tablet, longer on a phone)` : '';
+    status('Starting…' + big); box.classList.add('busy');
     try {
-      const r = await make(s, status); if (s !== S) return;
+      const r = await make(s, (m) => status(m + big)); if (s !== S) return;
       R = r; for (const st of R.stages) { st.col = null; st.shade = null; }
       $('tlStages').replaceChildren(...R.stages.map((st, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = st.name; b.onclick = () => show(i); return b; }));
       show(R.stages.length - 1); stats();
@@ -208,11 +210,15 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
     return true;
   }
   function glDrop() { if (!gl) return; const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); gl = null; V.mesh = null; const old = V.cv, cv = old.cloneNode(false); old.replaceWith(cv); viewer(cv); }
+  /* The mesh: a vertex at each node up to a 1024 grid; above it, at every second (or third) node, so the preview stays
+   * smooth on a tablet. The heights, normals and colours are still read from the full grid (the textures), and the
+   * exports and Studio use every node. */
   function meshFor(n) {
     if (V.mesh && V.mesh.n === n) return;
-    const pos = new Float32Array(n * n * 2); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { pos[(y * n + x) * 2] = x; pos[(y * n + x) * 2 + 1] = y; }
-    const idx = new Uint32Array((n - 1) * (n - 1) * 6); let k = 0;
-    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const i = y * n + x; idx[k++] = i; idx[k++] = i + n; idx[k++] = i + 1; idx[k++] = i + 1; idx[k++] = i + n; idx[k++] = i + n + 1; }
+    const step = Math.ceil((n - 1) / 1024), m = Math.ceil((n - 1) / step) + 1, at = (i) => Math.min(i * step, n - 1);
+    const pos = new Float32Array(m * m * 2); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { pos[(y * m + x) * 2] = at(x); pos[(y * m + x) * 2 + 1] = at(y); }
+    const idx = new Uint32Array((m - 1) * (m - 1) * 6); let k = 0;
+    for (let y = 0; y < m - 1; y++) for (let x = 0; x < m - 1; x++) { const i = y * m + x; idx[k++] = i; idx[k++] = i + m; idx[k++] = i + 1; idx[k++] = i + 1; idx[k++] = i + m; idx[k++] = i + m + 1; }
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(V.pr, 'aP'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);

@@ -18,7 +18,7 @@
   const now = () => (typeof performance === 'object' ? performance.now() : Date.now());
   function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-  const GRIDS = [256, 512, 768, 1024], SHAPES = ['open', 'massif', 'ridge', 'island'];
+  const GRIDS = [256, 512, 768, 1024, 1536, 2048], SHAPES = ['open', 'massif', 'ridge', 'island'];
   const SHAPE_LABEL = { open: 'Open terrain', massif: 'Massif (one upland)', ridge: 'Ridge line', island: 'Island (with sea)' };
   /** [key, code, min, max, default, step]: the settings, how each is written in the id, and its range. Lists are by index. */
   const FIELDS = [

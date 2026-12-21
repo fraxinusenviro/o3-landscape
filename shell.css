@@ -39,13 +39,14 @@
 .oz-res{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid #ffffff1c;background:#ffffff08;color:inherit}
 .oz-res:hover{border-color:#c9ee9d99;background:#ffffff10}.oz-res-ic{flex:0 0 38px;height:38px;border-radius:9px;display:grid;place-items:center;background:#c9ee9d1f;color:#c9ee9d}
 .oz-res b{display:block;font-size:13.5px;margin-bottom:2px}.oz-res small{display:block;font-size:11.5px;color:#9fb3ab;line-height:1.4}
-/* The second tier: Vegetation Lab, Asset Library, Scene Editor — a picture of each tool, smaller than the three environments. */
-.oz-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.oz-tool-card{position:relative;display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);min-height:168px;border-radius:12px;overflow:hidden;border:1px solid #ffffff1c;background:#10221f;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+/* The second tier: Vegetation Lab, Terrain Lab, Asset Library, Scene Editor — four cards of one size, a picture of each tool
+ * over its words, smaller than the three environments. */
+.oz-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.oz-tool-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:120px auto;min-height:168px;border-radius:12px;overflow:hidden;border:1px solid #ffffff1c;background:#10221f;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
 .oz-tool-card:hover,.oz-tool-card:focus-within{transform:translateY(-2px);border-color:#c9ee9daa;box-shadow:0 14px 36px #0008}
 .oz-tool-pic{position:relative;display:block;padding:0;border:0;background:linear-gradient(160deg,#2c4a3a,#14261f);overflow:hidden;cursor:pointer}
 .oz-tool-pic span{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease}.oz-tool-card:hover .oz-tool-pic span{transform:scale(1.05)}
-.oz-tool-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#10221f00 60%,#10221f)}
+.oz-tool-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#10221f00 55%,#10221f)}
 .oz-tool-card[data-tool=assets] .oz-tool-pic{background:linear-gradient(160deg,#3d423f,#1a1f1d)}.oz-tool-card[data-tool=scene] .oz-tool-pic{background:linear-gradient(160deg,#6f9a6a,#2c4a3a 60%,#1a2c26)}
 .oz-tool-body{display:flex;flex-direction:column;gap:7px;padding:14px 14px 13px 12px;min-width:0}
 .oz-tool-head{display:flex;align-items:center;gap:9px}.oz-tool-head>div{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -54,9 +55,9 @@
 .oz-tool-head small{font-size:11.5px;font-weight:600;color:#c9ee9d}
 .oz-tool-body p{margin:0;font-size:11.5px;line-height:1.45;color:#b9cbc4}
 .oz-tool-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}.oz-tool-acts .ozh-btn{height:34px;padding:0 14px;font-size:11px;--env:#c9ee9d}.oz-tool-acts .oz-link{margin-left:0;font-size:11.5px}
-@media(max-width:1180px){.oz-tool-card{grid-template-columns:minmax(0,1fr);grid-template-rows:110px auto}.oz-tool-pic::after{background:linear-gradient(180deg,#10221f00 55%,#10221f)}}
+@media(max-width:1180px){.oz-tool-card{grid-template-rows:110px auto}}
 @media(max-width:900px){.oz-tools{grid-template-columns:1fr}.oz-tool-card{grid-template-columns:minmax(0,38%) minmax(0,1fr);grid-template-rows:none;min-height:140px}.oz-tool-pic::after{background:linear-gradient(90deg,#10221f00 60%,#10221f)}.oz-tool-body p{font-size:11px}}
-@media(max-width:900px) and (orientation:landscape){.oz-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.oz-tool-card{grid-template-columns:1fr;grid-template-rows:90px auto}.oz-tool-body p{display:none}}
+@media(max-width:900px) and (orientation:landscape){.oz-tools{grid-template-columns:repeat(4,minmax(0,1fr))}.oz-tool-card{grid-template-columns:1fr;grid-template-rows:90px auto}.oz-tool-body p{display:none}}
 @media(prefers-reduced-motion:reduce){.oz-tool-card,.oz-tool-pic span{transition:none}.oz-tool-card:hover{transform:none}}
 .oz-shelf>.oz-res-row{margin-top:4px}
 .oz-recent[data-env=scene] .oz-recent-env{color:#e7d38f}.oz-recent[data-env=scene] .oz-recent-pic{background:linear-gradient(150deg,#4d6b3f,#1b2a17)}

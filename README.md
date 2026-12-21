@@ -94,6 +94,17 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.96.0: Larger Terrain Lab grids; Terrain Lab on Home
+
+- **Grids of 1536 and 2048 nodes a side** in the Terrain Lab (2.4 and 4.2 million nodes): about four times the work for
+  each doubling of the side (a 2048 grid takes 10–15 s on a tablet, ~400 MB while it is made), and the lab says so while
+  it works. Above 1024 the 3D preview's mesh has a vertex at every second node so it stays smooth; its heights, normals
+  and colours are still read from the full grid, and the exports and Open in Studio use every node. The new sizes are
+  added at the end of the list, so every lab id made before them keeps its grid. 4096 is left out: a browser tab would
+  likely be stopped for memory.
+- **Home:** the Terrain Lab is a card of its own beside the Vegetation Lab, the Asset Library and the Scene Editor, with a
+  picture captured from the lab (`brand/home/terrainlab.webp`); the four cards are one size, the picture over the words.
+
 ### 1.95.0: Eroded planets (`planet.js`)
 
 Planets are worn down by their rivers too, in two passes at two scales:

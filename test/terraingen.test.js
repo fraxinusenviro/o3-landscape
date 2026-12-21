@@ -9,6 +9,9 @@ test('settings are kept in range and in their steps; the id round-trips',()=>{
     const a=G.settings(o),id=G.sourceId(a);
     assert.match(id,/^proc:terrain:[a-z0-9-]+$/);assert.deepEqual(G.parseSource(id),a);
   }
+  // 1536 and 2048 (1.96) are added at the end of the list, so an id made before them keeps its grid.
+  for(const grid of [1536,2048]){const a=G.settings({grid});assert.equal(a.grid,grid);assert.deepEqual(G.parseSource(G.sourceId(a)),a);}
+  assert.equal(G.parseSource(G.sourceId({grid:1024})).grid,1024);assert.match(G.sourceId({grid:1024}),/-gr3-/);
   assert.equal(G.parseSource('proc:hills:1:1:0:mixed'),null);assert.equal(PW.parseSource(G.sourceId({}),1000),null);
 });
 

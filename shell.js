@@ -26,6 +26,7 @@
    *  (brand/home/*.webp, captured from the engine), a line, and its action. One that is not registered is shown unavailable. */
   const HOME_TOOLS = [
     { id: 'veglab', name: 'Vegetation Lab', tag: 'Grow and tune plants', about: 'Trees, shrubs and ferns: architecture, foliage, growth stage and levels of detail — saved to the library.', action: 'Open Lab', pic: 'brand/home/lab.webp' },
+    { id: 'terrainlab', name: 'Terrain Lab', tag: 'Erosion-based landscapes', about: 'Noise worn down by rivers, rain and slumping: previewed in 3D, exported as heightmaps or opened in Studio.', action: 'Open Lab', pic: 'brand/home/terrainlab.webp' },
     { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
     { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
   ];
@@ -240,12 +241,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         el('div', { class: 'oz-env-ic', html: icon(E.id, 22) }), el('h2', { id: 'ozEnv_' + E.id, text: E.name.toUpperCase() }), el('p', { class: 'oz-env-tag', text: E.tag }), el('p', { class: 'oz-env-about', text: E.about }),
         el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label }))),
         E.more ? el('div', { class: 'oz-env-more' }, E.more.map(([k, label, title]) => el('button', { type: 'button', class: 'oz-link', title, onclick: () => ACT[E.id + ':' + k](), text: label }))) : null));
-    // The second tier: the Vegetation Lab, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
+    // The second tier: the Vegetation Lab, the Terrain Lab, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
     const tool = (T) => { const r = SH.resource(T.id);
       return el('section', { class: 'oz-tool-card', 'data-tool': T.id, 'aria-labelledby': 'ozTool_' + T.id },
         el('button', { type: 'button', class: 'oz-tool-pic', tabindex: '-1', 'aria-hidden': 'true', disabled: !r, onclick: () => r && r.open() }, el('span', { style: `background-image:url(${T.pic})` })),
         el('div', { class: 'oz-tool-body' },
-          el('div', { class: 'oz-tool-head' }, el('span', { class: 'oz-tool-ic', html: icon(T.id === 'assets' ? 'assets' : T.id === 'veglab' ? 'veglab' : 'scene', 17) }), el('div', {}, el('h3', { id: 'ozTool_' + T.id, text: T.name }), el('small', { text: T.tag }))),
+          el('div', { class: 'oz-tool-head' }, el('span', { class: 'oz-tool-ic', html: icon({ assets: 'assets', veglab: 'veglab', terrainlab: 'terrain' }[T.id] || 'scene', 17) }), el('div', {}, el('h3', { id: 'ozTool_' + T.id, text: T.name }), el('small', { text: T.tag }))),
           el('p', { text: T.about }),
           el('div', { class: 'oz-tool-acts' }, el('button', { type: 'button', class: 'ozh-btn', disabled: !r, title: r ? r.about : 'Not available in this build', onclick: () => r.open(), text: T.action }),
             T.more && r && r.newScene ? el('button', { type: 'button', class: 'oz-link', onclick: () => r.newScene(), text: T.more + ' →' }) : null))); };

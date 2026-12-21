@@ -73,7 +73,7 @@
     return { route, F, ord, rcv, rd, A };
   }
 
-  function streamPower(H, n, cell, FX, land, P) {
+  function streamPower(H, n, cell, FX, land, P, S) {
     const L = land.length, R = router(n, cell, FX, land), { F, ord, rcv, rd, A } = R, H0 = new Float32Array(L);
     let top0 = -Infinity;
     for (let t = 0; t < L; t++) { const k = land[t]; H0[t] = Math.max(0, H[k] - (P.upliftBase || 0)); if (H[k] > top0) top0 = H[k]; }
@@ -84,16 +84,21 @@
       for (let t = 0; t < taken; t++) {
         const k = ord[t], r = rcv[k]; if (r < 0 || F[k] - H[k] > P.lakeTol) continue;
         const hr = H[r], f = P.K * Math.sqrt(A[k]) / rd[k];
+        if (S) { // TWO MATERIALS: the soft layer is cut softK times as fast; once through it, the rest of the step is the rock's
+          const rk = H[k] - S[k], fs = f * P.softK; let h = (H[k] + fs * hr) / (1 + fs);
+          if (h < rk) h = (rk + f * hr) / (1 + f);
+          h = Math.max(h, hr, P.floor); if (h < H[k]) { H[k] = h; S[k] = Math.max(0, h - rk); } continue;
+        }
         let h = (H[k] + f * hr) / (1 + f); h = Math.max(h, hr, P.floor); if (h < H[k]) H[k] = h;
       }
     }
     // Back to the height of the highest point, the coast where it was.
     let top = -Infinity; for (let t = 0; t < L; t++) if (H[land[t]] > top) top = H[land[t]];
-    if (top > P.floor && top0 > P.floor) { const k = (top0 - P.floor) / (top - P.floor); for (let t = 0; t < L; t++) { const i = land[t]; if (H[i] > P.floor) H[i] = P.floor + (H[i] - P.floor) * k; } }
+    if (top > P.floor && top0 > P.floor) { const k = (top0 - P.floor) / (top - P.floor); for (let t = 0; t < L; t++) { const i = land[t]; if (H[i] > P.floor) { H[i] = P.floor + (H[i] - P.floor) * k; if (S) S[i] *= k; } } }
   }
 
   /* ---------------------------------------------------------------------------------------------------- particles */
-  function particles(H, n, cell, FX, land, P, seed) {
+  function particles(H, n, cell, FX, land, P, seed, S) {
     const rand = rng(seed), R = P.brush || (cell < 25 ? 3 : 2), bo = [], bw = []; let ws = 0;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy); if (d <= R) { const w = 1 - d / R; bo.push(dy * n + dx); bw.push(w); ws += w; } }
     for (let i = 0; i < bw.length; i++) bw[i] /= ws;
@@ -118,9 +123,14 @@
           const amt = dH > 0 ? Math.min(dH, sed) : (sed - cap) * P.depositRate; sed -= amt; const a = amt / k;
           if (!FX[i]) H[i] += a * (1 - fx) * (1 - fy); if (!FX[i + 1]) H[i + 1] += a * fx * (1 - fy);
           if (!FX[i + n]) H[i + n] += a * (1 - fx) * fy; if (!FX[i + n + 1]) H[i + n + 1] += a * fx * fy;
+          if (S) { if (!FX[i]) S[i] += a * (1 - fx) * (1 - fy); if (!FX[i + 1]) S[i + 1] += a * fx * (1 - fy); if (!FX[i + n]) S[i + n] += a * (1 - fx) * fy; if (!FX[i + n + 1]) S[i + n + 1] += a * fx * fy; } // what is laid down is loose
         } else {
           const amt = Math.min((cap - sed) * P.erodeRate, -dH) / k;
-          for (let b = 0; b < bw.length; b++) { const j = i + bo[b]; if (j < 0 || j >= H.length || FX[j]) continue; const e = Math.min(Math.max(0, H[j] - floor), amt * bw[b]); H[j] -= e; sed += e * k; }
+          if (S) for (let b = 0; b < bw.length; b++) { // the soft layer first, softK times as fast, then the rock
+            const j = i + bo[b]; if (j < 0 || j >= H.length || FX[j]) continue; const want = amt * bw[b], sj = S[j], es = sj > 0 ? Math.min(sj, want * P.softK) : 0;
+            const e = Math.min(Math.max(0, H[j] - floor), es + Math.max(0, want - es / P.softK)); H[j] -= e; S[j] = Math.max(0, sj - e); sed += e * k;
+          }
+          else for (let b = 0; b < bw.length; b++) { const j = i + bo[b]; if (j < 0 || j >= H.length || FX[j]) continue; const e = Math.min(Math.max(0, H[j] - floor), amt * bw[b]); H[j] -= e; sed += e * k; }
         }
         sp = Math.sqrt(Math.max(0, sp * sp - dH * grav)); w *= 1 - evap;
       }
@@ -128,23 +138,26 @@
   }
 
   /* ------------------------------------------------------------------------------------------------------ thermal */
-  function thermal(H, n, cell, FX, land, P) {
+  function thermal(H, n, cell, FX, land, P, S) {
     const off = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1], tan = Math.tan(P.talus * Math.PI / 180) * cell;
     const T = off.map((_, q) => tan * (q < 4 ? 1 : Math.SQRT2)), df = new Float64Array(8);
+    // Loose ground (the soft layer, where there is one) stands at its own, lower angle; what slumps is loose where it lands.
+    const ts = Math.tan((S ? P.softTalus : P.talus) * Math.PI / 180) * cell, TS = off.map((_, q) => ts * (q < 4 ? 1 : Math.SQRT2));
     for (let it = 0; it < P.thermalSteps; it++) for (let t = 0; t < land.length; t++) {
-      const i = land[t], hi = H[i]; let tot = 0, mx = 0;
-      for (let q = 0; q < 8; q++) { const j = i + off[q]; const v = FX[j] ? 0 : hi - H[j] - T[q]; df[q] = v; if (v > 0) { tot += v; if (v > mx) mx = v; } }
+      const i = land[t], hi = H[i], TT = S && S[i] > 0.05 ? TS : T; let tot = 0, mx = 0;
+      for (let q = 0; q < 8; q++) { const j = i + off[q]; const v = FX[j] ? 0 : hi - H[j] - TT[q]; df[q] = v; if (v > 0) { tot += v; if (v > mx) mx = v; } }
       if (tot <= 0) continue;
       const mv = Math.min(0.25 * mx, Math.max(0, hi - P.floor)); if (mv <= 0) continue;
-      for (let q = 0; q < 8; q++) if (df[q] > 0) H[i + off[q]] += mv * df[q] / tot;
-      H[i] -= mv;
+      for (let q = 0; q < 8; q++) if (df[q] > 0) { H[i + off[q]] += mv * df[q] / tot; if (S) S[i + off[q]] += mv * df[q] / tot; }
+      H[i] -= mv; if (S) S[i] = Math.max(0, S[i] - mv);
     }
   }
 
   /**
    * Wear down the land of H (Float32Array n × n, metres; changed in place). cell: metres between nodes.
-   * opts: { strength 0..1, fixed: Uint8Array (1 = base level, never changed), seed, floor (metres, default 0.05) }.
-   * → { change: Float32Array (metres, + laid down, − worn away), stats: { land, ms: {stream, particles, thermal, total}, cut, fill } }
+   * opts: { strength 0..1, fixed: Uint8Array (1 = base level, never changed), seed, floor (metres, default 0.05),
+   *         soft: Float32Array (a soft layer's thickness, m: see THE SOFT LAYER; plan.softK, plan.softTalus) }.
+   * → { change: Float32Array (metres, + laid down, − worn away), soft (the soft layer left, m, or null), stats: { land, ms: {stream, particles, thermal, total}, cut, fill } }
    */
   function erode(H, n, cell, opts) {
     opts = opts || {};
@@ -154,12 +167,16 @@
     const FX = fixedMask(n, opts.fixed);
     const land = []; for (let k = 0; k < count; k++) if (!FX[k]) land.push(k);
     const L = Int32Array.from(land), before = H.slice();
-    const t1 = now(); if (P.steps > 0 && P.K > 0) streamPower(H, n, cell, FX, L, P); stage('stream', H);
-    const t2 = now(); if (P.drops > 0) particles(H, n, cell, FX, L, P, ((opts.seed | 0) * 7919 + 17) | 0); stage('particles', H);
-    const t3 = now(); if (P.thermalSteps > 0) thermal(H, n, cell, FX, L, P); stage('thermal', H);
+    // THE SOFT LAYER (1.97; opts.soft: its thickness a cell, in metres, the top of H): till, drift or any loose cover over the
+    // rock. It is cut plan.softK times as fast as rock by the rivers and the rain and stands at plan.softTalus; what the rain
+    // and the slumping lay down joins it. Without it, every cell is one material, as before.
+    const S = opts.soft ? Float32Array.from(opts.soft) : null; if (S) { P.softK = P.softK || 3; P.softTalus = P.softTalus || 30; for (let k = 0; k < count; k++) if (FX[k]) S[k] = 0; }
+    const t1 = now(); if (P.steps > 0 && P.K > 0) streamPower(H, n, cell, FX, L, P, S); stage('stream', H);
+    const t2 = now(); if (P.drops > 0) particles(H, n, cell, FX, L, P, ((opts.seed | 0) * 7919 + 17) | 0, S); stage('particles', H);
+    const t3 = now(); if (P.thermalSteps > 0) thermal(H, n, cell, FX, L, P, S); stage('thermal', H);
     const t4 = now(), change = new Float32Array(count); let cut = 0, fill = 0;
     for (const k of L) { const d = H[k] - before[k]; change[k] = d; if (d < cut) cut = d; if (d > fill) fill = d; }
-    return { change, stats: { land: L.length, strength: s, ms: { stream: Math.round(t2 - t1), particles: Math.round(t3 - t2), thermal: Math.round(t4 - t3), total: Math.round(t4 - t0) }, cut, fill } };
+    return { change, soft: S, stats: { land: L.length, strength: s, ms: { stream: Math.round(t2 - t1), particles: Math.round(t3 - t2), thermal: Math.round(t4 - t3), total: Math.round(t4 - t0) }, cut, fill } };
   }
   /** The drainage of H as it is: { A: Float32Array (m² drained, 0 on fixed cells), rcv: Int32Array (-1 none), ord } with the
    *  same routing the stream-power pass uses (opts.fixed: base-level cells; the grid's edge is always one). */

@@ -38,3 +38,23 @@ test('open ground drains to the edge, and a Studio square of it samples the same
   const lines=w.streams(1500);assert.ok(lines.length>0);
   for(const ln of lines){assert.ok(ln.length>1);assert.equal(ln.area.length,ln.length);for(let i=1;i<ln.area.length;i++)assert.ok(ln.area[i]>=ln.area[i-1]);}
 });
+
+test('glacial till (1.97): laid on the bedrock, worn faster than rock, absent by default',()=>{
+  const o={grid:256,extent:2,relief:400,shape:'massif',seed:31,steps:12,drops:1};
+  const none=G.generate(o);assert.equal(none.till0,null);assert.equal(none.soft,null);assert.equal(none.stages.length,4);
+  assert.equal(G.parseSource('proc:terrain:sd31-gr0-ex4').till,0,'an id made before the till has none');
+  const a=G.settings({...o,till:12,cover:'valleys',patch:0.3,psize:600,soft:4.5,ttalus:28});assert.deepEqual(G.parseSource(G.sourceId(a)),a);
+  for(const cover of G.COVERS){
+    const r=G.generate({...o,till:10,cover});
+    assert.deepEqual(r.stages.map((s)=>s.id),['base','till','stream','particles','thermal'],cover);
+    let laid=0,top=0;for(let k=0;k<r.H.length;k++){const t=r.till0[k];assert.ok(t>=0&&r.soft[k]>=0);if(t>0.3)laid++;if(t>top)top=t;assert.ok(Math.abs(r.stages[1].H[k]-r.stages[0].H[k]-t)<1e-3,'the till lies on the bedrock');}
+    assert.ok(laid>200&&top<=12.01,cover+': '+laid+' cells, up to '+top);
+  }
+  // Patchy: a share of the ground, more with a larger share.
+  const share=(p)=>{const r=G.generate({...o,till:10,cover:'patchy',patch:p,steps:0,drops:0,thermal:0});let c=0;for(const t of r.till0)if(t>0.3)c++;return c/r.till0.length;};
+  const lo=share(0.2),hi=share(0.8);assert.ok(lo>0.05&&hi>lo+0.25,lo+' '+hi);
+  // Erosion strips it: some of it is worn through to the rock, and soft till is cut deeper than rock would be.
+  const t=G.generate({...o,till:10,cover:'blanket'}),hard=G.generate({...o,till:10,cover:'blanket',soft:1}),soft6=G.generate({...o,till:10,cover:'blanket',soft:6});
+  let bare=0,cutSoft=0,cutHard=0;for(let k=0;k<t.H.length;k++){if(t.till0[k]>2&&t.soft[k]<0.1)bare++;cutSoft+=Math.max(0,-soft6.change[k]);cutHard+=Math.max(0,-hard.change[k]);}
+  assert.ok(bare>50,'worn to rock in '+bare+' cells');assert.ok(cutSoft>cutHard*1.2,'till wears faster: '+cutSoft.toFixed(0)+' vs '+cutHard.toFixed(0));
+});

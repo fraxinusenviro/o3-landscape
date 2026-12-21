@@ -94,6 +94,27 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 1.97.0: Glacial till in the Terrain Lab
+
+The Terrain Lab can lay **glacial till** over its bedrock before the erosion, and wear the two as different materials:
+
+- **Where it lies** (Glacial till group): its greatest thickness (0–40 m; 0 is none, the default, so every landscape
+  made before is unchanged), and *where*: **blanket** (everywhere it can), **lowlands** (thinning out from a quarter to
+  three fifths of the relief), **valleys and hollows** (thick under the ground smoothed over ~300 m, a veneer
+  elsewhere) or **patchy**: patches from a noise field, cut so they cover a chosen share of the ground till can lie on,
+  at a chosen size, thicker toward their middles. It does not stay on slopes past 22–38° nor under the sea, and its top
+  is gently hummocky. It shows as its own stage (**+ Till**) between the base noise and the erosion.
+- **Two materials** (`erosion.js`, `opts.soft`): the rivers and the rain cut the till a set number of times faster than
+  the rock (default 3×); once through it, the rest of a step is the rock's, so valleys trench through the drift to a
+  rocky floor and rock knobs come through. Till stands at its own angle of repose (default 30°) against the rock's.
+  What the rain and slumping lay down joins the loose cover.
+- **What became of it:** the map tints the till where it lies (on its stage) and where it is left (on the last), and the
+  rock where it was worn through; the stats give how much of the land it covered, still covers and was stripped from;
+  **Till and loose cover .asc** exports the thickness of loose ground left over the rock.
+
+The settings are written into the lab's id after the others (`tl`, `tc`, `tp`, `tz`, `tk`, `tt`); an id made before
+them reads as no till. Tests: `test/terraingen.test.js`, `test/erosion.test.js`.
+
 ### 1.96.0: Larger Terrain Lab grids; Terrain Lab on Home
 
 - **Grids of 1536 and 2048 nodes a side** in the Terrain Lab (2.4 and 4.2 million nodes): about four times the work for

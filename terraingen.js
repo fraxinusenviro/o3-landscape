@@ -20,6 +20,8 @@
 
   const GRIDS = [256, 512, 768, 1024, 1536, 2048], SHAPES = ['open', 'massif', 'ridge', 'island'];
   const SHAPE_LABEL = { open: 'Open terrain', massif: 'Massif (one upland)', ridge: 'Ridge line', island: 'Island (with sea)' };
+  const COVERS = ['blanket', 'lowland', 'valleys', 'patchy'];
+  const COVER_LABEL = { blanket: 'Blanket (everywhere it can lie)', lowland: 'Lowlands', valleys: 'Valleys and hollows', patchy: 'Patchy' };
   /** [key, code, min, max, default, step]: the settings, how each is written in the id, and its range. Lists are by index. */
   const FIELDS = [
     ['seed', 'sd', 1, 999999, 1337, 1], ['grid', 'gr', GRIDS, null, 512], ['extent', 'ex', 0.5, 8, 3, 0.5], ['relief', 'rl', 50, 2500, 700, 10],
@@ -28,6 +30,10 @@
     ['stream', 'st', 0, 100, 50, 1], ['steps', 'ss', 0, 80, 30, 1],
     ['drops', 'dr', 0, 4, 1.4, 0.1], ['erode', 'er', 0.05, 1, 0.35, 0.01], ['brush', 'br', 1, 6, 3, 1],
     ['talus', 'ta', 15, 50, 34, 1], ['thermal', 'th', 0, 60, 10, 1],
+    // GLACIAL TILL (1.97): its greatest thickness (m, 0 none), where it lies, the patches' share of the land and their size
+    // (m, for patchy cover), how many times faster than the rock it wears, and the angle it stands at.
+    ['till', 'tl', 0, 40, 0, 0.5], ['cover', 'tc', COVERS, null, 'patchy'], ['patch', 'tp', 0.1, 1, 0.5, 0.05], ['psize', 'tz', 50, 2000, 400, 10],
+    ['soft', 'tk', 1, 8, 3, 0.1], ['ttalus', 'tt', 15, 40, 30, 1],
   ];
   const round = (v, step) => +(Math.round(v / step) * step).toFixed(4);
   function settings(o) {
@@ -94,6 +100,47 @@
     return H;
   }
 
+  /* ------------------------------------------------------------------------------------------------- glacial till */
+  /**
+   * GLACIAL TILL: how thick (m) the till lies on each cell of the bedrock B, before anything wears it. Where it lies:
+   *   blanket   everywhere it can                     lowland   thinning out from a quarter to three fifths of the relief
+   *   valleys   thick in hollows, a veneer elsewhere  patchy    in patches (a share `patch` of the ground it can lie on, `psize` metres across)
+   * It does not stay on slopes past 22–38°, nor under the sea; and its top is hummocky (a gentle swell some 40 m across).
+   */
+  function tillMap(s, B, n, cell, sea, level) {
+    const T = new Float32Array(n * n); if (!(s.till > 0)) return T;
+    const nP = makeNoise(s.seed + 505), nH = makeNoise(s.seed + 606), sst = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    let lo = Infinity, hi = -Infinity; for (let k = 0; k < n * n; k++) if (!sea || !sea[k]) { if (B[k] < lo) lo = B[k]; if (B[k] > hi) hi = B[k]; } if (level != null) lo = Math.max(lo, level);
+    const span = Math.max(1, hi - lo), size = cell * (n - 1);
+    let blur = null;
+    if (s.cover === 'valleys') { // the ground smoothed over some 300 m: a cell under it lies in a hollow
+      const r = Math.max(2, Math.round(150 / cell)), tmp = new Float32Array(n * n); blur = new Float32Array(n * n);
+      for (let y = 0; y < n; y++) { let a = 0; for (let x = -r; x <= r; x++) a += B[y * n + clamp(x, 0, n - 1)]; for (let x = 0; x < n; x++) { tmp[y * n + x] = a / (2 * r + 1); a += B[y * n + Math.min(n - 1, x + r + 1)] - B[y * n + Math.max(0, x - r)]; } }
+      for (let x = 0; x < n; x++) { let a = 0; for (let y = -r; y <= r; y++) a += tmp[clamp(y, 0, n - 1) * n + x]; for (let y = 0; y < n; y++) { blur[y * n + x] = a / (2 * r + 1); a += tmp[Math.min(n - 1, y + r + 1) * n + x] - tmp[Math.max(0, y - r) * n + x]; } }
+    }
+    let P = null, th = 0;
+    if (s.cover === 'patchy') { // a noise field, cut at the level that leaves a share `patch` of the land inside the patches
+      P = new Float32Array(n * n); const f = size / s.psize, vals = [];
+      // The share is of the ground till can lie on (under 30°), so a steep landscape still has the share asked for.
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = y * n + x, v = fbm(nP, x / (n - 1) * f + 5.3, y / (n - 1) * f - 2.9, 4); P[k] = v;
+        if ((!sea || !sea[k]) && k % 7 === 0 && x > 0 && y > 0 && x < n - 1 && y < n - 1 && Math.hypot(B[k + 1] - B[k - 1], B[k + n] - B[k - n]) / (2 * cell) < 0.577) vals.push(v); }
+      vals.sort((a, b) => a - b); th = vals.length ? vals[Math.min(vals.length - 1, Math.floor((1 - s.patch) * vals.length))] : 0;
+    }
+    const hf = size / 40;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const k = y * n + x; if (sea && sea[k]) continue;
+      const gx = (B[y * n + Math.min(n - 1, x + 1)] - B[y * n + Math.max(0, x - 1)]) / (2 * cell), gy = (B[Math.min(n - 1, y + 1) * n + x] - B[Math.max(0, y - 1) * n + x]) / (2 * cell);
+      const slope = Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI; let m = 1 - sst(22, 38, slope); if (m <= 0) continue;
+      if (s.cover === 'lowland') m *= 1 - sst(0.25, 0.6, (B[k] - lo) / span);
+      else if (s.cover === 'valleys') m *= 0.15 + 0.85 * sst(0, 1, (blur[k] - B[k]) / Math.max(1, s.till));
+      else if (s.cover === 'patchy') m *= sst(th - 0.04, th + 0.04, P[k]) * (0.55 + 0.45 * sst(th, th + 0.35, P[k])); // thicker toward a patch's middle
+      if (m <= 0) continue;
+      T[k] = s.till * m * (0.8 + 0.2 * fbm(nH, x / (n - 1) * hf, y / (n - 1) * hf, 2) * 2);
+      if (T[k] < 0) T[k] = 0;
+    }
+    return T;
+  }
+
   /** The sea: ground below `level` joined (four ways) to the grid's edge. Hollows inland stay land (they hold lakes). */
   function seaMask(H, n, level) {
     const sea = new Uint8Array(n * n), q = new Int32Array(n * n); let end = 0;
@@ -105,7 +152,8 @@
 
   /**
    * Make the landscape. hooks: { progress(message), stage(name, heights copy) }.
-   * → { s, n, cell, size (m), level (m or null), H, base, sea (Uint8Array or null), change, A (m² drained), rcv, stages: [{ id, name, H }], ms }
+   * → { s, n, cell, size (m), level (m or null), H, base, sea (Uint8Array or null), change, A (m² drained), rcv, stages: [{ id, name, H }], ms,
+   *     till0 (the till laid on the bedrock, m), soft (the loose ground left: till and what was laid down, m) — both null without till }
    */
   function generate(o, hooks) {
     hooks = hooks || {}; const s = settings(o), n = s.grid, size = s.extent * 1000, cell = size / (n - 1), say = hooks.progress || (() => {}), t0 = now(), ms = {};
@@ -113,15 +161,18 @@
     say('Base noise…'); let t = now();
     const H = base(s); ms.base = Math.round(now() - t); keep('base', '1 Base noise', H);
     const level = s.sea > 0 ? s.relief * s.sea / 100 : null, sea = level == null ? null : seaMask(H, n, level), floor = level == null ? 0 : level + 0.05;
-    const names = { stream: '2 + Stream power', particles: '3 + Particles', thermal: '4 + Thermal' };
+    // Till, laid on the bedrock (the base noise) before anything wears it; the sea is the bedrock's.
+    let till0 = null; if (s.till > 0) { say('Laying the till…'); t = now(); till0 = tillMap(s, H, n, cell, sea, level); for (let k = 0; k < n * n; k++) H[k] += till0[k]; ms.till = Math.round(now() - t); keep('till', '2 + Till', H); }
+    const o1 = till0 ? 1 : 0, names = { stream: `${2 + o1} + Stream power`, particles: `${3 + o1} + Particles`, thermal: `${4 + o1} + Thermal` };
     let last = now();
-    const plan = { steps: s.steps, K: 0.004 * s.stream / 100, uplift: 0.012 * s.stream / 100, upliftBase: level || 0, drops: s.drops, life: Math.round(30 * Math.sqrt(n / 256)), exaggerate: 1, erodeRate: s.erode, depositRate: 0.3, brush: s.brush, talus: s.talus, thermalSteps: s.thermal };
+    const plan = { steps: s.steps, K: 0.004 * s.stream / 100, uplift: 0.012 * s.stream / 100, upliftBase: level || 0, drops: s.drops, life: Math.round(30 * Math.sqrt(n / 256)), exaggerate: 1, erodeRate: s.erode, depositRate: 0.3, brush: s.brush, talus: s.talus, thermalSteps: s.thermal, softK: s.soft, softTalus: s.ttalus };
     say('Stream-power erosion…');
-    const r = Ero.erode(H, n, cell, { strength: 1, plan, fixed: sea, floor, seed: s.seed + 911,
+    const r = Ero.erode(H, n, cell, { strength: 1, plan, fixed: sea, floor, seed: s.seed + 911, soft: till0,
       stage: (id, Hs) => { ms[id] = Math.round(now() - last); last = now(); keep(id, names[id], Hs); say(id === 'stream' ? 'Particle erosion…' : id === 'particles' ? 'Thermal erosion…' : 'Tracing the drainage…'); } });
     t = now(); const D = Ero.drainage(H, n, cell, { fixed: sea }); ms.drainage = Math.round(now() - t);
     ms.total = Math.round(now() - t0);
-    return { s, n, cell, size, level, H, base: stages[0].H, sea, change: r.change, A: D.A, rcv: D.rcv, stages, ms };
+    // The change is from the ground as the erosion found it (with its till): what the rivers, rain and slumping did.
+    return { s, n, cell, size, level, H, base: stages[0].H, sea, change: r.change, A: D.A, rcv: D.rcv, stages, ms, till0, soft: till0 ? r.soft : null };
   }
 
   /* ------------------------------------------------------------------------------------------------ Studio's square */
@@ -154,5 +205,5 @@
       surface: (x, z) => (level != null ? Math.max(height(x, z), level) : height(x, z)), floor: () => lo, stream: () => null, streams };
   }
 
-  return { FIELDS, GRIDS, SHAPES, SHAPE_LABEL, settings, encode, decode, sourceId, parseSource, base, seaMask, generate, world };
+  return { FIELDS, GRIDS, SHAPES, SHAPE_LABEL, COVERS, COVER_LABEL, tillMap, settings, encode, decode, sourceId, parseSource, base, seaMask, generate, world };
 });

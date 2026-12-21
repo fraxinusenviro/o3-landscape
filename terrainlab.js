@@ -1,4 +1,4 @@
-/* OZONE Terrain Lab (1.94): an erosion-based landscape generator on Home's shelf.
+/* OZONE Terrain Lab (1.94; glacial till 1.97): an erosion-based landscape generator on Home's shelf.
  *
  * A full-window workbench over the app: the settings of terraingen.js in four groups (the area, base noise, and the three
  * erosion passes), a 3D preview of its own (one WebGL2 context, made when the lab opens and let go when it closes), the four
@@ -20,10 +20,12 @@
 
   const GROUPS = [
     ['Area', [['grid', 'Grid (nodes a side)'], ['extent', 'Extent (km)'], ['relief', 'Relief (m)'], ['shape', 'Shape'], ['sea', 'Sea level (% of relief, 0 = none)']]],
-    ['1 · Base noise', [['scale', 'Feature scale'], ['octaves', 'Octaves'], ['ridge', 'Ridged mix'], ['warp', 'Domain warp'], ['valley', 'Valley exponent']]],
-    ['2 · Stream power', [['stream', 'Strength'], ['steps', 'Iterations']], 'Rivers cut their valleys, routed to the sea or the edge through any hollow.'],
-    ['3 · Particles', [['drops', 'Droplets a cell'], ['erode', 'Erosion rate'], ['brush', 'Brush radius (cells)']], 'Rain carves gullies and lays sediment in the valley floors.'],
-    ['4 · Thermal', [['talus', 'Talus angle (°)'], ['thermal', 'Iterations']], 'Ground steeper than the talus angle slumps.'],
+    ['Base noise (the bedrock)', [['scale', 'Feature scale'], ['octaves', 'Octaves'], ['ridge', 'Ridged mix'], ['warp', 'Domain warp'], ['valley', 'Valley exponent']]],
+    ['Glacial till', [['till', 'Thickness (m, 0 = none)'], ['cover', 'Where it lies'], ['patch', 'Patches: share of the ground'], ['psize', 'Patches: size (m)'], ['soft', 'Wears faster than rock (×)'], ['ttalus', 'Repose angle (°)']],
+      'Till laid over the bedrock before the erosion: the rivers and rain strip it faster than rock, down to rock in places, and it stands at a lower angle.'],
+    ['Stream power', [['stream', 'Strength'], ['steps', 'Iterations']], 'Rivers cut their valleys, routed to the sea or the edge through any hollow.'],
+    ['Particles', [['drops', 'Droplets a cell'], ['erode', 'Erosion rate'], ['brush', 'Brush radius (cells)']], 'Rain carves gullies and lays sediment in the valley floors.'],
+    ['Thermal', [['talus', 'Talus angle (°)'], ['thermal', 'Iterations']], 'Ground steeper than the talus angle slumps.'],
   ];
   const field = (k) => G.FIELDS.find((f) => f[0] === k);
 
@@ -44,7 +46,8 @@
         <div class="tl-group"><h4>Export</h4>
           <div class="tl-row"><button type="button" class="tl-btn" id="tlR16" title="16-bit unsigned raw, row 0 north, 0 = lowest, 65535 = highest">Heightmap .r16</button>
             <button type="button" class="tl-btn" id="tlAsc" title="ESRI ASCII grid in metres: QGIS, or Studio's own DTM import">Grid .asc</button>
-            <button type="button" class="tl-btn" id="tlPng">Colour .png</button></div></div>
+            <button type="button" class="tl-btn" id="tlPng">Colour .png</button>
+            <button type="button" class="tl-btn" id="tlTill" hidden title="ESRI ASCII grid of the loose ground left over the rock, in metres: the till, and what the rain and slumping laid down">Till and loose cover .asc</button></div></div>
         <div class="tl-stats" id="tlStats"></div>
       </aside>
       <main class="tl-main">
@@ -60,7 +63,7 @@
       for (const [k, label] of rows) {
         const f = field(k), row = document.createElement('label'); row.className = 'tl-field';
         let input;
-        if (Array.isArray(f[2])) { input = document.createElement('select'); for (const v of f[2]) input.add(new Option(k === 'shape' ? G.SHAPE_LABEL[v] : String(v), v)); row.append(label, input); }
+        if (Array.isArray(f[2])) { input = document.createElement('select'); for (const v of f[2]) input.add(new Option(k === 'shape' ? G.SHAPE_LABEL[v] : k === 'cover' ? G.COVER_LABEL[v] : String(v), v)); row.append(label, input); }
         else { input = document.createElement('input'); input.type = 'range'; input.min = f[2]; input.max = f[3]; input.step = f[5]; const out = document.createElement('output'); row.append(label, out, input); input.addEventListener('input', () => { out.textContent = input.value; }); }
         input.dataset.key = k; input.addEventListener('change', () => change({ [k]: input.value }));
         g.append(row);
@@ -72,7 +75,7 @@
     $('tlSeed').onchange = (e) => change({ seed: e.target.value });
     $('tlDice').onclick = () => change({ seed: 1 + Math.floor(Math.random() * 999998) });
     $('tlStudio').onclick = () => openInStudio(+$('tlSquare').value);
-    $('tlR16').onclick = exportR16; $('tlAsc').onclick = exportAsc; $('tlPng').onclick = exportPng;
+    $('tlR16').onclick = exportR16; $('tlAsc').onclick = exportAsc; $('tlPng').onclick = exportPng; $('tlTill').onclick = exportTill;
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     viewer($('tlGl'));
     sync();
@@ -80,6 +83,8 @@
   function sync() {
     $('tlSeed').value = S.seed;
     for (const el of box.querySelectorAll('[data-key]')) { const v = S[el.dataset.key]; el.value = v; if (el.type === 'range') el.previousSibling.textContent = v; }
+    // The till's own settings mean nothing without till, and the patches' nothing unless it lies in patches.
+    for (const k of ['cover', 'patch', 'psize', 'soft', 'ttalus']) { const el = box.querySelector(`[data-key=${k}]`); if (el) el.closest('label').classList.toggle('off', !(S.till > 0) || ((k === 'patch' || k === 'psize') && S.cover !== 'patchy')); }
     // Studio squares: up to 4 km, and no larger than the landscape.
     const sq = $('tlSquare'), was = +sq.value, ext = S.extent * 1000; sq.replaceChildren();
     for (const s of [500, 1000, 2000, 4000]) if (s <= ext) sq.add(new Option(km(s), s));
@@ -120,7 +125,7 @@
       const r = await make(s, (m) => status(m + big)); if (s !== S) return;
       R = r; for (const st of R.stages) { st.col = null; st.shade = null; }
       $('tlStages').replaceChildren(...R.stages.map((st, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = st.name; b.onclick = () => show(i); return b; }));
-      show(R.stages.length - 1); stats();
+      show(R.stages.length - 1); stats(); $('tlTill').hidden = !R.soft;
       status(`Made in ${(R.ms.total / 1000).toFixed(1)} s. Drag to turn, scroll to zoom; the buttons above show each stage.`);
     } catch (e) { if (!e.cancelled) { console.error(e); status('It could not be made: ' + (e.message || e)); } }
     finally { box.classList.remove('busy'); }
@@ -130,7 +135,14 @@
     let lo = Infinity, hi = -Infinity; for (const v of R.H) { if (v < lo) lo = v; if (v > hi) hi = v; }
     $('tlStats').innerHTML = `<b>${n} × ${n}</b> nodes · <b>${cell.toFixed(1)} m</b> apart · <b>${s.extent} km</b> square<br>` +
       `Heights ${lo.toFixed(0)}–${hi.toFixed(0)} m` + (R.level != null ? ` · sea at ${R.level.toFixed(0)} m` : '') + '<br>' +
-      `Base ${f(ms.base)} · stream ${f(ms.stream)} · particles ${f(ms.particles)} · thermal ${f(ms.thermal)} · <b>${f(ms.total)}</b>`;
+      `Base ${f(ms.base)}` + (R.till0 ? ` · till ${f(ms.till)}` : '') + ` · stream ${f(ms.stream)} · particles ${f(ms.particles)} · thermal ${f(ms.thermal)} · <b>${f(ms.total)}</b>` + tillStats();
+  }
+  /** What became of the till: how much of the land it covered, how much it still covers, and where it was worn to rock. */
+  function tillStats() {
+    if (!R.till0) return ''; let land = 0, laid = 0, left = 0, bare = 0, top = 0;
+    for (let k = 0; k < R.H.length; k++) { if (R.sea && R.sea[k]) continue; land++; const t = R.till0[k]; if (t > top) top = t; if (t > 0.3) { laid++; const l = Math.min(R.soft[k], t); if (l > 0.3) left++; else bare++; } }
+    const pc = (v) => (land ? Math.round(v / land * 100) : 0) + ' %';
+    return `<br>Till up to <b>${top.toFixed(1)} m</b> on ${pc(laid)} of the land · still on <b>${pc(left)}</b> · worn through to rock on ${pc(bare)}`;
   }
 
   /* ------------------------------------------------------------------------------------------------------- colours */
@@ -143,6 +155,9 @@
     const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     const low = [92, 122, 58], mid = [118, 128, 72], high = [140, 128, 98], rock = [136, 128, 118], rock2 = [108, 100, 92], alluv = [172, 158, 112], water = [58, 104, 142], snow = [236, 238, 240], beach = [196, 184, 142];
     const thr = Math.log(size * size * 0.002), sun = [-0.55, 0.62, -0.56], sl = Math.hypot(...sun);
+    // Till: drawn where it lies (on its own stage) or where it is left (on the last), a buff over the colours of the ground;
+    // where it was worn through to the rock, the rock shows.
+    const till = R.till0 && (st.id === 'till' || last) ? R.till0 : null, tillC = [168, 152, 104];
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, k = i * 4;
       const gx = (H[y * n + Math.min(n - 1, x + 1)] - H[y * n + Math.max(0, x - 1)]) / (2 * cell), gy = (H[Math.min(n - 1, y + 1) * n + x] - H[Math.max(0, y - 1) * n + x]) / (2 * cell);
@@ -153,6 +168,7 @@
       else {
         c = e < 0.45 ? mix(low, mid, e / 0.45) : mix(mid, high, Math.min(1, (e - 0.45) / 0.4));
         const rk = Math.min(1, Math.max(0, (slope - 33) / 12)); c = mix(c, e > 0.7 ? rock : rock2, rk);
+        if (till && till[i] > 0.3) { const t = last ? Math.min(R.soft[i], till[i]) : till[i]; if (t > 0.3) c = mix(c, tillC, Math.min(0.55, 0.2 + t / Math.max(4, R.s.till) * 0.5) * (1 - rk)); else if (last) c = mix(c, rock2, 0.45); }
         if (last) { const d = change[i] / dmax; if (d > 0) c = mix(c, alluv, Math.min(0.75, Math.sqrt(d) * 1.3) * (1 - rk)); else c = mix(c, rock2, Math.min(0.5, Math.sqrt(-d) * 0.9)); }
         c = mix(c, snow, Math.min(1, Math.max(0, (e - 0.86) / 0.06)) * (1 - rk * 0.85));
         if (level != null && H[i] - level < 2.5 && slope < 12) c = mix(c, beach, 0.6);
@@ -269,11 +285,12 @@ precision highp float; in vec2 v; out vec4 o; void main(){o=vec4(mix(vec3(.70,.7
     const u = new Uint16Array(H.length), k = hi > lo ? 65535 / (hi - lo) : 0; for (let i = 0; i < H.length; i++) u[i] = Math.round((H[i] - lo) * k);
     save(new Blob([u.buffer]), fileName('r16')); toast(`Heightmap: ${R.n} × ${R.n}, 0 = ${lo.toFixed(1)} m, 65535 = ${hi.toFixed(1)} m`);
   }
-  function exportAsc() {
-    if (!R) return; const H = R.stages[CUR].H, n = R.n, rows = [`ncols ${n}`, `nrows ${n}`, 'xllcenter 0', 'yllcenter 0', `cellsize ${R.cell.toFixed(4)}`, 'nodata_value -9999'];
+  function exportAsc(e, grid, ext) {
+    if (!R) return; const H = grid || R.stages[CUR].H, n = R.n, rows = [`ncols ${n}`, `nrows ${n}`, 'xllcenter 0', 'yllcenter 0', `cellsize ${R.cell.toFixed(4)}`, 'nodata_value -9999'];
     for (let j = 0; j < n; j++) { const r = new Array(n); for (let i = 0; i < n; i++) r[i] = H[j * n + i].toFixed(2); rows.push(r.join(' ')); }
-    save(new Blob([rows.join('\n') + '\n'], { type: 'text/plain' }), fileName('asc'));
+    save(new Blob([rows.join('\n') + '\n'], { type: 'text/plain' }), fileName(ext || 'asc'));
   }
+  function exportTill() { if (R && R.soft) exportAsc(null, R.soft, 'till.asc'); }
   function exportPng() {
     if (!R) return; const st = R.stages[CUR]; if (!st.shade) colourise(st); const c = document.createElement('canvas'); c.width = c.height = R.n;
     c.getContext('2d').putImageData(new ImageData(st.shade, R.n, R.n), 0, 0); c.toBlob((b) => save(b, fileName('png')));

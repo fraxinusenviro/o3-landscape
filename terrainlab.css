@@ -13,6 +13,7 @@
 .tl-field { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 12px; color: #9aa3ab; margin: 4px 0; }
 .tl-field input[type=range] { grid-column: 1 / span 2; width: 100%; accent-color: #8fbf6e; }
 .tl-field output { color: #e3e6e8; font-variant-numeric: tabular-nums; text-align: right; }
+.tl-field.off { opacity: .42; }
 .tl-field select { justify-self: end; }
 .tl select, .tl input[type=number] { background: #111417; color: #e3e6e8; border: 1px solid #333a41; border-radius: 4px; padding: 4px 6px; font: inherit; }
 .tl-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }

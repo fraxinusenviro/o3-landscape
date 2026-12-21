@@ -49,3 +49,14 @@ test('an island with erosion keeps its coast and area; its id carries the erosio
   // A city's ground is not eroded, so its id is the same with or without.
   assert.equal(I.encode(I.settings({city:{preset:'harbour'},erosion:60})),I.encode(I.settings({city:{preset:'harbour'}})));
 });
+
+test('a soft layer (1.97): worn first and faster, never negative, none on the sea; without it nothing changes',()=>{
+  const E=require('../erosion.js'),n=96,cell=10,H0=new Float32Array(n*n),fixed=new Uint8Array(n*n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=y*n+x,d=Math.hypot(x-n/2,y-n/2)/(n/2);H0[k]=Math.max(0,1-d)*120+Math.sin(x*0.37)*Math.cos(y*0.29)*6;if(d>0.9){fixed[k]=1;H0[k]=0;}}
+  const run=(soft,plan)=>{const H=H0.slice();const r=E.erode(H,n,cell,{strength:0.7,fixed,seed:5,soft,plan});return {H,r};};
+  const a=run(),b=run();assert.deepEqual(a.H,b.H);assert.equal(a.r.soft,null);
+  const S=new Float32Array(n*n).fill(4),s1=run(S),s3=run(S,{softK:5});
+  for(let k=0;k<n*n;k++){assert.ok(s1.r.soft[k]>=0);if(fixed[k])assert.equal(s1.r.soft[k],0);}
+  assert.equal(S[0],4,'the thickness given is not changed');
+  const cut=(r)=>r.change.reduce((t,v)=>t+Math.max(0,-v),0);assert.ok(cut(s3.r)>cut(a.r),'a softer cover is worn more');
+});

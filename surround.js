@@ -41,8 +41,7 @@ void main(){vec2 p=vWorld.xz;
  if(uBare>.5)base=vec3(.74,.72,.66);
  else if(vRaw<uWater+.03){base=vec3(.07,.16,.2)*(.9+.2*b);n=vec3(0.,1.,0.);}
  else{float k=1.-smoothstep(120.,700.,dist);n=normalize(n+vec3(groundNoise(p*.23)-.5,0.,groundNoise(p*.23+7.)-.5)*.55*k);}
- float d=max(dot(n,L),0.)*atSky(vWorld,L),warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
- vec3 col=base*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+(.69*d*uSunPower)*(1.+uSunTint))*vec3(1.06,1.,warmth);
+ vec3 col=base*ozLight(n,max(dot(n,L),0.),atSky(vWorld,L),1.);
  frag=vec4(addFog(col),1.);}`;
   let prog = null, failed = false;
   const U = (n) => gl.getUniformLocation(prog, n);

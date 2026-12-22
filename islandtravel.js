@@ -124,6 +124,9 @@
     }
     // A home's bin reaches past its walls: 22 m, or half a large footprint's diagonal and a little more.
     for(const b of g.buildings){const r=Math.max(22,Math.hypot(b.w||0,b.depth||0)/2+4);homes.add(b,b.x-r,b.z-r,b.x+r,b.z+r);}
+    // The works in their fences, the pylons, and the heavy things on the street (cityworks.js) are as solid as the houses.
+    const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null,works=bins(),plan=WK&&WK.plan(g);
+    if(plan)for(const b of plan.blocks){const r=Math.hypot(b.w,b.depth)/2+4;(b.w>6.5&&b.works!=='container'?[homes,works]:[homes]).forEach(q=>q.add(b,b.x-r,b.z-r,b.x+r,b.z+r));}
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
     for(const road of g.roads){
@@ -424,6 +427,7 @@
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
+      if(plan&&works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4)))return null;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
       // each footprint, including warehouses with wide frontages.
@@ -448,12 +452,12 @@
       }
       // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
       if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
-        if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
+        if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<18**2))return null;
         const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6),stand:b};}
       const def=PW.BIOMES[b];
       const stand=offset(x/86,z/86);
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
-      if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
+      if(homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<18**2))return null;
       const y=world.height(x,z);
       if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);

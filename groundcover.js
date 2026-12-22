@@ -708,9 +708,8 @@ ${commonFrag}
 in vec3 vCol;in float vAO;
 void main(){
  vec3 L=normalize(uSunDir),V=normalize(uCamera-vWorld),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=normalize(n+vec3(0.,.4,0.));
- float diff=clamp(dot(n,L),0.,1.),sh=sunShadow(vWorld+vec3(0.,.03,0.),.002),warmth=1.-clamp((uHour-6.)/6.,0.,1.)*.30;
- vec3 amb=mix(vec3(.34,.33,.25),vec3(.55,.66,.82),n.y*.5+.5)*.6;
- vec3 c=vCol*vAO*(amb*mix(.3,1.,uSunPower)*mix(.75,1.,sh)*(1.+uAmbTint)+vec3(1.06,1.,warmth)*.95*diff*uSunPower*mix(.18,1.,sh)*(1.+uSunTint));
+ float diff=clamp(dot(n,L),0.,1.),sh=sunShadow(vWorld+vec3(0.,.03,0.),.002)*atSky(vWorld,L);
+ vec3 c=vCol*pow(vAO,.6)*ozLight(n,diff,sh,1.);
  c+=vCol*vec3(1.05,1.,.5)*pow(max(dot(-V,L),0.),3.)*.25*vAO*sh*uSunPower; // light through the leaves, against the sun
  frag=vec4(addFog(c),1.);}`;
   let prog = null; const U = {}, VAO = [];

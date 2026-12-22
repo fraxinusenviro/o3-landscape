@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const PD=require('../planetdrive'),T=require('../islandtravel');
 
-test('the same three vehicles are available in Studio and Planet',()=>{
-  const ids=['raptor','atv','atst'];
+test('the same vehicles are available in Studio and Planet',()=>{
+  const ids=['raptor','atv','wrx','bmw1m','atst'];
   assert.deepEqual(Object.keys(PD.SPECS),ids);
   const select=fs.readFileSync('index.html','utf8').match(/<select id="driveVehicle">(.*?)<\/select>/s)[1];
   assert.deepEqual(Array.from(select.matchAll(/value="([^"]+)"/g),m=>m[1]),ids);
@@ -68,7 +68,7 @@ test('Island loads the correct model for each vehicle, its wheels apart and the 
     OzoneFigure:{parse:async()=>({out:flat.v,scale:2,foot:0,index:flat.idx,ranges:[{start:0,count:3,color:flat.color}],clips:{idle:{}}}),skin(){}}};
   vm.createContext(c);vm.runInContext(fs.readFileSync('planetdrive.js','utf8'),c);
   const api=c.module.exports;
-  for(const id of ['raptor','atv']){
+  for(const id of ['raptor','atv','wrx']){
     const parts=await api.travelParts(id);
     // The body and four wheels apart, so the island can steer and turn the wheels (13 floats a vertex).
     assert.equal(parts.body.length+parts.wheels.reduce((n,w)=>n+w.data.length,0),39);
@@ -80,5 +80,5 @@ test('Island loads the correct model for each vehicle, its wheels apart and the 
   // The walker is kept skinnable (drawn in its walk), centred over the vehicle.
   const walker=(await api.travelParts('atst')).walker;
   assert.ok(walker&&walker.centre.every(Number.isFinite));
-  assert.deepEqual(loaded,['vehicles/raptor_4x4_mobile.glb','vehicles/atv_4x4_mobile.glb','vehicles/at_st.glb']);
+  assert.deepEqual(loaded,['vehicles/raptor_4x4_mobile.glb','vehicles/atv_4x4_mobile.glb','vehicles/wrx_sti.glb','vehicles/at_st.glb']);
 });

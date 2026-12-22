@@ -66,6 +66,17 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       looks: { adadad: 'enamel', 585858: 'trim', 444444: 'glass', '2a2929': 'dark', '1f1f1f': 'tyre', '7a7a7a': 'rim' }, lamps: { Headlights: 'light', BrakeLight: 'red' }, belt: 1.1,
       inside: (g) => { g('inside').rbox([0, 1.12, 0.5], [1.74, 0.15, 0.5], 0.04).rbox([-0.38, 1.2, 0.36], [0.42, 0.06, 0.18], 0.025).box([0, 0.8, 0.72], [1.8, 0.72, 0.04]); steeringWheel(g('inside'), [-0.38, 1.09, 0.24], 1.05, 0.44); },
       WB: 2.65, TR: 1.6, WR: 0.37, WW: 0.34, half: [0.99, 2.2], eye: [-0.38, 1.37, -0.22], cam: [1.5, 7.2], power: 1, top: 1.04, grip: 0.95, climb: 1, travel: [0.17, 0.11] },
+    // The Subaru (CC BY 4.0, 007), packed by tools/pack-wrx.py: its parts named by finish like the Raptor's.
+    wrx: { name: 'Subaru WRX STI', tag: 'WRX', glb: 'vehicles/wrx_sti.glb', wheels: /^Wheel_/, hubs: /^Steer_/,
+      mats: { Paint: 'paint', Window: 'glass', 'Glass edge': 'dark', Trim: 'trim', Grille: 'dark', Underbody: 'dark', Interior: 'inside', Alloy: 'rim', 'Dark alloy': 'rim', 'Brake disc': 'rim', Caliper: 'enamel', Rubber: 'tyre' },
+      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+      WB: 2.647, TR: 1.49, WR: 0.326, WW: 0.264, half: [0.99, 2.3], eye: [-0.37, 1.14, -0.12], cam: [1.35, 6.4], power: 1.45, top: 1.42, grip: 1.2, climb: 0.95, travel: [0.12, 0.08] },
+    // The BMW: its licence lets a driver use it but not the app pass it on, so its file is the driver's own (ownvehicle.js).
+    bmw1m: { name: 'BMW 1M (your file)', tag: '1M', own: { title: 'AC - Bmw 1m [FREE]', source: 'https://sketchfab.com/3d-models/ac-bmw-1m-free-f0ac8fa9bf1e4d79a03a4a3ea6d24afa', has: ['WHEEL_LF', 'WHEEL_RR'] }, scale: 0.85, wheels: /^WHEEL_/, hubs: /_CAR_PinzaFreni_/,
+      mats: { LIVREA: 'paint', VETRI_Nero: 'glass', VETRI_Fanali: null, VETRI_defrost_interno: null, GRIGLIA_NM: null, GAS_CAP_NM: null, LOGHI_normal_MAP: 'enamel', LOGHI_RIM: 'enamel', RT_rim: 'rim', RT_Battistrada: 'tyre', Dischi_Freni: 'rim', CAR_PinzaFreni: 'enamel', MIRROR: 'chrome', PLASTICA_Nera_lucida: 'trim', Dettaglio_Faro: 'chrome',
+        Chassis: 'dark', Chassis_METAL: 'rim', INT_Cromato: 'rim', INT_Plaastica_NERA: 'inside', INT_Skin: 'seat', INT_Velluto: 'inside', INT_Display: 'inside', INT_Metallo_Nero_Rosso: 'enamel' },
+      lamps: { FANALI_Anteriori: 'light', Fanali_POSTERIORI_TS: 'red', Fanali_POSTERIORI_OS: 'red', FARI_Poseriori_EXTRA2: 'red' },
+      WB: 2.632, TR: 1.49, WR: 0.33, WW: 0.266, half: [0.98, 2.17], eye: [-0.36, 1.13, -0.2], cam: [1.35, 6.2], power: 1.5, top: 1.46, grip: 1.12, climb: 0.85, travel: [0.11, 0.08] },
     // A walker (CC BY 4.0, smithson17: see README and About ▸ Model credits): legs, not wheels. `walker` is a skinned model with its
     // own clips (vehicles/at_st.glb, packed by tools/pack-skinned.py), read and skinned by figure.js and drawn at `height` (m). Its
     // walk is driven by the ground covered — `pace` is the ground one turn of the clip covers at that height (m; the clip holds
@@ -303,6 +314,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   const BYTES = {}, modelUrl = (v) => (v.lite && typeof PERF !== 'undefined' && PERF.cfg.preset === 'battery' ? v.lite : v.glb);
   // The file's bytes (fetched once; the default vehicle's are fetched ahead, while the page is idle, so that it is quick to ready).
   function fetchModel(id) {
+    const own = VEHICLES[id].own; if (own) return BYTES[id] = BYTES[id] || window.OzoneOwnVehicle.bytes(id, own, 'BMW 1M').catch((e) => { delete BYTES[id]; throw e; });
     return (BYTES[id] = BYTES[id] || fetch(modelUrl(VEHICLES[id])).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).catch((e) => { delete BYTES[id]; throw e; }));
   }
   async function loadModel(id) {
@@ -364,12 +376,12 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   }
   // The vehicle asked for. The Raptor is the default; until its file has been read (the first time Drive is entered) the field
   // pickup stands in for it, and goes on doing so if the file cannot be read.
-  const DEFAULT = 'raptor', selectable = ['raptor', 'atv', 'atst']; let WANT = DEFAULT;
+  const DEFAULT = 'raptor', selectable = ['raptor', 'atv', 'wrx', 'bmw1m', 'atst']; let WANT = DEFAULT;
   // Choose the vehicle. A model vehicle is read first (once): the current one stays until it is ready. Returns a promise then.
   function setVehicle(id) {
     if (!selectable.includes(id)) id = DEFAULT; WANT = id;
-    if (VEHICLES[id].glb && !MESHES[id]) { const el = document.getElementById('driveVehicle'); if (el) el.value = VEHICLES[DRIVE.vehicle].hidden ? id : DRIVE.vehicle; syncBar(id);
-      return (LOADING[id] = LOADING[id] || loadModel(id)).then(() => { if (WANT === id) setVehicle(id); else syncBar(); return WANT === id; }, (e) => { delete LOADING[id]; console.warn('[drive] ' + VEHICLES[id].name + ' not loaded: ' + e.message); showToast(VEHICLES[id].name + ' could not be loaded'); syncBar(); return false; }); }
+    if ((VEHICLES[id].glb || VEHICLES[id].own) && !MESHES[id]) { const el = document.getElementById('driveVehicle'); if (el) el.value = VEHICLES[DRIVE.vehicle].hidden ? id : DRIVE.vehicle; syncBar(id);
+      return (LOADING[id] = LOADING[id] || loadModel(id)).then(() => { if (WANT === id) setVehicle(id); else syncBar(); return WANT === id; }, (e) => { delete LOADING[id]; console.warn('[drive] ' + VEHICLES[id].name + ' not loaded: ' + e.message); showToast(e.declined ? 'The BMW needs its model file: choose it again to add it' : VEHICLES[id].name + ' could not be loaded'); if (WANT === id) WANT = DRIVE.vehicle; syncBar(); return false; }); }
     DRIVE.vehicle = id; V = VEHICLES[id]; WB = V.WB; TR = V.TR; WR = V.WR; HALF_W = V.half[0]; HALF_L = V.half[1];
     meshesFor(id); if (DRIVE.spawned) { const p = pose(); DRIVE.y = p.y; DRIVE.pitch = p.pitch; DRIVE.roll = p.roll; DRIVE.air = DRIVE.flipped = false; DRIVE.vyw = 0; }
     const el = document.getElementById('driveVehicle'); if (el) el.value = id; syncBar();
@@ -378,7 +390,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   function syncBar(loading) { for (const b of document.querySelectorAll('#driveBar .db-btn')) { b.classList.toggle('active', b.dataset.v === DRIVE.vehicle); b.classList.toggle('loading', b.dataset.v === loading); b.setAttribute('aria-pressed', b.dataset.v === DRIVE.vehicle); } }
   // Switch vehicle from a control (the bar, the Move tab, N): the toast names it once it is the one being driven.
   function pickVehicle(id) { return Promise.resolve(setVehicle(id)).then((ok) => { if (ok !== false) showToast(V.name); return ok; }); }
-  function nextVehicle(step = 1) { const ids = selectable; return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
+  function nextVehicle(step = 1) { const ids = selectable.filter((id) => !VEHICLES[id].own || MESHES[id] || id === WANT); return pickVehicle(ids[(ids.indexOf(WANT) + step + ids.length) % ids.length]); }
 
   /* ---------------------------------------------------------------- the ground under the vehicle */
   const F2 = (h) => [Math.sin(h), -Math.cos(h)], R2 = (h) => [Math.cos(h), Math.sin(h)];

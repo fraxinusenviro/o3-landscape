@@ -73,8 +73,8 @@ void main(){
   col=tex>.5?tx(5.,uv/2.5).rgb*1.05:vec3(.62,.61,.58)*(.9+.2*n);col*=1.-.5*line(mod(s+.75,1.5)-.75,.01);
  }
  // lit as the terrain is: sun, shadow, the atmosphere's cloud shadows and light tints (atmosphere-studio.js; neutral otherwise)
- vec3 N=normalize(vNorm),L=normalize(uSunDir);float d=max(dot(N,L),0.)*mix(.12,1.,sunShadow(vWorld,.0015))*atSky(vWorld,L);float warm=1.-clamp((uHour-6.)/6.,0.,1.)*.3;
- vec3 c=col*(.43*mix(.3,1.,uSunPower)*(1.+uAmbTint)+.69*d*uSunPower*(1.+uSunTint))*vec3(1.06,1.,warm);frag=vec4(addFog(c),1.);}`;
+ vec3 N=normalize(vNorm),L=normalize(uSunDir);
+ vec3 c=col*ozLight(N,max(dot(N,L),0.),sunShadow(vWorld,.0015)*atSky(vWorld,L),1.);frag=vec4(addFog(c),1.);}`;
   let roadProgram = null, roadTex = null; const roadMesh = { m: null, sig: '' };
   // the road's photographs: a texture array of seven 512² layers on its own unit (22), loaded once, in the background
   const ROAD_LAYERS = ['road_asphalt', 'road_chipseal', 'road_gravel', 'road_dirt', 'road_concrete', 'road_sidewalk', 'ground_lawn'], ROAD_UNIT = 22;

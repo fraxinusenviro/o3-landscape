@@ -14,7 +14,7 @@ The images in this folder itself are from [Poly Haven](https://polyhaven.com) an
 | `ground_rock.jpg` | `mossy_rock` | |
 | `ground_mud.jpg` | `mud_forest` | |
 | `ground_needles.jpg` | `forrest_ground_03` | needle litter, coniferous stands (tinted darker in the shader) |
-| `ground_gravel.jpg` | `gravel_floor_02` | unpaved roads, shores, beaches |
+| `ground_gravel.jpg` | `Gravel035` | unpaved roads, shores, beaches; from ambientCG, with its relief in `ground_gravel_n.jpg` (below) |
 | `ground_asphalt.jpg` | `clean_asphalt` | paved roads |
 | `ground_lawn.jpg` | `leafy_grass` | fields, meadows, yards |
 | `ground_heath.jpg` | `withered_grass` | blueberry barrens (tinted red-brown in the shader) |
@@ -34,6 +34,28 @@ The images in this folder itself are from [Poly Haven](https://polyhaven.com) an
 The bark photographs carry their scanned relief as well: `bark_*_h.jpg` are the same assets' displacement maps (512 × 512, grey), and `bark_*_n.jpg` their normal maps (512 × 512), used for the relief of stems and limbs (the height where a bark has no normal map). The ground surfaces ship colour only; their relief is derived from each image's brightness when it is loaded.
 
 Birch bark is not a photograph: no CC0 birch bark was found on Poly Haven or ambientCG (the birch barks on other sites are licensed for non-commercial use or forbid redistribution, so they cannot be shipped here), and it is drawn in code — white birch with lenticels, branch scars and peeled patches, yellow birch bronze-gold and shredding.
+
+## Building materials and gravel with relief
+
+`build_*.jpg` are the walls, roofs and paving of buildings and streets (`../buildings.js`), and `ground_gravel.jpg` the gravel. Each has
+its scanned relief in `*_n.jpg`: red and green the normal's x and y, blue the height. All are **CC0**, from [Poly Haven](https://polyhaven.com)
+or, where the name begins with a capital, [ambientCG](https://ambientcg.com); packed to 512 × 512 by `../tools/build-materials.py`, which
+evens out their broad light and dark so that no repeat shows.
+
+| File | Asset | Used for |
+|---|---|---|
+| `build_siding.jpg` | `WoodSiding009` | clapboard walls |
+| `build_shakes.jpg` | `roof_slates_02` | cedar shakes |
+| `build_brick.jpg` | `large_red_bricks` | brick walls and works buildings |
+| `build_plaster.jpg` | `plastered_wall` | stucco and render |
+| `build_concrete.jpg` | `concrete_wall_008` | concrete walls, slabs, stacks and sidewalks |
+| `build_stone.jpg` | `white_sandstone_bricks_03` | cut stone walls and quoins |
+| `build_metal.jpg` | `corrugated_iron_02` | metal siding, roofs and containers |
+| `build_shingle.jpg` | `grey_roof_01` | shingled roofs |
+| `build_clay.jpg` | `clay_roof_tiles_02` | clay tile roofs |
+| `build_slate.jpg` | `grey_roof_tiles_02` | slate roofs |
+| `build_flatroof.jpg` | `tarred_gravel` | flat roofs, asphalt and yard gravel |
+| `build_paving.jpg` | `concrete_pavement` | paved ground |
 
 ## Scanned leaves
 

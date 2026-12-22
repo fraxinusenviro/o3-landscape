@@ -103,11 +103,13 @@
       ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['sprawl','Sprawl (%)']]],
     ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
-      'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.']];
+      'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
+    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
+      'On foot, go up to someone and press E (or tap Talk). Every city has all kinds of people; this sets which kind most of them are, or leaves it to chance.']];
   // Settings that change only what the city looks like or what goes on in it, not its streets and lots: they keep the
   // preset's name and the chosen square.
-  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm']);
-  const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
+  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner']);
+  const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,manner:City?.MANNER_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
   function buildPanels(){
     const box=$('cityPanels');if(!box||!City||box.childElementCount)return;
     const sel=$('cityPreset');
@@ -118,7 +120,18 @@
     PANELS.forEach(([title,rows,note],i)=>{
       const d=document.createElement('details');if(i<2)d.open=true;
       d.innerHTML='<summary>'+(i+1)+' · '+title+'</summary>';
-      for(const [key,label,opt={}] of rows){
+      for(const [key,label,opt={}] of rows)d.append(settingRow(key,label,opt,v=>{
+          const c=UI.state().island.city;
+          if(key==='place'&&v){picking=true;$('pwStatus').textContent='Tap the map where the city centre should be.';return;}
+          const restyleOnly=key==='arch'||key==='density'||ACTIVITY.has(key);
+          change({city:{...c,[key]:v,preset:restyleOnly?c.preset:'custom'},...(restyleOnly?{}:{auto:true,x:0,z:0})});
+      }));
+      if(note){const p=document.createElement('p');p.className='mp-note';p.textContent=note;d.append(p);}
+      box.append(d);
+    });
+  }
+  /** One setting of city.js FIELDS as a labelled control; set(value) is called when it is changed. */
+  function settingRow(key,label,opt,set){
         const f=City.FIELDS.find(f=>f[0]===key),row=document.createElement('label');row.className='cc-row';
         const list=Array.isArray(f[2])?f[2]:key==='founded'?[0,1,2,3,4,5]:null;
         let input;
@@ -127,17 +140,34 @@
         else if(opt.number){input=document.createElement('input');input.type='number';input.min=f[2];input.max=f[3];row.append(label,input);}
         else{input=document.createElement('input');input.type='range';input.min=f[2]/(opt.scale||1);input.max=f[3]/(opt.scale||1);input.step=opt.step||1;const out=document.createElement('output');row.append(label,out,input);input.oninput=()=>{out.textContent=input.value;};}
         input.dataset.key=key;input.dataset.scale=opt.scale||1;
-        input.onchange=()=>{
-          const c=UI.state().island.city,v=input.type==='checkbox'?+input.checked:list&&key!=='founded'?input.value:Math.round(+input.value*(opt.scale||1));
-          if(key==='place'&&v){picking=true;$('pwStatus').textContent='Tap the map where the city centre should be.';return;}
-          const restyleOnly=key==='arch'||key==='density'||ACTIVITY.has(key);
-          change({city:{...c,[key]:v,preset:restyleOnly?c.preset:'custom'},...(restyleOnly?{}:{auto:true,x:0,z:0})});
-        };
-        d.append(row);
-      }
-      if(note){const p=document.createElement('p');p.className='mp-note';p.textContent=note;d.append(p);}
-      box.append(d);
-    });
+        input.onchange=()=>set(input.type==='checkbox'?+input.checked:list&&key!=='founded'?input.value:Math.round(+input.value*(opt.scale||1)));
+        return row;
+  }
+  function fillRows(box,city){
+    for(const el of box.querySelectorAll('[data-key]')){
+      const k=el.dataset.key,val=city[k];
+      if(el.type==='checkbox')el.checked=!!val;
+      else if(el.type==='range'){el.value=val/(+el.dataset.scale);el.previousSibling.textContent=el.value;}
+      else el.value=val;
+    }
+  }
+  /* THE CITY'S SETTINGS FROM INSIDE IT (2.3): islandflight.js shows these in its own panel. Look keeps the streets; the last group
+   * lays them out anew. remake() generates the city again with what was changed and arrives in it where the visitor stood. */
+  const SCENE=[
+    ['Look',[['style','Architectural style'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
+    ['People and traffic',[['manner','Most people here are'],...PANELS[5][1]]],
+    ['Layout (new streets)',[['pattern','Street pattern'],['pop','Population',{step:500}],['downtown','Downtown intensity (%)'],['resid','Residential density (%)'],['industry','Industry and port (%)'],['founded','Founded'],['setting','Setting']]]];
+  function scenePanel(box,city,changed){
+    const patch={};
+    SCENE.forEach(([title,rows],i)=>{const d=document.createElement('details');d.open=i<2;d.innerHTML='<summary>'+title+'</summary>';
+      for(const [key,label,opt={}] of rows)d.append(settingRow(key,label,opt,v=>{if(v===city[key])delete patch[key];else patch[key]=v;changed(patch);}));box.append(d);});
+    fillRows(box,city);
+    return {patch,reset(){for(const k in patch)delete patch[k];fillRows(box,city);changed(patch);}};
+  }
+  async function remake(p,patch,again,onSelect){
+    const was=City.normalize2(p.island.city),own=Object.keys(patch).every(k=>k==='arch'||ACTIVITY.has(k));
+    const city=City.normalize2({...was,...patch,preset:own?was.preset:'custom'}),q={...p,island:{...p.island,city}},g=await region(q);
+    return ()=>{const m=mapFor(g);if(onSelect){UI.set({island:{...UI.state().island,city}});displayed=m;}return IslandFlight.open(g,m.map,q,onSelect,{again});};
   }
   function syncCity(city){
     buildPanels();
@@ -147,12 +177,7 @@
     for(const id of ['cityArch','cityDensity'])$(id).closest('label').hidden=v2;
     const pre=v2&&City.PRESETS[city.preset];
     $('cityPresetNote').textContent=pre?'Population '+pre.pop.toLocaleString()+' · after '+pre.after+' (a procedural interpretation, not a map)':v2?'Your own settings':'The 1.89 harbour town, kept as it was.';
-    if(v2)for(const el of $('cityPanels').querySelectorAll('[data-key]')){
-      const k=el.dataset.key,val=city[k];
-      if(el.type==='checkbox')el.checked=!!val;
-      else if(el.type==='range'){el.value=val/(+el.dataset.scale);el.previousSibling.textContent=el.value;}
-      else el.value=val;
-    }
+    if(v2)fillRows($('cityPanels'),city);
     $('cityNote').textContent=v2?Math.round(City.extentOf(city)*10)/10+' km² urban area · Select a place or tap the map to put the Studio square there. A new architecture seed keeps the same streets.':'4 × 4 km · Select a district or tap the map to place the Studio square. Restyling keeps the same lots.';
   }
   const restyle=patch=>change({city:{...UI.state().island.city,...patch}});
@@ -295,7 +320,7 @@
   /** Island Travel on the island of settings p, with no pane open first (Home's Resume): its region is made again from its seed. */
   // `start` (optional): where to arrive, in the island's own metres { x, z, yaw, pitch, agl } (extract.js: back to where a Studio square was cut).
   async function travel(p,start){const g=await region(p);const m=mapFor(g);displayed=m;return IslandFlight.open(g,m.map,p,change,start||undefined);}
-  window.IslandUI={sync,draw,region,openStudioTravel,travel};
+  window.IslandUI={sync,draw,region,openStudioTravel,travel,scenePanel,remake};
   if(!UI.state().island)UI.set({island:I.settings({...I.NEW}),size:1000});
   sync(UI.state());
   draw(UI.state());

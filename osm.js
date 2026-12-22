@@ -195,8 +195,8 @@
   const STRIDE = 13;
   function buildMesh(buildings, ground, opts = {}) {
     const V = [], I = [], scale = opts.scale ?? 1, extrude = opts.extrude !== false, forms = {};
-    let info = [0, 0, 0];
-    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], info[2]); return V.length / STRIDE - 1; };
+    let info = [0, 0, 0], roofKind = 0; // a pitched roof's covering: 0 asphalt shingles, 1 clay tiles, 2 slates (buildings.js)
+    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], part === 2 ? roofKind : info[2]); return V.length / STRIDE - 1; };
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
     // A flat polygon (3 or 4 corners in order round it) with its face normal, turned up (roofs) or out along `out` (walls).
@@ -264,7 +264,9 @@
       const house = form !== 'block', barn = form === 'lowgable' || (form === 'gambrel' && area >= 420);
       const mat = b.district === 'market' ? 5 : house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
       const wall = colour || (barn ? (form === 'gambrel' ? (r(5) < 0.7 ? [.58, .17, .14] : [.90, .89, .85]) : METAL[Math.floor(r(5) * METAL.length)]) : house ? (mat === 1 ? [.56, .47, .38] : HOUSE_WALLS[Math.floor(r(5) * HOUSE_WALLS.length)]) : BLOCK_WALLS[Math.floor(r(5) * BLOCK_WALLS.length)]);
-      const metalRoof = barn || (house && r(6) < 0.22), roofC = house ? (metalRoof ? METAL[Math.floor(r(7) * METAL.length)] : SHINGLES[Math.floor(r(7) * SHINGLES.length)]) : FLAT[Math.floor(r(7) * FLAT.length)], roofPart = house ? (metalRoof ? 3 : 2) : 1;
+      // Clay tiles in a Mediterranean city, slates on much of a classical one; asphalt shingles and metal elsewhere.
+      roofKind = house && !barn && b.facade === 5 ? 1 : house && !barn && b.facade === 1 && r(6) < 0.6 ? 2 : 0;
+      const metalRoof = barn || (house && !roofKind && r(6) < 0.22), roofC = roofKind ? (roofKind === 1 ? [[.72, .40, .26], [.66, .36, .24], [.74, .47, .32]] : [[.42, .44, .47], [.36, .38, .42]])[Math.floor(r(7) * (roofKind === 1 ? 3 : 2))] : house ? (metalRoof ? METAL[Math.floor(r(7) * METAL.length)] : SHINGLES[Math.floor(r(7) * SHINGLES.length)]) : FLAT[Math.floor(r(7) * FLAT.length)], roofPart = house ? (metalRoof ? 3 : 2) : 1;
       // floor: the ground floor (windows are laid from it); sill: the top of the visible foundation, a band above the lowest
       // ground, so on a slope the downhill side shows a walk-out wall of siding rather than a tall plinth.
       const floor = minH ? gmin - 0.35 + minH : Math.max(gmin, Math.min(gmax, gmean + 0.6)) + (house ? 0.45 : 0.15), base = minH ? floor : gmin - 0.35, sill = minH ? floor : Math.min(floor, gmin + 0.45);

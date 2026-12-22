@@ -8,6 +8,13 @@
   else root.OzoneCityActivity=factory(root.OzoneControls);
 })(typeof self==='object'?self:this,function(NAV){
   'use strict';
+  /** The streets' cars (carpack.js, in its order): [length m, how common]. A car's variant is its paint (0–7) + 8 × its model. */
+  const CARS=[[4.91,18],[4.93,8],[4.45,16],[3.66,13],[4.77,7],[5.19,10],[4.4,3],[5.83,9],[5.19,13],[4.43,3],
+    // The service vehicles: taxi, police, post, ambulance, road service, tow, garbage, fire, (the city bus: on its routes only), school bus.
+    [5.32,7],[5.4,2.4],[5.58,2.6],[7.21,1.1],[5.51,1.2],[7.26,.9],[8,1.4],[8.72,.6],[10.4,0],[8.27,1.2]],PRIVATE=10,CITYBUS=18,COMMON=CARS.reduce((a,c)=>a+c[1],0);
+  const OWN=CARS.slice(0,PRIVATE).reduce((a,c)=>a+c[1],0);
+  /** The model a draw u (0–1) of the traffic is; own: of the cars people park. */
+  const carModel=(u,own=false)=>{let k=0,x=u*(own?OWN:COMMON);while(k<(own?PRIVATE:CARS.length)-1&&x>=CARS[k][1])x-=CARS[k++][1];return k;};
   const STRIDE=6,RIDE=8,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
   function random(seed){let s=seed>>>0||1;return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -58,10 +65,11 @@
       pickCar=table(i=>R[i].len*[2.2,1.5,1][R[i].cls]);
       pickFoot=table(i=>{const r=R[i],[px,pz]=point(r,r.len/2);return r.len*(footW[zoneAt(px,pz)]??.3)*(r.bridge?.3:1);});
     }
+    const parkedCar=(s,k)=>s[k+3]%8+8*carModel((k/4*.61803399)%1,true); // what stands in a parking place: always the same car
     const cars=[],people=[],transit=[];
     const SPEED=[13.5,11,8];
-    function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),len:rnd()<.15?5.4:4.4};}
-    function newPerson(){const i=pickFoot(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*8),pause:0};}
+    function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
+    function newPerson(){const i=pickFoot(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*64),pause:0,u:rnd()};}
     // Transit runs the length of its route and back, stopping at each stop.
     for(const [k,route] of A.routes.entries()){
       const cum=[0];for(let i=1;i<route.line.length;i++)cum.push(cum[i-1]+Math.hypot(route.line[i][0]-route.line[i-1][0],route.line[i][1]-route.line[i-1][1]));
@@ -95,7 +103,7 @@
       staticAt=[x,z];
       const pick=(src,step,build)=>{const v=[];for(let k=0;k<src.length;k+=step){const px=src[k],pz=src[k+1];if(Math.abs(px-x)<STATIC&&Math.abs(pz-z)<STATIC)build(v,src,k,px,pz);}return new Float32Array(v);};
       out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>{if(!gone.lamps.has(k))v.push(px,footY(px,pz),pz,s[k+2],0,0);});
-      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,0,pz,s[k+2],s[k+3],0,0,0);seat(v,v.length-RIDE,height,1.39,.9);});
+      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,0,pz,s[k+2],parkedCar(s,k),0,0,0);seat(v,v.length-RIDE,height,1.39,.9);});
       counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/RIDE;
       // Facade parts nearer still: they are small.
       for(const k in details){const src=details[k],v=[];for(let i=0;i<src.length;i+=STRIDE)if(Math.abs(src[i]-x)<DETAIL&&Math.abs(src[i+2]-z)<DETAIL)for(let j=0;j<STRIDE;j++)v.push(src[i+j]);out[k]=new Float32Array(v);counts[k]=v.length/STRIDE;}
@@ -116,9 +124,9 @@
       const wantPeople=near.length?Math.min(560,Math.round(A.pedestrians/100*26*pf*nearKm)):0;
       // Out of range: away; too many: the farthest go; too few: new ones on the near roads.
       const far=o=>{const [px,pz]=point(R[o.i],o.s);return Math.hypot(px-x,pz-z);};
-      for(const list of [cars,people])for(let k=list.length-1;k>=0;k--)if(far(list[k])>FAR)list.splice(k,1);
+      for(const list of [cars,people])for(let k=list.length-1;k>=0;k--)if(!list[k].talk&&far(list[k])>FAR)list.splice(k,1);
       while(cars.length>wantCars)cars.splice(Math.floor(rnd()*cars.length),1);
-      while(people.length>wantPeople)people.splice(Math.floor(rnd()*people.length),1);
+      while(people.length>wantPeople){const k=Math.floor(rnd()*people.length);if(people[k].talk&&people.length===1)break;people.splice(people[k].talk?(k+1)%people.length:k,1);}
       for(let n=0;cars.length<wantCars&&n<40;n++)cars.push(newCar());
       for(let n=0;people.length<wantPeople&&n<60;n++)people.push(newPerson());
       // Cars: up to the road's speed, slowing for the car ahead in the same lane and for the junction at the end.
@@ -134,6 +142,7 @@
         if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
       });
       for(const p of people){
+        if(p.talk){p.pause=1;continue;} // in a conversation: islandflight.js lets go
         if(p.pause>0){p.pause-=dt;continue;}
         if(avoid.length){const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side;if(blockedAhead(px-dz*o,pz+dx*o,dx*p.dir,dz*p.dir,3.5,.5)<2.5){p.pause=1.5;continue;}}
         const r=R[p.i];p.s+=p.dir*p.v*dt;NAV.advanceGait(p,p.v*dt,dt);
@@ -152,9 +161,9 @@
       // Instances: x, y, z, heading (radians from +x toward +z), variant, phase; and for a vehicle its slope and bank (seat).
       const write=(list,place,stride=STRIDE)=>{const a=new Float32Array(list.length*stride);list.forEach((o,k)=>place(o,a,k*stride));return a;};
       out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95,X=px-hz*lane,Z=pz+hx*lane;
-        a.set([X,0,Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
+        a.set([X,0,Z,Math.atan2(hz,hx),c.variant+8*c.model,c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
-        a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase*2*Math.PI],j);});
+        a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
       counts.cars=cars.length;counts.people=people.length;
@@ -164,12 +173,12 @@
      *  lamps and parked cars; each with its place, heading, velocity and a ref for remove(). */
     function nearby(x,z,r){
       const list=[],in_=(px,pz)=>Math.abs(px-x)<r&&Math.abs(pz-z)<r;
-      for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+(c.len>5?8:0),ref:{list:cars,o:c}});}
+      for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+8*c.model,ref:{list:cars,o:c}});}
       for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.variant,ref:{list:people,o:p}});}
       for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(in_(X,Z))list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h:out.transit[j+3],vx:0,vz:0,len:out.transit[j+4]>15.5?13:6});}
       for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}
-      for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(gone.parked.has(k)||!in_(X,Z))continue;const q=[X,0,Z,A.parked[k+2],0,0,0,0];seat(q,0,height,1.39,.9);list.push({kind:'parked',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],variant:A.parked[k+3],len:2.2,ref:{set:gone.parked,k}});}
+      for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(gone.parked.has(k)||!in_(X,Z))continue;const q=[X,0,Z,A.parked[k+2],0,0,0,0];seat(q,0,height,1.39,.9);list.push({kind:'parked',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],variant:parkedCar(A.parked,k),len:2.2,ref:{set:gone.parked,k}});}
       return list;
     }
     /** Take a thing near() gave from the street: a car or a person leaves its list, a lamp or a parked car is gone for good. */
@@ -295,41 +304,58 @@
       box(v,-.093,.123,1.44,1.73,-.099,.099,5);
       return new Float32Array(v);
     }
-    // The limb sign follows the animation through cuffs, hands and shoes.
-    for(const s of [-1,1]){
-      shell(v,[[.075,-.078,.052,.055,.025],[.44,-.057,.092,.066,.034],[.91,-.105,.115,.085,.042]],7,s,undefined,s*.091);
-      shell(v,[[0,-.093,.185,.068,.035],[.106,-.076,.109,.06,.03]],7,s,[.36,.37,.39],s*.091);
-      shell(v,[[.88,.013,.114,.046,.024],[1.13,-.094,.027,.057,.028],[1.37,-.08,.079,.066,.036],[1.425,-.05,.05,.042,.02]],6,-s,undefined,s*.221);
-      shell(v,[[.78,.052,.129,.036,.018],[.91,.019,.116,.043,.022]],5,-s,undefined,s*.221);
-    }
-    shell(v,[[.821,-.136,.131,.183,.067],[1.05,-.109,.116,.158,.054],[1.359,-.128,.153,.207,.076],[1.45,-.09,.102,.119,.05]],6);
-    shell(v,[[1.415,-.059,.079,.067,.034],[1.547,-.063,.086,.072,.036]],5);
-    shell(v,[[1.49,-.043,.115,.068,.036],[1.594,-.097,.14,.102,.048],[1.673,-.075,.111,.085,.04]],5);
-    shell(v,[[1.646,-.118,.145,.112,.052],[1.736,-.094,.104,.091,.05],[1.76,-.058,.073,.065,.032]],7,0,[.59,.39,.29]);
-    // A separate back section lets the same mesh wear different hair lengths.
-    shell(v,[[1.556,-.118,-.041,.086,.027],[1.675,-.123,.022,.109,.047]],7,0,[.59,.39,.29]);
-    // Layered collar, jacket placket and shoe soles.
-    shell(v,[[1.389,-.119,.128,.148,.057],[1.458,-.099,.102,.099,.04]],6,0,[.55,.55,.57]);
-    box(v,.114,.151,.907,1.375,-.011,.011,6,0,[.42,.42,.46]);
-    for(const s of [-1,1]){
-      shell(v,[[0,-.099,.191,.072,.034],[.027,-.095,.19,.071,.033]],7,s,[2.4,2.4,2.4],s*.091);
-      box(v,-.007,.041,1.559,1.612,s*.101-.012,s*.101+.012,5);
-    }
-    // On clothing, the unused gloss slot selects optional accessories.
-    const accessory=(id,build)=>{
-      const start=v.length;build();
-      for(let k=start+12;k<v.length;k+=13)v[k]=id;
+    // THE FIGURE (2.3): round limbs, body and head with smooth shading. Sections [height, middle, half depth, half width].
+    // A fixed colour, where one is needed, goes with accessory id 9; the others are worn by some (islandflight.js): 1 a pack,
+    // 2 a cap, 3 a skirt, 4 glasses, 5 a long coat, 6 a beard. The limb sign follows the animation through sleeves, hands and shoes.
+    const tube=(rows,part,swing=0,tone=[1,1,1],cz=0,id=0,sides=12,lean=0)=>{
+      const at=(r,i)=>{const t=i/sides*2*Math.PI,c=Math.cos(t),q=Math.sin(t),y=r[0];return [[r[1]+r[2]*c,y,cz+lean*(y-1.1)+r[3]*q],[c/Math.max(r[2],.004),0,q/Math.max(r[3],.004)]];};
+      const put=(r,i,k)=>{const [p,n]=at(r,i),o=rows[Math.max(0,k-1)],u=rows[Math.min(rows.length-1,k+1)],l=Math.hypot(n[0],n[2]),dy=Math.max(.004,u[0]-o[0]),up=-((u[2]-o[2])+(u[3]-o[3]))/2/dy,m=Math.hypot(1,up);
+        v.push(...p,...tone,n[0]/l/m,up/m,n[2]/l/m,part,swing,0,id);};
+      for(let k=1;k<rows.length;k++)for(let i=0;i<sides;i++)for(const [r,j] of [[k-1,i],[k,i],[k,i+1],[k-1,i],[k,i+1],[k-1,i+1]])put(rows[r],j,r);
     };
+    const patch=(x0,x1,y0,y1,z0,z1,part,tone,id)=>{const n=v.length;box(v,x0,x1,y0,y1,z0,z1,part,0,tone);for(let k=n+12;k<v.length;k+=13)v[k]=id;};
+    for(const s of [-1,1]){
+      const z=s*.091;
+      tube([[.06,-.015,.046,.043],[.2,-.018,.054,.05],[.34,-.02,.063,.057],[.48,.002,.062,.058],[.68,.002,.083,.076],[.88,0,.102,.088]],7,s,[1,1,1],z,0,10);
+      shell(v,[[.022,-.088,.168,.05,.03],[.066,-.084,.15,.049,.028],[.115,-.07,.075,.044,.024]],7,s,[.42,.4,.4],z);
+      shell(v,[[0,-.096,.182,.056,.032],[.026,-.094,.18,.055,.031]],7,s,[1.9,1.9,1.9],z);
+      tube([[.87,.05,.034,.031],[.98,.02,.038,.036],[1.1,-.005,.044,.041],[1.24,-.012,.05,.046],[1.35,-.012,.052,.047],[1.41,-.012,.042,.036],[1.435,-.012,.014,.012]],6,-s,[1,1,1],s*.212,0,10,-s*.115);
+      tube([[.765,.085,.014,.01],[.79,.08,.034,.015],[.845,.064,.04,.019],[.89,.048,.027,.025]],5,-s,[1,1,1],s*.242,0,8);
+      tube([[.8,.108,.012,.01],[.85,.098,.016,.012]],5,-s,[.96,.96,.96],s*.228,0,6);
+    }
+    tube([[.8,0,.108,.168],[.92,0,.113,.166],[.985,0,.108,.157]],7,0,[.9,.9,.9],0,0,16);
+    tube([[.93,0,.119,.172],[.97,0,.12,.17],[1.1,0,.112,.156],[1.25,.004,.127,.178],[1.35,0,.12,.194],[1.41,-.008,.092,.158],[1.445,-.014,.062,.092],[1.46,-.014,.05,.06]],6,0,[1,1,1],0,0,18);
+    tube([[1.43,-.018,.058,.066],[1.485,-.012,.057,.063],[1.488,-.012,.046,.05]],6,0,[.72,.72,.74],0,0,12);
+    patch(.118,.13,.97,1.36,-.008,.008,6,[.5,.5,.52],0);
+    // Head and neck.
+    tube([[1.42,-.012,.046,.05],[1.53,-.006,.045,.047]],5,0,[.93,.93,.93],0,0,12);
+    tube([[1.497,.038,.02,.022],[1.507,.03,.05,.043],[1.535,.02,.074,.058],[1.58,.01,.089,.068],[1.635,.004,.097,.074],[1.69,0,.097,.075],[1.735,-.006,.076,.06],[1.76,-.01,.03,.026]],5,0,[1,1,1],0,0,16);
+    shell(v,[[1.588,.09,.126,.013,.006],[1.6,.09,.128,.012,.005],[1.645,.092,.107,.007,.003]],5,0,[.97,.94,.93]);
+    for(const s of [-1,1]){
+      patch(.07,.0975,1.633,1.6465,s*.031-.0125,s*.031+.0125,5,[.93,.92,.9],9);
+      patch(.09,.0992,1.633,1.6465,s*.031-.0062,s*.031+.0062,5,[.1,.075,.06],9);
+      patch(.07,.1,1.6465,1.6515,s*.031-.014,s*.031+.014,5,[.72,.68,.67],0);
+      patch(.07,.1015,1.664,1.6705,s*.033-.0165,s*.033+.0165,7,[.5,.4,.3],0);
+      tube([[1.605,-.004,.012,.006],[1.63,-.008,.02,.009],[1.655,-.01,.018,.009],[1.667,-.008,.008,.005]],5,0,[.94,.9,.89],s*.077,0,6);
+      patch(.086,.1035,1.628,1.652,s*.031-.019,s*.031+.019,7,[.06,.065,.075],4);
+      patch(.0,.09,1.644,1.649,s*.076-.002,s*.076+.002,7,[.06,.065,.075],4);
+    }
+    patch(.085,.106,1.644,1.649,-.013,.013,7,[.06,.065,.075],4);
+    patch(.07,.0985,1.555,1.5595,-.022,.022,5,[.55,.33,.32],0);patch(.07,.0995,1.5595,1.564,-.018,.018,5,[.82,.6,.58],0);
+    // Hair: a cap of it, and a back section that some wear long.
+    tube([[1.63,-.045,.066,.08],[1.665,-.026,.09,.084],[1.7,-.014,.105,.086],[1.745,-.012,.092,.074],[1.775,-.014,.052,.046],[1.782,-.014,.01,.01]],7,0,[.59,.39,.29],0,0,16);
+    tube([[1.545,-.062,.032,.055],[1.6,-.056,.048,.072],[1.66,-.045,.066,.082]],7,0,[.59,.39,.29],0,0,12);
+    const accessory=(id,build)=>{const start=v.length;build();for(let k=start+12;k<v.length;k+=13)v[k]=id;};
     accessory(1,()=>{
-      shell(v,[[.963,-.246,-.09,.122,.042],[1.038,-.29,-.08,.157,.049],[1.322,-.27,-.081,.155,.046],[1.398,-.204,-.079,.114,.042]],6);
-      box(v,-.318,-.263,1.04,1.191,-.117,.117,6,0,[.57,.57,.57]);
-      for(const s of [-1,1])box(v,.081,.144,1.106,1.413,s*.125-.021,s*.125+.021,6);
+      shell(v,[[.99,-.25,-.1,.115,.042],[1.05,-.275,-.09,.142,.049],[1.32,-.26,-.09,.14,.046],[1.4,-.204,-.085,.104,.042]],6);
+      box(v,-.3,-.26,1.05,1.2,-.1,.1,6,0,[.57,.57,.57]);
+      for(const s of [-1,1])shell(v,[[1.08,.09,.128,.02,.006],[1.3,.105,.143,.02,.006],[1.42,.02,.085,.02,.006],[1.445,-.09,.02,.02,.006]],6,0,undefined,s*.115);
     });
-    accessory(2,()=>{
-      shell(v,[[1.675,-.13,.15,.121,.061],[1.765,-.107,.12,.108,.055],[1.794,-.05,.065,.058,.03]],6);
-      box(v,.081,.218,1.669,1.69,-.103,.103,6);
-    });
-    for(const z of [-.042,.042])box(v,.136,.142,1.601,1.619,z-.011,z+.011,7);
+    tube([[1.692,-.012,.112,.091],[1.725,-.012,.111,.09],[1.775,-.014,.092,.075],[1.803,-.014,.045,.04],[1.808,-.014,.01,.01]],6,0,[1,1,1],0,2,14);
+    accessory(2,()=>shell(v,[[1.69,.05,.18,.074,.05],[1.7,.05,.176,.072,.05]],6));
+    tube([[.5,0,.17,.2],[.7,0,.148,.19],[.88,0,.122,.176],[.95,0,.114,.166]],7,0,[1.25,1.1,1.15],0,3,16);
+    tube([[.6,-.006,.16,.2],[.8,-.004,.142,.192],[.96,0,.128,.178],[1.1,0,.12,.166],[1.25,.004,.134,.186],[1.37,0,.126,.2]],6,0,[.62,.62,.66],0,5,16);
+    tube([[1.493,.034,.03,.03],[1.51,.03,.058,.05],[1.545,.02,.081,.064],[1.566,.0,.09,.07]],7,0,[.5,.4,.3],0,6,14);
     return new Float32Array(v);}
   function transit(rail){
     const v=[],l=rail?13:6,w=rail?1.2:1.25,h=rail?3.3:3.05;
@@ -430,5 +456,5 @@
   }
   /** Where a lamp's light falls on the street: 1.5 m out from its post along its heading. */
   const poolOf=(x,z,yaw)=>[x+Math.cos(yaw)*1.5,z+Math.sin(yaw)*1.5];
-  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,STRIDE,RIDE};
+  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,CARS,carModel,CITYBUS,STRIDE,RIDE};
 });

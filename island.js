@@ -516,7 +516,7 @@
       }
       return {n,grid,brushes,share};
     }
-    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,swell:(x,z)=>swell(x+ox,z+oz),seaOrigin:[ox,oz],height,stream:()=>null,streams,layout,buildings,roads,
+    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,swell:(x,z)=>swell(x+ox,z+oz),seaOrigin:[ox,oz],town:g.city?g:null,height,stream:()=>null,streams,layout,buildings,roads,
       floor:()=>0,waters:{marine:(x,z)=>!g.lake[key(x+ox,z+oz)]&&swell(x+ox,z+oz)>0,inLake:(x,z)=>g.lake[key(x+ox,z+oz)]||NaN,level:water,
         coastSlope:(x,z)=>Math.atan(Math.hypot(height(x+12,z)-height(x-12,z),height(x,z+12)-height(x,z-12))/24)*180/Math.PI,
         facts(x,z){

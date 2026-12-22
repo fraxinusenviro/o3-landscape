@@ -120,54 +120,48 @@ void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Positio
  * vInfo = (ground-floor level, the building's seed, the wall material: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or
  * concrete · 4 metal siding). Windows are laid in storeys from the building's own ground floor, framed in white trim on a house,
  * in bands on a block; some are lit after dusk. */
+// The facades, roofs and their photographs are the City Explorer's own (buildings.js), so a street is the same street in both.
 const buildingF = `#version 300 es
 ${commonFrag}
+${OzoneMidground.GLSL}
 in vec3 vCol;in float vPart;in vec3 vInfo;uniform float uBase;
-void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing)n=-n;vec3 c=vCol;float dist=length(vWorld-uCamera),near=1.-smoothstep(140.,300.,dist),glow=0.;
-  if(vPart<.5){
-    float fam=floor(vInfo.z/8.+.01),mat=vInfo.z-8.*fam,seed=vInfo.y,along=dot(vWorld.xz,vec2(-n.z,n.x)),up=vWorld.y-vInfo.x;
-    bool house=mat<1.5,metal=mat>3.5;float sh=house?2.75:3.6,per=house?2.7:(metal?9.:3.1);
-    float fl=fract(up/sh),st=floor(up/sh),u=fract(along/per+seed*7.);
-    // siding: clapboard courses, shakes, brick coursing, metal ribs
-    if(mat<.5)c*=.93+.07*smoothstep(.0,.25,fract(up/.2));
-    else if(mat<1.5)c*=.88+.12*rand2(floor(vec2(along/.25,up/.33)));
-    else if(mat<2.5){vec2 b=vec2(along/.23+.5*mod(floor(up/.075),2.),up/.075);c*=.86+.14*rand2(floor(b));c=mix(c,vec3(.72,.70,.66),(1.-step(.06,fract(b.y)))*.5*near);}
-    else if(metal)c*=.9+.1*smoothstep(.0,.12,abs(fract(along/.3)-.5)*2.);
-    float wx=house?step(.34,u)*step(u,.66):(metal?step(.45,u)*step(u,.55):step(.12,u)*step(u,.88)),wy=step(.36,fl)*step(fl,.82)*step(0.,up);
-    float win=wx*wy*near*(metal?step(.5,rand2(vec2(st,floor(along/per))+seed)):1.);
-    if(house){float fx=step(.31,u)*step(u,.69),fy=step(.33,fl)*step(fl,.85);c=mix(c,vec3(.93,.93,.9),fx*fy*(1.-wx*wy)*near*step(0.,up));}
-    // City Creator 2.0 facade families (city.js facadeOf): string courses on the classical ones, ribbon windows on the modern.
-    if(fam>.5&&fam<2.5||fam>4.5&&fam<6.5)c=mix(c,vec3(.84,.82,.76),step(sh,up)*(1.-step(.07,fl))*near);
-    if(fam>3.5&&fam<4.5){win=step(.32,fl)*step(fl,.86)*step(0.,up)*near;}
-    vec3 V=normalize(uCamera-vWorld);float fr=pow(1.-abs(dot(n,V)),3.);vec3 glass=mix(vec3(.10,.13,.17),vec3(.55,.65,.75),fr*.6);
-    c=mix(c,glass,win*.92);
-    // after dusk some windows are lit
-    glow=win*step(.55,rand2(vec2(floor(along/per),st)+seed*13.))*(1.-smoothstep(.05,.35,uSunPower));}
-  else if(vPart<1.5)c*=.9+.1*rand2(floor(vWorld.xz*1.3));
-  else if(vPart<2.5){float course=fract(vWorld.y/.14),tab=rand2(floor(vec2(dot(vWorld.xz,vec2(-n.z,n.x))/.33,vWorld.y/.14)));c*=(.86+.14*smoothstep(0.,.18,course))*(.9+.1*tab);}
-  else if(vPart<3.5){float a=dot(vWorld.xz,normalize(vec2(-n.z,n.x)+1e-5));c*=.86+.14*smoothstep(0.,.1,abs(fract(a/.45)-.5)*2.);c+=vec3(.06)*pow(max(dot(reflect(-normalize(uSunDir),n),normalize(uCamera-vWorld)),0.),12.)*uSunPower;}
-  else if(vPart<4.5)c*=.92+.08*rand2(floor(vWorld.xz*3.+vWorld.y*2.));
-  else if(vPart>5.5)c*=.9+.1*rand2(floor(vec2(dot(vWorld.xz,vec2(-n.z,n.x))/.6,vWorld.y/.42)));
-  float d=max(dot(n,normalize(uSunDir)),0.)*mix(.15,1.,sunShadow(vWorld,.0015));
-  c=c*(.47*mix(.3,1.,uSunPower)+.64*d*uSunPower)*vec3(1.04,1.,.96)+vec3(1.,.74,.42)*glow*1.3;frag=vec4(addFog(c),1.);}`;
+const bool city=true;float night=0.,commerce=.6;vec3 glow=vec3(0.);
+float hash(vec2 q){return rand2(q);}float noise(vec2 q){return groundNoise(q);}
+vec3 sky(vec3 r){return mix(uFogColor,uFogColor*vec3(.42,.62,.95),smoothstep(0.,.55,r.y));}
+${OzoneBuildings.GLSL}
+void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing&&vPart<9.5)n=-n;vec3 wn=n,L=normalize(uSunDir),V=normalize(uCamera-vWorld);night=1.-smoothstep(.05,.35,uSunPower);
+  vec3 c=facade(vCol,vWorld,n,V,vPart,vInfo);float sh=sunShadow(vWorld+wn*.12,.0015)*atSky(vWorld,L)*bkSun;
+  c=c*ozLight(n,max(dot(n,L),0.),sh,bkAO);
+  if(bkGlass>0.)c=mix(c,bkRefl+vec3(1.,.93,.8)*uSunPower*step(.5,sh)*.9*pow(max(dot(reflect(-V,wn),L),0.),300.),bkGlass);
+  frag=vec4(addFog(c+glow),1.);}`;
 const buildingProgram = makeProgram(buildingV, buildingF);
 function destroyBuildingMesh() { const m = LAYERS.bmesh; if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); LAYERS.bmesh = null; }
+function buildingAttribs(stride) {
+  const P = buildingProgram, st = stride * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
+}
 function rebuildBuildings() {
   destroyBuildingMesh(); if (!LAYERS.buildings.length) return;
   const m = HRDEMOsm.buildMesh(LAYERS.buildings, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple });
   if (!m.indices.length) return;
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.verts, gl.STATIC_DRAW);
-  const P = buildingProgram, st = (m.stride || 10) * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
+  buildingAttribs(m.stride || 10);
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW); gl.bindVertexArray(null);
   LAYERS.bmesh = { vao, vb, ib, count: m.indices.length, buildings: m.count, forms: m.forms };
   { const note = $('bFormsNote'), F = m.forms || {}, NAMES = { gable: 'gable', hip: 'hip', gambrel: 'gambrel', shed: 'shed', lowgable: 'barn', complex: 'hipped plan', block: 'flat' };
     if (note) note.textContent = LAYERS.extrude && !LAYERS.simple ? Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${NAMES[k] || k}`).join(' · ') : ''; } if (typeof SHADOW !== 'undefined') SHADOW.dirty = true;
 }
 function drawBuildings(proj, view, time) {
-  const m = LAYERS.bmesh; if (!m || !LAYERS.show) return;
+  const pass = typeof SHADOW !== 'undefined' && SHADOW.pass, town = LAYERS.show && window.OzoneStudioCity ? OzoneStudioCity.meshes(S.camera, pass) : [];
+  const m = LAYERS.bmesh; if ((!m && !town.length) || !LAYERS.show) return;
   commonUniforms(buildingProgram, proj, view, time); uniform1(buildingProgram, 'uBase', S.min);
+  OzoneBuildings.bind(gl, buildingProgram, OzoneBuildings.load(gl, () => { if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; }), 26, time);
   gl.disable(gl.CULL_FACE); if (!LAYERS.extrude) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); }
-  gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
+  if (m) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); }
+  for (const q of town) { // the city's streets, their furniture and the works (studiocity.js)
+    if (pass && q.road) continue; if (!q.vao) { q.vao = gl.createVertexArray(); gl.bindVertexArray(q.vao); q.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bufferData(gl.ARRAY_BUFFER, q.verts, gl.STATIC_DRAW); buildingAttribs(13); q.ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, q.indices, gl.STATIC_DRAW); q.verts = q.indices = null; }
+    if (q.road) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -3); } gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, 0); if (q.road) gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+  gl.bindVertexArray(null);
   gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
 }
 

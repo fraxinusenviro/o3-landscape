@@ -141,7 +141,7 @@
     ['ground_litter', 'Forest litter', 'under tree canopy', 'forest_leaves_04', 'Ground surface'], ['ground_moss', 'Moss', 'forest floor patches, bog surface', 'forest_leaves_02', 'Ground surface'],
     ['ground_grass', 'Grass and open ground', 'open ground, fields, clearings', 'forrest_ground_01', 'Ground surface'], ['ground_rock', 'Rock and stony soil', 'steep ground, bare mineral soil', 'mossy_rock', 'Ground surface'],
     ['ground_mud', 'Mud and peat', 'wet ground, pools', 'mud_forest', 'Ground surface'], ['ground_needles', 'Needle litter', 'coniferous stands (spruce, fir, pine, hemlock, tamarack)', 'forrest_ground_03', 'Ground surface'],
-    ['ground_gravel', 'Gravel', 'unpaved roads, shores and beaches', 'gravel_floor_02', 'Ground surface'], ['ground_asphalt', 'Asphalt', 'paved roads', 'clean_asphalt', 'Ground surface'],
+    ['ground_gravel', 'Gravel', 'unpaved roads, shores and beaches', 'Gravel035', 'Ground surface'], ['ground_asphalt', 'Asphalt', 'paved roads', 'clean_asphalt', 'Ground surface'],
     ['ground_lawn', 'Lawn and field grass', 'agriculture, meadows, old fields, yards, corridors', 'leafy_grass', 'Ground surface'], ['ground_heath', 'Heath', 'blueberry barrens (tinted red-brown)', 'withered_grass', 'Ground surface'],
     ['ground_urban', 'Urban hardstanding', 'urban land, quarries, transport (with lawn patches)', 'ground_grey', 'Ground surface'], ['ground_sand', 'Beach sand', 'sand beaches, dunes; the bed of painted water', 'sand_03', 'Ground surface'],
     ['ground_cobble', 'Cobble and pebbles', 'cobble beaches, rock outcrops', 'dry_river_pebbles', 'Ground surface'], ['ground_burnt', 'Burnt ground', 'burnt forest: char and ash', 'burned_ground_01', 'Ground surface'],
@@ -156,7 +156,7 @@
     const live = new Map((layers || []).map((l) => [l.file, l]));
     return MATERIAL_FILES.map(([file, name, use, asset, group]) => { const L = live.get(file);
       return { file, key: L ? L.key : file.replace(/^[a-z]+_/, ''), name: (L && L.label) || name, group, about: 'Used for: ' + ((L && L.use) || use) + '.', generated: !asset,
-        source: asset ? 'Poly Haven · ' + asset : 'OZONE (generated, not a photograph)', licence: asset ? 'CC0' : '', url: asset ? 'https://polyhaven.com/a/' + asset : '', resolution: [512, 512] }; });
+        source: asset ? (/^[A-Z]/.test(asset) ? 'ambientCG · ' : 'Poly Haven · ') + asset : 'OZONE (generated, not a photograph)', licence: asset ? 'CC0' : '', url: asset ? (/^[A-Z]/.test(asset) ? 'https://ambientcg.com/a/' : 'https://polyhaven.com/a/') + asset : '', resolution: [512, 512] }; });
   }
 
   /* Tags and collections of the user's own, on any asset. Tags: { assetId: [tag …] }. Collections: [{ id, name, items: [assetId] }].

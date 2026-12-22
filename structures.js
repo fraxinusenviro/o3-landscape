@@ -151,8 +151,8 @@ in vec2 vUV;in float vShade;uniform sampler2D uTex;uniform float uHasTex;uniform
 // uMat as the model shader's: x specular strength, y gloss exponent, z reflectivity, w self-lit (a lamp).
 void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);b.rgb*=mix(vShade,1.,uMat.w);
  vec3 n=normalize(vNorm),V=normalize(uCamera-vWorld),L=normalize(uSunDir);if(dot(n,V)<0.)n=-n;
- float sh=sunShadow(vWorld+n*.1,.0015),d=max(dot(n,L),0.)*mix(.12,1.,sh);
- vec3 c=b.rgb*(.42*mix(.3,1.,uSunPower)*(.75+.25*n.y)*(1.+uAmbTint)+.72*d*atSky(vWorld,L)*uSunPower*(1.+uSunTint));
+ float sh=sunShadow(vWorld+n*.1,.0015);
+ vec3 c=b.rgb*ozLight(n,max(dot(n,L),0.),sh*atSky(vWorld,L),1.);
  vec3 R=reflect(-V,n),env=R.y>0.?mix(uFogColor,vec3(.30,.47,.72),pow(R.y,.55)):mix(uFogColor*.5,vec3(.16,.15,.11),clamp(-R.y*4.,0.,1.));
  float fr=.04+.96*pow(1.-max(dot(n,V),0.),5.);c=mix(c,env*mix(.75,1.,sh),clamp(uMat.z*(fr*.85+.15),0.,1.));
  c+=vec3(1.,.96,.9)*pow(max(dot(R,L),0.),uMat.y)*uMat.x*uSunPower*sh;

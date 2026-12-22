@@ -149,6 +149,7 @@
     {id:'1945',name:'1945–1980',share:.28,pattern:'suburban'},
     {id:'1980',name:'1980–2010',share:.25,pattern:'suburban'},
     {id:'2010',name:'2010–present',share:.15,pattern:'grid'}];
+  const MANNERS=['random','polite','chatty','gruff','eccentric','unhinged'],MANNER_LABEL={random:'Surprise me',polite:'Polite and civil',chatty:'Friendly, a bit nosy',gruff:'Gruff',eccentric:'Eccentric',unhinged:'Unhinged'};
   // [key, code, low, high] for numbers (integers); [key, code, list] for a choice.
   const FIELDS=[
     ['preset','pr',null],['arch','ar',1,999999],['density','de',65,125],
@@ -166,11 +167,13 @@
     // 5 · architectural character
     ['style','st',STYLES],
     // 6 · urban activity (does not change the streets or buildings)
-    ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1]];
+    ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1],
+    // 7 · street furniture, the utilities (cityworks.js) and how its people talk (citypeople.js) (2.3)
+    ['furniture','fu',0,100],['works','wk',0,1],['manner','mn',MANNERS]];
   const BASE={arch:314,density:100,extent:0,orient:360,place:0,px:50000,pz:50000,wetlands:1,flood:1,setback:30,slope:20,relief:30,regularity:70,curvature:15,
     blockL:130,blockW:80,conform:50,hierarchy:50,connect:70,culdesac:10,bridges:50,founded:0,downtown:50,height:40,resid:50,industry:10,civic:5,waterfront:50,
     parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000,
-    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1};
+    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,works:1,manner:'random'};
   /** The six starting cities: procedural interpretations of regional settlement patterns, not maps of real places. */
   const PRESETS={
     harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime',pedestrians:60,traffic:60,transit:55,parking:50,commerce:60,lighting:75},
@@ -968,5 +971,5 @@
   }
   /** A city: City Creator 2.0 when its settings say so (`v: 2`), else Atlantic Harbour as it was. */
   const generate=(p,o,names)=>o.city&&o.city.v===2?generate2(p,o,names):generate1(p,o,names);
-  return {generate,generate2,normalize2,encode2,decode2,preset,extentOf,urbanAt,PRESETS,PRESET_IDS,FIELDS,SETTINGS,SETTING_LABEL,PATTERNS,PATTERN_LABEL,CENTRES,CENTRE_LABEL,STYLES,STYLE_LABEL,PERIODS,DISTRICTS,FACADES};
+  return {generate,generate2,normalize2,encode2,decode2,preset,extentOf,urbanAt,PRESETS,PRESET_IDS,FIELDS,SETTINGS,SETTING_LABEL,PATTERNS,PATTERN_LABEL,CENTRES,CENTRE_LABEL,STYLES,MANNERS,MANNER_LABEL,STYLE_LABEL,PERIODS,DISTRICTS,FACADES};
 });

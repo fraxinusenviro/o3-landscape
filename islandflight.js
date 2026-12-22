@@ -5,7 +5,7 @@
   // The application's controls (controls.js): mode keys, key tips and how far a drag turns the view.
   const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
   // How the planet draws plants, grass, ground and shadows (naturekit.js). Without it Travel draws its own simple crowns.
-  const NK=root.OzoneNature;
+  const NK=root.OzoneNature,BK=root.OzoneBuildings;
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -158,7 +158,7 @@
       vec3 q=pos;
       if(part>4.5&&part<7.5){
         // Some variants carry a pack or wear a cap. Cull whole accessories.
-        if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)){
+        if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)||(mat.w==3.&&mod(v,5.)!=2.)||(mat.w==4.&&mod(v,7.)!=4.)||(mat.w==5.&&mod(v,9.)!=5.)||(mat.w==6.&&(mod(v,8.)!=1.||fract(v*.43)>.57))){
           gl_Position=vec4(0.,0.,2.,1.);return;
         }
         if(species.y>=0.){
@@ -185,20 +185,28 @@
             data.xy=swing*data.xy;
           }
         }
-        if(part>6.5&&pos.y>1.5&&tint.r<.8){
-          if(pos.y<1.6)q.y-=.235*step(.57,fract(v*.43));
+        if(species.y<-1.5&&part<6.5&&abs(mat.y)>.5){
+          // Talking: one hand up and moving with the words, the other a little.
+          float t=-species.y-2.,up=mat.y>0.?.62+.2*sin(t*2.3):.12+.1*sin(t*1.7),el=mat.y>0.?1.+.3*sin(t*3.1+1.):.3;
+          mat2 low=mat2(cos(el),sin(el),-sin(el),cos(el)),all=mat2(cos(up),sin(up),-sin(up),cos(up));float fore=1.-smoothstep(1.06,1.14,pos.y);vec2 elbow=vec2(-.005,1.1);
+          q.xy=mix(q.xy,elbow+low*(q.xy-elbow),fore);data.xy=mix(data.xy,low*data.xy,fore);q.xy=vec2(0.,1.38)+all*(q.xy-vec2(0.,1.38));data.xy=all*data.xy;
+        }
+        if(species.y<-1.5&&pos.y>1.49)q.x+=.012*sin((-species.y-2.)*2.3)*(pos.y-1.45)*6.;
+        if(part>6.5&&pos.y>1.5&&tint.r<.8&&tint.r>.55){
+          if(pos.y<1.61)q.y-=.235*step(.57,fract(v*.43));
           else q.y+=.044*fract(v*.73);
         }
         q*=.9+.17*fract(v*.37);
         q.z*=.92+.18*fract(v*.61);
       }
-      if(part==2.&&mat.y!=0.&&species.y>0.){
+      if((part==2.||part==20.||part==21.)&&mat.y!=0.&&species.y>0.){
         float a=-species.y;
         mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
-        vec2 hub=vec2(mat.y,.34);
+        vec2 hub=vec2(mat.y,part>19.5?mat.z:.34); // a scanned car's wheel holds its own hub height (carpack.js)
         q.xy=hub+spin*(q.xy-hub);data.xy=spin*data.xy;
       }
-      if(part<4.5&&v>7.5&&v<15.5){
+      float body=floor(v/8.+.01); // which car (cityactivity.js CARS)
+      if(part<4.5&&(body==1.||body==5.||body==7.||body==8.)){
         // Extend the wheelbase without stretching the wheels. A taller, longer roof for estates.
         q.x+=.5*clamp(q.x,-1.,1.);
         float roof=smoothstep(.96,1.47,pos.y);
@@ -229,7 +237,18 @@
         colour=mix(vec3(.075,.052,.04),vec3(.79,.57,.32),pow(fract(v*.38),2.));
       if(part==6.&&mat.w==1.)colour=tint*mix(vec3(.12,.15,.18),vec3(.49,.29,.12),fract(v*.49));
       if(part==6.&&mat.w==2.)colour=SHIRT[(i+3)%8]*.78;
-      weights=vec4(mat.z,part==6.?0.:mat.w,0.,0.);
+      // Short sleeves, short trousers, a coat's own colour, and what has a colour of its own (eyes, spectacles).
+      if(part==6.&&mat.y!=0.&&pos.y<1.2&&mod(v,4.)==2.&&mod(v,9.)!=5.||part==7.&&mat.y!=0.&&pos.y>.12&&pos.y<.5&&mod(v,11.)==6.)colour=mix(vec3(.93,.76,.62),vec3(.38,.25,.17),fract(v*.618+.17));
+      if(part==6.&&mod(v,9.)==5.&&mat.w!=1.&&mat.w!=2.)colour=mix(vec3(.34,.27,.2),vec3(.16,.19,.27),fract(v*.29))*(mat.w==5.?vec3(1.):tint);
+      if(part==7.&&mat.w==3.)colour=SHIRT[(i+5)%8]*.8;
+      if((part==5.||part==7.)&&(mat.w==9.||mat.w==4.))colour=tint;
+      weights=vec4(mat.z,part>4.5&&part<7.5?mat.w==4.||mat.w==9.?.5:0.:mat.w,0.,0.);
+      if(part>19.5){
+        // A light on the roof: flashing, one side and then the other, on a police car, an ambulance or a fire engine on call, slowly on a
+        // tow or road truck at work; a taxi's sign is lit after dark.
+        float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
+        relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
+      } // a photographed car: (u, v), the picture's layer, its paint
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
@@ -241,10 +260,12 @@
   // The same things seen from the sun, for its shadow map: only where they are.
   const casting=vertex.replace('  void main(){','  uniform mat4 sunView;\n  void main(){').replace(/gl_Position=vec4\(side[^;]*;/,'gl_Position=sunView*vec4(delta,1.);');
   // Without the kit: no shadow, no photographs with relief, and the light as it was.
-  const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.GROUND+NK.LIT+NK.HAZE:`
+  const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.GROUND+NK.STONES+NK.LIT+NK.HAZE:`
   float hazeAt(float d,float edge){return 0.;}
   vec2 shadowAt(vec3 a,vec3 b){return vec2(1.,0.);}vec3 enc(vec3 c){return c;}const vec3 uFogC=vec3(0.);
   vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){ao=1.;return base;}
+  uniform highp sampler2DArray uGT,uGN;uniform vec4 uGM[10];const float uTexOn=0.;vec4 gLay(highp sampler2DArray t,vec2 u,vec2 a,vec2 b,float l,float m){return vec4(.5);}
+  vec3 stoneWalk(highp sampler2DArray t,float l,vec2 u,vec2 a,vec2 b,float s,vec3 V,vec3 L,float d,float k){return vec3(u,1.);}
   vec3 lit(vec3 n,float diff,float sh,float ao){return vec3(1.);}`;
   const fragment=`#version 300 es
   precision highp float;
@@ -275,6 +296,7 @@
   // the street lamps throw on the ground, over the same square as cityPlan.
   uniform float night,cityLighting,commerce;
   uniform sampler2D cityLight;
+  uniform highp sampler2DArray uCarT; // the cars' pictures (carpack.js): alpha is where the paint is
   out vec4 frag;
   vec3 glow=vec3(0.);
   float hash(vec2 q){
@@ -307,123 +329,7 @@
     }
     return base+mix(vec3(.38,.48,.65),vec3(1.,.87,.65),daylight)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
   }
-  float seam(float x,float spacing,float width){
-    float f=abs(fract(x/spacing+.5)-.5)*spacing;
-    float aa=max(.001,fwidth(x));
-    return (1.-smoothstep(width,width+aa,f))*mgVis(spacing,aa);
-  }
-  /* A wall's facade, procedural: siding or brick, then windows in bays and storeys from the ground floor (info.x), with
-   * the building's seed (info.y). info.z is the wall material + 8 × the facade family (city.js facadeOf; 0 everywhere but
-   * City Creator 2.0): 1 classical, 2 Victorian, 3 Art Deco, 4 modern, 5 Mediterranean, 6 Nordic, 7 industrial. The
-   * families set the windows' shape and the painted trim (string courses, lintels and sills, shutters, piers, spandrels);
-   * the cornices, plinths and corner piers are geometry (osm.js, part 6). Window openings are drawn set into the wall:
-   * the reveal shows on the side away from the eye. */
-  vec3 facade(vec3 c,vec3 p,vec3 n,vec3 view,float part,vec3 info){
-    vec2 tan2=normalize(vec2(-n.z,n.x)+vec2(1e-6));
-    float along=dot(p.xz,tan2);
-    float fam=floor(info.z/8.+.01);
-    float up=p.y-info.x,seed=info.y,mat=info.z-8.*fam;
-    float age=noise(vec2(along*.38,p.y*.51));
-    vec3 stone=mix(vec3(.84,.82,.76),c*1.12,.25);
-    if(part<.5){
-      if(mat<.5)c*=1.-.16*seam(up,.18,.012);
-      else if(mat<1.5){
-        vec2 tile=floor(vec2(along/.24+.5*mod(floor(up/.28),2.),up/.28));
-        c*=(.84+.25*hash(tile+seed))*(1.-.18*seam(up,.28,.014));
-      }else if(mat<2.5){
-        vec2 brick=vec2(along+.115*mod(floor(up/.075),2.),up);
-        float mortar=max(seam(brick.x,.23,.005),seam(brick.y,.075,.005));
-        c=mix(c*(.8+.3*hash(floor(brick/vec2(.23,.075)))),vec3(.61,.58,.52),mortar*.74);
-      }else if(mat>3.5)c*=1.-.18*seam(along,.32,.018);
-      c*=.86+.2*age;
-      bool house=mat<1.5;
-      float bay=house?2.7:mat>3.5&&fam<.5?6.:fam>6.5?4.2:3.2;
-      float storey=house?2.8:3.5;
-      vec2 cell=vec2(floor(along/bay+seed*7.),floor(up/storey));
-      vec2 uv=vec2(fract(along/bay+seed*7.)-.5,fract(up/storey)-.59);
-      vec2 a=abs(uv);
-      vec2 inset=vec2(house?.15:.28,.215);
-      float omitK=.14,frameW=.022;
-      if(fam>.5&&fam<1.5){inset=vec2(.17,.27);}
-      else if(fam<2.5&&fam>.5){inset=vec2(.2,.25);}
-      else if(fam<3.5&&fam>.5){inset=vec2(.21,.3);omitK=0.;}
-      else if(fam<4.5&&fam>.5){inset=vec2(.5,.3);omitK=0.;frameW=0.;}
-      else if(fam<5.5&&fam>.5){inset=vec2(.15,.23);}
-      else if(fam<6.5&&fam>.5){inset=vec2(.22,.22);frameW=.04;}
-      else if(fam>6.5){inset=vec2(.33,.3);omitK=.06;}
-      // Victorian upper windows: round-headed.
-      float archTop=inset.y;
-      if(fam>1.5&&fam<2.5&&up>storey)archTop=inset.y-inset.x*bay/storey*(1.-sqrt(max(0.,1.-uv.x*uv.x/(inset.x*inset.x))));
-      float omit=step(omitK,hash(cell+seed));
-      float opening=step(a.x,inset.x)*step(-inset.y,uv.y)*step(uv.y,archTop)*step(.1,up)*omit;
-      float frame=step(a.x,inset.x+frameW)*step(-inset.y-frameW,uv.y)*step(uv.y,archTop+frameW)*step(.1,up)*omit*step(.001,frameW);
-      // Set into the wall: the glass shifted against the view by the reveal's depth; between them, the reveal in shade.
-      float facing=max(.3,dot(n,view)),depth=fam>3.5&&fam<4.5?.05:.16;
-      vec2 shift=vec2(dot(view.xz,tan2)/bay,view.y/storey)*depth/facing;
-      vec2 g=uv-shift;
-      float glass=step(abs(g.x),inset.x)*step(-inset.y,g.y)*step(g.y,archTop)*opening;
-      float sash=max(1.-smoothstep(.006,.013,a.x),1.-smoothstep(.008,.017,a.y));
-      if(fam>6.5)sash=max(1.-smoothstep(.012,.022,abs(fract(g.x*5.+.5)-.5)/5.),1.-smoothstep(.012,.022,abs(fract(g.y*5.)-.5)/5.)); // many panes
-      if(fam>3.5&&fam<4.5)sash=1.-smoothstep(.006,.014,.5-a.x); // mullions at the bay lines
-      vec3 reflection=mix(vec3(.10,.15,.18),sky(reflect(-view,n)),.28+.42*pow(1.-abs(dot(n,view)),3.));
-      vec3 trimC=fam>.5?stone:vec3(.78,.77,.71);
-      if(fam>5.5&&fam<6.5)trimC=vec3(.93,.93,.9);
-      if(fam>3.5&&fam<4.5){
-        // Modern: floor bands between the ribbons of glass.
-        c=mix(c,c*.82+vec3(.04),1.-step(a.y,inset.y+.06));
-      }else if(fam>2.5&&fam<3.5&&up>storey){
-        // Art Deco: piers between the bays, dark spandrels between the windows.
-        float pier=step(inset.x+.08,a.x);
-        c=mix(c,stone*(.95+.1*age),pier);
-        c=mix(c,c*.55+vec3(.02,.025,.03),step(a.x,inset.x)*(1.-step(a.y,inset.y))*(1.-pier));
-      }
-      if(fam>.5&&fam<2.5||fam>4.5&&fam<5.5){
-        // A string course at each floor above the ground, a lintel over and a sill under each window.
-        float f=fract(up/storey)*storey;
-        c=mix(c,stone,step(storey*.9,up)*(1.-step(.24,f))*step(.02,f)*(fam<4.5?1.:.6));
-        float lintel=step(a.x,inset.x+.06)*step(archTop+frameW,uv.y)*step(uv.y,archTop+frameW+.07)*step(storey,up)*omit;
-        float sill=step(a.x,inset.x+.05)*step(-inset.y-frameW-.035,uv.y)*step(uv.y,-inset.y-frameW)*step(.1,up)*omit;
-        c=mix(c,stone*.96,max(lintel*(fam<4.5?1.:0.),sill));
-      }
-      if(fam>4.5&&fam<5.5&&up>storey*.9){
-        // Shutters either side of each window, in one of three colours, with slats.
-        float sw=step(inset.x+frameW,a.x)*step(a.x,2.*inset.x+frameW)*step(-inset.y,uv.y)*step(uv.y,inset.y)*omit;
-        vec3 sc=hash(vec2(seed*5.,1.))<.4?vec3(.22,.38,.28):hash(vec2(seed*5.,2.))<.5?vec3(.25,.38,.52):vec3(.48,.32,.2);
-        c=mix(c,sc*(.85+.2*step(.5,fract(uv.y*storey/.06))),sw);
-      }
-      c=mix(c,trimC,frame*(1.-opening));
-      c=mix(c,c*.5+vec3(.01),opening*(1.-glass)); // the reveal
-      c=mix(c,reflection,glass*(1.-sash*.93));
-      if(city&&night>0.){
-        // Some windows lit after dark: more in houses than in offices, a few in sheds.
-        float on=step(hash(cell+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
-        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
-      }
-      if(city&&mat>4.5&&up>=0.&&up<3.5){
-        float u=fract(along/3.4+seed);
-        float trim=step(.045,u)*step(u,.955)*step(.24,up)*step(up,2.61);
-        c=mix(c,reflection*.72+vec3(.10,.075,.035),trim);
-        glow+=vec3(1.,.86,.62)*trim*night*(.25+1.1*commerce)*step(.25,hash(vec2(seed*9.,floor(along/3.4+seed))));
-        if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
-        if(up>3.28)c*=.66;
-      }
-      c*=1.-.14*(1.-smoothstep(0.,.5,up))-(fam>.5?.1*(1.-step(.42,up)):0.);
-    }else if(part<1.5)c*=.88+.16*age;
-    else if(part<2.5){
-      float stagger=.17*mod(floor(p.y/.11),2.);
-      c*=.90+.16*hash(floor(vec2((along+stagger)/.34,p.y/.11)));
-      c*=1.-.16*seam(p.y,.11,.009);
-    }else if(part<3.5)c*=1.-.21*seam(along,.46,.022);
-    else if(part>5.5){
-      // Stone trim: cornices, plinths, corner piers. Quoins on a classical building, coursing on the rest.
-      float q=fract(up/.42*.5),side=step(.5,q);
-      c*=.9+.12*hash(floor(vec2(along/.6,up/.42)))-.12*seam(up,.42,.012);
-      if(fam>.5&&fam<1.5)c*=.94+.1*side;
-      c*=.9+.12*age;
-    }
-    else c*=.76+.26*noise(vec2(along,p.y)*9.)+.14*age;
-    return c;
-  }
+  ${BK?BK.GLSL:'const float bkOn=0.;vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
   void main(){
     vec3 haze=horizon;
     glow=vec3(0.);
@@ -446,7 +352,7 @@
       float fp=max(length(dx),length(dy));
       float macro=noise(p.xz*.071),det=.77+.34*noise(p.xz*1.42)+.13*macro;
       float mask=smoothstep(.30,.69,noise(p.xz*.38));
-      float edge=data.y+(macro-.5)*.22;
+      float edge=data.y+(macro-.5)*.22;vec3 walkN=vec3(0.);
       float road=1.-smoothstep(-.13,.13,edge);
       float paved=smoothstep(.15,.83,data.z);
       if(data.x>0.&&road<.45){
@@ -521,14 +427,24 @@
           // Each sidewalk flag its own shade, a few stained (2.0).
           float flag=fract(sin(dot(floor(p.xz/1.65),vec2(41.3,17.9)))*4375.85);
           float stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
-          c=mix(c,vec3(.62,.61,.57)*(.94+.1*macro-.18*seams+.19*curb)*(.94+.09*flag-stain),apron);
+          vec3 walk=vec3(.62,.61,.57),wn=vec3(0.,1.,0.);
+          if(nature>.5&&bkOn>.5&&apron>0.)walk=skin(walk,4.,p.xz*vec2(1.7,-1.7)+17.*floor(p.xz/1.65),vec3(1.,0.,0.),vec3(0.,0.,-1.),wn,.4); // poured concrete, each flag its own pour
+          c=mix(c,walk*(.94+.1*macro-.3*seams+.19*curb)*(.92+.13*flag-stain),apron);walkN=(wn-vec3(0.,1.,0.))*apron;
         }
         float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
-        if(nature>.5){float made=max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made));hollow=mix(hollow,1.,made);}
+        if(city)det=mix(1.,det,.35);
+        if(nature>.5){float made=max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made)+walkN*(1.-shoulder));hollow=mix(hollow,1.,made);}
         if(shoulder>.0){
           vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
           if(near>.0&&loaded>.5){
-            gravel=mix(gravel,material(p.xz*.31,dx*.31,dy*.31,5.,mask),near);
+            if(nature>.5&&uTexOn>.5&&paved*road<.97){
+              // Loose stone (2.3): the scanned gravel with its relief; close by, the stones hide and shade one another.
+              float s=uGM[8].x,loose=shoulder*(1.-paved*road);vec2 u=p.xz*s;
+              vec3 q=stoneWalk(uGT,8.,u,dx*s,dy*s,s,view,sun,.035,(1.-smoothstep(.004,.014,fp))*smoothstep(.2,.7,loose));
+              vec4 t=gLay(uGT,q.xy,dx*s,dy*s,8.,mask*smoothstep(.004,.02,fp)),r=gLay(uGN,q.xy,dx*s,dy*s,8.,mask*smoothstep(.004,.02,fp));
+              gravel=mix(gravel,pow(t.rgb/uGM[8].w*.75,vec3(1./2.2)),near);
+              float k=loose*(1.-smoothstep(.06,.4,fp));n=normalize(n+vec3(r.x*2.-1.,0.,r.y*2.-1.)*1.3*k);hollow=mix(hollow,r.w,k);bkSun=mix(1.,q.z,loose);
+            }else gravel=mix(gravel,material(p.xz*.31,dx*.31,dy*.31,5.,mask),near);
             vec2 uv=p.xz*.126+vec2(macro,noise(p.xz*.06+31.))*.24;
             asphalt=mix(asphalt,material(uv,dx*.126,dy*.126,6.,mask)*.79,near*(.45+.52*macro));
           }
@@ -574,10 +490,11 @@
             float own=hash(floor(p.xz/2.4)+3.)-.5,spot=smoothstep(.6,.85,noise(p.xz*.7+11.))*.13,grit=1.;
             if(loaded>.5)grit=mix(1.,dot(textureGrad(photos,vec3(p.xz*.31,5.),dx*.31,dy*.31).rgb,vec3(.8)),.35*(1.-smoothstep(.01,.12,fp)));
             paving=vec3(.53,.52,.48)*(.94+.1*macro)*(1.+.12*own*slabs)*(1.-spot)*(1.-.3*gap)*grit;
-            n=normalize(mix(n,flatN,urban.g));hollow=mix(hollow,1.,urban.g);
+            if(bkOn>.5&&urban.g*(1.-road)>.01){vec3 pn=vec3(0.,1.,0.);paving=skin(vec3(.54,.52,.48),11.,p.xz*vec2(1.,-1.),vec3(1.,0.,0.),vec3(0.,0.,-1.),pn,.5)*(.94+.1*macro)*(1.-spot);n=normalize(mix(n,flatN+pn-vec3(0.,1.,0.),urban.g*(1.-road)));}
+            else n=normalize(mix(n,flatN,urban.g));hollow=mix(hollow,1.,urban.g);
           }
           c=mix(c,paving,urban.g*(1.-road));
-          c=mix(c,vec3(.9,.87,.71),urban.b*road);
+          c=mix(c,vec3(.9,.87,.71),urban.b*road*smoothstep(90.,170.,d)); // nearer, the streets have their own paint, and a texel of this is wider than a line
           c*=1.-urban.r*.39*(1.-(nature>.5?shadowAt(delta,flatN).y:0.)); // the buildings' shade beyond the shadow map
           if(night>0.)glow+=c*vec3(1.,.8,.56)*textureGrad(cityLight,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).r*1.9*night*cityLighting;
         }
@@ -606,7 +523,7 @@
       float fleck=(noise(p.xz*2.6+p.y*3.)-.5)*.46+(noise(p.xy*12.)-.5)*.27;
       c*=1.+fleck*(1.-smoothstep(28.,100.,d));
     }else if(kind==1){
-      c=facade(c,p,n,view,weights.w,data);
+      c=facade(c,p,n,view,weights.w,data);hollow=bkAO;light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun;
     }else if(kind==10){
       vec3 w=pow(abs(n),vec3(4.));w/=max(.001,w.x+w.y+w.z);
       vec3 q=p*.7;
@@ -628,6 +545,11 @@
       // Drive materials carry specular strength, exponent, reflectivity and emission.
       // Street paint, glass and rims use a single gloss channel.
       float g=weights.y;
+      if(kind==12&&relief.x>19.5){
+        vec4 t=texture(uCarT,vec3(weights.zw,relief.y));float metal=smoothstep(.5,.85,min(t.r,min(t.g,t.b)))*(1.-t.a);
+        if(relief.x>23.5&&relief.x<24.5){if(t.a<.45)discard;t.a=0.;metal=0.;} // lettering: only its letters
+        c=mix(t.rgb,colour*t.r*1.12,t.a);g=relief.x<20.5?mix(mix(.12,.8,metal),.62,t.a):relief.x<21.5?mix(.06,.7,metal):g;
+      }
       vec4 finish=kind==7?weights:vec4(g,18.+110.*g,g*g*.82,0.);
       float e=kind==12?weights.x:0.;
       if(finish.x+finish.z>0.){
@@ -669,7 +591,10 @@
         c=vec3(0.);finished=true;
       }
       // Headlights, tail lights, the lamps and lit transit windows after dark; tail lights glow a little by day.
-      if(e>.5)glow=e<1.5?vec3(1.,.94,.82)*2.4*night:e<2.5?vec3(1.,.09,.05)*(.25+1.1*night):e<3.5?vec3(1.,.83,.56)*3.2*night*step(.01,cityLighting):vec3(1.,.9,.72)*.85*night;
+      if(e>.5&&kind==12&&relief.x>24.5){
+        float q=relief.z,b=q<.5?0.:q<1.5?.7*night:q<3.5?step(.5,fract(clock*1.7+(q>2.5?.5:0.)))*step(.35,fract(clock*8.5)):smoothstep(.55,1.,sin(clock*5.));
+        glow=(c*1.6+.06)*b*(q<1.5?1.:1.5+1.5*night);
+      }else if(e>.5)glow=e<1.5?vec3(1.,.94,.82)*2.4*night:e<2.5?vec3(1.,.09,.05)*(.25+1.1*night):e<3.5?vec3(1.,.83,.56)*3.2*night*step(.01,cityLighting):vec3(1.,.9,.72)*.85*night;
     }else if(kind==11){
       vec3 leaf=normalize(data);
       light=.58+.53*abs(dot(leaf,sun))+.28*pow(max(0.,dot(-view,sun)),3.);
@@ -701,10 +626,11 @@
     vec3 seen;
     if(nature>.5){
       fogK=hazeAt(d,lens.z);
-      float shade=shadowAt(delta,flatN).x;
+      float shade=shadowAt(delta,flatN).x*bkSun;
       if(finished)seen=mix(finishLight,enc(uFogC),fogK);
       else if(water)seen=mix(c*sceneLight*mix(.72,1.,shade),haze,fogK);
       else seen=enc(mix(pow(max(c,0.),vec3(2.2))*lit(n,max(dot(n,sun),0.),shade,hollow),uFogC,fogK));
+      if(bkGlass>0.)seen=mix(seen,mix(bkRefl+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
     frag=vec4(seen+glow*(1.-fogK*.8),1.);
   }`;
@@ -926,6 +852,13 @@
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
     for(const [name,unit] of [['uGT',4],['uShT',5],['uGN',6]])gl.uniform1i(gl.getUniformLocation(prog,name),unit);
+    const pack=g.city&&root.OzoneCars?root.OzoneCars.load(gl,(verts,index)=>{
+      const kept=gl.getParameter(gl.VERTEX_ARRAY_BINDING),ib=buffer(gl.ELEMENT_ARRAY_BUFFER,index),m=make(verts,ib),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0)),R=root.OzoneCityActivity.RIDE;
+      attr(3,4,R,0);attr(4,2,R,4);attr(7,2,R,6);for(const i of [3,4,7])gl.vertexAttribDivisor(i,1);
+      gl.bindVertexArray(kept);return {vao:m.vao,instances,count:index.length};
+    }):null; // the streets' cars (carpack.js), their pictures on unit 9
+    gl.uniform1i(gl.getUniformLocation(prog,'uCarT'),9);
+    const walls=BK?BK.load(gl):null; // the walls' and roofs' photographs (buildings.js), on units 7 and 8
     // The planet's plants, grass, ground and shadows, on this surface. Optional: whatever fails leaves the simple view.
     let kit=null,ground=null,caster=null;
     const lowPower=!!root.OzoneQuality?.profile().lowPower;
@@ -1061,6 +994,25 @@
         one(M.balcony,'balcony'),one(M.awning,'awning'),one(M.unit,'unit'),one(M.planter,'planter')];
     })():null;
     const staging={};
+    // THE PHOTOGRAPHED CARS: near ones whole, those down the street at their second level, the drawn car far off; drawn one
+    // batch a model and level, moving and parked together.
+    const lots=[];
+    function packed_(data,ex,ez,none){const RD=root.OzoneCityActivity.RIDE;
+      const far=[],put=(l,c,a,i)=>{const k=l*pack.cars.length+c,b=lots[k]=lots[k]||{n:0,a:new Float32Array(RD*32)};if((b.n+1)*RD>b.a.length){const w=new Float32Array(b.a.length*2);w.set(b.a);b.a=w;}for(let j=0;j<RD;j++)b.a[b.n*RD+j]=a[i+j];b.n++;};
+      for(const b of lots)if(b)b.n=0;
+      const bus=root.OzoneCityActivity.CITYBUS;for(let i=0;bus<pack.cars.length&&i<data.bus.length;i+=RD){const d=Math.hypot(data.bus[i]-ex,data.bus[i+2]-ez);if(d>400)continue;const k=(d<60?0:1)*pack.cars.length+bus;put(d<60?0:1,bus,data.bus,i);lots[k].a[(lots[k].n-1)*RD+4]=bus*8+data.bus[i+4]%8;data.bus[i+1]-=1e5;}
+      for(const src of [data.cars,data.parked])for(let i=0;i<src.length;i+=RD){
+        const d=Math.hypot(src[i]-ex,src[i+2]-ez);if(d>150){for(let j=0;j<RD;j++)far.push(src[i+j]);continue;}
+        put(d<38?0:1,Math.min(pack.cars.length-1,Math.floor(src[i+4]/8)),src,i);
+      }
+      data.cars=data.parked=data.farParked=none;data.farCars=new Float32Array(far);
+    }
+    function drawPack(){
+      if(U===main){gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,pack.tex);gl.activeTexture(gl.TEXTURE0);}
+      lots.forEach((b,k)=>{if(!b||!b.n)return;const n=pack.cars.length,m=pack.cars[k%n].lods[Math.floor(k/n)];
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,b.a.subarray(0,b.n*root.OzoneCityActivity.RIDE),gl.DYNAMIC_DRAW);
+        gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,b.n);});
+    }
     let lifeTime=0;
     function drawStreet(s,time,ex,ez){
       const dt=lifeTime?Math.min(.25,(time-lifeTime)/1000):0;lifeTime=time;
@@ -1069,7 +1021,10 @@
       let bus=o.transit,tram=null;
       if(o.transit.length){const b=[],t=[];const n=root.OzoneCityActivity.RIDE;for(let i=0;i<o.transit.length;i+=n)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+n));bus=new Float32Array(b);tram=new Float32Array(t);}
       const none=new Float32Array(0),data={cars:o.cars,people:o.people,bus,tram:tram||none,parked:o.parked,lamps:o.lamps,balcony:o.balcony||none,awning:o.awning||none,unit:o.unit||none,planter:o.planter||none};
+      const packed=!!(pack&&pack.on);
+      if(packed)packed_(data,ex,ez,none);
       for(const [key,far,radius] of [['cars','farCars',105],['parked','farParked',105],['people','farPeople',64]]){
+        if(packed&&key!=='people')continue;
         const split=root.OzoneCityActivity.splitDistance(data[key],staging[key],ex,ez,radius,key==='people'?root.OzoneCityActivity.STRIDE:root.OzoneCityActivity.RIDE);
         staging[key]=split.buffer;data[key]=split.near;data[far]=split.far;
       }
@@ -1080,6 +1035,7 @@
         if(!m.count)continue;
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
       }
+      if(packed)drawPack();
       stats.life=life.counts;
     }
     /* KNOCKS AND WRECKAGE (2.0, cityphysics.js). After each step of the controller, collide() finds what the driven
@@ -1165,6 +1121,12 @@
           continue;
         }
         if(!root.OzoneCityActivity)continue;
+        if(b.kind==='car'&&pack&&pack.on){ // the car it was
+          const m=pack.cars[Math.min(pack.cars.length-1,Math.floor(b.variant/8))].lods[0];gl.uniform1i(U.kind,12);
+          if(U===main){gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,pack.tex);gl.activeTexture(gl.TEXTURE0);}
+          gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase,0,0]),gl.DYNAMIC_DRAW);
+          gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,1);continue;
+        }
         const m=wreckMesh(b.kind==='bus'?'bus':b.kind);
         gl.uniform1i(U.kind,12);
         gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
@@ -1264,6 +1226,36 @@
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,10);
     attr(5,3,osm.stride,3);attr(6,1,osm.stride,9);
+    /* STREET FURNITURE AND WORKS (2.3, cityworks.js): drawn as the buildings are, in the same vertices. The furniture by
+     * CHUNK squares near the eye, the poles and their wires by larger ones, the works and the pylons from as far as they are
+     * seen; one new piece a frame at most, nearest first. */
+    const WK=root.OzoneCityWorks,works=g.city&&WK?WK.plan(g):null,built=new Map();
+    let worksNow=[];
+    function worksNear(s){
+      worksNow=[];if(!works)return;
+      const want=[],at={y:surface.height,foot:(x,z)=>surface.sample(x,z).y};
+      const squares=(map,S,reach,key,make_)=>{const c=Math.ceil(reach/S),i0=Math.floor(s.x/S),j0=Math.floor(s.z/S);for(let i=i0-c;i<=i0+c;i++)for(let j=j0-c;j<=j0+c;j++){const d=Math.hypot(Math.max(0,Math.abs((i+.5)*S-s.x)-S/2),Math.max(0,Math.abs((j+.5)*S-s.z)-S/2));if(d<reach&&map.has(i+'/'+j))want.push([d,key+i+'/'+j,()=>make_(g,i,j,at),reach]);}};
+      if(s.agl<260)squares(works.byChunk,WK.CHUNK,s.agl<60?210:150,'p',WK.chunk);
+      if(s.agl<600)squares(works.byLine,WK.LINES,620,'l',WK.lines);
+      works.sites.forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<5200)want.push([d*.2,'s'+k,()=>WK.site(g,k,at),5200]);});
+      if(works.towers.length)want.push([40,'grid',()=>WK.grid(g,at),9e9]);
+      want.sort((a,b)=>a[0]-b[0]);
+      let made=0;
+      for(const [,id,f] of want){
+        let m=built.get(id);
+        if(!m){
+          if(made++)continue;
+          const q=f();m={count:0};
+          if(q&&q.indices.length){
+            m.vao=gl.createVertexArray();gl.bindVertexArray(m.vao);m.b=buffer(gl.ARRAY_BUFFER,q.verts);m.ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);m.count=q.indices.length;
+            attr(0,3,WK.STRIDE,0);attr(1,3,WK.STRIDE,6);attr(2,3,WK.STRIDE,10);attr(5,3,WK.STRIDE,3);attr(6,1,WK.STRIDE,9);gl.bindVertexArray(null);
+          }
+          built.set(id,m);
+        }
+        m.frame=frame;if(m.count)worksNow.push(m);
+      }
+      if(built.size>140)for(const [id,m] of built)if(m.frame<frame-600){if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);}built.delete(id);}
+    }
     const cache=new Map();
     let frame=0,land=[],forest=[],grass=[],last='',farKey='';
     let farCount=0,previousSplit=new Set();
@@ -1497,6 +1489,7 @@
         gl.uniform1f(U.clock,time*.001);gl.uniform4fv(U.uSea,sea);
       };
       streetsNear(s,full);
+      worksNear(s);
       // What stands on the ground and is solid, for the picture and for the sun's shadows. near: in the shadow map's reach.
       const tiles=near=>{
         gl.uniform1i(U.kind,0);
@@ -1512,6 +1505,7 @@
       const solids=()=>{
         gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
         gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
+        for(const m of worksNow){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);}
         gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
         gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
         gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
@@ -1578,6 +1572,7 @@
         gl.useProgram(prog);
       }else{gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);}
       gl.enable(gl.DEPTH_TEST);
+      if(walls)BK.bind(gl,prog,walls,7,time*.001);
       tiles();
       if(streets.length){
         gl.uniform1i(U.kind,9);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
@@ -1634,6 +1629,7 @@
   const FOV_Y=2*Math.atan(1/1.45); // the lens of the vertex shader (1.45)
   function open(g,map,p,onSelect,start){
     if(activeDialog?.open)return false;
+    const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
     const d=document.createElement('dialog');
     d.className='is-trip';
     d.innerHTML=`<style>
@@ -1682,7 +1678,24 @@
       .is-trip .zoom{position:absolute;top:calc(92px + clamp(114px,18vw,194px));right:14px;height:32px;font-size:12px}
       .is-trip .hint{position:absolute;left:15px;top:86px;background:#10241fcc;padding:9px 12px;max-width:45%;line-height:1.55;border-radius:7px;pointer-events:none}
       @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto;max-width:calc(100% - 150px);overflow-x:auto}.is-trip aside button{white-space:nowrap;flex-shrink:0}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
-      @media(max-height:510px){.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
+      .is-trip .talk-open{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);height:44px;padding:0 20px;font-size:15px;background:#10241fe6;border-radius:22px;z-index:5}
+      .is-trip .talk{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:min(620px,calc(100% - 28px));box-sizing:border-box;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:14px 16px;z-index:6;font:15px/1.5 system-ui;color:#eef5f0}
+      .is-trip .talk header,.is-trip .city-panel header{display:flex;align-items:baseline;gap:9px}
+      .is-trip .talk header b{font-size:16px}.is-trip .talk-trade{color:#a9c4b8;font-size:13px;flex:1}
+      .is-trip .talk .talk-end,.is-trip .city-panel .city-shut{height:32px;min-width:32px;padding:0;border:0;background:none;align-self:center}
+      .is-trip .talk-line{margin:6px 0 12px;min-height:3em}
+      .is-trip .talk-choices{display:flex;flex-wrap:wrap;gap:7px}.is-trip .talk-choices button{height:auto;min-height:36px;padding:6px 12px;font-size:14px;text-align:left}
+      .is-trip .talk-choices kbd{font:12px ui-monospace,monospace;color:#a9c4b8;margin-right:7px}
+      @media(pointer:coarse){.is-trip .talk-choices kbd{display:none}.is-trip .talk-choices button{min-height:42px}}
+      .is-trip .city-open{position:absolute;right:14px;top:calc(130px + clamp(114px,18vw,194px));height:32px;font-size:12px;z-index:3}
+      .is-trip .city-panel{position:absolute;right:14px;top:78px;bottom:78px;width:min(330px,calc(100% - 28px));box-sizing:border-box;display:flex;flex-direction:column;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:12px 14px;z-index:7;color:#eef5f0;font:13px system-ui}
+      .is-trip .city-panel[hidden],.is-trip .talk[hidden]{display:none}.is-trip .city-panel header b{flex:1;font-size:15px}
+      .is-trip .city-rows{flex:1;overflow:auto;overscroll-behavior:contain;padding-right:4px}.is-trip .city-rows summary{padding:9px 0;font-weight:600;cursor:pointer}
+      .is-trip .city-rows .cc-row{font-size:13px;color:#cfe0d7;margin:8px 0}.is-trip .city-rows .cc-row select,.is-trip .city-rows .cc-row input[type=number]{height:32px;font-size:13px;max-width:170px;box-sizing:border-box}
+      .is-trip .city-note{margin:8px 0;min-height:2.6em;color:#a9c4b8;line-height:1.35}.is-trip .city-panel footer{display:flex;gap:8px}.is-trip .city-panel footer button{flex:1;height:40px;font-size:13px}
+      .is-trip button:disabled{opacity:.5;cursor:default}
+      .is-trip.talking .pad,.is-trip.talking .talk-open,.is-trip.talking .keyboard-tips,.is-trip.talking .rider-picker{display:none}
+      @media(max-height:510px){.is-trip .talk{bottom:52px;padding:10px 14px}.is-trip .talk-line{min-height:0;margin:3px 0 8px}.is-trip .city-open{top:78px;right:120px}.is-trip .city-panel{top:12px;bottom:12px}.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
@@ -1707,6 +1720,10 @@
       <label class="altitude-target"><input class="alt-value" type="number" inputmode="decimal" min="0" max="12000" step="1" aria-label="Target altitude in metres"> m</label>
       <button class="hover" title="Stop forward flight and capture current altitude">Hover</button>
     </div>
+    <button class="talk-open" type="button" hidden></button>
+    <section class="talk" role="dialog" aria-label="Conversation" hidden><header><b class="talk-who"></b><span class="talk-trade"></span><button class="talk-end" type="button" aria-label="End the conversation">✕</button></header><p class="talk-line" aria-live="polite"></p><div class="talk-choices"></div></section>
+    <button class="city-open" type="button" aria-expanded="false" title="Change this city: its style, its people, its streets" hidden>City</button>
+    <section class="city-panel" aria-label="City settings" hidden><header><b>This city</b><button class="city-shut" type="button" aria-label="Close city settings">✕</button></header><div class="city-rows"></div><p class="city-note" role="status"></p><footer><button class="city-undo" type="button" disabled>Undo</button><button class="city-apply" type="button" disabled>Rebuild the city</button></footer></section>
     <output></output>`;
     document.body.append(d);d.showModal();
     activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
@@ -1724,7 +1741,7 @@
     // Places kept for this island (bookmarks.js): its bookmarks, and where it was left, by the island itself and not by the
     // square placed on it. A pose is { mode, x, y, z, yaw, pitch }. All of it is optional: without the module nothing is kept.
     const BM=root.OzoneBookmarks,worldKey=BM?BM.worldKey('island',root.OzoneShell?.islandKey?.(p)||{seed:p?.seed,island:p?.island}):'';
-    const pose=()=>({mode:s.mode,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});
+    let remaking=null;const pose=()=>({mode:s.mode,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});
     function setPose(q){ // in the air over (x, z) at the height y, looking the way kept
       if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.z))return false;
       const x=Math.max(-surface.limit,Math.min(surface.limit,q.x)),z=Math.max(-surface.limit,Math.min(surface.limit,q.z));
@@ -1737,12 +1754,12 @@
       if(!setPose(q))return;
       if(q.mode==='walk'||q.mode==='drive'){d.querySelector('nav [data-mode="'+q.mode+'"]')?.click();if(Number.isFinite(q.yaw))s.yaw=q.yaw;if(s.mode===q.mode&&Number.isFinite(q.pitch))s.pitch=Math.max(-1.53,Math.min(1.42,q.pitch));}
     }
-    const resume=!start&&BM&&worldKey?BM.last(worldKey):null;
+    const resume=!start&&!again&&BM&&worldKey?BM.last(worldKey):null;
     let glide=null,ready=false,lockEnd=0;
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
-    let braking=false,releaseBrake=()=>{};
+    let braking=false,releaseBrake=()=>{},talkKey=()=>false,talkTick=()=>{};
     function clear(){keys.clear();lifts.clear();releaseBrake();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
@@ -1798,7 +1815,7 @@
         if(!d.open)return;
         render.vehicleMesh(id,parts);
         if(s.vehicleId===id)vehicleError='';
-      }).catch(()=>{if(s.vehicleId===id)vehicleError='Could not load '+spec.name;});
+      }).catch(e=>{if(s.vehicleId!==id)return;if(e?.declined){selectVehicle('raptor');vehicleError='The BMW needs its model file: choose it again to add it';setTimeout(()=>{if(/BMW/.test(vehicleError))vehicleError='';},6000);}else vehicleError='Could not load '+spec.name;});
       if(spec.rider)s.riderModel();
     }
     // The rider (figure.js): any model figure, read the first time it is wanted; the Trail rider until it has been read.
@@ -1947,6 +1964,79 @@
         if(hud)d.classList?.add('ozn-hud-on');
       }catch(e){console.warn('[island] exploration bar',e);hud=null;}
     }
+    /* TALKING TO PEOPLE (2.3). On foot, whoever is close and ahead can be spoken to: E, or the button. They stop and turn to
+     * the visitor; what they say and what can be answered come from citypeople.js. 1–9 choose, Esc or walking off ends it. */
+    const folk=root.OzoneCityPeople,life=render.life;let near=null,chat=null;
+    if(folk&&life&&g.city){
+      const box=$('.talk'),call=$('.talk-open'),COLOURS=['red','blue','cream','black','green','yellow','purple','grey'];
+      const who=o=>o.who||(o.who=folk.meet(g.city,o.u||0));
+      let sights=null;
+      const place=(o,x,z)=>{
+        if(!sights){
+          sights=(root.OzoneCityWorks?root.OzoneCityWorks.plan(g).sites:[]).map(q=>({name:{plant:'power plant',lagoons:'sewage lagoons'}[q.kind]||q.kind,x:q.x,z:q.z}));
+          for(const c of g.centres.slice(0,3))sights.unshift({name:/^the /i.test(c.name)?c.name.slice(4):c.name,x:c.x,z:c.z});
+        }
+        const C=g.city.settings||{},v=o.variant,tags=[C.style];if(sights.some(q=>q.name==='power plant'))tags.push('plant');if(sights.some(q=>q.name==='sewage lagoons'))tags.push('lagoons');
+        if(C.founded===0)tags.push('old');if(C.pop>60000)tags.push('big');else if(C.pop&&C.pop<6000)tags.push('small');
+        return {town:/custom/i.test(g.city.name||'custom')?'this town':g.city.name,street:life.roads[o.i]?.name,hour:s.hour,heading:s.yaw,tags,colour:v%9===5?'brown':COLOURS[v%8],
+          sights:sights.map(q=>({name:q.name,dx:q.x-x,dz:q.z-z})).sort((a,b)=>Math.hypot(a.dx,a.dz)-Math.hypot(b.dx,b.dz))};
+      };
+      const find=r=>{let best=null,far=r;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
+        for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}return best;};
+      const say=()=>{const c=chat.talk;chat.said=0;$('.talk-line').textContent='';
+        $('.talk-choices').replaceChildren(...(c.over?[{label:'Walk on',end:1}]:c.choices).map((q,i)=>{const b=document.createElement('button');b.type='button';const k=document.createElement('kbd');k.textContent=i+1;b.append(k,q.label);b.onclick=()=>pickLine(i);return b;}));};
+      const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;chat.talk.choose(i);say();canvas.focus({preventScroll:true});};
+      const endTalk=()=>{if(!chat)return;const o=chat.o;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
+      const startTalk=q=>{
+        if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
+        chat={o,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5};
+        $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade;box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
+      };
+      call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
+      talkKey=e=>{
+        if(chat){
+          if(e.code==='Escape'){lockEnd=Date.now();if(!e.repeat)endTalk();return true;}
+          const n=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);if(n){if(!e.repeat)pickLine(+n[1]-1);return true;}
+          return false;
+        }
+        if(s.mode==='walk'&&e.code==='KeyE'&&near){if(!e.repeat)startTalk(near);return true;}
+        return false;
+      };
+      let looked=0;
+      talkTick=(dt,time)=>{
+        if(chat){
+          const o=chat.o,dx=s.x-chat.x,dz=s.z-chat.z;
+          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||!life.agents.people.includes(o)){endTalk();return;}
+          const h=Math.atan2(dz,dx),t=o.talk;t.h+=Math.atan2(Math.sin(h-t.h),Math.cos(h-t.h))*Math.min(1,dt*6);
+          const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);$('.talk-line').textContent=line.slice(0,Math.ceil(chat.said));t.t=(t.t+dt)%62.8;}
+          if(chat.turn>0){ // the visitor turns to them, once
+            chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+1.55-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
+          }
+          return;
+        }
+        if(time-looked<140)return;looked=time;
+        near=s.mode==='walk'?find(4.5):null;call.hidden=!near;
+        if(near){const t='Talk to '+who(near.ref.o).first+(root.matchMedia?.('(pointer:coarse)').matches?'':' (E)');if(call.textContent!==t)call.textContent=t;}
+      };
+    }
+    // THE CITY'S SETTINGS (2.3), changed from inside it: islandview.js makes the rows and the new city; the visit goes on from here.
+    const UIx=root.IslandUI;
+    if(UIx?.scenePanel&&g.city?.v===2&&p?.island?.city){
+      const openB=$('.city-open'),panelC=$('.city-panel'),note=$('.city-note'),apply=$('.city-apply'),undo=$('.city-undo');let rows=null;openB.hidden=false;
+      const NEW_STREETS=['pattern','pop','downtown','resid','industry','founded','setting'];
+      const tell=patch=>{const k=Object.keys(patch);apply.disabled=undo.disabled=!k.length;note.textContent=!k.length?'Change anything, then rebuild. You stay where you are.':k.some(q=>NEW_STREETS.includes(q))?'The streets will be laid out anew.':'Same streets.';};
+      const show=on=>{panelC.hidden=!on;openB.setAttribute('aria-expanded',String(on));if(on&&!rows){rows=UIx.scenePanel($('.city-rows'),OzoneCity.normalize2(p.island.city),tell);tell({});}if(!on)canvas.focus({preventScroll:true});};
+      openB.onclick=()=>show(panelC.hidden);$('.city-shut').onclick=()=>show(false);undo.onclick=()=>rows.reset();
+      apply.onclick=async()=>{
+        if(remaking)return;remaking=true;apply.disabled=undo.disabled=true;apply.textContent='Rebuilding…';note.textContent='Laying out the city again…';
+        try{
+          const next=await UIx.remake(p,{...rows.patch},{start:start||null,pose:pose(),sky:skySelect.value,seeWalker:!!s.seeWalker,panel:true},onSelect);
+          if(!d.open)return;
+          d.close();next();
+        }catch(e){console.warn('[island] city settings',e);remaking=null;apply.textContent='Rebuild the city';apply.disabled=undo.disabled=false;note.textContent='That city could not be built: '+e.message;}
+      };
+      if(again?.panel)show(true);
+    }
     let local=false;
     function mapWindow(){
       const side=local?Math.min(1400,g.span):g.span;
@@ -2018,6 +2108,7 @@
       if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
       if(e.code==='Space'&&e.target?.matches?.('button'))return;
       if(e.metaKey||e.ctrlKey||e.altKey)return;
+      if(talkKey(e)){e.preventDefault();e.stopPropagation();return;}
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
       {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
       if(e.code==='KeyL'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleLook();return;}
@@ -2027,7 +2118,7 @@
         if(!e.repeat){
           if(e.code==='KeyV')toggleChase();
           else if(fleet){
-            const ids=Object.keys(fleet.SPECS);
+            const ids=Object.keys(fleet.SPECS).filter(id=>!fleet.SPECS[id].own||id===s.vehicleId);
             selectVehicle(ids[(ids.indexOf(s.vehicleId)+(e.shiftKey?-1:1)+ids.length)%ids.length]);
           }
         }
@@ -2091,6 +2182,7 @@
       // The hour, for the street life's daily rhythm: the chosen look's, else the Studio's (app.js S.hour).
       {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
       if(render.collide)render.collide(ctl,dt);
+      talkTick(Math.min(dt,.1),time);
       render(s,time,full,chase);
       if(root.OzoneBench){
         const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;
@@ -2169,6 +2261,13 @@
     listen(canvas,'webglcontextlost',()=>{cancelAnimationFrame(frame);$('.hint').hidden=false;$('.hint').textContent='Graphics context lost. Close travel and reopen it.';});
     setTimeout(()=>{if(d.open)$('.hint').hidden=true;},8500);
     canvas.focus({preventScroll:true});
+    if(again){ // the same place in the city made again; out on the nearest street if a building now stands there
+      const q={...again.pose};
+      if(q.mode!=='fly'&&surface.blocked?.(q.x,q.z,.6)){let far=Infinity,at=null;for(const r of g.roads)for(const [x,z] of r.line){const l=Math.hypot(x-again.pose.x,z-again.pose.z);if(l<far){far=l;at=[x,z];}}if(at)[q.x,q.z]=at;}
+      if(q.mode!=='fly')q.y=surface.sample(q.x,q.z).y+2;
+      if(again.sky){skySelect.value=again.sky;skySelect.onchange?.();}
+      s.seeWalker=again.seeWalker;if(s.seeWalker)s.riderModel();arrive(q);
+    }
     if(resume)arrive(resume); // where this island was left (Resume, from Home or the creator)
     ready=true;
     sync();frame=requestAnimationFrame(draw);

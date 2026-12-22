@@ -262,8 +262,8 @@ void main(){
  if(uHasTex>.5&&uTexBlend>0.){vec3 tx=triMap(p,n),mean=textureLod(uRockTex,vec2(.5),12.).rgb;col*=mix(vec3(1.),tx/max(mean,vec3(.05)),uTexBlend*.55*(1.-smoothstep(uFar*.6,uFar*1.4,dist)));height+=uMicroRelief*.02*(dot(tx-mean,vec3(.333)));}
  vec3 bn=height!=0.?bumpNormal(n,height*1.4):n,L=normalize(uSunDir),H=normalize(L+V);float sh=sunShadow(vWorld+n*.08,.0015),ndl=max(dot(bn,L),0.),nv=max(dot(bn,V),.001),nh=max(dot(bn,H),0.),vh=max(dot(V,H),0.),a=rough*rough;
  vec3 F=vec3(.04)+.96*pow(1.-vh,5.),spec=Dggx(nh,a)*Gsmith(nv,ndl,rough)*F/max(4.*nv*ndl,.001);
- vec3 amb=col*.42*mix(.3,1.,uSunPower)*(.62+.38*max(bn.y,0.))*(1.+uAmbTint)*(uSkyLight/.85)*ao,dir=(col*(1.-F)+spec*.9)*.76*ndl*sh*atSky(vWorld,L)*uSunPower*(1.+uSunTint);
- vec3 c2=amb+dir;c2=mix(c2,vec3(1.,.86,.42),uSel*(.18+.22*pow(1.-nv,2.)));frag=vec4(addFog(c2),1.);}`;
+ // the rock's diffuse light is the one light (ozLight); its shine is added to it
+ vec3 c2=col*(1.-F*.5)*ozLight(bn,ndl,sh*atSky(vWorld,L),ao*(uSkyLight/.85))+spec*.7*ndl*sh*atSky(vWorld,L)*uSunPower*(1.+uSunTint);c2=mix(c2,vec3(1.,.86,.42),uSel*(.18+.22*pow(1.-nv,2.)));frag=vec4(addFog(c2),1.);}`;
   const DVS = `#version 300 es
 layout(location=0) in vec3 aPos;layout(location=4) in vec3 iA;layout(location=5) in vec4 iB;layout(location=6) in vec3 iC;uniform mat4 uProjection;uniform mat4 uView;uniform mat4 uModel;uniform float uInst;
 vec3 qrot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}

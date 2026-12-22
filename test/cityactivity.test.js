@@ -14,7 +14,7 @@ function city(c){
 
 test('the activity settings ride in the c2 source id and differ by preset',()=>{
   const o=I.settings({city:{preset:'harbour',traffic:90,transit:0,lighting:15,rhythm:0}});
-  assert.match(I.encode(o),/-tr90-tn0-pg\d+-cm\d+-lt15-ry0$/);
+  assert.match(I.encode(o),/-tr90-tn0-pg\d+-cm\d+-lt15-ry0-fu\d+-wk1-mn0$/);
   assert.deepEqual(I.decode(I.encode(o)),o);
   // A 1.90 source id, made before these settings, still opens, with the preset's activity.
   const old=I.encode(I.settings({city:{preset:'village'}})).replace(/-pe\d+.*$/,'');

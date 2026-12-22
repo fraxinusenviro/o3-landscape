@@ -63,10 +63,29 @@ vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,fl
     if(fp<.4){vec4 t=gLay(uGN,P.xz*s,dx*s,dy*s,float(i),m);vec2 q=(t.xy*2.-1.)*uGM[i].y;g+=b*vec3(q.x,0.,q.y);o+=b*t.w;}else o+=b;}
   c/=sum;av/=sum;float near=1.-smoothstep(.06,.4,fp);n=normalize(n+g/sum*near*.8);ao=mix(1.,o/sum,near*.8);
   return c*pow(clamp(base/max(av,vec3(.004)),vec3(.12),vec3(7.)),vec3(hue));}`;
+  // How much of the sky a surface sees, and which part of it: a level one all of it, a wall half; and the sky is brighter on the
+  // sun's side (by k, how much of a sun there is), so walls turned from the sun and toward it differ in the shade as well.
+  // The figures are those of the photographed sky in app.js SKY_SH: its east–west term is about a third of its even one.
+  const SKYSHARE = `
+float skyShare(vec3 n,vec3 L,float k){return max(.55+.45*n.y+.24*k*dot(n.xz,normalize(L.xz+vec2(1e-4,0.)))*(1.-abs(n.y)*.6),.1);}
+// …and how much sunlit ground it sees: more in front of a wall that faces the sun than in a building's own shade behind it.
+float groundShare(vec3 n,vec3 L){return (.5-.5*n.y)*(1.+.6*dot(n.xz,normalize(L.xz+vec2(1e-4,0.)))*(1.-abs(n.y)));}`;
+  // STONES THAT STAND UP (2.3): loose gravel close to the eye. The view ray is walked down through the photograph's height, so near
+  // stones hide the hollows behind them and slide against them as the eye moves, and a second walk toward the sun finds what they
+  // shade. u the picture's place, a and b its gradients, l its layer, s pictures a metre, V to the eye, L to the sun, d how deep
+  // (m), k how much (0 far off, where it is skipped). Returns the place to read, and how much sun gets there.
+  const STONES = `
+vec3 stoneWalk(highp sampler2DArray t,float l,vec2 u,vec2 a,vec2 b,float s,vec3 V,vec3 L,float d,float k){
+  if(k<=0.)return vec3(u,1.);
+  vec2 st=-V.xz/max(V.y,.22)*d*k*s/9.;float z=1.,h=textureGrad(t,vec3(u,l),a,b).a,zp=z,hp=h;
+  for(int i=0;i<9&&h<z;i++){zp=z;hp=h;z-=1./9.;u+=st;h=textureGrad(t,vec3(u,l),a,b).a;}
+  float o=h-z,q=zp-hp;u-=st*clamp(o/max(o+q,1e-3),0.,1.);float lit=1.;
+  if(L.y>.02){vec2 ls=L.xz/max(L.y,.2)*d*k*s/5.;float h0=textureGrad(t,vec3(u,l),a,b).a;for(int i=1;i<=4;i++){float up=float(i)/5.;lit=min(lit,1.-smoothstep(.02,.22,textureGrad(t,vec3(u+ls*up,l),a,b).a-h0-up*.8));}}
+  return vec3(u,mix(1.,lit,k));}`;
   // The light on a colour (linear): the sky's, the sun's as far as sh lets it by, and what the sunlit ground sends up.
-  const LIT = `
+  const LIT = SKYSHARE + `
 uniform vec3 uSunCol,uAmbC,uNightA,uFogC;
-vec3 lit(vec3 n,float diff,float sh,float ao){return (uAmbC*(.55+.45*n.y)+uSunCol*max(uSunDir.y,0.)*(.5-.5*n.y)*vec3(.27,.26,.2)*mix(1.,sh,.4))*ao+uNightA+uSunCol*sh*2.6*diff;}`;
+vec3 lit(vec3 n,float diff,float sh,float ao){return (uAmbC*skyShare(n,uSunDir,clamp(dot(uSunCol,vec3(.3,.5,.2))*1.3,0.,1.))+uSunCol*max(uSunDir.y,0.)*groundShare(n,uSunDir)*vec3(.27,.26,.2)*mix(1.,sh,.4))*ao+uNightA+uSunCol*sh*2.6*diff;}`;
   // Plants near: the engine's own (veg/trees.js, trees.js), drawn as veg/preview.js draws them, under this planet's sun.
   const PLANT_VS = `#version 300 es
 precision highp float;
@@ -228,7 +247,7 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
    * moss, white in the sun, and a whole hillside of either read as snow); the saturation keeps soil and lichen from going
    * orange or mint once brightened. */
   const MATS = [[1 / 1.6, 1.0, 0.85, 0.8, 0.9], [1 / 2.56, 1.2, 0.9, 0.62, 0.85], [1 / 2.048, 1.5, 0.8, 0.95, 0.85], [1 / 2.048, 1.2, 0.85, 0.85, 0.85], [1 / 3.2, 2.2, 0.7, 1.0, 0.8], [1 / 3.2, 0.8, 0.9, 0.95, 0.85], [1 / 2.56, 1.0, 0.9, 0.45, 0.6],
-    [1 / 2.56, 1.4, 0.75, 2.2, 0.55], [1 / 1.6, 2.6, 0.65, 0.42, 0.8], [1 / 5.12, 2.8, 0.6, 0.85, 0.85]];
+    [1 / 2.56, 1.4, 0.75, 2.2, 0.55], [1 / 1.6, 1.0, 0.65, 0.6, 0.9], [1 / 5.12, 2.8, 0.6, 0.85, 0.85]];
   /** One material's photograph made ready: { albedo (sRGB bytes, height in alpha), normal (normal xy, roughness, occlusion;
    *  linear bytes), avg (its mean colour, linear) }. All filters wrap round, as the texture does. */
   function prepMaterial(px, TS, mat) {
@@ -252,6 +271,14 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
       normal[k * 4] = Math.round((nx * 0.5 + 0.5) * 255); normal[k * 4 + 1] = Math.round((ny * 0.5 + 0.5) * 255); normal[k * 4 + 2] = Math.round(Math.min(1, mat[2] + cav * 0.3 - (h - 0.5) * 0.08) * 255); normal[k * 4 + 3] = Math.round(Math.max(0, 1 - cav * 1.5) * 255); }
     return { albedo, normal, avg: avg.map((v) => Math.max(0.004, v / N)) };
   }
+  /** The materials whose relief was scanned with them (textures/ground_*_n.jpg: the normal's x and y, and the height): it goes in
+   *  the place of the one prepMaterial works out from the picture's brightness. px: that picture's pixels. */
+  const SCANS = { gravel: 1.5 };
+  function applyScan(R, px, k) {
+    for (let o = 0; o < px.length; o += 4) { const h = px[o + 2] / 255, nx = (px[o] / 127.5 - 1) * k, ny = -(px[o + 1] / 127.5 - 1) * k, l = Math.hypot(nx, ny, 1); // green is up the picture; the ground's v runs down it
+      R.normal[o] = Math.round((nx / l * 0.5 + 0.5) * 255); R.normal[o + 1] = Math.round((ny / l * 0.5 + 0.5) * 255); R.normal[o + 3] = Math.round((0.35 + 0.65 * sstep(0, 0.55, h)) * 255); R.albedo[o + 3] = px[o + 2]; }
+    return R;
+  }
   // The photographs, in MATS' order: the seven of planet.js GROUNDS (less snow), then soil, gravel and bedrock.
   const GROUND_NAMES = ['grass', 'heath', 'litter', 'needles', 'rock', 'sand', 'lichen', 'mud', 'gravel', 'rockface'];
   /** A texture seen at a slant keeps its detail (where the machine can). */
@@ -264,10 +291,11 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
     const TS = 512, T = gl.TEXTURE_2D_ARRAY, M = { color: gl.createTexture(), normal: gl.createTexture(), avg: new Float32Array(GROUND_NAMES.length * 3).fill(0.2), gm: new Float32Array(MATS.map((m) => m.slice(0, 4)).flat()), on: 0 };
     for (const [t, fmt] of [[M.color, gl.SRGB8_ALPHA8], [M.normal, gl.RGBA8]]) { gl.bindTexture(T, t); gl.texStorage3D(T, 10, fmt, TS, TS, GROUND_NAMES.length); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); sharp(gl, T); }
     if (typeof Image === 'undefined') return M;
-    Promise.all(GROUND_NAMES.map((nm, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { if (gl.isContextLost()) return; const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data;
-      const R = prepMaterial(px, TS, MATS[i]); for (let q = 0; q < 3; q++) M.avg[i * 3 + q] = R.avg[q];
+    const scan = (nm) => (SCANS[nm] ? new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); res(g.getImageData(0, 0, TS, TS).data); }; im.onerror = () => res(null); im.src = 'textures/ground_' + nm + '_n.jpg'; }) : Promise.resolve(null));
+    Promise.all(GROUND_NAMES.map((nm, i) => scan(nm).then((sc) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { if (gl.isContextLost()) return; const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data;
+      const R = prepMaterial(px, TS, MATS[i]); if (sc) applyScan(R, sc, SCANS[nm]); for (let q = 0; q < 3; q++) M.avg[i * 3 + q] = R.avg[q];
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.bindTexture(T, M.color); gl.texSubImage3D(T, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, R.albedo);
-      gl.bindTexture(T, M.normal); gl.texSubImage3D(T, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, R.normal); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; })))
+      gl.bindTexture(T, M.normal); gl.texSubImage3D(T, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, R.normal); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; }))))
       .then(() => { if (gl.isContextLost()) return; for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.generateMipmap(T); sharp(gl, T); } M.on = 1; if (then) then(); }).catch((e) => console.warn('[ground] drawn without its photographs: ' + (e.message || e)));
     return M;
   }
@@ -595,5 +623,5 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     return K;
   }
 
-  return { IMP_C, NOISE, CLOUD, AIRP, SHADOW, GROUND, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
+  return { IMP_C, NOISE, CLOUD, AIRP, SHADOW, GROUND, STONES, SCANS, applyScan, SKYSHARE, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
 });

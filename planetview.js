@@ -2619,7 +2619,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       return DRV.models[id];
     }
     PD.model(id).then((m) => { const body = solid(m.body, [0, 0, 0]), wheels = m.wheels.map((w) => Object.assign(solid(w.parts, [0, 0, 0]) || { ranges: [] }, { c: w.c })); DRV.models[id] = { ready: !!body, body, wheels }; })
-      .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
+      .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); if (e && e.declined) { delete DRV.models[id]; driveSet('raptor'); say('The BMW needs its model file: choose it again to add it'); return; } DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
     return DRV.models[id];
   }
   function driveSet(id) { resetRoad(); if (!PD || !PD.SPECS[id]) id = 'raptor'; DRV.id = id; lsSet('ozone.planetVehicle', id); if ($p('gvVehicle')) $p('gvVehicle').value = id; if (DRV.car) { const c = DRV.car; DRV.car = PD.car(world, id, c.up, c.fwd); } if (active) driveModel(id); }

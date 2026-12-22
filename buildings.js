@@ -1,0 +1,268 @@
+/* OZONE — BUILDINGS' MATERIALS: what walls, roofs, street furniture and works are made of, for both views (2.3).
+ *
+ * osm.js builds the same mesh for the City Explorer (islandflight.js) and the Studio (layers.js); this file dresses it in both.
+ * Walls and roofs are photographs with their relief (textures/build_*.jpg and _n.jpg: Poly Haven and ambientCG, CC0; see
+ * textures/README.md), laid along each wall and up each roof; the windows, courses, shutters and shop fronts are drawn over
+ * them. The light then does the rest: the relief turns the normal, a window's own head and jambs keep the sun off its glass,
+ * and the glass mirrors the sky, so that a wall toward the sun, one it rakes and one turned from it are three different walls.
+ *
+ *   OzoneBuildings.GLSL            vec3 facade(colour, where, inout normal, view, part, info); sets bkAO, bkSun, bkGlass, bkRefl.
+ *                                  The host shader supplies: float noise(vec2), hash(vec2), mgVis (midground.js), vec3 sky(vec3),
+ *                                  vec3 glow, float night, commerce, bool city, vec3 uSunDir.
+ *   OzoneBuildings.load(gl, then)  the photographs in a context: { color, normal, on, avg }
+ *   OzoneBuildings.bind(gl, program, M, unit)   on two texture units from `unit`
+ *   OzoneBuildings.SKIN            the props' materials (cityprops.js): part = 10 + SKIN.x */
+(function (root) {
+  'use strict';
+  // The layers, in the shader's order: [file, metres one picture spans].
+  const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
+  const SIGNS = LAYERS.length, N = LAYERS.length + 1;
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13 };
+  const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
+  const GLSL = `
+  uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
+  const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},1.);
+  float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.); // hollows, sun kept off, how much of a mirror this is, and what it mirrors
+  // A photographed surface over a colour: at (along, up) in metres, T and B the two ways along the surface, n its normal (turned
+  // by the relief), hue how far the photograph's own colours show. Its brightness is about its mean, so the colour asked for stays.
+  vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){
+    float s=BK_SIZE[int(l)];vec2 u=vec2(at.x,-at.y)*s;vec4 t=texture(uBC,vec3(u,l));vec3 av=uBAvg[int(l)];
+    float fp=max(length(dFdx(at)),length(dFdy(at))),near=1.-smoothstep(.02,.16,fp);
+    vec3 r=t.rgb/av,q=mix(vec3(dot(t.rgb,vec3(.3,.59,.11))/dot(av,vec3(.3,.59,.11))),r,hue);
+    if(l>1.5&&l<2.5){float mortar=smoothstep(.42,.2,t.a);q=mix(q,(vec3(.62,.59,.53)/max(c,.05))*mix(.85,1.1,t.r),mortar*.85);}
+    if(near>0.){vec3 m=texture(uBN,vec3(u,l)).xyz;vec2 g=(m.xy*2.-1.)*1.25*near;n=normalize(n+T*g.x+B*g.y);bkAO*=mix(1.,.62+.38*smoothstep(0.,.5,t.a),near);}
+    return c*q;
+  }
+  ${'@FACADE@'}`;
+  const PROPS = `
+  // STREET FURNITURE AND WORKS (cityprops.js): laid on by whichever way each face looks. info: a glow, a gloss, a scale; a sign's
+  // picture is at info.xy.
+  vec3 propSkin(vec3 c,vec3 p,inout vec3 n,vec3 view,float k,vec3 info){
+    vec3 wn=n;vec2 t2=abs(n.y)>.9?vec2(1.,0.):normalize(vec2(-n.z,n.x));vec3 T=vec3(t2.x,0.,t2.y),B=abs(n.y)>.9?vec3(0.,0.,-1.):normalize(cross(n,T));if(B.y<0.)B=-B;
+    vec2 at=abs(n.y)>.9?p.xz*vec2(1.,-1.):vec2(dot(p.xz,t2),p.y);float grime=noise(at*2.1+7.)*.6+noise(at*9.)*.4,fre=pow(1.-abs(dot(n,view)),4.);
+    if(k<.5){c*=.88+.2*grime;bkGlass=info.y*(.07+.5*fre);bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));if(info.x>0.)glow+=c*info.x*night;}
+    else if(k<1.5){if(bkOn>.5)c=skin(c,0.,at.yx*vec2(1.,1.),B,T,n,.4);c*=.86+.22*grime;}
+    else if(k<2.5){if(bkOn>.5)c=skin(c,4.,at,T,B,n,.4);c*=(.86+.2*grime)*(1.-.2*smoothstep(.55,.8,noise(vec2(at.x*1.3,at.y*.12))));}
+    else if(k<3.5){if(bkOn>.5)c=skin(c,6.,at,T,B,n,.3);c*=.86+.22*grime;c=mix(c,vec3(.36,.2,.12),smoothstep(.62,.86,noise(vec2(at.x*1.1,at.y*.3)))*.5*info.z);bkGlass=.06+.25*fre;bkRefl=sky(vec3(n.x,.3,n.z));}
+    else if(k<4.5){if(bkOn>.5)c=skin(c,2.,at,T,B,n,.6);c*=(.84+.24*grime)*(1.-.3*smoothstep(.5,.8,noise(vec2(at.x*1.6,at.y*.05))));}
+    else if(k<5.5){c*=.8+.3*grime;bkGlass=.1+.4*fre;bkRefl=sky(vec3(n.x,.35,n.z));}
+    else if(k<6.5){ // chain link: open diamonds near, a thin screen far off
+      vec2 q=vec2(at.x+at.y,at.x-at.y)/.075;vec2 w=fwidth(q),e=abs(fract(q)-.5);float line=max(smoothstep(.5-.09-w.x,.5-.04,e.x),smoothstep(.5-.09-w.y,.5-.04,e.y));
+      if(line<.45||max(w.x,w.y)>.55)discard;c*=.9;} // past where its wires can be told apart, only its posts and rails
+    else if(k<7.5){vec4 s=texture(uBC,vec3(info.xy,${fl(SIGNS)}));if(bkOn>.5){if(s.a<.45)discard;c=dot(n,view)*info.z>0.||info.z==0.?s.rgb:vec3(.55,.56,.57);}c*=.93+.1*grime;glow+=c*.12*night;}
+    else if(k<8.5){ // a lagoon: dark, still, a little wind on it
+      vec2 q=p.xz*.9;vec3 wv=normalize(vec3((noise(q+info.xx)-.5)*.07,1.,(noise(q*1.3-info.xx+9.)-.5)*.07));vec3 r=reflect(-view,wv);n=wv;c*=.85+.3*noise(p.xz*.12);bkGlass=.08+.8*pow(1.-max(dot(wv,view),0.),4.);bkRefl=sky(vec3(r.x,abs(r.y),r.z));}
+    else if(k<9.5){c*=.6;bkGlass=.3+.6*fre;bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));glow+=vec3(1.,.8,.5)*info.x*night;}
+    else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.8+.3*grime;}
+    else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
+    else if(k>12.5){ // a street: worn asphalt, cracked in places, its gutters (info: m in from the edge, m across, half its width)
+      float fp=max(fwidth(p.x),fwidth(p.z)),a=noise(p.xz*.045+7.),w=noise(p.xz*.9);if(bkOn>.5)c=skin(c,10.,p.xz*1.9,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.3);
+      c*=.93+.14*w;float cn=noise(p.xz*.42)-.5,cm=abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5);c*=1.-.38*(1.-smoothstep(.006,.022+fp*.6,cm))*smoothstep(.5,.64,a)*mgVis(.35,fp); // cm: metres to the crack
+      float q=info.x;c*=1.-.07*(exp(-pow((q-1.05)/.35,2.))+exp(-pow((q-2.75)/.35,2.)))-.12*exp(-pow((q-1.9)/.25,2.))*noise(p.xz*.6);
+    }
+    return c;
+  }
+  float seam(float x,float spacing,float width){
+    float f=abs(fract(x/spacing+.5)-.5)*spacing;
+    float aa=max(.001,fwidth(x));
+    return (1.-smoothstep(width,width+aa,f))*mgVis(spacing,aa);
+  }
+  vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){
+    bkAO=1.;bkSun=1.;bkGlass=0.;bkRefl=vec3(0.);
+    if(part>9.5)return propSkin(c,p,n,view,part-10.,info);
+    vec3 wn=n;
+    vec2 tan2=abs(n.y)>.98?vec2(1.,0.):normalize(vec2(-n.z,n.x)+vec2(1e-6));
+    float along=dot(p.xz,tan2);
+    float fam=floor(info.z/8.+.01);
+    float up=p.y-info.x,seed=info.y,mat=info.z-8.*fam;
+    float age=noise(vec2(along*.38,p.y*.51));
+    vec3 stone=mix(vec3(.84,.82,.76),c*1.12,.25);
+    if(part<.5){
+      // The wall's own stuff, photographed: clapboard, shakes, brick, stucco or concrete (stone on the classical), metal, and
+      // under a shop's sign, brick. Its relief turns the normal, so each course and joint takes the light from where it is.
+      float layer=mat<.5?0.:mat<1.5?1.:mat<2.5?2.:mat<3.5?(fam>3.5&&fam<4.5?4.:fam>.5&&fam<1.5||fam>2.5&&fam<3.5?5.:3.):mat<4.5?6.:2.;
+      vec2 at=vec2(along+seed*37.,up+seed*3.);
+      if(mat>1.5&&mat<2.5&&bkOn>.5)c=mix(c,vec3(.60,.38,.29)*(.75+.5*seed),step(c.r,c.b)*.75+.2); // brick is seldom painted blue
+      if(bkOn>.5)c=skin(c,layer,at,vec3(tan2.x,0.,tan2.y),vec3(0.,1.,0.),n,layer<3.5&&layer>2.5||layer>3.5&&layer<4.5?.25:.55);
+      else if(mat<.5)c*=1.-.16*seam(up,.18,.012);
+      else if(mat<2.5&&mat>1.5)c*=1.-.2*max(seam(along+.115*mod(floor(up/.075),2.),.23,.005),seam(up,.075,.005));
+      // Weather: rain streaks from the eaves and sills, damp and dirt at the foot, a little unevenness of age.
+      float streak=noise(vec2(along*2.3,up*.22+seed*9.));
+      c*=(.88+.17*age)*(1.-.09*smoothstep(.55,.85,streak))*(1.-.16*(1.-smoothstep(0.,1.1,up))*(.5+noise(vec2(along*1.7,2.))));
+      bool house=mat<1.5;
+      float bay=house?2.7:mat>3.5&&fam<.5?6.:fam>6.5?4.2:3.2;
+      float storey=house?2.8:3.5;
+      vec2 cell=vec2(floor(along/bay+seed*7.),floor(up/storey));
+      vec2 uv=vec2(fract(along/bay+seed*7.)-.5,fract(up/storey)-.59);
+      vec2 a=abs(uv);
+      vec2 inset=vec2(house?.15:.28,.215);
+      float omitK=.14,frameW=.022;
+      if(fam>.5&&fam<1.5){inset=vec2(.17,.27);}
+      else if(fam<2.5&&fam>.5){inset=vec2(.2,.25);}
+      else if(fam<3.5&&fam>.5){inset=vec2(.21,.3);omitK=0.;}
+      else if(fam<4.5&&fam>.5){inset=vec2(.5,.3);omitK=0.;frameW=0.;}
+      else if(fam<5.5&&fam>.5){inset=vec2(.15,.23);}
+      else if(fam<6.5&&fam>.5){inset=vec2(.22,.22);frameW=.04;}
+      else if(fam>6.5){inset=vec2(.33,.3);omitK=.06;}
+      // Victorian upper windows: round-headed.
+      float archTop=inset.y;
+      if(fam>1.5&&fam<2.5&&up>storey)archTop=inset.y-inset.x*bay/storey*(1.-sqrt(max(0.,1.-uv.x*uv.x/(inset.x*inset.x))));
+      float omit=step(omitK,hash(cell+seed));
+      float opening=step(a.x,inset.x)*step(-inset.y,uv.y)*step(uv.y,archTop)*step(.1,up)*omit;
+      float frame=step(a.x,inset.x+frameW)*step(-inset.y-frameW,uv.y)*step(uv.y,archTop+frameW)*step(.1,up)*omit*step(.001,frameW);
+      // Set into the wall: the glass shifted against the view by the reveal's depth; between them, the reveal in shade.
+      float facing=max(.3,dot(wn,view)),depth=fam>3.5&&fam<4.5?.05:.16;
+      vec2 shift=vec2(dot(view.xz,tan2)/bay,view.y/storey)*depth/facing;
+      vec2 g=uv-shift;
+      float glass=step(abs(g.x),inset.x)*step(-inset.y,g.y)*step(g.y,archTop)*opening;
+      float sash=max(1.-smoothstep(.006,.013,a.x),1.-smoothstep(.008,.017,a.y));
+      if(fam>6.5)sash=max(1.-smoothstep(.012,.022,abs(fract(g.x*5.+.5)-.5)/5.),1.-smoothstep(.012,.022,abs(fract(g.y*5.)-.5)/5.)); // many panes
+      if(fam>3.5&&fam<4.5)sash=1.-smoothstep(.006,.014,.5-a.x); // mullions at the bay lines
+      float wavy=(hash(cell+seed*7.)-.5)*.05; // each pane hangs a hair out of true, so no two windows mirror quite the same sky
+      vec3 mirror=reflect(-view,normalize(wn+wavy*vec3(tan2.x,.6,tan2.y)));
+      vec3 seenIn=mirror.y>-.02?sky(vec3(mirror.x,max(mirror.y,.02),mirror.z)):sky(vec3(mirror.x,.03,mirror.z))*.42;
+      float clear=.34+.5*pow(1.-abs(dot(wn,view)),3.);
+      vec3 inside=vec3(.085,.095,.105)+.3*step(.6,hash(cell+seed*2.))*vec3(1.,.95,.84)*smoothstep(-.02,.0,g.y-inset.y*(hash(cell*3.+seed)*1.4-.8)); // blinds drawn in some
+      vec3 reflection=inside;
+      vec3 trimC=fam>.5?stone:vec3(.78,.77,.71);
+      if(fam>5.5&&fam<6.5)trimC=vec3(.93,.93,.9);
+      if(fam>3.5&&fam<4.5){
+        // Modern: floor bands between the ribbons of glass.
+        c=mix(c,c*.82+vec3(.04),1.-step(a.y,inset.y+.06));
+      }else if(fam>2.5&&fam<3.5&&up>storey){
+        // Art Deco: piers between the bays, dark spandrels between the windows.
+        float pier=step(inset.x+.08,a.x);
+        c=mix(c,stone*(.95+.1*age),pier);
+        c=mix(c,c*.55+vec3(.02,.025,.03),step(a.x,inset.x)*(1.-step(a.y,inset.y))*(1.-pier));
+      }
+      if(fam>.5&&fam<2.5||fam>4.5&&fam<5.5){
+        // A string course at each floor above the ground, a lintel over and a sill under each window.
+        float f=fract(up/storey)*storey;
+        c=mix(c,stone,step(storey*.9,up)*(1.-step(.24,f))*step(.02,f)*(fam<4.5?1.:.6));
+        float lintel=step(a.x,inset.x+.06)*step(archTop+frameW,uv.y)*step(uv.y,archTop+frameW+.07)*step(storey,up)*omit;
+        float sill=step(a.x,inset.x+.05)*step(-inset.y-frameW-.035,uv.y)*step(uv.y,-inset.y-frameW)*step(.1,up)*omit;
+        c=mix(c,stone*.96,max(lintel*(fam<4.5?1.:0.),sill));
+      }
+      if(fam>4.5&&fam<5.5&&up>storey*.9){
+        // Shutters either side of each window, in one of three colours, with slats.
+        float sw=step(inset.x+frameW,a.x)*step(a.x,2.*inset.x+frameW)*step(-inset.y,uv.y)*step(uv.y,inset.y)*omit;
+        vec3 sc=hash(vec2(seed*5.,1.))<.4?vec3(.22,.38,.28):hash(vec2(seed*5.,2.))<.5?vec3(.25,.38,.52):vec3(.48,.32,.2);
+        c=mix(c,sc*(.85+.2*step(.5,fract(uv.y*storey/.06))),sw);
+      }
+      c=mix(c,trimC,frame*(1.-opening));
+      // THE SUN ON IT. The opening's own head and jamb keep the sun off the glass behind them, a course or a sill off the wall
+      // below it: worked out from where the sun stands to this wall, so each side of a building is shaded its own way.
+      vec3 L=normalize(uSunDir);float ln=dot(L,wn);vec2 slant=vec2(dot(L.xz,tan2)/bay,L.y/storey)/max(ln,.06);
+      if(ln>0.){
+        vec2 hit=g+slant*depth,blur=max(fwidth(hit),vec2(.004));
+        float in1=smoothstep(inset.x+blur.x,inset.x-blur.x,abs(hit.x))*smoothstep(archTop+blur.y,archTop-blur.y,hit.y);
+        bkSun=mix(bkSun,in1,opening);
+        float drop=min(slant.y*.09,.3),under=-inset.y-frameW-.035;
+        bkSun*=1.-.75*step(a.x,inset.x+.05)*step(uv.y,under)*smoothstep(under-drop-.01,under-drop*.6,uv.y)*step(.1,up)*omit*step(.001,frameW);
+        if(fam>.5&&fam<2.5&&up>storey*.6)bkSun*=1.-.7*smoothstep(1.-drop*.8-.02,1.-drop*.5,fract(up/storey));
+      }
+      float rev=opening*(1.-glass);
+      if(rev>.5)n=abs(g.x)>inset.x?normalize(vec3(-sign(g.x)*tan2.x,.05,-sign(g.x)*tan2.y)+wn*.15):g.y>0.?normalize(vec3(0.,-1.,0.)+wn*.15):normalize(vec3(0.,1.,0.)+wn*.15); // head, jambs and sill face their own ways
+      if(glass+frame+sash*opening>.5)n=wn;
+      c=mix(c,trimC*.9,rev);bkAO*=1.-.45*rev;
+      float pane=glass*(1.-sash*.93);
+      c=mix(c,trimC,glass*sash);
+      c=mix(c,reflection,pane);
+      bkGlass=pane*clear;bkRefl=seenIn;
+      if(city&&night>0.){
+        // Some windows lit after dark: more in houses than in offices, a few in sheds.
+        float on=step(hash(cell+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
+        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
+      }
+      if(city&&mat>4.5&&up>=0.&&up<3.5){
+        float u=fract(along/3.4+seed);
+        float trim=step(.045,u)*step(u,.955)*step(.24,up)*step(up,2.61);
+        c=mix(c,vec3(.10,.09,.075),trim);n=mix(n,wn,trim);bkGlass=max(bkGlass*(1.-trim),trim*clear);bkRefl=seenIn;bkSun=mix(bkSun,1.,trim);
+        glow+=vec3(1.,.86,.62)*trim*night*(.25+1.1*commerce)*step(.25,hash(vec2(seed*9.,floor(along/3.4+seed))));
+        if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
+        if(up>3.28)c*=.66;
+      }
+      c*=1.-.14*(1.-smoothstep(0.,.5,up))-(fam>.5?.1*(1.-step(.42,up)):0.);
+    }else if(part<1.5){ // a flat roof: ballast and bitumen, patched, with its puddle stains
+      if(bkOn>.5)c=skin(c*1.12,10.,p.xz+seed*31.,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.5);
+      c*=(.84+.2*age)*(1.-.18*smoothstep(.58,.72,noise(p.xz*.21+seed*20.)))*(1.-.1*seam(p.x*tan2.x+p.z*tan2.y,1.9,.02));
+    }else if(part<3.5){ // a pitched roof, laid along its own eaves: shingles, clay tiles or slates, or metal in standing seams
+      float kind=part>2.5?6.:info.z>1.5?9.:info.z>.5?8.:7.,rise=max(length(n.xz),.05);
+      vec3 T=vec3(tan2.x,0.,tan2.y),B=normalize(cross(n,T));if(B.y<0.)B=-B;
+      if(bkOn>.5)c=skin(c,kind,vec2(along+seed*11.,p.y/rise),T,B,n,.6);
+      else c*=1.-.16*seam(p.y,.11,.009);
+      c*=(.84+.24*age)*(1.-.15*smoothstep(.5,.8,noise(vec2(along*.9,p.y*.3+seed*8.))));
+    }
+    else if(part>5.5){
+      // Stone trim: cornices, plinths, corner piers. Quoins on a classical building, coursing on the rest.
+      float q=fract(up/.42*.5),side=step(.5,q);
+      if(bkOn>.5)c=skin(c,4.,vec2(along,up),vec3(tan2.x,0.,tan2.y),vec3(0.,1.,0.),n,.4);
+      c*=.9+.12*hash(floor(vec2(along/.6,up/.42)))-.12*seam(up,.42,.012);
+      if(fam>.5&&fam<1.5)c*=.94+.1*side;
+      c*=.9+.12*age;
+    }
+    else{if(bkOn>.5)c=skin(c,part>4.5?2.:4.,vec2(along,p.y),vec3(tan2.x,0.,tan2.y),vec3(0.,1.,0.),n,.4);c*=.82+.2*age;}
+    return c;
+  }
+`;
+
+  /* THE SIGNS, painted (one 512² layer, 4 × 4 cells): each [column, row, columns wide], drawn by its name. */
+  const CELL = { stop: [0, 0], yield: [1, 0], parking: [2, 0], noparking: [3, 0], crossing: [0, 1], speed: [1, 1], works: [2, 1], volts: [3, 1], bus: [0, 2], oneway: [1, 2], recycle: [2, 2], menu: [3, 2], billA: [0, 3, 2], billB: [2, 3, 2] };
+  /** Where a sign is in the picture: [u0, v0, u1, v1], v down. */
+  const signUV = (name) => { const [x, y, w] = CELL[name] || CELL.stop, e = 0.004; return [x / 4 + e, y / 4 + e, (x + (w || 1)) / 4 - e, (y + 1) / 4 - e]; };
+  function paintSigns(g, S) {
+    const q = S / 4, font = (px, w) => { g.font = `${w || 700} ${px * q}px "Arial Narrow",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; };
+    const at = (name, f) => { const [x, y] = CELL[name]; g.save(); g.translate((x + .5) * q, (y + .5) * q); f(); g.restore(); };
+    const poly = (n, r, a0, col) => { g.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + i * 2 * Math.PI / n; g.lineTo(Math.cos(a) * r * q, Math.sin(a) * r * q); } g.closePath(); g.fillStyle = col; g.fill(); };
+    const box = (w, h, col) => { g.fillStyle = col; g.fillRect(-w * q / 2, -h * q / 2, w * q, h * q); }, text = (t, y, px, col, w) => { font(px, w); g.fillStyle = col; g.fillText(t, 0, y * q, .86 * q); };
+    g.clearRect(0, 0, S, S);
+    at('stop', () => { poly(8, .49, Math.PI / 8, '#f4f1ea'); poly(8, .455, Math.PI / 8, '#b3201c'); text('STOP', .01, .3, '#f7f4ee'); });
+    at('yield', () => { g.translate(0, -.1 * q); poly(3, .55, Math.PI / 2, '#b8231d'); poly(3, .34, Math.PI / 2, '#f4f1ea'); });
+    at('parking', () => { box(.72, .94, '#f3f1ea'); box(.66, .88, '#1f6b3a'); text('P', -.08, .56, '#f3f1ea'); text('2 h', .32, .18, '#f3f1ea'); });
+    at('noparking', () => { box(.72, .94, '#f3f1ea'); text('P', -.1, .5, '#1d1d1d'); g.strokeStyle = '#b8231d'; g.lineWidth = .06 * q; g.beginPath(); g.arc(0, -.1 * q, .28 * q, 0, 7); g.moveTo(-.2 * q, -.3 * q); g.lineTo(.2 * q, .1 * q); g.stroke(); text('ANY TIME', .34, .14, '#b8231d'); });
+    const walker = (col) => { g.strokeStyle = g.fillStyle = col; g.lineCap = 'round'; g.lineWidth = .065 * q; g.beginPath(); g.arc(.02 * q, -.27 * q, .06 * q, 0, 7); g.fill(); g.beginPath(); for (const [a, b, c, d] of [[.02, -.17, 0, .06], [0, .06, .13, .3], [0, .06, -.12, .3], [.02, -.14, .16, 0], [.02, -.14, -.13, .02]]) { g.moveTo(a * q, b * q); g.lineTo(c * q, d * q); } g.stroke(); };
+    at('crossing', () => { box(.84, .84, '#f3f1ea'); box(.78, .78, '#1c4f97'); poly(3, .4, -Math.PI / 2, '#f3f1ea'); walker('#1b1b1b'); });
+    at('speed', () => { box(.7, .94, '#f3f1ea'); g.strokeStyle = '#1b1b1b'; g.lineWidth = .02 * q; g.strokeRect(-.32 * q, -.44 * q, .64 * q, .88 * q); text('MAXIMUM', -.3, .15, '#1b1b1b'); text('50', .1, .46, '#1b1b1b'); });
+    at('works', () => { poly(4, .49, 0, '#1b1b1b'); poly(4, .465, 0, '#e0781e'); text('ROAD', -.1, .2, '#1b1b1b'); text('WORK', .1, .2, '#1b1b1b'); });
+    at('volts', () => { box(.8, .92, '#f0c419'); g.fillStyle = '#1b1b1b'; g.beginPath(); for (const [x, y] of [[.06, -.42], [-.16, -.06], [-.02, -.06], [-.1, .2], [.16, -.14], [.02, -.14], [.12, -.42]]) g.lineTo(x * q, y * q); g.fill(); text('DANGER', .27, .17, '#1b1b1b'); text('HIGH VOLTAGE', .39, .1, '#1b1b1b'); });
+    at('bus', () => { box(.62, .94, '#1c4f97'); box(.44, .3, '#f3f1ea'); box(.36, .12, '#1c4f97'); g.fillStyle = '#f3f1ea'; g.beginPath(); g.arc(-.12 * q, .17 * q, .05 * q, 0, 7); g.arc(.12 * q, .17 * q, .05 * q, 0, 7); g.fill(); text('BUS', .34, .17, '#f3f1ea'); });
+    at('oneway', () => { box(.96, .4, '#1b1b1b'); g.fillStyle = '#f3f1ea'; g.beginPath(); for (const [x, y] of [[-.4, -.07], [.18, -.07], [.18, -.16], [.42, 0], [.18, .16], [.18, .07], [-.4, .07]]) g.lineTo(x * q, y * q); g.fill(); });
+    at('recycle', () => { box(.9, .9, '#2b6fae'); g.strokeStyle = '#f3f1ea'; g.lineWidth = .09 * q; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0, 0, .25 * q, i * 2.094 + .3, i * 2.094 + 1.9); g.stroke(); } });
+    at('menu', () => { box(.8, .98, '#6b4a2c'); box(.7, .88, '#23292a'); text('TODAY', -.3, .17, '#f0e6c8'); text('chowder', -.08, .16, '#e8b9a0', 500); text('rye & jam', .1, .16, '#cfe0c0', 500); text('hot coffee', .28, .16, '#f0e6c8', 500); });
+    const bill = (name, sky, land, a, b) => { const [x, y] = CELL[name]; g.save(); g.translate(x * q, y * q); const G = g.createLinearGradient(0, 0, 0, q); G.addColorStop(0, sky[0]); G.addColorStop(1, sky[1]); g.fillStyle = G; g.fillRect(0, 0, 2 * q, q); g.fillStyle = land; g.beginPath(); g.moveTo(0, q); for (let i = 0; i <= 16; i++) g.lineTo(i * q / 8, q * (.72 - .12 * Math.sin(i * .9) - .06 * Math.sin(i * 2.3))); g.lineTo(2 * q, q); g.fill();
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fbf7ee'; g.font = `700 ${.26 * q}px Georgia,serif`; g.fillText(a, .12 * q, .27 * q, 1.8 * q); g.font = `500 ${.13 * q}px Arial,sans-serif`; g.fillText(b, .13 * q, .5 * q, 1.75 * q); g.restore(); };
+    bill('billA', ['#1d5f7c', '#e9b87a'], '#173b35', 'Come for the fog', 'Stay because the ferry is late'); bill('billB', ['#7d2f3a', '#e6a24d'], '#3a1c26', 'Harbour Radio 98.3', 'All the weather, all the time');
+  }
+  const cache = new WeakMap();
+  /** The photographs in a context: { color, normal, avg, on (0 until they are there) }; then() at that moment. One set a context. */
+  function load(gl, then) {
+    const had = cache.get(gl); if (had) { if (then) (had.on ? then() : had.wait.push(then)); return had; }
+    const T = gl.TEXTURE_2D_ARRAY, TS = 512, M = { color: gl.createTexture(), normal: gl.createTexture(), avg: new Float32Array(N * 3).fill(0.5), on: 0, wait: then ? [then] : [] }; cache.set(gl, M);
+    if (typeof Image === 'undefined' || typeof document === 'undefined') return M;
+    const an = gl.getExtension('EXT_texture_filter_anisotropic');
+    for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.texStorage3D(T, 10, gl.RGBA8, TS, TS, N); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(T, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
+    const cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d', { willReadFrequently: true });
+    const img = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('no picture ' + src)); im.src = src; }), px = (im) => { g.clearRect(0, 0, TS, TS); g.drawImage(im, 0, 0, TS, TS); return g.getImageData(0, 0, TS, TS).data; };
+    const kept = (f) => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); f(); gl.bindTexture(T, was); }; // whatever was bound on the unit in hand stays bound
+    const put = (t, l, d) => kept(() => { gl.bindTexture(T, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, l, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer, d.byteOffset, d.length)); });
+    (async () => {
+      const pics = await Promise.all(LAYERS.map(([n]) => Promise.all([img(`textures/build_${n}.jpg`), img(`textures/build_${n}_n.jpg`)])));
+      for (let l = 0; l < pics.length; l++) {
+        const c = px(pics[l][0]), n = px(pics[l][1]), m = [0, 0, 0]; for (let i = 0; i < c.length; i += 4) { m[0] += c[i]; m[1] += c[i + 1]; m[2] += c[i + 2]; c[i + 3] = n[i + 2]; }
+        for (let k = 0; k < 3; k++) M.avg[l * 3 + k] = Math.max(0.02, m[k] / (TS * TS * 255));
+        await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(M.color)) return; put(M.color, l, c); put(M.normal, l, n);
+      }
+      paintSigns(g, TS); put(M.color, SIGNS, g.getImageData(0, 0, TS, TS).data);
+      kept(() => { for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.generateMipmap(T); } }); M.on = 1; for (const f of M.wait.splice(0)) f();
+    })().catch((e) => console.warn('[buildings] drawn without their photographs: ' + (e.message || e)));
+    return M;
+  }
+  /** Both pictures on units `unit` and `unit` + 1 of a program that has the chunk (and is in use). */
+  function bind(gl, program, M, unit, clock) {
+    const at = (n) => gl.getUniformLocation(program, n), T = gl.TEXTURE_2D_ARRAY, L = program.__bk || (program.__bk = { c: at('uBC'), n: at('uBN'), a: at('uBAvg[0]'), on: at('bkOn'), t: at('bkClock') });
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, M.color); gl.activeTexture(gl.TEXTURE0 + unit + 1); gl.bindTexture(T, M.normal); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(L.c, unit); gl.uniform1i(L.n, unit + 1); gl.uniform3fv(L.a, M.avg); gl.uniform1f(L.on, M.on); if (L.t) gl.uniform1f(L.t, clock || 0);
+  }
+  root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + PROPS), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, load, bind };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.OzoneBuildings;
+})(typeof window !== 'undefined' ? window : globalThis);

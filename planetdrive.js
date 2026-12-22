@@ -23,6 +23,9 @@
     atv: { name: 'ATV', glb: 'vehicles/atv_4x4_mobile.glb', WB: 1.46, TR: 1.01, WR: 0.337, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, rough: 0.6, WW: 0.28, paint: [0.3, 0.34, 0.17],
       // Its rider (drawn by planetview.js; posed by figure.js): the saddle, the footboards (the ankles) and the grips, the file's own coordinates (+x the left).
       rider: { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3 } },
+    // The Subaru (CC BY 4.0, 007: see About ▸ Model credits), and the BMW, whose file is the driver's own (ownvehicle.js).
+    wrx: { name: 'Subaru WRX STI', glb: 'vehicles/wrx_sti.glb', WB: 2.647, TR: 1.49, WR: 0.326, WW: 0.264, half: [0.99, 2.3], eye: [-0.37, 1.14, -0.12], cam: [1.35, 6.4], power: 1.45, top: 1.42, grip: 1.2, climb: 0.95, paint: [0.03, 0.13, 0.46] },
+    bmw1m: { name: 'BMW 1M (your file)', own: { title: 'AC - Bmw 1m [FREE]', source: 'https://sketchfab.com/3d-models/ac-bmw-1m-free-f0ac8fa9bf1e4d79a03a4a3ea6d24afa', has: ['WHEEL_LF', 'WHEEL_RR'] }, scale: 0.85, WB: 2.632, TR: 1.49, WR: 0.33, WW: 0.266, half: [0.98, 2.17], eye: [-0.36, 1.13, -0.2], cam: [1.35, 6.2], power: 1.5, top: 1.46, grip: 1.12, climb: 0.85, paint: [0.86, 0.3, 0.05] },
     // The AT-ST walker (CC BY 4.0, smithson17: see About ▸ Model credits): legs, not wheels — a skinned model (figure.js) played in
     // its own walk, paced by the ground covered (`walker.pace`, m a turn of the clip). Its "wheels" are where its feet stand; it
     // wades water to `wade` m before it stops.
@@ -112,7 +115,7 @@
   function model(id) {
     if (!Object.hasOwn(SPECS,id)) id='raptor';
     if (CACHE[id]) return CACHE[id]; const S = SPECS[id] || SPECS.raptor, DV = (typeof DRIVE !== 'undefined' && DRIVE.VEHICLES) ? DRIVE.VEHICLES[id] : null, MAT = (typeof DRIVE !== 'undefined' && DRIVE.MAT) || {};
-    return (CACHE[id] = fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then(async (file) => {
+    return (CACHE[id] = (S.own ? globalThis.OzoneOwnVehicle.bytes(id, S.own, 'BMW 1M') : fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then(async (file) => {
       const sc = S.scale || 1, srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055), hex = (c) => c.map((q) => Math.round(q * 255).toString(16).padStart(2, '0')).join('');
       const wheelRe = (DV && DV.wheels) || /wheel/i, groups = new Map(), wheelTris = [], lamps = (DV && DV.lamps) || {}, lampLooks = Object.values(lamps);
       /* The colours as the engine's own driving gives them (drive.js loadModel): a part whose colour is in a picture takes the
@@ -143,7 +146,7 @@
         for (const w of list) { let g = parts.get(w.key); if (!g) parts.set(w.key, g = { v: [], color: [...w.color, 1], mat: w.mat }); for (let k = 0; k < 18; k += 6) g.v.push(w.tri[k] - c[0], w.tri[k + 1] - c[1], w.tri[k + 2] - c[2], w.tri[k + 3], w.tri[k + 4], w.tri[k + 5]); }
         return { c, parts: [...parts.values()] }; });
       return { body: [...groups.values()], wheels };
-    }));
+    }).catch((e) => { if (S.own) delete CACHE[id]; throw e; }));
   }
   /* ---------------------------------------------------------------------------------------------------- the rig
    * The moving parts as the globe draws them (planetview.js driveDraw / driveRider), as pure pieces, so the island's

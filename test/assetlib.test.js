@@ -38,7 +38,7 @@ test('sizes are written for people', () => { assert.equal(A.estimateBytes(0), 0)
 /* ---------------------------------------------------------------------------------------------- phase 7, second part */
 const fs = require('node:fs'), path = require('node:path'), VEng = require('../veg/engine.js'), ROOT = path.join(__dirname, '..');
 test('ground materials: the registry is the pictures in textures/, the engine’s own ground layers and the README’s origins', () => {
-  const M = A.materials(), files = fs.readdirSync(path.join(ROOT, 'textures')).filter((f) => /^(ground|road)_\w+\.jpg$/.test(f)).map((f) => f.replace('.jpg', '')).sort();
+  const M = A.materials(), files = fs.readdirSync(path.join(ROOT, 'textures')).filter((f) => /^(ground|road)_\w+\.jpg$/.test(f) && !f.endsWith('_n.jpg')).map((f) => f.replace('.jpg', '')).sort();
   assert.deepStrictEqual(M.map((m) => m.file).sort(), files, 'one entry for each ground and road picture, and no other');
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), decl = app.slice(app.indexOf('const GROUND_LAYERS=['), app.indexOf('function groundLayerSrc')), layers = [...decl.matchAll(/\{key:'(\w+)',file:'(\w+)',label:'([^']+)',use:'([^']+)'\}/g)].map((m) => ({ key: m[1], file: m[2], label: m[3], use: m[4] }));
   assert.ok(layers.length >= 16); for (const l of layers) { const m = M.find((x) => x.file === l.file); assert.ok(m, 'no material for the ground layer ' + l.file); assert.equal(m.name, l.label); assert.equal(m.about, 'Used for: ' + l.use + '.'); assert.equal(m.group, 'Ground surface'); }

@@ -853,7 +853,8 @@
     const main=U;
     for(const [name,unit] of [['uGT',4],['uShT',5],['uGN',6]])gl.uniform1i(gl.getUniformLocation(prog,name),unit);
     const pack=g.city&&root.OzoneCars?root.OzoneCars.load(gl,(verts,index)=>{
-      const kept=gl.getParameter(gl.VERTEX_ARRAY_BINDING),ib=buffer(gl.ELEMENT_ARRAY_BUFFER,index),m=make(verts,ib),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0)),R=root.OzoneCityActivity.RIDE;
+      const kept=gl.getParameter(gl.VERTEX_ARRAY_BINDING);gl.bindVertexArray(null); // an index buffer bound now would become the bound array's: a car read before the first frame took the buildings' place
+      const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,index),m=make(verts,ib),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0)),R=root.OzoneCityActivity.RIDE;
       attr(3,4,R,0);attr(4,2,R,4);attr(7,2,R,6);for(const i of [3,4,7])gl.vertexAttribDivisor(i,1);
       gl.bindVertexArray(kept);return {vao:m.vao,instances,count:index.length};
     }):null; // the streets' cars (carpack.js), their pictures on unit 9
@@ -1686,7 +1687,7 @@
       .is-trip .talk-line{margin:4px 0 10px;min-height:1.5em}
       .is-trip .talk-choices{display:flex;flex-wrap:wrap;gap:7px}.is-trip .talk-choices button{height:auto;min-height:36px;padding:6px 12px;font-size:14px;text-align:left}
       .is-trip .talk-choices kbd{font:12px ui-monospace,monospace;color:#a9c4b8;margin-right:7px}
-      @media(pointer:coarse){.is-trip .talk-choices kbd{display:none}.is-trip .talk-choices button{min-height:42px}}
+      @media(pointer:coarse){.is-trip .talk .talk-end,.is-trip .city-panel .city-shut{height:42px;min-width:42px}.is-trip .talk-choices kbd{display:none}.is-trip .talk-choices button{min-height:42px}}
       .is-trip .city-open{position:absolute;right:14px;top:calc(130px + clamp(114px,18vw,194px));height:32px;font-size:12px;z-index:3}
       .is-trip .city-panel{position:absolute;right:14px;top:78px;bottom:78px;width:min(330px,calc(100% - 28px));box-sizing:border-box;display:flex;flex-direction:column;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:12px 14px;z-index:7;color:#eef5f0;font:13px system-ui}
       .is-trip .city-panel[hidden],.is-trip .talk[hidden]{display:none}.is-trip .city-panel header b{flex:1;font-size:15px}
@@ -1696,6 +1697,7 @@
       .is-trip .city-note{margin:8px 0;min-height:2.6em;color:#a9c4b8;line-height:1.35}.is-trip .city-panel footer{display:flex;gap:8px}.is-trip .city-panel footer button{flex:1;height:40px;font-size:13px}
       .is-trip button:disabled{opacity:.5;cursor:default}
       .is-trip.talking .pad,.is-trip.talking .talk-open,.is-trip.talking .keyboard-tips,.is-trip.talking .rider-picker{display:none}
+      @media(pointer:coarse){.is-trip .city-open{height:40px;padding:0 14px}}
       @media(max-height:510px){.is-trip .talk{bottom:52px;padding:10px 14px}.is-trip .talk-line{min-height:0;margin:3px 0 8px}.is-trip .city-open{top:78px;right:120px}.is-trip .city-panel{top:12px;bottom:12px}.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
@@ -2026,7 +2028,7 @@
       const openB=$('.city-open'),panelC=$('.city-panel'),note=$('.city-note'),apply=$('.city-apply'),undo=$('.city-undo');let rows=null;openB.hidden=false;
       const NEW_STREETS=['pattern','pop','downtown','resid','industry','founded','setting'];
       const tell=patch=>{const k=Object.keys(patch);apply.disabled=undo.disabled=!k.length;note.textContent=!k.length?'Change anything, then rebuild. You stay where you are.':k.some(q=>NEW_STREETS.includes(q))?'The streets will be laid out anew.':'Same streets.';};
-      const show=on=>{panelC.hidden=!on;openB.setAttribute('aria-expanded',String(on));if(on&&!rows){rows=UIx.scenePanel($('.city-rows'),OzoneCity.normalize2(p.island.city),tell);tell({});}if(!on)canvas.focus({preventScroll:true});};
+      const show=on=>{if(on)$('.talk-end').click();panelC.hidden=!on;openB.setAttribute('aria-expanded',String(on));if(on&&!rows){rows=UIx.scenePanel($('.city-rows'),OzoneCity.normalize2(p.island.city),tell);tell({});}if(!on)canvas.focus({preventScroll:true});};
       openB.onclick=()=>show(panelC.hidden);$('.city-shut').onclick=()=>show(false);undo.onclick=()=>rows.reset();
       apply.onclick=async()=>{
         if(remaking)return;remaking=true;apply.disabled=undo.disabled=true;apply.textContent='Rebuilding…';note.textContent='Laying out the city again…';

@@ -102,7 +102,7 @@ the square where you stand and opens it.
   one drawn at random. Just over half the town has it; every other manner is there too.
 - **Change the city from inside it.** The **City** button opens the settings in the scene: architectural style, tallest
   building, trees and parks, street furniture, people, traffic, transit and more. **Rebuild the city** puts you back where you
-  stood, facing the same way; **Undo** returns the last one.
+  stood, facing the same way; **Undo** drops changes you have not built yet.
 - **Buildings** (`buildings.js`): photographed clapboard, shingle, brick, stucco, stone and roofing with their relief, windows set
   into the wall, and light that tells a wall facing the sun from one it rakes and one turned from it. Asphalt, sidewalks and a
   new gravel photograph with real depth to it.
@@ -119,6 +119,9 @@ the square where you stand and opens it.
   light as the city and the planet. Cloud shade no longer darkens the ground under a broken sky, and the shadows that follow the
   camera hold still as it moves. A tablet starts on a new **Tablet** quality in place of Battery saver: a sharper picture, close
   shadows and no cap at 30 frames a second. One that was on Battery saver is moved over once; Settings ▸ Performance changes it back.
+  Buildings and streets are drawn before the ground, so the ground hidden behind them is no longer shaded: a street in the test
+  scene took about half the time. A terrain opened before the plant library had arrived kept the last terrain's trees, hanging
+  in its sky; it no longer does.
 
 ### 2.2.1: Lighter trees you can see into
 

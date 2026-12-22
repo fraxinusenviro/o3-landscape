@@ -1398,7 +1398,9 @@ const put=(name,x,y,z,scale,lean=0,gi=-1,clump=null)=>{if(name==='rock')name=roc
     const [min,max]=SPECIES[clump].library.height;
     scale=lerp(min,max,hash(x+13.7,z-31.8));name=clump;gi=-1;
   }
-  const gs=G[name],SZ=gi<0&&VEG_FOREST[name]&&VEG_FOREST[name].size;
+  // A plant whose model has not arrived (sedge and rush are only in the library) is left out; the forest is grown again when the
+  // library is in. (It threw here, and a new terrain kept the last one's trees, hanging in its sky.)
+  const gs=G[name];if(!gs||!gs.length)return;const SZ=gi<0&&VEG_FOREST[name]&&VEG_FOREST[name].size;
   // A shrub role holds several species: one that grows to about this height is taken.
   if(SZ){const fit=[];for(let i=0;i<SZ.length&&i<gs.length;i++)if(scale>=SZ[i][0]&&scale<=SZ[i][1])fit.push(i);if(fit.length)gi=fit[Math.floor(rand()*fit.length)];}
   lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push(x,y,z,scale,rand()*TAU,rand(),rand(),lean);};
@@ -1738,6 +1740,8 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   gl.drawArrays(gl.TRIANGLES,0,3);}
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   let proj=shot?shot.proj:projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4,typeof surroundReach==='function'?surroundReach()*2.2:0)); // far enough for the rings round the square (surround.js)
+  // The buildings and a city's streets go in first: the ground's shading, the dearest of all, is then not worked out where they hide it.
+  if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);
   commonUniforms(terrainProgram,proj,view,time);
   gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),S.source==='demo'?-1:S.hyd.style==='classified'?1:0);
   uniform1(terrainProgram,'uWeiThr',S.hyd.thr);const C=S.contours,fc=getFogColor();
@@ -1768,7 +1772,6 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(!shot&&!S.bare&&!S.hillshade&&!S.groundGrid&&typeof drawFloor==='function')drawFloor(proj,view,time); // forest-floor detail (groundcover.js)
   if(!S.bare&&!S.hillshade&&S.canopy==='cloud')drawCloud(proj,view);
   if(!S.bare&&!S.hillshade)drawImported(proj,view);
-  if(typeof drawBuildings==='function'&&!S.hillshade)drawBuildings(proj,view,time);
   if(typeof drawGeology==='function')drawGeology(proj,view,time,!!shot); // bedrock, cliffs and boulders from the Geological Studio (geology.js)
   if(ground&&typeof drawWater==='function'&&!S.hillshade)drawWater(proj,view,time);
   if(shot){gl.bindVertexArray(null);return;} // a capture: none of what follows the viewer

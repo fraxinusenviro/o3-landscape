@@ -176,6 +176,8 @@
         if (!ok || hi - lo > steep || sites.some((s) => Math.hypot(s.x - x, s.z - z) < (Math.hypot(s.w, s.d) + Math.hypot(w, d)) / 2 + 10)) continue;
         const sc = want(x, z) + (hi - lo) * 25; if (sc < bs) { bs = sc; best = { x, z, yaw, w, d, y: hi + .12, low: lo }; }
       }
+      // The pad stands over every rise under it and just beyond (the ground is drawn in coarser pieces from afar).
+      if (best) { const c = Math.cos(best.yaw), n = Math.sin(best.yaw), W = w / 2 + 14, D = d / 2 + 14; let hi = -Infinity; for (let u = -W; u <= W; u += 3) for (let v = -D; v <= D; v += 3) { const y = ground(best.x + u * c - v * n, best.z + u * n + v * c); if (y > hi) hi = y; if (y < best.low && Math.abs(u) < W - 8 && Math.abs(v) < D - 8) best.low = y; } best.y = hi + .3; }
       return best;
     }
     const add = (kind, w, d, want, steep) => { for (const k of [1, .8, .62]) { const s = free(w * k, d * k, want, steep / k); if (s) { s.kind = kind; s.k = k; s.ring = corner(s.x, s.z, s.yaw, s.w, s.d); s.ring.push(s.ring[0].slice()); sites.push(s); return s; } } return null; };

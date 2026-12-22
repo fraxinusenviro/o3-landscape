@@ -37,7 +37,9 @@
   // A game's files and levels live in games/<id>/ (games/README.md).
   const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', logo: 'games/botanyblast/logo.webp', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
     { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 },
-    { id: 'deadfall', dir: 'games/deadfall/', logo: 'games/deadfall/logo.webp', name: 'Deadfall', blurb: 'First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.', size: 1000 }];
+    { id: 'deadfall', dir: 'games/deadfall/', logo: 'games/deadfall/logo.webp', name: 'Deadfall', blurb: 'First person, at dusk: the dead come over the ground in waves. Put them down before they reach you.', size: 1000 },
+    // `own`: played on a page of its own, which is not the explorer; it has no levels
+    { id: 'pigeoncity', dir: 'games/pigeoncity/', own: true, logo: 'games/pigeoncity/logo.webp', name: 'Pigeon City', blurb: 'A new city every time, and one dial: Normal to Unhinged. Score for the mayhem you cause and the intel you gather.', size: 1000 }];
   return { NS_LAND, randomPoint, inside, worth, GAMES };
 });
 
@@ -104,11 +106,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.o3level,.json,.gz,application/json,application/gzip'; picker.hidden = true; box.append(picker);
   picker.addEventListener('change', () => { const f = picker.files && picker.files[0]; picker.value = ''; if (f) playLevel(GAME, { file: f }); });
-  $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}">${g.logo ? `<img class="launch-card-logo" src="${g.logo}" alt="">` : ''}<b>${g.name}</b><small>${g.blurb}</small><em>Designed levels · or a random square</em></button>`).join('');
+  $l('launchGames').innerHTML = L.GAMES.map((g) => `<button type="button" class="launch-card" data-game="${g.id}">${g.logo ? `<img class="launch-card-logo" src="${g.logo}" alt="">` : ''}<b>${g.name}</b><small>${g.blurb}</small><em>${g.own ? 'A new city every time' : 'Designed levels · or a random square'}</em></button>`).join('');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back === 'close') close(); else if (b.dataset.back) { if (KIOSK && b.dataset.back !== 'levels') levels(KIOSK); else show(b.dataset.back); }
-    else if (b.dataset.game) levels(L.GAMES.find((g) => g.id === b.dataset.game)); else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
+    else if (b.dataset.game) { const g = L.GAMES.find((q) => q.id === b.dataset.game); if (g.own) location.href = g.dir; else levels(g); } else if (b.id === 'launchStop') { if (ctl) ctl.abort(); }
     else if (b.dataset.level != null) playLevel(GAME, { entry: $l('launchLevels')._list[+b.dataset.level] }); else if (b.dataset.random) play(GAME); else if (b.dataset.file) picker.click();
     else if (b.id === 'launchRetry') (retry || (() => play(GAME)))();
   });

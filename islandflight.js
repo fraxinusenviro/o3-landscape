@@ -901,7 +901,7 @@
     let kit=null,ground=null,caster=null;
     const lowPower=!!root.OzoneQuality?.profile().lowPower;
     if(NK&&surface.standBlock)try{
-      kit=NK.flatWorld(gl,{kinds:T.PLANTS,coverKinds:T.COVER_KINDS,low:lowPower,trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
+      kit=NK.flatWorld(gl,{kinds:T.PLANTS,coverKinds:T.COVER_KINDS,low:lowPower,heroes:root.OzoneHero?.budget({preset:'quality',lowPower}),trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
       if(kit){
         ground=NK.ground(gl);
         const p=link(casting,`#version 300 es
@@ -1225,22 +1225,31 @@
       for(const t of WK.near(g,s.x,s.z,1.4,groundY)){
         if(t.m>30||t.hold||t.hinge||!push(t.x,t.z,t.len))continue;
         const j=Math.min(1,9/t.m)*v,b=PH.rigid('prop',t.x,t.y,t.z,t.h,{he:t.he,m:t.m,round:t.round,soft:t.soft});b.prop=t.ref;b.v=[fx_*j,Math.min(1.4,j*.35),fz_*j];b.w=[fz_*j*1.2,(Math.random()-.5)*2,-fx_*j*1.2];
-        broken(t.ref);loose.add([b]);
+        broken(t.ref);loose.add([b]);render.onHits?.([{kind:'prop',name:t.name,ref:t.ref,m:t.m,speed:v}],'walk');
       }
       for(const b of loose.bodies)if(b.kind==='prop'&&b.mode==='rigid'&&b.m<45&&Math.abs(b.c[1]-groundY(s.x,s.z))<1.2&&push(b.c[0],b.c[2],Math.max(b.he[0],b.he[2]))){const j=Math.min(1,9/b.m)*v;b.asleep=false;b.age=0;b.v[0]=fx_*j;b.v[2]=fz_*j;b.v[1]=Math.max(b.v[1],j*.25);}
     }
     const BEASTS=root.OzoneCityBeasts;
+    /** In a game, someone on foot at a run knocks over who is in the way. */
+    function barge(s){
+      if(!life||Math.abs(s.speed)<5)return;
+      const things=life.near(s.x,s.z,3).filter(q=>q.kind==='person');if(works)things.push(...WK.near(g,s.x,s.z,3,groundY).filter(q=>BEASTS?.KINDS[q.name]));if(!things.length)return;
+      const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:0,half:[.36,.36],mass:170,zest:(g.city?.settings?.mayhem||0)/100},things,[]);if(!r.spawn.length)return;
+      for(const ref of r.remove)if(ref.prop)broken(ref);else life.remove(ref);
+      loose.add(r.spawn);startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.12);render.onHits(r.hits,'walk');
+    }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
       if(treads)rut(ctl.s);
       air(ctl.s,dt);
       if(!loose)return;
       const s=ctl.s;
-      for(const e of s.events||[])if(e.type==='tree'&&e.tree)fellTree(e);
+      for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);}
       if(s.mode==='drive'&&!s.touring){
         const things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
         const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,loose.bodies);
         if(r.hits.length){
+          render.onHits?.(r.hits,'drive');
           root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt);
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
@@ -1248,10 +1257,10 @@
           const top=r.hits.reduce((a,h)=>h.speed>a.speed?h:a);
           startle=Math.max(startle,10+top.speed*2.4);
           const odd=top.kind==='person'&&CZ&&CZ.of(top.variant)>=0&&CZ.CAST[CZ.of(top.variant)].odd;
-          s.message=odd?'Launched '+(/^[aeiou]/.test(odd.called)?'an ':'a ')+odd.called+'. '+odd.called.charAt(0).toUpperCase()+odd.called.slice(1)+' seems flattered.':top.kind==='prop'&&BEASTS?.KINDS[top.name]?'Launched '+(/^[aeiou]/.test(top.name)?'an ':'a ')+top.name+'. The '+top.name+' is fine.':top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
+          s.message=odd?'Launched '+(/^[aeiou]/.test(odd.called)?'an ':'a ')+odd.called+'. '+odd.called.charAt(0).toUpperCase()+odd.called.slice(1)+' seems flattered.':top.kind==='prop'&&BEASTS?.KINDS[top.name]?'Launched '+(/^[aeiou]/.test(top.name)?'an ':'a ')+top.name+'. The '+top.name+' is fine.':top.kind==='lamp'&&top.stood?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
         }
       }
-      if(s.mode==='walk')kick(s);
+      if(s.mode==='walk'){kick(s);if(render.onHits)barge(s);}
       const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025));
       pileUp(s,dt);
       obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
@@ -1269,6 +1278,7 @@
       let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of L){x0=Math.min(x0,b.c[0]);x1=Math.max(x1,b.c[0]);z0=Math.min(z0,b.c[2]);z1=Math.max(z1,b.c[2]);}
       const x=(x0+x1)/2,z=(z0+z1)/2,r=Math.max(x1-x0,z1-z0)/2+16,things=life?life.near(x,z,r,!quick.length):[];if(works&&quick.length)things.push(...WK.near(g,x,z,Math.min(r,70),groundY));
       const k=PH.cascade(quick.length?all:L,things,{zest:(g.city?.settings?.mayhem||0)/100});if(!k.hits.length)return;
+      render.onHits?.(k.hits,'chain');
       for(const ref of k.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
       loose.add(k.spawn);
       const top=k.hits.reduce((a,h)=>h.speed>a.speed?h:a),cars=k.spawn.filter(b=>b.kind==='car').length;startle=Math.max(startle,8+top.speed*2);
@@ -1376,7 +1386,9 @@
         });
       }
       // The rider (the ATV's): the figure chosen, else the Trail rider, seated as on the globe (figure.js ride).
-      const seat=RIG.riderSeat(spec),M=seat&&F&&s.riderModel?.();
+      const seat=RIG.riderSeat(spec);
+      if(seat&&s.citizen>=0){const at=RIG.apply3(B,[0,seat.feet[0][1]-.06,seat.hip[2]]);drawCitizen(s.citizen,B,[origin[0]+at[0],origin[1]+at[1],origin[2]+at[2]],-1.6);return;}
+      const M=seat&&F&&s.riderModel?.();
       if(M){const P=F.ride(M,time/1000,seat);if(P)drawSkinned(M,B,origin,RIG.riderPlace(P));}
     }
     /* THE WALKER SEEN (2.0). On foot with the third-person view on, the figure chosen (figure.js: the Trail rider, the
@@ -1388,7 +1400,29 @@
       for(let d=.6;d<=4.2;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25)){b=Math.max(.6,d-.4);break;}
       return b;
     }
+    /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
+    function drawCitizen(k,B,foot,state){
+      const who=crowd&&crowd.on&&crowd.people[k];if(!who)return;
+      const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
+      gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);
+      crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
+      if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
+      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);
+    }
+    const stride={};
+    function walkCitizen(s,time){
+      if(stride.t!==time){
+        const dt=stride.t==null?0:(time-stride.t)/1000,dx=s.x-stride.x,dz=s.z-stride.z,moved=dt>0?Math.hypot(dx,dz):0;
+        if(!dt||dt>.25||stride.h==null)stride.h=s.yaw;
+        else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-12*dt));}
+        const v=dt>0&&dt<.25?moved/dt:0;stride.v=(stride.v||0)+(v-(stride.v||0))*Math.min(1,dt*10);
+        if(stride.v>.25){const fast=Math.min(1,Math.max(0,(stride.v-2)/6));stride.p=((stride.p||0)+moved*6.2831853/(1.46+2.2*fast))%6.2831853;}else stride.p=0;
+        stride.x=s.x;stride.z=s.z;stride.t=time;
+      }
+      drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1);
+    }
     function drawWalker(s,time){
+      if(s.citizen>=0){walkCitizen(s,time);return;}
       const F=root.OzoneFigure,M=F&&s.riderModel?.();if(!M)return;
       // Drawn once for the shadow map and again for the picture: step and pose it once a frame.
       if(gait.t!==time||gait.model!==M){
@@ -1822,7 +1856,9 @@
   }
   let activeDialog=null;
   const FOV_Y=2*Math.atan(1/1.45); // the lens of the vertex shader (1.45)
-  function open(g,map,p,onSelect,start){
+  /* play: a game played in the city (games/pigeoncity/): { cast: which citizen the player is (citizens.js CAST), vehicle, sky, at:
+   *  (surface) → { x, z, yaw } on foot, on(type, detail), tick(state), menu(), paused }. Only Walk, Drive and Fly are left to choose; nothing is kept. */
+  function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
     const d=document.createElement('dialog');
@@ -1830,6 +1866,7 @@
     d.innerHTML=`<style>
       .is-trip{border:0;padding:0;margin:auto;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;background:#162b31;color:#eaf2ec;font:14px system-ui;user-select:none;-webkit-user-select:none;touch-action:none}
       .is-trip::backdrop{background:#162b31}
+      .is-trip .put-away{display:none!important}
       .is-trip canvas{display:block;touch-action:none}
       .is-trip .scene{width:100%;height:100%}
       .is-trip nav,.is-trip aside,.is-trip output,.is-trip .pad,.is-trip .chart,.is-trip .lift{position:absolute;display:flex;gap:5px;align-items:center}
@@ -1947,7 +1984,7 @@
     }
     // Places kept for this island (bookmarks.js): its bookmarks, and where it was left, by the island itself and not by the
     // square placed on it. A pose is { mode, x, y, z, yaw, pitch }. All of it is optional: without the module nothing is kept.
-    const BM=root.OzoneBookmarks,worldKey=BM?BM.worldKey('island',root.OzoneShell?.islandKey?.(p)||{seed:p?.seed,island:p?.island}):'';
+    const BM=root.OzoneBookmarks,worldKey=BM&&!play?BM.worldKey('island',root.OzoneShell?.islandKey?.(p)||{seed:p?.seed,island:p?.island}):'';
     let remaking=null;const pose=()=>({mode:s.mode,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch});
     function setPose(q){ // in the air over (x, z) at the height y, looking the way kept
       if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.z))return false;
@@ -1961,7 +1998,7 @@
       if(!setPose(q))return;
       if(q.mode==='walk'||q.mode==='drive'){d.querySelector('nav [data-mode="'+q.mode+'"]')?.click();if(Number.isFinite(q.yaw))s.yaw=q.yaw;if(s.mode===q.mode&&Number.isFinite(q.pitch))s.pitch=Math.max(-1.53,Math.min(1.42,q.pitch));}
     }
-    const resume=!start&&!again&&BM&&worldKey?BM.last(worldKey):null;
+    const resume=!start&&!again&&!play&&BM&&worldKey?BM.last(worldKey):null;
     let glide=null,ready=false,lockEnd=0;
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
@@ -1987,7 +2024,7 @@
     try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.crowd=render.crowd;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.fx=render.fx;d.travel.flock=render.flock;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
     catch(e){
       d.close();
-      if(start)throw e;
+      if(start||play)throw e;
       console.error(e);
       document.getElementById('pwStatus').textContent='Could not open Island Travel. '+e.message;
       return false;
@@ -2010,7 +2047,7 @@
     let vehicleError='';
     if(fleet)for(const [id,spec] of Object.entries(fleet.SPECS))vehicleSelect.add(new Option(spec.name,id));
     // The vehicle and its rider are kept between trips (and the rider is the globe's Figure until one is chosen here).
-    const store={get(k){try{return root.localStorage?.getItem(k);}catch(e){return null;}},set(k,v){try{root.localStorage?.setItem(k,v);}catch(e){/* not kept */}}};
+    const store=play?{get(k){return {'ozone.islandVehicle':play.vehicle,'ozone.islandSeeWalker':'1'}[k]||null;},set(){}}:{get(k){try{return root.localStorage?.getItem(k);}catch(e){return null;}},set(k,v){try{root.localStorage?.setItem(k,v);}catch(e){/* not kept */}}};
     function selectVehicle(id){
       const spec=fleet?.SPECS[id];
       if(!spec)return;
@@ -2038,7 +2075,8 @@
     }
     s.riderId=fleet?fleet.rig.riderId(FIG?.FIGURES,store.get('ozone.islandFigure')||store.get('ozone.planetFigure')):'rider';
     riderSelect.value=s.riderId;
-    s.riderModel=()=>riderLoad(riders.failed[s.riderId]?'rider':s.riderId);
+    if(play)s.citizen=play.cast;
+    s.riderModel=()=>play?null:riderLoad(riders.failed[s.riderId]?'rider':s.riderId);
     riderSelect.onchange=()=>{s.riderId=RIG?RIG.riderId(FIG?.FIGURES,riderSelect.value):riderSelect.value;store.set('ozone.islandFigure',s.riderId);s.riderModel();canvas.focus({preventScroll:true});};
     if(fleet){const id=Object.hasOwn(fleet.SPECS,store.get('ozone.islandVehicle')||'')?store.get('ozone.islandVehicle'):'raptor';s.vehicle=fleet.SPECS[id];s.vehicleId=id;vehicleSelect.value=id;}
     vehicleSelect.onchange=()=>{selectVehicle(vehicleSelect.value);canvas.focus({preventScroll:true});};
@@ -2092,7 +2130,7 @@
         syncFlight();
       }
     },{passive:false,signal:events.signal});
-    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{ctl.mode(b.dataset.mode);fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{if(play?.lane&&b.dataset.mode==='drive'&&s.mode!=='drive'){const q=play.lane(surface,s,render.life);if(q){s.x=q.x;s.z=q.z;s.yaw=q.yaw;}}ctl.mode(b.dataset.mode);fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     let full=true,chase=true;
     s.seeWalker=store.get('ozone.islandSeeWalker')==='1';
     function toggleChase(){
@@ -2203,14 +2241,14 @@
         $('.talk-choices').replaceChildren(...(c.brief?[]:c.over?[{id:'bye',label:'Walk on'}]:c.choices).map((q,i)=>{
           const b=document.createElement('button'),t=document.createElement('span');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(TALK_ICONS[q.id]||'')+'</svg>';t.textContent=q.label;b.append(t);b.title=q.label+' ('+(i+1)+')';b.setAttribute('aria-keyshortcuts',i+1);if(!c.over&&q.id===c.chosen)b.className='on';b.onclick=()=>pickLine(i);return b;}));
       };
-      const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;if(chat.actor)CZ.cue(chat.actor,chat.talk.choices[i].id);chat.talk.choose(i);say();canvas.focus({preventScroll:true});};
+      const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;if(chat.actor)CZ.cue(chat.actor,chat.talk.choices[i].id);const picked=chat.talk.choices[i];chat.talk.choose(i);play?.on?.('ask',{key:chat.o,id:picked.id,label:picked.label,left:!!chat.talk.left,line:chat.talk.line});say();canvas.focus({preventScroll:true});};
       const endTalk=()=>{if(!chat)return;const o=chat.o;render.acting=null;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
       const startTalk=q=>{
         if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
         chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5,sx:s.x,sz:s.z,seen:-1,band:null,d:0,actor:CZ&&!o.beast&&o.cast>=0?CZ.actor(P.tone,P.seed):null};
         $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
         try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').ozFace=-1;$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);}catch(e){$('.talk-face').hidden=true;}
-        box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
+        box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;play?.on?.('meet',{key:o,name:P.name,trade:P.trade,tone:P.tone,odd:P.odd||null,beast:o.beast||null,brief:!!chat.talk.brief,line:chat.talk.line});
       };
       call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
       talkKey=e=>{
@@ -2276,7 +2314,7 @@
       };
       if(again?.panel)show(true);
     }
-    let local=false;
+    let local=!!play;
     function mapWindow(){
       const side=local?Math.min(1400,g.span):g.span;
       const bound=(g.span-side)/2,clip=x=>Math.max(-bound,Math.min(bound,x));
@@ -2284,6 +2322,7 @@
     }
     $('.zoom').onclick=()=>{local=!local;$('.zoom').textContent=local?'Whole island':'Local map';read=0;};
     chart.onpointerdown=e=>{
+      if(play)return;
       const r=chart.getBoundingClientRect();
       const m=mapWindow();
       ctl.place(m.x+(e.clientX-r.left)/r.width*m.side,m.z+(e.clientY-r.top)/r.height*m.side,local?65:200);
@@ -2350,6 +2389,7 @@
       if(talkKey(e)){e.preventDefault();e.stopPropagation();return;}
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
       {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
+      if(play){if(['KeyN','KeyV','KeyC','KeyH'].includes(e.code))return;if(e.code==='Escape'){e.preventDefault();e.stopPropagation();if(!e.repeat)play.menu?.();return;}}
       if(e.code==='KeyL'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleLook();return;}
       if(s.mode==='walk'&&e.code==='KeyV'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleChase();return;}
       if(s.mode==='drive'&&(e.code==='KeyV'||e.code==='KeyN')){
@@ -2388,6 +2428,7 @@
     const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};
     function draw(time){
       if(!d.open)return;
+      if(play?.paused){prev=0;frame=requestAnimationFrame(draw);return;} /* the last picture stays */
       const dt=prev?(time-prev)/1000:0;prev=time;
       let lift=0;
       for(const direction of lifts.values())lift+=direction;
@@ -2440,6 +2481,7 @@
         $('.tour').setAttribute('aria-pressed',String(!!s.touring));
         $('.edit').disabled=!a.biome||a.depth>0;
         const hdg=(Math.round(s.yaw*180/Math.PI)%360+360)%360;
+        play?.tick?.({mode:s.mode,speed:s.speed,agl:s.agl,talking:!!chat,wait:s.mode==='drive'?vehicleError:''});
         syncFlight();
         const vertical=Math.abs(s.verticalSpeed)<.15?0:s.verticalSpeed;
         $('output').textContent=s.mode==='fly'?
@@ -2535,6 +2577,13 @@
       if(q.mode!=='fly')q.y=surface.sample(q.x,q.z).y+2;
       if(again.sky){skySelect.value=again.sky;skySelect.onchange?.();}
       s.seeWalker=again.seeWalker;if(s.seeWalker)s.riderModel();arrive(q);
+    }
+    if(play){ // on foot in the street, with nothing to choose but how to get about
+      d.classList.add('is-game');
+      for(const q of ['.fast','.village','.tour','.routes','.chase','.keys-toggle','.detail','.sky-select','aside','.zoom','.vehicle-picker','.flight-settings','.city-open','.hint','output'])$(q).classList.add('put-away');
+      if(play.sky&&AM?.byId(play.sky)){skySelect.value=play.sky;skySelect.onchange?.();}
+      render.onHits=(hits,by)=>play.on?.('hits',{hits,by});
+      const at=play.at(surface);arrive({mode:'walk',x:at.x,z:at.z,yaw:at.yaw,pitch:-.12});if(fleet)selectVehicle(s.vehicleId);
     }
     if(resume)arrive(resume); // where this island was left (Resume, from Home or the creator)
     ready=true;

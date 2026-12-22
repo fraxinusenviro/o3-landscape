@@ -1,0 +1,178 @@
+/* PIGEON CITY — an OZONE game: a new city every time, and one dial, from Normal to Unhinged. You are one of the people of the city,
+ * with a vehicle; there is nothing to set but walking, driving and flying. Points for mayhem and for intel (score.js).
+ *
+ * The city is laid out (islandworker.js) while the visitor chooses: what the dial sets — how people talk, wear, mayhem (city.js
+ * vibe) — does not change the streets, so it is put on when they go in. The city itself is the explorer's (islandflight.js open,
+ * its `play` option). Classic script; the pure parts are tested in test/pigeoncity.test.js. */
+(function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else { root.PigeonCity = api; api.start(); } })(typeof self === 'object' ? self : this, function (root) {
+  'use strict';
+  /* Who one can be: six of the city's ordinary people, who are told more, and six of its odd ones, who do more damage. who: citizens.js CAST. */
+  const PEOPLE = [
+    { id: 'realtor', who: 47, name: 'Simone Achterberg', say: 'Realtor. Has shown this street to eleven couples and will show it to you.' },
+    { id: 'mechanic', who: 17, name: 'Winston Baptiste', say: 'Mechanic. Can hear what is wrong with you.' },
+    { id: 'nonna', who: 26, name: 'Nonna Graziella', say: 'Retired. Knows everyone, forgives a few.' },
+    { id: 'newguy', who: 44, name: 'Theo Marchetti', say: 'New in town. Delighted by all of it.' },
+    { id: 'nights', who: 57, name: 'Ines Kovač', say: 'Works nights. Has seen what the pigeons do.' },
+    { id: 'deputy', who: 67, name: 'Deputy Navarro', say: 'Off duty. Technically.' },
+    { id: 'bear', who: 63, name: 'Gerald', odd: true, say: 'A bear, or a man fully committed to being one.' },
+    { id: 'rat', who: 60, name: 'Nibs', odd: true, say: 'Rat, by conviction.' },
+    { id: 'butcher', who: 61, name: 'Uncle Merv', odd: true, say: 'That is just how his face goes.' },
+    { id: 'swamp', who: 59, name: 'Something', odd: true, say: 'From the lagoons. Damp, but willing.' },
+    { id: 'tall', who: 62, name: 'Tall Dennis', odd: true, say: 'Stands in doorways. Now also drives.' },
+    { id: 'ape', who: 65, name: 'Definitely Doug', odd: true, say: 'Unconfirmed. Please, no pictures.' },
+  ];
+  const RIDES = [
+    { id: 'raptor', name: 'Raptor 4×4', say: 'Heavy. Wins most arguments.' }, { id: 'wrx', name: 'Subaru WRX STI', say: 'Fast. Corners are a suggestion.' },
+    { id: 'atv', name: 'ATV', say: 'Fits where cars do not. So will you.' },
+  ];
+  const LEAN = { odd: { mayhem: 1.25 }, plain: { intel: 1.25 } };
+  // The sky goes with the dial. Those that leave a street dark (golden hour, afterglow, synthwave, an eclipse) are not among them.
+  const SKIES = [[12, ['clear', 'cumulus', 'hazy']], [34, ['cumulus', 'clear', 'hazy', 'overcast']], [56, ['hazy', 'cumulus', 'overcast', 'painterly']], [86, ['squall', 'painterly', 'storm', 'moonbreak', 'hazy']], [101, ['alien', 'painterly', 'moonbreak', 'smoke', 'squall']]];
+  const skyFor = (n, r) => { const L = SKIES.find((q) => n < q[0])[1]; return L[Math.floor(r * L.length) % L.length]; };
+  /** A city nobody has seen, from numbers 0..1 drawn by rnd. */
+  function dream(I, C, rnd = Math.random) {
+    const pick = (L) => L[Math.floor(rnd() * L.length) % L.length], id = pick(['harbour', 'industrial', 'industrial', 'hillside', 'hillside', 'metro', 'village']), base = C.preset(id, {}), seed = 1 + Math.floor(rnd() * 999999);
+    const near = (v, by) => Math.max(0, Math.min(100, Math.round(v + (rnd() - .5) * 2 * by)));
+    const city = C.normalize2({ ...base, arch: 1 + Math.floor(rnd() * 999999), pop: Math.min(60000, Math.max(6000, Math.round(base.pop * (.6 + .8 * rnd())))), style: rnd() < .5 ? base.style : pick(C.STYLES),
+      curvature: near(base.curvature, 15), downtown: Math.max(35, near(base.downtown, 20)), height: Math.round(base.height * (.7 + .8 * rnd())), parks: Math.min(20, near(base.parks, 6)), pedestrians: 75, traffic: 65, parking: 60, furniture: 80 });
+    return { seed, size: 1000, relief: 30 + Math.round(rnd() * 35), forest: 35 + Math.round(rnd() * 35), island: I.settings({ ...I.NEW, auto: true, city }) };
+  }
+  /** Whether a city came out as one: some seeds leave little but a crossroads. */
+  const real = (g) => !!(g && g.city && g.centres && g.centres.length && g.buildings.length > 350 && g.roads.length > 60);
+  /** Where one begins: on the pavement of a street near the middle of town, looking along it. */
+  function begin(g, surface) {
+    const c = g.centres[0], out = [];
+    for (const r of g.roads) {
+      if (!r.city || r.bridge || r.line.length < 2) continue;
+      for (let i = 1; i < r.line.length; i++) {
+        const a = r.line[i - 1], b = r.line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 14) continue; const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, d = Math.hypot(x - c.x, z - c.z); if (d > 900) continue;
+        out.push({ d: Math.abs(d - 60) - Math.min(60, l), x, z, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, half: r.half });
+      }
+    }
+    out.sort((p, q) => p.d - q.d);
+    for (const q of out.slice(0, 400)) for (const side of [1, -1]) { const x = q.x - q.dz * side * (q.half + 1.4), z = q.z + q.dx * side * (q.half + 1.4); if (!surface.blocked(x, z, .7) && !(surface.sample(x, z).depth > 0)) return { x, z, yaw: Math.atan2(q.dx, -q.dz) }; }
+    return { x: c.x, z: c.z, yaw: 0 };
+  }
+
+  /** Where one's vehicle stands when it is taken: in the lane of the street close by, clear of the traffic, the way one was looking. Null: no street. */
+  function lane(g, surface, s, life) {
+    let best = null, far = 16;
+    for (const r of g.roads) { if (!r.city) continue; for (let i = 1; i < r.line.length; i++) {
+      const a = r.line[i - 1], b = r.line[i], X = b[0] - a[0], Z = b[1] - a[1], l = Math.hypot(X, Z); if (l < 4) continue; const t = Math.max(0, Math.min(l, ((s.x - a[0]) * X + (s.z - a[1]) * Z) / l)), d = Math.hypot(a[0] + X / l * t - s.x, a[1] + Z / l * t - s.z);
+      if (d < far) { far = d; best = { a, l, t, dx: X / l, dz: Z / l, half: r.half }; }
+    } }
+    if (!best) return null; const q = best, way = Math.sin(s.yaw) * q.dx - Math.cos(s.yaw) * q.dz < 0 ? -1 : 1, dx = q.dx * way, dz = q.dz * way; let spare = null;
+    for (const on of [0, 6, -6, 12, -12, 18, -18, 26, -26]) { const t = q.t + on; if (t < 0 || t > q.l) continue; const x = q.a[0] + q.dx * t - dz * q.half * .3, z = q.a[1] + q.dz * t + dx * q.half * .3; if (surface.blocked(x, z, 1.3)) continue;
+      const at = { x, z, yaw: Math.atan2(dx, -dz) }; spare = spare || at; if (!life || !life.near(x, z, 7).some((o) => o.kind !== 'person' && o.kind !== 'lamp' && Math.abs((o.x - x) * dx + (o.z - z) * dz) < 6 && Math.abs((o.x - x) * dz - (o.z - z) * dx) < 2.2)) return at; }
+    return spare;
+  }
+
+  /* ============================================================================================================ the page */
+  function start() {
+    const doc = root.document, $ = (id) => doc.getElementById(id), I = root.OzoneIsland, C = root.OzoneCity, CZ = root.OzoneCitizens, Score = root.PigeonScore;
+    const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const keep = { get(k, d) { try { return JSON.parse(root.localStorage.getItem('pigeoncity.' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { root.localStorage.setItem('pigeoncity.' + k, JSON.stringify(v)); } catch (e) { /* not kept */ } } };
+    if (root.navigator.serviceWorker && root.location.protocol.startsWith('http')) root.navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (!I || !C || !root.IslandFlight || !doc.createElement('canvas').getContext('webgl2')) { $('splashNote').textContent = 'Pigeon City needs WebGL2, which this browser does not offer.'; return; }
+    const pickd = { who: 'realtor', ride: 'raptor', wild: 60, ...keep.get('pick', {}) };
+
+    /* the next city, laid out in the background */
+    let next = null;
+    function layOut() {
+      const mine = next = { city: null, done: null }; $('cityNote').textContent = 'A new city is being laid out…';
+      const make = (tries) => new Promise((ok, no) => {
+        const p = dream(I, C); let w = null; const here = () => { try { ok({ p, g: I.generate(p) }); } catch (e) { no(e); } };
+        try { w = new root.Worker('islandworker.js'); w.onmessage = (e) => { w.terminate(); ok({ p, g: e.data }); }; w.onerror = (e) => { e.preventDefault(); w.terminate(); here(); }; w.postMessage(p); } catch (e) { here(); }
+      }).then((q) => (real(q.g) || tries <= 0 ? q : make(tries - 1)));
+      mine.done = make(5).then((q) => { mine.city = q; if (next === mine) $('cityNote').textContent = 'Your city is ready. Nobody has been there yet.'; return q; });
+      mine.done.catch((e) => { console.error(e); if (next === mine) $('cityNote').textContent = 'That city fell over. Press to try another.'; });
+    }
+
+    /* the lobby: a dial, who, and what with */
+    function cards(box, list, key, say, paint) {
+      const set = (id, focus) => { pickd[key] = id; keep.set('pick', pickd); for (const b of box.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); } say.replaceChildren(...((q) => [el('b', '', q.name), doc.createTextNode(' ' + q.say)])(list.find((q) => q.id === id))); };
+      for (const q of list) { const b = el('button', 'card'); b.type = 'button'; b.dataset.id = q.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', q.name); b.title = q.name; paint(b, q); b.onclick = () => set(q.id); box.append(b); }
+      box.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = list.findIndex((q) => q.id === pickd[key]); set(list[(i + d + list.length) % list.length].id, true); };
+      set(list.some((q) => q.id === pickd[key]) ? pickd[key] : list[0].id);
+    }
+    cards($('people'), PEOPLE, 'who', $('whoSay'), (b, q) => { const c = el('canvas'); c.width = c.height = 144; b.append(c); if (q.odd) b.classList.add('odd'); CZ.face(c, q.who); });
+    cards($('rides'), RIDES, 'ride', $('rideSay'), (b, q) => { const i = el('i', 'ride-pic'); i.style.backgroundPositionX = RIDES.indexOf(q) / (RIDES.length - 1) * 100 + '%'; b.append(i, el('span', '', q.name)); });
+    const wild = $('wild'), knob = $('knob'), svg = knob.querySelector('svg'), ticks = svg.querySelector('.ticks');
+    for (let i = 0; i <= 20; i++) { const t = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); t.setAttribute('d', 'M0-101V' + (i % 5 ? -97 : -94)); t.setAttribute('transform', 'rotate(' + (-120 + i * 12) + ')'); ticks.append(t); }
+    function turn(n) {
+      n = Math.max(0, Math.min(100, Math.round(n))); pickd.wild = n; wild.value = n; const name = C.vibeOf({ mayhem: n }).name; $('mood').textContent = name; wild.setAttribute('aria-valuetext', name);
+      svg.querySelector('.hand').setAttribute('transform', 'rotate(' + (-120 + n * 2.4) + ')'); svg.querySelector('.fill').style.strokeDasharray = n + ' 200';
+      const H = [[143, 211, 182], [255, 209, 102], [255, 77, 46]], k = n / 50, i = Math.min(1, Math.floor(k)), f = k - i; $('lobby').style.setProperty('--heat', 'rgb(' + [0, 1, 2].map((j) => Math.round(H[i][j] + (H[i + 1][j] - H[i][j]) * f)).join(' ') + ')'); $('lobby').classList.toggle('goat', n >= 86);
+    }
+    wild.oninput = () => turn(+wild.value); wild.onchange = () => keep.set('pick', pickd);
+    const aim = (e) => { const r = svg.getBoundingClientRect(), a = Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height * 110 / 176) - e.clientY) * 180 / Math.PI; turn((Math.max(-120, Math.min(120, a)) + 120) / 2.4); };
+    let held = null; svg.onpointerdown = (e) => { held = e.pointerId; svg.setPointerCapture(held); aim(e); e.preventDefault(); wild.focus({ preventScroll: true }); }; svg.onpointermove = (e) => { if (e.pointerId === held) aim(e); }; svg.onpointerup = svg.onpointercancel = () => { held = null; keep.set('pick', pickd); };
+    turn(pickd.wild);
+    const lobby = (on) => { $('lobby').hidden = !on; if (on) { layOut(); $('go').disabled = false; $('go').textContent = 'Enter the city'; } };
+    $('go').onclick = async () => {
+      if ($('go').disabled) return; $('go').disabled = true; root.OzoneAudio?.start?.(); if (!next || !next.done) layOut(); const mine = next;
+      $('go').textContent = mine.city ? 'Opening the gates…' : 'Laying out the streets…';
+      try { const q = await mine.done; await root.PigeonNursery; $('go').textContent = 'Opening the gates…'; await new Promise((r) => root.requestAnimationFrame(() => setTimeout(r, 30))); enter(q); $('lobby').hidden = true; } catch (e) { console.error(e); lobby(true); $('cityNote').textContent = 'That city would not open: ' + e.message + ' Here comes another.'; }
+    };
+
+    /* in the city */
+    function chart(g) { // the small map's picture
+      const { n, H, sea, cell } = g, c = el('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
+      for (let k = 0; k < H.length; k++) { const l = Math.max(.6, Math.min(1.4, 1 + ((H[k + 1] || 0) - (H[k - 1] || 0)) * .6 / cell)), q = sea[k] ? [38, 84, 98] : [82 * l, 104 * l, 82 * l]; for (let a = 0; a < 3; a++) im.data[4 * k + a] = q[a]; im.data[4 * k + 3] = 255; }
+      x.putImageData(im, 0, 0); return c;
+    }
+    function enter({ p, g }) {
+      const me = PEOPLE.find((q) => q.id === pickd.who), ride = RIDES.find((q) => q.id === pickd.ride), mood = C.vibe(pickd.wild, g.city.settings);
+      Object.assign(g.city.settings, mood); Object.assign(p.island.city, mood); g.city.name = 'Pigeon City'; keep.set('pick', pickd);
+      const S = Score.create({ lean: me.odd ? LEAN.odd : LEAN.plain }), now = () => root.performance.now() / 1000; let hud = null, saved = false;
+      const play = {
+        cast: me.who, vehicle: ride.id, sky: skyFor(pickd.wild, Math.random()), paused: false, at: (surface) => begin(g, surface), lane: (surface, s, life) => lane(g, surface, s, life), menu: () => hud && hud.menu(true),
+        on(type, e) {
+          let r = null;
+          if (type === 'hits') r = S.hits(e.hits.map((h) => { const k = h.kind === 'person' ? CZ.of(h.variant || 0) : -1, o = k >= 0 && CZ.CAST[k] && CZ.CAST[k].odd ? CZ.CAST[k].kind : null; return o ? { ...h, odd: o } : h; }), { by: e.by, t: now() });
+          else r = S[type] && S[type](e);
+          if (r && hud) hud.pop(r);
+        },
+        tick: (q) => hud && hud.tick(q),
+      };
+      root.IslandFlight.open(g, chart(g), p, null, null, play);
+      const d = [...doc.querySelectorAll('dialog')].find((q) => q.travel); if (!d) throw Error('no picture.');
+      root.PigeonCity.game = { S, play, d, g, p }; // for the console and the browser checks
+      hud = makeHud(d, S, play, { me, ride, best: keep.get('best', 0), now, end() { d.close(); } });
+      d.addEventListener('close', () => { if (!saved) { saved = true; const t = S.total(); if (t > keep.get('best', 0)) keep.set('best', t); } play.on = play.tick = play.menu = null; hud = null; lobby(true); });
+    }
+    function makeHud(d, S, play, o) {
+      const box = el('div', 'pc-hud'), pop = el('div', 'pc-pop'), bar = el('i'), fmt = (n) => n.toLocaleString('en-US');
+      const field = (cls, label) => { const f = el('div', 'pc-f ' + cls), b = el('b', '', '0'); f.append(el('span', '', label), b); box.append(f); return b; };
+      const M = field('mayhem', 'Mayhem'), N = field('intel', 'Intel'), X = el('div', 'pc-chain'), xb = el('b'); X.append(xb, bar); box.append(X); X.hidden = true;
+      const speed = el('div', 'pc-speed'), open = el('button', 'pc-open'), menu = el('section', 'pc-menu'); open.type = 'button'; open.title = 'Score and way out (Esc)'; open.setAttribute('aria-label', 'Score and way out'); open.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'; menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Score');
+      d.append(box, pop, speed, open, menu);
+      const shown = { m: 0, n: 0 };
+      function paint() { const s = S.state; if (shown.m !== s.mayhem) { shown.m = s.mayhem; M.textContent = fmt(s.mayhem); } if (shown.n !== s.intel) { shown.n = s.intel; N.textContent = fmt(s.intel); } const l = S.left(o.now()); X.hidden = !(l > 0 && s.chain > 1); if (!X.hidden) { xb.textContent = s.chain + ' in a row' + (S.mult() > 1 ? '  ×' + S.mult() : ''); bar.style.transform = 'scaleX(' + l.toFixed(3) + ')'; } }
+      function show(on) {
+        play.paused = on; menu.hidden = !on; d.classList.toggle('pc-paused', on); if (!on) { d.querySelector('.scene').focus({ preventScroll: true }); return; }
+        const q = S.sum(), best = Math.max(o.best, q.total), list = el('dl'), row = (a, b) => list.append(el('dt', '', a), el('dd', '', b)), btns = el('div', 'pc-btns');
+        row('Mayhem', fmt(q.mayhem)); row('Intel', fmt(q.intel)); row('Longest chain', String(q.chain)); row('Things struck', fmt(q.knocks)); row('People and creatures met', String(q.met)); row('Things learned', String(q.asked)); row('Odd ones on record', q.odd + ' of ' + q.oddOf); row('Species on record', q.beasts + ' of ' + q.beastsOf);
+        const add = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; btns.append(b); return b; };
+        const go = add('Keep going', 'go', () => show(false)); add('New city', '', o.end); const A = root.OzoneAudio; if (A && A.mute && A.state && !A.state.disabled) { const t = () => (A.state.muted ? 'Sound: off' : 'Sound: on'), b = add(t(), '', () => { A.mute(!A.state.muted); b.textContent = t(); }); } add('All games', '', () => { o.end(); root.location.href = 'games/'; });
+        const head = el('header'); head.append(el('small', '', o.me.name + ' · ' + o.ride.name), el('h2', '', q.rank), el('p', 'pc-total', fmt(q.total)), el('small', '', q.total >= best && q.total ? 'Your best so far' : 'Best ' + fmt(best)));
+        const book = el('ul', 'pc-book'); for (const n of S.state.notes.slice(0, 12)) { const li = el('li'); li.append(el('b', '', n.who), doc.createTextNode(' ' + n.line)); book.append(li); }
+        menu.replaceChildren(head, list, btns); if (book.children.length) { const h = el('h3', '', 'What you have been told'); menu.append(h, book); } go.focus({ preventScroll: true });
+      }
+      open.onclick = () => show(true); menu.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); show(false); });
+      d.addEventListener('cancel', (e) => e.preventDefault()); // Esc asks for the score, it does not throw the city away
+      return {
+        menu: () => show(menu.hidden),
+        pop(r) { const p = el('p', r.side); p.append(el('b', '', '+' + fmt(r.points)), doc.createTextNode(' ' + r.label + (r.mult > 1 ? ' ×' + r.mult : ''))); pop.prepend(p); while (pop.children.length > 4) pop.lastChild.remove(); setTimeout(() => p.remove(), 2600); if (r.points >= 100) root.OzoneAudio?.chime?.(r.points >= 500 ? 2 : 1); paint(); },
+        tick(q) { paint(); const t = q.wait || (q.mode === 'drive' ? Math.round(Math.abs(q.speed) * 3.6) + ' km/h' : q.mode === 'fly' ? Math.round(q.agl) + ' m up' : ''); if (speed.textContent !== t) speed.textContent = t; },
+      };
+    }
+
+    layOut();
+    // What a city takes a while to fetch is fetched while one chooses, so that people, cars and the vehicle are there at the start.
+    setTimeout(async () => { for (const f of ['library/people.bin', 'library/cars.bin', 'library/cars.jpg', 'library/cars_m.jpg', { raptor: 'vehicles/raptor_4x4_mobile.glb', atv: 'vehicles/atv_4x4_mobile.glb', wrx: 'vehicles/wrx_sti.glb' }[pickd.ride]]) if (f) try { await (await root.fetch(f, { priority: 'low' })).blob(); } catch (e) { return; } }, 1200);
+    const shut = () => { $('splash').classList.add('gone'); $('lobby').hidden = false; setTimeout(() => $('splash').remove(), 500); };
+    $('splash').onclick = shut; setTimeout(() => $('splash')?.classList.contains('gone') || shut(), 2800);
+  }
+  return { PEOPLE, RIDES, LEAN, skyFor, dream, real, begin, lane, start };
+});

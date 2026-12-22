@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" data-kiosk="pigeoncity">
+<!-- Pigeon City's own page. Unlike the other games' pages it is written by hand: the city explorer needs only part of the engine,
+     so this page loads that part and nothing of the editor (games/README.md). -->
+<head>
+  <meta charset="utf-8" />
+  <base href="../../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Pigeon City · OZONE Games</title>
+  <meta name="description" content="A new city every time, as normal or as unhinged as you like. Cause mayhem, ask questions." />
+  <meta name="theme-color" content="#10242b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pigeon City" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="games/pigeoncity/manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="brand/icon-192.png" />
+  <link rel="stylesheet" href="games/pigeoncity/pigeon.css" />
+</head>
+<body>
+  <section id="splash">
+    <img class="scene-pic" src="games/pigeoncity/splash.webp" alt="" width="1672" height="941" fetchpriority="high" />
+    <img class="logo" src="games/pigeoncity/logo.webp" alt="Pigeon City" width="1200" height="612" />
+    <p id="splashNote" role="status">Waking the pigeons…</p>
+    <small>Powered by OZONE Terrain &amp; Vegetation Engine</small>
+  </section>
+
+  <main id="lobby" hidden>
+    <header><img src="games/pigeoncity/logo.webp" alt="Pigeon City" width="1200" height="612" /><a href="games/">All games</a></header>
+    <section class="who" aria-labelledby="whoT"><h2 id="whoT">Who are you?</h2><div class="cards" id="people" role="radiogroup" aria-labelledby="whoT"></div><p id="whoSay"></p></section>
+    <section class="dial" aria-labelledby="dialT"><h2 id="dialT">How is the city today?</h2>
+      <div id="knob"><svg viewBox="-110 -110 220 176" aria-hidden="true"><defs><linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#8fd3b6"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d2e"/></linearGradient></defs><path class="track" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9"/><path class="fill" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9" pathLength="100"/><g class="ticks"></g><circle class="cap" r="62"/><g class="hand"><path d="M0-56V-34"/></g></svg>
+        <output id="mood" for="wild"></output><input id="wild" type="range" min="0" max="100" value="60" aria-label="Normal to unhinged" /></div>
+      <div class="ends" aria-hidden="true"><span>Normal</span><span>Unhinged</span></div>
+      <button id="go" type="button">Enter the city</button><p id="cityNote" role="status"></p></section>
+    <section class="ride" aria-labelledby="rideT"><h2 id="rideT">What do you drive?</h2><div class="cards" id="rides" role="radiogroup" aria-labelledby="rideT"></div><p id="rideSay"></p></section>
+  </main>
+  <noscript>Pigeon City needs JavaScript and WebGL2.</noscript>
+
+  <script src="version.js"></script>
+  <script src="games/pigeoncity/stage.js"></script>
+  <script src="controls.js" defer></script>
+  <script src="quality.js" defer></script>
+  <script src="herotrees.js" defer></script>
+  <script src="stream.js" defer></script>
+  <script src="gamepad.js" defer></script>
+  <script src="veg/core.js" defer></script>
+  <script src="veg/atlas.js" defer></script>
+  <script src="marine.js" defer></script>
+  <script src="rockgen.js" defer></script>
+  <script src="boulders.js" defer></script>
+  <script src="trees.js" defer></script>
+  <script src="veg/trees.js" defer></script>
+  <script src="veg/ferns.js" defer></script>
+  <script src="veg/glb.js" defer></script>
+  <script src="hydrology.js" defer></script>
+  <script src="osm.js" defer></script>
+  <script src="midground.js" defer></script>
+  <script src="tiretracks.js" defer></script>
+  <script src="naturekit.js" defer></script>
+  <script src="buildings.js" defer></script>
+  <script src="groundcover.js" defer></script>
+  <script src="atmosglsl.js" defer></script>
+  <script src="glbread.js" defer></script>
+  <script src="grass.js" defer></script>
+  <script src="vehiclelooks.js" defer></script>
+  <script src="post.js" defer></script>
+  <script src="atmosphere.js" defer></script>
+  <script src="atmosphere-studio.js" defer></script>
+  <script src="procworld.js" defer></script>
+  <script src="city.js" defer></script>
+  <script src="erosion.js" defer></script>
+  <script src="island.js" defer></script>
+  <script src="terraingen.js" defer></script>
+  <script src="waterlab.js" defer></script>
+  <script src="islandrock.js" defer></script>
+  <script src="islandtravel.js" defer></script>
+  <script src="citybeasts.js" defer></script>
+  <script src="citywear.js" defer></script>
+  <script src="cityworks.js" defer></script>
+  <script src="cityfx.js" defer></script>
+  <script src="citizens.js" defer></script>
+  <script src="citypeople.js" defer></script>
+  <script src="cityportrait.js" defer></script>
+  <script src="cityactivity.js" defer></script>
+  <script src="carpack.js" defer></script>
+  <script src="cityphysics.js" defer></script>
+  <script src="islandflight.js" defer></script>
+  <script src="planetdrive.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="games/pigeoncity/nursery.js" defer></script>
+  <script src="games/pigeoncity/score.js" defer></script>
+  <script src="games/pigeoncity/pigeon.js" defer></script>
+</body>
+</html>

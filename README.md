@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.8.0: Pigeon City
+
+- **A new game, Pigeon City** (`games/pigeoncity/`): a city nobody has seen, laid out while you choose. There is one dial, from Normal to Unhinged, which sets how people talk and dress, how hard things fly and which sky you get. Nothing else is set.
+- **You are one of its people.** Twelve of the city's own can be played: six ordinary ones, who are told more (intel × 1.25), and six odd ones, a bear among them, who do more damage (mayhem × 1.25). Three vehicles: Raptor, Subaru WRX STI, ATV. In the city you walk, drive or fly.
+- **Mayhem points** for what you hit, more the harder you hit it, and half as much again for what it hits in turn. Hits within four seconds of each other make a chain, up to × 5. On foot you can run people over by hand.
+- **Intel points** for each new person or creature you meet and each new thing they tell you. A first meeting with each kind of odd one or animal pays more. What you were told is kept in a notebook on the score card, with your rank.
+- **Hero trees in every city.** The few trees nearest to you are drawn leaf by leaf, as the asset library shows them.
+
 ### 2.7.0: face to face, and pile-ups
 
 - **Conversations are face to face.** When you talk to someone the view goes to an arm's length from them, so that they fill the picture from the hips up above the card, with a light on their face. Drag to look round them. It goes back to where you stand when the talk is over. The card is slimmer, and the buttons and maps not needed for a talk step aside.

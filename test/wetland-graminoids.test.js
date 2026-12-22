@@ -21,7 +21,7 @@ test('wetland clumps retain dry, shaded, submerged and unrelated sites', () => {
 });
 test('wetland models resolve at both levels through the application GLB reader', async () => {
   const parse = vm.runInNewContext(app.match(/function mul4[^\n]+/)[0] + '\n' +
-    app.slice(app.indexOf('async function parseGLB('), app.indexOf('function drawImported(')) + '\nparseGLB', {TextDecoder});
+    read('glbread.js').toString() + '\nparseGLB', {TextDecoder});
   for (const [id, role, wet, edge, patch] of sites) {
     assert.equal(pick(role, wet, edge, .25, patch), 'lib_' + id);
     const matches = models.filter(m => m.id === id);

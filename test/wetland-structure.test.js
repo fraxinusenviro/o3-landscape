@@ -8,7 +8,7 @@ const models = JSON.parse(read('library/index.json')).models;
 const cache = read('sw.js').toString();
 const src = read('app.js').toString();
 const parse = vm.runInNewContext(src.match(/function mul4[^\n]+/)[0] + '\n' +
-  src.slice(src.indexOf('async function parseGLB('), src.indexOf('function drawImported(')) + '\nparseGLB', { TextDecoder });
+  read('glbread.js').toString() + '\nparseGLB', { TextDecoder });
 
 const plants = ['myrica_gale', 'chamaedaphne_calyculata', 'rhododendron_groenlandicum', 'cornus_sericea',
   'osmunda_spectabilis', 'symplocarpus_foetidus', 'schoenoplectus_tabernaemontani', 'nuphar_variegata'];

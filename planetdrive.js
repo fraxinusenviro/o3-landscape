@@ -113,7 +113,7 @@
    *  triangles of 6 floats a vertex (where, which way it faces), car space; a wheel's about its own middle c. */
   function model(id) {
     if (!Object.hasOwn(SPECS,id)) id='raptor';
-    if (CACHE[id]) return CACHE[id]; const S = SPECS[id] || SPECS.raptor, DV = (typeof DRIVE !== 'undefined' && DRIVE.VEHICLES) ? DRIVE.VEHICLES[id] : null, MAT = (typeof DRIVE !== 'undefined' && DRIVE.MAT) || {};
+    if (CACHE[id]) return CACHE[id]; const S = SPECS[id] || SPECS.raptor, LK = globalThis.OzoneVehicleLooks, DV = (typeof DRIVE !== 'undefined' && DRIVE.VEHICLES) ? DRIVE.VEHICLES[id] : (LK && LK[id]) || null, MAT = (typeof DRIVE !== 'undefined' && DRIVE.MAT) || (LK && LK.MAT) || {};
     return (CACHE[id] = fetch(S.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => parseGLB(buf, S.name, { split: true, noTextures: true })).then(async (file) => {
       const sc = S.scale || 1, srgb = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055), hex = (c) => c.map((q) => Math.round(q * 255).toString(16).padStart(2, '0')).join('');
       const wheelRe = (DV && DV.wheels) || /wheel/i, groups = new Map(), wheelTris = [], lamps = (DV && DV.lamps) || {}, lampLooks = Object.values(lamps);

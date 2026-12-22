@@ -153,7 +153,7 @@
   const GLSL = `
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
-  float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway;
+  float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
   vec2 gKnee[2],gFoot[2];
   vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
   float hang(vec2 v){return atan(v.x,-v.y);}
@@ -166,7 +166,7 @@
   }
   void pose(float state,float v,float now){
     float H=uBody[3].y,style=uBody[3].z;vec2 hip=uBody[0].xy,ankle=uBody[1].xy;
-    float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4;
+    float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4,ride=state<-1.5&&state>-1.7;gApart=0.;
     gOut[0]=gOut[1]=style==2.?.16:0.;gIn[0]=gIn[1]=0.;gTilt=gTwist=gRoll=gSway=0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
     if(state>=0.){
       gDrop=.034+.028*cos(2.*state);gLean=-.045;
@@ -188,6 +188,10 @@
         gArm[0]=1.5;gFore[0]=.5;gOut[0]=.9;gArm[1]=-.7;gFore[1]=.8;gOut[1]=.7;gNod=.2;gLook=0.;
         leg(0,ankle+vec2(.36,.2),.1);leg(1,ankle+vec2(-.42,.16),-.7);
       }
+      if(ride){ // astride a machine: the feet on its pegs, the hands on its grips
+        gDrop=hip.y-.58;gLean=-.24;gNod=.12;gLook=0.;gApart=.2;leg(0,ankle+vec2(.26,0.),0.);leg(1,ankle+vec2(.26,0.),0.);
+        for(int s=0;s<2;s++){gArm[s]=.86;gFore[s]=.42;gOut[s]=.12;}
+      }
       if(chat){ // how they hold themselves comes from act()
         for(int k=0;k<2;k++){gArm[k]=uTalk[k].x;gFore[k]=uTalk[k].y;gIn[k]=uTalk[k].z;gOut[k]=max(gOut[k],uTalk[k].w);}
         gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;
@@ -199,7 +203,7 @@
     if(k>5){
       int s=(k-6)/3,j=(k-6)%3;float a=j==0?gThigh[s]:j==1?gShin[s]:gToe[s];
       vec2 from=j==0?uBody[0].xy:j==1?uBody[0].zw:uBody[1].xy,to=j==0?uBody[0].xy-vec2(0.,gDrop):j==1?gKnee[s]:gFoot[s];
-      q.xy=to+turnBy(q.xy-from,a);n.xy=turnBy(n.xy,a);return;
+      q.xy=to+turnBy(q.xy-from,a);n.xy=turnBy(n.xy,a);q.z+=gApart*(s==0?1.:-1.)*smoothstep(.62,.2,q.y);return;
     }
     if(k==1){
       vec2 o=uBody[1].zw;q.xy=o+turnBy(q.xy-o,gNod);n.xy=turnBy(n.xy,gNod);

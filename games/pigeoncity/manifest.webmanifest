@@ -1,0 +1,32 @@
+{
+  "name": "Pigeon City",
+  "short_name": "Pigeon City",
+  "description": "A new city every time, as normal or as unhinged as you like.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10242b",
+  "theme_color": "#10242b",
+  "icons": [
+    {
+      "src": "../../brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

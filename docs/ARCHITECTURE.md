@@ -28,7 +28,7 @@ created and refined.**
 | Start screen | `#mapPicker` (`maploader.js`) with top-level views Start, Projects, Library, Settings (`startscreen.js`); Start held three *terrain source* tabs: Real terrain, Island Creator (`procworld.js`), Small planet (`planetview.js`) |
 | Environment flag | None. The active environment was implied by `body.planet-open`, `IslandFlight.active`, `S.source`, `S.proc.planet` and a dozen body classes |
 | Way back | Studio: "Open area" reopened the picker. Planet: START SCREEN. Island Travel: Close |
-| Games | A separate site (`games/`), each page generated from `index.html` by `tools/build-game-page.mjs` |
+| Games | A separate site (`games/`), each page generated from `index.html` by `tools/build-game-page.mjs`, except Pigeon City: its page is written by hand and loads only the city's part of the engine. `atmosglsl.js`, `glbread.js` and `vehiclelooks.js` were taken out of `app.js` and `drive.js` so that both can use them |
 
 The three environments were presented as three ways of *making a Studio terrain*, which is why their boundaries read as
 ambiguous: an island was a pane whose main button was "Open Studio square", and the planet was a pane that ended in
@@ -53,6 +53,8 @@ Capability comparison. **Bold** marks the strongest implementation of each.
 | Ground material | photo array, `untiled()` anti-repeat, planar mapping, substrate raster | the planet's prepared photos (`naturekit.js`): two orientations, height-blended, normals, rock on steep land | **triplanar, stochastic sampling, height-blended photos, three scales, footprint fading** |
 | City buildings, furniture and works (2.3) | the City Explorer's own: `buildings.js` materials in `layers.js` `drawBuildings`; `studiocity.js` lays the streets, `cityworks.js` the furniture, lines and plants | `osm.js` mesh dressed by `buildings.js`; `cityworks.js` | — |
 | Cars and people of a city (2.3) | — | `cityactivity.js` moves them, `carpack.js` holds the scanned cars, `citypeople.js` who they are and what they say | — |
+| Hero trees in a city (2.8) | `app.js` HERO, `herotrees.js` picks | `naturekit.js` `flatWorld` `pickHeroes`: the same budget and choice, grown by `veg/worker.js` (`detail: 'hero'`) | — |
+| A game in a city (2.8) | — | `IslandFlight.open(…, play)`: `play` = { cast, vehicle, sky, at, lane, on, tick, menu, paused }; no settings, bookmarks or resume; `render.onHits` reports what is struck. Used by `games/pigeoncity/` | — |
 | Pile-ups (2.7) | — | `cityphysics.js`: `cascade` lets each loose body strike the street through `collide`, `clash` two loose bodies; `islandflight.js` `pileUp` gathers what is near them | — |
 | A conversation's view and gestures (2.7) | — | `citizens.js` `act`/`cue` (sway and hands, sent as `uTalk`), `shot` (where the eye goes); `islandflight.js` `frameThem` places it and `draw()` lends it to the picture (`s.through`), the visitor's own place unchanged | — |
 | A city's people as models (2.6) | — | `citizens.js`: who there is, who is cast (`cast`), the skeleton in the vertex shader (`GLSL`), faces; `cityactivity.js` casts them, `islandflight.js` `drawCrowd` draws them; data from `tools/pack-people.py` | — |

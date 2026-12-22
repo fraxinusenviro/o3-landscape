@@ -32,16 +32,13 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   /* ---------------------------------------------------------------- the vehicles */
   // tag (its button in the vehicle bar) · WB wheelbase · TR track · WR wheel radius · WW tyre width · half [half width, half length] · eye (cab view, car space) ·
   // cam [height, distance] (chase) · power, top, grip, climb (multipliers) · rough (0…1: how little it is slowed off the road) · travel [droop, bump] (m).
+  const LOOKS = window.OzoneVehicleLooks;
   const VEHICLES = {
     // The default truck, from its own model file (see loadModel). Its parts are named by material, so `mats` gives each
     // material's finish (a MAT key; null leaves it out: the clear lens covers, which would hide the lamps behind them) and
     // `lamps` the lit ones; the paint takes the truck colour. `hubs` are the nodes that steer and ride with a wheel without
     // turning (the knuckles and brake calipers). `lite` is the reduced-detail file, read under the Battery saver preset.
-    raptor: { name: 'Raptor 4×4', tag: 'RAPTOR', glb: 'vehicles/raptor_4x4.glb', lite: 'vehicles/raptor_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/,
-      mats: { 'Graphite satin paint': 'paint', 'Paint highlight': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Window tint': 'glass', 'Glass edge': 'dark', 'Lens clear': null,
-        Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Shock blue': 'enamel', 'Tow red': 'enamel',
-        Interior: 'inside', Leather: 'seat', 'Seat fabric': 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre' },
-      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+    raptor: { name: 'Raptor 4×4', tag: 'RAPTOR', glb: 'vehicles/raptor_4x4.glb', lite: 'vehicles/raptor_4x4_mobile.glb', ...LOOKS.raptor,
       WB: 3.57, TR: 1.98, WR: 0.512, WW: 0.45, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, travel: [0.22, 0.14] },
     pickup: { name: 'Field pickup', tag: 'PICKUP', hidden: true, WB: 3.3, TR: 1.66, WR: 0.41, WW: 0.28, half: [0.98, 2.7], eye: [-0.38, 1.56, -0.02], cam: [1.55, 7.6], power: 1, top: 1, grip: 1, climb: 1, travel: [0.2, 0.13], lugs: 0, spokes: 5 },
     jeep: { name: 'Trail 4×4', tag: '4×4', WB: 2.42, TR: 1.56, WR: 0.43, WW: 0.32, half: [0.95, 2.05], eye: [-0.36, 1.62, -0.25], cam: [1.6, 7], power: 1.12, top: 0.95, grip: 1.15, climb: 1.3, travel: [0.26, 0.16], lugs: 22, spokes: 6 },
@@ -49,11 +46,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
     // file's own coordinates) steer with the front wheels. It is ridden by the walking figure chosen in the Move tab (`riderFigure`,
     // figure.js): the Trail rider in its riding clip, any other figure sat on its saddle (`hip`), feet on the footboards (`feet`,
     // the ankles) and hands on the grips; `rider` models one in code, drawn until that file has been read (see atvRider).
-    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', wheels: /^Wheel_/, hubs: /^Steer_/, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], riderFigure: { grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], lean: 0.3 }, rider: (g, h) => atvRider(g, h),
-      mats: { 'Olive metallic paint': 'paint', 'Olive accent': 'enamel', 'Fender polymer': 'trim', 'Black grille': 'trim', 'Rack coating': 'trim', Decal: 'enamel', 'Lens clear': null,
-        Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Engine alloy': 'rim', 'Exhaust steel': 'rim', 'Spring red': 'enamel', 'Tow red': 'enamel',
-        Leather: 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre', 'Grip rubber': 'tyre' },
-      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+    atv: { name: 'ATV', tag: 'ATV', glb: 'vehicles/atv_4x4.glb', lite: 'vehicles/atv_4x4_mobile.glb', ...LOOKS.atv, bars: /^Handlebar__/, barsAt: [0, 1.015, 0.35], riderFigure: { grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], lean: 0.3 }, rider: (g, h) => atvRider(g, h),
       WB: 1.46, TR: 1.01, WR: 0.337, WW: 0.284, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, rough: 0.6, travel: [0.12, 0.08] },
     monster: { name: 'Monster truck', tag: 'MONSTER', WB: 3.25, TR: 2.45, WR: 0.84, WW: 0.62, half: [1.5, 2.65], eye: [-0.4, 2.62, 0.05], cam: [2.6, 10.5], power: 1.45, top: 1.08, grip: 0.95, climb: 1.4, travel: [0.48, 0.32], lugs: 26, spokes: 8 },
     // A vehicle from a model file (glb): its body and wheels are read from the file (see loadModel). `scale` brings it to
@@ -67,9 +60,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       inside: (g) => { g('inside').rbox([0, 1.12, 0.5], [1.74, 0.15, 0.5], 0.04).rbox([-0.38, 1.2, 0.36], [0.42, 0.06, 0.18], 0.025).box([0, 0.8, 0.72], [1.8, 0.72, 0.04]); steeringWheel(g('inside'), [-0.38, 1.09, 0.24], 1.05, 0.44); },
       WB: 2.65, TR: 1.6, WR: 0.37, WW: 0.34, half: [0.99, 2.2], eye: [-0.38, 1.37, -0.22], cam: [1.5, 7.2], power: 1, top: 1.04, grip: 0.95, climb: 1, travel: [0.17, 0.11] },
     // The Subaru (CC BY 4.0, 007), packed by tools/pack-wrx.py: its parts named by finish like the Raptor's.
-    wrx: { name: 'Subaru WRX STI', tag: 'WRX', glb: 'vehicles/wrx_sti.glb', wheels: /^Wheel_/, hubs: /^Steer_/,
-      mats: { Paint: 'paint', Window: 'glass', 'Glass edge': 'dark', Trim: 'trim', Grille: 'dark', Underbody: 'dark', Interior: 'inside', Alloy: 'rim', 'Dark alloy': 'rim', 'Brake disc': 'rim', Caliper: 'enamel', Rubber: 'tyre' },
-      lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
+    wrx: { name: 'Subaru WRX STI', tag: 'WRX', glb: 'vehicles/wrx_sti.glb', ...LOOKS.wrx,
       WB: 2.647, TR: 1.49, WR: 0.326, WW: 0.264, half: [0.99, 2.3], eye: [-0.37, 1.14, -0.12], cam: [1.35, 6.4], power: 1.45, top: 1.42, grip: 1.2, climb: 0.95, travel: [0.12, 0.08] },
     // A walker (CC BY 4.0, smithson17: see README and About ▸ Model credits): legs, not wheels. `walker` is a skinned model with its
     // own clips (vehicles/at_st.glb, packed by tools/pack-skinned.py), read and skinned by figure.js and drawn at `height` (m). Its
@@ -82,15 +73,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   let V = VEHICLES.pickup, WB = V.WB, TR = V.TR, WR = V.WR, HALF_W = V.half[0], HALF_L = V.half[1];
   const WHEELS = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; // [side, end]: front-left, front-right, rear-left, rear-right
   const PAINTS = { white: [0.86, 0.87, 0.84], green: [0.13, 0.30, 0.19], red: [0.62, 0.08, 0.06], yellow: [0.92, 0.66, 0.06], blue: [0.10, 0.23, 0.46], grey: [0.34, 0.36, 0.37], orange: [0.95, 0.38, 0.05], black: [0.04, 0.045, 0.05] };
-  // Materials: colour (null = the paint), and uMat = specular, gloss, reflectivity, self-lit.
-  const MAT = {
-    paint: [null, [0.9, 90, 0.26, 0]], cabPaint: [null, [0.9, 90, 0.26, 0]], glass: [[0.05, 0.08, 0.1], [1.4, 160, 0.85, 0]], chrome: [[0.75, 0.77, 0.8], [1.2, 70, 0.8, 0]],
-    trim: [[0.11, 0.115, 0.12], [0.25, 18, 0.08, 0]], cabTrim: [[0.11, 0.115, 0.12], [0.25, 18, 0.08, 0]], gauge: [[0.86, 0.88, 0.84], [0.5, 30, 0.1, 0.35]], dark: [[0.05, 0.052, 0.055], [0.15, 12, 0.04, 0]], tyre: [[0.045, 0.045, 0.048], [0.12, 8, 0.03, 0]],
-    rim: [[0.62, 0.64, 0.66], [1, 55, 0.55, 0]], rimDark: [[0.1, 0.1, 0.11], [0.7, 40, 0.3, 0]], light: [[1, 0.98, 0.88], [1.2, 120, 0.5, 0.75]], red: [[0.75, 0.05, 0.04], [1, 90, 0.4, 0.45]],
-    amber: [[1, 0.58, 0.06], [1, 90, 0.4, 0.5]], lime: [[0.79, 0.93, 0.62], [0.6, 60, 0.2, 0]], inside: [[0.13, 0.135, 0.14], [0.2, 14, 0.05, 0]], seat: [[0.09, 0.085, 0.08], [0.35, 25, 0.06, 0]],
-    orange: [[0.93, 0.42, 0.08], [0.3, 20, 0.05, 0]], cooler: [[0.9, 0.92, 0.94], [0.5, 40, 0.15, 0]], vest: [[0.95, 0.42, 0.07], [0.2, 14, 0.03, 0]], cloth: [[0.17, 0.19, 0.2], [0.1, 10, 0.02, 0]], enamel: [[0.68, 0.68, 0.68], [0.7, 60, 0.18, 0]],
-    skin: [[0.82, 0.63, 0.51], [0.2, 16, 0.02, 0]], helmet: [[0.92, 0.93, 0.92], [1, 80, 0.4, 0]], band: [[0.86, 0.88, 0.74], [0.6, 40, 0.1, 0.15]],
-  };
+  const MAT = LOOKS.MAT; // vehiclelooks.js
 
   // 2.3 kept a visitor's own model file here for a vehicle that is no longer offered: its space is given back.
   try { indexedDB.deleteDatabase('ozone-own-vehicles'); } catch (e) { /* no storage here */ }

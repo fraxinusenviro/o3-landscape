@@ -207,7 +207,7 @@
         out.spawn.push(b);continue;
       }
       if(t.kind==='lamp'&&closing<LAMP_SNAP){ // too slow to snap it: the post stands, the vehicle comes off it
-        knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.2);out.hits.push({kind:'lamp',speed:closing});continue;
+        knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.2);out.hits.push({kind:'lamp',speed:closing,stood:true});continue;
       }
       // The knock between the two (a little bounce), and what it does to the thing hit.
       const e=t.kind==='person'?.1:.22,j=(1+e)*closing/(1/P.mass+1/m),dv=j/m;

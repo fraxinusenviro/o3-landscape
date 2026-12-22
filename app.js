@@ -91,37 +91,7 @@ function smoothSurface(){const d=S.detail;if(!d){S.surf=null;return;}const sig=S
   S.surf={values:pass(pass(d.values,d.w,d.h,S.width/(d.w-1),true),d.w,d.h,S.depth/(d.h-1),false),w:d.w,h:d.h};}
 function makeShader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){let e=gl.getShaderInfoLog(sh);console.error(e,source);throw new Error('Shader compilation failed: '+e);}return sh;}
 function makeProgram(v,f){const p=gl.createProgram();gl.attachShader(p,makeShader(gl.VERTEX_SHADER,v));gl.attachShader(p,makeShader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('Shader link failed: '+gl.getProgramInfoLog(p));return p;}
-/* THE ATMOSPHERE'S SHARED GLSL (atmosphere-studio.js draws the sky with it; every lit surface reads it through commonFrag).
- * All of it is inert at its defaults (uniforms left at zero), so a program the atmosphere never touches draws as it always did.
- *  uClouds  x cover 0..1 (0 = none), y the cloud base (world y, m), zw the wind's drift (m)
- *  uCloudB  x cloud feature size (m), y how much of the sun a full cloud stops, z 1 = caustics instead of clouds, w time (s)
- * The same cloud field is drawn in the sky and cast on the ground along the sun's direction, so a shadow lies under its cloud. */
-const ATMOS_GLSL=`
-uniform vec4 uClouds;uniform vec4 uCloudB;
-float atHash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
-float atNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(atHash(i),atHash(i+vec2(1,0)),f.x),mix(atHash(i+vec2(0,1)),atHash(i+vec2(1)),f.x),f.y);}
-float atFbm(vec2 p,int oct){float s=0.,a=.5,t=0.;for(int i=0;i<6;i++){if(i>=oct)break;s+=a*atNoise(p);t+=a;p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(3.1,1.7);a*=.5;}return s/t;}
-// The same bent, clustered field drives both the visible bases and moving shadows.
-float atMass(vec2 q,int oct){
- q=mat2(.932,.362,-.362,.932)*q+vec2(7.14,19.97);
- vec2 bend=vec2(atNoise(q*.74),atNoise(q*.74+11.))-.5;
- vec2 p=q+bend*.87;
- return atFbm(p,oct)+.24*(atNoise(p*.29+15.)-.5);}
-float atCloud(vec2 xz,int oct){float n=atMass((xz+uClouds.zw)/uCloudB.x,oct),t=mix(.75,.17,uClouds.x);
- return mix(smoothstep(t,t+.14,n),1.,smoothstep(.88,.98,uClouds.x));}
-float atRidge(vec2 p){return pow(1.-abs(atNoise(p)*2.-1.),6.);}
-float atCaustic(vec2 p,float t){p+=vec2(atNoise(p*.6+t*.19),atNoise(p*.6-t*.15+5.2))*1.7;return atRidge(p+vec2(t*.31,0.))*.7+atRidge(p*1.41+vec2(-1.3,t*.23))*.6;}
-// Sunlight reaching a world point through the clouds (1 = clear); under water, the caustic light instead.
-float atSky(vec3 wp,vec3 L){if(uClouds.x<=0.)return 1.;
- if(uCloudB.z>.5)return .42+1.15*atCaustic(wp.xz/2.6,uCloudB.w);
- if(uClouds.x>.97)return 1.-uCloudB.y;
- // a broken sky's shade drifts over the ground lightly: City and Planet have none or little, and it was most of why Studio looked darker
- return 1.-uCloudB.y*mix(.38,1.,smoothstep(.6,.97,uClouds.x))*atCloud(wp.xz+L.xz/max(L.y,.1)*max(uClouds.y-wp.y,0.),3);}
-// The haze colour along a direction: its base, brightened toward the sun and along the horizon on the sun's side. The sky uses
-// the same term at the horizon, so the ground's haze and the sky meet without a seam.
-vec3 atHaze(vec3 dir,vec3 base,vec3 glow,vec3 sun){if(dot(glow,glow)<=0.)return base;vec3 s=normalize(sun);vec2 a=normalize(dir.xz+1e-5),b=normalize(s.xz+1e-5);
- return base+glow*(pow(max(dot(dir,s),0.),6.)+.6*pow(max(dot(a,b),0.),3.)*(1.-smoothstep(0.,.35,max(dir.y,0.))));}
-`;
+/* The atmosphere's shared GLSL (ATMOS_GLSL) is atmosglsl.js, loaded first: a page without this explorer draws the skies too. */
 const commonFrag=`
 precision highp float;precision highp sampler2DArrayShadow;
 in vec3 vWorld;
@@ -1187,11 +1157,7 @@ const reliefTexture=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2
  * of real sugar maple-form, red maple-form and birch-form leaves on the same twigs, and the pictures in place of the painted
  * conifer shoots — and both textures are replaced in place. Whatever could not be read stays painted. The world species'
  * sprays (oak, ash, elm …) take their baked leaves (textures/leaves/, VegAtlas.LEAF_ART) in the same pass. */
-const LEAF_SCANS={maple:['textures/leaves_maple.png',4,.56,[.56,.70,.52]],redmaple:['textures/leaves_redmaple.png',7,.6,[.80,.84,.74]],birch:['textures/leaves_birch.png',6,.93,[.58,.72,.46]]};
-(async function loadLeafScans(){try{const scans={};
-  await Promise.all(Object.entries(LEAF_SCANS).map(async([k,[src,n,blade,tone]])=>{try{scans[k]=VegAtlas.prepareScans(await loadImage(src),n,blade,tone);}catch(e){console.warn('[trees] leaf scan not read, drawn leaves kept: '+src);}}));
-  Object.assign(scans,await VegAtlas.loadLeafArt(loadImage).catch(()=>({})));
-  const pics=await VegAtlas.loadConiferPictures(loadImage).catch(()=>({})),picked=Object.keys(pics).filter(k=>pics[k].some(Boolean));
+(async function loadLeafScans(){try{const {scans,pics,picked}=await VegAtlas.loadScans(loadImage);
   if(!Object.keys(scans).length&&!picked.length)return;const t0=performance.now(),A=VegAtlas.buildAtlas(null,scans,pics);
   for(const [tex,px] of[[atlasTexture,A.pixels],[reliefTexture,A.relief]]){gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,A.width,A.height,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D);}
   treeAtlas.pixels=A.pixels;for(const k in A.avg)if(treeAtlas.avg[k])for(let i=0;i<3;i++)treeAtlas.avg[k][i]=A.avg[k][i];treeAtlas.scanned=Object.keys(scans);treeAtlas.pictured=picked;
@@ -2187,46 +2153,7 @@ void main(){vec4 b=uColor;if(uHasTex>.5)b*=texture(uTex,vUV);if(b.a<.5)discard;
   c+=(1.+uSunTint)*(.7*pow(spec,uMat.y*1.65)+.14*pow(spec,uMat.y*.16))*uMat.x*skyLight*sh*smoothstep(0.,.14,d);}
  c=mix(c,b.rgb*1.25,uMat.w);frag=vec4(addFog(c),1.);}`;
 const modelProgram=makeProgram(modelV,modelF);
-// A minimal glTF 2.0 binary reader: triangle meshes, node transforms, base colour factor and texture. No Draco, meshopt or KTX2.
-const MESHOPT_LIB='https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.module.js';
-async function parseGLB(buf,name,opts){const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546C67)throw new Error('not a .glb file (glTF binary)');
-  let off=12,json=null,bin=null;while(off<buf.byteLength){const len=dv.getUint32(off,true),type=dv.getUint32(off+4,true);if(type===0x4E4F534A)json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,off+8,len)));else if(type===0x004E4942)bin=buf.slice(off+8,off+8+len);off+=8+len;}
-  if(!json||!bin)throw new Error('the file has no embedded geometry (external .bin files are not supported — export as a single .glb)');
-  const need=json.extensionsRequired||[],bad=need.filter(e=>/draco|basisu/i.test(e));if(bad.length)throw new Error('uses '+bad.join(', ')+' compression, which this reader does not decode — re-export without it (meshopt compression is read)');
-  // EXT_meshopt_compression (gltfpack -c / -cc): each compressed buffer view is decoded once, by meshoptimizer's own decoder
-  // (MIT; loaded on demand from jsDelivr, like the other optional readers). Quantised attributes (KHR_mesh_quantization)
-  // and the texture transform that goes with quantised UVs are read below.
-  let views=null;if((json.bufferViews||[]).some(b=>b.extensions&&b.extensions.EXT_meshopt_compression)){let D;try{D=(await import(MESHOPT_LIB)).MeshoptDecoder;await D.ready;}catch(e){throw new Error('this file is meshopt-compressed and the decoder could not be loaded (it needs a connection)');}
-    views=json.bufferViews.map(bv=>{const e=bv.extensions&&bv.extensions.EXT_meshopt_compression;if(!e)return null;const out=new Uint8Array(e.count*e.byteStride);D.decodeGltfBuffer(out,e.count,e.byteStride,new Uint8Array(bin,e.byteOffset||0,e.byteLength),e.mode,e.filter||'NONE');out.stride=e.byteStride;return out;});}
-  const T={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
-  const read=i=>{const a=json.accessors[i],bv=json.bufferViews[a.bufferView],C=T[a.componentType],nc=NC[a.type],dec=views&&views[a.bufferView],stride=(dec?dec.stride:bv.byteStride)||C.BYTES_PER_ELEMENT*nc,base=(dec?0:bv.byteOffset||0)+(a.byteOffset||0),out=new Float32Array(a.count*nc),d=dec?new DataView(dec.buffer):new DataView(bin);
-    const get={5120:'getInt8',5121:'getUint8',5122:'getInt16',5123:'getUint16',5125:'getUint32',5126:'getFloat32'}[a.componentType],div=a.normalized?{5120:127,5121:255,5122:32767,5123:65535}[a.componentType]||1:1;
-    for(let k=0;k<a.count;k++)for(let c=0;c<nc;c++)out[k*nc+c]=d[get](base+k*stride+c*C.BYTES_PER_ELEMENT,true)/div;return out;};
-  const textures=await Promise.all((json.textures||[]).map(async t=>{if(opts&&opts.noTextures)return null;try{const im=json.images[t.source],bv=json.bufferViews[im.bufferView],bmp=await createImageBitmap(new Blob([new Uint8Array(bin,bv.byteOffset||0,bv.byteLength)],{type:im.mimeType}));
-      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);return tex;}catch(e){return null;}}));
-  const mat4=(n)=>{if(n.matrix)return Float32Array.from(n.matrix);const t=n.translation||[0,0,0],q=n.rotation||[0,0,0,1],sc=n.scale||[1,1,1],[x,y,z,w]=q;
-    return new Float32Array([(1-2*(y*y+z*z))*sc[0],2*(x*y+z*w)*sc[0],2*(x*z-y*w)*sc[0],0,2*(x*y-z*w)*sc[1],(1-2*(x*x+z*z))*sc[1],2*(y*z+x*w)*sc[1],0,2*(x*z+y*w)*sc[2],2*(y*z-x*w)*sc[2],(1-2*(x*x+y*y))*sc[2],0,t[0],t[1],t[2],1]);};
-  const raw=[];let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],rootNo=-1;
-  const walk=(ni,parent)=>{const n=json.nodes[ni],M=mul4(parent,mat4(n));
-    if(n.mesh!=null)for(const pr of json.meshes[n.mesh].primitives){if(pr.mode!=null&&pr.mode!==4)continue;const tt=json.materials?.[pr.material]?.pbrMetallicRoughness?.baseColorTexture?.extensions?.KHR_texture_transform||{},uvS=tt.scale||[1,1],uvO=tt.offset||[0,0];const P=read(pr.attributes.POSITION),cnt=P.length/3,Nn=pr.attributes.NORMAL!=null?read(pr.attributes.NORMAL):null,UV=pr.attributes.TEXCOORD_0!=null?read(pr.attributes.TEXCOORD_0):null,CO=pr.attributes.COLOR_0!=null?read(pr.attributes.COLOR_0):null,coN=CO?NC[json.accessors[pr.attributes.COLOR_0].type]:0;
-        const idx=pr.indices!=null?Uint32Array.from(read(pr.indices)):Uint32Array.from({length:cnt},(_,k)=>k),v=new Float32Array(cnt*8);
-        for(let k=0;k<cnt;k++){const x=P[k*3],y=P[k*3+1],z=P[k*3+2],wx=M[0]*x+M[4]*y+M[8]*z+M[12],wy=M[1]*x+M[5]*y+M[9]*z+M[13],wz=M[2]*x+M[6]*y+M[10]*z+M[14];v[k*8]=wx;v[k*8+1]=wy;v[k*8+2]=wz;
-          lo=[Math.min(lo[0],wx),Math.min(lo[1],wy),Math.min(lo[2],wz)];hi=[Math.max(hi[0],wx),Math.max(hi[1],wy),Math.max(hi[2],wz)];
-          if(Nn){const a=Nn[k*3],b=Nn[k*3+1],c=Nn[k*3+2];v[k*8+3]=M[0]*a+M[4]*b+M[8]*c;v[k*8+4]=M[1]*a+M[5]*b+M[9]*c;v[k*8+5]=M[2]*a+M[6]*b+M[10]*c;}if(UV){v[k*8+6]=UV[k*2]*uvS[0]+uvO[0];v[k*8+7]=UV[k*2+1]*uvS[1]+uvO[1];}}
-        if(!Nn)for(let t=0;t<idx.length;t+=3){const a=idx[t]*8,b=idx[t+1]*8,c=idx[t+2]*8,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;for(const q of[a,b,c]){v[q+3]+=nx;v[q+4]+=ny;v[q+5]+=nz;}}
-        const m=json.materials?.[pr.material]||{},pbr=m.pbrMetallicRoughness||{};raw.push({v,idx,root:rootNo,col:CO,colN:coN,node:n.name||'',material:m.name||'',image:pbr.baseColorTexture?json.textures[pbr.baseColorTexture.index].source:null,color:pbr.baseColorFactor||[1,1,1,1],tex:pbr.baseColorTexture?textures[pbr.baseColorTexture.index]:null,ntex:m.normalTexture?textures[m.normalTexture.index]:null});}
-    for(const c of n.children||[])walk(c,M);};
-  const I=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),scene=json.scenes?.[json.scene||0];for(const r of scene?scene.nodes:json.nodes.map((_,i)=>i).filter(i=>!json.nodes.some(n=>(n.children||[]).includes(i)))){rootNo++;walk(r,I);}
-  if(!raw.length)throw new Error('no triangle meshes found in the file');
-  if(opts&&opts.split)return{parts:raw, // the plant library (library.js) and the model vehicles (drive.js) take the geometry itself
-    image:k=>{const im=json.images[k],bv=json.bufferViews[im.bufferView];return new Blob([new Uint8Array(bin,bv.byteOffset||0,bv.byteLength)],{type:im.mimeType});}};
-  // Stand the model on the ground at its own centre.
-  const cx=(lo[0]+hi[0])/2,cz=(lo[2]+hi[2])/2,prims=raw.map(r=>{for(let k=0;k<r.v.length;k+=8){r.v[k]-=cx;r.v[k+1]-=lo[1];r.v[k+2]-=cz;}
-    const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,r.v,gl.STATIC_DRAW);
-    for(const [n,c,o] of[['aPos',3,0],['aNorm',3,12],['aUV',2,24]]){const loc=gl.getAttribLocation(modelProgram,n);if(loc<0)continue;gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,c,gl.FLOAT,false,32,o);}
-    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,r.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,count:r.idx.length,tex:r.tex,color:r.color};});
-  return{id:'glb:'+IMPORTED.length,name,prims,height:hi[1]-lo[1],radius:Math.max(hi[0]-lo[0],hi[2]-lo[2])/2,triangles:raw.reduce((t,r)=>t+r.idx.length/3,0)};}
+/* parseGLB, the .glb reader, is glbread.js, loaded first. */
 function drawImported(proj,view){if(window.OzoneStructures&&OzoneStructures.draw)OzoneStructures.draw(proj,view); // structures (structures.js), at their level of detail
   const items=S.placed.filter(it=>!it.hidden&&(it.item.startsWith('glb:')||it.item.startsWith('wk:')));if(!items.length)return;const cam=S.camera,far=1100*1100; // imported models and the wacky library (wacky.js)
   commonUniforms(modelProgram,proj,view,0);const U=n=>gl.getUniformLocation(modelProgram,n);gl.disable(gl.CULL_FACE);

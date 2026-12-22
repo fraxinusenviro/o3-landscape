@@ -43,6 +43,21 @@
       ],
       "logo": "games/deadfall/logo.webp",
       "sky": "games/deadfall/sky.js"
+    },
+    {
+      "id": "pigeoncity",
+      "name": "Pigeon City",
+      "dir": "games/pigeoncity/",
+      "page": "pigeoncity/",
+      "levels": "games/pigeoncity/levels/index.json",
+      "blurb": "A new city every time, and one dial: Normal to Unhinged. Be one of its people, take a vehicle, and score for the mayhem you cause and the intel you gather.",
+      "tags": [
+        "Open city",
+        "Driving",
+        "Unhinged"
+      ],
+      "logo": "games/pigeoncity/logo.webp",
+      "counts": "A new city every time"
     }
   ]
 }

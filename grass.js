@@ -204,7 +204,7 @@
 });
 
 /* ==================================================================== in the explorer */
-if (typeof window !== 'undefined' && typeof gl !== 'undefined' && window.HRDEMGrass) (function () {
+if (typeof window !== 'undefined' && typeof gl !== 'undefined' && gl && gl.createProgram && window.HRDEMGrass) (function () {
   const G = HRDEMGrass, NN = G.N;
   const GRASS = { grid: G.makeGrid(), type: 'meadow', density: 0.9, natural: true, show: true, auto: true, amount: 1, height: 1, quality: 'medium', undo: [], redo: [], stroke: null, autoRefs: [], autoGrid: undefined, autoDue: null, draw: null, drawRev: -1, drawCells: 0, key: '', cells: 0, rev: 0,
     blocks: null, dirty: null, maskRefs: [], mask: null, hRef: null, hRows: null, wRef: null, drawn: { tiles: 0, clumps: 0, ms: 0 } };

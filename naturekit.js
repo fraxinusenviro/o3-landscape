@@ -340,14 +340,14 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
   /** Grow one plant, off the page where a worker can be had (veg/worker.js), else here with VT: then done(plant, error). */
   const VW = { w: null, none: false, cb: new Map(), id: 0 };
   function grow(VT, desc, done) {
-    const local = () => { let T = null, err; try { T = VT.generateTree(desc.species, { seed: desc.seed, stage: desc.stage, form: desc.form }); } catch (x) { err = x.message || x; } done(T, err); };
+    const local = () => { let T = null, err; try { T = VT.generateTree(desc.species, { seed: desc.seed, stage: desc.stage, form: desc.form, detail: desc.detail }); } catch (x) { err = x.message || x; } done(T, err); };
     if (!VW.w && !VW.none) { try { VW.w = new Worker('veg/worker.js'); VW.w.onmessage = (m) => { const f = VW.cb.get(m.data.id); VW.cb.delete(m.data.id); if (f) f(m.data.error ? null : m.data.plant, m.data.error); };
       VW.w.onerror = (ev) => { console.warn('[plants] the plant worker failed; plants are grown on the page: ' + (ev.message || ev)); VW.none = true; try { VW.w.terminate(); } catch (x) { /* gone */ } VW.w = null; const l = [...VW.cb.values()]; VW.cb.clear(); for (const f of l) f(null, 'worker'); }; } catch (x) { VW.none = true; } }
     if (!VW.w) { local(); return; }
     const id = ++VW.id; VW.cb.set(id, (T, err) => { if (!T && err === 'worker') local(); else done(T, err); }); VW.w.postMessage({ id, desc });
   }
   const plantMesh = (gl, arr) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
-    [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribDivisor(7, 1); gl.bindVertexArray(null); return { vao, n: arr.length / 10 }; };
+    [[3, 0], [3, 12], [2, 24], [1, 32], [1, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribDivisor(7, 1); gl.bindVertexArray(null); return { vao, b, n: arr.length / 10 }; };
   /** A plant's bark: its photograph where there is one for it and the photographs have come, else the drawn bark. */
   function barkUse(gl, u, M, B) { const on = B.on && M.barkLayer != null && M.barkLayer >= 0 && B.has[M.barkLayer], t = M.barkTint || [1, 1, 1]; gl.uniform4f(u.uBarkT, t[0], t[1], t[2], on ? M.barkLayer : -1); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, B.tex); gl.uniform1i(u.uBarkTex, 3); gl.activeTexture(gl.TEXTURE1); }
   /** A grown plant (the engine's levels of detail) as meshes, its size across (of a height of 1) and its material. */
@@ -486,6 +486,7 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
    *   turf(x,z,o) the grass at a place: o.kind (grass.js, -1 none), o.den, o.dry, o.y, o.clear (metres to what must be kept clear)
    *   bare(x,z)   whether a wall stands within a hand's breadth (asked only where o.wall)
    *   low         a phone or a slow machine: a smaller shadow map and a nearer forest
+   *   heroes      { n, range, cap } (herotrees.js budget): the few trees nearest the eye drawn leaf by leaf (veg/trees.js THE HERO LEVEL)
    *  Null where the plants' engine or the grass is not loaded. */
   function flatWorld(gl, O) {
     let N = null; try { N = typeof VegTrees !== 'undefined' && typeof VegAtlas !== 'undefined' && treeAtlas && treeModelData && root.HRDEMGrass ? { VT: VegTrees, VA: VegAtlas, models: treeModelData } : null; } catch (e) { /* not up */ }
@@ -506,7 +507,7 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     function next() {
       if (dead || !queue.length) return; const [i, v] = queue.shift(), p = protos[i];
       grow(N.VT, plantDesc(p.e, v), (T, err) => {
-        if (dead || gl.isContextLost()) return; try { if (!T) throw new Error(err); p.v[v] = plantProto(gl, { lods: T.lods.slice(COARSE) }, N.VT, p.e[1]); } catch (x) { console.warn('[plants] ' + p.e[1] + ' could not be grown: ' + (x.message || x)); }
+        if (dead || gl.isContextLost()) return; try { if (!T) throw new Error(err); p.v[v] = plantProto(gl, { lods: T.lods.slice(COARSE) }, N.VT, p.e[1]); p.v[v].desc = plantDesc(p.e, v); } catch (x) { console.warn('[plants] ' + p.e[1] + ' could not be grown: ' + (x.message || x)); }
         if (v === 0 && !--first) K.ready = true; // the first of every kind has come: the forest can stand
         setTimeout(next, K.ready ? 30 : 0);
       });
@@ -537,15 +538,30 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
         const R = SWAP * 1.12 + 4; for (const b of shown) if (b.d < R + 75) for (let q = 0; q < b.data.length; q += 8) { const D = b.data; if (Math.hypot(D[q] - x, D[q + 1] - F.eye[1], D[q + 2] - z) < R) near.push(D, q, 0); }
         if (F.agl < 40) for (const b of small.values()) if (b.used === F.n) for (let q = 0; q < b.data.length; q += 8) if (Math.hypot(b.data[q] - x, b.data[q + 2] - z) < COVER_R + 4) near.push(b.data, q, 1); }
     }
+    /* HERO TREES (2.8): the few trees nearest the eye and in the picture, leaf by leaf, as Studio draws its placed trees. A model's hero is grown
+     * off the page when one of its trees is first chosen, one at a time and not while the eye is going fast; those not used for a
+     * while make room for it under the cap. Until it has come, and in the shadows, the tree is drawn as before. */
+    const HT = root.OzoneHero, HERO = HT && O.heroes && O.heroes.n ? O.heroes : null, grown = new Set(); let heroes = new Set(), asking = false, heroBytes = 0, gone = null, pace = 0;
+    const heroKey = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4);
+    function pickHeroes() {
+      if (!HERO) return; const now = performance.now(), e = F.eye; if (gone) pace += (Math.hypot(e[0] - gone[0], e[2] - gone[2]) / Math.max(0.004, F.dt / 1000) - pace) * 0.15; gone = e.slice();
+      const cands = [], of = new Map(); if (F.agl < 15 && K.ready) for (let k = 0; k < near.length; k += 3) { if (near[k + 2]) continue; const D = near[k], q = near[k + 1], x = D[q] - e[0], z = D[q + 2] - e[2], dist = Math.hypot(x, z), kind = Math.floor(D[q + 6]); if (dist > HERO.range + 4 || !protos[kind].tall) continue;
+        const h = D[q + 3], key = heroKey(D[q], D[q + 2]); of.set(key, modelOf(kind, D[q + 7])); cands.push({ key, dist, inView: F.see(x, D[q + 1] - e[1] + h * 0.5, z, h * 0.75 + 0.5) }); }
+      heroes = HT.select(cands, heroes, { n: HERO.n, range: HERO.range });
+      for (const key of heroes) { const M = of.get(key); if (!M) continue; M.used = now; if (M.hero || asking || pace > 9 || M.heroNot > now) continue; asking = true;
+        grow(N.VT, { ...M.desc, detail: 'hero' }, (T, err) => { asking = false; if (dead || gl.isContextLost()) return; if (!T || !T.hero) { M.heroNot = Infinity; console.warn('[plants] no hero ' + M.desc.species + ': ' + err); return; }
+          const need = T.hero.byteLength, old = [...grown].filter((m) => performance.now() - m.used > 4000).sort((a, b) => a.used - b.used); while (heroBytes + need > HERO.cap && old.length) { const m = old.shift(); gl.deleteVertexArray(m.hero.vao); gl.deleteBuffer(m.hero.b); heroBytes -= m.hero.n * 40; m.hero = null; grown.delete(m); }
+          if (heroBytes + need > HERO.cap) { M.heroNot = performance.now() + 15000; return; } M.hero = plantMesh(gl, T.hero); heroBytes += need; grown.add(M); K.stats.heroModels = grown.size; }); }
+    }
     /** What stands near, as batches: [model, level, the instances' buffer, how many, whether it is low]. see(x, y, z, r): whether it is in the picture. */
     const pool = [[], []]; let pooled = 0;
     function gather(see, coarse, sort) {
-      const by = new Map(), e = F.eye; pooled = 0;
+      const by = new Map(), e = F.eye, best = sort && heroes.size; pooled = 0;
       for (let k = 0; k < near.length; k += 3) { const D = near[k], q = near[k + 1], low = near[k + 2]; if (!low && !K.ready) continue; const h = D[q + 3], x = D[q] - e[0], y = D[q + 1] - e[1], z = D[q + 2] - e[2]; if (!see(x, y + h * 0.5, z, h * 0.75 + 0.5)) continue;
         const kind = Math.floor(D[q + 6]), r = D[q + 7], M = low ? covers[kind][Math.floor(fr(r * 57.3) * covers[kind].length)] : modelOf(kind, r); if (!M) continue;
         const d = Math.hypot(x, y, z), lod = Math.min(M.lods.length - 1, low ? Math.max(coarse, d < 24 ? 0 : 1) : Math.max(0, Math.max(coarse, d < 20 ? 0 : d < 44 ? 1 : 2) - COARSE));
-        let g = by.get(M); if (!g) by.set(M, g = [[], [], []]); g = g[lod]; g.push(D[q], D[q + 1], D[q + 2], h, D[q + 4], D[q + 5], 2 * fr(D[q + 6]), r); }
-      const out = []; for (const [M, L] of by) L.forEach((a, lod) => { if (!a.length) return; const p = pool[sort]; let buf = p[pooled]; if (!buf) buf = p[pooled] = gl.createBuffer(); pooled++; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); out.push([M, lod, buf, a.length / 8, covers.some((c) => c.includes(M))]); });
+        let g = by.get(M); if (!g) by.set(M, g = [[], [], [], []]); g = g[best && !low && M.hero && heroes.has(heroKey(D[q], D[q + 2])) ? 3 : lod]; g.push(D[q], D[q + 1], D[q + 2], h, D[q + 4], D[q + 5], 2 * fr(D[q + 6]), r); }
+      const out = []; for (const [M, L] of by) L.forEach((a, lod) => { if (!a.length) return; const p = pool[sort]; let buf = p[pooled]; if (!buf) buf = p[pooled] = gl.createBuffer(); pooled++; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); out.push([M, lod, buf, a.length / 8, covers.some((c) => c.includes(M)), lod === 3 ? M.hero : M.lods[lod]]); });
       return out;
     }
     const inst = (buf, off) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, off + 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, off + 28); };
@@ -554,8 +570,8 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
       gl.uniform1f(u.uTime, F.time % 1000); gl.uniform3fv(u.uCam, F.eye); gl.uniform3f(u.uOff, -F.eye[0], -F.eye[1], -F.eye[2]); gl.uniformMatrix3fv(u.uB, false, I3); gl.uniform2f(u.uWx, 0, 0); gl.uniform4fv(u.uShP, SH.P); gl.uniformMatrix4fv(u.uShM, false, SH.M); return u; }
     function plants(q, VP, batches) {
       if (!batches.length) return; const u = lit(q, VP); gl.uniform1f(u.uDry, 1); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.uniform1f(u.uBake, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hold.atlas); gl.uniform1i(u.uAtlas, 1);
-      for (const [M, lod, buf, n, low] of batches) { if (q === P.plant) plantUse(gl, u, M.mat, bark); gl.uniform3fv(u.uWind, M.mat.wind); if (low) { gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); gl.uniform2f(u.uSwap, 0, 0); } else { gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform2f(u.uSwap, SWAP, 1); }
-        const m = M.lods[lod]; gl.bindVertexArray(m.vao); inst(buf, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n); }
+      for (const [M, , buf, n, low, m] of batches) { if (q === P.plant) plantUse(gl, u, M.mat, bark); gl.uniform3fv(u.uWind, M.mat.wind); if (low) { gl.uniform2f(u.uFade, COVER_R * 0.78, COVER_R); gl.uniform2f(u.uSwap, 0, 0); } else { gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform2f(u.uSwap, SWAP, 1); }
+        gl.bindVertexArray(m.vao); inst(buf, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n); }
       gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
     }
 
@@ -603,7 +619,7 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     /** The plants themselves, into whatever is being drawn to. */
     K.draw = () => {
       let u, tris = 0; const S = K.stats; gl.disable(gl.CULL_FACE);
-      const l = gather(F.see, 0, 1); plants(P.plant, F.VP, l); S.near = l.reduce((a, b) => a + b[3], 0); for (const b of l) tris += b[0].lods[b[1]].n / 3 * b[3];
+      pickHeroes(); const l = gather(F.see, 0, 1); plants(P.plant, F.VP, l); S.near = l.reduce((a, b) => a + b[3], 0); S.heroes = 0; for (const b of l) { tris += b[5].n / 3 * b[3]; if (b[1] === 3) S.heroes += b[3]; }
       if (grass.length) { u = lit(P.grass, F.VP); TRK.setField(gl, u, K.trail, F.eye, 8); S.grass = 0;
         for (const t of grass) { if (!F.see(t.x - F.eye[0], t.y - F.eye[1], t.z - F.eye[2], t.r)) continue; const RG = GRASS_RINGS[t.ri], T = tpl[t.ri]; gl.uniform1f(u.uSeed, t.seed); gl.uniform4f(u.uRing, RG[1], RG[2], RG[3], RG[4]); gl.uniform4f(u.uLod, RG[5], RG[7], t.ri, 1 / F.px); gl.bindVertexArray(t.vao); gl.drawElementsInstanced(gl.TRIANGLES, T.count, gl.UNSIGNED_SHORT, 0, t.n); S.grass += t.n; tris += T.count / 3 * t.n; } }
       if (K.ready && imp) { u = lit(P.imp, F.VP); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, imp.tex); gl.uniform1i(u.uImp, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, imp.texN); gl.uniform1i(u.uImpN, 2); gl.uniform4fv(u['uTiles[0]'], imp.tiles); gl.uniform1fv(u['uSpans[0]'], imp.spans); gl.uniform2f(u.uPx, F.px, 2.5); gl.uniform2f(u.uSwap, SWAP, -1); gl.uniform4f(u.uDbg, 0, 0, 0, 0);

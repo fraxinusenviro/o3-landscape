@@ -928,6 +928,15 @@
     }));
     return out;
   }
+  /* The leaf scans (textures/leaves_*.png: ambientCG, CC0) with the baked leaves and the conifer pictures, as buildAtlas(null, scans, pics)
+   * takes them: { scans, pics, picked }. What cannot be read is left out, and stays painted. */
+  const LEAF_SCANS = { maple: ['textures/leaves_maple.png', 4, .56, [.56, .70, .52]], redmaple: ['textures/leaves_redmaple.png', 7, .6, [.80, .84, .74]], birch: ['textures/leaves_birch.png', 6, .93, [.58, .72, .46]] };
+  async function loadScans(loadImage) {
+    const scans = {};
+    await Promise.all(Object.entries(LEAF_SCANS).map(async ([k, [src, n, blade, tone]]) => { try { scans[k] = prepareScans(await loadImage(src), n, blade, tone); } catch (e) { console.warn('[trees] leaf scan not read, drawn leaves kept: ' + src); } }));
+    Object.assign(scans, await loadLeafArt(loadImage).catch(() => ({})));
+    const pics = await loadConiferPictures(loadImage).catch(() => ({})); return { scans, pics, picked: Object.keys(pics).filter((k) => pics[k].some(Boolean)) };
+  }
 
   /* BROADLEAF SPRAYS OF THE WORLD SPECIES. The same picture as the maples' (paintMapleCluster): twigs leave the middle of the
    * card, curve and fork, and carry their leaves as the species does; leaves are painted from the deepest up, each laying a
@@ -1273,6 +1282,6 @@
     return Promise.all(BARK_TILES.map(async (t) => { const [img, height] = await Promise.all([quiet(t.file), quiet(t.height)]); return img ? { img, height } : null; }));
   }
 
-  return { ATLAS_W, ATLAS_H, PX, REG, LEAF1, PX1, REG1, LEAF1_CELL, leafRegionsFor, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, NEEDLE_BRUSHES, GLAUCOUS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadLeafArt, prepareScans,
+  return { ATLAS_W, ATLAS_H, PX, REG, LEAF1, PX1, REG1, LEAF1_CELL, leafRegionsFor, SPRAYS, TUFTS, SHOOTS, LEAF_SPRAYS, LEAF_ART, PINE_TUFTS, NEEDLE_BRUSHES, GLAUCOUS, SHOOT_SPRAYS, CONIFER_PICTURES, regionsFor, buildAtlas, loadConiferPictures, loadScans, loadLeafArt, prepareScans,
     BARK_BASE, BARK_TILES, BARK_LAYERS, barkLayerOf, barkTilePixels, barkFallbackPixels, fillBarkTiles, loadBarkTiles };
 });

@@ -93,7 +93,7 @@
       // a game with an animated sky draws it behind its logo (its own sky.js)
       for (const g of games) if (g.sky) { const sc = document.createElement('script'); sc.src = '../' + g.sky; sc.onload = () => { const cv = box.querySelector(`[data-sky="${CSS.escape(g.id)}"]`); if (cv && window.OzoneSky) OzoneSky.run(cv); }; document.head.append(sc); }
       // how many designed levels each has
-      for (const g of games) { if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + (n === 1 ? ' level' : ' levels'); } catch (e) { /* the count is a nicety */ } }
+      for (const g of games) { if (g.counts) { box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`).textContent = g.counts; continue; } if (!g.levels) continue; try { const r = await fetch('../' + g.levels, { cache: 'no-cache' }); const n = ((await r.json()).levels || []).length; const el = box.querySelector(`[data-levels="${CSS.escape(g.id)}"]`); if (el) el.textContent = n + (n === 1 ? ' level' : ' levels'); } catch (e) { /* the count is a nicety */ } }
     })();
   </script>
 </body>

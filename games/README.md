@@ -29,6 +29,13 @@ games/
     SOURCES.md               where the model and the rifle picture came from
     index.html, manifest.webmanifest, zombie.js, zombie.css, logo.webp, levels/index.json
     sky.js                   the animated sky behind its logo (splash and game card; standalone WebGL; `sky: true` in the page generator)
+  pigeoncity/                a generated city, not a level: its page is NOT generated (see below)
+    index.html               written by hand: the splash, the lobby, and the scripts of the city's part of the engine
+    stage.js, nursery.js     what that part expects of app.js: a few globals, and the trees' pictures and models
+    score.js                 the points (pure; test/pigeoncity.test.js)
+    pigeon.js, pigeon.css    the lobby, the random city, and the score on the screen
+    splash.webp, logo.webp   the picture and the logo; rides.webp the vehicles
+    levels/index.json        empty: there is a new city every time
 ```
 
 ## A game's own page
@@ -42,6 +49,9 @@ the launcher opens on the game's levels with no Design choice, and a finished or
 It is **generated**: after any change to the root `index.html`, run `node tools/build-game-page.mjs`
 (`test/gamePage.test.js` fails until the pages are in step). Levels still render roads, earthworks and painting, so the
 whole engine is loaded; only its editing is hidden.
+
+**Pigeon City is the exception.** It needs the city and none of the editor, so `games/pigeoncity/index.html` is kept by hand.
+A script the city comes to need must be added there and in `sw.js`; `test/pigeoncity.test.js` checks what it can.
 
 ## Levels
 

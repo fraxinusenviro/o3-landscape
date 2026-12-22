@@ -138,7 +138,7 @@ test('the renderers build the same layers: app.js (drawn and photographed), the 
   // all three wrap and tint a tile the same way
   for (const [f, s] of [['app.js', app], ['naturekit.js', pv], ['veg/preview.js', pre]]) assert.ok(s.includes('vec2 uv=vec2(vUV.x*2.,vUV.y/30.*'), f + ' wraps the bark as the others do');
   // the baked leaves ride the scanned leaves' pass in app.js, and the atlas is sized from the atlas object everywhere
-  assert.match(app, /Object\.assign\(scans,await VegAtlas\.loadLeafArt\(loadImage\)\.catch\(\(\)=>\(\{\}\)\)\)/);
+  assert.match(app, /await VegAtlas\.loadScans\(loadImage\)/); assert.match(src('veg/atlas.js'), /Object\.assign\(scans, await loadLeafArt\(loadImage\)\.catch\(\(\) => \(\{\}\)\)\)/);
   assert.match(app, /gl\.texImage2D\(gl\.TEXTURE_2D,0,gl\.RGBA,treeAtlas\.width,treeAtlas\.height,/); assert.match(pre, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, a\.width, a\.height,/);
   for (const [f, s] of [['app.js', app], ['naturekit.js', pv], ['planetview.js', src('planetview.js')], ['veg/preview.js', pre], ['vegapp.js', src('vegapp.js')]]) assert.ok(!/\b6400\b|\b6912\b/.test(s), f + ' does not write the atlas’s height down');
 });

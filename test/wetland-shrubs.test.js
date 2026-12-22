@@ -7,7 +7,7 @@ const models = JSON.parse(read('library/index.json')).models;
 const cache = read('sw.js').toString();
 const src = read('app.js').toString();
 const parse = require('node:vm').runInNewContext(src.match(/function mul4[^\n]+/)[0] + '\n' +
-  src.slice(src.indexOf('async function parseGLB('), src.indexOf('function drawImported(')) + '\nparseGLB', { TextDecoder });
+  read('glbread.js').toString() + '\nparseGLB', { TextDecoder });
 for (const species of ['ilex_verticillata', 'viburnum_cassinoides', 'alnus_incana']) {
   test(species + ' has manually placeable shrub pairs with cached LODs', async () => {
     const variants = species === 'ilex_verticillata' ? ['a', 'b', 'winter'] : ['a', 'b'];

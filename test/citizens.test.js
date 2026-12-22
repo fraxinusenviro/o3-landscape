@@ -41,3 +41,28 @@ test('on the page, kept offline, credited, and drawn by the city', () => {
   for (const w of ['00amza', 'Elbolillo', 'CC BY 4.0']) { assert.ok(src('citizens.js').includes(w)); assert.ok(src('README.md').includes(w)); }
   assert.match(src('islandflight.js'), /CZ\.GLSL/); assert.ok(CA.STRIDE === 6);
 });
+
+// IN A CONVERSATION (2.7)
+const Zc = require('../citizens.js');
+test('whoever is talked to never stands still, and their hands go through more than one gesture', () => {
+  const swing = {};
+  for (const tone of ['polite', 'chatty', 'gruff', 'eccentric', 'unhinged']) {
+    const A = Zc.actor(tone, 11), seen = new Set(), sway = [], hand = []; let last = null;
+    for (let i = 0; i < 900; i++) {
+      const n = Zc.act(A, 1 / 60, { speaking: i < 600 }); assert.equal(n.length, 16); assert.ok([...n].every((v) => Number.isFinite(v) && Math.abs(v) < 3), tone + ' ' + [...n]);
+      if (last) for (let k = 0; k < 16; k++) assert.ok(Math.abs(n[k] - last[k]) < 0.5, 'no jump: ' + tone + ' ' + k); last = Float32Array.from(n);
+      seen.add(A.hands); sway.push(n[13]); hand.push(n[0]);
+    }
+    assert.ok(seen.size >= 4, tone + ': ' + [...seen]); assert.ok(Math.max(...sway) > 0.015 && Math.min(...sway) < -0.015); swing[tone] = Math.max(...sway);
+  }
+  assert.ok(swing.unhinged > swing.chatty && swing.chatty > swing.gruff, 'the wilder the tone, the more of it');
+  assert.equal(Zc.cue(Zc.actor('polite', 1), 'rude').hands, 'hips'); assert.equal(Zc.cue(Zc.actor('polite', 1), 'bye').hands, 'wave');
+});
+
+test('the eye goes where they fill the picture above the card', () => {
+  for (const who of [{ top: 1.8, bottom: 0.8, eye: 1.58 }, { top: 2.75, bottom: 1.2, eye: 2.4 }, { top: 1, bottom: 0.02, eye: 1.05 }]) for (const b of [0.42, 0.6, 0.72]) {
+    const q = Zc.shot(who, { a: 0.055, b }), at = (y) => (1 - 1.45 * Math.tan(Math.atan((y - who.eye) / q.d) - q.pitch)) / 2;
+    assert.ok(q.d >= 1.05 && q.d <= 4); assert.ok(Math.abs(at(who.top) - 0.055) < 0.01, 'the head at the top: ' + at(who.top)); assert.ok(at(who.bottom) < b + 0.01, 'the hands above the card: ' + at(who.bottom) + ' ' + b);
+  }
+  assert.ok(Zc.shot({ top: 1.8, bottom: 0.8, eye: 1.58 }, { a: 0.055, b: 0.7 }).d < 1.4, 'an arm’s length off');
+});

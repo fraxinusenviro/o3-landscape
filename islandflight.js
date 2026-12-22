@@ -19,7 +19,7 @@
   out float marine;
   out vec4 weights;
   uniform float clock;
-  ${CZ?CZ.GLSL:''}
+  ${CZ?CZ.GLSL:'uniform vec4 uTalk[4];vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}'}
   uniform float detailed;
   uniform vec3 vehicleOrigin;
   uniform mat3 vehicleAxes;
@@ -193,12 +193,18 @@
         if(sit&&(mat.w==3.||mat.w==5.)){gl_Position=vec4(0.,0.,2.,1.);return;}
         if(sit&&part<6.5&&abs(mat.y)>.5&&said>-1.5){mat2 rest=mat2(.8,.6,-.6,.8);q.xy=vec2(0.,1.38)+rest*(q.xy-vec2(0.,1.38));data.xy=rest*data.xy;}
         if(said<-1.5&&part<6.5&&abs(mat.y)>.5){
-          // Talking: one hand up and moving with the words, the other a little.
-          float t=-said-2.,up=mat.y>0.?.62+.2*sin(t*2.3):.12+.1*sin(t*1.7),el=mat.y>0.?1.+.3*sin(t*3.1+1.):.3;
+          // Talking: the hands go with the words (citizens.js act).
+          vec4 hand=mat.y>0.?uTalk[0]:uTalk[1];float side=sign(mat.y),up=hand.x,el=hand.y;
           mat2 low=mat2(cos(el),sin(el),-sin(el),cos(el)),all=mat2(cos(up),sin(up),-sin(up),cos(up));float fore=1.-smoothstep(1.06,1.14,pos.y);vec2 elbow=vec2(-.005,1.1);
-          q.xy=mix(q.xy,elbow+low*(q.xy-elbow),fore);data.xy=mix(data.xy,low*data.xy,fore);q.xy=vec2(0.,1.38)+all*(q.xy-vec2(0.,1.38));data.xy=all*data.xy;
+          q.xy=mix(q.xy,elbow+low*(q.xy-elbow),fore);data.xy=mix(data.xy,low*data.xy,fore);
+          vec2 y=vec2(0.,.27*side),w=vec2(1.38,.27*side);q.xz=y+turnBy(q.xz-y,-side*hand.z);data.xz=turnBy(data.xz,-side*hand.z);
+          q.xy=vec2(0.,1.38)+all*(q.xy-vec2(0.,1.38));data.xy=all*data.xy;q.yz=w+turnBy(q.yz-w,-side*hand.w);data.yz=turnBy(data.yz,-side*hand.w);
         }
-        if(said<-1.5&&pos.y>1.49)q.x+=.012*sin((-said-2.)*2.3)*(pos.y-1.45)*6.;
+        if(said<-1.5){
+          if(pos.y>1.49&&(part<6.5||part>8.5||pos.y>1.5))q.xy=vec2(0.,1.49)+turnBy(q.xy-vec2(0.,1.49),uTalk[2].x);
+          if(pos.y>.88){vec2 u=vec2(.88,0.);q.yz=u+turnBy(q.yz-u,uTalk[3].z);}
+          q.z+=uTalk[3].y*smoothstep(0.,.88,pos.y);
+        }
         if(sit){
           if(part>6.5&&mat.y!=0.&&pos.y<.95){
             mat2 thigh=mat2(-.65,.76,-.76,-.65),shin=mat2(.87,.5,-.5,.87);
@@ -265,7 +271,7 @@
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
-      if(part>29.5){relief=vec4(part,tint.z,0.,-1.);weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
+      if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.);weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
@@ -590,7 +596,9 @@
         vec3 direct=mix(vec3(.46,.58,.82),vec3(1.,.946,.85),daylight)*sceneLight;
         // Under the nature kit the paint takes the same sun, shadow and tone as what stands round it.
         float shade=nature>.5?shadowAt(delta,n).x:1.;
-        vec3 base=nature>.5?enc(pow(max(c,0.),vec3(2.2))*lit(n,nl,shade,1.)):c*sceneLight*(.47+.15*n.y+.63*nl);
+        // Whoever is talked to has a light on them from the visitor's side, the less the more sun they are in already.
+        float fill=kind==12&&relief.x>29.5?relief.z*(.25+.75*nv)*(1.-.75*nl*shade):0.;
+        vec3 base=nature>.5?enc(pow(max(c,0.),vec3(2.2))*(lit(n,nl,shade,1.)+.42*fill*lit(sun,1.,1.,1.))):c*sceneLight*(.47+.15*n.y+.63*nl+.4*fill);
         env*=mix(.72,1.,shade);direct*=shade;
         // Sample the same pools that light the road. Project the reflected
         // ray to lamp height for a moving warm highlight across glossy panels.
@@ -868,7 +876,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1091,8 +1099,13 @@
     /** The people on the street, sorted by model and by how far off they are: whole to 16 m, then two coarser levels. In the shadows'
      *  pass the coarser ones do, and none past 90 m. */
     function drawCrowd(a,ex,ey,ez){
-      const S=root.OzoneCityActivity.STRIDE,N=crowd.people.length,runs=[],shade=U!==main;
-      for(let i=0;i<a.length;i+=S){const d=Math.hypot(a[i]-ex,a[i+1]-ey,a[i+2]-ez),k=CZ.of(a[i+4]);if(d>(shade?90:480)||k<0||k>=N)continue;const l=d<16?+shade:d<46?1:2;(runs[k*3+l]=runs[k*3+l]||[]).push(i);}
+      const S=root.OzoneCityActivity.STRIDE,N=crowd.people.length,runs=[],shade=U!==main;let chat=null;
+      for(let i=0;i<a.length;i+=S){const d=Math.hypot(a[i]-ex,a[i+1]-ey,a[i+2]-ez),k=CZ.of(a[i+4]);if(d>(shade?90:480)||k<0||k>=N)continue;if(a[i+5]<-1.9&&render.acting){chat=[k,a.slice(i,i+S)];continue;} /* who is talked to: below */ const l=d<16?+shade:d<46?1:2;(runs[k*3+l]=runs[k*3+l]||[]).push(i);}
+      if(chat){
+        crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,chat[1],gl.DYNAMIC_DRAW);gl.uniform4fv(U.uTalk,render.acting);
+        if(!shade){const t=crowd.closeup(chat[0]);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.activeTexture(gl.TEXTURE0);}
+        crowdLevel(crowd.people[chat[0]],0,crowdOne,0,1);
+      }
       let n=0;for(const q of runs)if(q)n+=q.length;if(!n)return;
       const all=new Float32Array(n*S);let at=0;crowdRuns.length=0;
       runs.forEach((q,r)=>{if(!q)return;crowdRuns.push([r,at/S,q.length]);for(const i of q){for(let j=0;j<S;j++)all[at+j]=a[i+j];at+=S;}});
@@ -1115,7 +1128,7 @@
         const split=root.OzoneCityActivity.splitDistance(data[key],staging[key],ex,ez,radius,key==='people'?root.OzoneCityActivity.STRIDE:root.OzoneCityActivity.RIDE);
         staging[key]=split.buffer;data[key]=split.near;data[far]=split.far;
       }
-      gl.uniform1i(U.kind,12);
+      gl.uniform1i(U.kind,12);if(render.acting)gl.uniform4fv(U.uTalk,render.acting);
       for(const m of street){
         const still=['lamps','balcony','awning','unit','planter'].includes(m.source);
         if(!still||moved){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,data[m.source],gl.DYNAMIC_DRAW);m.count=data[m.source].length/m.stride;}
@@ -1231,7 +1244,7 @@
           root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt);
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
-          loose.add(r.spawn);
+          loose.add(r.spawn);{const n=r.spawn.filter(b=>b.kind==='car').length;if(n){pile.n+=n;pile.t=9;}}
           const top=r.hits.reduce((a,h)=>h.speed>a.speed?h:a);
           startle=Math.max(startle,10+top.speed*2.4);
           const odd=top.kind==='person'&&CZ&&CZ.of(top.variant)>=0&&CZ.CAST[CZ.of(top.variant)].odd;
@@ -1239,11 +1252,28 @@
         }
       }
       if(s.mode==='walk')kick(s);
-      loose.update(dt,s.x,s.z);
+      const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025));
+      pileUp(s,dt);
       obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
       for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
       // Graphics of bodies that are gone.
       for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib);}looseGfx.delete(id);}
+    }
+    /* PILE-UPS (2.7). What has been struck strikes in its turn (cityphysics.js cascade): traffic, parked cars, people, lamps and
+     * furniture; and traffic that cannot stop in time runs into a wreck. Only round what is loose, and near the visitor. */
+    const pile={n:0,t:0,told:false};
+    function pileUp(s,dt){
+      pile.t-=dt;if(pile.t<=0){pile.n=0;pile.told=false;}else if(pile.told&&pile.t>4)s.message='Pile-up: '+pile.n+' vehicles.';
+      const all=loose.bodies.filter(b=>b.mode==='rigid'&&!(b.kind==='prop'&&b.m<60)&&Math.hypot(b.c[0]-s.x,b.c[2]-s.z)<160);if(!all.length)return;
+      const quick=all.filter(b=>!b.asleep&&Math.hypot(b.v[0],b.v[2])>.4),L=quick.length?quick:all.filter(b=>b.kind!=='person');if(!L.length)return;
+      let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of L){x0=Math.min(x0,b.c[0]);x1=Math.max(x1,b.c[0]);z0=Math.min(z0,b.c[2]);z1=Math.max(z1,b.c[2]);}
+      const x=(x0+x1)/2,z=(z0+z1)/2,r=Math.max(x1-x0,z1-z0)/2+16,things=life?life.near(x,z,r,!quick.length):[];if(works&&quick.length)things.push(...WK.near(g,x,z,Math.min(r,70),groundY));
+      const k=PH.cascade(quick.length?all:L,things,{zest:(g.city?.settings?.mayhem||0)/100});if(!k.hits.length)return;
+      for(const ref of k.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
+      loose.add(k.spawn);
+      const top=k.hits.reduce((a,h)=>h.speed>a.speed?h:a),cars=k.spawn.filter(b=>b.kind==='car').length;startle=Math.max(startle,8+top.speed*2);
+      if(top.speed>2)root.OzoneAudio?.impact?.(k.hits.some(h=>h.kind==='person'),k.jolt*.8);
+      if(cars){pile.n+=cars;pile.t=9;}if(cars)pile.told=pile.n>1;
     }
     function drawLoose(full){
       if(!loose||!loose.bodies.length)return;
@@ -1846,14 +1876,14 @@
       .is-trip .talk-open{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);height:44px;padding:0 20px;font-size:15px;background:#10241fe6;border-radius:22px;z-index:5}
       .is-trip .talk{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:min(780px,calc(100% - 28px));box-sizing:border-box;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='330' height='130' fill='none' stroke='%23c9ef7e' stroke-opacity='.17'%3E%3Cpath d='M251 20L257 23L261 26L261 28L258 30L252 31L242 32L232 34L221 37L211 39L204 41L200 42L198 42L198 40L199 38L199 34L198 31L195 28L190 25L184 22L177 20L171 17L167 14L167 11L170 7L176 4L186 1L196 0L207 0L217 1L224 3L228 4L230 5L230 6L229 7L229 7L230 8L233 10L238 13L244 16L251 20zM296 20L300 26L298 31L292 35L282 38L269 40L254 44L239 48L227 53L216 57L209 61L203 62L199 61L195 58L189 52L182 46L172 40L161 34L150 29L140 25L132 20L128 15L130 9L136 2L146 -5L159 -11L174 -15L189 -16L201 -16L212 -14L219 -11L225 -9L229 -7L233 -7L239 -6L246 -5L256 -3L267 1L278 7L288 13L296 20zM336 20L335 29L328 35L317 41L302 45L286 50L269 56L254 62L240 70L229 76L218 81L208 82L197 80L185 74L170 66L154 56L137 48L121 40L107 33L97 27L92 20L93 12L100 3L111 -7L126 -17L142 -25L159 -30L174 -32L188 -31L199 -28L210 -25L220 -22L231 -21L243 -20L258 -20L274 -18L291 -14L307 -8L321 0L331 10L336 20zM369 20L365 31L355 40L342 46L326 53L309 60L291 68L274 78L258 88L241 97L224 102L206 102L186 98L165 89L142 78L120 66L100 55L82 46L69 37L61 29L59 20L63 9L73 -3L86 -17L102 -29L119 -39L137 -44L154 -46L170 -44L187 -41L204 -37L222 -35L242 -34L263 -35L286 -35L308 -32L328 -27L346 -18L359 -6L367 7L369 20zM400 20L396 33L386 43L373 52L356 61L336 70L315 82L293 95L270 108L246 118L221 123L194 122L167 115L140 103L114 89L89 75L67 62L49 51L36 42L29 32L28 20L32 6L42 -10L55 -26L72 -41L92 -52L113 -58L135 -59L158 -56L182 -53L207 -50L234 -49L261 -49L288 -51L314 -51L339 -47L361 -39L379 -27L392 -12L399 5L400 20zM436 20L432 35L422 47L406 58L385 69L360 82L333 97L303 114L273 129L242 139L211 144L180 141L150 131L120 116L91 99L64 83L40 69L20 58L4 46L-5 34L-8 20L-4 3L6 -17L22 -36L43 -52L68 -64L95 -70L125 -70L155 -68L186 -64L217 -63L248 -63L278 -66L308 -68L337 -68L364 -63L388 -52L408 -36L424 -17L433 2L436 20z'/%3E%3C/svg%3E") no-repeat right 0 top 0,#11241ff5;border:1px solid #c9ef7ecc;border-radius:16px;padding:14px 16px 16px;z-index:6;font:18px/1.42 "DM Sans",Lato,system-ui,sans-serif;color:#f1f6f2;box-shadow:0 10px 34px #0007}
       .is-trip .talk.brief{width:min(560px,calc(100% - 28px))}
-      .is-trip .talk-face{width:68px;height:68px;flex:0 0 auto;border-radius:50%;border:2px solid #c9ef7e;box-sizing:border-box;background:#1d3a33}
+      .is-trip .talk-face{width:50px;height:50px;flex:0 0 auto;border-radius:50%;border:2px solid #c9ef7e;box-sizing:border-box;background:#1d3a33}
       .is-trip .talk header{display:flex;align-items:center;gap:15px}.is-trip .talk-name{flex:1;min-width:0;display:flex;flex-direction:column}
-      .is-trip .talk-who{font-size:23px;line-height:1.25;font-weight:700;letter-spacing:.1px;color:#fff}.is-trip .talk-trade{font-size:17px;line-height:1.3;color:#c9ef7e}
+      .is-trip .talk-who{font-size:20px;line-height:1.2;font-weight:700;letter-spacing:.1px;color:#fff}.is-trip .talk-trade{font-size:15px;line-height:1.25;color:#c9ef7e}
       .is-trip .talk .talk-end{width:36px;height:36px;min-width:36px;padding:0;border:1px solid #ffffff2e;border-radius:50%;background:#0b1a16b3;align-self:flex-start;display:grid;place-items:center}.is-trip .talk-end svg{width:15px;height:15px;stroke:#fff;stroke-width:2.2;stroke-linecap:round;fill:none}
-      .is-trip .talk-line{margin:10px 5px 14px;min-height:2.84em}.is-trip .talk.brief .talk-line{min-height:1.42em;margin-bottom:3px}.is-trip .talk-line b{color:#c9ef7e;font-weight:700}
+      .is-trip .talk-line{margin:7px 5px 10px;min-height:1.42em}.is-trip .talk.brief .talk-line{min-height:1.42em;margin-bottom:3px}.is-trip .talk-line b{color:#c9ef7e;font-weight:700}
       .is-trip .talk-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
-      .is-trip .talk-choices{display:grid;grid-template-columns:repeat(4,auto);gap:10px}.is-trip .talk-choices:empty{display:none}
-      .is-trip .talk-choices button{display:flex;align-items:center;gap:8px;height:auto;min-height:46px;min-width:0;padding:7px 12px;border:1px solid #7fa79770;border-radius:9px;background:#0d1d19c9;color:#f1f6f2;font:600 15px/1.2 "DM Sans",Lato,system-ui,sans-serif;text-align:left}
+      .is-trip .talk-choices{display:grid;grid-template-columns:repeat(4,auto);gap:8px}.is-trip .talk-choices:empty{display:none}
+      .is-trip .talk-choices button{display:flex;align-items:center;gap:8px;height:auto;min-height:42px;min-width:0;padding:4px 12px;border:1px solid #7fa79770;border-radius:9px;background:#0d1d19c9;color:#f1f6f2;font:600 15px/1.2 "DM Sans",Lato,system-ui,sans-serif;text-align:left}
       .is-trip .talk-choices button span{flex:1;text-align:center}@media(min-width:761px){.is-trip .talk-choices button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}.is-trip .talk-choices svg{width:25px;height:25px;flex:0 0 auto;fill:none;stroke:#c9ef7e;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
       @media(hover:hover){.is-trip .talk-choices button:hover{border-color:#c9ef7e;background:#1a352d}}
       .is-trip .talk-choices button.on{background:#c9ef7e;border-color:#c9ef7e;color:#10201b}.is-trip .talk-choices button.on svg{stroke:#10201b}
@@ -1869,7 +1899,8 @@
       .is-trip .city-rows .cc-row{font-size:13px;color:#cfe0d7;margin:8px 0}.is-trip .city-rows .cc-row select,.is-trip .city-rows .cc-row input[type=number]{height:32px;font-size:13px;max-width:170px;box-sizing:border-box}
       .is-trip .city-note{margin:8px 0;min-height:2.6em;color:#a9c4b8;line-height:1.35}.is-trip .city-panel footer{display:flex;gap:8px}.is-trip .city-panel footer button{flex:1;height:40px;font-size:13px}
       .is-trip button:disabled{opacity:.5;cursor:default}
-      .is-trip.talking .pad,.is-trip.talking .talk-open,.is-trip.talking .keyboard-tips,.is-trip.talking .rider-picker{display:none}
+      .is-trip.talking .pad,.is-trip.talking .talk-open,.is-trip.talking .keyboard-tips,.is-trip.talking .rider-picker,.is-trip.talking .lift,.is-trip.talking .hint,.is-trip.talking .city-panel{display:none}
+      .is-trip nav,.is-trip .chart,.is-trip .zoom,.is-trip .city-open{transition:opacity .3s}.is-trip.talking nav,.is-trip.talking .chart,.is-trip.talking .zoom,.is-trip.talking .city-open{opacity:0;pointer-events:none}
       @media(pointer:coarse){.is-trip .city-open{height:40px;padding:0 14px}}
       @media(max-height:510px){.is-trip .talk{bottom:52px;padding:8px 12px;font-size:15px}.is-trip .talk-line{min-height:0;margin:4px 2px 7px}.is-trip .talk-face{width:42px;height:42px}.is-trip .talk-who{font-size:17px}.is-trip .talk-trade{font-size:13px}.is-trip .talk-choices{grid-template-columns:repeat(4,1fr);gap:6px}.is-trip .talk-choices button{min-height:38px;font-size:13px;padding:4px 8px}.is-trip .city-open{top:78px;right:120px}.is-trip .city-panel{top:12px;bottom:12px}.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
@@ -2172,13 +2203,13 @@
         $('.talk-choices').replaceChildren(...(c.brief?[]:c.over?[{id:'bye',label:'Walk on'}]:c.choices).map((q,i)=>{
           const b=document.createElement('button'),t=document.createElement('span');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(TALK_ICONS[q.id]||'')+'</svg>';t.textContent=q.label;b.append(t);b.title=q.label+' ('+(i+1)+')';b.setAttribute('aria-keyshortcuts',i+1);if(!c.over&&q.id===c.chosen)b.className='on';b.onclick=()=>pickLine(i);return b;}));
       };
-      const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;chat.talk.choose(i);say();canvas.focus({preventScroll:true});};
-      const endTalk=()=>{if(!chat)return;const o=chat.o;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
+      const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;if(chat.actor)CZ.cue(chat.actor,chat.talk.choices[i].id);chat.talk.choose(i);say();canvas.focus({preventScroll:true});};
+      const endTalk=()=>{if(!chat)return;const o=chat.o;render.acting=null;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
       const startTalk=q=>{
         if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
-        chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5};
+        chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5,sx:s.x,sz:s.z,seen:-1,band:null,d:0,actor:CZ&&!o.beast&&o.cast>=0?CZ.actor(P.tone,P.seed):null};
         $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
-        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);}catch(e){$('.talk-face').hidden=true;}
+        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').ozFace=-1;$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);}catch(e){$('.talk-face').hidden=true;}
         box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
       };
       call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
@@ -2191,14 +2222,32 @@
         if(s.mode==='walk'&&e.code==='KeyE'&&near){if(!e.repeat)startTalk(near);return true;}
         return false;
       };
+      /* THE CONVERSATION'S OWN VIEW (2.7). The eye leaves the visitor's head and goes to a metre or so from whoever is talked to, a
+       * little to one side, so that they fill the picture above the card (citizens.js shot); looking about goes round them. The
+       * visitor stays where they are: draw() lends this view to the picture (through) and gives it back when the talk is over. */
+      function frameThem(dt,time){
+        const c=chat,o=c.o;
+        if(!c.band||time-c.seen>160){c.seen=time;const r=canvas.getBoundingClientRect(),q=box.getBoundingClientRect(),H=Math.max(1,r.height);c.band={a:r.width<=760&&r.height>r.width?.2:.055,b:Math.max(.3,(q.top-r.top)/H-.012)};}
+        const v=o.variant||0,m=!o.beast&&render.crowd?.on&&render.crowd.people[o.cast],tall=m?m.height*(.96+.08*(v*.37%1)):1.76,K=o.beast&&BE.KINDS[o.beast];
+        const who=K?{top:K.head[1]+(o.beast==='goat'?.5:.25),bottom:0,eye:K.head[1]+.35,near:K.he[0]+.6+K.head[1]*.85}:c.sit?{top:.57*tall,bottom:.02,eye:.62*tall}:{top:tall+.05,bottom:.45*tall,eye:.9*tall};
+        const F=(CZ||{shot:()=>({d:1.5,pitch:0})}).shot(who,c.band),e=c.d?1-Math.exp(-dt*6):1;c.d=(c.d||0)+(F.d-(c.d||0))*e;c.p=(c.p||0)+(F.pitch-(c.p||0))*e;
+        const to=Math.atan2(c.x-s.x,-(c.z-s.z)),round=c.turn>0?0:Math.max(-.75,Math.min(.75,Math.atan2(Math.sin(s.yaw-to),Math.cos(s.yaw-to))));
+        const at=(a,d)=>[c.x+Math.cos(a)*d,c.z+Math.sin(a)*d],h=Math.atan2(s.z-c.z,s.x-c.x);let a=h+.17+round,p=at(a,c.d);
+        if(surface.wallHit(p[0],p[1],.2)){a=h;p=at(a,Math.min(c.d,Math.max(.8,Math.hypot(s.x-c.x,s.z-c.z))));}
+        const V=s.through||(s.through={k:0});V.on=true;V.x=p[0];V.z=p[1];V.y=c.y+who.eye;V.yaw=Math.atan2(-Math.cos(a),Math.sin(a));V.pitch=c.p;
+      }
       let looked=0;
       talkTick=(dt,time)=>{
+        if(s.through&&!chat)s.through.on=false;
+        if(chat&&chat.o.struck)endTalk();
         if(chat){
           const o=chat.o,dx=s.x-chat.x,dz=s.z-chat.z;
-          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||(o.beast?o.prop.off?.size:!life.agents.people.includes(o)&&!life.agents.stay.includes(o))){endTalk();return;}
+          if(s.mode!=='walk'||Math.hypot(s.x-chat.sx,s.z-chat.sz)>1.3||Math.hypot(dx,dz)>6.5||(o.beast?o.prop.off?.size:!life.agents.people.includes(o)&&!life.agents.stay.includes(o))){endTalk();return;}
           const h=Math.atan2(dz,dx),t=o.talk;t.h+=Math.atan2(Math.sin(h-t.h),Math.cos(h-t.h))*Math.min(1,dt*6);
           const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);tell();t.t=(t.t+dt)%62.8;}
           else if(chat.talk.brief&&(chat.rest+=dt)>2.6+line.length*.045){endTalk();return;} // they have said it, and go on
+          if(chat.actor)render.acting=CZ.act(chat.actor,dt,{speaking:chat.said<line.length,sit:chat.sit});
+          frameThem(dt,time);
           if(chat.turn>0){ // the visitor turns to them, once
             chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+(o.beast?BE.KINDS[o.beast].head[1]-.8:chat.sit?.85:1.55)-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
           }
@@ -2373,7 +2422,12 @@
       {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
       if(render.collide)render.collide(ctl,dt);
       talkTick(Math.min(dt,.1),time);
-      render(s,time,full,chase);
+      const V=s.through;if(V)V.k=Math.max(0,Math.min(1,V.k+Math.min(dt,.1)*(V.on?1.9:-2.6)));
+      if(V&&V.k>0&&s.mode==='walk'){ // seen from the conversation's place, or on the way there or back
+        const was={x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch,eyeY:s.eyeY,seeWalker:s.seeWalker},k=V.k*V.k*(3-2*V.k),mix=(a,b)=>a+(b-a)*k;
+        s.x=mix(was.x,V.x);s.z=mix(was.z,V.z);s.y=mix(was.y,V.y);s.eyeY=mix(was.eyeY??was.y,V.y);s.yaw=was.yaw+Math.atan2(Math.sin(V.yaw-was.yaw),Math.cos(V.yaw-was.yaw))*k;s.pitch=mix(was.pitch,V.pitch);s.seeWalker=false;
+        try{render(s,time,full,chase);}finally{Object.assign(s,was);}
+      }else{if(V&&!V.on)s.through=null;render(s,time,full,chase);}
       if(root.OzoneBench){
         const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;
         if(R){benchInfo.tiles=R.tiles;benchInfo.chunks=R.chunks;benchInfo.queued=R.queued;}

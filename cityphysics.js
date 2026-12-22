@@ -84,6 +84,8 @@
     b.R=orthonormal(b.R.map((v,i)=>v+dR[i]*dt));
     // The world inverse inertia, applied: R · diag(invI) · Rᵀ · x.
     const Iinv=x=>{const q=applyT(b.R,x);return apply(b.R,[q[0]*b.invI[0],q[1]*b.invI[1],q[2]*b.invI[2]]);};
+    // A car on its wheels rolls along its length and drags across it.
+    const go=Math.hypot(b.v[0],b.v[2]),mu=b.kind==='car'&&b.R[4]>.85&&go>.05?b.mu*(.3+.7*Math.abs(b.v[0]*b.R[2]+b.v[2]*b.R[8])/go):b.mu;
     let contacts=0,lift=0;
     for(const s of CORNERS){
       const r=apply(b.R,[s[0]*b.he[0],s[1]*b.he[1],s[2]*b.he[2]]),p=[b.c[0]+r[0],b.c[1]+r[1],b.c[2]+r[2]];
@@ -98,7 +100,7 @@
         // Friction at the corner: against its sliding, at most mu times the push.
         const vq=[b.v[0]+W[1]*r[2]-W[2]*r[1],0,b.v[2]+W[0]*r[1]-W[1]*r[0]],vt=Math.hypot(vq[0],vq[2]);
         if(vt>1e-4){
-          const t=[vq[0]/vt,0,vq[2]/vt],rt=cross(r,t),kt=1/b.m+dot(cross(Iinv(rt),r),t),jt=-Math.min(vt/kt,b.mu*j);
+          const t=[vq[0]/vt,0,vq[2]/vt],rt=cross(r,t),kt=1/b.m+dot(cross(Iinv(rt),r),t),jt=-Math.min(vt/kt,mu*j);
           for(let i=0;i<3;i++)b.v[i]+=jt*t[i]/b.m;
           const dw2=Iinv(cross(r,t.map(v=>v*jt)));for(let i=0;i<3;i++)W[i]+=dw2[i];
         }
@@ -108,16 +110,16 @@
       b.c[1]+=lift*.8;const wm=Math.hypot(...W),d=Math.exp(b.kind==='prop'?-(1.5+Math.min(6,b.age*.8))*dt:-(b.kind==='person'?4:2.2)*Math.min(1,wm/4)*dt); // a fast spin is braked; a slow topple is left to finish
       for(let i=0;i<3;i++)W[i]*=d;
       // Sliding on the ground: Coulomb friction on the whole body, so it comes to rest however it lies.
-      const sp=Math.hypot(b.v[0],b.v[2]),dec=b.mu*G*dt*Math.min(1,contacts/(b.kind==='prop'?1:3));
+      const sp=Math.hypot(b.v[0],b.v[2]),dec=mu*G*dt*Math.min(1,contacts/(b.kind==='prop'?1:3));
       if(sp>0){const k=Math.max(0,sp-dec)/sp;b.v[0]*=k;b.v[2]*=k;}
     }
     // Walls: out of them, and the velocity into them turned back.
     if(env.wall){const n=env.wall(b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.8);if(n&&n.depth>0){
       b.c[0]+=n.nx*n.depth;b.c[2]+=n.nz*n.depth;const vn=b.v[0]*n.nx+b.v[2]*n.nz;if(vn<0){b.v[0]-=1.3*vn*n.nx;b.v[2]-=1.3*vn*n.nz;W[1]*=.6;}}}
     // At rest: slow and touching the ground for a while.
-    const slack=b.kind==='prop'?1+b.age*.12:1,moving=Math.hypot(...b.v)>.3*slack||Math.hypot(...W)>.6*slack; // a light thing may rock for ever: less so the longer it has
-    b.still=contacts>=2&&!moving?b.still+dt:0;
-    if(b.still>(contacts>=3?.8:2.5)){b.asleep=true;b.v=[0,0,0];b.w=[0,0,0];}
+    const slack=b.kind==='prop'?1+b.age*.12:1,moving=Math.hypot(b.v[0],b.held?0:b.v[1],b.v[2])>.3*slack||Math.hypot(...W)>.6*slack; // a light thing may rock for ever: less so the longer it has
+    b.still=(contacts>=2||b.held)&&!moving?b.still+dt:0;
+    if(b.still>(contacts>=3||b.held?.8:2.5)){b.asleep=true;b.v=[0,0,0];b.w=[0,0,0];}
   }
   /** One step of a hinge: θ'' = (3g/2L) sin θ, a rod falling about its foot, until it lies on the ground. */
   function stepHinge(b,dt,env){
@@ -151,7 +153,7 @@
   }
   /** Masses of what is hit (kg); Infinity: does not move (a bus or a tram on its route). */
   const MASS={car:1350,parked:1350,person:75,lamp:160,bus:Infinity,tram:Infinity,body:0};
-  const LAMP_SNAP=2.5;
+  const LAMP_SNAP=2.5,TALL={car:1.5,parked:1.5,person:1.75,lamp:6.4,bus:3.1,tram:3.4};
   /**
    * What the vehicle P {x, z, yaw, speed, slip, yawRate, half: [half width, half length], mass} hits among the things near
    * it: [{kind: 'car'|'parked'|'person'|'lamp'|'bus'|'tram', x, y, z, h, vx, vz, len, ref}] and the loose bodies. Returns
@@ -161,6 +163,7 @@
   function collide(P,things,bodies,rnd=Math.random){
     const out={dv:[0,0],along:0,jolt:0,spawn:[],remove:[],hits:[]};
     const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=Math.sin(P.yaw);
+    const loose=!!P.body,slow=loose&&Math.hypot(P.speed,P.slip)<1.5; // a wreck does the hitting (cascade)
     let vx=P.speed*fx+P.slip*rx,vz=P.speed*fz+P.slip*rz;
     const A=P.half[1]*.62,R=P.half[0],mine=[A,0,-A].map(a=>[P.x+fx*a,P.z+fz*a,R,a]);
     const touch=list=>{let best=null;for(const [px,pz,pr,a] of mine)for(const [qx,qz,qr] of list){const d=Math.hypot(qx-px,qz-pz),depth=pr+qr-d;if(depth>0&&(!best||depth>best.depth))best={depth,nx:(qx-px)/(d||1),nz:(qz-pz)/(d||1),along:a,x:(px+qx)/2,z:(pz+qz)/2};}return best;};
@@ -178,12 +181,15 @@
       knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,.15);out.hits.push({kind:'wreck',speed:-rel});
     }
     for(const t of things){
+      if(loose&&(t.done||P.low>t.y+(TALL[t.kind]||t.he&&t.he[1]*2||2)||P.high<t.y-.3||slow&&t.kind==='person'))continue;
       if(Math.hypot(t.x-P.x,t.z-P.z)>P.half[1]+(t.len||2.2)+14)continue;
       const c=touch(circles(t.x,t.z,t.h,t.kind==='parked'?'car':t.kind,t.len,t.he));
       if(!c)continue;
       const tvx=t.vx||0,tvz=t.vz||0,rel=(tvx-vx)*c.nx+(tvz-vz)*c.nz;
       if(rel>=0)continue;
-      const closing=-rel,m=MASS[t.kind];
+      const closing=-rel,m=MASS[t.kind],M=m===undefined?t.m:m;
+      // What a wreck touches softly, or is too light to move, stands, and the wreck is stopped by it.
+      if(loose&&m!==Infinity&&(closing<1.2||1.22*closing/(1+M/P.mass)<(t.kind==='person'?.8:.7)||t.kind==='lamp'&&P.mass<400)){knock(rel*c.nx,rel*c.nz,c.along,0);continue;}
       if(m===Infinity){ // a bus or a tram: the vehicle comes off it
         knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.35);
         out.hits.push({kind:t.kind,speed:closing});continue;
@@ -235,6 +241,7 @@
       }
       out.spawn.push(b);
     }
+    if(loose)for(const t of things)if(out.remove.includes(t.ref)&&t.ref)t.done=true;
     // Mayhem (P.zest, 0..1): what is struck goes further, higher and turns over more than it would.
     if(P.zest>0&&out.spawn.length){
       const z=P.zest,hit=out.hits.reduce((a,h)=>Math.max(a,h.speed||0),0);
@@ -242,6 +249,61 @@
         const far=1+.55*z;b.v[0]*=far;b.v[2]*=far;b.v[1]+=z*Math.min(7,(hit-4)*.42)*(b.kind==='car'?.7:1);
         for(let i=0;i<3;i++)b.w[i]=clamp(b.w[i]*(1+z),-16,16);
       }
+    }
+    return out;
+  }
+  /* PILE-UPS (2.7). What has been struck strikes in its turn. foot() is how a body lies in plan, whichever way up it is. */
+  function foot(b){
+    const A=[0,1,2].map(i=>({x:b.R[i]*b.he[i],y:b.R[3+i]*b.he[i],z:b.R[6+i]*b.he[i]})),L=A.reduce((a,q)=>Math.hypot(q.x,q.z)>Math.hypot(a.x,a.z)?q:a),long=Math.hypot(L.x,L.z),h=Math.atan2(L.z,L.x);
+    let wide=0,up=0;for(const q of A){if(q!==L)wide+=(q.z*Math.cos(h)-q.x*Math.sin(h))**2;up+=Math.abs(q.y);}
+    return {h,long,wide:Math.max(.06,Math.sqrt(wide)),low:b.c[1]-up,high:b.c[1]+up};
+  }
+  const reach=b=>Math.hypot(b.he[0],b.he[1],b.he[2]);
+  /** Two loose bodies that touch: pushed apart, and knocked on (with spin) if they were closing. → the closing speed, m/s. */
+  function clash(a,b,rnd=Math.random){
+    const fa=foot(a),fb=foot(b),over=Math.min(fa.high,fb.high)-Math.max(fa.low,fb.low);if(over<=.02)return 0;
+    let c=null;
+    for(const [px,pz,pr] of circles(a.c[0],a.c[2],fa.h,'prop',0,[fa.long,0,fa.wide]))for(const [qx,qz,qr] of circles(b.c[0],b.c[2],fb.h,'prop',0,[fb.long,0,fb.wide])){
+      const d=Math.hypot(qx-px,qz-pz),depth=pr+qr-d;if(depth>0&&(!c||depth>c.depth))c={depth,nx:d>1e-4?(qx-px)/d:1,nz:d>1e-4?(qz-pz)/d:0,x:px+(qx-px)*pr/(pr+qr),z:pz+(qz-pz)*pr/(pr+qr)};}
+    if(!c)return 0;
+    const wa=a.asleep?0:1/a.m,wb=b.asleep?0:1/b.m;
+    if(over<c.depth&&over<.45&&Math.abs(a.c[1]-b.c[1])>.3){ // one on the other: held up, and dragged to its speed
+      const [top,low]=a.c[1]>b.c[1]?[a,b]:[b,a];if(top.asleep)return 0;
+      const fall=low.v[1]-top.v[1];top.c[1]+=Math.min(.12,Math.max(0,over-.04)*.7);if(fall>0)top.v[1]=low.v[1]+(fall>2?.18*fall:0);
+      for(const i of [0,2])top.v[i]+=(low.v[i]-top.v[i])*.08;for(let i=0;i<3;i++)top.w[i]*=.93;
+      top.held=true;if(fall>2.5&&low.asleep&&top.m>low.m*.2){low.asleep=false;low.still=0;low.age=0;}
+      return fall>2.5?fall:0;
+    }
+    if(wa+wb===0)return 0;
+    const apart=Math.min(.22,c.depth*.6)/(wa+wb);
+    a.c[0]-=c.nx*apart*wa;a.c[2]-=c.nz*apart*wa;b.c[0]+=c.nx*apart*wb;b.c[2]+=c.nz*apart*wb;
+    const n=[c.nx,0,c.nz],p=[c.x,(Math.min(fa.high,fb.high)+Math.max(fa.low,fb.low))/2,c.z],ra=p.map((v,i)=>v-a.c[i]),rb=p.map((v,i)=>v-b.c[i]);
+    const at=(q,r)=>{const u=cross(q.w,r);return q.v.map((v,i)=>v+u[i]);},inv=(q,x)=>{const u=applyT(q.R,x);return apply(q.R,u.map((v,i)=>v*q.invI[i]));};
+    const va=at(a,ra),vb=at(b,rb),rel=(vb[0]-va[0])*n[0]+(vb[2]-va[2])*n[2];if(rel>=-.05)return 0;
+    const k=1/a.m+1/b.m+dot(cross(inv(a,cross(ra,n)),ra),n)+dot(cross(inv(b,cross(rb,n)),rb),n),j=-(1+Math.min(a.e,b.e)+.04)*rel/k;
+    const slide=[vb[0]-va[0]-rel*n[0],0,vb[2]-va[2]-rel*n[2]],vt=Math.hypot(...slide),jt=vt>1e-3?-Math.min(.3*j,vt/k)/vt:0,J=[j*n[0]+jt*slide[0],0,j*n[2]+jt*slide[2]];
+    for(const [q,r,s] of [[a,ra,-1],[b,rb,1]]){
+      const dv=j/q.m;if(q.asleep&&dv<.15)continue;q.asleep=false;q.still=0;if(dv>1)q.age=0;
+      const dw=inv(q,cross(r,J));for(let i=0;i<3;i++){q.v[i]+=s*J[i]/q.m;q.w[i]=clamp(q.w[i]+s*dw[i],-14,14);}
+      if(dv>3.5&&q.kind==='car'){q.v[1]+=Math.min(3.5,(dv-3)*.4);q.w[0]+=(rnd()-.5)*dv*.3;q.w[2]+=(rnd()-.5)*dv*.3;} // a hard one lifts it
+    }
+    return -rel;
+  }
+  /** What the loose bodies hit among the things of the street (as collide() takes them): each knocks as a vehicle of its own mass
+   *  would. → { spawn, remove, hits, jolt }; a thing struck is loose from then on, and strikes the next. */
+  function cascade(bodies,things,o={}){
+    const out={spawn:[],remove:[],hits:[],jolt:0};
+    for(const b of bodies){
+      if(b.mode!=='rigid'||b.kind==='prop'&&b.m<60)continue;
+      const r=reach(b),v=Math.hypot(b.v[0],b.v[2]),near=things.filter(t=>!t.done&&(v>.4||Math.hypot(t.vx||0,t.vz||0)>2)&&Math.hypot(t.x-b.c[0],t.z-b.c[2])<r+(t.len||2.2)+1);
+      if(!near.length)continue;
+      const f=foot(b),c=Math.cos(f.h),s=Math.sin(f.h);
+      const k=collide({body:true,x:b.c[0],y:f.low,z:b.c[2],low:f.low,high:f.high,yaw:f.h+Math.PI/2,speed:b.v[0]*c+b.v[2]*s,slip:b.v[2]*c-b.v[0]*s,half:[f.wide,f.long],mass:b.m,zest:(o.zest||0)*.6},near,[],o.rnd);
+      if(k.dv[0]||k.dv[1]){
+        b.v[0]+=k.dv[0];b.v[2]+=k.dv[1];if(Math.hypot(...k.dv)>.3){b.asleep=false;b.still=0;}
+        b.w[1]=clamp(b.w[1]+(c*k.dv[1]-s*k.dv[0])*-k.along*.3,-9,9); // struck ahead of its middle, it swings
+      }
+      out.spawn.push(...k.spawn);out.remove.push(...k.remove);out.hits.push(...k.hits);out.jolt=Math.max(out.jolt,k.jolt);
     }
     return out;
   }
@@ -254,9 +316,15 @@
       dt=clamp(dt,0,.05);
       for(let k=bodies.length-1;k>=0;k--){const b=bodies[k];
         if(Math.hypot(b.c[0]-cx,b.c[2]-cz)>600||b.asleep&&b.age>(b.kind==='person'?40:240)){bodies.splice(k,1);continue;}
-        step(b,dt,env);}
+        step(b,dt,env);b.held=false;}
+      // Between themselves: a wreck into a wreck, a body into a bin. Small things do not trouble each other.
+      let hard=0;
+      for(let i=1;i<bodies.length;i++){const a=bodies[i];if(a.mode!=='rigid')continue;const ra=reach(a);
+        for(let j=0;j<i;j++){const b=bodies[j];if(b.mode!=='rigid'||a.asleep&&b.asleep||a.m<60&&b.m<60)continue;
+          const d=ra+reach(b);if(Math.abs(a.c[0]-b.c[0])<d&&Math.abs(a.c[2]-b.c[2])<d&&Math.abs(a.c[1]-b.c[1])<d)hard=Math.max(hard,clash(a,b,o.rnd));}}
+      return hard;
     }
     return {bodies,add,update,clear:()=>bodies.length=0};
   }
-  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
+  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
 });

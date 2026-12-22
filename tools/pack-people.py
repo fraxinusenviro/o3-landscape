@@ -102,6 +102,9 @@ def rig(name, P, N, F):
         out = R0[far & (y > .3 * H)]; c = out.mean(0); d = np.linalg.svd(out - c)[2][0]; d = d * np.sign(d[2] * s)
         zs = .102 * H; k = (zs * s - c[2]) / d[2]; S = c + d * k; S[1] = np.clip(S[1], .74 * H, .835 * H); L = np.linalg.norm(T - S); u = (R0 - S) @ (T - S) / L
         g = along(R0, F, tip) / L; a = 1 - smooth(.84, 1.06, g); a = np.where(z < zs * .5, 0, a)
+        # The side under the armpit is as near the hand, along the skin, as the shoulder is, but not near the arm's line: it stays with the trunk.
+        w = np.clip(u, 0, L); off = np.linalg.norm(R0 - S - w[:, None] * (T - S) / L, axis=1); thick = np.percentile(off[(a > .98) & (u > .28 * L) & (u < .5 * L)], 85)
+        low = (R0[:, 1] < S[1] + (T[1] - S[1]) * w / L) & (u < .5 * L); a = np.where(low, a * (1 - smooth(thick * 1.05, thick * 1.05 + .035 * H, off)), a)
         arm = np.where(a > 0, np.maximum(arm, a), arm); fore = np.where(a > 0, smooth(.40 * L, .54 * L, u), fore); side = np.where(a > 0, s, side); S_[s] = (S, T, L)
     trunk = arm < .3; wide = np.percentile(np.abs(R0[trunk & (y > .44 * H) & (y < .6 * H), 2]), 97)
     for s in (1, -1):  # let down: turned about the shoulder until the hand hangs clear of the hip

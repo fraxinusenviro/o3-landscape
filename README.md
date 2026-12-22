@@ -94,6 +94,13 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.7.0: face to face, and pile-ups
+
+- **Conversations are face to face.** When you talk to someone the view goes to an arm's length from them, so that they fill the picture from the hips up above the card, with a light on their face. Drag to look round them. It goes back to where you stand when the talk is over. The card is slimmer, and the buttons and maps not needed for a talk step aside.
+- **They move like people in a game.** They sway from foot to foot, rock their shoulders and bob their heads, and never stand quite still. Their hands talk: a wave hello, open palms, a shrug, a pointed finger, counting on fingers, a hand on the heart, hands on hips, arms flung wide. Polite people do less of it, unhinged ones far more, and some answers get a reaction.
+- **Pile-ups.** A vehicle that is knocked away now hits what is in its path: traffic, parked cars, people, lamps, benches. Each of those goes on to hit the next. Wrecks collide with each other and can end up on top of one another. Traffic that cannot stop in time runs into them, and buses and trams stop for them. A line at the bottom counts the vehicles in the pile-up.
+- Raising an arm no longer pulls the side of the shirt out with it.
+
 ### 2.6.0: seventy citizens
 
 - **New people on the streets.** The drawn person of the City Explorer gives way to seventy modelled ones: "[Citizen NPC Pack 1 Character Lowpoly Mobile](https://sketchfab.com/3d-models/citizen-npc-pack-1-character-lowpoly-mobile-711ee48bcf80426bbf98ad01e1b9da1c)" by 00amza, and "[Characters_Extras_01](https://sketchfab.com/3d-models/characters-extras-01-1811cbd6cdb744a2beecf9f3ce7a0ded)" and "[Characters_ Extras](https://sketchfab.com/3d-models/characters--extras-f2b0b976ecdd47b49254b512c7f152b3)" by Elbolillo, all CC BY 4.0 on Sketchfab. The files had no skeletons: `tools/pack-people.py` gives each one twelve bones, lets their arms down and makes three levels of detail. They walk with each foot kept on the ground, stand and look about, sit, talk with their hands, and tumble when struck (`citizens.js`). Three figures in next to nothing were left out.

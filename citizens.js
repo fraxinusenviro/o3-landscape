@@ -9,6 +9,9 @@
  *                                             “A bit odd” on: first the bears, then the rest. Nobody at a camp or outdoors is an odd one.
  *   OzoneCitizens.persona(P, k)             → the person citypeople.js met, as k: an odd one has a trade and words of its own
  *   OzoneCitizens.code(variant, k), of(code)   a variant (0–63) and an index in one number, for the instance buffer; of → index or −1
+ *   OzoneCitizens.actor(tone, seed)         → someone in a conversation (2.7); act(actor, dt, { speaking, sit }) → how they hold themselves
+ *                                             now (uTalk): a sway that never stops, and hands that talk; cue(actor, topic) → an answer to it
+ *   OzoneCitizens.shot(who, band)           → where the eye goes so that they fill the picture above the card
  *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, face(canvas, k) */
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCitizens = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
@@ -82,13 +85,65 @@
         if (l % 5 === 4) { await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(tex)) return; }
       }
       kept(() => { gl.bindTexture(T, tex); gl.generateMipmap(T); });
+      // Whoever is talked to is seen from a metre off: their picture whole, in an array of one (a layer past the last is the last).
+      let near = -1, close = null;
+      P.closeup = (k) => {
+        if (k !== near) {
+          const C = H.cell, im = sheets[Math.floor(k / H.sheet)], q = k % H.sheet, c = document.createElement('canvas'); c.width = c.height = C; c.getContext('2d').drawImage(im, (q % H.across) * C, Math.floor(q / H.across) * C, C, C, 0, 0, C, C);
+          kept(() => { if (!close) { close = gl.createTexture(); gl.bindTexture(T, close); gl.texStorage3D(T, Math.floor(Math.log2(C)) + 1, gl.RGBA8, C, C, 1); for (const [p, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(T, p, v); } gl.bindTexture(T, close);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, 0, C, C, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); }); near = k;
+        }
+        return close;
+      };
       P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
     }).catch((e) => console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)));
     return P;
   }
   /** The face of k on the conversation card: once its picture is read. → a promise of whether it was drawn. */
   function face(canvas, k) {
-    return image('library/people_f.jpg').then((im) => { const c = im.width / 10, g = canvas.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(im, (k % 10) * c, Math.floor(k / 10) * c, c, c, 0, 0, canvas.width, canvas.height); return true; }, () => false);
+    canvas.ozFace = k; // a picture that comes late is not drawn over the next one's card
+    return image('library/people_f.jpg').then((im) => { if (canvas.ozFace !== k) return false; const c = im.width / 10, g = canvas.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(im, (k % 10) * c, Math.floor(k / 10) * c, c, c, 0, 0, canvas.width, canvas.height); return true; }, () => false);
+  }
+
+  /* IN A CONVERSATION (2.7). The sway of someone in a game who is waiting to be spoken to, never quite still, and hands that go with
+   * the words: each about a second, then another. How much of it depends on their tone. An arm: raised (+ forward), the elbow bent,
+   * the forearm turned in across the body (− out), the arm away from the side. */
+  const ENERGY = { polite: .85, chatty: 1.2, gruff: .7, eccentric: 1.3, unhinged: 1.75 }, HANG = [.04, .34, .25, .1], HIP = [-.32, 1.12, .92, .64];
+  const HANDS = {
+    rest: (t) => [HANG, HANG],
+    wave: (t) => [[.62, 2.15, -.55 + .4 * Math.sin(t * 11), .42], HANG],
+    open: (t) => { const o = .32 * Math.sin(t * 4.2); return [[.42, 1.3, -.2 + o, .16], [.42, 1.3, -.2 + o, .16]]; },
+    shrug: (t) => [[.12, 1.75, -1, .3 + .06 * Math.sin(t * 5)], [.12, 1.75, -1, .3 + .06 * Math.sin(t * 5)]],
+    you: (t) => [[.62 + .1 * Math.sin(t * 8), .62, -.08, .2], HIP],
+    chop: (t) => [[.5 + .2 * Math.sin(t * 9), 1.5, .2, .1], [.25, 1.2, .35, .1]],
+    count: (t) => [[.5, 1.55 + .22 * Math.sin(t * 7), .75, .12], [.48, 1.45, .7, .12]],
+    hips: (t) => [HIP, HIP],
+    heart: (t) => [[.5, 1.95, .95, .2], HANG],
+    think: (t) => [[.72, 2.25, .5, .06], [.35, 1.55, 1.05, .1]],
+    aside: (t) => [[.75, .35, -.7, .75 + .06 * Math.sin(t * 7)], HIP],
+    flail: (t) => [[.4, .8, -1.25, .95 + .4 * Math.sin(t * 8)], [.4, .8, -1.25, .95 + .4 * Math.sin(t * 8 + 2)]]
+  };
+  const TALKING = { polite: ['open', 'heart', 'count', 'open', 'think'], chatty: ['open', 'count', 'you', 'shrug', 'open', 'heart', 'chop'], gruff: ['hips', 'chop', 'you', 'shrug', 'hips'], eccentric: ['think', 'open', 'aside', 'count', 'shrug', 'flail'], unhinged: ['flail', 'you', 'open', 'chop', 'flail', 'shrug', 'think'] };
+  const WAITING = { gruff: 'hips', eccentric: 'think' }, CUES = { hello: 'wave', bye: 'wave', kind: 'heart', rude: 'hips', way: 'think', sight: 'aside', give: 'heart', work: 'count', town: 'aside' };
+  const actor = (tone, seed) => ({ tone: ENERGY[tone] ? tone : 'chatty', seed: (seed || 0) % 97, t: 0, n: 0, speak: 0, hands: 'wave', until: 1.5, now: null });
+  function cue(A, topic) { const h = CUES[topic]; if (h) { A.hands = h; A.until = A.t + 1.6; } return A; }
+  function act(A, dt, o) {
+    dt = Math.min(.1, Math.max(0, dt || 0)); A.t += dt; const t = A.t, sit = !!(o && o.sit), on = !!(o && o.speaking), E = ENERGY[A.tone] * (sit ? .6 : 1);
+    A.speak += ((on ? 1 : 0) - A.speak) * (1 - Math.exp(-dt * 7));
+    if (t >= A.until) { const L = TALKING[A.tone], was = A.hands; A.n++; let k = Math.floor(mixed(A.n + .37, A.seed + 5) * L.length); if (L[k] === was) k = (k + 1) % L.length; A.hands = on ? L[k] : WAITING[A.tone] || 'rest'; A.until = t + (on ? .8 + .7 * mixed(A.n, A.seed + 9) : .4); }
+    const [R, L] = HANDS[A.hands](t), s = A.speak, beat = Math.sin(t * 9.5) * (.55 + .45 * Math.sin(t * 2.3 + 1)), sway = Math.sin(t * 2.3);
+    const want = [...R, ...L, (sit ? .1 : -.02) + (.1 * beat * s + .035 * Math.sin(t * 4.6)) * E, (.085 * Math.sin(t * 2.3 + .7) + .05 * s * Math.sin(t * 5.1)) * E, .1 * Math.sin(t * 1.3) * E * (1 - .5 * s), .11 * Math.sin(t * 1.55 + .4) * E,
+      .024 + (.013 * Math.cos(t * 4.6) + .014 * s * Math.abs(Math.sin(t * 5.3))) * E, .032 * sway * E, -.045 * sway * E, 1];
+    const n = A.now || (A.now = new Float32Array(want)), k = 1 - Math.exp(-dt * 11);
+    for (let i = 0; i < 16; i++) n[i] = i < 8 ? n[i] + (want[i] - n[i]) * k : want[i]; // the hands travel; the sway is smooth as it is
+    n[15] = Math.min(1, t * 1.6); return n;
+  }
+  /** The eye for a conversation. who: { top, bottom, eye } the heights (m) from the feet to be seen between, and the eye's; band: { a, b }
+   *  the free part of the picture, from its top (0–1). → { d, pitch }: how far off, and how far up it looks (rad). */
+  function shot(who, band, lens) {
+    const f = lens || 1.45, up = (y) => Math.atan((1 - 2 * y) / f), A = up(band.a), span = A - up(Math.max(band.a + .12, band.b)), seen = (d) => Math.atan((who.top - who.eye) / d) - Math.atan((who.bottom - who.eye) / d);
+    let lo = who.near || 1.05, hi = 4; if (seen(lo) <= span) hi = lo; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (seen(m) > span) lo = m; else hi = m; }
+    return { d: hi, pitch: Math.atan((who.top - who.eye) / hi) - A };
   }
 
   /* THE SKELETON (vertex shader). x forward, y up, z right. A turn is about z: + brings what hangs down forward. `state` is the
@@ -96,8 +151,9 @@
    * long), 100 less than that talking while sitting. A step's foot goes back at road speed, as the drawn person's does (0.73 m), and the
    * leg follows it: hip, knee and ankle are solved for. */
   const GLSL = `
+  uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
-  float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gDrop,gLean,gNod,gLook;
+  float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway;
   vec2 gKnee[2],gFoot[2];
   vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
   float hang(vec2 v){return atan(v.x,-v.y);}
@@ -111,7 +167,7 @@
   void pose(float state,float v,float now){
     float H=uBody[3].y,style=uBody[3].z;vec2 hip=uBody[0].xy,ankle=uBody[1].xy;
     float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4;
-    gOut[0]=gOut[1]=style==2.?.16:0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
+    gOut[0]=gOut[1]=style==2.?.16:0.;gIn[0]=gIn[1]=0.;gTilt=gTwist=gRoll=gSway=0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
     if(state>=0.){
       gDrop=.034+.028*cos(2.*state);gLean=-.045;
       for(int s=0;s<2;s++){
@@ -122,6 +178,8 @@
       }
       gLook=.12*sin(now*.5+v*3.);
     }else{
+      bool chat=talk<-1.9;float still=state>-1.2?1.:0.;
+      gDrop=chat?uTalk[3].x:.007+.006*sin(now*2.2+v)*still;gRoll=chat?uTalk[3].z:.02*sin(now*1.1+v)*still;gSway=chat?uTalk[3].y:.014*sin(now*1.1+v+.4)*still;
       if(sit){gDrop=hip.y-.072*H;leg(0,vec2((.25+.12*fract(v*.31))*H,ankle.y),0.);leg(1,vec2((.27+.12*fract(v*.77))*H,ankle.y),0.);gLean=-.16;}
       else{leg(0,ankle,0.);leg(1,ankle,0.);}
       for(int s=0;s<2;s++){float w=sin(now*1.1+v+float(s));gArm[s]=sit?1.02+.02*w:.02*w;gFore[s]=sit?.42:.14+.03*w;if(sit)gOut[s]=.05;}
@@ -130,13 +188,12 @@
         gArm[0]=1.5;gFore[0]=.5;gOut[0]=.9;gArm[1]=-.7;gFore[1]=.8;gOut[1]=.7;gNod=.2;gLook=0.;
         leg(0,ankle+vec2(.36,.2),.1);leg(1,ankle+vec2(-.42,.16),-.7);
       }
-      if(talk<-1.9){float t=-talk-2.;
-        gArm[0]=.42+.2*sin(t*2.3);gFore[0]=1.05+.3*sin(t*3.1+1.);gOut[0]=max(gOut[0],.06+.05*sin(t*1.3));
-        if(!sit){gArm[1]=.1+.1*sin(t*1.7);gFore[1]=.4+.1*sin(t*2.1);}
-        gNod=.07*sin(t*2.3);gLook=.06*sin(t*.9);
+      if(chat){ // how they hold themselves comes from act()
+        for(int k=0;k<2;k++){gArm[k]=uTalk[k].x;gFore[k]=uTalk[k].y;gIn[k]=uTalk[k].z;gOut[k]=max(gOut[k],uTalk[k].w);}
+        gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;
       }
     }
-    if(style==1.&&state>-1.4&&!sit)for(int s=0;s<2;s++){gArm[s]=gArm[s]*.4+1.05;gFore[s]=.35+.1*sin(now*1.3+float(s));gLean=-.13;}
+    if(style==1.&&state>-1.4)for(int s=0;s<2;s++){gArm[s]=gArm[s]*.4+1.05;gFore[s]=.35+.1*sin(now*1.3+float(s));gLean=-.13;}
   }
   void bone(int k,inout vec3 q,inout vec3 n){
     if(k>5){
@@ -147,19 +204,23 @@
     if(k==1){
       vec2 o=uBody[1].zw;q.xy=o+turnBy(q.xy-o,gNod);n.xy=turnBy(n.xy,gNod);
       q.xz=vec2(o.x,0.)+turnBy(q.xz-vec2(o.x,0.),gLook);n.xz=turnBy(n.xz,gLook);
+      q.yz=vec2(o.y,0.)+turnBy(q.yz-vec2(o.y,0.),gTilt);n.yz=turnBy(n.yz,gTilt);
     }else if(k>1){
       int s=(k-2)/2;vec2 o=uBody[2].xy,e=uBody[2].zw;float side=s==0?1.:-1.;
       if(k%2==1){q.xy=e+turnBy(q.xy-e,gFore[s]);n.xy=turnBy(n.xy,gFore[s]);}
+      vec2 y=vec2(o.x,side*uBody[3].x);q.xz=y+turnBy(q.xz-y,-side*gIn[s]);n.xz=turnBy(n.xz,-side*gIn[s]);
       q.xy=o+turnBy(q.xy-o,gArm[s]);n.xy=turnBy(n.xy,gArm[s]);
       vec2 w=vec2(o.y,side*uBody[3].x);float g=-gOut[s]*side;
       q.yz=w+turnBy(q.yz-w,g);n.yz=turnBy(n.yz,g);
     }
     vec2 h=uBody[0].xy;q.xy=h-vec2(0.,gDrop)+turnBy(q.xy-h,gLean);n.xy=turnBy(n.xy,gLean);
+    vec2 m=vec2(h.x,0.),u=vec2(h.y-gDrop,0.);q.xz=m+turnBy(q.xz-m,gTwist);n.xz=turnBy(n.xz,gTwist);q.yz=u+turnBy(q.yz-u,gRoll);n.yz=turnBy(n.yz,gRoll);
   }
   void citizen(inout vec3 q,inout vec3 n,vec2 tie,float state,float v,float now){
     pose(state,v,now);int k=int(tie.x+.5);vec3 q2=q,n2=n;
     bone(k/16,q,n);
     if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
+    q.z+=gSway*smoothstep(0.,uBody[0].y,q.y);
   }`;
-  return { CAST, ODD, VERTEX, PART, cast, share, persona, code, of, decode, body, load, face, GLSL };
+  return { CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, GLSL };
 });

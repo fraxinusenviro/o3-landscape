@@ -96,7 +96,8 @@ then meshed three times.
     Since 1.84 the pines draw **needle brushes** instead (below).
   - Broadleaves: **leaf clusters** (sugar maple five-lobed, red maple three-lobed, birch ovate and toothed) on
     the outer twigs, standing out on every side and turned to the light, over a solid core shaped to where the
-    clusters actually are.
+    clusters actually are. Every tree shader cuts that core (and a conifer's) out in the shape of the foliage near the eye and
+    closes it up with distance (`CROWN_CUT` in `veg/core.js`, 2.2.1), so it is seen into and not a lump.
   - **Shade from the foliage itself.** The cards' area is laid into a voxel grid and, from every voxel, the light
     that gets through is traced toward the sky (straight up, and round the horizon at 50° and 15°). A shoot deep in
     a dense crown or under a heavy layer is dark; one at the tip of a limb in the open is not. The extinction is set

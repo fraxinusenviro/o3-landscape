@@ -434,6 +434,8 @@ float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 uniform float uSeaLevel;
 ${OzoneRockGen.finishGLSL('noise3')}
+uniform float uCut;
+${VegCore.CROWN_CUT}
 void main(){
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
  vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5||vPart>7.5;
@@ -465,6 +467,7 @@ void main(){
   vec3 an=abs(n);vec2 pc=an.y>max(an.x,an.z)?vWorld.xz:(an.x>an.z?vWorld.zy:vWorld.xy);
   pc*=uProjScale;vec2 rs=uProj.zw-uProj.xy;
   vec4 t=textureGrad(uAtlas,uProj.xy+fract(pc)*rs,dFdx(pc)*rs,dFdy(pc)*rs);
+  if(uCut>.5&&crownGap(vWorld,normalize(cross(dFdx(vWorld),dFdy(vWorld))),V,t.a,length(vWorld-uCamera)))discard; // seen into, not a solid lump (veg/core.js)
   float near=1.-smoothstep(45.,160.,length(vWorld-uCamera));
   base=mix(uAvg*.82,mix(uAvg*.7,t.rgb,t.a),.85*near)*vTint;
   base*=mix(.78,1.15,noise3(vWorld*1.6));
@@ -1633,7 +1636,7 @@ function drawGroup(g,m,n,lod,st){const sp=g.sp,tt=g.pv&&window.VegApp?VegApp.tin
     uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
     uniform1(treeProgram,'uSeaLevel',S.proc?.salt && Number.isFinite(S.proc.level) ? S.min+(S.proc.level-S.min)*S.ve : -1e6);
     uniform3(treeProgram,'uWind',sp.wind);uniform3(treeProgram,'uAvg',sp.avg);uniform1(treeProgram,'uBarkStyle',sp.barkStyle);uniform1(treeProgram,'uBarkLayer',sp.barkLayer??sp.barkStyle);uniform1(treeProgram,'uMoss',sp.moss||0);uniform3(treeProgram,'uBarkTint',sp.barkTint||[1,1,1]);uniform1(treeProgram,'uGirth',sp.girth||0);uniform1(treeProgram,'uBarkPhoto',TEX.barkPhoto?1:0);uniform1(treeProgram,'uTrans',sp.trans);
-    uniform1(treeProgram,'uFade',sp.fade);uniform1(treeProgram,'uProjScale',sp.projScale);gl.uniform4fv(st.proj4,sp.proj);
+    uniform1(treeProgram,'uFade',sp.fade);uniform1(treeProgram,'uCut',SHADOW.pass||g.name==='rock'||sp.stone?0:1);uniform1(treeProgram,'uProjScale',sp.projScale);gl.uniform4fv(st.proj4,sp.proj);
     gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertexCount,n);}
 /* A THUMBNAIL of a library item (builder.js): its model drawn alone, lit by the scene's sun and sky, framed to its own bounds, on
  * a transparent background, into an offscreen framebuffer. Returns a data URL, or null while the model has not arrived. */

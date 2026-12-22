@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.2.1: Lighter trees you can see into
+
+- The lighter tree models, which a phone or an iPad draws even beside you, carry a solid mass inside the crown to stand in for
+  the leaves on its far side. Near, it showed as a smooth dark lump up the stem. It is now cut out in the shape of the foliage,
+  most of it close to you and at its edges, so the stem, the boughs and the sky show through; past about 50 m it closes up and
+  keeps distant crowns full. The trees cost no more triangles, and nothing is blended or sorted. One rule (`CROWN_CUT` in
+  `veg/core.js`) serves the island, the city, the planet, the Studio and the plant previews. Shadows are as they were.
+
 ### 2.2.0: Driving on hills, round corners and off the road
 
 - **Slopes.** Moving cars, buses, trams and parked cars in a city lie along the street they are on, nose up or down and leaning

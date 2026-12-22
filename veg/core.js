@@ -216,5 +216,16 @@
   }
   function fbm2(seed, x, y, octaves = 3) { let a = 0.5, f = 1, s = 0, n = 0; for (let o = 0; o < octaves; o++) { s += a * noise2(seed + o * 1013, x * f, y * f); n += a; a *= 0.5; f *= 2.03; } return s / n; }
 
-  return { TAU, DEG, PART, FLOATS, ENGINE_VERSION, hashSeed, hash2, Rand, V, UP, clamp, lerp, smoothstep, dirFrom, MeshBuilder, tube, blob, icosphere, leafFan, measure, validateMesh, sameArray, noise2, fbm2 };
+  /* THE CROWN MASS, SEEN INTO (2.2.1). The coarser levels of a tree keep a solid mass inside the crown for the leaves on its far
+   * side. Drawn whole it showed near as a smooth dark lump, so every tree shader opens it: gaps between the sprays of the
+   * foliage picture laid over it, more of them where it turns away from the eye, so it has a ragged edge and no outline. The
+   * stem, the boughs and the far side show through. It is cut out as the leaf cards are, not blended: nothing is sorted.
+   * p: metres on the tree · n, v: the way its surface truly faces (not the normal it is lit by) and the way to the eye · a: the foliage picture's alpha there · d: metres off. */
+  const CROWN_CUT = `
+float cutH(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float cutN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(cutH(i),cutH(i+vec3(1,0,0)),f.x),mix(cutH(i+vec3(0,1,0)),cutH(i+vec3(1,1,0)),f.x),f.y),mix(mix(cutH(i+vec3(0,0,1)),cutH(i+vec3(1,0,1)),f.x),mix(cutH(i+vec3(0,1,1)),cutH(i+vec3(1,1,1)),f.x),f.y),f.z);}
+bool crownGap(vec3 p,vec3 n,vec3 v,float a,float d){float far=smoothstep(14.,50.,d),face=smoothstep(.12,.72,abs(dot(n,v)));
+  float s=mix(a,.75,far)*.55+(cutN(p*2.3)*.55+cutN(p*vec3(7.,9.,7.))*.45)*.45;return s<mix(mix(.9,.74,far),mix(.8,.53,far),face);}
+`;
+  return { CROWN_CUT, TAU, DEG, PART, FLOATS, ENGINE_VERSION, hashSeed, hash2, Rand, V, UP, clamp, lerp, smoothstep, dirFrom, MeshBuilder, tube, blob, icosphere, leafFan, measure, validateMesh, sameArray, noise2, fbm2 };
 });

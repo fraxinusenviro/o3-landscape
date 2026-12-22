@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-global.self = global; require('../veg/preview.js'); const VP = global.VegPreview;
+global.self = global; global.VegCore = require('../veg/core.js'); require('../veg/preview.js'); const VP = global.VegPreview;
 
 test('bufferSize: the device ratio, at most 2, and under maxPixels when one is given', () => {
   assert.deepStrictEqual(VP.bufferSize(400, 300, 1, 0), [400, 300]);

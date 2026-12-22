@@ -19,7 +19,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneNature = api;
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
-  const TRK = root.OzoneTracks || require('./tiretracks.js');
+  const TRK = root.OzoneTracks || require('./tiretracks.js'), { CROWN_CUT } = root.VegCore || require('./veg/core.js');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const IMP_C = 5; // the far trees' pictures: a grid of IMP_C × IMP_C kinds
 
@@ -84,7 +84,7 @@ precision highp float;precision highp sampler2DArray;
 ${AIRP}
 in vec3 vP,vLN,vN,vRel;in vec2 vUV,vTint;in float vPart,vAO,vId,vSh,vSc,vHue;uniform sampler2DArray uBarkTex;uniform vec4 uBarkT; // the bark's tint, and its layer among the photographs (under 0: none)
 uniform vec3 uLeafA,uLeafB,uBark,uDead,uAvg,uSunDir,uSunCol,uUpDir;uniform sampler2D uAtlas;uniform vec4 uProj,uRecolor,uDbg;uniform vec2 uWx;uniform float uProjScale,uBake;out vec4 o;
-${SHADOW}
+${SHADOW}${CROWN_CUT}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 alien(vec3 b,float h){if(h<.5)return b;vec3 c=h<1.5?vec3(.62,.11,.13):h<2.5?vec3(.47,.24,.66):h<3.5?vec3(.1,.44,.52):vec3(.8,.58,.14);return mix(b,c*(dot(b,vec3(.3,.59,.11))/dot(c,vec3(.3,.59,.11))),.86);} // the colours of strange country (the hue of planet.js)
@@ -96,7 +96,7 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
       base=t.rgb*uBarkT.rgb*(.78+.3*t.a);}
     else{float s=n3(vec3(vUV.x*14.,vUV.y*.35,0.)),f=h(floor(vec2(vUV.x*28.,vUV.y*1.4)));base=uBark*(.62+.38*s+.18*f);}}
   else if(vPart<1.5)base=uDead*(.8+.3*n3(vP*18.));
-  else if(vPart<2.5){vec3 wp=vP*uProjScale,an=abs(ln);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);vec4 t=textureLod(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy),1.5);base=recolor(mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6)));}
+  else if(vPart<2.5){vec3 wp=vP*uProjScale,an=abs(ln);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);vec4 t=textureLod(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy),1.5);if(uBake<.5&&crownGap(vP,normalize(cross(dFdx(vRel),dFdy(vRel))),V,t.a,length(vRel)))discard;base=recolor(mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6)));}
   else if(vPart<3.5){vec4 t=texture(uAtlas,vUV);vec2 sz=vUV*vec2(textureSize(uAtlas,0));float lod=max(0.,.5*log2(max(dot(dFdx(sz),dFdx(sz)),dot(dFdy(sz),dFdy(sz)))));
     vec3 fn=normalize(cross(dFdx(vRel),dFdy(vRel)));if(t.a*(1.+lod*.28)*smoothstep(.06,.32,abs(dot(fn,V)))<.5)discard;
     base=t.rgb*mix(.8,1.15,n3(vP*1.7));base=mix(base,base*vec3(1.12,1.04,.74),smoothstep(.55,.9,n3(vP*.38+7.3))*.45);base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));

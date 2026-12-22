@@ -26,6 +26,7 @@ uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec3 uBark;uniform vec3 uDead;un
 uniform sampler2D uAtlas;uniform int uHasAtlas;uniform sampler2D uBarkTex;uniform int uHasBark;uniform vec3 uBarkTint;uniform vec4 uProj;uniform float uProjScale;uniform vec3 uAvg;uniform vec4 uRecolor;uniform float uHeight;
 uniform vec3 uSun;uniform vec3 uBgA;uniform vec3 uBgB;uniform vec3 uFloor;uniform vec4 uOpt;uniform vec2 uRes;uniform vec4 uStyle;uniform vec3 uPal[6];
 out vec4 frag;
+${VegCore.CROWN_CUT}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float s=uRecolor.a,tn=1.;if(s>1.5){tn=floor(s)*.01;s=fract(s);}float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),s)*tn;}
@@ -51,6 +52,7 @@ void main(){
  else if(vPart<2.5){
   vec3 wp=vP*uProjScale;vec3 an=abs(n);vec2 pc=an.y>max(an.x,an.z)?wp.xz:(an.x>an.z?wp.zy:wp.xy);
   vec4 t=uHasAtlas==1?texture(uAtlas,uProj.xy+fract(pc)*(uProj.zw-uProj.xy)):vec4(uAvg,1.);
+  if(uHasAtlas==1&&uOpt.y<1.5&&crownGap(vP,normalize(cross(dFdx(vP),dFdy(vP))),V,t.a,length(uEye-vP)))discard;
   base=mix(uAvg*.7,t.rgb,t.a*.85)*mix(.78,1.12,n3(vP*1.6));base=recolor(base);}
  else if(vPart<3.5){
   vec4 t=uHasAtlas==1?texture(uAtlas,vUV):vec4(uAvg,1.);

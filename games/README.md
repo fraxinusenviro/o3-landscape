@@ -39,6 +39,9 @@ games/
     shapes.js                shrines, robed figures, the pigeon and the things, as meshes made in code
     atlas.js                 the small map and the large one
     save.js                  saved games: autosaves, slots, files (pure over a storage)
+    chase.js                 the wardens and those who follow: when they come, how they look for you (pure; test/pigeonanswer.test.js)
+    strange.js               what happens as resonance goes up, and when (pure)
+    answer.js                shows what those two decide
     play.js                  puts all of that into the city: guards, marks, panels, the casebook
     pigeon.js, pigeon.css    the lobby, the random city, and the score on the screen
                              (tests: test/pigeonstory.test.js plays the whole story; what pictures and models are wanted: docs/PIGEON_CITY_ASSETS.md)

@@ -401,8 +401,8 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     syncUI();
   }
   wire();
-  // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2).
-  function chime(kind) { if (!ctx || !SND.on || SND.muted) return; const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
+  // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2). Three low ones that do not agree (3): something is not right (Pigeon City).
+  function chime(kind) { if (!ctx || !SND.on || SND.muted) return; if (kind === 3) { [98, 104, 147].forEach((f, k) => tone(f, f * .97, ctx.currentTime + .01 + k * .35, 3.2, .16, N.fx, 'sine')); return; } const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
   window.OzoneAudio = { state: SND, travel, impact, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } resume(); }
     else if (ctx) set(N.master.gain,0,.008);
     window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };

@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.10.0: Pigeon City answers back
+
+- **The city gets stranger** the more of the mystery is uncovered, in five stages: pigeons that come down to look at you; the light going, and lamps that cannot decide; flocks in the shape of a sign, and signs alight on the ground; doors standing by themselves, which lead somewhere else, night in the middle of the morning, and another city hanging in the sky the other way up. From the fourth stage on it stays there, over Sanctuary Island.
+- **The Civic Wardens.** Too much mayhem and they come in their cars, one to four of them; on foot they get out and run after you. Get out of their sight for long enough, by speed, round corners or upward, and they give up. If they have you there is a form, a small fine and a walk. The cars are part of the traffic and can be struck like any other. *Wardens: off* in the menu calls them off.
+- **The Order follows** those who are too curious: a hood at the end of the street, gone when you walk up to it. Push it further and they wait for you.
+- The casebook says how things stand with all three.
+- The lamps never flicker faster than some two and a half times a second, and not at all where the device asks for less motion.
+
 ### 2.9.0: Pigeon City, the story
 
 - **Two ways to play.** *The Story* is set in one city that is always the same: ten districts, streets with names, and an order of robed people who will not say what they are guarding. *Random City* is the old game, a new city every time, now with small jobs in it.

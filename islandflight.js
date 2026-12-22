@@ -926,7 +926,7 @@
     gl.uniform1i(gl.getUniformLocation(prog,'cityLight'),lampLight?3:1);
     // People and lamps stand on the sidewalk's kerb (islandtravel.js sample: footY), cars on the road (height).
     const life=g.city?.activity&&root.OzoneCityActivity?root.OzoneCityActivity.create(g,{height:surface.height,sampleY:(x,z)=>surface.sample(x,z).y,footY:(x,z)=>surface.sample(x,z).y}):null;
-    gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting:0);gl.uniform1f(U.commerce,life?life.commerce:.5);
+    gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting:0);render.lamps=v=>{render.lampsAt=v;};gl.uniform1f(U.commerce,life?life.commerce:.5);
     // High dynamic range and the Studio's tone curve: the shared post kit (post.js) on this context. The scene is drawn
     // into a multisampled half-float target; what is above white (the sun's disc) is kept and bloomed, and the composite
     // applies the SAME exposure, tone curve, bloom and vignette as the Studio (its settings object is shared, so
@@ -1265,6 +1265,7 @@
       pileUp(s,dt);
       obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
       for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
+      if(life?.sent)for(const c of life.sent)obstacles.push([c.x,c.z,2.6]); /* traffic waits for those a game drives */
       // Graphics of bodies that are gone.
       for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib);}looseGfx.delete(id);}
     }
@@ -1811,6 +1812,7 @@
       gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
       gl.uniform1f(U.daylight,sky?.day??1);
+      if(render.lampsAt!=null){gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting*render.lampsAt:0);if(render.lampsAt===1)render.lampsAt=null;} /* a game may dim the town's lamps */
       {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
       // the same night light that illuminates the Studio's forest.
@@ -2063,6 +2065,8 @@
       skySelect.hidden=false;
       skySelect.add(new Option('Studio sky',''));
       for(const look of AM.SKIES)if(!look.engine&&look.id!=='underwater')skySelect.add(new Option(look.name,look.id));
+      /** The same sky at another hour, for as long as a game says so; null: its own again. */
+      s.skyAt=h=>{const look=skySelect.value&&AM.byId(skySelect.value);if(!look)return;const moon=root.nightMoon?.(look.params?.moon??.5);s.sky=AM.compute(look.id,{moon:moon?.phase??look.params.moon},h??look.hour,{glow:moon?.glow??.55,moonOff:!!moon?.off,moonGain:moon?.gain??1});};
       skySelect.onchange=()=>{
         const id=skySelect.value,look=id&&AM.byId(id);
         const moon=root.nightMoon?.(look?.params?.moon??.5);

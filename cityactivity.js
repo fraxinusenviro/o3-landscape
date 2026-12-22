@@ -67,6 +67,9 @@
     }
     const parkedCar=(s,k)=>s[k+3]%8+8*carModel((k/4*.61803399)%1,true); // what stands in a parking place: always the same car
     const cars=[],people=[],transit=[];
+    // SENT (2.10): vehicles a game drives itself (games/pigeoncity/chase.js): { x, z, h, v, variant, model, spin }. They are drawn and struck as the
+    // rest are; what is struck leaves this list.
+    const sent=[];
     // Who they are to look at (citizens.js), from the draw that makes them who they are; the more of the odd ones, the more mayhem.
     const mayhem=g.city.settings?.mayhem||0,seen=p=>{p.cast=!CZ?-1:p.as>=0?p.as:CZ.cast(p.u||0,{mayhem,role:p.role});p.look=CZ?CZ.code(p.variant,p.cast):p.variant;return p;};
     // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
@@ -173,6 +176,7 @@
         a.set([X,0,Z,Math.atan2(hz,hx),c.variant+8*c.model,c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.look,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
+      if(sent.length){const a=new Float32Array(out.cars.length+sent.length*RIDE);a.set(out.cars);sent.forEach((c,k)=>{const j=out.cars.length+k*RIDE;a.set([c.x,0,c.z,c.h,c.variant+8*c.model,c.spin||0],j);seat(a,j,deckY,1.39,.9);});out.cars=a;}
       if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=p.pose==='sit';a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.look,p.talk?(sit?-102:-2)-(p.talk.t||0):sit?-1.3:-1],out.people.length+k*STRIDE);});out.people=a;}
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
@@ -184,6 +188,7 @@
     function nearby(x,z,r,moving){ // moving: only what drives
       const list=[],in_=(px,pz)=>Math.abs(px-x)<r&&Math.abs(pz-z)<r;
       for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+8*c.model,ref:{list:cars,o:c}});}
+      for(const c of sent){if(!in_(c.x,c.z))continue;const q=[c.x,0,c.z,c.h,0,0,0,0];seat(q,0,deckY,1.39,.9);list.push({kind:'car',x:c.x,y:q[1],z:c.z,h:c.h,slope:[q[6],q[7]],vx:Math.cos(c.h)*c.v,vz:Math.sin(c.h)*c.v,len:CARS[c.model][0]/2,variant:c.variant+8*c.model,ref:{list:sent,o:c}});}
       if(!moving)for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.look,ref:{list:people,o:p}});}
       if(!moving)for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.look,sit:p.pose==='sit',ref:{list:stay,o:p}});
@@ -199,7 +204,7 @@
       if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);if(ref.o.stay)ref.o.gone=true;}
       else if(ref.set){ref.set.add(ref.k);staticAt=null;}
     }
-    return {update,out,counts,near:nearby,remove,settle(q){const p=seen({...q,stay:true,pause:1});settled.push(p);return p;},setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
+    return {update,out,counts,sent,near:nearby,remove,settle(q){const p=seen({...q,stay:true,pause:1});settled.push(p);return p;},setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
       get hour(){return hourNow;},agents:{cars,people,transit,stay},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,

@@ -62,11 +62,13 @@
     }
     /** Points for something of the game's own: a mission, a thing found, a street walked. */
     const award = (points, label, side = 'intel') => { s[side] += points; return { side, points, label, mult: 1 }; };
+    /** A tenth of the mayhem, and no more than so much, is taken back. → how much. */
+    const fine = (most) => { const n = Math.floor(Math.min(most, s.mayhem * .1) / 5) * 5; s.mayhem -= n; return n; };
     const pack = () => ({ ...s, t: 0, chain: 0, odd: [...s.odd], beasts: [...s.beasts], notes: notes.slice(0, 40) });
     function unpack(q) { if (!q) return; for (const k of ['mayhem', 'intel', 'best', 'met', 'asked', 'knocks']) if (Number.isFinite(q[k])) s[k] = q[k]; for (const k of ['odd', 'beasts']) if (Array.isArray(q[k])) for (const v of q[k]) s[k].add(v); if (Array.isArray(q.notes)) for (const n of q.notes) if (n && n.who && n.line) notes.push({ who: String(n.who), line: String(n.line) }); }
     const total = () => s.mayhem + s.intel;
     function rank() { const n = total(); let i = -1; while (i < AT.length - 1 && n >= AT[i + 1]) i++; if (i < 0) return 'Just Visiting'; const m = s.mayhem / (n || 1); return RANKS[m > .75 ? 'mayhem' : m < .25 ? 'intel' : 'both'][i]; }
-    return { state: s, hits, meet, ask, award, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
+    return { state: s, hits, meet, ask, award, fine, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
   }
   return { create, worth, PRICE, NAMED, ASKED, CHAIN, RANKS };
 });

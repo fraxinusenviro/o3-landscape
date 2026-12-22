@@ -73,7 +73,7 @@ test('wiring: app.js builds hero models lazily in the worker pool, draws them in
 });
 
 test('shaders: a leaf card seen from behind is lit through, in Studio and on the Planet, as in the preview', () => {
-  const a = src('app.js'), p = src('planetview.js'), v = src('veg/preview.js');
+  const a = src('app.js'), p = src('naturekit.js'), v = src('veg/preview.js');
   assert.match(v, /if\(back\)diff=max\(diff,\.78\*clamp\(\(\.45-ndl\)\/1\.45,0\.,1\.\)\);/);
   assert.match(a, /bool back=leaf&&vPart>2\.5&&vPart<5\.5&&dot\(n,V\)<0\.;if\(back\)n=-n;\n float ao=vAO,ndl=dot\(n,L\);\n float diff=leaf\?clamp\(\(ndl\+\.45\)\/1\.45,0\.,1\.\):max\(ndl,0\.\);\n if\(back\)diff=max\(diff,\.78\*clamp\(\(\.45-ndl\)\/1\.45,0\.,1\.\)\);/);
   assert.match(p, /bool back=leaf&&dot\(n,V\)<0\.&&vPart>2\.5;if\(back\)n=-n;/);

@@ -94,6 +94,27 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.1.0: One nature for the island, the city and the planet
+
+Island Travel and the City Explorer now draw their plants, grass, ground and shadows with the planet's own code. That code
+moved out of `planetview.js` into **`naturekit.js`**, which both views use; the planet looks as it did.
+
+| On an island and in a city | Before | Now |
+|---|---|---|
+| Trees near | 4 species (6 in a city), 2 levels of detail, flat green | 15 kinds of tree by stand (spruce, fir, pine, tamarack, maples, birches, old and young), 3 shapes of each, 3 levels, with photographed bark and leaves |
+| Trees far | Cones and balls | Pictures of the same trees, out to 1.75 km |
+| Between the trees | Ferns within 19 m | Saplings and shrubs by habitat (alder, witherod, hobblebush, rhodora, laurel), and forbs, heath, sedge and ferns to 42 m |
+| Grass | Tufts to 27 m | Blades in three rings to 64 m, by habitat: lawn, meadow, sedge, hair-grass, dune grass |
+| Ground | Photographs, two scales | The planet's ten materials, blended by height, with relief, soil showing through and bedrock on steep land |
+| Shadows | None | The sun's (or moon's) shadow map to about 125 m: land, trees, buildings, bridges, vehicles, people |
+| Light | Display colours | Linear, from the chosen sky, with ambient occlusion and a thin haze |
+| Land up close | Faceted | Smooth normals, and tiles that ease into the next coarser one |
+
+- Paved ground in a city centre has slabs, joints, grit and stains up close.
+- **Detail** off draws the simple view of before. The simple crowns also stand in for the first seconds, while the plants grow.
+- A phone or a slow machine gets a smaller shadow map, lighter models and a forest to 1.1 km.
+- Not shared yet: the island's water, rocks and sky are still its own, and the Studio keeps its own renderer.
+
 ### 2.0.0: Crashes, kerbs and greener streets in City Explorer; your walker on show
 
 **Driving.** Steering is limited by grip, so a fast car slides wide and scrubs speed in a hard turn instead of pivoting.

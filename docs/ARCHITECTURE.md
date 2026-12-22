@@ -49,17 +49,17 @@ Capability comparison. **Bold** marks the strongest implementation of each.
 
 | Capability | Studio | Island Travel | Planet |
 |---|---|---|---|
-| Terrain LOD | `TerrainLOD`: 64² chunks, 5 levels, screen-space error ≈1.5 px, stitched, no morph; rings beyond the square | planar quadtree by distance and height above ground, hysteresis, skirts, no morph | **cube-sphere quadtree, screen-space, hysteresis, geomorph, skirts, parent drawn until children are ready** |
-| Ground material | photo array, `untiled()` anti-repeat, planar mapping, substrate raster | photos, two-scale blend | **triplanar, stochastic sampling, height-blended photos, three scales, footprint fading** |
-| Grass and ground cover | **`grass.js` and `groundcover.js`: painted, ecological, substrate-driven** | instanced blocks, fades by 27 m | grass rings |
-| Trees near | **`VegTrees` via `veg/worker.js`, three mesh LODs, shrubs, snags** | `VegTrees` meshes for four species within 93 m | `VegTrees` via `veg/worker.js` |
-| Trees far | nothing beyond the square | procedural crowns to 1.45 km | **`OzoneForest` layer: screen-pixel tiers, three-view impostors, worker-built** |
+| Terrain LOD | `TerrainLOD`: 64² chunks, 5 levels, screen-space error ≈1.5 px, stitched, no morph; rings beyond the square | planar quadtree by distance and height above ground, hysteresis, geomorph, skirts | **cube-sphere quadtree, screen-space, hysteresis, geomorph, skirts, parent drawn until children are ready** |
+| Ground material | photo array, `untiled()` anti-repeat, planar mapping, substrate raster | the planet's prepared photos (`naturekit.js`): two orientations, height-blended, normals, rock on steep land | **triplanar, stochastic sampling, height-blended photos, three scales, footprint fading** |
+| Grass and ground cover | **`grass.js` and `groundcover.js`: painted, ecological, substrate-driven** | the planet's grass rings and cover plants (`naturekit.js`), placed by `islandtravel.js` | grass rings |
+| Trees near | **`VegTrees` via `veg/worker.js`, three mesh LODs, shrubs, snags** | the planet's (`naturekit.js`): 20 kinds, three variants, three LODs, within 122 m | `VegTrees` via `veg/worker.js` |
+| Trees far | nothing beyond the square | the planet's three-view impostors to 1.75 km (`naturekit.js`) | **`OzoneForest` layer: screen-pixel tiers, three-view impostors, worker-built** |
 | Rocks | `OzoneRockGen`; Lithos formations through the Geology Studio | `OzoneRockGen` | **boulder fields and Lithos formations streamed by `lithos-worker.js`** |
 | Rivers and lakes | **depth-cut water plane, foam, mirror reflection, channels** | water kind in the uber-shader | sea and lakes in the terrain shader, mirror, Water Lab river kinds |
 | Ocean waves | `OzoneMarine` (shared) | `OzoneMarine` (shared) | `OzoneMarine` (shared) |
 | Sky | **artistic range: 22 skies, layered clouds, cloud shadows** | borrows Studio's sky (`AtmosphereStudio.travelSky`) | **physical: marched Rayleigh and Mie**, cloud shells |
-| HDR, tone curve, bloom, AO | **`post.js`** | none: writes sRGB directly | its own re-implementation of `post.js` |
-| Shadows | **cascades: the square plus up to three following maps** | none | one sun map within about 140 m |
+| HDR, tone curve, bloom, AO | **`post.js`** | `post.js` (2.1 with AO) | its own re-implementation of `post.js` |
+| Shadows | **cascades: the square plus up to three following maps** | one sun map within about 125 m (`naturekit.js`) | one sun map within about 140 m |
 | Night | **torch, moon, night light** | moon gain only | night light, torch |
 | Adaptive quality | **`perf.js`: adaptive resolution, frame caps, MSAA** | a Detail toggle and a resolution cap | Standard / Enhanced, resolution cap |
 | Streaming | viewer-centred rings, horizon first | distance and altitude quadtree, built on the main thread | distance × mode priority; forest, stones and hydrology in workers |
@@ -67,8 +67,8 @@ Capability comparison. **Bold** marks the strongest implementation of each.
 Two findings shape the rendering phase:
 
 1. **No renderer is strongest everywhere.** Planet leads on terrain LOD, ground material, far forest and rocks; Studio on
-   near vegetation, ground cover, water, shadows, post-processing and adaptive quality; Island Travel is the thinnest of
-   the three (no shadows, no HDR, no morphing, main-thread building).
+   near vegetation, ground cover, water, shadows, post-processing and adaptive quality; Island Travel was the
+   thinnest of the three until 2.1 gave it the planet's plants, ground and shadows; it still builds on the main thread.
 2. **Nothing predicts movement.** No environment uses velocity or heading in streaming. Look-ahead exists only for
    terrain clearance in flight.
 
@@ -171,7 +171,7 @@ flowchart TD
     ENG --> GEN[Generation · procworld, island, planet, hydrology]
     ENG --> AST[Assets · veg, rockgen, lithos, library]
     ENG --> ENV[Environment · atmosphere, marine, waterlab]
-    ENG --> RND[Render kit · midground, marine, rockgen GLSL]
+    ENG --> RND[Render kit · naturekit, midground, marine, rockgen GLSL]
 ```
 
 The rule the shell follows: **it chooses between environments and starts them; it owns none of their panes.** The
@@ -185,6 +185,7 @@ streaming, and share materials, vegetation, water, sky, post-processing and cont
 | Environment in front, Home, way back | `shell.js` (`body[data-env]`, `ozone-environment` event) | new |
 | Studio design environments | `shell.js` (`body[data-denv]`, `ozone-designenv` event) | new |
 | Controls: mode keys, pace, eye, look, flight speeds, key tips | `controls.js` | new, read by all three |
+| Plants, grass, ground photographs and sun shadows, for the planet, the island and the city | `naturekit.js` (GLSL text, makers, and `flatWorld` for a level world) | 2.1 |
 | Asset catalogue, user definitions, favourites | `assetlib.js` | new |
 | Resource and lab registry | `OzoneShell.register()` | new |
 | Project and world persistence | `project.js`, `projectstore.js`; worlds derived from `ozone.aois` by `OzoneShell.worlds()` | project gains `sourceWorld` |

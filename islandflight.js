@@ -4,6 +4,8 @@
   'use strict';
   // The application's controls (controls.js): mode keys, key tips and how far a drag turns the view.
   const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
+  // How the planet draws plants, grass, ground and shadows (naturekit.js). Without it Travel draws its own simple crowns.
+  const NK=root.OzoneNature;
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -25,6 +27,8 @@
   uniform vec4 rot;
   uniform vec3 lens;
   uniform highp int kind;
+  uniform vec2 morph; // where this tile eases onto the next coarser one (m from the eye)
+  out vec4 relief; // the ground's normal (x, z) and the crowns' shade on it
   out vec3 delta, colour, data;
   void main(){
     weights=mat;
@@ -35,6 +39,8 @@
       delta=vec3(p.x*lens.x,p.y,1.45);colour=data=vec3(0.);return;
     }
     vec3 world=pos;
+    relief=kind==0?tree:vec4(0.,0.,-1.,0.);
+    if(kind==0&&morph.y>0.)world.y+=tree.w*smoothstep(morph.x,morph.y,length(pos.xz-eye.xz));
     colour=tint;data=params;
     if(marine>0.&&params.x>0.){
       float foam;
@@ -162,12 +168,23 @@
     float nearZ=lens.y,farZ=lens.z;
     gl_Position=vec4(side*1.45/lens.x,up*1.45,((farZ+nearZ)*depth-2.*nearZ*farZ)/(farZ-nearZ),depth);
   }`;
+  // The same things seen from the sun, for its shadow map: only where they are.
+  const casting=vertex.replace('  void main(){','  uniform mat4 sunView;\n  void main(){').replace(/gl_Position=vec4\(side[^;]*;/,'gl_Position=sunView*vec4(delta,1.);');
+  // Without the kit: no shadow, no photographs with relief, and the light as it was.
+  const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.GROUND+NK.LIT+NK.HAZE:`
+  float hazeAt(float d,float edge){return 0.;}
+  vec2 shadowAt(vec3 a,vec3 b){return vec2(1.,0.);}vec3 enc(vec3 c){return c;}const vec3 uFogC=vec3(0.);
+  vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){ao=1.;return base;}
+  vec3 lit(vec3 n,float diff,float sh,float ao){return vec3(1.);}`;
   const fragment=`#version 300 es
   precision highp float;
   in vec3 delta,colour,data;
   ${root.OzoneMarine.GLSL}
   in float marine;
-  in vec4 weights;
+  in vec4 weights,relief;
+  uniform float nature; // 1: drawn with the nature kit's light, ground and shadows
+  uniform vec3 uSunDir;
+  ${natureGLSL}
   uniform highp sampler2DArray photos;
   uniform sampler2D leaves;
   uniform float loaded;
@@ -346,6 +363,9 @@
     vec3 sun=keyLight;
     if(kind==1)n=normalize(weights.xyz);
     if(kind==7||kind==10||kind==12)n=normalize(data);
+    if(kind==0&&relief.z>=0.)n=vec3(relief.x,sqrt(max(0.,1.-dot(relief.xy,relief.xy))),relief.y);
+    vec3 flatN=n;bool water=false;float hollow=1.;
+    if(kind==0)c*=1.-max(0.,relief.z)*(nature>.5?smoothstep(90.,300.,length(delta))*.8:1.);
     float d=length(delta),light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun));
     if(kind==0||kind==6){
       vec2 dx=dFdx(delta.xz),dy=dFdy(delta.xz);
@@ -388,11 +408,22 @@
         foam*=.4+.6*mgVis(2.,fp);
         foam=max(foam,surf*(.55+.45*wash)*mgVis(12.,fp));
         c=mix(c,vec3(.86,.94,.9),foam*.76);
-        light=1.;
+        light=1.;water=true;
       }else{
         float grass=max(0.,1.-dot(weights,vec4(1.)));
         float near=1.-smoothstep(36.,190.,d);
-        if(near>0.&&loaded>.5){
+        if(nature>.5&&kind==0&&relief.z>=0.){
+          // The planet's ground: soil shows through the turf, needles lie among the leaves, gravel round the rock, and
+          // the bedrock comes out where it is steep.
+          float bare=smoothstep(.5,.8,noise(p.xz*.31+5.))*.35+.1,pines=smoothstep(.35,.65,noise(p.xz*.05+9.)),steep=1.-smoothstep(.62,.84,n.y+(macro-.5)*.16);
+          c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.8); // the map's colours are a map's: a little stronger than the land
+          float w[10]=float[10](grass*(1.-bare),weights.y*(1.-bare*.6),weights.x*(1.-pines)*(1.-bare*.3),weights.x*pines*(1.-bare*.3),weights.z*.35,weights.w,weights.y*bare*.6,(grass+weights.x*.3)*bare,weights.z*.3,weights.z*.35);
+          for(int i=0;i<10;i++)w[i]*=1.-steep;
+          w[9]+=steep;
+          // A forest's floor is not one colour: moss in the hollows, leaf litter and needles between.
+          vec3 floorTint=mix(vec3(1.32,1.,.68),vec3(.8,1.06,.8),smoothstep(.32,.68,noise(p.xz*.13+21.)*.7+noise(p.xz*.55)*.3));
+          c=pow(groundMat(p,dx,dy,smoothstep(.4,.6,mask),w,pow(c,vec3(2.2))*mix(vec3(1.),floorTint*floorTint,weights.x),mix(.42,.2,weights.x),fp,n,hollow),vec3(1./2.2));
+        }else if(near>0.&&loaded>.5){
           vec2 u=p.xz*.29;
           vec3 soil=material(u,dx*.29,dy*.29,0.,mask)*grass;
           if(weights.x>.001)soil+=material(u,dx*.29,dy*.29,1.,mask)*weights.x;
@@ -407,7 +438,7 @@
         }
         float damp=max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
         c*=1.-.24*damp;
-        c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,near,det);
+        c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,nature>.5?near*.35:near,nature>.5?mix(1.,det,.35):det);
         if(city&&kind==0&&edge<2.65){
           float apron=1.-smoothstep(2.28,2.65,edge);
           vec2 joint=abs(fract(p.xz/1.65)-.5);
@@ -419,6 +450,7 @@
           c=mix(c,vec3(.62,.61,.57)*(.94+.1*macro-.18*seams+.19*curb)*(.94+.09*flag-stain),apron);
         }
         float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
+        if(nature>.5){float made=max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made));hollow=mix(hollow,1.,made);}
         if(shoulder>.0){
           vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
           if(near>.0&&loaded>.5){
@@ -460,9 +492,19 @@
         if(city&&kind==0&&max(abs(p.x-cityBox.x),abs(p.z-cityBox.y))<cityBox.z){
           float side=2.*cityBox.z;
           vec3 urban=textureGrad(cityPlan,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).rgb;
-          c=mix(c,vec3(.49,.48,.44)*det,urban.g*(1.-road));
+          vec3 paving=vec3(.49,.48,.44)*det;
+          if(nature>.5){
+            // Paved ground up close: slabs, each its own shade, their joints, grit and stains.
+            vec2 e=abs(fract(p.xz/2.4)-.5)*2.4;
+            float gap=(1.-smoothstep(.008,.022+fp,1.2-max(e.x,e.y)))*mgVis(.3,fp),slabs=mgVis(2.4,fp);
+            float own=hash(floor(p.xz/2.4)+3.)-.5,spot=smoothstep(.6,.85,noise(p.xz*.7+11.))*.13,grit=1.;
+            if(loaded>.5)grit=mix(1.,dot(textureGrad(photos,vec3(p.xz*.31,5.),dx*.31,dy*.31).rgb,vec3(.8)),.35*(1.-smoothstep(.01,.12,fp)));
+            paving=vec3(.53,.52,.48)*(.94+.1*macro)*(1.+.12*own*slabs)*(1.-spot)*(1.-.3*gap)*grit;
+            n=normalize(mix(n,flatN,urban.g));hollow=mix(hollow,1.,urban.g);
+          }
+          c=mix(c,paving,urban.g*(1.-road));
           c=mix(c,vec3(.9,.87,.71),urban.b*road);
-          c*=1.-urban.r*.39;
+          c*=1.-urban.r*.39*(1.-(nature>.5?shadowAt(delta,flatN).y:0.)); // the buildings' shade beyond the shadow map
           if(night>0.)glow+=c*vec3(1.,.8,.56)*textureGrad(cityLight,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).r*1.9*night*cityLighting;
         }
       }
@@ -503,7 +545,7 @@
       stone=stoneFinish(stone,p,h,wet);
       c*=mix(stone,vec3(.42,.45,.30),crust*.58*(1.-wet))*1.65*(1.-.49*wet);
       c+=wet*.34*pow(max(0.,dot(n,normalize(sun+view))),36.);
-      light*=weights.x;
+      light*=weights.x;hollow=weights.x;
     }else if(kind==9){
       float grain=noise(p.xz*24.+p.y*17.);
       if(data.x<.5)c*=.76+.37*grain;
@@ -528,7 +570,14 @@
       light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
     }
     float fogK=smoothstep(.05,1.,d/lens.z);
-    frag=vec4(mix(c*light*sceneLight,haze,fogK)+glow*(1.-fogK*.8),1.);
+    vec3 seen;
+    if(nature>.5){
+      fogK=hazeAt(d,lens.z);
+      float shade=shadowAt(delta,flatN).x;
+      if(water)seen=mix(c*sceneLight*mix(.72,1.,shade),haze,fogK);
+      else seen=enc(mix(pow(max(c,0.),vec3(2.2))*lit(n,max(dot(n,sun),0.),shade,hollow),uFogC,fogK));
+    }else seen=mix(c*light*sceneLight,haze,fogK);
+    frag=vec4(seen+glow*(1.-fogK*.8),1.);
   }`;
   function treeShape(sides=7,far=false){
     // A single instanced mesh interpolates between tiered conifers and rounded crowns.
@@ -707,7 +756,7 @@
       }))).then(upload).catch(e=>console.warn('Using procedural island materials',e));
     }
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    const leaves=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,leaves);
     gl.uniform1i(gl.getUniformLocation(prog,'leaves'),1);
     // Reuse the page's atlas at half resolution in this second GL context.
     const w=atlas?atlas.width/2:1,h=atlas?atlas.height/2:1;
@@ -719,6 +768,7 @@
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(px.buffer));
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
+    return {photos:array,leaves};
   }
   function renderer(gl,g,surface,images){
     function link(vertex,fragment){
@@ -741,7 +791,25 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt'])U[name]=gl.getUniformLocation(prog,name);
+    const NAMES=['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','morph','nature','detailed','sunView',
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn'];
+    const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
+    let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
+    const main=U;
+    for(const [name,unit] of [['uGT',4],['uShT',5],['uGN',6]])gl.uniform1i(gl.getUniformLocation(prog,name),unit);
+    // The planet's plants, grass, ground and shadows, on this surface. Optional: whatever fails leaves the simple view.
+    let kit=null,ground=null,caster=null;
+    const lowPower=!!root.OzoneQuality?.profile().lowPower;
+    if(NK&&surface.standBlock)try{
+      kit=NK.flatWorld(gl,{kinds:T.PLANTS,coverKinds:T.COVER_KINDS,low:lowPower,trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
+      if(kit){
+        ground=NK.ground(gl);
+        const p=link(casting,`#version 300 es
+          precision mediump float;void main(){}`);
+        caster={p,U:uniforms(p)};
+      }
+    }catch(e){console.warn('Island Travel draws its simple plants',e);kit=null;}
+    gl.useProgram(prog);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -749,7 +817,7 @@
       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,4*stride,4*offset);
     }
     const atlas=typeof treeAtlas!=='undefined'?treeAtlas:null;
-    textures(gl,prog,atlas,images);
+    const {photos,leaves}=textures(gl,prog,atlas,images);
     // Non-city passes share the existing leaves binding for this unused sampler.
     gl.uniform1i(gl.getUniformLocation(prog,'cityPlan'),g.city?2:1);
     const overlay=g.city?urbanOverlay(gl,g):null;
@@ -766,9 +834,8 @@
     // straight to the canvas as it always did.
     let post=null;
     if(root.OzonePost&&gl.canvas)try{
-      gl.activeTexture(gl.TEXTURE1);const leaves=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.activeTexture(gl.TEXTURE0);
       const studio=typeof POST!=='undefined'&&POST.cfg?POST.cfg:null;
-      post=root.OzonePost.create(gl,gl.canvas,{cfg:studio,share:!!studio,samples:root.OzoneQuality?.profile().lowPower?2:4,ao:false, // no ambient occlusion yet: Travel's instanced crowns have not been checked under it
+      post=root.OzonePost.create(gl,gl.canvas,{cfg:studio,share:!!studio,samples:lowPower?2:4,ao:!!kit, // the simple crowns are not drawn under ambient occlusion
         restore(){ // the composite used texture unit 1 and its own program: Travel's are put back
           gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,leaves);gl.activeTexture(gl.TEXTURE0);
           gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
@@ -777,7 +844,6 @@
     }catch(e){console.warn('Island Travel draws without the post kit',e);post=null;gl.useProgram(prog);}
     gl.useProgram(prog);
     const detailed=!!(atlas&&root.VegTrees);
-    const quality=gl.getUniformLocation(prog,'detailed');
     // Reuse the Studio skeleton for both detailed levels. Only instance
     // buffers change as new 8 m cells enter the active view.
     const models=[],modelVerts=[];
@@ -817,7 +883,7 @@
       }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
       const stride=forest?9:terrain?T.STRIDE:T.PROP_STRIDE;
-      if(terrain)attr(6,1,stride,T.PROP_STRIDE);
+      if(terrain){attr(6,1,stride,T.PROP_STRIDE);attr(3,4,stride,T.PROP_STRIDE+1);}
       attr(0,3,stride,0);attr(1,3,stride,3);attr(2,3,stride,6);
       if(!forest)attr(5,4,stride,9);
       return {vao,b,count:verts.length/6};
@@ -891,6 +957,7 @@
         const m=cache.get(k);if(!m)continue;if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}cache.delete(k);
       }
       last='';farKey='';
+      kit?.changed(t.i*6+3,t.j*6+3);
     }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
@@ -920,7 +987,9 @@
         const {origin,R}=PH.pose(b);
         gl.uniformMatrix3fv(U.tilt,false,[R[0],R[3],R[6],R[1],R[4],R[7],R[2],R[5],R[8]]);
         if(b.kind==='tree'){
-          const t=b.tree,inst=new Float32Array([t.x,t.y,t.z,t.h,t.model,t.tone]);
+          const t=b.tree;
+          if(full&&kit&&kit.one(surface.look(t),t.h,[t.x,t.y-.12,t.z],[R[0],R[3],R[6],R[1],R[4],R[7],R[2],R[5],R[8]])){gl.useProgram(prog);continue;}
+          const inst=new Float32Array([t.x,t.y,t.z,t.h,t.model,t.tone]);
           let gfx=looseGfx.get(b.id);
           if(!gfx){gfx=[make(inst,crowns,true)];if(detailed&&modelVerts[t.model*2]){const pm=plantMesh(modelVerts[t.model*2]);gl.bindBuffer(gl.ARRAY_BUFFER,pm.b);gl.bufferData(gl.ARRAY_BUFFER,inst,gl.STATIC_DRAW);gfx.push(pm);}gl.bindVertexArray(null);looseGfx.set(b.id,gfx);}
           gl.uniform1i(U.kind,2);gl.bindVertexArray(gfx[0].vao);gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,1);
@@ -1057,7 +1126,7 @@
         for(const t of T.tiles(aheadState,surface.limit,previousSplit,null)){
           if(!cache.has(t.id))wanted.push({id:t.id,tile:t,p:ST.score(t.x+t.w/2-s.x,0,t.z+t.w/2-s.z,track)});
         }
-        if(s.agl<355){
+        if(s.agl<355&&!grown()){
           const cx=Math.floor(aheadAt[0]/96),cz=Math.floor(aheadAt[2]/96);
           for(let i=cx-4;i<=cx+4;i++)for(let j=cz-4;j<=cz+4;j++){
             if(Math.hypot(i*96+48-aheadAt[0],j*96+48-aheadAt[2])>425||cache.has('f/'+i+'/'+j))continue;
@@ -1075,15 +1144,18 @@
       }
       stats.queued=wanted.length;
     }
+    const grown=()=>!!kit&&kit.ready&&natural; // the kit's forest stands; until then, and with Detail off, the simple crowns do
+    let natural=false;
     function update(s,full){
-      const id=[full,s.mode,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
+      natural=full;
+      const id=[full,grown(),s.mode,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
       if(id===last)return;
       last=id;frame++;
       const split=new Set();
-      land=T.tiles(s,surface.limit,previousSplit,split).map(t=>get(t.id,()=>make(T.mesh(t,surface),grid,false,false,true)));
+      land=T.tiles(s,surface.limit,previousSplit,split).map(t=>{const m=get(t.id,()=>make(T.mesh(t,surface),grid,false,false,true));m.w=t.w;return m;});
       previousSplit=split;
       forest=[];
-      if(s.agl<355){
+      if(s.agl<355&&!grown()){
         const cx=Math.floor(s.x/96),cz=Math.floor(s.z/96);
         for(let i=cx-4;i<=cx+4;i++)for(let j=cz-4;j<=cz+4;j++){
           if(Math.hypot(i*96+48-s.x,j*96+48-s.z)>425)continue;
@@ -1092,7 +1164,7 @@
         }
       }
       const cx=Math.floor(s.x/192),cz=Math.floor(s.z/192);
-      const farVisible=full&&s.agl<1500;
+      const farVisible=full&&s.agl<1500&&!grown();
       const nextFarKey=farVisible?cx+'/'+cz:'';
       if(nextFarKey!==farKey){
         farKey=nextFarKey;
@@ -1120,7 +1192,7 @@
       }
       grass=[];
       const fronds=ferns.map(()=>[]);
-      if(full&&s.agl<32){
+      if(full&&s.agl<32&&!kit){
         const cx=Math.floor(s.x/8),cz=Math.floor(s.z/8);
         for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){
           const m=get('g/'+i+'/'+j,()=>{
@@ -1159,7 +1231,7 @@
       }
       if(full&&detailed){
         const groups=models.map(()=>[]);
-        if(s.agl<135)for(const {points} of forest)for(let i=0;i<points.length;i+=6){
+        if(s.agl<135&&!grown())for(const {points} of forest)for(let i=0;i<points.length;i+=6){
           const x=points[i],y=points[i+1],z=points[i+2],r=Math.hypot(x-s.x,y-s.y,z-s.z);
           if(r>117)continue;
           const group=groups[points[i+4]*2+(r<32?0:1)];
@@ -1200,17 +1272,22 @@
         m.frame=frame;streets.push(m);
       }
     }
+    // The textures of the main program: the kit's own drawing uses the same units.
+    function bindTextures(){
+      const on=(unit,target,t)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,t);};
+      on(0,gl.TEXTURE_2D_ARRAY,photos);on(1,gl.TEXTURE_2D,leaves);
+      if(overlay)on(2,gl.TEXTURE_2D,overlay);
+      if(lampLight)on(3,gl.TEXTURE_2D,lampLight);
+      if(ground){on(4,gl.TEXTURE_2D_ARRAY,ground.color);on(6,gl.TEXTURE_2D_ARRAY,ground.normal);}
+      gl.activeTexture(gl.TEXTURE0);
+    }
     function render(s,time,full=true,chase=false){
       s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
-      gl.uniform1f(quality,+(full&&detailed));
+      gl.useProgram(prog);gl.uniform1f(U.detailed,+(full&&detailed));
       update(s,full);
       prefetch(s,time);
       stats.tiles=land.length;stats.chunks=forest.length+grass.length;
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
-      gl.viewport(0,0,w,h);
-      const hdr=!!(post&&full&&post.begin()); // post.js: into the HDR target; false = straight to the canvas
-      gl.ozHdr=hdr&&post.bright(); // the sky keeps the sun above white only when the tone curve will bring it back
-      stats.hdr=hdr;
       const vehicle=vehicles.get(s.vehicleId);
       const showVehicle=chase&&s.mode==='drive',showWalker=s.mode==='walk'&&!!s.seeWalker&&!!RIG;
       const [raise,trail]=s.vehicle.cam;
@@ -1221,12 +1298,74 @@
       const back=showWalker?walkerBack(s):0;
       const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):back*Math.sin(s.yaw))+jx,ez=s.z+(showVehicle?trail*Math.cos(s.yaw):back*Math.cos(s.yaw));
       const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
-      gl.uniform3f(U.eye,ex,ey,ez);
-      gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
-      gl.uniform3f(U.lens,w/h,nearZ,farZ);
-      gl.uniform1f(U.clock,time*.001);
-      const sky=s.sky || root.AtmosphereStudio?.current?.();
+      const sky=s.sky || root.AtmosphereStudio?.current?.(),sea=root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir);
+      const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),asp=w/h,nature=!!kit&&full;
+      const view=()=>{
+        gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);
+        gl.uniform1f(U.clock,time*.001);gl.uniform4fv(U.uSea,sea);
+      };
+      streetsNear(s,full);
+      // What stands on the ground and is solid, for the picture and for the sun's shadows. near: in the shadow map's reach.
+      const tiles=near=>{
+        gl.uniform1i(U.kind,0);
+        for(const m of land){
+          if(near&&m.w>64)continue; // the tiles about the eye reach past the map
+          const e=m.w*(s.lod||1);
+          gl.uniform2f(U.morph,1.45*e,full?2*e:0);
+          gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);
+        }
+        gl.uniform2f(U.morph,0,0);
+        for(const m of streets)if(m.slab){gl.bindVertexArray(m.slab.vao);gl.drawArrays(gl.TRIANGLES,0,m.ns);}
+      };
+      const solids=()=>{
+        gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
+        gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
+        gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
+        gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
+        gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
+        gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
+        if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
+        if(showWalker)drawWalker(s,time);
+        if(street)drawStreet(s,time,ex,ez);
+        gl.uniform1i(U.kind,10);
+        for(const rock of rocks)if(rock.count){
+          gl.bindVertexArray(rock.vao);
+          gl.drawArraysInstanced(gl.TRIANGLES,0,rock.vertices,rock.count);
+        }
+      };
+      if(nature){
+        const light=NK.light(sky),n=nearZ,f=farZ,k=1.45,kx=k/asp,zz=(f+n)/(f-n);
+        // The lens of the vertex shader as a matrix.
+        const VP=new Float32Array([cy*kx,-sp*sy*k,cp*sy*zz,cp*sy, 0,cp*k,sp*zz,sp, sy*kx,sp*cy*k,-cp*cy*zz,-cp*cy, 0,0,-2*n*f/(f-n),0]);
+        const mx=Math.hypot(1,1/kx),my=Math.hypot(1,1/k);
+        const see=(x,y,z,r)=>{
+          const forward=x*sy-z*cy,depth=sp*y+cp*forward;
+          return depth>-r&&Math.abs(x*cy+z*sy)<depth/kx+r*mx&&Math.abs(cp*y-sp*forward)<depth/k+r*my;
+        };
+        kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
+        kit.shadows(M=>{
+          gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
+          tiles(true);solids();
+          U=main;
+        });
+        stats.nature=kit.stats;
+      }
+      gl.useProgram(prog);
+      gl.viewport(0,0,w,h);
+      const hdr=!!(post&&full&&post.begin()); // post.js: into the HDR target; false = straight to the canvas
+      gl.ozHdr=hdr&&post.bright(); // the sky keeps the sun above white only when the tone curve will bring it back
+      stats.hdr=hdr;
+      bindTextures();
+      view();
+      gl.uniform1f(U.nature,+nature);
+      if(nature){
+        const L=NK.light(sky),SH=kit.shadow;kit.exposure(hdr);
+        gl.uniform3fv(U.uSunDir,L.dir);gl.uniform3fv(U.uSunCol,L.sun);gl.uniform3fv(U.uAmbC,L.amb);gl.uniform3fv(U.uNightA,L.night);gl.uniform3fv(U.uFogC,L.fog);
+        gl.uniform1f(U.uExpo,hdr?L.expo:-L.expo);gl.uniform4fv(U.uShP,SH.P);gl.uniformMatrix4fv(U.uShM,false,SH.M);
+        gl.uniform1f(U.uTexOn,ground.on);
+        if(ground.on&&!ground.told){ground.told=true;gl.uniform3fv(gl.getUniformLocation(prog,'uGAvg'),ground.avg);gl.uniform4fv(gl.getUniformLocation(prog,'uGM'),ground.gm);}
+      }
       gl.uniform3fv(U.keyLight,sky?.keyDir||[-.5,.8,.33]);
       gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
@@ -1236,45 +1375,25 @@
       // the same night light that illuminates the Studio's forest.
       gl.uniform3fv(U.sceneLight,sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(
         Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1]);
-      gl.uniform4fv(U.uSea,root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir));
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
       gl.bindVertexArray(null);
       if(sky&&skyProgram){
         skyRenderer.draw(skyProgram,sky,[ex,ey,ez],s.yaw,pitch,w/h,time*.001);
         gl.useProgram(prog);
       }else{gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);}
-      if(overlay){
-        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,overlay);gl.activeTexture(gl.TEXTURE0);
-      }
-      if(lampLight){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,lampLight);gl.activeTexture(gl.TEXTURE0);}
-      gl.enable(gl.DEPTH_TEST);gl.uniform1i(U.kind,0);
-      for(const m of land){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,T.indices.length,gl.UNSIGNED_SHORT,0);}
-      streetsNear(s,full);
-      for(const m of streets)if(m.slab){gl.bindVertexArray(m.slab.vao);gl.drawArrays(gl.TRIANGLES,0,m.ns);}
+      gl.enable(gl.DEPTH_TEST);
+      tiles();
       if(streets.length){
         gl.uniform1i(U.kind,9);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
         for(const m of streets)if(m.paint){gl.bindVertexArray(m.paint.vao);gl.drawArrays(gl.TRIANGLES,0,m.np);}
-        gl.disable(gl.POLYGON_OFFSET_FILL);gl.uniform1i(U.kind,0);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
       }
-      gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
-      gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
-      gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
-      gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
-      gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
-      gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
-      if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
-      if(showWalker)drawWalker(s,time);
-      if(street)drawStreet(s,time,ex,ez);
+      solids();
       drawLoose(full);
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
         gl.drawElementsInstanced(gl.TRIANGLES,farShape.indices.length,gl.UNSIGNED_SHORT,0,farCount);
-      }
-      gl.uniform1i(U.kind,10);
-      for(const rock of rocks)if(rock.count){
-        gl.bindVertexArray(rock.vao);
-        gl.drawArraysInstanced(gl.TRIANGLES,0,rock.vertices,rock.count);
       }
       gl.uniform1i(U.kind,5);
       for(const m of grass){
@@ -1296,13 +1415,14 @@
         gl.bindVertexArray(m.vao);
         gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,m.count);
       }
+      if(nature){kit.draw();gl.useProgram(prog);}
       if(hdr){ // resolve, ambient occlusion, bloom, exposure, tone curve: the picture, on the canvas
         PROJ[0]=1.45*h/w;PROJ[5]=1.45;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
         post.end(PROJ);
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;
+    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;
     return render;
   }
   let activeDialog=null;
@@ -1422,7 +1542,7 @@
       try{hud?.destroy();}catch(e){/* no bar */}
       cancelAnimationFrame(frame);events.abort();
       if(activeDialog===d)activeDialog=null;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
+      render?.kit?.stop();gl?.getExtension('WEBGL_lose_context')?.loseContext();d.remove();
       root.dispatchEvent?.(new Event('ozone-env'));
     };
     // Close: back to where the trip began. Opened from Studio (start), that is the Studio square; opened from Home or the
@@ -1430,7 +1550,7 @@
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
-    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;}
+    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;}
     catch(e){
       d.close();
       if(start)throw e;

@@ -120,7 +120,7 @@ test('loading: a missing tile or leaf sheet is left out, not an error', async ()
 });
 
 test('the renderers build the same layers: app.js (drawn and photographed), the planet, and the Lab’s preview', () => {
-  const app = src('app.js'), pv = src('planetview.js'), pre = src('veg/preview.js');
+  const app = src('app.js'), pv = src('naturekit.js'), pre = src('veg/preview.js');
   // app.js, the drawn start-up array: sized for every layer, the tiles filled from their stand-ins
   assert.match(app, /const W=256,L=7,LA=VegAtlas\.BARK_LAYERS,px=new Uint8Array\(W\*W\*4\*LA\)/); assert.match(app, /VegAtlas\.fillBarkTiles\(px,W,null,null\);/); assert.match(app, /gl\.texImage3D\(gl\.TEXTURE_2D_ARRAY,0,gl\.RGBA,W,W,LA,0/);
   // app.js, the photographs: the seven named layers in BARK_BASE's order, then the tiles
@@ -129,18 +129,18 @@ test('the renderers build the same layers: app.js (drawn and photographed), the 
   assert.match(app, /VegAtlas\.loadBarkTiles\(loadImage\)\.then\(tiles=>loadTextureArray\(/); assert.match(app, /if\(tiles\)TEX\.barkTiles=VegAtlas\.fillBarkTiles\(px,size,ctx,tiles\)/);
   // the normal maps stay seven layers ending in a FLAT one (yellow birch): a tile's layer, past the end, reads that last layer
   assert.match(app, /\['bark_spruce','bark_maple','bark_dead',null,'bark_smooth',null,null\]\.map\(n=>n\?loadImage\('textures\/'\+n\+'_n\.jpg'\)/);
-  // the planet: the same seven, then the tiles; a tile counts as there when its own picture or its stand-in's was read
+  // the planet, the island and the city (naturekit.js): the same seven, then the tiles; a tile counts as there when its own picture or its stand-in's was read
   assert.match(pv, /L = \['bark_spruce', 'bark_maple', 'bark_dead', 0, 'bark_smooth', 'ground_rock', 1\]/); assert.match(pv, /LN = L\.length \+ \(VAB \? VAB\.BARK_TILES\.length : 0\)/);
   assert.match(pv, /texStorage3D\(gl\.TEXTURE_2D_ARRAY, 10, gl\.RGBA8, TS, TS, LN\)/); assert.match(pv, /VAB\.fillBarkTiles\(px, TS, cx, tiles\)/); assert.match(pv, /ok\[t\.layer\] = own\[i\] \|\| !!ok\[t\.fallback\]/);
   // the preview: a baked layer is drawn with its tile, anything else (and a tile that fails) with the flat bark it always had
   assert.match(pre, /VA\.BARK_TILES\.find\(\(t\) => t\.layer === layer\)/); assert.match(pre, /if \(!img\) \{ this\.barks\.set\(layer, null\); return; \}/); assert.match(pre, /uniform1i\(U\('uHasBark'\), bark \? 1 : 0\)/);
   assert.match(pre, /if\(uHasBark==1\)\{[^]*?\}\s*else\{float s=n3/, 'the flat bark is the other branch');
   // all three wrap and tint a tile the same way
-  for (const [f, s] of [['app.js', app], ['planetview.js', pv], ['veg/preview.js', pre]]) assert.ok(s.includes('vec2 uv=vec2(vUV.x*2.,vUV.y/30.*'), f + ' wraps the bark as the others do');
+  for (const [f, s] of [['app.js', app], ['naturekit.js', pv], ['veg/preview.js', pre]]) assert.ok(s.includes('vec2 uv=vec2(vUV.x*2.,vUV.y/30.*'), f + ' wraps the bark as the others do');
   // the baked leaves ride the scanned leaves' pass in app.js, and the atlas is sized from the atlas object everywhere
   assert.match(app, /Object\.assign\(scans,await VegAtlas\.loadLeafArt\(loadImage\)\.catch\(\(\)=>\(\{\}\)\)\)/);
   assert.match(app, /gl\.texImage2D\(gl\.TEXTURE_2D,0,gl\.RGBA,treeAtlas\.width,treeAtlas\.height,/); assert.match(pre, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, a\.width, a\.height,/);
-  for (const [f, s] of [['app.js', app], ['planetview.js', pv], ['veg/preview.js', pre], ['vegapp.js', src('vegapp.js')]]) assert.ok(!/\b6400\b|\b6912\b/.test(s), f + ' does not write the atlas’s height down');
+  for (const [f, s] of [['app.js', app], ['naturekit.js', pv], ['planetview.js', src('planetview.js')], ['veg/preview.js', pre], ['vegapp.js', src('vegapp.js')]]) assert.ok(!/\b6400\b|\b6912\b/.test(s), f + ' does not write the atlas’s height down');
 });
 
 test('the sprays with baked leaves: drawn first, the picture in its place when it was read', () => {

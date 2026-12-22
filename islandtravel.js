@@ -51,6 +51,61 @@
   // CURB AND GUTTER (2.0): a city street's sidewalk stands a kerb above the road, a concrete gutter at its foot.
   const KERB=.15,WALK=2.28,WALK_BACK=2.65,GUTTER=.45;
   const kerbLift=e=>e<0||e>=WALK_BACK?0:e<WALK?KERB:KERB*(WALK_BACK-e)/(WALK_BACK-WALK);
+  /* WHAT GROWS (2.1, drawn by naturekit.js). The kinds of tree and shrub, as [species, stage, form, tall] of the plants'
+   * engine (veg/trees.js; tall: pictured in the distance), and which of them stand where. A stand's conifers and its
+   * broadleaves are picked separately, so a tree's crown (broad) and its height stay what the lattice drew. */
+  const PLANTS=[
+    ['rspruce'],['bspruce'],['bfir'],['hemlock'],['wpine'],['jpine'],['tamarack'],['smaple'],['rmaple'],['ybirch'],['wbirch'],
+    ['smaple','juvenile'],['bfir','juvenile'],['ybirch','juvenile','open'],['bspruce','juvenile','stunted'],['alder'],
+    ['witherod','mature','',false],['hobblebush','mature','',false],['rhodora','mature','',false],['laurel','mature','',false]
+  ];
+  const plantAt=Object.fromEntries(PLANTS.map(([species,stage,form],i)=>[species+(stage==='juvenile'?form?'-'+form:'-young':''),i]));
+  const mixOf=list=>Object.entries(list).map(([k,w])=>[w,plantAt[k]]);
+  const CONIFERS={
+    sprucefir:{rspruce:5,bfir:2.5,bspruce:1.5},mixedwood:{rspruce:4,bfir:2,hemlock:1.2,wpine:1},hemlock:{hemlock:6,rspruce:1},
+    pine:{wpine:6,rspruce:1},redpine:{wpine:3,jpine:2},jackpine:{jpine:6,bspruce:1},swamp:{bspruce:3,tamarack:2},
+    krummholz:{'bspruce-stunted':3,'bfir-young':1},burnt:{bspruce:2,tamarack:1},floodplain:{hemlock:1,rspruce:1}
+  };
+  const BROADLEAVES={
+    mixedwood:{smaple:3,rmaple:2,ybirch:1.5,wbirch:1.2},hardwood:{smaple:4,rmaple:2,ybirch:2},birch:{wbirch:5,ybirch:1},
+    floodplain:{rmaple:3,ybirch:1},orchard:{'ybirch-open':1}
+  };
+  // Between them: saplings, shrubs and the scattered bushes of open wet and acid ground. [share of the 6 m lattice, height, spread, which]
+  const wood={'bfir-young':2,'smaple-young':1.4,hobblebush:1.2,witherod:.8};
+  const UNDER={
+    sprucefir:[.2,1.6,.9,{'bfir-young':4,hobblebush:.6,witherod:.5}],mixedwood:[.3,1.7,.9,wood],hardwood:[.3,1.7,.9,{'smaple-young':3,hobblebush:2,'bfir-young':.6}],
+    hemlock:[.1,1.5,.8,{hobblebush:2,'bfir-young':1}],birch:[.3,1.7,.9,wood],pine:[.16,1.3,.8,{'bfir-young':1,witherod:1,laurel:2}],
+    redpine:[.12,1,.6,{laurel:2,witherod:1}],jackpine:[.2,.8,.5,{laurel:3,rhodora:2}],swamp:[.4,1.9,.8,{alder:3,witherod:2}],
+    floodplain:[.25,2.4,.8,{alder:3,witherod:1}],thicket:[.75,2.4,.9,{alder:4,witherod:1.5}],regen:[.55,2.6,1.2,{'bfir-young':2,'smaple-young':2,alder:.5}],
+    krummholz:[.3,.7,.5,{rhodora:2,laurel:2}],bog:[.2,.95,.8,{'bspruce-stunted':1.4,rhodora:2,laurel:2}],barren:[.14,.75,.6,{rhodora:2,laurel:2,'bspruce-stunted':.4}],
+    blueberry:[.05,.8,.6,{rhodora:2,laurel:1}],fen:[.05,1.3,.7,{alder:2,witherod:1}],marsh:[.03,1.4,.7,{alder:1}],sedgemeadow:[.03,1.5,.7,{alder:1}],
+    fallow:[.05,1.4,.8,{alder:1,witherod:1}],burnt:[.25,1.3,.7,{'bfir-young':1,rhodora:1}]
+  };
+  for(const T of [CONIFERS,BROADLEAVES])for(const k in T)T[k]=mixOf(T[k]);
+  for(const k in UNDER)UNDER[k]=[...UNDER[k].slice(0,3),mixOf(UNDER[k][3])];
+  function pick(list,r){
+    let w=0;for(const q of list)w+=q[0];
+    w*=r;for(const q of list)if((w-=q[0])<=0)return q[1];
+    return list[0][1];
+  }
+  // Low growth: [model (naturekit.js COVER_MAT), plants a square metre, height, spread]. Ferns stand in their own colonies (fernSites).
+  const COVER_KINDS=['fern','forb','heath','sedge','shrub'];
+  const floor=[['forb',.08,.35,.4],['heath',.035,.4,.4],['sedge',.03,.35,.4]],open=[['forb',.12,.45,.4],['sedge',.04,.5,.4]],acid=[['heath',.24,.26,.5],['sedge',.1,.3,.4]],wet=[['sedge',.3,.75,.5],['forb',.05,.45,.4]];
+  const LOW={
+    sprucefir:floor,mixedwood:floor,hardwood:floor,hemlock:floor,birch:floor,pine:floor,redpine:floor,jackpine:floor,swamp:[...floor,['sedge',.12,.5,.5]],
+    floodplain:[['forb',.16,.5,.4],['sedge',.08,.6,.4]],meadow:open,wildflower:[['forb',.4,.5,.5]],pasture:[['forb',.06,.3,.4]],fallow:[['forb',.3,.5,.5]],regen:[['forb',.16,.5,.5],['heath',.06,.4,.4]],
+    bog:acid,barren:acid,blueberry:[['heath',.5,.28,.4]],krummholz:acid,tundra:acid,lichen:[['heath',.06,.18,.4]],thicket:[['forb',.12,.45,.4],['sedge',.06,.5,.4]],
+    marsh:wet,fen:wet,saltmarsh:wet,sedgemeadow:wet,burnt:[['forb',.14,.5,.5],['heath',.1,.3,.4]],drygrass:[['forb',.05,.4,.4]],desertscrub:[['shrub',.06,.9,.4],['heath',.03,.4,.4]],hayfield:[['forb',.06,.45,.4]]
+  };
+  const russet=new Set(['bog','barren','blueberry','krummholz','tundra','lichen']);
+  // The grass each kind of ground carries: [grass.js kind (0 lawn, 1 meadow, 2 sedge, 3 hair-grass, 4 dune), how thick, how dry].
+  const TURF={
+    meadow:[1,.95,0],wildflower:[1,.8,.1],pasture:[0,1,.05],hayfield:[1,1,.1],grain:[1,.95,.85],fallow:[1,.6,.3],regen:[1,.5,.25],drygrass:[1,.7,.7],
+    orchard:[0,.9,0],vineyard:[3,.35,.2],rowcrop:[0,.15,0],corn:[0,.12,0],marsh:[2,.9,.1],fen:[2,.8,.2],sedgemeadow:[2,.95,.15],saltmarsh:[2,.9,.3],floodplain:[1,.6,0],swamp:[2,.35,0],
+    bog:[3,.4,.35],barren:[3,.35,.4],blueberry:[3,.25,.3],krummholz:[3,.3,.2],thicket:[3,.35,0],tundra:[2,.3,.4],lichen:[3,.1,.5],
+    sprucefir:[3,.2,0],mixedwood:[3,.26,0],hardwood:[3,.28,0],hemlock:[3,.12,0],birch:[3,.36,0],pine:[3,.22,.2],redpine:[3,.2,.2],jackpine:[3,.28,.3],burnt:[3,.4,.5],
+    dune:[4,.4,0],desertscrub:[3,.15,.6],reg:[3,.03,.7]
+  };
   function surface(g,p){
     const {key,swell}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
@@ -210,7 +265,7 @@
     const a0={};
     function streetChunk(ci,cj,size){
       const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
-      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0);};
+      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
       const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
@@ -280,6 +335,71 @@
       if(broken.size&&broken.has(brokenKey(i,j)))return null;
       return standing(i,j);
     }
+    // A street tree's or a park's kind follows its model, as the city planted it; a wild one's its stand.
+    const PLANTED={0:plantAt.rspruce,1:plantAt.smaple,2:plantAt.hemlock,3:plantAt.wbirch,5:plantAt.rmaple,7:plantAt.witherod};
+    /** The kind (PLANTS) of a tree of the lattice. */
+    function plantOf(t){
+      const list=t.stand&&(t.broad?BROADLEAVES:CONIFERS)[t.stand];
+      return list?pick(list,mix(t.i,t.j,31)):PLANTED[t.model];
+    }
+    const urban=(x,z)=>!!g.city&&(g.city.v===2?I.urbanAt(g,x,z)>.5:Math.abs(x)<640&&Math.abs(z)<565);
+    // Paved ground between the buildings: islandflight.js urbanOverlay's.
+    const paved2=new Set(['centre','market','port','industrial','civic']),paved1=(g.city?.blocks||[]).filter(b=>b.district!=='park'&&b.district!=='residential'),lots=g.city?.activity?.lots||[];
+    const hardscape=(x,z)=>!!g.city&&(paved2.has(district(x,z))||paved1.some(b=>x>b.west-5&&x<b.east+5&&z>b.north-5&&z<b.south+5)||lots.some(l=>Math.abs(x-l.x)<l.side/2&&Math.abs(z-l.z)<l.side/2));
+    /** A sapling or a shrub between the trees, or null: a lattice of its own, half a cell off the trees'. */
+    function sapling(i,j){
+      const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
+      if(!U||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
+      const y=world.height(x,z);
+      if(y<=Math.max(0,g.lake[key(x,z)])+.12)return null;
+      const plant=pick(U[3],mix(i,j,35)),low=PLANTS[plant][3]===false;
+      return {x,y,z,h:Math.max(.35,Math.min(low?1.9:9,U[1]*(1+U[2]*(mix(i,j,36)*1.6-.6)))),plant,tone:mix(i,j,37)};
+    }
+    /** How a tree is drawn: [turn, tint, kind, a draw 0..1]. */
+    const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
+    /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
+    function standBlock(bi,bj){
+      const out=[];
+      for(let i=bi*16;i<bi*16+16;i++)for(let j=bj*16;j<bj*16+16;j++){
+        const t=tree(i,j),u=sapling(i,j);
+        if(t)out.push(t.x,t.y-.12,t.z,t.h,...look(t));
+        if(u)out.push(u.x,u.y-.06,u.z,u.h,u.tone*6.2831853,.84+.3*mix(i,j,40),u.plant,mix(i,j,41));
+      }
+      return new Float32Array(out);
+    }
+    /** What grows low in an 8 m block, the same way; the kind an index into COVER_KINDS, its fraction half its dryness. */
+    function coverBlock(bi,bj){
+      const out=[],a={},ferns=fernSites(grassBlock(bi,bj));
+      ferns.forEach((s,k)=>{for(let q=0;q<s.length;q+=6)out.push(s[q],s[q+1],s[q+2],s[q+3],s[q+5]*6.2831853,.86+.28*s[q+5],0,(k+.1+.8*s[q+5])/2/57.3);});
+      for(let u=0;u<4;u++)for(let v=0;v<4;v++){
+        const X=bi*8+u*2,Z=bj*8+v*2,name=I.names[cover(X+1,Z+1,key(X+1,Z+1))],list=LOW[name];
+        if(!list||urban(X+1,Z+1))continue;
+        list.forEach(([kind,density,height,spread],c)=>{
+          const at=n=>mix(bi*8+u*2,bj*8+v*2,50+c*20+n);
+          for(let n=Math.floor(density*4+at(0));n>0;n--){
+            const x=X+2*at(n*7+1),z=Z+2*at(n*7+2);
+            sample(x,z,a);
+            if(a.depth>-.06||a.river<.3||a.road<.5||blocked(x,z,.4))continue;
+            const dry=russet.has(name)?kind==='sedge'?.4+.4*at(n*7+3):kind==='heath'&&at(n*7+3)<.5?1.35+.5*at(n*7+4):0:name==='drygrass'||name==='desertscrub'?.6:0;
+            out.push(x,a.ground-.04,z,height*(1-spread/2+spread*at(n*7+5)),6.2831853*at(n*7+6),.8+.4*at(n*7+4),COVER_KINDS.indexOf(kind)+dry/2,at(n*7+7));
+          }
+        });
+      }
+      return new Float32Array(out);
+    }
+    /** The grass at a place, into o: kind (-1 none), den, dry, y, clear (metres left to a road, a stream or the water; under 0, too near) and wall (a building is close). */
+    const turfAt={};
+    function turf(x,z,o){
+      const a=sample(x,z,turfAt),name=I.names[a.biome],town=urban(x,z);
+      o.y=a.ground-.02;
+      o.clear=Math.min(a.road-(a.kerbed||town?2.75:.75),a.river-.35,(-a.depth-.05)*6);
+      const T=town&&name==='meadow'?hardscape(x,z)?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
+      o.kind=-1;o.den=0;
+      if(!T||a.depth>.4||a.road<-1.5)return o;
+      o.kind=T[0];o.dry=T[2];o.wall=blocked(x,z,3.5);
+      o.den=T[1]*clamp(.85+.45*offset(x*.045,z*.045)+.22*offset(x*.21+7,z*.21),.25,1.25);
+      return o;
+    }
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
@@ -308,7 +428,7 @@
       // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
       if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
         if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>(x-h.x)**2+(z-h.z)**2<18**2))return null;
-        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6)};}
+        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6),stand:b};}
       const def=PW.BIOMES[b];
       const stand=offset(x/86,z/86);
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
@@ -318,7 +438,7 @@
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
       const model=b==='hemlock'?2:b==='birch'?3:+broad;
       const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
-      return {i,j,x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6)};
+      return {i,j,x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6),stand:b};
     }
     function trunk(x,z,r){
       for(let i=Math.floor((x-r)/6);i<=Math.floor((x+r)/6);i++)
@@ -406,7 +526,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -876,8 +996,10 @@
   const layout=topology();
   // Four material channels carry forest floor, heath, exposed rock and
   // beach fractions. Grass takes the remaining area. Interpolate across ecotones.
-  // Only terrain carries the last channel, marine exposure.
-  const PROP_STRIDE=13,STRIDE=PROP_STRIDE+1;
+  // Only terrain carries the channels after them: marine exposure, then the ground's normal (x, z), the shade of the
+  // crowns by it, and how far the vertex moves to lie on the next coarser tile's surface (it eases there as that tile
+  // comes near, so a change of tile is not seen). A shade below 0: a face with an edge (a kerb), lit by its own plane.
+  const PROP_STRIDE=13,STRIDE=PROP_STRIDE+5;
   function material(name){
     if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat'||name==='erg'||name==='desert'||name==='plowed')return [0,0,0,1];
     if(name==='reg')return [0,0,.6,.4];
@@ -899,7 +1021,19 @@
       if(a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
-      v[k++]=a.marine;
+      v[k++]=a.marine;k+=4;
+    }
+    // Normals from the heights either side, a cell beyond the tile's edge too, so two tiles agree along it.
+    const W=N+3,H=new Float32Array(W*W);
+    for(let j=-1;j<=N+1;j++)for(let i=-1;i<=N+1;i++){
+      const inside=i>=0&&j>=0&&i<=N&&j<=N;
+      H[(j+1)*W+i+1]=inside?v[(j*(N+1)+i)*STRIDE+1]:surface.sample(t.x+i*step,t.z+j*step,a).renderY;
+    }
+    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+      const o=(j*(N+1)+i)*STRIDE+PROP_STRIDE+1,q=(j+1)*W+i+1,dx=(H[q+1]-H[q-1])/(2*step),dz=(H[q+W]-H[q-W])/(2*step),l=Math.hypot(dx,1,dz);
+      v[o]=-dx/l;v[o+1]=-dz/l;
+      const odd=(i&1)+2*(j&1);
+      v[o+3]=odd?(odd===1?H[q-1]+H[q+1]:odd===2?H[q-W]+H[q+W]:H[q+1-W]+H[q-1+W])/2-H[q]:0;
     }
     // Project the nearby crowns onto the ground along the sun vector.
     // Generate from a halo so shading agrees across visible tile boundaries.
@@ -918,9 +1052,7 @@
               shade[k]=Math.max(shade[k],.55*clamp(1.6*(1-q),0,1)*Math.min(1,3/step));
             }
         }
-      for(let k=0;k<shade.length;k++)if(shade[k]){
-        for(let c=3;c<6;c++)v[k*STRIDE+c]*=1-shade[k];
-      }
+      for(let k=0;k<shade.length;k++)v[k*STRIDE+PROP_STRIDE+3]=shade[k];
     }
     let offset=(N+1)**2*STRIDE;
     for(const i of layout.edge){
@@ -928,5 +1060,5 @@
     }
     return v;
   }
-  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,PROP_STRIDE,indices:layout.idx};
+  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,PROP_STRIDE,PLANTS,COVER_KINDS,indices:layout.idx};
 });

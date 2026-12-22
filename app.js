@@ -1714,6 +1714,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(ground&&typeof earthDraw==='function')earthDraw(proj,view,time);
   if(!shot&&typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
   if(ground&&!S.bare&&!S.hillshade)drawChannels(proj,view,time);
+  if(ground&&!S.bare&&!S.hillshade&&typeof drawTracks==='function')drawTracks(proj,view); // the tyre tracks (drive.js)
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);
   if(!shot&&!S.bare&&!S.hillshade&&!S.groundGrid&&typeof drawGrass==='function')drawGrass(proj,view,time); // painted grass (grass.js)
   if(!shot&&!S.bare&&!S.hillshade&&!S.groundGrid&&typeof drawFloor==='function')drawFloor(proj,view,time); // forest-floor detail (groundcover.js)

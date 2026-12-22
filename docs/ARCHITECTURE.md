@@ -186,6 +186,8 @@ streaming, and share materials, vegetation, water, sky, post-processing and cont
 | Studio design environments | `shell.js` (`body[data-denv]`, `ozone-designenv` event) | new |
 | Controls: mode keys, pace, eye, look, flight speeds, key tips | `controls.js` | new, read by all three |
 | Plants, grass, ground photographs and sun shadows, for the planet, the island and the city | `naturekit.js` (GLSL text, makers, and `flatWorld` for a level world) | 2.1 |
+| Tyre tracks: laying, the pressed-grass field, drawing | `tiretracks.js` | 2.2 |
+| Steering lock, corner speed | `controls.js` `steerLock`, `cornerSpeed` | 2.2 |
 | Asset catalogue, user definitions, favourites | `assetlib.js` | new |
 | Resource and lab registry | `OzoneShell.register()` | new |
 | Project and world persistence | `project.js`, `projectstore.js`; worlds derived from `ozone.aois` by `OzoneShell.worlds()` | project gains `sourceWorld` |

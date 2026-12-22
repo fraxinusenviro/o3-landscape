@@ -75,7 +75,7 @@ test('on an island the body faces its heading, pitched nose-up and rolled right 
 
 test('let go of the throttle, a vehicle slows to a stop on its own (no cruise control)', () => {
   // Road point 800 of seed 42 is a long stretch: before 1.88.1 a Raptor let go there at 31 m/s still rolled at 15 m/s 20 s later.
-  const c = PD.car(world, 'raptor', pt(800), toward(pt(800), pt(801))); follow(c, 1 / 30, 15); const v0 = c.v; assert.ok(v0 > 25, 'up to speed: ' + v0);
+  const c = PD.car(world, 'raptor', pt(800), toward(pt(800), pt(801))); follow(c, 1 / 30, 15); const v0 = c.v; assert.ok(v0 > 20, 'up to speed (it eases for the bends): ' + v0);
   follow(c, 1 / 30, 20, 0); assert.ok(c.v < 6, 'coasting 20 s from ' + v0.toFixed(1) + ' m/s left ' + c.v.toFixed(1));
   follow(c, 1 / 30, 15, 0); assert.ok(Math.abs(c.v) < 0.5, 'and then it stands: ' + c.v.toFixed(2));
 });

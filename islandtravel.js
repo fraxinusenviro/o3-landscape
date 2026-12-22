@@ -400,6 +400,27 @@
       o.den=T[1]*clamp(.85+.45*offset(x*.045,z*.045)+.22*offset(x*.21+7,z*.21),.25,1.25);
       return o;
     }
+    /** What a wheel leaves its print in at (x, z) (tiretracks.js): the biome, or 'gravel road'; '' on pavement, a deck, a sidewalk,
+     *  a paved yard or in water, where it leaves none. */
+    function imprint(x,z){
+      const a=sample(x,z,printAt);
+      if(a.deck>-Infinity||a.depth>.03)return '';
+      if(a.road<.1)return a.paved?'':'gravel road';
+      if(a.kerbed&&a.road<2.7)return '';
+      const name=I.names[a.biome]||'';
+      if(name==='meadow'&&urban(x,z)&&hardscape(x,z))return '';
+      return a.depth>-.12&&!/beach|dune/.test(name)?'marsh':name; // the wet edge of a pond or a stream is mud
+    }
+    const printAt={};
+    /** The height of the ground as the nearest tiles draw it (32 m across, N cells): what lies on it is laid on their triangles. */
+    const lattice=new Map(),CELL=32/N;
+    function drawnY(x,z){
+      const fx=x/CELL,fz=z/CELL,i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;
+      const at=(p,q)=>{const k=p*131072+q;let y=lattice.get(k);if(y===undefined){if(lattice.size>6000)lattice.clear();y=sample(p*CELL,q*CELL,printAt).renderY;lattice.set(k,y);}return y;};
+      const b=at(i+1,j),c=at(i,j+1);
+      if(u+v<=1){const a=at(i,j);return a+(b-a)*u+(c-a)*v;}
+      const d=at(i+1,j+1);return d+(c-d)*(1-u)+(b-d)*(1-v);
+    }
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
@@ -559,7 +580,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,floorBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -813,7 +834,7 @@
     // DRIVING (2.0): besides the speed along the heading, a sideways slip (m/s, right +) and a turn rate (rad/s) the tyres
     // pull toward what the steering asks, within their grip; knocks (walls, stems, slopes, other bodies) change all three.
     // s.events: what the vehicle hit this frame, for the renderer (islandflight.js): {type:'wall'|'tree'|'slope', ...}.
-    s.slip=0;s.yawRate=0;s.events=[];s.shake=0;s.pitchDyn=0;s.rollDyn=0;s.vPitch=0;s.vRoll=0;
+    s.slip=0;s.yawRate=0;s.corner=0;s.events=[];s.shake=0;s.pitchDyn=0;s.rollDyn=0;s.vPitch=0;s.vRoll=0;
     const SPAN=()=>s.vehicle.half[1]*.62;
     /** A knock: a change of velocity (m/s, world x and z) at a point `along` metres ahead of the middle, and a jolt. */
     function impulse(dvx,dvz,along=0,jolt=0){
@@ -827,7 +848,7 @@
     }
     const breakSpeed=t=>t.h<5?3:3+.36*t.h; // the closing speed (m/s) that snaps a stem of this height
     function roll(distance){s.spin+=distance/(s.vehicle?.WR||.5);}
-    function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-.6,.6)-s.steer,-2.2*dt,2.2*dt);}
+    function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-NAV.MAX_LOCK,NAV.MAX_LOCK)-s.steer,-3*dt,3*dt);}
     function groundCheck(x,z,drive,moving=false){
       const a=surface.sample(x,z);
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
@@ -850,7 +871,7 @@
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
-      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;s.slip=0;s.yawRate=0;s.pitchDyn=s.rollDyn=s.vPitch=s.vRoll=0;
+      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;s.slip=0;s.yawRate=0;s.corner=0;s.pitchDyn=s.rollDyn=s.vPitch=s.vRoll=0;
       s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:EYE);
       return true;
     }
@@ -923,31 +944,38 @@
         else return follow(dt);
       }
       const steer=clamp(side+turn,-1,1);
-      // Bicycle model with reduced steering lock at road speeds.
-      const lock=steer*.54/(1+.013*s.speed*s.speed);
-      const roadGrip=here.road<.6?(here.paved?1:.78):.57;
+      // rough: how little a vehicle minds the ground off the road (planetdrive.js SPECS): 0 a road car, 1 not at all.
+      const rough=s.vehicle.rough||0,road=here.road<.6;
+      const roadGrip=road?(here.paved?1:.78+.12*rough):.57+.33*rough;
+      // Bicycle model: the wheels turn as far as the tyres can hold at this speed (controls.js steerLock).
+      const hold=.95*roadGrip*9.81;
+      const lock=steer*NAV.steerLock(s.speed,s.vehicle.WB,hold);
       if(drive){
         // The turn rate the steering asks for, within what the tyres can hold (about their grip in g); the tyres pull the
         // actual rate toward it, and the sideways slip down, faster the better they grip.
-        const want=s.speed/s.vehicle.WB*Math.tan(lock),hold=.95*roadGrip*9.81/Math.max(2,Math.abs(s.speed));
-        s.yawRate+=(clamp(want,-hold,hold)-s.yawRate)*(1-Math.exp(-(3+6*roadGrip)*dt));
+        const want=s.speed/s.vehicle.WB*Math.tan(lock),most=hold/Math.max(1,Math.abs(s.speed));
+        s.yawRate+=(clamp(want,-most,most)-s.yawRate)*(1-Math.exp(-(3+6*roadGrip)*dt));
         s.yaw+=s.yawRate*dt;
         const before=s.slip,scrub=roadGrip*9.81*1.4*dt;
         s.slip=Math.abs(s.slip)<=scrub?0:s.slip-Math.sign(s.slip)*scrub;
         if(before)s.speed*=Math.exp(-.08*Math.abs(before)*dt);
         steerTo(lock,dt);
+        s.corner+=(Math.abs(steer)-s.corner)*(1-Math.exp(-7*dt));
       }else s.yaw+=dt*turn*1.65;
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const road=here.road<.6;
-      const max=drive?(road?(here.paved?26:17):10)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
+      const max=drive?(road?(here.paved?26:17+3*rough):10+15*rough)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
       const stopping=input.brake||(drive&&s.speed*forward<0);
-      const goal=stopping?0:forward*(drive&&forward<0?6:max);
+      let goal=stopping?0:forward*(drive&&forward<0?6:max);
+      // Hard over, the vehicle slows to what the corner can be taken at (wider out on open ground than between kerbs).
+      const corner=drive?NAV.cornerSpeed(s.corner,hold,road?0:13):Infinity,easing=Math.abs(goal)>corner&&Math.abs(s.speed)>corner;
+      if(Math.abs(goal)>corner)goal=Math.sign(goal)*corner;
       let rate=max*8;
       const lastSpeed=s.speed;
       if(drive){
         const grip=roadGrip;
         const slope=9.81*axles().grade;
         if(stopping)rate=12*grip;
+        else if(easing)rate=8*grip;
         else if(forward&&Math.abs(goal)>Math.abs(s.speed))rate=Math.max(.6,6*grip-slope*Math.sign(forward));
         else rate=Math.max(.4,1.6+(1-grip)*6+slope*Math.sign(s.speed));
       }

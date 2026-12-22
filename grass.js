@@ -356,6 +356,7 @@ if (typeof window !== 'undefined' && typeof gl !== 'undefined' && window.HRDEMGr
   if (typeof patchTerrainMesh === 'function') { const f = patchTerrainMesh; patchTerrainMesh = function (i0, j0, i1, j1) { const r = f.apply(this, arguments); if (r && terrainMesh) { const a = Math.max(0, j0 - 1), b = Math.min(terrainMesh.h - 1, j1 + 1); GRASS.hRows = GRASS.hRows ? [Math.min(GRASS.hRows[0], a), Math.max(GRASS.hRows[1], b)] : [a, b]; } return r; }; }
 
   /* ---------------------------------------------------------------- the clumps */
+  const TRK = typeof OzoneTracks !== 'undefined' ? OzoneTracks : null;
   const grassV = `#version 300 es
 precision highp float;precision highp int;
 in vec3 aBlade; // blade index in the clump, height along the blade 0..1, side −1/+1
@@ -367,6 +368,7 @@ uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
 uniform vec2 uExtent;uniform float uSeed;uniform vec2 uWindDir;
 uniform sampler2D uDens;uniform sampler2D uType;uniform highp sampler2D uH;uniform highp sampler2D uWL;
 uniform vec4 uTP[63];
+${TRK ? TRK.FIELD : 'float trod(vec3 q){return 0.;}\n'}
 out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vAO;
 uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 float h1(uint s){return float(hsh(s)&0xffffffu)/16777215.;}
@@ -406,7 +408,8 @@ void main(){
  float t=aBlade.y;
  bool head=b3>1.-P2.z&&uLod.z<1.5,dry=b4>1.-min(.95,P2.y*(1.+2.5*uGrass.w));
  float H=mix(P0.x,P0.y,b2*.65+.35*patchN)*mix(.8,1.1,fine)*(.6+.4*min(1.,dens))*uGrass.y*hfade*(head?1.12:1.);
- float lean=mix(P1.x,P1.y,b5),curl=mix(P1.z,P1.w,b6);if(head){lean*=.35;curl*=.25;}
+ float trk=trod(vec3(root.x,0.,root.y));H*=1.-.8*trk; // where a vehicle has been the grass lies down (tiretracks.js)
+ float lean=mix(P1.x,P1.y,b5)+trk,curl=mix(P1.z,P1.w,b6);if(head){lean*=.35;curl*=.25;}
  float az=b7*6.2832;vec2 dir=vec2(cos(az),sin(az)),side=vec2(-dir.y,dir.x);
  // the blade's centre line: its angle off vertical grows toward the tip (lean + curl t²), integrated in six steps
  vec2 hv=vec2(0.);float th=lean;
@@ -432,7 +435,7 @@ void main(){
  if(uGrass.w>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,uGrass.w)*(.3+.6*t));
  if(head&&t>.7)col=chd*(.8+.4*b5);
  // dark at the root (the shade inside the sward); a far blade stands for several, its shade averaged in
- vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
+ col=mix(col,col*vec3(.86,.78,.6),trk);vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
  vWorld=p;gl_Position=uProjection*uView*vec4(p,1.);}`;
   const grassF = `#version 300 es
 ${commonFrag}
@@ -461,7 +464,7 @@ void main(){
   function init() {
     if (prog) return true;
     try { prog = makeProgram(grassV, grassF); } catch (e) { console.warn('[grass] shader', e.message); prog = false; return false; }
-    for (const n of ['uTile', 'uRing', 'uLod', 'uGrass', 'uExtent', 'uSeed', 'uWindDir', 'uDens', 'uType', 'uH', 'uWL', 'uTP']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uTile', 'uRing', 'uLod', 'uGrass', 'uExtent', 'uSeed', 'uWindDir', 'uDens', 'uType', 'uH', 'uWL', 'uTP', 'uTrk', 'uTrkO', 'uTrkX', 'uTrkZ', 'uTrkS']) U[n] = gl.getUniformLocation(prog, n);
     lods = RINGS.map((r) => template(r[5], r[6]));
     const tp = []; for (const t of G.TYPES) tp.push(t.h[0], t.h[1], t.w, t.blades, t.lean[0], t.lean[1], t.curl[0], t.curl[1], t.stiff, t.dry, t.heads, t.far, ...t.base, t.row ? t.row[0] : 0, ...t.tip, t.row ? t.row[1] : 0, ...t.dryC, 0, ...t.head, 0);
     gl.useProgram(prog); gl.uniform4fv(U.uTP, new Float32Array(tp)); gl.uniform1i(U.uDens, 18); gl.uniform1i(U.uType, 19); gl.uniform1i(U.uH, 20); gl.uniform1i(U.uWL, 21);
@@ -486,6 +489,7 @@ void main(){
     gl.activeTexture(gl.TEXTURE20); gl.bindTexture(gl.TEXTURE_2D, T.h); gl.activeTexture(gl.TEXTURE21); gl.bindTexture(gl.TEXTURE_2D, T.w); gl.activeTexture(gl.TEXTURE0);
     const wind = !(window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.wind === false);
     gl.uniform4f(U.uGrass, GRASS.amount, GRASS.height, wind ? 1 : 0, season()); gl.uniform2f(U.uExtent, S.width, S.depth); gl.uniform1f(U.uSeed, (S.seed || 0) % 9973); gl.uniform2f(U.uWindDir, 0.8, 0.6);
+    if (TRK) TRK.setField(gl, U, window.driveTrail ? window.driveTrail() : null, [0, 0, 0], 22);
     const mpp = 2 * Math.tan(rad(35)) / Math.max(1, canvas.height);
     gl.disable(gl.CULL_FACE);
     const B = GRASS.blocks, bm = Math.ceil(NN / 8), cwm = S.width / NN, cdm = S.depth / NN; let tiles = 0, clumps = 0, verts = 0;

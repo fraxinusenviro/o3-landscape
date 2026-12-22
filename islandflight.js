@@ -14,6 +14,7 @@
   layout(location=4) in vec2 species;
   layout(location=5) in vec4 mat;
   layout(location=6) in float buildingPart;
+  layout(location=7) in vec2 slope; // a street vehicle's: rise over run along it and across it (cityactivity.js seat)
   ${root.OzoneMarine.GLSL}
   out float marine;
   out vec4 weights;
@@ -203,6 +204,13 @@
         float roof=smoothstep(.96,1.47,pos.y);
         q.x-=roof*.56*(1.-smoothstep(-1.,0.,pos.x));
         q.y+=.17*roof;
+      }
+      if(slope!=vec2(0.)){
+        // On a hill a vehicle lies along the street: its axes from the slope along it and across it.
+        vec3 ahead=normalize(vec3(1.,slope.x,0.)),right=vec3(0.,slope.y,1.);
+        right=normalize(right-ahead*dot(ahead,right));
+        mat3 lie=mat3(ahead,cross(right,ahead),right);
+        q=lie*q;data=lie*data;
       }
       q.xz=yaw*q.xz;world=tree.xyz+tilt*q;
       data.xz=yaw*data.xz;data=tilt*data;
@@ -1037,13 +1045,16 @@
       attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
       return {...mesh,instances,vertices:patch.i.length,count:0};
     }):[];
-    // One instanced mesh per kind of street life, each with its own instance buffer (x, y, z, heading, variant, phase).
+    // One instanced mesh per kind of street life, each with its own instance buffer (x, y, z, heading, variant, phase; and a
+    // vehicle's slope and bank).
     const street=life?(()=>{
       const M=root.OzoneCityActivity.meshes(),one=(verts,source)=>{
         const mesh=make(verts,grid),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0));
-        attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+        const ride=/car|parked|bus|tram/i.test(source),stride=ride?root.OzoneCityActivity.RIDE:root.OzoneCityActivity.STRIDE;
+        attr(3,4,stride,0);attr(4,2,stride,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+        if(ride){attr(7,2,stride,6);gl.vertexAttribDivisor(7,1);}
         gl.bindVertexArray(null);
-        return {...mesh,instances,count:0,vertices:verts.length/M.VERTEX,source};
+        return {...mesh,instances,stride,count:0,vertices:verts.length/M.VERTEX,source};
       };
       return [one(M.car,'cars'),one(M.car,'parked'),one(M.person,'people'),
         one(M.farCar,'farCars'),one(M.farCar,'farParked'),one(M.farPerson,'farPeople'),one(M.bus,'bus'),one(M.tram,'tram'),one(M.lamp,'lamps'),
@@ -1056,16 +1067,16 @@
       const moved=life.update(dt,ex,ez,Number.isFinite(s.hour)?s.hour:12,obstacles),o=life.out;
       // Buses and trams share one array: split it by the tram flag in the variant.
       let bus=o.transit,tram=null;
-      if(o.transit.length){const b=[],t=[];for(let i=0;i<o.transit.length;i+=6)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+6));bus=new Float32Array(b);tram=new Float32Array(t);}
+      if(o.transit.length){const b=[],t=[];const n=root.OzoneCityActivity.RIDE;for(let i=0;i<o.transit.length;i+=n)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+n));bus=new Float32Array(b);tram=new Float32Array(t);}
       const none=new Float32Array(0),data={cars:o.cars,people:o.people,bus,tram:tram||none,parked:o.parked,lamps:o.lamps,balcony:o.balcony||none,awning:o.awning||none,unit:o.unit||none,planter:o.planter||none};
       for(const [key,far,radius] of [['cars','farCars',105],['parked','farParked',105],['people','farPeople',64]]){
-        const split=root.OzoneCityActivity.splitDistance(data[key],staging[key],ex,ez,radius);
+        const split=root.OzoneCityActivity.splitDistance(data[key],staging[key],ex,ez,radius,key==='people'?root.OzoneCityActivity.STRIDE:root.OzoneCityActivity.RIDE);
         staging[key]=split.buffer;data[key]=split.near;data[far]=split.far;
       }
       gl.uniform1i(U.kind,12);
       for(const m of street){
         const still=['lamps','balcony','awning','unit','planter'].includes(m.source);
-        if(!still||moved){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,data[m.source],gl.DYNAMIC_DRAW);m.count=data[m.source].length/6;}
+        if(!still||moved){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,data[m.source],gl.DYNAMIC_DRAW);m.count=data[m.source].length/m.stride;}
         if(!m.count)continue;
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
       }
@@ -1079,6 +1090,23 @@
     const PH=root.OzoneCityPhysics,I3=[1,0,0,0,1,0,0,0,1];
     gl.uniformMatrix3fv(U.tilt,false,I3);
     const loose=PH?PH.world({ground:(x,z)=>surface.sample(x,z).y,wall:surface.wallHit}):null;
+    // TYRE TRACKS (2.2, tiretracks.js): where the driven vehicle's wheels go off the pavement they leave their print, laid once
+    // a frame here and drawn over the ground in render().
+    const TRK=root.OzoneTracks||null,treads=TRK?TRK.trail():null;
+    let tracks=null,rutted='';
+    if(treads)try{tracks=TRK.painter(gl);}catch(e){console.warn('Tyre tracks are not drawn',e);}
+    if(kit)kit.trail=treads;
+    function rut(s){
+      const v=s.vehicle,on=s.mode==='drive'&&!v.walker&&v.TR,key=on?s.vehicleId:'';
+      if(key!==rutted){TRK.lift(treads);rutted=key;}
+      TRK.focus(treads,[s.x,0,s.z]);
+      if(!on)return;
+      const sn=Math.sin(s.yaw),cs=Math.cos(s.yaw),drop=p=>[p[0],surface.drawnY(p[0],p[2]),p[2]];
+      TRK.lay(treads,{WB:v.WB,TR:v.TR,WW:v.WW,steer:s.steer,slip:s.slip,drop,at(right,ahead){
+        const x=s.x+cs*right+sn*ahead,z=s.z+sn*right-cs*ahead,name=surface.imprint(x,z),[kind,k]=TRK.kindOf(name);
+        return {p:[x,surface.drawnY(x,z),z],kind,k:name?k:0};
+      }});
+    }
     let obstacles=[];
     const wreckMeshes={},looseGfx=new Map();
     function wreckMesh(kind){
@@ -1100,6 +1128,7 @@
     }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
+      if(treads)rut(ctl.s);
       if(!loose)return;
       const s=ctl.s;
       for(const e of s.events||[])if(e.type==='tree'&&e.tree)fellTree(e);
@@ -1496,10 +1525,11 @@
           gl.drawArraysInstanced(gl.TRIANGLES,0,rock.vertices,rock.count);
         }
       };
+      // The lens of the vertex shader as a matrix.
+      const VP=(()=>{const n=nearZ,f=farZ,k=1.45,kx=k/asp,zz=(f+n)/(f-n);
+        return new Float32Array([cy*kx,-sp*sy*k,cp*sy*zz,cp*sy, 0,cp*k,sp*zz,sp, sy*kx,sp*cy*k,-cp*cy*zz,-cp*cy, 0,0,-2*n*f/(f-n),0]);})();
       if(nature){
-        const light=NK.light(sky),n=nearZ,f=farZ,k=1.45,kx=k/asp,zz=(f+n)/(f-n);
-        // The lens of the vertex shader as a matrix.
-        const VP=new Float32Array([cy*kx,-sp*sy*k,cp*sy*zz,cp*sy, 0,cp*k,sp*zz,sp, sy*kx,sp*cy*k,-cp*cy*zz,-cp*cy, 0,0,-2*n*f/(f-n),0]);
+        const light=NK.light(sky),k=1.45,kx=k/asp;
         const mx=Math.hypot(1,1/kx),my=Math.hypot(1,1/k);
         const see=(x,y,z,r)=>{
           const forward=x*sy-z*cy,depth=sp*y+cp*forward;
@@ -1554,6 +1584,10 @@
         for(const m of streets)if(m.paint){gl.bindVertexArray(m.paint.vao);gl.drawArrays(gl.TRIANGLES,0,m.np);}
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
+      if(tracks){
+        const sun=sky?.keyDir||[-.5,.8,.33],up=(sky?.day??1)*Math.min(1,Math.max(0,sun[1]*4));
+        if(tracks.draw(treads,VP,[ex,ey,ez],sun.map(v=>v*up)))gl.useProgram(prog);
+      }
       solids();
       drawLoose(full);
       gl.uniform1i(U.kind,8);
@@ -1593,7 +1627,7 @@
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;
+    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;render.trail=treads;render.track=rut;
     return render;
   }
   let activeDialog=null;
@@ -1625,6 +1659,10 @@
       .is-trip .lift{right:18px;bottom:30px;flex-direction:column}
       .is-trip .lift button{min-width:56px;font-size:15px}
       .is-trip .keyboard-tips{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:65%;padding:5px 9px;border-radius:6px;background:#10241fe8;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
+      .is-trip .brake{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:30px;width:104px;height:104px;border-radius:24px;border:2px solid #ffb9a5;background:#7a2218e0;font:700 17px system-ui;-webkit-touch-callout:none}
+      .is-trip .brake small{display:block;font:500 11px system-ui;opacity:.8}
+      .is-trip .brake.held{background:#ff7f63;color:#2a0b06}
+      .is-trip.driving .vehicle-picker{bottom:146px}
       .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;display:flex;gap:8px;align-items:center;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
       .is-trip .vehicle-picker[hidden],.is-trip .rider-picker[hidden],.is-trip .vehicle-picker label[hidden]{display:none}
       .is-trip .vehicle-picker select{padding:6px;background:#132e2b;color:white}
@@ -1661,7 +1699,7 @@
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
     <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden><span class="rider-word">Rider</span> <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
-    <div class="pad"><i></i></div><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
+    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
       <button class="speed-profile" title="Cycle flight speed">Travel</button>
       <button class="cruise" aria-pressed="false" title="Maintain forward flight">Cruise</button>
@@ -1704,7 +1742,8 @@
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
-    function clear(){keys.clear();lifts.clear();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
+    let braking=false,releaseBrake=()=>{};
+    function clear(){keys.clear();lifts.clear();releaseBrake();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
     d.onclose=()=>{
@@ -1721,7 +1760,7 @@
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
-    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;}
+    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
     catch(e){
       d.close();
       if(start)throw e;
@@ -1795,7 +1834,8 @@
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
-      $('.fast').textContent=s.mode==='drive'?'Brake':'Boost';
+      $('.fast').hidden=s.mode==='drive'; // Boost has no part in driving; the brake is a pedal of its own
+      $('.brake').hidden=s.mode!=='drive';d.classList.toggle('driving',s.mode==='drive');
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
     }
@@ -1955,7 +1995,7 @@
       stick=null;side=forward=0;$('.pad i').style.transform='';
     };
     // No finger left on the screen: nothing on it is held (a release the browser did not report leaves nothing driving on).
-    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
+    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();releaseBrake();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
     listen(window,'touchend',lifted);listen(window,'touchcancel',lifted);
     d.querySelectorAll('.lift button').forEach((button,i)=>{
       const direction=i?-1:1;
@@ -1964,8 +2004,14 @@
       // Keyboard and accessibility activation step the setpoint.
       button.onclick=e=>{if(e.detail===0){ctl.nudgeAltitude(direction*10);syncFlight();}};
     });
+    // The brake pedal: held, by any finger, while another steers.
+    {const b=$('.brake'),press=on=>{braking=on;b.classList.toggle('held',on);};
+      b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(true);};
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>press(false);
+      b.oncontextmenu=e=>e.preventDefault();
+      releaseBrake=()=>press(false);}
     const motionKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight',
-      'ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+      'ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyB']);
     const flightKeys=new Set(['KeyC','KeyH','KeyV','PageUp','PageDown']);
     function key(e){
       if(e.type==='keyup'){keys.delete(e.code);return;}
@@ -2033,7 +2079,7 @@
       }else ctl.tick({forward:forward+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
         lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
         pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||!!(gp&&gp.fast),
-        brake:down('Space')||!!(gp&&gp.brake)},dt);
+        brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
       // The ceiling is Travel's own (the Detail switch and a width cap); under it the shared governor (quality.js) holds the
       // frame rate by lowering the resolution, as perf.js does in the Studio.
       const governed=root.OzoneQuality?root.OzoneQuality.scaleFor('island',dt*1000,time):1;

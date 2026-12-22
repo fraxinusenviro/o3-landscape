@@ -8,7 +8,7 @@
   else root.OzoneCityActivity=factory(root.OzoneControls);
 })(typeof self==='object'?self:this,function(NAV){
   'use strict';
-  const STRIDE=6,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
+  const STRIDE=6,RIDE=8,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
   function random(seed){let s=seed>>>0||1;return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bump=(h,c,w)=>{const d=((h-c)%24+36)%24-12;return Math.exp(-(d/w)*(d/w));};
@@ -79,16 +79,24 @@
       if(!e){o.dir=-o.dir;o.s=o.dir>0?over:r.len-over;return;}
       const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
     }
-    const out={cars:new Float32Array(0),people:new Float32Array(0),transit:new Float32Array(transit.length*STRIDE),lamps:new Float32Array(0),parked:new Float32Array(0)};
+    const out={cars:new Float32Array(0),people:new Float32Array(0),transit:new Float32Array(transit.length*RIDE),lamps:new Float32Array(0),parked:new Float32Array(0)};
     const counts={cars:0,people:0,transit:transit.length,lamps:0,parked:0};
     let staticAt=null,hourNow=12;
+    // ON A HILL (2.2): a vehicle stands on its wheels, not level. seat() finds the ground under its axles (`half` m ahead of
+    // and behind its middle) and under its sides (`track` m to each side) and writes its height and the slope along and
+    // across it (rise over run: nose up +, right side up +) into the instance at j: x, y, z, heading, variant, phase, slope, bank.
+    function seat(a,j,ground,half,track){
+      const x=a[j],z=a[j+2],c=Math.cos(a[j+3]),s=Math.sin(a[j+3]);
+      const f=ground(x+c*half,z+s*half),b=ground(x-c*half,z-s*half),r=ground(x-s*track,z+c*track),l=ground(x+s*track,z-c*track);
+      a[j+1]=Math.max((f+b)/2,(r+l)/2);a[j+6]=clamp((f-b)/(2*half),-.6,.6);a[j+7]=clamp((r-l)/(2*track),-.4,.4);
+    }
     function statics(x,z){
       if(staticAt&&Math.hypot(staticAt[0]-x,staticAt[1]-z)<60)return false;
       staticAt=[x,z];
       const pick=(src,step,build)=>{const v=[];for(let k=0;k<src.length;k+=step){const px=src[k],pz=src[k+1];if(Math.abs(px-x)<STATIC&&Math.abs(pz-z)<STATIC)build(v,src,k,px,pz);}return new Float32Array(v);};
       out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>{if(!gone.lamps.has(k))v.push(px,footY(px,pz),pz,s[k+2],0,0);});
-      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,height(px,pz),pz,s[k+2],s[k+3],0);});
-      counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/STRIDE;
+      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,0,pz,s[k+2],s[k+3],0,0,0);seat(v,v.length-RIDE,height,1.39,.9);});
+      counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/RIDE;
       // Facade parts nearer still: they are small.
       for(const k in details){const src=details[k],v=[];for(let i=0;i<src.length;i+=STRIDE)if(Math.abs(src[i]-x)<DETAIL&&Math.abs(src[i+2]-z)<DETAIL)for(let j=0;j<STRIDE;j++)v.push(src[i+j]);out[k]=new Float32Array(v);counts[k]=v.length/STRIDE;}
       return true;
@@ -141,14 +149,14 @@
         if(stop!==undefined){b.s=stop;b.wait=9+5*rnd();continue;}
         b.s=next;if(b.s>L||b.s<0){b.dir=-b.dir;b.s=clamp(b.s,0,L);b.wait=20;}
       }
-      // Instances: x, y, z, heading (radians from +x toward +z), variant, phase.
-      const write=(list,place)=>{const a=new Float32Array(list.length*STRIDE);list.forEach((o,k)=>place(o,a,k*STRIDE));return a;};
+      // Instances: x, y, z, heading (radians from +x toward +z), variant, phase; and for a vehicle its slope and bank (seat).
+      const write=(list,place,stride=STRIDE)=>{const a=new Float32Array(list.length*stride);list.forEach((o,k)=>place(o,a,k*stride));return a;};
       out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95,X=px-hz*lane,Z=pz+hx*lane;
-        a.set([X,r.bridge?deckY(X,Z):height(X,Z),Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.spin],j);});
+        a.set([X,0,Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase*2*Math.PI],j);});
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
-        a.set([X,height(X,Z),Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);});
+        a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
       counts.cars=cars.length;counts.people=people.length;
       return statics(x,z);
     }
@@ -156,12 +164,12 @@
      *  lamps and parked cars; each with its place, heading, velocity and a ref for remove(). */
     function nearby(x,z,r){
       const list=[],in_=(px,pz)=>Math.abs(px-x)<r&&Math.abs(pz-z)<r;
-      for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(in_(X,Z))list.push({kind:'car',x:X,y:R[c.i].bridge?deckY(X,Z):height(X,Z),z:Z,h:Math.atan2(hz,hx),vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+(c.len>5?8:0),ref:{list:cars,o:c}});}
+      for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+(c.len>5?8:0),ref:{list:cars,o:c}});}
       for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.variant,ref:{list:people,o:p}});}
-      for(let j=0;j<out.transit.length;j+=STRIDE){const X=out.transit[j],Z=out.transit[j+2];if(in_(X,Z))list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h:out.transit[j+3],vx:0,vz:0,len:out.transit[j+4]>15.5?13:6});}
+      for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(in_(X,Z))list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h:out.transit[j+3],vx:0,vz:0,len:out.transit[j+4]>15.5?13:6});}
       for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}
-      for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(!gone.parked.has(k)&&in_(X,Z))list.push({kind:'parked',x:X,y:height(X,Z),z:Z,h:A.parked[k+2],variant:A.parked[k+3],len:2.2,ref:{set:gone.parked,k}});}
+      for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(gone.parked.has(k)||!in_(X,Z))continue;const q=[X,0,Z,A.parked[k+2],0,0,0,0];seat(q,0,height,1.39,.9);list.push({kind:'parked',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],variant:A.parked[k+3],len:2.2,ref:{set:gone.parked,k}});}
       return list;
     }
     /** Take a thing near() gave from the street: a car or a person leaves its list, a lamp or a parked car is gone for good. */
@@ -365,15 +373,15 @@
   function planter(){const v=[];box(v,0,.24,0,.2,-.52,.52,16);box(v,.02,.24,.2,.36,-.5,.5,17);return new Float32Array(v);}
   // Reuse a single staging buffer per population. The two ranges fill from
   // opposite ends so no instance can be duplicated or dropped at the cutoff.
-  function splitDistance(src,buffer,x,z,radius){
+  function splitDistance(src,buffer,x,z,radius,stride=STRIDE){
     if(!buffer||buffer.length<src.length)buffer=new Float32Array(src.length);
     let near=0,far=src.length;
-    for(let i=0;i<src.length;i+=STRIDE){
+    for(let i=0;i<src.length;i+=stride){
       const dx=src[i]-x,dz=src[i+2]-z;
       let at;
-      if(dx*dx+dz*dz<radius*radius){at=near;near+=STRIDE;}
-      else{far-=STRIDE;at=far;}
-      for(let j=0;j<STRIDE;j++)buffer[at+j]=src[i+j];
+      if(dx*dx+dz*dz<radius*radius){at=near;near+=stride;}
+      else{far-=stride;at=far;}
+      for(let j=0;j<stride;j++)buffer[at+j]=src[i+j];
     }
     return {buffer,near:buffer.subarray(0,near),far:buffer.subarray(far,src.length)};
   }
@@ -422,5 +430,5 @@
   }
   /** Where a lamp's light falls on the street: 1.5 m out from its post along its heading. */
   const poolOf=(x,z,yaw)=>[x+Math.cos(yaw)*1.5,z+Math.sin(yaw)*1.5];
-  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,STRIDE};
+  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,STRIDE,RIDE};
 });

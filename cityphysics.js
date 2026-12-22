@@ -22,6 +22,8 @@
   const yawR=h=>{const c=Math.cos(h),s=Math.sin(h);return [c,0,-s,0,1,0,s,0,c];};
   const mul=(A,B)=>{const o=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)o[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return o;};
   const apply=(R,v)=>[R[0]*v[0]+R[1]*v[1]+R[2]*v[2],R[3]*v[0]+R[4]*v[1]+R[5]*v[2],R[6]*v[0]+R[7]*v[1]+R[8]*v[2]];
+  /** Lying on a slope: rise over run along the body (nose up +) and across it (right side up +). */
+  const lieR=(p,b)=>orthonormal([1,-p,0,p,1,b,0,-b,1]);
   const applyT=(R,v)=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -55,7 +57,7 @@
   function rigid(kind,x,y,z,h,o={}){
     const K=KINDS[kind],he=K.he,m=K.m;
     return {id:next++,kind,mode:'rigid',he,m,e:K.e,mu:K.mu,variant:o.variant||0,phase:o.phase??-1,
-      c:[x,y+he[1],z],v:[0,0,0],w:[0,0,0],R:yawR(h),age:0,still:0,asleep:false,
+      c:[x,y+he[1],z],v:[0,0,0],w:[0,0,0],R:o.slope?mul(yawR(h),lieR(o.slope[0],o.slope[1])):yawR(h),age:0,still:0,asleep:false,
       invI:[3/(m*(he[1]*he[1]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[1]*he[1]))]};
   }
   /** A post or a stem standing at (x, y, z), heading h, that falls toward (dx, dz) at an initial rate (rad/s). */
@@ -199,7 +201,7 @@
         out.spawn.push(b);continue;
       }
       // A car: shoved and spun about where it was hit, and, hit hard on its side, rolled over.
-      const b=rigid('car',t.x,t.y,t.z,t.h,{variant:t.variant});
+      const b=rigid('car',t.x,t.y,t.z,t.h,{variant:t.variant,slope:t.slope});
       b.v=[tvx+dv*c.nx,0,tvz+dv*c.nz];
       const f=[Math.cos(t.h),0,Math.sin(t.h)],r=[c.x-t.x,0,c.z-t.z],side=Math.abs(c.nx*f[2]-c.nz*f[0]); // 1: hit square on its side
       b.w[1]=clamp((r[2]*c.nx-r[0]*c.nz)*dv*.35,-5,5);

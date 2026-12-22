@@ -56,7 +56,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
     uniform3f:(k,x,y,z)=>{if(k==='eye')eye=[x,y,z];}},
   {get:(t,k)=>t[k]||(()=>true)});
   const node=(table,k)=>table[k]??={
-    dataset:{},style:{},options:[{}],children:[],width:384,height:384,clientWidth:800,clientHeight:600,
+    dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},options:[{}],children:[],width:384,height:384,clientWidth:800,clientHeight:600,
     add(){},closest(){return {style:{}};},setAttribute(name,value){this[name]=value;},focus(){},
     addEventListener(name,callback){this[name]=callback;},
     getContext(type){return type==='webgl2'?gl:ctx;},
@@ -70,7 +70,7 @@ test('Studio Fly opens the saved island with live controls beyond the editing sq
       body:{append(){}},addEventListener(){},
       createElement(tag){
         if(tag!=='dialog')return {getContext:()=>ctx};
-        return dialog={querySelector:k=>node(elements,k),querySelectorAll:()=>[],remove(){},
+        return dialog={classList:{add(){},remove(){},toggle(){}},querySelector:k=>node(elements,k),querySelectorAll:()=>[],remove(){},
           showModal(){this.open=true;},close(){this.open=false;this.onclose();}};
       }},
     localStorage:{getItem:()=>null,setItem(){}},

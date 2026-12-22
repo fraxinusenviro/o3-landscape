@@ -7,7 +7,7 @@ test('one walker: the same eye, pace and run in every environment', () => { asse
 test('the key tips of each environment name its own modes with their keys', () => {
   assert.deepStrictEqual(C.modesOf('studio'), ['walk', 'fly', 'orbit', 'drive']); assert.deepStrictEqual(C.modesOf('island'), ['walk', 'fly', 'drive']); assert.deepStrictEqual(C.modesOf('planet'), ['walk', 'fly', 'orbit', 'drive']);
   assert.match(C.tips('island', 'walk'), /Shift run.*1 Walk · 2 Fly · 4 Drive$/); assert.doesNotMatch(C.tips('island', 'fly'), /Orbit/); assert.match(C.tips('planet', 'orbit'), /1 Walk · 2 Fly · 3 Orbit · 4 Drive$/); assert.equal(C.tips('island', 'orbit'), '');
-  for (const env of ['studio', 'island', 'planet']) { assert.match(C.tips(env, 'fly'), /E\/Q climb\/descend/); assert.match(C.tips(env, 'walk'), /WASD move · Shift run/); assert.match(C.tips(env, 'drive'), /Space brake · V camera · N vehicle/); }
+  for (const env of ['studio', 'island', 'planet']) { assert.match(C.tips(env, 'fly'), /E\/Q climb\/descend/); assert.match(C.tips(env, 'walk'), /WASD move · Shift run/); assert.match(C.tips(env, 'drive'), /B or Space brake · V camera · N vehicle/); }
 });
 test('the three renderers read the shared controls and keep no copy of their own', () => {
   const app = fs.readFileSync('app.js', 'utf8'), pv = fs.readFileSync('planetview.js', 'utf8'), fl = fs.readFileSync('islandflight.js', 'utf8'), tr = fs.readFileSync('islandtravel.js', 'utf8');

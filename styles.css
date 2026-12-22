@@ -258,6 +258,8 @@
 .drive-hud.hit{border-color:#ffb37a}
 .drive-bar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px 8px;z-index:4;white-space:nowrap}
 .drive-bar[hidden]{display:none}
+/* the brake pedal, under the right thumb on a touch screen (drive.js) */
+.drive-pedal{display:none;position:absolute;right:20px;bottom:110px;width:96px;height:96px;border-radius:22px;border:2px solid #ffb9a5;background:#7a2218e0;color:#fff;font:700 16px system-ui;z-index:6;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.drive-pedal.held{background:#ff7f63;color:#2a0b06}@media(pointer:coarse){.drive-pedal:not([hidden]){display:block}}
 .drive-bar small{color:#9fb0a5;font-size:8px;letter-spacing:1.4px;margin:0 6px 0 4px}
 .db-btn{border:1px solid #47665c72;border-radius:3px;padding:7px 10px;background:#24352f75;color:#bfd0c7;font-weight:700;letter-spacing:1px;font-size:9px;cursor:pointer}
 .db-btn:hover{border-color:#9ecf7c}.db-btn.active{color:#d0f6b1;background:#375f49bb;border-color:#9ecf7c}.db-btn.loading{opacity:.55}

@@ -94,6 +94,21 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.2.0: Driving on hills, round corners and off the road
+
+- **Slopes.** Moving cars, buses, trams and parked cars in a city lie along the street they are on, nose up or down and leaning
+  with its cross-fall. A car knocked loose starts from the same lean.
+- **Corners.** Vehicles turn much more tightly at street speed, and ease off the throttle by themselves while the wheel is held
+  hard over, so an ordinary street corner can be taken in one go. At high speed the wheels still turn only a little. The rule is
+  `steerLock` and `cornerSpeed` in `controls.js`; islands, cities, planets and the Studio share the steering.
+- **Brake.** **B** brakes in every view, and there is a hold-to-brake pedal for a thumb on an island, in a city and (on a touch
+  screen) in the Studio; the planet keeps its ▼ pedal, which brakes and then backs up. Space still brakes on islands and planets,
+  and is still the handbrake in the Studio.
+- **ATV.** It is little slowed off the road (about 54 km/h across open ground on an island, was 28).
+- **Tyre tracks** (`tiretracks.js`). Every wheeled vehicle leaves its tracks off the pavement: pressed grass, ruts in soil and
+  mud, tread prints in sand, a scuffed line in gravel, a trench in snow. The blades of grass lie down in them too. Pavement, decks
+  and water take none, and the walker leaves none. About 1 km of driving is kept; the oldest tracks fade first.
+
 ### 2.1.0: One nature for the island, the city and the planet
 
 Island Travel and the City Explorer now draw their plants, grass, ground and shadows with the planet's own code. That code

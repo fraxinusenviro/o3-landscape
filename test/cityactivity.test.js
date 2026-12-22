@@ -65,18 +65,28 @@ test('street life: rush hour busier than the small hours, cars on the road, peop
   assert.ok(noon.people>3*small.people,'people at noon '+noon.people+', at 03:30 '+small.people);
   run(17.5,300);
   const o=sim.out;
-  assert.equal(o.cars.length,sim.counts.cars*CA.STRIDE);
-  for(let i=0;i<o.cars.length;i+=CA.STRIDE){
+  assert.equal(o.cars.length,sim.counts.cars*CA.RIDE);
+  for(let i=0;i<o.cars.length;i+=CA.RIDE){
     const a=s.sample(o.cars[i],o.cars[i+2]);
     assert.ok(a.road<.3,'a car on the road');
     assert.ok(Math.abs(o.cars[i+1]-a.y)<.6,'on the ground or the deck');
     assert.ok(Math.hypot(o.cars[i]-c.x,o.cars[i+2]-c.z)<820,'near the camera');
   }
   for(let i=0;i<o.people.length;i+=CA.STRIDE)assert.ok(!s.blocked(o.people[i],o.people[i+2],.2),'a person outside the buildings');
-  assert.equal(o.transit.length,sim.counts.transit*CA.STRIDE);
+  assert.equal(o.transit.length,sim.counts.transit*CA.RIDE);
   // Statics: lamps and parked cars near the camera only.
   assert.ok(sim.counts.lamps>0&&sim.counts.parked>0);
   for(let i=0;i<o.lamps.length;i+=CA.STRIDE)assert.ok(Math.abs(o.lamps[i]-c.x)<=420&&Math.abs(o.lamps[i+2]-c.z)<=420);
+});
+
+test('cars, buses and parked cars lie along the street\'s slope, not level',()=>{
+  const {g}=city({preset:'harbour'}),c=g.centres[0],grade=.1,hill=(x,z)=>50+grade*x;
+  const sim=CA.create(g,{height:hill},{seed:5});for(let i=0;i<120;i++)sim.update(1/30,c.x,c.z,8);
+  let n=0;
+  for(const list of [sim.out.cars,sim.out.parked,sim.out.transit])for(let i=0;i<list.length;i+=CA.RIDE){n++;
+    const h=list[i+3];assert.ok(Math.abs(list[i+6]-grade*Math.cos(h))<1e-3,'the slope along it: '+list[i+6]);
+    assert.ok(Math.abs(list[i+7]+grade*Math.sin(h))<1e-3,'and across it: '+list[i+7]);assert.ok(Math.abs(list[i+1]-hill(list[i]))<.01,'its wheels on the ground');}
+  assert.ok(n>20,'vehicles looked at: '+n);
 });
 
 test('cars keep their distance in a lane, and with the daily rhythm off the streets stay as busy all day',()=>{

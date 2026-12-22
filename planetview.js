@@ -1263,6 +1263,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     grassQ.sort((a, b) => a[0] - b[0]); { const t0 = performance.now(); let made = 0; while (grassQ.length && (made < 1 || performance.now() - t0 < 4)) { const q = grassQ.shift(), t = makeGrassTile(q[2], q[3], q[4], q[5], q[6]); grassTiles.set(q[1], t); if (t.n) draw.push(t); made++; } }
     if (frame % 120 === 0) for (const [k, t] of grassTiles) if (frame - t.used > 240) { if (t.vao) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.buf); } grassTiles.delete(k); }
     const g = G.grass.u, mpp = 2 * Math.tan(FOV / 2) / Math.max(1, cv.height); let nc = 0; const ring = [0, 0, 0]; gl.useProgram(G.grass.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, B.u); gl.uniform1f(g.uTime, now / 1000 % 1000); setWx(g, A, H, now);
+    if (RUT.T) { if (RUT.T.count) OzoneTracks.focus(RUT.T, cam.pos, fr.e, fr.n); OzoneTracks.setField(gl, g, RUT.T, cam.pos, 8); }
     for (const t of draw) { const o = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (cull(o, t.radius)) continue; const RG = GRASS_RINGS[t.ri], T = G.grassTpl[t.ri];
       gl.uniform3fv(g.uOff, o); gl.uniformMatrix3fv(g.uB, false, t.basis); gl.uniform1f(g.uSeed, t.seed); gl.uniform4f(g.uRing, RG[1], RG[2], RG[3], RG[4]); gl.uniform4f(g.uLod, RG[5], RG[7], t.ri, mpp); gl.bindVertexArray(t.vao); gl.drawElementsInstanced(gl.TRIANGLES, T.count, gl.UNSIGNED_SHORT, 0, t.n); nc += t.n; ring[t.ri] += t.n; }
     gl.bindVertexArray(null); stats.grass = nc; stats.grassRing = ring; stats.grassWait = grassQ.length;
@@ -2627,15 +2628,32 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (!DRV.car) { if (!DRV.spawn || anim) return; DRV.car = PD.car(world, DRV.id, DRV.spawn.dir, DRV.spawn.f); DRV.spawn = null; cam.h = DRV.car.fwd; cam.pitch = -0.16; driveModel(DRV.id); }
     const k = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), c = DRV.car, thr = clamp(k('w', 's') + k('arrowup', 'arrowdown') + k('gas', 'brake') + PADIN.forward, -1, 1), steer = clamp(k('d', 'a') + k('arrowright', 'arrowleft') + k('right', 'left') + PADIN.side, -1, 1);
     if (keys.has('r')) { if(ROAD.tour){ROAD.tour=null;roadRead('Manual driving');} keys.delete('r'); const nr = nearRoad(c.up, 3000); if (nr) c.place(nr.dir, nr.f); else c.place(c.up, c.fwd); }
-    const manual=!!(thr||steer||keys.has(' ')||keys.has('r')||PADIN.brake);
+    const braking=keys.has(' ')||keys.has('b')||!!PADIN.brake;
+    const manual=!!(thr||steer||braking||keys.has('r'));
     if(ROAD.tour&&manual){ROAD.tour=null;roadRead('Manual driving');}
     if(ROAD.tour)roadStep(c,dt);
-    else c.step(dt,{throttle:thr,steer,brake:keys.has(' ')||PADIN.brake?1:0});
+    else c.step(dt,{throttle:thr,steer,brake:braking?1:0});
+    if(!ROAD.tour)rut(c);
     // The eye: on the vehicle, a little over it; behind, it turns after it (faster the faster it goes).
     const u = c.up, rho = world.R + c.alt + 1.2; cam.pos = [u[0] * rho, u[1] * rho, u[2] * rho];
     if (DRV.view === 'cab') { cam.h = c.fwd; }
     else { const a = Math.min(1, dt * (0.6 + Math.abs(c.v) * 0.12)); if (Math.abs(c.v) > 0.8 || thr) cam.h = unit(mix3(cam.h, c.v < -0.5 ? c.fwd.map((x) => -x) : c.fwd, 1 - a, a)); }
     const sp = $p('gvSpeed'); if (sp) { sp.hidden = false; sp.textContent = `${Math.round(Math.abs(c.v) * 3.6)} km/h${c.v < -0.3 ? ' R' : ''}${c.stalled ? ' · stalled in the water (R: back to a road)' : c.deep > 0.05 ? ' · in the water' : c.road ? '' : c.air ? ' · airborne' : ' · off road'}`; }
+  }
+  /* TYRE TRACKS (tiretracks.js): laid behind the wheels once a frame, on the ground as it stands under each of them, and drawn
+   * over the tiles. A paved road takes none, a gravel lane a scuff; water none. */
+  const RUT = { T: window.OzoneTracks ? OzoneTracks.trail() : null, paint: null, car: null, wq: { wq: [0, 0, 0, 0] } };
+  function rut(c) {
+    const T = RUT.T, R = world.R, S = c.spec; if (!T || S.walker) return; if (RUT.car !== c) { OzoneTracks.lift(T); RUT.car = c; }
+    const drop = (p) => { const d = unit(p), q = PD.under(world, d, RUT.wq); return d.map((x) => x * (R + q.h)); }, p0 = c.up.map((x) => x * (R + c.alt));
+    OzoneTracks.lay(T, { WB: S.WB, TR: S.TR, WW: S.WW, steer: c.steer, grounded: !c.air, drop, at(right, ahead) {
+      const d = unit([0, 1, 2].map((i) => p0[i] + c.right[i] * right + c.fwd[i] * ahead)), q = PD.under(world, d, RUT.wq), p = d.map((x) => x * (R + q.h)); if (q.bridge || q.deep > 0.03) return { p, kind: 0, k: 0 };
+      if (q.road) { const w = world.roads.ask(d[0], d[1], d[2]).w; if (w > 6) return { p, kind: 0, k: 0 }; const [kind, k] = OzoneTracks.kindOf('gravel road'); return { p, kind, k }; }
+      const [kind, k] = OzoneTracks.kindOf(world.biome(d[0], d[1], d[2], q.h, 0)); return { p, kind, k }; } });
+  }
+  function rutDraw(VP, B, sd, EO) {
+    const T = RUT.T; if (!T || !T.count || agl > 400) return; if (!RUT.paint) { try { RUT.paint = OzoneTracks.painter(gl); } catch (e) { console.warn('Tyre tracks are not drawn', e); RUT.T = null; return; } }
+    const day = clamp(dot(sd, B.u) * 4, 0, 1); RUT.paint.draw(T, VP, cam.pos, sd.map((x) => x * day), EO);
   }
   /** Where the eye stands from the vehicle (m, the planet's axes; see figEye). */
   function driveEye(B) {
@@ -2924,6 +2942,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const twoPass = (t, c) => t.water && (WK || len(c) - t.radius < WATER_NEAR);
     let nt = 0; for (const t of draw) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]], two = twoPass(t, c); gl.uniform1f(u.uPass, two ? 1 : 0); if (tileDraw(t)) { nt++; if (two) wetLater.push([t, null]); } }
     for (const [t, i0, j0, sN] of parts) { t.used = frame; const c = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]], two = twoPass(t, c); gl.uniform1f(u.uPass, two ? 1 : 0); if (tileDraw(t, [i0, j0, sN])) { nt++; if (two) wetLater.push([t, [i0, j0, sN]]); } }
+    if (!WL) rutDraw(VP, B, sd, EO);
     const sunCol = sunColAt([B.u[0] * (R + ground + 2), B.u[1] * (R + ground + 2), B.u[2] * (R + ground + 2)], sd, A).map((v, i) => v * K.sun[i]), H = WL || tintHaze(hazeFor(A, sd, B), K.fogT); let np = 0, nr = 0;
     if (veg.length && !bare) {
       u = G.tree.u; gl.useProgram(G.tree.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); gl.uniform3fv(u.uUpDir, B.u); setWx(u, A, H, now); const nearOn = agl <= 500;
@@ -3009,7 +3028,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   /** Show the planet of settings p. `at`: { lat, lon, size } to arrive over a spot (a landed square gone back to). */
   function open(p, nm, at) {
     ensure(); p = PL.normalize(p); const ground = (q) => JSON.stringify({ ...q, open: 0, dens: 1, cover: 0 }), same = world && ground(world.p) === ground(p); // the land cover alone changed: the planet stays, what grows is drawn again
-    if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); envWorld(); DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
+    if (same && (world.p.open !== p.open || world.p.dens !== p.dens || world.p.cover !== p.cover)) { world.setCover(p); redraw(); forestWorld(); } coverOut(); if (!same) { dropAll(); world = PL.make(p, loadEdits(p)); envWorld(); if (RUT.T) { OzoneTracks.clear(RUT.T); RUT.car = null; } DRV.car = null; DRV.spawn = null; if (cam.mode === 'drive') cam.mode = 'orbit'; bridgesBuild(); forestRedo(); waterAsk(); }
     thingsLoad(); syncTools(); coverOut(); trackLoad(); MINI.job = null; globeUnpin(); wname = nm || PL.nameFor(p); const R = world.R; $p('gvName').textContent = wname.toUpperCase(); $p('gvSub').textContent = `A GENERATED PLANET · RADIUS ${km(R).toUpperCase()} · SEED ${p.seed}`;
     const sizes = sizesFor(R); if (at && at.size && !sizes.includes(at.size)) sizes.push(at.size); if (!sizes.includes(landSize)) landSize = sizes.includes(1000) ? 1000 : sizes[sizes.length - 1];
     if (at && at.size) landSize = at.size; $p('gvSize').innerHTML = sizes.sort((a, b) => a - b).map((s) => `<option value="${s}">${km(s)} × ${km(s)}</option>`).join(''); $p('gvSize').value = String(landSize);

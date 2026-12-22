@@ -19,6 +19,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneNature = api;
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
+  const TRK = root.OzoneTracks || require('./tiretracks.js');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const IMP_C = 5; // the far trees' pictures: a grid of IMP_C × IMP_C kinds
 
@@ -160,7 +161,7 @@ uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform float uT
 uniform vec4 uRing; // fade in from x to y, fade out from z to w (m); y <= 0: no fade in
 uniform vec4 uLod;  // blades in the clump, widening, which ring, metres to a pixel at 1 m
 uniform vec4 uTP[49];
-out vec3 vRel,vNorm,vCol;out float vAO,vSh;
+${TRK.FIELD}out vec3 vRel,vNorm,vCol;out float vAO,vSh;
 vec3 alien(vec3 b,float h){if(h<.5)return b;vec3 c=h<1.5?vec3(.62,.11,.13):h<2.5?vec3(.47,.24,.66):h<3.5?vec3(.1,.44,.52):vec3(.8,.58,.14);return mix(b,c*(dot(b,vec3(.3,.59,.11))/dot(c,vec3(.3,.59,.11))),.86);} // the colours of strange country (the hue of planet.js)
 uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 float h1(uint s){return float(hsh(s)&0xffffffu)/16777215.;}
@@ -176,7 +177,8 @@ void main(){vRel=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;vSh=1.;
   float patchN=vnoise(rw*.09),fine=vnoise(rw*.7),t=aBlade.y,snow=ty>4?0.:uWx.y;bool sub=ty>4;
   bool head=b3>1.-P2.z&&uLod.z<1.5,flw=!sub&&!head&&uLod.z<1.5&&h1(bs+9u)<.01,dry=b4>1.-min(.95,P2.y*(1.+2.5*dryv));
   float H=mix(P0.x,P0.y,b2*.65+.35*patchN)*mix(.8,1.1,fine)*(.6+.4*min(1.,dens))*hfade*(head?1.12:1.)*(1.-.3*snow);if(ty==6)H=max(P0.x,P0.y*dryv)*mix(.6,1.,b2)*hfade;if(flw)H*=.5; // a flower: a short stem in the grass, its head smallif(sub)dryv=0.;
-  float lean=mix(P1.x,P1.y,b5)+.5*snow,curl=mix(P1.z,P1.w,b6);if(head||flw){lean*=.35;curl*=.25;}
+  float trk=trod(base+uB[0]*root.x+uB[2]*root.y);H*=1.-.8*trk; // where a vehicle has been the grass lies down (tiretracks.js)
+  float lean=mix(P1.x,P1.y,b5)+.5*snow+trk,curl=mix(P1.z,P1.w,b6);if(head||flw){lean*=.35;curl*=.25;}
   float az=b7*6.2832;vec2 dir=vec2(cos(az),sin(az)),side=vec2(-dir.y,dir.x);
   vec2 hv=vec2(0.);float th=lean;for(int s=0;s<6;s++){float m=(float(s)+.5)/6.*t;th=lean+curl*m*m;hv+=vec2(sin(th),cos(th))*t/6.;}hv*=H;
   // wind: gusts, waves running across the field, each blade's own flutter; stiffer kinds move less
@@ -193,7 +195,7 @@ void main(){vRel=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;vSh=1.;
   vec3 col=mix(cb,ct,pow(t,.8))*(.76+.48*b6)*mix(.88,1.12,patchN)*mix(1.,1.18,smoothstep(.6,1.,t));col=mix(col,col*vec3(1.25,1.1,.62),smoothstep(.45,.85,vnoise(rw*.021+7.7))*.55); // lighter tips; patches gone goldencol=mix(col,col*vec3(1.12,1.04,.78),smoothstep(.55,.95,vnoise(rw*.05+3.1))*.5);
   if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);if(dryv>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,dryv)*(.3+.6*t));col=alien(col,hq);
   if(head&&t>.7)col=chd*(.8+.4*b5);if(flw&&t>.85)col=b5<.4?vec3(.95,.92,.82):b5<.7?vec3(.95,.78,.22):b5<.88?vec3(.62,.46,.85):vec3(.9,.36,.3); // a few flowerscol=mix(col,vec3(.9,.92,.95),snow*smoothstep(.25,.9,t)*.75);
-  vCol=col;vAO=uLod.z>.5?mix(.55,.95,smoothstep(0.,.9,t)):mix(mix(.42,.55,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
+  col=mix(col,col*vec3(.86,.78,.6),trk);vCol=col;vAO=uLod.z>.5?mix(.55,.95,smoothstep(0.,.9,t)):mix(mix(.42,.55,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
   vRel=base+uB*p;vSh=cloudShade(wp,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
   const GRASS_FS = `#version 300 es
 precision highp float;
@@ -574,7 +576,7 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     K.draw = () => {
       let u, tris = 0; const S = K.stats; gl.disable(gl.CULL_FACE);
       const l = gather(F.see, 0, 1); plants(P.plant, F.VP, l); S.near = l.reduce((a, b) => a + b[3], 0); for (const b of l) tris += b[0].lods[b[1]].n / 3 * b[3];
-      if (grass.length) { u = lit(P.grass, F.VP); S.grass = 0;
+      if (grass.length) { u = lit(P.grass, F.VP); TRK.setField(gl, u, K.trail, F.eye, 8); S.grass = 0;
         for (const t of grass) { if (!F.see(t.x - F.eye[0], t.y - F.eye[1], t.z - F.eye[2], t.r)) continue; const RG = GRASS_RINGS[t.ri], T = tpl[t.ri]; gl.uniform1f(u.uSeed, t.seed); gl.uniform4f(u.uRing, RG[1], RG[2], RG[3], RG[4]); gl.uniform4f(u.uLod, RG[5], RG[7], t.ri, 1 / F.px); gl.bindVertexArray(t.vao); gl.drawElementsInstanced(gl.TRIANGLES, T.count, gl.UNSIGNED_SHORT, 0, t.n); S.grass += t.n; tris += T.count / 3 * t.n; } }
       if (K.ready && imp) { u = lit(P.imp, F.VP); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, imp.tex); gl.uniform1i(u.uImp, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, imp.texN); gl.uniform1i(u.uImpN, 2); gl.uniform4fv(u['uTiles[0]'], imp.tiles); gl.uniform1fv(u['uSpans[0]'], imp.spans); gl.uniform2f(u.uPx, F.px, 2.5); gl.uniform2f(u.uSwap, SWAP, -1); gl.uniform4f(u.uDbg, 0, 0, 0, 0);
         gl.bindVertexArray(quad); S.far = 0; for (const b of shown) if (b.far && (b.d > SWAP * 0.88 - 75 || F.agl > 60) && F.see(b.x - F.eye[0], b.y - F.eye[1], b.z - F.eye[2], b.r)) { inst(b.buf, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, b.far); S.far += b.far; tris += 2 * b.far; }

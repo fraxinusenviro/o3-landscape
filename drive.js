@@ -31,7 +31,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
 (function () {
   /* ---------------------------------------------------------------- the vehicles */
   // tag (its button in the vehicle bar) · WB wheelbase · TR track · WR wheel radius · WW tyre width · half [half width, half length] · eye (cab view, car space) ·
-  // cam [height, distance] (chase) · power, top, grip, climb (multipliers) · travel [droop, bump] (m).
+  // cam [height, distance] (chase) · power, top, grip, climb (multipliers) · rough (0…1: how little it is slowed off the road) · travel [droop, bump] (m).
   const VEHICLES = {
     // The default truck, from its own model file (see loadModel). Its parts are named by material, so `mats` gives each
     // material's finish (a MAT key; null leaves it out: the clear lens covers, which would hide the lamps behind them) and
@@ -54,7 +54,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
         Gunmetal: 'rim', Alloy: 'rim', 'Dark alloy': 'rim', Steel: 'rim', 'Skid plate': 'rim', 'Engine alloy': 'rim', 'Exhaust steel': 'rim', 'Spring red': 'enamel', 'Tow red': 'enamel',
         Leather: 'seat', 'Orange stitch': 'cloth', Display: 'gauge', 'Screen glyph': 'gauge', Rubber: 'tyre', Tread: 'tyre', 'Grip rubber': 'tyre' },
       lamps: { 'LED white': 'light', Amber: 'amber', 'Red lens': 'red' },
-      WB: 1.46, TR: 1.01, WR: 0.337, WW: 0.284, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, travel: [0.12, 0.08] },
+      WB: 1.46, TR: 1.01, WR: 0.337, WW: 0.284, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, rough: 0.6, travel: [0.12, 0.08] },
     monster: { name: 'Monster truck', tag: 'MONSTER', WB: 3.25, TR: 2.45, WR: 0.84, WW: 0.62, half: [1.5, 2.65], eye: [-0.4, 2.62, 0.05], cam: [2.6, 10.5], power: 1.45, top: 1.08, grip: 0.95, climb: 1.4, travel: [0.48, 0.32], lugs: 26, spokes: 8 },
     // A vehicle from a model file (glb): its body and wheels are read from the file (see loadModel). `scale` brings it to
     // metres; `wheels` names the nodes that are wheels; `paint` is the palette colour that takes the truck colour; `looks` gives
@@ -469,15 +469,17 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
   const wrap = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   window.driveUpdate = function (dt) {
     const D = DRIVE, k = S.keys; if (!D.spawned || D.terrain !== S.heights) seat(S.camera.x, S.camera.z, S.camera.yaw);
+    if (!(dt > 0)) return; // two frames at one time: nothing has moved (and the body's springs divide by the time)
     const PADG = S.pad || {}; // a gamepad's axes for this frame (app.js studioPad; nothing without one)
     const thr = clamp((k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) - S.nav.jy + (PADG.forward || 0), -1, 1), st = clamp((k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + S.nav.jx + (PADG.side || 0), -1, 1);
     const space = k.has(' ') || k.has('space') || !!PADG.brake, boost = k.has('shift') || !!PADG.fast, W = D.wacky, G = 9.81 * (W ? 0.42 : 1);
-    const hand = space && !W;
+    const hand = space && !W, brake = k.has('b') || !!D.pedal; // SPACE is the handbrake (it lets the back end slide), B and the pedal the brakes
     const now = performance.now(); if (now - D.obstT > 600) { D.obstT = now; const sig = obstacleSig(); if (sig !== D.obstSig) { D.obstSig = sig; buildObstacles(); } }
     const steps = 3, h = dt / steps; let accF = 0, accL = 0;
     for (let q = 0; q < steps; q++) {
       let f = F2(D.heading), r = R2(D.heading), vf = D.vx * f[0] + D.vz * f[1], vl = D.vx * r[0] + D.vz * r[1];
-      const [label, res, vm, grip] = surfaceAt(D.x, D.z); const v0 = vf;
+      const on = surfaceAt(D.x, D.z), label = on[0], open = /^(off-road|wet ground|trail)$/.test(label) ? V.rough || 0 : 0; // an ATV hardly minds the rough
+      const res = on[1] * (1 - 0.7 * open), vm = on[2] + (1.3 - on[2]) * open, grip = on[3]; const v0 = vf;
       D.surface = D.air ? 'airborne' : D.flipped ? 'on its roof' : label;
       if (D.air || D.flipped) {
         // No traction: in the air it keeps its momentum (a little drag) and its spin; on its roof it slides to a stop.
@@ -491,11 +493,12 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
         else if (thr < 0) a -= vf > 0.5 ? BR : A * 0.7 * -thr * Math.max(0, 1 + vf / (vmax * 0.38));
         a -= G * sinF * 0.85 / V.climb;
         vf += a * h;
-        const fr = (res + 0.035 * Math.abs(vf) + (thr === 0 ? 1.1 : 0) + (hand ? 8 : 0)) * h;
-        if (Math.abs(vf) <= fr || (thr === 0 && Math.abs(vf) < 0.35 && Math.abs(sinF) < 0.5)) vf = thr === 0 || hand ? 0 : vf; else vf -= Math.sign(vf) * fr;
+        const fr = (res + 0.035 * Math.abs(vf) + (thr === 0 ? 1.1 : 0) + (hand ? 8 : 0) + (brake ? 9.5 : 0)) * h;
+        if (Math.abs(vf) <= fr || (thr === 0 && Math.abs(vf) < 0.35 && Math.abs(sinF) < 0.5)) vf = thr === 0 || hand || brake ? 0 : vf; else vf -= Math.sign(vf) * fr;
         if (Math.abs(vf) > vmax * 1.6) vf = Math.sign(vf) * vmax * 1.6;
         vl -= G * sinS * 0.45 * h * (Math.abs(vf) > 0.3 || Math.abs(sinS) > 0.45 ? 1 : 0); vl *= Math.exp(-(hand ? 1.6 : grip * V.grip * (W ? 0.75 : 1)) * h);
-        const lock = lerp(0.6, 0.13, clamp(Math.abs(vf) / 21, 0, 1)) * (WB < 2 ? 1.25 : 1), want = st * lock, rate = (st ? 2.0 : 3.4) * h; D.steer += clamp(want - D.steer, -rate, rate);
+        // As tight as an ordinary corner asks (controls.js steerLock), and never less than it was at speed.
+        const lock = Math.max(lerp(0.6, 0.13, clamp(Math.abs(vf) / 21, 0, 1)) * (WB < 2 ? 1.25 : 1), OzoneControls.steerLock(vf, WB, 9)), want = st * lock, rate = (st ? 2.8 : 3.6) * h; D.steer += clamp(want - D.steer, -rate, rate);
         const yawRate = vf / WB * Math.tan(D.steer); D.heading += yawRate * h; D.wy = yawRate;
         f = F2(D.heading); r = R2(D.heading); D.vx = f[0] * vf + r[0] * vl; D.vz = f[1] * vf + r[1] * vl;
         accL += yawRate * vf / steps;
@@ -513,10 +516,30 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       for (let q = 0; q < sb; q++) { D.vy += (K * (p.y - D.y) - C * D.vy) * hs; D.y += D.vy * hs; D.vp += (K * (tp - D.pitch) - C * D.vp) * hs; D.pitch += D.vp * hs; D.vr += (K * (tr - D.roll) - C * D.vr) * hs; D.roll += D.vr * hs; }
       if (D.y < p.y - 0.16) { D.y = p.y - 0.16; D.vy = Math.max(0, D.vy); }
     }
-    D.gy = p.y; D.hit *= Math.exp(-dt * 5);
+    rut(); D.gy = p.y; D.hit *= Math.exp(-dt * 5);
     let dy = wrap(D.heading - D.camYaw); D.camYaw += dy * Math.min(1, dt * (2.2 + Math.abs(D.vf) * 0.25));
     if (!D.cab && now - D.lookT > 2200 && Math.abs(D.vf) > 1.5) D.lookYaw *= Math.exp(-dt * 2.2);
     if (S.frame % 6 === 0) driveHud();
+  };
+  /* TYRE TRACKS (tiretracks.js): what the wheels leave where they run off the pavement, drawn over the ground (app.js) and
+   * pressed into the painted grass (grass.js). New ground starts clean. */
+  const TRK = window.OzoneTracks || null, RUT = { T: TRK ? TRK.trail() : null, paint: null, terrain: null, id: '' };
+  window.driveTrail = () => (RUT.T && RUT.terrain === S.heights && RUT.T.count ? RUT.T : null);
+  function printAt(x, z) {
+    const label = surfaceAt(x, z)[0]; if (/water|paved/.test(label)) return [0, 0]; if (label === 'gravel road') return TRK.kindOf(label); if (label === 'trail') return [TRK.KIND.soil, 0.6]; if (label === 'wet ground') return [TRK.KIND.mud, 1];
+    const L = LAYERS.land ? LAYERS.land.at(x, z) : null, st = L && L.stand; return st ? TRK.kindOf(st.biome || st.cls) : [TRK.KIND.grass, 0.9];
+  }
+  function rut() {
+    const D = DRIVE, T = RUT.T; if (!T) return; if (RUT.terrain !== S.heights) { TRK.clear(T); RUT.terrain = S.heights; } if (RUT.id !== D.vehicle) { TRK.lift(T); RUT.id = D.vehicle; } if (V.walker) return;
+    const f = F2(D.heading), r = R2(D.heading), drop = (p) => [p[0], ground(p[0], p[2]), p[2]];
+    TRK.lay(T, { WB, TR, WW: V.WW, steer: D.steer, slip: D.vx * r[0] + D.vz * r[1], grounded: !D.air && !D.flipped, drop,
+      at(right, ahead) { const x = D.x + r[0] * right + f[0] * ahead, z = D.z + r[1] * right + f[1] * ahead, q = printAt(x, z); return { p: [x, ground(x, z), z], kind: q[0], k: q[1] }; } });
+  }
+  window.drawTracks = function (proj, view) {
+    const T = window.driveTrail(); if (!T || SHADOW.pass) return; if (!RUT.paint) { try { RUT.paint = TRK.painter(gl); } catch (e) { console.warn('Tyre tracks are not drawn', e); RUT.T = null; return; } }
+    const c = S.camera, sun = getSunDir(), k = clamp(sun[1] * 4, 0, 1); TRK.focus(T, [c.x, 0, c.z]);
+    // Positions are taken from the camera's foot, so the numbers stay small.
+    RUT.paint.draw(T, mul4(proj, view), [0, 0, 0], sun.map((v) => v * k), [c.x, c.y, c.z]);
   };
   /* WACKY: the body has its own vertical speed. On the ground it follows the ground — unless the ground falls away faster
    * than (low) gravity can pull it down, and then it flies; it also jumps on SPACE. In the air it keeps its spin, W S pitch it
@@ -658,7 +681,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       h += `<line class="dh-tick${big ? ' big' : ''}" x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}"/>` + (big ? `<text class="dh-num" x="${tx.toFixed(2)}" y="${(ty + 2.4).toFixed(2)}">${v}</text>` : ''); }
     $('dhTicks').innerHTML = h;
   }
-  hud.innerHTML = DIAL.html + '<div class="dh-col dh-slope"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col dh-surf"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
+  hud.innerHTML = DIAL.html + '<div class="dh-col dh-slope"><small>SLOPE</small><strong id="dhSlope">0%</strong></div><div class="dh-col dh-surf"><small>SURFACE</small><strong id="dhSurf">—</strong></div><div class="dh-col dh-wacky" id="dhWacky" hidden><small>WACKY · BEST AIR</small><strong id="dhAir">0.0 s</strong></div><div class="dh-col dh-keys"><small id="dhKeys">W S · A D · B BRAKE · SPACE · V VIEW</small><strong id="dhView">CHASE</strong></div>';
   document.getElementById('app').append(hud);
   // On a phone the slope and the surface join the instrument strip while driving, so the dial alone stays on the view (studio.css).
   const tl = document.getElementById('telemetry'), tlDrive = document.createElement('div'); tlDrive.className = 'two-columns tl-drive'; tlDrive.hidden = true;
@@ -670,20 +693,25 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
       b.addEventListener('click', () => { b.blur(); pickVehicle(id); }); bar.append(b); } }
   document.getElementById('app').append(bar); syncBar();
   window.driveHud = function () {
-    const D = DRIVE, on = S.mode === 'drive'; hud.hidden = !on; bar.hidden = !on || S.tour.playing; tlDrive.hidden = !on; if (tl) tl.classList.toggle('driving', on); if (!on) return;
+    const D = DRIVE, on = S.mode === 'drive'; hud.hidden = !on; pedal.hidden = !on; if (!on) DRIVE.pedal = false; bar.hidden = !on || S.tour.playing; tlDrive.hidden = !on; if (tl) tl.classList.toggle('driving', on); if (!on) return;
     const kmh = Math.abs(D.vf) * 3.6; $('dhSpeed').textContent = Math.round(kmh);
     { const max = Math.max(40, Math.ceil((D.top || 50) * 1.2 / 20) * 20), f = Math.min(1, kmh / max); dialScale(max); $('dhNeedle').setAttribute('transform', `rotate(${(DIAL.a0 + DIAL.sweep * f).toFixed(1)} 50 50)`); $('dhFill').setAttribute('stroke-dasharray', (f * 100).toFixed(1) + ' 100'); }
     hud.classList.toggle('cab', !!D.cab); bar.classList.toggle('cab', !!D.cab);
     $('dhGear').textContent = D.air ? '✈' : kmh < 0.5 ? 'P' : D.vf < 0 ? 'R' : 'D'; $('dhGear').classList.toggle('rev', D.vf < -0.14);
     $('dhSlope').textContent = (D.slope >= 0 ? '+' : '−') + Math.round(Math.abs(D.slope) * 100) + '%'; $('dhSurf').textContent = D.surface.toUpperCase(); $('tlSlope').textContent = $('dhSlope').textContent; $('tlSurf').textContent = $('dhSurf').textContent; $('dhView').textContent = (D.cab ? 'CAB' : 'CHASE') + ' · ' + V.name.toUpperCase();
     $('dhWacky').hidden = !D.wacky; if (D.wacky) $('dhAir').textContent = (D.air ? D.airT : D.best || 0).toFixed(1) + ' s' + (D.flipped ? ' · R!' : '');
-    $('dhKeys').textContent = D.wacky ? 'W S · A D · SPACE JUMP · R RIGHT IT' : 'W S · A D · SPACE · V VIEW';
+    $('dhKeys').textContent = D.wacky ? 'W S · A D · SPACE JUMP · R RIGHT IT' : 'W S · A D · B BRAKE · SPACE HANDBRAKE · V VIEW';
     hud.classList.toggle('hit', D.hit > 0.25);
   };
   document.addEventListener('keydown', (e) => {
     if (S.mode !== 'drive') return; const tag = (document.activeElement?.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const k = e.key.toLowerCase(); if (k === 'r') rightVehicle(); else if (k === 'g') setWacky(!DRIVE.wacky); else if (k === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) nextVehicle(e.shiftKey ? -1 : 1);
   });
+  // The brake pedal, for a thumb: held.
+  const pedal = document.createElement('button'); pedal.type = 'button'; pedal.id = 'drivePedal'; pedal.className = 'drive-pedal'; pedal.textContent = 'Brake'; pedal.title = 'Hold to brake (B)'; pedal.hidden = true;
+  { const press = (on) => { DRIVE.pedal = on; pedal.classList.toggle('held', on); }; pedal.addEventListener('pointerdown', (e) => { e.preventDefault(); pedal.setPointerCapture(e.pointerId); press(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pedal.addEventListener(ev, () => press(false)); pedal.addEventListener('contextmenu', (e) => e.preventDefault()); }
+  document.getElementById('app').append(pedal);
   const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); return el; };
   bind('driveCab', 'change', (e) => { if (DRIVE.cab !== e.target.checked) driveToggleView(); });
   bind('driveCollide', 'change', (e) => { DRIVE.collide = e.target.checked; });

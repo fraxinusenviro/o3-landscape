@@ -1,0 +1,1148 @@
+{
+  "wind/breeze": {
+    "file": "wind/breeze.wav",
+    "loop": true,
+    "seconds": 13.0,
+    "channels": 2
+  },
+  "wind/ridge_gusts": {
+    "file": "wind/ridge_gusts.wav",
+    "loop": true,
+    "seconds": 21.0,
+    "channels": 2
+  },
+  "wind/flight": {
+    "file": "wind/flight.wav",
+    "loop": true,
+    "seconds": 13.0,
+    "channels": 2
+  },
+  "wind/canopy": {
+    "file": "wind/canopy.wav",
+    "loop": true,
+    "seconds": 13.0,
+    "channels": 2
+  },
+  "wind/cabin_air": {
+    "file": "wind/cabin_air.wav",
+    "loop": true,
+    "seconds": 13.0,
+    "channels": 2
+  },
+  "nature/surf": {
+    "file": "nature/surf.wav",
+    "loop": true,
+    "seconds": 24.0,
+    "channels": 2
+  },
+  "nature/stream": {
+    "file": "nature/stream.wav",
+    "loop": true,
+    "seconds": 13.0,
+    "channels": 2
+  },
+  "nature/lake": {
+    "file": "nature/lake.wav",
+    "loop": true,
+    "seconds": 16.0,
+    "channels": 2
+  },
+  "nature/rain": {
+    "file": "nature/rain.wav",
+    "loop": true,
+    "seconds": 14.0,
+    "channels": 2
+  },
+  "nature/crickets": {
+    "file": "nature/crickets.wav",
+    "loop": true,
+    "seconds": 17.0,
+    "channels": 2
+  },
+  "calls/warbler1": {
+    "file": "calls/warbler1.wav",
+    "loop": false,
+    "seconds": 1.25966,
+    "channels": 1
+  },
+  "calls/peeper1": {
+    "file": "calls/peeper1.wav",
+    "loop": false,
+    "seconds": 1.13247,
+    "channels": 1
+  },
+  "calls/gull1": {
+    "file": "calls/gull1.wav",
+    "loop": false,
+    "seconds": 1.61437,
+    "channels": 1
+  },
+  "calls/loon1": {
+    "file": "calls/loon1.wav",
+    "loop": false,
+    "seconds": 2.58747,
+    "channels": 1
+  },
+  "calls/drumming1": {
+    "file": "calls/drumming1.wav",
+    "loop": false,
+    "seconds": 0.98447,
+    "channels": 1
+  },
+  "calls/crow1": {
+    "file": "calls/crow1.wav",
+    "loop": false,
+    "seconds": 1.59963,
+    "channels": 1
+  },
+  "calls/warbler2": {
+    "file": "calls/warbler2.wav",
+    "loop": false,
+    "seconds": 1.26659,
+    "channels": 1
+  },
+  "calls/peeper2": {
+    "file": "calls/peeper2.wav",
+    "loop": false,
+    "seconds": 1.13247,
+    "channels": 1
+  },
+  "calls/gull2": {
+    "file": "calls/gull2.wav",
+    "loop": false,
+    "seconds": 1.44525,
+    "channels": 1
+  },
+  "calls/loon2": {
+    "file": "calls/loon2.wav",
+    "loop": false,
+    "seconds": 2.58747,
+    "channels": 1
+  },
+  "calls/drumming2": {
+    "file": "calls/drumming2.wav",
+    "loop": false,
+    "seconds": 0.98447,
+    "channels": 1
+  },
+  "calls/crow2": {
+    "file": "calls/crow2.wav",
+    "loop": false,
+    "seconds": 1.60584,
+    "channels": 1
+  },
+  "calls/warbler3": {
+    "file": "calls/warbler3.wav",
+    "loop": false,
+    "seconds": 1.26525,
+    "channels": 1
+  },
+  "calls/peeper3": {
+    "file": "calls/peeper3.wav",
+    "loop": false,
+    "seconds": 1.13247,
+    "channels": 1
+  },
+  "calls/gull3": {
+    "file": "calls/gull3.wav",
+    "loop": false,
+    "seconds": 1.57713,
+    "channels": 1
+  },
+  "calls/loon3": {
+    "file": "calls/loon3.wav",
+    "loop": false,
+    "seconds": 2.58747,
+    "channels": 1
+  },
+  "calls/drumming3": {
+    "file": "calls/drumming3.wav",
+    "loop": false,
+    "seconds": 0.98444,
+    "channels": 1
+  },
+  "calls/crow3": {
+    "file": "calls/crow3.wav",
+    "loop": false,
+    "seconds": 1.47275,
+    "channels": 1
+  },
+  "steps/grass/walk1": {
+    "file": "steps/grass/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/walk2": {
+    "file": "steps/grass/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/walk3": {
+    "file": "steps/grass/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/walk4": {
+    "file": "steps/grass/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/walk5": {
+    "file": "steps/grass/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/run1": {
+    "file": "steps/grass/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/run2": {
+    "file": "steps/grass/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/run3": {
+    "file": "steps/grass/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/run4": {
+    "file": "steps/grass/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/grass/run5": {
+    "file": "steps/grass/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/walk1": {
+    "file": "steps/gravel/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/walk2": {
+    "file": "steps/gravel/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/walk3": {
+    "file": "steps/gravel/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/walk4": {
+    "file": "steps/gravel/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/walk5": {
+    "file": "steps/gravel/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/run1": {
+    "file": "steps/gravel/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/run2": {
+    "file": "steps/gravel/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/run3": {
+    "file": "steps/gravel/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/run4": {
+    "file": "steps/gravel/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/gravel/run5": {
+    "file": "steps/gravel/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/walk1": {
+    "file": "steps/litter/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/walk2": {
+    "file": "steps/litter/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/walk3": {
+    "file": "steps/litter/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/walk4": {
+    "file": "steps/litter/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/walk5": {
+    "file": "steps/litter/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/run1": {
+    "file": "steps/litter/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/run2": {
+    "file": "steps/litter/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/run3": {
+    "file": "steps/litter/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/run4": {
+    "file": "steps/litter/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/litter/run5": {
+    "file": "steps/litter/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/walk1": {
+    "file": "steps/hard/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/walk2": {
+    "file": "steps/hard/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/walk3": {
+    "file": "steps/hard/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/walk4": {
+    "file": "steps/hard/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/walk5": {
+    "file": "steps/hard/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/run1": {
+    "file": "steps/hard/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/run2": {
+    "file": "steps/hard/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/run3": {
+    "file": "steps/hard/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/run4": {
+    "file": "steps/hard/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/hard/run5": {
+    "file": "steps/hard/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/walk1": {
+    "file": "steps/rock/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/walk2": {
+    "file": "steps/rock/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/walk3": {
+    "file": "steps/rock/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/walk4": {
+    "file": "steps/rock/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/walk5": {
+    "file": "steps/rock/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/run1": {
+    "file": "steps/rock/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/run2": {
+    "file": "steps/rock/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/run3": {
+    "file": "steps/rock/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/run4": {
+    "file": "steps/rock/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/rock/run5": {
+    "file": "steps/rock/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/walk1": {
+    "file": "steps/sand/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/walk2": {
+    "file": "steps/sand/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/walk3": {
+    "file": "steps/sand/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/walk4": {
+    "file": "steps/sand/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/walk5": {
+    "file": "steps/sand/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/run1": {
+    "file": "steps/sand/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/run2": {
+    "file": "steps/sand/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/run3": {
+    "file": "steps/sand/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/run4": {
+    "file": "steps/sand/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/sand/run5": {
+    "file": "steps/sand/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/walk1": {
+    "file": "steps/mud/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/walk2": {
+    "file": "steps/mud/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/walk3": {
+    "file": "steps/mud/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/walk4": {
+    "file": "steps/mud/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/walk5": {
+    "file": "steps/mud/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/run1": {
+    "file": "steps/mud/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/run2": {
+    "file": "steps/mud/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/run3": {
+    "file": "steps/mud/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/run4": {
+    "file": "steps/mud/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/mud/run5": {
+    "file": "steps/mud/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/walk1": {
+    "file": "steps/water/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/walk2": {
+    "file": "steps/water/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/walk3": {
+    "file": "steps/water/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/walk4": {
+    "file": "steps/water/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/walk5": {
+    "file": "steps/water/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/run1": {
+    "file": "steps/water/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/run2": {
+    "file": "steps/water/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/run3": {
+    "file": "steps/water/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/run4": {
+    "file": "steps/water/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/water/run5": {
+    "file": "steps/water/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/walk1": {
+    "file": "steps/wood/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/walk2": {
+    "file": "steps/wood/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/walk3": {
+    "file": "steps/wood/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/walk4": {
+    "file": "steps/wood/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/walk5": {
+    "file": "steps/wood/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/run1": {
+    "file": "steps/wood/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/run2": {
+    "file": "steps/wood/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/run3": {
+    "file": "steps/wood/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/run4": {
+    "file": "steps/wood/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/wood/run5": {
+    "file": "steps/wood/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/walk1": {
+    "file": "steps/snow/walk1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/walk2": {
+    "file": "steps/snow/walk2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/walk3": {
+    "file": "steps/snow/walk3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/walk4": {
+    "file": "steps/snow/walk4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/walk5": {
+    "file": "steps/snow/walk5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/run1": {
+    "file": "steps/snow/run1.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/run2": {
+    "file": "steps/snow/run2.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/run3": {
+    "file": "steps/snow/run3.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/run4": {
+    "file": "steps/snow/run4.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "steps/snow/run5": {
+    "file": "steps/snow/run5.wav",
+    "loop": false,
+    "seconds": 0.54,
+    "channels": 1
+  },
+  "drive/engine780": {
+    "file": "drive/engine780.wav",
+    "loop": true,
+    "seconds": 6.0,
+    "channels": 1,
+    "rpm": 780
+  },
+  "drive/engine1500": {
+    "file": "drive/engine1500.wav",
+    "loop": true,
+    "seconds": 6.0,
+    "channels": 1,
+    "rpm": 1500
+  },
+  "drive/engine2600": {
+    "file": "drive/engine2600.wav",
+    "loop": true,
+    "seconds": 6.0,
+    "channels": 1,
+    "rpm": 2600
+  },
+  "drive/engine4200": {
+    "file": "drive/engine4200.wav",
+    "loop": true,
+    "seconds": 6.0,
+    "channels": 1,
+    "rpm": 4200
+  },
+  "drive/tyres_asphalt": {
+    "file": "drive/tyres_asphalt.wav",
+    "loop": true,
+    "seconds": 8.0,
+    "channels": 1
+  },
+  "drive/tyres_gravel": {
+    "file": "drive/tyres_gravel.wav",
+    "loop": true,
+    "seconds": 8.0,
+    "channels": 1
+  },
+  "drive/tyres_wet": {
+    "file": "drive/tyres_wet.wav",
+    "loop": true,
+    "seconds": 8.0,
+    "channels": 1
+  },
+  "drive/tyres_dirt": {
+    "file": "drive/tyres_dirt.wav",
+    "loop": true,
+    "seconds": 8.0,
+    "channels": 1
+  },
+  "city/pass1": {
+    "file": "city/pass1.wav",
+    "loop": false,
+    "seconds": 5.8,
+    "channels": 1
+  },
+  "drive/shift1": {
+    "file": "drive/shift1.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "npc/bump1": {
+    "file": "npc/bump1.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "city/horn1": {
+    "file": "city/horn1.wav",
+    "loop": false,
+    "seconds": 0.4,
+    "channels": 1
+  },
+  "city/pass2": {
+    "file": "city/pass2.wav",
+    "loop": false,
+    "seconds": 5.8,
+    "channels": 1
+  },
+  "drive/shift2": {
+    "file": "drive/shift2.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "npc/bump2": {
+    "file": "npc/bump2.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "city/horn2": {
+    "file": "city/horn2.wav",
+    "loop": false,
+    "seconds": 0.8,
+    "channels": 1
+  },
+  "city/pass3": {
+    "file": "city/pass3.wav",
+    "loop": false,
+    "seconds": 5.8,
+    "channels": 1
+  },
+  "drive/shift3": {
+    "file": "drive/shift3.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "npc/bump3": {
+    "file": "npc/bump3.wav",
+    "loop": false,
+    "seconds": 0.39,
+    "channels": 1
+  },
+  "city/horn3": {
+    "file": "city/horn3.wav",
+    "loop": false,
+    "seconds": 1.2,
+    "channels": 1
+  },
+  "drive/start": {
+    "file": "drive/start.wav",
+    "loop": false,
+    "seconds": 2.6,
+    "channels": 1
+  },
+  "drive/skid": {
+    "file": "drive/skid.wav",
+    "loop": false,
+    "seconds": 1.22,
+    "channels": 1
+  },
+  "drive/door": {
+    "file": "drive/door.wav",
+    "loop": false,
+    "seconds": 0.67,
+    "channels": 1
+  },
+  "city/traffic": {
+    "file": "city/traffic.wav",
+    "loop": true,
+    "seconds": 22.0,
+    "channels": 2
+  },
+  "npc/chat01": {
+    "file": "npc/chat01.wav",
+    "loop": false,
+    "seconds": 0.65997,
+    "channels": 1,
+    "line": "Morning!"
+  },
+  "npc/chat02": {
+    "file": "npc/chat02.wav",
+    "loop": false,
+    "seconds": 1.98822,
+    "channels": 1,
+    "line": "Have you been down to the harbour?"
+  },
+  "npc/chat03": {
+    "file": "npc/chat03.wav",
+    "loop": false,
+    "seconds": 1.77969,
+    "channels": 1,
+    "line": "I think the ferry just came in."
+  },
+  "npc/chat04": {
+    "file": "npc/chat04.wav",
+    "loop": false,
+    "seconds": 1.00366,
+    "channels": 1,
+    "line": "See you tomorrow."
+  },
+  "npc/chat05": {
+    "file": "npc/chat05.wav",
+    "loop": false,
+    "seconds": 1.51544,
+    "channels": 1,
+    "line": "Looks like rain again."
+  },
+  "npc/chat06": {
+    "file": "npc/chat06.wav",
+    "loop": false,
+    "seconds": 2.10334,
+    "channels": 1,
+    "line": "Yeah, just around the corner."
+  },
+  "npc/chat07": {
+    "file": "npc/chat07.wav",
+    "loop": false,
+    "seconds": 1.03325,
+    "channels": 1,
+    "line": "Did you see that?"
+  },
+  "npc/chat08": {
+    "file": "npc/chat08.wav",
+    "loop": false,
+    "seconds": 1.11581,
+    "channels": 1,
+    "line": "What a day for a walk."
+  },
+  "npc/chat09": {
+    "file": "npc/chat09.wav",
+    "loop": false,
+    "seconds": 1.34216,
+    "channels": 1,
+    "line": "We can meet by the water."
+  },
+  "npc/chat10": {
+    "file": "npc/chat10.wav",
+    "loop": false,
+    "seconds": 1.46128,
+    "channels": 1,
+    "line": "Quite a view from up here."
+  },
+  "npc/chat11": {
+    "file": "npc/chat11.wav",
+    "loop": false,
+    "seconds": 1.70934,
+    "channels": 1,
+    "line": "The trail starts over there."
+  },
+  "npc/chat12": {
+    "file": "npc/chat12.wav",
+    "loop": false,
+    "seconds": 1.71541,
+    "channels": 1,
+    "line": "Thanks, see you later."
+  },
+  "npc/angry01": {
+    "file": "npc/angry01.wav",
+    "loop": false,
+    "seconds": 0.85719,
+    "channels": 1,
+    "line": "Hey! Watch it!"
+  },
+  "npc/angry02": {
+    "file": "npc/angry02.wav",
+    "loop": false,
+    "seconds": 1.04925,
+    "channels": 1,
+    "line": "What are you doing?"
+  },
+  "npc/angry03": {
+    "file": "npc/angry03.wav",
+    "loop": false,
+    "seconds": 1.22997,
+    "channels": 1,
+    "line": "Watch where you are going!"
+  },
+  "npc/angry04": {
+    "file": "npc/angry04.wav",
+    "loop": false,
+    "seconds": 1.15144,
+    "channels": 1,
+    "line": "Hey! Back off!"
+  },
+  "npc/angry05": {
+    "file": "npc/angry05.wav",
+    "loop": false,
+    "seconds": 0.87872,
+    "channels": 1,
+    "line": "Are you kidding me?"
+  },
+  "npc/angry06": {
+    "file": "npc/angry06.wav",
+    "loop": false,
+    "seconds": 0.8425,
+    "channels": 1,
+    "line": "Slow down!"
+  },
+  "npc/angry07": {
+    "file": "npc/angry07.wav",
+    "loop": false,
+    "seconds": 0.82563,
+    "channels": 1,
+    "line": "Get away from me!"
+  },
+  "npc/angry08": {
+    "file": "npc/angry08.wav",
+    "loop": false,
+    "seconds": 0.88819,
+    "channels": 1,
+    "line": "What was that for?"
+  },
+  "npc/angry09": {
+    "file": "npc/angry09.wav",
+    "loop": false,
+    "seconds": 1.19981,
+    "channels": 1,
+    "line": "Hey! Knock it off!"
+  },
+  "npc/angry10": {
+    "file": "npc/angry10.wav",
+    "loop": false,
+    "seconds": 0.92288,
+    "channels": 1,
+    "line": "Learn to drive!"
+  },
+  "npc/angry11": {
+    "file": "npc/angry11.wav",
+    "loop": false,
+    "seconds": 1.55281,
+    "channels": 1,
+    "line": "Get off the sidewalk!"
+  },
+  "npc/angry12": {
+    "file": "npc/angry12.wav",
+    "loop": false,
+    "seconds": 1.44169,
+    "channels": 1,
+    "line": "Come on! Seriously?"
+  },
+  "npc/startled01": {
+    "file": "npc/startled01.wav",
+    "loop": false,
+    "seconds": 0.38209,
+    "channels": 1,
+    "line": "Ow!"
+  },
+  "npc/startled02": {
+    "file": "npc/startled02.wav",
+    "loop": false,
+    "seconds": 0.4455,
+    "channels": 1,
+    "line": "Whoa!"
+  },
+  "npc/startled03": {
+    "file": "npc/startled03.wav",
+    "loop": false,
+    "seconds": 0.27378,
+    "channels": 1,
+    "line": "Hey!"
+  },
+  "npc/startled04": {
+    "file": "npc/startled04.wav",
+    "loop": false,
+    "seconds": 0.25978,
+    "channels": 1,
+    "line": "Ouch!"
+  },
+  "npc/startled05": {
+    "file": "npc/startled05.wav",
+    "loop": false,
+    "seconds": 0.50081,
+    "channels": 1,
+    "line": "Look out!"
+  },
+  "npc/startled06": {
+    "file": "npc/startled06.wav",
+    "loop": false,
+    "seconds": 0.52294,
+    "channels": 1,
+    "line": "Careful!"
+  },
+  "npc/startled07": {
+    "file": "npc/startled07.wav",
+    "loop": false,
+    "seconds": 0.46681,
+    "channels": 1,
+    "line": "Oh no!"
+  },
+  "npc/startled08": {
+    "file": "npc/startled08.wav",
+    "loop": false,
+    "seconds": 0.38653,
+    "channels": 1,
+    "line": "Stop!"
+  },
+  "city/crowd": {
+    "file": "city/crowd.wav",
+    "loop": true,
+    "seconds": 20.0,
+    "channels": 2
+  }
+}

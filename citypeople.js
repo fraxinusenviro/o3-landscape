@@ -4,7 +4,7 @@
  * TONE. Everyone has one of five manners, from polite to unhinged. A city has every kind; its setting `manner` (city.js) says
  * which most of its people have, and `random` picks that one from the city's own seed.
  *   OzoneCityPeople.majority(city)         → the tone most people here have
- *   OzoneCityPeople.meet(city, u, role)    → a person from a draw u (0–1): { name, tone, trade, … }; role: `camp` or `street` for
+ *   OzoneCityPeople.meet(city, u, role, sex) → a person from a draw u (0–1): { name, tone, trade, … }; role: `camp` or `street` for
  *                                            someone who lives outdoors (citywear.js), who has a conversation of their own
  *   OzoneCityPeople.talk(person, place)    → { line, choices, choose(i), over }: the conversation; choose() moves it on
  *   OzoneCityPeople.keys(line)             → [[from, to]] what in a line is worth finding again: the distances
@@ -21,13 +21,15 @@
   function mix(main) { const m = TONES.indexOf(main), w = TONES.map((_, i) => (i === m ? 0 : 1 / (1 + Math.abs(i - m) * .6))), s = w.reduce((a, b) => a + b, 0); return w.map((v, i) => (i === m ? .56 : .44 * v / s)); }
 
   const FIRST = 'Aisha Mateo Ingrid Kwame Mei Lucía Tomasz Priya Omar Freya Hiroshi Zanele Rafael Leila Dmitri Ximena Kofi Noor Matteo Siobhan Arjun Yuki Fatima Luca Chidi Anika Emeka Sofia Tariq Linh Björn Camila Rashid Eun-ji Petra Diego Amara Viktor Sunita Jamal Elif Nikos Marisol Bao Colette Isaac Farah Andrzej Imani Kenji Paloma Yusuf Greta Thiago Nadia Winston Keala Marcus Shira Goran Adaeze Felix Mariam Joaquín Saoirse Ravi Beatriz Tenzin Odette Malik Hana Cyrus Zofia Desmond Ayesha Ruben Mina Oleksandr Thandiwe Grace Hugo Parisa Samuel Ngozi Emre Alma Quentin Lakshmi Pablo Vera Jin Miriam Dante Ruth'.split(' ');
+  // The names that go with the figures of citizens.js (its CAST says which); the rest go with the others, and these few with either.
+  const HERS = new Set('Aisha Ingrid Mei Lucía Priya Freya Zanele Leila Ximena Siobhan Fatima Anika Sofia Linh Camila Eun-ji Petra Amara Sunita Elif Marisol Colette Farah Imani Paloma Greta Nadia Keala Shira Adaeze Mariam Saoirse Beatriz Odette Hana Zofia Ayesha Mina Thandiwe Grace Parisa Ngozi Alma Lakshmi Vera Miriam Ruth'.split(' ')), EITHER = new Set('Noor Yuki Tenzin Jin'.split(' '));
   const LAST = 'Okafor Nakamura García Haddad Kowalski Nguyen Lindqvist Sharma Oyelaran Rossi Petrov Kim Silva Cohen Hassan Papadopoulos Chen Müller Mbeki Fernández Yılmaz Singh Novak Adeyemi Tanaka Dubois Rahman Johansson Morales Ibrahim Campbell Santos Levy Wójcik Tran Bianchi Osei Patel Horvat Khoury Reyes Andersen Diallo Park Ferreira Shevchenko Ahmadi Murphy Castillo Wong Bergström Achebe Moreau Karimi Jackson Suzuki Dlamini Vargas Schneider Iyer Popescu Abdi Kaur Torres O’Brien Zhang Mendoza Hakimi Visser Kamau Laurent Bautista Washington Eriksen Demir Bose Marchetti Sato Baptiste Klein'.split(' ');
   const BYNAME = ['the Third', 'of the Lagoons', '(formerly two people)', 'the Undefeated', 'Esquire, Maybe', 'the Tall in Spirit', '“No Refunds”', 'the Loud'];
   const TRADES = ['ferry deckhand', 'line crew electrician', 'baker', 'surveyor', 'bus driver', 'music teacher', 'dockworker', 'pharmacist', 'roofer', 'librarian', 'welder', 'wetland ecologist', 'parking officer', 'nurse', 'cook', 'plant operator', 'postal carrier', 'plumber', 'student', 'retired bookkeeper', 'meter reader', 'carpenter', 'journalist', 'town clerk'];
 
-  function meet(city, u, role) {
+  function meet(city, u, role, sex) {
     const r = rng(seedOf(city) + Math.floor(u * 4294967295)), p = mix(majority(city)); let t = r(), tone = 0; while (tone < 4 && t > p[tone]) t -= p[tone++];
-    const pick = (a) => a[Math.floor(r() * a.length)], first = pick(FIRST), last = pick(LAST);
+    const pick = (a) => a[Math.floor(r() * a.length)], drawn = r(), names = sex ? FIRST.filter((n) => EITHER.has(n) || HERS.has(n) === (sex === 'f')) : FIRST, first = names[Math.floor(drawn * names.length)], last = pick(LAST);
     const P = { first, name: first + ' ' + (TONES[tone] === 'unhinged' && r() < .45 ? pick(BYNAME) : last), tone: TONES[tone], trade: pick(TRADES), seed: Math.floor(r() * 4294967295), patience: [4, 5, 2, 4, 3][tone], met: 0, told: 0 };
     P.brief = r() < (role ? .2 : .35); if (role) { P.role = role; P.was = P.trade; P.name = first + ' ' + last; P.trade = role === 'camp' ? 'lives at the camp' : 'living outside for now'; }
     return P;
@@ -140,13 +142,13 @@
   const keys = (line) => { const out = [], re = /\d[\d.]* (?:kilo)?metres/g; let m; while ((m = re.exec(line))) out.push([m.index, m.index + m[0].length]); return out; };
 
   function talk(P, place) {
-    const W = P.role ? OUTSIDE : SAY[P.tone], r = rng(P.seed + P.met * 101 + 5), used = new Map(), L = place || {};
+    const W = P.say || (P.role ? OUTSIDE : SAY[P.tone]), r = rng(P.seed + P.met * 101 + 5), used = new Map(), L = place || {};
     const pick = (list, key) => { let i = Math.floor(r() * list.length); if (list.length > 1 && used.get(key) === i) i = (i + 1) % list.length; used.set(key, i); return list[i]; };
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     const facts = [...FACTS.any]; for (const t of L.tags || []) if (FACTS[t]) facts.push(...FACTS[t], ...FACTS[t]);
     const fill = (s, extra) => { const v = { part: part(L.hour == null ? 12 : L.hour), town: L.town || 'this town', street: L.street || 'this street', trade: P.trade, Trade: cap(P.trade), first: P.first, was: P.was, colour: L.colour || 'plain', ...extra }; let out = s; for (let n = 0; n < 2; n++) out = out.replace(/\{(\w+)\}/g, (m, k) => (k === 'fact' ? pick(facts, 'fact') : v[k] == null ? m : v[k])); return out; };
     const C = { person: P, line: '', choices: [], over: false, choose }; let tale = null, sights = false;
-    const MENU = P.role ? OUTSIDE_MENU : [['how', 'How are you?'], ['work', 'What do you do?'], ['town', 'What’s it like here?'], ['way', 'Which way to…'], ['tale', 'Any news?'], ['kind', 'I like your clothes'], ['rude', 'You’re in my way'], ['bye', 'Goodbye']];
+    const MENU = P.menu ? P.menu : P.role ? OUTSIDE_MENU : [['how', 'How are you?'], ['work', 'What do you do?'], ['town', 'What’s it like here?'], ['way', 'Which way to…'], ['tale', 'Any news?'], ['kind', 'I like your clothes'], ['rude', 'You’re in my way'], ['bye', 'Goodbye']];
     const menu = () => { C.choices = MENU.filter(([k]) => k !== 'way' || (L.sights || []).length).map(([id, label]) => ({ id, label })); };
     const end = (line) => { C.line = line; C.choices = []; C.over = true; };
     function choose(i) {
@@ -164,7 +166,7 @@
       C.line = fill(pick(W[c.id], c.id)); menu(); return C;
     }
     if (P.brief) { // one thing, a new one each time they are met, and on their way
-      const near = (L.sights || [])[0], all = ADVICE[P.role ? 'outside' : P.tone].filter((s) => near || !s.includes('{route}')); C.brief = true; end(fill(all[(P.seed + P.met++) % all.length], { route: near ? route(near, L.heading || 0) : '' })); return C;
+      const near = (L.sights || [])[0], all = (P.say ? P.say.brief : ADVICE[P.role ? 'outside' : P.tone]).filter((s) => near || !s.includes('{route}')); C.brief = true; end(fill(all[(P.seed + P.met++) % all.length], { route: near ? route(near, L.heading || 0) : '' })); return C;
     }
     C.line = fill(pick(P.met ? W.again : W.hello, 'hello')); P.met++; if (P.patience <= 0) P.patience = 1; menu(); return C;
   }

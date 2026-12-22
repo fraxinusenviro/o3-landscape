@@ -1,0 +1,43 @@
+/* The city's citizens (citizens.js, library/people.bin): seventy rigged figures, and who appears at which setting of the dial. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const Z = require('../citizens.js'), P = require('../citypeople.js'), CA = require('../cityactivity.js'), at = (f) => path.join(__dirname, '..', f);
+const b = fs.readFileSync(at('library/people.bin')), H = Z.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+
+test('the file holds everyone in the cast, each at three levels, tied to bones that are there', () => {
+  assert.equal(H.people.length, Z.CAST.length);
+  H.people.forEach((p, k) => {
+    assert.match(p.name, Z.CAST[k].odd ? /Monster|Killer/ : /Citizen|Male|Female|Sheriff/, k + ' ' + p.name); if (/Sheriff/.test(p.name)) assert.equal(Z.CAST[k].kind, 'l'); if (/Female/.test(p.name)) assert.equal(Z.CAST[k].sex, 'f', p.name);
+    assert.equal(p.lods.length, 3); assert.ok(p.height > 1.4 && p.height < 2.8, p.name); assert.ok(p.ankle[1] < p.knee[1] && p.knee[1] < p.hip[1] && p.hip[1] < p.elbow[1] + .06 * p.height && p.elbow[1] < p.shoulder[1] && p.shoulder[1] < p.neck[1], p.name); assert.equal(Z.body(p, k).length, 16);
+    let last = 1e9; for (const l of p.lods) { const n = l.index.length / 3; assert.ok(n <= last && n > 100, p.name + ' ' + n); last = n; assert.ok(Math.max(...l.index) < l.verts.length / Z.VERTEX);
+      for (let i = 0; i < l.verts.length; i += Z.VERTEX) { const t = l.verts[i + 10]; assert.ok(l.verts[i + 1] >= -.002 && t % 16 < 12 && t / 16 < 12 && l.verts[i + 5] === k); } }
+  });
+});
+
+test('the arms hang and the legs are apart: right is right, and no hand is tied to a leg', () => {
+  for (const p of H.people) { const v = p.lods[0].verts; for (let i = 0; i < v.length; i += Z.VERTEX) { const a = Math.floor(v[i + 10] / 16), c = v[i + 10] % 16, w = v[i + 11], z = v[i + 2];
+    const main = w > .5 ? c : a; if (main === 3) assert.ok(z > 0, p.name); if (main === 5) assert.ok(z < 0, p.name); if (main === 8) assert.ok(z > -.03, p.name); if (main === 11) assert.ok(z < .03, p.name); if (main === 3 || main === 5) assert.ok(v[i + 1] < p.shoulder[1], p.name + ': a hand is down'); } }
+});
+
+test('the odd ones come with mayhem, the bears first; none is given to a camp', () => {
+  const count = (o) => { const n = {}; for (let i = 0; i < 6000; i++) { const c = Z.CAST[Z.cast(i / 6000, o)]; n[c.odd ? c.kind : 'plain'] = (n[c.odd ? c.kind : 'plain'] || 0) + 1; } return n; };
+  assert.deepEqual(Object.keys(count({ mayhem: 0 })), ['plain']); assert.deepEqual(Object.keys(count({ mayhem: 34 })), ['plain']); assert.deepEqual(Object.keys(count({ mayhem: 45 })).sort(), ['bear', 'plain']);
+  const mid = count({ mayhem: 60 }), all = count({ mayhem: 100 }); assert.equal(Object.keys(all).length, 7); assert.ok(all.plain < mid.plain && all.plain > 4500);
+  assert.deepEqual(Object.keys(count({ mayhem: 100, role: 'camp' })), ['plain']); assert.equal(Z.cast(.37, { mayhem: 60 }), Z.cast(.37, { mayhem: 60 }));
+  const seen = new Set(); for (let i = 0; i < 9000; i++) seen.add(Z.cast(i / 9000, { mayhem: 100 })); assert.equal(seen.size, Z.CAST.length, 'everyone is met somewhere');
+});
+
+test('a variant and a citizen in one number, and what they say', () => {
+  for (const k of [-1, 0, 12, 69]) for (const v of [0, 63]) { const c = Z.code(v, k); assert.equal(Z.of(c), k); assert.equal(c % 64, v); }
+  const city = { settings: { manner: 'polite', arch: 1, pop: 5000, orient: 0 } }, bear = Z.CAST.findIndex((c) => c.kind === 'bear'), who = Z.persona(P.meet(city, .4, undefined, 'm'), bear);
+  assert.equal(who.tone, 'unhinged'); assert.ok(Z.ODD.bear.names.includes(who.first)); const said = new Set(); for (let i = 0; i < 6; i++) { const t = P.talk(who, { street: 'Front Street' }); assert.ok(t.over && t.line.length > 10 && !/[{}]/.test(t.line)); said.add(t.line); } assert.ok(said.size >= 4);
+  const plain = P.meet(city, .4, undefined, 'f'); assert.equal(Z.persona(plain, 3), plain);
+  const f = new Set(), m = new Set(); for (let i = 0; i < 900; i++) { f.add(P.meet(city, i / 900, undefined, 'f').first); m.add(P.meet(city, i / 900, undefined, 'm').first); } assert.ok(f.has('Ingrid') && !m.has('Ingrid') && m.has('Omar') && !f.has('Omar'));
+  for (const o of Object.values(Z.ODD)) assert.ok(o.names.length && o.trade.length && o.say.length >= 4);
+});
+
+test('on the page, kept offline, credited, and drawn by the city', () => {
+  const src = (f) => fs.readFileSync(at(f), 'utf8'), html = src('index.html'), sw = src('sw.js'); assert.ok(html.indexOf('src="citizens.js"') > 0 && html.indexOf('src="citizens.js"') < html.indexOf('src="cityactivity.js"'));
+  for (const f of ['citizens.js', 'library/people.bin', 'library/people_0.jpg', 'library/people_1.jpg', 'library/people_f.jpg']) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(fs.existsSync(at(f)), f); }
+  for (const w of ['00amza', 'Elbolillo', 'CC BY 4.0']) { assert.ok(src('citizens.js').includes(w)); assert.ok(src('README.md').includes(w)); }
+  assert.match(src('islandflight.js'), /CZ\.GLSL/); assert.ok(CA.STRIDE === 6);
+});

@@ -206,14 +206,14 @@
       // The knock between the two (a little bounce), and what it does to the thing hit.
       const e=t.kind==='person'?.1:.22,j=(1+e)*closing/(1/P.mass+1/m),dv=j/m;
       knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,t.kind==='person'?.08:.3);
-      out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:closing});
+      out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:closing,variant:t.variant});
       if(t.kind==='lamp'){
         // Snapped at the foot, falling the way the vehicle was going.
         const fall=hinge('lamp',t.x,t.y,t.z,t.h,vx||c.nx,vz||c.nz,clamp(closing/6.4*.9,.4,2.6),{variant:t.variant});
         out.spawn.push(fall);continue;
       }
       if(t.kind==='person'){
-        const b=rigid('person',t.x,t.y,t.z,t.h,{variant:t.variant,phase:-1});
+        const b=rigid('person',t.x,t.y,t.z,t.h,{variant:t.variant,phase:-1.45});
         const carry=clamp(closing,0,40);
         // Thrown ahead at most of the vehicle's speed and up over its bonnet, turning over as it goes.
         const sp=Math.min(dv,closing*.9);
@@ -234,6 +234,14 @@
         if(side<.5){const pk=apply(b.R,[0,0,1]);for(let i=0;i<3;i++)b.w[i]+=pk[i]*(dv-4)*.25*(rnd()<.5?1:-1);}
       }
       out.spawn.push(b);
+    }
+    // Mayhem (P.zest, 0..1): what is struck goes further, higher and turns over more than it would.
+    if(P.zest>0&&out.spawn.length){
+      const z=P.zest,hit=out.hits.reduce((a,h)=>Math.max(a,h.speed||0),0);
+      if(hit>4)for(const b of out.spawn)if(b.mode==='rigid'){
+        const far=1+.55*z;b.v[0]*=far;b.v[2]*=far;b.v[1]+=z*Math.min(7,(hit-4)*.42)*(b.kind==='car'?.7:1);
+        for(let i=0;i<3;i++)b.w[i]=clamp(b.w[i]*(1+z),-16,16);
+      }
     }
     return out;
   }

@@ -61,7 +61,7 @@
     for(const el of [$('pwForms'),$('pwSize').closest('.mp-opts'),$('pwWaterRow')])el.style.display='none';
     $('pwGo').textContent=o?'OPEN STUDIO SQUARE':'OPEN WORLD';
     cv.style.cursor=o?'crosshair':'';
-    if(!o){displayed=null;return;}
+    if(!o){displayed=null;vibeDial?.sync(null);return;}
     last=o;
     const city=o.city;
     $('isGenerator').value=city?'city':'island';
@@ -70,7 +70,7 @@
       if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Ground: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
     for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
     syncTerrain(o);
-    $('cityControls').hidden=!city;
+    $('cityControls').hidden=!city;vibeDial?.sync(city);
     $('isTravel').textContent=city?'Travel city':'Travel island';
     if(window.OzoneShell&&document.querySelector('#ozIslandExplore')){
       const b=$('ozIslandExplore');
@@ -104,11 +104,11 @@
     ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
       'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
-    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
+    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
       'On foot, go up to someone and press E (or tap Talk). Litter, graffiti and empty buildings brings the camps and those sleeping outdoors with it; at 0 there are none. Every city has all kinds of people; this sets which kind most of them are, or leaves it to chance.']];
   // Settings that change only what the city looks like or what goes on in it, not its streets and lots: they keep the
   // preset's name and the chosen square.
-  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner','wear']);
+  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner','wear','mayhem']);
   const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,manner:City?.MANNER_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
   function buildPanels(){
     const box=$('cityPanels');if(!box||!City||box.childElementCount)return;
@@ -116,7 +116,9 @@
     for(const id of City.PRESET_IDS)sel.add(new Option(id==='custom'?'Custom':City.PRESETS[id].name,id));
     sel.add(new Option('Classic Atlantic Harbour (4 km, 1.89)',CLASSIC));
     sel.onchange=e=>{const v=e.target.value,c=UI.state().island.city||{};
-      change({city:v===CLASSIC?{arch:c.arch,density:c.density}:v==='custom'?{...c,v:2,preset:'custom'}:City.preset(v,c),auto:true,x:0,z:0});};
+      let next=v===CLASSIC?{arch:c.arch,density:c.density}:v==='custom'?{...c,v:2,preset:'custom'}:City.preset(v,c);
+      if(c.v===2&&next.v===2&&v!=='custom')next={...next,...City.vibe(c.mayhem,next)}; // the dial stays where it was turned to
+      change({city:next,auto:true,x:0,z:0});};
     PANELS.forEach(([title,rows,note],i)=>{
       const d=document.createElement('details');if(i<2)d.open=true;
       d.innerHTML='<summary>'+(i+1)+' · '+title+'</summary>';
@@ -130,6 +132,33 @@
       box.append(d);
     });
   }
+  /* THE DIAL ON THE MAP (2.5): Normal to Unhinged (city.js vibe). Turned by dragging round it, or with the arrow keys; the city is
+   * made again when it is let go. */
+  const vibeDial=(()=>{
+    const box=$('cityVibe');if(!box||!City?.vibe||!box.append||!document.createElementNS)return null;
+    const A=n=>(-135+2.7*n)*Math.PI/180,at=(n,r)=>[60+r*Math.sin(A(n)),58-r*Math.cos(A(n))].map(v=>v.toFixed(2)).join(' ');
+    const hue=n=>`hsl(${Math.round(120-n*1.35+(n>89?360:0))} 72% 62%)`,arcs=[];
+    for(let n=0;n<100;n+=4)arcs.push(`<path data-n="${n}" d="M${at(n+.5,47)}A47 47 0 0 1 ${at(n+3.5,47)}" stroke="${hue(n)}"/>`);
+    box.className='vibe';
+    box.innerHTML=`<svg viewBox="0 0 120 105" role="slider" tabindex="0" aria-label="How unhinged the city is" aria-valuemin="0" aria-valuemax="100"><g fill="none" stroke-width="8">${arcs.join('')}</g><circle cx="60" cy="58" r="36" fill="#1d332f" stroke="#86b9a388"/><path class="v-hand" stroke-width="6" stroke-linecap="round"/></svg><div class="v-ends"><span>Normal</span><span>Unhinged</span></div><b></b><small></small>`;
+    const svg=box.querySelector('svg'),hand=box.querySelector('.v-hand');let n=0,held=false,was=0;
+    const show=(v,own)=>{
+      n=Math.max(0,Math.min(100,Math.round(v)));const name=City.vibeOf({mayhem:n}).name;
+      hand.setAttribute('d',`M${at(n,16)}L${at(n,31)}`);hand.setAttribute('stroke',hue(n));
+      for(const p of box.querySelectorAll('[data-n]'))p.style.opacity=+p.dataset.n<n?1:.2;
+      svg.setAttribute('aria-valuenow',n);svg.setAttribute('aria-valuetext',name);box.querySelector('b').textContent=name;box.querySelector('small').textContent=own?'with your own changes':'';
+    };
+    const set=()=>{const c=UI.state().island?.city;if(c?.v===2)change({city:{...c,...City.vibe(n,c)}});};
+    // The gap at the foot belongs to whichever end is nearer, and a drag never jumps across it.
+    const turn=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*120-60,y=(e.clientY-r.top)/r.height*105-58;if(Math.hypot(x,y)<5)return;
+      const v=Math.max(0,Math.min(100,(Math.atan2(x,-y)*180/Math.PI+135)/2.7));show(e.type==='pointermove'&&Math.abs(v-n)>55?(n>50?100:0):v);};
+    svg.addEventListener('pointerdown',e=>{held=true;was=n;box.classList.add('on');svg.setPointerCapture(e.pointerId);turn(e);});
+    svg.addEventListener('pointermove',e=>{if(held)turn(e);});
+    const drop=()=>{if(!held)return;held=false;box.classList.remove('on');if(n!==was)set();};
+    svg.addEventListener('pointerup',drop);svg.addEventListener('pointercancel',drop);
+    svg.addEventListener('keydown',e=>{const d={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5,PageUp:20,PageDown:-20,Home:-100,End:100}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const o=n;show(n+d);if(n!==o)set();});
+    return {sync(c){box.hidden=c?.v!==2;if(!box.hidden&&!held){const v=City.vibeOf(c);show(v.n,v.own);}}};
+  })();
   /** One setting of city.js FIELDS as a labelled control; set(value) is called when it is changed. */
   function settingRow(key,label,opt,set){
         const f=City.FIELDS.find(f=>f[0]===key),row=document.createElement('label');row.className='cc-row';
@@ -155,7 +184,7 @@
    * lays them out anew. remake() generates the city again with what was changed and arrives in it where the visitor stood. */
   const SCENE=[
     ['Look',[['style','Architectural style'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
-    ['People and traffic',[['manner','Most people here are'],...PANELS[5][1]]],
+    ['People and traffic',[['manner','Most people here are'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],...PANELS[5][1]]],
     ['Layout (new streets)',[['pattern','Street pattern'],['pop','Population',{step:500}],['downtown','Downtown intensity (%)'],['resid','Residential density (%)'],['industry','Industry and port (%)'],['founded','Founded'],['setting','Setting']]]];
   function scenePanel(box,city,changed){
     const patch={};

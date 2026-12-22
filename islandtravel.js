@@ -1,9 +1,9 @@
 /* Continuous island travel. East is +x, north is -z. The camera and tile
  * sampler share one island-space surface, independent of Studio extent. */
 (function(root, factory) {
-  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'));
-  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls);
-})(typeof self==='object'?self:this,function(I,PW,NAV){
+  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'));
+  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock);
+})(typeof self==='object'?self:this,function(I,PW,NAV,RK){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bin=(x,z)=>Math.floor(x/64)+65536*Math.floor(z/64);
@@ -106,7 +106,8 @@
     sprucefir:[3,.2,0],mixedwood:[3,.26,0],hardwood:[3,.28,0],hemlock:[3,.12,0],birch:[3,.36,0],pine:[3,.22,.2],redpine:[3,.2,.2],jackpine:[3,.28,.3],burnt:[3,.4,.5],
     dune:[4,.4,0],desertscrub:[3,.15,.6],reg:[3,.03,.7]
   };
-  function surface(g,p){
+  /** opts.boulders: how many big boulders, as a share of the usual (0 none, 1 as made, 2 twice). */
+  function surface(g,p,opts={}){
     const {key,swell}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
     const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[];
@@ -128,7 +129,11 @@
     const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null,works=bins(),plan=WK&&WK.plan(g);
     if(plan)for(const b of plan.blocks){const r=Math.hypot(b.w,b.depth)/2+4;(b.w>6.5&&b.works!=='container'?[homes,works]:[homes]).forEach(q=>q.add(b,b.x-r,b.z-r,b.x+r,b.z+r));}
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
-    for(const k of g.streams)segment(streams,pt(k),pt(g.next[k]),.55+1.1*Math.sqrt(g.flow[k]/1e6),false);
+    for(const k of g.streams){
+      const [x,z]=pt(k),[u,v]=pt(g.next[k]),half=.55+1.1*Math.sqrt(g.flow[k]/1e6),dx=u-x,dz=v-z,pad=half+8;
+      // Its bed and banks are a recipe of the Water Lab's (islandrock.js).
+      streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK&&dx*dx+dz*dz>1?RK.section(half*2,g.H[k]<.6):null},Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
+    }
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
@@ -218,8 +223,21 @@
       for(const b of homes.get(x,z)||[]){if(b.loose)continue;const c=wallContact(b.rings[0],x,z,radius);if(c&&(!hit||c.depth>hit.depth)){c.building=b;hit=c;}}
       return hit;
     }
+    /* THE CUT OF A STREAM (2.5, islandrock.js dig): its bed below the land, its water in it, its banks to the lab's recipe.
+     * Beside a road there is none (the stream goes under in a pipe), but under a bridge the bank runs on. */
+    const openAt=(x,z,road,deck)=>{
+      if(g.city&&I.urbanAt(g,x,z)>.2)return 0;
+      if(deck>-Infinity)return 1;
+      for(const b of crossings.get(x,z)||[]){const dx=x-b.x,dz=z-b.z;if(Math.abs(dx*b.ux+dz*b.uz)<b.halfSpan+3&&Math.abs(dz*b.ux-dx*b.uz)<b.width+4)return 1;}
+      return clamp((road-.3)/2.7,0,1);
+    };
+    /** The height of the land with its streams cut into it. */
+    function land(x,z){
+      const h=world.height(x,z);if(!rock||h<=.05||!streams.get(x,z)||g.lake[key(x,z)]||!rock.bank(x,z))return h;
+      const c=rock.dig(x,z,h,openAt(x,z,edge(roads,x,z),deckAt(x,z)));return c?c.ground:h;
+    }
     function sample(x,z,o={}){
-      const k=key(x,z),h=world.height(x,z);
+      const k=key(x,z);let h=world.height(x,z);
       o.biome=cover(x,z,k);
       o.paved=false;o.kerbed=false;
       o.road=edge(roads,x,z,o);
@@ -229,10 +247,21 @@
       o.deck=deckAt(x,z);
       const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity);
       o.marine=!stream&&!g.lake[k]&&h<.6?swell(x,z):0;
-      o.ground=h;
-      o.depth=stream?Math.max(o.water-h,.12):o.water-h;
-      o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
-      o.y=Math.max(stream?h-.3:h,o.water,o.deck);
+      o.lake=!!g.lake[k];
+      const cut=rock&&!o.lake&&h>.05&&o.river<7.5?rock.dig(x,z,h,openAt(x,z,o.road,o.deck)):null;
+      o.cut=!!cut;
+      if(cut){
+        // The water's own surface: in the bed never less than 12 cm deep, on the bank where the ground is below it.
+        const top=cut.r<=0?Math.min(h-.18,Math.max(cut.level,cut.ground+.12)):cut.level;
+        h=cut.ground;o.water=Math.max(o.water,top>h?top:0);o.ground=h;o.depth=Math.max(top,o.water)-h;
+        o.renderY=Math.max(h,top,o.water);o.y=Math.max(h,o.water>top?o.water:h,o.deck);
+      }else{
+        o.ground=h;
+        // How far above water, by a stream: reckoned from its bank, so that the edge drawn between two points lies true.
+        o.depth=stream?Math.max(o.water-h,.12):rock&&!o.lake&&o.water<h&&o.river<9?Math.max(o.water-h,-.25-.3*o.river):o.water-h;
+        o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
+        o.y=Math.max(stream?h-.3:h,o.water,o.deck);
+      }
       // The sidewalk's kerb: what the wheels and the feet stand on (the slab drawn is islandflight.js's kerb chunks).
       o.kerb=o.kerbed&&o.deck===-Infinity&&o.water<=h?kerbLift(o.road):0;
       o.y+=o.kerb;
@@ -335,6 +364,22 @@
       return C.districts[C.zones[clamp(Math.floor((z+g.span/2)/gc),0,G-1)*G+clamp(Math.floor((x+g.span/2)/gc),0,G-1)]]||'';};
     // BROKEN TREES (2.0): a tree a vehicle snapped is gone from the lattice (islandflight.js draws it falling).
     const broken=new Set(),brokenKey=(i,j)=>i+','+j;
+    /* THE ISLAND'S ROCK (2.5): the water's edges and the boulders (islandrock.js). */
+    const WET=new Set(['marsh','fen','saltmarsh','sedgemeadow','swamp','bog','floodplain','mudflat','thicket']);
+    const rock=RK?RK.make({
+      seed:p.seed|0,streams,sample,offset,names:I.names,amount:opts.boulders??1,height:world.height,blocked,top:Math.max(20,g.top||0),
+      urban:(x,z)=>!!g.city&&I.urbanAt(g,x,z)>.12,rock:b=>materials[b]?.[2]||0,wetland:name=>WET.has(name)?1:0,
+      home:(x,z)=>!!homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<20**2),
+      // The water a point is in or beside, as the Water Lab and boulders.js ask of it.
+      water(x,z,s){
+        const own=g.lake[key(x,z)];
+        const slope=()=>world.waters.coastSlope(x,z);
+        if(own){const d=own-s.ground,area=g.lakeArea[key(x,z)];return d>0?{water:2,depth:d,area}:{water:0,depth:0,shore:-d,beside:2,area};}
+        if(s.ground<0)return {water:1,depth:-s.ground,slope:slope()};
+        if(s.ground<5&&(world.height(x+11,z)<0||world.height(x-11,z)<0||world.height(x,z+11)<0||world.height(x,z-11)<0))return {water:0,depth:0,shore:s.ground,seaShore:true,slope:slope()};
+        for(const [dx,dz] of [[9,0],[-9,0],[0,9],[0,-9]]){const k=key(x+dx,z+dz),L=g.lake[k];if(L&&s.ground-L<4)return {water:0,depth:0,shore:Math.max(0,s.ground-L),beside:2,area:g.lakeArea[k]};}
+        return null;
+      }}):null;
     function tree(i,j){
       if(broken.size&&broken.has(brokenKey(i,j)))return null;
       return standing(i,j);
@@ -354,15 +399,18 @@
     function sapling(i,j){
       const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
       if(!U||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
-      const y=world.height(x,z);
-      if(y<=Math.max(0,g.lake[key(x,z)])+.12)return null;
+      const y=land(x,z);
+      if(y<=Math.max(0,g.lake[key(x,z)])+.12||soaked(x,z))return null;
       const plant=pick(U[3],mix(i,j,35)),low=PLANTS[plant][3]===false;
       return {x,y,z,h:Math.max(.35,Math.min(low?1.9:9,U[1]*(1+U[2]*(mix(i,j,36)*1.6-.6)))),plant,tone:mix(i,j,37)};
     }
     /** How a tree is drawn: [turn, tint, kind, a draw 0..1]. */
     const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
     /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
+    /** No tree grows out of a boulder: those of a square are asked for before its trees are. */
+    function clearTrees(x,z,side){rock?.clear(x,z,side,standing,t=>broken.add(brokenKey(t.i,t.j)));}
     function standBlock(bi,bj){
+      clearTrees(bi*96,bj*96,96);
       const out=[];
       for(let i=bi*16;i<bi*16+16;i++)for(let j=bj*16;j<bj*16+16;j++){
         const t=tree(i,j),u=sapling(i,j);
@@ -426,6 +474,8 @@
       const d=at(i+1,j+1);return d+(c-d)*(1-u)+(b-d)*(1-v);
     }
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
+    /** In the water of a stream, which wanders from the line it was drawn on (islandrock.js). */
+    const wetAt={},soaked=(x,z)=>!!rock&&edge(streams,x,z)<7.5&&sample(x,z,wetAt).depth>-.05;
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
@@ -437,12 +487,12 @@
         if(verge>2.9&&verge<5.6&&mix(i,j,3)<.66&&!blocked(x,z,3.4)){
           // CITY TREES (2.0): street trees of three kinds (sugar maple, red maple, birch), in runs of a kind.
           const kind=offset(x/140+7,z/140)*.5+.5+(mix(i,j,8)-.5)*.3;
-          return {i,j,x,z,y:world.height(x,z),h:6+5*mix(i,j,5),broad:true,model:kind<.45?1:kind<.8?5:3,tone:mix(i,j,6),street:true};
+          return {i,j,x,z,y:land(x,z),h:6+5*mix(i,j,5),broad:true,model:kind<.45?1:kind<.8?5:3,tone:mix(i,j,6),street:true};
         }
         // Parks: groves of mixed trees, conifers among them; yards: a tree here and there and shrubs by the houses;
         // civic grounds: a few trees. (City Creator 2.0's districts.)
         if(g.city.v===2&&verge>5.6){
-          const d=district(x,z),r=mix(i,j,7),y=world.height(x,z),pick=mix(i,j,9);
+          const d=district(x,z),r=mix(i,j,7),y=land(x,z),pick=mix(i,j,9);
           if(d==='park'&&r<.36+.28*offset(x/60,z/60)&&!blocked(x,z,5))
             return {i,j,x,z,y,h:8+9*mix(i,j,5),broad:pick>.25,model:pick<.15?0:pick<.25?2:pick<.6?1:pick<.85?5:3,tone:mix(i,j,6)};
           if(d==='residential'||d==='civic'){
@@ -454,13 +504,13 @@
       // An orchard's trees stand on the lattice itself: rows 6 m apart, each tree a little under 5 m.
       if(b==='orchard'||I.names[cover((i+.5)*6,(j+.5)*6,key((i+.5)*6,(j+.5)*6))]==='orchard'){x=(i+.5)*6;z=(j+.5)*6;b=I.names[cover(x,z,key(x,z))];
         if(b!=='orchard'||mix(i,j,3)>.94||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;if(homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<18**2))return null;
-        const y=world.height(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6),stand:b};}
+        const y=land(x,z);if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;return {i,j,x,z,y,h:4.2+1.2*mix(i,j,5),broad:true,model:1,tone:mix(i,j,6),stand:b};}
       const def=PW.BIOMES[b];
       const stand=offset(x/86,z/86);
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
       if(homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<18**2))return null;
-      const y=world.height(x,z);
-      if(y<=Math.max(0,g.lake[key(x,z)])+.15)return null;
+      const y=land(x,z);
+      if(y<=Math.max(0,g.lake[key(x,z)])+.15||soaked(x,z))return null;
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
       const model=b==='hemlock'?2:b==='birch'?3:+broad;
       const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
@@ -514,7 +564,7 @@
       return groups;
     }
     function flightFloor(x,z,base){
-      let floor=base;
+      let floor=Math.max(base,(rock?rock.boulderTop(x,z,2):-Infinity)+1.5);
       for(const b of homes.get(x,z)||[]){
         if(nearWall(b.rings[0],x,z,2))floor=Math.max(floor,world.height(b.x,b.z)+(b.height||6)+4);
       }
@@ -562,10 +612,13 @@
     // Embed low stones in the same heightfield as trees.
     function rockBlock(i,j){
       const groups=[[],[],[],[],[]],a={};
+      const draw=(u,v)=>{let n=40;return ()=>mix(u,v,n++);};
+      rock?.reaches(groups,i*16,j*16,16);
       for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
         const x=(u+mix(u,v,21))*2,z=(v+mix(u,v,22))*2;
         sample(x,z,a);
-        if(a.depth>-.08||a.road<(g.city?2.7:2)||a.river<-.15||blocked(x,z,.8))continue;
+        if(a.depth>(rock?1.3:-.08)||a.road<(g.city?2.7:2)||!rock&&a.river<-.15||blocked(x,z,.8))continue;
+        if(a.depth>-.08){if(rock&&!rock.bank(x,z)&&I.names[a.biome]!=='wavecut')rock.shore(groups,x,z,a,draw(u,v));continue;}
         if(I.names[a.biome]==='wavecut' && a.ground<5){
           // Parallel beds with individually rotated cobbles lodged in the gaps.
           const strike=.22+.16*offset(x/83,z/83),broken=mix(u,v,24);
@@ -575,17 +628,19 @@
             groups[shape].push(x,a.ground-.04,z,size,1,shelf?strike+.04*mix(u,v,26):mix(u,v,26));
           continue;
         }
-        const [,heath,rock,sand]=materials[a.biome];
+        const [,heath,stony,sand]=materials[a.biome];
+        // By the water the stones are the Water Lab's: a stream's laid along it (below), a shore's here (2.5).
+        if(rock){if(rock.bank(x,z))continue;if(rock.shore(groups,x,z,a,draw(u,v)))continue;}
         const bank=a.river<1.5,coast=sand&&a.ground<6;
-        const density=rock?.46:bank?.30:coast?.18:heath?.09:.018;
+        const density=stony?.46:bank?.30:coast?.18:heath?.09:.018;
         if(mix(u,v,23)>density)continue;
-        const size=.13+(rock?.97:.48)*mix(u,v,24)**2;
-        const shape=bank||coast?0:rock?1:2;
+        const size=.13+(stony?.97:.48)*mix(u,v,24)**2;
+        const shape=bank||coast?0:stony?1:2;
         groups[shape].push(x,a.ground-.04,z,size,0,mix(u,v,25));
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -860,6 +915,7 @@
       if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
       if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
       if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
+      if(surface.rock?.boulderHit(x,z,drive?s.vehicle.half[0]:.3))return 'Boulder';
       return '';
     }
     function place(x,z,altitude=150){
@@ -890,13 +946,14 @@
       for(const along of [A,0,-A]){
         const px=nx+fx*along,pz=nz+fz*along;
         let n=surface.wallHit?.(px,pz,R+.05),kind='wall',e=.22,t=null;
+        if(!n&&surface.rock){n=surface.rock.boulderHit(px,pz,R);if(n)kind='rock';}
         if(!n&&surface.trunkHit){t=surface.trunkHit(px,pz,R+.1);if(t){const d=Math.hypot(px-t.x,pz-t.z)||1;n={nx:(px-t.x)/d,nz:(pz-t.z)/d,depth:R+.1-d};kind='tree';e=.3;}}
         if(!n){ // too steep: the ground ahead climbs more than the vehicle can
           const a=surface.sample(px,pz).y,b=surface.sample(px+fx*.5*Math.sign(s.speed||1),pz+fz*.5*Math.sign(s.speed||1)).y;
           if(b-a>.38){const gx=surface.sample(px+.5,pz).y-surface.sample(px-.5,pz).y,gz=surface.sample(px,pz+.5).y-surface.sample(px,pz-.5).y,gl=Math.hypot(gx,gz)||1;n={nx:-gx/gl,nz:-gz/gl,depth:0};kind='slope';e=.05;}
         }
         if(!n)continue;
-        const vn=vx*n.nx+vz*n.nz;if(vn>=0&&kind!=='wall')continue;
+        const vn=vx*n.nx+vz*n.nz;if(vn>=0&&kind!=='wall'&&kind!=='rock')continue;
         if(kind==='tree'&&-vn>breakSpeed(t)){
           surface.breakTree(t);
           const keep=clamp(.25+.025*t.h,.25,.75); // the share of the closing speed the stem takes
@@ -911,7 +968,7 @@
         }
         // Out of the wall, and no further this frame.
         if(n.depth>0){s.x+=n.nx*Math.min(n.depth,.5);s.z+=n.nz*Math.min(n.depth,.5);}
-        s.message=kind==='wall'?'Hit a building':kind==='tree'?'Hit a tree':'Too steep';
+        s.message=kind==='wall'?'Hit a building':kind==='rock'?'Hit a boulder':kind==='tree'?'Hit a tree':'Too steep';
         return true;
       }
       return false;
@@ -1084,7 +1141,7 @@
       v[k++]=x;v[k++]=a.renderY;v[k++]=z;
       v[k++]=c[0]/255;v[k++]=c[1]/255;v[k++]=c[2]/255;
       v[k++]=a.depth;v[k++]=a.deck>-Infinity?6:a.road;v[k++]=a.paved?1:0;
-      if(a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
+      if(!a.cut&&a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
       v[k++]=a.marine;k+=4;

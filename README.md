@@ -94,6 +94,21 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.6.0: seventy citizens
+
+- **New people on the streets.** The drawn person of the City Explorer gives way to seventy modelled ones: "[Citizen NPC Pack 1 Character Lowpoly Mobile](https://sketchfab.com/3d-models/citizen-npc-pack-1-character-lowpoly-mobile-711ee48bcf80426bbf98ad01e1b9da1c)" by 00amza, and "[Characters_Extras_01](https://sketchfab.com/3d-models/characters-extras-01-1811cbd6cdb744a2beecf9f3ce7a0ded)" and "[Characters_ Extras](https://sketchfab.com/3d-models/characters--extras-f2b0b976ecdd47b49254b512c7f152b3)" by Elbolillo, all CC BY 4.0 on Sketchfab. The files had no skeletons: `tools/pack-people.py` gives each one twelve bones, lets their arms down and makes three levels of detail. They walk with each foot kept on the ground, stand and look about, sit, talk with their hands, and tumble when struck (`citizens.js`). Three figures in next to nothing were left out.
+- **The odd ones come with the dial.** From *A bit odd* on there are bears about; from *Unhinged* on, a few masks, a lagoon creature, a tall stranger and a sasquatch. Each has a name, a trade and something to say. At *Normal* there are none, and there are never any among those who live outdoors.
+- **Faces and names.** The conversation card shows the face of whoever is being talked to, and first names suit the figure.
+- Where the models cannot be read, the drawn person still stands in.
+
+### 2.5.0: a dial from Normal to Unhinged, odd wildlife, boulders, and shores from the Water Lab
+
+- **The dial.** On the City Creator's map: one turn from *Normal* through *Neighbourly*, *A bit odd* and *Unhinged* to *Full goat*. It sets how most people talk, how far things fly when they are struck, how much odd wildlife there is, and how worn the place is (`city.js` `vibe`). A new city starts at Unhinged; each setting can still be changed by itself, and the dial says when one has been.
+- **Odd wildlife.** Goats (some on roofs), capybaras, platypuses and axolotls stand about the city. They can be sent flying, and can be talked to, each in its own way (`citybeasts.js`). The models are simple ones made here, behind one function, so that better ones can take their place.
+- **Boulders, on planets and islands.** Boulder fields, lone erratics, tors, the blocks rolled out below a cliff, river boulders and rocky shores, from 1.5 to 12 m across (`boulders.js`, one set of rules for both worlds), seen from about 600 m on a planet and 500 m on an island. They cast shadows, can be stood on (planet) or run into (island), and no tree grows out of one. How many is set under *Rocks and boulders* on a planet, for both.
+- **Shores from the Water Lab.** An island's streams now lie in a bed cut to the lab's section, with clear water over it, banks that climb out as the recipe says, a course that wanders, and the lab's stones in the bed and at the foot of the banks (`islandrock.js`). Lakes, ponds, wetlands, beaches and rocky coasts, on islands and on planets, take the lab's stones too: the recipe in use for that kind of water, or else the kind as the lab opens it.
+- **Mended:** stones were not drawn, and could not be stood on, on a planet's high ground: their tiles were looked for at the level of the sea.
+
 ### 2.4.0: A city that has been lived in, and answers when you hit it
 
 - **Street furniture has weight** (`cityworks.js`, `cityphysics.js`). Drive into a bench, a bin, a road sign, a dumpster, a bus

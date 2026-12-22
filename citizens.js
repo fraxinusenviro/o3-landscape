@@ -1,0 +1,165 @@
+/* OZONE — THE CITY'S CITIZENS (2.6): seventy modelled people for the City Explorer's streets, and a few who are not quite people.
+ * From "Citizen NPC Pack 1 Character Lowpoly Mobile" by 00amza, and "Characters_Extras_01" and "Characters_ Extras" by Elbolillo
+ * (Sketchfab, all CC BY 4.0). They came as standing figures; tools/pack-people.py gives each a skeleton of twelve bones and leaves
+ * library/people.bin (three levels of detail), people_0.jpg and people_1.jpg (their pictures) and people_f.jpg (their faces).
+ * cityactivity.js gives everyone on the street one of them, islandflight.js draws them; until they are read, or where they cannot be,
+ * the drawn person of cityactivity.js stands in.
+ *   OzoneCitizens.CAST                      who there is, in the file's order: { sex, colour (of the clothes), kind, name }
+ *   OzoneCitizens.cast(u, { mayhem, role }) → the index of one, from a draw u (0–1). The odd ones come with mayhem (city.js), from
+ *                                             “A bit odd” on: first the bears, then the rest. Nobody at a camp or outdoors is an odd one.
+ *   OzoneCitizens.persona(P, k)             → the person citypeople.js met, as k: an odd one has a trade and words of its own
+ *   OzoneCitizens.code(variant, k), of(code)   a variant (0–63) and an index in one number, for the instance buffer; of → index or −1
+ *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, face(canvas, k) */
+(function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCitizens = api; })(typeof self === 'object' ? self : this, function (root) {
+  'use strict';
+  const VERTEX = 13, PART = 30;
+  // sex (which first names suit; - either), the clothes' colour, kind: '' anyone, r dressed for outdoors, b no shirt on, l a sheriff, or an odd one's name
+  const CAST = ('m grey|f white|m navy|m black|f grey|m red|f white|m navy|f orange|m green|m blue|m navy|f cream|f cream|f black|m khaki|m grey|m blue|m cream|m green|m navy r|f green|f grey|m red|m white|f white|f black|m navy|m black|f black|' +
+    'f grey|f pink|f black|m khaki b|m blue r|m grey r|m green r|m green|m white|- blue|m grey r|m navy|m blue|m navy|m green|f green|f black|f blue|f green|f grey|f green|f blue|f green|m black r|m green r|m green r|f brown r|f black|f green r|' +
+    'm green swamp|m brown rat|m green butcher|m black tall|m brown bear|m brown bear|m black ape|m khaki l|m khaki l|f purple|m brown').split('|').map((s) => { const [sex, colour, kind = ''] = s.split(' '); return { sex: sex === '-' ? '' : sex, colour, kind }; });
+  /* The odd ones: from what mayhem on, how common among them, what they are called, what they do, how they carry themselves (GLSL
+   * style: 1 arms out before them, 2 arms wide), and the one thing they say. */
+  const ODD = {
+    bear: { from: 34, w: 3, called: 'bear', style: 2, names: ['Gerald', 'Bernadette', 'Big Tomasz', 'Honey', 'Mr. Pawlak'], trade: ['definitely a bear', 'bear (seasonal)', 'mascot, team disbanded', 'accountant, inside the bear'], say: ['It’s not a costume. Stop looking for the zip.', 'Do you know how hard it is to use a parking meter with these?', 'The team folded in March. Nobody told the bear.', 'I’m hibernating. This is what it looks like. Mind your own winter.', 'Salmon is two for one on {street}. TWO. FOR. ONE.'] },
+    rat: { from: 50, w: 1.4, called: 'rat person', names: ['Nibs', 'Cornelius', 'The Alderman of Drains'], trade: ['rat, by conviction', 'sewer liaison', 'cheese inspector, self-appointed'], say: ['The mask is on loan. The whiskers are mine.', 'Below {street} there is another {street}. The rents are better.', 'We voted. The pigeons abstained. You have been given Tuesday.', 'I smell a sandwich, and I smell that you know where it is.'] },
+    butcher: { from: 50, w: 1.4, called: 'grinning man', names: ['Merv', 'Old Smiles', 'Uncle Lorne'], trade: ['smiling professionally', 'dentist’s cautionary tale', 'greeter, no known store'], say: ['This is just how my face goes. I had a normal day.', 'I smile and people cross {street}. I only wanted to talk about gutters!', 'My wife picked the mask. She has a whole cupboard. I’m the friendly one.', 'You have lovely eyebrows. I collect compliments. That one was mine, give it back.'] },
+    swamp: { from: 56, w: 1, called: 'lagoon creature', style: 1, names: ['Something', 'Bog Colleen', 'It'], trade: ['from the lagoons', 'wetland, technically', 'damp'], say: ['Bluh. Sorry. Pond in the throat.', 'They delineated me in the spring. I am zero point two hectares.', 'Is it dry up here all the time? How do you all STAND it?', 'I came up for one thing and now I’ve got a library card.'] },
+    tall: { from: 58, w: 1, called: 'tall stranger', names: ['Tall Dennis', 'The Night Clerk', 'Skull Kevin'], trade: ['night shift', 'haunting, part-time', 'stands in doorways'], say: ['I’m told it’s the skull. I had assumed it was the height.', 'I stood at the end of your bed once. Wrong house. Very embarrassing for both of us.', 'Everyone screams. Nobody asks how the weather is. It’s mild.', 'I’m not menacing you. I’m waiting for the bus.'] },
+    ape: { from: 62, w: .8, called: 'sasquatch', style: 2, names: ['Definitely Doug', 'Mossy', 'Unconfirmed'], trade: ['unconfirmed', 'alleged', 'blurry in photographs'], say: ['No pictures. They only ever come out blurry, and then I get letters.', 'I moved downtown for the privacy.', 'Size twenty-six. Do you know what they charge for a size twenty-six?', '…  (It looks at you, then at the bus stop, then sighs.)'] }
+  };
+  CAST.forEach((c) => { c.odd = ODD[c.kind] || null; });
+  const fract = (x) => x - Math.floor(x), mixed = (u, n) => fract(Math.sin(u * 12.9898 + n * 78.233) * 43758.5453);
+  const share = (mayhem) => .25 * Math.max(0, (mayhem || 0) - 34) / 100; // how many of those about are odd ones: one in fifteen at 60, one in six at 100
+  const anyone = CAST.map((c, i) => i).filter((i) => !CAST[i].odd && !/[bl]/.test(CAST[i].kind)), rough = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'r'), law = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'l'), bare = CAST.findIndex((c) => c.kind === 'b');
+  function cast(u, o) {
+    const m = (o && o.mayhem) || 0, a = mixed(u, 1), b = mixed(u, 2), of = (L) => L[Math.min(L.length - 1, Math.floor(b * L.length))];
+    if (o && o.role) return a < .72 ? of(rough) : of(anyone);
+    if (a < share(m)) { const L = CAST.map((c, i) => i).filter((i) => CAST[i].odd && CAST[i].odd.from <= m), w = L.map((i) => CAST[i].odd.w); let t = b * w.reduce((x, y) => x + y, 0); for (let k = 0; k < L.length; k++) if ((t -= w[k]) <= 0) return L[k]; }
+    if (a > .985) return of(law);
+    if (a > .978 && m >= 34) return bare;
+    return of(anyone);
+  }
+  function persona(P, k) {
+    const c = CAST[k]; if (!c || !c.odd) return P; const O = c.odd, pick = (L, n) => L[Math.floor(mixed(P.seed / 4294967296, n) * L.length)], first = pick(O.names, 3);
+    return { ...P, first, name: first, tone: 'unhinged', trade: pick(O.trade, 4), brief: true, say: { brief: O.say }, odd: c.kind };
+  }
+  const code = (variant, k) => (k >= 0 ? (k + 1) * 64 + variant % 64 : variant), of = (x) => Math.floor(x / 64) - 1;
+
+  /** → { cell, across, sheet, face, faces, people: [{ name, height, …, lods: [{ verts, index }] }] }; the vertices in cityactivity.js's
+   *  layout: position 3, (u, v, picture) 3, normal 3, part, bones (first × 16 + second), the second's share, gloss. */
+  function decode(buf) {
+    const d = new DataView(buf), n = d.getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = 4 + n;
+    H.people.forEach((p, k) => {
+      p.lods = p.lods.map((l) => {
+        const v = new Float32Array(l.verts * VERTEX), o0 = at + l.at;
+        for (let i = 0; i < l.verts; i++) {
+          const o = o0 + i * 16, q = i * VERTEX;
+          for (let j = 0; j < 3; j++) { v[q + j] = d.getInt16(o + j * 2, true) / 1000; v[q + 6 + j] = d.getInt8(o + 6 + j) / 127; }
+          v[q + 3] = d.getUint16(o + 10, true) / 65535; v[q + 4] = d.getUint16(o + 12, true) / 65535; v[q + 5] = k; v[q + 9] = PART; v[q + 10] = d.getUint8(o + 9); v[q + 11] = d.getUint8(o + 14) / 255; v[q + 12] = .05;
+        }
+        return { verts: v, index: new Uint16Array(buf.slice(o0 + l.verts * 16, o0 + l.verts * 16 + l.tris * 6)) };
+      });
+    });
+    return H;
+  }
+  /** What the shader is told of one: its joints (hip, knee; ankle, neck; shoulder, elbow), how far out the shoulder is, height, bearing. */
+  const body = (p, k) => new Float32Array([...p.hip, ...p.knee, ...p.ankle, ...p.neck, ...p.shoulder, ...p.elbow, .102 * p.height, p.height, (CAST[k] && CAST[k].odd && CAST[k].odd.style) || 0, 0]);
+
+  let bytes = null; const pics = {};
+  const image = (src) => (pics[src] = pics[src] || new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { delete pics[src]; rej(new Error('no picture ' + src)); }; im.src = src; }));
+  const read = () => { if (!bytes) { bytes = fetch('library/people.bin').then((r) => { if (!r.ok) throw new Error('people.bin ' + r.status); return r.arrayBuffer(); }).then(decode); bytes.catch(() => { bytes = null; }); } return bytes; };
+  /** → { on, people: [{ body, lods: [make's] }], tex }: make(verts, index) builds a level's buffers. */
+  function load(gl, make, low) {
+    const P = { on: false, people: [], tex: null }; if (typeof fetch === 'undefined' || typeof Image === 'undefined') return P;
+    read().then(async (H) => {
+      const n = H.people.length, sheets = await Promise.all(Array.from({ length: Math.ceil(n / H.sheet) }, (_, i) => image('library/people_' + i + '.jpg'))); if (gl.isContextLost()) return;
+      const small = low || root.matchMedia && root.matchMedia('(pointer:coarse)').matches, S = small ? 256 : 384, T = gl.TEXTURE_2D_ARRAY, cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const g = cv.getContext('2d', { willReadFrequently: true }), kept = (f) => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); f(); gl.bindTexture(T, was); }, tex = gl.createTexture(); g.imageSmoothingQuality = 'high';
+      kept(() => { gl.bindTexture(T, tex); gl.texStorage3D(T, Math.floor(Math.log2(S)) + 1, gl.RGBA8, S, S, n); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); });
+      for (let l = 0; l < n; l++) {
+        const im = sheets[Math.floor(l / H.sheet)], k = l % H.sheet, c = im.width / H.across; g.drawImage(im, (k % H.across) * c, Math.floor(k / H.across) * c, c, c, 0, 0, S, S); const a = g.getImageData(0, 0, S, S).data;
+        kept(() => { gl.bindTexture(T, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, l, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer)); });
+        if (l % 5 === 4) { await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(tex)) return; }
+      }
+      kept(() => { gl.bindTexture(T, tex); gl.generateMipmap(T); });
+      P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
+    }).catch((e) => console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)));
+    return P;
+  }
+  /** The face of k on the conversation card: once its picture is read. → a promise of whether it was drawn. */
+  function face(canvas, k) {
+    return image('library/people_f.jpg').then((im) => { const c = im.width / 10, g = canvas.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(im, (k % 10) * c, Math.floor(k / 10) * c, c, c, 0, 0, canvas.width, canvas.height); return true; }, () => false);
+  }
+
+  /* THE SKELETON (vertex shader). x forward, y up, z right. A turn is about z: + brings what hangs down forward. `state` is the
+   * instance's phase (cityactivity.js): 0 … 2π walking, −1 standing, −1.3 sitting on the ground, −1.45 thrown, ≤ −2 talking (−2 − how
+   * long), 100 less than that talking while sitting. A step's foot goes back at road speed, as the drawn person's does (0.73 m), and the
+   * leg follows it: hip, knee and ankle are solved for. */
+  const GLSL = `
+  uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
+  float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gDrop,gLean,gNod,gLook;
+  vec2 gKnee[2],gFoot[2];
+  vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
+  float hang(vec2 v){return atan(v.x,-v.y);}
+  void leg(int s,vec2 foot,float toe){
+    vec2 hip=uBody[0].xy,knee=uBody[0].zw,ankle=uBody[1].xy,h=hip-vec2(0.,gDrop),d=foot-h;
+    float a=length(knee-hip),b=length(ankle-knee),l=clamp(length(d),abs(a-b)+.02,a+b-.002);
+    float up=hang(d)+acos(clamp((a*a+l*l-b*b)/(2.*a*l),-1.,1.));
+    vec2 k=h+a*vec2(sin(up),-cos(up)),f=h+l*normalize(d);
+    gKnee[s]=k;gFoot[s]=f;gThigh[s]=up-hang(knee-hip);gShin[s]=hang(f-k)-hang(ankle-knee);gToe[s]=toe;
+  }
+  void pose(float state,float v,float now){
+    float H=uBody[3].y,style=uBody[3].z;vec2 hip=uBody[0].xy,ankle=uBody[1].xy;
+    float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4;
+    gOut[0]=gOut[1]=style==2.?.16:0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
+    if(state>=0.){
+      gDrop=.034+.028*cos(2.*state);gLean=-.045;
+      for(int s=0;s<2;s++){
+        float f=fract(state/6.2831853+.5*float(s)),reach=f<.5?1.-4.*f:2.*smoothstep(.5,1.,f)-1.;
+        float toe=f<.5?.26*(1.-smoothstep(0.,.09,f))-.55*smoothstep(.34,.5,f):mix(-.55,.26,smoothstep(.5,.92,f));
+        leg(s,ankle+vec2(.365*reach,.15*max(0.,-toe)+(f>.5?.055*sin((f-.5)*6.2831853):0.)),toe);
+        float a=-.4*cos(state)*(s==0?1.:-1.);gArm[s]=a;gFore[s]=.24+.45*max(0.,a);
+      }
+      gLook=.12*sin(now*.5+v*3.);
+    }else{
+      if(sit){gDrop=hip.y-.072*H;leg(0,vec2((.25+.12*fract(v*.31))*H,ankle.y),0.);leg(1,vec2((.27+.12*fract(v*.77))*H,ankle.y),0.);gLean=-.16;}
+      else{leg(0,ankle,0.);leg(1,ankle,0.);}
+      for(int s=0;s<2;s++){float w=sin(now*1.1+v+float(s));gArm[s]=sit?1.02+.02*w:.02*w;gFore[s]=sit?.42:.14+.03*w;if(sit)gOut[s]=.05;}
+      gNod=sit?.08:.02*sin(now*.9+v);gLook=.42*sin(now*.31+v*2.)*smoothstep(.1,.7,abs(sin(now*.17+v)));
+      if(state<-1.4&&state>-1.5){ // thrown
+        gArm[0]=1.5;gFore[0]=.5;gOut[0]=.9;gArm[1]=-.7;gFore[1]=.8;gOut[1]=.7;gNod=.2;gLook=0.;
+        leg(0,ankle+vec2(.36,.2),.1);leg(1,ankle+vec2(-.42,.16),-.7);
+      }
+      if(talk<-1.9){float t=-talk-2.;
+        gArm[0]=.42+.2*sin(t*2.3);gFore[0]=1.05+.3*sin(t*3.1+1.);gOut[0]=max(gOut[0],.06+.05*sin(t*1.3));
+        if(!sit){gArm[1]=.1+.1*sin(t*1.7);gFore[1]=.4+.1*sin(t*2.1);}
+        gNod=.07*sin(t*2.3);gLook=.06*sin(t*.9);
+      }
+    }
+    if(style==1.&&state>-1.4&&!sit)for(int s=0;s<2;s++){gArm[s]=gArm[s]*.4+1.05;gFore[s]=.35+.1*sin(now*1.3+float(s));gLean=-.13;}
+  }
+  void bone(int k,inout vec3 q,inout vec3 n){
+    if(k>5){
+      int s=(k-6)/3,j=(k-6)%3;float a=j==0?gThigh[s]:j==1?gShin[s]:gToe[s];
+      vec2 from=j==0?uBody[0].xy:j==1?uBody[0].zw:uBody[1].xy,to=j==0?uBody[0].xy-vec2(0.,gDrop):j==1?gKnee[s]:gFoot[s];
+      q.xy=to+turnBy(q.xy-from,a);n.xy=turnBy(n.xy,a);return;
+    }
+    if(k==1){
+      vec2 o=uBody[1].zw;q.xy=o+turnBy(q.xy-o,gNod);n.xy=turnBy(n.xy,gNod);
+      q.xz=vec2(o.x,0.)+turnBy(q.xz-vec2(o.x,0.),gLook);n.xz=turnBy(n.xz,gLook);
+    }else if(k>1){
+      int s=(k-2)/2;vec2 o=uBody[2].xy,e=uBody[2].zw;float side=s==0?1.:-1.;
+      if(k%2==1){q.xy=e+turnBy(q.xy-e,gFore[s]);n.xy=turnBy(n.xy,gFore[s]);}
+      q.xy=o+turnBy(q.xy-o,gArm[s]);n.xy=turnBy(n.xy,gArm[s]);
+      vec2 w=vec2(o.y,side*uBody[3].x);float g=-gOut[s]*side;
+      q.yz=w+turnBy(q.yz-w,g);n.yz=turnBy(n.yz,g);
+    }
+    vec2 h=uBody[0].xy;q.xy=h-vec2(0.,gDrop)+turnBy(q.xy-h,gLean);n.xy=turnBy(n.xy,gLean);
+  }
+  void citizen(inout vec3 q,inout vec3 n,vec2 tie,float state,float v,float now){
+    pose(state,v,now);int k=int(tie.x+.5);vec3 q2=q,n2=n;
+    bone(k/16,q,n);
+    if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
+  }`;
+  return { CAST, ODD, VERTEX, PART, cast, share, persona, code, of, decode, body, load, face, GLSL };
+});

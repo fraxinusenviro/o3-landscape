@@ -15,7 +15,7 @@ test('the setting: none of it at 0, more the higher; it rides in the city’s id
   for (const k of ['litter', 'graffiti', 'bags', 'dump']) assert.ok(count(some.P, k) > 5 && count(most.P, k) > count(some.P, k) * 1.4, k);
   const empty = (c) => c.g.buildings.filter((b) => b.derelict).length / c.g.buildings.length; assert.ok(empty(some) > .01 && empty(some) < .12 && empty(most) > empty(some)); assert.ok(some.g.buildings.some((b) => b.derelict === 2));
   assert.ok(some.P.camps.length && some.P.residents.some((r) => r.role === 'camp') && some.P.residents.some((r) => r.role === 'street'));
-  const o = I.settings({ city: { preset: 'metro', wear: 80 } }); assert.equal(I.decode(I.encode(o)).city.wear, 80); assert.equal(I.decode(I.encode(o).replace(/-we\d+$/, '')).city.wear, City.preset('metro').wear);
+  const o = I.settings({ city: { preset: 'metro', wear: 80 } }); assert.equal(I.decode(I.encode(o)).city.wear, 80); assert.equal(I.decode(I.encode(o).replace(/-we\d+-mh\d+$/, '')).city.wear, City.preset('metro').wear);
 });
 test('the furniture that was there before stays where it was, whatever the wear', () => {
   const own = (c) => c.P.props.filter((q) => !W.WORN.has(q.kind)).slice(0, 400).map((q) => q.kind + q.x.toFixed(2) + q.z.toFixed(2)); assert.deepEqual(own(make('industrial', 0)), own(make('industrial', 100)));

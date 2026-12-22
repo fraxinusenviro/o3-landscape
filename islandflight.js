@@ -5,7 +5,7 @@
   // The application's controls (controls.js): mode keys, key tips and how far a drag turns the view.
   const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
   // How the planet draws plants, grass, ground and shadows (naturekit.js). Without it Travel draws its own simple crowns.
-  const NK=root.OzoneNature,BK=root.OzoneBuildings;
+  const NK=root.OzoneNature,BK=root.OzoneBuildings,CZ=root.OzoneCitizens;
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -19,6 +19,7 @@
   out float marine;
   out vec4 weights;
   uniform float clock;
+  ${CZ?CZ.GLSL:''}
   uniform float detailed;
   uniform vec3 vehicleOrigin;
   uniform mat3 vehicleAxes;
@@ -65,14 +66,15 @@
     if(kind==10){
       float a=species.y*6.2831853;
       mat2 yaw=mat2(cos(a),sin(a),-sin(a),cos(a));
-      float fade=1.-smoothstep(45.,60.,length(tree.xyz-eye));
+      // A boulder (its turn is given a whole turn on) is seen from across the valley; the stones underfoot are not.
+      float fade=1.-(species.y>=1.?smoothstep(470.,520.,length(tree.xyz-eye)):smoothstep(45.,60.,length(tree.xyz-eye)));
       if(fade<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
       vec3 q=pos*tree.w*fade;
       q.xz=yaw*q.xz;
       world=tree.xyz+q;
       data.xz=yaw*data.xz;
       weights.y=species.x;
-      colour*=.83+.3*species.y;
+      colour*=.83+.3*fract(species.y);
     }
     if(kind==7){
       // A part of the vehicle (or its rider): its own axes and place, the body's pose and the part's rig in one (planetdrive.js rig).
@@ -156,6 +158,7 @@
       float part=mat.x,v=species.x;
       mat2 yaw=mat2(cos(tree.w),sin(tree.w),-sin(tree.w),cos(tree.w));
       vec3 q=pos;
+      ${CZ?'if(part>29.5){v=mod(v,64.);citizen(q,data,mat.yz,species.y,v,clock);q*=.96+.08*fract(v*.37);}':''}
       if(part>4.5&&part<7.5){
         // Some variants carry a pack or wear a cap. Cull whole accessories.
         if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)||(mat.w==3.&&mod(v,5.)!=2.)||(mat.w==4.&&mod(v,7.)!=4.)||(mat.w==5.&&mod(v,9.)!=5.)||(mat.w==6.&&(mod(v,8.)!=1.||fract(v*.43)>.57))){
@@ -262,6 +265,7 @@
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
+      if(part>29.5){relief=vec4(part,tint.z,0.,-1.);weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
@@ -309,6 +313,7 @@
   // the street lamps throw on the ground, over the same square as cityPlan.
   uniform float night,cityLighting,commerce;
   uniform sampler2D cityLight;
+  uniform highp sampler2DArray uPeopleT; // the citizens' (citizens.js)
   uniform highp sampler2DArray uCarT; // the cars' pictures (carpack.js): alpha is where the paint is
   out vec4 frag;
   vec3 glow=vec3(0.);
@@ -387,13 +392,15 @@
         float fresnel=.045+.77*pow(1.-abs(dot(v,wn)),4.);
         vec3 bed=mix(vec3(.11,.47,.45),vec3(.025,.16,.23),smoothstep(0.,10.,data.x));
         float shallow=1.-smoothstep(.15,2.4,data.x);
+        // A stream a foot deep is clear: its bed is seen, stones and all, with little light thrown about on it.
+        float clear=(1.-min(1.,marine*4.))*(1.-smoothstep(.36,.9,data.x));
         vec2 floorUV=(q+wn.xz*min(data.x,3.)*.48)*.34;
         vec3 floorColor=weights.w>.4?vec3(.58,.52,.38):vec3(.34,.36,.27);
         if(loaded>.5&&d<150.)floorColor=texture(photos,vec3(floorUV,weights.w>.4?4.:5.)).rgb;
         float rays=pow(1.-abs(sin(q.x*2.6+clock*.7+warp)*sin(q.y*3.8-clock*.55)),8.);
-        bed=mix(bed,floorColor*vec3(.64,.86,.76)+.14*rays*mgVis(1.3,fp),shallow*.78);
+        bed=mix(bed,floorColor*mix(vec3(.64,.86,.76),vec3(.6,.74,.62),clear)+mix(.14,.06,clear)*rays*mgVis(1.3,fp),shallow*mix(.78,.84,clear));
         vec3 reflected=sky(normalize(vec3(r.x,max(0.,r.y),r.z)));
-        c=mix(bed,reflected,fresnel)+.027*wave+.12*chop+.18*fine;
+        c=mix(bed,reflected,fresnel)+mix(1.,.8,clear)*(.027*wave+.12*chop+.18*fine);
         c*=mix(1.,.82,shallow*(1.-weights.w));
         c+=vec3(1.,.92,.78)*pow(max(0.,dot(r,sun)),240.);
         float wash=noise(q*.30+clock*.13);
@@ -558,7 +565,8 @@
       // Drive materials carry specular strength, exponent, reflectivity and emission.
       // Street paint, glass and rims use a single gloss channel.
       float g=weights.y;
-      if(kind==12&&relief.x>19.5){
+      if(kind==12&&relief.x>29.5)c=pow(texture(uPeopleT,vec3(weights.zw,relief.y)).rgb,vec3(.86));
+      else if(kind==12&&relief.x>19.5){
         vec4 t=texture(uCarT,vec3(weights.zw,relief.y));float metal=smoothstep(.5,.85,min(t.r,min(t.g,t.b)))*(1.-t.a);
         if(relief.x>23.5&&relief.x<24.5){if(t.a<.45)discard;t.a=0.;metal=0.;} // lettering: only its letters
         c=mix(t.rgb,colour*t.r*1.12,t.a);g=relief.x<20.5?mix(mix(.12,.8,metal),.62,t.a):relief.x<21.5?mix(.06,.7,metal):g;
@@ -860,7 +868,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -872,6 +880,14 @@
       gl.bindVertexArray(kept);return {vao:m.vao,instances,count:index.length};
     }):null; // the streets' cars (carpack.js), their pictures on unit 9
     gl.uniform1i(gl.getUniformLocation(prog,'uCarT'),9);
+    // The people (citizens.js), their pictures on unit 10. Every one drawn in a frame is in one buffer, a run of it for each model
+    // and level: a level's arrays are pointed at its run when it is drawn.
+    const crowd=g.city&&CZ?CZ.load(gl,(verts,index)=>{
+      const kept=gl.getParameter(gl.VERTEX_ARRAY_BINDING);gl.bindVertexArray(null);
+      const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,index),m=make(verts,ib);for(const i of [3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1);}
+      gl.bindVertexArray(kept);return {vao:m.vao,count:index.length};
+    },!!root.OzoneQuality?.profile().lowPower):null;
+    gl.uniform1i(gl.getUniformLocation(prog,'uPeopleT'),10);
     const walls=BK?BK.load(gl):null; // the walls' and roofs' photographs (buildings.js), on units 7 and 8
     // The planet's plants, grass, ground and shadows, on this surface. Optional: whatever fails leaves the simple view.
     let kit=null,ground=null,caster=null;
@@ -978,6 +994,46 @@
       gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
       return {...mesh,instances,count:0,vertices:vertices.length/T.PROP_STRIDE};
     }):[];
+    /* THE BOULDERS (2.5, islandrock.js): two models of each shape at three levels, their copies sorted by distance whenever the
+     * camera has gone 16 m or a block has come in; the blocks round it are laid a few milliseconds a frame, the nearest first. */
+    const RK=root.OzoneIslandRock,big=surface.rock&&root.OzoneRockGen&&RK?(()=>{
+      const REACH=520,LEVELS=[[3,55],[2,190],[1,Infinity]],sets=[];
+      RK.SHAPES.forEach((kind,shape)=>{for(let v=0;v<2;v++){
+        const rock=root.OzoneRockGen.make(kind,611+shape*17+v*5,{levels:LEVELS.map(l=>l[0])});
+        rock.lods.forEach((L,lod)=>{
+          const vertices=new Float32Array(L.length/10*T.PROP_STRIDE);
+          for(let i=0,j=0;i<L.length;i+=10,j+=T.PROP_STRIDE)vertices.set([L[i],L[i+1],L[i+2],.85,.83,.78,L[i+3],L[i+4],L[i+5],L[i+9]],j);
+          const mesh=make(vertices,grid),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0));
+          attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+          sets.push({...mesh,instances,shape,v,lod,count:0,vertices:L.length/10});
+        });
+      }});
+      let blocks=[],todo=[],at='',cell='';
+      const place=s=>{
+        const groups=sets.map(()=>[]);let n=0;
+        for(const [b,list] of blocks)for(const q of list){
+          const d=Math.hypot(q.x-s.x,q.y-s.y,q.z-s.z);if(d>REACH)continue;
+          const near=d/Math.max(1,q.dia/3),lod=near<LEVELS[0][1]?0:near<LEVELS[1][1]?1:2,v=q.yaw*97%1<.5?0:1;
+          groups[q.shape*6+v*3+lod].push(q.x,q.y,q.z,q.dia,q.salt?1:0,1+q.yaw*.999);n++;
+        }
+        sets.forEach((m,k)=>{m.count=groups[k].length/6;if(m.count){gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(groups[k]),gl.DYNAMIC_DRAW);}});
+        big.count=n;
+      };
+      return {count:0,
+        update(s,full){
+          if(!full||s.agl>420){if(blocks.length||big.count){blocks=[];todo=[];at='';sets.forEach(m=>m.count=0);big.count=0;}return;}
+          const S=RK.BLOCK,ci=Math.floor(s.x/S),cj=Math.floor(s.z/S),k=ci+'/'+cj;let fresh=false;
+          if(k!==at){
+            at=k;const have=new Map(blocks);blocks=[];todo=[];const m=Math.ceil(REACH/S);
+            for(let i=ci-m;i<=ci+m;i++)for(let j=cj-m;j<=cj+m;j++){const d=Math.hypot((i+.5)*S-s.x,(j+.5)*S-s.z);if(d>REACH+S*.7)continue;const id=i+'/'+j;if(have.has(id))blocks.push([id,have.get(id)]);else todo.push([d,i,j,id]);}
+            todo.sort((a,b)=>a[0]-b[0]);fresh=true;
+          }
+          if(todo.length){const t=performance.now();while(todo.length&&performance.now()-t<3){const [,i,j,id]=todo.shift(),list=surface.rock.boulderBlock(i,j);if(list.length)blocks.push([id,list]);fresh=fresh||list.length>0;}}
+          const c=Math.floor(s.x/16)+'/'+Math.floor(s.z/16)+'/'+Math.floor(s.agl/16);if(fresh||c!==cell){cell=c;place(s);}
+        },
+        draw(near){gl.uniform1i(U.kind,10);for(const m of sets)if(m.count&&!(near&&m.lod>1)){gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);}}
+      };
+    })():null;
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
     const floor=root.OzoneGroundcover&&surface.floorBlock?[
@@ -1027,6 +1083,22 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,b.a.subarray(0,b.n*root.OzoneCityActivity.RIDE),gl.DYNAMIC_DRAW);
         gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,b.n);});
     }
+    let crowdBuffer=null,crowdRuns=[],crowdOne=null;
+    function crowdLevel(p,l,buf,first,n){const m=p.lods[l],S=4*root.OzoneCityActivity.STRIDE;
+      gl.uniform4fv(U.uBody,p.body);gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(3,4,gl.FLOAT,false,S,first*S);gl.vertexAttribPointer(4,2,gl.FLOAT,false,S,first*S+16);
+      gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,n);}
+    const crowdPictures=()=>{if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.tex);gl.activeTexture(gl.TEXTURE0);}};
+    /** The people on the street, sorted by model and by how far off they are: whole to 16 m, then two coarser levels. In the shadows'
+     *  pass the coarser ones do, and none past 90 m. */
+    function drawCrowd(a,ex,ey,ez){
+      const S=root.OzoneCityActivity.STRIDE,N=crowd.people.length,runs=[],shade=U!==main;
+      for(let i=0;i<a.length;i+=S){const d=Math.hypot(a[i]-ex,a[i+1]-ey,a[i+2]-ez),k=CZ.of(a[i+4]);if(d>(shade?90:480)||k<0||k>=N)continue;const l=d<16?+shade:d<46?1:2;(runs[k*3+l]=runs[k*3+l]||[]).push(i);}
+      let n=0;for(const q of runs)if(q)n+=q.length;if(!n)return;
+      const all=new Float32Array(n*S);let at=0;crowdRuns.length=0;
+      runs.forEach((q,r)=>{if(!q)return;crowdRuns.push([r,at/S,q.length]);for(const i of q){for(let j=0;j<S;j++)all[at+j]=a[i+j];at+=S;}});
+      crowdBuffer=crowdBuffer||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdBuffer);gl.bufferData(gl.ARRAY_BUFFER,all,gl.DYNAMIC_DRAW);
+      crowdPictures();for(const [r,first,q] of crowdRuns)crowdLevel(crowd.people[Math.floor(r/3)],r%3,crowdBuffer,first,q);
+    }
     let lifeTime=0;
     function drawStreet(s,time,ex,ez){
       const dt=lifeTime?Math.min(.25,(time-lifeTime)/1000):0;lifeTime=time;
@@ -1035,7 +1107,8 @@
       let bus=o.transit,tram=null;
       if(o.transit.length){const b=[],t=[];const n=root.OzoneCityActivity.RIDE;for(let i=0;i<o.transit.length;i+=n)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+n));bus=new Float32Array(b);tram=new Float32Array(t);}
       const none=new Float32Array(0),data={cars:o.cars,people:o.people,bus,tram:tram||none,parked:o.parked,lamps:o.lamps,balcony:o.balcony||none,awning:o.awning||none,unit:o.unit||none,planter:o.planter||none};
-      const packed=!!(pack&&pack.on);
+      const packed=!!(pack&&pack.on),folkOn=!!(crowd&&crowd.on),walkers=data.people;
+      if(folkOn)data.people=none;else if(CZ){data.people=walkers.slice();for(let i=4;i<walkers.length;i+=root.OzoneCityActivity.STRIDE)data.people[i]%=64;} // the drawn person knows a variant only
       if(packed)packed_(data,ex,ez,none);
       for(const [key,far,radius] of [['cars','farCars',105],['parked','farParked',105],['people','farPeople',64]]){
         if(packed&&key!=='people')continue;
@@ -1050,6 +1123,7 @@
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
       }
       if(packed)drawPack();
+      if(folkOn)drawCrowd(walkers,ex,s.y,ez);
       stats.life=life.counts;
     }
     /* KNOCKS AND WRECKAGE (2.0, cityphysics.js). After each step of the controller, collide() finds what the driven
@@ -1142,6 +1216,7 @@
       }
       for(const b of loose.bodies)if(b.kind==='prop'&&b.mode==='rigid'&&b.m<45&&Math.abs(b.c[1]-groundY(s.x,s.z))<1.2&&push(b.c[0],b.c[2],Math.max(b.he[0],b.he[2]))){const j=Math.min(1,9/b.m)*v;b.asleep=false;b.age=0;b.v[0]=fx_*j;b.v[2]=fz_*j;b.v[1]=Math.max(b.v[1],j*.25);}
     }
+    const BEASTS=root.OzoneCityBeasts;
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
       if(treads)rut(ctl.s);
@@ -1151,14 +1226,15 @@
       for(const e of s.events||[])if(e.type==='tree'&&e.tree)fellTree(e);
       if(s.mode==='drive'&&!s.touring){
         const things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
-        const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200},things,loose.bodies);
+        const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,loose.bodies);
         if(r.hits.length){
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
           loose.add(r.spawn);
           const top=r.hits.reduce((a,h)=>h.speed>a.speed?h:a);
           startle=Math.max(startle,10+top.speed*2.4);
-          s.message=top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
+          const odd=top.kind==='person'&&CZ&&CZ.of(top.variant)>=0&&CZ.CAST[CZ.of(top.variant)].odd;
+          s.message=odd?'Launched '+(/^[aeiou]/.test(odd.called)?'an ':'a ')+odd.called+'. '+odd.called.charAt(0).toUpperCase()+odd.called.slice(1)+' seems flattered.':top.kind==='prop'&&BEASTS?.KINDS[top.name]?'Launched '+(/^[aeiou]/.test(top.name)?'an ':'a ')+top.name+'. The '+top.name+' is fine.':top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
         }
       }
       if(s.mode==='walk')kick(s);
@@ -1203,9 +1279,14 @@
           gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase,0,0]),gl.DYNAMIC_DRAW);
           gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,1);continue;
         }
+        const who=b.kind==='person'&&CZ?CZ.of(b.variant):-1;
+        if(who>=0&&crowd&&crowd.on&&crowd.people[who]){ // whoever it was
+          gl.uniform1i(U.kind,12);crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
+          crowdPictures();crowdLevel(crowd.people[who],0,crowdOne,0,1);continue;
+        }
         const m=wreckMesh(b.kind==='bus'?'bus':b.kind);
         gl.uniform1i(U.kind,12);
-        gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,who>=0?b.variant%64:b.variant,b.phase]),gl.DYNAMIC_DRAW);
         gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);
       }
       gl.uniformMatrix3fv(U.tilt,false,I3);
@@ -1341,6 +1422,7 @@
       const m=cache.get(id);m.frame=frame;return m;
     }
     function forestBlock(i,j){
+      surface.clearTrees?.(i*96,j*96,96);
       const data=[];
       for(let x=i*16;x<i*16+16;x++)for(let z=j*16;z<j*16+16;z++){
         const t=surface.tree(x,z);
@@ -1566,7 +1648,7 @@
         gl.uniform1f(U.clock,time*.001);gl.uniform4fv(U.uSea,sea);
       };
       streetsNear(s,full);
-      worksNear(s);
+      worksNear(s);if(big)big.update(s,full);
       // What stands on the ground and is solid, for the picture and for the sun's shadows. near: in the shadow map's reach.
       const tiles=near=>{
         gl.uniform1i(U.kind,0);
@@ -1595,6 +1677,7 @@
           gl.bindVertexArray(rock.vao);
           gl.drawArraysInstanced(gl.TRIANGLES,0,rock.vertices,rock.count);
         }
+        if(big&&big.count)big.draw(false);
       };
       // The lens of the vertex shader as a matrix.
       const VP=(()=>{const n=nearZ,f=farZ,k=1.45,kx=k/asp,zz=(f+n)/(f-n);
@@ -1609,7 +1692,7 @@
         kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
-          tiles(true);solids();drawLoose(false);
+          tiles(true);solids();drawLoose(false);if(big&&big.count)big.draw(true);
           U=main;
         });
         stats.nature=kit.stats;
@@ -1703,7 +1786,7 @@
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
+    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
     return render;
   }
   let activeDialog=null;
@@ -1821,7 +1904,7 @@
     activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
-    const keys=new Set(),surface=T.surface(g,p),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
+    const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
     d.travel={s,ctl,surface}; // for the console and the browser checks
     if(start){
       ctl.place(start.x,start.z,start.agl);
@@ -1869,7 +1952,7 @@
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
-    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.fx=render.fx;d.travel.flock=render.flock;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
+    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.crowd=render.crowd;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.fx=render.fx;d.travel.flock=render.flock;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
     catch(e){
       d.close();
       if(start)throw e;
@@ -2061,9 +2144,10 @@
     const folk=root.OzoneCityPeople,life=render.life;let near=null,chat=null;
     if(folk&&life&&g.city){
       const box=$('.talk'),call=$('.talk-open'),COLOURS=['red','blue','cream','black','green','yellow','purple','grey'];
-      const who=o=>o.who||(o.who=folk.meet(g.city,o.u||0,o.role));
+      const BE=root.OzoneCityBeasts,who=o=>o.who||(o.who=o.beast?BE.meet(o.beast,o.u):CZ&&o.cast>=0?CZ.persona(folk.meet(g.city,o.u||0,o.role,CZ.CAST[o.cast].sex),o.cast):folk.meet(g.city,o.u||0,o.role));
       const face=root.OzoneCityPortrait;let figure=null;
       const TALK_ICONS={"how":"<circle cx=\"12\" cy=\"7.6\" r=\"4\"/><path d=\"M4.4 20.5c0-4.4 3.2-6.6 7.6-6.6s7.6 2.2 7.6 6.6\"/>","work":"<rect x=\"3\" y=\"7.2\" width=\"18\" height=\"12.6\" rx=\"2\"/><path d=\"M8.6 7V5.4c0-.9.6-1.5 1.5-1.5h3.8c.9 0 1.5.6 1.5 1.5V7M3 12.6h18M12 11.4v2.6\"/>","town":"<path d=\"M2.6 19.5 9 9.2l3.6 5.6 2.6-3.6 6.2 8.3zM15.6 7.4l1.8-1.8 1.8 1.8M19 4.4l1.4-1.3 1.4 1.3\"/>","way":"<path d=\"M21 3.2 2.8 10.6l7.2 3 3 7.2zM10 13.6 21 3.2\"/>","tale":"<path d=\"M3 5h14.6v14H5.2A2.2 2.2 0 0 1 3 16.8zM17.6 9H21v7.9a2.1 2.1 0 0 1-3.4 1.6M6 8.3h4v3.8H6zM12.6 8.5h2.3M12.6 11.8h2.3M6 15.4h8.9\"/>","kind":"<path d=\"M8.4 3.6 2.5 6.8l2 4.3 2.7-1v10.3h9.6V10.1l2.7 1 2-4.3-5.9-3.2c-.6 1.5-1.9 2.3-3.6 2.3S9 5.1 8.4 3.6z\"/>","rude":"<path d=\"M7.2 13.4V6.3a1.4 1.4 0 0 1 2.8 0v4.7M10 10.6V4.4a1.4 1.4 0 0 1 2.8 0v6.2M12.8 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.2M15.6 11.8V8a1.4 1.4 0 0 1 2.8 0v6.4c0 3.9-2.4 6.4-6 6.4-2.7 0-4.3-1.2-5.5-3.3l-2.7-4.6a1.4 1.4 0 0 1 2.3-1.5l.7 1\"/>","bye":"<path d=\"m2.5 7.5 3.2-1.7 4 1.4L12 6.4l2.9.4 3.6-1 3 1.7M2.5 15.2l2.3.3 5 4.2c.9.7 1.8.6 2.4-.1M21.5 15.2l-2.7.2M12 6.4 8.3 10.3c-.5 1.7 1.6 2.5 3.1 1.1l1.5-1.3 5.9 5.3c1 1.2-.5 2.7-1.7 1.7M12.9 14.9l2.7 2.5c1 1-.4 2.5-1.5 1.7M11 17l1.7 1.5\"/>","story":"<path d=\"M12 6.200C10 4.700 7 4.200 3 4.500v14c4-.3 7 .2 9 1.700 2-1.500 5-2 9-1.700v-14c-4-.3-7 .2-9 1.700zM12 6.200v14\"/>","day":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2.200M12 18.800V21M3 12h2.200M18.800 12H21M5.600 5.600l1.600 1.600M16.800 16.800l1.600 1.600M5.600 18.400l1.600-1.600M16.800 7.200l1.600-1.600\"/>","help":"<path d=\"M3.500 11.200 12 4l8.500 7.200M5.800 9.500V20h12.400V9.500\"/><path d=\"M12 17.300c-2-1.300-2.900-2.300-2.900-3.500 0-1.700 2.200-2.100 2.900-.6.7-1.500 2.900-1.100 2.900.6 0 1.200-.9 2.200-2.900 3.500z\"/>","give":"<rect x=\"3.500\" y=\"9\" width=\"17\" height=\"4\"/><path d=\"M5 13v7.500h14V13M12 9v11.500M12 9C9 9 6.800 8 6.800 6.200c0-2.600 4.200-2.600 5.200 2.800 1-5.400 5.200-5.400 5.200-2.800C17.200 8 15 9 12 9z\"/>","sight":"<path d=\"M12 21c-4.400-4.600-6.600-8-6.600-11a6.600 6.600 0 0 1 13.200 0c0 3-2.200 6.400-6.600 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.400\"/>","on":"<path d=\"M4 5h16v11h-8.500L7 20v-4H4zM8 9h8M8 12h5\"/>","back":"<path d=\"M9.500 5.500 4 11l5.500 5.500M4 11h10a6 6 0 0 1 6 6v1.500\"/>"};
+      TALK_ICONS.pet=TALK_ICONS.rude;
       let sights=null;
       const place=(o,x,z)=>{
         if(!sights){
@@ -2072,11 +2156,13 @@
         }
         const C=g.city.settings||{},v=o.variant,tags=[C.style];if(sights.some(q=>q.name==='power plant'))tags.push('plant');if(sights.some(q=>q.name==='sewage lagoons'))tags.push('lagoons');
         if(C.founded===0)tags.push('old');if(C.pop>60000)tags.push('big');else if(C.pop&&C.pop<6000)tags.push('small');
-        return {town:/custom/i.test(g.city.name||'custom')?'this town':g.city.name,street:life.roads[o.i]?.name,hour:s.hour,heading:s.yaw,tags,colour:v%9===5?'brown':COLOURS[v%8],
+        return {town:/custom/i.test(g.city.name||'custom')?'this town':g.city.name,street:life.roads[o.i]?.name,hour:s.hour,heading:s.yaw,tags,colour:CZ&&o.cast>=0?CZ.CAST[o.cast].colour:v%9===5?'brown':COLOURS[v%8],
           sights:sights.map(q=>({name:q.name,dx:q.x-x,dz:q.z-z})).sort((a,b)=>Math.hypot(a.dx,a.dz)-Math.hypot(b.dx,b.dz))};
       };
       const find=r=>{let best=null,far=r;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
-        for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}return best;};
+        for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
+        if(BE&&root.OzoneCityWorks)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,r,(x,z)=>surface.sample(x,z).y)){if(!BE.KINDS[q.name])continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;const p=q.ref.prop;best={...q,ref:{o:p.o||(p.o={u:p.h,beast:q.name,prop:p})}};}}
+        return best;};
       // The line as far as it has been said, the distances in it set out (citypeople.js keys).
       const tell=()=>{const line=chat.talk.line,n=Math.ceil(chat.said),out=[];let at=0;for(const [a,b] of chat.keys){if(a>=n)break;out.push(line.slice(at,a));const k=document.createElement('b');k.textContent=line.slice(a,Math.min(b,n));out.push(k);at=Math.min(b,n);}if(at<n)out.push(line.slice(at,n));$('.talk-line').replaceChildren(...out);};
       const say=()=>{
@@ -2090,7 +2176,7 @@
         if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
         chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5};
         $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
-        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').hidden=!face?.paint($('.talk-face'),o.variant,figure);}catch(e){$('.talk-face').hidden=true;}
+        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);}catch(e){$('.talk-face').hidden=true;}
         box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
       };
       call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
@@ -2107,12 +2193,12 @@
       talkTick=(dt,time)=>{
         if(chat){
           const o=chat.o,dx=s.x-chat.x,dz=s.z-chat.z;
-          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||!life.agents.people.includes(o)&&!life.agents.stay.includes(o)){endTalk();return;}
+          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||(o.beast?o.prop.off?.size:!life.agents.people.includes(o)&&!life.agents.stay.includes(o))){endTalk();return;}
           const h=Math.atan2(dz,dx),t=o.talk;t.h+=Math.atan2(Math.sin(h-t.h),Math.cos(h-t.h))*Math.min(1,dt*6);
           const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);tell();t.t=(t.t+dt)%62.8;}
           else if(chat.talk.brief&&(chat.rest+=dt)>2.6+line.length*.045){endTalk();return;} // they have said it, and go on
           if(chat.turn>0){ // the visitor turns to them, once
-            chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+(chat.sit?.85:1.55)-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
+            chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+(o.beast?BE.KINDS[o.beast].head[1]-.8:chat.sit?.85:1.55)-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
           }
           return;
         }

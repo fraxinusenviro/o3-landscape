@@ -23,8 +23,9 @@
  * WHICH KIND a piece of water is (classify) is decided from plain facts, the same on the globe and in the square cut
  * from it: a river under 5 m wide is a stream, one at the sea's level an estuary; standing water under a hectare is a
  * pond, shallow and wet-margined a wetland; the sea's shore is a beach where it is gentle and a rocky shore where steep.
- * A recipe IN USE for a kind (use, inUse) is what every water of that kind takes; a kind with none keeps what the engine
- * did before.
+ * A recipe IN USE for a kind (use, inUse) is what every water of that kind takes. A kind with none takes, on a planet and on an
+ * island, the recipe the lab opens it with (site's open; islandrock.js cuts an island's stream banks to it too); in a square
+ * of the Studio it keeps what the engine did before.
  *
  * Stones are rockgen's (rockgen.js): rounded → cobble, boulder; angular → rubble, block; slab → slab, shelf. A recipe of
  * the prototype (schema ozone.river-rock-lab/v1) opens as a river.
@@ -300,10 +301,14 @@
   /** What a place on a planet calls for, in rockgen's terms ({ name, den, kinds, size, wet, algae, pick(rnd) → { kind, dia }, moss, tone }),
    *  when a recipe is in use for its kind of water; null when none is (the caller keeps rockgen's own site).
    *  c: rockgen.site's facts (water, depth, shore, seaShore, slope, cliff) and classify's (width, tidal, area, wet). cap: the most
-   *  stones a square metre the globe will draw. */
-  function site(c, cap) {
+   *  stones a square metre the globe will draw. open: a kind with no recipe in use takes the one the lab opens with (2.5:
+   *  planets and islands), or its preset of that name. */
+  const OPENS = {};
+  /** The recipe a kind takes with none in use: as the lab opens it, or one of its presets where the ground says which (sand, cobble). */
+  function openAs(kind, preset) { if (!preset || !KINDS[kind] || !KINDS[kind].presets.some((q) => q[0] === preset)) return recipeFor(kind); const k = kind + '/' + preset; return OPENS[k] || (OPENS[k] = normalize(kind, defaults(kind, preset))); }
+  function site(c, cap, open, preset) {
     const under = c.water && c.depth > 0, beside = !under && Number.isFinite(c.shore) && c.shore < 4; if (!under && !beside) return null;
-    const kind = classify({ water: under ? c.water : c.seaShore ? 1 : c.beside || 2, width: c.width, tidal: c.tidal, area: c.area, depth: c.meanDepth != null ? c.meanDepth : under && c.water === 2 ? c.depth : undefined, wet: c.wet, slope: c.slope, rock: c.cliff }), P = kind && USED[kind]; if (!P) return null;
+    const kind = classify({ water: under ? c.water : c.seaShore ? 1 : c.beside || 2, width: c.width, tidal: c.tidal, area: c.area, depth: c.meanDepth != null ? c.meanDepth : under && c.water === 2 ? c.depth : undefined, wet: c.wet, slope: c.slope, rock: c.cliff }), P = kind && (USED[kind] || (open ? openAs(kind, preset) : null)); if (!P) return null;
     const zone = under ? 'bed' : 'bank', R = rule(kind, zone, P); if (!under && c.shore > R.height) return null; if (under && c.depth > 6) return null;
     let den = R.den * (under ? 1 - smooth((c.depth - 1) / 5) : R.bias === 'ridge' ? 0.4 + 0.6 * smooth(c.shore / R.height) : R.bias === 'even' ? 1 : 1.6 * (1 - 0.75 * smooth(c.shore / R.height))); den = Math.min(den, cap || 0.3);
     const pick = (r) => { const dia = R.sizeOf(r()), sh = R.shapeOf(r()); return { kind: rockKind(sh, dia), dia }; };
@@ -397,6 +402,6 @@
     return { stones, bed, bank, band };
   }
 
-  return { recipeFor, reach, VERSION, SCHEMA, RIVER_SCHEMA, KINDS, KIND_IDS, FAMILIES, FIELDS, SHAPES, TYPES, FINISHES, PALETTE, BASE, FLOATS, MAT_GROUND, MAT_WATER, STREAM_UNDER, POND_UNDER, ROCKY_OVER, MIN_STONE,
+  return { RISE, recipeFor, reach, VERSION, SCHEMA, RIVER_SCHEMA, KINDS, KIND_IDS, FAMILIES, FIELDS, SHAPES, TYPES, FINISHES, PALETTE, BASE, FLOATS, MAT_GROUND, MAT_WATER, STREAM_UNDER, POND_UNDER, ROCKY_OVER, MIN_STONE,
     defaults, normalize, recipe, parse, shape, stones, build, glb, rockKind, classify, use, inUse, used, setUsed, rule, site, rasterStones, channelStones };
 });

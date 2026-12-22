@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), P = require('../citypeople.js'), City = require('../city.js');
 const place = { town: 'Port Test', street: 'Water Street', hour: 15, heading: 0, sights: [{ name: 'power plant', dx: 300, dz: 0 }, { name: 'Market Square', dx: 0, dz: 80 }], tags: ['plant', 'maritime'], colour: 'red' };
-test('the tones are the city setting’s, named in the creator', () => { assert.deepEqual(P.MANNERS, City.MANNERS); for (const m of P.MANNERS) assert.ok(City.MANNER_LABEL[m]); assert.equal(City.normalize2({ preset: 'village' }).manner, 'random'); });
+test('the tones are the city setting’s, named in the creator', () => { assert.deepEqual(P.MANNERS, City.MANNERS); for (const m of P.MANNERS) assert.ok(City.MANNER_LABEL[m]); assert.equal(City.normalize2({ preset: 'village' }).manner, 'unhinged', 'a new city is a little unhinged (2.5)'); });
 test('most people have the tone chosen, and every city has all of them', () => {
   for (const manner of P.TONES) { const n = {}; for (let i = 0; i < 3000; i++) { const t = P.meet({ settings: { arch: 5, pop: 900, manner } }, i / 3000).tone; n[t] = (n[t] || 0) + 1; }
     assert.ok(n[manner] > 1500 && n[manner] < 1860, manner + ' ' + n[manner]); for (const t of P.TONES) assert.ok(n[t] > 90, t + ' among ' + manner); }

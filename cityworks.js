@@ -17,9 +17,9 @@
  *   OzoneCityWorks.near(g, x, z, r, foot)  → what can be knocked there (cityphysics.js); remove(g, ref) takes a piece away; pieces(p) its meshes
  *   OzoneCityWorks.site(g, k, at)          → one of the works; OzoneCityWorks.grid(g, at) → the towers and conductors */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'));
-  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear);
-})(typeof self === 'object' ? self : this, function (BK, WEAR) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'), require('./citybeasts.js'));
+  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear, root.OzoneCityBeasts);
+})(typeof self === 'object' ? self : this, function (BK, WEAR, BEASTS) {
   'use strict';
   const POLE = 9.6, STRIDE = 13, CHUNK = 96, LINES = 384, K = BK.SKIN;
   const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -127,7 +127,7 @@
     billboard(M, h) { for (const x of [-2.2, 2.2]) M.bar([x, 0, 0], [x, 6.4, 0], .26, [.3, .31, .32], K.steel); M.box(-3.3, 3.3, 3, 6.5, -.16, .12, [.2, .21, .22], K.paint); { const k = Math.floor(hash(h, 3) * 10); if (k < 8) M.poster(2, k, 0, 4.75, .135, 6.4, 3.25); else M.sign(k === 8 ? 'billA' : 'billB', 0, 4.75, .135, 6.4, 3.25); } M.box(-3.3, 3.3, 2.75, 2.8, .1, .9, GALV, K.steel, undefined, true); for (const x of [-2.2, 0, 2.2]) { M.bar([x, 2.8, .85], [x, 2.95, 1.1], .05, IRON, K.paint); M.box(x - .2, x + .2, 2.92, 3, 1, 1.2, [1, .93, .8], K.lamp, [1.2, 0, 0]); } },
   };
 
-  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }));
+  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint));
   const WORN = new Set(Object.keys(WEAR.props({ K, IRON, GALV, WOOD, CONC })));
 
   /* ----------------------------------------------------------------------------------- what it weighs, and how it stands (2.4)
@@ -142,7 +142,7 @@
     shelter: () => P1([2.4, 1.24, .85], 520, 9), wheelies: () => row([-.7, 0, .7], [.3, .52, .34], 18), dumpster: () => P1([1.15, .78, .92], 480, 1.2),
     drums: () => [0, 1, 2, 3, 4].map((i) => ({ x: -.65 + (i % 3) * .64 + (i > 2 ? .32 : 0), z: i < 3 ? 0 : .6, he: [.3, .44, .3], m: 26, hold: 0, round: 1 })), pallets: (h) => P1([.62, (2 + Math.floor(h * 5)) * .0725 + (h > .5 ? .4 : 0), .56], 24 * (2 + Math.floor(h * 5))),
     works: (h) => [...[0, 1, 2, 3, 4].map((i) => ({ x: -4 + i * 1.6, z: .55 + .5 * hash(h, i), he: [.19, .35, .19], m: 4, hold: 0, name: 'cone' })), { x: -2.05, z: -.2, he: [1.25, .41, .3], m: 1300, hold: 2.5, name: 'barrier' }, { x: 1.2, z: 0, he: [.95, .6, .3], m: 20, hold: 0, name: 'barricade' }, { x: 3.4, z: 0, he: [.48, .98, .07], m: 14, hold: 0, name: 'sign' }],
-    picnic: () => P1([.95, .38, .86], 75, 1.5), ...WEAR.BODIES,
+    picnic: () => P1([.95, .38, .86], 75, 1.5), ...WEAR.BODIES, ...BEASTS.BODIES,
   };
   const bodies = (p) => { if (p.bodies === undefined) { const f = BODY[p.kind]; p.bodies = (f && f(p.h, p.extra)) || null; } return p.bodies; };
   /** A thing's mesh in its own frame, apart by its pieces: each triangle goes to the piece it is nearest; `rest` stays put. */
@@ -157,7 +157,7 @@
     }
     c = { list: out.slice(0, -1).map((o) => (o.i.length ? { ...o.b, verts: new Float32Array(o.v), indices: new Uint32Array(o.i) } : null)), rest: out[L.length] }; cut.set(p, c); return c;
   }
-  const NEAR_NAMES = { bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
+  const NEAR_NAMES = { goat: 'goat', capybara: 'capybara', platypus: 'platypus', axolotl: 'axolotl', bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
   /** What stands within r of (x, z) and can be knocked, for cityphysics.js collide(); foot(x, z): the ground. */
   function near(g, x, z, r, foot) {
     const P = plan(g), out = []; if (!P) return out;
@@ -243,7 +243,7 @@
       if (plant && sub) { const a = off(plant, [sub.x, sub.z], 8), b = off(sub, [plant.x, plant.z], 8); if (over(a, b) < 14) { const row = run(a, b, false); if (row.length > 1) towers.push({ row, from: sites.indexOf(plant), to: sites.indexOf(sub) }); } }
       const src = plant || sub; if (src) { let best = null, bc = Infinity; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, e = [src.x + Math.cos(a) * 1100, src.z + Math.sin(a) * 1100]; let wet = 0; for (let u = 100; u <= 1100; u += 100) if (!dry(src.x + Math.cos(a) * u, src.z + Math.sin(a) * u)) wet++; const sc = over([src.x, src.z], e) * 2 + wet * 3 - Math.hypot(e[0] - mid[0], e[1] - mid[1]) / 500 + (sub && plant ? Math.max(0, Math.cos(a - Math.atan2(sub.z - src.z, sub.x - src.x))) * 6 : 0); if (sc < bc) { bc = sc; best = e; } } if (best) { const row = run(off(src, best, 8), best, true); if (row.length > 1) towers.push({ row, from: sites.indexOf(src), to: -1 }); } }
     }
-    room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites });
+    room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings });
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
     const byChunk = new Map(); for (const p of props) { const k = Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK); if (!byChunk.has(k)) byChunk.set(k, []); byChunk.get(k).push(p); }

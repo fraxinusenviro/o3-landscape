@@ -94,6 +94,17 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.9.0: Pigeon City, the story
+
+- **Two ways to play.** *The Story* is set in one city that is always the same: ten districts, streets with names, and an order of robed people who will not say what they are guarding. *Random City* is the old game, a new city every time, now with small jobs in it.
+- **Missions.** People with a diamond over their heads have something for you to do: gold for the story, blue for the rest. The story has five acts, 21 missions, puzzles to work out on the spot and five endings; seven more missions stand beside it. The panel at the top left says what to do, how far it is and on what bearing. A press makes it small.
+- **The map opens.** Press the small one, or M. Streets you have walked are lit and the rest is dim; every street, district and landmark has its name; it zooms and drags, and shows how much of each district you have seen. Press anywhere on it to set a way there.
+- **Shrines, totems and temples**, 65 of them, from chalk marks on a wall to seven great sites. The larger ones are watched. Stand too close for too long and the watchers come after you; crumbs distract them.
+- **Things to pick up**, shown in the Casebook (J) with the missions and what you have found out. Some matter.
+- **Saved games.** The game saves itself on your device every twenty seconds and when you leave. There are three slots, and a file to keep or to take to another device.
+- **You are closer to yourself.** On foot the view stands 2.7 m behind you; drag to look round yourself while you walk, scroll or pinch to come closer.
+- **Updates arrive whole.** A phone could keep an older part of the engine beside a newer page, which could leave the player's figure out of the picture and show controls the game hides. Files of a new version now always come from the server.
+
 ### 2.8.0: Pigeon City
 
 - **A new game, Pigeon City** (`games/pigeoncity/`): a city nobody has seen, laid out while you choose. There is one dial, from Normal to Unhinged, which sets how people talk and dress, how hard things fly and which sky you get. Nothing else is set.

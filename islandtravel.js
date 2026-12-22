@@ -407,6 +407,8 @@
     /** How a tree is drawn: [turn, tint, kind, a draw 0..1]. */
     const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
     /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
+    /** On the floor of something a game has laid there (games/pigeoncity/world.js settle: a camp with a floor, so many metres): nothing grows through it. */
+    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor);
     /** No tree grows out of a boulder: those of a square are asked for before its trees are. */
     function clearTrees(x,z,side){rock?.clear(x,z,side,standing,t=>broken.add(brokenKey(t.i,t.j)));}
     function standBlock(bi,bj){
@@ -431,7 +433,7 @@
           for(let n=Math.floor(density*4+at(0));n>0;n--){
             const x=X+2*at(n*7+1),z=Z+2*at(n*7+2);
             sample(x,z,a);
-            if(a.depth>-.06||a.river<.3||a.road<.5||blocked(x,z,.4))continue;
+            if(a.depth>-.06||a.river<.3||a.road<.5||blocked(x,z,.4)||floored(x,z))continue;
             const dry=russet.has(name)?kind==='sedge'?.4+.4*at(n*7+3):kind==='heath'&&at(n*7+3)<.5?1.35+.5*at(n*7+4):0:name==='drygrass'||name==='desertscrub'?.6:0;
             out.push(x,a.ground-.04,z,height*(1-spread/2+spread*at(n*7+5)),6.2831853*at(n*7+6),.8+.4*at(n*7+4),COVER_KINDS.indexOf(kind)+dry/2,at(n*7+7));
           }
@@ -447,7 +449,7 @@
       o.clear=Math.min(a.road-(a.kerbed||town?2.75:.75),a.river-.35,(-a.depth-.05)*6);
       const T=town&&name==='meadow'?hardscape(x,z)?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
       o.kind=-1;o.den=0;
-      if(!T||a.depth>.4||a.road<-1.5)return o;
+      if(!T||a.depth>.4||a.road<-1.5||floored(x,z))return o;
       o.kind=T[0];o.dry=T[2];o.wall=blocked(x,z,3.5);
       o.den=T[1]*clamp(.85+.45*offset(x*.045,z*.045)+.22*offset(x*.21+7,z*.21),.25,1.25);
       return o;
@@ -540,7 +542,7 @@
         const x=(u+mix(u,v,11))*.5,z=(v+mix(u,v,12))*.5;
         sample(x,z,a);
         const [woods,heath,rock,sand]=materials[a.biome];
-        if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)||blocked(x,z,.3))continue;
+        if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)||blocked(x,z,.3)||floored(x,z))continue;
         const patch=offset(x/4,z/4);
         if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
         const wet=['marsh','saltmarsh','fen','floodplain'].includes(I.names[a.biome]);
@@ -586,7 +588,7 @@
       for(let u=i*20;u<i*20+20;u++)for(let v=j*20;v<j*20+20;v++){
         const x=(u+mix(u,v,31))*.4,z=(v+mix(u,v,32))*.4;
         sample(x,z,a);
-        if(a.depth>-.045||a.river<.18||a.deck!==-Infinity||a.kerb||blocked(x,z,.27))continue;
+        if(a.depth>-.045||a.river<.18||a.deck!==-Infinity||a.kerb||blocked(x,z,.27)||floored(x,z))continue;
         const [woods,heath,rock,sand]=materials[a.biome],r=mix(u,v,33);
         let kind=0,density=0,scale=1;
         if(a.road<.45){
@@ -617,7 +619,7 @@
       for(let u=i*8;u<i*8+8;u++)for(let v=j*8;v<j*8+8;v++){
         const x=(u+mix(u,v,21))*2,z=(v+mix(u,v,22))*2;
         sample(x,z,a);
-        if(a.depth>(rock?1.3:-.08)||a.road<(g.city?2.7:2)||!rock&&a.river<-.15||blocked(x,z,.8))continue;
+        if(a.depth>(rock?1.3:-.08)||a.road<(g.city?2.7:2)||!rock&&a.river<-.15||blocked(x,z,.8)||floored(x,z))continue;
         if(a.depth>-.08){if(rock&&!rock.bank(x,z)&&I.names[a.biome]!=='wavecut')rock.shore(groups,x,z,a,draw(u,v));continue;}
         if(I.names[a.biome]==='wavecut' && a.ground<5){
           // Parallel beds with individually rotated cobbles lodged in the gaps.

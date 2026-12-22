@@ -1332,6 +1332,25 @@
       }
       gl.uniformMatrix3fv(U.tilt,false,I3);
     }
+    /** What a game moves about the city (render.movers): { mesh: { verts, indices } in the furniture's vertices (cityworks.js maker),
+     *  x, y, z, yaw (0 north), tip (forward), roll, scale }, turned on the processor once a frame. */
+    const moverGfx=new Map();
+    function drawMovers(time){
+      const L=render.movers;if(!L||!L.length||!WK)return;const S=WK.STRIDE;gl.uniform1i(U.kind,1);
+      for(const q of L){
+        if(!q.mesh||q.hidden)continue;let m=moverGfx.get(q);
+        if(m&&m.mesh!==q.mesh){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);m=null;}
+        if(!m){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,q.mesh.verts.byteLength,gl.DYNAMIC_DRAW);attr(0,3,S,0);attr(1,3,S,6);attr(2,3,S,10);attr(5,3,S,3);attr(6,1,S,9);const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.mesh.indices);gl.bindVertexArray(null);m={vao,b,ib,mesh:q.mesh,out:q.mesh.verts.slice()};moverGfx.set(q,m);}
+        if(m.time!==time){
+          m.time=time;const v=q.mesh.verts,o=m.out,k=q.scale||1,c=Math.cos(q.yaw||0),n=Math.sin(q.yaw||0),ct=Math.cos(q.tip||0),st=Math.sin(q.tip||0),cr=Math.cos(q.roll||0),sr=Math.sin(q.roll||0);
+          const turn=(x,y,z,i,ax,ay,az)=>{const x1=x*cr-y*sr,y1=x*sr+y*cr,y2=y1*ct-z*st,z2=z*ct+y1*st;o[i]=ax-x1*c+z2*n;o[i+1]=ay+y2;o[i+2]=az-x1*n-z2*c;}; /* a figure faces +z in its own frame */
+          for(let i=0;i<v.length;i+=S){turn(v[i]*k,v[i+1]*k,v[i+2]*k,i,q.x,q.y,q.z);turn(v[i+3],v[i+4],v[i+5],i+3,0,0,0);}
+          gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,o);
+        }
+        gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,q.mesh.indices.length,gl.UNSIGNED_INT,0);
+      }
+      if(moverGfx.size>L.length+12)for(const [q,m] of moverGfx)if(!L.includes(q)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);moverGfx.delete(q);}
+    }
     // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
     // or a walker; and the riders (figure.js). A skinned model is re-skinned on the processor each frame it is seen and
     // its positions and normals sent again; its colours and gloss are set per material (the attributes left constant).
@@ -1395,16 +1414,20 @@
      * trooper…) walks where the eye is: idle standing, its walk and its run blended by the speed and paced by the ground
      * covered, so its feet keep to the ground; facing the direction of travel, its soles on the ground (the kerb included). */
     const gait={};
-    function walkerBack(s){
-      let b=4.2;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
-      for(let d=.6;d<=4.2;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25)){b=Math.max(.6,d-.4);break;}
-      return b;
+    function walkerBack(s,yaw=s.yaw,far=4.2){
+      const fx=Math.sin(yaw),fz=-Math.cos(yaw);
+      for(let d=.6;d<=far;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25))return Math.max(.6,d-.4);
+      return far;
     }
     /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
     function drawCitizen(k,B,foot,state){
-      const who=crowd&&crowd.on&&crowd.people[k];if(!who)return;
+      const who=crowd&&crowd.on&&crowd.people[k];
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
       gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);
+      if(!who){ // not read yet, or this device cannot: the drawn person stands in, so that the player is never missing
+        if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
+        gl.uniformMatrix3fv(U.tilt,false,I3);return;
+      }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
       if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
       crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);
@@ -1461,6 +1484,7 @@
       if(s.agl<600)squares(works.byLine,WK.LINES,620,'l',WK.lines);
       works.sites.forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<5200)want.push([d*.2,'s'+k,()=>WK.site(g,k,at),5200]);});
       if(works.towers.length)want.push([40,'grid',()=>WK.grid(g,at),9e9]);
+      (g.city.sights||[]).forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d>q.far)return;const id='q'+k;if(q.changed){q.changed=false;const m=built.get(id);if(m)m.stale=true;}want.push([d*.3,id,()=>q.build(at),q.far]);}); /* a game's own (games/pigeoncity/) */
       want.sort((a,b)=>a[0]-b[0]);
       let made=0;
       for(const [,id,f] of want){
@@ -1698,16 +1722,18 @@
       const vehicle=vehicles.get(s.vehicleId);
       const showVehicle=chase&&s.mode==='drive',showWalker=s.mode==='walk'&&!!s.seeWalker&&!!RIG;
       const [raise,trail]=s.vehicle.cam;
+      const boom=showWalker?s.boom||0:0,aim=s.yaw+(showVehicle||showWalker?s.orbit||0:0); // a game's camera: a boom to the player it turns about, whichever way they go
       const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
       // A knock shakes the view (islandtravel.js impulse: s.shake), more in the chase view than from the cab.
       const shake=s.mode==='drive'?(s.shake||0)*(showVehicle?.45:.16):0,jx=shake*Math.sin(time*.071)*Math.sin(time*.013),jy=shake*.6*Math.sin(time*.093);
       // On foot seen from behind (2.0): the eye some 4 m back and a little above the head, drawn in where a wall is nearer.
-      const back=showWalker?walkerBack(s):0;
-      const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):back*Math.sin(s.yaw))+jx,ez=s.z+(showVehicle?trail*Math.cos(s.yaw):back*Math.cos(s.yaw));
-      const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
+      const back=showWalker?walkerBack(s,aim,boom||4.2):0,level=boom?back*Math.cos(pitch):back,side=boom?Math.min(.34,back*.14):0;
+      const ex=s.x-(showVehicle?trail:level)*Math.sin(aim)+side*Math.cos(aim)+jx,ez=s.z+(showVehicle?trail:level)*Math.cos(aim)+side*Math.sin(aim);
+      const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,surface.sample(ex,ez).y+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
       const sky=s.sky || root.AtmosphereStudio?.current?.(),sea=root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir);
-      const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),asp=w/h,nature=!!kit&&full;
+      const cy=Math.cos(aim),sy=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch),asp=w/h,nature=!!kit&&full;
+      render.view={x:ex,y:ey,z:ez,cy,sy,cp,sp,asp,k:1.45,yaw:aim};
       const view=()=>{
         gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);
         gl.uniform1f(U.clock,time*.001);gl.uniform4fv(U.uSea,sea);
@@ -1757,7 +1783,7 @@
         kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
-          tiles(true);solids();drawLoose(false);if(big&&big.count)big.draw(true);
+          tiles(true);solids();drawLoose(false);drawMovers(time);if(big&&big.count)big.draw(true);
           U=main;
         });
         stats.nature=kit.stats;
@@ -1793,7 +1819,7 @@
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
       gl.bindVertexArray(null);
       if(sky&&skyProgram){
-        skyRenderer.draw(skyProgram,sky,[ex,ey,ez],s.yaw,pitch,w/h,time*.001);
+        skyRenderer.draw(skyProgram,sky,[ex,ey,ez],aim,pitch,w/h,time*.001);
         gl.useProgram(prog);
       }else{gl.uniform1i(U.kind,3);gl.drawArrays(gl.TRIANGLES,0,3);}
       gl.enable(gl.DEPTH_TEST);
@@ -1809,7 +1835,7 @@
         if(tracks.draw(treads,VP,[ex,ey,ez],sun.map(v=>v*up)))gl.useProgram(prog);
       }
       solids();
-      drawLoose(full);
+      drawLoose(full);drawMovers(time);
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
@@ -1857,7 +1883,9 @@
   let activeDialog=null;
   const FOV_Y=2*Math.atan(1/1.45); // the lens of the vertex shader (1.45)
   /* play: a game played in the city (games/pigeoncity/): { cast: which citizen the player is (citizens.js CAST), vehicle, sky, at:
-   *  (surface) → { x, z, yaw } on foot, on(type, detail), tick(state), menu(), paused }. Only Walk, Drive and Fly are left to choose; nothing is kept. */
+   *  (surface) → { x, z, yaw, mode }, on(type, detail), tick(state), menu(), paused }. Only Walk, Drive and Fly are left to choose; nothing is kept.
+   *  Also, if it has them: frame(dt, s, render) before each picture; chart(ctx, s) draws the small map and map() is a press on it; key(event)
+   *  → taken; near(x, z, r) → others to talk to. Someone with `who` and `script` (→ a talk as citypeople.js makes) says that. */
   function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
@@ -2092,7 +2120,7 @@
       if(s.mode==='walk')$('.rider-picker').hidden=!walker;
       else if(fleet&&s.vehicle)$('.rider-picker').hidden=!s.vehicle.rider||!riderSelect.options.length;
       $('.rider-word').textContent=s.mode==='walk'?'Figure':'Rider';
-      $('.keyboard-tips').textContent=NAV.tips('island',s.mode);
+      $('.keyboard-tips').textContent=play?.tips?.(s.mode)||NAV.tips('island',s.mode);
       $('.lift').style.display=s.mode==='fly'?'flex':'none';
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
@@ -2130,9 +2158,9 @@
         syncFlight();
       }
     },{passive:false,signal:events.signal});
-    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{if(play?.lane&&b.dataset.mode==='drive'&&s.mode!=='drive'){const q=play.lane(surface,s,render.life);if(q){s.x=q.x;s.z=q.z;s.yaw=q.yaw;}}ctl.mode(b.dataset.mode);fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{if(play?.lane&&b.dataset.mode==='drive'&&s.mode!=='drive'){const q=play.lane(surface,s,render.life);if(q){s.x=q.x;s.z=q.z;s.yaw=q.yaw;}}ctl.mode(b.dataset.mode);s.orbit=0;fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     let full=true,chase=true;
-    s.seeWalker=store.get('ozone.islandSeeWalker')==='1';
+    s.seeWalker=store.get('ozone.islandSeeWalker')==='1';if(play){s.boom=2.7;s.orbit=0;}
     function toggleChase(){
       if(s.mode==='walk'){s.seeWalker=!s.seeWalker;store.set('ozone.islandSeeWalker',s.seeWalker?'1':'0');if(s.seeWalker)s.riderModel();sync();return;}
       chase=!chase;$('.chase').setAttribute('aria-pressed',String(chase));$('.chase').textContent=chase?'Chase':'Cab';
@@ -2233,6 +2261,7 @@
       const find=r=>{let best=null,far=r;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
         for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
         if(BE&&root.OzoneCityWorks)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,r,(x,z)=>surface.sample(x,z).y)){if(!BE.KINDS[q.name])continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;const p=q.ref.prop;best={...q,ref:{o:p.o||(p.o={u:p.h,beast:q.name,prop:p})}};}}
+        for(const q of play?.near?.(s.x,s.z,r)||[]){const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
         return best;};
       // The line as far as it has been said, the distances in it set out (citypeople.js keys).
       const tell=()=>{const line=chat.talk.line,n=Math.ceil(chat.said),out=[];let at=0;for(const [a,b] of chat.keys){if(a>=n)break;out.push(line.slice(at,a));const k=document.createElement('b');k.textContent=line.slice(a,Math.min(b,n));out.push(k);at=Math.min(b,n);}if(at<n)out.push(line.slice(at,n));$('.talk-line').replaceChildren(...out);};
@@ -2242,12 +2271,12 @@
           const b=document.createElement('button'),t=document.createElement('span');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(TALK_ICONS[q.id]||'')+'</svg>';t.textContent=q.label;b.append(t);b.title=q.label+' ('+(i+1)+')';b.setAttribute('aria-keyshortcuts',i+1);if(!c.over&&q.id===c.chosen)b.className='on';b.onclick=()=>pickLine(i);return b;}));
       };
       const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;if(chat.actor)CZ.cue(chat.actor,chat.talk.choices[i].id);const picked=chat.talk.choices[i];chat.talk.choose(i);play?.on?.('ask',{key:chat.o,id:picked.id,label:picked.label,left:!!chat.talk.left,line:chat.talk.line});say();canvas.focus({preventScroll:true});};
-      const endTalk=()=>{if(!chat)return;const o=chat.o;render.acting=null;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
+      const endTalk=()=>{if(!chat)return;const o=chat.o;render.acting=null;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});play?.on?.('parted',{key:o});};
       const startTalk=q=>{
         if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
-        chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5,sx:s.x,sz:s.z,seen:-1,band:null,d:0,actor:CZ&&!o.beast&&o.cast>=0?CZ.actor(P.tone,P.seed):null};
+        chat={o,sit:!!q.sit,talk:o.script?o.script(place(o,q.x,q.z)):folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5,sx:s.x,sz:s.z,seen:-1,band:null,d:0,actor:CZ&&!o.beast&&o.cast>=0?CZ.actor(P.tone,P.seed):null};
         $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
-        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').ozFace=-1;$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);}catch(e){$('.talk-face').hidden=true;}
+        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').ozFace=-1;$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);if(o.paint){o.paint($('.talk-face'));$('.talk-face').hidden=false;}}catch(e){$('.talk-face').hidden=true;}
         box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;play?.on?.('meet',{key:o,name:P.name,trade:P.trade,tone:P.tone,odd:P.odd||null,beast:o.beast||null,brief:!!chat.talk.brief,line:chat.talk.line});
       };
       call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
@@ -2280,7 +2309,7 @@
         if(chat&&chat.o.struck)endTalk();
         if(chat){
           const o=chat.o,dx=s.x-chat.x,dz=s.z-chat.z;
-          if(s.mode!=='walk'||Math.hypot(s.x-chat.sx,s.z-chat.sz)>1.3||Math.hypot(dx,dz)>6.5||(o.beast?o.prop.off?.size:!life.agents.people.includes(o)&&!life.agents.stay.includes(o))){endTalk();return;}
+          if(s.mode!=='walk'||Math.hypot(s.x-chat.sx,s.z-chat.sz)>1.3||Math.hypot(dx,dz)>6.5||(o.here?!o.here():o.beast?o.prop.off?.size:!life.agents.people.includes(o)&&!life.agents.stay.includes(o))){endTalk();return;}
           const h=Math.atan2(dz,dx),t=o.talk;t.h+=Math.atan2(Math.sin(h-t.h),Math.cos(h-t.h))*Math.min(1,dt*6);
           const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);tell();t.t=(t.t+dt)%62.8;}
           else if(chat.talk.brief&&(chat.rest+=dt)>2.6+line.length*.045){endTalk();return;} // they have said it, and go on
@@ -2322,7 +2351,7 @@
     }
     $('.zoom').onclick=()=>{local=!local;$('.zoom').textContent=local?'Whole island':'Local map';read=0;};
     chart.onpointerdown=e=>{
-      if(play)return;
+      if(play){play.map?.();return;}
       const r=chart.getBoundingClientRect();
       const m=mapWindow();
       ctl.place(m.x+(e.clientX-r.left)/r.width*m.side,m.z+(e.clientY-r.top)/r.height*m.side,local?65:200);
@@ -2330,19 +2359,38 @@
       if(!panel.hidden)plan();
     };
     canvas.oncontextmenu=e=>e.preventDefault();
-    canvas.onpointerdown=e=>{if(drag||e.button===1)return;canvas.setPointerCapture(e.pointerId);drag=e;};
+    // Looking about. In a game's third person the camera goes round the player instead: under way, they keep to their course while it
+    // does and it comes back behind them when let go; standing still, the next step is away from the camera. Two fingers or the wheel: nearer, farther.
+    const round=()=>!!play&&(s.mode==='walk'&&s.seeWalker||s.mode==='drive'&&chase)&&!s.through,going=()=>!!(forward||side||keys.size||s.mode==='drive'||Math.abs(s.speed)>.3);
+    let orbitAt=0,second=null;
+    function lookBy(dx,dy){
+      if(round()&&going()){s.orbit=Math.atan2(Math.sin((s.orbit||0)+dx),Math.cos((s.orbit||0)+dx));orbitAt=performance.now();}else s.yaw+=dx;
+      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-dy));
+    }
+    function orbitTick(dt){
+      if(!play)return;if(!round()){s.orbit=0;return;}
+      if(s.mode==='walk'){
+        if(!going()){s.yaw+=s.orbit;s.orbit=0;return;}
+        const turn=side+down('KeyD')-down('KeyA');if(!drag&&turn)s.yaw+=turn*1.15*dt; // the stick steers, and the camera follows round
+      }
+      if(!drag&&s.orbit&&performance.now()-orbitAt>(s.mode==='walk'?4000:900)&&(s.mode==='walk'||Math.abs(s.speed)>1))s.orbit*=Math.exp(-(s.mode==='walk'?1.2:2.4)*dt);
+    }
+    if(play)canvas.addEventListener('wheel',e=>{if(!round()||s.mode!=='walk')return;e.preventDefault();s.boom=Math.max(1.5,Math.min(7,s.boom*Math.exp(e.deltaY*.0012)));},{passive:false,signal:events.signal});
+    canvas.onpointerdown=e=>{if(e.button===1)return;if(drag){if(play&&!second&&e.pointerId!==drag.pointerId){canvas.setPointerCapture(e.pointerId);second=e;}return;}canvas.setPointerCapture(e.pointerId);drag=e;};
     canvas.onpointermove=e=>{
+      if(second&&drag&&(e.pointerId===second.pointerId||e.pointerId===drag.pointerId)){
+        const was=Math.hypot(drag.clientX-second.clientX,drag.clientY-second.clientY);if(e.pointerId===second.pointerId)second=e;else drag=e;
+        const now=Math.hypot(drag.clientX-second.clientX,drag.clientY-second.clientY);if(round()&&was>8&&now>8)s.boom=Math.max(1.5,Math.min(7,s.boom*was/now));return;
+      }
       if(drag?.pointerId!==e.pointerId)return;
-      s.yaw+=(e.clientX-drag.clientX)*NAV.LOOK_DRAG;
-      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.clientY-drag.clientY)*NAV.LOOK_DRAG));drag=e;
+      lookBy((e.clientX-drag.clientX)*NAV.LOOK_DRAG,(e.clientY-drag.clientY)*NAV.LOOK_DRAG);drag=e;
     };
-    canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
+    canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(second?.pointerId===e.pointerId){second=null;return;}if(drag?.pointerId===e.pointerId){drag=second;second=null;}};
     // Mouse look with the pointer taken (L, or the bar's button), at Studio's sensitivity (controls.js LOOK_LOCK). Esc gives
     // the pointer back; that Esc is not also taken as closing the trip.
     listen(document,'mousemove',e=>{
       if(document.pointerLockElement!==canvas)return;
-      s.yaw+=(e.movementX||0)*NAV.LOOK_LOCK;
-      s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-(e.movementY||0)*NAV.LOOK_LOCK));
+      lookBy((e.movementX||0)*NAV.LOOK_LOCK,(e.movementY||0)*NAV.LOOK_LOCK);
     });
     listen(document,'pointerlockchange',()=>{if(document.pointerLockElement!==canvas)lockEnd=Date.now();read=0;});
     d.oncancel=e=>{if(document.pointerLockElement===canvas||Date.now()-lockEnd<400)e.preventDefault();};
@@ -2386,7 +2434,7 @@
       if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
       if(e.code==='Space'&&e.target?.matches?.('button'))return;
       if(e.metaKey||e.ctrlKey||e.altKey)return;
-      if(talkKey(e)){e.preventDefault();e.stopPropagation();return;}
+      if(talkKey(e)||play?.key?.(e)){e.preventDefault();e.stopPropagation();return;}
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
       {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
       if(play){if(['KeyN','KeyV','KeyC','KeyH'].includes(e.code))return;if(e.code==='Escape'){e.preventDefault();e.stopPropagation();if(!e.repeat)play.menu?.();return;}}
@@ -2461,7 +2509,9 @@
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       // The hour, for the street life's daily rhythm: the chosen look's, else the Studio's (app.js S.hour).
       {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
+      orbitTick(Math.min(dt,.1));
       if(render.collide)render.collide(ctl,dt);
+      play?.frame?.(Math.min(dt,.1),s,render);
       talkTick(Math.min(dt,.1),time);
       const V=s.through;if(V)V.k=Math.max(0,Math.min(1,V.k+Math.min(dt,.1)*(V.on?1.9:-2.6)));
       if(V&&V.k>0&&s.mode==='walk'){ // seen from the conversation's place, or on the way there or back
@@ -2521,6 +2571,7 @@
             hour:look&&Number.isFinite(look.hour)?look.hour:undefined,studio:!$('.edit').disabled,studioWhy:'Open water or the shore cannot be opened in Studio: go over land',
             looking:root.document?.pointerLockElement===canvas});
         }
+        if(play?.chart)play.chart(ctx,s);else{
         const m=mapWindow(),f=map.width/g.span;
         ctx.drawImage(map,(m.x+g.span/2)*f,(m.z+g.span/2)*f,m.side*f,m.side*f,0,0,384,384);
         if(local){
@@ -2565,6 +2616,7 @@
         ctx.save();ctx.translate((s.x-m.x)*384/m.side,(s.z-m.z)*384/m.side);ctx.rotate(s.yaw);
         ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(12,12);ctx.lineTo(0,7);ctx.lineTo(-12,12);ctx.closePath();
         ctx.lineWidth=4;ctx.strokeStyle='#12231e';ctx.stroke();ctx.fillStyle='#fff4a2';ctx.fill();ctx.restore();
+        }
       }
       frame=requestAnimationFrame(draw);
     }
@@ -2583,7 +2635,7 @@
       for(const q of ['.fast','.village','.tour','.routes','.chase','.keys-toggle','.detail','.sky-select','aside','.zoom','.vehicle-picker','.flight-settings','.city-open','.hint','output'])$(q).classList.add('put-away');
       if(play.sky&&AM?.byId(play.sky)){skySelect.value=play.sky;skySelect.onchange?.();}
       render.onHits=(hits,by)=>play.on?.('hits',{hits,by});
-      const at=play.at(surface);arrive({mode:'walk',x:at.x,z:at.z,yaw:at.yaw,pitch:-.12});if(fleet)selectVehicle(s.vehicleId);
+      const at=play.at(surface);chart.setAttribute('aria-label','Open the map');arrive({mode:at.mode||'walk',x:at.x,z:at.z,yaw:at.yaw,pitch:-.12,...(at.y!=null?{y:at.y}:{})});if(fleet)selectVehicle(s.vehicleId);
     }
     if(resume)arrive(resume); // where this island was left (Resume, from Home or the creator)
     ready=true;

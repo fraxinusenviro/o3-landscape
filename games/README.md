@@ -29,13 +29,21 @@ games/
     SOURCES.md               where the model and the rifle picture came from
     index.html, manifest.webmanifest, zombie.js, zombie.css, logo.webp, levels/index.json
     sky.js                   the animated sky behind its logo (splash and game card; standalone WebGL; `sky: true` in the page generator)
-  pigeoncity/                a generated city, not a level: its page is NOT generated (see below)
+  pigeoncity/                generated cities, not a level: its page is NOT generated (see below)
     index.html               written by hand: the splash, the lobby, and the scripts of the city's part of the engine
     stage.js, nursery.js     what that part expects of app.js: a few globals, and the trees' pictures and models
     score.js                 the points (pure; test/pigeoncity.test.js)
+    world.js                 the story's one city: its numbers, districts, street names, sites, ways; and what is walked (pure)
+    story.js                 all the words: people, missions, things, clues, endings (data only)
+    quest.js                 runs missions, talk and puzzles; the random city's jobs (pure)
+    shapes.js                shrines, robed figures, the pigeon and the things, as meshes made in code
+    atlas.js                 the small map and the large one
+    save.js                  saved games: autosaves, slots, files (pure over a storage)
+    play.js                  puts all of that into the city: guards, marks, panels, the casebook
     pigeon.js, pigeon.css    the lobby, the random city, and the score on the screen
+                             (tests: test/pigeonstory.test.js plays the whole story; what pictures and models are wanted: docs/PIGEON_CITY_ASSETS.md)
     splash.webp, logo.webp   the picture and the logo; rides.webp the vehicles
-    levels/index.json        empty: there is a new city every time
+    levels/index.json        empty: its cities are generated
 ```
 
 ## A game's own page
@@ -52,6 +60,7 @@ whole engine is loaded; only its editing is hidden.
 
 **Pigeon City is the exception.** It needs the city and none of the editor, so `games/pigeoncity/index.html` is kept by hand.
 A script the city comes to need must be added there and in `sw.js`; `test/pigeoncity.test.js` checks what it can.
+Its `data-version` must be that of `version.js`: a page that finds another engine beside it throws the old copies away and reloads once.
 
 ## Levels
 

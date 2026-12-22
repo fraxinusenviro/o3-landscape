@@ -5,7 +5,8 @@
  *   S.meet({ key, name, trade, odd, beast, brief, line })                                 someone spoken to
  *   S.ask({ key, id, label, line, left })                                                 what they answered
  *   → { side: 'mayhem'|'intel', points, label, mult } or null when it is worth nothing
- *   S.rank(), S.sum()
+ *   S.award(points, label, side)                                                         something of the game's own
+ *   S.rank(), S.sum(), S.pack() to save and S.unpack(it)
  *
  * MAYHEM  Each thing has a price; the harder it is struck the more it pays. What a struck thing strikes in its turn pays half as
  *         much again. Knocks within CHAIN seconds of each other make a chain, and the chain multiplies what comes next.
@@ -59,9 +60,13 @@
       const again = e.id === 'tale' && P.tales >= 2; P.said.add(what); if (e.id === 'tale') P.tales = (P.tales || 0) + 1; s.asked++;
       return gain(again ? 10 : p, { how: 'Small talk', kind: 'Flattery', work: 'Occupation', town: 'Local knowledge', sight: 'Directions', tale: 'Rumour', on: 'The rest of it', pet: 'Petted', give: 'Kindness' }[e.id], { who: P.name, line: e.line });
     }
+    /** Points for something of the game's own: a mission, a thing found, a street walked. */
+    const award = (points, label, side = 'intel') => { s[side] += points; return { side, points, label, mult: 1 }; };
+    const pack = () => ({ ...s, t: 0, chain: 0, odd: [...s.odd], beasts: [...s.beasts], notes: notes.slice(0, 40) });
+    function unpack(q) { if (!q) return; for (const k of ['mayhem', 'intel', 'best', 'met', 'asked', 'knocks']) if (Number.isFinite(q[k])) s[k] = q[k]; for (const k of ['odd', 'beasts']) if (Array.isArray(q[k])) for (const v of q[k]) s[k].add(v); if (Array.isArray(q.notes)) for (const n of q.notes) if (n && n.who && n.line) notes.push({ who: String(n.who), line: String(n.line) }); }
     const total = () => s.mayhem + s.intel;
     function rank() { const n = total(); let i = -1; while (i < AT.length - 1 && n >= AT[i + 1]) i++; if (i < 0) return 'Just Visiting'; const m = s.mayhem / (n || 1); return RANKS[m > .75 ? 'mayhem' : m < .25 ? 'intel' : 'both'][i]; }
-    return { state: s, hits, meet, ask, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
+    return { state: s, hits, meet, ask, award, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
   }
   return { create, worth, PRICE, NAMED, ASKED, CHAIN, RANKS };
 });

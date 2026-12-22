@@ -38,7 +38,7 @@
     const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const R=g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
-      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),bridge:!!r.bridge,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
+      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
     const ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
     R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});
     // Roads by 200 m cell, for finding those near the camera.
@@ -68,7 +68,7 @@
     const parkedCar=(s,k)=>s[k+3]%8+8*carModel((k/4*.61803399)%1,true); // what stands in a parking place: always the same car
     const cars=[],people=[],transit=[];
     // Who they are to look at (citizens.js), from the draw that makes them who they are; the more of the odd ones, the more mayhem.
-    const mayhem=g.city.settings?.mayhem||0,seen=p=>{p.cast=CZ?CZ.cast(p.u||0,{mayhem,role:p.role}):-1;p.look=CZ?CZ.code(p.variant,p.cast):p.variant;return p;};
+    const mayhem=g.city.settings?.mayhem||0,seen=p=>{p.cast=!CZ?-1:p.as>=0?p.as:CZ.cast(p.u||0,{mayhem,role:p.role});p.look=CZ?CZ.code(p.variant,p.cast):p.variant;return p;};
     // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
     const settled=((g.city.works&&g.city.works.residents)||[]).map(q=>seen({...q,stay:true,pause:1})),stay=[];
     const SPEED=[13.5,11,8];
@@ -199,7 +199,7 @@
       if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);if(ref.o.stay)ref.o.gone=true;}
       else if(ref.set){ref.set.add(ref.k);staticAt=null;}
     }
-    return {update,out,counts,near:nearby,remove,setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
+    return {update,out,counts,near:nearby,remove,settle(q){const p=seen({...q,stay:true,pause:1});settled.push(p);return p;},setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
       get hour(){return hourNow;},agents:{cars,people,transit,stay},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,

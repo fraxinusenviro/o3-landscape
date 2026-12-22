@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-kiosk="pigeoncity">
+<html lang="en" data-kiosk="pigeoncity" data-version="2.9.0">
 <!-- Pigeon City's own page. Unlike the other games' pages it is written by hand: the city explorer needs only part of the engine,
      so this page loads that part and nothing of the editor (games/README.md). -->
 <head>
@@ -7,7 +7,7 @@
   <base href="../../" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <title>Pigeon City · OZONE Games</title>
-  <meta name="description" content="A new city every time, as normal or as unhinged as you like. Cause mayhem, ask questions." />
+  <meta name="description" content="Every pigeon knows how to get home. Nobody has ever asked where home is. A story in one strange city, or a new city every time." />
   <meta name="theme-color" content="#10242b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Pigeon City" />
@@ -16,6 +16,13 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="brand/icon-192.png" />
   <link rel="stylesheet" href="games/pigeoncity/pigeon.css" />
+  <script src="version.js"></script>
+  <script>
+    /* The page and the engine must be of one version. A device that has been here before may hand out an older engine from its
+       cache (that is how the figure went missing on a phone): then the old copies are thrown away, once, and the page read again. */
+    (function () { try { var want = document.documentElement.dataset.version, k = 'pigeoncity.fresh.' + want; if (self.OZONE_VERSION === want || !self.caches || sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+      caches.keys().then(function (a) { return Promise.all(a.filter(function (n) { return n.indexOf('ozone-terrain-') === 0 && n.indexOf('-' + want + '-') < 0; }).map(function (n) { return caches.delete(n); })); }).then(function () { location.reload(); }); } catch (e) { /* as it is, then */ } })();
+  </script>
 </head>
 <body>
   <section id="splash">
@@ -26,18 +33,18 @@
   </section>
 
   <main id="lobby" hidden>
-    <header><img src="games/pigeoncity/logo.webp" alt="Pigeon City" width="1200" height="612" /><a href="games/">All games</a></header>
+    <header><img src="games/pigeoncity/logo.webp" alt="Pigeon City" width="1200" height="612" /><nav><button id="saved" type="button" hidden>Saved games</button><a href="games/">All games</a><small id="version"></small></nav></header>
     <section class="who" aria-labelledby="whoT"><h2 id="whoT">Who are you?</h2><div class="cards" id="people" role="radiogroup" aria-labelledby="whoT"></div><p id="whoSay"></p></section>
     <section class="dial" aria-labelledby="dialT"><h2 id="dialT">How is the city today?</h2>
       <div id="knob"><svg viewBox="-110 -110 220 176" aria-hidden="true"><defs><linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#8fd3b6"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d2e"/></linearGradient></defs><path class="track" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9"/><path class="fill" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9" pathLength="100"/><g class="ticks"></g><circle class="cap" r="62"/><g class="hand"><path d="M0-56V-34"/></g></svg>
         <output id="mood" for="wild"></output><input id="wild" type="range" min="0" max="100" value="60" aria-label="Normal to unhinged" /></div>
       <div class="ends" aria-hidden="true"><span>Normal</span><span>Unhinged</span></div>
-      <button id="go" type="button">Enter the city</button><p id="cityNote" role="status"></p></section>
+      <div class="enter"><button id="resume" class="start" type="button" hidden></button><button id="go" class="start" type="button">Play the story</button><button id="random" class="start second" type="button">Random city</button></div><p id="cityNote" role="status"></p></section>
     <section class="ride" aria-labelledby="rideT"><h2 id="rideT">What do you drive?</h2><div class="cards" id="rides" role="radiogroup" aria-labelledby="rideT"></div><p id="rideSay"></p></section>
   </main>
+  <dialog id="saves" aria-labelledby="savesT"><h2 id="savesT">Saved games</h2><div id="saveList" class="pc-saves"></div><p id="saveSay" role="status"></p><div class="pc-btns"><button id="savesX" class="go" type="button">Back</button><button id="fromFile" type="button">Load from a file</button></div></dialog>
   <noscript>Pigeon City needs JavaScript and WebGL2.</noscript>
 
-  <script src="version.js"></script>
   <script src="games/pigeoncity/stage.js"></script>
   <script src="controls.js" defer></script>
   <script src="quality.js" defer></script>
@@ -90,6 +97,13 @@
   <script src="audio.js" defer></script>
   <script src="games/pigeoncity/nursery.js" defer></script>
   <script src="games/pigeoncity/score.js" defer></script>
+  <script src="games/pigeoncity/world.js" defer></script>
+  <script src="games/pigeoncity/story.js" defer></script>
+  <script src="games/pigeoncity/quest.js" defer></script>
+  <script src="games/pigeoncity/shapes.js" defer></script>
+  <script src="games/pigeoncity/save.js" defer></script>
+  <script src="games/pigeoncity/atlas.js" defer></script>
+  <script src="games/pigeoncity/play.js" defer></script>
   <script src="games/pigeoncity/pigeon.js" defer></script>
 </body>
 </html>

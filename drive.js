@@ -311,7 +311,7 @@ const DRIVE = { on: false, spawned: false, x: 0, z: 0, y: 0, heading: 0, vx: 0, 
    * the ground like any other. glTF is right-handed with +z forward, so its +x is the vehicle's LEFT: x is mirrored into car space.
    * A model whose parts are named by material (`mats`, the Raptor) is sorted by material instead: each takes its material's
    * colour (a textured one, the mean of its texture: these are fine surface grain, not painted detail) and the finish `mats` gives. */
-  const BYTES = {}, modelUrl = (v) => (v.lite && typeof PERF !== 'undefined' && PERF.cfg.preset === 'battery' ? v.lite : v.glb);
+  const BYTES = {}, modelUrl = (v) => (v.lite && typeof PERF !== 'undefined' && (PERF.cfg.preset === 'battery' || PERF.cfg.preset === 'tablet') ? v.lite : v.glb);
   // The file's bytes (fetched once; the default vehicle's are fetched ahead, while the page is idle, so that it is quick to ready).
   function fetchModel(id) {
     const own = VEHICLES[id].own; if (own) return BYTES[id] = BYTES[id] || window.OzoneOwnVehicle.bytes(id, own, 'BMW 1M').catch((e) => { delete BYTES[id]; throw e; });

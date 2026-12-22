@@ -194,7 +194,7 @@
         if(species.y<-1.5&&pos.y>1.49)q.x+=.012*sin((-species.y-2.)*2.3)*(pos.y-1.45)*6.;
         if(part>6.5&&pos.y>1.5&&tint.r<.8&&tint.r>.55){
           if(pos.y<1.61)q.y-=.235*step(.57,fract(v*.43));
-          else q.y+=.044*fract(v*.73);
+          else if(mod(v,3.)!=0.)q.y+=.044*fract(v*.73); // flat under a cap
         }
         q*=.9+.17*fract(v*.37);
         q.z*=.92+.18*fract(v*.61);
@@ -238,7 +238,7 @@
       if(part==6.&&mat.w==1.)colour=tint*mix(vec3(.12,.15,.18),vec3(.49,.29,.12),fract(v*.49));
       if(part==6.&&mat.w==2.)colour=SHIRT[(i+3)%8]*.78;
       // Short sleeves, short trousers, a coat's own colour, and what has a colour of its own (eyes, spectacles).
-      if(part==6.&&mat.y!=0.&&pos.y<1.2&&mod(v,4.)==2.&&mod(v,9.)!=5.||part==7.&&mat.y!=0.&&pos.y>.12&&pos.y<.5&&mod(v,11.)==6.)colour=mix(vec3(.93,.76,.62),vec3(.38,.25,.17),fract(v*.618+.17));
+      if(part==6.&&mat.y!=0.&&pos.y<1.2025&&mod(v,4.)==2.&&mod(v,9.)!=5.||part==7.&&mat.y!=0.&&pos.y>.12&&pos.y<.5025&&mod(v,11.)==6.)colour=mix(vec3(.93,.76,.62),vec3(.38,.25,.17),fract(v*.618+.17));
       if(part==6.&&mod(v,9.)==5.&&mat.w!=1.&&mat.w!=2.)colour=mix(vec3(.34,.27,.2),vec3(.16,.19,.27),fract(v*.29))*(mat.w==5.?vec3(1.):tint);
       if(part==7.&&mat.w==3.)colour=SHIRT[(i+5)%8]*.8;
       if((part==5.||part==7.)&&(mat.w==9.||mat.w==4.))colour=tint;
@@ -458,7 +458,7 @@
             // CITY ASPHALT (2.0): crack networks in places, darker patches of newer asphalt, the polished tyre paths and the
             // oil line down the middle of the lane.
             float field=smoothstep(.5,.64,noise(p.xz*.045+7.));
-            float crack=(1.-smoothstep(.006,.02+fp*.5,abs(noise(p.xz*.42)-.5)))*field*mgVis(.35,fp);
+            vec2 cw=p.xz+.8*vec2(noise(p.xz*1.3),noise(p.zx*1.3+7.))+.16*vec2(noise(p.xz*6.1+3.),noise(p.zx*6.1));float cn=noise(cw*.42)-.5,crack=(1.-smoothstep(.006,.022+fp*.6,abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5)))*field*mgVis(.35,fp); // metres to the crack
             vec2 cell=floor(p.xz/vec2(3.2,2.4));
             float patchy=step(.9,fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453))*smoothstep(.55,.7,noise(p.xz*.03));
             float tyres=exp(-pow((edge+1.05)/.35,2.))+exp(-pow((edge+2.75)/.35,2.));
@@ -1683,7 +1683,7 @@
       .is-trip .talk header,.is-trip .city-panel header{display:flex;align-items:baseline;gap:9px}
       .is-trip .talk header b{font-size:16px}.is-trip .talk-trade{color:#a9c4b8;font-size:13px;flex:1}
       .is-trip .talk .talk-end,.is-trip .city-panel .city-shut{height:32px;min-width:32px;padding:0;border:0;background:none;align-self:center}
-      .is-trip .talk-line{margin:6px 0 12px;min-height:3em}
+      .is-trip .talk-line{margin:4px 0 10px;min-height:1.5em}
       .is-trip .talk-choices{display:flex;flex-wrap:wrap;gap:7px}.is-trip .talk-choices button{height:auto;min-height:36px;padding:6px 12px;font-size:14px;text-align:left}
       .is-trip .talk-choices kbd{font:12px ui-monospace,monospace;color:#a9c4b8;margin-right:7px}
       @media(pointer:coarse){.is-trip .talk-choices kbd{display:none}.is-trip .talk-choices button{min-height:42px}}
@@ -1691,6 +1691,7 @@
       .is-trip .city-panel{position:absolute;right:14px;top:78px;bottom:78px;width:min(330px,calc(100% - 28px));box-sizing:border-box;display:flex;flex-direction:column;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:12px 14px;z-index:7;color:#eef5f0;font:13px system-ui}
       .is-trip .city-panel[hidden],.is-trip .talk[hidden]{display:none}.is-trip .city-panel header b{flex:1;font-size:15px}
       .is-trip .city-rows{flex:1;overflow:auto;overscroll-behavior:contain;padding-right:4px}.is-trip .city-rows summary{padding:9px 0;font-weight:600;cursor:pointer}
+      .is-trip .city-rows output,.is-trip.ozn-hud-on .city-rows output{display:inline;position:static;transform:none;width:auto;min-width:0;padding:0;margin:0;background:none;border:0;box-shadow:none;font:inherit;color:#eef5f0;text-align:right}
       .is-trip .city-rows .cc-row{font-size:13px;color:#cfe0d7;margin:8px 0}.is-trip .city-rows .cc-row select,.is-trip .city-rows .cc-row input[type=number]{height:32px;font-size:13px;max-width:170px;box-sizing:border-box}
       .is-trip .city-note{margin:8px 0;min-height:2.6em;color:#a9c4b8;line-height:1.35}.is-trip .city-panel footer{display:flex;gap:8px}.is-trip .city-panel footer button{flex:1;height:40px;font-size:13px}
       .is-trip button:disabled{opacity:.5;cursor:default}
@@ -1720,11 +1721,11 @@
       <label class="altitude-target"><input class="alt-value" type="number" inputmode="decimal" min="0" max="12000" step="1" aria-label="Target altitude in metres"> m</label>
       <button class="hover" title="Stop forward flight and capture current altitude">Hover</button>
     </div>
+    <output></output>
     <button class="talk-open" type="button" hidden></button>
     <section class="talk" role="dialog" aria-label="Conversation" hidden><header><b class="talk-who"></b><span class="talk-trade"></span><button class="talk-end" type="button" aria-label="End the conversation">✕</button></header><p class="talk-line" aria-live="polite"></p><div class="talk-choices"></div></section>
     <button class="city-open" type="button" aria-expanded="false" title="Change this city: its style, its people, its streets" hidden>City</button>
-    <section class="city-panel" aria-label="City settings" hidden><header><b>This city</b><button class="city-shut" type="button" aria-label="Close city settings">✕</button></header><div class="city-rows"></div><p class="city-note" role="status"></p><footer><button class="city-undo" type="button" disabled>Undo</button><button class="city-apply" type="button" disabled>Rebuild the city</button></footer></section>
-    <output></output>`;
+    <section class="city-panel" aria-label="City settings" hidden><header><b>This city</b><button class="city-shut" type="button" aria-label="Close city settings">✕</button></header><div class="city-rows"></div><p class="city-note" role="status"></p><footer><button class="city-undo" type="button" disabled>Undo</button><button class="city-apply" type="button" disabled>Rebuild the city</button></footer></section>`;
     document.body.append(d);d.showModal();
     activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');

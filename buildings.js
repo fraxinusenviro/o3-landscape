@@ -57,7 +57,7 @@
     else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
     else if(k>12.5){ // a street: worn asphalt, cracked in places, its gutters (info: m in from the edge, m across, half its width)
       float fp=max(fwidth(p.x),fwidth(p.z)),a=noise(p.xz*.045+7.),w=noise(p.xz*.9);if(bkOn>.5)c=skin(c,10.,p.xz*1.9,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.3);
-      c*=.93+.14*w;float cn=noise(p.xz*.42)-.5,cm=abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5);c*=1.-.38*(1.-smoothstep(.006,.022+fp*.6,cm))*smoothstep(.5,.64,a)*mgVis(.35,fp); // cm: metres to the crack
+      c*=.93+.14*w;vec2 cw=p.xz+.8*vec2(noise(p.xz*1.3),noise(p.zx*1.3+7.))+.16*vec2(noise(p.xz*6.1+3.),noise(p.zx*6.1));float cn=noise(cw*.42)-.5,cm=abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5);c*=1.-.38*(1.-smoothstep(.006,.022+fp*.6,cm))*smoothstep(.5,.64,a)*mgVis(.35,fp); // cm: metres to the crack
       float q=info.x;c*=1.-.07*(exp(-pow((q-1.05)/.35,2.))+exp(-pow((q-2.75)/.35,2.)))-.12*exp(-pow((q-1.9)/.25,2.))*noise(p.xz*.6);
     }
     return c;
@@ -74,7 +74,7 @@
     vec2 tan2=abs(n.y)>.98?vec2(1.,0.):normalize(vec2(-n.z,n.x)+vec2(1e-6));
     float along=dot(p.xz,tan2);
     float fam=floor(info.z/8.+.01);
-    float up=p.y-info.x,seed=info.y,mat=info.z-8.*fam;
+    float up=p.y-info.x,seed=floor(info.y*4096.+.5)/4096.,mat=info.z-8.*fam;
     float age=noise(vec2(along*.38,p.y*.51));
     vec3 stone=mix(vec3(.84,.82,.76),c*1.12,.25);
     if(part<.5){

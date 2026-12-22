@@ -287,8 +287,15 @@ function layersNewTerrain() { if (LAYERS.loading) { LAYERS.loading.abort(); LAYE
     L.roads = S.proc.roads;
     for (const b of LAYERS.buildings) HRDEMGis.fillPolygon(b.rings,L.n,L.width,L.depth,k=>{ L.built[k]=255; });
     for (const r of L.roads) {
-      HRDEMGis.strokeLine(r.line,r.half,L.n,L.width,L.depth,L.road);
-      if (r.paved) HRDEMGis.strokeLine(r.line,r.half*.7,L.n,L.width,L.depth,L.hard);
+      const walk=S.proc.town&&r.paved&&!r.bridge?2.8:0; // a city street with its sidewalks: nothing grows through them
+      HRDEMGis.strokeLine(r.line,r.half+walk,L.n,L.width,L.depth,L.road);
+      if (r.paved) HRDEMGis.strokeLine(r.line,walk?r.half+walk:r.half*.7,L.n,L.width,L.depth,L.hard);
+    }
+    // The ground of the centre, market, port, industry and civic quarters is paved, as the City Explorer paves it.
+    const C=S.proc.town?.city;if(C?.zones&&S.proc.seaOrigin){
+      const paved=new Set(['centre','market','port','industrial','civic']),[ox,oz]=S.proc.seaOrigin,span=S.proc.town.span;
+      for(let j=0,k=0;j<L.n;j++)for(let i=0;i<L.n;i++,k++){const x=(i/(L.n-1)-.5)*L.width+ox,z=(j/(L.n-1)-.5)*L.depth+oz,c=Math.floor((x+span/2)/C.gc),q=Math.floor((z+span/2)/C.gc);
+        if(c>=0&&q>=0&&c<C.G&&q<C.G&&paved.has(C.districts[C.zones[q*C.G+c]])&&!L.hard[k])L.hard[k]=(L.pave=L.pave||new Uint8Array(L.n*L.n))[k]=255;}
     }
   }
   PINS.open = null; loadPins(); if (typeof paintNewTerrain === 'function') paintNewTerrain(); }

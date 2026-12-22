@@ -23,10 +23,10 @@
  * Tested in test/herotrees.test.js. */
 (function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneHero = M; })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const PER_PRESET = { battery: 0, balanced: 4, quality: 6, ultra: 8 };
+  const PER_PRESET = { battery: 0, tablet: 0, balanced: 4, quality: 6, ultra: 8 };
   const RANGE = 30, MARGIN = 4, CAP_BYTES = 60 * 1024 * 1024;
   // The Scene Editor: by preset; range and memory cap on a desktop, and on a touch device or iPad.
-  const SCENE_PER_PRESET = { battery: 0, balanced: 8, quality: 12, ultra: 16 }, SCENE_RANGE = 60, SCENE_CAP = 160 * 1024 * 1024;
+  const SCENE_PER_PRESET = { battery: 0, tablet: 0, balanced: 8, quality: 12, ultra: 16 }, SCENE_RANGE = 60, SCENE_CAP = 160 * 1024 * 1024;
   const SCENE_TOUCH = { n: 3, range: 40 }, SCENE_NEAR = 90, SCENE_NEAR_TOUCH = 60;
 
   function budget(o) {

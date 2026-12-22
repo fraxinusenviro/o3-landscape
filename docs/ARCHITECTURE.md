@@ -51,6 +51,9 @@ Capability comparison. **Bold** marks the strongest implementation of each.
 |---|---|---|---|
 | Terrain LOD | `TerrainLOD`: 64² chunks, 5 levels, screen-space error ≈1.5 px, stitched, no morph; rings beyond the square | planar quadtree by distance and height above ground, hysteresis, geomorph, skirts | **cube-sphere quadtree, screen-space, hysteresis, geomorph, skirts, parent drawn until children are ready** |
 | Ground material | photo array, `untiled()` anti-repeat, planar mapping, substrate raster | the planet's prepared photos (`naturekit.js`): two orientations, height-blended, normals, rock on steep land | **triplanar, stochastic sampling, height-blended photos, three scales, footprint fading** |
+| City buildings, furniture and works (2.3) | the City Explorer's own: `buildings.js` materials in `layers.js` `drawBuildings`; `studiocity.js` lays the streets, `cityworks.js` the furniture, lines and plants | `osm.js` mesh dressed by `buildings.js`; `cityworks.js` | — |
+| Cars and people of a city (2.3) | — | `cityactivity.js` moves them, `carpack.js` holds the scanned cars, `citypeople.js` who they are and what they say | — |
+| Vehicles whose file is the driver's (2.3) | `ownvehicle.js` | `ownvehicle.js` | `ownvehicle.js` |
 | Grass and ground cover | **`grass.js` and `groundcover.js`: painted, ecological, substrate-driven** | the planet's grass rings and cover plants (`naturekit.js`), placed by `islandtravel.js` | grass rings |
 | Trees near | **`VegTrees` via `veg/worker.js`, three mesh LODs, shrubs, snags** | the planet's (`naturekit.js`): 20 kinds, three variants, three LODs, within 122 m | `VegTrees` via `veg/worker.js` |
 | Trees far | nothing beyond the square | the planet's three-view impostors to 1.75 km (`naturekit.js`) | **`OzoneForest` layer: screen-pixel tiers, three-view impostors, worker-built** |

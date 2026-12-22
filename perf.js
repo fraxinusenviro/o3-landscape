@@ -21,12 +21,17 @@ const PERF = (() => {
   const KEY = 'ozone.perf', coarse = matchMedia('(pointer:coarse)').matches;
   const PRESETS = {
     battery: { label: 'Battery saver', scale: 0.65, adaptive: true, target: 30, cap: 30, idle: true, lod: 0.6, msaa: 2, ao: false, cascades: false, pxCap: 1.5 },
+    tablet: { label: 'Tablet', scale: 0.87, adaptive: true, target: 45, cap: 0, idle: true, lod: 0.75, msaa: 4, ao: false, cascades: true, pxCap: 1.5 }, // the City Explorer's resolution on the same screen, its close shadows, and no 30-frame cap
     balanced: { label: 'Balanced', scale: 1, adaptive: true, target: 50, cap: 0, idle: true, lod: 0.85, msaa: 4, ao: true, cascades: true, pxCap: 2 },
     quality: { label: 'Quality', scale: 1, adaptive: false, target: 60, cap: 0, idle: false, lod: 1, msaa: 4, ao: true, cascades: true, pxCap: 2 },
     ultra: { label: 'Ultra', scale: 1, adaptive: false, target: 60, cap: 0, idle: false, lod: 1.35, msaa: 8, ao: true, cascades: true, pxCap: 3 },
   };
-  const cfg = Object.assign({ preset: coarse ? 'battery' : 'balanced' }, PRESETS[coarse ? 'battery' : 'balanced']);
+  // A touch screen the size of a tablet starts on Tablet, a phone on Battery saver. (Until 2.3 both started on Battery saver, which
+  // drew the Studio at 65 % with no close shadows: a tablet that has only ever had that is moved over, once.)
+  const big = coarse && typeof screen !== 'undefined' && Math.min(screen.width, screen.height) >= 700, FIRST = big ? 'tablet' : coarse ? 'battery' : 'balanced';
+  const cfg = Object.assign({ preset: FIRST }, PRESETS[FIRST]);
   let fresh = true; try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k && typeof k === 'object') { fresh = false; for (const n in cfg) if (typeof k[n] === typeof cfg[n]) cfg[n] = k[n]; } } catch (e) { /* no storage */ }
+  if (big && cfg.preset === 'battery') try { if (!localStorage.getItem(KEY + '.tablet')) { Object.assign(cfg, PRESETS.tablet, { preset: 'tablet' }); localStorage.setItem(KEY + '.tablet', '1'); delete cfg.label; localStorage.setItem(KEY, JSON.stringify(cfg)); } } catch (e) { /* no storage */ }
   delete cfg.label;
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
   const P = { cfg, PRESETS, adapt: 1, lodBias: cfg.lod, lastDraw: 0, lastInput: performance.now(), frames: [], cpu: [], fps: 0, ms: 0, lastChange: 0, ceiling: 1, ceilingUntil: 0, probe: null, idleNow: false };

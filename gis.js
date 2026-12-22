@@ -233,7 +233,9 @@
     for (let k = 0; k < n * n; k++) {
       const st = stand[k] >= 0 ? stands[stand[k]] : null, w = st ? weights(st) : {};
       const peat = Math.max(w.peat || 0, wet[k] / 255), r = road[k] / 255, h = hard[k] / 255;
+      const slab = land.pave && land.pave[k]; // a city quarter's paved ground (layers.js): slabs, not asphalt
       const o = k * 4, q = (v) => Math.round(clamp(v || 0, 0, 1) * 255);
+      if (slab) { C[o + 2] = 255; continue; }
       A[o] = q(peat); A[o + 1] = q(w.rock); A[o + 2] = q(w.field); A[o + 3] = q(w.slash);
       B[o] = q(h); B[o + 1] = q(Math.max(w.gravel || 0, r * (1 - h))); B[o + 2] = q(w.needle); B[o + 3] = q(w.leaf);
       C[o] = q(w.heath); C[o + 1] = q(w.brush); C[o + 2] = q(w.urban); C[o + 3] = q(w.crop);

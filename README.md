@@ -94,6 +94,32 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.3.0: Cities to live in, and a Studio that looks like them
+
+- **People to talk to** (`citypeople.js`). On foot in a city, step up to someone and press `E` (or the **Talk to …** button). They
+  have a name, a trade and a manner, will chat, tell a short tale, or point you to a real place nearby; `1`–`9` choose what to
+  say, `Esc` ends it. **Most people here are** sets the tone when you make the city: polite, chatty, gruff, eccentric, unhinged, or
+  one drawn at random. Just over half the town has it; every other manner is there too.
+- **Change the city from inside it.** The **City** button opens the settings in the scene: architectural style, tallest
+  building, trees and parks, street furniture, people, traffic, transit and more. **Rebuild the city** puts you back where you
+  stood, facing the same way; **Undo** returns the last one.
+- **Buildings** (`buildings.js`): photographed clapboard, shingle, brick, stucco, stone and roofing with their relief, windows set
+  into the wall, and light that tells a wall facing the sun from one it rakes and one turned from it. Asphalt, sidewalks and a
+  new gravel photograph with real depth to it.
+- **Street furniture and works** (`cityworks.js`): benches, bins, dumpsters, planters, signs, hydrants, cones and road works, news
+  boxes, bus shelters, billboards; power poles and lines, a power plant with smokestacks and a cooling tower, a substation,
+  transmission towers and lines, and sewage lagoons.
+- **Traffic** (`carpack.js`): ten passenger cars and ten service vehicles (police, ambulance, fire engine, garbage truck, buses …)
+  by Comrade1280, in many colours.
+- **Two more vehicles to drive.** The **Subaru WRX STI**, and the **BMW 1M**. The BMW's licence lets you use the model but does not let
+  this site hand it out, so the first time you choose it you are asked for your own copy (the `.glb` of
+  [“AC - Bmw 1m [FREE]”](https://sketchfab.com/3d-models/ac-bmw-1m-free-f0ac8fa9bf1e4d79a03a4a3ea6d24afa) by Meshava). It is
+  kept in your browser and sent nowhere (`ownvehicle.js`).
+- **Studio.** A city opened in Studio now has its streets, sidewalks, furniture and works (`studiocity.js`), lit by the same
+  light as the city and the planet. Cloud shade no longer darkens the ground under a broken sky, and the shadows that follow the
+  camera hold still as it moves. A tablet starts on a new **Tablet** quality in place of Battery saver: a sharper picture, close
+  shadows and no cap at 30 frames a second. One that was on Battery saver is moved over once; Settings ▸ Performance changes it back.
+
 ### 2.2.1: Lighter trees you can see into
 
 - The lighter tree models, which a phone or an iPad draws even beside you, carry a solid mass inside the crown to stand in for
@@ -3167,7 +3193,8 @@ each), not the CPU, so the levers are the number of pixels and what each one cos
 | Preset | Resolution | Holds | Detail | Anti-aliasing | Other |
 |---|---|---|---|---|---|
 | Battery saver | 65 % of the window, at most 1.5× pixel ratio | 30 fps cap | 0.6× | 2× MSAA | no ambient occlusion, one shadow cascade, 30 fps when still |
-| **Balanced** (default; Battery saver on touch devices) | 100 %, adaptive | about 50 fps | 0.85× | 4× | 30 fps when still |
+| Tablet (default on a tablet) | 87 %, at most 1.5× pixel ratio, adaptive | about 45 fps | 0.75× | 4× MSAA | no ambient occlusion, the close shadow cascades |
+| **Balanced** (default; Battery saver on a phone) | 100 %, adaptive | about 50 fps | 0.85× | 4× | 30 fps when still |
 | Quality | 100 %, fixed | as fast as it goes | 1× | 4× | — |
 | Ultra | 100 %, up to 3× pixel ratio | as fast as it goes | 1.35× | 8× | — |
 

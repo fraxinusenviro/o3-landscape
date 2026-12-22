@@ -79,3 +79,26 @@ test('let go of the throttle, a vehicle slows to a stop on its own (no cruise co
   follow(c, 1 / 30, 20, 0); assert.ok(c.v < 6, 'coasting 20 s from ' + v0.toFixed(1) + ' m/s left ' + c.v.toFixed(1));
   follow(c, 1 / 30, 15, 0); assert.ok(Math.abs(c.v) < 0.5, 'and then it stands: ' + c.v.toFixed(2));
 });
+
+test('gravel batches are stable on graded lanes and leave paved roads clear', () => {
+  const w = PL.make({ seed:42, roads:1 }), hydro = w.hydroData(), roads = hydro.roads;
+  // The generated network on this seed is paved. Give a single link a gravel surface.
+  const i = 1200, up = [...roads.P.slice(i*3,i*3+3)];
+  w.setWater(hydro);
+  const sites = () => {
+    const points = [];
+    w.roads.gravelSites(up, (u,h,dir,grade,r) => points.push([u,h,dir,grade,r]));
+    return points;
+  };
+  assert.equal(sites().length,0);
+  roads.K[w.roads.lineOf(i)] = 1;
+  w.setWater(hydro);
+  const a = sites();
+  assert.ok(a.length > 20);
+  assert.deepEqual(sites(),a);
+  for (const [u,h,dir,grade,r] of a) {
+    const q = w.roads.ask(...u);
+    assert.ok(q.kind===1 && !q.bridge && q.d < q.w/2 && Math.abs(q.h-h)<1e-6);
+    assert.ok(Number.isFinite(grade) && r>=0 && r<1 && Math.abs(Math.hypot(...dir)-1)<1e-6);
+  }
+});

@@ -42,6 +42,19 @@
       world.y+=swell.x*(1.-smoothstep(115.,320.,length(world-eye)));
     }
     if(kind==1)weights=vec4(mat.xyz,buildingPart);
+    if(kind==13){
+      // Small ground patches share the Studio geometry. species is the
+      // terrain gradient, so both the bases and the normals follow the slope.
+      float fade=1.-smoothstep(8.,12.,length(tree.xyz-eye));
+      if(fade<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
+      float angle=fract(dot(tree.xz,vec2(7.13,3.71)))*6.2831853;
+      mat2 turn=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+      vec3 q=pos*tree.w*fade;
+      q.xz=turn*q.xz;q.y+=dot(q.xz,species)+.004;
+      world=tree.xyz+q;
+      data.xz=turn*data.xz-species*data.y;
+      colour*=.88+.22*fract(angle*2.7);
+    }
     if(kind==10){
       float a=species.y*6.2831853;
       mat2 yaw=mat2(cos(a),sin(a),-sin(a),cos(a));
@@ -131,21 +144,39 @@
     }
     if(kind==12){
       // Street life (cityactivity.js): a car, person, bus, tram or lamp at tree.xyz turned to heading tree.w; species is
-      // its variant and its walking phase (below zero: standing). mat: part, swing, glow, gloss.
+      // its variant and walk phase (negative at rest) or wheel rotation. mat: part, swing, glow, gloss.
       if(length(tree.xyz-eye)>480.){gl_Position=vec4(0.,0.,2.,1.);return;}
       float part=mat.x,v=species.x;
       mat2 yaw=mat2(cos(tree.w),sin(tree.w),-sin(tree.w),cos(tree.w));
       vec3 q=pos;
       if(part>4.5&&part<7.5){
-        if(mat.y!=0.&&species.y>=0.){
-          // Rotate about hip or shoulder, lifting the trailing foot on recovery.
-          bool leg=part>6.5;
-          float phase=species.y,angle=.39*sin(phase)*mat.y;
-          mat2 swing=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
-          vec2 pivot=vec2(0.,leg?.865:1.38);
-          q.xy=pivot+swing*(q.xy-pivot);
-          data.xy=swing*data.xy;
-          if(leg)q.y+=max(0.,cos(phase)*mat.y)*.085*(1.-smoothstep(.1,.85,pos.y));
+        // Some variants carry a pack or wear a cap. Cull whole accessories.
+        if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)){
+          gl_Position=vec4(0.,0.,2.,1.);return;
+        }
+        if(species.y>=0.){
+          float phase=species.y,lead=cos(phase)*mat.y;
+          float lift=max(0.,-sin(phase)*mat.y);
+          float bob=.029*sin(phase)*sin(phase);
+          q.y+=bob*smoothstep(.1,.86,pos.y);
+          q.z+=.021*sin(phase)*smoothstep(.08,.84,pos.y);
+          if(part>6.5&&mat.y!=0.){
+            // Move the supporting shoe back at road speed. On recovery
+            // lift the heel and bring the knee ahead of the toe.
+            float f=fract(phase/6.2831853+(mat.y<0.?.5:0.));
+            float reach=f<.5?1.-4.*f:2.*smoothstep(.5,1.,f)-1.;
+            float foot=1.-smoothstep(.11,.875,pos.y);
+            float knee=1.-smoothstep(.0,.38,abs(pos.y-.44));
+            q.x+=.365*reach*foot+.145*knee*lift;
+            q.y+=lift*foot*(.103-.23*pos.x);
+          }else if(mat.y!=0.){
+            float angle=.43*lead;
+            mat2 swing=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+            vec2 pivot=vec2(0.,1.38);
+            q.xy=pivot+swing*(q.xy-pivot);
+            q.x+=.09*max(lead,0.)*(1.-smoothstep(.8,1.15,pos.y));
+            data.xy=swing*data.xy;
+          }
         }
         if(part>6.5&&pos.y>1.5&&tint.r<.8){
           if(pos.y<1.6)q.y-=.235*step(.57,fract(v*.43));
@@ -153,6 +184,12 @@
         }
         q*=.9+.17*fract(v*.37);
         q.z*=.92+.18*fract(v*.61);
+      }
+      if(part==2.&&mat.y!=0.&&species.y>0.){
+        float a=-species.y;
+        mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
+        vec2 hub=vec2(mat.y,.34);
+        q.xy=hub+spin*(q.xy-hub);data.xy=spin*data.xy;
       }
       if(part<4.5&&v>7.5&&v<15.5){
         // Extend the wheelbase without stretching the wheels. A taller, longer roof for estates.
@@ -176,7 +213,9 @@
       if(part>4.5&&part<7.5)colour*=tint;
       if(part>6.5&&part<7.5&&pos.y>1.5&&tint.r<.8)
         colour=mix(vec3(.075,.052,.04),vec3(.79,.57,.32),pow(fract(v*.38),2.));
-      weights=vec4(mat.z,mat.w,0.,0.);
+      if(part==6.&&mat.w==1.)colour=tint*mix(vec3(.12,.15,.18),vec3(.49,.29,.12),fract(v*.49));
+      if(part==6.&&mat.w==2.)colour=SHIRT[(i+3)%8]*.78;
+      weights=vec4(mat.z,part==6.?0.:mat.w,0.,0.);
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
@@ -199,6 +238,9 @@
   uniform vec3 cityBox;
   ${root.OzoneMidground.GLSL}
   uniform vec3 eye,lens;
+  // Ground contact and dipped beams for a driven wheeled vehicle.
+  uniform vec4 carPose;  // x, ground y, z, body pitch
+  uniform vec4 carSize;  // right axis in xz, half-track, half-length
   uniform vec3 keyLight, skyTop, horizon, sceneLight;
   uniform float daylight;
   uniform vec4 rot;
@@ -368,7 +410,7 @@
     vec3 p=delta+eye,c=colour,view=normalize(-delta);
     vec3 sun=keyLight;
     if(kind==1)n=normalize(weights.xyz);
-    if(kind==7||kind==10||kind==12)n=normalize(data);
+    if(kind==7||kind==10||kind==12||kind==13)n=normalize(data);
     vec3 finishLight=vec3(0.);
     float d=length(delta),light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun));
     if(kind==0||kind==6){
@@ -582,6 +624,25 @@
       float rib=1.-smoothstep(.03,.25,abs(weights.x));
       c*=.89+.18*rib+.1*weights.y;
       light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
+    }
+    if(carSize.w>0.&&(kind==0||kind==9||kind==13)){
+      vec3 offset=p-carPose.xyz;
+      vec2 side=carSize.xy;
+      float across=abs(dot(offset.xz,side)),along=dot(offset.xz,vec2(side.y,-side.x));
+      float above=offset.y-along*carPose.w;
+      // Soft footprint on the surface itself, including kerbs and gravel.
+      vec2 body=vec2(across,abs(along))/carSize.zw;
+      float contact=(1.-smoothstep(.64,1.24,length(max(body-.1,vec2(0.)))))*(1.-smoothstep(.38,1.1,abs(above)));
+      light*=1.-.56*contact;glow*=1.-.56*contact;
+      float reach=along-carSize.w;
+      if(night>0.&&reach>0.&&reach<30.&&across<11.){
+        float spread=.43+.31*reach;
+        vec2 lamp=vec2(across-carSize.z*.72,across+carSize.z*.72)/spread;
+        vec2 cones=exp(-lamp*lamp*1.8);
+        float beam=dot(cones,vec2(.64))*smoothstep(.1,2.,reach)*(1.-smoothstep(12.,30.,reach));
+        beam*=1.-smoothstep(.6,1.4+.07*reach,abs(above));
+        glow+=vec3(1.,.94,.8)*c*beam*night*max(n.y,0.);
+      }
     }
     float fogK=smoothstep(.05,1.,d/lens.z);
     frag=vec4(mix(c*light*sceneLight+finishLight,haze,fogK)+glow*(1.-fogK*.8),1.);
@@ -797,7 +858,7 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const U={};for(const name of ['eye','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt'])U[name]=gl.getUniformLocation(prog,name);
+    const U={};for(const name of ['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt'])U[name]=gl.getUniformLocation(prog,name);
     function buffer(target,array){
       const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,array,gl.STATIC_DRAW);return b;
     }
@@ -894,6 +955,18 @@
     }):[];
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
+    const floor=root.OzoneGroundcover&&surface.floorBlock?[
+      ['grit',.51,.48,.43],['leaves',.45,.32,.16],['needles',.38,.28,.16],['twigs',.32,.23,.15]
+    ].map(([name,r,g,b])=>{
+      const patch=root.OzoneGroundcover.patch(name),verts=new Float32Array(patch.i.length*T.PROP_STRIDE);
+      patch.i.forEach((index,j)=>{
+        const k=index*8,v=patch.v,shade=v[k+6]*(.76+.46*v[k+7]);
+        verts.set([v[k],v[k+1],v[k+2],r*shade,g*shade,b*shade,v[k+3],v[k+4],v[k+5]],j*T.PROP_STRIDE);
+      });
+      const mesh=make(verts,grid),instances=buffer(gl.ARRAY_BUFFER,new Float32Array(0));
+      attr(3,4,6,0);attr(4,2,6,4);gl.vertexAttribDivisor(3,1);gl.vertexAttribDivisor(4,1);
+      return {...mesh,instances,vertices:patch.i.length,count:0};
+    }):[];
     // One instanced mesh per kind of street life, each with its own instance buffer (x, y, z, heading, variant, phase).
     const street=life?(()=>{
       const M=root.OzoneCityActivity.meshes(),one=(verts,source)=>{
@@ -1056,8 +1129,8 @@
     }
     /* THE WALKER SEEN (2.0). On foot with the third-person view on, the figure chosen (figure.js: the Trail rider, the
      * trooper…) walks where the eye is: idle standing, its walk and its run blended by the speed and paced by the ground
-     * covered, so its feet keep to the ground; facing the way the eye looks, its soles on the ground (the kerb included). */
-    const gait={amp:0,dist:0,idle:0,t:0};
+     * covered, so its feet keep to the ground; facing the direction of travel, its soles on the ground (the kerb included). */
+    const gait={};
     function walkerBack(s){
       let b=4.2;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
       for(let d=.6;d<=4.2;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25)){b=Math.max(.6,d-.4);break;}
@@ -1065,14 +1138,19 @@
     }
     function drawWalker(s,time){
       const F=root.OzoneFigure,M=F&&s.riderModel?.();if(!M)return;
-      const dt=gait.t?Math.min(.1,(time-gait.t)/1000):0;gait.t=time;
-      const v=Math.abs(s.speed||0),C=M.clips,pace=M.spec.pace||1.4*(M.tall*M.scale)/1.8;
-      gait.amp+=((v>.15?1:0)-gait.amp)*Math.min(1,dt*8);gait.dist+=v*dt;gait.idle+=dt;
-      const run=Math.max(0,Math.min(1,(v-NAV.WALK*1.2)/(NAV.RUN-NAV.WALK*1.2))),cyc=gait.dist/(pace*(1+run*.6)),ph=cyc-Math.floor(cyc),it=gait.idle%C.idle.dur;
-      F.skin(M,[[C.idle,it,1-gait.amp],[C.walk,(ph+C.walk.lead)%1*C.walk.dur,gait.amp*(1-run)],[C.run,(ph+C.run.lead)%1*C.run.dur,gait.amp*run]],false,null,{amp:gait.amp,run,idle:C.idle,t:it});
+      const dt=gait.t==null?0:(time-gait.t)/1000;
+      const dx=s.x-gait.x,dz=s.z-gait.z,moved=dt>0?Math.hypot(dx,dz):0;
+      if(!dt||dt>.25)gait.heading=s.yaw;
+      else if(moved>.0001){
+        const turn=Math.atan2(dx,-dz)-gait.heading;
+        gait.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-12*dt));
+      }
+      gait.x=s.x;gait.z=s.z;gait.t=time;
+      NAV.advanceGait(gait,moved,dt,M);
+      const sole=F.poseGait(M,gait);
       const k=M.scale,foot=s.y-NAV.EYE; // the walker's floor: the ground, a kerb, a bridge deck, the top of a jump
       gl.uniform1i(U.kind,7);
-      drawSkinned(M,RIG.islandAxes(s.yaw,0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-M.foot*k,0]});
+      drawSkinned(M,RIG.islandAxes(gait.heading,0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-sole*k,0]});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,meta?{meta}:{});
@@ -1200,6 +1278,21 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
         gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(fronds[i]),gl.DYNAMIC_DRAW);
       });
+      if(floor.length){
+        const blocks=[];
+        if(full&&s.agl<16){
+          const x=Math.floor(s.x/8),z=Math.floor(s.z/8);
+          for(let i=x-2;i<=x+2;i++)for(let j=z-2;j<=z+2;j++)
+            blocks.push(get('floor/'+i+'/'+j,()=>({points:surface.floorBlock(i,j)})).points);
+        }
+        floor.forEach((mesh,k)=>{
+          const data=new Float32Array(blocks.reduce((n,b)=>n+b[k].length,0));
+          let at=0;
+          for(const block of blocks){data.set(block[k],at);at+=block[k].length;}
+          mesh.count=at/6;
+          if(mesh.count){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.instances);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);}
+        });
+      }
       if(rocks.length){
         const groups=rocks.map(()=>[]);
         if(full&&s.agl<80){
@@ -1284,6 +1377,10 @@
       const ex=s.x-(showVehicle?trail*Math.sin(s.yaw):back*Math.sin(s.yaw))+jx,ez=s.z+(showVehicle?trail*Math.cos(s.yaw):back*Math.cos(s.yaw));
       const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
       gl.uniform3f(U.eye,ex,ey,ez);
+      if(s.mode==='drive'&&!s.vehicle.walker){
+        gl.uniform4f(U.carPose,s.x,s.y-s.vehicle.eye[1],s.z,s.bodyPitch||0);
+        gl.uniform4f(U.carSize,Math.cos(s.yaw),Math.sin(s.yaw),s.vehicle.half[0],s.vehicle.half[1]);
+      }else gl.uniform4f(U.carSize,0,0,0,0);
       gl.uniform4f(U.rot,Math.cos(s.yaw),Math.sin(s.yaw),Math.cos(pitch),Math.sin(pitch));
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
       gl.uniform3f(U.lens,w/h,nearZ,farZ);
@@ -1332,6 +1429,11 @@
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
         gl.drawElementsInstanced(gl.TRIANGLES,farShape.indices.length,gl.UNSIGNED_SHORT,0,farCount);
+      }
+      gl.uniform1i(U.kind,13);
+      for(const m of floor)if(m.count){
+        gl.bindVertexArray(m.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,m.count);
       }
       gl.uniform1i(U.kind,10);
       for(const rock of rocks)if(rock.count){

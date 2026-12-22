@@ -87,6 +87,24 @@
   /** The key tips for a way of travelling in an environment, ending with the keys that change it. */
   function tips(env, mode) { const T = TIPS[env] || {}, t = T[mode]; if (!t) return ''; return t + ' · ' + modesOf(env).map((m) => keyOfMode(m) + ' ' + MODE_LABEL[m]).join(' · '); }
 
-  return { MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips,
+  // Advance by the current step only. Re-dividing total distance by the new
+  // stride would change the supporting foot whenever the walker accelerates.
+  function advanceGait(g, metres, dt, model) {
+    const seconds = dt > 0 && dt <= .25 ? dt : 0;
+    const distance = seconds && metres > 0 && metres <= seconds * 25 ? metres : 0;
+    const moving = distance > .0001;
+    const speed = moving ? distance / seconds : 0;
+    const pace = model?.spec?.pace || (model ? 1.46 * model.tall * model.scale / 1.8 : 1.46);
+    const t = Math.max(0, Math.min(1, (speed - WALK * .75) / (RUN * .75 - WALK * .75)));
+    const blend = t * t * (3 - 2 * t);
+    const cycles = Math.min(distance / (pace * (1 + 1.55 * blend)), seconds * (1.48 + .62 * blend));
+    g.phase = ((g.phase || 0) + cycles) % 1;
+    g.idleT = (g.idleT || 0) + seconds;
+    const ease = 1 - Math.exp(-seconds * (moving ? 12 : 10));
+    g.amp = (g.amp || 0) * (1 - ease) + (moving ? ease : 0);
+    g.run = (g.run || 0) * (1 - ease) + blend * ease;
+    return cycles;
+  }
+  return { advanceGait, MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips,
     ARROWS, arrows, SPACE, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
 });

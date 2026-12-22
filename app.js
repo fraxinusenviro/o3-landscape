@@ -25,7 +25,7 @@ if (!gl) {
 const N = 257;
 const S = { width:520, depth:520, heights:new Float32Array(N*N), min:0, max:100, rawMin:0, rawMax:100,
   seed:437, source:'demo', sourceLabel:'Synthetic · Wentworth-inspired', origin:[45.607,-63.548],
-  avatar:false, cruise:false, tobler:false, air:0, vy:0, stride:0, facing:0, nav:{jx:0,jy:0,hold:null}, tour:{pts:[],look:'path',speed:8,loop:false,playing:false,s:0,adding:false,agl:25,samples:null,rec:null},
+  avatar:false, cruise:false, tobler:false, air:0, vy:0, stride:0, gait:{phase:0,amp:0,run:0,idleT:0}, facing:0, nav:{jx:0,jy:0,hold:null}, tour:{pts:[],look:'path',speed:8,loop:false,playing:false,s:0,adding:false,agl:25,samples:null,rec:null},
   placed:[], placing:false, rocks:100, cloud:null, coverGround:true, ve:1, bare:false, shadows:true, photoGround:true, green:.7, xray:false, xrayKeep:.22, texScale:2.6, texContrast:1, hollowShade:1, detail:null, surf:null, smoothM:0, relief:2.5, deadwood:true, density:70, groundDensity:100, haze:true, deciduous:45, understorey:true, showWater:true, speed:4, hour:16, fog:750,
   mode:'walk', camera:{x:-80,y:40,z:170,yaw:-0.12,pitch:-0.12}, orbit:{x:0,z:0,y:60,dist:120},
   hydro:null, hgrid:null, mapped:null, chm:null, tops:null, canopy:'chm',
@@ -1840,7 +1840,9 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
     // Jump: a simple ballistic hop; the eye otherwise follows the ground with a little easing, and bobs with the stride in first person.
     if((k.has(' ')||k.has('space')||GP.jump)&&S.air<=0&&S.vy<=0)S.vy=4.4;
     if(S.air>0||S.vy>0){S.vy-=9.81*dt;S.air=Math.max(0,S.air+S.vy*dt);if(S.air===0)S.vy=0;}
-    S.stride+=moved*(S.speed>5?.9:1.5);const bob=!S.avatar&&moved?Math.sin(S.stride*2)*.035:0;
+    moved=Math.hypot(c.x-was[0],c.z-was[1]);
+    S.stride+=Math.PI*OzoneControls.advanceGait(S.gait,moved,dt,window.OzoneFigure?.current);
+    const bob=!S.avatar?Math.sin(S.stride*4)*.024*S.gait.amp:0;
     c.y=lerp(c.y,ground+2.05+S.air+bob,S.air>0?1:Math.min(1,dt*13));}
   else{if(!halt)c.y+=clamp((k.has('e')||hold==='up'?1:0)-(k.has('control')||k.has('c')||k.has('q')||hold==='down'?1:0)+GP.lift,-1,1)*step;c.y=Math.max(ground+2.1,c.y);c.y=Math.min(c.y,ground+600);}
 }
@@ -1892,7 +1894,7 @@ let BALL=null;const makeBall=()=>{const v=[],ix=[],A=14,B=9;for(let j=0;j<=B;j++
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
   for(const [nm,cnt,o] of[['aPos',3,0],['aNorm',3,12],['aUV',2,24]]){const loc=gl.getAttribLocation(modelProgram,nm);if(loc<0)continue;gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,cnt,gl.FLOAT,false,32,o);}
   const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,count:ix.length};};
-const AV={amp:0,last:0,breath:0,look:0};
+const AV={breath:0,look:0};
 /* Proportions of a 1.78 m adult (in metres, from the ground): ankle 0.085, knee 0.52, hip 0.95, waist 1.10, shoulder 1.46,
  * chin 1.56, crown 1.78. The body is drawn from tapered segments — each limb an upper bulk and a slimmer lower part, so a
  * thigh narrows to the knee and a calf swells behind the shin — around joints placed by the walk cycle:
@@ -1903,8 +1905,8 @@ function drawAvatar(proj,view,dt=.016){const on=S.mode==='walk'&&S.avatar&&!S.to
   const c=S.camera;commonUniforms(modelProgram,proj,view,0);const U=n=>gl.getUniformLocation(modelProgram,n);gl.uniform1f(U('uHasTex'),0);if(!BALL)BALL=makeBall();gl.bindVertexArray(BALL.vao);gl.disable(gl.CULL_FACE);
   const V3={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];},lerp:(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]};
   const {add,sub,mul,dot,cross,norm}=V3;
-  const h=S.facing,F=[Math.sin(h),0,-Math.cos(h)],R=[Math.cos(h),0,Math.sin(h)],moving=Math.abs(S.stride-AV.last)>1e-5;AV.last=S.stride;AV.amp=lerp(AV.amp,moving?1:0,Math.min(1,dt*8));
-  const amp=AV.amp,ph=S.stride*2,run=clamp((S.speed-2)/5,0,1),stepLen=lerp(.27,.48,run)*amp,thigh=.44,shin=.435,LEG=thigh+shin;
+  const h=S.facing,F=[Math.sin(h),0,-Math.cos(h)],R=[Math.cos(h),0,Math.sin(h)];
+  const {amp,run}=S.gait,ph=S.gait.phase*Math.PI*2,stepLen=lerp(.27,.48,run)*amp,thigh=.44,shin=.435,LEG=thigh+shin;
   AV.breath+=dt*(1.4+2.2*run*amp);const breath=Math.sin(AV.breath)*(1-amp*.6);
   // The head turns toward the view (within what a neck allows); the eye is behind the figure, so the view yaw is the look direction.
   let dl=((c.yaw-h+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;AV.look=lerp(AV.look,clamp(dl,-1,1)*.55,Math.min(1,dt*4));

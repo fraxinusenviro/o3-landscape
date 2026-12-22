@@ -91,6 +91,7 @@ void main(){
   }
   const PART = { road: 0, shoulder: 1, gutter: 2, curb: 3, boulevard: 4, sidewalk: 5 };
   function buildRoadMesh() {
+    window.roadGritBins = null;
     if (roadMesh.m) { gl.deleteVertexArray(roadMesh.m.vao); gl.deleteBuffer(roadMesh.m.vb); gl.deleteBuffer(roadMesh.m.ib); roadMesh.m = null; }
     if (S.viewSource) return; const v = [], idx = [], ve = S.ve, zr = S.min, SURF = { gravel: 0, paved: 1, chipseal: 2, dirt: 3 };
     const all = liveOps().filter((op) => op.type === 'road').map((op) => RD.result(op)).filter(Boolean);
@@ -110,7 +111,9 @@ void main(){
           const k = base + r * C + c; idx.push(k, k + C, k + 1, k + 1, k + C, k + C + 1); }
       }
     });
-    if (!idx.length) return; if (!roadProgram) roadProgram = makeProgram(roadV, roadF); loadRoadTextures();
+    if (!idx.length) return;
+    window.roadGritBins = window.OzoneGroundcover?.roadGrit(v, idx);
+    if (!roadProgram) roadProgram = makeProgram(roadV, roadF); loadRoadTextures();
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
     for (const [nm, c, o] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aAttr', 4, 24], ['aMark', 2, 40]]) { const l = gl.getAttribLocation(roadProgram, nm); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 48, o); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW); gl.bindVertexArray(null); roadMesh.m = { vao, vb, ib, count: idx.length };

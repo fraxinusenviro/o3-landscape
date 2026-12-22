@@ -860,7 +860,35 @@ function oceanCells(M, NB, Z) {
     }
     /** The bridges: each run of bridge points with the road's points either side of it, [[i0, …, i1], …]. */
     function bridges() { const out = []; for (let l = 0; l + 1 < L.length; l++) { let cur = null; for (let i = L[l]; i < L[l + 1]; i++) { if (B[i]) { if (!cur) { cur = [Math.max(L[l], i - 1)]; out.push(cur); } cur.push(i); } else if (cur) { cur.push(i); cur = null; } } } return out; }
-    return { ask, grade, inTile, bridges, lineOf: (i) => SEGL[i], data: Rd, width: (k) => ROAD_W[k], towns: Rd.T.length / 3, lines: L.length - 1, points: ns };
+    // Short, camera-local batches of gravel. Use the road's segment index
+    // and a fixed seed per segment so turning or reversing never moves a chip.
+    function gravelSites(up, emit) {
+      const [x,y,z] = up.map(v => v*R);
+      const segments = grid.get(key(Math.floor(x/G), Math.floor(y/G), Math.floor(z/G)));
+      if (!segments) return;
+      for (const i of segments) {
+        if (K[SEGL[i]] !== 1 || B[i] || B[i+1]) continue;
+        const a = [0,1,2].map(k => P[i*3+k]*R);
+        const d = [0,1,2].map(k => P[i*3+k+3]*R-a[k]);
+        const length = Math.hypot(...d);
+        if (!length || Math.hypot(a[0]-x,a[1]-y,a[2]-z) > length+21) continue;
+        const dir = d.map(v => v/length), side = [
+          (a[1]*dir[2]-a[2]*dir[1])/R,(a[2]*dir[0]-a[0]*dir[2])/R,(a[0]*dir[1]-a[1]*dir[0])/R
+        ];
+        let seed = Math.imul(i+1,2654435761);
+        const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        const rows = Math.ceil(length/.48), width = ROAD_W[1]-.46;
+        for (let j=0;j<rows;j++) for (let k=0;k<9;k++) {
+          const t=(j+rand())/rows, across=((k+rand())/9-.5)*width, variation=rand();
+          const px=a[0]+t*d[0]+side[0]*across, py=a[1]+t*d[1]+side[1]*across, pz=a[2]+t*d[2]+side[2]*across;
+          if ((px-x)**2+(py-y)**2+(pz-z)**2>19*19) continue;
+          const r=Math.hypot(px,py,pz), u=[px/r,py/r,pz/r], q=ask(...u);
+          if (q.line!==SEGL[i]||q.bridge||q.d>q.w*.5-.12) continue;
+          emit(u,q.h,dir,(H[i+1]-H[i])/length,variation);
+        }
+      }
+    }
+    return { gravelSites, ask, grade, inTile, bridges, lineOf: (i) => SEGL[i], data: Rd, width: (k) => ROAD_W[k], towns: Rd.T.length / 3, lines: L.length - 1, points: ns };
   }
   /** D-INFINITY ON AN IRREGULAR FAN (Tarboton 1997, generalised). A cell's n neighbours in its own tangent plane (xs, ys:
    *  metres east and north of it; dz: their height less its own), at any spacing and in any order (the cube-sphere's cells are

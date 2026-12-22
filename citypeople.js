@@ -4,8 +4,11 @@
  * TONE. Everyone has one of five manners, from polite to unhinged. A city has every kind; its setting `manner` (city.js) says
  * which most of its people have, and `random` picks that one from the city's own seed.
  *   OzoneCityPeople.majority(city)         → the tone most people here have
- *   OzoneCityPeople.meet(city, u)          → a person from a draw u (0–1): { name, tone, trade, … }
+ *   OzoneCityPeople.meet(city, u, role)    → a person from a draw u (0–1): { name, tone, trade, … }; role: `camp` or `street` for
+ *                                            someone who lives outdoors (citywear.js), who has a conversation of their own
  *   OzoneCityPeople.talk(person, place)    → { line, choices, choose(i), over }: the conversation; choose() moves it on
+ *   OzoneCityPeople.keys(line)             → [[from, to]] what in a line is worth finding again: the distances
+ * ONE WAY (2.4). About a third of people do not stop to be asked things (`brief`): they say one useful or odd thing and are over.
  * place: { town, street, hour, wet, heading (radians, 0 north), sights: [{ name, dx, dz }], colour } */
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCityPeople = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
@@ -17,15 +20,17 @@
   /** How many of each tone: over half have the city's own, the rest are spread over the others, the nearer ones likelier. */
   function mix(main) { const m = TONES.indexOf(main), w = TONES.map((_, i) => (i === m ? 0 : 1 / (1 + Math.abs(i - m) * .6))), s = w.reduce((a, b) => a + b, 0); return w.map((v, i) => (i === m ? .56 : .44 * v / s)); }
 
-  const FIRST = 'Marjorie Desmond Aisha Callum Ruth Tomasz Mei Angus Priya Lorne Fatima Gerald Nadia Wendell Chidi Blanche Omar Doris Kofi Heather Emile Sunita Bram Yuki Clarence Rosalie Ivan Tansy Murdoch Leila Bernard Esme Hamish Zola Percy Anika Rufus Colette Dmitri Opal Fergus Noor Alma Stellan Wanda Hugo Imani Archie Petra Winston'.split(' ');
-  const LAST = 'MacAskill Boudreau Okafor Levy Zinck Campbell Haddad Comeau Singh Fraser Nguyen Paul Morash LeBlanc Kowalski Oyelaran Tupper Chen Rhodenizer d’Entremont Sharma Beals Gillis Petrov Muise Whynot Hassan Cluett Doucette Mbeki Knickle Yamada Surette Eisenhauer Novak Aucoin Tremblay Ferreira Doyle Swinimer'.split(' ');
+  const FIRST = 'Aisha Mateo Ingrid Kwame Mei Lucía Tomasz Priya Omar Freya Hiroshi Zanele Rafael Leila Dmitri Ximena Kofi Noor Matteo Siobhan Arjun Yuki Fatima Luca Chidi Anika Emeka Sofia Tariq Linh Björn Camila Rashid Eun-ji Petra Diego Amara Viktor Sunita Jamal Elif Nikos Marisol Bao Colette Isaac Farah Andrzej Imani Kenji Paloma Yusuf Greta Thiago Nadia Winston Keala Marcus Shira Goran Adaeze Felix Mariam Joaquín Saoirse Ravi Beatriz Tenzin Odette Malik Hana Cyrus Zofia Desmond Ayesha Ruben Mina Oleksandr Thandiwe Grace Hugo Parisa Samuel Ngozi Emre Alma Quentin Lakshmi Pablo Vera Jin Miriam Dante Ruth'.split(' ');
+  const LAST = 'Okafor Nakamura García Haddad Kowalski Nguyen Lindqvist Sharma Oyelaran Rossi Petrov Kim Silva Cohen Hassan Papadopoulos Chen Müller Mbeki Fernández Yılmaz Singh Novak Adeyemi Tanaka Dubois Rahman Johansson Morales Ibrahim Campbell Santos Levy Wójcik Tran Bianchi Osei Patel Horvat Khoury Reyes Andersen Diallo Park Ferreira Shevchenko Ahmadi Murphy Castillo Wong Bergström Achebe Moreau Karimi Jackson Suzuki Dlamini Vargas Schneider Iyer Popescu Abdi Kaur Torres O’Brien Zhang Mendoza Hakimi Visser Kamau Laurent Bautista Washington Eriksen Demir Bose Marchetti Sato Baptiste Klein'.split(' ');
   const BYNAME = ['the Third', 'of the Lagoons', '(formerly two people)', 'the Undefeated', 'Esquire, Maybe', 'the Tall in Spirit', '“No Refunds”', 'the Loud'];
-  const TRADES = ['ferry deckhand', 'line crew electrician', 'baker', 'surveyor', 'bus driver', 'music teacher', 'dockworker', 'pharmacist', 'roofer', 'librarian', 'welder', 'wetland ecologist', 'parking officer', 'nurse', 'cook', 'plant operator', 'postal carrier', 'plumber', 'student', 'retired bookkeeper', 'hydro meter reader', 'carpenter', 'journalist', 'town clerk'];
+  const TRADES = ['ferry deckhand', 'line crew electrician', 'baker', 'surveyor', 'bus driver', 'music teacher', 'dockworker', 'pharmacist', 'roofer', 'librarian', 'welder', 'wetland ecologist', 'parking officer', 'nurse', 'cook', 'plant operator', 'postal carrier', 'plumber', 'student', 'retired bookkeeper', 'meter reader', 'carpenter', 'journalist', 'town clerk'];
 
-  function meet(city, u) {
+  function meet(city, u, role) {
     const r = rng(seedOf(city) + Math.floor(u * 4294967295)), p = mix(majority(city)); let t = r(), tone = 0; while (tone < 4 && t > p[tone]) t -= p[tone++];
     const pick = (a) => a[Math.floor(r() * a.length)], first = pick(FIRST), last = pick(LAST);
-    return { first, name: first + ' ' + (TONES[tone] === 'unhinged' && r() < .45 ? pick(BYNAME) : last), tone: TONES[tone], trade: pick(TRADES), seed: Math.floor(r() * 4294967295), patience: [4, 5, 2, 4, 3][tone], met: 0, told: 0 };
+    const P = { first, name: first + ' ' + (TONES[tone] === 'unhinged' && r() < .45 ? pick(BYNAME) : last), tone: TONES[tone], trade: pick(TRADES), seed: Math.floor(r() * 4294967295), patience: [4, 5, 2, 4, 3][tone], met: 0, told: 0 };
+    P.brief = r() < (role ? .2 : .35); if (role) { P.role = role; P.was = P.trade; P.name = first + ' ' + last; P.trade = role === 'camp' ? 'lives at the camp' : 'living outside for now'; }
+    return P;
   }
 
   /* What they say. {…} is filled in from the place and the person. Each tone: greetings (first, and when met before), then an
@@ -98,6 +103,26 @@
         ['A gull took my sandwich, so I took its JOB. I stand on the wharf now. I SCREAM.', 'How’s the pay?', 'Fries! ALL FRIES!']]
     }
   };
+  /* What the ones who do not stop have to say. */
+  const ADVICE = {
+    polite: ['Do mind the curb just there. It’s caught me twice.', 'If you’re walking far, the shady side of {street} is kinder this {part}.', 'A small tip: the second bench gets the sun.', 'You may want to keep right along here. The cyclists do appreciate it.', '{route} I only mention it because everyone asks.', 'I’d carry an umbrella, if I were you. I always regret not having one.'],
+    chatty: ['Can’t stop! But get the soup, not the sandwich. THE SOUP.', 'Love to chat, I’m so late. {fact} Okay, bye!', 'Quick one: never park by the corner. My cousin. Three tickets.', 'Oh! {route} You looked like you were wondering. Bye!', 'If a man with a clipboard waves at you on {street}, wave back and keep moving.'],
+    gruff: ['Boots. Buy good ones.', 'Look both ways. Nobody else will.', '{route} You were going to ask.', 'Don’t feed the gulls.', 'Truck route. Stay off the road.', 'Puddle’s deeper than it looks.'],
+    eccentric: ['Never trust a hydrant that’s been painted twice.', 'Walk on the seams, not the slabs. The slabs are resting.', 'It will rain on the left side of {street} first. Plan accordingly.', 'If a crow nods, nod. It costs nothing and they keep records.', '{fact} I read that in a cloud.'],
+    unhinged: ['DON’T LOOK AT THE THIRD WINDOW. You looked. It’s fine. It’s FINE.', 'BUY BREAD! No reason! BUY IT!', 'If the light turns green, ASK IT WHY!', 'The pigeons vote on THURSDAY! Be NICE to them!', '{route} TELL NO ONE I HELPED!', 'KEEP YOUR SHOES ON! That’s all! That’s the WHOLE THING!'],
+    outside: ['Careful on that corner after dark. Cars don’t slow down.', 'If you’ve got a minute sometime, the shelter’s always short of socks.', 'Storm coming. You can smell it. Get home if you can.', 'Thanks for looking at me when you walked by. Most don’t.', 'Library’s warm till eight, if you ever need it.']
+  };
+  /* THOSE WHO LIVE OUTDOORS (citywear.js): people with a past, neighbours and opinions like anyone's. {was}: what they did. */
+  const OUTSIDE = {
+    hello: ['Hey there. You all right?', 'Hello. Don’t mind the mess, it’s been a long week.', 'Oh, hi. Not many people stop.', 'Good {part}. Pull up some curb.'], again: ['Hey, you came back.', 'Good to see you again. Still here, as you can tell.'],
+    how: ['Tired, mostly. You don’t really sleep out here, you sort of wait.', 'Not bad today. It’s dry, and somebody left coffee.', 'Cold gets in your hands first. But I’m all right. Thanks for asking.', 'Better than yesterday. That’s the whole game, better than yesterday.'],
+    story: ['I was a {was}. Then I got hurt, then the rent went up, and those two things met in the middle.', 'They sold the building. I had sixty days, and everything else in {town} was double.', 'Marriage ended, couch ran out, truck died. In that order. I keep meaning to have a better story.', 'I was a {was} for eleven years. You’d be surprised how short the road is from there to here.'],
+    day: ['You walk a lot. Everything that helps is on a different side of town from everything else.', 'Mornings I get washed at the pool, then the library. Evenings are long.', 'We take turns watching the stuff. That’s what a camp is, really. Someone to watch your stuff.', 'Moving, mostly. Somebody asks you to move, so you move. Then somebody asks you there.'],
+    help: ['An apartment. I know that sounds like a joke. It isn’t complicated, though.', 'Dry socks. Honestly. And a place to lock a bag up, so I could go to an interview without it.', 'An address. You can’t get a job without one, and you can’t get one without a job.', 'People saying hello, like this. And housing. But hello is free.'],
+    give: ['That’s kind. Thank you. I’ll get something hot.', 'You didn’t have to do that. Thank you, really.', 'Thanks. I’m going to split that with my neighbour in the next tent.'], given: ['You’ve done plenty already. Keep it for the bus.', 'No, no, you’re good. Go on.'],
+    town: ['{town}? {fact} I still like it, you know. It’s home.', 'There are good people on {street}. The woman from the bakery knows all our names.'], bye: ['Take care of yourself. Thanks for stopping.', 'See you around. I’ll be here. Hopefully not for long.', 'Bye now. Stay warm.']
+  };
+  const OUTSIDE_MENU = [['how', 'How are you doing?'], ['story', 'How did you end up here?'], ['day', 'What’s a day like?'], ['help', 'What would help?'], ['town', 'What’s it like here?'], ['give', 'Can I give you something?'], ['bye', 'Take care']];
   const FACTS = {
     any: ['Mind {street} when the bars let out.', 'The best light is around supper time.', 'The buses mostly come.'],
     maritime: ['The bright clapboard was so the boats could find home.'], mediterranean: ['It’s all stucco and tile; keeps the heat out.'], modern: ['It’s all glass now. You can see right into the meetings.'], industrial: ['Half of it was mills and sheds once.'],
@@ -112,30 +137,36 @@
     return `The ${q.name}? ${far}, ${turn}, to the ${compass}.`;
   }
 
+  const keys = (line) => { const out = [], re = /\d[\d.]* (?:kilo)?metres/g; let m; while ((m = re.exec(line))) out.push([m.index, m.index + m[0].length]); return out; };
+
   function talk(P, place) {
-    const W = SAY[P.tone], r = rng(P.seed + P.met * 101 + 5), used = new Map(), L = place || {};
+    const W = P.role ? OUTSIDE : SAY[P.tone], r = rng(P.seed + P.met * 101 + 5), used = new Map(), L = place || {};
     const pick = (list, key) => { let i = Math.floor(r() * list.length); if (list.length > 1 && used.get(key) === i) i = (i + 1) % list.length; used.set(key, i); return list[i]; };
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     const facts = [...FACTS.any]; for (const t of L.tags || []) if (FACTS[t]) facts.push(...FACTS[t], ...FACTS[t]);
-    const fill = (s, extra) => { const v = { part: part(L.hour == null ? 12 : L.hour), town: L.town || 'this town', street: L.street || 'this street', trade: P.trade, Trade: cap(P.trade), first: P.first, colour: L.colour || 'plain', ...extra }; let out = s; for (let n = 0; n < 2; n++) out = out.replace(/\{(\w+)\}/g, (m, k) => (k === 'fact' ? pick(facts, 'fact') : v[k] == null ? m : v[k])); return out; };
+    const fill = (s, extra) => { const v = { part: part(L.hour == null ? 12 : L.hour), town: L.town || 'this town', street: L.street || 'this street', trade: P.trade, Trade: cap(P.trade), first: P.first, was: P.was, colour: L.colour || 'plain', ...extra }; let out = s; for (let n = 0; n < 2; n++) out = out.replace(/\{(\w+)\}/g, (m, k) => (k === 'fact' ? pick(facts, 'fact') : v[k] == null ? m : v[k])); return out; };
     const C = { person: P, line: '', choices: [], over: false, choose }; let tale = null, sights = false;
-    const MENU = [['how', 'How are you?'], ['work', 'What do you do?'], ['town', 'What’s it like here?'], ['way', 'Which way to…'], ['tale', 'Any news?'], ['kind', 'I like your clothes'], ['rude', 'You’re in my way'], ['bye', 'Goodbye']];
+    const MENU = P.role ? OUTSIDE_MENU : [['how', 'How are you?'], ['work', 'What do you do?'], ['town', 'What’s it like here?'], ['way', 'Which way to…'], ['tale', 'Any news?'], ['kind', 'I like your clothes'], ['rude', 'You’re in my way'], ['bye', 'Goodbye']];
     const menu = () => { C.choices = MENU.filter(([k]) => k !== 'way' || (L.sights || []).length).map(([id, label]) => ({ id, label })); };
     const end = (line) => { C.line = line; C.choices = []; C.over = true; };
     function choose(i) {
-      const c = C.choices[i]; if (!c || C.over) return C;
+      const c = C.choices[i]; if (!c || C.over) return C; C.chosen = c.id === 'sight' ? 'way' : c.id;
       if (sights) { sights = false; if (c.id !== 'back') C.line = fill(pick(W.way, 'way'), { route: route(c.sight, L.heading || 0) }); menu(); return C; }
       if (tale) { // on with the story, or away from it
         if (c.id === 'on') { C.line = fill(tale[0]); tale = tale.slice(1); if (tale.length > 1) C.choices = [{ id: 'on', label: tale[0] }, { id: 'back', label: 'Anyway…' }]; else { tale = null; menu(); } if (tale) tale = tale.slice(1); return C; }
         tale = null; menu(); if (c.id === 'back') return C;
       }
       if (c.id === 'bye') { end(fill(pick(W.bye, 'bye'))); return C; }
+      if (c.id === 'give') { C.line = fill(pick(P.given ? W.given : W.give, P.given ? 'given' : 'give')); P.given = true; menu(); return C; }
       if (c.id === 'way') { sights = true; C.line = P.tone === 'gruff' ? 'Where.' : P.tone === 'unhinged' ? 'WHERE? Choose carefully!' : 'Where are you headed?'; C.choices = L.sights.slice(0, 5).map((q) => ({ id: 'sight', label: 'The ' + q.name, sight: q })).concat({ id: 'back', label: 'Never mind' }); return C; }
       if (c.id === 'tale') { const t = W.tales[(P.seed + P.told++) % W.tales.length]; C.line = fill(t[0]); if (t.length > 2) { tale = t.slice(2); C.choices = [{ id: 'on', label: t[1] }, { id: 'back', label: 'Anyway…' }]; } else menu(); return C; }
       if (c.id === 'rude') { P.patience--; if (P.patience <= 0) { end(fill(pick(W.leave, 'leave'))); C.left = true; return C; } } else if (c.id === 'kind') P.patience = Math.min(5, P.patience + 1);
       C.line = fill(pick(W[c.id], c.id)); menu(); return C;
     }
+    if (P.brief) { // one thing, a new one each time they are met, and on their way
+      const near = (L.sights || [])[0], all = ADVICE[P.role ? 'outside' : P.tone].filter((s) => near || !s.includes('{route}')); C.brief = true; end(fill(all[(P.seed + P.met++) % all.length], { route: near ? route(near, L.heading || 0) : '' })); return C;
+    }
     C.line = fill(pick(P.met ? W.again : W.hello, 'hello')); P.met++; if (P.patience <= 0) P.patience = 1; menu(); return C;
   }
-  return { TONES, MANNERS, SAY, majority, mix, meet, talk, route };
+  return { TONES, MANNERS, SAY, ADVICE, OUTSIDE, majority, mix, meet, talk, route, keys };
 });

@@ -16,12 +16,12 @@
   'use strict';
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
-  const SIGNS = LAYERS.length, N = LAYERS.length + 1;
-  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13 };
+  const SIGNS = LAYERS.length, N = LAYERS.length + 3; // after the photographs: the signs, the graffiti, the advertisements
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14 };
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
-  const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},1.);
+  const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},1.,1.,1.);
   float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.); // hollows, sun kept off, how much of a mirror this is, and what it mirrors
   // A photographed surface over a colour: at (along, up) in metres, T and B the two ways along the surface, n its normal (turned
   // by the relief), hue how far the photograph's own colours show. Its brightness is about its mean, so the colour asked for stays.
@@ -55,6 +55,8 @@
     else if(k<9.5){c*=.6;bkGlass=.3+.6*fre;bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));glow+=vec3(1.,.8,.5)*info.x*night;}
     else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.8+.3*grime;}
     else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
+    else if(k>13.5){ // paint on a wall, or an advertisement: the picture at info.xy of the sheet info.z; the paint takes the wall's own dirt
+      vec4 s=texture(uBC,vec3(info.xy,${fl(SIGNS)}+info.z));if(info.z<1.5&&(bkOn<.5||s.a<.42))discard;c=bkOn>.5?s.rgb*(info.z<1.5?.62+.42*grime:.93+.1*grime):vec3(.5);if(info.z>1.5)glow+=c*.55*night;}
     else if(k>12.5){ // a street: worn asphalt, cracked in places, its gutters (info: m in from the edge, m across, half its width)
       float fp=max(fwidth(p.x),fwidth(p.z)),a=noise(p.xz*.045+7.),w=noise(p.xz*.9);if(bkOn>.5)c=skin(c,10.,p.xz*1.9,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.3);
       c*=.93+.14*w;vec2 cw=p.xz+.8*vec2(noise(p.xz*1.3),noise(p.zx*1.3+7.))+.16*vec2(noise(p.xz*6.1+3.),noise(p.zx*6.1));float cn=noise(cw*.42)-.5,cm=abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5);c*=1.-.38*(1.-smoothstep(.006,.022+fp*.6,cm))*smoothstep(.5,.64,a)*mgVis(.35,fp); // cm: metres to the crack
@@ -70,6 +72,8 @@
   vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){
     bkAO=1.;bkSun=1.;bkGlass=0.;bkRefl=vec3(0.);
     if(part>9.5)return propSkin(c,p,n,view,part-10.,info);
+    // An empty building (citywear.js) carries 64 with its material, and a ruin 128.
+    float gone=floor(info.z/64.+.01);info.z-=64.*gone;
     vec3 wn=n;
     vec2 tan2=abs(n.y)>.98?vec2(1.,0.):normalize(vec2(-n.z,n.x)+vec2(1e-6));
     float along=dot(p.xz,tan2);
@@ -182,6 +186,24 @@
         if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
         if(up>3.28)c*=.66;
       }
+      if(gone>.5){
+        // Shut up: some windows under plywood, some only holes; the wall washed with soot and damp, its render off in patches.
+        float h=hash(cell*1.7+seed*11.),fall=noise(vec2(along*1.1,up*.16+seed*5.));
+        bool ground=up<storey&&mat>4.5;float shop=ground?step(.045,fract(along/3.4+seed))*step(fract(along/3.4+seed),.955)*step(.24,up)*step(up,2.61):0.,hole=max(opening,shop);
+        if(gone>1.5&&hole>.5)discard;
+        glow=vec3(0.);bkSun=mix(bkSun,1.,hole);
+        float ply=ground||cell.y<.5?step(h,.8):step(h,.42);
+        vec2 b=vec2(fract((ground?along/1.13:g.x*2.+.5)),uv.y);
+        vec3 board=vec3(.50,.39,.25)*(.72+.35*noise(vec2(along*1.3,p.y*14.)))*(1.-.5*(1.-step(.02,b.x)))*(.8+.25*hash(cell+3.));
+        vec3 dark=vec3(.018)+.03*step(.62,noise(uv*vec2(9.,7.)+cell));
+        c=mix(c,ply>.5?board:dark,hole);bkGlass=hole>.5?(ply>.5?0.:.12*step(.55,noise(uv*6.+cell*3.))):0.;if(hole>.5)n=wn;
+        float soot=opening<.5&&ply<.5?step(a.x,inset.x+.05)*smoothstep(.62,.3,uv.y)*step(archTop,uv.y):0.;
+        c*=1.-.6*soot*step(h,.75)*(1.-hole);
+        c*=mix(1.,.55+.45*smoothstep(.62,.35,fall),1.-hole);
+        float off=smoothstep(.6,.64,noise(vec2(along,p.y)*.55+seed*17.)+.12*noise(vec2(along,p.y)*5.))*(1.-hole);
+        c=mix(c,(mat>1.5&&mat<2.5?vec3(.30,.24,.21):vec3(.42,.27,.21))*(.8+.35*noise(vec2(along,p.y)*7.)),off*.8);
+        c=mix(c,vec3(.17,.21,.09),smoothstep(.9,0.,up+.7*noise(vec2(along*1.9,1.)))*.55*(1.-hole));
+      }
       c*=1.-.14*(1.-smoothstep(0.,.5,up))-(fam>.5?.1*(1.-step(.42,up)):0.);
     }else if(part<1.5){ // a flat roof: ballast and bitumen, patched, with its puddle stains
       if(bkOn>.5)c=skin(c*1.12,10.,p.xz+seed*31.,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.5);
@@ -205,6 +227,38 @@
     return c;
   }
 `;
+
+  /* GRAFFITI AND ADVERTISEMENTS (2.4), painted: two more 512² layers, each of eight pictures twice as wide as high. */
+  const posterUV = (i) => { const x = i % 2, y = Math.floor(i / 2) % 4, e = 0.004; return [x / 2 + e, y / 4 + e, (x + 1) / 2 - e, (y + 1) / 4 - e]; };
+  function paintGraffiti(g, S) {
+    const W = S / 2, H = S / 4, FAT = '"Marker Felt","Chalkboard SE","Arial Rounded MT Bold","Comic Sans MS",Impact,sans-serif', HAND = '"Bradley Hand","Snell Roundhand","Segoe Script","Brush Script MT",cursive';
+    g.clearRect(0, 0, S, S); const at = (i, f) => { g.save(); g.beginPath(); g.rect((i % 2) * W, Math.floor(i / 2) * H, W, H); g.clip(); g.translate((i % 2 + .5) * W, (Math.floor(i / 2) + .5) * H); g.lineJoin = g.lineCap = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; f(); g.restore(); };
+    // A piece: fat letters that lean on one another, filled in two colours, outlined twice, on a cloud.
+    const piece = (word, a, b, line, cloud) => () => {
+      if (cloud) { g.fillStyle = cloud; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse((i - 4) * W * .1, Math.sin(i * 2.1) * H * .1, W * .1, H * .3, 0, 0, 7); g.fill(); } }
+      const n = word.length, step = W * .84 / n; g.font = `900 ${H * .72}px ${FAT}`;
+      for (const pass of [0, 1, 2]) [...word].forEach((ch, i) => { g.save(); g.translate((i - (n - 1) / 2) * step, Math.sin(i * 1.9 + n) * H * .07); g.rotate(Math.sin(i * 2.7) * .16); g.scale(1.12, 1.1); if (pass === 0) { g.strokeStyle = line[1]; g.lineWidth = H * .2; g.strokeText(ch, H * .03, H * .04); } else if (pass === 1) { g.strokeStyle = line[0]; g.lineWidth = H * .12; g.strokeText(ch, 0, 0); } else { const G = g.createLinearGradient(0, -H * .35, 0, H * .35); G.addColorStop(0, a); G.addColorStop(1, b); g.fillStyle = G; g.fillText(ch, 0, 0); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(-step * .18, -H * .17, H * .05, H * .025, -.6, 0, 7); g.fill(); } g.restore(); });
+    };
+    const tag = (word, col, px) => () => { g.rotate(-.07); g.transform(1, 0, -.18, 1, 0, 0); g.font = `700 ${H * px}px ${HAND}`; g.strokeStyle = g.fillStyle = col; g.lineWidth = H * .045; g.strokeText(word, 0, -H * .04); g.fillText(word, 0, -H * .04); g.lineWidth = H * .035; g.beginPath(); g.moveTo(-W * .36, H * .27); g.quadraticCurveTo(0, H * .17, W * .38, H * .24); g.stroke(); for (let i = 0; i < 4; i++) { const x = (-.3 + i * .19) * W; g.lineWidth = H * .02; g.beginPath(); g.moveTo(x, H * .22); g.lineTo(x, H * (.33 + .1 * ((i * 7) % 3) / 2)); g.stroke(); } };
+    at(0, piece('RIZO', '#ff4f9a', '#ffb03a', ['#1a1022', '#f3eee2'], '#58c6d9')); at(1, piece('KOMA', '#7cf06a', '#128a8f', ['#0c1613', '#e8e5d8'])); at(2, piece('FOGS', '#dfe6ea', '#7d8ea0', ['#101418', '#d8402c'])); at(3, piece('TIDE', '#48a7ff', '#7a35c9', ['#0c0f22', '#ffe14d'], '#f0633c'));
+    at(4, tag('Nemo 63', '#e9ecee', .6)); at(5, tag('gulls rule', '#d12f2a', .52)); at(6, tag('KAZE', '#15161a', .66));
+    at(7, () => { // a gull with somebody's sandwich
+      g.fillStyle = '#2b7f9c'; g.beginPath(); g.ellipse(0, 0, W * .46, H * .46, 0, 0, 7); g.fill(); g.fillStyle = '#ffcf4a'; g.beginPath(); g.arc(W * .27, -H * .2, H * .13, 0, 7); g.fill(); g.strokeStyle = '#11161a'; g.lineWidth = H * .035; g.fillStyle = '#f5f3ec'; g.beginPath(); g.ellipse(-W * .04, H * .08, W * .19, H * .2, -.15, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(W * .13, -H * .12, H * .15, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#8f9aa3'; g.beginPath(); g.ellipse(-W * .1, H * .05, W * .16, H * .1, -.3, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#f0a52c'; g.beginPath(); g.moveTo(W * .19, -H * .15); g.lineTo(W * .31, -H * .06); g.lineTo(W * .19, -H * .03); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#11161a'; g.beginPath(); g.arc(W * .15, -H * .16, H * .028, 0, 7); g.fill(); g.fillStyle = '#d9a45f'; g.fillRect(W * .27, -H * .08, W * .1, H * .13); g.strokeRect(W * .27, -H * .08, W * .1, H * .13); g.fillStyle = '#5da344'; g.fillRect(W * .27, -H * .03, W * .1, H * .03); });
+  }
+  function paintAds(g, S) {
+    const W = S / 2, H = S / 4; g.clearRect(0, 0, S, S);
+    const ad = (i, top, low, big, small, ink, draw, font = 'Georgia,serif') => { g.save(); g.beginPath(); g.rect((i % 2) * W, Math.floor(i / 2) * H, W, H); g.clip(); g.translate((i % 2) * W, Math.floor(i / 2) * H); const G = g.createLinearGradient(0, 0, 0, H); G.addColorStop(0, top); G.addColorStop(1, low); g.fillStyle = G; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round'; draw(); g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'middle'; big.forEach((t, k) => { g.font = `700 ${H * (big.length > 1 ? .2 : .25)}px ${font}`; g.fillText(t, W * .06, H * (.2 + k * .22), W * .6); }); g.font = `600 ${H * .105}px Arial,sans-serif`; g.fillText(small, W * .06, H * .86, W * .88); g.restore(); };
+    const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(W * x, H * y, H * r, 0, 7); g.fill(); }, path = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, y]) => g.lineTo(W * x, H * y)); g.closePath(); g.fill(); };
+    ad(0, '#22384a', '#6f8c9b', ['Fog & Sons', 'Umbrellas'], 'Rated for sideways.', '#f4f1e6', () => { g.fillStyle = '#d8432e'; g.beginPath(); g.arc(W * .8, H * .5, H * .3, Math.PI, 0); g.fill(); g.strokeStyle = '#1b1b1b'; g.lineWidth = H * .03; g.beginPath(); g.moveTo(W * .8, H * .2); g.lineTo(W * .8, H * .74); g.arc(W * .775, H * .74, H * .05, 0, Math.PI); g.stroke(); });
+    ad(1, '#f1c232', '#f0a01e', ['Gull', 'Insurance'], 'They took your lunch. We cover it.', '#20150a', () => { disc(.81, .5, .34, '#fff8e6'); path([[.7, .5], [.79, .42], [.81, .52], [.84, .42], [.93, .5], [.84, .5], [.81, .62], [.78, .5]], '#38454d'); });
+    ad(2, '#6b2c1c', '#a44e2a', ['Lorraine’s', 'Bakery'], 'New flour. We’re sorry. It’s delicious.', '#fdf0d8', () => { g.fillStyle = '#e2a65a'; g.beginPath(); g.ellipse(W * .8, H * .5, W * .13, H * .2, -.2, 0, 7); g.fill(); g.strokeStyle = '#8a5222'; g.lineWidth = H * .03; for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(W * (.79 + k * .06), H * .37); g.lineTo(W * (.81 + k * .06), H * .55); g.stroke(); } });
+    ad(3, '#f5f3ec', '#dfe5df', ['VOTE', 'DEBORAH'], 'For Traffic Cone, Ward 3', '#1c2b4a', () => { path([[.8, .14], [.88, .74], [.72, .74]], '#e2621b'); path([[.78, .32], [.82, .32], [.846, .5], [.754, .5]], '#f7f4ee'); g.fillStyle = '#222'; g.fillRect(W * .69, H * .73, W * .22, H * .06); }, 'Arial,sans-serif');
+    ad(4, '#0f5c4d', '#8fc7a0', ['Lagoon View', 'Residences'], 'From the low 300s. Windows stay shut.', '#f3fbf0', () => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#d9e7dd' : '#eef6ee'; const h = [.34, .52, .44, .28][i]; g.fillRect(W * (.66 + i * .075), H * (.74 - h), W * .065, H * h); g.fillStyle = '#2f6d62'; for (let k = 0; k < 4; k++) if (k * .1 < h - .08) g.fillRect(W * (.675 + i * .075), H * (.7 - k * .1), W * .035, H * .05); } g.fillStyle = '#5c5a24'; g.fillRect(W * .6, H * .73, W * .4, H * .05); });
+    ad(5, '#241a4a', '#7a3f8f', ['Late Ferry', 'Loans'], 'Pay us back whenever it gets in.', '#ffe9b8', () => { path([[.66, .56], [.96, .56], [.91, .72], [.7, .72]], '#f3ede0'); g.fillStyle = '#f3ede0'; g.fillRect(W * .74, H * .4, W * .14, H * .16); g.fillStyle = '#d8432e'; g.fillRect(W * .79, H * .26, W * .035, H * .14); });
+    ad(6, '#0d6a94', '#38b2c6', ['Big Stu’s', 'Snow Tires'], 'You waited. Everyone waited.', '#ffffff', () => { disc(.81, .47, .32, '#15171a'); disc(.81, .47, .18, '#c9d0d4'); disc(.81, .47, .06, '#15171a'); g.strokeStyle = '#2f3338'; g.lineWidth = H * .035; for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; g.beginPath(); g.moveTo(W * .81 + Math.cos(a) * H * .24, H * .47 + Math.sin(a) * H * .24); g.lineTo(W * .81 + Math.cos(a + .1) * H * .31, H * .47 + Math.sin(a + .1) * H * .31); g.stroke(); } }, 'Impact,"Arial Black",sans-serif');
+    ad(7, '#e7502f', '#f58f3a', ['Third Lamp', 'Post Tour'], 'It’s shy. Please don’t wave.', '#fff6df', () => { g.strokeStyle = '#26190f'; g.lineWidth = H * .045; g.beginPath(); g.moveTo(W * .84, H * .76); g.lineTo(W * .84, H * .2); g.lineTo(W * .73, H * .17); g.stroke(); path([[.7, .19], [.77, .19], [.82, .5], [.64, .5]], 'rgba(255,240,170,.75)'); });
+  }
 
   /* THE SIGNS, painted (one 512² layer, 4 × 4 cells): each [column, row, columns wide], drawn by its name. */
   const CELL = { stop: [0, 0], yield: [1, 0], parking: [2, 0], noparking: [3, 0], crossing: [0, 1], speed: [1, 1], works: [2, 1], volts: [3, 1], bus: [0, 2], oneway: [1, 2], recycle: [2, 2], menu: [3, 2], billA: [0, 3, 2], billB: [2, 3, 2] };
@@ -252,7 +306,7 @@
         for (let k = 0; k < 3; k++) M.avg[l * 3 + k] = Math.max(0.02, m[k] / (TS * TS * 255));
         await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(M.color)) return; put(M.color, l, c); put(M.normal, l, n);
       }
-      paintSigns(g, TS); put(M.color, SIGNS, g.getImageData(0, 0, TS, TS).data);
+      [paintSigns, paintGraffiti, paintAds].forEach((paint, k) => { paint(g, TS); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); });
       kept(() => { for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.generateMipmap(T); } }); M.on = 1; for (const f of M.wait.splice(0)) f();
     })().catch((e) => console.warn('[buildings] drawn without their photographs: ' + (e.message || e)));
     return M;
@@ -263,6 +317,6 @@
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, M.color); gl.activeTexture(gl.TEXTURE0 + unit + 1); gl.bindTexture(T, M.normal); gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(L.c, unit); gl.uniform1i(L.n, unit + 1); gl.uniform3fv(L.a, M.avg); gl.uniform1f(L.on, M.on); if (L.t) gl.uniform1f(L.t, clock || 0);
   }
-  root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + PROPS), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, load, bind };
+  root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + PROPS), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, posterUV, load, bind };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.OzoneBuildings;
 })(typeof window !== 'undefined' ? window : globalThis);

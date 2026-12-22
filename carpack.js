@@ -18,7 +18,7 @@
         const o = o0 + i * 20, p = i * VERTEX, part = d.getUint8(o + 9), layer = d.getInt16(o + 18, true);
         for (let q = 0; q < 3; q++) { v[p + q] = d.getInt16(o + q * 2, true) / 1000; v[p + 6 + q] = d.getInt8(o + 6 + q) / 127; }
         if (part === 1) v.set(GLASS, p + 3); else { v[p + 3] = d.getInt16(o + 10, true) / 4096; v[p + 4] = d.getInt16(o + 12, true) / 4096; v[p + 5] = layer; }
-        v[p + 9] = part; v[p + 10] = d.getInt16(o + 14, true) / 1000; v[p + 11] = part === 22 ? 1 : part === 23 ? 2 : part === 25 ? 3 : d.getInt16(o + 16, true) / 1000; v[p + 12] = GLOSS[part] || 0;
+        v[p + 9] = part; v[p + 10] = part === 1 ? 9 : d.getInt16(o + 14, true) / 1000; /* 9: glass that is not the drawn car's, left as it is by the vertex shader */ v[p + 11] = part === 22 ? 1 : part === 23 ? 2 : part === 25 ? 3 : d.getInt16(o + 16, true) / 1000; v[p + 12] = GLOSS[part] || 0;
       }
       return { verts: v, index: new Uint16Array(buf.slice(o0 + l.verts * 20, o0 + l.verts * 20 + l.tris * 6)) };
     }) }));

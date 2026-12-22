@@ -268,6 +268,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 <button id="gvFwd" class="gv-fwd" type="button" aria-label="Move forward">▲</button>
 <div class="gv-pedals"><button id="gvLeft" type="button" aria-label="Steer left">◀</button><button id="gvRight" type="button" aria-label="Steer right">▶</button><span></span><button id="gvBrake" type="button" aria-label="Brake and reverse">▼</button><button id="gvGas" type="button" aria-label="Throttle">▲</button></div>
 <div id="gvSpeed" class="gv-speed" hidden></div>
+<div id="gvBiomeHere" class="gv-biome" title="The country you are in" hidden><i></i><span></span></div>
 <div id="gvRoadControls" class="gv-road-controls" hidden>
   <button type="button" id="gvRoutePreview">Preview road route</button>
   <button type="button" id="gvRouteDrive" disabled>Start tour</button>
@@ -2619,7 +2620,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       return DRV.models[id];
     }
     PD.model(id).then((m) => { const body = solid(m.body, [0, 0, 0]), wheels = m.wheels.map((w) => Object.assign(solid(w.parts, [0, 0, 0]) || { ranges: [] }, { c: w.c })); DRV.models[id] = { ready: !!body, body, wheels }; })
-      .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); if (e && e.declined) { delete DRV.models[id]; driveSet('raptor'); say('The BMW needs its model file: choose it again to add it'); return; } DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
+      .catch((e) => { console.warn('[planet] the vehicle could not be read: ' + (e.message || e)); DRV.models[id] = { ready: false, failed: true }; say('The vehicle\'s model could not be read: ' + (e.message || e), 'error'); });
     return DRV.models[id];
   }
   function driveSet(id) { resetRoad(); if (!PD || !PD.SPECS[id]) id = 'raptor'; DRV.id = id; lsSet('ozone.planetVehicle', id); if ($p('gvVehicle')) $p('gvVehicle').value = id; if (DRV.car) { const c = DRV.car; DRV.car = PD.car(world, id, c.up, c.fwd); } if (active) driveModel(id); }
@@ -3018,7 +3019,17 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function readout(sd) {
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
     $p('gvRead').textContent = `${where(ll[0], ll[1])} · ${wetEye ? 'under the ' + ['', 'sea', 'lake', 'river'][wetEye.kind] + ', ' + (wetEye.depth < 10 ? wetEye.depth.toFixed(1) : Math.round(wetEye.depth)) + ' m down' : swim ? 'swimming' : agl < 3 ? 'on the ground' : km(agl) + ' up'} · over ${PL.BIOMES[id].name.toLowerCase()}${ground > 0 ? ' at ' + Math.round(ground) + ' m' : ''} · local time ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')}` + (stats.waiting ? ' · drawing…' : '');
-    hudFeed(ll, id, hr);
+    hudFeed(ll, id, hr); biomeHere(u, id);
+  }
+  /* THE COUNTRY YOU ARE IN (2.4): its name, small and faint under the speed, with the colour it has on the map. It brightens for a
+   * few seconds when it changes, and a new one has to hold for a moment first, so that a ragged edge does not make it flicker. */
+  const HERE = { shown: '', next: '', n: 0, until: 0, wo: [0, 0, 0, 0] };
+  function biomeHere(u, id) {
+    const box = $p('gvBiomeHere'), on = cam.mode !== 'orbit' && !anim && agl < 1500; box.hidden = !on; if (!on) { HERE.shown = HERE.next = ''; return; }
+    const wet = world.water(u[0], u[1], u[2], 2, HERE.wo), B = PL.BIOMES[id], name = wet === 2 ? 'Lake' : wet === 3 ? 'River' : B.name, now = performance.now();
+    if (name !== HERE.next) { HERE.next = name; HERE.n = 0; } else HERE.n++;
+    if (name !== HERE.shown && (!HERE.shown || HERE.n >= 2)) { HERE.shown = name; HERE.until = now + 3500; box.lastChild.textContent = name; box.firstChild.style.background = `rgb(${(wet > 1 ? [72, 128, 160] : B.rgb).join(',')})`; }
+    box.classList.toggle('fresh', now < HERE.until);
   }
 
   /* ------------------------------------------------------------------------------------------------ open and close */

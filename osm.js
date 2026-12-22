@@ -196,7 +196,7 @@
   function buildMesh(buildings, ground, opts = {}) {
     const V = [], I = [], scale = opts.scale ?? 1, extrude = opts.extrude !== false, forms = {};
     let info = [0, 0, 0], roofKind = 0; // a pitched roof's covering: 0 asphalt shingles, 1 clay tiles, 2 slates (buildings.js)
-    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], part === 2 ? roofKind : info[2]); return V.length / STRIDE - 1; };
+    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], part === 2 ? roofKind + 64 * Math.floor(info[2] / 64) : info[2]); return V.length / STRIDE - 1; };
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
     // A flat polygon (3 or 4 corners in order round it) with its face normal, turned up (roofs) or out along `out` (walls).
@@ -238,6 +238,26 @@
           if ((nx * n1[0] + nz * n1[1]) / nl > .3 || (nx * n2[0] + nz * n2[1]) / nl > .3) wallQuad(a, bq, y0, y1, y0, y1, stone, 6, ws); } }
     }
     const found7 = [.42, .26, .21];
+    /* A RUIN (2.4): what is left of the walls, ragged along the top and lowest where a corner has gone, a wall's thickness to
+     * them; what was the roof and the floors lies in a heap inside. The windows are holes (buildings.js: 128 in the material). */
+    function ruin(pts, floor, base, top, wall, r) {
+      const n = pts.length, low = Math.floor(r(30) * n), inn = inset(pts, .32) || pts, H = top - floor, P = pts.map((p, i) => ({ s: 0, i })); let per = 0; for (let i = 0; i < n; i++) { P[i].s = per; per += Math.hypot(pts[(i + 1) % n][0] - pts[i][0], pts[(i + 1) % n][1] - pts[i][1]); }
+      const at = (s) => { const d = Math.abs(((s - P[low].s) % per + per * 1.5) % per - per / 2) / (per / 2), q = Math.floor(s / 1.3), j = Math.sin(q * 12.99 + r(31) * 50) * 43758.5; return floor + Math.max(.35, H * Math.min(1, .12 + 1.15 * (1 - Math.abs(1 - d)) + .3 * (j - Math.floor(j)) - .1)); };
+      const crest = [.36, .28, .24];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, L = Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]), m = Math.max(1, Math.round(L / .85)), q = (A, u) => [A[i][0] + (A[j][0] - A[i][0]) * u, A[i][1] + (A[j][1] - A[i][1]) * u];
+        for (let k = 0; k < m; k++) {
+          const u = k / m, w = (k + 1) / m, y0 = at(P[i].s + L * u), y1 = k + 1 === m && j === 0 ? at(0) : at(P[i].s + L * w), a = q(pts, u), b = q(pts, w), c = q(inn, u), d = q(inn, w);
+          wallQuad(a, b, base, y0, base, y1, wall, 0, 1); wallQuad(c, d, base, y0, base, y1, wall.map((v) => v * .7), 0, 1); face([[a[0], y0, a[1]], [b[0], y1, b[1]], [d[0], y1, d[1]], [c[0], y0, c[1]]], crest, 4, [0, 1, 0]);
+        }
+      }
+      // The heap: a crown of rubble highest at the fallen side's back, and the timbers that came down with it.
+      const cx = pts.reduce((s, p) => s + p[0], 0) / n, cz = pts.reduce((s, p) => s + p[1], 0) / n, ring = [];
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const j = (i + 1) % n, u = k / 4; ring.push([inn[i][0] + (inn[j][0] - inn[i][0]) * u, inn[i][1] + (inn[j][1] - inn[i][1]) * u]); }
+      const step = (f, y, s) => ring.map((p, i) => [cx + (p[0] - cx) * f, y + s * r(50 + i), cz + (p[1] - cz) * f]), rows = [step(1, floor + .1, .5), step(.72, floor + .45, .9), step(.38, floor + .8, 1), step(.08, floor + 1.1, .4)], dust = [[.4, .33, .29], [.46, .41, .36], [.38, .29, .25]];
+      for (let q = 1; q < rows.length; q++) for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; face([rows[q - 1][i], rows[q - 1][j], rows[q][i]], dust[(i + q) % 3], 4); face([rows[q - 1][j], rows[q][j], rows[q][i]], dust[(i * 2 + q) % 3], 4); }
+      for (let q = 0; q < 7; q++) { const a = r(70 + q) * 6.283, l = 1.4 + r(80 + q) * 2.2, x = cx + (r(90 + q) - .5) * 4, z = cz + (r(100 + q) - .5) * 4, y = floor + .5 + r(110 + q), rise = (r(120 + q) - .2) * 2.2, dx = Math.cos(a) * l, dz = Math.sin(a) * l, w = .09, nx = -Math.sin(a) * w, nz = Math.cos(a) * w, c = [.13, .1, .085]; for (const [e, f] of [[-w, w], [w, w], [w, -w], [-w, -w]].map((p, i, A) => [p, A[(i + 1) % 4]])) face([[x + nx * e[0] / w, y + e[1], z + nz * e[0] / w], [x + dx + nx * e[0] / w, y + rise + e[1], z + dz + nz * e[0] / w], [x + dx + nx * f[0] / w, y + rise + f[1], z + dz + nz * f[0] / w], [x + nx * f[0] / w, y + f[1], z + nz * f[0] / w]], c, 5, [nx * (e[0] + f[0]), e[1] + f[1], nz * (e[0] + f[0])]); }
+    }
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;
@@ -272,7 +292,9 @@
       const floor = minH ? gmin - 0.35 + minH : Math.max(gmin, Math.min(gmax, gmean + 0.6)) + (house ? 0.45 : 0.15), base = minH ? floor : gmin - 0.35, sill = minH ? floor : Math.min(floor, gmin + 0.45);
       // City Creator 2.0's facade family (city.js facadeOf) rides in the material: material + 8 × family.
       const fam = !house && b.facade > 0 ? b.facade | 0 : 0, wmat = fam && mat !== 5 ? (fam === 7 || fam === 2 && r(14) < 0.7 ? 2 : fam === 1 && r(14) < 0.35 ? 2 : 3) : mat;
-      info = [floor, k, wmat + 8 * fam];
+      const gone = b.derelict ? 64 * b.derelict : 0; // an empty building (citywear.js): 64 with its material, 128 a ruin
+      info = [floor, k, wmat + 8 * fam + gone];
+      if (b.derelict === 2) { ruin(pts, floor, base, gmean + hgt, wall, r); forms.ruin = (forms.ruin || 0) + 1; count++; continue; }
       const found = [.62, .61, .58];
       const pitched = form === 'shed' || form === 'gable' || form === 'hip' || form === 'gambrel' || form === 'lowgable';
       if (pitched) {

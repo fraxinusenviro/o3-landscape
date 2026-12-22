@@ -14,10 +14,10 @@ test('the meshes are sound', () => {
   assert.ok(n > 6); P.sites.forEach((s, k) => assert.ok(api.site(g, k, at).verts.every(Number.isFinite), s.kind));
 });
 test('the settings: less furniture, or no works; the streets are the same', () => {
-  const few = city({ preset: 'village', furniture: 10, works: 0 }), Q = api.plan(few); assert.ok(Q.props.length < P.props.length / 2); assert.equal(Q.sites.length, 0); assert.equal(few.buildings.length, g.buildings.length); assert.equal(few.roads.length, g.roads.length);
+  const few = city({ preset: 'village', furniture: 10, works: 0 }), Q = api.plan(few); const own = (L) => L.filter((q) => !api.WORN.has(q.kind)).length; assert.ok(own(Q.props) < own(P.props) / 2); assert.equal(Q.sites.length, 0); assert.equal(few.buildings.length, g.buildings.length); assert.equal(few.roads.length, g.roads.length);
 });
 test('Studio draws the same streets and works, and both are cached', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), L = fs.readFileSync(path.join(root, 'layers.js'), 'utf8');
-  for (const f of ['buildings.js', 'cityworks.js', 'citypeople.js', 'carpack.js', 'studiocity.js', 'ownvehicle.js']) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(html.includes(`<script src="${f}" defer>`), f); }
+  for (const f of ['buildings.js', 'cityworks.js', 'citypeople.js', 'carpack.js', 'studiocity.js', 'citywear.js', 'cityfx.js', 'cityportrait.js']) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(html.includes(`<script src="${f}" defer>`), f); }
   assert.match(L, /OzoneStudioCity\.meshes/); assert.ok(!fs.readdirSync(path.join(root, 'vehicles')).some((f) => /bmw/i.test(f)), 'the BMW is the visitor’s own file, never shipped');
 });

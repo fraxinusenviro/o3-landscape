@@ -14,22 +14,27 @@
  *   OzoneCityWorks.plan(g)                 → { props, poles, sites, towers, blocks } (kept on g.city)
  *   OzoneCityWorks.chunk(g, i, j, at)      → { verts, indices } of the furniture in a CHUNK-metre square; at: { y(x, z), foot(x, z) }
  *   OzoneCityWorks.lines(g, i, j, at)      → the poles and wires of a LINES-metre square
+ *   OzoneCityWorks.near(g, x, z, r, foot)  → what can be knocked there (cityphysics.js); remove(g, ref) takes a piece away; pieces(p) its meshes
  *   OzoneCityWorks.site(g, k, at)          → one of the works; OzoneCityWorks.grid(g, at) → the towers and conductors */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'));
-  else root.OzoneCityWorks = factory(root.OzoneBuildings);
-})(typeof self === 'object' ? self : this, function (BK) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'));
+  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear);
+})(typeof self === 'object' ? self : this, function (BK, WEAR) {
   'use strict';
-  const STRIDE = 13, CHUNK = 96, LINES = 384, K = BK.SKIN;
+  const POLE = 9.6, STRIDE = 13, CHUNK = 96, LINES = 384, K = BK.SKIN;
   const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const hash = (a, b = 0, c = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
 
   /* ------------------------------------------------------------------------------------------------ building shapes */
   /** A mesh being made: everything is given in the frame of the last at(x, y, z, yaw) (x along, z out to the front). */
   function maker() {
-    const V = [], I = []; let ox = 0, oy = 0, oz = 0, c = 1, s = 0;
+    const V = [], I = []; let ox = 0, oy = 0, oz = 0, c = 1, s = 0, land = null;
     const M = {
       V, I, at(x, y, z, yaw = 0) { ox = x; oy = y; oz = z; c = Math.cos(yaw); s = Math.sin(yaw); return M; },
+      /** The ground these stand on, for what lies spread over it: land(x, z) in the world. */
+      on(f) { land = f; return M; }, base: () => oy, world: (x, z) => (land ? land(x, z) : oy),
+      /** The ground at a local point, over (or under) the height given to at(). */
+      drop: (x, z) => (land ? land(ox + x * c - z * s, oz + x * s + z * c) - oy : 0),
       point: (p) => [ox + p[0] * c - p[2] * s, oy + p[1], oz + p[0] * s + p[2] * c],
       /** A flat face, its corners in order round it; out: roughly which way it looks (else as they turn). uv: per corner. */
       face(P, col, skin, info = [0, 0, 1], out, uv) {
@@ -74,6 +79,10 @@
         const [u0, v0, u1, v1] = BK.signUV(name), P = [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], uv = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
         M.face(P, [1, 1, 1], K.sign, [0, 0, 1], [0, 0, 1], uv); M.face(P.map((p) => [p[0], p[1], p[2] - .012]), [.6, .61, .62], K.sign, [0, 0, -1], [0, 0, -1], uv);
       },
+      /** One of the pictures of a sheet (buildings.js: 1 graffiti, 2 advertisements), w × h about (x, y, z), looking along +z. */
+      poster(sheet, i, x, y, z, w, h) {
+        const [u0, v0, u1, v1] = BK.posterUV(i); M.face([[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], [1, 1, 1], K.poster, [0, 0, sheet], [0, 0, 1], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+      },
       mesh: () => ({ verts: new Float32Array(V), indices: new Uint32Array(I) }),
     };
     return M;
@@ -115,8 +124,50 @@
       for (const x of [.4, 2]) for (const s of [-1, 1]) M.bar([x, 0, s * .3], [x, 1.05, 0], .045, GALV, K.steel); for (const y of [.62, .92]) for (let i = 0; i < 8; i++) M.box(.3 + i * .225, .3 + (i + 1) * .225, y - .1, y + .1, -.02, .02, i % 2 ? [.93, .92, .88] : [.88, .34, .08], K.paint, [0, .4, 1]); for (const x of [.4, 2]) M.turned(x, 0, [[.05, 1.05], [.07, 1.12], [.03, 1.2]], 8, [1, .55, .1], K.lamp, [1.6, 1.1, h]);
       M.turned(3.4, 0, [[.03, 0], [.03, 1.4]], 6, GALV, K.steel); M.sign('works', 3.4, 1.5, .04, .95, .95); M.box(-2.6, -1.2, 0, .5, -1.5, -.7, [.34, .3, .25], K.gravel); },
     picnic(M) { for (let i = 0; i < 5; i++) M.box(-.95, .95, .72, .76, -.38 + i * .155, -.25 + i * .155, WOOD, K.wood); for (const s of [-1, 1]) { M.box(-.95, .95, .42, .46, s * .72 - .13, s * .72 + .13, WOOD, K.wood); for (const x of [-.7, .7]) { M.bar([x, 0, s * .62], [x, .72, s * .22], .08, WOOD, K.wood); M.bar([x, .4, 0], [x, .4, s * .84], .07, WOOD, K.wood); } } },
-    billboard(M, h) { for (const x of [-2.2, 2.2]) M.bar([x, 0, 0], [x, 6.4, 0], .26, [.3, .31, .32], K.steel); M.box(-3.3, 3.3, 3, 6.5, -.16, .12, [.2, .21, .22], K.paint); M.sign(h < .5 ? 'billA' : 'billB', 0, 4.75, .135, 6.4, 3.25); M.box(-3.3, 3.3, 2.75, 2.8, .1, .9, GALV, K.steel, undefined, true); for (const x of [-2.2, 0, 2.2]) { M.bar([x, 2.8, .85], [x, 2.95, 1.1], .05, IRON, K.paint); M.box(x - .2, x + .2, 2.92, 3, 1, 1.2, [1, .93, .8], K.lamp, [1.2, 0, 0]); } },
+    billboard(M, h) { for (const x of [-2.2, 2.2]) M.bar([x, 0, 0], [x, 6.4, 0], .26, [.3, .31, .32], K.steel); M.box(-3.3, 3.3, 3, 6.5, -.16, .12, [.2, .21, .22], K.paint); { const k = Math.floor(hash(h, 3) * 10); if (k < 8) M.poster(2, k, 0, 4.75, .135, 6.4, 3.25); else M.sign(k === 8 ? 'billA' : 'billB', 0, 4.75, .135, 6.4, 3.25); } M.box(-3.3, 3.3, 2.75, 2.8, .1, .9, GALV, K.steel, undefined, true); for (const x of [-2.2, 0, 2.2]) { M.bar([x, 2.8, .85], [x, 2.95, 1.1], .05, IRON, K.paint); M.box(x - .2, x + .2, 2.92, 3, 1, 1.2, [1, .93, .8], K.lamp, [1.2, 0, 0]); } },
   };
+
+  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }));
+  const WORN = new Set(Object.keys(WEAR.props({ K, IRON, GALV, WOOD, CONC })));
+
+  /* ----------------------------------------------------------------------------------- what it weighs, and how it stands (2.4)
+   * What a vehicle meets (cityphysics.js): each separate piece of a thing — a cone, one of three wheelie bins — its middle
+   * in the thing's own plan, its half sizes, its mass (kg), and `hold`, the closing speed (m/s) that tears it from the ground;
+   * below that it stands and the vehicle comes off it. hinge: a post this tall, that falls about its foot. */
+  const P1 = (he, m, hold = 0, more) => [{ x: 0, z: 0, he, m, hold, ...more }], row = (xs, he, m, hold = 0, more) => xs.map((x) => ({ x, z: 0, he, m, hold, ...more }));
+  const BODY = {
+    bench: () => P1([.94, .45, .3], 65, 3), bin: () => P1([.3, .5, .3], 28, 1.2, { round: 1 }), recycle: () => P1([.53, .57, .31], 60, 1), planter: () => P1([.8, .45, .41], 620, 2),
+    bollards: () => row([-1.5, 0, 1.5], [.1, .48, .1], 38, 8, { round: 1 }), bikes: () => row([-.8, 0, .8], [.05, .43, .36], 14, 4), news: () => row([-.5, 0, .5], [.2, .52, .2], 32, .8), mail: () => P1([.28, .65, .26], 85, 4),
+    hydrant: () => P1([.21, .38, .21], 75, 5), cabinet: () => P1([.55, .7, .3], 210, 5), menu: () => P1([.32, .5, .3], 8), sign: (h, n) => P1([.4, 1.3, .05], 18, 1.6, { hinge: n === 'speed' ? 2.7 : 2.55 }),
+    shelter: () => P1([2.4, 1.24, .85], 520, 9), wheelies: () => row([-.7, 0, .7], [.3, .52, .34], 18), dumpster: () => P1([1.15, .78, .92], 480, 1.2),
+    drums: () => [0, 1, 2, 3, 4].map((i) => ({ x: -.65 + (i % 3) * .64 + (i > 2 ? .32 : 0), z: i < 3 ? 0 : .6, he: [.3, .44, .3], m: 26, hold: 0, round: 1 })), pallets: (h) => P1([.62, (2 + Math.floor(h * 5)) * .0725 + (h > .5 ? .4 : 0), .56], 24 * (2 + Math.floor(h * 5))),
+    works: (h) => [...[0, 1, 2, 3, 4].map((i) => ({ x: -4 + i * 1.6, z: .55 + .5 * hash(h, i), he: [.19, .35, .19], m: 4, hold: 0, name: 'cone' })), { x: -2.05, z: -.2, he: [1.25, .41, .3], m: 1300, hold: 2.5, name: 'barrier' }, { x: 1.2, z: 0, he: [.95, .6, .3], m: 20, hold: 0, name: 'barricade' }, { x: 3.4, z: 0, he: [.48, .98, .07], m: 14, hold: 0, name: 'sign' }],
+    picnic: () => P1([.95, .38, .86], 75, 1.5), ...WEAR.BODIES,
+  };
+  const bodies = (p) => { if (p.bodies === undefined) { const f = BODY[p.kind]; p.bodies = (f && f(p.h, p.extra)) || null; } return p.bodies; };
+  /** A thing's mesh in its own frame, apart by its pieces: each triangle goes to the piece it is nearest; `rest` stays put. */
+  const cut = new WeakMap();
+  function pieces(p) {
+    let c = cut.get(p); if (c) return c; const L = bodies(p) || [], M = maker(); M.at(0, 0, 0, 0); if (p.pole) poleShape(M, p); else PROPS[p.kind](M, p.h, p.extra);
+    const V = M.V, out = [...L, null].map((b) => ({ b, v: [], i: [] }));
+    for (let t = 0; t < M.I.length; t += 3) {
+      const q = [M.I[t], M.I[t + 1], M.I[t + 2]], x = (V[q[0] * STRIDE] + V[q[1] * STRIDE] + V[q[2] * STRIDE]) / 3, z = (V[q[0] * STRIDE + 2] + V[q[1] * STRIDE + 2] + V[q[2] * STRIDE + 2]) / 3; let k = L.length, near = L.length > 1 ? 1.5 : Infinity;
+      L.forEach((b, i) => { const d = Math.max(Math.abs(x - b.x) / Math.max(b.he[0], .12), Math.abs(z - b.z) / Math.max(b.he[2], .12)); if (d < near) { near = d; k = i; } });
+      const o = out[k], bx = o.b ? o.b.x : 0, bz = o.b ? o.b.z : 0; for (const e of q) { o.i.push(o.v.length / STRIDE); for (let n = 0; n < STRIDE; n++) o.v.push(V[e * STRIDE + n] - (n === 0 ? bx : n === 2 ? bz : 0)); }
+    }
+    c = { list: out.slice(0, -1).map((o) => (o.i.length ? { ...o.b, verts: new Float32Array(o.v), indices: new Uint32Array(o.i) } : null)), rest: out[L.length] }; cut.set(p, c); return c;
+  }
+  const NEAR_NAMES = { bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
+  /** What stands within r of (x, z) and can be knocked, for cityphysics.js collide(); foot(x, z): the ground. */
+  function near(g, x, z, r, foot) {
+    const P = plan(g), out = []; if (!P) return out;
+    const add = (p, x0, z0, L, list) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); L.forEach((b, i) => { if (p.off && p.off.has(i)) return; const px = x0 + b.x * c - b.z * s, pz = z0 + b.x * s + b.z * c; if (Math.abs(px - x) > r || Math.abs(pz - z) > r) return; if (list && !pieces(p).list[i]) return; out.push({ kind: 'prop', name: b.name || NEAR_NAMES[p.kind || 'pole'], x: px, y: foot(px, pz), z: pz, h: p.yaw, he: b.he, m: b.m, hold: b.hold, hinge: b.hinge || 0, round: b.round, soft: b.soft, len: Math.max(b.he[0], b.he[2]), ref: { prop: p, i } }); }); };
+    for (let i = Math.floor((x - r - 5) / CHUNK); i <= Math.floor((x + r + 5) / CHUNK); i++) for (let j = Math.floor((z - r - 5) / CHUNK); j <= Math.floor((z + r + 5) / CHUNK); j++) for (const p of P.byChunk.get(i + '/' + j) || []) { if (Math.abs(p.x - x) > r + 5 || Math.abs(p.z - z) > r + 5) continue; const L = bodies(p); if (L) add(p, p.x, p.z, L, true); }
+    for (const q of P.polesNear(x, z, r)) add(q, q.x, q.z, q.bodies, false);
+    return out;
+  }
+  /** A piece is knocked away: it is left out of its square from now on. Returns the key of the square to be made again. */
+  function remove(g, ref) { const p = ref.prop; (p.off = p.off || new Set()).add(ref.i); if (p.block) p.block.off = true; return p.pole ? 'l' + p.line : 'p' + Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK); }
 
   /* ---------------------------------------------------------------------------------------------------- where it goes */
   function plan(g) {
@@ -136,7 +187,7 @@
     // What stands by the kerb already, so nothing is set down on top of it: the lamps, then each thing as it is placed.
     const taken = new Map(), near = (x, z, r) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [u, v, w] of taken.get(hk(i + a, j + b)) || []) if (Math.hypot(u - x, v - z) < r + w) return true; return false; }, take = (x, z, r) => { const k = hk(Math.floor(x / 8), Math.floor(z / 8)); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, z, r]); };
     for (let k = 0; k < (A.lamps || []).length; k += 3) take(A.lamps[k], A.lamps[k + 1], .35);
-    const props = [], put = (kind, x, z, yaw, r, h, extra) => { if (props.length > 90000 || !dry(x, z) || nearB(x, z, .25) || near(x, z, r)) return false; take(x, z, r); props.push({ kind, x, z, yaw, h, extra }); return true; };
+    let room = 90000; const props = [], put = (kind, x, z, yaw, r, h, extra) => { if (props.length > room || !dry(x, z) || nearB(x, z, .25) || near(x, z, r)) return false; take(x, z, r); props.push({ kind, x, z, yaw, h, extra }); return true; };
     const poles = [], amount = (S.furniture ?? 60) / 60;
     const clsOf = (r) => r.cls ?? (r.half >= 6 ? 0 : r.half >= 4.4 ? 1 : 2);
     const KERB = { centre: ['bench', 'bin', 'recycle', 'planter', 'bollards', 'bikes', 'news', 'mail', 'hydrant', 'cabinet', 'menu', 'planter', 'bench', 'parking', 'noparking'], market: ['menu', 'bench', 'planter', 'bin', 'news', 'bikes', 'menu', 'hydrant', 'planter', 'parking'], civic: ['bench', 'planter', 'bin', 'bollards', 'bikes', 'bench', 'hydrant', 'recycle', 'crossing'],
@@ -192,26 +243,47 @@
       if (plant && sub) { const a = off(plant, [sub.x, sub.z], 8), b = off(sub, [plant.x, plant.z], 8); if (over(a, b) < 14) { const row = run(a, b, false); if (row.length > 1) towers.push({ row, from: sites.indexOf(plant), to: sites.indexOf(sub) }); } }
       const src = plant || sub; if (src) { let best = null, bc = Infinity; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, e = [src.x + Math.cos(a) * 1100, src.z + Math.sin(a) * 1100]; let wet = 0; for (let u = 100; u <= 1100; u += 100) if (!dry(src.x + Math.cos(a) * u, src.z + Math.sin(a) * u)) wet++; const sc = over([src.x, src.z], e) * 2 + wet * 3 - Math.hypot(e[0] - mid[0], e[1] - mid[1]) / 500 + (sub && plant ? Math.max(0, Math.cos(a - Math.atan2(sub.z - src.z, sub.x - src.x))) * 6 : 0); if (sc < bc) { bc = sc; best = e; } } if (best) { const row = run(off(src, best, 8), best, true); if (row.length > 1) towers.push({ row, from: sites.indexOf(src), to: -1 }); } }
     }
+    room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites });
+    const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
+    for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
     const byChunk = new Map(); for (const p of props) { const k = Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK); if (!byChunk.has(k)) byChunk.set(k, []); byChunk.get(k).push(p); }
-    const byLine = new Map(); poles.forEach((row) => { const m = row[Math.floor(row.length / 2)], k = Math.floor(m.x / LINES) + '/' + Math.floor(m.z / LINES); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(row); });
+    const byLine = new Map(); poles.forEach((row) => { const m = row[Math.floor(row.length / 2)], k = Math.floor(m.x / LINES) + '/' + Math.floor(m.z / LINES); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(row); for (const q of row) { q.pole = 1; q.line = k; q.bodies = [{ x: 0, z: 0, he: [.16, POLE / 2, .16], m: 340, hold: 8, hinge: POLE }]; } });
+    const poleAt = new Map(); for (const row of poles) for (const q of row) { const k = Math.floor(q.x / 32) + '/' + Math.floor(q.z / 32); if (!poleAt.has(k)) poleAt.set(k, []); poleAt.get(k).push(q); }
+    const polesNear = (x, z, r) => { const out = []; for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) out.push(...(poleAt.get(i + '/' + j) || [])); return out; };
     // What a walker, a driver or a tree is kept off (islandtravel.js): the fenced works, and a tower's legs.
     const TALL = { plant: 80, substation: 12, lagoons: 4 }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
     // The heavy things on the street, and the poles.
-    const SOLID = { container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5] };
-    for (const q of props) if (SOLID[q.kind]) { const [w, d, h] = SOLID[q.kind], o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); blocks.push({ rings: [r], works: q.kind, x, z, w, depth: d, height: h }); }
-    for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10 }); }
-    return (C.works = { props, poles, sites, towers, blocks, byChunk, byLine });
+    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5] };
+    for (const q of props) if (SOLID[q.kind]) { const [w, d, h] = SOLID[q.kind], o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); blocks.push({ rings: [r], works: q.kind, x, z, w, depth: d, height: h }); if (BODY[q.kind]) { q.block = blocks[blocks.length - 1]; q.block.loose = true; } } // loose: a vehicle knocks it instead (islandflight.js collide)
+    for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push(q.block = { rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10, loose: true }); }
+    for (const q of props) if (q.kind === 'billboard') for (const e of [-2.2, 2.2]) { const x = q.x + e * Math.cos(q.yaw), z = q.z + e * Math.sin(q.yaw), r = corner(x, z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'post', x, z, w: .3, depth: .3, height: 6.4 }); }
+    return (C.works = { props, poles, sites, towers, blocks, byChunk, byLine, polesNear, ...wear });
   }
 
   /* -------------------------------------------------------------------------------------------------- the meshes of it */
-  function chunk(g, i, j, at) { const P = plan(g), L = P && P.byChunk.get(i + '/' + j); if (!L) return null; const M = maker(); for (const p of L) { if (at.in && !at.in(p.x, p.z)) continue; M.at(p.x, (at.foot || at.y)(p.x, p.z) - .01, p.z, p.yaw); PROPS[p.kind](M, p.h, p.extra); } return M.mesh(); }
-  const POLE = 9.6;
-  function lines(g, i, j, at) {
-    const P = plan(g), L = P && P.byLine.get(i + '/' + j); if (!L) return null; const M = maker(), wood = [.36, .27, .19];
-    for (const row of L) { let last = null; for (const p of row) { if (at.in && !at.in(p.x, p.z)) { last = null; continue; } const y = at.y(p.x, p.z); M.at(p.x, y, p.z, p.yaw); M.turned(0, 0, [[.16, -.4], [.105, POLE]], 7, wood, K.wood); M.box(-.05, .05, POLE - .75, POLE - .62, -1.15, 1.15, wood, K.wood, undefined, true); for (const z of [-1, 0, 1]) M.turned(0, z, [[.035, z ? POLE - .62 : POLE], [.055, (z ? POLE - .62 : POLE) + .1], [.03, (z ? POLE - .62 : POLE) + .17]], 6, [.5, .52, .5], K.paint, [0, .8, 1]);
-      M.bar([0, POLE - 1.45, 0], [0, POLE - .7, .8], .04, GALV); if (p.can) { M.turned(.02, .36, [[.21, POLE - 2.4], [.23, POLE - 2.35], [.23, POLE - 1.55], [.19, POLE - 1.48]], 12, [.5, .52, .52], K.paint, [0, .4, 1]); M.turned(.02, .36, [[.03, POLE - 1.48], [.045, POLE - 1.38], [.03, POLE - 1.28]], 6, [.35, .2, .14], K.paint); }
-      const tops = [-1, 0, 1].map((z) => M.point([0, z ? POLE - .46 : POLE + .16, z])), low = [M.point([0, 7.3, .14]), M.point([0, 6.7, .14])]; if (last && Math.hypot(p.x - last.p.x, p.z - last.p.z) < 60) { tops.forEach((t, k) => M.wire(last.tops[k], t, .55, .011, 6)); low.forEach((t, k) => M.wire(last.low[k], t, .75, k ? .022 : .028, 6)); } last = { p, tops, low }; } }
+  function chunk(g, i, j, at) { const P = plan(g), L = P && P.byChunk.get(i + '/' + j); if (!L) return null; const M = maker().on(at.foot || at.y);
+    for (const p of L) {
+      if (at.in && !at.in(p.x, p.z)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
+      const c = pieces(p), put = (v, idx, bx, bz) => { const o = M.V.length / STRIDE, C = Math.cos(p.yaw), S = Math.sin(p.yaw); for (let i = 0; i < v.length; i += STRIDE) { const q = M.point([v[i] + bx, v[i + 1], v[i + 2] + bz]); M.V.push(q[0], q[1], q[2], v[i + 3] * C - v[i + 5] * S, v[i + 4], v[i + 3] * S + v[i + 5] * C, ...v.slice(i + 6, i + STRIDE)); } for (const e of idx) M.I.push(o + e); };
+      c.list.forEach((q, i) => { if (q && !p.off.has(i)) put(q.verts, q.indices, q.x, q.z); }); put(c.rest.v, c.rest.i, 0, 0); if (p.kind === 'hydrant') M.turned(0, 0, [[.17, 0], [.17, .05], [.08, .055], [.07, .11]], 10, [.3, .16, .1], K.steel); // the flange and the broken pipe
+    }
     return M.mesh();
+  }
+  function lines(g, i, j, at) {
+    const P = plan(g), L = P && P.byLine.get(i + '/' + j); if (!L) return null; const M = maker();
+    for (const row of L) { let last = null; for (const p of row) { if (at.in && !at.in(p.x, p.z)) { last = null; continue; } const y = at.y(p.x, p.z); M.at(p.x, y, p.z, p.yaw);
+      // A pole knocked down: its stump, and the wires from the pole before it down on the ground.
+      if (p.off) { M.turned(0, 0, [[.16, -.4], [.15, .5], [.05, .72]], 7, [.42, .31, .21], K.wood); if (last && !last.fell) fallen(last, p); last = { p, fell: true }; continue; }
+      poleShape(M, p);
+      const tops = [-1, 0, 1].map((z) => M.point([0, z ? POLE - .46 : POLE + .16, z])), low = [M.point([0, 7.3, .14]), M.point([0, 6.7, .14])], now = { p, tops, low }; if (last && last.fell) fallen(now, last.p); else if (last && Math.hypot(p.x - last.p.x, p.z - last.p.z) < 60) { tops.forEach((t, k) => M.wire(last.tops[k], t, .55, .011, 6)); low.forEach((t, k) => M.wire(last.low[k], t, .75, k ? .022 : .028, 6)); } last = now; } }
+    function fallen(a, b) { const l = Math.hypot(b.x - a.p.x, b.z - a.p.z) || 1; [...a.tops, ...a.low].forEach((t, k) => { const f = (4.5 + k * 1.3) / l, x = t[0] + (b.x - a.p.x) * f + (k - 2) * .35, z = t[2] + (b.z - a.p.z) * f, e = [x, at.y(x, z) + .05, z], x2 = x + (b.x - a.p.x) * 3.5 / l, z2 = z + (b.z - a.p.z) * 3.5 / l + (k - 2) * .4; M.wire(t, e, -.6, .013, 7); M.wire(e, [x2, at.y(x2, z2) + .05, z2], 0, .013, 3); }); }
+    return M.mesh();
+  }
+  /** One pole with its cross-arm, insulators and transformer, in the frame of the last at(). */
+  function poleShape(M, p) {
+    const wood = [.36, .27, .19];
+    M.turned(0, 0, [[.16, -.4], [.105, POLE]], 7, wood, K.wood); M.box(-.05, .05, POLE - .75, POLE - .62, -1.15, 1.15, wood, K.wood, undefined, true); for (const z of [-1, 0, 1]) M.turned(0, z, [[.035, z ? POLE - .62 : POLE], [.055, (z ? POLE - .62 : POLE) + .1], [.03, (z ? POLE - .62 : POLE) + .17]], 6, [.5, .52, .5], K.paint, [0, .8, 1]);
+      M.bar([0, POLE - 1.45, 0], [0, POLE - .7, .8], .04, GALV); if (p.can) { M.turned(.02, .36, [[.21, POLE - 2.4], [.23, POLE - 2.35], [.23, POLE - 1.55], [.19, POLE - 1.48]], 12, [.5, .52, .52], K.paint, [0, .4, 1]); M.turned(.02, .36, [[.03, POLE - 1.48], [.045, POLE - 1.38], [.03, POLE - 1.28]], 6, [.35, .2, .14], K.paint); }
   }
   function fence(M, w, d, y = 0, h = 2.3, gate = 4) { const X = w / 2, Z = d / 2; for (const [a, b] of [[[-X, -Z], [X, -Z]], [[X, -Z], [X, Z]], [[X, Z], [gate / 2, Z]], [[-gate / 2, Z], [-X, Z]], [[-X, Z], [-X, -Z]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 3)); M.face([[a[0], y + .05, a[1]], [b[0], y + .05, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]]], GALV, K.mesh); M.bar([a[0], y + h, a[1]], [b[0], y + h, b[1]], .05, GALV); for (let i = 0; i <= m; i++) { const u = i / m, x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; M.bar([x, y - .3, z], [x, y + h + .02, z], .07, GALV); } } M.sign('volts', X * .6, y + 1.5, Z + .06, .55, .62); }
   /** A levelled pad, its top at y = 0, with banks down to the ground under it. */
@@ -254,5 +326,5 @@
       drop(T.from, T.row[0]); drop(T.to, T.row[T.row.length - 1]); }
     return M.V.length ? M.mesh() : null;
   }
-  return { plan, chunk, lines, site, grid, maker, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
+  return { plan, chunk, lines, site, grid, maker, near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
 });

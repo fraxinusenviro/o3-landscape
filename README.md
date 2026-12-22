@@ -94,6 +94,24 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.4.0: A city that has been lived in, and answers when you hit it
+
+- **Street furniture has weight** (`cityworks.js`, `cityphysics.js`). Drive into a bench, a bin, a road sign, a dumpster, a bus
+  shelter, a cone or a power pole and it goes the way it was struck, by its own size and mass; what is bolted down stands up to
+  a slow knock and is torn off by a fast one. A pole takes its wires down with it. On foot, light things can be kicked along.
+- **Water, fire, smoke and birds** (`cityfx.js`). A sheared-off hydrant throws a jet of water and leaves a pool; power cabinets
+  and transformers spark; steam rises from some manholes and from the power plant. Pigeons, gulls and crows live in the city and
+  take off when you come too close.
+- **Wear** (`citywear.js`). Litter, garbage bags, dumped furniture, graffiti, boarded-up buildings and ruins, billboards on the
+  roofs, tent camps, and people sleeping outdoors. One setting, **Litter, graffiti and empty buildings (%)**, when a city is
+  made or from the **City** panel inside it; at 0 there is none.
+- **Conversation cards** redrawn, with a portrait of the person (`cityportrait.js`), icons, and distances picked out. About a
+  third of people now just offer a remark or some advice and carry on. Names now come from all over the world. People living outdoors have a conversation of their own.
+- **Planet:** while you walk, drive or fly low, a small label names the biome you are in.
+- The BMW 1M is no longer offered as a vehicle, and the copy of its file kept in the browser is removed.
+- Fixed: windows standing off the bodies of parked and passing wagons, minivans, pickups and SUVs; struck cars and people now
+  slow their spin as they were meant to.
+
 ### 2.3.0: Cities to live in, and a Studio that looks like them
 
 - **People to talk to** (`citypeople.js`). On foot in a city, step up to someone and press `E` (or the **Talk to …** button). They
@@ -111,10 +129,7 @@ the square where you stand and opens it.
   transmission towers and lines, and sewage lagoons.
 - **Traffic** (`carpack.js`): ten passenger cars and ten service vehicles (police, ambulance, fire engine, garbage truck, buses …)
   by Comrade1280, in many colours.
-- **Two more vehicles to drive.** The **Subaru WRX STI**, and the **BMW 1M**. The BMW's licence lets you use the model but does not let
-  this site hand it out, so the first time you choose it you are asked for your own copy (the `.glb` of
-  [“AC - Bmw 1m [FREE]”](https://sketchfab.com/3d-models/ac-bmw-1m-free-f0ac8fa9bf1e4d79a03a4a3ea6d24afa) by Meshava). It is
-  kept in your browser and sent nowhere (`ownvehicle.js`).
+- **Another vehicle to drive:** the **Subaru WRX STI**.
 - **Studio.** A city opened in Studio now has its streets, sidewalks, furniture and works (`studiocity.js`), lit by the same
   light as the city and the planet. Cloud shade no longer darkens the ground under a broken sky, and the shadows that follow the
   camera hold still as it moves. A tablet starts on a new **Tablet** quality in place of Battery saver: a sharper picture, close

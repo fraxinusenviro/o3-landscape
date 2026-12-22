@@ -104,11 +104,11 @@
     ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
       'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
-    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
-      'On foot, go up to someone and press E (or tap Talk). Every city has all kinds of people; this sets which kind most of them are, or leaves it to chance.']];
+    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
+      'On foot, go up to someone and press E (or tap Talk). Litter, graffiti and empty buildings brings the camps and those sleeping outdoors with it; at 0 there are none. Every city has all kinds of people; this sets which kind most of them are, or leaves it to chance.']];
   // Settings that change only what the city looks like or what goes on in it, not its streets and lots: they keep the
   // preset's name and the chosen square.
-  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner']);
+  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner','wear']);
   const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,manner:City?.MANNER_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
   function buildPanels(){
     const box=$('cityPanels');if(!box||!City||box.childElementCount)return;
@@ -154,7 +154,7 @@
   /* THE CITY'S SETTINGS FROM INSIDE IT (2.3): islandflight.js shows these in its own panel. Look keeps the streets; the last group
    * lays them out anew. remake() generates the city again with what was changed and arrives in it where the visitor stood. */
   const SCENE=[
-    ['Look',[['style','Architectural style'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
+    ['Look',[['style','Architectural style'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
     ['People and traffic',[['manner','Most people here are'],...PANELS[5][1]]],
     ['Layout (new streets)',[['pattern','Street pattern'],['pop','Population',{step:500}],['downtown','Downtown intensity (%)'],['resid','Residential density (%)'],['industry','Industry and port (%)'],['founded','Founded'],['setting','Setting']]]];
   function scenePanel(box,city,changed){

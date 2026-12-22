@@ -50,12 +50,13 @@
     bus:{he:[6,1.55,1.25],m:12000,e:.12,mu:.7},
     person:{he:[.16,.86,.26],m:75,e:.12,mu:.8},
     lamp:{L:6.4,m:160},
+    prop:{L:2.6,m:18}, // street furniture (cityworks.js near): its own half sizes and mass come with it
     tree:{L:10,m:900},
   };
   let next=1;
   /** A rigid box at (x, y foot, z) turned to heading h, from the street life (variant and phase as cityactivity.js). */
   function rigid(kind,x,y,z,h,o={}){
-    const K=KINDS[kind],he=K.he,m=K.m;
+    const K=kind==='prop'?{he:o.he.map(v=>Math.max(v,.06)),m:o.m,e:o.soft?.05:.14,mu:o.round?.36:o.soft?.95:.72}:KINDS[kind],he=K.he,m=K.m;
     return {id:next++,kind,mode:'rigid',he,m,e:K.e,mu:K.mu,variant:o.variant||0,phase:o.phase??-1,
       c:[x,y+he[1],z],v:[0,0,0],w:[0,0,0],R:o.slope?mul(yawR(h),lieR(o.slope[0],o.slope[1])):yawR(h),age:0,still:0,asleep:false,
       invI:[3/(m*(he[1]*he[1]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[1]*he[1]))]};
@@ -77,6 +78,7 @@
   /** One step of a rigid body. env: ground(x, z) → y; wall(x, z, r) → {nx, nz, depth} | null. */
   function stepRigid(b,dt,env){
     b.v[1]-=G*dt;
+    const small=b.kind==='prop'&&Math.max(b.he[0],b.he[1],b.he[2])<.8,level=small?env.ground(b.c[0],b.c[2]):0; // a small thing: one look at the ground does for its eight corners
     for(let k=0;k<3;k++)b.c[k]+=b.v[k]*dt;
     const W=b.w,Wm=[0,-W[2],W[1],W[2],0,-W[0],-W[1],W[0],0],dR=mul(Wm,b.R);
     b.R=orthonormal(b.R.map((v,i)=>v+dR[i]*dt));
@@ -85,7 +87,7 @@
     let contacts=0,lift=0;
     for(const s of CORNERS){
       const r=apply(b.R,[s[0]*b.he[0],s[1]*b.he[1],s[2]*b.he[2]]),p=[b.c[0]+r[0],b.c[1]+r[1],b.c[2]+r[2]];
-      const gy=env.ground(p[0],p[2]),depth=gy-p[1];if(depth<=0)continue;
+      const gy=small?level:env.ground(p[0],p[2]),depth=gy-p[1];if(depth<=0)continue;
       contacts++;lift=Math.max(lift,depth);
       const vp=[b.v[0]+W[1]*r[2]-W[2]*r[1],b.v[1]+W[2]*r[0]-W[0]*r[2],b.v[2]+W[0]*r[1]-W[1]*r[0]];
       const n=[0,1,0],vn=vp[1];
@@ -103,16 +105,17 @@
       }
     }
     if(contacts){
-      b.c[1]+=lift*.8;const wm=Math.hypot(...W),d=Math.exp(-(b.kind==='person'?4:2.2)*Math.min(1,wm/4)*dt); // a fast spin is braked; a slow topple is left to finishfor(let i=0;i<3;i++)W[i]*=d;
+      b.c[1]+=lift*.8;const wm=Math.hypot(...W),d=Math.exp(b.kind==='prop'?-(1.5+Math.min(6,b.age*.8))*dt:-(b.kind==='person'?4:2.2)*Math.min(1,wm/4)*dt); // a fast spin is braked; a slow topple is left to finish
+      for(let i=0;i<3;i++)W[i]*=d;
       // Sliding on the ground: Coulomb friction on the whole body, so it comes to rest however it lies.
-      const sp=Math.hypot(b.v[0],b.v[2]),dec=b.mu*G*dt*Math.min(1,contacts/3);
+      const sp=Math.hypot(b.v[0],b.v[2]),dec=b.mu*G*dt*Math.min(1,contacts/(b.kind==='prop'?1:3));
       if(sp>0){const k=Math.max(0,sp-dec)/sp;b.v[0]*=k;b.v[2]*=k;}
     }
     // Walls: out of them, and the velocity into them turned back.
     if(env.wall){const n=env.wall(b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.8);if(n&&n.depth>0){
       b.c[0]+=n.nx*n.depth;b.c[2]+=n.nz*n.depth;const vn=b.v[0]*n.nx+b.v[2]*n.nz;if(vn<0){b.v[0]-=1.3*vn*n.nx;b.v[2]-=1.3*vn*n.nz;W[1]*=.6;}}}
     // At rest: slow and touching the ground for a while.
-    const moving=Math.hypot(...b.v)>.3||Math.hypot(...W)>.6;
+    const slack=b.kind==='prop'?1+b.age*.12:1,moving=Math.hypot(...b.v)>.3*slack||Math.hypot(...W)>.6*slack; // a light thing may rock for ever: less so the longer it has
     b.still=contacts>=2&&!moving?b.still+dt:0;
     if(b.still>(contacts>=3?.8:2.5)){b.asleep=true;b.v=[0,0,0];b.w=[0,0,0];}
   }
@@ -133,8 +136,13 @@
 
   /* ------------------------------------------------------------------------------------------------ the knocks */
   /** Circles covering a body's plan: [x, z, r][]: three along a car, more along a bus or a tram, one for a person. */
-  function circles(x,z,h,kind,len){
+  function circles(x,z,h,kind,len,he){
     const fx=Math.cos(h),fz=Math.sin(h);
+    if(kind==='prop'){ // along its longer way in plan
+      const long=Math.max(he[0],he[2]),r=Math.max(.1,Math.min(he[0],he[2])),ux=he[0]>=he[2]?fx:-fz,uz=he[0]>=he[2]?fz:fx,n=long>r*1.2?Math.ceil((long-r)/r)+1:1,out=[];
+      for(let i=0;i<n;i++){const a=n>1?-(long-r)+2*(long-r)*i/(n-1):0;out.push([x+ux*a,z+uz*a,r]);}
+      return out;
+    }
     if(kind==='person')return [[x,z,.32]];
     if(kind==='lamp')return [[x,z,.16]];
     const half=len||(kind==='bus'?6:kind==='tram'?13:2.2),r=kind==='bus'||kind==='tram'?1.25:.9,n=Math.max(3,Math.ceil(half/r)+1),out=[];
@@ -160,17 +168,18 @@
     // Loose bodies first (wrecks are shoved again), then the street.
     for(const b of bodies){
       if(b.mode!=='rigid'||b.c[1]-b.he[1]>P.y+2.5)continue;
-      const f=apply(b.R,[1,0,0]),h=Math.atan2(f[2],f[0]),c=touch(circles(b.c[0],b.c[2],h,b.kind==='person'?'person':b.kind==='bus'?'bus':'car'));
+      const f=apply(b.R,[1,0,0]),h=Math.atan2(f[2],f[0]),c=touch(circles(b.c[0],b.c[2],h,b.kind==='person'||b.kind==='prop'?b.kind:b.kind==='bus'?'bus':'car',0,b.he));
       if(!c)continue;
       const rel=(b.v[0]-vx)*c.nx+(b.v[2]-vz)*c.nz;if(rel>=0)continue;
       const j=-(1+.25)*rel/(1/P.mass+1/b.m);
       b.v[0]+=j*c.nx/b.m;b.v[2]+=j*c.nz/b.m;b.v[1]+=Math.min(3,j/b.m*.15);b.asleep=false;b.still=0;
-      b.w[1]+=(rnd()-.5)*j/b.m*.4;
+      b.w[1]+=(rnd()-.5)*j/b.m*.4;b.age=0;
+      if(b.kind==='prop'){knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,Math.min(.15,b.m/2000));continue;}
       knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,.15);out.hits.push({kind:'wreck',speed:-rel});
     }
     for(const t of things){
       if(Math.hypot(t.x-P.x,t.z-P.z)>P.half[1]+(t.len||2.2)+14)continue;
-      const c=touch(circles(t.x,t.z,t.h,t.kind==='parked'?'car':t.kind,t.len));
+      const c=touch(circles(t.x,t.z,t.h,t.kind==='parked'?'car':t.kind,t.len,t.he));
       if(!c)continue;
       const tvx=t.vx||0,tvz=t.vz||0,rel=(tvx-vx)*c.nx+(tvz-vz)*c.nz;
       if(rel>=0)continue;
@@ -178,6 +187,18 @@
       if(m===Infinity){ // a bus or a tram: the vehicle comes off it
         knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.35);
         out.hits.push({kind:t.kind,speed:closing});continue;
+      }
+      if(t.kind==='prop'){
+        // Street furniture. Bolted down, it stands to a slow knock; else it goes the way it was struck, up and over if light.
+        if(closing<t.hold||closing<.4&&t.m>P.mass*.1){knock((1+.15)*rel*c.nx,(1+.15)*rel*c.nz,c.along,.12);out.hits.push({kind:'prop',name:t.name,speed:closing,stood:true});continue;}
+        const e=.2,j=(1+e)*closing/(1/P.mass+1/t.m),dv=Math.min(j/t.m,closing*.78),hold=Math.min(closing*.3,t.hold*.14);
+        knock(-(j/P.mass+hold)*c.nx,-(j/P.mass+hold)*c.nz,c.along,Math.min(.3,.03+t.m/1500+t.hold*.02));
+        out.remove.push(t.ref);out.hits.push({kind:'prop',name:t.name,speed:closing,x:t.x,y:t.y,z:t.z,ref:t.ref,m:t.m});
+        if(t.hinge){const f=hinge('prop',t.x,t.y,t.z,t.h,vx||c.nx,vz||c.nz,clamp(closing/t.hinge*.8,.4,6),{L:t.hinge});f.prop=t.ref;f.m=t.m;out.spawn.push(f);continue;}
+        const b=rigid('prop',t.x,t.y,t.z,t.h,{he:t.he,m:t.m,round:t.round,soft:t.soft}),light=clamp(1-t.m/400,0,1),up=t.soft?.5:1;
+        b.prop=t.ref;b.v=[dv*c.nx+(rnd()-.5)*dv*.18,Math.min(6.5,dv*(.05+.2*light*up)),dv*c.nz+(rnd()-.5)*dv*.18];
+        const over=clamp(dv/Math.max(.3,t.he[1]*2)*(.12+.45*light)*up,0,13);b.w=[c.nz*over+(rnd()-.5)*over*.6,(rnd()-.5)*(2+dv*.35)*light,-c.nx*over+(rnd()-.5)*over*.6];
+        out.spawn.push(b);continue;
       }
       if(t.kind==='lamp'&&closing<LAMP_SNAP){ // too slow to snap it: the post stands, the vehicle comes off it
         knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.2);out.hits.push({kind:'lamp',speed:closing});continue;
@@ -218,7 +239,7 @@
   }
   /** The world of loose bodies: kept to `max` (the oldest at rest go first), stepped, and dropped when far away. */
   function world(env,o={}){
-    const bodies=[],max=o.max||40;
+    const bodies=[],max=o.max||90;
     function add(list){for(const b of list){bodies.push(b);}
       while(bodies.length>max){let k=bodies.findIndex(b=>b.asleep);if(k<0)k=0;bodies.splice(k,1);}}
     function update(dt,cx,cz){

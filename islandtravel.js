@@ -209,12 +209,13 @@
       return best;
     }
     function blocked(x,z,radius){
-      return !!homes.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,radius));
+      return !!homes.get(x,z)?.some(b=>!b.off&&nearWall(b.rings[0],x,z,radius));
     }
-    /** The deepest wall a circle is in: {nx, nz, depth, building} or null. */
+    /** The deepest wall a circle is in: {nx, nz, depth, building} or null. What a vehicle can knock over (cityworks.js: loose)
+     *  is no wall to it: islandflight.js collide() deals with that. */
     function wallHit(x,z,radius){
       let hit=null;
-      for(const b of homes.get(x,z)||[]){const c=wallContact(b.rings[0],x,z,radius);if(c&&(!hit||c.depth>hit.depth)){c.building=b;hit=c;}}
+      for(const b of homes.get(x,z)||[]){if(b.loose)continue;const c=wallContact(b.rings[0],x,z,radius);if(c&&(!hit||c.depth>hit.depth)){c.building=b;hit=c;}}
       return hit;
     }
     function sample(x,z,o={}){
@@ -427,7 +428,7 @@
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
-      if(plan&&works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4)))return null;
+      if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
       // each footprint, including warehouses with wide frontages.

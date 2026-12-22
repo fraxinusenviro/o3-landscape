@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const PD=require('../planetdrive'),T=require('../islandtravel');
 
 test('the same vehicles are available in Studio and Planet',()=>{
-  const ids=['raptor','atv','wrx','bmw1m','atst'];
+  const ids=['raptor','atv','wrx','atst'];
   assert.deepEqual(Object.keys(PD.SPECS),ids);
   const select=fs.readFileSync('index.html','utf8').match(/<select id="driveVehicle">(.*?)<\/select>/s)[1];
   assert.deepEqual(Array.from(select.matchAll(/value="([^"]+)"/g),m=>m[1]),ids);

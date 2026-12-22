@@ -67,6 +67,8 @@
     }
     const parkedCar=(s,k)=>s[k+3]%8+8*carModel((k/4*.61803399)%1,true); // what stands in a parking place: always the same car
     const cars=[],people=[],transit=[];
+    // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
+    const settled=((g.city.works&&g.city.works.residents)||[]).map(q=>({...q,stay:true,pause:1})),stay=[];
     const SPEED=[13.5,11,8];
     function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
     function newPerson(){const i=pickFoot(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*64),pause:0,u:rnd()};}
@@ -141,6 +143,7 @@
         c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;c.spin=(c.spin+c.v*dt/.34)%(2*Math.PI);
         if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
       });
+      stay.length=0;for(const p of settled)if(!p.gone&&(p.talk||Math.hypot(p.x-x,p.z-z)<STATIC))stay.push(p);
       for(const p of people){
         if(p.talk){p.pause=1;continue;} // in a conversation: islandflight.js lets go
         if(p.pause>0){p.pause-=dt;continue;}
@@ -164,6 +167,7 @@
         a.set([X,0,Z,Math.atan2(hz,hx),c.variant+8*c.model,c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
+      if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=p.pose==='sit';a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.variant,p.talk?(sit?-102:-2)-(p.talk.t||0):sit?-1.3:-1],out.people.length+k*STRIDE);});out.people=a;}
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
       counts.cars=cars.length;counts.people=people.length;
@@ -176,6 +180,7 @@
       for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+8*c.model,ref:{list:cars,o:c}});}
       for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.variant,ref:{list:people,o:p}});}
+      for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.variant,sit:p.pose==='sit',ref:{list:stay,o:p}});
       for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(in_(X,Z))list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h:out.transit[j+3],vx:0,vz:0,len:out.transit[j+4]>15.5?13:6});}
       for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}
       for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(gone.parked.has(k)||!in_(X,Z))continue;const q=[X,0,Z,A.parked[k+2],0,0,0,0];seat(q,0,height,1.39,.9);list.push({kind:'parked',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],variant:parkedCar(A.parked,k),len:2.2,ref:{set:gone.parked,k}});}
@@ -184,11 +189,11 @@
     /** Take a thing near() gave from the street: a car or a person leaves its list, a lamp or a parked car is gone for good. */
     function remove(ref){
       if(!ref)return;
-      if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);}
+      if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);if(ref.o.stay)ref.o.gone=true;}
       else if(ref.set){ref.set.add(ref.k);staticAt=null;}
     }
     return {update,out,counts,near:nearby,remove,setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
-      get hour(){return hourNow;},agents:{cars,people,transit},roads:R};
+      get hour(){return hourNow;},agents:{cars,people,transit,stay},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,
    * gloss). Local metres with x forward, y up and z to the right; the vertex shader turns them by each instance's heading.
@@ -456,5 +461,5 @@
   }
   /** Where a lamp's light falls on the street: 1.5 m out from its post along its heading. */
   const poolOf=(x,z,yaw)=>[x+Math.cos(yaw)*1.5,z+Math.sin(yaw)*1.5];
-  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,CARS,carModel,CITYBUS,STRIDE,RIDE};
+  return {create,rhythm,meshes,person,splitDistance,poolOf,facadeDetails,CARS,carModel,CITYBUS,STRIDE,RIDE};
 });

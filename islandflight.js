@@ -185,13 +185,25 @@
             data.xy=swing*data.xy;
           }
         }
-        if(species.y<-1.5&&part<6.5&&abs(mat.y)>.5){
+        // Sitting on the ground (species.y −1.3, or 100 less than it would be while talking): hips down, knees up, feet flat.
+        bool sit=species.y<-90.||species.y<-1.2&&species.y>-1.4;float said=species.y<-90.?species.y+100.:species.y;
+        if(sit&&(mat.w==3.||mat.w==5.)){gl_Position=vec4(0.,0.,2.,1.);return;}
+        if(sit&&part<6.5&&abs(mat.y)>.5&&said>-1.5){mat2 rest=mat2(.8,.6,-.6,.8);q.xy=vec2(0.,1.38)+rest*(q.xy-vec2(0.,1.38));data.xy=rest*data.xy;}
+        if(said<-1.5&&part<6.5&&abs(mat.y)>.5){
           // Talking: one hand up and moving with the words, the other a little.
-          float t=-species.y-2.,up=mat.y>0.?.62+.2*sin(t*2.3):.12+.1*sin(t*1.7),el=mat.y>0.?1.+.3*sin(t*3.1+1.):.3;
+          float t=-said-2.,up=mat.y>0.?.62+.2*sin(t*2.3):.12+.1*sin(t*1.7),el=mat.y>0.?1.+.3*sin(t*3.1+1.):.3;
           mat2 low=mat2(cos(el),sin(el),-sin(el),cos(el)),all=mat2(cos(up),sin(up),-sin(up),cos(up));float fore=1.-smoothstep(1.06,1.14,pos.y);vec2 elbow=vec2(-.005,1.1);
           q.xy=mix(q.xy,elbow+low*(q.xy-elbow),fore);data.xy=mix(data.xy,low*data.xy,fore);q.xy=vec2(0.,1.38)+all*(q.xy-vec2(0.,1.38));data.xy=all*data.xy;
         }
-        if(species.y<-1.5&&pos.y>1.49)q.x+=.012*sin((-species.y-2.)*2.3)*(pos.y-1.45)*6.;
+        if(said<-1.5&&pos.y>1.49)q.x+=.012*sin((-said-2.)*2.3)*(pos.y-1.45)*6.;
+        if(sit){
+          if(part>6.5&&mat.y!=0.&&pos.y<.95){
+            mat2 thigh=mat2(-.65,.76,-.76,-.65),shin=mat2(.87,.5,-.5,.87);
+            vec2 knee=vec2(0.,.16)+thigh*vec2(0.,-.39),a=vec2(0.,.16)+thigh*vec2(q.x,pos.y-.88),b=knee+shin*vec2(q.x,pos.y-.49),f=vec2(knee.x+.245+q.x,pos.y);
+            float up=smoothstep(.44,.54,pos.y);q.xy=pos.y<.1?f:mix(b,a,up);if(pos.y>=.1)data.xy=mix(shin*data.xy,thigh*data.xy,up);q.z*=1.4;
+          }else q.y-=.72;
+          q.x-=.06*max(0.,q.y-.2);
+        }
         if(part>6.5&&pos.y>1.5&&tint.r<.8&&tint.r>.55){
           if(pos.y<1.61)q.y-=.235*step(.57,fract(v*.43));
           else if(mod(v,3.)!=0.)q.y+=.044*fract(v*.73); // flat under a cap
@@ -206,8 +218,9 @@
         q.xy=hub+spin*(q.xy-hub);data.xy=spin*data.xy;
       }
       float body=floor(v/8.+.01); // which car (cityactivity.js CARS)
-      if(part<4.5&&(body==1.||body==5.||body==7.||body==8.)){
-        // Extend the wheelbase without stretching the wheels. A taller, longer roof for estates.
+      if(part<4.5&&mat.y<8.&&(body==1.||body==5.||body==7.||body==8.)){
+        // Extend the wheelbase without stretching the wheels. A taller, longer roof for estates. (The drawn car's only: a
+        // photographed car's glass has 9 for its mat.y, carpack.js, and is the right shape already.)
         q.x+=.5*clamp(q.x,-1.,1.);
         float roof=smoothstep(.96,1.47,pos.y);
         q.x-=roof*.56*(1.-smoothstep(-1.,0.,pos.x));
@@ -1083,28 +1096,77 @@
       last='';farKey='';
       kit?.changed(t.i*6+3,t.j*6+3);
     }
-    const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
+    // WATER, FIRE, SMOKE AND BIRDS (2.4, cityfx.js); and what of the street furniture has been knocked away (cityworks.js).
+    const FX=root.OzoneCityFx||null;let fx=null,flock=null,airAt=-9,startle=0;
+    if(FX&&g.city)try{fx=FX.create(gl);}catch(e){console.warn('Water, smoke and birds are not drawn',e);}
+    const groundY=(x,z)=>surface.sample(x,z).y;
+    if(fx){
+      const near=(L,x,z,r)=>L.filter(q=>Math.hypot(q.x-x,q.z-z)<r); // `works` is laid out below, before the first frame
+      const SPOT=new Set(['bench','picnic','bin','litter','bags']);
+      flock=FX.flock({
+        ground:groundY,
+        spots(x,z){const out=[],P=works;if(!P)return out;const c=WK.CHUNK;for(let i=Math.floor((x-110)/c);i<=Math.floor((x+110)/c);i++)for(let j=Math.floor((z-110)/c);j<=Math.floor((z+110)/c);j++)for(const q of P.byChunk.get(i+'/'+j)||[])if(SPOT.has(q.kind)&&!q.off){const o=q.kind==='litter'?0:1.6;out.push([q.x-Math.sin(q.yaw)*o,q.z+Math.cos(q.yaw)*o]);}return out;},
+        poles(x,z){return works?works.polesNear(x,z,110).filter(q=>!q.off).map(q=>[q.x,surface.height(q.x,q.z)+9.28,q.z,q,-Math.sin(q.yaw),Math.cos(q.yaw)]):[];},
+        water(x,z){
+          const l=works&&near(works.sites,x,z,330).find(q=>q.kind==='lagoons');if(l)return [l.x,l.z];
+          for(let r=60;r<=300;r+=60)for(let i=0;i<10;i++){const a=i*.628+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(Math.abs(X)<g.span/2&&Math.abs(Z)<g.span/2&&surface.height(X,Z)<0)return [X,Z];}
+          return null;
+        },
+      });
+    }
+    /** What moves in the air near the eye: once a frame, the fires and plumes looked up twice a second. */
+    function air(s,dt){
+      if(!fx)return;
+      fx.update(dt);startle=Math.max(0,startle-dt*14);
+      if(s.agl<140)flock.update(dt,[s.x,s.y,s.z],Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30));else if(flock.birds.length&&s.agl>300){flock.birds.length=0;flock.groups.length=0;}
+      airAt+=dt;if(airAt<.5&&airAt>=0)return;airAt=0;
+      const REACH={plume:5200,cloud:5200,steam:150,fire:170};
+      fx.emitters(works?works.fx.filter(e=>!(e.prop&&e.prop.off)&&Math.hypot(e.x-s.x,e.z-s.z)<REACH[e.kind]).map(e=>({kind:e.kind,x:e.x,z:e.z,y:e.at??groundY(e.x,e.z)+e.y})):[]);
+    }
+    /** A piece of the furniture is gone from its square; what was in it comes out. */
+    function broken(ref){
+      const p=ref.prop,m=built.get(WK.remove(g,ref));if(m)m.stale=true;
+      if(!fx)return;const y=groundY(p.x,p.z);
+      if(p.kind==='hydrant')fx.jet(p.x,y+.08,p.z,groundY);
+      else if(p.kind==='cabinet')fx.sparks(p.x,y+.3,p.z);
+      else if(p.pole)fx.sparks(p.x,y+(p.can?7.6:6.4),p.z);
+    }
+    /** On foot: light things are kicked along, and what is already loose is nudged. */
+    function kick(s){
+      const v=Math.abs(s.speed)||0;if(!works||v<.6)return;
+      const fx_=Math.sin(s.yaw),fz_=-Math.cos(s.yaw),push=(x,z,r)=>{const dx=x-s.x,dz=z-s.z,d=Math.hypot(dx,dz);return d<r+.32&&dx*fx_+dz*fz_>-.05;};
+      for(const t of WK.near(g,s.x,s.z,1.4,groundY)){
+        if(t.m>30||t.hold||t.hinge||!push(t.x,t.z,t.len))continue;
+        const j=Math.min(1,9/t.m)*v,b=PH.rigid('prop',t.x,t.y,t.z,t.h,{he:t.he,m:t.m,round:t.round,soft:t.soft});b.prop=t.ref;b.v=[fx_*j,Math.min(1.4,j*.35),fz_*j];b.w=[fz_*j*1.2,(Math.random()-.5)*2,-fx_*j*1.2];
+        broken(t.ref);loose.add([b]);
+      }
+      for(const b of loose.bodies)if(b.kind==='prop'&&b.mode==='rigid'&&b.m<45&&Math.abs(b.c[1]-groundY(s.x,s.z))<1.2&&push(b.c[0],b.c[2],Math.max(b.he[0],b.he[2]))){const j=Math.min(1,9/b.m)*v;b.asleep=false;b.age=0;b.v[0]=fx_*j;b.v[2]=fz_*j;b.v[1]=Math.max(b.v[1],j*.25);}
+    }
+    const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
       if(treads)rut(ctl.s);
+      air(ctl.s,dt);
       if(!loose)return;
       const s=ctl.s;
       for(const e of s.events||[])if(e.type==='tree'&&e.tree)fellTree(e);
       if(s.mode==='drive'&&!s.touring){
-        const things=life?life.near(s.x,s.z,34):[];
+        const things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
         const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200},things,loose.bodies);
         if(r.hits.length){
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
-          for(const ref of r.remove)life&&life.remove(ref);
+          for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
           loose.add(r.spawn);
           const top=r.hits.reduce((a,h)=>h.speed>a.speed?h:a);
-          s.message=top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':HIT[top.kind]||'';
+          startle=Math.max(startle,10+top.speed*2.4);
+          s.message=top.kind==='lamp'&&!r.spawn.length?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
         }
       }
+      if(s.mode==='walk')kick(s);
       loose.update(dt,s.x,s.z);
       obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
-      for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
+      for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
       // Graphics of bodies that are gone.
-      for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}looseGfx.delete(id);}
+      for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib);}looseGfx.delete(id);}
     }
     function drawLoose(full){
       if(!loose||!loose.bodies.length)return;
@@ -1120,6 +1182,19 @@
           gl.uniform1i(U.kind,2);gl.bindVertexArray(gfx[0].vao);gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,1);
           if(gfx[1]&&full){gl.uniform1i(U.kind,4);gl.bindVertexArray(gfx[1].vao);gl.drawArraysInstanced(gl.TRIANGLES,0,gfx[1].vertices,1);}
           continue;
+        }
+        if(b.kind==='prop'){ // the piece itself, turned on the processor: it is drawn with the furniture, whose shader has no tilt
+          const q=WK.pieces(b.prop.prop).list[b.prop.i];if(!q)continue;
+          let gfx=looseGfx.get(b.id);const S=WK.STRIDE;
+          if(!gfx){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,q.verts.byteLength,gl.DYNAMIC_DRAW);attr(0,3,S,0);attr(1,3,S,6);attr(2,3,S,10);attr(5,3,S,3);attr(6,1,S,9);const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);gl.bindVertexArray(null);gfx=[{vao,b:vb,ib,count:q.indices.length,out:q.verts.slice(),still:false}];looseGfx.set(b.id,gfx);}
+          const m=gfx[0],moved=!b.asleep;
+          if(moved||!m.still){
+            const v=q.verts,o=m.out;for(let i=0;i<v.length;i+=S){const x=v[i],y=v[i+1],z=v[i+2],a=v[i+3],c=v[i+4],d=v[i+5];
+              o[i]=origin[0]+R[0]*x+R[1]*y+R[2]*z;o[i+1]=origin[1]+R[3]*x+R[4]*y+R[5]*z;o[i+2]=origin[2]+R[6]*x+R[7]*y+R[8]*z;
+              o[i+3]=R[0]*a+R[1]*c+R[2]*d;o[i+4]=R[3]*a+R[4]*c+R[5]*d;o[i+5]=R[6]*a+R[7]*c+R[8]*d;}
+            gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,o);m.still=!moved;
+          }
+          gl.uniform1i(U.kind,1);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);continue;
         }
         if(!root.OzoneCityActivity)continue;
         if(b.kind==='car'&&pack&&pack.on){ // the car it was
@@ -1244,8 +1319,9 @@
       let made=0;
       for(const [,id,f] of want){
         let m=built.get(id);
-        if(!m){
-          if(made++)continue;
+        if(!m||m.stale){ // stale: something in it has been knocked away; the old one stands in until the new is made
+          if(made++&&!(m&&made<4)){if(m&&m.count){m.frame=frame;worksNow.push(m);}continue;}
+          if(m&&m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);}
           const q=f();m={count:0};
           if(q&&q.indices.length){
             m.vao=gl.createVertexArray();gl.bindVertexArray(m.vao);m.b=buffer(gl.ARRAY_BUFFER,q.verts);m.ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);m.count=q.indices.length;
@@ -1533,7 +1609,7 @@
         kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
-          tiles(true);solids();
+          tiles(true);solids();drawLoose(false);
           U=main;
         });
         stats.nature=kit.stats;
@@ -1617,13 +1693,17 @@
         gl.drawElementsInstanced(gl.TRIANGLES,shape.indices.length,gl.UNSIGNED_SHORT,0,m.count);
       }
       if(nature){kit.draw();gl.useProgram(prog);}
+      if(fx&&full){
+        const day=sky?.day??1,wd=(sky?.windDir??240)*Math.PI/180,ws=1.1; // blown from windDir, as the clouds are
+        if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
+      }
       if(hdr){ // resolve, ambient occlusion, bloom, exposure, tone curve: the picture, on the canvas
         PROJ[0]=1.45*h/w;PROJ[5]=1.45;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
         post.end(PROJ);
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;render.trail=treads;render.track=rut;
+    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
     return render;
   }
   let activeDialog=null;
@@ -1680,14 +1760,23 @@
       .is-trip .hint{position:absolute;left:15px;top:86px;background:#10241fcc;padding:9px 12px;max-width:45%;line-height:1.55;border-radius:7px;pointer-events:none}
       @media(max-width:760px){.is-trip button{padding:0 8px;font-size:12px}.is-trip aside{top:78px;left:12px;right:auto;max-width:calc(100% - 150px);overflow-x:auto}.is-trip aside button{white-space:nowrap;flex-shrink:0}.is-trip .chart{top:79px}.is-trip .hint{top:143px;font-size:12px}.is-trip nav button{padding:0 5px;font-size:11px}.is-trip nav{max-width:none;right:12px;flex-wrap:nowrap;overflow-x:auto}.is-trip nav button{white-space:nowrap;flex-shrink:0}.is-trip output{bottom:175px;font-size:10px}.is-trip nav{gap:3px}}
       .is-trip .talk-open{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);height:44px;padding:0 20px;font-size:15px;background:#10241fe6;border-radius:22px;z-index:5}
-      .is-trip .talk{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:min(620px,calc(100% - 28px));box-sizing:border-box;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:14px 16px;z-index:6;font:15px/1.5 system-ui;color:#eef5f0}
-      .is-trip .talk header,.is-trip .city-panel header{display:flex;align-items:baseline;gap:9px}
-      .is-trip .talk header b{font-size:16px}.is-trip .talk-trade{color:#a9c4b8;font-size:13px;flex:1}
-      .is-trip .talk .talk-end,.is-trip .city-panel .city-shut{height:32px;min-width:32px;padding:0;border:0;background:none;align-self:center}
-      .is-trip .talk-line{margin:4px 0 10px;min-height:1.5em}
-      .is-trip .talk-choices{display:flex;flex-wrap:wrap;gap:7px}.is-trip .talk-choices button{height:auto;min-height:36px;padding:6px 12px;font-size:14px;text-align:left}
-      .is-trip .talk-choices kbd{font:12px ui-monospace,monospace;color:#a9c4b8;margin-right:7px}
-      @media(pointer:coarse){.is-trip .talk .talk-end,.is-trip .city-panel .city-shut{height:42px;min-width:42px}.is-trip .talk-choices kbd{display:none}.is-trip .talk-choices button{min-height:42px}}
+      .is-trip .talk{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:min(780px,calc(100% - 28px));box-sizing:border-box;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='330' height='130' fill='none' stroke='%23c9ef7e' stroke-opacity='.17'%3E%3Cpath d='M251 20L257 23L261 26L261 28L258 30L252 31L242 32L232 34L221 37L211 39L204 41L200 42L198 42L198 40L199 38L199 34L198 31L195 28L190 25L184 22L177 20L171 17L167 14L167 11L170 7L176 4L186 1L196 0L207 0L217 1L224 3L228 4L230 5L230 6L229 7L229 7L230 8L233 10L238 13L244 16L251 20zM296 20L300 26L298 31L292 35L282 38L269 40L254 44L239 48L227 53L216 57L209 61L203 62L199 61L195 58L189 52L182 46L172 40L161 34L150 29L140 25L132 20L128 15L130 9L136 2L146 -5L159 -11L174 -15L189 -16L201 -16L212 -14L219 -11L225 -9L229 -7L233 -7L239 -6L246 -5L256 -3L267 1L278 7L288 13L296 20zM336 20L335 29L328 35L317 41L302 45L286 50L269 56L254 62L240 70L229 76L218 81L208 82L197 80L185 74L170 66L154 56L137 48L121 40L107 33L97 27L92 20L93 12L100 3L111 -7L126 -17L142 -25L159 -30L174 -32L188 -31L199 -28L210 -25L220 -22L231 -21L243 -20L258 -20L274 -18L291 -14L307 -8L321 0L331 10L336 20zM369 20L365 31L355 40L342 46L326 53L309 60L291 68L274 78L258 88L241 97L224 102L206 102L186 98L165 89L142 78L120 66L100 55L82 46L69 37L61 29L59 20L63 9L73 -3L86 -17L102 -29L119 -39L137 -44L154 -46L170 -44L187 -41L204 -37L222 -35L242 -34L263 -35L286 -35L308 -32L328 -27L346 -18L359 -6L367 7L369 20zM400 20L396 33L386 43L373 52L356 61L336 70L315 82L293 95L270 108L246 118L221 123L194 122L167 115L140 103L114 89L89 75L67 62L49 51L36 42L29 32L28 20L32 6L42 -10L55 -26L72 -41L92 -52L113 -58L135 -59L158 -56L182 -53L207 -50L234 -49L261 -49L288 -51L314 -51L339 -47L361 -39L379 -27L392 -12L399 5L400 20zM436 20L432 35L422 47L406 58L385 69L360 82L333 97L303 114L273 129L242 139L211 144L180 141L150 131L120 116L91 99L64 83L40 69L20 58L4 46L-5 34L-8 20L-4 3L6 -17L22 -36L43 -52L68 -64L95 -70L125 -70L155 -68L186 -64L217 -63L248 -63L278 -66L308 -68L337 -68L364 -63L388 -52L408 -36L424 -17L433 2L436 20z'/%3E%3C/svg%3E") no-repeat right 0 top 0,#11241ff5;border:1px solid #c9ef7ecc;border-radius:16px;padding:14px 16px 16px;z-index:6;font:18px/1.42 "DM Sans",Lato,system-ui,sans-serif;color:#f1f6f2;box-shadow:0 10px 34px #0007}
+      .is-trip .talk.brief{width:min(560px,calc(100% - 28px))}
+      .is-trip .talk-face{width:68px;height:68px;flex:0 0 auto;border-radius:50%;border:2px solid #c9ef7e;box-sizing:border-box;background:#1d3a33}
+      .is-trip .talk header{display:flex;align-items:center;gap:15px}.is-trip .talk-name{flex:1;min-width:0;display:flex;flex-direction:column}
+      .is-trip .talk-who{font-size:23px;line-height:1.25;font-weight:700;letter-spacing:.1px;color:#fff}.is-trip .talk-trade{font-size:17px;line-height:1.3;color:#c9ef7e}
+      .is-trip .talk .talk-end{width:36px;height:36px;min-width:36px;padding:0;border:1px solid #ffffff2e;border-radius:50%;background:#0b1a16b3;align-self:flex-start;display:grid;place-items:center}.is-trip .talk-end svg{width:15px;height:15px;stroke:#fff;stroke-width:2.2;stroke-linecap:round;fill:none}
+      .is-trip .talk-line{margin:10px 5px 14px;min-height:2.84em}.is-trip .talk.brief .talk-line{min-height:1.42em;margin-bottom:3px}.is-trip .talk-line b{color:#c9ef7e;font-weight:700}
+      .is-trip .talk-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+      .is-trip .talk-choices{display:grid;grid-template-columns:repeat(4,auto);gap:10px}.is-trip .talk-choices:empty{display:none}
+      .is-trip .talk-choices button{display:flex;align-items:center;gap:8px;height:auto;min-height:46px;min-width:0;padding:7px 12px;border:1px solid #7fa79770;border-radius:9px;background:#0d1d19c9;color:#f1f6f2;font:600 15px/1.2 "DM Sans",Lato,system-ui,sans-serif;text-align:left}
+      .is-trip .talk-choices button span{flex:1;text-align:center}@media(min-width:761px){.is-trip .talk-choices button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}.is-trip .talk-choices svg{width:25px;height:25px;flex:0 0 auto;fill:none;stroke:#c9ef7e;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+      @media(hover:hover){.is-trip .talk-choices button:hover{border-color:#c9ef7e;background:#1a352d}}
+      .is-trip .talk-choices button.on{background:#c9ef7e;border-color:#c9ef7e;color:#10201b}.is-trip .talk-choices button.on svg{stroke:#10201b}
+      @media(max-width:760px){.is-trip .talk{font-size:16px;padding:12px}.is-trip .talk-choices{grid-template-columns:repeat(2,1fr);gap:7px}.is-trip .talk-choices button{font-size:14px;min-height:44px;padding:6px 9px}.is-trip .talk-face{width:54px;height:54px}.is-trip .talk-who{font-size:19px}.is-trip .talk-trade{font-size:15px}}
+      .is-trip .city-panel header{display:flex;align-items:baseline;gap:9px}
+      .is-trip .city-panel .city-shut{height:32px;min-width:32px;padding:0;border:0;background:none;align-self:center}
+      @media(pointer:coarse){.is-trip .talk .talk-end{width:42px;height:42px;min-width:42px}.is-trip .city-panel .city-shut{height:42px;min-width:42px}}
       .is-trip .city-open{position:absolute;right:14px;top:calc(130px + clamp(114px,18vw,194px));height:32px;font-size:12px;z-index:3}
       .is-trip .city-panel{position:absolute;right:14px;top:78px;bottom:78px;width:min(330px,calc(100% - 28px));box-sizing:border-box;display:flex;flex-direction:column;background:#0f211df2;border:1px solid #86b9a35c;border-radius:12px;padding:12px 14px;z-index:7;color:#eef5f0;font:13px system-ui}
       .is-trip .city-panel[hidden],.is-trip .talk[hidden]{display:none}.is-trip .city-panel header b{flex:1;font-size:15px}
@@ -1698,7 +1787,7 @@
       .is-trip button:disabled{opacity:.5;cursor:default}
       .is-trip.talking .pad,.is-trip.talking .talk-open,.is-trip.talking .keyboard-tips,.is-trip.talking .rider-picker{display:none}
       @media(pointer:coarse){.is-trip .city-open{height:40px;padding:0 14px}}
-      @media(max-height:510px){.is-trip .talk{bottom:52px;padding:10px 14px}.is-trip .talk-line{min-height:0;margin:3px 0 8px}.is-trip .city-open{top:78px;right:120px}.is-trip .city-panel{top:12px;bottom:12px}.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
+      @media(max-height:510px){.is-trip .talk{bottom:52px;padding:8px 12px;font-size:15px}.is-trip .talk-line{min-height:0;margin:4px 2px 7px}.is-trip .talk-face{width:42px;height:42px}.is-trip .talk-who{font-size:17px}.is-trip .talk-trade{font-size:13px}.is-trip .talk-choices{grid-template-columns:repeat(4,1fr);gap:6px}.is-trip .talk-choices button{min-height:38px;font-size:13px;padding:4px 8px}.is-trip .city-open{top:78px;right:120px}.is-trip .city-panel{top:12px;bottom:12px}.is-trip .chart{width:96px}.is-trip .zoom{top:186px;right:116px}.is-trip .pad{height:96px;width:96px;bottom:14px}.is-trip .lift{bottom:14px}.is-trip .hint{display:none}.is-trip output{bottom:8px}}
     </style>
     <canvas class="scene" tabindex="0" aria-label="First person island view"></canvas>
     <nav><button data-mode="walk">Walk</button><button data-mode="drive">Drive</button><button data-mode="fly">Fly</button>
@@ -1725,7 +1814,7 @@
     </div>
     <output></output>
     <button class="talk-open" type="button" hidden></button>
-    <section class="talk" role="dialog" aria-label="Conversation" hidden><header><b class="talk-who"></b><span class="talk-trade"></span><button class="talk-end" type="button" aria-label="End the conversation">✕</button></header><p class="talk-line" aria-live="polite"></p><div class="talk-choices"></div></section>
+    <section class="talk" role="dialog" aria-label="Conversation" hidden><header><canvas class="talk-face" width="144" height="144" aria-hidden="true"></canvas><div class="talk-name"><b class="talk-who"></b><span class="talk-trade"></span></div><button class="talk-end" type="button" aria-label="End the conversation" title="End the conversation (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></button></header><p class="talk-line" aria-hidden="true"></p><p class="talk-read" aria-live="polite"></p><div class="talk-choices"></div></section>
     <button class="city-open" type="button" aria-expanded="false" title="Change this city: its style, its people, its streets" hidden>City</button>
     <section class="city-panel" aria-label="City settings" hidden><header><b>This city</b><button class="city-shut" type="button" aria-label="Close city settings">✕</button></header><div class="city-rows"></div><p class="city-note" role="status"></p><footer><button class="city-undo" type="button" disabled>Undo</button><button class="city-apply" type="button" disabled>Rebuild the city</button></footer></section>`;
     document.body.append(d);d.showModal();
@@ -1780,7 +1869,7 @@
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
     let render;
-    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
+    try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.fx=render.fx;d.travel.flock=render.flock;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
     catch(e){
       d.close();
       if(start)throw e;
@@ -1818,7 +1907,7 @@
         if(!d.open)return;
         render.vehicleMesh(id,parts);
         if(s.vehicleId===id)vehicleError='';
-      }).catch(e=>{if(s.vehicleId!==id)return;if(e?.declined){selectVehicle('raptor');vehicleError='The BMW needs its model file: choose it again to add it';setTimeout(()=>{if(/BMW/.test(vehicleError))vehicleError='';},6000);}else vehicleError='Could not load '+spec.name;});
+      }).catch(e=>{if(s.vehicleId!==id)return;vehicleError='Could not load '+spec.name;});
       if(spec.rider)s.riderModel();
     }
     // The rider (figure.js): any model figure, read the first time it is wanted; the Trail rider until it has been read.
@@ -1972,7 +2061,9 @@
     const folk=root.OzoneCityPeople,life=render.life;let near=null,chat=null;
     if(folk&&life&&g.city){
       const box=$('.talk'),call=$('.talk-open'),COLOURS=['red','blue','cream','black','green','yellow','purple','grey'];
-      const who=o=>o.who||(o.who=folk.meet(g.city,o.u||0));
+      const who=o=>o.who||(o.who=folk.meet(g.city,o.u||0,o.role));
+      const face=root.OzoneCityPortrait;let figure=null;
+      const TALK_ICONS={"how":"<circle cx=\"12\" cy=\"7.6\" r=\"4\"/><path d=\"M4.4 20.5c0-4.4 3.2-6.6 7.6-6.6s7.6 2.2 7.6 6.6\"/>","work":"<rect x=\"3\" y=\"7.2\" width=\"18\" height=\"12.6\" rx=\"2\"/><path d=\"M8.6 7V5.4c0-.9.6-1.5 1.5-1.5h3.8c.9 0 1.5.6 1.5 1.5V7M3 12.6h18M12 11.4v2.6\"/>","town":"<path d=\"M2.6 19.5 9 9.2l3.6 5.6 2.6-3.6 6.2 8.3zM15.6 7.4l1.8-1.8 1.8 1.8M19 4.4l1.4-1.3 1.4 1.3\"/>","way":"<path d=\"M21 3.2 2.8 10.6l7.2 3 3 7.2zM10 13.6 21 3.2\"/>","tale":"<path d=\"M3 5h14.6v14H5.2A2.2 2.2 0 0 1 3 16.8zM17.6 9H21v7.9a2.1 2.1 0 0 1-3.4 1.6M6 8.3h4v3.8H6zM12.6 8.5h2.3M12.6 11.8h2.3M6 15.4h8.9\"/>","kind":"<path d=\"M8.4 3.6 2.5 6.8l2 4.3 2.7-1v10.3h9.6V10.1l2.7 1 2-4.3-5.9-3.2c-.6 1.5-1.9 2.3-3.6 2.3S9 5.1 8.4 3.6z\"/>","rude":"<path d=\"M7.2 13.4V6.3a1.4 1.4 0 0 1 2.8 0v4.7M10 10.6V4.4a1.4 1.4 0 0 1 2.8 0v6.2M12.8 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.2M15.6 11.8V8a1.4 1.4 0 0 1 2.8 0v6.4c0 3.9-2.4 6.4-6 6.4-2.7 0-4.3-1.2-5.5-3.3l-2.7-4.6a1.4 1.4 0 0 1 2.3-1.5l.7 1\"/>","bye":"<path d=\"m2.5 7.5 3.2-1.7 4 1.4L12 6.4l2.9.4 3.6-1 3 1.7M2.5 15.2l2.3.3 5 4.2c.9.7 1.8.6 2.4-.1M21.5 15.2l-2.7.2M12 6.4 8.3 10.3c-.5 1.7 1.6 2.5 3.1 1.1l1.5-1.3 5.9 5.3c1 1.2-.5 2.7-1.7 1.7M12.9 14.9l2.7 2.5c1 1-.4 2.5-1.5 1.7M11 17l1.7 1.5\"/>","story":"<path d=\"M12 6.200C10 4.700 7 4.200 3 4.500v14c4-.3 7 .2 9 1.700 2-1.500 5-2 9-1.700v-14c-4-.3-7 .2-9 1.700zM12 6.200v14\"/>","day":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2.200M12 18.800V21M3 12h2.200M18.800 12H21M5.600 5.600l1.600 1.600M16.800 16.800l1.600 1.600M5.600 18.400l1.600-1.600M16.800 7.200l1.600-1.600\"/>","help":"<path d=\"M3.500 11.200 12 4l8.500 7.200M5.800 9.500V20h12.400V9.500\"/><path d=\"M12 17.300c-2-1.300-2.900-2.300-2.900-3.500 0-1.700 2.200-2.100 2.900-.6.7-1.500 2.900-1.100 2.900.6 0 1.200-.9 2.200-2.900 3.500z\"/>","give":"<rect x=\"3.500\" y=\"9\" width=\"17\" height=\"4\"/><path d=\"M5 13v7.500h14V13M12 9v11.500M12 9C9 9 6.800 8 6.800 6.200c0-2.600 4.200-2.600 5.200 2.800 1-5.400 5.200-5.400 5.200-2.800C17.200 8 15 9 12 9z\"/>","sight":"<path d=\"M12 21c-4.400-4.600-6.600-8-6.600-11a6.600 6.600 0 0 1 13.200 0c0 3-2.200 6.400-6.600 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.400\"/>","on":"<path d=\"M4 5h16v11h-8.500L7 20v-4H4zM8 9h8M8 12h5\"/>","back":"<path d=\"M9.500 5.500 4 11l5.500 5.500M4 11h10a6 6 0 0 1 6 6v1.500\"/>"};
       let sights=null;
       const place=(o,x,z)=>{
         if(!sights){
@@ -1986,14 +2077,21 @@
       };
       const find=r=>{let best=null,far=r;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
         for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}return best;};
-      const say=()=>{const c=chat.talk;chat.said=0;$('.talk-line').textContent='';
-        $('.talk-choices').replaceChildren(...(c.over?[{label:'Walk on',end:1}]:c.choices).map((q,i)=>{const b=document.createElement('button');b.type='button';const k=document.createElement('kbd');k.textContent=i+1;b.append(k,q.label);b.onclick=()=>pickLine(i);return b;}));};
+      // The line as far as it has been said, the distances in it set out (citypeople.js keys).
+      const tell=()=>{const line=chat.talk.line,n=Math.ceil(chat.said),out=[];let at=0;for(const [a,b] of chat.keys){if(a>=n)break;out.push(line.slice(at,a));const k=document.createElement('b');k.textContent=line.slice(a,Math.min(b,n));out.push(k);at=Math.min(b,n);}if(at<n)out.push(line.slice(at,n));$('.talk-line').replaceChildren(...out);};
+      const say=()=>{
+        const c=chat.talk;chat.said=0;chat.keys=folk.keys(c.line);chat.rest=0;$('.talk-line').replaceChildren();$('.talk-read').textContent=c.line;box.classList.toggle('brief',!!c.brief);
+        $('.talk-choices').replaceChildren(...(c.brief?[]:c.over?[{id:'bye',label:'Walk on'}]:c.choices).map((q,i)=>{
+          const b=document.createElement('button'),t=document.createElement('span');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(TALK_ICONS[q.id]||'')+'</svg>';t.textContent=q.label;b.append(t);b.title=q.label+' ('+(i+1)+')';b.setAttribute('aria-keyshortcuts',i+1);if(!c.over&&q.id===c.chosen)b.className='on';b.onclick=()=>pickLine(i);return b;}));
+      };
       const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;chat.talk.choose(i);say();canvas.focus({preventScroll:true});};
       const endTalk=()=>{if(!chat)return;const o=chat.o;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});};
       const startTalk=q=>{
         if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
-        chat={o,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5};
-        $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade;box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
+        chat={o,sit:!!q.sit,talk:folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5};
+        $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
+        try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').hidden=!face?.paint($('.talk-face'),o.variant,figure);}catch(e){$('.talk-face').hidden=true;}
+        box.hidden=false;call.hidden=true;d.classList.add('talking');say();d.travel.talk=chat;
       };
       call.onclick=()=>startTalk(near||find(4.5));$('.talk-end').onclick=endTalk;
       talkKey=e=>{
@@ -2009,11 +2107,12 @@
       talkTick=(dt,time)=>{
         if(chat){
           const o=chat.o,dx=s.x-chat.x,dz=s.z-chat.z;
-          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||!life.agents.people.includes(o)){endTalk();return;}
+          if(s.mode!=='walk'||Math.hypot(dx,dz)>6.5||!life.agents.people.includes(o)&&!life.agents.stay.includes(o)){endTalk();return;}
           const h=Math.atan2(dz,dx),t=o.talk;t.h+=Math.atan2(Math.sin(h-t.h),Math.cos(h-t.h))*Math.min(1,dt*6);
-          const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);$('.talk-line').textContent=line.slice(0,Math.ceil(chat.said));t.t=(t.t+dt)%62.8;}
+          const line=chat.talk.line;if(chat.said<line.length){chat.said=Math.min(line.length,chat.said+dt*55);tell();t.t=(t.t+dt)%62.8;}
+          else if(chat.talk.brief&&(chat.rest+=dt)>2.6+line.length*.045){endTalk();return;} // they have said it, and go on
           if(chat.turn>0){ // the visitor turns to them, once
-            chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+1.55-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
+            chat.turn-=dt;const y=Math.atan2(-dx,dz),k=Math.min(1,dt*7),p=Math.atan2(chat.y+(chat.sit?.85:1.55)-s.y,Math.hypot(dx,dz));s.yaw+=Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))*k;s.pitch+=(p-s.pitch)*k;
           }
           return;
         }
@@ -2121,7 +2220,7 @@
         if(!e.repeat){
           if(e.code==='KeyV')toggleChase();
           else if(fleet){
-            const ids=Object.keys(fleet.SPECS).filter(id=>!fleet.SPECS[id].own||id===s.vehicleId);
+            const ids=Object.keys(fleet.SPECS);
             selectVehicle(ids[(ids.indexOf(s.vehicleId)+(e.shiftKey?-1:1)+ids.length)%ids.length]);
           }
         }

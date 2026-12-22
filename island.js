@@ -456,6 +456,7 @@
   }
   function windowFor(g,p){
     const [ox,oz]=origin(g,p),{key,ground,level,swell}=sampler(g),noise=PW.makeNoise(p.seed+654);
+    const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null;if(WK&&g.city)WK.plan(g); // which buildings stand empty (citywear.js), before they are copied
     const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
     const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
     const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+(g.city?85:40))));

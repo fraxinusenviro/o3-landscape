@@ -90,7 +90,7 @@
           <div class="select-row"><label for="orbitStyle" title="Grab: every gesture takes hold of the point under the cursor. Classic: the view turns about a fixed target above the ground">Orbit style</label><select id="orbitStyle"><option value="grab">Grab</option><option value="classic">Classic</option></select></div>
           <div class="source-caption">Grab: drag moves the ground · right-drag or SHIFT-drag turns about the point pressed · the wheel zooms to the cursor · double-click flies there · arrows move · N faces north · ALT+1…5 view from above, south, north, west, east. Classic: drag turns, SHIFT-drag pans, the wheel zooms.</div>
           <div class="tab-sub">DRIVING</div>
-          <div class="select-row"><label for="driveVehicle">Vehicle</label><select id="driveVehicle"><option value="raptor">Raptor 4×4</option><option value="atv">ATV</option><option value="wrx">Subaru WRX STI</option><option value="bmw1m">BMW 1M (your file)</option><option value="atst">AT-ST walker</option></select></div>
+          <div class="select-row"><label for="driveVehicle">Vehicle</label><select id="driveVehicle"><option value="raptor">Raptor 4×4</option><option value="atv">ATV</option><option value="wrx">Subaru WRX STI</option><option value="atst">AT-ST walker</option></select></div>
           <div class="switch-row"><label for="driveWacky" title="Low gravity, a much stronger engine and bouncy everything: jump with SPACE, turn in the air with W S A D, R rights it (G)">Wacky physics</label><input id="driveWacky" type="checkbox" role="switch" /></div>
           <div class="slider-label"><span title="The truck's top speed on firm, level ground; roads are faster, wet ground slower">Top speed</span><output id="driveTopValue">50 km/h</output></div><input id="driveTop" class="range" type="range" min="15" max="110" step="5" value="50" />
           <div class="switch-row"><label for="driveCab" title="The driver's eye, over the bonnet, instead of the chase view (V)">Cab view</label><input id="driveCab" type="checkbox" role="switch" /></div>
@@ -669,8 +669,11 @@
   <script src="island.js" defer></script>
   <script src="terraingen.js" defer></script>
   <script src="islandtravel.js" defer></script>
+  <script src="citywear.js" defer></script>
   <script src="cityworks.js" defer></script>
+  <script src="cityfx.js" defer></script>
   <script src="citypeople.js" defer></script>
+  <script src="cityportrait.js" defer></script>
   <script src="cityactivity.js" defer></script>
   <script src="carpack.js" defer></script>
   <script src="cityphysics.js" defer></script>
@@ -680,7 +683,6 @@
   <script src="planet.js" defer></script>
   <script src="forestlayer.js" defer></script>
   <script src="studiocity.js" defer></script>
-  <script src="ownvehicle.js" defer></script>
   <script src="planetdrive.js" defer></script>
   <script src="planettrack.js" defer></script>
   <script src="planetgeology.js" defer></script>

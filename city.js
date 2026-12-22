@@ -169,11 +169,13 @@
     // 6 · urban activity (does not change the streets or buildings)
     ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1],
     // 7 · street furniture, the utilities (cityworks.js) and how its people talk (citypeople.js) (2.3)
-    ['furniture','fu',0,100],['works','wk',0,1],['manner','mn',MANNERS]];
+    ['furniture','fu',0,100],['works','wk',0,1],['manner','mn',MANNERS],
+    // 8 · wear: litter, graffiti, empty buildings, and the people who live outdoors (citywear.js) (2.4)
+    ['wear','we',0,100]];
   const BASE={arch:314,density:100,extent:0,orient:360,place:0,px:50000,pz:50000,wetlands:1,flood:1,setback:30,slope:20,relief:30,regularity:70,curvature:15,
     blockL:130,blockW:80,conform:50,hierarchy:50,connect:70,culdesac:10,bridges:50,founded:0,downtown:50,height:40,resid:50,industry:10,civic:5,waterfront:50,
     parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000,
-    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,works:1,manner:'random'};
+    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,works:1,manner:'random',wear:35};
   /** The six starting cities: procedural interpretations of regional settlement patterns, not maps of real places. */
   const PRESETS={
     harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime',pedestrians:60,traffic:60,transit:55,parking:50,commerce:60,lighting:75},
@@ -182,6 +184,7 @@
     industrial:{name:'Industrial Port',after:'Sydney',pop:35000,setting:'estuary',pattern:'grid',centres:'poly',founded:1,relief:15,slope:18,regularity:75,curvature:8,blockL:150,blockW:90,conform:40,hierarchy:55,connect:75,culdesac:10,bridges:60,downtown:45,height:30,resid:50,industry:35,civic:5,waterfront:90,parks:8,canopy:25,vacant:12,agri:25,sprawl:45,style:'industrial',pedestrians:35,traffic:55,transit:35,parking:60,commerce:40,lighting:65},
     hillside:{name:'Historic Hillside',after:"St. John's",pop:75000,setting:'coastal',pattern:'organic',centres:'single',founded:0,relief:85,slope:35,regularity:35,curvature:45,blockL:110,blockW:70,conform:80,hierarchy:50,connect:65,culdesac:15,bridges:30,downtown:55,height:45,resid:60,industry:10,civic:6,waterfront:75,parks:10,canopy:20,vacant:5,agri:10,sprawl:40,style:'maritime',pedestrians:55,traffic:45,transit:45,parking:40,commerce:55,lighting:70},
     metro:{name:'Planned Metropolitan',after:'a modern North American city',pop:300000,setting:'lake',pattern:'grid',centres:'poly',founded:2,relief:10,slope:15,regularity:95,curvature:4,blockL:200,blockW:100,conform:25,hierarchy:85,connect:90,culdesac:25,bridges:70,downtown:85,height:200,resid:60,industry:15,civic:6,waterfront:60,parks:12,canopy:25,vacant:5,agri:30,sprawl:70,style:'metro',pedestrians:80,traffic:85,transit:85,parking:70,commerce:85,lighting:90}};
+  for(const [id,wear] of [['village',12],['valley',10],['industrial',62],['hillside',32],['metro',45]])PRESETS[id].wear=wear;
   const PRESET_IDS=[...Object.keys(PRESETS),'custom'];
   FIELDS[0][2]=PRESET_IDS;
   const num2=(v,a,b,d)=>Number.isFinite(+v)&&v!==''&&v!=null?Math.min(b,Math.max(a,Math.round(+v))):d;

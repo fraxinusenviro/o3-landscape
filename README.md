@@ -100,6 +100,7 @@ the square where you stand and opens it.
 - **The odd ones come with the dial.** From *A bit odd* on there are bears about; from *Unhinged* on, a few masks, a lagoon creature, a tall stranger and a sasquatch. Each has a name, a trade and something to say. At *Normal* there are none, and there are never any among those who live outdoors.
 - **Faces and names.** The conversation card shows the face of whoever is being talked to, and first names suit the figure.
 - Where the models cannot be read, the drawn person still stands in.
+- **Sound**, from a parallel 2.4.0 on `main`, is joined with all of this: steps, wind, water, traffic and knocks (`audio.js`, `assets/exploration-audio`).
 
 ### 2.5.0: a dial from Normal to Unhinged, odd wildlife, boulders, and shores from the Water Lab
 

@@ -68,6 +68,8 @@
   /* ============================================================================================================ the page */
   const svg = (d, n) => `<svg viewBox="0 0 24 24" width="${n || 18}" height="${n || 18}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
+    mute: '<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
+    silent: '<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
     walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M13 8l-3 4 3 3v6M10 12l-3 1M13 9.5l3 2.5 3 .5M10 16l-3 5"/>',
     drive: '<path d="M4 15l1.6-5.2A2 2 0 0 1 7.5 8.4h9a2 2 0 0 1 1.9 1.4L20 15v3H4z"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/><path d="M5 12.5h14"/>',
     fly: '<path d="M3 13l18-8-6 16-3-7z"/><path d="M12 14l9-9"/>',
@@ -109,7 +111,19 @@
     const bMarks = act('marks', marks ? 'Bookmarks and more' : 'More', marks ? 'Bookmarks: keep this view, or go back to one' : 'More', marks ? '' : 'ozn-hud-nomarks'); bMarks.setAttribute('aria-expanded', 'false');
     const bStudio = o.onStudio ? act('studio', 'Open in Studio', 'Open the ground around you as a Studio project, to edit it in detail', 'ozn-hud-wide ozn-hud-go', 'Open in Studio') : null;
     const bHome = o.onHome ? act('home', 'Home', 'Back to OZONE Landscape Home: Studio, Island, Planet', 'ozn-hud-wide') : null;
-    acts.append(...[bLook, bMarks, bStudio, bHome].filter(Boolean));
+    const audio = root.OzoneAudio;
+    const speaker = o.env !== 'studio' && audio && !audio.state.disabled ? act('mute', 'Mute sound', 'Mute sound') : null;
+    function syncSound() {
+      if (!speaker) return;
+      const off = audio.state.muted || !audio.state.on;
+      speaker.innerHTML = svg(off ? ICON.silent : ICON.mute);
+      speaker.title = off ? 'Unmute sound' : 'Mute sound';
+      speaker.setAttribute('aria-label', speaker.title);
+      speaker.setAttribute('aria-pressed', String(off));
+      speaker.classList.toggle('ozn-on', off);
+    }
+    if (speaker) { syncSound(); root.addEventListener('ozone-audio', syncSound); }
+    acts.append(...[bLook, speaker, bMarks, bStudio, bHome].filter(Boolean));
     /* The panel: the rest of the read-out and the two ways out when the bar is small, and this world's bookmarks. */
     const panel = el('div', { class: 'ozn-hud-panel', hidden: true, role: 'group', 'aria-label': 'Bookmarks' });
     const detail = el('div', { class: 'ozn-hud-detail' }), D = { coords: el('span', {}), biome: el('span', {}), time: el('span', {}) }; detail.append(D.coords, D.biome, D.time);
@@ -148,7 +162,8 @@
       if (t.dataset.id) { const key = marks.key(), m = BM.find(BM.list(key), t.dataset.id); openPanel(false); if (m) call(marks.go, m.pose, m); give(e); return; }
       if (t.dataset.del) { BM.drop(marks.key(), t.dataset.del); renderMarks(); return; }
       const a = t.dataset.act;
-      if (a === 'marks') { openPanel(panel.hidden); if (panel.hidden) give(e); }
+      if (a === 'mute') { audio.mute(audio.state.on && !audio.state.muted); give(e); }
+      else if (a === 'marks') { openPanel(panel.hidden); if (panel.hidden) give(e); }
       else if (a === 'save') { const key = marks.key(), pose = key && call(marks.pose); if (pose) { BM.save(key, pose, name.value); name.value = ''; renderMarks(); } }
       else if (a === 'home') { openPanel(false); call(o.onHome); }
       else if (a === 'studio') { if (studioOff) return; openPanel(false); call(o.onStudio); }
@@ -179,7 +194,7 @@
       /** The bookmarks again (after the world changed). */
       sync() { last = {}; if (!panel.hidden) renderMarks(); },
       close() { openPanel(false); modes.classList.remove('ozn-open'); },
-      destroy() { doc.removeEventListener('pointerdown', away, true); if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', fit); else if (mq.removeListener) mq.removeListener(fit); } bar.remove(); },
+      destroy() { if (speaker) root.removeEventListener('ozone-audio', syncSound); doc.removeEventListener('pointerdown', away, true); if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', fit); else if (mq.removeListener) mq.removeListener(fit); } bar.remove(); },
     };
   }
 

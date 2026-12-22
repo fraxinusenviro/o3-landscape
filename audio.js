@@ -1,8 +1,7 @@
 /* OZONE Terrain & Vegetation Engine — sound (classic script, after drive.js; shares the explorer's globals).
  *
- * Everything heard is SYNTHESISED in the browser with the Web Audio API: there are no recordings, so nothing to download,
- * nothing to license, and it works offline. It is an impression of a place, not a record of one — the "birds" are simple
- * whistles, trills and drums in the manner of an Acadian forest's birds, not the calls of named species.
+ * Exploration WAVs load on demand. The procedural graph covers missing samples and supplies
+ * weather, impacts and game cues. Wildlife sounds are stylized approximations.
  *
  * AMBIENCE   Wind (stronger with the sky's wind, with height above the ground and with speed), leaves in the wind where
  *            there are trees, birdsong by day (most at dawn, little at midday, none at night), crickets on summer and
@@ -99,10 +98,8 @@
 });
 
 /* ---------------------------------------------------------------------------------------------------- the browser half */
-// SOUND IS SWITCHED OFF for the whole app (explorer and games) until it is better: no audio context is made, the Sound panel and
-// the speaker button are hidden, and OzoneAudio is a silent stand-in (muted) so its callers need not change. Set to false to bring
-// it back; nothing else needs undoing.
-const OZONE_AUDIO_OFF = true;
+// Keep a single kill switch for builds that deliberately omit audio.
+const OZONE_AUDIO_OFF = false;
 if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, mute: () => true, level: () => 0, footstep() {}, call() {} };
 } else if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
@@ -113,6 +110,92 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   const keep = () => { try { localStorage.setItem('ozone.audio', JSON.stringify({ on: SND.on, volume: SND.volume, ambient: SND.ambient, steps: SND.steps, vehicle: SND.vehicle })); } catch (e) { /* not kept */ } };
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a);
   let ctx = null, N = {}, noiseBuf = null;
+
+  // The two travel renderers publish a small snapshot at their normal readout cadence.
+  // Only the active renderer owns the listener. Never poll the hidden Studio terrain.
+  const views = {}, loops = new Map(), retry = new Map(), variants = new Map();
+  let samples, owner = '', epoch = 0, nextStep = 0, nextPass = 0, nextVoice = 0, nextHit = 0, gear = 0;
+  const enabled = () => SND.on && !SND.muted && !document.hidden;
+  function travel(state) { views[state.env] = state; }
+  function resetMix() {
+    epoch++; samples?.stopShots();
+    for (const [id, item] of loops) { item.node?.stop(); samples?.forget(id); }
+    loops.clear();
+    for (const k of ['wind','leaves','stream','lake','crick','eng','tyre','rough']) set(N[k].gain, 0, .045);
+    prev = stepIx = null; vfPrev = load = gear = nextStep = nextVoice = nextPass = nextCall = nextFrog = 0;
+    airPrev = false; wnAt = -Infinity;
+  }
+  // Keep active loops only. A decode that finishes after a mode change must stay silent.
+  function layer(id, volume, rate = 1) {
+    if (!samples || !(volume > .003) || retry.get(id) > ctx.currentTime) return false;
+    let item = loops.get(id);
+    if (!item) {
+      item = {}; loops.set(id, item);
+      samples.play(id, { loop:true, gain:0, valid:()=>loops.get(id) === item && enabled() }).then(node => {
+        if (node && loops.get(id) === item) item.node = node;
+        else { node?.stop(); if (loops.get(id) === item) loops.delete(id); }
+      }).catch(() => { if (loops.get(id) === item) loops.delete(id); retry.set(id, ctx.currentTime + 30); });
+    }
+    item.used = true;
+    item.node?.set(volume, rate);
+    return !!item.node;
+  }
+  function sweep() {
+    for (const [id, item] of loops) {
+      if (item.used) item.used = false;
+      else { item.node?.stop(); loops.delete(id); samples.forget(id); }
+    }
+  }
+  function variant(prefix, n, pad = 1) {
+    let i = 1 + Math.floor(Math.random() * n);
+    if (i === variants.get(prefix)) i = i % n + 1;
+    variants.set(prefix, i);
+    return prefix + String(i).padStart(pad, '0');
+  }
+  function shot(id, gain, pan = 0, delay = 0, rate = 1, fallback) {
+    if (!samples || retry.get(id) > ctx.currentTime) { fallback?.(); return; }
+    const generation = epoch, start = ctx.currentTime;
+    const valid = () => epoch === generation && enabled() && ctx.currentTime - start < .45;
+    samples.play(id, { gain, pan:cl(pan,-1,1), delay, rate, valid }).catch(() => {
+      retry.set(id, ctx.currentTime + 30); if (valid()) fallback?.();
+    });
+  }
+  function impact(person, strength) {
+    if (!ctx || !enabled() || !SND.vehicle || ctx.currentTime < nextHit) return;
+    nextHit = ctx.currentTime + (person ? 1.8 : .3);
+    if (!person) { thump(cl(strength, .3, 1)); return; }
+    shot(variant('npc/bump',3), .6);
+    nextVoice = ctx.currentTime + 4;
+    shot(Math.random() < .25 ? variant('npc/startled',8,2) : variant('npc/angry',12,2), .85, 0, .16);
+  }
+  function surfaceOf(q) {
+    const b = q.biome || '';
+    if (q.water) return 'water';
+    if (q.hard) return 'hard';
+    if (q.gravel || /gravel|cobble/i.test(b)) return 'gravel';
+    if (q.snow || /ice|snow|glacier/i.test(b)) return 'snow';
+    if (/beach|dune|sand|shore|desert/i.test(b)) return 'sand';
+    if (/bog|marsh|swamp|wetland|mud|fen/i.test(b)) return 'mud';
+    if (/rock|cliff|scree|bare|barren|outcrop|wavecut/i.test(b)) return 'rock';
+    return /wood|forest|taiga|spruce|jungle|pine|hemlock|birch|krummholz/i.test(b) ? 'litter' : 'grass';
+  }
+  function sampleStep(surface, run, strength) {
+    shot(variant('steps/' + surface + (run ? '/run' : '/walk'),5), run ? .66 : .48, rnd(-.09,.09), 0, rnd(.96,1.04), () => footstep(surface,strength));
+  }
+  function streets(q, t, level) {
+    if (!q || !level) return;
+    const cars = q.traffic || 0, crowd = q.people || 0;
+    layer('city/traffic', level * cars * .28);
+    layer('city/crowd', level * Math.min(crowd / 4,1) * (q.talking ? .09 : .26));
+    if (cars > .55 && t >= nextPass) {
+      shot(variant(Math.random() < .12 ? 'city/horn' : 'city/pass',3), level * cars * .24, q.sideOfCar);
+      nextPass = t + rnd(6,14);
+    }
+    if (crowd > .45 && !q.talking && t >= nextVoice) {
+      shot(variant('npc/chat',12,2), level * .31, rnd(-.7,.7));
+      nextVoice = t + rnd(7,16);
+    }
+  }
 
   /* ---- the graph */
   function noise() { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.loopStart = Math.random() * 1.5; s.start(0, Math.random() * 2); return s; }
@@ -143,11 +226,14 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     N.lope = ctx.createOscillator(); N.lope.frequency.value = 5; N.lopeD = gain(0); N.lope.connect(N.lopeD); N.lopeD.connect(N.engLope.gain);
     for (const o of [N.o1, N.o2, N.o3, N.lope]) { o.frequency.value = 30; o.start(); }
     N.tyre = gain(0, N.car); N.tyreF = filt('bandpass', 900, 0.8, N.tyre); noise().connect(N.tyreF);
-    SND.started = true; SND.note = ''; syncUI(); set(N.master.gain, SND.volume, 0.6);
+    import('./assets/exploration-audio/bank.mjs').then(({bank}) => {
+      samples = bank(ctx, N.bus);
+    }).catch(() => { SND.note = 'Using synthesized sound.'; syncUI(); });
+    SND.started = true; SND.note = ''; syncUI();
   }
-  function resume() { if (!SND.on) return; if (!ctx) start(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
+  function resume() { if (!enabled()) return; if (!ctx) start(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
   for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, resume, { passive: true });
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (SND.on) ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { resetMix(); ctx.suspend(); } else resume(); });
 
   /* ---- one-shot sounds */
   function tone(f0, f1, t0, dur, vol, out, type, vib) {
@@ -211,52 +297,93 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   function tick() {
     if (!ctx || ctx.state !== 'running') { last = performance.now(); return; }
     const now = performance.now(), dt = cl((now - last) / 1000, 0.001, 0.5), T = ctx.currentTime; last = now;
-    set(N.master.gain, SND.on && !SND.muted ? SND.volume : 0, 0.15); if (!SND.on || SND.muted) return;
-    const [x, y, z] = listener(), inside = inSquare(x, z), gy = inside ? ground(x, z) : (typeof surroundGround === 'function' ? surroundGround(x, z) ?? y : y), alt = Math.max(0, y - gy - 2);
-    const speed = prev ? Math.hypot(x - prev[0], y - prev[1], z - prev[2]) / dt : 0; prev = [x, y, z];
-    if (now - wnAt > 400) { wnAt = now; wn = inside ? waterNear(x, z) : { stream: 0, lake: 0, wet: 0 }; }
+    const env = window.IslandFlight?.active ? 'island' : window.OzonePlanetView?.active ? 'planet' : 'studio';
+    const q = env === 'studio' ? null : views[env];
+    const active = enabled() && !window.OzoneShell?.isHome?.() && (q ? q.mode !== 'orbit' && (q.alt || 0) < 4000 : env === 'studio' && S.camera);
+    const key = active ? env : '';
+    if (key !== owner) { resetMix(); owner = key; }
+    set(N.master.gain, active ? SND.volume : 0, .025);
+    if (!active) return;
+    const [x,y,z] = q ? [0,0,0] : listener(), inside = !q && inSquare(x,z);
+    const gy = q ? 0 : inside ? ground(x,z) : (typeof surroundGround === 'function' ? surroundGround(x,z) ?? y : y);
+    const alt = q ? Math.max(0,q.alt || 0) : Math.max(0,y-gy-2);
+    const speed = q ? Math.abs(q.speed || 0) : prev ? Math.hypot(x-prev[0],y-prev[1],z-prev[2])/dt : 0;
+    prev = [x,y,z];
+    if (q) wn = { stream:q.stream, lake:q.lake, wet:surfaceOf(q)==='mud' ? 1 : 0 };
+    else if (now - wnAt > 400) { wnAt = now; wn = inside ? waterNear(x,z) : {stream:0,lake:0,wet:0}; }
     const AS = window.AtmosphereStudio, ap = AS && AS.params ? (() => { try { return AS.params(); } catch (e) { return null; } })() : null, at = AS && AS.state;
     const windOn = !(window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.wind === false), season = (window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.season) || 'summer';
-    const wind = windOn ? cl(ap && ap.cloudSpeed != null ? ap.cloudSpeed / 18 : 0.35, 0.05, 1) : 0.05, trees = (S.trees || 0) > 50;
-    const A = M.ambience({ hour: S.hour == null ? 12 : S.hour, season, wind, cover: ap ? ap.cover : 0, alt, speed: Math.min(speed, 60), trees, stream: wn.stream, lake: wn.lake, wet: wn.wet }), amb = SND.ambient ? 1 : 0;
+    const wind = windOn ? cl(ap && ap.cloudSpeed != null ? ap.cloudSpeed / 18 : 0.35, 0.05, 1) : 0.05, trees = q ? surfaceOf(q) === 'litter' : (S.trees || 0) > 50;
+    const A = M.ambience({ hour: q ? q.hour ?? 12 : S.hour ?? 12, season, wind, cover: ap ? ap.cover : 0, alt, speed: Math.min(speed, 60), trees, stream: wn.stream, lake: wn.lake, wet: wn.wet }), amb = SND.ambient ? cl(1-alt/4000,0,1) : 0;
     SND.lv = A;
     // gusts: the wind's own slow rise and fall
     if (Math.random() < dt * 0.35) gustTo = Math.random(); gust += (gustTo - gust) * Math.min(1, dt * 0.6); const gk = 0.55 + 0.9 * gust * (0.3 + 0.7 * wind);
-    set(N.wind.gain, amb * A.wind * 0.3 * gk, 0.4); set(N.windF.frequency, 260 + 420 * gust + 500 * cl(speed / 30, 0, 1), 0.8);
-    set(N.leaves.gain, amb * A.leaves * 0.16 * gk * gk, 0.35); set(N.leafF.frequency, 4200 + 2600 * gust, 0.6);
-    set(N.stream.gain, amb * A.stream * 0.34, 0.5); for (const b of N.streamB) if (Math.random() < dt * 5) set(b.gain, rnd(0.25, 1), 0.12);
-    set(N.lake.gain, amb * A.lake * 0.2, 0.6); if (Math.random() < dt * 0.8) set(N.lakeSw.gain, rnd(0.15, 1), 0.7);
-    set(N.crick.gain, amb * A.crickets * 0.035, 0.8);
+    const mode = q ? q.mode : S.mode, near = amb * cl(1-alt/60,0,1);
+    streets(q,T,near);
+    layer('nature/surf', near * (q?.surf || 0) * .42);
+    layer('nature/rain', q?.rain ? amb * .3 : 0);
+    const windId = mode === 'fly' && speed > 10 ? 'flight' : alt > 25 || wind > .65 ? 'ridge_gusts' : 'breeze';
+    const windSample = layer('wind/'+windId, amb*A.wind*gk*.46);
+    set(N.wind.gain, windSample ? 0 : amb * A.wind * 0.3 * gk, 0.4); set(N.windF.frequency, 260 + 420 * gust + 500 * cl(speed / 30, 0, 1), 0.8);
+    set(N.leaves.gain, layer('wind/canopy', amb*A.leaves*.32) ? 0 : amb * A.leaves * 0.16 * gk * gk, 0.35); set(N.leafF.frequency, 4200 + 2600 * gust, 0.6);
+    set(N.stream.gain, layer('nature/stream', amb*A.stream*.46) ? 0 : amb * A.stream * 0.34, 0.5); for (const b of N.streamB) if (Math.random() < dt * 5) set(b.gain, rnd(0.25, 1), 0.12);
+    set(N.lake.gain, layer('nature/lake', amb*A.lake*.43) ? 0 : amb * A.lake * 0.2, 0.6); if (Math.random() < dt * 0.8) set(N.lakeSw.gain, rnd(0.15, 1), 0.7);
+    set(N.crick.gain, layer('nature/crickets', amb*A.crickets*.16) ? 0 : amb * A.crickets * 0.035, 0.8);
     if (amb) {
-      if (A.birds > 0.03 && T >= nextCall) { const name = DAY[Math.floor(Math.random() * DAY.length)], len = CALLS[name](T + 0.05, spot(0.5 * Math.min(1, 0.4 + A.birds))); nextCall = T + len * 0.5 + rnd(0.4, 5.5) / Math.max(0.15, A.birds); }
-      if (A.frogs > 0.05 && T >= nextFrog) { CALLS.peep(T + 0.03, spot(0.5 * A.frogs)); nextFrog = T + rnd(0.05, 0.5) / Math.max(0.2, A.frogs); }
+      if (A.birds > .03 && T >= nextCall && !q?.people) {
+        const name = q?.surf ? 'gull' : q?.lake ? 'loon' : ['warbler','drumming','crow','warbler'][Math.floor(rnd(0,4))];
+        shot(variant('calls/'+name,3), .12+.22*A.birds, rnd(-.85,.85), 0, 1, () => CALLS[DAY[Math.floor(Math.random()*DAY.length)]](ctx.currentTime+.05,spot(.35)));
+        nextCall = T + rnd(4,9)/Math.max(.35,A.birds);
+      }
+      if (A.frogs > .05 && T >= nextFrog) {
+        shot(variant('calls/peeper',3), .23*A.frogs, rnd(-.7,.7), 0, 1, () => CALLS.peep(ctx.currentTime+.03,spot(.3)));
+        nextFrog = T + rnd(1,4);
+      }
       if (A.owl > 0.5 && T >= nextOwl) { if (nextOwl) CALLS.hoot(T + 0.1, spot(0.5)); nextOwl = T + rnd(35, 110); }
       if (A.stream > 0.35 && T >= nextPlop) { CALLS.plop(T + 0.02, spot(0.25 * A.stream)); nextPlop = T + rnd(0.08, 0.7); }
       const fl = at && at.flash ? at.flash.v || 0 : 0; if (fl > 0.3 && flashPrev <= 0.3) thunder(); flashPrev = fl;
     }
     // footsteps: one on each half stride of the walk
-    if (S.mode === 'walk' && S.stride != null && !(S.tour && S.tour.playing)) {
+    if (q) {
+      SND.surface = surfaceOf(q);
+      if (mode === 'walk' && !q.swim && speed > .22 && speed < 15 && SND.steps) {
+        if (T >= nextStep) { sampleStep(SND.surface,q.run,q.run ? 1.35 : 1); nextStep = T + (q.run ? .31 : .52); }
+      } else nextStep = 0;
+    } else if (S.mode === 'walk' && S.stride != null && !(S.tour && S.tour.playing)) {
       const ix = Math.floor(S.stride * 2 / Math.PI);
       if (stepIx != null && ix !== stepIx && SND.steps && inside) {
         const L = typeof landAt === 'function' ? landAt(x, z) : null, st = L && L.stand;
         const surface = M.footSurface({ depth: stillDepth(x, z), chan: chanWet(x, z), road: L ? L.road : 0, hard: L ? L.hard : 0, built: L ? L.built : 0, wet: L ? L.wet : 0, biome: st && st.biome, cls: st && st.cls, ny: typeof normalAt === 'function' ? normalAt(x, z)[1] : 1, trees });
-        SND.surface = surface; footstep(surface, cl(0.75 + (S.speed || 2) / 9, 0.7, 1.5));
+        SND.surface = surface; sampleStep(surface, speed > 4.5, cl(0.75 + (S.speed || 2) / 9, 0.7, 1.5));
       }
       stepIx = ix;
     } else stepIx = null;
     // the vehicle
-    const D = typeof DRIVE !== 'undefined' ? DRIVE : null, driving = !!(D && S.mode === 'drive' && D.spawned && SND.vehicle);
+    const D = q ? {spawned:true,vehicle:q.vehicle,top:(q.top||26)*3.6,vf:speed,air:q.air,surface:SND.surface} :
+      typeof DRIVE !== 'undefined' ? DRIVE : null, driving = !!(D && mode === 'drive' && D.spawned && SND.vehicle);
     if (driving) {
       const E = M.ENGINES[D.vehicle] || M.ENGINES.pickup, top = Math.max(5, (D.top || 50) / 3.6), v = Math.abs(D.vf), acc = (v - vfPrev) / dt; vfPrev = v;
       load += (cl(acc / 2.5, 0, 1) - load) * Math.min(1, dt * 5); const e = M.engine(D.vehicle, v / top, load, D.air), f = e.fire, cab = D.cab ? 0.45 : 1;
+      if (!gear && v < 1) shot('drive/start',.37);
+      else if (gear && gear !== e.gear) shot(variant('drive/shift',3),.23);
+      gear = e.gear;
+      const rpm = cl(e.rpm,560,6800), lo = rpm < 1500 ? 780 : rpm < 2600 ? 1500 : 2600;
+      const hi = lo === 780 ? 1500 : lo === 1500 ? 2600 : 4200;
+      const blend = cl((rpm-lo)/(hi-lo),0,1)*Math.PI/2, volume = (.32+.23*load+.15*e.frac)*(D.cab ? .7 : 1);
+      const low = layer('drive/engine'+lo,volume*Math.cos(blend),rpm/lo);
+      const high = layer('drive/engine'+hi,volume*Math.sin(blend),rpm/hi);
+      if (D.cab) layer('wind/cabin_air',cl(v/40,0,1)*.15);
       set(N.o1.frequency, f, 0.07); set(N.o2.frequency, f * 2.01, 0.07); set(N.o3.frequency, f / 2, 0.07); set(N.g3.gain, 0.4 * E.sub, 0.2);
-      set(N.engLP.frequency, (E.lp * (0.55 + 0.9 * load + 0.7 * e.frac) + f * 2) * cab, 0.1); set(N.eng.gain, E.gain * (0.3 + 0.3 * e.frac + 0.4 * load) * (D.cab ? 0.75 : 1), 0.1);
+      set(N.engLP.frequency, (E.lp * (0.55 + 0.9 * load + 0.7 * e.frac) + f * 2) * cab, 0.1); set(N.eng.gain, low || high ? 0 : E.gain * (0.3 + 0.3 * e.frac + 0.4 * load) * (D.cab ? 0.75 : 1), 0.1);
       set(N.roughF.frequency, f * 3, 0.1); set(N.rough.gain, E.rough * (0.25 + 0.75 * load), 0.1);
       set(N.lope.frequency, Math.max(2, e.rpm / 60 / 2), 0.2); set(N.lopeD.gain, E.lumpy * (1 - e.frac), 0.2);
       const sf = String(D.surface || ''), loose = /gravel|track|off|trail|sand|mud/i.test(sf), wetS = /water|ford|wet/i.test(sf);
-      set(N.tyreF.frequency, wetS ? 2400 : loose ? 1500 : 700, 0.3); set(N.tyre.gain, D.air ? 0 : cl(v / 22, 0, 1) * (wetS ? 0.3 : loose ? 0.22 : 0.1), 0.15);
+      const tyre = wetS ? 'wet' : /gravel/i.test(sf) ? 'gravel' : loose || /grass|litter|snow|rock/.test(sf) ? 'dirt' : 'asphalt';
+      const rolling = layer('drive/tyres_'+tyre,D.air ? 0 : cl(v/22,0,1)*.36,.72+cl(v/40,0,1));
+      set(N.tyreF.frequency, wetS ? 2400 : loose ? 1500 : 700, 0.3); set(N.tyre.gain, rolling || D.air ? 0 : cl(v / 22, 0, 1) * (wetS ? 0.3 : loose ? 0.22 : 0.1), 0.15);
       if (airPrev && !D.air) thump(cl(0.3 + (D.hit || 0), 0.3, 1)); else if ((D.hit || 0) > 0.5 && !SND.hitHeld) thump(cl(D.hit, 0.3, 1)); SND.hitHeld = (D.hit || 0) > 0.3; airPrev = !!D.air;
-    } else { set(N.eng.gain, 0, 0.3); set(N.tyre.gain, 0, 0.3); set(N.rough.gain, 0, 0.3); vfPrev = 0; load = 0; airPrev = false; }
+    } else { gear = 0; set(N.eng.gain, 0, 0.3); set(N.tyre.gain, 0, 0.3); set(N.rough.gain, 0, 0.3); vfPrev = 0; load = 0; airPrev = false; }
+    sweep();
   }
   setInterval(tick, 50);
 
@@ -268,7 +395,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   }
   function wire() {
     const t = $a('soundToggle'); if (!t) return;
-    t.addEventListener('change', () => { SND.on = t.checked; keep(); if (SND.on) resume(); syncUI(); });
+    t.addEventListener('change', () => { SND.on = t.checked; keep(); if (SND.on) window.OzoneAudio.mute(false); else window.dispatchEvent(new Event('ozone-audio')); syncUI(); });
     $a('soundVolume').addEventListener('input', (e) => { SND.volume = cl(Number(e.target.value) / 100, 0, 1); keep(); syncUI(); });
     for (const [id, k] of [['soundAmbient', 'ambient'], ['soundSteps', 'steps'], ['soundVehicle', 'vehicle']]) $a(id).addEventListener('change', (e) => { SND[k] = e.target.checked; keep(); });
     syncUI();
@@ -276,5 +403,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   wire();
   // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2).
   function chime(kind) { if (!ctx || !SND.on || SND.muted) return; const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
-  window.OzoneAudio = { state: SND, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) resume(); window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
+  window.OzoneAudio = { state: SND, travel, impact, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } resume(); }
+    else if (ctx) set(N.master.gain,0,.008);
+    window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
 })();

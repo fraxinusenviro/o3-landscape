@@ -74,10 +74,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const host = () => (document.getElementById('stuView') || document.getElementById('app'));
   function mount() { const h = host(); if (h && box.parentElement !== h) h.append(box); }
   function syncButtons() {
-    const t = $n('vqTorch'), m = $n('vqMute'), A = window.OzoneAudio, muted = !!(A && A.state && A.state.muted);
+    const t = $n('vqTorch'), m = $n('vqMute'), A = window.OzoneAudio, muted = !!(A && A.state && (A.state.muted || !A.state.on));
     t.hidden = !(st.torch || S.mode === 'walk' || NT.dark(power())); t.classList.toggle('on', st.torch); t.setAttribute('aria-pressed', st.torch ? 'true' : 'false');
     t.title = st.torch ? 'Torch on (F) — tap to switch off' : 'Torch (F): light the ground in front of you'; t.setAttribute('aria-label', st.torch ? 'Switch the torch off' : 'Switch the torch on');
-    m.hidden = !!(A && A.state && A.state.disabled); // sound is switched off for now (audio.js)
+    m.hidden = !!(A && A.state && A.state.disabled);
     if (m.dataset.state !== String(muted)) { m.dataset.state = String(muted); m.innerHTML = svg(muted ? 'off' : 'on'); } m.classList.toggle('on', muted); m.setAttribute('aria-pressed', muted ? 'true' : 'false');
     m.title = muted ? 'Sound muted — tap to hear it again' : 'Mute all sound'; m.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
     if ($n('nightTorch')) $n('nightTorch').checked = st.torch;
@@ -89,7 +89,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'vqTorch') setTorch(!st.torch);
-    else if (b.id === 'vqMute' && window.OzoneAudio && OzoneAudio.mute) { const m = OzoneAudio.mute(!OzoneAudio.state.muted); if (typeof showToast === 'function') showToast(m ? 'Sound muted' : 'Sound on'); }
+    else if (b.id === 'vqMute' && window.OzoneAudio && OzoneAudio.mute) { const m = OzoneAudio.mute(OzoneAudio.state.on && !OzoneAudio.state.muted); if (typeof showToast === 'function') showToast(m ? 'Sound muted' : 'Sound on'); }
   });
   for (const ev of ['pointerdown', 'touchstart']) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   window.addEventListener('ozone-audio', syncButtons);

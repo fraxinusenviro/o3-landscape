@@ -1093,6 +1093,7 @@
         const things=life?life.near(s.x,s.z,34):[];
         const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200},things,loose.bodies);
         if(r.hits.length){
+          root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt);
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)life&&life.remove(ref);
           loose.add(r.spawn);
@@ -1955,7 +1956,8 @@
     // are, bookmarks, Home and Open in Studio. It presses this view's own buttons, so each still does what it did; the
     // buttons and the read-out it stands in for are put away by hud.css (.ozn-hud-on). Without hud.js nothing changes.
     function toggleLook(){const D=root.document;if(!D||!canvas.requestPointerLock)return;if(D.pointerLockElement===canvas)D.exitPointerLock?.();else canvas.requestPointerLock();}
-    let hud=null;
+    let hud=null, soundAt=-Infinity, people=0, traffic=0, sideOfCar=0;
+    let soundPos=null;
     if(root.OzoneHud?.mount){
       try{
         hud=root.OzoneHud.mount(d,{env:'island',modes:ISLAND_MODES,
@@ -2206,6 +2208,30 @@
           Math.round(s.y)+' m ASL   '+Math.round(s.agl)+' m AGL'+(s.message?'\n'+s.message:''):
           hdg+'°   '+Math.round(Math.abs(s.speed)*3.6)+' km/h   '+Math.round(s.agl)+' m AGL\n'+
           (s.message||(s.mode==='drive'&&vehicleError)|| (s.touring?(s.remaining/1000).toFixed(2)+' km left':a.road<0?'Road':a.depth>0?'Water':OzoneProcWorld.LABELS[OzoneIsland.names[a.biome]]||'Shore'));
+        if(root.OzoneAudio?.travel){
+          const sound=root.OzoneAudio, walk=s.mode==='walk', v=walk&&soundPos?
+            Math.hypot(s.x-soundPos.x,s.z-soundPos.z)*1000/Math.max(1,time-soundPos.time):Math.abs(s.speed);
+          soundPos={x:s.x,z:s.z,time};
+          if(life&&time-soundAt>550&&sound.state.started&&sound.state.on&&!sound.state.muted){
+            soundAt=time;people=traffic=sideOfCar=0;
+            if(s.agl<55)for(const q of life.near(s.x,s.z,30)){
+              const dx=q.x-s.x,dz=q.z-s.z,dist=Math.hypot(dx,dz);
+              if(q.kind==='person')people+=Math.max(0,1-dist/16);
+              if(q.kind==='car'||q.kind==='bus'||q.kind==='tram'){
+                const weight=Math.max(0,1-dist/30);
+                if(weight>traffic)sideOfCar=(dx*Math.cos(s.yaw)+dz*Math.sin(s.yaw))/Math.max(1,dist);
+                traffic=Math.max(traffic,weight);
+              }
+            }
+          }
+          const sky=skySelect.value&&AM?AM.byId(skySelect.value):null;
+          sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:sky?.hour,
+            biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
+            hard:a.kerb>0||(a.road<0&&a.paved),gravel:a.road<0&&!a.paved,water:a.wadeDepth>.03,
+            stream:Math.max(0,1-Math.max(0,a.river)/24),lake:a.water>0&&a.depth > -2 ? .8 : 0,
+            surf:a.water===0&&a.ground<3&&a.river>0?Math.min(1,(3-a.ground)/3):0,
+            people,traffic,sideOfCar,talking:!!chat,run:v>NAV.WALK+.5});
+        }
         if(hud){
           const look=skySelect.value&&AM?AM.byId(skySelect.value):null;
           hud.update({mode:s.mode,running:s.mode==='walk'&&Math.abs(s.speed)>NAV.WALK+.5,heading:hdg,elevation:s.mode==='fly'?s.y:a.y,agl:s.agl,speed:s.speed,x:s.x,z:s.z,

@@ -3019,6 +3019,17 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const u = unit(cam.pos), ll = PL.latLon(u), id = world.biome(u[0], u[1], u[2], world.elev(u[0], u[1], u[2], 2), 0), sl = PL.latLon(sd)[1], hr = ((12 + (ll[1] - sl) / 15) % 24 + 24) % 24;
     $p('gvRead').textContent = `${where(ll[0], ll[1])} · ${wetEye ? 'under the ' + ['', 'sea', 'lake', 'river'][wetEye.kind] + ', ' + (wetEye.depth < 10 ? wetEye.depth.toFixed(1) : Math.round(wetEye.depth)) + ' m down' : swim ? 'swimming' : agl < 3 ? 'on the ground' : km(agl) + ' up'} · over ${PL.BIOMES[id].name.toLowerCase()}${ground > 0 ? ' at ' + Math.round(ground) + ' m' : ''} · local time ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')}` + (stats.waiting ? ' · drawing…' : '');
     hudFeed(ll, id, hr);
+    if (window.OzoneAudio?.travel) {
+      const car = cam.mode === 'drive' && DRV.car, road = world.roads && world.roads.ask(u[0], u[1], u[2]);
+      const hard = car ? car.road : road && road.d < road.w / 2 + .4;
+      window.OzoneAudio.travel({ env: 'planet', mode: cam.mode, hour: hr, alt: agl, biome: PL.BIOMES[id].name,
+        speed: anim ? 0 : car ? Math.abs(car.v) : HUDS.speed, run: keys.has('shift') || PADIN.fast,
+        vehicle: DRV.id, top: 38 * (PD?.SPECS[DRV.id]?.top || 1), air: car && car.air, hard,
+        water: car ? car.deep > .03 : !road?.bridge && cw[2] > 0 && ground - bedH > .03,
+        swim, stream: cw[2] === 3 ? 1 : 0, lake: cw[2] === 2 ? 1 : 0,
+        surf: cw[2] === 1 || (!cw[2] && ground < 2 && ground >= 0) ? .85 : 0,
+        rain: wxKey === 'rain' && !wetEye, snow: wxKey === 'snow' });
+    }
   }
 
   /* ------------------------------------------------------------------------------------------------ open and close */

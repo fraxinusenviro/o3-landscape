@@ -89,3 +89,20 @@ test('every environment mounts the bar if it is there, feeds it, and goes on wit
   assert.ok(css.includes('body.oz-explore:not([data-play]) #app>.ozn-hud{display:flex}') && css.includes('.is-trip.ozn-hud-on output') && css.includes('.planet-view.ozn-hud-on .gv-modes'));
   for (const m of css.matchAll(/(^|[},\s])\.([a-z][\w-]*)/g)) assert.ok(/^(ozn-|is-trip$|gv-|planet-view$|planet-open$|oz-explore$|route-panel$|keyboard-tips$|home$|studio$|hint$)/.test(m[2]), 'hud.css only names its own classes and the hosts it sits in: .' + m[2]);
 });
+
+test('compact exploration speaker toggles the shared mixer and removes its listener', () => {
+  for (const env of ['island','planet']) {
+    const state = { on:true, muted:false }; let sync;
+    const M = mountIn({env, modes:C.modesOf(env), compact:true}, {
+      OzoneAudio:{state, mute(on){state.muted=on;sync();}},
+      addEventListener(name,fn){if(name==='ozone-audio')sync=fn;},
+      removeEventListener(name,fn){if(name==='ozone-audio' && fn===sync)sync=null;}
+    });
+    const [button] = M.act('mute');
+    assert.equal(button.getAttribute('aria-pressed'),'false');
+    button.click();assert.equal(state.muted,true);
+    assert.equal(button.getAttribute('aria-label'),'Unmute sound');
+    button.click();assert.equal(state.muted,false);
+    M.hud.destroy();assert.equal(sync,null);
+  }
+});

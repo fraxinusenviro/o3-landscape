@@ -101,3 +101,18 @@ test('Tung Tung Tung Sahur: its log moves as one piece, its beater stays in its 
   const dist = (h) => Math.hypot(M.out[club * 8] - h[0], M.out[club * 8 + 1] - h[1], M.out[club * 8 + 2] - h[2]), d0 = dist(r0);
   for (const ph of [0.1, 0.35, 0.6, 0.85]) { F.skin(M, [[C.walk, ph * C.walk.dur, 1]]); assert.ok(Math.abs(dist(joint(M, 'RightHand')) - d0) < 1e-3 * M.tall, 'the beater stays in the fist at ' + ph); }
 });
+
+test('shared walking pose plants the lower shoe and running retains an airborne interval', async () => {
+  const rider = F.FIGURES.rider, bytes = fs.readFileSync(path.join(__dirname,'..',rider.glb));
+  const M = await F.parse(rider,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+  for (const run of [0,1]) {
+    const heights = [];
+    for (let i=0;i<12;i++) {
+      const sole = F.poseGait(M,{phase:i/12,amp:1,run,idleT:0});
+      heights.push((lowest(M)-sole)*M.scale);
+    }
+    assert.ok(Math.min(...heights) >= 0 && Math.min(...heights) < .005);
+    if (run) assert.ok(Math.max(...heights) > .02);
+    else assert.equal(Math.max(...heights),0);
+  }
+});

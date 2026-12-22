@@ -19,3 +19,28 @@ test('an island walker has the shared eye height, pace and run', () => {
   const I = require('../island.js'), T = require('../islandtravel.js'); assert.deepStrictEqual([...T.FLIGHT_SPEEDS], C.FLIGHT_SPEEDS);
   const tr = fs.readFileSync('islandtravel.js', 'utf8'); assert.ok(tr.includes('input.fast?NAV.RUN:NAV.WALK') && !tr.includes('1.74')); assert.ok(I);
 });
+
+test('gait preserves its lead foot through speed changes, stops and frame gaps', () => {
+  function simulate(hz) {
+    const g = {}, model = { spec: { pace: 1.46 } };
+    for (const speed of [1.4, C.WALK, C.RUN, 0]) {
+      for (let i = 0; i < hz; i++) {
+        const old = g.phase || 0;
+        const advance = C.advanceGait(g, speed / hz, 1 / hz, model);
+        assert.ok(advance <= 2.11 / hz && advance >= 0);
+        assert.ok(Math.abs(g.phase - (old + advance) % 1) < 1e-9);
+      }
+      if (speed === C.RUN) assert.ok(g.run > .99 && g.amp > .99);
+    }
+    assert.ok(g.amp < .001 && g.run < .001);
+    const old = g.phase;
+    C.advanceGait(g, 100, .016, model);
+    C.advanceGait(g, 3, 2, model);
+    assert.equal(g.phase, old);
+    return g.phase;
+  }
+  assert.ok(Math.abs(simulate(30) - simulate(120)) < 1e-8);
+  const g = {};
+  C.advanceGait(g, .1, .1, { spec: { pace: 2 } });
+  assert.equal(g.phase, .05);
+});

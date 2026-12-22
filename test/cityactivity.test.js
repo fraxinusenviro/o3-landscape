@@ -104,3 +104,42 @@ test('the shapes are whole triangles in the prop layout, and Atlantic Harbour ha
   assert.equal(legacy.city.activity,undefined);
   assert.equal(CA.create(legacy,{height:()=>0}),null);
 });
+
+test('street meshes keep unit normals, limb signs and lights at both distances',()=>{
+  const M=CA.meshes();
+  for(const k of ['car','farCar','person','farPerson','bus','tram']){
+    const v=M[k],swings=new Set(),lights=new Set();
+    assert.equal(v.length%(3*M.VERTEX),0);
+    assert.ok(v.every(Number.isFinite),k);
+    for(let i=0;i<v.length;i+=M.VERTEX){
+      assert.ok(Math.abs(Math.hypot(v[i+6],v[i+7],v[i+8])-1)<1e-5,k);
+      swings.add(v[i+10]);lights.add(v[i+11]);
+    }
+    if(/person/i.test(k))assert.deepEqual(swings,new Set([-1,0,1]));
+    else assert.ok(lights.has(1)&&lights.has(2),k);
+  }
+  assert.ok(M.farCar.length<M.car.length/3&&M.farPerson.length<M.person.length/3);
+});
+
+test('distance batches preserve complete instances when the population shrinks or crosses the cutoff',()=>{
+  const src=new Float32Array([2,1,3,4,5,6, 5,2,7,8,9,10, -6,3,3,1,2,3]);
+  const a=CA.splitDistance(src,null,2,3,5);
+  assert.deepEqual(a.near,src.slice(0,6));
+  assert.deepEqual(a.far,new Float32Array([...src.slice(12),...src.slice(6,12)]));
+  const b=CA.splitDistance(src.subarray(0,12),a.buffer,5,7,5);
+  assert.equal(b.buffer,a.buffer);
+  assert.deepEqual(b.near,src.slice(6,12));
+  assert.deepEqual(b.far,src.slice(0,6));
+});
+
+test('the door pillars lie on the leaning side glass and face outward',()=>{
+  const M=CA.meshes(),v=M.car;let n=0;
+  for(let i=0;i<v.length;i+=M.VERTEX){
+    const [x,y,z]=v.slice(i,i+3);
+    if(v[i+9]!==2||y<.959||y>1.471||x<-.351||x>-.239||Math.abs(z)<.6)continue;
+    n++;
+    assert.ok(Math.abs(Math.abs(z)-(.79-.125*(y-.96)/.51))<.01,'stands proud of the glass at '+y);
+    assert.ok(v[i+8]*z>0);
+  }
+  assert.equal(n,12);
+});

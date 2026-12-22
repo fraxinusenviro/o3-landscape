@@ -47,7 +47,7 @@
     hooded: { name: 'Hooded character', glb: 'figures/hooded.glb', height: 1.8, pace: 1.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
-  const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {}, amp: 0, last: 0, idleT: 0 };
+  const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {} };
 
   /* ---------------------------------------------------------------- reading the file */
   const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -256,16 +256,30 @@
   }
 
   /* ---------------------------------------------------------------- drawing */
-  // Called by drawAvatar (app.js) when the walking figure is shown. Returns false if the surveyor should be drawn instead.
+  // Match the lead foot of both clips, including models with only a walk.
+  function poseGait(M, gait) {
+    const { idle, walk, run = walk } = M.clips;
+    const { phase, amp, idleT } = gait, blend = run === walk ? 0 : gait.run;
+    const time = clip => ((phase + (clip.lead || 0)) % 1) * clip.dur;
+    const t = idleT % idle.dur;
+    skin(M, [[idle, t, 1 - amp], [walk, time(walk), amp * (1 - blend)], [run, time(run), amp * blend]],
+      false, null, { amp, run: blend, idle, t });
+    // Clip blending can leave both soles a few centimetres above the floor.
+    // Plant the lower one while walking and preserve flight in a running step.
+    let sole = Infinity;
+    for (let i = 1; i < M.out.length; i += 8) sole = Math.min(sole, M.out[i]);
+    const flight = Math.max(0, sole - M.foot - .012 / M.scale);
+    return sole - flight * blend * amp;
+  }
+  // Return false to draw the procedural surveyor while the figure loads.
   window.drawModelFigure = function (proj, view, dt) {
     if (FIG.id !== FIG.want && !FIG.loading[FIG.want] && !FIG.failed) setFigure(FIG.want); // the Trail rider is read the first time the figure is shown
     const M = FIG.models[FIG.id]; if (!M) return false;
-    const c = S.camera, h = S.facing, moving = Math.abs(S.stride - FIG.last) > 1e-5; FIG.last = S.stride; FIG.amp = lerp(FIG.amp, moving ? 1 : 0, Math.min(1, dt * 8)); FIG.idleT += dt;
-    const amp = FIG.amp, run = clamp((S.speed - 2) / 5, 0, 1), cycle = S.stride * 2 / (Math.PI * 2), ph = cycle - Math.floor(cycle), C = M.clips;
-    skin(M, [[C.idle, FIG.idleT % C.idle.dur, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp * (1 - run)], [C.run, (ph + C.run.lead) % 1 * C.run.dur, amp * run]], false, null, { amp, run, idle: C.idle, t: FIG.idleT % C.idle.dur });
+    const c = S.camera, h = S.facing;
+    const sole = poseGait(M, S.gait);
     gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left.
-    const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = heightAt(c.x, c.z) + S.air - M.foot * k, U = (n) => gl.getUniformLocation(modelProgram, n);
+    const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = heightAt(c.x, c.z) + S.air - sole * k, U = (n) => gl.getUniformLocation(modelProgram, n);
     commonUniforms(modelProgram, proj, view, 0); gl.uniform1f(U('uHasTex'), 0); gl.disable(gl.CULL_FACE);
     gl.uniformMatrix4fv(U('uModel'), false, new Float32Array([-R[0] * k, 0, -R[2] * k, 0, 0, k, 0, 0, F[0] * k, 0, F[2] * k, 0, c.x, y, c.z, 1]));
     gl.bindVertexArray(M.vao);
@@ -345,6 +359,6 @@
   const el = document.getElementById('avatarFigure');
   if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
-  window.OzoneFigure = { FIGURES, parse: parseFigure, skin, upload, limbsOf, ride, seatPose };
+  window.OzoneFigure = { poseGait, get current() { return FIG.models[FIG.id]; }, FIGURES, parse: parseFigure, skin, upload, limbsOf, ride, seatPose };
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

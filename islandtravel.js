@@ -500,6 +500,39 @@
       }
       return floor;
     }
+    // Small dry-surface patches. The 8 m block spans exactly six cells of
+    // the closest terrain tile. Place each patch on its rendered triangle,
+    // including the slope, rather than on the underlying continuous DEM.
+    function floorBlock(i,j){
+      const groups=[[],[],[],[]],a={},heights=new Float64Array(49),step=32/N;
+      for(let u=0;u<=6;u++)for(let v=0;v<=6;v++)
+        heights[u+7*v]=sample(i*8+u*step,j*8+v*step,a).renderY;
+      for(let u=i*20;u<i*20+20;u++)for(let v=j*20;v<j*20+20;v++){
+        const x=(u+mix(u,v,31))*.4,z=(v+mix(u,v,32))*.4;
+        sample(x,z,a);
+        if(a.depth>-.045||a.river<.18||a.deck!==-Infinity||a.kerb||blocked(x,z,.27))continue;
+        const [woods,heath,rock,sand]=materials[a.biome],r=mix(u,v,33);
+        let kind=0,density=0,scale=1;
+        if(a.road<.45){
+          if(a.paved||(a.kerbed&&a.road>-.2))continue;
+          density=.92;scale=a.road>-.45?1.24:.88;
+        }else if(a.road<2.7&&a.kerbed)continue;
+        else if(rock||sand||a.river<1.35){
+          density=rock?.39:sand?.066:.52;scale=rock?1.42:sand?.63:1.2;
+        }else if(woods){
+          const broad=['hardwood','birch','floodplain'].includes(I.names[a.biome]);
+          kind=mix(u,v,34)<.13?3:broad?1:2;density=.3;
+        }else if(heath){kind=3;density=.055;}
+        if(r>=density)continue;
+        const X=(x-i*8)/step,Z=(z-j*8)/step,b=Math.floor(X)+7*Math.floor(Z);
+        const f=X%1,gz=Z%1,upper=f+gz>1,k=upper?b+8:b,dir=upper?-1:1;
+        const dx=(heights[k+dir]-heights[k])*dir,dz=(heights[k+7*dir]-heights[k])*dir;
+        const y=heights[k]+dx*(upper?f-1:f)+dz*(upper?gz-1:gz);
+        if(Math.abs(y-a.ground)>.18||Math.hypot(dx,dz)>step*.72)continue;
+        groups[kind].push(x,y,z,scale*(.72+.58*mix(u,v,35)),dx/step,dz/step);
+      }
+      return groups.map(points=>new Float32Array(points));
+    }
     // Embed low stones in the same heightfield as trees.
     function rockBlock(i,j){
       const groups=[[],[],[],[],[]],a={};
@@ -526,7 +559,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,grassBlock,fernSites,floorBlock,rockBlock,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.

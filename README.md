@@ -115,6 +115,18 @@ moved out of `planetview.js` into **`naturekit.js`**, which both views use; the 
 - A phone or a slow machine gets a smaller shadow map, lighter models and a forest to 1.1 km.
 - Not shared yet: the island's water, rocks and sky are still its own, and the Studio keeps its own renderer.
 
+**Streets and walkers** (made alongside, and joined with the above):
+
+- City cars have bevelled bodies, glazed cabins, wheel arches, trim and wheels that turn; buses and trams have window bays, doors
+  and axles. People have shaped limbs, shoes and hair, and some wear a pack or a cap. Beyond 105 m (cars) and 64 m (people) a
+  simpler mesh takes over.
+- Paint, glass and rims reflect the sky and the street lamps, and a driven vehicle lights the road ahead at night. In City
+  Explorer and Island Travel the paint also takes the sun's shadows.
+- One gait (`controls.js` `advanceGait`, `figure.js` `poseGait`) paces the walker in the Studio, on the planet, on islands
+  and in cities, so the feet keep to the ground through changes of speed.
+- Loose stones on gravel roads and rock, and leaves, needles and twigs in the woods, are small meshes close to the eye.
+  See [docs/LANDCOVER-DETAIL.md](docs/LANDCOVER-DETAIL.md).
+
 ### 2.0.0: Crashes, kerbs and greener streets in City Explorer; your walker on show
 
 **Driving.** Steering is limited by grip, so a fast car slides wide and scrubs speed in a hard turn instead of pivoting.

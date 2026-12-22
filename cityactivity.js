@@ -4,9 +4,9 @@
  * for traffic, midday and evening for people on foot. Plain arithmetic, no DOM or GL: islandflight.js draws what this
  * returns, and the tests drive it directly. Local metres, x east and z south, as island.js. */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory();
-  else root.OzoneCityActivity=factory();
-})(typeof self==='object'?self:this,function(){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./controls'));
+  else root.OzoneCityActivity=factory(root.OzoneControls);
+})(typeof self==='object'?self:this,function(NAV){
   'use strict';
   const STRIDE=6,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
   function random(seed){let s=seed>>>0||1;return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
@@ -60,8 +60,8 @@
     }
     const cars=[],people=[],transit=[];
     const SPEED=[13.5,11,8];
-    function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),len:rnd()<.15?5.4:4.4};}
-    function newPerson(){const i=pickFoot(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd()*6.28,variant:Math.floor(rnd()*8),pause:0};}
+    function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),len:rnd()<.15?5.4:4.4};}
+    function newPerson(){const i=pickFoot(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*8),pause:0};}
     // Transit runs the length of its route and back, stopping at each stop.
     for(const [k,route] of A.routes.entries()){
       const cum=[0];for(let i=1;i<route.line.length;i++)cum.push(cum[i-1]+Math.hypot(route.line[i][0]-route.line[i-1][0],route.line[i][1]-route.line[i-1][1]));
@@ -122,13 +122,13 @@
         if(left<20)target=Math.min(target,4+left*.35);
         if(lead){const gap=Math.abs(lead.s-c.s)-c.len-1.5;if(gap<20)target=Math.min(target,Math.max(0,lead.v*(gap<6?.4:1),gap<2?0:gap*.6));}
         if(avoid.length){const [X,Z,hx,hz]=placeOf(c),gap=blockedAhead(X,Z,hx,hz,26,1.3)-c.len/2-2;if(gap<24)target=Math.min(target,Math.max(0,gap*.55));}
-        c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;
+        c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;c.spin=(c.spin+c.v*dt/.34)%(2*Math.PI);
         if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
       });
       for(const p of people){
         if(p.pause>0){p.pause-=dt;continue;}
         if(avoid.length){const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side;if(blockedAhead(px-dz*o,pz+dx*o,dx*p.dir,dz*p.dir,3.5,.5)<2.5){p.pause=1.5;continue;}}
-        const r=R[p.i];p.s+=p.dir*p.v*dt;p.phase+=p.v*dt*2.1;
+        const r=R[p.i];p.s+=p.dir*p.v*dt;NAV.advanceGait(p,p.v*dt,dt);
         if(p.s>r.len||p.s<0){const over=p.s>r.len?p.s-r.len:-p.s;if(rnd()<.8)onward(p,over);else{p.dir=-p.dir;p.s=clamp(p.s,0,r.len);}}
         else if(rnd()<dt*.02)p.pause=2+6*rnd();
       }
@@ -144,9 +144,9 @@
       // Instances: x, y, z, heading (radians from +x toward +z), variant, phase.
       const write=(list,place)=>{const a=new Float32Array(list.length*STRIDE);list.forEach((o,k)=>place(o,a,k*STRIDE));return a;};
       out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95,X=px-hz*lane,Z=pz+hx*lane;
-        a.set([X,r.bridge?deckY(X,Z):height(X,Z),Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.v],j);});
+        a.set([X,r.bridge?deckY(X,Z):height(X,Z),Z,Math.atan2(hz,hx),c.variant+(c.len>5?8:0),c.spin],j);});
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
-        a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase],j);});
+        a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,Math.atan2(dz*p.dir,dx*p.dir),p.variant,p.pause>0?-1:p.phase*2*Math.PI],j);});
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
         a.set([X,height(X,Z),Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);});
       counts.cars=cars.length;counts.people=people.length;
@@ -176,37 +176,178 @@
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,
    * gloss). Local metres with x forward, y up and z to the right; the vertex shader turns them by each instance's heading.
    * Parts: 0 paint (by variant), 1 glass, 2 dark trim and tyres, 3 headlight, 4 tail light, 5 skin, 6 shirt, 7 trousers,
-   * 8 lamp post, 9 lamp, 10 transit paint (by route), 11 transit windows. Swing ±1 marks a leg or an arm that swings. */
+   * 8 lamp post, 9 lamp, 10 transit paint (by route), 11 transit windows. Swing ±1 marks a limb, or holds the axle x on rolling wheels. */
   const GLOW={3:1,4:2,9:3,11:4},GLOSS={0:.55,1:.9,10:.45,11:.8,14:.3};
-  function box(dst,x0,x1,y0,y1,z0,z1,part,swing=0){
+  function box(dst,x0,x1,y0,y1,z0,z1,part,swing=0,colour){
     const P=[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];
     const tone=part===2?[.07,.07,.075]:part===8?[.22,.23,.24]:part===9?[.95,.9,.78]:part===3?[.9,.9,.85]:part===4?[.6,.05,.04]:part===1||part===11?[.12,.16,.2]:
       part===13?[.72,.71,.68]:part===14?[.18,.19,.2]:part===15?[.82,.82,.8]:part===16?[.55,.3,.2]:[1,1,1];
     for(const [f,n] of [[[0,1,2,3],[0,-1,0]],[[4,7,6,5],[0,1,0]],[[0,4,5,1],[0,0,-1]],[[3,2,6,7],[0,0,1]],[[0,3,7,4],[-1,0,0]],[[1,5,6,2],[1,0,0]]])
-      for(const i of [0,1,2,0,2,3])dst.push(...P[f[i]],...tone,...n,part,swing,GLOW[part]||0,GLOSS[part]||0);
+      for(const i of [0,1,2,0,2,3])dst.push(...P[f[i]],...(colour||tone),...n,part,swing,GLOW[part]||0,GLOSS[part]||0);
   }
-  function car(){const v=[];
-    box(v,-2.2,2.2,.3,.98,-.88,.88,0);box(v,-1.25,.95,.98,1.44,-.8,.8,1);box(v,-1.15,.85,1.44,1.52,-.78,.78,0);
-    box(v,2.2,2.28,.3,.55,-.86,.86,2);box(v,-2.28,-2.2,.3,.55,-.86,.86,2);
-    for(const x of [-1.35,1.4])for(const z of [-.92,.68])box(v,x-.32,x+.32,0,.62,z,z+.24,2);
-    for(const z of [-.78,.5])box(v,2.2,2.29,.66,.84,z,z+.28,3),box(v,-2.29,-2.2,.7,.86,z,z+.28,4);
+  // Horizontal sections [height, rear, front, half width, corner cut].
+  // Connect matching corners so the bevels have their own lighting.
+  function face(v,a,b,c,part,swing=0,tone=[1,1,1],gloss=GLOSS[part]||0){
+    const [x,y,z]=b.map((p,i)=>p-a[i]),[X,Y,Z]=c.map((p,i)=>p-a[i]);
+    const n=[y*Z-z*Y,z*X-x*Z,x*Y-y*X],length=Math.hypot(...n);
+    for(const p of [a,b,c])v.push(...p,...tone,...n.map(t=>t/length),part,swing,GLOW[part]||0,gloss);
+  }
+  function shell(v,rows,part,swing=0,tone,offset=0){
+    const rings=rows.map(([y,a,b,w,k])=>[
+      [a+k,-w],[b-k,-w],[b,-w+k],[b,w-k],[b-k,w],[a+k,w],[a,w-k],[a,-w+k]
+    ].map(([x,z])=>[x,y,z+offset]));
+    const tri=(a,b,c)=>face(v,a,b,c,part,swing,tone);
+    for(let j=1;j<rings.length;j++){
+      const lo=rings[j-1],hi=rings[j];
+      for(let i=0;i<8;i++){
+        const k=(i+1)%8;
+        // The cabin's four corner bevels are painted pillars.
+        if(part===1&&i%2){
+          face(v,lo[i],hi[i],hi[k],0);face(v,lo[i],hi[k],lo[k],0);
+        }else{
+          tri(lo[i],hi[i],hi[k]);tri(lo[i],hi[k],lo[k]);
+        }
+      }
+    }
+    const bottom=rings[0],top=rings[rings.length-1];
+    for(let i=1;i<7;i++){
+      tri(bottom[0],bottom[i],bottom[i+1]);tri(top[0],top[i+1],top[i]);
+    }
+  }
+  function axle(v,x,r,width,rolling=false){
+    for(const side of [-1,1]){
+      const point=(i,radius,depth)=>[x+radius*Math.cos(i*Math.PI/6),r+radius*Math.sin(i*Math.PI/6),side*depth];
+      function tri(a,b,c,metal=0){
+        face(v,a,side>0?b:c,side>0?c:b,2,rolling?x:0,metal?[metal,metal*1.04,metal*1.09]:[.055,.057,.065],metal?.58:0);
+      }
+      for(let i=0;i<12;i++){
+        const outer=j=>point(j,r,width),inner=j=>point(j,r,width-r*.62),rim=j=>point(j,r*.61,width+.012);
+        tri(inner(i),inner(i+1),outer(i));tri(outer(i),inner(i+1),outer(i+1));
+        tri(outer(i),outer(i+1),rim(i));tri(rim(i),outer(i+1),rim(i+1));
+        const hub=j=>point(j,r*.21,width+.032);
+        tri(rim(i),rim(i+1),hub(i),.69);
+        tri(hub(i),rim(i+1),hub(i+1),.19);
+        tri(hub(i),hub(i+1),point(0,0,width+.041),.32);
+      }
+    }
+  }
+  const glass=[.075,.125,.17];
+  function car(far=false){const v=[];
+    if(far)box(v,-2.19,2.19,.27,.96,-.855,.855,0);
+    else shell(v,[[.24,-2.09,2.08,.78,.19],[.41,-2.2,2.2,.86,.16],[.81,-2.18,2.16,.87,.15],[.96,-2.06,1.98,.8,.19]],0);
+    shell(v,[[.96,-1.74,1.31,.79,.12],[1.47,-1.03,.53,.665,.1]],1,0,glass);
+    shell(v,[[1.47,-1.06,.56,.68,.11],[1.54,-.92,.44,.61,.13]],0);
+    for(const s of [-1,1]){
+      if(far){
+        box(v,s*1.39-.32,s*1.39+.32,0,.61,-.89,.89,2);
+        box(v,2.19,2.21,.66,.79,s*.567-.155,s*.567+.155,3);
+        box(v,-2.21,-2.19,.645,.81,s*.567-.16,s*.567+.16,4);
+        continue;
+      }
+      axle(v,s*1.39,.34,.917,true);
+      // Flared wheel arch with a narrow contrasting lip.
+      for(const side of [-1,1])for(let i=0;i<8;i++){
+        const point=(k,r)=>[s*1.39+r*Math.cos(k*Math.PI/8),.34+r*Math.sin(k*Math.PI/8),side*(r>.38?.882:.926)];
+        const a=point(i,.355),b=point(i,.414),c=point(i+1,.414),d=point(i+1,.355);
+        face(v,a,b,c,2,0,[.11,.115,.12]);face(v,a,c,d,2,0,[.11,.115,.12]);
+      }
+      // Waist trim, door shut lines, handles and mirror glass.
+      box(v,-1.59,1.18,.936,.966,s*.806-.018,s*.806+.018,2);
+      box(v,-.315,-.294,.42,.91,s*.861-.012,s*.861+.012,2);
+      for(const x of [-.94,-.11])box(v,x-.087,x+.087,.778,.812,s*.873-.014,s*.873+.014,2,0,[.56,.59,.61]);
+      box(v,.795,.814,1.035,1.108,s*.926-.086,s*.926+.086,1);
+      // The door pillar lies on the glass, which leans in from the waist to the roof.
+      const pillar=(x,y)=>[x,y,s*(.796-.125*(y-.96)/.51)];
+      const lo=pillar(-.35,.96),ro=pillar(-.24,.96),rt=pillar(-.24,1.47),lt=pillar(-.35,1.47);
+      if(s>0){face(v,lo,ro,rt,2,0,[.07,.07,.075]);face(v,lo,rt,lt,2,0,[.07,.07,.075]);}
+      else{face(v,lo,rt,ro,2,0,[.07,.07,.075]);face(v,lo,lt,rt,2,0,[.07,.07,.075]);}
+      box(v,.81,1.03,1.02,1.12,s*.89-.135,s*.89+.135,0);
+      box(v,-.97,.96,.28,.35,s*.85-.02,s*.85+.02,2);
+      const z=s*.567;
+      box(v,2.145,2.19,.665,.79,z-.155,z+.155,3);
+      box(v,-2.215,-2.16,.645,.81,z-.16,z+.16,4);
+    }
+    if(far)return new Float32Array(v);
+    box(v,2.155,2.213,.47,.788,-.39,.39,2);
+    for(const y of [.54,.625,.71])box(v,2.214,2.225,y,y+.022,-.38,.38,2,0,[.36,.39,.4]);
+    for(const side of [-1,1]){
+      box(v,side*2.19-.035,side*2.19+.035,.368,.434,-.716,.716,2);
+      box(v,side*2.229-.008,side*2.229+.008,.459,.56,-.208,.208,2,0,[.87,.86,.78]);
+    }
+    box(v,-2.21,-2.18,.7,.737,-.46,.46,4);
+    box(v,-2.12,-2.03,.916,.983,-.714,.714,0);
     return new Float32Array(v);}
-  function person(){const v=[];
-    for(const s of [-1,1])box(v,-.08,.08,0,.86,s<0?-.16:.03,s<0?-.03:.16,7,s);
-    box(v,-.12,.12,.84,1.44,-.2,.2,6);
-    for(const s of [-1,1])box(v,-.06,.06,.82,1.42,s<0?-.28:.2,s<0?-.2:.28,6,-s);
-    box(v,-.1,.1,1.47,1.72,-.09,.09,5);
+  function person(far=false){const v=[];
+    if(far){
+      for(const s of [-1,1]){
+        box(v,-.08,.09,0,.89,s*.09-.068,s*.09+.068,7,s);
+        box(v,-.057,.065,.81,1.395,s*.22-.056,s*.22+.056,6,-s);
+      }
+      box(v,-.116,.135,.82,1.44,-.18,.18,6);
+      box(v,-.093,.123,1.44,1.73,-.099,.099,5);
+      return new Float32Array(v);
+    }
+    // The limb sign follows the animation through cuffs, hands and shoes.
+    for(const s of [-1,1]){
+      shell(v,[[.075,-.078,.052,.055,.025],[.44,-.057,.092,.066,.034],[.91,-.105,.115,.085,.042]],7,s,undefined,s*.091);
+      shell(v,[[0,-.093,.185,.068,.035],[.106,-.076,.109,.06,.03]],7,s,[.36,.37,.39],s*.091);
+      shell(v,[[.88,.013,.114,.046,.024],[1.13,-.094,.027,.057,.028],[1.37,-.08,.079,.066,.036],[1.425,-.05,.05,.042,.02]],6,-s,undefined,s*.221);
+      shell(v,[[.78,.052,.129,.036,.018],[.91,.019,.116,.043,.022]],5,-s,undefined,s*.221);
+    }
+    shell(v,[[.821,-.136,.131,.183,.067],[1.05,-.109,.116,.158,.054],[1.359,-.128,.153,.207,.076],[1.45,-.09,.102,.119,.05]],6);
+    shell(v,[[1.415,-.059,.079,.067,.034],[1.547,-.063,.086,.072,.036]],5);
+    shell(v,[[1.49,-.043,.115,.068,.036],[1.594,-.097,.14,.102,.048],[1.673,-.075,.111,.085,.04]],5);
+    shell(v,[[1.646,-.118,.145,.112,.052],[1.736,-.094,.104,.091,.05],[1.76,-.058,.073,.065,.032]],7,0,[.59,.39,.29]);
+    // A separate back section lets the same mesh wear different hair lengths.
+    shell(v,[[1.556,-.118,-.041,.086,.027],[1.675,-.123,.022,.109,.047]],7,0,[.59,.39,.29]);
+    // Layered collar, jacket placket and shoe soles.
+    shell(v,[[1.389,-.119,.128,.148,.057],[1.458,-.099,.102,.099,.04]],6,0,[.55,.55,.57]);
+    box(v,.114,.151,.907,1.375,-.011,.011,6,0,[.42,.42,.46]);
+    for(const s of [-1,1]){
+      shell(v,[[0,-.099,.191,.072,.034],[.027,-.095,.19,.071,.033]],7,s,[2.4,2.4,2.4],s*.091);
+      box(v,-.007,.041,1.559,1.612,s*.101-.012,s*.101+.012,5);
+    }
+    // On clothing, the unused gloss slot selects optional accessories.
+    const accessory=(id,build)=>{
+      const start=v.length;build();
+      for(let k=start+12;k<v.length;k+=13)v[k]=id;
+    };
+    accessory(1,()=>{
+      shell(v,[[.963,-.246,-.09,.122,.042],[1.038,-.29,-.08,.157,.049],[1.322,-.27,-.081,.155,.046],[1.398,-.204,-.079,.114,.042]],6);
+      box(v,-.318,-.263,1.04,1.191,-.117,.117,6,0,[.57,.57,.57]);
+      for(const s of [-1,1])box(v,.081,.144,1.106,1.413,s*.125-.021,s*.125+.021,6);
+    });
+    accessory(2,()=>{
+      shell(v,[[1.675,-.13,.15,.121,.061],[1.765,-.107,.12,.108,.055],[1.794,-.05,.065,.058,.03]],6);
+      box(v,.081,.218,1.669,1.69,-.103,.103,6);
+    });
+    for(const z of [-.042,.042])box(v,.136,.142,1.601,1.619,z-.011,z+.011,7);
     return new Float32Array(v);}
-  function bus(){const v=[];
-    box(v,-6,6,.35,3.05,-1.25,1.25,10);box(v,-5.6,5.7,1.5,2.6,-1.28,1.28,11);box(v,6,6.04,1.1,2.75,-1.15,1.15,11);
-    box(v,-6.04,-6,1.7,2.6,-1.05,1.05,1);
-    for(const x of [-3.8,3.9])for(const z of [-1.27,.97])box(v,x-.5,x+.5,0,1,z,z+.3,2);
-    for(const z of [-1.1,.8])box(v,6,6.06,.6,.85,z,z+.3,3),box(v,-6.06,-6,.6,.9,z,z+.3,4);
-    return new Float32Array(v);}
-  function tram(){const v=[];
-    box(v,-13,13,.3,3.3,-1.2,1.2,10);box(v,-12.6,12.6,1.2,2.7,-1.23,1.23,11);box(v,13,13.04,1.1,2.8,-1.05,1.05,11);box(v,-13.04,-13,1.1,2.8,-1.05,1.05,11);
-    box(v,-1.5,1.5,3.3,3.55,-.7,.7,2);box(v,-.06,.06,3.55,4.6,-.5,.5,8);box(v,-.1,.1,4.55,4.62,-.8,.8,8);
-    for(const z of [-.9,.6])box(v,13,13.06,.6,.85,z,z+.3,3),box(v,-13.06,-13,.6,.85,z,z+.3,3);
+  function transit(rail){
+    const v=[],l=rail?13:6,w=rail?1.2:1.25,h=rail?3.3:3.05;
+    shell(v,[[.33,-l+.12,l-.12,w-.07,.16],[.56,-l,l,w,.18],[h-.22,-l,l,w,.18],[h,-l+.2,l-.2,w-.15,.21]],10);
+    const bays=rail?12:6,step=(2*l-.8)/bays;
+    for(const s of [-1,1]){
+      const z=s*w;
+      for(let i=0;i<bays;i++){
+        const x=-l+.4+i*step,door=i%4===1;
+        box(v,x,x+step-.098,door?.58:1.34,h-.43,z-.024,z+.024,11);
+        if(door)box(v,x+step*.5-.07,x+step*.5,.58,h-.43,z-.038,z+.038,2);
+      }
+      box(v,s*l-.06,s*l+.06,h-.33,h-.123,-.79,.79,2);
+      box(v,s*l-.063,s*l+.063,h-.281,h-.215,-.51,.51,2,0,[.98,.62,.15]);
+      box(v,s*l-.059,s*l+.059,.524,.61,-1.06,1.06,2);
+      box(v,-l+.23,l-.23,h-.39,h-.31,z-.017,z+.017,2);
+      box(v,s*l-.03,s*l+.03,1.12,h-.36,-.994,.994,rail||s>0?11:1);
+      for(const a of [-.85,.85])box(v,s*l-.04,s*l+.04,.665,.87,a-.13,a+.13,s>0?3:4);
+      axle(v,s*(l-2.1),rail?.39:.51,w+.045);
+      if(rail)axle(v,s*3,.39,w+.045);
+      box(v,s*l*.52-1.03,s*l*.52+1.03,h,h+.16,-.78,.78,8);
+    }
+    if(rail){
+      box(v,-1.5,1.5,h,h+.25,-.7,.7,2);
+      box(v,-.06,.06,h+.25,4.6,-.5,.5,8);box(v,-.1,.1,4.55,4.62,-.8,.8,8);
+    }
     return new Float32Array(v);}
   function lamp(){const v=[];
     box(v,-.07,.07,0,6.4,-.07,.07,8);box(v,-.05,1.7,6.25,6.38,-.04,.04,8);box(v,1.15,1.85,6.08,6.28,-.17,.17,9);
@@ -222,7 +363,21 @@
     return new Float32Array(v);}
   function unit(){const v=[];box(v,0,.42,0,.55,-.42,.42,15);box(v,.42,.44,.08,.47,-.3,.3,2);box(v,0,.5,-.06,0,-.45,.45,14);return new Float32Array(v);}
   function planter(){const v=[];box(v,0,.24,0,.2,-.52,.52,16);box(v,.02,.24,.2,.36,-.5,.5,17);return new Float32Array(v);}
-  function meshes(){return {car:car(),person:person(),bus:bus(),tram:tram(),lamp:lamp(),balcony:balcony(),awning:awning(),unit:unit(),planter:planter(),VERTEX:13};}
+  // Reuse a single staging buffer per population. The two ranges fill from
+  // opposite ends so no instance can be duplicated or dropped at the cutoff.
+  function splitDistance(src,buffer,x,z,radius){
+    if(!buffer||buffer.length<src.length)buffer=new Float32Array(src.length);
+    let near=0,far=src.length;
+    for(let i=0;i<src.length;i+=STRIDE){
+      const dx=src[i]-x,dz=src[i+2]-z;
+      let at;
+      if(dx*dx+dz*dz<radius*radius){at=near;near+=STRIDE;}
+      else{far-=STRIDE;at=far;}
+      for(let j=0;j<STRIDE;j++)buffer[at+j]=src[i+j];
+    }
+    return {buffer,near:buffer.subarray(0,near),far:buffer.subarray(far,src.length)};
+  }
+  function meshes(){return {car:car(),person:person(),farCar:car(true),farPerson:person(true),bus:transit(false),tram:transit(true),lamp:lamp(),balcony:balcony(),awning:awning(),unit:unit(),planter:planter(),VERTEX:13};}
   /* Where the facade parts go (1.92), from buildMesh's record of each City 2.0 block (osm.js opts.meta: its outline, ground
    * floor, top, seed, wall material and facade family), on the same grid of bays and storeys the facade shaders draw the
    * windows on: balconies stacked in columns on apartments, awnings over shop windows, air conditioners and flower boxes
@@ -267,5 +422,5 @@
   }
   /** Where a lamp's light falls on the street: 1.5 m out from its post along its heading. */
   const poolOf=(x,z,yaw)=>[x+Math.cos(yaw)*1.5,z+Math.sin(yaw)*1.5];
-  return {create,rhythm,meshes,poolOf,facadeDetails,STRIDE};
+  return {create,rhythm,meshes,splitDistance,poolOf,facadeDetails,STRIDE};
 });

@@ -260,14 +260,30 @@
         for (let s = 0; s < segs; s++) { yaw += U(r, -0.5, 0.5); const e = [p[0] + Math.cos(yaw) * L, 0.008 + U(r, 0, 0.012), p[2] + Math.sin(yaw) * L], w = U(r, 0.006, 0.012) * (1 - s * 0.2);
           M.frond(p, e, [-Math.sin(yaw), 0, Math.cos(yaw)], w, U(r, 0.75, 1.1), 0.5 + n * 0.1, 0.02); M.frond(p, e, [0, 1, 0], w, U(r, 0.6, 0.9), 0.5 + n * 0.1, 0); p = e; } }
       return M; },
-    // trail grit: seven low, faceted pebbles
-    grit: () => { const r = rng(942), M = new Mesh();
-      for (let n = 0; n < 7; n++) { const x = U(r, -0.15, 0.15), z = U(r, -0.15, 0.15), rad = U(r, 0.012, 0.051), y = U(r, 0.009, 0.026), g = U(r, 0.75, 1.25), pc = r();
-        const cs = []; for (let q = 0; q < 5; q++) { const t = q * TAU / 5; cs.push([x + Math.cos(t) * rad * U(r, 0.76, 1.22), 0, z + Math.sin(t) * rad * U(r, 0.69, 1.03)]); }
-        const cap = [x + rad * 0.22, y, z - rad * 0.26];
-        for (let q = 0; q < 5; q++) { const s = cs[q], e = cs[(q + 1) % 5], nn = norm(cross([cap[0] - s[0], cap[1] - s[1], cap[2] - s[2]], [e[0] - s[0], e[1] - s[1], e[2] - s[2]])), up = nn[1] < 0 ? nn.map((v) => -v) : nn;
-          const f = M.v.length / 8; M.add(s, up, g * 0.8, pc); M.add(cap, up, g, pc); M.add(e, up, g * 0.8, pc); M.i.push(f, f + 1, f + 2); } }
-      return M; },
+    // Embedded skirts and chipped shoulders catch light independently of the crown.
+    grit: () => {
+      const r = rng(942), M = new Mesh();
+      for (let n = 0; n < 7; n++) {
+        const x = U(r, -.14, .14), z = U(r, -.14, .14), radius = U(r, .016, .056);
+        const h = radius * U(r, .42, .82), shade = U(r, .75, 1.23), piece = r();
+        const base = [], rim = [], cap = [x + .14 * radius, h, z - .12 * radius];
+        for (let i = 0; i < 5; i++) {
+          const angle = (i + .23 * piece) * TAU / 5;
+          const dx = Math.cos(angle) * radius * U(r, .78, 1.2), dz = Math.sin(angle) * radius * U(r, .68, 1);
+          base.push([x + dx, -.009, z + dz]);
+          rim.push([x + .72 * dx, h * U(r, .48, .78), z + .72 * dz]);
+        }
+        function facet(a, b, c) {
+          const normal = norm(cross(b.map((v,i) => v-a[i]), c.map((v,i) => v-a[i])));
+          for (const point of [a,b,c]) M.i.push(M.add(point, normal, shade * (point[1] < 0 ? .54 : 1), piece));
+        }
+        for (let i = 0; i < 5; i++) {
+          const j = (i + 1) % 5;
+          facet(base[i], rim[i], rim[j]); facet(base[i], rim[j], base[j]); facet(rim[i], cap, rim[j]);
+        }
+      }
+      return M;
+    },
   };
 
   /* ---------------------------------------------------------------- the understorey (the Groundcover Lab 1.8's species, made here)
@@ -408,7 +424,31 @@
   const KINDS = ['leaves', 'needles', 'moss', 'twigs', 'grit', ...PLANTS];
   function patch(kind) { const M = PATCHES[kind](); return { kind, v: new Float32Array(M.v), i: new Uint16Array(M.i), verts: M.v.length / 8, tris: M.i.length / 3 }; }
 
-  return { KINDS, PLANTS, understorey, weights, shoulderOf, moistureOf, makeField, splatTrees, splatWood, setBase, compose, sample, probe, plantBias, patch, smooth, clamp };
+  // Designed roads sit above the terrain and have their own crossfall.
+  // Sample their final triangles after intersections have been cut out.
+  // Store in 8 m bins so a long alignment never needs a full per-frame scan.
+  function roadGrit(vertices, indices) {
+    const bins = new Map(), random = rng(1879);
+    for (let t = 0; t < indices.length; t += 3) {
+      const a = indices[t] * 12, b = indices[t+1] * 12, c = indices[t+2] * 12;
+      if (vertices[a+9] !== 0) continue; // travelled way, gravel finish
+      const ab = [0,1,2].map(k => vertices[b+k]-vertices[a+k]);
+      const ac = [0,1,2].map(k => vertices[c+k]-vertices[a+k]);
+      const n = cross(ab,ac);
+      if (Math.abs(n[1]) < 1e-6) continue;
+      const count = Math.floor(Math.abs(n[1]) * 2.6 + random());
+      for (let j = 0; j < count; j++) {
+        const r = Math.sqrt(random()), u = r * random(), v = r-u;
+        const x = vertices[a]+ab[0]*u+ac[0]*v, y = vertices[a+1]+ab[1]*u+ac[1]*v, z = vertices[a+2]+ab[2]*u+ac[2]*v;
+        const key = Math.floor(x/8)+','+Math.floor(z/8);
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key).push(x,y,z,.65+.55*random(),-n[0]/n[1],-n[2]/n[1]);
+      }
+    }
+    return bins;
+  }
+
+  return { roadGrit, KINDS, PLANTS, understorey, weights, shoulderOf, moistureOf, makeField, splatTrees, splatWood, setBase, compose, sample, probe, plantBias, patch, smooth, clamp };
 });
 
 /* ==================================================================== in the explorer
@@ -559,6 +599,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /* ---------------------------------------------------------------- the floor detail */
   const floorV = `#version 300 es
 precision highp float;precision highp int;
+layout(location=5) in vec4 aRoad;layout(location=6) in vec2 aGrade;
 in vec3 aPos;in vec3 aNorm;in vec2 aEx; // aEx: vertex brightness, which piece of the patch (0..1)
 uniform mat4 uProjection;uniform mat4 uView;uniform vec3 uCamera;uniform float uTime;
 uniform vec4 uTile;  // first cell i, first cell j, cell size (m), cells per side
@@ -568,6 +609,7 @@ uniform vec4 uKindP; // kind (0 leaves, 1 needles, 2 moss, 3 twigs, 4 grit; 5 bu
 uniform vec4 uSeasonP; // spring, summer, autumn, winter (one of them 1)
 uniform vec3 uWind;    // wind direction x, z; on (0/1)
 uniform vec2 uExtent;uniform float uSeed;
+uniform sampler2D uLand,uLandB,uLandD;uniform float uLandOn;
 uniform sampler2D uFA;uniform sampler2D uFB;uniform highp sampler2D uH;uniform highp sampler2D uWL;
 out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vAO;
 uint hsh(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
@@ -583,6 +625,18 @@ float groundY(vec2 p){ivec2 sz=textureSize(uH,0);vec2 g=clamp((p/uExtent+.5)*vec
 float waterY(vec2 p){ivec2 sz=textureSize(uWL,0);if(sz.x<2)return -1e9;ivec2 i=clamp(ivec2(floor((p/uExtent+.5)*vec2(sz-1)+.5)),ivec2(0),sz-1);return texelFetch(uWL,i,0).r;}
 void main(){
  vWorld=vec3(0.);vNorm=vec3(0.,1.,0.);vCol=vec3(0.);vAO=1.;
+ if(uTile.w==0.){
+  float fade=1.-smoothstep(7.,12.,distance(aRoad.xyz,uCamera));
+  float angle=fract(dot(aRoad.xz,vec2(1.17,2.71)))*6.2831853;
+  mat2 turn=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+  vec3 q=aPos*aRoad.w*fade;
+  q.xz=turn*q.xz;q.y+=dot(aGrade,q.xz)+.003;
+  vWorld=aRoad.xyz+q;
+  vNorm=aNorm;vNorm.xz=turn*aNorm.xz-aGrade*aNorm.y;
+  vCol=vec3(.52,.49,.45)*aEx.x*(.73+.5*aEx.y);
+  vAO=mix(.55,1.,smoothstep(0.,.02,q.y));
+  gl_Position=uProjection*uView*vec4(vWorld,1.);return;
+ }
  int K=int(uTile.w),id=gl_InstanceID,ci=int(uTile.x)+id%K,cj=int(uTile.y)+id/K,kind=int(uKindP.x+.5);
  uint cs=hsh(uint(ci+65536)*73856093u^uint(cj+65536)*19349663u^uint(kind+11)*83492791u^uint(uSeed)*2654435761u);
  float sp=uTile.z;vec2 cpos=(vec2(ci,cj)+vec2(h1(cs),h1(cs+1u)))*sp,uv=cpos/uExtent+.5;
@@ -592,6 +646,15 @@ void main(){
  // the chance of a patch of this kind here, from the substrate: leaves on leaf litter (more in autumn), needles on needle
  // litter, moss on moss ground and round wood, twigs anywhere on the floor (more by wood), grit at trail and road edges
  float p=kind==0?fl*min(1.,A.g*1.7+A.r*.12)*(1.+.5*uKindP.w):kind==1?fl*min(1.,A.r*1.6):kind==2?fl*min(1.,A.a*1.5+B.b*.8):kind==3?fl*(.12+.5*B.b)*(1.-.4*B.a):open*(1.-B.g)*.85;
+ // Use the same blurred land weights as the terrain. Cobble is coarser,
+ // sand carries only occasional chips, slash carries broken twigs.
+ float cobble=0.,sand=0.;
+ if(uLandOn>.5&&(kind==3||kind==4)){
+  vec4 a=texture(uLand,uv),b=texture(uLandB,uv),d4=texture(uLandD,uv);
+  cobble=d4.g;sand=d4.r;
+  float mineral=max(b.g,max(cobble,.28*a.g+.07*sand));
+  p=max(p,kind==4?min(1.,mineral*1.35):.58*a.a)*(1.-smoothstep(.05,.35,b.r));
+ }
  // the understorey: each plant's niche on the wetness and what it grows in (groundcover.js understorey(): keep the two together),
  // gathered into clonal mats and colonies by a noise of its own, at most a share of the cells
  if(kind>=5){float w=B.a,base=fl*smoothstep(.25,.8,B.g)*(1.-.8*smoothstep(.75,1.,B.b)),v;
@@ -607,6 +670,7 @@ void main(){
  vec2 at=cpos;float gc=groundY(at);
  if(dead||gc<waterY(at)+.02){gl_Position=vec4(0.,0.,2.,1.);return;}
  float yaw=h1(cs+3u)*6.2832,co=cos(yaw),si=sin(yaw),sc=uKindP.y*mix(.75,1.3,h1(cs+4u))*(.55+.45*keep);
+ if(kind==4)sc*=1.+.94*cobble-.38*sand;
  vec2 lp=aPos.xz*sc,wp=cpos+vec2(lp.x*co-lp.y*si,lp.x*si+lp.y*co);
  float part=floor(aEx.y),y=aPos.y*sc;
  if(kind==7&&uSeasonP.w>.5)y*=.3; // New York fern dies back and lies flat over winter
@@ -626,7 +690,7 @@ void main(){
  else if(kind==1)c=mix(vec3(.47,.32,.18),vec3(.31,.24,.14),r)*mix(1.,.78,smoothstep(.5,.9,wet));
  else if(kind==2)c=mix(vec3(.22,.32,.10),vec3(.40,.47,.16),r)*mix(.88,1.12,wet);
  else if(kind==3)c=vec3(.31,.25,.19)*mix(.75,1.1,r);
- else if(kind==4)c=vec3(.45,.43,.38)*mix(.78,1.18,r);
+ else if(kind==4)c=mix(vec3(.48,.46,.43),vec3(.69,.58,.4),sand)*mix(.69,1.27,r)*mix(1.,.7,wet);
  else{float aut=uSeasonP.z,win=uSeasonP.w,rr=fract(aEx.y);
   if(part>2.5)c=mix(vec3(.62,.05,.04),vec3(.78,.10,.06),rr);                                    // bunchberry's berries
   else if(part>1.5)c=kind==6?vec3(.93,.86,.88):rr>.99?vec3(.55,.55,.25):vec3(.92,.92,.84);      // sorrel's flowers; bunchberry's bracts
@@ -669,6 +733,35 @@ void main(){
     gl.useProgram(prog); gl.uniform1i(U.uFA, 22); gl.uniform1i(U.uFB, 23); gl.uniform1i(U.uH, 20); gl.uniform1i(U.uWL, 21);
     return true;
   }
+  let roadBuffer, roadBins, roadKey, roadCount;
+  function drawRoadGrit(cam) {
+    const bins = window.roadGritBins;
+    if (!bins?.size || FLOOR.amount <= 0) return;
+    const x = Math.floor(cam.x/8), z = Math.floor(cam.z/8), key = x+','+z;
+    if (!roadBuffer) roadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, roadBuffer);
+    if (bins !== roadBins || key !== roadKey) {
+      roadBins = bins; roadKey = key;
+      const points = [];
+      for (let i=x-2;i<=x+2;i++) for (let j=z-2;j<=z+2;j++) {
+        const batch = bins.get(i+','+j);
+        if (batch) for (const value of batch) points.push(value);
+      }
+      roadCount = points.length/6;
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.DYNAMIC_DRAW);
+    }
+    if (!roadCount) return;
+    const grit = VAO[4];
+    gl.bindVertexArray(grit.vao);
+    gl.uniform4f(U.uTile,0,0,0,0);
+    for (const loc of [5,6]) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc,loc===5?4:2,gl.FLOAT,false,24,loc===5?0:16);
+      gl.vertexAttribDivisor(loc,1);
+    }
+    gl.drawElementsInstanced(gl.TRIANGLES,grit.count,gl.UNSIGNED_SHORT,0,roadCount);
+    for (const loc of [5,6]) gl.disableVertexAttribArray(loc);
+  }
   window.drawFloor = function (proj, view, time) {
     FLOOR.drawn = { draws: 0, patches: 0, ms: 0 };
     if (!FLOOR.detail || (FLOOR.amount <= 0 && !(FLOOR.herbs && FLOOR.herbAmount > 0)) || SHADOW.pass || !ready() || !FLOOR.blocks) return;
@@ -676,6 +769,8 @@ void main(){
     const ground = window.GrassPaint && GrassPaint.groundTextures ? GrassPaint.groundTextures() : null; if (!ground || !init()) return;
     const t0 = performance.now(), Q = QUALITY[FLOOR.quality] || QUALITY.medium, LB = window.PERF ? clamp(PERF.lodBias, 0.6, 1.35) : 1, vp = mul4(proj, view);
     commonUniforms(prog, proj, view, time); bindTextures();
+    const mapped = typeof landTexOn === 'function' && landTexOn();
+    if (typeof bindLandTextures === 'function') bindLandTextures(prog);
     gl.activeTexture(gl.TEXTURE20); gl.bindTexture(gl.TEXTURE_2D, ground.h); gl.activeTexture(gl.TEXTURE21); gl.bindTexture(gl.TEXTURE_2D, ground.w); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(U.uExtent, S.width, S.depth); gl.uniform1f(U.uSeed, (S.seed || 0) % 9973);
     const sn = seasonName(), wind = !(window.VegApp && VegApp.state && VegApp.state.settings && VegApp.state.settings.wind === false);
@@ -706,9 +801,10 @@ void main(){
       }
       for (const k of R[6]) { const plant = k >= P0, amt = plant ? (FLOOR.herbs ? FLOOR.herbAmount : 0) : FLOOR.amount; if (amt <= 0) continue;
         const V = VAO[k]; gl.uniform4f(U.uKindP, k, R[5], amt, sea); gl.bindVertexArray(V.vao);
-        for (const [tx, tz, x0, z0, x1, z1] of tiles) { if (!any(k, x0 - 1, z0 - 1, x1 + 1, z1 + 1)) continue;
+        for (const [tx, tz, x0, z0, x1, z1] of tiles) { if (!(mapped && (k === 3 || k === 4)) && !any(k, x0 - 1, z0 - 1, x1 + 1, z1 + 1)) continue;
           gl.uniform4f(U.uTile, tx * TILE, tz * TILE, s, TILE); gl.drawElementsInstanced(gl.TRIANGLES, V.count, gl.UNSIGNED_SHORT, 0, TILE * TILE); draws++; patches += TILE * TILE; if (plant) plants += TILE * TILE; } }
     });
+    drawRoadGrit(cam);
     gl.bindVertexArray(null); gl.enable(gl.CULL_FACE);
     FLOOR.drawn = { draws, patches, plants, ms: +(performance.now() - t0).toFixed(2) };
   };

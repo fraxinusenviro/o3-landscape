@@ -128,3 +128,20 @@ test('the understorey follows the Lab\'s moisture niches and the ground each gro
     assert.ok(U(k, Object.assign({}, best, { shoulder: 0.1 })) < 0.01, k + ' on the tread');
     assert.ok(U(k, Object.assign({}, best, { wood: 1 })) < 0.25 * U(k, best), k + ' on a log'); }
 });
+
+test('gravel follows the designed crossfall and excludes paved lanes and kerbs', () => {
+  const vertices = [];
+  for (const [x,z] of [[-2,-2],[2,-2],[-2,2]]) vertices.push(x,5+x*.04-z*.03,z,0,1,0,0,0,2,0,0,2);
+  const bins = C.roadGrit(vertices,[0,1,2]);
+  assert.deepEqual(C.roadGrit(vertices,[0,1,2]),bins);
+  assert.ok(bins.size >= 2);
+  for (const batch of bins.values()) for (let i=0;i<batch.length;i+=6) {
+    const [x,y,z,scale,dx,dz] = batch.slice(i,i+6);
+    assert.ok(Math.abs(y-(5+x*.04-z*.03)) < 1e-6 && x+z <= 0 && scale > 0);
+    assert.ok(Math.abs(dx-.04) < 1e-6 && Math.abs(dz+.03) < 1e-6);
+  }
+  for (const code of [1,2,3,12]) {
+    vertices[9] = code;
+    assert.equal(C.roadGrit(vertices,[0,1,2]).size,0);
+  }
+});

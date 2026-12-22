@@ -818,7 +818,7 @@ layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) i
 layout(location=3) in vec4 iPos;layout(location=4) in vec3 iX;layout(location=5) in vec3 iY;layout(location=6) in vec3 iZ;layout(location=7) in vec4 iM; // iPos: where (from the tile's middle), and the photograph (its whole part) and the stone's shade (its fraction); iM: wet, algae, moss, the water's level (m above the stone's foot; under -50: none)
 uniform mat4 uVP;uniform vec3 uOff,uCam,uSunDir;uniform vec2 uFade;
 out vec3 vRel,vN,vW,vUp;out vec4 vM;out float vAO,vH,vSh,vTint;flat out float vLay;
-void main(){vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));vec3 p=aP;p.y-=(1.-k)*1.7; // toward the edge of their ring they sink away
+void main(){vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));vec3 p=aP;p.y-=(1.-k)*(iPos.w>=8.&&iPos.w<9.?.065:1.7); // toward the edge of their ring they sink away
   vec3 off=iX*p.x+iY*p.y+iZ*p.z;vRel=base+off;vN=normalize(normalize(iX)*aN.x+normalize(iY)*aN.y+normalize(iZ)*aN.z);vW=off+fract(iPos.xyz/97.)*97.;vUp=normalize(uCam+base);
   vM=iM;vAO=aAO;vH=p.y*length(iY);vLay=floor(iPos.w);vTint=.82+.36*fract(iPos.w);vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
   const ROCK_FS = `#version 300 es
@@ -856,7 +856,19 @@ ${SHADOW}
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(-vRel);float day=clamp(dot(uSunCol,vec3(.3,.5,.2))*1.4,0.,1.),diff=max(dot(n,uSunDir),0.);vec3 sun=uSunCol*vSh*shadowAt(vRel,n).x,lin=pow(uColor.rgb,vec3(2.2))*mix(1.,.6,uWx.x);
   vec3 amb=vec3(.16,.22,.32)*day*mix(1.12,1.,vSh)*(.55+.45*dot(n,uUpDir))+vec3(.004,.006,.012);
   amb+=uSunCol*vSh*max(dot(uUpDir,uSunDir),0.)*(.5-.5*dot(n,uUpDir))*vec3(.27,.26,.2);
-  vec3 c=lin*(amb+sun*diff*2.6)+sun*uMat.x*.25*pow(max(dot(n,normalize(uSunDir+V)),0.),max(uMat.y,1.))*step(0.,dot(n,uSunDir)),T=exp(-uAirExt*length(vRel));
+  vec3 c=lin*(amb+sun*diff*2.6),T=exp(-uAirExt*length(vRel));
+  vec3 R=reflect(-V,n);
+  float spec=clamp(dot(R,uSunDir),0.,1.),gloss=smoothstep(8.,125.,uMat.y);
+  if(uMat.z>0.){
+    // Local up follows the globe. Blend the horizon over a wider angle on rough surfaces.
+    float y=dot(R,uUpDir),blur=mix(.32,.035,gloss);
+    vec3 sky=mix(uAirCol,vec3(.12,.29,.58)*day,sqrt(clamp(y,0.,1.)));
+    vec3 ground=vec3(.09,.082,.067)*day*(1.-.65*abs(y));
+    float edge=pow(1.-clamp(dot(n,V),0.,1.),5.);
+    c=mix(c,mix(ground,sky,smoothstep(-blur,blur,y)),mix(.24*uMat.z,min(.94,uMat.z+.38*gloss),edge));
+  }
+  c+=sun*uMat.x*(.82*pow(spec,max(uMat.y*2.,1.))+.1*pow(spec,max(uMat.y*.25,1.)))*smoothstep(0.,.14,diff);
+  c+=lin*uMat.w*2.;
   o=vec4(pow(1.-exp(-(c*T+uAirCol*(1.-T))*1.15),vec3(1./2.2)),1.);}`;
   // The rock formations' shader: the figure's, with each vertex's own colour (lithos.js bakes the rock's colours, linear).
   const GEO_VS = FIG_VS.replace('layout(location=1) in vec3 aNorm;', 'layout(location=1) in vec3 aNorm;layout(location=2) in vec4 aCol;out vec3 vCol;').replace('void main(){', 'void main(){vCol=aCol.rgb;');
@@ -1393,12 +1405,50 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     if (frame % 120 === 0) for (const [k, t] of STN.tiles) if (frame - t.used > 240) { stoneTileDrop(t); STN.tiles.delete(k); }
     return out;
   }
+  // Reuse the rock shader and one instance buffer. Keep translations
+  // relative to the batch centre so centimetre detail survives at planet scale.
+  function drawGravel(u) {
+    if (!world.roads || agl > 16 || !window.OzoneGroundcover) return;
+    if (!G.grit) {
+      const patch = window.OzoneGroundcover.patch('grit'), data = new Float32Array(patch.i.length * 10);
+      patch.i.forEach((index,j) => {
+        const a = index*8;
+        data.set(patch.v.subarray(a,a+6),j*10);
+        data[j*10+9] = patch.v[a+6]*(.8+.35*patch.v[a+7]);
+      });
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+      STN.mesh.set('grit0',[{ b, n: patch.i.length }]);
+      G.grit = { kind:'grit', v:0, vao:[], buf:gl.createBuffer() };
+    }
+    const g = G.grit;
+    if (g.roads !== world.roads || len(cam.pos.map((v,k)=>v-g.center[k])) > 5) {
+      g.center = [...cam.pos]; g.roads = world.roads;
+      const data = [];
+      world.roads.gravelSites(unit(cam.pos),(up,h,dir,grade,r) => {
+        const offset = up.map((v,k)=>v*(world.R+h+.004)-g.center[k]);
+        const Y = unit(up.map((v,k)=>v-dir[k]*grade));
+        const X = unit(cross(Y,dir)), Z = cross(X,Y);
+        const size = .68+.56*r, c = size*Math.cos(r*83), s = size*Math.sin(r*83);
+        data.push(...offset,8+r,...X.map((v,k)=>v*c+Z[k]*s),...Y.map(v=>v*size),
+          ...Z.map((v,k)=>v*c-X[k]*s),0,0,0,-99);
+      });
+      g.n = data.length/17;
+      gl.bindBuffer(gl.ARRAY_BUFFER,g.buf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+    }
+    if (!g.n) return;
+    gl.uniform3fv(u.uOff,g.center.map((v,k)=>v-cam.pos[k]));
+    gl.uniform2f(u.uFade,9,13);
+    gl.bindVertexArray(stoneVao(g,0));
+    gl.drawArraysInstanced(gl.TRIANGLES,0,STN.mesh.get('grit0')[0].n,g.n);
+  }
   let stoneList = [];
   function stoneDraw(VP, B, cull, sd, sunCol, now, A, H) {
     stoneList = stoneTiles(); if (!stoneList.length) { stats.stones = 0; return; } const u = G.rock.u; gl.useProgram(G.rock.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uSunDir, sd); gl.uniform3fv(u.uSunCol, sunCol); setWx(u, A, H, now);
     gl.uniform2f(u.uFade, STN.R * 0.8, STN.R); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, G.ground.color); gl.uniform1i(u.uGT, 0); gl.uniform1f(u.uTexOn, G.ground.on ? 1 : 0); gl.uniform3fv(u['uGAvg[0]'] || u.uGAvg, G.ground.avg); gl.uniform4fv(u['uGM[0]'] || u.uGM, G.ground.gm);
     let n = 0; for (const t of stoneList) { const o = [t.center[0] - cam.pos[0], t.center[1] - cam.pos[1], t.center[2] - cam.pos[2]]; if (!t.n || cull(o, t.radius)) continue; const dt = Math.max(0, len(o) - t.radius); gl.uniform3fv(u.uOff, o);
       for (const g of t.g) { const lod = Math.max(0, (dt < 18 ? 0 : dt < 50 ? 1 : 2) - g.big), vao = stoneVao(g, lod); if (!vao) continue; gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, STN.mesh.get(g.kind + g.v)[lod].n, g.n); n += g.n; } }
+    drawGravel(u);
     gl.bindVertexArray(null); stats.stones = n;
   }
   /** Into the sun's shadow map (SHADOWS): the stones it covers, coarse. */
@@ -2628,7 +2678,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     FG.loading[id] = fetch(spec.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse(spec, buf)).then((M) => { FG.models[id] = M; })
       .catch((e) => { FG.failed[id] = true; console.warn('[planet] ' + spec.name + ' not loaded: ' + e.message); }).finally(() => { delete FG.loading[id]; }); return null;
   }
-  const FG = { id: 'none', models: {}, loading: {}, failed: {}, last: null, face: null, phase: 0, amp: 0, idleT: 0, speed: 0 };
+  const FG = { id: 'none', models: {}, loading: {}, failed: {}, last: null, face: null, gait: {} };
   function figSet(id) {
     const F = window.OzoneFigure; if (!F || !F.FIGURES[id] || !F.FIGURES[id].glb) id = 'none'; FG.id = id; lsSet('ozone.planetFigure', id); if ($p('gvFigure')) $p('gvFigure').value = id; if (id === 'none' || FG.models[id] || FG.loading[id]) return;
     const spec = F.FIGURES[id]; FG.loading[id] = fetch(spec.glb).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => F.parse(spec, buf)).then((M) => { FG.models[id] = M; })
@@ -2659,15 +2709,14 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   }
   function figDraw(M, VP, B, sd, sunCol, now, A, H, dt) {
     // How far it has come since the last frame, and which way: it turns to face that, and its walk is paced by it.
-    const u = B.u, p = cam.pos, k = M.scale, C = M.clips; let moved = 0;
+    const u = B.u, p = cam.pos, k = M.scale; let moved = 0;
     if (FG.last) { const dl = [p[0] - FG.last[0], p[1] - FG.last[1], p[2] - FG.last[2]], up = dot(dl, u), t = [dl[0] - u[0] * up, dl[1] - u[1] * up, dl[2] - u[2] * up]; moved = len(t); if (moved > 50) moved = 0; if (moved > 1e-4) { const f = FG.face || B.h, a = Math.min(1, dt * 10); FG.face = unit([f[0] + (t[0] / moved - f[0]) * a, f[1] + (t[1] / moved - f[1]) * a, f[2] + (t[2] / moved - f[2]) * a]); } }
     FG.last = [p[0], p[1], p[2]]; let F = FG.face || B.h; { const d = dot(F, u); F = unit([F[0] - u[0] * d, F[1] - u[1] * d, F[2] - u[2] * d]); if (!(len(F) > 0.5)) F = B.h; FG.face = F; }
-    const sp = dt > 0 ? moved / dt : 0; FG.speed += (sp - FG.speed) * Math.min(1, dt * 6); FG.amp += ((moved > 1e-4 ? 1 : 0) - FG.amp) * Math.min(1, dt * 8); FG.idleT += dt;
-    const pace = M.spec.pace || 1.5 * M.tall * k / 1.78; FG.phase = (FG.phase + Math.min(moved / pace, 2.8 * dt)) % 1; const run = C.run === C.walk ? 0 : clamp((FG.speed - 3) / 6, 0, 1), ph = FG.phase;
-    window.OzoneFigure.skin(M, [[C.idle, FG.idleT % C.idle.dur, 1 - FG.amp], [C.walk, (ph + (C.walk.lead || 0)) % 1 * C.walk.dur, FG.amp * (1 - run)], [C.run, (ph + (C.run.lead || 0)) % 1 * C.run.dur, FG.amp * run]], false, null, { amp: FG.amp, run, idle: C.idle, t: FG.idleT % C.idle.dur });
+    NAV.advanceGait(FG.gait, moved, dt, M);
+    const sole = window.OzoneFigure.poseGait(M, FG.gait);
     gl.bindBuffer(gl.ARRAY_BUFFER, M.pvb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left. Its feet are on the ground under the eye's old place.
-    const Rv = cross(F, u), g = G.fig.u, lift = -EYE - M.foot * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);
+    const Rv = cross(F, u), g = G.fig.u, lift = -EYE - sole * k; gl.useProgram(G.fig.p); gl.uniformMatrix4fv(g.uVP, false, VP); gl.uniform3fv(g.uSunDir, sd); gl.uniform3fv(g.uSunCol, sunCol); gl.uniform3fv(g.uUpDir, u); setWx(g, A, H, now);
     const fm = new Float32Array([-Rv[0] * k, -Rv[1] * k, -Rv[2] * k, u[0] * k, u[1] * k, u[2] * k, F[0] * k, F[1] * k, F[2] * k]); gl.uniformMatrix3fv(g.uM, false, fm); gl.uniform3f(g.uOff, u[0] * lift, u[1] * lift, u[2] * lift);
     FG.sh = { m: fm, off: [u[0] * lift, u[1] * lift, u[2] * lift], vao: M.pvao, ranges: M.ranges, frame }; // for the next frame's shadows
     gl.bindVertexArray(M.pvao); for (const r of M.ranges) { gl.uniform4fv(g.uColor, r.color); gl.uniform4fv(g.uMat, r.mat); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, r.start * 4); } gl.bindVertexArray(null);

@@ -212,3 +212,20 @@ test('flight cruise brakes cleanly, limits diagonal speed, and clears rising gro
   assert.equal(c.s.speed,0);
   assert.equal(c.s.cruise,false);
 });
+
+test('close gravel is stable, seated on terrain triangles and absent on pavement',()=>{
+  const [x,z]=origin, i=Math.floor(x/8),j=Math.floor(z/8);
+  const make=paved=>T.surface({...g,buildings:[],roads:[{line:[[i*8-20,j*8+4],[i*8+20,j*8+4]],half:6,paved}]},p);
+  const lane=make(false),groups=lane.floorBlock(i,j);
+  assert.deepEqual(groups,lane.floorBlock(i,j));
+  assert.ok(groups[0].length>60);
+  assert.equal(make(true).floorBlock(i,j)[0].length,0);
+  const chips=groups[0];
+  for(let k=0;k<chips.length;k+=6){
+    const [px,y,pz,scale,dx,dz]=chips.slice(k,k+6);
+    assert.ok(lane.sample(px,pz).depth<0&&scale>0);
+    const X=(px-i*8)*.75,Z=(pz-j*8)*.75,hi=X%1+Z%1>1?1:0;
+    const ax=i*8+(Math.floor(X)+hi)/.75,az=j*8+(Math.floor(Z)+hi)/.75;
+    assert.ok(Math.abs(y-lane.sample(ax,az).renderY-dx*(px-ax)-dz*(pz-az))<.002);
+  }
+});

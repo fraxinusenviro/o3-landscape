@@ -25,6 +25,7 @@
   uniform mat3 vehicleAxes;
   // A loose body's rotation (cityphysics.js): a car rolled over, a person thrown, a lamp or a tree fallen. Identity else.
   uniform mat3 tilt;
+  uniform vec4 moved; // what a game moves (drawMovers): where, and how large; 0: nothing is
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
@@ -49,7 +50,7 @@
       vec4 swell=oceanWave(vec3(pos.x,0.,pos.z),vec3(0.,1.,0.),params.x,marine,foam);
       world.y+=swell.x*(1.-smoothstep(115.,320.,length(world-eye)));
     }
-    if(kind==1)weights=vec4(mat.xyz,buildingPart);
+    if(kind==1){vec3 look=mat.xyz;if(moved.w>0.){world=tilt*(pos*moved.w)+moved.xyz;look=tilt*look;}weights=vec4(look,buildingPart);}
     if(kind==13){
       // Small ground patches share the Studio geometry. species is the
       // terrain gradient, so both the bases and the normals follow the slope.
@@ -875,7 +876,7 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','morph','nature','detailed','sunView',
+    const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
@@ -1334,23 +1335,21 @@
       gl.uniformMatrix3fv(U.tilt,false,I3);
     }
     /** What a game moves about the city (render.movers): { mesh: { verts, indices } in the furniture's vertices (cityworks.js maker),
-     *  x, y, z, yaw (0 north), tip (forward), roll, scale }, turned on the processor once a frame. */
-    const moverGfx=new Map();
-    function drawMovers(time){
-      const L=render.movers;if(!L||!L.length||!WK)return;const S=WK.STRIDE;gl.uniform1i(U.kind,1);
+     *  x, y, z, yaw (0 north), tip (forward), roll, scale, hidden }. A mesh is on the card once, however many go about in it. */
+    const moverGfx=new Map();let moverFrame=0;
+    function drawMovers(){
+      const L=render.movers;if(!L||!L.length||!WK)return;const S=WK.STRIDE;gl.uniform1i(U.kind,1);moverFrame++;
       for(const q of L){
-        if(!q.mesh||q.hidden)continue;let m=moverGfx.get(q);
-        if(m&&m.mesh!==q.mesh){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);m=null;}
-        if(!m){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,q.mesh.verts.byteLength,gl.DYNAMIC_DRAW);attr(0,3,S,0);attr(1,3,S,6);attr(2,3,S,10);attr(5,3,S,3);attr(6,1,S,9);const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.mesh.indices);gl.bindVertexArray(null);m={vao,b,ib,mesh:q.mesh,out:q.mesh.verts.slice()};moverGfx.set(q,m);}
-        if(m.time!==time){
-          m.time=time;const v=q.mesh.verts,o=m.out,k=q.scale||1,c=Math.cos(q.yaw||0),n=Math.sin(q.yaw||0),ct=Math.cos(q.tip||0),st=Math.sin(q.tip||0),cr=Math.cos(q.roll||0),sr=Math.sin(q.roll||0);
-          const turn=(x,y,z,i,ax,ay,az)=>{const x1=x*cr-y*sr,y1=x*sr+y*cr,y2=y1*ct-z*st,z2=z*ct+y1*st;o[i]=ax-x1*c+z2*n;o[i+1]=ay+y2;o[i+2]=az-x1*n-z2*c;}; /* a figure faces +z in its own frame */
-          for(let i=0;i<v.length;i+=S){turn(v[i]*k,v[i+1]*k,v[i+2]*k,i,q.x,q.y,q.z);turn(v[i+3],v[i+4],v[i+5],i+3,0,0,0);}
-          gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,o);
-        }
-        gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,q.mesh.indices.length,gl.UNSIGNED_INT,0);
+        if(!q.mesh||q.hidden)continue;let m=moverGfx.get(q.mesh);
+        if(!m){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=buffer(gl.ARRAY_BUFFER,q.mesh.verts);attr(0,3,S,0);attr(1,3,S,6);attr(2,3,S,10);attr(5,3,S,3);attr(6,1,S,9);const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.mesh.indices);gl.bindVertexArray(null);moverGfx.set(q.mesh,m={vao,b,ib});}
+        m.used=moverFrame;
+        const c=Math.cos(q.yaw||0),n=Math.sin(q.yaw||0),ct=Math.cos(q.tip||0),st=Math.sin(q.tip||0),cr=Math.cos(q.roll||0),sr=Math.sin(q.roll||0);
+        // Rolled, tipped, then turned; a figure faces +z in its own frame. By columns: where its x, y and z go.
+        gl.uniformMatrix3fv(U.tilt,false,[-cr*c+sr*st*n,sr*ct,-cr*n-sr*st*c, sr*c+cr*st*n,cr*ct,sr*n-cr*st*c, ct*n,-st,-ct*c]);
+        gl.uniform4f(U.moved,q.x,q.y,q.z,q.scale||1);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,q.mesh.indices.length,gl.UNSIGNED_INT,0);
       }
-      if(moverGfx.size>L.length+12)for(const [q,m] of moverGfx)if(!L.includes(q)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);moverGfx.delete(q);}
+      gl.uniform4f(U.moved,0,0,0,0);gl.uniformMatrix3fv(U.tilt,false,I3);
+      if(moverGfx.size>90)for(const [k,m] of moverGfx)if(m.used<moverFrame-1200){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);moverGfx.delete(k);}
     }
     // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
     // or a walker; and the riders (figure.js). A skinned model is re-skinned on the processor each frame it is seen and
@@ -1784,7 +1783,7 @@
         kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
-          tiles(true);solids();drawLoose(false);drawMovers(time);if(big&&big.count)big.draw(true);
+          tiles(true);solids();drawLoose(false);drawMovers();if(big&&big.count)big.draw(true);
           U=main;
         });
         stats.nature=kit.stats;
@@ -1837,7 +1836,7 @@
         if(tracks.draw(treads,VP,[ex,ey,ez],sun.map(v=>v*up)))gl.useProgram(prog);
       }
       solids();
-      drawLoose(full);drawMovers(time);
+      drawLoose(full);drawMovers();
       gl.uniform1i(U.kind,8);
       if(farCount){
         gl.bindVertexArray(distantMesh.vao);
@@ -2299,7 +2298,7 @@
       function frameThem(dt,time){
         const c=chat,o=c.o;
         if(!c.band||time-c.seen>160){c.seen=time;const r=canvas.getBoundingClientRect(),q=box.getBoundingClientRect(),H=Math.max(1,r.height);c.band={a:r.width<=760&&r.height>r.width?.2:.055,b:Math.max(.3,(q.top-r.top)/H-.012)};}
-        const v=o.variant||0,m=!o.beast&&render.crowd?.on&&render.crowd.people[o.cast],tall=m?m.height*(.96+.08*(v*.37%1)):1.76,K=o.beast&&BE.KINDS[o.beast];
+        const v=o.variant||0,m=!o.beast&&render.crowd?.on&&render.crowd.people[o.cast],tall=m?m.height*(.96+.08*(v*.37%1)):o.tall||1.76,K=o.beast&&BE.KINDS[o.beast];
         const who=K?{top:K.head[1]+(o.beast==='goat'?.5:.25),bottom:0,eye:K.head[1]+.35,near:K.he[0]+.6+K.head[1]*.85}:c.sit?{top:.57*tall,bottom:.02,eye:.62*tall}:{top:tall+.05,bottom:.45*tall,eye:.9*tall};
         const F=(CZ||{shot:()=>({d:1.5,pitch:0})}).shot(who,c.band),e=c.d?1-Math.exp(-dt*6):1;c.d=(c.d||0)+(F.d-(c.d||0))*e;c.p=(c.p||0)+(F.pitch-(c.p||0))*e;
         const to=Math.atan2(c.x-s.x,-(c.z-s.z)),round=c.turn>0?0:Math.max(-.75,Math.min(.75,Math.atan2(Math.sin(s.yaw-to),Math.cos(s.yaw-to))));

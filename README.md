@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.11.0: Pigeon City, built properly
+
+- **Codex's models stand in the city:** the ten great places, the five ranks of the Order (who now stride, and carry their staffs), the white pigeon, the grey ones (which peck) and the goose. `tools/pack-pigeon.py` makes one small file of them, `games/pigeoncity/art/models.bin`, for `models.js` to read; if it does not load, the simpler shapes stand there as before.
+- **Kerbs no longer stop a walker.** Whether one could step up a kerb depended on how fast the pictures came: at 60 a second or more, walking, it was refused. A rise is now judged over a pace, not over a frame. This was so in every city, not only this one.
+- **A walker slides along** walls, benches and cars, and steps round a lamp post or a tree stem met head on.
+- The water in the drowned chapel goes when its valves are solved, and shows what lies beneath.
+- What moves (robes, birds, doors) is sent to the graphics card once and only placed anew each frame.
+
 ### 2.10.0: Pigeon City answers back
 
 - **The city gets stranger** the more of the mystery is uncovered, in five stages: pigeons that come down to look at you; the light going, and lamps that cannot decide; flocks in the shape of a sign, and signs alight on the ground; doors standing by themselves, which lead somewhere else, night in the middle of the morning, and another city hanging in the sky the other way up. From the fourth stage on it stays there, over Sanctuary Island.

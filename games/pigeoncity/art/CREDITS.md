@@ -46,3 +46,5 @@ The inventory and each plate below were generated from original scene descriptio
 | plate-end-cartographer.webp | Hands lifting a street from a miniature city. |
 | plate-end-forgetting.webp | Illuminated phone on a vacant bench. |
 | plate-end-ascension.webp | Harbour city past white wingtips. |
+
+`models.bin` holds the same models as the `.glb` files here, packed for the game by `tools/pack-pigeon.py`.

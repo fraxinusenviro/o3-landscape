@@ -223,6 +223,14 @@
       for(const b of homes.get(x,z)||[]){if(b.loose)continue;const c=wallContact(b.rings[0],x,z,radius);if(c&&(!hit||c.depth>hit.depth)){c.building=b;hit=c;}}
       return hit;
     }
+    /** The deepest thing a walker's circle touches, what is loose (furniture) too: {nx, nz, depth, small} or null; small: a post, a stem, what one steps round. */
+    function touch(x,z,radius){
+      let hit=null;const take=(c,small)=>{if(c&&(!hit||c.depth>hit.depth)){hit=c;c.small=small;}};
+      for(const b of homes.get(x,z)||[])if(!b.off)take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
+      const t=trunkHit(x,z,radius-.05);if(t){const d=Math.hypot(x-t.x,z-t.z)||1;take({nx:(x-t.x)/d,nz:(z-t.z)/d,depth:radius-.05-d},true);}
+      if(rock)take(rock.boulderHit(x,z,radius-.12),true);
+      return hit;
+    }
     /* THE CUT OF A STREAM (2.5, islandrock.js dig): its bed below the land, its water in it, its banks to the lab's recipe.
      * Beside a road there is none (the stream goes under in a pipe), but under a bridge the bank runs on. */
     const openAt=(x,z,road,deck)=>{
@@ -642,7 +650,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -975,6 +983,25 @@
       }
       return false;
     }
+    /** On foot: past what a step would run into, along its side, unless it is met square on (a walker does not stop dead at a
+     *  lamp post, nor stay caught in a wall). */
+    function around(nx,nz){
+      if(!surface.touch)return [nx,nz];
+      const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
+      for(let k=0;k<2;k++){
+        const c=surface.touch(nx,nz,.42);if(!c)break;nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
+        // Met square on, a post is stepped round, to the side it is already the less on.
+        if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
+      }
+      return [nx,nz];
+    }
+    /** On foot: is this rise a step (a kerb, the lip of a bridge) and not a slope? The same at every frame rate: reckoned over
+     *  the length of a pace, not of a frame, in which a walker covers less the faster the frames come. */
+    const PACE=.36;
+    function stepUp(dx,dz){
+      const l=Math.hypot(dx,dz);if(l<1e-9)return true;
+      return Math.abs(surface.sample(s.x+dx/l*PACE,s.z+dz/l*PACE).y-at().y)<=1.25*PACE;
+    }
     function tick(input,dt){
       dt=clamp(dt,0,.1);
       s.events.length=0;
@@ -1056,13 +1083,14 @@
       if(distance>0){
         s.message='';
         for(let i=0;i<steps;i++){
-          const nx=s.x+dx/steps,nz=s.z+dz/steps;
+          let nx=s.x+dx/steps,nz=s.z+dz/steps;
+          if(!drive)[nx,nz]=around(nx,nz);
           if(drive&&knock(nx,nz,distance/steps))break;
           let reason=Math.max(Math.abs(nx),Math.abs(nz))>surface.limit?'Ocean boundary':'';
           if(!reason){
             reason=groundCheck(nx,nz,drive,true);
             const next=surface.sample(nx,nz);
-            if(!reason&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps)reason='Steep slope';
+            if(!reason&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps&&(drive||!stepUp(nx-s.x,nz-s.z)))reason='Steep slope';
           }
           if(reason){s.message=reason;s.speed=0;s.slip=0;break;}
           const was=at().y;

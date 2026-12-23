@@ -36,6 +36,7 @@ games/
     world.js                 the story's one city: its numbers, districts, street names, sites, ways; and what is walked (pure)
     story.js                 all the words: people, missions, things, clues, endings (data only)
     quest.js                 runs missions, talk and puzzles; the random city's jobs (pure)
+    models.js                reads art/models.bin, Codex's models as tools/pack-pigeon.py packs them
     shapes.js                shrines, robed figures, the pigeon and the things, as meshes made in code
     atlas.js                 the small map and the large one
     save.js                  saved games: autosaves, slots, files (pure over a storage)

@@ -13,7 +13,7 @@
   function ready({ g, mode, seed, I }) {
     const story = mode === 'story'; if (story) W.shape(g, I); const cross = W.christen(g, { story, seed }), D = W.districts(g, story), J = story ? null : QE.jobs(T, g, D, seed, W); WK.plan(g);
     const things = story ? QE.things(T, cross) : J.things, L = W.lay(g, { story, seed, D, cross, things, lost: story ? T.LOST.story : T.LOST.random }); W.settle(g, L, WK, SH.solid);
-    const stands = L.sites.concat(Object.values(L.at).filter((p) => p.kind)); g.city.sights = stands.map((s) => ({ x: s.x, z: s.z, far: FAR[s.tier || 2], build: (at) => SH.site(s, at, g) }));
+    const stands = L.sites.concat(Object.values(L.at).filter((p) => p.kind)); g.city.sights = stands.map((s) => ({ x: s.x, z: s.z, far: FAR[s.tier || 2], site: s, build: (at) => SH.site(s, at, g) }));
     return { g, mode, story, seed, D, L, places: W.places(g, WK), people: story ? T.PEOPLE : J.people, missions: story ? T.MISSIONS : J.missions, V: W.survey(g, D) };
   }
 
@@ -132,13 +132,13 @@
         else if (B.state === 'ride') { q.x = s.x + Math.sin(s.yaw) * .4; q.z = s.z - Math.cos(s.yaw) * .4; q.y = s.y + .95; q.yaw = s.yaw; if (s.mode !== 'drive' || B.t > 22 || Math.abs(s.speed) > 22) B.away(); }
       }; return B;
     })();
-    const GREY = [[.45, .47, .52], [.36, .38, .43], [.62, .6, .58]].map((c) => [SH.pigeon(0, c), SH.pigeon(1, c), SH.pigeon(-1, c)]);
+    const GREY = [[.45, .47, .52], [.36, .38, .43], [.62, .6, .58]].map((c) => [SH.pigeon(0, c), SH.pigeon(1, c), SH.pigeon(-1, c), SH.pigeon(2, c)]);
     /** A flock comes down and stands in a star of seven points; loose: about the place. */
     function land(x, z, n, loose) { const F = { t: 0, x, z, list: [] }; for (let i = 0; i < n; i++) { const a = i / 14 * TAU + Math.PI / 2, r = loose ? 2 + rnd() * 9 : i >= 14 ? 3.4 + (i % 3) * .5 : i % 2 ? 1.25 : 2.7, q = { mesh: GREY[i % 3][1], set: GREY[i % 3], x: x + (rnd() - .5) * 50, z: z + (rnd() - .5) * 50, yaw: 0, scale: .9 + .2 * rnd(), hidden: true }; q.to = [x + Math.cos(a) * r, z + Math.sin(a) * r]; q.from = [q.x, 14 + rnd() * 10, q.z]; q.t0 = i * .13; q.y = -99; movers.push(q); F.list.push(q); } flocks.push(F); if (flocks.length > 8) { const old = flocks.shift(); for (const q of old.list) movers.splice(movers.indexOf(q), 1); } }
     function flockTick(dt) {
       for (let i = flocks.length - 1; i >= 0; i--) {
         const F = flocks[i]; F.t += dt; const scared = F.t > 5 && Math.hypot(s.x - F.x, s.z - F.z) < 6 && Math.abs(s.speed) > 4; if (!F.off && (F.t > 24 || scared)) F.off = F.t;
-        for (const q of F.list) { const k = clamp((F.t - q.t0) / 2.4, 0, 1), e = 1 - (1 - k) ** 2, gy = q.gy ?? (q.gy = y(q.to[0], q.to[1])); q.hidden = k <= 0; q.x = q.from[0] + (q.to[0] - q.from[0]) * e; q.z = q.from[2] + (q.to[1] - q.from[2]) * e; q.y = gy + (q.from[1]) * (1 - e); q.yaw = k < 1 ? Math.atan2(q.to[0] - q.from[0], -(q.to[1] - q.from[2])) : Math.atan2(s.x - q.x, -(s.z - q.z)); q.tip = 0; if (F.off) { const u = Math.max(0, F.t - F.off - q.t0 * .4); q.y += u * u * 3.5 + u * 2; q.x += (q.to[0] - F.x) * u * 2; q.z += (q.to[1] - F.z) * u * 2; } q.mesh = k < 1 || F.off ? q.set[Math.sin(clock * 34 + q.t0 * 40) > 0 ? 1 : 2] : q.set[0]; if (k >= 1 && !F.off && F.t > 4.5) q.tip = Math.sin(clock * 5 + q.t0 * 30) > .7 ? .6 : 0; }
+        for (const q of F.list) { const k = clamp((F.t - q.t0) / 2.4, 0, 1), e = 1 - (1 - k) ** 2, gy = q.gy ?? (q.gy = y(q.to[0], q.to[1])); q.hidden = k <= 0; q.x = q.from[0] + (q.to[0] - q.from[0]) * e; q.z = q.from[2] + (q.to[1] - q.from[2]) * e; q.y = gy + (q.from[1]) * (1 - e); q.yaw = k < 1 ? Math.atan2(q.to[0] - q.from[0], -(q.to[1] - q.from[2])) : Math.atan2(s.x - q.x, -(s.z - q.z)); q.tip = 0; if (F.off) { const u = Math.max(0, F.t - F.off - q.t0 * .4); q.y += u * u * 3.5 + u * 2; q.x += (q.to[0] - F.x) * u * 2; q.z += (q.to[1] - F.z) * u * 2; } q.mesh = k < 1 || F.off ? q.set[Math.sin(clock * 34 + q.t0 * 40) > 0 ? 1 : 2] : q.set[0]; if (k >= 1 && !F.off && F.t > 4.5) q.mesh = q.set[Math.sin(clock * 5 + q.t0 * 30) > .7 ? 3 : 0]; }
         if (F.off && F.t - F.off > 5) { for (const q of F.list) movers.splice(movers.indexOf(q), 1); flocks.splice(i, 1); }
       }
     }
@@ -150,7 +150,7 @@
       const f = dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw), side = Math.abs(dx * Math.cos(s.yaw) + dz * Math.sin(s.yaw)), H = s.mode === 'drive' ? s.vehicle && s.vehicle.half || [1, 2.3] : [.4, .5]; if (Math.abs(f) >= Math.max(...H) + .5 || side >= Math.min(...H) + .4) return false;
       const w = Math.min(14, v * .7), sg = Math.sign(s.speed) || 1; Object.assign(z, { state: 'down', t: 0, vx: Math.sin(s.yaw) * w * sg + dx, vz: -Math.cos(s.yaw) * w * sg + dz, vy: 2.5 + w * .35, spin: 7, up: .1 }); A()?.impact?.(true, .3); return true;
     }
-    const ROBES = {}; const robe = (r) => ROBES[r] || (ROBES[r] = SH.zealot(r));
+    const ROBES = {}; const robe = (r, step = 0) => ROBES[r + step] || (ROBES[r + step] = SH.zealot(r, step));
     function orderTick(dt) {
       let foe = 0; const me2 = { x: s.x, z: s.z, speed: s.speed, mode: s.mode, up: s.mode === 'fly' ? s.agl : 0 };
       for (const q of L.sites) { if (!q.guards) continue; const l = Math.hypot(q.x - s.x, q.z - s.z), G = guards.get(q.id); if (!G && l < 150) { const list = posts(q); for (const z of list) { z.m = { mesh: robe(z.rank), x: z.x, y: 0, z: z.z, yaw: z.yaw, scale: .96 + .1 * rnd() }; movers.push(z.m); } guards.set(q.id, { site: q, list, stay: 0, hot: 0, calm: 0, shoves: 0 }); } else if (G && l > 200) { for (const z of G.list) movers.splice(movers.indexOf(z.m), 1); guards.delete(q.id); } }
@@ -160,7 +160,7 @@
         const c = { site: q, hot: G.hot > 0 && !G.calm, blocked: (x, z) => surface.blocked(x, z, .3), say, shove: (z) => shove(z, G) };
         for (const z of G.list) {
           const near = Math.hypot(z.x - s.x, z.z - s.z); if (bump(z)) { G.hot = 30; Q.vary('suspicion', 6); Q.vary('mayhem', 3); pay(90, 'One of the Order', 'mayhem'); }
-          guard(z, dt, me2, c); const m = z.m; m.x = z.x; m.z = z.z; m.y = (z.gt > clock ? z.gy : (z.gt = clock + .12, z.gy = y(z.x, z.z))) + z.up; m.yaw = z.yaw; m.tip = z.state === 'rite' && !z.round ? .06 + .05 * Math.sin(clock * 1.3 + z.a) : z.tip; m.roll = z.state === 'down' ? 0 : Math.sin(z.gait || 0) * .045; if (z.state === 'chase') foe++; else if (z.state === 'rite' && near < 18 && rnd() < dt * .05) say(z, 'chant');
+          guard(z, dt, me2, c); const m = z.m; m.x = z.x; m.z = z.z; m.y = (z.gt > clock ? z.gy : (z.gt = clock + .12, z.gy = y(z.x, z.z))) + z.up; m.yaw = z.yaw; m.tip = z.state === 'rite' && !z.round ? .06 + .05 * Math.sin(clock * 1.3 + z.a) : z.tip; m.roll = z.state === 'down' ? 0 : Math.sin(z.gait || 0) * .045; const went = Math.hypot(z.x - (z.px ?? z.x), z.z - (z.pz ?? z.z)) > dt * .2, beat = Math.sin((z.gait || 0) * .9); z.px = z.x; z.pz = z.z; m.mesh = robe(z.rank, !went || z.state === 'down' || Math.abs(beat) < .4 ? 0 : Math.sign(beat)); if (z.state === 'chase') foe++; else if (z.state === 'rite' && near < 18 && rnd() < dt * .05) say(z, 'chant');
         }
       }
       if (UI) { const can = s.mode === 'walk' && Q.have('crumb') > 0 && [...guards.values()].some((G) => !G.calm && Math.hypot(G.site.x - s.x, G.site.z - s.z) < G.site.r + 24 && (G.hot > 0 || G.warned)); UI.crumb.hidden = !can; if (can) UI.crumb.lastChild.textContent = 'Throw crumbs (' + Q.have('crumb') + ')'; } return foe;
@@ -175,7 +175,7 @@
     const TONE = (P, id) => ({ name: P.name, first: P.name.split(' ')[0], trade: P.trade, tone: P.tone, seed: [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), patience: 5, met: 0, told: 0 });
     function settle(life) {
       for (const [id, P] of Object.entries(people)) {
-        const at = Q.whereIs(id); if (!at) continue; const who = TONE(P, id), script = () => Q.talk(id); if (P.robe) { const m = { mesh: robe(P.robe), x: at.x, y: 0, z: at.z, yaw: (at.h || 0) + Math.PI / 2, scale: 1.08, hidden: true }; movers.push(m); const p = { who, script, u: .5, cast: -1, variant: 0, here: () => !m.hidden, paint: (c) => SH.paint(c, m.mesh, { yaw: 0, pitch: .05, fit: { y: 1.62, r: .36 }, back: '#22333a' }), m, robe: true, x: at.x, z: at.z, h: at.h || 0 }; folk.set(id, p); continue; }
+        const at = Q.whereIs(id); if (!at) continue; const who = TONE(P, id), script = () => Q.talk(id); if (P.robe) { const m = { mesh: robe(P.robe), x: at.x, y: 0, z: at.z, yaw: (at.h || 0) + Math.PI / 2, scale: 1.08, hidden: true }; movers.push(m); const p = { who, script, u: .5, cast: -1, variant: 0, tall: 2.08, here: () => !m.hidden, paint: (c) => SH.paint(c, m.mesh, { yaw: 0, pitch: .05, fit: { y: 1.62, r: .36 }, back: '#22333a' }), m, robe: true, x: at.x, z: at.z, h: at.h || 0 }; folk.set(id, p); continue; }
         const p = life.settle({ x: at.x, z: at.z, h: at.h || 0, pose: 'stand', u: (who.seed % 997) / 997, variant: who.seed % 64, as: P.cast }); p.who = who; p.script = script; folk.set(id, p);
       } spawned = true;
     }
@@ -210,7 +210,10 @@
     }
 
     /* the line that says what is asked, how far and which way */
+    /** The chapel's pool: gone once its valves have been turned as they should. */
+    function drain() { const A = Q.state.active.vessel, q = g.city.sights.find((v) => v.site.id === 'vessel'), dry = !!(q && (Q.state.done.vessel || A && A.i > place.missions.find((m) => m.id === 'vessel').steps.findIndex((v) => v.kind === 'order'))); if (q && !!q.site.dry !== dry) { q.site.dry = dry; q.changed = true; } }
     function refresh() {
+      drain();
       if (!s) return; const st = Q.state; let q = st.track && st.active[st.track] ? { ...Q.goal(st.track), title: Q.M.get(st.track).title, side: !!Q.M.get(st.track).side } : null; if (!q) { const l = Q.lead(); if (l) q = { ...l, title: story ? 'Find ' + l.first : l.first }; }
       if (!q && !story) { const L2 = Q.offers().map((m) => ({ m, p: Q.whereIs(m.by) })).filter((v) => v.p).sort((a, b) => Math.hypot(a.p.x - s.x, a.p.z - s.z) - Math.hypot(b.p.x - s.x, b.p.z - s.z))[0]; if (L2) q = { x: L2.p.x, z: L2.p.z, r: 3, side: true, who: L2.m.by, title: people[L2.m.by].name, text: 'Somebody has a small problem' }; }
       const same = goal && q && goal.x === q.x && goal.z === q.z; if (q && same) q.gy = goal.gy; goal = q; if (UI) UI.goal.hidden = !q; if (!q) { if (!atlas.way) atlas.path = null; return; } if (UI.t !== q.title) UI.title.textContent = UI.t = q.title; if (UI.x !== q.text) UI.text.textContent = UI.x = q.text; UI.goal.classList.toggle('side', !!q.side);
@@ -268,7 +271,7 @@
       lamps: (v) => render.lamps && render.lamps(v), near: (x, z) => V.near(x, z), bubble: (z, text) => { if (bubbles.filter((b) => b.t > 0).length < 3) bubbles.push({ z, t: 2.6, text }); },
       move(x, z) { s.x = x; s.z = z; s.y = y(x, z) + 1.7; s.orbit = 0; atlas.path = null; }, walk() { if (s.mode !== 'walk') d.querySelector('[data-mode=walk]')?.click(); },
     }); atlas.foes = () => answer.foes();
-    mk.goose = { m: { mesh: SH.pigeon(0, [.5, .44, .37]), x: 0, y: -99, z: 0, yaw: 0, scale: 2.7, hidden: true } }; movers.push(mk.goose.m);
+    mk.goose = { m: { mesh: SH.goose(), x: 0, y: -99, z: 0, yaw: 0, scale: 1, hidden: true } }; movers.push(mk.goose.m);
     return { hooks, attach, save, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
   }
   return { ready, create, guard, posts, RANKS };

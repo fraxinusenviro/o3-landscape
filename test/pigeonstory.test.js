@@ -2,6 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), G = '../games/pigeoncity/';
 const I = require('../island.js'), C = require('../city.js'), WK = require('../cityworks.js'), W = require(G + 'world.js'), S = require(G + 'story.js'), QE = require(G + 'quest.js'), SH = require(G + 'shapes.js'), Save = require(G + 'save.js'), Play = require(G + 'play.js');
+const MD = require(G + 'models.js'); { const b = fs.readFileSync(path.join(root, 'games/pigeoncity/art/models.bin')); MD.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } // with Codex's landmarks standing, as in the game
 let made = null;
 /** The story's city, laid out once. */
 function city() {
@@ -76,4 +77,22 @@ test('the guards: at their rite until provoked, then after you, and home again',
 test('an update reaches a device whole: the page knows its version, and no stale copy is kept', () => {
   const page = read('games/pigeoncity/index.html'), v = /OZONE_VERSION = '([^']+)'/.exec(read('version.js'))[1], sw = read('sw.js'); assert.equal(/data-version="([^"]+)"/.exec(page)[1], v, 'the page\'s data-version is that of version.js');
   assert.ok(page.indexOf('src="version.js"') < page.indexOf('sessionStorage.getItem(k)')); assert.match(sw, /cache:'reload'/); assert.match(sw, /cache:'no-cache'/); assert.ok(!/respondWith\(caches\.match/.test(sw), 'only this version\'s own cache is asked');
+});
+test('a walker crosses every street of the city, however fast the frames come, and reaches every landmark', () => {
+  const { g, L } = city(), T = require('../islandtravel.js'), had = globalThis.OzoneCityWorks; globalThis.OzoneCityWorks = WK; let S2; try { S2 = T.surface(g, W.params(I, C), { boulders: 0 }); } finally { if (had) globalThis.OzoneCityWorks = had; else delete globalThis.OzoneCityWorks; }
+  const ctl = T.controller(S2, 0, 0), q = ctl.s; let tried = 0;
+  for (const fps of [30, 60, 120]) for (const r of g.roads.filter((v, i) => v.city && !v.bridge && v.line.length > 1 && i % 4 === 0)) {
+    const [x0, z0] = r.line[0], [x1, z1] = r.line[1], l = Math.hypot(x1 - x0, z1 - z0); if (l < 12) continue; const ux = (x1 - x0) / l, uz = (z1 - z0) / l, o = r.half + 1.6, x = (x0 + x1) / 2 - uz * o, z = (z0 + z1) / 2 + ux * o, a = S2.sample(x, z); if (a.road < .9 || a.deck > -Infinity || S2.blocked(x, z, .5)) continue;
+    const far = r.half + 1.8; if (Array.from({ length: Math.ceil(far / .3) }, (_, i) => i * .3).some((d) => S2.blocked(x + uz * d, z - ux * d, .43))) continue; /* a bench in the way */ q.mode = 'walk'; q.x = x; q.z = z; q.speed = 0; q.yaw = Math.atan2(uz, ux); tried++; for (let t = 0; t < far / 3 * fps * 2 && Math.hypot(q.x - x, q.z - z) < far; t++) ctl.tick({ forward: 1 }, 1 / fps); // off the kerb, and to the middle of the road
+    assert.ok(Math.hypot(q.x - x, q.z - z) >= far, r.name + ' at ' + fps + ' frames a second: ' + q.message);
+  }
+  assert.ok(tried > 100, 'streets: ' + tried);
+  const near = (s, x, z) => { const step = .5, N = Math.ceil((s.r + 6) / step), free = (i, j) => !S2.blocked(s.x + i * step, s.z + j * step, .42), [fx, fz] = SH.turn(s, 0, s.r + 4), from = [Math.round((fx - s.x) / step), Math.round((fz - s.z) / step)], seen = new Set([from + '']), todo = [from]; let best = 1e9; while (todo.length) { const [i, j] = todo.pop(); best = Math.min(best, Math.hypot(i * step - x, j * step - z)); for (const n of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (Math.max(Math.abs(n[0]), Math.abs(n[1])) <= N && !seen.has(n + '') && free(...n)) { seen.add(n + ''); todo.push(n); } } return best; };
+  for (const [id, d] of Object.entries({ eye: 3, feather: 3, spiral: 5, vessel: 3, crown: 3, mirror: 1, wing: 4, nest: 9, rookery: 4 })) { const s = L.sites.find((v) => v.id === id); assert.ok(near(s, 0, 0) < d, id + ': its middle can be come to'); if (id === 'vessel') for (const v of SH.drains()) { const [x, z] = SH.turn(s, ...v); assert.ok(near(s, x - s.x, z - s.z) < 2, 'a valve can be reached'); } }
+});
+test('Codex\'s models are all there, and stand as large as what they stand for', () => {
+  assert.equal(MD.names().length, 22); const box = (m) => { let h = 0, r = 0, w = 0; for (let i = 0; i < m.verts.length; i += 13) { h = Math.max(h, m.verts[i + 1]); r = Math.max(r, Math.hypot(m.verts[i], m.verts[i + 2])); w = Math.max(w, Math.abs(Math.hypot(m.verts[i + 3], m.verts[i + 4], m.verts[i + 5]) - 1)); } return { h, r, w, n: m.verts.length / 13, top: m.indices.reduce((a, b) => Math.max(a, b), 0) }; };
+  for (const k of SH.RANKS) for (const step of [-1, 0, 1]) { const b = box(SH.zealot(k, step)); assert.ok(b.h > 1.7 && b.h < 2.5, k + ' ' + b.h); assert.ok(b.w < .02, k); assert.ok(b.top < b.n); }
+  for (const pose of [-1, 0, 1, 2]) { const b = box(SH.pigeon(pose)); assert.ok(b.h > .15 && b.h < .6, 'a pigeon ' + b.h); } assert.ok(box(SH.goose()).h > .7);
+  for (const f of ['eye', 'feather', 'spiral', 'vessel', 'crown', 'mirror', 'wing', 'nest', 'temple', 'totem']) { const s = { kind: f, id: f, symbol: 'eye', x: 0, z: 0, yaw: 0 }, m = SH.site(s, { y: () => 0 }, null), b = box(m); assert.ok(b.w < .02 && b.top < b.n && [...m.verts].every(Number.isFinite), f); assert.ok(b.h > (f === 'mirror' ? 15 : 4), f + ' ' + b.h); }
 });

@@ -140,7 +140,7 @@
       const me = PEOPLE.find((q) => q.id === pickd.who), ride = RIDES.find((q) => q.id === pickd.ride), mood = C.vibe(pickd.wild, g.city.settings);
       Object.assign(g.city.settings, mood); Object.assign(p.island.city, mood); g.city.name = 'Pigeon City'; if (!game) keep.set('pick', pickd);
       const S = Score.create({ lean: me.odd ? LEAN.odd : LEAN.plain }), now = () => root.performance.now() / 1000; let hud = null, after = null; if (game) S.unpack(game.score);
-      const place = Play.ready({ g, mode, seed: mode === 'story' ? 1 : p.seed, I }), picture = chart(g), sky = mode === 'story' ? MORNINGS[Math.floor(Math.random() * MORNINGS.length)] : skyFor(pickd.wild, Math.random()), run = Play.create({ root, sky, place, S, game, ground: picture, keep, saves, me, ride, wild: pickd.wild, params: mode === 'random' ? p : null, begin: (surface) => begin(g, surface) });
+      const place = Play.ready({ g, mode, seed: mode === 'story' ? 1 : p.seed, I }), picture = chart(g), sky = mode === 'story' ? MORNINGS[Math.floor(Math.random() * MORNINGS.length)] : skyFor(pickd.wild, Math.random()), run = Play.create({ root, sky, cast: me.who, place, S, game, ground: picture, keep, saves, me, ride, wild: pickd.wild, params: mode === 'random' ? p : null, begin: (surface) => begin(g, surface) });
       const play = Object.assign(run.hooks, {
         cast: me.who, vehicle: ride.id, sky, lane: (surface, s, life) => lane(g, surface, s, life), menu: () => hud && hud.menu(true),
         on(type, e) {

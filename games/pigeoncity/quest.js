@@ -14,6 +14,8 @@
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonQuest = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  /* What the guides say between times (story.js PEOPLE without `side`): plainly. The others have ACK. */
+  const PLAIN = { yes: { polite: 'Thank you. Please be careful.', chatty: 'Great. Come and find me when it’s done.', gruff: 'Good. Come and tell me what you find.', eccentric: 'Good. Keep your eyes open, and tell me what you see.' }, ok: { polite: 'Until next time.', chatty: 'Take care out there.', gruff: 'Good. On you go.', eccentric: 'Be careful out there. I mean it.' }, no: { polite: 'Of course. I shall be here.', chatty: 'No rush. I’m not going anywhere.', gruff: 'Suit yourself. I’ll be here.', eccentric: 'That’s all right. Come back when you’re ready.' }, busy: { polite: 'One thing at a time, I think.', chatty: 'You’ve already got something on the go.', gruff: 'You’ve a job to finish first.', eccentric: 'You’re in the middle of something already.' } };
   const ACK = { yes: { polite: 'Thank you. Do take care.', chatty: 'Brilliant! Off you go, quick, before I think of something else!', gruff: 'Right. Off you go, then.', eccentric: 'Splendid. They will already have noticed.', unhinged: 'GO! And DON’T LOOK NATURAL!' }, ok: { polite: 'Until next time.', chatty: 'Mind how you go!', gruff: 'Good. Go on.', eccentric: 'It was ever thus. Tuesday, mostly.', unhinged: 'You were NEVER HERE! Neither was I!' }, no: { polite: 'Of course. I shall be here.', chatty: 'No rush! Well. Some rush.', gruff: 'Suit yourself. I’m not going anywhere.', eccentric: 'Then it has not happened yet.', unhinged: 'THEY said you’d say that!' }, busy: { polite: 'One thing at a time, I think.', chatty: 'How’s it going? No, don’t tell me, tell me when it’s done!', gruff: 'Still here? It won’t do itself.', eccentric: 'You are in the middle of it. I can see the edges.', unhinged: 'WHY are you HERE and not THERE!' } };
 
   /** The places the story needs, with where to seek them: [id, x, z, { r, kind … }]. A name@mission is where someone waits then. */
@@ -83,7 +85,7 @@
     function enterStep(id) { const a = s.active[id], q = step(id); a.n = 0; a.p = {}; if (q.clock) a.clock = q.clock; emit('step', { id, title: M.get(id).title, text: q.text, clue: q.clue || q.hint || '', do: q.do, side: !!M.get(id).side }); }
     function advance(id, card) {
       const m = M.get(id), a = s.active[id], q = step(id); if (!q) return; if (q.pays) for (const [k, n] of Object.entries(q.pays)) take(k, n); if (q.do === 'look' || q.do === 'puzzle' || q.do === 'seek') { if (q.item) give(q.item, 1, true); if (q.do === 'puzzle') give('fragment', 1, true); }
-      const c = card || q.card; if (c) emit('card', { title: c[0], text: c[1], id }); if (q.heat) { vary('suspicion', q.heat); const p = placeOf(q.at, m); emit('heat', { x: p.x, z: p.z, k: q.heat, site: p.id }); } if (q.flock) { const p = placeOf(q.at, m); emit('flock', { x: p.x, z: p.z, n: q.flock }); } if (q.rally) { const p = placeOf(q.at, m); emit('rally', { x: p.x, z: p.z, site: p.id }); } if (q.goose) emit('goose', placeOf(q.at, m));
+      const c = card || q.card; if (c) emit('card', { title: c[0], text: c[1], id, photo: card ? '' : q.photo || '' }); if (q.heat) { vary('suspicion', q.heat); const p = placeOf(q.at, m); emit('heat', { x: p.x, z: p.z, k: q.heat, site: p.id }); } if (q.flock) { const p = placeOf(q.at, m); emit('flock', { x: p.x, z: p.z, n: q.flock }); } if (q.rally) { const p = placeOf(q.at, m); emit('rally', { x: p.x, z: p.z, site: p.id }); } if (q.goose) emit('goose', placeOf(q.at, m));
       a.i++; if (a.i < m.steps.length) enterStep(id); else finish(id);
     }
     function finish(id) {
@@ -142,11 +144,11 @@
 
     /* the talks */
     function talk(who) {
-      const P = people[who], C = { person: null, line: '', choices: [], over: false, brief: false, choose }, ack = (k) => ACK[k][P.tone] || ACK[k].polite; let T = null, m = null, kind = '', idle = 0; const known = s.met[who]; s.met[who] = (known || 0) + 1;
-      const end = (line) => { C.line = line; C.choices = []; C.over = true; }, show = (k) => { const n = T[k]; C.line = n.say; C.choices = n.picks.map(([label, next]) => ({ id: next === '!no' || next === '' ? 'bye' : next[0] === '!' ? 'kind' : 'on', label, next })); };
+      const P = people[who], C = { person: null, line: '', choices: [], over: false, brief: false, choose }, ack = (k) => (P.side ? ACK : PLAIN)[k][P.tone] || (P.side ? ACK : PLAIN)[k].polite; let T = null, m = null, kind = '', idle = 0; const known = s.met[who]; s.met[who] = (known || 0) + 1;
+      const end = (line) => { C.line = line; C.photo = null; C.choices = []; C.over = true; }, show = (k) => { const n = T[k]; C.line = n.say; C.photo = n.photo || C.photo || null; C.choices = n.picks.map(([label, next]) => ({ id: next === '!no' || next === '' ? 'bye' : next[0] === '!' ? 'kind' : 'on', label, next })); };
       const say = () => { C.line = P.idle[(s.met[who] + idle++) % P.idle.length]; C.choices = idle > P.idle.length ? [] : [{ id: 'on', label: 'Go on', next: '+' }, { id: 'bye', label: 'Goodbye', next: '' }]; if (!C.choices.length) C.over = true; };
       function open() {
-        m = actives().find((q) => { const v = step(q.id); return v.do === 'talk' && v.who === who; }); if (m) { kind = 'step'; T = step(m.id).say; show('a'); return; }
+        m = actives().find((q) => { const v = step(q.id); return v.do === 'talk' && v.who === who; }); if (m) { kind = 'step'; T = step(m.id).say; C.photo = step(m.id).show || null; show('a'); return; }
         m = offers().find((q) => q.by === who && !q.side) || offers().find((q) => q.by === who); if (m) { kind = 'offer'; T = m.offer; show('a'); if (P.again && s.cycle && m.id === missions[0].id) C.line = P.again + ' ' + C.line; return; }
         m = actives().find((q) => q.by === who); if (m) { C.line = ack('busy') + ' ' + step(m.id).text + '.'; C.choices = [{ id: 'on', label: 'Anything else?', next: '+' }, { id: 'bye', label: 'On my way', next: '' }]; return; } say();
       }
@@ -165,5 +167,5 @@
       /** The bearing one is asked to find by triangulation, for the test and for the overlay. */
       cross: crossOf };
   }
-  return { create, things, jobs, fresh, ACK };
+  return { create, things, jobs, fresh, ACK, PLAIN };
 });

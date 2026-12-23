@@ -49,3 +49,26 @@ test('a vehicle a game drives is in the traffic: drawn, struck and taken away as
 test('the city is told of all of it: the page loads the parts in order, and the menu can call the wardens off', () => {
   const page = fs.readFileSync(path.join(__dirname, '../games/pigeoncity/index.html'), 'utf8'), at = (n) => page.indexOf('games/pigeoncity/' + n + '.js'); assert.ok(at('chase') > 0 && at('chase') < at('answer') && at('strange') < at('answer') && at('answer') < at('play')); assert.match(fs.readFileSync(path.join(__dirname, '../games/pigeoncity/pigeon.js'), 'utf8'), /Wardens: /);
 });
+test('every photograph that is spoken of can be shown, and every picture that is named is there', () => {
+  const PH = require(G + 'photo.js'), CZ = require('../citizens.js'), dir = path.join(__dirname, '../games/pigeoncity/art'), used = new Set(), ok = (id) => { assert.ok(PH.ALT[id] && PH.SIZE[id], 'no photograph ' + id); used.add(String(id)); };
+  for (const q of T.OPENING) if (q.photo) ok(q.photo); for (const X of Object.values(T.THINGS)) for (const id of X.photo || []) ok(id);
+  for (const m of T.MISSIONS) for (const node of [m.offer, ...m.steps.map((q) => { if (q.photo) ok(q.photo); for (const id of q.show || []) ok(id); return q.say; })]) for (const n of Object.values(node || {})) for (const id of (n && n.photo) || []) ok(id);
+  assert.deepEqual([...used].sort(), PH.IDS.slice().sort()); const faces = T.MISSIONS.find((m) => m.id === 'faces'); assert.deepEqual(faces.offer.a.photo, ['1911']); assert.equal(typeof CZ.figure, 'function');
+  for (const n of T.ART) assert.ok(fs.statSync(path.join(dir, 'plate-' + n + '.webp')).size > 1e4, n); assert.ok(fs.existsSync(path.join(dir, 'CREDITS.md'))); assert.equal(T.SHEET.length, 30); for (const k of T.SHEET) assert.ok(T.THINGS[k], k); for (const k of Object.keys(T.ENDINGS)) assert.ok(T.ART.includes('end-' + k), k);
+  assert.ok(fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8').includes("'./games/pigeoncity/art/things.webp'"));
+});
+test('Beatrice holds out her photograph while she speaks of it, and puts it away afterwards', () => {
+  const Quest = require(G + 'quest.js'), src = fs.readFileSync(path.join(__dirname, '../games/pigeoncity/quest.js'), 'utf8'); assert.ok(Quest); assert.match(src, /C\.photo = n\.photo \|\| C\.photo/); assert.match(src, /C\.line = line; C\.photo = null/);
+});
+test('the painter of photographs: the nearer hides the further, and a shadow falls on the ground', () => {
+  const PH = require(G + 'photo.js'), WK = require('../cityworks.js'), box = (z, c) => { const M = WK.maker(); M.at(0, 0, 0, 0); M.box(-.5, .5, 0, 1, z - .1, z, c, 0, undefined, true); return M.mesh(); }, R = PH.painter(40, 40, { x: 0, y: .5, z: 4, f: 1, mid: .5 });
+  R.mesh(box(1, [1, 0, 0])); R.mesh(box(-1, [0, 0, 1])); const px = R.done([0, 1, 0]), at = (x, y) => [...px.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 3)]; const [r, , b] = at(20, 20); assert.ok(r > 100 && b < 20, at(20, 20).join()); assert.equal(at(1, 1)[1], 255);
+});
+test('those who guide the story are strange at most, and never shout; each of their conversations can be followed to its end', () => {
+  const Quest = require(G + 'quest.js'), guides = Object.keys(T.PEOPLE).filter((k) => !T.PEOPLE[k].side), loud = (t) => t.match(/(^|[^\p{L}])\p{Lu}{3,}(?![\p{L}])/gu) || []; assert.equal(guides.length, 10);
+  for (const k of guides) { const P = T.PEOPLE[k]; assert.notEqual(P.tone, 'unhinged', k); for (const t of P.idle) assert.deepEqual(loud(t), [], t); for (const a of Object.values(Quest.PLAIN)) { assert.ok(a[P.tone], k); assert.deepEqual(loud(a[P.tone]), []); } }
+  for (const m of T.MISSIONS) for (const [who, talk] of [[m.by, m.offer], ...m.steps.filter((q) => q.do === 'talk').map((q) => [q.who, q.say])]) {
+    const seen = new Set(), todo = ['a']; let ends = 0; while (todo.length) { const k = todo.pop(); if (seen.has(k)) continue; seen.add(k); assert.ok(talk[k], m.id + ' ' + k); for (const [, next] of talk[k].picks) if (next[0] === '!') ends++; else todo.push(next); } assert.ok(ends, m.id); assert.deepEqual([...seen].sort(), Object.keys(talk).sort(), m.id + ': a line nobody hears');
+    if (guides.includes(who)) for (const n of Object.values(talk)) { assert.deepEqual(loud(n.say), [], n.say); assert.ok(n.say.length <= 340, n.say); assert.ok((n.say.match(/!/g) || []).length === 0, n.say); }
+  }
+});

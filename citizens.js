@@ -99,6 +99,8 @@
     }).catch((e) => console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)));
     return P;
   }
+  /** One of them to paint without GL (games/pigeoncity/photo.js). → a promise of { person, image, x, y, cell }: their picture's place in the sheet. */
+  const figure = (k) => read().then((H) => image('library/people_' + Math.floor(k / H.sheet) + '.jpg').then((im) => { const q = k % H.sheet, cell = im.width / H.across; return { person: H.people[k], image: im, x: (q % H.across) * cell, y: Math.floor(q / H.across) * cell, cell }; }));
   /** The face of k on the conversation card: once its picture is read. → a promise of whether it was drawn. */
   function face(canvas, k) {
     canvas.ozFace = k; // a picture that comes late is not drawn over the next one's card
@@ -226,5 +228,5 @@
     if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
     q.z+=gSway*smoothstep(0.,uBody[0].y,q.y);
   }`;
-  return { CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, GLSL };
+  return { CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
 });

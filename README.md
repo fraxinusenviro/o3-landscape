@@ -99,6 +99,9 @@ the square where you stand and opens it.
 - **The city gets stranger** the more of the mystery is uncovered, in five stages: pigeons that come down to look at you; the light going, and lamps that cannot decide; flocks in the shape of a sign, and signs alight on the ground; doors standing by themselves, which lead somewhere else, night in the middle of the morning, and another city hanging in the sky the other way up. From the fourth stage on it stays there, over Sanctuary Island.
 - **The Civic Wardens.** Too much mayhem and they come in their cars, one to four of them; on foot they get out and run after you. Get out of their sight for long enough, by speed, round corners or upward, and they give up. If they have you there is a form, a small fine and a walk. The cars are part of the traffic and can be struck like any other. *Wardens: off* in the menu calls them off.
 - **The Order follows** those who are too curious: a hood at the end of the street, gone when you walk up to it. Push it further and they wait for you.
+- **The photographs the story speaks of can be seen.** They are made in the game, with whoever is being played in them: held out in a conversation (tap to look closely), in the first messages, where they are found, and in the casebook.
+- **Codex's art is in:** fourteen plates for the great places and the endings, and thirty painted objects for the casebook. Its models are in `games/pigeoncity/art/` and not used yet.
+- **The ten who guide the story speak clearly,** whatever the dial says: what they know, why it matters, and where to go next. The people with odd jobs are as odd as ever.
 - The casebook says how things stand with all three.
 - The lamps never flicker faster than some two and a half times a second, and not at all where the device asks for less motion.
 

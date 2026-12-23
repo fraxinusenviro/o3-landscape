@@ -42,6 +42,8 @@ games/
     chase.js                 the wardens and those who follow: when they come, how they look for you (pure; test/pigeonanswer.test.js)
     strange.js               what happens as resonance goes up, and when (pure)
     answer.js                shows what those two decide
+    photo.js                 the old photographs, with the player's own figure in them (no GL; made when first looked at)
+    art/                     Codex's plates, objects and models, with CREDITS.md
     play.js                  puts all of that into the city: guards, marks, panels, the casebook
     pigeon.js, pigeon.css    the lobby, the random city, and the score on the screen
                              (tests: test/pigeonstory.test.js plays the whole story; what pictures and models are wanted: docs/PIGEON_CITY_ASSETS.md)

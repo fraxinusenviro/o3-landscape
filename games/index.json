@@ -35,15 +35,14 @@
       "dir": "games/deadfall/",
       "page": "deadfall/",
       "levels": "games/deadfall/levels/index.json",
-      "blurb": "Two winters after the timber came ashore. An island let go to ruin: the dead in its streets, two rival groups of the living, things left behind to find, and seven jobs that end at a boat.",
+      "blurb": "Two winters after the timber came ashore: an island gone to ruin, the dead in its streets, two rival groups of the living, and one boat.",
       "tags": [
         "Survival",
         "Open island",
         "Shooter"
       ],
       "logo": "games/deadfall/logo.webp",
-      "sky": "games/deadfall/sky.js",
-      "counts": "A numbered island: the same number, the same island"
+      "counts": "A numbered island"
     },
     {
       "id": "pigeoncity",

@@ -94,6 +94,15 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.13.0: Deadfall on a ruined island; a quieter OZONE Games
+
+- **Deadfall** (`games/deadfall/`) is a new game: an open, generated island two winters after it was cut off, with the dead in
+  its streets, two rival groups of the living, a pack, missions, ranks and a score. It replaces the wave shooter that was played
+  in the explorer. See *Deadfall* below.
+- **A town let go**: `IslandFlight.open`'s `play` hooks take `ruin` (grass over the streets, moss, rust, streaked walls, no
+  lamps), `render.led` (people a game moves, the dead among them), `render.emitters`, `aim`, `modes` and `can`.
+- **OZONE Games** (`games/`): a new background (`games/relief.js`, ridgelines in mist) and the games as a plain list.
+
 ### 2.12.0: Wind Farm Simulator (`windsim/`)
 
 A technical tool beside the engine, on a page of its own as the games are; Home lists it with the labs. Details, the
@@ -2601,17 +2610,18 @@ season, wind, surface and speed — is pure and tested (`test/audio.test.js`). R
 
 The landscape editor makes the levels; each game runs as a web app of its own.
 
-- **OZONE Games**, `games/` — a splash (the OZONE Games logo, `games/ozone-games-logo.webp`, over a watercolour dawn of
-  rolling hills drawn by one fragment shader, `games/dawn.js`: drifting slowly, one still frame for reduced motion, the
-  page's own gradient with no WebGL), then every game in `games/index.json` with its designed levels, each opening on its
-  own page.
+- **OZONE Games**, `games/` — the OZONE Games logo (`games/ozone-games-logo.webp`: put another picture in its place and it is
+  shown) over high ground in mist, drawn by one fragment shader, `games/relief.js`: seven ridgelines going back into a pale
+  haze, mist drifting in the valleys, contour lines on the nearest slopes; nearly without colour, so the logo is what is
+  looked at; one still frame for reduced motion, the page's own gradient with no WebGL. Under it every game in
+  `games/index.json`, as a plain list: a small mark, a name, a line, each opening on its own page.
 - **A game's own page**, e.g. `games/botanyblast/` or `games/acornalley/` — the same engine, nothing copied (the page is generated from
   `index.html` by `tools/build-game-page.mjs`, with a `<base>` back to the site), installable with its own manifest, and
   the game alone: no ribbon, docks, Workspace or editing panels, ever. Its splash, level menu and start card show the
   game's logo; the splash says, in small print at its foot, that it is powered by the OZONE Terrain & Vegetation Engine. It opens on the game's published levels (for now, Level 1 alone); a finished game's
   *Another level* and the *Levels* button come back to them, never to the editor.
 - **Pause and the way out.** While a game is played the top bar has a pause button beside *Levels*; **P** or **Esc**
-  pause too (in Deadfall Esc first lets the pointer go, and that pauses), and so does switching away from the tab.
+  pause too, and so does switching away from the tab.
   Paused, the clock stops and nothing moves; the panel offers Resume, Restart, Levels (this game's) and All games (the
   game browser). `games/pause.js` is shared by every game.
 - **Quiet dialogs.** Every game's start, end and pause card and its banners share one calm look (`games/games.css`):
@@ -2683,50 +2693,47 @@ raccoons hunt you along the same roads.
 The rules (the road graph, acorn placement, moving along the graph, how each raccoon chooses its way, points) are a pure
 core tested in `test/acorn.test.js`.
 
-## Deadfall: a first-person stand against the dead (`games/deadfall/`)
+## Deadfall: an island two winters after it was cut off (`games/deadfall/`)
 
-*(Called Zombie Ridge until 1.19.0; the old address, `games/zombieridge/`, sends you on.)* Its splash and its card in the
-game browser show the logo over an animated sky: smoke drifting across the red glow of a moon, distant lightning, and
-fog along the ground (`games/deadfall/sky.js`, a small standalone shader that stops when the splash goes).
+*(A wave shooter in the explorer until 2.13.0, and Zombie Ridge before that; `games/zombieridge/` still sends you on.)*
+Deadfall is now an open island on a page of its own, on the same path as Pigeon City: a generated island with a town on
+it (`island.js`, `city.js`), which nobody has kept for two winters.
 
-Play it at `games/deadfall/`, or choose it from the launcher's games. You are on foot, in first person, at dusk.
-The dead come over the ground toward you in waves. Shoot them before they reach you.
+- **The story.** A freighter brought salvage timber ashore with something living in the wood. The town went; the mainland
+  cut the cable and scuttled the ferry. What is left has sorted itself into three: the Cannery (yours: forty people and a
+  harbourmaster, Ostrander, who keeps a log and talks to you on the radio), **the Cordon** (the quarantine garrison that was
+  left behind and still enforces it) and **the Tallymen** (wreckers who count everything they take). Seven missions, one
+  after another, end at a boat: a supply drop, food from the market, antibiotics from the Cordon's dispensary, a battery
+  and fuel for the truck, the transmitter on the high ground and what walks round it, two minutes of carrier while
+  everything on the hill comes, and the long pier.
+- **The island gone to ruin.** A game's `ruin` (0 to 1) in `IslandFlight.open`'s `play` hooks: grass and low plants take the
+  streets from the kerb inward and up through their cracks (`islandtravel.js` `wild`), moss lies on paving and on whatever
+  is flat, rain has streaked the walls and ivy holds them, the cars are rust without shine, and no lamp is lit. City wear
+  is at its most (`citywear.js`: shut and ruined buildings, litter, graffiti); nobody walks or drives; wrecks stand in the
+  road where they stopped. Camps, the Cannery's door, the transmitter and the pier's signal are built in `shapes.js`.
+- **The dead** are the town's own citizens (`citizens.js`), drawn with their arms out and their heads gone to one side,
+  greyer and stained: the fallen, runners, callers (who bring the rest) and the Foreman, who is large. They stand about
+  until they know of you, go to noise and to light, are quicker and more numerous after dark and as the days go, and gather
+  in nests. `actors.js` moves them; `render.led` draws them with the street's people.
+- **The other two groups** keep camps with a gate. Wary, they warn anyone past the gate and then turn on them; hostile,
+  they shoot on sight; friendly, they let you in. Both trade at the gate for rations, take presents, remember theft and
+  shooting, and put down the dead who come near. Parties of either go about the town.
+- **What you carry.** A pry bar (quiet), then a pistol, a shotgun and a rifle as the missions hand them over; ammunition
+  apart from the pack; eight pockets (more with rank) of bandages, kits, rations, cloth, spirits, scrap, flares, firebombs
+  and fuel; two things can be made (a bandage, a firebomb). A flare draws the dead to it; a gun is heard a long way.
+- **Scoring.** Points for the dead (more for a head, for the bar, for an unbroken run), for nests, salvage, survivors sent
+  home, days lived and missions; a difficulty scales the score; dying costs an eighth of it and some of the pack. Ranks
+  bring pockets, health, a steadier hand. The journal keeps the count and the end gives a grade.
+- **Day and night** pass (an hour is 55 s); you can sleep at the Cannery after seven. The truck needs a battery and fuel,
+  drinks, and runs the dead down. **M** is the map of the whole island; the corner chart shows what is close.
+- **Controls.** WASD, Shift to run, the mouse to look (click takes the pointer) and to fire, or **F**; **R** reload, **Q**
+  or the wheel the next weapon, **E** use, **H** bind a wound, **G** a flare, **B** a firebomb, **Tab** the pack, **J** the
+  journal, **Esc** the menu; on a touch screen, buttons. The game saves itself; the lobby offers to continue.
+- **The same number is always the same island** (`world.js` `params`, `plan`): who you are, how hard, and which island
+  are chosen in the lobby.
 
-- **Controls.** WASD walk, hold Shift to run, the mouse looks (click the view to take the pointer, Esc lets it go),
-  click fires (hold to keep firing), **R** reloads, **F** is the torch. On a touch screen the left thumb's stick walks
-  (pushed to the rim it runs, or tap **RUN** to keep running), a drag elsewhere looks, and fire and RELOAD are
-  buttons on the right.
-- **Threat radar.** Top right, north up: you at the middle with your view cone, rings every 25 m to 125 m, and a red
-  dot for each of the dead (orange for a runner, larger for a brute; one beyond 125 m sits on the rim). Top left, the
-  **incoming** list counts them in up to three groups by distance (under 60 m, 60 to 90 m, beyond). **M**, or a tap
-  on either, folds both to a small chip with the count; the choice is kept.
-- **The view.** A rifle in your hands (a picture, `games/deadfall/rifle.webp`), which sways with your stride, kicks when fired and dips to reload, with the
-  flash at its muzzle.
-- **The gun.** Twelve rounds to a magazine, a reload of 1.4 s (it starts by itself when the magazine is empty). A shot
-  hits the nearest of the dead in line; the ground blocks a shot, trees and buildings do not. A hit on the head does
-  three times the damage.
-- **The dead.** *Walkers* are slow and take three hits. *Runners* (from wave 2) are fast and take two. *Brutes* (from
-  wave 3) are big, take nine, and hurt most. They rise 45 to 95 m from you, walk straight at you (slower through
-  water), and hurt while at arm's reach. Each wave is larger and a little faster.
-- **The figures** are one rigged, animated model (`games/deadfall/zombie.glb`: 23 joints, 8,222 triangles, ten
-  clips; made procedurally for this game, with no outside mesh or image). A walker shambles, a runner runs, a brute is
-  the same figure 1.38 times the size at a walk; at arm's reach they play the attack, and a kill plays the death and
-  the body sinks away. `games/deadfall/rig.js` reads the model and poses it (tested in `test/rig.test.js`); the
-  skinning is done in the vertex shader, one draw for each of the dead. Its ten small textures are reduced to a mean
-  colour per material, baked into the vertices. If the model cannot be read, flat figures are drawn instead.
-- **Between waves** you get five seconds, 25 health back and a bonus of 250 × the wave.
-- **Points.** 50 a walker, 80 a runner, 200 a brute; half as much again for a head shot.
-- **Read-out.** Four separate blocks: health (bottom left at a desk, top left on a touch screen), rounds (bottom right
-  at a desk, bottom centre on touch), the wave with how many are left and an arrow to the nearest (top centre), and
-  the score (top right). On touch the torch and mute buttons move to the left edge, clear of the fire button. The end
-  card gives the wave reached, how many you put down, head shots and the share of shots that hit.
-- The stand begins on dry ground: if the level starts you in water, you are put on the mapped road nearest the middle
-  of the square. The dead wade no more than waist deep.
-- The game sets the hour to dusk and puts it back when you leave. It plays any level; Level 1 is Botany Blast's first
-  level, shared from its folder.
-
-The rules (waves, where they rise, how they walk, what a shot hits, the gun, damage and points) are a pure core tested
-in `test/zombie.test.js`.
+The rules (`rules.js`), the island's plan (`world.js`) and those who move (`actors.js`) are pure and tested in
+`test/deadfall.test.js`; the words are `story.js`; the island itself is `play.js`, and the page `deadfall.js`.
 
 ## Night: torch and moon (`night.js`)
 

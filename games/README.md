@@ -6,6 +6,7 @@ Games played on real terrain, on the OZONE engine. The **landscape editor** (the
 ```
 games/
   index.html                 the game browser: every game in index.json, each opening on its own page
+  relief.js                  the browser's background: high ground in mist, one fragment shader
   index.json                 the list of games (id, name, page, blurb, tags, levels)
   levelkit.js                the level format and its loader (OzoneLevel, OzoneLevelUI), shared by every game
   pause.js                   pause and the way out (OzonePause.attach({ pause, resume, restart }) on start, detach() when the round ends)
@@ -23,12 +24,16 @@ games/
   acornalley/
     index.html, manifest.webmanifest, acorn.js, acorn.css, logo.webp
     levels/index.json        Level 1 is ../../botanyblast/levels/level-1.o3level, shared rather than copied
-  deadfall/                  (was zombieridge/; games/zombieridge/index.html sends the old address here)
-    rifle.webp               the rifle and hands in the first-person view (transparent background)
-    zombie.glb, rig.js       the rigged, animated figure and the reader that poses it (a skinned glTF; see SOURCES.md)
-    SOURCES.md               where the model and the rifle picture came from
-    index.html, manifest.webmanifest, zombie.js, zombie.css, logo.webp, levels/index.json
-    sky.js                   the animated sky behind its logo (splash and game card; standalone WebGL; `sky: true` in the page generator)
+  deadfall/                  an island gone to ruin, not a level: its page is NOT generated (as Pigeon City's; see below)
+    rules.js                 the dead, weapons, the pack, scoring, standing, the missions' steps (pure; test/deadfall.test.js)
+    story.js                 the backstory, the two other groups, the seven missions, the radio
+    world.js                 which island a number is, and where everything stands on it (pure)
+    actors.js                the dead and the others for a moment; what a shot strikes (pure)
+    shapes.js, map.js        what the game builds on the island; the corner chart and the map
+    play.js                  the game in the explorer's island (islandflight.js `play` hooks)
+    deadfall.js, deadfall.css, stage.js, nursery.js   the lobby and the page
+    sky.js                   the animated sky behind its logo and lobby (standalone WebGL)
+    index.html, manifest.webmanifest, logo.webp, levels/index.json, SOURCES.md
   pigeoncity/                generated cities, not a level: its page is NOT generated (see below)
     index.html               written by hand: the splash, the lobby, and the scripts of the city's part of the engine
     stage.js, nursery.js     what that part expects of app.js: a few globals, and the trees' pictures and models
@@ -64,9 +69,10 @@ It is **generated**: after any change to the root `index.html`, run `node tools/
 (`test/gamePage.test.js` fails until the pages are in step). Levels still render roads, earthworks and painting, so the
 whole engine is loaded; only its editing is hidden.
 
-**Pigeon City is the exception.** It needs the city and none of the editor, so `games/pigeoncity/index.html` is kept by hand.
-A script the city comes to need must be added there and in `sw.js`; `test/pigeoncity.test.js` checks what it can.
-Its `data-version` must be that of `version.js`: a page that finds another engine beside it throws the old copies away and reloads once.
+**Pigeon City and Deadfall are the exceptions.** They need the city and none of the editor, so `games/pigeoncity/index.html`
+and `games/deadfall/index.html` are kept by hand.
+A script the city comes to need must be added there and in `sw.js`; `test/pigeoncity.test.js` and `test/deadfall.test.js` check what they can.
+Their `data-version` must be that of `version.js`: a page that finds another engine beside it throws the old copies away and reloads once.
 
 ## Levels
 

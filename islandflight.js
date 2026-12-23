@@ -29,6 +29,7 @@
   uniform vec3 eye;
   uniform vec4 rot;
   uniform vec3 lens;
+  uniform float lensK; // the lens: 1.45, more when a game looks through a glass (s.zoom)
   uniform highp int kind;
   uniform vec2 morph; // where this tile eases onto the next coarser one (m from the eye)
   out vec4 relief; // the ground's normal (x, z) and the crowns' shade on it
@@ -39,7 +40,7 @@
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
       gl_Position=vec4(p,1.,1.);
-      delta=vec3(p.x*lens.x,p.y,1.45);colour=data=vec3(0.);return;
+      delta=vec3(p.x*lens.x,p.y,lensK);colour=data=vec3(0.);return;
     }
     vec3 world=pos;
     relief=kind==0?tree:vec4(0.,0.,-1.,0.);
@@ -159,7 +160,7 @@
       float part=mat.x,v=species.x;
       mat2 yaw=mat2(cos(tree.w),sin(tree.w),-sin(tree.w),cos(tree.w));
       vec3 q=pos;
-      ${CZ?'if(part>29.5){gDead=step(40.,tree.w);v=mod(v,64.);citizen(q,data,mat.yz,species.y,v,clock);q*=(.96+.08*fract(v*.37))*(1.+.24*step(100.,tree.w));}':''}
+      ${CZ?'if(part>29.5){gDead=step(40.,tree.w)*step(tree.w,200.);gStance=tree.w>200.?floor(tree.w/251.3274+.5):0.;v=mod(v,64.);citizen(q,data,mat.yz,species.y,v,clock);q*=(.96+.08*fract(v*.37))*(1.+.24*step(100.,tree.w)*step(tree.w,200.));}':''}
       if(part>4.5&&part<7.5){
         // Some variants carry a pack or wear a cap. Cull whole accessories.
         if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)||(mat.w==3.&&mod(v,5.)!=2.)||(mat.w==4.&&mod(v,7.)!=4.)||(mat.w==5.&&mod(v,9.)!=5.)||(mat.w==6.&&(mod(v,8.)!=1.||fract(v*.43)>.57))){
@@ -272,14 +273,14 @@
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
-      if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
+      if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w)*step(tree.w,200.));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
     float forward=dot(delta.xz,vec2(rot.y,-rot.x));
     float up=rot.z*delta.y-rot.w*forward, depth=rot.w*delta.y+rot.z*forward;
     float nearZ=lens.y,farZ=lens.z;
-    gl_Position=vec4(side*1.45/lens.x,up*1.45,((farZ+nearZ)*depth-2.*nearZ*farZ)/(farZ-nearZ),depth);
+    gl_Position=vec4(side*lensK/lens.x,up*lensK,((farZ+nearZ)*depth-2.*nearZ*farZ)/(farZ-nearZ),depth);
   }`;
   // The same things seen from the sun, for its shadow map: only where they are.
   const casting=vertex.replace('  void main(){','  uniform mat4 sunView;\n  void main(){').replace(/gl_Position=vec4\(side[^;]*;/,'gl_Position=sunView*vec4(delta,1.);');
@@ -902,7 +903,7 @@
     }catch(e){console.warn('Using the lightweight island sky',e);}
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
-    const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
+    const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','ruin'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
@@ -1367,17 +1368,17 @@
      *  x, y, z, yaw (0 north), tip (forward), roll, scale, hidden }. A mesh is on the card once, however many go about in it. */
     const moverGfx=new Map();let moverFrame=0;
     function drawMovers(){
-      const L=render.movers;if(!L||!L.length||!WK)return;const S=WK.STRIDE;gl.uniform1i(U.kind,1);moverFrame++;
+      const L=render.movers;if(!L||!L.length||!WK)return;const S=WK.STRIDE;gl.uniform1i(U.kind,1);moverFrame++;let worn=render.ruin||0; // clean: kept, not left out for years
       for(const q of L){
         if(!q.mesh||q.hidden)continue;let m=moverGfx.get(q.mesh);
         if(!m){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=buffer(gl.ARRAY_BUFFER,q.mesh.verts);attr(0,3,S,0);attr(1,3,S,6);attr(2,3,S,10);attr(5,3,S,3);attr(6,1,S,9);const ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.mesh.indices);gl.bindVertexArray(null);moverGfx.set(q.mesh,m={vao,b,ib});}
-        m.used=moverFrame;
+        m.used=moverFrame;{const r=q.clean?0:render.ruin||0;if(r!==worn){gl.uniform1f(U.ruin,worn=r);}}
         const c=Math.cos(q.yaw||0),n=Math.sin(q.yaw||0),ct=Math.cos(q.tip||0),st=Math.sin(q.tip||0),cr=Math.cos(q.roll||0),sr=Math.sin(q.roll||0);
         // Rolled, tipped, then turned; a figure faces +z in its own frame. By columns: where its x, y and z go.
         gl.uniformMatrix3fv(U.tilt,false,[-cr*c+sr*st*n,sr*ct,-cr*n-sr*st*c, sr*c+cr*st*n,cr*ct,sr*n-cr*st*c, ct*n,-st,-ct*c]);
         gl.uniform4f(U.moved,q.x,q.y,q.z,q.scale||1);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,q.mesh.indices.length,gl.UNSIGNED_INT,0);
       }
-      gl.uniform4f(U.moved,0,0,0,0);gl.uniformMatrix3fv(U.tilt,false,I3);
+      gl.uniform4f(U.moved,0,0,0,0);gl.uniformMatrix3fv(U.tilt,false,I3);if(worn!==(render.ruin||0))gl.uniform1f(U.ruin,render.ruin||0);
       if(moverGfx.size>90)for(const [k,m] of moverGfx)if(m.used<moverFrame-1200){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);moverGfx.delete(k);}
     }
     // The vehicles (planetdrive.js travelParts): a body and four wheels, each its own mesh so the wheels can steer and turn,
@@ -1449,7 +1450,7 @@
       return far;
     }
     /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
-    function drawCitizen(k,B,foot,state){
+    function drawCitizen(k,B,foot,state,stance=0){
       const who=crowd&&crowd.on&&crowd.people[k];
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
       gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);
@@ -1457,7 +1458,7 @@
         if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
         gl.uniformMatrix3fv(U.tilt,false,I3);return;
       }
-      crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
+      crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
       if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
       crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);
     }
@@ -1466,12 +1467,13 @@
       if(stride.t!==time){
         const dt=stride.t==null?0:(time-stride.t)/1000,dx=s.x-stride.x,dz=s.z-stride.z,moved=dt>0?Math.hypot(dx,dz):0;
         if(!dt||dt>.25||stride.h==null)stride.h=s.yaw;
+        else if(s.stance){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-16*dt));} // one who is armed faces where they aim
         else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-12*dt));}
         const v=dt>0&&dt<.25?moved/dt:0;stride.v=(stride.v||0)+(v-(stride.v||0))*Math.min(1,dt*10);
         if(stride.v>.25){const fast=Math.min(1,Math.max(0,(stride.v-2)/6));stride.p=((stride.p||0)+moved*6.2831853/(1.46+2.2*fast))%6.2831853;}else stride.p=0;
         stride.x=s.x;stride.z=s.z;stride.t=time;
       }
-      drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1);
+      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.stance||0);
     }
     function drawWalker(s,time){
       if(s.citizen>=0){walkCitizen(s,time);return;}
@@ -1762,9 +1764,10 @@
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
       const sky=s.sky || root.AtmosphereStudio?.current?.(),sea=root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir);
       const cy=Math.cos(aim),sy=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch),asp=w/h,nature=!!kit&&full;
-      render.view={x:ex,y:ey,z:ez,cy,sy,cp,sp,asp,k:1.45,yaw:aim};
+      const LK=1.45*Math.max(1,Math.min(12,s.zoom||1)); // a game's glass (s.zoom): the same picture, nearer
+      render.view={x:ex,y:ey,z:ez,cy,sy,cp,sp,asp,k:LK,yaw:aim};
       const view=()=>{
-        gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);
+        gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);gl.uniform1f(U.lensK,LK);
         gl.uniform1f(U.clock,time*.001);gl.uniform4fv(U.uSea,sea);
       };
       streetsNear(s,full);
@@ -1800,10 +1803,10 @@
         if(big&&big.count)big.draw(false);
       };
       // The lens of the vertex shader as a matrix.
-      const VP=(()=>{const n=nearZ,f=farZ,k=1.45,kx=k/asp,zz=(f+n)/(f-n);
+      const VP=(()=>{const n=nearZ,f=farZ,k=LK,kx=k/asp,zz=(f+n)/(f-n);
         return new Float32Array([cy*kx,-sp*sy*k,cp*sy*zz,cp*sy, 0,cp*k,sp*zz,sp, sy*kx,sp*cy*k,-cp*cy*zz,-cp*cy, 0,0,-2*n*f/(f-n),0]);})();
       if(nature){
-        const light=NK.light(sky),k=1.45,kx=k/asp;
+        const light=NK.light(sky),k=LK,kx=k/asp;
         const mx=Math.hypot(1,1/kx),my=Math.hypot(1,1/k);
         const see=(x,y,z,r)=>{
           const forward=x*sy-z*cy,depth=sp*y+cp*forward;
@@ -1903,7 +1906,7 @@
         if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
       }
       if(hdr){ // resolve, ambient occlusion, bloom, exposure, tone curve: the picture, on the canvas
-        PROJ[0]=1.45*h/w;PROJ[5]=1.45;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
+        PROJ[0]=LK*h/w;PROJ[5]=LK;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
         post.end(PROJ);
       }
     }
@@ -2537,8 +2540,11 @@
         brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
       // The ceiling is Travel's own (the Detail switch and a width cap); under it the shared governor (quality.js) holds the
       // frame rate by lowering the resolution, as perf.js does in the Studio.
+      // A game may ask for a sharper or a faster picture (play.quality: { width, target, min }): its width is the cap, and the
+      // governor holds its rate down to its floor.
+      const PQ=play?.quality,gov=PQ&&root.OzoneQuality?.governors.island;if(gov){gov.target=PQ.target||gov.target;if(PQ.min&&gov.min!==PQ.min){gov.min=PQ.min;if(gov.scale<PQ.min)gov.force(PQ.min);}}
       const governed=root.OzoneQuality?root.OzoneQuality.scaleFor('island',dt*1000,time):1;
-      const scale=Math.min(devicePixelRatio||1,full?1.4:1,(full?1550:1100)/Math.max(1,canvas.clientWidth))*governed;
+      const scale=Math.min(devicePixelRatio||1,PQ?.width?2:full?1.4:1,(PQ?.width||(full?1550:1100))/Math.max(1,canvas.clientWidth))*governed;
       const w=Math.max(2,Math.round(canvas.clientWidth*scale)),h=Math.max(2,Math.round(canvas.clientHeight*scale));
       // Tile detail by its size in pixels (stream.js): the split distances were tuned on a view 1000 px high.
       s.lod=root.OzoneStream?Math.max(.75,Math.min(1.25,root.OzoneStream.scaleDistance(1,FOV_Y,canvas.clientHeight||1000,FOV_Y,1000))):1;

@@ -19,6 +19,18 @@
     return (cache[id] = M.mesh());
   }
   function flare() { if (cache.flare) return cache.flare; const M = WK.maker(); M.at(0, 0, 0, 0); M.bar([-.14, .04, 0], [.14, .04, 0], .05, RED, K.paint); M.box(.13, .2, .01, .08, -.035, .035, [1, .75, .5], K.lamp, [1, 1, 1], true); return (cache.flare = M.mesh()); }
+  /** What is carried, about the hand that holds it: +z the way it points, +y up. bar · pistol · shotgun · rifle. */
+  function weapon(id) {
+    const k = 'w:' + id; if (cache[k]) return cache[k]; const M = WK.maker(); M.at(0, 0, 0, 0);
+    if (id === 'pistol') { M.box(-.02, .02, .015, .07, -.06, .17, DARK, K.steel, I); M.box(-.018, .018, -.1, .02, -.06, -.005, [.16, .15, .14], K.steel, I); M.box(-.012, .012, -.02, .015, .0, .06, DARK, K.steel, I); }
+    else if (id === 'shotgun') { M.bar([0, .045, .1], [0, .045, .72], .04, STEEL, K.steel); M.bar([0, .0, .12], [0, .0, .56], .04, DARK, K.steel); M.box(-.032, .032, -.03, .03, .26, .46, WOOD, K.wood, I); M.box(-.03, .03, -.03, .08, -.08, .16, DARK, K.steel, I); M.box(-.026, .026, -.1, .055, -.42, -.08, WOOD, K.wood, I); }
+    else if (id === 'rifle') { M.bar([0, .04, .1], [0, .04, .86], .03, DARK, K.steel); M.box(-.028, .028, -.035, .03, -.06, .46, WOOD, K.wood, I); M.box(-.026, .026, -.11, .05, -.44, -.06, WOOD, K.wood, I); M.bar([0, .105, .02], [0, .105, .3], .045, DARK, K.steel); M.box(-.012, .012, .05, .09, .06, .09, DARK, K.steel, I); M.box(-.012, .012, .05, .09, .22, .25, DARK, K.steel, I); }
+    else { M.bar([0, -.14, 0], [0, .7, 0], .04, [.5, .2, .14], K.steel); M.box(-.02, .02, .64, .7, 0, .13, [.5, .2, .14], K.steel, I); M.box(-.02, .02, -.14, -.1, -.07, 0, [.5, .2, .14], K.steel, I); }
+    return (cache[k] = M.mesh());
+  }
+  /** The flash at a muzzle, and a round on its way: both lit of themselves. */
+  function flash() { if (cache.flash) return cache.flash; const M = WK.maker(), C = [1, .82, .45]; M.at(0, 0, 0, 0); M.box(-.035, .035, -.035, .035, 0, .34, C, K.lamp, [1, 1, 1], true); M.box(-.13, .13, -.02, .02, .02, .12, C, K.lamp, [1, 1, 1], true); M.box(-.02, .02, -.13, .13, .02, .12, C, K.lamp, [1, 1, 1], true); return (cache.flash = M.mesh()); }
+  function tracer() { if (cache.tracer) return cache.tracer; const M = WK.maker(); M.at(0, 0, 0, 0); M.box(-.014, .014, -.014, .014, -2.2, 2.2, [1, .9, .6], K.lamp, [1, 1, 1], true); return (cache.tracer = M.mesh()); }
   const sandbags = (M, x0, x1, z, rows = 3) => { for (let r = 0; r < rows; r++) for (let x = x0 + (r % 2) * .3; x < x1 - .5; x += .62) M.box(x, x + .58, r * .22, r * .22 + .21, z - .2, z + .2, r % 2 ? SAND : [.5, .46, .37], K.paint, I); };
   const tent = (M, w, l, h, col) => { M.face([[-w, 0, -l], [0, h, -l], [0, h, l], [-w, 0, l]], col, K.paint, I, [-1, 1, 0]); M.face([[w, 0, -l], [0, h, -l], [0, h, l], [w, 0, l]], col, K.paint, I, [1, 1, 0]); M.face([[-w, 0, -l], [w, 0, -l], [0, h, -l]], col.map((v) => v * .7), K.paint, I, [0, 0, -1]); };
   const drum = (M, x, z, col = RUST) => M.turned(x, z, [[.3, 0], [.3, .88], [.26, .9]], 10, col, K.steel, I);
@@ -40,5 +52,5 @@
     }
     return M.mesh();
   }
-  return { crate, flare, site };
+  return { weapon, flash, tracer, crate, flare, site };
 });

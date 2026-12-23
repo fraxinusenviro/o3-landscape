@@ -156,6 +156,7 @@
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
   float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
+  float gStance=0.; // how one who is armed holds what they carry (a game's; islandflight.js sets it): 1 low and ready, 2 aimed, 3 raised to strike
   float gDead=0.; // 1: one of the dead (games/deadfall/; islandflight.js sets it from the instance): arms out, the head gone to one side
   vec2 gKnee[2],gFoot[2];
   vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
@@ -204,6 +205,12 @@
     if(gDead>.5&&state>-1.4){
       for(int s=0;s<2;s++){gArm[s]=gArm[s]*.3+(s==0?1.2:.86)+.1*sin(now*1.7+v+2.*float(s));gFore[s]=.28+.16*sin(now*1.3+float(s)+v);gOut[s]=.06+.1*fract(v*.61+float(s)*.3);}
       gLean=-.19;gTilt=.36*sin(v*1.7);gNod=.2;gLook=.22*sin(now*.7+v);gRoll+=.06*sin(now*2.1+v);gSway+=.02*sin(now*1.6+v);
+    }
+    if(gStance>.5&&state>-1.2){
+      gOut[0]=gOut[1]=0.;gLook=0.;
+      if(gStance<1.5){gArm[0]=.5;gFore[0]=1.05;gIn[0]=.3;gArm[1]=.8;gFore[1]=.8;gIn[1]=.6;}
+      else if(gStance<2.5){gArm[0]=1.44;gFore[0]=.06;gIn[0]=.16;gArm[1]=1.34;gFore[1]=.26;gIn[1]=.5;gLean-=.05;gNod=.05;}
+      else{gArm[0]=2.55;gFore[0]=.7;gOut[0]=.18;gArm[1]=.55;gFore[1]=.7;gLean-=.1;}
     }
   }
   void bone(int k,inout vec3 q,inout vec3 n){

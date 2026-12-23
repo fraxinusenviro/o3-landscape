@@ -68,11 +68,11 @@
   }
 
   /** What a shot from o [x, y, z] the way d [x, y, z] (a unit) strikes first within range: list of { x, z, gy (the ground), r, tall, alive }. */
-  function rayHit(o, d, list, range) {
+  function rayHit(o, d, list, range, assist = 0) {
     let best = null; const a = d[0] * d[0] + d[2] * d[2]; if (a < 1e-9) return null;
     for (const q of list) {
       if (!q.alive) continue; const rx = q.x - o[0], rz = q.z - o[2], t = (rx * d[0] + rz * d[2]) / a; if (t < .2 || t > range || best && t > best.t) continue;
-      const r = (q.r || .4) + .06, px = rx - d[0] * t, pz = rz - d[2] * t; if (px * px + pz * pz > r * r) continue; const y = o[1] + d[1] * t - (q.gy || 0), tall = q.tall || 1.78; if (y < -.1 || y > tall + .12) continue;
+      const r = (q.r || .4) + .06 + assist * Math.min(1.6, .6 + t * .03), px = rx - d[0] * t, pz = rz - d[2] * t; if (px * px + pz * pz > r * r) continue; const y = o[1] + d[1] * t - (q.gy || 0), tall = q.tall || 1.78; if (y < -.1 || y > tall + .12) continue;
       best = { who: q, t, head: y > tall * .83 };
     }
     return best;

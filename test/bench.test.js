@@ -118,7 +118,7 @@ test('wiring: the three renderers report to the benchmark, share the governor an
   for (const [name, src, env] of [['perf.js', perf, 'studio'], ['islandflight.js', fl, 'island'], ['planetview.js', pv, 'planet']]) assert.ok(src.includes(`OzoneBench.frame('${env}'`), name + ' reports its frames');
   assert.ok(/OzoneQuality\.governor\(/.test(perf) && /window\.OzoneQuality \?/.test(perf), 'Studio: perf.js runs the shared governor, and its own without it');
   assert.ok(fl.includes("OzoneQuality.scaleFor('island'") && pv.includes("OzoneQuality.scaleFor('planet'"), 'Island Travel and Planet scale their resolution by it');
-  assert.ok(/Math\.min\(devicePixelRatio\|\|1,full\?1\.4:1,[^;]*\)\*governed/.test(fl), 'under Travel\'s own ceiling'); assert.ok(/Math\.min\(window\.devicePixelRatio \|\| 1, 1\.75\) \* STRM\.scale/.test(pv), 'and the planet\'s');
+  assert.ok(/Math\.min\(devicePixelRatio\|\|1,PQ\?\.width\?2:full\?1\.4:1,[^;]*\)\*governed/.test(fl), 'under Travel\'s own ceiling'); assert.ok(/Math\.min\(window\.devicePixelRatio \|\| 1, 1\.75\) \* STRM\.scale/.test(pv), 'and the planet\'s');
   assert.ok(/OzoneStream\.score\(rel\[0\]/.test(pv) && /if \(STRM\.on\) w\[4\] =/.test(pv), 'the planet\'s tile queue looks ahead only while the camera moves'); assert.ok(/OzoneStream\.budget\(STRM\.ms/.test(pv), 'and builds within a budget');
   assert.ok(/function prefetch\(/.test(fl) && /track\.speed<2/.test(fl) && /ST\.budget\(/.test(fl), 'Island Travel makes tiles ahead while moving'); assert.ok(tr.includes('*(s.lod||1)'), 'and splits tiles by size in pixels');
   assert.ok(/window\.OzoneStream/.test(sur) && /AHEAD\.want/.test(sur), 'Studio\'s surround asks ahead in flight');

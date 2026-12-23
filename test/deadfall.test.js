@@ -14,7 +14,7 @@ test('the pack: stacks, pockets, ammunition apart, and what is made from what', 
 
 test('a weapon: a magazine empties, reloads from what is carried, and cannot fire meanwhile', () => {
   const G = R.newGame(); R.add(G, 'pistol', 1); R.add(G, '9mm', 4); R.hold(G, 'pistol'); let t = 0, shots = 0;
-  while (R.canFire(G, t)) { R.fire(G, t); t += 1; shots++; } assert.equal(shots, 10); assert.ok(G.reloadT > 0); R.tick(G, 5); assert.equal(G.mags.pistol, 4); assert.equal(G.ammo['9mm'], 0);
+  while (R.canFire(G, t)) { R.fire(G, t); t += 1; shots++; } assert.equal(shots, R.WEAPONS.pistol.mag); assert.ok(G.reloadT > 0); R.tick(G, 5); assert.equal(G.mags.pistol, 4); assert.equal(G.ammo['9mm'], 0);
   const f = R.fire(G, t + 9); assert.equal(f.pellets, 1); R.hold(G, 'bar'); assert.equal(R.fire(G, t + 20).melee, true);
 });
 

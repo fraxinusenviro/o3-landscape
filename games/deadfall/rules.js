@@ -21,8 +21,8 @@
   };
   /** What is fought with. noise: how far off the dead hear it (m). A shotgun's damage is each pellet's. */
   const WEAPONS = {
-    bar: { name: 'Pry bar', melee: true, reach: 2.3, arc: .9, damage: 2, every: .55, noise: 7 },
-    pistol: { name: 'Service pistol', ammo: '9mm', mag: 10, damage: 1.5, every: .26, reload: 1.3, noise: 55, range: 70, spread: .014 },
+    bar: { name: 'Pry bar', melee: true, reach: 2.6, arc: 1.15, damage: 2.2, every: .5, noise: 7 },
+    pistol: { name: 'Service pistol', ammo: '9mm', mag: 12, damage: 1.6, every: .22, reload: 1.2, noise: 55, range: 70, spread: .014 },
     shotgun: { name: 'Pump shotgun', ammo: 'shell', mag: 5, damage: 1.2, pellets: 7, every: .85, reload: 2.3, noise: 85, range: 30, spread: .055 },
     rifle: { name: 'Deer rifle', ammo: 'round', mag: 5, damage: 5, every: 1, reload: 2.1, noise: 105, range: 240, spread: .003 },
   };
@@ -148,11 +148,11 @@
 
   /* ---- what is found */
   const LOOT = {
-    house: [['ration', 1, 2, 3], ['cloth', 1, 2, 3], ['bandage', 1, 1, 1.4], ['spirits', 1, 1, 1.2], ['9mm', 3, 7, 1.6], ['scrap', 1, 2, 1.5], ['shell', 2, 3, .5]],
+    house: [['ration', 1, 2, 3], ['cloth', 1, 2, 3], ['bandage', 1, 1, 1.4], ['spirits', 1, 1, 1.2], ['9mm', 5, 10, 2.6], ['scrap', 1, 2, 1.5], ['shell', 2, 4, .8]],
     shop: [['ration', 1, 3, 4], ['spirits', 1, 2, 2], ['cloth', 1, 2, 1.5], ['flare', 1, 1, .8], ['scrap', 1, 3, 1.5], ['bandage', 1, 1, 1]],
     garage: [['scrap', 2, 4, 4], ['fuel', 1, 1, .9], ['flare', 1, 2, 1.6], ['shell', 2, 4, 1.2], ['cloth', 1, 2, 1], ['spirits', 1, 1, .6]],
-    office: [['9mm', 4, 9, 2.4], ['bandage', 1, 2, 2], ['medkit', 1, 1, .7], ['round', 2, 4, 1.2], ['ration', 1, 2, 1.5], ['flare', 1, 1, .8]],
-    wreck: [['scrap', 1, 3, 3], ['fuel', 1, 1, .5], ['flare', 1, 1, 1.2], ['cloth', 1, 1, 1], ['9mm', 2, 5, 1], ['round', 1, 3, .6]],
+    office: [['9mm', 6, 12, 2.6], ['bandage', 1, 2, 2], ['medkit', 1, 1, .7], ['round', 2, 4, 1.2], ['ration', 1, 2, 1.5], ['flare', 1, 1, .8]],
+    wreck: [['scrap', 1, 3, 3], ['fuel', 1, 1, .5], ['flare', 1, 1, 1.2], ['cloth', 1, 1, 1], ['9mm', 4, 8, 1.8], ['round', 2, 3, .7]],
     drop: [['9mm', 2, 5, 3], ['cloth', 1, 1, 2], ['shell', 1, 2, 1], ['ration', 1, 1, 1], ['round', 1, 2, .7], ['scrap', 1, 1, 1.2]],
     stash: [['9mm', 14, 14, 1], ['bandage', 2, 2, 1], ['ration', 2, 2, 1]],
   };

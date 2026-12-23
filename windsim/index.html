@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- OZONE Wind Farm Simulator: a technical tool beside the landscape engine, as the games are (windsim/README.md).
+     Written by hand: it loads the parts of the engine it uses (the terrain generator, the elevation sources, the GIS
+     readers, the structure reader) and its own modules, and none of the editor. -->
+<head>
+  <meta charset="utf-8" />
+  <base href="../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Wind Farm Simulator · OZONE</title>
+  <meta name="description" content="Lay out a wind farm on real or generated terrain: turbines placed for energy, roads and crane pads to transport standards, and noise, visibility and shadow flicker checked." />
+  <meta name="theme-color" content="#10242b" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="windsim/windsim.css" />
+  <script src="version.js"></script>
+</head>
+<body>
+  <canvas id="view" aria-label="The site in three dimensions"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header id="bar">
+    <a class="brand" href="./" title="Back to OZONE"><b>OZONE</b><span>Wind Farm Simulator</span></a>
+    <span id="siteName"></span>
+    <label class="pick">Map <select id="overlay" title="What is drawn on the ground">
+      <option value="plan">Constraints and buildable land</option><option value="resource">Wind resource</option><option value="wakes">Wakes, prevailing wind</option>
+      <option value="noise">Noise</option><option value="vis">Visibility</option><option value="slope">Slope</option><option value="none">Ground only</option></select></label>
+    <div class="seg" role="group" aria-label="View"><button id="vHome" type="button">3D</button><button id="vPlan" type="button">Plan</button></div>
+    <label class="chk"><input id="tTrees" type="checkbox" checked /> Forest</label>
+    <label class="chk"><input id="tLabels" type="checkbox" checked /> Labels</label>
+    <label class="chk"><input id="tContours" type="checkbox" checked /> Contours</label>
+    <span class="grow"></span>
+    <div class="menu"><button id="fileBtn" type="button" aria-haspopup="true">Project ▾</button>
+      <div id="fileMenu" hidden>
+        <button data-act="save" type="button">Save project (.o3wind)</button><button data-act="open" type="button">Open project…</button><hr />
+        <button data-act="geojson" type="button">Export design (GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><button data-act="report" type="button">Report (print or PDF)</button>
+      </div></div>
+    <small id="version"></small>
+  </header>
+
+  <aside id="left" aria-label="Design steps">
+    <button id="runAll" class="primary" type="button">Design the wind farm</button>
+    <p class="hint">Runs every step below in order. Each step can also be run on its own after a change.</p>
+
+    <details open><summary><i>1</i> Site</summary>
+      <div class="seg wide" role="group"><button id="srcSyn" class="on" type="button">Generated</button><button id="srcReal" type="button">Real elevations</button></div>
+      <div id="synBox">
+        <label>Seed <input id="seed" type="number" value="7" min="1" max="999999" /></label>
+        <label>Size (km) <input id="sizeKm" type="number" value="8" min="4" max="16" step="1" /></label>
+        <label>Relief (m) <input id="relief" type="number" value="240" min="60" max="900" step="20" /></label>
+        <label>Landform <select id="shape"><option value="ridge">Ridge line</option><option value="massif">Upland</option><option value="open">Rolling</option></select></label>
+        <button id="genSite" type="button">Generate site</button>
+      </div>
+      <div id="realBox" hidden>
+        <label>Latitude <input id="lat" type="number" value="45.62" step="0.0001" /></label>
+        <label>Longitude <input id="lon" type="number" value="-62.95" step="0.0001" /></label>
+        <label>Size (km) <input id="realKm" type="number" value="8" min="2" max="16" step="1" /></label>
+        <button id="getSite" type="button">Read elevations</button>
+        <p class="hint">LiDAR where a national source covers the place (NRCan HRDEM, USGS 3DEP and the others OZONE reads), resampled to the site grid; the canopy from the surface model where there is one. Constraints are then imported in step 4.</p>
+      </div>
+    </details>
+
+    <details open><summary><i>2</i> Wind</summary>
+      <canvas id="rose" width="240" height="170" role="img" aria-label="Wind rose"></canvas>
+      <label>Prevailing wind from (°) <input id="prev" type="number" value="250" min="0" max="359" step="5" /></label>
+      <label>Mean speed at hub (m/s) <input id="mean" type="number" value="7.8" min="4" max="12" step="0.1" /></label>
+      <label>Weibull shape k <input id="wk" type="number" value="2.1" min="1.4" max="3.5" step="0.1" /></label>
+      <label>Directional spread <input id="spread" type="range" min="0" max="1" step="0.05" value="0.45" /></label>
+      <label>Opposite lobe <input id="second" type="range" min="0" max="0.6" step="0.05" value="0.25" /></label>
+    </details>
+
+    <details open><summary><i>3</i> Turbine and capacity</summary>
+      <label>Machine <select id="machine"></select></label>
+      <label>Wind farm capacity (MW) <input id="target" type="number" value="50" min="3" max="600" step="1" /></label>
+      <p class="hint" id="machineNote"></p>
+    </details>
+
+    <details><summary><i>4</i> Constraints</summary>
+      <div id="layers"></div>
+      <label>Import as <select id="impCat"></select></label>
+      <button id="impBtn" type="button">Import GeoJSON, KML, GPX or zipped shapefile…</button>
+      <input id="impFile" type="file" accept=".geojson,.json,.kml,.gpx,.zip" hidden />
+      <p class="hint">Hard constraints are kept clear by their buffer. Soft ones are allowed at a cost: the siting keeps away where it can. Longitude and latitude (WGS 84), or metres from the site centre.</p>
+    </details>
+
+    <details><summary><i>5</i> Layout</summary>
+      <label>Steepest ground for a turbine (%) <input id="maxSlope" type="number" value="14" min="4" max="30" /></label>
+      <label>Spacing along the wind (rotor diameters) <input id="spA" type="number" value="6" min="3" max="12" step="0.5" /></label>
+      <label>Spacing across the wind (rotor diameters) <input id="spC" type="number" value="3.5" min="2" max="8" step="0.5" /></label>
+      <label>Avoidance weight <input id="avoid" type="range" min="0" max="0.6" step="0.05" value="0.2" /></label>
+      <label>Noise limit at dwellings, dB(A) <input id="noiseLimit" type="number" value="40" min="30" max="55" /></label>
+      <button id="runLayout" type="button">Optimise layout</button>
+      <div class="seg wide tools" role="group" aria-label="Edit by hand"><button data-tool="orbit" class="on" type="button">Look</button><button data-tool="move" type="button">Move</button><button data-tool="add" type="button">Add</button><button data-tool="remove" type="button">Remove</button><button data-tool="dwelling" type="button">Dwelling</button><button data-tool="entrance" type="button">Entrance</button></div>
+      <p class="hint" id="toolNote">Drag to turn, right-drag or Shift-drag to pan, wheel to zoom.</p>
+    </details>
+
+    <details><summary><i>6</i> Roads and pads</summary>
+      <label>Maximum grade (%) <input id="cGrade" type="number" value="10" min="5" max="16" step="0.5" /></label>
+      <label>Minimum centreline radius (m) <input id="cRadius" type="number" value="60" min="25" max="200" step="5" /></label>
+      <label>Crest curve radius (m) <input id="cCrest" type="number" value="500" min="100" max="2000" step="50" /></label>
+      <label>Sag curve radius (m) <input id="cSag" type="number" value="300" min="100" max="2000" step="50" /></label>
+      <label>Running width (m) <input id="cWidth" type="number" value="5" min="4" max="8" step="0.5" /></label>
+      <label>Crane pad, length × width (m) <span class="two"><input id="cPadL" type="number" value="55" min="30" max="90" /><input id="cPadW" type="number" value="35" min="20" max="60" /></span></label>
+      <button id="runCivil" type="button">Design roads and pads</button>
+    </details>
+
+    <details><summary><i>7</i> Noise, visibility, flicker</summary>
+      <label>Visibility of <select id="visTarget"><option value="tip">Blade tip</option><option value="hub">Hub</option></select></label>
+      <label class="chk"><input id="visCanopy" type="checkbox" checked /> Forest screens the view</label>
+      <button id="runImpact" type="button">Run the assessment</button>
+    </details>
+    <p class="hint foot">Preliminary design, for comparing layouts. Generic machines, a screening wind model and typical transport criteria: see the notes in each result.</p>
+  </aside>
+
+  <aside id="right" aria-label="Results">
+    <div id="kpis"></div>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="tab"></div>
+  </aside>
+
+  <div id="legend"></div>
+  <div id="status" role="status" hidden></div>
+  <div id="toast" role="alert" hidden></div>
+  <input id="projFile" type="file" accept=".o3wind,.json" hidden />
+
+  <script src="erosion.js"></script>
+  <script src="terraingen.js"></script>
+  <script src="lidarsources.js"></script>
+  <script src="geodata.js"></script>
+  <script src="structures.js"></script>
+  <script src="windsim/site.js"></script>
+  <script src="windsim/wind.js"></script>
+  <script src="windsim/layout.js"></script>
+  <script src="windsim/civil.js"></script>
+  <script src="windsim/impact.js"></script>
+  <script src="windsim/view.js"></script>
+  <script src="windsim/windsim.js"></script>
+</body>
+</html>

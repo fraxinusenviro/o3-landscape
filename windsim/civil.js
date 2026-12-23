@@ -1,0 +1,220 @@
+/* OZONE Wind Farm Simulator — the CIVIL WORKS: crane pads, the access road network, and what they cost in earth (WindCivil).
+ *
+ * A wind farm's roads are designed for the longest and heaviest things that will ever use them: a blade on an extendable
+ * trailer, tower sections, the nacelle, and the main crane. The criteria here are the usual run of what North American
+ * projects are built to (turbine suppliers' transport and crane specifications, laid over AASHTO low-volume road
+ * practice); the supplier's own specification for the chosen machine governs, and every number can be changed.
+ *
+ *   criteria()   running width 5 m with 0.75 m shoulders (wider on curves by the trailer's off-tracking); grade no more
+ *                than 10 % (to 14 % only with a tow or push vehicle, flagged); centreline radius no less than about 0.85 ×
+ *                the blade length; crest curves no sharper than a 500 m radius (K = 5: a low-bed trailer grounds on a
+ *                sharper crest), sags no sharper than 300 m (K = 3: the blade tip or tail strikes); 2 % crossfall; a
+ *                55 × 35 m crane hardstand, level, beside each tower; a substation and laydown yard at the way in.
+ *   pads         each hardstand turned and placed on the side of the tower where it moves the least earth, at the
+ *                elevation that balances its own cut and fill.
+ *   network      roads found by least cost over the ground (grade along the line, the slope across it, constraints: a
+ *                wetland or a dwelling's surrounds are never crossed, a watercourse only at a crossing, soft constraints
+ *                at a price), joined as a tree from the site entrance: each pad is reached from the nearest road already
+ *                found. Corners are then rounded to the radius and the line is stationed.
+ *   profile      a finished grade on each road within the grade limit and the crest and sag radii, held as near the
+ *                ground as those allow, fixed at its junction and at its pad.
+ *   quantities   cut and fill by average end areas over cross-sections every 10 m (formation, side slopes, a ditch in
+ *                cut), aggregate, clearing, watercourse crossings, and a list of every place a criterion is not met.
+ *
+ * WHAT THIS IS NOT. Preliminary design, for comparing layouts and seeing where the ground is hard. It works on the site's
+ * grid (tens of metres), so it sees the shape of the land, not its detail; a road taken further belongs on LiDAR in the
+ * Studio's road design (road.js). No geotechnics, pavement design, drainage sizing or swept-path simulation.
+ * Pure: no DOM.
+ */
+(function (root, factory) {
+  const node = typeof module === 'object' && module.exports;
+  const m = factory(node ? require('./site.js') : root.WindSite);
+  if (node) module.exports = m; else root.WindCivil = m;
+})(typeof self !== 'undefined' ? self : this, function (Site) {
+  'use strict';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /** The design criteria for a machine. */
+  function criteria(t, o) {
+    return { runWidth: 5, shoulder: 0.75, maxGradePct: 10, assistGradePct: 14, minRadius: Math.max(45, Math.round(t.blade * 0.85 / 5) * 5), crestRadius: 500, sagRadius: 300, crossfallPct: 2,
+      cutHV: 2, fillHV: 2, ditch: 0.6, structure: 0.45, clearing: 6, padL: 55, padW: 35, padGap: 6, yardL: 100, yardW: 80, foundationDia: Math.round(18 + t.mw * 0.9), foundationDepth: 3, concretePerMW: 110,
+      crossingCost: 400, trailer: +(t.blade * 0.45).toFixed(1), overhang: +(t.blade * 0.3).toFixed(1), ds: 10, ...(o || {}) };
+  }
+
+  /* ------------------------------------------------------------------------------------------------ pads */
+  function rect(cx, cz, ang, L, W) { const c = Math.cos(ang), s = Math.sin(ang), hl = L / 2, hw = W / 2; return [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [cx + u * c - v * s, cz + u * s + v * c]); }
+  /** A level rectangle on the ground at its balancing elevation. → { corners, cx, cz, angle, elev, cutM3, fillM3, maxCut, maxFill, areaM2, blocked } */
+  function platform(dem, cx, cz, ang, L, W, C, block) {
+    const c = Math.cos(ang), s = Math.sin(ang), st = 5, nu = Math.max(2, Math.round(L / st)), nv = Math.max(2, Math.round(W / st)), g = [], dA = (L / nu) * (W / nv); let sum = 0, blocked = false;
+    for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const u = (a + 0.5) / nu * L - L / 2, v = (b + 0.5) / nv * W - W / 2, x = cx + u * c - v * s, z = cz + u * s + v * c; if (!Site.inside(dem, x, z, 10) || (block && block[Site.cellOf(dem, x, z)])) blocked = true; const h = Site.height(dem, x, z); g.push(h); sum += h; }
+    const elev = sum / g.length; let cut = 0, fill = 0, maxCut = 0, maxFill = 0; for (const h of g) { const d = h - elev; if (d > 0) { cut += d * dA; if (d > maxCut) maxCut = d; } else { fill -= d * dA; if (-d > maxFill) maxFill = -d; } }
+    // the slopes around it: half the perimeter in cut, half in fill, each a wedge of its greatest depth
+    cut += 0.5 * (L + W) * 0.5 * maxCut * maxCut * C.cutHV * 0.5; fill += 0.5 * (L + W) * 0.5 * maxFill * maxFill * C.fillHV * 0.5;
+    return { corners: rect(cx, cz, ang, L, W), cx, cz, angle: ang, L, W, elev, cutM3: cut, fillM3: fill, maxCut, maxFill, areaM2: L * W, blocked };
+  }
+  /** The hardstand for a tower: sixteen ways of laying it beside the tower, the one that moves least earth. */
+  function padFor(dem, tp, C, block) {
+    let best = null;
+    for (let q = 0; q < 8; q++) for (const side of [1, -1]) { const ang = q * Math.PI / 8, off = side * (C.padW / 2 + C.padGap), p = platform(dem, tp.x - Math.sin(ang) * off, tp.z + Math.cos(ang) * off, ang, C.padL, C.padW, C, block), cost = p.cutM3 + p.fillM3 + (p.blocked ? 1e9 : 0);
+      if (!best || cost < best.cost) { best = p; best.cost = cost; } }
+    delete best.cost; return best;
+  }
+
+  /* ------------------------------------------------------------------------------------------------ routing */
+  const MOVES = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+  /** What the router may not cross, what it pays to cross, and what it would rather keep away from. prep: Site.prepare(dem). */
+  function routingFields(dem, prep, C) {
+    const n = dem.n, block = new Uint8Array(n * n), cross = new Uint8Array(n * n), soft = new Float32Array(n * n);
+    for (const p of prep) { const L = p.layer, mode = L.roads || 'block';
+      if (mode === 'free') { if (L.kind === 'soft') for (let k = 0; k < n * n; k++) if (p.dist[k] <= 0) soft[k] = Math.max(soft[k], 1); continue; }
+      if (mode === 'cross') { for (let k = 0; k < n * n; k++) { if (p.mask[k]) cross[k] = 1; else if (p.dist[k] <= (L.buffer || 0)) soft[k] = Math.max(soft[k], 1.5); } continue; }
+      const rb = L.roadBuffer == null ? Math.min(L.buffer || 0, 30) : L.roadBuffer; for (let k = 0; k < n * n; k++) if (p.dist[k] <= rb) block[k] = 1;
+    }
+    return { block, cross, soft };
+  }
+  function Heap(cap) { this.c = new Float64Array(cap); this.v = new Int32Array(cap); this.n = 0; }
+  Heap.prototype.push = function (c, v) { if (this.n >= this.c.length) { const C2 = new Float64Array(this.n * 2), V2 = new Int32Array(this.n * 2); C2.set(this.c); V2.set(this.v); this.c = C2; this.v = V2; } let i = this.n++; const C = this.c, V = this.v; while (i > 0) { const p = (i - 1) >> 1; if (C[p] <= c) break; C[i] = C[p]; V[i] = V[p]; i = p; } C[i] = c; V[i] = v; };
+  Heap.prototype.pop = function () { const C = this.c, V = this.v, top = V[0], n = --this.n; this.top = C[0]; if (n > 0) { const c = C[n], v = V[n]; let i = 0; for (;;) { let l = 2 * i + 1; if (l >= n) break; if (l + 1 < n && C[l + 1] < C[l]) l++; if (C[l] >= c) break; C[i] = C[l]; V[i] = V[l]; i = l; } C[i] = c; V[i] = v; } return top; };
+  /** The cheapest way from any node of the tree to the nearest of the targets. → [cells, from the tree to the target] or null */
+  function cheapest(dem, F, C, tree, targets) {
+    const n = dem.n, H = dem.H, cell = dem.cell, gmax = C.maxGradePct / 100, dist = new Float64Array(n * n).fill(Infinity), prev = new Int32Array(n * n).fill(-1), heap = new Heap(4096), isT = new Uint8Array(n * n);
+    for (const k of targets) isT[k] = 1; for (const k of tree) { dist[k] = 0; heap.push(0, k); }
+    while (heap.n) {
+      const k = heap.pop(), d = heap.top; if (d > dist[k]) continue;
+      if (isT[k]) { const path = []; for (let q = k; q >= 0; q = prev[q]) path.push(q); return path.reverse(); }
+      const i = k % n, j = (k - i) / n;
+      for (let m = 0; m < 16; m++) { const a = i + MOVES[m][0], b = j + MOVES[m][1]; if (a < 1 || b < 1 || a >= n - 1 || b >= n - 1) continue; const q = a + n * b; if (F.block[q] && !isT[q]) continue;
+        const long = m >= 8; if (long) { const mid = ((i + a) >> 1) + n * ((j + b) >> 1); if (F.block[mid]) continue; }
+        const L = cell * (m < 4 ? 1 : m < 8 ? 1.41421 : 2.23607), g = Math.abs(H[q] - H[k]) / L, s = dem.slope[q] / 100, side = Math.sqrt(Math.max(0, s * s - g * g));
+        const c = L * ((g <= gmax ? 1 + 1.5 * (g / gmax) ** 2 : 2.5 + 60 * (g / gmax - 1)) + 4 * side + 2 * F.soft[q]) + (F.cross[q] && !F.cross[k] ? C.crossingCost : 0), nd = d + c;
+        if (nd < dist[q]) { dist[q] = nd; prev[q] = k; heap.push(nd, q); } }
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------------------------------------ alignment */
+  function simplify(pts, tol) { if (pts.length < 3) return pts.slice(); const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const st = [[0, pts.length - 1]];
+    while (st.length) { const [a, b] = st.pop(), A = pts[a], B = pts[b], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz || 1e-9; let worst = 0, at = -1;
+      for (let i = a + 1; i < b; i++) { const t = clamp(((pts[i][0] - A[0]) * dx + (pts[i][1] - A[1]) * dz) / l2, 0, 1), d = Math.hypot(pts[i][0] - A[0] - dx * t, pts[i][1] - A[1] - dz * t); if (d > worst) { worst = d; at = i; } }
+      if (worst > tol) { keep[at] = 1; st.push([a, at], [at, b]); } }
+    return pts.filter((_, i) => keep[i]); }
+  /** Corners rounded by arcs. → { line, curves: [{ x, z, deflection (deg), radius, ok }] }; an arc that has not the room for `R` is as large as fits and marked. */
+  function fillet(pts, R) {
+    if (pts.length < 3) return { line: pts.map((p) => p.slice()), curves: [] };
+    const out = [pts[0].slice()], curves = [], len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let i = 1; i < pts.length - 1; i++) { const A = pts[i - 1], P = pts[i], B = pts[i + 1], l1 = len(A, P), l2 = len(P, B); if (l1 < 1e-6 || l2 < 1e-6) continue;
+      const u1 = [(P[0] - A[0]) / l1, (P[1] - A[1]) / l1], u2 = [(B[0] - P[0]) / l2, (B[1] - P[1]) / l2], dot = clamp(u1[0] * u2[0] + u1[1] * u2[1], -1, 1), dl = Math.acos(dot); if (dl < 0.02) { out.push(P.slice()); continue; }
+      const room = Math.min(l1 * (i === 1 ? 0.95 : 0.5), l2 * (i === pts.length - 2 ? 0.95 : 0.5)), tn = Math.tan(dl / 2), r = Math.min(R * 1.6, room / tn), T = r * tn, turn = u1[0] * u2[1] - u1[1] * u2[0] > 0 ? 1 : -1;
+      const s = [P[0] - u1[0] * T, P[1] - u1[1] * T], c = [s[0] - u1[1] * turn * r, s[1] + u1[0] * turn * r], a0 = Math.atan2(s[1] - c[1], s[0] - c[0]), steps = Math.max(2, Math.ceil(r * dl / 8));
+      for (let q = 0; q <= steps; q++) { const a = a0 + turn * dl * q / steps; out.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]); }
+      curves.push({ x: P[0], z: P[1], deflection: dl * 180 / Math.PI, radius: r, ok: r >= R * 0.98 }); }
+    out.push(pts[pts.length - 1].slice()); return { line: out, curves };
+  }
+  /** A found path made a road centreline: thinned as far as it takes for every corner to have room for the radius. */
+  function align(pts, C, cell) {
+    let best = null;
+    for (const tol of [0.6, 1, 1.6, 2.4, 3.4]) { const f = fillet(simplify(pts, tol * cell), C.minRadius), bad = f.curves.filter((c) => !c.ok).length; if (!best || bad < best.bad) { best = f; best.bad = bad; best.tol = tol; } if (!bad) break; }
+    return best;
+  }
+  function station(line, ds) { const x = [line[0][0]], z = [line[0][1]]; let carry = 0;
+    for (let q = 1; q < line.length; q++) { const a = line[q - 1], b = line[q], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-9) continue; let t = ds - carry; while (t <= L + 1e-9) { x.push(a[0] + (b[0] - a[0]) * t / L); z.push(a[1] + (b[1] - a[1]) * t / L); t += ds; } carry = L - (t - ds); }
+    const e = line[line.length - 1]; if (Math.hypot(e[0] - x[x.length - 1], e[1] - z[z.length - 1]) > ds * 0.3) { x.push(e[0]); z.push(e[1]); } else { x[x.length - 1] = e[0]; z[z.length - 1] = e[1]; }
+    const s = [0]; for (let i = 1; i < x.length; i++) s.push(s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1])); return { s, x, z }; }
+
+  /* ------------------------------------------------------------------------------------------------ the vertical alignment */
+  /**
+   * A finished grade along stationed ground: within ±G, crests no sharper than Rc, sags no sharper than Rs, the ends held.
+   * Found by relaxation: pulled towards the ground, then pressed back inside the limits, many times over.
+   */
+  function gradeLine(s, ground, z0, z1, C) {
+    const n = s.length, zd = new Float64Array(n), G = C.maxGradePct / 100 * 0.985, Rc = C.crestRadius * 1.03, Rs = C.sagRadius * 1.03;
+    for (let i = 0; i < n; i++) { let a = 0, c = 0; for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) { a += ground[k]; c++; } zd[i] = a / c; }
+    zd[0] = z0; zd[n - 1] = z1; if (n < 3) return zd;
+    for (let it = 0; it < 400; it++) {
+      if (it < 300) for (let i = 1; i < n - 1; i++) zd[i] += 0.06 * (ground[i] - zd[i]);
+      for (let i = 1; i < n - 1; i++) { const d = G * (s[i] - s[i - 1]); zd[i] = clamp(zd[i], zd[i - 1] - d, zd[i - 1] + d); }
+      for (let i = n - 2; i > 0; i--) { const d = G * (s[i + 1] - s[i]); zd[i] = clamp(zd[i], zd[i + 1] - d, zd[i + 1] + d); }
+      for (let sweep = 0; sweep < 2; sweep++) for (let i = 1; i < n - 1; i++) { const h1 = s[i] - s[i - 1], h2 = s[i + 1] - s[i], mid = (zd[i - 1] * h2 + zd[i + 1] * h1) / (h1 + h2), hh = h1 * h2 / 2, lo = mid - hh / Rs, hi = mid + hh / Rc; if (zd[i] < lo) zd[i] = lo; else if (zd[i] > hi) zd[i] = hi; }
+    }
+    return zd;
+  }
+
+  /** One road, designed and measured. o: { z0, z1 (the elevations it must meet at its ends), id, from, to } */
+  function road(dem, F, line, curves, C, o) {
+    o = o || {}; const S = station(line, C.ds), n = S.s.length, ground = S.x.map((x, i) => Site.height(dem, x, S.z[i]));
+    const zd = gradeLine(S.s, ground, o.z0 == null ? ground[0] : o.z0, o.z1 == null ? ground[n - 1] : o.z1, C), grade = new Float64Array(n), radius = new Float64Array(n).fill(Infinity), widen = new Float64Array(n), issues = [];
+    // horizontal radius at each station, from the stations either side of it
+    for (let i = 2; i < n - 2; i++) { const ax = S.x[i - 2], az = S.z[i - 2], bx = S.x[i], bz = S.z[i], cx = S.x[i + 2], cz = S.z[i + 2], a = Math.hypot(bx - ax, bz - az), b = Math.hypot(cx - bx, cz - bz), c = Math.hypot(cx - ax, cz - az), area = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2;
+      if (area > 1e-3) radius[i] = a * b * c / (4 * area); if (radius[i] < 2000) widen[i] = Math.min(9, C.trailer * C.trailer / (2 * radius[i])); }
+    let maxG = 0, minCrest = Infinity, minSag = Infinity, cut = 0, fill = 0, clear = 0, foot = 0, crossings = 0, over = 0, assist = 0, prevCut = 0, prevFill = 0, wasCross = false;
+    const cutA = new Float64Array(n), fillA = new Float64Array(n), HV = [C.cutHV, C.fillHV];
+    for (let i = 0; i < n; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), dsx = S.s[i1] - S.s[i0] || 1; grade[i] = (zd[i1] - zd[i0]) / dsx * 100; const ag = Math.abs(grade[i]); if (ag > maxG) maxG = ag;
+      if (i > 0 && i < n - 1) { const h1 = S.s[i] - S.s[i - 1], h2 = S.s[i + 1] - S.s[i], curv = 2 * ((zd[i - 1] * h2 + zd[i + 1] * h1) / (h1 + h2) - zd[i]) / (h1 * h2); if (curv > 1e-7) minSag = Math.min(minSag, 1 / curv); else if (curv < -1e-7) minCrest = Math.min(minCrest, -1 / curv); }
+      const tx = (S.x[i1] - S.x[i0]) / dsx, tz = (S.z[i1] - S.z[i0]) / dsx, hw = C.runWidth / 2 + C.shoulder + widen[i] / 2, steps = Math.max(4, Math.round(hw / 1.5)) * 2, dx = 2 * hw / steps; let ca = 0, fa = 0, dL = 0, dR = 0;
+      for (let q = 0; q <= steps; q++) { const off = -hw + q * dx, d = Site.height(dem, S.x[i] - tz * off, S.z[i] + tx * off) - zd[i], w = q === 0 || q === steps ? dx / 2 : dx; if (d > 0) ca += d * w; else fa -= d * w; if (q === 0) dR = d; if (q === steps) dL = d; }
+      for (const d of [dL, dR]) { if (d > 0) ca += 0.5 * d * d * HV[0] + C.ditch; else fa += 0.5 * d * d * HV[1]; }
+      cutA[i] = ca; fillA[i] = fa;
+      const width = 2 * hw + Math.abs(dL) * (dL > 0 ? HV[0] : HV[1]) + Math.abs(dR) * (dR > 0 ? HV[0] : HV[1]) + 2 * C.clearing, seg = i ? S.s[i] - S.s[i - 1] : 0;
+      if (i) { cut += (ca + prevCut) / 2 * seg; fill += (fa + prevFill) / 2 * seg; foot += width * seg; if (Site.sample(dem, dem.canopy, S.x[i], S.z[i]) > 3) clear += width * seg; }
+      prevCut = ca; prevFill = fa;
+      const k = Site.cellOf(dem, S.x[i], S.z[i]), isX = !!F.cross[k]; if (isX && !wasCross) { crossings++; issues.push({ s: S.s[i], x: S.x[i], z: S.z[i], type: 'crossing', text: 'Watercourse crossing: a culvert or bridge, sized for the stream and for fish passage' }); } wasCross = isX;
+      if (F.block[k] && i > 2 && i < n - 3) issues.push({ s: S.s[i], x: S.x[i], z: S.z[i], type: 'constraint', text: 'The rounded line enters an excluded area' });
+      if (ag > C.maxGradePct + 0.15) { if (ag > C.assistGradePct) over += seg; else assist += seg; }
+    }
+    if (assist > 0) issues.push({ type: 'grade', text: `${Math.round(assist)} m steeper than ${C.maxGradePct} % (to ${Math.min(maxG, C.assistGradePct).toFixed(1)} %): a tow or push vehicle is needed for loaded transports` });
+    if (over > 0) issues.push({ type: 'grade', severe: true, text: `${Math.round(over)} m steeper than ${C.assistGradePct} % (${maxG.toFixed(1)} %): not passable for turbine transport; reroute or regrade` });
+    if (minCrest < C.crestRadius * 0.9) issues.push({ type: 'crest', text: `A crest curve of ${Math.round(minCrest)} m radius (K ${(minCrest / 100).toFixed(1)}), sharper than ${C.crestRadius} m: a low trailer may ground` });
+    if (minSag < C.sagRadius * 0.9) issues.push({ type: 'sag', text: `A sag curve of ${Math.round(minSag)} m radius (K ${(minSag / 100).toFixed(1)}), sharper than ${C.sagRadius} m: a blade or its tail may strike` });
+    let minR = Infinity; for (const c of curves) { if (c.radius < minR) minR = c.radius; c.widening = Math.min(9, C.trailer * C.trailer / (2 * c.radius)); c.tailSwing = Math.sqrt(c.radius * c.radius + C.overhang * C.overhang) - c.radius;
+      if (!c.ok) issues.push({ x: c.x, z: c.z, type: 'radius', text: `A ${c.deflection.toFixed(0)}° turn with room for only a ${Math.round(c.radius)} m radius (${C.minRadius} m wanted): open the corner out or widen it for the swept path` }); }
+    const L = S.s[n - 1];
+    return { id: o.id, from: o.from, to: o.to, line, curves, s: S.s, x: S.x, z: S.z, ground, grade: Array.from(zd), gradePct: Array.from(grade), widen: Array.from(widen), cutA: Array.from(cutA), fillA: Array.from(fillA),
+      lengthM: L, cutM3: cut, fillM3: fill, maxGradePct: maxG, minRadiusM: minR, minCrestM: minCrest, minSagM: minSag, crossings, clearM2: clear, footprintM2: foot, aggregateM3: (C.runWidth + 2 * C.shoulder) * C.structure * L, issues };
+  }
+
+  /* ------------------------------------------------------------------------------------------------ the whole of it */
+  /** The design elevation of a road at the point nearest to (x, z), and that point. */
+  function nearestOn(r, x, z) { let b = 0, bd = Infinity; for (let i = 0; i < r.s.length; i++) { const d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return { x: r.x[b], z: r.z[b], y: r.grade[b], s: r.s[b] }; }
+  /**
+   * The civil works for a layout. ctx: { dem, turbines: [{ id, x, z }], turbine, entrance: { x, z }, criteria, prep,
+   * progress(fraction, text) }
+   * → { criteria, pads, yard, roads, totals, issues, unreached }
+   */
+  function design(ctx) {
+    const { dem, turbines, turbine: t } = ctx, C = ctx.criteria || criteria(t), prep = ctx.prep || Site.prepare(dem), F = routingFields(dem, prep, C), n = dem.n, say = ctx.progress || (() => {});
+    const ent = ctx.entrance || dem.entrance || { x: 0, z: dem.half - 100 }, pads = turbines.map((tp, i) => ({ ...padFor(dem, tp, C, F.block), id: 'P' + (i + 1), turbine: tp.id || 'T' + (i + 1), tx: tp.x, tz: tp.z }));
+    // the yard: the flattest unobstructed place a short way in from the entrance
+    let yard = null; for (let q = 0; q < 48; q++) { const ang = q / 48 * 6.283, d = 140 + (q % 4) * 70, x = ent.x + Math.cos(ang) * d, z = ent.z + Math.sin(ang) * d; if (!Site.inside(dem, x, z, 120)) continue;
+      for (let o = 0; o < 4; o++) { const p = platform(dem, x, z, o * Math.PI / 4, C.yardL, C.yardW, C, F.block); if (p.blocked) continue; if (!yard || p.cutM3 + p.fillM3 < yard.cutM3 + yard.fillM3) yard = p; } }
+    if (yard) { yard.id = 'Yard'; yard.name = 'Substation and laydown yard'; }
+
+    const eCell = Site.cellOf(dem, ent.x, ent.z), tree = [eCell], owner = new Int32Array(n * n).fill(-1), roads = [], unreached = [], targets = new Map();
+    if (yard) targets.set(Site.cellOf(dem, yard.cx, yard.cz), yard); for (const p of pads) targets.set(Site.cellOf(dem, p.cx, p.cz), p);
+    const total = targets.size; F.block[eCell] = 0;
+    while (targets.size) {
+      const path = cheapest(dem, F, C, tree, [...targets.keys()]); if (!path) { for (const p of targets.values()) unreached.push(p.id); break; }
+      const end = path[path.length - 1], pad = targets.get(end); targets.delete(end);
+      const pts = path.map((k) => [Site.xOf(dem, k), Site.zOf(dem, k)]), parent = owner[path[0]]; let z0 = Site.height(dem, pts[0][0], pts[0][1]), from = 'Entrance';
+      if (parent >= 0) { const j = nearestOn(roads[parent], pts[0][0], pts[0][1]); pts[0] = [j.x, j.z]; z0 = j.y; from = roads[parent].id + ' @ ' + Math.round(j.s) + ' m'; } else { pts[0] = [ent.x, ent.z]; z0 = Site.height(dem, ent.x, ent.z); }
+      pts[pts.length - 1] = [pad.cx, pad.cz];
+      if (pts.length < 2 || Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]) < 1) { say(1 - targets.size / total, 'Roads…'); continue; }
+      const A = align(pts, C, dem.cell), r = road(dem, F, A.line, A.curves, C, { z0, z1: pad.elev, id: 'R' + (roads.length + 1), from, to: pad.id });
+      roads.push(r); for (const k of path) { if (owner[k] < 0) { owner[k] = roads.length - 1; tree.push(k); } }
+      say(1 - targets.size / total, 'Roads…');
+    }
+
+    const T = { roadM: 0, cutM3: 0, fillM3: 0, aggregateM3: 0, clearHa: 0, footprintHa: 0, crossings: 0, padCutM3: 0, padFillM3: 0, padHa: 0, curves: 0 }, issues = [];
+    for (const r of roads) { T.roadM += r.lengthM; T.cutM3 += r.cutM3; T.fillM3 += r.fillM3; T.aggregateM3 += r.aggregateM3; T.clearHa += r.clearM2 / 1e4; T.footprintHa += r.footprintM2 / 1e4; T.crossings += r.crossings; T.curves += r.curves.length; for (const i of r.issues) issues.push({ ...i, road: r.id }); }
+    for (const p of pads.concat(yard ? [yard] : [])) { T.padCutM3 += p.cutM3; T.padFillM3 += p.fillM3; T.padHa += p.areaM2 / 1e4; T.aggregateM3 += p.areaM2 * C.structure; if (Site.sample(dem, dem.canopy, p.cx, p.cz) > 3) T.clearHa += p.areaM2 * 1.3 / 1e4;
+      if (p.blocked) issues.push({ x: p.cx, z: p.cz, type: 'constraint', pad: p.id, text: p.id + ': no place beside the tower clear of the constraints' });
+      if (p.maxCut > 6 || p.maxFill > 6) issues.push({ x: p.cx, z: p.cz, type: 'pad', pad: p.id, text: `${p.id}: ${Math.max(p.maxCut, p.maxFill).toFixed(1)} m of ${p.maxCut > p.maxFill ? 'cut' : 'fill'} to level the hardstand: steep ground for a crane pad` }); }
+    for (const id of unreached) issues.push({ type: 'unreached', severe: true, text: id + ': no road can reach it without crossing an excluded area' });
+    const fnd = Math.PI * (C.foundationDia / 2) ** 2 * C.foundationDepth * turbines.length;
+    T.foundationCutM3 = fnd; T.concreteM3 = C.concretePerMW * t.mw * turbines.length; T.earthCutM3 = T.cutM3 + T.padCutM3 + fnd; T.earthFillM3 = T.fillM3 + T.padFillM3; T.netM3 = T.earthCutM3 - T.earthFillM3; T.cableM = T.roadM * 1.05; T.disturbedHa = T.footprintHa + T.padHa * 1.3;
+    T.maxGradePct = roads.reduce((m, r) => Math.max(m, r.maxGradePct), 0); T.minRadiusM = roads.reduce((m, r) => Math.min(m, r.minRadiusM), Infinity);
+    return { criteria: C, pads, yard, roads, totals: T, issues, unreached, entrance: ent };
+  }
+
+  return { criteria, design, padFor, platform, routingFields, cheapest, simplify, fillet, align, station, gradeLine, road, nearestOn };
+});

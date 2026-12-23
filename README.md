@@ -94,6 +94,22 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.12.0: Wind Farm Simulator (`windsim/`)
+
+A technical tool beside the engine, on a page of its own as the games are; Home lists it with the labs. Details, the
+methods and their limits, and the phases against windPRO's modules: `windsim/README.md`.
+
+- **A site and a capacity in, a wind farm out.** A generated site (the Terrain Lab's eroded ground, with its own streams,
+  forest, wetlands, dwellings and public road) or real elevations from the sources the engine reads. Machines are placed
+  for net energy with N.O. Jensen wakes, clear of hard constraints, away from soft ones, at a spacing set along and across
+  the prevailing wind, within the noise limit at dwellings.
+- **Roads and crane pads** to turbine transport criteria: grade, blade-trailer radius with curve widening, crest and sag
+  curves, level hardstands; routed by least cost, with cut, fill, aggregate, clearing, crossings and a profile for every road.
+- **Neighbours:** ISO 9613-2 noise, visibility over terrain and canopy, worst-case shadow flicker.
+- **In 3D** with the engine's turbine scaled to the machine, the forest cleared where the works go, and each analysis draped
+  on the ground. Projects save; the design exports as GeoJSON, CSV and a printable report.
+- Constraint layers import from GeoJSON, KML, GPX and zipped shapefiles.
+
 ### 2.11.0: Pigeon City, built properly
 
 - **Codex's models stand in the city:** the ten great places, the five ranks of the Order (who now stride, and carry their staffs), the white pigeon, the grey ones (which peck) and the goose. `tools/pack-pigeon.py` makes one small file of them, `games/pigeoncity/art/models.bin`, for `models.js` to read; if it does not load, the simpler shapes stand there as before.

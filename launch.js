@@ -118,5 +118,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   { const g = $l('gamesOpen'); if (g) g.addEventListener('click', () => window.open('games/', '_blank', 'noopener')); }
   const gameOf = (id) => L.GAMES.find((g) => g.id === id) || L.GAMES[0];
   if (KIOSK) { $l('launchLevelsTitle').textContent = KIOSK.name; for (const e of box.querySelectorAll('.eyebrow')) e.textContent = KIOSK.name.toUpperCase() + ' / PLAY'; }
+  // The Wind Farm Simulator is a tool beside the engine, on a page of its own (windsim/), as the games are: Home lists it with the labs
+  // (shell.js is read after this file, so it is told once every script has run).
+  if (!KIOSK) document.addEventListener('DOMContentLoaded', () => { if (window.OzoneShell && OzoneShell.register) OzoneShell.register({ id: 'windsim', name: 'Wind Farm Simulator', about: 'Lay out a wind farm on real or generated terrain: turbines placed for energy, roads and crane pads, noise, visibility and flicker', group: 'lab', icon: 'terrain', open: () => window.open('windsim/', '_blank', 'noopener') }); });
   window.OzoneLaunchUI = { kiosk: KIOSK ? KIOSK.id : null, open, close, leave, games: () => { if (KIOSK) { location.href = 'games/'; return; } open(); show('games'); }, play: (id) => play(gameOf(id)), levels: (id) => levels(gameOf(id)), playLevel: (level) => playLevel(gameOf(level.game), { level }) };
 })();

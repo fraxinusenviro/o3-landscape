@@ -1375,7 +1375,7 @@
         m.used=moverFrame;{const r=q.clean?0:render.ruin||0;if(r!==worn){gl.uniform1f(U.ruin,worn=r);}}
         const c=Math.cos(q.yaw||0),n=Math.sin(q.yaw||0),ct=Math.cos(q.tip||0),st=Math.sin(q.tip||0),cr=Math.cos(q.roll||0),sr=Math.sin(q.roll||0);
         // Rolled, tipped, then turned; a figure faces +z in its own frame. By columns: where its x, y and z go.
-        gl.uniformMatrix3fv(U.tilt,false,[-cr*c+sr*st*n,sr*ct,-cr*n-sr*st*c, sr*c+cr*st*n,cr*ct,sr*n-cr*st*c, ct*n,-st,-ct*c]);
+        gl.uniformMatrix3fv(U.tilt,false,q.axes||[-cr*c+sr*st*n,sr*ct,-cr*n-sr*st*c, sr*c+cr*st*n,cr*ct,sr*n-cr*st*c, ct*n,-st,-ct*c]); // `axes`: where its x, y and z go, given whole (what a posed hand holds)
         gl.uniform4f(U.moved,q.x,q.y,q.z,q.scale||1);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,q.mesh.indices.length,gl.UNSIGNED_INT,0);
       }
       gl.uniform4f(U.moved,0,0,0,0);gl.uniformMatrix3fv(U.tilt,false,I3);if(worn!==(render.ruin||0))gl.uniform1f(U.ruin,render.ruin||0);
@@ -1475,25 +1475,44 @@
       }
       s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.stance||0);
     }
-    function drawWalker(s,time){
-      if(s.citizen>=0){walkCitizen(s,time);return;}
-      const F=root.OzoneFigure,M=F&&s.riderModel?.();if(!M)return;
+    // A game's own figure (play.figure: a figure.js entry, with `over`, the clips it lays on the gait, and `slots`, the joints
+    // whose places it wants): posed before the game's frame, so what it puts in a hand is drawn where the hand is this frame.
+    // s.slots: { joint: { at, axes } } in the world, axes by columns.
+    function poseWalker(s,time){
+      const F=root.OzoneFigure,own=s.figure&&s.playModel?.(),M=own||(s.citizen>=0?null:F&&s.riderModel?.());if(!M||!RIG)return null;
       // Drawn once for the shadow map and again for the picture: step and pose it once a frame.
       if(gait.t!==time||gait.model!==M){
         const dt=gait.t==null?0:(time-gait.t)/1000;
         const dx=s.x-gait.x,dz=s.z-gait.z,moved=dt>0?Math.hypot(dx,dz):0;
         if(!dt||dt>.25)gait.heading=s.yaw;
+        else if(own&&s.stance){ // armed: it faces where it looks, and steps backwards when it must
+          const turn=s.yaw-gait.heading;gait.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-16*dt));
+        }
         else if(moved>.0001){
           const turn=Math.atan2(dx,-dz)-gait.heading;
           gait.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-12*dt));
         }
+        gait.back=!!(own&&s.stance&&moved>.0001&&dx*Math.sin(gait.heading)-dz*Math.cos(gait.heading)<-moved*.3);
         gait.x=s.x;gait.z=s.z;gait.t=time;gait.model=M;
         NAV.advanceGait(gait,moved,dt,M);
-        gait.sole=F.poseGait(M,gait);
+        gait.sole=F.poseGait(M,gait,own?s.figure.over?.(M,gait,Math.min(dt,.1)):null);
+        if(own){
+          s.figureYaw=gait.heading;const B=RIG.islandAxes(gait.heading+(s.figureTurn||0),0,0),k=M.scale,W=M.world,out=s.slots||(s.slots={});
+          for(const name of s.figure.slots||[]){
+            const i=M.names.indexOf(name);if(i<0)continue;const o=i*16,at=RIG.apply3(B,[-k*W[o+12],k*(W[o+13]-gait.sole),k*W[o+14]]),ax=[];
+            for(let c=0;c<3;c++){const l=Math.hypot(W[o+c*4],W[o+c*4+1],W[o+c*4+2])||1;ax.push(-W[o+c*4]/l,W[o+c*4+1]/l,W[o+c*4+2]/l);}
+            out[name]={at:[at[0]+s.x,at[1]+s.y-NAV.EYE,at[2]+s.z],axes:RIG.mul3(B,ax)};
+          }
+        }
       }
+      return M;
+    }
+    function drawWalker(s,time){
+      const M=poseWalker(s,time);
+      if(!M){if(s.citizen>=0)walkCitizen(s,time);return;}
       const k=M.scale,foot=s.y-NAV.EYE; // the walker's floor: the ground, a kerb, a bridge deck, the top of a jump
       gl.uniform1i(U.kind,7);
-      drawSkinned(M,RIG.islandAxes(gait.heading,0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-gait.sole*k,0]});
+      drawSkinned(M,RIG.islandAxes(gait.heading+(s.figureTurn||0),0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-gait.sole*k,0]});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,meta?{meta}:{});
@@ -1911,7 +1930,7 @@
       }
     }
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
+    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
     return render;
   }
   let activeDialog=null;
@@ -2144,6 +2163,10 @@
     riderSelect.value=s.riderId;
     if(play)s.citizen=play.cast;
     s.riderModel=()=>play?null:riderLoad(riders.failed[s.riderId]?'rider':s.riderId);
+    if(play?.figure&&FIG){s.figure=play.figure; // a game's own figure: read once, the citizen standing in until it is
+      let own=null;fetch(play.figure.glb).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>FIG.parse(play.figure,buf)).then(M=>{own=M;}).catch(e=>console.warn('[island] '+play.figure.name+' not loaded: '+e.message));
+      s.playModel=()=>own;
+    }
     riderSelect.onchange=()=>{s.riderId=RIG?RIG.riderId(FIG?.FIGURES,riderSelect.value):riderSelect.value;store.set('ozone.islandFigure',s.riderId);s.riderModel();canvas.focus({preventScroll:true});};
     if(fleet){const id=Object.hasOwn(fleet.SPECS,store.get('ozone.islandVehicle')||'')?store.get('ozone.islandVehicle'):'raptor';s.vehicle=fleet.SPECS[id];s.vehicleId=id;vehicleSelect.value=id;}
     vehicleSelect.onchange=()=>{selectVehicle(vehicleSelect.value);canvas.focus({preventScroll:true});};
@@ -2553,6 +2576,7 @@
       {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
       orbitTick(Math.min(dt,.1));
       if(render.collide)render.collide(ctl,dt);
+      if(play?.figure&&s.mode==='walk')render.poseWalker?.(s,time);
       play?.frame?.(Math.min(dt,.1),s,render);
       talkTick(Math.min(dt,.1),time);
       const V=s.through;if(V)V.k=Math.max(0,Math.min(1,V.k+Math.min(dt,.1)*(V.on?1.9:-2.6)));

@@ -159,7 +159,7 @@
       float part=mat.x,v=species.x;
       mat2 yaw=mat2(cos(tree.w),sin(tree.w),-sin(tree.w),cos(tree.w));
       vec3 q=pos;
-      ${CZ?'if(part>29.5){v=mod(v,64.);citizen(q,data,mat.yz,species.y,v,clock);q*=.96+.08*fract(v*.37);}':''}
+      ${CZ?'if(part>29.5){gDead=step(40.,tree.w);v=mod(v,64.);citizen(q,data,mat.yz,species.y,v,clock);q*=(.96+.08*fract(v*.37))*(1.+.24*step(100.,tree.w));}':''}
       if(part>4.5&&part<7.5){
         // Some variants carry a pack or wear a cap. Cull whole accessories.
         if((mat.w==1.&&mod(v,3.)!=1.)||(mat.w==2.&&mod(v,3.)!=0.)||(mat.w==3.&&mod(v,5.)!=2.)||(mat.w==4.&&mod(v,7.)!=4.)||(mat.w==5.&&mod(v,9.)!=5.)||(mat.w==6.&&(mod(v,8.)!=1.||fract(v*.43)>.57))){
@@ -272,7 +272,7 @@
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
-      if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.);weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
+      if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
     delta=world-eye;
     float side=dot(delta.xz,vec2(rot.x,rot.y));
@@ -319,6 +319,7 @@
   // City night (cityactivity.js): how dark it is (0 day, 1 night), the street lighting and shop settings, and the light
   // the street lamps throw on the ground, over the same square as cityPlan.
   uniform float night,cityLighting,commerce;
+  uniform float ruin; // 0 to 1: a town let go for years (a game's ruin): moss and grass on its paving, rust on its cars, stains on its walls
   uniform sampler2D cityLight;
   uniform highp sampler2DArray uPeopleT; // the citizens' (citizens.js)
   uniform highp sampler2DArray uCarT; // the cars' pictures (carpack.js): alpha is where the paint is
@@ -493,6 +494,13 @@
             lane*=(1.-.38*crack)*(1.-.07*tyres*paved)*(1.-.12*oil*paved);
             lane=mix(lane,lane*.7,patchy*paved);
           }
+          if(ruin>0.&&kind==0){
+            // RUIN (2.13): grass and moss come in from the verge and up through the cracks; the paint is nearly gone.
+            float creep=smoothstep(-3.6,.15,edge),patchy=noise(p.xz*.055+19.)*.7+noise(p.xz*.33+5.)*.3,seam=smoothstep(.42,.5,noise(p.xz*.8+3.))*smoothstep(.5,.42,noise(p.xz*.8+3.)-.06);
+            float grow=ruin*clamp(smoothstep(.62-.5*creep,.86-.5*creep,patchy)+.55*seam*(.4+creep),0.,1.);
+            vec3 moss=mix(vec3(.2,.27,.1),vec3(.34,.36,.16),noise(p.xz*1.9))*(.8+.4*noise(p.xz*9.));
+            lane=mix(lane*(1.-.22*ruin),moss,grow*paved*road);lane=mix(lane,c,grow*.6*(1.-paved*road));
+          }
           c=mix(c,lane*det,shoulder);
           // CURB AND GUTTER (2.0): the concrete gutter pan at the kerb's foot, its joint with the asphalt, and the grime
           // that gathers in it.
@@ -520,6 +528,7 @@
             if(bkOn>.5&&urban.g*(1.-road)>.01){vec3 pn=vec3(0.,1.,0.);paving=skin(vec3(.54,.52,.48),11.,p.xz*vec2(1.,-1.),vec3(1.,0.,0.),vec3(0.,0.,-1.),pn,.5)*(.94+.1*macro)*(1.-spot);n=normalize(mix(n,flatN+pn-vec3(0.,1.,0.),urban.g*(1.-road)));}
             else n=normalize(mix(n,flatN,urban.g));hollow=mix(hollow,1.,urban.g);
           }
+          if(ruin>0.){float patchy=noise(p.xz*.07+41.)*.65+noise(p.xz*.5+9.)*.35,grow=ruin*smoothstep(.46,.7,patchy);paving=mix(paving*(1.-.2*ruin),mix(vec3(.21,.26,.11),vec3(.33,.33,.17),noise(p.xz*2.3))*det,grow*.85);}
           c=mix(c,paving,urban.g*(1.-road));
           c=mix(c,vec3(.9,.87,.71),urban.b*road*smoothstep(90.,170.,d)); // nearer, the streets have their own paint, and a texel of this is wider than a line
           c*=1.-urban.r*.39*(1.-(nature>.5?shadowAt(delta,flatN).y:0.)); // the buildings' shade beyond the shadow map
@@ -551,6 +560,21 @@
       c*=1.+fleck*(1.-smoothstep(28.,100.,d));
     }else if(kind==1){
       c=facade(c,p,n,view,weights.w,data);hollow=bkAO;light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun;
+      if(ruin>0.){
+        // RUIN (2.13): rain has run down the walls for years and green has taken hold of them; a street (its skin is asphalt: info.x is
+        // metres in from its edge) is grown over from the kerb inward and up through its cracks, and whatever lies flat gathers moss.
+        float along=dot(p.xz,vec2(.7,.71)),wallish=1.-abs(n.y),lum=dot(c,vec3(.3,.59,.11));
+        vec3 moss=mix(vec3(.17,.24,.08),vec3(.33,.36,.15),noise(p.xz*1.9+p.y))*(.8+.4*noise(p.xz*9.+p.y*7.));
+        if(weights.w>22.5&&weights.w<23.5){
+          float creep=smoothstep(3.6,-.1,data.x),patchy=noise(p.xz*.055+19.)*.7+noise(p.xz*.33+5.)*.3,sn=noise(p.xz*.8+3.),seam=smoothstep(.4,.47,sn)*smoothstep(.54,.47,sn);
+          c=mix(c*(1.-.2*ruin),moss,ruin*clamp(smoothstep(.66-.5*creep,.88-.5*creep,patchy)+.6*seam*(.35+creep),0.,1.));
+        }else{
+          float streak=noise(vec2(along*1.7,p.y*.09))*noise(p.xz*.31+p.y*.05),ivy=smoothstep(.6,.76,noise(vec2(along*.19,p.y*.13)+7.)+.25*noise(vec2(along*1.3,p.y*1.1)))*wallish;
+          c=mix(c,vec3(lum),.4*ruin);c*=1.-ruin*(.14+.45*smoothstep(.2,.7,streak)*wallish);
+          c=mix(c,moss*.8,ivy*ruin*.9);c=mix(c,mix(moss,vec3(lum)*.8,.3),ruin*.8*max(n.y,0.)*smoothstep(.5,.7,noise(p.xz*.45+2.)*.55+noise(p.xz*.07+8.)*.45));
+        }
+      }
+
     }else if(kind==10){
       vec3 w=pow(abs(n),vec3(4.));w/=max(.001,w.x+w.y+w.z);
       vec3 q=p*.7;
@@ -572,14 +596,16 @@
       // Drive materials carry specular strength, exponent, reflectivity and emission.
       // Street paint, glass and rims use a single gloss channel.
       float g=weights.y;
-      if(kind==12&&relief.x>29.5)c=pow(texture(uPeopleT,vec3(weights.zw,relief.y)).rgb,vec3(.86));
+      if(kind==12&&relief.x>29.5){c=pow(texture(uPeopleT,vec3(weights.zw,relief.y)).rgb,vec3(.86));
+        if(relief.w<-1.5){float l=dot(c,vec3(.3,.59,.11)),gore=smoothstep(.66,.8,noise(weights.zw*46.+relief.y*7.3));c=mix(vec3(l),c,.38)*vec3(.82,.92,.78);c=mix(c,vec3(.22,.04,.03),gore*.7);}} // one of the dead (games/deadfall/): grey-green, and stained
       else if(kind==12&&relief.x>19.5){
         vec4 t=texture(uCarT,vec3(weights.zw,relief.y));float metal=smoothstep(.5,.85,min(t.r,min(t.g,t.b)))*(1.-t.a);
         if(relief.x>23.5&&relief.x<24.5){if(t.a<.45)discard;t.a=0.;metal=0.;} // lettering: only its letters
         c=mix(t.rgb,colour*t.r*1.12,t.a);g=relief.x<20.5?mix(mix(.12,.8,metal),.62,t.a):relief.x<21.5?mix(.06,.7,metal):g;
+        if(ruin>0.){float r=noise(p.xz*1.9+p.y*2.7)*.62+noise(p.xz*9.+p.y*6.)*.38,k=ruin*smoothstep(.3,.62,r);c=mix(c*(1.-.35*ruin),vec3(.31,.15,.07)*(.65+.7*noise(p.xz*23.+p.y*17.)),k*.9);g*=1.-ruin*.85;} // RUIN: rust, and no shine left
       }
       vec4 finish=kind==7?weights:vec4(g,18.+110.*g,g*g*.82,0.);
-      float e=kind==12?weights.x:0.;
+      float e=kind==12?weights.x:0.;if(ruin>0.&&kind==12)e=0.;
       if(finish.x+finish.z>0.){
         if(dot(n,view)<0.)n=-n;
         float nl=max(dot(n,sun),0.),nv=clamp(dot(n,view),0.,1.);
@@ -877,7 +903,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','ruin'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1121,6 +1147,9 @@
       let bus=o.transit,tram=null;
       if(o.transit.length){const b=[],t=[];const n=root.OzoneCityActivity.RIDE;for(let i=0;i<o.transit.length;i+=n)(o.transit[i+4]>15.5?t:b).push(...o.transit.subarray(i,i+n));bus=new Float32Array(b);tram=new Float32Array(t);}
       const none=new Float32Array(0),data={cars:o.cars,people:o.people,bus,tram:tram||none,parked:o.parked,lamps:o.lamps,balcony:o.balcony||none,awning:o.awning||none,unit:o.unit||none,planter:o.planter||none};
+      // LED (2.13): people a game moves itself (render.led: x, y, z, heading, look, state for each, as the street's own; 20π on the
+      // heading makes one of them one of the dead, 40π a large one). They are drawn with the rest.
+      const led=render.led;if(led&&led.length){const a=new Float32Array(data.people.length+led.length);a.set(data.people);a.set(led,data.people.length);data.people=a;}
       const packed=!!(pack&&pack.on),folkOn=!!(crowd&&crowd.on),walkers=data.people;
       if(folkOn)data.people=none;else if(CZ){data.people=walkers.slice();for(let i=4;i<walkers.length;i+=root.OzoneCityActivity.STRIDE)data.people[i]%=64;} // the drawn person knows a variant only
       if(packed)packed_(data,ex,ez,none);
@@ -1209,7 +1238,7 @@
       if(s.agl<140)flock.update(dt,[s.x,s.y,s.z],Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30));else if(flock.birds.length&&s.agl>300){flock.birds.length=0;flock.groups.length=0;}
       airAt+=dt;if(airAt<.5&&airAt>=0)return;airAt=0;
       const REACH={plume:5200,cloud:5200,steam:150,fire:170};
-      fx.emitters(works?works.fx.filter(e=>!(e.prop&&e.prop.off)&&Math.hypot(e.x-s.x,e.z-s.z)<REACH[e.kind]).map(e=>({kind:e.kind,x:e.x,z:e.z,y:e.at??groundY(e.x,e.z)+e.y})):[]);
+      fx.emitters(works?works.fx.filter(e=>!(e.prop&&e.prop.off)&&Math.hypot(e.x-s.x,e.z-s.z)<REACH[e.kind]).map(e=>({kind:e.kind,x:e.x,z:e.z,y:e.at??groundY(e.x,e.z)+e.y})).concat(render.emitters||[]):render.emitters||[]);
     }
     /** A piece of the furniture is gone from its square; what was in it comes out. */
     function broken(ref){
@@ -1324,7 +1353,7 @@
         }
         const who=b.kind==='person'&&CZ?CZ.of(b.variant):-1;
         if(who>=0&&crowd&&crowd.on&&crowd.people[who]){ // whoever it was
-          gl.uniform1i(U.kind,12);crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
+          gl.uniform1i(U.kind,12);crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],b.dead||0,b.variant,b.phase]),gl.DYNAMIC_DRAW);
           crowdPictures();crowdLevel(crowd.people[who],0,crowdOne,0,1);continue;
         }
         const m=wreckMesh(b.kind==='bus'?'bus':b.kind);
@@ -1727,7 +1756,7 @@
       // A knock shakes the view (islandtravel.js impulse: s.shake), more in the chase view than from the cab.
       const shake=s.mode==='drive'?(s.shake||0)*(showVehicle?.45:.16):0,jx=shake*Math.sin(time*.071)*Math.sin(time*.013),jy=shake*.6*Math.sin(time*.093);
       // On foot seen from behind (2.0): the eye some 4 m back and a little above the head, drawn in where a wall is nearer.
-      const back=showWalker?walkerBack(s,aim,boom||4.2):0,level=boom?back*Math.cos(pitch):back,side=boom?Math.min(.34,back*.14):0;
+      const back=showWalker?walkerBack(s,aim,boom||4.2):0,level=boom?back*Math.cos(pitch):back,side=boom?s.shoulder??Math.min(.34,back*.14):0;
       const ex=s.x-(showVehicle?trail:level)*Math.sin(aim)+side*Math.cos(aim)+jx,ez=s.z+(showVehicle?trail:level)*Math.cos(aim)+side*Math.sin(aim);
       const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,surface.sample(ex,ez).y+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
@@ -1811,6 +1840,7 @@
       gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
       gl.uniform1f(U.daylight,sky?.day??1);
+      if(render.ruin!==render.ruinSet){render.ruinSet=render.ruin;gl.uniform1f(U.ruin,render.ruin||0);} /* a game's town let go (games/deadfall/) */
       if(render.lampsAt!=null){gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting*render.lampsAt:0);if(render.lampsAt===1)render.lampsAt=null;} /* a game may dim the town's lamps */
       {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
@@ -1883,10 +1913,13 @@
   }
   let activeDialog=null;
   const FOV_Y=2*Math.atan(1/1.45); // the lens of the vertex shader (1.45)
-  /* play: a game played in the city (games/pigeoncity/): { cast: which citizen the player is (citizens.js CAST), vehicle, sky, at:
+  /* play: a game played in the city (games/pigeoncity/, games/deadfall/): { cast: which citizen the player is (citizens.js CAST), vehicle, sky, at:
    *  (surface) → { x, z, yaw, mode }, on(type, detail), tick(state), menu(), paused }. Only Walk, Drive and Fly are left to choose; nothing is kept.
    *  Also, if it has them: frame(dt, s, render) before each picture; chart(ctx, s) draws the small map and map() is a press on it; key(event)
-   *  → taken; near(x, z, r) → others to talk to. Someone with `who` and `script` (→ a talk as citypeople.js makes) says that. */
+   *  → taken; near(x, z, r) → others to talk to. Someone with `who` and `script` (→ a talk as citypeople.js makes) says that.
+   *  Deadfall's (2.13): ruin (0–1: the town let go, islandtravel.js wild and the shader's `ruin`), aim (the view is the way one faces: no
+   *  going round the player), modes (those offered), can(mode, s) → false refuses a change. The renderer takes render.led (people the game
+   *  moves, the dead among them) and render.emitters (its fires and smoke); s.shoulder sets the eye to one side of the player. */
   function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
@@ -2002,7 +2035,7 @@
     activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
-    const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
+    const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0,ruin:play?.ruin||0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
     d.travel={s,ctl,surface}; // for the console and the browser checks
     if(start){
       ctl.place(start.x,start.z,start.agl);
@@ -2161,7 +2194,7 @@
         syncFlight();
       }
     },{passive:false,signal:events.signal});
-    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{if(play?.lane&&b.dataset.mode==='drive'&&s.mode!=='drive'){const q=play.lane(surface,s,render.life);if(q){s.x=q.x;s.z=q.z;s.yaw=q.yaw;}}ctl.mode(b.dataset.mode);s.orbit=0;fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
+    for(const b of d.querySelectorAll('[data-mode]'))b.onclick=()=>{if(play?.can&&b.dataset.mode!==s.mode&&!play.can(b.dataset.mode,s))return;if(play?.lane&&b.dataset.mode==='drive'&&s.mode!=='drive'){const q=play.lane(surface,s,render.life);if(q){s.x=q.x;s.z=q.z;s.yaw=q.yaw;}}ctl.mode(b.dataset.mode);s.orbit=0;fast=false;clear();if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     let full=true,chase=true;
     s.seeWalker=store.get('ozone.islandSeeWalker')==='1';if(play){s.boom=2.7;s.orbit=0;}
     function toggleChase(){
@@ -2364,7 +2397,7 @@
     canvas.oncontextmenu=e=>e.preventDefault();
     // Looking about. In a game's third person the camera goes round the player instead: under way, they keep to their course while it
     // does and it comes back behind them when let go; standing still, the next step is away from the camera. Two fingers or the wheel: nearer, farther.
-    const round=()=>!!play&&(s.mode==='walk'&&s.seeWalker||s.mode==='drive'&&chase)&&!s.through,going=()=>!!(forward||side||keys.size||s.mode==='drive'||Math.abs(s.speed)>.3);
+    const round=()=>!!play&&!play.aim&&(s.mode==='walk'&&s.seeWalker||s.mode==='drive'&&chase)&&!s.through,going=()=>!!(forward||side||keys.size||s.mode==='drive'||Math.abs(s.speed)>.3);
     let orbitAt=0,second=null;
     function lookBy(dx,dy){
       if(round()&&going()){s.orbit=Math.atan2(Math.sin((s.orbit||0)+dx),Math.cos((s.orbit||0)+dx));orbitAt=performance.now();}else s.yaw+=dx;
@@ -2439,7 +2472,7 @@
       if(e.metaKey||e.ctrlKey||e.altKey)return;
       if(talkKey(e)||play?.key?.(e)){e.preventDefault();e.stopPropagation();return;}
       // 1 Walk · 2 Fly · 4 Drive, as in Studio and on a planet (controls.js); an island has no orbit.
-      {const next=NAV.modeForKey(e.code,ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
+      {const next=NAV.modeForKey(e.code,play?.modes||ISLAND_MODES);if(next){e.preventDefault();e.stopPropagation();if(!e.repeat&&next!==s.mode)d.querySelector('[data-mode="'+next+'"]')?.click();return;}}
       if(play){if(['KeyN','KeyV','KeyC','KeyH'].includes(e.code))return;if(e.code==='Escape'){e.preventDefault();e.stopPropagation();if(!e.repeat)play.menu?.();return;}}
       if(e.code==='KeyL'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleLook();return;}
       if(s.mode==='walk'&&e.code==='KeyV'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleChase();return;}
@@ -2487,7 +2520,7 @@
       // sticks, triggers and buttons to the same axes, and its bumpers step through Walk, Fly and Drive.
       const AR=NAV.arrows(s.mode,down('ArrowRight')-down('ArrowLeft'),down('ArrowUp')-down('ArrowDown'));
       const gp=root.OzoneGamepad?root.OzoneGamepad.read(s.mode,time):null;
-      if(gp&&gp.step){const next=NAV.cycleMode(ISLAND_MODES,s.mode,gp.step);if(next!==s.mode)d.querySelector('nav [data-mode="'+next+'"]')?.click();}
+      if(gp&&gp.step){const next=NAV.cycleMode(play?.modes||ISLAND_MODES,s.mode,gp.step);if(next!==s.mode)d.querySelector('nav [data-mode="'+next+'"]')?.click();}
       if(gp&&(gp.turn||gp.pitch)){
         if(s.mode!=='drive')s.yaw+=gp.turn*NAV.PAD_LOOK*dt;
         s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch+gp.pitch*NAV.PAD_LOOK*NAV.PAD_PITCH*dt));
@@ -2637,7 +2670,8 @@
       d.classList.add('is-game');
       for(const q of ['.fast','.village','.tour','.routes','.chase','.keys-toggle','.detail','.sky-select','aside','.zoom','.vehicle-picker','.flight-settings','.city-open','.hint','output'])$(q).classList.add('put-away');
       if(play.sky&&AM?.byId(play.sky)){skySelect.value=play.sky;skySelect.onchange?.();}
-      render.onHits=(hits,by)=>play.on?.('hits',{hits,by});
+      render.onHits=(hits,by)=>play.on?.('hits',{hits,by});render.ruin=play.ruin||0;
+      if(play.modes)for(const b of d.querySelectorAll('[data-mode]'))if(!play.modes.includes(b.dataset.mode))b.classList.add('put-away');
       const at=play.at(surface);chart.setAttribute('aria-label','Open the map');arrive({mode:at.mode||'walk',x:at.x,z:at.z,yaw:at.yaw,pitch:-.12,...(at.y!=null?{y:at.y}:{})});if(fleet)selectVehicle(s.vehicleId);
     }
     if(resume)arrive(resume); // where this island was left (Resume, from Home or the creator)

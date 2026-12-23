@@ -1,11 +1,9 @@
 # Deadfall: sources
 
-- `zombie.glb` — the rigged zombie. Supplied by the project owner as "Rigged zombie – procedural character prototype":
-  original procedural geometry, skeletal rig and motion, with no external mesh or image assets (its build script generated
-  every vertex, texture and clip). This is the package's reduced version (`zombie_lod1.glb`): 4,846 vertices, 8,222
-  triangles, 23 joints, clips Idle, Shamble, Walk, Run, Attack, HitReaction, Stumble, Death, Crawl, Rise. Y up, +Z forward,
-  metres, about 1.79 m tall.
-- `rifle.webp` — the first-person rifle and hands. Supplied by the project owner as a picture with a transparent
-  background; trimmed and re-encoded here.
 - `logo.webp` — the Deadfall logo. Supplied by the project owner (transparent background); resized and re-encoded here.
-- `sky.js` — the animated sky behind the logo: written for this game (a fragment shader; no images).
+- `sky.js` — the animated sky behind the logo and the lobby: written for this game (a fragment shader; no images).
+- Everything else is the engine's: the island and its town are generated (`island.js`, `city.js`), the dead and the two other
+  groups are the city's own modelled citizens (`citizens.js`, `library/people.bin`) drawn with a different pose and tint, the
+  wrecks are its cars (`library/cars.bin`), and the props (crates, sandbags, the transmitter) are built in `shapes.js`.
+- The sounds are synthesised in `play.js` (WebAudio; no samples).
+- The story, the names and the text are written for this game (`story.js`).

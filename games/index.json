@@ -1,5 +1,5 @@
 {
-  "about": "The games played on OZONE terrain. Each has a folder of its own, games/<id>/: its own page (index.html, made by tools/build-game-page.mjs), its code, its data and levels/ (games/README.md). The game browser (games/index.html) lists what is here.",
+  "about": "The games played on OZONE terrain. Each has a folder of its own, games/<id>/: its own page (index.html, made by tools/build-game-page.mjs, or written by hand), its code, its data and levels/ (games/README.md). The game browser (games/index.html) lists what is here.",
   "games": [
     {
       "id": "botanyblast",
@@ -35,14 +35,15 @@
       "dir": "games/deadfall/",
       "page": "deadfall/",
       "levels": "games/deadfall/levels/index.json",
-      "blurb": "First person, at dusk, under a red moon: the dead come over the ground in waves. Put them down before they reach you.",
+      "blurb": "Two winters after the timber came ashore. An island let go to ruin: the dead in its streets, two rival groups of the living, things left behind to find, and seven jobs that end at a boat.",
       "tags": [
-        "Shooter",
-        "First person",
-        "Waves"
+        "Survival",
+        "Open island",
+        "Shooter"
       ],
       "logo": "games/deadfall/logo.webp",
-      "sky": "games/deadfall/sky.js"
+      "sky": "games/deadfall/sky.js",
+      "counts": "A numbered island: the same number, the same island"
     },
     {
       "id": "pigeoncity",

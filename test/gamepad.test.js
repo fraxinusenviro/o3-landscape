@@ -39,7 +39,7 @@ test('the reader: no pad is idle, a bumper is a step once, and one frame is one 
 });
 test('each renderer reads the pad beside its keys, and none of them makes up key events', () => {
   const app = fs.readFileSync('app.js', 'utf8'), pv = fs.readFileSync('planetview.js', 'utf8'), fl = fs.readFileSync('islandflight.js', 'utf8'), dr = fs.readFileSync('drive.js', 'utf8');
-  assert.ok(app.includes('GP.read(S.mode,S.frame)') && app.includes("OzoneControls.arrows(S.mode,")); assert.ok(pv.includes('GP.read(cam.mode, last)') && pv.includes('NAV.PAD_LOOK')); assert.ok(fl.includes('root.OzoneGamepad.read(s.mode,time)') && fl.includes('NAV.arrows(s.mode,') && fl.includes('NAV.cycleMode(ISLAND_MODES'));
+  assert.ok(app.includes('GP.read(S.mode,S.frame)') && app.includes("OzoneControls.arrows(S.mode,")); assert.ok(pv.includes('GP.read(cam.mode, last)') && pv.includes('NAV.PAD_LOOK')); assert.ok(fl.includes('root.OzoneGamepad.read(s.mode,time)') && fl.includes('NAV.arrows(s.mode,') && fl.includes('NAV.cycleMode(play?.modes||ISLAND_MODES'));
   assert.ok(dr.includes('S.pad || {}')); for (const src of [app, pv, fl, dr, fs.readFileSync('gamepad.js', 'utf8')]) assert.ok(!/new KeyboardEvent|dispatchEvent\(new Event\('key/.test(src));
   assert.ok(pv.includes('window.OzoneGamepad, g = GP && !MAP.open') && fl.includes('root.OzoneGamepad?') && app.includes('if(!GP||!C||!C.padInput'), 'each goes on without gamepad.js');
   assert.ok(pv.includes('NAV.LOOK_LOCK') && fl.includes('NAV.LOOK_LOCK'), 'pointer-lock look at the shared sensitivity');

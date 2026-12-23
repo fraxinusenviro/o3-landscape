@@ -11,7 +11,7 @@ test('the key tips of each environment name its own modes with their keys', () =
 });
 test('the three renderers read the shared controls and keep no copy of their own', () => {
   const app = fs.readFileSync('app.js', 'utf8'), pv = fs.readFileSync('planetview.js', 'utf8'), fl = fs.readFileSync('islandflight.js', 'utf8'), tr = fs.readFileSync('islandtravel.js', 'utf8');
-  assert.ok(app.includes("OzoneControls.tips('studio',S.mode)")); assert.ok(pv.includes("NAV.tips('planet',cam.mode)") && pv.includes('NAV.modeForKey(k)') && pv.includes('EYE = NAV.EYE')); assert.ok(fl.includes("NAV.tips('island',s.mode)") && fl.includes('NAV.modeForKey(e.code,ISLAND_MODES)'));
+  assert.ok(app.includes("OzoneControls.tips('studio',S.mode)")); assert.ok(pv.includes("NAV.tips('planet',cam.mode)") && pv.includes('NAV.modeForKey(k)') && pv.includes('EYE = NAV.EYE')); assert.ok(fl.includes("NAV.tips('island',s.mode)") && fl.includes('NAV.modeForKey(e.code,play?.modes||ISLAND_MODES)'));
   assert.ok(!/setMode\('orbit'\); else if \(k === '2'\)/.test(pv), 'the planet no longer has number keys of its own'); assert.ok(!pv.includes('0.0042') && !/\[12,\s*62,\s*130\]/.test(pv) && !/\[12,\s*62,\s*130\]/.test(tr), 'no second copy of the look or flight speeds');
   assert.ok(!fl.includes("s.mode==='drive'&&fast"), 'Shift does not brake a vehicle on an island');
 });

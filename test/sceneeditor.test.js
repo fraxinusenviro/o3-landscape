@@ -85,7 +85,7 @@ test('wiring: loaded after the Scene Designer, cached, off in a game page; reuse
   assert.ok(src.includes('!document.documentElement.dataset.kiosk && !window.OZONE_GAME'), 'a game page gets the core only'); assert.ok(read('sceneeditor.css').includes('body[data-play] .ozse'));
   assert.ok(!/getContext\(['"]webgl/.test(src) && !src.includes('createProgram'), 'no renderer of its own');
   for (const s of ['so.place(', 'so.arm(', 'so.select(', 'so.duplicate(', 'so.remove(', 'undoAny()', 'redoAny()', 'so.setRules(', 'so.setErase(', 'so.frame(', 'U.emptyScene(', 'A.thumbs.begin(', 'A.thumbs.want(', 'P.exportFile(', "SH.register({ id: 'scene'"]) assert.ok(src.includes(s), s);
-  for (const g of ['botanyblast', 'acornalley', 'deadfall']) assert.ok(read('games/' + g + '/index.html').includes('src="sceneeditor.js"'), g + ' page is in step');
+  for (const g of ['botanyblast', 'acornalley']) assert.ok(read('games/' + g + '/index.html').includes('src="sceneeditor.js"'), g + ' page is in step');
   const so = read('sceneobjects.js'); assert.ok(so.includes("document.body.dataset.env === 'scene'") && so.includes('SE.takeAsset(asset)'));
   const pw = read('procworld.js'); assert.ok(pw.includes("o.landform === 'gentle' ? 'gentle' : 'flat'") && pw.includes('!editor) SH.setDesignEnvironment(\'objects\''));
   assert.ok(read('shell.js').includes("{ label: 'Scene Editor', act: () => OzoneSceneEditor.enter() }"), 'Studio’s environment menu reaches it');

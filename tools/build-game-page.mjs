@@ -15,8 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 export const GAMES = [{ id: 'botanyblast', title: 'Botany Blast', splash: 'light', description: 'Botany Blast: find the plants of Nova Scotia hidden across real landscapes. Each find shows a species card and joins your list.' },
-  { id: 'acornalley', title: 'Acorn Alley', splash: 'dark', description: 'Acorn Alley: a maze chase on the roads of a real Nova Scotia landscape. Gather the acorns before the raccoons catch you.' },
-  { id: 'deadfall', title: 'Deadfall', splash: 'dark', sky: true, description: 'Deadfall: a first-person stand against waves of the dead, on a real Nova Scotia landscape.' }];
+  { id: 'acornalley', title: 'Acorn Alley', splash: 'dark', description: 'Acorn Alley: a maze chase on the roads of a real Nova Scotia landscape. Gather the acorns before the raccoons catch you.' }];
 
 /** The game's page from the explorer's index.html (a string): pure, so the test can compare. */
 export function buildGamePage(html, game) {

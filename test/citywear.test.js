@@ -69,6 +69,6 @@ test('the face on the card is the person on the sidewalk: the shader’s own clo
 });
 test('the page: the new files are listed; the BMW is gone from every list; the planet tells which biome one is in', () => {
   const html = read('index.html'), sw = read('sw.js'); for (const f of ['citywear.js', 'cityfx.js', 'cityportrait.js']) assert.ok(html.includes(`<script src="${f}" defer>`) && sw.includes(`'./${f}'`), f); assert.ok(html.indexOf('citywear.js') < html.indexOf('cityworks.js'));
-  for (const f of ['index.html', 'sw.js', 'drive.js', 'planetdrive.js', 'planetview.js', 'islandflight.js', 'games/deadfall/index.html']) assert.ok(!/bmw|ownvehicle\.js/i.test(read(f)), f);
+  for (const f of ['index.html', 'sw.js', 'drive.js', 'planetdrive.js', 'planetview.js', 'islandflight.js', 'games/botanyblast/index.html']) assert.ok(!/bmw|ownvehicle\.js/i.test(read(f)), f);
   assert.match(read('planetview.js'), /id="gvBiomeHere"/); assert.match(read('planetview.js'), /hudFeed\(ll, id, hr\); biomeHere\(u, id\);/);
 });

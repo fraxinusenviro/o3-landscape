@@ -113,6 +113,9 @@
     const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[];
     // Soften regional raster boundaries without moving water or the drainage model.
     const offset=PW.makeNoise(p.seed+419);
+    // RUIN (2.13, games/deadfall/): a town nobody has kept for years. wild(x, z), 0 to 1, is how far the ground has taken a street
+    // back there: grass comes in from the verges, over the kerbs and, in places, across the carriageway.
+    const ruin=clamp(opts.ruin||0,0,1),wild=(x,z)=>ruin?ruin*clamp(.42+.9*offset(x*.017+31,z*.017-17)+.4*offset(x*.09-5,z*.09+11),0,1):0;
     function cover(x,z,k){
       if(!g.biome[k])return 0;
       const scale=g.cell*.82;
@@ -454,10 +457,11 @@
     function turf(x,z,o){
       const a=sample(x,z,turfAt),name=I.names[a.biome],town=urban(x,z);
       o.y=a.ground-.02;
-      o.clear=Math.min(a.road-(a.kerbed||town?2.75:.75),a.river-.35,(-a.depth-.05)*6);
-      const T=town&&name==='meadow'?hardscape(x,z)?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
+      const w=wild(x,z),edge=a.kerbed||town?2.75:.75;
+      o.clear=Math.min(a.road-(edge-(edge+3.6)*w*w),a.river-.35,(-a.depth-.05)*6);
+      const T=town&&name==='meadow'?hardscape(x,z)&&w<.5?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
       o.kind=-1;o.den=0;
-      if(!T||a.depth>.4||a.road<-1.5||floored(x,z))return o;
+      if(!T||a.depth>.4||a.road<-1.5-3*w||floored(x,z))return o;
       o.kind=T[0];o.dry=T[2];o.wall=blocked(x,z,3.5);
       o.den=T[1]*clamp(.85+.45*offset(x*.045,z*.045)+.22*offset(x*.21+7,z*.21),.25,1.25);
       return o;
@@ -550,7 +554,7 @@
         const x=(u+mix(u,v,11))*.5,z=(v+mix(u,v,12))*.5;
         sample(x,z,a);
         const [woods,heath,rock,sand]=materials[a.biome];
-        if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)||blocked(x,z,.3)||floored(x,z))continue;
+        if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)*(1-2.2*wild(x,z)**2)||blocked(x,z,.3)||floored(x,z))continue;
         const patch=offset(x/4,z/4);
         if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
         const wet=['marsh','saltmarsh','fen','floodplain'].includes(I.names[a.biome]);
@@ -600,9 +604,10 @@
         const [woods,heath,rock,sand]=materials[a.biome],r=mix(u,v,33);
         let kind=0,density=0,scale=1;
         if(a.road<.45){
-          if(a.paved||(a.kerbed&&a.road>-.2))continue;
-          density=.92;scale=a.road>-.45?1.24:.88;
-        }else if(a.road<2.7&&a.kerbed)continue;
+          const w=wild(x,z);
+          if(w<.5&&(a.paved||(a.kerbed&&a.road>-.2)))continue;
+          density=a.paved?.5*w:.92;scale=a.road>-.45?1.24:.88;if(a.paved)kind=r<.2*w?3:r<.34*w?1:0;
+        }else if(a.road<2.7&&a.kerbed&&wild(x,z)<.4)continue;
         else if(rock||sand||a.river<1.35){
           density=rock?.39:sand?.066:.52;scale=rock?1.42:sand?.63:1.2;
         }else if(woods){

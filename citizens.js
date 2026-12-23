@@ -156,6 +156,7 @@
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
   float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
+  float gDead=0.; // 1: one of the dead (games/deadfall/; islandflight.js sets it from the instance): arms out, the head gone to one side
   vec2 gKnee[2],gFoot[2];
   vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
   float hang(vec2 v){return atan(v.x,-v.y);}
@@ -200,6 +201,10 @@
       }
     }
     if(style==1.&&state>-1.4)for(int s=0;s<2;s++){gArm[s]=gArm[s]*.4+1.05;gFore[s]=.35+.1*sin(now*1.3+float(s));gLean=-.13;}
+    if(gDead>.5&&state>-1.4){
+      for(int s=0;s<2;s++){gArm[s]=gArm[s]*.3+(s==0?1.2:.86)+.1*sin(now*1.7+v+2.*float(s));gFore[s]=.28+.16*sin(now*1.3+float(s)+v);gOut[s]=.06+.1*fract(v*.61+float(s)*.3);}
+      gLean=-.19;gTilt=.36*sin(v*1.7);gNod=.2;gLook=.22*sin(now*.7+v);gRoll+=.06*sin(now*2.1+v);gSway+=.02*sin(now*1.6+v);
+    }
   }
   void bone(int k,inout vec3 q,inout vec3 n){
     if(k>5){

@@ -687,7 +687,7 @@
       if(finished)seen=mix(finishLight,enc(uFogC),fogK);
       else if(water)seen=mix(c*sceneLight*mix(.72,1.,shade),haze,fogK);
       else seen=enc(mix(pow(max(c,0.),vec3(2.2))*lit(n,max(dot(n,sun),0.),shade,hollow),uFogC,fogK));
-      if(bkGlass>0.)seen=mix(seen,mix(bkRefl+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
+      if(bkGlass>0.)seen=mix(seen,mix(min(bkRefl,vec3(1.5))+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
     frag=vec4(seen+glow*(1.-fogK*.8),1.);
   }`;

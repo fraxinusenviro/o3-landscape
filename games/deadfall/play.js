@@ -100,7 +100,7 @@
     function hurt(n, why) { if (ended || over) return; snd.hurt(); UI.pain.classList.remove('on'); void UI.pain.offsetWidth; UI.pain.classList.add('on'); dirty = true; if (R.hurt(G, n)) die(why); }
     function die(why) {
       const lost = R.death(G).lost, n = sheet('You went down', 'dark'); n.append(el('small', '', why === 'shot' ? 'Shot' : 'Pulled down'), el('h2', '', 'You went down'), el('p', '', pick(T.NOTES.dead)), el('p', 'dim', (lost ? fmt(lost) + ' points lost. ' : '') + 'Half your ammunition and some of what you carried are gone.')); const b = button('Get up', 'go', close); b.dataset.first = 1; n.append(b);
-      panel(n, { esc: false, onclose() { if (s.mode !== 'walk') d.querySelector('[data-mode=walk]')?.click(); s.x = home.x; s.z = home.z; s.y = y(home.x, home.z) + 1.7; s.yaw = home.h + Math.PI / 2; Z.length = 0; for (const N of plan.nests) N.live = null; G.hour = (G.hour + 3) % 24; for (const k in G.standing) if (G.standing[k] < -24) G.standing[k] = -20; for (const m of men) m.angry = 0; save(); } });
+      panel(n, { esc: false, onclose() { if (s.mode !== 'walk') d.querySelector('[data-mode=walk]')?.click(); s.x = home.x; s.z = home.z; s.y = y(home.x, home.z) + 1.7; s.yaw = home.h + Math.PI / 2; Z.length = 0; for (const N of plan.nests) N.live = null; G.hour = (G.hour + 3) % 24; skyT = 9; for (const k in G.standing) if (G.standing[k] < -24) G.standing[k] = -20; for (const m of men) m.angry = 0; save(); } });
     }
 
     /* ---- the other two groups */

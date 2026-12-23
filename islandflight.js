@@ -559,7 +559,7 @@
       float fleck=(noise(p.xz*2.6+p.y*3.)-.5)*.46+(noise(p.xy*12.)-.5)*.27;
       c*=1.+fleck*(1.-smoothstep(28.,100.,d));
     }else if(kind==1){
-      c=facade(c,p,n,view,weights.w,data);hollow=bkAO;light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun;
+      vec3 lit0=glow;c=facade(c,p,n,view,weights.w,data);glow=mix(glow,lit0,min(ruin*1.2,1.));hollow=bkAO; // nobody is home in a town let golight=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun;
       if(ruin>0.){
         // RUIN (2.13): rain has run down the walls for years and green has taken hold of them; a street (its skin is asphalt: info.x is
         // metres in from its edge) is grown over from the kerb inward and up through its cracks, and whatever lies flat gathers moss.

@@ -2715,6 +2715,12 @@ core tested in `test/acorn.test.js`.
 
 ## Deadfall: an island two winters after it was cut off (`games/deadfall/`)
 
+**The player's figure.** The player is a rigged figure with clips for what is done with a weapon (`figures/survivor.glb`:
+KayKit's hooded rogue, CC0, packed by `tools/pack-kaykit.py`). Its legs keep the engine's gait; from the spine up the game lays
+a hold (a long gun in both hands, a pistol brought up when aimed) and a single act (a shot, a blow, a reload, a throw, a flinch)
+over it (`figure.js` `skin(…, over)`), and what is held is drawn at the right hand's slot joint (`play.figure`, `s.slots`,
+a mover's `axes` in `islandflight.js`). A city citizen stands in until the file is read.
+
 *(A wave shooter in the explorer until 2.13.0, and Zombie Ridge before that; `games/zombieridge/` still sends you on.)*
 Deadfall is now an open island on a page of its own, on the same path as Pigeon City: a generated island with a town on
 it (`island.js`, `city.js`), which nobody has kept for two winters.

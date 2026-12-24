@@ -146,7 +146,19 @@
   }
   // The pose from a blend of clips ([clip, time, weight]…), then the joints' matrices, then every vertex into M.out. `ik`, if
   // given, bends limbs to reach targets after the clips have posed them (see reach).
-  function skin(M, blend, jointsOnly, ik, loose) {
+  // `over`: clips laid on top of the blend ([{ clip, time, weight, mask }]): each turns the joints its mask names (all, with none)
+  // towards its own pose by its weight, so the arms can aim while the legs go on walking.
+  function layer(M, { clip, time, weight, mask }) {
+    if (!clip || !(weight > 1e-3)) return; const N = M.N, A = M.pose[0], P = M.pose[3] || (M.pose[3] = { t: new Float32Array(N * 3), r: new Float32Array(N * 4), s: new Float32Array(N * 3) }), w = Math.min(1, weight);
+    sample(M, clip, Math.min(time, clip.dur), P);
+    for (let i = 0; i < N; i++) { if (mask && !mask[i]) continue; const o = i * 4, p = i * 3; let d = 0, l = 0;
+      for (let c = 0; c < 3; c++) { A.t[p + c] += (P.t[p + c] - A.t[p + c]) * w; A.s[p + c] += (P.s[p + c] - A.s[p + c]) * w; }
+      for (let c = 0; c < 4; c++) d += A.r[o + c] * P.r[o + c]; const sg = d < 0 ? -w : w;
+      for (let c = 0; c < 4; c++) { A.r[o + c] = A.r[o + c] * (1 - w) + P.r[o + c] * sg; l += A.r[o + c] * A.r[o + c]; } l = Math.sqrt(l) || 1; for (let c = 0; c < 4; c++) A.r[o + c] /= l; }
+  }
+  /** The joints at and under the ones a pattern names: 1 for each, for a layer's mask. */
+  function maskFrom(M, re) { const m = new Uint8Array(M.N); for (const i of M.order) if (re.test(M.names[i]) || (M.parent[i] >= 0 && m[M.parent[i]])) m[i] = 1; return m; }
+  function skin(M, blend, jointsOnly, ik, loose, over) {
     const N = M.N, live = blend.filter((b) => b[2] > 1e-3), total = live.reduce((s, b) => s + b[2], 0) || 1, A = M.pose[0];
     live.forEach((b, k) => sample(M, b[0], b[1], M.pose[k]));
     if (live.length > 1) { const w0 = live[0][2] / total;
@@ -154,7 +166,7 @@
       for (let i = 0; i < N; i++) { const o = i * 4, q0 = [A.r[o], A.r[o + 1], A.r[o + 2], A.r[o + 3]], q = [q0[0] * w0, q0[1] * w0, q0[2] * w0, q0[3] * w0];
         for (let k = 1; k < live.length; k++) { const B = M.pose[k].r, w = live[k][2] / total, sg = q0[0] * B[o] + q0[1] * B[o + 1] + q0[2] * B[o + 2] + q0[3] * B[o + 3] < 0 ? -w : w; for (let c = 0; c < 4; c++) q[c] += B[o + c] * sg; }
         const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; for (let c = 0; c < 4; c++) A.r[o + c] = q[c] / l; } }
-    if (loose && loose.amp > 1e-3) swingMore(M, loose); world(M); if (loose && loose.amp > 1e-3) spread(M, loose); if (ik) for (const limb of ik) reach(M, limb);
+    if (loose && loose.amp > 1e-3) swingMore(M, loose); if (over) for (const o of over) layer(M, o); world(M); if (loose && loose.amp > 1e-3) spread(M, loose); if (ik) for (const limb of ik) reach(M, limb);
     finishSkin(M, jointsOnly);
   }
   /* ---------------------------------------------------------------- a looser gait, for every figure
@@ -257,13 +269,13 @@
 
   /* ---------------------------------------------------------------- drawing */
   // Match the lead foot of both clips, including models with only a walk.
-  function poseGait(M, gait) {
-    const { idle, walk, run = walk } = M.clips;
-    const { phase, amp, idleT } = gait, blend = run === walk ? 0 : gait.run;
+  function poseGait(M, gait, over) {
+    const { idle, run: run0 = M.clips.walk } = M.clips, walk = gait.back && M.clips.back || M.clips.walk, run = gait.back && M.clips.back ? walk : run0; // walking backwards, where it has the clip
+    const { phase, amp, idleT } = gait, blend = run === walk ? 0 : gait.run, held = over ? Math.min(1, over.reduce((a, o) => Math.max(a, o.weight || 0), 0)) : 0;
     const time = clip => ((phase + (clip.lead || 0)) % 1) * clip.dur;
     const t = idleT % idle.dur;
     skin(M, [[idle, t, 1 - amp], [walk, time(walk), amp * (1 - blend)], [run, time(run), amp * blend]],
-      false, null, { amp, run: blend, idle, t });
+      false, null, { amp: amp * (1 - held), run: blend, idle, t }, over);
     // Clip blending can leave both soles a few centimetres above the floor.
     // Plant the lower one while walking and preserve flight in a running step.
     let sole = Infinity;
@@ -359,6 +371,6 @@
   const el = document.getElementById('avatarFigure');
   if (el) { el.textContent = ''; for (const id in FIGURES) { if (FIGURES[id].hidden) continue; const o = document.createElement('option'); o.value = id; o.textContent = FIGURES[id].name; el.append(o); }
     el.addEventListener('change', (e) => { Promise.resolve(setFigure(e.target.value)).then((ok) => { if (ok === false) return; const t = document.getElementById('avatarToggle'); if (t && !t.checked && S.mode === 'walk') t.click(); showToast(FIGURES[FIG.id].name); }); }); }
-  window.OzoneFigure = { poseGait, get current() { return FIG.models[FIG.id]; }, FIGURES, parse: parseFigure, skin, upload, limbsOf, ride, seatPose };
+  window.OzoneFigure = { poseGait, get current() { return FIG.models[FIG.id]; }, FIGURES, parse: parseFigure, skin, upload, limbsOf, ride, seatPose, maskFrom };
   if (window.TerrainExplorer) window.TerrainExplorer.figure = { state: FIG, figures: FIGURES, setFigure, skin };
 })();

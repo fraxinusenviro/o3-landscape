@@ -307,7 +307,7 @@ if (typeof window !== 'undefined' && typeof gl !== 'undefined' && gl && gl.creat
     const a = G.makeGrid(NN), nz = typeof fbm === 'function' ? fbm : () => 0, steep = typeof normalAt === 'function'; let n = 0;
     for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
       const x = ((i + 0.5) / NN - 0.5) * S.width, z = ((j + 0.5) / NN - 0.5) * S.depth, L = land.at(x, z); if (!L || L.road > 0.3 || L.hard > 0.3 || L.built > 0.3) continue;
-      const g = G.standGrass(L.stand, L.wet); if (!g || g.type < 0) continue;
+      const g = G.standGrass(L.stand, L.wet); if (!g || g.type < 0 || typeof inPeatPool === 'function' && inPeatPool(x, z)) continue;
       let d = g.density * clamp(0.75 + 0.9 * nz(x * 0.045 + 4.7, z * 0.045 - 1.3) + 0.35 * nz(x * 0.21 - 8.2, z * 0.21 + 3.4), 0.25, 1.25);
       if (steep && d > 0.02) d *= clamp((normalAt(x, z)[1] - 0.72) / 0.16, 0, 1);
       const v = Math.round(clamp(d, 0, 1) * 100); if (v < 4) continue; a.d[j * NN + i] = v; a.t[j * NN + i] = g.type; n++;

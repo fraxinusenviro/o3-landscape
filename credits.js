@@ -50,6 +50,9 @@ window.OZONE_CREDITS = [
   { what: 'Tree limbs: how a branch is joined to its stem (a collar that swells toward it, a socket ring seated on its surface with blended normals), bark wrapped in whole turns chosen from the girth, fan-closed tips, buttress ridges that decay with height and anchoring surface roots', title: 'TreeGen Studio (threejs-tree-gen 2.17.3): limb, junction and root meshing', author: 'SamG-Coder and contributors', authorUrl: 'https://github.com/SamG-Coder/ProcThreeTree',
     licence: 'MIT', licenceUrl: 'https://github.com/SamG-Coder/ProcThreeTree/blob/main/LICENSE', source: 'https://github.com/SamG-Coder/ProcThreeTree', files: ['veg/trees.js'],
     changes: 'The techniques and a few of their formulas re-written for this engine\'s own mesher (veg/trees.js: limbSocket, limbTube, collarProfile, rootPlan, meshRoots); none of the project\'s code is shipped. Copyright (c) 2026 SamG-Coder and contributors.' },
+  { what: 'Gullies down the slopes: the slope-aligned erosion filter', title: 'Advanced Terrain Erosion Filter', author: 'Rune Skovbo Johansen', authorUrl: 'https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html',
+    licence: 'MPL-2.0', licenceUrl: 'https://mozilla.org/MPL/2.0/', source: 'https://www.shadertoy.com/view/wXcfWn', files: ['gullies.js'],
+    changes: 'By way of its port, bevy_erosion_filter (https://github.com/korbindeman/bevy_erosion_filter, MPL-2.0); on earlier work by Fewes and Clay John. Rewritten in JavaScript for points on a sphere, run when the ground is made; the file is under the MPL-2.0.' },
   { what: 'Scanned plants, stones and boulders; bark and ground photographs', title: 'Various (each model\'s source in library/index.json, each texture\'s in textures/README.md)',
     author: 'Poly Haven and ambientCG', authorUrl: 'https://polyhaven.com', licence: 'CC0 1.0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
 ];

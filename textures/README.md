@@ -31,9 +31,16 @@ The images in this folder itself are from [Poly Haven](https://polyhaven.com) an
 | `road_sidewalk.jpg` | `concrete_floor_03` | sidewalks, 2.5 m (a broom finish; the slab joints are drawn) |
 | `ground_lichen.jpg` | — | reindeer lichen (Cladonia) mats: not a photograph, generated (a field of small pale grey-green cushions) |
 
-The bark photographs carry their scanned relief as well: `bark_*_h.jpg` are the same assets' displacement maps (512 × 512, grey), and `bark_*_n.jpg` their normal maps (512 × 512), used for the relief of stems and limbs (the height where a bark has no normal map). The ground surfaces ship colour only; their relief is derived from each image's brightness when it is loaded.
+The bark photographs carry their scanned relief as well: `bark_*_h.jpg` are the same assets' displacement maps (512 × 512, grey), and `bark_*_n.jpg` their normal maps (512 × 512), used for the relief of stems and limbs (the height where a bark has no normal map). Most of the ground surfaces have their scanned relief in `ground_*_n.jpg` (see the end); where one has none (lichen, lawn, asphalt, urban), its relief is derived from the image's brightness when it is loaded.
 
 Birch bark is not a photograph: no CC0 birch bark was found on Poly Haven or ambientCG (the birch barks on other sites are licensed for non-commercial use or forbid redistribution, so they cannot be shipped here), and it is drawn in code — white birch with lenticels, branch scars and peeled patches, yellow birch bronze-gold and shredding.
+
+## The ground's scanned relief
+
+`ground_{grass,heath,litter,needles,rock,sand,mud,rockface,cobble,moss,burnt}_n.jpg` are the normal and displacement maps of the same
+Poly Haven assets as the photographs above (CC0), 512 × 512, laid out as those below: red and green the normal's x and y, blue the
+height, with most of the broad swell taken out of the height so that no repeat shows. Packed by `../tools/build-ground-relief.py`. How
+strongly each leans is `SCANS` in `../naturekit.js`.
 
 ## Building materials and gravel with relief
 

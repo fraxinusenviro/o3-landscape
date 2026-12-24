@@ -15,7 +15,7 @@ test('the farmland and desert biomes are paint.js\'s, in their own groups, and k
   }
   assert.ok(/orchard: \{[^\n]*rows: 6/.test(src), 'an orchard is set out on a grid');
   // The new biomes come after the old ones everywhere, so stored codes and indices keep their meaning.
-  const pw = Object.keys(PW.BIOMES), pl = PL.BIOME_IDS; assert.deepEqual(pw.slice(-NEW.length), NEW); assert.deepEqual(pl.slice(-NEW.length), NEW);
+  const pw = Object.keys(PW.BIOMES), pl = PL.BIOME_IDS; assert.deepEqual(pw.slice(-NEW.length), NEW); assert.deepEqual(pl.slice(-NEW.length - 1), [...NEW, 'peatland']); // 2.15: open peatland after them, on the planet alone (it lands as a bog)
 });
 
 test('an island\'s mix is kept in its settings and its source id; an island without one keeps the id it always had', () => {

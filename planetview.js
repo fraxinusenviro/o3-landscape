@@ -34,13 +34,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix3 = (a, b, s, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
 
   /* ============================================================================================ the start screen's pane */
-  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } // A planet chosen before erosion (1.95) takes the default; a planet saved with its squares keeps its own settings.
-    return PL.normalize(o ? ('erosion' in o ? o : { ...o, erosion: PL.EROSION_DEFAULT }) : { seed: newSeed(), erosion: PL.EROSION_DEFAULT }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
+  let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } // A planet chosen before erosion (1.95) or the gullies (2.14) takes the default; a planet saved with its squares keeps its own settings.
+    return PL.normalize(o ? { erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT, ...o } : { seed: newSeed(), erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
   const status = (m, kind) => { const e = $p('plStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
   function sync() {
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
-    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%'], ['plErosion', 'erosion', (v) => (v ? String(v) : 'off')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%'], ['plErosion', 'erosion', (v) => (v ? String(v) : 'off')], ['plGully', 'gully', (v) => (v ? String(v) : 'off')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     for (const [id, k, f] of GEO_SLIDERS) { const r = $p(id); if (!r) continue; r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     for (const [id, k] of GEO_CHECKS) if ($p(id)) $p(id).checked = !!pick[k];
@@ -119,7 +119,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
   $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
-  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens'], ['plErosion', 'erosion']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens'], ['plErosion', 'erosion'], ['plGully', 'gully']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
   $p('plCover').addEventListener('change', (e) => set({ cover: e.target.value }));
   $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
   $p('plRoads').addEventListener('change', (e) => set({ roads: e.target.checked ? 1 : 0 }));
@@ -343,8 +343,8 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}${window.OzoneMarine.GLSL}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce;
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;layout(location=10) in float aGul;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce,vGul;
 void main(){vec3 rel=aPos.xyz+uOff;
   // Geomorphing: toward the far end of the distances a tile is drawn at, it eases into its parent's shape (planet.js buildTile's
   // morph), so when the parent takes its place, or it takes the parent's, the ground does not jump.
@@ -362,7 +362,7 @@ void main(){vec3 rel=aPos.xyz+uOff;
     rel+=up*oceanWave(up*uR,up,vDepth,1.,foam).x*(1.-smoothstep(160.,420.,length(rel)));
   }
   vWaterKind=vKind;vWaterShare=step(.5,vKind);
-  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
+  vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vGul=aGul;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;
   /* The water. Three kinds: the sea, clear and blue, with long swell; a lake, darker and browner, with short wind ripples;
    * a river, the most turbid, with quick small ripples. Its colour is what the water scatters back and what comes up from
    * the bed through it (by how far the light goes in the water, down and back up), with the sky reflected on top (Fresnel)
@@ -397,7 +397,7 @@ uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTi
 uniform vec4 uDbg;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
-in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce;out vec4 o;
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce,vGul;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${window.OzoneMarine.GLSL}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
@@ -518,11 +518,11 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // The patches' shapes: for each of the three, a noise some 24 m across with ones of 6 m and about a metre in it.
   float kI=off(16)?0.:vis(24.),kF=vis(1.3),e=.07+.12*(1.-kF)+.16*(1.-texK); // beyond the photographs the patches' edges are soft: seen from there, one cover thins into the next
   float nb=kI>0.?.45*vnoise(wp*.042)+.35*oct(wp+7.,.167,fp)+.2*oct(wp+3.,.77,fp):.5,nv=kI>0.?.45*vnoise(wp*.038+11.)+.35*oct(wp+17.,.143,fp)+.2*oct(wp+9.,.83,fp):.5,ns=kI>0.?.45*vnoise(wp*.035+23.)+.35*oct(wp+31.,.12,fp)+.2*oct(wp+5.,.7,fp):.5;
-  // GULLIES AND RIBS: steep ground is cut down its fall line. midground.js's mgGully, the same in the studio: a noise that changes across the ground and not with height
-  // (so on a slope it runs straight down it), some 38 m and 13 m across: gl is how far into a gully (0 a rib, 1 its bed).
+  // GULLIES AND RIBS: the slopes are cut by gullies that run down them (gullies.js: they are in the ground's own height, and the
+  // ridge map at its vertices, vGul, says where). midground.js's mgGully, the same in the studio: gl is how far into a gully (0 a rib, 1 its bed).
   // Snow lies in the gullies below the snow line and is blown off the ribs above it; rock is darker in them (drawn below).
-  float steep=mgSteep(slp),gl=.5;if(steep>0.&&!off(2048)){gl=.5+mgGully(up*uPR,fp);
-    snow=clamp(snow+(gl-.5)*2.4*steep*snow*(1.-snow)*4.,0.,1.);}
+  float gl=.5;if(!off(2048)){gl=.5+mgGully(vGul,slp);
+    snow=clamp(snow+(gl-.5)*2.4*snow*(1.-snow)*4.,0.,1.);}
   float bedM=clamp(cl+smoothstep(.15,.6,conv)*smoothstep(.12,.32,slp)*.4+w[4]*.3,0.,1.),bed=cov(bedM,nb,kI,e);
   float grvM=clamp(max(sr*.85,talus*.9)*smoothstep(.02,.09,slp)+sed*.3+w[4]*.12,0.,1.)*(1.-bedM),grv=cov(grvM,nv,kI,e)*(1.-bed);
   float soilM=clamp(wetm*smoothstep(0.,.5,-conv)*.6+sed*.3+(.06+.08*fo(wp+41.,.012,.62,.82))*(1.-cover),0.,1.)*(1.-bedM)*(1.-snow),soil=cov(soilM,ns,kI,e)*(1.-bed)*(1.-grv);
@@ -589,7 +589,7 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // Bedrock: its strata, joints and weathering (rockFace), from near and far; its ledges soiled and green in places.
   if(bed>.002&&!off(4)){vec3 nn=n;float rr,ledge;vec3 rc=rockFace(wp,up,ng,nn,bed,rr,ledge);col=mix(col,col*rc,bed);n=normalize(mix(n,nn,bed));rough=mix(rough,rr,bed*(1.-texK*.6));
     float lg=ledge*bed*(1.-snow)*clamp(1.-w[5]*3.,0.,1.);col=mix(col,mix(uGAvg[7]*tintL*1.6,avO/max(sb/tot,.05)*tint*.8+uGAvg[7]*.3,.55),lg*.7);}
-  col*=1.-(gl-.5)*1.1*steep*clamp(w[4]+w[8]+w[9]+.3,0.,1.); // the gullies' beds darker (damp, in shade), the ribs between them lighter
+  col*=1.-(gl-.5)*1.1*clamp(w[4]+w[8]+w[9]+.3,0.,1.); // the gullies' beds darker (damp, in shade), the ribs between them lighter
   col=mix(col,vec3(.84,.87,.91)*mix(vec3(1.),vec3(.9,.95,1.04),sCav),snow);rough=mix(rough,.4,snow);
   return vec4(col,clamp(rough,.15,1.));}
 void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e-3);float edgeWidth=max(fwidth(vShore),.001);
@@ -1010,7 +1010,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function upload(t) {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW); STRM.tileBytes = t.data.byteLength; /* for the benchmark's estimate of what is held (bench.js) */
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48); gl.enableVertexAttribArray(10); gl.vertexAttribPointer(10, 1, gl.BYTE, true, S, 52);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 409.6) + 409.6) % 409.6), water: t.water || 0, skirt: t.skirt || 0 };
   }

@@ -29,6 +29,8 @@
   'use strict';
   // erosion.js (the fine erosion of a landed square), wherever it is loaded: a global on the page, a module in Node.
   const erosionLib = () => (typeof OzoneErosion !== 'undefined' ? OzoneErosion : typeof require === 'function' ? (() => { try { return require('./erosion'); } catch (e) { return null; } })() : null); /* global OzoneErosion */
+  // gullies.js (the slope-aligned gullies), found the same way. Without it a planet has none.
+  const gulliesLib = () => (typeof OzoneGullies !== 'undefined' ? OzoneGullies : typeof require === 'function' ? (() => { try { return require('./gullies'); } catch (e) { return null; } })() : null); /* global OzoneGullies */
   const PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   function rng(seed) { let s = seed | 0; return () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -76,6 +78,8 @@
       ridge: clamp(Math.round(num(p.ridge, 0)), -1, 1), sharp: clamp(Math.round(num(p.sharp, 1) * 20) / 20, 0.5, 2), roads: p.roads === true || num(p.roads, 0) > 0 ? 1 : 0,
       // EROSION (1.95): how far the rivers have worn the land (0..100, 0 none). Absent, a planet is exactly as it was.
       erosion: clamp(Math.round(num(p.erosion, 0) / 5) * 5, 0, 100),
+      // GULLIES (2.14): how deep the gullies down the slopes are cut (0..100, 0 none). Absent, a planet is exactly as it was.
+      gully: clamp(Math.round(num(p.gully, 0) / 5) * 5, 0, 100),
       open: clamp(Math.round(num(p.open, 0) * 20) / 20, 0, 1), dens: clamp(Math.round(num(p.dens, 1) * 20) / 20, 0.25, 1.75), cover: clamp(Math.round(num(p.cover, 0)), 0, 2),
       // GEOLOGY AND WATER (experimental; see GEO_DEFAULTS): absent, a planet is exactly as it was.
       geo: num(p.geo, 0) > 0 ? 1 : 0, incise: num(p.incise, 0) > 0 ? 1 : 0, route: num(p.route, 0) > 0 ? 1 : 0, evolve: clamp(Math.round(num(p.evolve, 0) * 4) / 4, 0, 2), gbio: num(p.gbio, 0) > 0 ? 1 : 0,
@@ -125,9 +129,10 @@
   // The land cover, when it is not as generated, adds ':v' with its three settings.
   // The biome mix, when there is one, adds ':m' and its biomes and shares (tenths of a percent).
   // Erosion, when there is any, adds ':e' and its strength (before the mix), so every id made before it reads the same.
-  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}${p.erosion ? ':e' + p.erosion : ''}${p.mix ? ':' + encodeMix(p.mix) : ''}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
-  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?(?::e(\d+))?(?::(m[a-z0-9-]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
-    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}), erosion: m[13] == null ? 0 : +m[13], mix: m[14] || null }), lat: +m[15], lon: +m[16] } : null; }
+  // Gullies, when there are any, add ':u' and their depth after it, in the same way.
+  const sourceId = (p, lat, lon) => { p = normalize(p); return `planet:${p.seed}:${p.radius}:${p.sea}:${p.relief}:${p.temp}${extra(p)}${landKey(p)}${geoKey(p)}${p.erosion ? ':e' + p.erosion : ''}${p.gully ? ':u' + p.gully : ''}${p.mix ? ':' + encodeMix(p.mix) : ''}:${(+lat).toFixed(5)}:${(+lon).toFixed(5)}`; };
+  function parseSource(s) { const m = /^planet:(\d+):(\d+):(-?[\d.]+):([\d.]+):(-?[\d.]+)(?::(-?\d):([\d.]+)(?::(1))?)?(?::v([\d.]+),([\d.]+),(\d))?(?::g([-\d.,]+))?(?::e(\d+))?(?::u(\d+))?(?::(m[a-z0-9-]+))?:(-?[\d.]+):(-?[\d.]+)$/.exec(String(s || '')), g = m && m[12] ? m[12].split(',').map(Number) : null;
+    return m ? { p: normalize({ seed: +m[1], radius: +m[2], sea: +m[3], relief: +m[4], temp: +m[5], ridge: m[6] == null ? 0 : +m[6], sharp: m[7] == null ? 1 : +m[7], roads: m[8] ? 1 : 0, open: m[9] == null ? 0 : +m[9], dens: m[10] == null ? 1 : +m[10], cover: m[11] == null ? 0 : +m[11], ...(g && g.length >= 10 && g.length <= GEO_KEYS.length ? Object.fromEntries(g.map((v, i) => [GEO_KEYS[i], v])) : {}), erosion: m[13] == null ? 0 : +m[13], gully: m[14] == null ? 0 : +m[14], mix: m[15] || null }), lat: +m[16], lon: +m[17] } : null; }
   /** The settings as a key (for what is stored about a planet): as it was before the mountains' settings, when they are as before. */
   const paramKey = (p) => { p = normalize(p); return [p.seed, p.radius, p.sea, p.relief, p.temp].join(':') + extra(p); };
   const isPlanet = (s) => /^planet:/.test(String(s || ''));
@@ -1009,16 +1014,16 @@ function oceanCells(M, NB, Z) {
     // Octaves down to a wavelength of two cells, the last in part (see fbm3); octs0 may be none at all, faded out.
     const octs = (lambda, res, max) => clamp(Math.log2(lambda / (2 * res)) + 1, 1, max), octs0 = (lambda, res, max) => clamp(Math.log2(lambda / (2 * res)) + 1, 0, max);
     const seaBias = 0.09 + 0.23 * p.sea, RG = p.ridge, SH = p.sharp, nBelt = RG > 0 ? N(16) : null, nS = N(17), fS = R / 900, SSTEP = clamp(peak * 0.07, 6, 60), HK = SH === 1 ? 1 : Math.pow(1 / SH, 0.8);
-    let index = null, strokes = [];
-    function setEdits(list) { strokes = []; index = null; for (const st of list || []) addEdit(st); }
+    let index = null, strokes = []; const NODES = new Map(); // NODES: the broad fall of the land, kept for the gullies (see GULLIES below)
+    function setEdits(list) { strokes = []; index = null; NODES.clear(); for (const st of list || []) addEdit(st); }
     /** One more stroke, over those already made. */
-    function addEdit(st) { if (!index) index = new Map(); if (editFile(index, R, st)) strokes.push(st); if (!strokes.length) index = null; }
+    function addEdit(st) { NODES.clear(); if (!index) index = new Map(); if (editFile(index, R, st)) strokes.push(st); if (!strokes.length) index = null; }
     let H = null; // the rivers and lakes (hydrology), once asked for
     /** The ground at a direction (m above the sea), sampled at about `res` metres: as generated, as edited, with the rivers cut in. */
     let RD = null; // the roads, once made (with the rivers)
     // The rivers' beds and the roads' cuttings fade out over a range of detail, not at one: a coarse tile shows them
     // shallower, then not at all, and the next finer tile does not find a valley or a cutting that was not there before.
-    function elev(x, y, z, res) { res = res || 0.5; let e = ground(x, y, z, res);
+    function elev(x, y, z, res) { res = res || 0.5; let e = ground(x, y, z, res); if (gullyOf(x, y, z, res, e, GO)) e += GO[0];
       if (H) { const wv = 1 - sstep(H.cell * 3, H.cell * 6, res); if (wv > 0) { const v = H.valley(x, y, z, e); e += (v - e) * wv; }
         const w = 1 - sstep(H.cell * 2, H.cell * 4, res); if (w > 0) { const c = H.channel(x, y, z, e); e += (c - e) * w; } }
       if (RD) { const w = 1 - sstep(40, 90, res); if (w > 0) { const g = RD.grade(x, y, z, e); e += (g - e) * w; } }
@@ -1027,7 +1032,7 @@ function oceanCells(M, NB, Z) {
      *  under it, its kind (0 none, 1 sea, 2 lake, 3 river), the level of the water beside it if it is within a few metres
      *  (NaN otherwise: a shore's height is measured from it)]. Returns the kind. */
     function water(x, y, z, res, out) {
-      const e = elev(x, y, z, res); out[1] = e; out[3] = NaN;
+      const e = elev(x, y, z, res); out[1] = e; out[3] = NaN; out[4] = GO[1]; // [4]: the gullies' ridge map there, as elev worked it out
       // A river is a river while its water stands above the sea's or its lake's (see channel: q.Le its level here, eased down
       // to that water's where it meets it; q.g how much of a river it still is). Past that it is the sea, or the lake.
       // Its water: over the whole bed of a permanent stream; in an intermittent one half its depth lower, so over the middle of
@@ -1070,6 +1075,52 @@ function oceanCells(M, NB, Z) {
       for (const st of l.sculpt) { const dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd >= st.r) continue; const t = 1 - dd / st.r, w = t * t * (3 - 2 * t); h = st.m === 'flat' ? h + (st.a - h) * w : h + st.a * w; }
       return h;
     }
+    /* GULLIES (2.14; gullies.js): the slopes cut by gullies that run down them, the smaller branching from the larger. They
+     * are part of the ground's height, worked out where a height is asked for (when a tile or a square is made), so the
+     * globe, the trees on it and a landed square have the same ones, and a frame costs no more for them.
+     *   WIDTH   the widest lam metres apart (a twelfth of the mountains' own spacing), then halves of it down to some 13 m;
+     *           each only where the detail asked for can show it, so far tiles, the rivers' grid and the erosion's have none:
+     *           the rivers run where they did.
+     *   FALL    they follow the land's broad fall: the slope between places FS metres apart (kept once worked out).
+     *   WHERE   not under the sea or on the first metres above it, not at a river's or a lake's edge, not where the ground has
+     *           been shaped by hand.
+     * Into out: the height to add (m; 0 on a planet without them), and the ridge map (1 a rib, −1 a bed), which every planet
+     * has, for the shading. Returns whether there is any gully there. */
+    const GLib = gulliesLib(), GO = [0, 0], glam = clamp(lamM / 12, 75, 200), GOPT = GLib ? { lam: glam, octaves: GLib.octavesFor(glam, 13), depth: 0.11, gain: 0.42, seed: p.seed * 31 + 7, res: 1 } : null, GK = p.gully / 60;
+    const FN = Math.max(8, Math.round(PI * R / 2 / 80)), FS = PI * R / 2 / FN, nd = [0, 0, 0];
+    const nodeKey = (f, i, j) => (f * (FN + 8) + j + 3) * (FN + 8) + i + 3;
+    function nodeHeight(f, i, j) { const k = -1 - nodeKey(f, i, j); let v = NODES.get(k); if (v === undefined) { faceDir(f, i / FN * 2 - 1, j / FN * 2 - 1, nd); v = ground(nd[0], nd[1], nd[2], FS); NODES.set(k, v); } return v; }
+    /** The slope of the land at a node of the face's lattice, over the nodes on either side: a tangent vector (uphill, rise per metre). */
+    function nodeFall(f, i, j) {
+      const k = nodeKey(f, i, j); let v = NODES.get(k); if (v) return v;
+      const at = (a, b) => faceDir(f, a / FN * 2 - 1, b / FN * 2 - 1, [0, 0, 0]), A = at(i - 1, j), B = at(i + 1, j), C = at(i, j - 1), E = at(i, j + 1);
+      const ax = (B[0] - A[0]) * R, ay = (B[1] - A[1]) * R, az = (B[2] - A[2]) * R, bx = (E[0] - C[0]) * R, by = (E[1] - C[1]) * R, bz = (E[2] - C[2]) * R, da = nodeHeight(f, i + 1, j) - nodeHeight(f, i - 1, j), db = nodeHeight(f, i, j + 1) - nodeHeight(f, i, j - 1);
+      const aa = ax * ax + ay * ay + az * az, ab = ax * bx + ay * by + az * bz, bb = bx * bx + by * by + bz * bz, det = aa * bb - ab * ab || 1, s = (da * bb - db * ab) / det, t = (db * aa - da * ab) / det;
+      v = [ax * s + bx * t, ay * s + by * t, az * s + bz * t]; NODES.set(k, v); return v;
+    }
+    const FG = [0, 0, 0, 0]; // the slope gathered, and the weight it was gathered with
+    function addFall(f, uu, vv, w) {
+      const a = (uu + 1) / 2 * FN, b = (vv + 1) / 2 * FN, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, A = nodeFall(f, i, j), B = nodeFall(f, i + 1, j), C = nodeFall(f, i, j + 1), D = nodeFall(f, i + 1, j + 1), wa = (1 - u) * (1 - v) * w, wb = u * (1 - v) * w, wc = (1 - u) * v * w, wd = u * v * w;
+      for (let q = 0; q < 3; q++) FG[q] += A[q] * wa + B[q] * wb + C[q] * wc + D[q] * wd; FG[3] += w;
+    }
+    function gullyOf(x, y, z, res, e, out) {
+      out[0] = 0; out[1] = 0; if (!GLib || e <= 2 || GLib.shown(glam, res) <= 0) return false; if (NODES.size > 150000) NODES.clear();
+      const F = dirFace(x, y, z); FG[0] = FG[1] = FG[2] = FG[3] = 0; addFall(F[0], F[1], F[2], 1);
+      // Within two nodes of a face's edge the next face's lattice counts too, as much as this one's at the edge itself: the two
+      // read a slope a little differently, and without this the gullies would step there.
+      const E1 = 1 - 4 / FN; if (Math.abs(F[1]) > E1 || Math.abs(F[2]) > E1) { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+        for (let m = 0; m < 3; m++) { const f = m * 2 + ((m === 0 ? x : m === 1 ? y : z) > 0 ? 0 : 1), c = m === 0 ? ax : m === 1 ? ay : az; if (f === F[0] || c < 1e-6) continue;
+          const p1 = (m === 0 ? (f ? z : -z) : m === 1 ? x : f === 4 ? x : -x) / c, p2 = (m === 0 ? y : m === 1 ? (f === 2 ? -z : z) : y) / c, u = Math.atan(p1) * 4 / PI, v = Math.atan(p2) * 4 / PI, w = 1 - sstep(0, 4 / FN, Math.max(Math.abs(u), Math.abs(v)) - 1); if (w > 0) addFall(f, u, v, w); } }
+      let gx = FG[0], gy = FG[1], gz = FG[2]; const gu = gx * x + gy * y + gz * z, gw = 1 / FG[3]; gx = (gx - gu * x) * gw; gy = (gy - gu * y) * gw; gz = (gz - gu * z) * gw;
+      if (gx * gx + gy * gy + gz * gz < 4e-4) return false;
+      let k = sstep(2, 14, e); if (index) { const l = index.get(editCell(x, y, z)); if (l) for (const st of l.sculpt) { const dd = R * Math.sqrt(Math.max(0, 2 - 2 * (x * st.d[0] + y * st.d[1] + z * st.d[2]))); if (dd < st.r) { const t = 1 - dd / st.r; k *= 1 - t * t * (3 - 2 * t); } } }
+      if (H) { const q = H.ask(x, y, z); if (q.d < Infinity) k *= sstep(q.w * 0.5 + 1, q.w * 0.5 + 16, q.d); if (q.lake >= 0 && q.mask > 0) k = 0; else if (q.lakeNear >= 0) k *= Math.max(sstep(1, 10, e - H.lakeLevel(q.lakeNear)), 1 - sstep(0, LAKE_T, LAKE_T + q.mask * (1 - LAKE_T))); } // easing in from as far out as a lake is noticed
+      if (k <= 0) return false; GOPT.res = res; GLib.filter(x * R, y * R, z * R, x, y, z, gx, gy, gz, GOPT, out); out[0] *= k * GK; out[1] *= k; return true;
+    }
+    /** The ground with its gullies, before the rivers are cut in it (what the lie of the land is read from: landform). */
+    const relief = (x, y, z, res) => { const e = ground(x, y, z, res); return gullyOf(x, y, z, res, e, GO) ? e + GO[0] : e; };
+    /** The ridge map at a place (1 a rib, −1 a gully's bed, 0 none), as the ground sampled every res metres shows it. */
+    const gully = (x, y, z, res) => { res = res || 0.5; gullyOf(x, y, z, res, ground(x, y, z, res), GO); return GO[1]; };
     /** The ground as generated, before anything was done to it by hand. */
     function natural(x, y, z, res) {
       res = res || 0.5;
@@ -1210,13 +1261,13 @@ function oceanCells(M, NB, Z) {
     const evolveData = (o) => { o = o || {}; const k = p.evolve > 0 ? p.evolve : 1, ero = p.erosion > 0 ? erosionLayer(R, groundBase, { strength: p.erosion / 100, cap: o.cap, erod: ERO }) : null;
       if (!ero) return evolution(R, p.seed, groundBase, climate, { kf: 0.12 * k, kg: 0.02 * k, ...o, erod: ERO }); if (!(p.evolve > 0)) return ero;
       const q = evoQuery(ero), ev = evolution(R, p.seed, (x, y, z, r) => groundBase(x, y, z, r) + q.at(x, y, z), climate, { kf: 0.12 * k, kg: 0.02 * k, ...o, N: ero.N, erod: ERO });
-      for (let i = 0; i < ev.delta.length; i++) ev.delta[i] += ero.delta[i]; ev.ledger.erosion = ero.ledger; ev.ledger.maxCut = Math.min(ev.ledger.maxCut, ero.ledger.maxCut); ev.ledger.maxFill = Math.max(ev.ledger.maxFill, ero.ledger.maxFill); return ev; }, setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; };
+      for (let i = 0; i < ev.delta.length; i++) ev.delta[i] += ero.delta[i]; ev.ledger.erosion = ero.ledger; ev.ledger.maxCut = Math.min(ev.ledger.maxCut, ero.ledger.maxCut); ev.ledger.maxFill = Math.max(ev.ledger.maxFill, ero.ledger.maxFill); return ev; }, setEvolution = (E) => { EVQ = E ? evoQuery(E) : null; NODES.clear(); };
     const hydroData = (cap, o) => { const op = { ...HO, ...(o || {}), roads: p.roads, cap, perm: p.perm }; op.erod = op.geology ? ERO : null; return hydrology(R, p.seed, ground, climate, op); }, set = (D) => { H = D ? hydroQuery(D) : null; RD = D && D.roads ? roadQuery(D.roads, R) : null; return H; };
     const enableWater = () => { if (!H) set(hydroData()); return H; }, refreshWater = () => { if (H) set(hydroData()); return H; };
     /** Rivers and lakes (and the roads, if the planet has them) made elsewhere (a worker: hydroData there, posted here), or none (null). */
     const setWater = (D) => set(D);
     fitBiomeMix(); // with the ground as made (no evolution yet, no rivers): the same wherever the planet is made
-    return { p, R, peak, elev, natural, ground, climate, biome, cover, setCover, setHydroOptions, setErodibility, setGeoBiome, get geoBiome() { return !!GB; }, evolveData, setEvolution, get evolution() { return EVQ; }, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
+    return { p, R, peak, elev, natural, ground, relief, gully, climate, biome, cover, setCover, setHydroOptions, setErodibility, setGeoBiome, get geoBiome() { return !!GB; }, evolveData, setEvolution, get evolution() { return EVQ; }, get hydroOptions() { return { ...HO }; }, water, waterFacts, coastSlope, surface, enableWater, refreshWater, hydroData, setWater, get hydro() { return H; }, get roads() { return RD; }, onRoad: (x, y, z, pad) => { if (!RD) return false; const q = RD.ask(x, y, z); return q.d < q.w / 2 + (pad || 0); }, setEdits, addEdit, get edits() { return strokes; } };
   }
 
   /* ---------------------------------------------------------------------------------------------------------- directions */
@@ -1276,16 +1327,17 @@ function oceanCells(M, NB, Z) {
     for (let j = 0; j < g - 1; j++) for (let i = 0; i < g - 1; i++) { const a = j * g + i, b = a + 1, c = a + g, d = c + 1; ix[k++] = a; ix[k++] = c; ix[k++] = b; ix[k++] = b; ix[k++] = c; ix[k++] = d; }
     return ix;
   }
-  const VERT_BYTES = 52;
+  const VERT_BYTES = 56;
   /** One tile, ready for the GPU: { key, center [x, y, z] (metres), radius (of a ball round the centre that holds it),
-   *  data (ArrayBuffer of (n + 3)² vertices of VERT_BYTES (52) bytes: position relative to the centre and signed water depth as 4 floats, the
+   *  data (ArrayBuffer of (n + 3)² vertices of VERT_BYTES (56) bytes: position relative to the centre and signed water depth as 4 floats, the
    *  normal and the water's kind (0 none, 1 sea, 2 lake, 3 river; + 8 on the skirt) as 4 signed bytes, colour and tree cover as 4 unsigned bytes,
    *  the shares of the eight GROUNDS as 8 unsigned bytes, the water's flow as 4 signed bytes (a river: which way it runs, along
    *  the ground; the sea: which way the shore lies; and in the fourth, a river's speed, 28 to 1 m/s), and the ground's make
    *  as 4 unsigned bytes (cliff, scree, boulders, and white water on a river), the lie of the land as 4 unsigned bytes
    *  (see LANDFORM below), and the morph as a float: how far the parent tile's surface lies above this one's here (m,
    *  along the up), so that as a tile nears the distance it is swapped for its parent the shader can ease it into the
-   *  parent's shape and the swap shows nothing), followed by the signed shoreline field as a float, min, max (heights of the ground), water (a bit for each kind in it),
+   *  parent's shape and the swap shows nothing), followed by the signed shoreline field as a float and the gullies' ridge map as a signed byte
+   *  (127 a rib, −127 a bed; three bytes spare), min, max (heights of the ground), water (a bit for each kind in it),
    *  bio (each vertex's biome, as an index into BIOME_IDS: its colour no longer says which it is) }.
    *  The colour, tree cover and ground of a vertex are the land cover's (see make's cover): a forest biome with its
    *  forest thinned or taken off has the colour and ground of its open country, in the share the canopy has gone.
@@ -1298,11 +1350,11 @@ function oceanCells(M, NB, Z) {
    *  from it and the shoreline is as sharp as the picture, not as the mesh. The colour under water is the bed's. */
   function buildTile(world, f, L, ix, iy, n) {
     n = n || 48; const R = world.R, g = n + 3, size = 2 / (1 << L), u0 = -1 + ix * size, v0 = -1 + iy * size, step = size / n, res = tileEdge(R, L) / n;
-    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), shore = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), wo = [0, 0, 0, 0], RV = new Uint8Array(g * g), Hq = world.hydro;
+    const d = [0, 0, 0], P = new Float64Array(g * g * 3), E = new Float32Array(g * g), D = new Float32Array(g * g * 3), W = new Uint8Array(g * g), S = new Float32Array(g * g), shore = new Float32Array(g * g), Q = new Float64Array(g * g * 3), HS = new Float32Array(g * g), GU = new Float32Array(g * g), wo = [0, 0, 0, 0, 0], RV = new Uint8Array(g * g), Hq = world.hydro;
     faceDir(f, u0 + size / 2, v0 + size / 2, d); const cx = d[0] * R, cy = d[1] * R, cz = d[2] * R; let min = Infinity, max = -Infinity, rad = 0, water = 0; const clF = [0, 0];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
       faceDir(f, u0 + (i - 1) * step, v0 + (j - 1) * step, d); const k = j * g + i, kind = world.water(d[0], d[1], d[2], res, wo), e = wo[1], r = R + wo[0];
-      Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e;
+      GU[k] = wo[4] || 0; Q[k * 3] = d[0] * (R + e) - cx; Q[k * 3 + 1] = d[1] * (R + e) - cy; Q[k * 3 + 2] = d[2] * (R + e) - cz; E[k] = e; HS[k] = wo[0]; W[k] = kind; S[k] = kind ? wo[0] - e : (isNaN(wo[3]) ? 0 : wo[3]) - e;
       // Sample a continuous outline independently of depth. Shallow lake
       // shelves and tall dry banks have very different depth gradients, which
       // otherwise pull the interpolated zero to the wet vertices.
@@ -1342,7 +1394,7 @@ function oceanCells(M, NB, Z) {
       if (!wet && cvr) { const cv = cvr(dx, dy, dz, id), kk = clamp(cv.k, 0, 1.25); canopy = cv.c; if (cv.open !== id && kk < 0.999) { const O = BIOMES[cv.open], t = Math.min(kk, 1); col = mixc(O.rgb, B.rgb, t); gr = mixg(O.ground, B.ground, t); } else if (kk > 1) col = col.map((v) => v * (1 - 0.5 * (kk - 1))); }
       F[o * FW] = P[k * 3] - dx * sink; F[o * FW + 1] = P[k * 3 + 1] - dy * sink; F[o * FW + 2] = P[k * 3 + 2] - dz * sink; F[o * FW + 3] = id === 'seaice' ? -0.4 : wet ? Math.max(S[k], 0.001) : Math.min(S[k], -0.001);
       F[o * FW + 12] = id === 'seaice' ? -Math.max(0.001, Math.abs(shore[k])) : shore[k];
-      const q = o * VERT_BYTES; I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0) + (wet && W[k] > 1 && world.climate(dx, dy, dz, Math.max(0, e), clF)[0] < 0.1 ? 16 : 0); // +16: a lake or river frozen over (as cold as the ice biome)
+      const q = o * VERT_BYTES; if (!wet) I8[q + 52] = Math.round(GU[k] * 127); I8[q + 16] = Math.round(nx * 127); I8[q + 17] = Math.round(ny * 127); I8[q + 18] = Math.round(nz * 127); I8[q + 19] = (wet ? W[k] : 0) + (edge ? 8 : 0) + (wet && W[k] > 1 && world.climate(dx, dy, dz, Math.max(0, e), clF)[0] < 0.1 ? 16 : 0); // +16: a lake or river frozen over (as cold as the ice biome)
       if (res > 40 && !edge && !wet) { // far off, a vertex stands for a wide piece of ground: its colour is the mean of five places round it, so a biome's edge is a gradient, not a staircase of cells
         let r0 = col[0], g0 = col[1], b0 = col[2], tr = canopy, nn = 1;
         for (let q2 = 0; q2 < 4; q2++) { faceDir(f, u0 + (i - 1 + (q2 & 1 ? 0.45 : -0.45)) * step, v0 + (j - 1 + (q2 & 2 ? 0.45 : -0.45)) * step, d); const k2 = world.water(d[0], d[1], d[2], res, wo); if (k2) continue; const id2 = world.biome(d[0], d[1], d[2], wo[1], slope, res), B2 = BIOMES[id2];
@@ -1419,7 +1471,7 @@ function oceanCells(M, NB, Z) {
     const R = world.R, H = world.hydro, d = [0, 0, 0], CV = new Float32Array(g * g);
     if (res < 12) { // a coarse lattice of 16 m over the tile and a margin: its heights at that detail, then the curvature on it, read back at each vertex
       const h = 16, du = h / R * 1.25, m = Math.ceil(size / du) + 3, G2 = new Float32Array(m * m), a0 = u0 - du, b0 = v0 - du;
-      for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { faceDir(f, a0 + a * du, b0 + b * du, d); G2[b * m + a] = Math.max(-2, world.ground(d[0], d[1], d[2], 8)); }
+      for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { faceDir(f, a0 + a * du, b0 + b * du, d); G2[b * m + a] = Math.max(-2, (world.relief || world.ground)(d[0], d[1], d[2], 8)); }
       const cv = (a, b) => { a = clamp(a, 1, m - 2); b = clamp(b, 1, m - 2); const k = b * m + a, sp = du * R * 0.8; return ((G2[k - 1] + G2[k + 1] + G2[k - m] + G2[k + m]) / 4 - G2[k]) / sp; };
       for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const fa = (u0 + (i - 1) * step - a0) / du, fb = (v0 + (j - 1) * step - b0) / du, a = Math.floor(fa), b = Math.floor(fb), tx = fa - a, ty = fb - b;
         CV[j * g + i] = cv(a, b) * (1 - tx) * (1 - ty) + cv(a + 1, b) * tx * (1 - ty) + cv(a, b + 1) * (1 - tx) * ty + cv(a + 1, b + 1) * tx * ty; }
@@ -1516,6 +1568,8 @@ function oceanCells(M, NB, Z) {
     const surface = (x, z) => { let h = height(x, z); if (level != null && h < 0) h = 0; if (waters) { const lv = waters.level(x, z); if (lv > h) h = lv; } return h; };
     const P = { p, form, level, salt: !!sea, height, surface: level == null && !waters ? height : surface, floor: () => 0, stream: () => null, streams, waters, dirAt,
       planet: { p: { ...world.p }, lat, lon }, biome: id, climate: [T, M], wetWeight: 0.2 + 1.3 * M * M }; // wetWeight: the planet's drained areas are weighted so (as the hydrology's A)
+    // The gullies' ridge map (gullies.js), the globe's own at the place: the studio shades the square's slopes by it.
+    P.gully = world.gully ? (x, z) => { const d = dirAt(x, z); return world.gully(d[0], d[1], d[2], Math.max(res, 1.5)); } : null;
     P.layout = (n) => layout(world, P, n);
     Object.defineProperty(P, 'wear', { get: () => (WEAR === undefined ? wear() : WEAR) }); // the fine erosion: { n, cell, ext, change, stats }, or null
     /* THE PLANET'S ENVIRONMENT, carried into the square (experimental: where the planet has one, planetenv.js): the same
@@ -1659,7 +1713,8 @@ function oceanCells(M, NB, Z) {
     W.setEvolution(null); const evo = ho.evolve || W.p.erosion > 0 ? W.evolveData() : null; if (evo) W.setEvolution(evo);
     return { D: W.hydroData(undefined, ho), evo };
   }
+  const GULLY_DEFAULT = 60; // and its gullies' depth
   const EROSION_DEFAULT = 60; // a new planet's erosion (an older one, made without it, keeps 0)
-  const API = { EROSION_DEFAULT, erosionLayer, MIX_FIXED, MIX_NICHE, normalizeMix, encodeMix, decodeMix, prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
+  const API = { EROSION_DEFAULT, GULLY_DEFAULT, erosionLayer, MIX_FIXED, MIX_NICHE, normalizeMix, encodeMix, decodeMix, prepareWater, dinfFan, GEO_DEFAULTS, GEO_KEYS, CLASS_HA, hydroOptionsFor, RADII, LIMITS, BIOMES, BIOME_IDS, LANDED, layout, GROUNDS, VERT_BYTES, normalize, sourceId, parseSource, paramKey, isPlanet, nameFor, make, latLon, dirOf, frame, faceDir, dirFace, tileEdge, maxLevel, lodTiles, tileIndices, buildTile, patch, preview, planRows, survey, makeNoise3, fbm3, subSteep };
   return API;
 });

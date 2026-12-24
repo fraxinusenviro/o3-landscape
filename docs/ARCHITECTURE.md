@@ -205,7 +205,7 @@ streaming, and share materials, vegetation, water, sky, post-processing and cont
 | Asset catalogue, user definitions, favourites | `assetlib.js` | new |
 | Resource and lab registry | `OzoneShell.register()` | new |
 | Project and world persistence | `project.js`, `projectstore.js`; worlds derived from `ozone.aois` by `OzoneShell.worlds()` | project gains `sourceWorld` |
-| Terrain generation | `procworld.js`, `island.js`, `planet.js`, `hydrology.js` | already shared |
+| Terrain generation | `procworld.js`, `island.js`, `planet.js`, `gullies.js`, `hydrology.js` | already shared |
 | Vegetation generation | `veg/*` | already shared |
 | Ocean, water recipes, sky model | `marine.js`, `waterlab.js`, `atmosphere.js` | already shared |
 | Vehicle physics | `drive.js`, `islandtravel.js`, `planetdrive.js` | **three models, not yet shared** |

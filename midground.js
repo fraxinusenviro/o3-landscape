@@ -75,14 +75,11 @@
 float mgH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float mgN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(mgH(i),mgH(i+vec3(1,0,0)),f.x),mix(mgH(i+vec3(0,1,0)),mgH(i+vec3(1,1,0)),f.x),f.y),mix(mix(mgH(i+vec3(0,0,1)),mgH(i+vec3(1,0,1)),f.x),mix(mgH(i+vec3(0,1,1)),mgH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float mgVis(float lam,float fp){return smoothstep(1.5,5.,lam/max(fp,1e-4));}
-// GULLIES on steep ground: how far into a gully a place is, about its mean (above 0 in a bed, below on the rib between).
-// Thin beds between broad ribs (a ridged noise), 38 m and 13 m apart, in a noise that does not change with height, so on a
-// slope they are cut where the ground is and stay there. Each scale is gone once a pixel covers it.
-float mgGully(vec3 P,float fp){float k1=mgVis(38.,fp),k2=mgVis(13.,fp),g=0.;
-  if(k1>0.){float r=1.-abs(2.*mgN(P/38.+3.)-1.);g+=(r*r-.333)*.8*k1;}
-  if(k2>0.){float r=1.-abs(2.*mgN(P/13.+9.)-1.);g+=(r*r-.333)*.45*k2;}return g;}
-// How steep counts: from a slope of about 9 degrees to one of 24 (s is 1 - the cosine of the slope).
-float mgSteep(float s){return smoothstep(.012,.09,s);}
+// GULLIES down the slopes: how far into a gully a place is, about its mean (above 0 in a bed, below on the rib between), from
+// the ridge map the ground carries at its vertices (gullies.js, worked out when the ground is made: 1 a rib, -1 a bed, and 0
+// already where the slope is too gentle for one). Beds narrower than the ribs between them; no noise is worked out here. s, 1 less
+// the cosine of the slope as drawn: ground levelled since (a pad, a road) has none.
+float mgGully(float ridge,float s){float b=.5-.5*ridge;return (b*b-.25)*.8*min(1.,abs(ridge)*4.)*smoothstep(.0005,.004,s);}
 vec3 mgCover(vec3 col,vec3 P,float fp,vec4 sh,float g,float near,float det){
   if(sh.x+sh.y+sh.z+sh.w<.02)return col;
   float wd=clamp(dot(sh,${v4(T.drift.share)}),0.,1.),ws=clamp(dot(sh,${v4(T.shrub.share)}),0.,1.),wr=clamp(dot(sh,${v4(T.russet.share)}),0.,1.),wp=clamp(dot(sh,${v4(T.pale.share)}),0.,1.),wt=clamp(dot(sh,${v4(T.tuft.share)}),0.,1.);

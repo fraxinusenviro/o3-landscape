@@ -94,6 +94,20 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.14.0: Gullies that run down the slopes of a planet (`gullies.js`)
+
+- **Gullies** is a new slider on the planet chooser (0–100, 60 on a new planet). The slopes are cut by gullies that run
+  straight down them, the smaller branching from the larger, worked out once when a piece of ground is built. They are part of
+  the ground's height, so the globe, a landed square, the plants and walking all have the same ones. The rivers, *Erosion*, the
+  droplet rain and the slumping are as they were: the filter shapes hillsides and makes no connected rivers.
+- **A planet saved with its squares keeps its ground exactly**: it has no gullies until it is given some, and only the shading of
+  its slopes changes. The planet last picked in the chooser takes 60 when the chooser next opens, as it did for *Erosion*.
+- **The shading follows them** (`mgGully`): the beds are darker and the ribs lighter where the gullies are, in place of the
+  noise that was drawn on steep ground whichever way it faced. Studio ground whose heights are measured or already made keeps
+  its heights and gets the shading only.
+- `gullies.js` is under the Mozilla Public License 2.0, apart from the rest of the app: it is adapted from published work,
+  named in its header and in the credits. Not measured: the frame rate on a tablet.
+
 ### 2.13.0: Deadfall on a ruined island; a quieter OZONE Games
 
 - **Deadfall** (`games/deadfall/`) is a new game: an open, generated island two winters after it was cut off, with the dead in
@@ -445,6 +459,12 @@ Planets are worn down by their rivers too, in two passes at two scales:
   edge of a margin a tenth of the square's side held, and the change fading out across the margin, so the square still
   meets the globe round it. It is worked out the first time a height is asked for (about 1.5 s for 384²) and is the same
   for the same square every time.
+
+**Gullies** (`gullies.js`, 2.14) are cut into the slopes on top of all this, by a filter rather than by running water: at each
+place the way the ground falls sets the direction of a pattern of ribs and beds, and each finer octave follows the slope the
+last one left. Being a function of the place alone, it is the same for a globe tile and a landed square, at whatever detail
+each is drawn, and octaves too fine for a mesh fade out. It eases to nothing at the sea, the lakes, the rivers and ground
+shaped by hand. The rivers are worked out on the ground without it, so none is moved.
 
 **Erosion** is a slider on the planet chooser (0–100, step 5). New planets start at 60; a planet chosen before this
 version takes 60 when the chooser next opens, while a planet saved with its squares keeps its own settings. The chooser's
@@ -1097,8 +1117,8 @@ shows what it meets in place of the sky, stretched down the waves; the wind touc
 glassy there. Trees near the eye already shade the water (the sun's shadows reach 140 m). Without Filmic light the water
 reflects the sky alone, as before. **The studio's water reflects in the same way** (`water.js` follows the same ray,
 `mgMirror` in `midground.js`, across the picture `post.js` copies for it mid-frame), so a flooded valley or a landed lake
-mirrors its shore. **Steep ground is cut by gullies** (`mgGully`, shared by both views): thin darker beds between lighter
-ribs, 38 m and 13 m apart; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
+mirrors its shore. **Slopes are shaded by their gullies** (`mgGully`, shared by both views; the gullies are `gullies.js`'s, carried on the
+ground's vertices): darker beds between lighter ribs, running down the slope; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
 and far rock faces keep their relief with fainter banding. **Trees beyond the near ones** (the simple shapes, out to
 1.5 km) have rounder crowns with lighter and darker clumps, each tree its own shade and hue, and darker undersides.
 **Their shadows reach past 140 m**: beyond the sun's shadow map each simple tree is laid flat at its foot along the sun
@@ -3421,6 +3441,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `planet.js` — a small planet: its ground on the sphere, climate and biomes, the level-of-detail tiles and the flat square cut from it (pure; `test/planet.test.js`)
+- `gullies.js` — gullies down the slopes: the height they cut and where their beds and ribs are, for the planet's ground and the Studio's shading (pure, MPL-2.0; `test/gullies.test.js`)
 - `planetview.js` — the planet drawn and travelled: streamed tiles, sea, atmospheric scattering, orbit / fly / walk, plants round the viewer, landing a square; and the start screen's third pane
 - `procworld.js` — a procedural world: the ground function, its water level, the biome layout and the preview (pure; `test/procworld.test.js`), and the start screen's pane that generates it
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)

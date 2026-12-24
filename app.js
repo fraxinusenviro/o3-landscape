@@ -133,13 +133,13 @@ vec3 sunlight(vec3 base){vec3 n=normalize(vNorm),L=normalize(uSunDir);return bas
 vec3 addFog(vec3 c){vec3 r=vWorld-uCamera;float dist=length(r);float a=1.-exp(-pow(dist/max(uFog,1.),1.8));return mix(c,atHaze(r/max(dist,1e-3),uFogColor,uFogSun,uSunDir),clamp(a,0.,.93));}
 `;
 const terrainV=`#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec2 aBiome;
+in vec3 aPos;in vec3 aNorm;in vec2 aBiome;in float aGully;
 uniform mat4 uProjection;uniform mat4 uView;
-out vec3 vWorld;out vec3 vNorm;out vec2 vBiome;
-void main(){vWorld=aPos;vNorm=aNorm;vBiome=aBiome;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+out vec3 vWorld;out vec3 vNorm;out vec2 vBiome;out float vGully;
+void main(){vWorld=aPos;vNorm=aNorm;vBiome=aBiome;vGully=aGully;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
 const terrainF=`#version 300 es
 ${commonFrag}
-in vec2 vBiome;
+in vec2 vBiome;in float vGully;
 uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;uniform vec3 uSky;uniform float uAlpha;
 uniform vec3 uGridOnly; // the Scene Editor's "Grid only" ground (sceneeditor.js): on, minor and major spacing (m): a neutral surface ruled in a grid
 uniform float uGridLines; // the Scene Editor's "Show grid" (sceneeditor.js): the same lines ruled over whatever surface the ground has
@@ -303,7 +303,7 @@ void main(){
       // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape
       float face=rockA*under*smoothstep(.3,.6,rock)*smoothstep(.9,.72,fn.y);
       if(face>.01){vec2 fw=abs(fn.xz)/max(abs(fn.x)+abs(fn.z),1e-4);c=mix(c,(facePic(vWorld.zy,wx.zy,wy.zy,farT)*fw.x+facePic(vWorld.xy,wx.xy,wy.xy,farT)*fw.y)*mix(.82,1.12,nM),face);}
-      float st=mgSteep(1.-fn.y);if(st>0.){float gy=1.-mgGully(vec3(p.x,0.,p.y),fpM)*1.1*st;c*=mix(1.,gy,mix(.3,1.,rockA*under));}} // gullies down steep ground: darker beds, lighter ribs (midground.js, as on the planet)
+      c*=mix(1.,1.-mgGully(vGully,1.-fn.y)*1.1,mix(.3,1.,rockA*under));} // gullies down the slopes: darker beds, lighter ribs (midground.js, as on the planet; the map from gullyField, below)
     }
     c*=mix(.86,1.14,nL);
     if(uStandOn>.5){vec4 sc=texture(uStand,p/uExtent+.5);c=mix(c,sc.rgb,sc.a);} // Stands view (layers.js): the forest inventory draped on the ground
@@ -687,8 +687,19 @@ function makeStaticMesh(vertices,indices){const vao=gl.createVertexArray();gl.bi
   for(let [name,count,offset] of [['aPos',3,0],['aNorm',3,12],['aBiome',2,24]]){let loc=attrib(terrainProgram,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,count,gl.FLOAT,false,stride,offset);}
   let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices instanceof Uint32Array?indices:new Uint32Array(indices),gl.STATIC_DRAW);gl.bindVertexArray(null);
   return {vao,count:indices.length,v,ib};}
-function destroyMesh(mesh){if(!mesh)return;gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.ib);}
+function destroyMesh(mesh){if(!mesh)return;gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.ib);if(mesh.gb)gl.deleteBuffer(mesh.gb);}
 let terrainMesh,waterMesh,trailMesh;
+/* THE GULLIES' RIDGE MAP (gullies.js; 1 a rib, -1 a gully's bed), a byte a vertex, for the shading of the slopes. A square of a planet
+ * takes the globe's own (planet.js patch: its ground has the same gullies in it). Any other ground takes one worked out from the
+ * way its own slopes run: only its shade changes, never its heights, so surveyed ground stays as it was measured. Kept until
+ * the ground is another. The map is made on a grid of 3 m or so and read between. */
+const GULLY={src:null,at:null,ms:0};
+function gullyField(g){const G=window.OzoneGullies;if(!G)return null;if(GULLY.src===S.heights&&GULLY.det===S.detail&&GULLY.proc===S.proc)return GULLY.at;const t0=performance.now();GULLY.src=S.heights;GULLY.det=S.detail;GULLY.proc=S.proc;
+  const f=S.proc&&S.proc.gully;if(f){const n=Math.min(500,Math.round(Math.max(S.width,S.depth)/3)+1),m=new Float32Array(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++)m[j*n+i]=f((i/(n-1)-.5)*S.width,(j/(n-1)-.5)*S.depth);GULLY.at=(x,z)=>sampleGrid({w:n,h:n,values:m},x,z);}
+  else GULLY.at=G.shade(g.values,g.w,g.h,S.width/(g.w-1),S.depth/(g.h-1),{seed:9}).at;
+  GULLY.ms=performance.now()-t0;return GULLY.at;}
+function gullyBuffer(mesh,w,h){const at=gullyField(surfaceGrid());if(!at)return;const B=new Int8Array(w*h);for(let j=0;j<h;j++){const z=(j/(h-1)-.5)*S.depth;for(let i=0;i<w;i++)B[j*w+i]=Math.round(at((i/(w-1)-.5)*S.width,z)*127);}
+  const loc=gl.getAttribLocation(terrainProgram,'aGully');if(loc<0)return;mesh.gb=gl.createBuffer();gl.bindVertexArray(mesh.vao);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.gb);gl.bufferData(gl.ARRAY_BUFFER,B,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,1,gl.BYTE,true,0,0);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
 function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.width/(w-1),cz=S.depth/(h-1),demo=S.source==='demo',H=S.hydro,span=Math.max(1,S.max-S.min);
   const verts=new Float32Array(w*h*8),lodT=typeof TerrainLOD!=='undefined'?TerrainLOD.build(w,h):null,indices=lodT?lodT.indices:new Uint32Array((w-1)*(h-1)*6);let o=0,q=0; // terrainlod.js: the same vertices, indexed in chunks at several levels
   const em=S.detail?S.relief:1,broad=blurGrid(v,w,h,5/cx,5/cz),ve=S.ve,zr=S.min;
@@ -704,7 +715,7 @@ function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.w
     const ao=clamp(1+(v[k]-broad[k])*1.4*S.hollowShade,.5,1.3),si=ao/Math.hypot(sx,1,sz);
     verts[o++]=x;verts[o++]=y;verts[o++]=z;verts[o++]=sx*si;verts[o++]=si;verts[o++]=sz*si;verts[o++]=moist;verts[o++]=clamp((1-inv)*5,0,1);
     if(!lodT&&j<h-1&&i<w-1){indices[q++]=k;indices[q++]=k+w;indices[q++]=k+1;indices[q++]=k+1;indices[q++]=k+w;indices[q++]=k+w+1;}}
-  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;terrainMesh.lod=lodT;if(lodT)for(let c=0;c<lodT.chunks.length;c++)TerrainLOD.measure(lodT,c,k=>verts[k*8+1]);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
+  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);gullyBuffer(terrainMesh,w,h);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;terrainMesh.lod=lodT;if(lodT)for(let c=0;c<lodT.chunks.length;c++)TerrainLOD.measure(lodT,c,k=>verts[k*8+1]);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
 // Re-make the terrain vertices of a window of the surface grid (cells i0..i1 × j0..j1) in place: heights and normals from
 // the surface as it now is. For sculpting (earthworks.js): a brush stroke or a preview must not rebuild the whole mesh. The
 // broad trend and the wetness stay as they were at the last full build, which follows when the edit is committed.

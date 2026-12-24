@@ -5,7 +5,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 function putter() {
   const a = app.indexOf('const put=('), b = app.indexOf('lists[gs[gi>=0?gi:Math.floor(rand()*gs.length)]].push', a), e = app.indexOf('\n', b); assert.ok(a > 0 && b > a);
-  return new Function('G', 'lists', 'SPECIES', 'LIBFOR', 'VEG_FOREST', 'rand', 'rockKey', 'hash', 'lerp', 'TAU', app.slice(a, e) + '\nreturn put;');
+  return new Function('G', 'lists', 'SPECIES', 'LIBFOR', 'VEG_FOREST', 'rand', 'rockKey', 'hash', 'lerp', 'TAU', 'const inPeatPool = () => false;' + app.slice(a, e) + '\nreturn put;');
 }
 test('a plant whose model has not arrived is left out', () => {
   const lists = [[]], put = putter()({ spruce: [0], late: [] }, lists, { spruce: {} }, {}, {}, () => 0.5, () => 'rock', () => 0.5, (p, q, t) => p + (q - p) * t, Math.PI * 2);

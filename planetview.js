@@ -35,12 +35,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /* ============================================================================================ the start screen's pane */
   let pick = (() => { let o = null; try { o = JSON.parse(lsGet(STORE) || 'null'); } catch (e) { /* not there */ } // A planet chosen before erosion (1.95) or the gullies (2.14) takes the default; a planet saved with its squares keeps its own settings.
-    return PL.normalize(o ? { erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT, ...o } : { seed: newSeed(), erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
+    return PL.normalize(o ? { erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT, peat: PL.PEAT_DEFAULT, ...o } : { seed: newSeed(), erosion: PL.EROSION_DEFAULT, gully: PL.GULLY_DEFAULT, peat: PL.PEAT_DEFAULT }); })(), name = '', busy = false, drawTimer = 0, turn = 20;
   const status = (m, kind) => { const e = $p('plStatus'); e.textContent = m || ''; e.dataset.kind = kind || ''; };
   function sync() {
     $p('plSeed').value = pick.seed; $p('plName').value = name; $p('plName').placeholder = PL.nameFor(pick);
     const custom = !PL.RADII.includes(pick.radius), sel = $p('plRadius'); sel.value = custom ? 'custom' : String(pick.radius); $p('plRadiusCustomRow').hidden = !custom; if (custom) $p('plRadiusCustom').value = +(pick.radius / 1000).toFixed(1);
-    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%'], ['plErosion', 'erosion', (v) => (v ? String(v) : 'off')], ['plGully', 'gully', (v) => (v ? String(v) : 'off')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
+    for (const [id, k, f] of [['plSea', 'sea', (v) => (v > 0 ? 'more sea' : v < 0 ? 'more land' : 'even')], ['plRelief', 'relief', (v) => v.toFixed(2) + '×'], ['plTemp', 'temp', (v) => (v > 0 ? 'warmer' : v < 0 ? 'colder' : 'temperate')], ['plSharp', 'sharp', (v) => v.toFixed(2) + '×'], ['plOpen', 'open', (v) => Math.round(v * 100) + '%'], ['plDens', 'dens', (v) => Math.round(v * 100) + '%'], ['plErosion', 'erosion', (v) => (v ? String(v) : 'off')], ['plGully', 'gully', (v) => (v ? String(v) : 'off')], ['plPeat', 'peat', (v) => (v ? String(v) : 'off')]]) { const r = $p(id); r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     $p('plRidge').value = String(pick.ridge); $p('plRoads').checked = !!pick.roads; $p('plCover').value = String(pick.cover);
     for (const [id, k, f] of GEO_SLIDERS) { const r = $p(id); if (!r) continue; r.value = pick[k]; $p(id + 'Value').textContent = f(pick[k]); if (typeof setRangeBackground === 'function') setRangeBackground(r); }
     for (const [id, k] of GEO_CHECKS) if ($p(id)) $p(id).checked = !!pick[k];
@@ -96,7 +96,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const NAT = { key: '', share: {} };
   function naturalSurvey() { const q = { ...pick }; delete q.mix; const key = JSON.stringify(q); if (NAT.key === key) return NAT.share;
     const sv = pick.mix ? PL.survey(PL.make(q), 2500) : PL.survey(PVW.key === key ? PVW.w : PL.make(q), 2500), sh = {}; for (const [b, v] of Object.entries(sv.share)) if (!PL.MIX_FIXED.has(b) && !PL.BIOMES[b].sea) sh[b] = v; NAT.key = key; NAT.share = sh; return sh; }
-  const MIX_GROUP = (id) => (PL.BIOMES[id].farm ? 'Farmland' : /desert|erg|reg|cactus|saltflat|badlands|desertscrub/.test(id) ? 'Desert' : PL.BIOMES[id].hue ? 'Strange country' : /beach|wavecut|marsh|floodplain|mangrove/.test(id) ? 'Shore and wetland' : 'Natural');
+  const MIX_GROUP = (id) => (PL.BIOMES[id].farm ? 'Farmland' : /desert|erg|reg|cactus|saltflat|badlands|desertscrub/.test(id) ? 'Desert' : PL.BIOMES[id].hue ? 'Strange country' : /beach|wavecut|marsh|peatland|floodplain|mangrove/.test(id) ? 'Shore and wetland' : 'Natural');
   const MIXED = window.OzoneMixEditor && $p('plMix') ? OzoneMixEditor($p('plMix'), {
     biomes: ['Natural', 'Shore and wetland', 'Desert', 'Farmland', 'Strange country'].flatMap((g) => PL.BIOME_IDS.filter((id) => !PL.MIX_FIXED.has(id) && MIX_GROUP(id) === g).map((id) => ({ id, name: PL.BIOMES[id].name, rgb: PL.BIOMES[id].rgb, group: g }))),
     natural: () => NAT.share, mix: () => pick.mix || null, apply: (m) => set({ mix: m }),
@@ -119,7 +119,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   $p('plDice').addEventListener('click', () => set({ seed: newSeed() }));
   $p('plRadius').addEventListener('change', (e) => set({ radius: e.target.value === 'custom' ? Number($p('plRadiusCustom').value) * 1000 : e.target.value }));
   $p('plRadiusCustom').addEventListener('change', (e) => set({ radius: Number(e.target.value) * 1000 }));
-  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens'], ['plErosion', 'erosion'], ['plGully', 'gully']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
+  for (const [id, k] of [['plSea', 'sea'], ['plRelief', 'relief'], ['plTemp', 'temp'], ['plSharp', 'sharp'], ['plOpen', 'open'], ['plDens', 'dens'], ['plErosion', 'erosion'], ['plGully', 'gully'], ['plPeat', 'peat']]) $p(id).addEventListener('input', (e) => set({ [k]: e.target.value }));
   $p('plCover').addEventListener('change', (e) => set({ cover: e.target.value }));
   $p('plRidge').addEventListener('change', (e) => set({ ridge: e.target.value }));
   $p('plRoads').addEventListener('change', (e) => set({ roads: e.target.checked ? 1 : 0 }));
@@ -343,8 +343,8 @@ void main(){vec3 rd=normalize(uF+uRt*vP.x*uTan.x+uUp*vP.y*uTan.y);vec2 g=rsi(uCa
 precision highp float;
 #define NS 12
 ${ATMO}${window.OzoneMarine.GLSL}
-layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;layout(location=10) in float aGul;
-uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce,vGul;
+layout(location=0) in vec4 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aGa;layout(location=4) in vec4 aGb;layout(location=5) in vec4 aFl;layout(location=6) in vec4 aRk;layout(location=7) in vec4 aEnv;layout(location=8) in float aMo;layout(location=9) in float aShore;layout(location=10) in vec3 aGul;
+uniform mat4 uVP;uniform vec3 uOff,uCam,uTexOff;uniform vec2 uMorph;uniform float uPass,uSink,uUnder;out vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;out vec4 vCol,vGa,vGb,vFl,vRk,vEnv;out float vDepth,vShore,vWaterShare,vWaterKind,vIce;out vec3 vGul;
 void main(){vec3 rel=aPos.xyz+uOff;
   // Geomorphing: toward the far end of the distances a tile is drawn at, it eases into its parent's shape (planet.js buildTile's
   // morph), so when the parent takes its place, or it takes the parent's, the ground does not jump.
@@ -397,7 +397,7 @@ uniform vec3 uSunDir,uSunT,uFogT;uniform vec3 uCam;uniform float uVegR,uDeep,uTi
 uniform vec4 uDbg;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uVP; // the scene drawn so far (colour, depth) for the water to reflect: uScnP the lens's two depth terms, and whether it is there
 uniform vec4 uRd[64];uniform int uRdN; // the tile's pieces of road: (a, width), (b, code) each; see planet.js roadQuery's inTile
-in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce,vGul;out vec4 o;
+in vec3 vRel,vN,vIn,vTr,vSun,vTex,vLoc;in vec4 vCol,vGa,vGb,vFl,vRk,vEnv;in float vDepth,vShore,vWaterShare,vWaterKind,vIce;in vec3 vGul;out vec4 o;
 ${NOISE}${CLOUD}${WATER}${window.OzoneMarine.GLSL}${HALO}${SHADOW}${MG.GLSL}${MG.MIRROR}
 vec3 tone(vec3 c){return pow(1.-exp(-c*1.15),vec3(1./2.2));}
 bool off(int b){return (int(uDbg.y)&b)!=0;}
@@ -496,6 +496,8 @@ vec4 road(vec3 lp,vec3 up){vec4 r=vec4(1e9,0.,0.,0.);for(int i=0;i<32;i++){if(i>
 // hardly. Far off, where no trees are drawn, a forest's ground takes its canopy's colour (the vertex's), in the share the
 // canopy covers. Projection: along the axis the ground faces most, where one does (one lookup), else from all three
 // (triplanar), by the ground's own normal, not the planet's up; the normals are turned into the world's frame first.
+float sunHole=1.; // the sun that gets down between near stones
+${NK.STONES}
 vec4 matA(vec3 W,vec3 gx,vec3 gy,vec3 bw,int ax,int i){float s=uGM[i].x,l=float(i);
   if(ax==0)return textureGrad(uGT,vec3(W.yz*s,l),gx.yz*s,gy.yz*s);if(ax==1)return textureGrad(uGT,vec3(W.xz*s,l),gx.xz*s,gy.xz*s);if(ax==2)return textureGrad(uGT,vec3(W.xy*s,l),gx.xy*s,gy.xy*s);
   vec4 r=vec4(0.);if(bw.x>.02)r+=textureGrad(uGT,vec3(W.yz*s,l),gx.yz*s,gy.yz*s)*bw.x;if(bw.y>.02)r+=textureGrad(uGT,vec3(W.xz*s,l),gx.xz*s,gy.xz*s)*bw.y;if(bw.z>.02)r+=textureGrad(uGT,vec3(W.xy*s,l),gx.xy*s,gy.xy*s)*bw.z;return r;}
@@ -512,7 +514,7 @@ vec4 matN(vec3 W,vec3 gx,vec3 gy,vec3 bw,int ax,int i){float s=uGM[i].x,l=float(
   if(ax==1||(ax==3&&bw.y>.02)){t=textureGrad(uGN,vec3(W.xz*s,l),gx.xz*s,gy.xz*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,0.,q.y,t.z)*(ax==3?bw.y:1.);}
   if(ax==2||(ax==3&&bw.z>.02)){t=textureGrad(uGN,vec3(W.xy*s,l),gx.xy*s,gy.xy*s);vec2 q=(t.xy*2.-1.)*k;r+=vec4(q.x,q.y,0.,t.z)*(ax==3?bw.z:1.);}
   return r;}
-vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec3 n){sCav=0.;
+vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec3 n){sCav=0.;sunHole=1.;
   float w[10];w[0]=vGa.x;w[1]=vGa.y;w[2]=vGa.z;w[3]=vGa.w;w[4]=vGb.x;w[5]=vGb.y;w[6]=vGb.z;
   float cover=vCol.a,conv=vEnv.x*2.-1.,wetm=vEnv.y,talus=vEnv.z,sed=vEnv.w,cl=vRk.x,sr=vRk.y,slp=1.-dot(ng,up),snow=vGb.w;
   // The patches' shapes: for each of the three, a noise some 24 m across with ones of 6 m and about a metre in it.
@@ -521,7 +523,7 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // GULLIES AND RIBS: the slopes are cut by gullies that run down them (gullies.js: they are in the ground's own height, and the
   // ridge map at its vertices, vGul, says where). midground.js's mgGully, the same in the studio: gl is how far into a gully (0 a rib, 1 its bed).
   // Snow lies in the gullies below the snow line and is blown off the ribs above it; rock is darker in them (drawn below).
-  float gl=.5;if(!off(2048)){gl=.5+mgGully(vGul,slp);
+  float gl=.5;if(!off(2048)){gl=.5+mgGully(vGul.x,slp)*(1.-vGul.z);
     snow=clamp(snow+(gl-.5)*2.4*snow*(1.-snow)*4.,0.,1.);}
   float bedM=clamp(cl+smoothstep(.15,.6,conv)*smoothstep(.12,.32,slp)*.4+w[4]*.3,0.,1.),bed=cov(bedM,nb,kI,e);
   float grvM=clamp(max(sr*.85,talus*.9)*smoothstep(.02,.09,slp)+sed*.3+w[4]*.12,0.,1.)*(1.-bedM),grv=cov(grvM,nv,kI,e)*(1.-bed);
@@ -536,6 +538,10 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   float tk=mix(.58,1.,st)*(1.-cover*.3),tm=mix(.3,1.,st);vec3 tint=pow(ratio,vec3(tk)),tintM=pow(ratio,vec3(tm)),tintL=pow(ratio,vec3(.12));
   vec3 avO=w[0]*uGAvg[0]+w[1]*uGAvg[1]+w[2]*uGAvg[2]+w[3]*uGAvg[3]+w[6]*uGAvg[6],avM=avB-avO;vec3 col=avO*tint+avM*tintM+avL*tintL;float rough=.85;
   if(texK>.01){vec3 W=vTex*3.2,gx=dpx,gy=dpy,bw=pow(abs(ng),vec3(6.));bw/=bw.x+bw.y+bw.z;int ax=bw.x>.92?0:bw.y>.92?1:bw.z>.92?2:3;bool sto=uDbg.z>.5&&ax<3;
+    // Close by, stony ground and gravel are walked through stone by stone (naturekit.js STONES), in the plane they are laid in.
+    {int sl=w[8]>w[4]?8:4;float wk=ax<3&&!off(2)?(1.-smoothstep(.004,.014,fp))*smoothstep(.25,.6,w[sl])*(1.-snow):0.;if(wk>0.){float s=uGM[sl].x;vec3 Ve=normalize(-vRel),vt=Ve-ng*dot(Ve,ng),lt=uSunDir-ng*dot(uSunDir,ng);
+      vec3 q=stoneWalk(uGT,float(sl),(ax==0?W.yz:ax==1?W.xz:W.xy)*s,(ax==0?gx.yz:ax==1?gx.xz:gx.xy)*s,(ax==0?gy.yz:ax==1?gy.xz:gy.xy)*s,s,ax==0?vec3(vt.y,dot(Ve,ng),vt.z):ax==1?vec3(vt.x,dot(Ve,ng),vt.z):vec3(vt.x,dot(Ve,ng),vt.y),ax==0?vec3(lt.y,dot(uSunDir,ng),lt.z):ax==1?vec3(lt.x,dot(uSunDir,ng),lt.z):vec3(lt.x,dot(uSunDir,ng),lt.y),.035,wk);
+      if(ax==0)W.yz=q.xy/s;else if(ax==1)W.xz=q.xy/s;else W.xy=q.xy/s;sunHole=q.z;}}
     vec4 a[10];float hmax=-1.;for(int i=0;i<10;i++){a[i]=vec4(.5);if(w[i]<.03)continue;
       if(sto){float s=uGM[i].x;vec2 uv=ax==0?W.yz:ax==1?W.xz:W.xy,g1=ax==0?gx.yz:ax==1?gx.xz:gx.xy,g2=ax==0?gy.yz:ax==1?gy.xz:gy.xy;a[i]=stoch(uv*s,g1*s,g2*s,float(i));}else a[i]=matA(W,gx,gy,bw,ax,i);hmax=max(hmax,w[i]+a[i].a*.5);}
     // the height blend's patches are the photographs' own grain: once it is too fine to see, each material in its share
@@ -558,28 +564,13 @@ vec4 groundMat(vec3 wp,vec3 up,vec3 ng,float dist,float texK,vec3 alb0,inout vec
   // smoother sand between them; two sets, from two winds, each in its own patches; their crests wander, fork and die out
   // (the phase is bent by noise at three scales, from the width of a ripple to several metres), so no line runs on across
   // a beach. Warm mottling over a few metres; and small dark pebbles; each faded as it gets too fine to see.
-  float sd=w[5]*(1.-snow);if(sd>.04&&!off(2)){vec3 Wr=vTex*3.2;float kr=vis(1.),km=vis(6.),kp=vis(.15);
-    col=mix(col,col*vec3(1.08,.97,.84),smoothstep(.35,.75,vnoise(Wr*.07+5.))*.45*sd*km);col*=mix(1.,.9+.2*vnoise(Wr*.6+2.),sd*kr*.5);
-    if(kr>0.){float n1=vnoise(Wr*.9),n2=vnoise(Wr*.23),n3=vnoise(Wr*2.6+7.),pt=smoothstep(.36,.6,vnoise(Wr*.13+3.)*.62+vnoise(Wr*.37+11.)*.38),wh=smoothstep(.38,.62,vnoise(Wr*.085+19.));
-      float base=.15*kr*sd*(.5+.5*vnoise(Wr*.33))*mix(.1,1.,pt),crest=0.;vec3 dn=vec3(0.);
-      for(int i=0;i<2;i++){float a=i==0?1.-wh:wh;if(a<.02)continue;vec3 w3=i==0?normalize(vec3(.8,.15,.6)):normalize(vec3(-.3,.55,.78)),wd=normalize(w3-up*dot(w3,up)); // a wind: a fixed direction in the world, laid on the ground
-        float ph=dot(Wr,w3)*(i==0?17.:13.)+(i==0?n1*7.+n2*15.+n3*2.6:n1*-8.+n2*13.-n3*2.2),f=fract(ph/6.2832),sl=f<.65?1./.65:-1./.35;
-        dn+=wd*sl*a;crest+=smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f))*a;}
-      n=normalize(n-dn*base);col*=mix(1.,.96+.07*crest,sd*kr*mix(.25,1.,pt));}
-    if(kp>0.){vec3 c=floor(Wr*9.);float hp=hash(c);if(hp>.982)col=mix(col,col*vec3(.5,.45,.4)*(.7+.6*hash(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(Wr*9.)-.5)));}}
+  vec3 wp0=vTex*3.2;float sd=w[5]*(1.-snow);if(sd>.04&&!off(2))mgSand(col,n,wp0,up,fp,sd,2.2); // midground.js, shared with the studio and the islands
   // Tundra and heath (the heath and lichen grounds): near the eye, a mosaic of what grows a hand high, in patches a metre or
   // two across: russet dwarf shrubs, dark green crowberry, golden sedge, pale grey lichen; the ground in low hummocks; and
   // frost boils, round patches of bare gravel a metre or so across, a few in every hundred square metres. Faded with distance.
-  float tu=(w[1]+w[6])*(1.-snow);if(tu>.05&&!off(2)){vec3 Wt=vTex*3.2;float km=vis(.7),kh=vis(.5);
-    if(km>0.){float m1=vnoise(Wt*.5+3.)+.25*vnoise(Wt*2.1),m2=vnoise(Wt*.8+11.)+.2*vnoise(Wt*2.7+4.),m3=vnoise(Wt*.37+17.)+.3*vnoise(Wt*1.9+8.),m4=vnoise(Wt*.21+29.);
-      float kf=vis(.08),sp1=mix(.7,smoothstep(.35,.6,vnoise(Wt*5.3+1.)),kf),sp2=mix(.7,smoothstep(.4,.62,vnoise(Wt*6.7+6.)),kf),sp3=mix(.75,smoothstep(.3,.55,vnoise(Wt*8.9+2.)),kf); // each patch broken into clumps a hand or two across
-      float pr=smoothstep(.55,.8,m1)*sp1,pd=smoothstep(.6,.82,m2)*(1.-pr)*sp2,pl=smoothstep(.7-.25*w[6]/max(tu,.05),.9,m3)*(1.-pr*.6)*sp3,pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
-      vec3 t=mix(col,vec3(.21,.12,.05),pg*.55);t=mix(t,vec3(.12,.045,.03)*(.7+.6*vnoise(Wt*4.3)),pr*.8);t=mix(t,vec3(.035,.05,.02)*(.8+.4*vnoise(Wt*5.)),pd*.8);t=mix(t,vec3(.42,.43,.37)*(.75+.4*vnoise(Wt*11.)),pl*.75);
-      col=mix(col,t,tu*km);rough=mix(rough,.95,pl*tu*km);}
-    {vec3 tm=col*.5+vec3(.12,.045,.03)*.15+vec3(.035,.05,.02)*.12+vec3(.42,.43,.37)*.08+vec3(.21,.12,.05)*.15;col=mix(col,tm,tu*(1.-km)*.85);} // beyond it, the mosaic's mean: the same country near and far
-    if(kh>0.){float h0=vnoise(Wt*.75+5.),hx=vnoise((Wt+vec3(.2,0.,0.))*.75+5.)-h0,hy=vnoise((Wt+vec3(0.,.2,0.))*.75+5.)-h0,hz=vnoise((Wt+vec3(0.,0.,.2))*.75+5.)-h0;vec3 gh=vec3(hx,hy,hz)/.2*.35;gh-=up*dot(gh,up);n=normalize(n-gh*tu*kh);col*=mix(1.,.88+.24*h0,tu*kh*.6);}
-    float kb=vis(1.2);if(kb>0.){vec3 Wb=Wt/5.5,cb=floor(Wb),fb=fract(Wb)-.5;float hb=hash(cb+.5),rb=.18+.12*hash(cb+7.3);vec3 ob=vec3(hash(cb+1.1),hash(cb+2.2),hash(cb+3.3))-.5;float db=length((fb-ob*.4)-up*dot(fb-ob*.4,up))+.06*(vnoise(Wt*1.7)-.5);
-      if(hb>.62){float bm=(1.-smoothstep(rb-.04,rb+.03,db))*tu*kb;col=mix(col,uGAvg[8]*tintL*(.75+.5*vnoise(Wt*7.))*(.85+.3*hash(floor(Wt*12.))),bm);n=normalize(mix(n,up,bm*.6));rough=mix(rough,.9,bm);}}}
+  float tu=(w[1]+w[6])*(1.-snow);if(tu>.05&&!off(2))mgHeath(col,n,rough,wp0,up,fp,tu,w[6],2.2,uGAvg[8]*tintL); // midground.js, shared with the studio and the islands
+  // Open peat: its pools, lawns and ridges (bogs.js: they are in the ground's height, and their map is at its vertices).
+  if(vGul.z>.01){float pl=mgPeat(col,wp0,fp,vGul.y,vGul.z*(1.-snow),2.2);rough=mix(rough,.09,pl);n=normalize(mix(n,up,pl*.85));}
   // Snow: wind-cut, as on an ice cap. Low drifts some metres long, lying along the wind, and sastrugi in them (sharp ridges
   // a few decimetres across, scoured along the wind); the hollows between a little bluer. Each faded as it gets too fine to see.
   if(snow>.04&&!off(2)){vec3 Ws=vTex*3.2,w3=normalize(vec3(.3,.2,.93)),w4=normalize(cross(w3,vec3(.6,.7,-.2)));float a=dot(Ws,w3),b=dot(Ws,w4),kd=vis(2.5),ks=vis(.35),hg=0.;vec2 g=vec2(0.);
@@ -618,7 +609,7 @@ void main(){dpx=dFdx(vRel);dpy=dFdy(vRel);fp=max(max(length(dpx),length(dpy)),1e
   if(wet)alb*=inter*macro;
   float rough=.85,cover=vCol.a,nearT=1.-smoothstep(.72*uVegR,.98*uVegR,dist),snow=0.,wetm=0.;
   for(int i=0;i<11;i++)gW[i]=0.;
-  if(!wet){vec4 gm=groundMat(wp,up,ng,dist,texK,alb,n);alb=gm.rgb*inter*macro;rough=gm.a;snow=vGb.w;wetm=vEnv.y;
+  if(!wet){vec4 gm=groundMat(wp,up,ng,dist,texK,alb,n);alb=gm.rgb*inter*macro;rough=gm.a;sun*=sunHole;snow=vGb.w;wetm=vEnv.y;
     // Far off, where no trees are drawn, a forest is its canopy: the vertex's colour, in the share the canopy covers.
     alb=mix(alb,alb0*macro,cover*smoothstep(.6*uTreeR,uTreeR,dist));
     // From orbit only (a pixel over 8 m), the colours a little stronger, as the air would otherwise wash them out.
@@ -1010,7 +1001,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
   function upload(t) {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), S = PL.VERT_BYTES; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, t.data, gl.STATIC_DRAW); STRM.tileBytes = t.data.byteLength; /* for the benchmark's estimate of what is held (bench.js) */
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, S, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, S, 20);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48); gl.enableVertexAttribArray(10); gl.vertexAttribPointer(10, 1, gl.BYTE, true, S, 52);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, S, 24); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, S, 28); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.BYTE, true, S, 32); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, S, 36); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, S, 40); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, S, 44); gl.enableVertexAttribArray(9); gl.vertexAttribPointer(9, 1, gl.FLOAT, false, S, 48); gl.enableVertexAttribArray(10); gl.vertexAttribPointer(10, 3, gl.BYTE, true, S, 52);
     // The ground's pictures repeat every 3.2 m: each tile says where in that repeat its own middle falls, so the numbers stay small.
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.idx); gl.bindVertexArray(null); return { vao, vbo, center: t.center, radius: t.radius, L: t.L, used: frame, stale: false, tex: t.center.map((v) => ((v % 409.6) + 409.6) % 409.6), water: t.water || 0, skirt: t.skirt || 0 };
   }
@@ -1063,7 +1054,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     // Mangroves stand in the tide: on the mud of warm coasts, out into water a metre or so deep.
     mangrove: [[3, 'mangrove'], [1.2, 'mangrove', 'juvenile']],
     // The ground the water made: a riverside wood of alder, red maple and birch over meadow; a marsh's few alders and tamaracks.
-    floodplain: [[2, 'rmaple'], [2, 'alder'], [1, 'wbirch'], [0.8, 'ybirch'], [0.8, 'witherod']], marsh: [[2, 'alder', 'juvenile'], [1, 'tamarack', 'juvenile', 'stunted'], [1, 'witherod']],
+    floodplain: [[2, 'rmaple'], [2, 'alder'], [1, 'wbirch'], [0.8, 'ybirch'], [0.8, 'witherod']], marsh: [[2, 'alder', 'juvenile'], [1, 'tamarack', 'juvenile', 'stunted'], [1, 'witherod']], peatland: [[2, 'bspruce', 'juvenile', 'stunted'], [1.4, 'tamarack', 'juvenile', 'stunted']],
     // 1.88: an orchard's small open-grown trees (birch for apple, as the Studio draws it), the odd hedge tree of the farmland, desert scrub.
     orchard: [[3, 'ybirch', 'juvenile', 'open', 0.55], [1, 'rmaple', 'juvenile', 'open', 0.5]], fallow: [[1, 'alder', 'juvenile'], [1, 'witherod']], desertscrub: [[3, 'creosote'], [1.5, 'huckleberry'], [0.5, 'barrel']], reg: [[1, 'creosote']],
   };
@@ -1076,7 +1067,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     alpine: [['grass', 0.4, 0.3, 0.5], ['forb', 0.12, 0.3, 0.4], ['heath', 0.1, 0.2, 0.5]], chaparral: [['heath', 0.05, 0.5, 0.4], ['grass', 0.12, 0.4, 0.5]],
     cloudforest: [['forb', 0.34, 0.7, 0.5], ['sedge', 0.05, 0.5, 0.4]], badlands: [['sedge', 0.006, 0.4, 0.4], ['heath', 0.004, 0.3, 0.4]], volcanic: [['heath', 0.01, 0.25, 0.4]], glass: [],
     hayfield: [['grass', 0.9, 0.6, 0.4], ['forb', 0.12, 0.45, 0.4]], fallow: [['grass', 0.4, 0.5, 0.5], ['forb', 0.3, 0.5, 0.5]], orchard: [['grass', 0.6, 0.3, 0.4]], vineyard: [['grass', 0.3, 0.3, 0.4]], corn: [], rowcrop: [], /* their vines and crops stand in rows (ROWS) */ grain: [['grass', 0.9, 0.85, 0.2]], plowed: [], erg: [], reg: [['heath', 0.003, 0.3, 0.4]], desertscrub: [['shrub', 0.06, 0.9, 0.4], ['heath', 0.03, 0.4, 0.4], ['grass', 0.04, 0.35, 0.5]],
-    mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4], ['fern', 0.022, 0.48, 0.45]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
+    mangrove: [['sedge', 0.04, 0.4, 0.4]], floodplain: [['grass', 0.5, 0.6, 0.5], ['forb', 0.14, 0.5, 0.4], ['sedge', 0.06, 0.6, 0.4], ['fern', 0.022, 0.48, 0.45]], marsh: [['sedge', 0.6, 0.9, 0.5], ['grass', 0.25, 0.8, 0.5]], peatland: [['heath', 0.34, 0.26, 0.5], ['sedge', 0.3, 0.34, 0.5]], crimson: [['forb', 0.2, 0.5, 0.4]], violet: [['forb', 0.14, 0.5, 0.4], ['sedge', 0.08, 0.5, 0.4]], azure: [['forb', 0.08, 0.4, 0.4], ['heath', 0.04, 0.4, 0.4]], gold: [['heath', 0.02, 0.35, 0.4]],
   };
   /* 1.88.1: the crops that are sown in rows stand in them: [model, row spacing (m), between plants in a row (m), height (m),
    * height's spread]. A field's rows keep one way across it and turn at its edge: the way is drawn for each 190 m cube of
@@ -1092,7 +1083,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const a = ((h >>> 0) / 4294967296) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), along = [fr.e[0] * ca + fr.n[0] * sa, fr.e[1] * ca + fr.n[1] * sa, fr.e[2] * ca + fr.n[2] * sa], across = [-fr.e[0] * sa + fr.n[0] * ca, -fr.e[1] * sa + fr.n[1] * ca, -fr.e[2] * sa + fr.n[2] * ca];
     if (rowFrames.size > 4000) rowFrames.clear(); F = { key, h: h | 0, o: [c[0] * R, c[1] * R, c[2] * R], across, along }; rowFrames.set(key, F); return F;
   }
-  const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1, grain: 0.8, desertscrub: 1, reg: 1, erg: 1 }, COLD_LAND = { tundra: 1, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
+  const DRY_LAND = { desert: 1, cactus: 1, badlands: 1, gold: 1, chaparral: 1, grain: 0.8, desertscrub: 1, reg: 1, erg: 1 }, COLD_LAND = { tundra: 1, peatland: 0.9, heath: 0.8, alpine: 0.6 }; // cold country: its dwarf shrubs russet or dark green, its sedge golden
   const COVER_N = {}, protos = new Map(), growing = []; let plantsOn = lsGet('ozone.planetPlants') !== 'simple', grown = false;
   const pkey = (e) => e[1] + ':' + (e[2] || 'mature') + ':' + (e[3] || '') + ':' + (e[4] || 1);
   /* TREE VARIANTS, as the Studio has them. The Studio's forest (app.js VEG_FOREST) draws each species in several seeded
@@ -1161,7 +1152,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       // The land cover (planet.js make's cover): a place's fixed rank `pr` against the chance of a tree; where the forest is
       // thinned or gone, the open country's own plants (its scattered trees and shrubs) in the share it has left.
       let list = null; if (bare) { list = understory(id); if (list && pr > list.den * kk) list = null; } else if (pr < cv.p) list = FLORA[id]; else if (op !== id && pr < cv.p + PL.BIOMES[op].trees * 0.92 * (1 - kk) * (world.p.cover === 2 ? 0 : 1)) list = FLORA[op];
-      if (!list) continue;
+      if (!list || cwq[5] < 0.25 && id === 'peatland') continue; // on open peat, trees stand on the ridges
       PL.faceDir(f, u0 + (i + a) / cN * size + size / edge * 2.5, v0 + (j + b) / cN * size + size / edge * 2.5, d2); if (Math.abs(world.elev(d2[0], d2[1], d2[2], 1) - e) > 2.4) continue; // too steep to stand on
       let tw = 0; for (const q of list) tw += q[0]; let pickW = ty * tw, en = list[0]; for (const q of list) { pickW -= q[0]; if (pickW <= 0) { en = q; break; } }
       const P = plantOf(en), k = P.kind; if (far && k === 2) continue; if (k < 2 && world.p.cover === 2) continue; /* no trees at all: the shrubs (and the cacti) stay */ const hue = PL.BIOMES[id].hue || 0, c = alienRGB(P.mat ? (k === 3 ? P.mat.bark : P.mat.avg).map((v) => v * 255 * (k === 1 ? 0.68 : k === 3 ? 1.1 : 0.85)) : TREE_COL[id] || [70, 100, 50], hue), h = P.h * (0.76 + 0.48 * sz), w = big * (k === 2 ? h * (1.0 + 0.7 * ro) : k === 1 ? h * (id === 'savanna' ? 1.45 : 0.95 + 0.3 * ro) : k === 3 ? h * (0.8 + 0.4 * ro) : h * (0.8 + 0.3 * ro)), r = R + e - 0.15, sh = 0.82 + 0.36 * tint, cool = k === 0 ? 0.8 : 1;
@@ -1184,7 +1175,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const area = c.edge * c.edge / (G4 * G4);
     for (let q = 0; q < G4 * G4; q++) { const C = COVER[bio[q]]; if (!C) continue; const i0 = q % G4, j0 = (q / G4) | 0;
       for (const [nm, den, hh, sp] of C) { const nv = COVER_N[nm]; if (!nv || nm === 'grass' && grassTypes()) continue; /* grass is blades now (below), where they can be drawn */ let n = den * area; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
-        for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4) continue;
+        for (let k = 0; k < n; k++) { const a = rnd(), b = rnd(), v = Math.floor(rnd() * nv), sz = rnd(), ro = rnd(), ti = rnd(); PL.faceDir(c.f, sb.u0 + (i0 + a) / G4 * c.size, sb.v0 + (j0 + b) / G4 * c.size, d); if (world.water(d[0], d[1], d[2], 0.5, cvq) || world.onRoad(d[0], d[1], d[2], 0.4)) continue; const e = cvq[1]; if (e < 0.4 || cvq[5] < (nm === 'heath' ? 0.05 : -0.42)) continue; /* peat: heath on the ridges, sedge down to the pools' edges */
           const r = R + e - (nm === 'rock' ? 0.12 : 0.04), key = '~' + nm + v; let arr = lists.get(key); if (!arr) lists.set(key, arr = []);
           arr.push(d[0] * r - c.center[0], d[1] * r - c.center[1], d[2] * r - c.center[2], hh * (1 - sp / 2 + sp * sz), ro * 6.283, 0.8 + 0.4 * ti + (nm === 'rock' ? 0 : 2 * (PL.BIOMES[bio[q]].hue || 0)), nm === 'grass' ? (bio[q] === 'savanna' || bio[q] === 'steppe' ? 0.45 + 0.5 * ti : 0.5 * ti * ti) : DRY_LAND[bio[q]] ? (nm === 'sedge' ? 0.6 + 0.35 * ti : 0.45 + 0.25 * ti) : COLD_LAND[bio[q]] ? (nm === 'sedge' ? 0.4 + 0.4 * ti : nm === 'heath' && rnd() < 0.6 * COLD_LAND[bio[q]] ? 1.35 + 0.55 * ti : 0) : 0); } } }
     // The crops in rows (ROWS): every place on a row in this quarter, field by field, where its cell's biome sows them.
@@ -1216,7 +1207,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
    * the biome has grass — thinner in patches, none on steep ground or in the sea — and each clump's blades are made in
    * the shader. A tile's clumps stand on the ground's own heights, taken every metre or two. [kind, cover 0..1, dryness] */
   const GRASS_BIOME = { grassland: ['meadow', 0.9, 0], savanna: ['meadow', 0.7, 0.7], steppe: ['hair', 0.6, 0.2], tundra: ['sedge', 0.3, 0.4], heath: ['hair', 0.28, 0.35], taiga: ['hair', 0.22, 0], temperate: ['hair', 0.28, 0], jungle: ['sedge', 0.3, 0], desert: ['hair', 0.05, 0.6], cactus: ['hair', 0.08, 0.6], beach: ['dune', 0.18, 0],
-    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1],
+    alpine: ['hair', 0.55, 0.1], chaparral: ['hair', 0.3, 0.6], cloudforest: ['sedge', 0.3, 0], badlands: ['hair', 0.04, 0.7], volcanic: ['hair', 0.05, 0.3], crimson: ['hair', 0.3, 0], violet: ['meadow', 0.9, 0], azure: ['hair', 0.22, 0], gold: ['meadow', 0.7, 0.2], mangrove: ['sedge', 0.12, 0], floodplain: ['meadow', 0.85, 0], marsh: ['sedge', 0.8, 0.1], peatland: ['sedge', 0.34, 0.45],
     hayfield: ['meadow', 1, 0.1], fallow: ['meadow', 0.55, 0.3], orchard: ['lawn', 0.8, 0], vineyard: ['hair', 0.35, 0.2], grain: ['meadow', 0.95, 0.85], corn: ['lawn', 0.12, 0], rowcrop: ['lawn', 0.1, 0], desertscrub: ['hair', 0.15, 0.6], reg: ['hair', 0.03, 0.7] };
   const grassTiles = new Map(); let grassQ = [], grassN = null, grassW = null, grassT;
   function grassTypes() { if (grassT === undefined) { grassT = null; try { if (window.HRDEMGrass && G.grass) grassT = HRDEMGrass; } catch (e) { /* no grass module */ } } return plantsOn ? grassT : null; }
@@ -1236,7 +1227,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (e < 0.4 || wk > 0 || world.onRoad(d[0], d[1], d[2], 0.2)) continue; const bid = world.biome(d[0], d[1], d[2], e, 0), cv = world.cover(d[0], d[1], d[2], bid), kk = clamp(cv.k, 0, 1), go = GRASS_BIOME[cv.open], g = kk < 0.5 && go ? go : GRASS_BIOME[bid]; if (!g) continue; const q1 = R * 0.045, q2 = R * 0.21;
       // Under a forest thinned or taken off the grass of its open country comes up, as thick as the canopy has gone.
       const gd = go && cv.open !== bid ? go[1] + ((GRASS_BIOME[bid] || go)[1] - go[1]) * kk : g[1], hb = kk < 0.5 ? cv.open : bid;
-      NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2] + 2 * (PL.BIOMES[hb].hue || 0); ND[k] = gd * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
+      NT[k] = GT.KEYS.indexOf(g[0]); NY[k] = g[2] + 2 * (PL.BIOMES[hb].hue || 0); ND[k] = gd * (gw[5] < 0 ? clamp(1 + gw[5] * 2.4, 0, 1) : 1) * clamp(0.8 + 1.4 * grassN(d[0] * q1, d[1] * q1, d[2] * q1) + 0.6 * grassN(d[0] * q2 + 7, d[1] * q2, d[2] * q2), 0.25, 1.25); any = true; }
     if (!any) return tile;
     // The ground's slope in each square of heights, in the tile's own east and north: blades off a clump's middle stand on it, and steep ground has none.
     const SL = new Float32Array(m * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = (j * M1 + i) * 3, b = a + 3, c = a + M1 * 3, ax = NP[b] - NP[a], ay = NP[b + 1] - NP[a + 1], az = NP[b + 2] - NP[a + 2], bx = NP[c] - NP[a], by = NP[c + 1] - NP[a + 1], bz = NP[c + 2] - NP[a + 2];

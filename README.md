@@ -94,6 +94,24 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.15.0: Scanned ground, string bogs, and gullies on islands and cities too; trees on their own treetops
+
+- **Scanned relief for the ground** (`textures/ground_*_n.jpg`, `naturekit.js` `SCANS`): eleven more ground photographs are lit by
+  the relief measured with them, in the Studio, on islands and cities and on the globe alike. Until now it was guessed from each
+  picture's light and dark, which had little to do with the real surface. Lichen keeps its own: its picture was made, not photographed.
+- **Stones close by** in stony ground and gravel are looked at in depth in all three views (cobble as well in the Studio).
+- **Open bogs and fens** (`bogs.js`): ridges and pools in the ground's own height, a maze on the level and strings across a slight
+  fall, with dark pools, green and red sphagnum, and heath and lichen on the ridges (`mgPeat`). **Peatland** is a new slider for
+  planets, **Bog ridges** for islands and cities. A new planet has a new biome, *Open peatland*, on wet, cool, level ground.
+- **Gullies on islands and cities**, a slider beside *Erosion*. They stay clear of roads, buildings, streams, lakes and the coast.
+- **Heath and sand near the eye** (`mgHeath`, `mgSand`): the globe's mosaic of dwarf shrubs, sedge and lichen, its frost boils and
+  its wind ripples, now one piece of code for the Studio and the islands too.
+- **Trees stand on the treetops** of a measured canopy (`canopy.js` `tops`), each at its own height; the canopy between is filled as
+  before. This is for Studio squares with LiDAR canopy heights: a planet or an island has no measured trees to find.
+- **What was saved stays as it was**: planets, islands and cities without the new settings have no peat ridges or gullies and
+  keep their ids. Every place is lit by the scanned relief, and a LiDAR square's trees stand in new places.
+  Not measured: the frame rate on a tablet.
+
 ### 2.14.0: Gullies that run down the slopes of a planet (`gullies.js`)
 
 - **Gullies** is a new slider on the planet chooser (0–100, 60 on a new planet). The slopes are cut by gullies that run
@@ -464,7 +482,15 @@ Planets are worn down by their rivers too, in two passes at two scales:
 place the way the ground falls sets the direction of a pattern of ribs and beds, and each finer octave follows the slope the
 last one left. Being a function of the place alone, it is the same for a globe tile and a landed square, at whatever detail
 each is drawn, and octaves too fine for a mesh fade out. It eases to nothing at the sea, the lakes, the rivers and ground
-shaped by hand. The rivers are worked out on the ground without it, so none is moved.
+shaped by hand. The rivers are worked out on the ground without it, so none is moved. An island or a city (2.15, `island.js`
+`windowFor`) has the same filter over its region's broad fall, finer than the region's grid, and clear of its roads, buildings
+and water.
+
+**Peatland** (`bogs.js`, 2.15) is open bog and fen: ridges and pools some 13 m from one to the next. The pattern is a sum of short
+wave packets whose heading follows the fall of the land. On the level they point every way and make a maze; from a fall of a few
+parts in a thousand they line up across the slope, as in string bogs; steeper still they run along it, and past some 4% there are
+none. The form follows the published account of patterned wetlands by Cheng and others (Georgia Tech); it is a pattern of the
+place, not a run of their growth model. Pools are dark ground with a shine, not water one can wade in.
 
 **Erosion** is a slider on the planet chooser (0–100, step 5). New planets start at 60; a planet chosen before this
 version takes 60 when the chooser next opens, while a planet saved with its squares keeps its own settings. The chooser's
@@ -3121,7 +3147,7 @@ The *Source* selector forces either one. The square is sized in metres at its ce
 
 ### Real canopy from the DSM
 
-With **DSM canopy heights** ticked in the map loader (default), the HRDEM surface model is fetched on the same grid and the canopy height model is CHM = DSM − DTM. **Cover follows the CHM directly** — there is no treetop detection:
+With **DSM canopy heights** ticked in the map loader (default), the HRDEM surface model is fetched on the same grid and the canopy height model is CHM = DSM − DTM. **Cover follows the CHM directly**, and the tall trees stand on the treetops found in it (`canopy.js` `tops`, 2.15):
 
 | CHM height | Cover | Drawn as |
 |---|---|---|
@@ -3129,7 +3155,7 @@ With **DSM canopy heights** ticked in the map loader (default), the HRDEM surfac
 | 2–7 m | Tall shrubs | Tall shrubs; above 4.5 m, half are young trees |
 | 0.5–2 m | Low vegetation | Low shrubs at the CHM height |
 
-Stems are packed by a minimum spacing that grows with the canopy height at that spot (about 2.2 m for a 7 m stand, 4.5 m for a 22 m one), so local stem density is whatever fills the measured canopy. *Forest density* tightens or loosens that spacing (up to 24,000 trees and 14,000 tall shrubs). **Cover and heights are measured; species are inferred** from crown shape and wetness, and the deciduous-mix slider nudges it. Buildings are tall in a CHM too and are not separated from trees. *Vegetation ▸ Procedural forest* switches to the procedural forest.
+A treetop is a cell that nothing higher stands near, once the canopy is lightly smoothed; the circle it is judged in widens with the height there, from 3.7 to 6 m across. Each gets a tree of its own height. No field count was available to check the tops against, and a broad hardwood crown can show two, or two close trees one. The canopy between them is then filled: stems are packed by a minimum spacing that grows with the canopy height at that spot (about 2.2 m for a 7 m stand, 4.5 m for a 22 m one), so local stem density is whatever fills the measured canopy. *Forest density* tightens or loosens that spacing (up to 24,000 trees and 14,000 tall shrubs). **Cover and heights are measured; species are inferred** from crown shape and wetness, and the deciduous-mix slider nudges it. Buildings are tall in a CHM too and are not separated from trees. *Vegetation ▸ Procedural forest* switches to the procedural forest.
 
 ### Ground vegetation
 

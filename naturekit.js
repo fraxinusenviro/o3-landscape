@@ -55,8 +55,12 @@ vec2 shadowAt(vec3 rel,vec3 n){if(uShP.x<=0.)return vec2(1.,0.);float gz=1.-abs(
   const GROUND = `
 uniform highp sampler2DArray uGT,uGN;uniform vec3 uGAvg[10];uniform vec4 uGM[10];uniform float uTexOn;
 vec4 gLay(highp sampler2DArray t,vec2 u,vec2 a,vec2 b,float l,float m){const mat2 R=mat2(.73,.56,-.56,.73);return mix(textureGrad(t,vec3(u,l),a,b),textureGrad(t,vec3(R*u*.83+vec2(.38,.74),l),R*a*.83,R*b*.83),m);}
+// Close by, stony ground and gravel are walked through stone by stone (STONES, which goes before this): set gV (to the eye) and gL
+// (to the sun) first; gHole is then how much sun gets down between them.
+vec3 gV=vec3(0.),gL=vec3(0.,1.,0.);float gHole=1.;
 vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){
-  ao=1.;if(uTexOn<.5)return base;vec4 C[10];float B[10],top=0.,sum=0.;
+  ao=1.;gHole=1.;if(uTexOn<.5)return base;vec4 C[10];float B[10],top=0.,sum=0.;
+  {int sl=w[8]>w[4]?8:4;float k=gV.y>0.?(1.-smoothstep(.004,.014,fp))*smoothstep(.25,.6,w[sl]):0.;if(k>0.){float s=uGM[sl].x;vec3 q=stoneWalk(uGT,float(sl),P.xz*s,dx*s,dy*s,s,gV,gL,.035,k);P.xz=q.xy/s;gHole=q.z;}}
   for(int i=0;i<10;i++){B[i]=0.;if(w[i]<.03)continue;float s=uGM[i].x;C[i]=gLay(uGT,P.xz*s,dx*s,dy*s,float(i),m);B[i]=w[i]+.55*C[i].a*smoothstep(0.,.15,w[i]);top=max(top,B[i]);}
   vec3 c=vec3(0.),av=vec3(0.),g=vec3(0.);float o=0.;
   for(int i=0;i<10;i++){if(B[i]<=0.)continue;float b=max(0.,B[i]-top+.22),s=uGM[i].x;if(b<=0.)continue;sum+=b;c+=b*C[i].rgb;av+=b*uGAvg[i];
@@ -273,7 +277,9 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
   }
   /** The materials whose relief was scanned with them (textures/ground_*_n.jpg: the normal's x and y, and the height): it goes in
    *  the place of the one prepMaterial works out from the picture's brightness. px: that picture's pixels. */
-  const SCANS = { gravel: 1.5 };
+  // Each one's number is how strongly it leans in all, the same in every view (a view that also multiplies by its material's
+  // strength takes it over that). Lichen has none: its picture was made, not photographed, and its light and dark are its height.
+  const SCANS = { gravel: 1.5, grass: 1.5, heath: 1.8, litter: 1.4, needles: 1.8, rock: 2.6, sand: 1.4, mud: 1.7, rockface: 2.6, cobble: 1.3, moss: 1.4, burnt: 2.2 };
   function applyScan(R, px, k) {
     for (let o = 0; o < px.length; o += 4) { const h = px[o + 2] / 255, nx = (px[o] / 127.5 - 1) * k, ny = -(px[o + 1] / 127.5 - 1) * k, l = Math.hypot(nx, ny, 1); // green is up the picture; the ground's v runs down it
       R.normal[o] = Math.round((nx / l * 0.5 + 0.5) * 255); R.normal[o + 1] = Math.round((ny / l * 0.5 + 0.5) * 255); R.normal[o + 3] = Math.round((0.35 + 0.65 * sstep(0, 0.55, h)) * 255); R.albedo[o + 3] = px[o + 2]; }
@@ -293,7 +299,7 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
     if (typeof Image === 'undefined') return M;
     const scan = (nm) => (SCANS[nm] ? new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); res(g.getImageData(0, 0, TS, TS).data); }; im.onerror = () => res(null); im.src = 'textures/ground_' + nm + '_n.jpg'; }) : Promise.resolve(null));
     Promise.all(GROUND_NAMES.map((nm, i) => scan(nm).then((sc) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { try { if (gl.isContextLost()) return; const c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, TS, TS); const px = g.getImageData(0, 0, TS, TS).data;
-      const R = prepMaterial(px, TS, MATS[i]); if (sc) applyScan(R, sc, SCANS[nm]); for (let q = 0; q < 3; q++) M.avg[i * 3 + q] = R.avg[q];
+      const R = prepMaterial(px, TS, MATS[i]); if (sc) applyScan(R, sc, SCANS[nm] / MATS[i][1]); for (let q = 0; q < 3; q++) M.avg[i * 3 + q] = R.avg[q];
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.bindTexture(T, M.color); gl.texSubImage3D(T, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, R.albedo);
       gl.bindTexture(T, M.normal); gl.texSubImage3D(T, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, R.normal); res(); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('no picture of ' + nm)); im.src = 'textures/ground_' + nm + '.jpg'; }))))
       .then(() => { if (gl.isContextLost()) return; for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.generateMipmap(T); sharp(gl, T); } M.on = 1; if (then) then(); }).catch((e) => console.warn('[ground] drawn without its photographs: ' + (e.message || e)));

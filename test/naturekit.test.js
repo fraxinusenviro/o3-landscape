@@ -75,8 +75,8 @@ test('the turf: none on a road or in the water, thick in a meadow', () => {
 });
 
 test('the ground’s normals agree along the edge two tiles share, and ease onto the coarser tile', () => {
-  const S = T.STRIDE, N = 24, a = T.mesh({ x: 0, z: 0, w: 64 }, surface), b = T.mesh({ x: 64, z: 0, w: 64 }, surface); assert.equal(S, T.PROP_STRIDE + 5);
-  for (let j = 0; j <= N; j++) for (const c of [1, S - 4, S - 3]) assert.ok(Math.abs(a[(j * (N + 1) + N) * S + c] - b[j * (N + 1) * S + c]) < 1e-6);
+  const S = T.STRIDE, N = 24, a = T.mesh({ x: 0, z: 0, w: 64 }, surface), b = T.mesh({ x: 64, z: 0, w: 64 }, surface); assert.equal(S, T.PROP_STRIDE + 8);
+  for (let j = 0; j <= N; j++) for (const c of [1, S - 7, S - 6]) assert.ok(Math.abs(a[(j * (N + 1) + N) * S + c] - b[j * (N + 1) * S + c]) < 1e-6);
   const big = T.mesh({ x: 0, z: 0, w: 128 }, surface); // moved all the way, a vertex between two of the coarser tile's lies midway
-  for (let i = 1; i < N; i += 2) { const v = i * S, y = a[v + 1] + a[v + S - 1], l = big[(i - 1) / 2 * S + 1], r = big[(i + 1) / 2 * S + 1]; assert.ok(Math.abs(y - (l + r) / 2) < 1e-4); }
+  for (let i = 1; i < N; i += 2) { const v = i * S, y = a[v + 1] + a[v + S - 4], l = big[(i - 1) / 2 * S + 1], r = big[(i + 1) / 2 * S + 1]; assert.ok(Math.abs(y - (l + r) / 2) < 1e-4); }
 });

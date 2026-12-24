@@ -381,6 +381,7 @@
               <label title="Higher: the peaks keep their height while the slopes and hills below them fall away. Lower: fuller, rounder mountains">Sharpness <input id="plSharp" class="range" type="range" min="0.5" max="2" step="0.05" /><output id="plSharpValue"></output></label>
               <label title="How far the rivers have worn the land: valleys cut into the whole planet, and gullies worn into a square landed on it. 0 is the ground as the noise made it">Erosion <input id="plErosion" class="range" type="range" min="0" max="100" step="5" /><output id="plErosionValue"></output></label>
               <label title="Gullies cut down the slopes, the smaller branching from the larger: on steep mountains and gentle ones, on the globe and in a square landed on it. 0 is slopes without them">Gullies <input id="plGully" class="range" type="range" min="0" max="100" step="5" /><output id="plGullyValue"></output></label>
+              <label title="Open bog and fen on the wet, cool, level ground, and how high its ridges stand over its pools: a maze on the level, strings across a slight fall. 0 is none">Peatland <input id="plPeat" class="range" type="range" min="0" max="100" step="5" /><output id="plPeatValue"></output></label>
             </div>
             <div class="mp-opts">
               <label title="A network of roads between towns, made with the rivers: paved main roads and gravel lanes, with bridges and cuttings. Drive them in the globe's Drive mode" class="pl-check"><input id="plRoads" type="checkbox" /> Roads</label>
@@ -479,6 +480,8 @@
                 <label>Coast detail <input id="isCoast" type="number" min="0" max="100" style="width:68px"></label>
                 <label>Forest tendency <input id="isForest" type="number" min="0" max="100" style="width:68px"></label>
                 <label title="How far the land is worn down: rivers cut branching valleys, rain carves gullies and fills the valley floors, steep ground slumps. 0 leaves the ground as the noise makes it">Erosion <input id="isErosion" type="number" min="0" max="100" step="5" style="width:68px"></label>
+                <label title="Gullies cut down the slopes, the smaller branching from the larger, clear of roads, streams and buildings. 0 is slopes without them">Gullies <input id="isGully" type="number" min="0" max="100" step="5" style="width:68px"></label>
+                <label title="How high the ridges of the open bogs and fens stand over their pools: a maze on the level, strings across a slight fall. 0 is flat bogs">Bog ridges <input id="isPeat" type="number" min="0" max="100" step="5" style="width:68px"></label>
                 <label>Settlement <select id="isSettlement"><option value="0">Wilderness</option><option value="1">Cabins</option><option value="2">Rural</option><option value="3">Villages</option></select></label>
                 <button type="button" class="mp-chip" id="isRoll">Resettle</button>
               </div>
@@ -619,6 +622,7 @@
   <script src="osm.js" defer></script>
   <script src="midground.js" defer></script>
   <script src="gullies.js" defer></script>
+  <script src="bogs.js" defer></script>
   <script src="tiretracks.js" defer></script>
   <script src="naturekit.js" defer></script>
   <script src="buildings.js" defer></script>

@@ -74,5 +74,5 @@ test('ground shaped by hand is left as it was shaped', () => {
 test('the licence stays with its file, and the page, the worker and the service worker carry it', () => {
   const src = read('gullies.js'); assert.match(src.slice(0, 400), /Mozilla Public License, v\. 2\.0/); assert.ok(src.includes('Rune Skovbo Johansen') && src.includes('bevy_erosion_filter'));
   const html = read('index.html'), at = (s) => html.indexOf(`src="${s}"`); assert.ok(at('gullies.js') > 0 && at('gullies.js') < at('planet.js') && at('gullies.js') < at('app.js'));
-  assert.match(read('planetworker.js'), /importScripts\('gullies\.js', 'planet\.js'/); assert.ok(read('sw.js').includes("'./gullies.js'")); assert.ok(read('credits.js').includes('MPL-2.0'));
+  assert.match(read('planetworker.js'), /importScripts\('gullies\.js', 'bogs\.js', 'planet\.js'/); assert.ok(read('sw.js').includes("'./gullies.js'")); assert.ok(read('credits.js').includes('MPL-2.0'));
 });

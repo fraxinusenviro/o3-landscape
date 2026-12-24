@@ -84,10 +84,10 @@
       $('cityFocus').disabled=$('cityExport').disabled=true;
       syncCity(city);
     }
-    for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Erosion:o.erosion,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
+    for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Erosion:o.erosion,Gully:o.gully||0,Peat:o.peat||0,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
-  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,g:2,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
+  $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,g:2,gully:UI.state().island?.gully||I.GULLY_DEFAULT,peat:UI.state().island?.peat||I.PEAT_DEFAULT,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
   /* CITY CREATOR 2.0: a starting city (one of six, Custom, or the classic Atlantic Harbour of 1.89) and six panels of
    * settings drawn from city.js FIELDS. A change to any setting makes the city Custom and keeps every other value. */
   const City=window.OzoneCity,CLASSIC='classic';
@@ -232,7 +232,7 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
-  for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Erosion:'erosion',Settlement:'settlement'}))
+  for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Erosion:'erosion',Gully:'gully',Peat:'peat',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
   $('isSize').onchange=e=>UI.set({size:+e.target.value});
   // THE BIOME MIX (mixeditor.js): each biome's share of the island as the site makes it, or as set here.

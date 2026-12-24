@@ -80,6 +80,41 @@ float mgVis(float lam,float fp){return smoothstep(1.5,5.,lam/max(fp,1e-4));}
 // already where the slope is too gentle for one). Beds narrower than the ribs between them; no noise is worked out here. s, 1 less
 // the cosine of the slope as drawn: ground levelled since (a pad, a road) has none.
 float mgGully(float ridge,float s){float b=.5-.5*ridge;return (b*b-.25)*.8*min(1.,abs(ridge)*4.)*smoothstep(.0005,.004,s);}
+// SAND: wind ripples in irregular patches a few metres across, warm mottling, small dark pebbles, each faded as it gets too fine to
+// see. (Until 2.15 the planet's alone; the same there to the letter.) sd how much of the ground is sand, up there, g the gamma.
+float mgVs(float lam,float fp){return smoothstep(2.,6.,lam/fp);}
+void mgSand(inout vec3 col,inout vec3 n,vec3 P,vec3 up,float fp,float sd,float g){vec3 G=vec3(g/2.2);float kr=mgVs(1.,fp),km=mgVs(6.,fp),kp=mgVs(.15,fp);
+    col=mix(col,col*pow(vec3(1.08,.97,.84),G),smoothstep(.35,.75,mgN(P*.07+5.))*.45*sd*km);col*=pow(mix(1.,.9+.2*mgN(P*.6+2.),sd*kr*.5),g/2.2);
+    if(kr>0.){float n1=mgN(P*.9),n2=mgN(P*.23),n3=mgN(P*2.6+7.),pt=smoothstep(.36,.6,mgN(P*.13+3.)*.62+mgN(P*.37+11.)*.38),wh=smoothstep(.38,.62,mgN(P*.085+19.));
+      float base=.15*kr*sd*(.5+.5*mgN(P*.33))*mix(.1,1.,pt),crest=0.;vec3 dn=vec3(0.);
+      for(int i=0;i<2;i++){float a=i==0?1.-wh:wh;if(a<.02)continue;vec3 w3=i==0?normalize(vec3(.8,.15,.6)):normalize(vec3(-.3,.55,.78)),wd=normalize(w3-up*dot(w3,up)); // a wind: a fixed direction in the world, laid on the ground
+        float ph=dot(P,w3)*(i==0?17.:13.)+(i==0?n1*7.+n2*15.+n3*2.6:n1*-8.+n2*13.-n3*2.2),f=fract(ph/6.2832),sl=f<.65?1./.65:-1./.35;
+        dn+=wd*sl*a;crest+=smoothstep(.4,.65,f)*(1.-smoothstep(.65,.75,f))*a;}
+      n=normalize(n-dn*base);col*=mix(1.,.96+.07*crest,sd*kr*mix(.25,1.,pt));}
+    if(kp>0.){vec3 c=floor(P*9.);float hp=mgH(c);if(hp>.982)col=mix(col,col*pow(vec3(.5,.45,.4),G)*(.7+.6*mgH(c+3.)),sd*kp*smoothstep(.35,.2,length(fract(P*9.)-.5)));}}
+// HEATH, TUNDRA AND BARRENS near the eye: a mosaic of dwarf shrubs, crowberry, sedge and lichen in patches a metre or two across,
+// low hummocks, and frost boils of bare gravel (grv its colour). tu how much of the ground this is, li the part of it lichen.
+void mgHeath(inout vec3 col,inout vec3 n,inout float rough,vec3 P,vec3 up,float fp,float tu,float li,float g,vec3 grv){vec3 G=vec3(g/2.2);float km=mgVs(.7,fp),kh=mgVs(.5,fp);
+    if(km>0.){float m1=mgN(P*.5+3.)+.25*mgN(P*2.1),m2=mgN(P*.8+11.)+.2*mgN(P*2.7+4.),m3=mgN(P*.37+17.)+.3*mgN(P*1.9+8.),m4=mgN(P*.21+29.);
+      float kf=mgVs(.08,fp),sp1=mix(.7,smoothstep(.35,.6,mgN(P*5.3+1.)),kf),sp2=mix(.7,smoothstep(.4,.62,mgN(P*6.7+6.)),kf),sp3=mix(.75,smoothstep(.3,.55,mgN(P*8.9+2.)),kf); // each patch broken into clumps a hand or two across
+      float pr=smoothstep(.55,.8,m1)*sp1,pd=smoothstep(.6,.82,m2)*(1.-pr)*sp2,pl=smoothstep(.7-.25*li/max(tu,.05),.9,m3)*(1.-pr*.6)*sp3,pg=smoothstep(.55,.75,m4)*(1.-pr)*(1.-pl);
+      vec3 t=mix(col,pow(vec3(.21,.12,.05),G),pg*.55);t=mix(t,pow(vec3(.12,.045,.03),G)*(.7+.6*mgN(P*4.3)),pr*.8);t=mix(t,pow(vec3(.035,.05,.02),G)*(.8+.4*mgN(P*5.)),pd*.8);t=mix(t,pow(vec3(.42,.43,.37),G)*(.75+.4*mgN(P*11.)),pl*.75);
+      col=mix(col,t,tu*km);rough=mix(rough,.95,pl*tu*km);}
+    {vec3 tm=col*.5+pow(vec3(.12,.045,.03),G)*.15+pow(vec3(.035,.05,.02),G)*.12+pow(vec3(.42,.43,.37),G)*.08+pow(vec3(.21,.12,.05),G)*.15;col=mix(col,tm,tu*(1.-km)*.85);} // beyond it, the mosaic's mean: the same country near and far
+    if(kh>0.){float h0=mgN(P*.75+5.),hx=mgN((P+vec3(.2,0.,0.))*.75+5.)-h0,hy=mgN((P+vec3(0.,.2,0.))*.75+5.)-h0,hz=mgN((P+vec3(0.,0.,.2))*.75+5.)-h0;vec3 gh=vec3(hx,hy,hz)/.2*.35;gh-=up*dot(gh,up);n=normalize(n-gh*tu*kh);col*=mix(1.,.88+.24*h0,tu*kh*.6);}
+    float kb=mgVs(1.2,fp);if(kb>0.){vec3 Wb=P/5.5,cb=floor(Wb),fb=fract(Wb)-.5;float hb=mgH(cb+.5),rb=.18+.12*mgH(cb+7.3);vec3 ob=vec3(mgH(cb+1.1),mgH(cb+2.2),mgH(cb+3.3))-.5;float db=length((fb-ob*.4)-up*dot(fb-ob*.4,up))+.06*(mgN(P*1.7)-.5);
+      if(hb>.62){float bm=(1.-smoothstep(rb-.04,rb+.03,db))*tu*kb;col=mix(col,grv*(.75+.5*mgN(P*7.))*(.85+.3*mgH(floor(P*12.))),bm);n=normalize(mix(n,up,bm*.6));rough=mix(rough,.9,bm);}}}
+// The same place with its edges frayed: for ground whose patches would else end in a clean line close by (the studio, the islands).
+vec3 mgFray(vec3 P,float fp){float a=mgVis(.13,fp),b=mgVis(.05,fp);return P+vec3((mgN(P/.13+2.)-.5)*.13*a+(mgN(P/.05)-.5)*.09*b,0.,(mgN(P/.13+17.)-.5)*.13*a+(mgN(P/.05+9.)-.5)*.09*b);}
+// OPEN PEAT (bogs.js): r its map (-1 the middle of a pool, 1 the top of a ridge, 0 where the mesh is too coarse to carry it: the
+// mean colour), k how much of the ground is open peat. Dark still pools, a green wet edge, sphagnum lawns gold and red, and ridges of
+// heath with pale lichen. Returns how much of the place is pool, for its shine.
+float mgPeat(inout vec3 c,vec3 P,float fp,float r,float k,float g){if(k<.01)return 0.;vec3 G=vec3(g);float km=mgVis(2.3,fp),kf=mgVis(.5,fp),ks=mgVis(3.4,fp);
+  float a=r+(mgN(P/2.3+3.)-.5)*.55*km+(mgN(P/.5+8.)-.5)*.3*kf,pool=smoothstep(-.3,-.44,a),edge=smoothstep(-.05,-.26,a),top=smoothstep(.12,.5,a),seen=smoothstep(.02,.22,abs(r));
+  vec3 t=mix(pow(vec3(.50,.47,.24),G),pow(vec3(.52,.31,.21),G),mix(.5,smoothstep(.36,.64,mgN(P/3.4+51.)),ks));
+  t=mix(t,pow(vec3(.37,.42,.20),G),edge);t=mix(t,pow(vec3(.33,.27,.18),G),top);t=mix(t,pow(vec3(.60,.60,.51),G),top*.75*mix(.15,smoothstep(.52,.74,mgN(P/1.1+27.)+(mgN(P/.19+6.)-.5)*.5*mgVis(.19,fp)),mgVis(1.1,fp)));
+  t*=mix(1.,.72+.56*mgN(P/.23+4.),mgVis(.23,fp));t=mix(t,pow(vec3(.115,.105,.085),G),pool);
+  c=mix(c,mix(pow(vec3(.33,.29,.18),G),t,seen),k*.86);return pool*k*seen;}
 vec3 mgCover(vec3 col,vec3 P,float fp,vec4 sh,float g,float near,float det){
   if(sh.x+sh.y+sh.z+sh.w<.02)return col;
   float wd=clamp(dot(sh,${v4(T.drift.share)}),0.,1.),ws=clamp(dot(sh,${v4(T.shrub.share)}),0.,1.),wr=clamp(dot(sh,${v4(T.russet.share)}),0.,1.),wp=clamp(dot(sh,${v4(T.pale.share)}),0.,1.),wt=clamp(dot(sh,${v4(T.tuft.share)}),0.,1.);

@@ -17,7 +17,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
-  const COL = { sleeve: [.34, .33, .25], cuff: [.24, .23, .18], glove: [.185, .195, .18], pad: [.075, .075, .08], blued: [.13, .135, .15], dark: [.07, .072, .078], steel: [.52, .51, .49], wood: [.45, .25, .13], poly: [.10, .10, .105], red: [.50, .10, .06], tape: [.30, .29, .26], shell: [.55, .09, .06], brass: [.78, .58, .26], bone: [.80, .78, .70] };
+  const COL = { sleeve: [.245, .29, .224], cuff: [.135, .16, .126], glove: [.31, .265, .202], pad: [.075, .075, .08], blued: [.177, .195, .212], dark: [.07, .072, .078], steel: [.52, .51, .49], wood: [.355, .174, .086], poly: [.10, .10, .105], red: [.50, .10, .06], tape: [.30, .29, .26], shell: [.55, .09, .06], brass: [.78, .58, .26], bone: [.80, .78, .70] };
 
   /* ---------------------------------------------------------------- shapes */
   function maker() {
@@ -75,17 +75,68 @@
     for (let f = 0; f < 4; f++) {
       if (f === 0 && trigger) { M.tube([[rx + .013, .030, -.004], [rx + .012, .034, .018], [rx + .007, .037, .038], [.011, .038, .054], [.002, .037, .0605], [-.005, .036, .060]], [.0108, .0103, .0098, .0096, .0092, .0084], G, mt, { n: 12 }); continue; }
       const P = [], Q = [], reach = (f === 3 ? 178 : 200) - open; for (let k = 0; k <= 9; k++) { const u = k / 9, a = (-12 + (reach + 12) * u) * Math.PI / 180, bend = Math.max(0, Math.cos((u * 3 - .12) * Math.PI * 2)) * .0011, w = .0095 + bend; P.push([Math.cos(a) * (rx + w), Y[f] + (f - 1.5) * .0012 * u, Math.sin(a) * (rz + w)]); Q.push(R[f] * (1 - .16 * u) + bend * .7); }
-      M.tube(P, Q, G, mt, { n: 12 });
+      M.tube(P, Q, G, mt, { n: 16 });
+      // Reinforced finger tips with a narrow seam at the last joint.
+      M.tube(P.slice(6), Q.slice(6).map(r=>r+.00045), COL.cuff, mt, {n:12});
+      M.tube(P.slice(5,7), [Q[5]+.0004,Q[6]+.0006], D, mt, {n:12,cap:0});
     }
-    M.tube([[.012, .008, -.066], [.002, .024, -.044 - rz * .2], [-rx * .55, .034, -rz - .008], [-rx - .010, .037, -.002], [-rx - .011, .036, .024], [-rx - .008, .035, .036]], [.0185, .0160, .0130, .0112, .0102, .0090], G, mt, { n: 12 });
+    // Taper the thumb at the joints. Follow its dorsal surface with separate
+    // leather reinforcements and a raised welt on each side.
+    const thumb = [[.012,.008,-.066],[.002,.024,-.044-rz*.2],[-rx*.55,.034,-rz-.008],
+      [-rx-.010,.037,-.002],[-rx-.011,.036,.024],[-rx-.008,.035,.036]];
+    const radii = [.018,.015,.012,.0105,.0098,.0086];
+    M.tube(thumb, radii, G, mt, { n: 16 });
+    const top = (i, side, h) => {
+      const t = unit(sub(thumb[i+1] || thumb[i],thumb[i-1]));
+      const across = unit(cross(t,[-1,-.22,-.7]));
+      return add(thumb[i],mul(add(mul(across,side),mul(cross(across,t),h)),radii[i]));
+    };
+    for (let i = 2; i < 5; i++) {
+      const A = top(i,0,.855), B = top(i+1,0,.855);
+      M.tube([mix3(A,B,.09),mix3(A,B,.5),mix3(A,B,.91)],
+        [[.004,.002],[.005,.0024],[.004,.002]], D, mt, {n:10});
+      for (const side of [-.57,.57]) {
+        const a = top(i,side,.80), b = top(i+1,side,.80);
+        M.tube([a,b],[.00045,.00045],COL.cuff,mt,{n:6,cap:0});
+        for(let j=0;j<4;j++) M.tube([mix3(top(i,side,.835),top(i+1,side,.835),j/4),mix3(top(i,side,.835),top(i+1,side,.835),(j+.6)/4)],
+          [.00032,.00032],[.66,.54,.36],MAT.cloth,{n:5,cap:0});
+      }
+    }
     for (let f = trigger ? 1 : 0; f < 4; f++) M.tube([[rx + .0225, Y[f], -.014], [rx + .0245, Y[f], -.002], [rx + .020, Y[f], .010]], [[.0052, .0074], [.0062, .0082], [.0050, .0070]], D, MAT.polymer, { n: 10, up: [0, 1, 0] }); // the knuckles' guard
     M.tube([[.0185, -.011, -.076], [.0165, -.012, -.086], [.0145, -.013, -.096]], [[.0245, .0345], [.0252, .0345], [.0248, .034]], D, MAT.cloth, { n: 18, cap: 1 }); // the strap at the wrist
     return M.mesh();
   }
   /** A sleeve from the wrist (its origin) along +z to the elbow, its folds where the arm bends. */
   function sleeve() {
-    const M = maker(), P = [], R = []; for (let i = 0; i <= 30; i++) { const u = i / 30, z = .010 + .33 * u, f = Math.sin(u * 46 + Math.sin(u * 17) * 1.4) * (.0014 + .0022 * u); P.push([Math.sin(u * 9) * .002, Math.cos(u * 7) * .002, z]); R.push([.0335 + .024 * u + f, .0385 + .022 * u + f * .8]); }
-    M.tube(P, R, COL.sleeve, MAT.cloth, { n: 22, cap: 1 }); M.tube([[0, 0, -.004], [0, 0, .006], [0, 0, .024], [0, 0, .034]], [[.0345, .0395], [.0372, .0420], [.0372, .0420], [.0350, .0400]], COL.cuff, MAT.cloth, { n: 22, cap: 1 });
+    const M = maker(), rows = [], N = 32;
+    // Skew the fold crests around the arm and derive normals from the cloth.
+    function point(u,a) {
+      const wave = Math.sin(48*u + 2*Math.sin(a+10*u) + Math.sin(3*a-8*u));
+      const fold = (.002+.003*u)*wave + .0016*Math.sin(5*a+12*u);
+      return [(.033+.025*u+fold)*Math.cos(a),(.038+.022*u+fold)*Math.sin(a),.042+.298*u];
+    }
+    for(let i=0;i<=48;i++){
+      const row=[], u=i/48;
+      for(let j=0;j<N;j++){
+        const a=j*TAU/N, p=point(u,a);
+        const n=unit(cross(sub(point(u,a+.01),point(u,a-.01)),sub(point(u+.001,a),point(u-.001,a))));
+        row.push(vertSleeve(p,n,j));
+      }
+      rows.push(row);
+      if(i) for(let j=0;j<N;j++){
+        const k=(j+1)%N, prev=rows[i-1];
+        M.I.push(prev[j],prev[k],row[k],prev[j],row[k],row[j]);
+      }
+    }
+    function vertSleeve(p,n,j){
+      M.V.push(...p,...n,...(j%16===0 ? COL.cuff : COL.sleeve),MAT.cloth);
+      return M.V.length/STRIDE-1;
+    }
+    const cuff = (z0,z1,r,c) => M.tube([[0,0,z0],[0,0,z1]],[[r,r+.005],[r,r+.005]],c,MAT.cloth,{n:32,cap:1});
+    M.tube([[0,0,-.009],[0,0,.002],[0,0,.034],[0,0,.05]],
+      [[.030,.035],[.039,.044],[.039,.044],[.041,.046]],COL.cuff,MAT.cloth,{n:32,cap:1});
+    cuff(.004,.032,.040,COL.pad);
+    for(const z of [.006,.028]) cuff(z,z+.0009,.0404,COL.tape);
     M.box(.028, .0395, -.008, .010, .008, .024, .002, COL.pad, MAT.polymer); return M.mesh();
   }
 
@@ -106,6 +157,10 @@
       s.box(.0045, .0133, .0365, .0516, .012, .044, .0008, COL.steel, MAT.steel); s.lathe(0, .036, [[.119, .0082], [.1196, .0082], [.1196, .0066]], COL.dark, MAT.steel, 16);
       s.plate([[.098, .0505], [.110, .0505], [.110, .0590], [.107, .0590]], -.0017, .0017, .0003, COL.dark, m); s.box(-.0011, .0011, .0560, .0584, .0975, .0990, .0002, COL.bone, MAT.lamp); for (const x of [-1, 1]) { s.box(x > 0 ? .0030 : -.0085, x > 0 ? .0085 : -.0030, .0505, .0590, -.050, -.040, .0005, COL.dark, m); s.box(x * .0055 - .0010, x * .0055 + .0010, .0560, .0582, -.0507, -.0498, .0002, COL.bone, MAT.lamp); } s.box(-.0085, .0085, .0505, .0538, -.050, -.040, .0004, COL.dark, m);
       g.plate([[-.030, .002], [-.053, -.102], [-.017, -.110], [.006, .000]], -.0085, .0085, .0015, COL.steel, MAT.steel); g.plate([[-.055, -.100], [-.057, -.110], [-.014, -.119], [-.011, -.108]], -.0125, .0125, .002, COL.dark, MAT.polymer);
+      // Back plate, extractor pin and fine anti-glare cuts.
+      s.box(-.009,.009,.025,.046,-.055,-.053,.0008,COL.dark,m);
+      s.lathe(0,.036,[[-.056,0],[-.056,.003],[-.055,.004]],COL.steel,MAT.steel);
+      for(let i=-3;i<=3;i++) s.box(i*.0018-.00036,i*.0018+.00036,.0508,.05135,-.036,.009,.00015,COL.dark,m);
       return { body: b.mesh(), slide: s.mesh(), mag: g.mesh() };
     },
     shotgun() {
@@ -117,6 +172,18 @@
       b.box(-.0016, .0016, .054, .0640, .634, .645, .0005, COL.dark, MAT.steel); b.tube([[0, .0652, .637], [0, .0652, .643]], [.0028, .0028], COL.brass, MAT.lamp, { n: 10 }); b.box(-.0022, .0022, .0600, .0625, -.040, .100, .0004, COL.dark, m); for (const z of [.000, .055]) screw(b, .0184, .008, z, .0036);
       const rib = []; for (let i = 0; i <= 26; i++) rib.push([.205 + i * .0075, i % 2 ? .0262 : .0236]); p.lathe(0, .0165, [[.200, .0150], [.203, .0215], ...rib, [.402, .0215], [.406, .0150]], COL.wood, MAT.wood, 22); for (const x of [-1, 1]) p.box(x * .0125 - .0015, x * .0125 + .0015, .010, .024, .090, .205, .0005, COL.steel, MAT.steel);
       q.lathe(0, 0, [[-.030, 0], [-.030, .0110], [-.0275, .0110], [-.0275, .0100], [-.014, .0100]], COL.brass, MAT.brass, 14); q.lathe(0, 0, [[-.014, .0101], [.026, .0101], [.029, .0085], [.0275, 0]], COL.shell, MAT.polymer, 14);
+      // Vent rib and supports, below the bead line.
+      b.box(-.003,.003,.058,.060,.108,.638,.00045,B,m);
+      for(let i=0;i<10;i++){
+        const z=.122+i*.054;
+        b.box(-.0025,.0025,.054,.0582,z,z+.012,.0005,COL.dark,m);
+      }
+      for(const x of [-1,1]){
+        for(const z of [.002,.064]) screw(b,x*.0184,.032,z,.003,x);
+        b.box(x*.0186-.00045,x*.0186+.00045,.044,.045,-.037,.098,.0002,COL.brass,MAT.brass);
+      }
+      for(const z of [.207,.391]) p.lathe(0,.0165,[[z,.023],[z,.0268],[z+.005,.0268],[z+.005,.023]],B,m,32);
+      q.lathe(0,0,[[-.0303,0],[-.0303,.0035],[-.030,.004]],COL.steel,MAT.steel);
       return { body: b.mesh(), pump: p.mesh(), shell: q.mesh() };
     },
     rifle() {
@@ -125,22 +192,40 @@
       b.lathe(0, .034, [[.096, .0150], [.135, .0140], [.200, .0112], [.640, .0082], [.640, .0060], [.61, .0058]], B, m, 20); b.box(-.0145, .0145, .018, .046, -.030, .100, .005, B, m); b.box(.0085, .0152, .031, .0465, .012, .070, .001, COL.dark, m); b.box(-.0130, .0130, -.0145, -.008, .012, .086, .002, B, m);
       b.tube([[0, -.012, -.008], [0, -.030, .000], [0, -.040, .016], [0, -.039, .034], [0, -.027, .046], [0, -.012, .048]], Array(6).fill([.0060, .0018]), B, m, { n: 10, up: [1, 0, 0], cap: 0 }); b.tube([[0, -.012, .020], [0, -.022, .0225], [0, -.032, .028]], [[.0032, .0032], [.003, .0028], [.0028, .0022]], COL.steel, MAT.steel, { n: 8, up: [1, 0, 0] });
       // the glass: eyepiece, tube, turrets, bell, on two rings
-      b.lathe(0, .082, [[-.092, .0150], [-.092, .0198], [-.050, .0205], [-.040, .0190], [-.024, .0132], [.120, .0132], [.150, .0205], [.198, .0218], [.198, .0186], [.186, .0180]], COL.poly, MAT.polymer, 24); b.lathe(0, .082, [[-.0905, 0], [-.0905, .0150]], [.05, .07, .10], MAT.glass, 24); b.lathe(0, .082, [[.188, .0180], [.188, 0]], [.05, .07, .10], MAT.glass, 24);
+      b.lathe(0, .082, [[-.092, .0150], [-.092, .0198], [-.050, .0205], [-.040, .0190], [-.024, .0132], [.120, .0132], [.150, .0205], [.198, .0218], [.198, .0186], [.186, .0180]], COL.poly, MAT.polymer, 24); b.lathe(0, .082, [[-.0905, 0], [-.0905, .0150]], [.05, .07, .10], MAT.ocular, 48); b.lathe(0, .082, [[.188, .0180], [.188, 0]], [.05, .07, .10], MAT.glass, 24);
       b.lathe(0, .082, [[.040, .0132], [.040, .0165], [.066, .0165], [.066, .0132]], COL.poly, MAT.polymer, 20); b.tube([[0, .096, .053], [0, .108, .053]], [.0088, .0085], COL.poly, MAT.polymer, { n: 14, cap: 1, up: [1, 0, 0] }); b.tube([[.014, .082, .053], [.026, .082, .053]], [.0088, .0085], COL.poly, MAT.polymer, { n: 14, cap: 1, up: [0, 1, 0] });
       for (const z of [-.012, .100]) { b.lathe(0, .082, [[z, .0132], [z, .0160], [z + .013, .0160], [z + .013, .0132]], COL.dark, MAT.steel, 20); b.box(-.0085, .0085, .044, .070, z, z + .013, .001, COL.dark, MAT.steel); }
       o.lathe(0, .034, [[-.085, 0], [-.085, .0070], [-.080, .0090], [-.030, .0090], [.070, .0088]], COL.steel, MAT.steel, 16); o.tube([[.006, .034, -.034], [.022, .026, -.036], [.036, .012, -.040], [.043, .000, -.043]], [.0048, .0040, .0036, .0040], COL.steel, MAT.steel, { n: 10 }); o.tube([[.043, .001, -.043], [.0465, -.005, -.0445]], [.0088, .0088], COL.dark, MAT.steel, { n: 12, cap: 4 });
       g.plate([[.016, .012], [.018, -.032], [.078, -.036], [.082, .012]], -.0105, .0105, .002, COL.dark, MAT.steel); g.lathe(.002, .015, [[.024, .0045], [.060, .0045], [.066, .0032], [.074, .0030], [.082, 0]], COL.brass, MAT.brass, 10);
+      // Recessed ocular bezel, fluted focus grip and brass witness band.
+      b.lathe(0,.082,[[-.092,.0147],[-.095,.015],[-.096,.017],[-.096,.020],[-.094,.021],[-.09,.020]],B,m,64);
+      for(const r of [.0158,.0186]) b.lathe(0,.082,[[-.096,r],[-.0964,r+.0003],[-.096,r+.0006]],COL.dark,m,64);
+      for(let i=0;i<36;i++){
+        const a=i*TAU/36,x=.0202*Math.cos(a), y=.082+.0202*Math.sin(a);
+        b.tube([[x,y,-.088],[x,y,-.064]],[.0011,.0012],COL.poly,MAT.polymer,{n:6,cap:1});
+      }
+      b.lathe(0,.082,[[-.060,.0205],[-.060,.0209],[-.058,.0209],[-.058,.0205]],COL.brass,MAT.brass,48);
+      o.lathe(0,.034,[[-.086,0],[-.086,.005],[-.085,.006]],COL.dark,m);
       return { body: b.mesh(), bolt: o.mesh(), mag: g.mesh() };
     },
     bar() {
       const b = maker(), r = [.0092, .0092], P = [[0, 0, -.09], [0, 0, .10], [0, 0, .34], [0, .001, .455], [0, -.007, .495], [0, -.026, .520], [0, -.052, .524], [0, -.074, .512]]; b.tube(P, [r, r, r, r, r, r, [.0135, .0065], [.0165, .0026]], COL.red, MAT.paint, { n: 8, cap: 2, up: [1, 0, 0] }); // the swan neck and its claw
       b.tube([[0, 0, -.092], [0, 0, -.118], [0, .004, -.150]], [r, [.0125, .0066], [.0160, .0022]], COL.steel, MAT.steel, { n: 8, cap: 1, up: [1, 0, 0] }); b.tube([[0, -.056, .5235], [0, -.080, .508], [0, -.088, .498]], [[.0142, .0064], [.0172, .0024], [.0176, .0012]], COL.steel, MAT.steel, { n: 8, cap: 1, up: [1, 0, 0] });
+      for(const z of [.103,.117,.38]) b.lathe(0,0,[[z,.009],[z,.0096],[z+.006,.0096],[z+.006,.009]],COL.brass,MAT.paint,16);
       const w = [], q = []; for (let i = 0; i <= 28; i++) { w.push([0, 0, -.062 + i * .0056]); q.push(i % 3 ? .0118 : .0111); } b.tube(w, q, COL.tape, MAT.cloth, { n: 14, cap: 1 }); return { body: b.mesh() };
     },
-    flare() { const b = maker(); b.lathe(0, 0, [[-.09, 0], [-.09, .0125], [.08, .0125], [.08, .0098], [.092, .0095], [.092, 0]], COL.red, MAT.polymer, 14); b.lathe(0, 0, [[.092, .0080], [.112, .0050], [.118, 0]], [1, .55, .4], MAT.lamp, 10); return { body: b.mesh() }; },
-    firebomb() { const b = maker(); b.lathe(0, 0, [[-.10, 0], [-.10, .030], [.030, .031], [.062, .0135], [.108, .0120], [.112, .0140], [.120, .0140], [.120, 0]], [.16, .25, .14], MAT.glass, 18); b.tube([[0, 0, .116], [.004, .002, .136], [.010, -.006, .152]], [.0085, .0100, .0060], COL.tape, MAT.cloth, { n: 10 }); return { body: b.mesh() }; },
-    wrap() { const b = maker(); b.lathe(0, 0, [[-.026, 0], [-.026, .024], [.026, .024], [.026, 0]], COL.bone, MAT.cloth, 18); return { body: b.mesh() }; },
-    case9() { const b = maker(); b.lathe(0, 0, [[-.010, 0], [-.010, .0050], [.009, .0050], [.009, .0040]], COL.brass, MAT.brass, 10); return { body: b.mesh() }; },
+    flare() { const b = maker(); b.lathe(0, 0, [[-.09, 0], [-.09, .0125], [.08, .0125], [.08, .0098], [.092, .0095], [.092, 0]], COL.red, MAT.polymer, 14); b.lathe(0, 0, [[.092, .0080], [.112, .0050], [.118, 0]], [1, .55, .4], MAT.lamp, 10);
+      for(const z of [.042,.056,.07]) b.lathe(0,0,[[z,.0127],[z+.006,.0127]],COL.bone,MAT.cloth,24);
+      return { body: b.mesh() }; },
+    firebomb() { const b = maker(); b.lathe(0, 0, [[-.10, 0], [-.10, .030], [.030, .031], [.062, .0135], [.108, .0120], [.112, .0140], [.120, .0140], [.120, 0]], [.16, .25, .14], MAT.glass, 18); b.tube([[0, 0, .116], [.004, .002, .136], [.010, -.006, .152]], [.0085, .0100, .0060], COL.tape, MAT.cloth, { n: 10 });
+      b.lathe(0,0,[[.071,.014],[.074,.015],[.103,.014],[.105,.012]],COL.tape,MAT.cloth,24);
+      return { body: b.mesh() }; },
+    wrap() { const b = maker(); b.lathe(0, 0, [[-.026, 0], [-.026, .024], [.026, .024], [.026, 0]], COL.bone, MAT.cloth, 18);
+      for(const z of [-.027,.027]) b.lathe(0,0,[[z,0],[z,.009],[z,.011]],COL.cuff,MAT.cloth,24);
+      return { body: b.mesh() }; },
+    case9() { const b = maker(); b.lathe(0, 0, [[-.010, 0], [-.010, .0050], [.009, .0050], [.009, .0040]], COL.brass, MAT.brass, 10);
+      b.lathe(0,0,[[-.0104,0],[-.0104,.002],[-.010,.0023]],COL.steel,MAT.steel,16);
+      return { body: b.mesh() }; },
   };
   function flashCard(seed) { const M = maker(); for (let k = 0; k < 3; k++) { const a = k * TAU / 6, c = Math.cos(a), s = Math.sin(a), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; if (k === 0) M.quad(P.map(([x, y]) => [x, y, 0]), [0, 0, 1], [seed, 1, 0], MAT.flash); } return M.mesh(); }
   const kept = {}, part = (id) => kept[id] || (kept[id] = BUILD[id]()), once = (k, f) => kept[k] || (kept[k] = f());

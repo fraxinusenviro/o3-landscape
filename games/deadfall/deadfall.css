@@ -60,7 +60,7 @@ canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; background
 /* ------------------------------------------------------------------ over the island */
 .df-on { --pad: max(14px, env(safe-area-inset-left)); font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
 .df-on [hidden] { display: none !important; }
-.df-on .df-marks, .df-on .df-pain, .df-on .df-flash { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.df-on .df-marks, .df-on .df-pain { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .df-mark { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; will-change: transform; }
 .df-mark i { width: 12px; height: 12px; background: var(--lamp); transform: rotate(45deg); border: 1.5px solid #0b0d0c; }
 .df-mark span { order: -1; }
@@ -71,14 +71,19 @@ canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; background
 .df-mark.say i { display: none; } .df-mark.say span { background: #0f0d0ce0; border-left: 3px solid #6fa8dc; padding: 3px 8px; border-radius: 2px; font-weight: 500; font-size: 13px; } .df-mark.say.tally span { border-color: #e0903c; }
 .df-pain { background: radial-gradient(ellipse at center, transparent 45%, #a3140e99 100%); opacity: 0; }
 .df-pain.on { animation: df-pain .7s ease-out; } @keyframes df-pain { 0% { opacity: 1; } 100% { opacity: 0; } }
-.df-flash { background: radial-gradient(circle at 56% 58%, #ffd9a044, transparent 30%); opacity: 0; } .df-flash.on { animation: df-pain .09s linear; }
+/* the ring about the middle: where a blow came from; where one of them comes on unseen */
+.df-arc { position: absolute; left: 50%; top: 50%; width: min(46vh, 60vw); height: min(46vh, 60vw); margin: calc(min(46vh, 60vw) / -2) 0 0 calc(min(46vh, 60vw) / -2); pointer-events: none; border-radius: 50%; }
+.df-arc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(circle closest-side, transparent 88%, #000 90% 97%, transparent 99%); mask: radial-gradient(circle closest-side, transparent 88%, #000 90% 97%, transparent 99%); }
+.df-arc.on::before { background: conic-gradient(from -32deg, transparent, #ff3a22 14deg 50deg, transparent 64deg); } .df-arc.near::before { background: conic-gradient(from -16deg, transparent, #f0e2c4b0 8deg 24deg, transparent 32deg); }
+.df-faint { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 38%, #3a0503d9 105%); animation: df-faint 1.15s ease-in-out infinite; } @keyframes df-faint { 0%, 100% { opacity: calc(var(--v, 0) * .62); } 18% { opacity: var(--v, 0); } }
+@media (prefers-reduced-motion: reduce) { .df-faint { animation: none; opacity: var(--v, 0); } }
 .df-cross { transform: scale(var(--k, 1)); transition: transform .08s linear; }
 .df-cross.foe::before, .df-cross.foe::after { background: #ff5a44; } .df-cross.other::before, .df-cross.other::after { background: #8fd0ff; }
 .df-target { position: absolute; left: 50%; top: calc(50% + 30px); transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; pointer-events: none; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #ffd2c8; text-shadow: 0 1px 3px #000; }
 .df-target[hidden] { display: none; } .df-target.other { color: #cfe9ff; }
 .df-target i { display: block; width: 74px; height: 4px; background: #0009; border-radius: 2px; overflow: hidden; } .df-target i b { display: block; height: 100%; background: #ff5a44; transform-origin: left; } .df-target.other i b { background: #8fd0ff; }
 .df-scope { position: absolute; inset: 0; pointer-events: none; display: none; --r: min(42vh, 44vw); background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 2px), #000e var(--r), #000 calc(var(--r) + 6px)); }
-.df-scoped .df-scope { display: block; } .df-scoped .df-cross, .df-scoped .df-hit { opacity: .0; } .df-scoped .df-hit.on { opacity: 1; }
+.df-scoped .df-scope { display: block; } .df-scoped .df-cross { opacity: 0 !important; } .df-scoped .df-hit { opacity: 0; } .df-scoped .df-hit.on { opacity: 1; }
 .df-scope::before, .df-scope::after, .df-scope i { content: ""; position: absolute; left: 50%; top: 50%; background: #000c; }
 .df-scope::before { width: calc(var(--r) * 2); height: 1px; transform: translate(-50%, -50%); -webkit-mask: linear-gradient(90deg, #000 0 44%, transparent 47% 49.6%, #000 49.6% 50.4%, transparent 50.4% 53%, #000 56%); mask: linear-gradient(90deg, #000 0 44%, transparent 47% 49.6%, #000 49.6% 50.4%, transparent 50.4% 53%, #000 56%); height: 2px; }
 .df-scope::after { height: calc(var(--r) * 2); width: 2px; transform: translate(-50%, -50%); -webkit-mask: linear-gradient(180deg, transparent 0 50.4%, transparent 53%, #000 56%); mask: linear-gradient(180deg, transparent 0 53%, #000 56%); }
@@ -92,11 +97,10 @@ canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; background
 .df-cross::before, .df-cross::after { content: ""; position: absolute; background: #fffc; box-shadow: 0 0 2px #000; }
 .df-cross::before { left: 12px; top: 0; width: 2px; height: 26px; clip-path: polygon(0 0, 100% 0, 100% 30%, 0 30%, 0 70%, 100% 70%, 100% 100%, 0 100%); }
 .df-cross::after { top: 12px; left: 0; height: 2px; width: 26px; clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%, 70% 100%, 70% 0, 100% 0, 100% 100%, 70% 100%); }
-.df-cross.swing { animation: df-swing .25s ease-out; } @keyframes df-swing { 0% { transform: rotate(-50deg) scale(1.5); } 100% { transform: none; } }
 .df-hit { opacity: 0; } .df-hit.on { opacity: 1; }
 .df-hit::before, .df-hit::after { content: ""; position: absolute; left: 12px; top: -3px; width: 2px; height: 32px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 28%, 0 28%, 0 72%, 100% 72%, 100% 100%, 0 100%); transform: rotate(45deg); }
-.df-hit::after { transform: rotate(-45deg); } .df-hit.head::before, .df-hit.head::after { background: #ff4d3a; }
-.df-driving .df-cross, .df-driving .df-pad .fire { display: none; }
+.df-hit::after { transform: rotate(-45deg); } .df-hit.head::before, .df-hit.head::after { background: #ffd24a; } .df-hit.kill::before, .df-hit.kill::after { background: #ff4d3a; } .df-hit.kill { animation: df-kill .26s ease-out; } @keyframes df-kill { 0% { transform: scale(1.7); } 40% { transform: none; } }
+.df-driving .df-cross, .df-driving .df-fire, .df-driving .df-pad { display: none; }
 .df-driving .df-stat { bottom: 150px; }
 
 .df-stat { position: absolute; right: var(--pad); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; gap: 5px; min-width: 230px; justify-items: end; pointer-events: none; text-shadow: 0 1px 3px #000c; }
@@ -132,10 +136,15 @@ canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; background
 .df-safe { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--moss); background: #0f0d0cb3; padding: 3px 10px; border-radius: 2px; pointer-events: none; }
 .df-on .df-act { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 9px 16px; background: #0f0d0ce6; border: 1px solid var(--lamp); border-radius: 3px; color: var(--ink); font-size: 14px; max-width: 86vw; }
 .df-act kbd { font: 700 12px ui-monospace, Menlo, monospace; padding: 1px 6px; background: var(--lamp); color: #14110f; border-radius: 2px; }
-.df-pad { position: absolute; right: var(--pad); bottom: max(16px, env(safe-area-inset-bottom)); display: none; grid-template-columns: repeat(3, auto); gap: 8px; justify-items: stretch; }
-.df-on .df-pad button { padding: 10px 12px; background: #0f0d0cb3; border: 1px solid #fff4; border-radius: 4px; color: #fff; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; }
-.df-on .df-pad .fire { grid-column: 1 / -1; padding: 20px; background: #b3261bcc; border-color: #ff8a7a88; font-weight: 700; font-size: 15px; }
-@media (pointer: coarse) { .df-pad { display: grid; } .df-stat { bottom: auto; right: auto; left: var(--pad); top: 150px; justify-items: start; } .df-radio { bottom: auto; top: 230px; } }
+.df-pad, .df-pad2, .df-on .df-fire { display: none; }
+@media (pointer: coarse) {
+  /* thumbs: the left on the stick, the right on Fire, with what goes with it round about */
+  .df-on .df-fire { display: block; position: absolute; right: calc(var(--pad) + 6px); bottom: max(26px, env(safe-area-inset-bottom)); width: 92px; height: 92px; padding: 0; border-radius: 50%; background: #b3261bcc; border: 2px solid #ff8a7a88; color: #fff; font-weight: 700; font-size: 16px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .df-pad { position: absolute; right: calc(var(--pad) + 108px); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 74px); gap: 7px; } .df-pad .aim { grid-column: 1 / -1; }
+  .df-pad2 { position: absolute; right: var(--pad); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 152px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 260px; }
+  .df-on .df-pad button, .df-on .df-pad2 button { height: 44px; padding: 0 6px; background: #0f0d0cb3; border: 1px solid #fff4; border-radius: 4px; color: #fff; font-size: 12px; letter-spacing: .04em; touch-action: none; user-select: none; -webkit-user-select: none; } .df-on .df-pad2 button { height: 36px; padding: 0 9px; } .df-pad button.on { background: var(--lamp); color: #14110c; }
+  .df-stat { bottom: auto; right: auto; left: var(--pad); top: 150px; justify-items: start; } .df-radio { bottom: auto; top: 230px; }
+}
 
 .df-over { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 18px; background: #080706b8; backdrop-filter: blur(3px); overflow: auto; }
 .df-over.dark { background: #060505eb; }

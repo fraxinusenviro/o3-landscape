@@ -19,11 +19,12 @@
     screamer: { name: 'Caller', hp: 2, speed: 2.2, dmg: 5, sense: 44, r: .38, h: 1.74, points: 130, xp: 22, calls: true },
     brute: { name: 'Foreman', hp: 16, speed: 1.9, dmg: 24, sense: 30, r: .62, h: 2.25, points: 300, xp: 50, big: true },
   };
-  /** What is fought with. noise: how far off the dead hear it (m). A shotgun's damage is each pellet's. */
+  /** What is fought with. noise: how far off the dead hear it (m). A shotgun's damage is each pellet's.
+   *  shells: loaded one at a time, `reload` seconds each, and a shot may be fired between two. */
   const WEAPONS = {
     bar: { name: 'Pry bar', melee: true, reach: 2.6, arc: 1.15, damage: 2.2, every: .5, noise: 7 },
     pistol: { name: 'Service pistol', ammo: '9mm', mag: 12, damage: 1.6, every: .22, reload: 1.2, noise: 55, range: 70, spread: .014 },
-    shotgun: { name: 'Pump shotgun', ammo: 'shell', mag: 5, damage: 1.2, pellets: 7, every: .85, reload: 2.3, noise: 85, range: 30, spread: .055 },
+    shotgun: { name: 'Pump shotgun', ammo: 'shell', mag: 5, damage: 1.2, pellets: 7, every: .85, reload: .62, shells: true, noise: 85, range: 30, spread: .055 },
     rifle: { name: 'Deer rifle', ammo: 'round', mag: 5, damage: 5, every: 1, reload: 2.1, noise: 105, range: 240, spread: .003 },
   };
   const ORDER = ['bar', 'pistol', 'shotgun', 'rifle'], AMMO = { '9mm': '9 mm', shell: 'Shells', round: 'Rifle rounds' };
@@ -86,17 +87,19 @@
 
   /* ---- the weapon in hand */
   const held = (G) => WEAPONS[G.hold] || WEAPONS.bar;
-  function hold(G, id) { if (!G.weapons[id] || G.hold === id) return false; G.hold = id; G.reloadT = 0; return true; }
-  const canFire = (G, t) => { const W = held(G); return G.reloadT <= 0 && t - G.lastShot >= W.every && (W.melee || (G.mags[G.hold] || 0) > 0); };
+  function hold(G, id) { if (!G.weapons[id] || G.hold === id) return false; G.hold = id; G.reloadT = 0; G.reloadN = 0; return true; }
+  const canFire = (G, t) => { const W = held(G); return (G.reloadT <= 0 || W.shells) && t - G.lastShot >= W.every && (W.melee || (G.mags[G.hold] || 0) > 0); };
   /** A shot, or a swing, at time t: → { melee, pellets, spread, noise, range, damage }. An empty magazine then begins its reload if there is anything to fill it with. */
   function fire(G, t) {
-    const W = held(G), P = perks(G); G.lastShot = t; if (!W.melee) { G.mags[G.hold]--; G.tally.shots++; if (G.mags[G.hold] <= 0) reload(G); }
+    const W = held(G), P = perks(G); G.lastShot = t; if (!W.melee) { G.reloadT = 0; G.reloadN = 0; G.mags[G.hold]--; G.tally.shots++; if (G.mags[G.hold] <= 0) reload(G); }
     return { melee: !!W.melee, pellets: W.pellets || 1, spread: (W.spread || 0) * P.spread, noise: W.noise * P.noise, range: W.melee ? W.reach : W.range, damage: W.damage * P.damage, arc: W.arc || 0 };
   }
-  function reload(G) { const W = held(G); if (W.melee || G.reloadT > 0 || (G.mags[G.hold] || 0) >= W.mag || !G.ammo[W.ammo]) return false; G.reloadT = W.reload * perks(G).reload; return true; }
+  function reload(G) { const W = held(G); if (W.melee || G.reloadT > 0 || (G.mags[G.hold] || 0) >= W.mag || !G.ammo[W.ammo]) return false; G.reloadT = reloadSpan(G); G.reloadN = 0; return true; }
+  /** How long a reload takes (each shell, where they go in one at a time). G.reloadN: how many have gone in since it began. */
+  const reloadSpan = (G) => (held(G).reload || 0) * perks(G).reload;
   /** The clocks: the reload, the chain of kills, the hours. → 'day' when a new one begins. */
   function tick(G, dt) {
-    if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; const W = held(G), k = Math.min(W.mag - (G.mags[G.hold] || 0), G.ammo[W.ammo] || 0); G.mags[G.hold] = (G.mags[G.hold] || 0) + k; G.ammo[W.ammo] -= k; } }
+    if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { const W = held(G), over = G.reloadT, k = Math.min(W.shells ? 1 : W.mag, W.mag - (G.mags[G.hold] || 0), G.ammo[W.ammo] || 0); G.mags[G.hold] = (G.mags[G.hold] || 0) + k; G.ammo[W.ammo] -= k; G.reloadN = (G.reloadN || 0) + 1; G.reloadT = W.shells && G.mags[G.hold] < W.mag && G.ammo[W.ammo] > 0 ? Math.max(.01, reloadSpan(G) + over) : 0; } }
     if (G.chainT > 0) { G.chainT -= dt; if (G.chainT <= 0) G.chain = 0; }
     const was = G.hour; G.hour += dt / HOUR; if (G.hour >= 24) { G.hour -= 24; } if (was < 6 && G.hour >= 6) { G.day++; G.tally.days++; for (const k in G.standing) if (G.standing[k] < -10) G.standing[k] = Math.min(-10, G.standing[k] + 8); return 'day'; } return null;
   }
@@ -194,5 +197,5 @@
     },
   };
 
-  return { KINDS, WEAPONS, ORDER, AMMO, ITEMS, RECIPES, RANKS, FACTIONS, HARD, HOUR, TRADE, LOOT, newGame, rank, perks, count, add, take, use, canCraft, craft, held, hold, canFire, fire, reload, tick, mult, award, learn, strike, hurt, death, grade, shift, attitude, buy, sell, gift, phase, dark, crowd, kindOf, loot, nameOf, hash, Quest };
+  return { KINDS, WEAPONS, ORDER, AMMO, ITEMS, RECIPES, RANKS, FACTIONS, HARD, HOUR, TRADE, LOOT, newGame, rank, perks, count, add, take, use, canCraft, craft, held, hold, canFire, fire, reload, reloadSpan, tick, mult, award, learn, strike, hurt, death, grade, shift, attitude, buy, sell, gift, phase, dark, crowd, kindOf, loot, nameOf, hash, Quest };
 });

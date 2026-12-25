@@ -18,6 +18,23 @@ test('a weapon: a magazine empties, reloads from what is carried, and cannot fir
   const f = R.fire(G, t + 9); assert.equal(f.pellets, 1); R.hold(G, 'bar'); assert.equal(R.fire(G, t + 20).melee, true);
 });
 
+test('the shotgun: loaded a shell at a time, and fired between two of them', () => {
+  const G = R.newGame(), W0 = R.WEAPONS.shotgun; R.add(G, 'shotgun', 1); R.add(G, 'shell', 9); R.hold(G, 'shotgun'); G.mags.shotgun = 0; G.ammo.shell = 9; let t = 100;
+  assert.ok(R.reload(G)); R.tick(G, R.reloadSpan(G) + .001); assert.equal(G.mags.shotgun, 1); assert.equal(G.ammo.shell, 8); assert.ok(G.reloadT > 0 && G.reloadN === 1, 'and goes on');
+  assert.ok(R.canFire(G, t)); R.fire(G, t); assert.equal(G.mags.shotgun, 0);
+  G.reloadT = 0; assert.ok(R.reload(G)); for (let i = 0; i < 200; i++) R.tick(G, .05); assert.equal(G.mags.shotgun, W0.mag); assert.equal(G.reloadT, 0); assert.equal(G.ammo.shell, 8 - W0.mag);
+  G.mags.shotgun = 1; R.reload(G); R.tick(G, R.reloadSpan(G) * .5); assert.ok(R.canFire(G, t + 5)); R.fire(G, t + 5); if (G.mags.shotgun) assert.equal(G.reloadT, 0, 'a shot stops it');
+});
+
+test('what is in hand: every weapon has a body and arms, its sights come to the middle, and every pose is sound', () => {
+  const V = require('../games/deadfall/viewmodel.js'), ok = (r) => r.list.every((q) => q.mesh && [...q.m, ...q.at].every(Number.isFinite));
+  for (const id of R.ORDER) {
+    const v = V.create(), now = { hold: id, aim: 0, speed: 0 }; let r; for (let i = 0; i < 90; i++) r = v.update(1 / 60, now); assert.ok(ok(r) && r.list.length >= 3, id); for (const q of r.list) assert.ok(q.mesh.verts.every(Number.isFinite) && Math.max(...q.mesh.indices) < q.mesh.verts.length / 10);
+    if (V.WEAPON[id].sight) { for (let i = 0; i < 90; i++) r = v.update(1 / 60, { ...now, aim: 1 }); const g = r.list[0], S = V.WEAPON[id].sight, at = [0, 1].map((k) => g.at[k] + g.m[k] * S[0] + g.m[3 + k] * S[1] + g.m[6 + k] * S[2]); assert.ok(Math.hypot(...at) < .004, id + ' sights on the middle'); v.fire(id); }
+    v.swing(); for (let i = 0; i < 70; i++) { r = v.update(1 / 60, { ...now, reload: { k: i / 70, empty: true, first: true }, run: i % 2 > 0, speed: 8 }); assert.ok(ok(r)); }
+  }
+});
+
 test('striking the dead: heads count for more, runs multiply, ranks come of it', () => {
   const G = R.newGame(), z = (kind) => ({ kind, hp: R.KINDS[kind].hp, alive: true });
   const a = z('walker'); assert.equal(R.strike(G, a, { damage: 1.5 }).killed, false); const r = R.strike(G, a, { damage: 1.5 }); assert.ok(r.killed && r.points === 50);

@@ -1059,7 +1059,7 @@
         s.corner+=(Math.abs(steer)-s.corner)*(1-Math.exp(-7*dt));
       }else s.yaw+=dt*turn*1.65;
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const max=drive?(road?(here.paved?26:17+3*rough):10+15*rough)*s.vehicle.top/1.08:(input.fast?NAV.RUN:NAV.WALK);
+      const max=drive?(road?(here.paved?26:17+3*rough):10+15*rough)*s.vehicle.top/1.08:s.pace?s.pace(!!input.fast,!!(forward||side)):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
       const stopping=input.brake||(drive&&s.speed*forward<0);
       let goal=stopping?0:forward*(drive&&forward<0?6:max);
       // Hard over, the vehicle slows to what the corner can be taken at (wider out on open ground than between kerbs).

@@ -3,7 +3,7 @@
  * (cityactivity.js): the way faced is (cos h, sin h).
  *
  *   DeadfallActors.dead(z, dt, me, c)    one of the dead. z { x, z, kind, home, state: idle | seek | chase, h, gait, cool }
- *                                        me { x, z, safe, mode }   c { K (its kind), blocked(x, z), night 0..1, lure { x, z } | null, bite(z), call(z), rnd }
+ *                                        me { x, z, safe, mode, quiet (how far off one is noticed: 1, less when low, more at a run) }   c { K (its kind), blocked(x, z), night 0..1, lure { x, z } | null, bite(z), call(z), rnd }
  *   DeadfallActors.man(m, dt, me, c)     one of the Cordon or the Tallymen. m { x, z, post, state: post | warn | fight, h, cool, warned }
  *                                        c { mood: hostile | wary | friendly, inside (the player is past the gate), blocked, sees(m), foe(m) → one of the dead near | null,
  *                                            shoot(m, at), say(m, kind), provoke(m), rnd }
@@ -19,15 +19,18 @@
   }
   const face = (o, to, dt, rate) => { o.h += turn(to - o.h) * Math.min(1, dt * rate); };
 
+  const WIND = .38;
   function dead(z, dt, me, c) {
-    const K = c.K, dx = me.x - z.x, dz = me.z - z.z, d = Math.hypot(dx, dz) || 1e-6, sense = K.sense * (1 + .45 * c.night) * (me.mode === 'drive' ? 1.5 : 1);
-    z.cool = Math.max(0, (z.cool || 0) - dt); z.t = (z.t || 0) + dt; z.moved = false; if (z.hitT > 0) { z.hitT -= dt; return z; } // a blow stops it for a moment
+    const K = c.K, dx = me.x - z.x, dz = me.z - z.z, d = Math.hypot(dx, dz) || 1e-6, sense = K.sense * (1 + .45 * c.night) * (me.mode === 'drive' ? 1.5 : 1) * (me.quiet || 1);
+    z.cool = Math.max(0, (z.cool || 0) - dt); z.t = (z.t || 0) + dt; z.moved = false; if (z.hitT > 0) { z.hitT -= dt; z.wind = 0; return z; } // a blow stops it for a moment
     if (c.lure && z.state !== 'chase' && Math.hypot(c.lure.x - z.x, c.lure.z - z.z) < 70) { z.state = 'seek'; z.tx = c.lure.x; z.tz = c.lure.z; z.t = 0; }
     if (!me.safe && d < sense && z.state !== 'chase') { z.state = 'chase'; z.t = 0; if (K.calls && c.call) c.call(z); }
     if (z.state === 'chase') {
       if (me.safe || d > sense * 2.2) { z.state = 'idle'; z.home = [z.x, z.z]; return z; }
       face(z, Math.atan2(dz, dx), dt, 6); const reach = K.r + (me.mode === 'drive' ? 2 : .8);
-      if (d > reach) step(z, dx / d, dz / d, K.speed * (1 + .3 * c.night) * (z.pace || 1), dt, c.blocked); else if (z.cool <= 0) { z.cool = K.big ? 1.6 : 1.1; c.bite(z); }
+      // Within reach it gathers itself (WIND) and then goes for one: time to step away, or to strike first.
+      if (z.wind > 0) { z.wind -= dt; if (z.wind <= 0) { z.wind = 0; z.cool = K.big ? 1.6 : 1.1; if (d > .7) step(z, dx / d, dz / d, 2.6, .12, c.blocked); if (d < reach + .45) c.bite(z); } return z; }
+      if (d > reach) step(z, dx / d, dz / d, K.speed * (1 + .3 * c.night) * (z.pace || 1), dt, c.blocked); else if (z.cool <= 0) { z.wind = K.big ? .6 : WIND; if (c.lunge) c.lunge(z); }
       return z;
     }
     if (z.state === 'seek') { // to a noise or a light

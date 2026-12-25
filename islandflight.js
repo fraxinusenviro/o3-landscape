@@ -320,6 +320,7 @@
   // City night (cityactivity.js): how dark it is (0 day, 1 night), the street lighting and shop settings, and the light
   // the street lamps throw on the ground, over the same square as cityPlan.
   uniform float night,cityLighting,commerce;
+  uniform float blast; // a shot just fired from the eye: how much of its light is left
   uniform float ruin; // 0 to 1: a town let go for years (a game's ruin): moss and grass on its paving, rust on its cars, stains on its walls
   uniform sampler2D cityLight;
   uniform highp sampler2DArray uPeopleT; // the citizens' (citizens.js)
@@ -689,6 +690,7 @@
       else seen=enc(mix(pow(max(c,0.),vec3(2.2))*lit(n,max(dot(n,sun),0.),shade,hollow),uFogC,fogK));
       if(bkGlass>0.)seen=mix(seen,mix(min(bkRefl,vec3(1.5))+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
+    if(blast>0.)seen+=c*vec3(1.,.66,.34)*blast*(.25+.75*max(dot(flatN,view),0.))/(1.+.05*d*d);
     frag=vec4(seen+glow*(1.-fogK*.8),1.);
   }`;
   function treeShape(sides=7,far=false){
@@ -904,7 +906,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','ruin'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','ruin','blast'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1863,6 +1865,7 @@
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
       gl.uniform1f(U.daylight,sky?.day??1);
       if(render.ruin!==render.ruinSet){render.ruinSet=render.ruin;gl.uniform1f(U.ruin,render.ruin||0);} /* a game's town let go (games/deadfall/) */
+      gl.uniform1f(U.blast,render.blast||0);
       if(render.lampsAt!=null){gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting*render.lampsAt:0);if(render.lampsAt===1)render.lampsAt=null;} /* a game may dim the town's lamps */
       {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
@@ -1924,11 +1927,16 @@
         const day=sky?.day??1,wd=(sky?.windDir??240)*Math.PI/180,ws=1.1; // blown from windDir, as the clouds are
         if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
       }
+      if(render.hands?.length&&s.mode==='walk'&&!s.seeWalker&&nature&&root.OzoneHands){ // what a game holds up before the eye (hands.js)
+        hands||=root.OzoneHands.create(gl);const L=NK.light(sky);
+        hands.draw(render.hands,{cy,sy,cp,sp,asp,light:L,sky,expo:hdr?L.expo:-L.expo,shadow:kit.shadow,blast:render.blast});gl.useProgram(prog);
+      }
       if(hdr){ // resolve, ambient occlusion, bloom, exposure, tone curve: the picture, on the canvas
         PROJ[0]=LK*h/w;PROJ[5]=LK;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);
         post.end(PROJ);
       }
     }
+    let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
     render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
     return render;
@@ -1941,7 +1949,8 @@
    *  → taken; near(x, z, r) → others to talk to. Someone with `who` and `script` (→ a talk as citypeople.js makes) says that.
    *  Deadfall's (2.13): ruin (0–1: the town let go, islandtravel.js wild and the shader's `ruin`), aim (the view is the way one faces: no
    *  going round the player), modes (those offered), can(mode, s) → false refuses a change. The renderer takes render.led (people the game
-   *  moves, the dead among them) and render.emitters (its fires and smoke); s.shoulder sets the eye to one side of the player. */
+   *  moves, the dead among them), render.emitters (its fires and smoke), render.hands (what is held before the eye: hands.js) and
+   *  render.blast (the light of a shot, 0 to 1); s.shoulder sets the eye to one side of the player. */
   function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
@@ -2546,7 +2555,7 @@
       // sticks, triggers and buttons to the same axes, and its bumpers step through Walk, Fly and Drive.
       const AR=NAV.arrows(s.mode,down('ArrowRight')-down('ArrowLeft'),down('ArrowUp')-down('ArrowDown'));
       const gp=root.OzoneGamepad?root.OzoneGamepad.read(s.mode,time):null;
-      if(gp&&gp.step){const next=NAV.cycleMode(play?.modes||ISLAND_MODES,s.mode,gp.step);if(next!==s.mode)d.querySelector('nav [data-mode="'+next+'"]')?.click();}
+      if(gp&&gp.step&&!play?.pad){const next=NAV.cycleMode(play?.modes||ISLAND_MODES,s.mode,gp.step);if(next!==s.mode)d.querySelector('nav [data-mode="'+next+'"]')?.click();}
       if(gp&&(gp.turn||gp.pitch)){
         if(s.mode!=='drive')s.yaw+=gp.turn*NAV.PAD_LOOK*dt;
         s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch+gp.pitch*NAV.PAD_LOOK*NAV.PAD_PITCH*dt));

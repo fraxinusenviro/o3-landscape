@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- A bench for viewmodel.js and hands.js: the arms and weapons alone, without the island. For working on them; no page links to it.
+     Serve the repository's root (python3 -m http.server 8765) and open games/deadfall/viewmodel.html.
+       ?sheet                every weapon at the hip and aimed, in one still (for before and after); add &light=night or evening
+       ?hold=rifle&pose=aim&light=night   how the page opens: hold bar | pistol | shotgun | rifle, pose hip | aim | run | wall
+     document.documentElement.dataset.ready is '1' once a picture is drawn, for a script that takes a screenshot. -->
+<head>
+  <meta charset="utf-8" />
+  <base href="../../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Deadfall · arms and weapons</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <style>
+    body { margin: 0; background: #15171a; color: #e6e3dc; font: 14px/1.4 system-ui, sans-serif; }
+    canvas { display: block; width: 100%; } #bar { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px; align-items: center; }
+    label { display: flex; gap: 6px; align-items: center; } select, button { font: inherit; color: inherit; background: #262a2f; border: 1px solid #4a5058; border-radius: 4px; padding: 5px 9px; } #say { color: #ff9d8a; white-space: pre-wrap; margin: 0; padding: 0 12px; } #count { color: #a9aca8; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <label>Weapon <select id="hold"><option>pistol</option><option>shotgun</option><option>rifle</option><option>bar</option></select></label>
+    <label>Pose <select id="pose"><option value="hip">at the hip</option><option value="aim">aimed</option><option value="run">running</option><option value="wall">at a wall</option></select></label>
+    <label>Light <select id="light"><option>noon</option><option>evening</option><option>night</option></select></label>
+    <button data-do="fire">Fire</button><button data-do="reload">Reload</button><button data-do="swing">Swing</button><button data-do="jab">Strike</button><button data-do="toss">Throw</button><button data-do="use">Bind</button>
+    <label><input type="checkbox" id="slow" /> slow</label><label><input type="checkbox" id="walk" /> walking</label><span id="count"></span>
+  </div>
+  <canvas id="c"></canvas><p id="say" role="alert"></p>
+  <script src="tiretracks.js"></script>
+  <script src="veg/core.js"></script>
+  <script src="naturekit.js"></script>
+  <script src="hands.js"></script>
+  <script src="games/deadfall/viewmodel.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id), P = new URLSearchParams(location.search), sheet = P.has('sheet'), c = $('c'), say = (e) => { $('say').textContent = String(e && e.message || e); }; addEventListener('error', (e) => say(e.message));
+    const gl = c.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true }); if (!gl) { say('This needs WebGL2.'); return; }
+    let H; try { H = OzoneHands.create(gl); } catch (e) { say(e); return; }
+    // no island, so no shadow map: an empty one, which the shader takes as sunlit
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 4, 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    const SKY = {
+      noon: { keyDir: [-.5, .7, .5], sunTint: [1.03, 1, .95], amb: [1, 1, 1], fog: [.72, .78, .82], zen: [.25, .42, .62], back: [.42, .45, .44] },
+      evening: { keyDir: [-.8, .25, .5], sunTint: [1, .62, .34], amb: [.6, .6, .7], fog: [.72, .52, .42], zen: [.2, .26, .42], back: [.36, .28, .25] },
+      night: { keyDir: [.45, .72, -.53], sunTint: [.02, .02, .03], amb: [.12, .13, .16], fog: [.05, .06, .08], zen: [.01, .015, .03], back: [.03, .035, .045] } };
+    function draw(list, light, x, y, w, h, blast) {
+      const q = SKY[light] || SKY.noon, sky = { power: 1, cover: .3, ...q }; gl.enable(gl.SCISSOR_TEST); gl.viewport(x, y, w, h); gl.scissor(x, y, w, h); gl.clearColor(...q.back, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const L = OzoneNature.light(sky); H.draw(list, { cy: 1, sy: 0, cp: 1, sp: 0, asp: w / h, light: L, sky, expo: -L.expo, shadow: null, blast: blast || 0 });
+    }
+    const state = (hold, pose) => ({ hold, aim: pose === 'aim' ? 1 : 0, run: pose === 'run', wall: pose === 'wall' ? 1 : 0, speed: pose === 'run' ? 8 : 0 }), done = () => { document.documentElement.dataset.ready = '1'; };
+    if (sheet) {
+      $('bar').hidden = true; $('bar').style.display = 'none'; const all = ['pistol', 'shotgun', 'rifle', 'bar'], w = 800, h = 450; c.width = w * 2; c.height = h * 4;
+      all.forEach((id, i) => ['hip', id === 'bar' ? 'run' : 'aim'].forEach((pose, k) => { const V = DeadfallView.create(); let r; for (let n = 0; n < 120; n++) r = V.update(1 / 60, state(id, pose)); draw(r.list, P.get('light') || 'noon', k * w, (3 - i) * h, w, h); })); done(); return;
+    }
+    for (const id of ['hold', 'pose', 'light']) if (P.get(id) && [...$(id).options].some((o) => o.value === P.get(id))) $(id).value = P.get(id);
+    const V = DeadfallView.create(), SPAN = { pistol: 1.2, shotgun: .62, rifle: 2.1 }; let re = 0, shells = 0, prev = 0, shot = 9;
+    for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => { const what = b.dataset.do, id = $('hold').value; if (what === 'reload') { if (SPAN[id]) { re = 1e-4; shells = 0; } } else if (what === 'fire') { if (id === 'bar') V.swing(); else { V.fire(id); shot = 0; re = 0; } } else V[what]('flare'); };
+    $('hold').onchange = () => { re = 0; };
+    requestAnimationFrame(function frame(t) {
+      const dt = Math.min(.05, prev ? (t - prev) / 1000 : 0) * ($('slow').checked ? .15 : 1); prev = t; const id = $('hold').value, w = Math.round(innerWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(w * 9 / 16); if (c.width !== w) { c.width = w; c.height = h; }
+      if (re) { re += dt / SPAN[id]; if (re >= 1) { shells++; re = id === 'shotgun' && shells < 5 ? 1e-4 : 0; } } shot += dt; const now = state(id, $('pose').value); if ($('walk').checked && !now.run) now.speed = 4; now.reload = re ? { k: re, empty: true, first: !shells } : null;
+      try { const r = V.update(dt, now); draw(r.list, $('light').value, 0, 0, w, h, shot < .075 ? 1 - shot / .075 : 0); $('count').textContent = r.list.reduce((n, q) => n + q.mesh.indices.length / 3, 0).toLocaleString('en-US') + ' triangles, arms and all'; done(); } catch (e) { say(e); return; } requestAnimationFrame(frame);
+    });
+  })();
+  </script>
+</body>
+</html>

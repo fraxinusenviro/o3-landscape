@@ -32,6 +32,7 @@ games/
     shapes.js, map.js        what the game builds on the island; the corner chart and the map
     play.js                  the game in the explorer's island (islandflight.js `play` hooks)
     viewmodel.js             the arms and weapons before the eye, and how they move (drawn by ../hands.js)
+    viewmodel.html           a bench for them, without the island: poses, actions, light; ?sheet for one still of all
     deadfall.js, deadfall.css, stage.js, nursery.js   the lobby and the page
     sky.js                   the animated sky behind its logo and lobby (standalone WebGL)
     index.html, manifest.webmanifest, logo.webp, levels/index.json, SOURCES.md

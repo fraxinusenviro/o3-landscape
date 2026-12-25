@@ -206,7 +206,7 @@
       // the glass moves with one's breath and heart; more when one has just run, less when low, hardly at all while it is held
       held = on && fastWant && breath > 0 && !(held === false && breath < .8); breath = held ? Math.max(0, breath - dt) : Math.min(3, breath + dt * .7); const a = on ? .0042 * (held ? .12 : 1) * (1 - .45 * lowK) * (1 + Math.min(1, speed() * .3)) : 0, x = Math.sin(clock * .9) * a + Math.sin(clock * 2.3) * a * .3, v = Math.sin(clock * 1.35 + 1) * a * .9 + Math.sin(clock * 6.6) * a * .06; s.yaw += x - swX; s.pitch += v - swY; swX = x; swY = v;
     }
-    const speed = () => vel, pace = (fast, moving) => { fastWant = fast; const go = fast && moving && !aiming && !firing && !low && G.reloadT <= 0 && busyT <= 0; if (running && !go) readyT = .2; running = go; return down ? .01 : go ? 8.2 : low ? 1.9 : aiming ? 2.5 : 4.2; }; let vel = 0, strafe = 0;
+    const speed = () => vel, pace = (fast, moving, ahead = 1) => { fastWant = fast; const go = (fast || touch && ahead > .93) && moving && !aiming && !firing && !low && G.reloadT <= 0 && busyT <= 0; if (running && !go) readyT = .2; running = go; return down ? .01 : go ? 8.2 : low ? 1.9 : aiming ? 2.5 : 4.2; }; let vel = 0, strafe = 0;
     function crouch(on = !low) { if (!onFoot()) return; low = on; UI.low && UI.low.classList.toggle('on', low); }
     /** One's body: how fast, how low, the step and its sound, the kick of the last shot and the way back from it. */
     function body(dt) {

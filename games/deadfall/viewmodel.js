@@ -152,7 +152,7 @@
   const WEAPON = {
     pistol: { hip: [.105, -.135, .335, -.04, .035, 0], sight: [0, .0585, -.050], relief: .36, run: [.09, -.150, .33, -.50, -.22, .10], low: [.10, -.20, .33, -.35, .75, 0], muzzle: [0, .036, .122], port: [.014, .046, .026], flash: .075,
       right: { at: [0, -.043, -.018], y: up(.27), p: [S7, 0, -S7], g: { rx: .0165, rz: .027, trigger: true } }, left: { at: [-.003, -.056, -.006], y: unit([.10, 1, .30]), p: [-S7, 0, -S7], g: { rx: .029, rz: .043, open: 20 } }, kick: { z: .030, pitch: .15, up: .010, cam: .017, side: .006 } },
-    shotgun: { hip: [.125, -.150, .30, -.045, .045, 0], sight: [0, .0660, -.040], relief: .25, run: [.10, -.165, .29, -.80, -.02, -.30], low: [.10, -.20, .22, -.40, .80, 0], muzzle: [0, .044, .66], port: [.020, .038, .055], flash: .16,
+    shotgun: { hip: [.125, -.150, .30, -.045, .045, 0], sight: [0, .0652, .640], relief: .98, tip: .062, run: [.10, -.165, .29, -.80, -.02, -.30], low: [.10, -.20, .22, -.40, .80, 0], muzzle: [0, .044, .66], port: [.020, .038, .055], flash: .16,
       right: { at: [0, -.004, -.078], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0185, rz: .027, trigger: true } }, left: { at: [0, .012, .300], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .070, pitch: .20, up: .016, cam: .052, side: .014 } },
     rifle: { hip: [.125, -.155, .28, -.045, .040, 0], sight: [0, .082, -.091], relief: .085, run: [.10, -.175, .28, -.80, -.02, -.30], low: [.10, -.20, .20, -.40, .80, 0], muzzle: [0, .034, .645], port: [.018, .040, .045], flash: .13,
       right: { at: [0, -.002, -.080], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0190, rz: .027, trigger: true } }, left: { at: [0, .004, .230], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .060, pitch: .16, up: .012, cam: .040, side: .010 } },
@@ -174,6 +174,9 @@
   /** A hand's way along [when, { at, y, p }]. */
   function way(keys, k) { let i = 0; while (i < keys.length - 2 && k > keys[i + 1][0]) i++; const [a, A] = keys[i], [b, B] = keys[i + 1], u = ease((k - a) / (b - a)); return { at: mix3(A.at, B.at, u), y: unit(mix3(A.y, B.y, u)), p: unit(mix3(A.p, B.p, u)) }; }
 
+  /** The hold that brings a weapon's sight to the middle of the view, `relief` ahead of the eye, its butt dropped a little (tip) so as not to hide what is aimed at. */
+  function sighting(W) { const o = turn(axes(0, W.tip || 0, 0), W.sight); return [-o[0], -o[1], W.relief - o[2], 0, W.tip || 0, 0]; }
+
   function create() {
     const spr = {}, S = (k, x, stiff, damp, dt) => { const q = spr[k] || (spr[k] = { x, v: 0 }); for (let n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, i = 0; i < n; i++) { q.v += (stiff * (x - q.x) - damp * q.v) * h; q.x += q.v * h; } return q.x; }, push = (k, v) => { const q = spr[k] || (spr[k] = { x: 0, v: 0 }); q.v += v; };
     let held = null, draw = 1, act = null, shot = 9, shotBy = null, t = 0, step = 0, aimK = 0, runK = 0, lowK = 0, crK = 0, stop = 0, side = 0, seed = 0;
@@ -187,7 +190,7 @@
         if (stop > 0) { stop -= dt; dt *= .06; } t += dt; shot += dt; const id = WEAPON[now.hold] ? now.hold : 'bar', W = WEAPON[id], P = part(id), list = [];
         if (held !== id) { held = id; draw = 0; if (act && act.kind !== 'toss') act = null; } draw = Math.min(1, draw + dt / .34); if (act && (act.t += dt / act.span) >= 1) act = null; const doing = act && act.kind, blow = doing === 'swing' || doing === 'swing2' || doing === 'jab', re = now.reload;
         const to = (v, want, rate) => v + (want - v) * (1 - Math.exp(-rate * dt)); aimK = to(aimK, now.aim && W.sight && !blow && !re && doing !== 'use' && doing !== 'toss' ? 1 : 0, 15); runK = to(runK, now.run && !blow && !re && !doing ? 1 : 0, 10); lowK = to(lowK, now.aim || re || blow || shot < .5 || !W.sight ? 0 : now.wall || 0, 9); crK = to(crK, now.crouch ? 1 : 0, 9);
-        const a = ease(aimK), w = 1 - a * .9, eye = W.sight ? [-W.sight[0], -W.sight[1], W.relief - W.sight[2], 0, 0, 0] : W.hip;
+        const a = ease(aimK), w = 1 - a * .9, eye = W.sight ? sighting(W) : W.hip;
         let q = lerp6(lerp6(lerp6(W.hip, W.run, ease(runK)), W.low, ease(lowK) * (1 - runK)), eye, a); q[0] -= .018 * crK * (1 - a); q[1] += .012 * crK * (1 - a); q[5] -= .10 * crK * (1 - a);
         // its weight: it trails the view, swings with the step, breathes, kicks
         const v = Math.min(1.6, (now.speed || 0) / 4), lx = S('lx', clamp((now.dx || 0) / Math.max(dt, .004) * .012, -.09, .09), 130, 17, dt), ly = S('ly', clamp((now.dy || 0) / Math.max(dt, .004) * .012, -.07, .07), 130, 17, dt), sd = S('sd', clamp((now.side || 0) / 4, -1, 1), 60, 13, dt), mv = S('mv', v, 50, 13, dt); step += dt * (4.6 + 2.6 * v) * (v > .05 ? 1 : 0);

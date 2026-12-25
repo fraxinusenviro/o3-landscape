@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.14.0: Deadfall from one's own eyes
+
+- **Deadfall is a first-person shooter.** Arms and four weapons modelled in code (`games/deadfall/viewmodel.js`), with sights that
+  come to the eye, parts that move, recoil, sway, sprint, crouch, and blows that land when the arm comes round.
+- **`hands.js`**, a pass for what is held before the eye (`render.hands`): its own lens and depth, the scene's sun, shadows and
+  exposure. With it, `render.blast` (a shot's light on the world), `s.pace` (how fast one goes on foot) and `play.pad` (a game
+  that reads a gamepad's buttons itself).
+
 ### 2.13.0: Deadfall on a ruined island; a quieter OZONE Games
 
 - **Deadfall** (`games/deadfall/`) is a new game: an open, generated island two winters after it was cut off, with the dead in
@@ -2726,18 +2734,22 @@ it (`island.js`, `city.js`), which nobody has kept for two winters.
   bring pockets, health, a steadier hand. The journal keeps the count and the end gives a grade.
 - **Day and night** pass (an hour is 55 s); you can sleep at the Cannery after seven. The truck needs a battery and fuel,
   drinks, and runs the dead down. **M** is the map of the whole island; the corner chart shows what is close.
-- **What is held is seen, and aimed.** The player and the two groups hold what they carry (`citizens.js` `gStance`: carried,
-  aimed, raised to strike; `shapes.js` `weapon`); a shot has a flash and a tracer; what is under the cross is named, with what
-  is left of it, red for what will be shot back at and blue for those who have not turned. The right button (or **C**) aims:
-  a pistol or shotgun is looked along and a little nearer; the rifle is looked through, from the eye, at 2.5 to 8 times (the
-  wheel), by a true lens (`s.zoom`). **V** strikes with the bar
-  without putting a gun away; a blow or a round staggers and pushes back; an empty gun gives way to the next that will fire.
-  The Cannery hands out a day's ammunition, and the dead sometimes carry some.
+- **From one's own eyes.** Arms and weapons are rigid parts built in `viewmodel.js` and drawn by `hands.js` after the world, so they
+  neither go through a wall nor swell with the rifle's glass. Each frame's pose is a hold (at the hip, at the eye, running,
+  lowered at a wall or at a friend), what is being done, and springs for weight and kick. The right button (or **X**) aims: a pistol
+  or shotgun along its own sights; the rifle through its glass, at 2.5 to 8 times (the wheel, `s.zoom`), which moves with the
+  breath until **Shift** holds it. A shot kicks the view, and most of it comes back; it lights what is near, throws its case, and
+  chips brick, ground or car. The shotgun is loaded a shell at a time and can be fired between two. **V** strikes with what is held.
+- **On foot.** **Shift** runs (one cannot fire, and the dead notice sooner); **C** crouches (steadier, quieter, harder to hit).
+- **What one is told.** The mark says struck, head or killed; a red arc shows where harm came from, a pale one where one of the
+  dead comes on out of sight; the edges close in and the heart is heard when little is left. The dead gather themselves for a
+  moment before they lunge. What is under the cross is named, red for what is hostile and blue for those who have not turned.
 - **The picture.** Each day has its sky, most with a sun in them (`play.js` `WX`). The menu's **Picture** chooses Sharp, Balanced
   or Fast (`play.quality`: the width drawn, the rate held and the floor under it), and says what is being drawn, how fast, on what.
-- **Controls.** WASD, Shift to run, the mouse to look (click takes the pointer) and to fire, or **F**; **R** reload, **Q**, the
+- **Controls.** WASD, the mouse to look (click takes the pointer; the menu sets its speed) and to fire, or **F**; **R** reload, **Q**, the
   wheel or **1–4** the weapon, **E** use, **H** bind a wound, **G** a flare, **B** a firebomb, **Tab** the pack, **J** the
-  journal, **Esc** the menu; on a touch screen, buttons. The game saves itself; the lobby offers to continue.
+  journal, **Esc** the menu; on a touch screen, buttons, and the stick pushed right forward runs. A gamepad: triggers aim and fire, X
+  reload, Y weapon, RB strike, LB flare, right stick crouch, A use, the cross bind, pack and firebomb. The game saves itself; the lobby offers to continue.
 - **The same number is always the same island** (`world.js` `params`, `plan`): who you are, how hard, and which island
   are chosen in the lobby.
 

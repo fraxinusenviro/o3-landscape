@@ -493,10 +493,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       const a = remember(p, nm, known && known.id, 'blank'); if (!a.painted) { a.painted = true; const A = ML().areas; A.write(A.read().map((x) => (x.id === a.id ? a : x))); }
       if (window.Project) Project.adopt(a); const T = TE(); if (T.setProject) T.setProject(a.name); if (T.setProjectMode) T.setProjectMode('blank', 'blank'); if (T.wacky) T.wacky.setProject(!!a.wacky, a.id);
       // The Scene Editor (sceneeditor.js) asked for this scene: it comes in on the project's 'open' and keeps Studio's arrangement as it was.
-      const SE = window.OzoneSceneEditor, editor = !!(SE && (SE.wanted() || SE.active()));
+      const SE = window.OzoneSceneEditor, WL = window.OzoneWetland, wetland = !!(WL && WL.wanted()), editor = wetland || !!(SE && (SE.wanted() || SE.active()));
       status(''); box.hidden = true; const SH = window.OzoneShell; if (SH) { if (SH.closeHome) SH.closeHome(); if (SH.setDesignEnvironment && !editor) SH.setDesignEnvironment('objects', { quiet: true }); }
       await bound.wait(15000); // its record has opened (and been read back) before anything is put down on it: see projectsave.js
-      T.showToast(`${a.name} · an empty ${PW.SITES[p.landform] && PW.SITES[p.landform].swell ? 'rolling' : 'flat'} scene, ${km(p.size)} a side · ` + (editor ? 'pick an asset in the palette and click the ground' : 'pick an asset below and click the ground'));
+      if (!wetland) T.showToast(`${a.name} · an empty ${PW.SITES[p.landform] && PW.SITES[p.landform].swell ? 'rolling' : 'flat'} scene, ${km(p.size)} a side · ` + (editor ? 'pick an asset in the palette and click the ground' : 'pick an asset below and click the ground'));
       return a;
     } catch (e) { console.error(e); status('The empty scene could not be made: ' + (e.message || e), 'error'); if (TE() && TE().showToast) TE().showToast('The empty scene could not be made: ' + (e.message || e)); return null; }
     finally { busy = false; box.classList.remove('busy'); }

@@ -471,6 +471,11 @@ Known shortfalls of 1.83:
   `sceneland.js` (sculpt, water, groundwater, relief shuffle). The relief is one earthworks operation kept under all
   sculpting (`sculpt.js` relief op and Roughen mode); groundwater and ponds live in `meta.land`; `water.js` asks the
   editor for water levels; `earthworks.js` passes Ctrl+Z/Y and Esc to the editor while it is open.
+- **Wetland Scene** (`wetlandscene.js`, `.css`): settings in `project.meta.wetland` are all that is stored. From them follow the
+  ground (one `wetland` earthworks operation, first in the list, evaluated on every page), the water (pond `wet` and streams
+  `wet1`, `wet2` in `meta.land`), the planting (`wetlandLayer`, laid over the placed items in app.js `placedLists`, never
+  stored) and the cover and grass (`wetlandLand`, under the paint in paint.js). Zones are depth ranges and species mixes in
+  metres (`ZONES`), so a later design mode can use the same core.
 
 ## 3i. What 1.87 changed
 

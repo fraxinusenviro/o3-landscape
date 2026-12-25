@@ -94,6 +94,18 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.16: Wetland Scene
+
+- **Wetland Scene** (Home → Wetland Scene): start from a finished place, a **cattail marsh** or a **beaver pond**, and change
+  it. **Water** raises or draws down the level, and the plants follow the shore; **Wildness** goes from neat bands to a broken
+  mix; **Openness** opens the planting to clear water; **Shuffle** makes another wetland with the same settings.
+- **By hand:** tap to place cattails, sedge, lilies, alder, dead trees, logs, boulders or a beaver lodge, or to clear a gap.
+  What you place stays where it is when the controls move. One Undo covers both. **Scene Editor** opens the same scene with
+  every asset and the ground brushes.
+- **Lighter / Fuller** sets how many plants are drawn (up to about 3,600 or 8,000); Lighter is the default on touch.
+- It is a picture and does not predict hydrology: the water stands where you put it. The depth range of each plant zone is a
+  typical value to check (`ZONES` in `wetlandscene.js`).
+
 ### 2.15.0: Scanned ground, string bogs, and gullies on islands and cities too; trees on their own treetops
 
 - **Scanned relief for the ground** (`textures/ground_*_n.jpg`, `naturekit.js` `SCANS`): eleven more ground photographs are lit by

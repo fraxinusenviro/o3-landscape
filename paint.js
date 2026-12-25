@@ -170,7 +170,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
 
   /* ---------------------------------------------------------------- the land model with the paint laid over it */
   window.paintCompose = function () {
-    const base = LAYERS.baseLand || null;
+    const base = (window.wetlandLand ? window.wetlandLand(LAYERS.baseLand || null) : LAYERS.baseLand) || null; // a Wetland Scene's own cover (wetlandscene.js) lies under the paint
     if (!PAINT.grid || !PAINT.cells) { LAYERS.land = base; if (base) uploadLandTextures(); return; }
     const L = base || HRDEMGis.buildLand({}, { n: N, width: S.width, depth: S.depth, lat: S.origin[0], lon: S.origin[1] });
     if (L.n !== N) { LAYERS.land = base; return; }

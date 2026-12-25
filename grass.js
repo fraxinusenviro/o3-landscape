@@ -187,6 +187,7 @@
     oldfield: ['meadow', 0.8], agri: ['meadow', 0.85], water: null, coastal: ['dune', 0.25], urban: ['lawn', 0.35], utility: ['meadow', 0.7] };
   /** The grass a stand of the land model carries: { type (index into TYPES), density 0..1 }, or null. `wet` (mapped wet ground) turns it to sedge. */
   function standGrass(stand, wet) {
+    if (stand && stand.grass !== undefined) return stand.grass; // a stand that says its own (wetlandscene.js)
     let e = null;
     if (stand) { e = stand.biome && Object.prototype.hasOwnProperty.call(BIOME_GRASS, stand.biome) ? BIOME_GRASS[stand.biome] : Object.prototype.hasOwnProperty.call(CLASS_GRASS, stand.cls) ? CLASS_GRASS[stand.cls] : null; if (!e) return null; }
     else if (wet > 0.5) e = ['sedge', 0.5]; else return null;

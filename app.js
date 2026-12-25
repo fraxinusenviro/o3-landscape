@@ -1357,7 +1357,11 @@ function wetlandPlacedHeight(it){
   return heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03);
 }
 function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of S.placed){if(it.hidden||!SPECIES[it.item])continue;const gs=groupsOf(it.item==='rock'&&rk?rk(it.scale,it.x,it.z):it.item);if(!gs.length)continue;
-    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,wetlandPlacedHeight(it),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
+    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,wetlandPlacedHeight(it),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
+  // A Wetland Scene's own planting (wetlandscene.js): worked out from its settings, never among the placed items.
+  if(typeof window!=='undefined'&&window.wetlandLayer)window.wetlandLayer((name,x,y,z,scale,yaw,c1,c2,lean)=>{const gs=SPECIES[name]?groupsOf(name):[];if(!gs.length)return;const SZ=VEG_FOREST[name]&&VEG_FOREST[name].size,fit=SZ?gs.filter((g,i)=>SZ[i]&&scale>=SZ[i][0]&&scale<=SZ[i][1]):gs,l0=fit.length?fit:gs,gi=l0[Math.floor(c1*7919)%l0.length];
+    let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(x,y,z,scale,yaw,c1,c2,lean||0);});
+  return out;}
 function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
     if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;
     g.placedFrom=g.site.length/8;g.placedData=g.data;});updateLOD(true);SHADOW.dirty=true;} // the placed instances follow the site's (herotrees.js: the nearest may be drawn at the hero level)

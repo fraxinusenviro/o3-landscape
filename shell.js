@@ -22,7 +22,7 @@
     { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
   /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
-   *  registers itself (register(), below: assetlib.js, sceneeditor.js); this is how Home shows it — a picture of the tool
+   *  registers itself (register(), below: assetlib.js, sceneeditor.js, wetlandscene.js); this is how Home shows it — a picture of the tool
    *  (brand/home/*.webp, captured from the engine), a line, and its action. One that is not registered is shown unavailable. */
   const HOME_TOOLS = [
     { id: 'veglab', name: 'Vegetation Lab', tag: 'Grow and tune plants', about: 'Trees, shrubs and ferns: architecture, foliage, growth stage and levels of detail — saved to the library.', action: 'Open Lab', pic: 'brand/home/lab.webp' },
@@ -30,6 +30,7 @@
     { id: 'city', name: 'City Creator', tag: 'Streets, periods and land use', about: 'A city on its own ground: six starting cities, street plans, architecture periods and land use — then walk, drive or fly it.', action: 'Open City Creator', act: 'island:city', pic: 'brand/home/city.webp' },
     { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
     { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
+    { id: 'wetland', name: 'Wetland Scene', tag: 'Shape a marsh or a pond', about: 'A finished wetland to play with: raise the water and the plants follow, from neat to wild and dense to open.', action: 'Open Wetland Scene', more: 'New wetland', pic: 'brand/home/wetland.webp' },
   ];
   /** Which environment is in front, from what is on screen: { home, lab, planet, flight, scene }. Studio is what is left. */
   const environmentOf = (s) => (s && s.home ? 'home' : s && s.lab ? 'lab' : s && s.planet ? 'planet' : s && s.flight ? 'island' : s && s.scene ? 'scene' : 'studio');
@@ -74,8 +75,8 @@
   function recents(projects, aois, limit) {
     const out = [], held = new Set();
     for (const p of projects || []) {
-      const t = p.terrain || {}, kind = kindOfSource(t.source), scene = !!(p.meta && p.meta.editor === 'scene'); if (p.aoi) held.add(p.aoi);
-      out.push({ env: scene ? 'scene' : 'studio', type: 'project', id: p.id, name: p.name || 'Untitled', kind, sub: [t.width ? km(t.width) : '', scene ? 'Scene' : KIND_LABEL[kind]].filter(Boolean).join(' · '), thumb: p.thumb || '', when: p.opened || p.updated || 0,
+      const t = p.terrain || {}, kind = kindOfSource(t.source), wetland = !!(p.meta && p.meta.editor === 'wetland'), scene = wetland || !!(p.meta && p.meta.editor === 'scene'); if (p.aoi) held.add(p.aoi);
+      out.push({ env: scene ? 'scene' : 'studio', type: 'project', id: p.id, name: p.name || 'Untitled', kind, sub: [t.width ? km(t.width) : '', wetland ? 'Wetland' : scene ? 'Scene' : KIND_LABEL[kind]].filter(Boolean).join(' · '), thumb: p.thumb || '', when: p.opened || p.updated || 0, ...(wetland ? { wetland: true } : {}),
         where: t.georef && t.origin ? t.origin[0].toFixed(3) + '°, ' + t.origin[1].toFixed(3) + '°' : '' });
     }
     for (const a of aois || []) {
@@ -263,6 +264,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function busy(msg) { let b = home.querySelector('.oz-home-busy'); if (!b) return; b.textContent = msg || ''; b.hidden = !msg; home.classList.toggle('busy', !!msg); }
   async function openRecent(r) {
     if (r.type === 'world') { if (r.env === 'planet') return resumePlanet(r.world.params, r.world.name); return resumeIsland(r.world.params); }
+    if (r.wetland && window.OzoneWetland) return OzoneWetland.openProject(r.id);
     if (r.env === 'scene' && window.OzoneSceneEditor) return OzoneSceneEditor.openProject(r.id); // a scene made in the Scene Editor opens there again
     hideHome(); const m = $('mapPicker'); if (m) m.dataset.env = 'studio'; chooserDue = true;
     if (r.type === 'project' && PJ()) { const cur = PJ().current(); if (cur && cur.id === r.id) { closePicker(); maybeChooser(); return; } await PJ().open(r.id); return; }
@@ -285,7 +287,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         el('div', { class: 'oz-env-ic', html: icon(E.id, 22) }), el('h2', { id: 'ozEnv_' + E.id, text: E.name.toUpperCase() }), el('p', { class: 'oz-env-tag', text: E.tag }), el('p', { class: 'oz-env-about', text: E.about }),
         el('div', { class: 'oz-env-acts' }, E.actions.map(([k, label], i) => el('button', { type: 'button', class: i ? 'ozh-btn ghost' : 'ozh-btn', disabled: (k === 'resume' || k === 'open') && !has(E.id), title: (k === 'resume' || k === 'open') && !has(E.id) ? 'Nothing kept in this browser yet' : null, onclick: () => ACT[E.id + ':' + k](), text: label }))),
         E.more ? el('div', { class: 'oz-env-more' }, E.more.map(([k, label, title]) => el('button', { type: 'button', class: 'oz-link', title, onclick: () => ACT[E.id + ':' + k](), text: label }))) : null));
-    // The second tier: the Vegetation Lab, the Terrain Lab, the City Creator, the Asset Library and the Scene Editor — smaller than the three environments, each with its picture and action.
+    // The second tier: the Vegetation Lab, the Terrain Lab, the City Creator, the Asset Library, the Scene Editor and Wetland Scene — smaller than the three environments, each with its picture and action.
     const tool = (T) => { const r = T.act ? { open: () => ACT[T.act](), about: T.about } : SH.resource(T.id);
       return el('section', { class: 'oz-tool-card', 'data-tool': T.id, 'aria-labelledby': 'ozTool_' + T.id },
         el('button', { type: 'button', class: 'oz-tool-pic', tabindex: '-1', 'aria-hidden': 'true', disabled: !r, onclick: () => r && r.open() }, el('span', { style: `background-image:url(${T.pic})` })),

@@ -30,7 +30,7 @@ void main(){vRaw=aPos.y;vWorld=vec3(aPos.x,uZRef+(aPos.y-uZRef)*uVE,aPos.z);vNor
   // near by. uHoleA is the square, uHoleB the finer ring over this tile (x0, z0, x1, z1; x1 < x0 = none): not drawn there.
   const F = `#version 300 es
 ${commonFrag}
-uniform vec4 uHoleA;uniform vec4 uHoleB;uniform float uBare;uniform float uWater;in float vRaw;
+uniform vec4 uHoleA;uniform vec4 uHoleB;uniform float uBare;uniform float uSnow;uniform float uWater;in float vRaw;
 void main(){vec2 p=vWorld.xz;
  if(p.x>uHoleA.x+.02&&p.x<uHoleA.z-.02&&p.y>uHoleA.y+.02&&p.y<uHoleA.w-.02)discard;
  if(uHoleB.z>uHoleB.x&&p.x>uHoleB.x&&p.x<uHoleB.z&&p.y>uHoleB.y&&p.y<uHoleB.w)discard;
@@ -41,6 +41,7 @@ void main(){vec2 p=vWorld.xz;
  if(uBare>.5)base=vec3(.74,.72,.66);
  else if(vRaw<uWater+.03){base=vec3(.07,.16,.2)*(.9+.2*b);n=vec3(0.,1.,0.);}
  else{float k=1.-smoothstep(120.,700.,dist);n=normalize(n+vec3(groundNoise(p*.23)-.5,0.,groundNoise(p*.23+7.)-.5)*.55*k);}
+ if(uSnow>0.&&uBare<.5&&vRaw>=uWater+.03)base=mix(base,vec3(.80,.84,.90)*(.93+.1*b),uSnow*(1.-.55*smoothstep(.5,.85,a))); // woods stay darker (wetlandscene.js)
  vec3 col=base*ozLight(n,max(dot(n,L),0.),atSky(vWorld,L),1.);
  frag=vec4(addFog(col),1.);}`;
   let prog = null, failed = false;

@@ -475,7 +475,10 @@ Known shortfalls of 1.83:
   ground (one `wetland` earthworks operation, first in the list, evaluated on every page), the water (pond `wet` and streams
   `wet1`, `wet2` in `meta.land`), the planting (`wetlandLayer`, laid over the placed items in app.js `placedLists`, never
   stored) and the cover and grass (`wetlandLand`, under the paint in paint.js). Zones are depth ranges and species mixes in
-  metres (`ZONES`), so a later design mode can use the same core.
+  metres (`ZONES`). `wetland.site` lays it on any project's ground: the operation then reaches only its circle (`placeOn`), the cover is
+  laid over the land model there, and `wetlandClears` leaves the forest's own plants out. `wetlandLook` (snow, dead and bare
+  foliage) and `wetlandBog` reach the shaders through `commonUniforms`; `wetlandDeckAt` is the boardwalk under a walker.
+  `planting`, `measure` and `section` give the figures from the same zones, in true metres.
 
 ## 3i. What 1.87 changed
 

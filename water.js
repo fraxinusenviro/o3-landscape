@@ -140,7 +140,7 @@ void main(){
   const waterF = `#version 300 es
 ${commonFrag}${OzoneMarine.GLSL}
 uniform vec2 uSeaOrigin;in float vSea;
-in float vLevel;in float vKind;in float vMask;uniform float uTime;uniform vec3 uSky;uniform highp sampler2D uH;uniform vec2 uExtent;
+in float vLevel;in float vKind;in float vMask;uniform float uTime;uniform float uSnow;uniform vec3 uSky;uniform highp sampler2D uH;uniform vec2 uExtent;
 uniform sampler2D uScn;uniform highp sampler2D uScnD;uniform vec4 uScnP;uniform mat4 uProjection,uView; // the picture drawn so far (colour, depth), for what stands over the water to be reflected (midground.js; post.js's mirror)
 ${OzoneMidground.GLSL}${OzoneMidground.MIRROR}
 // The TRUE ground under a point: bilinear in the surface grid (a float texture, read texel by texel).
@@ -174,6 +174,10 @@ void main(){
   c+=vec3(1.,.93,.78)*pow(max(dot(reflect(-L,n),V),0.),160.)*(1.1+1.6*uHdr*(1.-smoothstep(8.,45.,dist)))*sh*uSunPower; // brighter than white only near by: far off a ripple is smaller than a pixel, and a glint that bright there sparkles
   // Duckweed and floating leaves on shallow vegetated water.
   if(vKind>1.5&&vKind<2.5){float dw=smoothstep(.55,.7,groundNoise(p*.6+3.1)*.7+groundNoise(p*3.7)*.4);c=mix(c,vec3(.24,.36,.10)*(.6+.5*d),dw*.8);}
+  if(uSnow>0.){ // ice: grey, cloudy, with old snow blown across it
+    float ic=uSnow*smoothstep(.0,.05,depth),sw=smoothstep(.42,.7,groundNoise(p*.09)*.65+groundNoise(p*.7)*.35);
+    vec3 ice=mix(vec3(.34,.43,.47),vec3(.52,.60,.63),groundNoise(p*.35));ice=mix(ice,vec3(.80,.84,.90),sw*.85)*(.42+.62*L.y*uSunPower*mix(.4,1.,sh));
+    c=mix(c,mix(ice,uSky,fres*.35*(1.-sw)),ic);dk=mix(dk,1.,ic);}
   // Clear at the edge, opaque in the deep; a thin bright line where the water meets the shore.
   float a=clamp(.18+dk*1.1+fres*.4,0.,.96)*mix(.45,1.,edgeM);c=mix(c,vec3(.85,.88,.84),max(1.-smoothstep(.0,.07,depth),1.-edgeM)*.3*(1.-smoothstep(20.,90.,dist)));
   c=mix(c,vec3(.85,.92,.94)*clamp(.18+uSunPower,.18,1.1),surf);

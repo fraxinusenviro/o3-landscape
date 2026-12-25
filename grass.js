@@ -365,7 +365,7 @@ uniform mat4 uProjection;uniform mat4 uView;uniform vec3 uCamera;uniform float u
 uniform vec4 uTile;  // first cell i, first cell j, cell size (m), cells per side
 uniform vec4 uRing;  // fade in from x to y, fade out from z to w (m); y <= 0: no fade in
 uniform vec4 uLod;   // blades in the template, widening, ring index, metres per pixel at 1 m
-uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
+uniform float uSnow;uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
 uniform vec2 uExtent;uniform float uSeed;uniform vec2 uWindDir;
 uniform sampler2D uDens;uniform sampler2D uType;uniform highp sampler2D uH;uniform highp sampler2D uWL;
 uniform vec4 uTP[63];
@@ -435,6 +435,7 @@ void main(){
  if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);
  if(uGrass.w>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,uGrass.w)*(.3+.6*t));
  if(head&&t>.7)col=chd*(.8+.4*b5);
+ if(uSnow>0.)col=mix(col,vec3(.80,.84,.90),uSnow*smoothstep(.35,1.,t+.4*(b6-.5))*.5);
  // dark at the root (the shade inside the sward); a far blade stands for several, its shade averaged in
  col=mix(col,col*vec3(.86,.78,.6),trk);vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
  vWorld=p;gl_Position=uProjection*uView*vec4(p,1.);}`;
@@ -473,7 +474,7 @@ void main(){
     return true;
   }
   const visible = () => { syncAuto(); return GRASS.show && (GRASS.drawCells || GRASS.cells) > 0 && GRASS.amount > 0; };
-  const season = () => { const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 0.55 : s === 'spring' ? -0.2 : 0; };
+  const season = () => { if (window.wetlandLook && window.wetlandLook.grass != null) return window.wetlandLook.grass; const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 0.55 : s === 'spring' ? -0.2 : 0; };
   // The ground under the grass takes its colour (app.js terrain shader).
   window.grassUniforms = function (program) {
     if (prog === null) init(); if (!prog) return; if (GRASS.key !== terrainKey()) load(); syncGrass();

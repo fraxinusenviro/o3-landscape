@@ -30,7 +30,7 @@
     { id: 'city', name: 'City Creator', tag: 'Streets, periods and land use', about: 'A city on its own ground: six starting cities, street plans, architecture periods and land use — then walk, drive or fly it.', action: 'Open City Creator', act: 'island:city', pic: 'brand/home/city.webp' },
     { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
     { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
-    { id: 'wetland', name: 'Wetland Scene', tag: 'Shape a marsh or a pond', about: 'A finished wetland to play with: raise the water and the plants follow, from neat to wild and dense to open.', action: 'Open Wetland Scene', more: 'New wetland', pic: 'brand/home/wetland.webp' },
+    { id: 'wetland', name: 'Wetland Scene', tag: 'Shape a marsh, a bog or a pond', about: 'A finished wetland to play with: raise the water and the plants follow, from neat to wild and dense to open.', action: 'Open Wetland Scene', more: 'New wetland', pic: 'brand/home/wetland.webp' },
   ];
   /** Which environment is in front, from what is on screen: { home, lab, planet, flight, scene }. Studio is what is left. */
   const environmentOf = (s) => (s && s.home ? 'home' : s && s.lab ? 'lab' : s && s.planet ? 'planet' : s && s.flight ? 'island' : s && s.scene ? 'scene' : 'studio');

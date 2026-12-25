@@ -94,6 +94,20 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.17: Wetland Scene: more places, seasons, boardwalks, and wetlands on real ground
+
+- **Four more places:** a **string bog**, a **sedge meadow**, an **alder swamp** and a **salt marsh creek** behind a barrier
+  beach. In the salt marsh the water control is the **Tide**: the plants keep to the usual high tide while the water moves.
+  The plant library has no salt marsh plants, so look-alikes are drawn; the planting list names the species they stand for.
+- **Season:** spring, summer, autumn or winter (bare branches, snow, ice). Studio's own season is put back afterwards.
+- **Boardwalk:** tap its points. It stands clear of the ground and the water, plants are kept off it, and **Walk** goes along it.
+- **On real ground** (Places → On the ground that is open): lays a marsh, bog, sedge meadow or swamp on the open Studio
+  terrain, LiDAR sites included. **Shape the ground** grades it in and gives cut and fill; **Keep it as it is** floods and
+  plants the ground that is there, and says when the water would run past the edge. It can be moved, resized or removed.
+- **Design figures:** areas and water volume, a planting list by zone and species with your own spacings, and a section along
+  a line you draw, each saved as CSV or SVG. **Growth** shows the planting at 1, 5 and 20 years.
+- Zone depths, spacings and growth are typical values to check, and nothing here predicts hydrology.
+
 ### 2.16: Wetland Scene
 
 - **Wetland Scene** (Home → Wetland Scene): start from a finished place, a **cattail marsh** or a **beaver pond**, and change

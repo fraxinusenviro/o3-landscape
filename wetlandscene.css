@@ -46,3 +46,17 @@ body.oz-wetland #navHint,body.oz-wetland #navKeys{display:none!important}
 .ozwl-mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ozwl-mine button{padding:0 0 9px;border:1px solid #ffffff1f;border-radius:9px;overflow:hidden;background:#10221f;color:#e9f2ed;text-align:left;font-family:inherit;cursor:pointer}.ozwl-mine button:hover{border-color:#c9ee9d}.ozwl-mine b{display:block;padding:8px 10px 0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* a narrow phone: it saves itself, so Save gives its place to the Scene Editor's button */
 @media(max-width:480px){.ozwl-tb[data-act=save]{display:none}.ozwl-title small{white-space:nowrap}}
+
+.ozwl-chips button:disabled{opacity:.4;cursor:default}.ozwl-chips+.ozwl-chips{margin-top:8px}.ozwl .ozwl-chips.boards[hidden]{display:none}
+.ozwl-site{display:flex;flex-direction:column;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--wl-line)}.ozwl-site[hidden]{display:none}.ozwl-site h3{margin:0}.ozwl-site .ozwl-hint{margin:0;min-height:0}.ozwl .ozwl-hint.warn{color:#f3c987}.ozwl-design .ozwl-hint{margin-top:0;min-height:0}
+/* choosing where a wetland goes: only the panel's words, until the tap */
+.ozwl[data-laying] .ozwl-scroll>:not(.ozwl-head){display:none}
+
+/* the figures */
+.ozwl-sub{margin:-4px 0 10px;color:#a9bdb5;font-size:13px;line-height:1.45}.ozwl-places .ozwl-chips button{font-family:inherit;cursor:pointer}
+.ozwl-figs .oz-chooser-card{width:min(940px,100%)}.ozwl-fig{color:#e9f2ed;font-size:13.5px}
+.ozwl-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin:4px 0 0}.ozwl-facts dt{color:#a9bdb5;font-size:12.5px}.ozwl-facts dd{margin:3px 0 0;font:600 20px/1.2 'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ozwl-table{overflow-x:auto}.ozwl-table table{width:100%;border-collapse:collapse}.ozwl-table th,.ozwl-table td{padding:7px 12px 7px 0;border-bottom:1px solid #ffffff1c;text-align:left;font-weight:400;vertical-align:top}.ozwl-table thead th{color:#a9bdb5;font-size:12.5px}.ozwl-table tr>:last-child{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}.ozwl-table td i{color:#c3d3cb}
+.ozwl-gaps{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 10px;color:#a9bdb5}.ozwl-gaps label{display:inline-flex;align-items:center;gap:7px;color:#e9f2ed}.ozwl-gaps input{width:84px;height:36px;box-sizing:border-box;padding:0 8px;border:1px solid #ffffff3a;border-radius:7px;background:#0c1a18;color:#fff;font:inherit}
+.ozwl-fig .ozwl-note{margin:14px 0;padding:0;border:0;color:#a9bdb5;font-size:12.5px;line-height:1.5}
+.ozwl-cut{overflow-x:auto;margin-bottom:14px;border-radius:8px}.ozwl-cut svg{display:block;width:100%;min-width:620px;height:auto}

@@ -74,12 +74,14 @@
     return sm;
   }
   const terrainKey = () => `${S.source}|${S.origin.map((v) => (+v).toFixed(5)).join(',')}|${Math.round(S.width)}x${Math.round(S.depth)}`;
+  // nothing where a wetland is laid on this ground (wetlandscene.js)
+  const inWetland = (f) => (window.OzoneWetland && OzoneWetland.settings() && OzoneWetland.settings().site ? (x, z) => window.wetlandClears(x, z) || !!(f && f(x, z)) : f);
   function engineConfig() {
     const st = V.settings;
     return {
       seed: st.seed, community: st.community, density: st.density, quality: q().proto, variants: q().variants, viewDistance: st.viewDistance, maxInstances: st.maxInstances,
       season: st.season, fernStage: fernStage(), suitabilityStrength: st.suit, composition: st.composition, useCanopy: st.useCanopy,
-      excluded: S.source === 'demo' ? (x, z) => Math.abs(z - trailZ(x)) < 2.2 : (typeof landAt === 'function' && LAYERS.land && LAYERS.useVeg) ? (x, z) => { const L = landAt(x, z); return !!L && (L.road > 0.3 || L.hard > 0.3 || L.built > 0.3); } : null,
+      excluded: inWetland(S.source === 'demo' ? (x, z) => Math.abs(z - trailZ(x)) < 2.2 : (typeof landAt === 'function' && LAYERS.land && LAYERS.useVeg) ? (x, z) => { const L = landAt(x, z); return !!L && (L.road > 0.3 || L.hard > 0.3 || L.built > 0.3); } : null),
       stands: typeof LAYERS !== 'undefined' && LAYERS.land && LAYERS.useVeg ? LAYERS.land.stands : null,
       // Definitions saved to the Asset Library and marked for the distribution stand in for a share of their species (veg/engine.js variantOf).
       definitions: window.OzoneAssets && window.OzoneAssetsUI && OzoneAssets.variantsFor ? OzoneAssets.variantsFor(OzoneAssetsUI.definitions()) : null,

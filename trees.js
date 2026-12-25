@@ -637,6 +637,16 @@
       tube(M, [b, add(b, mul(d, L))], [rad * 0.3, rad * 0.12], 4, PART.DEAD, () => 0.8); }
     return [M];
   }
+  /* A metre of boardwalk along x, its walking surface at y = 0: seven planks across, two stringers, a pair of posts and their cap (the
+   * posts run down 3 m, into the ground). Drawn at scale 1 by wetlandscene.js, laid end to end along a line. */
+  function buildDeck(seed) {
+    const r = rng(seed), M = new Mesh();
+    const box = (x0, x1, y0, y1, z0, z1, ao, tw) => { const C = (a, b, c) => [a ? x1 : x0, b ? y1 : y0, c ? z1 : z0], f = (n, q) => { const V = q.map((p, i) => ({ p, n, u: 0.2 + (tw || 0) + (i === 1 || i === 2 ? 0.5 : 0), v: (tw || 0) * 9 + (i > 1 ? 1 : 0), part: PART.BARK, ao })); M.tri(V[0], V[1], V[2]); M.tri(V[0], V[2], V[3]); };
+      f([0, 1, 0], [C(0, 1, 0), C(0, 1, 1), C(1, 1, 1), C(1, 1, 0)]); f([0, -1, 0], [C(0, 0, 0), C(1, 0, 0), C(1, 0, 1), C(0, 0, 1)]); f([1, 0, 0], [C(1, 0, 0), C(1, 1, 0), C(1, 1, 1), C(1, 0, 1)]); f([-1, 0, 0], [C(0, 0, 0), C(0, 0, 1), C(0, 1, 1), C(0, 1, 0)]); f([0, 0, 1], [C(0, 0, 1), C(1, 0, 1), C(1, 1, 1), C(0, 1, 1)]); f([0, 0, -1], [C(0, 0, 0), C(0, 1, 0), C(1, 1, 0), C(1, 0, 0)]); };
+    for (let i = 0; i < 7; i++) { const a = r() * 0.02 - 0.01, y = r() * 0.006; box(i / 7 + 0.006, (i + 1) / 7 - 0.006, -0.042 - y, -y, -0.7 + a, 0.7 + a, 0.8 + 0.2 * r(), r()); }
+    for (const z of [-0.5, 0.42]) box(0, 1, -0.19, -0.044, z, z + 0.08, 0.5, r()); if (seed % 2) { box(0.42, 0.52, -0.3, -0.19, -0.66, 0.66, 0.5, r()); for (const z of [-0.6, 0.5]) box(0.42, 0.52, -3, -0.19, z, z + 0.1, 0.6, r()); }
+    return [M];
+  }
   /* Stump: unit height, flared at the base, with a splintered top. */
   function buildStump(seed) {
     const r = rng(seed), R = (a, b) => a + (b - a) * r(), M = new Mesh(), rb = R(0.28, 0.4);
@@ -678,6 +688,7 @@
       cattail: [9901, 9952].map((s) => pack([...buildCattail(s, true), ...buildCattail(s, false)])),
       snag: [601, 602, 603, 604].map((s) => pack(buildSnag(s))),
       log: [701, 702, 703].map((s) => pack(buildLog(s))),
+      deck: [721, 722].map((s) => pack(buildDeck(s))),
       stump: [801, 802].map((s) => pack(buildStump(s))),
       // Stones from rockgen.js (broken and worn, three levels of detail) where it is loaded; else the lumpy ones below.
       rock: typeof OzoneRockGen !== 'undefined' ? [['boulder', 811], ['block', 823], ['boulder', 839], ['rubble', 853], ['slab', 867], ['shelf', 881], ['cobble', 887]].map(([k, s]) => { const r = OzoneRockGen.make(k, s); return { lods: r.lods, triangles: r.triangles }; }) : [811, 823, 839, 853, 867].map((s) => pack(buildRock(s))),

@@ -68,8 +68,54 @@ test('wiring: a tool on Home, a project of its own, cached, core only in a game 
   const T = SH.HOME_TOOLS.find((t) => t.id === 'wetland'), src = read('wetlandscene.js'), html = read('index.html'), sw = read('sw.js'); assert.ok(T && src.includes("SH.register({ id: 'wetland'"));
   const r = SH.recents([{ id: 'a', name: 'M', meta: { editor: 'wetland', wetland: { template: 'marsh' } }, terrain: { source: 'proc:flat:1:1:0:mixed', width: 250 } }], []); assert.strictEqual(r[0].wetland, true); assert.strictEqual(r[0].env, 'scene'); assert.ok(r[0].sub.includes('Wetland')); assert.ok(read('shell.js').includes('OzoneWetland.openProject(r.id)'));
   const at = (f) => html.indexOf('src="' + f + '"'); assert.ok(at('wetlandscene.js') > at('sceneland.js') && at('sceneland.js') > at('sculpt.js')); assert.ok(html.includes('href="wetlandscene.css"'));
-  for (const f of ['wetlandscene.js', 'wetlandscene.css', 'brand/home/wetland.webp', 'brand/home/wetland-marsh.webp', 'brand/home/wetland-pond.webp']) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f); }
+  for (const f of ['wetlandscene.js', 'wetlandscene.css', 'brand/home/wetland.webp', ...IDS.map((t) => 'brand/home/wetland-' + t + '.webp')]) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f); }
   assert.ok(src.includes('!document.documentElement.dataset.kiosk && !window.OZONE_GAME') && !src.includes('S.placed.push') && !/getContext\(['"]webgl/.test(src));
   assert.ok(read('app.js').includes('window.wetlandLayer') && read('paint.js').includes('window.wetlandLand') && read('procworld.js').includes('WL.wanted()') && read('sceneeditor.js').includes('p.meta.wetland'));
   for (const g of ['botanyblast', 'acornalley']) assert.ok(read('games/' + g + '/index.html').includes('src="wetlandscene.js"'));
+});
+
+test('older scenes read back exactly as they were; what is new is kept only where it is used', () => {
+  const old = { v: 1, template: 'pond', seed: 11, water: -0.2, wild: 0.5, open: 0.4, off: [[1, 2, 4]], lodges: null }; assert.deepStrictEqual(C.norm(old), old);
+  const s = C.norm({ template: 'salt', season: 'winter', year: 5, walks: [[[0, 0], [5, 0]], [[1, 1]], 'x'], cut: [[0, 0], [9, 0]], gaps: { herbs: 0.5, trees: -1, other: 3 }, site: { x: 1, z: 2, r: 9000, y: 40 } });
+  assert.strictEqual(s.template, 'marsh', 'a salt marsh needs the tide: it is not laid on real ground'); assert.strictEqual(s.site.r, C.SITE_R[1]); assert.strictEqual(s.site.shape, true); assert.deepStrictEqual(s.walks, [[[0, 0], [5, 0]]]); assert.deepStrictEqual(s.gaps, { herbs: 0.5 }); assert.strictEqual(s.year, 5); assert.deepStrictEqual(C.norm(JSON.parse(JSON.stringify(s))), s);
+  assert.strictEqual(C.norm({ site: { x: 'a', z: 1, y: 2 } }).site, undefined); assert.strictEqual(C.norm({ season: 'monsoon', year: 7 }).season, undefined); assert.strictEqual(C.norm({ site: { x: 0, z: 0, r: 30, y: 5 }, water: 9 }).water, 0.3, 'under the graded rim');
+});
+
+test('a salt marsh: the plants keep to the usual high tide, only the water moves', () => {
+  const at = (water) => C.plan({ template: 'salt', seed: 4, water }, { size: SIZE, detail: 'light' }); assert.deepStrictEqual(at(-1.2).items, at(0).items); assert.deepStrictEqual(C.covers({ template: 'salt', seed: 4, water: -1.2 }, 64, SIZE), C.covers({ template: 'salt', seed: 4 }, 64, SIZE));
+  const m = (w) => C.measure({ template: 'salt', seed: 4, water: w }, SIZE).waterM2; assert.ok(m(-1.2) < m(0) * 0.6 && m(0.3) > m(0) * 2.5, 'the tide goes out, and over the marsh');
+  assert.ok(at(0).items.filter((t) => t.zone === 'dune').every((t) => t.z > 80), 'beach grass is on the beach');
+});
+
+test('on real ground: nothing outside the circle changes, the water stays in it, and it comes off again', () => {
+  const n = 201, W = 300, cell = W / (n - 1), slope = (x, z) => 50 + x * 0.02 + Math.sin(z / 30) * 0.5, src = new Float32Array(n * n), grid = SC.makeGrid(null, n, n, W, W), at = (i) => (i / (n - 1) - 0.5) * W, back = (v) => (v / W + 0.5) * (n - 1); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) src[j * n + i] = slope(at(i), at(j));
+  for (const template of IDS.filter((t) => C.TEMPLATES[t].site)) for (const seed of [2, 31]) {
+    const q = { x: -20, z: 15, r: 60 }; q.y = C.siteLevel(slope, q); const s = C.norm({ template, seed, site: q, water: 0.3 }), r = SC.replay(grid, src, [C.op(s, W, W, cell)]); assert.deepStrictEqual(r.results[0].errors, []); let moved = 0;
+    for (let k = 0; k < n * n; k++) { const x = at(k % n), z = at((k / n) | 0), d = Math.hypot(x - q.x, z - q.z); if (d > q.r + 0.01) assert.strictEqual(r.values[k], src[k], 'outside'); else if (Math.abs(r.values[k] - src[k]) > 0.05) moved++; } assert.ok(moved > 1000);
+    const sample = (x, z) => SC.sample ? SC.sample(grid, r.values, x, z) : r.values[Math.round(back(z)) * n + Math.round(back(x))], P = C.place(s, W), land = C.land(s, W, q.y, null, (x, z) => sample(x, z) - q.y), w = SL.waterGrid({ n, ground: r.values, base: null, land, xOf: at, zOf: at, iOf: back, jOf: back, groundAt: sample, cell });
+    let wet = 0; for (let k = 0; k < n * n; k++) if (w.level[k] > r.values[k]) { wet++; assert.ok(Math.hypot(at(k % n) - q.x, at((k / n) | 0) - q.z) < q.r, template + ': water outside the circle'); } assert.ok(wet > 60, template + ' has water');
+    const p = C.plan(s, { size: W, ground: (x, z) => sample(x, z) - q.y, place: P }); assert.ok(p.total > 200 && p.items.every((t) => Math.hypot(t.x - q.x, t.z - q.z) < q.r)); assert.strictEqual(C.measure(s, W, (x, z) => sample(x, z) - q.y, P).spill, false);
+  }
+  const keep = C.norm({ site: { x: 0, z: 0, r: 40, y: 50, shape: false } }), o = C.op(keep, W, W, cell); assert.deepStrictEqual(C.withOp([{ type: 'brush' }, o], o), [{ type: 'brush' }], 'kept ground is not an operation'); assert.deepStrictEqual(C.withOp([o, { type: 'brush' }], null), [{ type: 'brush' }]);
+  assert.strictEqual(C.measure(keep, W, (x) => x * 0.05, C.place(keep, W)).spill, true, 'on a slope the water runs past the edge, and it says so'); assert.deepStrictEqual(C.unland({ gw: 1, ponds: [{ id: 'wet' }, { id: 'wetp3' }, { id: 'p1' }], streams: [{ id: 'wet1' }] }), { gw: 1, ponds: [{ id: 'p1' }], streams: [] });
+});
+
+test('seasons and years change how the plan is drawn, not where anything stands', () => {
+  const lib = new Set(JSON.parse(read('library/index.json')).models.map((m) => 'lib_' + m.id)); for (const template of IDS) { const p = C.plan({ template, seed: 8 }, { size: SIZE, detail: 'light' });
+    for (const season of C.SEASONS) for (const t of p.items) { const q = C.seasonal(t, season); if (!q) continue; assert.ok(q.x === t.x && q.z === t.z && q.scale <= t.scale); if (q.item !== t.item) assert.ok(lib.has(q.item), q.item); }
+    const n = (y) => p.items.map((t) => C.grown(t, y)).filter(Boolean), size = (y) => n(y).reduce((a, t) => a + t.scale, 0); assert.strictEqual(n(0).length, p.items.length); assert.ok(size(1) < size(5) && size(5) < size(20) && size(20) <= size(0), template); }
+  assert.strictEqual(C.seasonal({ item: 'lib_nuphar_variegata_a', c1: 0 }, 'winter'), null); assert.strictEqual(C.seasonLook('bspruce', 'winter'), null); assert.strictEqual(C.seasonLook('redmaple', 'winter').bare, 1); assert.strictEqual(C.seasonLook('tamarack', 'winter').bare, 1); assert.strictEqual(C.seasonLook('lib_wet_tussock', 'summer'), null);
+});
+
+test('a boardwalk: over the water and the ground, no steps, and nothing grows through it', () => {
+  const s = { template: 'marsh', seed: 6, walks: [[[-60, 0], [0, 4], [20, 40]]] }, p = C.plan(s, { size: SIZE, detail: 'full' }), l = p.place.walks[0], y = C.deckLine(l, p.place.h, 0); assert.ok(Math.abs(l.length - (Math.hypot(60, 4) + Math.hypot(20, 36))) < 3);
+  y.forEach((v, i) => { assert.ok(v > Math.max(0, p.place.h(l[i].x, l[i].z)) + 0.12); if (i) { assert.ok(Math.abs(v - y[i - 1]) < 0.3); assert.ok(Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) < 1.42); } }); assert.ok(p.items.every((t) => t.zone === 'wood' || l.every((q) => Math.hypot(q.x - t.x, q.z - t.z) > 0.7)));
+  const app = read('app.js'); assert.ok(app.includes('window.wetlandDeckAt') && /\n\s+deck:\{/.test(app) && read('trees.js').includes('deck: [721, 722]') && read('figure.js').includes('wetlandDeckAt'));
+});
+
+test('the figures: areas agree with the site, the list follows the spacing, the section is the ground', () => {
+  for (const template of IDS) { const s = { template, seed: 3 }, L = C.planting(s, { size: SIZE }); assert.ok(L.rows.length >= 5 && L.total > 500, template); for (const r of L.rows) assert.ok(C.NAMES[r.plant] && r.latin && r.count > 0, r.plant); const herbs = L.zones.filter((z) => z.layer === 'herbs').reduce((a, z) => a + z.areaM2, 0); assert.ok(herbs < SIZE * SIZE); for (const z of L.zones) assert.ok(Math.abs(z.plants - z.areaM2 * z.fill / (z.gap * z.gap)) <= 6, z.zone); }
+  const total = (g) => C.planting({ template: 'marsh', seed: 3, gaps: { herbs: g } }, { size: SIZE }).rows.filter((r) => r.layer === 'herbs').reduce((a, r) => a + r.count, 0); assert.ok(Math.abs(total(0.5) / total(1) - 4) < 0.02);
+  const s = { template: 'marsh', seed: 3, cut: [[-60, 0], [60, 0]] }, P = C.place(s, SIZE), rows = C.section(s, { size: SIZE, before: () => 1 }); assert.strictEqual(rows[rows.length - 1].d, 120); for (const r of rows) { assert.ok(Math.abs(r.ground - P.h(r.x, r.z)) < 2e-3); assert.strictEqual(r.water != null, r.ground < 0 || r.ground === 0 && r.water != null); }
+  const svg = C.sectionSvg(rows, { title: 'A <b> & c', datum: 12 }); assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>') && svg.includes('A &lt;b&gt; &amp; c') && svg.includes('Ground now') && !/NaN|undefined|Infinity/.test(svg)); assert.strictEqual(C.csv([['a,b', 'c"d'], [1, null]]), '"a,b","c""d"\r\n1,\r\n');
 });

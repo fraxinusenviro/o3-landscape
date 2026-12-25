@@ -147,7 +147,7 @@ uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform float uSnow;uniform vec3 uOwnBog;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
 ${OzoneMidground.GLSL}
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // THE GROUND'S PHOTOGRAPHS (2.3). main() says what lies on the ground from the top down: each soil() takes its share of what is
@@ -304,7 +304,7 @@ void main(){
       {vec3 P3=vec3(p.x,0.,p.y),U=vec3(0.,1.,0.);float rg=0.; // heath, sand and open peat near the eye (midground.js, the planet's own)
         if(sandK>.04)mgSand(c,leanN,P3,U,fpM,sandK,1.);
         if(heathK>.05)mgHeath(c,leanN,rg,mgFray(P3,fpM),U,fpM,heathK*.8,lichK,1.,uGroundAvg[6]);
-        if(peatK>.01){float pl=mgPeat(c,P3,fpM,vGully.y,peatK,1.);w=mix(w,.9,pl);}}
+        if(peatK>.01){float pl=mgPeat(c,P3,fpM,uOwnBog.z>0.&&distance(p,uOwnBog.xy)<uOwnBog.z?0.:vGully.y,peatK,1.);w=mix(w,.9,pl);}}
       vec3 fn=normalize(vNorm);
       // a rock FACE: ground steep enough that a picture laid flat would smear down it takes a photograph of a face,
       // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape
@@ -313,6 +313,7 @@ void main(){
       c*=mix(1.,1.-mgGully(vGully.x,1.-fn.y)*(1.-peatK)*1.1,mix(.3,1.,rockA*under));} // gullies down the slopes: darker beds, lighter ribs (midground.js, as on the planet; the map from gullyField, below)
     }
     c*=mix(.86,1.14,nL);
+    if(uSnow>0.){float sn=uSnow*smoothstep(.5,.8,normalize(vNorm).y+.22*(groundNoise(p*.7)-.5))*smoothstep(.12,.42,groundNoise(p*.16+2.)*.6+groundNoise(p*1.3)*.4);c=mix(c,vec3(.80,.84,.90)*mix(.93,1.05,groundNoise(p*.4)),sn);w*=1.-sn;} // snow, thin on steep ground
     if(uStandOn>.5){vec4 sc=texture(uStand,p/uExtent+.5);c=mix(c,sc.rgb,sc.a);} // Stands view (layers.js): the forest inventory draped on the ground
     if(uHydro==1&&wet>=.25){vec3 cls;
       if(uWeiCont>.5){float t=clamp((wet-.25)/.75,0.,1.)*3.;int i=int(min(floor(t),2.));cls=mix(uWeiCol[i],uWeiCol[i+1],t-float(i));}
@@ -404,7 +405,7 @@ in vec2 vUV;in float vPart;in float vAO;in vec3 vTint;in float vSc;
 uniform highp sampler2DArray uBark;uniform float uBarkLayer;uniform float uMoss;uniform float uBarkPhoto;uniform vec3 uBarkTint;
 uniform sampler2D uAtlas;uniform sampler2D uRelief;uniform sampler2D uOwn;uniform sampler2D uOwnN;uniform float uOwnNOn;uniform highp sampler2DArray uBarkN;uniform float uBarkNOn;uniform vec2 uAtlasSize;uniform float uA2C;
 uniform vec3 uAvg;uniform vec4 uProj;uniform float uProjScale;uniform vec3 uBarkA;uniform vec3 uBarkB;uniform float uBarkStyle;uniform float uTrans;
-uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec4 uRecolor;uniform float uXray;uniform vec3 uXCol;uniform float uXKeep;
+uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec4 uRecolor;uniform vec4 uSere;uniform float uBareTree;uniform float uSnow;uniform float uXray;uniform vec3 uXCol;uniform float uXKeep;
 // X-ray: foliage is thinned by a 4×4 ordered dither (screen-door transparency, so nothing needs sorting) and every plant is
 // drawn in its species' colour; stems stay solid, so the stand's structure and the ground beneath read through the crowns.
 const float BAYER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -430,6 +431,7 @@ ${OzoneRockGen.finishGLSL('noise3')}
 uniform float uCut;
 ${VegCore.CROWN_CUT}
 void main(){
+ if(uBareTree>.5&&vPart>1.5&&vPart<5.5)discard; // a leafless tree: bark and twigs only (wetlandscene.js, winter)
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
  vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5||vPart>7.5;
  if(vPart<1.5){
@@ -516,7 +518,9 @@ void main(){
   wetRock=1.-smoothstep(.02,.84,h+.21*(noise3(vWorld*2.6)-.5));
   base=stoneFinish(base,vWorld,h,wetRock)*(1.-.45*wetRock);
  }
+ if(uSere.a>0.&&(leaf||vPart>5.5)){float lt=dot(uSere.rgb,vec3(.3,.59,.11));base=mix(base,uSere.rgb*clamp(dot(base,vec3(.3,.59,.11))/lt,.45,1.9),uSere.a);} // died back or turned (wetlandscene.js)
  if(leaf)base=mix(vec3(dot(base,vec3(.3,.59,.11))),base,.86);
+ if(uSnow>0.)base=mix(base,vec3(.80,.84,.90),uSnow*smoothstep(.25,.8,(leaf&&n.y<0.?-n.y*.8:n.y)+.3*(noise3(vWorld*2.7)-.5))*(leaf?.75:.9));
  // A leaf or needle card seen from behind faces the eye with its other side (as veg/preview.js): with the sun on the far side
  // it is lit through, not black.
  bool back=leaf&&vPart>2.5&&vPart<5.5&&dot(n,V)<0.;if(back)n=-n;
@@ -651,7 +655,8 @@ function lightUniforms(p){if(!lightNow||lightAt!==S.frame||S.frame<2){lightNow=s
 function commonUniforms(p,projection,view,time){gl.useProgram(p);lightUniforms(p);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D_ARRAY,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
   uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.bright()?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
-  if(typeof atmosUniforms==='function')atmosUniforms(p);} // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
+  if(typeof atmosUniforms==='function')atmosUniforms(p);
+  uniform1(p,'uSnow',window.wetlandLook?window.wetlandLook.snow:0);uniform3(p,'uOwnBog',window.wetlandBog||[0,0,0]);} // a Wetland Scene's winter (wetlandscene.js): 0 everywhere else // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
  * hour and weather is BAKED into a cubemap whenever one of those changes, rather than run every frame: the lookup is
  * then free, it follows the camera exactly, and it is in the same canvas as the scene, so screenshots include it.
@@ -1027,6 +1032,7 @@ const SPECIES={
   grass:{lod:[10,55],fade:55,tint:[[.95,.98,.70],[1.25,1.15,.78]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.12,.02,3.6],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.40,.43,.20]},
   rush:{lod:[10,60],fade:60,tint:[[.80,.95,.80],[1.0,1.10,.85]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.06,.01,2.6],trans:.3,proj:regVec(REG.fern[0]),projScale:1,avg:[.22,.36,.20]},
   snag:{girth:1,lod:[60,Infinity],fade:0,tint:[[.9,.9,.9],[1.05,1.05,1.05]],bark:[[.3,.3,.3],[.5,.5,.5]],barkStyle:0,barkLayer:2,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.4,.4,.38]},
+  deck:{lod:[500],fade:500,tint:[[.92,.92,.92],[1.05,1.05,1.05]],bark:[[.40,.37,.32],[.56,.52,.45]],barkStyle:-1,barkLayer:-1,moss:0,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.48,.45,.4]}, // a metre of boardwalk (wetlandscene.js)
   log:{lod:[90],fade:90,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:0,barkLayer:0,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   stump:{lod:[80],fade:80,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:1,barkLayer:1,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   rock:{lod:[25,80,160],fade:160,tint:[[.9,.9,.9],[1.1,1.1,1.1]],bark:[[.4,.4,.4],[.6,.6,.6]],barkStyle:0,barkLayer:5,moss:.4,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.45,.45,.43]},
@@ -1661,6 +1667,8 @@ if(S.deadwood){
     if(!wooded(x,z)||inWater(x,z,1.5)||normalAt(x,z)[1]<.8)continue;const sc=size();put(name,x,heightAt(x,z)-sink*sc,z,sc);placed++;logCount++;}};
   drop('log',2400,()=>3+rand()*rand()*11,.006);drop('stump',900,()=>.35+rand()*.75,.04);
 }
+// Nothing of the forest's own where a wetland is laid on this ground (wetlandscene.js); the rest of it stays as it was drawn.
+if(typeof window!=='undefined'&&window.wetlandClears)lists.forEach((l,i)=>{let n=0;for(let k=0;k<l.length;k+=8)if(!window.wetlandClears(l[k],l[k+2])){if(n!==k)for(let q=0;q<8;q++)l[n+q]=l[k+q];n+=8;}l.length=n;});
 forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=g.site=new Float32Array(lists[i]);g.n=lists[i].length/8;});PLACED_LAYER.rock=rockKey;applyPlaced();
 {const L=placedLists();for(const [i,a] of L)for(const v of a)lists[i].push(v);} // the forest floor reads the placed wood too
 if(window.Groundcover)Groundcover.forest(lists); // the forest floor: the wood goes in, and the field is worked out in the background
@@ -1686,7 +1694,7 @@ function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);i
 function drawGroup(g,m,n,lod,st){const sp=g.sp,tt=g.pv&&window.VegApp?VegApp.tintFor(g,lod):null,U=st.U;
     if(st.xr)uniform3(treeProgram,'uXCol',xrayColor(g));
     if(sp.own!==st.own){st.own=sp.own;gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,sp.own||atlasTexture);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,sp.ownN||atlasTexture);gl.activeTexture(gl.TEXTURE0);uniform1(treeProgram,'uOwnNOn',sp.ownN&&!SHADOW.pass?1:0);}
-    uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
+    uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);{const wl=window.wetlandLook?window.wetlandLook.of(g.name,g.pv&&g.desc?g.desc.species:g.veg?g.veg.species:null):null;gl.uniform4fv(U('uSere'),wl?wl.sere:[0,0,0,0]);uniform1(treeProgram,'uBareTree',wl?wl.bare:0);}uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
     uniform1(treeProgram,'uSeaLevel',S.proc?.salt && Number.isFinite(S.proc.level) ? S.min+(S.proc.level-S.min)*S.ve : -1e6);
     uniform3(treeProgram,'uWind',sp.wind);uniform3(treeProgram,'uAvg',sp.avg);uniform1(treeProgram,'uBarkStyle',sp.barkStyle);uniform1(treeProgram,'uBarkLayer',sp.barkLayer??sp.barkStyle);uniform1(treeProgram,'uMoss',sp.moss||0);uniform3(treeProgram,'uBarkTint',sp.barkTint||[1,1,1]);uniform1(treeProgram,'uGirth',sp.girth||0);uniform1(treeProgram,'uBarkPhoto',TEX.barkPhoto?1:0);uniform1(treeProgram,'uTrans',sp.trans);
     uniform1(treeProgram,'uFade',sp.fade);uniform1(treeProgram,'uCut',SHADOW.pass||g.name==='rock'||sp.stone?0:1);uniform1(treeProgram,'uProjScale',sp.projScale);gl.uniform4fv(st.proj4,sp.proj);
@@ -1892,6 +1900,7 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
     const want=Math.atan2(dx,-dz);let d=((want-S.facing+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;S.facing+=d*Math.min(1,dt*10);}
   if(S.mode==='walk'){c.x=clamp(c.x,-S.width*.485,S.width*.485);c.z=clamp(c.z,-S.depth*.485,S.depth*.485);} // back onto the square, if flight had left it
   const away=Math.abs(c.x)>S.width/2||Math.abs(c.z)>S.depth/2,sg=away&&typeof surroundGround==='function'?surroundGround(c.x,c.z):null;let ground=sg!=null?sg:heightAt(c.x,c.z);
+  if(!away&&window.wetlandDeckAt){const dk=window.wetlandDeckAt(c.x,c.z);if(dk!=null&&dk>ground)ground=dk;} // on a boardwalk (wetlandscene.js)
   // Rock from the Geological Studio (geology.js) is solid: the walker stands on an outcrop, and a step up more than ~1.4 m (a cliff) is refused.
   if(!away&&typeof geologyGround==='function'){const rg=geologyGround(c.x,c.z);if(rg!=null&&rg>ground){if(S.mode==='walk'&&rg-(c.y-2.05)>1.4&&S.air<=0){c.x=was[0];c.z=was[1];ground=Math.max(heightAt(c.x,c.z),geologyGround(c.x,c.z)??-1e9);}else ground=rg;}}
   if(S.mode==='walk'){

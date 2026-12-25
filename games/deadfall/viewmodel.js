@@ -68,41 +68,147 @@
    * toward (+x, −z), its fingers go round the front and its thumb round the back. A left hand is the same, seen in a glass.
    * rx, rz: half the thickness of what is held. trigger: the first finger lies along it, ahead, and curls at the end. */
   const WRIST = [.014, -.012, -.088];
-  function hand(left, { rx = .017, rz = .026, trigger = false, open = 0 } = {}) {
+  function hand(left, { rx = .017, rz = .026, trigger = false, open = 0, stock = false } = {}) {
     const M = maker().mirror(left), G = COL.glove, D = COL.pad, mt = MAT.glove;
-    M.tube([[.014, -.013, -.094], [.021, -.008, -.070], [rx + .013, -.002, -.040], [rx + .016, 0, -.014], [rx + .012, 0, .004]], [[.0215, .029], [.0215, .034], [.0195, .040], [.0155, .042], [.010, .040]], G, mt, { n: 18, up: [0, 1, 0], cap: 4 });
-    const Y = [.030, .0102, -.0098, -.0290], R = [.0100, .0104, .0100, .0089];
-    for (let f = 0; f < 4; f++) {
-      if (f === 0 && trigger) { M.tube([[rx + .013, .030, -.004], [rx + .012, .034, .018], [rx + .007, .037, .038], [.011, .038, .054], [.002, .037, .0605], [-.005, .036, .060]], [.0108, .0103, .0098, .0096, .0092, .0084], G, mt, { n: 12 }); continue; }
-      const P = [], Q = [], reach = (f === 3 ? 178 : 200) - open; for (let k = 0; k <= 9; k++) { const u = k / 9, a = (-12 + (reach + 12) * u) * Math.PI / 180, bend = Math.max(0, Math.cos((u * 3 - .12) * Math.PI * 2)) * .0011, w = .0095 + bend; P.push([Math.cos(a) * (rx + w), Y[f] + (f - 1.5) * .0012 * u, Math.sin(a) * (rz + w)]); Q.push(R[f] * (1 - .16 * u) + bend * .7); }
-      M.tube(P, Q, G, mt, { n: 16 });
-      // Reinforced finger tips with a narrow seam at the last joint.
-      M.tube(P.slice(6), Q.slice(6).map(r=>r+.00045), COL.cuff, mt, {n:12});
-      M.tube(P.slice(5,7), [Q[5]+.0004,Q[6]+.0006], D, mt, {n:12,cap:0});
+    const mm = p => mul(p, .001);
+    // Round the edges of the glove without turning each digit into a cylinder.
+    // Each section carries its own width and depth. Parallel transport keeps
+    // the flattened pad on the inside of the bend through the distal joint.
+    function loft(sections, up, color = G) {
+      const N = 16, rows = [];
+      let axis = up;
+      const power = v => Math.sign(v) * Math.pow(Math.abs(v), .81);
+      sections.forEach(([p,w,d], i) => {
+        const prev = sections[Math.max(i-1,0)][0], next = sections[Math.min(i+1,sections.length-1)][0];
+        const t = unit(add(unit(sub(p,prev)),unit(sub(next,p))));
+        const out = unit(cross(axis,t));
+        axis = cross(t,out);
+        const row = [];
+        for(let j=0;j<N;j++){
+          const a = j*TAU/N;
+          row.push(add(p,add(mul(out,d*power(Math.cos(a))),mul(axis,w*power(Math.sin(a))))));
+        }
+        rows.push(row);
+      });
+      const start = M.V.length / STRIDE;
+      rows.forEach((row,i) => row.forEach((p,j) => {
+        const across = sub(row[(j+1)%N],row[(j+N-1)%N]);
+        const along = sub(rows[Math.min(rows.length-1,i+1)][j],rows[Math.max(0,i-1)][j]);
+        const n = unit(cross(across,along)), c = mul(color,sections[i][3] || 1);
+        M.V.push(p[0]*(left?-1:1),p[1],p[2],n[0]*(left?-1:1),n[1],n[2],...c,mt);
+        if(i){
+          const a=start+i*N+j, b=start+i*N+(j+1)%N;
+          M.I.push(a-N,b-N,b,a-N,b,a);
+        }
+      }));
     }
-    // Taper the thumb at the joints. Follow its dorsal surface with separate
-    // leather reinforcements and a raised welt on each side.
-    const thumb = [[.012,.008,-.066],[.002,.024,-.044-rz*.2],[-rx*.55,.034,-rz-.008],
-      [-rx-.010,.037,-.002],[-rx-.011,.036,.024],[-rx-.008,.035,.036]];
-    const radii = [.018,.015,.012,.0105,.0098,.0086];
-    M.tube(thumb, radii, G, mt, { n: 16 });
-    const top = (i, side, h) => {
-      const t = unit(sub(thumb[i+1] || thumb[i],thumb[i-1]));
-      const across = unit(cross(t,[-1,-.22,-.7]));
-      return add(thumb[i],mul(add(mul(across,side),mul(cross(across,t),h)),radii[i]));
-    };
-    for (let i = 2; i < 5; i++) {
-      const A = top(i,0,.855), B = top(i+1,0,.855);
-      M.tube([mix3(A,B,.09),mix3(A,B,.5),mix3(A,B,.91)],
-        [[.004,.002],[.005,.0024],[.004,.002]], D, mt, {n:10});
-      for (const side of [-.57,.57]) {
-        const a = top(i,side,.80), b = top(i+1,side,.80);
-        M.tube([a,b],[.00045,.00045],COL.cuff,mt,{n:6,cap:0});
-        for(let j=0;j<4;j++) M.tube([mix3(top(i,side,.835),top(i+1,side,.835),j/4),mix3(top(i,side,.835),top(i+1,side,.835),(j+.6)/4)],
-          [.00032,.00032],[.66,.54,.36],MAT.cloth,{n:5,cap:0});
+    // Palm heel broadens into the metacarpals. The finger roots overlap this
+    // last section so that the interdigital web ends behind the first bend.
+    loft([
+      [[.014,-.012,-.099],.026,.020],
+      [[.020,-.008,-.072],.032,.022],
+      [[rx+.008,-.004,-.047],.037,.021],
+      [[rx+.007,-.002,-.036],.039,.021],
+      [[rx+.013,0,-.026],.039,.015],
+      [[rx+.011,.002,-.010],.037,.011],
+      [[rx+.011,.002,.005],.035,.010],
+      [[rx+.010,.004,.012],.0001,.0001]
+    ],[0,1,0]);
+
+    // MCP, PIP, DIP and pad centre. Blend a short distance either side
+    // of each hinge, leaving the shafts straight and the tips blunt.
+    function digit([a,b,c,d], r, up) {
+      const tip = unit(sub(d,c));
+      const sections = [];
+      const ring = (p,w,h,shade=1) => sections.push([p,r*w,r*h,shade]);
+      ring(add(a,mul(unit(sub(a,b)),r*.74)),.08,.08);
+      ring(a,1.04,1.09);
+      ring(mix3(a,b,.40),.96,.91);
+      ring(mix3(a,b,.78),.91,.84,.82);
+      ring(mix3(a,b,.94),.99,.99);
+      ring(mix3(b,c,.14),.96,.96);
+      ring(mix3(b,c,.34),.89,.81,.83);
+      ring(mix3(b,c,.73),.84,.78,.95);
+      ring(mix3(b,c,.94),.89,.86);
+      ring(mix3(c,d,.20),.86,.83);
+      ring(mix3(c,d,.40),.79,.72,.80);
+      ring(d,.78,.72);
+      ring(add(d,mul(tip,r*.38)),.69,.63);
+      ring(add(d,mul(tip,r*.60)),.47,.40);
+      ring(add(d,mul(tip,r*.70)),.01,.01);
+      loft(sections,up);
+    }
+    // Joint spacing in metres. Walk a chord of the grip ellipse for each
+    // phalanx instead of stretching short fingers around the entire handle.
+    const fingers = [
+      [.030, .0100, -.25, .035,.023,.015],
+      [.0095,.0104, -.26, .039,.025,.016],
+      [-.011,.0097, -.34, .036,.023,.015],
+      [-.030,.0085, -.53, .030,.018,.012]
+    ];
+    fingers.forEach(([y,r,start,l1,l2,l3],f) => {
+      if(f===0 && trigger){
+        const path = stock ? [[32,29,-14],[58,44,4],[69,58,18],[68,67,32]]
+                           : [[29,29,-7],[29,34,26],[19,36,48],[5,36,55]];
+        digit(path.map(mm),r,[0,1,0]);
+        return;
       }
-    }
-    for (let f = trigger ? 1 : 0; f < 4; f++) M.tube([[rx + .0225, Y[f], -.014], [rx + .0245, Y[f], -.002], [rx + .020, Y[f], .010]], [[.0052, .0074], [.0062, .0082], [.0050, .0070]], D, MAT.polymer, { n: 10, up: [0, 1, 0] }); // the knuckles' guard
+      // A narrow handle seats deep against the palm. Stagger the knuckles
+      // and fold the distal pads back under the opposing thumb.
+      if(rx <= .014){
+        const h = y * 960, offset = (rx-.012)*1000;
+        const path = [
+          [23+offset,h,[-10,-11,-13,-16][f]],
+          [14+offset,h*.97,[18,19,18,14][f]+offset],
+          [[-10,-12,-10,-6][f],h*.93,[19,18,18,17][f]+offset],
+          [[-20,-21,-20,-18][f]-offset,h*.91,[6,2,3,8][f]]
+        ];
+        digit(path.map(mm),r,[0,1,0]);
+        return;
+      }
+      let angle = start;
+      const joints = [];
+      for(const [k,len] of [0,l1,l2,l3].entries()){
+        const a = rx+r*.91, b = rz+r*.89;
+        const point = t => [a*Math.cos(t),y+(f-1.35)*.00062*k,b*Math.sin(t)];
+        if(k){
+          const origin = point(angle);
+          let low=angle, high=angle+2.12;
+          for(let j=0;j<12;j++){
+            const mid=(low+high)*.5;
+            if(Math.hypot(...sub(point(mid),origin))<len) low=mid;
+            else high=mid;
+          }
+          angle = Math.min(low,[0,1.43,2.65,3.49][k]-f*.058) - open*Math.PI/540;
+        }
+        const p = point(angle);
+        if(!k) p[0]+= .005;
+        joints.push(p);
+      }
+      digit(joints,r,[0,1,0]);
+    });
+    // Thenar eminence blends into the heel. The thumb opposes the fingers
+    // at the side of the grip, with a shorter, broader terminal pad.
+    const base = [.010,.014,-.062];
+    // The pistol support thumb lies forward alongside the frame.
+    const thumb = left && open ? [[.023,.013,-.055],[.035,.034,-.031],[.034,.044,-.004],[.029,.046,.021]]
+      : rx <= .014 ? [base,[.001,.025,-.023],[-.024,.027,-.004],[-.028,.010,.015]]
+      : stock === 'rifle' ? [[.004,-.008,-.072],[0,.007,-.049],[.006,.024,-.031],[.017,.036,-.022]]
+      : stock ? [[.002,-.006,-.072],[-.017,.008,-.046],[-.037,.016,-.012],[-.020,.022,.024]]
+      : [base,[.001,.027,-rz-.011],[-rx-.009,.031,-.006],
+         [-rx-.009,trigger ? .039 : .023,Math.min(.019,rz*.68)]];
+    const [a,b,c,d] = thumb;
+    const end = unit(sub(d,c));
+    loft([
+      [[.018,-.006,-.084],.015,.014],
+      [a,.021,.019],[mix3(a,b,.55),.018,.016],
+      [mix3(a,b,.91),.014,.014],[mix3(b,c,.14),.013,.013],
+      [stock === 'shotgun' ? [-.029,.013,-.029] : mix3(b,c,.52),.011,.010,.96],[mix3(b,c,.78),.0105,.009,.84],
+      [mix3(b,c,.96),.0115,.011],[mix3(c,d,.17),.011,.010],
+      [stock === 'shotgun' ? [-.034,.020,.005] : mix3(c,d,.38),.010,.0085,.9],[d,.0095,.0085],
+      [add(d,mul(end,.005)),.008,.007],[add(d,mul(end,.008)),.005,.004],
+      [add(d,mul(end,.009)),.0001,.0001]
+    ],[0,1,0]);
     M.tube([[.0185, -.011, -.076], [.0165, -.012, -.086], [.0145, -.013, -.096]], [[.0245, .0345], [.0252, .0345], [.0248, .034]], D, MAT.cloth, { n: 18, cap: 1 }); // the strap at the wrist
     return M.mesh();
   }
@@ -238,9 +344,9 @@
     pistol: { hip: [.105, -.135, .335, -.04, .035, 0], sight: [0, .0585, -.050], relief: .36, run: [.09, -.150, .33, -.50, -.22, .10], low: [.10, -.20, .33, -.35, .75, 0], muzzle: [0, .036, .122], port: [.014, .046, .026], flash: .075,
       right: { at: [0, -.043, -.018], y: up(.27), p: [S7, 0, -S7], g: { rx: .0165, rz: .027, trigger: true } }, left: { at: [-.003, -.056, -.006], y: unit([.10, 1, .30]), p: [-S7, 0, -S7], g: { rx: .029, rz: .043, open: 20 } }, kick: { z: .030, pitch: .15, up: .010, cam: .017, side: .006 } },
     shotgun: { hip: [.125, -.150, .30, -.045, .045, 0], sight: [0, .0652, .640], relief: .98, tip: .062, run: [.10, -.165, .29, -.80, -.02, -.30], low: [.10, -.20, .22, -.40, .80, 0], muzzle: [0, .044, .66], port: [.020, .038, .055], flash: .16,
-      right: { at: [0, -.004, -.078], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0185, rz: .027, trigger: true } }, left: { at: [0, .012, .300], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .070, pitch: .20, up: .016, cam: .052, side: .014 } },
+      right: { at: [0, -.004, -.078], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0185, rz: .027, trigger: true, stock: 'shotgun' } }, left: { at: [0, .012, .300], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .070, pitch: .20, up: .016, cam: .052, side: .014 } },
     rifle: { hip: [.125, -.155, .28, -.045, .040, 0], sight: [0, .082, -.091], relief: .085, run: [.10, -.175, .28, -.80, -.02, -.30], low: [.10, -.20, .20, -.40, .80, 0], muzzle: [0, .034, .645], port: [.018, .040, .045], flash: .13,
-      right: { at: [0, -.002, -.080], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0190, rz: .027, trigger: true } }, left: { at: [0, .004, .230], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .060, pitch: .16, up: .012, cam: .040, side: .010 } },
+      right: { at: [0, -.002, -.080], y: unit([0, .60, .80]), p: unit([.92, -.30, .10]), g: { rx: .0190, rz: .027, trigger: true, stock: 'rifle' } }, left: { at: [0, .004, .230], y: unit([.22, .05, 1]), p: unit([-.25, -1, 0]), g: { rx: .025, rz: .025 } }, kick: { z: .060, pitch: .16, up: .012, cam: .040, side: .010 } },
     bar: { hip: [.205, -.190, .42, -.42, .92, -.10], run: [.215, -.255, .38, -.30, .50, -.20], low: [.205, -.20, .36, -.42, 1.05, -.10], muzzle: [0, 0, .5], right: { at: [0, 0, 0], y: [0, 0, 1], p: unit([.75, -.45, 0]), g: { rx: .0120, rz: .0120 } }, kick: { z: 0, pitch: 0, up: 0, cam: 0, side: 0 } },
   };
   /** Blows, as [when (0–1), pose]: from over the shoulder, across and down, and back to the guard. The strike lands at STRUCK. */

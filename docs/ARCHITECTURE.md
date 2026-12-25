@@ -205,7 +205,7 @@ streaming, and share materials, vegetation, water, sky, post-processing and cont
 | Asset catalogue, user definitions, favourites | `assetlib.js` | new |
 | Resource and lab registry | `OzoneShell.register()` | new |
 | Project and world persistence | `project.js`, `projectstore.js`; worlds derived from `ozone.aois` by `OzoneShell.worlds()` | project gains `sourceWorld` |
-| Terrain generation | `procworld.js`, `island.js`, `planet.js`, `hydrology.js` | already shared |
+| Terrain generation | `procworld.js`, `island.js`, `planet.js`, `gullies.js`, `bogs.js`, `hydrology.js` | already shared |
 | Vegetation generation | `veg/*` | already shared |
 | Ocean, water recipes, sky model | `marine.js`, `waterlab.js`, `atmosphere.js` | already shared |
 | Vehicle physics | `drive.js`, `islandtravel.js`, `planetdrive.js` | **three models, not yet shared** |
@@ -471,6 +471,14 @@ Known shortfalls of 1.83:
   `sceneland.js` (sculpt, water, groundwater, relief shuffle). The relief is one earthworks operation kept under all
   sculpting (`sculpt.js` relief op and Roughen mode); groundwater and ponds live in `meta.land`; `water.js` asks the
   editor for water levels; `earthworks.js` passes Ctrl+Z/Y and Esc to the editor while it is open.
+- **Wetland Scene** (`wetlandscene.js`, `.css`): settings in `project.meta.wetland` are all that is stored. From them follow the
+  ground (one `wetland` earthworks operation, first in the list, evaluated on every page), the water (pond `wet` and streams
+  `wet1`, `wet2` in `meta.land`), the planting (`wetlandLayer`, laid over the placed items in app.js `placedLists`, never
+  stored) and the cover and grass (`wetlandLand`, under the paint in paint.js). Zones are depth ranges and species mixes in
+  metres (`ZONES`). `wetland.site` lays it on any project's ground: the operation then reaches only its circle (`placeOn`), the cover is
+  laid over the land model there, and `wetlandClears` leaves the forest's own plants out. `wetlandLook` (snow, dead and bare
+  foliage) and `wetlandBog` reach the shaders through `commonUniforms`; `wetlandDeckAt` is the boardwalk under a walker.
+  `planting`, `measure` and `section` give the figures from the same zones, in true metres.
 
 ## 3i. What 1.87 changed
 

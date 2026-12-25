@@ -291,7 +291,7 @@
     const sole = poseGait(M, S.gait);
     gl.bindBuffer(gl.ARRAY_BUFFER, M.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, M.out);
     // The model's +z is forward and (glTF being right-handed) its +x is its left.
-    const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = heightAt(c.x, c.z) + S.air - sole * k, U = (n) => gl.getUniformLocation(modelProgram, n);
+    const k = M.scale, F = [Math.sin(h), 0, -Math.cos(h)], R = [Math.cos(h), 0, Math.sin(h)], y = Math.max(heightAt(c.x, c.z), (window.wetlandDeckAt && window.wetlandDeckAt(c.x, c.z)) ?? -1e9) + S.air - sole * k, U = (n) => gl.getUniformLocation(modelProgram, n);
     commonUniforms(modelProgram, proj, view, 0); gl.uniform1f(U('uHasTex'), 0); gl.disable(gl.CULL_FACE);
     gl.uniformMatrix4fv(U('uModel'), false, new Float32Array([-R[0] * k, 0, -R[2] * k, 0, 0, k, 0, 0, F[0] * k, 0, F[2] * k, 0, c.x, y, c.z, 1]));
     gl.bindVertexArray(M.vao);

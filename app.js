@@ -133,13 +133,13 @@ vec3 sunlight(vec3 base){vec3 n=normalize(vNorm),L=normalize(uSunDir);return bas
 vec3 addFog(vec3 c){vec3 r=vWorld-uCamera;float dist=length(r);float a=1.-exp(-pow(dist/max(uFog,1.),1.8));return mix(c,atHaze(r/max(dist,1e-3),uFogColor,uFogSun,uSunDir),clamp(a,0.,.93));}
 `;
 const terrainV=`#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec2 aBiome;
+in vec3 aPos;in vec3 aNorm;in vec2 aBiome;in vec2 aGully;
 uniform mat4 uProjection;uniform mat4 uView;
-out vec3 vWorld;out vec3 vNorm;out vec2 vBiome;
-void main(){vWorld=aPos;vNorm=aNorm;vBiome=aBiome;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+out vec3 vWorld;out vec3 vNorm;out vec2 vBiome;out vec2 vGully;
+void main(){vWorld=aPos;vNorm=aNorm;vBiome=aBiome;vGully=aGully;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
 const terrainF=`#version 300 es
 ${commonFrag}
-in vec2 vBiome;
+in vec2 vBiome;in vec2 vGully;
 uniform float uTime;uniform int uKind;uniform int uHydro;uniform float uWeiThr;uniform vec3 uSky;uniform float uAlpha;
 uniform vec3 uGridOnly; // the Scene Editor's "Grid only" ground (sceneeditor.js): on, minor and major spacing (m): a neutral surface ruled in a grid
 uniform float uGridLines; // the Scene Editor's "Show grid" (sceneeditor.js): the same lines ruled over whatever surface the ground has
@@ -147,7 +147,7 @@ uniform vec4 uAtGrid; // the atmosphere's neon ground grid (atmosphere-studio.js
 uniform float uContour;uniform float uCIndex;uniform float uCWidth;uniform float uCIdxScale;uniform float uCAlpha;uniform vec3 uCColor;
 uniform vec3 uWeiCol[4];uniform float uWeiCont;uniform float uWeiAlpha;
 uniform highp sampler2DArray uGround;uniform float uGroundTex;uniform float uBare;uniform sampler2D uCover;uniform float uCoverOn;uniform vec2 uExtent;uniform float uVE;uniform float uZRef;uniform float uGreen;uniform vec4 uAvatar;
-uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
+uniform float uTexScale;uniform float uTexContrast;uniform sampler2D uLand;uniform sampler2D uLandB;uniform sampler2D uLandC;uniform sampler2D uLandD;uniform sampler2D uLandE;uniform float uLandOn;uniform sampler2D uStand;uniform float uStandOn;uniform vec4 uCar;uniform vec4 uCarAxes;uniform vec4 uBrush;uniform vec2 uBrushShape;uniform vec3 uBrushCol;uniform sampler2D uEarth;uniform vec4 uEarthOn;uniform sampler2D uGrassMap;uniform vec4 uGrassOn;uniform sampler2D uFloorA;uniform sampler2D uFloorB;uniform vec4 uFloorOn;uniform float uSnow;uniform vec3 uOwnBog;uniform vec4 uLineCol;uniform vec4 uElev;uniform vec3 uElevCol[5];uniform sampler2D uDtw;uniform vec4 uDtwOn;uniform vec3 uDtwCol[5];uniform vec4 uHill;uniform vec3 uHillDir;uniform vec4 uFarCan;
 ${OzoneMidground.GLSL}
 vec3 ramp5(vec3 r[5],float t){float x=clamp(t,0.,1.)*4.,i=floor(min(x,3.));float f=x-i;int k=int(i);return mix(r[k],r[k+1],f);}
 // THE GROUND'S PHOTOGRAPHS (2.3). main() says what lies on the ground from the top down: each soil() takes its share of what is
@@ -175,8 +175,9 @@ vec3 soilMix(vec2 p,float farT,float m,float grainN,out vec2 rel,out float ao){
   vec2 uv=p/uTexScale,dx=dFdx(uv),dy=dFdy(uv);float fp=length(max(abs(dx),abs(dy)))*uTexScale,near=1.-smoothstep(.06,.34,fp),ct=uTexContrast*(1.-.7*farT);
   vec3 C[16];float B[16];float top=gKW*.5+.2,sum=0.;rel=vec2(0.);ao=1.;
   // Gravel close by is walked through, stone by stone (naturekit.js STONES).
-  float stony=uReliefOn>.5&&gW[6]>.25?(1.-smoothstep(.004,.014,fp))*smoothstep(.25,.6,gW[6]):0.;sunHole=1.;
-  if(stony>0.){vec3 q=stoneWalk(uGround,6.,uv,dx,dy,1./uTexScale,normalize(uCamera-vWorld),normalize(uSunDir),.035,stony);uv=q.xy;sunHole=q.z;}
+  // (2.15: and cobble, stony ground and gravel alike: the one there is most of, by its own scanned height.)
+  int sl=gW[12]>gW[6]?12:6;if(gW[3]>gW[sl])sl=3;float stony=uReliefOn>.5&&gW[sl]>.25?(1.-smoothstep(.004,.014,fp))*smoothstep(.25,.6,gW[sl]):0.;sunHole=1.;
+  if(stony>0.){vec3 q=stoneWalk(uGround,float(sl),uv,dx,dy,1./uTexScale,normalize(uCamera-vWorld),normalize(uSunDir),sl==12?.05:.035,stony);uv=q.xy;sunHole=q.z;}
   for(int i=0;i<16;i++){B[i]=-9.;if(gW[i]<.03)continue;vec3 av=uGroundAvg[i],c=av*mix(.8,1.2,grainN);
     if(uGroundTex>.5){c=gPic(uGround,uv,dx,dy,float(i),m).rgb;c=max(av+(c-av)*ct,0.);}
     float y=dot(c,LUMA);C[i]=(c*gT[i]+y*gD[i])/gW[i];B[i]=gW[i]+.5*clamp(.5+.8*(y/max(dot(av,LUMA),.02)-1.),0.,1.)*smoothstep(0.,.15,gW[i])*near;top=max(top,B[i]);}
@@ -190,6 +191,7 @@ float fbm3(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*groundNoise(p);p=p*
 vec3 lit(vec3 base,vec3 n,float ao){vec3 L=normalize(uSunDir);return base*ozLight(n,max(dot(n,L),0.),sunShadow(vWorld,.0012)*atSky(vWorld,L)*sunHole,ao);}
 vec3 lit(vec3 base,vec3 n){return lit(base,n,1.);}
 float ripple(vec2 p,float t){float far=smoothstep(30.,160.,length(vWorld-uCamera));return groundNoise(p*.55+vec2(t*.21,t*.13))*.55+mix(groundNoise(p*1.9-vec2(t*.33,-t*.27)),.5,far)*.3+mix(groundNoise(p*5.1+vec2(-t*.5,t*.4)),.5,smoothstep(12.,60.,length(vWorld-uCamera)))*.15;}
+vec3 leanN=vec3(0.,1.,0.); // what the heath's hummocks and the sand's ripples tilt the ground by
 void main(){
   vec3 c;vec3 V=normalize(uCamera-vWorld),L=normalize(uSunDir);float dist=length(vWorld-uCamera);
   if(uKind==1){
@@ -239,7 +241,7 @@ void main(){
         part(5,vec3(.62,.50,.40),.62,fa.r/fs);part(0,lt,.5,fa.g/fs);part(0,lt*.62,.5,fa.b/fs*.55);part(1,vec3(.6,.72,.5),1.,fa.b/fs*.45);part(1,vec3(.74,.94,.6)*mix(.86,1.18,nM),1.,fa.a/fs);}}
     // THE MID-GROUND (midground.js, shared with the planet's ground): what grows here, as shares [herb, shrub, lichen, forest
     // floor]. Without a land model: open ground is herb, ground under canopy is forest floor. With one: by its classes.
-    float mgCan=smoothstep(.15,.7,canopy);vec4 mgSh=vec4((1.-mgCan)*.9,0.,0.,mgCan*.6);
+    float mgCan=smoothstep(.15,.7,canopy);vec4 mgSh=vec4((1.-mgCan)*.9,0.,0.,mgCan*.6);float peatK=0.,heathK=0.,sandK=0.,lichK=0.;leanN=vec3(0.,1.,0.);
     if(uLandOn>.5){
       // GIS land model (layers.js, gis.js): each land class has its own ground. Forest floors are needle litter under conifers
       // (dark, red-brown, mossy where damp) and leaf litter under hardwoods, split by the stand's conifer share; fields and
@@ -278,6 +280,7 @@ void main(){
       if(fl>.02){group(clamp(fl,0.,1.)*.9);float cn=B.b/fl,m1=smoothstep(.55,.8,nM)*.42,m2=smoothstep(.62,.85,nM)*.22;
         part(5,vec3(.62,.50,.40),.62,cn*(1.-m1));part(0,vec3(.88,.82,.72),.5,(1.-cn)*(1.-m2));part(1,vec3(.74,.94,.6),1.,cn*m1+(1.-cn)*m2);}
       {float known=clamp(A.r+A.g+A.b+A.a+B.r+B.g+B.b+B.a+C.r+C.g+C.b+C.a+Dl.r+Dl.g+Dl.b+Dl.a+El.r+El.g+El.b+El.a,0.,1.); // fields, brush, wildflowers and salt marsh are herb; barrens, brush and bog are shrub; lichen; the forest floors
+        peatK=clamp(A.r*1.15,0.,1.);heathK=clamp(C.r+Dl.b,0.,1.)*(1.-peatK);sandK=Dl.r;lichK=Dl.b;
         mgSh=mix(mgSh,vec4(A.b+.5*C.g+El.b+El.g+.3*A.a+.4*C.a,C.r+.5*C.g+.5*A.r,Dl.b,fl*.6),known);}}
     // ---- and beneath it all, where no layer says otherwise: leaf litter and moss under tree canopy, grass and low growth in the
     // open, stony soil where the ground returns are bright and nothing grows, a plain hard surface under building footprints. How
@@ -298,14 +301,19 @@ void main(){
       if(ph&&dist>8.){vec2 u8=p/(uTexScale*8.),u20=p/(uTexScale*20.); // the grain of real growth: the grass and heath photographs laid on many times their size
         det=mix(1.,dot(textureGrad(uGround,vec3(u8,2.),wx.xz/(uTexScale*8.),wy.xz/(uTexScale*8.)).rgb,LUMA)/max(dot(uGroundAvg[2],LUMA),1e-3),.85*(.5+.5*farT))*mix(1.,dot(textureGrad(uGround,vec3(u20,9.),wx.xz/(uTexScale*20.),wy.xz/(uTexScale*20.)).rgb,LUMA)/max(dot(uGroundAvg[9],LUMA),1e-3),.7);det=mix(1.,clamp(det,.35,2.),smoothstep(8.,20.,dist));}
       c=mgCover(c,vec3(p.x,0.,p.y),fpM,mgSh*(1.-.7*smoothstep(.34,.8,rock)),1.,1.-farT,det); // drifts, shrub clumps, heath and lichen over tussocks, beyond the blades and the photographs
+      {vec3 P3=vec3(p.x,0.,p.y),U=vec3(0.,1.,0.);float rg=0.; // heath, sand and open peat near the eye (midground.js, the planet's own)
+        if(sandK>.04)mgSand(c,leanN,P3,U,fpM,sandK,1.);
+        if(heathK>.05)mgHeath(c,leanN,rg,mgFray(P3,fpM),U,fpM,heathK*.8,lichK,1.,uGroundAvg[6]);
+        if(peatK>.01){float pl=mgPeat(c,P3,fpM,uOwnBog.z>0.&&distance(p,uOwnBog.xy)<uOwnBog.z?0.:vGully.y,peatK,1.);w=mix(w,.9,pl);}}
       vec3 fn=normalize(vNorm);
       // a rock FACE: ground steep enough that a picture laid flat would smear down it takes a photograph of a face,
       // laid on from the two sides (weighted by which way the face looks) so its cracks and ledges keep their shape
       float face=rockA*under*smoothstep(.3,.6,rock)*smoothstep(.9,.72,fn.y);
       if(face>.01){vec2 fw=abs(fn.xz)/max(abs(fn.x)+abs(fn.z),1e-4);c=mix(c,(facePic(vWorld.zy,wx.zy,wy.zy,farT)*fw.x+facePic(vWorld.xy,wx.xy,wy.xy,farT)*fw.y)*mix(.82,1.12,nM),face);}
-      float st=mgSteep(1.-fn.y);if(st>0.){float gy=1.-mgGully(vec3(p.x,0.,p.y),fpM)*1.1*st;c*=mix(1.,gy,mix(.3,1.,rockA*under));}} // gullies down steep ground: darker beds, lighter ribs (midground.js, as on the planet)
+      c*=mix(1.,1.-mgGully(vGully.x,1.-fn.y)*(1.-peatK)*1.1,mix(.3,1.,rockA*under));} // gullies down the slopes: darker beds, lighter ribs (midground.js, as on the planet; the map from gullyField, below)
     }
     c*=mix(.86,1.14,nL);
+    if(uSnow>0.){float sn=uSnow*smoothstep(.5,.8,normalize(vNorm).y+.22*(groundNoise(p*.7)-.5))*smoothstep(.12,.42,groundNoise(p*.16+2.)*.6+groundNoise(p*1.3)*.4);c=mix(c,vec3(.80,.84,.90)*mix(.93,1.05,groundNoise(p*.4)),sn);w*=1.-sn;} // snow, thin on steep ground
     if(uStandOn>.5){vec4 sc=texture(uStand,p/uExtent+.5);c=mix(c,sc.rgb,sc.a);} // Stands view (layers.js): the forest inventory draped on the ground
     if(uHydro==1&&wet>=.25){vec3 cls;
       if(uWeiCont>.5){float t=clamp((wet-.25)/.75,0.,1.)*3.;int i=int(min(floor(t),2.));cls=mix(uWeiCol[i],uWeiCol[i+1],t-float(i));}
@@ -320,7 +328,7 @@ void main(){
     // Relief: the photographs' own (soilMix); without them a 0.4 m noise, faded by the ground's size on screen, since finer than a pixel it aliases.
     float bumpK=ph&&uReliefOn>.5?0.:near*(1.-smoothstep(.12,.45,length(fwidth(p))*2.6));
     if(bumpK>0.){float e=.22,h0=fbm3(p*2.6),hx=fbm3((p+vec2(e,0.))*2.6),hz=fbm3((p+vec2(0.,e))*2.6);n=normalize(n+vec3(h0-hx,0.,h0-hz)*1.6*bumpK*(1.-.7*w));}
-    n=normalize(n+vec3(rel.x,0.,rel.y)*1.15*(1.-.7*w));
+    n=normalize(n+vec3(rel.x,0.,rel.y)*1.15*(1.-.7*w)+vec3(leanN.x,0.,leanN.z));
     c=lit(c,n,relAO*ao);ao=mix(1.,ao,.35);}
     c*=ao;
     if(uAvatar.w>.5){ // the walking figure's shadow: a soft streak away from the sun and a darker patch under the feet
@@ -397,7 +405,7 @@ in vec2 vUV;in float vPart;in float vAO;in vec3 vTint;in float vSc;
 uniform highp sampler2DArray uBark;uniform float uBarkLayer;uniform float uMoss;uniform float uBarkPhoto;uniform vec3 uBarkTint;
 uniform sampler2D uAtlas;uniform sampler2D uRelief;uniform sampler2D uOwn;uniform sampler2D uOwnN;uniform float uOwnNOn;uniform highp sampler2DArray uBarkN;uniform float uBarkNOn;uniform vec2 uAtlasSize;uniform float uA2C;
 uniform vec3 uAvg;uniform vec4 uProj;uniform float uProjScale;uniform vec3 uBarkA;uniform vec3 uBarkB;uniform float uBarkStyle;uniform float uTrans;
-uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec4 uRecolor;uniform float uXray;uniform vec3 uXCol;uniform float uXKeep;
+uniform vec3 uLeafA;uniform vec3 uLeafB;uniform vec4 uRecolor;uniform vec4 uSere;uniform float uBareTree;uniform float uSnow;uniform float uXray;uniform vec3 uXCol;uniform float uXKeep;
 // X-ray: foliage is thinned by a 4×4 ordered dither (screen-door transparency, so nothing needs sorting) and every plant is
 // drawn in its species' colour; stems stay solid, so the stand's structure and the ground beneath read through the crowns.
 const float BAYER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -423,6 +431,7 @@ ${OzoneRockGen.finishGLSL('noise3')}
 uniform float uCut;
 ${VegCore.CROWN_CUT}
 void main(){
+ if(uBareTree>.5&&vPart>1.5&&vPart<5.5)discard; // a leafless tree: bark and twigs only (wetlandscene.js, winter)
  vec3 n=normalize(vNorm),L=normalize(uSunDir),V=normalize(uCamera-vWorld);
  vec3 base;float alpha=1.;bool leaf=vPart>1.5&&vPart<6.5||vPart>7.5;
  if(vPart<1.5){
@@ -509,7 +518,9 @@ void main(){
   wetRock=1.-smoothstep(.02,.84,h+.21*(noise3(vWorld*2.6)-.5));
   base=stoneFinish(base,vWorld,h,wetRock)*(1.-.45*wetRock);
  }
+ if(uSere.a>0.&&(leaf||vPart>5.5)){float lt=dot(uSere.rgb,vec3(.3,.59,.11));base=mix(base,uSere.rgb*clamp(dot(base,vec3(.3,.59,.11))/lt,.45,1.9),uSere.a);} // died back or turned (wetlandscene.js)
  if(leaf)base=mix(vec3(dot(base,vec3(.3,.59,.11))),base,.86);
+ if(uSnow>0.)base=mix(base,vec3(.80,.84,.90),uSnow*smoothstep(.25,.8,(leaf&&n.y<0.?-n.y*.8:n.y)+.3*(noise3(vWorld*2.7)-.5))*(leaf?.75:.9));
  // A leaf or needle card seen from behind faces the eye with its other side (as veg/preview.js): with the sun on the far side
  // it is lit through, not black.
  bool back=leaf&&vPart>2.5&&vPart<5.5&&dot(n,V)<0.;if(back)n=-n;
@@ -644,7 +655,8 @@ function lightUniforms(p){if(!lightNow||lightAt!==S.frame||S.frame<2){lightNow=s
 function commonUniforms(p,projection,view,time){gl.useProgram(p);lightUniforms(p);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D_ARRAY,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
   uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.bright()?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
-  if(typeof atmosUniforms==='function')atmosUniforms(p);} // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
+  if(typeof atmosUniforms==='function')atmosUniforms(p);
+  uniform1(p,'uSnow',window.wetlandLook?window.wetlandLook.snow:0);uniform3(p,'uOwnBog',window.wetlandBog||[0,0,0]);} // a Wetland Scene's winter (wetlandscene.js): 0 everywhere else // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
  * hour and weather is BAKED into a cubemap whenever one of those changes, rather than run every frame: the lookup is
  * then free, it follows the camera exactly, and it is in the same canvas as the scene, so screenshots include it.
@@ -687,8 +699,26 @@ function makeStaticMesh(vertices,indices){const vao=gl.createVertexArray();gl.bi
   for(let [name,count,offset] of [['aPos',3,0],['aNorm',3,12],['aBiome',2,24]]){let loc=attrib(terrainProgram,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,count,gl.FLOAT,false,stride,offset);}
   let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices instanceof Uint32Array?indices:new Uint32Array(indices),gl.STATIC_DRAW);gl.bindVertexArray(null);
   return {vao,count:indices.length,v,ib};}
-function destroyMesh(mesh){if(!mesh)return;gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.ib);}
+function destroyMesh(mesh){if(!mesh)return;gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.ib);if(mesh.gb)gl.deleteBuffer(mesh.gb);}
 let terrainMesh,waterMesh,trailMesh;
+/* THE GULLIES' RIDGE MAP (gullies.js; 1 a rib, -1 a gully's bed), a byte a vertex, for the shading of the slopes. A square of a planet
+ * takes the globe's own (planet.js patch: its ground has the same gullies in it). Any other ground takes one worked out from the
+ * way its own slopes run: only its shade changes, never its heights, so surveyed ground stays as it was measured. Kept until
+ * the ground is another. The map is made on a grid of 3 m or so and read between. */
+const GULLY={src:null,at:null,ms:0};
+function gullyField(g){const G=window.OzoneGullies;if(!G)return null;if(GULLY.src===S.heights&&GULLY.det===S.detail&&GULLY.proc===S.proc)return GULLY.at;const t0=performance.now();GULLY.src=S.heights;GULLY.det=S.detail;GULLY.proc=S.proc;
+  const f=S.proc&&S.proc.gully;if(f){const n=Math.min(500,Math.round(Math.max(S.width,S.depth)/3)+1),m=new Float32Array(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++)m[j*n+i]=f((i/(n-1)-.5)*S.width,(j/(n-1)-.5)*S.depth);GULLY.at=(x,z)=>sampleGrid({w:n,h:n,values:m},x,z);}
+  else GULLY.at=G.shade(g.values,g.w,g.h,S.width/(g.w-1),S.depth/(g.h-1),{seed:9}).at;
+  // The peatland's ridges and pools (bogs.js): a planet's or an island's own, whose ground has them; else a map for its look only,
+  // from the broad fall of the land (the shader shows it only where the land model has open bog).
+  const BG=window.OzoneBogs,fb=S.proc&&S.proc.bog;GULLY.bog=fb||(BG?BG.field(g.values,g.w,g.h,S.width/(g.w-1),S.depth/(g.h-1),{seed:9}).at:null);
+  GULLY.ms=performance.now()-t0;return GULLY.at;}
+/** Where a place lies on open peat: −1 the middle of a pool, 1 the top of a ridge, 0 neither (or no such ground). */
+const peatMapAt=(x,z)=>GULLY.bog&&GULLY.src===S.heights?GULLY.bog(x,z):0;
+/** Whether a place is in one of an open bog's or fen's pools: nothing is rooted there. */
+const inPeatPool=(x,z)=>{if(!(peatMapAt(x,z)<-.4))return false;const L=typeof landAt==='function'?landAt(x,z):null,st=L&&L.stand;return !!st&&(st.biome?st.biome==='bog'||st.biome==='fen':st.cls==='bog');};
+function gullyBuffer(mesh,w,h){const at=gullyField(surfaceGrid());if(!at)return;const B=new Int8Array(w*h*2),bg=GULLY.bog;for(let j=0;j<h;j++){const z=(j/(h-1)-.5)*S.depth;for(let i=0;i<w;i++){const x=(i/(w-1)-.5)*S.width,k=(j*w+i)*2;B[k]=Math.round(at(x,z)*127);if(bg)B[k+1]=Math.round(bg(x,z)*127);}}
+  const loc=gl.getAttribLocation(terrainProgram,'aGully');if(loc<0)return;mesh.gb=gl.createBuffer();gl.bindVertexArray(mesh.vao);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.gb);gl.bufferData(gl.ARRAY_BUFFER,B,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.BYTE,true,0,0);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
 function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.width/(w-1),cz=S.depth/(h-1),demo=S.source==='demo',H=S.hydro,span=Math.max(1,S.max-S.min);
   const verts=new Float32Array(w*h*8),lodT=typeof TerrainLOD!=='undefined'?TerrainLOD.build(w,h):null,indices=lodT?lodT.indices:new Uint32Array((w-1)*(h-1)*6);let o=0,q=0; // terrainlod.js: the same vertices, indexed in chunks at several levels
   const em=S.detail?S.relief:1,broad=blurGrid(v,w,h,5/cx,5/cz),ve=S.ve,zr=S.min;
@@ -704,7 +734,7 @@ function createTerrainMesh(){const g=surfaceGrid(),w=g.w,h=g.h,v=g.values,cx=S.w
     const ao=clamp(1+(v[k]-broad[k])*1.4*S.hollowShade,.5,1.3),si=ao/Math.hypot(sx,1,sz);
     verts[o++]=x;verts[o++]=y;verts[o++]=z;verts[o++]=sx*si;verts[o++]=si;verts[o++]=sz*si;verts[o++]=moist;verts[o++]=clamp((1-inv)*5,0,1);
     if(!lodT&&j<h-1&&i<w-1){indices[q++]=k;indices[q++]=k+w;indices[q++]=k+1;indices[q++]=k+1;indices[q++]=k+w;indices[q++]=k+w+1;}}
-  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;terrainMesh.lod=lodT;if(lodT)for(let c=0;c<lodT.chunks.length;c++)TerrainLOD.measure(lodT,c,k=>verts[k*8+1]);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
+  destroyMesh(terrainMesh);terrainMesh=makeStaticMesh(verts,indices);gullyBuffer(terrainMesh,w,h);terrainMesh.verts=verts;terrainMesh.broad=broad;terrainMesh.w=w;terrainMesh.h=h;terrainMesh.lod=lodT;if(lodT)for(let c=0;c<lodT.chunks.length;c++)TerrainLOD.measure(lodT,c,k=>verts[k*8+1]);SHADOW.dirty=true;if(typeof waterSurfaceChanged==='function')waterSurfaceChanged();if(typeof LAYERS!=='undefined'&&LAYERS.buildings.length)rebuildBuildings();}
 // Re-make the terrain vertices of a window of the surface grid (cells i0..i1 × j0..j1) in place: heights and normals from
 // the surface as it now is. For sculpting (earthworks.js): a brush stroke or a preview must not rebuild the whole mesh. The
 // broad trend and the wetness stay as they were at the last full build, which follows when the edit is committed.
@@ -1002,6 +1032,7 @@ const SPECIES={
   grass:{lod:[10,55],fade:55,tint:[[.95,.98,.70],[1.25,1.15,.78]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.12,.02,3.6],trans:.4,proj:regVec(REG.fern[0]),projScale:1,avg:[.40,.43,.20]},
   rush:{lod:[10,60],fade:60,tint:[[.80,.95,.80],[1.0,1.10,.85]],bark:[[.3,.3,.2],[.4,.4,.3]],barkStyle:1,wind:[.06,.01,2.6],trans:.3,proj:regVec(REG.fern[0]),projScale:1,avg:[.22,.36,.20]},
   snag:{girth:1,lod:[60,Infinity],fade:0,tint:[[.9,.9,.9],[1.05,1.05,1.05]],bark:[[.3,.3,.3],[.5,.5,.5]],barkStyle:0,barkLayer:2,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.4,.4,.38]},
+  deck:{lod:[500],fade:500,tint:[[.92,.92,.92],[1.05,1.05,1.05]],bark:[[.40,.37,.32],[.56,.52,.45]],barkStyle:-1,barkLayer:-1,moss:0,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.48,.45,.4]}, // a metre of boardwalk (wetlandscene.js)
   log:{lod:[90],fade:90,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:0,barkLayer:0,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   stump:{lod:[80],fade:80,tint:[[.85,.85,.85],[1.1,1.1,1.1]],bark:[[.2,.15,.1],[.4,.3,.2]],barkStyle:1,barkLayer:1,moss:.55,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.3,.25,.2]},
   rock:{lod:[25,80,160],fade:160,tint:[[.9,.9,.9],[1.1,1.1,1.1]],bark:[[.4,.4,.4],[.6,.6,.6]],barkStyle:0,barkLayer:5,moss:.4,wind:[0,0,0],trans:0,proj:regVec(REG.fern[0]),projScale:1,avg:[.45,.45,.43]},
@@ -1103,9 +1134,9 @@ function groundRelief(l,im,scan){const NK=window.OzoneNature;if(!NK||!NK.prepMat
   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,size,size);const d=ctx.getImageData(0,0,size,size).data,m=[0,0,0];
   for(let i=0;i<d.length;i+=4)for(let q=0;q<3;q++)m[q]+=d[i+q];for(let q=0;q<3;q++)GROUND_AVG[l*3+q]=m[q]/(size*size*255);
   const R=NK.prepMaterial(d,size,[1,GROUND_RELIEF[l],.8,1,1]);
-  if(scan&&TEX.ground){ // relief scanned with the photograph (gravel): its normals here, and its height with the colour, for the walk through the stones
+  if(scan&&TEX.ground){ // relief scanned with the photograph (naturekit.js SCANS): its normals here, and its height with the colour, for the walk through the stones
     const px=(z)=>{const c=document.createElement('canvas');c.width=c.height=z;const x=c.getContext('2d',{willReadFrequently:true});return p=>{x.drawImage(p,0,0,z,z);return x.getImageData(0,0,z,z).data;};};
-    NK.applyScan(R,px(size)(scan),1.5);const at=px(512),col=new Uint8Array(at(im)),hh=at(scan);for(let i=0;i<col.length;i+=4)col[i+3]=hh[i+2];
+    NK.applyScan(R,px(size)(scan),NK.SCANS[GROUND_LAYERS[l].key]||1.5);const at=px(512),col=new Uint8Array(at(im)),hh=at(scan);for(let i=0;i<col.length;i+=4)col[i+3]=hh[i+2];
     gl.bindTexture(gl.TEXTURE_2D_ARRAY,TEX.ground);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,l,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,col);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);}
   if(!TEX.groundN){const t=gl.createTexture(),T=gl.TEXTURE_2D_ARRAY,n=GROUND_LAYERS.length,flat=new Uint8Array(size*size*4*n);for(let i=0;i<flat.length;i+=4){flat[i]=flat[i+1]=128;flat[i+2]=flat[i+3]=255;}
     gl.bindTexture(T,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texStorage3D(T,Math.log2(size)+1,gl.RGBA8,size,size,n);gl.texSubImage3D(T,0,0,0,0,size,size,n,gl.RGBA,gl.UNSIGNED_BYTE,flat);
@@ -1311,6 +1342,8 @@ async function loadPointCloud(){if(S.source==='demo'){showToast('Load real HRDEM
   }catch(e){console.error(e);showToast('Point cloud: '+e.message);$('cloudStats').textContent=e.message;$('engineStatus').textContent='ENGINE ONLINE';}
   finally{btn.disabled=false;btn.textContent=label;}}
 // Canopy height at a point in metres (bilinear on the CHM grid); 0 without a CHM.
+/** The treetops found in the measured canopy, and how many have a tree standing on them (buildForest). */
+const TOPS={found:0,used:0};
 function chmAt(x,z){const C=S.chm;return C?HRDEMCanopy.sample(C.values,C.width,C.height,(x/S.width+.5)*(C.width-1),(z/S.depth+.5)*(C.height-1)):0;}
 /* Vegetation placement.
  * With a canopy height model, COVER FOLLOWS THE CHM: trees where it reads ≥ 7 m, tall shrubs 2–7 m, low
@@ -1330,7 +1363,11 @@ function wetlandPlacedHeight(it){
   return heightAt(it.x,it.z)+(it.item==='log'?-.006*it.scale:it.item==='stump'?-.04*it.scale:-.03);
 }
 function placedLists(){const out=new Map(),rk=PLACED_LAYER.rock;for(const it of S.placed){if(it.hidden||!SPECIES[it.item])continue;const gs=groupsOf(it.item==='rock'&&rk?rk(it.scale,it.x,it.z):it.item);if(!gs.length)continue;
-    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,wetlandPlacedHeight(it),it.z,it.scale,it.yaw,it.c1,it.c2,0);}return out;}
+    const gi=gs[(it.variant|0)%gs.length];let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(it.x,wetlandPlacedHeight(it),it.z,it.scale,it.yaw,it.c1,it.c2,0);}
+  // A Wetland Scene's own planting (wetlandscene.js): worked out from its settings, never among the placed items.
+  if(typeof window!=='undefined'&&window.wetlandLayer)window.wetlandLayer((name,x,y,z,scale,yaw,c1,c2,lean)=>{const gs=SPECIES[name]?groupsOf(name):[];if(!gs.length)return;const SZ=VEG_FOREST[name]&&VEG_FOREST[name].size,fit=SZ?gs.filter((g,i)=>SZ[i]&&scale>=SZ[i][0]&&scale<=SZ[i][1]):gs,l0=fit.length?fit:gs,gi=l0[Math.floor(c1*7919)%l0.length];
+    let l=out.get(gi);if(!l)out.set(gi,l=[]);l.push(x,y,z,scale,yaw,c1,c2,lean||0);});
+  return out;}
 function applyPlaced(){const L=placedLists();forestGroups.forEach((g,i)=>{if(g.pv)return;if(!g.site)g.site=g.data||new Float32Array(0);const add=L.get(i);
     if(add){const d=new Float32Array(g.site.length+add.length);d.set(g.site);d.set(add,g.site.length);g.data=d;}else g.data=g.site;g.n=g.data.length/8;
     g.placedFrom=g.site.length/8;g.placedData=g.data;});updateLOD(true);SHADOW.dirty=true;} // the placed instances follow the site's (herotrees.js: the nearest may be drawn at the hero level)
@@ -1358,7 +1395,8 @@ const G={};for(const n of Object.keys(SPECIES))G[n]=groupsOf(n);
 const ROCKS=typeof LIBROCKS!=='undefined'?LIBROCKS.filter(q=>SPECIES[q.key]):[],rockAll=Math.min(1,ROCKS.reduce((t,q)=>t+q.share,0));
 const rockKey=(sc,x,z)=>{if(!ROCKS.length)return 'rock';let r=Math.sin(x*12.9898+z*78.233)*43758.5453;r-=Math.floor(r);if(r>=rockAll)return 'rock';
   const fit=ROCKS.filter(q=>sc>=q.size[0]&&sc<=q.size[1]),l=fit.length?fit:ROCKS;let w=r/rockAll*l.reduce((t,q)=>t+q.share,0);for(const q of l){w-=q.share;if(w<=0)return q.key;}return l[l.length-1].key;};
-const put=(name,x,y,z,scale,lean=0,gi=-1,clump=null)=>{if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}
+gullyField(surfaceGrid()); // the map of a bog's pools, for put
+const put=(name,x,y,z,scale,lean=0,gi=-1,clump=null)=>{if(name!=='rock'&&inPeatPool(x,z))return;if(name==='rock')name=rockKey(scale,x,z);const lf=LIBFOR[name];if(lf&&rand()<lf.total){let r=rand()*lf.total;for(const q of lf){r-=q.share;if(r<=0||q===lf[lf.length-1]){name=q.key;gi=-1;break;}}}
   // Keep the original draw sequence, including library stand-ins, if a model is missing.
   if(clump&&G[clump]?.length){
     const [min,max]=SPECIES[clump].library.height;
@@ -1455,17 +1493,26 @@ const latticeOrder=()=>{const order=new Uint32Array(nx*nz);for(let i=0;i<order.l
 const latticeXZ=o=>[((o%nx)+rand())*pitch-nx*pitch/2,(((o/nx)|0)+rand())*pitch-nz*pitch/2];
 const tight=.55+.65*dens,TREE_CAP=24000,SHRUB_CAP=14000,LOW_CAP=14000;
 if(real&&dens>0&&!VEGCOM){
+  const noTree=(x,z)=>{if(inWater(x,z,.8))return true;const L=landX(x,z);return !!L&&(L.road>.3||L.hard>.3||L.built>.3);}; // the surface model over a road or a roof is not a tree
+  /** A tree on measured canopy, its crown reaching `top` m; species is inferred from the crown's shape and the site. */
+  const tall=(x,z,top,h)=>{
+    // Species is inferred: a crown that falls away sharply reads as conifer, a rounded one as hardwood; wet ground favours spruce.
+    const ring=(canH(x+2.5,z)+canH(x-2.5,z)+canH(x,z+2.5)+canH(x,z-2.5))/4,peak=(top-ring)/2.5;
+    // Surroundings at 6 m: canopy much lower all round = open-grown; canopy much taller = this stem is overtopped.
+    const far=[canH(x+6,z),canH(x-6,z),canH(x,z+6),canH(x,z-6)],fm=(far[0]+far[1]+far[2]+far[3])/4,fx=Math.max(...far);
+    tree(x,z,h,clamp(.5+.45*(peak-.6)+.3*wetAt(x,z)+(.45-p)*1.3,.03,.97),{open:clamp(1-fm/Math.max(top*.8,1),0,1),sub:clamp((fx-top)/Math.max(fx,1)*2.2,0,1)});treeCount++;};
+  // First the trees that can be seen in the canopy model: one on every treetop (canopy.js), at its own height, closer together than
+  // the filling below would put them. (Not where a painted biome has replaced the measured canopy.) The filling then goes between.
+  const C=S.chm,cw=C?S.width/(C.width-1):0,cd=C?S.depth/(C.height-1):0;TOPS.found=TOPS.used=0;
+  if(C&&S.treetops!==false){const list=HRDEMCanopy.tops(C.values,C.width,C.height,cw,cd,{min:STRATA.tree});TOPS.found=list.length;
+    for(const t of list){if(treeCount>=TREE_CAP)break;const x=t.i*cw-S.width/2,z=t.j*cd-S.depth/2;
+      if(Math.abs(x)>S.width*.4875||Math.abs(z)>S.depth*.4875||S.canopy==='chm'&&paintedAt(x,z)||noTree(x,z))continue;
+      const r=clamp(1.2+.15*t.h,2.2,6)/tight;if(!free(x,z,r*.55))continue;take(x,z,r);tall(x,z,t.h,t.h);TOPS.used++;}}
   for(const o of latticeOrder()){const [x,z]=latticeXZ(o),h=canH(x,z);
-    if(h<STRATA.low||inWater(x,z,.8))continue;
-    {const L=landX(x,z);if(L&&(L.road>.3||L.hard>.3||L.built>.3))continue;} // the surface model over a road or a roof is not a tree
+    if(h<STRATA.low||noTree(x,z))continue;
     if(h>=STRATA.tree){if(treeCount>=TREE_CAP)continue;
       // The crown reaches the canopy surface around the stem, not just the height at the stem.
-      const top=Math.max(h,canH(x+1.2,z),canH(x-1.2,z),canH(x,z+1.2),canH(x,z-1.2)),r=clamp(1.2+.15*top,2.2,6)/tight;if(!free(x,z,r))continue;take(x,z,r);
-      // Species is inferred: a crown that falls away sharply reads as conifer, a rounded one as hardwood; wet ground favours spruce.
-      const ring=(canH(x+2.5,z)+canH(x-2.5,z)+canH(x,z+2.5)+canH(x,z-2.5))/4,peak=(top-ring)/2.5;
-      // Surroundings at 6 m: canopy much lower all round = open-grown; canopy much taller = this stem is overtopped.
-      const far=[canH(x+6,z),canH(x-6,z),canH(x,z+6),canH(x,z-6)],fm=(far[0]+far[1]+far[2]+far[3])/4,fx=Math.max(...far);
-      tree(x,z,top*(.94+.1*rand()),clamp(.5+.45*(peak-.6)+.3*wetAt(x,z)+(.45-p)*1.3,.03,.97),{open:clamp(1-fm/Math.max(top*.8,1),0,1),sub:clamp((fx-top)/Math.max(fx,1)*2.2,0,1)});treeCount++;}
+      const top=Math.max(h,canH(x+1.2,z),canH(x-1.2,z),canH(x,z+1.2),canH(x,z-1.2)),r=clamp(1.2+.15*top,2.2,6)/tight;if(!free(x,z,r))continue;take(x,z,r);tall(x,z,top,top*(.94+.1*rand()));}
     else if(h>=STRATA.tallShrub){if(shrubCount>=SHRUB_CAP)continue;const r=clamp(.45*h,1.3,3)/tight;if(!free(x,z,r))continue;take(x,z,r);
       // Tall shrub cover: alder and willow clumps on wet and open ground, broad-leaved shrubs in shade, and young trees (regeneration) throughout,
       // more of them the taller the cover.
@@ -1563,9 +1610,9 @@ if(S.understorey&&gd>0){
   // Reindeer lichen (Cladonia) mounds: only where a biome painted with it (lichen and heath barrens, outcrop, jack pine, krummholz)
   // or on a bog's drier hummocks, in the open.
   const lichenAt=(x,z)=>{const st=paintedAt(x,z);return st&&st.plants&&st.plants.cladonia>0?1:0;};
-  if(LIBFOR.sphagnum)scatter('sphagnum',9000,(w,e,x,z)=>(e>2?1:0)*boggy(w,.55)*(.35+.65*openSky(x,z))*clamp(.2+1.6*patch(x,z,.05,-13.7,5.1),0,1),()=>.12+rand()*.18,6);
-  if(LIBFOR.cottongrass)scatter('cottongrass',6000,(w,e,x,z)=>(e>1.5?1:0)*boggy(w,.6)*openSky(x,z)*clamp(.1+1.8*patch(x,z,.06,8.3,-17.9),0,1),()=>.35+rand()*.25,10);
-  if(LIBFOR.crowberry)scatter('crowberry',5000,(w,e,x,z)=>(e>3?1:0)*Math.max(boggy(w,.55),crowDry(x,z))*openSky(x,z)*clamp(.15+1.7*patch(x,z,.05,22.1,9.4),0,1),()=>.1+rand()*.1,10);
+  if(LIBFOR.sphagnum)scatter('sphagnum',9000,(w,e,x,z)=>(e>2?1:0)*boggy(w,.55)*clamp(1.2+peatMapAt(x,z)*2.4,0,1)*(.35+.65*openSky(x,z))*clamp(.2+1.6*patch(x,z,.05,-13.7,5.1),0,1),()=>.12+rand()*.18,6);
+  if(LIBFOR.cottongrass)scatter('cottongrass',6000,(w,e,x,z)=>(e>1.5?1:0)*boggy(w,.6)*openSky(x,z)*clamp(1.3+peatMapAt(x,z)*2.4,0,1)*clamp(.1+1.8*patch(x,z,.06,8.3,-17.9),0,1),()=>.35+rand()*.25,10);
+  if(LIBFOR.crowberry)scatter('crowberry',5000,(w,e,x,z)=>(e>3?1:0)*Math.max(boggy(w,.55)*clamp(.9+peatMapAt(x,z)*2,0,1),crowDry(x,z))*openSky(x,z)*clamp(.15+1.7*patch(x,z,.05,22.1,9.4),0,1),()=>.1+rand()*.1,10);
   if(LIBFOR.cladonia)scatter('cladonia',12000,(w,e,x,z)=>(e>3?1:0)*lichenAt(x,z)*(1-.6*boggy(w,.8))*openSky(x,z)*clamp(.25+1.8*patch(x,z,.07,-2.9,14.6),0,1),()=>.09+rand()*.09,8,0,0);
   if(LIBFOR.tussock)scatter('tussock',6000,(w,e,x,z)=>Math.max(boggy(w,.6)*.7,e<6?.4*(1-e/6):0)*(.4+.6*openSky(x,z))*clamp(.2+1.5*patch(x,z,.04,-6.6,27.3),0,1),()=>.45+rand()*.35,14);
   const bank=e=>clamp((e-2)/6,0,1); // ferns give way to sedges, rushes and cattails within a few metres of the water
@@ -1620,6 +1667,8 @@ if(S.deadwood){
     if(!wooded(x,z)||inWater(x,z,1.5)||normalAt(x,z)[1]<.8)continue;const sc=size();put(name,x,heightAt(x,z)-sink*sc,z,sc);placed++;logCount++;}};
   drop('log',2400,()=>3+rand()*rand()*11,.006);drop('stump',900,()=>.35+rand()*.75,.04);
 }
+// Nothing of the forest's own where a wetland is laid on this ground (wetlandscene.js); the rest of it stays as it was drawn.
+if(typeof window!=='undefined'&&window.wetlandClears)lists.forEach((l,i)=>{let n=0;for(let k=0;k<l.length;k+=8)if(!window.wetlandClears(l[k],l[k+2])){if(n!==k)for(let q=0;q<8;q++)l[n+q]=l[k+q];n+=8;}l.length=n;});
 forestGroups.forEach((g,i)=>{if(g.pv)return;g.data=g.site=new Float32Array(lists[i]);g.n=lists[i].length/8;});PLACED_LAYER.rock=rockKey;applyPlaced();
 {const L=placedLists();for(const [i,a] of L)for(const v of a)lists[i].push(v);} // the forest floor reads the placed wood too
 if(window.Groundcover)Groundcover.forest(lists); // the forest floor: the wood goes in, and the field is worked out in the background
@@ -1645,7 +1694,7 @@ function drawForest(proj,view,time){commonUniforms(treeProgram,proj,view,time);i
 function drawGroup(g,m,n,lod,st){const sp=g.sp,tt=g.pv&&window.VegApp?VegApp.tintFor(g,lod):null,U=st.U;
     if(st.xr)uniform3(treeProgram,'uXCol',xrayColor(g));
     if(sp.own!==st.own){st.own=sp.own;gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,sp.own||atlasTexture);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,sp.ownN||atlasTexture);gl.activeTexture(gl.TEXTURE0);uniform1(treeProgram,'uOwnNOn',sp.ownN&&!SHADOW.pass?1:0);}
-    uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
+    uniform3(treeProgram,'uTintA',tt?tt[0]:sp.tint[0]);uniform3(treeProgram,'uTintB',tt?tt[1]:sp.tint[1]);uniform3(treeProgram,'uLeafA',sp.leaf?sp.leaf[0]:sp.avg);uniform3(treeProgram,'uLeafB',sp.leaf?sp.leaf[1]:sp.avg);gl.uniform4fv(U('uRecolor'),sp.recolor||[0,0,0,0]);{const wl=window.wetlandLook?window.wetlandLook.of(g.name,g.pv&&g.desc?g.desc.species:g.veg?g.veg.species:null):null;gl.uniform4fv(U('uSere'),wl?wl.sere:[0,0,0,0]);uniform1(treeProgram,'uBareTree',wl?wl.bare:0);}uniform3(treeProgram,'uBarkA',sp.bark[0]);uniform3(treeProgram,'uBarkB',sp.bark[1]);
     uniform1(treeProgram,'uSeaLevel',S.proc?.salt && Number.isFinite(S.proc.level) ? S.min+(S.proc.level-S.min)*S.ve : -1e6);
     uniform3(treeProgram,'uWind',sp.wind);uniform3(treeProgram,'uAvg',sp.avg);uniform1(treeProgram,'uBarkStyle',sp.barkStyle);uniform1(treeProgram,'uBarkLayer',sp.barkLayer??sp.barkStyle);uniform1(treeProgram,'uMoss',sp.moss||0);uniform3(treeProgram,'uBarkTint',sp.barkTint||[1,1,1]);uniform1(treeProgram,'uGirth',sp.girth||0);uniform1(treeProgram,'uBarkPhoto',TEX.barkPhoto?1:0);uniform1(treeProgram,'uTrans',sp.trans);
     uniform1(treeProgram,'uFade',sp.fade);uniform1(treeProgram,'uCut',SHADOW.pass||g.name==='rock'||sp.stone?0:1);uniform1(treeProgram,'uProjScale',sp.projScale);gl.uniform4fv(st.proj4,sp.proj);
@@ -1851,6 +1900,7 @@ function update(dt){const c=S.camera,k=S.keys,n=S.nav,was=[c.x,c.z];dt=Math.min(
     const want=Math.atan2(dx,-dz);let d=((want-S.facing+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;S.facing+=d*Math.min(1,dt*10);}
   if(S.mode==='walk'){c.x=clamp(c.x,-S.width*.485,S.width*.485);c.z=clamp(c.z,-S.depth*.485,S.depth*.485);} // back onto the square, if flight had left it
   const away=Math.abs(c.x)>S.width/2||Math.abs(c.z)>S.depth/2,sg=away&&typeof surroundGround==='function'?surroundGround(c.x,c.z):null;let ground=sg!=null?sg:heightAt(c.x,c.z);
+  if(!away&&window.wetlandDeckAt){const dk=window.wetlandDeckAt(c.x,c.z);if(dk!=null&&dk>ground)ground=dk;} // on a boardwalk (wetlandscene.js)
   // Rock from the Geological Studio (geology.js) is solid: the walker stands on an outcrop, and a step up more than ~1.4 m (a cliff) is refused.
   if(!away&&typeof geologyGround==='function'){const rg=geologyGround(c.x,c.z);if(rg!=null&&rg>ground){if(S.mode==='walk'&&rg-(c.y-2.05)>1.4&&S.air<=0){c.x=was[0];c.z=was[1];ground=Math.max(heightAt(c.x,c.z),geologyGround(c.x,c.z)??-1e9);}else ground=rg;}}
   if(S.mode==='walk'){

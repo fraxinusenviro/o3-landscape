@@ -318,7 +318,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
 
   /** The current project is a scene when it stands on an empty site and came here: marked so Home opens it here again. */
   function markProject() {
-    const P = PJ(), p = P && P.current(); if (!p || typeof S === 'undefined') return; const site = C.isSiteSource(S.source); if (!site || C.isScene(p)) return;
+    const P = PJ(), p = P && P.current(); if (!p || typeof S === 'undefined') return; const site = C.isSiteSource(S.source); if (!site || C.isScene(p) || p.meta && p.meta.wetland) return; // a Wetland Scene stays one: Home opens it there
     p.meta = C.markScene(p).meta; P.touch(); if (SH.refresh) SH.refresh();
   }
   const siteOf = () => (typeof S !== 'undefined' && window.OzoneProcWorld ? OzoneProcWorld.parseSource(S.source, Math.round(S.width)) : null);

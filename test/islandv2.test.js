@@ -49,11 +49,11 @@ test('cities: a v2 city takes broad relief from a lab landscape at the noise’s
 });
 
 test('wiring: new islands and cities are v2 where they are made; the Terrain section and the lab round trip', () => {
-  assert.deepStrictEqual(I.NEW, { erosion: I.EROSION_DEFAULT, g: 2 });
+  assert.deepStrictEqual(I.NEW, { erosion: I.EROSION_DEFAULT, gully: I.GULLY_DEFAULT, peat: I.PEAT_DEFAULT, g: 2 });
   const shell = read('shell.js'), view = read('islandview.js'), html = read('index.html'), start = read('startscreen.js'), lab = read('terrainlab.js');
   assert.match(shell, /OzoneIsland\.settings\(\{\.\.\.OzoneIsland\.NEW\}\)/); assert.match(shell, /city:\{preset:'harbour'\},g:2/);
   assert.match(read('procworld.js'), /island: OzoneIsland\.settings\(\{ \.\.\.OzoneIsland\.NEW \}\)/);
-  assert.strictEqual((start.match(/erosion: 60, g: 2 \}/g) || []).length, 4);
+  assert.strictEqual((start.match(/erosion: 60, gully: 60, peat: 60, g: 2 \}/g) || []).length, 4);
   for (const k of I.TUNE) assert.match(html, new RegExp(`data-tune="${k}"`));
   for (const id of ['isTerrain', 'isTuneReset', 'isTuneLab', 'isTerrainOld', 'isTerrainOn']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(view, /TL\.open\(\{settings:s,back:/); assert.match(lab, /if \(o && o\.settings\)/); assert.match(lab, /typeof was === 'function'/);

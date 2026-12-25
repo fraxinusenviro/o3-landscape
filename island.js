@@ -1,9 +1,9 @@
 /* Island v1. All plan coordinates in metres, +z south. Regional arrays have
  * nodes on the edges. A Studio square only translates this coordinate system. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'),require('./city'),require('./erosion'));
-  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro,root.OzoneCity,root.OzoneErosion);
-})(typeof self === 'object' ? self : this, function (PW, Hydro, City, Ero) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'),require('./city'),require('./erosion'),require('./gullies'),require('./bogs'));
+  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro,root.OzoneCity,root.OzoneErosion,root.OzoneGullies,root.OzoneBogs);
+})(typeof self === 'object' ? self : this, function (PW, Hydro, City, Ero, Gul, Bog) {
   'use strict';
   const types = { maritime: 'Glaciated Maritime', granite: 'Granitic coast', highlands: 'Highland plateau', lowlands: 'Sedimentary lowland' };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -12,6 +12,9 @@
   // EROSION (1.93; erosion.js): 0 to 100. An island saved without it has none, so it keeps the ground it always had; a new
   // island is given EROSION_DEFAULT where it is made (the picker, Home's New Island, the start screen's examples).
   const EROSION_DEFAULT = 60;
+  // GULLIES AND BOG RIDGES (2.15; gullies.js, bogs.js): 0 to 100 each, as a planet has them, on islands and cities alike. They are
+  // put into the ground where it is asked for (windowFor), finer than the region's own grid. Absent, an island is as it was.
+  const GULLY_DEFAULT = 60, PEAT_DEFAULT = Bog ? Bog.DEFAULT : 60;
   // TERRAIN LAB GROUND (1.98): `lab` is a Terrain Lab landscape's code (terraingen.js encode). An island takes the whole
   // landscape as its ground, the island as wide as the landscape; a city builds on its relief and keeps its own water.
   const LAB = /^sd\d+(-[a-z]{2}\d+)+$/;
@@ -95,6 +98,7 @@
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
       erosion: LAB.test(o.lab||'')&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
+      ...(num(o.gully,0,100,0)?{gully:num(o.gully,0,100,0)}:{}), ...(num(o.peat,0,100,0)?{peat:num(o.peat,0,100,0)}:{}),
       ...(LAB.test(o.lab||'')?{lab:o.lab}:{}),
       ...(+o.g===2?{g:2}:{}), ...(+o.g===2&&!city&&cleanTune(o.tune)?{tune:cleanTune(o.tune)}:{}),
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
@@ -104,16 +108,16 @@
   // always had. Erosion is left out of a city's id: a city's ground is not eroded.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.gully?':u'+o.gully:'')+(o.peat?':w'+o.peat:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
   }
   // The Terrain section's changes, in the lab's own field codes ("rg80-tl12").
   const tuneCode = (t) => { const G = TGen(); return G.FIELDS.filter(f => t[f[0]] != null).map(([k, c, a, , , step]) => c + (Array.isArray(a) ? a.indexOf(t[k]) : Math.round(t[k] / step))).join('-'); };
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,...rest] = s.split(':');
-    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null;
-    for(const t of rest){const e=/^e(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
-      if(l)lab=l[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
-    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune});
+    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null,gully=0,peat=0;
+    for(const t of rest){const e=/^e(\d+)$/.exec(t),gu=/^u(\d+)$/.exec(t),pe=/^w(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
+      if(l)lab=l[1];else if(gu)gully=+gu[1];else if(pe)peat=+pe[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune,gully,peat});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -454,6 +458,30 @@
     }
     return at;
   }
+  /* What the gullies and the bog ridges ask of a region, worked out once for it: the broad fall of its land (gx, gz: the slope over
+   * some 90 m), how far each node is from what they must keep clear of (keep, 0 .. 255: roads, buildings, streams and lakes), and
+   * where it is open bog or fen (peat). */
+  const LIES=new WeakMap();
+  function lieOf(g){
+    let L=LIES.get(g);if(L)return L;
+    const {n,cell,H}=g,N=n*n,r=Math.max(1,Math.round(35/cell));let A=Float32Array.from(H),B=new Float32Array(N);
+    for(let pass=0;pass<2;pass++)for(const [step,line] of [[1,n],[n,1]]){ // a box blur along the rows, then the columns
+      for(let q=0;q<n;q++){let s=0,c=0;const at=i=>q*line+i*step;for(let i=0;i<Math.min(r,n);i++){s+=A[at(i)];c++;}
+        for(let i=0;i<n;i++){if(i+r<n){s+=A[at(i+r)];c++;}if(i-r-1>=0){s-=A[at(i-r-1)];c--;}B[at(i)]=s/c;}}
+      [A,B]=[B,A];
+    }
+    const gx=new Float32Array(N),gz=new Float32Array(N),keep=new Uint8Array(N).fill(255),peat=new Uint8Array(N),bogs=new Set(['bog','fen'].map(code));
+    for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i;gx[k]=(A[k+1]-A[k-1])/(2*cell);gz[k]=(A[k+n]-A[k-n])/(2*cell);if(bogs.has(g.biome[k]))peat[k]=255;}
+    const clear=(x,z,a,b)=>{const u=(x+g.span/2)/cell,v=(z+g.span/2)/cell,w=b/cell;
+      for(let j=Math.max(0,Math.ceil(v-w));j<=Math.min(n-1,v+w);j++)for(let i=Math.max(0,Math.ceil(u-w));i<=Math.min(n-1,u+w);i++){const t=clamp((Math.hypot(i-u,j-v)*cell-a)/(b-a),0,1),q=Math.round(255*t*t*(3-2*t)),k=j*n+i;if(q<keep[k])keep[k]=q;}};
+    const wide=cell*1.5; // clear for a node and a half at the least, so that between two nodes it is clear as well
+    for(const road of g.roads)for(let i=1;i<road.line.length;i++){const [x,z]=road.line[i-1],[u,v]=road.line[i],m=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/Math.max(8,cell*.7)));for(let q=0;q<=m;q++)clear(x+(u-x)*q/m,z+(v-z)*q/m,(road.half||4)+wide,(road.half||4)+wide+45);}
+    for(const b of g.buildings){const h=Math.hypot(b.w||9,b.depth||9)/2;clear(b.x,b.z,h+wide,h+wide+30);}
+    for(const k of g.streams)clear(k%n*cell-g.span/2,Math.floor(k/n)*cell-g.span/2,wide,wide+35);
+    for(let k=n;k<N-n;k++)if(g.lake[k]&&(!g.lake[k-1]||!g.lake[k+1]||!g.lake[k-n]||!g.lake[k+n]))clear(k%n*cell-g.span/2,Math.floor(k/n)*cell-g.span/2,wide,wide+45);
+    for(let k=0;k<N;k++)if(g.lake[k])keep[k]=0;
+    LIES.set(g,L={gx,gz,keep,peat});return L;
+  }
   function windowFor(g,p){
     const [ox,oz]=origin(g,p),{key,ground,level,swell}=sampler(g),noise=PW.makeNoise(p.seed+654);
     const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null;if(WK&&g.city)WK.plan(g); // which buildings stand empty (citywear.js), before they are copied
@@ -468,7 +496,25 @@
         const k=bin(b.x+32*i,b.z+32*j);if(!pads.has(k))pads.set(k,[]);pads.get(k).push(b);
       }
     }
-    function height(x,z){
+    const io=settings(p.island||p),GO=io.gully&&Gul?{lam:90,octaves:3,depth:.11,gain:.45,seed:(p.seed|0)*31+7,res:1}:null,BO=io.peat&&Bog?{seed:(p.seed|0)*17+3,res:1}:null;
+    const lie=GO||BO?lieOf(g):null,cut=[0,0],hump=[0,0],LS=[0,0,0,0];
+    // The broad fall, the clearance and the share of open bog at a place, from the four nodes round it.
+    function lieAt(X,Z){
+      const i=clamp((X+g.span/2)/g.cell,0,g.n-1.00001),j=clamp((Z+g.span/2)/g.cell,0,g.n-1.00001),a=Math.floor(i),b=Math.floor(j),k=b*g.n+a,u=i-a,v=j-b,A=(1-u)*(1-v),B=u*(1-v),C=(1-u)*v,D=u*v,m=g.n;
+      const mix4=f=>f[k]*A+f[k+1]*B+f[k+m]*C+f[k+m+1]*D;LS[0]=mix4(lie.gx);LS[1]=mix4(lie.gz);LS[2]=mix4(lie.keep)/255;LS[3]=mix4(lie.peat)/255;return LS;
+    }
+    /** The gullies and the bog's ridges at a place of the region h m above the sea, as ground sampled every res m shows them: into
+     *  cut and hump, [height to add (m), map]; returns the height of both. */
+    function carve(X,Z,h,res){
+      cut[0]=cut[1]=hump[0]=hump[1]=0;if(!lie||h<=2)return 0;const L=lieAt(X,Z),town=g.city?1-City.urbanAt(g,X,Z):1;if(L[2]<=0||town<=0)return 0;
+      if(GO&&L[0]*L[0]+L[1]*L[1]>4e-4){GO.res=res;Gul.filter(X,0,Z,0,1,0,L[0],0,L[1],GO,cut);const t=clamp((h-2)/12,0,1),k=t*t*(3-2*t)*L[2]*town;cut[0]*=k*io.gully/60;cut[1]*=k;}
+      if(BO&&L[3]>.02){const k=L[3]*L[2]*town*clamp((h-2)/2,0,1);BO.res=res;Bog.at(X,0,Z,0,1,0,L[0],0,L[1],BO,hump);hump[0]*=k*io.peat/60;hump[1]*=k;}
+      return cut[0]+hump[0];
+    }
+    /** For the ground's shading: the gullies' map, the bog's, and how much of the place is open bog, into out. */
+    function marks(x,z,res,out){const X=x+ox,Z=z+oz;carve(X,Z,ground(X,Z),res||1);out[0]=cut[1];out[1]=hump[1];out[2]=hump[1]||BO&&lie&&g.H[key(X,Z)]>2?lieAt(X,Z)[3]:0;return out;}
+    const mk=[0,0,0];
+    function height(x,z,res){
       const X=x+ox,Z=z+oz,h=ground(X,Z);
       const rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
       if(!rough)return h;
@@ -480,6 +526,7 @@
         const bed=h/.64+X*.037-Z*.024+noise(X/14,Z/14)*.28;
         y+=rough*strength*(.08*noise(X/2,Z/2)-.085*Math.sin(2*Math.PI*bed));
       }
+      if(lie){const d=carve(X,Z,h,res||1)*rough;if(d)y=Math.max(y+d,Math.min(y,1.2));}
       const near=pads.get(bin(x,z));
       if(!g.city&&near)for(const b of near)y+=(b.pad-y)*clamp((15-Math.hypot(x-b.x,z-b.z))/5,0,1);
       return y;
@@ -517,7 +564,7 @@
       }
       return {n,grid,brushes,share};
     }
-    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,swell:(x,z)=>swell(x+ox,z+oz),seaOrigin:[ox,oz],town:g.city?g:null,height,stream:()=>null,streams,layout,buildings,roads,
+    return {p,form:PW.LANDFORMS.coast,level:0,salt:true,swell:(x,z)=>swell(x+ox,z+oz),seaOrigin:[ox,oz],town:g.city?g:null,height,marks:lie?marks:null,gully:GO?(x,z)=>marks(x,z,1,mk)[0]:null,bog:BO?(x,z)=>marks(x,z,1,mk)[1]:null,stream:()=>null,streams,layout,buildings,roads,
       floor:()=>0,waters:{marine:(x,z)=>!g.lake[key(x+ox,z+oz)]&&swell(x+ox,z+oz)>0,inLake:(x,z)=>g.lake[key(x+ox,z+oz)]||NaN,level:water,
         coastSlope:(x,z)=>Math.atan(Math.hypot(height(x+12,z)-height(x-12,z),height(x,z+12)-height(x,z-12))/24)*180/Math.PI,
         facts(x,z){
@@ -529,5 +576,5 @@
   }
   // How urban a point is (0–1): City 2.0's mask, Atlantic Harbour's town box, 0 off a city.
   const urbanAt=(g,x,z)=>City.urbanAt(g,x,z);
-  return {types,names,EROSION_DEFAULT,NEW:{erosion:EROSION_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
+  return {types,names,EROSION_DEFAULT,GULLY_DEFAULT,PEAT_DEFAULT,NEW:{erosion:EROSION_DEFAULT,gully:GULLY_DEFAULT,peat:PEAT_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
 });

@@ -43,8 +43,8 @@ test('the planet and the studio draw it from the same chunk, and the page and th
 
 test('gullies, reflections and far shadows: one piece of GLSL for the planet and the studio', () => {
   const planet = read('planetview.js'), app = read('app.js'), water = read('water.js'), post = read('post.js');
-  assert.ok(M.GLSL.includes('float mgGully(') && M.GLSL.includes('float mgSteep('), 'the gullies are in the shared chunk');
-  for (const [name, src] of [['planetview.js', planet], ['app.js', app]]) assert.ok(/mgGully\(/.test(src) && /mgSteep\(/.test(src), name + ' cuts gullies with the shared function');
+  assert.ok(M.GLSL.includes('float mgGully('), 'the gullies are in the shared chunk');
+  for (const [name, src, map] of [['planetview.js', planet, 'vGul.x'], ['app.js', app, 'vGully.x'], ['islandflight.js', read('islandflight.js'), 'marks.x']]) assert.ok(src.includes('mgGully(' + map + ','), name + ' shades gullies with the shared function, from the ridge map its ground carries');
   assert.ok(M.MIRROR.includes('float mgMirror('), 'the reflected ray is in midground.js');
   assert.ok(planet.includes('${MG.MIRROR}') && /mgMirror\(/.test(planet), 'the planet\'s water follows the shared ray');
   assert.ok(water.includes('${OzoneMidground.MIRROR}') && /mgMirror\(/.test(water), 'the studio\'s water follows the shared ray');

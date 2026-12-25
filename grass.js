@@ -187,6 +187,7 @@
     oldfield: ['meadow', 0.8], agri: ['meadow', 0.85], water: null, coastal: ['dune', 0.25], urban: ['lawn', 0.35], utility: ['meadow', 0.7] };
   /** The grass a stand of the land model carries: { type (index into TYPES), density 0..1 }, or null. `wet` (mapped wet ground) turns it to sedge. */
   function standGrass(stand, wet) {
+    if (stand && stand.grass !== undefined) return stand.grass; // a stand that says its own (wetlandscene.js)
     let e = null;
     if (stand) { e = stand.biome && Object.prototype.hasOwnProperty.call(BIOME_GRASS, stand.biome) ? BIOME_GRASS[stand.biome] : Object.prototype.hasOwnProperty.call(CLASS_GRASS, stand.cls) ? CLASS_GRASS[stand.cls] : null; if (!e) return null; }
     else if (wet > 0.5) e = ['sedge', 0.5]; else return null;
@@ -307,7 +308,7 @@ if (typeof window !== 'undefined' && typeof gl !== 'undefined' && gl && gl.creat
     const a = G.makeGrid(NN), nz = typeof fbm === 'function' ? fbm : () => 0, steep = typeof normalAt === 'function'; let n = 0;
     for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
       const x = ((i + 0.5) / NN - 0.5) * S.width, z = ((j + 0.5) / NN - 0.5) * S.depth, L = land.at(x, z); if (!L || L.road > 0.3 || L.hard > 0.3 || L.built > 0.3) continue;
-      const g = G.standGrass(L.stand, L.wet); if (!g || g.type < 0) continue;
+      const g = G.standGrass(L.stand, L.wet); if (!g || g.type < 0 || typeof inPeatPool === 'function' && inPeatPool(x, z)) continue;
       let d = g.density * clamp(0.75 + 0.9 * nz(x * 0.045 + 4.7, z * 0.045 - 1.3) + 0.35 * nz(x * 0.21 - 8.2, z * 0.21 + 3.4), 0.25, 1.25);
       if (steep && d > 0.02) d *= clamp((normalAt(x, z)[1] - 0.72) / 0.16, 0, 1);
       const v = Math.round(clamp(d, 0, 1) * 100); if (v < 4) continue; a.d[j * NN + i] = v; a.t[j * NN + i] = g.type; n++;
@@ -364,7 +365,7 @@ uniform mat4 uProjection;uniform mat4 uView;uniform vec3 uCamera;uniform float u
 uniform vec4 uTile;  // first cell i, first cell j, cell size (m), cells per side
 uniform vec4 uRing;  // fade in from x to y, fade out from z to w (m); y <= 0: no fade in
 uniform vec4 uLod;   // blades in the template, widening, ring index, metres per pixel at 1 m
-uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
+uniform float uSnow;uniform vec4 uGrass; // amount, height, wind, season (0 summer, >0 drier)
 uniform vec2 uExtent;uniform float uSeed;uniform vec2 uWindDir;
 uniform sampler2D uDens;uniform sampler2D uType;uniform highp sampler2D uH;uniform highp sampler2D uWL;
 uniform vec4 uTP[63];
@@ -434,6 +435,7 @@ void main(){
  if(dry)col=mix(col,cd*(.85+.3*b5),.35+.6*t);
  if(uGrass.w>0.&&ty!=0)col=mix(col,cd*(.8+.3*b5),min(1.,uGrass.w)*(.3+.6*t));
  if(head&&t>.7)col=chd*(.8+.4*b5);
+ if(uSnow>0.)col=mix(col,vec3(.80,.84,.90),uSnow*smoothstep(.35,1.,t+.4*(b6-.5))*.5);
  // dark at the root (the shade inside the sward); a far blade stands for several, its shade averaged in
  col=mix(col,col*vec3(.86,.78,.6),trk);vCol=col;vAO=uLod.z>.5?mix(.5,.95,smoothstep(0.,.9,t)):mix(mix(.28,.4,1.-min(1.,dens)),1.,smoothstep(0.,.9,t));
  vWorld=p;gl_Position=uProjection*uView*vec4(p,1.);}`;
@@ -472,7 +474,7 @@ void main(){
     return true;
   }
   const visible = () => { syncAuto(); return GRASS.show && (GRASS.drawCells || GRASS.cells) > 0 && GRASS.amount > 0; };
-  const season = () => { const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 0.55 : s === 'spring' ? -0.2 : 0; };
+  const season = () => { if (window.wetlandLook && window.wetlandLook.grass != null) return window.wetlandLook.grass; const s = window.VegApp && VegApp.state && VegApp.state.settings ? VegApp.state.settings.season : 'summer'; return s === 'autumn' ? 0.55 : s === 'spring' ? -0.2 : 0; };
   // The ground under the grass takes its colour (app.js terrain shader).
   window.grassUniforms = function (program) {
     if (prog === null) init(); if (!prog) return; if (GRASS.key !== terrainKey()) load(); syncGrass();

@@ -14,9 +14,10 @@
   layout(location=4) in vec2 species;
   layout(location=5) in vec4 mat;
   layout(location=6) in float buildingPart;
-  layout(location=7) in vec2 slope; // a street vehicle's: rise over run along it and across it (cityactivity.js seat)
+  layout(location=7) in vec3 slope; // the ground's: its gullies' map, its bog's, how much is open bog (islandtravel.js mesh). And in xy a street vehicle's: rise over run along it and across it (cityactivity.js seat)
   ${root.OzoneMarine.GLSL}
   out float marine;
+  out vec3 marks;
   out vec4 weights;
   uniform float clock;
   ${CZ?CZ.GLSL:'uniform vec4 uTalk[4];vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}'}
@@ -36,7 +37,7 @@
   out vec3 delta, colour, data;
   void main(){
     weights=mat;
-    marine=kind==0?buildingPart:0.;
+    marine=kind==0?buildingPart:0.;marks=kind==0?slope:vec3(0.);
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
       gl_Position=vec4(p,1.,1.);
@@ -237,7 +238,7 @@
         q.x-=roof*.56*(1.-smoothstep(-1.,0.,pos.x));
         q.y+=.17*roof;
       }
-      if(slope!=vec2(0.)){
+      if(slope.xy!=vec2(0.)){
         // On a hill a vehicle lies along the street: its axes from the slope along it and across it.
         vec3 ahead=normalize(vec3(1.,slope.x,0.)),right=vec3(0.,slope.y,1.);
         right=normalize(right-ahead*dot(ahead,right));
@@ -285,10 +286,10 @@
   // The same things seen from the sun, for its shadow map: only where they are.
   const casting=vertex.replace('  void main(){','  uniform mat4 sunView;\n  void main(){').replace(/gl_Position=vec4\(side[^;]*;/,'gl_Position=sunView*vec4(delta,1.);');
   // Without the kit: no shadow, no photographs with relief, and the light as it was.
-  const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.GROUND+NK.STONES+NK.LIT+NK.HAZE:`
+  const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.STONES+NK.GROUND+NK.LIT+NK.HAZE:`
   float hazeAt(float d,float edge){return 0.;}
   vec2 shadowAt(vec3 a,vec3 b){return vec2(1.,0.);}vec3 enc(vec3 c){return c;}const vec3 uFogC=vec3(0.);
-  vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){ao=1.;return base;}
+  vec3 gV=vec3(0.),gL=vec3(0.,1.,0.);float gHole=1.;vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){ao=1.;return base;}
   uniform highp sampler2DArray uGT,uGN;uniform vec4 uGM[10];const float uTexOn=0.;vec4 gLay(highp sampler2DArray t,vec2 u,vec2 a,vec2 b,float l,float m){return vec4(.5);}
   vec3 stoneWalk(highp sampler2DArray t,float l,vec2 u,vec2 a,vec2 b,float s,vec3 V,vec3 L,float d,float k){return vec3(u,1.);}
   vec3 lit(vec3 n,float diff,float sh,float ao){return vec3(1.);}`;
@@ -297,6 +298,7 @@
   in vec3 delta,colour,data;
   ${root.OzoneMarine.GLSL}
   in float marine;
+  in vec3 marks;
   in vec4 weights,relief;
   uniform float nature; // 1: drawn with the nature kit's light, ground and shadows
   uniform vec3 uSunDir;
@@ -340,6 +342,7 @@
   // explicit gradients so oblique surfaces keep their mip level at seams.
   float mineral(vec3 p){return noise(p.xz+vec2(.47,-.72)*p.y);}
   ${root.OzoneRockGen.finishGLSL('mineral')}
+  float steepK(float y){return 1.-smoothstep(.62,.84,y);}
   vec3 material(vec2 uv,vec2 dx,vec2 dy,float layer,float mask){
     mat2 turn=mat2(.73,.56,-.56,.73);
     vec3 c=textureGrad(photos,vec3(uv,layer),dx,dy).rgb;
@@ -432,7 +435,8 @@
           w[9]+=steep;
           // A forest's floor is not one colour: moss in the hollows, leaf litter and needles between.
           vec3 floorTint=mix(vec3(1.32,1.,.68),vec3(.8,1.06,.8),smoothstep(.32,.68,noise(p.xz*.13+21.)*.7+noise(p.xz*.55)*.3));
-          c=pow(groundMat(p,dx,dy,smoothstep(.4,.6,mask),w,pow(c,vec3(2.2))*mix(vec3(1.),floorTint*floorTint,weights.x),mix(.42,.2,weights.x),fp,n,hollow),vec3(1./2.2));
+          gV=view;gL=sun;
+          c=pow(groundMat(p,dx,dy,smoothstep(.4,.6,mask),w,pow(c,vec3(2.2))*mix(vec3(1.),floorTint*floorTint,weights.x),mix(.42,.2,weights.x),fp,n,hollow),vec3(1./2.2));bkSun=min(bkSun,gHole);
         }else if(near>0.&&loaded>.5){
           vec2 u=p.xz*.29;
           vec3 soil=material(u,dx*.29,dy*.29,0.,mask)*grass;
@@ -449,6 +453,16 @@
         float damp=max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
         c*=1.-.24*damp;
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,nature>.5?near*.35:near,nature>.5?mix(1.,det,.35):det);
+        if(kind==0){ // as on a planet and in the Studio (midground.js): the gullies' darker beds, heath, sand and open peat near the eye
+          float rg=0.,stony=clamp(weights.z+1.-smoothstep(.62,.84,n.y),0.,1.);vec3 U=vec3(0.,1.,0.),lean=U;
+          c*=1.-mgGully(marks.x,1.-flatN.y)*(1.-marks.z)*mix(.35,1.1,stony);
+          float hk=weights.y*(1.-marks.z)*(1.-steepK(n.y));
+          if(nature>.5&&weights.w>.04)mgSand(c,lean,vec3(p.x,0.,p.z),U,fp,weights.w,1.);
+          if(nature>.5&&hk>.05)mgHeath(c,lean,rg,mgFray(vec3(p.x,0.,p.z),fp),U,fp,hk*.75,0.,1.,vec3(.5,.47,.42));
+          if(marks.z>.01){float pl=mgPeat(c,vec3(p.x,0.,p.z),fp,marks.y,marks.z,1.);n=normalize(mix(n,U,pl*.85));
+            vec3 v=normalize(delta),r=reflect(v,n);c=mix(c,sky(normalize(vec3(r.x,max(0.,r.y),r.z))),pl*(.05+.7*pow(1.-abs(dot(v,n)),4.)));}
+          n=normalize(n+vec3(lean.x,0.,lean.z));
+        }
         if(city&&kind==0&&edge<2.65){
           float apron=1.-smoothstep(2.28,2.65,edge);
           vec2 joint=abs(fract(p.xz/1.65)-.5);
@@ -1013,7 +1027,7 @@
       }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
       const stride=forest?9:terrain?T.STRIDE:T.PROP_STRIDE;
-      if(terrain){attr(6,1,stride,T.PROP_STRIDE);attr(3,4,stride,T.PROP_STRIDE+1);}
+      if(terrain){attr(6,1,stride,T.PROP_STRIDE);attr(3,4,stride,T.PROP_STRIDE+1);attr(7,3,stride,T.PROP_STRIDE+5);}
       attr(0,3,stride,0);attr(1,3,stride,3);attr(2,3,stride,6);
       if(!forest)attr(5,4,stride,9);
       return {vao,b,count:verts.length/6};

@@ -3,7 +3,7 @@
  * ({ t: 'water', p, edits, gen, ho }: ho the experimental hydrology options, planet.js setHydroOptions); the answer carries the drainage's arrays in buffers handed over, not copied, and the
  * page hands them to its world (world.setWater). `gen` counts the questions: an answer to an earlier one is dropped. */
 /* global importScripts, OzonePlanet */
-importScripts('planet.js', 'planetenv.js');
+importScripts('gullies.js', 'bogs.js', 'planet.js', 'planetenv.js');
 let KEEP = null;
 self.onmessage = (ev) => {
   const m = ev.data; if (m.t === 'tint') { tint(m); return; } if (m.t !== 'water') return;

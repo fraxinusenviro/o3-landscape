@@ -247,8 +247,8 @@
       const h=world.height(x,z);if(!rock||h<=.05||!streams.get(x,z)||g.lake[key(x,z)]||!rock.bank(x,z))return h;
       const c=rock.dig(x,z,h,openAt(x,z,edge(roads,x,z),deckAt(x,z)));return c?c.ground:h;
     }
-    function sample(x,z,o={}){
-      const k=key(x,z);let h=world.height(x,z);
+    function sample(x,z,o={}){ // o.res: the spacing of what is being made of it (m), where that is coarse
+      const k=key(x,z);let h=world.height(x,z,o.res);
       o.biome=cover(x,z,k);
       o.paved=false;o.kerbed=false;
       o.road=edge(roads,x,z,o);
@@ -309,7 +309,7 @@
     const a0={};
     function streetChunk(ci,cj,size){
       const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
-      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0);};
+      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
       const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
@@ -444,7 +444,7 @@
           for(let n=Math.floor(density*4+at(0));n>0;n--){
             const x=X+2*at(n*7+1),z=Z+2*at(n*7+2);
             sample(x,z,a);
-            if(a.depth>-.06||a.river<.3||a.road<.5||blocked(x,z,.4)||floored(x,z))continue;
+            if(a.depth>-.06||a.river<.3||a.road<.5||blocked(x,z,.4)||floored(x,z)||pooled(x,z,kind==='heath'?.05:-.35))continue;
             const dry=russet.has(name)?kind==='sedge'?.4+.4*at(n*7+3):kind==='heath'&&at(n*7+3)<.5?1.35+.5*at(n*7+4):0:name==='drygrass'||name==='desertscrub'?.6:0;
             out.push(x,a.ground-.04,z,height*(1-spread/2+spread*at(n*7+5)),6.2831853*at(n*7+6),.8+.4*at(n*7+4),COVER_KINDS.indexOf(kind)+dry/2,at(n*7+7));
           }
@@ -464,6 +464,7 @@
       if(!T||a.depth>.4||a.road<-1.5-3*w||floored(x,z))return o;
       o.kind=T[0];o.dry=T[2];o.wall=blocked(x,z,3.5);
       o.den=T[1]*clamp(.85+.45*offset(x*.045,z*.045)+.22*offset(x*.21+7,z*.21),.25,1.25);
+      if(pooled(x,z,-.3))o.den=0;
       return o;
     }
     /** What a wheel leaves its print in at (x, z) (tiretracks.js): the biome, or 'gravel road'; '' on pavement, a deck, a sidewalk,
@@ -524,7 +525,7 @@
       if(!def?.[1]||mix(i,j,3)>def[2]*(1+.42*stand)||edge(roads,x,z)<2.6||edge(streams,x,z)<1.3)return null;
       if(homes.get(x,z)?.some(h=>!h.works&&(x-h.x)**2+(z-h.z)**2<18**2))return null;
       const y=land(x,z);
-      if(y<=Math.max(0,g.lake[key(x,z)])+.15||soaked(x,z))return null;
+      if(y<=Math.max(0,g.lake[key(x,z)])+.15||soaked(x,z)||pooled(x,z,.1))return null;
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
       const model=b==='hemlock'?2:b==='birch'?3:+broad;
       const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
@@ -546,6 +547,8 @@
         }
       return best;
     }
+    // Whether a place lies in one of a bog's pools, where nothing is rooted; or below its ridges, where no tree or shrub is.
+    const pm=[0,0,0],pooled=(x,z,at=-.4)=>!!world.marks&&world.marks(x,z,1,pm)[2]>.4&&pm[1]<at;
     // A half-metre lattice, streamed in 8 m blocks. Keep the road
     // shoulder, open water, bare substrates and building footprints clear.
     function grassBlock(i,j){
@@ -556,7 +559,7 @@
         const [woods,heath,rock,sand]=materials[a.biome];
         if(rock||sand||a.depth>-.06||a.river<.4||a.road<(g.city?2.7:.9)*(1-2.2*wild(x,z)**2)||blocked(x,z,.3)||floored(x,z))continue;
         const patch=offset(x/4,z/4);
-        if(mix(u,v,13)>.86-.38*woods+.42*patch)continue;
+        if(mix(u,v,13)>.86-.38*woods+.42*patch||pooled(x,z))continue;
         const wet=['marsh','saltmarsh','fen','floodplain'].includes(I.names[a.biome]);
         const h=(.16+.27*mix(u,v,14))*(1-.3*woods+.24*patch)*(wet?1.55:1);
         points.push(x,a.ground-.035,z,h,wet?2:heath,mix(u,v,15));
@@ -655,7 +658,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:world.height,limit:g.span/2-2};
+    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
   // Trunk roads share exact regional-grid nodes at their junctions.
   // Insert the current position projected onto the nearest road segment.
@@ -1157,7 +1160,8 @@
   // Only terrain carries the channels after them: marine exposure, then the ground's normal (x, z), the shade of the
   // crowns by it, and how far the vertex moves to lie on the next coarser tile's surface (it eases there as that tile
   // comes near, so a change of tile is not seen). A shade below 0: a face with an edge (a kerb), lit by its own plane.
-  const PROP_STRIDE=13,STRIDE=PROP_STRIDE+5;
+  // Last, the maps of the gullies and of the bog's ridges (gullies.js, bogs.js), and how much of the place is open bog.
+  const PROP_STRIDE=13,STRIDE=PROP_STRIDE+8;
   function material(name){
     if(!name||name.endsWith('beach')||name==='dune'||name==='mudflat'||name==='erg'||name==='desert'||name==='plowed')return [0,0,0,1];
     if(name==='reg')return [0,0,.6,.4];
@@ -1168,7 +1172,7 @@
   }
   const materials=I.names.map(material);
   function mesh(t,surface){
-    const v=new Float32Array(((N+1)**2+layout.edge.length)*STRIDE),a={},step=t.w/N;
+    const v=new Float32Array(((N+1)**2+layout.edge.length)*STRIDE),step=t.w/N,a={res:step},mk=[0,0,0];
     for(let j=0,k=0;j<=N;j++)for(let i=0;i<=N;i++){
       const x=t.x+i*step,z=t.z+j*step;
       surface.sample(x,z,a);
@@ -1180,6 +1184,8 @@
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
       v[k++]=a.marine;k+=4;
+      if(surface.marks&&a.depth<.05&&a.deck===-Infinity){surface.marks(x,z,step,mk);v[k]=mk[0];v[k+1]=mk[1];v[k+2]=mk[2];}
+      k+=3;
     }
     // Normals from the heights either side, a cell beyond the tile's edge too, so two tiles agree along it.
     const W=N+3,H=new Float32Array(W*W);
@@ -1192,6 +1198,15 @@
       v[o]=-dx/l;v[o+1]=-dz/l;
       const odd=(i&1)+2*(j&1);
       v[o+3]=odd?(odd===1?H[q-1]+H[q+1]:odd===2?H[q-W]+H[q+W]:H[q+1-W]+H[q-1+W])/2-H[q]:0;
+    }
+    // Where the gullies are drawn in less detail on the next coarser tile, ease onto ITS heights: at the nodes it has, and between.
+    if(surface.marks&&step>2){
+      const C=new Float32Array(W*W),b={res:2*step};
+      for(let j=0;j<=N;j+=2)for(let i=0;i<=N;i+=2)C[(j+1)*W+i+1]=surface.sample(t.x+i*step,t.z+j*step,b).renderY;
+      for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+        const q=(j+1)*W+i+1,odd=(i&1)+2*(j&1),to=!odd?C[q]:odd===1?(C[q-1]+C[q+1])/2:odd===2?(C[q-W]+C[q+W])/2:(C[q+1-W]+C[q-1+W])/2;
+        v[(j*(N+1)+i)*STRIDE+PROP_STRIDE+4]=to-H[q];
+      }
     }
     // Project the nearby crowns onto the ground along the sun vector.
     // Generate from a halo so shading agrees across visible tile boundaries.

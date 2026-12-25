@@ -94,13 +94,71 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
-### 2.14.0: Deadfall from one's own eyes
+### 2.18.0: Deadfall from one's own eyes
 
 - **Deadfall is a first-person shooter.** Arms and four weapons modelled in code (`games/deadfall/viewmodel.js`), with sights that
   come to the eye, parts that move, recoil, sway, sprint, crouch, and blows that land when the arm comes round.
 - **`hands.js`**, a pass for what is held before the eye (`render.hands`): its own lens and depth, the scene's sun, shadows and
   exposure. With it, `render.blast` (a shot's light on the world), `s.pace` (how fast one goes on foot) and `play.pad` (a game
   that reads a gamepad's buttons itself).
+
+### 2.17: Wetland Scene: more places, seasons, boardwalks, and wetlands on real ground
+
+- **Four more places:** a **string bog**, a **sedge meadow**, an **alder swamp** and a **salt marsh creek** behind a barrier
+  beach. In the salt marsh the water control is the **Tide**: the plants keep to the usual high tide while the water moves.
+  The plant library has no salt marsh plants, so look-alikes are drawn; the planting list names the species they stand for.
+- **Season:** spring, summer, autumn or winter (bare branches, snow, ice). Studio's own season is put back afterwards.
+- **Boardwalk:** tap its points. It stands clear of the ground and the water, plants are kept off it, and **Walk** goes along it.
+- **On real ground** (Places → On the ground that is open): lays a marsh, bog, sedge meadow or swamp on the open Studio
+  terrain, LiDAR sites included. **Shape the ground** grades it in and gives cut and fill; **Keep it as it is** floods and
+  plants the ground that is there, and says when the water would run past the edge. It can be moved, resized or removed.
+- **Design figures:** areas and water volume, a planting list by zone and species with your own spacings, and a section along
+  a line you draw, each saved as CSV or SVG. **Growth** shows the planting at 1, 5 and 20 years.
+- Zone depths, spacings and growth are typical values to check, and nothing here predicts hydrology.
+
+### 2.16: Wetland Scene
+
+- **Wetland Scene** (Home → Wetland Scene): start from a finished place, a **cattail marsh** or a **beaver pond**, and change
+  it. **Water** raises or draws down the level, and the plants follow the shore; **Wildness** goes from neat bands to a broken
+  mix; **Openness** opens the planting to clear water; **Shuffle** makes another wetland with the same settings.
+- **By hand:** tap to place cattails, sedge, lilies, alder, dead trees, logs, boulders or a beaver lodge, or to clear a gap.
+  What you place stays where it is when the controls move. One Undo covers both. **Scene Editor** opens the same scene with
+  every asset and the ground brushes.
+- **Lighter / Fuller** sets how many plants are drawn (up to about 3,600 or 8,000); Lighter is the default on touch.
+- It is a picture and does not predict hydrology: the water stands where you put it. The depth range of each plant zone is a
+  typical value to check (`ZONES` in `wetlandscene.js`).
+
+### 2.15.0: Scanned ground, string bogs, and gullies on islands and cities too; trees on their own treetops
+
+- **Scanned relief for the ground** (`textures/ground_*_n.jpg`, `naturekit.js` `SCANS`): eleven more ground photographs are lit by
+  the relief measured with them, in the Studio, on islands and cities and on the globe alike. Until now it was guessed from each
+  picture's light and dark, which had little to do with the real surface. Lichen keeps its own: its picture was made, not photographed.
+- **Stones close by** in stony ground and gravel are looked at in depth in all three views (cobble as well in the Studio).
+- **Open bogs and fens** (`bogs.js`): ridges and pools in the ground's own height, a maze on the level and strings across a slight
+  fall, with dark pools, green and red sphagnum, and heath and lichen on the ridges (`mgPeat`). **Peatland** is a new slider for
+  planets, **Bog ridges** for islands and cities. A new planet has a new biome, *Open peatland*, on wet, cool, level ground.
+- **Gullies on islands and cities**, a slider beside *Erosion*. They stay clear of roads, buildings, streams, lakes and the coast.
+- **Heath and sand near the eye** (`mgHeath`, `mgSand`): the globe's mosaic of dwarf shrubs, sedge and lichen, its frost boils and
+  its wind ripples, now one piece of code for the Studio and the islands too.
+- **Trees stand on the treetops** of a measured canopy (`canopy.js` `tops`), each at its own height; the canopy between is filled as
+  before. This is for Studio squares with LiDAR canopy heights: a planet or an island has no measured trees to find.
+- **What was saved stays as it was**: planets, islands and cities without the new settings have no peat ridges or gullies and
+  keep their ids. Every place is lit by the scanned relief, and a LiDAR square's trees stand in new places.
+  Not measured: the frame rate on a tablet.
+
+### 2.14.0: Gullies that run down the slopes of a planet (`gullies.js`)
+
+- **Gullies** is a new slider on the planet chooser (0–100, 60 on a new planet). The slopes are cut by gullies that run
+  straight down them, the smaller branching from the larger, worked out once when a piece of ground is built. They are part of
+  the ground's height, so the globe, a landed square, the plants and walking all have the same ones. The rivers, *Erosion*, the
+  droplet rain and the slumping are as they were: the filter shapes hillsides and makes no connected rivers.
+- **A planet saved with its squares keeps its ground exactly**: it has no gullies until it is given some, and only the shading of
+  its slopes changes. The planet last picked in the chooser takes 60 when the chooser next opens, as it did for *Erosion*.
+- **The shading follows them** (`mgGully`): the beds are darker and the ribs lighter where the gullies are, in place of the
+  noise that was drawn on steep ground whichever way it faced. Studio ground whose heights are measured or already made keeps
+  its heights and gets the shading only.
+- `gullies.js` is under the Mozilla Public License 2.0, apart from the rest of the app: it is adapted from published work,
+  named in its header and in the credits. Not measured: the frame rate on a tablet.
 
 ### 2.13.0: Deadfall on a ruined island; a quieter OZONE Games
 
@@ -453,6 +511,20 @@ Planets are worn down by their rivers too, in two passes at two scales:
   edge of a margin a tenth of the square's side held, and the change fading out across the margin, so the square still
   meets the globe round it. It is worked out the first time a height is asked for (about 1.5 s for 384²) and is the same
   for the same square every time.
+
+**Gullies** (`gullies.js`, 2.14) are cut into the slopes on top of all this, by a filter rather than by running water: at each
+place the way the ground falls sets the direction of a pattern of ribs and beds, and each finer octave follows the slope the
+last one left. Being a function of the place alone, it is the same for a globe tile and a landed square, at whatever detail
+each is drawn, and octaves too fine for a mesh fade out. It eases to nothing at the sea, the lakes, the rivers and ground
+shaped by hand. The rivers are worked out on the ground without it, so none is moved. An island or a city (2.15, `island.js`
+`windowFor`) has the same filter over its region's broad fall, finer than the region's grid, and clear of its roads, buildings
+and water.
+
+**Peatland** (`bogs.js`, 2.15) is open bog and fen: ridges and pools some 13 m from one to the next. The pattern is a sum of short
+wave packets whose heading follows the fall of the land. On the level they point every way and make a maze; from a fall of a few
+parts in a thousand they line up across the slope, as in string bogs; steeper still they run along it, and past some 4% there are
+none. The form follows the published account of patterned wetlands by Cheng and others (Georgia Tech); it is a pattern of the
+place, not a run of their growth model. Pools are dark ground with a shine, not water one can wade in.
 
 **Erosion** is a slider on the planet chooser (0–100, step 5). New planets start at 60; a planet chosen before this
 version takes 60 when the chooser next opens, while a planet saved with its squares keeps its own settings. The chooser's
@@ -1105,8 +1177,8 @@ shows what it meets in place of the sky, stretched down the waves; the wind touc
 glassy there. Trees near the eye already shade the water (the sun's shadows reach 140 m). Without Filmic light the water
 reflects the sky alone, as before. **The studio's water reflects in the same way** (`water.js` follows the same ray,
 `mgMirror` in `midground.js`, across the picture `post.js` copies for it mid-frame), so a flooded valley or a landed lake
-mirrors its shore. **Steep ground is cut by gullies** (`mgGully`, shared by both views): thin darker beds between lighter
-ribs, 38 m and 13 m apart; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
+mirrors its shore. **Slopes are shaded by their gullies** (`mgGully`, shared by both views; the gullies are `gullies.js`'s, carried on the
+ground's vertices): darker beds between lighter ribs, running down the slope; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
 and far rock faces keep their relief with fainter banding. **Trees beyond the near ones** (the simple shapes, out to
 1.5 km) have rounder crowns with lighter and darker clumps, each tree its own shade and hue, and darker undersides.
 **Their shadows reach past 140 m**: beyond the sun's shadow map each simple tree is laid flat at its foot along the sun
@@ -3107,7 +3179,7 @@ The *Source* selector forces either one. The square is sized in metres at its ce
 
 ### Real canopy from the DSM
 
-With **DSM canopy heights** ticked in the map loader (default), the HRDEM surface model is fetched on the same grid and the canopy height model is CHM = DSM − DTM. **Cover follows the CHM directly** — there is no treetop detection:
+With **DSM canopy heights** ticked in the map loader (default), the HRDEM surface model is fetched on the same grid and the canopy height model is CHM = DSM − DTM. **Cover follows the CHM directly**, and the tall trees stand on the treetops found in it (`canopy.js` `tops`, 2.15):
 
 | CHM height | Cover | Drawn as |
 |---|---|---|
@@ -3115,7 +3187,7 @@ With **DSM canopy heights** ticked in the map loader (default), the HRDEM surfac
 | 2–7 m | Tall shrubs | Tall shrubs; above 4.5 m, half are young trees |
 | 0.5–2 m | Low vegetation | Low shrubs at the CHM height |
 
-Stems are packed by a minimum spacing that grows with the canopy height at that spot (about 2.2 m for a 7 m stand, 4.5 m for a 22 m one), so local stem density is whatever fills the measured canopy. *Forest density* tightens or loosens that spacing (up to 24,000 trees and 14,000 tall shrubs). **Cover and heights are measured; species are inferred** from crown shape and wetness, and the deciduous-mix slider nudges it. Buildings are tall in a CHM too and are not separated from trees. *Vegetation ▸ Procedural forest* switches to the procedural forest.
+A treetop is a cell that nothing higher stands near, once the canopy is lightly smoothed; the circle it is judged in widens with the height there, from 3.7 to 6 m across. Each gets a tree of its own height. No field count was available to check the tops against, and a broad hardwood crown can show two, or two close trees one. The canopy between them is then filled: stems are packed by a minimum spacing that grows with the canopy height at that spot (about 2.2 m for a 7 m stand, 4.5 m for a 22 m one), so local stem density is whatever fills the measured canopy. *Forest density* tightens or loosens that spacing (up to 24,000 trees and 14,000 tall shrubs). **Cover and heights are measured; species are inferred** from crown shape and wetness, and the deciduous-mix slider nudges it. Buildings are tall in a CHM too and are not separated from trees. *Vegetation ▸ Procedural forest* switches to the procedural forest.
 
 ### Ground vegetation
 
@@ -3433,6 +3505,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `styles.css` — the controls, the start screen and what floats on the viewport
 - `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
 - `planet.js` — a small planet: its ground on the sphere, climate and biomes, the level-of-detail tiles and the flat square cut from it (pure; `test/planet.test.js`)
+- `gullies.js` — gullies down the slopes: the height they cut and where their beds and ribs are, for the planet's ground and the Studio's shading (pure, MPL-2.0; `test/gullies.test.js`)
 - `planetview.js` — the planet drawn and travelled: streamed tiles, sea, atmospheric scattering, orbit / fly / walk, plants round the viewer, landing a square; and the start screen's third pane
 - `procworld.js` — a procedural world: the ground function, its water level, the biome layout and the preview (pure; `test/procworld.test.js`), and the start screen's pane that generates it
 - `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)

@@ -2695,12 +2695,6 @@ core tested in `test/acorn.test.js`.
 
 ## Deadfall: an island two winters after it was cut off (`games/deadfall/`)
 
-**The player's figure.** The player is a rigged figure with clips for what is done with a weapon (`figures/survivor.glb`:
-KayKit's hooded rogue, CC0, packed by `tools/pack-kaykit.py`). Its legs keep the engine's gait; from the spine up the game lays
-a hold (a long gun in both hands, a pistol brought up when aimed) and a single act (a shot, a blow, a reload, a throw, a flinch)
-over it (`figure.js` `skin(…, over)`), and what is held is drawn at the right hand's slot joint (`play.figure`, `s.slots`,
-a mover's `axes` in `islandflight.js`). A city citizen stands in until the file is read.
-
 *(A wave shooter in the explorer until 2.13.0, and Zombie Ridge before that; `games/zombieridge/` still sends you on.)*
 Deadfall is now an open island on a page of its own, on the same path as Pigeon City: a generated island with a town on
 it (`island.js`, `city.js`), which nobody has kept for two winters.
@@ -2736,7 +2730,7 @@ it (`island.js`, `city.js`), which nobody has kept for two winters.
   aimed, raised to strike; `shapes.js` `weapon`); a shot has a flash and a tracer; what is under the cross is named, with what
   is left of it, red for what will be shot back at and blue for those who have not turned. The right button (or **C**) aims:
   a pistol or shotgun is looked along and a little nearer; the rifle is looked through, from the eye, at 2.5 to 8 times (the
-  wheel), by a true lens (`s.zoom`). **T** changes between over the shoulder and one's own eyes. **V** strikes with the bar
+  wheel), by a true lens (`s.zoom`). **V** strikes with the bar
   without putting a gun away; a blow or a round staggers and pushes back; an empty gun gives way to the next that will fire.
   The Cannery hands out a day's ammunition, and the dead sometimes carry some.
 - **The picture.** Each day has its sky, most with a sun in them (`play.js` `WX`). The menu's **Picture** chooses Sharp, Balanced

@@ -16,7 +16,7 @@
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneHands = api; })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   const STRIDE = 10, LENS = 1.72, NEAR = .02, FAR = 6;
-  const MAT = { cloth: 0, glove: 1, blued: 2, steel: 3, wood: 4, skin: 5, lamp: 6, glass: 7, brass: 8, polymer: 9, paint: 10, flash: 11 };
+  const MAT = { cloth: 0, glove: 1, blued: 2, steel: 3, wood: 4, skin: 5, lamp: 6, glass: 7, brass: 8, polymer: 9, paint: 10, flash: 11, ocular: 12 };
   const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNorm;layout(location=2) in vec3 aCol;layout(location=3) in float aMat;
@@ -42,13 +42,20 @@ void main(){
   vec3 view=normalize(-vRel),n=normalize(vN);if(dot(n,view)<0.)n=-n;
   vec3 c=vC;float rough=.8,metal=0.,spec=.04,fuzz=0.,fine=clamp(.0011/max(length(fwidth(vL)),1e-6),0.,1.);
   float big=n3(vL*38.),mid=n3(vL*160.),hair=n3(vL*vec3(900.,900.,60.));
-  if(vMat==${MAT.cloth}){vec3 q=vL*1500.;c*=.72+.3*big+.12*mid;c*=1.-.16*fine*(sin(q.x+q.y)*sin(q.z)*.5+.5);rough=.95;fuzz=.35;}
-  else if(vMat==${MAT.glove}){c*=.66+.34*big+.2*mid;rough=.5+.25*mid;spec=.05;n=normalize(n+(n3(vL*420.)-.5)*.16*fine);}
-  else if(vMat==${MAT.blued}){float w=smoothstep(.66,.86,big*.6+hair*.4);c=mix(c,vec3(.30,.29,.27),w*.55);rough=.34+.22*mid;metal=.8;}
+  if(vMat==${MAT.cloth}){vec3 q=vL*1500.;
+    float weave=sin(q.x+q.y+q.z)*sin(q.z-q.x-q.y);
+    c*=(.62+.42*big+.22*mid)*(1.+.12*fine*weave);
+    rough=.95;fuzz=.35;}
+  else if(vMat==${MAT.glove}){float grain=n3(vL*950.);
+    c*=(.65+.28*big+.30*mid)*(1.+.24*fine*(grain-.5));rough=.5+.25*mid;spec=.05;n=normalize(n+(vec3(mid,grain,hair)-.5)*.14*fine);}
+  else if(vMat==${MAT.blued}){float w=smoothstep(.66,.86,big*.6+hair*.4);c=mix(c,vec3(.30,.29,.27),w*.55);float brush=(hair-.5)*fine;
+    c*=.98+.32*brush+.19*(mid-.5);
+    rough=.26+.23*mid+.12*brush;metal=.72;}
   else if(vMat==${MAT.steel}){c*=.75+.35*hair;c=mix(c,vec3(.2,.1,.05),smoothstep(.62,.85,big)*.5);rough=.38+.25*mid;metal=.9;}
-  else if(vMat==${MAT.wood}){float g=n3(vL*vec3(150.,150.,9.)+n3(vL*vec3(20.,20.,5.))*3.),k=n3(vL*vec3(700.,700.,26.));c*=.5+.62*g;c*=.84+.24*k;c=mix(c,c*.45,smoothstep(.72,.88,big)*.7);rough=.42+.25*mid;spec=.05;}
+  else if(vMat==${MAT.wood}){float g=n3(vL*vec3(150.,150.,9.)+n3(vL*vec3(20.,20.,5.))*3.),k=n3(vL*vec3(700.,700.,26.));float rings=sin(37.*g+4.*k);
+    c*=(.58+.75*g)*(.90+.2*k+.125*rings*fine);c=mix(c,c*.45,smoothstep(.72,.88,big)*.7);rough=.42+.25*mid;spec=.05;}
   else if(vMat==${MAT.skin}){c*=.85+.2*big;rough=.55;spec=.035;}
-  else if(vMat==${MAT.glass}){rough=.04;spec=.12;metal=0.;}
+  else if(vMat==${MAT.glass} || vMat==${MAT.ocular}){rough=.04;spec=.12;metal=0.;}
   else if(vMat==${MAT.brass}){c*=.8+.3*big;rough=.28+.2*mid;metal=1.;}
   else if(vMat==${MAT.polymer}){c*=.8+.3*mid;rough=.62;n=normalize(n+(n3(vL*1300.)-.5)*.2*fine);}
   else if(vMat==${MAT.paint}){float chip=smoothstep(.60,.66,big*.62+mid*.38);c=mix(c*(.75+.3*mid),mix(vec3(.17,.09,.05),vec3(.28,.27,.26),mid),chip);rough=mix(.45,.6,chip);metal=.5*chip;}
@@ -63,6 +70,14 @@ void main(){
   light+=c*fuzz*uFogC*pow(1.-nv,3.)*.5;
   light+=(c*.8+F0*.5)*vec3(.010,.012,.017); // never quite black: one knows what one is holding
   light+=(c+F0*.6)*uBlast*max(.15,dot(n,normalize(vec3(0.)-vRel)*-.35+normalize(vRel)*.2+vec3(0.,.5,0.)));
+  // Coated eyepiece. Local coordinates keep the rim fixed to the moving scope.
+  if(vMat==${MAT.ocular}){
+    vec2 uv=(vL.xy-vec2(0.,.082))/.015;
+    float radius=length(uv);
+    float glint=exp(-18.*dot(uv-vec2(-.38,.45),uv-vec2(-.38,.45)));
+    vec3 coating=mix(vec3(.05,.11,.14),vec3(.15,.28,.55),smoothstep(-.3,.7,uv.y));
+    light=(light*.42+uFogC*(coating*.42+glint*.31))*(1.-.84*smoothstep(.52,1.,radius));
+  }
   frag=vec4(enc(light),1.);
 }`;
   function create(gl) {

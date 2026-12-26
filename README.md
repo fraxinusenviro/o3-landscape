@@ -94,6 +94,12 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.18.1: Pigeon City, a sprint button
+
+- **Sprint on a phone or tablet.** On foot in Pigeon City a round **Sprint** button stands at the lower right on a touch screen.
+  Hold it while the other thumb steers: it does what **Shift** does on a keyboard. A game on the island engine asks for it with
+  `play.sprint`.
+
 ### 2.18.0: Deadfall from one's own eyes
 
 - **Deadfall is a first-person shooter.** Arms and four weapons modelled in code (`games/deadfall/viewmodel.js`), with sights that

@@ -1998,6 +1998,9 @@
       .is-trip .brake small{display:block;font:500 11px system-ui;opacity:.8}
       .is-trip .brake.held{background:#ff7f63;color:#2a0b06}
       .is-trip.driving .vehicle-picker{bottom:146px}
+      .is-trip .sprint{display:none;position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:96px;height:96px;padding:0;border-radius:50%;font:700 17px system-ui;-webkit-touch-callout:none}
+      .is-trip .sprint small{display:block;font:500 11px system-ui;opacity:.8}
+      @media(pointer:coarse){.is-trip .sprint:not([hidden]){display:block}.is-trip.talking .sprint{display:none}}
       .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;display:flex;gap:8px;align-items:center;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
       .is-trip .vehicle-picker[hidden],.is-trip .rider-picker[hidden],.is-trip .vehicle-picker label[hidden]{display:none}
       .is-trip .vehicle-picker select{padding:6px;background:#132e2b;color:white}
@@ -2063,7 +2066,7 @@
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
     <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden><span class="rider-word">Rider</span> <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
-    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
+    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><button class="sprint" type="button" title="Hold to run (Shift)" hidden>Sprint<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
       <button class="speed-profile" title="Cycle flight speed">Travel</button>
       <button class="cruise" aria-pressed="false" title="Maintain forward flight">Cruise</button>
@@ -2110,8 +2113,8 @@
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
-    let braking=false,releaseBrake=()=>{},talkKey=()=>false,talkTick=()=>{};
-    function clear(){keys.clear();lifts.clear();releaseBrake();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
+    let braking=false,sprinting=false,releaseHeld=()=>{},talkKey=()=>false,talkTick=()=>{};
+    function clear(){keys.clear();lifts.clear();releaseHeld();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
     d.onclose=()=>{
@@ -2210,7 +2213,8 @@
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
       $('.fast').hidden=s.mode==='drive'; // Boost has no part in driving; the brake is a pedal of its own
-      $('.brake').hidden=s.mode!=='drive';d.classList.toggle('driving',s.mode==='drive');
+      $('.brake').hidden=s.mode!=='drive';$('.sprint').hidden=!play?.sprint||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
+      d.classList.toggle('driving',s.mode==='drive');
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
     }
@@ -2496,7 +2500,7 @@
       stick=null;side=forward=0;$('.pad i').style.transform='';
     };
     // No finger left on the screen: nothing on it is held (a release the browser did not report leaves nothing driving on).
-    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();releaseBrake();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
+    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();releaseHeld();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
     listen(window,'touchend',lifted);listen(window,'touchcancel',lifted);
     d.querySelectorAll('.lift button').forEach((button,i)=>{
       const direction=i?-1:1;
@@ -2505,12 +2509,14 @@
       // Keyboard and accessibility activation step the setpoint.
       button.onclick=e=>{if(e.detail===0){ctl.nudgeAltitude(direction*10);syncFlight();}};
     });
-    // The brake pedal: held, by any finger, while another steers.
-    {const b=$('.brake'),press=on=>{braking=on;b.classList.toggle('held',on);};
+    // The brake pedal and the sprint button: held, by any finger, while another steers.
+    const holdable=(b,set)=>{const press=on=>{set(on);b.classList.toggle('held',on);};
       b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(true);};
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>press(false);
       b.oncontextmenu=e=>e.preventDefault();
-      releaseBrake=()=>press(false);}
+      return()=>press(false);};
+    {const brake=holdable($('.brake'),on=>{braking=on;}),sprint=holdable($('.sprint'),on=>{sprinting=on;});
+      releaseHeld=()=>{brake();sprint();};}
     const motionKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight',
       'ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyB']);
     const flightKeys=new Set(['KeyC','KeyH','KeyV','PageUp','PageDown']);
@@ -2582,7 +2588,7 @@
         ctl.tick({},0);
       }else ctl.tick({forward:forward+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
         lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
-        pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||!!(gp&&gp.fast),
+        pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||s.mode==='walk'&&sprinting||!!(gp&&gp.fast),
         brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
       // The ceiling is Travel's own (the Detail switch and a width cap); under it the shared governor (quality.js) holds the
       // frame rate by lowering the resolution, as perf.js does in the Studio.

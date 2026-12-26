@@ -228,7 +228,7 @@
     /* the hooks of islandflight.js */
     const start = () => { const a = story ? Q.whereIs('archie') : null, c = a ? W.kerb(L.G, a.x + 30, a.z + 34, [{ x: a.x, z: a.z, r: 24 }]) : null; if (!c) return null; return { x: c.x, z: c.z, yaw: Math.atan2(a.x - c.x, -(a.z - c.z)) }; };
     const hooks = {
-      paused: false, tips: (m) => (m === 'walk' ? 'WASD move · Shift run · Drag look · E talk or look · M map · J casebook · 4 Drive' : m === 'drive' ? 'WASD drive · Space brake · Drag look · M map · J casebook · 1 Walk' : 'WASD fly · E up · Q down · Drag look · M map · 1 Walk'),
+      paused: false, sprint: true, tips: (m) => (m === 'walk' ? 'WASD move · Shift run · Drag look · E talk or look · M map · J casebook · 4 Drive' : m === 'drive' ? 'WASD drive · Space brake · Drag look · M map · J casebook · 1 Walk' : 'WASD fly · E up · Q down · Drag look · M map · 1 Walk'),
       at(surf) { surface = surf; if (game) { const q = game.at, fly = q.mode === 'fly' || surf.blocked(q.x, q.z, .6); return fly && Number.isFinite(q.y) && q.mode === 'fly' ? { x: q.x, z: q.z, y: q.y, yaw: q.yaw || 0, mode: 'fly' } : { ...(surf.blocked(q.x, q.z, .6) ? W.kerb(L.G, q.x, q.z) : { x: q.x, z: q.z }), yaw: q.yaw || 0, mode: q.mode === 'drive' ? 'drive' : 'walk' }; } return start() || o.begin(surf); },
       frame(dt, st, r) {
         s = st; render = r; clock += dt; if (!UI) return; if (!spawned && r.life && r.life.settle) settle(r.life); r.movers = movers; if (dt <= 0) return;

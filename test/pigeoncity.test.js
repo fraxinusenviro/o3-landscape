@@ -58,3 +58,7 @@ test('the page: what a module is made from is loaded before it', () => {
   for (const s of scripts) { const m = /else\s+(?:root|self|window|global)\.\w+\s*=\s*factory\(([^)]*)\)/.exec(read(s)); if (!m) continue; for (const n of m[1].matchAll(/(?:root|self|window|global)\.([A-Z]\w+)/g)) assert.ok(made.has(n[1]) && scripts.indexOf(made.get(n[1])) <= scripts.indexOf(s), `${s} needs ${n[1]}`); }
 });
 test('the only setting is how one moves', () => { const f = read('islandflight.js'); assert.match(f, /put-away/); assert.match(f, /const store=play\?/); assert.equal((page.match(/type="range"/g) || []).length, 1); });
+test('on a touch screen a held button does what Shift does, on foot only', () => {
+  const f = read('islandflight.js'); assert.match(read('games/pigeoncity/play.js'), /sprint: true/);
+  assert.match(f, /\$\('\.sprint'\)\.hidden=!play\?\.sprint\|\|s\.mode!=='walk'/); assert.match(f, /down\('ShiftRight'\)\|\|s\.mode==='walk'&&sprinting/); assert.match(f, /@media\(pointer:coarse\)\{\.is-trip \.sprint:not\(\[hidden\]\)\{display:block\}/);
+});

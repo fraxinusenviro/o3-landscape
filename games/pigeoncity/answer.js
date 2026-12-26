@@ -23,6 +23,7 @@
     }
     function wardens(dt, me) {
       if (!C) { const life = o.render && o.render.life; if (!life || !life.sent) return; C = N.C = H.create({ path: ways.from, nodes: ways.nodes, blocked: (x, z, r) => o.surface.blocked(x, z, r), rnd, emit, cars: life.sent }); C.on = o.keep.get('wardens', true); }
+      if (o.racing) C.grace = Math.max(C.grace, 2); // not on the raceway
       const v = Q.state.vars; v.mayhem = C.tick(dt, me, v.mayhem); const M = MAN();
       for (const m of C.men) { if (!m.m) m.m = add({ mesh: M[0], x: m.x, y: 0, z: m.z, yaw: m.yaw, scale: .97 + .07 * rnd() }); if (o.bump(m)) { v.mayhem = Math.min(100, v.mayhem + 5); o.pay(75, 'A warden', 'mayhem'); } if (m.moving && rnd() < dt * .06) o.bubble(m, pick(T.WARDENS.say)); m.gy = !(m.gt > clock) ? (m.gt = clock + .1, o.y(m.x, m.z)) : m.gy; const q = m.m, k = Math.sin(m.gait * 3); q.mesh = !m.moving || m.state === 'down' ? M[0] : k > .35 ? M[1] : k < -.35 ? M[2] : M[0]; q.x = m.x; q.z = m.z; q.y = m.gy + (m.up || 0) + (m.moving ? .04 * Math.abs(Math.cos(m.gait * 3)) : 0); q.yaw = m.yaw; q.tip = m.state === 'down' ? m.tip : m.moving ? .1 : 0; m.on = clock; }
       for (let i = men.length - 1; i >= 0; i--) if (men[i].on !== clock) { drop(men[i].m); men.splice(i, 1); } for (const m of C.men) if (!men.includes(m)) men.push(m);
@@ -83,7 +84,7 @@
     const N = {
       X, C: null, begin, reset, run, shades,
       tick(dt, me) { clock += dt; const busy = o.busy; if (!o.quiet) { wardens(dt, me); order(dt, me, busy); } strange(dt, me, busy || o.quiet || !!(C && C.state === 'hunt')); },
-      hits(list, by) { if (C && !C.on || C && C.grace > 8) return; Q.vary('mayhem', H.heat(list, by)); },
+      hits(list, by) { if (o.racing || C && !C.on || C && C.grace > 8) return; Q.vary('mayhem', H.heat(list, by)); },
       act() { const e = run.find((q) => q.door && q.t > 2 && q.t < q.s - 2 && Math.hypot(q.x - o.s.x, q.z - o.s.z) < 2.6); return e && o.s.mode === 'walk' ? { label: 'Open the door', run: () => e.open(e) } : null; },
       marks(put) { if (C) for (const m of C.men) if (m.state === 'run') put(m.x, m.gy + 2.2, m.z, 'foe', ''); },
       foes: () => (C ? [...C.cars.map((c) => ({ x: c.x, z: c.z, car: true })), ...C.men] : []),

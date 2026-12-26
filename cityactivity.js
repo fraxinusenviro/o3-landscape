@@ -38,7 +38,7 @@
     const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const R=g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
-      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
+      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!!r.track,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
     const ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
     R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});
     // Roads by 200 m cell, for finding those near the camera.
@@ -59,7 +59,7 @@
       if(nearAt&&Math.hypot(nearAt[0]-x,nearAt[1]-z)<80)return;
       nearAt=[x,z];const set=new Set(),m=Math.ceil(NEAR/CB);
       for(let i=-m;i<=m;i++)for(let j=-m;j<=m;j++)for(const k of cells.get((Math.floor(x/CB)+i)+','+(Math.floor(z/CB)+j))||[])set.add(k);
-      near=[...set].filter(i=>R[i].line.some(q=>Math.hypot(q[0]-x,q[1]-z)<NEAR)||Math.hypot(...point(R[i],R[i].len/2).slice(0,2).map((v,k)=>v-[x,z][k]))<NEAR);
+      near=[...set].filter(i=>!R[i].off&&R[i].line.some(q=>Math.hypot(q[0]-x,q[1]-z)<NEAR)||!R[i].off&&Math.hypot(...point(R[i],R[i].len/2).slice(0,2).map((v,k)=>v-[x,z][k]))<NEAR); // nobody has business on a racing circuit
       nearKm=near.reduce((s,i)=>s+R[i].len,0)/1000;
       const table=w=>{let t=0;const c=near.map(i=>t+=w(i));return ()=>{const v=rnd()*t;let lo=0,hi=c.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(c[mid]<v)lo=mid+1;else hi=mid;}return near[lo];};};
       pickCar=table(i=>R[i].len*[2.2,1.5,1][R[i].cls]);
@@ -90,7 +90,7 @@
     }
     // At the end of a road, on to another that meets it there (back the way it came only at a dead end).
     function onward(o,over){
-      const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i),e=options.length?options[Math.floor(rnd()*options.length)]:null;
+      const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i&&!R[e.i].off),e=options.length?options[Math.floor(rnd()*options.length)]:null;
       if(!e){o.dir=-o.dir;o.s=o.dir>0?over:r.len-over;return;}
       const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
     }

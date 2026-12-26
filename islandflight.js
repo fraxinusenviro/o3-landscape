@@ -824,7 +824,7 @@
     }
     ctx.setLineDash([3,6]);
     for(const road of g.roads){
-      if(road.bridge||road.half<4)continue;
+      if(road.bridge||road.half<4||road.track)continue; // a racing circuit has no crossings (games/pigeoncity/track.js)
       for(let i=1;i<road.line.length;i++){
         const [x,z]=road.line[i-1],[u,v]=road.line[i];
         ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(v-z,u-x));
@@ -2453,6 +2453,7 @@
     const round=()=>!!play&&!play.aim&&(s.mode==='walk'&&s.seeWalker||s.mode==='drive'&&chase)&&!s.through,going=()=>!!(forward||side||keys.size||s.mode==='drive'||Math.abs(s.speed)>.3);
     let orbitAt=0,second=null;
     function lookBy(dx,dy){
+      const slow=play?.steady?.()??1;dx*=slow;dy*=slow; // a game may slow the look where it is to be placed to a hair
       if(round()&&going()){s.orbit=Math.atan2(Math.sin((s.orbit||0)+dx),Math.cos((s.orbit||0)+dx));orbitAt=performance.now();}else s.yaw+=dx;
       s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch-dy));
     }
@@ -2488,7 +2489,7 @@
       if(e.pointerId!==stick)return;
       const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
       const radius=Math.min(r.width,r.height)*.32,distance=Math.hypot(x,y);
-      const magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));
+      let magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));if(play?.fine&&s.mode==='walk')magnitude*=.35+.65*magnitude; // on foot, a gentle push is a small step
       side=distance?x/distance*magnitude:0;
       forward=distance?-y/distance*magnitude:0;
       $('.pad i').style.transform='translate('+side*radius+'px,'+(-forward*radius)+'px)';

@@ -50,6 +50,8 @@ games/
     chase.js                 the wardens and those who follow: when they come, how they look for you (pure; test/pigeonanswer.test.js)
     strange.js               what happens as resonance goes up, and when (pure)
     answer.js                shows what those two decide
+    track.js                 the raceway hidden outside every city: where it goes, its road and what stands there, laps, the pigeons' pace (pure; test/pigeonrace.test.js)
+    racing.js                race mode: what the raceway does to the screen and to the rest of the game
     photo.js                 the old photographs, with the player's own figure in them (no GL; made when first looked at)
     art/                     Codex's plates, objects and models, with CREDITS.md
     play.js                  puts all of that into the city: guards, marks, panels, the casebook

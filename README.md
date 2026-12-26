@@ -94,6 +94,24 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.19.0: Pigeon City, where to stand, where to look, and a place to race
+
+- **Where to stand.** A goal with an exact spot has a ring of light on the ground, the size of the area that counts: amber until one is
+  in it, then green. The distance is to the ring, to a tenth of a metre when close, and no longer says "Here" too soon. Something
+  walled all round (the Blind Observatory, the Drowned Chapel) is pointed to by its doorway first. Where finding the spot is the puzzle, there is no ring.
+- **Where to look.** In the Observatory a strip shows one's own heading, the three landmarks on it, and how far to turn. The nearest
+  landmark is the one that counts (the Crown and the Wing stand 4.5 degrees apart, and one used to hide the other), and a small
+  wobble no longer starts the hold again.
+- **Finer control.** The view turns slower close to a landmark, and on foot a gentle push on the stick is a small step.
+- **A racing circuit, somewhere out of town**, in the story's city and in every random one: 1.2 km, both ways round, never an oval
+  (`games/pigeoncity/track.js`). It is on no map until it has been found; a gravel lane leaves the last street for it. Drive onto it
+  and **race mode** begins (`racing.js`): missions, their clocks, the wardens and those who follow all wait, and there is a lap clock,
+  a map of the circuit and a racing pigeon to beat. There are three, each faster, paced to the vehicle one drives. Golden feathers give
+  a tailwind; a lap across the grass does not count; **R** or the button goes back to the line. Drive off, or get out, and the city goes on.
+  Best laps are kept with the saved game.
+- For a game on the island engine: `play.steady` and `play.fine` (slower looking, finer steps), `s.boost`, and a road with `track: true`,
+  which has no crossings, traffic or people.
+
 ### 2.18.1: Pigeon City, a sprint button
 
 - **Sprint on a phone or tablet.** On foot in Pigeon City a round **Sprint** button stands at the lower right on a touch screen.

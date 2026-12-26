@@ -59,11 +59,11 @@
   /** Where one's vehicle stands when it is taken: in the lane of the street close by, clear of the traffic, the way one was looking. Null: no street. */
   function lane(g, surface, s, life) {
     let best = null, far = 16;
-    for (const r of g.roads) { if (!r.city) continue; for (let i = 1; i < r.line.length; i++) {
+    for (const r of g.roads) { if (!r.city && !(r.track && r.paved)) continue; for (let i = 1; i < r.line.length; i++) {
       const a = r.line[i - 1], b = r.line[i], X = b[0] - a[0], Z = b[1] - a[1], l = Math.hypot(X, Z); if (l < 4) continue; const t = Math.max(0, Math.min(l, ((s.x - a[0]) * X + (s.z - a[1]) * Z) / l)), d = Math.hypot(a[0] + X / l * t - s.x, a[1] + Z / l * t - s.z);
-      if (d < far) { far = d; best = { a, l, t, dx: X / l, dz: Z / l, half: r.half }; }
+      if (d < far) { far = d; best = { a, l, t, dx: X / l, dz: Z / l, half: r.half, one: r.track }; }
     } }
-    if (!best) return null; const q = best, way = Math.sin(s.yaw) * q.dx - Math.cos(s.yaw) * q.dz < 0 ? -1 : 1, dx = q.dx * way, dz = q.dz * way; let spare = null;
+    if (!best) return null; const q = best, way = !q.one && Math.sin(s.yaw) * q.dx - Math.cos(s.yaw) * q.dz < 0 ? -1 : 1, dx = q.dx * way, dz = q.dz * way; let spare = null;
     for (const on of [0, 6, -6, 12, -12, 18, -18, 26, -26]) { const t = q.t + on; if (t < 0 || t > q.l) continue; const x = q.a[0] + q.dx * t - dz * q.half * .3, z = q.a[1] + q.dz * t + dx * q.half * .3; if (surface.blocked(x, z, 1.3)) continue;
       const at = { x, z, yaw: Math.atan2(dx, -dz) }; spare = spare || at; if (!life || !life.near(x, z, 7).some((o) => o.kind !== 'person' && o.kind !== 'lamp' && Math.abs((o.x - x) * dx + (o.z - z) * dz) < 6 && Math.abs((o.x - x) * dz - (o.z - z) * dx) < 2.2)) return at; }
     return spare;

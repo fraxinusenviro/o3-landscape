@@ -1,0 +1,529 @@
+{
+ "version": "2.20.0",
+ "driving": {
+  "fixture brake": {
+   "at": {
+    "15": {
+     "x": 0,
+     "z": -16,
+     "way": 16,
+     "stop": 16,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "30": {
+     "x": 0,
+     "z": -16.33,
+     "way": 16.33,
+     "stop": 16.33,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "60": {
+     "x": 0,
+     "z": -16.5,
+     "way": 16.5,
+     "stop": 16.5,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "120": {
+     "x": 0,
+     "z": -16.58,
+     "way": 16.58,
+     "stop": 16.58,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.58,
+    "end": 0.58,
+    "yaw": 0,
+    "speed": 0
+   }
+  },
+  "fixture keys": {
+   "at": {
+    "15": {
+     "x": 11.01,
+     "z": -24.98,
+     "way": 28.9,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 73.9,
+     "events": 0
+    },
+    "30": {
+     "x": 10.75,
+     "z": -25.34,
+     "way": 29.12,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 73.65,
+     "events": 0
+    },
+    "60": {
+     "x": 10.71,
+     "z": -25.95,
+     "way": 29.63,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 72.2,
+     "events": 0
+    },
+    "120": {
+     "x": 10.64,
+     "z": -26.04,
+     "way": 29.69,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 72.1,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.78,
+    "end": 1.13,
+    "yaw": 1.8,
+    "speed": 0
+   }
+  },
+  "fixture stick45": {
+   "at": {
+    "15": {
+     "x": 15.97,
+     "z": -32.29,
+     "way": 37.53,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 54.44,
+     "events": 0
+    },
+    "30": {
+     "x": 15.52,
+     "z": -32.54,
+     "way": 37.56,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 54.06,
+     "events": 0
+    },
+    "60": {
+     "x": 15.28,
+     "z": -32.67,
+     "way": 37.57,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 53.86,
+     "events": 0
+    },
+    "120": {
+     "x": 15.16,
+     "z": -32.74,
+     "way": 37.58,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 53.75,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.05,
+    "end": 0.92,
+    "yaw": 0.68,
+    "speed": 0
+   }
+  },
+  "starter brake": {
+   "at": {
+    "15": {
+     "x": 0,
+     "z": -16,
+     "way": 16,
+     "stop": 16,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "30": {
+     "x": 0,
+     "z": -16.33,
+     "way": 16.33,
+     "stop": 16.33,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "60": {
+     "x": 0,
+     "z": -16.5,
+     "way": 16.5,
+     "stop": 16.5,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    },
+    "120": {
+     "x": 0,
+     "z": -16.58,
+     "way": 16.58,
+     "stop": 16.58,
+     "speed": 0,
+     "yaw": 0,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.58,
+    "end": 0.58,
+    "yaw": 0,
+    "speed": 0
+   }
+  },
+  "starter keys": {
+   "at": {
+    "15": {
+     "x": 11.01,
+     "z": -24.98,
+     "way": 28.9,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 73.9,
+     "events": 0
+    },
+    "30": {
+     "x": 10.75,
+     "z": -25.34,
+     "way": 29.12,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 73.65,
+     "events": 0
+    },
+    "60": {
+     "x": 10.71,
+     "z": -25.95,
+     "way": 29.63,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 72.2,
+     "events": 0
+    },
+    "120": {
+     "x": 10.64,
+     "z": -26.04,
+     "way": 29.69,
+     "stop": null,
+     "speed": 7.16,
+     "yaw": 72.1,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.78,
+    "end": 1.13,
+    "yaw": 1.8,
+    "speed": 0
+   }
+  },
+  "starter stick45": {
+   "at": {
+    "15": {
+     "x": 15.97,
+     "z": -32.29,
+     "way": 37.53,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 54.44,
+     "events": 0
+    },
+    "30": {
+     "x": 15.52,
+     "z": -32.54,
+     "way": 37.56,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 54.06,
+     "events": 0
+    },
+    "60": {
+     "x": 15.28,
+     "z": -32.67,
+     "way": 37.57,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 53.86,
+     "events": 0
+    },
+    "120": {
+     "x": 15.16,
+     "z": -32.74,
+     "way": 37.58,
+     "stop": null,
+     "speed": 18.38,
+     "yaw": 53.75,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.05,
+    "end": 0.92,
+    "yaw": 0.68,
+    "speed": 0
+   }
+  },
+  "racer brake": {
+   "at": {
+    "15": {
+     "x": 0,
+     "z": -35.2,
+     "way": 35.2,
+     "stop": null,
+     "speed": 6,
+     "yaw": 0,
+     "events": 0
+    },
+    "30": {
+     "x": 0,
+     "z": -35.6,
+     "way": 35.6,
+     "stop": null,
+     "speed": 6,
+     "yaw": 0,
+     "events": 0
+    },
+    "60": {
+     "x": 0,
+     "z": -35.8,
+     "way": 35.8,
+     "stop": null,
+     "speed": 6,
+     "yaw": 0,
+     "events": 0
+    },
+    "120": {
+     "x": 0,
+     "z": -35.9,
+     "way": 35.9,
+     "stop": null,
+     "speed": 6,
+     "yaw": 0,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.7,
+    "end": 0.7,
+    "yaw": 0,
+    "speed": 0
+   }
+  },
+  "racer keys": {
+   "at": {
+    "15": {
+     "x": 13.2,
+     "z": -42.18,
+     "way": 45.33,
+     "stop": null,
+     "speed": 14.93,
+     "yaw": 45.34,
+     "events": 0
+    },
+    "30": {
+     "x": 12.96,
+     "z": -43.49,
+     "way": 46.49,
+     "stop": null,
+     "speed": 15.4,
+     "yaw": 44.21,
+     "events": 0
+    },
+    "60": {
+     "x": 12.83,
+     "z": -44.14,
+     "way": 47.05,
+     "stop": null,
+     "speed": 15.63,
+     "yaw": 43.64,
+     "events": 0
+    },
+    "120": {
+     "x": 12.76,
+     "z": -44.46,
+     "way": 47.33,
+     "stop": null,
+     "speed": 15.75,
+     "yaw": 43.35,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 2,
+    "end": 2.32,
+    "yaw": 1.99,
+    "speed": 0.82
+   }
+  },
+  "racer stick45": {
+   "at": {
+    "15": {
+     "x": 15.54,
+     "z": -49.03,
+     "way": 52.55,
+     "stop": null,
+     "speed": 24.44,
+     "yaw": 38.9,
+     "events": 0
+    },
+    "30": {
+     "x": 15.08,
+     "z": -49.28,
+     "way": 52.64,
+     "stop": null,
+     "speed": 24.44,
+     "yaw": 38.66,
+     "events": 0
+    },
+    "60": {
+     "x": 14.85,
+     "z": -49.4,
+     "way": 52.68,
+     "stop": null,
+     "speed": 24.44,
+     "yaw": 38.53,
+     "events": 0
+    },
+    "120": {
+     "x": 14.73,
+     "z": -49.47,
+     "way": 52.71,
+     "stop": null,
+     "speed": 24.44,
+     "yaw": 38.46,
+     "events": 0
+    }
+   },
+   "spread": {
+    "stop": 0.16,
+    "end": 0.92,
+    "yaw": 0.45,
+    "speed": 0
+   }
+  }
+ },
+ "routes": {
+  "U": 40,
+  "straight": null
+ },
+ "worlds": {
+  "story": {
+   "seed": 1409,
+   "params": "75b46f8571e5c041",
+   "roads": 1125,
+   "metres": 64013,
+   "buildings": 1736,
+   "props": 8004,
+   "pieces": 1959,
+   "visited": 2.01,
+   "save": {
+    "seen": "BAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "at": {
+     "x": -404.84,
+     "z": 359.8,
+     "yaw": 1,
+     "mode": "drive"
+    },
+    "ride": "raptor",
+    "quest": {
+     "active": {
+      "welcome": {
+       "i": 0
+      }
+     },
+     "track": "welcome"
+    },
+    "race": {
+     "found": 1,
+     "laps": [
+      1
+     ],
+     "beat": 1
+    }
+   },
+   "hash": {
+    "topology": "e82e90fb54a44a22",
+    "roads": "2d2216c6eb4aaa6d",
+    "props": "fc0eae4f82d4ef5e",
+    "decks": "67aed5c7b7488d2a",
+    "pieces": "5cb906805b27ba8c",
+    "trips": "75e3d421afdd4bf2"
+   },
+   "cpu": {
+    "generate": 1980,
+    "ready": 588,
+    "route": {
+     "median": 0.39,
+     "worst": 4.26
+    },
+    "heapMB": 59
+   }
+  },
+  "random": {
+   "seed": 822789,
+   "params": "1dc4517ab1a42566",
+   "roads": 1788,
+   "metres": 201414,
+   "buildings": 4518,
+   "props": 32088,
+   "pieces": 5465,
+   "visited": 0.73,
+   "save": {
+    "seen": "BAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAEAACAABAgAAQAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "at": {
+     "x": 1079.69,
+     "z": -1077.5,
+     "yaw": 1,
+     "mode": "drive"
+    },
+    "ride": "raptor",
+    "quest": {
+     "active": {
+      "job0": {
+       "i": 0
+      }
+     },
+     "track": "job0"
+    },
+    "race": {
+     "found": 1,
+     "laps": [
+      1
+     ],
+     "beat": 1
+    }
+   },
+   "hash": {
+    "topology": "4df345eb3ff83ac8",
+    "roads": "40e2821ad9db34fb",
+    "props": "4ca6da8b0b6798d7",
+    "decks": "b6e5dcf0e14b05d5",
+    "pieces": "3d77e96cad67cd3d",
+    "trips": "26cd8a724744db77"
+   },
+   "cpu": {
+    "generate": 2296,
+    "ready": 639,
+    "route": {
+     "median": 0.33,
+     "worst": 2.78
+    },
+    "heapMB": 129
+   }
+  }
+ }
+}

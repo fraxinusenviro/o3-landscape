@@ -288,11 +288,13 @@
     let doing = null; function act() { if (!doing || over) return; const q = doing; doing = null; UI.act.hidden = true; q.run(); refresh(); }
 
     /* the hooks of islandflight.js */
+    /** Where a kept game is taken up again: one kept up on the freeway, on foot or driving, by the foot of the nearest ramp (what is under its deck may be water). */
+    const landing = (q) => { if (!ring || q.mode === 'fly' || !Number.isFinite(q.y)) return q; const n = ring.near(q.x, q.z); if (!n || Math.abs(n.w) > ring.HALF + 14 || q.y - L.G.y(q.x, q.z) < 3.2) return q; let best = null, far = 1e9; for (const r of ring.ramps) { const p = ring.point(r.foot - r.end * 1.5, r.side * r.out), d = Math.hypot(p[0] - q.x, p[1] - q.z); if (d < far) { far = d; best = p; } } return best ? { ...q, x: best[0], z: best[1] } : q; };
     const start = () => { const a = story ? Q.whereIs('archie') : null, c = a ? W.kerb(L.G, a.x + 30, a.z + 34, [{ x: a.x, z: a.z, r: 24 }]) : null; if (!c) return null; return { x: c.x, z: c.z, yaw: Math.atan2(a.x - c.x, -(a.z - c.z)) }; };
     const hooks = {
       roads,
       paused: false, sprint: true, fine: true, steady: () => lens, tips: (m) => (m === 'walk' ? 'WASD move · Shift run · F punch (some punch back) · C power · T all powers · E talk or look · P pets · M map · J casebook · 4 Drive' : m === 'drive' ? 'WASD drive · Space brake · Drag look · C power · T all powers · M map · J casebook · 1 Walk' : 'WASD fly · E up · Q down · Drag look · M map · 1 Walk'),
-      at(surf) { surface = surf; if (game) { const q = game.at, fly = q.mode === 'fly' || surf.blocked(q.x, q.z, .6); return fly && Number.isFinite(q.y) && q.mode === 'fly' ? { x: q.x, z: q.z, y: q.y, yaw: q.yaw || 0, mode: 'fly' } : { ...(surf.blocked(q.x, q.z, .6) ? W.kerb(L.G, q.x, q.z) : { x: q.x, z: q.z }), yaw: q.yaw || 0, mode: q.mode === 'drive' ? 'drive' : 'walk' }; } return start() || o.begin(surf); },
+      at(surf) { surface = surf; if (game) { const q = landing(game.at), fly = q.mode === 'fly' || surf.blocked(q.x, q.z, .6); return fly && Number.isFinite(q.y) && q.mode === 'fly' ? { x: q.x, z: q.z, y: q.y, yaw: q.yaw || 0, mode: 'fly' } : { ...(surf.blocked(q.x, q.z, .6) ? W.kerb(L.G, q.x, q.z) : { x: q.x, z: q.z }), yaw: q.yaw || 0, mode: q.mode === 'drive' ? 'drive' : 'walk' }; } return start() || o.begin(surf); },
       frame(dt, st, r) {
         s = st; render = r; clock += dt; if (!UI) return; if (!spawned && r.life && r.life.settle) settle(r.life); r.movers = movers; if (dt <= 0) return;
         if (push) { push.t -= dt; const v = 9 * dt, x = s.x + push.x * v, z = s.z + push.z * v; if (free(x, z)) { s.x = x; s.z = z; } if (push.t <= 0) push = null; }

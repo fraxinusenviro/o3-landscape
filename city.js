@@ -132,8 +132,8 @@
    * A city is described by one flat object of numbers and words (`city.v === 2`), kept in the island's source id as
    * `c2-` and two-letter codes (encode2/decode2), so a city is made again exactly from its id. Atlantic Harbour 1.0
    * (`c1-`, generate above) is kept as it was: a city saved with it opens the same. */
-  const SETTINGS=['coastal','estuary','valley','lake','inland','mountain'];
-  const SETTING_LABEL={coastal:'Coastal',estuary:'Estuarine',valley:'River valley',lake:'Lakeshore',inland:'Inland',mountain:'Mountain valley'};
+  const SETTINGS=['coastal','estuary','valley','lake','inland','mountain','island']; // a city's id keeps the place in this list: new ones go last
+  const SETTING_LABEL={coastal:'Coastal',estuary:'Estuarine',valley:'River valley',lake:'Lakeshore',inland:'Inland',mountain:'Mountain valley',island:'Island'};
   const PATTERNS=['grid','irregular','organic','radial','concentric','suburban','linear','historic'];
   const PATTERN_LABEL={grid:'Orthogonal grid',irregular:'Irregular grid',organic:'Organic',radial:'Radial',concentric:'Concentric',suburban:'Curvilinear suburban',linear:'Linear',historic:'Hybrid historical'};
   const CENTRES=['single','poly','satellite'];
@@ -225,21 +225,22 @@
   }
 
   /* ================================================================== City Creator 2.0: the land
-   * The ground is made for the city, as Atlantic Harbour's is, in one of six settings. Its water is the sea (H below 0,
+   * The ground is made for the city, as Atlantic Harbour's is, in one of seven settings. Its water is the sea (H below 0,
    * `sea`), or a river or lake held at its own level (`lake`, the level in metres) as an island's lakes are. The water's
    * shape is kept as curves (`feature`) so a Linear city can follow it. */
   const WET=new Set(['bog','fen','marsh','saltmarsh','swamp','mudflat']);
   function land2(C,o,seed,names){
     const codes=Object.fromEntries(names.map((v,i)=>[v,i]));
     const area=extentOf(C),R=Math.sqrt(area/Math.PI)*1000,Rk=Math.max(R,520);
-    const span=Math.min(24000,Math.max(3000,Math.ceil((2*R+2*Math.max(900,.7*R))/500)*500));
+    // An island (3.0): sea on every side, half as wide again as the town, so that there is country round it and a coast to walk.
+    const isle=C.setting==='island'?1.38*Rk:0,span=Math.min(24000,Math.max(3000,Math.ceil((isle?2*isle*1.24+1500:2*R+2*Math.max(900,.7*R))/500)*500));
     const n=span<=4500?769:1025,cell=span/(n-1),N=n*n;
     const H=new Float32Array(N),sea=new Uint8Array(N),lake=new Float32Array(N),exposure=new Uint8Array(N),biome=new Uint8Array(N);
     const noise=PW.makeNoise(seed),n2=PW.makeNoise(seed+17),n3=PW.makeNoise(seed+29),r0=random(seed*7+3);
     const th=C.orient>=360?r0()*2*Math.PI:C.orient*Math.PI/180,ux=Math.sin(th),uz=-Math.cos(th); // toward the water (a bearing: 0 north, 90 east)
     const U=(x,z)=>x*ux+z*uz,W=(x,z)=>-x*uz+z*ux,at=(u,w)=>[u*ux-w*uz,u*uz+w*ux];
     const ph=r0()*6.283,ph2=r0()*6.283,rel=C.relief/100,set=C.setting;
-    const coastLike=set==='coastal'||set==='estuary'||set==='lake',riverLike=set==='valley'||set==='mountain'||set==='inland'||set==='estuary';
+    const coastLike=set==='coastal'||set==='estuary'||set==='lake'||!!isle,riverLike=set==='valley'||set==='mountain'||set==='inland'||set==='estuary';
     const L0=set==='lake'?35:0;
     // The shore (seaward distance u of the water's edge at w) and the river (its line, width and level).
     const shoreU=w=>.32*Rk+.09*Rk*Math.sin(w/(.9*Rk)+ph)+.06*Rk*noise(w/(.5*Rk),3.1)-(set==='lake'?0:.16*Rk*Math.exp(-(((w-.05*Rk)/(.32*Rk))**2)));
@@ -247,6 +248,11 @@
       :set==='valley'?{line:w=>.14*Rk*Math.sin(w/(.85*Rk)+ph2)+.05*Rk*noise(w/(.5*Rk),5.3)+.2*Rk,width:()=>26+.012*Rk,level:w=>8+.0012*(span/2-w),plain:.18*Rk+200,rise:.045*(.4+rel)}
       :set==='mountain'?{line:w=>.08*Rk*Math.sin(w/(.8*Rk)+ph2)+.04*Rk*noise(w/(.5*Rk),5.3),width:()=>20+.008*Rk,level:w=>140+.004*(span/2-w),plain:.22*Rk+160,rise:.2*(.4+rel)}
       :set==='inland'?{line:w=>.25*Rk*Math.sin(w/(1.1*Rk)+ph2)+.06*Rk*noise(w/(.6*Rk),5.3)+.5*Rk,width:()=>7+.003*Rk,level:w=>46+.0015*(span/2-w),plain:.06*Rk+120,rise:.012*(.4+rel)}:null;
+    // Its coast, as how far out it is each way: headlands and bays, two or three great ones and many small, and one deep harbour on
+    // the side the town looks to. What is measured along the shore is measured round it.
+    const round=(x,z)=>Math.atan2(z,x),bay=Math.atan2(uz,ux),turn=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),out=isle?(a,k=1)=>{const c=Math.cos(a),s=Math.sin(a);
+      return isle*(1+.09*Math.sin(2*a+ph)+.06*Math.sin(3*a+ph2)+.13*noise(c*1.7+9,s*1.7+4)+k*k*(.06*n2(c*5+3,s*5+7)+.022*n3(c*15,s*15)-.3*Math.exp(-((turn(a,bay)/.3)**2))));}:null;
+    const seaward=isle?(x,z)=>{const q=Math.hypot(x,z);return (out(round(x,z),Math.min(1,q/isle))-q)*.93;} /* the small bays are felt at the shore, not in the middle */ :(x,z)=>shoreU(W(x,z))-U(x,z); // how far inland (m); below 0, how far out
     let top=0,landCells=0;
     for(let j=0,k=0;j<n;j++){
       const z=j*cell-span/2;
@@ -256,9 +262,10 @@
         const hills=o.labSoft?rel*(Rk*.03*o.labField(x/span,z/span)+Rk*.012*n2(x/(.25*Rk),z/(.25*Rk)))+1.1*n3(x/90,z/90):o.labField?(.4+rel)*Rk*.06*o.labField(x/span,z/span)+.6*n3(x/90,z/90):rel*(Rk*.035*noise(x/(.8*Rk),z/(.8*Rk))+Rk*.012*n2(x/(.25*Rk),z/(.25*Rk)))+1.1*n3(x/90,z/90);
         let h,lv=NaN,edge=Infinity,bank=Infinity;
         if(coastLike){
-          const d=shoreU(w)-u;edge=d;
+          const d=seaward(x,z);edge=d;
           if(d>0)h=L0+1.8+d*(.004+.05*rel*rel+.012*rel)+Math.max(-1.2,hills)*Math.min(1,d/(.28*Rk));
-          else{h=L0-Math.min(set==='lake'?18:40,1.5-d*.045);if(set==='lake')lv=L0;}
+          if(isle&&d>0){const q=Math.min(1,d/(.95*Rk));h+=(.25+rel)*Rk*.085*q*q*(3-2*q)*(1+.5*noise(x/(.55*Rk)+5,z/(.55*Rk)));} /* high ground in the middle */
+          if(d<=0){h=L0-Math.min(set==='lake'?18:40,1.5-d*.045);if(set==='lake')lv=L0;}
           if(set==='estuary'&&d>-60){
             const dr=Math.abs(w-river.line(u))-river.width(u)/2;
             bank=dr;
@@ -273,7 +280,8 @@
         H[k]=h;
         if(lv===lv&&h<lv){lake[k]=lv;}
         else if(h<=0){sea[k]=1;H[k]=Math.max(-42,h);}
-        if(coastLike&&set!=='lake')exposure[k]=Math.round(255*Math.min(1,Math.max(0,(u-shoreU(w)+.22*Rk)/(.45*Rk))));
+        if(isle)exposure[k]=Math.round(255*Math.min(1,Math.max(0,1-edge/(.3*Rk)))*(.55+.45*Math.min(1,Math.abs(turn(round(x,z),bay))/.8))); /* the harbour is the sheltered side */
+        else if(coastLike&&set!=='lake')exposure[k]=Math.round(255*Math.min(1,Math.max(0,(u-shoreU(w)+.22*Rk)/(.45*Rk))));
         if(sea[k]||lake[k])continue;
         top=Math.max(top,h);landCells++;
         // The rural cover, before the town: beaches and marsh at the water, floodplain by the river, bog in hollows,
@@ -291,8 +299,8 @@
       }
     }
     // The water's edge, for a Linear city's streets and for distances: points along it, in order.
-    const feature=coastLike?{kind:'shore',pt:(w,off)=>at(shoreU(w)-off,w)}:{kind:'river',pt:(w,off)=>at(river.line(w)-off,w),pt2:(w,off)=>at(river.line(w)+off,w)};
-    return {n,span,cell,N,H,sea,lake,exposure,biome,codes,R,Rk,area,top,landCells,U,W,at,th,feature,river,shoreU,coastLike,riverLike,noise,n2,n3};
+    const along=isle?(x,z)=>round(x,z)*isle:W,feature=isle?{kind:'shore',pt:(w,off)=>{const a=w/isle,q=out(a)-off;return [q*Math.cos(a),q*Math.sin(a)];}}:coastLike?{kind:'shore',pt:(w,off)=>at(shoreU(w)-off,w)}:{kind:'river',pt:(w,off)=>at(river.line(w)-off,w),pt2:(w,off)=>at(river.line(w)+off,w)};
+    return {n,span,cell,N,H,sea,lake,exposure,biome,codes,R,Rk,area,top,landCells,U,W:along,at,th,isle:out,feature,river,shoreU,coastLike,riverLike,noise,n2,n3};
   }
   /* ------------------------------------------------------------------ suitability, placement and growth
    * On a coarse grid (G × G over the map): the slope, the water and the distance to it, wetland and flood ground, and
@@ -554,7 +562,12 @@
     const links=[];
     for(let i=1;i<sources.length;i++)if(sources[i].kind==='satellite'||sources[i].kind==='district')links.push([sources[0].c,sources[i].c]);
     { const m=sources[0].c,edgeC=(x,z)=>cellAt(Math.max(-span/2+gc,Math.min(span/2-gc,x)),Math.max(-span/2+gc,Math.min(span/2-gc,z)));
-      const far=span;for(const [du,dw] of [[-1,0],[0,1],[0,-1]]){const [x,z]=L.at(du*far,dw*far);const e=edgeC(x,z);if(!Gr.water[e])links.push([m,e]);} }
+      // An island: a road round the coast wherever the town is not, tied to the town at both ends, and one over the middle to it.
+      if(L.isle){const N=180,ring=Array.from({length:N},(_,i)=>{const a=i/N*2*Math.PI,q=L.isle(a)-Math.max(70,.09*L.Rk),x=q*Math.cos(a),z=q*Math.sin(a),c=cellAt(x,z);return {x,z,c,free:order[c]<0&&!Gr.water[c]};}),first=ring.findIndex(q=>!q.free);
+        if(first>=0){let run=[];const lay=()=>{if(run.length>7){const go=(q,to)=>{const p=path(m,q.c);if(p&&p.length>1){p[p.length-1]=[q.x,q.z];addLine(p,to,-2,{nowarp:true,name:'hw'+nameSeq++});}};
+            addLine(smooth(run.filter((q,i)=>i%2===0||i===run.length-1).map(q=>[q.x,q.z])),1,-2,{nowarp:true,name:'hw'+nameSeq++});go(run[0],1);go(run[run.length-1],1);if(run.length>40)go(run[Math.floor(run.length/2)],1);}run=[];};
+          for(let i=1;i<=N;i++){const q=ring[(first+i)%N];if(q.free)run.push(q);else lay();}lay();}}
+      const far=span;if(!L.isle)for(const [du,dw] of [[-1,0],[0,1],[0,-1]]){const [x,z]=L.at(du*far,dw*far);const e=edgeC(x,z);if(!Gr.water[e])links.push([m,e]);} }
     for(const [a,b] of links){const p=path(a,b);if(p&&p.length>1)addLine(p,0,-2,{nowarp:true,name:'hw'+nameSeq++});}
     return {segs,bridges,regionList,bl,bw};
   }

@@ -1,7 +1,7 @@
 /* PIGEON CITY — the points: mayhem wrought, and intel gained. Pure (no DOM); tested in test/pigeoncity.test.js.
  *
  *   const S = PigeonScore.create({ lean });
- *   S.hits([{ kind, name, speed, stood, ref, odd }], { by: 'drive'|'walk'|'chain', t })   what was struck (islandflight.js onHits)
+ *   S.hits([{ kind, name, speed, stood, ref, odd }], { by: 'drive'|'walk'|'chain'|'punch'|'power'|'pet', t })   what was struck (islandflight.js onHits)
  *   S.meet({ key, name, trade, odd, beast, brief, line })                                 someone spoken to
  *   S.ask({ key, id, label, line, left })                                                 what they answered
  *   → { side: 'mayhem'|'intel', points, label, mult } or null when it is worth nothing
@@ -16,7 +16,7 @@
   'use strict';
   const CHAIN = 4, STEP = 3, MOST = 5;
   const PRICE = { person: 60, car: 120, parked: 80, bus: 150, tram: 150, lamp: 50, tree: 60, prop: 20, wreck: 10 };
-  const NAMED = { 'power pole': 140, 'fire hydrant': 70, goat: 90, capybara: 90, platypus: 110, axolotl: 110 }, BEASTS = ['goat', 'capybara', 'platypus', 'axolotl'], ODD = ['bear', 'rat', 'butcher', 'swamp', 'tall', 'ape'];
+  const NAMED = { 'power pole': 140, 'fire hydrant': 70, goat: 90, capybara: 90, platypus: 110, axolotl: 110, dog: 60, cat: 60, raccoon: 80, goose: 120, skunk: 110, moose: 180, llama: 110, penguin: 100, tortoise: 120 }, BEASTS = ['goat', 'capybara', 'platypus', 'axolotl', 'dog', 'cat', 'raccoon', 'goose', 'skunk', 'moose', 'llama', 'penguin', 'tortoise'], ODD = ['bear', 'rat', 'butcher', 'swamp', 'tall', 'ape'];
   const LABEL = { person: 'Pedestrian', car: 'Traffic', parked: 'Parked car', bus: 'Bus', tram: 'Tram', lamp: 'Lamp post', tree: 'Tree', wreck: 'Wreck' }, ODDS = { bear: 'Bear', rat: 'Rat person', butcher: 'Grinning man', swamp: 'Lagoon creature', tall: 'Tall stranger', ape: 'Sasquatch' };
   const ASKED = { how: 10, kind: 10, work: 20, town: 30, way: 30, sight: 40, tale: 50, on: 25, pet: 15, give: 25 };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), five = (n) => Math.max(5, Math.round(n / 5) * 5);
@@ -24,7 +24,7 @@
   function worth(h, by) {
     let p = h.odd ? 150 : (h.kind === 'prop' && NAMED[h.name]) || PRICE[h.kind] || 0; if (!p) return 0;
     if (h.stood) p *= .2;
-    return p * Math.min(2.5, Math.max(.6, .6 + (h.speed || 0) / 20)) * (by === 'chain' ? 1.5 : 1);
+    return p * Math.min(2.5, Math.max(.6, .6 + (h.speed || 0) / 20)) * ({ chain: 1.5, punch: 1.2, power: .5, pet: .6 }[by] || 1);
   }
   const labelOf = (h) => (h.odd ? ODDS[h.odd] || 'Somebody odd' : h.kind === 'prop' ? cap(h.name || 'Street furniture') : LABEL[h.kind] || 'Something');
   const RANKS = {
@@ -33,6 +33,7 @@
   function create(o = {}) {
     const lean = { mayhem: 1, intel: 1, ...(o.lean || {}) }, people = new Map(), lately = new Map(), notes = [];
     const s = { mayhem: 0, intel: 0, chain: 0, best: 0, t: -1e9, met: 0, asked: 0, knocks: 0, odd: new Set(), beasts: new Set(), notes };
+    let more = 1; // a penguin keeps the books
     const mult = () => Math.min(MOST, 1 + Math.floor(s.chain / STEP) * .5);
     function hits(list, { by = 'drive', t = 0 } = {}) {
       if (t - s.t > CHAIN) s.chain = 0;
@@ -43,10 +44,10 @@
         const w = worth(h, by); if (!w) continue; n++; points += w; if (w > most) { most = w; top = h; }
         s.chain++; s.knocks++; s.t = t;
       }
-      if (!n) return null; const m = Math.max(before, mult()); points = five(points * m * lean.mayhem); s.mayhem += points; s.best = Math.max(s.best, s.chain);
+      if (!n) return null; const m = Math.max(before, mult()); points = five(points * m * lean.mayhem * more); s.mayhem += points; s.best = Math.max(s.best, s.chain);
       return { side: 'mayhem', points, label: labelOf(top) + (n > 1 ? ' and ' + (n - 1) + ' more' : ''), mult: m, chain: s.chain };
     }
-    const gain = (p, label, note) => { const points = five(p * lean.intel); s.intel += points; if (note) { notes.unshift(note); if (notes.length > 40) notes.pop(); } return { side: 'intel', points, label }; };
+    const gain = (p, label, note) => { const points = five(p * lean.intel * more); s.intel += points; if (note) { notes.unshift(note); if (notes.length > 40) notes.pop(); } return { side: 'intel', points, label }; };
     function meet(e) {
       let P = people.get(e.key); const fresh = !P; if (fresh) people.set(e.key, P = { said: new Set(), name: e.name }); let p = 0, label = 'Met ' + e.name;
       if (fresh) { s.met++; p = 25; if (e.odd && !s.odd.has(e.odd)) { s.odd.add(e.odd); p = 150; label = 'First contact: ' + (ODDS[e.odd] || e.odd).toLowerCase(); } else if (e.beast && !s.beasts.has(e.beast)) { s.beasts.add(e.beast); p = 100; label = 'New species: ' + e.beast; } }
@@ -68,7 +69,7 @@
     function unpack(q) { if (!q) return; for (const k of ['mayhem', 'intel', 'best', 'met', 'asked', 'knocks']) if (Number.isFinite(q[k])) s[k] = q[k]; for (const k of ['odd', 'beasts']) if (Array.isArray(q[k])) for (const v of q[k]) s[k].add(v); if (Array.isArray(q.notes)) for (const n of q.notes) if (n && n.who && n.line) notes.push({ who: String(n.who), line: String(n.line) }); }
     const total = () => s.mayhem + s.intel;
     function rank() { const n = total(); let i = -1; while (i < AT.length - 1 && n >= AT[i + 1]) i++; if (i < 0) return 'Just Visiting'; const m = s.mayhem / (n || 1); return RANKS[m > .75 ? 'mayhem' : m < .25 ? 'intel' : 'both'][i]; }
-    return { state: s, hits, meet, ask, award, fine, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
+    return { state: s, set more(v) { more = v; }, get more() { return more; }, hits, meet, ask, award, fine, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
   }
   return { create, worth, PRICE, NAMED, ASKED, CHAIN, RANKS };
 });

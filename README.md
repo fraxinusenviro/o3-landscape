@@ -94,6 +94,22 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.0.0: free play, powers, fists, pets and islands in Pigeon City
+
+- **Free play**: a random city with no story and no jobs. You are put down in it somewhere, the powers fill about four times as fast, and
+  **Another city** in the menu makes the next. It is saved beside the other games. The story, **Random city** and free play all have what follows.
+- **An island or a coast** for generated cities, chosen in the lobby. An island has sea on every side, a coast road and country round the town
+  (`city.js`, setting `island`; also in the City Creator). The story's own city is as it was.
+- **Punch** (F): a jab, a cross and a big one; at a run, a flying kick. It works on people, things, cars (a little), wardens and the Order.
+- **Powers** (C the chosen one, T all of them), from a charge that fills by itself and by mayhem: **Portal**, **The Great Loaf**, **Twister**,
+  **Stampede**, **Moon gravity**, **Big Pigeon** (`games/pigeoncity/mayhem.js`, `burst` in `cityphysics.js`).
+- **Thirteen kinds of animal**, all modelled anew with legs that walk (`beastmodels.js`): the goat, capybara, platypus and axolotl, and now the
+  dog, cat, raccoon, goose, skunk, moose, llama, penguin and tortoise. They stand about in every generated city.
+- **Pets** (P): ask an animal along. Three follow at a time and nine more can wait at home; each kind is good for something, they ride on the
+  roof, and they are saved (`games/pigeoncity/pets.js`).
+- **The figures**: the people's rig takes a fighting stance, blows and a kick with the feet planted (`citizens.js` `uHold`); thrown people flail
+  and then lie limp; wardens and the Order reach for you, fall and get up again.
+
 ### 2.21.0: driving and roads in Pigeon City, and updates in every game
 
 - **Update available** in every game and on the list of games (`games/update.js`): a button in the lobby or level chooser and in the pause

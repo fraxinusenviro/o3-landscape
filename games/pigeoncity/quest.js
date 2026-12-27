@@ -121,7 +121,9 @@
       for (const id of Object.keys(s.active)) { const v = step(id); if (v && v.do === 'snap' && Object.keys(s.signs).length >= v.n) advance(id); }
     }
     /** What is lying within reach. */
-    function reach(r = 1.7) { for (const q of L.items) if (!s.took[q.k] && Math.abs(q.x - me.x) < r && Math.abs(q.z - me.z) < r) { s.took[q.k] = 1; give(q.id, 1); for (const id of Object.keys(s.active)) { const v = step(id); if (v && v.do === 'take' && !v.at && v.item === q.id && have(q.id) >= v.n) advance(id); } return q; } return null; }
+    function reach(r = 1.7) { for (const q of L.items) if (!s.took[q.k] && Math.abs(q.x - me.x) < r && Math.abs(q.z - me.z) < r) return fetch(q); return null; }
+    /** It is picked up: by oneself, or by a pet that brings it. */
+    function fetch(q) { if (s.took[q.k]) return null; s.took[q.k] = 1; give(q.id, 1); for (const id of Object.keys(s.active)) { const v = step(id); if (v && v.do === 'take' && !v.at && v.item === q.id && have(q.id) >= v.n) advance(id); } return q; }
     /** Something was struck, with one's own vehicle or not. */
     function hit(kind, by) { for (const id of Object.keys(s.active)) { const q = step(id); if (q && q.do === 'hit' && by === 'drive' && (kind === q.kind || q.kind === 'car' && (kind === 'bus' || kind === 'tram'))) { s.active[id].n = (s.active[id].n || 0) + 1; if (s.active[id].n >= q.n) advance(id); } } }
 
@@ -177,7 +179,7 @@
     /** It ends, one way; and one may go round again, with what was learnt. */
     function end(id) { const e = S.ENDINGS[id]; if (!e) return null; s.ending = id; if (!s.ends.includes(id)) s.ends.push(id); for (const m of actives()) if (m.steps.some((q) => q.do === 'end')) { delete s.active[m.id]; s.done[m.id] = 1; } s.track = ''; s.hint = ''; s.vars.resonance = 100; return e; }
     function again() { const keep = { cycle: s.cycle + 1, ends: s.ends, points: s.points, bag: { key: 1, snapshot: 1, ...(have('white') ? { white: have('white') } : {}), ...(have('crumb') ? { crumb: have('crumb') } : {}) } }; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, fresh(), keep); return s; }
-    return { state: s, S, L, people, missions, at, M, offers, actives, step, goal, lead, mark, whereIs, placeOf, talk, start, drop, act, look, hit, tick, reach, give, take, have, learn, vary, end, again, endings, story, get puzzle() { return told; }, idle() { told = null; }, track(id) { if (s.active[id]) s.track = id; }, person: (who) => people[who],
+    return { state: s, S, L, people, missions, at, M, offers, actives, step, goal, lead, mark, whereIs, placeOf, talk, start, drop, act, look, hit, tick, reach, fetch, give, take, have, learn, vary, end, again, endings, story, get puzzle() { return told; }, idle() { told = null; }, track(id) { if (s.active[id]) s.track = id; }, person: (who) => people[who],
       /** The bearing one is asked to find by triangulation, for the test and for the overlay. */
       cross: crossOf };
   }

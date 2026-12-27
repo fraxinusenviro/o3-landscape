@@ -125,12 +125,13 @@
 
   /* ------------------------------------------------------------------------------------------------ the Order */
   const ROBE = { initiate: [.36, .37, .39], keeper: [.12, .1, .13], sentinel: [.16, .17, .2], seven: [.32, .08, .11], archon: [.9, .88, .82] };
-  /** step: 0 at rest, 1 and -1 the two halves of a stride. */
-  function zealot(rank = 'initiate', step = 0) {
+  /** step: 0 at rest, 1 and -1 the two halves of a stride. act: 'reach', both hands out for whoever it is; 'down', thrown. */
+  function zealot(rank = 'initiate', step = 0, act = '') {
+    if (act === 'down') step = 1.3;
     if (MD && MD.has(rank)) {
       const M = WK.maker(), staff = rank === 'sentinel' || rank === 'archon' || rank === 'seven', ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; M.at(0, 0, 0, 0);
       const swing = (p, n, y0, a) => { const c = Math.cos(a), s = Math.sin(a), y = p[1] - y0; return [[p[0], y0 + y * c - p[2] * s, p[2] * c + y * s], [n[0], n[1] * c - n[2] * s, n[2] * c + n[1] * s]]; };
-      MD.add(M, rank, { still: false, bend: step ? (p, n) => { const e = Math.sign(p[0]) || 1, x = Math.abs(p[0]), arm = p[1] > .6 && p[1] < 1.46 ? ease(-.13, -.05, x - (.2 + .33 * (1.4 - p[1]) / .7)) : 0; if (arm > 0) return staff && e > 0 ? [p, n] : swing(p, n, 1.4, step * e * .42 * arm); if (rank === 'initiate' && p[1] < .92) return swing(p, n, .9, -step * e * .5 * ease(.92, .74, p[1])); return rank === 'initiate' ? [p, n] : swing(p, n, .9, -step * e * .16 * ease(.9, .2, p[1]) * ease(.02, .16, x)); } : null });
+      MD.add(M, rank, { still: false, bend: step || act ? (p, n) => { const e = Math.sign(p[0]) || 1, x = Math.abs(p[0]), arm = p[1] > .6 && p[1] < 1.46 ? ease(-.13, -.05, x - (.2 + .33 * (1.4 - p[1]) / .7)) : 0; if (arm > 0) return staff && e > 0 ? [p, n] : swing(p, n, 1.4, (act === 'reach' ? -1.15 - .12 * step * e : act === 'down' ? (e > 0 ? -2.3 : -.8) : step * e * .42) * arm); if (rank === 'initiate' && p[1] < .92) return swing(p, n, .9, -step * e * .5 * ease(.92, .74, p[1])); return rank === 'initiate' ? [p, n] : swing(p, n, .9, -step * e * .16 * ease(.9, .2, p[1]) * ease(.02, .16, x)); } : null });
       if (staff) MD.add(M, 'staff', { x: .555, y: .02, z: .07, still: false, k: .94 }); return M.mesh();
     }
     const M = WK.maker(), c = ROBE[rank] || ROBE.initiate, d = c.map((v) => v * .72), short = rank === 'initiate'; M.at(0, 0, 0, 0);
@@ -148,11 +149,11 @@
     return M.mesh();
   }
   /** A Civic Warden, at one of three moments of a run (pose -1, 0, 1): a cap, a vest one can see from the moon, a clipboard. */
-  function warden(pose = 0) {
+  function warden(pose = 0, act = '') {
     const M = WK.maker(), NAVY = [.1, .13, .22], VEST = [1, .42, .08], PALE = [.9, .92, .88], SKIN = [.7, .53, .42]; M.at(0, 0, 0, 0);
-    for (const e of [-1, 1]) { const k = pose * e * .34; M.bar([e * .1, .88, 0], [e * .1, .47, k * .7 + Math.abs(k) * .3], .15, NAVY, K.paint); M.bar([e * .1, .5, k * .7 + Math.abs(k) * .3], [e * .1, .07, k * 1.25 - (k < 0 ? .16 : 0)], .12, NAVY, K.paint); blob(M, e * .1, .05 + (k < 0 ? .06 : 0), k * 1.25 + .05 - (k < 0 ? .16 : 0), .06, .055, .14, [.06, .06, .07], K.paint, [0, .6, 1]); }
+    for (const e of [-1, 1]) { const k = (act === 'down' ? .9 : pose) * e * .34; M.bar([e * .1, .88, 0], [e * .1, .47, k * .7 + Math.abs(k) * .3], .15, NAVY, K.paint); M.bar([e * .1, .5, k * .7 + Math.abs(k) * .3], [e * .1, .07, k * 1.25 - (k < 0 ? .16 : 0)], .12, NAVY, K.paint); blob(M, e * .1, .05 + (k < 0 ? .06 : 0), k * 1.25 + .05 - (k < 0 ? .16 : 0), .06, .055, .14, [.06, .06, .07], K.paint, [0, .6, 1]); }
     M.turned(0, 0, [[.17, .84], [.2, 1], [.23, 1.3], [.19, 1.46], [.08, 1.52]], 12, VEST, K.paint); for (const y of [1, 1.17]) M.turned(0, 0, [[.215 + (y - 1) * .1, y], [.222 + (y - 1) * .1, y + .055]], 12, PALE, K.paint, [0, .8, 1], false);
-    for (const e of [-1, 1]) { const k = -pose * e * .3, pad = e < 0, hand = pad ? [-.2, 1.08, .3] : [.3, .92 + Math.abs(k) * .3, k]; M.bar([e * .23, 1.4, 0], [e * .32, 1.14, pad ? .04 : k * .4], .11, NAVY, K.paint); M.bar([e * .32, 1.15, pad ? .04 : k * .4], hand, .095, NAVY, K.paint); blob(M, ...hand, .05, .055, .05, SKIN); if (pad) M.box(-.28, -.02, 1.06, 1.4, .33, .35, PALE, K.paint, undefined, true); }
+    for (const e of [-1, 1]) { const k = -pose * e * .3, pad = e < 0, hand = act === 'down' ? [e * .74, 1.5 + e * .22, .12] : act ? [e * .15, 1.36 - .05 * k, .6 + .1 * k] : pad ? [-.2, 1.08, .3] : [.3, .92 + Math.abs(k) * .3, k], el = act === 'down' ? [e * .5, 1.4, .03] : act ? [e * .3, 1.22, .28] : [e * .32, 1.145, pad ? .04 : k * .4]; M.bar([e * .23, 1.4, 0], el, .11, NAVY, K.paint); M.bar(el, hand, .095, NAVY, K.paint); blob(M, ...hand, .05, .055, .05, SKIN); if (pad && !act) M.box(-.28, -.02, 1.06, 1.4, .33, .35, PALE, K.paint, undefined, true); }
     blob(M, 0, 1.64, .01, .105, .135, .115, SKIN); for (const e of [-1, 1]) blob(M, e * .042, 1.665, .115, .015, .018, .012, [.05, .05, .06], K.paint, [0, .9, 1], 6, 4); M.bar([-.035, 1.6, .122], [.035, 1.6, .122], .022, [.2, .14, .1], K.paint);
     M.turned(0, 0, [[.125, 1.7], [.13, 1.76], [.175, 1.81], [.16, 1.85]], 14, PALE, K.paint); M.turned(0, 0, [[.131, 1.71], [.134, 1.745]], 14, NAVY, K.paint, [0, .4, 1], false); blob(M, 0, 1.715, .13, .1, .014, .075, [.06, .06, .08], K.paint, [0, .9, 1]); blob(M, 0, 1.79, .165, .024, .03, .012, BRASS, K.steel, [0, .9, 1], 7, 5); return M.mesh();
   }

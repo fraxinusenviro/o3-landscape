@@ -75,9 +75,10 @@
     return {origin:[b.c[0]+foot[0],b.c[1]+foot[1],b.c[2]+foot[2]],R:b.R};
   }
   const CORNERS=[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]];
-  /** One step of a rigid body. env: ground(x, z) → y; wall(x, z, r) → {nx, nz, depth} | null. */
+  /** One step of a rigid body. env: ground(x, z) → y; wall(x, z, r) → {nx, nz, depth} | null; g: gravity, if it is not the usual. */
   function stepRigid(b,dt,env){
-    b.v[1]-=G*dt;
+    const g=env.g??G;b.v[1]-=g*dt;
+    if(b.kind==='person'&&b.phase<-1.4&&b.phase>-1.5){const to=Math.hypot(...b.v)>2.2?-1.41:-1.49;b.phase+=clamp(to-b.phase,-.25*dt,.6*dt);} // their limbs fly, then lie (citizens.js)
     const small=b.kind==='prop'&&Math.max(b.he[0],b.he[1],b.he[2])<.8,level=small?env.ground(b.c[0],b.c[2]):0; // a small thing: one look at the ground does for its eight corners
     for(let k=0;k<3;k++)b.c[k]+=b.v[k]*dt;
     const W=b.w,Wm=[0,-W[2],W[1],W[2],0,-W[0],-W[1],W[0],0],dR=mul(Wm,b.R);
@@ -110,7 +111,7 @@
       b.c[1]+=lift*.8;const wm=Math.hypot(...W),d=Math.exp(b.kind==='prop'?-(1.5+Math.min(6,b.age*.8))*dt:-(b.kind==='person'?4:2.2)*Math.min(1,wm/4)*dt); // a fast spin is braked; a slow topple is left to finish
       for(let i=0;i<3;i++)W[i]*=d;
       // Sliding on the ground: Coulomb friction on the whole body, so it comes to rest however it lies.
-      const sp=Math.hypot(b.v[0],b.v[2]),dec=mu*G*dt*Math.min(1,contacts/(b.kind==='prop'?1:3));
+      const sp=Math.hypot(b.v[0],b.v[2]),dec=mu*g*dt*Math.min(1,contacts/(b.kind==='prop'?1:3));
       if(sp>0){const k=Math.max(0,sp-dec)/sp;b.v[0]*=k;b.v[2]*=k;}
     }
     // Walls: out of them, and the velocity into them turned back.
@@ -124,7 +125,7 @@
   /** One step of a hinge: θ'' = (3g/2L) sin θ, a rod falling about its foot, until it lies on the ground. */
   function stepHinge(b,dt,env){
     const L=b.L,lie=Math.PI/2-Math.max(-.3,Math.min(.4,Math.atan2(env.ground(b.base[0]+b.dir[0]*L*.8,b.base[2]+b.dir[2]*L*.8)-b.base[1],L*.8)));
-    b.om+=(3*G/(2*L))*Math.sin(Math.max(.02,b.th))*dt;b.th+=b.om*dt;
+    b.om+=(3*(env.g??G)/(2*L))*Math.sin(Math.max(.02,b.th))*dt;b.th+=b.om*dt;
     if(b.th>=lie){b.th=lie;if(!b.bounced&&b.om>.8){b.om=-.22*b.om;b.bounced=true;}else{b.om=0;b.asleep=true;}}
     b.R=mul(axisR(b.axis,b.th),b.yaw);
     const top=apply(axisR(b.axis,b.th),[0,L*.5,0]);b.c=[b.base[0]+top[0],b.base[1]+top[1],b.base[2]+top[2]];
@@ -252,6 +253,40 @@
     }
     return out;
   }
+  /* A BLOW OR A BLAST (3.0). What a game's fist, or something much larger, does to what stands about.
+   * P { x, z, y (the ground there), r, aim (yaw: the way it goes; else outward from the middle; pull: inward), arc (how far to either side of
+   * aim it reaches, rad), v (m/s given to a thing of mass m or less; the heavier, the less), up (m/s upward), m, spin, even (as hard at the
+   * edge as in the middle), only(t) → false spares it }. → { spawn, remove, hits } as collide(). Buses and trams keep to their routes. */
+  function burst(P,things,bodies,rnd=Math.random){
+    const out={spawn:[],remove:[],hits:[]},fx=Math.sin(P.aim||0),fz=-Math.cos(P.aim||0),aimed=P.aim!=null,v0=P.v||0,m0=P.m||80,up0=P.up||0,spin=P.spin??1;
+    const reachOf=list=>{let best=Infinity;for(const [x,z,r] of list){const dx=x-P.x,dz=z-P.z,l=Math.hypot(dx,dz);if(P.arc&&l>.35&&(dx*fx+dz*fz)/l<Math.cos(P.arc))continue;best=Math.min(best,l-r);}return best;};
+    const blow=(x,z,m,d)=>{let nx=x-P.x,nz=z-P.z;const l=Math.hypot(nx,nz);if(aimed){nx=fx+(l>.1?nx/l*.25:0);nz=fz+(l>.1?nz/l*.25:0);}else if(l<.05){const a=rnd()*6.2831853;nx=Math.cos(a);nz=Math.sin(a);}
+      const q=Math.hypot(nx,nz)||1,s=P.pull?-1:1,k=(P.even?1:1-.65*clamp(d/P.r,0,1))*Math.min(1,Math.sqrt(m0/m));return {nx:s*nx/q,nz:s*nz/q,v:v0*k,up:up0*k};};
+    const turn=(b,q)=>{const w=clamp((q.v+q.up)*.45,0,11)*spin/(1+b.m/900);b.w=[q.nz*w+(rnd()-.5)*w,(rnd()-.5)*w*.8,-q.nx*w+(rnd()-.5)*w];};
+    for(const b of bodies){
+      if(b.mode!=='rigid'||Math.abs(b.c[1]-P.y)>P.r+3)continue;const d=reachOf([[b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.7]]);if(d>P.r)continue;const q=blow(b.c[0],b.c[2],b.m,Math.max(0,d));if(q.v+q.up<.5)continue;
+      for(const [i,n] of [[0,q.nx],[2,q.nz]]){const now=b.v[i],want=n*q.v;b.v[i]=Math.abs(want)>Math.abs(now)||want*now<0?now*.25+want:now;}b.v[1]=Math.max(b.v[1],q.up);turn(b,q);b.asleep=false;b.still=0;b.age=0;if(!P.pull&&b.m>40)out.hits.push({kind:'wreck',speed:q.v});
+    }
+    for(const t of things){
+      if(Math.abs(t.y-P.y)>P.r+2||MASS[t.kind]===Infinity||P.only&&!P.only(t))continue;
+      const d=reachOf(circles(t.x,t.z,t.h,t.kind==='parked'?'car':t.kind,t.len,t.he));if(d>P.r)continue;
+      const m=MASS[t.kind]??t.m,q=blow(t.x,t.z,m,Math.max(0,d)),hard=q.v+q.up*.5;
+      if(t.kind==='prop'){
+        if(hard<t.hold||hard<.6){if(hard>1.5)out.hits.push({kind:'prop',name:t.name,speed:hard,stood:true});continue;}
+        out.remove.push(t.ref);out.hits.push({kind:'prop',name:t.name,speed:hard,x:t.x,y:t.y,z:t.z,ref:t.ref,m:t.m});
+        if(t.hinge){const f=hinge('prop',t.x,t.y,t.z,t.h,q.nx,q.nz,clamp(hard/t.hinge*.8,.4,6),{L:t.hinge});f.prop=t.ref;f.m=t.m;out.spawn.push(f);continue;}
+        const b=rigid('prop',t.x,t.y,t.z,t.h,{he:t.he,m:t.m,round:t.round,soft:t.soft});b.prop=t.ref;b.v=[q.nx*q.v,q.up,q.nz*q.v];turn(b,q);out.spawn.push(b);continue;
+      }
+      if(t.kind==='lamp'){
+        if(hard<LAMP_SNAP*2){if(hard>1.5)out.hits.push({kind:'lamp',speed:hard,stood:true});continue;}
+        out.remove.push(t.ref);out.hits.push({kind:'lamp',speed:hard});out.spawn.push(hinge('lamp',t.x,t.y,t.z,t.h,q.nx,q.nz,clamp(hard/7,.4,2.6),{variant:t.variant}));continue;
+      }
+      if(hard<(t.kind==='person'?1:.8))continue;
+      const person=t.kind==='person',b=rigid(person?'person':'car',t.x,t.y,t.z,t.h,person?{variant:t.variant,phase:-1.45}:{variant:t.variant,slope:t.slope});
+      b.v=[(t.vx||0)*.4+q.nx*q.v,q.up,(t.vz||0)*.4+q.nz*q.v];turn(b,q);out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:hard,variant:t.variant});out.spawn.push(b);
+    }
+    return out;
+  }
   /* PILE-UPS (2.7). What has been struck strikes in its turn. foot() is how a body lies in plan, whichever way up it is. */
   function foot(b){
     const A=[0,1,2].map(i=>({x:b.R[i]*b.he[i],y:b.R[3+i]*b.he[i],z:b.R[6+i]*b.he[i]})),L=A.reduce((a,q)=>Math.hypot(q.x,q.z)>Math.hypot(a.x,a.z)?q:a),long=Math.hypot(L.x,L.z),h=Math.atan2(L.z,L.x);
@@ -326,5 +361,5 @@
     }
     return {bodies,add,update,clear:()=>bodies.length=0};
   }
-  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
+  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
 });

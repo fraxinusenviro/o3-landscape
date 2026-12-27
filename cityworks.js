@@ -163,7 +163,7 @@
     }
     c = { list: out.slice(0, -1).map((o) => (o.i.length ? { ...o.b, verts: new Float32Array(o.v), indices: new Uint32Array(o.i) } : null)), rest: out[L.length] }; cut.set(p, c); return c;
   }
-  const NEAR_NAMES = { goat: 'goat', capybara: 'capybara', platypus: 'platypus', axolotl: 'axolotl', bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
+  const NEAR_NAMES = { ...Object.fromEntries(BEASTS.IDS.map((k) => [k, k])), bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
   /** What stands within r of (x, z) and can be knocked, for cityphysics.js collide(); foot(x, z): the ground. */
   function near(g, x, z, r, foot) {
     const P = plan(g), out = []; if (!P) return out;

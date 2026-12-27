@@ -50,6 +50,8 @@ games/
     chase.js                 the wardens and those who follow: when they come, how they look for you (pure; test/pigeonanswer.test.js)
     strange.js               what happens as resonance goes up, and when (pure)
     answer.js                shows what those two decide
+    mayhem.js                one's fists and the six powers (test/pigeonmayhem.test.js)
+    pets.js                  the animals that come along, and what each is good for (test/pigeonpets.test.js; their bodies: beastmodels.js in the root)
     track.js                 the raceway hidden outside every city: where it goes, its road and what stands there, laps, the pigeons' pace (pure; test/pigeonrace.test.js)
     racing.js                race mode: what the raceway does to the screen and to the rest of the game
     photo.js                 the old photographs, with the player's own figure in them (no GL; made when first looked at)

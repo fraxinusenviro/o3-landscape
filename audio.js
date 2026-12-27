@@ -101,7 +101,7 @@
 // Keep a single kill switch for builds that deliberately omit audio.
 const OZONE_AUDIO_OFF = false;
 if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
-  window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, mute: () => true, level: () => 0, footstep() {}, call() {} };
+  window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, effect() {}, mute: () => true, level: () => 0, footstep() {}, call() {} };
 } else if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
   'use strict';
   const M = window.OzoneSound, AC = window.AudioContext || window.webkitAudioContext, $a = (id) => document.getElementById(id);
@@ -403,7 +403,16 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   wire();
   // A find in Botany Blast: a repeat (0), a new species (1), a rare one or the end of the game (2). Three low ones that do not agree (3): something is not right (Pigeon City).
   function chime(kind) { if (!ctx || !SND.on || SND.muted) return; if (kind === 3) { [98, 104, 147].forEach((f, k) => tone(f, f * .97, ctx.currentTime + .01 + k * .35, 3.2, .16, N.fx, 'sine')); return; } const t = ctx.currentTime + 0.01, notes = kind === 2 ? [784, 988, 1175, 1568] : kind === 1 ? [880, 1319] : [660]; notes.forEach((f, k) => tone(f, f, t + k * 0.09, kind === 2 ? 0.5 : 0.28, 0.22, N.fx, 'sine')); }
-  window.OzoneAudio = { state: SND, travel, impact, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } resume(); }
+  /** Single noises of a game's own (Pigeon City's mayhem and pets, 3.0). */
+  const EFFECT = {
+    swing: (t, o) => burst(t, .16, .22, 'bandpass', 500, 1700, 1.2, o), blow: (t, o) => { burst(t, .12, .6, 'lowpass', 900, 160, .7, o); tone(150, 52, t, .16, .5, o, 'sine'); },
+    boom: (t, o) => { burst(t, 1.5, .8, 'lowpass', 700, 60, .6, o); tone(72, 26, t, 1.2, .8, o, 'sine'); }, fall: (t, o) => tone(1500, 260, t, 2, .1, o, 'sine'),
+    portal: (t, o) => { for (const [f, d] of [[110, 0], [165, .06], [233, .14]]) tone(f, f * 2.02, t + d, 1.7, .13, o, 'sawtooth'); burst(t, 1.6, .2, 'bandpass', 260, 2600, 2, o); },
+    wind: (t, o) => burst(t, 2.6, .34, 'bandpass', 220, 640, .8, o, .6), moon: (t, o) => [330, 494, 740, 988].forEach((f, k) => tone(f, f * 1.03, t + k * .16, 1.4, .1, o, 'sine')), hooves: (t, o) => { for (let k = 0; k < 16; k++) burst(t + k * .085 + Math.random() * .04, .07, .3, 'lowpass', 420, 120, .8, o); },
+    coo: (t, o) => { for (const k of [0, .42, .95]) tone(88, 66, t + k, k ? .5 : .3, .5, o, 'triangle', [9, 7]); }, honk: (t, o) => { for (const k of [0, .19]) { tone(430, 330, t + k, .15, .3, o, 'sawtooth'); tone(610, 480, t + k, .15, .14, o, 'square'); } }, spit: (t, o) => burst(t, .12, .3, 'highpass', 1800, 3800, .8, o), hiss: (t, o) => burst(t, .9, .3, 'highpass', 2600, 1600, .6, o), pet: (t, o) => [523, 659, 880].forEach((f, k) => tone(f, f * 1.02, t + k * .08, .24, .16, o, 'triangle')),
+  };
+  function effect(name) { if (ctx && enabled() && EFFECT[name]) EFFECT[name](ctx.currentTime + .01, N.fx); }
+  window.OzoneAudio = { state: SND, travel, impact, effect, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } resume(); }
     else if (ctx) set(N.master.gain,0,.008);
     window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s) => { if (ctx) footstep(s || 'grass', 1); }, call: (n) => { if (ctx && CALLS[n]) CALLS[n](ctx.currentTime + 0.05, spot(0.6)); } };
 })();

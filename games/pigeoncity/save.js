@@ -1,21 +1,21 @@
 /* PIGEON CITY — SAVED GAMES. On this device (localStorage): the last picture of a game every so often and two older ones, for the
- * story and for the random cities each; three slots one fills oneself; and a file, to keep or to take to another device. A saved game
+ * story, for the random cities and for free play each; three slots one fills oneself; and a file, to keep or to take to another device. A saved game
  * is what one did, not the city: the same numbers make the same city again. Pure but for the storage it is given.
  *   const K = PigeonSave.create(localStorage)
  *   K.auto(game) · K.put('slot1', game) · K.get(id) · K.list() → newest first [{ id, auto, …head }] · K.latest() · K.drop(id) · K.shelve('story')
  *   PigeonSave.toText(game), fromText(text) → game, or throws what is wrong with it, in words
- * game: { v, version, when, mode: 'story' | 'random', params (random), cross, wild, who, ride, at: { x, z, y, yaw, mode, boom, vehicle }, quest, seen, score, head } */
+ * game: { v, version, when, mode: 'story' | 'random' | 'free', params (random, free), cross, wild, who, ride, at: { x, z, y, yaw, mode, boom, vehicle }, quest, seen, score, mayhem, pets, head } */
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonSave = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
   const V = 1, PRE = 'pigeoncity.save.', KEEP = 4 * 60e3, SLOTS = ['slot1', 'slot2', 'slot3'];
-  const ok = (g) => !!(g && typeof g === 'object' && g.v === V && (g.mode === 'story' || g.mode === 'random' && g.params && Number.isFinite(g.params.seed) && g.params.island) && g.quest && typeof g.quest === 'object' && g.at && Number.isFinite(g.at.x) && Number.isFinite(g.at.z));
+  const ok = (g) => !!(g && typeof g === 'object' && g.v === V && (g.mode === 'story' || (g.mode === 'random' || g.mode === 'free') && g.params && Number.isFinite(g.params.seed) && g.params.island) && g.quest && typeof g.quest === 'object' && g.at && Number.isFinite(g.at.x) && Number.isFinite(g.at.z));
   function create(store) {
     const read = (id) => { try { const g = JSON.parse(store.getItem(PRE + id)); return ok(g) ? g : null; } catch (e) { return null; } };
     const write = (id, g) => { try { store.setItem(PRE + id, JSON.stringify(g)); return true; } catch (e) { return false; } };
     const get = (id) => read(id), put = (id, g) => write(id, { ...g, v: V }), drop = (id) => { try { store.removeItem(PRE + id); } catch (e) { /* not there */ } };
     /** The newest is written over; what it was moves back a place once it is some minutes older than the one behind it. */
     function auto(g) { const k = g.mode + '.', a = read(k + 0), b = read(k + 1); if (a && (!b || a.when - b.when > KEEP)) { if (b) write(k + 2, b); write(k + 1, a); } return put(k + 0, g); }
-    function list() { const out = []; for (const m of ['story', 'random']) for (let i = 0; i < 3; i++) out.push([m + '.' + i, true]); for (const s of SLOTS) out.push([s, false]); return out.map(([id, au]) => { const g = read(id); return g && { id, auto: au, back: au ? +id.slice(-1) : 0, when: g.when, mode: g.mode, head: g.head || {}, version: g.version }; }).filter(Boolean).sort((p, q) => q.when - p.when); }
+    function list() { const out = []; for (const m of ['story', 'random', 'free']) for (let i = 0; i < 3; i++) out.push([m + '.' + i, true]); for (const s of SLOTS) out.push([s, false]); return out.map(([id, au]) => { const g = read(id); return g && { id, auto: au, back: au ? +id.slice(-1) : 0, when: g.when, mode: g.mode, head: g.head || {}, version: g.version }; }).filter(Boolean).sort((p, q) => q.when - p.when); }
     /** Before another story is begun: the last one, if only the autosaves have it, goes into a free slot. → false when there is none. */
     function shelve(mode) { const q = list().find((k) => k.mode === mode); if (!q || !q.auto) return true; const free = SLOTS.find((k) => store.getItem(PRE + k) == null); return !!free && put(free, read(q.id)); }
     return { get, put, drop, auto, shelve, list, latest: (mode) => list().find((q) => !mode || q.mode === mode) || null, slots: SLOTS };

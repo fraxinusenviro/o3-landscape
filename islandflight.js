@@ -931,7 +931,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','ruin','blast'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','ruin','blast'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1204,7 +1204,8 @@
      * in are made again without it. Each body is drawn by its own rotation (the tilt uniform). */
     const PH=root.OzoneCityPhysics,I3=[1,0,0,0,1,0,0,0,1];
     gl.uniformMatrix3fv(U.tilt,false,I3);
-    const loose=PH?PH.world({ground:(x,z)=>surface.sample(x,z).y,wall:surface.wallHit}):null;
+    const air0={ground:(x,z)=>surface.sample(x,z).y,wall:surface.wallHit}; // .g: another gravity, while a game wants one
+    const loose=PH?PH.world(air0):null;
     // TYRE TRACKS (2.2, tiretracks.js): where the driven vehicle's wheels go off the pavement they leave their print, laid once
     // a frame here and drawn over the ground in render().
     const TRK=root.OzoneTracks||null,treads=TRK?TRK.trail():null;
@@ -1295,6 +1296,13 @@
       const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:0,half:[.36,.36],mass:170,zest:(g.city?.settings?.mayhem||0)/100},things,[]);if(!r.spawn.length)return;
       for(const ref of r.remove)if(ref.prop)broken(ref);else life.remove(ref);
       loose.add(r.spawn);startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.12);render.onHits(r.hits,'walk');
+    }
+    /** A blow or a blast of a game's (cityphysics.js burst): q as there, and by (what onHits is told it was), quiet (it makes no noise). → what was struck. */
+    function strike(q){
+      if(!loose)return [];const y=q.y??groundY(q.x,q.z),things=life?life.near(q.x,q.z,q.r+7):[];if(works)things.push(...WK.near(g,q.x,q.z,q.r+3,groundY));
+      const r=PH.burst({...q,y},things,loose.bodies);for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);loose.add(r.spawn);
+      if(r.hits.length){startle=Math.max(startle,q.quiet?8:18+q.r);if(!q.quiet)root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),Math.min(.35,.06+(q.v||0)*.012));render.onHits?.(r.hits,q.by||'power');}
+      return r.hits;
     }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     function collide(ctl,dt){
@@ -1485,30 +1493,30 @@
       car.d=car.d==null||car.far!==far?d:d<car.d?car.d+(d-car.d)*(1-Math.exp(-14*dt)):car.d+(d-car.d)*(1-Math.exp(-2.2*dt));car.far=far;return car.d;
     }
     /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
-    function drawCitizen(k,B,foot,state,stance=0){
+    function drawCitizen(k,B,foot,state,stance=0,fist=null){
       const who=crowd&&crowd.on&&crowd.people[k];
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
-      gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);
+      gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
       if(!who){ // not read yet, or this device cannot: the drawn person stands in, so that the player is never missing
         if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
-        gl.uniformMatrix3fv(U.tilt,false,I3);return;
+        gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);return;
       }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
       if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
-      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);
+      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);
     }
-    const stride={};
+    const stride={},NOHOLD=new Float32Array(12);
     function walkCitizen(s,time){
       if(stride.t!==time){
         const dt=stride.t==null?0:(time-stride.t)/1000,dx=s.x-stride.x,dz=s.z-stride.z,moved=dt>0?Math.hypot(dx,dz):0;
         if(!dt||dt>.25||stride.h==null)stride.h=s.yaw;
-        else if(s.stance){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-16*dt));} // one who is armed faces where they aim
+        else if(s.stance||s.fist){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-16*dt));} // one who is armed faces where they aim
         else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-12*dt));}
         const v=dt>0&&dt<.25?moved/dt:0;stride.v=(stride.v||0)+(v-(stride.v||0))*Math.min(1,dt*10);
         if(stride.v>.25){const fast=Math.min(1,Math.max(0,(stride.v-2)/6));stride.p=((stride.p||0)+moved*6.2831853/(1.46+2.2*fast))%6.2831853;}else stride.p=0;
         stride.x=s.x;stride.z=s.z;stride.t=time;
       }
-      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.stance||0);
+      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist);
     }
     // A game's own figure (play.figure: a figure.js entry, with `over`, the clips it lays on the gait, and `slots`, the joints
     // whose places it wants): posed before the game's frame, so what it puts in a hand is drawn where the hand is this frame.
@@ -1981,7 +1989,7 @@
     }
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
+    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
   let activeDialog=null;
@@ -1993,7 +2001,9 @@
    *  Deadfall's (2.13): ruin (0–1: the town let go, islandtravel.js wild and the shader's `ruin`), aim (the view is the way one faces: no
    *  going round the player), modes (those offered), can(mode, s) → false refuses a change. The renderer takes render.led (people the game
    *  moves, the dead among them), render.emitters (its fires and smoke), render.hands (what is held before the eye: hands.js) and
-   *  render.blast (the light of a shot, 0 to 1); s.shoulder sets the eye to one side of the player. */
+   *  render.blast (the light of a shot, 0 to 1); s.shoulder sets the eye to one side of the player.
+   *  Pigeon City's (3.0): render.strike (a blow or a blast), render.take(ref) (a piece of the furniture is gone), render.air.g (another
+   *  gravity), s.fist (28 numbers: how the player's arms, trunk and feet are held; citizens.js uTalk, uHold), adopt(o) → whether that animal can be asked along. */
   function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
@@ -2381,10 +2391,10 @@
     const folk=root.OzoneCityPeople,life=render.life;let near=null,chat=null;
     if(folk&&life&&g.city){
       const box=$('.talk'),call=$('.talk-open'),COLOURS=['red','blue','cream','black','green','yellow','purple','grey'];
-      const BE=root.OzoneCityBeasts,who=o=>o.who||(o.who=o.beast?BE.meet(o.beast,o.u):CZ&&o.cast>=0?CZ.persona(folk.meet(g.city,o.u||0,o.role,CZ.CAST[o.cast].sex),o.cast):folk.meet(g.city,o.u||0,o.role));
+      const BE=root.OzoneCityBeasts,who=o=>o.who||(o.who=o.beast?BE.meet(o.beast,o.u,{adopt:!!play?.adopt?.(o)}):CZ&&o.cast>=0?CZ.persona(folk.meet(g.city,o.u||0,o.role,CZ.CAST[o.cast].sex),o.cast):folk.meet(g.city,o.u||0,o.role));
       const face=root.OzoneCityPortrait;let figure=null;
       const TALK_ICONS={"how":"<circle cx=\"12\" cy=\"7.6\" r=\"4\"/><path d=\"M4.4 20.5c0-4.4 3.2-6.6 7.6-6.6s7.6 2.2 7.6 6.6\"/>","work":"<rect x=\"3\" y=\"7.2\" width=\"18\" height=\"12.6\" rx=\"2\"/><path d=\"M8.6 7V5.4c0-.9.6-1.5 1.5-1.5h3.8c.9 0 1.5.6 1.5 1.5V7M3 12.6h18M12 11.4v2.6\"/>","town":"<path d=\"M2.6 19.5 9 9.2l3.6 5.6 2.6-3.6 6.2 8.3zM15.6 7.4l1.8-1.8 1.8 1.8M19 4.4l1.4-1.3 1.4 1.3\"/>","way":"<path d=\"M21 3.2 2.8 10.6l7.2 3 3 7.2zM10 13.6 21 3.2\"/>","tale":"<path d=\"M3 5h14.6v14H5.2A2.2 2.2 0 0 1 3 16.8zM17.6 9H21v7.9a2.1 2.1 0 0 1-3.4 1.6M6 8.3h4v3.8H6zM12.6 8.5h2.3M12.6 11.8h2.3M6 15.4h8.9\"/>","kind":"<path d=\"M8.4 3.6 2.5 6.8l2 4.3 2.7-1v10.3h9.6V10.1l2.7 1 2-4.3-5.9-3.2c-.6 1.5-1.9 2.3-3.6 2.3S9 5.1 8.4 3.6z\"/>","rude":"<path d=\"M7.2 13.4V6.3a1.4 1.4 0 0 1 2.8 0v4.7M10 10.6V4.4a1.4 1.4 0 0 1 2.8 0v6.2M12.8 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.2M15.6 11.8V8a1.4 1.4 0 0 1 2.8 0v6.4c0 3.9-2.4 6.4-6 6.4-2.7 0-4.3-1.2-5.5-3.3l-2.7-4.6a1.4 1.4 0 0 1 2.3-1.5l.7 1\"/>","bye":"<path d=\"m2.5 7.5 3.2-1.7 4 1.4L12 6.4l2.9.4 3.6-1 3 1.7M2.5 15.2l2.3.3 5 4.2c.9.7 1.8.6 2.4-.1M21.5 15.2l-2.7.2M12 6.4 8.3 10.3c-.5 1.7 1.6 2.5 3.1 1.1l1.5-1.3 5.9 5.3c1 1.2-.5 2.7-1.7 1.7M12.9 14.9l2.7 2.5c1 1-.4 2.5-1.5 1.7M11 17l1.7 1.5\"/>","story":"<path d=\"M12 6.200C10 4.700 7 4.200 3 4.500v14c4-.3 7 .2 9 1.700 2-1.500 5-2 9-1.700v-14c-4-.3-7 .2-9 1.700zM12 6.200v14\"/>","day":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2.200M12 18.800V21M3 12h2.200M18.800 12H21M5.600 5.600l1.600 1.600M16.800 16.800l1.600 1.600M5.600 18.400l1.600-1.600M16.800 7.200l1.600-1.600\"/>","help":"<path d=\"M3.500 11.200 12 4l8.500 7.200M5.800 9.500V20h12.400V9.500\"/><path d=\"M12 17.300c-2-1.300-2.900-2.300-2.900-3.500 0-1.700 2.200-2.100 2.900-.6.7-1.500 2.900-1.100 2.900.6 0 1.200-.9 2.200-2.900 3.500z\"/>","give":"<rect x=\"3.500\" y=\"9\" width=\"17\" height=\"4\"/><path d=\"M5 13v7.500h14V13M12 9v11.500M12 9C9 9 6.800 8 6.800 6.200c0-2.600 4.200-2.600 5.200 2.800 1-5.400 5.200-5.400 5.200-2.800C17.200 8 15 9 12 9z\"/>","sight":"<path d=\"M12 21c-4.400-4.600-6.600-8-6.600-11a6.600 6.600 0 0 1 13.200 0c0 3-2.200 6.400-6.600 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.400\"/>","on":"<path d=\"M4 5h16v11h-8.500L7 20v-4H4zM8 9h8M8 12h5\"/>","back":"<path d=\"M9.500 5.500 4 11l5.500 5.500M4 11h10a6 6 0 0 1 6 6v1.500\"/>"};
-      TALK_ICONS.pet=TALK_ICONS.rude;
+      TALK_ICONS.pet=TALK_ICONS.rude;TALK_ICONS.adopt='<path d="M12 20.4C5.6 16 3.4 12.6 3.4 9.4a4.4 4.4 0 0 1 8.6-1.4 4.4 4.4 0 0 1 8.6 1.4c0 3.2-2.2 6.6-8.6 11z"/>';
       let sights=null;
       const place=(o,x,z)=>{
         if(!sights){

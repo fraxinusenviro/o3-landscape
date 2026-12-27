@@ -154,6 +154,7 @@
    * leg follows it: hip, knee and ankle are solved for. */
   const GLSL = `
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
+  uniform vec4 uHold[3]; // the player's own, over whatever the legs are doing (3.0): foot (ahead, up, toe), on: 1 the arms and trunk, 2 the feet as well | other foot, lean | drop, spread, —, —
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
   float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
   float gStance=0.; // how one who is armed holds what they carry (a game's; islandflight.js sets it): 1 low and ready, 2 aimed, 3 raised to strike
@@ -189,8 +190,9 @@
       for(int s=0;s<2;s++){float w=sin(now*1.1+v+float(s));gArm[s]=sit?1.02+.02*w:.02*w;gFore[s]=sit?.42:.14+.03*w;if(sit)gOut[s]=.05;}
       gNod=sit?.08:.02*sin(now*.9+v);gLook=.42*sin(now*.31+v*2.)*smoothstep(.1,.7,abs(sin(now*.17+v)));
       if(state<-1.4&&state>-1.5){ // thrown
-        gArm[0]=1.5;gFore[0]=.5;gOut[0]=.9;gArm[1]=-.7;gFore[1]=.8;gOut[1]=.7;gNod=.2;gLook=0.;
-        leg(0,ankle+vec2(.36,.2),.1);leg(1,ankle+vec2(-.42,.16),-.7);
+        float air=smoothstep(.25,.75,(state+1.5)*10.),w=now*11.+v*5.; // all four going while in the air (-1.41), limp where they lie (-1.49; cityphysics.js)
+        gArm[0]=mix(.35,1.5+.7*sin(w),air);gFore[0]=mix(.3,.5+.3*sin(w*1.3),air);gOut[0]=mix(.75,.9,air);gArm[1]=mix(-.2,-.4+.8*sin(w+2.),air);gFore[1]=mix(.55,.8,air);gOut[1]=mix(.45,.7,air);gNod=mix(-.12,.2,air);gLook=mix(.5,0.,air);
+        leg(0,ankle+mix(vec2(.1,.02),vec2(.36+.12*sin(w),.2),air),mix(-.35,.1,air));leg(1,ankle+mix(vec2(-.02,.16),vec2(-.42+.14*sin(w+1.5),.16),air),mix(-.5,-.7,air));
       }
       if(ride){ // astride a machine: the feet on its pegs, the hands on its grips
         gDrop=hip.y-.58;gLean=-.24;gNod=.12;gLook=0.;gApart=.2;leg(0,ankle+vec2(.26,0.),0.);leg(1,ankle+vec2(.26,0.),0.);
@@ -211,6 +213,11 @@
       if(gStance<1.5){gArm[0]=.5;gFore[0]=1.05;gIn[0]=.3;gArm[1]=.8;gFore[1]=.8;gIn[1]=.6;}
       else if(gStance<2.5){gArm[0]=1.44;gFore[0]=.06;gIn[0]=.16;gArm[1]=1.34;gFore[1]=.26;gIn[1]=.5;gLean-=.05;gNod=.05;}
       else{gArm[0]=2.55;gFore[0]=.7;gOut[0]=.18;gArm[1]=.55;gFore[1]=.7;gLean-=.1;}
+    }
+    if(uHold[0].w>.5){ // fists up, a blow, a kick: the trunk and the arms are held over the walk; the legs too, once they are planted
+      for(int k=0;k<2;k++){gArm[k]=uTalk[k].x;gFore[k]=uTalk[k].y;gIn[k]=uTalk[k].z;gOut[k]=uTalk[k].w;}
+      gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;gLean=uHold[1].w;
+      if(uHold[0].w>1.5){gDrop=uHold[2].x;gApart=uHold[2].y;gRoll=gSway=0.;leg(0,ankle+uHold[0].xy,uHold[0].z);leg(1,ankle+uHold[1].xy,uHold[1].z);}
     }
   }
   void bone(int k,inout vec3 q,inout vec3 n){

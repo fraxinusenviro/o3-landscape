@@ -1,0 +1,32 @@
+/* node --test test/pigeonpets.test.js — Pigeon City's pets (3.0): asked along, following, good for something, kept in the saved game. */
+const test = require('node:test'), assert = require('node:assert/strict'); const T = require('../games/pigeoncity/pets.js'), BE = require('../citybeasts.js'), PEOPLE = require('../citypeople.js'), Save = require('../games/pigeoncity/save.js'), I = require('../island.js'), C = require('../city.js'), City = require('../games/pigeoncity/pigeon.js'), Score = require('../games/pigeoncity/score.js');
+const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+function world(o = {}) { const said = []; let saves = 0; const q = { movers: [], rnd: seeded(5), g: { city: null, props: [] }, s: { x: 0, z: 0, yaw: 0, mode: 'walk' }, mayhem: { rate: 1 }, S: { more: 1 }, chase: { ease: 1, grip: 1, state: 'calm', men: [], cars: [] }, y: () => 0, free: () => true, foes: () => [], lying: () => null, adopted: (e) => said.push(e), save: () => saves++, note() {}, pay() {}, fell() {}, repel() {}, bubble() {}, vars: { mayhem: 0, suspicion: 0 }, render: { take() {} }, roof: [1.6, 0], y0: () => 0, strike: () => [], give() {}, taken: () => false, secrets: () => [], ...o }; return { q, said, X: T.create(q), get saves() { return saves; } }; }
+const beast = (kind, i = 0) => ({ beast: kind, u: i / 13, prop: { x: 3 + i, z: 4, yaw: 0, kind }, who: BE.meet(kind, i / 13) });
+test('every kind is good for something, and says so', () => { for (const k of BE.IDS) { const g = T.GOOD[k]; assert.ok(g && g.word && g.say.length > 15 && g.v > 5, k); } assert.equal(Object.keys(T.GOOD).length, BE.IDS.length); });
+test('an animal can be asked along in a game that has pets, and answers; elsewhere the question is not there', () => {
+  for (const k of BE.IDS) { const has = (o) => { const p = BE.meet(k, .3, o), t = PEOPLE.talk(p, {}); return { t, i: t.choices.findIndex((c) => c.id === 'adopt') }; }; const a = has({ adopt: true }), b = has({}); assert.ok(a.i >= 0, k); assert.equal(b.i, -1, k); a.t.choose(a.i); assert.ok(a.t.line.length > 5 && !/undefined/.test(a.t.line), k); }
+});
+test('three walk with one, the others wait at home; one can be sent, called and let go', () => {
+  const w = world(), { X, said } = w; BE.IDS.slice(0, 5).forEach((k, i) => { const b = beast(k, i); X.asked(b); X.parted(b); }); assert.equal(X.list.length, 5); assert.equal(X.out.length, T.MOST); assert.equal(said.length, 5); assert.match(said[4].say, /waits at home/); assert.ok(w.saves >= 5);
+  const home = X.list.find((p) => !p.out); assert.equal(X.call(home, true), false); X.call(X.out[0], false); assert.equal(X.call(home, true), true); assert.equal(X.out.length, 3); X.release(home); assert.equal(X.list.length, 4); const other = beast('dog', 9); X.asked(other); X.parted(beast('dog', 8)); assert.equal(X.list.length, 4, 'only the one that was asked');
+  for (let i = X.list.length; i < T.HOME + 3; i++) { const b = beast('cat', i); X.asked(b); X.parted(b); } assert.equal(X.list.length, T.HOME); assert.equal(X.can(), false);
+});
+test('what they change while they are along, and no longer', () => {
+  const { q, X } = world(); for (const k of ['axolotl', 'penguin', 'cat']) { const b = beast(k); X.asked(b); X.parted(b); } assert.ok(q.mayhem.rate > 1 && q.S.more > 1 && q.chase.ease > 1); for (const p of [...X.list]) X.call(p, false); assert.deepEqual([q.mayhem.rate, q.S.more, q.chase.ease, q.chase.grip], [1, 1, 1, 1]); const b = beast('tortoise'); X.asked(b); X.parted(b); assert.ok(q.chase.grip < 1);
+});
+test('they keep behind one, and go round what is in the way', () => {
+  for (const yaw of [0, 1, 3]) for (let i = 0; i < 3; i++) { const q = T.slot(i, { x: 5, z: 5, yaw }); assert.ok((q.x - 5) * Math.sin(yaw) - (q.z - 5) * Math.cos(yaw) < -1); assert.ok(Math.hypot(q.x - 5, q.z - 5) < 4); }
+  const p = { x: 0, z: 0, yaw: 0 }, free = (x, z) => !(Math.abs(x) < 3 && z < -4 && z > -5); let d; for (let i = 0; i < 60 * 20; i++) { d = T.step(p, { x: 0, z: -12 }, 1 / 60, { free, v: 8, gait: 2 }); assert.ok(free(p.x, p.z)); if (d < .5) break; } assert.ok(d < .5, 'arrives: ' + d);
+});
+test('they come along for a walk, are not left behind, and pack into the saved game and out of it', () => {
+  const { q, X } = world(); for (const k of ['dog', 'goose', 'moose']) { const b = beast(k); X.asked(b); X.parted(b); } const me = { x: 0, z: 0, yaw: 0, up: 0, mode: 'walk', speed: 0 }; const go = (n) => { for (let i = 0; i < n; i++) { q.s.z = me.z -= 4 / 60; X.tick(1 / 60, me); } }; go(600); for (const p of X.out) assert.ok(Math.hypot(p.x - me.x, p.z - me.z) < 9, p.kind + ' ' + Math.hypot(p.x - me.x, p.z - me.z)); assert.ok(q.movers.length >= 3); assert.ok(q.movers.every((m) => Number.isFinite(m.x + m.y + m.z)));
+  q.s.x = me.x = 400; go(240); for (const p of X.out) assert.ok(Math.hypot(p.x - me.x, p.z - me.z) < 15, p.kind); const back = T.create({ ...q, movers: [], saved: JSON.parse(JSON.stringify(X.pack())) }); assert.deepEqual(back.list.map((p) => [p.kind, p.name, p.out]), X.list.map((p) => [p.kind, p.name, p.out])); assert.equal(T.create({ ...q, movers: [], saved: [{ kind: 'dragon' }, null, 7] }).list.length, 0); X.reset(); assert.equal(q.movers.length, 0);
+});
+test('free play is saved beside the others; the penguin counts on every point', () => {
+  const m = new Map(), K = Save.create({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }), g = { v: 1, version: '3', when: 5, mode: 'free', params: { seed: 4, island: 'x' }, quest: {}, at: { x: 1, z: 2 }, head: { title: 'F' }, pets: [{ kind: 'dog' }] }; assert.ok(K.put('free.0', g)); assert.equal(K.latest('free').mode, 'free'); assert.equal(K.latest('story'), null); assert.equal(K.get('free.0').pets[0].kind, 'dog'); assert.throws(() => Save.fromText(JSON.stringify({ game: 'Pigeon City', ...g, params: null })));
+});
+test('a city on an island: sea all round it, streets in it, the same each time', () => {
+  const p = City.dream(I, C, seeded(9), 'island'); assert.equal(p.island.city.setting, 'island'); assert.deepEqual(p, City.dream(I, C, seeded(9), 'island')); assert.notEqual(City.dream(I, C, seeded(9), 'coast').island.city.setting, 'island'); const g = I.generate(p); assert.ok(City.real ? City.real(g) : g.buildings.length > 350);
+  const h = g.H, n = g.n, sea = g.sea; let wet = 0, all = 0; for (let i = 0; i < n; i += 4) for (const k of [i, i * n, i * n + n - 1, (n - 1) * n + i]) { all++; if (sea[k] && h[k] < -2) wet++; } assert.equal(wet, all, 'sea on every side');
+});

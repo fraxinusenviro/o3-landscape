@@ -38,13 +38,13 @@
     const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const network=()=>g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
-      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!(r.access||RN.ACCESS[RN.kindOf(r)]).traffic,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
+      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!(r.access||(RN?RN.ACCESS[RN.kindOf(r)]:{traffic:!r.track})).traffic,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
     const R=network(),D=()=>g.city.detail||null,ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
     const meetings=()=>{ends.clear();R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});};meetings();
     // CLOSED ROADS (roadnet.js close): where on each road, in metres along it, one is stopped. Nobody starts there or turns in there; who comes
     // to it turns round. Read from the network the rest of the world shares, if there is one; a world nobody asks the way in makes none.
     let shutRev=0;function shut(){
-      const N=RN.peek(g);if(!N||N.rev===shutRev)return;shutRev=N.rev;for(const r of R)r.shut=null;
+      const N=RN&&RN.peek(g);if(!N||N.rev===shutRev)return;shutRev=N.rev;for(const r of R)r.shut=null;
       for(const c of N.closed.values()){const l=N.links[c.link],r=R[l.road];(r.shut||(r.shut=[])).push([l.at0+c.a,l.at0+c.b]);}nearAt=null;
       for(let k=cars.length-1;k>=0;k--){const c=cars[k];if((R[c.i].shut||[]).some(([a,b])=>c.s>a&&c.s<b))cars.splice(k,1);}
     }

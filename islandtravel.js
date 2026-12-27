@@ -721,6 +721,7 @@
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */
   function roadRoute(roads,x,z,destination){
+    if(!RN)return null; // a page without roadnet.js has no way to show
     const N=RN.of({roads}),R=N.route([x,z],{p:[destination.x,destination.z],link:null},{use:'tour',max:1e5});
     if(R.status!=='ok'&&R.status!=='here'||R.end.gap>60)return null;
     return {line:R.metres?R.line:[R.line[0]],length:R.metres,gap:R.start.gap};
@@ -834,7 +835,7 @@
         return startRoute(trip);
       }
       let best=Infinity,line=null;
-      for(const r of roads)if(RN.ACCESS[RN.kindOf(r)].tour){
+      for(const r of roads)if(RN&&RN.ACCESS[RN.kindOf(r)].tour){
         for(const reverse of [false,true]){
           const [x,z]=r.line[reverse?r.line.length-1:0];
           const d=Math.hypot(x-s.x,z-s.z);

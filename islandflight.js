@@ -2311,7 +2311,7 @@
     };
     $('.detail').onclick=()=>{full=!full;$('.detail').setAttribute('aria-pressed',String(full));};
     $('.fast').onclick=()=>{fast=!fast;sync();};
-    $('.tour').hidden=!g.roads.some(r=>root.OzoneRoadNet.ACCESS[root.OzoneRoadNet.kindOf(r)].tour);
+    $('.tour').hidden=!root.OzoneRoadNet||!g.roads.some(r=>root.OzoneRoadNet.ACCESS[root.OzoneRoadNet.kindOf(r)].tour);
     $('.tour').onclick=()=>{fast=false;clear();ctl.tour(g.roads,g.city?(g.city.tour||[0,4,1,3,2,0]).map(i=>g.centres[i]):null);if(s.mode==='drive'&&fleet)selectVehicle(s.vehicleId);sync();};
     const panel=$('.route-panel'),destination=$('.destination'),routeStart=$('.route-start');
     let planned=null,obstruction=null;

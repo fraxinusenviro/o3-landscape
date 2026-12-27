@@ -331,6 +331,9 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       o.kerb=o.kerbed&&o.deck===-Infinity&&o.water<=h?kerbLift(o.road):0;
       o.y+=o.kerb;
       o.wadeDepth=o.deck>=o.y?0:o.depth;
+      // The freeway (3.1, freeway.js): only for one who says how high they are (o.from: what they stand on): it goes over whoever does not.
+      o.free=null;
+      if(o.from!==undefined&&g.freeway){const q=g.freeway.deck(x,z,o.from);if(q&&q.y>o.y-1){o.free=q.part;o.deck=o.y=q.y;o.kerb=0;o.kerbed=false;o.paved=true;o.road=-3;o.wadeDepth=0;}}
       return o;
     }
     /* STREETS UP CLOSE (2.0): for a city, the sidewalk slab a kerb above the road with its kerb face and the slope at its
@@ -515,7 +518,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /** A sapling or a shrub between the trees, or null: a lattice of its own, half a cell off the trees'. */
     function sapling(i,j){
       const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
-      if(!U||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
+      if(!U||g.freeway&&g.freeway.strip(x,z,3.2)||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
       const y=land(x,z);
       if(y<=Math.max(0,g.lake[key(x,z)])+.12||soaked(x,z))return null;
       const plant=local(pick(U[3],mix(i,j,35))),low=PLANTS[plant][3]===false;
@@ -525,7 +528,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
     /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
     /** On the floor of something a game has laid there (games/pigeoncity/world.js settle: a camp with a floor, so many metres): nothing grows through it. */
-    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor);
+    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor)||!!g.freeway&&g.freeway.low(x,z,world.height(x,z));
     /** No tree grows out of a boulder: those of a square are asked for before its trees are. */
     function clearTrees(x,z,side){rock?.clear(x,z,side,standing,t=>broken.add(brokenKey(t.i,t.j)));}
     function standBlock(bi,bj){
@@ -565,6 +568,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       o.y=a.ground-.02;
       const w=wild(x,z),edge=a.kerbed||town?2.75:.75;
       o.clear=Math.min(a.road-(edge-(edge+3.6)*w*w),a.river-.35,(-a.depth-.05)*6);
+      if(g.freeway&&g.freeway.low(x,z,a.ground))o.clear=-1;
       const T=town&&name==='meadow'?hardscape(x,z)&&w<.5?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
       o.kind=-1;o.den=0;
       if(!T||a.depth>.4||a.road<-1.5-3*w||floored(x,z))return o;
@@ -614,6 +618,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const choose=pick,wildTree=t=>{const p=natural(t);return p===undefined?t:sized(t,p);};
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
+      if(g.freeway&&g.freeway.strip(x,z,3.6))return null;
       if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
@@ -780,7 +785,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    return {get freeway(){return g.freeway||null;},relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */
@@ -795,7 +800,10 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
   const FLIGHT_CLEARANCE=3,FLIGHT_CEILING=12000;
   function controller(surface,x,z){
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
-    const at=()=>surface.sample(s.x,s.z);
+    /** What is under the wheels or the feet is what lies at their height: on a freeway, or under it. */
+    const stands=()=>s.fall?s.fall.h:s.mode==='drive'?s.y-s.vehicle.eye[1]:s.mode==='walk'?s.y-EYE:s.y;
+    const look=(x,z,o={})=>{o.from=surface.freeway?stands():undefined;return surface.sample(x,z,o);};
+    const at=()=>look(s.x,s.z);
     s.vehicle={WB:3.57,half:[1.18,2.95],eye:[0,2.1,0],cam:[1.9,8.6],top:1.08};
     s.altitudeMode='asl';s.speedIndex=1;
     let vx=0,vz=0;
@@ -860,7 +868,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const segments=Math.ceil(Math.hypot(x-startX,z-startZ)/4);
       for(let i=1;i<segments;i++){
         const px=startX+(x-startX)*i/segments,pz=startZ+(z-startZ)*i/segments;
-        const ground=surface.sample(px,pz).y;
+        const ground=look(px,pz).y;
         safe=Math.max(safe,(surface.flightFloor?.(px,pz,ground)??ground)+FLIGHT_CLEARANCE);
       }
       let anticipate=safe;
@@ -868,7 +876,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       // before a ridge. Leave the selected altitude intact for open terrain.
       for(const time of [.18,.42,.8]){
         const px=clamp(x+vx*time,-surface.limit,surface.limit),pz=clamp(z+vz*time,-surface.limit,surface.limit);
-        const ground=surface.sample(px,pz).y;
+        const ground=look(px,pz).y;
         const top=surface.flightFloor?.(px,pz,ground)??ground;
         anticipate=Math.max(anticipate,top+FLIGHT_CLEARANCE);
       }
@@ -909,7 +917,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       if(line)startRoute(line);
     }
     function inspectRoute(line){
-      let [x,z]=line[0],height=surface.sample(x,z).y;
+      let [x,z]=line[0],height=look(x,z).y;
       let reason=groundCheck(x,z,true);
       if(reason)return {x,z,reason};
       for(let i=1;i<line.length;i++){
@@ -918,7 +926,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const count=Math.ceil(length/.35),step=length/count;
         for(let k=1;k<=count;k++){
           x=a+(u-a)*k/count;z=b+(v-b)*k/count;
-          const next=surface.sample(x,z).y;
+          const next=look(x,z).y;
           reason=groundCheck(x,z,true);
           if(reason||Math.abs(next-height)>.7*step+.0001)return {x,z,reason:reason||'Steep slope'};
           height=next;
@@ -959,7 +967,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       while(move>0){
         const step=Math.min(.35,move),[x,z]=route.point(route.progress+step);
         const reason=groundCheck(x,z,true);
-        if(reason||Math.abs(surface.sample(x,z).y-at().y)>.7*step+.0001){
+        if(reason||Math.abs(look(x,z).y-at().y)>.7*step+.0001){
           s.message=reason||'Steep slope';s.speed=0;stopTour();return s;
         }
         s.x=x;s.z=z;route.progress+=step;move-=step;
@@ -1004,7 +1012,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function roll(distance){s.spin+=distance/(s.vehicle?.WR||.5);}
     function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-NAV.MAX_LOCK,NAV.MAX_LOCK)-s.steer,-3*dt,3*dt);}
     function groundCheck(x,z,drive,moving=false){
-      const a=surface.sample(x,z);
+      const a=look(x,z);
+      if(a.free||s.fall||s.aloft&&a.y<stands()-.6)return ''; // up on the freeway there is only what stands on it (knock, around)
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
       if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
       if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
@@ -1015,7 +1024,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function place(x,z,altitude=150){
       stopTour();
       s.x=clamp(x,-surface.limit,surface.limit);s.z=clamp(z,-surface.limit,surface.limit);
-      s.bodyPitch=0;s.bodyRoll=0;s.eyeY=null;
+      s.bodyPitch=0;s.bodyRoll=0;s.eyeY=null;s.fall=null;s.aloft=false;s.sunk=0;
       s.mode='fly';s.y=clamp(at().y+altitude,at().y+FLIGHT_CLEARANCE,FLIGHT_CEILING);
       stopFlight();s.lifting=false;s.message='';s.pitch=-.42;
     }
@@ -1039,15 +1048,28 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const vx=s.speed*fx+s.slip*cs,vz=s.speed*fz+s.slip*sn;
       for(const along of [A,0,-A]){
         const px=nx+fx*along,pz=nz+fz*along;
-        let n=surface.wallHit?.(px,pz,R+.05),kind='wall',e=.22,t=null;
-        if(!n&&surface.rock){n=surface.rock.boulderHit(px,pz,R);if(n)kind='rock';}
-        if(!n&&surface.trunkHit){t=surface.trunkHit(px,pz,R+.1);if(t){const d=Math.hypot(px-t.x,pz-t.z)||1;n={nx:(px-t.x)/d,nz:(pz-t.z)/d,depth:R+.1-d};kind='tree';e=.3;}}
-        if(!n){ // too steep: the ground ahead climbs more than the vehicle can
-          const a=surface.sample(px,pz).y,b=surface.sample(px+fx*.5*Math.sign(s.speed||1),pz+fz*.5*Math.sign(s.speed||1)).y;
-          if(b-a>.38){const gx=surface.sample(px+.5,pz).y-surface.sample(px-.5,pz).y,gz=surface.sample(px,pz+.5).y-surface.sample(px,pz-.5).y,gl=Math.hypot(gx,gz)||1;n={nx:-gx/gl,nz:-gz/gl,depth:0};kind='slope';e=.05;}
+        let n=null,kind='wall',e=.22,t=null,scrub=.18;const up=surface.freeway&&!!look(px,pz).free;
+        if(surface.freeway){
+          // The freeway's edges. A guardrail gives, and turns one back along it; past what it holds (freeway.js breaks) it is torn from its posts.
+          const h=surface.freeway.rail(px,pz,R,stands());
+          if(h){
+            const vn=vx*h.nx+vz*h.nz,most=surface.freeway.breaks(s.vehicle.kg||s.vehicle.mass||2200);
+            if(h.kind==='guardrail'&&-vn>most){
+              const left=Math.max(4.5,Math.sqrt(vn*vn-most*most)),go=(vx*h.dx+vz*h.dz)*h.sense;surface.freeway.burst(h,Math.sign(go)*Math.ceil((Math.abs(go)/left*2.4+s.vehicle.half[1])/4));
+              impulse((-vn-left)*h.nx,(-vn-left)*h.nz,along*.12,.5);struck({type:'rail',broke:true,speed:-vn,x:px,z:pz,y:stands(),vx,vz});s.message='Through the guardrail';continue;
+            }
+            n=h;kind=h.kind;if(kind==='guardrail'){e=.12;scrub=.045;}else if(kind==='median'){e=.18;scrub=.08;}
+          }
+        }
+        if(!n&&!up)n=surface.wallHit?.(px,pz,R+.05);
+        if(!n&&!up&&surface.rock){n=surface.rock.boulderHit(px,pz,R);if(n)kind='rock';}
+        if(!n&&!up&&surface.trunkHit){t=surface.trunkHit(px,pz,R+.1);if(t){const d=Math.hypot(px-t.x,pz-t.z)||1;n={nx:(px-t.x)/d,nz:(pz-t.z)/d,depth:R+.1-d};kind='tree';e=.3;}}
+        if(!n&&!up&&!s.fall){ // too steep: the ground ahead climbs more than the vehicle can
+          const a=look(px,pz).y,b=look(px+fx*.5*Math.sign(s.speed||1),pz+fz*.5*Math.sign(s.speed||1)).y;
+          if(b-a>.38){const gx=look(px+.5,pz).y-look(px-.5,pz).y,gz=look(px,pz+.5).y-look(px,pz-.5).y,gl=Math.hypot(gx,gz)||1;n={nx:-gx/gl,nz:-gz/gl,depth:0};kind='slope';e=.05;}
         }
         if(!n)continue;
-        const vn=vx*n.nx+vz*n.nz;if(vn>=0&&kind!=='wall'&&kind!=='rock')continue;
+        const vn=vx*n.nx+vz*n.nz;if(vn>=0&&(kind==='tree'||kind==='slope'))continue;
         if(kind==='tree'&&-vn>breakSpeed(t)){
           surface.breakTree(t);
           const keep=clamp(.25+.025*t.h,.25,.75); // the share of the closing speed the stem takes
@@ -1056,13 +1078,13 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           continue;
         }
         if(vn<0){
-          const tx=vx-vn*n.nx,tz=vz-vn*n.nz,scrub=.18;
-          impulse(-(1+e)*vn*n.nx-scrub*tx,-(1+e)*vn*n.nz-scrub*tz,along,kind==='slope'?0:.1);
+          const tx=vx-vn*n.nx,tz=vz-vn*n.nz;
+          impulse(-(1+e)*vn*n.nx-scrub*tx,-(1+e)*vn*n.nz-scrub*tz,along,kind==='slope'?0:kind==='guardrail'?.05:.1);
           struck({type:kind,speed:-vn,x:px,z:pz,building:n.building||null});
         }
         // Out of the wall, and no further this frame.
         if(n.depth>0){s.x+=n.nx*Math.min(n.depth,.5);s.z+=n.nz*Math.min(n.depth,.5);}
-        s.message=kind==='wall'?'Hit a building':kind==='rock'?'Hit a boulder':kind==='tree'?'Hit a tree':'Too steep';
+        s.message=kind==='guardrail'?'Along the guardrail':kind==='median'?'Hit the barrier':kind==='pier'?'Hit the freeway\'s wall':kind==='wall'?'Hit a building':kind==='rock'?'Hit a boulder':kind==='tree'?'Hit a tree':'Too steep';
         return true;
       }
       return false;
@@ -1071,9 +1093,10 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
      *  lamp post, nor stay caught in a wall). */
     function around(nx,nz){
       if(!surface.touch)return [nx,nz];
+      const F=surface.freeway,up=F&&!!look(nx,nz).free;if(s.fall)return [nx,nz];
       const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
       for(let k=0;k<2;k++){
-        const c=surface.touch(nx,nz,.42)||surface.solids?.(nx,nz,.42);if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
+        const c=F&&F.rail(nx,nz,.34,stands())||!up&&surface.touch(nx,nz,.42)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
         nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
         // Met square on, a post is stepped round, to the side it is already the less on.
         if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
@@ -1085,7 +1108,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const PACE=.36;
     function stepUp(dx,dz){
       const l=Math.hypot(dx,dz);if(l<1e-9)return true;
-      return Math.abs(surface.sample(s.x+dx/l*PACE,s.z+dz/l*PACE).y-at().y)<=1.25*PACE;
+      return Math.abs(look(s.x+dx/l*PACE,s.z+dz/l*PACE).y-at().y)<=1.25*PACE;
     }
     /* DRIVING GOES IN STEPS OF ITS OWN, a sixtieth of a second each, so that a car stops and turns the same however fast the pictures come.
      * What is left of a frame waits for the next (owed; never more than a tenth of a second, so a long gap is no leap), and the picture is of
@@ -1134,15 +1157,15 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const P=setUp(),fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw),L=V.WB/2,TR=V.TR||1.6,rough=V.rough||0,Y=[0,0,0,0];
       let grip=0,top=0,here=null;
       for(let i=0;i<4;i++){
-        const a=i<2?L:-L,b=(i&1?TR:-TR)/2,x=s.x+fx*a-fz*b,z=s.z+fz*a+fx*b,q=surface.sample(x,z,under[i]);
+        const a=i<2?L:-L,b=(i&1?TR:-TR)/2,x=s.x+fx*a-fz*b,z=s.z+fz*a+fx*b,q=look(x,z,under[i]);
         const deck=q.deck>-Infinity,hard=deck||q.paved,e=deck?0:q.road;
         let off=clamp((e-.3)/P.verge,0,1);off*=off*(3-2*off);if(q.kerb>0)off*=.2;
-        const g=hard?1:.78+.12*rough,t=hard?26:17+3*rough;
+        const g=hard?1:.78+.12*rough,t=q.free?34:hard?26:17+3*rough; // a freeway is laid for speed
         grip+=(g+(.57+.33*rough-g)*off)/4;top+=(t+(P.soft+15*rough-t)*off)/4;
         Y[i]=q.y;
       }
       const high=Math.max(...Y);
-      if(high-Math.min(...Y)>1.2){here=surface.sample(s.x,s.z);if(here.deck>-Infinity)for(let i=0;i<4;i++)if(here.y-Y[i]>1.2)Y[i]=here.y;}
+      if(high-Math.min(...Y)>1.2){here=look(s.x,s.z);if(here.deck>-Infinity)for(let i=0;i<4;i++)if(here.y-Y[i]>1.2)Y[i]=here.y;}
       F.grade=clamp((Y[0]+Y[1]-Y[2]-Y[3])/2/V.WB,-.7,.7);F.bank=clamp((Y[1]+Y[3]-Y[0]-Y[2])/2/TR,-.6,.6);F.height=(Y[0]+Y[1]+Y[2]+Y[3])/4;
       F.grip=grip;F.top=top;F.x=s.x;F.z=s.z;F.yaw=s.yaw;F.tune=s.tune;F.vehicle=V;
       return F;
@@ -1187,7 +1210,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
-      if(drive)propel(input,dt);
+      if(s.fall)s.vPitch-=.9*dt; // in the air there is nothing to steer by
+      else if(drive)propel(input,dt);
       else{
         s.yaw+=dt*turn*1.65;
         const goal=input.brake?0:forward*max;
@@ -1205,8 +1229,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           let reason=Math.max(Math.abs(nx),Math.abs(nz))>surface.limit?'Ocean boundary':'';
           if(!reason){
             reason=groundCheck(nx,nz,drive,true);
-            const next=surface.sample(nx,nz);
-            if(!reason&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps&&(drive||!stepUp(nx-s.x,nz-s.z)))reason='Steep slope';
+            const next=look(nx,nz);
+            if(!reason&&!s.fall&&!(s.aloft&&!next.free)&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps&&(drive||!stepUp(nx-s.x,nz-s.z)))reason='Steep slope';
           }
           if(reason){s.message=reason;s.speed=0;s.slip=0;break;}
           const was=at().y;
@@ -1214,7 +1238,19 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           if(drive){roll(Math.sign(s.speed)*distance/steps);const up=at().y-was;if(Math.abs(up)>.06){s.vPitch+=up*Math.sign(s.speed)*1.6;s.shake=Math.min(1,s.shake+Math.abs(up)*.8);}}
         }
       }
-      const floor=at().y;
+      const under_=at(),floor=under_.y,eye_=drive?s.vehicle.eye[1]:EYE;
+      if(surface.freeway){ // off the edge of the freeway: down, as anything falls
+        if(!s.fall&&s.aloft&&s.y-eye_-floor>.6)s.fall={h:s.y-eye_,v:0,from:s.y-eye_};
+        s.aloft=!!under_.free;
+        if(s.sunk){s.sunk-=dt;s.speed*=Math.exp(-4*dt);s.slip*=Math.exp(-4*dt);if(s.sunk<=0){ // out of the water, and by the foot of the nearest ramp
+          s.sunk=0;let best=null,far=1e9;for(const r of surface.freeway.ramps){const q=surface.freeway.point(r.foot-r.end*1.5,r.side*r.out),d=Math.hypot(q[0]-s.x,q[1]-s.z);if(d<far){far=d;best=q;}}
+          if(best){s.x=best[0];s.z=best[1];s.y=surface.sample(s.x,s.z).y+eye_;s.speed=s.slip=0;s.eyeY=null;s.message='Fished out of the water';return s;}}}
+        if(s.fall){
+          s.fall.v-=9.81*dt;s.fall.h+=s.fall.v*dt;
+          if(s.fall.h>floor){s.y=s.fall.h+eye_;return s;}
+          const v=-s.fall.v;s.events.push({type:'landed',speed:v,drop:s.fall.from-floor,x:s.x,z:s.z});s.fall=null;if((under_.wadeDepth??under_.depth)>.8)s.sunk=1.8;s.shake=Math.min(1,.25+v*.07);if(drive){s.speed*=.62;s.vPitch+=v*.09;s.vRoll+=(Math.random()-.5)*v*.12;s.slip*=.5;s.message='Landed hard';}s.eyeY=null;
+        }
+      }
       s.y=floor+(drive?s.vehicle.eye[1]:EYE);
       return s;
     }

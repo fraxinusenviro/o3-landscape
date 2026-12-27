@@ -1202,7 +1202,9 @@
      * in are made again without it. Each body is drawn by its own rotation (the tilt uniform). */
     const PH=root.OzoneCityPhysics,I3=[1,0,0,0,1,0,0,0,1];
     gl.uniformMatrix3fv(U.tilt,false,I3);
-    const air0={ground:(x,z)=>surface.sample(x,z).y,wall:surface.wallHit}; // .g: another gravity, while a game wants one
+    const FW=()=>surface.freeway,probe={}; // the freeway (3.1): what is on it stands on it, what is under it does not
+    const floorAt=(x,z,from)=>{probe.from=FW()?from:undefined;return surface.sample(x,z,probe).y;},feet=s=>s.fall?s.fall.h:s.y-(s.mode==='drive'?s.vehicle.eye[1]:s.mode==='walk'?NAV.EYE:0);
+    const air0={ground:(x,z,y)=>FW()?floorAt(x,z,y):surface.sample(x,z).y,wall:(x,z,r,y)=>{const F=FW();if(F&&y!==undefined){const h=F.rail(x,z,r,y);if(h)return h;if(F.deck(x,z,y))return null;}return surface.wallHit?.(x,z,r);}}; // .g: another gravity, while a game wants one
     const loose=PH?PH.world(air0):null;
     // TYRE TRACKS (2.2, tiretracks.js): where the driven vehicle's wheels go off the pavement they leave their print, laid once
     // a frame here and drawn over the ground in render().
@@ -1228,9 +1230,9 @@
      * driver does, a moment late: step out in front of one and it may not stop in time. */
     let round=[],seenAt=[];const VEHICLE=new Set(['car','parked','bus','tram']),SEES=.85,RISE=.75;
     const soles=s=>s.y-NAV.EYE;
-    if(PH)surface.solids=(x,z,r)=>{const c=round.length||loose.bodies.length?PH.standing(x,z,surface.sample(x,z).y,r,round,loose.bodies):null;return c&&{nx:c.nx,nz:c.nz,depth:c.depth};};
+    if(PH)surface.solids=(x,z,r,y)=>{const c=round.length||loose.bodies.length?PH.standing(x,z,y??surface.sample(x,z).y,r,round,loose.bodies):null;return c&&{nx:c.nx,nz:c.nz,depth:c.depth};};
     const HOLD0=[.03,.16,0,.03,.03,.16,0,.03,0,0,0,0,.03,0,0,0,0,0,0,2,0,0,0,0,.01,0,0,0],HOLD1=[1.05,.25,.1,.1,1.05,.25,.1,.1,.35,0,0,0,.03,0,0,0,-.42,.03,-.95,2,.34,.02,0,-.95,.46,.05,0,0],rise=new Float32Array(28); // on one's feet; and on hands and one knee
-    const clear=(x,z)=>!surface.blocked(x,z,.45)&&!surface.trunk(x,z,.4)&&(surface.sample(x,z).wadeDepth||0)<.5&&!surface.solids(x,z,.42);
+    const clear=(x,z,y)=>FW()?.deck(x,z,y)?!FW().rail(x,z,.4,y)&&!surface.solids(x,z,.42,y):!surface.blocked(x,z,.45)&&!surface.trunk(x,z,.4)&&(surface.sample(x,z).wadeDepth||0)<.5&&!surface.solids(x,z,.42)&&!FW()?.rail(x,z,.4,surface.sample(x,z).y);
     /** They leave the ground: v [x, y, z] m/s; by: { kind, speed } what did it. */
     function throwWalker(s,v,by,body){
       if(!loose||s.mode!=='walk'||s.down)return false;
@@ -1240,7 +1242,7 @@
     function onFoot(s,dt,time){dt=Math.min(dt,.1);
       if(!PH)return;
       if(s.mode!=='walk'){round=[];seenAt=[];if(s.down){const i=loose.bodies.indexOf(s.down.b);if(i>=0)loose.bodies.splice(i,1);s.seeWalker=s.down.see;s.down=null;s.still=false;}return;}
-      round=life?life.near(s.x,s.z,17).filter(q=>VEHICLE.has(q.kind)):[];if(render.solid)round.push(...render.solid(s.x,s.z,17));
+      round=life?life.near(s.x,s.z,17).filter(q=>VEHICLE.has(q.kind)&&(!FW()||Math.abs(q.y-soles(s))<3.4)):[];if(render.solid)round.push(...render.solid(s.x,s.z,17));
       const D=s.down;
       if(!D){
         const c=PH.standing(s.x,s.z,soles(s),.4,round,loose.bodies);
@@ -1249,14 +1251,14 @@
         else if(c&&c.depth>0){const x=s.x+c.nx*Math.min(c.depth,.6),z=s.z+c.nz*Math.min(c.depth,.6);if(!surface.blocked(x,z,.35)){s.x=x;s.z=z;}} // a slow one pushes them along
       }else if(!D.up){
         const b=D.b;D.t+=dt;b.age=0;const v=Math.hypot(...b.v);D.rest=v<.7?D.rest+dt:0;
-        s.x=b.c[0];s.z=b.c[2];const g0=surface.sample(s.x,s.z).y,h=Math.max(g0+.75,Math.min(b.c[1]+.5,g0+30));D.y=D.y==null?s.y:D.y+(h-D.y)*Math.min(1,dt*9);s.y=D.y;
+        s.x=b.c[0];s.z=b.c[2];const g0=floorAt(s.x,s.z,b.c[1]),h=Math.max(g0+.75,Math.min(b.c[1]+.5,g0+30));D.y=D.y==null?s.y:D.y+(h-D.y)*Math.min(1,dt*9);s.y=D.y;
         if(D.t>1.3&&(b.asleep||D.rest>.55)||D.t>7){
-          let x=s.x,z=s.z;for(let r=0,ok=false;r<14&&!ok;r+=.5)for(let a=0;a<(r?12:1);a++){const X=b.c[0]+Math.cos(a*.5236)*r,Z=b.c[2]+Math.sin(a*.5236)*r;if(clear(X,Z)){x=X;z=Z;ok=true;break;}}
-          const i=loose.bodies.indexOf(b);if(i>=0)loose.bodies.splice(i,1);s.x=x;s.z=z;D.up=1e-4;
+          let x=s.x,z=s.z;for(let r=0,ok=false;r<14&&!ok;r+=.5)for(let a=0;a<(r?12:1);a++){const X=b.c[0]+Math.cos(a*.5236)*r,Z=b.c[2]+Math.sin(a*.5236)*r;if(clear(X,Z,b.c[1])){x=X;z=Z;ok=true;break;}}
+          const i=loose.bodies.indexOf(b);if(i>=0)loose.bodies.splice(i,1);s.x=x;s.z=z;D.up=1e-4;D.on=b.c[1];
         }
       }
       if(s.down&&s.down.up){ // onto a knee, and up
-        const D=s.down;D.up+=dt/RISE;const k=Math.min(1,D.up),e=k*k*(3-2*k),y=surface.sample(s.x,s.z).y+NAV.EYE;D.y+=(y-D.y)*Math.min(1,dt*7);s.y=D.y+(y-D.y)*e;for(let i=0;i<28;i++)rise[i]=HOLD1[i]+(HOLD0[i]-HOLD1[i])*e;rise[19]=2;s.fist=rise;
+        const D=s.down;D.up+=dt/RISE;const k=Math.min(1,D.up),e=k*k*(3-2*k),y=floorAt(s.x,s.z,D.on)+NAV.EYE;D.y+=(y-D.y)*Math.min(1,dt*7);s.y=D.y+(y-D.y)*e;for(let i=0;i<28;i++)rise[i]=HOLD1[i]+(HOLD0[i]-HOLD1[i])*e;rise[19]=2;s.fist=rise;
         if(k>=1){s.seeWalker=D.see;s.down=null;s.still=false;s.fist=null;render.onStruck?.({kind:'up'});}
       }
       seenAt.push([time,s.x,s.z]);while(seenAt.length>2&&time-seenAt[1][0]>SEES)seenAt.shift();
@@ -1328,7 +1330,7 @@
     const BEASTS=root.OzoneCityBeasts;
     /** In a game, someone on foot at a run knocks over who is in the way. */
     function barge(s){
-      if(!life||Math.abs(s.speed)<5)return;
+      if(!life||Math.abs(s.speed)<5||s.aloft)return;
       const things=life.near(s.x,s.z,3).filter(q=>q.kind==='person');if(works)things.push(...WK.near(g,s.x,s.z,3,groundY).filter(q=>BEASTS?.KINDS[q.name]));if(!things.length)return;
       const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:0,half:[.36,.36],mass:170,zest:(g.city?.settings?.mayhem||0)/100},things,[]);if(!r.spawn.length)return;
       for(const ref of r.remove)if(ref.prop)broken(ref);else life.remove(ref);
@@ -1341,6 +1343,10 @@
       if(r.hits.length){startle=Math.max(startle,q.quiet?8:18+q.r);if(!q.quiet)root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),Math.min(.35,.06+(q.v||0)*.012));render.onHits?.(r.hits,q.by||'power');}
       return r.hits;
     }
+    /** A guardrail torn open: what it was made of flies, and it is told. */
+    function railBreaks(e){
+      root.OzoneAudio?.impact?.(false,Math.min(.45,.2+e.speed*.015));startle=Math.max(startle,40);render.onHits?.([{kind:'rail',speed:e.speed}],'drive');if(!fx||!fx.sparks)return;for(let k=0;k<3;k++)fx.sparks(e.x+(Math.random()-.5)*2,e.y+.4+k*.2,e.z+(Math.random()-.5)*2);
+    }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     let walked=0,playerNow=null;
     function collide(ctl,dt){
@@ -1349,10 +1355,13 @@
       air(ctl.s,dt);
       if(!loose)return;
       const s=playerNow=ctl.s;
+      for(const e of s.events||[])if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03));startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
+        else if(e.type==='rail')railBreaks(e);
       for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);}
       if(s.mode==='drive'&&!s.touring){
-        const things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
-        const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,loose.bodies);
+        let things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
+        if(FW()){const y=feet(s);things=things.filter(q=>Math.abs(q.y-y)<3.4);} // not those on the street below, nor those overhead
+        const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,FW()?loose.bodies.filter(b=>b.c[1]>feet(s)-1.5):loose.bodies);
         if(r.hits.length){
           render.onHits?.(r.hits,'drive');
           root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt);
@@ -1369,10 +1378,10 @@
       onFoot(s,dt,walked);
       const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025));
       pileUp(s,dt);
-      obstacles=s.mode==='drive'?[[s.x,s.z,3]]:s.mode==='walk'&&PH?s.down?[[s.x,s.z,1]]:seenAt.length?[[seenAt[0][1],seenAt[0][2],.35]]:[]:[];
+      obstacles=s.aloft?[]:s.mode==='drive'?[[s.x,s.z,3]]:s.mode==='walk'&&PH?s.down?[[s.x,s.z,1]]:seenAt.length?[[seenAt[0][1],seenAt[0][2],.35]]:[]:[];
       if(render.keepOff)obstacles.push(...render.keepOff); // where a game has something going on in the road: [x, z, r]
-      for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
-      if(life?.sent)for(const c of life.sent)obstacles.push([c.x,c.z,2.6]); /* traffic waits for those a game drives */
+      for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)if(!(FW()&&b.mode==='rigid'&&b.c[1]-groundY(b.c[0],b.c[2])>3))obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
+      if(life?.sent)for(const c of life.sent)if(!c.deck)obstacles.push([c.x,c.z,2.6]); /* traffic waits for those a game drives */
       // Graphics of bodies that are gone.
       for(const [id,gfx] of looseGfx)if(!loose.bodies.some(b=>b.id===id)){for(const m of gfx){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);if(m.ib)gl.deleteBuffer(m.ib);}looseGfx.delete(id);}
     }
@@ -1858,7 +1867,7 @@
       gl.activeTexture(gl.TEXTURE0);
     }
     function render(s,time,full=true,chase=false){
-      s.agl=Math.max(0,s.y-surface.sample(s.x,s.z).y);
+      s.agl=Math.max(0,s.y-floorAt(s.x,s.z,s.y));
       gl.useProgram(prog);gl.uniform1f(U.detailed,+(full&&detailed));
       update(s,full);
       prefetch(s,time);
@@ -1874,7 +1883,7 @@
       // On foot seen from behind (2.0): the eye some 4 m back and a little above the head, drawn in where a wall is nearer.
       const back=showWalker?walkerBack(s,aim,boom||4.2):0,level=boom?back*Math.cos(pitch):back,side=boom?s.shoulder??Math.min(.34,back*.14):0;
       let ex=s.x-(showVehicle?trail:level)*Math.sin(aim)+side*Math.cos(aim)+jx,ez=s.z+(showVehicle?trail:level)*Math.cos(aim)+side*Math.sin(aim);
-      let ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,surface.sample(ex,ez).y+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
+      let ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,floorAt(ex,ez,feet(s)+.6)+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,floorAt(ex,ez,feet(s)+.6)+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,floorAt(ex,ez,feet(s)+.6)+1.2):(s.eyeY??s.y))+jy;
       if(s.cam&&s.cam.k>0){ // a game's own camera, k of the way there: the player is still drawn where they are
         const C=s.cam,k=Math.min(1,C.k),e=k*k*(3-2*k);ex+=(C.x-ex)*e;ey+=(C.y-ey)*e;ez+=(C.z-ez)*e;aim+=Math.atan2(Math.sin(C.yaw-aim),Math.cos(C.yaw-aim))*e;pitch+=(C.pitch-pitch)*e;
       }
@@ -1930,7 +1939,7 @@
           const forward=x*sy-z*cy,depth=sp*y+cp*forward;
           return depth>-r&&Math.abs(x*cy+z*sy)<depth/kx+r*mx&&Math.abs(cp*y-sp*forward)<depth/k+r*my;
         };
-        kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-surface.sample(ex,ez).y),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
+        kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-floorAt(ex,ez,ey)),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
           tiles(true);solids();drawLoose(false);drawMovers();if(big&&big.count)big.draw(true);
@@ -2179,7 +2188,7 @@
     function relay(change){
       if(change.kind==='detail'){surface.relay();render.relay(null);return;}
       if(change.kind==='shut'){surface.relay();render.relay(change.bounds);render.life?.relay();return;}
-      const deck=s.mode==='drive'&&!!s.felt?.deck,to=s.mode==='fly'?null:change.carry([s.x,s.z],{level:deck?1:0}),up=s.y-surface.sample(s.x,s.z).y;
+      const deck=s.mode==='drive'&&!!s.felt?.deck,to=s.mode==='fly'?null:change.carry([s.x,s.z],{level:deck?1:0}),up=s.y-surface.sample(s.x,s.z).y;if(s.aloft||s.fall){surface.relay();render.relay(change.bounds);render.life?.relay();ctl.rest();return;} // on the freeway: it is not of these
       surface.relay();render.relay(change.bounds);render.life?.relay();if(s.touring)ctl.tour([]);if(s.mode==='fly')return;
       if(to){s.x=to.x;s.z=to.z;s.yaw+=to.turn;}
       if(surface.blocked(s.x,s.z,.9)){const h=change.now.project([s.x,s.z],{use:'traffic',level:deck?1:0});if(h){let at=h.p;for(let k=0;k<30&&surface.blocked(...at,1);k++)at=change.now.at(h.link,(h.s+k*3)%h.link.len).p;[s.x,s.z]=at;}}
@@ -2270,8 +2279,8 @@
     function selectVehicle(id){
       const spec=fleet?.SPECS[id];
       if(!spec)return;
-      s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;store.set('ozone.islandVehicle',id);
-      if(s.mode==='drive'){s.y=surface.sample(s.x,s.z).y+spec.eye[1];s.eyeY=null;s.speed=0;s.steer=0;}
+      const was=s.vehicle;s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;store.set('ozone.islandVehicle',id);
+      if(s.mode==='drive'){s.y=surface.sample(s.x,s.z,{from:surface.freeway&&was?s.y-was.eye[1]:undefined}).y+spec.eye[1];s.eyeY=null;s.speed=0;s.steer=0;}
       $('.rider-picker').hidden=!spec.rider||!riderSelect.options.length;
       vehicleError='Loading '+spec.name+'…';
       fleet.travelParts(id).then(parts=>{

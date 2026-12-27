@@ -75,11 +75,11 @@
     return {origin:[b.c[0]+foot[0],b.c[1]+foot[1],b.c[2]+foot[2]],R:b.R};
   }
   const CORNERS=[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]];
-  /** One step of a rigid body. env: ground(x, z) → y; wall(x, z, r) → {nx, nz, depth} | null; g: gravity, if it is not the usual. */
+  /** One step of a rigid body. env: ground(x, z, y) → y (y: how high it asks from); wall(x, z, r, y) → {nx, nz, depth} | null; g: gravity, if it is not the usual. */
   function stepRigid(b,dt,env){
     const g=env.g??G;b.v[1]-=g*dt;
     if(b.kind==='person'&&b.phase<-1.4&&b.phase>-1.5){const to=Math.hypot(...b.v)>2.2?-1.41:-1.49;b.phase+=clamp(to-b.phase,-.25*dt,.6*dt);} // their limbs fly, then lie (citizens.js)
-    const small=b.kind==='prop'&&Math.max(b.he[0],b.he[1],b.he[2])<.8,level=small?env.ground(b.c[0],b.c[2]):0; // a small thing: one look at the ground does for its eight corners
+    const small=b.kind==='prop'&&Math.max(b.he[0],b.he[1],b.he[2])<.8,level=small?env.ground(b.c[0],b.c[2],b.c[1]):0; // a small thing: one look at the ground does for its eight corners
     for(let k=0;k<3;k++)b.c[k]+=b.v[k]*dt;
     const W=b.w,Wm=[0,-W[2],W[1],W[2],0,-W[0],-W[1],W[0],0],dR=mul(Wm,b.R);
     b.R=orthonormal(b.R.map((v,i)=>v+dR[i]*dt));
@@ -90,7 +90,7 @@
     let contacts=0,lift=0;
     for(const s of CORNERS){
       const r=apply(b.R,[s[0]*b.he[0],s[1]*b.he[1],s[2]*b.he[2]]),p=[b.c[0]+r[0],b.c[1]+r[1],b.c[2]+r[2]];
-      const gy=small?level:env.ground(p[0],p[2]),depth=gy-p[1];if(depth<=0)continue;
+      const gy=small?level:env.ground(p[0],p[2],p[1]),depth=gy-p[1];if(depth<=0)continue;
       contacts++;lift=Math.max(lift,depth);
       const vp=[b.v[0]+W[1]*r[2]-W[2]*r[1],b.v[1]+W[2]*r[0]-W[0]*r[2],b.v[2]+W[0]*r[1]-W[1]*r[0]];
       const n=[0,1,0],vn=vp[1];
@@ -115,7 +115,7 @@
       if(sp>0){const k=Math.max(0,sp-dec)/sp;b.v[0]*=k;b.v[2]*=k;}
     }
     // Walls: out of them, and the velocity into them turned back.
-    if(env.wall){const n=env.wall(b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.8);if(n&&n.depth>0){
+    if(env.wall){const n=env.wall(b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.8,b.c[1]-b.he[1]);if(n&&n.depth>0){
       b.c[0]+=n.nx*n.depth;b.c[2]+=n.nz*n.depth;const vn=b.v[0]*n.nx+b.v[2]*n.nz;if(vn<0){b.v[0]-=1.3*vn*n.nx;b.v[2]-=1.3*vn*n.nz;W[1]*=.6;}}}
     // At rest: slow and touching the ground for a while.
     const slack=b.kind==='prop'?1+b.age*.12:1,moving=Math.hypot(b.v[0],b.held?0:b.v[1],b.v[2])>.3*slack||Math.hypot(...W)>.6*slack; // a light thing may rock for ever: less so the longer it has
@@ -124,7 +124,7 @@
   }
   /** One step of a hinge: θ'' = (3g/2L) sin θ, a rod falling about its foot, until it lies on the ground. */
   function stepHinge(b,dt,env){
-    const L=b.L,lie=Math.PI/2-Math.max(-.3,Math.min(.4,Math.atan2(env.ground(b.base[0]+b.dir[0]*L*.8,b.base[2]+b.dir[2]*L*.8)-b.base[1],L*.8)));
+    const L=b.L,lie=Math.PI/2-Math.max(-.3,Math.min(.4,Math.atan2(env.ground(b.base[0]+b.dir[0]*L*.8,b.base[2]+b.dir[2]*L*.8,b.base[1])-b.base[1],L*.8)));
     b.om+=(3*(env.g??G)/(2*L))*Math.sin(Math.max(.02,b.th))*dt;b.th+=b.om*dt;
     if(b.th>=lie){b.th=lie;if(!b.bounced&&b.om>.8){b.om=-.22*b.om;b.bounced=true;}else{b.om=0;b.asleep=true;}}
     b.R=mul(axisR(b.axis,b.th),b.yaw);

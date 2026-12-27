@@ -22,7 +22,7 @@
       }
     }
     function wardens(dt, me) {
-      if (!C) { const life = o.render && o.render.life; if (!life || !life.sent) return; C = N.C = H.create({ path: ways.from, nodes: ways.nodes, blocked: (x, z, r) => o.surface.blocked(x, z, r), rnd, emit, cars: life.sent }); C.on = o.keep.get('wardens', true); }
+      if (!C) { const life = o.render && o.render.life; if (!life || !life.sent) return; C = N.C = H.create({ path: ways.from, nodes: ways.nodes, blocked: (x, z, r) => o.surface.blocked(x, z, r), rnd, emit, cars: o.cars || life.sent }); C.on = o.keep.get('wardens', true); }
       if (o.racing) C.grace = Math.max(C.grace, 2); // not on the raceway
       const v = Q.state.vars; v.mayhem = C.tick(dt, me, v.mayhem); const M = MAN();
       for (const m of C.men) { if (!m.m) m.m = add({ mesh: M[0], x: m.x, y: 0, z: m.z, yaw: m.yaw, scale: .97 + .07 * rnd() }); if (o.bump(m)) { v.mayhem = Math.min(100, v.mayhem + 5); o.pay(75, 'A warden', 'mayhem'); } if (m.moving && rnd() < dt * .06) o.bubble(m, pick(T.WARDENS.say)); m.gy = !(m.gt > clock) ? (m.gt = clock + .1, o.y(m.x, m.z)) : m.gy; const q = m.m, k = Math.sin(m.gait * 3); const at = m.d < 4 ? 4 : 0; q.mesh = m.state === 'down' ? M[3] : !m.moving || Math.abs(k) < .35 ? M[at] : M[at + (k > 0 ? 1 : 2)]; q.x = m.x; q.z = m.z; q.y = m.gy + (m.up || 0) + (m.moving ? .04 * Math.abs(Math.cos(m.gait * 3)) : 0); q.yaw = m.yaw; q.tip = m.state === 'down' ? m.tip : m.moving ? .1 : 0; m.on = clock; }

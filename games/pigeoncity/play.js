@@ -7,7 +7,7 @@
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonPlay = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
   const need = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
-  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), RW = need('OzoneRoadWorks', '../../roadworks.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), RW = need('OzoneRoadWorks', '../../roadworks.js'), FW = need('OzoneFreeway', '../../freeway.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const FAR = [0, 130, 190, 320, 520, 950, 1700];
 
   /** All that the game adds to a city, before it is opened. */
@@ -16,6 +16,15 @@
     const things = story ? QE.things(T, cross) : J.things, L = W.lay(g, { story, seed, D, cross, things, lost: story ? T.LOST.story : T.LOST.random }); W.settle(g, L, WK, SH.solid);
     const stands = L.sites.concat(Object.values(L.at).filter((p) => p.kind)); g.city.sights = stands.map((s) => ({ x: s.x, z: s.z, far: FAR[s.tier || 2], site: s, build: (at) => SH.site(s, at, g) })).concat(track ? track.sights : []);
     return { g, mode, story, seed, D, L, track, places: W.places(g, WK), people: story ? T.PEOPLE : J.people, missions: story ? T.MISSIONS : J.missions, V: W.survey(g, D) };
+  }
+
+  /** (3.1) The freeway round the middle of the city, over its streets as they now lie: clear of all that the game has put down. → it, or null. */
+  function freeway(place) {
+    const { g, L } = place; if (!FW || g.freeway) return g.freeway || null; const keep = [...L.sites, ...Object.values(L.at).filter((q) => q.kind)].filter((q) => Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: clamp(q.r || 2, 2, 40) }));
+    const F = FW.lay(g, { keep }); if (F) {
+      // Who stands and what lies where it comes to the ground, or a ramp does, is a few steps to the side of it.
+      for (const q of [...L.items, ...Object.values(L.at)]) { if (!Number.isFinite(q.x) || !F.low(q.x, q.z, L.G.y(q.x, q.z))) continue; const n = F.near(q.x, q.z), to = F.point(n.s, (n.w < 0 ? -1 : 1) * (FW.RAIL + FW.RAMP * 2 + 4)); q.x = to[0]; q.z = to[1]; }
+      F.name = 'the Orbital'; g.city.sights = (g.city.sights || []).concat(F.sights); L.G = W.ground(g); } return F;
   }
 
   /* ------------------------------------------------------------------------------------------------ the Order */
@@ -46,6 +55,7 @@
     if (game) V.unpack(game.seen); const roads = RW.open(g, { seed: place.seed, gen: game ? game.roads && game.roads.gen || 1 : RW.GEN, fair: true, keep: [...L.sites, ...Object.values(L.at), ...L.items].filter((q) => Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: Math.min(q.r || 2, 14) })) });
     // What of the game keeps the streets for itself, and is told when one is laid again: what has been walked, the map, the way.
     if (roads.fair) { V.relay(); L.G = W.ground(g); } // (3.1) the streets as curves: what has been walked of them is what it was
+    const ring = freeway(place), CARS = root.OzoneCityActivity; let flow = null, upThere = false; const chasers = [];
     roads.on({ name: 'walked', swap: (e) => { if (e.kind === 'roads') { V.lost = V.relay().lost; if (V.lost.length && s) note(V.lost.length + ' stretches you had walked could not be found again after the works: ' + [...new Set(V.lost.map((q) => q.name))].slice(0, 3).join(', ') + '.', true); L.G = W.ground(g); } } }); if (game && game.roads) roads.left = roads.restore(game.roads);
     const Q = QE.create({ S: T, W, L, people, missions: place.missions, emit, state: game && game.quest, valves: (s) => SH.drains().map((q) => SH.turn(s, ...q)), story }), ways = W.ways(g);
     const atlas = root.PigeonAtlas.create({ g, W, S: T, V, D, L, Q, places: place.places, ground, signs: SH.SIGNS, doc }); if (game && game.way) atlas.way = game.way; atlas.route = () => { if (s) route(); };
@@ -230,7 +240,7 @@
 
     /* the line that says what is asked, how far and which way */
     /** The chapel's pool: gone once its valves have been turned as they should. */
-    function drain() { const A = Q.state.active.vessel, q = g.city.sights.find((v) => v.site.id === 'vessel'), dry = !!(q && (Q.state.done.vessel || A && A.i > place.missions.find((m) => m.id === 'vessel').steps.findIndex((v) => v.kind === 'order'))); if (q && !!q.site.dry !== dry) { q.site.dry = dry; q.changed = true; } }
+    function drain() { const A = Q.state.active.vessel, q = g.city.sights.find((v) => v.site && v.site.id === 'vessel'), dry = !!(q && (Q.state.done.vessel || A && A.i > place.missions.find((m) => m.id === 'vessel').steps.findIndex((v) => v.kind === 'order'))); if (q && !!q.site.dry !== dry) { q.site.dry = dry; q.changed = true; } }
     function refresh() {
       drain();
       if (!s) return; const st = Q.state; let q = st.track && st.active[st.track] ? { ...Q.goal(st.track), title: Q.M.get(st.track).title, side: !!Q.M.get(st.track).side } : null; if (!q) { const l = Q.lead(); if (l) q = { ...l, title: story ? 'Find ' + l.first : l.first }; }
@@ -286,7 +296,7 @@
       frame(dt, st, r) {
         s = st; render = r; clock += dt; if (!UI) return; if (!spawned && r.life && r.life.settle) settle(r.life); r.movers = movers; if (dt <= 0) return;
         if (push) { push.t -= dt; const v = 9 * dt, x = s.x + push.x * v, z = s.z + push.z * v; if (free(x, z)) { s.x = x; s.z = z; } if (push.t <= 0) push = null; }
-        const up = s.mode === 'fly' ? Math.max(0, s.agl || 0) : 0, m = { x: s.x, z: s.z, up, mode: s.mode, yaw: s.yaw, look: s.yaw + (s.orbit || 0), speed: s.speed, hunted: !!(answer.C && answer.C.state === 'hunt') }; if (racing && !quiet) racing.tick(dt, m); s.tune = racing && racing.on ? 'race' : street ? 'city' : 'explore'; if (!quiet && !(racing && racing.on)) Q.tick(dt, m); else if (!quiet) Q.idle(); bird.tick(dt); flockTick(dt); orderTick(dt); folkTick(dt); bob(dt); answer.tick(dt, m); mayhem.tick(dt, m); brawl.tick(dt); pets.tick(dt, m); held(); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift();
+        const up = s.mode === 'fly' ? Math.max(0, s.agl || 0) : s.aloft ? 8 : 0, m = { x: s.x, z: s.z, up, mode: s.mode, yaw: s.yaw, look: s.yaw + (s.orbit || 0), speed: s.speed, hunted: !!(answer.C && answer.C.state === 'hunt') }; if (racing && !quiet) racing.tick(dt, m); s.tune = racing && racing.on ? 'race' : street ? 'city' : 'explore'; if (!quiet && !(racing && racing.on)) Q.tick(dt, m); else if (!quiet) Q.idle(); bird.tick(dt); flockTick(dt); orderTick(dt); folkTick(dt); bob(dt); { const seated = r.life && r.life.sent ? share(chasers) : null; answer.tick(dt, m); if (seated) seated(); } traffic(dt); mayhem.tick(dt, m); brawl.tick(dt); pets.tick(dt, m); held(); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift();
         slow += dt; if (slow > .22) { slow = 0; itemsTick(); refresh(); { const q = s.mode === 'drive' ? V.near(s.x, s.z) : null; street = !!q && q.d < 40; } doing = quiet || racing && racing.on ? null : answer.act() || Q.act(m); const t = doing ? doing.label : ''; UI.act.hidden = !doing; if (doing && UI.act.dataset.t !== t) { UI.act.dataset.t = t; UI.act.textContent = t; } walk(up); if ((visits = (visits + 1) % (s.mode === 'drive' ? 1 : 9)) === 0) route(s.mode === 'drive' ? .22 : 2); if (clock - saved > 20) save(); const w = d.clientWidth, h = d.clientHeight; UI.w = w; UI.h = h; }
         needle(); marks();
       },
@@ -295,10 +305,17 @@
       key(e) { if (atlas.isOpen) return atlas.key(e); if (over) { if (e.code === 'Escape') { if (!e.repeat) close(); return true; } return !['Tab', 'Enter', 'Space'].includes(e.code); } if (hud && hud.open) return false; if (brawl.key(e)) return true; if (s.down) return ['KeyF', 'KeyC', 'KeyE', 'Digit2', 'Digit4'].includes(e.code); if (e.repeat) return false; if (e.code === 'KeyE' && doing && s.mode === 'walk') { act(); return true; } if (mayhem.key(e)) return true; if (e.code === 'KeyP') { petted(); return true; } if (e.code === 'KeyR' && racing && racing.on) { racing.again(); return true; } if (e.code === 'KeyM') { map(); return true; } if (e.code === 'KeyJ' || e.code === 'KeyI') { book(e.code === 'KeyI' ? 'things' : 'missions'); return true; } if (e.code === 'KeyG' && !UI.crumb.hidden) { crumbs(); return true; } return false; },
       hits(list, by) { if (racing && racing.on) return; for (const h of list) Q.hit(h.kind, by); answer.hits(list, by); },
     };
+    /** Cars that somebody drives here (a chase, the freeway's traffic), among all that is on the road (cityactivity.js sent). One that is struck is no longer theirs. */
+    const riders = new Map(); function share(list) { const sent = render.life.sent, was = riders.get(list) || new Set(); for (let i = list.length; i--;) if (was.has(list[i]) && !sent.includes(list[i])) list.splice(i, 1); return () => { for (let i = sent.length; i--;) if (was.has(sent[i]) && !list.includes(sent[i])) sent.splice(i, 1); for (const c of list) if (!sent.includes(c)) sent.push(c); riders.set(list, new Set(list)); }; }
+    function traffic(dt) {
+      if (!ring || !render || !render.life || !render.life.sent) return; if (!flow) flow = ring.traffic({ model: CARS && CARS.carModel ? (u) => CARS.carModel(u) : null, length: CARS && CARS.CARS ? (k) => CARS.CARS[k][0] : null, busy: (h) => render.life.rhythm(h)[0] });
+      const seated = share(flow.list); flow.tick(Math.min(dt, .1), { x: s.x, z: s.z, v: Math.abs(s.speed || 0), on: !!s.aloft && s.mode !== 'fly' }, render.life.hour ?? 12, render.loose ? render.loose.bodies.filter((b) => b.mode === 'rigid' && b.kind !== 'person' && !(b.kind === 'prop' && b.m < 60)).map((b) => ({ x: b.c[0], y: b.c[1], z: b.c[2] })) : []); seated();
+      if (s.aloft && !upThere && s.mode !== 'fly') note('The Orbital: four lanes each way. The guardrails hold ' + (s.mode === 'drive' ? 'this car up to ' + Math.round(ring.breaks(s.vehicle.kg) * 3.6) + ' km/h square on, and much more at a slant.' : 'you, at any rate.')); upThere = !!s.aloft;
+    }
     function petted() { if (!over) panel(pets.panel(close)); }
     function map() { if (!s || over) return; hooks.paused = true; route(); atlas.open(d, { x: s.x, z: s.z, yaw: s.yaw, mode: s.mode }, () => { hooks.paused = !!(hud && hud.open || over); route(); refresh(); d.querySelector('.scene')?.focus({ preventScroll: true }); }); }
     function walk(up) {
-      if (up > 14) return; const v = V.visit(s.x, s.z); if (v && v.fresh) { atlas.walked(v.piece); if (v.street) pay(10, answer.old(v.name)); } const q = W.districtAt(D, s.x, s.z), id = q ? q.id : ''; if (id && id !== district && !quiet && !titled) { const first = district !== ''; district = id; if (first || !game) { UI.place.replaceChildren(el('b', '', q.name), el('span', '', answer.echo() || (Q.state.known['d:' + id] ? '' : q.note))); UI.place.classList.remove('on'); void UI.place.offsetWidth; UI.place.classList.add('on'); } Q.state.known['d:' + id] = 1; }
+      if (up > 14 || s.aloft) return; const v = V.visit(s.x, s.z); if (v && v.fresh) { atlas.walked(v.piece); if (v.street) pay(10, answer.old(v.name)); } const q = W.districtAt(D, s.x, s.z), id = q ? q.id : ''; if (id && id !== district && !quiet && !titled) { const first = district !== ''; district = id; if (first || !game) { UI.place.replaceChildren(el('b', '', q.name), el('span', '', answer.echo() || (Q.state.known['d:' + id] ? '' : q.note))); UI.place.classList.remove('on'); void UI.place.offsetWidth; UI.place.classList.add('on'); } Q.state.known['d:' + id] = 1; }
     }
 
     /* saving */
@@ -343,7 +360,7 @@
     });
     hooks.adopt = () => pets.can(); // an animal may be asked along (citybeasts.js meet)
     if (game) Q.state.vars.mayhem = Math.min(20, Q.state.vars.mayhem); // nobody begins in the middle of a chase
-    answer = root.PigeonAnswer.create({
+    answer = root.PigeonAnswer.create({ cars: chasers,
       Q, S, L, ways, movers, guards, rnd, y, free, land, flocks, birds: GREY, robe, bump, note, sheet, pay, keep, story, sky: o.sky,
       get s() { return s; }, get render() { return render; }, get surface() { return surface; }, get UI() { return UI; }, get quiet() { return quiet; },
       get racing() { return !!(racing && racing.on); }, get busy() { return !!(over || racing && racing.on || titled || Q.puzzle || d.classList.contains('talking') || Q.actives().some((m) => ['seek', 'follow', 'end'].includes(Q.step(m.id).do))); },
@@ -358,5 +375,5 @@
     mk.goose = { m: { mesh: SH.goose(), x: 0, y: -99, z: 0, yaw: 0, scale: 1, hidden: true } }; movers.push(mk.goose.m);
     return { hooks, attach, save, petted, get mayhem() { return mayhem; }, get pets() { return pets; }, get brawl() { return brawl; }, struck, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, get ways() { return ways; }, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
   }
-  return { ready, create, guard, posts, RANKS };
+  return { ready, freeway, create, guard, posts, RANKS };
 });

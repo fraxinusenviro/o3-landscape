@@ -15,9 +15,9 @@
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonScore = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
   const CHAIN = 4, STEP = 3, MOST = 5;
-  const PRICE = { person: 60, car: 120, parked: 80, bus: 150, tram: 150, lamp: 50, tree: 60, prop: 20, wreck: 10 };
+  const PRICE = { person: 60, car: 120, parked: 80, bus: 150, tram: 150, lamp: 50, tree: 60, prop: 20, wreck: 10, rail: 220, landed: 90 };
   const NAMED = { 'power pole': 140, 'fire hydrant': 70, goat: 90, capybara: 90, platypus: 110, axolotl: 110, dog: 60, cat: 60, raccoon: 80, goose: 120, skunk: 110, moose: 180, llama: 110, penguin: 100, tortoise: 120 }, BEASTS = ['goat', 'capybara', 'platypus', 'axolotl', 'dog', 'cat', 'raccoon', 'goose', 'skunk', 'moose', 'llama', 'penguin', 'tortoise'], ODD = ['bear', 'rat', 'butcher', 'swamp', 'tall', 'ape'];
-  const LABEL = { person: 'Pedestrian', car: 'Traffic', parked: 'Parked car', bus: 'Bus', tram: 'Tram', lamp: 'Lamp post', tree: 'Tree', wreck: 'Wreck' }, ODDS = { bear: 'Bear', rat: 'Rat person', butcher: 'Grinning man', swamp: 'Lagoon creature', tall: 'Tall stranger', ape: 'Sasquatch' };
+  const LABEL = { person: 'Pedestrian', car: 'Traffic', parked: 'Parked car', bus: 'Bus', tram: 'Tram', lamp: 'Lamp post', tree: 'Tree', wreck: 'Wreck', rail: 'Through the guardrail', landed: 'Off the freeway' }, ODDS = { bear: 'Bear', rat: 'Rat person', butcher: 'Grinning man', swamp: 'Lagoon creature', tall: 'Tall stranger', ape: 'Sasquatch' };
   const ASKED = { how: 10, kind: 10, work: 20, town: 30, way: 30, sight: 40, tale: 50, on: 25, pet: 15, give: 25 };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), five = (n) => Math.max(5, Math.round(n / 5) * 5);
   /** What one knock pays, before the chain. */

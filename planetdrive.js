@@ -19,16 +19,16 @@
    * the body's [width, length], eye the driver's eye in car space, cam the chase view [height, distance], and how it goes:
    * power, top (speed), grip, climb, rough (0…1: how little it is slowed off the road; an ATV hardly is). WW the tyre's width. paint: the body's colour, where the file leaves it to the paint. */
   const SPECS = {
-    raptor: { name: 'Raptor 4×4', glb: 'vehicles/raptor_4x4_mobile.glb', WB: 3.57, TR: 1.98, WR: 0.512, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, WW: 0.45, paint: [0.22, 0.23, 0.24] },
-    atv: { name: 'ATV', glb: 'vehicles/atv_4x4_mobile.glb', WB: 1.46, TR: 1.01, WR: 0.337, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, rough: 0.6, WW: 0.28, paint: [0.3, 0.34, 0.17],
+    raptor: { name: 'Raptor 4×4', kg: 2600, glb: 'vehicles/raptor_4x4_mobile.glb', WB: 3.57, TR: 1.98, WR: 0.512, half: [1.18, 2.95], eye: [-0.47, 1.78, 0.29], cam: [1.9, 8.6], power: 1.15, top: 1.08, grip: 1.1, climb: 1.3, WW: 0.45, paint: [0.22, 0.23, 0.24] },
+    atv: { name: 'ATV', kg: 380, glb: 'vehicles/atv_4x4_mobile.glb', WB: 1.46, TR: 1.01, WR: 0.337, half: [0.72, 1.27], eye: [0, 1.74, -0.14], cam: [1.25, 5.4], power: 1.25, top: 0.85, grip: 1.25, climb: 1.35, rough: 0.6, WW: 0.28, paint: [0.3, 0.34, 0.17],
       // Its rider (drawn by planetview.js; posed by figure.js): the saddle, the footboards (the ankles) and the grips, the file's own coordinates (+x the left).
       rider: { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3 } },
     // The Subaru (CC BY 4.0, 007: see About ▸ Model credits).
-    wrx: { name: 'Subaru WRX STI', glb: 'vehicles/wrx_sti.glb', WB: 2.647, TR: 1.49, WR: 0.326, WW: 0.264, half: [0.99, 2.3], eye: [-0.37, 1.14, -0.12], cam: [1.35, 6.4], power: 1.45, top: 1.42, grip: 1.2, climb: 0.95, paint: [0.03, 0.13, 0.46] },
+    wrx: { name: 'Subaru WRX STI', kg: 1550, glb: 'vehicles/wrx_sti.glb', WB: 2.647, TR: 1.49, WR: 0.326, WW: 0.264, half: [0.99, 2.3], eye: [-0.37, 1.14, -0.12], cam: [1.35, 6.4], power: 1.45, top: 1.42, grip: 1.2, climb: 0.95, paint: [0.03, 0.13, 0.46] },
     // The AT-ST walker (CC BY 4.0, smithson17: see About ▸ Model credits): legs, not wheels — a skinned model (figure.js) played in
     // its own walk, paced by the ground covered (`walker.pace`, m a turn of the clip). Its "wheels" are where its feet stand; it
     // wades water to `wade` m before it stops.
-    atst: { name: 'AT-ST walker', glb: 'vehicles/at_st.glb', walker: { height: 8.6, pace: 33.3, clips: { idle: 'Stationary pose', walk: 'Walking action' } }, WB: 3.0, TR: 2.6, WR: 0.35, half: [2.0, 3.0], eye: [0, 7.3, 2.2], cam: [8.5, 21], power: 1.2, top: 0.3, grip: 1.4, climb: 1.5, wade: 4, paint: [0.5, 0.5, 0.5] },
+    atst: { name: 'AT-ST walker', kg: 9000, glb: 'vehicles/at_st.glb', walker: { height: 8.6, pace: 33.3, clips: { idle: 'Stationary pose', walk: 'Walking action' } }, WB: 3.0, TR: 2.6, WR: 0.35, half: [2.0, 3.0], eye: [0, 7.3, 2.2], cam: [8.5, 21], power: 1.2, top: 0.3, grip: 1.4, climb: 1.5, wade: 4, paint: [0.5, 0.5, 0.5] },
 
   };
   const G = 9.8, WHEELS = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; // [side, end]: front-left, front-right, rear-left, rear-right

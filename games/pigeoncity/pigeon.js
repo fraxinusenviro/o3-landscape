@@ -157,14 +157,23 @@
       hud = makeHud(d, S, play, { me, ride, run, mode, best: keep.get('best', 0), now, end() { d.close(); }, load(id) { after = id; d.close(); } }); run.attach(d, hud);
       d.addEventListener('close', () => { const t = S.total(); if (t > keep.get('best', 0)) keep.set('best', t); play.on = play.tick = play.menu = play.frame = play.chart = null; hud = null; lobby(true); if (after) load(after); });
     }
+    /* Pictures for what is always on the screen: how one goes, and on a small screen the two scores. */
+    const PICT = {
+      walk: ['Walk', '<circle cx="13" cy="4" r="2.1" fill="currentColor"/><path d="M12.6 8.6 11 14.2l3.4 3 .9 4.6M11 14.2 9.8 18l-3 3.6M12.6 8.6 8.6 10.6 7.6 14M12.9 9l2.3 3.4 3.2.9"/>'],
+      drive: ['Drive', '<path d="M3.4 17.6v-4.2l1.9-1.6 1.8-4.6a1.8 1.8 0 0 1 1.7-1.2h6.4a1.8 1.8 0 0 1 1.7 1.2l1.8 4.6 1.9 1.6v4.2zM5.6 11.7h12.8M6.8 14.6h1.4M15.8 14.6h1.4M5.6 17.8v2M18.4 17.8v2"/>'],
+      fly: ['Fly', '<path d="M2.4 7.4c4-.9 7.3.5 9.6 4.6 2.3-4.1 5.6-5.5 9.6-4.6-3 .9-4.9 2.7-6 5.5-.7 1.9-1.9 3.2-3.6 4.3-1.7-1.1-2.9-2.4-3.6-4.3-1.1-2.8-3-4.6-6-5.5zM10.3 16.2 9.2 19.6h5.6l-1.1-3.4"/>'],
+      mayhem: ['Mayhem', '<path d="m12 2.5 2.1 5.2 4.9-2.6-1.6 5.3 5.1 1.6-5.1 1.7 1.6 5.2-4.9-2.5L12 21.5l-2.1-5.1L5 18.9l1.6-5.2L1.5 12l5.1-1.6L5 5.1l4.9 2.6z" fill="currentColor" stroke="none"/>'],
+      intel: ['Intel', '<path d="M2 12c2.7-4.3 6-6.5 10-6.5s7.3 2.2 10 6.5c-2.7 4.3-6 6.5-10 6.5S4.7 16.3 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'],
+    }, pict = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + PICT[k][1] + '</svg>';
     function makeHud(d, S, play, o) {
+      [...d.querySelectorAll('nav [data-mode]')].forEach((b) => { const k = b.dataset.mode; if (!PICT[k]) return; b.innerHTML = pict(k); b.title = PICT[k][0]; b.setAttribute('aria-label', PICT[k][0]); });
       const box = el('div', 'pc-hud'), pop = el('div', 'pc-pop'), bar = el('i'), fmt = (n) => n.toLocaleString('en-US');
-      const field = (cls, label) => { const f = el('div', 'pc-f ' + cls), b = el('b', '', '0'); f.append(el('span', '', label), b); box.append(f); return b; };
-      const M = field('mayhem', 'Mayhem'), N = field('intel', 'Intel'), X = el('div', 'pc-chain'), xb = el('b'); X.append(xb, bar); box.append(X); X.hidden = true;
+      const field = (cls, label) => { const f = el('div', 'pc-f ' + cls), b = el('b', '', '0'); f.innerHTML = pict(cls); f.append(el('span', '', label), b); box.append(f); return b; };
+      const M = field('mayhem', 'Mayhem'), N = field('intel', 'Intel'), X = el('div', 'pc-chain'), xb = el('span'), xm = el('b'); X.append(xb, xm, bar); box.append(X); X.hidden = true;
       const speed = el('div', 'pc-speed'), open = el('button', 'pc-open'), menu = el('section', 'pc-menu'); open.type = 'button'; open.title = 'Menu: score, saving, way out (Esc)'; open.setAttribute('aria-label', 'Menu: score, saving, way out'); open.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'; menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Score');
       d.append(box, pop, speed, open, menu);
       const shown = { m: 0, n: 0 };
-      function paint() { const s = S.state; if (shown.m !== s.mayhem) { shown.m = s.mayhem; M.textContent = fmt(s.mayhem); } if (shown.n !== s.intel) { shown.n = s.intel; N.textContent = fmt(s.intel); } const l = S.left(o.now()); X.hidden = !(l > 0 && s.chain > 1); if (!X.hidden) { xb.textContent = s.chain + ' in a row' + (S.mult() > 1 ? '  ×' + S.mult() : ''); bar.style.transform = 'scaleX(' + l.toFixed(3) + ')'; } }
+      function paint() { const s = S.state; if (shown.m !== s.mayhem) { shown.m = s.mayhem; M.textContent = fmt(s.mayhem); } if (shown.n !== s.intel) { shown.n = s.intel; N.textContent = fmt(s.intel); } const l = S.left(o.now()); X.hidden = !(l > 0 && s.chain > 1); if (!X.hidden) { xb.textContent = s.chain + ' in a row'; xm.textContent = S.mult() > 1 ? '×' + S.mult() : ''; bar.style.transform = 'scaleX(' + l.toFixed(3) + ')'; } }
       function show(on) {
         if (on && (o.run.over || o.run.atlas.isOpen)) return; play.paused = on; menu.hidden = !on; d.classList.toggle('pc-paused', on); if (!on) { d.querySelector('.scene').focus({ preventScroll: true }); return; }
         const q = S.sum(), best = Math.max(o.best, q.total), list = el('dl'), row = (a, b) => list.append(el('dt', '', a), el('dd', '', b)), btns = el('div', 'pc-btns');

@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.19.1: Pigeon City, a clear middle on a small screen
+
+- **On a phone the middle of the screen is for the street.** The two scores are a slim strip beside the ways of going, with a picture
+  each in place of the words; a run of hits shows there as its multiplier and a line that runs out. The wardens' notice stands at the
+  upper right, points as they come run down the right edge by the small map, and the speed is by the stick. Messages are smaller and at the top.
+- **Walk, Drive and Fly are pictures** at every size, in a narrower bar. Their names are still there for a screen reader and on hover.
+- On a large screen points no longer come up behind the wardens' notice.
+
 ### 2.19.0: Pigeon City, where to stand, where to look, and a place to race
 
 - **Where to stand.** A goal with an exact spot has a ring of light on the ground, the size of the area that counts: amber until one is

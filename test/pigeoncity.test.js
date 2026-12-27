@@ -62,3 +62,9 @@ test('on a touch screen a held button does what Shift does, on foot only', () =>
   const f = read('islandflight.js'); assert.match(read('games/pigeoncity/play.js'), /sprint: true/);
   assert.match(f, /\$\('\.sprint'\)\.hidden=!play\?\.sprint\|\|s\.mode!=='walk'/); assert.match(f, /down\('ShiftRight'\)\|\|s\.mode==='walk'&&sprinting/); assert.match(f, /@media\(pointer:coarse\)\{\.is-trip \.sprint:not\(\[hidden\]\)\{display:block\}/);
 });
+test('Pigeon City: the ways of going are pictures that keep their names, and a small screen keeps its middle clear', () => {
+  const j = read('games/pigeoncity/pigeon.js'), c = read('games/pigeoncity/pigeon.css'), pict = j.slice(j.indexOf('const PICT'), j.indexOf('pict = (k)'));
+  for (const [k, name] of [['walk', 'Walk'], ['drive', 'Drive'], ['fly', 'Fly'], ['mayhem', 'Mayhem'], ['intel', 'Intel']]) assert.ok(pict.includes(`${k}: ['${name}', '<`), k);
+  assert.match(j, /b\.innerHTML = pict\(k\); b\.title = PICT\[k\]\[0\]; b\.setAttribute\('aria-label', PICT\[k\]\[0\]\)/); assert.match(j, /f\.append\(el\('span', '', label\), b\)/, 'the words stay in the page, for a reader');
+  const small = c.slice(c.lastIndexOf('@media(max-height:510px){')); for (const q of ['.pc-hunt{left:auto;right:', '.pc-pop{right:', '.pc-speed{left:calc(']) assert.ok(small.includes(q), q);
+});

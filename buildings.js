@@ -9,19 +9,19 @@
  *   OzoneBuildings.GLSL            vec3 facade(colour, where, inout normal, view, part, info); sets bkAO, bkSun, bkGlass, bkRefl.
  *                                  The host shader supplies: float noise(vec2), hash(vec2), mgVis (midground.js), vec3 sky(vec3),
  *                                  vec3 glow, float night, commerce, bool city, vec3 uSunDir.
- *   OzoneBuildings.load(gl, then)  the photographs in a context: { color, normal, on, avg }
+ *   OzoneBuildings.load(gl, then, seed)  the photographs in a context: { color, normal, on, avg }; seed: whose pictures hang there (cityart.js)
  *   OzoneBuildings.bind(gl, program, M, unit)   on two texture units from `unit`
  *   OzoneBuildings.SKIN            the props' materials (cityprops.js): part = 10 + SKIN.x */
 (function (root) {
   'use strict';
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
-  const SIGNS = LAYERS.length, N = LAYERS.length + 3; // after the photographs: the signs, the graffiti, the advertisements
+  const ART = 13, SIGNS = LAYERS.length, N = LAYERS.length + 3 + ART; // after the photographs: the signs, the graffiti, the advertisements, and the sheets of cityart.js (3 …)
   const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14 };
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
-  const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},1.,1.,1.);
+  const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},${Array(3 + ART).fill('1.').join(',')});
   float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.); // hollows, sun kept off, how much of a mirror this is, and what it mirrors
   // A photographed surface over a colour: at (along, up) in metres, T and B the two ways along the surface, n its normal (turned
   // by the relief), hue how far the photograph's own colours show. Its brightness is about its mean, so the colour asked for stays.
@@ -56,7 +56,7 @@
     else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.8+.3*grime;}
     else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
     else if(k>13.5){ // paint on a wall, or an advertisement: the picture at info.xy of the sheet info.z; the paint takes the wall's own dirt
-      vec4 s=texture(uBC,vec3(info.xy,${fl(SIGNS)}+info.z));if(info.z<1.5&&(bkOn<.5||s.a<.42))discard;c=bkOn>.5?s.rgb*(info.z<1.5?.62+.42*grime:.93+.1*grime):vec3(.5);if(info.z>1.5)glow+=c*.55*night;}
+      vec4 s=texture(uBC,vec3(info.xy,${fl(SIGNS)}+info.z));if((info.z<1.5||info.z>14.5)&&(bkOn<.5||s.a<.42))discard;c=bkOn>.5?s.rgb*(info.z<1.5?.62+.42*grime:.93+.1*grime):vec3(.5);if(info.z>1.5)glow+=c*.55*night;}
     else if(k>12.5){ // a street: worn asphalt, cracked in places, its gutters (info: m in from the edge, m across, half its width)
       float fp=max(fwidth(p.x),fwidth(p.z)),a=noise(p.xz*.045+7.),w=noise(p.xz*.9);if(bkOn>.5)c=skin(c,10.,p.xz*1.9,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.3);
       c*=.93+.14*w;vec2 cw=p.xz+.8*vec2(noise(p.xz*1.3),noise(p.zx*1.3+7.))+.16*vec2(noise(p.xz*6.1+3.),noise(p.zx*6.1));float cn=noise(cw*.42)-.5,cm=abs(cn)*fp/max(length(vec2(dFdx(cn),dFdy(cn))),1e-5);c*=1.-.38*(1.-smoothstep(.006,.022+fp*.6,cm))*smoothstep(.5,.64,a)*mgVis(.35,fp); // cm: metres to the crack
@@ -289,12 +289,12 @@
   }
   const cache = new WeakMap();
   /** The photographs in a context: { color, normal, avg, on (0 until they are there) }; then() at that moment. One set a context. */
-  function load(gl, then) {
-    const had = cache.get(gl); if (had) { if (then) (had.on ? then() : had.wait.push(then)); return had; }
-    const T = gl.TEXTURE_2D_ARRAY, TS = 512, M = { color: gl.createTexture(), normal: gl.createTexture(), avg: new Float32Array(N * 3).fill(0.5), on: 0, wait: then ? [then] : [] }; cache.set(gl, M);
+  function load(gl, then, seed = 1) {
+    const had = cache.get(gl); if (had) { had.dress(seed); if (then) (had.on ? then() : had.wait.push(then)); return had; }
+    const T = gl.TEXTURE_2D_ARRAY, TS = 512, M = { color: gl.createTexture(), normal: gl.createTexture(), avg: new Float32Array(N * 3).fill(0.5), on: 0, wait: then ? [then] : [], seed, dress(n) { if (n !== M.seed) { M.seed = n; if (M.hang) M.hang(); } } }; cache.set(gl, M);
     if (typeof Image === 'undefined' || typeof document === 'undefined') return M;
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.texStorage3D(T, 10, gl.RGBA8, TS, TS, N); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(T, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
+    for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.texStorage3D(T, 10, gl.RGBA8, TS, TS, t === M.color ? N : SIGNS); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(T, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
     const cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d', { willReadFrequently: true });
     const img = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('no picture ' + src)); im.src = src; }), px = (im) => { g.clearRect(0, 0, TS, TS); g.drawImage(im, 0, 0, TS, TS); return g.getImageData(0, 0, TS, TS).data; };
     const kept = (f) => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); f(); gl.bindTexture(T, was); }; // whatever was bound on the unit in hand stays bound
@@ -307,7 +307,9 @@
         await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(M.color)) return; put(M.color, l, c); put(M.normal, l, n);
       }
       [paintSigns, paintGraffiti, paintAds].forEach((paint, k) => { paint(g, TS); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); });
-      kept(() => { for (const t of [M.color, M.normal]) { gl.bindTexture(T, t); gl.generateMipmap(T); } }); M.on = 1; for (const f of M.wait.splice(0)) f();
+      const mips = (L) => kept(() => { for (const t of L) { gl.bindTexture(T, t); gl.generateMipmap(T); } }), art = async () => { const A = root.OzoneCityArt, n = M.seed; if (A) for (let k = 3; k < 3 + ART; k++) { if (k > 3) await new Promise((r) => setTimeout(r, 0)); if (n !== M.seed || gl.isContextLost() || !gl.isTexture(M.color)) return false; g.save(); A.paint(k, g, TS, n); g.restore(); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); } return true; };
+      M.hang = () => art().then((ok) => ok && mips([M.color])); await art(); if (gl.isContextLost() || !gl.isTexture(M.color)) return; // another city in the same context has other pictures
+      mips([M.color, M.normal]); M.on = 1; for (const f of M.wait.splice(0)) f();
     })().catch((e) => console.warn('[buildings] drawn without their photographs: ' + (e.message || e)));
     return M;
   }

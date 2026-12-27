@@ -13,13 +13,14 @@
  *
  *   OzoneCityWorks.plan(g)                 → { props, poles, sites, towers, blocks } (kept on g.city)
  *   OzoneCityWorks.chunk(g, i, j, at)      → { verts, indices } of the furniture in a CHUNK-metre square; at: { y(x, z), foot(x, z) }
+ *   OzoneCityWorks.tall(g, i, j, at)       → what is seen from far, in a LINES-metre square: chunk() leaves it out where at.apart
  *   OzoneCityWorks.lines(g, i, j, at)      → the poles and wires of a LINES-metre square
  *   OzoneCityWorks.near(g, x, z, r, foot)  → what can be knocked there (cityphysics.js); remove(g, ref) takes a piece away; pieces(p) its meshes
  *   OzoneCityWorks.site(g, k, at)          → one of the works; OzoneCityWorks.grid(g, at) → the towers and conductors */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'), require('./citybeasts.js'));
-  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear, root.OzoneCityBeasts);
-})(typeof self === 'object' ? self : this, function (BK, WEAR, BEASTS) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'), require('./citybeasts.js'), require('./cityart.js'));
+  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear, root.OzoneCityBeasts, root.OzoneCityArt);
+})(typeof self === 'object' ? self : this, function (BK, WEAR, BEASTS, ART) {
   'use strict';
   const POLE = 9.6, STRIDE = 13, CHUNK = 96, LINES = 384, K = BK.SKIN;
   const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -133,7 +134,9 @@
     billboard(M, h) { for (const x of [-2.2, 2.2]) M.bar([x, 0, 0], [x, 6.4, 0], .26, [.3, .31, .32], K.steel); M.box(-3.3, 3.3, 3, 6.5, -.16, .12, [.2, .21, .22], K.paint); { const k = Math.floor(hash(h, 3) * 10); if (k < 8) M.poster(2, k, 0, 4.75, .135, 6.4, 3.25); else M.sign(k === 8 ? 'billA' : 'billB', 0, 4.75, .135, 6.4, 3.25); } M.box(-3.3, 3.3, 2.75, 2.8, .1, .9, GALV, K.steel, undefined, true); for (const x of [-2.2, 0, 2.2]) { M.bar([x, 2.8, .85], [x, 2.95, 1.1], .05, IRON, K.paint); M.box(x - .2, x + .2, 2.92, 3, 1, 1.2, [1, .93, .8], K.lamp, [1.2, 0, 0]); } },
   };
 
-  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint));
+  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint), ART.props);
+  /** What is seen from far off, and so is drawn by larger squares, where the caller asks for it apart (at.apart, tall()). */
+  const TALL_KINDS = new Set(['pylon', 'giantpole', 'rooftop', 'roofboard', 'billboard', 'mural']);
   const WORN = new Set(Object.keys(WEAR.props({ K, IRON, GALV, WOOD, CONC })));
 
   /* ----------------------------------------------------------------------------------- what it weighs, and how it stands (2.4)
@@ -148,7 +151,7 @@
     chevron: () => P1([.36, .9, .05], 14, 1.6, { hinge: 1.75 }), cone: () => P1([.19, .35, .19], 4), shelter: () => P1([2.4, 1.24, .85], 520, 9), wheelies: () => row([-.7, 0, .7], [.3, .52, .34], 18), dumpster: () => P1([1.15, .78, .92], 480, 1.2),
     drums: () => [0, 1, 2, 3, 4].map((i) => ({ x: -.65 + (i % 3) * .64 + (i > 2 ? .32 : 0), z: i < 3 ? 0 : .6, he: [.3, .44, .3], m: 26, hold: 0, round: 1 })), pallets: (h) => P1([.62, (2 + Math.floor(h * 5)) * .0725 + (h > .5 ? .4 : 0), .56], 24 * (2 + Math.floor(h * 5))),
     works: (h) => [...[0, 1, 2, 3, 4].map((i) => ({ x: -4 + i * 1.6, z: .55 + .5 * hash(h, i), he: [.19, .35, .19], m: 4, hold: 0, name: 'cone' })), { x: -2.05, z: -.2, he: [1.25, .41, .3], m: 1300, hold: 2.5, name: 'barrier' }, { x: 1.2, z: 0, he: [.95, .6, .3], m: 20, hold: 0, name: 'barricade' }, { x: 3.4, z: 0, he: [.48, .98, .07], m: 14, hold: 0, name: 'sign' }],
-    picnic: () => P1([.95, .38, .86], 75, 1.5), ...WEAR.BODIES, ...BEASTS.BODIES,
+    picnic: () => P1([.95, .38, .86], 75, 1.5), ...WEAR.BODIES, ...BEASTS.BODIES, ...ART.BODIES,
   };
   const bodies = (p) => { if (p.bodies === undefined) { const f = BODY[p.kind]; p.bodies = (f && f(p.h, p.extra)) || null; } return p.bodies; };
   /** A thing's mesh in its own frame, apart by its pieces: each triangle goes to the piece it is nearest; `rest` stays put. */
@@ -163,7 +166,7 @@
     }
     c = { list: out.slice(0, -1).map((o) => (o.i.length ? { ...o.b, verts: new Float32Array(o.v), indices: new Uint32Array(o.i) } : null)), rest: out[L.length] }; cut.set(p, c); return c;
   }
-  const NEAR_NAMES = { ...Object.fromEntries(BEASTS.IDS.map((k) => [k, k])), bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole' };
+  const NEAR_NAMES = { ...Object.fromEntries(BEASTS.IDS.map((k) => [k, k])), bench: 'bench', bin: 'litter bin', recycle: 'recycling bin', planter: 'planter', bollards: 'bollard', bikes: 'bike rack', news: 'news box', mail: 'mail box', hydrant: 'fire hydrant', cabinet: 'power cabinet', menu: 'menu board', sign: 'road sign', shelter: 'bus shelter', wheelies: 'wheelie bin', dumpster: 'dumpster', drums: 'steel drum', pallets: 'stack of pallets', works: 'barrier', picnic: 'picnic table', bags: 'garbage bag', dump: 'heap of junk', cart: 'shopping cart', tent: 'tent', barrel: 'fire barrel', crate: 'crate', card: 'cardboard sign', pole: 'power pole', sculpture: 'sculpture', artboard: 'painting', lightbox: 'poster panel', column: 'poster pillar' };
   /** What stands within r of (x, z) and can be knocked, for cityphysics.js collide(); foot(x, z): the ground. */
   function near(g, x, z, r, foot) {
     const P = plan(g), out = []; if (!P) return out;
@@ -249,35 +252,36 @@
       if (plant && sub) { const a = off(plant, [sub.x, sub.z], 8), b = off(sub, [plant.x, plant.z], 8); if (over(a, b) < 14) { const row = run(a, b, false); if (row.length > 1) towers.push({ row, from: sites.indexOf(plant), to: sites.indexOf(sub) }); } }
       const src = plant || sub; if (src) { let best = null, bc = Infinity; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, e = [src.x + Math.cos(a) * 1100, src.z + Math.sin(a) * 1100]; let wet = 0; for (let u = 100; u <= 1100; u += 100) if (!dry(src.x + Math.cos(a) * u, src.z + Math.sin(a) * u)) wet++; const sc = over([src.x, src.z], e) * 2 + wet * 3 - Math.hypot(e[0] - mid[0], e[1] - mid[1]) / 500 + (sub && plant ? Math.max(0, Math.cos(a - Math.atan2(sub.z - src.z, sub.x - src.x))) * 6 : 0); if (sc < bc) { bc = sc; best = e; } } if (best) { const row = run(off(src, best, 8), best, true); if (row.length > 1) towers.push({ row, from: sites.indexOf(src), to: -1 }); } }
     }
-    room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings });
+    room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings }); ART.place({ S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf });
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
-    const byChunk = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    const byChunk = new Map(), byTall = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
     // Where each thing is, by squares; again once things have been moved (roadworks.js).
-    function reindex() { byChunk.clear(); poleAt.clear(); for (const p of props) put2(byChunk, Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK), p); for (const row of poles) for (const q of row) put2(poleAt, Math.floor(q.x / 32) + '/' + Math.floor(q.z / 32), q); } reindex();
+    function reindex() { byChunk.clear(); byTall.clear(); poleAt.clear(); for (const p of props) { put2(byChunk, Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK), p); if (TALL_KINDS.has(p.kind)) put2(byTall, Math.floor(p.x / LINES) + '/' + Math.floor(p.z / LINES), p); } for (const row of poles) for (const q of row) put2(poleAt, Math.floor(q.x / 32) + '/' + Math.floor(q.z / 32), q); } reindex();
     const byLine = new Map(); poles.forEach((row) => { const m = row[Math.floor(row.length / 2)], k = Math.floor(m.x / LINES) + '/' + Math.floor(m.z / LINES); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(row); for (const q of row) { q.pole = 1; q.line = k; q.bodies = [{ x: 0, z: 0, he: [.16, POLE / 2, .16], m: 340, hold: 8, hinge: POLE }]; } });
     const polesNear = (x, z, r) => { const out = []; for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) out.push(...(poleAt.get(i + '/' + j) || [])); return out; };
     // What a walker, a driver or a tree is kept off (islandtravel.js): the fenced works, and a tower's legs.
     const TALL = { plant: 80, substation: 12, lagoons: 4 }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
     // The heavy things on the street, and the poles.
-    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82] };
+    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], ...ART.SOLID };
     /** The solid part of a thing of the street, or null. */
-    function stand(q) { if (!SOLID[q.kind]) return null; const [w0, d, h] = SOLID[q.kind], w = q.extra && q.extra.l || w0, o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); const b = { rings: [r], works: q.kind, x, z, w, depth: d, height: h }; if (BODY[q.kind]) { q.block = b; b.loose = true; } else if (q.road) q.block = b; return b; }
+    function stand(q) { if (!SOLID[q.kind]) return null; const [w0, d, h] = typeof SOLID[q.kind] === 'function' ? SOLID[q.kind](q.extra) : SOLID[q.kind], w = q.extra && q.extra.l || w0, o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); const b = { rings: [r], works: q.kind, x, z, w, depth: d, height: h }; if (BODY[q.kind]) { q.block = b; b.loose = true; } else if (q.road) q.block = b; return b; }
     for (const q of props) { const b = stand(q); if (b) blocks.push(b); } // loose: a vehicle knocks it instead (islandflight.js collide)
     for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push(q.block = { rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10, loose: true }); }
     for (const q of props) if (q.kind === 'billboard') for (const e of [-2.2, 2.2]) { const x = q.x + e * Math.cos(q.yaw), z = q.z + e * Math.sin(q.yaw), r = corner(x, z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'post', x, z, w: .3, depth: .3, height: 6.4 }); }
-    return (C.works = { props, poles, sites, towers, blocks, byChunk, byLine, polesNear, reindex, stand, ...wear });
+    return (C.works = { props, poles, sites, towers, blocks, byChunk, byTall, byLine, polesNear, reindex, stand, ...wear });
   }
 
   /* -------------------------------------------------------------------------------------------------- the meshes of it */
   function chunk(g, i, j, at) { const P = plan(g), L = P && P.byChunk.get(i + '/' + j); if (!L) return null; const M = maker().on(at.foot || at.y);
     for (const p of L) {
-      if (at.in && !at.in(p.x, p.z)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
+      if (at.in && !at.in(p.x, p.z) || at.apart && TALL_KINDS.has(p.kind)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
       const c = pieces(p), put = (v, idx, bx, bz) => { const o = M.V.length / STRIDE, C = Math.cos(p.yaw), S = Math.sin(p.yaw); for (let i = 0; i < v.length; i += STRIDE) { const q = M.point([v[i] + bx, v[i + 1], v[i + 2] + bz]); M.V.push(q[0], q[1], q[2], v[i + 3] * C - v[i + 5] * S, v[i + 4], v[i + 3] * S + v[i + 5] * C, ...v.slice(i + 6, i + STRIDE)); } for (const e of idx) M.I.push(o + e); };
       c.list.forEach((q, i) => { if (q && !p.off.has(i)) put(q.verts, q.indices, q.x, q.z); }); put(c.rest.v, c.rest.i, 0, 0); if (p.kind === 'hydrant') M.turned(0, 0, [[.17, 0], [.17, .05], [.08, .055], [.07, .11]], 10, [.3, .16, .1], K.steel); // the flange and the broken pipe
     }
     return M.mesh();
   }
+  function tall(g, i, j, at) { const P = plan(g), L = P && P.byTall.get(i + '/' + j); if (!L) return null; const M = maker().on(at.foot || at.y); for (const p of L) { M.at(p.x, (at.foot || at.y)(p.x, p.z) - .01, p.z, p.yaw); PROPS[p.kind](M, p.h, p.extra); } return M.mesh(); }
   function lines(g, i, j, at) {
     const P = plan(g), L = P && P.byLine.get(i + '/' + j); if (!L) return null; const M = maker();
     for (const row of L) { let last = null; for (const p of row) { if (at.in && !at.in(p.x, p.z)) { last = null; continue; } const y = at.y(p.x, p.z); M.at(p.x, y, p.z, p.yaw);
@@ -335,5 +339,5 @@
       drop(T.from, T.row[0]); drop(T.to, T.row[T.row.length - 1]); }
     return M.V.length ? M.mesh() : null;
   }
-  return { plan, chunk, lines, site, grid, maker, near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
+  return { plan, chunk, tall, lines, site, grid, maker, near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
 });

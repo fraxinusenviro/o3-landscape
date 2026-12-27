@@ -949,7 +949,7 @@
       gl.bindVertexArray(kept);return {vao:m.vao,count:index.length};
     },!!root.OzoneQuality?.profile().lowPower):null;
     gl.uniform1i(gl.getUniformLocation(prog,'uPeopleT'),10);
-    const walls=BK?BK.load(gl):null; // the walls' and roofs' photographs (buildings.js), on units 7 and 8
+    const walls=BK?BK.load(gl,null,g.city&&g.city.settings?(g.city.settings.arch||0)*31+g.roads.length+1:1):null; // the walls' and roofs' photographs (buildings.js), on units 7 and 8
     // The planet's plants, grass, ground and shadows, on this surface. Optional: whatever fails leaves the simple view.
     let kit=null,ground=null,caster=null;
     const lowPower=!!root.OzoneQuality?.profile().lowPower;
@@ -1622,10 +1622,10 @@
     let worksNow=[];
     function worksNear(s){
       worksNow=[];if(!works)return;
-      const want=[],at={y:surface.height,foot:(x,z)=>surface.sample(x,z).y};
+      const want=[],at={y:surface.height,foot:(x,z)=>surface.sample(x,z).y,apart:true};
       const squares=(map,S,reach,key,make_)=>{const c=Math.ceil(reach/S),i0=Math.floor(s.x/S),j0=Math.floor(s.z/S);for(let i=i0-c;i<=i0+c;i++)for(let j=j0-c;j<=j0+c;j++){const d=Math.hypot(Math.max(0,Math.abs((i+.5)*S-s.x)-S/2),Math.max(0,Math.abs((j+.5)*S-s.z)-S/2));if(d<reach&&map.has(i+'/'+j))want.push([d,key+i+'/'+j,()=>make_(g,i,j,at),reach]);}};
       if(s.agl<260)squares(works.byChunk,WK.CHUNK,s.agl<60?210:150,'p',WK.chunk);
-      if(s.agl<600)squares(works.byLine,WK.LINES,620,'l',WK.lines);
+      if(s.agl<600){squares(works.byLine,WK.LINES,620,'l',WK.lines);squares(works.byTall,WK.LINES,900,'t',WK.tall);}
       works.sites.forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<5200)want.push([d*.2,'s'+k,()=>WK.site(g,k,at),5200]);});
       if(works.towers.length)want.push([40,'grid',()=>WK.grid(g,at),9e9]);
       (g.city.sights||[]).forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d>q.far)return;const id='q'+k;if(q.changed){q.changed=false;const m=built.get(id);if(m)m.stale=true;}want.push([d*(q.soon||.3),id,()=>q.build(at),q.far]);}); /* a game's own (games/pigeoncity/) */
@@ -1713,7 +1713,7 @@
       for(const [key,m] of cache){const [kind,i,j]=key.split('/');if(!box){if(kind==='k')drop(key,m);continue;}
         if(SIDE[kind]?hit(i*SIDE[kind],j*SIDE[kind],SIDE[kind],8):hit(...key.split(',').map(Number),8))drop(key,m);}
       last='';if(!box)return;farKey='';previousSplit=null;kit?.renew?.(box);
-      for(const [id,m] of built){const [i,j]=id.slice(1).split('/').map(Number);if(id[0]==='p'&&hit(i*WK.CHUNK,j*WK.CHUNK,WK.CHUNK,12)||id[0]==='l'&&hit(i*WK.LINES,j*WK.LINES,WK.LINES,60))m.stale=true;}
+      for(const [id,m] of built){const [i,j]=id.slice(1).split('/').map(Number);if(id[0]==='p'&&hit(i*WK.CHUNK,j*WK.CHUNK,WK.CHUNK,12)||(id[0]==='l'||id[0]==='t')&&hit(i*WK.LINES,j*WK.LINES,WK.LINES,60))m.stale=true;}
       if(overlay){gl.deleteTexture(overlay);overlay=urbanOverlay(gl,g);}if(lampLight){gl.deleteTexture(lampLight);lampLight=lampOverlay(gl,g);}bindTextures();
     }
     function update(s,full){

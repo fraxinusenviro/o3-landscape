@@ -94,6 +94,20 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.1.0: fights, a freeway, streets cut into the hills and more trees in Pigeon City
+
+- **People hit back**: a punch still sends some of them flying, but others punch back, taunt you, or dare you to a fight. **Accept** and the camera
+  drops to a fight view with health and wind bars: punch, kick, block and dodge until one of you is down, or walk away.
+- **Vehicles are solid**: you can no longer walk through them, and one that hits you throws you as it would anybody else. You get up again.
+- **A freeway** (the Orbital) rings the middle of every city: four lanes and shoulders each way, a concrete median, viaducts over the streets and the
+  water, ramps on and off with signs that name the street, lamps, and traffic that keeps its lanes and takes the exits. It is on the map.
+- **Guardrails** hold you up to what a real one is crash-tested for: 156 kJ square to the rail. That is 39 km/h head-on in the Raptor (about 93 km/h at
+  25°), 51 (121) in the WRX and 103 on the ATV. Past that the rail tears open and you go over the edge. The median does not give.
+- **Streets are cut into the hill**: level across, with a grade line of their own, a cutting on the high side and a bank on the low.
+  Where roads bent in kinks they now run in curves.
+- **More trees**: 38 more kinds along the streets and in the parks by climate, from ginkgo and cherry to palms, jacaranda, royal poinciana and rain tree.
+- Driving on it, making it: `freeway.js`, `freewaykit.js`, `roadgrade.js`, `roadfair.js`; see `docs/DRIVING-ROADS.md`, sections 7 to 9.
+
 ### 3.0.0: free play, powers, fists, pets and islands in Pigeon City
 
 - **Free play**: a random city with no story and no jobs. You are put down in it somewhere, the powers fill about four times as fast, and

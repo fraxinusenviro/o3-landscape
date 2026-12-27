@@ -253,3 +253,49 @@ In headless Chromium with software rendering, about 40 frames along one path: 50
 Crown, cut and fill, ditches and driveway cuts; passing bays, bus stops and parking bays; sound, dust and grip by patch and damp; verge transitions; signals and roundabouts; roadblocks by the Wardens; gates for races. Works in the streets are not used by a game yet.
 
 **Taking it back**: `OzoneRoadWorks.open(g, { gen: 1 })`, or in `games/pigeoncity/play.js` always pass 1, turns all of it off; reverting the stage 4 commits removes it. Saved games stay readable.
+
+## 7. Streets as curves (3.1, `roadfair.js`)
+
+`RW.open(g, { fair: true })` redraws the city's streets once, before anything is built on them: kinked polylines become splines that keep their ends, their
+junctions, their names and their index, and stay off the houses. Only Pigeon City asks for it. A road that cannot be curved without touching a house stays as it
+was. In the story's city, bends sharper than 30° fall from 187 to 64 (what is left is mostly stubs a few metres long).
+
+## 8. Cut and fill (3.1, `roadgrade.js`)
+
+`OzoneRoadGrade.of(g, ground)` gives each street a grade line and makes the ground for it: level across for the road, its pavements and 3.3 m more, then a cut face
+of 1 in 1.5 or a bank of 1 in 2 to the land as it was. `island.js` `windowFor.height` asks it, so what is drawn and what is driven on are the same. It
+works on City 2.0 worlds only, in every program that opens one; `g.grading = false` turns it off.
+
+| Story city | Before | After |
+|---|---|---|
+| Slope across a street, 90% / 99% | 5.8% / 9.4% | 0.4% / 2.1% |
+| Slope along a street, 99% / most | 7.7% / 19.2% | 6.8% / 11.3% |
+
+A street moves up or down by no more than 1.3 m close to houses, about 2 m in town and up to 5 m in open country; a house corner moves 0.54 m at most, and 99% not at all.
+
+## 9. The freeway (3.1, `freeway.js`, `freewaykit.js`)
+
+Laid by `PigeonPlay.freeway(place)` over the finished, curved streets. `g.roads` is not touched, so saves, street names and walked streets are what they were.
+
+- **Route**: the cheapest closed way round the centre on a polar grid. Water, houses, streets it would run along and rough ground cost; tall or large buildings,
+  works and shrines are walls. Low houses in its way are taken down (2 to 5% of a city), with the lamps, poles and furniture that would come through its deck.
+- **Across**: `LANES` 4 of `LANE` 3.6 m each way, shoulders, a median barrier, rails; 39 m in all.
+- **Up**: 6.7 m over every street it crosses, 8 m over water, grades to 4.5%. On the ground it uses `roadgrade.js` platforms (cuttings and banks); most of it is viaduct.
+- **Ramps**: wherever one fits between two streets, the best 5 to 14 of them, of both kinds each way, up to 9%.
+- **Heights**: `surface.sample(x, z, { from })` finds the deck only for one who says how high they stand. Everyone else (street traffic, walkers, plants) is under it.
+- **Everything is in (s, w)**: metres along, metres to the right of the middle. `F.near`, `F.point`, `F.deck`, `F.rail`.
+
+### Guardrails
+
+`HOLDS` is 156 kJ of motion square to the rail: the crash test for this kind of rail, a 2270 kg pickup at 100 km/h and 25°. `F.breaks(kg)` = √(2 · HOLDS / kg).
+
+| Vehicle | Mass | Gives way, square on | The same at 25° |
+|---|---|---|---|
+| ATV | 380 kg | 103 km/h | not at any speed it has |
+| WRX STI | 1550 kg | 51 km/h | 121 km/h |
+| Raptor | 2600 kg | 39 km/h | 93 km/h |
+| AT-ST | 9000 kg | 21 km/h | 50 km/h |
+
+Below that it turns the car back along it and costs little speed. Above it three or more 4 m panels go, what is left of the speed carries the car over, and it falls.
+Broken rails stay broken until the city is opened again; they are not saved. The median and the piers do not break.
+

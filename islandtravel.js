@@ -528,7 +528,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
     /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
     /** On the floor of something a game has laid there (games/pigeoncity/world.js settle: a camp with a floor, so many metres): nothing grows through it. */
-    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor)||!!g.freeway&&g.freeway.low(x,z,world.height(x,z));
+    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor)||!!g.freeway&&!!g.freeway.near(x,z)&&g.freeway.low(x,z,world.height(x,z));
     /** No tree grows out of a boulder: those of a square are asked for before its trees are. */
     function clearTrees(x,z,side){rock?.clear(x,z,side,standing,t=>broken.add(brokenKey(t.i,t.j)));}
     function standBlock(bi,bj){

@@ -11,7 +11,7 @@
  * Local metres, x east, z south, as island.js. */
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonWorld = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
-  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2, RN = () => (typeof module === 'object' && module.exports ? require('../../roadnet.js') : self.OzoneRoadNet);
   const seeded = (s) => { s = (s | 0) || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
   /* ------------------------------------------------------------------------------------------------ the story's city */
@@ -205,20 +205,12 @@
     const N = { plant: 'Power Plant', lagoons: 'Sewage Lagoons', substation: 'Substation', beach: 'Bathing Beach', quarry: 'Quarry', stadium: 'Stadium' }; for (const q of (WK && WK.plan(g) || { sites: [] }).sites) out.push({ kind: 'works', name: N[q.kind] || q.kind.charAt(0).toUpperCase() + q.kind.slice(1), x: q.x, z: q.z, size: 90 });
     const over = new Set(); for (const r of g.roads) if (r.bridge && !over.has(r.name)) { over.add(r.name); const a = r.line[0], b = r.line[r.line.length - 1]; out.push({ kind: 'bridge', name: r.name, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, size: 70 }); } return out;
   }
-  /** The streets as a web, to find the way by: ways(g).from(ax, az, bx, bz) → [[x, z] …], the shorter way round, or a straight line. */
+  /** The streets as a web (roadnet.js), for those who go by them: ways(g).from(ax, az, bx, bz) → [[x, z] …], the shortest way round by the streets,
+   *  with the steps to the first and from the last; null where none leads there. nodes: every corner and bend of the streets. net: the network. */
   function ways(g) {
-    const nodes = [], at = new Map(), node = (p) => { const k = Math.round(p[0]) + '/' + Math.round(p[1]); let i = at.get(k); if (i == null) { at.set(k, i = nodes.length); nodes.push({ x: p[0], z: p[1], to: [] }); } return i; };
-    for (const r of g.roads) { if (!r.city || r.line.length < 2) continue; let prev = node(r.line[0]); for (let i = 1; i < r.line.length; i++) { const k = node(r.line[i]), l = Math.hypot(nodes[k].x - nodes[prev].x, nodes[k].z - nodes[prev].z); nodes[prev].to.push([k, l]); nodes[k].to.push([prev, l]); prev = k; } }
-    const near = (x, z) => { let best = -1, far = Infinity; for (let i = 0; i < nodes.length; i++) { const d = (nodes[i].x - x) ** 2 + (nodes[i].z - z) ** 2; if (d < far) { far = d; best = i; } } return best; };
-    function from(ax, az, bx, bz) {
-      const a = near(ax, az), b = near(bx, bz), straight = [[ax, az], [bx, bz]]; if (a < 0 || a === b || Math.hypot(ax - bx, az - bz) < 60) return straight;
-      const G = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1), heap = [], h = (i) => Math.hypot(nodes[i].x - nodes[b].x, nodes[i].z - nodes[b].z);
-      const push = (f, i) => { let c = heap.push([f, i]) - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } }, pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let c = 0; for (;;) { let k = 2 * c + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= heap[c][0]) break; [heap[k], heap[c]] = [heap[c], heap[k]]; c = k; } } return top; };
-      G[a] = 0; push(h(a), a); while (heap.length) { const [f, i] = pop(); if (i === b) break; if (f > G[i] + h(i) + 1e-6) continue; for (const [k, l] of nodes[i].to) if (G[i] + l < G[k]) { G[k] = G[i] + l; prev[k] = i; push(G[k] + h(k), k); } }
-      if (prev[b] < 0) return straight; const out = [[bx, bz]]; for (let i = b; i >= 0; i = prev[i]) out.push([nodes[i].x, nodes[i].z]); out.push([ax, az]); out.reverse();
-      if (out.length > 3 && Math.hypot(out[2][0] - ax, out[2][1] - az) < Math.hypot(out[2][0] - out[1][0], out[2][1] - out[1][1])) out.splice(1, 1); return out; // not back to a corner already passed
-    }
-    return { from, nodes };
+    const net = RN().of(g), nodes = [], at = new Set(); for (const l of net.links) if (l.access.traffic) for (const p of l.line) { const k = net.metric.key(p); if (!at.has(k)) { at.add(k); nodes.push({ x: p[0], z: p[1] }); } }
+    function from(ax, az, bx, bz) { const r = net.route([ax, az], [bx, bz], { use: 'traffic', max: 4000 }); if (r.status !== 'ok' && r.status !== 'here') return null; const out = [[ax, az]]; for (const p of [...r.line, [bx, bz]]) if (Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) > .5) out.push(p); if (out.length < 2) out.push([bx, bz]); return out; }
+    return { from, nodes, net };
   }
 
   const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];

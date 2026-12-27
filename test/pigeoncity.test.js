@@ -72,3 +72,7 @@ test('Pigeon City: what is on the screen keeps its names, stands in one column o
 test('Pigeon City: the dial is empty at rest and full at the most the vehicle does', () => {
   const s = { vehicle: { top: 1.08 } }; assert.equal(City.lit(0, s), 0); assert.equal(City.lit(1, s), 1); assert.equal(City.lit(13, s), 4); assert.equal(City.lit(26, s), 7); assert.equal(City.lit(40, s), 7); assert.ok(City.lit(20, { vehicle: { top: 1.42 } }) < City.lit(20, s)); assert.equal(City.lit(26), 7);
 });
+test('every script the page loads can be read by a browser', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 'games/pigeoncity/index.html'), 'utf8'), all = [...html.matchAll(/<script src="([^"]+\.js)"/g)].map((m) => m[1]); assert.ok(all.length > 40);
+  for (const f of all) assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }));
+});

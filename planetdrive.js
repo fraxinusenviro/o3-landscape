@@ -213,71 +213,19 @@
     }
     return travelCache[id]=load().catch(error=>{delete travelCache[id];delete CACHE[id];throw error;});
   }
-  // Generated planet roads join at town endpoints. Split only the two
-  // roads used for entry and exit so routing stays small on large planets.
-  function roadRoute(data,R,from,to){
-    const {P,L}=data;
-    const point=i=>[P[3*i],P[3*i+1],P[3*i+2]];
-    const dist=(a,b)=>R*Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-    let start=-1,finish=-1,bestStart=Infinity,bestFinish=Infinity,startLine=-1;
-    for(let l=0;l<L.length-1;l++)for(let i=L[l];i<L[l+1];i++){
-      const p=point(i),a=dist(from,p),b=to?dist(to,p):Infinity;
-      if(a<bestStart){start=i;bestStart=a;startLine=l;}
-      if(b<bestFinish){finish=i;bestFinish=b;}
+  // The planet's roads as a network (roadnet.js), joined at the towns, where they share a point; made when a tour is first asked for.
+  const RN = () => (typeof module === 'object' && module.exports ? require('./roadnet') : self.OzoneRoadNet);
+  const nets = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function roadNet(data, R) { let N = nets && nets.get(data); if (!N) { N = RN().sphere(data, R); if (nets) nets.set(data, N); } return N; }
+  function roadRoute(data, R, from, to) {
+    const N = roadNet(data, R), start = N.project(from, { max: 3000 }); if (!start) return null; let end = to && N.project(to, { max: 3000 });
+    if (!to) { // the farther end of the road one is on
+      const own = N.links.filter((l) => l.road === start.link.road), s = own.filter((l) => l.at0 < start.link.at0).reduce((a, l) => a + l.len, start.s), all = own.reduce((a, l) => a + l.len, 0), l = s > all - s ? own[0] : own[own.length - 1]; end = { link: l, s: l === own[0] && s > all - s ? 0 : l.len }; end.p = N.at(l, end.s).p; end.d = 0;
     }
-    if(start<0||bestStart>3000||to&&bestFinish>3000)return null;
-    if(!to){
-      const left=L[startLine],right=L[startLine+1]-1;
-      finish=start-left>right-start?left:right;
-    }
-    const graph=new Map(),key=i=>point(i).map(v=>Math.round(v*1e7)).join('/');
-    const link=(a,b,length)=>{
-      const id=key(a);
-      if(!graph.has(id))graph.set(id,[]);
-      graph.get(id).push({b,a,length});
-    };
-    for(let l=0;l<L.length-1;l++){
-      const a=L[l],b=L[l+1]-1;
-      const stops=[...new Set([a,b,...[start,finish].filter(i=>i>a&&i<b)])].sort((a,b)=>a-b);
-      for(let i=1;i<stops.length;i++){
-        const first=stops[i-1],last=stops[i];
-        let length=0;
-        for(let j=first+1;j<=last;j++)length+=dist(point(j-1),point(j));
-        link(first,last,length);link(last,first,length);
-      }
-    }
-    const origin=key(start),end=key(finish),open=new Set([origin]),cost=new Map([[origin,0]]),prev=new Map();
-    while(open.size){
-      let node,near=Infinity;
-      for(const id of open)if(cost.get(id)<near){node=id;near=cost.get(id);}
-      open.delete(node);
-      if(node===end)break;
-      for(const edge of graph.get(node)||[]){
-        const next=key(edge.b),distance=near+edge.length;
-        if(distance>=(cost.get(next)??Infinity))continue;
-        cost.set(next,distance);prev.set(next,edge);open.add(next);
-      }
-    }
-    if(!prev.has(end))return null;
-    const edges=[];
-    for(let id=end;id!==origin;){
-      const edge=prev.get(id);edges.push(edge);id=key(edge.a);
-    }
-    const points=[point(start)],lengths=[0];
-    for(const {a,b} of edges.reverse()){
-      const dir=Math.sign(b-a);
-      for(let i=a+dir;dir*(b-i)>=0;i+=dir){
-        const p=point(i);lengths.push(lengths.at(-1)+dist(points.at(-1),p));points.push(p);
-      }
-    }
-    function at(distance){
-      const d=clamp(distance,0,lengths.at(-1));
-      let a=0,b=lengths.length-1;
-      while(b-a>1){const m=(a+b)>>1;if(lengths[m]<d)a=m;else b=m;}
-      const t=(d-lengths[a])/(lengths[b]-lengths[a]||1);
-      return unit(points[a].map((v,j)=>v+(points[b][j]-v)*t));
-    }
-    return {points,at,length:lengths.at(-1),startGap:bestStart,endGap:to?bestFinish:0};
+    if (!end) return null; const r = N.route(start, end); if (r.status !== 'ok') return null;
+    const points = r.line, lengths = [0]; for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + N.metric.dist(points[i - 1], points[i]));
+    function at(distance) { const d = clamp(distance, 0, lengths[lengths.length - 1]); let a = 0, b = lengths.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (lengths[m] < d) a = m; else b = m; } return N.metric.mix(points[a], points[b], (d - lengths[a]) / (lengths[b] - lengths[a] || 1)); }
+    return { points, at, length: lengths[lengths.length - 1], startGap: start.d, endGap: to ? end.d : 0, turns: r.turns };
   }
-  return { SPECS, car, model, under, rig, travelParts, roadRoute };
+  return { SPECS, car, model, under, rig, travelParts, roadRoute, roadNet };
 });

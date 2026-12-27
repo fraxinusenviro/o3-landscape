@@ -4,9 +4,9 @@
  * for traffic, midday and evening for people on foot. Plain arithmetic, no DOM or GL: islandflight.js draws what this
  * returns, and the tests drive it directly. Local metres, x east and z south, as island.js. */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('./controls'),require('./citizens'));
-  else root.OzoneCityActivity=factory(root.OzoneControls,root.OzoneCitizens);
-})(typeof self==='object'?self:this,function(NAV,CZ){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./controls'),require('./citizens'),require('./roadnet'));
+  else root.OzoneCityActivity=factory(root.OzoneControls,root.OzoneCitizens,root.OzoneRoadNet);
+})(typeof self==='object'?self:this,function(NAV,CZ,RN){
   'use strict';
   /** The streets' cars (carpack.js, in its order): [length m, how common]. A car's variant is its paint (0–7) + 8 × its model. */
   const CARS=[[4.91,18],[4.93,8],[4.45,16],[3.66,13],[4.77,7],[5.19,10],[4.4,3],[5.83,9],[5.19,13],[4.43,3],
@@ -38,9 +38,17 @@
     const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const R=g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
-      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!!r.track,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
+      return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!(r.access||RN.ACCESS[RN.kindOf(r)]).traffic,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
     const ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
     R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});
+    // CLOSED ROADS (roadnet.js close): where on each road, in metres along it, one is stopped. Nobody starts there or turns in there; who comes
+    // to it turns round. Read from the network the rest of the world shares, if there is one; a world nobody asks the way in makes none.
+    let shutRev=0;function shut(){
+      const N=RN.peek(g);if(!N||N.rev===shutRev)return;shutRev=N.rev;for(const r of R)r.shut=null;
+      for(const c of N.closed.values()){const l=N.links[c.link],r=R[l.road];(r.shut||(r.shut=[])).push([l.at0+c.a,l.at0+c.b]);}nearAt=null;
+      for(let k=cars.length-1;k>=0;k--){const c=cars[k];if((R[c.i].shut||[]).some(([a,b])=>c.s>a&&c.s<b))cars.splice(k,1);}
+    }
+    const shutAt=(r,start)=>!!r.shut&&r.shut.some(([a,b])=>start?a<12:b>r.len-12);
     // Roads by 200 m cell, for finding those near the camera.
     const CB=200,cells=new Map();
     R.forEach((r,i)=>{const seen=new Set();for(const [x,z] of r.line){const k=Math.floor(x/CB)+','+Math.floor(z/CB);if(seen.has(k))continue;seen.add(k);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);}
@@ -75,7 +83,7 @@
     // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
     const settled=((g.city.works&&g.city.works.residents)||[]).map(q=>seen({...q,stay:true,pause:1})),stay=[];
     const SPEED=[13.5,11,8];
-    function newCar(){const i=pickCar(),r=R[i];return {i,s:rnd()*r.len,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
+    function newCar(){const i=pickCar(),r=R[i];let s=rnd()*r.len;if(r.shut)for(const [a,b] of r.shut)if(s>a&&s<b)s=a>r.len-b?Math.max(0,a-1):Math.min(r.len,b+1);return {i,s,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
     function newPerson(){const i=pickFoot(),r=R[i];return seen({i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*64),pause:0,u:rnd()});}
     // Transit runs the length of its route and back, stopping at each stop.
     for(const [k,route] of A.routes.entries()){
@@ -90,7 +98,7 @@
     }
     // At the end of a road, on to another that meets it there (back the way it came only at a dead end).
     function onward(o,over){
-      const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i&&!R[e.i].off),e=options.length?options[Math.floor(rnd()*options.length)]:null;
+      const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i&&!R[e.i].off&&!(o.len&&shutAt(R[e.i],e.start))),e=options.length?options[Math.floor(rnd()*options.length)]:null;
       if(!e){o.dir=-o.dir;o.s=o.dir>0?over:r.len-over;return;}
       const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
     }
@@ -125,7 +133,7 @@
       return gap;
     }
     function update(dt,x,z,hour,obstacles){
-      dt=clamp(dt||0,0,.25);hourNow=hour;refresh(x,z);avoid=obstacles||[];
+      dt=clamp(dt||0,0,.25);hourNow=hour;shut();refresh(x,z);avoid=obstacles||[];
       const [tf,pf]=rhythm(hour,!!A.rhythm);
       const wantCars=near.length?Math.min(360,Math.round(A.traffic/100*20*tf*nearKm)):0;
       const wantPeople=near.length?Math.min(560,Math.round(A.pedestrians/100*26*pf*nearKm)):0;
@@ -145,6 +153,7 @@
         if(left<20)target=Math.min(target,4+left*.35);
         if(lead){const gap=Math.abs(lead.s-c.s)-c.len-1.5;if(gap<20)target=Math.min(target,Math.max(0,lead.v*(gap<6?.4:1),gap<2?0:gap*.6));}
         if(avoid.length){const [X,Z,hx,hz]=placeOf(c),gap=blockedAhead(X,Z,hx,hz,26,1.3)-c.len/2-2;if(gap<24)target=Math.min(target,Math.max(0,gap*.55));}
+        if(r.shut){const bar=r.shut.reduce((m,[a,b])=>{const d=c.dir>0?a-c.s:c.s-b;return d>=0&&d<m?d:m;},Infinity);if(bar<4){c.dir=-c.dir;c.v=0;return;}if(bar<30)target=Math.min(target,2+(bar-4)*.4);}
         c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;c.spin=(c.spin+c.v*dt/.34)%(2*Math.PI);
         if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
       });

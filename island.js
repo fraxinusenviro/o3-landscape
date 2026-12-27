@@ -361,10 +361,10 @@
             const heights=ring.map(q=>ground(...q));
             if(!ring.every(q=>good(...q))||Math.max(...heights)-Math.min(...heights)>1.8)continue;
             buildings.push({id:'isl-'+base+'-'+arm+'-'+t+'-'+side,x:cx,z:cz,rings:[ring],height:r>.12?6.5:3.6,source:'Island'});
-            roads.push({line:[[x,z],[cx,cz]],half:1.7,paved:false,name:'Driveway'});
+            roads.push({line:[[x,z],[cx,cz]],half:1.7,paved:false,name:'Driveway',kind:'driveway'});
           }
         }
-        if(line.length>1)roads.push({line,half:3,paved:arm<2&&o.settlement>1,name:'Harbour '+(base+1)});
+        if(line.length>1)roads.push({line,half:3,paved:arm<2&&o.settlement>1,name:'Harbour '+(base+1),kind:'harbour'});
       }
       if(buildings.length>start)centres.push(c);
       else roads.splice(firstRoad);
@@ -444,7 +444,7 @@
         if(used.has(k))break;
         used.add(k);
       }
-      if(line.length>1)g.roads.push({line,half:3.2,paved:true,name:'Island road'});
+      if(line.length>1)g.roads.push({line,half:3.2,paved:true,name:'Island road',kind:'trunk'});
     }
   }
   function origin(g,p){

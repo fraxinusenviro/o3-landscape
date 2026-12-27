@@ -82,7 +82,7 @@
   function lay(g, WK2 = WK) {
     const P = WK2.plan(g); if (!P || !g.city) return null; const G = W.ground(g), C = curve(), q = find(g, G, WK2, C); if (!q) return null; const c = Math.cos(q.yaw), n = Math.sin(q.yaw), line = C.map(([a, b]) => [q.x + a * c - b * n, q.z + a * n + b * c]), T = shape(line, q.x, q.z, q.yaw); T.fall = q.fall;
     level(g, line, true, HALF + 5, 20, .055); T.lane = lane(g, G, T); if (T.lane) level(g, T.lane, false, 4, 7, .16);
-    g.roads.push({ line: [...line, line[0]], half: HALF, paved: true, city: false, track: true, name: NAME }); if (T.lane) g.roads.push({ line: T.lane, half: 2, paved: false, city: false, track: true, name: LANE });
+    g.roads.push({ line: [...line, line[0]], half: HALF, paved: true, city: false, track: true, kind: 'raceway', name: NAME }); if (T.lane) g.roads.push({ line: T.lane, half: 2, paved: false, city: false, track: true, kind: 'lane', name: LANE });
     for (let s = 0; s < T.len; s += 13) { const p = T.at(s); P.camps.push({ x: p.x, z: p.z, r: HALF + 9 }); } T.sights = sights(T); return T;
   }
 

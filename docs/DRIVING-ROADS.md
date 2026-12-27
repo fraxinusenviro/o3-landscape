@@ -73,9 +73,9 @@ Two seconds on the flat fixture, 15 / 30 / 60 / 120 Hz:
 | | 2.20.0 | now | spread before | spread now |
 |---|---|---|---|---|
 | brake from 20 m/s | 16.00 / 16.33 / 16.50 / 16.58 m | 16.50 m at all | 0.58 m | 0 |
-| keys, forward + side | leaves at 7.16 m/s | 9.0 m/s | end 1.13 m, 1.8° | 0 |
-| stick at 45° (raw axes) | leaves at 18.38 m/s | 13.6 m/s | end 0.92 m, 0.7° | 0 |
-| racer, keys | 14.9 to 15.8 m/s | 15.9 m/s | end 2.32 m, 2.0° | 0 |
+| keys, forward + side | leaves at 7.16 m/s | 7.34 m/s | end 1.13 m, 1.8° | 0 |
+| stick at 45° (raw axes) | leaves at 18.38 m/s | 12.04 m/s | end 0.92 m, 0.7° | 0 |
+| racer, keys | 14.9 to 15.8 m/s | 16.1 m/s | end 2.32 m, 2.0° | 0 |
 
 The gates (0.10 m, 0.25 m, 1°) are met with nothing to justify. At other rates a frame can be one step behind; the picture is interpolated.
 
@@ -84,3 +84,36 @@ Read-out for tuning: add `?telemetry` to the address, or set `localStorage ozone
 The race test now drives with `s.tune = 'race'`, as the game does. Lap times against the rivals are within 1 s of 2.20.0.
 
 To undo: revert the stage 1 commit. Nothing is saved but the layout chosen (`pigeoncity.steer`).
+
+## 4. What the roads mean, and the way there (stage 2)
+
+`roadnet.js` (`OzoneRoadNet`) is one network over what the generators already make. It copies nothing back and changes no road.
+
+- **Meeting.** Roads join where they share a point to the centimetre. A bridge joins at its two ends only. The one exception is a lane that a game ends on the middle of a street (`track.js`): the street is divided there and the node says `by: 'touch'`. Nothing is joined because it is near.
+- **Ids** come of the road's own ends (or its `id`), not of its place in `g.roads`.
+- **Access** comes of `kind`: street, harbour, trunk, driveway (only to end at), lane, raceway (racing only), authored. `island.js` and `track.js` now write `kind`; older worlds are told by their flags.
+- **Answers.** `route()` gives `ok`, `here`, `unreachable` or `off-network`, metres, geometry, turns, the point where one gets out and the steps from there. `close(link, a, b)` shuts part of a link; `rev` goes up and every kept answer is thrown away.
+- **Cost.** Made when first asked for, once a world (`of(g)`). A world with no roads, or where nobody asks, pays nothing.
+
+| who asks | how | test |
+|---|---|---|
+| Pigeon City map, small map, distance, next turn | one `guide()`; thought again after 2.5 s more than 22 m off it, or at once when a road is closed | roadnet, browser check |
+| Wardens, the grey pigeon | `PigeonWorld.ways(g).from`, as before, but `null` where no street leads there | roadnet, pigeonanswer |
+| Island and city tours | `IslandTravel.roadRoute`, same result shape | islandtravel, city, city2 |
+| City traffic | closed stretches: no car starts there, turns in there or drives through | roadnet |
+| Planet tours | `OzoneRoadNet.sphere`: metres on the sphere, across any seam or pole | roadnet, navigation |
+| Studio roads | `OzoneRoadNet.studio(ops, HRDEMRoad)`: read only, with stations and design heights; no screen uses it yet | roadnet |
+
+| | 2.20.0 | now |
+|---|---|---|
+| U street, end to end | 40 m, straight across | 240 m |
+| x = 20 to 99.99 on a 100 m street | nothing (only exact ends) | 79.99 m |
+| no road between | straight line | `unreachable`, and the panel says "No road there" |
+
+Building the network takes 14 to 24 ms (1,000 to 1,800 links). A route in the story city takes 0.6 ms (median) and 1.8 ms (p95).
+
+At the wheel the arrow points along the road to the next turn. On foot and in the air it still points straight at the goal.
+
+Two of the random cities tried hold a few streets (3 and 8 pairs) that cross in plan with no junction. The generator made no node there, so no route turns at them. `OzoneRoadNet.crossings(N)` lists them.
+
+To undo: revert the stage 2 commit. No save changes.

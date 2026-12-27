@@ -1,9 +1,9 @@
 /* Continuous island travel. East is +x, north is -z. The camera and tile
  * sampler share one island-space surface, independent of Studio extent. */
 (function(root, factory) {
-  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'));
-  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock);
-})(typeof self==='object'?self:this,function(I,PW,NAV,RK){
+  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'),require('./roadnet'));
+  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock,root.OzoneRoadNet);
+})(typeof self==='object'?self:this,function(I,PW,NAV,RK,RN){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bin=(x,z)=>Math.floor(x/64)+65536*Math.floor(z/64);
@@ -660,66 +660,12 @@
     }
     return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
-  // Trunk roads share exact regional-grid nodes at their junctions.
-  // Insert the current position projected onto the nearest road segment.
-  function roadRoute(roads, x, z, destination){
-    const nodes=new Map();
-    function node(point){
-      const key=point.join('/');
-      if(!nodes.has(key))nodes.set(key,{point,links:[]});
-      return nodes.get(key);
-    }
-    let nearest=null;
-    for(const road of roads){
-      if(!road.city&&road.name!=='Island road')continue;
-      for(let i=1;i<road.line.length;i++){
-        const a=node(road.line[i-1]),b=node(road.line[i]);
-        if(a===b)continue;
-        a.links.push(b);b.links.push(a);
-        const dx=b.point[0]-a.point[0],dz=b.point[1]-a.point[1];
-        const t=clamp(((x-a.point[0])*dx+(z-a.point[1])*dz)/(dx*dx+dz*dz),0,1);
-        const point=[a.point[0]+t*dx,a.point[1]+t*dz];
-        const gap=Math.hypot(x-point[0],z-point[1]);
-        if(!nearest||gap<nearest.gap)nearest={a,b,t,point,gap};
-      }
-    }
-    const end=nodes.get([destination.x,destination.z].join('/'));
-    if(!nearest||!end)return null;
-    const start=nearest.t===0?nearest.a:nearest.t===1?nearest.b:{point:nearest.point,links:[nearest.a,nearest.b]};
-    const previous=new Map([[start,null]]);
-    if(roads.some(r=>r.city)){
-      // Urban blocks form loops. Minimise metres travelled, including a
-      // partial first link when the driver is between junctions.
-      // A binary heap keeps this quick on a city of thousands of junctions.
-      const distance=new Map([[start,0]]),heap=[[0,start]];
-      const push=item=>{heap.push(item);for(let i=heap.length-1;i;){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
-      const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;for(let i=0;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
-      while(heap.length){
-        const [du,u]=pop();
-        if(du>distance.get(u))continue;
-        if(u===end)break;
-        for(const v of u.links){
-          const d=du+Math.hypot(u.point[0]-v.point[0],u.point[1]-v.point[1]);
-          if(d>=(distance.get(v)??Infinity))continue;
-          distance.set(v,d);previous.set(v,u);push([d,v]);
-        }
-      }
-    }else{
-      // Island roads form a tree, so there is only one path.
-      const queue=[start];
-      for(let i=0;i<queue.length&&!previous.has(end);i++){
-        for(const next of queue[i].links)if(!previous.has(next)){
-          previous.set(next,queue[i]);queue.push(next);
-        }
-      }
-    }
-    if(!previous.has(end))return null;
-    const line=[];
-    for(let current=end;current;current=previous.get(current))line.push(current.point);
-    line.reverse();
-    let length=0;
-    for(let i=1;i<line.length;i++)length+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
-    return {line,length,gap:nearest.gap};
+  /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
+   * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */
+  function roadRoute(roads,x,z,destination){
+    const N=RN.of({roads}),R=N.route([x,z],{p:[destination.x,destination.z],link:null},{use:'tour',max:1e5});
+    if(R.status!=='ok'&&R.status!=='here'||R.end.gap>60)return null;
+    return {line:R.metres?R.line:[R.line[0]],length:R.metres,gap:R.start.gap};
   }
   // The walker's eye and pace and the flight speeds are the application's (controls.js), the same on a planet.
   const FLIGHT_SPEEDS=Object.freeze([...NAV.FLIGHT_SPEEDS]),EYE=NAV.EYE;
@@ -830,7 +776,7 @@
         return startRoute(trip);
       }
       let best=Infinity,line=null;
-      for(const r of roads)if(r.city||r.name==='Island road'){
+      for(const r of roads)if(RN.ACCESS[RN.kindOf(r)].tour){
         for(const reverse of [false,true]){
           const [x,z]=r.line[reverse?r.line.length-1:0];
           const d=Math.hypot(x-s.x,z-s.z);

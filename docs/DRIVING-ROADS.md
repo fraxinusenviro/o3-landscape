@@ -239,6 +239,15 @@ The story's city, Node, middle of three runs, against 2.20.0 on the same machine
 
 In headless Chromium with software rendering, about 40 frames along one path: 501 draw calls before, 503 now. Frame times there are of the software renderer and too few to compare. **Nothing has been measured on an iPhone or iPad.**
 
+### Seen and left as it was
+
+- Far off, pale bars lie across a street seen from above. The ground is drawn from points 16 m apart there and a street is 9 to 12 m wide. 2.20.0 has the same: 67 % of the length of the street looked at, 68 % after it was laid again.
+- The bridge's deck has a strip of gravel at one edge, as in 2.20.0.
+
+### When this is released
+
+`sw.js` keeps its files by version: raise the version in `version.js`, or devices that have 2.20.0 keep the old files.
+
 ### Not done
 
 Crown, cut and fill, ditches and driveway cuts; passing bays, bus stops and parking bays; sound, dust and grip by patch and damp; verge transitions; signals and roundabouts; roadblocks by the Wardens; gates for races. Works in the streets are not used by a game yet.

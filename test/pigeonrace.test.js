@@ -53,7 +53,7 @@ test('nobody else drives or walks on it', () => {
 });
 test('it can be driven: a tidy lap beats the second pigeon, and only a very good one the last', () => {
   const { T, surface } = city(6), lap = (skill, top) => {
-    const c = Travel.controller(surface, T.x, T.z), s = c.s, a = T.at(-40), out = []; s.mode = 'drive'; s.vehicle = { ...s.vehicle, top }; Object.assign(s, { x: a.x, z: a.z, yaw: a.yaw, speed: 0 }); const R = K.race(T, { top: 26 * top / 1.08, state: { beat: 3 }, emit: (t, e) => { if (t === 'lap') out.push(e.time); } });
+    const c = Travel.controller(surface, T.x, T.z), s = c.s, a = T.at(-40), out = []; s.mode = 'drive'; s.tune = 'race'; s.vehicle = { ...s.vehicle, top }; Object.assign(s, { x: a.x, z: a.z, yaw: a.yaw, speed: 0 }); const R = K.race(T, { top: 26 * top / 1.08, state: { beat: 3 }, emit: (t, e) => { if (t === 'lap') out.push(e.time); } });
     for (let t = 0; t < 130 && out.length < 1; t += 1 / 30) { const n = T.near(s.x, s.z, R.i), to = T.at(n.s + 7 + Math.abs(s.speed) * .55), yaw = Math.atan2(to.x - s.x, -(to.z - s.z)), e = Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)), v = R.P.v[Math.floor((n.s + Math.abs(s.speed) * .7) / T.step) % T.line.length] * skill; s.boost = R.boost > 0 ? 1.26 : 1; c.tick({ side: Math.max(-1, Math.min(1, e * 2.6)), forward: s.speed < v ? 1 : 0, brake: s.speed > v + 3 }, 1 / 30); R.tick(1 / 30, { x: s.x, z: s.z, up: 0, mode: 'drive', yaw: s.yaw, speed: s.speed }); } return [out[0], K.RIVALS.map((q) => q.k * R.P.time)]; };
   for (const top of [1.08, .85, 1.42]) { const [tidy, par] = lap(.82, top), [good] = lap(1, top); assert.ok(tidy < par[1], top + ': ' + tidy + ' < ' + par[1]); assert.ok(tidy > par[2] && good < par[2], top + ': ' + good + ' < ' + par[2] + ' < ' + tidy); }
 });

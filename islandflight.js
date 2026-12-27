@@ -1465,6 +1465,14 @@
       for(let d=.6;d<=far;d+=.3)if(surface.blocked(s.x-fx*d,s.z-fz*d,.25))return Math.max(.6,d-.4);
       return far;
     }
+    /** The same for the view behind a vehicle, which is drawn in at once and let out again slowly, so that a street of gaps does not make it pump. */
+    const car={d:null,t:0};
+    function carBack(s,yaw,far,time){
+      const fx=Math.sin(yaw),fz=-Math.cos(yaw),least=Math.min(far,s.vehicle.half[1]+1.6);let d=far;
+      for(let q=least;q<=far;q+=.45)if(surface.wallHit?surface.wallHit(s.x-fx*q,s.z-fz*q,.3):surface.blocked(s.x-fx*q,s.z-fz*q,.3)){d=Math.max(least,q-.5);break;}
+      const dt=Math.min(.1,Math.max(0,(time-car.t)/1000));car.t=time;
+      car.d=car.d==null||car.far!==far?d:d<car.d?car.d+(d-car.d)*(1-Math.exp(-14*dt)):car.d+(d-car.d)*(1-Math.exp(-2.2*dt));car.far=far;return car.d;
+    }
     /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
     function drawCitizen(k,B,foot,state,stance=0){
       const who=crowd&&crowd.on&&crowd.people[k];
@@ -1787,8 +1795,8 @@
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       const vehicle=vehicles.get(s.vehicleId);
       const showVehicle=chase&&s.mode==='drive',showWalker=s.mode==='walk'&&!!s.seeWalker&&!!RIG;
-      const [raise,trail]=s.vehicle.cam;
       const boom=showWalker?s.boom||0:0,aim=s.yaw+(showVehicle||showWalker?s.orbit||0:0); // a game's camera: a boom to the player it turns about, whichever way they go
+      const [raise,far]=s.vehicle.cam,trail=showVehicle?carBack(s,aim,far,time):far; // the chase view, drawn in where a wall is nearer
       const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
       // A knock shakes the view (islandtravel.js impulse: s.shake), more in the chase view than from the cab.
       const shake=s.mode==='drive'?(s.shake||0)*(showVehicle?.45:.16):0,jx=shake*Math.sin(time*.071)*Math.sin(time*.013),jy=shake*.6*Math.sin(time*.093);
@@ -1995,6 +2003,9 @@
       .is-trip .lift button{min-width:56px;font-size:15px}
       .is-trip .keyboard-tips{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:65%;padding:5px 9px;border-radius:6px;background:#10241fe8;font:11px/1.4 system-ui;text-align:center;pointer-events:none}
       .is-trip .brake{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:30px;width:104px;height:104px;border-radius:24px;border:2px solid #ffb9a5;background:#7a2218e0;font:700 17px system-ui;-webkit-touch-callout:none}
+      .is-trip .pedals{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));width:104px;height:clamp(150px,38vh,196px);box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:12px 0;border:2px solid #ffffff99;border-radius:52px;background:linear-gradient(#1d5a37cc 46%,#10241fcc 50%,#7a2218cc 54%);color:#fff;font:700 15px system-ui;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+      .is-trip .pedals[hidden]{display:none}.is-trip .pedals i{position:absolute;left:50%;top:50%;width:64px;height:40px;margin:-20px 0 0 -32px;border-radius:20px;background:#e0f0d8aa;pointer-events:none}.is-trip .pedals span{position:relative;z-index:1;pointer-events:none}
+      .is-trip .drive-read{position:absolute;left:50%;top:max(70px,env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:8px 12px;border-radius:8px;background:#06110fd9;color:#dff5e6;font:12px/1.5 ui-monospace,monospace;white-space:pre;pointer-events:none;z-index:6}.is-trip .drive-read[hidden]{display:none}
       .is-trip .brake small{display:block;font:500 11px system-ui;opacity:.8}
       .is-trip .brake.held{background:#ff7f63;color:#2a0b06}
       .is-trip.driving .vehicle-picker{bottom:146px}
@@ -2066,7 +2077,7 @@
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
     <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden><span class="rider-word">Rider</span> <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
-    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><button class="sprint" type="button" title="Hold to run (Shift)" hidden>Sprint<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
+    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><div class="pedals" role="group" aria-label="Pedals: up to go, down to brake, and down again from a standstill to reverse" hidden><span>Go</span><i></i><span>Brake</span></div><pre class="drive-read" aria-hidden="true" hidden></pre><button class="sprint" type="button" title="Hold to run (Shift)" hidden>Sprint<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
       <button class="speed-profile" title="Cycle flight speed">Travel</button>
       <button class="cruise" aria-pressed="false" title="Maintain forward flight">Cruise</button>
@@ -2084,7 +2095,7 @@
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
     const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0,ruin:play?.ruin||0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
-    d.travel={s,ctl,surface}; // for the console and the browser checks
+    d.travel={s,ctl,sync,surface}; // for the console and the browser checks
     if(start){
       ctl.place(start.x,start.z,start.agl);
       s.yaw=start.yaw;s.pitch=start.pitch;
@@ -2114,7 +2125,13 @@
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
     let braking=false,sprinting=false,releaseHeld=()=>{},talkKey=()=>false,talkTick=()=>{};
-    function clear(){keys.clear();lifts.clear();releaseHeld();drag=stick=null;side=forward=0;$('.pad i').style.transform='';}
+    function clear(){keys.clear();lifts.clear();releaseHeld();drag=stick=null;side=forward=0;$('.pad i').style.transform='';footOff();}
+    /* HOW A THUMB DRIVES: 'stick' (one thumb: over for the wheel, up to go, back to brake and then to reverse), 'split' (the left thumb the
+     * wheel and nothing else, the right one the pedals) or 'classic' (the stick as it was up to 2.20). Kept by the game, or by this device. */
+    const LAYOUTS=['stick','split','classic'];
+    let foot=null,push=0;
+    const layout=()=>{const q=play?play.driveLayout:store.get('ozone.driveLayout');return LAYOUTS.includes(q)?q:'stick';};
+    function footOff(){foot=null;push=0;$('.pedals i').style.transform='';}
     const events=new AbortController();
     const listen=(obj,name,fn)=>obj.addEventListener(name,fn,{signal:events.signal});
     d.onclose=()=>{
@@ -2213,7 +2230,8 @@
       $('.flight-settings').hidden=s.mode!=='fly';
       syncFlight();
       $('.fast').hidden=s.mode==='drive'; // Boost has no part in driving; the brake is a pedal of its own
-      $('.brake').hidden=s.mode!=='drive';$('.sprint').hidden=!play?.sprint||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
+      $('.brake').hidden=s.mode!=='drive'||layout()==='split'&&!!root.matchMedia?.('(pointer:coarse)').matches;$('.pedals').hidden=s.mode!=='drive'||!$('.brake').hidden;
+      $('.sprint').hidden=!play?.sprint||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
       d.classList.toggle('driving',s.mode==='drive');
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
@@ -2463,7 +2481,7 @@
         if(!going()){s.yaw+=s.orbit;s.orbit=0;return;}
         const turn=side+down('KeyD')-down('KeyA');if(!drag&&turn)s.yaw+=turn*1.15*dt; // the stick steers, and the camera follows round
       }
-      if(!drag&&s.orbit&&performance.now()-orbitAt>(s.mode==='walk'?4000:900)&&(s.mode==='walk'||Math.abs(s.speed)>1))s.orbit*=Math.exp(-(s.mode==='walk'?1.2:2.4)*dt);
+      if(!drag&&s.orbit&&performance.now()-orbitAt>(s.mode==='walk'?4000:900)&&(s.mode==='walk'||s.speed>1))s.orbit*=Math.exp(-(s.mode==='walk'?1.2:2.4)*dt);
     }
     if(play)canvas.addEventListener('wheel',e=>{if(!round()||s.mode!=='walk')return;e.preventDefault();s.boom=Math.max(1.5,Math.min(7,s.boom*Math.exp(e.deltaY*.0012)));},{passive:false,signal:events.signal});
     canvas.onpointerdown=e=>{if(e.button===1)return;if(drag){if(play&&!second&&e.pointerId!==drag.pointerId){canvas.setPointerCapture(e.pointerId);second=e;}return;}canvas.setPointerCapture(e.pointerId);drag=e;};
@@ -2488,7 +2506,11 @@
     function move(e){
       if(e.pointerId!==stick)return;
       const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-      const radius=Math.min(r.width,r.height)*.32,distance=Math.hypot(x,y);
+      const radius=Math.min(r.width,r.height)*.32,distance=Math.hypot(x,y),how=s.mode==='drive'?layout():'classic';
+      if(how!=='classic'){ // a wheel and, on one thumb, the pedals too (controls.js driveStick); the knob goes where the thumb is
+        const k=distance?Math.min(1,distance/radius)/distance:0,q=NAV.driveStick(x*k,how==='split'?0:y*k);
+        side=q.steer;forward=q.push;$('.pad i').style.transform='translate('+x*k*radius+'px,'+(how==='split'?0:y*k*radius)+'px)';return;
+      }
       let magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));if(play?.fine&&s.mode==='walk')magnitude*=.35+.65*magnitude; // on foot, a gentle push is a small step
       side=distance?x/distance*magnitude:0;
       forward=distance?-y/distance*magnitude:0;
@@ -2500,8 +2522,19 @@
       if(e.pointerId!==stick)return;
       stick=null;side=forward=0;$('.pad i').style.transform='';
     };
+    // The pedals: how far up or down from the middle the thumb is, held by a finger of its own.
+    const pedals=$('.pedals');
+    function press(e){
+      if(e.pointerId!==foot)return;
+      const r=pedals.getBoundingClientRect(),half=r.height*.36,y=Math.max(-1,Math.min(1,(r.top+r.height/2-e.clientY)/half)),k=Math.max(0,(Math.abs(y)-.14)/.86);
+      push=Math.sign(y)*k;$('.pedals i').style.transform='translateY('+(-y*half)+'px)';
+    }
+    pedals.onpointerdown=e=>{e.preventDefault();if(foot!==null)return;foot=e.pointerId;pedals.setPointerCapture(foot);press(e);};
+    pedals.onpointermove=press;
+    pedals.onpointerup=pedals.onpointercancel=pedals.onlostpointercapture=e=>{if(e.pointerId===foot)footOff();};
+    pedals.oncontextmenu=e=>e.preventDefault();
     // No finger left on the screen: nothing on it is held (a release the browser did not report leaves nothing driving on).
-    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();releaseHeld();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
+    const lifted=e=>{if(e.touches&&e.touches.length)return;lifts.clear();releaseHeld();footOff();if(stick!==null||side||forward){stick=null;side=forward=0;$('.pad i').style.transform='';}};
     listen(window,'touchend',lifted);listen(window,'touchcancel',lifted);
     d.querySelectorAll('.lift button').forEach((button,i)=>{
       const direction=i?-1:1;
@@ -2558,17 +2591,19 @@
       e.preventDefault();e.stopPropagation();keys.add(e.code);
     }
     function pauseFlight(){
-      clear();ctl.stopFlight();prev=0;syncFlight();
+      clear();ctl.stopFlight();ctl.rest();prev=0;syncFlight();
     }
     listen(window,'blur',pauseFlight);
     listen(document,'visibilitychange',()=>{if(document.hidden)pauseFlight();});
     listen(window,'pagehide',()=>{if(ready&&BM&&worldKey){try{BM.setLast(worldKey,glide?glide.to:pose());}catch(e){/* nothing kept */}}});
     for(const name of ['keydown','keyup'])window.addEventListener(name,key,{capture:true,signal:events.signal});
     const down=k=>+keys.has(k);
+    // What the wheel, the tyres and the help are doing, for tuning: ?telemetry in the address, or ozone.driveRead = 1 on this device.
+    const reads=/[?&]telemetry\b/.test(root.location?.search||'')||(()=>{try{return root.localStorage?.getItem('ozone.driveRead')==='1';}catch(e){return false;}})();
     const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};
     function draw(time){
       if(!d.open)return;
-      if(play?.paused){prev=0;frame=requestAnimationFrame(draw);return;} /* the last picture stays */
+      if(play?.paused){if(prev&&s.mode==='drive'){clear();ctl.rest();}prev=0;frame=requestAnimationFrame(draw);return;} /* the last picture stays; at the wheel, what was held is let go of */
       const dt=prev?(time-prev)/1000:0;prev=time;
       let lift=0;
       for(const direction of lifts.values())lift+=direction;
@@ -2581,13 +2616,13 @@
         if(s.mode!=='drive')s.yaw+=gp.turn*NAV.PAD_LOOK*dt;
         s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch+gp.pitch*NAV.PAD_LOOK*NAV.PAD_PITCH*dt));
       }
-      const moving=forward||side||lift||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
+      const moving=forward||side||push||lift||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
       if(glide&&moving)glide=null; // a hand on the controls takes over from a bookmark being gone to
       if(glide){
         const q=glide.step(dt),end=glide.done;
         if(end){glide=null;arrive(q);sync();}else setPose(q);
         ctl.tick({},0);
-      }else ctl.tick({forward:forward+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
+      }else ctl.tick({forward:forward+push+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
         lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
         pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||s.mode==='walk'&&sprinting||!!(gp&&gp.fast),
         brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
@@ -2614,7 +2649,7 @@
         const was={x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch,eyeY:s.eyeY,seeWalker:s.seeWalker},k=V.k*V.k*(3-2*V.k),mix=(a,b)=>a+(b-a)*k;
         s.x=mix(was.x,V.x);s.z=mix(was.z,V.z);s.y=mix(was.y,V.y);s.eyeY=mix(was.eyeY??was.y,V.y);s.yaw=was.yaw+Math.atan2(Math.sin(V.yaw-was.yaw),Math.cos(V.yaw-was.yaw))*k;s.pitch=mix(was.pitch,V.pitch);s.seeWalker=false;
         try{render(s,time,full,chase);}finally{Object.assign(s,was);}
-      }else{if(V&&!V.on)s.through=null;render(s,time,full,chase);}
+      }else{if(V&&!V.on)s.through=null;ctl.present(()=>render(s,time,full,chase));}
       if(root.OzoneBench){
         const R=render.stats;benchInfo.scale=scale;benchInfo.width=w;benchInfo.height=h;
         if(R){benchInfo.tiles=R.tiles;benchInfo.chunks=R.chunks;benchInfo.queued=R.queued;}
@@ -2629,6 +2664,8 @@
         const hdg=(Math.round(s.yaw*180/Math.PI)%360+360)%360;
         play?.tick?.({mode:s.mode,speed:s.speed,agl:s.agl,talking:!!chat,wait:s.mode==='drive'?vehicleError:''});
         syncFlight();
+        if(reads&&s.felt&&s.mode==='drive'){const F=s.felt,n=(v,k=2)=>(v<0?'':' ')+v.toFixed(k);$('.drive-read').textContent='ask  wheel'+n(F.cmd.steer)+'  go'+n(F.cmd.throttle)+'  brake'+n(F.cmd.brake)+(F.cmd.reverse?'  reverse':'')+'\nhave wheel'+n(F.wheel)+'  angle'+n(F.angle*57.3,1)+'°  turn'+n(F.yawRate*57.3,0)+'°/s\ngrip'+n(F.grip)+'  used'+n(F.used)+'  help'+n(F.help,1)+' m/s²\n'+n(s.speed*3.6,0)+' of '+Math.round(F.top*(s.vehicle.top/1.08)*(s.boost||1)*3.6)+' km/h  '+F.tune+'  '+layout();}
+        $('.drive-read').hidden=!(reads&&s.felt&&s.mode==='drive');
         const vertical=Math.abs(s.verticalSpeed)<.15?0:s.verticalSpeed;
         $('output').textContent=s.mode==='fly'?
           hdg+'°   '+Math.round(s.speed*3.6)+' km/h   '+(vertical>0?'+':'')+vertical.toFixed(1)+' m/s\n'+

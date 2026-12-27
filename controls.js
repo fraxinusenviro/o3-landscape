@@ -46,10 +46,44 @@
    * speed it is as tight as there is grip for. And a corner is slowed for: with the stick hard over (corner: 0…1, eased in by the
    * caller so a dab at the wheel is only a dab) the speed comes down to what an ordinary street corner (CORNER_R) can be driven at. */
   const MAX_LOCK = 0.72, CORNER_R = 5.5;
-  /** The front wheels' angle at full stick (rad) at v m/s, for a wheelbase of WB metres. */
-  const steerLock = (v, WB, hold) => Math.min(MAX_LOCK, Math.atan(1.6 * WB * hold / Math.max(0.01, v * v)));
+  /** The front wheels' angle at full stick (rad) at v m/s, for a wheelbase of WB metres; ask: how many times the grip it goes for. */
+  const steerLock = (v, WB, hold, ask) => Math.min(MAX_LOCK, Math.atan((ask || 1.6) * WB * hold / Math.max(0.01, v * v)));
   /** The speed (m/s) to take a corner at; Infinity while the stick is not well over. */
   const cornerSpeed = (corner, hold, R) => (corner <= 0.6 ? Infinity : Math.sqrt(hold * ((R || CORNER_R) + (1 - Math.min(1, corner)) * 200)));
+
+  /* WHAT THE HANDS ASK OF A VEHICLE, one command whatever they hold: { steer −1…1 (right +), throttle 0…1, brake 0…1, reverse }.
+   * throttle pushes the way `reverse` says. The service brake (Space, B, the pedal) only ever slows, and holds at a standstill; it
+   * is the pull back (S, the stick down, the left trigger) that also reverses: at once from a standstill, but after a stop it
+   * has itself brought about only when a moment in neutral has passed, so that braking to a line does not end in rolling back.
+   * latch: { held }, the caller's, one a vehicle. hands: { steer, push −1…1, brake 0…1 or a boolean }. (Studio's handbrake is
+   * drive.js's own, SPACE.drive read as ever.) */
+  const NEUTRAL = 0.3, STILL = 0.05; // s; m/s
+  function driveCommand(hands, latch, v, dt) {
+    const h = hands || {}, push = padClamp(Number(h.push) || 0), back = Math.max(0, -push), c = { steer: padClamp(Number(h.steer) || 0), throttle: 0, brake: Math.max(0, Math.min(1, Number(h.brake) || 0)), reverse: false };
+    if (!back) latch.held = 0; else if (v > STILL) latch.held = NEUTRAL; else if (latch.held > 0) latch.held = Math.max(0, latch.held - dt);
+    if (push > 0) { if (v < -STILL) c.brake = Math.max(c.brake, push); else c.throttle = push; }
+    else if (back) { if (latch.held > 0) c.brake = Math.max(c.brake, back); else { c.reverse = true; c.throttle = back; } }
+    if (c.brake > 0.02) c.throttle = 0; return c;
+  }
+  /** A stick for driving, −1…1 each way as it lies (up is −y): → { steer, push }. The dead zone is taken out radially and the round of the
+   *  stick let out toward the square it stands in, so that full lock and full throttle can be held together; steering has the finer middle. */
+  function driveStick(x, y, dead) {
+    x = Number(x) || 0; y = Number(y) || 0; const r = Math.hypot(x, y), dz = dead == null ? 0.12 : dead; if (r <= dz) return { steer: 0, push: 0 };
+    const m = Math.min(1, (r - dz) / (1 - dz)), k = m / r * Math.min(1.3, r / Math.max(Math.abs(x), Math.abs(y))), sx = padClamp(x * k), sy = padClamp(-y * k);
+    const push = Math.abs(sy) < 0.14 ? 0 : Math.sign(sy) * (Math.abs(sy) - 0.14) / 0.86; // a thumb gone sideways is not a dab at the brake
+    return { steer: driveCurve(sx), push };
+  }
+  const driveCurve = (v) => v * (0.55 + 0.45 * v * v);
+  /** How an island's car is tuned, by what one is about: `turn` and `centre` the seconds from straight to full lock and back (×(1 + `heavy`·v/20) going
+   *  in), `ask` how far past the tyres' grip full lock goes, `r0` and `bend` the corner a steering of w is taken to be (a radius of r0 / w^bend, m) and `help`
+   *  how much the car slows for it by itself, `brake` its stopping (m/s² on dry pavement), `verge` the metres over which a road's edge gives way to the ground. */
+  const DRIVE = Object.freeze({
+    city: Object.freeze({ turn: 0.2, centre: 0.13, heavy: 0.5, ask: 1.25, r0: 5.5, bend: 3, help: 1, brake: 12, verge: 2.4, soft: 11 }),
+    explore: Object.freeze({ turn: 0.22, centre: 0.14, heavy: 0.6, ask: 1.25, r0: 5.5, bend: 3, help: 1, brake: 12, verge: 3, soft: 12 }),
+    race: Object.freeze({ turn: 0.15, centre: 0.1, heavy: 0.4, ask: 1.4, r0: 9, bend: 4, help: 0.6, brake: 13, verge: 1.6, soft: 10 }),
+  });
+  /** The speed (m/s) at which the corner a steering of w (0…1) asks for can be held at `hold` m/s² sideways. */
+  const bendSpeed = (w, hold, P) => Math.sqrt(hold * P.r0 / Math.max(1e-4, Math.pow(Math.min(1, w), P.bend)));
 
   /* A gamepad (the standard mapping). Left stick moves, right stick looks, the triggers are throttle and brake in a vehicle and
    * climb and descend in flight, the bumpers step through the ways of travelling, A is Space, B or a pressed left stick is Shift. */
@@ -115,5 +149,5 @@
     return cycles;
   }
   return { advanceGait, MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips,
-    ARROWS, arrows, SPACE, MAX_LOCK, CORNER_R, steerLock, cornerSpeed, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
+    ARROWS, arrows, SPACE, MAX_LOCK, CORNER_R, steerLock, cornerSpeed, NEUTRAL, driveCommand, driveStick, driveCurve, DRIVE, bendSpeed, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
 });

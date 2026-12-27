@@ -239,6 +239,7 @@
       x.strokeStyle = A2.on ? '#8fe0d0' : '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 27); x.lineTo(w / 2, H); x.stroke(); x.beginPath(); x.arc(w / 2, 14, 12, 0, TAU); x.strokeStyle = '#ffffff66'; x.stroke(); if (A2.on) { x.lineWidth = 4; x.strokeStyle = '#8fe0d0'; x.beginPath(); x.arc(w / 2, 14, 12, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(Q.puzzle.done, 0, 1)); x.stroke(); }
       const t = A2.to, n = t ? Math.round(Math.abs(t.off) / D2) : 0, name = t ? t.name.charAt(0).toUpperCase() + t.name.slice(1) : '', text = !t ? '' : A2.on ? name + '. Hold it there' : name + ': turn ' + (t.off < 0 ? 'left ' : 'right ') + Math.max(1, n) + '°'; if (UI.stripT.textContent !== text) UI.stripT.textContent = text; lens = t ? clamp(Math.abs(t.off) / .3, .22, 1) : 1;
     }
+    let street = true; // among the streets, the car is set up for them (controls.js DRIVE)
     let doing = null; function act() { if (!doing || over) return; const q = doing; doing = null; UI.act.hidden = true; q.run(); refresh(); }
 
     /* the hooks of islandflight.js */
@@ -249,8 +250,8 @@
       frame(dt, st, r) {
         s = st; render = r; clock += dt; if (!UI) return; if (!spawned && r.life && r.life.settle) settle(r.life); r.movers = movers; if (dt <= 0) return;
         if (push) { push.t -= dt; const v = 9 * dt, x = s.x + push.x * v, z = s.z + push.z * v; if (free(x, z)) { s.x = x; s.z = z; } if (push.t <= 0) push = null; }
-        const up = s.mode === 'fly' ? Math.max(0, s.agl || 0) : 0, m = { x: s.x, z: s.z, up, mode: s.mode, yaw: s.yaw, look: s.yaw + (s.orbit || 0), speed: s.speed, hunted: !!(answer.C && answer.C.state === 'hunt') }; if (racing && !quiet) racing.tick(dt, m); if (!quiet && !(racing && racing.on)) Q.tick(dt, m); else if (!quiet) Q.idle(); bird.tick(dt); flockTick(dt); orderTick(dt); folkTick(dt); bob(dt); answer.tick(dt, m); held(); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift();
-        slow += dt; if (slow > .22) { slow = 0; itemsTick(); refresh(); doing = quiet || racing && racing.on ? null : answer.act() || Q.act(m); const t = doing ? doing.label : ''; UI.act.hidden = !doing; if (doing && UI.act.dataset.t !== t) { UI.act.dataset.t = t; UI.act.textContent = t; } walk(up); if ((visits = (visits + 1) % 9) === 0) route(); if (clock - saved > 20) save(); const w = d.clientWidth, h = d.clientHeight; UI.w = w; UI.h = h; }
+        const up = s.mode === 'fly' ? Math.max(0, s.agl || 0) : 0, m = { x: s.x, z: s.z, up, mode: s.mode, yaw: s.yaw, look: s.yaw + (s.orbit || 0), speed: s.speed, hunted: !!(answer.C && answer.C.state === 'hunt') }; if (racing && !quiet) racing.tick(dt, m); s.tune = racing && racing.on ? 'race' : street ? 'city' : 'explore'; if (!quiet && !(racing && racing.on)) Q.tick(dt, m); else if (!quiet) Q.idle(); bird.tick(dt); flockTick(dt); orderTick(dt); folkTick(dt); bob(dt); answer.tick(dt, m); held(); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift();
+        slow += dt; if (slow > .22) { slow = 0; itemsTick(); refresh(); { const q = s.mode === 'drive' ? V.near(s.x, s.z) : null; street = !!q && q.d < 40; } doing = quiet || racing && racing.on ? null : answer.act() || Q.act(m); const t = doing ? doing.label : ''; UI.act.hidden = !doing; if (doing && UI.act.dataset.t !== t) { UI.act.dataset.t = t; UI.act.textContent = t; } walk(up); if ((visits = (visits + 1) % 9) === 0) route(); if (clock - saved > 20) save(); const w = d.clientWidth, h = d.clientHeight; UI.w = w; UI.h = h; }
         needle(); marks();
       },
       chart: (c, st) => { const n = now(); if (n - (hooks.drawn || 0) < .09) return; hooks.drawn = n; atlas.small(c, { x: st.x, z: st.z, yaw: st.yaw + (st.orbit || 0), mode: st.mode }); },

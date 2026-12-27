@@ -912,7 +912,9 @@
     // DRIVING (2.0): besides the speed along the heading, a sideways slip (m/s, right +) and a turn rate (rad/s) the tyres
     // pull toward what the steering asks, within their grip; knocks (walls, stems, slopes, other bodies) change all three.
     // s.events: what the vehicle hit this frame, for the renderer (islandflight.js): {type:'wall'|'tree'|'slope', ...}.
-    s.slip=0;s.yawRate=0;s.corner=0;s.events=[];s.shake=0;s.pitchDyn=0;s.rollDyn=0;s.vPitch=0;s.vRoll=0;
+    // s.wheel: the steering as it is held (−1…1), eased toward what is asked: the front wheels drawn (s.steer) and the turn both come of it.
+    // s.tune: how it is set up (controls.js DRIVE: 'city', 'explore', 'race'); s.felt: what the last step made of it all, for a read-out.
+    s.slip=0;s.yawRate=0;s.wheel=0;s.tune='explore';s.felt=null;s.shown=null;s.events=[];s.shake=0;s.pitchDyn=0;s.rollDyn=0;s.vPitch=0;s.vRoll=0;
     const SPAN=()=>s.vehicle.half[1]*.62;
     /** A knock: a change of velocity (m/s, world x and z) at a point `along` metres ahead of the middle, and a jolt. */
     function impulse(dvx,dvz,along=0,jolt=0){
@@ -923,6 +925,11 @@
       const hit=Math.hypot(dvx,dvz);
       s.shake=Math.min(1,s.shake+hit*.06+jolt);
       s.vPitch-=(dvx*fx+dvz*fz)*.05;s.vRoll+=(dvx*rx+dvz*rz)*.07;
+    }
+    /** One knock against one thing is told once a frame, at its hardest, however many steps of the frame touched it. */
+    function struck(e){
+      const same=s.events.find(o=>o.type===e.type&&(e.tree?o.tree===e.tree:o.building===e.building&&Math.hypot(o.x-e.x,o.z-e.z)<2.5));
+      if(!same)s.events.push(e);else if(e.speed>same.speed)Object.assign(same,e);
     }
     const breakSpeed=t=>t.h<5?3:3+.36*t.h; // the closing speed (m/s) that snaps a stem of this height
     function roll(distance){s.spin+=distance/(s.vehicle?.WR||.5);}
@@ -950,7 +957,7 @@
       if(next!=='walk'&&next!=='drive')return false;
       const problem=groundCheck(s.x,s.z,next==='drive');
       if(problem){s.message=problem+' · choose clear ground';return false;}
-      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;s.slip=0;s.yawRate=0;s.corner=0;s.pitchDyn=s.rollDyn=s.vPitch=s.vRoll=0;
+      s.bodyPitch=0;s.bodyRoll=0;s.steer=0;s.eyeY=null;s.slip=0;s.yawRate=0;s.wheel=0;rest();s.pitchDyn=s.rollDyn=s.vPitch=s.vRoll=0;
       s.mode=next;s.speed=0;s.pitch=-.09;s.message='';s.y=at().y+(next==='drive'?s.vehicle.eye[1]:EYE);
       return true;
     }
@@ -976,13 +983,13 @@
           surface.breakTree(t);
           const keep=clamp(.25+.025*t.h,.25,.75); // the share of the closing speed the stem takes
           impulse(-vn*keep*n.nx,-vn*keep*n.nz,along,.25);
-          s.events.push({type:'tree',tree:t,vx,vz,speed:-vn});s.message='Snapped a tree';
+          struck({type:'tree',tree:t,vx,vz,speed:-vn});s.message='Snapped a tree';
           continue;
         }
         if(vn<0){
           const tx=vx-vn*n.nx,tz=vz-vn*n.nz,scrub=.18;
           impulse(-(1+e)*vn*n.nx-scrub*tx,-(1+e)*vn*n.nz-scrub*tz,along,kind==='slope'?0:.1);
-          s.events.push({type:kind,speed:-vn,x:px,z:pz,building:n.building||null});
+          struck({type:kind,speed:-vn,x:px,z:pz,building:n.building||null});
         }
         // Out of the wall, and no further this frame.
         if(n.depth>0){s.x+=n.nx*Math.min(n.depth,.5);s.z+=n.nz*Math.min(n.depth,.5);}
@@ -1010,80 +1017,111 @@
       const l=Math.hypot(dx,dz);if(l<1e-9)return true;
       return Math.abs(surface.sample(s.x+dx/l*PACE,s.z+dz/l*PACE).y-at().y)<=1.25*PACE;
     }
+    /* DRIVING GOES IN STEPS OF ITS OWN, a sixtieth of a second each, so that a car stops and turns the same however fast the pictures come.
+     * What is left of a frame waits for the next (owed; never more than a tenth of a second, so a long gap is no leap), and the picture is of
+     * a moment between the last two steps: s.shown, to be drawn in place of s (present). rest(): nothing owed, nothing held. */
+    const STEP=1/60,POSE=['x','y','z','yaw','eyeY','bodyPitch','bodyRoll','steer','spin'];
+    const latch={held:0};let owed=0,was=null,end=null;
+    const pose=()=>{const o={};for(const k of POSE)o[k]=s[k];return o;};
+    function rest(){owed=0;was=end=null;latch.held=0;s.shown=null;}
+    function present(draw){
+      if(s.mode!=='drive'||!s.shown)return draw();
+      const real=pose();Object.assign(s,s.shown);
+      try{return draw();}finally{Object.assign(s,real);}
+    }
     function tick(input,dt){
       dt=clamp(dt,0,.1);
       s.events.length=0;
-      step(input,dt);
-      if(s.mode==='drive'){
-        // Dampen the view independently of the collision surface.
-        const {grade,height,bank}=axles();
-        s.bodyPitch+=(Math.atan(grade)+s.pitchDyn-s.bodyPitch)*(1-Math.exp(-6*dt));
-        s.bodyRoll+=(Math.atan(bank)+s.rollDyn-s.bodyRoll)*(1-Math.exp(-6*dt));
-        const eye=s.eyeY??s.y;
-        s.eyeY=clamp(eye+(height+s.vehicle.eye[1]-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
-      }
+      if(s.mode!=='drive'){step(input,dt);return s;}
+      if(route&&(input.forward||input.side||input.turn||input.brake))stopTour();
+      if(end&&(end.x!==s.x||end.z!==s.z||end.yaw!==s.yaw)){if(Math.hypot(end.x-s.x,end.z-s.z)>2)s.wheel=0;owed=0;was=null;} // set down elsewhere
+      owed=Math.min(owed+dt,.1);
+      while(owed>STEP-1e-9&&s.mode==='drive'){was=pose();step(input,STEP);sway(STEP);owed-=STEP;}
+      if(owed<1e-9)owed=0;
+      end=pose();was=was||end;
+      const u=owed/STEP,o={};
+      for(const k of POSE)o[k]=was[k]==null||end[k]==null?end[k]:was[k]+(end[k]-was[k])*u;
+      s.shown=dt>0?o:end;
       return s;
     }
-    function axles(){
-      const half=s.vehicle.WB/2;
-      const x=Math.sin(s.yaw)*half,z=-Math.cos(s.yaw)*half;
-      const front=surface.sample(s.x+x,s.z+z).y,rear=surface.sample(s.x-x,s.z-z).y;
-      // Across: the right side is (cos yaw, sin yaw); the bank is right side up.
-      const TR=s.vehicle.TR||1.6,track=TR/2,rx=Math.cos(s.yaw)*track,rz=Math.sin(s.yaw)*track;
-      const right=surface.sample(s.x+rx,s.z+rz).y,left=surface.sample(s.x-rx,s.z-rz).y;
-      return {grade:clamp((front-rear)/s.vehicle.WB,-.7,.7),bank:clamp((right-left)/TR,-.6,.6),height:(front+rear)*.5};
+    /** Dampen the view independently of the collision surface. */
+    function sway(dt){
+      const {grade,height,bank}=contacts();
+      s.bodyPitch+=(Math.atan(grade)+s.pitchDyn-s.bodyPitch)*(1-Math.exp(-6*dt));
+      s.bodyRoll+=(Math.atan(bank)+s.rollDyn-s.bodyRoll)*(1-Math.exp(-6*dt));
+      const eye=s.eyeY??s.y;
+      s.eyeY=clamp(eye+(height+s.vehicle.eye[1]-eye)*(1-Math.exp(-14*dt)),s.y-.32,s.y+.32);
+    }
+    /* What is under the four wheels: how the ground lies, how it holds (grip, 1 on dry pavement) and how fast it can be gone over (top, m/s).
+     * Each wheel has its own ground, and a road's edge gives way to what is beside it over a verge, so that a car with two wheels in the
+     * grass is slowed by half and not stopped in its tracks. A deck is what a wheel on it stands on, whatever lies below; a wheel past its
+     * edge is carried by the rest. Looked up once a place: the step and the body's sway share it. */
+    const under=[{},{},{},{}],felt={grade:0,bank:0,height:0,grip:1,top:26,x:NaN,z:NaN,yaw:NaN,tune:'',vehicle:null};
+    const setUp=()=>NAV.DRIVE[s.tune]||NAV.DRIVE.explore;
+    function contacts(){
+      const V=s.vehicle,F=felt;
+      if(F.x===s.x&&F.z===s.z&&F.yaw===s.yaw&&F.tune===s.tune&&F.vehicle===V)return F;
+      const P=setUp(),fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw),L=V.WB/2,TR=V.TR||1.6,rough=V.rough||0,Y=[0,0,0,0];
+      let grip=0,top=0,here=null;
+      for(let i=0;i<4;i++){
+        const a=i<2?L:-L,b=(i&1?TR:-TR)/2,x=s.x+fx*a-fz*b,z=s.z+fz*a+fx*b,q=surface.sample(x,z,under[i]);
+        const deck=q.deck>-Infinity,hard=deck||q.paved,e=deck?0:q.road;
+        let off=clamp((e-.3)/P.verge,0,1);off*=off*(3-2*off);if(q.kerb>0)off*=.2;
+        const g=hard?1:.78+.12*rough,t=hard?26:17+3*rough;
+        grip+=(g+(.57+.33*rough-g)*off)/4;top+=(t+(P.soft+15*rough-t)*off)/4;
+        Y[i]=q.y;
+      }
+      const high=Math.max(...Y);
+      if(high-Math.min(...Y)>1.2){here=surface.sample(s.x,s.z);if(here.deck>-Infinity)for(let i=0;i<4;i++)if(here.y-Y[i]>1.2)Y[i]=here.y;}
+      F.grade=clamp((Y[0]+Y[1]-Y[2]-Y[3])/2/V.WB,-.7,.7);F.bank=clamp((Y[1]+Y[3]-Y[0]-Y[2])/2/TR,-.6,.6);F.height=(Y[0]+Y[1]+Y[2]+Y[3])/4;
+      F.grip=grip;F.top=top;F.x=s.x;F.z=s.z;F.yaw=s.yaw;F.tune=s.tune;F.vehicle=V;
+      return F;
+    }
+    /** One step of the car's own: the wheels eased over, the turn they can hold, and the speed. What braking takes of the tyres' hold is
+     *  not there for the turn, nor the other way about. */
+    function propel(input,dt){
+      const P=setUp(),V=s.vehicle,C=contacts(),{grip,grade}=C,v=Math.abs(s.speed);
+      const cmd=input.drive||NAV.driveCommand({steer:clamp((input.side||0)+(input.turn||0),-1,1),push:input.forward,brake:input.brake},latch,s.speed,dt);
+      const easing=Math.abs(cmd.steer)<Math.abs(s.wheel)||cmd.steer*s.wheel<0,rate=1/(easing?P.centre:P.turn*(1+P.heavy*v/20));
+      s.wheel+=clamp(cmd.steer-s.wheel,-rate*dt,rate*dt);
+      const hold=.95*grip*9.81,most=hold*Math.sqrt(1-(.55*cmd.brake)**2)/Math.max(1,v);
+      s.steer=s.wheel*NAV.steerLock(s.speed,V.WB,hold,P.ask);
+      const want=s.speed/V.WB*Math.tan(s.steer);
+      s.yawRate+=(clamp(want,-most,most)-s.yawRate)*(1-Math.exp(-(3+6*grip)*dt));
+      s.yaw+=s.yawRate*dt;
+      const sideways=s.slip,scrub=grip*9.81*1.4*dt;
+      s.slip=Math.abs(s.slip)<=scrub?0:s.slip-Math.sign(s.slip)*scrub;
+      if(sideways)s.speed*=Math.exp(-.08*Math.abs(sideways)*dt);
+      const slope=9.81*grade*Math.sign(s.speed||(cmd.reverse?-1:1)),used=Math.min(1,v*Math.abs(s.yawRate)/hold),room=Math.sqrt(1-.6*used*used);
+      const top=C.top*V.top/1.08*(s.boost||1),bend=NAV.bendSpeed(Math.abs(s.wheel),hold,P);
+      let goal=cmd.brake?0:cmd.throttle*(cmd.reverse?-6:top),pull,help=0;
+      if(goal>bend){const eased=goal+(bend-goal)*P.help;if(v>eased)help=Math.min(8*grip,1.5+4*(v-eased));goal=eased;} // the car slows for the corner, the more the faster it is past it
+      if(cmd.brake)pull=Math.max(1.5,P.brake*grip*room*cmd.brake+.5*slope);
+      else if(help)pull=help;
+      else if(goal&&Math.abs(goal)>v)pull=Math.max(v<4&&grip<.8?2:.6,6*grip*room-slope); // from soft ground there is always a way off
+      else pull=Math.max(.4,1.6+(1-grip)*6+slope);
+      const last=s.speed;
+      s.speed+=clamp(goal-s.speed,-pull*dt,pull*dt);
+      // The body's own sway: it squats and dives with the speed's change and leans out of the turn.
+      const ax=(s.speed-last)/dt,ay=s.speed*s.yawRate;
+      s.vPitch+=(-s.pitchDyn*90-s.vPitch*11+ax*.9*.06)*dt;s.vRoll+=(-s.rollDyn*90-s.vRoll*11+ay*.9*.05)*dt;
+      s.pitchDyn=clamp(s.pitchDyn+s.vPitch*dt,-.2,.2);s.rollDyn=clamp(s.rollDyn+s.vRoll*dt,-.2,.2);
+      s.shake*=Math.exp(-5*dt);
+      s.felt={cmd,wheel:s.wheel,angle:s.steer,grip,top,help,used,yawRate:s.yawRate,tune:s.tune};
     }
     function step(input,dt){
       if(s.mode==='fly'){fly(input,dt);return s;}
-      const drive=s.mode==='drive',here=at();
+      const drive=s.mode==='drive';
+      if(route)return follow(dt);
       const axis=key=>clamp(input[key]||0,-1,1);
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
-      if(route){
-        if(forward||side||turn||input.brake)stopTour();
-        else return follow(dt);
-      }
-      const steer=clamp(side+turn,-1,1);
-      // rough: how little a vehicle minds the ground off the road (planetdrive.js SPECS): 0 a road car, 1 not at all.
-      const rough=s.vehicle.rough||0,road=here.road<.6;
-      const roadGrip=road?(here.paved?1:.78+.12*rough):.57+.33*rough;
-      // Bicycle model: the wheels turn as far as the tyres can hold at this speed (controls.js steerLock).
-      const hold=.95*roadGrip*9.81;
-      const lock=steer*NAV.steerLock(s.speed,s.vehicle.WB,hold);
-      if(drive){
-        // The turn rate the steering asks for, within what the tyres can hold (about their grip in g); the tyres pull the
-        // actual rate toward it, and the sideways slip down, faster the better they grip.
-        const want=s.speed/s.vehicle.WB*Math.tan(lock),most=hold/Math.max(1,Math.abs(s.speed));
-        s.yawRate+=(clamp(want,-most,most)-s.yawRate)*(1-Math.exp(-(3+6*roadGrip)*dt));
-        s.yaw+=s.yawRate*dt;
-        const before=s.slip,scrub=roadGrip*9.81*1.4*dt;
-        s.slip=Math.abs(s.slip)<=scrub?0:s.slip-Math.sign(s.slip)*scrub;
-        if(before)s.speed*=Math.exp(-.08*Math.abs(before)*dt);
-        steerTo(lock,dt);
-        s.corner+=(Math.abs(steer)-s.corner)*(1-Math.exp(-7*dt));
-      }else s.yaw+=dt*turn*1.65;
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const max=drive?(road?(here.paved?26:17+3*rough):10+15*rough)*s.vehicle.top/1.08*(s.boost||1):s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
-      const stopping=input.brake||(drive&&s.speed*forward<0);
-      let goal=stopping?0:forward*(drive&&forward<0?6:max);
-      // Hard over, the vehicle slows to what the corner can be taken at (wider out on open ground than between kerbs).
-      const corner=drive?NAV.cornerSpeed(s.corner,hold,road?0:13):Infinity,easing=Math.abs(goal)>corner&&Math.abs(s.speed)>corner;
-      if(Math.abs(goal)>corner)goal=Math.sign(goal)*corner;
-      let rate=max*8;
-      const lastSpeed=s.speed;
-      if(drive){
-        const grip=roadGrip;
-        const slope=9.81*axles().grade;
-        if(stopping)rate=12*grip;
-        else if(easing)rate=8*grip;
-        else if(forward&&Math.abs(goal)>Math.abs(s.speed))rate=Math.max(.6,6*grip-slope*Math.sign(forward));
-        else rate=Math.max(.4,1.6+(1-grip)*6+slope*Math.sign(s.speed));
-      }
-      s.speed+=clamp(goal-s.speed,-rate*dt,rate*dt);
-      if(drive){ // the body's own sway: it squats and dives with the speed's change and leans out of the turn
-        const ax=dt>0?(s.speed-lastSpeed)/dt:0,ay=s.speed*s.yawRate;
-        s.vPitch+=(-s.pitchDyn*90-s.vPitch*11+ax*.9*.06)*dt;s.vRoll+=(-s.rollDyn*90-s.vRoll*11+ay*.9*.05)*dt;
-        s.pitchDyn=clamp(s.pitchDyn+s.vPitch*dt,-.2,.2);s.rollDyn=clamp(s.rollDyn+s.vRoll*dt,-.2,.2);
-        s.shake*=Math.exp(-5*dt);
+      const max=drive?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
+      if(drive)propel(input,dt);
+      else{
+        s.yaw+=dt*turn*1.65;
+        const goal=input.brake?0:forward*max;
+        s.speed+=clamp(goal-s.speed,-max*8*dt,max*8*dt);
       }
       const strafe=drive?s.slip:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
@@ -1111,7 +1149,7 @@
       return s;
     }
     place(x,z);
-    return {s,place,mode,tick,impulse,tour,startRoute,inspectRoute,setAltitude,nudgeAltitude,toggleAltitudeMode,cycleSpeed,stopFlight};
+    return {s,place,mode,tick,rest,present,contacts,impulse,tour,startRoute,inspectRoute,setAltitude,nudgeAltitude,toggleAltitudeMode,cycleSpeed,stopFlight};
   }
   // Planar quadtree with shared nodes and skirts. The tile list is bounded
   // by screen distance, independent of the area already travelled.

@@ -1,9 +1,9 @@
 /* Continuous island travel. East is +x, north is -z. The camera and tile
  * sampler share one island-space surface, independent of Studio extent. */
 (function(root, factory) {
-  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'),require('./roadnet'));
-  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock,root.OzoneRoadNet);
-})(typeof self==='object'?self:this,function(I,PW,NAV,RK,RN){
+  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'),require('./roadnet'),require('./roaddetail'));
+  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock,root.OzoneRoadNet,root.OzoneRoadDetail);
+})(typeof self==='object'?self:this,function(I,PW,NAV,RK,RN,DT){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bin=(x,z)=>Math.floor(x/64)+65536*Math.floor(z/64);
@@ -110,7 +110,7 @@
   function surface(g,p,opts={}){
     const {key,swell}=I.sampler(g);
     const world=I.windowFor(g,{...p,size:g.span,island:{...p.island,auto:false,x:0,z:0}});
-    const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[];
+    const roads=bins(),homes=bins(),streams=bins(),crossings=bins(),bridges=[],turns=bins();let rounded=false;
     // Soften regional raster boundaries without moving water or the drainage model.
     const offset=PW.makeNoise(p.seed+419);
     // RUIN (2.13, games/deadfall/): a town nobody has kept for years. wild(x, z), 0 to 1, is how far the ground has taken a street
@@ -142,7 +142,8 @@
       streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK&&dx*dx+dz*dz>1?RK.section(half*2,g.H[k]<.6):null},Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
     function pave(){ // the roads as they are now (again once one has been laid again: relay)
-    roads.clear();crossings.clear();bridges.length=0;
+    roads.clear();crossings.clear();bridges.length=0;turns.clear();rounded=false;
+    if(g.city?.detail&&DT)for(const c of g.city.detail.corners){const [x,z]=DT.arc(c,.5),r=c.r+8;turns.add(c,x-r,z-r,x+r,z+r);rounded=true;}
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
@@ -215,13 +216,14 @@
       return -Infinity;
     }
     function edge(index,x,z,out){
-      let best=6;
-      const items=index.get(x,z);
+      let best=6,items=index.get(x,z);
       if(items)for(const s of items){
         const a=x-s.x,b=z-s.z,t=clamp((a*s.dx+b*s.dz)/s.len2,0,1);
         const d=Math.sqrt((a-s.dx*t)**2+(b-s.dz*t)**2)-s.half;
         if(d<best){best=d;if(out){out.paved=s.paved;out.kerbed=s.city;}}
       }
+      // Where two kerbs meet on a curve (roaddetail.js), the road reaches to it: for the wheels, and for what is drawn.
+      if(rounded&&index===roads&&best>-1&&(items=turns.get(x,z)))for(const c of items){const d=DT.corner(c,x,z);if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
       return best;
     }
     function blocked(x,z,radius){
@@ -292,7 +294,10 @@
      * covers), for one square chunk of the plan. The kerb is cut where the sidewalk runs into another street. Slab vertices
      * are in the terrain layout (STRIDE: drawn as ground, its edge distance so the ground shader paves it); paint in the
      * prop layout (PROP_STRIDE). Nothing for a world without a city. */
-    const streetsOf=()=>g.city?g.roads.filter(r=>r.city&&!r.bridge&&r.line.length>1).map(r=>{
+    // With its detail (roaddetail.js) a city's streets are the links of its network: from junction to junction, each with the rule of both.
+    const linksOf=()=>{const D=g.city.detail,out=[];for(const l of D.N.links){if(l.kind!=='street'&&l.kind!=='harbour'||l.level)continue;let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of l.line){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+      out.push({r:{line:l.line},link:l,cum:l.cum,len:l.len,half:l.half,cls:l.cls,box:[x0-l.half-4,z0-l.half-4,x1+l.half+4,z1+l.half+4],a:l.from,b:l.to,arms:[D.arm(l.id,0),D.arm(l.id,1)],beat:D.phase(l)});}return out;};
+    const streetsOf=()=>g.city&&g.city.detail?linksOf():g.city?g.roads.filter(r=>r.city&&!r.bridge&&r.line.length>1).map(r=>{
       const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r.line){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
       return {r,cum,len:cum.at(-1),half:r.half,cls:r.cls??(r.half>=6?0:r.half>=4.4?1:2),box:[x0-r.half-4,z0-r.half-4,x1+r.half+4,z1+r.half+4],a:r.line[0].join('/'),b:r.line.at(-1).join('/')};
@@ -307,6 +312,7 @@
     // Where a street's own sidewalk begins, coming in from a junction at its start (end=false) or its end: the crossing.
     const crossingMemo=new Map();
     function crossingAt(q,end){
+      if(q.link){const a=q.arms[+end];return a&&a.line!=null?a.cross:null;}
       const id=streetRoads.indexOf(q)*2+(end?1:0);if(crossingMemo.has(id))return crossingMemo.get(id);
       let at=null;
       if((degree.get(end?q.b:q.a)||0)>=3)for(let d=0;d<Math.min(40,q.len/2-3);d+=.5){
@@ -320,7 +326,7 @@
       const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
       const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
-      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23]};
+      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
       // A painted rectangle along the street: from s0 to s1 along it, from o0 to o1 across it (right +).
       const stripe=(q,s0,s1,o0,o1,col)=>{
@@ -354,6 +360,7 @@
         // Paint: only on the stretch between the crossings, in this chunk.
         const sa=crossingAt(q,false),sb=crossingAt(q,true),from=(sa??0)+(sa!=null?3.6:0),to=q.len-((sb??0)+(sb!=null?3.6:0));
         const mid=s=>{const [x,z]=along(q,s);return inChunk(x,z);};
+        if(q.link){detailed(q,sa,sb,mid,stripe,dab,inChunk);continue;}
         if(q.cls<2&&to>from)for(let s=from;s<to;s+=q.cls===0?2:9){
           if(!mid(s))continue;
           if(q.cls===0)for(const o of [-.13,.13])stripe(q,s,Math.min(to,s+2),o-.06,o+.06,'yellow');
@@ -371,7 +378,49 @@
           if(end)stripe(q,s0-.9,s0-.5,0,q.half-.2,'white');else stripe(q,sx+.5,sx+.9,-q.half+.2,0,'white');
         }
       }
+      if(g.city.detail)for(const c of g.city.detail.corners)round(c);
+      /** The kerb and the walk round a corner, on the curve the ground itself has there. */
+      function round(c){
+        const m=DT.arc(c,.5);if(m[0]<X0||m[0]>=X1||m[1]<Z0||m[1]>=Z1)return;let prev=null;
+        for(let k=0;k<=9;k++){
+          const at=e=>DT.arc(c,k/9,e),[kx,kz]=at(0),[wx,wz]=at(WALK),[bx,bz]=at(WALK_BACK),[gx,gz]=at(-.05);
+          const g0=sample(gx,gz,a0).renderY,g1=sample(wx,wz,a0).renderY,g2=sample(bx,bz,a0).renderY,cur=[[kx,g0,kz,.3],[kx,g0+KERB,kz,.3],[wx,g1+KERB,wz,WALK],[bx,g2+.02,bz,WALK_BACK]];
+          if(prev){const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}prev=cur;
+        }
+      }
       return {slab:new Float32Array(slab),paint:new Float32Array(paint)};
+    }
+    /** The paint of a street by the rules of its junctions (roaddetail.js): its lines up to where it is crossed, in one beat from street to street; the zebra;
+     *  a bar where one stops, teeth where one gives way, nothing where one has the way; arrows on the wide ones; and the marks of its age. */
+    function detailed(q,sa,sb,mid,stripe,dab,inChunk){
+      const D=g.city.detail,[A,B]=q.arms,[b0,way]=q.beat,open=a=>!a?0:a.line!=null?a.line+.6:a.tight?a.cross+.5:0,start=open(A),to=q.len-open(B);
+      for(const p of D.paint(q.link)){const n=Math.max(1,Math.ceil((p.s1-p.s0)/2));if(mid((p.s0+p.s1)/2))for(let k=0;k<n;k++)stripe(q,p.s0+(p.s1-p.s0)*k/n,p.s0+(p.s1-p.s0)*(k+1)/n,p.o0,p.o1,p.kind);}
+      if(q.link.surface!=='paved'||q.half<3.2)return;
+      // from: how far in the beat's row a place is; a dash is drawn where the row's count says, cut off at the ends of this street.
+      const dashes=(put)=>{const u0=way>0?b0+start:b0-to,u1=way>0?b0+to:b0-start;for(let k=Math.floor(u0/9)*9;k<u1;k+=9){const a=Math.max(k,u0),b=Math.min(k+3,u1);if(b-a<.25)continue;const s0=way>0?a-b0:b0-b,s1=way>0?b-b0:b0-a;if(mid(s0))put(s0,s1);}};
+      if(to>start){
+        if(q.cls===0)for(let s=start;s<to;s+=2){if(mid(s))for(const o of [-.13,.13])stripe(q,s,Math.min(to,s+2),o-.06,o+.06,'yellow');}
+        else if(q.cls===1)dashes((s0,s1)=>stripe(q,s0,s1,-.06,.06,'yellow'));
+        if(q.half>=6)dashes((s0,s1)=>{for(const o of [-q.half/2,q.half/2])stripe(q,s0,s1,o-.06,o+.06,'white');});
+        for(let k=0,s=start+11;s<to-1;k++,s+=37+Math.floor(DT.draw(1,q.link.id,'cover',0,k)*17))if(mid(s))stripe(q,s,s+.7,q.half*.3-.35,q.half*.3+.35,'cover');
+      }
+      for(const [a,end] of [[A,0],[B,1]]){
+        if(!a||a.line==null)continue;
+        const S=(s0,s1,o0,o1,col)=>end?stripe(q,q.len-s1,q.len-s0,o0,o1,col):stripe(q,s0,s1,-o1,-o0,col),here=s=>mid(end?q.len-s:s),L=a.line; // from the junction outward; o to the right of one who drives in
+        if(a.zebra&&here(a.cross+2))for(let o=-q.half+.4;o<q.half-.3;o+=1)S(a.cross+.6,a.cross+3.6,o,o+.5,'white');
+        if(!a.in||!here(L))continue;
+        if(a.control==='stop')S(L-.2,L+.2,.12,q.half-.2,'white');
+        else if(a.control==='yield')for(let o=.3;o<q.half-.4;o+=.75){const P=[[L-.25,o],[L-.25,o+.5],[L+.35,o+.25],[L+.35,o+.25]].map(([s,n])=>{const [x,z,dx,dz]=DT.from(q.link,end,s),px=x+dz*n,pz=z-dx*n;return [px,sample(px,pz,a0).renderY+.035,pz];});dab(P,'white');}
+        // An arrow in each lane of a wide street, for the ways that are open from it.
+        if(q.half>=6&&a.turns.length>1&&q.len>L+22&&here(L+9)){
+          const can=new Set(a.turns.map(t=>t.turn)),lanes=[[q.half*.25,can.has('left')?'left':'on',can.has('on')],[q.half*.74,can.has('right')?'right':'on',can.has('on')]];
+          for(const [o,turn,on] of lanes){
+            const V=(s,n)=>{const [x,z,dx,dz]=DT.from(q.link,end,L+7+s),px=x+dz*(o+n),pz=z-dx*(o+n);return [px,sample(px,pz,a0).renderY+.036,pz];},T=(a,b,c)=>dab([V(...a),V(...b),V(...c),V(...c)],'white'),Q=(s0,s1,n0,n1)=>dab([V(s0,n0),V(s0,n1),V(s1,n1),V(s1,n0)],'white');
+            Q(1.1,3.6,-.09,.09);if(on||turn==='on')T([0,0],[1.2,-.36],[1.2,.36]);
+            if(turn!=='on'){const d=turn==='left'?-1:1;Q(1.7,1.9,Math.min(0,.62*d),Math.max(0,.62*d));T([1.8,1.05*d],[1.45,.58*d],[2.15,.58*d]);}
+          }
+        }
+      }
     }
     // Fixed lattice and independent hashes keep the same tree in every tile.
     const mix=(i,j,s)=>{

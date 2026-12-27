@@ -6,7 +6,8 @@
  *   W.apply(stage) → { ok, why, change }      all of it at once, or none: the roads, what stands by them, and everybody who has asked to be told
  *   W.undo()   W.full()   the last one taken back; every road worked out again from the start (the same roads, or something is wrong)
  *   W.refresh()                               only what is drawn on and beside the roads, again: no road, no way, no ground is touched
- *   W.on({ name, swap(change) })              who keeps something of the roads for themselves. change: { kind 'roads' | 'detail', roads: [ids], bounds,
+ *   W.shut(link id, { a, b, why }) → { ok, why, id }      W.open(id)      a street shut for a while, with what stands across it: only if everything can still be reached
+ *   W.on({ name, swap(change) })              who keeps something of the roads for themselves. change: { kind 'roads' | 'detail' | 'shut', roads: [ids], bounds,
  *             old, now (their networks), carry(p) }. If one of them throws, all are given the old roads back
  *   W.hashes()                                { topology, section, furniture, ground }: to tell what has changed from what has not
  *   W.save() / W.restore(d)                   { v, gen, edits: { road: n } }
@@ -20,7 +21,7 @@
  *
  * gen: 1, a world begun before 2.21 (its roads as they were, none of roaddetail.js); 2, one begun since.
  * No DOM, tested in test/roadworks.test.js. */
-(function (root, factory) { const node = typeof module === 'object' && module.exports, M = factory(node ? require('./roadnet') : root.OzoneRoadNet); if (node) module.exports = M; else root.OzoneRoadWorks = M; })(typeof self !== 'undefined' ? self : this, function (RN) {
+(function (root, factory) { const node = typeof module === 'object' && module.exports, M = factory(node ? require('./roadnet') : root.OzoneRoadNet, () => (node ? require('./roaddetail') : root.OzoneRoadDetail)); if (node) module.exports = M; else root.OzoneRoadWorks = M; })(typeof self !== 'undefined' ? self : this, function (RN, detailOf) {
   'use strict';
   const GEN = 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
@@ -84,8 +85,23 @@
   function open(g, o = {}) {
     const seed = o.seed ?? 1, first = g.roads.slice(), ids = RN.ids(first), source = new Map(first.map((r, i) => [ids[i], r])), N0 = RN.build({ roads: first, bans: g.bans }), before = g.city && g.city.activity ? { lamps: g.city.activity.lamps, parked: g.city.activity.parked, routes: g.city.activity.routes.map((r) => ({ line: r.line, half: r.half, length: r.length, stops: r.stops })) } : null;
     const of = new Map(ids.map((id) => [id, []])); for (const l of N0.links) of.get(l.roadId).push(l); const edits = new Map(), lines = new Map(), told = [], past = [], nodes0 = new Set(N0.nodes.map((n) => n.id)); let latest = 0, detail = 1, walls = null;
-    const W = { gen: o.gen || GEN, seed, rev: 1, get detail() { return detail; }, source: first, ids, edits, stage, apply, undo, full, refresh, hashes, on: (c) => { told.push(c); return () => told.splice(told.indexOf(c), 1); }, save, restore, roadId: (i) => ids[i], road: (id) => g.roads[ids.indexOf(id)], linkAt: (x, z) => RN.of(g).project([x, z], { use: 'traffic', max: 60 }), why: '' };
+    const W = { g, gen: o.gen || GEN, seed, rev: 1, get detail() { return detail; }, source: first, ids, edits, stage, apply, undo, full, refresh, shut, open: reopen, zones: [], hashes, on: (c) => { told.push(c); return () => told.splice(told.indexOf(c), 1); }, save, restore, roadId: (i) => ids[i], road: (id) => g.roads[ids.indexOf(id)], linkAt: (x, z) => RN.of(g).project([x, z], { use: 'traffic', max: 60 }), why: '' };
     const locked = (id) => { const r = source.get(id); return !r ? 'there is no such road' : r.bridge ? 'a bridge stays where it is' : r.track ? 'the game laid it' : r.locked || o.locked && o.locked(r, id) ? 'it is locked' : ''; };
+
+    /** The detail of a city of the second generation: of its roads as they are now. An older one has none, and nothing of it is touched. */
+    let urban = null, homes = null; function derive() { const DT = detailOf(); if (W.gen < 2 || !DT || !before) return null; if (!urban) urban = o.urban || (typeof OzoneCity !== 'undefined' && OzoneCity.urbanAt ? (x, z) => OzoneCity.urbanAt(g, x, z) : () => 1); if (!W.edits.size) { g.city.activity.parked = before.parked; g.city.activity.lamps = before.lamps; } const D = DT.install(g, { N: RN.of(g), seed, zones: W.zones, urban, homes }); homes = D.homes; return D; }
+    /** What is shut stays shut on the roads as they are after it: the same share of the way between the same junctions. */
+    function carryShut(old, now) { if (old === now) return; for (const c of [...old.closed.values()]) { const l = old.links[c.link], m = now.link(l.id); if (!m) continue; const id = now.close(m, c.a / l.len * m.len, c.b / l.len * m.len, c.why), z = W.zones.find((q) => q.shut === c.id); if (z) z.shut = id; } }
+    /** Everything that is kept, and both ends of what is shut, can still be driven to from one another. */
+    function shut(id, q = {}) {
+      const N = RN.of(g), l = N.link(id); if (!l) return { ok: false, why: 'there is no such street' }; if (W.zones.some((z) => z.link === l.id)) return { ok: false, why: 'it is shut already' }; const a = clamp(q.a ?? Math.min(.3, 14 / l.len), 0, 1), b = clamp(q.b ?? 1 - a, a, 1); if ((b - a) * l.len < 3) return { ok: false, why: 'it is too short' };
+      if (q.here && (() => { const h = N.project(q.here, { max: 30 }); return h && h.link === l && h.s > a * l.len - 7 && h.s < b * l.len + 7; })()) return { ok: false, why: 'somebody is on it' };
+      const goals = (o.keep || []).map((k) => N.project([k.x, k.z], { use: 'car', max: 200 })).filter((h) => h && !(h.link === l && h.s > a * l.len && h.s < b * l.len)).map((h) => h.p), ends = [N.nodes[l.from].p, N.nodes[l.to].p], there = (p) => { const r = N.route(ends[0], p, { use: 'car' }); return (r.status === 'ok' || r.status === 'here') && !((r.end && r.end.short || 0) > 2); /* as far as a barrier is not there */ }, before2 = goals.concat([ends[1]]).map(there), c = N.close(l, a * l.len, b * l.len, q.why || 'works');
+      const lost = goals.concat([ends[1]]).findIndex((p, i) => before2[i] && !there(p)); if (lost >= 0 && !q.force) { N.open(c); return { ok: false, why: lost < goals.length ? 'a place of the game could not be reached any more' : 'there is no way round it' }; }
+      const z = { id: q.id || 'z' + ++latest, link: l.id, a, b, why: q.why || 'works', shut: c }; W.zones.push(z); return tellShut(l, () => { N.open(c); W.zones.splice(W.zones.indexOf(z), 1); }, z.id);
+    }
+    function reopen(id) { const i = W.zones.findIndex((z) => z.id === id); if (i < 0) return { ok: false, why: 'it is not shut' }; const N = RN.of(g), [z] = W.zones.splice(i, 1), l = N.link(z.link); N.open(z.shut); return tellShut(l, () => { z.shut = N.close(l, z.a * l.len, z.b * l.len, z.why); W.zones.splice(i, 0, z); }, z.id); }
+    function tellShut(l, back, id) { const change = { kind: 'shut', roads: [l.roadId], bounds: boxOf(l.line, 16), rev: W.rev }, done = []; try { derive(); for (const c of told.slice()) { done.push(c); c.swap(change); } return { ok: true, id, change }; } catch (e) { back(); derive(); for (const c of done.reverse()) try { c.swap({ ...change, undone: true }); } catch (e2) { /* it is told what it can take */ } return { ok: false, why: 'put back: ' + e.message, error: e }; } }
 
     /** What the working out needs, and no more: copies, of the ground, the walls and the roads within reach of these. */
     function extract(want) {
@@ -122,7 +138,7 @@
         const { r, i } = best, [p, q] = [r.a[i - 1], r.a[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, s = r.ca[i - 1] + clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[1]) * (q[1] - p[1])) / l, 0, l), k = across(r, s), n = along(r.b, r.cb, k), e = ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])) / l; return [n[0] - n[3] * e, n[1] + n[2] * e, Math.atan2(n[3], n[2]) - Math.atan2(q[1] - p[1], q[0] - p[0])]; };
       const move = (list, step, reach) => { const v = Float32Array.from(list); for (let i = 0; i < v.length; i += step) { const p = put(list[i], list[i + 1], reach); if (p) { v[i] = Math.round(p[0] * 10) / 10; v[i + 1] = Math.round(p[1] * 10) / 10; v[i + 2] = Math.atan2(Math.sin(list[i + 2] + p[2]), Math.cos(list[i + 2] + p[2])); } } return v; };
       const by = new Map(); R.forEach((r) => by.set(r.a[0].join() + '>' + r.a[r.a.length - 1].join(), r)); const routes = before.routes.map((q) => reroute(q, R));
-      const props = []; const P = g.city.works; if (P) for (const q of P.props.concat(...P.poles)) { const s = q.src || q, p = put(s.x, s.z, 4.5); if (p) props.push([q, p[0], p[1], s.yaw + p[2]]); }
+      const props = []; const P = g.city.works; if (P) for (const q of standing(P)) { const s = q.src || q, p = put(s.x, s.z, 4.5); if (p) props.push([q, p[0], p[1], s.yaw + p[2]]); }
       return { lamps: move(before.lamps, 3, 2.2), parked: move(before.parked, 4, 1), routes, props };
     }
     /** A station of the first line on the new one: between two junctions, the same share of the way. */
@@ -131,10 +147,11 @@
       let L = q.line, H = q.half; for (const r of R) for (const back of [false, true]) { const a = back ? r.a.slice().reverse() : r.a, b = back ? r.b.slice().reverse() : r.b; for (let i = 0; i + a.length <= L.length; i++) if (a.every((p, k) => p[0] === L[i + k][0] && p[1] === L[i + k][1])) { L = [...L.slice(0, i), ...b, ...L.slice(i + a.length)]; H = [...H.slice(0, i), H[i], ...Array(b.length - 1).fill(H[i + 1]), ...H.slice(i + a.length)]; i += b.length - 1; } }
       if (L === q.line) return q; const c0 = cumOf(q.line), c = cumOf(L); return { line: L, half: H, length: Math.round(c[c.length - 1]), stops: q.stops.map((s) => { const [x, z] = along(q.line, c0, s), w = s / c0[c0.length - 1] * c[c.length - 1]; let best = w, d = Infinity; for (let u = Math.max(0, w - 60); u <= Math.min(c[c.length - 1], w + 60); u += 2) { const p = along(L, c, u), e = Math.hypot(p[0] - x, p[1] - z); if (e < d) { d = e; best = u; } } return Math.round(best); }) };
     }
+    const standing = (P) => (P.base ? P.base.props : P.props).concat(...P.poles); // what the city put there, without what the detail has added
     function turnRing(b, x, z, da) { const c = Math.cos(da), s = Math.sin(da), k = b.src || (b.src = { x: b.x, z: b.z, ring: b.rings[0] }); b.rings = [k.ring.map(([u, v]) => [x + (u - k.x) * c - (v - k.z) * s, z + (u - k.x) * s + (v - k.z) * c])]; b.x = x; b.z = z; }
     function settle(S) {
       if (!S) return; const A = g.city.activity; A.lamps = S.lamps; A.parked = S.parked; S.routes.forEach((r, i) => Object.assign(A.routes[i], { line: r.line, half: r.half, length: r.length, stops: r.stops })); const P = g.city.works; if (!P) return; const now = new Set(S.props.map((p) => p[0]));
-      for (const q of P.props.concat(...P.poles)) if (q.src && !now.has(q)) { q.x = q.src.x; q.z = q.src.z; q.yaw = q.src.yaw; if (q.block && q.block.src) { const b = q.block, o = b.src; b.rings = [o.ring]; b.x = o.x; b.z = o.z; delete b.src; } delete q.src; } for (const [q, x, z, yaw] of S.props) { const s = q.src || (q.src = { x: q.x, z: q.z, yaw: q.yaw }); q.x = x; q.z = z; q.yaw = yaw; if (q.block) { const b = q.block.src || q.block, d = yaw - s.yaw, c = Math.cos(d), n = Math.sin(d), u = b.x - s.x, v = b.z - s.z; turnRing(q.block, x + u * c - v * n, z + u * n + v * c, d); } } if (P.reindex) P.reindex();
+      for (const q of standing(P)) if (q.src && !now.has(q)) { q.x = q.src.x; q.z = q.src.z; q.yaw = q.src.yaw; if (q.block && q.block.src) { const b = q.block, o = b.src; b.rings = [o.ring]; b.x = o.x; b.z = o.z; delete b.src; } delete q.src; } for (const [q, x, z, yaw] of S.props) { const s = q.src || (q.src = { x: q.x, z: q.z, yaw: q.yaw }); q.x = x; q.z = z; q.yaw = yaw; if (q.block) { const b = q.block.src || q.block, d = yaw - s.yaw, c = Math.cos(d), n = Math.sin(d), u = b.x - s.x, v = b.z - s.z; turnRing(q.block, x + u * c - v * n, z + u * n + v * c, d); } } if (P.reindex) P.reindex();
     }
 
     /** Where what was on or beside a road is after it has been laid again: the same share of the way between the same junctions, as far to the side. */
@@ -144,7 +161,7 @@
     function swap(L, E, touched, keepPast) {
       const was = { roads: g.roads, lines: new Map(lines), edits: new Map(edits) }, old = RN.of(g), roads = laid(L), [why, now] = check(roads, touched); if (why) return { ok: false, why };
       const box = boxOf(touched.flatMap((id) => { const i = ids.indexOf(id); return [...g.roads[i].line, ...roads[i].line]; }), 12), T = new Set(touched), change = { kind: 'roads', roads: touched, bounds: box, old, now, rev: W.rev + 1, carry: carrier(old, now, T) };
-      const set = (r, l, e) => { lines.clear(); for (const [k, v] of l) lines.set(k, v); edits.clear(); for (const [k, v] of e) edits.set(k, v); g.roads = r; g.roadRev = (g.roadRev || 0) + 1; settle(beside(r)); }, done = [];
+      const set = (r, l, e) => { lines.clear(); for (const [k, v] of l) lines.set(k, v); edits.clear(); for (const [k, v] of e) edits.set(k, v); g.roads = r; g.roadRev = (g.roadRev || 0) + 1; if (old.closed.size) carryShut(old, RN.of(g)); settle(beside(r)); derive(); }, done = [];
       try { set(roads, L, E); for (const c of told.slice()) { done.push(c); c.swap(change); } } catch (e) {
         set(was.roads, was.lines, was.edits); const back = { ...change, old: now, now: old, carry: carrier(now, old, T), undone: true }; for (const c of done.reverse()) try { c.swap(back); } catch (e2) { back.broken = c.name; } W.why = 'put back: ' + (e && e.message || e); return { ok: false, why: W.why, error: e, broken: back.broken };
       }
@@ -157,7 +174,7 @@
     function undo() { const p = past.pop(); return p ? swap(p.lines, p.edits, p.roads, false) : { ok: false, why: 'nothing to take back' }; }
     /** Every road that has been laid again, from the beginning: what to fall back on, and what the small way is measured against. */
     function full() { const want = Object.fromEntries(edits), L = new Map(); try { if (edits.size) { const q = compute(extract(want)); for (const r in q.lines) if (q.lines[r]) L.set(r, q.lines[r]); } } catch (e) { return { ok: false, why: 'the work failed: ' + e.message, error: e }; } const r = swap(L, new Map([...edits].filter(([k]) => L.has(k))), [...edits.keys()].concat(edits.size ? [] : [ids[0]]), false); return r; }
-    function refresh() { detail++; const change = { kind: 'detail', roads: [], bounds: null, rev: W.rev }; try { for (const c of told.slice()) c.swap(change); return { ok: true, change }; } catch (e) { return { ok: false, why: e.message, error: e }; } }
+    function refresh() { detail++; derive(); const change = { kind: 'detail', roads: [], bounds: null, rev: W.rev }; try { for (const c of told.slice()) c.swap(change); return { ok: true, change }; } catch (e) { return { ok: false, why: e.message, error: e }; } }
 
     function hashes() {
       const N = RN.of(g), D = RN.digest, A = g.city && g.city.activity, f2 = (v) => v.toFixed(2); let h = 0; for (let i = 0; i < g.H.length; i += 7) h = Math.imul(h ^ Math.round(g.H[i] * 1000), 16777619) >>> 0;
@@ -166,7 +183,7 @@
     function save() { return { v: 1, gen: W.gen, edits: Object.fromEntries(edits) }; }
     /** As it was saved. A road that is no longer there, or can no longer be laid so, stays as generated and is named. */
     function restore(d) { const left = []; if (!d || !d.edits) return left; const want = {}; for (const [r, n] of Object.entries(d.edits)) if (Number.isInteger(n) && n > 0 && !locked(r)) want[r] = n; else left.push(r); if (!Object.keys(want).length) return left; const q = compute(extract(want)), L = new Map(), E = new Map(); for (const r in want) if (q.lines[r]) { L.set(r, q.lines[r]); E.set(r, want[r]); } else left.push(r); if (L.size) { const r = swap(L, E, [...L.keys()], false); if (!r.ok) return Object.keys(d.edits); } return left; }
-    return W;
+    derive(); return W;
   }
 
   /** compute() in the worker that makes the islands; run(input) for stage(). After `ms` without an answer it has failed. here: one that cannot start or does not answer is no reason to do without: it is worked out on the page then. */

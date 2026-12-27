@@ -904,7 +904,8 @@
     box.className='road-panel';box.style.cssText='position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:9;width:330px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:8px;border-radius:8px;background:#10201fdd;color:#fff;font:12px/1.35 system-ui';say.style.cssText='margin:2px 0 0;grid-column:1/-1;overflow-wrap:anywhere';say.setAttribute('role','status');
     const here=()=>{const h=roads.linkAt(s.x,s.z);return h?h.link.roadId:null;},tell=(r,t0,what)=>{say.textContent=r.ok?what+': '+Math.round(performance.now()-t0)+' ms, revision '+roads.rev:'Left as it was: '+r.why+'.';return r;};
     async function lay(back,fail){const id=here();if(!id){say.textContent='No street here.';return null;}job?.cancel();const t0=performance.now(),J=job=roads.stage({roads:[id],back},fail?q=>run({...q,fail:true}):null); /* one street is worked out in less than it takes to ask a worker; a whole city: d.roads.run */say.textContent='Working…';await J.done;return J===job?tell(roads.apply(J),t0,(back?'Put back ':'Laid again ')+id):null;}
-    const now=(f,what)=>()=>tell(f(),performance.now(),what),acts={again:['Lay this street again',()=>lay()],back:['As it was first',()=>lay(true)],undo:['Undo',now(()=>roads.undo(),'Taken back')],detail:['Paint and signs only',now(()=>roads.refresh(),'Painted')],full:['All from the start',now(()=>roads.full(),'All of it')],fail:['Let the worker fail',()=>lay(false,true)]};
+    const now=(f,what)=>()=>tell(f(),performance.now(),what),acts={again:['Lay this street again',()=>lay()],back:['As it was first',()=>lay(true)],undo:['Undo',now(()=>roads.undo(),'Taken back')],detail:['Paint and signs only',now(()=>roads.refresh(),'Painted')],full:['All from the start',now(()=>roads.full(),'All of it')],fail:['Let the worker fail',()=>lay(false,true)],
+      shut:['Shut this street',now(()=>{const h=roads.linkAt(s.x,s.z);return h?roads.shut(h.link.id,{here:[s.x,s.z]}):{ok:false,why:'no street here'};},'Shut')],bridge:['Shut the nearest bridge',now(()=>{let b=null,d=1e9;for(const l of root.OzoneRoadNet.of(roads.g).links)if(l.level){const p=l.line[0],e=Math.hypot(p[0]-s.x,p[1]-s.z);if(e<d){d=e;b=l;}}return b?roads.shut(b.id,{here:[s.x,s.z]}):{ok:false,why:'there is none'};},'Shut the bridge')],open:['Open what is shut',now(()=>roads.zones.length?roads.open(roads.zones[roads.zones.length-1].id):{ok:false,why:'nothing is shut'},'Opened')]};
     for(const k in acts){const b=el('button',acts[k][0]);b.type='button';b.dataset.do=k;b.style.cssText='display:block;width:100%;min-height:30px;margin:0;padding:2px;font:inherit';b.onclick=acts[k][1];box.append(b);}box.append(say);d.append(box);
     d.roads={roads,here,lay,run,say,render,surface};
   }
@@ -2117,7 +2118,8 @@
     const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0,ruin:play?.ruin||0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
     /** A road under one's feet, or wheels, has been laid again (roadworks.js): one goes with it. The ground first, then what is drawn, then who drives there. */
     function relay(change){
-      if(change.kind==='detail'){render.relay(null);return;}
+      if(change.kind==='detail'){surface.relay();render.relay(null);return;}
+      if(change.kind==='shut'){surface.relay();render.relay(change.bounds);render.life?.relay();return;}
       const deck=s.mode==='drive'&&!!s.felt?.deck,to=s.mode==='fly'?null:change.carry([s.x,s.z],{level:deck?1:0}),up=s.y-surface.sample(s.x,s.z).y;
       surface.relay();render.relay(change.bounds);render.life?.relay();if(s.touring)ctl.tour([]);if(s.mode==='fly')return;
       if(to){s.x=to.x;s.z=to.z;s.yaw+=to.turn;}

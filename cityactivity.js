@@ -39,7 +39,7 @@
     // The road graph: each road's length along its line, and the roads that meet at each end.
     const network=()=>g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!(r.access||RN.ACCESS[RN.kindOf(r)]).traffic,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
-    const R=network(),ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
+    const R=network(),D=()=>g.city.detail||null,ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
     const meetings=()=>{ends.clear();R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});};meetings();
     // CLOSED ROADS (roadnet.js close): where on each road, in metres along it, one is stopped. Nobody starts there or turns in there; who comes
     // to it turns round. Read from the network the rest of the world shares, if there is one; a world nobody asks the way in makes none.
@@ -95,7 +95,7 @@
       const was=R.map(r=>r.len);R.splice(0,R.length,...network());meetings();squares();for(const o of cars.concat(people))o.s*=R[o.i].len/(was[o.i]||1);
       for(const b of transit){const q=A.routes[b.k],l=q.cum.at(-1),c=[0];for(let i=1;i<q.line.length;i++)c.push(c[i-1]+Math.hypot(q.line[i][0]-q.line[i-1][0],q.line[i][1]-q.line[i-1][1]));if(q.cum.length!==c.length||l!==c.at(-1)){b.s*=c.at(-1)/l;b.over=c;}}
       for(const b of transit)if(b.over){A.routes[b.k].cum=b.over;delete b.over;}
-      nearAt=staticAt=null;shutRev=0;
+      nearAt=staticAt=null;shutRev=0;armsOf=null;for(const c of cars){c.go=false;c.held=0;}
     }
     function routePoint(route,s){
       s=clamp(s,0,route.cum.at(-1));let i=1;while(i<route.cum.length-1&&route.cum[i]<s)i++;
@@ -106,7 +106,7 @@
     function onward(o,over){
       const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i&&!R[e.i].off&&!(o.len&&shutAt(R[e.i],e.start))),e=options.length?options[Math.floor(rnd()*options.length)]:null;
       if(!e){o.dir=-o.dir;o.s=o.dir>0?over:r.len-over;return;}
-      const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
+      o.held=0;o.go=false;const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
     }
     const out={cars:new Float32Array(0),people:new Float32Array(0),transit:new Float32Array(transit.length*RIDE),lamps:new Float32Array(0),parked:new Float32Array(0)};
     const counts={cars:0,people:0,transit:transit.length,lamps:0,parked:0};
@@ -138,6 +138,29 @@
       for(const [ax,az,ar] of avoid){const dx=ax-X,dz=az-Z,along=dx*hx+dz*hz,across=Math.abs(dz*hx-dx*hz);if(along>-1&&along<reach&&across<width+ar)gap=Math.min(gap,along-ar);}
       return gap;
     }
+    /* WHO GOES FIRST (roaddetail.js): the rule the signs and the paint of a junction show is the one that is driven by. A car with a line before it comes to
+     * it, stands (or, where one only gives way, slows), and goes when nobody who has the way is near; and after a while in any case, so nothing jams for good. */
+    let arms=null,armsOf=null;const due=new Map(),inside=new Map();
+    function rule(i,end){
+      const d=D();if(!d)return null;
+      if(armsOf!==d){armsOf=d;arms=R.map(()=>[null,null]);for(const l of d.N.links){const a=arms[l.road];if(!a)continue;if(!a.first||l.at0<a.first.at0)a.first=l;if(!a.last||l.at0>a.last.at0)a.last=l;}for(const a of arms)if(a.first){a[0]=d.arm(a.first.id,0);a[1]=d.arm(a.last.id,1);}}
+      return arms[i]&&arms[i][end?1:0];
+    }
+    /** How soon the next who has the way is at each junction, and who is in it. */
+    function look(){
+      due.clear();inside.clear();const put=(m,k,v)=>{if(!(m.get(k)<=v))m.set(k,v);};
+      for(const c of cars){const r=R[c.i],a=rule(c.i,c.dir>0),b=rule(c.i,c.dir<0),left=c.dir>0?r.len-c.s:c.s;
+        if(a&&a.line!=null){if(a.control==='on')put(due,a.node,Math.max(0,left-a.cross)/Math.max(2,c.v));else if(c.go)put(inside,a.node,0);}
+        if(b&&b.line!=null&&r.len-left<b.cross+1)put(inside,b.node,0);}
+      const N=D().N;for(const [ax,az] of avoid){const h=N.project([ax,az],{max:14});if(!h)continue;for(const [n,s] of [[h.link.from,h.s],[h.link.to,h.link.len-h.s]])if(s<16)put(due,N.nodes[n].id,s<9?0:2);}
+    }
+    function wait(c,arm,left,dt){
+      const gap=left-arm.line-c.len/2;if(gap>24)return Infinity;
+      if(gap>1)return Math.max(arm.control==='stop'?.9:2.6,Math.sqrt(2*2.2*Math.max(0,gap-.6)));
+      c.held=(c.held||0)+dt;const free=(due.get(arm.node)??9)>3.4&&!inside.has(arm.node);
+      if(c.held>(arm.control==='stop'?1:.05)&&(free||c.held>12)){c.go=true;inside.set(arm.node,0);return Infinity;}
+      return 0;
+    }
     function update(dt,x,z,hour,obstacles){
       dt=clamp(dt||0,0,.25);hourNow=hour;shut();refresh(x,z);avoid=obstacles||[];
       const [tf,pf]=rhythm(hour,!!A.rhythm);
@@ -153,10 +176,12 @@
       // Cars: up to the road's speed, slowing for the car ahead in the same lane and for the junction at the end.
       const lanes=new Map();for(const c of cars){const k=c.i*2+(c.dir>0?1:0);if(!lanes.has(k))lanes.set(k,[]);lanes.get(k).push(c);}
       for(const list of lanes.values())list.sort((a,b)=>(a.s-b.s)*a.dir);
+      if(D())look();
       for(const list of lanes.values())list.forEach((c,k)=>{
         const r=R[c.i],lead=list[k+1],left=c.dir>0?r.len-c.s:c.s;
         let target=SPEED[r.cls]*(.85+.15*((c.variant%3)/2));
-        if(left<20)target=Math.min(target,4+left*.35);
+        const arm=rule(c.i,c.dir>0);if(!arm&&left<20||arm&&arm.control==='on'&&left<14)target=Math.min(target,arm?r.cls===0?11:9:4+left*.35);
+        if(arm&&arm.control!=='on'&&arm.line!=null&&!c.go)target=Math.min(target,wait(c,arm,left,dt));
         if(lead){const gap=Math.abs(lead.s-c.s)-c.len-1.5;if(gap<20)target=Math.min(target,Math.max(0,lead.v*(gap<6?.4:1),gap<2?0:gap*.6));}
         if(avoid.length){const [X,Z,hx,hz]=placeOf(c),gap=blockedAhead(X,Z,hx,hz,26,1.3)-c.len/2-2;if(gap<24)target=Math.min(target,Math.max(0,gap*.55));}
         if(r.shut){const bar=r.shut.reduce((m,[a,b])=>{const d=c.dir>0?a-c.s:c.s-b;return d>=0&&d<m?d:m;},Infinity);if(bar<4){c.dir=-c.dir;c.v=0;return;}if(bar<30)target=Math.min(target,2+(bar-4)*.4);}

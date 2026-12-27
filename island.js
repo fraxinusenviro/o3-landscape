@@ -18,6 +18,7 @@
   // TERRAIN LAB GROUND (1.98): `lab` is a Terrain Lab landscape's code (terraingen.js encode). An island takes the whole
   // landscape as its ground, the island as wide as the landscape; a city builds on its relief and keeps its own water.
   const LAB = /^sd\d+(-[a-z]{2}\d+)+$/;
+  const Grade = () => (typeof self === 'object' && self.OzoneRoadGrade) || (typeof require === 'function' ? require('./roadgrade') : null); // (3.1) asked for when first wanted: it reads the roads, which are there by then
   const TGen = () => (typeof self === 'object' && self.OzoneTerrainGen) || (typeof require === 'function' ? require('./terraingen') : null);
   let labMemo = { code: null, r: null };
   function labLand(code) { // the landscape, made once and kept for the next call with the same code
@@ -514,7 +515,10 @@
     /** For the ground's shading: the gullies' map, the bog's, and how much of the place is open bog, into out. */
     function marks(x,z,res,out){const X=x+ox,Z=z+oz;carve(X,Z,ground(X,Z),res||1);out[0]=cut[1];out[1]=hump[1];out[2]=hump[1]||BO&&lie&&g.H[key(X,Z)]>2?lieAt(X,Z)[3]:0;return out;}
     const mk=[0,0,0];
-    function height(x,z,res){
+    /** The land with the roads built on it: cut and filled for them (roadgrade.js), as they are now. */
+    const RG=g.city&&g.city.v===2?Grade():null;
+    function height(x,z,res){const h=natural(x,z,res),G=RG&&RG.of(g,ground);return G?G.at(x+ox,z+oz,h):h;}
+    function natural(x,z,res){
       const X=x+ox,Z=z+oz,h=ground(X,Z);
       const rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
       if(!rough)return h;

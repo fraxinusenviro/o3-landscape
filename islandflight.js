@@ -825,14 +825,12 @@
     ctx.setLineDash([3,6]);
     for(const road of g.roads){
       if(road.bridge||road.half<4||road.track)continue; // a racing circuit has no crossings (games/pigeoncity/track.js)
-      for(let i=1;i<road.line.length;i++){
-        const [x,z]=road.line[i-1],[u,v]=road.line[i];
-        ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(v-z,u-x));
-        const len=Math.hypot(v-z,u-x);
-        ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(len-11,0);ctx.stroke();
-        for(let j=-4;j<=4;j+=1.6)for(const a of [7,len-10])ctx.fillRect(a,j,3,.8);
-        ctx.restore();
-      }
+      // A road is one line from its one end to its other, however many pieces it bends in (3.1).
+      const L=road.line,cum=[0];for(let i=1;i<L.length;i++)cum.push(cum[i-1]+Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]));
+      const len=cum[cum.length-1],at=q=>{let i=1;while(i<L.length-1&&cum[i]<q)i++;const [x,z]=L[i-1],[u,v]=L[i],l=cum[i]-cum[i-1]||1,t=(q-cum[i-1])/l;return [x+(u-x)*t,z+(v-z)*t,Math.atan2(v-z,u-x)];};
+      if(len<26)continue;
+      ctx.beginPath();ctx.moveTo(...at(11).slice(0,2));L.forEach((q,i)=>{if(cum[i]>11&&cum[i]<len-11)ctx.lineTo(q[0],q[1]);});ctx.lineTo(...at(len-11).slice(0,2));ctx.stroke();
+      for(const a of [8.5,len-8.5]){const [x,z,turn]=at(a);ctx.save();ctx.translate(x,z);ctx.rotate(turn);for(let j=-4;j<=4;j+=1.6)ctx.fillRect(-1.5,j,3,.8);ctx.restore();}
     }
     const tex=gl.createTexture();
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -1702,7 +1700,7 @@
     /** What was drawn of the roads is to be drawn again (roadworks.js), within box [x0, z0, x1, z1]; only their paint and signs, everywhere, without. */
     function relay(box){
       const drop=(key,m)=>{if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}if(m.parts)for(const q of m.parts){gl.deleteVertexArray(q.vao);gl.deleteBuffer(q.b);}cache.delete(key);};
-      const hit=(x,z,w,pad)=>x-pad<box[2]&&x+w+pad>box[0]&&z-pad<box[3]&&z+w+pad>box[1],SIDE={k:64,g:8,floor:8,rock:16,f:96,d:192};
+      const wide=g.city?.v===2?50:0,hit=(x,z,w,near)=>{const pad=near+wide;return x-pad<box[2]&&x+w+pad>box[0]&&z-pad<box[3]&&z+w+pad>box[1];},SIDE={k:64,g:8,floor:8,rock:16,f:96,d:192};
       for(const [key,m] of cache){const [kind,i,j]=key.split('/');if(!box){if(kind==='k')drop(key,m);continue;}
         if(SIDE[kind]?hit(i*SIDE[kind],j*SIDE[kind],SIDE[kind],8):hit(...key.split(',').map(Number),8))drop(key,m);}
       last='';if(!box)return;farKey='';previousSplit=null;kit?.renew?.(box);

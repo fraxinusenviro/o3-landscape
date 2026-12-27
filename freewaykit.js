@@ -13,7 +13,7 @@
 
   function sights(F, g) {
     const N = Math.ceil(F.len / PIECE), long = F.len / N, out = [], { HALF, RAIL, LANE, LANES, FIRST, LAST } = F, upTo = (s) => { const p = F.point(s, 0); return { x: p[0], z: p[1] }; };
-    for (let k = 0; k < N; k++) { const s0 = k * long, c = upTo(s0 + long / 2); out.push({ ...c, far: 2600, s: s0 + long / 2, long, rails: true, freeway: true, build: (at) => base(s0, s0 + long, at) }, { ...c, far: 430, s: s0 + long / 2, long, rails: true, freeway: true, build: (at) => detail(s0, s0 + long, at) }); }
+    for (let k = 0; k < N; k++) { const s0 = k * long, c = upTo(s0 + long / 2); out.push({ ...c, far: 2600, soon: .06, s: s0 + long / 2, long, rails: true, freeway: true, build: (at) => base(s0, s0 + long, at) }, { ...c, far: 430, s: s0 + long / 2, long, rails: true, freeway: true, build: (at) => detail(s0, s0 + long, at) }); }
 
     /** A ribbon along the road from s0 to s1: across from w0(s) to w1(s), at y0(s) and y1(s). */
     function ribbon(M, s0, s1, step, a, b, col, skin, info, up) {

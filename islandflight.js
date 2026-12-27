@@ -1628,7 +1628,7 @@
       if(s.agl<600)squares(works.byLine,WK.LINES,620,'l',WK.lines);
       works.sites.forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<5200)want.push([d*.2,'s'+k,()=>WK.site(g,k,at),5200]);});
       if(works.towers.length)want.push([40,'grid',()=>WK.grid(g,at),9e9]);
-      (g.city.sights||[]).forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d>q.far)return;const id='q'+k;if(q.changed){q.changed=false;const m=built.get(id);if(m)m.stale=true;}want.push([d*.3,id,()=>q.build(at),q.far]);}); /* a game's own (games/pigeoncity/) */
+      (g.city.sights||[]).forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d>q.far)return;const id='q'+k;if(q.changed){q.changed=false;const m=built.get(id);if(m)m.stale=true;}want.push([d*(q.soon||.3),id,()=>q.build(at),q.far]);}); /* a game's own (games/pigeoncity/) */
       want.sort((a,b)=>a[0]-b[0]);
       let made=0;
       for(const [,id,f] of want){

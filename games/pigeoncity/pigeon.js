@@ -202,7 +202,8 @@
       d.addEventListener('cancel', (e) => e.preventDefault()); // Esc asks for the score, it does not throw the city away
       return {
         siren(to) { to.insertAdjacentHTML('beforeend', pict('siren')); }, get open() { return !menu.hidden; }, menu: () => show(menu.hidden),
-        pop(r) { const p = el('p', r.side); p.append(el('b', '', '+' + fmt(r.points)), doc.createTextNode(' ' + r.label)); pop.prepend(p); while (pop.children.length > 4) pop.lastChild.remove(); setTimeout(() => p.remove(), 2600); if (r.points >= 100) root.OzoneAudio?.chime?.(r.points >= 500 ? 2 : 1); paint(); },
+        // What is learned is said below the score. Mayhem only counts up there: said for every collision, it was over the view all the time.
+        pop(r) { if (r.side !== 'mayhem') { const p = el('p', r.side); p.append(el('b', '', '+' + fmt(r.points)), doc.createTextNode(' ' + r.label)); pop.prepend(p); while (pop.children.length > 4) pop.lastChild.remove(); setTimeout(() => p.remove(), 2600); } if (r.points >= 100) root.OzoneAudio?.chime?.(r.points >= 500 ? 2 : 1); paint(); },
         tick(q) {
           paint(); const drive = q.mode === 'drive' && !q.wait, v = Math.abs(q.speed), t = q.wait || (drive ? String(Math.round(v * 3.6)) : q.mode === 'fly' ? String(Math.round(q.agl)) : ''), k = q.wait || !t ? '' : drive ? 'km/h' : 'm up';
           if (fast.textContent !== t) fast.textContent = t; if (unit.textContent !== k) unit.textContent = k; if (speed.dataset.on !== (q.wait ? 'wait' : t && q.mode)) speed.dataset.on = q.wait ? 'wait' : t && q.mode;

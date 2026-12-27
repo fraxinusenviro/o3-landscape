@@ -98,6 +98,7 @@ the square where you stand and opens it.
 
 - **One button, any power** (C) in Pigeon City: it no longer asks which. A press gives one of the six, each as likely as the next and never the
   same twice running. They all take 70% of the charge now. The list of powers (T) has gone.
+- **Mayhem counts quietly**: points for collisions and the like go straight to the total at the top, and no longer come up over the view.
 
 ### 3.1.0: fights, a freeway, streets cut into the hills and more trees in Pigeon City
 

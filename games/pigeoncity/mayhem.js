@@ -1,19 +1,24 @@
 /* PIGEON CITY — MORE WAYS TO MISBEHAVE (3.0): one's fists, and six things that should not be possible in a city, on a charge that fills by itself and
  * faster for mischief. What a blow does to cars and people is the engine's (islandflight.js render.strike); here is where, when and how it looks.
  *   const M = PigeonMayhem.create(o)      o: what play.js lends it (see there); o.easy: free play, where the charge fills four times as fast
- *   M.punch() · M.cast(id) → whether it was · M.tick(dt, me) · M.attach(d) · M.key(e) → taken · M.reset() · M.charge 0–1 · M.rate (a pet's)
- *   PigeonMayhem.combo(last, now, n) → which blow comes next; POWERS; refill(free, rate) → per second: pure, tested */
+ *   M.punch() · M.cast() → whether it was: one of the powers, whichever comes up (3.1.1; a test may name one) · M.tick(dt, me) · M.attach(d) · M.key(e) → taken · M.reset() · M.charge 0–1 · M.rate (a pet's)
+ *   PigeonMayhem.combo(last, now, n) → which blow comes next; draw(rnd, not) → a power; POWERS; refill(free, rate) → per second: pure, tested */
 (function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(root, node ? require('../../cityworks.js') : root.OzoneCityWorks, node ? require('../../buildings.js') : root.OzoneBuildings, node ? require('../../beastmodels.js') : root.OzoneBeastModels, node ? require('./shapes.js') : root.PigeonShapes, node ? require('./world.js') : root.PigeonWorld); if (node) module.exports = api; else root.PigeonMayhem = api; })(typeof self === 'object' ? self : this, function (root, WK, BK, BM, SH, W) {
   'use strict';
   const TAU = Math.PI * 2, K = BK.SKIN, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (k) => k * k * (3 - 2 * k), lerp = (a, b, k) => a + (b - a) * k;
   const POWERS = [
-    { id: 'portal', name: 'Portal', cost: .55, say: 'What goes in comes out over the next street. You too.', d: 'M12 3a9 9 0 1 1-9 9M12 6.500a5.500 5.500 0 1 1-5.500 5.500M12 10a2 2 0 1 1-2 2' },
-    { id: 'loaf', name: 'The Great Loaf', cost: .7, say: 'Nine metres of bread, from a great height.', d: 'M3 12c0-4 3-6 9-6s9 2 9 6c0 1.500-1 2.300-1.500 2.500V19h-15v-4.500C4 14.300 3 13.500 3 12zM8.500 7.500l-1 4M13 7l-1 4.500M17.300 8l-1 3.700' },
-    { id: 'twister', name: 'Twister', cost: .75, say: 'It has no destination and it is late.', d: 'M3 4h18M5 8h13M8 12h10M10 16h6M12 20h3' },
-    { id: 'stampede', name: 'Stampede', cost: .7, say: 'Every animal in town has remembered something.', d: 'M5 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 7.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 7.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19.500 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12.300 11c2.500 0 5.200 3.500 5.200 6 0 3.500-3.500 2-5.200 2s-5.200 1.500-5.200-2c0-2.500 2.700-6 5.200-6z' },
-    { id: 'moon', name: 'Moon gravity', cost: .5, say: 'Down becomes more of a suggestion.', d: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM17 3v4M15 5h4' },
-    { id: 'pigeon', name: 'Big Pigeon', cost: 1, say: 'Somebody has been feeding it.', d: 'M22 7l-3-1.400a3 3 0 0 0-5 1.600L13 10 3 6c.5 5 3 8 7 9.500L6 20l6-1.500c5.500.5 8.500-2.500 8.500-7V8.500zM12 18.500V22M15 18v4' },
+    { id: 'portal', name: 'Portal', say: 'What goes in comes out over the next street. You too.', d: 'M12 3a9 9 0 1 1-9 9M12 6.500a5.500 5.500 0 1 1-5.500 5.500M12 10a2 2 0 1 1-2 2' },
+    { id: 'loaf', name: 'The Great Loaf', say: 'Nine metres of bread, from a great height.', d: 'M3 12c0-4 3-6 9-6s9 2 9 6c0 1.500-1 2.300-1.500 2.500V19h-15v-4.500C4 14.300 3 13.500 3 12zM8.500 7.500l-1 4M13 7l-1 4.500M17.300 8l-1 3.700' },
+    { id: 'twister', name: 'Twister', say: 'It has no destination and it is late.', d: 'M3 4h18M5 8h13M8 12h10M10 16h6M12 20h3' },
+    { id: 'stampede', name: 'Stampede', say: 'Every animal in town has remembered something.', d: 'M5 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 7.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 7.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19.500 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12.300 11c2.500 0 5.200 3.500 5.200 6 0 3.500-3.500 2-5.200 2s-5.200 1.500-5.200-2c0-2.500 2.700-6 5.200-6z' },
+    { id: 'moon', name: 'Moon gravity', say: 'Down becomes more of a suggestion.', d: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM17 3v4M15 5h4' },
+    { id: 'pigeon', name: 'Big Pigeon', say: 'Somebody has been feeding it.', d: 'M22 7l-3-1.400a3 3 0 0 0-5 1.600L13 10 3 6c.5 5 3 8 7 9.500L6 20l6-1.500c5.500.5 8.500-2.500 8.500-7V8.500zM12 18.500V22M15 18v4' },
   ], P = Object.fromEntries(POWERS.map((p) => [p.id, p]));
+  /** What any of them takes of the charge: one price, or the cheap ones would come up most. */
+  const COST = .7;
+  /** One of them by chance, each as likely as the next; not one of `not` (the last one, what is still going on). */
+  const draw = (rnd, not = []) => { const L = POWERS.filter((p) => !not.includes(p.id)); return L.length ? L[Math.min(L.length - 1, Math.floor(rnd() * L.length))] : null; };
+  const DICE = 'M6.500 4h11A2.500 2.500 0 0 1 20 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 17.500v-11A2.500 2.500 0 0 1 6.500 4zM8.500 8.500v.01M15.500 8.500v.01M12 12v.01M8.500 15.500v.01M15.500 15.500v.01';
   const LINK = .95, refill = (free, rate = 1) => (free ? 1 / 20 : 1 / 80) * rate;
   /** The next blow of a row: 0 left, 1 right, 2 the one with the whole arm behind it. */
   const combo = (last, now, n) => (now - last < LINK ? (n + 1) % 3 : 0);
@@ -80,7 +85,7 @@
   }
   function create(o) {
     const { movers, rnd } = o, run = [], drop = (m) => { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); }, add = (m) => { movers.push(m); return m; }, sound = (n) => { const A = root.OzoneAudio; if (A && A.effect) A.effect(n); }, calm = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion:reduce)').matches);
-    const M = { charge: o.charge ?? .6, rate: 1, now: P[o.now] ? o.now : 'portal', run, POWERS, tick, punch, cast, attach, key, reset, pick, strike, get open() { return !!U && !U.pick.hidden; } }; let U = null, clock = 0, blow = null, last = -9, n = -1, guard = -9, quake = 0, G = null; const hands = [{ scale: 1 }, { scale: 1 }], arms = new Float32Array(28);
+    const M = { charge: o.charge ?? .6, rate: 1, was: null, run, POWERS, tick, punch, cast, attach, key, reset, strike }; let U = null, clock = 0, blow = null, last = -9, n = -1, guard = -9, quake = 0, G = null; const hands = [{ scale: 1 }, { scale: 1 }], arms = new Float32Array(28);
     const strong = o.me && o.me.odd ? 1.45 : 1, look = () => o.s.yaw + (o.s.orbit || 0), ahead = (d, a = look()) => ({ x: o.s.x + Math.sin(a) * d, z: o.s.z - Math.cos(a) * d });
     /** A blow or a blast, on the city's own and on the game's. */
     function strike(q) {
@@ -161,10 +166,11 @@
         }, end() { drop(m); } };
       },
     };
-    /** Do it: if there is charge enough, and it is not already being done. */
-    function cast(id = M.now) {
-      const p = P[id]; if (!p || !o.s || o.busy || o.puzzle) return false; M.now = id; if (run.some((e) => e.id === id)) { o.note(p.name + ' is already happening.'); return false; } if (M.charge < p.cost) { o.note(p.name + ' needs ' + Math.round(p.cost * 100) + '% charge. Mischief fills it faster.'); return false; }
-      const e = Object.assign(MAKE[id](), { id, t: 0 }); M.charge -= p.cost; run.push(e); o.shown && o.shown(p); pick(false); return true;
+    /** Do one of them, if there is charge enough: whichever comes up. */
+    function cast(id) {
+      if (!o.s || o.busy || o.puzzle) return false; if (M.charge < COST) { o.note('Not charged yet: ' + Math.floor(M.charge * 100) + '% of ' + COST * 100 + '%. Mischief fills it faster.'); return false; }
+      const on = run.map((e) => e.id), p = id ? P[id] : draw(rnd, [M.was, ...on]); if (!p || on.includes(p.id)) return false;
+      M.was = p.id; const e = Object.assign(MAKE[p.id](), { id: p.id, t: 0 }); M.charge -= COST; run.push(e); o.shown && o.shown(p); return true;
     }
     function tick(dt, me) {
       clock += dt; M.charge = Math.min(1, M.charge + refill(o.easy, M.rate) * dt); fists(dt); for (let i = run.length - 1; i >= 0; i--) { const e = run[i]; e.t += dt; e.tick(e, dt, me); if (e.t >= e.s || e.over) { e.end(); run.splice(i, 1); } }
@@ -177,19 +183,19 @@
     function attach(d) {
       U = { shown: '' }; const b = U.fist = el('button', 'pc-fist'); b.type = 'button'; b.title = 'Punch (F). At a run: a flying kick'; b.innerHTML = icon('M6 11V7.500a1.700 1.700 0 0 1 3.400 0V10M9.400 9.500V6a1.700 1.700 0 0 1 3.400 0v3.500M12.800 9.500V6.500a1.700 1.700 0 0 1 3.400 0v4M16.200 10.500V8.500a1.600 1.600 0 0 1 3.200 0V14c0 4-2.500 6.500-6.500 6.500S6 18.500 5 15.500L4 13c-.5-1.500 1.300-2.500 2.200-1.200l1.300 2'); b.append(el('span', '', 'Punch'));
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); punch(); }); b.onclick = (e) => { if (!e.detail) punch(); };
-      const p = U.power = el('button', 'pc-power'); p.type = 'button'; p.setAttribute('aria-expanded', 'false'); p.onclick = () => { pick(U.pick.hidden); if (U.pick.hidden) focus(); }; const focus = () => d.querySelector('.scene')?.focus({ preventScroll: true });
-      U.pick = el('div', 'pc-powers'); U.pick.hidden = true; U.pick.setAttribute('role', 'group'); U.pick.setAttribute('aria-label', 'Powers'); U.each = POWERS.map((q, i) => { const c = el('button', ''); c.type = 'button'; c.innerHTML = icon(q.d); c.append(el('b', '', q.name), el('small', '', q.say), el('i', '', String(i + 1))); c.onclick = () => { cast(q.id); focus(); }; U.pick.append(c); return c; }); d.append(b, p, U.pick); paint();
+      const p = U.power = el('button', 'pc-power'); p.type = 'button'; p.title = 'A power, whichever comes up (C)'; p.onclick = () => { cast(); d.querySelector('.scene')?.focus({ preventScroll: true }); }; d.append(b, p); paint();
     }
-    function pick(on) { if (!U) return; U.pick.hidden = !on; U.power.setAttribute('aria-expanded', String(!!on)); }
     function paint() {
-      if (!U) return; const k = Math.round(M.charge * 50) / 50, w = o.s && o.s.mode === 'walk'; if (U.fist.hidden === w) U.fist.hidden = !w; if (o.s && U.power.dataset.mode !== o.s.mode) U.power.dataset.mode = o.s.mode; if (U.now !== M.now) { U.now = M.now; const p = P[M.now]; U.power.innerHTML = icon(p.d); U.power.title = p.name + ' (C). All powers: T'; }
-      const key2 = k + M.now + run.length; if (U.shown === key2) return; U.shown = key2; const ready = M.charge >= P[M.now].cost; U.power.style.setProperty('--k', k); U.power.classList.toggle('ready', ready); U.power.setAttribute('aria-label', 'Powers. ' + P[M.now].name + (ready ? ', ready' : '') + '. Charge ' + Math.round(k * 100) + '%'); U.each.forEach((c, i) => { c.classList.toggle('short', M.charge < POWERS[i].cost); c.style.setProperty('--k', clamp(M.charge / POWERS[i].cost, 0, 1).toFixed(2)); });
+      if (!U) return; const k = Math.round(M.charge * 50) / 50, w = o.s && o.s.mode === 'walk'; if (U.fist.hidden === w) U.fist.hidden = !w; if (o.s && U.power.dataset.going !== o.s.mode) U.power.dataset.going = o.s.mode;
+      // A die; while one of them is going on, that one.
+      const on = run.length ? run[run.length - 1].id : ''; if (U.on !== on) { U.on = on; U.power.innerHTML = icon(on ? P[on].d : DICE); }
+      const key2 = k + on; if (U.shown === key2) return; U.shown = key2; const ready = M.charge >= COST; U.power.style.setProperty('--k', k); U.power.classList.toggle('ready', ready); U.power.setAttribute('aria-label', 'A random power' + (ready ? ', ready' : '') + '. Charge ' + Math.round(k * 100) + '%' + (on ? '. Now: ' + P[on].name : ''));
     }
     function key(e) {
-      if (o.busy) return false; if (M.open) { const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) { cast(POWERS[+n[1] - 1].id); return true; } if (e.code === 'Escape' || e.code === 'KeyT') { pick(false); return true; } }
-      if (e.code === 'KeyF' && o.s.mode === 'walk') { punch(); return true; } if (e.code === 'KeyT') { pick(true); return true; } if (e.code === 'KeyC') { cast(); return true; } return false;
+      if (o.busy) return false;
+      if (e.code === 'KeyF' && o.s.mode === 'walk') { punch(); return true; } if (e.code === 'KeyC') { cast(); return true; } return false;
     }
     return M;
   }
-  return { create, POWERS, combo, refill, hold, HOLD, BLOW, KICK, LINK, MESH, fist, turned };
+  return { create, POWERS, COST, draw, combo, refill, hold, HOLD, BLOW, KICK, LINK, MESH, fist, turned };
 });

@@ -23,8 +23,13 @@ test('every pose is a whole one, and a step between two of them lies between the
 });
 test('each power costs its charge, does something, ends, and leaves nothing behind', () => {
   assert.equal(M.POWERS.length, 6); assert.equal(new Set(M.POWERS.map((p) => p.id)).size, 6);
-  for (const p of M.POWERS) { const { q, blows, X, me } = world(); X.charge = 0; assert.equal(X.cast(p.id), false, p.id + ' without charge'); assert.equal(X.run.length, 0); X.charge = 1; assert.equal(X.cast(p.id), true, p.id); assert.ok(Math.abs(X.charge - (1 - p.cost)) < 1e-9);
+  for (const p of M.POWERS) { const { q, blows, X, me } = world(); X.charge = 0; assert.equal(X.cast(p.id), false, p.id + ' without charge'); assert.equal(X.run.length, 0); X.charge = 1; assert.equal(X.cast(p.id), true, p.id); assert.ok(Math.abs(X.charge - (1 - M.COST)) < 1e-9);
     let most = 0; for (let i = 0; i < 60 * 45 && X.run.length; i++) { X.tick(1 / 60, me); most = Math.max(most, q.movers.length); for (const m of q.movers) assert.ok(Number.isFinite(m.x + m.y + m.z), p.id); } assert.equal(X.run.length, 0, p.id + ' ends'); assert.equal(q.movers.length, 0, p.id + ' tidies up'); assert.ok(blows.length > 0, p.id); if (p.id !== 'moon') assert.ok(most > 0, p.id); assert.equal(q.render.air.g, undefined, 'weight is back'); }
+});
+test('the button gives any of them, each as likely as the next, and never the same twice running', () => {
+  const n = {}, N = 6000; let k = 0; for (let i = 0; i < N; i++) { const p = M.draw(() => (i + .5) / N); n[p.id] = (n[p.id] || 0) + 1; } assert.deepEqual(M.POWERS.map((p) => n[p.id]), Array(6).fill(N / 6)); assert.equal(M.draw(() => .5, M.POWERS.map((p) => p.id)), null); assert.ok(M.draw(() => 1));
+  const { X, me } = world(), seen = new Set(); let was = null; for (let i = 0; i < 80; i++) { X.charge = M.COST - .01; assert.equal(X.cast(), false, 'not charged'); X.charge = 1; assert.equal(X.cast(), true); const id = X.run[X.run.length - 1].id; assert.notEqual(id, was); was = id; seen.add(id); k++; X.tick(1 / 60, me); X.reset(); } assert.equal(seen.size, 6, [...seen].join()); assert.equal(k, 80);
+  X.charge = 1; X.cast('moon'); X.charge = 1; assert.ok(X.cast()); assert.equal(new Set(X.run.map((e) => e.id)).size, 2, 'not one that is still going on'); X.reset(); assert.equal(X.key({ code: 'KeyT' }), false); X.charge = 1; assert.equal(X.key({ code: 'KeyC' }), true); assert.equal(X.run.length, 1); X.reset();
 });
 test('put away in the middle, everything goes; the charge comes back, faster in free play', () => {
   const { q, X, me } = world(); X.charge = 1; X.cast('twister'); for (let i = 0; i < 60; i++) X.tick(1 / 60, me); X.reset(); assert.equal(q.movers.length, 0); assert.equal(X.run.length, 0); assert.ok(M.refill(true, 1) > M.refill(false, 1)); X.charge = 0; for (let i = 0; i < 60 * 300; i++) X.tick(1 / 60, me); assert.equal(X.charge, 1);

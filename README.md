@@ -94,6 +94,11 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.1.1: a power by chance
+
+- **One button, any power** (C) in Pigeon City: it no longer asks which. A press gives one of the six, each as likely as the next and never the
+  same twice running. They all take 70% of the charge now. The list of powers (T) has gone.
+
 ### 3.1.0: fights, a freeway, streets cut into the hills and more trees in Pigeon City
 
 - **People hit back**: a punch still sends some of them flying, but others punch back, taunt you, or dare you to a fight. **Accept** and the camera

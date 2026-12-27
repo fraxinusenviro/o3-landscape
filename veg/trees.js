@@ -25,6 +25,8 @@
   // script after this one and registers itself (it may also have loaded first, and is then picked up here).
   let pack = null; if (node) { try { pack = require('./species-world.js'); } catch (e) { pack = null; } } else pack = root.VegSpeciesWorld || null;
   if (pack) m.registerPack(pack);
+  let city = null; if (node) { try { city = require('./species-city.js'); } catch (e) { city = null; } } else city = root.VegSpeciesCity || null; // (3.1) our own few
+  if (city) m.registerPack(city);
   if (node) module.exports = m; else root.VegTrees = m;
 })(typeof self !== 'undefined' ? self : this, function (C, VA) {
   'use strict';
@@ -2041,7 +2043,7 @@
     const turns = (p.type === 'broadleaf' || p.deciduous) && season === 'autumn', mid = [0, 1, 2].map((k) => (col[0][k] + col[1][k]) / 2);
     return {
       leafA: col[0], leafB: col[1], bark: p.bark.color, barkLayer: p.bark.layer, barkTint: p.bark.tint, dead: [0.42, 0.40, 0.37], wind: p.render.wind, trans: p.render.trans, atlas: p.render.atlas, type: p.type,
-      proj: [reg.u0, reg.v0, reg.u1, reg.v1], projScale: PROJ_SCALE[p.render.atlas] || 0.42, recolor: [...mid, (turns ? 0.88 : season === 'spring' ? 0.5 : 0.35) + toneCode(p.render.tone)],
+      proj: [reg.u0, reg.v0, reg.u1, reg.v1], projScale: PROJ_SCALE[p.render.atlas] || 0.42, recolor: [...mid, (p.render.bloom || turns ? p.render.bloom || 0.88 : season === 'spring' ? 0.5 : 0.35) + toneCode(p.render.tone)],
     };
   }
   /* 1.86: `render.tone` (default 1) scales the foliage's brightness, where recolouring alone keeps the picture's: the near-black of

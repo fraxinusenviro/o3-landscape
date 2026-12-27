@@ -149,7 +149,7 @@
         on(type, e) {
           let r = null;
           if (type === 'hits') { r = S.hits(e.hits.map((h) => { const k = h.kind === 'person' ? CZ.of(h.variant || 0) : -1, o = k >= 0 && CZ.CAST[k] && CZ.CAST[k].odd ? CZ.CAST[k].kind : null; return o ? { ...h, odd: o } : h; }), { by: e.by, t: now() }); run.hooks.hits(e.hits, e.by); }
-          else if (type === 'parted') run.pets.parted(e.key); else { if (type === 'ask' && e.id === 'adopt') run.pets.asked(e.key); r = S[type] && ['meet', 'ask'].includes(type) && S[type](e); }
+          else if (type === 'struck') run.struck(e); else if (type === 'parted') run.pets.parted(e.key); else { if (type === 'ask' && e.id === 'adopt') run.pets.asked(e.key); r = S[type] && ['meet', 'ask'].includes(type) && S[type](e); }
           if (r && hud) hud.pop(r);
         },
         tick: (q) => hud && hud.tick(q),

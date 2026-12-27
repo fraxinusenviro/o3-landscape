@@ -21,7 +21,7 @@
   'use strict';
   const TRK = root.OzoneTracks || require('./tiretracks.js'), { CROWN_CUT } = root.VegCore || require('./veg/core.js');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const IMP_C = 5; // the far trees' pictures: a grid of IMP_C × IMP_C kinds
+  const IMP_C = 7, IMP_K = 64; // the far trees' pictures: a grid of IMP_C × IMP_C, for so many of at most IMP_K kinds as are grown here (3.1)
 
   /* ---------------------------------------------------------------------------------------------------- the shaders */
   const NOISE = `
@@ -149,7 +149,7 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
 precision highp float;
 ${NOISE}${CLOUD}
 layout(location=0) in vec2 aQ;layout(location=5) in vec4 iPos;layout(location=6) in vec3 iRot;layout(location=7) in float iId;
-uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform vec4 uTiles[${IMP_C * IMP_C}];uniform float uSpans[${IMP_C * IMP_C}];uniform vec2 uPx;out vec2 vUV;out float vBright,vId,vSh,vD,vHue;out vec3 vX,vY,vZ;
+uniform mat4 uVP;uniform mat3 uB;uniform vec3 uOff,uCam,uSunDir;uniform vec4 uTiles[${IMP_K}];uniform float uSpans[${IMP_K}];uniform vec2 uPx;out vec2 vUV;out float vBright,vId,vSh,vD,vHue;out vec3 vX,vY,vZ;
 void main(){vec3 base=iPos.xyz+uOff,up=uB[1];float dist=length(base),h=iPos.w;if(h*uPx.x/max(dist,.01)<uPx.y){gl_Position=vec4(2.,2.,2.,1.);return;}
   int a=int(iRot.z);vec4 T=uTiles[a];float span=uSpans[a];vec3 toEye=-base/dist,rel;float over=dot(up,toEye);vY=up;
   if(over>mix(.8,.92,fract(iId*7.31))){float c=cos(iRot.x),s=sin(iRot.x);vec3 ax=uB[0]*c+uB[2]*s,ay=uB[2]*c-uB[0]*s;rel=base+up*h*.62+(ax*aQ.x+ay*(aQ.y*2.-1.))*span*h;vUV=T.xy+vec2(0.,${2 * IMP_C}.*T.w)+vec2(.5+.5*aQ.x,aQ.y)*T.zw;vX=ax;vZ=-ay;}
@@ -373,7 +373,7 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
   /** The pictures of each kind of tree (kinds: { lods, span, mat }, or null for none), drawn from its light model with prog
    *  (PLANT_*): three views (side, 45° up, overhead), each as colour and as facing (see IMP_VS). tex: { atlas, bark }. */
   function bakeImpostors(gl, prog, kinds, tex) {
-    const N = 208, C = IMP_C, fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), one = gl.createBuffer(), tiles = new Float32Array(C * C * 4), spans = new Float32Array(C * C).fill(0.5), W = N * C, Hh = N * C * 3, q = Math.SQRT1_2;
+    const N = 192, C = IMP_C, fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), one = gl.createBuffer(), tiles = new Float32Array(IMP_K * 4), spans = new Float32Array(IMP_K).fill(0.5), W = N * C, Hh = N * C * 3, q = Math.SQRT1_2;
     const texs = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 9, gl.RGBA8, W, Hh); return t; }); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, Hh); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
     gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]), gl.STATIC_DRAW); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 0);
@@ -381,14 +381,14 @@ void main(){vec3 V=normalize(-vRel),n=normalize(vNorm);if(dot(n,V)<0.)n=-n;n=nor
     gl.uniform3f(u.uCam, 0, 0, 0); gl.uniform4f(u.uCloud, 0, 1, 0, 1); gl.uniform3f(u.uAirExt, 0, 0, 0); gl.uniform3f(u.uAirCol, 0, 0, 0); gl.uniform2f(u.uWx, 0, 0); // no light and no weather in the pictures: those are put on when they are drawn
     gl.uniform1f(u.uTime, 0); gl.uniform3f(u.uWind, 0, 0, 0); gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform1f(u.uDry, 0); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.atlas); gl.uniform1i(u.uAtlas, 1);
     for (let pass = 0; pass < 2; pass++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texs[pass], 0); gl.viewport(0, 0, W, Hh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(u.uBake, pass + 1);
-      kinds.forEach((P, i) => { if (!P || i >= C * C) return; const span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)], zs = 0.5 / Math.max(span, 0.5), E = 0.37 + q * span, x0 = (i % C) * N, y0 = ((i / C) | 0) * N;
+      let slot = -1; kinds.forEach((P, k) => { if (!P || k >= IMP_K || ++slot >= C * C) return; const i = slot, span = P.span || 0.5, M = P.mat, mesh = P.lods[Math.min(1, P.lods.length - 1)], zs = 0.5 / Math.max(span, 0.5), E = 0.37 + q * span, x0 = (i % C) * N, y0 = ((i / C) | 0) * N;
         gl.uniform3fv(u.uLeafA, M.leafA); gl.uniform3fv(u.uLeafB, M.leafB); gl.uniform3fv(u.uBark, M.bark); gl.uniform3fv(u.uDead, M.dead); gl.uniform3fv(u.uAvg, M.avg); gl.uniform4fv(u.uProj, M.proj); gl.uniform4fv(u.uRecolor, M.recolor); gl.uniform1f(u.uProjScale, M.projScale); barkUse(gl, u, M, tex.bark);
         gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 32, 16); gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 32, 28);
         // From the side: the eye far off to the south. From 45° up: the same eye, raised. From above: the eye far overhead.
         gl.viewport(x0, y0, N, N); gl.uniform3f(u.uOff, 0, 0, -60); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 2 / 1.04, 0, 0, 0, 0, -zs, 0, 0, -1, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
         gl.viewport(x0, y0 + C * N, N, N); gl.uniform3f(u.uOff, 0, -60 * q, -60 * q); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, q / E, -q * zs, 0, 0, -q / E, -q * zs, 0, 0, -0.5 * q / E, -60 * zs, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
         gl.viewport(x0, y0 + 2 * C * N, N, N); gl.uniform3f(u.uOff, 0, -60, 0); gl.uniformMatrix4fv(u.uVP, false, new Float32Array([1 / span, 0, 0, 0, 0, 0, -1.8, 0, 0, -1 / span, 0, 0, 0, 0, -107, 1])); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.n, 1);
-        tiles.set([(i % C) / C, ((i / C) | 0) / (C * 3), 1 / C, 1 / (C * 3)], i * 4); spans[i] = span; }); }
+        tiles.set([(i % C) / C, ((i / C) | 0) / (C * 3), 1 / C, 1 / (C * 3)], k * 4); spans[k] = span; }); }
     gl.uniform1f(u.uBake, 0); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteBuffer(one); gl.activeTexture(gl.TEXTURE0);
     for (const t of texs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
     return { tex: texs[0], texN: texs[1], tiles, spans };
@@ -484,7 +484,8 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
   const PV = 3, REACH = 1750, COVER_R = 42, BLOCK = 96, SMALL = 8;
   const fr = (v) => v - Math.floor(v);
   /** Everything that grows in a level world, drawn as the planet draws it. O:
-   *   kinds       the kinds of tree and shrub: [[species, stage, form, tall (true: pictured far off)], …]
+   *   kinds       the kinds of tree and shrub: [[species, stage, form, tall (true: pictured far off), …, models (of PV)], …]
+   *   wanted      which of them grow here (a Set of indexes; without it, all): the others are never grown
    *   trees(i,j)  what stands in a 96 m block, as numbers, eight a plant: x, y, z, height, turn, tint, kind, a draw 0..1
    *   cover(i,j)  what grows low in an 8 m block, the same but kind is an index into coverKinds, and in its
    *               fraction half how dry it is (see PLANT_VS: from 1 russet)
@@ -507,8 +508,8 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     let imp = null, stale = true, dead = false, F = null;
 
     // The kinds: the first model of each is grown at once, the others (each kind has PV) as the first ones are in use.
-    const protos = O.kinds.map((k) => ({ e: [1, k[0], k[1], k[2]], tall: k[3] !== false, v: [] })), queue = []; let first = protos.length;
-    for (let v = 0; v < PV; v++) protos.forEach((p, i) => queue.push([i, v]));
+    const protos = O.kinds.map((k) => ({ e: [1, k[0], k[1], k[2]], tall: k[3] !== false, n: Math.min(PV, k[5] ? O.low ? 1 : k[5] : PV), v: [] })), queue = [], here = (i) => !O.wanted || O.wanted.has(i); let first = protos.filter((p, i) => here(i)).length;
+    for (let v = 0; v < PV; v++) protos.forEach((p, i) => { if (v < p.n && here(i)) queue.push([i, v]); });
     const covers = O.coverKinds.map((nm) => coverProtos(gl, nm, N.VA, N.models)); gl.bindVertexArray(null);
     function next() {
       if (dead || !queue.length) return; const [i, v] = queue.shift(), p = protos[i];
@@ -519,7 +520,7 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
       });
     }
     next();
-    const modelOf = (k, r) => { const v = protos[k] && protos[k].v; return v && (v[Math.floor(fr(r * 131.7) * PV)] || v[0]); };
+    const modelOf = (k, r) => { const v = protos[k] && protos[k].v; return v && (v[Math.floor(fr(r * 131.7) * protos[k].n)] || v[0]); };
 
     /* The blocks of forest, and the small blocks of what grows low: made nearest first, a few milliseconds a frame. */
     const blocks = new Map(), small = new Map(), tiles = new Map(); let shown = [], moved = '', near = [], nearAt = [1e9, 0, 1e9];
@@ -647,5 +648,5 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     return K;
   }
 
-  return { IMP_C, NOISE, CLOUD, AIRP, SHADOW, GROUND, STONES, SCANS, applyScan, SKYSHARE, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
+  return { IMP_C, IMP_K, NOISE, CLOUD, AIRP, SHADOW, GROUND, STONES, SCANS, applyScan, SKYSHARE, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
 });

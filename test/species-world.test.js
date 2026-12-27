@@ -48,7 +48,7 @@ test('ids are unique, well-formed, and never a built-in species\'s', () => {
 test('the registry: one registration reaches every list, and the built-in species are untouched', () => {
   const all = T.allTrees();
   for (const k in T.TREE_PRESETS) assert.strictEqual(all[k], T.TREE_PRESETS[k]);
-  assert.equal(Object.keys(all).length, Object.keys(T.TREE_PRESETS).length + W.species.length);
+  assert.equal(Object.keys(all).length, Object.keys(T.TREE_PRESETS).length + W.species.length + require('../veg/species-city.js').species.length);
   assert.ok(!T.TREE_PRESETS.american_beech, 'an imported species is not a forest archetype: TREE_PRESETS is the built-in set only');
   const m = T.speciesMeta('american_beech');
   assert.equal(m.latin, 'Fagus grandifolia'); assert.equal(m.code, 'BE'); assert.equal(m.builtin, false);

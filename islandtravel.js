@@ -57,18 +57,26 @@
   const PLANTS=[
     ['rspruce'],['bspruce'],['bfir'],['hemlock'],['wpine'],['jpine'],['tamarack'],['smaple'],['rmaple'],['ybirch'],['wbirch'],
     ['smaple','juvenile'],['bfir','juvenile'],['ybirch','juvenile','open'],['bspruce','juvenile','stunted'],['alder'],
-    ['witherod','mature','',false],['hobblebush','mature','',false],['rhodora','mature','',false],['laurel','mature','',false]
+    ['witherod','mature','',false],['hobblebush','mature','',false],['rhodora','mature','',false],['laurel','mature','',false],
+    // (3.1) More of the Acadian forest; then what cities plant, and what grows round a warm one. [species, stage, form, tall, the least and most
+    // height one stands here at, how many models of it]: veg/species-world.js, veg/species-city.js.
+    ...`american_beech 0 26 2|white_ash 0 26 2|northern_red_oak 0 25 2|quaking_aspen 0 20 2|rpine 0 27 2|northern_white_cedar 0 14 2
+norway_maple 7 15 2|small_leaved_lime 8 17 2|oriental_plane 9 20 2|ginkgo 7 14 2|honey_locust 8 15 2|pin_oak 8 16 1|lombardy 11 19 1|japanese_zelkova 8 15 1
+weeping_willow 7 12 1|cherry_blossom 4.5 7.5 2|japanese_maple 3 5 1|blue_spruce 7 15 1|scots_pine 9 17 2|empress_tree 7 13 1|eastern_redbud 4.5 7.5 1
+italian_cypress 7 16 2|italian_stone_pine 9 17 2|aleppo_pine 8 16 2|mediterranean_olive 4 7 2|holm_oak 6 12 2|carob 5 9 1|southern_live_oak 8 14 2|mangrove 3 8 2
+jacaranda 7 12 2|royal_poinciana 6 9.5 2|golden_trumpet 5 8 1|rain_tree 10 17 2
+coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cuban_royal_palm 11 21 2|date_palm 8 15 1|pygmy_date_palm 2.2 3.6 1`.split(/[|\n]/).map(s=>{const [k,lo,hi,n]=s.split(' ');return [k,'','',true,[+lo,+hi],+n];})
   ];
   const plantAt=Object.fromEntries(PLANTS.map(([species,stage,form],i)=>[species+(stage==='juvenile'?form?'-'+form:'-young':''),i]));
   const mixOf=list=>Object.entries(list).map(([k,w])=>[w,plantAt[k]]);
   const CONIFERS={
     sprucefir:{rspruce:5,bfir:2.5,bspruce:1.5},mixedwood:{rspruce:4,bfir:2,hemlock:1.2,wpine:1},hemlock:{hemlock:6,rspruce:1},
-    pine:{wpine:6,rspruce:1},redpine:{wpine:3,jpine:2},jackpine:{jpine:6,bspruce:1},swamp:{bspruce:3,tamarack:2},
-    krummholz:{'bspruce-stunted':3,'bfir-young':1},burnt:{bspruce:2,tamarack:1},floodplain:{hemlock:1,rspruce:1}
+    pine:{wpine:6,rspruce:1},redpine:{rpine:5,wpine:1.2,jpine:.8},jackpine:{jpine:6,bspruce:1},swamp:{bspruce:3,tamarack:2,northern_white_cedar:1.3},
+    krummholz:{'bspruce-stunted':3,'bfir-young':1},burnt:{bspruce:2,tamarack:1},floodplain:{hemlock:1,rspruce:1,northern_white_cedar:1.4}
   };
   const BROADLEAVES={
-    mixedwood:{smaple:3,rmaple:2,ybirch:1.5,wbirch:1.2},hardwood:{smaple:4,rmaple:2,ybirch:2},birch:{wbirch:5,ybirch:1},
-    floodplain:{rmaple:3,ybirch:1},orchard:{'ybirch-open':1}
+    mixedwood:{smaple:3,rmaple:2,ybirch:1.5,wbirch:1.2,american_beech:.9,quaking_aspen:.8,northern_red_oak:.7},hardwood:{smaple:4,rmaple:1.6,ybirch:1.8,american_beech:2.2,white_ash:1,northern_red_oak:.9},birch:{wbirch:4,ybirch:1,quaking_aspen:2},
+    floodplain:{rmaple:3,ybirch:.7,white_ash:1.3},orchard:{'ybirch-open':1}
   };
   // Between them: saplings, shrubs and the scattered bushes of open wet and acid ground. [share of the 6 m lattice, height, spread, which]
   const wood={'bfir-young':2,'smaple-young':1.4,hobblebush:1.2,witherod:.8};
@@ -81,7 +89,43 @@
     blueberry:[.05,.8,.6,{rhodora:2,laurel:1}],fen:[.05,1.3,.7,{alder:2,witherod:1}],marsh:[.03,1.4,.7,{alder:1}],sedgemeadow:[.03,1.5,.7,{alder:1}],
     fallow:[.05,1.4,.8,{alder:1,witherod:1}],burnt:[.25,1.3,.7,{'bfir-young':1,rhodora:1}]
   };
+  /* WHAT A CITY PLANTS (3.1). By its climate, which is read from its style (climateOf): along its streets in runs of one kind, down
+   * town (the centre, the market, the port), in its parks and in its yards. Palms stand in every one: a cool city buys them for its
+   * waterfront, and wraps them for the winter. `wild`: what the woods round a warm city are, kind for kind, in place of the Acadian. */
+  const CITY_TREES={
+    cool:{street:{smaple:2,rmaple:2,wbirch:1,norway_maple:2,small_leaved_lime:2,honey_locust:2,ginkgo:1.5,pin_oak:1.5,cherry_blossom:1.6},
+      town:{honey_locust:2,ginkgo:2,small_leaved_lime:1.5,oriental_plane:1.5,cherry_blossom:1.5,canary_island_date_palm:1.6,california_fan_palm:1.4},
+      park:{smaple:2,rmaple:1.5,oriental_plane:1.5,weeping_willow:1.6,cherry_blossom:2,japanese_maple:1,blue_spruce:1.4,scots_pine:1.4,northern_red_oak:1.5,american_beech:1,ginkgo:.7,rspruce:.6,hemlock:.6},
+      yard:{rmaple:2,wbirch:1.5,cherry_blossom:1.6,japanese_maple:1.5,blue_spruce:1,small_leaved_lime:1,eastern_redbud:1}},
+    mild:{street:{oriental_plane:3,small_leaved_lime:2.4,japanese_zelkova:2,ginkgo:1.6,honey_locust:1.6,lombardy:1,cherry_blossom:1.6,california_fan_palm:1.2},
+      town:{oriental_plane:2.4,ginkgo:1.6,honey_locust:1.5,japanese_zelkova:1.4,california_fan_palm:2,canary_island_date_palm:2,cuban_royal_palm:1},
+      park:{oriental_plane:2,weeping_willow:2,cherry_blossom:2,japanese_maple:1.2,scots_pine:1.4,blue_spruce:.8,empress_tree:1.2,holm_oak:1,lombardy:1,eastern_redbud:1,canary_island_date_palm:1},
+      yard:{cherry_blossom:1.6,eastern_redbud:1.5,japanese_maple:1.2,empress_tree:1,small_leaved_lime:1,canary_island_date_palm:.7,pygmy_date_palm:1}},
+    warm:{street:{california_fan_palm:2.4,canary_island_date_palm:2,oriental_plane:1.6,jacaranda:2,holm_oak:1.4,italian_cypress:.8,italian_stone_pine:1},
+      town:{canary_island_date_palm:2.4,california_fan_palm:2.2,date_palm:2,cuban_royal_palm:1.2,jacaranda:1.4,mediterranean_olive:1.2},
+      park:{italian_stone_pine:2.2,mediterranean_olive:1.5,italian_cypress:1.6,holm_oak:1.6,carob:1.2,jacaranda:1.6,golden_trumpet:1,date_palm:1.3,canary_island_date_palm:1.2,pygmy_date_palm:.6},
+      yard:{mediterranean_olive:2,italian_cypress:1.4,jacaranda:1,golden_trumpet:1,canary_island_date_palm:1,pygmy_date_palm:1.6,carob:1},
+      wild:{rspruce:'italian_stone_pine',bspruce:'aleppo_pine',bfir:'italian_cypress',hemlock:'aleppo_pine',wpine:'italian_stone_pine',jpine:'aleppo_pine',rpine:'aleppo_pine',tamarack:'italian_cypress',northern_white_cedar:'italian_cypress','bspruce-stunted':'laurel','bfir-young':'mediterranean_olive','smaple-young':'mediterranean_olive',
+        smaple:'holm_oak',rmaple:'carob',ybirch:'mediterranean_olive',wbirch:'holm_oak',american_beech:'southern_live_oak',white_ash:'holm_oak',northern_red_oak:'southern_live_oak',quaking_aspen:'aleppo_pine','ybirch-open':'mediterranean_olive'}},
+    tropic:{street:{cuban_royal_palm:2.6,coconut_palm:2.2,royal_poinciana:2,california_fan_palm:1,rain_tree:1.4,golden_trumpet:1.4,jacaranda:1.2,southern_live_oak:.8},
+      town:{cuban_royal_palm:2.8,coconut_palm:2,canary_island_date_palm:1.2,royal_poinciana:1.4,pygmy_date_palm:1,golden_trumpet:1},
+      park:{rain_tree:2,royal_poinciana:2,coconut_palm:2.4,cuban_royal_palm:1.2,southern_live_oak:1.4,golden_trumpet:1.3,jacaranda:1.2,pygmy_date_palm:1},
+      yard:{coconut_palm:2,royal_poinciana:1.2,golden_trumpet:1.2,pygmy_date_palm:1.8,jacaranda:.8,cuban_royal_palm:.8},
+      wild:{rspruce:'southern_live_oak',bspruce:'mangrove',bfir:'coconut_palm',hemlock:'southern_live_oak',wpine:'coconut_palm',jpine:'coconut_palm',rpine:'coconut_palm',tamarack:'mangrove',northern_white_cedar:'mangrove','bspruce-stunted':'laurel','bfir-young':'pygmy_date_palm','smaple-young':'pygmy_date_palm',
+        smaple:'southern_live_oak',rmaple:'rain_tree',ybirch:'coconut_palm',wbirch:'coconut_palm',american_beech:'rain_tree',white_ash:'southern_live_oak',northern_red_oak:'royal_poinciana',quaking_aspen:'coconut_palm','ybirch-open':'golden_trumpet'}}
+  };
+  /** A city's climate, for its trees: '' where there is none to speak of (no city, or Atlantic Harbour as it was). */
+  function climateOf(g){
+    if(!g.city||g.city.v!==2)return '';
+    const S=g.city.settings||{},own=S.climate;if(CITY_TREES[own])return own;
+    const r=(Math.imul((S.arch||1)|0,2654435761)>>>8)%3,sea=S.setting==='island'||S.setting==='coastal';
+    if(S.style==='mediterranean')return S.setting==='island'||r===0?'tropic':'warm';
+    if(S.style==='metro'||S.style==='contemporary')return sea&&r!==1?'tropic':r===0?'tropic':r===1?'mild':'warm';
+    if(S.style==='european')return r===0?'warm':'mild';
+    return S.style==='industrial'?'mild':'cool';
+  }
   for(const T of [CONIFERS,BROADLEAVES])for(const k in T)T[k]=mixOf(T[k]);
+  for(const C of Object.values(CITY_TREES))for(const k in C)C[k]=k==='wild'?new Map(Object.entries(C[k]).map(([a,b])=>[plantAt[a],plantAt[b]])):mixOf(C[k]);
   for(const k in UNDER)UNDER[k]=[...UNDER[k].slice(0,3),mixOf(UNDER[k][3])];
   function pick(list,r){
     let w=0;for(const q of list)w+=q[0];
@@ -453,13 +497,17 @@
       if(broken.size&&broken.has(brokenKey(i,j)))return null;
       return standing(i,j);
     }
-    // A street tree's or a park's kind follows its model, as the city planted it; a wild one's its stand.
+    // (3.1) What the city plants, and what grows wild round it.
+    const planting=CITY_TREES[climateOf(g)]||null,wildly=planting?.wild,local=k=>wildly?.get(k)??k;
+    // Without a climate, a street tree's or a park's kind follows its model, as the city planted it; a wild one's its stand.
     const PLANTED={0:plantAt.rspruce,1:plantAt.smaple,2:plantAt.hemlock,3:plantAt.wbirch,5:plantAt.rmaple,7:plantAt.witherod};
     /** The kind (PLANTS) of a tree of the lattice. */
-    function plantOf(t){
-      const list=t.stand&&(t.broad?BROADLEAVES:CONIFERS)[t.stand];
-      return list?pick(list,mix(t.i,t.j,31)):PLANTED[t.model];
-    }
+    function plantOf(t){return t.plant===undefined?natural(t)??PLANTED[t.model]:t.plant;}
+    /** Which kinds grow here at all (indexes of PLANTS), for naturekit.js: no other is grown. */
+    const plants=new Set(planting?[plantAt.witherod]:Object.values(PLANTED));
+    for(const T of [CONIFERS,BROADLEAVES])for(const k in T)for(const q of T[k])plants.add(local(q[1]));
+    for(const k in UNDER)for(const q of UNDER[k][3])plants.add(local(q[1]));
+    if(planting)for(const k of ['street','town','park','yard'])for(const q of planting[k])plants.add(q[1]);
     const urban=(x,z)=>!!g.city&&(g.city.v===2?I.urbanAt(g,x,z)>.5:Math.abs(x)<640&&Math.abs(z)<565);
     // Paved ground between the buildings: islandflight.js urbanOverlay's.
     const paved2=new Set(['centre','market','port','industrial','civic']),paved1=(g.city?.blocks||[]).filter(b=>b.district!=='park'&&b.district!=='residential'),lots=g.city?.activity?.lots||[];
@@ -470,7 +518,7 @@
       if(!U||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
       const y=land(x,z);
       if(y<=Math.max(0,g.lake[key(x,z)])+.12||soaked(x,z))return null;
-      const plant=pick(U[3],mix(i,j,35)),low=PLANTS[plant][3]===false;
+      const plant=local(pick(U[3],mix(i,j,35))),low=PLANTS[plant][3]===false;
       return {x,y,z,h:Math.max(.35,Math.min(low?1.9:9,U[1]*(1+U[2]*(mix(i,j,36)*1.6-.6)))),plant,tone:mix(i,j,37)};
     }
     /** How a tree is drawn: [turn, tint, kind, a draw 0..1]. */
@@ -549,6 +597,21 @@
     function breakTree(t){broken.add(brokenKey(t.i,t.j));}
     /** In the water of a stream, which wanders from the line it was drawn on (islandrock.js). */
     const wetAt={},soaked=(x,z)=>!!rock&&edge(streams,x,z)<7.5&&sample(x,z,wetAt).depth>-.05;
+    /** The kind of a wild tree: undefined where its stand has none of its own. */
+    function natural(t){const list=t.stand&&(t.broad?BROADLEAVES:CONIFERS)[t.stand];return list?local(pick(list,mix(t.i,t.j,31))):undefined;}
+    /** A run of one kind along the streets: whichever of a scatter of points, about 110 m apart, is the nearest; now and then another between. */
+    function runOf(x,z,list,i,j){
+      const S=110,a=Math.floor(x/S),b=Math.floor(z/S);let best=1e9,r=0;
+      for(let u=a-1;u<=a+1;u++)for(let v=b-1;v<=b+1;v++){const d=(x-(u+mix(u,v,61))*S)**2+(z-(v+mix(u,v,62))*S)**2;if(d<best){best=d;r=mix(u,v,63);}}
+      return pick(list,mix(i,j,64)<.12?mix(i,j,65):r);
+    }
+    /** A tree of a kind, no smaller and no taller than such a one stands. */
+    function sized(t,plant){
+      const R=PLANTS[plant][4];t.plant=plant;
+      if(R)t.h=t.stand?Math.min(t.h,R[1]):R[0]+(R[1]-R[0])*mix(t.i,t.j,5);
+      return t;
+    }
+    const choose=pick,wildTree=t=>{const p=natural(t);return p===undefined?t:sized(t,p);};
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
@@ -560,16 +623,17 @@
         if(verge>2.9&&verge<5.6&&mix(i,j,3)<.66&&!blocked(x,z,3.4)){
           // CITY TREES (2.0): street trees of three kinds (sugar maple, red maple, birch), in runs of a kind.
           const kind=offset(x/140+7,z/140)*.5+.5+(mix(i,j,8)-.5)*.3;
-          return {i,j,x,z,y:land(x,z),h:6+5*mix(i,j,5),broad:true,model:kind<.45?1:kind<.8?5:3,tone:mix(i,j,6),street:true};
+          const t={i,j,x,z,y:land(x,z),h:6+5*mix(i,j,5),broad:true,model:kind<.45?1:kind<.8?5:3,tone:mix(i,j,6),street:true};
+          return planting?sized(t,runOf(x,z,/centre|market|port/.test(district(x,z))?planting.town:planting.street,i,j)):t;
         }
         // Parks: groves of mixed trees, conifers among them; yards: a tree here and there and shrubs by the houses;
         // civic grounds: a few trees. (City Creator 2.0's districts.)
         if(g.city.v===2&&verge>5.6){
           const d=district(x,z),r=mix(i,j,7),y=land(x,z),pick=mix(i,j,9);
           if(d==='park'&&r<.36+.28*offset(x/60,z/60)&&!blocked(x,z,5))
-            return {i,j,x,z,y,h:8+9*mix(i,j,5),broad:pick>.25,model:pick<.15?0:pick<.25?2:pick<.6?1:pick<.85?5:3,tone:mix(i,j,6)};
+            return sized({i,j,x,z,y,h:8+9*mix(i,j,5),broad:pick>.25,model:pick<.15?0:pick<.25?2:pick<.6?1:pick<.85?5:3,tone:mix(i,j,6)},choose(planting.park,mix(i,j,66)));
           if(d==='residential'||d==='civic'){
-            if(r<(d==='civic'?.1:.14)&&!blocked(x,z,5))return {i,j,x,z,y,h:6+6*mix(i,j,5),broad:pick>.12,model:pick<.12?0:pick<.55?5:pick<.8?1:3,tone:mix(i,j,6)};
+            if(r<(d==='civic'?.1:.14)&&!blocked(x,z,5))return sized({i,j,x,z,y,h:6+6*mix(i,j,5),broad:pick>.12,model:pick<.12?0:pick<.55?5:pick<.8?1:3,tone:mix(i,j,6)},choose(planting[d==='civic'?'park':'yard'],mix(i,j,66)));
             if(d==='residential'&&r>.55&&r<.85&&blocked(x,z,5)&&!blocked(x,z,1.7))return {i,j,x,z,y,h:1.1+1.1*mix(i,j,5),broad:true,model:7,tone:mix(i,j,6),shrub:true};
           }
         }
@@ -587,7 +651,7 @@
       const broad=b==='hardwood'||b==='birch'||((b==='mixedwood'||b==='floodplain')&&mix(i,j,4)>.48);
       const model=b==='hemlock'?2:b==='birch'?3:+broad;
       const height=b==='krummholz'?3:b==='swamp'?9:b==='birch'?13:b==='pine'||b==='hemlock'?22:17;
-      return {i,j,x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6),stand:b};
+      return wildTree({i,j,x,z,y,h:height*(.63+.52*mix(i,j,5)+.25*stand),broad,model,tone:mix(i,j,6),stand:b});
     }
     function trunk(x,z,r){
       for(let i=Math.floor((x-r)/6);i<=Math.floor((x+r)/6);i++)
@@ -716,7 +780,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    return {relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */
@@ -1009,7 +1073,8 @@
       if(!surface.touch)return [nx,nz];
       const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
       for(let k=0;k<2;k++){
-        const c=surface.touch(nx,nz,.42);if(!c)break;nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
+        const c=surface.touch(nx,nz,.42)||surface.solids?.(nx,nz,.42);if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
+        nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
         // Met square on, a post is stepped round, to the side it is already the less on.
         if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
       }
@@ -1121,12 +1186,12 @@
       const axis=key=>clamp(input[key]||0,-1,1);
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const max=drive?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
+      const max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
       if(drive)propel(input,dt);
       else{
         s.yaw+=dt*turn*1.65;
         const goal=input.brake?0:forward*max;
-        s.speed+=clamp(goal-s.speed,-max*8*dt,max*8*dt);
+        s.speed+=clamp(goal-s.speed,-max*8*dt,max*8*dt);if(s.still)s.speed=0; // s.still: a game, or a fall, has their feet
       }
       const strafe=drive?s.slip:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
@@ -1276,5 +1341,5 @@
     }
     return v;
   }
-  return {surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,PROP_STRIDE,PLANTS,COVER_KINDS,indices:layout.idx};
+  return {CITY_TREES,climateOf,surface,controller,roadRoute,FLIGHT_SPEEDS,tiles,mesh,material,STRIDE,PROP_STRIDE,PLANTS,COVER_KINDS,indices:layout.idx};
 });

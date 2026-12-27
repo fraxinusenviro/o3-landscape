@@ -39,7 +39,7 @@ test('the light of a sky: day brighter than night, a covered sky softer, the fog
 });
 
 test('every kind of plant asked for can be grown', () => {
-  assert.ok(T.PLANTS.length <= NK.IMP_C ** 2, 'the far trees’ pictures have room');
+  assert.ok(T.PLANTS.length <= NK.IMP_K, 'every kind has its number in the far trees’ shader');
   for (const [species, stage, form] of T.PLANTS) { const d = NK.plantDesc([1, species, stage, form], 1); assert.equal(d.species, species); assert.ok(Number.isFinite(d.seed)); assert.ok(VT.resolveTreeParams(d.species, d), species); }
   for (const nm of T.COVER_KINDS) assert.ok(NK.COVER_MAT[nm], nm);
 });
@@ -79,4 +79,15 @@ test('the ground’s normals agree along the edge two tiles share, and ease onto
   for (let j = 0; j <= N; j++) for (const c of [1, S - 7, S - 6]) assert.ok(Math.abs(a[(j * (N + 1) + N) * S + c] - b[j * (N + 1) * S + c]) < 1e-6);
   const big = T.mesh({ x: 0, z: 0, w: 128 }, surface); // moved all the way, a vertex between two of the coarser tile's lies midway
   for (let i = 1; i < N; i += 2) { const v = i * S, y = a[v + 1] + a[v + S - 4], l = big[(i - 1) / 2 * S + 1], r = big[(i + 1) / 2 * S + 1]; assert.ok(Math.abs(y - (l + r) / 2) < 1e-4); }
+});
+
+test('a city plants by its climate: palms in every one, its own woods round a warm one, and never more kinds than there are pictures for', () => {
+  const C = require('../city.js'), PALM = /palm/, name = (t, sf) => T.PLANTS[sf.plantOf(t)][0], seen = {};
+  for (const [climate, o] of Object.entries({ cool: {}, mild: { style: 'industrial' }, warm: { style: 'mediterranean', arch: 1 }, tropic: { style: 'mediterranean', setting: 'island' } })) {
+    const q = { seed: 77, relief: 1, forest: 'mixed', size: 1000, island: I.settings({ ...I.NEW, auto: true, city: C.normalize2({ ...C.preset('village', {}), pop: 6000, ...o }) }) }, w = I.generate(q), sf = T.surface(w, q); assert.equal(T.climateOf(w), climate);
+    assert.ok(sf.plants.size <= NK.IMP_C ** 2, climate + ': ' + sf.plants.size); const street = new Set(), all = new Set(), c = w.centres[0]; let n = 0;
+    for (let i = -90; i < 90; i++) for (let j = -90; j < 90; j++) { const t = sf.tree(Math.round(c.x / 6) + i, Math.round(c.z / 6) + j); if (!t) continue; const k = sf.plantOf(t); assert.ok(sf.plants.has(k), name(t, sf) + ' is grown here'); const R = T.PLANTS[k][4]; assert.ok(t.h > .4 && (!R || t.h <= R[1] && (t.stand || t.h >= R[0])), name(t, sf) + ' ' + t.h); all.add(name(t, sf)); if (t.street) { street.add(name(t, sf)); n++; } }
+    assert.ok(n > 60, n + ' street trees'); assert.ok(street.size >= 6, climate + ': ' + [...street]); assert.ok([...all].some((k) => PALM.test(k)), climate + ' has palms: ' + [...all]); seen[climate] = all;
+  }
+  assert.ok(seen.cool.has('smaple') && !seen.tropic.has('smaple') && !seen.warm.has('rspruce')); assert.ok(seen.tropic.has('coconut_palm'));
 });

@@ -282,10 +282,33 @@
         out.remove.push(t.ref);out.hits.push({kind:'lamp',speed:hard});out.spawn.push(hinge('lamp',t.x,t.y,t.z,t.h,q.nx,q.nz,clamp(hard/7,.4,2.6),{variant:t.variant}));continue;
       }
       if(hard<(t.kind==='person'?1:.8))continue;
+      if(t.kind==='person'&&P.spare&&P.spare(t,q)){out.hits.push({kind:'person',speed:hard,variant:t.variant,spared:true});continue;} // staggered, not thrown: a game has them now (games/pigeoncity/brawl.js)
       const person=t.kind==='person',b=rigid(person?'person':'car',t.x,t.y,t.z,t.h,person?{variant:t.variant,phase:-1.45}:{variant:t.variant,slope:t.slope});
       b.v=[(t.vx||0)*.4+q.nx*q.v,q.up,(t.vz||0)*.4+q.nz*q.v];turn(b,q);out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:hard,variant:t.variant});out.spawn.push(b);
     }
     return out;
+  }
+  /* ONE ON FOOT AMONG THE TRAFFIC (3.1). A vehicle is a box one cannot walk into: standing() is the deepest of those a walker's circle is in, as
+   * islandtravel.js touch() gives a wall. One that comes at them faster than THROW knocks them down as it would anybody (collide, above): thrown(). */
+  const WIDE={car:.92,parked:.92,bus:1.27,tram:1.3},ROOF={car:1.5,parked:1.5,bus:3.1,tram:3.4},THROW=2.6;
+  /** → {nx, nz (away from it), depth, vx, vz (its own), closing (m/s, at the walker standing still), m, kind, t} or null. things: as near() gives
+   *  them (a vehicle may bring its own `wide` and `tall`); bodies: what is loose. y: where the walker's soles are. */
+  function standing(x,z,y,r,things,bodies){
+    let best=null;
+    const box=(cx,cz,h,long,wide,low,high,vx,vz,m,kind,t)=>{
+      if(y>high-.15||y+1.7<low)return;const c=Math.cos(h),s=Math.sin(h),dx=x-cx,dz=z-cz,a=dx*c+dz*s,b=dz*c-dx*s;if(Math.abs(a)>long+r||Math.abs(b)>wide+r)return;
+      const ex=clamp(a,-long,long),ez=clamp(b,-wide,wide);let na=a-ex,nb=b-ez,l=Math.hypot(na,nb),depth;
+      if(l>1e-6){depth=r-l;na/=l;nb/=l;if(depth<=0)return;}else{const pa=long-Math.abs(a),pb=wide-Math.abs(b);if(pa<pb){na=Math.sign(a)||1;nb=0;depth=pa+r;}else{na=0;nb=Math.sign(b)||1;depth=pb+r;}}
+      const nx=na*c-nb*s,nz=na*s+nb*c,closing=vx*nx+vz*nz;if(!best||closing>best.closing+.5||closing>best.closing-.5&&depth>best.depth)best={nx,nz,depth,vx,vz,closing,m,kind,t};
+    };
+    for(const t of things)if(WIDE[t.kind])box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,MASS[t.kind]===Infinity?14000:MASS[t.kind]||1350,t.kind,t);
+    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8)continue;const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],b.m,'wreck',b);}
+    return best;
+  }
+  /** Somebody of 75 kg on foot, struck so: the body they become, thrown as any other (collide). c: from standing(); v: their own velocity. */
+  function thrown(x,y,z,h,c,o={},rnd=Math.random){
+    const b=rigid('person',x,y,z,h,{variant:o.variant,phase:-1.45}),vx=o.vx||0,vz=o.vz||0,closing=clamp(c.closing-(vx*c.nx+vz*c.nz),0,40),sp=Math.min(1.1*closing/(1+75/c.m),closing*.9);
+    b.v=[vx+sp*c.nx+(c.vx-vx)*.15,1+closing*.24,vz+sp*c.nz+(c.vz-vz)*.15];b.w=[(rnd()-.5)*8,(rnd()-.5)*6,(rnd()-.5)*8+(closing>4?-6:0)];return b;
   }
   /* PILE-UPS (2.7). What has been struck strikes in its turn. foot() is how a body lies in plan, whichever way up it is. */
   function foot(b){
@@ -361,5 +384,5 @@
     }
     return {bodies,add,update,clear:()=>bodies.length=0};
   }
-  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
+  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,standing,thrown,THROW,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
 });

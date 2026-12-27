@@ -956,7 +956,7 @@
     let kit=null,ground=null,caster=null;
     const lowPower=!!root.OzoneQuality?.profile().lowPower;
     if(NK&&surface.standBlock)try{
-      kit=NK.flatWorld(gl,{kinds:T.PLANTS,coverKinds:T.COVER_KINDS,low:lowPower,heroes:root.OzoneHero?.budget({preset:'quality',lowPower}),trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
+      kit=NK.flatWorld(gl,{kinds:T.PLANTS,wanted:surface.plants,coverKinds:T.COVER_KINDS,low:lowPower,heroes:root.OzoneHero?.budget({preset:'quality',lowPower}),trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
       if(kit){
         ground=NK.ground(gl);
         const p=link(casting,`#version 300 es
@@ -1224,6 +1224,45 @@
       }});
     }
     let obstacles=[];
+    /* ON FOOT AMONG THE TRAFFIC (3.1, cityphysics.js standing, thrown). What drives, stands parked or lies wrecked near one on foot is solid; and what
+     * comes at them faster than a shove throws them as it would anybody: they are one of the loose bodies till it lies still, the camera with it, and
+     * then they get up. s.down { b (the body), t, up } while it lasts. render.throw(v, by) does the same for a game. A driver sees one on foot, as a
+     * driver does, a moment late: step out in front of one and it may not stop in time. */
+    let round=[],seenAt=[];const VEHICLE=new Set(['car','parked','bus','tram']),SEES=.85,RISE=.75;
+    const soles=s=>s.y-NAV.EYE;
+    if(PH)surface.solids=(x,z,r)=>{const c=round.length||loose.bodies.length?PH.standing(x,z,surface.sample(x,z).y,r,round,loose.bodies):null;return c&&{nx:c.nx,nz:c.nz,depth:c.depth};};
+    const HOLD0=[.03,.16,0,.03,.03,.16,0,.03,0,0,0,0,.03,0,0,0,0,0,0,2,0,0,0,0,.01,0,0,0],HOLD1=[1.05,.25,.1,.1,1.05,.25,.1,.1,.35,0,0,0,.03,0,0,0,-.42,.03,-.95,2,.34,.02,0,-.95,.46,.05,0,0],rise=new Float32Array(28); // on one's feet; and on hands and one knee
+    const clear=(x,z)=>!surface.blocked(x,z,.45)&&!surface.trunk(x,z,.4)&&(surface.sample(x,z).wadeDepth||0)<.5&&!surface.solids(x,z,.42);
+    /** They leave the ground: v [x, y, z] m/s; by: { kind, speed } what did it. */
+    function throwWalker(s,v,by,body){
+      if(!loose||s.mode!=='walk'||s.down)return false;
+      const b=body||PH.rigid('person',s.x,soles(s),s.z,s.yaw-Math.PI/2,{variant:CZ&&s.citizen>=0?CZ.code(3,s.citizen):3,phase:-1.45});if(v){b.v=v;const k=Math.hypot(...v);b.w=[(Math.random()-.5)*k,(Math.random()-.5)*k*.6,(Math.random()-.5)*k-(k>4?4:1)];}
+      loose.add([b]);s.down={b,t:0,rest:0,up:0,see:s.seeWalker};s.still=true;s.seeWalker=true;s.speed=0;s.fist=null;startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.3);render.onStruck?.(by||{kind:'blow',speed:Math.hypot(b.v[0],b.v[2])});return true;
+    }
+    function onFoot(s,dt,time){dt=Math.min(dt,.1);
+      if(!PH)return;
+      if(s.mode!=='walk'){round=[];seenAt=[];if(s.down){const i=loose.bodies.indexOf(s.down.b);if(i>=0)loose.bodies.splice(i,1);s.seeWalker=s.down.see;s.down=null;s.still=false;}return;}
+      round=life?life.near(s.x,s.z,17).filter(q=>VEHICLE.has(q.kind)):[];if(render.solid)round.push(...render.solid(s.x,s.z,17));
+      const D=s.down;
+      if(!D){
+        const c=PH.standing(s.x,s.z,soles(s),.4,round,loose.bodies);
+        if(c&&c.closing>PH.THROW&&!s.safe){const cs=Math.cos(s.yaw),sn=Math.sin(s.yaw),b=PH.thrown(s.x,soles(s),s.z,s.yaw-Math.PI/2,c,{vx:sn*s.speed,vz:-cs*s.speed,variant:CZ&&s.citizen>=0?CZ.code(3,s.citizen):3});
+          const o=c.t&&c.t.ref&&c.t.ref.o;if(o&&Number.isFinite(o.v))o.v*=.45;throwWalker(s,null,{kind:c.kind,speed:c.closing,variant:c.t&&c.t.variant},b);}
+        else if(c&&c.depth>0){const x=s.x+c.nx*Math.min(c.depth,.6),z=s.z+c.nz*Math.min(c.depth,.6);if(!surface.blocked(x,z,.35)){s.x=x;s.z=z;}} // a slow one pushes them along
+      }else if(!D.up){
+        const b=D.b;D.t+=dt;b.age=0;const v=Math.hypot(...b.v);D.rest=v<.7?D.rest+dt:0;
+        s.x=b.c[0];s.z=b.c[2];const g0=surface.sample(s.x,s.z).y,h=Math.max(g0+.75,Math.min(b.c[1]+.5,g0+30));D.y=D.y==null?s.y:D.y+(h-D.y)*Math.min(1,dt*9);s.y=D.y;
+        if(D.t>1.3&&(b.asleep||D.rest>.55)||D.t>7){
+          let x=s.x,z=s.z;for(let r=0,ok=false;r<14&&!ok;r+=.5)for(let a=0;a<(r?12:1);a++){const X=b.c[0]+Math.cos(a*.5236)*r,Z=b.c[2]+Math.sin(a*.5236)*r;if(clear(X,Z)){x=X;z=Z;ok=true;break;}}
+          const i=loose.bodies.indexOf(b);if(i>=0)loose.bodies.splice(i,1);s.x=x;s.z=z;D.up=1e-4;
+        }
+      }
+      if(s.down&&s.down.up){ // onto a knee, and up
+        const D=s.down;D.up+=dt/RISE;const k=Math.min(1,D.up),e=k*k*(3-2*k),y=surface.sample(s.x,s.z).y+NAV.EYE;D.y+=(y-D.y)*Math.min(1,dt*7);s.y=D.y+(y-D.y)*e;for(let i=0;i<28;i++)rise[i]=HOLD1[i]+(HOLD0[i]-HOLD1[i])*e;rise[19]=2;s.fist=rise;
+        if(k>=1){s.seeWalker=D.see;s.down=null;s.still=false;s.fist=null;render.onStruck?.({kind:'up'});}
+      }
+      seenAt.push([time,s.x,s.z]);while(seenAt.length>2&&time-seenAt[1][0]>SEES)seenAt.shift();
+    }
     const wreckMeshes={},looseGfx=new Map();
     function wreckMesh(kind){
       if(wreckMeshes[kind])return wreckMeshes[kind];
@@ -1305,11 +1344,13 @@
       return r.hits;
     }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
+    let walked=0,playerNow=null;
     function collide(ctl,dt){
+      walked+=dt;
       if(treads)rut(ctl.s);
       air(ctl.s,dt);
       if(!loose)return;
-      const s=ctl.s;
+      const s=playerNow=ctl.s;
       for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);}
       if(s.mode==='drive'&&!s.touring){
         const things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
@@ -1326,10 +1367,12 @@
           s.message=odd?'Launched '+(/^[aeiou]/.test(odd.called)?'an ':'a ')+odd.called+'. '+odd.called.charAt(0).toUpperCase()+odd.called.slice(1)+' seems flattered.':top.kind==='prop'&&BEASTS?.KINDS[top.name]?'Launched '+(/^[aeiou]/.test(top.name)?'an ':'a ')+top.name+'. The '+top.name+' is fine.':top.kind==='lamp'&&top.stood?'Hit a lamp post':top.kind==='prop'&&top.name?(top.stood?'Hit a ':top.name==='fire hydrant'?'Sheared off a ':top.name==='power pole'?'Brought down a ':'Knocked over a ')+top.name:HIT[top.kind]||'';
         }
       }
-      if(s.mode==='walk'){kick(s);if(render.onHits)barge(s);}
+      if(s.mode==='walk'&&!s.down){kick(s);if(render.onHits)barge(s);}
+      onFoot(s,dt,walked);
       const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025));
       pileUp(s,dt);
-      obstacles=s.mode==='drive'?[[s.x,s.z,3]]:[];
+      obstacles=s.mode==='drive'?[[s.x,s.z,3]]:s.mode==='walk'&&PH?s.down?[[s.x,s.z,1]]:seenAt.length?[[seenAt[0][1],seenAt[0][2],.35]]:[]:[];
+      if(render.keepOff)obstacles.push(...render.keepOff); // where a game has something going on in the road: [x, z, r]
       for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
       if(life?.sent)for(const c of life.sent)obstacles.push([c.x,c.z,2.6]); /* traffic waits for those a game drives */
       // Graphics of bodies that are gone.
@@ -1498,7 +1541,7 @@
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
       gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
       if(!who){ // not read yet, or this device cannot: the drawn person stands in, so that the player is never missing
-        if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
+        if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,Math.abs(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
         gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);return;
       }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
@@ -1552,6 +1595,7 @@
     }
     function drawWalker(s,time){
       const M=poseWalker(s,time);
+      if(s.down&&!s.down.up)return; // they are among the loose bodies
       if(!M){if(s.citizen>=0)walkCitizen(s,time);return;}
       const k=M.scale,foot=s.y-NAV.EYE; // the walker's floor: the ground, a kerb, a bridge deck, the top of a jump
       gl.uniform1i(U.kind,7);
@@ -1824,15 +1868,18 @@
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       const vehicle=vehicles.get(s.vehicleId);
       const showVehicle=chase&&s.mode==='drive',showWalker=s.mode==='walk'&&!!s.seeWalker&&!!RIG;
-      const boom=showWalker?s.boom||0:0,aim=s.yaw+(showVehicle||showWalker?s.orbit||0:0); // a game's camera: a boom to the player it turns about, whichever way they go
+      const boom=showWalker?s.boom||0:0;let aim=s.yaw+(showVehicle||showWalker?s.orbit||0:0); // a game's camera: a boom to the player it turns about, whichever way they go
       const [raise,far]=s.vehicle.cam,trail=showVehicle?carBack(s,aim,far,time):far; // the chase view, drawn in where a wall is nearer
-      const pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
+      let pitch=Math.max(-1.54,Math.min(1.54,s.pitch+(s.bodyPitch||0)-(showVehicle?.15:0)));
       // A knock shakes the view (islandtravel.js impulse: s.shake), more in the chase view than from the cab.
       const shake=s.mode==='drive'?(s.shake||0)*(showVehicle?.45:.16):0,jx=shake*Math.sin(time*.071)*Math.sin(time*.013),jy=shake*.6*Math.sin(time*.093);
       // On foot seen from behind (2.0): the eye some 4 m back and a little above the head, drawn in where a wall is nearer.
       const back=showWalker?walkerBack(s,aim,boom||4.2):0,level=boom?back*Math.cos(pitch):back,side=boom?s.shoulder??Math.min(.34,back*.14):0;
-      const ex=s.x-(showVehicle?trail:level)*Math.sin(aim)+side*Math.cos(aim)+jx,ez=s.z+(showVehicle?trail:level)*Math.cos(aim)+side*Math.sin(aim);
-      const ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,surface.sample(ex,ez).y+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
+      let ex=s.x-(showVehicle?trail:level)*Math.sin(aim)+side*Math.cos(aim)+jx,ez=s.z+(showVehicle?trail:level)*Math.cos(aim)+side*Math.sin(aim);
+      let ey=(showVehicle?Math.max(s.y-s.vehicle.eye[1]+raise+2,surface.sample(ex,ez).y+1.8):boom?Math.max((s.eyeY??s.y)-.06-back*Math.sin(pitch)+back*.05,surface.sample(ex,ez).y+.34):showWalker?Math.max((s.eyeY??s.y)+.55+back*.12,surface.sample(ex,ez).y+1.2):(s.eyeY??s.y))+jy;
+      if(s.cam&&s.cam.k>0){ // a game's own camera, k of the way there: the player is still drawn where they are
+        const C=s.cam,k=Math.min(1,C.k),e=k*k*(3-2*k);ex+=(C.x-ex)*e;ey+=(C.y-ey)*e;ez+=(C.z-ez)*e;aim+=Math.atan2(Math.sin(C.yaw-aim),Math.cos(C.yaw-aim))*e;pitch+=(C.pitch-pitch)*e;
+      }
       const nearZ=Math.max(.12,s.agl*.012),farZ=Math.min(g.span+12000,3500+Math.max(0,s.y)*5);
       const sky=s.sky || root.AtmosphereStudio?.current?.(),sea=root.OzoneMarine.state(time*.001,sky?.cloudSpeed,sky?.windDir);
       const cy=Math.cos(aim),sy=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch),asp=w/h,nature=!!kit&&full;
@@ -1866,6 +1913,7 @@
         gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
         if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
         if(showWalker)drawWalker(s,time);
+        if(render.fighters&&RIG&&CZ)for(const f of render.fighters)if(!f.hidden)drawCitizen(f.k,RIG.islandAxes(f.yaw,0,0),[f.x,f.y,f.z],f.phase??-1,0,f.hold||null); // people a game poses, one by one (as s.fist does the player)
         if(street)drawStreet(s,time,ex,ez);
         gl.uniform1i(U.kind,10);
         for(const rock of rocks)if(rock.count){
@@ -1989,7 +2037,7 @@
     }
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
+    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
   let activeDialog=null;
@@ -2003,7 +2051,10 @@
    *  moves, the dead among them), render.emitters (its fires and smoke), render.hands (what is held before the eye: hands.js) and
    *  render.blast (the light of a shot, 0 to 1); s.shoulder sets the eye to one side of the player.
    *  Pigeon City's (3.0): render.strike (a blow or a blast), render.take(ref) (a piece of the furniture is gone), render.air.g (another
-   *  gravity), s.fist (28 numbers: how the player's arms, trunk and feet are held; citizens.js uTalk, uHold), adopt(o) → whether that animal can be asked along. */
+   *  gravity), s.fist (28 numbers: how the player's arms, trunk and feet are held; citizens.js uTalk, uHold), adopt(o) → whether that animal can be asked along.
+   *  And (3.1): s.down (thrown by a vehicle, until up again; on('struck', { kind, speed }) says so, and kind 'up'), render.throw(v, by), render.fighters
+   *  (people a game poses: { k, x, y, z, yaw, phase, hold }), render.solid(x, z, r) (more that one cannot walk into, as cityactivity.js near), render.keepOff
+   *  (where the traffic waits), s.cam { x, y, z, yaw, pitch, k } (its own camera), s.ask (what the hands ask for), s.still. */
   function open(g,map,p,onSelect,start,play){
     if(activeDialog?.open)return false;
     const again=start?.again||null;if(again)start=again.start; // the same visit, in a city made again (the City panel)
@@ -2666,7 +2717,7 @@
         const q=glide.step(dt),end=glide.done;
         if(end){glide=null;arrive(q);sync();}else setPose(q);
         ctl.tick({},0);
-      }else ctl.tick({forward:forward+push+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
+      }else ctl.tick(s.ask={forward:forward+push+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
         lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
         pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||s.mode==='walk'&&sprinting||!!(gp&&gp.fast),
         brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
@@ -2811,7 +2862,7 @@
       d.classList.add('is-game');
       for(const q of ['.fast','.village','.tour','.routes','.chase','.keys-toggle','.detail','.sky-select','aside','.zoom','.vehicle-picker','.flight-settings','.city-open','.hint','output'])$(q).classList.add('put-away');
       if(play.sky&&AM?.byId(play.sky)){skySelect.value=play.sky;skySelect.onchange?.();}
-      render.onHits=(hits,by)=>play.on?.('hits',{hits,by});render.ruin=play.ruin||0;
+      render.onHits=(hits,by)=>play.on?.('hits',{hits,by});render.onStruck=e=>play.on?.('struck',e);render.ruin=play.ruin||0;
       if(play.modes)for(const b of d.querySelectorAll('[data-mode]'))if(!play.modes.includes(b.dataset.mode))b.classList.add('put-away');
       const at=play.at(surface);chart.setAttribute('aria-label','Open the map');arrive({mode:at.mode||'walk',x:at.x,z:at.z,yaw:at.yaw,pitch:-.12,...(at.y!=null?{y:at.y}:{})});if(fleet)selectVehicle(s.vehicleId);
     }

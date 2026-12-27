@@ -1,6 +1,6 @@
 /* OZONE LANDSCAPE — road works: a road laid again, in a world that is there already, with nothing lost and nothing else moved.
  *
- *   const W = OzoneRoadWorks.open(g, { seed, gen, keep: [{ x, z, r }], locked: (road) => bool })   for a world of island.js / city.js (g.roads)
+ *   const W = OzoneRoadWorks.open(g, { seed, gen, keep: [{ x, z, r }], locked: (road) => bool, fair: true (the streets are made curves first: roadfair.js) })   for a world of island.js / city.js (g.roads)
  *   W.stage({ roads: [id], seed: n } | { roads, back: true }, run) → { id, done, cancel() }        works out the new lines; changes nothing. done
  *             gives a stage { ok, base, lines, why: { road: reason } }.   run(input) → Promise of compute(input): here, or in islandworker.js
  *   W.apply(stage) → { ok, why, change }      all of it at once, or none: the roads, what stands by them, and everybody who has asked to be told
@@ -82,6 +82,17 @@
 
   /** A line of a road's links, one after another. */
   const joined = (parts) => { const L = []; for (const p of parts) for (const [i, q] of p.entries()) if (!L.length || i) L.push(q); return L; };
+
+  /** (3.1) The streets made fair (roadfair.js) before anything else is done to them, with what stands by them, for good: what comes out is what this world's
+   *  roads are. A road that would lose a junction or cross another by it stays as it was. → how many links have a new line. */
+  function fairFirst(g, o, N0, first, ids, lines, laid, check, beside, settle) {
+    const F = typeof OzoneRoadFair !== 'undefined' ? OzoneRoadFair : typeof require === 'function' ? require('./roadfair') : null; if (!F || g.roadsFair) return 0;
+    const by = new Map(ids.map((id) => [id, []])); for (const l of N0.links) by.get(l.roadId).push(l); const own = (l) => first[l.road], hold = (l) => { const r = own(l); return !!(r.bridge || r.track || r.locked || o.locked && o.locked(r, l.roadId)); }, S = F.of(g, N0, { hold, keep: o.keep });
+    for (const [id, L] of by) if (L.some((l) => S.has(l.id))) lines.set(id, L.map((l) => S.get(l.id) || l.line));
+    let roads = null; for (let turn = 0; turn < 6; turn++) { roads = laid(lines); const [why, N] = check(roads, [...lines.keys()]); if (!why) break; const was = new Set(RN.crossings(N0).map((c) => c[0] + c[1])), back = turn < 5 && why === 'it would cross another road' ? RN.crossings(N).filter((c) => !was.has(c[0] + c[1])).flatMap((c) => [N.link(c[0]).roadId, N.link(c[1]).roadId]) : [...lines.keys()]; for (const id of back) lines.delete(id); }
+    const n = lines.size; if (!n) return 0; settle(beside(roads)); g.roads = roads; g.roadRev = (g.roadRev || 0) + 1; g.roadsFair = true;
+    const P = g.city && g.city.works; if (P) for (const q of (P.base ? P.base.props : P.props).concat(...P.poles)) { delete q.src; if (q.block) delete q.block.src; } return n;
+  }
 
   function open(g, o = {}) {
     const seed = o.seed ?? 1, first = g.roads.slice(), ids = RN.ids(first), source = new Map(first.map((r, i) => [ids[i], r])), N0 = RN.build({ roads: first, bans: g.bans }), before = g.city && g.city.activity ? { lamps: g.city.activity.lamps, parked: g.city.activity.parked, routes: g.city.activity.routes.map((r) => ({ line: r.line, half: r.half, length: r.length, stops: r.stops })) } : null;
@@ -190,6 +201,7 @@
     function save() { return { v: 1, gen: W.gen, edits: Object.fromEntries(edits) }; }
     /** As it was saved. A road that is no longer there, or can no longer be laid so, stays as generated and is named. */
     function restore(d) { const left = []; if (!d || !d.edits) return left; const want = {}; for (const [r, n] of Object.entries(d.edits)) if (Number.isInteger(n) && n > 0 && !locked(r)) want[r] = n; else left.push(r); if (!Object.keys(want).length) return left; const q = compute(extract(want)), L = new Map(), E = new Map(); for (const r in want) if (q.lines[r]) { L.set(r, q.lines[r]); E.set(r, want[r]); } else left.push(r); if (L.size) { const r = swap(L, E, [...L.keys()], false); if (!r.ok) return Object.keys(d.edits); } return left; }
+    if (o.fair && fairFirst(g, o, N0, first, ids, lines, laid, check, beside, settle)) { const again = open(g, { ...o, fair: false }); again.fair = lines.size; return again; }
     derive(); return W;
   }
 

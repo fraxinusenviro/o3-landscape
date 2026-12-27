@@ -54,6 +54,23 @@
     swing: { r: [1.62, .35, .6, .2], l: [.2, 1.7, .1, .35], h: [.05, 0, .5], twist: -.66, lean: -.26, fr: [-.2, .12, -.75], fl: [.42, 0, 0], drop: .13, wide: .08 },
     tuck: { r: [-.5, 1.3, 0, .5], l: [.9, 1.4, .3, .4], h: [.1, 0, -.1], twist: .2, lean: -.15, fr: [.2, .45, -.5], fl: [-.2, .1, -.6], drop: -.1, wide: .05 },
     kick: { r: [-.7, .7, 0, .75], l: [1.1, 1.1, .3, .5], h: [.25, 0, .15], twist: -.2, lean: .42, fr: [.85, .86, .5], fl: [-.05, .42, -.7], drop: -.38, wide: .04 },
+    /* and for those who hit back (brawl.js): a kick from where one stands, a guard that is held, what a blow does to one, and what one does to annoy */
+    chamber: { r: [.3, 1.8, .2, .3], l: [.9, 1.7, .3, .15], h: [.1, 0, -.1], twist: .1, lean: .06, fr: [.2, .52, -.35], fl: [-.03, 0, 0], drop: .05, wide: .05 },
+    front: { r: [-.4, 1.1, 0, .5], l: [.9, 1.5, .3, .25], h: [.18, 0, .05], twist: -.16, lean: .34, fr: [.86, .84, .45], fl: [-.05, 0, 0], drop: .02, wide: .04 },
+    block: { r: [1.12, 2.3, .62, .04], l: [1.22, 2.22, .62, .04], h: [-.3, 0, 0], twist: .06, lean: -.2, fr: [-.22, .01, -.12], fl: [.2, 0, 0], drop: .13, wide: .07 },
+    slip: { r: [.5, 2, .3, .2], l: [.7, 1.8, .3, .2], h: [.05, .1, 0], twist: .2, lean: .32, fr: [-.42, .02, -.2], fl: [.2, .04, .3], drop: .16, wide: .06 },
+    hurt: { r: [.2, 1.1, .1, .42], l: [.4, 1, .1, .46], h: [.55, .16, .55], twist: -.42, lean: .27, fr: [-.36, .02, -.25], fl: [.22, .07, .3], drop: .07, wide: .06 },
+    gut: { r: [.75, 1.75, .95, .05], l: [.85, 1.7, .95, .05], h: [-.35, 0, 0], twist: .1, lean: -.56, fr: [-.26, .02, -.3], fl: [.2, 0, 0], drop: .15, wide: .08 },
+    open: { r: [.7, .7, -.3, .95], l: [.6, .8, -.3, .9], h: [.4, -.1, .1], twist: .16, lean: .2, fr: [-.32, .02, -.2], fl: [.2, .05, .25], drop: .05, wide: .06 },
+    kneel: { r: [1.05, .25, .1, .1], l: [1.05, .25, .1, .1], h: [.35, 0, 0], twist: 0, lean: -.95, fr: [-.42, .03, -.95], fl: [.34, .02, 0], drop: .46, wide: .05 },
+    wide: { r: [.55, .4, -.35, 1], l: [.55, .4, -.35, 1], h: [.24, .06, .1], twist: .05, lean: .1, fr: [-.08, 0, 0], fl: [.1, 0, 0], drop: .02, wide: .08 },
+    wide2: { r: [.85, .6, -.35, 1.15], l: [.85, .6, -.35, 1.15], h: [.36, -.06, -.1], twist: -.05, lean: .16, fr: [-.08, 0, 0], fl: [.1, 0, 0], drop: .04, wide: .08 },
+    beckon: { r: [1.25, .35, .1, .08], l: [.1, 1.5, .7, .4], h: [.12, .1, 0], twist: -.2, lean: .04, fr: [.12, 0, 0], fl: [-.1, 0, 0], drop: .02, wide: .07 },
+    beckon2: { r: [1.15, 1.75, .1, .08], l: [.1, 1.5, .7, .4], h: [.2, .1, 0], twist: -.2, lean: .06, fr: [.12, 0, 0], fl: [-.1, 0, 0], drop: .02, wide: .07 },
+    shake: { r: [2.2, 1.1, .1, .15], l: [.05, .3, 0, .1], h: [-.05, 0, 0], twist: -.14, lean: -.12, fr: [.16, 0, 0], fl: [-.12, 0, 0], drop: .03, wide: .06 },
+    shake2: { r: [1.85, 1.5, .1, .15], l: [.15, .4, 0, .12], h: [-.12, 0, .1], twist: -.2, lean: -.18, fr: [.16, 0, 0], fl: [-.12, 0, 0], drop: .05, wide: .06 },
+    cheer: { r: [2.85, .3, 0, .35], l: [2.85, .3, 0, .35], h: [.3, 0, .15], twist: .08, lean: .08, fr: [-.05, 0, 0], fl: [.05, 0, 0], drop: .01, wide: .08 },
+    cheer2: { r: [2.5, .9, 0, .45], l: [2.5, .9, 0, .45], h: [.2, 0, -.15], twist: -.08, lean: .02, fr: [-.05, 0, 0], fl: [.05, 0, 0], drop: .09, wide: .08 },
   };
   const MOVES = [['guard', 'jab'], ['guard', 'cross'], ['wind', 'swing']], FLY = ['tuck', 'kick'];
   /** Into the numbers the figure is drawn with: pose a, k of the way to b. feet: whether they are held too, or go on walking. */
@@ -77,8 +94,8 @@
       const s = o.s; if (!s || s.mode !== 'walk' || o.busy || blow && blow.t < blow.q.t * .7) return false; const run2 = Math.abs(s.speed) > 5.5; n = run2 ? 2 : combo(last, clock, n); last = clock; guard = clock; blow = { t: 0, n, q: run2 ? KICK : BLOW[n], kick: run2, done: false }; sound('swing'); if (run2) { const a = s.yaw; o.push(Math.sin(a), -Math.cos(a), .22); } return true;
     }
     function fists(dt) {
-      const s = o.s, r = o.render; if (blow) { blow.t += dt; if (!blow.done && blow.t >= blow.q.at) { blow.done = true; const q = blow.q, a = s.yaw, k = strong * (r.air && r.air.g ? 1.5 : 1), hit = strike({ x: s.x + Math.sin(a) * .55, z: s.z - Math.cos(a) * .55, r: q.r, aim: a, arc: q.arc, v: q.v * k, up: q.up * k, m: q.m * k, by: 'punch', quiet: true }); if (hit) { sound('blow'); M.charge = Math.min(1, M.charge + .03 * hit); quake = Math.max(quake, blow.n === 2 ? .5 : .2); } } if (blow.t >= blow.q.t + .1) blow = null; }
-      const up = clock - guard < 2.6 && s.mode === 'walk' && !o.busy; if (!up) { if (r.hands === hands) r.hands = null; s.fist = null; G = null; return; }
+      const s = o.s, r = o.render; if (blow) { blow.t += dt; if (!blow.done && blow.t >= blow.q.at) { blow.done = true; const q = blow.q, a = s.yaw, k = strong * (r.air && r.air.g ? 1.5 : 1), hit = strike({ x: s.x + Math.sin(a) * .55, z: s.z - Math.cos(a) * .55, r: q.r, aim: a, arc: q.arc, v: q.v * k, up: q.up * k, m: q.m * k, by: 'punch', quiet: true, spare: o.spare }); if (hit) { sound('blow'); M.charge = Math.min(1, M.charge + .03 * hit); quake = Math.max(quake, blow.n === 2 ? .5 : .2); } } if (blow.t >= blow.q.t + .1) blow = null; }
+      const up = clock - guard < 2.6 && s.mode === 'walk' && !o.busy; if (!up) { if (r.hands === hands) r.hands = null; if (s.fist === arms) s.fist = null; G = null; return; }
       const inn = ease(clamp((clock - guard) / .12, 0, 1)) * (blow ? 1 : ease(clamp((2.6 - clock + guard) / .35, 0, 1))), t = blow ? blow.t / blow.q.t : 1, out = blow && t < 1 ? Math.sin(Math.PI * Math.pow(t, .62)) : 0, big = blow && blow.n === 2, right = !blow || blow.n > 0;
       if (root.OzoneHands) { G = G || fist(o.me && o.me.id); const bob = .006 * Math.sin(clock * 5.2);
         for (const e of [1, -1]) { const h = hands[e > 0 ? 0 : 1], k = (e > 0) === right ? out : 0, x = lerp(.15, big ? -.04 : .02, k) + (big && k ? .24 * Math.sin(Math.PI * Math.min(1, t * 1.7)) * (1 - k) : 0), y = lerp(-.17, big ? -.045 : -.07, k) - (1 - inn) * .3 + bob * e, z = lerp(.36, big ? .62 : .66, k); h.mesh = G; h.at = [x * e, y, z]; h.m = turned(lerp(.42, .08, k), e * lerp(.22, big ? .5 : .1, k), e * lerp(.95, .12, k)); } r.hands = hands; }
@@ -153,7 +170,7 @@
       clock += dt; M.charge = Math.min(1, M.charge + refill(o.easy, M.rate) * dt); fists(dt); for (let i = run.length - 1; i >= 0; i--) { const e = run[i]; e.t += dt; e.tick(e, dt, me); if (e.t >= e.s || e.over) { e.end(); run.splice(i, 1); } }
       if (quake > 0) { quake = Math.max(0, quake - dt * 2.2); if (!calm() && o.s.mode !== 'fly') { o.s.pitch += Math.sin(clock * 47) * quake * quake * .012; o.s.yaw += Math.sin(clock * 39 + 1) * quake * quake * .006; } } paint();
     }
-    function reset() { for (const e of run) e.end(); run.length = 0; blow = null; guard = -9; if (o.s) o.s.fist = null; if (o.render && o.render.hands === hands) o.render.hands = null; }
+    function reset() { for (const e of run) e.end(); run.length = 0; blow = null; guard = -9; if (o.s && o.s.fist === arms) o.s.fist = null; if (o.render && o.render.hands === hands) o.render.hands = null; }
 
     /* ---- on the screen */
     const el = o.el, icon = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';

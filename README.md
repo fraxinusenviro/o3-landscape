@@ -94,6 +94,16 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.20.0: Pigeon City, a new look for what is on the screen
+
+- **Dark plates with a white edge**, along the top and in the corners, in all three ways of going, so that nothing moves when one gets into the car.
+- **What one is asked to do** is one plate: a large arrow for the way, the name, how far and the bearing. The words show for seven seconds
+  when they are new, and whenever the plate is tapped. Walk, Drive and Fly are under it. It and the race's panel share one column (`.pc-left`), so none covers another.
+- **The scores** are in the middle of the top edge with what a run of hits multiplies by, and under them what the last hit brought.
+  **The wardens** have a siren and four lamps beside the casebook; where there is no room in that row the notice goes down beside or under the map.
+- **Driving**: a dial of seven parts by a round brake, full at the most this vehicle does on a good road (`PigeonCity.lit`). The small map is
+  larger, with a white edge, and the way to go on it is an unbroken line.
+
 ### 2.19.1: Pigeon City, a clear middle on a small screen
 
 - **On a phone the middle of the screen is for the street.** The two scores are a slim strip beside the ways of going, with a picture

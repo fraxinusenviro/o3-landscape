@@ -62,9 +62,13 @@ test('on a touch screen a held button does what Shift does, on foot only', () =>
   const f = read('islandflight.js'); assert.match(read('games/pigeoncity/play.js'), /sprint: true/);
   assert.match(f, /\$\('\.sprint'\)\.hidden=!play\?\.sprint\|\|s\.mode!=='walk'/); assert.match(f, /down\('ShiftRight'\)\|\|s\.mode==='walk'&&sprinting/); assert.match(f, /@media\(pointer:coarse\)\{\.is-trip \.sprint:not\(\[hidden\]\)\{display:block\}/);
 });
-test('Pigeon City: the ways of going are pictures that keep their names, and a small screen keeps its middle clear', () => {
-  const j = read('games/pigeoncity/pigeon.js'), c = read('games/pigeoncity/pigeon.css'), pict = j.slice(j.indexOf('const PICT'), j.indexOf('pict = (k)'));
+test('Pigeon City: what is on the screen keeps its names, stands in one column on the left, and leaves the middle clear', () => {
+  const j = read('games/pigeoncity/pigeon.js'), c = read('games/pigeoncity/pigeon.css'), p = read('games/pigeoncity/play.js'), pict = j.slice(j.indexOf('const PICT'), j.indexOf('pict = (k)'));
   for (const [k, name] of [['walk', 'Walk'], ['drive', 'Drive'], ['fly', 'Fly'], ['mayhem', 'Mayhem'], ['intel', 'Intel']]) assert.ok(pict.includes(`${k}: ['${name}', '<`), k);
   assert.match(j, /b\.innerHTML = pict\(k\); b\.title = PICT\[k\]\[0\]; b\.setAttribute\('aria-label', PICT\[k\]\[0\]\)/); assert.match(j, /f\.append\(el\('span', '', label\), b\)/, 'the words stay in the page, for a reader');
-  const small = c.slice(c.lastIndexOf('@media(max-height:510px){')); for (const q of ['.pc-hunt{left:auto;right:', '.pc-pop{right:', '.pc-speed{left:calc(']) assert.ok(small.includes(q), q);
+  assert.match(j, /left\.append\(d\.querySelector\('nav'\)\)/); assert.match(p, /querySelector\('\.pc-left'\)\.prepend\(UI\.goal\)/); assert.match(read('games/pigeoncity/racing.js'), /querySelector\('\.pc-left'\) \|\| d\)\.prepend\(box\)/);
+  assert.match(c, /\.is-trip\.racing \.pc-goal\{display:none\}/, 'a race stands where the goal does'); assert.equal((c.match(/\{/g) || []).length, (c.match(/\}/g) || []).length);
+});
+test('Pigeon City: the dial is empty at rest and full at the most the vehicle does', () => {
+  const s = { vehicle: { top: 1.08 } }; assert.equal(City.lit(0, s), 0); assert.equal(City.lit(1, s), 1); assert.equal(City.lit(13, s), 4); assert.equal(City.lit(26, s), 7); assert.equal(City.lit(40, s), 7); assert.ok(City.lit(20, { vehicle: { top: 1.42 } }) < City.lit(20, s)); assert.equal(City.lit(26), 7);
 });

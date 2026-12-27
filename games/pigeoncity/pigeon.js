@@ -161,17 +161,23 @@
     const PICT = {
       walk: ['Walk', '<circle cx="13" cy="4" r="2.1" fill="currentColor"/><path d="M12.6 8.6 11 14.2l3.4 3 .9 4.6M11 14.2 9.8 18l-3 3.6M12.6 8.6 8.6 10.6 7.6 14M12.9 9l2.3 3.4 3.2.9"/>'],
       drive: ['Drive', '<path d="M3.4 17.6v-4.2l1.9-1.6 1.8-4.6a1.8 1.8 0 0 1 1.7-1.2h6.4a1.8 1.8 0 0 1 1.7 1.2l1.8 4.6 1.9 1.6v4.2zM5.6 11.7h12.8M6.8 14.6h1.4M15.8 14.6h1.4M5.6 17.8v2M18.4 17.8v2"/>'],
-      fly: ['Fly', '<path d="M2.4 7.4c4-.9 7.3.5 9.6 4.6 2.3-4.1 5.6-5.5 9.6-4.6-3 .9-4.9 2.7-6 5.5-.7 1.9-1.9 3.2-3.6 4.3-1.7-1.1-2.9-2.4-3.6-4.3-1.1-2.8-3-4.6-6-5.5zM10.3 16.2 9.2 19.6h5.6l-1.1-3.4"/>'],
+      fly: ['Fly', '<path d="M22 6.2 19.3 4.9a2.7 2.7 0 0 0-4.3 1.5l-.8 3.2L3 3.2c.2 4.9 2.4 8.3 6.3 10.3L4.2 20l6-1.7c5.2.5 8.6-2.5 8.9-7.2V7.8z" fill="currentColor" stroke-width="1"/>'],
       mayhem: ['Mayhem', '<path d="m12 2.5 2.1 5.2 4.9-2.6-1.6 5.3 5.1 1.6-5.1 1.7 1.6 5.2-4.9-2.5L12 21.5l-2.1-5.1L5 18.9l1.6-5.2L1.5 12l5.1-1.6L5 5.1l4.9 2.6z" fill="currentColor" stroke="none"/>'],
       intel: ['Intel', '<path d="M2 12c2.7-4.3 6-6.5 10-6.5s7.3 2.2 10 6.5c-2.7 4.3-6 6.5-10 6.5S4.7 16.3 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'],
+      siren: ['', '<path d="M7 18v-5a5 5 0 0 1 10 0v5z" fill="currentColor"/><path d="M4.5 21h15M12 5V2.5M5.5 7.5 3.7 5.7M18.5 7.5l1.8-1.8"/>'],
+      brake: ['', '<circle cx="11" cy="13" r="8.2"/><circle cx="11" cy="13" r="2.6"/><path d="M11 7.7v.01M6.2 11v.01M7.5 17v.01M14.5 17v.01"/><path d="m14.6 3.3 2-1.3a12.5 12.5 0 0 1 5.3 8.6l-2.3.5a2 2 0 0 1-2.2-1.1 8 8 0 0 0-2.7-3.7 2 2 0 0 1-.1-3z" fill="currentColor" stroke="none"/>'],
     }, pict = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + PICT[k][1] + '</svg>';
     function makeHud(d, S, play, o) {
       [...d.querySelectorAll('nav [data-mode]')].forEach((b) => { const k = b.dataset.mode; if (!PICT[k]) return; b.innerHTML = pict(k); b.title = PICT[k][0]; b.setAttribute('aria-label', PICT[k][0]); });
+      // Down the left: what one is asked to do (play.js), the race (racing.js), and how one goes. One column, so that none is ever over another.
+      const left = el('div', 'pc-left'), stop = d.querySelector('.brake'); left.append(d.querySelector('nav')); stop.innerHTML = pict('brake'); stop.append(el('span', '', 'Brake'));
       const box = el('div', 'pc-hud'), pop = el('div', 'pc-pop'), bar = el('i'), fmt = (n) => n.toLocaleString('en-US');
       const field = (cls, label) => { const f = el('div', 'pc-f ' + cls), b = el('b', '', '0'); f.innerHTML = pict(cls); f.append(el('span', '', label), b); box.append(f); return b; };
       const M = field('mayhem', 'Mayhem'), N = field('intel', 'Intel'), X = el('div', 'pc-chain'), xb = el('span'), xm = el('b'); X.append(xb, xm, bar); box.append(X); X.hidden = true;
-      const speed = el('div', 'pc-speed'), open = el('button', 'pc-open'), menu = el('section', 'pc-menu'); open.type = 'button'; open.title = 'Menu: score, saving, way out (Esc)'; open.setAttribute('aria-label', 'Menu: score, saving, way out'); open.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'; menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Score');
-      d.append(box, pop, speed, open, menu);
+      const speed = el('div', 'pc-speed'), fast = el('b'), unit = el('span'), dial = [], open = el('button', 'pc-open'), menu = el('section', 'pc-menu'); open.type = 'button'; open.title = 'Menu: score, saving, way out (Esc)'; open.setAttribute('aria-label', 'Menu: score, saving, way out'); open.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'; menu.hidden = true; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Score');
+      { const way = 'M17 48C32 22 62 13 119 17', line = (cls, at) => '<path class="' + cls + '" d="' + way + '"' + (at == null ? '' : ' pathLength="70" stroke-dasharray="0 ' + (at * 10 + .7) + ' 8.6 99"') + '/>'; let t = ''; for (let i = 0; i < 7; i++) t += line('n', i);
+        speed.innerHTML = '<svg viewBox="0 0 150 96" aria-hidden="true"><defs><linearGradient id="pcFade"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="pcDark"><stop offset=".45" stop-color="#0b1d22" stop-opacity=".82"/><stop offset="1" stop-color="#0b1d22" stop-opacity="0"/></linearGradient></defs><path d="M150 92H30C10 92 3 80 3 66 3 34 40 6 100 6h50z" fill="url(#pcDark)"/><path d="M150 92H30C10 92 3 80 3 66 3 34 40 6 100 6" fill="none" stroke="url(#pcFade)" stroke-width="2"/>' + line('rim') + line('groove') + t + '</svg>'; dial.push(...speed.querySelectorAll('.n')); const p = el('p'); p.append(fast, unit); speed.append(p); }
+      d.append(box, pop, speed, open, left, menu);
       const shown = { m: 0, n: 0 };
       function paint() { const s = S.state; if (shown.m !== s.mayhem) { shown.m = s.mayhem; M.textContent = fmt(s.mayhem); } if (shown.n !== s.intel) { shown.n = s.intel; N.textContent = fmt(s.intel); } const l = S.left(o.now()); X.hidden = !(l > 0 && s.chain > 1); if (!X.hidden) { xb.textContent = s.chain + ' in a row'; xm.textContent = S.mult() > 1 ? '×' + S.mult() : ''; bar.style.transform = 'scaleX(' + l.toFixed(3) + ')'; } }
       function show(on) {
@@ -192,9 +198,13 @@
       open.onclick = () => show(true); menu.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); show(false); });
       d.addEventListener('cancel', (e) => e.preventDefault()); // Esc asks for the score, it does not throw the city away
       return {
-        get open() { return !menu.hidden; }, menu: () => show(menu.hidden),
-        pop(r) { const p = el('p', r.side); p.append(el('b', '', '+' + fmt(r.points)), doc.createTextNode(' ' + r.label + (r.mult > 1 ? ' ×' + r.mult : ''))); pop.prepend(p); while (pop.children.length > 4) pop.lastChild.remove(); setTimeout(() => p.remove(), 2600); if (r.points >= 100) root.OzoneAudio?.chime?.(r.points >= 500 ? 2 : 1); paint(); },
-        tick(q) { paint(); const t = q.wait || (q.mode === 'drive' ? Math.round(Math.abs(q.speed) * 3.6) + ' km/h' : q.mode === 'fly' ? Math.round(q.agl) + ' m up' : ''); if (speed.textContent !== t) speed.textContent = t; },
+        siren(to) { to.insertAdjacentHTML('beforeend', pict('siren')); }, get open() { return !menu.hidden; }, menu: () => show(menu.hidden),
+        pop(r) { const p = el('p', r.side); p.append(el('b', '', '+' + fmt(r.points)), doc.createTextNode(' ' + r.label)); pop.prepend(p); while (pop.children.length > 4) pop.lastChild.remove(); setTimeout(() => p.remove(), 2600); if (r.points >= 100) root.OzoneAudio?.chime?.(r.points >= 500 ? 2 : 1); paint(); },
+        tick(q) {
+          paint(); const drive = q.mode === 'drive' && !q.wait, v = Math.abs(q.speed), t = q.wait || (drive ? String(Math.round(v * 3.6)) : q.mode === 'fly' ? String(Math.round(q.agl)) : ''), k = q.wait || !t ? '' : drive ? 'km/h' : 'm up';
+          if (fast.textContent !== t) fast.textContent = t; if (unit.textContent !== k) unit.textContent = k; if (speed.dataset.on !== (q.wait ? 'wait' : t && q.mode)) speed.dataset.on = q.wait ? 'wait' : t && q.mode;
+          if (drive) { const n = lit(v, o.run.s); if (n !== shown.lit) { shown.lit = n; dial.forEach((e, i) => e.classList.toggle('on', i < n)); } }
+        },
       };
     }
 
@@ -204,5 +214,7 @@
     const shut = () => { $('splash').classList.add('gone'); if (!busy) $('lobby').hidden = false; setTimeout(() => $('splash')?.remove(), 500); };
     $('splash').onclick = shut; setTimeout(() => $('splash')?.classList.contains('gone') || shut(), 2800);
   }
-  return { PEOPLE, RIDES, LEAN, skyFor, dream, real, begin, lane, start };
+  /** How many of the seven parts of the dial are lit: all at the most this vehicle does on a good road (islandtravel.js, 26 m/s for a top of 1.08). */
+  function lit(v, s) { const top = 26 * ((s && s.vehicle && s.vehicle.top) || 1.08) / 1.08; return v < .4 ? 0 : Math.max(1, Math.min(7, Math.round(v / top * 7))); }
+  return { lit, PEOPLE, RIDES, LEAN, skyFor, dream, real, begin, lane, start };
 });

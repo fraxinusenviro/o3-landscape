@@ -59,22 +59,15 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 
 /* ------------------------------------------------------------------------------------------------------- in the city */
 .is-trip.is-game{background:#10242b;font-family:Lato,system-ui,sans-serif}
-.is-game nav{left:max(12px,env(safe-area-inset-left))!important;padding:4px!important;gap:2px!important;border-radius:26px!important;border:0!important;background:#10242be0!important;flex-wrap:nowrap!important;max-width:none!important;right:auto!important}
-.is-game nav button{min-width:0;width:48px;height:44px!important;padding:0!important;border:0!important;border-radius:22px!important;background:none!important;color:#f2efe6!important;font:700 17px Lato,sans-serif!important}
-.is-game nav button[aria-pressed=true]{background:#ffd166!important;color:#10242b!important}
-.is-trip .pc-open{position:absolute;z-index:3;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:52px;height:52px;padding:0;border:0;border-radius:26px;background:#10242be0;color:#f2efe6;cursor:pointer}
-.pc-open svg{width:26px;height:26px;display:block;margin:auto;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;fill:none}
-.is-game .chart{top:calc(max(12px,env(safe-area-inset-top)) + 62px)!important;right:max(14px,env(safe-area-inset-right))!important;border-radius:50%!important;border:3px solid #10242be0!important;cursor:default!important;width:clamp(96px,14vw,150px)!important}
-.pc-hud{position:absolute;z-index:2;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:22px;padding:6px 22px 7px;border-radius:26px;background:#10242be0;pointer-events:none}
-.pc-f{min-width:76px;text-align:center}.pc-f span{display:block;font:700 13px/1.1 Lato,sans-serif}.pc-f b{font:700 26px/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums}
-.pc-f.mayhem{color:#ff9d76}.pc-f.intel{color:#8fe0d0}
-.pc-chain{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;padding:5px 14px 8px;border-radius:14px;background:#ff9d76;color:#10242b;font:700 17px/1.1 Oswald,sans-serif}
-.pc-chain i{position:absolute;left:14px;right:14px;bottom:3px;height:3px;border-radius:2px;background:#10242b;transform-origin:0 50%}
-.pc-pop{position:absolute;z-index:2;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 104px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;text-shadow:0 1px 2px #000,0 0 9px #000a}
-.pc-pop p{margin:0;font:700 18px/1.25 Lato,sans-serif;white-space:nowrap;animation:pop 2.6s both}.pc-pop b{font:700 24px/1 Oswald,sans-serif}.pc-pop .mayhem b{color:#ffa37d}.pc-pop .intel b{color:#8ff0dd}
+
+
+
+
+
+
+
 @keyframes pop{0%{opacity:0;transform:scale(.7)}8%{opacity:1;transform:scale(1.12)}16%{transform:none}80%{opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.pc-pop p{animation:none}}
-.pc-speed{position:absolute;z-index:1;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);font:700 22px/1 Oswald,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000a;pointer-events:none}
+
 .is-game .keyboard-tips{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 30px)!important}
 .talking .pc-speed,.talking .pc-open{opacity:0;pointer-events:none}
 .is-game .talk-open{font:700 18px Lato,sans-serif!important;height:52px!important;border-radius:26px!important;border:0!important;background:#ffd166!important;color:#10242b!important;padding:0 26px!important}
@@ -85,12 +78,8 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 .pc-btns{position:sticky;bottom:-23px;margin:0 -6px;padding:6px;border-radius:24px;background:#10242b;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .is-trip .pc-btns button{height:auto;min-height:48px;border:0;border-radius:24px;background:#25505a;color:#f2efe6;font:700 17px Lato,sans-serif;cursor:pointer}.is-trip .pc-btns button.go{background:#ffd166;color:#10242b}
 .pc-menu h3{margin:20px 0 6px;font:700 19px/1.2 Oswald,sans-serif}.pc-book{margin:0;padding:0;list-style:none;display:grid;gap:9px}.pc-book b{color:#8fe0d0}
-@media(max-width:900px){.pc-hud{gap:12px;padding:5px 16px 6px}.pc-f{min-width:62px}.pc-f b{font-size:21px}.pc-f span{font-size:12px}}
-@media(max-width:760px){
-  .is-game nav{overflow:visible!important}
-  .pc-hud{top:calc(max(12px,env(safe-area-inset-top)) + 60px);left:max(12px,env(safe-area-inset-left));transform:none}.pc-pop{top:46%;left:50%}
-}
-@media(max-height:510px){.is-game nav button{height:40px!important}.is-trip .pc-open{width:46px;height:46px}.is-game .chart{width:92px!important;top:62px!important}.pc-pop{top:92px}.pc-pop p{font-size:16px}.pc-pop b{font-size:20px}.pc-btns{bottom:-15px}.pc-menu{padding:14px 20px;width:min(620px,calc(100% - 28px))}.pc-menu dl{grid-template-columns:1fr auto 1fr auto;margin:10px 0}.pc-menu h2{font-size:24px}.pc-total{font-size:36px}.pc-btns{grid-template-columns:repeat(4,1fr)}.is-trip .pc-btns button{font-size:15px;padding:0 6px}}
+
+@media(max-height:510px){.pc-btns{bottom:-15px}.pc-menu{padding:14px 20px;width:min(620px,calc(100% - 28px))}.pc-menu dl{grid-template-columns:1fr auto 1fr auto;margin:10px 0}.pc-menu h2{font-size:24px}.pc-total{font-size:36px}.pc-btns{grid-template-columns:repeat(4,1fr)}.is-trip .pc-btns button{font-size:15px;padding:0 6px}}
 
 /* ------------------------------------------------------------------------------------------- the story: lobby and saved games */
 #lobby header nav{display:flex;align-items:baseline;gap:20px}#lobby header small{font-size:13px;color:#a9bab8}
@@ -106,18 +95,16 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 @media(max-width:480px){.pc-saves .save{grid-template-columns:1fr 1fr}.pc-saves .save>div{grid-column:1/-1}}
 
 /* what is asked, how far, and which way */
-.is-game .chart{cursor:pointer!important}
-.is-trip .pc-goal{position:absolute;z-index:3;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 64px);display:grid;gap:2px;width:max-content;max-width:min(330px,calc(100% - 200px));height:auto;padding:9px 16px 10px;border:0;border-radius:16px;background:#10242be0;color:#f2efe6;text-align:left;font:400 16px/1.3 Lato,sans-serif;cursor:pointer}
-.pc-goal b{font:700 19px/1.15 Oswald,sans-serif;color:#ffd166}.pc-goal.side b{color:#9ccfff}.pc-goal.slim b,.pc-goal.slim .pc-goal-text{display:none}.pc-goal.new{box-shadow:0 0 0 3px #ffd166}
-.pc-goal-far{display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums}.pc-goal-far i{width:20px;height:20px;flex:none}.pc-goal-far svg{display:block;width:20px;fill:#ffd166}.pc-goal.side .pc-goal-far svg{fill:#9ccfff}
-.pc-puzzle{display:block;margin-top:5px;padding-top:6px;border-top:1px solid #f2efe633;font-size:15px}.pc-puzzle i{display:block;height:4px;margin-top:6px;border-radius:2px;background:#8fe0d0;transform-origin:0 50%;transform:scaleX(0)}
+
+
+
 .pc-marks{position:absolute;z-index:1;inset:0;overflow:hidden;pointer-events:none}.pc-mark{position:absolute;left:0;top:0;display:grid;justify-items:center;transform-origin:50% 100%;will-change:transform}
 .pc-mark svg{display:block;width:34px;height:34px;stroke:#10242b;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 1px 3px #0009)}.pc-mark span{order:-1;font:700 15px/1.25 Lato,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 8px #000c;white-space:nowrap}
 .pc-mark.gold svg{fill:#ffd166}.pc-mark.blue svg{fill:#7cc0ff}.pc-mark.violet svg{fill:#d9bcff}.pc-mark.orange svg{fill:#ff9d76}.pc-mark.line svg{fill:none;stroke-width:3}.pc-mark.green svg{stroke:#8ff08f}.pc-mark.red svg{stroke:#ff6b57}.pc-mark.white svg{stroke:#fff}.pc-mark.violet.line svg{stroke:#d9bcff}
 .pc-mark.text span{max-width:230px;white-space:normal;padding:5px 11px;border-radius:12px;background:#f2efe6;color:#10242b;text-shadow:none;text-align:center}
 .is-trip .pc-act,.is-trip .pc-crumb{position:absolute;z-index:4;left:50%;bottom:112px;transform:translateX(-50%);height:52px;padding:0 26px;border:0;border-radius:26px;background:#d9bcff;color:#10242b;font:700 18px Lato,sans-serif;cursor:pointer}
 .is-trip .talk-open:not([hidden])~.pc-act{bottom:172px}.is-trip .pc-crumb{left:auto;right:max(16px,env(safe-area-inset-right));bottom:172px;transform:none;display:flex;align-items:center;gap:8px;padding:0 18px;background:#ffd166;font-size:16px}.pc-crumb svg{width:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.is-trip .pc-casebtn{position:absolute;z-index:3;right:calc(max(14px,env(safe-area-inset-right)) + 60px);top:max(12px,env(safe-area-inset-top));width:52px;height:52px;padding:0;border:0;border-radius:26px;background:#10242be0;color:#f2efe6;cursor:pointer}.pc-casebtn svg{display:block;width:26px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+
 .is-game button:focus-visible{outline:3px solid #fff!important;outline-offset:2px}
 .pc-note,.pc-found,.pc-banner,.pc-place{position:absolute;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s}.pc-note.on,.pc-found.on{opacity:1}
 .pc-note{left:50%;top:30%;transform:translateX(-50%);width:max-content;max-width:min(480px,calc(100% - 40px));margin:0;padding:10px 20px;border-radius:18px;background:#10242be8;font:400 17px/1.35 Lato,sans-serif;text-align:center;text-wrap:balance}
@@ -148,24 +135,23 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 .pc-atlas-foot{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;width:max-content;max-width:calc(100% - 28px);min-height:48px;padding:6px 20px;border-radius:24px;background:#10242bf0;text-align:center}.pc-atlas-foot b{color:#ffd166}.is-trip .pc-atlas-foot button{width:auto;height:36px;padding:0 6px;background:none;text-decoration:underline;text-underline-offset:3px;font:700 15px Lato,sans-serif}
 
 @media(max-width:760px){
-  .is-trip .pc-goal{top:calc(max(12px,env(safe-area-inset-top)) + 122px);max-width:calc(100% - 150px);padding:8px 14px 9px;font-size:15px}.pc-goal b{font-size:17px}.pc-place{bottom:200px}.pc-place b{font-size:25px}
+  .pc-place{bottom:200px}.pc-place b{font-size:25px}
   .pc-found{right:12px;bottom:auto;top:58%;max-width:calc(100% - 90px)}.pc-sheet{padding:22px 22px;font-size:17px}.pc-sheet h2{font-size:27px}.pc-plate{width:calc(100% + 44px);margin:-22px -22px 16px}.is-trip .pc-crumb{bottom:236px}
-  .is-trip .pc-casebtn{right:calc(max(14px,env(safe-area-inset-right)) + 56px)}.pc-done{columns:1}
+  .pc-done{columns:1}
 }
-@media(max-height:510px){.is-trip .pc-goal{top:58px;max-width:min(290px,38%);padding:6px 14px 7px;font-size:14px;line-height:1.25}.pc-goal b{font-size:16px}.is-trip .pc-casebtn{width:46px;height:46px;right:calc(max(14px,env(safe-area-inset-right)) + 54px)}.is-trip .pc-act{bottom:64px;height:46px}.is-trip .talk-open:not([hidden])~.pc-act{bottom:116px}.pc-place{bottom:150px}.pc-place b{font-size:23px}.pc-sheet{padding:14px 24px;font-size:16px;width:min(620px,100%)}.pc-sheet p{margin-bottom:12px}.pc-sheet h2{font-size:24px;margin-bottom:5px}.pc-sign{width:52px;height:52px;margin:0}.pc-plate{display:none}.pc-phone{height:100%;padding:12px 14px;gap:8px;width:min(420px,100%)}.pc-msgs p{font-size:15px;padding:7px 13px}.start,#lobby .enter #go.second,.start.second{min-height:40px;font-size:16px;padding:2px 16px}.enter{gap:5px;margin-top:6px}#lobby .enter #go{font-size:16px;min-height:40px}#resume span{font-size:12px}.is-trip .pc-crumb{bottom:130px}}
+@media(max-height:510px){.is-trip .pc-act{bottom:64px;height:46px}.is-trip .talk-open:not([hidden])~.pc-act{bottom:116px}.pc-place{bottom:150px}.pc-place b{font-size:23px}.pc-sheet{padding:14px 24px;font-size:16px;width:min(620px,100%)}.pc-sheet p{margin-bottom:12px}.pc-sheet h2{font-size:24px;margin-bottom:5px}.pc-sign{width:52px;height:52px;margin:0}.pc-plate{display:none}.pc-phone{height:100%;padding:12px 14px;gap:8px;width:min(420px,100%)}.pc-msgs p{font-size:15px;padding:7px 13px}.start,#lobby .enter #go.second,.start.second{min-height:40px;font-size:16px;padding:2px 16px}.enter{gap:5px;margin-top:6px}#lobby .enter #go{font-size:16px;min-height:40px}#resume span{font-size:12px}.is-trip .pc-crumb{bottom:130px}}
 
 /* a thumb's Shift, on foot; what is found is told above it */
-.is-game .sprint{border:2px solid #f2efe699!important;background:#10242bc0!important;color:#f2efe6!important;font:700 18px/1.15 Lato,sans-serif!important}.is-game .sprint small{font:400 14px/1.2 Lato,sans-serif;opacity:1}
+.is-game .sprint{border:2px solid #f2efe699!important;background:#10242bc0!important;color:#f2efe6!important;font-size:20px}.is-game .sprint small{font:400 14px/1.2 Lato,sans-serif;opacity:1}
 .is-game .sprint.held{border-color:#ffd166!important;background:#ffd166!important;color:#10242b!important}
 @media(pointer:coarse) and (min-width:761px){.pc-found{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 106px)}}
 @media(pointer:coarse) and (min-width:761px) and (min-height:511px){.is-game:has(.pc-crumb:not([hidden])) .pc-found{bottom:236px}}
 @media(pointer:coarse) and (min-width:761px) and (max-height:510px){.is-game:has(.pc-crumb:not([hidden])) .pc-found{right:calc(max(18px,env(safe-area-inset-right)) + 106px);bottom:max(16px,env(safe-area-inset-bottom));max-width:166px;font-size:14px}}
 
 /* the wardens are looking: how badly, and how nearly they have lost or got you */
-.pc-hunt{position:absolute;z-index:3;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 10px;padding:7px 16px 9px;border-radius:16px;background:#7d1f17e8;color:#fff;font:700 15px/1.2 Lato,sans-serif;pointer-events:none}.pc-hunt[hidden]{display:none}
-.pc-hunt b{color:#ffd166;letter-spacing:2px}.pc-hunt i{grid-column:1/-1;height:4px;border-radius:2px;background:#fff;transform-origin:0 50%;transform:scaleX(0)}.pc-hunt.held i{background:#ffd166}.talking .pc-hunt{visibility:hidden}
-@media(max-width:760px) and (min-height:511px){.pc-hunt{left:auto;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 168px);transform:none;grid-template-columns:auto;justify-items:center;padding:7px 12px 9px;font-size:14px}.pc-hunt i{justify-self:stretch}}
-@media(max-width:760px) and (min-height:511px){.pc-note{top:35%}}
+.pc-hunt[hidden]{display:none}
+.talking .pc-hunt{visibility:hidden}
+
 @media(max-width:480px){.pc-tabs{gap:0;padding:12px 58px 10px 8px}.is-trip .pc-over .pc-tabs button{padding:0 11px;font-size:15px}}
 
 /* photographs: held out in a conversation, on a sheet, in the messages, in the casebook */
@@ -177,40 +163,89 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 @media(max-width:760px) and (min-height:511px){.is-trip .pc-print{left:12px;top:max(12px,env(safe-area-inset-top));width:44%}.pc-print .pc-photo{max-height:27vh}.pc-print.n4 .pc-photo{max-height:15vh}}
 
 /* looking for something a long way off: one's own heading in the middle of the strip, and how far to turn */
-.pc-strip{position:absolute;z-index:3;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 66px);transform:translateX(-50%);width:min(400px,calc(100% - 440px));min-width:270px;padding:7px 10px 9px;border-radius:16px;background:#10242be8;pointer-events:none;text-align:center}.pc-strip[hidden]{display:none}
-.pc-strip canvas{display:block;width:100%;height:58px}.pc-strip p{margin:6px 0 0;font:700 18px/1.2 Lato,sans-serif;font-variant-numeric:tabular-nums}.talking .pc-strip{visibility:hidden}
-@media(max-width:760px){.pc-strip{top:auto;bottom:290px;width:min(400px,calc(100% - 32px))}}
-@media(max-height:510px){.pc-strip{top:58px;bottom:auto;left:calc(min(290px,38%) + 24px);right:max(118px,calc(env(safe-area-inset-right) + 112px));transform:none;width:auto;min-width:0;max-width:420px;padding:5px 9px 6px}.pc-strip p{margin-top:3px;font-size:16px}}
+.pc-strip[hidden]{display:none}
+.talking .pc-strip{visibility:hidden}
+
 
 /* on the raceway (racing.js): a clock and a pigeon in place of what one was asked to do */
-.pc-race{position:absolute;z-index:3;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 64px);display:grid;grid-template-columns:auto auto;column-gap:16px;align-items:baseline;width:max-content;max-width:min(330px,calc(100% - 200px));padding:10px 16px 12px;border-radius:16px;background:#10242be8;font:400 15px/1.3 Lato,sans-serif;font-variant-numeric:tabular-nums}.pc-race[hidden]{display:none}
+.pc-race[hidden]{display:none}
 .pc-race>span{white-space:nowrap}.pc-race small{grid-column:1/-1;font:700 15px/1.2 Oswald,sans-serif;color:#ff8f6b}.pc-race-time{grid-row:span 2;align-self:center;min-width:112px;font:700 40px/1.1 Oswald,sans-serif;color:#ffd166}.pc-race-time+span{color:#f2efe6}
 .pc-race-bar{grid-column:1/-1;position:relative;height:4px;margin:9px 6px 7px;border-radius:2px;background:#f2efe640}.pc-race-bar i{position:absolute;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;background:#ffd166}.pc-race-bar .it{background:#fff;box-shadow:0 0 0 2px #10242b}
 .pc-race-split{grid-column:1/-1;margin:0;min-height:20px;max-width:290px;font-weight:700}.pc-race.wrong{background:#7d1f17f2}.pc-race.boost .pc-race-time{color:#8fe0d0}
 .is-trip .pc-race-again{grid-column:1/-1;justify-self:start;height:44px;margin-top:8px;padding:0 18px;border:0;border-radius:22px;background:#f2efe626;color:#f2efe6;font:700 15px Lato,sans-serif;cursor:pointer}.is-trip .pc-race-again:hover{background:#f2efe63d}
-.racing :is(.pc-goal,.pc-hunt,.pc-place,.pc-act,.pc-crumb){visibility:hidden}.talking .pc-race{visibility:hidden}
-@media(max-width:760px){.pc-race{top:calc(max(12px,env(safe-area-inset-top)) + 122px);max-width:calc(100% - 136px);column-gap:10px;padding:10px 12px 12px}.pc-race-time{min-width:92px;font-size:34px}}
-@media(max-height:510px){.pc-race{top:58px;padding:6px 14px 8px;max-width:min(300px,40%);font-size:14px}.pc-race small{display:none}.pc-race-time{font-size:30px;min-width:86px}.pc-race-bar{margin:6px 6px 4px}.is-trip .pc-race-again{height:40px;margin-top:4px}}
+.racing :is(.pc-hunt,.pc-place,.pc-act,.pc-crumb){visibility:hidden}.is-trip.racing .pc-goal{display:none}.talking .pc-race{visibility:hidden}
+@media(max-width:760px){.pc-race-time{min-width:92px;font-size:34px}}
+@media(max-height:510px){.pc-race small{display:none}.pc-race-time{font-size:30px;min-width:86px}.pc-race-bar{margin:6px 6px 4px}.is-trip .pc-race-again{height:40px;margin-top:4px}}
 @media(max-width:760px) and (min-height:511px) and (pointer:coarse){.is-trip .pc-act{bottom:168px;white-space:nowrap}.is-trip .talk-open:not([hidden])~.pc-act{bottom:228px}}
-/* the ways of going, as pictures; the scores have theirs on a small screen, in place of the words */
-.is-game nav{z-index:2}.is-game nav button svg{display:block;width:27px;height:27px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pc-f svg{display:none;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}.pc-chain b:not(:empty){margin-left:9px}
-.is-game:has(.pc-hunt:not([hidden])) .pc-pop{top:calc(max(12px,env(safe-area-inset-top)) + 126px)}
-/* On a small screen the middle is for the street: the scores go beside the ways of going, what they rise by to the right edge, and what is said to the top. */
-@media(max-width:760px),(max-height:510px){
-  .pc-hud{align-items:center;gap:12px;height:40px;padding:0 14px;border-radius:20px;transform:none}.pc-f{display:flex;align-items:center;gap:5px;min-width:0}.pc-f svg{display:block}.pc-f span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pc-f b{font-size:19px}
-  .pc-chain{position:static;transform:none;padding:0;background:none;color:#ffd166;font-size:17px}.pc-chain span{display:none}.pc-chain b:not(:empty){margin:0}.pc-chain i{bottom:4px;height:2px;background:#ffd166}
-  .pc-pop,.is-game:has(.pc-hunt:not([hidden])) .pc-pop{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 252px);transform:none;align-items:flex-end;gap:1px}.pc-pop p{max-width:240px;overflow:hidden;text-overflow:ellipsis;font-size:14px;transform-origin:100% 50%}.pc-pop b{font-size:18px}.pc-pop p:nth-child(n+4){display:none}
+
+/* ------------------------------------------------------------------ what is on the screen in the city
+ * Dark plates with a white edge, along the top and in the corners, and the middle left to the street. Left: what one is asked to do, and under it how
+ * one goes; the scores in the middle; the wardens, the casebook, the menu and the map on the right; the stick, the speed and the brake below. */
+.is-game{--ink:#0a1c22;--edge:#f4f6f2;--go:#ffcb1f;--l:max(12px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--bar:48px;--map:clamp(124px,14vw,164px)}
+.is-game button{touch-action:manipulation}
+.pc-left{position:absolute;z-index:3;left:var(--l);top:var(--t);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:min(350px,calc(50% - 150px));pointer-events:none}.pc-left>*{pointer-events:auto}
+.is-game nav{position:static!important;flex:none;max-width:none!important;flex-wrap:nowrap!important;overflow:visible!important;gap:2px!important;padding:3px!important;border:2px solid var(--edge)!important;border-radius:26px!important;background:var(--ink)!important}
+.is-game nav button{min-width:0;width:58px;height:38px!important;padding:0!important;border:0!important;border-radius:19px!important;background:none!important;color:var(--edge)!important}
+.is-game nav button[aria-pressed=true]{background:var(--go)!important;color:var(--ink)!important}
+.is-game nav button svg{display:block;width:27px;height:27px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.is-trip :is(.pc-open,.pc-casebtn){position:absolute;z-index:3;right:var(--r);top:var(--t);width:52px;height:var(--bar);padding:0;border:2px solid var(--edge);border-radius:15px;background:var(--ink);color:var(--edge);cursor:pointer}.is-trip .pc-casebtn{right:calc(var(--r) + 60px)}
+:is(.pc-open,.pc-casebtn) svg{display:block;width:27px;height:27px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.is-game .chart{top:calc(var(--t) + var(--bar) + 10px)!important;right:var(--r)!important;width:var(--map)!important;border:3px solid var(--edge)!important;border-radius:50%!important;cursor:pointer!important}
+/* a plate with slanted ends is two halves, each leaning its own way */
+.pc-goal,.pc-hud{isolation:isolate}
+.pc-goal::before,.pc-goal::after,.pc-hud::before,.pc-hud::after{content:'';position:absolute;z-index:-1;top:0;bottom:0;border:2px solid var(--edge);background:var(--ink)}
+.pc-goal::before,.pc-hud::before{left:0;right:38%;border-right:0;border-radius:15px 0 0 15px}.pc-goal::after,.pc-hud::after{left:38%;right:0;border-left:0;border-radius:0 15px 15px 0}
+.pc-hud::before{transform:skewX(-14deg);transform-origin:100% 50%}.pc-hud::after{transform:skewX(14deg);transform-origin:0 50%}.pc-goal::after{transform:skewX(-16deg);transform-origin:0 100%}
+/* what one is asked to do: which way, how far, and the words when asked for */
+.is-trip .pc-goal{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 12px;width:max-content;max-width:calc(100% - 10px);height:auto;min-height:62px;margin:0 10px 0 0;padding:8px 16px 8px 13px;border:0;border-radius:15px;background:none;color:var(--edge);text-align:left;font:400 16px/1.3 Lato,sans-serif;cursor:pointer}
+.pc-goal i{display:block}.pc-goal svg{display:block}.pc-goal-arrow{width:38px;height:38px}.pc-goal-arrow svg{width:38px;fill:var(--go)}.pc-goal.side :is(.pc-goal-arrow,.pc-goal-pin) svg{fill:#7cc0ff}
+.pc-goal-body{display:grid;gap:2px;padding-left:12px;border-left:2px solid #f4f6f24d}.pc-goal b{overflow:hidden;font:700 20px/1.2 Oswald,sans-serif;text-transform:uppercase;text-overflow:ellipsis;white-space:nowrap}
+.pc-goal-far{display:flex;align-items:center;padding-right:32px;font:700 19px/1.2 Oswald,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.pc-goal-pin{width:17px;margin-right:7px}.pc-goal-pin svg{width:17px;fill:var(--go);fill-rule:evenodd}.pc-goal-dir:not(:empty){margin-left:10px;padding-left:10px;border-left:2px solid #f4f6f24d}
+.pc-goal-open{position:absolute;right:20px;bottom:11px;width:20px}.pc-goal-open svg{width:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pc-goal-text{margin-top:3px;padding-right:20px}.pc-goal:is(.peek,:not(.slim)) b{white-space:normal}.pc-goal.slim:not(.peek) .pc-goal-text{display:none}.pc-goal:is(.peek,:not(.slim)) .pc-goal-open{transform:scaleY(-1)}.pc-goal:is(.peek,:not(.slim),:has(.pc-puzzle:not([hidden])))::after{transform:none}.pc-goal.new{box-shadow:0 0 0 4px var(--go)}
+.pc-puzzle{display:block;margin-top:4px;padding-top:5px;border-top:1px solid #f4f6f233;font-size:15px}.pc-puzzle i{height:4px;margin-top:6px;border-radius:2px;background:#8fe0d0;transform-origin:0 50%;transform:scaleX(0)}
+/* the scores, what a run of hits multiplies by, and what the last one brought */
+.pc-hud{position:absolute;z-index:2;left:50%;top:var(--t);transform:translateX(-50%);display:flex;align-items:center;height:var(--bar);padding:0 20px;pointer-events:none}
+.pc-f{display:flex;align-items:center;gap:9px}.pc-f svg{flex:none;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}.pc-f.mayhem{color:#ff6a47}.pc-f.intel{color:#4fe3c6}.pc-f span,.pc-chain span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pc-f b,.pc-chain b{font:700 25px/1 Oswald,sans-serif;font-variant-numeric:tabular-nums}.pc-f b{color:#fff}.pc-chain b{color:var(--go)}.pc-f+.pc-f,.pc-chain b:not(:empty){margin-left:14px;padding-left:14px;border-left:2px solid #f4f6f24d}
+.pc-chain i{position:absolute;left:18px;right:18px;bottom:4px;height:3px;border-radius:2px;background:var(--go);transform-origin:0 50%}
+.pc-pop{position:absolute;z-index:2;left:50%;top:calc(var(--t) + var(--bar) + 8px);transform:translateX(-50%);display:grid;justify-items:center;gap:3px;pointer-events:none}
+.pc-pop p{margin:0;padding:3px 46px;background:linear-gradient(90deg,#0a1c2200,#0a1c22c4 28% 72%,#0a1c2200);font:700 17px/1.3 Oswald,sans-serif;white-space:nowrap;animation:pop 2.6s both}.pc-pop b{margin-right:4px;font-size:21px;color:var(--go)}.pc-pop .intel b{color:#4fe3c6}.pc-pop p:nth-child(n+4){display:none}
+@media(prefers-reduced-motion:reduce){.pc-pop p{animation:none}}
+/* the wardens */
+.pc-hunt{position:absolute;z-index:3;right:calc(var(--r) + 120px);top:var(--t);display:flex;align-items:center;gap:10px;height:var(--bar);padding:0 15px 1px 12px;border:2px solid #ffb0a2;border-radius:24px 15px 24px 15px;background:#7a1a14f2;color:#fff;font:italic 700 18px/1.15 Oswald,sans-serif;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+.pc-hunt svg{order:-1;flex:none;width:28px;height:28px;color:#ff7a63;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}.pc-hunt b{order:2;padding-left:10px;border-left:2px solid #ffffff4d;color:#ff7a63;font:400 17px/1 Lato,sans-serif;letter-spacing:2px}
+.pc-hunt i{position:absolute;left:18px;right:18px;bottom:3px;height:3px;border-radius:2px;background:#fff;transform-origin:0 50%;transform:scaleX(0)}.pc-hunt.held i{background:var(--go)}
+/* the stick, the speed and the brake */
+.is-trip.is-game .pad{border:2px solid var(--edge);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23fff' fill-opacity='.72'%3E%3Cpath d='M50 6l6 7H44zM50 94l6-7H44zM6 50l7-6v12zM94 50l-7-6v12z'/%3E%3C/svg%3E") center/100% #0a1c2280}.is-trip.is-game .pad i{background:#e4ebe3c4}
+.is-trip.is-game .brake{width:112px;height:112px;bottom:26px;right:max(18px,env(safe-area-inset-right));z-index:3;padding:0;border:3px solid #ff9d90;border-radius:50%;background:radial-gradient(#8f1a15f0,#5e0f0cf0);color:#fff}.is-trip.is-game .brake svg{display:block;width:44px;height:44px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}.is-trip.is-game .brake span{display:block;font:italic 700 21px/1.1 Oswald,sans-serif;text-transform:uppercase}.is-trip.is-game .brake.held{background:#ff6d55;color:#2a0b06;border-color:#fff}
+.is-trip.is-game .sprint{border:2px solid var(--edge);background:#0a1c22d9;font:italic 700 20px/1.1 Oswald,sans-serif;text-transform:uppercase}.is-trip.is-game .sprint small{font:400 12px/1.2 Lato,sans-serif;text-transform:none}.is-trip.is-game .lift{right:max(18px,env(safe-area-inset-right));gap:8px}.is-trip.is-game .lift button{width:64px;height:48px;border:2px solid var(--edge);border-radius:15px;background:#0a1c22d9;font-size:20px}
+.pc-speed{position:absolute;z-index:2;right:calc(max(18px,env(safe-area-inset-right)) + 98px);bottom:26px;width:150px;height:96px;pointer-events:none;color:#fff}.pc-speed:not([data-on=drive]) svg,.pc-speed[data-on='']{display:none}.pc-speed svg{position:absolute;inset:0;width:100%;height:100%}
+.pc-speed path[class]{fill:none;stroke-width:9;stroke:var(--go);opacity:.22}.pc-speed path.on{opacity:1}.pc-speed .rim{stroke:#f4f6f2;stroke-width:16;stroke-linecap:round;opacity:.4}.pc-speed .groove{stroke:#14262a;stroke-width:13.5;stroke-linecap:round;opacity:1}
+.pc-speed p{position:absolute;left:21%;bottom:12%;display:flex;align-items:baseline;gap:5px;margin:0;font:italic 700 17px/1 Oswald,sans-serif;text-transform:uppercase;text-shadow:0 1px 3px #000}.pc-speed b{min-width:1.1em;font-size:38px;font-variant-numeric:tabular-nums;text-align:right}.pc-speed[data-on=wait] b{font-size:18px}
+/* looking for something a long way off; and what is said */
+.pc-strip{position:absolute;z-index:3;left:50%;top:calc(var(--t) + var(--bar) + 10px);transform:translateX(-50%);width:min(400px,calc(100% - 440px));min-width:270px;padding:7px 10px 9px;border:2px solid var(--edge);border-radius:15px;background:#0a1c22f0;pointer-events:none;text-align:center}.pc-strip canvas{display:block;width:100%;height:58px}.pc-strip p{margin:6px 0 0;font:700 18px/1.2 Lato,sans-serif;font-variant-numeric:tabular-nums}
+.pc-race{display:grid;grid-template-columns:auto auto;column-gap:16px;align-items:baseline;width:max-content;max-width:100%;padding:9px 16px 11px;border:2px solid var(--edge);border-radius:15px;background:var(--ink);font:400 15px/1.3 Lato,sans-serif;font-variant-numeric:tabular-nums}.pc-race-time{color:var(--go)}
+@media(max-width:1100px),(max-height:510px){
+  .pc-hunt{display:grid;grid-template-columns:auto auto;gap:0 6px;align-content:center;padding:0 11px 3px 8px;font-size:13px;right:calc(var(--r) + 104px)}.pc-hunt svg{grid-row:1/3;width:22px;height:22px}.pc-hunt b{justify-self:start;padding:0;border:0;font-size:12px}
+  .is-trip :is(.pc-open,.pc-casebtn){width:46px}.is-trip .pc-casebtn{right:calc(var(--r) + 52px)}.is-game nav button{width:48px;height:34px!important}.is-game nav button svg{width:24px;height:24px}
+  .pc-hud{left:calc(50% - 4px);padding:0 12px}.pc-f{gap:5px}.pc-f svg{width:19px;height:19px}.pc-f b,.pc-chain b{font-size:18px}.pc-f+.pc-f,.pc-chain b:not(:empty){margin-left:8px;padding-left:8px}.pc-pop p{font-size:15px}.pc-pop b{font-size:18px}.pc-pop p:nth-child(n+2){display:none}
+  .pc-left{gap:6px;max-width:min(260px,calc(50% - 124px - var(--l)))}.is-trip .pc-goal{gap:0 9px;min-height:50px;padding:5px 12px 5px 10px;font-size:14px;line-height:1.25}.pc-goal-arrow,.pc-goal-arrow svg{width:30px}.pc-goal-arrow{height:30px}.pc-goal-body{padding-left:9px;gap:0}.pc-goal b{font-size:16px}.pc-goal-far{font-size:15px}.pc-goal-pin,.pc-goal-pin svg{width:14px}.pc-goal-pin{margin-right:5px}.pc-goal-dir:not(:empty){margin-left:7px;padding-left:7px}.pc-goal-open,.pc-goal-open svg{width:15px}.pc-goal-open{right:15px;bottom:9px}.pc-goal-far{padding-right:24px}.pc-puzzle{font-size:14px}
 }
-@media(max-width:760px) and (min-height:511px){.pc-hunt{max-width:120px;font-size:13px;text-align:center}.is-game:has(:is(.pc-note,.pc-banner).on) .pc-pop{top:calc(35% + 130px)}.is-trip .pc-goal,.pc-race{top:calc(max(12px,env(safe-area-inset-top)) + 106px)}}
 @media(max-height:510px){
-  .is-game nav button{width:44px;height:36px!important}.is-game nav button svg{width:24px;height:24px}
-  .pc-hud{left:calc(max(12px,env(safe-area-inset-left)) + 150px);top:max(12px,env(safe-area-inset-top));height:44px;border-radius:22px}
-  .is-trip .pc-goal,.pc-race,.pc-strip{top:62px}
-  .pc-hunt{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 108px);top:max(12px,env(safe-area-inset-top));transform:none;grid-template-columns:auto;justify-items:center;gap:1px;padding:4px 12px 6px;font-size:13px;line-height:1.15}.pc-hunt i{justify-self:stretch;height:3px;margin-top:2px}
-  .pc-pop,.is-game:has(.pc-hunt:not([hidden])) .pc-pop{right:calc(max(14px,env(safe-area-inset-right)) + 104px);top:64px}
-  .pc-note,.pc-banner{left:calc(max(12px,env(safe-area-inset-left)) + min(290px,38%) + 10px);right:calc(max(14px,env(safe-area-inset-right)) + 104px);top:62px;transform:none}.pc-note{width:fit-content;max-width:none;margin:0 auto;padding:6px 14px 7px;border-radius:14px;font-size:14px;line-height:1.3}
-  .pc-banner{padding:0;gap:1px}.pc-banner small{font-size:13px}.pc-banner b{font-size:25px}.pc-banner span{font-size:14px;line-height:1.3}
-  .is-game:has(.pc-banner.on) .pc-note{top:132px}.is-game:has(:is(.pc-note,.pc-banner).on) .pc-pop{top:138px}.is-game:has(.pc-banner.on):has(.pc-note.on) .pc-pop{visibility:hidden}.is-game:has(.pc-strip:not([hidden])) :is(.pc-note,.pc-pop){top:164px}
-  .pc-speed{left:calc(max(20px,env(safe-area-inset-left)) + 110px);transform:none}
+  .is-game{--bar:42px;--map:112px}.is-trip.is-game .pad{bottom:max(14px,calc(env(safe-area-inset-bottom) - 6px))}
+  .is-trip.is-game .brake{width:96px;height:96px;bottom:14px}.is-trip.is-game .brake svg{width:36px;height:36px}.is-trip.is-game .brake span{font-size:18px}.pc-speed{width:122px;height:78px;right:calc(max(18px,env(safe-area-inset-right)) + 85px);bottom:14px}.pc-speed p{font-size:14px}.pc-speed b{font-size:30px}
+  .is-trip.is-game .sprint{bottom:14px}.pc-goal:has(.pc-puzzle:not([hidden])) :is(.pc-goal-text,.pc-goal-open){display:none}.pc-race{padding:5px 12px 7px;font-size:14px}
+  .pc-strip,.pc-note,.pc-banner{left:calc(var(--l) + min(260px,50% - 124px - var(--l)) + 8px);right:calc(var(--r) + var(--map) + 8px);top:calc(var(--t) + var(--bar) + 6px);transform:none}.pc-strip{width:auto;min-width:0;max-width:420px;padding:4px 9px 6px}.pc-strip p{margin-top:3px;font-size:16px}
+  .pc-note{width:fit-content;max-width:none;margin:0 auto;padding:6px 14px 7px;border-radius:14px;font-size:14px;line-height:1.3}.pc-banner{padding:0;gap:1px}.pc-banner small{font-size:13px}.pc-banner b{font-size:25px}.pc-banner span{font-size:14px;line-height:1.3}
+  .is-game:has(.pc-banner.on) .pc-note{top:128px}.is-game:has(:is(.pc-note,.pc-banner).on) .pc-pop{top:134px}.is-game:has(.pc-banner.on):has(.pc-note.on) .pc-pop{visibility:hidden}.is-game:has(.pc-strip:not([hidden])) :is(.pc-note,.pc-pop){top:162px}
+  .is-trip .pc-crumb{right:calc(var(--r) + var(--map) + 10px)}
+}
+/* too narrow for all of it in one row: the wardens go down beside the map */
+@media(max-width:800px) and (max-height:510px){.pc-goal .pc-goal-open{display:none}.pc-goal-far{padding-right:4px}.pc-goal b{padding-right:8px;font-size:15px}.is-trip .pc-goal{gap:0 7px}.pc-goal-arrow,.pc-goal-arrow svg{width:26px}.pc-goal-arrow{height:26px}.pc-goal-body{padding-left:7px}.pc-hunt{right:calc(var(--r) + var(--map) + 8px);top:calc(var(--t) + var(--bar) + 8px)}.is-game:has(.pc-hunt:not([hidden])) .pc-pop{top:calc(var(--t) + 2*var(--bar) + 14px)}}
+/* held upright */
+@media(max-width:760px) and (min-height:511px){
+  .is-game{--bar:44px;--map:108px}.pc-hud{left:calc(var(--l) + 6px);transform:none}.pc-left{top:calc(var(--t) + var(--bar) + 10px);max-width:calc(100% - var(--l) - var(--r) - var(--map) - 6px)}
+  .pc-hunt{right:var(--r);top:calc(var(--t) + var(--bar) + var(--map) + 18px)}.pc-pop,.is-game:has(.pc-hunt:not([hidden])) .pc-pop{left:auto;right:var(--r);top:calc(var(--t) + 2*var(--bar) + var(--map) + 26px);transform:none}.pc-pop p{padding:3px 12px 3px 40px;background:linear-gradient(90deg,#0a1c2200,#0a1c22c4 30%)}
+  .pc-speed{width:122px;height:78px}.pc-speed p{font-size:14px}.pc-speed b{font-size:30px}.pc-note{top:35%}.is-game:has(:is(.pc-note,.pc-banner).on) .pc-pop{top:calc(35% + 130px)}.pc-strip{top:auto;bottom:290px;width:min(400px,calc(100% - 32px))}
 }

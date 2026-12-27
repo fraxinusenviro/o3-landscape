@@ -149,7 +149,7 @@
     /** How soon the next who has the way is at each junction, and who is in it. */
     function look(){
       due.clear();inside.clear();const put=(m,k,v)=>{if(!(m.get(k)<=v))m.set(k,v);};
-      for(const c of cars){const r=R[c.i],a=rule(c.i,c.dir>0),b=rule(c.i,c.dir<0),left=c.dir>0?r.len-c.s:c.s;
+      for(const c of cars){const r=R[c.i],left=c.dir>0?r.len-c.s:c.s,a=left<70?rule(c.i,c.dir>0):null,b=r.len-left<24?rule(c.i,c.dir<0):null;
         if(a&&a.line!=null){if(a.control==='on')put(due,a.node,Math.max(0,left-a.cross)/Math.max(2,c.v));else if(c.go)put(inside,a.node,0);}
         if(b&&b.line!=null&&r.len-left<b.cross+1)put(inside,b.node,0);}
       const N=D().N;for(const [ax,az] of avoid){const h=N.project([ax,az],{max:14});if(!h)continue;for(const [n,s] of [[h.link.from,h.s],[h.link.to,h.link.len-h.s]])if(s<16)put(due,N.nodes[n].id,s<9?0:2);}

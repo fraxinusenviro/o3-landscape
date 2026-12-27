@@ -7,6 +7,7 @@
  *   W.undo()   W.full()   the last one taken back; every road worked out again from the start (the same roads, or something is wrong)
  *   W.refresh()                               only what is drawn on and beside the roads, again: no road, no way, no ground is touched
  *   W.shut(link id, { a, b, why }) → { ok, why, id }      W.open(id)      a street shut for a while, with what stands across it: only if everything can still be reached
+ *   W.works(n) → the streets being mended: n of them by the world's seed (0: all are done and open again)
  *   W.on({ name, swap(change) })              who keeps something of the roads for themselves. change: { kind 'roads' | 'detail' | 'shut', roads: [ids], bounds,
  *             old, now (their networks), carry(p) }. If one of them throws, all are given the old roads back
  *   W.hashes()                                { topology, section, furniture, ground }: to tell what has changed from what has not
@@ -85,7 +86,7 @@
   function open(g, o = {}) {
     const seed = o.seed ?? 1, first = g.roads.slice(), ids = RN.ids(first), source = new Map(first.map((r, i) => [ids[i], r])), N0 = RN.build({ roads: first, bans: g.bans }), before = g.city && g.city.activity ? { lamps: g.city.activity.lamps, parked: g.city.activity.parked, routes: g.city.activity.routes.map((r) => ({ line: r.line, half: r.half, length: r.length, stops: r.stops })) } : null;
     const of = new Map(ids.map((id) => [id, []])); for (const l of N0.links) of.get(l.roadId).push(l); const edits = new Map(), lines = new Map(), told = [], past = [], nodes0 = new Set(N0.nodes.map((n) => n.id)); let latest = 0, detail = 1, walls = null;
-    const W = { g, gen: o.gen || GEN, seed, rev: 1, get detail() { return detail; }, source: first, ids, edits, stage, apply, undo, full, refresh, shut, open: reopen, zones: [], hashes, on: (c) => { told.push(c); return () => told.splice(told.indexOf(c), 1); }, save, restore, roadId: (i) => ids[i], road: (id) => g.roads[ids.indexOf(id)], linkAt: (x, z) => RN.of(g).project([x, z], { use: 'traffic', max: 60 }), why: '' };
+    const W = { g, gen: o.gen || GEN, seed, rev: 1, get detail() { return detail; }, source: first, ids, edits, stage, apply, undo, full, refresh, shut, open: reopen, works, zones: [], hashes, on: (c) => { told.push(c); return () => told.splice(told.indexOf(c), 1); }, save, restore, roadId: (i) => ids[i], road: (id) => g.roads[ids.indexOf(id)], linkAt: (x, z) => RN.of(g).project([x, z], { use: 'traffic', max: 60 }), why: '' };
     const locked = (id) => { const r = source.get(id); return !r ? 'there is no such road' : r.bridge ? 'a bridge stays where it is' : r.track ? 'the game laid it' : r.locked || o.locked && o.locked(r, id) ? 'it is locked' : ''; };
 
     /** The detail of a city of the second generation: of its roads as they are now. An older one has none, and nothing of it is touched. */
@@ -101,6 +102,12 @@
       const z = { id: q.id || 'z' + ++latest, link: l.id, a, b, why: q.why || 'works', shut: c }; W.zones.push(z); return tellShut(l, () => { N.open(c); W.zones.splice(W.zones.indexOf(z), 1); }, z.id);
     }
     function reopen(id) { const i = W.zones.findIndex((z) => z.id === id); if (i < 0) return { ok: false, why: 'it is not shut' }; const N = RN.of(g), [z] = W.zones.splice(i, 1), l = N.link(z.link); N.open(z.shut); return tellShut(l, () => { z.shut = N.close(l, z.a * l.len, z.b * l.len, z.why); W.zones.splice(i, 0, z); }, z.id); }
+    /** Works in n streets: those the seed draws first of all that can be gone round. The same for a seed whatever else is asked; one more leaves the others. */
+    function works(n = 1) {
+      const mine = () => W.zones.filter((z) => z.id.startsWith('w:')), N = RN.of(g); while (mine().length > n) { const r = reopen(mine().pop().id); if (!r.ok) return { ok: false, why: r.why, ids: mine().map((z) => z.link) }; }
+      if (mine().length < n && W.gen >= 2) for (const [, l] of N.links.filter((l) => l.kind === 'street' && !l.level && l.len > 60 && l.access.car).map((l) => [draw(seed, l.id, 'works'), l]).sort((a, b) => a[0] - b[0]).slice(0, 40)) { if (mine().length >= n) break; if (!W.zones.some((z) => z.link === l.id)) shut(l.id, { id: 'w:' + l.id, a: .35, b: .65 }); }
+      return { ok: mine().length === n, why: mine().length === n ? '' : 'no more streets that can be gone round', ids: mine().map((z) => z.link) };
+    }
     function tellShut(l, back, id) { const change = { kind: 'shut', roads: [l.roadId], bounds: boxOf(l.line, 16), rev: W.rev }, done = []; try { derive(); for (const c of told.slice()) { done.push(c); c.swap(change); } return { ok: true, id, change }; } catch (e) { back(); derive(); for (const c of done.reverse()) try { c.swap({ ...change, undone: true }); } catch (e2) { /* it is told what it can take */ } return { ok: false, why: 'put back: ' + e.message, error: e }; } }
 
     /** What the working out needs, and no more: copies, of the ground, the walls and the roads within reach of these. */

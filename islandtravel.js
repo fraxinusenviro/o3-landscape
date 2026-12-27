@@ -143,7 +143,7 @@
     }
     function pave(){ // the roads as they are now (again once one has been laid again: relay)
     roads.clear();crossings.clear();bridges.length=0;turns.clear();rounded=false;
-    if(g.city?.detail&&DT)for(const c of g.city.detail.corners){const [x,z]=DT.arc(c,.5),r=c.r+8;turns.add(c,x-r,z-r,x+r,z+r);rounded=true;}
+    if(g.city?.detail&&DT)for(const c of g.city.detail.corners){const b=DT.reach(c);turns.add({c,x0:b[0],z0:b[1],x1:b[2],z1:b[3]},...b);rounded=true;}
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
@@ -223,7 +223,7 @@
         if(d<best){best=d;if(out){out.paved=s.paved;out.kerbed=s.city;}}
       }
       // Where two kerbs meet on a curve (roaddetail.js), the road reaches to it: for the wheels, and for what is drawn.
-      if(rounded&&index===roads&&best>-1&&(items=turns.get(x,z)))for(const c of items){const d=DT.corner(c,x,z);if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
+      if(rounded&&index===roads&&best>-1&&(items=turns.get(x,z)))for(const q of items){if(x<q.x0||x>q.x1||z<q.z0||z>q.z1)continue;const d=DT.corner(q.c,x,z);if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
       return best;
     }
     function blocked(x,z,radius){

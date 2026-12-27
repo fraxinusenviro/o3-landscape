@@ -158,7 +158,7 @@ Numbers come from `draw(seed, road id, feature, side, station slot)`: no counts,
 
 ### Trying it
 
-`games/pigeoncity/?roadworks` (or any city in Travel with `?roadworks`) shows six buttons: lay this street again, as it was first, undo, paint and signs only, all from the start, let the worker fail. In the console: `PigeonCity.game.d.roads`.
+`games/pigeoncity/?roadworks` (or any city in Travel with `?roadworks`) shows buttons: lay this street again, as it was first, undo, paint and signs only, all from the start, let the worker fail, and (stage 4) shut this street, shut the bridge, works in two streets, open what is shut. In the console: `PigeonCity.game.d.roads`.
 
 In the Studio, a road that is being drawn or edited says what it will join, part, cross or fail to join before it is applied; a selected one says what deleting it does. This only reads; undo, quantities and exports are as before.
 
@@ -173,3 +173,74 @@ Because the work is so small it runs on the page. `RW.worker` runs it in `island
 
 **Taking it back**: revert this commit; saved games stay readable (an unknown `roads` field is ignored).
 
+
+## 6. What is on a road and beside it (stage 4)
+
+`roaddetail.js` works out everything from the road network of stage 2. **Only generation 2 has it**: new games in Pigeon City, or any city with `?roadworks`. Saved games from before, Travel, Deadfall, the Planet and the Studio have no `g.city.detail`, and every place that uses it asks for that first.
+
+### One rule for each junction
+
+Of the roads that meet, the pair that goes straightest on among the widest has the way. The others stop; off gravel they give way. Where nobody goes straight on, or two wide streets cross, all stop. `arms` holds the answer, and these read it:
+
+| | |
+|---|---|
+| signs | stop and give way, on the driver's right, before the zebra |
+| paint | stop bars, give-way teeth, zebras, arrows for the turns that exist |
+| traffic (`cityactivity.js`) | halts at the same line, 12 s at the longest, so a junction can never lock |
+
+A piece of road too short for a line and a zebra gets neither, nor a sign.
+
+### What there is
+
+- **Round kerbs** at junctions. `corner()` for the wheels and `arc()` for the picture are one formula, tested to 2 cm.
+- **Lines** keep their beat across joints and tiles. Narrow streets have none.
+- **Bends** outside the town have boards on the outer side. **Rails** stand where the land falls away more than 1.6 m, and on the ramps of a bridge. **Streams** that go under have a wall at each pipe's mouth; the stream itself is not touched.
+- **Patches, damp places and grit** lie on the drawn ground. They are paint only: grip does not change.
+- **Clear sight**: parked cars and street furniture in the way of somebody turning or looking are taken away, and come back with generation 1.
+- **A shut street**: `roads.shut(link, { a, b, why })`, `roads.open(id)`. Refused with a reason if anything that is kept could no longer be reached. Barriers are solid, guidance and traffic go round. Kept through a relaid road and undo, not in a saved game.
+- **Works in the streets**: `roads.works(n)` shuts n streets drawn from the seed that can be gone round; `roads.works(0)` ends them.
+
+Everything is drawn from the seed, the road's id, the feature, the side and the place along it. Another road changes nothing but at its own junctions. Things knocked over stay so.
+
+### Tuning (`TUNE` in `roaddetail.js`)
+
+| | |
+|---|---|
+| `corner` 5.5 / 4.4 / 3.4 m | radius of a kerb by class of street |
+| `zebra` 3, `gap` 0.6, `sight` 7 m | the crossing, its distance to the bar, the clear length |
+| `bend` 0.4 rad over `bendOver` 24 m, `board` every 12 m | when a bend has boards |
+| `drop` 1.6 m, `rail` 4 m a piece | when there is a rail |
+| `patch` 14, `damp` 26, `apron` 7 m | how often patches and damp places, how far grit lies |
+
+### The comparison drive
+
+`test/fixtures/drivethrough.js`: from a narrow street through junctions, over the bridge, on to the gravel lane and back, at up to 50 km/h, in the story's city. The same hands each time.
+
+| | way | time | |
+|---|---|---|---|
+| as it is | 4075 m | 355 s | nothing touched, never stuck |
+| signs and paint only made anew | 4075 m | 355 s | the same at every point |
+| past a missed turning | | | a new way is found and driven |
+| a street on the way shut | | | goes round it |
+| the bridge shut | | | refused: "there is no way round it". Forced, the guide says there is no way and shows none over the water |
+
+There is one bridge in the story's city, so its closing has no detour to show; the shut street shows that.
+
+### Cost
+
+The story's city, Node, middle of three runs, against 2.20.0 on the same machine:
+
+| | 2.20.0 | now |
+|---|---|---|
+| ground under one point | 0.9 to 1.3 µs | 0.9 to 1.3 µs |
+| streets of one 64 m square | 1.7 ms | 1.7 to 2.5 ms, once for each square |
+| traffic, one frame (median) | 0.27 to 0.37 ms | 0.28 to 0.44 ms |
+| when a game starts | | 0.2 s once |
+
+In headless Chromium with software rendering, about 40 frames along one path: 501 draw calls before, 503 now. Frame times there are of the software renderer and too few to compare. **Nothing has been measured on an iPhone or iPad.**
+
+### Not done
+
+Crown, cut and fill, ditches and driveway cuts; passing bays, bus stops and parking bays; sound, dust and grip by patch and damp; verge transitions; signals and roundabouts; roadblocks by the Wardens; gates for races. Works in the streets are not used by a game yet.
+
+**Taking it back**: `OzoneRoadWorks.open(g, { gen: 1 })`, or in `games/pigeoncity/play.js` always pass 1, turns all of it off; reverting the stage 4 commits removes it. Saved games stay readable.

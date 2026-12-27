@@ -47,6 +47,8 @@
   /* A ROUND CORNER between two kerbs: how far from the road a place is, as if the kerb ran from one road into the other on a curve of r metres. The
    * same numbers, turned round, are the curve's own line, so what is drawn there is what is driven over. */
   const corner = (c, x, z) => { const X = x - c.p[0], Z = z - c.p[1], a = X * c.na[0] + Z * c.na[1] - c.ha, b = X * c.nb[0] + Z * c.nb[1] - c.hb; return a > c.r || b > c.r || a < -.01 || b < -.01 || X * c.ua[0] + Z * c.ua[1] < 0 || X * c.ub[0] + Z * c.ub[1] < 0 ? Infinity : c.r - Math.hypot(c.r - a, c.r - b); };
+  /** The box about all that a corner changes: [x0, z0, x1, z1]. */
+  function reach(c) { const D = c.na[0] * c.nb[1] - c.na[1] * c.nb[0], X = [], Z = []; for (const a of [0, c.r]) for (const b of [0, c.r]) { const u = c.ha + a, v = c.hb + b; X.push(c.p[0] + (u * c.nb[1] - v * c.na[1]) / D); Z.push(c.p[1] + (v * c.na[0] - u * c.nb[0]) / D); } return [Math.min(...X) - .1, Math.min(...Z) - .1, Math.max(...X) + .1, Math.max(...Z) + .1]; }
   /** The place on the curve e metres from its kerb, t from 0 (on b's kerb) to 1 (on a's). */
   function arc(c, t, e = 0) { const R = c.r - e, f = t * Math.PI / 2, b = c.hb + c.r - R * Math.cos(f), a = c.ha + c.r - R * Math.sin(f), D = c.na[0] * c.nb[1] - c.na[1] * c.nb[0]; return [c.p[0] + (a * c.nb[1] - b * c.na[1]) / D, c.p[1] + (b * c.na[0] - a * c.nb[0]) / D]; }
   function round(R, wall) {
@@ -131,5 +133,5 @@
     // A parked car keeps its place in the list, by which it is known if it has been hit; it is put out of the world.
     let moved = 0; const pk = A.parked = Float32Array.from(A.parked); for (let i = 0; i < pk.length; i += 4) if (!D.parks(pk[i], pk[i + 1])) { pk[i] = pk[i + 1] = 1e7; moved++; } D.unparked = moved; return (g.city.detail = D);
   }
-  return { V, TUNE, rules, make, install, corner, arc, beats, from, at, turnOf, draw };
+  return { V, TUNE, rules, make, install, corner, reach, arc, beats, from, at, turnOf, draw };
 });

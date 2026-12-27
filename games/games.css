@@ -5,7 +5,7 @@
 .game-pause-card{min-width:220px;padding:16px 18px 12px;border-radius:12px;background:rgba(14,20,20,.86);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 40px rgba(0,0,0,.4);text-align:center;font:13px/1.4 system-ui,sans-serif;color:#dfe8e4}
 .game-pause-title{font:600 15px/1.2 system-ui,sans-serif;letter-spacing:.3px;margin-bottom:12px;color:#e9f2ed}
 .game-pause-btns{display:grid;gap:6px}.game-pause-note{margin-top:10px;font-size:11px;opacity:.5}
-.game-pause-btn{width:34px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;margin-right:6px}.game-pause-btn[hidden]{display:none!important}
+.game-pause-btn{position:relative;width:34px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;margin-right:6px}.game-pause-btn[hidden]{display:none!important}
 .game-pause-btns button,html .aa-btns button,html .zr-btns button,html .bb-end .bb-btns button,html .bb-start .bb-btns button,html #bbStartLeave{
   min-height:34px;padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#dfe8e4;font:500 13px system-ui,sans-serif;cursor:pointer;flex:0 1 auto}
 .game-pause-btns button:hover,html .aa-btns button:hover,html .zr-btns button:hover,html .bb-end .bb-btns button:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}

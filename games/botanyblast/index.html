@@ -321,7 +321,7 @@
     <div id="mobilePad" class="mobile-pad"><div class="dpad"><button data-move="w">▲</button><div><button data-move="a">◀</button><button data-move="s">▼</button><button data-move="d">▶</button></div></div><div class="mobile-hint">DRAG TO LOOK · DOUBLE-TAP ▲ TO KEEP WALKING</div><div class="vertical-controls"><button data-move="space">UP</button><button data-move="shift">FAST</button></div></div>
     <div id="launch" class="modal-backdrop launch" hidden role="dialog" aria-modal="true" aria-labelledby="launchTitle"><div class="modal">
       <div data-pane="games" hidden><div class="eyebrow">OZONE / PLAY</div><h2 id="launchTitle">Choose a game</h2><div class="launch-row" id="launchGames"></div><button type="button" class="quiet-button" data-back="close">← Back to the landscape</button></div>
-      <div data-pane="levels" hidden><div class="eyebrow">OZONE / PLAY</div><h2 id="launchLevelsTitle">Botany Blast</h2><div class="launch-row launch-levels" id="launchLevels"></div><button type="button" class="quiet-button" data-back="games">← Back</button></div>
+      <div data-pane="levels" hidden><div class="eyebrow">OZONE / PLAY</div><h2 id="launchLevelsTitle">Botany Blast</h2><button type="button" class="oz-update og" hidden title="A newer version has been published: load it">Update available</button><div class="launch-row launch-levels" id="launchLevels"></div><button type="button" class="quiet-button" data-back="games">← Back</button></div>
       <div data-pane="loading" hidden><div class="eyebrow">OZONE / PLAY</div><h2 id="launchGame">Botany Blast</h2><p>Choosing a 1 km square of Nova Scotia and growing its forest. This takes up to a minute.</p><div class="launch-bar"><i></i></div><p class="subtle-note" id="launchStatus"></p><button type="button" class="quiet-button" id="launchStop">Stop</button></div>
       <div data-pane="failed" hidden><div class="eyebrow">OZONE / PLAY</div><h2>No square this time</h2><p id="launchWhy"></p><div class="launch-row"><button type="button" class="launch-card" id="launchRetry"><b>Try again</b><small>The same choice once more</small></button><button type="button" class="launch-card" data-back="levels"><b>Back</b><small>Another level, or a random square</small></button></div></div>
     </div></div>
@@ -713,6 +713,7 @@
   <script src="audio.js" defer></script>
   <script src="games/levelkit.js" defer></script>
   <script src="games/stick.js" defer></script>
+  <script src="games/update.js" defer></script>
   <script src="games/pause.js" defer></script>
   <script src="games/botanyblast/botany.js" defer></script>
   <script src="games/acornalley/acorn.js" defer></script>

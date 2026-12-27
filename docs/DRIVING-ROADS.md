@@ -246,7 +246,7 @@ In headless Chromium with software rendering, about 40 frames along one path: 50
 
 ### When this is released
 
-`sw.js` keeps its files by version: raise the version in `version.js`, or devices that have 2.20.0 keep the old files.
+`sw.js` keeps its files by version, so the version was raised with it: this is 2.21.0.
 
 ### Not done
 

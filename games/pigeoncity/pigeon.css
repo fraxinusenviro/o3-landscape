@@ -82,7 +82,7 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 @media(max-height:510px){.pc-btns{bottom:-15px}.pc-menu{padding:14px 20px;width:min(620px,calc(100% - 28px))}.pc-menu dl{grid-template-columns:1fr auto 1fr auto;margin:10px 0}.pc-menu h2{font-size:24px}.pc-total{font-size:36px}.pc-btns{grid-template-columns:repeat(4,1fr)}.is-trip .pc-btns button{font-size:15px;padding:0 6px}}
 
 /* ------------------------------------------------------------------------------------------- the story: lobby and saved games */
-#lobby header nav{display:flex;align-items:baseline;gap:20px}#lobby header small{font-size:13px;color:#a9bab8}
+#lobby header nav{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 20px;min-width:0;white-space:nowrap}#lobby header small{font-size:13px;color:#a9bab8}
 #saved{appearance:none;border:0;background:none;color:inherit;padding:12px 0;font:400 15px Lato,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .enter{display:grid;gap:8px;justify-items:center;margin-top:16px}
 .start{appearance:none;width:min(320px,100%);min-height:52px;padding:6px 24px;border:2px solid var(--heat);border-radius:28px;background:var(--heat);color:#10242b;font:700 20px/1.15 Oswald,sans-serif;cursor:pointer;touch-action:manipulation}

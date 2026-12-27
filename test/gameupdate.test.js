@@ -1,0 +1,26 @@
+// "Update available" in every game and on the list of them (games/update.js).
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
+const U = require('../games/update.js'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), V = (v, b) => `self.OZONE_VERSION = '${v}';\nself.OZONE_BUILT = '${b}';\n`;
+test('another version or another build is an update; the same, or no answer, is none', () => {
+  assert.equal(U.newer(V('2.21.0', 'a'), '2.21.0', 'a'), null); assert.deepEqual(U.newer(V('2.22.0', 'b'), '2.21.0', 'a'), { version: '2.22.0', built: 'b' }); assert.deepEqual(U.newer(V('2.21.0', 'b'), '2.21.0', 'a'), { version: '2.21.0', built: 'b' }); for (const t of ['', null, '<html>404</html>']) assert.equal(U.newer(t, '2.21.0', 'a'), null); assert.ok(U.read(read('version.js')));
+});
+test('only this app\'s old files are thrown away: not the new version\'s, nor anybody else\'s', () => { assert.deepEqual(U.old(['ozone-terrain-2.20.0-x-a156', 'ozone-terrain-2.21.0-y-a156', 'tiles', 'ozone-terrain-2.21.0-x-a156'], { version: '2.21.0', built: 'y' }), ['ozone-terrain-2.20.0-x-a156', 'ozone-terrain-2.21.0-x-a156']); });
+test('every game that is listed, and the list, has the button and the script; it is kept for use without a connection', () => {
+  const pages = ['games/index.html', ...JSON.parse(read('games/index.json')).games.map((g) => g.dir + 'index.html')]; assert.ok(pages.length >= 5); for (const f of pages) { const t = read(f), v = t.search(/src="(\.\.\/)?version\.js"/), u = t.search(/src="(games\/)?update\.js"/); assert.match(t, /<button[^>]*class="oz-update og"[^>]*hidden/, f); assert.ok(v > 0 && u > v, f + ': version.js, then update.js'); } assert.ok(read('sw.js').includes("'./games/update.js'"));
+  for (const f of ['games/pigeoncity/index.html', 'games/deadfall/index.html']) assert.equal(/data-version="([^"]+)"/.exec(read(f))[1], U.read(read('version.js')).version, f);
+});
+test('while a game is played it is in the menu, and something says so', () => { for (const f of ['games/pigeoncity/pigeon.js', 'games/deadfall/play.js']) assert.match(read(f), /OzoneGameUpdate\.button\(doc\)/, f); assert.match(read('games/pause.js'), /class="oz-update og"/); for (const f of ['games/pigeoncity/pigeon.js', 'games/pause.js']) assert.match(read(f), /oz-due/, f); assert.match(read('games/deadfall/play.js'), /og df-update/); });
+
+/* The page, with stand-ins for what a browser has. */
+function page({ server = V('2.22.0', 'b'), app = false, dialog = null } = {}) {
+  const on = {}, gone = [], log = { asked: [], reloads: 0 }, timers = [], b = { hidden: true, disabled: false, lastChild: { textContent: 'Update available' }, closest: (q) => (q === '.oz-update' ? b : null) }, doc = { documentElement: { dataset: {} }, currentScript: { src: 'https://x.test/o3/games/update.js' }, head: { append() {} }, hidden: false, createElement: () => ({ setAttribute() {}, remove() {}, append() {} }), querySelector: (q) => (q.startsWith('script') ? (app ? {} : null) : dialog), querySelectorAll: () => [b], addEventListener: (k, f) => { on[k] = f; } };
+  const root = { document: doc, OZONE_VERSION: '2.21.0', OZONE_BUILT: 'a', location: { protocol: 'https:', reload() { log.reloads++; } }, navigator: {}, caches: { keys: async () => ['ozone-terrain-2.21.0-a-a156', 'tiles'], delete: async (k) => gone.push(k) }, fetch: async (u, o) => { log.asked.push([u, o.cache]); if (server == null) throw Error('offline'); return { ok: true, text: async () => server }; } };
+  const t = global.setTimeout, i = global.setInterval; global.setTimeout = (f) => timers.push(f); global.setInterval = () => 0; try { U.start(root); } finally { global.setTimeout = t; global.setInterval = i; } return { b, doc, on, gone, log, root, timers };
+}
+const settle = () => new Promise((f) => setTimeout(f, 20));
+test('it asks past every cache, shows the button, and loads only when that is pressed', async () => {
+  const p = page(); assert.equal(p.b.hidden, true); await U.check(); assert.deepEqual(p.log.asked[0], ['https://x.test/o3/version.js', 'no-store']); assert.equal(p.doc.documentElement.dataset.update, '1'); assert.equal(p.b.hidden, false); assert.equal(p.log.reloads, 0); p.on.click({ target: p.b }); await settle(); assert.equal(p.log.reloads, 1); assert.deepEqual(p.gone, ['ozone-terrain-2.21.0-a-a156']);
+});
+test('the same version shows nothing; without a connection nothing is thrown away', async () => { const p = page({ server: V('2.21.0', 'a') }); await U.check(); assert.equal(p.doc.documentElement.dataset.update, undefined); assert.equal(p.b.hidden, true); const q = page({ server: null }); await U.check(); q.on.click({ target: q.b }); await settle(); assert.equal(q.log.reloads, 0); assert.deepEqual(q.gone, []); assert.equal(q.b.lastChild.textContent, 'Offline'); });
+test('in a game a line says so, once', async () => { const said = []; page({ dialog: { append: (e) => said.push(e.textContent) } }); await U.check(); await U.check(); assert.deepEqual(said, ['Update available: it is in the menu']); });
+test('on the explorer\'s pages app.js asks and loads, not this', () => { const p = page({ app: true }); assert.equal(p.on.click, undefined); assert.equal(p.timers.length, 0); });

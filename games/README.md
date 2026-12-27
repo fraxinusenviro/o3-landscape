@@ -78,6 +78,9 @@ and `games/deadfall/index.html` are kept by hand.
 A script the city comes to need must be added there and in `sw.js`; `test/pigeoncity.test.js` and `test/deadfall.test.js` check what they can.
 Their `data-version` must be that of `version.js`: a page that finds another engine beside it throws the old copies away and reloads once.
 
+**Updates** (`games/update.js`): a new game's page loads it after `version.js` and puts `<button class="oz-update og" type="button" hidden>Update available</button>`
+in its lobby, `OzoneGameUpdate.button(document)` in its menu and the class `oz-due` on what opens the menu. `test/gameupdate.test.js` checks every game for it.
+
 ## Levels
 
 A **level** is a designed square: its terrain (the elevation, the canopy heights, mapped water), the GIS layers trimmed

@@ -94,6 +94,15 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 2.21.0: driving and roads in Pigeon City, and updates in every game
+
+- **Update available** in every game and on the list of games (`games/update.js`): a button in the lobby or level chooser and in the pause
+  menu, with a mark on the menu's button while one plays. Nothing is loaded in the middle of a game unless it is asked for; saved games are kept.
+- **Driving**: the same at every frame rate, a brake that only brakes, grip by the wheel, three ways to steer by touch (Menu ▸ Steering).
+- **Roads**: maps, tours, traffic and routes share one network (`roadnet.js`), so ways follow streets. New games have round kerbs, stop and
+  give-way signs and lines the traffic keeps to, boards on bends and rails above drops (`roaddetail.js`); games begun before keep their streets.
+- How it works, what was measured and what is left: `docs/DRIVING-ROADS.md`.
+
 ### 2.20.0: Pigeon City, a new look for what is on the screen
 
 - **Dark plates with a white edge**, along the top and in the corners, in all three ways of going, so that nothing moves when one gets into the car.
@@ -905,7 +914,7 @@ The splash and the status bar show the running build's version (`version.js`). W
 — the page asks the server for `version.js`, uncached, at start, every 20 minutes and when the tab is shown again — an
 **UPDATE AVAILABLE** button appears at the top; clicking it drops the app's cached files and reloads. Projects, pins, paint and
 edits kept in this browser are not touched. The GitHub Pages deploy stamps each build with its date and commit, so every
-deploy is a new build; raise the number in `version.js` for a release.
+deploy is a new build; raise the number in `version.js` for a release. The games have the same button (`games/update.js`).
 
 ## The start screen (`startscreen.js`)
 

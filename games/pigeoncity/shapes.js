@@ -217,5 +217,5 @@
     for (let i = 1; i <= n; i++) { const [a, ya, b] = P[i - 1], [c, yc, d] = P[i], k = 1 - .14 / Math.max(1, r); M.face([[a, ya + .1, b], [c, yc + .1, d], [c * k, yc + .1, d * k], [a * k, ya + .1, b * k]], col, K.lamp, L, [0, 1, 0]); for (const o of [1, -1]) M.face([[a, ya - .15, b], [c, yc - .15, d], [c, yc + h, d], [a, ya + h, b]], col, K.lamp, L, [a * o, 0, b * o]); }
     for (let i = 0; i < 4; i++) { const a = (i + .5) * TAU / 4, c = Math.cos(a), s = Math.sin(a), w = .16, l = Math.min(.9, r * .3), y = lie(r * c, r * s) + .1; M.face([[r * c - s * w, y, r * s + c * w], [r * c + s * w, y, r * s - c * w], [(r - l) * c, y, (r - l) * s]], col, K.lamp, L, [0, 1, 0]); } return M.mesh();
   }
-  return { SIGNS, SITES: Object.keys(SITES), FORMS: Object.keys(FORMS), RANKS: Object.keys(ROBE), site, solid, way, drains, turn, frame, zealot, warden, sigil, door, town, pigeon, goose, item, halo, ring, paint };
+  return { SIGNS, bird, SITES: Object.keys(SITES), FORMS: Object.keys(FORMS), RANKS: Object.keys(ROBE), site, solid, way, drains, turn, frame, zealot, warden, sigil, door, town, pigeon, goose, item, halo, ring, paint };
 });

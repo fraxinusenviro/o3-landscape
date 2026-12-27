@@ -201,7 +201,7 @@
   function settle(g, L, WK, solid) {
     const W = WK && WK.plan(g); if (!W) return null; const all = L.sites.concat(Object.values(L.at).filter((p) => p.r > 2));
     for (const s of all) { W.camps.push({ x: s.x, z: s.z, r: s.r + 5, floor: s.r - (s.tier === 5 ? .8 : s.kind === 'van' ? 1 : .3) }); if (s.r >= 5) level(g, s); }
-    for (const L2 of W.byChunk.values()) for (let i = L2.length - 1; i >= 0; i--) if (all.some((s) => Math.hypot(s.x - L2[i].x, s.z - L2[i].z) < s.r + 1.2)) { const p = L2[i]; if (p.block) p.block.off = true; L2.splice(i, 1); }
+    for (const A of [W.props, W.base && W.base.props]) if (A) for (let i = A.length - 1; i >= 0; i--) if (all.some((s) => Math.hypot(s.x - A[i].x, s.z - A[i].z) < s.r + 1.2)) { const p = A[i]; if (p.block) p.block.off = true; A.splice(i, 1); } if (W.reindex) W.reindex(); // from the plan itself, so that they stay away when it is dealt out again
     for (const s of all) for (const [x, z, w, d, yaw] of (solid && solid(s)) || []) { const c = Math.cos(yaw), n = Math.sin(yaw), ring = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [x + a * w / 2 * c - b * d / 2 * n, z + a * w / 2 * n + b * d / 2 * c]); W.blocks.push({ rings: [ring], works: 'shrine', x, z, w, depth: d, height: 3 }); }
     return W;
   }

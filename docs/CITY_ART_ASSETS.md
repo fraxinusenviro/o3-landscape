@@ -1,6 +1,6 @@
 # City art: picture brief for Codex
 
-The cities of OZONE and Pigeon City are getting public art and advertising (3.2, **work in progress**). Every picture is at present painted in
+The cities of OZONE and Pigeon City are getting public art and advertising (3.2). Every picture is at present painted in
 code by `cityart.js`, so nothing here is missing: each file below is one more picture for the cities to choose from. **The sections are in order
 of how much they would improve the game; each picture stands alone, so stop anywhere.**
 
@@ -63,8 +63,8 @@ One bold emblem, as painted, enamelled or carved, and the one word below it in c
 
 ## 5. Plates for the old stones (Pigeon City)
 
-The next part of the same work: great stones out in the country round the city, older than the Order of the Returning Wing, to be found on foot. **They
-are being built now, so there is no picture of them yet**, and names here may still be added to. `games/pigeoncity/art/plate-wild-<name>.webp`, **1200 × 800**,
+The other part of 3.2: great stones out in the country round the city, older than the Order of the Returning Wing, to be found on foot. What the code
+builds: [`docs/cityart/old-stones.webp`](cityart/old-stones.webp), and, as they stand in the game, [`docs/cityart/old-stones-in-place.webp`](cityart/old-stones-in-place.webp). `games/pigeoncity/art/plate-wild-<name>.webp`, **1200 × 800**,
 under 180 kB, in the manner of the other plates there (`plate-eye.webp`, `plate-nest.webp`): hand-coloured etching on old paper, one source of light, quiet lower
 third, no words.
 
@@ -78,7 +78,7 @@ third, no words.
 | `needle` | One tapering stone, fourteen metres high, seven signs one above the other |
 | `doorway` | Three stone doorways one inside another, the sky in the last one a different colour |
 | `stair` | A spiral of kerbstones that grows taller toward the middle |
-| `cairns` | Five cairns in a row, each a small stepped city, each more worn than the last |
+| `cairns` | Five cairns in a row, each a small stepped city, each larger than the last |
 | `ring` | A great ring of stone standing on its edge, a ball hung in the middle: an eye |
 | `egg` | A stone egg as large as a house in a nest of boulders, cracked, with light in the crack |
 | `wings` | Two fans of seven tall slabs, spread like wings |

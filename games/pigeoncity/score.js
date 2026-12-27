@@ -6,10 +6,12 @@
  *   S.ask({ key, id, label, line, left })                                                 what they answered
  *   → { side: 'mayhem'|'intel', points, label, mult } or null when it is worth nothing
  *   S.award(points, label, side)                                                         something of the game's own
+ *   S.find(w, { pays, set, all }, bonus)                                                 something old come upon in the country (wilds.js worth)
  *   S.rank(), S.sum(), S.pack() to save and S.unpack(it)
  *
  * MAYHEM  Each thing has a price; the harder it is struck the more it pays. What a struck thing strikes in its turn pays half as
  *         much again. Knocks within CHAIN seconds of each other make a chain, and the chain multiplies what comes next.
+ * LORE    What stands out in the country round the city pays once, when it is come upon; a whole set of them pays again.
  * INTEL   A new face, then each thing asked of them, pays once a person. The odd ones and the wildlife pay more the first time.
  *         Asking the same person the same thing again pays nothing. */
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonScore = api; })(typeof self === 'object' ? self : this, function () {
@@ -32,7 +34,7 @@
   }, AT = [300, 2500, 10000, 30000];
   function create(o = {}) {
     const lean = { mayhem: 1, intel: 1, ...(o.lean || {}) }, people = new Map(), lately = new Map(), notes = [];
-    const s = { mayhem: 0, intel: 0, chain: 0, best: 0, t: -1e9, met: 0, asked: 0, knocks: 0, odd: new Set(), beasts: new Set(), notes };
+    const s = { mayhem: 0, intel: 0, lore: 0, finds: new Set(), chain: 0, best: 0, t: -1e9, met: 0, asked: 0, knocks: 0, odd: new Set(), beasts: new Set(), notes };
     let more = 1; // a penguin keeps the books
     const mult = () => Math.min(MOST, 1 + Math.floor(s.chain / STEP) * .5);
     function hits(list, { by = 'drive', t = 0 } = {}) {
@@ -63,13 +65,15 @@
     }
     /** Points for something of the game's own: a mission, a thing found, a street walked. */
     const award = (points, label, side = 'intel') => { s[side] += points; return { side, points, label, mult: 1 }; };
+    /** Come upon, once each: what it is worth is lore. bonus: [points for a set, for all of them]. → [what to say of it …], or null if it was known. */
+    const find = (w, q, bonus = [0, 0]) => { if (s.finds.has(w.id)) return null; s.finds.add(w.id); const out = [award(five(q.pays * more), w.name, 'lore')]; if (q.set) out.push(award(bonus[0], 'A full set', 'lore')); if (q.all) out.push(award(bonus[1], 'All there is to find', 'lore')); return out; };
     /** A tenth of the mayhem, and no more than so much, is taken back. → how much. */
     const fine = (most) => { const n = Math.floor(Math.min(most, s.mayhem * .1) / 5) * 5; s.mayhem -= n; return n; };
-    const pack = () => ({ ...s, t: 0, chain: 0, odd: [...s.odd], beasts: [...s.beasts], notes: notes.slice(0, 40) });
-    function unpack(q) { if (!q) return; for (const k of ['mayhem', 'intel', 'best', 'met', 'asked', 'knocks']) if (Number.isFinite(q[k])) s[k] = q[k]; for (const k of ['odd', 'beasts']) if (Array.isArray(q[k])) for (const v of q[k]) s[k].add(v); if (Array.isArray(q.notes)) for (const n of q.notes) if (n && n.who && n.line) notes.push({ who: String(n.who), line: String(n.line) }); }
-    const total = () => s.mayhem + s.intel;
+    const pack = () => ({ ...s, t: 0, chain: 0, finds: [...s.finds], odd: [...s.odd], beasts: [...s.beasts], notes: notes.slice(0, 40) });
+    function unpack(q) { if (!q) return; for (const k of ['mayhem', 'intel', 'lore', 'best', 'met', 'asked', 'knocks']) if (Number.isFinite(q[k])) s[k] = q[k]; for (const k of ['odd', 'beasts', 'finds']) if (Array.isArray(q[k])) for (const v of q[k]) s[k].add(v); if (Array.isArray(q.notes)) for (const n of q.notes) if (n && n.who && n.line) notes.push({ who: String(n.who), line: String(n.line) }); }
+    const total = () => s.mayhem + s.intel + s.lore;
     function rank() { const n = total(); let i = -1; while (i < AT.length - 1 && n >= AT[i + 1]) i++; if (i < 0) return 'Just Visiting'; const m = s.mayhem / (n || 1); return RANKS[m > .75 ? 'mayhem' : m < .25 ? 'intel' : 'both'][i]; }
-    return { state: s, set more(v) { more = v; }, get more() { return more; }, hits, meet, ask, award, fine, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
+    return { state: s, set more(v) { more = v; }, get more() { return more; }, hits, meet, ask, award, find, fine, pack, unpack, rank, mult, total, left: (t) => Math.max(0, 1 - (t - s.t) / CHAIN) * (s.chain > 0), sum: () => ({ mayhem: s.mayhem, intel: s.intel, lore: s.lore, finds: s.finds.size, total: total(), rank: rank(), chain: s.best, knocks: s.knocks, met: s.met, asked: s.asked, odd: s.odd.size, oddOf: ODD.length, beasts: s.beasts.size, beastsOf: BEASTS.length }) };
   }
   return { create, worth, PRICE, NAMED, ASKED, CHAIN, RANKS };
 });

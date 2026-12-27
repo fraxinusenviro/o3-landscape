@@ -94,6 +94,19 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.2.0: art and advertising in the cities, old stones in the country
+
+- **Sculpture** in parks, squares and before large buildings: fourteen abstract families, from knots and stabiles to pierced stones, no two alike.
+- **Pictures**: abstract paintings on boards in the parks and as murals on blank walls, in twelve manners. Each city has its own.
+- **Advertisements** for goods nobody makes, on tall boards by the main roads and the freeway, on lit panels and pillars on the pavement; shop signs
+  over the doors; and giant doughnuts, bottles and bowling pins on roofs and poles. What stands on the pavement can be knocked over.
+- **Old stones** in Pigeon City: 35 things out in the country round every city, in the story, in random cities and in free play. Fourteen great works, among them
+  a ring of seven, a doorway one has been through before, a head that watches and a hill with a beak; and the seven signs cut in the turf, on boulders and in
+  rings of staves. The figures in the turf can also be read from the air.
+- **Lore**, a third score, for finding them: 150 to 400 each, 1,000 for a full set and 3,000 for them all. Each find says which way the next one lies. They are on
+  the map once found, and in the casebook (J) under **Old stones**. Games saved before this carry on, with all of them still to find.
+- Making them: `cityart.js` and `games/pigeoncity/wilds.js`. More pictures are wanted: `docs/CITY_ART_ASSETS.md`.
+
 ### 3.1.1: a power by chance
 
 - **One button, any power** (C) in Pigeon City: it no longer asks which. A press gives one of the six, each as likely as the next and never the

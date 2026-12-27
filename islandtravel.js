@@ -520,7 +520,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
       if(!U||g.freeway&&g.freeway.strip(x,z,3.2)||mix(i,j,34)>U[0]*(1+.5*offset(x/31,z/31))||edge(roads,x,z)<1.6||edge(streams,x,z)<.9||blocked(x,z,2)||urban(x,z))return null;
       const y=land(x,z);
-      if(y<=Math.max(0,g.lake[key(x,z)])+.12||soaked(x,z))return null;
+      if(y<=Math.max(0,g.lake[key(x,z)])+.12||soaked(x,z)||floored(x,z))return null;
       const plant=local(pick(U[3],mix(i,j,35))),low=PLANTS[plant][3]===false;
       return {x,y,z,h:Math.max(.35,Math.min(low?1.9:9,U[1]*(1+U[2]*(mix(i,j,36)*1.6-.6)))),plant,tone:mix(i,j,37)};
     }

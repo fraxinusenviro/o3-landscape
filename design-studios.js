@@ -260,6 +260,12 @@ void main(){
       render(); refreshDrawn();
     }, 30);
   }
+  /** What a road does to the ways there are, before it is applied or taken away (roadnet.js): for reading; no operation is changed by it. */
+  function waysHtml(c) {
+    const RN = window.OzoneRoadNet; if (!RN) return ''; const named = E.ops.map((o, i) => (o.type === 'road' ? { ...o, params: { ...o.params, id: o.params.id || 'road-' + i } } : o)), after = named.slice();
+    if (c.draft) after.push({ ...c.op, params: { ...c.op.params, id: c.P.id || 'road-new' } }); else if (c.live) after[c.idx] = { ...c.op, params: { ...c.op.params, id: named[c.idx].params.id } }; else after.splice(c.idx, 1);
+    try { const d = RN.compare(RN.studio(named), RN.studio(after)); return d.words && (!d.same || c.live) ? `<p class="ew-note ds-ways">${c.committed ? '<b>If it is deleted</b>: ' : '<b>Ways</b>: '}${esc(d.words)}</p>` : ''; } catch (e) { console.warn('[roads] the ways could not be compared', e); return ''; }
+  }
   function headHtml(t) {
     const ds = designs(t), c = cur(t), s = ST[t]; let h = `<div class="wc-create"><button type="button" class="ew-btn${s.paint ? ' pri' : ''}" data-act="paint" title="${t === 'road' ? 'Drag the centreline from its start' : 'Drag round the outline'} in 3D (or draw on the plan view)">${s.paint ? 'Drawing… (drag)' : t === 'road' ? 'Paint centreline' : 'Paint outline'}</button><button type="button" class="ew-btn" data-act="points" title="Click ${t === 'road' ? 'the centreline' : 'the corners'} point by point in either view">Points</button>${t === 'road' ? '<button type="button" class="ew-btn' + (ST.road.net ? ' pri' : '') + '" data-act="network" title="Design the roads the provincial road network (NSRN) maps on this square">From map roads</button><button type="button" class="ew-btn" data-act="import" title="A LineString from GeoJSON">Import</button><input type="file" class="ds-file" accept=".geojson,.json,application/geo+json,application/json" hidden />' : ''}</div>
       ${t === 'road' && ST.road.net ? netHtml() : ''}
@@ -269,8 +275,8 @@ void main(){
     if (c && c.draft) h += `<div class="wc-node on"><button type="button" class="wc-nrow"><b>${esc(c.P.name || LABEL[t])}</b><small>new · not applied</small></button></div>`;
     h += '</div>';
     if (c) { const pv = E.pv && E.pv.op === c.op ? E.pv : null, ok = pv && !pv.res.errors.length;
-      h += pv ? `<div class="ew-card ew-preview wc-apply"><b>${c.draft ? 'New ' + t : 'Editing #' + (c.idx + 1)} · not applied</b>${pv.res.stats ? `<small>cut ${vol(pv.res.stats.cutM3)} · fill ${vol(pv.res.stats.fillM3)}</small>` : ''}${(pv.res.errors || []).map((e) => `<p class="ew-err">${esc(e)}</p>`).join('')}<div class="ew-actions"><button type="button" class="ew-btn pri" data-act="apply"${ok ? '' : ' disabled'}>Apply</button><button type="button" class="ew-btn" data-act="cancel">Cancel</button></div></div>`
-        : '<div class="ew-actions"><button type="button" class="ew-btn" data-act="goto">Go to</button><button type="button" class="ew-btn danger" data-act="delete">Delete</button></div>'; }
+      h += pv ? `<div class="ew-card ew-preview wc-apply"><b>${c.draft ? 'New ' + t : 'Editing #' + (c.idx + 1)} · not applied</b>${pv.res.stats ? `<small>cut ${vol(pv.res.stats.cutM3)} · fill ${vol(pv.res.stats.fillM3)}</small>` : ''}${(pv.res.errors || []).map((e) => `<p class="ew-err">${esc(e)}</p>`).join('')}${t === 'road' ? waysHtml(c) : ''}<div class="ew-actions"><button type="button" class="ew-btn pri" data-act="apply"${ok ? '' : ' disabled'}>Apply</button><button type="button" class="ew-btn" data-act="cancel">Cancel</button></div></div>`
+        : (t === 'road' && c.committed ? waysHtml(c) : '') + '<div class="ew-actions"><button type="button" class="ew-btn" data-act="goto">Go to</button><button type="button" class="ew-btn danger" data-act="delete">Delete</button></div>'; }
     return h;
   }
   const tabsHtml = (t, list) => `<div class="ew-tabs wc-tabs" role="tablist">${list.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" class="${ST[t].tab === k ? 'on' : ''}" aria-selected="${ST[t].tab === k}">${l}</button>`).join('')}</div>`;

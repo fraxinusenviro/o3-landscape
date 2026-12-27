@@ -6,7 +6,7 @@
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonPlay = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
   const need = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
-  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), RW = need('OzoneRoadWorks', '../../roadworks.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const FAR = [0, 130, 190, 320, 520, 950, 1700];
 
   /** All that the game adds to a city, before it is opened. */
@@ -42,7 +42,10 @@
   const MARKS = { main: ['M12 2l7 10-7 10-7-10z', 'gold'], lead: ['M12 2l7 10-7 10-7-10z', 'gold'], side: ['M12 2l7 10-7 10-7-10z', 'blue'], back: ['M4 13l5 5L20 6', 'green line'], know: ['M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8z', 'violet'], foe: ['M12 3l9 17H3zM12 10v4M12 17v.1', 'red line'], feather: ['M5 20C7 9 12 4 20 3c0 8-5 13-12 14M5 20l8-9', 'white line'], look: ['M9 8a3 3 0 116 0c0 2.4-3 2.4-3 5M12 17v.1', 'violet line'], way: ['M12 22s7-7.6 7-13A7 7 0 005 9c0 5.4 7 13 7 13z', 'orange'] };
   function create(o) {
     const { place, S, game, ground, keep, saves, face, me, ride } = o, { g, D, L, V, people, story } = place, doc = root.document, now = () => root.performance.now() / 1000, el = (t, c, text) => { const e = doc.createElement(t); if (c) e.className = c; if (text != null) e.textContent = text; return e; }, svg = (d, c) => '<svg viewBox="0 0 24 24" class="' + (c || '') + '" aria-hidden="true"><path d="' + d + '"/></svg>', A = () => root.OzoneAudio, rnd = Math.random, pick = (Q2) => Q2[Math.floor(rnd() * Q2.length) % Q2.length];
-    if (game) V.unpack(game.seen); const Q = QE.create({ S: T, W, L, people, missions: place.missions, emit, state: game && game.quest, valves: (s) => SH.drains().map((q) => SH.turn(s, ...q)), story }), ways = W.ways(g);
+    if (game) V.unpack(game.seen); const roads = RW.open(g, { seed: place.seed, gen: game ? game.roads && game.roads.gen || 1 : RW.GEN, keep: [...L.sites, ...Object.values(L.at), ...L.items].filter((q) => Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: Math.min(q.r || 2, 14) })) });
+    // What of the game keeps the streets for itself, and is told when one is laid again: what has been walked, the map, the way.
+    roads.on({ name: 'walked', swap: (e) => { if (e.kind === 'roads') { V.lost = V.relay().lost; if (V.lost.length && s) note(V.lost.length + ' stretches you had walked could not be found again after the works: ' + [...new Set(V.lost.map((q) => q.name))].slice(0, 3).join(', ') + '.', true); L.G = W.ground(g); } } }); if (game && game.roads) roads.left = roads.restore(game.roads);
+    const Q = QE.create({ S: T, W, L, people, missions: place.missions, emit, state: game && game.quest, valves: (s) => SH.drains().map((q) => SH.turn(s, ...q)), story }), ways = W.ways(g);
     const atlas = root.PigeonAtlas.create({ g, W, S: T, V, D, L, Q, places: place.places, ground, signs: SH.SIGNS, doc }); if (game && game.way) atlas.way = game.way; atlas.route = () => { if (s) route(); };
     let d = null, hud = null, s = null, render = null, surface = null, UI = null, over = null, spawned = false, clock = 0, slow = 0, goal = null, answer = null, district = '', saved = 0, visits = 0, quiet = !game; const folk = new Map(), movers = [], mk = {}, flocks = [], guards = new Map(), bubbles = [];
     let racing = null; const y = (x, z) => surface.sample(x, z).y, free = (x, z, r = .4) => !surface.blocked(x, z, r) && !(surface.sample(x, z).depth > .4);
@@ -220,7 +223,8 @@
     }
     /** The way there by the streets (roadnet.js), one for everything that shows it: the map, the small map, how far, the next turn. It is kept to until
      *  one has been off it for a while, or a road on it is closed. The last steps, from the kerb, are a leg of their own, if one can walk them. */
-    const lead = ways.net.guide({ use: 'car' }); function route(dt = 0) {
+    let lead = ways.net.guide({ use: 'car' }); roads.on({ name: 'map', swap: (e) => { if (e.kind !== 'roads') return; ways.relay(); lead = ways.net.guide({ use: 'car' }); atlas.path = null; atlas.relay(); if (s) route(); } });
+    function route(dt = 0) {
       const t = atlas.way || (goal && goal.x != null ? goal : null); if (!t || goal && goal.follow && !atlas.way) { atlas.path = null; return; } if (atlas.way && Math.hypot(t.x - s.x, t.z - s.z) < 14) { atlas.way = atlas.path = null; note('You are there.'); return; }
       const u = lead.update({ p: [s.x, s.z], level: s.felt && s.felt.deck ? 1 : 0 }, [t.x, t.z], dt), had = atlas.path && !u.again && atlas.path.to === t ? atlas.path : null, w = u.walk, on = u.line.length > 1 ? u.line[0] : null;
       atlas.path = { to: t, status: u.status, line: u.line, left: u.left, turn: u.turn, walk: w, onFoot: w ? had ? had.onFoot : dry(w.from, w.to, t.r || 6) : true, lead: on && Math.hypot(on[0] - s.x, on[1] - s.z) > 14 ? [[s.x, s.z], on] : null, total: u.left == null ? null : u.left + (w ? w.metres : 0) };
@@ -260,6 +264,7 @@
     /* the hooks of islandflight.js */
     const start = () => { const a = story ? Q.whereIs('archie') : null, c = a ? W.kerb(L.G, a.x + 30, a.z + 34, [{ x: a.x, z: a.z, r: 24 }]) : null; if (!c) return null; return { x: c.x, z: c.z, yaw: Math.atan2(a.x - c.x, -(a.z - c.z)) }; };
     const hooks = {
+      roads,
       paused: false, sprint: true, fine: true, steady: () => lens, tips: (m) => (m === 'walk' ? 'WASD move · Shift run · Drag look · E talk or look · M map · J casebook · 4 Drive' : m === 'drive' ? 'WASD drive · Space brake · Drag look · M map · J casebook · 1 Walk' : 'WASD fly · E up · Q down · Drag look · M map · 1 Walk'),
       at(surf) { surface = surf; if (game) { const q = game.at, fly = q.mode === 'fly' || surf.blocked(q.x, q.z, .6); return fly && Number.isFinite(q.y) && q.mode === 'fly' ? { x: q.x, z: q.z, y: q.y, yaw: q.yaw || 0, mode: 'fly' } : { ...(surf.blocked(q.x, q.z, .6) ? W.kerb(L.G, q.x, q.z) : { x: q.x, z: q.z }), yaw: q.yaw || 0, mode: q.mode === 'drive' ? 'drive' : 'walk' }; } return start() || o.begin(surf); },
       frame(dt, st, r) {
@@ -282,7 +287,7 @@
     /* saving */
     let soon = 0; function saveSoon() { clearTimeout(soon); soon = setTimeout(save, 1200); }
     function snapshot() {
-      if (!s) return null; const st = Q.state, m = st.track && Q.M.get(st.track), l = Q.lead(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), mode: place.mode, params: story ? null : o.params, seed: place.seed, wild: o.wild, who: me.id, ride: ride.id, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), y: +s.y.toFixed(2), yaw: +s.yaw.toFixed(3), mode: s.mode, hour: s.hour }, quest: st, seen: V.pack(), score: S.pack(), way: atlas.way ? { x: atlas.way.x, z: atlas.way.z, name: atlas.way.name } : null, track: racing ? racing.pack() : null, head: { title: st.ending ? T.ENDINGS[st.ending].name : m ? m.title : l ? 'Find ' + l.first : story ? 'Pigeon City' : 'A random city', act: story ? st.act : 0, walked: Math.round(V.share() * 100), points: S.total(), cycle: st.cycle } };
+      if (!s) return null; const st = Q.state, m = st.track && Q.M.get(st.track), l = Q.lead(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), mode: place.mode, params: story ? null : o.params, seed: place.seed, wild: o.wild, who: me.id, ride: ride.id, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), y: +s.y.toFixed(2), yaw: +s.yaw.toFixed(3), mode: s.mode, hour: s.hour }, quest: st, seen: V.pack(), roads: roads.save(), score: S.pack(), way: atlas.way ? { x: atlas.way.x, z: atlas.way.z, name: atlas.way.name } : null, track: racing ? racing.pack() : null, head: { title: st.ending ? T.ENDINGS[st.ending].name : m ? m.title : l ? 'Find ' + l.first : story ? 'Pigeon City' : 'A random city', act: story ? st.act : 0, walked: Math.round(V.share() * 100), points: S.total(), cycle: st.cycle } };
     }
     function save(slot) { saved = clock; const q = snapshot(); if (!q || quiet) return false; const ok = slot ? saves.put(slot, q) : saves.auto(q); if (!ok && !save.told) { save.told = true; note('This browser will not keep a saved game. Use “Save to a file” in the menu.', true); } return ok; }
 
@@ -311,7 +316,7 @@
       racing = root.PigeonRacing.create({ T: K2, state: game && game.track || {}, ride: ride.id, movers, el, y, pay, get s() { return s; }, note, banner, chime: (k) => A()?.chime?.(k), save: saveSoon, found() { chart(); saveSoon(); }, mode(on) { atlas.rival = on ? () => racing.R.rival() : null; if (d) d.classList.toggle('racing', on); racing.show(on); } }); if (racing.state.found) chart();
     }
     mk.goose = { m: { mesh: SH.goose(), x: 0, y: -99, z: 0, yaw: 0, scale: 1, hidden: true } }; movers.push(mk.goose.m);
-    return { hooks, attach, save, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
+    return { hooks, attach, save, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, get ways() { return ways; }, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
   }
   return { ready, create, guard, posts, RANKS };
 });

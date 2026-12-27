@@ -638,6 +638,8 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
       gl.uniform3f(u.uOff, at[0] - F.eye[0], at[1] - F.eye[1], at[2] - F.eye[2]); gl.uniformMatrix3fv(u.uB, false, R); gl.uniform2f(u.uFade, 1e6, 2e6); gl.uniform2f(u.uSwap, 0, 0); gl.uniform1f(u.uDry, 0); gl.uniform4f(u.uDbg, 0, 0, 0, 0); gl.uniform1f(u.uBake, 0); gl.uniform3fv(u.uWind, M.mat.wind); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hold.atlas); gl.uniform1i(u.uAtlas, 1); plantUse(gl, u, M.mat, bark);
       const m = M.lods[Math.min(1, M.lods.length - 1)]; gl.bindVertexArray(m.vao); inst(K.oneBuf, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, 1); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); return true; };
     /** The block of forest a place is in is made again (a tree there has gone). */
+    /** The ground within [x0, z0, x1, z1] is other than it was: what grows there is asked again. */
+    K.renew = (q) => { const gone = (map, side, end) => { for (const [k, b] of map) { const [i, j] = k.split(',').map(Number); if (i * side < q[2] + 6 && (i + 1) * side > q[0] - 6 && j * side < q[3] + 6 && (j + 1) * side > q[1] - 6) { end && end(b); map.delete(k); } } }; gone(blocks, BLOCK, (b) => b.buf && gl.deleteBuffer(b.buf)); gone(small, SMALL); for (const [k, t] of tiles) { if (t.vao) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.buf); } tiles.delete(k); } K.nearOk = false; };
     K.changed = (x, z) => { const k = Math.floor(x / BLOCK) + ',' + Math.floor(z / BLOCK), b = blocks.get(k); if (b) { if (b.buf) gl.deleteBuffer(b.buf); blocks.delete(k); K.nearOk = false; } };
     /** For the checks in a browser: make everything that is waiting at the next frame, however long it takes. */
     K.finish = () => { K.rush = 1e9; };

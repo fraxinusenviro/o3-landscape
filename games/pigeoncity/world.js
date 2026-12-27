@@ -94,18 +94,19 @@
   /* ------------------------------------------------------------------------------------------------ what has been walked */
   const PIECE = 40;
   function survey(g, D) {
-    const P = [], CB = 80, cells = new Map(), total = {}, streets = new Map();
-    g.roads.forEach((r, i) => {
-      if (!r.city) return; let s = 0, pts = [r.line[0]]; const cut = (last) => { if (pts.length < 2 || s < .5 && !last) return; const m = pts[pts.length >> 1], d = D ? districtAt(D, m[0], m[1]) : null, id = P.length; P.push({ id, i, name: r.name, half: r.half, len: s, pts, d: d ? d.id : '', bridge: !!r.bridge }); if (d) { const t = total[d.id] = total[d.id] || { len: 0 }; t.len += s; } if (!streets.has(r.name)) streets.set(r.name, []); streets.get(r.name).push(id);
+    const P = [], CB = 80, cells = new Map(), total = {}, streets = new Map(), lens = new Map();
+    // was: how each road was cut before, by its id: laid again, it is cut into as many, at the same shares of its length, so that the pieces keep their places in the list and a saved game (pack) its meaning.
+    function lay(was) { P.length = 0; cells.clear(); streets.clear(); lens.clear(); for (const k in total) delete total[k]; const ids = RN().ids(g.roads); g.roads.forEach((r, i) => {
+      if (!r.city) return; let at = 0, s = 0, pts = [r.line[0]]; const old = was && was.get(ids[i]), K = old && old.cuts.map((v) => v / old.len * r.line.reduce((q, p, k) => (k ? q + Math.hypot(p[0] - r.line[k - 1][0], p[1] - r.line[k - 1][1]) : 0), 0)), piece = () => (K ? (K.length ? K[0] - at : Infinity) : PIECE); const cut = (last) => { if (pts.length < 2 || s < .5 && !last) return; const m = pts[pts.length >> 1], d = D ? districtAt(D, m[0], m[1]) : null, id = P.length; P.push({ id, i, road: ids[i], a: at, b: at += s, name: r.name, half: r.half, len: s, pts, d: d ? d.id : '', bridge: !!r.bridge }); if (d) { const t = total[d.id] = total[d.id] || { len: 0 }; t.len += s; } if (!streets.has(r.name)) streets.set(r.name, []); streets.get(r.name).push(id);
         const seen = new Set(); for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 30)); for (let q = 0; q <= n; q++) { const c = Math.floor((a[0] + (b[0] - a[0]) * q / n) / CB) + ',' + Math.floor((a[1] + (b[1] - a[1]) * q / n) / CB); if (seen.has(c)) continue; seen.add(c); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(id); } } };
       for (let k = 1; k < r.line.length; k++) {
         let a = r.line[k - 1]; const b = r.line[k]; let l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        while (l > 1e-6 && s + l > PIECE * 1.25) { const t = (PIECE - s) / l, m = t > 0 ? [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] : a; if (t > 0) { s += l * t; pts.push(m); } cut(); pts = [m]; s = 0; a = m; l = Math.hypot(b[0] - a[0], b[1] - a[1]); }
+        while (l > 1e-6 && s + l > piece() * (K ? 1 : 1.25)) { const t = (piece() - s) / l, m = t > 0 ? [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] : a; if (t > 0) { s += l * t; pts.push(m); } cut(); if (K) K.shift(); pts = [m]; s = 0; a = m; l = Math.hypot(b[0] - a[0], b[1] - a[1]); }
         if (l > 1e-6) { pts.push(b); s += l; }
       }
-      cut(true);
-    });
-    const seen = new Uint8Array(P.length), of = (p, x, z) => { let best = Infinity; for (let k = 1; k < p.pts.length; k++) { const [ax, az] = p.pts[k - 1], [bx, bz] = p.pts[k], X = bx - ax, Z = bz - az, t = clamp(((x - ax) * X + (z - az) * Z) / (X * X + Z * Z || 1), 0, 1); best = Math.min(best, Math.hypot(ax + X * t - x, az + Z * t - z)); } return best; };
+      cut(true); lens.set(ids[i], at);
+    }); } lay();
+    let seen = new Uint8Array(P.length); const of = (p, x, z) => { let best = Infinity; for (let k = 1; k < p.pts.length; k++) { const [ax, az] = p.pts[k - 1], [bx, bz] = p.pts[k], X = bx - ax, Z = bz - az, t = clamp(((x - ax) * X + (z - az) * Z) / (X * X + Z * Z || 1), 0, 1); best = Math.min(best, Math.hypot(ax + X * t - x, az + Z * t - z)); } return best; };
     function near(x, z) { let best = null, far = Infinity; const i = Math.floor(x / CB), j = Math.floor(z / CB); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const id of cells.get((i + a) + ',' + (j + b)) || []) { const d = of(P[id], x, z); if (d < far) { far = d; best = P[id]; } } return best ? { piece: best, d: far, name: best.name } : null; }
     const S = {
       pieces: P, seen, streets, total, near,
@@ -113,11 +114,28 @@
       visit(x, z) { const q = near(x, z); if (!q || q.d > q.piece.half + 7) return null; const fresh = !seen[q.piece.id]; let street = false; if (fresh) { street = !streets.get(q.name).some((id) => seen[id]); seen[q.piece.id] = 1; } return { piece: q.piece, fresh, street, name: q.name }; },
       /** The share walked, of the city or of a district: by length. */
       share(d) { let a = 0, b = 0; for (const p of P) { if (d && p.d !== d) continue; b += p.len; if (seen[p.id]) a += p.len; } return b ? a / b : 0; },
+      /** What has been walked, by road and metres along it, whatever pieces it was counted in: { road: { len, name, at: [[from, to] …], pts: [a point of each] } }. */
+      marks() { const M = {}; for (const p of P) if (seen[p.id]) { const m = M[p.road] || (M[p.road] = { len: lens.get(p.road), name: p.name, at: [], mid: [] }), l = m.at[m.at.length - 1]; if (l && Math.abs(l[1] - p.a) < .01) l[1] = p.b; else m.at.push([p.a, p.b]); m.mid.push([(p.a + p.b) / 2, ...along(p.pts, p.len / 2)]); } return M; },
+      /** Those marks on the roads as they are now: a piece counts as walked if half of it was. By the road's id; where the road is gone, by what became of
+       *  it (into: { road: [{ road, from: [a, b], to: [c, d] }] }: parted, joined, moved); failing that, by the place, if one street of that name and no
+       *  other runs there. Nothing is given to a street that was not walked: → { kept, lost: [{ road, name, at, why }] } */
+      adopt(M, into = {}) {
+        const on = new Map(), lost = []; let kept = 0; const give = (road, a, b) => { if (!on.has(road)) on.set(road, []); on.get(road).push([a, b]); }, first = new Map(); for (const p of P) if (!first.has(p.road)) first.set(p.road, p);
+        for (const [road, m] of Object.entries(M)) {
+          if (into[road]) { for (const [a, b] of m.at) { let any = false; for (const q of into[road]) { const [c, d] = q.from, [e, f] = q.to, x = Math.max(a, c), y = Math.min(b, d); if (y <= x || !lens.has(q.road)) continue; const at = (v) => e + (v - c) / (d - c) * (f - e), u = at(x), v = at(y); give(q.road, Math.min(u, v), Math.max(u, v)); any = true; } if (!any) lost.push({ road, name: m.name, at: [a, b], why: 'gone' }); } continue; }
+          if (lens.has(road)) { const k = lens.get(road) / (m.len || lens.get(road)); for (const [a, b] of m.at) give(road, a * k, b * k); continue; }
+          for (const [s, x, z] of m.mid || []) { const near = P.filter((p) => Math.abs(p.pts[0][0] - x) < 90 && Math.abs(p.pts[0][1] - z) < 90 && of(p, x, z) < p.half + 3), roads = new Set(near.map((p) => p.road)), p = near[0]; if (roads.size === 1 && p.name === m.name) { const q = near.sort((u, v) => of(u, x, z) - of(v, x, z))[0]; give(q.road, q.a, q.b); } else lost.push({ road, name: m.name, at: [s, s], why: roads.size > 1 ? 'more than one' : roads.size ? 'another street' : 'gone' }); }
+        }
+        seen.fill(0); for (const p of P) { let n = 0; for (const [a, b] of on.get(p.road) || []) n += Math.max(0, Math.min(b, p.b) - Math.max(a, p.a)); if (n >= p.len * .5 - 1e-6) { seen[p.id] = 1; kept++; } } return { kept, lost };
+      },
+      /** The roads are others now (roadworks.js): the pieces anew, and what was walked still is. */
+      relay(into) { const M = S.marks(), was = new Map(); for (const p of P) { if (!was.has(p.road)) was.set(p.road, { len: lens.get(p.road), cuts: [] }); if (p.a > 0) was.get(p.road).cuts.push(p.a); } lay(was); S.seen = seen = new Uint8Array(P.length); return S.adopt(M, into); },
       pack() { let s = ''; for (let i = 0; i < seen.length; i += 6) { let v = 0; for (let k = 0; k < 6; k++) if (seen[i + k]) v |= 1 << k; s += B64[v]; } return s; },
       unpack(s) { seen.fill(0); if (typeof s === 'string') for (let i = 0; i < s.length; i++) { const v = B64.indexOf(s[i]); if (v > 0) for (let k = 0; k < 6; k++) if (v >> k & 1 && i * 6 + k < seen.length) seen[i * 6 + k] = 1; } },
     };
     return S;
   }
+  function along(pts, s) { for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (s <= l || i === pts.length - 1) { const t = l ? Math.min(1, s / l) : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } s -= l; } return pts[0]; }
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
   /* ------------------------------------------------------------------------------------------------ the ground, looked up */
@@ -208,9 +226,9 @@
   /** The streets as a web (roadnet.js), for those who go by them: ways(g).from(ax, az, bx, bz) → [[x, z] …], the shortest way round by the streets,
    *  with the steps to the first and from the last; null where none leads there. nodes: every corner and bend of the streets. net: the network. */
   function ways(g) {
-    const net = RN().of(g), nodes = [], at = new Set(); for (const l of net.links) if (l.access.traffic) for (const p of l.line) { const k = net.metric.key(p); if (!at.has(k)) { at.add(k); nodes.push({ x: p[0], z: p[1] }); } }
+    let net = null; const nodes = []; relay(); function relay() { net = RN().of(g); const at = new Set(); nodes.length = 0; for (const l of net.links) if (l.access.traffic) for (const p of l.line) { const k = net.metric.key(p); if (!at.has(k)) { at.add(k); nodes.push({ x: p[0], z: p[1] }); } } }
     function from(ax, az, bx, bz) { const r = net.route([ax, az], [bx, bz], { use: 'traffic', max: 4000 }); if (r.status !== 'ok' && r.status !== 'here') return null; const out = [[ax, az]]; for (const p of [...r.line, [bx, bz]]) if (Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) > .5) out.push(p); if (out.length < 2) out.push([bx, bz]); return out; }
-    return { from, nodes, net };
+    return { from, nodes, relay, get net() { return net; } };
   }
 
   const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];

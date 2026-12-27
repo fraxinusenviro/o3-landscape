@@ -57,6 +57,9 @@
     return out;
   }
 
+  /** A link is known by its road and the node it starts at (not by how far along that is: a road laid again keeps its links); twice from one node, by its turn. */
+  const linkId = (road, k, used) => { const n = (used.get(k) || 0) + 1; used.set(k, n); return road + '@' + k + (n > 1 ? '#' + n : ''); };
+
   /** The network of a list of roads. o: { metric, touch(r): may be joined to the middle of another, bans: [{ from, to (road ids), at }] } */
   function make(roads, o = {}) {
     const M = o.metric || PLANE, RID = ids(roads, M), nodes = [], links = [], byKey = new Map(), key = M.key, G = M.size, dims = (roads.find((r) => r.line && r.line.length) || { line: [[0, 0]] }).line[0].length;
@@ -69,9 +72,9 @@
     /* 3 the links between them */
     roads.forEach((r, i) => {
       if (!good[i]) return; const kind = kindOf(r), pts = []; r.line.forEach((p, j) => { if (j) for (const c of (cuts.get(i) || []).filter((q) => q.n === j).sort((a, b) => a.t - b.t)) if (M.dist(c.p, r.line[j - 1]) > .01 && M.dist(c.p, p) > .01) pts.push({ p: c.p, k: c.k, stop: true }); else seen.set(key(M.dist(c.p, p) > .01 ? r.line[j - 1] : p), 2); pts.push({ p, k: key(p), stop: j === 0 || j === r.line.length - 1 || !r.bridge && seen.get(key(p)) > 1 }); });
-      let run = [pts[0]], s0 = 0; const put = () => {
+      let run = [pts[0]], s0 = 0; const used = new Map(), put = () => {
         const line = run.map((q) => q.p), cum = [0]; for (let j = 1; j < line.length; j++) cum.push(cum[j - 1] + M.dist(line[j - 1], line[j])); const len = cum[cum.length - 1]; if (!(len > 0)) return; const from = node(run[0].k, line[0]), to = node(run[run.length - 1].k, line[line.length - 1]), id = links.length, half = r.half || 3;
-        links.push({ i: id, id: RID[i] + '@' + Math.round(s0), road: i, roadId: RID[i], name: r.name || '', kind, from, to, line, cum, len, half, width: 2 * half, cls: r.cls ?? (half >= 6 ? 0 : half >= 4.4 ? 1 : 2), surface: r.surface || (r.paved ? 'paved' : 'gravel'), level: r.bridge ? 1 : r.level || 0, spans: r.bridge ? [{ kind: 'bridge', a: 0, b: len }] : [], access: r.access || ACCESS[kind] || ACCESS.trunk, oneway: r.oneway || 0, at0: s0 + (r.from || 0), source: { by: r.by || (r.track ? 'game' : r.city ? 'city' : 'island'), road: RID[i] } });
+        links.push({ i: id, id: linkId(RID[i], run[0].k, used), road: i, roadId: RID[i], name: r.name || '', kind, from, to, line, cum, len, half, width: 2 * half, cls: r.cls ?? (half >= 6 ? 0 : half >= 4.4 ? 1 : 2), surface: r.surface || (r.paved ? 'paved' : 'gravel'), level: r.bridge ? 1 : r.level || 0, spans: r.bridge ? [{ kind: 'bridge', a: 0, b: len }] : [], access: r.access || ACCESS[kind] || ACCESS.trunk, oneway: r.oneway || 0, at0: s0 + (r.from || 0), source: { by: r.by || (r.track ? 'game' : r.city ? 'city' : 'island'), road: RID[i] } });
         nodes[from].links.push(id); if (to !== from) nodes[to].links.push(id); s0 += len;
       };
       for (let j = 1; j < pts.length; j++) { run.push(pts[j]); if (pts[j].stop) { put(); run = [pts[j]]; } }
@@ -197,5 +200,17 @@
       for (let a = 1; a < L[i].line.length; a++) for (let b = 1; b < L[j].line.length; b++) { const [p, q] = [L[i].line[a - 1], L[i].line[a]], [r, s] = [L[j].line[b - 1], L[j].line[b]], dx = q[0] - p[0], dz = q[1] - p[1], ex = s[0] - r[0], ez = s[1] - r[1], D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) continue; const t = ((r[0] - p[0]) * ez - (r[1] - p[1]) * ex) / D, w = ((r[0] - p[0]) * dz - (r[1] - p[1]) * dx) / D; if (t < 0 || t > 1 || w < 0 || w > 1) continue; const x = [p[0] + dx * t, p[1] + dz * t]; if ((ends.includes(L[j].from) || ends.includes(L[j].to)) && [L[j].from, L[j].to].some((n) => ends.includes(n) && Math.hypot(N.nodes[n].p[0] - x[0], N.nodes[n].p[1] - x[1]) < .05)) continue; out.push([L[i].id, L[j].id, x]); }
     } return out;
   }
-  return { V, build, of, peek, sphere, authored, studio, make, ids, kindOf, digest, crossings, ACCESS };
+  /** What a change does to the ways, to be seen before it is made: → { added, gone (roads), joined, parted ([name, name] pairs), pieces: [before, after] (how
+   *  many networks that do not reach one another), cross: pairs that would now cross with no junction, loose: a road's end that is on another road but not joined to
+   *  it, same: none of it, words: all that in a sentence or two }. */
+  function compare(A, B) {
+    const name = (N) => { const m = new Map(); for (const l of N.links) if (!m.has(l.roadId)) m.set(l.roadId, l.name || l.roadId); return m; }, a = name(A), b = name(B), pairs = (N) => { const m = new Map(); for (const n of N.nodes) { const r = [...new Set(n.links.map((q) => N.links[q.i ?? q].roadId))].sort(); for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) m.set(r[i] + '\n' + r[j], [r[i], r[j]]); } return m; };
+    const pieces = (N) => { const up = N.nodes.map((_, i) => i), f = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (const l of N.links) up[f(l.from)] = f(l.to); return new Set(N.links.map((l) => f(l.from))).size; };
+    const p = pairs(A), q = pairs(B), say = (m, [x, y]) => [m.get(x), m.get(y)], cr = (N) => new Map(crossings(N).map((c) => { const r = [N.link(c[0]).roadId, N.link(c[1]).roadId].sort(); return [r.join('\n'), r]; })), x0 = cr(A), x1 = cr(B), loose = [];
+    for (const n of B.nodes) if (n.links.length === 1) { const l = B.links[n.links[0].i ?? n.links[0]], was = A.nodes.find((m) => m.id === n.id); for (const o of B.links) if (o.roadId !== l.roadId && !q.has([o.roadId, l.roadId].sort().join('\n'))) { let d = Infinity; for (let i = 1; i < o.line.length; i++) d = Math.min(d, PLANE.dist(n.p, PLANE.mix(o.line[i - 1], o.line[i], nearOn(n.p, o.line[i - 1], o.line[i])))); if (d < o.half + 3 && !(was && was.links.length === 1 && a.has(o.roadId))) { loose.push([b.get(l.roadId), b.get(o.roadId)]); break; } } }
+    const out = { added: [...b.keys()].filter((k) => !a.has(k)).map((k) => b.get(k)), gone: [...a.keys()].filter((k) => !b.has(k)).map((k) => a.get(k)), joined: [...q].filter(([k]) => !p.has(k)).map(([, v]) => say(b, v)), parted: [...p].filter(([k, v]) => !q.has(k) && v.every((r) => b.has(r))).map(([, v]) => say(a, v)), pieces: [pieces(A), pieces(B)], cross: [...x1].filter(([k]) => !x0.has(k)).map(([, v]) => say(b, v)), loose };
+    const two = (l, w) => (l.length ? l.slice(0, 3).map((v) => v.join(' ' + w + ' ')).join('; ') + (l.length > 3 ? '; and ' + (l.length - 3) + ' more' : '') + '.' : ''), [m, n] = out.pieces; out.same = !out.added.length && !out.gone.length && !out.joined.length && !out.parted.length && !out.cross.length && !out.loose.length && m === n;
+    out.words = [out.joined.length && 'Joins ' + two(out.joined, 'to'), out.parted.length && 'Parts ' + two(out.parted, 'from'), out.cross.length && 'Crosses with no junction: ' + two(out.cross, 'and'), out.loose.length && 'Ends on a road without joining it: ' + two(out.loose, 'on'), n > m && m && 'The roads fall into ' + n + ' networks that do not reach one another (' + m + ' before).', n < m && n && 'The roads become ' + n + ' network' + (n > 1 ? 's' : '') + ' (' + m + ' before).'].filter(Boolean).join(' ') || (out.added.length && !a.size ? '' : 'The ways between the roads stay as they are.'); return out;
+  }
+  return { V, build, of, peek, sphere, authored, studio, make, ids, kindOf, digest, crossings, compare, ACCESS };
 });

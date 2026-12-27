@@ -18,7 +18,7 @@
             map.get(id).push(item);
           }
       },
-      get:(x,z)=>map.get(bin(x,z))
+      get:(x,z)=>map.get(bin(x,z)),clear(){map.clear();}
     };
   }
   function nearWall(ring,x,z,radius){
@@ -127,16 +127,22 @@
         Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
     // A home's bin reaches past its walls: 22 m, or half a large footprint's diagonal and a little more.
-    for(const b of g.buildings){const r=Math.max(22,Math.hypot(b.w||0,b.depth||0)/2+4);homes.add(b,b.x-r,b.z-r,b.x+r,b.z+r);}
     // The works in their fences, the pylons, and the heavy things on the street (cityworks.js) are as solid as the houses.
     const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null,works=bins(),plan=WK&&WK.plan(g);
-    if(plan)for(const b of plan.blocks){const r=Math.hypot(b.w,b.depth)/2+4;(b.w>6.5&&b.works!=='container'?[homes,works]:[homes]).forEach(q=>q.add(b,b.x-r,b.z-r,b.x+r,b.z+r));}
+    function build(){
+      homes.clear();works.clear();
+      for(const b of g.buildings){const r=Math.max(22,Math.hypot(b.w||0,b.depth||0)/2+4);homes.add(b,b.x-r,b.z-r,b.x+r,b.z+r);}
+      if(plan)for(const b of plan.blocks){const r=Math.hypot(b.w,b.depth)/2+4;(b.w>6.5&&b.works!=='container'?[homes,works]:[homes]).forEach(q=>q.add(b,b.x-r,b.z-r,b.x+r,b.z+r));}
+    }
+    build();
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
     for(const k of g.streams){
       const [x,z]=pt(k),[u,v]=pt(g.next[k]),half=.55+1.1*Math.sqrt(g.flow[k]/1e6),dx=u-x,dz=v-z,pad=half+8;
       // Its bed and banks are a recipe of the Water Lab's (islandrock.js).
       streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK&&dx*dx+dz*dz>1?RK.section(half*2,g.H[k]<.6):null},Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
+    function pave(){ // the roads as they are now (again once one has been laid again: relay)
+    roads.clear();crossings.clear();bridges.length=0;
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
@@ -162,6 +168,8 @@
       }
       for(let i=1;i<points.length;i++)addCrossings(road,points[i-1],points[i]);
     }
+    }
+    pave();
     function addCrossings(road,start,end){
       const [x,z]=start,dx=end[0]-x,dz=end[1]-z,length=Math.hypot(dx,dz);
       if(length<10)return;
@@ -284,12 +292,13 @@
      * covers), for one square chunk of the plan. The kerb is cut where the sidewalk runs into another street. Slab vertices
      * are in the terrain layout (STRIDE: drawn as ground, its edge distance so the ground shader paves it); paint in the
      * prop layout (PROP_STRIDE). Nothing for a world without a city. */
-    const streetRoads=g.city?g.roads.filter(r=>r.city&&!r.bridge&&r.line.length>1).map(r=>{
+    const streetsOf=()=>g.city?g.roads.filter(r=>r.city&&!r.bridge&&r.line.length>1).map(r=>{
       const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r.line){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
       return {r,cum,len:cum.at(-1),half:r.half,cls:r.cls??(r.half>=6?0:r.half>=4.4?1:2),box:[x0-r.half-4,z0-r.half-4,x1+r.half+4,z1+r.half+4],a:r.line[0].join('/'),b:r.line.at(-1).join('/')};
-    }):[];
-    const degree=new Map();for(const q of streetRoads)for(const k of [q.a,q.b])degree.set(k,(degree.get(k)||0)+1);
+    }):[],streetRoads=streetsOf(),degree=new Map(),count=()=>{degree.clear();for(const q of streetRoads)for(const k of [q.a,q.b])degree.set(k,(degree.get(k)||0)+1);};count();
+    /** A road has been laid again, and what stood by it moved (roadworks.js): the ground, the walls, the kerbs and the paint are to be asked anew. */
+    function relay(){pave();build();streetRoads.splice(0,streetRoads.length,...streetsOf());count();crossingMemo.clear();lattice.clear();}
     function along(q,s){
       s=clamp(s,0,q.len);let i=1;while(i<q.cum.length-1&&q.cum[i]<s)i++;
       const a=q.r.line[i-1],b=q.r.line[i],l=Math.max(1e-6,q.cum[i]-q.cum[i-1]),u=(s-q.cum[i-1])/l;
@@ -658,7 +667,7 @@
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    return {relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */

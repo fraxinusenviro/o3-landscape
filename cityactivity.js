@@ -37,10 +37,10 @@
     // drawn as wreckage instead, and do not come back.
     const gone={lamps:new Set(),parked:new Set()};
     // The road graph: each road's length along its line, and the roads that meet at each end.
-    const R=g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
+    const network=()=>g.roads.map(r=>{const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]));
       return {line:r.line,cum,len:cum.at(-1),half:r.half,cls:clsOf(r),name:r.name,bridge:!!r.bridge,off:!(r.access||RN.ACCESS[RN.kindOf(r)]).traffic,a:r.line[0].join('/'),b:r.line.at(-1).join('/')};});
-    const ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
-    R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});
+    const R=network(),ends=new Map(),link=(k,i,start)=>{if(!ends.has(k))ends.set(k,[]);ends.get(k).push({i,start});};
+    const meetings=()=>{ends.clear();R.forEach((r,i)=>{link(r.a,i,true);link(r.b,i,false);});};meetings();
     // CLOSED ROADS (roadnet.js close): where on each road, in metres along it, one is stopped. Nobody starts there or turns in there; who comes
     // to it turns round. Read from the network the rest of the world shares, if there is one; a world nobody asks the way in makes none.
     let shutRev=0;function shut(){
@@ -50,9 +50,8 @@
     }
     const shutAt=(r,start)=>!!r.shut&&r.shut.some(([a,b])=>start?a<12:b>r.len-12);
     // Roads by 200 m cell, for finding those near the camera.
-    const CB=200,cells=new Map();
-    R.forEach((r,i)=>{const seen=new Set();for(const [x,z] of r.line){const k=Math.floor(x/CB)+','+Math.floor(z/CB);if(seen.has(k))continue;seen.add(k);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);}
-      for(let j=1;j<r.line.length;j++){const x=(r.line[j][0]+r.line[j-1][0])/2,z=(r.line[j][1]+r.line[j-1][1])/2,k=Math.floor(x/CB)+','+Math.floor(z/CB);if(!seen.has(k)){seen.add(k);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);}}});
+    const CB=200,cells=new Map(),squares=()=>{cells.clear();R.forEach((r,i)=>{const seen=new Set();for(const [x,z] of r.line){const k=Math.floor(x/CB)+','+Math.floor(z/CB);if(seen.has(k))continue;seen.add(k);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);}
+      for(let j=1;j<r.line.length;j++){const x=(r.line[j][0]+r.line[j-1][0])/2,z=(r.line[j][1]+r.line[j-1][1])/2,k=Math.floor(x/CB)+','+Math.floor(z/CB);if(!seen.has(k)){seen.add(k);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);}}});};squares();
     const zones=g.city.zones,G=g.city.G,gc=g.city.gc,districts=g.city.districts;
     const zoneAt=(x,z)=>districts[zones[clamp(Math.floor((z+g.span/2)/gc),0,G-1)*G+clamp(Math.floor((x+g.span/2)/gc),0,G-1)]]||'';
     const commerce=A.commerce/100,footW={centre:1+2*commerce,market:1+1.6*commerce,civic:.9,park:.7,residential:.45,port:.25,industrial:.15,vacant:.1};
@@ -90,6 +89,13 @@
       const cum=[0];for(let i=1;i<route.line.length;i++)cum.push(cum[i-1]+Math.hypot(route.line[i][0]-route.line[i-1][0],route.line[i][1]-route.line[i-1][1]));
       route.cum=cum;const count=Math.max(1,Math.round(cum.at(-1)/1600*(.5+A.transit/100)));
       for(let t=0;t<count;t++)transit.push({k,s:cum.at(-1)*(t+.5)/count,dir:t%2?-1:1,wait:0,next:null});
+    }
+    /** A road has been laid again (roadworks.js): who is on it is as far along it as before; what has been knocked over stays so. */
+    function relay(){
+      const was=R.map(r=>r.len);R.splice(0,R.length,...network());meetings();squares();for(const o of cars.concat(people))o.s*=R[o.i].len/(was[o.i]||1);
+      for(const b of transit){const q=A.routes[b.k],l=q.cum.at(-1),c=[0];for(let i=1;i<q.line.length;i++)c.push(c[i-1]+Math.hypot(q.line[i][0]-q.line[i-1][0],q.line[i][1]-q.line[i-1][1]));if(q.cum.length!==c.length||l!==c.at(-1)){b.s*=c.at(-1)/l;b.over=c;}}
+      for(const b of transit)if(b.over){A.routes[b.k].cum=b.over;delete b.over;}
+      nearAt=staticAt=null;shutRev=0;
     }
     function routePoint(route,s){
       s=clamp(s,0,route.cum.at(-1));let i=1;while(i<route.cum.length-1&&route.cum[i]<s)i++;
@@ -213,7 +219,7 @@
       if(ref.list){const k=ref.list.indexOf(ref.o);if(k>=0)ref.list.splice(k,1);if(ref.o.stay)ref.o.gone=true;}
       else if(ref.set){ref.set.add(ref.k);staticAt=null;}
     }
-    return {update,out,counts,sent,near:nearby,remove,settle(q){const p=seen({...q,stay:true,pause:1});settled.push(p);return p;},setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
+    return {update,relay,out,counts,sent,near:nearby,remove,settle(q){const p=seen({...q,stay:true,pause:1});settled.push(p);return p;},setDetails(d){for(const k in d)details[k]=d[k];staticAt=null;},rhythm:h=>rhythm(h,!!A.rhythm),lighting:A.lighting/100,commerce,routes:A.routes,lots:A.lots,
       get hour(){return hourNow;},agents:{cars,people,transit,stay},roads:R};
   }
   /* The shapes, in islandtravel.js's prop layout (13 floats a vertex: position, colour, normal, then part, swing, glow,

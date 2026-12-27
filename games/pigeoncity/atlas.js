@@ -12,9 +12,11 @@
   const INK = '#10242b', GOLD = '#ffd166', BONE = '#f2efe6', TEAL = '#8fe0d0', BLUE = '#7cc0ff', GREEN = '#8fe08f', VIOLET = '#c9a0ff', TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const COLOUR = { main: GOLD, side: BLUE, back: GREEN, know: VIOLET, lead: GOLD, way: '#ff9d76' };
   function create({ g, W, S, V, D, L, Q, places, ground, signs, doc }) {
-    const P2 = () => new (doc.defaultView || self).Path2D(), lit = P2(), all = P2(), minor = P2(), roofs = P2(), edge = P2(), F = 1024, f = F / g.span, fog = doc.createElement('canvas'), fx = fog.getContext('2d'), A = { way: null, path: null, small, open, shut, walked, key: (e) => (big ? big.key(e) : false), get isOpen() { return !!big; }, layers: { hidden: false } };
+    const P2 = () => new (doc.defaultView || self).Path2D(), roofs = P2(), edge = P2(), F = 1024, f = F / g.span, fog = doc.createElement('canvas'), fx = fog.getContext('2d'), A = { way: null, path: null, small, open, shut, walked, relay, key: (e) => (big ? big.key(e) : false), get isOpen() { return !!big; }, layers: { hidden: false } };
     const trace = (p, pts) => { p.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]); };
-    for (const p of V.pieces) { trace(p.half > 4.4 ? all : minor, p.pts); if (V.seen[p.id]) trace(lit, p.pts); }
+    let lit, all, minor; function streets() { lit = P2(); all = P2(); minor = P2(); for (const p of V.pieces) { trace(p.half > 4.4 ? all : minor, p.pts); if (V.seen[p.id]) trace(lit, p.pts); } } streets();
+    /** The streets are others now, or other ones have been walked. */
+    function relay() { streets(); refog(); if (big) big.dirty = true; }
     for (const b of g.buildings) { const r = b.rings && b.rings[0] && b.rings[0][0]; const ring = r && Array.isArray(r[0]) ? r : b.rings && b.rings[0]; if (ring && ring.length > 2) { trace(roofs, ring); roofs.closePath(); } }
     { // where one district ends and the next begins
       const c = 16, B = g.city.bounds, w = Math.ceil((B[2] - B[0] + 240) / c), h = Math.ceil((B[3] - B[1] + 240) / c), id = new Int16Array(w * h).fill(-1), n = g.n; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = B[0] - 120 + i * c, z = B[1] - 120 + j * c, k = clamp(Math.round((z + g.span / 2) / g.cell), 0, n - 1) * n + clamp(Math.round((x + g.span / 2) / g.cell), 0, n - 1); if (g.sea[k]) continue; const d = W.districtAt(D, x, z); id[j * w + i] = d ? D.indexOf(d) : -1; }

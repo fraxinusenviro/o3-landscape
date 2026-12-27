@@ -73,3 +73,10 @@ test('the Studio: its alignments as they were drawn, with their stations and des
 test('a world without roads has a network of none, and nothing is made of one that is not asked', () => {
   const g = { roads: [] }; assert.equal(RN.peek(g), null); const N = RN.of(g); assert.equal(N.links.length, 0); assert.equal(N.project([0, 0]), null); assert.equal(N.route([0, 0], [1, 1]).status, 'off-network'); assert.equal(RN.peek({ roads: [st([[0, 0], [1, 0]])] }), null);
 });
+
+test('what a change does to the ways is told before it is made', () => {
+  const op = (id, pts, o = {}) => ({ type: 'road', pts, params: { id, name: id, surfaceWidth: 7, surface: 'paved', ...o } }), A = op('Main', [[0, 0], [200, 0]]), B = op('Hill', [[100, 4], [100, 120]], { joinStart: true }), D = op('Far', [[200, 0], [300, 0]]), N = (...l) => RN.studio(l), h = N(A, D).hash();
+  let c = RN.compare(N(A, D), N(A, D, B)); assert.deepEqual(c.added, ['Hill']); assert.equal(c.joined.length, 1); assert.match(c.words, /^Joins Hill to Main|^Joins Main to Hill/); assert.deepEqual(c.pieces, [1, 1]);
+  c = RN.compare(N(A, D, B), N(D, B)); assert.deepEqual(c.gone, ['Main']); assert.deepEqual(c.pieces, [1, 2]); assert.match(c.words, /2 networks/); c = RN.compare(N(A, D), N(A, D)); assert.ok(c.same); assert.match(c.words, /stay as they are/);
+  c = RN.compare(N(A), N(A, op('Over', [[100, -50], [100, 50]]))); assert.equal(c.cross.length, 1); assert.match(c.words, /no junction/); c = RN.compare(N(A), N(A, op('Near', [[100, 5], [100, 90]]))); assert.equal(c.loose.length, 1); assert.match(c.words, /without joining/); assert.equal(N(A, D).hash(), h);
+});

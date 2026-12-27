@@ -117,3 +117,59 @@ At the wheel the arrow points along the road to the next turn. On foot and in th
 Two of the random cities tried hold a few streets (3 and 8 pairs) that cross in plan with no junction. The generator made no node there, so no route turns at them. `OzoneRoadNet.crossings(N)` lists them.
 
 To undo: revert the stage 2 commit. No save changes.
+
+## 5. Laying a road again (stage 3)
+
+`roadworks.js` (`OzoneRoadWorks`) lays roads of a city again in a world that is open, with what hangs on them, or leaves everything as it was.
+
+### Layers
+
+| Layer | What | Changed by |
+|---|---|---|
+| Topology | links, junctions, access, bridges, one-way | nothing here; a rebuild that would change it is refused |
+| Line and cross-section | centrelines, widths, surface | a corridor or full rebuild |
+| Beside the road | lamps, parked cars, bus routes and stops, street furniture and its walls, poles | follows the line, always worked out from where it was first put |
+| Paint and signs | kerbs, lane paint, crossings (and stage 4) | any of these, or `refresh()` alone |
+| Passing things | traffic, people, the player, closures | carried along: same share of the way between the same junctions, same offset |
+
+The ground (`g.H`) is never written, so there is nothing to drift.
+
+### What can be asked
+
+- **Replay** (`full()`): every rebuilt road again from its first line. Same hashes, always.
+- **Detail only** (`refresh()`): drawn paint and signs again. No road object, route or height is touched.
+- **Corridor** (`stage({roads:[id]})`, then `apply`): the ends, junctions, id and name stay; between junctions the line winds up to 14 m where there is room.
+- **Whole city** (`stage({})`): the same for every street with room (495 roads of the story city).
+
+A road that cannot be laid says why: too short, a wall, water, too steep, another road, a kept place. Bridges, the raceway's own roads and roads marked `locked` stay. Shrines, people and lying things of a game are kept clear of.
+
+### Safety
+
+A stage changes nothing. It is refused if it was called off, if another was begun since, if the roads have changed since, if its worker failed or was late, or if checking finds a lost junction, a cut road or a new crossing. `apply` gives the new roads to everybody who keeps some of them (survey, map, guidance, ground, picture, traffic). If one throws, all get the old ones back.
+
+Numbers come from `draw(seed, road id, feature, side, station slot)`: no counts, no list positions.
+
+### Saved games
+
+- A game saved before this has no `roads` field: it is generation 1 and its roads stay as they were.
+- New games are generation 2 and save `roads: { v, gen, edits: { road id: variant } }`.
+- `seen` keeps its old meaning. A road laid again is cut into as many pieces as before at the same shares of its length, so older versions can still read the save.
+- For streets that really are others (parted, joined, gone, listed in another order) `survey.adopt` maps by id and overlapping stations, then by place if exactly one street of that name is there. Everything else is listed in `lost` and shown to the player, never given to another street.
+
+### Trying it
+
+`games/pigeoncity/?roadworks` (or any city in Travel with `?roadworks`) shows six buttons: lay this street again, as it was first, undo, paint and signs only, all from the start, let the worker fail. In the console: `PigeonCity.game.d.roads`.
+
+In the Studio, a road that is being drawn or edited says what it will join, part, cross or fail to join before it is applied; a selected one says what deleting it does. This only reads; undo, quantities and exports are as before.
+
+### Measured (headless Chromium, software rendering, not a phone)
+
+| | |
+|---|---|
+| One street worked out | 0.4 ms median, 6 ms at most (Node, 400 streets) |
+| One street swapped in | 470 ms, once: 252 ms redrawing the city's road textures, 18 ms network, 9 ms ground, 6 ms traffic, the rest the map and checks |
+
+Because the work is so small it runs on the page. `RW.worker` runs it in `islandworker.js` for whole cities.
+
+**Taking it back**: revert this commit; saved games stay readable (an unknown `roads` field is ignored).
+

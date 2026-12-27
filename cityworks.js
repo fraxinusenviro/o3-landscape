@@ -246,9 +246,10 @@
     room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings });
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
-    const byChunk = new Map(); for (const p of props) { const k = Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK); if (!byChunk.has(k)) byChunk.set(k, []); byChunk.get(k).push(p); }
+    const byChunk = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    // Where each thing is, by squares; again once things have been moved (roadworks.js).
+    function reindex() { byChunk.clear(); poleAt.clear(); for (const p of props) put2(byChunk, Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK), p); for (const row of poles) for (const q of row) put2(poleAt, Math.floor(q.x / 32) + '/' + Math.floor(q.z / 32), q); } reindex();
     const byLine = new Map(); poles.forEach((row) => { const m = row[Math.floor(row.length / 2)], k = Math.floor(m.x / LINES) + '/' + Math.floor(m.z / LINES); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(row); for (const q of row) { q.pole = 1; q.line = k; q.bodies = [{ x: 0, z: 0, he: [.16, POLE / 2, .16], m: 340, hold: 8, hinge: POLE }]; } });
-    const poleAt = new Map(); for (const row of poles) for (const q of row) { const k = Math.floor(q.x / 32) + '/' + Math.floor(q.z / 32); if (!poleAt.has(k)) poleAt.set(k, []); poleAt.get(k).push(q); }
     const polesNear = (x, z, r) => { const out = []; for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) out.push(...(poleAt.get(i + '/' + j) || [])); return out; };
     // What a walker, a driver or a tree is kept off (islandtravel.js): the fenced works, and a tower's legs.
     const TALL = { plant: 80, substation: 12, lagoons: 4 }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
@@ -257,7 +258,7 @@
     for (const q of props) if (SOLID[q.kind]) { const [w, d, h] = SOLID[q.kind], o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); blocks.push({ rings: [r], works: q.kind, x, z, w, depth: d, height: h }); if (BODY[q.kind]) { q.block = blocks[blocks.length - 1]; q.block.loose = true; } } // loose: a vehicle knocks it instead (islandflight.js collide)
     for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push(q.block = { rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10, loose: true }); }
     for (const q of props) if (q.kind === 'billboard') for (const e of [-2.2, 2.2]) { const x = q.x + e * Math.cos(q.yaw), z = q.z + e * Math.sin(q.yaw), r = corner(x, z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'post', x, z, w: .3, depth: .3, height: 6.4 }); }
-    return (C.works = { props, poles, sites, towers, blocks, byChunk, byLine, polesNear, ...wear });
+    return (C.works = { props, poles, sites, towers, blocks, byChunk, byLine, polesNear, reindex, ...wear });
   }
 
   /* -------------------------------------------------------------------------------------------------- the meshes of it */

@@ -898,6 +898,16 @@
     gl.activeTexture(gl.TEXTURE0);
     return {photos:array,leaves};
   }
+  /** ?roadworks: a small panel to lay the street one is on again, to put it back, to paint all of them anew, and to see it fail. For working on the roads, not for play. */
+  function roadPanel(d,roads,s,render,surface){
+    const RW=root.OzoneRoadWorks,run=RW.worker(()=>new Worker('islandworker.js'),4000,true),el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e;},box=el('div'),say=el('p');let job=null;
+    box.className='road-panel';box.style.cssText='position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:9;width:330px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:8px;border-radius:8px;background:#10201fdd;color:#fff;font:12px/1.35 system-ui';say.style.cssText='margin:2px 0 0;grid-column:1/-1;overflow-wrap:anywhere';say.setAttribute('role','status');
+    const here=()=>{const h=roads.linkAt(s.x,s.z);return h?h.link.roadId:null;},tell=(r,t0,what)=>{say.textContent=r.ok?what+': '+Math.round(performance.now()-t0)+' ms, revision '+roads.rev:'Left as it was: '+r.why+'.';return r;};
+    async function lay(back,fail){const id=here();if(!id){say.textContent='No street here.';return null;}job?.cancel();const t0=performance.now(),J=job=roads.stage({roads:[id],back},fail?q=>run({...q,fail:true}):null); /* one street is worked out in less than it takes to ask a worker; a whole city: d.roads.run */say.textContent='Working…';await J.done;return J===job?tell(roads.apply(J),t0,(back?'Put back ':'Laid again ')+id):null;}
+    const now=(f,what)=>()=>tell(f(),performance.now(),what),acts={again:['Lay this street again',()=>lay()],back:['As it was first',()=>lay(true)],undo:['Undo',now(()=>roads.undo(),'Taken back')],detail:['Paint and signs only',now(()=>roads.refresh(),'Painted')],full:['All from the start',now(()=>roads.full(),'All of it')],fail:['Let the worker fail',()=>lay(false,true)]};
+    for(const k in acts){const b=el('button',acts[k][0]);b.type='button';b.dataset.do=k;b.style.cssText='display:block;width:100%;min-height:30px;margin:0;padding:2px;font:inherit';b.onclick=acts[k][1];box.append(b);}box.append(say);d.append(box);
+    d.roads={roads,here,lay,run,say,render,surface};
+  }
   function renderer(gl,g,surface,images){
     function link(vertex,fragment){
       const prog=gl.createProgram();
@@ -964,9 +974,9 @@
     const {photos,leaves}=textures(gl,prog,atlas,images);
     // Non-city passes share the existing leaves binding for this unused sampler.
     gl.uniform1i(gl.getUniformLocation(prog,'cityPlan'),g.city?2:1);
-    const overlay=g.city?urbanOverlay(gl,g):null;
+    let overlay=g.city?urbanOverlay(gl,g):null;
     // Street life and night lighting (cityactivity.js) for a City Creator 2.0 city: none for Atlantic Harbour or an island.
-    const lampLight=g.city?lampOverlay(gl,g):null;
+    let lampLight=g.city?lampOverlay(gl,g):null;
     gl.uniform1i(gl.getUniformLocation(prog,'cityLight'),lampLight?3:1);
     // People and lamps stand on the sidewalk's kerb (islandtravel.js sample: footY), cars on the road (height).
     const life=g.city?.activity&&root.OzoneCityActivity?root.OzoneCityActivity.create(g,{height:surface.height,sampleY:(x,z)=>surface.sample(x,z).y,footY:(x,z)=>surface.sample(x,z).y}):null;
@@ -1636,6 +1646,16 @@
     }
     const grown=()=>!!kit&&kit.ready&&natural; // the kit's forest stands; until then, and with Detail off, the simple crowns do
     let natural=false;
+    /** What was drawn of the roads is to be drawn again (roadworks.js), within box [x0, z0, x1, z1]; only their paint and signs, everywhere, without. */
+    function relay(box){
+      const drop=(key,m)=>{if(m.vao){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);}if(m.parts)for(const q of m.parts){gl.deleteVertexArray(q.vao);gl.deleteBuffer(q.b);}cache.delete(key);};
+      const hit=(x,z,w,pad)=>x-pad<box[2]&&x+w+pad>box[0]&&z-pad<box[3]&&z+w+pad>box[1],SIDE={k:64,g:8,floor:8,rock:16,f:96,d:192};
+      for(const [key,m] of cache){const [kind,i,j]=key.split('/');if(!box){if(kind==='k')drop(key,m);continue;}
+        if(SIDE[kind]?hit(i*SIDE[kind],j*SIDE[kind],SIDE[kind],8):hit(...key.split(',').map(Number),8))drop(key,m);}
+      last='';if(!box)return;farKey='';previousSplit=null;kit?.renew?.(box);
+      for(const [id,m] of built){const [i,j]=id.slice(1).split('/').map(Number);if(id[0]==='p'&&hit(i*WK.CHUNK,j*WK.CHUNK,WK.CHUNK,12)||id[0]==='l'&&hit(i*WK.LINES,j*WK.LINES,WK.LINES,60))m.stale=true;}
+      if(overlay){gl.deleteTexture(overlay);overlay=urbanOverlay(gl,g);}if(lampLight){gl.deleteTexture(lampLight);lampLight=lampOverlay(gl,g);}bindTextures();
+    }
     function update(s,full){
       natural=full;
       const id=[full,grown(),s.mode,Math.floor(s.x/8),Math.floor(s.z/8),Math.floor(s.agl/16)].join('/');
@@ -1960,7 +1980,7 @@
     }
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;
+    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
   let activeDialog=null;
@@ -2095,7 +2115,16 @@
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
     const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0,ruin:play?.ruin||0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
-    d.travel={s,ctl,sync,surface}; // for the console and the browser checks
+    /** A road under one's feet, or wheels, has been laid again (roadworks.js): one goes with it. The ground first, then what is drawn, then who drives there. */
+    function relay(change){
+      if(change.kind==='detail'){render.relay(null);return;}
+      const deck=s.mode==='drive'&&!!s.felt?.deck,to=s.mode==='fly'?null:change.carry([s.x,s.z],{level:deck?1:0}),up=s.y-surface.sample(s.x,s.z).y;
+      surface.relay();render.relay(change.bounds);render.life?.relay();if(s.touring)ctl.tour([]);if(s.mode==='fly')return;
+      if(to){s.x=to.x;s.z=to.z;s.yaw+=to.turn;}
+      if(surface.blocked(s.x,s.z,.9)){const h=change.now.project([s.x,s.z],{use:'traffic',level:deck?1:0});if(h){let at=h.p;for(let k=0;k<30&&surface.blocked(...at,1);k++)at=change.now.at(h.link,(h.s+k*3)%h.link.len).p;[s.x,s.z]=at;}}
+      if(to||surface.sample(s.x,s.z).y+up>s.y+.01)s.y=surface.sample(s.x,s.z).y+up;ctl.rest();
+    }
+    d.travel={s,ctl,sync,surface,relay}; // for the console and the browser checks
     if(start){
       ctl.place(start.x,start.z,start.agl);
       s.yaw=start.yaw;s.pitch=start.pitch;
@@ -2600,6 +2629,9 @@
     const down=k=>+keys.has(k);
     // What the wheel, the tyres and the help are doing, for tuning: ?telemetry in the address, or ozone.driveRead = 1 on this device.
     const reads=/[?&]telemetry\b/.test(root.location?.search||'')||(()=>{try{return root.localStorage?.getItem('ozone.driveRead')==='1';}catch(e){return false;}})();
+    // The roads of this city, for whoever would lay one again (roadworks.js): the game's own, or, asked for in the address (?roadworks), one made here.
+    const roadsAsked=/[?&]roadworks\b/.test(root.location?.search||''),roads=play?.roads||(roadsAsked&&g.city&&root.OzoneRoadWorks?root.OzoneRoadWorks.open(g,{seed:p?.seed}):null);
+    if(roads){const off=roads.on({name:'picture',swap:relay});d.addEventListener('close',off,{once:true});if(roadsAsked)roadPanel(d,roads,s,()=>render,surface);}
     const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};
     function draw(time){
       if(!d.open)return;

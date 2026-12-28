@@ -151,5 +151,5 @@ test('two wrecks that meet share the blow; one that lands on another rests on it
 
 test('the page lets wrecks strike, buses stop for them, and a talk end when its person is struck', () => {
   const src = fs.readFileSync(path.join(__dirname, '../islandflight.js'), 'utf8'), life = fs.readFileSync(path.join(__dirname, '../cityactivity.js'), 'utf8');
-  assert.match(src, /PH\.cascade\(/); assert.match(src, /chat\.o\.struck/); assert.match(life, /ref\.o\.struck=true/); assert.match(life, /blockedAhead\(px-hz\*lane,pz\+hx\*lane,hx,hz,34/);
+  assert.match(src, /PH\.cascade\(/); assert.match(src, /chat\.o\.struck/); assert.match(life, /ref\.o\.struck=true/); assert.match(life, /blockedAhead\(X,Z,hx,hz,34/);
 });

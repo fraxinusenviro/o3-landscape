@@ -46,7 +46,7 @@
     vec3 world=pos;
     relief=kind==0?tree:vec4(0.,0.,-1.,0.);
     if(kind==0&&morph.y>0.)world.y+=tree.w*smoothstep(morph.x,morph.y,length(pos.xz-eye.xz));
-    colour=tint;data=params;
+    colour=tint;data=params;if(kind==14)weights=mat;
     if(marine>0.&&params.x>0.){
       float foam;
       vec4 swell=oceanWave(vec3(pos.x,0.,pos.z),vec3(0.,1.,0.),params.x,marine,foam);
@@ -268,13 +268,13 @@
       if(part==7.&&mat.w==3.)colour=SHIRT[(i+5)%8]*.8;
       if((part==5.||part==7.)&&(mat.w==9.||mat.w==4.))colour=tint;
       weights=vec4(mat.z,part>4.5&&part<7.5?mat.w==4.||mat.w==9.?.5:0.:mat.w,0.,0.);
-      if(species.y>99.5&&species.y<100.5)weights.x=0.; // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>19.5){
         // A light on the roof: flashing, one side and then the other, on a police car, an ambulance or a fire engine on call, slowly on a
         // tow or road truck at work; a taxi's sign is lit after dark.
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
+      if(part<29.5&&species.y>99.5&&species.y<100.5){weights.x=0.;relief.z=0.;} // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w)*step(tree.w,200.));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
     delta=world-eye;
@@ -311,6 +311,7 @@
   uniform sampler2D cityPlan;
   uniform vec3 cityBox;
   ${root.OzoneMidground.GLSL}
+  ${root.OzoneStreetMarks?'float hash(vec2 q);float noise(vec2 q);'+root.OzoneStreetMarks.GLSL+root.OzoneStreetMarks.NEAR:'vec4 streetMark(float k,vec2 m,vec2 h,float s,vec2 line,float a,float dir,vec3 p,vec3 view,float fp,float t,inout vec3 n,out float wet){wet=0.;return vec4(0.);}void nearRoad(inout vec3 c,inout vec3 n,vec3 p,float fp,float k){}void nearWalk(inout vec3 c,inout vec3 n,vec3 p,vec2 f,float fp,float k){}'}
   uniform vec3 eye,lens;
   // Ground contact and dipped beams for a driven wheeled vehicle.
   uniform vec4 carPose;  // x, ground y, z, body pitch
@@ -375,6 +376,10 @@
     if(kind==1)n=normalize(weights.xyz);
     if(kind==7||kind==10||kind==12||kind==13)n=normalize(data);
     if(kind==0&&relief.z>=0.)n=vec3(relief.x,sqrt(max(0.,1.-dot(relief.xy,relief.xy))),relief.y);
+    float cover=1.,wetness=0.;
+    if(kind==14){ // what lies on the road (streetmarks.js)
+      if(n.y<-.2)n=-n;vec2 half_=data.xy,fw=fwidth(delta.xz);vec4 q=streetMark(colour.z,colour.xy*half_,half_,data.z,normalize(weights.xy),weights.z,weights.w,p,view,max(length(dFdx(delta.xz)),length(dFdy(delta.xz))),clock,n,wetness);if(q.a<.01)discard;c=q.rgb;cover=q.a;
+    }
     vec3 flatN=n;bool water=false;float hollow=1.;
     bool finished=false;vec3 finishLight=vec3(0.);
     if(kind==0)c*=1.-max(0.,relief.z)*(nature>.5?smoothstep(90.,300.,length(delta))*.8:1.);
@@ -474,6 +479,7 @@
           float stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
           vec3 walk=vec3(.62,.61,.57),wn=vec3(0.,1.,0.);
           if(nature>.5&&bkOn>.5&&apron>0.)walk=skin(walk,4.,p.xz*vec2(1.7,-1.7)+17.*floor(p.xz/1.65),vec3(1.,0.,0.),vec3(0.,0.,-1.),wn,.4); // poured concrete, each flag its own pour
+          if(apron>0.&&d<30.)nearWalk(walk,wn,p,floor(p.xz/1.65),fp,1.);
           c=mix(c,walk*(.94+.1*macro-.3*seams+.19*curb)*(.92+.13*flag-stain),apron);walkN=(wn-vec3(0.,1.,0.))*apron;
         }
         float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
@@ -510,6 +516,7 @@
             float oil=exp(-pow((edge+1.9)/.25,2.))*noise(p.xz*.6);
             lane*=(1.-.38*crack)*(1.-.07*tyres*paved)*(1.-.12*oil*paved);
             lane=mix(lane,lane*.7,patchy*paved);
+            if(kind==0&&d<30.&&paved*road>.3){vec3 rn=vec3(0.,1.,0.);nearRoad(lane,rn,p,fp,paved*road);if(nature>.5)n=normalize(n+(rn-vec3(0.,1.,0.))*shoulder);}
           }
           if(ruin>0.&&kind==0){
             // RUIN (2.13): grass and moss come in from the verge and up through the cracks; the paint is nearly gone.
@@ -544,6 +551,7 @@
             paving=vec3(.53,.52,.48)*(.94+.1*macro)*(1.+.12*own*slabs)*(1.-spot)*(1.-.3*gap)*grit;
             if(bkOn>.5&&urban.g*(1.-road)>.01){vec3 pn=vec3(0.,1.,0.);paving=skin(vec3(.54,.52,.48),11.,p.xz*vec2(1.,-1.),vec3(1.,0.,0.),vec3(0.,0.,-1.),pn,.5)*(.94+.1*macro)*(1.-spot);n=normalize(mix(n,flatN+pn-vec3(0.,1.,0.),urban.g*(1.-road)));}
             else n=normalize(mix(n,flatN,urban.g));hollow=mix(hollow,1.,urban.g);
+            if(d<30.&&urban.g*(1.-road)>.05){vec3 wn=vec3(0.,1.,0.);nearWalk(paving,wn,p,floor(p.xz/2.4)+40.,fp,.9);n=normalize(n+(wn-vec3(0.,1.,0.))*urban.g*(1.-road));}
           }
           if(ruin>0.){float patchy=noise(p.xz*.07+41.)*.65+noise(p.xz*.5+9.)*.35,grow=ruin*smoothstep(.46,.7,patchy);paving=mix(paving*(1.-.2*ruin),mix(vec3(.21,.26,.11),vec3(.33,.33,.17),noise(p.xz*2.3))*det,grow*.85);}
           c=mix(c,paving,urban.g*(1.-road));
@@ -676,7 +684,7 @@
       c*=.89+.18*rib+.1*weights.y;
       light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
     }
-    if(carSize.w>0.&&(kind==0||kind==9||kind==13)){
+    if(carSize.w>0.&&(kind==0||kind==9||kind==13||kind==14)){
       vec3 offset=p-carPose.xyz;
       vec2 side=carSize.xy;
       float across=abs(dot(offset.xz,side)),along=dot(offset.xz,vec2(side.y,-side.x));
@@ -706,7 +714,8 @@
       if(bkGlass>0.)seen=mix(seen,mix(min(bkRefl,vec3(1.5))+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
     if(blast>0.)seen+=c*vec3(1.,.66,.34)*blast*(.25+.75*max(dot(flatN,view),0.))/(1.+.05*d*d);
-    frag=vec4(seen+glow*(1.-fogK*.8),1.);
+    if(wetness>0.){vec3 r=reflect(-view,n);r.y=abs(r.y);float fr=wetness*(.05+.8*pow(1.-max(dot(view,n),0.),3.5));seen=mix(seen,sky(normalize(r)),fr*(1.-fogK));cover=max(cover,fr);}
+    frag=vec4(seen+glow*(1.-fogK*.8),cover);
   }`;
   function treeShape(sides=7,far=false){
     // A single instanced mesh interpolates between tiered conifers and rounded crowns.
@@ -1852,9 +1861,9 @@
       for(const [,i,j] of want){
         const id='k/'+i+'/'+j;let m=cache.get(id);
         if(!m){if(made>=2)continue;made++;const r=surface.streetChunk(i,j,S),parts=[];
-          const slab=r.slab.length?make(r.slab,grid,false,false,true):null,paint=r.paint.length?make(r.paint,grid):null;
-          if(slab)parts.push(slab);if(paint)parts.push(paint);gl.bindVertexArray(null);
-          m={parts,slab,paint,ns:r.slab.length/T.STRIDE,np:r.paint.length/T.PROP_STRIDE};cache.set(id,m);}
+          const slab=r.slab.length?make(r.slab,grid,false,false,true):null,paint=r.paint.length?make(r.paint,grid):null,marks=r.marks&&r.marks.length?make(r.marks,grid):null;
+          if(slab)parts.push(slab);if(paint)parts.push(paint);if(marks)parts.push(marks);gl.bindVertexArray(null);
+          m={parts,slab,paint,marks,nm:marks?r.marks.length/T.PROP_STRIDE:0,ns:r.slab.length/T.STRIDE,np:r.paint.length/T.PROP_STRIDE};cache.set(id,m);}
         m.frame=frame;streets.push(m);
       }
     }
@@ -1991,6 +2000,10 @@
       if(streets.length){
         gl.uniform1i(U.kind,9);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
         for(const m of streets)if(m.paint){gl.bindVertexArray(m.paint.vao);gl.drawArrays(gl.TRIANGLES,0,m.np);}
+        // What lies on the road, into it: puddles, patches, holes, iron (streetmarks.js).
+        gl.uniform1i(U.kind,14);gl.polygonOffset(-2,-4);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
+        for(const m of streets)if(m.marks){gl.bindVertexArray(m.marks.vao);gl.drawArrays(gl.TRIANGLES,0,m.nm);}
+        gl.depthMask(true);gl.disable(gl.BLEND);
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
       if(tracks){

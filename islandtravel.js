@@ -1,9 +1,9 @@
 /* Continuous island travel. East is +x, north is -z. The camera and tile
  * sampler share one island-space surface, independent of Studio extent. */
 (function(root, factory) {
-  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'),require('./roadnet'),require('./roaddetail'));
-  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock,root.OzoneRoadNet,root.OzoneRoadDetail);
-})(typeof self==='object'?self:this,function(I,PW,NAV,RK,RN,DT){
+  if(typeof module==='object' && module.exports) module.exports=factory(require('./island'),require('./procworld'),require('./controls'),require('./islandrock'),require('./roadnet'),require('./roaddetail'),require('./streetmarks'));
+  else root.IslandTravel=factory(root.OzoneIsland,root.OzoneProcWorld,root.OzoneControls,root.OzoneIslandRock,root.OzoneRoadNet,root.OzoneRoadDetail,root.OzoneStreetMarks);
+})(typeof self==='object'?self:this,function(I,PW,NAV,RK,RN,DT,SM){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bin=(x,z)=>Math.floor(x/64)+65536*Math.floor(z/64);
@@ -370,8 +370,12 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       crossingMemo.set(id,at);return at;
     }
     const a0={};
+    // What lies on a street (streetmarks.js), worked out once for each.
+    let marked=new WeakMap();const marksOf=q=>{let L=marked.get(q);if(!L){L=SM.of(g.city.detail,q.link,{seed:g.city.detail.seed,height:(x,z)=>world.height(x,z)});marked.set(q,L);}return L;};
+    /** What lies on a street of the city, by its link: for whoever splashes through it. */
+    const marksOn=link=>{const q=streetRoads.find(q=>q.link===link);return q&&SM?marksOf(q):[];};
     function streetChunk(ci,cj,size){
-      const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
+      const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[],marks=[];
       const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
       const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27],blue:[.1,.27,.56]};
@@ -411,7 +415,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         // Paint: only on the stretch between the crossings, in this chunk.
         const sa=crossingAt(q,false),sb=crossingAt(q,true),from=(sa??0)+(sa!=null?3.6:0),to=q.len-((sb??0)+(sb!=null?3.6:0));
         const mid=s=>{const [x,z]=along(q,s);return inChunk(x,z);};
-        if(q.link){detailed(q,sa,sb,mid,stripe,dab,inChunk);continue;}
+        if(q.link){detailed(q,sa,sb,mid,stripe,dab,inChunk);if(SM)for(const m of marksOf(q)){const [x,z]=along(q,m.s);if(inChunk(x,z))SM.mesh(m,s=>along(q,s),(x,z)=>sample(x,z,a0).renderY,v=>marks.push(...v));}continue;}
         if(q.cls<2&&to>from)for(let s=from;s<to;s+=q.cls===0?2:9){
           if(!mid(s))continue;
           if(q.cls===0)for(const o of [-.13,.13])stripe(q,s,Math.min(to,s+2),o-.06,o+.06,'yellow');
@@ -439,13 +443,13 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           if(prev){const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}prev=cur;
         }
       }
-      return {slab:new Float32Array(slab),paint:new Float32Array(paint)};
+      return {slab:new Float32Array(slab),paint:new Float32Array(paint),marks:new Float32Array(marks)};
     }
     /** The paint of a street by the rules of its junctions (roaddetail.js): its lines up to where it is crossed, in one beat from street to street; the zebra;
      *  a bar where one stops, teeth where one gives way, nothing where one has the way; arrows on the wide ones; and the marks of its age. */
     function detailed(q,sa,sb,mid,stripe,dab,inChunk){
       const D=g.city.detail,[A,B]=q.arms,[b0,way]=q.beat,open=a=>!a?0:a.line!=null?a.line+.6:a.tight?a.cross+.5:0,start=open(A),to=q.len-open(B);
-      for(const p of D.paint(q.link)){const n=Math.max(1,Math.ceil((p.s1-p.s0)/2));if(mid((p.s0+p.s1)/2))for(let k=0;k<n;k++)stripe(q,p.s0+(p.s1-p.s0)*k/n,p.s0+(p.s1-p.s0)*(k+1)/n,p.o0,p.o1,p.kind);}
+      for(const p of D.paint(q.link)){if(SM&&(p.kind==='patch'||p.kind==='damp'))continue;const n=Math.max(1,Math.ceil((p.s1-p.s0)/2));if(mid((p.s0+p.s1)/2))for(let k=0;k<n;k++)stripe(q,p.s0+(p.s1-p.s0)*k/n,p.s0+(p.s1-p.s0)*(k+1)/n,p.o0,p.o1,p.kind);}
       if(q.link.surface!=='paved'||q.half<3.2)return;
       // from: how far in the beat's row a place is; a dash is drawn where the row's count says, cut off at the ends of this street.
       const dashes=(put)=>{const u0=way>0?b0+start:b0-to,u1=way>0?b0+to:b0-start;for(let k=Math.floor(u0/9)*9;k<u1;k+=9){const a=Math.max(k,u0),b=Math.min(k+3,u1);if(b-a<.25)continue;const s0=way>0?a-b0:b0-b,s1=way>0?b-b0:b0-a;if(mid(s0))put(s0,s1);}};
@@ -789,7 +793,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {get freeway(){return g.freeway||null;},relay,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    return {get freeway(){return g.freeway||null;},relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */

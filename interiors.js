@@ -29,7 +29,7 @@
   }; return P; };
   const start = (g, d, o) => IN.kit({ id: d.id, name: d.name, kind: d.kind, x: d.x, z: d.z, yaw: d.h, y: (d.y || 0), seed: (d.seed || 1) * 31 + 7, ...o });
   /** The way out: at the front wall's middle, z = 0. */
-  const front = (B, w = 2) => { B.M.face([[-w, -.1, .4], [w, -.1, .4], [w, 3.9, .4], [-w, 3.9, .4]], [1, 1, 1], 30 + IN.MAT.window, [0, 0, 2], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]]); B.link({ x: 0, z: -.75, label: 'Go out', to: 'out', r: 1.5 }); B.entry = { x: 0, z: -1.3, y: 0, yaw: 0 }; };
+  const front = (B, w = 2) => { B.solid(-w - 1, w + 1, .2, 4, -1, 6); B.M.face([[-w, -.1, .4], [w, -.1, .4], [w, 3.9, .4], [-w, 3.9, .4]], [1, 1, 1], 30 + IN.MAT.window, [0, 0, 2], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]]); B.link({ x: 0, z: -.75, label: 'Go out', to: 'out', r: 1.5 }); B.entry = { x: 0, z: -1.3, y: 0, yaw: 0 }; };
   const finish = (B) => { const P = B.done(), e = B.entry, [x, z] = P.world(e.x, e.z); P.entry = { x, z, y: P.y + (e.y || 0), yaw: (e.yaw || 0) + P.yaw }; return P; };
   const size = (d, w0, w1, d0, d1) => [clamp(d.w || w1, w0, w1), clamp(d.d || d1, d0, d1)];
 

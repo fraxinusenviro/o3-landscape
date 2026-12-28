@@ -46,6 +46,8 @@ games/
     models.js                reads art/models.bin, Codex's models as tools/pack-pigeon.py packs them
     shapes.js                shrines, robed figures, the pigeon and the things, as meshes made in code
     atlas.js                 the small map and the large one
+    explore.js               in at the doors that open and down below, and out again (rooms: ../../places.js, indoors.js, interiors.js, underworld.js; test/pigeonplaces.test.js)
+    wardrobe.js, garage.js   what a character and a vehicle can be made of (pure); workshop.js the two editors, off the lobby
     save.js                  saved games: autosaves, slots, files (pure over a storage)
     chase.js                 the wardens and those who follow: when they come, how they look for you (pure; test/pigeonanswer.test.js)
     strange.js               what happens as resonance goes up, and when (pure)

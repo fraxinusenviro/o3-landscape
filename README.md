@@ -94,6 +94,23 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.5.0: Pigeon City opened up
+
+- **Doors that open.** Some thirty ordinary buildings (cafés, bookshops, hotels, flats, offices, galleries, warehouses, workshops) can be walked into, and
+  so can eight landmarks: a cathedral, a city hall, a colosseum, a look-out tower, an observatory, a foundry, a container yard and a house with no
+  windows. A door that opens has a green awning and two lit lamps, a mark when one is near, and a place on both maps (`places.js`, `indoors.js`,
+  `interiors.js`, `games/pigeoncity/explore.js`; `test/pigeonplaces.test.js`). The street waits while one is inside; a game saved there is taken up on the doorstep.
+- **The underworld** (`underworld.js`). Under the same city: sewers along its streets, five subway stations with trains between them, old galleries, a
+  crypt, caves in karst, an underground river, a lake and a bunker; in by manholes, stations, a cave, a bunker's door and some of the landmarks.
+- **Characters and vehicles.** A workshop off the lobby dresses a figure (build, skin, hair, clothes, name) and alters a vehicle (paint, stance, wheels,
+  tuning), on a smaller cast of five and one's own (`workshop.js`, `wardrobe.js`, `garage.js`). A saved game can be gone on with as somebody else, in something else.
+- **Every new city is an island**; the choice of land is gone from the first screen. Older saves keep their land.
+- **Traffic** goes round corners by degrees and slows for them. **Parked cars** have bays let into the kerb, one each, and their lamps are out.
+- **Streets** (`streetmarks.js`): drains and catch basins with water running to them along the gutters, puddles, potholes, patches, iron covers, and people digging.
+- **Buildings**: rooms behind the windows, goods in the shops, blinds, curtains, and lamps at night; walls that stain, splash and are mended. Asphalt,
+  pavements, paving and ground cover have more to them close by, here and everywhere else the engine draws them.
+- **Sound** starts on an iPad: at the first touch, also with the silent switch on, and again after another app has had it (`audio.js`).
+
 ### 3.4.1
 
 - Two quick taps no longer zoom the page on an iPad, in Pigeon City, Deadfall and the list of games (`games/touch.js`); a button tapped twice still counts twice.

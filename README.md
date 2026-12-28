@@ -94,6 +94,10 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.4.1
+
+- Two quick taps no longer zoom the page on an iPad, in Pigeon City, Deadfall and the list of games (`games/touch.js`); a button tapped twice still counts twice.
+
 ### 3.4.0: the lore radar, jumping, and people who really do hit back
 
 - **Space**, or the Jump button over Sprint, jumps: 1.27 m up, walking or running, which clears a guardrail (0.76 m), the freeway's median and

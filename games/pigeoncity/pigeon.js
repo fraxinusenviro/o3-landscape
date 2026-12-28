@@ -7,20 +7,15 @@
  * its `play` option). Classic script; the pure parts are tested in test/pigeoncity.test.js. */
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else { root.PigeonCity = api; api.start(); } })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
-  /* Who one can be: six of the city's ordinary people, who are told more, and six of its odd ones, who do more damage. who: citizens.js CAST. */
+  /* Who one can be: three of the city's ordinary people, who are told more, two of its odd ones, who do more damage, and one whom one makes oneself
+   * (workshop.js). who: citizens.js CAST. (3.5: six, who can each be dressed as one likes, where there were twelve who could not.) */
   const PEOPLE = [
-    { id: 'realtor', who: 47, name: 'Simone Achterberg', say: 'Realtor. Has shown this street to eleven couples and will show it to you.' },
     { id: 'mechanic', who: 17, name: 'Winston Baptiste', say: 'Mechanic. Can hear what is wrong with you.' },
     { id: 'nonna', who: 26, name: 'Nonna Graziella', say: 'Retired. Knows everyone, forgives a few.' },
-    { id: 'newguy', who: 44, name: 'Theo Marchetti', say: 'New in town. Delighted by all of it.' },
-    { id: 'nights', who: 57, name: 'Ines Kovač', say: 'Works nights. Has seen what the pigeons do.' },
-    { id: 'deputy', who: 67, name: 'Deputy Navarro', say: 'Off duty. Technically.' },
+    { id: 'rat', who: 60, name: 'Nibs', odd: true, say: 'The mask is on loan. The whiskers are not.' },
+    { id: 'realtor', who: 47, name: 'Simone Achterberg', say: 'Realtor. Has shown this street to eleven couples and will show it to you.' },
     { id: 'bear', who: 63, name: 'Gerald', odd: true, say: 'A bear, or a man fully committed to being one.' },
-    { id: 'rat', who: 60, name: 'Nibs', odd: true, say: 'Rat, by conviction.' },
-    { id: 'butcher', who: 61, name: 'Uncle Merv', odd: true, say: 'That is just how his face goes.' },
-    { id: 'swamp', who: 59, name: 'Something', odd: true, say: 'From the lagoons. Damp, but willing.' },
-    { id: 'tall', who: 62, name: 'Tall Dennis', odd: true, say: 'Stands in doorways. Now also drives.' },
-    { id: 'ape', who: 65, name: 'Definitely Doug', odd: true, say: 'Unconfirmed. Please, no pictures.' },
+    { id: 'own', who: 44, name: 'Your own', say: 'Nobody yet. Start from any face in the city, and dress it.' },
   ];
   const RIDES = [
     { id: 'raptor', name: 'Raptor 4×4', say: 'Heavy. Wins most arguments.' }, { id: 'wrx', name: 'Subaru WRX STI', say: 'Fast. Corners are a suggestion.' },
@@ -90,15 +85,19 @@
     function city(kind) { if (!laid.has(kind)) { const q = line.then(() => (kind === 'story' ? lay(W.params(I, C)) : unseen())); q.catch(() => laid.delete(kind)); laid.set(kind, q); line = q.catch(() => {}); } return laid.get(kind); }
     function layOut() { $('cityNote').textContent = 'Laying out the streets…'; Promise.all([city('story'), city('new')]).then(() => { if (!busy) $('cityNote').textContent = $('resume').hidden ? 'Every city is an island. The story’s is always the same one.' : 'You can go on as somebody else, or in something else.'; }, (e) => { console.error(e); $('cityNote').textContent = 'A city fell over. Press to try again.'; }); }
 
-    /* the lobby: a dial, who, and what with */
+    /* the lobby: a dial, who, and what with; and the workshop, where both are changed */
+    const shop = root.PigeonWorkshop.create({ keep }), own = PEOPLE.find((q) => q.id === 'own'), mine = () => { const m = shop.own(); own.who = m.who; own.name = m.name || 'Your own'; own.odd = !!CZ.CAST[m.who].odd; own.say = m.name ? 'One of a kind.' : 'Nobody yet. Start from any face in the city, and dress it.'; }; mine();
+    const ridePic = (i, q) => { const d = shop.pic(q); i.style.backgroundImage = d ? 'url(' + d + ')' : ''; i.style.backgroundSize = d ? 'contain' : ''; i.style.backgroundPosition = d ? '50%' : RIDES.indexOf(q) / (RIDES.length - 1) * 100 + '% 50%'; };
     function cards(box, list, key, say, paint) {
       const set = (id, focus) => { pickd[key] = id; for (const b of box.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); } say.replaceChildren(...((q) => [el('b', '', q.name), doc.createTextNode(' ' + q.say)])(list.find((q) => q.id === id))); };
       for (const q of list) { const b = el('button', 'card'); b.type = 'button'; b.dataset.id = q.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', q.name); b.title = q.name; paint(b, q); b.onclick = () => { set(q.id); picked(); }; box.append(b); }
       box.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = list.findIndex((q) => q.id === pickd[key]); set(list[(i + d + list.length) % list.length].id, true); picked(); };
       const put = (id) => set(list.some((q) => q.id === id) ? id : list.some((q) => q.id === pickd[key]) ? pickd[key] : list[0].id); put(pickd[key]); return put;
     }
-    const beWho = cards($('people'), PEOPLE, 'who', $('whoSay'), (b, q) => { const c = el('canvas'); c.width = c.height = 144; b.append(c); if (q.odd) b.classList.add('odd'); CZ.face(c, q.who); });
-    const beIn = cards($('rides'), RIDES, 'ride', $('rideSay'), (b, q) => { const i = el('i', 'ride-pic'); i.style.backgroundPositionX = RIDES.indexOf(q) / (RIDES.length - 1) * 100 + '%'; b.append(i, el('span', '', q.name)); });
+    const beWho = cards($('people'), PEOPLE, 'who', $('whoSay'), (b, q) => { const c = el('canvas'); c.width = c.height = 144; b.append(c); if (q.odd && q.id !== 'own' && !shop.pic(q)) b.classList.add('odd'); shop.face(c, q); if (q.id === 'own' && !shop.pic(q)) b.classList.add('blank'); });
+    $('dress').onclick = () => { const q = PEOPLE.find((p) => p.id === pickd.who); shop.person(q, () => { mine(); const b = $('people').querySelector('[data-id=' + q.id + ']'); b.classList.toggle('odd', !!q.odd && q.id !== 'own' && !shop.pic(q)); b.classList.toggle('blank', q.id === 'own' && !shop.pic(q)); b.title = q.name; b.setAttribute('aria-label', q.name); shop.face(b.querySelector('canvas'), q); beWho(q.id); picked(); }); };
+    const beIn = cards($('rides'), RIDES, 'ride', $('rideSay'), (b, q) => { const i = el('i', 'ride-pic'); ridePic(i, q); b.append(i, el('span', '', q.name)); });
+    $('tune').onclick = () => { const q = RIDES.find((r) => r.id === pickd.ride); shop.vehicle(q, () => { ridePic($('rides').querySelector('[data-id=' + q.id + '] .ride-pic'), q); }); };
     const wild = $('wild'), knob = $('knob'), svg = knob.querySelector('svg'), ticks = svg.querySelector('.ticks');
     for (let i = 0; i <= 20; i++) { const t = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); t.setAttribute('d', 'M0-101V' + (i % 5 ? -97 : -94)); t.setAttribute('transform', 'rotate(' + (-120 + i * 12) + ')'); ticks.append(t); }
     function turn(n) {
@@ -111,7 +110,7 @@
     let held = null; svg.onpointerdown = (e) => { held = e.pointerId; svg.setPointerCapture(held); aim(e); e.preventDefault(); wild.focus({ preventScroll: true }); }; svg.onpointermove = (e) => { if (e.pointerId === held) aim(e); }; svg.onpointerup = svg.onpointercancel = () => { held = null; picked(); };
     turn(pickd.wild);
     /** As whom, in what and how unhinged a kept game was last played: chosen beforehand, and still to be changed. */
-    const as = (g) => { beWho(g.who); beIn(g.ride); if (Number.isFinite(g.wild)) turn(g.wild); };
+    const as = (g) => { shop.take(g); mine(); beWho(g.who); beIn(g.ride); if (Number.isFinite(g.wild)) turn(g.wild); };
     const buttons = [$('go'), $('free'), $('random'), $('resume')];
     let chosen = null; // the kept game that Continue goes on with; null: the last one
     const onward = () => (chosen && saves.get(chosen) ? chosen : (saves.latest() || {}).id); { const g = saves.latest(); if (g && g.when > pickd.when) as(saves.get(g.id)); }
@@ -123,7 +122,7 @@
     }
     async function begins(b, mode, game) {
       if (b.disabled) return; chosen = null; for (const q of buttons) q.disabled = true; busy = true; root.OzoneAudio?.start?.(); $('cityNote').textContent = 'Laying out the streets…';
-      try { const kind = kindOf(mode), q = game && mode !== 'story' ? await lay(game.params) : await city(kind); if (!game || mode === 'story') laid.delete(kind); await root.PigeonNursery; await Promise.race([root.PigeonModels.load(), new Promise((ok) => setTimeout(ok, 12000))]); $('cityNote').textContent = 'Opening the gates…'; await new Promise((ok) => root.requestAnimationFrame(() => setTimeout(ok, 30))); enter({ ...q, mode, game }); $('lobby').hidden = true; } catch (e) { console.error(e); laid.delete(kindOf(mode)); lobby(true); $('cityNote').textContent = 'That city would not open: ' + e.message + ' Press to try again.'; }
+      try { const kind = kindOf(mode), q = game && mode !== 'story' ? await lay(game.params) : await city(kind); if (!game || mode === 'story') laid.delete(kind); await root.PigeonNursery; await Promise.race([root.PigeonModels.load(), new Promise((ok) => setTimeout(ok, 12000))]); $('cityNote').textContent = 'Opening the gates…'; const cast = await shop.dress(PEOPLE.find((q) => q.id === pickd.who)).catch((e) => { console.error(e); CZ.dress(null); return PEOPLE.find((q) => q.id === pickd.who).who; }); await new Promise((ok) => root.requestAnimationFrame(() => setTimeout(ok, 30))); enter({ ...q, mode, game, cast }); $('lobby').hidden = true; } catch (e) { console.error(e); laid.delete(kindOf(mode)); lobby(true); $('cityNote').textContent = 'That city would not open: ' + e.message + ' Press to try again.'; }
     }
     $('go').onclick = () => { const b = $('go'); if (!b.dataset.sure && !saves.shelve('story')) { b.dataset.sure = 1; b.textContent = 'Replace the last story?'; $('cityNote').textContent = 'All three slots are full. Press again to begin anew, or free one under Saved games.'; return; } delete b.dataset.sure; begins(b, 'story'); }; $('random').onclick = () => begins($('random'), 'random'); $('free').onclick = () => begins($('free'), 'free');
     const load = (id) => { const g = saves.get(id); if (g) begins($('resume'), g.mode, g); }; $('resume').onclick = () => { const id = onward(); if (id) load(id); };
@@ -143,13 +142,13 @@
       for (let k = 0; k < H.length; k++) { const l = Math.max(.6, Math.min(1.4, 1 + ((H[k + 1] || 0) - (H[k - 1] || 0)) * .6 / cell)), q = sea[k] ? [38, 84, 98] : [82 * l, 104 * l, 82 * l]; for (let a = 0; a < 3; a++) im.data[4 * k + a] = q[a]; im.data[4 * k + 3] = 255; }
       x.putImageData(im, 0, 0); return c;
     }
-    function enter({ p, g, mode, game }) {
+    function enter({ p, g, mode, game, cast }) {
       const me = PEOPLE.find((q) => q.id === pickd.who), ride = RIDES.find((q) => q.id === pickd.ride), mood = C.vibe(pickd.wild, g.city.settings);
       Object.assign(g.city.settings, mood); Object.assign(p.island.city, mood); g.city.name = 'Pigeon City'; picked();
       const S = Score.create({ lean: me.odd ? LEAN.odd : LEAN.plain }), now = () => root.performance.now() / 1000; let hud = null, after = null; if (game) S.unpack(game.score);
-      const place = Play.ready({ g, mode, seed: mode === 'story' ? 1 : p.seed, I, isle: !game || !!game.isle }), picture = chart(g), sky = mode === 'story' ? MORNINGS[Math.floor(Math.random() * MORNINGS.length)] : skyFor(pickd.wild, Math.random()), run = Play.create({ root, sky, cast: me.who, place, S, game, ground: picture, keep, saves, me, ride, wild: pickd.wild, params: mode === 'story' ? null : p, begin: (surface) => begin(g, surface) });
+      const place = Play.ready({ g, mode, seed: mode === 'story' ? 1 : p.seed, I, isle: !game || !!game.isle }), picture = chart(g), sky = mode === 'story' ? MORNINGS[Math.floor(Math.random() * MORNINGS.length)] : skyFor(pickd.wild, Math.random()), run = Play.create({ root, sky, cast, place, S, game, ground: picture, keep, saves, me, ride, wild: pickd.wild, made: () => shop.give(me.id, ride.id), params: mode === 'story' ? null : p, begin: (surface) => begin(g, surface) });
       const play = Object.assign(run.hooks, {
-        cast: me.who, vehicle: ride.id, sky, driveLayout: keep.get('steer', 'stick'), lane: (surface, s, life) => lane(g, surface, s, life), menu: () => hud && hud.menu(true),
+        cast, vehicle: ride.id, fitted: (id, spec) => (shop.changed(id) ? root.PigeonGarage.spec(id, spec, shop.fit(id)) : spec), built: (id, parts, spec) => (shop.changed(id) ? root.PigeonGarage.build(id, parts, spec, shop.fit(id)) : parts), sky, driveLayout: keep.get('steer', 'stick'), lane: (surface, s, life) => lane(g, surface, s, life), menu: () => hud && hud.menu(true),
         on(type, e) {
           let r = null;
           if (type === 'hits') { r = S.hits(e.hits.map((h) => { const k = h.kind === 'person' ? CZ.of(h.variant || 0) : -1, o = k >= 0 && CZ.CAST[k] && CZ.CAST[k].odd ? CZ.CAST[k].kind : null; return o ? { ...h, odd: o } : h; }), { by: e.by, t: now() }); run.hooks.hits(e.hits, e.by); }

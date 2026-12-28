@@ -1,0 +1,36 @@
+/* node --test test/pigeonlooks.test.js — Pigeon City's wardrobe and garage (3.5): whoever is dressed is still a figure of twelve bones, whatever is bolted on is still a vehicle, and a look out of a file can do no harm. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+const W = require('../games/pigeoncity/wardrobe.js'), G = require('../games/pigeoncity/garage.js'), Z = require('../citizens.js'), PD = require('../planetdrive.js');
+const b = fs.readFileSync(path.join(root, 'library/people.bin')), H = Z.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), CAST = [17, 26, 60, 47, 63, 44];
+const top = (l) => { let y = 0; for (let i = 1; i < l.verts.length; i += 13) y = Math.max(y, l.verts[i]); return y; };
+
+test('a look, or a fit, out of a file: only what belongs, within its bounds', () => {
+  const a = W.tidy({ tall: 99, broad: 'x', head: null, top: 'red', hair: '#AABBCC', cap: 'anvil', back: 'cape', evil: 1 }); assert.equal(a.tall, W.SIZES.tall[1]); assert.equal(a.broad, 1); assert.equal(a.top, null); assert.equal(a.hair, '#aabbcc'); assert.equal(a.cap, ''); assert.equal(a.back, 'cape'); assert.ok(!('evil' in a));
+  for (const bad of [null, 7, 'x', []]) { assert.ok(W.plain(bad)); assert.ok(G.plain(bad)); } assert.ok(W.plain({ hat: '#ff0000' }), 'a colour for a hat nobody wears'); assert.ok(!W.plain({ cap: 'cone' })); assert.ok(G.plain({ kit: '#ff0000' }) && !G.plain({ roof: 'sofa' })); assert.equal(G.tidy({ lift: -4 }).lift, 0);
+});
+test('everyone can wear everything: whole meshes, tied to bones that are there, with colours that are in the strip', () => {
+  const all = [...W.HATS.map((q) => ({ cap: q[0] })), ...W.GLASSES.map((q) => ({ eyes: q[0] })), ...W.BACKS.map((q) => ({ back: q[0] })), ...W.EXTRAS.map((q) => ({ neck: q[0] }))];
+  for (const k of CAST) { const p = H.people[k]; for (const L of all) { const t = W.tailor(p, L, Z.GUEST); assert.equal(t.lods.length, 3); for (const l of t.lods) { assert.equal(l.index.length % 3, 0); assert.ok(l.verts.length / 13 < 65536); assert.ok(l.index.every((i) => i < l.verts.length / 13));
+    for (let i = 0; i < l.verts.length; i += 13) { for (let j = 0; j < 13; j++) assert.ok(Number.isFinite(l.verts[i + j]), JSON.stringify(L)); const n = Math.hypot(l.verts[i + 6], l.verts[i + 7], l.verts[i + 8]); assert.ok(n > .8 && n < 1.2, JSON.stringify(L) + ' ' + n); assert.ok(l.verts[i + 5] === Z.GUEST && l.verts[i + 10] % 16 < 12 && l.verts[i + 10] / 16 < 12 && l.verts[i + 4] <= 1); } } } }
+  const bare = top(H.people[17].lods[0]); assert.ok(top(W.tailor(H.people[17], { cap: 'cone' }, 70).lods[0]) > bare + .25); assert.equal(W.strip({}).length, W.CELLS);
+});
+test('taller, broader, rounder, with more of a head, and still standing on the ground with its joints in order', () => {
+  for (const k of CAST) { const p = H.people[k]; for (const L of [{ tall: 1.16 }, { tall: .86 }, { broad: 1.28 }, { belly: 1 }, { head: 1.5 }, { tall: 1.16, broad: 1.28, belly: 1, head: 1.5 }]) { const t = W.tailor(p, L, 70), B = Z.body(t, 70); assert.equal(B.length, 16); assert.ok(B.every(Number.isFinite)); assert.ok(t.ankle[1] < t.knee[1] && t.knee[1] < t.hip[1] && t.hip[1] < t.shoulder[1] && t.shoulder[1] < t.neck[1]); let low = 1; for (let i = 1; i < t.lods[0].verts.length; i += 13) low = Math.min(low, t.lods[0].verts[i]); assert.ok(low > -.03 && low < .04, String(low)); } assert.ok(W.tailor(p, { tall: 1.16 }, 70).height > p.height * 1.1); }
+});
+test('dyes keep to what they are for', () => {
+  const S = 64, p = H.people[17], px = new Uint8ClampedArray(S * S * 4).fill(120), M = W.map(p, px, S); assert.ok(new Set(M).size >= 4); const q = px.slice(); W.dye(q, S, M, { top: '#ff0000' }); let hit = 0; for (let k = 0; k < S * S; k++) { const same = q[k * 4] === px[k * 4] && q[k * 4 + 1] === px[k * 4 + 1]; if (M[k] === 1) { assert.ok(q[k * 4] > 180 && q[k * 4 + 1] < 60); hit++; } else assert.ok(same); } assert.ok(hit > 100);
+  assert.ok(W.map(H.people[63], px, S, 2).every((v) => v === 0 || v === 4), 'a bear is fur all over');
+});
+test('the guest is one more in the citizens, and nobody else', async () => { Z.dress({ height: 1 }, { width: 512 }); const F = await Z.figure(Z.GUEST); assert.equal(F.cell, 512); assert.equal(F.person.height, 1); Z.dress(null); assert.equal(Z.GUEST, Z.CAST.length); for (let i = 0; i < 4000; i++) assert.ok(Z.cast(i / 4000, { mayhem: 100 }) < Z.GUEST); });
+
+/** A box of a car: painted above, tyres below, as travelParts() gives one. */
+const car = (S) => { const v = [], tri = (P, c, m) => { for (const p of P) v.push(...p, ...c, 0, 1, 0, ...m); }, w = S.half[0], l = S.half[1]; for (const y of [.5, 1.5]) for (const [A, B, C] of [[[-w, y, -l], [w, y, -l], [w, y, l]], [[-w, y, -l], [w, y, l], [-w, y, l]]]) tri([A, B, C], S.paint, [.9, 90, .26, 0]); tri([[0, 1, 0], [.1, 1, 0], [0, 1, .1]], [.05, .08, .1], [1.4, 160, .85, 0]); return { body: new Float32Array(v), wheels: [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => ({ c: [x * S.TR / 2, S.WR, z * S.WB / 2], data: new Float32Array([0, S.WR, 0, .6, .6, .6, 0, 1, 0, 1, 55, .5, 0]) })) }; };
+test('every vehicle takes everything: whole triangles, the wheels on the ground, the body higher by as much as the numbers say', () => {
+  for (const id of ['raptor', 'wrx', 'atv']) { const S = PD.SPECS[id], P = car(S), all = [...G.ROOFS.map((q) => ({ roof: q[0] })), ...G.NOSES.map((q) => ({ nose: q[0] })), ...G.TAILS.map((q) => ({ tail: q[0] })), ...G.PATTERNS.map((q) => ({ pattern: q[0], paint: '#ff0000' })), ...G.FINISHES.map((q) => ({ finish: q[0] })), { lift: .3, wheel: 1.3 }];
+    for (const L of all) { const B = G.build(id, P, S, L), T = G.spec(id, S, L); assert.equal(B.body.length % 39, 0); assert.ok(B.body.every(Number.isFinite), JSON.stringify(L)); for (const w of B.wheels) { let y = 0; for (let i = 1; i < w.data.length; i += 13) y = Math.max(y, w.data[i]); assert.ok(Math.abs(y - w.c[1]) < 1e-5, 'a wheel off the ground'); } const up = T.eye[1] - S.eye[1]; let low = 9; for (let i = 1; i < P.body.length; i += 13) low = Math.min(low, B.body[i]); assert.ok(Math.abs(low - .5 - up) < 1e-5); if (T.rider) assert.ok(Math.abs(T.rider.hip[1] - S.rider.hip[1] - up) < 1e-9); } }
+});
+test('paint goes on the paint, stripes have clean edges, and a set-up changes how it drives by a little', () => {
+  const S = PD.SPECS.wrx, P = car(S), B = G.build('wrx', P, S, { paint: '#ff0000', pattern: 'stripes', second: '#00ff00', tint: 'gold' }), area = {}; for (let i = 0; i < B.body.length; i += 39) { const q = (k, j) => B.body[i + k * 13 + j], a = Math.abs((q(1, 0) - q(0, 0)) * (q(2, 2) - q(0, 2)) - (q(2, 0) - q(0, 0)) * (q(1, 2) - q(0, 2))) / 2, c = [3, 4, 5].map((j) => q(0, j).toFixed(2)).join(); area[c] = (area[c] || 0) + a; }
+  assert.ok(Math.abs(area['0.00,1.00,0.00'] - 2 * .44 * S.half[1] * 2) < .01, 'two stripes of 22 cm the length of it, on both decks'); assert.ok(area['0.55,0.36,0.08'] > 0); assert.ok(!Object.keys(area).includes('0.05,0.08,0.10'));
+  const T = G.spec('wrx', S, { setup: 'sprint' }); assert.ok(T.top > S.top && T.grip < S.grip && T.top < S.top * 1.2); assert.deepEqual(G.spec('wrx', S, {}), S); assert.ok(S.eye[1] === PD.SPECS.wrx.eye[1]);
+});

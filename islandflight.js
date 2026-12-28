@@ -2279,15 +2279,15 @@
     // The vehicle and its rider are kept between trips (and the rider is the globe's Figure until one is chosen here).
     const store=play?{get(k){return {'ozone.islandVehicle':play.vehicle,'ozone.islandSeeWalker':'1'}[k]||null;},set(){}}:{get(k){try{return root.localStorage?.getItem(k);}catch(e){return null;}},set(k,v){try{root.localStorage?.setItem(k,v);}catch(e){/* not kept */}}};
     function selectVehicle(id){
-      const spec=fleet?.SPECS[id];
-      if(!spec)return;
+      const made=fleet?.SPECS[id];
+      if(!made)return;const spec=play?.fitted?play.fitted(id,made):made; // as its owner has had it changed (3.5)
       const was=s.vehicle;s.vehicle=spec;s.vehicleId=id;vehicleSelect.value=id;store.set('ozone.islandVehicle',id);
       if(s.mode==='drive'){s.y=surface.sample(s.x,s.z,{from:surface.freeway&&was?s.y-was.eye[1]:undefined}).y+spec.eye[1];s.eyeY=null;s.speed=0;s.steer=0;}
       $('.rider-picker').hidden=!spec.rider||!riderSelect.options.length;
       vehicleError='Loading '+spec.name+'…';
       fleet.travelParts(id).then(parts=>{
         if(!d.open)return;
-        render.vehicleMesh(id,parts);
+        render.vehicleMesh(id,play?.built&&!parts.walker?play.built(id,parts,made):parts);
         if(s.vehicleId===id)vehicleError='';
       }).catch(e=>{if(s.vehicleId!==id)return;vehicleError='Could not load '+spec.name;});
       if(spec.rider)s.riderModel();

@@ -12,10 +12,11 @@
  *   OzoneCitizens.actor(tone, seed)         → someone in a conversation (2.7); act(actor, dt, { speaking, sit }) → how they hold themselves
  *                                             now (uTalk): a sway that never stops, and hands that talk; cue(actor, topic) → an answer to it
  *   OzoneCitizens.shot(who, band)           → where the eye goes so that they fill the picture above the card
+ *   OzoneCitizens.dress(person, picture)    → one more of them, GUEST, for a game's own player (3.5)
  *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, face(canvas, k) */
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCitizens = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
-  const VERTEX = 13, PART = 30;
+  const VERTEX = 13, PART = 30, GUEST = 70; // the guest (3.5): after everybody in the file, one more whom a game has dressed itself (dress()); nobody on the street is given it
   // sex (which first names suit; - either), the clothes' colour, kind: '' anyone, r dressed for outdoors, b no shirt on, l a sheriff, or an odd one's name
   const CAST = ('m grey|f white|m navy|m black|f grey|m red|f white|m navy|f orange|m green|m blue|m navy|f cream|f cream|f black|m khaki|m grey|m blue|m cream|m green|m navy r|f green|f grey|m red|m white|f white|f black|m navy|m black|f black|' +
     'f grey|f pink|f black|m khaki b|m blue r|m grey r|m green r|m green|m white|- blue|m grey r|m navy|m blue|m navy|m green|f green|f black|f blue|f green|f grey|f green|f blue|f green|m black r|m green r|m green r|f brown r|f black|f green r|' +
@@ -66,11 +67,14 @@
     return H;
   }
   /** What the shader is told of one: its joints (hip, knee; ankle, neck; shoulder, elbow), how far out the shoulder is, height, bearing. */
-  const body = (p, k) => new Float32Array([...p.hip, ...p.knee, ...p.ankle, ...p.neck, ...p.shoulder, ...p.elbow, .102 * p.height, p.height, (CAST[k] && CAST[k].odd && CAST[k].odd.style) || 0, 0]);
+  const body = (p, k) => new Float32Array([...p.hip, ...p.knee, ...p.ankle, ...p.neck, ...p.shoulder, ...p.elbow, .102 * p.height, p.height, p.style || (CAST[k] && CAST[k].odd && CAST[k].odd.style) || 0, 0].map((v, i) => (i === 12 && p.wide ? p.wide : v)));
 
-  let bytes = null; const pics = {};
+  let bytes = null, turn = 0; const pics = {};
   const image = (src) => (pics[src] = pics[src] || new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { delete pics[src]; rej(new Error('no picture ' + src)); }; im.src = src; }));
   const read = () => { if (!bytes) { bytes = fetch('library/people.bin').then((r) => { if (!r.ok) throw new Error('people.bin ' + r.status); return r.arrayBuffer(); }).then(decode); bytes.catch(() => { bytes = null; }); } return bytes; };
+  let guest = null;
+  /** Somebody of a game's own, as one more of them, from the next load() on: a person as decode() gives them, and their picture, a square canvas. null: nobody. */
+  const dress = (person, picture) => { guest = person ? { person, picture } : null; };
   /** → { on, people: [{ body, lods: [make's] }], tex }: make(verts, index) builds a level's buffers. */
   function load(gl, make, low) {
     const P = { on: false, people: [], tex: null }; if (typeof fetch === 'undefined' || typeof Image === 'undefined') return P;
@@ -78,29 +82,32 @@
       const n = H.people.length, sheets = await Promise.all(Array.from({ length: Math.ceil(n / H.sheet) }, (_, i) => image('library/people_' + i + '.jpg'))); if (gl.isContextLost()) return;
       const small = low || root.matchMedia && root.matchMedia('(pointer:coarse)').matches, S = small ? 256 : 384, T = gl.TEXTURE_2D_ARRAY, cv = document.createElement('canvas'); cv.width = cv.height = S;
       const g = cv.getContext('2d', { willReadFrequently: true }), kept = (f) => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); f(); gl.bindTexture(T, was); }, tex = gl.createTexture(); g.imageSmoothingQuality = 'high';
-      kept(() => { gl.bindTexture(T, tex); gl.texStorage3D(T, Math.floor(Math.log2(S)) + 1, gl.RGBA8, S, S, n); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); });
+      kept(() => { gl.bindTexture(T, tex); gl.texStorage3D(T, Math.floor(Math.log2(S)) + 1, gl.RGBA8, S, S, n + 1); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); });
       for (let l = 0; l < n; l++) {
         const im = sheets[Math.floor(l / H.sheet)], k = l % H.sheet, c = im.width / H.across; g.drawImage(im, (k % H.across) * c, Math.floor(k / H.across) * c, c, c, 0, 0, S, S); const a = g.getImageData(0, 0, S, S).data;
         kept(() => { gl.bindTexture(T, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, l, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer)); });
         if (l % 5 === 4) { await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(tex)) return; }
       }
+      const G = guest; if (G) { g.drawImage(G.picture, 0, 0, S, S); const a = g.getImageData(0, 0, S, S).data; kept(() => { gl.bindTexture(T, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, n, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer)); }); }
       kept(() => { gl.bindTexture(T, tex); gl.generateMipmap(T); });
       // Whoever is talked to is seen from a metre off: their picture whole, in an array of one (a layer past the last is the last).
-      let near = -1, close = null;
-      P.closeup = (k) => {
-        if (k !== near) {
-          const C = H.cell, im = sheets[Math.floor(k / H.sheet)], q = k % H.sheet, c = document.createElement('canvas'); c.width = c.height = C; c.getContext('2d').drawImage(im, (q % H.across) * C, Math.floor(q / H.across) * C, C, C, 0, 0, C, C);
+      // Three are kept: whoever one plays, and those one fights, are drawn in the same picture.
+      const seen = []; P.closeup = (k) => {
+        let it = seen.find((q) => q.k === k), close = it && it.close;
+        if (!it) {
+          it = seen.length < 3 ? null : seen.sort((a, b) => a.at - b.at).shift(); close = it && it.close;
+          const C = H.cell, im = sheets[Math.floor(k / H.sheet)], q = k % H.sheet, c = document.createElement('canvas'); c.width = c.height = C; if (k === GUEST && G) c.getContext('2d').drawImage(G.picture, 0, 0, C, C); else c.getContext('2d').drawImage(im, (q % H.across) * C, Math.floor(q / H.across) * C, C, C, 0, 0, C, C);
           kept(() => { if (!close) { close = gl.createTexture(); gl.bindTexture(T, close); gl.texStorage3D(T, Math.floor(Math.log2(C)) + 1, gl.RGBA8, C, C, 1); for (const [p, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(T, p, v); } gl.bindTexture(T, close);
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, 0, C, C, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); }); near = k;
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, 0, C, C, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); }); it = { k, close }; seen.push(it);
         }
-        return close;
+        it.at = ++turn; return close;
       };
-      P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
+      P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); if (G) P.people[GUEST] = { body: body(G.person, GUEST), height: G.person.height, lods: G.person.lods.map((l) => make(l.verts, l.index)) }; P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
     }).catch((e) => console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)));
     return P;
   }
   /** One of them to paint without GL (games/pigeoncity/photo.js). → a promise of { person, image, x, y, cell }: their picture's place in the sheet. */
-  const figure = (k) => read().then((H) => image('library/people_' + Math.floor(k / H.sheet) + '.jpg').then((im) => { const q = k % H.sheet, cell = im.width / H.across; return { person: H.people[k], image: im, x: (q % H.across) * cell, y: Math.floor(q / H.across) * cell, cell }; }));
+  const figure = (k) => (k === GUEST && guest) ? Promise.resolve({ person: guest.person, image: guest.picture, x: 0, y: 0, cell: guest.picture.width }) : read().then((H) => image('library/people_' + Math.floor(k / H.sheet) + '.jpg').then((im) => { const q = k % H.sheet, cell = im.width / H.across; return { person: H.people[k], image: im, x: (q % H.across) * cell, y: Math.floor(q / H.across) * cell, cell }; }));
   /** The face of k on the conversation card: once its picture is read. → a promise of whether it was drawn. */
   function face(canvas, k) {
     canvas.ozFace = k; // a picture that comes late is not drawn over the next one's card
@@ -247,5 +254,5 @@
     if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
     q.z+=gSway*smoothstep(0.,uBody[0].y,q.y);
   }`;
-  return { CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
+  return { GUEST, dress, CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
 });

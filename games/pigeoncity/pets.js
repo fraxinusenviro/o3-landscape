@@ -33,14 +33,14 @@
   const puff = (() => { let m = null; return () => { if (m) return m; const M = WK.maker(), S = BM.sculpt([[0, .3, 0, .42], [.4, .35, .1, .3], [-.36, .3, .16, .33], [.05, .62, -.1, .3], [-.1, .3, -.4, .28]].map(([x, y, z, r]) => ({ a: [x, y, z], b: [x, y, z], ra: r, rb: r, k: .12 })), .13); M.at(0, 0, 0, 0); for (let i = 0; i < S.P.length; i += 3) M.V.push(S.P[i], S.P[i + 1], S.P[i + 2], S.N[i], S.N[i + 1], S.N[i + 2], .5, .62, .2, 10 + BK.SKIN.paint, 0, 0, 1); for (const i of S.I) M.I.push(i); return (m = M.mesh()); }; })();
 
   function create(o) {
-    const { movers, rnd } = o, list = [], drop = (m) => { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); }, add = (m) => { movers.push(m); return m; }, sound = (n) => { const A = root.OzoneAudio; if (A && A.effect) A.effect(n); }, bits = []; let clock = 0, told = 0, met = 0, wanted = null, hello = null, sorted = null;
+    const { movers, rnd } = o, list = [], drop = (m) => { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); }, add = (m) => { movers.push(m); return m; }, sound = (n, of) => { const A = root.OzoneAudio; if (A && A.effect) A.effect(n, of); }, bits = []; let clock = 0, told = 0, met = 0, wanted = null, hello = null, sorted = null;
     const out = () => list.filter((p) => p.out), P = { list, GOOD, can, asked, parted, tick, marks, pack, panel, reset, release, call, get out() { return out(); }, has: (k) => list.some((p) => p.out && p.kind === k) };
     /** May this one be asked? There is only so much room at home. */
     function can() { return list.length < HOME; }
     function asked(key) { if (key && key.beast && can()) wanted = key; }
     function parted(key) {
       if (!wanted || key !== wanted) return; const k = wanted; wanted = null; const q = k.prop, who = k.who || {}, p = { kind: k.beast, u: k.u || 0, name: who.name || 'Somebody', home: [+q.x.toFixed(1), +q.z.toFixed(1)], x: q.x, z: q.z, yaw: q.yaw || 0, out: false }; if (o.render.take) o.render.take({ prop: q, i: 0 });
-      list.push(p); const room = out().length < MOST; if (room) p.out = true; settle(); sound('pet'); const G = GOOD[p.kind]; o.adopted({ ...p, title: p.name + ' comes along', say: (room ? '' : 'Three are walking with you already, so ' + p.name + ' waits at home. ') + G.say }); o.save();
+      list.push(p); const room = out().length < MOST; if (room) p.out = true; settle(); sound('pet', p.kind); const G = GOOD[p.kind]; o.adopted({ ...p, title: p.name + ' comes along', say: (room ? '' : 'Three are walking with you already, so ' + p.name + ' waits at home. ') + G.say }); o.save();
     }
     /** It walks with one, or it waits at home. → whether it could be done. */
     function call(p, on) { if (on === !!p.out) return true; if (on && out().length >= MOST) return false; p.out = on; if (on && o.s) { p.x = NaN; } settle(); o.save(); return true; }

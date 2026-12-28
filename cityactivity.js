@@ -232,7 +232,7 @@
       if(!moving)for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.look,ref:{list:people,o:p}});}
       if(!moving)for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.look,sit:p.pose==='sit',ref:{list:stay,o:p}});
-      for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(!in_(X,Z))continue;const b=transit[j/RIDE],v=b.wait>0?0:b.v||0,h=out.transit[j+3];list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h,vx:Math.cos(h)*v,vz:Math.sin(h)*v,len:out.transit[j+4]>15.5?13:6});}
+      for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(!in_(X,Z))continue;const b=transit[j/RIDE],v=b.wait>0?0:b.v||0,h=out.transit[j+3];list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h,vx:Math.cos(h)*v,vz:Math.sin(h)*v,len:out.transit[j+4]>15.5?13:6,who:b});}
       if(moving)return list;
       for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}
       for(let k=0;k<A.parked.length;k+=4){const X=A.parked[k],Z=A.parked[k+1];if(gone.parked.has(k)||!in_(X,Z))continue;const q=[X,0,Z,A.parked[k+2],0,0,0,0];seat(q,0,height,1.39,.9);list.push({kind:'parked',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],variant:parkedCar(A.parked,k),len:2.2,ref:{set:gone.parked,k}});}

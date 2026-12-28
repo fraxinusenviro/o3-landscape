@@ -94,6 +94,21 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.3.0: what the city sounds like
+
+- **Every sound is new**: 39 MB of synthesised noises and computer voices are replaced by 6 MB cut from 144 real recordings, all in the public domain (CC0).
+- **The streets are heard from where they are**: the nearest cars, buses and trams go by from left to right, rise and fall in pitch and grow dull with distance. Buses
+  let off their brakes, trams ring, and somebody honks if you stand in the road. Behind them lie the hum of the town, its traffic, its people and the freeway,
+  each as loud as the place and the hour make it. There is an echo between the houses, and more of it under the freeway.
+- **Pigeons** coo where they sit and clatter up when they are startled. Gulls, crows, dogs, cats, goats and geese call from where they are; now and then a church bell or a
+  siren far off; crickets in the parks at night, thunder under a stormy sky, chanting near the shrines.
+- **Each vehicle has its own engine**, recorded at several speeds: a V8 for the Raptor, a rally four for the WRX, a single for the ATV. They rev with the throttle and change
+  gear; the tyres sound of asphalt, gravel, earth or water, and squeal when they slide.
+- **What is hit sounds of what it is**: metal, glass, wood, plastic, a car, a person, who says so. Footsteps on eight kinds of ground.
+- **In its place**: engine and speech push the background down, the menu shuts the door on the town, and a limiter keeps a crash from distorting.
+- Put right: running water was heard everywhere in every city, however far the stream was.
+- `audio.js`, `assets/sound/`, `tools/pack-sounds.py`.
+
 ### 3.2.0: art and advertising in the cities, old stones in the country
 
 - **Sculpture** in parks, squares and before large buildings: fourteen abstract families, from knots and stabiles to pierced stones, no two alike.
@@ -2764,28 +2779,27 @@ Other: *Capture view* downloads a screenshot.
 
 ## Sound (`audio.js`)
 
-> **Switched off for now.** All sound is off in the explorer and the games until it is improved: `OZONE_AUDIO_OFF` in `audio.js` stops any audio being made, hides the Sound panel and the speaker button, and leaves `OzoneAudio` as a silent, muted stand-in. Set it to `false` to bring sound back.
+*Move ▸ Sound* (on by default; it starts on your first click or key press, as browsers require). What is heard is **recordings**, all of them
+released into the public domain (CC0), in `assets/sound`: about 6 MB, of which only what a place calls for is downloaded.
 
-*Move ▸ Sound* (on by default; it starts on your first click or key press, as browsers require). Everything is **synthesised
-in the browser** with the Web Audio API: there are no recordings, so nothing is downloaded and it works offline. It is an
-impression of a place, not a record of one — the birds are whistles, trills, flutings and drumming in the manner of an Acadian
-forest, not the calls of named species.
+- **Nature**: wind, stronger with the sky's wind (Atmosphere), with height above the ground and with your speed; leaves in the wind where there
+  are trees; birdsong by day, most at dawn, less at midday, quieter in autumn, wind and overcast; crickets on summer and autumn nights; frogs
+  on spring evenings near water; an owl now and then at night; running water, lapping and surf where they are near; rain where it rains; thunder a few seconds after
+  a lightning flash and under a stormy sky. Sounds of the ground fade as you fly up, leaving the wind.
+- **Town** (Island Travel's cities and Pigeon City): beds of far hum, street traffic, voices, freeway and sparrows, from `cityscape()`; and one by one the nearest five
+  vehicles (three on a phone), the flocks and the beasts, placed by `around()` and faded by `falloff()`. `ears()` in `islandflight.js` says what there is.
+- **Footsteps**: one on each stride, by what is underfoot: pavement, gravel, rock, grass, forest litter, sand, mud, snow, water. Firmer when running.
+- **Vehicle**: recordings of an engine at two to four speeds (`engine/truck-1` …), of which `stems()` picks the two nearest and brings them to the revs; `engine()` has the
+  gears. The Raptor, pickups and monster truck share the V8, the WRX has the four and the ATV the single; the AT-ST walks. Tyres by speed and surface, a squeal when sliding,
+  wind, and a knock for what is hit (`struck()`). Muffled in the cab view.
 
-- **Nature**: wind, stronger with the sky's wind (Atmosphere), with height above the ground and with your speed; leaves in
-  the wind where there are trees; birdsong by day — most at dawn, less at midday, quieter in autumn, wind and overcast — and
-  none at night; crickets on summer and autumn nights; frogs on spring evenings near wet ground or water; an owl now and then
-  at night; running water within about 50 m of a wet channel and lapping near still water; thunder a few seconds after a
-  lightning flash. Sounds of the ground fade as you fly up, leaving the wind.
-- **Footsteps**: one on each stride of the walk, by what is underfoot — a splash in water, a tap on pavement and buildings'
-  ground, gravel on roads, mud on wet ground and in marshes, bogs and swamps, sand, rock on steep ground and outcrops, grass
-  in meadows and fields, litter under forest. Firmer when running.
-- **Vehicle**: an engine for each vehicle (a V8 for the Raptor (the field pickup's, which it falls back on) and a rougher, louder one for the monster truck, sixes for the
-  4×4 and the loping classic pickup, a high single for the ATV), running up through five gears with speed and working harder
-  as it accelerates or leaves the ground; tyre noise by speed and surface; a thump on landing or hitting something. Muffled
-  in the cab view.
+*Volume* and a switch for nature and town, footsteps and vehicle are kept in this browser (`ozone.audio`). `OZONE_AUDIO_OFF` in `audio.js` makes a build without sound.
 
-*Volume* and a switch for each of the three are kept in this browser (`ozone.audio`). The model — what is heard for an hour,
-season, wind, surface and speed — is pure and tested (`test/audio.test.js`). Rain is not heard: the sky has none to show.
+**The recordings** come from Freesound by way of the FSD50K dataset; `assets/sound/sources.json` names each and who made it. `tools/pack-sounds.py` is the recipe: which goes into what,
+where it is cut, and what is done to it (`tools/soundkit.py`: evening out a bed so that nothing in it is heard to come round, flattening the pitch of an engine, taking the
+hiss from under a bird). To change a sound, change its line there and run `python3 tools/pack-sounds.py <folder of recordings> <name>`. `assets/sound/bank.mjs` plays them.
+
+The model — what is heard for an hour, a season, a surface, a speed, a crowd — is pure and tested (`test/audio.test.js`).
 
 ## Games: the game browser, each game's own page, and levels (`games/`)
 
@@ -3613,7 +3627,7 @@ Upload the contents of this folder to the root of a repository on its `main` bra
 - `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
 - `rings.js` — the ground beyond the square as rings of tiles: which are wanted for a viewer, tile meshes with skirts, grouping a ring into one request (pure; `test/rings.test.js`)
 - `surround.js` — streams and draws those tiles: asking, dropping, the cut-outs between rings, flight beyond the square
-- `audio.js` — sound: the model (ambience, footsteps, engines) and its Web Audio synthesis; no recordings
+- `audio.js` — sound: the model (ambience, town, footsteps, engines, knocks) and the mixer that plays the recordings in `assets/sound`
 - `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
 - `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
 - `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)

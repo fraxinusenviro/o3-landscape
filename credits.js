@@ -55,6 +55,8 @@ window.OZONE_CREDITS = [
     changes: 'By way of its port, bevy_erosion_filter (https://github.com/korbindeman/bevy_erosion_filter, MPL-2.0); on earlier work by Fewes and Clay John. Rewritten in JavaScript for points on a sphere, run when the ground is made; the file is under the MPL-2.0.' },
   { what: 'Scanned plants, stones and boulders; bark and ground photographs', title: 'Various (each model\'s source in library/index.json, each texture\'s in textures/README.md)',
     author: 'Poly Haven and ambientCG', authorUrl: 'https://polyhaven.com', licence: 'CC0 1.0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+  { what: 'Sounds: city, nature, vehicles, animals, people', title: '144 recordings from Freesound, by way of the FSD50K dataset (each is named in assets/sound/sources.json)', author: '101 recordists of Freesound', authorUrl: 'https://freesound.org',
+    licence: 'CC0 1.0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', source: 'https://zenodo.org/records/4060432', changes: 'Cut, evened out, made to repeat and mixed (tools/pack-sounds.py).', files: ['assets/sound/sources.json', 'assets/sound/manifest.json'] },
 ];
 /* Characters and vehicles from films keep their designs' owners' rights whatever the model's licence: the licence covers the
  * modeller's work. They are here as fan-made models for an internal prototype. */

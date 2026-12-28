@@ -1237,7 +1237,7 @@
     function throwWalker(s,v,by,body){
       if(!loose||s.mode!=='walk'||s.down)return false;
       const b=body||PH.rigid('person',s.x,soles(s),s.z,s.yaw-Math.PI/2,{variant:CZ&&s.citizen>=0?CZ.code(3,s.citizen):3,phase:-1.45});if(v){b.v=v;const k=Math.hypot(...v);b.w=[(Math.random()-.5)*k,(Math.random()-.5)*k*.6,(Math.random()-.5)*k-(k>4?4:1)];}
-      loose.add([b]);s.down={b,t:0,rest:0,up:0,see:s.seeWalker};s.still=true;s.seeWalker=true;s.speed=0;s.fist=null;startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.3);render.onStruck?.(by||{kind:'blow',speed:Math.hypot(b.v[0],b.v[2])});return true;
+      loose.add([b]);s.down={b,t:0,rest:0,up:0,see:s.seeWalker};s.still=true;s.seeWalker=true;s.speed=0;s.fist=null;startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.3,[{kind:'person',speed:8}]);render.onStruck?.(by||{kind:'blow',speed:Math.hypot(b.v[0],b.v[2])});return true;
     }
     function onFoot(s,dt,time){dt=Math.min(dt,.1);
       if(!PH)return;
@@ -1334,18 +1334,18 @@
       const things=life.near(s.x,s.z,3).filter(q=>q.kind==='person');if(works)things.push(...WK.near(g,s.x,s.z,3,groundY).filter(q=>BEASTS?.KINDS[q.name]));if(!things.length)return;
       const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:0,half:[.36,.36],mass:170,zest:(g.city?.settings?.mayhem||0)/100},things,[]);if(!r.spawn.length)return;
       for(const ref of r.remove)if(ref.prop)broken(ref);else life.remove(ref);
-      loose.add(r.spawn);startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.12);render.onHits(r.hits,'walk');
+      loose.add(r.spawn);startle=Math.max(startle,14);root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),.12,r.hits);render.onHits(r.hits,'walk');
     }
     /** A blow or a blast of a game's (cityphysics.js burst): q as there, and by (what onHits is told it was), quiet (it makes no noise). → what was struck. */
     function strike(q){
       if(!loose)return [];const y=q.y??groundY(q.x,q.z),things=life?life.near(q.x,q.z,q.r+7):[];if(works)things.push(...WK.near(g,q.x,q.z,q.r+3,groundY));
       const r=PH.burst({...q,y},things,loose.bodies);for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);loose.add(r.spawn);
-      if(r.hits.length){startle=Math.max(startle,q.quiet?8:18+q.r);if(!q.quiet)root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),Math.min(.35,.06+(q.v||0)*.012));render.onHits?.(r.hits,q.by||'power');}
+      if(r.hits.length){startle=Math.max(startle,q.quiet?8:18+q.r);if(!q.quiet)root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),Math.min(.35,.06+(q.v||0)*.012),r.hits);render.onHits?.(r.hits,q.by||'power');}
       return r.hits;
     }
     /** A guardrail torn open: what it was made of flies, and it is told. */
     function railBreaks(e){
-      root.OzoneAudio?.impact?.(false,Math.min(.45,.2+e.speed*.015));startle=Math.max(startle,40);render.onHits?.([{kind:'rail',speed:e.speed}],'drive');if(!fx||!fx.sparks)return;for(let k=0;k<3;k++)fx.sparks(e.x+(Math.random()-.5)*2,e.y+.4+k*.2,e.z+(Math.random()-.5)*2);
+      root.OzoneAudio?.impact?.(false,Math.min(.45,.2+e.speed*.015),[{kind:'rail',speed:e.speed}]);startle=Math.max(startle,40);render.onHits?.([{kind:'rail',speed:e.speed}],'drive');if(!fx||!fx.sparks)return;for(let k=0;k<3;k++)fx.sparks(e.x+(Math.random()-.5)*2,e.y+.4+k*.2,e.z+(Math.random()-.5)*2);
     }
     const HIT={car:'Hit a car',parked:'Hit a parked car',person:'Knocked down a pedestrian',lamp:'Snapped a lamp post',prop:'Knocked something over',bus:'Hit a bus',tram:'Hit a tram',wreck:'Shoved a wreck'};
     let walked=0,playerNow=null;
@@ -1355,16 +1355,16 @@
       air(ctl.s,dt);
       if(!loose)return;
       const s=playerNow=ctl.s;
-      for(const e of s.events||[])if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03));startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
+      for(const e of s.events||[])if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03),s.mode==='walk'?[]:[{kind:'landed',speed:e.speed}]);if(s.mode==='walk')root.OzoneAudio?.footstep?.(null,1.8);startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
         else if(e.type==='rail')railBreaks(e);
-      for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);}
+      for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);root.OzoneAudio?.impact?.(false,.3,[{kind:'tree',speed:Math.abs(s.speed)}]);}
       if(s.mode==='drive'&&!s.touring){
         let things=life?life.near(s.x,s.z,34):[];if(works)things.push(...WK.near(g,s.x,s.z,14,groundY));
         if(FW()){const y=feet(s);things=things.filter(q=>Math.abs(q.y-y)<3.4);} // not those on the street below, nor those overhead
         const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,FW()?loose.bodies.filter(b=>b.c[1]>feet(s)-1.5):loose.bodies);
         if(r.hits.length){
           render.onHits?.(r.hits,'drive');
-          root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt);
+          root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt,r.hits);
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
           loose.add(r.spawn);{const n=r.spawn.filter(b=>b.kind==='car').length;if(n){pile.n+=n;pile.t=9;}}
@@ -1376,7 +1376,7 @@
       }
       if(s.mode==='walk'&&!s.down){kick(s);if(render.onHits)barge(s);}
       onFoot(s,dt,walked);
-      const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025));
+      const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025),[{kind:'landed',speed:hard}]);
       pileUp(s,dt);
       obstacles=s.aloft?[]:s.mode==='drive'?[[s.x,s.z,3]]:s.mode==='walk'&&PH?s.down?[[s.x,s.z,1]]:seenAt.length?[[seenAt[0][1],seenAt[0][2],.35]]:[]:[];
       if(render.keepOff)obstacles.push(...render.keepOff); // where a game has something going on in the road: [x, z, r]
@@ -1399,7 +1399,7 @@
       for(const ref of k.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
       loose.add(k.spawn);
       const top=k.hits.reduce((a,h)=>h.speed>a.speed?h:a),cars=k.spawn.filter(b=>b.kind==='car').length;startle=Math.max(startle,8+top.speed*2);
-      if(top.speed>2)root.OzoneAudio?.impact?.(k.hits.some(h=>h.kind==='person'),k.jolt*.8);
+      if(top.speed>2)root.OzoneAudio?.impact?.(k.hits.some(h=>h.kind==='person'),k.jolt*.8,k.hits);
       if(cars){pile.n+=cars;pile.t=9;}if(cars)pile.told=pile.n>1;
     }
     function drawLoose(full){
@@ -2431,8 +2431,30 @@
     // are, bookmarks, Home and Open in Studio. It presses this view's own buttons, so each still does what it did; the
     // buttons and the read-out it stands in for are put away by hud.css (.ozn-hud-on). Without hud.js nothing changes.
     function toggleLook(){const D=root.document;if(!D||!canvas.requestPointerLock)return;if(D.pointerLockElement===canvas)D.exitPointerLock?.();else canvas.requestPointerLock();}
-    let hud=null, soundAt=-Infinity, people=0, traffic=0, sideOfCar=0;
-    let soundPos=null;
+    let hud=null, soundAt=-Infinity, soundPos=null;
+    /* What is within earshot, for audio.js: every 120 ms what drives past, twice a second what changes slowly. */
+    const heard={stream:0,lake:0,surf:0,people:0,urban:0,park:0,freeway:null,site:0,works:0,beasts:[]},keyOf=new WeakMap();let keys_=0;
+    const nameOf=o=>{let k=keyOf.get(o);if(!k)keyOf.set(o,k=++keys_);return k;}, HEARD_CAR=q=>{const m=Math.floor((q.variant||0)/8);return {big:q.kind==='car'&&m>=14,siren:q.kind==='car'&&(m===11||m===13||m===17)};};
+    function ears(s,time,a){
+      const L=render.life,F=surface.freeway,y=s.y-(s.mode==='fly'?0:1.6),grass=!a.paved&&!(a.road<0);
+      if(time-soundAt>550){
+        soundAt=time;const P=g.city?.works;let near_=null;heard.people=0;heard.beasts=[];heard.site=heard.works=0;heard.urban=g.city&&root.OzoneCity?.urbanAt?root.OzoneCity.urbanAt(g,s.x,s.z):0;
+        if(L&&s.agl<55)for(const q of L.near(s.x,s.z,28))if(q.kind==='person')heard.people+=Math.max(0,1-Math.hypot(q.x-s.x,q.z-s.z)/28);
+        if(P&&s.agl<40)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,26,()=>0))if(root.OzoneCityBeasts?.KINDS?.[q.name])heard.beasts.push({kind:q.name,x:q.x,z:q.z});
+        for(const q of P?.sites||[])if(q.kind!=='lagoons')heard.works=Math.max(heard.works,1-Math.hypot(q.x-s.x,q.z-s.z)/140);
+        for(const q of g.city?.sights||[])if(q.site&&q.site.r)heard.site=Math.max(heard.site,1-Math.hypot(q.x-s.x,q.z-s.z)/(q.site.r+26));
+        { // running water, and the nearest lake and sea on rings round one (surface.sample() looks no further than 6 m)
+          const {n,cell,span}=g,h=span/2;let run=Infinity,lake=Infinity,sea=Infinity;for(const k of g.streams||[])run=Math.min(run,Math.hypot(k%n*cell-h-s.x,Math.floor(k/n)*cell-h-s.z));
+          for(const r of [0,7,15,27,43,64])for(let i=r?0:7;i<8;i++){const X=s.x+Math.cos(i*.785+r)*r,Z=s.z+Math.sin(i*.785+r)*r,u=Math.round((X+h)/cell),v=Math.round((Z+h)/cell),k=v*n+u;if(u<0||v<0||u>=n||v>=n)sea=Math.min(sea,r);else if(g.lake[k]>0)lake=Math.min(lake,r);else if(surface.height(X,Z)<0)sea=Math.min(sea,r);}
+          const by=(d,far)=>Math.max(0,1-d/far)**1.5,town=heard.urban>.4;heard.stream=by(Math.max(0,run-cell/2),46);heard.surf=town?0:by(sea,80);heard.lake=Math.max(by(lake,60),town?by(sea,70):0); // a harbour laps
+        }
+        if(F){near_=Infinity;for(let i=0;i<F.n;i+=5)near_=Math.min(near_,Math.hypot(F.line[i][0]-s.x,F.line[i][1]-s.z));}heard.freeway=near_;
+      }
+      heard.park+=((grass?1:.2)-heard.park)*.12;
+      const cars=L&&s.agl<70?L.near(s.x,s.z,75,true).map(q=>({key:nameOf(q.ref?.o||q.who||q),kind:q.kind,x:q.x,z:q.z,vx:q.vx,vz:q.vz,...HEARD_CAR(q)})):[],v=s.mode==='walk'?0:s.speed;
+      return {me:{x:s.x,z:s.z,yaw:s.yaw,vx:Math.sin(s.yaw)*v,vz:-Math.cos(s.yaw)*v},cars,flocks:s.agl<140?(render.flock?.groups||[]).map(q=>({key:'f'+nameOf(q),kind:q.kind,x:q.at[0],z:q.at[1],up:q.up})):[],...heard,
+        onFreeway:!!s.aloft,under:!!F&&s.mode!=='fly'&&F.over(s.x,s.z,y)<y+12,inRoad:s.mode==='walk'&&!s.aloft&&a.road<0&&!!a.paved&&!(a.kerb>0)};
+    }
     if(root.OzoneHud?.mount){
       try{
         hud=root.OzoneHud.mount(d,{env:'island',modes:ISLAND_MODES,
@@ -2705,7 +2727,7 @@
     const benchInfo={scale:1,width:0,height:0,tiles:0,chunks:0,queued:0};
     function draw(time){
       if(!d.open)return;
-      if(play?.paused){if(prev&&s.mode==='drive'){clear();ctl.rest();}prev=0;frame=requestAnimationFrame(draw);return;} /* the last picture stays; at the wheel, what was held is let go of */
+      root.OzoneAudio?.pause?.(!!play?.paused);if(play?.paused){if(prev&&s.mode==='drive'){clear();ctl.rest();}prev=0;frame=requestAnimationFrame(draw);return;} /* the last picture stays; at the wheel, what was held is let go of */
       const dt=prev?(time-prev)/1000:0;prev=time;
       let lift=0;
       for(const direction of lifts.values())lift+=direction;
@@ -2778,25 +2800,12 @@
           const sound=root.OzoneAudio, walk=s.mode==='walk', v=walk&&soundPos?
             Math.hypot(s.x-soundPos.x,s.z-soundPos.z)*1000/Math.max(1,time-soundPos.time):Math.abs(s.speed);
           soundPos={x:s.x,z:s.z,time};
-          if(life&&time-soundAt>550&&sound.state.started&&sound.state.on&&!sound.state.muted){
-            soundAt=time;people=traffic=sideOfCar=0;
-            if(s.agl<55)for(const q of life.near(s.x,s.z,30)){
-              const dx=q.x-s.x,dz=q.z-s.z,dist=Math.hypot(dx,dz);
-              if(q.kind==='person')people+=Math.max(0,1-dist/16);
-              if(q.kind==='car'||q.kind==='bus'||q.kind==='tram'){
-                const weight=Math.max(0,1-dist/30);
-                if(weight>traffic)sideOfCar=(dx*Math.cos(s.yaw)+dz*Math.sin(s.yaw))/Math.max(1,dist);
-                traffic=Math.max(traffic,weight);
-              }
-            }
-          }
-          const sky=skySelect.value&&AM?AM.byId(skySelect.value):null;
-          sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:sky?.hour,
+          const sky=skySelect.value&&AM?AM.byId(skySelect.value):null,F=s.felt?.cmd,on=sound.state.started&&sound.state.on&&!sound.state.muted;
+          sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:sky?.hour,sky:sky?.id,cover:sky?.params?.cover,wind:Math.min(1,.15+(sky?.params?.cloudSpeed??6)/26),
             biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
-            hard:a.kerb>0||(a.road<0&&a.paved),gravel:a.road<0&&!a.paved,water:a.wadeDepth>.03,
-            stream:Math.max(0,1-Math.max(0,a.river)/24),lake:a.water>0&&a.depth > -2 ? .8 : 0,
-            surf:a.water===0&&a.ground<3&&a.river>0?Math.min(1,(3-a.ground)/3):0,
-            people,traffic,sideOfCar,talking:!!chat,run:v>NAV.WALK+.5});
+            hard:!!s.aloft||a.kerb>0||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
+            slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!s.fall,
+            talking:!!chat,run:v>NAV.WALK+.5,...(on?ears(s,time,a):{})});
         }
         if(hud){
           const look=skySelect.value&&AM?AM.byId(skySelect.value):null;

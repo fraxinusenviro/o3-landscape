@@ -17,7 +17,7 @@
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
   const ART = 13, SIGNS = LAYERS.length, N = LAYERS.length + 3 + ART; // after the photographs: the signs, the graffiti, the advertisements, and the sheets of cityart.js (3 …)
-  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14 };
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17 };
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
@@ -55,6 +55,11 @@
     else if(k<9.5){c*=.6;bkGlass=.3+.6*fre;bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));glow+=vec3(1.,.8,.5)*info.x*night;}
     else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.8+.3*grime;}
     else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
+    else if(k>16.5){if(bkOn>.5)c=skin(c,3.,at,T,B,n,.3);c*=(.84+.2*grime)*(1.-.25*smoothstep(.5,.8,noise(vec2(at.x*1.5,at.y*.12))));}
+    else if(k>15.5){if(bkOn>.5)c=skin(c,9.,at*1.2,T,B,n,.25);c*=.84+.26*grime;c=mix(c,c*vec3(.72,.78,.66),smoothstep(.5,.8,noise(vec2(at.x*1.7,at.y*.2)+3.)));}
+    else if(k>14.5){ // dressed stone in courses, rain-washed and sooty by turns
+      vec2 s=vec2(1.15,.52),q=at/s;if(abs(n.y)<.9)q.x+=.5*mod(floor(q.y),2.);vec2 e=floor(q),f=abs(fract(q)-.5)*s;float fp=max(length(dFdx(at)),length(dFdy(at)));if(bkOn>.5)c=skin(c,5.,at+hash(e)*3.,T,B,n,.4);c*=.86+.22*hash(e+.5);
+      c*=1.-.42*max(smoothstep(.5*s.x-.012-fp,.5*s.x-.004,f.x),smoothstep(.5*s.y-.012-fp,.5*s.y-.004,f.y))*mgVis(.4,fp);c*=(.88+.2*grime)*(1.-.34*smoothstep(.48,.82,noise(vec2(at.x*.9,at.y*.1)+5.)));}
     else if(k>13.5){ // paint on a wall, or an advertisement: the picture at info.xy of the sheet info.z; the paint takes the wall's own dirt
       vec4 s=texture(uBC,vec3(info.xy,${fl(SIGNS)}+info.z));if((info.z<1.5||info.z>14.5)&&(bkOn<.5||s.a<.42))discard;c=bkOn>.5?s.rgb*(info.z<1.5?.62+.42*grime:.93+.1*grime):vec3(.5);if(info.z>1.5)glow+=c*.55*night;}
     else if(k>12.5){ // a street: worn asphalt, cracked in places, its gutters (info: m in from the edge, m across, half its width)

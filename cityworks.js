@@ -18,9 +18,9 @@
  *   OzoneCityWorks.near(g, x, z, r, foot)  → what can be knocked there (cityphysics.js); remove(g, ref) takes a piece away; pieces(p) its meshes
  *   OzoneCityWorks.site(g, k, at)          → one of the works; OzoneCityWorks.grid(g, at) → the towers and conductors */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'), require('./citybeasts.js'), require('./cityart.js'));
-  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear, root.OzoneCityBeasts, root.OzoneCityArt);
-})(typeof self === 'object' ? self : this, function (BK, WEAR, BEASTS, ART) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./buildings.js'), require('./citywear.js'), require('./citybeasts.js'), require('./cityart.js'), require('./places.js'));
+  else root.OzoneCityWorks = factory(root.OzoneBuildings, root.OzoneCityWear, root.OzoneCityBeasts, root.OzoneCityArt, root.OzonePlaces);
+})(typeof self === 'object' ? self : this, function (BK, WEAR, BEASTS, ART, PL) {
   'use strict';
   const POLE = 9.6, STRIDE = 13, CHUNK = 96, LINES = 384, K = BK.SKIN;
   const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -141,7 +141,7 @@
     billboard(M, h) { for (const x of [-2.2, 2.2]) M.bar([x, 0, 0], [x, 6.4, 0], .26, [.3, .31, .32], K.steel); M.box(-3.3, 3.3, 3, 6.5, -.16, .12, [.2, .21, .22], K.paint); { const k = Math.floor(hash(h, 3) * 10); if (k < 8) M.poster(2, k, 0, 4.75, .135, 6.4, 3.25); else M.sign(k === 8 ? 'billA' : 'billB', 0, 4.75, .135, 6.4, 3.25); } M.box(-3.3, 3.3, 2.75, 2.8, .1, .9, GALV, K.steel, undefined, true); for (const x of [-2.2, 0, 2.2]) { M.bar([x, 2.8, .85], [x, 2.95, 1.1], .05, IRON, K.paint); M.box(x - .2, x + .2, 2.92, 3, 1, 1.2, [1, .93, .8], K.lamp, [1.2, 0, 0]); } },
   };
 
-  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint), ART.props);
+  Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint), ART.props, PL ? PL.PROPS : {});
   /** What is seen from far off, and so is drawn by larger squares, where the caller asks for it apart (at.apart, tall()). */
   const TALL_KINDS = new Set(['pylon', 'giantpole', 'rooftop', 'roofboard', 'billboard', 'mural']);
   const WORN = new Set(Object.keys(WEAR.props({ K, IRON, GALV, WOOD, CONC })));
@@ -260,6 +260,8 @@
       const src = plant || sub; if (src) { let best = null, bc = Infinity; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, e = [src.x + Math.cos(a) * 1100, src.z + Math.sin(a) * 1100]; let wet = 0; for (let u = 100; u <= 1100; u += 100) if (!dry(src.x + Math.cos(a) * u, src.z + Math.sin(a) * u)) wet++; const sc = over([src.x, src.z], e) * 2 + wet * 3 - Math.hypot(e[0] - mid[0], e[1] - mid[1]) / 500 + (sub && plant ? Math.max(0, Math.cos(a - Math.atan2(sub.z - src.z, sub.x - src.x))) * 6 : 0); if (sc < bc) { bc = sc; best = e; } } if (best) { const row = run(off(src, best, 8), best, true); if (row.length > 1) towers.push({ row, from: sites.indexOf(src), to: -1 }); } }
     }
     room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings }); ART.place({ S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf });
+    // The landmarks, and the doors that open (places.js): last of all, so that everything else is where it was.
+    const places = PL && g.places && S.works !== false && S.works !== 0 && buildings.length > 40 ? PL.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, sites, towers, add, mid, reach, ind }) : null;
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
     const byChunk = new Map(), byTall = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
@@ -268,15 +270,15 @@
     const byLine = new Map(); poles.forEach((row) => { const m = row[Math.floor(row.length / 2)], k = Math.floor(m.x / LINES) + '/' + Math.floor(m.z / LINES); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push(row); for (const q of row) { q.pole = 1; q.line = k; q.bodies = [{ x: 0, z: 0, he: [.16, POLE / 2, .16], m: 340, hold: 8, hinge: POLE }]; } });
     const polesNear = (x, z, r) => { const out = []; for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) out.push(...(poleAt.get(i + '/' + j) || [])); return out; };
     // What a walker, a driver or a tree is kept off (islandtravel.js): the fenced works, and a tower's legs.
-    const TALL = { plant: 80, substation: 12, lagoons: 4 }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
+    const TALL = { plant: 80, substation: 12, lagoons: 4, ...PL && PL.TALL }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
     // The heavy things on the street, and the poles.
-    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], arrowboard: [2.3, 1, 2.4], pipestack: [3.2, 1.2, .75], spoil: [2.6, 1.8, .8], ...ART.SOLID };
+    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], arrowboard: [2.3, 1, 2.4], pipestack: [3.2, 1.2, .75], spoil: [2.6, 1.8, .8], ...ART.SOLID, ...PL && PL.SOLID };
     /** The solid part of a thing of the street, or null. */
-    function stand(q) { if (!SOLID[q.kind]) return null; const [w0, d, h] = typeof SOLID[q.kind] === 'function' ? SOLID[q.kind](q.extra) : SOLID[q.kind], w = q.extra && q.extra.l || w0, o = q.kind === 'shelter' ? -.7 : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); const b = { rings: [r], works: q.kind, x, z, w, depth: d, height: h }; if (BODY[q.kind]) { q.block = b; b.loose = true; } else if (q.road) q.block = b; return b; }
+    function stand(q) { if (!SOLID[q.kind]) return null; const [w0, d, h] = typeof SOLID[q.kind] === 'function' ? SOLID[q.kind](q.extra) : SOLID[q.kind], w = q.extra && q.extra.l || w0, o = q.kind === 'shelter' ? -.7 : PL && PL.BACK[q.kind] ? -PL.BACK[q.kind] : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); const b = { rings: [r], works: q.kind, x, z, w, depth: d, height: h }; if (BODY[q.kind]) { q.block = b; b.loose = true; } else if (q.road) q.block = b; return b; }
     for (const q of props) { const b = stand(q); if (b) blocks.push(b); } // loose: a vehicle knocks it instead (islandflight.js collide)
     for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push(q.block = { rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10, loose: true }); }
     for (const q of props) if (q.kind === 'billboard') for (const e of [-2.2, 2.2]) { const x = q.x + e * Math.cos(q.yaw), z = q.z + e * Math.sin(q.yaw), r = corner(x, z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'post', x, z, w: .3, depth: .3, height: 6.4 }); }
-    return (C.works = { props, poles, sites, towers, blocks, byChunk, byTall, byLine, polesNear, reindex, stand, ...wear });
+    return (C.works = { props, poles, sites, towers, blocks, byChunk, byTall, byLine, polesNear, reindex, stand, ...wear, doors: places ? places.doors : [] });
   }
 
   /* -------------------------------------------------------------------------------------------------- the meshes of it */
@@ -331,7 +333,7 @@
       pond(-X, -X * .02, -Z, Z * .02, [.16, .15, .07], 3); pond(X * .02, X, -Z, Z * .02, [.12, .16, .08], 2); pond(-X, X * .45, Z * .06, Z, [.1, .19, .13], 0);
       M.box(X * .6, X * .6 + 8 * k, 0, 3.2, Z * .3, Z * .3 + 6 * k, [.66, .64, .58], K.concrete); M.box(X * .6 - .3, X * .6 + 8 * k + .3, 3.2, 3.45, Z * .3 - .3, Z * .3 + 6 * k + .3, [.3, .38, .34], K.corrugated); M.turned(X * .9, Z * .75, [[3.6 * k, 0], [3.6 * k, 2.6], [3.5 * k, 2.6], [3.5 * k, 2]], 20, CONC, K.concrete, undefined, false); M.turned(X * .9, Z * .75, [[3.5 * k, 2], [.01, 2]], 20, [.15, .14, .08], K.water); M.bar([X * .9 - 3.7 * k, 2.9, Z * .75], [X * .9 + 3.7 * k, 2.9, Z * .75], .5, GALV); },
   };
-  function site(g, k, at) { const s = plan(g).sites[k], M = maker(); M.at(s.x, s.y, s.z, s.yaw); WORKS[s.kind](M, s); return M.mesh(); }
+  function site(g, k, at) { const s = plan(g).sites[k], M = maker(); M.at(s.x, s.y, s.z, s.yaw); (WORKS[s.kind] || PL.WORKS[s.kind])(M, s); return M.mesh(); }
   const TOWER = 31;
   /** Every lattice tower and the conductors slung between them. */
   function grid(g, at) {
@@ -346,5 +348,5 @@
       drop(T.from, T.row[0]); drop(T.to, T.row[T.row.length - 1]); }
     return M.V.length ? M.mesh() : null;
   }
-  return { plan, chunk, tall, lines, site, grid, maker, near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
+  return { plan, chunk, tall, lines, site, grid, maker, shape: (M, kind, h, extra) => PROPS[kind](M, h, extra), near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
 });

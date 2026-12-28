@@ -316,3 +316,8 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 .work-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.work-faces button{padding:0;border:2px solid transparent;border-radius:10px;background:#0f262c;overflow:hidden;cursor:pointer}.work-faces canvas{display:block;width:100%;aspect-ratio:1}.work-faces button[aria-pressed=true]{border-color:#ffd166}
 @media(max-width:760px) and (orientation:portrait){#workshop[open]{grid-template:minmax(0,38%) minmax(0,1fr)/minmax(0,1fr)}.work-side{padding:12px 14px;gap:8px}.work-side h2{font-size:23px}}
 @media(max-height:560px) and (orientation:landscape){.work-side{padding:10px 12px;gap:6px}.work-side h2{display:none}.work-side{grid-template-rows:auto minmax(0,1fr) auto auto}#workshop .pc-btns button{min-height:40px}.alter{min-height:36px;margin-top:4px;font-size:14px}#lobby .who p,#lobby .ride p{min-height:2.6em}}
+
+/* through a door (3.5, explore.js): a moment of dark; indoors nothing that belongs to the street */
+.pc-veil{position:absolute;inset:0;z-index:2;background:#05080a;opacity:0;pointer-events:none;transition:opacity .22s}.pc-veil.on{opacity:1}
+.indoors :is(.pc-fist,.pc-power,.pc-lore,.pc-lore-say,.pc-hunt,.pc-crumb,.pc-strip,.pc-dare,.pc-bout){visibility:hidden}.is-trip.indoors .pc-goal{display:none}
+.pc-mark.teal svg{stroke:#8fe0d0}

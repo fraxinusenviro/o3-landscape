@@ -131,7 +131,7 @@ vec3 mgCover(vec3 col,vec3 P,float fp,vec4 sh,float g,float near,float det){
   c=mix(c,c*pow(${v3(T.shrub.tint)},G),shrub*ws);c*=1.-rim*(1.-pow(${fl(T.shrub.rim)},g))*ws;
   c*=(1.+${fl(T.tussock.amp * 2)}*(nU-.5)*ku*wt)*(1.+${fl(T.tuft.amp * 2)}*(nT-.5)*kt*wt)*mix(1.,det,wt);
   // CLOSE TO (3.5), where one stands on it: crumbs of soil, dead stalks lying every way, a stone here and there, each its own. Gone, to their mean of nothing, before a pixel is as wide as they are.
-  float kg=mgVis(.03,fp)*min(1.,sh.x+sh.y+sh.z+sh.w);if(kg>.01){float a1=mgN(P*37.),a2=mgN(P*19.+4.),turn=mgN(P*1.3+8.)*6.28;vec3 q=vec3(P.x*cos(turn)-P.z*sin(turn),P.y,P.x*sin(turn)+P.z*cos(turn));float st=smoothstep(.66,.82,mgN(vec3(q.x*9.,q.y*9.,q.z*95.)));
+  float kg=mgVis(.03,fp)*min(1.,sh.x+sh.y+sh.z+sh.w);if(kg>.01){float a1=mgN(P*37.),a2=mgN(P*19.+4.),turn=mgH(floor(P*3.1)+9.)*6.28;vec3 L=fract(P*3.1)/3.1,q=vec3(L.x*cos(turn)-L.z*sin(turn),0.,L.x*sin(turn)+L.z*cos(turn))+turn*7.;float st=smoothstep(.66,.82,mgN(vec3(q.x*9.,q.y*9.,q.z*95.)));
     vec3 pc=floor(P*13.);float ph=mgH(pc),pb=step(.965,ph)*(1.-smoothstep(.2,.42,length((fract(P*13.)-.5)*vec3(1.,.4,1.3)))),pr=pb*smoothstep(-.1,.3,fract(P.x*13.)-.35);
     c*=1.+kg*(.34*(a1-.5)+.26*(a2-.5)-.05*g*st);c=mix(c,pow(vec3(.56,.49,.33),G)*(.7+.6*a2),st*.3*kg*(.35+.65*clamp(sh.x+sh.w,0.,1.)));c=mix(c,pow(mix(vec3(.4,.38,.35),vec3(.6,.57,.52),fract(ph*97.)),G)*(.62+.5*pr),pb*.85*kg);}
   return c;}

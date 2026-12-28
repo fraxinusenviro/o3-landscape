@@ -793,7 +793,13 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       }
       return groups.map(points=>new Float32Array(points));
     }
-    return {get freeway(){return g.freeway||null;},relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    let place=null,kept=null; // (3.5) the place one has gone into (indoors.js), and what of the street it stands in for
+    const INDOORS={sample:(x,z,o)=>place.sample(x,z,o),blocked:(x,z,r)=>place.blocked(x,z,r),wallHit:(x,z,r)=>place.wallHit(x,z,r),touch:(x,z,r)=>place.touch(x,z,r),trunk:()=>false,trunkHit:()=>null,solids:()=>null,flightFloor:null,rock:null};
+    const S={get freeway(){return place?null:g.freeway||null;},get inside(){return place;},
+      /** Into a place under a roof, or under the ground: from here on that is all there is to stand on and to walk into. null: out again. */
+      enter(P){if(kept){Object.assign(S,kept);kept=null;}place=P||null;if(place){kept={};for(const k in INDOORS){kept[k]=S[k];S[k]=INDOORS[k];}}return place;},
+      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+    return S;
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
    * node of the network; anything else counts if a road passes within 60 m of it. The streets and trunk roads are used, not driveways. */
@@ -811,7 +817,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /** What is under the wheels or the feet is what lies at their height: on a freeway, or under it. */
     const stands=()=>s.fall?s.fall.h:s.mode==='drive'?s.y-s.vehicle.eye[1]:s.mode==='walk'?s.y-EYE:s.y;
     // Off the ground by a jump, one is not lifted onto a deck above: only what is about at one's feet is under them.
-    const look=(x,z,o={})=>{o.from=surface.freeway?stands()-(s.fall?.hop?.55:0):undefined;return surface.sample(x,z,o);};
+    const look=(x,z,o={})=>{o.from=surface.freeway||surface.inside?stands()-(s.fall?.hop?.55:0):undefined;return surface.sample(x,z,o);};
     const at=()=>look(s.x,s.z);
     s.vehicle={WB:3.57,half:[1.18,2.95],eye:[0,2.1,0],cam:[1.9,8.6],top:1.08};
     s.altitudeMode='asl';s.speedIndex=1;

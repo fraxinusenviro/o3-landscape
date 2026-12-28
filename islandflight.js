@@ -1213,7 +1213,7 @@
     const PH=root.OzoneCityPhysics,I3=[1,0,0,0,1,0,0,0,1];
     gl.uniformMatrix3fv(U.tilt,false,I3);
     const FW=()=>surface.freeway,probe={}; // the freeway (3.1): what is on it stands on it, what is under it does not
-    const floorAt=(x,z,from)=>{probe.from=FW()?from:undefined;return surface.sample(x,z,probe).y;},feet=s=>s.fall?s.fall.h:s.y-(s.mode==='drive'?s.vehicle.eye[1]:s.mode==='walk'?NAV.EYE:0);
+    const floorAt=(x,z,from)=>{probe.from=FW()||surface.inside?from:undefined;return surface.sample(x,z,probe).y;},feet=s=>s.fall?s.fall.h:s.y-(s.mode==='drive'?s.vehicle.eye[1]:s.mode==='walk'?NAV.EYE:0);
     const air0={ground:(x,z,y)=>FW()?floorAt(x,z,y):surface.sample(x,z).y,wall:(x,z,r,y)=>{const F=FW();if(F&&y!==undefined){const h=F.rail(x,z,r,y);if(h)return h;if(F.deck(x,z,y))return null;}return surface.wallHit?.(x,z,r);}}; // .g: another gravity, while a game wants one
     const loose=PH?PH.world(air0):null;
     // TYRE TRACKS (2.2, tiretracks.js): where the driven vehicle's wheels go off the pavement they leave their print, laid once
@@ -1363,8 +1363,9 @@
       walked+=dt;
       if(treads)rut(ctl.s);
       air(ctl.s,dt);
-      if(!loose)return;
+      if(!loose&&!surface.inside)return;
       const s=playerNow=ctl.s;
+      if(surface.inside){for(const e of s.events||[])if(e.type==='jump'||e.type==='landed')root.OzoneAudio?.footstep?.(null,1.4);return;} // (3.5) under a roof the street waits as it was left
       for(const e of s.events||[])if(e.type==='jump'||e.type==='landed'&&e.hop&&e.speed<6.5)root.OzoneAudio?.footstep?.(null,e.type==='jump'?1.2:1.8);else if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03),s.mode==='walk'?[]:[{kind:'landed',speed:e.speed}]);if(s.mode==='walk')root.OzoneAudio?.footstep?.(null,1.8);startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
         else if(e.type==='rail')railBreaks(e);
       for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);root.OzoneAudio?.impact?.(false,.3,[{kind:'tree',speed:Math.abs(s.speed)}]);}
@@ -1876,7 +1877,29 @@
       if(ground){on(4,gl.TEXTURE_2D_ARRAY,ground.color);on(6,gl.TEXTURE_2D_ARRAY,ground.normal);}
       gl.activeTexture(gl.TEXTURE0);
     }
+    /* UNDER A ROOF (3.5): the place one has gone into (indoors.js), and nothing of the street. The view from behind is drawn in to what the
+     * room has space for, and kept under its ceiling; whoever is in there is lit by its lamps. */
+    let rooms=null;
+    function renderInside(s,time,full){
+      const P=surface.inside;if(!rooms)rooms=root.OzoneIndoors.painter(gl);const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,asp=w/h,feet_=s.y-NAV.EYE,show=!!s.seeWalker&&!!RIG;P.feet=s.fall?feet_-.3:feet_;s.agl=NAV.EYE;
+      const boom=show?Math.min(s.boom||3.4,3.4):0,aim=s.yaw+(show?s.orbit||0:0),pitch=Math.max(-1.5,Math.min(1.5,s.pitch)),fx=Math.sin(aim),fz=-Math.cos(aim),rx=Math.cos(aim),rz=Math.sin(aim);
+      let back=0,at=P.feet,roof=P.roof(s.x,s.z,P.feet),side=0;if(show){const want=boom*Math.cos(pitch);for(let q=.25;q<=want+.01;q+=.25){const x=s.x-fx*q,z=s.z-fz*q;if(!P.sees(x,z,at)||!P.sees(x+rx*.3,z+rz*.3,at)||!P.sees(x-rx*.3,z-rz*.3,at)||!P.sees(x-fx*.3,z-fz*.3,at))break;P.sees(x,z,at);at=P.floor;back=q;roof=Math.min(roof,P.roof(x,z,at));}side=back>.8?Math.min(.3,back*.12):0;}
+      s.back=s.back==null||Math.abs(s.back-back)>6||back<s.back?back:s.back+(back-s.back)*.08;back=s.back;const near_=back<.75;
+      const ex=s.x-fx*back+rx*side,ez=s.z-fz*back+rz*side;let ey=(s.eyeY??s.y)-(show?.06:0)-back*Math.tan(Math.max(-1.2,Math.min(1.2,pitch)))*.92;ey=Math.max(at+.3,Math.min(roof-.16,ey));
+      const sky=s.sky||root.AtmosphereStudio?.current?.(),day=sky?.day??1,cy=Math.cos(aim),sy=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch),LK=1.45*Math.max(1,Math.min(12,s.zoom||1)),nearZ=.07,farZ=700;
+      render.view={x:ex,y:ey,z:ez,cy,sy,cp,sp,asp,k:LK,yaw:aim};stats.tiles=stats.chunks=0;
+      const kx=LK/asp,zz=(farZ+nearZ)/(farZ-nearZ),VP=new Float32Array([cy*kx,-sp*sy*LK,cp*sy*zz,cp*sy,0,cp*LK,sp*zz,sp,sy*kx,sp*cy*LK,-cp*cy*zz,-cp*cy,0,0,-2*farZ*nearZ/(farZ-nearZ),0]);
+      gl.viewport(0,0,w,h);const hdr=!!(post&&full&&post.begin());gl.ozHdr=false;stats.hdr=hdr;gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(prog);bindTextures();const who=(render.insiders||[]).filter(q=>Math.hypot(q.x-ex,q.z-ez)<46&&Math.abs(q.y-ey)<9);
+      stats.rooms=rooms.draw(P,{VP,eye:[ex,ey,ez],feet:[s.x,P.feet,s.z],look:[cp*sy,sp,-cp*cy],walls,ground:!!(ground&&ground.on),time:time*.001,day,sky:sky?.fog||[.77,.845,.87],others:who.map(q=>[q.x,q.y,q.z])});
+      gl.useProgram(prog);bindTextures();gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);gl.uniform1f(U.lensK,LK);gl.uniform1f(U.clock,time*.001);gl.uniform4f(U.carSize,0,0,0,0);gl.uniform1f(U.nature,0);gl.uniform1f(U.detailed,1);gl.uniform1f(U.daylight,1);gl.uniform1f(U.night,0);gl.uniform1f(U.blast,0);if(walls)BK.bind(gl,prog,walls,7,time*.001);gl.uniform3fv(U.horizon,P.fog.map(v=>Math.sqrt(v)));
+      const lit=(x,y,z)=>{const q=rooms.lightAt(P,x,y+1.2,z,day,time*.001);gl.uniform3fv(U.sceneLight,q.c);gl.uniform3fv(U.keyLight,q.dir);};
+      if(show&&!near_){lit(s.x,feet_,s.z);drawWalker(s,time);}
+      if(RIG&&CZ)for(const q of who){lit(q.x,q.y,q.z);drawCitizen(q.k,RIG.islandAxes(q.yaw,0,0),[q.x,q.y,q.z],q.phase??-1,0,null);}
+      if(hdr){PROJ[0]=LK*h/w;PROJ[5]=LK;PROJ[10]=-(farZ+nearZ)/(farZ-nearZ);PROJ[14]=-2*farZ*nearZ/(farZ-nearZ);post.end(PROJ);}
+    }
     function render(s,time,full=true,chase=false){
+      if(surface.inside)return renderInside(s,time,full);
       s.agl=Math.max(0,s.y-floorAt(s.x,s.z,s.y));
       gl.useProgram(prog);gl.uniform1f(U.detailed,+(full&&detailed));
       update(s,full);
@@ -2453,12 +2476,13 @@
     const heard={stream:0,lake:0,surf:0,people:0,urban:0,park:0,freeway:null,site:0,works:0,beasts:[]},keyOf=new WeakMap();let keys_=0;
     const nameOf=o=>{let k=keyOf.get(o);if(!k)keyOf.set(o,k=++keys_);return k;}, HEARD_CAR=q=>{const m=Math.floor((q.variant||0)/8);return {big:q.kind==='car'&&m>=14,siren:q.kind==='car'&&(m===11||m===13||m===17)};};
     function ears(s,time,a){
+      if(surface.inside){const P=surface.inside,under=P.kind==='under',by=(render.insiders||[]).reduce((n,q)=>n+Math.max(0,1-Math.hypot(q.x-s.x,q.z-s.z)/12),0);return {me:{x:s.x,z:s.z,yaw:s.yaw,vx:0,vz:0},cars:[],flocks:[],beasts:[],people:0,urban:0,park:0,freeway:null,surf:0,lake:0,stream:P.wet||0,site:P.odd||(under?.3:0),works:P.noise||0,under,wind:under?.12:0,indoors:{under,people:by},inRoad:false};}
       const L=render.life,F=surface.freeway,y=s.y-(s.mode==='fly'?0:1.6),grass=!a.paved&&!(a.road<0);
       if(time-soundAt>550){
         soundAt=time;const P=g.city?.works;let near_=null;heard.people=0;heard.beasts=[];heard.site=heard.works=0;heard.urban=g.city&&root.OzoneCity?.urbanAt?root.OzoneCity.urbanAt(g,s.x,s.z):0;
         if(L&&s.agl<55)for(const q of L.near(s.x,s.z,28))if(q.kind==='person')heard.people+=Math.max(0,1-Math.hypot(q.x-s.x,q.z-s.z)/28);
         if(P&&s.agl<40)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,26,()=>0))if(root.OzoneCityBeasts?.KINDS?.[q.name])heard.beasts.push({kind:q.name,x:q.x,z:q.z});
-        for(const q of P?.sites||[])if(q.kind!=='lagoons')heard.works=Math.max(heard.works,1-Math.hypot(q.x-s.x,q.z-s.z)/140);
+        for(const q of P?.sites||[])if(!q.hero&&q.kind!=='lagoons'||q.kind==='foundry')heard.works=Math.max(heard.works,1-Math.hypot(q.x-s.x,q.z-s.z)/140);
         for(const q of g.city?.sights||[])if(q.site&&q.site.r)heard.site=Math.max(heard.site,1-Math.hypot(q.x-s.x,q.z-s.z)/(q.site.r+26));
         { // running water, and the nearest lake and sea on rings round one (surface.sample() looks no further than 6 m)
           const {n,cell,span}=g,h=span/2;let run=Infinity,lake=Infinity,sea=Infinity;for(const k of g.streams||[])run=Math.min(run,Math.hypot(k%n*cell-h-s.x,Math.floor(k/n)*cell-h-s.z));
@@ -2488,14 +2512,14 @@
     const folk=root.OzoneCityPeople,life=render.life;let near=null,chat=null;
     if(folk&&life&&g.city){
       const box=$('.talk'),call=$('.talk-open'),COLOURS=['red','blue','cream','black','green','yellow','purple','grey'];
-      const BE=root.OzoneCityBeasts,who=o=>o.who||(o.who=o.beast?BE.meet(o.beast,o.u,{adopt:!!play?.adopt?.(o)}):CZ&&o.cast>=0?CZ.persona(folk.meet(g.city,o.u||0,o.role,CZ.CAST[o.cast].sex),o.cast):folk.meet(g.city,o.u||0,o.role));
+      const BE=root.OzoneCityBeasts,who=o=>o.who||(o.who=o.beast?BE.meet(o.beast,o.u,{adopt:!!play?.adopt?.(o)}):CZ&&o.cast>=0?CZ.persona(folk.meet(g.city,o.u||0,o.role,CZ.CAST[o.cast].sex),o.cast):folk.meet(g.city,o.u||0,o.role)),named=o=>{const P=who(o);if(o.trade&&P.trade!==o.trade)P.trade=o.trade;return P;};
       const face=root.OzoneCityPortrait;let figure=null;
       const TALK_ICONS={"how":"<circle cx=\"12\" cy=\"7.6\" r=\"4\"/><path d=\"M4.4 20.5c0-4.4 3.2-6.6 7.6-6.6s7.6 2.2 7.6 6.6\"/>","work":"<rect x=\"3\" y=\"7.2\" width=\"18\" height=\"12.6\" rx=\"2\"/><path d=\"M8.6 7V5.4c0-.9.6-1.5 1.5-1.5h3.8c.9 0 1.5.6 1.5 1.5V7M3 12.6h18M12 11.4v2.6\"/>","town":"<path d=\"M2.6 19.5 9 9.2l3.6 5.6 2.6-3.6 6.2 8.3zM15.6 7.4l1.8-1.8 1.8 1.8M19 4.4l1.4-1.3 1.4 1.3\"/>","way":"<path d=\"M21 3.2 2.8 10.6l7.2 3 3 7.2zM10 13.6 21 3.2\"/>","tale":"<path d=\"M3 5h14.6v14H5.2A2.2 2.2 0 0 1 3 16.8zM17.6 9H21v7.9a2.1 2.1 0 0 1-3.4 1.6M6 8.3h4v3.8H6zM12.6 8.5h2.3M12.6 11.8h2.3M6 15.4h8.9\"/>","kind":"<path d=\"M8.4 3.6 2.5 6.8l2 4.3 2.7-1v10.3h9.6V10.1l2.7 1 2-4.3-5.9-3.2c-.6 1.5-1.9 2.3-3.6 2.3S9 5.1 8.4 3.6z\"/>","rude":"<path d=\"M7.2 13.4V6.3a1.4 1.4 0 0 1 2.8 0v4.7M10 10.6V4.4a1.4 1.4 0 0 1 2.8 0v6.2M12.8 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.2M15.6 11.8V8a1.4 1.4 0 0 1 2.8 0v6.4c0 3.9-2.4 6.4-6 6.4-2.7 0-4.3-1.2-5.5-3.3l-2.7-4.6a1.4 1.4 0 0 1 2.3-1.5l.7 1\"/>","bye":"<path d=\"m2.5 7.5 3.2-1.7 4 1.4L12 6.4l2.9.4 3.6-1 3 1.7M2.5 15.2l2.3.3 5 4.2c.9.7 1.8.6 2.4-.1M21.5 15.2l-2.7.2M12 6.4 8.3 10.3c-.5 1.7 1.6 2.5 3.1 1.1l1.5-1.3 5.9 5.3c1 1.2-.5 2.7-1.7 1.7M12.9 14.9l2.7 2.5c1 1-.4 2.5-1.5 1.7M11 17l1.7 1.5\"/>","story":"<path d=\"M12 6.200C10 4.700 7 4.200 3 4.500v14c4-.3 7 .2 9 1.700 2-1.500 5-2 9-1.700v-14c-4-.3-7 .2-9 1.700zM12 6.200v14\"/>","day":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2.200M12 18.800V21M3 12h2.200M18.800 12H21M5.600 5.600l1.600 1.600M16.800 16.800l1.600 1.600M5.600 18.400l1.600-1.600M16.800 7.200l1.600-1.600\"/>","help":"<path d=\"M3.500 11.200 12 4l8.500 7.200M5.800 9.500V20h12.400V9.500\"/><path d=\"M12 17.300c-2-1.300-2.900-2.300-2.900-3.500 0-1.700 2.200-2.100 2.900-.6.7-1.500 2.900-1.100 2.900.6 0 1.200-.9 2.200-2.900 3.500z\"/>","give":"<rect x=\"3.500\" y=\"9\" width=\"17\" height=\"4\"/><path d=\"M5 13v7.500h14V13M12 9v11.500M12 9C9 9 6.800 8 6.800 6.200c0-2.600 4.200-2.600 5.200 2.800 1-5.400 5.200-5.400 5.200-2.800C17.200 8 15 9 12 9z\"/>","sight":"<path d=\"M12 21c-4.400-4.600-6.600-8-6.600-11a6.600 6.600 0 0 1 13.200 0c0 3-2.200 6.400-6.600 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.400\"/>","on":"<path d=\"M4 5h16v11h-8.500L7 20v-4H4zM8 9h8M8 12h5\"/>","back":"<path d=\"M9.500 5.500 4 11l5.500 5.500M4 11h10a6 6 0 0 1 6 6v1.500\"/>"};
       TALK_ICONS.pet=TALK_ICONS.rude;TALK_ICONS.adopt='<path d="M12 20.4C5.6 16 3.4 12.6 3.4 9.4a4.4 4.4 0 0 1 8.6-1.4 4.4 4.4 0 0 1 8.6 1.4c0 3.2-2.2 6.6-8.6 11z"/>';
       let sights=null;
       const place=(o,x,z)=>{
         if(!sights){
-          sights=(root.OzoneCityWorks?root.OzoneCityWorks.plan(g).sites:[]).map(q=>({name:{plant:'power plant',lagoons:'sewage lagoons'}[q.kind]||q.kind,x:q.x,z:q.z}));
+          sights=(root.OzoneCityWorks?root.OzoneCityWorks.plan(g).sites:[]).map(q=>({name:{plant:'power plant',lagoons:'sewage lagoons'}[q.kind]||(q.name?q.name.replace(/^the /i,''):q.kind),x:q.x,z:q.z}));
           for(const c of g.centres.slice(0,3))sights.unshift({name:/^the /i.test(c.name)?c.name.slice(4):c.name,x:c.x,z:c.z});
         }
         const C=g.city.settings||{},v=o.variant,tags=[C.style];if(sights.some(q=>q.name==='power plant'))tags.push('plant');if(sights.some(q=>q.name==='sewage lagoons'))tags.push('lagoons');
@@ -2504,8 +2528,8 @@
           sights:sights.map(q=>({name:q.name,dx:q.x-x,dz:q.z-z})).sort((a,b)=>Math.hypot(a.dx,a.dz)-Math.hypot(b.dx,b.dz))};
       };
       const find=r=>{let best=null,far=r;const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw);
-        for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
-        if(BE&&root.OzoneCityWorks)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,r,(x,z)=>surface.sample(x,z).y)){if(!BE.KINDS[q.name])continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;const p=q.ref.prop;best={...q,ref:{o:p.o||(p.o={u:p.h,beast:q.name,prop:p})}};}}
+        if(!surface.inside)for(const q of life.near(s.x,s.z,r)){if(q.kind!=='person')continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
+        if(BE&&root.OzoneCityWorks&&!surface.inside)for(const q of root.OzoneCityWorks.near(g,s.x,s.z,r,(x,z)=>surface.sample(x,z).y)){if(!BE.KINDS[q.name])continue;const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;const p=q.ref.prop;best={...q,ref:{o:p.o||(p.o={u:p.h,beast:q.name,prop:p})}};}}
         for(const q of play?.near?.(s.x,s.z,r)||[]){const dx=q.x-s.x,dz=q.z-s.z,l=Math.hypot(dx,dz);if(l<far&&(l<.8||(dx*fx+dz*fz)/l>.6)){far=l;best=q;}}
         return best;};
       // The line as far as it has been said, the distances in it set out (citypeople.js keys).
@@ -2518,7 +2542,7 @@
       const pickLine=i=>{if(!chat)return;if(chat.talk.over){endTalk();return;}if(!chat.talk.choices[i])return;if(chat.actor)CZ.cue(chat.actor,chat.talk.choices[i].id);const picked=chat.talk.choices[i];chat.talk.choose(i);play?.on?.('ask',{key:chat.o,id:picked.id,label:picked.label,left:!!chat.talk.left,line:chat.talk.line});say();canvas.focus({preventScroll:true});};
       const endTalk=()=>{if(!chat)return;const o=chat.o;render.acting=null;o.talk=null;o.pause=.4;chat=null;box.hidden=true;d.classList.remove('talking');canvas.focus({preventScroll:true});play?.on?.('parted',{key:o});};
       const startTalk=q=>{
-        if(!q||chat)return;const o=q.ref.o,P=who(o);clear();o.talk={h:q.h,t:0};
+        if(!q||chat)return;const o=q.ref.o,P=named(o);clear();o.talk={h:q.h,t:0};
         chat={o,sit:!!q.sit,talk:o.script?o.script(place(o,q.x,q.z)):folk.talk(P,place(o,q.x,q.z)),said:0,x:q.x,y:q.y,z:q.z,turn:.5,sx:s.x,sz:s.z,seen:-1,band:null,d:0,actor:CZ&&!o.beast&&o.cast>=0?CZ.actor(P.tone,P.seed):null};
         $('.talk-who').textContent=P.name;$('.talk-trade').textContent=P.trade.charAt(0).toUpperCase()+P.trade.slice(1);
         try{figure=figure||root.OzoneCityActivity.person();$('.talk-face').ozFace=-1;$('.talk-face').hidden=!face?.paint($('.talk-face'),o.beast?Math.floor(o.u*64):o.variant,o.beast?BE.bust(o.beast,o.u,root.OzoneCityWorks.maker):figure);if(!o.beast&&render.crowd?.on&&o.cast>=0)CZ.face($('.talk-face'),o.cast);if(o.paint){o.paint($('.talk-face'));$('.talk-face').hidden=false;}}catch(e){$('.talk-face').hidden=true;}
@@ -2545,7 +2569,10 @@
         const F=(CZ||{shot:()=>({d:1.5,pitch:0})}).shot(who,c.band),e=c.d?1-Math.exp(-dt*6):1;c.d=(c.d||0)+(F.d-(c.d||0))*e;c.p=(c.p||0)+(F.pitch-(c.p||0))*e;
         const to=Math.atan2(c.x-s.x,-(c.z-s.z)),round=c.turn>0?0:Math.max(-.75,Math.min(.75,Math.atan2(Math.sin(s.yaw-to),Math.cos(s.yaw-to))));
         const at=(a,d)=>[c.x+Math.cos(a)*d,c.z+Math.sin(a)*d],h=Math.atan2(s.z-c.z,s.x-c.x);let a=h+.17+round,p=at(a,c.d);
-        if(surface.wallHit(p[0],p[1],.2)){a=h;p=at(a,Math.min(c.d,Math.max(.8,Math.hypot(s.x-c.x,s.z-c.z))));}
+        if(surface.inside){ // in a room there is less of it to step back into: whichever side sees them
+          const I=surface.inside,ok=q=>{if(surface.wallHit(q[0],q[1],.2))return false;const l=Math.hypot(c.x-q[0],c.z-q[1]),n=Math.ceil(l/.2);for(let i=0;i<n&&l*(1-i/n)>.45;i++)if(!I.sees(q[0]+(c.x-q[0])*i/n,q[1]+(c.z-q[1])*i/n,c.y,who.eye))return false;return true;};
+          for(const [e,k] of [[c.side||0,c.near||1],[.17,1],[-.3,1],[.7,1],[-.8,1],[.17,.75],[-.5,.75],[1.2,1],[-1.3,1],[1.2,.7],[-1.2,.7],[1.9,.8],[-1.9,.8],[.17,.5]]){const b=h+e+round,q=at(b,c.d*k);if(ok(q)){a=b;p=q;c.side=e;c.near=k;break;}}
+        }else if(surface.wallHit(p[0],p[1],.2)){a=h;p=at(a,Math.min(c.d,Math.max(.8,Math.hypot(s.x-c.x,s.z-c.z))));}
         const V=s.through||(s.through={k:0});V.on=true;V.x=p[0];V.z=p[1];V.y=c.y+who.eye;V.yaw=Math.atan2(-Math.cos(a),Math.sin(a));V.pitch=c.p;
       }
       let looked=0;

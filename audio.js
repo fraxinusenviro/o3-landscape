@@ -83,6 +83,7 @@
     const ground = 1 - ss(12, 90, e.alt || 0), w = clamp(e.wind == null ? 0.35 : e.wind, 0, 1), rush = clamp((e.speed || 0) / 30, 0, 1), high = ss(8, 150, e.alt || 0);
     const dawn = Math.exp(-Math.pow((h - 6) / 1.3, 2)), dusk = Math.exp(-Math.pow((h - 19.2) / 1.2, 2)), midday = Math.exp(-Math.pow((h - 13.5) / 2.5, 2));
     const season = e.season || 'summer';
+    if (e.indoors) return { wind: 0.5 * w, leaves: 0, birds: 0, crickets: 0, frogs: 0, owl: 0, stream: clamp(e.stream || 0, 0, 1), lake: clamp(e.lake || 0, 0, 1) }; // (3.5) under a roof: what runs, and a draught
     return {
       wind: clamp(0.12 + 0.55 * w + 0.3 * high + 0.5 * rush, 0, 1),
       leaves: (e.trees ? 1 : 0.25) * clamp(0.08 + 0.75 * w, 0, 1) * ground,
@@ -357,7 +358,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     const home = !!window.OzoneShell?.isHome?.(), q = !enabled() || home ? null : at === 'lobby' ? LOBBY : at === 'studio' ? studio(now, dt) : shut && views[at] ? { ...views[at], ...STILL } : views[at], active = !!q && q.mode !== 'orbit' && (q.alt || 0) < 4000, key = active ? at : '';
     if (key !== owner) { reset(); owner = key; } set(N.master.gain, active ? SND.volume : 0, active ? 0.12 : 0.025); if (!active) return;
     const alt = Math.max(0, q.alt || 0), speed = Math.abs(q.speed || 0), surface = q.step || surfaceOf(q), u = cl(q.urban || 0, 0, 1), wild = 1 - 0.85 * u, wind = q.wind ?? 0.35, near = 1 - cl(alt / 90, 0, 1), driving = q.mode === 'drive' && SND.vehicle; if (q.step || at !== 'studio') SND.surface = surface;
-    const A = M.ambience({ hour: q.hour ?? 12, season: q.season || 'summer', wind, cover: q.cover || 0, alt, speed: q.mode === 'drive' ? 0 : Math.min(speed, 60), trees: q.trees ?? surface === 'litter', stream: q.stream, lake: q.lake, wet: q.wet ?? (surface === 'mud' ? 1 : 0) }), C = M.cityscape({ urban: u, hour: q.hour, alt, cars: q.traffic, people: q.people, freeway: q.freeway, on: q.onFreeway, park: q.park }); SND.lv = { ...A, city: C };
+    const A = M.ambience({ hour: q.hour ?? 12, season: q.season || 'summer', wind, cover: q.cover || 0, alt, speed: q.mode === 'drive' ? 0 : Math.min(speed, 60), trees: q.trees ?? surface === 'litter', indoors: !!q.indoors, stream: q.stream, lake: q.lake, wet: q.wet ?? (surface === 'mud' ? 1 : 0) }), C = M.cityscape({ urban: u, hour: q.hour, alt, cars: q.traffic, people: q.people, freeway: q.freeway, on: q.onFreeway, park: q.park }); SND.lv = { ...A, city: C };
     // Through the menu the town is heard from another room. Behind an engine, or while somebody speaks, it steps back.
     set(N.shut.frequency, q.paused ? 750 : 20000, 0.12); set(N.mix.gain, q.paused ? 0.75 : 1.5, 0.15); let busy = 0; if (driving) busy = wheel(q.car || { env: q.env, vehicle: q.vehicle, speed, top: q.top || 26, air: q.air, surface, slip: q.slip, throttle: q.throttle, brake: q.brake }, dt); else G.v = G.rpm = G.gear = G.load = G.far = 0;
     const back = (1 - 0.45 * busy) * (q.talking ? 0.6 : 1), on = SND.ambient ? 1 : 0; set(N.amb.gain, on * back, 0.3); set(N.city.gain, on * (1 - 0.3 * busy) * (q.talking ? 0.6 : 1), 0.3); if (N.wet) set(N.wet.gain, q.under ? 0.9 : 0.34 * u * near, 0.3);
@@ -366,7 +367,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
       if (Math.random() < dt * 0.35) gustTo = Math.random(); gust += (gustTo - gust) * Math.min(1, dt * 0.6); const gk = 0.6 + 0.8 * gust * (0.3 + 0.7 * wind), bed = (id, g, o) => layer(id, id, { gain: g, wide: true, tc: 0.5, ...o }), strong = wind > 0.6 || alt > 45 || (q.mode === 'fly' && speed > 12);
       bed('wind/gale', strong ? A.wind * gk * 0.5 : 0); bed('wind/breeze', strong ? 0 : A.wind * gk * 0.34 * (1 - 0.6 * u)); bed('wind/leaves', A.leaves * gk * 0.42 * (1 - 0.7 * u) + 0.12 * u * (q.park || 0) * wind * near);
       bed('nature/forest', A.birds * wild * 0.42); bed('nature/crickets', Math.max(A.crickets * wild, C.night) * 0.3); bed('nature/frogs', A.frogs * wild * 0.34); bed('nature/stream', A.stream * 0.5); bed('nature/lake', A.lake * 0.42); bed('nature/surf', (q.surf || 0) * near * 0.5); bed('nature/rain', q.rain ? 0.42 : 0);
-      bed('city/hum', C.hum * 0.36); bed('city/street', C.street * 0.42); bed('city/walla', C.walla * (q.talking ? 0.2 : 0.42), { out: N.city }); bed('city/freeway', C.freeway * (q.onFreeway ? 0.5 : 0.7)); bed('city/birds', C.birds * 0.3);
+      bed('city/hum', C.hum * 0.36); bed('city/street', C.street * 0.42); bed('city/walla', (q.indoors ? cl(q.indoors.people || 0, 0, 1) * 0.4 : C.walla) * (q.talking ? 0.2 : 0.42), { out: N.city }); bed('city/freeway', C.freeway * (q.onFreeway ? 0.5 : 0.7)); bed('city/birds', C.birds * 0.3);
       bed('place/strange', cl(q.site || 0, 0, 1) * near * 0.4); bed('place/hum', cl(q.works || 0, 0, 1) * near * 0.35);
       streets(q, near); wings(q, near);
       // one voice at a time, out of the bed

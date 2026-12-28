@@ -96,3 +96,12 @@ test('Codex\'s models are all there, and stand as large as what they stand for',
   for (const pose of [-1, 0, 1, 2]) { const b = box(SH.pigeon(pose)); assert.ok(b.h > .15 && b.h < .6, 'a pigeon ' + b.h); } assert.ok(box(SH.goose()).h > .7);
   for (const f of ['eye', 'feather', 'spiral', 'vessel', 'crown', 'mirror', 'wing', 'nest', 'temple', 'totem']) { const s = { kind: f, id: f, symbol: 'eye', x: 0, z: 0, yaw: 0 }, m = SH.site(s, { y: () => 0 }, null), b = box(m); assert.ok(b.w < .02 && b.top < b.n && [...m.verts].every(Number.isFinite), f); assert.ok(b.h > (f === 'mirror' ? 15 : 4), f + ' ' + b.h); }
 });
+
+test('a story begun since 3.5 is told on an island: sea all round, one piece of land, and the city as it was', () => {
+  const a = I.generate(W.params(I, C)), b = I.generate(W.params(I, C)), pa = Play.ready({ g: a, mode: 'story', seed: 1, I }), pb = Play.ready({ g: b, mode: 'story', seed: 1, I, isle: true }), { n, cell, span } = b, at = (x, z) => Math.round((z + span / 2) / cell) * n + Math.round((x + span / 2) / cell);
+  const of = (p) => p.L.sites.map((s) => [s.id, s.x, s.z]).concat([[p.track.x, p.track.z]]); assert.deepEqual(of(pa), of(pb)); assert.ok(b.isle && !a.isle);
+  for (let i = 0; i < n; i++) for (const k of [i, i * n, i * n + n - 1, (n - 1) * n + i]) assert.ok(b.sea[k], 'land at the edge of the map');
+  for (const r of b.roads) for (const [x, z] of r.line) assert.ok(Math.abs(b.H[at(x, z)] - a.H[at(x, z)]) < 0.01);
+  const seen = new Uint8Array(n * n), todo = [at(-90, -80)]; seen[todo[0]] = 1; while (todo.length) { const k = todo.pop(); for (const q of [k - 1, k + 1, k - n, k + n]) if (!seen[q] && !b.sea[q]) { seen[q] = 1; todo.push(q); } }
+  assert.equal(seen.reduce((s, v) => s + v, 0), b.sea.reduce((s, v) => s + (v ? 0 : 1), 0));
+});

@@ -11,8 +11,8 @@
   const FAR = [0, 130, 190, 320, 520, 950, 1700];
 
   /** All that the game adds to a city, before it is opened. */
-  function ready({ g, mode, seed, I }) {
-    const story = mode === 'story'; if (story) W.shape(g, I); const cross = W.christen(g, { story, seed }), D = W.districts(g, story), J = story ? null : mode === 'free' ? { people: {}, missions: [], things: [] } : QE.jobs(T, g, D, seed, W); WK.plan(g); const track = TR.lay(g, WK);
+  function ready({ g, mode, seed, I, isle = false }) {
+    const story = mode === 'story'; if (story && isle) W.surround(g, I); if (story) W.shape(g, I); const cross = W.christen(g, { story, seed }), D = W.districts(g, story), J = story ? null : mode === 'free' ? { people: {}, missions: [], things: [] } : QE.jobs(T, g, D, seed, W); WK.plan(g); const track = TR.lay(g, WK);
     const things = story ? QE.things(T, cross) : J.things, L = W.lay(g, { story, seed, D, cross, things, lost: story ? T.LOST.story : T.LOST.random }); W.settle(g, L, WK, SH.solid);
     const stands = L.sites.concat(Object.values(L.at).filter((p) => p.kind)); g.city.sights = stands.map((s) => ({ x: s.x, z: s.z, far: FAR[s.tier || 2], site: s, build: (at) => SH.site(s, at, g) })).concat(track ? track.sights : []);
     return { g, mode, story, seed, D, L, track, places: W.places(g, WK), people: story ? T.PEOPLE : J.people, missions: story ? T.MISSIONS : J.missions, V: W.survey(g, D) };
@@ -354,7 +354,7 @@
     /* saving */
     let soon = 0; function saveSoon() { clearTimeout(soon); soon = setTimeout(save, 1200); }
     function snapshot() {
-      if (!s) return null; const st = Q.state, m = st.track && Q.M.get(st.track), l = Q.lead(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), mode: place.mode, params: story ? null : o.params, seed: place.seed, wild: o.wild, who: me.id, ride: ride.id, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), y: +s.y.toFixed(2), yaw: +s.yaw.toFixed(3), mode: s.mode, hour: s.hour }, quest: st, seen: V.pack(), roads: roads.save(), score: S.pack(), way: atlas.way ? { x: atlas.way.x, z: atlas.way.z, name: atlas.way.name } : null, track: racing ? racing.pack() : null, mayhem: { charge: +mayhem.charge.toFixed(2) }, brawl: brawl.pack(), pets: pets.pack(), head: { title: st.ending ? T.ENDINGS[st.ending].name : m ? m.title : l ? 'Find ' + l.first : story ? 'Pigeon City' : free4 ? 'Free play' : 'A random city', act: story ? st.act : 0, walked: Math.round(V.share() * 100), points: S.total(), cycle: st.cycle } };
+      if (!s) return null; const st = Q.state, m = st.track && Q.M.get(st.track), l = Q.lead(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), mode: place.mode, params: story ? null : o.params, isle: !!g.isle, seed: place.seed, wild: o.wild, who: me.id, ride: ride.id, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), y: +s.y.toFixed(2), yaw: +s.yaw.toFixed(3), mode: s.mode, hour: s.hour }, quest: st, seen: V.pack(), roads: roads.save(), score: S.pack(), way: atlas.way ? { x: atlas.way.x, z: atlas.way.z, name: atlas.way.name } : null, track: racing ? racing.pack() : null, mayhem: { charge: +mayhem.charge.toFixed(2) }, brawl: brawl.pack(), pets: pets.pack(), head: { title: st.ending ? T.ENDINGS[st.ending].name : m ? m.title : l ? 'Find ' + l.first : story ? 'Pigeon City' : free4 ? 'Free play' : 'A random city', act: story ? st.act : 0, walked: Math.round(V.share() * 100), points: S.total(), cycle: st.cycle } };
     }
     function save(slot) { saved = clock; const q = snapshot(); if (!q || quiet) return false; const ok = slot ? saves.put(slot, q) : saves.auto(q); if (!ok && !save.told) { save.told = true; note('This browser will not keep a saved game. Use “Save to a file” in the menu.', true); } return ok; }
 

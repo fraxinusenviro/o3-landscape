@@ -18,6 +18,7 @@
   const STORY = {
     seed: 1409, arch: 1333, print: '1123/1736/9237', // roads / buildings / a sum of the streets' ends: test/pigeonstory.test.js, so that a change to the generator is noticed
     isle: { x: 960, z: 150, r: 185, h: 15, bar: [[212, 96], [420, 150], [640, 128], [820, 150]] },
+    creek: { x: -820 }, fair: { x: 1000, z: 1560, r: 90 }, // where the river ends since it is an island, and the ground kept for the race track (track.js)
     // Where each district is (a street belongs to the nearest), its look, and what is said of it.
     districts: [
       { id: 'exchange', name: 'The Exchange', x: -90, z: -80, note: 'Offices, banks, and a department nobody can explain.' },
@@ -52,6 +53,29 @@
       H[k] = h; if (h > 0) { sea[k] = 0; biome[k] = h < 2.6 ? STONE : d > .42 && d < .86 ? WOOD : GRASS; if (g.lake) g.lake[k] = 0; }
     }
     return g;
+  }
+
+  /** (3.5) The sea all round the story's city too: the country behind it goes under water some way out of town, and the river ends in a creek, so that it is
+   * one island. No street, house or hill of the city is touched. Only for stories begun since: an older game keeps the land it was played on. */
+  function surround(g, I) {
+    const { n, span, cell, H, sea, biome, lake } = g, id = (b) => Math.max(0, I.names.indexOf(b)), STONE = id('gravelbeach'), GRASS = id('meadow'), N = n * n, D = new Float32Array(N).fill(1e6), F = STORY.fair, C = STORY.creek;
+    const at = (x, z) => { const i = Math.round((x + span / 2) / cell), j = Math.round((z + span / 2) / cell); if (i >= 0 && j >= 0 && i < n && j < n) D[j * n + i] = 0; };
+    for (const r of g.roads) for (let i = 1; i < r.line.length; i++) { const [ax, az] = r.line[i - 1], [bx, bz] = r.line[i], m = Math.ceil(Math.hypot(bx - ax, bz - az) / cell); for (let k = 0; k <= m; k++) at(ax + (bx - ax) * k / m, az + (bz - az) * k / m); }
+    for (const b of g.buildings) at(b.x, b.z);
+    // How far each piece of ground is from the nearest street: there and back over the map.
+    const d1 = cell, d2 = cell * Math.SQRT2; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; let d = D[k]; if (i) d = Math.min(d, D[k - 1] + d1); if (j) { d = Math.min(d, D[k - n] + d1); if (i) d = Math.min(d, D[k - n - 1] + d2); if (i < n - 1) d = Math.min(d, D[k - n + 1] + d2); } D[k] = d; }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; let d = D[k]; if (i < n - 1) d = Math.min(d, D[k + 1] + d1); if (j < n - 1) { d = Math.min(d, D[k + n] + d1); if (i < n - 1) d = Math.min(d, D[k + n + 1] + d2); if (i) d = Math.min(d, D[k + n - 1] + d2); } D[k] = d; }
+    const wave = (x, z) => Math.sin(x * .0061 + z * .0043 + 1) * 46 + Math.sin(x * .0137 - z * .0119 + 2.4) * 24 + Math.sin(x * .031 + z * .027) * 9 + Math.sin(x * .071 - z * .064 + 1) * 4, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = i * cell - span / 2, z = j * cell - span / 2, w = wave(x, z); let d = Math.min(D[k], Math.max(0, Math.hypot(x - F.x, z - F.z) - F.r)) + w; // from the town, less the shore's own wandering
+      const edge = Math.min(i, j, n - 1 - i, n - 1 - j) * cell; d = Math.max(d, 380 - edge * 1.1 + w * .8); // and never at the edge of the map
+      if (H[k] <= 0 && x < C.x + 70 && d < 300) { const up = ss(C.x + 70, C.x - 60, x), h = 3.4 + .012 * d + w * .012; H[k] += (h - H[k]) * up; if (H[k] > 0) { sea[k] = 0; biome[k] = up < .8 ? STONE : GRASS; } }
+      if (H[k] <= 0 || d < 120) continue; const out = 262 - d; // the shore: 262 m out
+      const top = out > 0 ? 2.2 * ss(0, 26, out) + .1 * out + 74 * ss(30, 142, out) : Math.max(-16, out * .11); if (top >= H[k]) continue;
+      H[k] = top; if (top <= 0) { sea[k] = 1; if (lake) lake[k] = 0; } else if (top < 2.4) biome[k] = STONE;
+    }
+    if (g.lakeArea && lake) for (let k = 0; k < N; k++) if (sea[k]) g.lakeArea[k] = 0;
+    g.isle = true; return g;
   }
 
   /* ------------------------------------------------------------------------------------------------ names and districts */
@@ -235,5 +259,5 @@
   function bearing(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, a = (Math.atan2(dx, -dz) + TAU) % TAU, deg = Math.round(a * 360 / TAU) % 360; return { d: Math.hypot(dx, dz), a, deg, name: POINTS[Math.round(deg / 22.5) % 16] }; }
   /** → “342 m · NE · 047°”. */
   const course = (b) => (b.d < 995 ? Math.round(b.d) + ' m' : (b.d / 1000).toFixed(1) + ' km') + ' · ' + b.name + ' · ' + String(b.deg).padStart(3, '0') + '°';
-  return { STORY, params, print, shape, christen, NAMED, OLD, districts, districtAt, survey, ground, kerb, clearing, lay, settle, SYMBOLS, RADIUS, bearing, course, ways, places, seeded };
+  return { STORY, params, print, shape, surround, christen, NAMED, OLD, districts, districtAt, survey, ground, kerb, clearing, lay, settle, SYMBOLS, RADIUS, bearing, course, ways, places, seeded };
 });

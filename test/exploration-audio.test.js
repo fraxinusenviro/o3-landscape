@@ -24,10 +24,10 @@ async function browser(t, o = {}) {
   class Context { constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 8000; this.destination = node(); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } decodeAudioData(id) { return { id }; } resume() {} suspend() {} }
   for (const k of ['Gain', 'Oscillator', 'BufferSource', 'Analyser', 'DynamicsCompressor', 'BiquadFilter', 'StereoPanner', 'Convolver']) Context.prototype['create' + k] = node;
   t.mock.method(globalThis, 'fetch', async (url) => { if (String(url).endsWith('manifest.json')) return { ok: true, json: () => list }; const id = decodeURIComponent(url.pathname).split('/assets/sound/')[1].replace(/\.mp3$/, ''); if (o.fail) return { ok: false, status: 404 }; if (!fs.existsSync(url)) missing.push(id); return { ok: true, arrayBuffer: () => id }; });
-  let tick; const win = { AudioContext: Context, IslandFlight: { active: true }, OzonePlanetView: { active: false }, addEventListener() {}, dispatchEvent() {} }, now = () => clock.t * 1000;
+  let tick; const win = { AudioContext: Context, IslandFlight: { active: true }, OzonePlanetView: { active: false }, addEventListener(ev, fn, how) { if (how && how.capture) heard[ev] = fn; }, dispatchEvent() {}, navigator: o.navigator }, heard = {}, now = () => clock.t * 1000;
   vm.runInNewContext(code.replace("import('./assets/sound/bank.mjs')", 'Promise.resolve({ bank })'), { bank, self: win, window: win, fetch, document: { getElementById: () => null, addEventListener() {} }, performance: { now }, Event, setTimeout, S: { camera: { x: 0, y: 2, z: 0 } }, setInterval: (f) => { tick = f; }, localStorage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) } });
   const A = win.OzoneAudio, flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
-  return { win, A, played, stopped, missing, storage, flush, async run(s, q) { for (let i = 0; i < s * 5; i++) { clock.t += 0.2; if (A.state.ctx) A.state.ctx.currentTime += 0.2; if (q) A.travel(typeof q === 'function' ? q(clock.t) : q); tick(); await flush(); } }, now: () => [...A.playing()].map((k) => k[1]), clear() { played.length = stopped.length = 0; } };
+  return { win, heard, A, played, stopped, missing, storage, flush, async run(s, q) { for (let i = 0; i < s * 5; i++) { clock.t += 0.2; if (A.state.ctx) A.state.ctx.currentTime += 0.2; if (q) A.travel(typeof q === 'function' ? q(clock.t) : q); tick(); await flush(); } }, now: () => [...A.playing()].map((k) => k[1]), clear() { played.length = stopped.length = 0; } };
 }
 const town = { env: 'island', mode: 'walk', hard: true, alt: 0, speed: 0, hour: 12, urban: 1, park: 0.3, people: 3, wind: 0.3, freeway: null, me: { x: 0, z: 0, yaw: 0, vx: 0, vz: 0 }, cars: [], flocks: [], beasts: [] };
 const car = (key, x, z, o) => ({ key, kind: 'car', x, z, vx: 0, vz: 8, ...o });
@@ -64,3 +64,12 @@ test('Pigeon City\'s own: the square of the lobby, and every noise its powers, f
   for (const n of asked) { if (n === 'fall') continue; await b.run(3); b.clear(); b.A.effect(n, 'goat'); await b.flush(); assert.ok(b.played.length, n); } b.clear(); b.A.effect('lore', { near: 0.5, pan: -1 }); await b.flush(); assert.deepEqual([...b.played], ['ui/mallet']); for (const k of [0, 1, 2, 3]) { b.clear(); b.A.chime(k); await b.flush(); assert.ok(b.played.length, 'chime ' + k); } assert.deepEqual(b.missing, []);
 });
 test('without its files the game goes on in silence', async (t) => { const b = await browser(t, { fail: true }); b.A.start(); await b.flush(); await b.run(3, { ...town, speed: 2 }); b.A.impact(true, 1); b.A.effect('boom'); await b.run(1, town); assert.deepEqual(b.now(), []); assert.deepEqual(b.played, []); });
+
+test('a touch gets it going: the page says it is to be heard, a sound card that has stopped is given up, and a muted one is left alone', async (t) => {
+  const navigator = { audioSession: { type: 'auto' }, maxTouchPoints: 5 }, b = await browser(t, { navigator }); for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) assert.equal(typeof b.heard[ev], 'function', ev);
+  b.heard.pointerup(); await b.flush(); const first = b.A.state.ctx; assert.ok(first && b.A.heard()); assert.equal(navigator.audioSession.type, 'playback');
+  first.state = 'interrupted'; let asked = 0; first.resume = () => { asked++; first.state = 'running'; return Promise.reject(Error('not now')); }; b.heard.click(); assert.equal(asked, 1); await b.flush();
+  await b.run(2, town); b.heard.click(); await b.run(2, town); b.heard.click(); assert.equal(b.A.state.ctx, first, 'it runs, and is kept');
+  const stuck = first.currentTime; await b.run(3, town); first.currentTime = stuck; b.heard.click(); await b.flush(); assert.notEqual(b.A.state.ctx, first, 'it says it runs, and does not'); await b.run(3, town); assert.ok(b.now().includes('city/hum'));
+  b.A.mute(true); assert.equal(navigator.audioSession.type, 'auto'); assert.equal(b.A.on(), false); b.heard.click(); assert.equal(b.A.on(), false); b.A.mute(false); assert.ok(b.A.on());
+});

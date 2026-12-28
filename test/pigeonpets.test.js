@@ -27,6 +27,6 @@ test('free play is saved beside the others; the penguin counts on every point', 
   const m = new Map(), K = Save.create({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }), g = { v: 1, version: '3', when: 5, mode: 'free', params: { seed: 4, island: 'x' }, quest: {}, at: { x: 1, z: 2 }, head: { title: 'F' }, pets: [{ kind: 'dog' }] }; assert.ok(K.put('free.0', g)); assert.equal(K.latest('free').mode, 'free'); assert.equal(K.latest('story'), null); assert.equal(K.get('free.0').pets[0].kind, 'dog'); assert.throws(() => Save.fromText(JSON.stringify({ game: 'Pigeon City', ...g, params: null })));
 });
 test('a city on an island: sea all round it, streets in it, the same each time', () => {
-  const p = City.dream(I, C, seeded(9), 'island'); assert.equal(p.island.city.setting, 'island'); assert.deepEqual(p, City.dream(I, C, seeded(9), 'island')); assert.notEqual(City.dream(I, C, seeded(9), 'coast').island.city.setting, 'island'); const g = I.generate(p); assert.ok(City.real ? City.real(g) : g.buildings.length > 350);
+  const p = City.dream(I, C, seeded(9)); assert.equal(p.island.city.setting, 'island'); assert.deepEqual(p, City.dream(I, C, seeded(9))); const g = I.generate(p); assert.ok(City.real ? City.real(g) : g.buildings.length > 350);
   const h = g.H, n = g.n, sea = g.sea; let wet = 0, all = 0; for (let i = 0; i < n; i += 4) for (const k of [i, i * n, i * n + n - 1, (n - 1) * n + i]) { all++; if (sea[k] && h[k] < -2) wet++; } assert.equal(wet, all, 'sea on every side');
 });

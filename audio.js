@@ -150,11 +150,11 @@
 // Keep a single kill switch for builds that deliberately omit audio.
 const OZONE_AUDIO_OFF = false;
 if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
-  window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, effect() {}, travel() {}, impact() {}, pause() {}, mute: () => true, level: () => 0, footstep() {}, call() {} };
+  window.OzoneAudio = { state: { disabled: true, muted: true, on: false, started: false }, start() {}, chime() {}, effect() {}, travel() {}, impact() {}, pause() {}, mute: () => true, on: () => false, level: () => 0, footstep() {}, call() {} };
 } else if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneSound && typeof S !== 'undefined') (function () {
   'use strict';
   const M = window.OzoneSound, AC = window.AudioContext || window.webkitAudioContext, $a = (id) => document.getElementById(id);
-  const SND = { muted: (() => { try { return localStorage.getItem('ozone.audio.muted') === '1'; } catch (e) { return false; } })(), on: true, volume: 0.6, ambient: true, steps: true, vehicle: true, ctx: null, started: false, lv: {}, surface: '', note: '' };
+  const SND = { muted: (() => { try { return localStorage.getItem('ozone.audio.muted') === '1'; } catch (e) { return false; } })(), on: true, volume: 0.75, ambient: true, steps: true, vehicle: true, ctx: null, started: false, lv: {}, surface: '', note: '' };
   try { const o = JSON.parse(localStorage.getItem('ozone.audio') || '{}'); for (const k of ['on', 'volume', 'ambient', 'steps', 'vehicle']) if (o[k] != null) SND[k] = o[k]; } catch (e) { /* first visit */ }
   const keep = () => { try { localStorage.setItem('ozone.audio', JSON.stringify({ on: SND.on, volume: SND.volume, ambient: SND.ambient, steps: SND.steps, vehicle: SND.vehicle })); } catch (e) { /* not kept */ } };
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -175,22 +175,43 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     }
     return b;
   }
+  /* GETTING IT GOING (3.5). A phone or a tablet gives a page no sound before it has been touched, and counts the end of a touch, not its beginning. Its
+   * silent switch silences a page's own mixer, though not a film: a page says it is something one listens to (audioSession), or, where it cannot, plays
+   * a silent recording along with it. And a call or another app can stop the sound card for good: then it is given up and another is asked for. */
+  let hush = null, before = null, lost = 0;
+  function session(on) {
+    const V = window.navigator, A = V && V.audioSession; if (A) { try { A.type = on ? 'playback' : 'auto'; } catch (e) { /* as it is, then */ } return; }
+    if (!on) { if (hush) hush.pause(); return; } if (!V || !(V.maxTouchPoints > 1) || typeof Audio === 'undefined') return;
+    if (!hush) { const n = 4410, b = new DataView(new ArrayBuffer(44 + n)), w = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8820, true); b.setUint32(28, 8820, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128); hush = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); hush.loop = true; hush.setAttribute('playsinline', ''); }
+    if (hush.paused) { const p = hush.play(); if (p && p.catch) p.catch(() => {}); }
+  }
+  const tell = () => window.dispatchEvent(new Event('ozone-audio'));
+  /** The sound card is given up, with all that hung on it. */
+  function drop() { if (!ctx) return; const old = ctx; reset(); old.onstatechange = null; ctx = SND.ctx = null; N = {}; B = null; retry.clear(); owner = ''; SND.started = false; if (old.close) { const p = old.close(); if (p && p.catch) p.catch(() => {}); } }
+  /** Touched, clicked or a key pressed. */
+  function touched() {
+    if (!enabled()) return; session(true); if (ctx) { const t = performance.now(); if (!before) before = { at: ctx.currentTime, t }; else if (ctx.currentTime !== before.at) before = { at: ctx.currentTime, t }, lost = 0; else if (t - before.t > 1500) { before = null; if (lost < 5) { lost++; drop(); } } if (ctx && !B && SND.failed) fetchBank(); }
+    resume(); if (ctx && ctx.state !== 'running') { const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); b.connect(ctx.destination); b.start(0); }
+  }
+  function fetchBank() {
+    const mine = ctx; SND.failed = false; Promise.all([import('./assets/sound/bank.mjs'), fetch('./assets/sound/manifest.json').then((r) => { if (!r.ok) throw Error('no sounds: ' + r.status); return r.json(); })]).then(([m, list]) => {
+      if (ctx !== mine) return; B = m.bank(ctx, list); SND.note = ''; tell(); for (const id of ['step/hard', 'hit/dent', 'fight/swing', 'fight/punch', 'ui/mallet']) if (B.has(id)) B.load(id).catch(() => {}); // what must not come late
+    }).catch(() => { SND.failed = true; SND.note = 'The sounds could not be loaded.'; syncUI(); });
+  }
   function start() {
-    if (ctx || !AC || !SND.on) return; try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { SND.note = 'This browser cannot make sound.'; syncUI(); return; }
+    if (ctx || !AC || !SND.on) return; session(true); try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { SND.note = 'This browser cannot make sound.'; syncUI(); return; }
     SND.ctx = ctx; const len = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     N.master = gain(0, ctx.destination); N.meter = ctx.createAnalyser(); N.meter.fftSize = 2048; N.master.connect(N.meter);
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -7; limit.knee.value = 5; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.16; limit.connect(N.master);
-    N.shut = filt('lowpass', 20000, 0.3, limit); N.mix = gain(1.5, N.shut); N.amb = gain(1, N.mix); N.city = gain(1, N.mix); N.car = gain(1, N.mix); N.fx = gain(1, N.mix);
+    N.shut = filt('lowpass', 20000, 0.3, limit); N.mix = gain(1.5, N.shut); N.amb = gain(1.7, N.mix); N.city = gain(1.7, N.mix); /* they were half as loud, and lost on a tablet's own speakers */ N.car = gain(1, N.mix); N.fx = gain(1, N.mix);
     if (ctx.createConvolver) { const room = ctx.createConvolver(); room.buffer = street(); N.wet = gain(0, N.mix); room.connect(N.wet); for (const [k, v] of [['city', 0.5], ['fx', 0.7], ['car', 0.22]]) N[k].connect(gain(v, room)); }
-    Promise.all([import('./assets/sound/bank.mjs'), fetch('./assets/sound/manifest.json').then((r) => { if (!r.ok) throw Error('no sounds: ' + r.status); return r.json(); })]).then(([m, list]) => {
-      B = m.bank(ctx, list); for (const id of ['step/hard', 'hit/dent', 'fight/swing', 'fight/punch', 'ui/mallet']) if (B.has(id)) B.load(id).catch(() => {}); // what must not come late
-    }).catch(() => { SND.note = 'The sounds could not be loaded.'; syncUI(); });
+    fetchBank(); ctx.onstatechange = tell;
     SND.started = true; SND.note = ''; syncUI();
   }
   const enabled = () => SND.on && !SND.muted && !document.hidden;
-  function resume() { if (!enabled()) return; if (!ctx) start(); if (ctx && ctx.state !== 'running') ctx.resume(); }
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, resume, { passive: true });
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { reset(); ctx.suspend(); } else resume(); });
+  function resume() { if (!enabled()) return; if (!ctx) start(); if (ctx && ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } }
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, touched, { passive: true, capture: true }); // before anything on the page can keep it to itself
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; before = null; if (document.hidden) { reset(); ctx.suspend(); if (hush) hush.pause(); } else resume(); });
 
   /* ---- what plays: loops, each asked for again at every tick or it ends; and single events */
   const loops = new Map(), retry = new Map(), timers = new Map(); let epoch = 0;
@@ -386,7 +407,8 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     honk: () => shot('call/goose', 0.7), spit: () => shot('fx/spit', 0.6), hiss: () => shot('fx/hiss', 0.6), pet: (kind) => { [523, 659, 880].forEach((f, k) => note(f, k * 0.08, 0.32)); if (HEARD[kind]) shot('call/' + HEARD[kind], 0.5, { delay: 0.3 }); },
   };
   function effect(name, kind) { if (ctx && enabled() && EFFECT[name]) EFFECT[name](kind); }
-  window.OzoneAudio = { state: SND, travel, impact, effect, start: resume, chime, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } resume(); }
+  window.OzoneAudio = { state: SND, travel, impact, effect, start: touched, chime, /** Whether it is meant to be heard; heard: whether it is. */ on: () => SND.on && !SND.muted, heard: () => enabled() && !!ctx && ctx.state === 'running' && !!B, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } touched(); }
     else if (ctx) { set(N.master.gain, 0, .008); reset(); owner = ''; }
+    if (SND.muted) session(false);
     window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s, k) => { if (ctx && SND.steps) footstep(s || SND.surface || 'grass', k || 1); }, pause: (on) => { shut = !!on; }, call: (n) => { if (ctx) shot('call/' + n, 0.5); }, playing: () => [...loops].filter(([, it]) => it.node).map(([k, it]) => [k, it.id]) };
 })();

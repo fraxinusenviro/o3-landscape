@@ -7,6 +7,7 @@
  *   PigeonWilds.build(w, at)                 → its mesh, in the vertices of cityworks.js; each stone on its own ground, at.y(x, z)
  *   PigeonWilds.solid(w)                     → [[x, z, w, d, yaw]]
  *   PigeonWilds.seen(w, me)                  has one come upon it? me: { x, z, up }. A figure in the turf can be read from the air
+ *   PigeonWilds.plate(w)                     → the name of its picture (art/plate-<name>.webp), or '' for the small ones
  *   PigeonWilds.next(L, found, x, z)         → the nearest not yet found, or null
  * A stone's own +z is its front, and looks the way of yaw (0 north). */
 (function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(node ? require('../../cityworks.js') : root.OzoneCityWorks, node ? require('../../buildings.js') : root.OzoneBuildings, node ? require('./shapes.js') : root.PigeonShapes, node ? require('./world.js') : root.PigeonWorld); if (node) module.exports = api; else root.PigeonWilds = api; })(typeof self === 'object' ? self : this, function (WK, BK, SH, W) {
@@ -163,5 +164,7 @@
   function next(L, found, x, z) { let b = null, m = 1e9; for (const w of L) { if (found.has(w.id)) continue; const d = Math.hypot(w.x - x, w.z - z); if (d < m) { m = d; b = w; } } return b; }
   /** What a find brings: { pays, set: the set it completes, or '', all: whether that was the last of them }. */
   function worth(L, found, w) { const left = (f) => L.some((q) => f(q) && !found.has(q.id) && q.id !== w.id); return { pays: w.pays, set: left((q) => q.set === w.set) ? '' : w.set, all: !left(() => true) }; }
-  return { lay, settle, build, solid, seen, next, worth, GREAT, SETS, FULL, SETPAYS, ALLPAYS, MAKE };
+  /** The picture of a great work: art/plate-<name>.webp, drawn by Codex. The small ones have none. */
+  const plate = (w) => (w.set === 'great' ? 'wild-' + w.kind : ''), PLATES = Object.keys(GREAT).map((k) => 'wild-' + k);
+  return { lay, settle, build, solid, seen, next, worth, plate, PLATES, GREAT, SETS, FULL, SETPAYS, ALLPAYS, MAKE };
 });

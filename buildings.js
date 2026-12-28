@@ -307,7 +307,19 @@
         await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(M.color)) return; put(M.color, l, c); put(M.normal, l, n);
       }
       [paintSigns, paintGraffiti, paintAds].forEach((paint, k) => { paint(g, TS); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); });
-      const mips = (L) => kept(() => { for (const t of L) { gl.bindTexture(T, t); gl.generateMipmap(T); } }), art = async () => { const A = root.OzoneCityArt, n = M.seed; if (A) for (let k = 3; k < 3 + ART; k++) { if (k > 3) await new Promise((r) => setTimeout(r, 0)); if (n !== M.seed || gl.isContextLost() || !gl.isTexture(M.color)) return false; g.save(); A.paint(k, g, TS, n); g.restore(); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); } return true; };
+      const mips = (L) => kept(() => { for (const t of L) { gl.bindTexture(T, t); gl.generateMipmap(T); } }), art = async () => {
+        const A = root.OzoneCityArt, n = M.seed; if (!A) return true; const late = [], gone = () => n !== M.seed || gl.isContextLost() || !gl.isTexture(M.color);
+        for (let k = 3; k < 3 + ART; k++) {
+          if (k > 3) await new Promise((r) => setTimeout(r, 0)); if (gone()) return false; g.save(); A.paint(k, g, TS, n); g.restore(); put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data);
+          for (const f of A.files(k, n)) late.push(img(f.src).then((im) => ({ k, f, im }), () => null)); // one that does not come leaves what is painted there
+        }
+        Promise.all(late).then(async (all) => {
+          for (let k = 3, any = false; k < 3 + ART; k++) {
+            const L = all.filter((q) => q && q.k === k); if (L.length) { await new Promise((r) => setTimeout(r, 0)); if (gone()) return; any = true; g.save(); A.paint(k, g, TS, n); g.restore(); g.imageSmoothingQuality = 'high'; for (const { f, im } of L) { g.clearRect(f.x * TS, f.y * TS, f.w * TS, f.h * TS); g.drawImage(im, f.x * TS, f.y * TS, f.w * TS, f.h * TS); } put(M.color, SIGNS + k, g.getImageData(0, 0, TS, TS).data); }
+            if (k === 2 + ART && any && !gone()) { mips([M.color]); M.files = all.filter(Boolean).length; }
+          }
+        }).catch((e) => console.warn('[buildings] the painted pictures stay up: ' + (e.message || e))); return true;
+      };
       M.hang = () => art().then((ok) => ok && mips([M.color])); await art(); if (gl.isContextLost() || !gl.isTexture(M.color)) return; // another city in the same context has other pictures
       mips([M.color, M.normal]); M.on = 1; for (const f of M.wait.splice(0)) f();
     })().catch((e) => console.warn('[buildings] drawn without their photographs: ' + (e.message || e)));

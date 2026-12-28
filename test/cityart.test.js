@@ -8,6 +8,12 @@ test('what a city has on its boards is the same for the same number, and another
   assert.deepEqual(A.choose(7), A.choose(7)); assert.notDeepEqual(A.choose(7), A.choose(8)); const c = A.choose(7); for (const k of ['artWide', 'artTall', 'adWide', 'adTall']) assert.equal(c[k].length, 8, k); assert.equal(c.marks.length, 16);
   for (const q of [...c.adWide, ...c.adTall]) assert.ok(q.maker && q.what && q.say && !/undefined/.test(q.maker + q.what + q.say));
 });
+test('half the pictures are files, each of them there; an advertisement is for the goods it stands in for, and no file hangs twice', () => {
+  const on = (seed) => Array.from({ length: A.COUNT }, (_, i) => A.files(3 + i, seed)).flat(), there = (f) => fs.existsSync(path.join(__dirname, '..', f));
+  for (const seed of [1, 7, 4211]) { const L = on(seed); assert.equal(L.length, 24); assert.equal(new Set(L.map((f) => f.src)).size, 24); for (const f of L) { assert.ok(there(f.src), f.src); assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.w <= 1 && f.y + f.h <= 1); } const C = A.choose(seed); for (const q of [...C.adWide, ...C.adTall]) if (q.file) assert.ok(q.file.includes('-' + q.kind + '-')); assert.equal(C.marks.filter((m) => m.file).length, 8); }
+  assert.notDeepEqual(on(1), on(2)); for (const s of ['wide', 'tall']) { for (const k of A.GOODS) for (const n of [1, 2]) assert.ok(there(`textures/cityart/ad-${s}-${k}-${n}.webp`), k); for (const n of A.PAINTED[s]) assert.ok(there(`textures/cityart/art-${s}-${n}.webp`), n); }
+  const s = read('buildings.js'); assert.match(s, /A\.files\(k, n\)/); assert.match(s, /\(\) => null\)\)/, 'a file that does not come leaves the painted one');
+});
 test('every picture lies within its sheet, and no two on the same place', () => {
   for (const [k, n] of [['artWide', 8], ['artTall', 8], ['adWide', 8], ['adTall', 8], ['marks', 16]]) { const s = A.SHEETS[k], seen = new Set(); for (let i = 0; i < n; i++) { const u = A.uv(s, i), l = A.layer(s, i); assert.ok(u.every((v) => v > 0 && v < 1) && u[0] < u[2] && u[1] < u[3]); assert.ok(l >= 3 && l < 3 + A.COUNT, k + ' ' + l); const id = l + '/' + u.join(); assert.ok(!seen.has(id)); seen.add(id); } }
   assert.match(read('buildings.js'), new RegExp('const ART = ' + A.COUNT + '\\b'), 'there is a layer for each sheet');

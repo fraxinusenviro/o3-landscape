@@ -1,5 +1,6 @@
-/* OZONE — ART AND ADVERTISING (3.2): what a town puts up to be looked at. Nothing here is a file: the pictures are painted and the
- * shapes are worked out, from a number, so each city has its own.
+/* OZONE — ART AND ADVERTISING (3.2): what a town puts up to be looked at. The shapes are worked out and the pictures painted, from a
+ * number, so each city has its own; and about half of the pictures are then files (textures/cityart, by Codex: see CREDITS.md there), another
+ * choice of them in each city. Where a file does not come, the painted one stays.
  *
  * The pictures (buildings.js hangs them, COUNT sheets of 512²): abstract paintings, wide and tall, in twelve manners; advertisements, wide and
  * tall, each a made-up maker, a thing drawn, a colour scheme and a layout; and the marks of sixteen trades for signs over shops.
@@ -7,6 +8,7 @@
  * on the pavements; tall boards on one leg by the main roads; signs out from shop fronts; and very large goods on roofs and poles.
  *
  *   OzoneCityArt.paint(sheet, g, S, seed)   one of COUNT sheets (3 …) on a 2D context S across       OzoneCityArt.choose(seed) → what is on them
+ *   OzoneCityArt.files(sheet, seed)         → [{ src, x, y, w, h }]: which of a sheet's places are files, and where on it (0..1)
  *   OzoneCityArt.props · BODIES · SOLID     the shapes, what they weigh, how they stand, for cityworks.js (as citywear.js)
  *   OzoneCityArt.place(X)                   puts them in a city's plan, after everything else, so that nothing else has moved
  *   OzoneCityArt.beside(g, F)               tall boards along a freeway (freeway.js), to be read from its deck */
@@ -72,11 +74,24 @@
     ['TEETH', (g, c) => { D.oval(g, -.12, -.12, .15, .16, c); D.oval(g, .12, -.12, .15, .16, c); D.poly(g, [[-.26, -.08], [-.15, .3], [-.05, .06], [.05, .06], [.15, .3], [.26, -.08]], c); }], ['BIKES', (g, c) => { for (const s of [-1, 1]) D.ring(g, s * .22, .1, .14, .04, c); D.line(g, [[-.22, .1], [-.07, -.14], [.14, -.14], [.0, .1], [-.22, .1]], .035, c); D.line(g, [[.22, .1], [.12, -.22], [.2, -.24]], .035, c); }], ['PETS', (g, c) => { D.oval(g, 0, .12, .16, .13, c); for (const [x, y] of [[-.22, -.04], [-.09, -.18], [.09, -.18], [.22, -.04]]) D.oval(g, x, y, .065, .09, c); }], ['TIME', (g, c) => { D.ring(g, 0, 0, .26, .06, c); D.line(g, [[0, -.15], [0, 0], [.11, .07]], .045, c); }],
     ['MUSIC', (g, c) => { D.oval(g, -.17, .18, .1, .075, c); D.oval(g, .19, .12, .1, .075, c); D.line(g, [[-.08, .17], [-.08, -.26], [.28, -.32], [.28, .11]], .05, c); }], ['PLANTS', (g, c) => { D.poly(g, [[-.16, .08], [.16, .08], [.11, .3], [-.11, .3]], c); for (const a of [-.7, 0, .7]) { g.save(); g.translate(0, .06); g.rotate(a); D.oval(g, 0, -.2, .075, .18, c); g.restore(); } }], ['TOOLS', (g, c) => { D.line(g, [[-.2, .28], [.12, -.1]], .08, c); D.poly(g, [[-.08, -.2], [.1, -.38], [.34, -.12], [.2, .03]], c); }], ['ART', (g, c) => { D.oval(g, 0, 0, .34, .25, c); g.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of [[-.17, -.05, .05], [-.03, -.13, .05], [.14, -.08, .05], [.12, .1, .075]]) D.oval(g, x, y, r, r, '#000'); g.globalCompositeOperation = 'source-over'; }]];
 
+  /** The pictures that are files (docs/CITY_ART_ASSETS.md): textures/cityart/<name>.webp. Of the goods and the trades there is one for each. */
+  const PAINTED = { wide: ['bridge', 'crows', 'lilies', 'marsh', 'neon', 'orchard', 'pair', 'rooftops', 'shoal', 'squall', 'swell', 'trawler'], tall: ['beacon', 'falls', 'fern', 'gull', 'heron', 'koi', 'pears', 'pigeon', 'poppies', 'rain', 'sails', 'spruce'] };
+  const slug = (word) => word.toLowerCase().replace('é', 'e');
+  /** Half of each kind, drawn from a stream of its own, so that what is painted is what it was. An advertisement is for the same goods either way. */
+  function framed(C, seed) {
+    const q = seeded(seed * 104729 + 5), half = (L) => deal(L.map((_, i) => i), q).slice(0, L.length / 2), art = (L, k) => { const N = deal(PAINTED[k], q); half(L).forEach((i, n) => (L[i].file = 'art-' + k + '-' + N[n])); }, ads = (L, k) => half(L).forEach((i) => (L[i].file = 'ad-' + k + '-' + L[i].kind + '-' + (q() < .5 ? 1 : 2)));
+    art(C.artWide, 'wide'); art(C.artTall, 'tall'); ads(C.adWide, 'wide'); ads(C.adTall, 'tall'); half(C.marks).forEach((i) => (C.marks[i].file = 'sign-' + slug(C.marks[i].word))); return C;
+  }
+  function files(sheet, seed = 1) {
+    const kind = own(sheet), [n, m] = GRID[kind], L = choose(seed)[Object.keys(SHEETS).find((q) => SHEETS[q] === kind)].slice((sheet - kind) * n * m, (sheet - kind + 1) * n * m);
+    return L.map((A, i) => A.file && { src: 'textures/cityart/' + A.file + '.webp', x: (i % n) / n, y: Math.floor(i / n) / m, w: 1 / n, h: 1 / m }).filter(Boolean);
+  }
+
   /** What is on the sheets of a city: the same for the same number. */
   function choose(seed = 1) {
     const q = seeded(seed * 7919 + 17), ways = Object.keys(MANNER), W = deal(ways, q).slice(0, 8), T = deal(ways, q).slice(0, 8), PW = deal(PALETTES, q), PT = deal(PALETTES, q), names = deal(MAKERS, q), kinds = deal(Object.keys(GOODS), q), art = (L, P) => L.map((manner, i) => ({ manner, palette: P[i], seed: Math.floor(q() * 1e9) }));
     const ad = (kind, i) => { const G = GOODS[kind], a = names[i % names.length], b = names[(i + 11) % names.length], P = pick(PALETTES, q); return { kind, maker: pick(HOUSE, q)(a, b), what: pick(G.of, q), say: pick(G.say, q), palette: P, face: pick(FACES, q), back: pick(['plain', 'rays', 'dots', 'split', 'bars', 'glow'], q), left: q() < .4, seed: Math.floor(q() * 1e9) }; };
-    return { artWide: art(W, PW), artTall: art(T, PT), adWide: Array.from({ length: 8 }, (_, i) => ad(kinds[i], i)), adTall: Array.from({ length: 8 }, (_, i) => ad(kinds[(i + 8) % kinds.length], i + 8)), marks: TRADES.map(([word], i) => ({ word, i, palette: pick(PALETTES, q), shape: pick(['disc', 'box', 'shield', 'oval'], q) })) };
+    return framed({ artWide: art(W, PW), artTall: art(T, PT), adWide: Array.from({ length: 8 }, (_, i) => ad(kinds[i], i)), adTall: Array.from({ length: 8 }, (_, i) => ad(kinds[(i + 8) % kinds.length], i + 8)), marks: TRADES.map(([word], i) => ({ word, i, palette: pick(PALETTES, q), shape: pick(['disc', 'box', 'shield', 'oval'], q) })) }, seed);
   }
   const bright = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; };
   /** Of a palette: a ground, the ink that can be read on it, and two colours that show on it. */
@@ -236,5 +251,5 @@
   function beside(F, o) {
     const out = [], every = o.every || 330; let k = 0; for (let s = every * .4; s < F.len - every * .5; s += every) { const side = k++ % 2 ? 1 : -1; for (let t = 0; t < 9; t++) { const at = s + t * 14, p = F.point(at, side * (o.HALF + 7.4)), i = Math.round(at / F.step) % F.n; if (!F.air[i] || !o.dry(p[0], p[1]) || o.wall(p[0], p[1], 4.8) || o.road(p[0], p[1]) < 2.4 || F.ramps.some((r) => r.side === side && r.d(at) > -24 && r.d(at) < r.L + 16)) continue; const up = F.y(at) - o.y(p[0], p[1]) + 3.4; if (up > 26) continue; out.push({ kind: 'pylon', x: p[0], z: p[1], yaw: Math.atan2(p[2], -p[3]) - side * .34, h: hash(k, o.seed || 1, 33), extra: { y: +Math.max(7.6, up).toFixed(2), w: 9.6, art: .4 } }); break; } } return out;
   }
-  return { SHEETS, GRID, COUNT, uv, layer, paint, choose, props, BODIES, SOLID, place, beside, FAMILY: NAMES, GIANTS, MANNERS: Object.keys(MANNER), GOODS: Object.keys(GOODS), TRADES: TRADES.map((t) => t[0]), PALETTES };
+  return { SHEETS, GRID, COUNT, uv, layer, paint, files, choose, PAINTED, props, BODIES, SOLID, place, beside, FAMILY: NAMES, GIANTS, MANNERS: Object.keys(MANNER), GOODS: Object.keys(GOODS), TRADES: TRADES.map((t) => t[0]), PALETTES };
 });

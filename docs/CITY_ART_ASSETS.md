@@ -1,7 +1,9 @@
 # City art: picture brief for Codex
 
-The cities of OZONE and Pigeon City are getting public art and advertising (3.2). Every picture is at present painted in
-code by `cityart.js`, so nothing here is missing: each file below is one more picture for the cities to choose from. **The sections are in order
+The cities of OZONE and Pigeon City are getting public art and advertising (3.2). Every picture can be painted in
+code by `cityart.js`, so nothing here is missing: each file below is one more picture for the cities to choose from. **All of the first set is
+in and hanging** (`docs/cityart/codex.webp`): eight paintings, eight advertisements and eight shop signs to a city, the rest painted. More
+may be added: a new painting's name goes in `PAINTED` in `cityart.js`. **The sections are in order
 of how much they would improve the game; each picture stands alone, so stop anywhere.**
 
 **Where the work is:** repository `fraxinusenviro/o3-landscape`, branch `claude/peaceful-clarke-5cayfy`.
@@ -14,8 +16,8 @@ of how much they would improve the game; each picture stands alone, so stop anyw
 | [`cityart.js`](../cityart.js) | The palettes (`PALETTES`), the goods and their slogans (`GOODS`), the trades (`TRADES`) |
 
 **Deliver:** only new files under `textures/cityart/` (sections 1 to 4) and `games/pigeoncity/art/` (section 5), on a branch of their own named
-`codex/city-art`, started from the branch above. Please change no code, and do not touch `sw.js`, `version.js` or any `.js` file: **nothing loads
-these files yet**, and the wiring in is done separately. Add `textures/cityart/CREDITS.md` with, for each file, how it was made and its licence.
+`codex/city-art`, started from the branch above. Please change no code, and do not touch `sw.js`, `version.js` or any `.js` file: **a new file is not loaded
+until its name is added there**, which is done separately. Add `textures/cityart/CREDITS.md` with, for each file, how it was made and its licence.
 Everything must be original, or CC0 / CC-BY with the author named.
 
 ## For all of them

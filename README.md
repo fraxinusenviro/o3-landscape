@@ -102,8 +102,8 @@ the square where you stand and opens it.
   `interiors.js`, `games/pigeoncity/explore.js`; `test/pigeonplaces.test.js`). The street waits while one is inside; a game saved there is taken up on the doorstep.
 - **The underworld** (`underworld.js`). Under the same city: sewers along its streets, five subway stations with trains between them, old galleries, a
   crypt, caves in karst, an underground river, a lake and a bunker; in by manholes, stations, a cave, a bunker's door and some of the landmarks.
-- **Characters and vehicles.** A workshop off the lobby dresses a figure (build, skin, hair, clothes, name) and alters a vehicle (paint, stance, wheels,
-  tuning), on a smaller cast of five and one's own (`workshop.js`, `wardrobe.js`, `garage.js`). A saved game can be gone on with as somebody else, in something else.
+- **Characters and vehicles.** A workshop off the lobby makes a figure over (height and build; the colours of clothes, hair and skin; hats, glasses, what is carried)
+  and alters a vehicle (paint and patterns, wheels, glass, height, what is bolted on, how it is set up), on a smaller cast of five and one's own (`workshop.js`, `wardrobe.js`, `garage.js`). A saved game can be gone on with as somebody else, in something else.
 - **Every new city is an island**; the choice of land is gone from the first screen. Older saves keep their land.
 - **Traffic** goes round corners by degrees and slows for them. **Parked cars** have bays let into the kerb, one each, and their lamps are out.
 - **Streets** (`streetmarks.js`): drains and catch basins with water running to them along the gutters, puddles, potholes, patches, iron covers, and people digging.

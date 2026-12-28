@@ -74,6 +74,24 @@
     float aa=max(.001,fwidth(x));
     return (1.-smoothstep(width,width+aa,f))*mgVis(spacing,aa);
   }
+  // WHAT IS BEHIND THE GLASS (3.5): a room, worked out from where one looks in and at what slant, with nothing built. o: where the
+  // look goes through the pane, metres from the middle of the room; w its width, y0 to y1 floor to ceiling, far its depth; d the
+  // look, along the wall, up, and in; s which room. shop: shelves of goods. a: how much of the lamp's light falls there.
+  vec4 roomIn(vec2 o,float w,float y0,float y1,float far,vec3 d,vec2 s,float shop){
+    d.z=max(d.z,.02);float tx=((d.x>0.?.5:-.5)*w-o.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=((d.y>0.?y1:y0)-o.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=far/d.z,t=min(tz,min(tx,ty));
+    vec3 q=vec3(o,0.)+d*t;float h1=hash(s*1.7+3.),h2=hash(s*2.3+11.),h=q.y-y0;
+    vec3 wall=h1<.3?vec3(.74,.7,.6):h1<.5?vec3(.5,.6,.56):h1<.68?vec3(.62,.44,.36):h1<.84?vec3(.44,.52,.62):vec3(.8,.79,.76),k=wall;
+    if(ty<=t+1e-4)k=d.y>0.?vec3(.8):mix(vec3(.4,.27,.16),vec3(.36,.36,.38),step(.6,h2))*(.86+.2*step(.5,fract(q.x*2.8+.5*step(.5,fract(q.z*.7)))));
+    else if(tz<=t+1e-4){
+      if(shop>.5){float sh=floor(h/.42),b=floor(q.x/.16+hash(vec2(sh,h1))*9.);vec3 g=.25+.6*vec3(hash(vec2(b,sh)+s),hash(vec2(b,sh+7.)+s),hash(vec2(b+5.,sh)+s));float in1=step(fract(h/.42),.35+.55*hash(vec2(b,sh+3.)))*step(h,2.1);k=mix(k*.55,g,in1);k=mix(k,vec3(.3,.22,.14),step(.93,fract(h/.42))*step(h,2.2));}
+      else{ // a door, or a picture, and what stands along the wall
+        float at=(h2-.5)*w*.5;k=mix(k,k*.45+vec3(.1,.07,.04),step(abs(q.x-at),.42)*step(h,2.05));
+        float b=floor(q.x/.7+h1*5.),top=.35+1.35*hash(vec2(b,h2*9.));k=mix(k,vec3(.26,.18,.12)*(.6+.9*hash(vec2(b,h1))),step(h,top)*step(.35,hash(vec2(b*3.,h2)))*step(.42,abs(q.x-at)));
+        vec2 f=abs(vec2(q.x+at*1.3,h-1.75));k=mix(k,vec3(hash(s+1.),hash(s+2.),hash(s+4.))*.7,step(f.x,.36)*step(f.y,.26));}
+    }else k*=.8;
+    float corner=smoothstep(0.,.5,min(min(.5*w-abs(q.x),far-q.z+.12),min(h,y1-q.y)+.1));
+    return vec4(k*(.72+.28*corner),1./(1.+.22*dot(q-vec3(0.,y1-.5,far*.5),q-vec3(0.,y1-.5,far*.5)))*(.6+.4*corner));
+  }
   vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){
     bkAO=1.;bkSun=1.;bkGlass=0.;bkRefl=vec3(0.);
     if(part>9.5)return propSkin(c,p,n,view,part-10.,info);
@@ -97,6 +115,12 @@
       else if(mat<2.5&&mat>1.5)c*=1.-.2*max(seam(along+.115*mod(floor(up/.075),2.),.23,.005),seam(up,.075,.005));
       // Weather: rain streaks from the eaves and sills, damp and dirt at the foot, a little unevenness of age.
       float streak=noise(vec2(along*2.3,up*.22+seed*9.));
+      // Close by: rust and soot run down from here and there, the splash of the street along the foot, and where it has been mended.
+      {float fp=max(fwidth(along),fwidth(up)),nr=mgVis(.7,fp);if(nr>.01){float run=noise(vec2(along*5.1+seed*40.,floor(up/3.5)*3.1)),dn=fract(up/3.5),drip=smoothstep(.7,.9,run)*smoothstep(.0,.75,dn)*(.6+.4*noise(vec2(along*23.,up*1.7)));
+        c*=1.-.2*drip*nr;float foot=(1.-smoothstep(.05,.42+.3*noise(vec2(along*3.3,seed*9.)),up));c=mix(c,c*vec3(.6,.57,.5)+vec3(.02,.018,.012),foot*.62*nr);
+        c=mix(c,c*vec3(.74,.86,.66),smoothstep(.62,.84,noise(vec2(along*1.3+4.,up*.8)))*(1.-smoothstep(.2,1.7,up))*.6*nr);
+        if(mat>2.5&&mat<3.5||mat>1.5&&mat<2.5&&seed>.5){vec2 pc=floor(vec2(along,up)/vec2(1.9,1.3)+seed*5.);vec2 pf=abs(fract(vec2(along,up)/vec2(1.9,1.3)+seed*5.)-.5);float pw=step(.9,hash(pc+seed))*step(pf.x+.05*noise(vec2(up*9.,1.)),.36)*step(pf.y+.05*noise(vec2(along*9.,3.)),.34);c=mix(c,c*1.1+vec3(.035),pw*.8*nr);}
+        c*=1.+(.12*noise(vec2(along,up)*13.)-.06)*nr;}}
       c*=(.88+.17*age)*(1.-.09*smoothstep(.55,.85,streak))*(1.-.16*(1.-smoothstep(0.,1.1,up))*(.5+noise(vec2(along*1.7,2.))));
       bool house=mat<1.5;
       float bay=house?2.7:mat>3.5&&fam<.5?6.:fam>6.5?4.2:3.2;
@@ -132,6 +156,13 @@
       vec3 seenIn=mirror.y>-.02?sky(vec3(mirror.x,max(mirror.y,.02),mirror.z)):sky(vec3(mirror.x,.03,mirror.z))*.42;
       float clear=.34+.5*pow(1.-abs(dot(wn,view)),3.);
       vec3 inside=vec3(.085,.095,.105)+.3*step(.6,hash(cell+seed*2.))*vec3(1.,.95,.84)*smoothstep(-.02,.0,g.y-inset.y*(hash(cell*3.+seed)*1.4-.8)); // blinds drawn in some
+      // Near enough to see in: a room behind each window, its blind or its curtains; by day only what the window lets in.
+      vec3 look=vec3(-dot(view.xz,tan2),-view.y,dot(view,wn));float peep=gone<.5?mgVis(bay*.5,max(fwidth(along),fwidth(up))):0.,lampOn=.25;
+      if(peep>.01){vec2 me=cell+seed*31.;vec4 room=roomIn(vec2(g.x*bay,g.y*storey),bay,-.59*storey+.06,.41*storey-.1,3.2+2.4*hash(me+5.),look,me,0.);
+        float blind=step(.6,hash(cell+seed*2.))*smoothstep(-.02,.0,g.y-inset.y*(hash(cell*3.+seed)*1.4-.8)),cw=inset.x*(.2+.35*hash(me+8.)),drape=step(.45,hash(me+7.))*(1.-blind)*step(inset.x-cw,abs(g.x))*(house||fam>4.5&&fam<5.5?1.:0.);
+        vec3 cloth=mix(vec3(.62,.58,.5),vec3(hash(me+1.),hash(me+2.),hash(me+3.))*.6+.1,.6)*(.72+.28*sin(g.x*bay*46.));
+        vec3 see=room.rgb*(.4+.42*smoothstep(.15,.8,room.a));see=mix(see,vec3(.5,.48,.42)*(.8+.2*step(.5,fract(g.y*storey/.05))),blind);see=mix(see,cloth*.6,drape);
+        inside=mix(inside,see,peep);clear=mix(clear,.13+.62*pow(1.-abs(dot(wn,view)),2.6),peep);lampOn=mix(.25,mix(mix(room.a*1.25,.4,blind),.22,drape)*dot(room.rgb,vec3(.45)),peep);}
       vec3 reflection=inside;
       vec3 trimC=fam>.5?stone:vec3(.78,.77,.71);
       if(fam>5.5&&fam<6.5)trimC=vec3(.93,.93,.9);
@@ -177,17 +208,19 @@
       float pane=glass*(1.-sash*.93);
       c=mix(c,trimC,glass*sash);
       c=mix(c,reflection,pane);
-      bkGlass=pane*clear;bkRefl=seenIn;
+      bkGlass=pane*clear;bkRefl=seenIn;glow+=inside*.3*pane*peep*(1.-night);
       if(city&&night>0.){
         // Some windows lit after dark: more in houses than in offices, a few in sheds.
         float on=step(hash(cell+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
-        glow+=vec3(1.,.76,.45)*.7*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
+        glow+=mix(vec3(1.,.76,.45)*.7,mix(vec3(1.,.8,.5),inside*2.6,.45)*lampOn*2.2,peep)*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
       }
       if(city&&mat>4.5&&up>=0.&&up<3.5){
         float u=fract(along/3.4+seed);
         float trim=step(.045,u)*step(u,.955)*step(.24,up)*step(up,2.61);
-        c=mix(c,vec3(.10,.09,.075),trim);n=mix(n,wn,trim);bkGlass=max(bkGlass*(1.-trim),trim*clear);bkRefl=seenIn;bkSun=mix(bkSun,1.,trim);
-        glow+=vec3(1.,.86,.62)*trim*night*(.25+1.1*commerce)*step(.25,hash(vec2(seed*9.,floor(along/3.4+seed))));
+        vec3 shopIn=vec3(.10,.09,.075);float shopLamp=1.,near2=mgVis(1.4,max(fwidth(along),fwidth(up)));
+        if(near2>.01){vec4 room=roomIn(vec2((u-.5)*3.4,up),3.4,.04,3.05,4.6,vec3(-dot(view.xz,tan2),-view.y,dot(view,wn)),vec2(floor(along/3.4+seed),seed*61.),1.);shopIn=mix(shopIn,room.rgb*(.5+.5*smoothstep(.15,.8,room.a)),near2);clear=mix(clear,.12+.62*pow(1.-abs(dot(wn,view)),2.6),near2);shopLamp=mix(1.,.35+1.5*dot(room.rgb,vec3(.4))*(.4+room.a),near2);}
+        c=mix(c,shopIn,trim);glow+=shopIn*.5*trim*near2*(1.-night);n=mix(n,wn,trim);bkGlass=max(bkGlass*(1.-trim),trim*clear);bkRefl=seenIn;bkSun=mix(bkSun,1.,trim);
+        glow+=mix(vec3(1.,.86,.62),shopIn*2.2,.5*near2)*shopLamp*trim*night*(.25+1.1*commerce)*step(.25,hash(vec2(seed*9.,floor(along/3.4+seed))));
         if(up>2.65)c=mix(vec3(.15,.26,.24),vec3(.68,.31,.14),step(.5,seed));
         if(up>3.28)c*=.66;
       }

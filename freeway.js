@@ -126,6 +126,8 @@
     all.sort((a, b) => a.score - b.score); const take = [], apart = Math.min(1500, F.len / 4.2), clash = (a, b) => a.side === b.side && Math.abs(F.ahead(F.wrap(a.foot + a.end * a.L / 2), F.wrap(b.foot + b.end * b.L / 2))) < (a.L + b.L) / 2 + 20;
     // First those that keep a street already taken company: an interchange before a single ramp.
     for (const pass of [1, 0]) for (const r of all) { if (take.includes(r)) continue; const kin = take.some((q) => q.street === r.street); if (take.some((q) => clash(q, r)) || take.some((q) => q.side === r.side && q.end === r.end && Math.abs(F.ahead(q.foot, r.foot)) < (kin && !pass ? apart * .5 : apart))) continue; if (pass && !kin && !all.some((q) => q !== r && q.street === r.street && !clash(q, r) && !take.some((t) => clash(t, q)))) continue; take.push(r); }
+    // A short ring with few streets under it: a few more, not so far apart (3.5).
+    for (const near of [.6, .4]) for (const r of all) { if (take.length >= 6) break; if (!take.includes(r) && !take.some((q) => clash(q, r)) && !take.some((q) => q.side === r.side && q.end === r.end && Math.abs(F.ahead(q.foot, r.foot)) < apart * near)) take.push(r); }
     take.forEach((r, id) => {
       r.id = id; r.toe = [-RAMP, 0, RAMP].map((w) => { let d = 0; while (d > -9 && gapTo(F, G, r.street.r, r.foot + r.end * d, r.side * (r.out + w)) > -.35) d -= .4; return [r.out + w, d]; }); const yTop = F.y(F.wrap(r.foot + r.end * r.slope));
       /** d: how far from its foot (m). */

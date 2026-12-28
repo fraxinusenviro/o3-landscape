@@ -30,3 +30,10 @@ test('a find pays lore once; a set and the last of all pay more; and a saved gam
 });
 test('each great stone has its engraving, and the small ones have none', () => { for (const w of city().L) { const p = X.plate(w); assert.equal(!!p, w.set === 'great'); if (p) { assert.ok(X.PLATES.includes(p)); assert.ok(fs.existsSync(path.join(__dirname, '..', 'games/pigeoncity/art/plate-' + p + '.webp')), p); } } });
 test('the file is on the page, before what plays it, and is kept', () => { const p = read('games/pigeoncity/index.html'); assert.ok(p.indexOf('pigeoncity/wilds.js') > p.indexOf('pigeoncity/shapes.js') && p.indexOf('pigeoncity/wilds.js') < p.indexOf('pigeoncity/play.js')); assert.ok(read('sw.js').includes("'./games/pigeoncity/wilds.js'")); });
+test('the lore radar points to the nearest that is not found, tells more the nearer it is, and falls silent after the last', () => {
+  const at = (id, x, z, set = 'great', r = 10) => ({ id, x, z, set, r }), L = [at('n', 0, -500), at('e', 200, 0, 'bearing', 0), at('w', -3000, 0)], F = new Set(), q = X.radar(L, F, 0, 0);
+  assert.deepEqual(q.map((k) => k.w.id), ['e', 'n', 'w']); assert.ok(Math.abs(q[0].a - Math.PI / 2) < 1e-9 && q[1].a < 1e-9 && Math.abs(q[2].a - Math.PI * 1.5) < 1e-9); assert.equal(q[0].d, 200); assert.equal(q[1].d, 490, 'to its edge'); assert.ok(q[0].near > q[1].near && q[2].near === 0);
+  assert.deepEqual(X.reading(q[0]), { far: '200 m', what: 'Bearing stone' }); assert.deepEqual(X.reading(q[1]), { far: '500 m', what: 'Something old' }); assert.equal(X.reading(q[2]).far, '3.0 km'); assert.equal(X.reading(X.radar(L, F, 196, 0)[0]).far, 'Right here');
+  assert.ok(X.beat(1) > .3 && X.beat(1) < X.beat(.5) && X.beat(.5) < X.beat(0)); F.add('e'); assert.equal(X.radar(L, F, 0, 0)[0].w.id, 'n'); F.add('n').add('w'); assert.deepEqual(X.radar(L, F, 0, 0), []);
+  const C2 = city().L; for (const w of C2) { const k = X.radar(C2, new Set(), w.x, w.z)[0]; assert.equal(k.w, w); assert.equal(X.reading(k).what.length > 5, true); }
+});

@@ -48,7 +48,9 @@ function town(o = {}) {
 const someone = (z = -1) => ({ kind: 'person', x: 0, y: 0, z, h: 0, ref: { list: [], o: {} }, variant: CZ.code(3, 5) }), punched = { nx: 0, nz: -1, v: 7 };
 test('in the city: who stays standing is taken from the street, answers, and in the end goes; the named are left alone', () => {
   let kinds = new Set(); for (let i = 1; i < 60; i++) { const { N, run, gone, said, q } = town({ seed: i * 97 }), t = someone(); if (!N.spare(t, punched)) continue; assert.equal(gone.length, 1); assert.equal(q.render.fighters.length, 1); kinds.add(N.men[0].mood); assert.ok(said.length); run(.5); assert.ok(N.men[0].hold.every(Number.isFinite)); if (i % 12 === 0) { run(120); assert.equal(N.men.length, 0, 'gone in the end'); assert.equal(q.render.fighters, null); } } assert.equal(kinds.size, 3, [...kinds].join());
-  const { N } = town(), t = someone(); t.ref.o.who = {}; for (let i = 0; i < 30; i++) assert.equal(N.spare(t, punched), false);
+  const { N } = town(), t = someone(); t.ref.o.script = () => ({}); for (let i = 0; i < 30; i++) assert.equal(N.spare(t, punched), false);
+  // Whoever one walks up to has a name by then (islandflight.js gives it, to be talked to): they fight all the same, and under it.
+  let n = 0; for (let i = 1; i < 60; i++) { const w = town({ seed: i * 97 }), p = someone(); p.ref.o.who = { name: 'Ada Moss' }; if (w.N.spare(p, punched)) { n++; assert.equal(w.N.men[0].name, 'Ada Moss'); } } assert.ok(n > 25, n + ' of 59');
 });
 function challenged() { for (let i = 1; ; i++) { const w = town({ seed: i * 31 }); if (w.N.spare(someone(-2), punched) && w.N.men[0].mood === 'challenge') { w.run(2); assert.equal(w.N.dare, w.N.men[0]); return w; } } }
 test('a challenge can be let pass, or taken: then the camera goes to the side, the feet are the fight’s, and it is over when it is over', () => {

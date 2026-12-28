@@ -40,6 +40,7 @@
   function arrows(mode, lr, ud) { const A = ARROWS[mode] || ARROWS.walk, o = { turn: 0, pitch: 0, forward: 0, steer: 0 }; o[A[0]] += lr || 0; o[A[1]] += ud || 0; return o; }
   /* Space, decided once: in flight it never climbs — it brakes (to a stop, where flight has no momentum); on foot it jumps or
    * swims up; in a vehicle it is the handbrake. (Orbit has no use for it in Studio; over a planet it still rises.) */
+  const JUMP = 5; // off the ground at (m/s): 1.27 m up, over a guardrail (0.8 m) with room to spare, and a second in the air
   const SPACE = { walk: 'jump', fly: 'brake', orbit: '', drive: 'brake' };
   /* STEERING A VEHICLE (2.2), one rule for an island, a city, a planet and the Studio. The front wheels turn up to MAX_LOCK, and
    * not much further than the tyres can hold at the speed (hold: m/s² sideways; past it the caller lets them slip), so at a street's pace the turn is a tight one and at
@@ -122,7 +123,7 @@
   const COMMON = { fly: 'WASD move · E/Q climb/descend · Shift fast', walk: 'WASD move · Shift run', drive: 'W/S throttle & reverse · A/D steer · B or Space brake · V camera · N vehicle' };
   const TIPS = {
     studio: { walk: COMMON.walk + ' · Mouse look · Q/E or arrows turn · Space jump · R cruise', fly: COMMON.fly + ' · Mouse look · Arrows turn/tilt · C also descends · Space stop', orbit: 'WASD pan · Drag orbit · Wheel zoom · N north', drive: COMMON.drive + ' · Shift boost · R right the vehicle' },
-    island: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look · V show yourself · E talk', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
+    island: { walk: COMMON.walk + ' · Drag look · Arrows turn · Space jump · L mouse look · V show yourself · E talk', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', drive: COMMON.drive },
     planet: { walk: COMMON.walk + ' · Drag look · Arrows turn · L mouse look · E/Q swim up/down · M map', fly: COMMON.fly + ' · Drag / arrows look · L mouse look · PgUp/PgDn altitude · H altitude mode · V speed · C cruise · Space brake', orbit: 'Drag pan · Right-drag look · Wheel zoom · WASD pan · M map', drive: COMMON.drive + ' · R back to the road' },
   };
   /** The modes an environment has, in key order. */
@@ -149,5 +150,5 @@
     return cycles;
   }
   return { advanceGait, MODES, MODE_KEYS, MODE_LABEL, modeForKey, keyOfMode, modesOf, EYE, WALK, RUN, RUN_FACTOR, SWIM, LOOK_DRAG, LOOK_LOCK, TURN_KEYS, FLIGHT_SPEEDS, FLIGHT_BOOST, FLIGHT_PROFILES, TIPS, tips,
-    ARROWS, arrows, SPACE, MAX_LOCK, CORNER_R, steerLock, cornerSpeed, NEUTRAL, driveCommand, driveStick, driveCurve, DRIVE, bendSpeed, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
+    ARROWS, arrows, SPACE, JUMP, MAX_LOCK, CORNER_R, steerLock, cornerSpeed, NEUTRAL, driveCommand, driveStick, driveCurve, DRIVE, bendSpeed, PAD, PAD_DEADZONE, PAD_TRIGGER, PAD_LOOK, PAD_PITCH, padStick, padAxes, padInput, cycleMode };
 });

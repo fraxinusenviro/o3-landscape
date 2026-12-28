@@ -3,7 +3,7 @@
  * It is laid over a finished city and changes none of its roads. Pure: no DOM, no GL.
  *   OzoneFreeway.lay(g, { keep })          → F, kept as g.freeway; null where there is no room for one. keep: [{ x, z, r }] left alone
  *   F.deck(x, z, from, out)                → what a wheel or a foot at the height `from` stands on there: { y, w, s, part, … }; null: not on it
- *   F.rail(x, z, r, from)                  → the rail or barrier a circle runs into there: { nx, nz, depth, kind: 'guardrail' | 'median' | 'pier', … }
+ *   F.rail(x, z, r, from, over)            → the rail or barrier a circle runs into there: { nx, nz, depth, kind: 'guardrail' | 'median' | 'pier', … }; over: one who jumps, and is clear of what is lower than their feet
  *   F.burst(hit, along)                    a guardrail given way there; F.breaks(mass) → the speed square on (m/s) it gives way at
  *   F.traffic(options)                     → what goes along it (tick, list)
  *   F.sights                               → its meshes, piece by piece, for g.city.sights (freewaykit.js)
@@ -142,7 +142,7 @@
   const ramp = (t) => { t = clamp(t, 0, 1); const e = .16, k = 1 / (1 - e); return t < e ? k * t * t / (2 * e) : t > 1 - e ? 1 - k * (1 - t) * (1 - t) / (2 * e) : k * (t - e / 2); };
 
   /* ------------------------------------------------------------------------------------------ what it is to what is on it */
-  const PANEL = 4, HOLDS = 156e3; // a length of rail between two posts (m); what it holds (J, square to it): a 2270 kg pickup at 100 km/h and 25°, the crash test it is built to
+  const RAILTOP = .76, PANEL = 4, HOLDS = 156e3; // a length of rail between two posts (m); what it holds (J, square to it): a 2270 kg pickup at 100 km/h and 25°, the crash test it is built to
   function solid(F) {
     const broken = new Set(), PIER = 30, S = { y: 0, w: 0, s: 0, part: '', dx: 0, dz: 0, up: 0 }; F.broken = broken; F.piers = []; F.breaks = (mass) => Math.sqrt(2 * HOLDS / Math.max(60, mass || 1500));
     const N = Math.floor(F.len / PIER), gap = F.len / N, bySt = new Map(); for (let k = 0; k < N; k++) { const s = k * gap; let at = null; for (const e of [0, 6, -6, 11, -11, 15]) { const q = F.wrap(s + e); if (!F.up(q) || F.shut[Math.round(q / F.step) % F.n]) continue; if (!F.streets.some((c) => Math.abs(F.ahead(c.s, q)) < c.half + 2.4 + 11 * Math.min(1.5, Math.abs(c.lean)))) { at = q; break; } } if (at == null) continue; for (const w of [-10.5, 10.5]) { const p = F.point(at, w), P = { s: at, w, x: p[0], z: p[1], r: .95 }; F.piers.push(P); const j = Math.floor(at / 40); if (!bySt.has(j)) bySt.set(j, []); bySt.get(j).push(P); } }
@@ -156,10 +156,10 @@
     };
     /** How high the lowest thing over one's head there is: Infinity under the sky. */
     F.over = (x, z, from) => { const q = F.near(x, z); if (!q || Math.abs(q.w) > HALF) return Infinity; const y = F.y(q.s) - THICK; return y > from + .5 ? y : Infinity; };
-    F.rail = (x, z, r, from) => {
+    F.rail = (x, z, r, from, over = false) => {
       const q = F.near(x, z); if (!q) return null; const a = Math.abs(q.w), side = q.w < 0 ? -1 : 1, rx = -q.dz * side, rz = q.dx * side, y = F.y(q.s), hit = (e, depth, kind, id, s, sense = 1) => ({ nx: rx * e, nz: rz * e, depth, kind, id, s, sense, y: from, dx: q.dx, dz: q.dz }); let best = null; const see = (h) => { if (!best || h.depth > best.depth) best = h; };
-      if (Math.abs(y - from) < 1.7) { if (a < .34 + r) see(hit(1, .34 + r - a, 'median')); const e = a - RAIL, id = 'm' + side + ':' + Math.floor(q.s / PANEL) % Math.ceil(F.len / PANEL); if (Math.abs(e) < r + .12 && !broken.has(id) && F.railed(q.s, side)) see(hit(e < 0 ? -1 : 1, r + .12 - Math.abs(e), 'guardrail', id, q.s)); }
-      for (const k of F.ramps) if (k.side === side) { const d = on(k, q.s); if (d === -9) continue; const w = k.w(d), h = k.y(d); if (Math.abs(h - from) < 1.7 && d > 4) { for (const e of d < k.split ? [-1, 1] : [1]) { if (d > k.L - 6) continue; const u = a - (w + e * (RAMP - .2)), id = 'r' + k.id + (e > 0 ? 'o' : 'i') + ':' + Math.floor(d / PANEL); if (Math.abs(u) < r + .12 && !broken.has(id)) see(hit(u < 0 ? -1 : 1, r + .12 - Math.abs(u), 'guardrail', id, d, k.end)); } }
+      if (Math.abs(y - from) < 1.7) { if (a < .34 + r && !(over && from - y > 1)) see(hit(1, .34 + r - a, 'median')); const e = a - RAIL, id = 'm' + side + ':' + Math.floor(q.s / PANEL) % Math.ceil(F.len / PANEL); if (Math.abs(e) < r + .12 && !broken.has(id) && !(over && from - y > RAILTOP) && F.railed(q.s, side)) see(hit(e < 0 ? -1 : 1, r + .12 - Math.abs(e), 'guardrail', id, q.s)); }
+      for (const k of F.ramps) if (k.side === side) { const d = on(k, q.s); if (d === -9) continue; const w = k.w(d), h = k.y(d); if (Math.abs(h - from) < 1.7 && d > 4) { for (const e of d < k.split ? [-1, 1] : [1]) { if (d > k.L - 6) continue; const u = a - (w + e * (RAMP - .2)), id = 'r' + k.id + (e > 0 ? 'o' : 'i') + ':' + Math.floor(d / PANEL); if (Math.abs(u) < r + .12 && !broken.has(id) && !(over && from - h > RAILTOP)) see(hit(u < 0 ? -1 : 1, r + .12 - Math.abs(u), 'guardrail', id, d, k.end)); } }
         else if (h > from + .9 && h - 7.4 < from && Math.abs(a - w) < RAMP + r && d < k.split) see(hit(a < w ? -1 : 1, RAMP + r - Math.abs(a - w), 'pier')); }
       if (y - from > .9) {
         if (F.shut[Math.round(q.s / F.step) % F.n] && a < HALF + r) { let fore = 1, back = 1; const i = Math.round(q.s / F.step); while (fore < 9 && F.shut[(i + fore) % F.n]) fore++; while (back < 9 && F.shut[(i - back + F.n) % F.n]) back++; const out = HALF + r - a, along = Math.min(fore, back) * F.step - F.step / 2 + r; if (F.up(q.s) && along < out) { const e = fore < back ? 1 : -1; see({ nx: q.dx * e, nz: q.dz * e, depth: along, kind: 'pier' }); } else see(hit(1, out, 'pier')); }

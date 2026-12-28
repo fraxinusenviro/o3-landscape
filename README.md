@@ -94,6 +94,22 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.4.0: the lore radar, jumping, and people who really do hit back
+
+- **Space**, or the Jump button over Sprint, jumps: 1.27 m up, walking or running, which clears a guardrail (0.76 m), the freeway's median and
+  low boulders, but no wall. Off a viaduct it is a long way down. On foot on any island too (`islandtravel.js` step, `controls.js` JUMP).
+- **Fights** start again. Whoever one had come near had been given a name to be talked to by, and `brawl.js` took everyone with a name for one of the
+  story's own and left them alone; now only the story's own are, and a fighter goes by their name. In every kind of game, not only the story.
+- **Updates arrive** (`sw.js`): a device took a new version only once all 100 MB of it had come, and one lost file threw it away. Now it needs the
+  code (9 MB); pictures and models come as they are asked for, and the rest while a page is open.
+
+- **O**, or the stone on the rim of the small map, turns it on in Pigeon City. It leads to the old stones that have not been found yet, and is remembered from one game to the next.
+- **To the eye**: violet arrows on the rim of the map to the nearest three; under the map how far the nearest is, which way to turn and, from 450 m, what sort of thing it is;
+  and from there a mark over the place itself.
+- **To the ear**: a ping that comes sooner and higher the nearer one is, from the side on which it lies.
+- It keeps quiet in a race, in talk and with the map open, and goes on to the next once a stone is found. The casebook (J) has it too, under **Old stones**.
+- `radar()`, `reading()` and `beat()` in `games/pigeoncity/wilds.js`.
+
 ### 3.3.0: what the city sounds like
 
 - **Every sound is new**: 39 MB of synthesised noises and computer voices are replaced by 6 MB cut from 144 real recordings, all in the public domain (CC0).

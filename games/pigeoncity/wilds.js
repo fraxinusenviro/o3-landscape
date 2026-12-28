@@ -163,8 +163,15 @@
   function seen(w, me) { const d = Math.hypot(w.x - me.x, w.z - me.z), up = me.up || 0; return w.set === 'turf' && up > 12 ? up < 240 && d < w.r + up * .7 : up < 26 && d < w.r + (w.set === 'great' ? 9 : 5); }
   function next(L, found, x, z) { let b = null, m = 1e9; for (const w of L) { if (found.has(w.id)) continue; const d = Math.hypot(w.x - x, w.z - z); if (d < m) { m = d; b = w; } } return b; }
   /** What a find brings: { pays, set: the set it completes, or '', all: whether that was the last of them }. */
+  /** The lore radar: what is not found yet, the nearest first. → [{ w, d, a: by compass (0 north, clockwise), near: 0 a long way off .. 1 at hand }] */
+  const REACH = 1000; function radar(L, found, x, z) { return L.filter((w) => !found.has(w.id)).map((w) => { const d = Math.max(0, Math.hypot(w.x - x, w.z - z) - w.r); return { w, d, a: (Math.atan2(w.x - x, -(w.z - z)) + TAU) % TAU, near: Math.max(0, Math.min(1, 1 - (d - 20) / (REACH - 20))) }; }).sort((p, q) => p.d - q.d); }
+  /** What it says of one: how far, more roughly the further off; and, from where it can tell, what sort of thing. */
+  function reading(q) { const s = q.d < 100 ? 5 : q.d < 400 ? 10 : 50, d = Math.round(q.d / s) * s; return { far: q.d < 12 ? 'Right here' : d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km', what: q.d < 450 ? KIND[q.w.set] : 'Something old' }; }
+  const KIND = { great: 'Great stone', turf: 'Cut in the turf', bearing: 'Bearing stone', staves: 'Ring of staves' };
+  /** Between one ping and the next (s): the nearer, the sooner. */
+  const beat = (near) => 3.4 - 2.8 * near;
   function worth(L, found, w) { const left = (f) => L.some((q) => f(q) && !found.has(q.id) && q.id !== w.id); return { pays: w.pays, set: left((q) => q.set === w.set) ? '' : w.set, all: !left(() => true) }; }
   /** The picture of a great work: art/plate-<name>.webp, drawn by Codex. The small ones have none. */
   const plate = (w) => (w.set === 'great' ? 'wild-' + w.kind : ''), PLATES = Object.keys(GREAT).map((k) => 'wild-' + k);
-  return { lay, settle, build, solid, seen, next, worth, plate, PLATES, GREAT, SETS, FULL, SETPAYS, ALLPAYS, MAKE };
+  return { lay, settle, build, solid, seen, next, radar, reading, beat, REACH, worth, plate, PLATES, GREAT, SETS, FULL, SETPAYS, ALLPAYS, MAKE };
 });

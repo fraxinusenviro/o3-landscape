@@ -1355,7 +1355,7 @@
       air(ctl.s,dt);
       if(!loose)return;
       const s=playerNow=ctl.s;
-      for(const e of s.events||[])if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03),s.mode==='walk'?[]:[{kind:'landed',speed:e.speed}]);if(s.mode==='walk')root.OzoneAudio?.footstep?.(null,1.8);startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
+      for(const e of s.events||[])if(e.type==='jump'||e.type==='landed'&&e.hop&&e.speed<6.5)root.OzoneAudio?.footstep?.(null,e.type==='jump'?1.2:1.8);else if(e.type==='landed'){root.OzoneAudio?.impact?.(false,Math.min(.45,.08+e.speed*.03),s.mode==='walk'?[]:[{kind:'landed',speed:e.speed}]);if(s.mode==='walk')root.OzoneAudio?.footstep?.(null,1.8);startle=Math.max(startle,16+e.speed);if(s.mode==='walk'&&e.speed>6.5)throwWalker(s,[Math.sin(s.yaw)*s.speed,1.4,-Math.cos(s.yaw)*s.speed],{kind:'fall',speed:e.speed});render.onHits?.([{kind:'landed',speed:e.speed,drop:e.drop}],s.mode);}
         else if(e.type==='rail')railBreaks(e);
       for(const e of s.events||[])if(e.type==='tree'&&e.tree){fellTree(e);render.onHits?.([{kind:'tree',ref:e.tree,speed:Math.abs(s.speed)}],s.mode);root.OzoneAudio?.impact?.(false,.3,[{kind:'tree',speed:Math.abs(s.speed)}]);}
       if(s.mode==='drive'&&!s.touring){
@@ -2099,6 +2099,8 @@
       .is-trip .brake.held{background:#ff7f63;color:#2a0b06}
       .is-trip.driving .vehicle-picker{bottom:146px}
       .is-trip .sprint{display:none;position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:96px;height:96px;padding:0;border-radius:50%;font:700 17px system-ui;-webkit-touch-callout:none}
+      .is-trip .jump{display:none;position:absolute;right:calc(max(18px,env(safe-area-inset-right)) + 112px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 92px);width:66px;height:66px;padding:0;border-radius:50%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+      @media(pointer:coarse){.is-trip .jump:not([hidden]){display:block}.is-trip.talking .jump{display:none}}
       .is-trip .sprint small{display:block;font:500 11px system-ui;opacity:.8}
       @media(pointer:coarse){.is-trip .sprint:not([hidden]){display:block}.is-trip.talking .sprint{display:none}}
       .is-trip .vehicle-picker{position:absolute;right:14px;bottom:68px;display:flex;gap:8px;align-items:center;padding:6px;background:#10241fe8;border-radius:6px;font:13px system-ui}
@@ -2166,7 +2168,7 @@
     <div class="keyboard-tips" aria-label="Keyboard controls"></div>
     <div class="vehicle-picker" hidden><label>Vehicle <select class="vehicle"></select></label><label class="rider-picker" hidden><span class="rider-word">Rider</span> <select class="rider"></select></label></div>
     <div class="hint">WASD or left stick to move. Drag to look. In Fly, use Q/E or the right buttons for altitude and Space to brake.</div>
-    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><div class="pedals" role="group" aria-label="Pedals: up to go, down to brake, and down again from a standstill to reverse" hidden><span>Go</span><i></i><span>Brake</span></div><pre class="drive-read" aria-hidden="true" hidden></pre><button class="sprint" type="button" title="Hold to run (Shift)" hidden>Sprint<small>hold</small></button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
+    <div class="pad"><i></i></div><button class="brake" type="button" title="Hold to brake (B or Space)" hidden>Brake<small>hold</small></button><div class="pedals" role="group" aria-label="Pedals: up to go, down to brake, and down again from a standstill to reverse" hidden><span>Go</span><i></i><span>Brake</span></div><pre class="drive-read" aria-hidden="true" hidden></pre><button class="sprint" type="button" title="Hold to run (Shift)" hidden>Sprint<small>hold</small></button><button class="jump" type="button" title="Jump (Space)" hidden>Jump</button><div class="lift"><button aria-label="Climb">↑</button><button aria-label="Descend">↓</button></div>
     <div class="flight-settings" role="group" aria-label="Flight controls" hidden>
       <button class="speed-profile" title="Cycle flight speed">Travel</button>
       <button class="cruise" aria-pressed="false" title="Maintain forward flight">Cruise</button>
@@ -2223,7 +2225,7 @@
     $('.edit').hidden=!onSelect;
     let frame=0,prev=0,read=0,village=0,fast=false,drag=null,stick=null,side=0,forward=0;
     const lifts=new Map(),altitude=$('.alt-value'), profiles=['Survey','Travel','Transit'];
-    let braking=false,sprinting=false,releaseHeld=()=>{},talkKey=()=>false,talkTick=()=>{};
+    let braking=false,sprinting=false,leap=0,padLeap=false,releaseHeld=()=>{},talkKey=()=>false,talkTick=()=>{};
     function clear(){keys.clear();lifts.clear();releaseHeld();drag=stick=null;side=forward=0;$('.pad i').style.transform='';footOff();}
     /* HOW A THUMB DRIVES: 'stick' (one thumb: over for the wheel, up to go, back to brake and then to reverse), 'split' (the left thumb the
      * wheel and nothing else, the right one the pedals) or 'classic' (the stick as it was up to 2.20). Kept by the game, or by this device. */
@@ -2330,6 +2332,7 @@
       syncFlight();
       $('.fast').hidden=s.mode==='drive'; // Boost has no part in driving; the brake is a pedal of its own
       $('.brake').hidden=s.mode!=='drive'||layout()==='split'&&!!root.matchMedia?.('(pointer:coarse)').matches;$('.pedals').hidden=s.mode!=='drive'||!$('.brake').hidden;
+      $('.jump').hidden=!play?.jump||s.mode!=='walk';
       $('.sprint').hidden=!play?.sprint||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
       d.classList.toggle('driving',s.mode==='drive');
       $('.fast').setAttribute('aria-pressed',String(fast));
@@ -2672,6 +2675,9 @@
       return()=>press(false);};
     {const brake=holdable($('.brake'),on=>{braking=on;}),sprint=holdable($('.sprint'),on=>{sprinting=on;});
       releaseHeld=()=>{brake();sprint();};}
+    // Jumping: asked for once a press, and still good a moment later, for one who asks just before landing.
+    const canJump=()=>s.mode==='walk'&&(!play||!!play.jump);
+    {const b=$('.jump');b.onpointerdown=e=>{e.preventDefault();if(canJump())leap=.18;};b.onclick=e=>{if(!e.detail&&canJump())leap=.18;};b.oncontextmenu=e=>e.preventDefault();}
     const motionKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight',
       'ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyB']);
     const flightKeys=new Set(['KeyC','KeyH','KeyV','PageUp','PageDown']);
@@ -2709,7 +2715,7 @@
         return;
       }
       if(!motionKeys.has(e.code))return;
-      e.preventDefault();e.stopPropagation();keys.add(e.code);
+      e.preventDefault();e.stopPropagation();if(e.code==='Space'&&canJump()){if(!e.repeat)leap=.18;return;}keys.add(e.code);
     }
     function pauseFlight(){
       clear();ctl.stopFlight();ctl.rest();prev=0;syncFlight();
@@ -2740,7 +2746,9 @@
         if(s.mode!=='drive')s.yaw+=gp.turn*NAV.PAD_LOOK*dt;
         s.pitch=Math.max(-1.53,Math.min(1.42,s.pitch+gp.pitch*NAV.PAD_LOOK*NAV.PAD_PITCH*dt));
       }
-      const moving=forward||side||push||lift||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
+      if(gp&&gp.jump&&!padLeap&&canJump())leap=.18;padLeap=!!(gp&&gp.jump);if(s.fall||s.mode!=='walk')leap=s.fall&&s.fall.v<0?leap:0;
+      const jump=leap>0;leap=Math.max(0,leap-dt);
+      const moving=forward||side||push||lift||jump||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
       if(glide&&moving)glide=null; // a hand on the controls takes over from a bookmark being gone to
       if(glide){
         const q=glide.step(dt),end=glide.done;
@@ -2749,7 +2757,7 @@
       }else ctl.tick(s.ask={forward:forward+push+down('KeyW')-down('KeyS')+AR.forward+(gp?gp.forward:0),side:side+down('KeyD')-down('KeyA')+(gp?gp.side:0),
         lift:lift+down('KeyE')-down('KeyQ')+(gp?gp.lift:0),turn:AR.turn+AR.steer,
         pitch:AR.pitch,fast:fast||down('ShiftLeft')||down('ShiftRight')||s.mode==='walk'&&sprinting||!!(gp&&gp.fast),
-        brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
+        jump,brake:down('Space')||s.mode==='drive'&&(down('KeyB')||braking)||!!(gp&&gp.brake)},dt);
       // The ceiling is Travel's own (the Detail switch and a width cap); under it the shared governor (quality.js) holds the
       // frame rate by lowering the resolution, as perf.js does in the Studio.
       // A game may ask for a sharper or a faster picture (play.quality: { width, target, min }): its width is the cap, and the

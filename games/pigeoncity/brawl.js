@@ -103,12 +103,12 @@
     const list = () => { o.render.fighters = men.length ? men : null; };
     /** Somebody the street has just let go of, as one of ours. */
     function join(t, q, mood) {
-      const k = CZ.of(t.variant || 0), who = CZ.CAST[k] || {}, odd = who.odd, m = { man: true, k: k < 0 ? Math.floor(rnd() * 60) : k, variant: t.variant, x: t.x, z: t.z, y: o.y(t.x, t.z), yaw: t.h + Math.PI / 2, up: 0, tall: 2.25, gy: 0, hold: new Float32Array(28), phase: -1, gait: 0, state: 'reel', mood, t: 0, said: 0, blows: 0, grit: 2 + Math.floor(rnd() * 2), vx: q.nx * Math.min(5, q.v * .5), vz: q.nz * Math.min(5, q.v * .5), hot: true, odd: !!odd, name: odd ? pick(odd.names) : pick(NICK[who.sex || ''] || NICK['']), swing: null };
+      const k = CZ.of(t.variant || 0), who = CZ.CAST[k] || {}, odd = who.odd, m = { man: true, k: k < 0 ? Math.floor(rnd() * 60) : k, variant: t.variant, x: t.x, z: t.z, y: o.y(t.x, t.z), yaw: t.h + Math.PI / 2, up: 0, tall: 2.25, gy: 0, hold: new Float32Array(28), phase: -1, gait: 0, state: 'reel', mood, t: 0, said: 0, blows: 0, grit: 2 + Math.floor(rnd() * 2), vx: q.nx * Math.min(5, q.v * .5), vz: q.nz * Math.min(5, q.v * .5), hot: true, odd: !!odd, name: t.ref && t.ref.o && t.ref.o.who && t.ref.o.who.name || (odd ? pick(odd.names) : pick(NICK[who.sex || ''] || NICK[''])), swing: null };
       m.gy = m.y; men.push(m); list(); return m;
     }
     /** Whether somebody struck stays on their feet: then they are ours, and the street no longer has them. */
     function spare(t, q) {
-      if (F || men.length > 3 || !o.s || o.s.mode !== 'walk' || t.sit || !t.ref || !t.ref.o || t.ref.o.who || !life()) return false; const k = CZ.of(t.variant || 0), mood = temper(rnd(), { wild: o.wild, hard: q.v > 11.5, odd: !!(CZ.CAST[k] && CZ.CAST[k].odd) }); if (mood === 'thrown') return false;
+      if (F || men.length > 3 || !o.s || o.s.mode !== 'walk' || t.sit || !t.ref || !t.ref.o || t.ref.o.script || !life()) return false; /* one of the game's own (play.js settle) is not for this; that somebody has a name, from having been looked at (islandflight.js), says nothing */ const k = CZ.of(t.variant || 0), mood = temper(rnd(), { wild: o.wild, hard: q.v > 11.5, odd: !!(CZ.CAST[k] && CZ.CAST[k].odd) }); if (mood === 'thrown') return false;
       life().remove(t.ref); const m = join(t, q, mood); o.bubble(m, pick(mood === 'taunt' ? SAY.taunt : mood === 'swing' ? SAY.swing : SAY.dare)); m.said = clock; return true;
     }
     const drop = (m) => { const i = men.indexOf(m); if (i >= 0) men.splice(i, 1); if (dare === m) dare = null; list(); };

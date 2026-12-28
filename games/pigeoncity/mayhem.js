@@ -59,6 +59,9 @@
     swing: { r: [1.62, .35, .6, .2], l: [.2, 1.7, .1, .35], h: [.05, 0, .5], twist: -.66, lean: -.26, fr: [-.2, .12, -.75], fl: [.42, 0, 0], drop: .13, wide: .08 },
     tuck: { r: [-.5, 1.3, 0, .5], l: [.9, 1.4, .3, .4], h: [.1, 0, -.1], twist: .2, lean: -.15, fr: [.2, .45, -.5], fl: [-.2, .1, -.6], drop: -.1, wide: .05 },
     kick: { r: [-.7, .7, 0, .75], l: [1.1, 1.1, .3, .5], h: [.25, 0, .15], twist: -.2, lean: .42, fr: [.85, .86, .5], fl: [-.05, .42, -.7], drop: -.38, wide: .04 },
+    /* over something, on the way up and on the way down */
+    leap: { r: [1.15, .9, 0, .4], l: [-.6, 1, 0, .45], h: [.12, 0, 0], twist: .16, lean: -.16, fr: [-.36, .36, -.8], fl: [.42, .5, .15], drop: -.04, wide: .05 },
+    land: { r: [.5, .5, 0, .8], l: [.35, .5, 0, .8], h: [-.12, 0, 0], twist: .04, lean: -.12, fr: [-.14, .14, -.35], fl: [.24, .18, .1], drop: .02, wide: .07 },
     /* and for those who hit back (brawl.js): a kick from where one stands, a guard that is held, what a blow does to one, and what one does to annoy */
     chamber: { r: [.3, 1.8, .2, .3], l: [.9, 1.7, .3, .15], h: [.1, 0, -.1], twist: .1, lean: .06, fr: [.2, .52, -.35], fl: [-.03, 0, 0], drop: .05, wide: .05 },
     front: { r: [-.4, 1.1, 0, .5], l: [.9, 1.5, .3, .25], h: [.18, 0, .05], twist: -.16, lean: .34, fr: [.86, .84, .45], fl: [-.05, 0, 0], drop: .02, wide: .04 },

@@ -281,11 +281,11 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       return hit;
     }
     /** The deepest thing a walker's circle touches, what is loose (furniture) too: {nx, nz, depth, small} or null; small: a post, a stem, what one steps round. */
-    function touch(x,z,radius){
+    function touch(x,z,radius,from){ // from: the feet of one who jumps, who is over a boulder lower than that
       let hit=null;const take=(c,small)=>{if(c&&(!hit||c.depth>hit.depth)){hit=c;c.small=small;}};
       for(const b of homes.get(x,z)||[])if(!b.off)take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
       const t=trunkHit(x,z,radius-.05);if(t){const d=Math.hypot(x-t.x,z-t.z)||1;take({nx:(x-t.x)/d,nz:(z-t.z)/d,depth:radius-.05-d},true);}
-      if(rock)take(rock.boulderHit(x,z,radius-.12),true);
+      if(rock&&!(from!==undefined&&rock.boulderTop(x,z,radius-.12)<from+.05))take(rock.boulderHit(x,z,radius-.12),true);
       return hit;
     }
     /* THE CUT OF A STREAM (2.5, islandrock.js dig): its bed below the land, its water in it, its banks to the lab's recipe.
@@ -802,7 +802,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const s={x,z,y:0,mode:'fly',yaw:0,pitch:-.42,speed:0,message:''};
     /** What is under the wheels or the feet is what lies at their height: on a freeway, or under it. */
     const stands=()=>s.fall?s.fall.h:s.mode==='drive'?s.y-s.vehicle.eye[1]:s.mode==='walk'?s.y-EYE:s.y;
-    const look=(x,z,o={})=>{o.from=surface.freeway?stands():undefined;return surface.sample(x,z,o);};
+    // Off the ground by a jump, one is not lifted onto a deck above: only what is about at one's feet is under them.
+    const look=(x,z,o={})=>{o.from=surface.freeway?stands()-(s.fall?.hop?.55:0):undefined;return surface.sample(x,z,o);};
     const at=()=>look(s.x,s.z);
     s.vehicle={WB:3.57,half:[1.18,2.95],eye:[0,2.1,0],cam:[1.9,8.6],top:1.08};
     s.altitudeMode='asl';s.speedIndex=1;
@@ -1013,12 +1014,12 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function steerTo(angle,dt){s.steer+=clamp(clamp(angle,-NAV.MAX_LOCK,NAV.MAX_LOCK)-s.steer,-3*dt,3*dt);}
     function groundCheck(x,z,drive,moving=false){
       const a=look(x,z);
-      if(a.free||s.fall||s.aloft&&a.y<stands()-.6)return ''; // up on the freeway there is only what stands on it (knock, around)
+      if(a.free||s.fall&&!(s.fall.hop&&s.fall.h-a.y<3)||s.aloft&&a.y<stands()-.6)return ''; // up on the freeway there is only what stands on it (knock, around)
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
       if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
       if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
       if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
-      if(surface.rock?.boulderHit(x,z,drive?s.vehicle.half[0]:.3))return 'Boulder';
+      if(!s.fall&&surface.rock?.boulderHit(x,z,drive?s.vehicle.half[0]:.3))return 'Boulder';
       return '';
     }
     function place(x,z,altitude=150){
@@ -1093,10 +1094,10 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
      *  lamp post, nor stay caught in a wall). */
     function around(nx,nz){
       if(!surface.touch)return [nx,nz];
-      const F=surface.freeway,up=F&&!!look(nx,nz).free;if(s.fall)return [nx,nz];
+      const F=surface.freeway,g_=look(nx,nz),up=F&&!!g_.free,hop=s.fall?.hop;if(s.fall&&!(hop&&stands()-g_.y<3))return [nx,nz]; // a jump clears a rail if it is high enough, not a wall
       const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
       for(let k=0;k<2;k++){
-        const c=F&&F.rail(nx,nz,.34,stands())||!up&&surface.touch(nx,nz,.42)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
+        const c=F&&F.rail(nx,nz,.34,stands(),!!hop)||!up&&surface.touch(nx,nz,.42,hop?stands():undefined)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
         nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
         // Met square on, a post is stepped round, to the side it is already the less on.
         if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
@@ -1210,7 +1211,11 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       const max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
-      if(s.fall)s.vPitch-=.9*dt; // in the air there is nothing to steer by
+      if(!drive&&input.jump&&!s.fall&&!s.still&&(at().wadeDepth??at().depth??0)<=.55){const h=s.y-EYE;s.fall={h,v:NAV.JUMP,from:h,hop:true};s.events.push({type:'jump',x:s.x,z:s.z});}
+      if(s.fall?.hop){ // one goes on as one was going; and may turn, and lean on it a little
+        s.yaw+=dt*turn*1.65;if(forward)s.speed+=clamp(forward*max-s.speed,-max*2*dt,max*2*dt);
+      }
+      else if(s.fall)s.vPitch-=.9*dt; // in the air there is nothing to steer by
       else if(drive)propel(input,dt);
       else{
         s.yaw+=dt*turn*1.65;
@@ -1230,6 +1235,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           if(!reason){
             reason=groundCheck(nx,nz,drive,true);
             const next=look(nx,nz);
+            if(!reason&&s.fall?.hop&&next.y-s.fall.h>.35)reason='Steep slope'; // the ground is higher than the jump
             if(!reason&&!s.fall&&!(s.aloft&&!next.free)&&!(drive&&surface.wallHit)&&Math.abs(next.y-at().y)>(drive?.7:1.25)*distance/steps&&(drive||!stepUp(nx-s.x,nz-s.z)))reason='Steep slope';
           }
           if(reason){s.message=reason;s.speed=0;s.slip=0;break;}
@@ -1245,11 +1251,12 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         if(s.sunk){s.sunk-=dt;s.speed*=Math.exp(-4*dt);s.slip*=Math.exp(-4*dt);if(s.sunk<=0){ // out of the water, and by the foot of the nearest ramp
           s.sunk=0;let best=null,far=1e9;for(const r of surface.freeway.ramps){const q=surface.freeway.point(r.foot-r.end*1.5,r.side*r.out),d=Math.hypot(q[0]-s.x,q[1]-s.z);if(d<far){far=d;best=q;}}
           if(best){s.x=best[0];s.z=best[1];s.y=surface.sample(s.x,s.z).y+eye_;s.speed=s.slip=0;s.eyeY=null;s.message='Fished out of the water';return s;}}}
-        if(s.fall){
-          s.fall.v-=9.81*dt;s.fall.h+=s.fall.v*dt;
+      }
+      if(s.fall){
+          if(s.fall.hop){s.fall.h+=s.fall.v*dt-4.905*dt*dt;s.fall.v-=9.81*dt;if(s.fall.v>0)s.fall.h=Math.max(s.fall.h,floor+1e-4);} // as high at any frame rate
+          else{s.fall.v-=9.81*dt;s.fall.h+=s.fall.v*dt;}
           if(s.fall.h>floor){s.y=s.fall.h+eye_;return s;}
-          const v=-s.fall.v;s.events.push({type:'landed',speed:v,drop:s.fall.from-floor,x:s.x,z:s.z});s.fall=null;if((under_.wadeDepth??under_.depth)>.8)s.sunk=1.8;s.shake=Math.min(1,.25+v*.07);if(drive){s.speed*=.62;s.vPitch+=v*.09;s.vRoll+=(Math.random()-.5)*v*.12;s.slip*=.5;s.message='Landed hard';}s.eyeY=null;
-        }
+          const v=-s.fall.v,hop=!!s.fall.hop;s.events.push({type:'landed',speed:v,drop:s.fall.from-floor,hop,x:s.x,z:s.z});s.fall=null;if(hop&&v<6.5){s.y=floor+eye_;return s;}if(surface.freeway&&(under_.wadeDepth??under_.depth)>.8)s.sunk=1.8;s.shake=Math.min(1,.25+v*.07);if(drive){s.speed*=.62;s.vPitch+=v*.09;s.vRoll+=(Math.random()-.5)*v*.12;s.slip*=.5;s.message='Landed hard';}s.eyeY=null;
       }
       s.y=floor+(drive?s.vehicle.eye[1]:EYE);
       return s;

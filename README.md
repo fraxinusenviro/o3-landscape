@@ -94,6 +94,10 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.5.1
+
+- Pigeon City has an icon of its own, in the browser's tab and on the home screen: a pigeon in a traffic cone (`games/pigeoncity/icon.svg`).
+
 ### 3.5.0: Pigeon City opened up
 
 - **Doors that open.** Some thirty ordinary buildings (cafés, bookshops, hotels, flats, offices, galleries, warehouses, workshops) can be walked into, and

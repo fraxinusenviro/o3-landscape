@@ -50,7 +50,7 @@ test('the page: its scripts are there, precached, and each one of the explorer\'
   const sw = read('sw.js'), main = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]); 
   for (const s of scripts) { assert.ok(fs.existsSync(at(s)), s); assert.ok(sw.includes(`'./${s}'`), s + ' precached'); if (s === 'hands.js') assert.ok(read('games/deadfall/index.html').includes('src="hands.js"'), 'one\'s own arms: only the games have them'); else if (!s.startsWith('games/')) assert.ok(main.includes(s), s + ' is one of the explorer\'s'); }
   assert.equal(new Set(scripts).size, scripts.length); for (const s of ['app.js', 'studio.js', 'planetview.js', 'drive.js']) assert.ok(!scripts.includes(s), s + ' is the editor\'s');
-  for (const f of ['logo.webp', 'splash.webp', 'rides.webp', 'pigeon.css', 'manifest.webmanifest', 'index.html']) { assert.ok(fs.existsSync(at('games/pigeoncity/' + f)), f); assert.ok(sw.includes(`'./games/pigeoncity/${f}'`), f + ' precached'); }
+  for (const f of ['logo.webp', 'splash.webp', 'rides.webp', 'icon.svg', 'icon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'pigeon.css', 'manifest.webmanifest', 'index.html']) { assert.ok(fs.existsSync(at('games/pigeoncity/' + f)), f); assert.ok(sw.includes(`'./games/pigeoncity/${f}'`), f + ' precached'); }
   assert.ok(page.includes('Powered by OZONE Terrain &amp; Vegetation Engine')); assert.ok(!/HRDEM|Fraxinus/i.test(page));
 });
 test('the page: what a module is made from is loaded before it', () => {

@@ -62,6 +62,7 @@ games/
     pigeon.js, pigeon.css    the lobby, the random city, and the score on the screen
                              (tests: test/pigeonstory.test.js plays the whole story; what pictures and models are wanted: docs/PIGEON_CITY_ASSETS.md)
     splash.webp, logo.webp   the picture and the logo; rides.webp the vehicles
+    icon.svg, icon-*.png     the pigeon in the cone: the tab's icon (svg, 48), the home screen's (180, 192, 512), and with room to be cut round (maskable)
     levels/index.json        empty: its cities are generated
 ```
 

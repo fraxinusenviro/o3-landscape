@@ -104,6 +104,21 @@ test('cars keep their distance in a lane, and with the daily rhythm off the stre
   assert.ok(r8>r3*3&&r17>r3*3&&p13>p3*3);
 });
 
+test('cars and buses go round a corner and into the next street by degrees, and never jump',()=>{
+  for(const c2 of [{preset:'harbour'},{preset:'hillside'}]){
+    const {g}=city(c2),c=g.centres[0],sim=CA.create(g,{height:()=>5},{seed:5}),dt=1/30,was=new Map();let turns=0,seen=0;
+    for(let i=0;i<900;i++){
+      sim.update(dt,c.x,c.z,8);
+      for(const [list,out,rate] of [[sim.agents.cars,sim.out.cars,1.8],[sim.agents.transit.filter(b=>sim.routes[b.k].kind==='bus'),null,4.2]])list.forEach((o,k)=>{
+        const a=out||sim.out.transit,j=(out?k:sim.agents.transit.indexOf(o))*CA.RIDE,q=[a[j],a[j+2],a[j+3]],p=was.get(o);was.set(o,q);if(!p)return;seen++;if(o.turn)turns++;
+        const far=Math.hypot(q[0]-p[0],q[1]-p[1]),by=Math.abs(Math.atan2(Math.sin(q[2]-p[2]),Math.cos(q[2]-p[2])));
+        assert.ok(far<.6,'it went '+far.toFixed(2)+' m in a thirtieth of a second');assert.ok(by<=rate*dt+1e-3,'it turned '+by.toFixed(3)+' rad at once');
+      });
+    }
+    assert.ok(seen>20000&&turns>500,seen+' looked at, '+turns+' in a turn');
+  }
+});
+
 test('the shapes are whole triangles in the prop layout, and Atlantic Harbour has no street life',()=>{
   const M=CA.meshes();
   for(const k of ['car','person','bus','tram','lamp']){

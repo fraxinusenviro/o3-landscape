@@ -28,6 +28,26 @@
       clamp(.04+.45*bump(h,12.5,2.4)+.5*bump(h,18,2)+.3*plateau(h,7.5,21.5),0,1)];
   }
   const clsOf=r=>r.cls??(r.half>=6?0:r.half>=4.4?1:2);
+  /* ROUND CORNERS (3.5). A street is a line with corners in it, and a vehicle does not turn on the spot: it goes along the line's mean over w metres
+   * before it and after it, which rounds a corner off and has a direction that turns all the while; and from one street into another along a curve. */
+  /** Where a vehicle s metres along a line is: [x, z, the way it points (2)] and, given the street's half width at each point, that (mean too). */
+  function glide(line,cum,s,w,half){
+    const L=cum[cum.length-1];s=clamp(s,0,L);w=Math.min(w,s,L-s);const from=s-w,to=s+w;let i=1;while(i<cum.length-1&&cum[i]<from)i++;
+    const on=(k,q)=>{const l=Math.max(1e-6,cum[k]-cum[k-1]),u=clamp((q-cum[k-1])/l,0,1),a=line[k-1],b=line[k];return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];};
+    if(w<.05){while(i<cum.length-1&&cum[i]<s)i++;const l=Math.max(1e-6,cum[i]-cum[i-1]),p=on(i,s);return [p[0],p[1],(line[i][0]-line[i-1][0])/l,(line[i][1]-line[i-1][1])/l,half?half[i]:0];}
+    let x=0,z=0,h=0,q=from,a=on(i,from);const first=a;
+    for(;;){const e=Math.min(to,cum[i]),b=on(i,e),l=e-q;x+=(a[0]+b[0])/2*l;z+=(a[1]+b[1])/2*l;if(half)h+=half[i]*l;a=b;q=e;if(e>=to||i>=cum.length-1)break;i++;}
+    const W=Math.max(1e-6,q-from),dx=a[0]-first[0],dz=a[1]-first[1],d=Math.hypot(dx,dz)||1;return [x/W,z/W,dx/d,dz/d,h/W];
+  }
+  /** The curve from one place and direction [x, z, dx, dz] to another, near a circle's arc where there is room for one: { len, bend (rad), at(t) → the same four }. */
+  function swing(A,B){
+    const chord=Math.hypot(B[0]-A[0],B[1]-A[1]),bend=Math.acos(clamp(A[2]*B[2]+A[3]*B[3],-1,1)),h=chord*(bend<.05?1/3:2/3*Math.tan(bend/4)/Math.sin(bend/2));
+    const P=[[A[0],A[1]],[A[0]+A[2]*h,A[1]+A[3]*h],[B[0]-B[2]*h,B[1]-B[3]*h],[B[0],B[1]]],N=20,cum=[0];
+    const at=u=>{const v=1-u,k=[v*v*v,3*v*v*u,3*v*u*u,u*u*u];return [0,1].map(c=>k[0]*P[0][c]+k[1]*P[1][c]+k[2]*P[2][c]+k[3]*P[3][c]);};
+    for(let i=1,a=P[0];i<=N;i++){const b=at(i/N);cum.push(cum[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1]));a=b;}
+    return {len:cum[N],bend,at(t){let i=1;while(i<N&&cum[i]<t)i++;const u=(i-1+clamp((t-cum[i-1])/Math.max(1e-6,cum[i]-cum[i-1]),0,1))/N,v=1-u,p=at(u);
+      let dx=0,dz=0;for(const [k,a,b] of [[v*v,0,1],[2*v*u,1,2],[u*u,2,3]]){dx+=k*(P[b][0]-P[a][0]);dz+=k*(P[b][1]-P[a][1]);}const d=Math.hypot(dx,dz);return d<1e-6?[p[0],p[1],u<.5?A[2]:B[2],u<.5?A[3]:B[3]]:[p[0],p[1],dx/d,dz/d];}};
+  }
   function create(g,world,opts={}){
     const A=g.city?.activity;if(!A)return null;
     const details=opts.details||{};
@@ -45,7 +65,7 @@
     // to it turns round. Read from the network the rest of the world shares, if there is one; a world nobody asks the way in makes none.
     let shutRev=0;function shut(){
       const N=RN&&RN.peek(g);if(!N||N.rev===shutRev)return;shutRev=N.rev;for(const r of R)r.shut=null;
-      for(const c of N.closed.values()){const l=N.links[c.link],r=R[l.road];(r.shut||(r.shut=[])).push([l.at0+c.a,l.at0+c.b]);}nearAt=null;
+      for(const c of N.closed.values()){const l=N.links[c.link],r=R[l.road];(r.shut||(r.shut=[])).push([l.at0+c.a,l.at0+c.b]);}nearAt=null;for(const c of cars)c.next=null;
       for(let k=cars.length-1;k>=0;k--){const c=cars[k];if((R[c.i].shut||[]).some(([a,b])=>c.s>a&&c.s<b))cars.splice(k,1);}
     }
     const shutAt=(r,start)=>!!r.shut&&r.shut.some(([a,b])=>start?a<12:b>r.len-12);
@@ -69,7 +89,7 @@
       near=[...set].filter(i=>!R[i].off&&R[i].line.some(q=>Math.hypot(q[0]-x,q[1]-z)<NEAR)||!R[i].off&&Math.hypot(...point(R[i],R[i].len/2).slice(0,2).map((v,k)=>v-[x,z][k]))<NEAR); // nobody has business on a racing circuit
       nearKm=near.reduce((s,i)=>s+R[i].len,0)/1000;
       const table=w=>{let t=0;const c=near.map(i=>t+=w(i));return ()=>{const v=rnd()*t;let lo=0,hi=c.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(c[mid]<v)lo=mid+1;else hi=mid;}return near[lo];};};
-      pickCar=table(i=>R[i].len*[2.2,1.5,1][R[i].cls]);
+      pickCar=table(i=>R[i].len<STUB?0:R[i].len*[2.2,1.5,1][R[i].cls]);
       pickFoot=table(i=>{const r=R[i],[px,pz]=point(r,r.len/2);return r.len*(footW[zoneAt(px,pz)]??.3)*(r.bridge?.3:1);});
     }
     const parkedCar=(s,k)=>s[k+3]%8+8*carModel((k/4*.61803399)%1,true); // what stands in a parking place: always the same car
@@ -81,8 +101,8 @@
     const mayhem=g.city.settings?.mayhem||0,seen=p=>{p.cast=!CZ?-1:p.as>=0?p.as:CZ.cast(p.u||0,{mayhem,role:p.role});p.look=CZ?CZ.code(p.variant,p.cast):p.variant;return p;};
     // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
     const settled=((g.city.works&&g.city.works.residents)||[]).map(q=>seen({...q,stay:true,pause:1})),stay=[];
-    const SPEED=[13.5,11,8];
-    function newCar(){const i=pickCar(),r=R[i];let s=rnd()*r.len;if(r.shut)for(const [a,b] of r.shut)if(s>a&&s<b)s=a>r.len-b?Math.max(0,a-1):Math.min(r.len,b+1);return {i,s,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
+    const SPEED=[13.5,11,8],STUB=16;
+    function newCar(){const i=pickCar(),r=R[i];const edge=Math.min(16,r.len*.45);let s=edge+rnd()*(r.len-2*edge);if(r.shut)for(const [a,b] of r.shut)if(s>a&&s<b)s=a>r.len-b?Math.max(0,a-1):Math.min(r.len,b+1);return {i,s,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
     function newPerson(){const i=pickFoot(),r=R[i];return seen({i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*64),pause:0,u:rnd()});}
     // Transit runs the length of its route and back, stopping at each stop.
     for(const [k,route] of A.routes.entries()){
@@ -95,18 +115,39 @@
       const was=R.map(r=>r.len);R.splice(0,R.length,...network());meetings();squares();for(const o of cars.concat(people))o.s*=R[o.i].len/(was[o.i]||1);
       for(const b of transit){const q=A.routes[b.k],l=q.cum.at(-1),c=[0];for(let i=1;i<q.line.length;i++)c.push(c[i-1]+Math.hypot(q.line[i][0]-q.line[i-1][0],q.line[i][1]-q.line[i-1][1]));if(q.cum.length!==c.length||l!==c.at(-1)){b.s*=c.at(-1)/l;b.over=c;}}
       for(const b of transit)if(b.over){A.routes[b.k].cum=b.over;delete b.over;}
-      nearAt=staticAt=null;shutRev=0;armsOf=null;for(const c of cars){c.go=false;c.held=0;}
+      nearAt=staticAt=null;shutRev=0;armsOf=null;for(const c of cars){c.go=false;c.held=0;c.next=c.turn=c.h=null;}for(const b of transit)b.turn=null;
     }
-    function routePoint(route,s){
-      s=clamp(s,0,route.cum.at(-1));let i=1;while(i<route.cum.length-1&&route.cum[i]<s)i++;
-      const a=route.line[i-1],b=route.line[i],l=Math.max(1e-6,route.cum[i]-route.cum[i-1]),u=(s-route.cum[i-1])/l;
-      return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(b[0]-a[0])/l,(b[1]-a[1])/l,route.half[i]];
-    }
-    // At the end of a road, on to another that meets it there (back the way it came only at a dead end).
+    const routePoint=(route,s)=>glide(route.line,route.cum,s,route.kind==='tram'?9:7,route.half),routeLane=(q,dir)=>{const hx=q[2]*dir,hz=q[3]*dir,lane=q[4]*.3+.9;return [q[0]-hz*lane,q[1]+hx*lane,hx,hz];};
+    /** Where a bus or a tram is, and the way it points. */
+    const transitAt=b=>b.turn?b.turn.at(b.turn.t):routeLane(routePoint(A.routes[b.k],b.s),b.dir);
+    // On foot: at the end of a road, on to another that meets it there (back the way one came only at a dead end).
     function onward(o,over){
-      const r=R[o.i],key=o.dir>0?r.b:r.a,options=(ends.get(key)||[]).filter(e=>e.i!==o.i&&!R[e.i].off&&!(o.len&&shutAt(R[e.i],e.start))),e=options.length?options[Math.floor(rnd()*options.length)]:null;
+      const r=R[o.i],options=(ends.get(o.dir>0?r.b:r.a)||[]).filter(e=>e.i!==o.i&&!R[e.i].off),e=options.length?options[Math.floor(rnd()*options.length)]:null;
       if(!e){o.dir=-o.dir;o.s=o.dir>0?over:r.len-over;return;}
-      o.held=0;o.go=false;const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
+      const n=R[e.i];o.i=e.i;o.dir=e.start?1:-1;o.s=e.start?over:n.len-over;
+    }
+    // At the wheel: the lane, and the turn out of it into the next one, which is chosen some way before the junction so that it can be slowed for.
+    const laneAt=(i,s,dir)=>{const r=R[i],q=glide(r.line,r.cum,s,5),hx=q[2]*dir,hz=q[3]*dir,lane=r.cls<2?r.half*.3+.6:.95;return [q[0]-hz*lane,q[1]+hx*lane,hx,hz];},leftOf=c=>c.dir>0?R[c.i].len-c.s:c.s;
+    const slow=(v,d)=>Math.sqrt(v*v+4*Math.max(0,d)); // what may be done d metres before it must be v, braking gently
+    const mouth=(i,end,other)=>{const a=rule(i,end);return Math.min(R[i].len/2,clamp(a&&a.line!=null?a.line+1:other+3.5,6,14));}; // how far from the junction the turn begins, or ends
+    /** The next turn of one that is on road i, going dir, `left` metres before its end. Not a hairpin, nor a stub of a road to turn twice in, if there is another way. */
+    function plan(i,dir,left,deep=0){
+      const r=R[i],on=dir>0,options=(ends.get(on?r.b:r.a)||[]).filter(e=>e.i!==i&&!R[e.i].off&&!shutAt(R[e.i],e.start)),me=glide(r.line,r.cum,on?r.len-6:6,5);
+      const easy=options.filter(e=>{const n=R[e.i],q=glide(n.line,n.cum,e.start?6:n.len-6,5);return n.len>=STUB&&(me[2]*q[2]+me[3]*q[3])*(on?1:-1)*(e.start?1:-1)>-.35;}),from=easy.length?easy:options,e=from.length?from[Math.floor(rnd()*from.length)]:null;
+      const cut=Math.min(left,e?mouth(i,on,R[e.i].half):Math.min(8,r.len/2)),to=e?e.i:i,way=e?(e.start?1:-1):-dir,out=e?mouth(to,!e.start,r.half):cut;
+      const T=turning(i,dir,cut,to,way,way>0?out:R[to].len-out,e?0:Math.min(2,cut)),rest=R[to].len-out;
+      if(rest<45&&deep<3){T.then=plan(to,way,rest,deep+1);T.v=Math.min(T.v,slow(T.then.v,rest-T.then.cut));}return T; // a short road: what comes after it is slowed for before it
+    }
+    /** From `cut` before the end of this road to s on road i; past: how near its end one comes on the way. */
+    function turning(i0,dir0,cut,i,dir,s,past){
+      const r=R[i0],s0=dir0>0?r.len-cut:cut,T=swing(laneAt(i0,s0,dir0),laneAt(i,s,dir));
+      return Object.assign(T,{t:0,cut,from:[i0,dir0,s0,dir0>0?r.len-past:past],to:[i,dir,i===i0?(dir0>0?r.len-past:past):dir>0?0:R[i].len,s],v:clamp(Math.sqrt(2.3*T.len/Math.max(.05,T.bend)),1.3,14)});
+    }
+    /** On by d metres. c.i, c.dir and c.s always say which road it is on, in a turn too: the one it leaves for the first half, then the one it comes to. */
+    function roll(c,d){
+      let T=c.turn;if(!T){c.s+=c.dir*d;const over=c.next?c.next.cut-leftOf(c):-1;if(over<0)return;T=c.turn=c.next;c.next=T.then||null;d=over;}
+      T.t+=d;const k=T.t/Math.max(.01,T.len),half=k<.5?T.from:T.to,u=k<.5?k*2:k*2-1;if(half===T.to&&!T.over){T.over=true;c.held=0;c.go=false;}
+      [c.i,c.dir]=half;c.s=clamp(half[2]+(half[3]-half[2])*Math.min(1,u),0,R[c.i].len);if(k>=1){c.turn=null;c.s=T.to[3];roll(c,T.t-T.len);}
     }
     const out={cars:new Float32Array(0),people:new Float32Array(0),transit:new Float32Array(transit.length*RIDE),lamps:new Float32Array(0),parked:new Float32Array(0)};
     const counts={cars:0,people:0,transit:transit.length,lamps:0,parked:0};
@@ -132,7 +173,9 @@
     }
     // What a driven vehicle and the wreckage stand in: [x, z, radius] (2.0). Cars stop short of them, people wait.
     let avoid=[];
-    const placeOf=(c)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95;return [px-hz*lane,pz+hx*lane,hx,hz];};
+    const wayOf=c=>c.turn?c.turn.at(c.turn.t):laneAt(c.i,c.s,c.dir),placeOf=c=>{const q=wayOf(c);return c.h==null?q:[q[0],q[1],Math.cos(c.h),Math.sin(c.h)];};
+    /** The wheel is not thrown over: where two streets meet at so sharp a corner that no car could follow the curve, it comes round after it. */
+    const steer=(c,dt)=>{const q=wayOf(c),to=Math.atan2(q[3],q[2]);c.h=c.h==null?to:c.h+clamp(Math.atan2(Math.sin(to-c.h),Math.cos(to-c.h)),-1.7*dt,1.7*dt);};
     function blockedAhead(X,Z,hx,hz,reach,width){
       let gap=Infinity;
       for(const [ax,az,ar] of avoid){const dx=ax-X,dz=az-Z,along=dx*hx+dz*hz,across=Math.abs(dz*hx-dx*hz);if(along>-1&&along<reach&&across<width+ar)gap=Math.min(gap,along-ar);}
@@ -181,12 +224,19 @@
         const r=R[c.i],lead=list[k+1],left=c.dir>0?r.len-c.s:c.s;
         let target=SPEED[r.cls]*(.85+.15*((c.variant%3)/2));
         const arm=rule(c.i,c.dir>0);if(!arm&&left<20||arm&&arm.control==='on'&&left<14)target=Math.min(target,arm?r.cls===0?11:9:4+left*.35);
-        if(arm&&arm.control!=='on'&&arm.line!=null&&!c.go)target=Math.min(target,wait(c,arm,left,dt));
+        // For the turn into the next street, and for a bend in this one, it is slow enough before it gets there; and it does not turn in on top of another.
+        if(!c.turn&&!c.next&&left<60)c.next=plan(c.i,c.dir,left);
+        if(c.turn){target=Math.min(target,c.turn.v);if(c.next){const [i,dir,,s]=c.turn.to;target=Math.min(target,slow(c.next.v,c.turn.len-c.turn.t+(dir>0?R[i].len-s:s)-c.next.cut));}}
+        else{
+          if(c.next)target=Math.min(target,slow(c.next.v,left-c.next.cut));
+          const a=glide(r.line,r.cum,c.s+c.dir*2,5),b=glide(r.line,r.cum,c.s+c.dir*12,5),bend=Math.acos(clamp(a[2]*b[2]+a[3]*b[3],-1,1));if(bend>.12)target=Math.min(target,Math.max(3,Math.sqrt(2.6*10/bend)));
+        }
+        const T=c.turn||c.next;if(T&&!T.over&&left<T.cut+16&&T.to[0]!==c.i){const q=(lanes.get(T.to[0]*2+(T.to[1]>0?1:0))||[])[0],gap=q?left+(q.dir>0?q.s:R[q.i].len-q.s)-(c.len+q.len)/2-1.5:Infinity;if(gap<12)target=Math.min(target,Math.max(q.v*.9,gap*.6,0));}
+        if(arm&&arm.control!=='on'&&arm.line!=null&&!c.go&&!c.turn)target=Math.min(target,wait(c,arm,left,dt));
         if(lead){const gap=Math.abs(lead.s-c.s)-c.len-1.5;if(gap<20)target=Math.min(target,Math.max(0,lead.v*(gap<6?.4:1),gap<2?0:gap*.6));}
         if(avoid.length){const [X,Z,hx,hz]=placeOf(c),gap=blockedAhead(X,Z,hx,hz,26,1.3)-c.len/2-2;if(gap<24)target=Math.min(target,Math.max(0,gap*.55));}
-        if(r.shut){const bar=r.shut.reduce((m,[a,b])=>{const d=c.dir>0?a-c.s:c.s-b;return d>=0&&d<m?d:m;},Infinity);if(bar<4){c.dir=-c.dir;c.v=0;return;}if(bar<30)target=Math.min(target,2+(bar-4)*.4);}
-        c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.s+=c.dir*c.v*dt;c.spin=(c.spin+c.v*dt/.34)%(2*Math.PI);
-        if(c.s>r.len)onward(c,c.s-r.len);else if(c.s<0)onward(c,-c.s);
+        if(r.shut&&!c.turn){const bar=r.shut.reduce((m,[a,b])=>{const d=c.dir>0?a-c.s:c.s-b;return d>=0&&d<m?d:m;},Infinity);if(bar<8){const s=c.s,cut=leftOf(c);c.next=null;c.turn=turning(c.i,c.dir,cut,c.i,-c.dir,s,Math.max(0,cut-3));c.v=Math.min(c.v,c.turn.v);return;}if(bar<34)target=Math.min(target,2+(bar-8)*.4);}
+        c.v+=clamp(target-c.v,-6*dt,2.2*dt);c.spin=(c.spin+c.v*dt/.34)%(2*Math.PI);roll(c,c.v*dt);steer(c,dt);
       });
       stay.length=0;for(const p of settled)if(!p.gone&&(p.talk||Math.hypot(p.x-x,p.z-z)<STATIC))stay.push(p);
       for(const p of people){
@@ -202,23 +252,25 @@
         if(b.wait>0){b.wait-=dt;continue;}
         // It gathers way, and stops short of a wreck on its route.
         const full=route.kind==='tram'?7.5:9;let target=full;
-        if(avoid.length){const [px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,gap=blockedAhead(px-hz*lane,pz+hx*lane,hx,hz,34,1.4)-(route.kind==='tram'?13:6)-1.5;if(gap<20)target=Math.min(target,Math.max(0,gap*.55));}
+        if(b.turn){b.v=2;b.turn.t+=2*dt;if(b.turn.t>=b.turn.len){b.turn=null;b.dir=-b.dir;b.wait=12;}continue;} // a bus goes round at the end of its line
+        {const p=routePoint(route,b.s+b.dir*3),q=routePoint(route,b.s+b.dir*15),bend=Math.acos(clamp(p[2]*q[2]+p[3]*q[3],-1,1));if(bend>.15)target=Math.max(2.6,Math.min(full,Math.sqrt(1.8*12/bend)));}
+        if(avoid.length){const [X,Z,hx,hz]=transitAt(b),gap=blockedAhead(X,Z,hx,hz,34,1.4)-(route.kind==='tram'?13:6)-1.5;if(gap<20)target=Math.min(target,Math.max(0,gap*.55));}
         b.v=clamp((b.v??full)+clamp(target-(b.v??full),-6*dt,2.4*dt),0,full);
         const v=b.v,next=b.s+b.dir*v*dt;
         // A stop between here and the next step: stop there for a while.
         const stop=route.stops.find(q=>(q-b.s)*b.dir>.01&&(q-next)*b.dir<=0);
         if(stop!==undefined){b.s=stop;b.v=0;b.wait=9+5*rnd();continue;}
-        b.s=next;if(b.s>L||b.s<0){b.dir=-b.dir;b.s=clamp(b.s,0,L);b.wait=20;}
+        b.s=next;if(b.s>L||b.s<0){b.s=clamp(b.s,0,L);b.v=0;if(route.kind==='tram'){b.dir=-b.dir;b.wait=20;}else{const q=routePoint(route,b.s);b.turn=Object.assign(swing(routeLane(q,b.dir),routeLane(q,-b.dir)),{t:0});b.wait=8;}}
       }
       // Instances: x, y, z, heading (radians from +x toward +z), variant, phase; and for a vehicle its slope and bank (seat).
       const write=(list,place,stride=STRIDE)=>{const a=new Float32Array(list.length*stride);list.forEach((o,k)=>place(o,a,k*stride));return a;};
-      out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[px,pz,dx,dz]=point(r,c.s),hx=dx*c.dir,hz=dz*c.dir,lane=r.cls<2?r.half*.3+.6:.95,X=px-hz*lane,Z=pz+hx*lane;
+      out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[X,Z,hx,hz]=placeOf(c);
         a.set([X,0,Z,Math.atan2(hz,hx),c.variant+8*c.model,c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.look,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
       if(sent.length){const a=new Float32Array(out.cars.length+sent.length*RIDE);a.set(out.cars);sent.forEach((c,k)=>{const j=out.cars.length+k*RIDE;a.set([c.x,0,c.z,c.h,c.variant+8*c.model,c.spin||0],j);if(c.y==null)seat(a,j,deckY,1.39,.9);else{a[j+1]=c.y;a[j+6]=c.tip||0;a[j+7]=0;}});out.cars=a;} // y: one that knows how high it goes (the freeway's)
       if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=p.pose==='sit';a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.look,p.talk?(sit?-102:-2)-(p.talk.t||0):sit?-1.3:-1],out.people.length+k*STRIDE);});out.people=a;}
-      out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[px,pz,dx,dz,half]=routePoint(route,b.s),hx=dx*b.dir,hz=dz*b.dir,lane=half*.3+.9,X=px-hz*lane,Z=pz+hx*lane;
+      out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[X,Z,hx,hz]=transitAt(b);
         a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
       counts.cars=cars.length;counts.people=people.length;
       return statics(x,z);

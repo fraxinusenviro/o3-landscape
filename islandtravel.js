@@ -188,6 +188,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function pave(){ // the roads as they are now (again once one has been laid again: relay)
     roads.clear();crossings.clear();bridges.length=0;turns.clear();rounded=false;
     if(g.city?.detail&&DT)for(const c of g.city.detail.corners){const b=DT.reach(c);turns.add({c,x0:b[0],z0:b[1],x1:b[2],z1:b[3]},...b);rounded=true;}
+    if(g.city?.detail&&DT)for(const c of g.city.detail.bays||[]){const b=DT.bayReach(c);turns.add({c,x0:b[0],z0:b[1],x1:b[2],z1:b[3]},...b);rounded=true;}
     for(const road of g.roads){
       for(let i=1;i<road.line.length;i++)segment(roads,road.line[i-1],road.line[i],road.half,road.paved,!!(g.city&&road.city&&!road.bridge));
       if(road.bridge&&road.city){
@@ -267,7 +268,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         if(d<best){best=d;if(out){out.paved=s.paved;out.kerbed=s.city;}}
       }
       // Where two kerbs meet on a curve (roaddetail.js), the road reaches to it: for the wheels, and for what is drawn.
-      if(rounded&&index===roads&&best>-1&&(items=turns.get(x,z)))for(const q of items){if(x<q.x0||x>q.x1||z<q.z0||z>q.z1)continue;const d=DT.corner(q.c,x,z);if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
+      if(rounded&&index===roads&&best>-3&&(items=turns.get(x,z)))for(const q of items){if(x<q.x0||x>q.x1||z<q.z0||z>q.z1)continue;const d=q.c.bay?DT.bay(q.c,x,z):best>-1?DT.corner(q.c,x,z):Infinity;if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
       return best;
     }
     function blocked(x,z,radius){
@@ -373,7 +374,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[];
       const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
-      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27]};
+      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27],blue:[.1,.27,.56]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
       // A painted rectangle along the street: from s0 to s1 along it, from o0 to o1 across it (right +).
       const stripe=(q,s0,s1,o0,o1,col)=>{
@@ -387,12 +388,15 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const step=1.25,n=Math.max(1,Math.ceil(q.len/step));
         for(const side of [1,-1]){
           let prev=null;
-          for(let k=0;k<=n;k++){
-            const s=Math.min(q.len,k*step),[x,z,dx,dz]=along(q,s),nx=-dz*side,nz=dx*side;
-            const at=e=>[x+nx*(q.half+e),z+nz*(q.half+e)];
+          // Where the kerb stands back for a parking bay (3.5), it turns at the bay's own corners.
+          const lay=q.link&&g.city.detail.baysOf?g.city.detail.baysOf(q.link.id,side):[],S=Array.from({length:n+1},(_,k)=>Math.min(q.len,k*step));
+          if(lay.length){for(const b of lay)S.push(b.s0,b.s0+DT.BAY.slant,b.s1-DT.BAY.slant,b.s1);S.sort((a,b)=>a-b);}
+          for(const s of S){
+            const [x,z,dx,dz]=along(q,s),nx=-dz*side,nz=dx*side,back=lay.length?g.city.detail.bayOf(q.link.id,side,s):0,part=back||lay.some(b=>s>b.s0-3&&s<b.s1+3);
+            const at=e=>[x+nx*(q.half+back+e),z+nz*(q.half+back+e)];
             const [kx,kz]=at(0),[wx,wz]=at(WALK),[bx,bz]=at(WALK_BACK);
             // Cut where the sidewalk would stand in another street (a junction) or the kerb line is not this street's edge.
-            const ok=inChunk(kx,kz)&&edge(roads,wx,wz)>WALK-.3&&edge(roads,kx,kz)>-.25&&deckAt(kx,kz)===-Infinity;
+            const ok=inChunk(kx,kz)&&edge(roads,wx,wz)>(part?WALK*.6:WALK-.3)&&edge(roads,kx,kz)>-.25&&deckAt(kx,kz)===-Infinity;
             if(!ok){prev=null;continue;}
             const g0=sample(kx-nx*.05,kz-nz*.05,a0).renderY,g1=sample(wx,wz,a0).renderY,g2=sample(bx,bz,a0).renderY;
             // The kerb face is shaded as the sidewalk's concrete (its edge distance past the road's shoulder blend).

@@ -268,6 +268,7 @@
       if(part==7.&&mat.w==3.)colour=SHIRT[(i+5)%8]*.8;
       if((part==5.||part==7.)&&(mat.w==9.||mat.w==4.))colour=tint;
       weights=vec4(mat.z,part>4.5&&part<7.5?mat.w==4.||mat.w==9.?.5:0.:mat.w,0.,0.);
+      if(species.y>99.5&&species.y<100.5)weights.x=0.; // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>19.5){
         // A light on the roof: flashing, one side and then the other, on a police car, an ambulance or a fire engine on call, slowly on a
         // tow or road truck at work; a taxi's sign is lit after dark.

@@ -15,7 +15,7 @@
   const OWN=CARS.slice(0,PRIVATE).reduce((a,c)=>a+c[1],0);
   /** The model a draw u (0–1) of the traffic is; own: of the cars people park. */
   const carModel=(u,own=false)=>{let k=0,x=u*(own?OWN:COMMON);while(k<(own?PRIVATE:CARS.length)-1&&x>=CARS[k][1])x-=CARS[k++][1];return k;};
-  const STRIDE=6,RIDE=8,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
+  const STRIDE=6,RIDE=8,PARKED=100,NEAR=650,FAR=800,STATIC=420,DETAIL=280;
   function random(seed){let s=seed>>>0||1;return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const bump=(h,c,w)=>{const d=((h-c)%24+36)%24-12;return Math.exp(-(d/w)*(d/w));};
@@ -80,6 +80,10 @@
       const a=r.line[i-1],b=r.line[i],l=Math.max(1e-6,r.cum[i]-r.cum[i-1]),u=(s-r.cum[i-1])/l;
       return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(b[0]-a[0])/l,(b[1]-a[1])/l];
     }
+    /** The link of the network a place on a road is on, and how far along it. */
+    let linksIn=null,linksOf=null;function linkOf(r,s){const d=D();if(linksOf!==d){linksOf=d;linksIn=new Map();for(const l of d.N.links){const q=R[l.road];if(!q)continue;if(!linksIn.has(q))linksIn.set(q,[]);linksIn.get(q).push(l);}}for(const l of linksIn.get(r)||[])if(s>=l.at0&&s<=l.at0+l.len)return [l,s-l.at0];return null;}
+    /** How far from the middle of the street one on foot walks: along its kerb, and round behind a parking bay (3.5), a step or two before it begins. */
+    function walkOff(r,p){const d=D();let back=0;if(d&&d.bayOf&&d.bays.length){const l=linkOf(r,p.s);if(l)for(const b of d.baysOf(l[0].id,p.side)){const e=Math.min(l[1]-b.s0,b.s1-l[1]);if(e>-1.6)back=Math.max(back,2.5*clamp((e+1.6)/2.6,0,1));}}return (r.half+1.35+back)*p.side;}
     // Which roads are near, and how long they are (km), as the camera moves.
     let near=[],nearKm=0,nearAt=null,pickCar=null,pickFoot=null;
     function refresh(x,z){
@@ -165,7 +169,7 @@
       staticAt=[x,z];
       const pick=(src,step,build)=>{const v=[];for(let k=0;k<src.length;k+=step){const px=src[k],pz=src[k+1];if(Math.abs(px-x)<STATIC&&Math.abs(pz-z)<STATIC)build(v,src,k,px,pz);}return new Float32Array(v);};
       out.lamps=pick(A.lamps,3,(v,s,k,px,pz)=>{if(!gone.lamps.has(k))v.push(px,footY(px,pz),pz,s[k+2],0,0);});
-      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,0,pz,s[k+2],parkedCar(s,k),0,0,0);seat(v,v.length-RIDE,height,1.39,.9);});
+      out.parked=pick(A.parked,4,(v,s,k,px,pz)=>{if(!gone.parked.has(k))v.push(px,0,pz,s[k+2],parkedCar(s,k),PARKED,0,0);seat(v,v.length-RIDE,height,1.39,.9);});
       counts.lamps=out.lamps.length/STRIDE;counts.parked=out.parked.length/RIDE;
       // Facade parts nearer still: they are small.
       for(const k in details){const src=details[k],v=[];for(let i=0;i<src.length;i+=STRIDE)if(Math.abs(src[i]-x)<DETAIL&&Math.abs(src[i+2]-z)<DETAIL)for(let j=0;j<STRIDE;j++)v.push(src[i+j]);out[k]=new Float32Array(v);counts[k]=v.length/STRIDE;}
@@ -242,7 +246,7 @@
       for(const p of people){
         if(p.talk){p.pause=1;continue;} // in a conversation: islandflight.js lets go
         if(p.pause>0){p.pause-=dt;continue;}
-        if(avoid.length){const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side;if(blockedAhead(px-dz*o,pz+dx*o,dx*p.dir,dz*p.dir,3.5,.5)<2.5){p.pause=1.5;continue;}}
+        if(avoid.length){const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=walkOff(r,p);if(blockedAhead(px-dz*o,pz+dx*o,dx*p.dir,dz*p.dir,3.5,.5)<2.5){p.pause=1.5;continue;}}
         const r=R[p.i];p.s+=p.dir*p.v*dt;NAV.advanceGait(p,p.v*dt,dt);
         if(p.s>r.len||p.s<0){const over=p.s>r.len?p.s-r.len:-p.s;if(rnd()<.8)onward(p,over);else{p.dir=-p.dir;p.s=clamp(p.s,0,r.len);}}
         else if(rnd()<dt*.02)p.pause=2+6*rnd();
@@ -266,7 +270,7 @@
       const write=(list,place,stride=STRIDE)=>{const a=new Float32Array(list.length*stride);list.forEach((o,k)=>place(o,a,k*stride));return a;};
       out.cars=write(cars,(c,a,j)=>{const r=R[c.i],[X,Z,hx,hz]=placeOf(c);
         a.set([X,0,Z,Math.atan2(hz,hx),c.variant+8*c.model,c.spin],j);seat(a,j,r.bridge?deckY:height,1.39,.9);},RIDE);
-      out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=(r.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
+      out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=walkOff(r,p),X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.look,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
       if(sent.length){const a=new Float32Array(out.cars.length+sent.length*RIDE);a.set(out.cars);sent.forEach((c,k)=>{const j=out.cars.length+k*RIDE;a.set([c.x,0,c.z,c.h,c.variant+8*c.model,c.spin||0],j);if(c.y==null)seat(a,j,deckY,1.39,.9);else{a[j+1]=c.y;a[j+6]=c.tip||0;a[j+7]=0;}});out.cars=a;} // y: one that knows how high it goes (the freeway's)
       if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=p.pose==='sit';a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.look,p.talk?(sit?-102:-2)-(p.talk.t||0):sit?-1.3:-1],out.people.length+k*STRIDE);});out.people=a;}
@@ -281,7 +285,7 @@
       const list=[],in_=(px,pz)=>Math.abs(px-x)<r&&Math.abs(pz-z)<r;
       for(const c of cars){const [X,Z,hx,hz]=placeOf(c);if(!in_(X,Z))continue;const q=[X,0,Z,Math.atan2(hz,hx),0,0,0,0];seat(q,0,R[c.i].bridge?deckY:height,1.39,.9);list.push({kind:'car',x:X,y:q[1],z:Z,h:q[3],slope:[q[6],q[7]],vx:hx*c.v,vz:hz*c.v,len:c.len/2,variant:c.variant+8*c.model,ref:{list:cars,o:c}});}
       for(const c of sent){if(!in_(c.x,c.z))continue;const q=[c.x,c.y??0,c.z,c.h,0,0,c.tip||0,0];if(c.y==null)seat(q,0,deckY,1.39,.9);list.push({kind:'car',x:c.x,y:q[1],z:c.z,h:c.h,slope:[q[6],q[7]],vx:Math.cos(c.h)*c.v,vz:Math.sin(c.h)*c.v,len:CARS[c.model][0]/2,variant:c.variant+8*c.model,ref:{list:sent,o:c}});}
-      if(!moving)for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=(rr.half+1.35)*p.side,X=px-dz*o,Z=pz+dx*o;
+      if(!moving)for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=walkOff(rr,p),X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.look,ref:{list:people,o:p}});}
       if(!moving)for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.look,sit:p.pose==='sit',ref:{list:stay,o:p}});
       for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(!in_(X,Z))continue;const b=transit[j/RIDE],v=b.wait>0?0:b.v||0,h=out.transit[j+3];list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h,vx:Math.cos(h)*v,vz:Math.sin(h)*v,len:out.transit[j+4]>15.5?13:6,who:b});}

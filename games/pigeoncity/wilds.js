@@ -81,8 +81,8 @@
   /** A rough standing stone: its foot at (x, z), h high, w across and t thick, turned by a; o: lean (m at the top, along its thickness), top (how much narrower). */
   function stone(M, x, z, h, w, t, a, col, seed = 0, o = {}) {
     const N = 9, y = M.drop(x, z), up = [-1.3, h * .12, h * .42, h * .74, h * .93, h], sc = [1.08, 1.05, .98, 1 - (o.top ?? .2) * .6, 1 - (o.top ?? .2), .5 * (1 - (o.top ?? .2))], ca = Math.cos(a), sa = Math.sin(a), R = [];
-    for (let j = 0; j < up.length; j++) R.push(Array.from({ length: N }, (_, i) => { const u = i / N * TAU + .2, c = Math.cos(u), s = Math.sin(u), k = sc[j] * (.9 + .16 * hash(seed, i, j)), X = Math.sign(c) * Math.pow(Math.abs(c), .6) * w / 2 * k, Z = Math.sign(s) * Math.pow(Math.abs(s), .6) * t / 2 * k + (o.lean || 0) * Math.max(0, up[j]) / h; return [x + X * ca - Z * sa, y + up[j] + (j > 2 ? (hash(seed, i, 9) - .5) * h * .05 : 0), z + X * sa + Z * ca]; }));
-    skin(M, R, col, seed, [x, y + h * .4, z], h * .22 + y);
+    for (let j = 0; j < up.length; j++) R.push(Array.from({ length: N }, (_, i) => { const u = i / N * TAU + .2, c = Math.cos(u), s = Math.sin(u), k = sc[j] * (.9 + .16 * hash(seed, i, j)), X = (o.splay || 0) * Math.max(0, up[j]) / h + Math.sign(c) * Math.pow(Math.abs(c), .6) * w / 2 * k, Z = Math.sign(s) * Math.pow(Math.abs(s), .6) * t / 2 * k + (o.lean || 0) * Math.max(0, up[j]) / h; return [x + X * ca - Z * sa, y + up[j] + (j > 2 ? (hash(seed, i, 9) - .5) * h * .05 + (j === 5 ? c * h * .075 : 0) : 0), z + X * sa + Z * ca]; }));
+    skin(M, R, col, seed, [x, y + h * .4, z], h * .09 + y);
   }
   /** Rings of points, one over another, as a faceted hide; closed at both ends. moss: below that height it is green. */
   function skin(M, R, col, seed, mid, moss = -1e9) {
@@ -109,27 +109,105 @@
   /** Turned so that its front looks at the middle, from the angle a. */
   const inward = (a) => a + Math.PI / 2, TOES = [[-2.6, 1.2, -.62], [0, 2.9, 0], [2.6, 1.2, .62]], DATES = [2.6, 3, 3.5, 4, 4.6];
 
+  // Cross sections [forward, height, half width, half depth] perpendicular
+  // to the centreline. Use local radial normals even inside a tight bend.
+  function sweep(M, x, yaw, path, colour, grass = false, z = 0) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), N = grass ? 14 : 16;
+    const rings = path.map(([f,h,w,r], j) => {
+      const a = path[Math.max(0,j-1)], b = path[Math.min(path.length-1,j+1)];
+      const t = Math.atan2(b[1]-a[1],b[0]-a[0]);
+      return Array.from({length:N}, (_,i) => {
+        const u = TAU*i/N, k = .96+.08*hash(i,j,x);
+        const dx = w*Math.cos(u)*k, dy = r*Math.sin(u)*k;
+        const X = x+dx*c+(f-dy*Math.sin(t))*s, Z = z-dx*s+(f-dy*Math.sin(t))*c;
+        return [X, h+dy*Math.cos(t)+M.drop(grass ? X : x, grass ? Z : z), Z];
+      });
+    });
+    for (let j=1; j<rings.length; j++) for (let i=0; i<N; i++) {
+      const n = (i+1)%N, A = rings[j-1], B = rings[j];
+      const P = [A[i], A[n], B[n], B[i]], k = .91+.17*hash(i,j,x);
+      M.face(P, colour.map(v=>v*k), K.concrete);
+      if (grass && i<N/2 && hash(i,x,j)>.38) {
+        const [a,b,d] = P[0].map((v,l)=>(v+P[1][l]+P[2][l])/3);
+        for (const o of [-1,1]) M.face([[a-.1,b-.05,d],[a+.1,b-.05,d],[a+.17*o,b+.23+hash(j,i)*.2,d+.09]], colour,K.paint,[0,0,1],[0,1,0]);
+      }
+    }
+    M.face(rings[0].slice().reverse(),colour,K.concrete);
+    M.face(rings[rings.length-1],colour,K.concrete);
+  }
   const MAKE = {
-    seven(M) { around(7, 10, (x, z, a, i) => { const h = 4.4 + 1.5 * hash(i, 4); stone(M, x, z, h, 2.1, .95, inward(a), i % 3 ? GRANITE : SARSEN, i + 1, { lean: .55 }); carve(M, SEVEN[i], x - Math.cos(a) * .98, M.drop(x, z) + h * .55, z - Math.sin(a) * .98, .62, inward(a)); }, .2); lump(M, 0, M.drop(0, 0) + .3, 0, 1.9, .55, 1, .5, BASALT, 9, .5); trace(M, ringOf(7.2), .3, .07, CHALK); },
-    eight(M) { around(8, 10, (x, z, a, i) => { const own = i === 5, h = own ? 5 : 3.6 + 1.2 * hash(i, 7); if (own) { const y = M.drop(x, z), c = inward(a); M.turned(x, z, [[1.5, y - .8], [1.5, y + .22]], 20, BASALT, K.concrete); const q = [[-.9, -.4], [.9, -.4], [.9, .4], [-.9, .4]].map(([u, v]) => [x + u * Math.cos(c) - v * Math.sin(c), z + u * Math.sin(c) + v * Math.cos(c)]); for (let k = 0; k < 4; k++) { const [p, r] = [q[k], q[(k + 1) % 4]]; M.face([[p[0], y, p[1]], [r[0], y, r[1]], [r[0], y + h, r[1]], [p[0], y + h, p[1]]], WHITE, K.concrete, [0, .3, 1], [(p[0] + r[0]) / 2 - x, 0, (p[1] + r[1]) / 2 - z]); } M.face(q.map((p) => [p[0], y + h, p[1]]), WHITE, K.concrete, [0, .3, 1], [0, 1, 0]); carve(M, 'wing', x - Math.cos(a) * .44, y + h * .62, z - Math.sin(a) * .44, .6, c, AMBER, 1.6); } else stone(M, x, z, h, 1.9, .9, inward(a), GRANITE, i + 21, { lean: .3 * (hash(i) - .3) }); }); trace(M, SIGNS.crown(4.4)[0], .24, .07, CHALK); },
-    table(M) { const y = M.drop(0, 0); for (const [i, [x, z]] of [[-3, -1.7], [3, -1.7], [-2.7, 1.9], [2.7, 1.9], [0, -2.3]].entries()) stone(M, x, z, 3.3 - M.drop(x, z) + y, 1.3, 1, hash(i) * 3, i % 2 ? GRANITE : SARSEN, i + 31, { top: .1 }); lump(M, 0, y + 3.85, 0, 5, .72, 3.5, .06, SARSEN, 37, .42); for (let i = 0; i < 6; i++) lump(M, -2.6 + i * 1.05, y + 4.72, .8 * Math.sin(i * 2.3), .42, .24, .3, i, [.74, .5, .26], i, .9); trace(M, SIGNS.vessel(1.5)[0], .16, .07, CHALK); },
-    avenue(M) { for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const z = 30 - i * 7.5, x = e * (4.6 + .5 * hash(i, e)), h = 2.4 + i * .28 + .6 * hash(i, e, 3); stone(M, x, z, h, 1.5, .8, e * Math.PI / 2 + .2 * (hash(i, e) - .5), i % 2 ? GRANITE : SARSEN, i * 2 + e + 50, { lean: .25 * (hash(i, e, 5) - .5) }); if (i % 2 === 0) cut(M, SEVEN[(i / 2 + (e > 0 ? 3 : 0)) % 7], x, z, h, .8, e * Math.PI / 2, .42); } for (const x of [-1.6, 1.6]) trace(M, [[x, 32], [x, -31]], .28, .07, CHALK); },
+    seven(M) { around(7, 10, (x, z, a, i) => { const h = 4.4 + 1.5 * hash(i, 4); stone(M, x, z, h, 3.15, 1.14, inward(a), i % 3 ? GRANITE : SARSEN, i + 1, { lean: .55 }); carve(M, SEVEN[i], x - Math.cos(a) * 1.04, M.drop(x, z) + h * .55, z - Math.sin(a) * 1.04, .94, inward(a), AMBER, .8);
+        carve(M, SEVEN[i], x + Math.cos(a)*.38, M.drop(x,z)+h*.55, z + Math.sin(a)*.38, .94, inward(a)+Math.PI, AMBER, .8); }, .2); lump(M, 0, M.drop(0, 0) + .3, 0, 1.9, .55, 1, .5, BASALT, 9, .5); trace(M, ringOf(7.2), .3, .07, CHALK); },
+    eight(M) { around(8, 10, (x, z, a, i) => { const own = i === 5, h = own ? 5 : 3.6 + 1.2 * hash(i, 7); stone(M, x, z, h, 2.45, 1.2, inward(a), own ? WHITE : GRANITE, i + 21, { lean: .3 * (hash(i) - .3), splay:.55 }); }); trace(M, SIGNS.crown(4.4)[0], .24, .07, CHALK); },
+    table(M) { const y = M.drop(0, 0); for (const [i,x] of [-5.6,-2.8,0,2.8,5.6].entries())
+        stone(M,x,0,4.75-M.drop(x,0)+y,1.18,1.55,0,GRANITE,31+i,{top:.25});
+      lump(M,0,y+5.18,0,7.5,.82,2.1,0,SARSEN,37,.74);
+      for (let i=0;i<6;i++) lump(M,i*.74-1.85,y+6,.35*Math.sin(i*2),.24,.15,.2,i,[.71,.46,.22],i,.9);
+      trace(M, SIGNS.vessel(1.5)[0], .16, .07, CHALK); },
+    avenue(M) { for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const z = 30 - i * 7.5, x = e * (4.6 + .5 * hash(i, e)), h = 4.9 - i * .23 + .6 * hash(i, e, 3); stone(M, x, z, h, 1.85, .8, e * Math.PI / 2 + .2 * (hash(i, e) - .5), i % 2 ? GRANITE : SARSEN, i * 2 + e + 50, { lean: .25 * (hash(i, e, 5) - .5) }); if (i % 2 === 0) cut(M, SEVEN[(i / 2 + (e > 0 ? 3 : 0)) % 7], x, z, h, .8, e * Math.PI / 2, .42); }
+      for (const x of [-1.6,1.6]) trace(M,[[x,32],[x,-31]],.56,.055,[.46,.38,.23]);
+    },
     head(M) { const y = M.drop(0, 0); lump(M, 0, y + .7, -1.2, 5, 3.4, 4.6, 0, GRANITE, 61, .92, y + 1); lump(M, 0, y + 4.8, .5, 3.6, 3.5, 3.9, 0, SARSEN, 62, .95); // neck, and head
-      const B = [[-1.05, 4.6, 3.9], [1.05, 4.6, 3.9], [.95, 5.5, 3.8], [-.95, 5.5, 3.8]].map((p) => [p[0], p[1] + y, p[2]]), T = [0, y + 3.7, 7.6]; for (let i = 0; i < 4; i++) { const a = B[i], b = B[(i + 1) % 4]; M.face([a, b, T], BASALT, K.concrete, [0, .3, 1], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - y - 5, .4]); } for (const e of [-1, 1]) lump(M, e * .62, y + 5.6, 3.9, .6, .42, .75, 0, WHITE, 64 + e, .9);
-      for (const e of [-1, 1]) { const a = -e * 1.18, X = e * 3.24, Z = 1.86; for (const [r, col, k, o] of [[1.02, BASALT, 0, 0], [.8, AMBER, 1.5, .05], [.36, [.04, .03, .03], 0, .1]]) { const P = Array.from({ length: 18 }, (_, i) => { const u = i / 18 * TAU; return [X + r * Math.cos(u) * Math.cos(a) - Math.sin(a) * o, y + 5.5 + r * Math.sin(u), Z + r * Math.cos(u) * Math.sin(a) + Math.cos(a) * o]; }); M.face(P, col, k ? K.lamp : K.paint, k ? glow(k) : [0, .8, 1], [-Math.sin(a), 0, Math.cos(a)]); } } },
-    needle(M) { const y = M.drop(0, 0), h = 14.5; M.turned(0, 0, [[3.4, y - .8], [3.4, y + .25], [2.6, y + .3], [2.6, y + .6]], 7, BASALT, K.concrete); const R = [[1.5, .4], [1.36, 4], [1.18, 9], [.98, 13], [.06, 14.5]].map(([r, u]) => Array.from({ length: 4 }, (_, i) => { const a = i / 4 * TAU + TAU / 8; return [r * 1.25 * Math.cos(a), y + u, r * 1.25 * Math.sin(a)]; })); skin(M, R, GRANITE, 71, [0, y + h / 2, 0]); SEVEN.forEach((s, i) => { const u = 2 + i * 1.62, d = 1.25 * .7071 * (u < 4 ? 1.5 - .035 * u : u < 9 ? 1.36 - .036 * (u - 4) : 1.18 - .05 * (u - 9)) + .1; carve(M, s, 0, y + u, d, .56, 0); carve(M, SEVEN[6 - i], 0, y + u, -d, .56, Math.PI); }); trace(M, ringOf(5.6), .22, .07, CHALK); },
-    doorway(M) { for (const [i, k] of [1, .74, .52].entries()) { const z = 2.6 - i * 2.6, w = 3.3 * k, h = 6 * k, y = M.drop(0, z); for (const e of [-1, 1]) stone(M, e * w, z, h + y - M.drop(e * w, z), 1.7 * k, 1.3 * k, 0, i % 2 ? SARSEN : GRANITE, 80 + i * 3 + e, { top: .08 }); lump(M, 0, y + h + .55 * k, z, w + 1.4 * k, .68 * k, .85 * k, 0, i % 2 ? GRANITE : SARSEN, 84 + i, .4); } const z = -2.72, y = M.drop(0, z), w = 3.3 * .52 - .3, h = 3.1; M.face([[-w, y, z], [w, y, z], [w, y + h, z], [-w, y + h, z]], [.42, .3, .8], K.lamp, glow(.55), [0, 0, 1]); M.face([[-w, y, z - .12], [w, y, z - .12], [w, y + h, z - .12], [-w, y + h, z - .12]], [.9, .62, .4], K.lamp, glow(.55), [0, 0, -1]); carve(M, 'mirror', 0, y + 1.75, z + .05, .55, 0, WHITE, 2); trace(M, [[0, 8], [0, -1.6]], .3, .07, CHALK); },
-    stair(M) { const n = 30; for (let i = 0; i < n; i++) { const t = i / (n - 1), a = t * TAU * 2.1, r = 10.4 - 8.2 * t, x = r * Math.cos(a), z = r * Math.sin(a), h = .35 + 4.9 * Math.pow(t, 1.5); stone(M, x, z, h, 1.75 - .5 * t, 1.1, a + Math.PI / 2 + .1, i % 4 ? GRANITE : SARSEN, 90 + i, { top: .06 }); } M.turned(0, 0, [[.75, M.drop(0, 0) - .5], [.7, M.drop(0, 0) + 6], [.95, M.drop(0, 0) + 6.2], [.95, M.drop(0, 0) + 6.5]], 9, BASALT, K.concrete); SH.bird(M, 0, M.drop(0, 0) + 6.5, 0, 2.2, WHITE, { skin: K.concrete, eye: AMBER, glow: 1.3 }); },
-    cairns(M) { DATES.forEach((r, i) => { const x = -12.4 + i * 6.1 + i * i * .16, y = M.drop(x, 0), C = i % 2 ? GRANITE : SARSEN, n = 3 + i; let q = r, h = y; for (let k = 0; k < n; k++) { const t = .62 + .12 * hash(i, k); M.turned(x, 0, [[q, h - (k ? 0 : .9)], [q * .96, h + t], [q * .8, h + t + .03]], 11 + i, C.map((v) => v * (.88 + .2 * hash(i, k, 2))), K.concrete); h += t; for (let b = 0; b < 9; b++) { const a = b / 9 * TAU + k + i, d = q * .89, w = .13 + .14 * hash(b, k, i), H = (.25 + .7 * hash(b, i, k)) * (.35 + i * .16); M.box(x + d * Math.cos(a) - w, x + d * Math.cos(a) + w, h, h + H, d * Math.sin(a) - w, d * Math.sin(a) + w, WHITE, K.concrete); } q *= .76; } if (i === 4) SH.bird(M, x, h, 0, 1.3, WHITE, { skin: K.concrete, eye: AMBER, glow: 1.2 }); }); },
-    ring(M) { const y = M.drop(0, 0), R = 5.1, n = 22, C = y + 5.5; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, d = Math.PI / n * R * 1.04, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], P = [], k = .92 + .16 * hash(i, 3); for (const z of [-.75 * k, .75 * k]) for (const [s, r] of [[-1, -.78], [1, -.78], [1, .78], [-1, .78]]) P.push([u[0] * (R + r * k) + v[0] * s * d * (1 + r / R), C + u[1] * (R + r * k) + v[1] * s * d * (1 + r / R), z]); const c = (i % 5 ? GRANITE : SARSEN).map((q) => q * (.88 + .22 * hash(i))), mid = [u[0] * R, C + u[1] * R, 0]; for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]]) { const Q = f.map((j) => P[j]), m = [0, 1, 2].map((j) => (Q[0][j] + Q[1][j] + Q[2][j] + Q[3][j]) / 4); M.face(Q, c, K.concrete, [0, 0, 1], [m[0] - mid[0], m[1] - mid[1], m[2] - mid[2]]); } }
-      for (const e of [-1, 1]) stone(M, e * 2.6, 0, 2, 1.8, 2.6, 0, BASALT, 130 + e); const b = 1.55; M.turned(0, 0, [[.05, C - b], [b * .5, C - b * .866], [b * .866, C - b * .5], [b, C], [b * .866, C + b * .5], [b * .5, C + b * .866], [.05, C + b]], 20, BASALT, K.concrete, [0, .7, 1]); for (const z of [-1, 1]) carve(M, 'eye', 0, C, z * (b + .03), .85, z > 0 ? 0 : Math.PI, AMBER, 1.5); },
-    egg(M) { const y = M.drop(0, 0), N = 18, J = 12, a = 3, H = 7.4, at = (i, j) => { const v = j / J * Math.PI, u = i / N * TAU, r = a * Math.sin(v) * (1 + .16 * Math.cos(v)); return [r * Math.cos(u), y + .1 + H / 2 - Math.cos(v) * H / 2, r * Math.sin(u)]; }, crack = (i, j) => j > 2 && j < 10 && i === 4, zig = (j) => (j % 2 ? .22 : .6), wide = (j) => .2 * Math.sin((j - 3) / 7 * Math.PI); for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const P = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], m = [(P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2, (P[0][2] + P[2][2]) / 2], c = crack(i, j); if (c) { const L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t), A = [L(P[0], P[1], zig(j) - wide(j)), L(P[0], P[1], zig(j) + wide(j)), L(P[3], P[2], zig(j + 1) + wide(j + 1)), L(P[3], P[2], zig(j + 1) - wide(j + 1))]; M.face([P[0], A[0], A[3], P[3]], WHITE, K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); M.face([A[1], P[1], P[2], A[2]], WHITE, K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); M.face(A, AMBER, K.lamp, glow(2.4), [m[0], m[1] - y - 3.7, m[2]]); } else M.face(j === 0 ? P.slice(1) : P, WHITE.map((v) => v * (.93 + .07 * hash(i, j))), K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); }
-      around(15, 4.3, (x, z, q, i) => { const w = .9 + .6 * hash(i, 8); lump(M, x, M.drop(x, z) + w * .4, z, w * 1.2, w * .8, w * .9, q + 1.5, i % 3 ? GRANITE : BASALT, 140 + i, .8, M.drop(x, z) + .4); }); for (let i = 0; i < 26; i++) { const q = hash(i, 5) * TAU, r = 4 + 1.8 * hash(i, 6), x = r * Math.cos(q), z = r * Math.sin(q), l = 1.6 + 1.6 * hash(i, 7), t = q + 1.57 + (hash(i, 9) - .5), y2 = M.drop(x, z) + .5 + .9 * hash(i, 4); M.bar([x - Math.cos(t) * l, y2 - .25, z - Math.sin(t) * l], [x + Math.cos(t) * l, y2 + .35, z + Math.sin(t) * l], .16, WOOD, K.wood); } },
-    wings(M) { for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const t = i / 6, x = e * (1.7 + 8.6 * t), z = 1.6 - 4.6 * t * t, h = 7.4 * Math.sin(.62 + t * 1.75) + .3; stone(M, x, z, h, 1.55, .55, -e * (.1 + .75 * t), i % 2 ? WHITE : SARSEN, 160 + i + (e > 0 ? 9 : 0), { top: .42 }); } const y = M.drop(0, 1.8); stone(M, 0, 1.8, 3.4, 1.3, 1.2, 0, BASALT, 178); carve(M, 'wing', 0, y + 2, 2.55, .52, 0, AMBER, 1.5); },
-    claw(M) { for (const [i, [x, z, a]] of TOES.entries()) { const y = M.drop(x, z), k = i === 1 ? 1.2 : 1, c = Math.cos(a), s = Math.sin(a); let P = null; for (let j = 0; j <= 7; j++) { const t = j / 7, f = (-1.6 + 4.6 * t) * k, u = y - 1 + (Math.sin(t * Math.PI * .86) * 4.3) * k, r = (1.15 - .62 * t) * k, R = Array.from({ length: 9 }, (_, n) => { const q = n / 9 * TAU, X = r * Math.cos(q), Y = r * Math.sin(q) * .95; return [x + X * c + f * s, u + Y, z - X * s + f * c]; }); if (P) skin(M, [P, R], j > 5 ? BASALT : j % 2 ? SARSEN : GRANITE.map((v) => v * .93), 190 + i * 9 + j, [x + (f - .3) * s, u - .1, z + (f - .3) * c]); P = R; } } lump(M, 0, M.drop(0, -2.6) + .2, -2.6, 3.7, 1.7, 2.4, 0, GRANITE, 199, .8, M.drop(0, -2.6) + .9); trace(M, ringOf(7.2), .24, .07, CHALK); },
-    sleeper(M) { const y = M.drop(0, 0), T = [.2, .235, .105], T2 = [.225, .25, .12]; lump(M, 0, y - .2, -3, 6.6, 4.8, 10, 0, T, 210, .95); lump(M, 0, y + 1.7, 6.6, 3.2, 3.9, 3.7, 0, T2, 211, .95); lump(M, 0, y + 1.5, 10.6, 1.05, .8, 2.6, 0, SARSEN, 212, .95); for (const e of [-1, 1]) lump(M, e * .55, y + 2.35, 9.7, .55, .4, .8, 0, WHITE, 218 + e, .9); for (const e of [-1, 1]) { lump(M, e * 5.6, y - .1, -5, 1.9, 2.6, 8.6, e * .1, T2, 213 + e, .95); M.bar([e * 1.9, y + 3.3, 9.3], [e * 2.95, y + 3.1, 7.6], .3, BASALT, K.concrete); } for (let i = 0; i < 5; i++) lump(M, (i - 2) * 1.5, y + .5, -13.4, .8, .8, 2.6, (i - 2) * -.12, T, 220 + i, .7); for (const [x, u, z, a, b, c, n] of [[0, -.2, -3, 6.6, 4.8, 10, 460], [0, 1.7, 6.6, 3.2, 3.9, 3.7, 110], [-5.6, -.1, -5, 1.9, 2.6, 8.6, 110], [5.6, -.1, -5, 1.9, 2.6, 8.6, 110]]) for (let i = 0; i < n; i++) { // and grass on it
-        const v = .12 + 1.25 * Math.sqrt(hash(i, n, x)), q = hash(i, 2, x) * TAU, px = x + a * .97 * Math.sin(v) * Math.cos(q), pz = z + c * .97 * Math.sin(v) * Math.sin(q), py = y + u + b * .95 * Math.cos(v), t = hash(i, 3) * TAU, h = .35 + .5 * hash(i, 4), w = .16; if (z > 5 && pz > 8.6) continue; const g = [.3 + .16 * hash(i, 5), .36 + .1 * hash(i, 6), .14]; for (const o of [0, 1.7]) M.face([[px - Math.cos(t + o) * w, py, pz - Math.sin(t + o) * w], [px + Math.cos(t + o) * w, py, pz + Math.sin(t + o) * w], [px + (hash(i, 7) - .5) * .4, py + h, pz + (hash(i, 8) - .5) * .4]], g, K.paint, [0, 0, 1], [.3 * Math.cos(q), 1, .3 * Math.sin(q)]); }
-      around(9, 14.4, (x, z, a, i) => { if (Math.abs(x) > 3) stone(M, x, z, 1.1 + .5 * hash(i, 2), .8, .5, inward(a), GRANITE, 230 + i); }, .35); },
+      sweep(M,0,0,[[2.6,4.35,2,1.25],[4,4.35,1.58,1.1],[5.3,4.18,1.13,.84],
+        [6.4,3.72,.78,.54],[7,3.1,.4,.28],[7.28,2.47,.045,.04]], SARSEN);
+      for (const e of [-1,1]) {
+        for (let i=0;i<5;i++) {
+          const x=e*(3.32-.16*Math.abs(i-2));
+          sweep(M,x,e*-.19,[[-3.3,1+i*.65,.12,.09],[-1.7,1.6+i*.67,.61,.83],
+            [.3,2.1+i*.65,.58,.74],[1.8,2.5+i*.58,.21,.24]],GRANITE);
+        }
+      }
+      for (const e of [-1, 1]) { const a = -e * 1.18, X = e * 3.38, Z = 1.86; for (const [r, col, k, o] of [[.87, BASALT, 0, 0], [.64, AMBER, 1.5, .05], [.26, [1,.84,.45], 1.8, .1]]) { const P = Array.from({ length: 18 }, (_, i) => { const u = i / 18 * TAU; return [X + r * Math.cos(u) * Math.cos(a) - Math.sin(a) * o, y + 5.5 + r * Math.sin(u), Z + r * Math.cos(u) * Math.sin(a) + Math.cos(a) * o]; }); M.face(P, col, k ? K.lamp : K.paint, k ? glow(k) : [0, .8, 1], [-Math.sin(a), 0, Math.cos(a)]); } } },
+    needle(M) { const y = M.drop(0, 0), h = 14.5; const R = [[3.9,-1],[3.65,1],[2.65,7],[1.95,12],[1.55,13.7],[.72,h]].map(([r,u]) =>
+        Array.from({length:12},(_,i)=>{const a=i*TAU/12; return [r*Math.cos(a),y+u,1.6*clamp(Math.sin(a)*2,-1,1)];}));
+      skin(M,R,SARSEN,71,[0,y+7,0],y+.7);
+      SEVEN.forEach((s, i) => { const u = 2 + i * 1.62, d = 1.63;
+        carve(M,s,0,y+u,d,.77,0,BASALT,0,.14);
+        carve(M,SEVEN[6-i],0,y+u,-d,.77,Math.PI,BASALT,0,.14);
+      });
+    },
+    doorway(M) { for (const [i, k] of [1, .74, .52].entries()) { const z = 2.6 - i * 2.6, w = 3.3 * k, h = 6 * k, y = M.drop(0, z); for (const e of [-1, 1]) stone(M, e * w, z, h + y - M.drop(e * w, z), 1.7 * k, 1.3 * k, 0, i % 2 ? SARSEN : GRANITE, 80 + i * 3 + e, { top: .08 }); lump(M, 0, y + h + .39 * k, z, w + 1.4 * k, .68 * k, .85 * k, 0, i % 2 ? GRANITE : SARSEN, 84 + i, .4); } const z = -2.72, y = M.drop(0, z), w = 3.3 * .52 - .3, h = 3.1; M.face([[-w, y, z], [w, y, z], [w, y + h, z], [-w, y + h, z]], [.3, .73, .72], K.lamp, glow(.55), [0, 0, 1]); M.face([[-w, y, z - .12], [w, y, z - .12], [w, y + h, z - .12], [-w, y + h, z - .12]], [.9, .62, .4], K.lamp, glow(.55), [0, 0, -1]); carve(M, 'mirror', 0, y + 1.75, z + .05, .55, 0, WHITE, 2); trace(M, [[0, 8], [0, -1.6]], .3, .07, CHALK); },
+    stair(M) { const n = 39; for (let i = 0; i < n; i++) { const t = i / (n - 1), a = t * TAU * 2.1, r = 10.4 - 8.2 * t, x = r * Math.cos(a), z = r * Math.sin(a), h = .72 + .58*t; stone(M, x, z, h, 3.18 - 2.05*t, 1.1, a + Math.PI / 2 + .1, i % 4 ? GRANITE : SARSEN, 90 + i, { top: .06 }); } stone(M,0,0,3.15,1.95,1.8,0,SARSEN,136); },
+    cairns(M) { DATES.forEach((r, i) => { const x = -12.4 + i * 6.1 + i * i * .16, y = M.drop(x, 0), C = i % 2 ? GRANITE : SARSEN, n = 3 + i; let q = r, h = y; for (let k = 0; k < n; k++) { const t = .62 + .12 * hash(i, k); M.turned(x, 0, [[q, h - (k ? 0 : .9)], [q * .96, h + t], [q * .8, h + t + .03]], 11 + i, C.map((v) => v * (.88 + .2 * hash(i, k, 2))), K.concrete); h += t; for (let b = 0; b < 9; b++) { const a = b / 9 * TAU + k + i, d = q * .89, w = .13 + .14 * hash(b, k, i), H = (.25 + .7 * hash(b, i, k)) * (.35 + i * .16); M.box(x + d * Math.cos(a) - w, x + d * Math.cos(a) + w, h, h + H, d * Math.sin(a) - w, d * Math.sin(a) + w, C, K.concrete); } q *= .76; } stone(M,x,0,h-y+.85,.78,.72,0,C,300+i); }); },
+    ring(M) { const y = M.drop(0, 0), R = 5.1, n = 44, C = y + 5.5; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, d = Math.PI / n * R * 1.13, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], P = [], k = .98 + .04 * hash(i, 3); for (const z of [-.75 * k, .75 * k]) for (const [s, r] of [[-1, -.78], [1, -.78], [1, .78], [-1, .78]]) P.push([u[0] * (R + r * k) + v[0] * s * d * (1 + r / R), C + u[1] * (R + r * k) + v[1] * s * d * (1 + r / R), z]); const c = (i % 5 ? GRANITE : SARSEN).map((q) => q * (.88 + .22 * hash(i))), mid = [u[0] * R, C + u[1] * R, 0]; for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]]) { const Q = f.map((j) => P[j]), m = [0, 1, 2].map((j) => (Q[0][j] + Q[1][j] + Q[2][j] + Q[3][j]) / 4); M.face(Q, c, K.concrete, [0, 0, 1], [m[0] - mid[0], m[1] - mid[1], m[2] - mid[2]]); } }
+      for (const e of [-1,1]) lump(M,e*2.6,y+.14,0,1.6,1.08,1.26,0,GRANITE,130+e);
+      const b = 1.04;
+      M.bar([0,C,0],[0,C+R,0],.046,BASALT,K.concrete);
+      M.turned(0, 0, [[.05, C - b], [b * .5, C - b * .866], [b * .866, C - b * .5], [b, C], [b * .866, C + b * .5], [b * .5, C + b * .866], [.05, C + b]], 24, [.76,.48,.16], K.concrete, [0,.9,1]); },
+    egg(M) { const y = M.drop(0, 0), N = 18, J = 12, a = 3, H = 7.4, at = (i, j) => { const v = j / J * Math.PI, u = i / N * TAU, r = a * Math.sin(v) * (1 + .16 * Math.cos(v)); return [r * Math.cos(u), y + .1 + H / 2 - Math.cos(v) * H / 2, r * Math.sin(u)]; }, crack = (i, j) => j > 2 && j < 10 && i === 4, zig = (j) => (j % 2 ? .22 : .6), wide = (j) => .077 * Math.sin((j - 3) / 7 * Math.PI); for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const P = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], m = [(P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2, (P[0][2] + P[2][2]) / 2], c = crack(i, j); if (c) { const L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t), A = [L(P[0], P[1], zig(j) - wide(j)), L(P[0], P[1], zig(j) + wide(j)), L(P[3], P[2], zig(j + 1) + wide(j + 1)), L(P[3], P[2], zig(j + 1) - wide(j + 1))]; M.face([P[0], A[0], A[3], P[3]], SARSEN, K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); M.face([A[1], P[1], P[2], A[2]], SARSEN, K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); M.face(A, AMBER, K.lamp, glow(2.4), [m[0], m[1] - y - 3.7, m[2]]); } else M.face(j === 0 ? P.slice(1) : P, SARSEN.map((v) => v * (.93 + .07 * hash(i, j))), K.concrete, [0, .3, 1], [m[0], m[1] - y - 3.7, m[2]]); }
+      around(15, 4.3, (x, z, q, i) => { const w = .9 + .6 * hash(i, 8); lump(M, x, M.drop(x, z) + w * .4, z, w * 1.2, w * 1.42, w * .9, q + 1.5, i % 3 ? GRANITE : BASALT, 140 + i, .8, M.drop(x, z) + .4); }); },
+    wings(M) { for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const t = i / 6, x = e * (1.7 + 8.6 * t), z = 1.6 - 4.6 * t * t, h = 2.8+5.7*t;
+        stone(M,x,z,h,1.44,.92,-e*.21,SARSEN,160+i+(e>0?9:0),{top:.38,splay:e*h*.33});
+      }
+    },
+    claw(M) {
+      for (const [i, [x,z,a]] of TOES.entries()) {
+        const k = i === 1 ? 1.24 : .91;
+        const path = [[-1,-1,1.8],[-.7,.6,1.65],[-.85,2,1.3],[-1,3.5,1.12],
+          [-.5,4.4,1.14],[.35,4.68,1],[1.15,4.48,.8],[1.95,3.94,.61],
+          [2.48,3.1,.42],[2.78,2.25,.22],[2.85,1.48,.035]];
+        sweep(M, x, a, path.map(([f,h,r]) => [f*k,h*k,r*k,r*k]), SARSEN, false, z);
+      }
+    },
+    sleeper(M) {
+      // Turf follows the hillside. The crown curls back into the mantle.
+      const turf = [.54, .55, .27], shade = [.43, .46, .21];
+      sweep(M, 0, 0, [[-15,.1,.3,.2],[-12,.2,3.4,1],[-7,.3,5,2.5],[-2,.4,6,4.4],
+        [2,.3,5.7,4.6],[6,.1,4.4,3.5],[9,.1,2,1],[10,0,.3,.3]], shade, true);
+      sweep(M, 0, 0, [[6,-1,4,3.8],[7,1,4.3,4],[7.4,3,4,3.6],[7.29,3.86,3.87,3.34],[7,4.6,3.6,3],
+        [5.7,5.5,3,2.35],[4.3,5.65,2.3,1.7],[3.2,5.3,1.5,1],[2.6,4.6,.5,.4]], turf, true);
+      for (const e of [-1, 1]) {
+        // Overlapping primaries, then shorter scalloped coverts.
+        for (let i = 0; i < 6; i++) {
+          const x = e * (.61 + i * .99), end = -15.6 + i * 1.55, h = 3.8 - i * .48;
+          sweep(M, x, e * .19, [[end,.12,.1,.12],[end+1.6,.44,.82,.55],
+            [-5,h*.65,1.04,1],[-1,h,1.15,1.2],[3,h*.8,1,1.1],[5,.2,.3,.4]], shade, true);
+          const z = -6.6 + .78*i, u = 4.95 - .099*i*i;
+          sweep(M, x, e*.09, [[z,u-1.45,.18,.14],[z+.8,u-1.1,.91,.55],
+            [0,u-.28,1.15,.82],[2.6,u-.56,1.12,.96],[5,u-1.7,.65,.7],[6,.1,.2,.2]], turf, true);
+        }
+      }
+    },
     turf(M, w) { const R = w.r * .84; for (const P of SIGNS[w.symbol](R)) trace(M, P, R * .085, .12, CHALK); },
     bearing(M, w) { const y = M.drop(0, 0); lump(M, 0, y + .75, -.5, 1.35, 1.35, .95, .1, w.symbol === 'mirror' ? BASALT : GRANITE, hash(w.x) * 90, .7, y + .5); carve(M, w.symbol, 0, y + 1.15, .56, .56, 0, AMBER, 1.1, .1); if (w.symbol === 'mirror') carve(M, w.symbol, 0, y + 1.15, -1.56, .56, Math.PI, WHITE, .7, .1); trace(M, [[0, .9], [0, 3.9]], .14, .07, CHALK); trace(M, [[-.5, 3.2], [0, 3.95], [.5, 3.2]], .14, .07, CHALK); trace(M, ringOf(2.4), .1, .07, CHALK); if (w.symbol === 'wing' || w.symbol === 'feather') SH.bird(M, .2, y + 2.05, -.5, .5, WHITE); },
     staves(M, w) { around(7, 3.6, (x, z, a, i) => { const y = M.drop(x, z), h = 2.7 + .5 * hash(i, w.x), k = .16, X = x * (1 - k), Z = z * (1 - k); M.bar([x, y - .4, z], [X, y + h, Z], .1, WOOD, K.wood); const o = .02; M.face([[X, y + h - .1, Z], [X + Math.cos(a + 1.57) * .5, y + h - .2, Z + Math.sin(a + 1.57) * .5], [X + Math.cos(a + 1.57) * .42, y + h - 1.05, Z + Math.sin(a + 1.57) * .42], [X, y + h - .8, Z]], RED, K.paint, [0, 0, 1], [Math.cos(a), 0, Math.sin(a)]); M.face([[X - Math.cos(a) * o, y + h - .1, Z - Math.sin(a) * o], [X + Math.cos(a + 1.57) * .5, y + h - .2, Z + Math.sin(a + 1.57) * .5], [X + Math.cos(a + 1.57) * .42, y + h - 1.05, Z + Math.sin(a + 1.57) * .42], [X, y + h - .8, Z]], RED, K.paint, [0, 0, 1], [-Math.cos(a), 0, -Math.sin(a)]);
@@ -143,10 +221,10 @@
   /** What stands in the way, about its own middle: [x, z, w, d]. */
   const ring = (n, r, w, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + i / n * TAU; return [r * Math.cos(a), r * Math.sin(a), w, w]; });
   const SOLID = {
-    seven: [...ring(7, 10, 1.5, .2), [0, 0, 3, 1.6]], eight: ring(8, 10, 1.5), table: [[-3, -1.7, 1.2, 1.2], [3, -1.7, 1.2, 1.2], [-2.7, 1.9, 1.2, 1.2], [2.7, 1.9, 1.2, 1.2], [0, -2.3, 1.2, 1.2]], avenue: Array.from({ length: 18 }, (_, i) => [(i % 2 ? 1 : -1) * 4.85, 30 - (i >> 1) * 7.5, 1, 1.5]),
-    head: [[0, -.6, 8.6, 8.2]], needle: [[0, 0, 4.4, 4.4]], doorway: [1, .74, .52].flatMap((k, i) => [-1, 1].map((e) => [e * 3.3 * k, 2.6 - i * 2.6, 1.6 * k, 1.2 * k])).concat([[0, -2.75, 2.6, .3]]), stair: Array.from({ length: 30 }, (_, i) => { const t = i / 29, a = t * TAU * 2.1, r = 10.4 - 8.2 * t; return [r * Math.cos(a), r * Math.sin(a), 1.3, 1.3]; }).concat([[0, 0, 1.5, 1.5]]),
-    cairns: DATES.map((r, i) => [-12.4 + i * 6.1 + i * i * .16, 0, r * 1.75, r * 1.75]), ring: [[-2.6, 0, 1.8, 2.4], [2.6, 0, 1.8, 2.4], [0, 0, 3.6, 1.4]], egg: [[0, 0, 7.6, 7.6]], wings: [-1, 1].flatMap((e) => Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [e * (1.7 + 8.6 * t), 1.6 - 4.6 * t * t, 1.3, .9]; })).concat([[0, 1.8, 1.2, 1.2]]),
-    claw: [[-2.4, 1.5, 2.2, 3.4], [0, 3.6, 2.4, 4.4], [2.4, 1.5, 2.2, 3.4], [0, -2.6, 6.6, 3.8]], sleeper: [[0, -3.4, 13.4, 17], [0, 7.6, 6, 7]], turf: [], bearing: [[0, -.5, 2.3, 1.6]], staves: ring(7, 3.5, .3),
+    seven: [...ring(7, 10, 1.5, .2), [0, 0, 3, 1.6]], eight: ring(8, 10, 1.5), table: [-5.6,-2.8,0,2.8,5.6].map(x=>[x,0,1.2,1.55]), avenue: Array.from({ length: 18 }, (_, i) => [(i % 2 ? 1 : -1) * 4.85, 30 - (i >> 1) * 7.5, 1, 1.5]),
+    head: [[0, -.6, 8.6, 8.2]], needle: [[0, 0, 4.4, 4.4]], doorway: [1, .74, .52].flatMap((k, i) => [-1, 1].map((e) => [e * 3.3 * k, 2.6 - i * 2.6, 1.6 * k, 1.2 * k])).concat([[0, -2.75, 2.6, .3]]), stair: Array.from({ length: 39 }, (_, i) => { const t = i / 38, a = t * TAU * 2.1, r = 10.4 - 8.2 * t; return [r * Math.cos(a), r * Math.sin(a), 1.3, 1.3]; }).concat([[0, 0, 1.5, 1.5]]),
+    cairns: DATES.map((r, i) => [-12.4 + i * 6.1 + i * i * .16, 0, r * 1.75, r * 1.75]), ring: [[-2.6, 0, 1.8, 2.4], [2.6, 0, 1.8, 2.4], [0, 0, 3.6, 1.4]], egg: [[0, 0, 7.6, 7.6]], wings: [-1, 1].flatMap((e) => Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [e * (1.7 + 8.6 * t), 1.6 - 4.6 * t * t, 1.3, .9]; })),
+    claw: [[-2.4, 1.5, 2.6, 3.4], [0, 2, 3.6, 4], [2.4, 1.5, 2.6, 3.4]], sleeper: [[0, -3.4, 13.4, 17], [0, 7.6, 7.7, 7], [0,-13,5,3]], turf: [], bearing: [[0, -.5, 2.3, 1.6]], staves: ring(7, 3.5, .3),
   };
   const solid = (w) => { const a = frame(w), c = Math.cos(a), s = Math.sin(a); return (SOLID[w.kind] || []).map(([x, z, p, d]) => [w.x + x * c - z * s, w.z + x * s + z * c, p, d, a]); };
 

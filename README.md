@@ -94,6 +94,10 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.6.1
+
+- Pigeon City's compass is along the top on a phone held upright too, in a row of its own under the scores, and no longer over the one who walks.
+
 ### 3.6.0: the way to the old stones, and a compass
 
 - **Navigate.** Beside an old stone that has been found in Pigeon City, and for half a minute after finding one, a button (or **E**) leads to the next, where its

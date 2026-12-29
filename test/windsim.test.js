@@ -1,9 +1,11 @@
 /* The Wind Farm Simulator (windsim/): the pure modules, one known answer each, then the whole workflow on a generated site. */
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
-const Site = require('../windsim/site.js'), Wind = require('../windsim/wind.js'), Layout = require('../windsim/layout.js'), Civil = require('../windsim/civil.js'), Impact = require('../windsim/impact.js');
+const Site = require('../windsim/site.js'), Wind = require('../windsim/wind.js'), Layout = require('../windsim/layout.js'), Civil = require('../windsim/civil.js'), Impact = require('../windsim/impact.js'),
+  Viewpoint = require('../windsim/viewpoint.js'), GIS = require('../windsim/gisout.js'), Drawings = require('../windsim/drawings.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const flat = (size, n, h) => Site.fromGrid(new Float32Array(n * n).fill(h == null ? 100 : h), n, size);
 const T = Wind.turbine('g50-145');
+const farm = (mw) => { const d = Site.synthetic({ seed: 7 }), R = Wind.rose({ prevailing: 250, mean: 7.8 }), sp = Wind.speedups(d, R), cfg = { targetMW: mw }, B = Layout.buildable(d, cfg, T), o = Layout.optimise({ dem: d, rose: R, sp, turbine: T, cfg, build: B }); return { d, R, B, P: o.turbines }; };
 
 test('site: sampling, slope, rasters and exact distances', () => {
   const n = 65, size = 6400, H = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[i + n * j] = i * 10; // rises 10 m a 100 m cell to the east
@@ -101,6 +103,72 @@ test('impact: sound falls with distance and behind a hill; visibility ends at a 
   const f = Impact.flicker(d, P, T, [{ id: 'n', x: 0, z: -400 }, { id: 's', x: 0, z: 400 }, { id: 'far', x: 0, z: -3000 }], { lat: 45 });
   assert.ok(f[0].hours > 10 && !f[0].ok && f[0].by[0] === 'T1'); assert.equal(f[1].hours, 0); assert.equal(f[2].hours, 0, 'beyond ten rotor diameters is not counted');
   const rr = Impact.noiseAtReceptors(d, P, T, [{ id: 'a', name: 'A', x: 300, z: 0 }, { id: 'b', name: 'B', x: 2500, z: 0 }], { limit: 40 }); assert.ok(!rr[0].ok && rr[1].ok && rr[0].nearest === 'T1');
+});
+
+test('civil: a side slope runs out to daylight where it meets the ground, and a road can be held at an elevation by hand', () => {
+  // ground rising 1 in 10 to the east; an edge at x = 0
+  const n = 129, size = 6400, H = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[i + n * j] = 100 + i * 5; const d = Site.fromGrid(H, n, size), C = Civil.criteria(T), g0 = Site.height(d, 0, 0);
+  // 2 m above the ground, falling east at the fill slope towards ground that rises at 1 in 10: they meet where 2 − w / fill = 0.1 w
+  const up = Civil.catchPoint(d, 0, 0, g0 + 2, 1, 0, C), wUp = 2 / (1 / C.fillHV + 0.1); assert.equal(up.cut, false); assert.ok(Math.abs(up.w - wUp) < 0.25, `fill toe at ${up.w}, expected ${wUp}`);
+  // 2 m below the ground, on the uphill side, the cut slope starts at the back of the ditch and chases the rising ground
+  const cut = Civil.catchPoint(d, 0, 0, g0 - 2, 1, 0, C), wCut = C.ditchW + (2 + 0.1 * C.ditchW) / (1 / C.cutHV - 0.1); assert.equal(cut.cut, true); assert.ok(Math.abs(cut.w - wCut) < 0.3, `top of cut at ${cut.w}, expected ${wCut}`); assert.ok(Math.abs(cut.y - Site.height(d, cut.x, cut.z)) < 0.15, 'the daylight point lies on the ground');
+  // a grade line with a point held 3 m up goes through it, and still meets both ends
+  const s = [], gr = []; for (let i = 0; i <= 40; i++) { s.push(i * 20); gr.push(100); } const z = Civil.gradeLine(s, gr, 100, 100, C, [{ i: 20, z: 103 }]);
+  assert.ok(Math.abs(z[20] - 103) < 1e-6 && Math.abs(z[0] - 100) < 1e-6 && Math.abs(z[40] - 100) < 1e-6); assert.ok(z[18] > 100.5 && z[18] < 103 && z[5] === 100, 'the line climbs to the held point, and is left alone away from it');
+  for (let i = 1; i < 40; i++) { const k = (z[i - 1] + z[i + 1] - 2 * z[i]) / 400; assert.ok(k > -1 / C.crestRadius && k < 1 / C.sagRadius, 'rounded over the point within the curve limits'); assert.ok(Math.abs(z[i] - z[i - 1]) / 20 <= C.maxGradePct / 100); }
+});
+
+test('civil: a pad and a road set by hand are graded again where they lie, and what joins them follows', () => {
+  const { d, B: Bd, P } = farm(30), ctx = { dem: d, turbines: P, turbine: T, prep: Bd.prep };
+  const A = Civil.design(ctx), p0 = A.pads[0], key = Civil.padKey(p0), r0 = A.roads.find((r) => r.key === key), i = Math.floor(r0.s.length / 2), rk = A.roads.find((r) => r.s.length > 12 && r.key !== key) || r0, k = Math.floor(rk.s.length / 2);
+  for (const r of A.roads) { assert.equal(r.dayL.length, r.s.length); assert.equal(r.dayR.length, r.s.length); for (const q of r.dayL.concat(r.dayR)) assert.ok(q[3] >= 0 && q[3] <= A.criteria.maxDaylight + 1e-6); }
+  assert.ok(p0.daylight.length >= 8 && Math.abs(p0.elev - p0.balanceElev) < 1e-6 && !p0.fixed);
+  const over = { pads: { [key]: p0.elev + 2 }, roads: { [rk.key]: [{ s: rk.s[k], z: rk.grade[k] + 1.5 }] } }, B = Civil.regrade(A, { ...ctx, overrides: over }), p1 = B.pads[0], r1 = B.roads.find((r) => r.key === key), q1 = B.roads.find((r) => r.key === rk.key);
+  assert.ok(p1.fixed && Math.abs(p1.elev - (p0.elev + 2)) < 1e-6, 'the pad is where it was put'); assert.ok(p1.fillM3 > p0.fillM3, 'raising a pad takes more fill');
+  assert.ok(Math.abs(r1.grade[r1.grade.length - 1] - p1.elev) < 0.05, 'its road ends at the new elevation'); assert.deepEqual([r1.x.length, r1.x[i]], [r0.x.length, r0.x[i]], 'on the same alignment');
+  if (rk.key !== key) assert.ok(Math.abs(q1.grade[k] - (rk.grade[k] + 1.5)) < 1e-6 && q1.pins.length === 1, 'the road goes through its control point');
+  for (const r of B.roads) if (r.parent != null) { const par = B.roads.find((q) => q.id === r.parent || q.key === r.parent); if (par) { const j = Civil.nearestOn(par, r.x[0], r.z[0]); assert.ok(Math.abs(r.grade[0] - par.grade[j.i == null ? j : j.i]) < 0.6, 'a branch leaves its parent at the parent\'s grade'); } }
+  assert.equal(B.totals.padsHeld, 1);
+  const S = Civil.section(d, r1, i, B.criteria); assert.ok(S.ground.length > 3 && S.design.length > 3 && S.cutA >= 0 && S.fillA >= 0); assert.ok(Math.abs(Civil.gradeAt(r1, r1.s[i]) - r1.grade[i]) < 1e-6);
+  const back = Civil.regrade(B, { ...ctx, overrides: { pads: {}, roads: {} } }); assert.ok(Math.abs(back.pads[0].elev - p0.elev) < 1e-6, 'cleared, it returns to balance');
+});
+
+test('site: contours of a cone are circles', () => {
+  const G = Site.lattice((x, z) => Math.hypot(x, z), -500, -500, 500, 500, 10), rings = Site.isolines(G, 300); assert.equal(rings.length, 1);
+  for (const p of rings[0]) assert.ok(Math.abs(Math.hypot(p[0], p[1]) - 300) < 1.5); assert.ok(rings[0].length > 60); assert.equal(Site.isolines(G, 9000).length, 0);
+});
+
+test('viewpoint: a camera puts what it looks at in the middle; a hill hides, a forest hides, and a clearing does not hide what is beyond it', () => {
+  const d = flat(8000, 161, 100), t = [{ id: 'T1', x: 0, z: -3000 }], vp = Viewpoint.make({ x: 0, z: 0, bearing: 0, pitch: 0, hfov: 40, aspect: 2 }), F = Viewpoint.frame(d, vp);
+  const c = F.project(0, 101.7, -3000); assert.ok(c.inside && Math.abs(c.u) < 1e-6 && Math.abs(c.v) < 0.01); const e = F.project(Math.tan(20 * Math.PI / 180) * 3000, 101.7, -3000); assert.ok(Math.abs(e.u - 1) < 1e-6, 'the edge of a 40° view is 20° off its axis'); assert.ok(!(F.project(0, 100, 3000) || {}).inside, 'behind the viewer');
+  let A = Viewpoint.analyse(d, t, T, vp); assert.equal(A.summary.visible, 1); assert.equal(A.turbines[0].hub, 'visible'); assert.ok(A.turbines[0].rotorPct > 95 && A.turbines[0].inFrame); assert.ok(Math.abs(A.turbines[0].distM - 3000) < 1 && Math.abs(A.vfov - 2 * Math.atan(Math.tan(20 * Math.PI / 180) / 2) * 180 / Math.PI) < 0.01);
+  const aim = Viewpoint.aim(d, [{ x: 3000, z: 0 }], T, vp); assert.ok(Math.abs(aim.bearing - 90) < 0.5, 'east is 090°');
+  // a 400 m ridge half way hides it all
+  const hill = flat(8000, 161, 100); for (let j = 0; j < 161; j++) for (let i = 0; i < 161; i++) { const z = -4000 + j * 50; hill.H[i + 161 * j] = 100 + 400 * Math.exp(-((z + 1500) ** 2) / (2 * 200 ** 2)); }
+  A = Viewpoint.analyse(hill, t, T, Viewpoint.make({ x: 0, z: 0 })); assert.equal(A.summary.visible, 0); assert.equal(A.turbines[0].hiddenBy, 'terrain');
+  // 25 m forest everywhere: the viewer among the trees sees nothing; with the forest only beyond 2.5 km, the hub (95 m and more) stands over it
+  const wood = flat(8000, 161, 100); wood.canopy.fill(25); A = Viewpoint.analyse(wood, t, T, Viewpoint.make({ x: 0, z: 0, clearing: 25 })); assert.equal(A.summary.visible, 0); assert.equal(A.turbines[0].hiddenBy, 'vegetation'); assert.ok(A.inForest);
+  assert.equal(Viewpoint.analyse(wood, t, T, Viewpoint.make({ x: 0, z: 0, canopy: false })).summary.visible, 1, 'bare ground: seen');
+  const far = flat(8000, 161, 100); for (let j = 0; j < 161; j++) if (-4000 + j * 50 < -2500) for (let i = 0; i < 161; i++) far.canopy[i + 161 * j] = 25; A = Viewpoint.analyse(far, t, T, Viewpoint.make({ x: 0, z: 0 })); assert.equal(A.turbines[0].hub, 'visible'); assert.ok(A.turbines[0].towerPct < 100, 'the forest hides the foot of the tower');
+  const Hz = Viewpoint.horizon(hill, Viewpoint.make({ x: 0, z: 0, bearing: 0 })); assert.ok(Hz.runs.length > 5 && Math.max(...Hz.sky) > Math.tan(10 * Math.PI / 180), 'the ridge stands in the skyline');
+  const Wl = Viewpoint.wire(d, t, T, vp, 250); assert.equal(Wl.length, 1); assert.ok(Wl[0].segs.length > 5 && Wl[0].segs.every((q) => q.state === 'visible'));
+});
+
+test('impact: the Earth\'s curve hides what a flat Earth would show', () => {
+  const d = flat(60000, 61, 0), s = Impact.sight(d, -25000, 2, 0, 25000, 2, 0, false); assert.equal(s.clear, false, 'two eyes 2 m up, 50 km apart over the sea, do not see each other'); assert.equal(Impact.sight(d, -2000, 2, 0, 2000, 2, 0, false).clear, true);
+});
+
+test('outputs: GIS layers of one geometry each in a sound zip, and a drawing set of sheets', () => {
+  const { d, R: rose, B: Bd, P } = farm(20), L = { turbines: P }, civil = Civil.design({ dem: d, turbines: P, turbine: T, prep: Bd.prep });
+  const r = d.receptors[0], v = Viewpoint.make({ id: 'V1', name: 'A house', x: r.x, z: r.z }), state = { dem: d, machine: T, turbines: L.turbines, civil, views: [v], rose, version: 'test' }, files = GIS.bundle(state), names = files.map((f) => f.name);
+  for (const want of ['manifest.json', 'README.txt', 'layers/turbines.geojson', 'layers/road_centrelines.geojson', 'layers/daylight_lines.geojson', 'layers/crane_pads.geojson', 'layers/viewpoints.geojson']) assert.ok(names.includes(want), want);
+  for (const f of files) if (f.name.endsWith('.geojson')) { const fc = JSON.parse(f.text), kinds = new Set(fc.features.map((q) => q.geometry.type)); assert.equal(fc.type, 'FeatureCollection'); assert.ok(fc.features.length, f.name + ' is not empty'); assert.equal(kinds.size, 1, f.name + ' holds one kind of geometry'); assert.ok(['Point', 'LineString', 'Polygon'].includes([...kinds][0]));
+    const c = fc.features[0].geometry.coordinates.flat(3); assert.ok(Math.abs(c[0] - d.lon) < 0.2 && Math.abs(c[1] - d.lat) < 0.2, 'longitude, latitude'); for (const q of fc.features) for (const val of Object.values(q.properties)) assert.ok(val === null || typeof val !== 'object', 'flat columns'); }
+  assert.equal(GIS.crc32(new TextEncoder().encode('123456789')), 0xCBF43926); const z = GIS.zip(files), dv = new DataView(z.buffer, z.byteOffset, z.byteLength); assert.equal(dv.getUint32(0, true), 0x04034b50); assert.equal(dv.getUint32(z.length - 22, true), 0x06054b50); assert.equal(dv.getUint16(z.length - 12, true), files.length);
+  const ctx = { ...state, viewResults: {} }, sheets = Drawings.set(ctx, {}), nos = sheets.map((q) => q.no); assert.equal(new Set(nos).size, nos.length, 'every sheet has its own number');
+  for (const k of ['G-01', 'C-01', 'Q-01', 'V-01']) assert.ok(nos.includes(k), k); assert.ok(nos.filter((q) => q.startsWith('PP-')).length >= civil.roads.length, 'a plan and profile for every road');
+  const one = Drawings.svg(sheets[0], ctx, 0, sheets.length); assert.ok(one.startsWith('<svg') && one.includes('viewBox="0 0 420 297"') && !/NaN|undefined/.test(one)); for (let i = 0; i < sheets.length; i++) assert.ok(!/NaN|undefined/.test(Drawings.svg(sheets[i], ctx, i, sheets.length)), sheets[i].no + ' has no holes in it');
+  assert.ok(Drawings.document(sheets, ctx, 'Set').includes('@page'));
 });
 
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {

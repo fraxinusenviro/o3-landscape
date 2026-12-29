@@ -224,8 +224,32 @@
     throw new Error('No elevation source answered. ' + errors.join(' · '));
   }
 
+  /* ------------------------------------------------------------------------------------------------ isolines */
+  /** A function of the ground sampled on a lattice of its own, for isolines(): f(x, z) at every `step` metres over a box. */
+  function lattice(f, x0, z0, x1, z1, step) {
+    const nx = Math.max(2, Math.ceil((x1 - x0) / step) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / step) + 1), V = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) V[i + nx * j] = f(x0 + i * step, z0 + j * step);
+    return { V, nx, nz, x0, z0, step };
+  }
+  /** The lines along which a lattice has the value `level` (marching squares, the pieces joined end to end). → [[[x, z], …], …] */
+  function isolines(G, level) {
+    const { V, nx, nz, x0, z0, step } = G, pt = new Map(), adj = new Map();
+    const edge = (i, j, vert) => { const id = (i + nx * j) * 2 + vert; if (!pt.has(id)) { const a = V[i + nx * j], b = vert ? V[i + nx * (j + 1)] : V[i + 1 + nx * j], t = clamp((level - a) / ((b - a) || 1e-9), 0, 1); pt.set(id, vert ? [x0 + i * step, z0 + (j + t) * step] : [x0 + (i + t) * step, z0 + j * step]); } return id; };
+    const link = (a, b) => { let l = adj.get(a); if (!l) adj.set(a, l = []); l.push(b); l = adj.get(b); if (!l) adj.set(b, l = []); l.push(a); };
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const c = (V[i + nx * j] > level ? 1 : 0) | (V[i + 1 + nx * j] > level ? 2 : 0) | (V[i + 1 + nx * (j + 1)] > level ? 4 : 0) | (V[i + nx * (j + 1)] > level ? 8 : 0); if (c === 0 || c === 15) continue;
+      const T = () => edge(i, j, 0), R = () => edge(i + 1, j, 1), B = () => edge(i, j + 1, 0), L = () => edge(i, j, 1);
+      switch (c) { case 1: case 14: link(L(), T()); break; case 2: case 13: link(T(), R()); break; case 3: case 12: link(L(), R()); break; case 4: case 11: link(R(), B()); break; case 6: case 9: link(T(), B()); break; case 7: case 8: link(L(), B()); break;
+        case 5: link(L(), T()); link(R(), B()); break; case 10: link(T(), R()); link(L(), B()); break; }
+    }
+    const seen = new Set(), out = [], walk = (from) => { const line = [pt.get(from)]; seen.add(from); let cur = from; for (;;) { const nx2 = (adj.get(cur) || []).find((q) => !seen.has(q)); if (nx2 == null) break; seen.add(nx2); line.push(pt.get(nx2)); cur = nx2; } return line; };
+    for (const [id, l] of adj) if (l.length === 1 && !seen.has(id)) out.push(walk(id));
+    for (const id of adj.keys()) if (!seen.has(id)) { const line = walk(id); line.push(line[0].slice()); out.push(line); } // what is left has no end: closed rings
+    return out.filter((l) => l.length > 1);
+  }
+
   /** Imported GeoJSON as a constraint layer: `local` are the parts geodata.js's toLocal() returns ([{ t, pts | rings }]). */
   function layerFrom(name, cat, local) { const L = layer(CATS[cat] ? cat : 'exclusion', local.map((p) => (p.t === 'polygon' ? { t: 'polygon', rings: p.rings } : { t: p.t, pts: p.pts }))); L.name = name || L.name; L.imported = true; return L; }
 
-  return { fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
+  return { fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
 });

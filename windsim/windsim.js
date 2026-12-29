@@ -1,14 +1,19 @@
 /* OZONE Wind Farm Simulator — the page: the steps down the left, the site in the middle, the results on the right.
  *
- *   1 site  →  2 wind  →  3 machine and capacity  →  4 constraints  →  5 layout  →  6 roads and pads  →  7 assessment
+ *   1 site  →  2 wind  →  3 machine and capacity  →  4 constraints  →  5 layout  →  6 roads and pads  →  7 assessment  →  8 viewpoints
  *
  * Each step is a pure module (site.js, wind.js, layout.js, civil.js, impact.js); this file reads the inputs, runs them,
  * draws the plan that is draped on the ground (view.js), fills the tables and writes the files. A change upstream marks
  * what follows it as out of date rather than silently leaving old numbers on the screen.
+ *
+ * By hand, after step 6: a finished elevation for any pad and control points on any road's grade line (st.over, the
+ * overrides civil.js takes); the works are graded again on the same alignment at once. Step 8 keeps viewpoints
+ * (viewpoint.js): each is analysed as it is changed, drawn as a wireline, and can be looked from in the 3D view. The
+ * design leaves as drawings (drawings.js: SVG sheets, printed to PDF) and as GIS layers for OZONE GIS (gisout.js).
  */
 (function () {
   'use strict';
-  const Site = self.WindSite, Wind = self.WindModel, Layout = self.WindLayout, Civil = self.WindCivil, Impact = self.WindImpact, Geo = self.HRDEMGeo, Lidar = self.OzoneLidar, St = self.OzoneStructures;
+  const Site = self.WindSite, Wind = self.WindModel, Layout = self.WindLayout, Civil = self.WindCivil, Impact = self.WindImpact, Viewpoint = self.WindViewpoint, GIS = self.WindGIS, Drawings = self.WindDrawings, Geo = self.HRDEMGeo, Lidar = self.OzoneLidar, St = self.OzoneStructures;
   const $ = (id) => document.getElementById(id), num = (id) => parseFloat($(id).value);
   const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { const v = attrs[k]; if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null) e.append(c); return e; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +21,8 @@
   const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'], rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], SEQ_RGB = SEQ.map(rgb);
   const ramp = (t) => { const q = Math.max(0, Math.min(0.9999, t)) * (SEQ_RGB.length - 1), i = Math.floor(q), a = SEQ_RGB[i], b = SEQ_RGB[i + 1], u = q - i; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
 
-  const st = { dem: null, rose: null, sp: null, res: null, machine: null, build: null, turbines: [], energy: null, audit: null, spacing: null, civil: null, impact: null, overlay: 'plan', tool: 'orbit', tab: 'summary', road: -1, layoutInfo: null, stale: { civil: false, impact: false }, src: 'syn', busy: false };
+  const st = { dem: null, rose: null, sp: null, res: null, machine: null, build: null, turbines: [], energy: null, audit: null, spacing: null, civil: null, impact: null, overlay: 'plan', tool: 'orbit', tab: 'summary', road: -1, layoutInfo: null, stale: { civil: false, impact: false }, src: 'syn', busy: false,
+    over: { pads: {}, roads: {} }, profS: null, views: [], vpi: -1, viewRes: {}, looking: false, shots: {} };
   self.WindSim = st; // for the console, and the tests that drive the page
 
   const view = self.WindView.create($('view'), $('labels'));
@@ -40,7 +46,8 @@
   function invalidate(from) { // from: 'site' | 'wind' | 'layout' | 'civil'
     if (from === 'site') { st.turbines = []; st.energy = null; st.layoutInfo = null; }
     if (from === 'site' || from === 'wind' || from === 'layout') { if (st.civil) st.stale.civil = true; if (st.impact) st.stale.impact = true; }
-    if (from === 'site') { st.civil = null; st.impact = null; st.stale = { civil: false, impact: false }; view.setCivil(null); }
+    if (from === 'site') { st.civil = null; st.impact = null; st.stale = { civil: false, impact: false }; view.setCivil(null); st.over = { pads: {}, roads: {} }; st.views = []; st.vpi = -1; st.shots = {}; st.profS = null; look(false); }
+    st.viewRes = {};
   }
   function computeWind() {
     if (!st.dem) return; machineChanged();
@@ -50,11 +57,12 @@
   }
   /** The layout as it stands, measured again: after a move by hand, or a change of wind or machine. */
   function evaluate() {
-    const P = st.turbines; view.setMarkers({ receptors: st.dem.receptors, entrance: st.dem.entrance });
+    const P = st.turbines; st.viewRes = {}; markers();
     if (P.length) { st.energy = Wind.energy(st.dem, P, st.machine, st.rose, st.sp, { losses: 0.08 }); st.audit = Layout.audit({ dem: st.dem, rose: st.rose, turbine: st.machine, cfg: cfg(), build: st.build }, P); st.spacing = Wind.spacing(P, st.machine, st.rose.prevailing); P.forEach((p, i) => { p.bad = !st.audit[i].ok; }); }
     else { st.energy = null; st.audit = null; st.spacing = null; }
-    view.setTurbines(P, st.machine, st.rose.prevailing); drawOverlay(); render();
+    view.setTurbines(P, st.machine, st.rose.prevailing); drawOverlay(); vpFill(); render();
   }
+  const markers = () => view.setMarkers({ receptors: st.dem.receptors, entrance: st.dem.entrance, views: st.views.map((v, i) => ({ id: v.id, x: v.x, z: v.z, on: i === st.vpi })) });
   async function makeSite() {
     if (st.src === 'syn') await step('Making the ground: noise, rivers, rain and slumping…', () => { st.dem = Site.synthetic({ seed: num('seed'), sizeKm: num('sizeKm'), relief: num('relief'), shape: $('shape').value }); });
     else { await loadLibs(); st.dem = await Site.fetchReal({ lat: num('lat'), lon: num('lon'), sizeKm: num('realKm'), lidar: Lidar, libs: { GeoTIFF: self.GeoTIFF, proj4: self.proj4 }, status });
@@ -71,14 +79,25 @@
   }
   async function runCivil() {
     if (!st.turbines.length) return toast('Place turbines first (step 5).');
-    await step('Routing roads and levelling pads…', () => { st.civil = Civil.design({ dem: st.dem, turbines: st.turbines, turbine: st.machine, entrance: st.dem.entrance, criteria: crit(), prep: st.build.prep }); });
-    st.stale.civil = false; st.road = -1; view.setCivil(st.civil); drawOverlay(); render();
+    await step('Routing roads and levelling pads…', () => { st.civil = Civil.design({ dem: st.dem, turbines: st.turbines, turbine: st.machine, entrance: st.dem.entrance, criteria: crit(), prep: st.build.prep, overrides: st.over }); });
+    // what was set by hand belongs to a turbine's pad and to the road that ends there: kept where that still exists
+    const keys = new Set(st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : []).map(Civil.padKey)); let lost = 0;
+    for (const k of Object.keys(st.over.pads)) if (!keys.has(k)) { delete st.over.pads[k]; lost++; }
+    for (const k of Object.keys(st.over.roads)) { const r = st.civil.roads.find((q) => q.key === k), before = st.over.roads[k].length; st.over.roads[k] = r ? st.over.roads[k].filter((p) => p.s > 5 && p.s < r.lengthM - 5) : []; lost += before - st.over.roads[k].length; if (!st.over.roads[k].length) delete st.over.roads[k]; }
+    if (lost) { toast(lost + ' elevation' + (lost === 1 ? '' : 's') + ' set by hand no longer had a pad or a station to belong to, and ' + (lost === 1 ? 'was' : 'were') + ' dropped.'); st.civil = Civil.regrade(st.civil, gradeCtx()); }
+    else if (Object.keys(st.over.roads).length) toast('The roads were routed again: check the control points set by hand against the new profiles.');
+    st.stale.civil = false; st.road = -1; st.profS = null; view.setCivil(st.civil); drawOverlay(); render();
   }
+  const gradeCtx = () => ({ dem: st.dem, turbines: st.turbines, turbine: st.machine, criteria: st.civil.criteria, prep: st.build.prep, overrides: st.over });
+  /** The works graded again where they lie, after an elevation was set or cleared by hand. */
+  function regrade() { if (!st.civil) return; st.civil = Civil.regrade(st.civil, gradeCtx()); view.setCivil(st.civil); drawOverlay(); render(); }
+  function setPad(key, v) { if (v == null || !Number.isFinite(v)) delete st.over.pads[key]; else st.over.pads[key] = Math.round(v * 100) / 100; regrade(); }
+  function setPins(key, pins) { const list = pins.filter((p) => Number.isFinite(p.s) && Number.isFinite(p.z)).sort((a, b) => a.s - b.s); if (list.length) st.over.roads[key] = list; else delete st.over.roads[key]; regrade(); }
   async function runImpact() {
     if (!st.turbines.length) return toast('Place turbines first (step 5).');
     await step('Noise, visibility and shadow flicker…', () => { const d = st.dem, P = st.turbines, t = st.machine, o = { limit: num('noiseLimit') }, vo = { target: $('visTarget').value, canopy: $('visCanopy').checked };
       st.impact = { noise: Impact.noiseGrid(d, P, t, 112, o), recs: Impact.noiseAtReceptors(d, P, t, d.receptors, o), vis: Impact.visibility(d, P, t, { ...vo, res: 112 }), visRecs: Impact.visibilityAtReceptors(d, P, t, d.receptors, vo), flicker: Impact.flicker(d, P, t, d.receptors, {}), limit: o.limit, target: vo.target }; });
-    st.stale.impact = false; st.dem.receptors.forEach((r, i) => { r.bad = !st.impact.recs[i].ok || !st.impact.flicker[i].ok; }); view.setMarkers({ receptors: st.dem.receptors, entrance: st.dem.entrance });
+    st.stale.impact = false; st.dem.receptors.forEach((r, i) => { r.bad = !st.impact.recs[i].ok || !st.impact.flicker[i].ok; }); markers();
     if (st.overlay === 'plan') { st.overlay = 'noise'; $('overlay').value = 'noise'; } drawOverlay(); render();
   }
   async function runAll() { if (!st.dem) await makeSite(); await runLayout(); await runCivil(); await runImpact(); st.tab = 'summary'; render(); }
@@ -114,11 +133,15 @@
       if (mode === 'plan') legend.push(null, names);
       // the works, and the turbines
       if (st.civil) { ctx.strokeStyle = '#f4ecd6'; ctx.lineWidth = Math.max(3, 8 * k); for (const r of st.civil.roads) { ctx.beginPath(); r.x.forEach((x, i) => (i ? ctx.lineTo(X(x), X(r.z[i])) : ctx.moveTo(X(x), X(r.z[i])))); ctx.stroke(); }
-        ctx.fillStyle = '#f4ecd6'; for (const p of st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : [])) { ctx.beginPath(); p.corners.forEach((c, i) => (i ? ctx.lineTo(X(c[0]), X(c[1])) : ctx.moveTo(X(c[0]), X(c[1])))); ctx.closePath(); ctx.fill(); } }
+        for (const p of st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : [])) { ctx.fillStyle = p.fixed ? '#c9ee9d' : '#f4ecd6'; ctx.beginPath(); p.corners.forEach((c, i) => (i ? ctx.lineTo(X(c[0]), X(c[1])) : ctx.moveTo(X(c[0]), X(c[1])))); ctx.closePath(); ctx.fill(); }
+        // daylight lines: the top of each cut (red) and the toe of each fill (blue)
+        const day = (pts) => { ctx.lineWidth = 1.5; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (a[3] < 0.3 && b[3] < 0.3) continue; ctx.strokeStyle = b[2] ? '#ff7a5c' : '#6fa8ff'; ctx.beginPath(); ctx.moveTo(X(a[0]), X(a[1])); ctx.lineTo(X(b[0]), X(b[1])); ctx.stroke(); } };
+        for (const r of st.civil.roads) { day(r.dayL); day(r.dayR); } for (const p of st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : [])) if (p.daylight) day(p.daylight.concat([p.daylight[0]])); }
+      for (const v of st.views) { const b0 = (v.bearing - v.hfov / 2) * Math.PI / 180, b1 = (v.bearing + v.hfov / 2) * Math.PI / 180, R = 900; ctx.beginPath(); ctx.moveTo(X(v.x), X(v.z)); for (let q = 0; q <= 10; q++) { const b = b0 + (b1 - b0) * q / 10; ctx.lineTo(X(v.x + Math.sin(b) * R), X(v.z - Math.cos(b) * R)); } ctx.closePath(); ctx.fillStyle = '#7fdc8f44'; ctx.fill(); ctx.strokeStyle = '#7fdc8f'; ctx.lineWidth = 2; ctx.stroke(); }
       for (const p of st.turbines) { ctx.beginPath(); ctx.arc(X(p.x), X(p.z), t.d / 2 * k, 0, 6.3); ctx.strokeStyle = p.bad ? '#dc3c3d' : '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.beginPath(); ctx.arc(X(p.x), X(p.z), 6, 0, 6.3); ctx.fillStyle = '#ffffff'; ctx.fill(); }
       ctx.strokeStyle = '#ffffff55'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, W - 6);
     }
-    view.setOverlay(ov, 1);
+    view.setOverlay(ov, st.looking ? 0 : 1);
     const L = $('legend'); L.replaceChildren();
     for (let i = 0; i < legend.length; i += 2) { if (legend[i]) L.append(el('b', { text: legend[i][0] })); L.append(el('div', { class: 'row' }, (legend[i + 1] || []).filter((s) => s[1] !== '' || true).map(([c, label]) => el('span', { class: 'sw' }, c.startsWith('line:') ? el('i', { class: 'ln', style: 'border-color:' + c.slice(5) }) : el('i', { style: 'background:' + c }), label)))); }
   }
@@ -162,7 +185,7 @@
   const loadLibs = () => Promise.all([script('https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js'), script('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js')]);
 
   /* ------------------------------------------------------------------------------------------------ results */
-  const TABS = [['summary', 'Summary'], ['turbines', 'Turbines'], ['civil', 'Civil'], ['impact', 'Neighbours'], ['issues', 'Issues'], ['land', 'Land']];
+  const TABS = [['summary', 'Summary'], ['turbines', 'Turbines'], ['civil', 'Civil'], ['impact', 'Neighbours'], ['views', 'Views'], ['issues', 'Issues'], ['land', 'Land']];
   const kpi = (label, value, unit, sub, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('small', { text: label }), el('b', { text: value }), unit ? el('span', { text: unit }) : null, sub ? el('em', { text: sub }) : null);
   const table = (head, rows, o) => el('table', {}, el('thead', {}, el('tr', {}, head.map((h, i) => el('th', { text: h, class: o && o.left && o.left.includes(i) ? 'l' : '' })))), el('tbody', {}, rows.map((r, ri) => el('tr', { class: (o && o.click ? 'click ' : '') + (o && o.sel === ri ? 'sel' : ''), onclick: o && o.click ? () => o.click(ri) : null }, r.map((c, i) => (c instanceof Node ? el('td', { class: o && o.left && o.left.includes(i) ? 'l' : '' }, c) : el('td', { text: c, class: o && o.left && o.left.includes(i) ? 'l' : '' })))))));
   const badge = (ok, text, warn) => el('span', { class: 'st ' + (ok ? '' : warn ? 'warn' : 'bad'), text });
@@ -201,9 +224,14 @@
       if (!C) T.append(el('p', { text: 'Roads and pads have not been designed.' }));
       else { const q = C.totals, cr = C.criteria; T.append(stale('civil'), el('dl', { class: 'tot' }, [['Access roads', f2(q.roadM / 1000) + ' km'], ['Horizontal curves', q.curves + ', tightest ' + (fin(q.minRadiusM) ? f0(q.minRadiusM) + ' m' : '—')], ['Steepest grade', f1(q.maxGradePct) + ' % (limit ' + cr.maxGradePct + ' %)'], ['Watercourse crossings', String(q.crossings)], ['Cut: roads / pads / foundations', f0(q.cutM3) + ' / ' + f0(q.padCutM3) + ' / ' + f0(q.foundationCutM3) + ' m³'], ['Fill: roads / pads', f0(q.fillM3) + ' / ' + f0(q.padFillM3) + ' m³'], ['Balance (cut less fill)', (q.netM3 >= 0 ? '+' : '') + f0(q.netM3) + ' m³ ' + (q.netM3 >= 0 ? 'surplus' : 'to import')], ['Aggregate (roads and pads, ' + cr.structure + ' m)', f0(q.aggregateM3) + ' m³'], ['Foundation concrete', f0(q.concreteM3) + ' m³'], ['Forest cleared', f1(q.clearHa) + ' ha'], ['Ground disturbed', f1(q.disturbedHa) + ' ha'], ['Collector cable trench (beside the roads)', f2(q.cableM / 1000) + ' km']].flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])),
           el('h3', { text: 'Roads' }), table(['', 'To', 'Length m', 'Max %', 'Min R m', 'Cut m³', 'Fill m³'], C.roads.map((r) => [r.id, r.to, f0(r.lengthM), f1(r.maxGradePct), fin(r.minRadiusM) ? f0(r.minRadiusM) : '—', f0(r.cutM3), f0(r.fillM3)]), { left: [1], click: (i) => { st.road = i; const r = C.roads[i], m = Math.floor(r.x.length / 2); view.lookAt(r.x[m], r.z[m], Math.max(900, r.lengthM * 1.3)); render(); }, sel: st.road }));
-        if (st.road >= 0 && C.roads[st.road]) T.append(profileChart(C.roads[st.road], cr)); else T.append(el('p', { class: 'note', text: 'Click a road for its profile.' }));
-        T.append(el('h3', { text: 'Pads' }), table(['', 'Elev m', 'Cut m³', 'Fill m³', 'Deepest m'], C.pads.concat(C.yard ? [C.yard] : []).map((p) => [p.id + (p.turbine ? ' · ' + p.turbine : ''), f1(p.elev), f0(p.cutM3), f0(p.fillM3), f1(Math.max(p.maxCut, p.maxFill))]), { click: (i) => { const p = C.pads.concat(C.yard ? [C.yard] : [])[i]; view.lookAt(p.cx, p.cz, 700); } }),
-          el('p', { class: 'note', text: `Criteria: ${cr.runWidth} m running width with ${cr.shoulder} m shoulders, widened on curves; grade to ${cr.maxGradePct} % (to ${cr.assistGradePct} % with a tow vehicle); radius ≥ ${cr.minRadius} m; crest ≥ ${cr.crestRadius} m and sag ≥ ${cr.sagRadius} m radius; ${cr.padL} × ${cr.padW} m level hardstands. Typical of turbine suppliers’ transport specifications; the supplier’s own governs. In the 3D view, red beside a road is cut and blue is fill.` })); }
+        if (st.road >= 0 && C.roads[st.road]) T.append(profileChart(C.roads[st.road], cr), gradeEditor(C.roads[st.road], cr)); else T.append(el('p', { class: 'note', text: 'Click a road for its profile, its cross-sections, and to set its finished grade by hand.' }));
+        const pads = C.pads.concat(C.yard ? [C.yard] : []), held = pads.filter((p) => p.fixed).length + C.roads.reduce((a, r) => a + r.pins.length, 0);
+        T.append(el('h3', { text: 'Pads' }), table(['', 'Finished m', 'Balance m', 'Cut m³', 'Fill m³', 'Deepest m', ''], pads.map((p) => { const key = Civil.padKey(p);
+            return [p.id + (p.turbine ? ' · ' + p.turbine : ''), el('input', { type: 'number', step: 0.1, value: f2(p.elev), class: p.fixed ? 'held' : '', 'data-pad': key, 'aria-label': 'Finished elevation of ' + p.id + ', metres', title: p.fixed ? 'Set by hand' : 'The elevation that balances its cut and fill. Type another to hold it there.', onclick: (e) => e.stopPropagation(), onchange: (e) => setPad(key, e.target.value === '' ? null : +e.target.value) }),
+              f2(p.balanceElev), f0(p.cutM3), f0(p.fillM3), f1(Math.max(p.maxCut, p.maxFill)), p.fixed ? el('button', { type: 'button', class: 'mini', text: '↺', title: 'Back to the balance elevation', 'aria-label': 'Back to the balance elevation', onclick: (e) => { e.stopPropagation(); setPad(key, null); } }) : '']; }), { click: (i) => { const p = pads[i]; if (!st.looking) view.lookAt(p.cx, p.cz, 700); } }),
+          el('p', { class: 'note', text: 'Type a finished elevation to hold a pad there: its road follows, and every road that joins that one.' + (held ? ' ' + held + ' elevation' + (held === 1 ? ' is' : 's are') + ' set by hand.' : '') }),
+          el('p', { class: 'note', text: `Criteria: ${cr.runWidth} m running width with ${cr.shoulder} m shoulders, widened on curves; grade to ${cr.maxGradePct} % (to ${cr.assistGradePct} % with a tow vehicle); radius ≥ ${cr.minRadius} m; crest ≥ ${cr.crestRadius} m and sag ≥ ${cr.sagRadius} m radius; ${cr.padL} × ${cr.padW} m level hardstands. Typical of turbine suppliers’ transport specifications; the supplier’s own governs. In the 3D view, red beside a road is cut and blue is fill, out to the daylight lines; a pad held by hand is green.` }),
+          el('div', { class: 'links' }, el('a', { class: 'dl', href: '#', text: 'Plan and profile sheets', onclick: (e) => { e.preventDefault(); drawings('dwgProfiles'); } }), el('a', { class: 'dl', href: '#', text: 'Plan view series', onclick: (e) => { e.preventDefault(); drawings('dwgPlan'); } }), el('a', { class: 'dl', href: '#', text: 'Export to OZONE GIS', onclick: (e) => { e.preventDefault(); exportGIS(); } }))); }
     }
     if (st.tab === 'impact') {
       if (!I) T.append(el('p', { text: 'The assessment has not been run.' }));
@@ -211,6 +239,7 @@
       else T.append(stale('impact'), table(['', 'Nearest m', 'dB(A)', 'Sees', 'Flicker h/yr', 'min/day', 'Check'], I.recs.map((r, i) => [r.id, f0(r.nearestM), f1(r.dB), I.visRecs[i].seen + '/' + I.visRecs[i].of, f0(I.flicker[i].hours), f0(I.flicker[i].maxMinutes), badge(r.ok && I.flicker[i].ok, !r.ok ? 'Noise' : !I.flicker[i].ok ? 'Flicker' : 'OK', r.ok)]), { click: (i) => view.lookAt(st.dem.receptors[i].x, st.dem.receptors[i].z, 2500) }),
         el('p', { class: 'note', text: `Noise by ISO 9613-2 (broadband; ground effect and terrain screening) at 4.5 m, against ${I.limit} dB(A). Visibility of the ${I.target === 'hub' ? 'hub' : 'blade tip'}: ${f0(I.vis.seenPct)} % of the site sees at least one machine. Flicker is the astronomical worst case (no cloud, rotor always turning and facing the dwelling) within 10 rotor diameters; the usual limits are 30 hours a year and 30 minutes a day.` }));
     }
+    if (st.tab === 'views') viewsTab(T);
     if (st.tab === 'issues') T.append(issues.length ? issueList(issues) : el('p', { text: 'Nothing to resolve in what has been run.' }), C && C.totals.crossings ? el('p', { class: 'note', text: C.totals.crossings + ' watercourse crossings are listed on the roads, not here: each needs a culvert or bridge and, usually, a permit.' }) : null);
     if (st.tab === 'land' && st.build) T.append(table(['Land', 'ha', '%'], st.build.reasons.filter((r) => r.cells > 0).map((r) => [r.name, f0(r.ha), f1(r.ha / (d.size * d.size / 1e4) * 100)]), {}), el('p', { class: 'note', text: 'Each hectare is counted once, under the first rule that excludes it, in the order shown.' }));
   }
@@ -222,31 +251,136 @@
     const path = (A) => A.map((z, i) => (i ? 'L' : 'M') + X(r.s[i]).toFixed(1) + ' ' + Y(z).toFixed(1)).join(''), tick = (y1 - y0) > 60 ? 20 : (y1 - y0) > 25 ? 10 : 5; let grid = '';
     for (let z = Math.ceil(y0 / tick) * tick; z <= y1; z += tick) grid += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(z)}" y2="${Y(z)}" stroke="rgba(210,232,226,.1)"/><text x="${m.l - 5}" y="${Y(z) + 3}" text-anchor="end" fill="#9eaead" font-size="9">${z}</text>`;
     const sx = r.lengthM > 1500 ? 500 : r.lengthM > 600 ? 200 : 100; for (let s = 0; s <= r.lengthM; s += sx) grid += `<text x="${X(s)}" y="${H - 6}" text-anchor="middle" fill="#9eaead" font-size="9">${s}</text>`;
-    const box = el('div', { class: 'chart' }); box.innerHTML = `<h3>${esc(r.id)}: ${esc(r.from)} → ${esc(r.to)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Profile of ${esc(r.id)}: ground and finished grade, metres above sea level against metres along the road">${grid}<path d="${path(r.ground)}" fill="none" stroke="#9eaead" stroke-width="2"/><path d="${path(r.grade)}" fill="none" stroke="#338ced" stroke-width="2"/><line class="x" y1="${m.t}" y2="${H - m.b}" stroke="#e9f2ed" stroke-width="1" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg><div class="key"><span><i style="border-color:#9eaead"></i>Ground</span><span><i style="border-color:#338ced"></i>Finished grade</span><span>m above sea level · m along the road</span></div><div class="tip" hidden></div>`;
+    const box = el('div', { class: 'chart' }); box.innerHTML = `<h3>${esc(r.id)}: ${esc(r.from)} → ${esc(r.to)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Profile of ${esc(r.id)}: ground and finished grade, metres above sea level against metres along the road">${grid}<path d="${path(r.ground)}" fill="none" stroke="#9eaead" stroke-width="2"/><path d="${path(r.grade)}" fill="none" stroke="#338ced" stroke-width="2"/>${st.profS != null ? `<line class="mark" x1="${X(st.profS)}" x2="${X(st.profS)}" y1="${m.t}" y2="${H - m.b}"/>` : ''}<line class="x" y1="${m.t}" y2="${H - m.b}" stroke="#e9f2ed" stroke-width="1" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg><div class="key"><span><i style="border-color:#9eaead"></i>Ground</span><span><i style="border-color:#338ced"></i>Finished grade</span><span>m above sea level · m along the road</span></div><div class="tip" hidden></div>`;
+    // control points: drag one up or down to hold the grade line there
+    const pins = (st.over.roads[r.key] || []), Zof = (py) => y0 + (H - m.b - py) / (H - m.t - m.b) * (y1 - y0), ns = 'http://www.w3.org/2000/svg';
     const svg = box.querySelector('svg'), tip = box.querySelector('.tip'), line = box.querySelector('line.x');
     svg.addEventListener('pointermove', (e) => { const b = svg.getBoundingClientRect(), s = Math.max(0, Math.min(r.lengthM, ((e.clientX - b.left) / b.width * W - m.l) / (W - m.l - m.r) * r.lengthM)); let i = 0; while (i < n - 1 && r.s[i] < s) i++; const d = r.ground[i] - r.grade[i];
       line.setAttribute('x1', X(r.s[i])); line.setAttribute('x2', X(r.s[i])); line.setAttribute('visibility', 'visible'); tip.hidden = false; tip.style.left = (X(r.s[i]) / W * b.width) + 'px'; tip.style.top = (svg.offsetTop + Y(Math.max(r.ground[i], r.grade[i])) / H * b.height) + 'px';
       tip.innerHTML = `${f0(r.s[i])} m · grade ${f1(r.gradePct[i])} %<br>ground ${f1(r.ground[i])} m · road ${f1(r.grade[i])} m<br>${Math.abs(d) < 0.05 ? 'at grade' : d > 0 ? f1(d) + ' m cut' : f1(-d) + ' m fill'}`; });
     svg.addEventListener('pointerleave', () => { tip.hidden = true; line.setAttribute('visibility', 'hidden'); });
+    svg.addEventListener('click', (e) => { if (e.target.classList.contains('pin')) return; const b = svg.getBoundingClientRect(), s = Math.max(0, Math.min(r.lengthM, ((e.clientX - b.left) / b.width * W - m.l) / (W - m.l - m.r) * r.lengthM)); st.profS = Math.round(s / 10) * 10; render(); });
+    pins.forEach((p, k) => { const c = document.createElementNS(ns, 'circle'); c.setAttribute('class', 'pin'); c.setAttribute('cx', X(p.s)); c.setAttribute('cy', Y(p.z)); c.setAttribute('r', 5); c.setAttribute('tabindex', 0); c.setAttribute('role', 'slider'); c.setAttribute('aria-label', `Control point at ${f0(p.s)} m: ${f2(p.z)} m. Arrow keys move it 0.1 m.`); svg.append(c); let drag = false, z = p.z;
+      c.addEventListener('pointerdown', (e) => { drag = true; c.setPointerCapture(e.pointerId); e.stopPropagation(); });
+      c.addEventListener('pointermove', (e) => { if (!drag) return; const b = svg.getBoundingClientRect(); z = Math.round(Zof((e.clientY - b.top) / b.height * H) * 10) / 10; c.setAttribute('cy', Y(z)); tip.hidden = false; tip.style.left = (X(p.s) / W * b.width) + 'px'; tip.style.top = (svg.offsetTop + Y(z) / H * b.height) + 'px'; tip.textContent = `${f0(p.s)} m: hold at ${f1(z)} m`; e.stopPropagation(); });
+      c.addEventListener('pointerup', () => { if (!drag) return; drag = false; if (z !== p.z) setPins(r.key, pins.map((q, i) => (i === k ? { s: q.s, z } : q))); });
+      c.addEventListener('keydown', (e) => { const d = e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowDown' ? -0.1 : 0; if (!d) return; e.preventDefault(); setPins(r.key, pins.map((q, i) => (i === k ? { s: q.s, z: Math.round((q.z + d) * 10) / 10 } : q))); }); });
     box.append(el('a', { class: 'dl', href: '#', text: 'Download this profile as a table (CSV)', onclick: (e) => { e.preventDefault(); download(r.id + '-profile.csv', 'station_m,x_m,z_m,ground_m,grade_m,grade_pct,widening_m,cut_area_m2,fill_area_m2\n' + r.s.map((s, i) => [f1(s), f1(r.x[i]), f1(r.z[i]), f2(r.ground[i]), f2(r.grade[i]), f2(r.gradePct[i]), f2(r.widen[i]), f2(r.cutA[i]), f2(r.fillA[i])].join(',')).join('\n'), 'text/csv'); } }));
     void C; return box;
   }
 
+  /** A road's finished grade by hand: its control points, a length held between two stations, and the cross-section at the chosen station. */
+  function gradeEditor(r, C) {
+    const key = r.key, pins = st.over.roads[key] || [], s0 = st.profS == null ? Math.round(r.lengthM / 20) * 10 : Math.min(st.profS, Math.floor(r.lengthM / 10) * 10), box = el('div', { class: 'cps' }), nearI = (s) => { let b = 0; r.s.forEach((v, i) => { if (Math.abs(v - s) < Math.abs(r.s[b] - s)) b = i; }); return b; }, i0 = nearI(s0);
+    const numIn = (v, step, label, on) => el('input', { type: 'number', value: v, step, 'aria-label': label, onchange: on });
+    box.append(el('h3', { text: `Finished grade by hand: ${r.id}` }));
+    if (!pins.length) box.append(el('p', { class: 'note', text: 'No control points: the grade line is the one found for the criteria. Click the profile to choose a station, then hold the grade there; or hold a whole length between two stations.' }));
+    pins.forEach((p, k) => { const i = nearI(p.s); box.append(el('div', { class: 'row' }, el('span', { text: 'at' }), numIn(Math.round(p.s), 10, 'Station, metres', (e) => setPins(key, pins.map((q, j) => (j === k ? { s: Math.max(10, Math.min(r.lengthM - 10, +e.target.value)), z: q.z } : q)))), el('span', { text: 'm hold' }), numIn(f2(p.z), 0.1, 'Elevation, metres', (e) => setPins(key, pins.map((q, j) => (j === k ? { s: q.s, z: +e.target.value } : q)))), el('span', { text: `m · ground ${f1(r.ground[i])}` }),
+      el('button', { type: 'button', class: 'mini', text: '✕', title: 'Remove this control point', 'aria-label': 'Remove the control point at ' + f0(p.s) + ' m', onclick: () => setPins(key, pins.filter((_, j) => j !== k)) }))); });
+    box.append(el('div', { class: 'row' }, el('button', { type: 'button', text: `Hold the grade at ${f0(r.s[i0])} m`, disabled: i0 < 1 || i0 > r.s.length - 2, onclick: () => setPins(key, pins.filter((q) => Math.abs(q.s - r.s[i0]) > 5).concat([{ s: r.s[i0], z: Math.round(r.grade[i0] * 10) / 10 }])) }), pins.length ? el('button', { type: 'button', text: 'Clear all', onclick: () => setPins(key, []) }) : null));
+    // a length of road held on a straight grade between two elevations
+    const a = el('input', { type: 'number', value: Math.round(Math.max(10, r.s[i0] - 50)), step: 10, 'aria-label': 'From station, metres' }), b = el('input', { type: 'number', value: Math.round(Math.min(r.lengthM - 10, r.s[i0] + 50)), step: 10, 'aria-label': 'To station, metres' }), za = el('input', { type: 'number', value: f1(Civil.gradeAt(r, Math.max(10, r.s[i0] - 50))), step: 0.1, 'aria-label': 'Elevation at the first station, metres' }), zb = el('input', { type: 'number', value: f1(Civil.gradeAt(r, Math.min(r.lengthM - 10, r.s[i0] + 50))), step: 0.1, 'aria-label': 'Elevation at the second station, metres' });
+    box.append(el('div', { class: 'row' }, el('span', { text: 'Hold from' }), a, el('span', { text: 'm at' }), za, el('span', { text: 'm to' }), b, el('span', { text: 'm at' }), zb, el('span', { text: 'm' }), el('button', { type: 'button', text: 'Hold this length', onclick: () => { const u0 = Math.max(10, Math.min(+a.value, +b.value)), u1 = Math.min(r.lengthM - 10, Math.max(+a.value, +b.value)), z0 = +a.value <= +b.value ? +za.value : +zb.value, z1 = +a.value <= +b.value ? +zb.value : +za.value; if (!(u1 > u0) || ![z0, z1].every(Number.isFinite)) return toast('Give two stations on this road, and an elevation at each.');
+      const add = []; for (let s = u0; s < u1 - 1; s += 20) add.push({ s, z: Math.round((z0 + (z1 - z0) * (s - u0) / (u1 - u0)) * 100) / 100 }); add.push({ s: u1, z: z1 }); setPins(key, pins.filter((q) => q.s < u0 - 5 || q.s > u1 + 5).concat(add)); } })));
+    box.append(sectionChart(r, i0, C));
+    return box;
+  }
+  /** The cross-section of a road at a station, looking up the stations. */
+  function sectionChart(r, i, C) {
+    const S = Civil.section(st.dem, r, i, C), W = 366, H = 150, m = { l: 34, r: 8, t: 10, b: 18 }, all = S.ground.concat(S.design), x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0])), lo = Math.min(...all.map((p) => p[1])), hi = Math.max(...all.map((p) => p[1]));
+    // one scale both ways where it fits, so that a 1 in 2 slope looks like one
+    const kx = (W - m.l - m.r) / (x1 - x0 || 1), ky = Math.min(kx, (H - m.t - m.b) / ((hi - lo) + 1.5)), zc = (lo + hi) / 2, X = (o) => m.l + (x1 - o) * kx, Y = (z) => (m.t + H - m.b) / 2 - (z - zc) * ky, path = (A) => A.map((p, k) => (k ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+    const box = el('div', { class: 'sect' }), d = S.grade - Site.height(st.dem, r.x[i], r.z[i]), side = (q) => (q.w < 0.05 ? 'at grade' : (q.cut ? 'cut' : 'fill') + ' to ' + f1(q.w) + ' m');
+    let ticks = ''; const tz = (hi - lo) > 12 ? 5 : (hi - lo) > 5 ? 2 : 1; for (let z = Math.ceil((zc - (H - m.t - m.b) / 2 / ky) / tz) * tz; Y(z) > m.t; z += tz) ticks += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(z)}" y2="${Y(z)}" stroke="rgba(210,232,226,.1)"/><text x="${m.l - 5}" y="${Y(z) + 3}" text-anchor="end" fill="#9eaead" font-size="9">${z}</text>`;
+    for (const o of [x0, 0, x1]) ticks += `<text x="${X(o)}" y="${H - 5}" text-anchor="middle" fill="#9eaead" font-size="9">${o === 0 ? 'CL' : (o > 0 ? 'L ' : 'R ') + Math.abs(o).toFixed(0) + ' m'}</text>`;
+    box.innerHTML = `<h3>Cross-section at ${f0(S.s)} m</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-section of ${esc(r.id)} at ${f0(S.s)} metres: ground, running surface, ditches and side slopes">${ticks}<path d="${path(S.ground)}" fill="none" stroke="#9eaead" stroke-width="2"/><path d="${path(S.design)}" fill="none" stroke="#338ced" stroke-width="2.5"/><line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="#e9f2ed" stroke-width="1" stroke-dasharray="2 4"/></svg><small>Looking up the stations. Finished grade ${f2(S.grade)} m, ${Math.abs(d) < 0.05 ? 'at the ground' : f1(Math.abs(d)) + ' m ' + (d < 0 ? 'below' : 'above') + ' the ground'} at the centreline; left ${side(S.left)}, right ${side(S.right)}; ${f1(S.cutA)} m² of cut, ${f1(S.fillA)} m² of fill. Vertical ${ky < kx * 0.999 ? 'compressed ×' + (kx / ky).toFixed(1) : 'true to scale'}.</small>`;
+    return box;
+  }
+
+  /* ------------------------------------------------------------------------------------------------ viewpoints */
+  const curVp = () => st.views[st.vpi] || null;
+  const resOf = (v) => st.viewRes[v.id] || (st.viewRes[v.id] = Viewpoint.analyse(st.dem, st.turbines, st.machine, v));
+  const dctx = () => ({ dem: st.dem, machine: st.machine, turbines: st.turbines, civil: st.civil, views: st.views, viewResults: Object.fromEntries(st.views.map((v) => [v.id, resOf(v)])), rose: st.rose, version: self.OZONE_VERSION || '' });
+  /** The Viewpoints step's own fields, from the viewpoint chosen. */
+  function vpFill() {
+    if (!st.dem) return; const sel = $('vpSel'), from = $('vpFrom'), v = curVp();
+    sel.replaceChildren(...(st.views.length ? st.views.map((q, i) => el('option', { value: i, text: q.id + ' · ' + q.name, selected: i === st.vpi })) : [el('option', { value: -1, text: 'None yet' })]));
+    from.replaceChildren(el('option', { value: '', text: st.dem.receptors.length ? 'Choose…' : 'No dwellings on this site' }), ...st.dem.receptors.map((r, i) => el('option', { value: i, text: r.id + ' · ' + r.name })));
+    $('vpBox').hidden = !v; if (!v) return; const act = document.activeElement, put = (id, val) => { if ($(id) !== act) $(id).value = val; };
+    put('vpName', v.name); put('vpEye', v.eye); put('vpBearing', f1(v.bearing)); put('vpPitch', f1(v.pitch)); put('vpFov', f1(v.hfov)); put('vpClear', v.clearing); $('vpCanopy').checked = v.canopy !== false; $('vpAspect').value = String(v.aspect);
+    const lens = Viewpoint.LENSES.find((l) => Math.abs(l.hfov - v.hfov) < 0.06); $('vpLens').value = lens ? lens.id : ''; $('vpLook').textContent = st.looking ? 'Leave the view' : 'Look from here';
+  }
+  let vpRaf = 0;
+  /** A viewpoint has changed (or another is chosen): analysed again, shown again. */
+  function vpChanged() { const v = curVp(); if (v) { delete st.viewRes[v.id]; delete st.shots[v.id]; } markers(); vpFill(); if (st.looking) { if (v) { view.setViewpoint(v); frameRect(); } else look(false); }
+    cancelAnimationFrame(vpRaf); vpRaf = requestAnimationFrame(() => { drawOverlay(); if (st.tab === 'views') render(); }); }
+  function addView(x, z, name) { const n = st.views.reduce((m, v) => Math.max(m, parseInt(String(v.id).slice(1), 10) || 0), 0) + 1, v = Viewpoint.make({ id: 'V' + n, name: name || 'Viewpoint ' + n, x, z, canopy: $('visCanopy').checked }); if (st.turbines.length) { const a = Viewpoint.aim(st.dem, st.turbines, st.machine, v); v.bearing = a.bearing; v.pitch = a.pitch; }
+    st.views.push(v); st.vpi = st.views.length - 1; st.tab = 'views'; vpChanged(); render(); }
+  /** Where the picture from a viewpoint sits on the screen: the largest frame of its shape between the panels. */
+  function frameRect() { const v = curVp(), F = $('vpFrame'); if (!st.looking || !v) { F.hidden = true; view.state.rect = null; return; }
+    const L = $('left').getBoundingClientRect(), R = $('right').getBoundingClientRect(), wide = R.left - L.right > 260, x0 = wide ? L.right + 12 : 12, x1 = wide ? R.left - 12 : innerWidth - 12, y0 = 58, y1 = wide ? innerHeight - 12 : Math.max(y0 + 120, L.top - 12), w = Math.min(x1 - x0, (y1 - y0) * v.aspect), h = w / v.aspect, r = { x: Math.round(x0 + (x1 - x0 - w) / 2), y: Math.round(y0 + (y1 - y0 - h) / 2), w: Math.round(w), h: Math.round(h) };
+    view.state.rect = r; F.hidden = false; F.style.left = r.x + 'px'; F.style.top = r.y + 'px'; F.style.width = r.w + 'px'; F.style.height = r.h + 'px'; const a = resOf(v);
+    $('vpCaption').textContent = `${v.id} · ${v.name} · looking ${String(Math.round(v.bearing)).padStart(3, '0')}°, ${f1(v.hfov)}° × ${f1(a.vfov)}° · eye ${v.eye} m · ${a.summary.visible} of ${a.summary.of} turbines in view`; }
+  /** Stand at the viewpoint (or go back to the model seen from the air). */
+  function look(on) { const v = curVp(); on = !!(on && v && st.dem); st.looking = on; document.body.classList.toggle('looking', on); view.setViewpoint(on ? v : null); view.state.over = on ? 0 : 1; view.state.contour = on ? 0 : ($('tContours').checked ? 1 : 0);
+    if (on && st.tool !== 'orbit') document.querySelector('[data-tool="orbit"]').click(); frameRect(); $('vpLook').textContent = on ? 'Leave the view' : 'Look from here'; }
+  /** The rendering from a viewpoint, as an image: the camera is put there for one frame. */
+  function capture(v, w) { const S = view.state, keep = { vp: S.vp, over: S.over, contour: S.contour }; view.setViewpoint(v); S.over = 0; S.contour = 0; let url = ''; try { url = view.snapshot(w || 2000, (w || 2000) / v.aspect); } finally { S.vp = keep.vp; S.over = keep.over; S.contour = keep.contour; } st.shots[v.id] = url; return url; }
+  view.onViewChange = (cam) => { const v = curVp(); if (!v) return; v.bearing = +cam.bearing.toFixed(2); v.pitch = +cam.pitch.toFixed(2); v.hfov = +cam.hfov.toFixed(2); delete st.viewRes[v.id]; delete st.shots[v.id]; vpFill(); frameRect(); cancelAnimationFrame(vpRaf); vpRaf = requestAnimationFrame(() => { drawOverlay(); if (st.tab === 'views') render(); }); };
+  const SEEN = { visible: 'seen', terrain: 'terrain', vegetation: 'forest' };
+  function viewsTab(T) {
+    const v = curVp(); if (!st.views.length || !v) return T.append(el('p', { text: 'No viewpoints yet. In step 8, choose “Add one” and click where the viewer stands, or place one at a dwelling. Each is the view of one person: a place, an eye height, a direction and a lens.' }));
+    if (!st.turbines.length) return T.append(el('p', { text: 'Place turbines first (step 5): there is nothing to see yet.' }));
+    const A = resOf(v), s = A.summary, wire = el('div', { class: 'wire' }); wire.innerHTML = Drawings.wirelineSVG(dctx(), v, A, { theme: 'dark', windFrom: st.rose.prevailing, w: 250, cols: 360 });
+    T.append(st.views.length > 1 ? el('div', { class: 'links' }, st.views.map((q, i) => el('a', { class: 'dl', href: '#', text: (i === st.vpi ? '▸ ' : '') + q.id, title: q.name, onclick: (e) => { e.preventDefault(); st.vpi = i; vpChanged(); render(); } }))) : null,
+      el('h3', { text: `${v.id} · ${v.name}` }), wire,
+      el('p', { class: 'note', text: 'Wireline, in true perspective. Solid: seen. Broken red: hidden by terrain. Broken green: hidden by forest. Green lines are the canopy; the dashed grey line is the bare ground’s skyline.' }),
+      el('dl', { class: 'tot' }, [['Looking', `${String(Math.round(v.bearing)).padStart(3, '0')}° from north, pitch ${f1(v.pitch)}°`], ['Field of view', `${f1(v.hfov)}° × ${f1(A.vfov)}°`], ['Eye', `${f1(A.eyeElev)} m (${v.eye} m above ${f1(A.groundElev)} m)`], ['Turbines in view', `${s.visible} of ${s.of}, ${s.inFrame} within the frame`], ['Hubs / blade tips seen', `${s.hubs} / ${s.tips}`], ['Wholly hidden', `${s.terrain} by terrain, ${s.vegetation} by forest`], ['Nearest in view', s.nearestM == null ? '—' : f0(s.nearestM) + ' m'], ['Arc of horizon occupied', s.visible ? f1(s.arcDeg) + '°' : '—']].flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])),
+      A.inForest && v.canopy !== false ? el('p', { class: 'note', text: `This spot is in forest. The view is taken from a clearing ${v.clearing} m across: forest nearer than that is not counted.` }) : null,
+      table(['', 'Dist. m', 'Bearing', 'Hub', 'Tip', 'Rotor %', 'Tower %', 'Height °'], A.turbines.map((q) => [q.id, f0(q.distM), String(Math.round(q.bearing)).padStart(3, '0') + '°', badge(q.hub === 'visible', SEEN[q.hub], q.hub === 'vegetation'), badge(q.tip === 'visible', SEEN[q.tip], q.tip === 'vegetation'), f0(q.rotorPct), f0(q.towerPct), q.any ? f2(q.heightDeg) : '—']), { click: (i) => { if (!st.looking) view.lookAt(st.turbines[i].x, st.turbines[i].z, 1500); } }),
+      el('div', { class: 'links' }, el('a', { class: 'dl', href: '#', text: st.looking ? 'Leave the view' : 'Look from here', onclick: (e) => { e.preventDefault(); look(!st.looking); render(); } }),
+        el('a', { class: 'dl', href: '#', text: 'Save the rendering (JPEG)', onclick: (e) => { e.preventDefault(); downloadURL(v.id + '-rendering.jpg', capture(v, 2400)); } }),
+        el('a', { class: 'dl', href: '#', text: 'Save the wireline (SVG)', onclick: (e) => { e.preventDefault(); download(v.id + '-wireline.svg', Drawings.wirelineSVG(dctx(), v, A, { windFrom: st.rose.prevailing, w: 250 }), 'image/svg+xml'); } }),
+        el('a', { class: 'dl', href: '#', text: 'Figure sheet', onclick: (e) => { e.preventDefault(); capture(v); showSheets(Drawings.viewFigure(dctx(), v, A, { image: st.shots[v.id], windFrom: st.rose.prevailing }), 'Viewpoint ' + v.id); } })),
+      el('p', { class: 'note', text: 'Rotor: the share of the swept disc in view, turned to face the viewer (the most that can show). Height: the angle the visible part stands in the view. The forest is the canopy height model taken as solid; the Earth’s curvature and refraction are allowed for. This is the geometry a photomontage is checked against, not a photomontage.' }));
+  }
+
+  /* ------------------------------------------------------------------------------------------------ drawings, and layers for OZONE GIS */
+  function showSheets(sheets, title) {
+    if (!sheets.length) return toast('There is nothing to draw yet.'); const html = Drawings.document(sheets, dctx(), title), w = window.open('', '_blank');
+    if (w) { w.document.write(html); w.document.close(); } else { download('wind-farm-drawings.html', html, 'text/html'); toast('The browser blocked the new window, so the drawings were saved as a file: open it and print to PDF.'); }
+  }
+  function drawings(kind) {
+    if (!st.dem) return toast('There is no site yet.'); if (kind !== 'dwgViews' && !st.civil) return toast('Design the roads and pads first (step 6).'); if (st.stale.civil && kind !== 'dwgViews') toast('The layout has changed since the roads were designed: these drawings show the roads as they were.');
+    const ctx = dctx(), scale = +$('dwgScale').value || 5000, wf = st.rose.prevailing;
+    if (kind === 'dwgViews' || kind === 'dwgAll') for (const v of st.views) if (st.turbines.length) capture(v);
+    if (kind === 'dwgViews') { if (!st.views.length) return toast('Add a viewpoint first (step 8).'); return showSheets(st.views.flatMap((v) => Drawings.viewFigure(ctx, v, resOf(v), { image: st.shots[v.id], windFrom: wf })), 'Viewpoint figures'); }
+    if (kind === 'dwgPlan') return showSheets(Drawings.general(ctx, { tiles: Drawings.tiles(ctx, scale, { w: 396, h: 250 }) }).concat(Drawings.planSeries(ctx, { scale })), 'Plan view series');
+    if (kind === 'dwgProfiles') return showSheets(Drawings.planProfile(ctx, {}), 'Plan and profile');
+    showSheets(Drawings.set(ctx, { scale, images: st.shots, windFrom: wf }), 'Drawing set');
+  }
+  function exportGIS() {
+    if (!st.dem) return toast('There is no site yet.'); const files = GIS.bundle({ dem: st.dem, machine: st.machine, turbines: st.turbines, energy: st.energy, spacing: st.spacing, civil: st.civil, impact: st.impact, views: st.views, viewResults: Object.fromEntries(st.views.map((v) => [v.id, resOf(v)])), rose: st.rose, version: self.OZONE_VERSION || '' });
+    download('wind-farm-ozone-gis.zip', GIS.zip(files), 'application/zip'); toast(`${files.length - 2} layers written as GeoJSON (WGS 84), one to a file, with a manifest.` + (st.dem.real ? '' : ' This is a generated site: its coordinates are nominal, not a real place.') + (st.civil ? '' : ' Roads and pads are not in it: they have not been designed.'));
+  }
+
   /* ------------------------------------------------------------------------------------------------ files */
-  function download(name, text, type) { const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: type || 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+  function download(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: type || 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+  function downloadURL(name, url) { const a = el('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); }
   const inputs = () => Object.fromEntries([...document.querySelectorAll('#left input[id], #left select[id]')].filter((i) => i.type !== 'file').map((i) => [i.id, i.type === 'checkbox' ? i.checked : i.value]));
-  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })) }; }
+  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })), overrides: st.over, views: st.views }; }
   async function openProject(file) {
     const p = JSON.parse(await file.text()); if (p.app !== 'ozone-windsim') throw new Error('Not a Wind Farm Simulator project');
     for (const id in p.inputs || {}) { const i = $(id); if (!i) continue; if (i.type === 'checkbox') i.checked = !!p.inputs[id]; else i.value = p.inputs[id]; }
     setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; st.turbines = p.turbines || [];
-    drawLayers(); computeWind(); toast('Project opened. The roads and the assessment are run again from steps 6 and 7.');
+    st.over = { pads: { ...((p.overrides || {}).pads || {}) }, roads: { ...((p.overrides || {}).roads || {}) } }; st.views = (p.views || []).map((v) => Viewpoint.make(v)); st.vpi = st.views.length ? 0 : -1;
+    drawLayers(); computeWind(); toast('Project opened. The roads and the assessment are run again from steps 6 and 7' + (Object.keys(st.over.pads).length + Object.keys(st.over.roads).length ? ', with the elevations that were set by hand.' : '.'));
   }
   function geojson() {
     const d = st.dem, P = Site.projector(d.lat, d.lon), pt = (x, z) => { const c = P.toLonLat(x, z); return [+c[0].toFixed(7), +c[1].toFixed(7)]; }, F = [], t = st.machine, feat = (geometry, properties) => F.push({ type: 'Feature', properties, geometry });
     st.turbines.forEach((p, i) => feat({ type: 'Point', coordinates: pt(p.x, p.z) }, { kind: 'turbine', id: p.id, machine: t.name, mw: t.mw, hub_m: t.hub, rotor_m: t.d, ground_m: +Site.height(d, p.x, p.z).toFixed(1), net_mwh: st.energy ? Math.round(st.energy.per[i].net) : null, wake_loss_pct: st.energy ? +st.energy.per[i].wakeLossPct.toFixed(2) : null, local_x: +p.x.toFixed(1), local_z: +p.z.toFixed(1) }));
     if (st.civil) { for (const r of st.civil.roads) feat({ type: 'LineString', coordinates: r.x.map((x, i) => pt(x, r.z[i]).concat(+r.grade[i].toFixed(2))) }, { kind: 'road', id: r.id, from: r.from, to: r.to, length_m: Math.round(r.lengthM), max_grade_pct: +r.maxGradePct.toFixed(1), cut_m3: Math.round(r.cutM3), fill_m3: Math.round(r.fillM3), crossings: r.crossings });
-      for (const p of st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : [])) feat({ type: 'Polygon', coordinates: [p.corners.concat([p.corners[0]]).map((c) => pt(c[0], c[1]))] }, { kind: p.turbine ? 'crane_pad' : 'yard', id: p.id, turbine: p.turbine || null, elevation_m: +p.elev.toFixed(2), cut_m3: Math.round(p.cutM3), fill_m3: Math.round(p.fillM3) }); }
+      for (const p of st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : [])) feat({ type: 'Polygon', coordinates: [p.corners.concat([p.corners[0]]).map((c) => pt(c[0], c[1]))] }, { kind: p.turbine ? 'crane_pad' : 'yard', id: p.id, turbine: p.turbine || null, elevation_m: +p.elev.toFixed(2), set_by_hand: !!p.fixed, cut_m3: Math.round(p.cutM3), fill_m3: Math.round(p.fillM3) }); }
     d.receptors.forEach((r, i) => feat({ type: 'Point', coordinates: pt(r.x, r.z) }, { kind: 'dwelling', id: r.id, noise_dba: st.impact && st.impact.recs[i] ? +st.impact.recs[i].dB.toFixed(1) : null, flicker_h_yr: st.impact && st.impact.flicker[i] ? +st.impact.flicker[i].hours.toFixed(1) : null }));
     if (d.entrance) feat({ type: 'Point', coordinates: pt(d.entrance.x, d.entrance.z) }, { kind: 'entrance' });
     return { type: 'FeatureCollection', name: 'OZONE wind farm design', note: d.real ? 'WGS 84' : 'A generated site: coordinates are the site laid on a nominal origin (' + d.lat + ', ' + d.lon + '); local_x and local_z are metres east and south of the site centre.', features: F };
@@ -266,10 +400,16 @@
   }
 
   /* ------------------------------------------------------------------------------------------------ by hand */
-  const TOOL_NOTE = { orbit: 'Drag to turn, right-drag or Shift-drag to pan, wheel to zoom.', move: 'Click a machine, then click where it should stand.', add: 'Click the ground to stand a machine there.', remove: 'Click a machine to take it away.', dwelling: 'Click the ground to add a dwelling: it is given the dwelling setback and assessed for noise and flicker.', entrance: 'Click where the site is entered from the public road.' };
+  const TOOL_NOTE = { orbit: 'Drag to turn, right-drag or Shift-drag to pan, wheel to zoom.', move: 'Click a machine, then click where it should stand.', add: 'Click the ground to stand a machine there.', remove: 'Click a machine to take it away.', dwelling: 'Click the ground to add a dwelling: it is given the dwelling setback and assessed for noise and flicker.', entrance: 'Click where the site is entered from the public road.', grade: 'Click a pad to set its finished elevation, or a road to choose a station on it.', viewpoint: 'Click where the viewer stands.' };
   const nearest = (x, z) => { let b = -1, bd = 300; st.turbines.forEach((p, i) => { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = i; } }); return b; };
   view.onPick = (hit) => {
     const tool = st.tool, d = st.dem; if (!d || tool === 'orbit' || st.busy) return;
+    if (tool === 'viewpoint') return addView(hit.x, hit.z);
+    if (tool === 'grade') { const C = st.civil; if (!C) return toast('Design the roads and pads first (step 6).');
+      const pad = C.pads.concat(C.yard ? [C.yard] : []).find((p) => Site.inRing(p.corners, hit.x, hit.z)); st.tab = 'civil';
+      if (pad) { render(); const i = document.querySelector(`input[data-pad="${Civil.padKey(pad)}"]`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } return; }
+      let best = -1, bs = 0, bd = 80; C.roads.forEach((r, ri) => { for (let i = 0; i < r.s.length; i++) { const q = Math.hypot(r.x[i] - hit.x, r.z[i] - hit.z); if (q < bd) { bd = q; best = ri; bs = r.s[i]; } } });
+      if (best < 0) return toast('Click on a pad or on a road.'); st.road = best; st.profS = bs; render(); const c = document.querySelector('#tab .cps'); if (c) c.scrollIntoView({ block: 'center' }); return; }
     if (tool === 'move') { if (view.state.selected < 0) { view.state.selected = nearest(hit.x, hit.z); return render(); } const p = st.turbines[view.state.selected]; p.x = hit.x; p.z = hit.z; view.state.selected = -1; }
     else if (tool === 'add') st.turbines.push({ id: 'T' + (st.turbines.reduce((m, p) => Math.max(m, parseInt(String(p.id).slice(1), 10) || 0), 0) + 1), x: hit.x, z: hit.z });
     else if (tool === 'remove') { const i = nearest(hit.x, hit.z); if (i < 0) return; st.turbines.splice(i, 1); }
@@ -290,18 +430,32 @@
     for (const id of ['maxSlope', 'spA', 'spC', 'avoid', 'noiseLimit']) $(id).addEventListener('change', () => { if (!st.dem) return; st.build = Layout.buildable(st.dem, cfg(), st.machine); evaluate(); });
     $('overlay').onchange = (e) => { st.overlay = e.target.value; drawOverlay(); if ((st.overlay === 'noise' || st.overlay === 'vis') && !st.impact) toast('Run the assessment (step 7) to see this map.'); };
     $('vHome').onclick = () => view.home(); $('vPlan').onclick = () => view.plan();
-    $('tTrees').onchange = (e) => { view.state.showTrees = e.target.checked; }; $('tLabels').onchange = (e) => { view.state.showLabels = e.target.checked; }; $('tContours').onchange = (e) => { view.state.contour = e.target.checked ? 1 : 0; };
-    for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { st.tool = b.dataset.tool; view.state.selected = -1; for (const o of document.querySelectorAll('[data-tool]')) o.classList.toggle('on', o === b); $('toolNote').textContent = TOOL_NOTE[st.tool]; $('view').style.cursor = st.tool === 'orbit' ? '' : 'crosshair'; };
+    $('tTrees').onchange = (e) => { view.state.showTrees = e.target.checked; }; $('tLabels').onchange = (e) => { view.state.showLabels = e.target.checked; }; $('tContours').onchange = (e) => { view.state.contour = e.target.checked && !st.looking ? 1 : 0; }; $('tHull').onchange = (e) => { view.state.showHull = e.target.checked; };
+    $('vHome').addEventListener('click', () => look(false)); $('vPlan').addEventListener('click', () => look(false));
+    $('clearGrades').onclick = () => { if (!Object.keys(st.over.pads).length && !Object.keys(st.over.roads).length) return toast('No elevation is set by hand.'); st.over = { pads: {}, roads: {} }; regrade(); };
+    // viewpoints
+    $('vpLens').append(el('option', { value: '', text: 'Other' }), ...Viewpoint.LENSES.map((l) => el('option', { value: l.id, text: l.name })));
+    $('vpSel').onchange = (e) => { st.vpi = +e.target.value; vpChanged(); render(); };
+    $('vpFrom').onchange = (e) => { const r = st.dem && st.dem.receptors[+e.target.value]; if (e.target.value === '' || !r) return; addView(r.x, r.z, r.name); };
+    const vpSet = (id, key, read) => $(id).addEventListener('change', (e) => { const v = curVp(); if (!v) return; Object.assign(v, Viewpoint.make({ ...v, [key]: read(e.target) })); vpChanged(); });
+    vpSet('vpName', 'name', (i) => i.value.trim() || 'Viewpoint'); vpSet('vpEye', 'eye', (i) => +i.value); vpSet('vpBearing', 'bearing', (i) => +i.value); vpSet('vpPitch', 'pitch', (i) => +i.value); vpSet('vpFov', 'hfov', (i) => +i.value); vpSet('vpAspect', 'aspect', (i) => +i.value); vpSet('vpClear', 'clearing', (i) => +i.value); vpSet('vpCanopy', 'canopy', (i) => i.checked);
+    $('vpLens').onchange = (e) => { const l = Viewpoint.LENSES.find((q) => q.id === e.target.value), v = curVp(); if (!l || !v) return; v.hfov = l.hfov; vpChanged(); };
+    $('vpAim').onclick = () => { const v = curVp(); if (!v) return; if (!st.turbines.length) return toast('Place turbines first (step 5).'); const a = Viewpoint.aim(st.dem, st.turbines, st.machine, v); v.bearing = a.bearing; v.pitch = a.pitch; if (a.spread + 8 > v.hfov) toast(`The turbines span ${f0(a.spread)}° from here: wider than this ${f0(v.hfov)}° view. Choose a wider lens to take them all in.`); vpChanged(); };
+    $('vpLook').onclick = () => { look(!st.looking); if (st.tab === 'views') render(); }; $('vpExit').onclick = () => { look(false); if (st.tab === 'views') render(); };
+    $('vpShot').onclick = () => { const v = curVp(); if (v) downloadURL(v.id + '-rendering.jpg', capture(v, 2400)); };
+    $('vpDel').onclick = () => { const v = curVp(); if (!v) return; st.views.splice(st.vpi, 1); delete st.viewRes[v.id]; delete st.shots[v.id]; st.vpi = Math.min(st.vpi, st.views.length - 1); look(false); vpChanged(); render(); };
+    addEventListener('resize', frameRect);
+    for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { st.tool = st.tool === b.dataset.tool ? 'orbit' : b.dataset.tool; view.state.selected = -1; for (const o of document.querySelectorAll('[data-tool]')) o.classList.toggle('on', o.dataset.tool === st.tool); $('toolNote').textContent = TOOL_NOTE[st.tool]; $('view').style.cursor = st.tool === 'orbit' ? '' : 'crosshair'; };
     $('impBtn').onclick = () => (st.dem ? $('impFile').click() : toast('Make or read a site first.')); $('impFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => importFile(f)); };
     $('fileBtn').onclick = () => { $('fileMenu').hidden = !$('fileMenu').hidden; }; document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu')) $('fileMenu').hidden = true; });
     $('projFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => openProject(f)); };
     $('fileMenu').onclick = (e) => { const a = e.target.dataset.act; if (!a) return; $('fileMenu').hidden = true; if (a === 'open') return $('projFile').click(); if (!st.dem) return toast('There is no site yet.');
-      if (a === 'save') download('wind-farm.o3wind', JSON.stringify(project())); else if (a === 'geojson') download('wind-farm-design.geojson', JSON.stringify(geojson(), null, 1), 'application/geo+json'); else if (a === 'csv') { if (!st.energy) return toast('There is no layout yet.'); download('turbines.csv', csv(), 'text/csv'); } else if (a === 'report') report(); };
+      if (a === 'save') download('wind-farm.o3wind', JSON.stringify(project())); else if (a === 'gis') exportGIS(); else if (a.startsWith('dwg')) drawings(a); else if (a === 'geojson') download('wind-farm-design.geojson', JSON.stringify(geojson(), null, 1), 'application/geo+json'); else if (a === 'csv') { if (!st.energy) return toast('There is no layout yet.'); download('turbines.csv', csv(), 'text/csv'); } else if (a === 'report') report(); };
     machineChanged(); view.setSun(48, 215); view.start();
     fetch('structures/index.json').then((r) => r.json()).then((j) => { const def = (j.models || []).find((s) => s.id === 'wind_turbine'); return view.loadModel('structures/wind_turbine_lod1.glb', St, def && def.colors); }).catch((e) => { console.error(e); toast('The turbine model could not be read: ' + (e.message || e)); });
     guard(makeSite);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  st.api = { makeSite, runAll, runLayout, runCivil, runImpact, project, geojson, csv, view, drawOverlay, render };
+  st.api = { makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, project, geojson, csv, view, drawOverlay, render };
   init();
 })();

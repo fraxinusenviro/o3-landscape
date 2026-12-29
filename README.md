@@ -94,6 +94,23 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.7.0: Wind Farm Simulator, design detail
+
+- **Elevations by hand.** Type the finished elevation of any crane pad, or hold a road's grade line at control points:
+  drag them on the profile, type them, or hold a whole length between two stations. The works are graded again on the
+  same alignment at once; a road that ends at a pad, and every road that joins it, follows.
+- **Daylight lines.** The top of every cut and the toe of every fill, found by running the side slope out to the ground,
+  on the plan, in the 3D view and in the quantities; a cross-section at any station of any road.
+- **Drawings.** A general arrangement, a plan view series at a chosen scale, plan and profile sheets for every road and a
+  quantities sheet, as A3 sheets that print to PDF (Project menu).
+- **Export for OZONE GIS.** The design as a zip of GeoJSON layers, one geometry type to a layer, with a manifest.
+- **Viewpoints** (step 8). What one person sees from one place: a camera with an eye height, bearing, lens and frame; for
+  each machine, how much of the tower and rotor is seen and whether terrain or forest hides the rest; a wireline; and the
+  3D view looked through the same camera, with the forest canopy as a solid and the Earth's curvature allowed for. Each
+  viewpoint has a figure sheet.
+- Fixed: sight lines allowed for the Earth's curvature with the wrong sign, so a far turbine was a little more visible
+  than it should have been (by a little under a metre of ground at 5 km).
+
 ### 3.6.2
 
 - Pigeon City fills the screen when it is opened from the home screen of an iPhone held upright: iOS left a dark band along the bottom, as tall as the status bar.

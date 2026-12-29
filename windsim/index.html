@@ -28,11 +28,14 @@
     <label class="chk"><input id="tTrees" type="checkbox" checked /> Forest</label>
     <label class="chk"><input id="tLabels" type="checkbox" checked /> Labels</label>
     <label class="chk"><input id="tContours" type="checkbox" checked /> Contours</label>
+    <label class="chk" title="The forest as the visibility analysis takes it: the canopy height model as a solid surface"><input id="tHull" type="checkbox" /> Canopy surface</label>
     <span class="grow"></span>
     <div class="menu"><button id="fileBtn" type="button" aria-haspopup="true">Project ▾</button>
       <div id="fileMenu" hidden>
         <button data-act="save" type="button">Save project (.o3wind)</button><button data-act="open" type="button">Open project…</button><hr />
-        <button data-act="geojson" type="button">Export design (GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><button data-act="report" type="button">Report (print or PDF)</button>
+        <button data-act="gis" type="button">Export to OZONE GIS (layers, .zip)</button><button data-act="geojson" type="button">Export design (one GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><hr />
+        <button data-act="dwgAll" type="button">Drawing set (every sheet)</button><button data-act="dwgPlan" type="button">Plan view series</button><button data-act="dwgProfiles" type="button">Plan and profile sheets</button><button data-act="dwgViews" type="button">Viewpoint figures</button><hr />
+        <button data-act="report" type="button">Report (print or PDF)</button>
       </div></div>
     <small id="version"></small>
   </header>
@@ -101,12 +104,37 @@
       <label>Running width (m) <input id="cWidth" type="number" value="5" min="4" max="8" step="0.5" /></label>
       <label>Crane pad, length × width (m) <span class="two"><input id="cPadL" type="number" value="55" min="30" max="90" /><input id="cPadW" type="number" value="35" min="20" max="60" /></span></label>
       <button id="runCivil" type="button">Design roads and pads</button>
+      <div class="seg wide tools" role="group" aria-label="Finished elevations by hand"><button data-tool="grade" type="button">Set a finished elevation: click a pad or a road</button></div>
+      <p class="hint">A pad is then levelled at the elevation you give, and a road's grade line held at the stations you give: under Civil, on the right. The alignment stays; the grades, the daylight lines and the quantities follow at once.</p>
+      <button id="clearGrades" type="button">Clear every elevation set by hand</button>
+      <label>Plan sheets at 1: <select id="dwgScale"><option value="2500">2,500</option><option value="5000" selected>5,000</option><option value="10000">10,000</option></select></label>
     </details>
 
     <details><summary><i>7</i> Noise, visibility, flicker</summary>
       <label>Visibility of <select id="visTarget"><option value="tip">Blade tip</option><option value="hub">Hub</option></select></label>
       <label class="chk"><input id="visCanopy" type="checkbox" checked /> Forest screens the view</label>
       <button id="runImpact" type="button">Run the assessment</button>
+    </details>
+
+    <details><summary><i>8</i> Viewpoints</summary>
+      <label>Viewpoint <select id="vpSel"></select></label>
+      <div class="seg wide tools" role="group" aria-label="Add a viewpoint"><button data-tool="viewpoint" type="button">Add one: click where the viewer stands</button></div>
+      <label>Or at a dwelling <select id="vpFrom"></select></label>
+      <div id="vpBox" hidden>
+        <label>Name <input id="vpName" type="text" maxlength="60" /></label>
+        <label>Eye height (m) <input id="vpEye" type="number" value="1.7" min="0.5" max="100" step="0.1" /></label>
+        <label>Looking towards (° from north) <input id="vpBearing" type="number" value="0" min="0" max="360" step="1" /></label>
+        <label>Pitch (°, up is positive) <input id="vpPitch" type="number" value="0" min="-30" max="45" step="0.5" /></label>
+        <label>Lens <select id="vpLens"></select></label>
+        <label>Field of view (°, horizontal) <input id="vpFov" type="number" value="39.6" min="10" max="120" step="0.1" /></label>
+        <label>Frame <select id="vpAspect"><option value="1.5">3 : 2</option><option value="1.7778">16 : 9</option><option value="2" selected>2 : 1</option><option value="3">3 : 1</option></select></label>
+        <label>Clearing round the viewer (m) <input id="vpClear" type="number" value="25" min="0" max="500" step="5" /></label>
+        <label class="chk"><input id="vpCanopy" type="checkbox" checked /> Forest screens the view</label>
+        <button id="vpAim" type="button">Aim at the turbines</button>
+        <button id="vpLook" class="primary" type="button">Look from here</button>
+        <button id="vpDel" type="button">Remove this viewpoint</button>
+      </div>
+      <p class="hint">The view of one person: the place, the eye height, the direction and the field of view of a camera lens, drawn in true perspective with the forest canopy screening it. Results are under Views.</p>
     </details>
     <p class="hint foot">Preliminary design, for comparing layouts. Generic machines, a screening wind model and typical transport criteria: see the notes in each result.</p>
   </aside>
@@ -117,6 +145,7 @@
     <div id="tab"></div>
   </aside>
 
+  <div id="vpFrame" hidden><span id="vpCaption"></span><span class="grow"></span><button id="vpShot" type="button">Save the picture</button><button id="vpExit" type="button">Leave the view</button></div>
   <div id="legend"></div>
   <div id="status" role="status" hidden></div>
   <div id="toast" role="alert" hidden></div>
@@ -132,6 +161,9 @@
   <script src="windsim/layout.js"></script>
   <script src="windsim/civil.js"></script>
   <script src="windsim/impact.js"></script>
+  <script src="windsim/viewpoint.js"></script>
+  <script src="windsim/gisout.js"></script>
+  <script src="windsim/drawings.js"></script>
   <script src="windsim/view.js"></script>
   <script src="windsim/windsim.js"></script>
 </body>

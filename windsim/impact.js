@@ -29,11 +29,12 @@
   /**
    * The line from (x0, z0) at height y0 to (x1, z1) at height y1 (both above sea level) against the ground between:
    * → { clear, over (m, the most the ground, with the canopy if asked, rises above the line; negative when clear), at (0…1) }
+   * clear (m): the canopy within this distance of the first point is not counted (a viewer standing in a clearing).
    */
-  function sight(dem, x0, y0, z0, x1, y1, z1, canopy) {
-    const d = Math.hypot(x1 - x0, z1 - z0), steps = Math.max(4, Math.min(160, Math.ceil(d / (dem.cell * 0.9)))); let over = -Infinity, at = 0;
-    for (let q = 1; q < steps; q++) { const t = q / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; let g = Site.height(dem, x, z) + (canopy ? Site.sample(dem, dem.canopy, x, z) : 0);
-      g -= (d * t) * (d * (1 - t)) / (2 * EARTH); const o = g - (y0 + (y1 - y0) * t); if (o > over) { over = o; at = t; } }
+  function sight(dem, x0, y0, z0, x1, y1, z1, canopy, clear) {
+    const d = Math.hypot(x1 - x0, z1 - z0), steps = Math.max(4, Math.min(160, Math.ceil(d / (dem.cell * 0.9)))), cl = clear || 0; let over = -Infinity, at = 0;
+    for (let q = 1; q < steps; q++) { const t = q / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; let g = Site.height(dem, x, z) + (canopy && d * t > cl ? Site.sample(dem, dem.canopy, x, z) : 0);
+      g += (d * t) * (d * (1 - t)) / (2 * EARTH); const o = g - (y0 + (y1 - y0) * t); if (o > over) { over = o; at = t; } } // the Earth bulges between the two ends
     return { clear: over <= 0, over, at, d };
   }
 
@@ -106,5 +107,5 @@
     return out;
   }
 
-  return { NOISE, sight, level, noiseAt, noiseGrid, noiseAtReceptors, visibility, visibilityAtReceptors, sun, flicker };
+  return { NOISE, EARTH, sight, level, noiseAt, noiseGrid, noiseAtReceptors, visibility, visibilityAtReceptors, sun, flicker };
 });

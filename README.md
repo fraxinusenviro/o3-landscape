@@ -111,6 +111,10 @@ the square where you stand and opens it.
 - Fixed: sight lines allowed for the Earth's curvature with the wrong sign, so a far turbine was a little more visible
   than it should have been (by a little under a metre of ground at 5 km).
 
+### 3.6.3
+
+- What is told of an old stone when it is found in Pigeon City stands clear of the button under it, and of **Talk**, a dare and the radar's words, on tablets and phones.
+
 ### 3.6.2
 
 - Pigeon City fills the screen when it is opened from the home screen of an iPhone held upright: iOS left a dark band along the bottom, as tall as the status bar.

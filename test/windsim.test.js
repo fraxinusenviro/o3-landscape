@@ -217,6 +217,18 @@ test('mapped water sorted into constraints, and the parcels the works stand on',
   assert.deepEqual(H.map((h) => [h.pid, h.works.join(' ')]), [['40001', 'T1 R1'], ['40002', 'R1'], [null, 'T1 R1']], 'the hole and the ground beyond the fabric are on no parcel');
 });
 
+test('mapped buildings and roads: dwellings, and an entrance on the public road that reaches the machines', () => {
+  const sq = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
+  assert.deepEqual(Site.buildingPts([{ t: 'point', pts: [[5, 6]] }, { t: 'polygon', rings: [sq(100, 100, 20)] }, { t: 'line', pts: [[0, 0], [1, 1]] }]), [[5, 6], [110, 110]]);
+  assert.equal(Site.thin([[10, 10], [20, 20], [300, 10], [-10, 10]], 250).length, 3); const al = Site.along([[[0, 0], [100, 0], [100, 100]]], 50); assert.deepEqual(al, [[0, 0], [50, 0], [100, 0], [100, 50]]);
+  // a lake from the north edge to the south divides the site: the entrance goes to the side with more machines
+  const d = flat(3000, 121, 100); d.constraints = [Site.layer('waterbody', [{ t: 'polygon', rings: [[[-100, -1500], [100, -1500], [100, 1500], [-100, 1500]]] }])];
+  const C = Civil.criteria(T), prep = Site.prepare(d), tur = [{ id: 'T1', x: -800, z: 0 }, { id: 'T2', x: -900, z: 400 }, { id: 'T3', x: 800, z: 0 }], roadW = Site.along([[[-1300, -1400], [-1300, 1400]]], 60), roadE = Site.along([[[1300, -1400], [1300, 1400]]], 60);
+  const e = Civil.entranceFor(d, prep, C, tur, roadE.concat(roadW)); assert.equal(e.reaches, 2); assert.equal(e.x, -1300); assert.ok(Math.abs(e.z - 200) < 150, 'abreast of the machines it serves');
+  assert.equal(Civil.entranceFor(d, prep, C, tur, roadE).reaches, 1); assert.equal(Civil.entranceFor(d, prep, C, tur, [[0, 0], [5000, 0]]), null, 'not in the lake, not off the site');
+  const civ = Civil.design({ dem: d, turbines: tur, turbine: T, entrance: e, criteria: C, prep }); assert.deepEqual(civ.unreached, ['P3']);
+});
+
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {
   const html = read('windsim/index.html'), sw = read('sw.js'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(html.includes('<base href="../" />'));

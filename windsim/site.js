@@ -283,7 +283,8 @@
    * The published map layers a real site starts from: water (as constraints) and property parcels (for the land the
    * works stand on). Nova Scotia so far: the Hydrographic Network (NSHN) and the Property Records Database (NSPRD). */
   const NSHN = 'https://nsgiwa.novascotia.ca/arcgis/rest/services/WTR/WTR_NSHN_UT83/MapServer/';
-  const MAPPED = [{ id: 'ns', name: 'Nova Scotia', box: [-66.5, 43.3, -59.6, 47.1], water: [{ url: NSHN + '1', name: 'NSHN lines' }, { url: NSHN + '16', name: 'NSHN wet features' }], parcels: { url: 'https://nsgiwa2.novascotia.ca/arcgis/rest/services/PLAN/PLAN_NSPRD_WM84/MapServer/0', id: 'PID', name: 'NSPRD' }, credit: '© Province of Nova Scotia (NSHN, NSPRD)' }];
+  const MAPPED = [{ id: 'ns', name: 'Nova Scotia', box: [-66.5, 43.3, -59.6, 47.1], water: [{ url: NSHN + '1', name: 'NSHN lines' }, { url: NSHN + '16', name: 'NSHN wet features' }],
+    buildings: { urls: [2, 3, 4].map((i) => 'https://nsgiwa.novascotia.ca/arcgis/rest/services/BASE/BASE_NSTDB_10k_Buildings_WM84/MapServer/' + i), name: 'NSTDB' }, roads: { urls: [6, 7].map((i) => 'https://nsgiwa.novascotia.ca/arcgis/rest/services/TRNS/TRNS_NSRN_Roads_WM84/MapServer/' + i), name: 'NSRN', isPrivate: (a) => a.OWNER === 'P' }, parcels: { url: 'https://nsgiwa2.novascotia.ca/arcgis/rest/services/PLAN/PLAN_NSPRD_WM84/MapServer/0', id: 'PID', name: 'NSPRD' }, credit: '© Province of Nova Scotia (NSHN, NSPRD)' }];
   const mappedAt = (lat, lon) => MAPPED.find((m) => lon >= m.box[0] && lon <= m.box[2] && lat >= m.box[1] && lat <= m.box[3]) || null;
   /**
    * Hydrography sorted into the three constraints. An area is a wetland if its description says swamp, bog, marsh or fen,
@@ -297,6 +298,12 @@
       else if (p.t === 'line' && String(a.LINE_CLASS == null ? 1 : a.LINE_CLASS) !== '2') out.watercourse.push({ t: 'line', pts: p.pts, name, desc }); }
     return out;
   }
+  /** Mapped buildings as points: a footprint by the middle of its ring. parts: toLocal() output. → [[x, z], …] */
+  const buildingPts = (parts) => parts.map((p) => (p.t === 'point' ? p.pts[0] : p.t === 'polygon' ? [p.rings[0].reduce((s, c) => s + c[0], 0) / p.rings[0].length, p.rings[0].reduce((s, c) => s + c[1], 0) / p.rings[0].length] : null)).filter(Boolean);
+  /** One point for each `cell`-metre square that holds any: the places noise and flicker are worked out at when every building would be too many. */
+  function thin(pts, cell) { const seen = new Map(); for (const p of pts) { const k = Math.floor(p[0] / cell) + ':' + Math.floor(p[1] / cell); if (!seen.has(k)) seen.set(k, p); } return [...seen.values()]; }
+  /** Points every `step` metres along lines. */
+  function along(lines, step) { const out = []; for (const pts of lines) { let carry = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!i || !L) continue; for (let s = carry; s < L; s += step) out.push([a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]); carry = (carry - L) % step; if (carry < 0) carry += step; } } return out; }
   const ringArea = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return Math.abs(a) / 2; };
   /** Parcels from toLocal() parts: one entry per parcel number, its pieces together. [{ pid, rings: [[ring, …holes], …], bb, ha }] */
   function parcelsFrom(parts, idField) {
@@ -317,5 +324,5 @@
     return [...hit.values()].sort((a, b) => (a.pid == null) - (b.pid == null) || b.works.length - a.works.length || String(a.pid).localeCompare(String(b.pid)));
   }
 
-  return { mappedAt, sortWater, parcelsFrom, parcelsUnder, fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
+  return { buildingPts, thin, along, mappedAt, sortWater, parcelsFrom, parcelsUnder, fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
 });

@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.11.0: Wind Farm Simulator, mapped buildings, public roads and the entrance
+
+- **Buildings and public roads.** Mapped buildings (NSTDB) are read with the water and each is taken as a dwelling: a
+  600 m setback to begin with, and a place where noise and flicker are worked out (one for every 250 m square that
+  holds any, when there are many). The map does not say which buildings are homes. Public roads (NSRN) are read as the
+  road setback, and the site entrance is put on one: where a road can reach the most turbines without crossing water,
+  wetland or the ground round a building. An entrance placed by hand is kept.
+
 ### 3.10.0: Wind Farm Simulator, mapped water and property parcels
 
 - **A real site in Nova Scotia starts from its mapped water.** Watercourses, wetlands and waterbodies are read from the

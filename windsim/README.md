@@ -108,7 +108,11 @@ construction.
 For a real site in Nova Scotia the page reads, for the site square: the Hydrographic Network (NSHN) lines and wet
 areas, sorted into **watercourses** (single lines; the banks of lakes and two-line rivers are left to their areas),
 **wetlands** (swamp, bog, marsh, fen) and **waterbodies** (every other wet area), each a hard constraint with a 30 m
-buffer to begin with; and, when asked in step 4, the Property Records Database (NSPRD) parcels. The Land tab then lists
+buffer to begin with; the topographic buildings (NSTDB), every one taken as a dwelling because the map does not
+classify most of them (switch the layer off, or import the real dwellings, where that is too cautious); the public
+roads (NSRN, private ones left out), which give the road setback and the places the site entrance may be (`Civil.entranceFor`:
+the point on a public road from which the most turbines can be reached without crossing what roads may not cross,
+and of those the nearest to them); and, when asked in step 4, the Property Records Database (NSPRD) parcels. The Land tab then lists
 the parcels under the works: a parcel counts if it holds a turbine's base or any of the circle of its blade tips, a
 pad, or a road centreline or the edge of its earthworks. The parcel fabric is an index to the registry, not a survey:
 a boundary can be metres out, so a machine near one needs the surveyed line. Other provinces: import the layers.

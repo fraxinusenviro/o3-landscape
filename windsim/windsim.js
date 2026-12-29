@@ -81,6 +81,8 @@
   }
   async function runCivil() {
     if (!st.turbines.length) return toast('Place turbines first (step 5).');
+    // the entrance, unless it was put somewhere by hand, is where a mapped public road best serves the machines
+    const pubs = st.dem.constraints.filter((L) => L.mapped && L.cat === 'road' && L.on !== false); if (pubs.length && !(st.dem.entrance && st.dem.entrance.byHand)) { const e = Civil.entranceFor(st.dem, st.build.prep, crit(), st.turbines, Site.along(pubs.flatMap((L) => L.features.map((f) => f.pts)), 60)); if (e) { st.dem.entrance = { x: e.x, z: e.z, auto: true, reaches: e.reaches }; markers(); } }
     await step('Routing roads and levelling pads…', () => { st.civil = Civil.design({ dem: st.dem, turbines: st.turbines, turbine: st.machine, entrance: st.dem.entrance, criteria: crit(), prep: st.build.prep, overrides: st.over }); });
     // what was set by hand belongs to a turbine's pad and to the road that ends there: kept where that still exists
     const keys = new Set(st.civil.pads.concat(st.civil.yard ? [st.civil.yard] : []).map(Civil.padKey)); let lost = 0;
@@ -131,7 +133,7 @@
       for (const L of d.constraints) { if (L.on === false) continue; const col = L.color || '#eb6263'; names.push([L.features.some((f) => f.t !== 'line') ? col : 'line:' + col, L.name]); ctx.strokeStyle = col; ctx.fillStyle = col;
         for (const f of L.features) { if (f.t === 'polygon') { ctx.beginPath(); for (const r of f.rings) { r.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.closePath(); } ctx.globalAlpha = 0.32; ctx.fill('evenodd'); ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.stroke(); }
           else if (f.t === 'line') { ctx.beginPath(); f.pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.lineWidth = L.cat === 'road' ? 5 : 3.5; ctx.stroke(); }
-          else for (const p of f.pts) { ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), 7, 0, 6.3); ctx.fill(); if (L.buffer > 0) { ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), L.buffer * k, 0, 6.3); ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); } } } }
+          else for (const p of f.pts) { const many = L.features.length > 60; ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), many ? 4 : 7, 0, 6.3); ctx.fill(); if (L.buffer > 0 && !many) { ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), L.buffer * k, 0, 6.3); ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); } } } }
       if (st.showParcels && d.parcels) { const hit = new Set(parcelsHit().map((h) => h.pid)), ring = (q) => { ctx.beginPath(); for (const rings of q.polys) for (const r of rings) { r.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.closePath(); } };
         ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.75; for (const q of d.parcels) if (!hit.has(q.pid)) { ring(q); ctx.stroke(); } ctx.globalAlpha = 1;
         ctx.font = `600 ${Math.max(11, W / 150)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -170,7 +172,7 @@
     const box = $('layers'); box.replaceChildren(el('div', { class: 'layer head' }, el('span'), el('span', { text: 'Layer' }), el('span', { text: 'Kind' }), el('span', { text: 'Buffer m' })));
     if (!st.dem.constraints.length) box.append(el('p', { class: 'hint', text: 'No constraints yet. Read or import the mapped ones for this place below.' }));
     const changed = (L) => { L.rev = (L.rev || 0) + 1; st.build = Layout.buildable(st.dem, cfg(), st.machine); invalidate('layout'); evaluate(); };
-    const M = mapped(); $('mapBox').hidden = !M; if (M) { $('getWater').textContent = (st.dem.constraints.some((L) => L.mapped) ? 'Read again: ' : 'Read ') + 'mapped watercourses, wetlands and waterbodies'; $('getParcels').textContent = st.dem.parcels ? `Property parcels (${M.parcels.name}): ${st.dem.parcels.length} read. Read again` : `Read property parcels (${M.parcels.name})`; $('showParcelsBox').hidden = !st.dem.parcels; $('showParcels').checked = !!st.showParcels; }
+    const M = mapped(); $('mapBox').hidden = !M; if (M) { $('getWater').textContent = (st.dem.constraints.some((L) => L.mapped) ? 'Read again: ' : 'Read ') + 'mapped water, buildings and public roads'; $('getParcels').textContent = st.dem.parcels ? `Property parcels (${M.parcels.name}): ${st.dem.parcels.length} read. Read again` : `Read property parcels (${M.parcels.name})`; $('showParcelsBox').hidden = !st.dem.parcels; $('showParcels').checked = !!st.showParcels; }
     for (const L of st.dem.constraints) box.append(el('div', { class: 'layer', style: '--c:' + (L.color || '#eb6263') },
       el('input', { type: 'checkbox', checked: L.on !== false, 'aria-label': 'Use ' + L.name, onchange: (e) => { L.on = e.target.checked; changed(L); } }), el('b', { text: L.name, title: L.name + ' · ' + L.features.length + ' features' }),
       el('select', { 'aria-label': 'Kind', onchange: (e) => { L.kind = e.target.value; changed(L); } }, ['hard', 'soft'].map((k) => el('option', { value: k, selected: L.kind === k, text: k === 'hard' ? 'Hard' : 'Soft' }))),
@@ -205,8 +207,14 @@
     const parts = []; for (const w of M.water) parts.push(...await step(`Reading ${w.name} (${M.name})…`, () => features(w.url, () => {})));
     const W = Site.sortWater(parts); d.constraints = d.constraints.filter((L) => !L.mapped); let n = 0;
     for (const cat of ['watercourse', 'wetland', 'waterbody']) { if (!W[cat].length) continue; const L = Site.layer(cat, W[cat], { mapped: true, imported: true, credit: M.credit }); L.name += ' (' + M.water[0].name.split(' ')[0] + ')'; d.constraints.push(L); n += W[cat].length; }
-    drawLayers(); st.build = Layout.buildable(d, cfg(), st.machine); invalidate('layout'); evaluate();
-    toast(n ? `${W.watercourse.length} watercourses, ${W.wetland.length} wetlands and ${W.waterbody.length} waterbodies added as constraints. ${M.credit}` : 'No mapped water falls on this site.');
+    // buildings, each taken as a dwelling (the map does not say which are); the public roads, which the entrance is put on
+    let nb = 0, nr = 0; d.receptors = d.receptors.filter((r) => !r.mapped);
+    if (M.buildings) { const bp = []; for (const u of M.buildings.urls) bp.push(...await step(`Reading buildings (${M.buildings.name})…`, () => features(u, () => {}))); const pts = Site.buildingPts(bp); nb = pts.length;
+      if (nb) { const L = Site.layer('dwelling', pts.map((p) => ({ t: 'point', pts: [p] })), { mapped: true, imported: true }); L.name = `Buildings (${M.buildings.name}), taken as dwellings`; d.constraints.push(L); const rep = Site.thin(pts, nb > 150 ? 250 : 1); for (const p of rep) d.receptors.push({ id: 'R' + (d.receptors.length + 1), name: (rep.length < nb ? 'Buildings near ' : 'Building ') + (d.receptors.length + 1), x: p[0], z: p[1], mapped: true }); } }
+    if (M.roads) { const rp = []; for (const u of M.roads.urls) rp.push(...await step(`Reading roads (${M.roads.name})…`, () => features(u, () => {}))); const pub = rp.filter((p) => p.t === 'line' && !M.roads.isPrivate(p.props || {})); nr = pub.length;
+      if (nr) { const L = Site.layer('road', pub.map((p) => ({ t: 'line', pts: p.pts, name: (p.props || {}).STREET || null })), { mapped: true, imported: true }); L.name = `Public roads (${M.roads.name})`; d.constraints.push(L); } }
+    drawLayers(); markers(); st.build = Layout.buildable(d, cfg(), st.machine); invalidate('layout'); evaluate();
+    toast(n + nb + nr ? `Read as constraints: ${W.watercourse.length} watercourses, ${W.wetland.length} wetlands, ${W.waterbody.length} waterbodies, ${nb} buildings (taken as dwellings) and ${nr} public road segments. ${M.credit}` : 'Nothing mapped falls on this site.');
   }
   async function fetchParcels() {
     const d = st.dem, M = mapped(); if (!M) return toast('Property parcels are read for real sites in Nova Scotia (NSPRD).');
@@ -539,7 +547,7 @@
     else if (tool === 'add') st.turbines.push({ id: 'T' + (st.turbines.reduce((m, p) => Math.max(m, parseInt(String(p.id).slice(1), 10) || 0), 0) + 1), x: hit.x, z: hit.z });
     else if (tool === 'remove') { const i = nearest(hit.x, hit.z); if (i < 0) return; st.turbines.splice(i, 1); }
     else if (tool === 'dwelling') { const r = { id: 'R' + (d.receptors.length + 1), name: 'Dwelling ' + (d.receptors.length + 1), x: hit.x, z: hit.z }; d.receptors.push(r); let L = d.constraints.find((l) => l.cat === 'dwelling'); if (!L) { L = Site.layer('dwelling', []); d.constraints.push(L); drawLayers(); } L.features.push({ t: 'point', pts: [[hit.x, hit.z]] }); L.rev = (L.rev || 0) + 1; st.build = Layout.buildable(d, cfg(), st.machine); }
-    else if (tool === 'entrance') d.entrance = { x: hit.x, z: hit.z };
+    else if (tool === 'entrance') d.entrance = { x: hit.x, z: hit.z, byHand: true };
     st.layoutInfo = null; invalidate('layout'); evaluate();
   };
 

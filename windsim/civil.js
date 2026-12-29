@@ -331,5 +331,21 @@
     return measure(dem, C, t, ctx.turbines || [], pads, yard, roads, civ.unreached || [], civ.entrance);
   }
 
-  return { criteria, design, regrade, measure, padFor, platform, padDaylight, catchPoint, section, massHaul, gradeAt, padKey, routingFields, cheapest, simplify, fillet, align, station, gradeLine, road, nearestOn };
+  /**
+   * Where to come in from the public road. Of the places offered (points on a public road), the one from which a road
+   * can reach the most turbines without crossing what roads may not cross (water, wetland, the ground round a dwelling),
+   * and among those the nearest to the turbines it reaches. A lake can leave no single entrance that serves every
+   * machine: the rest are reported unreached. candidates: [[x, z], …]. → { x, z, reaches, of } or null
+   */
+  function entranceFor(dem, prep, C, turbines, candidates) {
+    const F = routingFields(dem, prep, C), n = dem.n, comp = new Int32Array(n * n).fill(-1); let nc = 0;
+    for (let s = 0; s < n * n; s++) { if (comp[s] >= 0 || F.block[s]) continue; const st = [s]; comp[s] = nc; while (st.length) { const k = st.pop(), i = k % n, j = (k / n) | 0; for (let m = 0; m < 8; m++) { const a = i + MOVES[m][0], b = j + MOVES[m][1]; if (a < 1 || b < 1 || a >= n - 1 || b >= n - 1) continue; const q = a + n * b; if (comp[q] < 0 && !F.block[q]) { comp[q] = nc; st.push(q); } } } nc++; }
+    // a turbine stands on ground its pad was allowed: take the component of the nearest free cell
+    const near = (x, z) => { const k = Site.cellOf(dem, x, z); if (comp[k] >= 0) return comp[k]; const i = k % n, j = (k / n) | 0; for (let r = 1; r <= 4; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < n && q < n && comp[p + n * q] >= 0) return comp[p + n * q]; } return -1; };
+    const tc = turbines.map((t) => near(t.x, t.z)); let best = null;
+    for (const [x, z] of candidates) { if (!Site.inside(dem, x, z, 160)) continue; const c = comp[Site.cellOf(dem, x, z)]; if (c < 0) continue; let reaches = 0, d = 0; turbines.forEach((t, i) => { if (tc[i] === c) { reaches++; d += Math.hypot(t.x - x, t.z - z); } });
+      if (!reaches) continue; if (!best || reaches > best.reaches || (reaches === best.reaches && d < best.d)) best = { x, z, reaches, of: turbines.length, d }; }
+    return best;
+  }
+  return { entranceFor, criteria, design, regrade, measure, padFor, platform, padDaylight, catchPoint, section, massHaul, gradeAt, padKey, routingFields, cheapest, simplify, fillet, align, station, gradeLine, road, nearestOn };
 });

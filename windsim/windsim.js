@@ -179,12 +179,21 @@
       el('input', { type: 'number', value: L.buffer || 0, min: 0, max: 3000, step: 10, 'aria-label': 'Buffer, metres', onchange: (e) => { L.buffer = Math.max(0, +e.target.value || 0); L.prefer = Math.max(L.prefer || 0, L.buffer); changed(L); } })));
   }
   async function importFile(file) {
-    const ext = (file.name.split('.').pop() || '').toLowerCase(), cat = $('impCat').value, d = st.dem; let gj;
+    const cat = $('impCat').value, d = st.dem, gj = await readSpatial(file);
+    const parts = Geo.flatten(gj); if (!parts.length) throw new Error('No features were found in ' + file.name);
+    return importParts(file, parts, cat, d);
+  }
+  /** A spatial file as GeoJSON: GeoJSON, KML, GPX, a zipped shapefile, or a CSV of points. */
+  async function readSpatial(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase(); let gj;
+    if (ext === 'csv') return Geo.csvToGeoJSON(await file.text());
     if (ext === 'zip') { await script('https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js'); const r = await self.shp(await file.arrayBuffer()); gj = Array.isArray(r) ? { type: 'FeatureCollection', features: r.flatMap((c) => c.features) } : r; }
     else if (ext === 'kml') gj = Geo.kmlToGeoJSON(new DOMParser().parseFromString(await file.text(), 'application/xml'));
     else if (ext === 'gpx') gj = Geo.gpxToGeoJSON(new DOMParser().parseFromString(await file.text(), 'application/xml'));
     else gj = JSON.parse(await file.text());
-    const parts = Geo.flatten(gj); if (!parts.length) throw new Error('No features were found in ' + file.name);
+    return gj;
+  }
+  function importParts(file, parts, cat, d) {
     const first = parts[0], c0 = first.t === 'point' ? first.c : first.t === 'line' ? first.c[0] : first.c[0][0], lonlat = Math.abs(c0[0]) <= 180 && Math.abs(c0[1]) <= 90, P = Site.projector(d.lat, d.lon);
     const local = Geo.toLocal(parts, lonlat ? P.toXZ : (x, y) => [x, -y], d.size, d.size, 200); if (!local.length) throw new Error('None of the ' + parts.length + ' features fall on this site' + (lonlat ? ' (the site is centred on ' + d.lat.toFixed(3) + ', ' + d.lon.toFixed(3) + ')' : ''));
     const L = Site.layerFrom(file.name.replace(/\.[^.]+$/, ''), cat, local); d.constraints.push(L);
@@ -240,6 +249,73 @@
     T.append(table(['PID', 'ha', 'What stands on it'], H.map((h) => [h.pid == null ? 'No parcel mapped' : h.pid, h.ha == null ? '' : f1(h.ha), h.works.join(', ')]), { left: [0, 2] }),
       el('p', { class: 'note', text: `${real.length} of ${d.parcels.length} parcels (${d.parcelSource}) are touched by a turbine, the circle of its blade tips, a pad or a road with its earthworks${st.civil && !st.stale.civil ? '' : ' (roads and pads not yet run, or out of date)'}. Areas are of the part of each parcel on the site square. The parcel fabric is an index, not a survey.` }),
       el('a', { class: 'dl', href: '#', text: 'Download the parcel numbers (CSV)', onclick: (e) => { e.preventDefault(); download('parcels.csv', parcelCSV(), 'text/csv'); } }));
+  }
+  /* ------------------------------------------------------------------------------------------------ a new project
+   * Three steps in one card. (1) The study area: for a real place, a map with the HRDEM hillshade on it, and the area
+   * taken from the map's extent, a drawn rectangle, a drawn outline or a spatial file. The model works on the square
+   * that holds the area; ground of the square outside an outline is excluded from siting. (2) The terrain, read and
+   * drawn in three dimensions behind the card, which moves aside; heights can be exaggerated. (3) How to go on. */
+  const np = { map: null, area: null, shape: null, square: null, draft: null, mode: null, pts: [], kind: 'real', base: null, shade: null };
+  const npStep = (k) => { ['npA', 'npB', 'npC'].forEach((id, i) => { $(id).hidden = i !== k; }); [...$('npSteps').children].forEach((li, i) => li.classList.toggle('on', i === k)); $('np').classList.toggle('dock', k > 0); };
+  const npKind = (k) => { np.kind = k; $('npReal').classList.toggle('on', k === 'real'); $('npSyn').classList.toggle('on', k === 'syn'); $('npRealBox').hidden = k !== 'real'; $('npSynBox').hidden = k !== 'syn'; $('npRead').textContent = k === 'real' ? 'Read the terrain' : 'Make the terrain'; $('npRead').disabled = k === 'real' && !np.area; if (k === 'real') npMap(); };
+  async function npMap() {
+    if (np.map) return setTimeout(() => np.map.invalidateSize(), 0);
+    if (![...document.styleSheets].some((s) => /leaflet/.test(s.href || ''))) document.head.append(el('link', { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css' }));
+    await script('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'); const L = self.L, ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const m = np.map = L.map('npMap', { zoomControl: true, attributionControl: true, doubleClickZoom: false }).setView([num('lat') || 45, num('lon') || -63.3], 11);
+    const bases = { topo: L.tileLayer(ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri' }), image: L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Imagery © Esri, Maxar' }) };
+    np.base = bases.topo.addTo(m); np.shade = L.tileLayer.wms(Geo.HRDEM_WMS, { layers: 'dtm-hillshade', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.6, attribution: 'HRDEM © Natural Resources Canada' }).addTo(m);
+    $('npBase').onchange = (e) => { m.removeLayer(np.base); np.base = bases[e.target.value].addTo(m); np.base.bringToBack(); }; $('npShade').onchange = (e) => (e.target.checked ? np.shade.addTo(m) : m.removeLayer(np.shade));
+    const ll = (e) => [e.latlng.lng, e.latlng.lat], rect = (a, b) => [[Math.min(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.max(a[1], b[1])], [Math.min(a[0], b[0]), Math.max(a[1], b[1])]];
+    const draft = (ring) => { if (np.draft) m.removeLayer(np.draft); np.draft = ring.length > 1 ? L.polyline(ring.map((p) => [p[1], p[0]]), { color: '#ffd21f', weight: 2, dashArray: '5 5', interactive: false }).addTo(m) : null; };
+    m.on('mousedown', (e) => { if (np.mode === 'rect') { np.pts = [ll(e)]; } });
+    m.on('mousemove', (e) => { if (np.mode === 'rect' && np.pts.length) { const r = rect(np.pts[0], ll(e)); draft(r.concat([r[0]])); } else if (np.mode === 'poly' && np.pts.length) draft(np.pts.concat([ll(e)])); });
+    m.on('mouseup', (e) => { if (np.mode !== 'rect' || !np.pts.length) return; const a = np.pts[0], b = ll(e); np.pts = []; draft([]); if (Math.abs(a[0] - b[0]) < 1e-5 || Math.abs(a[1] - b[1]) < 1e-5) return; npMode(null); npArea([rect(a, b)], 'a drawn rectangle'); });
+    // an outline ends on a double-click, or on a click on its last or its first corner
+    const endPoly = () => { if (np.mode !== 'poly') return; const r = np.pts.filter((p, i) => !i || Math.hypot(p[0] - np.pts[i - 1][0], p[1] - np.pts[i - 1][1]) > 1e-7); np.pts = []; draft([]); npMode(null); if (r.length >= 3) npArea([r], 'a drawn outline'); else toast('An area needs at least three corners.'); };
+    const nearPx = (a, e) => { const q = m.latLngToContainerPoint([a[1], a[0]]); return Math.hypot(q.x - e.containerPoint.x, q.y - e.containerPoint.y) < 9; };
+    m.on('click', (e) => { if (np.mode !== 'poly') return; const n = np.pts.length; if (n >= 3 && (nearPx(np.pts[n - 1], e) || nearPx(np.pts[0], e))) return endPoly(); if (n && nearPx(np.pts[n - 1], e)) return; np.pts.push(ll(e)); draft(np.pts); });
+    m.on('dblclick', endPoly);
+  }
+  function npMode(mode) { np.mode = mode; np.pts = []; const m = np.map; if (!m) return; $('npRect').classList.toggle('on', mode === 'rect'); $('npPoly').classList.toggle('on', mode === 'poly'); $('npMap').classList.toggle('draw', !!mode); if (mode === 'rect') m.dragging.disable(); else m.dragging.enable();
+    if (mode) $('npArea').textContent = mode === 'rect' ? 'Drag a rectangle over the study area.' : 'Click each corner of the study area; double-click the last one, or click the first again.'; }
+  /** The study area is set: rings of [lon, lat]. Drawn on the map with the square the model will work on. */
+  function npArea(rings, how) {
+    const L = self.L, m = np.map, S = Site.areaToSite(Site.boxOf(rings)), mp = Site.metresPerDeg(S.lat), dLat = S.sizeKm * 500 / mp.lat, dLon = S.sizeKm * 500 / mp.lon; np.area = { rings, how, site: S };
+    if (np.shape) m.removeLayer(np.shape); if (np.square) m.removeLayer(np.square);
+    np.shape = L.polygon(rings.map((r) => r.map((p) => [p[1], p[0]])), { color: '#ffd21f', weight: 2.5, fillOpacity: 0.12 }).addTo(m); np.square = L.rectangle([[S.lat - dLat, S.lon - dLon], [S.lat + dLat, S.lon + dLon]], { color: '#ffffff', weight: 1.5, dashArray: '6 6', fill: false }).addTo(m);
+    m.fitBounds(np.square.getBounds().pad(0.15)); const canada = S.lat > 41.5 && S.lat < 84 && S.lon > -141.1 && S.lon < -52;
+    $('npArea').replaceChildren(el('b', { text: `Study area from ${how}: ${f1(S.wKm)} × ${f1(S.hKm)} km. ` }), `The model works on the ${f1(S.sizeKm)} km square round it (white dashes), centred ${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}.` + (S.clipped ? ' The area is larger than the 16 km the model takes: only the middle of it is read.' : '') + (canada ? '' : ' Outside Canada there is no HRDEM: the best source that answers is used, which may be about 30 m and without a canopy model.'));
+    $('npRead').disabled = false;
+  }
+  async function npLoad(file) { const parts = Geo.flatten(await readSpatial(file)); if (!parts.length) throw new Error('No features were found in ' + file.name); const ok = (c) => Array.isArray(c) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90;
+    const polys = parts.filter((p) => p.t === 'polygon').map((p) => p.c[0].filter(ok)).filter((r) => r.length >= 3); if (polys.length) return npArea(polys.slice(0, 200), file.name);
+    const pts = parts.flatMap((p) => (p.t === 'point' ? [p.c] : p.t === 'line' ? p.c : [])).filter(ok); if (pts.length < 2) throw new Error(file.name + ' holds no area, line or set of points in longitude and latitude (WGS 84)'); const b = Site.boxOf([pts]); npArea([[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north]]], 'the extent of ' + file.name); }
+  function newProject() { $('np').hidden = false; npStep(0); npKind(np.kind); $('fileMenu').hidden = true; }
+  const setExag = (v) => { view.state.exag = v; $('npExag').value = v; $('npExagV').textContent = v + '×'; const s = $('tExag'); if (![...s.options].some((o) => +o.value === v)) s.append(el('option', { value: v, text: v + '×' })); s.value = String(v); };
+  async function npRead() {
+    if (st.busy) return; const A = np.kind === 'real' ? np.area : null;
+    if (A) { setSource('real'); $('lat').value = A.site.lat; $('lon').value = A.site.lon; $('realKm').value = A.site.sizeKm; } else setSource('syn');
+    npStep(1); $('npFacts').replaceChildren(el('dt', { text: 'Reading the terrain…' }), el('dd', { text: A ? 'HRDEM ground and canopy, then the mapped constraints. A minute or two.' : '' })); $('npNext').disabled = true;
+    await guard(async () => { await newSite(); const d = st.dem; d.area = null;
+      if (A && d.real) { const P = Site.projector(d.lat, d.lon), rings = A.rings.map((r) => r.map((p) => P.toXZ(p[0], p[1]))), out = Site.outside(d, rings); d.area = { rings: A.rings, how: A.how }; if (out) { d.constraints.push(out); drawLayers(); st.build = Layout.buildable(d, cfg(), st.machine); invalidate('layout'); evaluate(); } } });
+    const d = st.dem; if (!d || (A && !d.real)) { npStep(0); return; } let forest = 0; if (d.canopy) for (const v of d.canopy) if (v > 3) forest++;
+    const rows = [['Terrain', d.source || 'generated'], ['Site', `${f1(d.size / 1000)} km square, ${f0(d.cell)} m grid`], ['Elevation', `${f0(d.min)} to ${f0(d.max)} m`], ['Forest', d.canopy ? f0(forest / d.canopy.length * 100) + ' % of the ground' : 'no canopy model'], ['Buildable', st.build ? f0(st.build.areaHa) + ' ha' : '—']].concat(d.constraints.map((L) => [L.name, L.features.length + (L.studyArea ? '' : ' features')]));
+    $('npFacts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])); $('npNext').disabled = false; view.home();
+  }
+  async function npStart() {
+    const way = document.querySelector('input[name=npWay]:checked').value, steps = document.querySelectorAll('#left details');
+    if (way === 'own') return $('npTurFile').click();
+    $('np').hidden = true;
+    if (way === 'auto') { $('target').value = num('npMW'); await guard(runAll); }
+    else if (way === 'land') { steps[3].open = true; steps[3].scrollIntoView({ block: 'nearest' }); if (mapped()) await guard(fetchParcels); else { st.tab = 'land'; render(); } }
+    else { steps[1].open = true; toast('Work down the steps on the left. "Design the wind farm" runs them all.'); }
+  }
+  async function npTurbines(file) {
+    const d = st.dem, P = Site.projector(d.lat, d.lon), parts = Geo.flatten(await readSpatial(file)).filter((p) => p.t === 'point'); if (!parts.length) throw new Error(file.name + ' holds no points');
+    const lonlat = Math.abs(parts[0].c[0]) <= 180 && Math.abs(parts[0].c[1]) <= 90, all = parts.map((p, i) => { const q = lonlat ? P.toXZ(p.c[0], p.c[1]) : [p.c[0], -p.c[1]], a = p.props || {}; return { id: String(a.id || a.ID || a.name || a.Name || a.NAME || 'T' + (i + 1)).slice(0, 12), x: q[0], z: q[1] }; }), on = all.filter((t) => Site.inside(d, t.x, t.z, 20));
+    if (!on.length) throw new Error('None of the ' + all.length + ' points fall on this site'); st.turbines = on; st.layoutInfo = null; invalidate('layout'); evaluate(); $('np').hidden = true;
+    await runCivil(); await runImpact(); st.tab = 'summary'; render(); toast(`${on.length} turbines placed from ${file.name}` + (on.length < all.length ? ` (${all.length - on.length} were off the site)` : '') + '. Roads and the assessment were run round them.');
   }
   const script = (src) => new Promise((ok, no) => { if ([...document.scripts].some((s) => s.src === src)) return ok(); const s = el('script', { src }); s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src)); document.head.append(s); });
   const loadLibs = () => Promise.all([script('https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js'), script('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js')]);
@@ -501,11 +577,11 @@
   function download(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: type || 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   function downloadURL(name, url) { const a = el('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); }
   const inputs = () => Object.fromEntries([...document.querySelectorAll('#left input[id], #left select[id]')].filter((i) => i.type !== 'file').map((i) => [i.id, i.type === 'checkbox' ? i.checked : i.value]));
-  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })), overrides: st.over, views: st.views, photos: st.photos, parcels: d.parcels || null, parcelSource: d.parcelSource || null }; }
+  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })), overrides: st.over, views: st.views, photos: st.photos, parcels: d.parcels || null, parcelSource: d.parcelSource || null, area: d.area || null }; }
   async function openProject(file) {
     const p = JSON.parse(await file.text()); if (p.app !== 'ozone-windsim') throw new Error('Not a Wind Farm Simulator project');
     for (const id in p.inputs || {}) { const i = $(id); if (!i) continue; if (i.type === 'checkbox') i.checked = !!p.inputs[id]; else i.value = p.inputs[id]; }
-    setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; d.parcels = p.parcels || null; d.parcelSource = p.parcelSource || null; st.showParcels = !!d.parcels; st.turbines = p.turbines || [];
+    setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; d.area = p.area || null; d.parcels = p.parcels || null; d.parcelSource = p.parcelSource || null; st.showParcels = !!d.parcels; st.turbines = p.turbines || [];
     st.over = { pads: { ...((p.overrides || {}).pads || {}) }, roads: { ...((p.overrides || {}).roads || {}) } }; st.views = (p.views || []).map((v) => Viewpoint.make(v)); st.vpi = st.views.length ? 0 : -1; st.photos = { ...(p.photos || {}) }; st.masks = {}; for (const id of Object.keys(st.photos)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); st.masks[id] = skyMask(c); if (st.tab === 'views') render(); }; im.src = st.photos[id]; }
     drawLayers(); computeWind(); toast('Project opened. The roads and the assessment are run again from steps 6 and 7' + (Object.keys(st.over.pads).length + Object.keys(st.over.roads).length ? ', with the elevations that were set by hand.' : '.'));
   }
@@ -558,6 +634,15 @@
     $('machine').append(...Wind.TURBINES.map((t) => el('option', { value: t.id, text: t.name, selected: t.id === 'g50-145' })));
     $('impCat').append(...Object.entries(Site.CATS).filter(([k]) => k !== 'road').map(([k, c]) => el('option', { value: k, text: c.name + (c.kind === 'soft' ? ' (soft)' : '') })));
     $('srcSyn').onclick = () => setSource('syn'); $('srcReal').onclick = () => setSource('real');
+    $('npClose').onclick = () => { $('np').hidden = true; npMode(null); }; $('npReal').onclick = () => npKind('real'); $('npSyn').onclick = () => npKind('syn'); $('npOpen').onclick = () => { $('np').hidden = true; $('projFile').click(); };
+    $('npExtent').onclick = () => { if (!np.map) return; npMode(null); const b = np.map.getBounds(); npArea([[[b.getWest(), b.getSouth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()], [b.getWest(), b.getNorth()]]], "the map's extent"); };
+    $('npRect').onclick = () => npMode(np.mode === 'rect' ? null : 'rect'); $('npPoly').onclick = () => npMode(np.mode === 'poly' ? null : 'poly'); $('npFile').onclick = () => $('npFileIn').click();
+    $('npFileIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) npLoad(f).catch((x) => toast(x.message || String(x))); };
+    const go = () => { const m = $('npGoto').value.match(/(-?\d+(?:\.\d+)?)[^\d-]+(-?\d+(?:\.\d+)?)/); if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return toast('Give a latitude and a longitude, as 44.954, -63.590.'); if (np.map) np.map.setView([+m[1], +m[2]], 13); }; $('npGo').onclick = go; $('npGoto').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    $('npRead').onclick = () => npRead(); $('npBack').onclick = () => { npStep(0); npKind(np.kind); }; $('npNext').onclick = () => npStep(2); $('npBack2').onclick = () => npStep(1); $('npStart').onclick = () => npStart().catch((x) => toast(x.message || String(x)));
+    $('npTurFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => npTurbines(f)); };
+    $('npExag').oninput = (e) => setExag(+e.target.value); $('tExag').onchange = (e) => setExag(+e.target.value);
+    document.querySelectorAll('input[name=npWay]').forEach((r) => { r.onchange = () => { $('npMWBox').hidden = r.value !== 'auto'; $('npStart').textContent = r.value === 'own' ? 'Choose the file…' : 'Start'; }; });
     $('genSite').onclick = () => guard(newSite); $('getSite').onclick = () => guard(newSite); $('getWater').onclick = () => guard(() => fetchWater()); $('getParcels').onclick = () => guard(fetchParcels); $('showParcels').onchange = (e) => { st.showParcels = e.target.checked; drawOverlay(); }; $('runAll').onclick = () => guard(runAll); $('runLayout').onclick = () => guard(runLayout); $('runCivil').onclick = () => guard(runCivil); $('runImpact').onclick = () => guard(runImpact);
     for (const id of ['prev', 'mean', 'wk', 'spread', 'second', 'machine', 'target']) $(id).addEventListener('change', () => { if (!st.dem) return machineChanged(); invalidate('wind'); computeWind(); });
     for (const id of ['maxSlope', 'spA', 'spC', 'avoid', 'noiseLimit']) $(id).addEventListener('change', () => { if (!st.dem) return; st.build = Layout.buildable(st.dem, cfg(), st.machine); evaluate(); });
@@ -589,13 +674,13 @@
     $('impBtn').onclick = () => (st.dem ? $('impFile').click() : toast('Make or read a site first.')); $('impFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => importFile(f)); };
     $('fileBtn').onclick = () => { $('fileMenu').hidden = !$('fileMenu').hidden; }; document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu')) $('fileMenu').hidden = true; });
     $('projFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) guard(() => openProject(f)); };
-    $('fileMenu').onclick = (e) => { const a = e.target.dataset.act; if (!a) return; $('fileMenu').hidden = true; if (a === 'open') return $('projFile').click(); if (!st.dem) return toast('There is no site yet.');
+    $('fileMenu').onclick = (e) => { const a = e.target.dataset.act; if (!a) return; $('fileMenu').hidden = true; if (a === 'open') return $('projFile').click(); if (a === 'new') return newProject(); if (!st.dem) return toast('There is no site yet.');
       if (a === 'save') download('wind-farm.o3wind', JSON.stringify(project())); else if (a === 'gis') exportGIS(); else if (a === 'landxml' || a === 'dxf') exportCAD(a); else if (a.startsWith('dwg')) drawings(a); else if (a === 'geojson') download('wind-farm-design.geojson', JSON.stringify(geojson(), null, 1), 'application/geo+json'); else if (a === 'csv') { if (!st.energy) return toast('There is no layout yet.'); download('turbines.csv', csv(), 'text/csv'); } else if (a === 'report') report(); };
     machineChanged(); view.setSun(48, 215); view.start();
     fetch('structures/index.json').then((r) => r.json()).then((j) => { const def = (j.models || []).find((s) => s.id === 'wind_turbine'); return view.loadModel('structures/wind_turbine_lod1.glb', St, def && def.colors); }).catch((e) => { console.error(e); toast('The turbine model could not be read: ' + (e.message || e)); });
-    guard(makeSite);
+    guard(makeSite).then(() => { if (!/[?&]nonew\b/.test(location.search)) newProject(); });
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  st.api = { overlay: ov, fetchWater, fetchParcels, parcelsHit, parcelCSV, newSite, makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, exif, fromPhoto, skyMask, project, geojson, csv, view, drawOverlay, render };
+  st.api = { np, newProject, npArea, npRead, npStep, npStart, setExag, overlay: ov, fetchWater, fetchParcels, parcelsHit, parcelCSV, newSite, makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, exif, fromPhoto, skyMask, project, geojson, csv, view, drawOverlay, render };
   init();
 })();

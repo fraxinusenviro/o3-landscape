@@ -94,6 +94,19 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.12.0: Wind Farm Simulator, a new project
+
+- **New project.** The simulator opens on a card in three steps (also under Project). *Study area*: for a real place,
+  a map with the HRDEM hillshade over a topographic or imagery base; the area is the map's extent, a rectangle dragged
+  on it, an outline clicked corner by corner, or a spatial file (GeoJSON, KML, GPX, zipped shapefile). The model works
+  on the square that holds the area, and ground of the square outside an outline is kept clear of turbines.
+  *Terrain*: the LiDAR ground and canopy are read with the mapped constraints and drawn in three dimensions, the card
+  moving aside with what was read. *How to proceed*: design it for a capacity, start from the land (parcels and
+  constraints), bring turbine positions from a file, or go step by step.
+- **Vertical exaggeration** (1 to 5 times) for the three-dimensional view, on the card and in the bar. It changes how
+  the ground is drawn, not the design; a click still lands where it points.
+- A practice terrain and opening a saved project are on the same card.
+
 ### 3.11.0: Wind Farm Simulator, mapped buildings, public roads and the entrance
 
 - **Buildings and public roads.** Mapped buildings (NSTDB) are read with the water and each is taken as a dwelling: a

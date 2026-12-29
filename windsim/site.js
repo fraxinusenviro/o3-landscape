@@ -304,6 +304,27 @@
   function thin(pts, cell) { const seen = new Map(); for (const p of pts) { const k = Math.floor(p[0] / cell) + ':' + Math.floor(p[1] / cell); if (!seen.has(k)) seen.set(k, p); } return [...seen.values()]; }
   /** Points every `step` metres along lines. */
   function along(lines, step) { const out = []; for (const pts of lines) { let carry = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!i || !L) continue; for (let s = carry; s < L; s += step) out.push([a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]); carry = (carry - L) % step; if (carry < 0) carry += step; } } return out; }
+  /**
+   * A study area as the site the model works on: the square that holds it. box: { west, south, east, north } in degrees.
+   * The square is centred on the box and as wide as its longer side (to the next half kilometre), within what the
+   * model takes (2 to 16 km). → { lat, lon, sizeKm, wKm, hKm, clipped: the area is larger than the largest site }
+   */
+  function areaToSite(box) {
+    const lat = (box.north + box.south) / 2, lon = (box.east + box.west) / 2, m = metresPerDeg(lat), wKm = (box.east - box.west) * m.lon / 1000, hKm = (box.north - box.south) * m.lat / 1000, need = Math.max(wKm, hKm);
+    return { lat: +lat.toFixed(5), lon: +lon.toFixed(5), sizeKm: clamp(Math.ceil(need * 2 - 1e-6) / 2, 2, 16), wKm, hKm, clipped: need > 16 };
+  }
+  /** The bounds of rings of [lon, lat]. */
+  const boxOf = (rings) => { const b = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity }; for (const r of rings) for (const p of r) { if (p[0] < b.west) b.west = p[0]; if (p[0] > b.east) b.east = p[0]; if (p[1] < b.south) b.south = p[1]; if (p[1] > b.north) b.north = p[1]; } return b; };
+  /**
+   * The ground of the site square that is outside the study area, as a constraint layer: no turbine there, though a road
+   * may come through it from the public road. rings: the area's outlines in local metres. Returns null when the area
+   * covers the square (all but 2 % of it).
+   */
+  function outside(dem, rings) {
+    const h = dem.half + dem.cell, f = { t: 'polygon', rings: [[[-h, -h], [h, -h], [h, h], [-h, h]]].concat(rings) };
+    const inside = (x, z) => rings.some((r) => inRing(r, x, z)); let out = 0, tot = 0; for (let j = 0; j < dem.n; j += 2) for (let i = 0; i < dem.n; i += 2) { tot++; if (!inside(i * dem.cell - dem.half, j * dem.cell - dem.half)) out++; }
+    if (out < tot * 0.02) return null; const L = layer('exclusion', [f], { roads: 'free', studyArea: true, imported: true }); L.name = 'Outside the study area'; return L;
+  }
   const ringArea = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return Math.abs(a) / 2; };
   /** Parcels from toLocal() parts: one entry per parcel number, its pieces together. [{ pid, rings: [[ring, …holes], …], bb, ha }] */
   function parcelsFrom(parts, idField) {
@@ -324,5 +345,5 @@
     return [...hit.values()].sort((a, b) => (a.pid == null) - (b.pid == null) || b.works.length - a.works.length || String(a.pid).localeCompare(String(b.pid)));
   }
 
-  return { buildingPts, thin, along, mappedAt, sortWater, parcelsFrom, parcelsUnder, fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
+  return { areaToSite, boxOf, outside, buildingPts, thin, along, mappedAt, sortWater, parcelsFrom, parcelsUnder, fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
 });

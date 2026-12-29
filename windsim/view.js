@@ -194,7 +194,10 @@
     function matrices() { const A = area();
       if (S.vp) { const v = S.vp, b = v.bearing * RAD, p = v.pitch * RAD, cp = Math.cos(p), e = [v.x, v.y, v.z], asp = A.w / A.h, vf = 2 * Math.atan(Math.tan(v.hfov * RAD / 2) / asp);
         VP = M.mul(M.persp(vf, asp, 1.2, S.dem.size * 3), M.look(e, [e[0] + Math.sin(b) * cp, e[1] + Math.sin(p), e[2] - Math.cos(b) * cp], [0, 1, 0])); INV = M.inv(VP); return e; }
-      const c = S.cam, e = eye(), w = A.w, h = A.h; VP = M.mul(M.persp(40 * RAD, w / h, Math.max(4, c.dist * 0.02), Math.max(30000, c.dist * 8 + S.dem.size * 3)), M.look(e, [c.tx, c.ty, c.tz], [0, 1, 0])); INV = M.inv(VP); return e; }
+      const c = S.cam, e = eye(), w = A.w, h = A.h; VP = M.mul(M.persp(40 * RAD, w / h, Math.max(4, c.dist * 0.02), Math.max(30000, c.dist * 8 + S.dem.size * 3)), M.look(e, [c.tx, c.ty, c.tz], [0, 1, 0]));
+      // vertical exaggeration: heights stretched about the level the camera looks at, so the view does not drift; the ray a click casts is unstretched by the same matrix
+      const ex = S.exag || 1; if (ex !== 1) { const X = new Float32Array([1, 0, 0, 0, 0, ex, 0, 0, 0, 0, 1, 0, 0, c.ty * (1 - ex), 0, 1]); VP = M.mul(VP, X); }
+      INV = M.inv(VP); return e; }
     function ray(px, py) { const r = canvas.getBoundingClientRect(), A = area(), x = (px - r.left - A.x) / A.w * 2 - 1, y = 1 - (py - r.top - A.y) / A.h * 2, un = (z) => { const v = [x, y, z, 1], o = [0, 0, 0, 0]; for (let i = 0; i < 4; i++) o[i] = INV[i] * v[0] + INV[4 + i] * v[1] + INV[8 + i] * v[2] + INV[12 + i] * v[3]; return [o[0] / o[3], o[1] / o[3], o[2] / o[3]]; };
       const a = un(-1), b = un(1), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]); return { o: a, d: [d[0] / l, d[1] / l, d[2] / l] }; }
     api.pick = (px, py) => { const dem = S.dem; if (!dem || !INV) return null; const { o, d } = ray(px, py), step = dem.cell * 0.5; let t0 = 0;

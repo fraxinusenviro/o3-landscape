@@ -110,3 +110,22 @@ body.looking #legend { display: none; }
 @media (max-width: 1100px) { #right { width: 320px; } #kpis { grid-template-columns: repeat(2, 1fr); } #legend { left: 12px; bottom: auto; top: 56px; display: none; } #siteName, .chk { display: none; } }
 @media (max-width: 760px) { #left { width: auto; right: 12px; bottom: 46%; } #right { width: auto; left: 12px; top: 56%; } .pick { display: none; } }
 .nudge { display: flex; gap: 5px; align-items: center; margin: 6px 0; flex-wrap: wrap; } .nudge button.mini { width: 30px; min-height: 26px; margin: 0; padding: 0; font-size: 13px; } .nudge label { display: inline-flex; gap: 5px; align-items: center; margin: 0 0 0 6px; font-size: 12px; }
+
+/* ---- the new-project dialog: full while the area is chosen, docked at the side once there is terrain to look at */
+#np { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #06100fcc; } #np[hidden] { display: none; }
+#np.dock { inset: auto 322px 14px auto; background: none; display: block; }
+#npCard { width: min(1040px, 94vw); max-height: 92vh; overflow: auto; background: #10201f; border: 1px solid #47665c; border-radius: 9px; padding: 14px 16px; box-shadow: 0 18px 60px #000a; }
+#np.dock #npCard { width: 380px; }
+#npCard > header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; } #npCard h2 { margin: 0; font-size: 16px; }
+#npSteps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex: 1; } #npSteps li { color: var(--muted); font-size: 11px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 20px; } #npSteps li.on { color: #14271e; background: var(--lime); border-color: var(--lime); }
+#np.dock #npSteps li:not(.on) { display: none; }
+#npClose { background: none; border: 0; font-size: 20px; color: var(--muted); } #npCard button { min-height: 30px; padding: 5px 11px; background: #1a2c2a; border: 1px solid #47665c; border-radius: 4px; color: var(--ink); } #npCard .seg button { border: 0; border-right: 1px solid #47665c; border-radius: 0; } #npCard .seg button.on { background: #375f49; color: #d8f8bd; }
+#npCard button.primary { background: var(--lime); color: #14271e; border: 0; font-weight: 700; } #npCard button:disabled { opacity: .45; cursor: default; }
+#npCard .seg.wide { display: flex; } #npCard .seg.wide button { flex: 1; }
+#npTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px; } #npTools .grow, #npCard footer .grow { flex: 1; } #npGoto { width: 150px; }
+#npCard input[type=text], #npCard input[type=number] { background: #0c1817; border: 1px solid #47665c; border-radius: 4px; padding: 4px 6px; }
+#npMap { height: min(56vh, 560px); border: 1px solid #47665c; border-radius: 5px; background: #0c1817; } #npMap.draw { cursor: crosshair; }
+#npCard footer { display: flex; gap: 8px; margin-top: 12px; } #npArea b { color: var(--ink); }
+#npWays { display: grid; gap: 7px; } .way { display: grid; grid-template-columns: 18px 1fr; gap: 1px 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; } .way:has(input:checked) { border-color: var(--lime); background: #1b302a; } .way input { grid-row: span 2; margin-top: 2px; } .way span { color: var(--muted); font-size: 11px; }
+#npMWBox { display: flex; align-items: center; gap: 8px; margin-top: 10px; } #npMW { width: 80px; } #npB label { display: flex; align-items: center; gap: 8px; margin-top: 10px; } #npExag { flex: 1; }
+#bar .brand, #bar #fileBtn, #bar .pick { white-space: nowrap; flex: none; } #siteName { min-width: 0; }

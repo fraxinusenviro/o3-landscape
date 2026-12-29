@@ -30,9 +30,10 @@
     <label class="chk"><input id="tContours" type="checkbox" checked /> Contours</label>
     <label class="chk" title="The forest as the visibility analysis takes it: the canopy height model as a solid surface"><input id="tHull" type="checkbox" /> Canopy surface</label>
     <span class="grow"></span>
+    <label class="pick" title="Heights drawn taller than they are, to read gentle ground. The design is not changed.">Vertical <select id="tExag"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option></select></label>
     <div class="menu"><button id="fileBtn" type="button" aria-haspopup="true">Project ▾</button>
       <div id="fileMenu" hidden>
-        <button data-act="save" type="button">Save project (.o3wind)</button><button data-act="open" type="button">Open project…</button><hr />
+        <button data-act="new" type="button">New project…</button><button data-act="save" type="button">Save project (.o3wind)</button><button data-act="open" type="button">Open project…</button><hr />
         <button data-act="gis" type="button">Export to OZONE GIS (layers, .zip)</button><button data-act="landxml" type="button">Export for road design (LandXML)</button><button data-act="dxf" type="button">Export for CAD (DXF)</button><button data-act="geojson" type="button">Export design (one GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><hr />
         <button data-act="dwgAll" type="button">Drawing set (every sheet)</button><button data-act="dwgPlan" type="button">Plan view series</button><button data-act="dwgProfiles" type="button">Plan and profile sheets</button><button data-act="dwgViews" type="button">Viewpoint figures</button><hr />
         <button data-act="report" type="button">Report (print or PDF)</button>
@@ -155,6 +156,49 @@
     <nav id="tabs" role="tablist"></nav>
     <div id="tab"></div>
   </aside>
+
+  <div id="np" hidden>
+    <section id="npCard" role="dialog" aria-labelledby="npTitle">
+      <header><h2 id="npTitle">New project</h2><ol id="npSteps"><li>1 Study area</li><li>2 Terrain</li><li>3 How to proceed</li></ol><button id="npClose" type="button" aria-label="Close">×</button></header>
+
+      <div id="npA">
+        <div class="seg wide" role="group"><button id="npReal" class="on" type="button">A real place (HRDEM LiDAR)</button><button id="npSyn" type="button">Practice terrain (generated)</button><button id="npOpen" type="button">Open a saved project…</button></div>
+        <div id="npRealBox">
+          <div id="npTools">
+            <div class="seg" role="group" aria-label="Choose the study area"><button id="npExtent" type="button" title="The study area is what the map shows now">Use the map's extent</button><button id="npRect" type="button" title="Drag a rectangle on the map">Draw a rectangle</button><button id="npPoly" type="button" title="Click each corner; double-click to finish">Draw an area</button><button id="npFile" type="button" title="GeoJSON, KML, GPX or zipped shapefile">Load a spatial file…</button></div>
+            <span class="grow"></span>
+            <label>Go to <input id="npGoto" type="text" placeholder="44.954, -63.590" aria-label="Latitude, longitude" /></label><button id="npGo" type="button">Go</button>
+            <label class="pick">Base <select id="npBase"><option value="topo">Topographic</option><option value="image">Imagery</option></select></label>
+            <label class="chk"><input id="npShade" type="checkbox" checked /> HRDEM hillshade</label>
+          </div>
+          <div id="npMap" aria-label="Map for choosing the study area"></div>
+          <input id="npFileIn" type="file" accept=".geojson,.json,.kml,.gpx,.zip" hidden />
+          <p id="npArea" class="hint">Move the map to the place, then choose the study area with one of the tools above.</p>
+        </div>
+        <div id="npSynBox" hidden><p class="hint">A made-up landscape for learning the tool: ridges, streams, forest, a few dwellings and a public road. Its seed, size and relief are set in step 1 of the panel afterwards.</p></div>
+        <footer><span class="grow"></span><button id="npRead" class="primary" type="button" disabled>Read the terrain</button></footer>
+      </div>
+
+      <div id="npB" hidden>
+        <dl id="npFacts" class="tot"></dl>
+        <label>Vertical exaggeration <input id="npExag" type="range" min="1" max="5" step="0.5" value="1" /> <b id="npExagV">1×</b></label>
+        <p class="hint">Drag the terrain to turn it, wheel to zoom. Exaggeration only changes how the ground is drawn.</p>
+        <footer><button id="npBack" type="button">Choose another area</button><span class="grow"></span><button id="npNext" class="primary" type="button">Continue</button></footer>
+      </div>
+
+      <div id="npC" hidden>
+        <div id="npWays">
+          <label class="way"><input type="radio" name="npWay" value="auto" checked /><b>Design it for me</b><span>Wind, layout, roads and pads, noise, visibility and flicker are run in order for the capacity below. Everything can be changed afterwards.</span></label>
+          <label class="way"><input type="radio" name="npWay" value="land" /><b>Start from the land</b><span>Read the property parcels and review the mapped constraints first; nothing is designed until you run a step.</span></label>
+          <label class="way"><input type="radio" name="npWay" value="own" /><b>Bring my own turbine positions</b><span>Load points from a spatial file (GeoJSON, KML, GPX, zipped shapefile); roads and the assessment are then run round them.</span></label>
+          <label class="way"><input type="radio" name="npWay" value="steps" /><b>Step by step</b><span>Nothing is run. Work down the numbered steps on the left.</span></label>
+        </div>
+        <label id="npMWBox">Capacity wanted (MW) <input id="npMW" type="number" value="50" min="5" max="400" step="5" /></label>
+        <input id="npTurFile" type="file" accept=".geojson,.json,.kml,.gpx,.zip,.csv" hidden />
+        <footer><button id="npBack2" type="button">Back to the terrain</button><span class="grow"></span><button id="npStart" class="primary" type="button">Start</button></footer>
+      </div>
+    </section>
+  </div>
 
   <div id="vpFrame" hidden><span id="vpCaption"></span><span class="grow"></span><button id="vpShot" type="button">Save the picture</button><button id="vpExit" type="button">Leave the view</button></div>
   <div id="legend"></div>

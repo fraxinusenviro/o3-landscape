@@ -229,6 +229,15 @@ test('mapped buildings and roads: dwellings, and an entrance on the public road 
   const civ = Civil.design({ dem: d, turbines: tur, turbine: T, entrance: e, criteria: C, prep }); assert.deepEqual(civ.unreached, ['P3']);
 });
 
+test('a study area becomes the site square, and the ground outside it is kept clear of turbines', () => {
+  const S = Site.areaToSite({ west: -63.66, east: -63.60, south: 44.92, north: 44.96 }); assert.ok(Math.abs(S.lat - 44.94) < 1e-6 && Math.abs(S.lon + 63.63) < 1e-6); assert.ok(Math.abs(S.wKm - 4.74) < 0.05 && Math.abs(S.hKm - 4.45) < 0.05, 'a degree of longitude is shorter than one of latitude'); assert.equal(S.sizeKm, 5); assert.equal(S.clipped, false);
+  assert.equal(Site.areaToSite({ west: -63.601, east: -63.6, south: 44.92, north: 44.921 }).sizeKm, 2, 'never less than the model takes'); const big = Site.areaToSite({ west: -64, east: -63, south: 44, north: 45 }); assert.equal(big.sizeKm, 16); assert.equal(big.clipped, true);
+  assert.deepEqual(Site.boxOf([[[1, 2], [3, 0]], [[-1, 5]]]), { west: -1, south: 0, east: 3, north: 5 });
+  const d = flat(2000, 81, 100), tri = [[-800, 800], [800, 800], [0, -800]], L = Site.outside(d, [tri]); assert.equal(L.name, 'Outside the study area'); assert.equal(L.roads, 'free', 'a road may come through it');
+  d.constraints = [L]; const B = Layout.buildable(d, {}, T); assert.equal(B.ok[Site.cellOf(d, -700, -700)], 0, 'outside the outline'); assert.equal(B.ok[Site.cellOf(d, 0, 300)], 1, 'inside it');
+  assert.equal(Site.outside(d, [[[-1100, -1100], [1100, -1100], [1100, 1100], [-1100, 1100]]]), null, 'an area that covers the square excludes nothing');
+});
+
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {
   const html = read('windsim/index.html'), sw = read('sw.js'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(html.includes('<base href="../" />'));

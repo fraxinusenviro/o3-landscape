@@ -103,6 +103,16 @@ or CFD and not measurements; the machines are generic; the civil design sees the
 detail of the ground; noise is broadband and flicker worst case. Nothing here is for financing, permitting or
 construction.
 
+## A new project
+
+The card the page opens on (`newProject()` in windsim.js; `?nonew` in the address skips it). The map is Leaflet, loaded
+when the card first shows a real place, with NRCan's HRDEM hillshade as a WMS layer. A study area in longitude and
+latitude becomes a site by `Site.areaToSite` (the square round its bounds, to the next half kilometre, 2 to 16 km) and
+an exclusion layer by `Site.outside` (the square less the outline; roads may pass through it, so the entrance can be on
+a public road beyond the area). The outline is kept in the project file. Vertical exaggeration is one matrix on the
+camera of view.js, stretched about the level the camera looks at; the ray a click casts goes back through the same
+matrix, so picking is unchanged.
+
 ## Mapped water and property parcels
 
 For a real site in Nova Scotia the page reads, for the site square: the Hydrographic Network (NSHN) lines and wet

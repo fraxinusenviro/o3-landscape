@@ -103,6 +103,16 @@ or CFD and not measurements; the machines are generic; the civil design sees the
 detail of the ground; noise is broadband and flicker worst case. Nothing here is for financing, permitting or
 construction.
 
+## Mapped water and property parcels
+
+For a real site in Nova Scotia the page reads, for the site square: the Hydrographic Network (NSHN) lines and wet
+areas, sorted into **watercourses** (single lines; the banks of lakes and two-line rivers are left to their areas),
+**wetlands** (swamp, bog, marsh, fen) and **waterbodies** (every other wet area), each a hard constraint with a 30 m
+buffer to begin with; and, when asked in step 4, the Property Records Database (NSPRD) parcels. The Land tab then lists
+the parcels under the works: a parcel counts if it holds a turbine's base or any of the circle of its blade tips, a
+pad, or a road centreline or the edge of its earthworks. The parcel fabric is an index to the registry, not a survey:
+a boundary can be metres out, so a machine near one needs the surveyed line. Other provinces: import the layers.
+
 ## The brief, as specification
 
 The request this was built from, restated so that it can be handed on, checked against and extended.

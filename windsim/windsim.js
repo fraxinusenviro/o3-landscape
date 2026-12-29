@@ -70,6 +70,8 @@
       if (st.dem.skipped.length) toast('Read from ' + st.dem.source + '. Finer sources did not answer: ' + st.dem.skipped.join(' · ')); }
     siteReady();
   }
+  /** A site asked for at the panel: where the water is mapped, it is read as the first constraints. A project being opened brings its own. */
+  async function newSite() { await makeSite(); if (mapped()) try { await fetchWater(true); } catch (e) { console.warn(e); toast('The mapped water could not be read (' + (e.message || e) + '). Try again in step 4, or import it.'); } }
   function siteReady() { invalidate('site'); view.setSite(st.dem); $('siteName').textContent = st.dem.name + (st.dem.source ? ' · ' + st.dem.source : '') + ' · ' + f1(st.dem.size / 1000) + ' km · ' + f0(st.dem.min) + '–' + f0(st.dem.max) + ' m'; drawLayers(); computeWind(); }
   async function runLayout() {
     await step('Placing turbines for energy…', () => { st.build = Layout.buildable(st.dem, cfg(), st.machine);
@@ -130,6 +132,11 @@
         for (const f of L.features) { if (f.t === 'polygon') { ctx.beginPath(); for (const r of f.rings) { r.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.closePath(); } ctx.globalAlpha = 0.32; ctx.fill('evenodd'); ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.stroke(); }
           else if (f.t === 'line') { ctx.beginPath(); f.pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.lineWidth = L.cat === 'road' ? 5 : 3.5; ctx.stroke(); }
           else for (const p of f.pts) { ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), 7, 0, 6.3); ctx.fill(); if (L.buffer > 0) { ctx.beginPath(); ctx.arc(X(p[0]), X(p[1]), L.buffer * k, 0, 6.3); ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); } } } }
+      if (st.showParcels && d.parcels) { const hit = new Set(parcelsHit().map((h) => h.pid)), ring = (q) => { ctx.beginPath(); for (const rings of q.polys) for (const r of rings) { r.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), X(p[1])) : ctx.moveTo(X(p[0]), X(p[1])))); ctx.closePath(); } };
+        ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.75; for (const q of d.parcels) if (!hit.has(q.pid)) { ring(q); ctx.stroke(); } ctx.globalAlpha = 1;
+        ctx.font = `600 ${Math.max(11, W / 150)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (const q of d.parcels) if (hit.has(q.pid)) { ring(q); ctx.fillStyle = '#ffe06633'; ctx.fill('evenodd'); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffd21f'; ctx.stroke(); const x = X(Site.clamp((q.bb[0] + q.bb[2]) / 2, -d.half * 0.96, d.half * 0.96)), z = X(Site.clamp((q.bb[1] + q.bb[3]) / 2, -d.half * 0.96, d.half * 0.96)); ctx.lineWidth = 4; ctx.strokeStyle = '#000000b0'; ctx.strokeText(q.pid, x, z); ctx.fillStyle = '#ffe066'; ctx.fillText(q.pid, x, z); }
+        names.push(['line:#ffe066', 'Property parcels (' + d.parcelSource + ')'], ['#ffd21f', 'Parcel under the works, with its PID']); }
       if (mode === 'plan') legend.push(null, names);
       // the works, and the turbines
       if (st.civil) { ctx.strokeStyle = '#f4ecd6'; ctx.lineWidth = Math.max(3, 8 * k); for (const r of st.civil.roads) { ctx.beginPath(); r.x.forEach((x, i) => (i ? ctx.lineTo(X(x), X(r.z[i])) : ctx.moveTo(X(x), X(r.z[i])))); ctx.stroke(); }
@@ -161,8 +168,9 @@
   /* ------------------------------------------------------------------------------------------------ constraint layers */
   function drawLayers() {
     const box = $('layers'); box.replaceChildren(el('div', { class: 'layer head' }, el('span'), el('span', { text: 'Layer' }), el('span', { text: 'Kind' }), el('span', { text: 'Buffer m' })));
-    if (!st.dem.constraints.length) box.append(el('p', { class: 'hint', text: 'No constraints yet. Import the mapped ones for this place below.' }));
+    if (!st.dem.constraints.length) box.append(el('p', { class: 'hint', text: 'No constraints yet. Read or import the mapped ones for this place below.' }));
     const changed = (L) => { L.rev = (L.rev || 0) + 1; st.build = Layout.buildable(st.dem, cfg(), st.machine); invalidate('layout'); evaluate(); };
+    const M = mapped(); $('mapBox').hidden = !M; if (M) { $('getWater').textContent = (st.dem.constraints.some((L) => L.mapped) ? 'Read again: ' : 'Read ') + 'mapped watercourses, wetlands and waterbodies'; $('getParcels').textContent = st.dem.parcels ? `Property parcels (${M.parcels.name}): ${st.dem.parcels.length} read. Read again` : `Read property parcels (${M.parcels.name})`; $('showParcelsBox').hidden = !st.dem.parcels; $('showParcels').checked = !!st.showParcels; }
     for (const L of st.dem.constraints) box.append(el('div', { class: 'layer', style: '--c:' + (L.color || '#eb6263') },
       el('input', { type: 'checkbox', checked: L.on !== false, 'aria-label': 'Use ' + L.name, onchange: (e) => { L.on = e.target.checked; changed(L); } }), el('b', { text: L.name, title: L.name + ' · ' + L.features.length + ' features' }),
       el('select', { 'aria-label': 'Kind', onchange: (e) => { L.kind = e.target.value; changed(L); } }, ['hard', 'soft'].map((k) => el('option', { value: k, selected: L.kind === k, text: k === 'hard' ? 'Hard' : 'Soft' }))),
@@ -180,6 +188,50 @@
     const L = Site.layerFrom(file.name.replace(/\.[^.]+$/, ''), cat, local); d.constraints.push(L);
     if (cat === 'dwelling') for (const f of L.features) if (f.t === 'point') d.receptors.push({ id: 'R' + (d.receptors.length + 1), name: 'Dwelling ' + (d.receptors.length + 1), x: f.pts[0][0], z: f.pts[0][1] });
     drawLayers(); st.build = Layout.buildable(d, cfg(), st.machine); invalidate('layout'); evaluate(); toast(`${local.length} features added as ${L.name}.`);
+  }
+  /* --------------------------------------------------------------------------- what is mapped of the place (site.js)
+   * A real site in a province whose layers are known starts from them: watercourses, wetlands and waterbodies as
+   * constraints, and the property parcels, from which the Land tab lists those the works stand on. */
+  const siteBox = () => { const d = st.dem, P = Site.projector(d.lat, d.lon), a = P.toLonLat(-d.half, d.half), b = P.toLonLat(d.half, -d.half); return { west: a[0], south: a[1], east: b[0], north: b[1] }; };
+  async function features(url, say) {
+    const d = st.dem, P = Site.projector(d.lat, d.lon), bb = siteBox(), all = [];
+    for (let off = 0, page = 1000; off < 20000; off += page) { say(all.length); const r = await fetch(Geo.arcgisQueryUrl(url, bb, off, '1=1', page)); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'the service refused the request');
+      const f = j.features || []; all.push(...f); if (f.length < page && !(j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit))) break; if (!f.length) break; }
+    return Geo.toLocal(Geo.flatten({ type: 'FeatureCollection', features: all }), P.toXZ, d.size, d.size, 0);
+  }
+  const mapped = () => (st.dem && st.dem.real ? Site.mappedAt(st.dem.lat, st.dem.lon) : null);
+  async function fetchWater(quiet) {
+    const d = st.dem, M = mapped(); if (!M) { if (!quiet) toast('Mapped water is read for real sites in Nova Scotia. Elsewhere, import the layers below.'); return; }
+    const parts = []; for (const w of M.water) parts.push(...await step(`Reading ${w.name} (${M.name})…`, () => features(w.url, () => {})));
+    const W = Site.sortWater(parts); d.constraints = d.constraints.filter((L) => !L.mapped); let n = 0;
+    for (const cat of ['watercourse', 'wetland', 'waterbody']) { if (!W[cat].length) continue; const L = Site.layer(cat, W[cat], { mapped: true, imported: true, credit: M.credit }); L.name += ' (' + M.water[0].name.split(' ')[0] + ')'; d.constraints.push(L); n += W[cat].length; }
+    drawLayers(); st.build = Layout.buildable(d, cfg(), st.machine); invalidate('layout'); evaluate();
+    toast(n ? `${W.watercourse.length} watercourses, ${W.wetland.length} wetlands and ${W.waterbody.length} waterbodies added as constraints. ${M.credit}` : 'No mapped water falls on this site.');
+  }
+  async function fetchParcels() {
+    const d = st.dem, M = mapped(); if (!M) return toast('Property parcels are read for real sites in Nova Scotia (NSPRD).');
+    const parts = await step(`Reading property parcels (${M.parcels.name})…`, () => features(M.parcels.url, (n) => status(`Reading property parcels (${M.parcels.name})… ${n || ''}`)));
+    d.parcels = Site.parcelsFrom(parts, M.parcels.id); d.parcelSource = M.parcels.name; st.showParcels = true; drawLayers(); drawOverlay(); st.tab = 'land'; render(); toast(`${d.parcels.length} parcels read. ${M.credit}`);
+  }
+  /** What the works cover, as points to test against the parcels. */
+  function worksPts() {
+    const out = [], t = st.machine, C = st.civil;
+    for (const p of st.turbines) { const pts = [[p.x, p.z]]; for (let q = 0; q < 24; q++) pts.push([p.x + Math.cos(q / 24 * 6.2832) * t.d / 2, p.z + Math.sin(q / 24 * 6.2832) * t.d / 2]); out.push({ id: p.id, kind: 'turbine and rotor sweep', pts }); }
+    if (C) { for (const p of C.pads.concat(C.yard ? [C.yard] : [])) { const c = p.corners, pts = [[p.cx, p.cz]]; for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length]; for (let q = 0; q < 6; q++) pts.push([a[0] + (b[0] - a[0]) * q / 6, a[1] + (b[1] - a[1]) * q / 6]); } out.push({ id: p.id, kind: p.id === 'Yard' ? 'yard' : 'crane pad', pts }); }
+      for (const r of C.roads) { const pts = []; for (let i = 0; i < r.x.length; i++) { pts.push([r.x[i], r.z[i]]); for (const e of [r.dayL, r.dayR]) if (e && e[i]) pts.push([e[i][0], e[i][1]]); } out.push({ id: r.id, kind: 'road', pts }); } }
+    return out;
+  }
+  const parcelsHit = () => (st.dem && st.dem.parcels ? Site.parcelsUnder(st.dem.parcels, worksPts()) : []);
+  function parcelCSV() { const d = st.dem, P = Site.projector(d.lat, d.lon), H = parcelsHit(), row = (a) => a.map((v) => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',');
+    return [row(['PID', 'area_ha', 'works', 'kinds', 'source'])].concat(H.map((h) => row([h.pid == null ? '(no parcel mapped)' : h.pid, h.ha == null ? '' : h.ha, h.works.join(' '), h.kinds.join('; '), d.parcelSource || '']))).join('\n') + '\n'; }
+  function landTab(T) {
+    const d = st.dem, M = mapped(); T.append(el('h3', { text: 'Property parcels' }));
+    if (!d.parcels) return T.append(el('p', { class: 'note', text: M ? 'Read the property parcels (' + M.parcels.name + ') in step 4 to list the parcel numbers the works stand on.' : 'Parcels are read for real sites in Nova Scotia (NSPRD).' }));
+    const H = parcelsHit(), real = H.filter((h) => h.pid != null);
+    if (!st.turbines.length) return T.append(el('p', { class: 'note', text: d.parcels.length + ' parcels on the site. Run the layout, then the roads, to list those the works stand on.' }));
+    T.append(table(['PID', 'ha', 'What stands on it'], H.map((h) => [h.pid == null ? 'No parcel mapped' : h.pid, h.ha == null ? '' : f1(h.ha), h.works.join(', ')]), { left: [0, 2] }),
+      el('p', { class: 'note', text: `${real.length} of ${d.parcels.length} parcels (${d.parcelSource}) are touched by a turbine, the circle of its blade tips, a pad or a road with its earthworks${st.civil && !st.stale.civil ? '' : ' (roads and pads not yet run, or out of date)'}. Areas are of the part of each parcel on the site square. The parcel fabric is an index, not a survey.` }),
+      el('a', { class: 'dl', href: '#', text: 'Download the parcel numbers (CSV)', onclick: (e) => { e.preventDefault(); download('parcels.csv', parcelCSV(), 'text/csv'); } }));
   }
   const script = (src) => new Promise((ok, no) => { if ([...document.scripts].some((s) => s.src === src)) return ok(); const s = el('script', { src }); s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src)); document.head.append(s); });
   const loadLibs = () => Promise.all([script('https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js'), script('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js')]);
@@ -241,7 +293,8 @@
     }
     if (st.tab === 'views') viewsTab(T);
     if (st.tab === 'issues') T.append(issues.length ? issueList(issues) : el('p', { text: 'Nothing to resolve in what has been run.' }), C && C.totals.crossings ? el('p', { class: 'note', text: C.totals.crossings + ' watercourse crossings are listed on the roads, not here: each needs a culvert or bridge and, usually, a permit.' }) : null);
-    if (st.tab === 'land' && st.build) T.append(table(['Land', 'ha', '%'], st.build.reasons.filter((r) => r.cells > 0).map((r) => [r.name, f0(r.ha), f1(r.ha / (d.size * d.size / 1e4) * 100)]), {}), el('p', { class: 'note', text: 'Each hectare is counted once, under the first rule that excludes it, in the order shown.' }));
+    if (st.tab === 'land') landTab(T);
+    if (st.tab === 'land' && st.build) T.append(el('h3', { text: 'Buildable land' }), table(['Land', 'ha', '%'], st.build.reasons.filter((r) => r.cells > 0).map((r) => [r.name, f0(r.ha), f1(r.ha / (d.size * d.size / 1e4) * 100)]), {}), el('p', { class: 'note', text: 'Each hectare is counted once, under the first rule that excludes it, in the order shown.' }));
   }
   const issueList = (list) => el('ul', { class: 'issues' }, list.map((i) => el('li', { class: i.severe ? 'severe' : '', 'data-x': i.x != null ? i.x : null, text: i.text, onclick: i.x != null ? () => view.lookAt(i.x, i.z, 1400) : null })));
 
@@ -426,7 +479,7 @@
     showSheets(Drawings.set(ctx, { scale, images: st.shots, photos: st.photos, masks: st.behind ? st.masks : null, windFrom: wf }), 'Drawing set');
   }
   function exportGIS() {
-    if (!st.dem) return toast('There is no site yet.'); const files = GIS.bundle({ dem: st.dem, machine: st.machine, turbines: st.turbines, energy: st.energy, spacing: st.spacing, civil: st.civil, impact: st.impact, views: st.views, viewResults: Object.fromEntries(st.views.map((v) => [v.id, resOf(v)])), rose: st.rose, version: self.OZONE_VERSION || '' });
+    if (!st.dem) return toast('There is no site yet.'); const files = GIS.bundle({ parcelsHit: parcelsHit(), dem: st.dem, machine: st.machine, turbines: st.turbines, energy: st.energy, spacing: st.spacing, civil: st.civil, impact: st.impact, views: st.views, viewResults: Object.fromEntries(st.views.map((v) => [v.id, resOf(v)])), rose: st.rose, version: self.OZONE_VERSION || '' });
     download('wind-farm-ozone-gis.zip', GIS.zip(files), 'application/zip'); toast(`${files.length - 2} layers written as GeoJSON (WGS 84), one to a file, with a manifest.` + (st.dem.real ? '' : ' This is a generated site: its coordinates are nominal, not a real place.') + (st.civil ? '' : ' Roads and pads are not in it: they have not been designed.'));
   }
 
@@ -440,11 +493,11 @@
   function download(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: type || 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   function downloadURL(name, url) { const a = el('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); }
   const inputs = () => Object.fromEntries([...document.querySelectorAll('#left input[id], #left select[id]')].filter((i) => i.type !== 'file').map((i) => [i.id, i.type === 'checkbox' ? i.checked : i.value]));
-  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })), overrides: st.over, views: st.views, photos: st.photos }; }
+  function project() { const d = st.dem; return { app: 'ozone-windsim', version: 1, saved: new Date().toISOString(), source: st.src, site: d.real ? { lat: d.lat, lon: d.lon, sizeKm: d.size / 1000 } : d.synthetic, inputs: inputs(), constraints: d.constraints, receptors: d.receptors.map(({ id, name, x, z }) => ({ id, name, x, z })), entrance: d.entrance, turbines: st.turbines.map(({ id, x, z }) => ({ id, x, z })), overrides: st.over, views: st.views, photos: st.photos, parcels: d.parcels || null, parcelSource: d.parcelSource || null }; }
   async function openProject(file) {
     const p = JSON.parse(await file.text()); if (p.app !== 'ozone-windsim') throw new Error('Not a Wind Farm Simulator project');
     for (const id in p.inputs || {}) { const i = $(id); if (!i) continue; if (i.type === 'checkbox') i.checked = !!p.inputs[id]; else i.value = p.inputs[id]; }
-    setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; st.turbines = p.turbines || [];
+    setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; d.parcels = p.parcels || null; d.parcelSource = p.parcelSource || null; st.showParcels = !!d.parcels; st.turbines = p.turbines || [];
     st.over = { pads: { ...((p.overrides || {}).pads || {}) }, roads: { ...((p.overrides || {}).roads || {}) } }; st.views = (p.views || []).map((v) => Viewpoint.make(v)); st.vpi = st.views.length ? 0 : -1; st.photos = { ...(p.photos || {}) }; st.masks = {}; for (const id of Object.keys(st.photos)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); st.masks[id] = skyMask(c); if (st.tab === 'views') render(); }; im.src = st.photos[id]; }
     drawLayers(); computeWind(); toast('Project opened. The roads and the assessment are run again from steps 6 and 7' + (Object.keys(st.over.pads).length + Object.keys(st.over.roads).length ? ', with the elevations that were set by hand.' : '.'));
   }
@@ -497,7 +550,7 @@
     $('machine').append(...Wind.TURBINES.map((t) => el('option', { value: t.id, text: t.name, selected: t.id === 'g50-145' })));
     $('impCat').append(...Object.entries(Site.CATS).filter(([k]) => k !== 'road').map(([k, c]) => el('option', { value: k, text: c.name + (c.kind === 'soft' ? ' (soft)' : '') })));
     $('srcSyn').onclick = () => setSource('syn'); $('srcReal').onclick = () => setSource('real');
-    $('genSite').onclick = () => guard(makeSite); $('getSite').onclick = () => guard(makeSite); $('runAll').onclick = () => guard(runAll); $('runLayout').onclick = () => guard(runLayout); $('runCivil').onclick = () => guard(runCivil); $('runImpact').onclick = () => guard(runImpact);
+    $('genSite').onclick = () => guard(newSite); $('getSite').onclick = () => guard(newSite); $('getWater').onclick = () => guard(() => fetchWater()); $('getParcels').onclick = () => guard(fetchParcels); $('showParcels').onchange = (e) => { st.showParcels = e.target.checked; drawOverlay(); }; $('runAll').onclick = () => guard(runAll); $('runLayout').onclick = () => guard(runLayout); $('runCivil').onclick = () => guard(runCivil); $('runImpact').onclick = () => guard(runImpact);
     for (const id of ['prev', 'mean', 'wk', 'spread', 'second', 'machine', 'target']) $(id).addEventListener('change', () => { if (!st.dem) return machineChanged(); invalidate('wind'); computeWind(); });
     for (const id of ['maxSlope', 'spA', 'spC', 'avoid', 'noiseLimit']) $(id).addEventListener('change', () => { if (!st.dem) return; st.build = Layout.buildable(st.dem, cfg(), st.machine); evaluate(); });
     $('overlay').onchange = (e) => { st.overlay = e.target.value; drawOverlay(); if ((st.overlay === 'noise' || st.overlay === 'vis') && !st.impact) toast('Run the assessment (step 7) to see this map.'); };
@@ -535,6 +588,6 @@
     guard(makeSite);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  st.api = { makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, exif, fromPhoto, skyMask, project, geojson, csv, view, drawOverlay, render };
+  st.api = { overlay: ov, fetchWater, fetchParcels, parcelsHit, parcelCSV, newSite, makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, exif, fromPhoto, skyMask, project, geojson, csv, view, drawOverlay, render };
   init();
 })();

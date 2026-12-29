@@ -202,6 +202,21 @@ test('photomontage: machines as lit solids on a photograph, behind what stands i
   const fig = Drawings.viewFigure(ctx, v, A, { photo: px }), one = Drawings.svg(fig[0], { ...ctx, views: [v] }, 0, 1); assert.ok(one.includes('PHOTOMONTAGE') && one.includes('WIRELINE') && one.includes('LOCATION') && !/NaN|undefined/.test(one));
 });
 
+test('mapped water sorted into constraints, and the parcels the works stand on', () => {
+  assert.equal(Site.mappedAt(44.95, -63.59).id, 'ns'); assert.equal(Site.mappedAt(51, -114), null);
+  const sq = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]], W = Site.sortWater([
+    { t: 'polygon', rings: [sq(0, 0, 100)], props: { FEAT_DESC: 'Swamp Area polygon' } }, { t: 'polygon', rings: [sq(300, 0, 100)], props: { FEAT_DESC: 'Lake Water polygon', NAME_1: 'Long Lake' } },
+    { t: 'line', pts: [[0, 0], [50, 50]], props: { FEAT_DESC: 'River - Single Line', LINE_CLASS: 1, RIVNAME_1: 'Slaty Brook' } }, { t: 'line', pts: [[300, 0], [400, 0]], props: { FEAT_DESC: 'Lake - Water to the right line', LINE_CLASS: 2 } }, { t: 'point', pts: [[1, 1]], props: {} }]);
+  assert.deepEqual([W.watercourse.length, W.wetland.length, W.waterbody.length], [1, 1, 1], 'a lake shore is not a watercourse'); assert.equal(W.waterbody[0].name, 'Long Lake'); assert.equal(W.watercourse[0].name, 'Slaty Brook');
+  // as constraints they take land out of the buildable area
+  const d = flat(2000, 81, 100); d.constraints = [Site.layer('waterbody', [{ t: 'polygon', rings: [sq(-200, -200, 400)] }])]; const B = Layout.buildable(d, {}, T); assert.equal(B.ok[Site.cellOf(d, 0, 0)], 0, 'no turbine in a lake'); assert.equal(Site.CATS.waterbody.roads, 'block');
+  // parcels: two pieces of one number are one parcel; a hole is not part of it
+  const bb = (r) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))], part = (pid, rings) => ({ t: 'polygon', rings, props: { PID: pid }, bb: bb(rings[0]) });
+  const P = Site.parcelsFrom([part('40001', [sq(0, 0, 200), sq(50, 50, 100)]), part('40001', [sq(500, 0, 100)]), part('40002', [sq(200, 0, 200)]), part(null, [sq(0, 400, 100)])], 'PID'); assert.equal(P.length, 3); assert.equal(P[0].ha, 4); assert.equal(P[0].polys.length, 2);
+  const H = Site.parcelsUnder(P, [{ id: 'T1', kind: 'turbine', pts: [[20, 20], [100, 100]] }, { id: 'R1', kind: 'road', pts: [[20, 20], [250, 20], [550, 50], [900, 900]] }]);
+  assert.deepEqual(H.map((h) => [h.pid, h.works.join(' ')]), [['40001', 'T1 R1'], ['40002', 'R1'], [null, 'T1 R1']], 'the hole and the ground beyond the fabric are on no parcel');
+});
+
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {
   const html = read('windsim/index.html'), sw = read('sw.js'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(html.includes('<base href="../" />'));

@@ -103,6 +103,7 @@
   const CATS = {
     watercourse: { name: 'Watercourses', kind: 'hard', buffer: 30, prefer: 100, roads: 'cross', color: '#338ced' },
     wetland: { name: 'Wetlands', kind: 'hard', buffer: 30, prefer: 120, roads: 'block', color: '#00a888' },
+    waterbody: { name: 'Waterbodies', kind: 'hard', buffer: 30, prefer: 100, roads: 'block', color: '#1f6fd0' },
     habitat: { name: 'Sensitive habitat', kind: 'soft', buffer: 0, prefer: 200, roads: 'free', color: '#9887ef' },
     dwelling: { name: 'Dwellings', kind: 'hard', buffer: 600, prefer: 1000, roads: 'block', roadBuffer: 60, color: '#e76624' },
     road: { name: 'Public road', kind: 'hard', buffer: 220, prefer: 300, roads: 'free', color: '#d9d4c6' },
@@ -278,5 +279,43 @@
   /** Imported GeoJSON as a constraint layer: `local` are the parts geodata.js's toLocal() returns ([{ t, pts | rings }]). */
   function layerFrom(name, cat, local) { const L = layer(CATS[cat] ? cat : 'exclusion', local.map((p) => (p.t === 'polygon' ? { t: 'polygon', rings: p.rings } : { t: p.t, pts: p.pts }))); L.name = name || L.name; L.imported = true; return L; }
 
-  return { fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
+  /* ------------------------------------------------------------------------------------- what is mapped of a place
+   * The published map layers a real site starts from: water (as constraints) and property parcels (for the land the
+   * works stand on). Nova Scotia so far: the Hydrographic Network (NSHN) and the Property Records Database (NSPRD). */
+  const NSHN = 'https://nsgiwa.novascotia.ca/arcgis/rest/services/WTR/WTR_NSHN_UT83/MapServer/';
+  const MAPPED = [{ id: 'ns', name: 'Nova Scotia', box: [-66.5, 43.3, -59.6, 47.1], water: [{ url: NSHN + '1', name: 'NSHN lines' }, { url: NSHN + '16', name: 'NSHN wet features' }], parcels: { url: 'https://nsgiwa2.novascotia.ca/arcgis/rest/services/PLAN/PLAN_NSPRD_WM84/MapServer/0', id: 'PID', name: 'NSPRD' }, credit: '© Province of Nova Scotia (NSHN, NSPRD)' }];
+  const mappedAt = (lat, lon) => MAPPED.find((m) => lon >= m.box[0] && lon <= m.box[2] && lat >= m.box[1] && lat <= m.box[3]) || null;
+  /**
+   * Hydrography sorted into the three constraints. An area is a wetland if its description says swamp, bog, marsh or fen,
+   * and a waterbody otherwise; a line is a watercourse unless it is the bank of an area already drawn (NSHN LINE_CLASS 2:
+   * the shore of a lake or of a two-line river). parts: geodata.js toLocal() output. Returns { watercourse, wetland, waterbody }.
+   */
+  function sortWater(parts) {
+    const out = { watercourse: [], wetland: [], waterbody: [] };
+    for (const p of parts) { const a = p.props || {}, desc = String(a.FEAT_DESC || a.feat_desc || a.TYPE || ''), name = a.RIVNAME_1 || a.NAME_1 || a.LAKENAME_1 || null;
+      if (p.t === 'polygon') out[/swamp|bog|marsh|fen\b|wetland/i.test(desc) ? 'wetland' : 'waterbody'].push({ t: 'polygon', rings: p.rings, name, desc });
+      else if (p.t === 'line' && String(a.LINE_CLASS == null ? 1 : a.LINE_CLASS) !== '2') out.watercourse.push({ t: 'line', pts: p.pts, name, desc }); }
+    return out;
+  }
+  const ringArea = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return Math.abs(a) / 2; };
+  /** Parcels from toLocal() parts: one entry per parcel number, its pieces together. [{ pid, rings: [[ring, …holes], …], bb, ha }] */
+  function parcelsFrom(parts, idField) {
+    const by = new Map();
+    for (const p of parts) { if (p.t !== 'polygon') continue; const pid = String((p.props || {})[idField] == null ? '' : (p.props || {})[idField]).trim() || '(no number)'; let q = by.get(pid); if (!q) by.set(pid, q = { pid, polys: [], bb: [Infinity, Infinity, -Infinity, -Infinity], ha: 0 });
+      q.polys.push(p.rings.map((r) => r.map((c) => [+c[0].toFixed(1), +c[1].toFixed(1)]))); q.ha += (ringArea(p.rings[0]) - p.rings.slice(1).reduce((s, r) => s + ringArea(r), 0)) / 1e4; q.bb = [Math.min(q.bb[0], p.bb[0]), Math.min(q.bb[1], p.bb[1]), Math.max(q.bb[2], p.bb[2]), Math.max(q.bb[3], p.bb[3])]; }
+    return [...by.values()].map((q) => ({ ...q, ha: +q.ha.toFixed(2) }));
+  }
+  const inParcel = (q, x, z) => x >= q.bb[0] && x <= q.bb[2] && z >= q.bb[1] && z <= q.bb[3] && q.polys.some((rings) => inRing(rings[0], x, z) && !rings.slice(1).some((h) => inRing(h, x, z)));
+  /**
+   * The parcels the works stand on. works: [{ id, kind, pts: [[x, z], …] }], each a set of points that covers the thing
+   * (a turbine's base and the circle of its blade tips, a pad's corners and centre, a road every few metres).
+   * Returns [{ pid, ha, works: [id, …], kinds: [kind, …] }], most works first; a point on no parcel counts under pid null.
+   */
+  function parcelsUnder(parcels, works) {
+    const hit = new Map(), note = (pid, w) => { let h = hit.get(pid); if (!h) hit.set(pid, h = { pid, ha: null, works: [], kinds: [] }); if (!h.works.includes(w.id)) h.works.push(w.id); if (!h.kinds.includes(w.kind)) h.kinds.push(w.kind); return h; };
+    for (const w of works) for (const [x, z] of w.pts) { let found = false; for (const q of parcels) if (inParcel(q, x, z)) { note(q.pid, w).ha = q.ha; found = true; } if (!found) note(null, w); }
+    return [...hit.values()].sort((a, b) => (a.pid == null) - (b.pid == null) || b.works.length - a.works.length || String(a.pid).localeCompare(String(b.pid)));
+  }
+
+  return { mappedAt, sortWater, parcelsFrom, parcelsUnder, fromGrid, synthetic, fetchReal, sample, height, inside, cellOf, xOf, zOf, slopeGrid, gradient, rasterise, distance, prepare, inRing, lattice, isolines, CATS, layer, layerFrom, projector, metresPerDeg, rng, clamp };
 });

@@ -94,6 +94,16 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.10.0: Wind Farm Simulator, mapped water and property parcels
+
+- **A real site in Nova Scotia starts from its mapped water.** Watercourses, wetlands and waterbodies are read from the
+  provincial Hydrographic Network when the site is read, and become the first constraints: no turbine within the buffer
+  of any, no road through a wetland or a lake, a culvert where a road crosses a stream. Waterbodies are a constraint
+  of their own. They can be read again, switched off, or have their buffers changed in step 4.
+- **Property parcels (NSPRD).** Step 4 reads the parcel fabric for the site and draws it on the map. The Land tab lists
+  the parcel numbers (PIDs) that a turbine, the circle of its blade tips, a pad or a road with its earthworks stands
+  on, and what stands on each; the list downloads as a CSV, and the parcels go out with the GIS layers.
+
 ### 3.9.1
 
 - The Wind Farm Simulator reads NRCan's HRDEM (ground and canopy) from its cloud-optimised GeoTIFFs through the STAC

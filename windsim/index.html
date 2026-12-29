@@ -79,6 +79,11 @@
 
     <details><summary><i>4</i> Constraints</summary>
       <div id="layers"></div>
+      <div id="mapBox" hidden>
+        <button id="getWater" type="button">Read mapped watercourses, wetlands and waterbodies</button>
+        <button id="getParcels" type="button">Read property parcels</button>
+        <label id="showParcelsBox" class="chk" hidden><input id="showParcels" type="checkbox" /> Show the parcels on the map</label>
+      </div>
       <label>Import as <select id="impCat"></select></label>
       <button id="impBtn" type="button">Import GeoJSON, KML, GPX or zipped shapefile…</button>
       <input id="impFile" type="file" accept=".geojson,.json,.kml,.gpx,.zip" hidden />

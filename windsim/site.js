@@ -190,6 +190,33 @@
       return { values: Float32Array.from(band), width: img.getWidth(), height: img.getHeight(), nodata: nd == null ? null : Number(nd), source: 'NRCan HRDEM' };
     }
   }
+  /**
+   * NRCan's HRDEM mosaic from its cloud-optimised GeoTIFFs, found through the STAC catalogue: what replaces the WCS above
+   * (to be withdrawn on 1 April 2027, and refusing requests on some days before). Only the part of the file over the box
+   * is read, by range request, from the overview whose cells are just finer than the grid asked for; each node of the
+   * grid is then interpolated at its own place on the file's projection (EPSG:3979), which is turned from north.
+   */
+  const HRDEM_STAC = 'https://datacube.services.geo.ca/stac/api', HRDEM_SETS = ['hrdem-mosaic-1m', 'hrdem-mosaic-2m'], EPSG3979 = '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+  async function hrdemCog(bb, w, h, surface, libs, signal) {
+    if (!libs.proj4 || !libs.GeoTIFF.fromUrl) throw new Error('HRDEM by range request needs proj4 and GeoTIFF.fromUrl');
+    const r = await fetch(`${HRDEM_STAC}/search?collections=${HRDEM_SETS.join(',')}&bbox=${[bb.west, bb.south, bb.east, bb.north].map((v) => v.toFixed(6)).join(',')}&limit=20`, { signal }); if (!r.ok) throw new Error('HRDEM catalogue HTTP ' + r.status);
+    const items = ((await r.json()).features || []).filter((f) => f.assets && f.assets[surface] && f.assets[surface].href && HRDEM_SETS.includes(f.collection)).sort((a, b) => HRDEM_SETS.indexOf(a.collection) - HRDEM_SETS.indexOf(b.collection)); if (!items.length) throw new Error('HRDEM has no coverage here');
+    const to = libs.proj4('EPSG:4326', EPSG3979), px = new Float64Array(w * h * 2), out = new Float32Array(w * h).fill(NaN), m = metresPerDeg((bb.north + bb.south) / 2), want = Math.min((bb.east - bb.west) * m.lon / (w - 1), (bb.north - bb.south) * m.lat / (h - 1)); let left0 = w * h, used = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = to.forward([bb.west + (bb.east - bb.west) * i / (w - 1), bb.north - (bb.north - bb.south) * j / (h - 1)]); px[(j * w + i) * 2] = q[0]; px[(j * w + i) * 2 + 1] = q[1]; }
+    for (const item of items) { if (!left0) break;
+      const tiff = await libs.GeoTIFF.fromUrl(item.assets[surface].href, { allowFullFile: false }), img0 = await tiff.getImage(0), [ox, oy] = img0.getOrigin(), [rx0, ry0] = img0.getResolution(), W0 = img0.getWidth(), count = await tiff.getImageCount();
+      // the coarsest overview still finer than the grid (masks, which a file may carry between them, are passed over)
+      let img = img0, k = 1; for (let i = 1; i < count; i++) { const im = await tiff.getImage(i); if ((im.fileDirectory.NewSubfileType || 0) & 4) continue; const s = W0 / im.getWidth(); if (Math.abs(rx0) * s <= want * 0.75 && s > k) { img = im; k = s; } }
+      const rx = rx0 * k, ry = ry0 * k, iw = img.getWidth(), ih = img.getHeight(); let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+      for (let q = 0; q < w * h; q++) { const c = (px[q * 2] - ox) / rx - 0.5, rr = (px[q * 2 + 1] - oy) / ry - 0.5; if (c < c0) c0 = c; if (c > c1) c1 = c; if (rr < r0) r0 = rr; if (rr > r1) r1 = rr; }
+      const L = Math.max(0, Math.floor(c0) - 1), T = Math.max(0, Math.floor(r0) - 1), R = Math.min(iw, Math.ceil(c1) + 2), B = Math.min(ih, Math.ceil(r1) + 2); if (R <= L || B <= T) continue;
+      const [band] = await img.readRasters({ window: [L, T, R, B], samples: [0], signal }), ww = R - L, nd = img0.getGDALNoData(), ndv = nd == null ? null : Number(nd), at = (c, rr) => { if (c < 0 || rr < 0 || c >= ww || rr >= B - T) return NaN; const v = band[rr * ww + c]; return (ndv != null && v === ndv) || v < -1000 || !Number.isFinite(v) ? NaN : v; };
+      let got = 0; for (let q = 0; q < w * h; q++) { if (!Number.isNaN(out[q])) continue; const c = (px[q * 2] - ox) / rx - 0.5 - L, rr = (px[q * 2 + 1] - oy) / ry - 0.5 - T, ci = Math.floor(c), ri = Math.floor(rr), u = c - ci, v = rr - ri, a = at(ci, ri), b = at(ci + 1, ri), cc = at(ci, ri + 1), d = at(ci + 1, ri + 1);
+        const val = [a, b, cc, d].every(Number.isFinite) ? (a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + d * u) * v : [a, b, cc, d].find(Number.isFinite); if (Number.isFinite(val)) { out[q] = val; got++; left0--; } }
+      if (got) used.push(item.collection.replace('hrdem-mosaic-', '') + ' at ' + Math.abs(rx).toFixed(0) + ' m'); }
+    if (left0 > w * h * 0.5) throw new Error('HRDEM has no coverage here');
+    return { values: out, width: w, height: h, nodata: null, source: 'NRCan HRDEM', detail: used.join(', ') };
+  }
   /** A fetched raster as n × n heights, its gaps filled from their neighbours. Returns null if most of it is missing. */
   function tidy(g, n) {
     const ok = (v) => Number.isFinite(v) && v > -1000 && v < 10000 && (g.nodata == null || v !== g.nodata), W = g.width, Hh = g.height, out = new Float32Array(n * n); let bad = 0;
@@ -213,7 +240,7 @@
     for (const src of LS.sourcesAt(o.lat, o.lon)) {
       try {
         say(`Reading ${src.name} elevations…`);
-        const get = (surface) => (src.kind === 'hrdem' ? hrdem(bb, n, n, surface, o.libs, o.signal) : LS.fetchGrid(src, bb, n, n, { signal: o.signal, status: say, surface, res: Math.max(src.res, res), libs: o.libs }));
+        const get = (surface) => (src.kind === 'hrdem' ? hrdemCog(bb, n, n, surface, o.libs, o.signal).catch((e) => { if (/no coverage/.test(e.message || '')) throw e; return hrdem(bb, n, n, surface, o.libs, o.signal); }) : LS.fetchGrid(src, bb, n, n, { signal: o.signal, status: say, surface, res: Math.max(src.res, res), libs: o.libs }));
         const g = await get('dtm'), H = tidy(g.filled ? { ...g, values: g.filled } : g, n); if (!H) throw new Error('no data over most of the square');
         let canopy = null;
         if (src.dsm) { try { say(`Reading ${src.name} surface model for the canopy…`); const s = tidy(await get('dsm'), n); if (s) { canopy = new Float32Array(n * n); for (let k = 0; k < n * n; k++) canopy[k] = clamp(s[k] - H[k], 0, 45); } } catch (e) { errors.push('canopy: ' + (e.message || e)); } }

@@ -94,6 +94,12 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.9.1
+
+- The Wind Farm Simulator reads NRCan's HRDEM (ground and canopy) from its cloud-optimised GeoTIFFs through the STAC
+  catalogue. The WCS it read before is to be withdrawn on 1 April 2027 and already refuses requests on some days; it is
+  still tried if the new way fails.
+
 ### 3.9.0: Wind Farm Simulator, machines in the photograph
 
 - **Photomontage as a picture.** On a viewpoint's photograph the machines are now solids: a tapered tower lit on the side

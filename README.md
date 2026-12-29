@@ -94,6 +94,14 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.6.0: the way to the old stones, and a compass
+
+- **Navigate.** Beside an old stone that has been found in Pigeon City, and for half a minute after finding one, a button (or **E**) leads to the next, where its
+  shadow points; the casebook has it too, under **Old stones**. It holds until that stone is found, and is kept with the game. A **?** on the large map can be tapped for the same.
+- **On the maps** one's marker, this or any other, has its bearing as a dashed line; how far it is and its bearing stand under the small map and on the line of the large one.
+- **A compass** (`games/pigeoncity/compass.js`) along the top, off until it is asked for: **K**, or **Compass** in the menu. It turns with the view and shows the bearing ahead, with
+  the marker (orange), the task and the lore radar's nearest stone (violet) where they lie. A small triangle shows which way one is really going, when that is not where one looks.
+
 ### 3.5.1
 
 - Pigeon City has an icon of its own, in the browser's tab and on the home screen: a pigeon in a traffic cone (`games/pigeoncity/icon.svg`).

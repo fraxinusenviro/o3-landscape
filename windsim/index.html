@@ -133,6 +133,10 @@
         <button id="vpAim" type="button">Aim at the turbines</button>
         <button id="vpPhoto" type="button">Photograph taken from here…</button>
         <button id="vpPhotoDel" type="button" hidden>Remove the photograph</button>
+        <div id="vpSunBox" hidden>
+          <label>Sun in the photograph, from (° from north) <input id="vpSunAz" type="number" min="0" max="360" step="5" placeholder="auto" /></label>
+          <label>Sun's height (°) <input id="vpSunEl" type="number" min="0" max="90" step="5" placeholder="35" /></label>
+        </div>
         <button id="vpLook" class="primary" type="button">Look from here</button>
         <button id="vpDel" type="button">Remove this viewpoint</button>
       </div>

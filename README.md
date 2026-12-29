@@ -94,6 +94,17 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.9.0: Wind Farm Simulator, machines in the photograph
+
+- **Photomontage as a picture.** On a viewpoint's photograph the machines are now solids: a tapered tower lit on the side
+  the sun was, a nacelle, a hub and blades of a true plan form, paled with distance. Whatever stands against the sky in
+  the photograph (trees, roofs) hides the machines behind it. **Save the photomontage (JPEG)** writes the photograph at
+  its own size with nothing on it but the machines.
+- **The photograph says what it knows.** Its lens, the direction the camera faced, where it was taken and when are read
+  from it (EXIF): the field of view, the bearing and the sun's place are set, and on a site of real elevations the
+  viewpoint is moved to where the photograph was taken. A photograph that has lost this record takes them by hand.
+- Every viewpoint figure carries a plan of the layout with the viewpoint and its field of view.
+
 ### 3.8.0: Wind Farm Simulator, hand-off and photomontage
 
 - **Photomontage.** Give a viewpoint a photograph taken from it: the frame takes the photograph's shape, the machines are

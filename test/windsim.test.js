@@ -190,6 +190,18 @@ test('outputs for CAD: the UTM grid, LandXML alignments with profiles, and a DXF
   assert.equal((f.match(/\nPOLYLINE\n/g) || []).length, (f.match(/\nSEQEND\n/g) || []).length); assert.ok((f.match(/\nPOLYLINE\n/g) || []).length > civil.roads.length * 3);
 });
 
+test('photomontage: machines as lit solids on a photograph, behind what stands in it, and nothing else drawn', () => {
+  const d = flat(8000, 161, 100), t = [{ id: 'T1', x: 0, z: -2000 }, { id: 'T2', x: 400, z: -2500 }], px = 'data:image/png;base64,iVBORw0KGgo=', ctx = { dem: d, machine: T, turbines: t };
+  const v = Viewpoint.make({ x: 0, z: 0, bearing: 0, hfov: 60, aspect: 1.5, sunAz: 90, sunEl: 30 }); assert.deepEqual([v.sunAz, v.sunEl], [90, 30]); assert.equal(Viewpoint.make({}).sunAz, null);
+  const A = Viewpoint.analyse(d, t, T, v), s = Drawings.wirelineSVG(ctx, v, A, { photo: px, mask: px, skyline: false, labels: false, bare: true, windFrom: 250 });
+  assert.ok(!/NaN|undefined/.test(s) && s.includes('<mask') && s.includes('<image') && (s.match(/<path /g) || []).length > 40, 'towers and blades are filled shapes'); assert.ok(!s.includes('<text'), 'a picture to keep has no lettering on it'); assert.ok(!s.includes('stroke-dasharray'), 'no hidden parts, no guide');
+  // the sun to the east lights the right of a tower seen looking north: the lightest fill is used, and with the sun ahead the machine is darker
+  const tone = (q) => Math.max(...[...q.matchAll(/fill="rgb\((\d+),/g)].map((m) => +m[1])), into = Drawings.wirelineSVG(ctx, { ...v, sunAz: 0, sunEl: 10 }, A, { photo: px, labels: false }); assert.ok(tone(s) > tone(into) + 30, 'against the sun a machine is dark');
+  const lines = Drawings.wirelineSVG(ctx, v, A, { photo: px, shaded: false }); assert.ok(!lines.includes('feGaussianBlur" ') && lines.includes('stroke="#f1f3f2"'));
+  // on the figure: the photomontage, the wireline and the plan of where the viewer stands
+  const fig = Drawings.viewFigure(ctx, v, A, { photo: px }), one = Drawings.svg(fig[0], { ...ctx, views: [v] }, 0, 1); assert.ok(one.includes('PHOTOMONTAGE') && one.includes('WIRELINE') && one.includes('LOCATION') && !/NaN|undefined/.test(one));
+});
+
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {
   const html = read('windsim/index.html'), sw = read('sw.js'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(html.includes('<base href="../" />'));

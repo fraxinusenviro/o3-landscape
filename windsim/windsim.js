@@ -22,7 +22,7 @@
   const ramp = (t) => { const q = Math.max(0, Math.min(0.9999, t)) * (SEQ_RGB.length - 1), i = Math.floor(q), a = SEQ_RGB[i], b = SEQ_RGB[i + 1], u = q - i; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
 
   const st = { dem: null, rose: null, sp: null, res: null, machine: null, build: null, turbines: [], energy: null, audit: null, spacing: null, civil: null, impact: null, overlay: 'plan', tool: 'orbit', tab: 'summary', road: -1, layoutInfo: null, stale: { civil: false, impact: false }, src: 'syn', busy: false,
-    over: { pads: {}, roads: {} }, profS: null, profZoom: false, views: [], vpi: -1, viewRes: {}, looking: false, shots: {}, photos: {} };
+    over: { pads: {}, roads: {} }, profS: null, profZoom: false, views: [], vpi: -1, viewRes: {}, looking: false, shots: {}, photos: {}, masks: {}, shaded: true, behind: true };
   self.WindSim = st; // for the console, and the tests that drive the page
 
   const view = self.WindView.create($('view'), $('labels'));
@@ -46,7 +46,7 @@
   function invalidate(from) { // from: 'site' | 'wind' | 'layout' | 'civil'
     if (from === 'site') { st.turbines = []; st.energy = null; st.layoutInfo = null; }
     if (from === 'site' || from === 'wind' || from === 'layout') { if (st.civil) st.stale.civil = true; if (st.impact) st.stale.impact = true; }
-    if (from === 'site') { st.civil = null; st.impact = null; st.stale = { civil: false, impact: false }; view.setCivil(null); st.over = { pads: {}, roads: {} }; st.views = []; st.vpi = -1; st.shots = {}; st.photos = {}; st.profS = null; look(false); }
+    if (from === 'site') { st.civil = null; st.impact = null; st.stale = { civil: false, impact: false }; view.setCivil(null); st.over = { pads: {}, roads: {} }; st.views = []; st.vpi = -1; st.shots = {}; st.photos = {}; st.masks = {}; st.profS = null; look(false); }
     st.viewRes = {};
   }
   function computeWind() {
@@ -317,7 +317,7 @@
     sel.replaceChildren(...(st.views.length ? st.views.map((q, i) => el('option', { value: i, text: q.id + ' · ' + q.name, selected: i === st.vpi })) : [el('option', { value: -1, text: 'None yet' })]));
     from.replaceChildren(el('option', { value: '', text: st.dem.receptors.length ? 'Choose…' : 'No dwellings on this site' }), ...st.dem.receptors.map((r, i) => el('option', { value: i, text: r.id + ' · ' + r.name })));
     $('vpBox').hidden = !v; if (!v) return; const act = document.activeElement, put = (id, val) => { if ($(id) !== act) $(id).value = val; };
-    put('vpName', v.name); put('vpEye', v.eye); put('vpBearing', f1(v.bearing)); put('vpPitch', f1(v.pitch)); put('vpFov', f1(v.hfov)); put('vpClear', v.clearing); $('vpCanopy').checked = v.canopy !== false; { const A = $('vpAspect'); for (const o of [...A.options]) if (o.dataset.own) o.remove(); if (![...A.options].some((o) => Math.abs(+o.value - v.aspect) < 0.002)) A.append(el('option', { value: v.aspect, text: 'As the photograph (' + (+v.aspect).toFixed(2) + ' : 1)', 'data-own': 1 })); A.value = String([...A.options].find((o) => Math.abs(+o.value - v.aspect) < 0.002).value); } $('vpPhotoDel').hidden = !st.photos[v.id]; $('vpPhoto').textContent = st.photos[v.id] ? 'Another photograph…' : 'Photograph taken from here…';
+    put('vpName', v.name); put('vpEye', v.eye); put('vpBearing', f1(v.bearing)); put('vpPitch', f1(v.pitch)); put('vpFov', f1(v.hfov)); put('vpClear', v.clearing); $('vpCanopy').checked = v.canopy !== false; { const A = $('vpAspect'); for (const o of [...A.options]) if (o.dataset.own) o.remove(); if (![...A.options].some((o) => Math.abs(+o.value - v.aspect) < 0.002)) A.append(el('option', { value: v.aspect, text: 'As the photograph (' + (+v.aspect).toFixed(2) + ' : 1)', 'data-own': 1 })); A.value = String([...A.options].find((o) => Math.abs(+o.value - v.aspect) < 0.002).value); } $('vpPhotoDel').hidden = !st.photos[v.id]; $('vpSunBox').hidden = !st.photos[v.id]; put('vpSunAz', v.sunAz == null ? '' : f0(v.sunAz)); put('vpSunEl', v.sunAz == null ? '' : f0(v.sunEl)); $('vpPhoto').textContent = st.photos[v.id] ? 'Another photograph…' : 'Photograph taken from here…';
     const lens = Viewpoint.LENSES.find((l) => Math.abs(l.hfov - v.hfov) < 0.06); $('vpLens').value = lens ? lens.id : ''; $('vpLook').textContent = st.looking ? 'Leave the view' : 'Look from here';
   }
   let vpRaf = 0;
@@ -343,12 +343,14 @@
     if (!st.turbines.length) return T.append(el('p', { text: 'Place turbines first (step 5): there is nothing to see yet.' }));
     const A = resOf(v), s = A.summary, wire = el('div', { class: 'wire' }), photo = st.photos[v.id]; wire.innerHTML = Drawings.wirelineSVG(dctx(), v, A, { theme: 'dark', windFrom: st.rose.prevailing, w: 250, cols: 360 });
     // a photograph taken from the spot: the machines are drawn on it, and the camera is turned until the model's skyline lies on the photograph's
-    let montage = null; if (photo) { const pic = el('div', { class: 'wire' }); pic.innerHTML = Drawings.wirelineSVG(dctx(), v, A, { windFrom: st.rose.prevailing, w: 250, cols: 360, photo, skyline: st.skyline !== false });
+    let montage = null; if (photo) { const pic = el('div', { class: 'wire' }); const mo = () => ({ windFrom: st.rose.prevailing, w: 250, photo, shaded: st.shaded, mask: st.behind ? st.masks[v.id] : null }); pic.innerHTML = Drawings.wirelineSVG(dctx(), v, A, { ...mo(), cols: 360, skyline: st.skyline !== false, labels: st.skyline !== false });
+      const tick = (key, label, title) => el('label', { class: 'check', title }, el('input', { type: 'checkbox', checked: st[key] !== false, onchange: (e) => { st[key] = e.target.checked; render(); } }), ' ' + label);
       const nudge = (label, title, f) => el('button', { type: 'button', class: 'mini', text: label, title, 'aria-label': title, onclick: () => { f(v); Object.assign(v, Viewpoint.make(v)); vpChanged(); } });
       montage = [el('h3', { text: 'Photomontage' }), pic, el('div', { class: 'row nudge' }, nudge('◀', 'Turn 0.2° left', (q) => { q.bearing = (q.bearing - 0.2 + 360) % 360; }), nudge('▶', 'Turn 0.2° right', (q) => { q.bearing = (q.bearing + 0.2) % 360; }), nudge('▲', 'Tilt 0.1° up', (q) => { q.pitch += 0.1; }), nudge('▼', 'Tilt 0.1° down', (q) => { q.pitch -= 0.1; }), nudge('−', 'Narrow the field of view by 0.2°', (q) => { q.hfov -= 0.2; }), nudge('+', 'Widen the field of view by 0.2°', (q) => { q.hfov += 0.2; }),
-          el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: st.skyline !== false, onchange: (e) => { st.skyline = e.target.checked; render(); } }), ' Skyline guide')),
-        el('p', { class: 'note', text: 'Match the camera to the photograph: set the field of view of the lens it was taken with, then turn and tilt until the yellow line (the model’s skyline) lies on the photograph’s. The machines are then where they would be seen, at their true size; only the parts in view are drawn.' }),
-        el('div', { class: 'links' }, el('a', { class: 'dl', href: '#', text: 'Save the photomontage (SVG)', onclick: (e) => { e.preventDefault(); download(v.id + '-photomontage.svg', Drawings.wirelineSVG(dctx(), v, A, { windFrom: st.rose.prevailing, w: 250, photo, skyline: false, labels: false }), 'image/svg+xml'); } }))]; }
+          tick('skyline', 'Guide', 'The model’s skyline and the machines’ names, for matching the camera')),
+        el('div', { class: 'row nudge' }, tick('shaded', 'Solid, sunlit machines', 'Towers, nacelles and blades as lit solids; off: plain lines'), tick('behind', 'Behind what stands in the photograph', 'Trees, roofs and anything else that stands against the sky in the photograph hide the machines behind them. Turn this off where machines stand in front of a hillside, not the sky.')),
+        el('p', { class: 'note', text: 'Match the camera to the photograph: set the field of view of the lens it was taken with, then turn and tilt until the yellow line (the model’s skyline of ground and forest) lies on the photograph’s. The machines are then where they would be seen, at their true size, lit from where the sun stood (step 8), and hidden by the terrain, by the forest of the model, and by whatever stands against the sky in the photograph.' }),
+        el('div', { class: 'links' }, el('a', { class: 'dl', href: '#', text: 'Save the photomontage (JPEG)', onclick: (e) => { e.preventDefault(); savePicture(v.id + '-photomontage.jpg', Drawings.wirelineSVG(dctx(), v, A, { ...mo(), skyline: false, labels: false, bare: true }), photo); } }), el('a', { class: 'dl', href: '#', text: 'As SVG', onclick: (e) => { e.preventDefault(); download(v.id + '-photomontage.svg', Drawings.wirelineSVG(dctx(), v, A, { ...mo(), skyline: false, labels: false }), 'image/svg+xml'); } }))]; }
     T.append(st.views.length > 1 ? el('div', { class: 'links' }, st.views.map((q, i) => el('a', { class: 'dl', href: '#', text: (i === st.vpi ? '▸ ' : '') + q.id, title: q.name, onclick: (e) => { e.preventDefault(); st.vpi = i; vpChanged(); render(); } }))) : null,
       el('h3', { text: `${v.id} · ${v.name}` }), montage, photo ? el('h3', { text: 'Wireline' }) : null, wire,
       el('p', { class: 'note', text: 'Wireline, in true perspective. Solid: seen. Broken red: hidden by terrain. Broken green: hidden by forest. Green lines are the canopy; the dashed grey line is the bare ground’s skyline.' }),
@@ -358,8 +360,55 @@
       el('div', { class: 'links' }, el('a', { class: 'dl', href: '#', text: st.looking ? 'Leave the view' : 'Look from here', onclick: (e) => { e.preventDefault(); look(!st.looking); render(); } }),
         el('a', { class: 'dl', href: '#', text: 'Save the rendering (JPEG)', onclick: (e) => { e.preventDefault(); downloadURL(v.id + '-rendering.jpg', capture(v, 2400)); } }),
         el('a', { class: 'dl', href: '#', text: 'Save the wireline (SVG)', onclick: (e) => { e.preventDefault(); download(v.id + '-wireline.svg', Drawings.wirelineSVG(dctx(), v, A, { windFrom: st.rose.prevailing, w: 250 }), 'image/svg+xml'); } }),
-        el('a', { class: 'dl', href: '#', text: 'Figure sheet', onclick: (e) => { e.preventDefault(); capture(v); showSheets(Drawings.viewFigure(dctx(), v, A, { image: st.shots[v.id], photo, windFrom: st.rose.prevailing }), 'Viewpoint ' + v.id); } })),
+        el('a', { class: 'dl', href: '#', text: 'Figure sheet', onclick: (e) => { e.preventDefault(); capture(v); showSheets(Drawings.viewFigure(dctx(), v, A, { image: st.shots[v.id], photo, mask: st.behind ? st.masks[v.id] : null, shaded: st.shaded, windFrom: st.rose.prevailing }), 'Viewpoint ' + v.id); } })),
       el('p', { class: 'note', text: 'Rotor: the share of the swept disc in view, turned to face the viewer (the most that can show). Height: the angle the visible part stands in the view. The forest is the canopy height model taken as solid; the Earth’s curvature and refraction are allowed for. This is the geometry a photomontage is checked against, not a photomontage.' }));
+  }
+
+  /* ------------------------------------------------------------------------------------------------ photographs */
+  /** What a JPEG says of itself (EXIF): { lat, lon, dir (° the camera faced), f35 (focal length as on 35 mm film), utc (ms) or local ('YYYY:MM:DD HH:MM:SS') }, or null. */
+  function exif(buf) {
+    try { const d = new DataView(buf); if (d.getUint16(0) !== 0xFFD8) return null; let p = 2;
+      while (p + 4 < d.byteLength) { const m = d.getUint16(p), len = d.getUint16(p + 2); if (m === 0xFFE1 && d.getUint32(p + 4) === 0x45786966) { p += 10; break; } if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) return null; p += 2 + len; } if (p + 8 >= d.byteLength) return null;
+      const T = p, le = d.getUint16(T) === 0x4949, u16 = (o) => d.getUint16(o, le), u32 = (o) => d.getUint32(o, le), size = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8];
+      const ifd = (off) => { const o = {}; if (!off || T + off + 2 > d.byteLength) return o; const n = u16(T + off); for (let i = 0; i < n; i++) { const e = T + off + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), at = (size[type] || 1) * cnt > 4 ? T + u32(e + 8) : e + 8; if (at + (size[type] || 1) * cnt > d.byteLength) continue;
+        if (type === 2) { let s = ''; for (let k = 0; k < cnt - 1; k++) s += String.fromCharCode(d.getUint8(at + k)); o[tag] = s; } else if (type === 3) o[tag] = u16(at); else if (type === 4) o[tag] = u32(at); else if (type === 5) { const a = []; for (let k = 0; k < cnt; k++) a.push(u32(at + k * 8) / (u32(at + k * 8 + 4) || 1)); o[tag] = cnt === 1 ? a[0] : a; } } return o; };
+      const I0 = ifd(u32(T + 4)), E = ifd(I0[0x8769]), G = ifd(I0[0x8825]), out = {}, dms = (a, ref, neg) => (Array.isArray(a) && a.length === 3 ? (a[0] + a[1] / 60 + a[2] / 3600) * (ref === neg ? -1 : 1) : null);
+      out.lat = dms(G[2], G[1], 'S'); out.lon = dms(G[4], G[3], 'W'); if (Number.isFinite(G[17])) out.dir = G[17]; if (E[0xA405] > 0) out.f35 = E[0xA405]; const loc = E[0x9003] || I0[0x0132];
+      if (G[29] && Array.isArray(G[7])) { const q = G[29].split(':').map(Number); out.utc = Date.UTC(q[0], q[1] - 1, q[2], G[7][0], G[7][1], G[7][2]); }
+      else if (loc && /^[+-]\d\d:\d\d/.test(E[0x9011] || '')) { const q = loc.split(/[: ]/).map(Number), z = E[0x9011], off = (z[0] === '-' ? -1 : 1) * (+z.slice(1, 3) * 60 + +z.slice(4, 6)); out.utc = Date.UTC(q[0], q[1] - 1, q[2], q[3], q[4], q[5]) - off * 60000; }
+      else if (loc) out.local = loc;
+      return out.lat == null && out.dir == null && !out.f35 && !out.utc && !out.local ? null : out;
+    } catch (e) { return null; }
+  }
+  /** A viewpoint takes from its photograph what the photograph knows: lens, direction, place (on a real site), and the sun of that hour. → what to tell the person, or '' */
+  function fromPhoto(v, m, w, h) {
+    if (!m) return ''; const said = [], d = st.dem;
+    if (m.f35) { v.hfov = +(2 * Math.atan(43.27 / 2 / m.f35 * w / Math.hypot(w, h)) / Math.PI * 180).toFixed(1); said.push(`a ${f0(m.f35)} mm lens (${f1(v.hfov)}° across)`); }
+    if (m.dir != null) { v.bearing = m.dir; said.push(`facing ${String(Math.round(m.dir)).padStart(3, '0')}° by the camera’s compass`); }
+    let lat = d.lat, lon = d.lon;
+    if (m.lat != null && m.lon != null) { const q = Site.projector(d.lat, d.lon).toXZ(m.lon, m.lat); if (d.real && Site.inside(d, q[0], q[1])) { v.x = q[0]; v.z = q[1]; lat = m.lat; lon = m.lon; said.push('taken at ' + m.lat.toFixed(5) + ', ' + m.lon.toFixed(5) + ': the viewpoint is moved there'); } else said.push('taken at ' + m.lat.toFixed(5) + ', ' + m.lon.toFixed(5) + (d.real ? ', which is outside this site' : ': read real elevations for that place (step 1) to stand there')); }
+    let hour = null, day = null; if (m.utc != null) { const t = new Date(m.utc); day = Math.floor((m.utc - Date.UTC(t.getUTCFullYear(), 0, 0)) / 864e5); hour = ((t.getUTCHours() + t.getUTCMinutes() / 60 + lon / 15) % 24 + 24) % 24; }
+    else if (m.local) { const q = m.local.split(/[: ]/).map(Number); day = Math.floor((Date.UTC(q[0], q[1] - 1, q[2]) - Date.UTC(q[0], 0, 0)) / 864e5); hour = q[3] + q[4] / 60 - 1; } // clock time, taken as an hour ahead of the sun (summer time): rough
+    if (hour != null) { const s = Impact.sun(lat, day, hour); if (s.el > 0) { v.sunAz = Math.round(s.az); v.sunEl = Math.round(s.el); said.push(`the sun then stood at ${String(v.sunAz).padStart(3, '0')}°, ${v.sunEl}° up` + (m.utc == null ? ' (from the clock time: check it)' : '')); } }
+    return said.length ? 'From the photograph: ' + said.join('; ') + '.' : '';
+  }
+  /**
+   * Where the sky is in a photograph, as a picture (white: sky): grown down from the top edge through whatever is like its
+   * neighbour and is not dark. What stands against the sky (trees, roofs, poles) is left black, and hides a machine behind it.
+   */
+  function skyMask(src) {
+    const W = Math.min(900, src.width), H = Math.round(src.height * W / src.width), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(src, 0, 0, W, H); const im = g.getImageData(0, 0, W, H), D = im.data, sky = new Uint8Array(W * H), Q = new Int32Array(W * H); let a = 0, b = 0;
+    const lum = (k) => 0.3 * D[k * 4] + 0.59 * D[k * 4 + 1] + 0.11 * D[k * 4 + 2], like = (p, q) => Math.abs(D[p * 4] - D[q * 4]) + Math.abs(D[p * 4 + 1] - D[q * 4 + 1]) + Math.abs(D[p * 4 + 2] - D[q * 4 + 2]) < 20;
+    // the top row is sky where it is bright or blue; if none of it is, there is no sky to find
+    for (let x = 0; x < W; x++) if (lum(x) > 90 || D[x * 4 + 2] > D[x * 4] + 20) { sky[x] = 1; Q[b++] = x; }
+    while (a < b) { const p = Q[a++], x = p % W, y = (p / W) | 0; for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (q >= 0 && !sky[q] && like(p, q) && (lum(q) > 70) && D[q * 4 + 2] >= D[q * 4 + 1] - 12) { sky[q] = 1; Q[b++] = q; } }
+    for (let k = 0; k < W * H; k++) { const v = sky[k] ? 255 : 0; D[k * 4] = D[k * 4 + 1] = D[k * 4 + 2] = v; D[k * 4 + 3] = 255; } g.putImageData(im, 0, 0);
+    // a little softness at the edge, so that a machine does not end on a saw-tooth
+    const o = document.createElement('canvas'); o.width = W; o.height = H; const og = o.getContext('2d'); og.filter = 'blur(0.7px)'; og.drawImage(c, 0, 0); return o.toDataURL('image/png');
+  }
+  /** A drawing with a photograph in it, saved as a picture of the photograph's own size. */
+  function savePicture(name, svg, photo) {
+    const ph = new Image(); ph.onload = () => { const im = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); im.onload = () => { const c = document.createElement('canvas'); c.width = ph.naturalWidth; c.height = ph.naturalHeight; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); downloadURL(name, c.toDataURL('image/jpeg', 0.92)); }; im.onerror = () => { URL.revokeObjectURL(url); toast('The picture could not be drawn: save it as SVG.'); }; im.src = url; }; ph.src = photo;
   }
 
   /* ------------------------------------------------------------------------------------------------ drawings, and layers for OZONE GIS */
@@ -371,10 +420,10 @@
     if (!st.dem) return toast('There is no site yet.'); if (kind !== 'dwgViews' && !st.civil) return toast('Design the roads and pads first (step 6).'); if (st.stale.civil && kind !== 'dwgViews') toast('The layout has changed since the roads were designed: these drawings show the roads as they were.');
     const ctx = dctx(), scale = +$('dwgScale').value || 5000, wf = st.rose.prevailing;
     if (kind === 'dwgViews' || kind === 'dwgAll') for (const v of st.views) if (st.turbines.length) capture(v);
-    if (kind === 'dwgViews') { if (!st.views.length) return toast('Add a viewpoint first (step 8).'); return showSheets(st.views.flatMap((v) => Drawings.viewFigure(ctx, v, resOf(v), { image: st.shots[v.id], photo: st.photos[v.id], windFrom: wf })), 'Viewpoint figures'); }
+    if (kind === 'dwgViews') { if (!st.views.length) return toast('Add a viewpoint first (step 8).'); return showSheets(st.views.flatMap((v) => Drawings.viewFigure(ctx, v, resOf(v), { image: st.shots[v.id], photo: st.photos[v.id], mask: st.behind ? st.masks[v.id] : null, shaded: st.shaded, windFrom: wf })), 'Viewpoint figures'); }
     if (kind === 'dwgPlan') return showSheets(Drawings.general(ctx, { tiles: Drawings.tiles(ctx, scale, { w: 396, h: 250 }) }).concat(Drawings.planSeries(ctx, { scale })), 'Plan view series');
     if (kind === 'dwgProfiles') return showSheets(Drawings.planProfile(ctx, {}), 'Plan and profile');
-    showSheets(Drawings.set(ctx, { scale, images: st.shots, photos: st.photos, windFrom: wf }), 'Drawing set');
+    showSheets(Drawings.set(ctx, { scale, images: st.shots, photos: st.photos, masks: st.behind ? st.masks : null, windFrom: wf }), 'Drawing set');
   }
   function exportGIS() {
     if (!st.dem) return toast('There is no site yet.'); const files = GIS.bundle({ dem: st.dem, machine: st.machine, turbines: st.turbines, energy: st.energy, spacing: st.spacing, civil: st.civil, impact: st.impact, views: st.views, viewResults: Object.fromEntries(st.views.map((v) => [v.id, resOf(v)])), rose: st.rose, version: self.OZONE_VERSION || '' });
@@ -396,7 +445,7 @@
     const p = JSON.parse(await file.text()); if (p.app !== 'ozone-windsim') throw new Error('Not a Wind Farm Simulator project');
     for (const id in p.inputs || {}) { const i = $(id); if (!i) continue; if (i.type === 'checkbox') i.checked = !!p.inputs[id]; else i.value = p.inputs[id]; }
     setSource(p.source === 'real' ? 'real' : 'syn'); await makeSite(); const d = st.dem; d.constraints = p.constraints || []; d.receptors = p.receptors || []; d.entrance = p.entrance || d.entrance; st.turbines = p.turbines || [];
-    st.over = { pads: { ...((p.overrides || {}).pads || {}) }, roads: { ...((p.overrides || {}).roads || {}) } }; st.views = (p.views || []).map((v) => Viewpoint.make(v)); st.vpi = st.views.length ? 0 : -1; st.photos = { ...(p.photos || {}) };
+    st.over = { pads: { ...((p.overrides || {}).pads || {}) }, roads: { ...((p.overrides || {}).roads || {}) } }; st.views = (p.views || []).map((v) => Viewpoint.make(v)); st.vpi = st.views.length ? 0 : -1; st.photos = { ...(p.photos || {}) }; st.masks = {}; for (const id of Object.keys(st.photos)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); st.masks[id] = skyMask(c); if (st.tab === 'views') render(); }; im.src = st.photos[id]; }
     drawLayers(); computeWind(); toast('Project opened. The roads and the assessment are run again from steps 6 and 7' + (Object.keys(st.over.pads).length + Object.keys(st.over.roads).length ? ', with the elevations that were set by hand.' : '.'));
   }
   function geojson() {
@@ -466,11 +515,12 @@
     $('vpAim').onclick = () => { const v = curVp(); if (!v) return; if (!st.turbines.length) return toast('Place turbines first (step 5).'); const a = Viewpoint.aim(st.dem, st.turbines, st.machine, v); v.bearing = a.bearing; v.pitch = a.pitch; if (a.spread + 8 > v.hfov) toast(`The turbines span ${f0(a.spread)}° from here: wider than this ${f0(v.hfov)}° view. Choose a wider lens to take them all in.`); vpChanged(); };
     $('vpLook').onclick = () => { look(!st.looking); if (st.tab === 'views') render(); }; $('vpExit').onclick = () => { look(false); if (st.tab === 'views') render(); };
     $('vpShot').onclick = () => { const v = curVp(); if (v) downloadURL(v.id + '-rendering.jpg', capture(v, 2400)); };
-    $('vpPhoto').onclick = () => $('vpPhotoFile').click(); $('vpPhotoDel').onclick = () => { const v = curVp(); if (!v) return; delete st.photos[v.id]; vpFill(); render(); };
-    $('vpPhotoFile').onchange = (e) => { const f = e.target.files[0], v = curVp(); e.target.value = ''; if (!f || !v) return; const img = new Image(), url = URL.createObjectURL(f);
+    $('vpPhoto').onclick = () => $('vpPhotoFile').click(); $('vpPhotoDel').onclick = () => { const v = curVp(); if (!v) return; delete st.photos[v.id]; delete st.masks[v.id]; vpFill(); render(); };
+    vpSet('vpSunAz', 'sunAz', (i) => (i.value === '' ? null : +i.value)); vpSet('vpSunEl', 'sunEl', (i) => (i.value === '' ? 35 : +i.value));
+    $('vpPhotoFile').onchange = (e) => { const f = e.target.files[0], v = curVp(); e.target.value = ''; if (!f || !v) return; const img = new Image(), url = URL.createObjectURL(f); let meta = null; f.arrayBuffer().then((b) => { meta = exif(b); }).catch(() => {});
       img.onerror = () => { URL.revokeObjectURL(url); toast('That file could not be read as a picture.'); };
       img.onload = () => { const k = Math.min(1, 2400 / img.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        st.photos[v.id] = c.toDataURL('image/jpeg', 0.86); v.aspect = +(c.width / c.height).toFixed(4); Object.assign(v, Viewpoint.make(v)); st.tab = 'views'; vpChanged(); render(); toast('The frame now has the photograph’s shape. Set the field of view of the lens it was taken with, then turn the camera until the skylines agree.'); };
+        st.photos[v.id] = c.toDataURL('image/jpeg', 0.86); st.masks[v.id] = skyMask(c); v.aspect = +(c.width / c.height).toFixed(4); const said = fromPhoto(v, meta, c.width, c.height); Object.assign(v, Viewpoint.make(v)); st.tab = 'views'; vpChanged(); render(); toast('The frame now has the photograph’s shape. ' + (said || 'It carries no record of its lens, place or time: set the field of view of the lens it was taken with (a phone’s main camera is about 69° across), and where the sun stood.') + ' Then turn the camera until the skylines agree.'); };
       img.src = url; };
     $('vpDel').onclick = () => { const v = curVp(); if (!v) return; st.views.splice(st.vpi, 1); delete st.viewRes[v.id]; delete st.shots[v.id]; delete st.photos[v.id]; st.vpi = Math.min(st.vpi, st.views.length - 1); look(false); vpChanged(); render(); };
     addEventListener('resize', frameRect);
@@ -485,6 +535,6 @@
     guard(makeSite);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  st.api = { makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, project, geojson, csv, view, drawOverlay, render };
+  st.api = { makeSite, runAll, runLayout, runCivil, runImpact, regrade, setPad, setPins, addView, look, capture, drawings, exportGIS, dctx, exif, fromPhoto, skyMask, project, geojson, csv, view, drawOverlay, render };
   init();
 })();

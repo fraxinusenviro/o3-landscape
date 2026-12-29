@@ -78,8 +78,14 @@ daylight lines as `PlanFeatures` with elevations) and **DXF** (R12 ASCII: 3D pol
 **Photomontage.** A viewpoint can carry a photograph taken from it. The frame takes the photograph's shape; set the
 field of view of the lens, then turn and tilt the camera (the arrows under the picture step by a fifth and a tenth of a
 degree) until the model's skyline, drawn in yellow, lies on the photograph's. What is seen of each machine is then drawn
-on the photograph in position and at size. It is a registration of geometry, not a rendering of how a machine looks in
-that light. Photographs are kept in the project file, reduced to 2400 pixels across.
+on the photograph in position and at size, as solids lit from where the sun stood (read from the photograph's time and
+place, or set by hand), paled with distance, and behind whatever stands against the sky in the photograph: the sky is
+found by growing down from the top edge through pixels like their neighbours, and what is left hides the machines. That
+last is right where machines stand against the sky and wrong where they stand in front of a hillside, so it can be
+turned off. The lens, the camera's compass direction, the place and the time are read from the photograph's EXIF where
+it has them; many apps strip them when a photograph is sent, and then they are entered by hand. What it is not: the
+weather of the day, the blur of turning blades, or shadows cast on the ground. Photographs are kept in the project file,
+reduced to 2400 pixels across.
 
 ### Transport criteria (defaults; every one is an input)
 
@@ -145,7 +151,7 @@ The request this was built from, restated so that it can be handed on, checked a
 | SITE COMPLIANCE, LOAD RESPONSE | Effective turbulence (Frandsen) flagged against class A | Extreme wind, shear, inflow angle from the terrain; IEC 61400-1 class check | |
 | DECIBEL | ISO 9613-2 broadband, ground effect, screening, receptors | Octave bands, wind-speed-dependent sound power, ambient and cumulative noise, provincial presets (Ontario, Alberta Rule 012, Nova Scotia by-laws) | Nord2000 |
 | SHADOW | Worst case at dwellings | Real case from sunshine and wind statistics; flicker map; shutdown calendar | |
-| ZVI, PHOTOMONTAGE, ANIMATION | Zone of visibility over terrain and canopy; a 3D view; viewpoints with a true-perspective wireline and rendering, per-machine visibility past terrain and forest, and the arc of horizon occupied; machines drawn on a photograph matched by its skyline | Shaded, lit machines on the photograph; the lens read from the photograph's EXIF; aviation lighting at night; vegetation from a LiDAR surface model, tree by tree | Photomontage on a camera-matched photograph; rendered in the Studio |
+| ZVI, PHOTOMONTAGE, ANIMATION | Zone of visibility over terrain and canopy; a 3D view; viewpoints with a true-perspective wireline and rendering, per-machine visibility past terrain and forest, and the arc of horizon occupied; lit machines set in a photograph matched by its skyline, behind what stands in it, with the camera read from its EXIF | Rendered machines (the engine's model, motion blur, the day's haze sampled from the photograph); aviation lighting at night; vegetation from a LiDAR surface model, tree by tree | Photomontage on a camera-matched photograph; rendered in the Studio |
 | eGRID | Cable trench length beside the roads | Collector layout as a tree, cable sizing, losses; substation siting | Load flow |
 | (not in windPRO) Civil | Pads, road network, grade lines, quantities, criteria checks; finished elevations by hand; daylight lines; cross-sections; mass haul of each road; plan, and plan and profile, drawings; GIS layers; LandXML and DXF | Swept-path envelopes at curves and junctions; culvert sizing from the catchment; intersection flares; mass haul carried between roads and pads; hand-editing the horizontal alignment | Hand a road to the Studio's road design (`road.js`) on LiDAR for sections and volumes at 1 m; a surface (TIN) of the finished works in LandXML |
 | Environmental data | Imported layers; generated ones on generated sites | The engine's own catalogue (`gis.js`: forest inventory, wetlands, watercourses, roads, buildings) fetched for a real site; OpenStreetMap dwellings and roads | Bird and bat risk surfaces; setbacks by jurisdiction |

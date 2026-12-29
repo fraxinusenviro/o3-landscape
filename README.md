@@ -94,6 +94,10 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.6.2
+
+- Pigeon City fills the screen when it is opened from the home screen of an iPhone held upright: iOS left a dark band along the bottom, as tall as the status bar.
+
 ### 3.6.1
 
 - Pigeon City's compass is along the top on a phone held upright too, in a row of its own under the scores, and no longer over the one who walks.

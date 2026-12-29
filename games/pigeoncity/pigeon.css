@@ -5,6 +5,9 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#10242b;color:#f2efe6;font:400 16px/1.4 Lato,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{overflow:hidden;-webkit-tap-highlight-color:transparent}
+/* From the home screen of an iPhone held upright, iOS opens the page shorter than the screen by the height of the status bar, and leaves a band below it
+ * that nothing on the page can reach. A page that is itself as tall as the screen (100vh, not 100dvh or 100%) makes it give the rest, within a second or so. */
+@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 [hidden]{display:none!important}
 #splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;background:#10242b;transition:opacity .45s}
 /* the picture fills the screen; upright, it is cut to the pigeon's end of the street */

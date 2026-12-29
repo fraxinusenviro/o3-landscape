@@ -73,3 +73,27 @@ test('raccoon targets, scatter spells, points and lives', () => {
   const h = A.newGame(); A.clearRound(h); A.clearRound(h); assert.deepStrictEqual([h.round, h.lives, h.score], [3, 4, 3000]);
   assert.ok(A.speeds(3).chase > A.speeds(1).chase && A.frightFor(9) === 3);
 });
+test('along the street: ways are left, ahead and right of the way one goes, and a turn asked for waits for a junction that has it', () => {
+  const g = A.buildGraph([...grid, { line: [[50, -50], [90, -90]] }], { width: 1000, depth: 1000 });
+  const c = g.nodes.find((n) => n.edges.length === 4 && n.x < 0 && n.z < 0), to = (h) => c.edges.find((ei) => { const l = A.leaving(g.edges[ei], c.id); return l[0] * h[0] + l[1] * h[1] > 0.9; });
+  // heading east (+x) with z to the south: north (−z) is on the left
+  const w = A.waysAt(g, c.id, to([-1, 0]), [1, 0]); assert.deepStrictEqual(w, { left: to([0, -1]), ahead: to([1, 0]), right: to([0, 1]) });
+  assert.deepStrictEqual(A.streetChoice(g, c.id, to([-1, 0]), [1, 0], -1), { edge: to([0, -1]), took: true });
+  assert.deepStrictEqual(A.streetChoice(g, c.id, to([-1, 0]), [1, 0], 0), { edge: to([1, 0]), took: false });
+  // a dead end: nothing to take, and turning round is the way back
+  const end = g.nodes.find((n) => n.edges.length === 1 && n.x < -150), only = end.edges[0]; assert.deepStrictEqual(A.streetChoice(g, end.id, only, [-1, 0], 1), { edge: null, took: false });
+  assert.strictEqual(A.streetChoice(g, end.id, -1, [1, 0], 0).edge, only);
+  // a run with a right turn asked for early: it is kept past the end of one block and used once
+  const m = { edge: to([1, 0]), s: 0, dir: 1 }; if (g.edges[m.edge].a !== c.id) { m.dir = -1; m.s = g.edges[m.edge].len; } let turn = 1;
+  A.advance(g, m, 130, (n, inE, head) => { const r = A.streetChoice(g, n, inE, head, turn); if (r.took) turn = 0; return r.edge; });
+  const p = A.pointOn(g.edges[m.edge], m.s); assert.ok(near(p[0], 50, 2) && near(p[1], -20, 3) && turn === 0, 'turned south: ' + p);
+});
+test('a T junction met from its stem stops and asks; a bend made of two roads is followed', () => {
+  const g = A.buildGraph([{ line: [[-100, 0], [100, 0]] }, { line: [[0, 0], [0, 100]] }], { width: 1000, depth: 1000 }), t = g.nodes.find((n) => n.edges.length === 3), stem = t.edges.find((ei) => Math.abs(A.leaving(g.edges[ei], t.id)[1]) > 0.9);
+  assert.strictEqual(A.streetChoice(g, t.id, stem, [0, -1], 0).edge, null); assert.notStrictEqual(A.streetChoice(g, t.id, stem, [0, -1], 1).edge, null);
+  const bend = { nodes: [{ id: 0, x: 0, z: 0, edges: [0, 1] }, { id: 1, x: -50, z: 0, edges: [0] }, { id: 2, x: 0, z: 50, edges: [1] }], edges: [{ id: 0, a: 1, b: 0, pts: [[-50, 0], [0, 0]], cum: [0, 50], len: 50 }, { id: 1, a: 0, b: 2, pts: [[0, 0], [0, 50]], cum: [0, 50], len: 50 }] };
+  assert.strictEqual(A.streetChoice(bend, 0, 0, [1, 0], 0).edge, 1);
+});
+test('the day goes on from round to round, and comes round again', () => {
+  assert.strictEqual(A.hourOf(1, 14), 14); const h = [2, 3, 4, 5, 6].map((r) => A.hourOf(r, 14)); assert.ok(h[2] > 20 && h[3] < 9); assert.strictEqual(A.hourOf(7, 14), h[0]);
+});

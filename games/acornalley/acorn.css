@@ -1,20 +1,40 @@
-/* Acorn Alley (games/acornalley/acorn.js): the read-out, the pad, the start and end cards. */
-.aa-hud{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:14px;padding:6px 8px 6px 14px;border-radius:999px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:rgba(20,16,10,.72);backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.35)}
-.aa-hud[hidden],.aa-card[hidden],.aa-pad[hidden],.aa-banner[hidden],.aa-pop[hidden]{display:none}
-.aa-score{font:800 20px/1 system-ui,sans-serif;min-width:4ch;color:#ffd35a;font-variant-numeric:tabular-nums}
+/* Acorn Alley (games/acornalley/acorn.js): the read-out, the small map, the turns, the start and end cards. */
+.aa-hud{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:14px;padding:6px 8px 6px 16px;border-radius:999px;font:600 14px/1.2 system-ui,sans-serif;color:#fff;background:rgba(28,20,11,.8);border:1px solid rgba(255,211,90,.28);backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.35);white-space:nowrap}
+.aa-hud[hidden],.aa-card[hidden],.aa-banner[hidden],.aa-pop[hidden],.aa-map[hidden],.aa-turns[hidden],.aa-danger[hidden],.aa-fright[hidden]{display:none}
+.aa-score{font:800 21px/1 system-ui,sans-serif;min-width:4ch;color:#ffd35a;font-variant-numeric:tabular-nums}
 .aa-lives{display:flex;gap:4px}.aa-lives i{width:12px;height:14px;border-radius:50% 50% 46% 46%;background:#c47a33;box-shadow:inset 0 4px 0 #6b4320}
-.aa-mid{opacity:.9;font-weight:500;font-size:13px}
-.aa-hud button{border:0;border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.14);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
+.aa-mid{font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;display:grid;gap:4px;min-width:116px}
+.aa-bar{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}.aa-bar b{display:block;height:100%;width:0;background:#ffd35a;transition:width .2s}
+.aa-hud button{border:0;border-radius:999px;padding:7px 12px;background:rgba(255,255,255,.14);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
 .aa-hud button:hover{background:rgba(255,255,255,.26)}
-.aa-banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:41;font:900 clamp(28px,6vw,54px)/1 system-ui,sans-serif;color:#ffd35a;text-shadow:0 3px 0 #5a3a06,0 0 24px rgba(0,0,0,.6);pointer-events:none;letter-spacing:.02em;text-align:center}
-.aa-pop{position:absolute;left:50%;top:46%;transform:translateX(-50%);z-index:41;font:800 26px system-ui,sans-serif;color:#9fd3ff;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none}
-.aa-pad{position:absolute;right:18px;bottom:22px;z-index:42;display:grid;grid-template:repeat(3,58px)/repeat(3,58px);gap:4px;touch-action:none}
-.aa-pad button{border:0;border-radius:14px;background:rgba(20,16,10,.62);color:#ffd35a;font-size:22px;touch-action:none;-webkit-user-select:none;user-select:none}
-.aa-pad button:active{background:rgba(255,211,90,.4)}
-.aa-pad [data-aadir=up]{grid-area:1/2}.aa-pad [data-aadir=left]{grid-area:2/1}.aa-pad [data-aadir=right]{grid-area:2/3}.aa-pad [data-aadir=down]{grid-area:3/2}
-.aa-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:22px 24px;border-radius:18px;color:#f6efe2;background:rgba(28,22,14,.94);box-shadow:0 18px 60px rgba(0,0,0,.5);font:14px/1.5 system-ui,sans-serif}
+/* the small map, and the street one is on */
+.aa-map{position:absolute;right:16px;top:14px;z-index:39;width:168px;text-align:center;pointer-events:none}
+.aa-map canvas{display:block;width:168px;height:168px;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+.aa-street{display:inline-block;margin-top:-10px;position:relative;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 11px;border-radius:5px;background:#1c5a3a;border:1.5px solid #f3f1e6;color:#fff;font:700 12.5px/1.2 system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.aa-street:empty{display:none}
+/* the ways open at the next junction */
+.aa-turns{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:41;display:flex;gap:10px;opacity:.55;transition:opacity .2s;touch-action:none}
+.aa-turns.near{opacity:1}
+.aa-turns button{width:52px;height:52px;padding:0;border:2px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(28,20,11,.62);display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.aa-turns svg{width:26px;height:26px;fill:none;stroke:rgba(255,255,255,.28);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.aa-turns .open{border-color:rgba(255,211,90,.55)}.aa-turns .open svg{stroke:#ffd35a}
+.aa-turns .asked{background:#ffd35a;border-color:#ffd35a}.aa-turns .asked svg{stroke:#2b1a06}
+/* one that hunts is near: its colour, at the side it comes from */
+.aa-danger{position:absolute;inset:0;z-index:30;pointer-events:none;background:radial-gradient(circle at var(--x,50%) var(--y,100%),rgba(var(--c,220,60,50),.75),transparent 42%);transition:opacity .15s}
+.aa-fright{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;display:grid;gap:5px;width:210px;text-align:center;font:700 13px system-ui,sans-serif;color:#dfe7ff;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
+.aa-fright i{display:block;height:7px;border-radius:4px;background:rgba(10,16,48,.6);overflow:hidden}.aa-fright b{display:block;height:100%;background:#5a7dff;border-radius:4px}
+.aa-fright.ending b{background:#fff}
+.aa-banner{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);z-index:41;width:min(92%,900px);font:900 clamp(28px,6vw,54px)/1.05 system-ui,sans-serif;color:#ffd35a;text-shadow:0 3px 0 #5a3a06,0 0 24px rgba(0,0,0,.6);pointer-events:none;letter-spacing:.01em;text-align:center;text-wrap:balance;animation:aa-in .35s cubic-bezier(.2,1.4,.4,1)}
+.aa-pop{position:absolute;left:50%;top:43%;z-index:41;transform:translateX(-50%);font:800 24px system-ui,sans-serif;color:#cfe0ff;text-shadow:0 2px 6px rgba(0,0,0,.8);pointer-events:none;white-space:nowrap;animation:aa-rise 1.1s ease-out both}
+.aa-pop[data-kind=gold]{color:#ffd35a}
+@keyframes aa-in{from{opacity:0;transform:translate(-50%,-50%) scale(.7)}}
+@keyframes aa-rise{0%{opacity:0;transform:translate(-50%,14px) scale(.8)}18%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+.aa-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;width:min(500px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:22px 24px;border-radius:18px;color:#f6efe2;background:rgba(28,22,14,.95);box-shadow:0 18px 60px rgba(0,0,0,.5);font:14px/1.5 system-ui,sans-serif}
 .aa-card p{margin:.6em 0}.aa-title{font:800 24px/1.2 system-ui,sans-serif;color:#ffd35a;margin-bottom:6px}
 .aa-x{position:absolute;right:10px;top:8px;border:0;background:none;color:#f6efe2;font-size:24px;cursor:pointer}
+.aa-keys{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:7px 22px;margin:12px 0;font-size:13px}
+.aa-keys kbd{display:inline-block;min-width:22px;margin-right:4px;padding:1px 6px;border-radius:5px;border:1px solid rgba(255,211,90,.4);background:rgba(255,211,90,.12);color:#ffd35a;font:700 12px/1.6 system-ui,sans-serif;text-align:center}
+.aa-touch{display:none}@media (pointer:coarse){.aa-touch{display:block}.aa-keys{display:none}}
 .aa-crew{display:grid;gap:4px;margin:10px 0}.aa-crew span{padding-left:14px;position:relative;font-size:13px;opacity:.92}.aa-crew span::before{content:'';position:absolute;left:0;top:.45em;width:8px;height:8px;border-radius:50%;background:var(--c)}.aa-crew b{color:var(--c)}
 .aa-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .aa-btns button{border:0;border-radius:10px;padding:10px 16px;font:600 14px system-ui,sans-serif;cursor:pointer;background:rgba(255,255,255,.12);color:#f6efe2}
@@ -22,8 +42,13 @@
 .aa-big{font:900 46px/1 system-ui,sans-serif;color:#ffd35a;margin:6px 0}.aa-sub{opacity:.8}
 .aa-stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}.aa-note{font-size:12px;opacity:.65}.aa-warn{color:#ffb38a}
 body:not([data-play]) .aa-play-only{display:none}
-@media (max-width:640px){.aa-hud{gap:8px;font-size:12px;padding:5px 6px 5px 10px}.aa-mid{display:none}}
-/* the game's own page: nothing of the explorer's other games */
+@media (max-width:900px){.aa-map{width:112px;right:10px;top:62px}.aa-map canvas{width:112px;height:112px}.aa-street{font-size:11px;padding:3px 8px}.aa-fright{top:60px;width:170px}}
+@media (max-width:640px){.aa-hud{gap:9px;font-size:12px;padding:5px 6px 5px 12px;max-width:calc(100% - 12px)}.aa-mid{min-width:0;font-size:11.5px}.aa-hud button{padding:7px 9px;font-size:12px}.aa-turns button{width:46px;height:46px}}
+/* beside the stick, not under the thumb */
+@media (pointer:coarse) and (max-width:640px){.aa-turns{left:auto;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));transform:none;gap:7px}.aa-turns button{width:43px;height:43px}}
+@media (prefers-reduced-motion:reduce){.aa-banner,.aa-pop{animation:none}}
+/* the game's own page: nothing of the explorer's other games; and, while it is played, none of the explorer's own prompts and pads over it */
 html[data-kiosk=acornalley] #botanyStart{display:none}
+body.aa-on :is(#reticle,#centerPrompt,#mobilePad,#navHint,#navKeys){display:none!important}
 /* the game's logo at the top of the start card */
 .aa-logo{display:block;width:min(340px,86%);height:auto;margin:-8px auto 0}

@@ -36,7 +36,7 @@
   const worth = (valid, relief) => valid >= 0.88 && relief >= 4;
   // A game's files and levels live in games/<id>/ (games/README.md).
   const GAMES = [{ id: 'botanyblast', dir: 'games/botanyblast/', logo: 'games/botanyblast/logo.webp', name: 'Botany Blast', blurb: 'Find the plants of Nova Scotia hidden across the landscape. Each find shows a species card and joins your list.', size: 1000 },
-    { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The roads are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 },
+    { id: 'acornalley', dir: 'games/acornalley/', logo: 'games/acornalley/logo.webp', name: 'Acorn Alley', blurb: 'The streets of a real town are the maze: gather the acorns before the raccoons catch you. A golden acorn turns the chase around.', size: 1000 },
     // `own`: played on a page of its own, which is not the explorer; it has no levels
     { id: 'pigeoncity', dir: 'games/pigeoncity/', own: true, logo: 'games/pigeoncity/logo.webp', name: 'Pigeon City', blurb: 'A new city every time, and one dial: Normal to Unhinged. Score for the mayhem you cause and the intel you gather.', size: 1000 },
     { id: 'deadfall', dir: 'games/deadfall/', own: true, logo: 'games/deadfall/logo.webp', name: 'Deadfall', blurb: 'Two winters after the island was cut off: the dead in its streets, two other groups of the living, and one boat.', size: 1000 }];

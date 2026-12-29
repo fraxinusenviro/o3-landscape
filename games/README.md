@@ -22,7 +22,10 @@ games/
       index.json             the published levels, in the order they are offered
       level-1.o3level        a level (gzipped JSON)
   acornalley/
-    index.html, manifest.webmanifest, acorn.js, acorn.css, logo.webp
+    index.html, manifest.webmanifest, acorn.css, logo.webp
+    acorn.js                 the rules (pure; test/acorn.test.js), the view, the controls, the read-out
+    town.js                  the streets and what stands along them, from the level's roads (pure; test/acorntown.test.js)
+    stage.js                 the squirrel, the raccoons, the acorns, the cars and the small map, drawn
     levels/index.json        Level 1 is ../../botanyblast/levels/level-1.o3level, shared rather than copied
   deadfall/                  an island gone to ruin, not a level: its page is NOT generated (as Pigeon City's; see below)
     rules.js                 the dead, weapons, the pack, scoring, standing, the missions' steps (pure; test/deadfall.test.js)

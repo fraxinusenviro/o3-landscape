@@ -169,8 +169,18 @@
       },
       paint(p, n, c, h, C) { if (c !== C.s) return soft(p[0] * 40, p[1] * 40, p[2] * 40) > .55 ? c.map((v) => v * .72) : c; if (p[1] < .27) return Math.sin(Math.atan2(p[2], p[0]) * 22) > .86 ? C.e : c; // its plates: six-sided, ringed
         const R = .235, u = p[0] + .03, w = Math.atan2(p[2], p[1] - .2) * .4, a = [0, 1.0472, 2.0944].map((t) => (u * Math.cos(t) + w * Math.sin(t)) / R), k = a.map(Math.round); let best = 9; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const q = (k[0] + i) * R, v = Math.round(w / (R * .866) + j) * R * .866, o = Math.abs(Math.round(v / (R * .866))) % 2 ? R / 2 : 0, d = Math.hypot(u - (Math.round((u - o) / R) + i) * R - o, w - v); best = Math.min(best, d); } return best > R * .5 ? [.07, .06, .04] : best < R * .17 ? C.e : Math.sin(best * 210) > .4 ? mix(c, C.e, .3) : c; }, fur: .08 },
+    // Acorn Alley's own (games/acornalley/): no city has it among its strays, so it is left out of KIN.
+    squirrel: { game: true, cell: .0115, coats: [{ c: [.6, .27, .1], d: [.42, .16, .05], w: [.93, .86, .74] }],
+      make(S, C) {
+        S.put([.075, .135, 0], [-.075, .13, 0], .056, .074, C.c, { k: .04 }).put([-.03, .15, 0], [-.08, .145, 0], .07, .068, C.c); S.put([.09, .15, 0], [.135, .2, 0], .05, .045, C.c, { part: 5, k: .035 }).put([.15, .228, 0], [.17, .224, 0], .052, .045, C.c, { part: 5, k: .025, s: [1, .95, 1] }).put([.2, .208, 0], [.222, .202, 0], .026, .019, C.w, { part: 5, k: .022 });
+        const f = { y: .013, r: .014, back: .004, on: .026, s: [1, .75, 1], c: C.d }; S.legs(true, [[.08, .115, .036], [.088, .06, .04], [.09, .024, .04]], [.027, .017, .013], C.c, f, { k: .025 }).legs(false, [[-.07, .12, .045], [-.06, .055, .056], [-.085, .024, .05]], [.05, .022, .015], C.c, { ...f, on: .042 }, { k: .025 });
+        const T = [[-.125, .13], [-.19, .16], [-.23, .235], [-.225, .325], [-.185, .395], [-.2, .44], [-.25, .45]], R = [.026, .044, .06, .067, .06, .044, .018]; for (let i = 1; i < T.length; i++) S.put([...T[i - 1], 0], [...T[i], 0], R[i - 1], R[i], i > 4 ? C.d : C.c, { part: 6, k: .035, s: [1, 1, .8] });
+        S.head([.085, .15, 0]).tail([-.12, .13, 0]).eyes(.182, .24, .034, .0125);
+        S.pair((e) => { S.put([.14, .268, .03 * e], [.132, .306, .037 * e], .017, .008, C.c, { part: 5, k: .012, s: [.65, 1, 1] }); S.lay([.13, .3, .037 * e], [.122, .336, .042 * e], .006, .0012, C.d); for (let i = 0; i < 3; i++) S.lay([.224, .2 + i * .004, .013 * e], [.212, .184 + i * .015, .07 * e], .0012, .0007, [.9, .9, .9]); }); S.lay([.24, .206, 0], [.241, .205, 0], .008, .007, PINK, { shine: .5 });
+      },
+      paint(p, n, c, h, C) { if (p[0] < -.15) return mix(c, C.d, .35 * soft(p[0] * 60, p[1] * 60, p[2] * 60)); const z = Math.abs(p[2]); if (p[0] > .15 && p[1] > .215 && Math.hypot(p[0] - .182, p[1] - .24) < .021 && z > .02) return C.w; if (n[1] < -.3 && p[1] > .05 || p[0] > .07 && p[0] < .15 && n[0] > .45 && p[1] < .19) return C.w; return p[1] > .17 && z < .02 && p[0] < .08 ? mix(c, C.d, .5) : c; }, fur: .22 },
   };
-  const KIN = Object.keys(M), coats = (kind) => M[kind].coats.length, coatOf = (kind, h) => Math.min(coats(kind) - 1, Math.floor(clamp(h, 0, .9999) * coats(kind)));
+  const KIN = Object.keys(M).filter((k) => !M[k].game), coats = (kind) => M[kind].coats.length, coatOf = (kind, h) => Math.min(coats(kind) - 1, Math.floor(clamp(h, 0, .9999) * coats(kind)));
 
   /** A limb of the trimmings: round at both ends, 7 about. */
   function bead(o, q, N, far) {

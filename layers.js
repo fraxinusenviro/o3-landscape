@@ -151,7 +151,7 @@ function rebuildBuildings() {
     if (note) note.textContent = LAYERS.extrude && !LAYERS.simple ? Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${NAMES[k] || k}`).join(' · ') : ''; } if (typeof SHADOW !== 'undefined') SHADOW.dirty = true;
 }
 function drawBuildings(proj, view, time) {
-  const pass = typeof SHADOW !== 'undefined' && SHADOW.pass, town = LAYERS.show && window.OzoneStudioCity ? OzoneStudioCity.meshes(S.camera, pass) : [];
+  const pass = typeof SHADOW !== 'undefined' && SHADOW.pass, town = LAYERS.show ? [...(window.OzoneStudioCity ? OzoneStudioCity.meshes(S.camera, pass) : []), ...(window.ozoneLevelTown ? window.ozoneLevelTown(S.camera, pass) : [])] : []; // a generated city's streets; a game's own (games/acornalley/stage.js)
   const m = LAYERS.bmesh; if ((!m && !town.length) || !LAYERS.show) return;
   commonUniforms(buildingProgram, proj, view, time); uniform1(buildingProgram, 'uBase', S.min);
   OzoneBuildings.bind(gl, buildingProgram, OzoneBuildings.load(gl, () => { if (typeof SHADOW !== 'undefined') SHADOW.dirty = true; }), 26, time);

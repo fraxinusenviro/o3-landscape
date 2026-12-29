@@ -1743,7 +1743,7 @@ const f=forwardVector();
     return lookAt([ex,ey,ez],head);}
   return lookAt([c.x,c.y,c.z],[c.x+f[0],c.y+f[1],c.z+f[2]]);}
 // shot: { fbo, w, h, view, proj, ground } — draw the scene into that target with that camera instead (captureTopDown).
-function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())renderShadowMap(time);const hdr=!shot&&typeof POST!=='undefined'&&POST.begin();
+function draw(time,shot){if(!shot){resize();if(typeof stepAcorn==='function')stepAcorn();updateLOD(false);}if(shadowsOn())renderShadowMap(time);const hdr=!shot&&typeof POST!=='undefined'&&POST.begin();
   if(shot){gl.bindFramebuffer(gl.FRAMEBUFFER,shot.fbo);gl.viewport(0,0,shot.w,shot.h);gl.clearColor(0,0,0,0);}else gl.clearColor(.15,.24,.26,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
   const view=shot?shot.view:getCameraView(),fovY=rad(70),aspect=shot?shot.w/shot.h:canvas.width/canvas.height,ground=!shot||shot.ground;
   if(!shot&&!(typeof atmosDrawSky==='function'&&atmosDrawSky(view,fovY,aspect,time))){ // the Atmosphere Studio's sky, or the simple or simulated one
@@ -1794,7 +1794,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
   if(typeof drawVehicle==='function')drawVehicle(proj,view,S.dt||.016);
   if(tourLines&&!S.tour.playing){commonUniforms(terrainProgram,proj,view,time);gl.uniform1i(gl.getUniformLocation(terrainProgram,'uHydro'),1);drawMesh(tourLines,3,gl.LINES);}
   if(typeof drawBotany==='function')drawBotany(proj,view,time); // Botany Blast's badges and heat map (games/botanyblast/botany.js)
-  if(typeof drawAcorn==='function')drawAcorn(proj,view,time); // Acorn Alley's acorns, squirrel and raccoons (games/acornalley/acorn.js)
+  if(typeof drawAcorn==='function')drawAcorn(proj,view,time); // Acorn Alley's acorns, squirrel, raccoons and parked cars (games/acornalley/stage.js); stepAcorn moves them and the view before the frame
   if(hdr)POST.end(proj); // resolve, ambient occlusion, bloom, tone curve: the picture, on the canvas (post.js)
   updateNavigator(view);
   if(typeof updatePins==='function')updatePins(proj,view);

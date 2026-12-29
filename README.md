@@ -94,6 +94,16 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.7.0: Acorn Alley, down on the street
+
+- **The street view.** Acorn Alley is played from behind the squirrel, on the streets of the level's own town. Left and right are the turns to take at the next junction,
+  down turns round, and **C** or the button goes to the old view from above and back. A drag looks round.
+- **The town** (`games/acornalley/town.js`): paved streets with kerbs, sidewalks, rounded corners, centre lines, crosswalks and stop signs; utility poles, wires and lamps;
+  bins, benches and hydrants; parked cars; and barriers where a street leaves the maze. The level's buildings are painted as a town's. Trees keep off the sidewalks and mapped streams go under the streets.
+- **The bodies** (`games/acornalley/stage.js`): a squirrel and four raccoons with a gait, acorns one can pick up, dust, sparks, and the raccoons' shapes through whatever hides them.
+- **The read-out:** a small map that turns with the view, the street's name, the ways open at the next junction, how long the raccoons will run, and a glow on the side a raccoon comes from.
+- **Each round is later in the day:** afternoon, evening, dusk, night under the street lamps, then morning.
+
 ### 3.6.2
 
 - Pigeon City fills the screen when it is opened from the home screen of an iPhone held upright: iOS left a dark band along the bottom, as tall as the status bar.
@@ -2923,12 +2933,16 @@ tested in `test/botany.test.js`.
 ## Acorn Alley: a maze chase on the roads (`games/acornalley/`)
 
 Play it at `games/acornalley/`, or choose it from the launcher's games. The level's mapped roads (Nova Scotia Road
-Network) are the maze, seen from above. Acorns lie along every road. You are a squirrel gathering them while four
-raccoons hunt you along the same roads.
+Network) are the maze, and the town along them is built round it. Acorns lie along every road. You are a squirrel
+gathering them while four raccoons hunt you along the same roads.
 
-- **Controls.** Arrow keys or WASD point the way, as the screen shows it. On a touch screen, slide a thumb on the lower left of the view. The squirrel
-  keeps running and takes your turn at the next junction that has one. Pointing back the way you came turns it round at
-  once. Q and E turn the view; the wheel zooms.
+- **The view** is from behind the squirrel along the street. **C**, or the button at the top, goes to the maze from above
+  and back; the choice is kept on the device.
+- **Controls, along the street.** The squirrel keeps running. Left and right (arrow keys or A and D) are the turn to take
+  at the next junction that has one, down (or S) turns it round, up (or W) goes on. The arrows at the bottom of the screen
+  show the ways open ahead and the turn asked for, and can be pressed. On a touch screen, flick, or use the stick at the
+  lower left. A drag looks round, the wheel zooms.
+- **Controls, from above.** Each direction points the way as the screen shows it. Pointing back turns it round at once.
 - **The raccoons.** *Bandit* goes straight for you. *Sly* heads for where you are going. *Patch* works with Bandit to
   cut you off. *Dozy* chases when far away and wanders off when close. They leave the den one by one, and every so often
   all four break off to their own corners of the maze for a few seconds.
@@ -2938,12 +2952,19 @@ raccoons hunt you along the same roads.
   a life back (up to five). You start with three lives. The next round is faster.
 - **The maze** is the roads nearest the middle of the square, up to about 3.6 km of them, so a round takes minutes
   rather than an hour. Crossing roads become junctions. A road that connects to nothing, and short stubs left by the
-  map, are left out. A faint glow along the roads marks the maze.
+  map, are left out. A street that goes on out of the maze has a barrier across it.
+- **The town** is made from the level when a game starts: streets, kerbs, paint, poles, lamps, furniture and parked cars
+  from the roads, and the OpenStreetMap buildings in a town's paint. None of it is surveyed; only where the roads and the
+  buildings are is. The level itself is not changed, and is as it was when the game is left.
+- **The day.** Round 1 is at the level's own hour. The rounds after it are at 17:30, 19:30, 21:30, 6:30 and 9:00, and so on.
 - **Levels.** It plays any level with mapped roads. Level 1 is Botany Blast's first level, shared from its folder
   rather than copied.
 
 The rules (the road graph, acorn placement, moving along the graph, how each raccoon chooses its way, points) are a pure
-core tested in `test/acorn.test.js`.
+core tested in `test/acorn.test.js`. So is the town (`town.js`, `test/acorntown.test.js`): its pieces are in the buildings'
+vertices and are drawn with them, nearest first, a few milliseconds a frame. `stage.js` draws the bodies, the acorns, the
+cars and the small map, and puts the level's own things by while a game is on. The parked cars are the pack Pigeon City
+uses (Comrade1280, CC BY 4.0).
 
 ## Deadfall: an island two winters after it was cut off (`games/deadfall/`)
 

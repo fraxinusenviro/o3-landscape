@@ -12,3 +12,8 @@ test('the plain body for a crowd is much lighter; the same animal is made once',
 test('they walk: the legs move, the back does not', () => {
   for (const k of BE.IDS) { const F = BM.frames(k, .2, 0, true), s = F.stand.verts, w = F.walk(2).verts; assert.equal(s.length, w.length); assert.equal(F.walk(F.STEPS + 2), F.walk(2)); assert.equal(F.walk(-1), F.walk(F.STEPS - 1)); const h = box(s).b[1]; let low = 0, top = 0; for (let i = 0; i < s.length; i += 13) { const d = Math.hypot(s[i] - w[i], s[i + 1] - w[i + 1], s[i + 2] - w[i + 2]); if (s[i + 1] < h * .2) low = Math.max(low, d); if (s[i + 1] > h * .9) top = Math.max(top, d); } assert.ok(low > .008, k + ' ' + low); assert.ok(top < low, k + ' ' + top + ' ' + low); assert.ok(w.every(Number.isFinite)); }
 });
+test('the squirrel of Acorn Alley: a body with a trot, and not one of the animals a city keeps', () => {
+  const { stand, walk, STEPS } = BM.frames('squirrel', 0); assert.ok(!BM.KIN.includes('squirrel') && BM.KIN.includes('raccoon'));
+  const Y = stand.verts.filter((_, i) => i % 13 === 1); assert.ok(Math.abs(Math.min(...Y)) < 0.02 && Math.max(...Y) > 0.4 && Math.max(...Y) < 0.6, 'stands on the ground, tail up');
+  for (let i = 0; i < STEPS; i++) assert.strictEqual(walk(i).verts.length, stand.verts.length, 'each moment has the same vertices, so two can be blended');
+});

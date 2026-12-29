@@ -4,9 +4,11 @@
  *            along every road; a squirrel gathers them. Four raccoons hunt the squirrel along the same roads, each in its own
  *            way. A golden acorn turns the tables for a few seconds: the raccoons run, and a caught one goes back to its den.
  *            Gather every acorn to clear the round; the next round is faster. Three lives.
- * CONTROLS   Arrow keys or WASD (relative to the screen), a swipe, or the on-screen pad. The squirrel keeps running along the
- *            road and takes the turn you asked for at the next junction where there is one. On a touch screen the stick
- *            (games/stick.js) points the way.
+ * THE VIEW   Along the street, behind the squirrel, between the houses; or from above (C), as the game was until 3.7. The town is built
+ *            from the level's roads and buildings (town.js) and drawn with the bodies and the acorns by stage.js.
+ * CONTROLS   Arrow keys or WASD, a flick, the arrows on the screen, or the stick (games/stick.js). The squirrel keeps running along the
+ *            road. Along the street, left and right are the turn to take at the next junction that has one, and down turns it round; from
+ *            above, each points the way as the screen shows it.
  *
  * The rules — the road graph, where the acorns go, moving along the graph, how each raccoon chooses its way, points — are
  * pure and tested (test/acorn.test.js). The rest needs the explorer. */
@@ -175,6 +177,28 @@
     return bd > 0.64 ? best : null;
   }
   /**
+   * The ways out of node n for one who comes along inEdge (−1: has stopped there) heading `head`: { left, ahead, right }, each an edge id
+   * or null. Ahead is what goes on within 60°, the straightest; left and right are what turns off by 20° or more, the squarest of each side.
+   */
+  function waysAt(g, n, inEdge, head) {
+    const out = { left: null, ahead: null, right: null }, best = { left: 9, ahead: 1.05, right: 9 }, node = g.nodes[n], all = [];
+    for (const ei of new Set(node.edges)) { const e = g.edges[ei]; if (ei === inEdge && e.a !== e.b) continue; const h = leaving(e, n); all.push([ei, Math.atan2(head[0] * h[1] - head[1] * h[0], head[0] * h[0] + head[1] * h[1])]); }
+    const take = (k, ei, d) => { if (d < best[k]) { best[k] = d; out[k] = ei; } };
+    for (const [ei, a] of all) take('ahead', ei, Math.abs(a));
+    for (const [ei, a] of all) if (ei !== out.ahead && Math.abs(a) > 0.35 && Math.abs(a) < 2.8) take(a < 0 ? 'left' : 'right', ei, Math.abs(Math.abs(a) - Math.PI / 2));
+    return out;
+  }
+  /**
+   * The squirrel's choice along the street: the turn asked for (−1 left, 1 right, 0 none) if there is one, else straight on, else the
+   * only way there is, else it stops and waits to be told. → { edge, took }; took: the turn has been made, and is not asked for any more.
+   */
+  function streetChoice(g, n, inEdge, head, turn) {
+    const w = waysAt(g, n, inEdge, head), side = turn < 0 ? w.left : turn > 0 ? w.right : null; if (side != null) return { edge: side, took: true };
+    if (w.ahead != null) return { edge: w.ahead, took: false }; const rest = [w.left, w.right].filter((e) => e != null); return { edge: rest.length === 1 && g.nodes[n].edges.length === 2 ? rest[0] : null, took: false };
+  }
+  /** The hour at which a round is played: the level's own first, then on through dusk and night to morning. */
+  function hourOf(round, first) { return round <= 1 ? first : [17.5, 19.5, 21.5, 6.5, 9][(round - 2) % 5]; }
+  /**
    * A raccoon's choice at a node, as in the classic chase: never straight back (unless the road ends), and of the rest the
    * one whose far end is nearest the target; `rand` (0..1) instead picks at random (a frightened raccoon).
    */
@@ -250,102 +274,18 @@
   /** A round cleared: the bonus, a life back every other round (to five), the next round. */
   function clearRound(game) { game.score += POINTS.clear * game.round; if (game.round % 2 === 0 && game.lives < 5) game.lives++; game.round++; }
 
-  return { buildGraph, rebuild, prune, trimMaze, distances, nearestNode, pointOn, headingOn, leaving, advance, playerChoice, chaseChoice, towards, placeAcorns, RACCOONS, target, scatterAt, POINTS, speeds, frightFor, newGame, eat, catchRaccoon, loseLife, clearRound };
+  return { buildGraph, rebuild, prune, trimMaze, distances, nearestNode, pointOn, headingOn, leaving, advance, playerChoice, waysAt, streetChoice, hourOf, chaseChoice, towards, placeAcorns, RACCOONS, target, scatterAt, POINTS, speeds, frightFor, newGame, eat, catchRaccoon, loseLife, clearRound };
 });
 
 /* ===================================================================== the game in the explorer */
-if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneAcorn && typeof S !== 'undefined' && typeof gl !== 'undefined') (function () {
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.OzoneAcorn && window.OzoneAcornStage && typeof S !== 'undefined' && typeof gl !== 'undefined') (function () {
   'use strict';
-  const A = window.OzoneAcorn, $a = (id) => document.getElementById(id);
+  const A = window.OzoneAcorn, St = window.OzoneAcornStage, $a = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const MAZE_M = 3600, SPACING = 9, GOLDEN = 4, CATCH_M = 3.2, EAT_M = 2.6;
-  const G = { on: false, over: false, level: null, best: 0 };
-  try { G.best = +localStorage.getItem('ozone.acorn.best') || 0; } catch (e) { /* not kept */ }
-  const now = () => performance.now() / 1000;
-
-  /* ---- drawing: billboards for the acorns, the squirrel and the raccoons, and a glow along the maze */
-  let prog = null, ribProg = null, vao = null, inst = null, atlas = null, ribVao = null, ribBuf = null, ribN = 0, nInst = 0;
-  const V = `#version 300 es
-  precision highp float;layout(location=0) in vec2 aCorner;layout(location=1) in vec4 iPos;layout(location=2) in vec4 iInfo;
-  uniform mat4 uVP;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uCam;uniform float uTime;out vec2 vUV;out vec4 vInfo;
-  void main(){float k=max(1.,length(iPos.xyz-uCam)/55.);vec3 p=iPos.xyz;float s=iPos.w*k;int g=int(iInfo.x+.5)/8;
-   if(g<2)p.y+=.18*sin(uTime*2.2+iPos.x*.7+iPos.z*.3)*k;vUV=aCorner;vInfo=iInfo;
-   gl_Position=uVP*vec4(p+uRight*aCorner.x*s+uUp*aCorner.y*s,1.);if(iPos.w<=0.)gl_Position=vec4(2.,2.,2.,1.);}`;
-  const F = `#version 300 es
-  precision highp float;in vec2 vUV;in vec4 vInfo;uniform sampler2D uAtlas;uniform float uTime;out vec4 frag;
-  void main(){int code=int(vInfo.x+.5);int g=code/8;vec3 tint=vec3(float(code-g*8)/7.,vInfo.y,vInfo.z);if(code-g*8==7&&vInfo.y==1.&&vInfo.z==1.)tint=vec3(1.);
-   vec2 uv=vUV*.5+.5;vec4 t=texture(uAtlas,vec2((float(g)+uv.x)/6.,1.-uv.y));if(t.a<.02)discard;
-   vec3 c=t.rgb;if(g==3)c=mix(c,c*vInfo.yzw,step(.6,t.r)*step(.6,t.g));if(g==1)c+=vec3(.25,.18,0.)*pow(max(0.,sin(uTime*4.)),3.);
-   frag=vec4(c,t.a);}`;
-  const RV = `#version 300 es
-  precision highp float;layout(location=0) in vec4 aP;uniform mat4 uVP;out float vA;void main(){vA=aP.w;gl_Position=uVP*vec4(aP.xyz,1.);}`;
-  const RF = `#version 300 es
-  precision highp float;in float vA;uniform vec3 uCol;out vec4 frag;void main(){frag=vec4(uCol,vA);}`;
-  function makeAtlas() { // six 128 px glyphs: acorn, golden acorn, squirrel, raccoon, frightened raccoon, eyes going home
-    const c = document.createElement('canvas'); c.width = 768; c.height = 128; const x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round';
-    const at = (i, f) => { x.save(); x.translate(i * 128 + 64, 64); f(); x.restore(); };
-    const ell = (cx, cy, rx, ry, fill, stroke, w) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.lineWidth = w || 5; x.strokeStyle = stroke; x.stroke(); } };
-    const acorn = (nut, cap, edge) => { ell(0, 14, 30, 36, nut, edge, 7); x.beginPath(); x.moveTo(-40, -6); x.quadraticCurveTo(0, -44, 40, -6); x.quadraticCurveTo(0, 4, -40, -6); x.fillStyle = cap; x.fill(); x.lineWidth = 7; x.strokeStyle = edge; x.stroke(); x.beginPath(); x.moveTo(0, -26); x.lineTo(6, -44); x.lineWidth = 8; x.stroke(); ell(-10, 10, 7, 14, 'rgba(255,255,255,.35)'); };
-    at(0, () => acorn('#b9772f', '#6b4320', '#2b1a0c'));
-    at(1, () => { x.shadowColor = '#ffd84a'; x.shadowBlur = 22; acorn('#ffcf3a', '#c98a12', '#5a3a06'); x.shadowBlur = 0; });
-    at(2, () => { // a red squirrel from above-ish: big tail, body, head, ear tufts
-      x.beginPath(); x.moveTo(8, 30); x.bezierCurveTo(60, 40, 60, -40, 20, -46); x.bezierCurveTo(44, -20, 36, 16, 8, 14); x.closePath(); x.fillStyle = '#c9612a'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#3a1806'; x.stroke();
-      ell(-6, 20, 24, 30, '#d8742f', '#3a1806', 6); ell(-14, -18, 20, 18, '#d8742f', '#3a1806', 6); ell(-8, 26, 13, 16, '#f6e3c6');
-      for (const s of [-1, 1]) { x.beginPath(); x.moveTo(-14 + s * 11, -30); x.lineTo(-14 + s * 16, -48); x.lineTo(-14 + s * 4, -34); x.fillStyle = '#d8742f'; x.fill(); x.stroke(); }
-      ell(-20, -20, 4, 5, '#111'); ell(-6, -20, 4, 5, '#111'); ell(-13, -11, 4, 3, '#2a1006'); });
-    const coon = (fur, mask, eyes) => { // a raccoon face: round head, ears, the mask, eyes; FUR drawn light so the shader can tint it
-      for (const s of [-1, 1]) ell(s * 34, -34, 16, 18, fur, '#1b1b1b', 6);
-      x.beginPath(); x.moveTo(-50, -10); x.quadraticCurveTo(-52, -44, 0, -46); x.quadraticCurveTo(52, -44, 50, -10); x.quadraticCurveTo(46, 30, 0, 46); x.quadraticCurveTo(-46, 30, -50, -10); x.fillStyle = fur; x.fill(); x.lineWidth = 6; x.strokeStyle = '#1b1b1b'; x.stroke();
-      x.beginPath(); x.moveTo(-48, -6); x.quadraticCurveTo(-26, -28, 0, -8); x.quadraticCurveTo(26, -28, 48, -6); x.quadraticCurveTo(26, 14, 0, 2); x.quadraticCurveTo(-26, 14, -48, -6); x.fillStyle = mask; x.fill();
-      ell(-20, -8, 8, 8, eyes); ell(20, -8, 8, 8, eyes); ell(-18, -10, 3, 3, '#111'); ell(22, -10, 3, 3, '#111'); ell(0, 22, 10, 7, '#1b1b1b'); };
-    at(3, () => coon('#ffffff', '#262626', '#fff'));
-    at(4, () => coon('#3d5fe0', '#1b2a7a', '#fff'));
-    at(5, () => { ell(-20, -6, 14, 17, '#fff', '#111', 5); ell(20, -6, 14, 17, '#fff', '#111', 5); ell(-16, -2, 6, 7, '#2449d8'); ell(24, -2, 6, 7, '#2449d8'); });
-    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE23); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0); return t;
-  }
-  function initGL() {
-    if (prog) return; prog = makeProgram(V, F); ribProg = makeProgram(RV, RF); inst = gl.createBuffer(); atlas = makeAtlas();
-    vao = gl.createVertexArray(); gl.bindVertexArray(vao); const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, inst); for (const [loc, off] of [[1, 0], [2, 16]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(loc, 1); }
-    ribVao = gl.createVertexArray(); gl.bindVertexArray(ribVao); ribBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ribBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
-  }
-  const ground = (x, z) => { const h = heightAt(x, z), w = typeof window.ozoneWaterDepth === 'function' ? window.ozoneWaterDepth(x, z) : 0; return w > 0 ? Math.max(h, h + w) : h; };
-  /** A band along every road of the maze, a little above the ground, so the maze reads from above whatever the scene shows. */
-  function buildRibbon() {
-    const a = [], half = 2.2;
-    for (const e of G.g.edges) for (let i = 0; i + 1 < e.pts.length; i++) {
-      const p = e.pts[i], q = e.pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * half, nz = dx / l * half;
-      const v = (x, z, al) => a.push(x, ground(x, z) + 0.45, z, al);
-      v(p[0] + nx, p[1] + nz, 0.0); v(p[0], p[1], 0.42); v(q[0] + nx, q[1] + nz, 0.0); v(q[0] + nx, q[1] + nz, 0.0); v(p[0], p[1], 0.42); v(q[0], q[1], 0.42);
-      v(p[0] - nx, p[1] - nz, 0.0); v(p[0], p[1], 0.42); v(q[0] - nx, q[1] - nz, 0.0); v(q[0] - nx, q[1] - nz, 0.0); v(p[0], p[1], 0.42); v(q[0], q[1], 0.42);
-    }
-    ribN = a.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, ribBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.STATIC_DRAW);
-  }
-  // instance data: [x, y, z, size] [glyph*8 + red tint step, g, b, _]; a raccoon's tint is its colour
-  function upload(t) {
-    const n = G.acorns.length + 1 + G.coons.length, a = new Float32Array(n * 8); let k = 0;
-    const put = (x, y, z, s, code, r, g, b) => { a.set([x, y, z, s, code, r, g, b], k * 8); k++; };
-    for (const p of G.acorns) put(p.x, p.y, p.z, G.eaten[p.id] ? 0 : p.gold ? 2.1 : 1.15, (p.gold ? 1 : 0) * 8 + 7, 1, 1, 0);
-    const blink = G.dying ? (Math.sin(t * 30) > 0 ? 1 : 0) : 1;
-    put(G.me.x, ground(G.me.x, G.me.z) + 2.2, G.me.z, 3.2 * blink, 2 * 8 + 7, 1, 1, 0);
-    const ending = G.frightTo - t < 2 && Math.sin(t * 14) > 0;
-    for (const c of G.coons) { const sc = c.mode === 'home' ? 5 : c.scared ? 4 : 3, col = c.def.color;
-      put(c.x, ground(c.x, c.z) + 2.3, c.z, G.dying && G.dying.coon !== c ? 0 : 3.4, sc * 8 + 7, sc === 3 ? col[0] : 1, sc === 3 ? col[1] : ending && sc === 4 ? 1.8 : 1, sc === 3 ? col[2] : 1); }
-    nInst = n; gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW);
-  }
-  function drawScene(proj, view, time) {
-    const vp = mul4(proj, view), U = (p, n) => gl.getUniformLocation(p, n), blend = gl.isEnabled(gl.BLEND), cull = gl.isEnabled(gl.CULL_FACE), depth = gl.isEnabled(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
-    if (ribN) { gl.useProgram(ribProg); gl.uniformMatrix4fv(U(ribProg, 'uVP'), false, vp); gl.uniform3f(U(ribProg, 'uCol'), 1, 0.86, 0.45); gl.bindVertexArray(ribVao); gl.drawArrays(gl.TRIANGLES, 0, ribN); }
-    gl.disable(gl.DEPTH_TEST); // the players are always seen, under the canopy as on the open road
-    gl.useProgram(prog); gl.uniformMatrix4fv(U(prog, 'uVP'), false, vp); gl.uniform3f(U(prog, 'uRight'), view[0], view[4], view[8]); gl.uniform3f(U(prog, 'uUp'), view[1], view[5], view[9]);
-    const c = S.camera; gl.uniform3f(U(prog, 'uCam'), c.x, c.y, c.z); gl.uniform1f(U(prog, 'uTime'), time);
-    gl.activeTexture(gl.TEXTURE23); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(U(prog, 'uAtlas'), 23); gl.activeTexture(gl.TEXTURE0);
-    gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nInst);
-    gl.bindVertexArray(null); gl.depthMask(true); if (depth) gl.enable(gl.DEPTH_TEST); if (!blend) gl.disable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
-  }
+  const MAZE_M = 3600, SPACING = 9, GOLDEN = 4, CATCH_M = 3.2, EAT_M = 2.6, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const G = { on: false, over: false, level: null, best: 0, view: 'street', near: 0 };
+  try { G.best = +localStorage.getItem('ozone.acorn.best') || 0; if (localStorage.getItem('ozone.acorn.view') === 'above') G.view = 'above'; } catch (e) { /* not kept */ }
+  const now = () => performance.now() / 1000, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, sound = (name, q) => { if (window.OzoneAudio && OzoneAudio.effect) OzoneAudio.effect(name, q); };
 
   /* ---- the game */
   /** The roads the level carries (lines in metres), or none. */
@@ -359,113 +299,175 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     let start = den, best = Infinity; g.nodes.forEach((n, i) => { const d = Math.abs(G.dDen[i] - 70) - n.edges.length * 4; if (isFinite(G.dDen[i]) && i !== den && d < best) { best = d; start = i; } }); G.start = start;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const n of g.nodes) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); z0 = Math.min(z0, n.z); z1 = Math.max(z1, n.z); }
     G.corners = [[x1, z0], [x0, z0], [x1, z1], [x0, z1]];
-    G.acorns = A.placeAcorns(g, SPACING, GOLDEN); for (const p of G.acorns) p.y = ground(p.x, p.z) + 1.1;
+    St.open({ g0, g, den });
+    G.acorns = A.placeAcorns(g, SPACING, GOLDEN); for (const p of G.acorns) p.y = St.foot(p.x, p.z) + 0.85;
     G.cell = new Map(); for (const p of G.acorns) { const k = Math.floor(p.x / 10) + ',' + Math.floor(p.z / 10); if (!G.cell.has(k)) G.cell.set(k, []); G.cell.get(k).push(p); }
-    initGL(); buildRibbon(); return true;
+    return true;
   }
   const atNode = (n) => { const e = G.g.nodes[n].edges[0], ed = G.g.edges[e]; return { edge: e, s: ed.a === n ? 0 : ed.len, dir: ed.a === n ? 1 : -1, stopped: true, at: n }; };
   function place() { // the squirrel at its start, the raccoons in the den
-    G.me = Object.assign(atNode(G.start), { want: null, head: [0, -1] }); const p = G.g.nodes[G.start]; G.me.x = p.x; G.me.z = p.z;
-    const d = G.g.nodes[G.den], t = now(); G.coons = A.RACCOONS.map((def, i) => ({ def, i, m: atNode(G.den), mode: 'den', scared: false, releaseAt: t + def.release * (G.game.round > 2 ? 0.5 : 1), x: d.x + (i - 1.5) * 3, z: d.z, home: G.corners[i] }));
-    G.roundT0 = t; G.frightTo = 0; G.dying = null;
+    G.me = Object.assign(atNode(G.start), { want: null, turn: 0, phase: null }); const p = G.g.nodes[G.start], e = G.g.edges[G.me.edge]; G.me.x = p.x; G.me.z = p.z; G.me.head = A.leaving(e, G.start); G.me.face = G.me.head.slice();
+    const d = G.g.nodes[G.den], t = now(); G.coons = A.RACCOONS.map((def, i) => ({ def, i, m: atNode(G.den), mode: 'den', scared: false, releaseAt: t + def.release * (G.game.round > 2 ? 0.5 : 1), x: d.x + (i - 1.5) * 3, z: d.z, home: G.corners[i], face: [0, 1], phase: null }));
+    G.roundT0 = t; G.frightTo = 0; G.dying = null; G.look = { yaw: 0, pitch: 0, t: 0 }; G.yaw = yawOf(G.me.head);
   }
   function start() {
     if (!G.g && !setUp()) { showToast('Acorn Alley needs roads: this level has none mapped on it'); return false; }
-    G.game = A.newGame(); G.eaten = new Uint8Array(G.acorns.length); G.left = G.acorns.length; G.on = true; G.over = false; G.hold = now() + 1.6;
-    place(); buildUI(); $a('aaStart').hidden = true; $a('aaEnd').hidden = true; $a('aaHud').hidden = false; $a('aaPad').hidden = true; if (window.OzoneStick) OzoneStick.show(true, { run: false, onMove: (x, y, mag) => { if (mag > 0.35 && G.on && !G.over) { const up = screenDir('up'), rt = screenDir('right'), l = Math.hypot(x, y) || 1; G.me.want = [(rt[0] * x - up[0] * y) / l, (rt[1] * x - up[1] * y) / l]; } } });
-    G.paused = false; if (window.OzonePause) OzonePause.attach({ pause: () => { G.paused = true; }, resume: (d) => { G.paused = false; lastT = 0; if (G.hold) G.hold += d; G.frightTo += d; G.roundT0 += d; for (const c of G.coons) c.releaseAt += d; }, restart: () => start() });
-    if (typeof setMode === 'function') setMode('orbit'); S.orbit.dist = G.zoom || 95; S.camera.pitch = -1.12; follow(); syncHud(); banner('Ready!');
+    G.game = A.newGame(); G.eaten = new Uint8Array(G.acorns.length); G.left = G.acorns.length; G.on = true; G.over = false; G.hold = now() + 2.6; G.afterHold = null; G.shake = 0; St.acorns(G.acorns, G.eaten); G.near = calm() && G.view === 'street' ? 1 : 0;
+    if (G.hour == null) G.hour = S.hour; setHour(A.hourOf(1, G.hour)); document.body.classList.add('aa-on');
+    place(); buildUI(); $a('aaStart').hidden = true; $a('aaEnd').hidden = true; for (const id of ['aaHud', 'aaMap', 'aaTurns']) $a(id).hidden = false; showView(); stick();
+    G.paused = false; if (window.OzonePause) OzonePause.attach({ pause: () => { G.paused = true; }, resume: (d) => { G.paused = false; lastT = 0; if (G.hold) G.hold += d; G.frightTo += d; G.roundT0 += d; if (G.dying) G.dying.at += d; for (const c of G.coons) c.releaseAt += d; }, restart: () => start() });
+    if (typeof setMode === 'function') setMode('orbit'); G.dist = 95; follow(0.016); syncHud(); banner('Ready!');
     return true;
   }
-  function follow() { S.orbit.x = G.me.x; S.orbit.z = G.me.z; S.orbit.y = ground(G.me.x, G.me.z) + 2; }
   function finish() {
     if (!G.on || G.over) return; if (window.OzonePause) OzonePause.detach(); G.over = true; const s = G.game.score, record = s > G.best; if (record) { G.best = s; try { localStorage.setItem('ozone.acorn.best', String(s)); } catch (e) { /* not kept */ } }
     $a('aaEndBody').innerHTML = `<div class="aa-title">${G.game.lives > 0 ? 'Well gathered' : 'Caught!'}</div><div class="aa-big">${s.toLocaleString()}</div><div class="aa-sub">${record ? 'A new best on this device' : 'Best on this device: ' + G.best.toLocaleString()}</div>` +
       `<div class="aa-stats"><span><b>${G.game.acorns}</b> acorns</span><span><b>${G.game.raccoons}</b> raccoons sent home</span><span>round <b>${G.game.round}</b></span></div>`;
-    $a('aaEnd').hidden = false; banner('');
+    $a('aaEnd').hidden = false; for (const id of ['aaMap', 'aaTurns', 'aaDanger', 'aaFright']) $a(id).hidden = true; banner('');
   }
-  function quit() { if (G.on && window.OzonePause) OzonePause.detach(); if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaPad', 'aaBanner']) if ($a(id)) $a(id).hidden = true; }
+  function quit() {
+    if (G.on && window.OzonePause) OzonePause.detach(); if (G.on && window.OzoneStick) OzoneStick.show(false); G.on = false; G.over = false; document.body.classList.remove('aa-on');
+    for (const id of ['aaHud', 'aaStart', 'aaEnd', 'aaBanner', 'aaMap', 'aaTurns', 'aaDanger', 'aaFright', 'aaPop']) if ($a(id)) $a(id).hidden = true;
+    if (G.g) { St.close(); G.g = null; } if (G.hour != null) { setHour(G.hour); G.hour = null; }
+  }
+  /** The hour of the day: each round is later than the last, so the lamps come on in the third. */
+  function setHour(h) { const s = $a('sunSlider'); if (!s || Math.abs(S.hour - h) < 0.01) return; s.value = String(h); s.dispatchEvent(new Event('input', { bubbles: true })); }
   function banner(text) { const b = $a('aaBanner'); if (!b) return; b.textContent = text; b.hidden = !text; }
 
-  const speedsNow = () => A.speeds(G.game.round);
+  const speedsNow = () => A.speeds(G.game.round), street = () => G.view === 'street';
+  /** The way it goes at a junction: along the street, by the turn asked for; from above, by the direction asked for. */
+  function choose(n, inE, head) {
+    const me = G.me; if (!street()) return A.playerChoice(G.g, n, inE, head, me.want);
+    const r = A.streetChoice(G.g, n, inE, head, me.turn); if (r.took) me.turn = 0; return r.edge;
+  }
+  function take(m, pick, n) { const e = G.g.edges[pick]; m.edge = pick; if (e.a === n) { m.dir = 1; m.s = 0; } else { m.dir = -1; m.s = e.len; } m.stopped = false; m.at = null; }
   function stepMe(dt, t) {
     const me = G.me, sp = speedsNow().me, g = G.g;
     if (me.stopped) {
-      if (!me.want) return; const n = me.at != null ? me.at : (me.dir > 0 ? g.edges[me.edge].b : g.edges[me.edge].a), pick = A.playerChoice(g, n, -1, me.want, me.want); if (pick == null) return;
-      const e = g.edges[pick]; me.edge = pick; if (e.a === n) { me.dir = 1; me.s = 0; } else { me.dir = -1; me.s = e.len; } me.stopped = false; me.at = null;
-    } else if (me.want) { const h = A.headingOn(g.edges[me.edge], me.s, me.dir); if (h[0] * me.want[0] + h[1] * me.want[1] < -0.5) me.dir = -me.dir; }
-    const passed = A.advance(g, me, sp * dt, (n, inE, head) => A.playerChoice(g, n, inE, head, me.want));
+      const n = me.at != null ? me.at : (me.dir > 0 ? g.edges[me.edge].b : g.edges[me.edge].a); let pick = null;
+      if (street()) { if (me.back) pick = A.streetChoice(g, n, -1, [-me.head[0], -me.head[1]], 0).edge; else if (me.turn || me.go) { const r = A.streetChoice(g, n, -1, me.head, me.turn); pick = r.edge; } if (pick != null) me.turn = 0; me.back = me.go = false; }
+      else if (me.want) pick = A.playerChoice(g, n, -1, me.want, me.want);
+      if (pick == null) { me.phase = null; return; } take(me, pick, n);
+    } else if (street()) { if (me.back) me.dir = -me.dir; me.back = me.go = false; }
+    else if (me.want && me.fresh) { const h = A.headingOn(g.edges[me.edge], me.s, me.dir); if (h[0] * me.want[0] + h[1] * me.want[1] < -0.5) me.dir = -me.dir; }
+    me.fresh = false;
+    const passed = A.advance(g, me, sp * dt, choose);
     if (me.stopped) me.at = passed[passed.length - 1];
-    const e = g.edges[me.edge], p = A.pointOn(e, me.s); me.x = p[0]; me.z = p[1]; me.head = A.headingOn(e, me.s, me.dir);
+    const e = g.edges[me.edge], p = A.pointOn(e, me.s), was = me.head; me.x = p[0]; me.z = p[1]; me.head = A.headingOn(e, me.s, me.dir); me.phase = me.stopped ? null : (me.phase || 0) + sp * dt / 6.2; me.lean = clamp(((was[0] * me.head[1] - was[1] * me.head[0]) / Math.max(dt, 0.004)) * 0.1, -0.3, 0.3);
+    if (!me.stopped && t > (me.dust || 0)) { me.dust = t + 0.11; St.burst('puff', me.x - me.head[0], St.foot(me.x, me.z) + 0.15, me.z - me.head[1]); }
     // acorns within reach
-    const cx = Math.floor(me.x / 10), cz = Math.floor(me.z / 10);
+    const cx = Math.floor(me.x / 10), cz = Math.floor(me.z / 10); let ate = false;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const ac of G.cell.get((cx + a) + ',' + (cz + b)) || []) {
-      if (G.eaten[ac.id] || Math.hypot(ac.x - me.x, ac.z - me.z) > EAT_M) continue; G.eaten[ac.id] = 1; G.left--; A.eat(G.game, ac);
-      if (ac.gold) { G.frightTo = t + A.frightFor(G.game.round); for (const c of G.coons) if (c.mode === 'out') { c.scared = true; c.m.dir = -c.m.dir; c.m.stopped = false; } }
-      if (window.OzoneAudio && OzoneAudio.chime && ac.gold) OzoneAudio.chime(1);
+      if (G.eaten[ac.id] || Math.hypot(ac.x - me.x, ac.z - me.z) > EAT_M) continue; G.eaten[ac.id] = 1; G.left--; A.eat(G.game, ac); ate = true; St.burst(ac.gold ? 'gold' : 'nut', ac.x, ac.y, ac.z);
+      if (ac.gold) { G.frightTo = t + A.frightFor(G.game.round); G.frightFor = A.frightFor(G.game.round); for (const c of G.coons) if (c.mode === 'out') { c.scared = true; c.m.dir = -c.m.dir; c.m.stopped = false; } pop('+' + A.POINTS.golden + ' Golden acorn!', 'gold'); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(1); }
+      else sound('nut', (G.run = t - (G.ateAt || 0) < 1.1 ? (G.run || 0) + 1 : 0)); G.ateAt = t;
     }
-    if (G.left <= 0) { A.clearRound(G.game); G.eaten.fill(0); G.left = G.acorns.length; G.hold = t + 2.2; banner('Round ' + G.game.round + '!'); place(); }
+    if (ate) St.acorns(G.acorns, G.eaten);
+    if (G.left <= 0) { A.clearRound(G.game); G.eaten.fill(0); G.left = G.acorns.length; St.acorns(G.acorns, G.eaten); G.hold = t + 3; banner('Round ' + G.game.round + '!'); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2); place(); G.near = calm() ? G.near : 0; setHour(A.hourOf(G.game.round, G.hour)); }
   }
   function stepCoon(c, dt, t) {
     const g = G.g, sp = speedsNow(), scatter = A.scatterAt(t - G.roundT0);
-    if (c.mode === 'den') { const d = g.nodes[G.den]; c.x = d.x + (c.i - 1.5) * 3 + Math.sin(t * 3 + c.i) * 0.8; c.z = d.z; if (t >= c.releaseAt) { c.mode = 'out'; c.m = atNode(G.den); c.m.stopped = false; c.scared = t < G.frightTo; } else return; }
+    if (c.mode === 'den') { const d = g.nodes[G.den]; c.x = d.x + (c.i - 1.5) * 3 + Math.sin(t * 3 + c.i) * 0.8; c.z = d.z; c.phase = null; const l = Math.hypot(G.me.x - c.x, G.me.z - c.z) || 1; c.face = [(G.me.x - c.x) / l, (G.me.z - c.z) / l]; if (t >= c.releaseAt) { c.mode = 'out'; c.m = atNode(G.den); c.m.stopped = false; c.scared = t < G.frightTo; } else return; }
     if (c.scared && t >= G.frightTo) c.scared = false;
-    const lead = G.coons[0], choose = (n, inE) => {
+    const lead = G.coons[0], pickAt = (n, inE) => {
       if (c.mode === 'home') { if (n === G.den) return null; let best = null, bd = Infinity; for (const ei of g.nodes[n].edges) { const e = g.edges[ei], v = e.a === n ? e.b : e.a; if (e.len + G.dDen[v] < bd) { bd = e.len + G.dDen[v]; best = ei; } } return best; }
       if (c.scared) return A.chaseChoice(g, n, inE, null, Math.random());
       return A.chaseChoice(g, n, inE, A.target(c.i, G.me, lead, c.home, c, scatter));
     };
     if (c.m.stopped) { const n = c.m.dir > 0 ? g.edges[c.m.edge].b : g.edges[c.m.edge].a, at = c.m.at != null ? c.m.at : n;
       if (c.mode === 'home' && at === G.den) { c.mode = 'out'; c.scared = false; }
-      const pick = choose(at, -1); if (pick == null) return; const e = g.edges[pick]; c.m.edge = pick; if (e.a === at) { c.m.dir = 1; c.m.s = 0; } else { c.m.dir = -1; c.m.s = e.len; } c.m.stopped = false; c.m.at = null; }
-    const v = c.mode === 'home' ? sp.home : c.scared ? sp.scared : sp.chase, passed = A.advance(g, c.m, v * dt, choose);
+      const pick = pickAt(at, -1); if (pick == null) return; take(c.m, pick, at); }
+    const v = c.mode === 'home' ? sp.home : c.scared ? sp.scared : sp.chase, passed = A.advance(g, c.m, v * dt, pickAt);
     if (c.m.stopped) c.m.at = passed[passed.length - 1];
-    const p = A.pointOn(g.edges[c.m.edge], c.m.s); c.x = p[0]; c.z = p[1];
+    const e = g.edges[c.m.edge], p = A.pointOn(e, c.m.s); c.x = p[0]; c.z = p[1]; c.head = A.headingOn(e, c.m.s, c.m.dir); c.phase = (c.phase || 0) + v * dt / 5.6;
   }
   function collide(t) {
     for (const c of G.coons) {
       if (c.mode !== 'out' || Math.hypot(c.x - G.me.x, c.z - G.me.z) > CATCH_M) continue;
-      if (c.scared) { const p = A.catchRaccoon(G.game); c.scared = false; c.mode = 'home'; pop('+' + p, c); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2); continue; }
-      G.dying = { coon: c, at: t }; G.hold = t + 1.8; const last = A.loseLife(G.game); banner(last ? 'Caught!' : 'Caught! ' + G.game.lives + (G.game.lives === 1 ? ' life' : ' lives') + ' left');
+      if (c.scared) { const p = A.catchRaccoon(G.game); c.scared = false; c.mode = 'home'; pop('+' + p + ' ' + c.def.name + ' sent home', 'coon'); St.burst('catch', c.x, St.foot(c.x, c.z) + 1, c.z, [0.55, 0.7, 1]); if (window.OzoneAudio && OzoneAudio.chime) OzoneAudio.chime(2); continue; }
+      G.dying = { coon: c, at: t }; G.hold = t + 1.9; G.shake = calm() ? 0 : 1; St.burst('catch', G.me.x, St.foot(G.me.x, G.me.z) + 1, G.me.z, c.def.color); sound('caught'); const last = A.loseLife(G.game); banner(last ? 'Caught!' : c.def.name + ' got you! ' + G.game.lives + (G.game.lives === 1 ? ' life' : ' lives') + ' left');
       G.afterHold = last ? finish : () => { place(); banner('Ready!'); G.hold = now() + 1.2; }; return;
     }
   }
-  function pop(text, at) { const b = $a('aaPop'); if (!b) return; b.textContent = text; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 900); }
-  let lastT = 0, hudT = 0;
-  window.drawAcorn = function (proj, view, time) {
-    if (!G.on || !prog) return; const t = now(), dt = Math.min(0.06, lastT ? t - lastT : 0.016); lastT = t;
-    if (typeof SHADOW !== 'undefined' && SHADOW.pass) return;
-    if (!G.over && G.paused) { follow(); upload(time); drawScene(proj, view, time); return; }
+  function pop(text, kind) { const b = $a('aaPop'); if (!b) return; b.textContent = text; b.dataset.kind = kind || ''; b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1100); }
+
+  /* ---- the view: behind the squirrel along the street, or from above (C); it swings from one to the other */
+  const yawOf = (h) => Math.atan2(-h[0], -h[1]);
+  /** Turns each body toward the way it goes, and lays it along the slope. */
+  function settle(o, dt) { const h = o.head || o.face, a = Math.atan2(o.face[0], o.face[1]), b = Math.atan2(h[0], h[1]), q = o.phase == null && o.mode === 'den' ? b : a + wrap(b - a) * (1 - Math.exp(-dt * 12)); o.face = [Math.sin(q), Math.cos(q)]; o.y = St.foot(o.x, o.z); o.rise = (St.foot(o.x + o.face[0], o.z + o.face[1]) - St.foot(o.x - o.face[0], o.z - o.face[1])) / 2; }
+  function follow(dt) {
+    const me = G.me, c = S.camera, t = now(), L = G.look, to = street() ? 1 : 0; G.near += (to - G.near) * (calm() ? 1 : 1 - Math.exp(-dt * (G.hold ? 1.7 : 3.4))); if (Math.abs(to - G.near) < 0.002) G.near = to;
+    // what the keys and the wheel did to the view since the last frame is the player's own look round
+    if (G.set) { const dy = wrap(c.yaw - G.set.yaw); if (Math.abs(dy) > 1e-4) { if (street()) { L.yaw += dy; L.t = t; } else G.yaw += dy; } const z = S.orbit.dist / G.set.dist; if (Math.abs(z - 1) > 1e-3) { if (street()) G.close = clamp((G.close || 1) * z, 0.7, 2.2); else G.dist = clamp(G.dist * z, 45, 190); } }
+    if (t - L.t > 0.9 && !L.held) { const k = Math.exp(-dt * 3.5); L.yaw *= k; L.pitch *= k; }
+    if (street()) { // the way a few metres on, so the view leads into a bend
+      const e = G.g.edges[me.edge], s1 = clamp(me.s + me.dir * 8, 0, e.len), p = A.pointOn(e, s1), d = [p[0] - me.x, p[1] - me.z], l = Math.hypot(...d), h = l > 2 && !me.stopped ? [d[0] / l, d[1] / l] : me.head; G.yaw = wrap(G.yaw + wrap(yawOf(h) - G.yaw) * (1 - Math.exp(-dt * 5)));
+    }
+    const k = G.near * G.near * (3 - 2 * G.near), yaw = G.yaw + L.yaw * k, pitch = -1.12 + (0.86 + clamp(L.pitch, -0.7, 0.12)) * k, y = St.ground(me.x, me.z); let far = Math.exp(Math.log(G.dist) * (1 - k) + Math.log(8.6 * (G.close || 1)) * k);
+    if (k > 0.6) { const dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch); for (let q = 3; q <= far; q += 0.7) if (St.inside(me.x + dx * (q + 0.5), me.z + dz * (q + 0.5))) { far = Math.max(3.2, q - 0.6); break; } G.far = G.far == null || far < G.far ? far : G.far + (far - G.far) * (1 - Math.exp(-dt * 3)); far = Math.min(far, G.far); } else G.far = null; // no wall between the eye and the squirrel
+    G.shake = Math.max(0, (G.shake || 0) - dt * 1.6); const j = G.shake * G.shake * 0.5;
+    c.yaw = yaw; c.pitch = pitch; S.orbit.dist = far; S.orbit.x = me.x + (j ? Math.sin(t * 61) * j : 0); S.orbit.z = me.z + (j ? Math.cos(t * 53) * j : 0); S.orbit.y = y + 2 - 0.1 * k + (j ? Math.sin(t * 71) * j : 0); G.set = { yaw: c.yaw, dist: far };
+  }
+  function showView() { const b = $a('aaView'); if (b) { b.textContent = street() ? 'From above' : 'Street view'; b.setAttribute('aria-label', street() ? 'See the maze from above (C)' : 'See it from the street (C)'); } }
+  function setView(v) { G.view = v || (street() ? 'above' : 'street'); G.me.want = null; G.me.turn = 0; if (G.look) G.look.yaw = G.look.pitch = 0; try { localStorage.setItem('ozone.acorn.view', G.view); } catch (e) { /* not kept */ } showView(); }
+
+  /* ---- a frame. The view is set before it is drawn (stepAcorn), the rest with it */
+  let lastT = 0, hudT = 0, mapT = 0, acc = 0.016;
+  function step() {
+    const t = now(), dt = Math.min(0.06, lastT ? t - lastT : 0.016); lastT = t; acc = G.paused ? 0 : dt; if (G.paused) return;
     if (!G.over) {
       if (G.hold && t < G.hold) { /* a pause: getting ready, caught, or a round cleared */ }
       else { if (G.hold) { G.hold = 0; banner(''); const f = G.afterHold; G.afterHold = null; if (f) { f(); } } if (!G.over && !G.hold) { stepMe(dt, t); for (const c of G.coons) stepCoon(c, dt, t); collide(t); } }
-      if (S.mode !== 'orbit' && typeof setMode === 'function') setMode('orbit'); follow();
+      if (S.mode !== 'orbit' && typeof setMode === 'function') setMode('orbit');
     }
-    upload(time); drawScene(proj, view, time);
-    if (t - hudT > 0.15) { hudT = t; syncHud(); }
+    for (const o of [G.me, ...G.coons]) settle(o, dt); if (G.dying) { const q = clamp((t - G.dying.at) / 0.9, 0, 1); G.me.lift = Math.sin(q * Math.PI) * 2.4; const a = q * 14; G.me.face = [Math.sin(a), Math.cos(a)]; for (const c of G.coons) c.hidden = c !== G.dying.coon; } else { G.me.lift = 0; for (const c of G.coons) c.hidden = false; }
+    if (!G.over) follow(dt);
+  }
+  window.stepAcorn = function () { if (G.on && G.g && G.me) step(); };
+  window.drawAcorn = function (proj, view, time) {
+    if (!G.on || !G.g || (typeof SHADOW !== 'undefined' && SHADOW.pass)) return; const t = now();
+    St.draw(proj, view, time, { me: G.me, coons: G.coons, dt: acc, near: G.near, ending: G.frightTo - t < 2, den: G.g.nodes[G.den] });
+    if (G.over) return; if (t - mapT > 0.05) { mapT = t; St.map($a('aaMapC'), { me: G.me, coons: G.coons, acorns: G.acorns, eaten: G.eaten, g: G.g, den: G.g.nodes[G.den], yaw: S.camera.yaw, reach: street() ? 125 : 210, fright: G.frightTo > t }); }
+    if (t - hudT > 0.1) { hudT = t; syncHud(); }
   };
 
-  /* ---- controls: arrows or WASD (relative to the screen), the on-screen pad */
-  const touchy = () => matchMedia('(pointer: coarse)').matches || window.innerWidth < 700;
+  /* ---- controls. Along the street: left and right are turns at the next junction, down turns round. From above: as the screen shows it */
   /** The road-plane direction of a screen direction ('up', 'down', 'left', 'right') for the camera as it now looks. */
   function screenDir(d) { const y = S.camera.yaw, up = [-Math.sin(y), -Math.cos(y)], right = [Math.cos(y), -Math.sin(y)]; return d === 'up' ? up : d === 'down' ? [-up[0], -up[1]] : d === 'right' ? right : [-right[0], -right[1]]; }
+  function ask(d) { const me = G.me; if (street()) { if (d === 'left' || d === 'right') me.turn = d === 'left' ? -1 : 1; else { me.turn = 0; if (d === 'down') me.back = true; else me.go = true; } } else { me.want = screenDir(d); me.fresh = true; } }
+  function stick() {
+    if (!window.OzoneStick) return; let was = ''; OzoneStick.show(true, { run: false, onMove: (x, y, mag) => { if (!G.on || G.over) return; if (mag < 0.35) { was = ''; return; }
+      if (street()) { const d = Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'; if (d !== was) ask(d); was = d; return; } // once a push, so holding it down does not turn it round and round
+      const up = screenDir('up'), rt = screenDir('right'), l = Math.hypot(x, y) || 1; G.me.want = [(rt[0] * x - up[0] * y) / l, (rt[1] * x - up[1] * y) / l]; G.me.fresh = true; } });
+  }
   const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
   window.addEventListener('keydown', (e) => {
-    if (!G.on || G.over || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    const d = KEYS[e.key.toLowerCase()]; if (!d) return; e.preventDefault(); e.stopImmediatePropagation(); G.me.want = screenDir(d);
+    if (!G.on || G.over || G.paused || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const k = e.key.toLowerCase(), d = KEYS[k]; if (!d && k !== 'c') return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (k === 'c') setView(); else ask(d);
   }, true);
-  window.addEventListener('keyup', (e) => { if (G.on && KEYS[e.key.toLowerCase()]) e.stopImmediatePropagation(); }, true);
+  window.addEventListener('keyup', (e) => { if (G.on && (KEYS[e.key.toLowerCase()] || e.key.toLowerCase() === 'c')) e.stopImmediatePropagation(); }, true);
+  // On the view itself: a drag looks round, a flick turns. The explorer's own dragging is kept out while the game is on.
+  { let drag = null; const cv = typeof canvas !== 'undefined' ? canvas : null, mine = (e) => G.on && !G.over && e.target === cv, stop = (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
+    window.addEventListener('pointerdown', (e) => { if (!mine(e)) return; stop(e); if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now() }; }, true);
+    window.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; stop(e); const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (e.pointerType === 'touch' && now() - drag.t < 0.18) return; if (street()) { G.look.held = true; G.look.t = now(); G.look.yaw -= dx * 0.006; G.look.pitch = clamp(G.look.pitch - dy * 0.004, -0.7, 0.12); } else G.yaw -= dx * 0.005; }, true);
+    const up = (e) => { if (!drag || e.pointerId !== drag.id) return; const dx = drag.x - drag.x0, dy = drag.y - drag.y0, quick = now() - drag.t < 0.32; drag = null; if (G.look) G.look.held = false; if (e.type === 'pointerup' && G.on && !G.over && e.pointerType === 'touch' && quick && Math.hypot(dx, dy) > 26) { ask(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'); if (G.look) G.look.yaw = G.look.pitch = 0; } };
+    window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+    if (cv) for (const ev of ['touchstart', 'touchmove', 'mousedown', 'dblclick', 'click']) window.addEventListener(ev, (e) => { if (mine(e)) stop(e); }, { capture: true, passive: false }); }
 
   /* ---- the read-out, the cards */
   function buildUI() {
     if ($a('aaHud')) return; const host = ($a('driveHud') && $a('driveHud').parentElement) || $a('app');
     const mk = (id, cls, html) => { const d = document.createElement('div'); d.id = id; d.className = cls; d.hidden = true; d.innerHTML = html; host.append(d); return d; };
-    mk('aaHud', 'aa-hud panel', '<span class="aa-score" id="aaScore">0</span><span class="aa-lives" id="aaLives"></span><span class="aa-mid" id="aaLeft"></span><button type="button" id="aaEndBtn" title="End this game and see the score">End</button>');
-    mk('aaBanner', 'aa-banner', ''); mk('aaPop', 'aa-pop', '');
-    mk('aaPad', 'aa-pad', ['up', 'left', 'right', 'down'].map((d) => `<button type="button" data-aadir="${d}" aria-label="${d}">${{ up: '▲', down: '▼', left: '◀', right: '▶' }[d]}</button>`).join(''));
+    mk('aaDanger', 'aa-danger', '');
+    mk('aaHud', 'aa-hud panel', '<span class="aa-score" id="aaScore">0</span><span class="aa-lives" id="aaLives"></span><span class="aa-mid"><span id="aaLeft"></span><i class="aa-bar"><b id="aaBar"></b></i></span><button type="button" id="aaView" title="Street view or from above (C)"></button><button type="button" id="aaEndBtn" title="End this game and see the score">End</button>');
+    mk('aaMap', 'aa-map', '<canvas id="aaMapC" role="img" aria-label="Map of the maze: acorns, raccoons and the den"></canvas><div class="aa-street" id="aaStreet"></div>');
+    mk('aaTurns', 'aa-turns', ['left', 'up', 'right', 'down'].map((d) => `<button type="button" data-aaturn="${d}" aria-label="${{ left: 'Turn left at the next junction', up: 'Straight on', right: 'Turn right at the next junction', down: 'Turn round' }[d]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{ left: 'M20 19v-5a5 5 0 0 0-5-5H7m0 0 5-5M7 9l5 5', up: 'M12 20V5m0 0-6 6m6-6 6 6', right: 'M4 19v-5a5 5 0 0 1 5-5h8m0 0-5-5m5 5-5 5', down: 'M7 20V9a5 5 0 0 1 10 0v9m0 0-4-4m4 4 4-4' }[d]}"/></svg></button>`).join(''));
+    mk('aaFright', 'aa-fright', '<span>Raccoons on the run</span><i><b id="aaFrightBar"></b></i>');
+    mk('aaBanner', 'aa-banner', ''); mk('aaPop', 'aa-pop', ''); $a('aaBanner').setAttribute('role', 'status');
     mk('aaStart', 'aa-card panel', '');
     mk('aaEnd', 'aa-card panel', '<div id="aaEndBody"></div><div class="aa-btns"><button type="button" id="aaAgain" class="aa-go">Play again</button><button type="button" id="aaNew" class="aa-play-only">Another level</button><button type="button" id="aaQuit">Close the game</button></div>');
-    $a('aaPad').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-aadir]'); if (!b || !G.on) return; e.preventDefault(); G.me.want = screenDir(b.dataset.aadir); });
+    $a('aaTurns').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-aaturn]'); if (!b || !G.on) return; e.preventDefault(); ask(b.dataset.aaturn); });
+    $a('aaView').addEventListener('click', () => { if (G.on && !G.over) setView(); $a('aaView').blur(); });
     let asked = 0; $a('aaEndBtn').addEventListener('click', () => { if (G.over) { $a('aaEnd').hidden = false; return; } if (now() - asked > 3) { asked = now(); $a('aaEndBtn').textContent = 'End?'; setTimeout(() => { $a('aaEndBtn').textContent = 'End'; }, 3000); return; } finish(); });
     $a('aaAgain').addEventListener('click', start);
     $a('aaQuit').addEventListener('click', () => (playing() && window.OzoneLaunchUI ? OzoneLaunchUI.leave() : quit()));
@@ -473,24 +475,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   const playing = () => !!document.body.dataset.play;
   function syncHud() {
-    if (!$a('aaHud') || !G.game) return; $a('aaScore').textContent = G.game.score.toLocaleString();
-    $a('aaLives').innerHTML = '<i></i>'.repeat(Math.max(0, G.game.lives)); $a('aaLives').title = G.game.lives + ' lives';
-    $a('aaLeft').textContent = `${G.left} acorns left · round ${G.game.round}` + (G.frightTo > now() ? ' · raccoons on the run!' : '');
+    if (!$a('aaHud') || !G.game || !G.g) return; const t = now(), set = (id, v) => { const e = $a(id); if (e.textContent !== v) e.textContent = v; }; set('aaScore', G.game.score.toLocaleString());
+    if (G.shown !== G.game.lives) { G.shown = G.game.lives; $a('aaLives').innerHTML = '<i></i>'.repeat(Math.max(0, G.game.lives)); $a('aaLives').title = G.game.lives + ' lives'; }
+    set('aaLeft', `${G.left} left · round ${G.game.round}`); $a('aaBar').style.width = (100 * (1 - G.left / G.acorns.length)).toFixed(1) + '%';
+    const f = G.frightTo - t; $a('aaFright').hidden = !(f > 0); if (f > 0) { $a('aaFrightBar').style.width = clamp(100 * f / G.frightFor, 0, 100).toFixed(1) + '%'; $a('aaFright').classList.toggle('ending', f < 2); }
+    const name = St.nameAt(G.me.x, G.me.z); if (name) set('aaStreet', name);
+    // which ways are open at the next junction, and the turn that has been asked for
+    const me = G.me, turns = $a('aaTurns'); turns.hidden = !street() || G.over; if (street()) { const e = G.g.edges[me.edge], n = me.stopped && me.at != null ? me.at : me.dir > 0 ? e.b : e.a, d = me.stopped ? 0 : me.dir > 0 ? e.len - me.s : me.s, w = A.waysAt(G.g, n, me.stopped ? -1 : me.edge, me.stopped ? me.head : A.headingOn(e, me.dir > 0 ? e.len : 0, me.dir)); turns.classList.toggle('near', d < 45); for (const b of turns.children) { const k = b.dataset.aaturn; b.classList.toggle('open', k === 'down' ? w.left == null && w.right == null && w.ahead == null : w[k === 'up' ? 'ahead' : k] != null); b.classList.toggle('asked', k === (me.turn < 0 ? 'left' : me.turn > 0 ? 'right' : '')); } }
+    // the nearest raccoon that hunts: a warmth at the edge of the picture, on the side it comes from
+    let best = null, bd = 46; for (const c of G.coons) { if (c.mode !== 'out' || c.scared) continue; const q = Math.hypot(c.x - me.x, c.z - me.z); if (q < bd) { bd = q; best = c; } } const el = $a('aaDanger'); el.hidden = !best || !!G.dying || G.over;
+    if (best) { const y = S.camera.yaw, dx = best.x - me.x, dz = best.z - me.z, l = Math.hypot(dx, dz) || 1, rx = (dx * Math.cos(y) - dz * Math.sin(y)) / l, ry = (dx * Math.sin(y) + dz * Math.cos(y)) / l; el.style.setProperty('--x', (50 + 55 * rx).toFixed(0) + '%'); el.style.setProperty('--y', (50 + 55 * ry).toFixed(0) + '%'); el.style.setProperty('--c', best.def.color.map((v) => Math.round(v * 255)).join()); el.style.opacity = (0.15 + 0.75 * (1 - bd / 46)).toFixed(2); if (t > (G.beat || 0)) { G.beat = t + 0.35 + bd / 46; sound('near', 1 - bd / 46); } }
   }
   /** The start card. A level (games/levelkit.js) gives its name; with none the square is played as it is. */
   function open(level) {
-    G.level = level && level.name ? { name: level.name } : null; G.g = null; buildUI();
-    const s = $a('aaStart'), roads = mappedRoads().length;
+    if (G.g) St.close(); G.level = level && level.name ? { name: level.name } : null; G.g = null; G.hour = null; buildUI();
+    const s = $a('aaStart'), roads = mappedRoads().length, built = typeof LAYERS !== 'undefined' && LAYERS.buildings ? LAYERS.buildings.length : 0;
     s.innerHTML = `<button type="button" class="aa-x" id="aaStartX" aria-label="Close">×</button><img class="aa-logo" src="games/acornalley/logo.webp" alt=""><div class="aa-title">Acorn Alley${G.level ? ' · ' + esc(G.level.name) : ''}</div>` +
-      '<p>The roads of this landscape are the maze. Gather every acorn along them before the raccoons catch you. A <b>golden acorn</b> sends them running for a few seconds: catch one then and it goes back to its den.</p>' +
-      '<p><b>Arrow keys</b> or <b>WASD</b> point the way (as the screen shows it), or slide a thumb on the lower left of the screen. The squirrel keeps running and takes your turn at the next junction. Q and E turn the view; the wheel zooms.</p>' +
+      '<p>The streets of a real town are the maze. Gather every acorn along them before the raccoons catch you. A <b>golden acorn</b> sends them running for a few seconds: catch one then and it goes back to its den.</p>' +
+      '<div class="aa-keys"><span><kbd>←</kbd><kbd>→</kbd> turn at the next junction</span><span><kbd>↓</kbd> turn round</span><span><kbd>C</kbd> from above, or the street</span><span>drag to look round</span></div>' +
+      '<p class="aa-touch">On a touch screen, flick left or right to turn and down to turn round, or use the stick at the lower left.</p>' +
       `<div class="aa-crew">${A.RACCOONS.map((r) => `<span style="--c:rgb(${r.color.map((v) => Math.round(v * 255)).join(',')})"><b>${r.name}</b> ${esc(r.how)}</span>`).join('')}</div>` +
       (roads ? '' : '<p class="aa-warn">This landscape has no mapped roads, so there is no maze. Choose a level with roads.</p>') +
       `<div class="aa-btns"><button type="button" id="aaGo" class="aa-go"${roads ? '' : ' disabled'}>Play</button><button type="button" class="aa-play-only" id="aaStartLeave">Leave the game</button></div>` +
-      '<p class="aa-note">The roads are the Nova Scotia Road Network as the level carries them. Acorns and raccoons are the game\'s own.</p>';
+      `<p class="aa-note">The streets are the Nova Scotia Road Network${built ? ' and the buildings OpenStreetMap’s' : ''}, as the level carries them. Their paint, what stands along them, the acorns and the raccoons are the game's own. Parked cars: Comrade1280, CC BY 4.0.</p>`;
     $a('aaStartX').addEventListener('click', () => { s.hidden = true; }); $a('aaGo').addEventListener('click', start);
     $a('aaStartLeave').addEventListener('click', () => { s.hidden = true; if (window.OzoneLaunchUI) OzoneLaunchUI.leave(); });
     s.hidden = false; $a('aaEnd').hidden = true;
   }
-  window.AcornAlley = { state: G, open, start, finish, quit };
+  window.AcornAlley = { state: G, open, start, finish, quit, setView, ask };
 })();

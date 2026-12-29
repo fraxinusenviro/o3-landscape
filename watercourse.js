@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the watercourse design engine (HRDEMWatercourse). Dependency: sculpt.js (HRDEMSculpt).
+/* OZONE Landscape — the watercourse design engine (HRDEMWatercourse). Dependency: sculpt.js (HRDEMSculpt).
  * No DOM, no WebGL.
  *
  * A WATERCOURSE is one Earthworks operation (type 'watercourse'): a centreline drawn UPSTREAM → DOWNSTREAM and a parametric

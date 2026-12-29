@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the atmosphere model (OzoneAtmosphere). Dependency-free, no DOM, no WebGL.
+/* OZONE Landscape — the atmosphere model (OzoneAtmosphere). Dependency-free, no DOM, no WebGL.
  *
  * Each SKY is a look: a set of parameters a person can move (cloud cover, cloud height and drift, wind, haze, stars, moon,
  * aurora, lightning, exposure) and a fixed artistic definition (palette, how strong the sun and sky light are, which special

@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — terrain hydrology and the Wetland Evidence Index (dependency-free, no DOM).
+/* OZONE Landscape — terrain hydrology and the Wetland Evidence Index (dependency-free, no DOM).
  *
  * Runs on a square elevation grid (row 0 = north) that may be LARGER than the
  * displayed area: the caller passes the area plus an analysis halo, so flow

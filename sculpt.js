@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — terrain sculpting and earthworks (HRDEMSculpt). Dependency-free, no DOM, no WebGL.
+/* OZONE Landscape — terrain sculpting and earthworks (HRDEMSculpt). Dependency-free, no DOM, no WebGL.
  *
  * The cut/fill model is Fraxinus OZONE's (GPS2026felt, lib/cutFillEngine.ts), restated for this engine's square grid and
  * extended: a footprint is brought to a TARGET SURFACE and tied back to the ground around it by side slopes given as a

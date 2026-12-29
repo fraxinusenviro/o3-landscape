@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — LAYOUT SHEETS, as data and as SVG (HRDEMSheet). Pure: no DOM, no canvas, no storage.
+/* OZONE Landscape — LAYOUT SHEETS, as data and as SVG (HRDEMSheet). Pure: no DOM, no canvas, no storage.
  * layout-studio.js renders the pictures a sheet holds and edits it; this module says what a sheet IS and draws it.
  *
  * The rules are GPS2026felt's Map Sheets (docs/MAP_LAYOUT_REBUILD.md), restated for an engine whose ground is a local

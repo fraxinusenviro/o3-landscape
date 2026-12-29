@@ -1,0 +1,52 @@
+# The file list of the original README
+
+Kept as written. The current list, by layer, is [docs/MODULES.md](../MODULES.md).
+
+- `index.html` — interface and data controls; the OZONE splash; `brand/` holds the OZONE mark, wordmarks and icons (from Fraxinus OZONE)
+- `styles.css` — the controls, the start screen and what floats on the viewport
+- `maploader.js` — the start screen: Atlantic Canada map picker with the projects sidebar, HRDEM WCS / STAC loader (DTM with analysis halo, DSM), NS mapped-water query
+- `planet.js` — a small planet: its ground on the sphere, climate and biomes, the level-of-detail tiles and the flat square cut from it (pure; `test/planet.test.js`)
+- `gullies.js` — gullies down the slopes: the height they cut and where their beds and ribs are, for the planet's ground and the Studio's shading (pure, MPL-2.0; `test/gullies.test.js`)
+- `planetview.js` — the planet drawn and travelled: streamed tiles, sea, atmospheric scattering, orbit / fly / walk, plants round the viewer, landing a square; and the start screen's third pane
+- `procworld.js` — a procedural world: the ground function, its water level, the biome layout and the preview (pure; `test/procworld.test.js`), and the start screen's pane that generates it
+- `channel.js` — watercourse channels: measured or reconstructed geometry, terrain carving, bed/bank materials, hydraulic morphology, riparian zones, the bed / banks / water meshes (pure; `test/channel.test.js`)
+- `terrainlod.js` — the terrain in chunks: index ranges per chunk and level, stitched seams, the error measure, the choice of what to draw (pure; `test/terrainlod.test.js`)
+- `rings.js` — the ground beyond the square as rings of tiles: which are wanted for a viewer, tile meshes with skirts, grouping a ring into one request (pure; `test/rings.test.js`)
+- `surround.js` — streams and draws those tiles: asking, dropping, the cut-outs between rings, flight beyond the square
+- `audio.js` — sound: the model (ambience, town, footsteps, engines, knocks) and the mixer that plays the recordings in `assets/sound`
+- `post.js` — the frame pipeline: the half-float scene target, ambient occlusion, bloom, the tone curve and exposure
+- `display.js` — ways of looking at the terrain: the 3D hillshade, elevation colour ramps, the depth-to-water drape, the forest's trees on and off
+- `sculpt.js` — terrain sculpting and earthworks: the operations, tie-in slopes, validation, volumes and layers, sections, and the routing helpers for the drainage comparison (pure; `test/sculpt.test.js`)
+- `earthworks.js`, `earthworks.css` — the earthworks tool: the panel, drawing in the 3D view and on the plan view, the design surface, undo and history, the drainage comparison, exports
+- `watercourse.js` — the watercourse design engine: stations, sections, profile, morphology, substrate, Level 2 hydraulics, checks, registered as an Earthworks operation (pure; `test/watercourse.test.js`)
+- `watercourse-studio.js`, `watercourse.css` — the Watercourse Studio: the inspector, the profile and analysis dock, painting in 3D and on the plan, the visual-only sketch mode, exports
+- `road.js` — the road design engine: alignment and stationing, the template (crown, shoulders, ditches in cut, fill slopes), vertical alignment with PVIs and parabolic curves, quantities and the mass haul, checks (pure; `test/road.test.js`)
+- `waterbody.js` — the waterbody design engine: the spill by Priority-Flood, the extent as the level's contour, excavated basins with a littoral shelf, stage–area–storage (pure; `test/waterbody.test.js`)
+- `design-studios.js` — the Road Studio and the Waterbody Studio: their editor panes, the plan-and-profile dock, the road surface as drawn, designed water in the standing-water surface, exports
+- `docs/WATERCOURSE-STUDIO.md` — review of the Watercourse Studio brief, architecture and phased plan
+- `atmosphere.js` — the atmosphere model: the skies and their parameters, the sun's arc and the moon's phase, the light, haze and colours each sky gives for an hour, the cross-fade (pure; `test/atmosphere.test.js`)
+- `atmosphere-studio.js`, `atmosphere.css` — the Atmosphere Studio: the sky shader, the hooks that light the scene from it, the panel with its thumbnails, the Atmosphere ribbon tab, time-lapse and lightning
+- `hydrology.js` — depression fill, D8 routing, channels, depth to water, HAND, TWI, TPI, the Wetland Evidence Index, candidate boundary tracing, rasterizers for mapped water
+- `canopy.js` — canopy height model sampling
+- `pointcloud.js` — COPC point-cloud loader (NRCan CanElevation); `catalog/` holds its tile index and `tools/build-copc-index.py` builds it
+- `lidarground.js` — refines the terrain from the point cloud's ground returns at sub-metre cells (pure; `test/lidarground.test.js`), and the panel that runs it
+- `perf.js` — the performance presets, render scale, adaptive resolution, frame cap and idle rate
+- `gis.js` — the GIS layer catalogue (NS GeoNOVA), the forest-inventory reading (species codes, land classes), rasterising to the land model, UTM (pure; `test/gis.test.js`)
+- `osm.js` — OpenStreetMap buildings: a vector-tile decoder, footprints, triangulation, and the building generator (roof forms, eaves, chimneys, materials; pure; `test/gis.test.js`, `test/buildings.test.js`)
+- `layers.js` — GIS layers, buildings and pins in the explorer (the Map tab), the Stands view and Identify
+- `toolbar.js` — the tool and view-mode logic and the x-ray legend (its own button row is no longer drawn: the ribbon presses its buttons)
+- `studio.js`, `studio.css` — the Studio workspace: header, ribbon, Contents, the docked editor and asset browser, the status bar, and the drawer and sheets of the smaller arrangements. It moves the existing controls into place; it does not copy them
+- `builder.js`, `paint.js` — the build tools (biome brush, grass brush, scatter, place) and the model picker; their controls are shown in the editor's Tool pane and the asset browser
+- `groundcover.js` — the forest floor: the substrate field from trees, wood, wetness and relief, the ground plants' bias and the floor patches (pure; `test/groundcover.test.js`), and the GPU-instanced floor detail, the ground tint and the overlay
+- `grass.js` — painted grass: the grass types, the density raster and its brush, undo and storage (pure; `test/grass.test.js`), and the GPU-instanced blade clumps and the ground tint
+- `app.js` — native WebGL2 renderer, instanced vegetation with distance-based detail levels, terrain, navigation, raster importer
+- `veg/` — the procedural vegetation engine: tree and fern generators, ecology and communities, placement and streaming, edits, GLB export, specimen preview, prototype worker (see `veg/README.md`)
+- `vegapp.js` — connects the engine to this renderer: plant communities and editing in the Vegetation tab, and the Plant Studio
+- `trees.js` — snags, logs, stumps, rocks (the fallback for the scanned stones) and ground plants (grasses, sedges, rushes, cattails, bunchberry); trees and ferns come from `veg/`
+- `structures.js`, `structures/` — structures placed at real size with levels of detail (the wind turbine), in step between the globe and a landed square
+- `library.js`, `library/` — the plant library: scanned plants and stones (`index.json` lists them), loaded after start-up and drawn as vegetation
+- `textures/` — CC0 bark and ground photographs (Poly Haven)
+- `credits.js`, `about.js` — the model credits list and the About panel that shows it
+- `planetgeology.js` — a planet's geological provinces and where its rock formations show, made from its seed (pure; `test/planetgeology.test.js`); the globe draws them with `lithos.js`
+- `manifest.webmanifest`, `sw.js` — installability and caching
+- `.github/workflows/deploy.yml` — GitHub Pages static deployment

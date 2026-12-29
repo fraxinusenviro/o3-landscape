@@ -1,6 +1,6 @@
 # OZONE games
 
-Games played on real terrain, on the OZONE engine. The **landscape editor** (the site root) is where levels are made; each
+Games played in the worlds of OZONE Landscape (docs/ARCHITECTURE.md, "How a game stands on the layers"). The **landscape editor** (the site root) is where levels are made; each
 **game runs as a web app of its own**, and the **game browser** lists them.
 
 ```
@@ -12,6 +12,9 @@ games/
   pause.js                   pause and the way out (OzonePause.attach({ pause, resume, restart }) on start, detach() when the round ends)
   games.css                  the pause panel, and one quiet look for every game's cards and banners (loaded after each game's own CSS)
   stick.js                   the touch stick every game moves with (OzoneStick.show(true) on start, show(false) on quit)
+  stage.js                   for a game on an island or a city: the few globals the shared scripts expect of a page without Studio
+                             (<script src="games/stage.js" data-game="<id>">, loaded first)
+  nursery.js                 for the same games: the trees' pictures and models (window.OzoneNursery, a promise)
   botanyblast/
     index.html               the game's own page: GENERATED from ../../index.html by tools/build-game-page.mjs
     manifest.webmanifest     its installable-app manifest (start_url and scope: this folder)
@@ -33,12 +36,12 @@ games/
     play.js                  the game in the explorer's island (islandflight.js `play` hooks)
     viewmodel.js             the arms and weapons before the eye, and how they move (drawn by ../hands.js)
     viewmodel.html           a bench for them, without the island: poses, actions, light; ?sheet for one still of all
-    deadfall.js, deadfall.css, stage.js, nursery.js   the lobby and the page
+    deadfall.js, deadfall.css   the lobby and the page (on ../stage.js and ../nursery.js)
     sky.js                   the animated sky behind its logo and lobby (standalone WebGL)
     index.html, manifest.webmanifest, logo.webp, levels/index.json, SOURCES.md
   pigeoncity/                generated cities, not a level: its page is NOT generated (see below)
     index.html               written by hand: the splash, the lobby, and the scripts of the city's part of the engine
-    stage.js, nursery.js     what that part expects of app.js: a few globals, and the trees' pictures and models
+    (../stage.js, ../nursery.js: what that part expects of app.js, shared with Deadfall since 4.0)
     score.js                 the points (pure; test/pigeoncity.test.js)
     world.js                 the story's one city: its numbers, districts, street names, sites, ways; and what is walked (pure)
     story.js                 all the words: people, missions, things, clues, endings (data only)

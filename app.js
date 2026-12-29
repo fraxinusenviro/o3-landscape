@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — dependency-free WebGL2 landscape prototype.
+/* OZONE Landscape — dependency-free WebGL2 landscape prototype.
  * Elevation source is synthetic until a user imports a DEM. No artificial elevation
  * is ever labelled as measured LiDAR. The demo stream is disabled for real DEMs.
  */

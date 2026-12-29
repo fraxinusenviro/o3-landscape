@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — GIS data sources, as data (HRDEMGeo). Pure: it builds requests and reads answers;
+/* OZONE Landscape — GIS data sources, as data (HRDEMGeo). Pure: it builds requests and reads answers;
  * datalayers.js does the fetching and the drawing.
  *
  * A project's terrain is one bounded square, and that is what makes sources added afterwards simple: every layer is asked

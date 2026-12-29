@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — canopy height model (CHM) helper, dependency-free.
+/* OZONE Landscape — canopy height model (CHM) helper, dependency-free.
  *
  * CHM = DSM − DTM (metres above bare earth), on the grid the loader fetched (1 m cells for a
  * 500 m square). The explorer reads it directly: trees where it is ≥ 7 m, tall shrubs 2–7 m,

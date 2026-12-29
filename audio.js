@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — sound (classic script, after drive.js; shares the explorer's globals).
+/* OZONE Landscape — sound (classic script, after drive.js; shares the explorer's globals).
  *
  * Recordings (assets/sound, all CC0; how they are made: tools/pack-sounds.py), each fetched when it is first wanted, and what is
  * heard of them, how loud and from where, as numbers worked out here from the place, the hour and the motion.

@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — watercourse channels (HRDEMChannel).
+/* OZONE Landscape — watercourse channels (HRDEMChannel).
  *
  * Turns watercourse centrelines (mapped, modelled or the demonstration stream) into channels that sit IN the terrain,
  * as five connected systems:

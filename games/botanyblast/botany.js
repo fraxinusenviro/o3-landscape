@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — BOTANY BLAST (working title): a plant-finding game on the landscape in front of you.
+/* OZONE Landscape — BOTANY BLAST (working title): a plant-finding game on the landscape in front of you.
  *
  * THE GAME   Observations of Nova Scotia's vascular plants are placed over the square, each where the ground suits it: a
  *            pitcher plant on the bog, cattail in the marsh, sugar maple under hardwoods, plantain by the road. Each floats

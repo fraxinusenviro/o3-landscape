@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — Procedural Vegetation Engine integration.
+/* OZONE Landscape — Procedural Vegetation Engine integration.
  *
  * The engine itself (veg/) knows nothing about this renderer. This file is the adapter:
  *  - a TerrainSampler over the explorer's own height function and whatever layers this terrain has

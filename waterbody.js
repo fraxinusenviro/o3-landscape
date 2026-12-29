@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the waterbody design engine (HRDEMWaterbody). Dependency: sculpt.js. No DOM.
+/* OZONE Landscape — the waterbody design engine (HRDEMWaterbody). Dependency: sculpt.js. No DOM.
  *
  * A WATERBODY is one Earthworks operation (type 'waterbody'): an outline and a water level that the terrain can actually
  * hold. Where the painted-water biome takes the median ground as its level (so on a slope its water can stand above the

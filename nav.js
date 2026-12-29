@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — "Grab" navigation for the Orbit view (OzoneNav). No DOM, no WebGL.
+/* OZONE Landscape — "Grab" navigation for the Orbit view (OzoneNav). No DOM, no WebGL.
  *
  * Every gesture is anchored to the point of the scene under the cursor, picked again at each press:
  *

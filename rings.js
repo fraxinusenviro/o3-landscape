@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the ground BEYOND the square, as rings of tiles (TerrainRings). No DOM, no WebGL.
+/* OZONE Landscape — the ground BEYOND the square, as rings of tiles (TerrainRings). No DOM, no WebGL.
  *
  * The square is the terrain that is analysed, grown on and designed in. Round it, out to the horizon, the ground is only
  * LOOKED at, so it is held far more coarsely, as tiles in nested rings:

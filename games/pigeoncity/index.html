@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-kiosk="pigeoncity" data-version="3.12.0">
+<html lang="en" data-kiosk="pigeoncity" data-version="4.0.0">
 <!-- Pigeon City's own page. Unlike the other games' pages it is written by hand: the city explorer needs only part of the engine,
      so this page loads that part and nothing of the editor (games/README.md). -->
 <head>
@@ -30,7 +30,7 @@
     <img class="scene-pic" src="games/pigeoncity/splash.webp" alt="" width="1672" height="941" fetchpriority="high" />
     <img class="logo" src="games/pigeoncity/logo.webp" alt="Pigeon City" width="1200" height="612" />
     <p id="splashNote" role="status">Waking the pigeons…</p>
-    <small>Powered by OZONE Terrain &amp; Vegetation Engine</small>
+    <small>Powered by OZONE Landscape</small>
   </section>
 
   <main id="lobby" hidden>
@@ -49,7 +49,7 @@
 
   <script src="games/update.js"></script>
   <script src="games/touch.js"></script>
-  <script src="games/pigeoncity/stage.js"></script>
+  <script src="games/stage.js" data-game="pigeoncity"></script>
   <script src="controls.js" defer></script>
   <script src="quality.js" defer></script>
   <script src="herotrees.js" defer></script>
@@ -118,7 +118,7 @@
   <script src="islandflight.js" defer></script>
   <script src="planetdrive.js" defer></script>
   <script src="audio.js" defer></script>
-  <script src="games/pigeoncity/nursery.js" defer></script>
+  <script src="games/nursery.js" defer></script>
   <script src="games/pigeoncity/score.js" defer></script>
   <script src="games/pigeoncity/world.js" defer></script>
   <script src="games/pigeoncity/story.js" defer></script>

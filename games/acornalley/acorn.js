@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — ACORN ALLEY: a maze chase on the roads of a real landscape.
+/* OZONE Landscape — ACORN ALLEY: a maze chase on the roads of a real landscape.
  *
  * THE GAME   The maze is the level's own road network (Nova Scotia Road Network lines, as the level carries them). Acorns lie
  *            along every road; a squirrel gathers them. Four raccoons hunt the squirrel along the same roads, each in its own

@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — LiDAR point cloud (COPC) loader.
+/* OZONE Landscape — LiDAR point cloud (COPC) loader.
  *
  * Reads the classified LiDAR returns for the square from NRCan's CanElevation point clouds — Cloud Optimized Point
  * Cloud (COPC) files on S3, read by HTTP range request — so the scene can show what the laser actually measured in

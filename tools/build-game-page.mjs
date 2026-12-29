@@ -31,7 +31,7 @@ export function buildGamePage(html, game) {
     (game.logo === false ? `      <div class="oz-game-title">${game.title}</div>\n` : `      <img class="oz-game-logo" src="${dir}logo.webp" alt="${game.title}" />\n`).replace(/\n$/, ''), 'the splash logo');
   // a game with an animated sky (games/<id>/sky.js) draws it behind the logo on the splash, from the moment the page opens
   if (game.sky) swap(/(<div id="loading"[^>]*>\n)/, `$1    <canvas id="ozSky" class="oz-sky" aria-hidden="true"></canvas><script src="${dir}sky.js"></script>\n`, 'the splash sky');
-  swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta"><span class="oz-powered">Powered by OZONE Terrain &amp; Vegetation Engine</span>$1', 'the splash footer');
+  swap(/<div class="oz-meta">.*?(<span id="ozVersion")/, '<div class="oz-meta"><span class="oz-powered">Powered by OZONE Landscape</span>$1', 'the splash footer');
   swap(/<link rel="manifest" href="manifest\.webmanifest" \/>/, `<link rel="manifest" href="${dir}manifest.webmanifest" />`, 'the manifest link');
   return out;
 }

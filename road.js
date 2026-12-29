@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the road design engine (HRDEMRoad). Dependency: sculpt.js (HRDEMSculpt). No DOM.
+/* OZONE Landscape — the road design engine (HRDEMRoad). Dependency: sculpt.js (HRDEMSculpt). No DOM.
  *
  * A ROAD is one Earthworks operation (type 'road'): a centreline (horizontal alignment) and a design held on it, evaluated
  * against the surface the operations before it left, so it replays, undoes, persists, exports and is volumed like the rest.

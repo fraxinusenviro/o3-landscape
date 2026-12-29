@@ -1,0 +1,263 @@
+{
+  "about": "OZONE Landscape, layer by layer: which layer every script belongs to. docs/ARCHITECTURE.md explains the layers; test/architecture.test.js holds this file to the scripts on disk and to the rule that a script requires only its own layer or a lower one. A name is a path without .js.",
+  "layers": {
+    "worlds": {
+      "rank": 1,
+      "title": "Worlds",
+      "about": "What a place is: a real-terrain square, a generated island, a planet, a city and what stands in it, as plain data. Nothing here draws.",
+      "modules": [
+        "beastmodels",
+        "bogs",
+        "boulders",
+        "buildings",
+        "channel",
+        "city",
+        "cityart",
+        "citywear",
+        "erosion",
+        "freeway",
+        "gullies",
+        "indoors",
+        "interiors",
+        "island",
+        "islandrock",
+        "islandworker",
+        "lithos",
+        "lithos-worker",
+        "places",
+        "planet",
+        "planetenv",
+        "planetgeology",
+        "planetworker",
+        "procworld",
+        "road",
+        "rockgen",
+        "sculpt",
+        "terraingen",
+        "terrainlabworker",
+        "underworld",
+        "waterbody",
+        "watercourse",
+        "waterlab"
+      ]
+    },
+    "simulation": {
+      "rank": 2,
+      "title": "Simulation",
+      "about": "What happens in a world: water, plants, roads, traffic, people, animals, vehicles, sea and sky, as rules and numbers.",
+      "modules": [
+        "atmosphere",
+        "carpack",
+        "citizens",
+        "cityactivity",
+        "citybeasts",
+        "citypeople",
+        "cityphysics",
+        "controls",
+        "drive",
+        "forestlayer",
+        "forestworker",
+        "herotrees",
+        "hydrology",
+        "islandtravel",
+        "marine",
+        "planetdrive",
+        "roaddetail",
+        "roadfair",
+        "roadgrade",
+        "roadnet",
+        "roadworks",
+        "streetmarks",
+        "tiretracks",
+        "trees",
+        "veg/atlas",
+        "veg/core",
+        "veg/ecology",
+        "veg/engine",
+        "veg/ferns",
+        "veg/species-city",
+        "veg/species-world",
+        "veg/trees",
+        "veg/worker"
+      ]
+    },
+    "exchange": {
+      "rank": 2,
+      "title": "Exchange",
+      "about": "How worlds come in and go out: elevation services, GIS layers, OZONE GIS, project records, levels, sheets and exports.",
+      "modules": [
+        "canopy",
+        "extract",
+        "games/levelkit",
+        "geodata",
+        "gis",
+        "lidarground",
+        "lidarsources",
+        "osm",
+        "pointcloud",
+        "project",
+        "sheet",
+        "veg/glb",
+        "windsim/gisout"
+      ]
+    },
+    "presentation": {
+      "rank": 3,
+      "title": "Presentation",
+      "about": "How a world is drawn, heard and moved through: the three renderers and what they share.",
+      "modules": [
+        "app",
+        "atmosglsl",
+        "audio",
+        "bench",
+        "cityfx",
+        "cityportrait",
+        "cityworks",
+        "display",
+        "figure",
+        "freewaykit",
+        "gamepad",
+        "geology",
+        "glbread",
+        "grass",
+        "groundcover",
+        "hands",
+        "hud",
+        "islandflight",
+        "library",
+        "midground",
+        "naturekit",
+        "nav",
+        "night",
+        "perf",
+        "planetview",
+        "post",
+        "quality",
+        "rings",
+        "stream",
+        "structures",
+        "studiocity",
+        "surround",
+        "terrainlod",
+        "veg/preview",
+        "vehiclelooks",
+        "wacky",
+        "water"
+      ]
+    },
+    "experiences": {
+      "rank": 4,
+      "title": "Experiences",
+      "about": "What a person does with it. Peers of one another: none is the thing the others are carved out of.",
+      "groups": {
+        "app": {
+          "title": "The application",
+          "about": "Home, the picker, version and offline cache, small shared UI.",
+          "modules": [
+            "about",
+            "credits",
+            "launch",
+            "maploader",
+            "ozui",
+            "shell",
+            "startscreen",
+            "sw",
+            "version"
+          ]
+        },
+        "studio": {
+          "title": "Studio",
+          "about": "Where landscapes are authored.",
+          "modules": [
+            "atmosphere-studio",
+            "bookmarks",
+            "builder",
+            "datalayers",
+            "design-studios",
+            "earthworks",
+            "geology-studio",
+            "layers",
+            "layout-studio",
+            "paint",
+            "plancad",
+            "planview",
+            "popout",
+            "projectsave",
+            "projectstore",
+            "sceneeditor",
+            "sceneland",
+            "sceneobjects",
+            "scenetree",
+            "studio",
+            "toolbar",
+            "viewtabs",
+            "watercourse-studio",
+            "waterlab-studio",
+            "wetlandscene",
+            "workspace"
+          ]
+        },
+        "island": {
+          "title": "Island",
+          "about": "Where regional landscapes are explored.",
+          "modules": [
+            "islandview",
+            "mixeditor"
+          ]
+        },
+        "planet": {
+          "title": "Planet",
+          "about": "Where entire worlds are discovered.",
+          "modules": [
+            "planettrack"
+          ]
+        },
+        "labs": {
+          "title": "Labs and the Asset Library",
+          "about": "Where reusable resources are made and managed.",
+          "modules": [
+            "assetlib",
+            "assetview",
+            "terrainlab",
+            "vegapp",
+            "veglab"
+          ]
+        },
+        "play": {
+          "title": "Game kit",
+          "about": "What every game shares: the stage and nursery that a game page stands on, pause, the touch stick, the update notice, the background of the game browser.",
+          "modules": [
+            "games/nursery",
+            "games/pause",
+            "games/relief",
+            "games/stage",
+            "games/stick",
+            "games/touch",
+            "games/update"
+          ]
+        }
+      }
+    }
+  },
+  "folders": {
+    "games/*/": "experiences: one game each",
+    "windsim/": "experiences: the Wind Farm Simulator (its gisout.js is exchange)"
+  },
+  "exceptions": {
+    "island -> hydrology": "A generated island is made by running the water over it once.",
+    "indoors -> cityworks": "Rooms are furnished with the street furniture, by its maker.",
+    "island -> roadgrade": "A generated island grades the ground under its own roads as it is made."
+  },
+  "notes": {
+    "gullies": "Gullies cut down the slopes of a planet, an island or a city by running water (MPL 2.0)",
+    "islandworker": "The island worker: makes an island or a city, and re-lays its roads, off the page's own thread",
+    "sw": "The service worker: the offline cache, named after the version",
+    "lithos": "LITHOS, procedural geology: the rules the Geological Studio and every rock exposure are made by",
+    "app": "Studio's renderer and the scene it draws: terrain, vegetation, the walking figure. Also where Studio starts",
+    "islandflight": "Island's renderer: an island or a city walked, driven and flown through, and the play hooks a game is put into it by",
+    "planetview": "Planet's renderer: the globe orbited, flown over, driven and walked on, and its panes",
+    "drive": "Driving in Studio: a vehicle on the terrain, its physics and its picture",
+    "islandtravel": "Travel on an island or in a city: the surface under foot and wheel, walking, driving and flight as numbers",
+    "audio": "Sound: recordings, and what is heard of them from the place, the hour and the motion"
+  }
+}

@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the PROJECT RECORD (HRDEMProject). Pure: no DOM, no storage. projectstore.js keeps it.
+/* OZONE Landscape — the PROJECT RECORD (HRDEMProject). Pure: no DOM, no storage. projectstore.js keeps it.
  *
  * Until this module a "project" was a row in `ozone.aois` and a handful of localStorage keys, each keyed by a terrain string
  * its module built for itself. That is enough for what a terrain IS (its paint, its earthworks) and cannot hold what is

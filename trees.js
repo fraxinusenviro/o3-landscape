@@ -1,4 +1,4 @@
-/* HRDEM World Explorer — understorey shrubs, ground plants, deadwood and rocks.
+/* OZONE Landscape — understorey shrubs, ground plants, deadwood and rocks.
  *
  * The TREES and FERNS are no longer built here: one generator, the Procedural Vegetation Engine (veg/trees.js,
  * veg/ferns.js), makes every tree and fern in the explorer, and the foliage atlas they share is veg/atlas.js.

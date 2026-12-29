@@ -1,7 +1,7 @@
 {
-  "name": "OZONE Terrain & Vegetation Engine",
-  "short_name": "OZONE Terrain",
-  "description": "HRDEM terrain of Atlantic Canada in 3D, with modelled hydrology, procedural vegetation communities and channel-aware watercourses",
+  "name": "OZONE Landscape",
+  "short_name": "OZONE Landscape",
+  "description": "Real and generated landscapes to author, explore and play in, from a surveyed site to a whole planet",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#eef6f4",

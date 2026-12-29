@@ -50,7 +50,7 @@
     async function begins(b, game) {
       if (b.disabled) return; for (const q of buttons) q.disabled = true; busy = true; $('note').textContent = 'Charting the island…';
       try {
-        let q = await (game ? island(game.seed, 0) : layOut()); await root.DeadfallNursery; let plan = Play.ready({ g: q.g, seed: q.seed }); for (let i = 0; !plan && !game && i < 4; i++) { q = await island(q.seed % 999983 + 13); plan = Play.ready({ g: q.g, seed: q.seed }); } if (!plan) throw Error('there is no town on it.');
+        let q = await (game ? island(game.seed, 0) : layOut()); await root.OzoneNursery; let plan = Play.ready({ g: q.g, seed: q.seed }); for (let i = 0; !plan && !game && i < 4; i++) { q = await island(q.seed % 999983 + 13); plan = Play.ready({ g: q.g, seed: q.seed }); } if (!plan) throw Error('there is no town on it.');
         $('note').textContent = 'Going ashore…'; await new Promise((ok) => root.requestAnimationFrame(() => setTimeout(ok, 30))); enter({ ...q, plan, game }); $('lobby').hidden = true; laid = null;
       } catch (e) { console.error(e); laid = null; lobby(true); $('note').textContent = 'That island would not open: ' + e.message + ' Press to try again.'; }
     }

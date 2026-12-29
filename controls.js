@@ -8,7 +8,7 @@
  * so a habit learnt in one environment holds in the others, and a change made here is a change in all three.
  *
  * What is NOT here is the travelling itself: a flat square, an island plane and a sphere each keep their own step (ground
- * sampling, collision, the direction of "up"). docs/ARCHITECTURE.md lists what is still different between them and why.
+ * sampling, collision, the direction of "up"). docs/history/ARCHITECTURE-1.79.md lists what was still different between them and why.
  *
  * Pure (no DOM), tested in test/controls.test.js. */
 (function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneControls = M; })(typeof self !== 'undefined' ? self : this, function () {
@@ -22,7 +22,7 @@
   const keyOfMode = (mode) => { const i = MODES.indexOf(mode); return i < 0 ? '' : String(i + 1); };
 
   /* On foot. */
-  const EYE = 1.7;            // m, the walker's eye above the ground (Island and Planet; Studio's figure stands 2.05 — see ARCHITECTURE.md)
+  const EYE = 1.7;            // m, the walker's eye above the ground (Island and Planet; Studio's figure stands 2.05 — see docs/history/ARCHITECTURE-1.79.md)
   const WALK = 4;             // m/s
   const RUN_FACTOR = 2.5;     // Shift
   const RUN = WALK * RUN_FACTOR;

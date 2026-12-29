@@ -1,4 +1,4 @@
-/* OZONE Terrain & Vegetation Engine — the terrain in CHUNKS, each at a level of detail (TerrainLOD). No DOM, no WebGL.
+/* OZONE Landscape — the terrain in CHUNKS, each at a level of detail (TerrainLOD). No DOM, no WebGL.
  *
  * The terrain mesh is one grid of vertices, w × h, at the resolution the elevation was delivered (1 m for a 500 m HRDEM
  * square). It used to be drawn as one block of triangles: every cell, every frame, whether it was behind the viewer or a

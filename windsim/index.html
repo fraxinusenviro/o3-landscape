@@ -33,7 +33,7 @@
     <div class="menu"><button id="fileBtn" type="button" aria-haspopup="true">Project ▾</button>
       <div id="fileMenu" hidden>
         <button data-act="save" type="button">Save project (.o3wind)</button><button data-act="open" type="button">Open project…</button><hr />
-        <button data-act="gis" type="button">Export to OZONE GIS (layers, .zip)</button><button data-act="geojson" type="button">Export design (one GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><hr />
+        <button data-act="gis" type="button">Export to OZONE GIS (layers, .zip)</button><button data-act="landxml" type="button">Export for road design (LandXML)</button><button data-act="dxf" type="button">Export for CAD (DXF)</button><button data-act="geojson" type="button">Export design (one GeoJSON)</button><button data-act="csv" type="button">Export turbines (CSV)</button><hr />
         <button data-act="dwgAll" type="button">Drawing set (every sheet)</button><button data-act="dwgPlan" type="button">Plan view series</button><button data-act="dwgProfiles" type="button">Plan and profile sheets</button><button data-act="dwgViews" type="button">Viewpoint figures</button><hr />
         <button data-act="report" type="button">Report (print or PDF)</button>
       </div></div>
@@ -131,6 +131,8 @@
         <label>Clearing round the viewer (m) <input id="vpClear" type="number" value="25" min="0" max="500" step="5" /></label>
         <label class="chk"><input id="vpCanopy" type="checkbox" checked /> Forest screens the view</label>
         <button id="vpAim" type="button">Aim at the turbines</button>
+        <button id="vpPhoto" type="button">Photograph taken from here…</button>
+        <button id="vpPhotoDel" type="button" hidden>Remove the photograph</button>
         <button id="vpLook" class="primary" type="button">Look from here</button>
         <button id="vpDel" type="button">Remove this viewpoint</button>
       </div>
@@ -150,6 +152,7 @@
   <div id="status" role="status" hidden></div>
   <div id="toast" role="alert" hidden></div>
   <input id="projFile" type="file" accept=".o3wind,.json" hidden />
+  <input id="vpPhotoFile" type="file" accept="image/*" hidden />
 
   <script src="erosion.js"></script>
   <script src="terraingen.js"></script>

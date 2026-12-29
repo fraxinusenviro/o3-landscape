@@ -35,7 +35,7 @@
   /** A viewpoint with every field present. */
   function make(o) {
     o = o || {}; const n = (v, d, a, b) => (Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d);
-    return { id: o.id || 'V1', name: o.name || o.id || 'Viewpoint', x: +o.x || 0, z: +o.z || 0, eye: n(o.eye, 1.7, 0.5, 100), bearing: ((n(o.bearing, 0, -720, 720) % 360) + 360) % 360, pitch: n(o.pitch, 0, -30, 45), hfov: n(o.hfov, 39.6, 10, 120), aspect: n(o.aspect, 2, 1, 4), clearing: n(o.clearing, 25, 0, 500), canopy: o.canopy !== false };
+    return { id: o.id || 'V1', name: o.name || o.id || 'Viewpoint', x: +o.x || 0, z: +o.z || 0, eye: n(o.eye, 1.7, 0.5, 100), bearing: ((n(o.bearing, 0, -720, 720) % 360) + 360) % 360, pitch: n(o.pitch, 0, -30, 45), hfov: n(o.hfov, 39.6, 10, 120), aspect: n(o.aspect, 2, 0.5, 4), clearing: n(o.clearing, 25, 0, 500), canopy: o.canopy !== false };
   }
   /** The camera at a viewpoint. → { ex, ey, ez, f, r, u, tanH, tanV, vfov, project(x, y, z), dir(azRad, tanEl) } */
   function frame(dem, vp) {

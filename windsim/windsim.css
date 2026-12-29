@@ -109,3 +109,4 @@ body.looking #legend { display: none; }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #2b1a14f5; border: 1px solid #f18a59; border-radius: 5px; padding: 10px 16px; z-index: 9; max-width: 520px; }
 @media (max-width: 1100px) { #right { width: 320px; } #kpis { grid-template-columns: repeat(2, 1fr); } #legend { left: 12px; bottom: auto; top: 56px; display: none; } #siteName, .chk { display: none; } }
 @media (max-width: 760px) { #left { width: auto; right: 12px; bottom: 46%; } #right { width: auto; left: 12px; top: 56%; } .pick { display: none; } }
+.nudge { display: flex; gap: 5px; align-items: center; margin: 6px 0; flex-wrap: wrap; } .nudge button.mini { width: 30px; min-height: 26px; margin: 0; padding: 0; font-size: 13px; } .nudge label { display: inline-flex; gap: 5px; align-items: center; margin: 0 0 0 6px; font-size: 12px; }

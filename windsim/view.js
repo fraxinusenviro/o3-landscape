@@ -75,8 +75,9 @@
       void main(){ vec3 n = normalize(vN); vec3 c = uColor * (uAmb + uLight * max(dot(n, uSun), 0.0) + 0.12 * max(n.y, 0.0)); o = vec4(fog(c, distance(vP, uEye)), 1.0); }`],
     tree: [`#version 300 es
       layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec2 aS;
-      uniform mat4 uVP; out vec3 vP, vN; out float vT, vH; ${CURV}
-      void main(){ vec3 p = aI.xyz + vec3(aP.x * aS.x, aP.y * aI.w, aP.z * aS.x); vP = p; vN = aN; vT = aS.y; vH = aP.y; gl_Position = uVP * vec4(p.x, p.y - drop(p), p.z, 1.0); }`, `#version 300 es
+      uniform mat4 uVP; uniform float uClear; out vec3 vP, vN; out float vT, vH; ${CURV}
+      void main(){ vec3 p = aI.xyz + vec3(aP.x * aS.x, aP.y * aI.w, aP.z * aS.x); vP = p; vN = aN; vT = aS.y; vH = aP.y; gl_Position = uVP * vec4(p.x, p.y - drop(p), p.z, 1.0);
+        if (distance(aI.xz, uCurv.xy) < uClear) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`, `#version 300 es
       precision highp float; in vec3 vP, vN; in float vT, vH; out vec4 o; uniform vec3 uSun, uEye, uHaze, uLight, uA, uB; uniform float uFog, uAmb;
       ${FOG}
       void main(){ vec3 n = normalize(vN); vec3 c = mix(uA, uB, vT) * (0.55 + 0.6 * vH); c *= uAmb + uLight * (0.25 + 0.75 * max(dot(n, uSun), 0.0)); o = vec4(fog(c, distance(vP, uEye)), 1.0); }`],
@@ -233,7 +234,7 @@
       gl.disable(gl.CULL_FACE);
       if (S.hull && (S.vp || S.showHull) && S.showTrees) { U = common(prog.hull, e); gl.uniform1f(U.uClear, S.vp ? S.vp.clearing || 0 : 0); gl.bindVertexArray(S.hull.v); gl.drawElements(gl.TRIANGLES, S.hull.n, gl.UNSIGNED_INT, 0); }
       if (S.strips) { U = common(prog.flat, e); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.bindVertexArray(S.strips.v); gl.drawArrays(gl.TRIANGLES, 0, S.strips.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); }
-      if (S.showTrees && S.trees.length) { U = common(prog.tree, e); for (const t of S.trees) { if (t.kind) { gl.uniform3f(U.uA, 0.20, 0.36, 0.14); gl.uniform3f(U.uB, 0.34, 0.46, 0.16); } else { gl.uniform3f(U.uA, 0.09, 0.22, 0.13); gl.uniform3f(U.uB, 0.15, 0.30, 0.16); } gl.bindVertexArray(t.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.verts, t.count); } }
+      if (S.showTrees && S.trees.length) { U = common(prog.tree, e); gl.uniform1f(U.uClear, S.vp ? (S.vp.clearing || 0) + 8 : -1); for (const t of S.trees) { if (t.kind) { gl.uniform3f(U.uA, 0.20, 0.36, 0.14); gl.uniform3f(U.uB, 0.34, 0.46, 0.16); } else { gl.uniform3f(U.uA, 0.09, 0.22, 0.13); gl.uniform3f(U.uB, 0.15, 0.30, 0.16); } gl.bindVertexArray(t.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.verts, t.count); } }
       U = common(prog.solid, e);
       const draw = (mesh, m, col) => { gl.uniformMatrix4fv(U.uM, false, m); gl.uniform3fv(U.uColor, col); gl.bindVertexArray(mesh.v); gl.drawArrays(gl.TRIANGLES, 0, mesh.n); };
       if (S.model && S.machine) { const mo = S.model, sT = S.machine.hub / mo.hub, sR = (S.machine.d / 2) / mo.radius, yaw = Math.PI - S.windFrom * RAD;

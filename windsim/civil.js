@@ -48,7 +48,7 @@
   function criteria(t, o) {
     return { runWidth: 5, shoulder: 0.75, maxGradePct: 10, assistGradePct: 14, minRadius: Math.max(45, Math.round(t.blade * 0.85 / 5) * 5), crestRadius: 500, sagRadius: 300, crossfallPct: 2,
       cutHV: 2, fillHV: 2, ditch: 0.6, structure: 0.45, clearing: 6, padL: 55, padW: 35, padGap: 6, yardL: 100, yardW: 80, foundationDia: Math.round(18 + t.mw * 0.9), foundationDepth: 3, concretePerMW: 110,
-      ditchW: 1.5, ditchD: 0.5, maxDaylight: 60, crossingCost: 400, trailer: +(t.blade * 0.45).toFixed(1), overhang: +(t.blade * 0.3).toFixed(1), ds: 10, ...(o || {}) };
+      ditchW: 1.5, ditchD: 0.5, maxDaylight: 60, shrink: 1, crossingCost: 400, trailer: +(t.blade * 0.45).toFixed(1), overhang: +(t.blade * 0.3).toFixed(1), ds: 10, ...(o || {}) };
   }
 
   /* ------------------------------------------------------------------------------------------------ pads */
@@ -236,6 +236,22 @@
    * → { s, grade, ground: [[offset, elevation], …], design: [[offset, elevation], …] (catch point to catch point),
    *     left: { w, cut }, right: { w, cut }, cutA, fillA }
    */
+  /**
+   * The mass haul of a road: the running balance of cut over fill from its start, by average end areas of the sections.
+   * Rising: cut is being made; falling: fill is being placed; back at a level it left: the earth between is balanced.
+   * C.shrink: the fill that 1 m³ of cut makes (1 = none). → { s, cutA, fillA, cut: [cumulative m³], fill, mass,
+   * endM3 (surplus if positive), peakM3, balances: [stations where the line returns to zero], haulM3m (the area under the
+   * line: volume × distance), meanHaulM (that over the volume moved along the road) }
+   */
+  function massHaul(dem, r, C) {
+    const n = r.s.length, cutA = new Float64Array(n), fillA = new Float64Array(n), cut = new Float64Array(n), fill = new Float64Array(n), mass = new Float64Array(n), k = C.shrink || 1, balances = []; let haul = 0, peak = 0;
+    for (let i = 0; i < n; i++) { const S = section(dem, r, i, C); cutA[i] = S.cutA; fillA[i] = S.fillA; }
+    for (let i = 1; i < n; i++) { const ds = r.s[i] - r.s[i - 1]; cut[i] = cut[i - 1] + (cutA[i] + cutA[i - 1]) / 2 * ds; fill[i] = fill[i - 1] + (fillA[i] + fillA[i - 1]) / 2 * ds; mass[i] = cut[i] * k - fill[i]; haul += Math.abs(mass[i] + mass[i - 1]) / 2 * ds; if (Math.abs(mass[i]) > Math.abs(peak)) peak = mass[i];
+      if (i > 1 && mass[i - 1] !== 0 && (mass[i] === 0 || mass[i] * mass[i - 1] < 0)) balances.push(r.s[i - 1] + ds * Math.abs(mass[i - 1]) / (Math.abs(mass[i - 1]) + Math.abs(mass[i]))); }
+    const moved = Math.min(cut[n - 1] * k, fill[n - 1]);
+    return { s: r.s, cutA, fillA, cut, fill, mass, endM3: mass[n - 1], peakM3: peak, balances, haulM3m: haul, meanHaulM: moved > 1 ? haul / moved : 0 };
+  }
+
   function section(dem, r, i, C) {
     const n = r.s.length; i = clamp(i | 0, 0, n - 1); const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), ds = r.s[i1] - r.s[i0] || 1, tx = (r.x[i1] - r.x[i0]) / ds, tz = (r.z[i1] - r.z[i0]) / ds;
     const hw = r.half[i], zd = r.grade[i], cf = C.crossfallPct / 100, run = Math.max(0.5, hw - C.shoulder), yRun = zd - cf * run, yEdge = yRun - 0.04 * C.shoulder, at = (off) => Site.height(dem, r.x[i] - tz * off, r.z[i] + tx * off);
@@ -315,5 +331,5 @@
     return measure(dem, C, t, ctx.turbines || [], pads, yard, roads, civ.unreached || [], civ.entrance);
   }
 
-  return { criteria, design, regrade, measure, padFor, platform, padDaylight, catchPoint, section, gradeAt, padKey, routingFields, cheapest, simplify, fillet, align, station, gradeLine, road, nearestOn };
+  return { criteria, design, regrade, measure, padFor, platform, padDaylight, catchPoint, section, massHaul, gradeAt, padKey, routingFields, cheapest, simplify, fillet, align, station, gradeLine, road, nearestOn };
 });

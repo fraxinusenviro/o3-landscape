@@ -94,6 +94,19 @@ the square where you stand and opens it.
   and plants requested ahead of travel, and Island Travel drawn in HDR through `post.js`.
 - **Benchmark** (`bench.js`): add `?bench` to the address for live figures, **Run 10 s**, **Suite** and **Copy report**.
 
+### 3.8.0: Wind Farm Simulator, hand-off and photomontage
+
+- **Photomontage.** Give a viewpoint a photograph taken from it: the frame takes the photograph's shape, the machines are
+  drawn on it where they would be seen and at their size (only the parts in view), and the model's skyline is laid over
+  the photograph's so that the camera can be turned, tilted and its lens set until the two agree. On the figure sheet too.
+- **For CAD and road design.** Project → **Export for road design (LandXML)**: every road an alignment with its profile
+  (finished grade and ground), pads and daylight lines as features. **Export for CAD (DXF)**: 3D polylines on named
+  layers, with contours. Both in metres on the UTM grid of the site's zone.
+- **Mass haul.** Under a road's profile: the running balance of cut over fill, where it balances, and what is left over.
+- A road's profile zooms to 400 m round the chosen station, so that a control point can be dragged finely.
+- From a viewpoint, the viewer's clearing has no trees standing in it; placing a viewpoint returns the pointer to Look.
+- A viewpoint's frame may be upright (a photograph taken in portrait).
+
 ### 3.7.0: Wind Farm Simulator, design detail
 
 - **Elevations by hand.** Type the finished elevation of any crane pad, or hold a road's grade line at control points:

@@ -11,6 +11,13 @@
  *                     count, style, fields, and the site's origin), and a README.txt
  *   zip(files)      → Uint8Array: a .zip of them (stored, not compressed: it is text of a few hundred kilobytes)
  *
+ * And for CAD and road design software, in metres on the UTM grid (WGS 84) of the site's zone:
+ *   utm(lon, lat, zone?) → { zone, south, e, n }
+ *   landxml(state)  → text: LandXML 1.2. Each road an Alignment (its centreline, and a Profile of the finished grade and of
+ *                     the ground), turbines as CgPoints, pads and daylight lines as PlanFeatures with elevations
+ *   dxf(state, o)   → text: an ASCII DXF (R12, read by everything) of 3D polylines on named layers: centrelines at grade,
+ *                     road edges, daylight lines, pads, foundations, contours at o.interval (5 m), stations, turbines
+ *
  * state: { dem, machine, turbines, energy, spacing, civil, impact, views: [viewpoint], viewResults: { [id]: analysis },
  *          rose, version }
  * On a generated site the coordinates are the site laid on a nominal origin: the manifest says so (`georeferenced: false`).
@@ -134,5 +141,65 @@
     const all = parts.concat(central, [eh]), out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0; for (const b of all) { out.set(b, p); p += b.length; } return out;
   }
 
-  return { layers, bundle, zip, crc32, station: sta };
+  /* ------------------------------------------------------------------------------------------------ CAD */
+  /** Longitude and latitude to the UTM grid on WGS 84 (Krüger's series: good to a millimetre within the zone). */
+  function utm(lon, lat, zone) {
+    const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64), al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+    const z = zone || Math.min(60, Math.max(1, Math.floor((lon + 180) / 6) + 1)), l = (lon - (z * 6 - 183)) * RAD, ph = lat * RAD, c = 2 * Math.sqrt(n) / (1 + n), t = Math.sinh(Math.atanh(Math.sin(ph)) - c * Math.atanh(c * Math.sin(ph))), xi = Math.atan2(t, Math.cos(l)), eta = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t));
+    let e = eta, nn = xi; for (let j = 1; j <= 3; j++) { e += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); nn += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+    return { zone: z, south: lat < 0, e: 500000 + k0 * A * e, n: k0 * A * nn + (lat < 0 ? 1e7 : 0) };
+  }
+  /** The site's own way onto the grid: every point through longitude and latitude, in the zone of the site's centre. */
+  function grid(d) { const P = Site.projector(d.lat, d.lon), z0 = utm(d.lon, d.lat); return { zone: z0.zone, south: z0.south, epsg: (z0.south ? 32700 : 32600) + z0.zone, en: (x, z) => { const ll = P.toLonLat(x, z), u = utm(ll[0], ll[1], z0.zone); return [u.e, u.n]; } }; }
+  const xe = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), m3 = (v) => v.toFixed(3);
+
+  function landxml(st) {
+    const d = st.dem, C = st.civil, G = grid(d), T = st.turbines || [], now = new Date().toISOString(), o = [], ne = (x, z) => { const p = G.en(x, z); return m3(p[1]) + ' ' + m3(p[0]); }; // LandXML writes northing first
+    o.push('<?xml version="1.0" encoding="UTF-8"?>', `<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="${now.slice(0, 10)}" time="${now.slice(11, 19)}" language="English" readOnly="false">`,
+      '  <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="HPA" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>',
+      `  <CoordinateSystem name="WGS 84 / UTM zone ${G.zone}${G.south ? 'S' : 'N'}" epsgCode="${G.epsg}" desc="${d.real ? 'From the site\'s longitude and latitude' : 'A generated site on a nominal origin: not a real place'}"/>`,
+      `  <Project name="${xe(d.name || 'Wind farm')}" desc="Preliminary design"/>`, `  <Application name="OZONE Wind Farm Simulator" version="${xe(st.version || '')}" manufacturer="Fraxinus"/>`);
+    if (T.length) { o.push('  <CgPoints name="Turbines">'); for (const t of T) o.push(`    <CgPoint name="${xe(t.id)}" code="WTG" desc="${xe(st.machine ? st.machine.name : '')}">${ne(t.x, t.z)} ${m3(Site.height(d, t.x, t.z))}</CgPoint>`); o.push('  </CgPoints>'); }
+    if (C) {
+      o.push('  <Alignments name="Access roads">');
+      for (const r of C.roads) { const n = r.s.length, pts = []; for (let i = 0; i < n; i++) pts.push(ne(r.x[i], r.z[i]));
+        o.push(`    <Alignment name="${xe(r.id)}" desc="${xe(r.from + ' to ' + r.to)}" length="${m3(r.lengthM)}" staStart="0.000">`, '      <CoordGeom>', `        <IrregularLine length="${m3(r.lengthM)}"><Start>${pts[0]}</Start><End>${pts[n - 1]}</End><PntList2D>${pts.join(' ')}</PntList2D></IrregularLine>`, '      </CoordGeom>',
+          `      <Profile name="${xe(r.id)}">`, `        <ProfSurf name="Ground"><PntList2D>${Array.from(r.s, (s, i) => m3(s) + ' ' + m3(r.ground[i])).join(' ')}</PntList2D></ProfSurf>`, `        <ProfAlign name="${xe(r.id)} finished grade">`);
+        for (let i = 0; i < n; i++) o.push(`          <PVI${r.pins.some((p) => p.i === i) ? ' desc="held by hand"' : ''}>${m3(r.s[i])} ${m3(r.grade[i])}</PVI>`);
+        o.push('        </ProfAlign>', '      </Profile>', '    </Alignment>'); }
+      o.push('  </Alignments>', '  <PlanFeatures name="Platforms and limits of earthworks">');
+      const feat = (name, code, pts3, closed) => { const P = pts3.map((p) => ne(p[0], p[1]) + ' ' + m3(p[2])); if (closed) P.push(P[0]); o.push(`    <PlanFeature name="${xe(name)}" desc="${xe(code)}"><CoordGeom><IrregularLine><Start>${P[0]}</Start><End>${P[P.length - 1]}</End><PntList3D>${P.join(' ')}</PntList3D></IrregularLine></CoordGeom></PlanFeature>`); };
+      for (const p of C.pads.concat(C.yard ? [C.yard] : [])) { feat(p.id + (p.turbine ? ' ' + p.turbine : ''), 'Platform, finished ' + p.elev.toFixed(2) + ' m' + (p.fixed ? ', set by hand' : ''), p.corners.map((c) => [c[0], c[1], p.elev]), true); if (p.daylight && p.daylight.length > 2) feat(p.id + ' daylight', 'Daylight line', p.daylight.map((q) => [q[0], q[1], Site.height(d, q[0], q[1])]), true); }
+      for (const r of C.roads) { feat(r.id + ' left edge', 'Edge of shoulder', r.left.map((e, i) => [e[0], e[1], r.grade[i]]), false); feat(r.id + ' right edge', 'Edge of shoulder', r.right.map((e, i) => [e[0], e[1], r.grade[i]]), false);
+        feat(r.id + ' daylight left', 'Daylight line', r.dayL.map((q) => [q[0], q[1], Site.height(d, q[0], q[1])]), false); feat(r.id + ' daylight right', 'Daylight line', r.dayR.map((q) => [q[0], q[1], Site.height(d, q[0], q[1])]), false); }
+      o.push('  </PlanFeatures>');
+    }
+    o.push('</LandXML>'); return o.join('\n') + '\n';
+  }
+
+  function dxf(st, opt) {
+    const d = st.dem, C = st.civil, G = grid(d), T = st.turbines || [], iv = (opt && opt.interval) || 5, E = [], used = new Map(), n3 = (v) => v.toFixed(3);
+    const lay = (name, colour) => { used.set(name, colour); return name; };
+    const pline = (layer, pts, closed) => { if (pts.length < 2) return; E.push('0', 'POLYLINE', '8', layer, '66', '1', '70', String(8 + (closed ? 1 : 0)), '10', '0.0', '20', '0.0', '30', '0.0'); for (const p of pts) { const q = G.en(p[0], p[1]); E.push('0', 'VERTEX', '8', layer, '10', n3(q[0]), '20', n3(q[1]), '30', n3(p[2] || 0), '70', '32'); } E.push('0', 'SEQEND', '8', layer); };
+    const label = (layer, x, z, y, h, s, rot) => { const q = G.en(x, z); E.push('0', 'TEXT', '8', layer, '10', n3(q[0]), '20', n3(q[1]), '30', n3(y || 0), '40', String(h), '1', String(s).replace(/[^\x20-\x7e]/g, '?'), '50', String(rot || 0)); };
+    const point = (layer, x, z, y) => { const q = G.en(x, z); E.push('0', 'POINT', '8', layer, '10', n3(q[0]), '20', n3(q[1]), '30', n3(y || 0)); };
+    const ring = (cx, cz, r, y) => { const o = []; for (let k = 0; k < 48; k++) o.push([cx + Math.cos(k / 48 * 2 * Math.PI) * r, cz + Math.sin(k / 48 * 2 * Math.PI) * r, y]); return o; };
+    const LB = lay('WF-SITE-BOUNDARY', 8), LC = lay('WF-CONTOUR', 8), LI = lay('WF-CONTOUR-INDEX', 9), LT = lay('WF-TURBINE', 2), LX = lay('WF-TEXT', 7);
+    pline(LB, [[-d.half, -d.half, 0], [d.half, -d.half, 0], [d.half, d.half, 0], [-d.half, d.half, 0]], true);
+    const L = Site.lattice((x, z) => Site.height(d, x, z), -d.half, -d.half, d.half, d.half, d.cell); let lo = Infinity, hi = -Infinity; for (const h of d.H) { if (h < lo) lo = h; if (h > hi) hi = h; }
+    for (let z = Math.ceil(lo / iv) * iv; z <= hi; z += iv) for (const c of Site.isolines(L, z)) pline(Math.round(z / iv) % 5 === 0 ? LI : LC, c.map((p) => [p[0], p[1], z]), false);
+    for (const t of T) { const y = Site.height(d, t.x, t.z); point(LT, t.x, t.z, y); label(LX, t.x + 12, t.z - 12, y, 12, t.id, 0); if (st.machine) pline(lay('WF-ROTOR-SWEEP', 4), ring(t.x, t.z, st.machine.d / 2, y), true); }
+    if (C) { const cr = C.criteria, LR = lay('WF-ROAD-CL', 1), LE = lay('WF-ROAD-EDGE', 7), LDC = lay('WF-DAYLIGHT-CUT', 1), LDF = lay('WF-DAYLIGHT-FILL', 5), LP = lay('WF-PAD', 3), LS = lay('WF-STATION', 6), LF = lay('WF-FOUNDATION', 2);
+      const day = (pts) => { let run = [], kind = -1; const flush = () => { if (run.length > 1) pline(kind ? LDC : LDF, run, false); run = []; }; for (const q of pts) { if (q[3] < 0.05) { flush(); kind = -1; continue; } if (q[2] !== kind) { const last = run[run.length - 1]; flush(); if (last) run.push(last); kind = q[2]; } run.push([q[0], q[1], Site.height(d, q[0], q[1])]); } flush(); };
+      for (const r of C.roads) { const n = r.s.length; pline(LR, Array.from(r.s, (s, i) => [r.x[i], r.z[i], r.grade[i]]), false); pline(LE, r.left.map((e, i) => [e[0], e[1], r.grade[i]]), false); pline(LE, r.right.map((e, i) => [e[0], e[1], r.grade[i]]), false); day(r.dayL); day(r.dayR);
+        label(LX, r.x[n >> 1] + 8, r.z[n >> 1] - 8, r.grade[n >> 1], 8, r.id, 0); let next = 0; for (let i = 0; i < n; i++) if (r.s[i] >= next - 0.01) { point(LS, r.x[i], r.z[i], r.grade[i]); label(LS, r.x[i] + 4, r.z[i] - 4, r.grade[i], 4, sta(r.s[i]) + ' ' + r.grade[i].toFixed(2), 0); next = (Math.floor(r.s[i] / 100) + 1) * 100; } }
+      for (const p of C.pads.concat(C.yard ? [C.yard] : [])) { pline(LP, p.corners.map((c) => [c[0], c[1], p.elev]), true); label(LX, p.cx, p.cz, p.elev, 5, p.id + ' FL ' + p.elev.toFixed(2), 0); if (p.daylight && p.daylight.length > 2) day(p.daylight.concat([p.daylight[0]])); }
+      for (const t of T) pline(LF, ring(t.x, t.z, cr.foundationDia / 2, Site.height(d, t.x, t.z)), true); }
+    for (const v of st.views || []) { point(lay('WF-VIEWPOINT', 3), v.x, v.z, Site.height(d, v.x, v.z)); label(LX, v.x + 10, v.z - 10, 0, 10, v.id, 0); }
+    const H = ['999', `OZONE Wind Farm Simulator ${st.version || ''}: ${d.name || 'wind farm'}. Metres, WGS 84 / UTM zone ${G.zone}${G.south ? 'S' : 'N'} (EPSG:${G.epsg})${d.real ? '' : '. A generated site on a nominal origin'}`, '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(used.size)];
+    for (const [name, colour] of used) H.push('0', 'LAYER', '2', name, '70', '0', '62', String(colour), '6', 'CONTINUOUS'); H.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
+    return H.concat(E, ['0', 'ENDSEC', '0', 'EOF']).join('\n') + '\n';
+  }
+
+  return { layers, bundle, zip, crc32, station: sta, utm, landxml, dxf };
 });

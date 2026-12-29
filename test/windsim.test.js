@@ -171,6 +171,25 @@ test('outputs: GIS layers of one geometry each in a sound zip, and a drawing set
   assert.ok(Drawings.document(sheets, ctx, 'Set').includes('@page'));
 });
 
+test('civil: the mass haul of a road ends at its cut less its fill', () => {
+  const { d, B: Bd, P } = farm(20), civil = Civil.design({ dem: d, turbines: P, turbine: T, prep: Bd.prep });
+  for (const r of civil.roads) { const M = Civil.massHaul(d, r, civil.criteria), n = r.s.length; assert.equal(M.mass.length, n); assert.equal(M.mass[0], 0);
+    assert.ok(Math.abs(M.cut[n - 1] - r.cutM3) < Math.max(2, r.cutM3 * 0.02) && Math.abs(M.fill[n - 1] - r.fillM3) < Math.max(2, r.fillM3 * 0.02), 'the sections add up to the road\'s own volumes'); assert.ok(Math.abs(M.endM3 - (M.cut[n - 1] - M.fill[n - 1])) < 1e-6);
+    for (const s of M.balances) assert.ok(s > 0 && s < r.lengthM); assert.ok(Math.abs(M.peakM3) >= Math.abs(M.endM3) - 1e-6); }
+  const r = civil.roads[0], half = Civil.massHaul(d, r, { ...civil.criteria, shrink: 0.5 }), n = r.s.length; assert.ok(Math.abs(half.endM3 - (half.cut[n - 1] * 0.5 - half.fill[n - 1])) < 1e-6, 'cut that shrinks makes less fill');
+});
+
+test('outputs for CAD: the UTM grid, LandXML alignments with profiles, and a DXF of 3D polylines', () => {
+  let u = GIS.utm(-63, 45); assert.equal(u.zone, 20); assert.ok(Math.abs(u.e - 500000) < 1e-6 && Math.abs(u.n - 4982950.40) < 0.01, 'on a central meridian: 500 000 E, and the meridian arc scaled by 0.9996');
+  u = GIS.utm(-63, 0); assert.ok(Math.abs(u.n) < 1e-6); u = GIS.utm(151.2, -33.87); assert.equal(u.zone, 56); assert.ok(u.south && u.n > 6e6 && u.n < 1e7); assert.ok(Math.abs(GIS.utm(-60.5, 45).e - (1e6 - GIS.utm(-65.5, 45).e)) < 1e-3, 'the grid is the same either side of its meridian');
+  const { d, B: Bd, P } = farm(20), civil = Civil.design({ dem: d, turbines: P, turbine: T, prep: Bd.prep }), state = { dem: d, machine: T, turbines: P, civil, views: [], version: 'test' };
+  const x = GIS.landxml(state); assert.ok(x.startsWith('<?xml') && x.trim().endsWith('</LandXML>') && !/NaN|undefined/.test(x)); assert.equal((x.match(/<Alignment /g) || []).length, civil.roads.length); assert.equal((x.match(/<ProfAlign /g) || []).length, civil.roads.length);
+  assert.equal((x.match(/<PVI/g) || []).length, civil.roads.reduce((a, r) => a + r.s.length, 0)); assert.equal((x.match(/<CgPoint /g) || []).length, P.length); const opens = (x.match(/<[A-Za-z][^>]*[^/]>/g) || []).length, closes = (x.match(/<\/[A-Za-z]/g) || []).length; assert.equal(opens, closes, 'every element opened is closed');
+  const r0 = civil.roads[0], first = /<Start>([\d.]+) ([\d.]+)<\/Start>/.exec(x), g0 = GIS.utm(...Site.projector(d.lat, d.lon).toLonLat(r0.x[0], r0.z[0])); assert.ok(Math.abs(+first[1] - g0.n) < 0.01 && Math.abs(+first[2] - g0.e) < 0.01, 'northing, then easting');
+  const f = GIS.dxf(state, { interval: 10 }), L = f.split('\n'); assert.equal(L[L.length - 2], 'EOF'); assert.ok(!/NaN|undefined/.test(f)); for (const k of ['WF-ROAD-CL', 'WF-DAYLIGHT-CUT', 'WF-PAD', 'WF-CONTOUR', 'WF-TURBINE']) assert.ok(f.includes('\n2\n' + k + '\n') && f.includes('\n8\n' + k + '\n'), k + ' is a layer with something on it');
+  assert.equal((f.match(/\nPOLYLINE\n/g) || []).length, (f.match(/\nSEQEND\n/g) || []).length); assert.ok((f.match(/\nPOLYLINE\n/g) || []).length > civil.roads.length * 3);
+});
+
 test('the page: its scripts are there, in the worker\'s list, and Home knows the way', () => {
   const html = read('windsim/index.html'), sw = read('sw.js'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(html.includes('<base href="../" />'));

@@ -16,7 +16,8 @@ windsim/
                             cross-sections, elevations set by hand, quantities
   impact.js     WindImpact  ISO 9613-2 noise, zone of visibility, worst-case shadow flicker
   viewpoint.js  WindViewpoint  one person's view: a camera at a place, what of each machine it sees past terrain and forest, the wireline
-  gisout.js     WindGIS     the design as GIS layers (GeoJSON, WGS 84, one geometry type to a layer) in a zip, for OZONE GIS
+  gisout.js     WindGIS     the design as GIS layers (GeoJSON, WGS 84, one geometry type to a layer) in a zip, for OZONE GIS;
+                            LandXML and DXF on the UTM grid, for road design software and CAD
   drawings.js   WindDrawings  A3 sheets as SVG: general arrangement, plan view series, plan and profile, quantities, viewpoint figures
   view.js       WindView    the WebGL2 view: ground, draped plan, the engine's turbine, forest, roads, cut and fill
   windsim.js                the steps, the maps, the tables, the files
@@ -39,7 +40,7 @@ OZONE reads) and NRCan's HRDEM, `geodata.js` (GeoJSON, KML, GPX), `structures.js
 | 4 Constraints | Layers, hard (kept clear by a buffer) or soft (avoided at a cost), imported from GeoJSON, KML, GPX or a zipped shapefile | exact distance transform |
 | 5 Layout | Machines placed for net energy, clear of constraints, an ellipse of spacing along and across the prevailing wind, within the noise limit at dwellings | greedy start, then hill-climbing on net energy less the avoidance penalty; N.O. Jensen (PARK) wakes |
 | 6 Roads and pads | A level hardstand beside each tower, a yard at the entrance, a road network joining them; grade lines; cut, fill, aggregate, clearing, crossings; every criterion not met, listed | least-cost routing, arcs at the minimum radius, relaxation to grade, crest and sag limits, average end areas |
-| 6 by hand | The finished elevation of any pad typed in; control points on any road's grade line (dragged on the profile, typed, or a whole length held between two stations at two elevations). The works are graded again on the same alignment at once, and every road that joins a changed one follows it. A held point is rounded over or under within the crest and sag radii. Daylight lines (top of cut, toe of fill) on the plan and in the 3D view; a cross-section at any station | `Civil.regrade`; side slopes marched out to the ground from the shoulder (fill) or the back of the ditch (cut) |
+| 6 by hand | The finished elevation of any pad typed in; control points on any road's grade line (dragged on the profile, typed, or a whole length held between two stations at two elevations). The works are graded again on the same alignment at once, and every road that joins a changed one follows it. A held point is rounded over or under within the crest and sag radii. The profile zooms to 400 m round a station for fine work; under it, the road's mass haul (cut less fill from its start, by average end areas). Daylight lines (top of cut, toe of fill) on the plan and in the 3D view; a cross-section at any station | `Civil.regrade`; side slopes marched out to the ground from the shoulder (fill) or the back of the ditch (cut) |
 | 7 Neighbours | Sound level map and levels at dwellings; turbines visible from everywhere; hours of shadow flicker | ISO 9613-2 broadband with ground effect and terrain screening; line of sight over terrain and canopy with curvature; astronomical worst case |
 | 8 Viewpoints | A viewer at a place (clicked, or a dwelling), with an eye height, a bearing, a pitch, a lens and a frame shape. For each machine: whether hub and tip are seen, the share of the tower and of the rotor in view, what hides the rest (terrain or forest), where it falls in the frame and how tall it stands. A wireline, and the 3D view looked through the same camera, with the forest as a solid canopy | rectilinear pinhole camera; sight lines over the ground and the canopy height model with the Earth's curvature and refraction (k = 0.13); the viewer stands in a clearing whose width is an input |
 
@@ -66,6 +67,19 @@ geometry type (point, line or polygon, never multi-part) with flat columns, whic
 crossings, collector cable, grade control points, design issues, dwellings, the entrance, noise contours, visibility
 zones, viewpoints, view cones, sight lines, the site boundary and each constraint layer. The simulator writes the files;
 it does not write to an OZONE GIS project itself. A generated site has nominal coordinates, and says so in the manifest.
+
+**For road design software and CAD** (Project menu), in metres on the UTM grid (WGS 84) of the site's zone, each point
+taken through its longitude and latitude: **LandXML 1.2** (each road an `Alignment` with a `Profile` holding the
+finished grade as PVIs at every station and the ground as a `ProfSurf`; turbines as `CgPoints`; pads, road edges and
+daylight lines as `PlanFeatures` with elevations) and **DXF** (R12 ASCII: 3D polylines on layers `WF-ROAD-CL`,
+`WF-ROAD-EDGE`, `WF-DAYLIGHT-CUT`, `WF-DAYLIGHT-FILL`, `WF-PAD`, `WF-FOUNDATION`, `WF-CONTOUR`, `WF-CONTOUR-INDEX`,
+`WF-STATION`, `WF-TURBINE` and others).
+
+**Photomontage.** A viewpoint can carry a photograph taken from it. The frame takes the photograph's shape; set the
+field of view of the lens, then turn and tilt the camera (the arrows under the picture step by a fifth and a tenth of a
+degree) until the model's skyline, drawn in yellow, lies on the photograph's. What is seen of each machine is then drawn
+on the photograph in position and at size. It is a registration of geometry, not a rendering of how a machine looks in
+that light. Photographs are kept in the project file, reduced to 2400 pixels across.
 
 ### Transport criteria (defaults; every one is an input)
 
@@ -131,9 +145,9 @@ The request this was built from, restated so that it can be handed on, checked a
 | SITE COMPLIANCE, LOAD RESPONSE | Effective turbulence (Frandsen) flagged against class A | Extreme wind, shear, inflow angle from the terrain; IEC 61400-1 class check | |
 | DECIBEL | ISO 9613-2 broadband, ground effect, screening, receptors | Octave bands, wind-speed-dependent sound power, ambient and cumulative noise, provincial presets (Ontario, Alberta Rule 012, Nova Scotia by-laws) | Nord2000 |
 | SHADOW | Worst case at dwellings | Real case from sunshine and wind statistics; flicker map; shutdown calendar | |
-| ZVI, PHOTOMONTAGE, ANIMATION | Zone of visibility over terrain and canopy; a 3D view; viewpoints with a true-perspective wireline and rendering, per-machine visibility past terrain and forest, and the arc of horizon occupied | Aviation lighting at night; vegetation from a LiDAR surface model, tree by tree | Photomontage on a camera-matched photograph; rendered in the Studio |
+| ZVI, PHOTOMONTAGE, ANIMATION | Zone of visibility over terrain and canopy; a 3D view; viewpoints with a true-perspective wireline and rendering, per-machine visibility past terrain and forest, and the arc of horizon occupied; machines drawn on a photograph matched by its skyline | Shaded, lit machines on the photograph; the lens read from the photograph's EXIF; aviation lighting at night; vegetation from a LiDAR surface model, tree by tree | Photomontage on a camera-matched photograph; rendered in the Studio |
 | eGRID | Cable trench length beside the roads | Collector layout as a tree, cable sizing, losses; substation siting | Load flow |
-| (not in windPRO) Civil | Pads, road network, grade lines, quantities, criteria checks; finished elevations by hand; daylight lines; cross-sections; plan, and plan and profile, drawings; GIS layers | Swept-path envelopes at curves and junctions; culvert sizing from the catchment; intersection flares; mass-haul balance between roads; hand-editing the horizontal alignment | Hand a road to the Studio's road design (`road.js`) on LiDAR for sections and volumes at 1 m; LandXML and DXF out |
+| (not in windPRO) Civil | Pads, road network, grade lines, quantities, criteria checks; finished elevations by hand; daylight lines; cross-sections; mass haul of each road; plan, and plan and profile, drawings; GIS layers; LandXML and DXF | Swept-path envelopes at curves and junctions; culvert sizing from the catchment; intersection flares; mass haul carried between roads and pads; hand-editing the horizontal alignment | Hand a road to the Studio's road design (`road.js`) on LiDAR for sections and volumes at 1 m; a surface (TIN) of the finished works in LandXML |
 | Environmental data | Imported layers; generated ones on generated sites | The engine's own catalogue (`gis.js`: forest inventory, wetlands, watercourses, roads, buildings) fetched for a real site; OpenStreetMap dwellings and roads | Bird and bat risk surfaces; setbacks by jurisdiction |
 
 **How work passes between steps.** Each step owns one output and reads only those before it: site → resource →

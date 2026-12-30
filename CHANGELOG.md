@@ -23,6 +23,10 @@ has changed.
   each game uses is recorded the same way.
 - **Worlds and Simulation no longer know the application.** The Island Creator's pane, the second half of
   `procworld.js`, is `procworldui.js`; the world generator is numbers only, as the worker and the games use it.
+- **Opened on a place, from somewhere else.** `index.html?at=44.65,-63.57&size=500&name=Site%204` opens the picker with
+  the square placed there (`deeplink.js`; what is not a place is refused and Home opens as usual). OZONE GIS offers it
+  from its map as *Open here in 3D*. Served under `landscape/` of an OZONE GIS site, the Fraxinus OZONE data source is
+  filled in with that site's own address and needs no token.
 - **One stage and one nursery for the games.** `games/stage.js` and `games/nursery.js` replace the copy Deadfall and
   Pigeon City each had; the trees' promise is `window.OzoneNursery`.
 - **The documents, rewritten.** The README is one page. `docs/VISION.md` (a draft for the owner to correct) says what

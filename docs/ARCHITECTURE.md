@@ -110,6 +110,13 @@ GIS (`windsim/gisout.js`).
   GIS answers cross-origin requests for one configured origin only (`ALLOWED_ORIGIN` on its Worker, unset today), so a
   browser on this application's own address is refused before the token is looked at. That setting, on the OZONE GIS
   side, is what is missing.
+- *Opened from OZONE GIS.* `deeplink.js` reads `?at=lat,lon` (with `size` and `name`) and opens the picker on that
+  square. OZONE GIS stages a pinned copy of this application under `landscape/` of its own address and links to it
+  from its map; there the sign-in is the site's, and the Fraxinus OZONE source defaults to the site's own `/ogc/v1`.
+- *Projects in the OZONE GIS cloud: not built.* `projectstore.js` already takes another store
+  (`Project.useAdapter`: `byKey`, `put`, `list`, `get`, `del` and four blob methods). A project record is small (616
+  bytes for an untouched demonstration project; the terrain is fetched or generated again from its source, not
+  stored) and its heavy parts are blobs, so a cloud store is an adapter here and a small store on the OZONE GIS side.
 - *Out.* The Wind Farm Simulator writes a design as a zip of GeoJSON layers in the form an OZONE GIS layer takes
   (`windsim/gisout.js`). The design studios do not yet.
 

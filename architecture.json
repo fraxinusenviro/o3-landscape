@@ -89,6 +89,7 @@
       "about": "How worlds come in and go out: elevation services, GIS layers, OZONE GIS, project records, levels, sheets and exports.",
       "modules": [
         "canopy",
+        "deeplink",
         "geodata",
         "gis",
         "lidarground",

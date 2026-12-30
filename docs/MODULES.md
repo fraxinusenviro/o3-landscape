@@ -52,6 +52,7 @@ How worlds come in and go out: elevation services, GIS layers, OZONE GIS, projec
 | Script | What it is |
 |---|---|
 | `canopy.js` | canopy height model (CHM) helper, dependency-free |
+| `deeplink.js` | opened from somewhere else (deeplink.js) |
 | `geodata.js` | GIS data sources, as data (HRDEMGeo) |
 | `gis.js` | GIS layers for the square (Nova Scotia first) |
 | `lidarground.js` | refining the ground from LiDAR returns (UMD |

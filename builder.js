@@ -35,11 +35,11 @@
   dock.innerHTML = `
     <div class="bd-main">
       <div class="bd-tools">
-        <button type="button" class="bd-tool" id="bdSelect" title="Select placed objects: click one, drag it to move it, drag empty ground for a box; G move, R turn, K resize">${svg('select')}<span>SELECT</span></button>
-        <button type="button" class="bd-tool" id="bdBrush" title="Paint biomes onto the ground with the brush (B)">${svg('brush')}<span>BIOMES</span></button>
+        <button type="button" class="bd-tool" id="bdSelect" title="Select placed objects: click one, drag it to move it, drag empty terrain for a box; G move, R turn, K resize">${svg('select')}<span>SELECT</span></button>
+        <button type="button" class="bd-tool" id="bdBrush" title="Paint biomes onto the terrain with the brush (B)">${svg('brush')}<span>BIOMES</span></button>
         <button type="button" class="bd-tool" id="bdGrass" title="Paint a dense cover of grass with the brush: lawn, meadow, sedge, hair-grass, dune (T)">${svg('grass')}<span>GRASS</span></button>
-        <button type="button" class="bd-tool" id="bdSpray" title="Scatter models with the brush: drag on the ground">${svg('scatter')}<span>SCATTER</span></button>
-        <button type="button" class="bd-tool" id="bdPlace" title="Click or tap the ground to place the chosen model">${svg('place')}<span>PLACE</span></button>
+        <button type="button" class="bd-tool" id="bdSpray" title="Scatter models with the brush: drag on the terrain">${svg('scatter')}<span>SCATTER</span></button>
+        <button type="button" class="bd-tool" id="bdPlace" title="Click or tap the terrain to place the chosen model">${svg('place')}<span>PLACE</span></button>
         <i class="bd-sep"></i>
         <button type="button" class="bd-tool bd-quiet" id="bdUndo" title="Undo: the last brush stroke, or the last model placed">${svg('undo')}<span>UNDO</span></button>
         <button type="button" class="bd-tool bd-quiet" id="bdClear" title="Clear: all the paint, or every model placed">${svg('clear')}<span>CLEAR</span></button>
@@ -125,7 +125,7 @@
     $b('bdBrush').classList.toggle('on', t === 'biome'); $b('bdGrass').classList.toggle('on', t === 'grass'); $b('bdSpray').classList.toggle('on', t === 'scatter'); $b('bdPlace').classList.toggle('on', t === 'place'); $b('bdSelect').classList.toggle('on', t === 'select'); $b('bdSelect').hidden = !(window.OzoneScene && OzoneScene.toolSet);
     for (const [id, on] of [['bdSelect', t === 'select'], ['bdBrush', t === 'biome'], ['bdGrass', t === 'grass'], ['bdSpray', t === 'scatter'], ['bdPlace', t === 'place']]) $b(id).setAttribute('aria-pressed', on ? 'true' : 'false');
     $b('bdScatterBar').hidden = t !== 'scatter'; $b('bdOpts').hidden = t !== 'biome' && t !== 'scatter' && t !== 'grass' && t !== 'select'; { const sb = $b('ozsSelectBar'); if (sb) sb.hidden = t !== 'select'; } const models = t !== 'biome' && t !== 'grass'; if ($b('bdModels').hidden === models) { $b('bdModels').hidden = !models; if (models) { renderStrip(); showChosen(); } }
-    $b('bdHint').textContent = t === 'select' ? 'Click an object to select it; drag it to move it; drag empty ground for a box. Right-drag turns the view.' : t === 'place' ? 'Click the ground to place the chosen model.' : t === 'biome' ? 'Drag on the ground or the plan view to paint.' : t === 'grass' ? 'Drag on the ground or the plan view to paint grass.' : t === 'scatter' ? (window.OzoneScene && OzoneScene.erasing() ? 'Drag on the ground to erase placed objects.' : 'Drag on the ground to scatter the chosen model.') : 'Pick a tool: SELECT what is placed, paint BIOMES or GRASS, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
+    $b('bdHint').textContent = t === 'select' ? 'Click an object to select it; drag it to move it; drag empty terrain for a box. Right-drag turns the view.' : t === 'place' ? 'Click the terrain to place the chosen model.' : t === 'biome' ? 'Drag on the terrain or the plan view to paint.' : t === 'grass' ? 'Drag on the terrain or the plan view to paint grass.' : t === 'scatter' ? (window.OzoneScene && OzoneScene.erasing() ? 'Drag on the terrain to erase placed objects.' : 'Drag on the terrain to scatter the chosen model.') : 'Pick a tool: SELECT what is placed, paint BIOMES or GRASS, SCATTER models with the brush, or PLACE them one at a time.'; $b('bdHint').hidden = !$b('bdHint').textContent;
     $b('bdPlaced').textContent = S.placed.length ? S.placed.length.toLocaleString() + ' placed' : 'none placed yet';
     const gs = t === 'grass' && window.GrassPaint ? GrassPaint.state : null;
     $b('bdUndo').disabled = gs ? !gs.undo.length : t === 'biome' ? !PAINT.undo.length : window.OzoneScene ? !OzoneScene.canUndo() : !S.placed.length; $b('bdClear').disabled = gs ? !gs.cells : t === 'biome' ? !PAINT.cells : !S.placed.length;

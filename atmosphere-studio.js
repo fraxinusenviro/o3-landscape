@@ -376,7 +376,7 @@ void main(){
   panel.innerHTML = `<div class="at-head"><b class="at-title">${svg('sky')}<span>ATMOSPHERE</span></b>
       <button type="button" class="at-tog" id="atAnimate" aria-pressed="false" title="Animate: drifting clouds, moving aurora, twinkling stars, lightning and the time-lapse. Off when your system asks for reduced motion">${svg('wave', 15)}<span>Animate</span></button>
       <button type="button" class="at-tog" id="atVolume" aria-pressed="false" title="Volumetric clouds: the clouds marched through as a volume and lit from the sun, rather than drawn as three flat sections. Heavier to draw: off by default on a touch screen">${svg('wave', 15)}<span>Volume</span></button>
-      <button type="button" class="at-tog" id="atTimelapse" aria-pressed="false" title="Time-lapse: the hour runs on (a day in a minute) and the clouds race; the sky and the light on the ground follow">${svg('play', 15)}<span>Time-lapse</span></button>
+      <button type="button" class="at-tog" id="atTimelapse" aria-pressed="false" title="Time-lapse: the hour runs on (a day in a minute) and the clouds race; the sky and the light on the terrain follow">${svg('play', 15)}<span>Time-lapse</span></button>
       <button type="button" class="at-ic" id="atReset" title="Put this sky's settings and hour back" aria-label="Reset this sky">${svg('reset')}</button>
       <button type="button" class="at-ic" id="atClose" title="Close the Atmosphere Studio" aria-label="Close the Atmosphere Studio">${svg('close')}</button></div>
     <div class="at-body">
@@ -385,7 +385,7 @@ void main(){
         `<button type="button" class="at-card" role="radio" aria-checked="false" data-sky="${s.id}" title="${esc(s.name + ' — ' + s.blurb)}"><span class="at-thumb" data-thumb="${s.id}"></span><span class="at-name">${esc(s.name)}</span></button>`).join('')}</div>`).join('')}</div>
       <div class="at-params" id="atParams"></div>
       <div class="at-engine" id="atEngine"></div>
-      <p class="at-note">The skies are illustrative, not weather data. Each one lights the ground: the sun’s or moon’s direction, colour and strength, the sky’s light in the shade, the haze colour and how far you see. Clouds cast their shadows where they are.</p>
+      <p class="at-note">The skies are illustrative, not weather data. Each one lights the terrain: the sun’s or moon’s direction, colour and strength, the sky’s light in the shade, the haze colour and how far you see. Clouds cast their shadows where they are.</p>
     </div>`;
   const Q = (sel) => panel.querySelector(sel);
   // Every parameter row is made once (the ribbon's compact sliders hold on to the exposure and haze inputs); a sky shows the ones it uses.
@@ -535,7 +535,7 @@ void main(){
     return { id: 'atmosphere', label: 'Atmosphere', sec: 'sky', groups: [nav,
       { label: 'Studio', items: [fn('Studio', 'sky', () => A() && A().toggle(), () => !!A() && A().state.open, 'The Atmosphere Studio: every sky with its thumbnail, and its clouds, haze, stars, moon, aurora, lightning and exposure'),
         fn('Animate', 'natural', () => A() && A().animate(), () => !!A() && A().state.animate, 'Animate the sky: drifting clouds and their shadows, moving aurora, twinkling stars, lightning (off when your system asks for reduced motion)'),
-        fn('Time-lapse', 'play', () => A() && A().timelapse(), () => !!A() && A().state.timelapse, 'Run the hour on, a day a minute, with the clouds racing; the light on the ground follows')] },
+        fn('Time-lapse', 'play', () => A() && A().timelapse(), () => !!A() && A().state.timelapse, 'Run the hour on, a day a minute, with the clouds racing; the light on the terrain follows')] },
       grp('Day', 'day', 'sun'), grp('Weather', 'weather', 'sky'), grp('Twilight and night', 'night', 'haze'), grp('Imagined', 'imagined', 'sky'),
       { label: 'Light', items: [rg(['sun', 'sunSlider', 'sunValue', 'Solar hour']), rg(['sun', 'atExposure', 'atExposureValue', 'Exposure']), rg(['dist', 'atHaze', 'atHazeValue', 'Haze density'])] }] };
   };

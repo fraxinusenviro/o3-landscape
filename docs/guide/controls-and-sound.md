@@ -18,12 +18,12 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
   the view there, and the stick steps aside while the biome brush is out.
 - `W A S D` move, `Q E` turn, `SHIFT` sprint, `SPACE` jump.
 - Pace presets: Stroll (1.4 m/s), Hike (2.5), Jog (4), Run (9), or the speed slider.
-- **Walking figure** (`V`): a third-person view that follows a jointed figure in field gear (hi-vis vest with reflective bands, pack with straps and a bottle, cap, boots). Its feet are placed on the ground where they fall and roll through each step (heel strike, flat, toe-off); the pelvis turns with the stride and the shoulders against it; it leans into its speed and into the slope, breathes when standing, turns its head toward where you look, and casts a soft shadow.
+- **Walking figure** (`V`): a third-person view that follows a jointed figure in field gear (hi-vis vest with reflective bands, pack with straps and a bottle, cap, boots). Its feet are placed on the terrain where they fall and roll through each step (heel strike, flat, toe-off); the pelvis turns with the stride and the shoulders against it; it leans into its speed and into the slope, breathes when standing, turns its head toward where you look, and casts a soft shadow.
 - **Figure** (Move tab): the walking figure is the **Trail rider**, a rigged character read from a model file (`figure.js`;
   `figures/trail_rider.glb`: the reduced-detail version of its file, 42,000 vertices and 41 joints, in riding jacket, knee
   guards, boots and helmet). Its skeleton is posed each frame from its idle, walk and run clips, blended by what you are
   doing, and the mesh is skinned to it on the processor. Textured materials are drawn in the mean colour of their texture.
-  Walk and run follow the distance covered, so the feet keep pace with the ground. It stands on the terrain under you but
+  Walk and run follow the distance covered, so the feet keep pace with the terrain. It stands on the terrain under you but
   does not yet place each foot on a slope as the surveyor does. The surveyor, modelled in code, is no longer in the menu: it
   is drawn only while the Trail rider's file is read, or if it cannot be read. **Tung Tung Tung Sahur** (`figures/tung_sahur.glb`) is the
   other choice: a carved wooden log with a beater ("Tung Tung Tung Sahur" by Eks.Art, sketchfab.com/Eks.Art, CC BY 4.0, from
@@ -37,7 +37,7 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
   explorer and on the globe alike. Its file came with a skeleton (Mixamo's) standing arms out and no animation, so
   `tools/pack-walker.py` wrote its clips in code: an idle that breathes, and a walk and a run given as angles (thigh, knee,
   a foot rolled heel to toe, pelvis and chest turning against each other, arms against the legs), with the hips set key by
-  key at the height that keeps the lower foot on the ground. The same tool reads the model's textures and sorts its
+  key at the height that keeps the lower foot on the terrain. The same tool reads the model's textures and sorts its
   triangles into four flat shades (visor, black undersuit, grey trim, white armour), since a figure is drawn in flat colours.
   Model: "Star Wars Rigged StormTrooper Model" by Martin Fauré (sketchfab.com/beberlekhey), CC BY 4.0
   (creativecommons.org/licenses/by/4.0), from
@@ -71,18 +71,18 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
 
 **Fly** (`2`) and **Orbit** (`3`)
 - Orbit has two styles (Move tab, **Orbit style**). **Grab**, the default, takes hold of the point of the scene under the
-  cursor, picked afresh at every press (the canopy, where a canopy height model is drawn; otherwise the ground):
-  - **drag** moves: the ground you took hold of stays under the cursor; middle-drag does the same;
+  cursor, picked afresh at every press (the canopy, where a canopy height model is drawn; otherwise the terrain):
+  - **drag** moves: the terrain you took hold of stays under the cursor; middle-drag does the same;
   - **right-drag**, or a drag with `SHIFT`, `CTRL`, `⌘` or `SPACE` held, turns the view about the point pressed (a small ring marks it);
   - the **wheel** zooms towards the cursor — a notch closes about a quarter of the distance, with a short glide, and never
     passes through the surface; a trackpad scroll zooms smoothly;
-  - a **double-click** flies to the point; the **arrow keys** (and `W A S D`) move over the ground, faster with `SHIFT`;
+  - a **double-click** flies to the point; the **arrow keys** (and `W A S D`) move over the terrain, faster with `SHIFT`;
     `N` faces north; `ALT`+`1`…`5` view from above, and from the south, north, west and east;
-  - on a touch screen **one finger** moves the ground, **two fingers** turn about the point between them, pinch towards it
+  - on a touch screen **one finger** moves the terrain, **two fingers** turn about the point between them, pinch towards it
     and twist, and a double-tap flies there; a tap is a click (place, identify, pins);
   - while a brush or a drawing tool has the left button, middle-drag moves and right-drag turns; on a touch screen one
     finger paints and two navigate.
-  **Classic** is the earlier orbit: drag to turn about a target above the ground, **Shift-drag** or middle-drag to pan, the
+  **Classic** is the earlier orbit: drag to turn about a target above the terrain, **Shift-drag** or middle-drag to pan, the
   **wheel** to zoom; one finger turns, two fingers pinch, pan and twist. The arithmetic of Grab is `nav.js`, tested in
   `test/nav.test.js`; its feel follows the Potree EarthControls as tuned by 3Dtrees.earth.
 - Fly: `W A S D` move, `SPACE` ascend, `CTRL`/`C` descend; a two-finger pinch moves forward and back.
@@ -98,7 +98,7 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
   performance preset the reduced-detail `vehicles/raptor_4x4_mobile.glb`, about 106,000). Its 3.57 m wheelbase, 1.98 m track
   and 0.51 m wheels are its own. The file is fetched while the page is idle and read when Drive is first entered. Its parts
   are named by material, so it is sorted by material: the paint takes the truck colour, the lamps are lit, and the clear lens
-  covers are left out so the lamps show. Each wheel spins, steers and rides the ground, and the knuckles and brake calipers
+  covers are left out so the lamps show. Each wheel spins, steers and rides the terrain, and the knuckles and brake calipers
   (`Steer_` nodes) steer and ride with it without turning. From the cab you look out from the driver's seat across its own
   dashboard and steering wheel. The modelled **field pickup** it replaced is no longer in the list. It stands in only while the
   Raptor's file is read, or if it cannot be read.
@@ -117,13 +117,13 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
 - The classic pickup is not modelled in code: it is read from a model file (`vehicles/classic_pickup.glb`, "Pickup Truck" by
   Quaternius) the first time it is chosen. Its triangles are sorted by their palette colour into the same lit, flat-coloured
   finishes as the others (its blue takes the truck colour), and each wheel is cut out and centred on its axle so it spins,
-  steers and rides the ground. Another low-poly model with separate wheel nodes is added the same way: an entry in `VEHICLES`
+  steers and rides the terrain. Another low-poly model with separate wheel nodes is added the same way: an entry in `VEHICLES`
   with its file, scale, the palette colour that is paint, and its measured wheelbase and track. A model whose parts are named by
   material, like the Raptor, takes `mats` (each material's finish) in place of the palette colours.
 - The **AT-ST walker** (`vehicles/at_st.glb`, drawn 8.6 m tall) walks rather than rolls. Its file came rigged and animated, and
   `tools/pack-skinned.py` packs such a model keeping its own clips (it folds the wrappers above the skeleton into one root turned
   to face forward, sorts its colours into flat shades and merges near vertices). It plays its own stationary pose and walking
-  action, blended by speed, with the walk paced by the distance covered (about 33 m a clip) so its feet keep to the ground. It is
+  action, blended by speed, with the walk paced by the distance covered (about 33 m a clip) so its feet keep to the terrain. It is
   driven like the others — physically it is a slow, sure-footed vehicle with a high cab (7.3 m eye height) — and the cab view
   looks out from its head. Model: "Star Wars AT-ST [Rigged]" by smithson17, CC BY 4.0 (Sketchfab), modified. It is in the globe's Drive too.
 - **Wacky physics** (`G`, or the Move tab): low gravity, a much bigger engine, bouncy everything. It flies off crests and off its
@@ -132,9 +132,9 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
 - The vehicles `W` throttle, `S` brake and then reverse, `A D` steer, `SPACE` handbrake, `SHIFT` more
   power, `V` cab or chase view; the mouse looks around. A **vehicle bar** switches vehicle on the fly: a
   button for each, or `N` for the next (`SHIFT`+`N` for the one before) while the mouse is looking around. A read-out shows speed on a **speedometer dial** (needle, lit arc, the figure and the gear in its centre; the scale runs a little past the set top speed), the slope under the wheels and the surface. The bar and the read-out sit at the **top** of the 3D view, clear of the dashboard and wheel that fill the foot of it in the cab view. In the cab the pickup, the monster truck and the 4×4 have a hooded pair of dials behind a wheel raised into view, a centre stack and a lining overhead; the 4×4's windscreen is framed by pillars and a header (its windscreen frame and hardtop, solid blocks from outside, blocked the driver's view and are left out from the seat). In every layout the dial stands alone at the top right of the view, translucent, and the slope and the surface join the small read-out box at the top left (elevation, bearing, frames a second), as on a phone.
-- It reads the ground: it climbs slowly and runs away downhill (it cannot climb much past 27°), is fastest on paved and gravel
+- It reads the terrain: it climbs slowly and runs away downhill (it cannot climb much past 27°), is fastest on paved and gravel
   roads (GIS roads, the demonstration trail), slow on wet ground and peat, and very slow in water. The body rides its four
-  wheel contacts on a sprung, damped pose, so it pitches and rolls over the LiDAR's own relief; each wheel follows the ground
+  wheel contacts on a sprung, damped pose, so it pitches and rolls over the LiDAR's own relief; each wheel follows the terrain
   within its suspension travel.
 - Tree stems and snags over 3.5 m, large boulders and building footprints are solid (the truck is pushed off them); saplings,
   shrubs and ferns are driven over. *Trees, boulders and buildings are solid* (Move tab) switches that off. Top speed (15–110
@@ -153,10 +153,10 @@ Other: *Capture view* downloads a screenshot.
 *Move ▸ Sound* (on by default; it starts on your first click or key press, as browsers require). What is heard is **recordings**, all of them
 released into the public domain (CC0), in `assets/sound`: about 6 MB, of which only what a place calls for is downloaded.
 
-- **Nature**: wind, stronger with the sky's wind (Atmosphere), with height above the ground and with your speed; leaves in the wind where there
+- **Nature**: wind, stronger with the sky's wind (Atmosphere), with height above the terrain and with your speed; leaves in the wind where there
   are trees; birdsong by day, most at dawn, less at midday, quieter in autumn, wind and overcast; crickets on summer and autumn nights; frogs
   on spring evenings near water; an owl now and then at night; running water, lapping and surf where they are near; rain where it rains; thunder a few seconds after
-  a lightning flash and under a stormy sky. Sounds of the ground fade as you fly up, leaving the wind.
+  a lightning flash and under a stormy sky. Sounds of the terrain fade as you fly up, leaving the wind.
 - **Town** (Island Travel's cities and Pigeon City): beds of far hum, street traffic, voices, freeway and sparrows, from `cityscape()`; and one by one the nearest five
   vehicles (three on a phone), the flocks and the beasts, placed by `around()` and faded by `falloff()`. `ears()` in `islandflight.js` says what there is.
 - **Footsteps**: one on each stride, by what is underfoot: pavement, gravel, rock, grass, forest litter, sand, mud, snow, water. Firmer when running.

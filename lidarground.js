@@ -84,13 +84,13 @@ if (typeof document !== 'undefined') (function () {
   UI.refine = async function (res) {
     if (UI.busy || !S.cloud || !S.detail) return null; UI.busy = true; const btn = $g('groundRefineBtn'); if (btn) btn.disabled = true;
     try {
-      res = res || +$g('groundRefineRes').value; showToast('Refining the ground from the LiDAR ground returns…'); await new Promise((r) => setTimeout(r, 30));
+      res = res || +$g('groundRefineRes').value; showToast('Refining the terrain from the LiDAR ground returns…'); await new Promise((r) => setTimeout(r, 30));
       const src = UI.original || S.detail, out = LidarGround.refine(S.cloud, src, S.width, S.depth, res);
       if (out.used < 50) { UI.note = 'Too few ground returns in this square to refine it (dense canopy, water, or outside the survey).'; showToast(UI.note); return out; }
       if (!UI.original) UI.original = S.detail;
       S.detail = { values: out.values, w: out.w, h: out.h, refined: true }; resurface();
       UI.note = `Refined from ${out.used.toLocaleString()} ground returns at ${out.res.toFixed(2)} m · ${Math.round(out.coverage * 100)}% of cells measured, the rest interpolated · LiDAR differs from the surface by ${out.rms.toFixed(2)} m rms` + (Math.abs(out.offset) >= 0.03 ? ` (survey offset ${out.offset.toFixed(2)} m taken out)` : '');
-      showToast(`Ground refined: ${out.w - 1} × ${out.h - 1} cells from ${out.used.toLocaleString()} ground returns`); return out;
+      showToast(`Terrain refined: ${out.w - 1} × ${out.h - 1} cells from ${out.used.toLocaleString()} ground returns`); return out;
     } finally { UI.busy = false; if (btn) btn.disabled = false; sync(); }
   };
   UI.restore = function () { if (!UI.original) return; S.detail = UI.original; UI.original = null; UI.note = 'The HRDEM surface is back.'; resurface(); sync(); };

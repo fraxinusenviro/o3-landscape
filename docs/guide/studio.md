@@ -32,7 +32,7 @@ one bar with three tools, and shows the controls of the one in hand:
 - **SCATTER** — the same brush, dropping **models** as it is dragged: the chosen model, or with *Mix the whole group* any of the
   group shown, at an **amount** per 100 m² of ground covered, thinner toward a soft edge. *All at once* drops a number round
   the middle of the view (DROP) or spreads them over the whole square (SEED SITE).
-- **PLACE** — click or tap the ground to place the chosen model.
+- **PLACE** — click or tap the terrain to place the chosen model.
 - **UNDO** and **CLEAR** act on what the tool in hand makes: paint for BIOMES; placed models for the others (a scatter stroke
   is undone in one step).
 - The **model picker** (SCATTER and PLACE): a group dropdown — stones, deadwood, ground plants, shrubs, trees, scanned plants,
@@ -86,7 +86,7 @@ viewport, a tabbed ribbon, and touch sheets on a phone (`studio.js`, `studio.css
   eye switches everything in it (Vegetation's is the bare-earth view). Search filters the tree; **Add data** loads terrain,
   layers, a point cloud or a model.
 - **Viewport** (centre) — the canvas, with the plan view (it folds), the navigator, the pins and one strip of field
-  telemetry. The docks take their room beside it, so the canvas is exactly the ground you see and a click lands where it looks.
+  telemetry. The docks take their room beside it, so the canvas is exactly the terrain you see and a click lands where it looks.
 - **Editor** (right) — **Properties** for what is selected in Contents or on the ribbon (the former side panel's sections),
   and **Tool** for the tool in hand: the brush's size, hardness, shape, biome, density and edges; the scatter amount; the
   chosen model with its size.
@@ -115,11 +115,11 @@ Each button drives the same control as the editor, so the two always agree.
 
 - **Move** — walk · fly · orbit · drive (keys 1 2 3 4).
 - **View** — the view mode, exactly one at a time (keys 5–8): **Natural**; **X-ray** (X) — foliage thinned by an ordered
-  dither so the ground, stems and stand structure read through the crowns, and every plant drawn in its species' colour, with a
+  dither so the terrain, stems and stand structure read through the crowns, and every plant drawn in its species' colour, with a
   legend counting the plants of each species and a slider for how much foliage is kept; **Stands** — the forest inventory draped
-  on the ground: forest stands in their leading species' x-ray colour, other land by class, stand boundaries darker, mapped
+  on the terrain: forest stands in their leading species' x-ray colour, other land by class, stand boundaries darker, mapped
   wetland tinted (it reads the inventory for the square first if needed); **Relief** — bare earth.
-- **Tools** — one click tool at a time: **Identify** (I) — click the ground to read latitude/longitude, UTM, elevation, canopy
+- **Tools** — one click tool at a time: **Identify** (I) — click the terrain to read latitude/longitude, UTM, elevation, canopy
   height and what each loaded layer says there (land class, stand species with shares, inventory codes, stand height, crown
   closure, wetland, road name and surface); **Drop pins** (P); **Place a model**; **Paint biomes** (B); **Paint grass** (T; the
   build toolbar's GRASS, and Vegetation ▸ Paint ▸ Grass).
@@ -165,7 +165,7 @@ beneath it, if any.
 
 **Seeing the design as built.** The Watercourse (Design), Road and Waterbody Studios open Earthworks to do their
 grading; opened that way, Earthworks closes again with the last of them, so closing the studio (× in the editor's head)
-leaves the ordinary view: the applied design stays in the ground and a waterbody's water stays at its level, without the
+leaves the ordinary view: the applied design stays in the terrain and a waterbody's water stays at its level, without the
 cut and fill colours, outlines, drainage lines or charts. Earthworks opened by hand (its ribbon button, the Earthworks
 mode) stays open until it is closed. **Clean view** (the eye in the editor's head while Earthworks is open, or Design ▸
 Display ▸ Clean view) hides the cut and fill colours and every design and drainage line at once with the panels still
@@ -219,7 +219,7 @@ nothing to show here is dimmed and marked *none here*.
 |---|---|
 | Project | **Models** · **Data layers** (the project's GIS sources; SOURCES ▾ shows, hides, orders and adds them) |
 | Reference | **Contours** (automatic interval or 0.5–20 m, every fifth heavier and labelled) · **Buildings** (footprints, OSM and NSTDB) · **Roads** (at their carriageway width, paved grey and unpaved tan, named when zoomed in) |
-| Vegetation | **Canopy plan** — every tree and shrub as a crown seen from above, sized from its height, coloured by species, the tall over the short, conifers with their leader · **Rendered view** — the 3D scene drawn straight down by the renderer itself (every plant at its finest model, buildings, and the ground unless *ground* is off, which leaves the plants alone over the layers below); *RENDER* draws it again, and the row says when the vegetation has changed since · **Grass** · **Biomes** (the paint, with an opacity) |
+| Vegetation | **Canopy plan** — every tree and shrub as a crown seen from above, sized from its height, coloured by species, the tall over the short, conifers with their leader · **Rendered view** — the 3D scene drawn straight down by the renderer itself (every plant at its finest model, buildings, and the terrain unless *ground* is off, which leaves the plants alone over the layers below); *RENDER* draws it again, and the row says when the vegetation has changed since · **Grass** · **Biomes** (the paint, with an opacity) |
 | GIS layers | **Wetlands** (hatched) · **Forest & land cover** (inventory stands by leading species, other land by class) · **Canopy height** (the LiDAR DSM − DTM) |
 | Water | **Water** (lakes, ponds, flooding and streams) |
 | Base | **Imagery** (Esri World Imagery, with an opacity; on the demonstration terrain it is the real place, which the made-up relief does not match) · **Terrain**, as shaded relief, elevation tint, grey hillshade or slope |
@@ -298,13 +298,13 @@ Map ▸ **Data layers** ▸ Add, Project ▸ Add data, or ＋ ▸ Add a data lay
 - **Fraxinus OZONE** — a collection of the field app's OGC API, with a personal access token (kept on this device only).
 
 Every layer is read **for the terrain's square** and drawn in both views from one description: on the plan view, on
-layout sheets, and **draped on the ground in 3D** (labels of point features stand in the scene). Each has a switch,
+layout sheets, and **draped on the terrain in 3D** (labels of point features stand in the scene). Each has a switch,
 opacity, colour or colour-by-field, a label field, a drape switch, an order, an attribute table and Zoom to. A click on
 the plan view (Pan tool) or with Identify in 3D reads the features there. **Use as** hands a feature to a design tool:
 a line as a road, watercourse, channel, berm or breakline; a polygon as a platform, graded area, pond or waterbody.
 
 Limits, stated: a service that does not allow cross-origin reads is refused with the reason (its picture cannot be put
-on the ground). Features are capped per layer and the list says when the cap was reached. Coordinates are WGS 84
+on the terrain). Features are capped per layer and the list says when the cap was reached. Coordinates are WGS 84
 longitude/latitude; a shapefile, GeoPackage or DXF is not read here — convert it in OZONE or QGIS first. The drape
 shares a texture slot with the Stands view and the paint overlay, which take it while they are on.
 
@@ -316,8 +316,8 @@ A4 to A1) with a Fraxinus title block and **frames** you drag and resize:
 | Frame | What it draws |
 |---|---|
 | Plan | The terrain at a stated scale (1:N): relief or imagery, contours with labels, water, cut and fill, the designs with stations, the data layers, coordinate ticks, north arrow and scale bar. It can follow a line, turned to it. |
-| Profile | Existing ground and design along a line, cut and fill shaded, stations, a data band (station, existing, design, cut/fill), horizontal and vertical scales. |
-| Cross-sections | Sections across the line at a chosen spacing, existing against design, with the water level of a designed pond or watercourse where it stands, and a key (existing ground, design surface, cut, fill, water level). |
+| Profile | Existing terrain and design along a line, cut and fill shaded, stations, a data band (station, existing, design, cut/fill), horizontal and vertical scales. |
+| Cross-sections | Sections across the line at a chosen spacing, existing against design, with the water level of a designed pond or watercourse where it stands, and a key (existing terrain, design surface, cut, fill, water level). |
 | Quantities | The earthworks report: cut, fill and net per operation and in total. |
 | Legend, Notes | What the plan shows; free text. |
 | 3D view | A capture of the 3D scene as it stands. |
@@ -344,8 +344,8 @@ closed outline such as a pond's. *Station labels* on the plan frame turns them o
 profile or sections lists the same key. `tools/check-sheet.js` is the headless check.
 
 **Sections as wide as the design.** A Cross-sections frame draws every section to one half width (*Width ▸ The same for
-every section*, the default) or each section as wide as the design changes the ground at its station, with a margin of
-existing ground beyond each toe (*Width ▸ As wide as the design at each station*; *Widest reach* limits how far a section
+every section*, the default) or each section as wide as the design changes the terrain at its station, with a margin of
+existing terrain beyond each toe (*Width ▸ As wide as the design at each station*; *Widest reach* limits how far a section
 may go). A berm across a valley is then drawn wide where it is tall and narrow at the valley sides. All the sections of a
 frame still share one scale; each writes how far it reaches left and right of the centreline. `tools/check-berm.js` is the
 headless check: it builds a berm across the demonstration terrain's valley and makes its plan-and-profile and

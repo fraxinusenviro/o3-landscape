@@ -8,15 +8,15 @@ None of these changes an elevation or a model result.
 
 - **3D hillshade** (*Terrain ▸ Display ▸ Hillshade*, also on Home and View; Contents ▸ Terrain ▸ 3D hillshade). A crisp analytical
   hillshade of the surface alone: each facet of the terrain mesh lit by one light, with no texture, no haze and nothing standing
-  on the ground. Light azimuth and altitude, a z-factor (for the shading only) and contrast are in the Terrain editor; *Keep the
-  ground colours* shades the elevation colours or the depth to water instead of drawing in grey.
+  on the terrain. Light azimuth and altitude, a z-factor (for the shading only) and contrast are in the Terrain editor; *Keep the
+  terrain colours* shades the elevation colours or the depth to water instead of drawing in grey.
 - **Elevation colours** (Contents ▸ Terrain ▸ Elevation colours, or *Terrain ▸ Display ▸ Elevation*). The elevation surface in a
   colour ramp over its true range — terrain, viridis, spectral, earth, grey or magma — continuous or in 5 to 20 bands, with an
   opacity and a legend.
 - **Depth to water** (Contents ▸ Water ▸ Depth to water, or *Water ▸ Depth to water*). The cartographic depth to water the
   hydrology models, from the **first run on the source surface** — it stays the site as surveyed, whatever is sculpted since —
-  draped on the ground from 0 m to a depth you set, in a choice of ramps, continuous or in classes with a line at each class
-  edge. It is a terrain index of how near the ground is to water, not a measured water table. Real terrain only.
+  draped on the terrain from 0 m to a depth you set, in a choice of ramps, continuous or in classes with a line at each class
+  edge. It is a terrain index of how near the terrain is to water, not a measured water table. Real terrain only.
 - **The forest's trees** have their own eye in Contents (and *Vegetation ▸ Forest ▸ Trees*): ground plants and deadwood stay.
 
 **Ribbons.** *Navigate* (how you move, the walking figure, cruise, hiking pace, speed, view distance, flight path, camera),
@@ -40,10 +40,10 @@ drainage should follow, use Earthworks.
   of its own. In a vehicle it serves as headlights.
 - **Moon**: *As the sky has it*, *Tonight's moon* (the real phase for today's date), *Choose a phase* (new to full and back)
   or *No moon*, and **Moonlight** (25–300 %). At night the moon is the key light, so its phase and this setting decide how
-  bright the ground is; it also sets the disc drawn in the sky. It applies to the Atmosphere Studio's skies (Blue hour,
+  bright the terrain is; it also sets the disc drawn in the sky. It applies to the Atmosphere Studio's skies (Blue hour,
   Starry night, Aurora and the rest); every sky has the moon once it is night.
 - **Night light** (0–100 %): a soft, even, cool light added to the sky's as it gets dark (none by day), up to about a
-  bright moonlit night's, so the ground, the trees and the grass can be seen without the torch. The same setting is in
+  bright moonlit night's, so the terrain, the trees and the grass can be seen without the torch. The same setting is in
   the globe's **LIGHT & WEATHER** menu, for the planet.
 
 **Mute**: the speaker button on the view silences every sound at once and keeps the sound settings as they were.
@@ -55,7 +55,7 @@ again) stops. On a keyboard it is **R**, and it is also *Cruise* in Move (Naviga
 
 - **Ground cover greenness** (Terrain tab, default 70%) draws open ground, and to a lesser degree the forest floor, towards living grass-and-groundcover green. At 0% the ground photographs show as they are (leaf litter and soil tones).
 - **Shrubs are grown by the tree engine** (`veg/trees.js`, `SHRUB_PRESETS`), with the trees' own wood model, leaf clusters, bark, levels of detail and season colour: a short stock dividing low into many stems. Eight species fill four roles, chosen by the height asked for: **speckled alder** clumps on wet and open ground; **witherod** and **mountain holly** as tall shrubs; **hobblebush** (with young witherod and holly) under the canopy; and as low **heath** lowbush blueberry to about half a metre, black huckleberry, sheep laurel and rhodora above that. In autumn the blueberry and huckleberry turn red. Tall-shrub cover also carries young trees, and low cover carries conifer seedlings.
-- **Small trees are young or stunted trees, not mature ones scaled down.** Each species has three saplings (to about 3.4 m: crowned to the ground) and two poles (to about 10 m: the engine's juvenile stage). On **barrens, bogs, lichen barrens, outcrops and burns** a tree under 9 m takes the **stunted** growth form instead — a thick, crooked stem, a crown wide for its height and green to the ground, lopsided — for the spruces, fir, tamarack, white and jack pine, red maple and white birch.
+- **Small trees are young or stunted trees, not mature ones scaled down.** Each species has three saplings (to about 3.4 m: crowned to the terrain) and two poles (to about 10 m: the engine's juvenile stage). On **barrens, bogs, lichen barrens, outcrops and burns** a tree under 9 m takes the **stunted** growth form instead — a thick, crooked stem, a crown wide for its height and green to the terrain, lopsided — for the spruces, fir, tamarack, white and jack pine, red maple and white birch.
 - **Foliage** is painted at life size (a sugar maple leaf about 12 cm, a few hundred leaves to a spray) and lit leaf by leaf: the
   atlas carries a relief texture — each leaf's tilt and depth — so a flat card catches the sun unevenly and shows a sheen. It varies in brightness and hue within a crown, is darker and bluer inside than on its sunlit surface, glows when backlit, and no two crowns have the same outline.
 - **Scatter** (Vegetation ▸ Paint) places any number from 1 to 500 of the chosen item; larger numbers spread over a wider area.
@@ -63,13 +63,13 @@ again) stops. On a keyboard it is **R**, and it is also *Cruise* in Move (Naviga
 ## Standing water and flooding
 
 All still water — the hydrology model's lakes, painted water and a flood — is one smooth surface (`water.js`): a flat plane
-at each water body's level, cut by the terrain itself, so the shoreline follows the ground's contours exactly rather than a grid's
+at each water body's level, cut by the terrain itself, so the shoreline follows the terrain's contours exactly rather than a grid's
 cells. Each pixel knows the depth beneath it: clear and bed-coloured in the shallows, dark in the deep, a thin bright line at the
 shore. Shallow vegetated water is tea-brown with duckweed; flood water is silty.
 
 - **Painted water** (biome brush: *Open water*, *Shallow vegetated water*) digs its own basin: each painted pond takes the level of
-  the median ground it covers, and the ground inside is lowered to shelve from the shore to ~1.8 m (open) or ~0.4 m (shallow) —
-  by no more than that depth and two metres, so on a slope the pond fills the lower part and the upper part stays a bank. Erasing it gives the ground back. Shallow water grows cattails, sedges and rushes; open water nothing.
+  the median ground it covers, and the terrain inside is lowered to shelve from the shore to ~1.8 m (open) or ~0.4 m (shallow) —
+  by no more than that depth and two metres, so on a slope the pond fills the lower part and the upper part stays a bank. Erasing it gives the terrain back. Shallow water grows cattails, sedges and rushes; open water nothing.
 - **Flood** (Water tab): fills everything below a chosen elevation; the panel reports the area under water.
 - Vegetation keeps out of the water (emergent plants in the shallows), the vehicles slow in it, and the plan view shows it.
   Watercourses keep their own channels and water (`channel.js`).
@@ -77,7 +77,7 @@ shore. Shallow vegetated water is tea-brown with duckweed; flood water is silty.
 ## Painting biomes
 
 *Paint biomes* (the brush in the button bar, `B`, or the Vegetation tab) brings out the build toolbar with the brush in hand.
-Pick a biome from its dropdown and drag on the ground —
+Pick a biome from its dropdown and drag on the terrain —
 or on the plan view — and the land is repainted: the ground surface changes at once and the vegetation is regrown when the
 stroke ends, in every vegetation source (procedural forest, forest on DSM canopy heights, plant communities).
 
@@ -99,7 +99,7 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
 | Sand beach · Gravel beach · Cobble beach | Sand with a little beach grass; shingle; rounded cobbles and boulders (placed as stones) |
 | Lichen barren (Cladonia) | Reindeer-lichen mats over thin soil and rock, low heath, a few stunted conifers |
 | Rock outcrop | Bedrock and boulders, lichen on the rock, heath in the cracks |
-| Wildflower meadow | Grass thick with flowers (forbs, and flecks of colour in the ground) |
+| Wildflower meadow | Grass thick with flowers (forbs, and flecks of colour in the terrain) |
 | Burnt forest | Standing charred snags over burnt ground; fireweed and grasses coming in |
 | Sand dune | Drifted sand raised into dunes — transverse ridges with a gentle windward and a steep lee side, hummocks and blowouts, about 1.6 m at most and fading out at the edge — under beach grass (marram), a few bayberry and rose |
 | Fen | Shallow water (~0.15 m) over peat, thick with sedges, rushes and grasses, and scattered tamarack (a few black spruce) |
@@ -108,17 +108,17 @@ stroke ends, in every vegetation source (procedural forest, forest on DSM canopy
 | Blueberry field (managed) | Lowbush blueberry, cut and burnt in rotation: low heath, grass and a few rocks, no trees |
 | Floodplain forest (intervale) | Silver maple (drawn as sugar maple), elm, ash and red maple over ostrich fern on the alluvium |
 
-- **Brush**: size 2–80 m (`[` `]`, or Shift + wheel); **shape** (round, square or diamond; the outline on the ground shows
+- **Brush**: size 2–80 m (`[` `]`, or Shift + wheel); **shape** (round, square or diamond; the outline on the terrain shows
   it); **hardness** (100% paints the whole shape; lower, the outer part thins out toward the edge, cell by cell, so the biome
   feathers into what is there — a thin inner line shows where the solid core ends); **density** (a forest's crown closure;
   cover for the rest); **stand age**
   for forest biomes (regenerating, young, mature, old growth — the stand height); **natural edges** roughen the outline.
   Right-drag or Alt-drag looks around while the brush is out; `W A S D` still move. **Eraser** removes paint.
-- **Undo / Redo** by stroke (`Ctrl+Z`, `Ctrl+Y`), **Fill** the whole square, **Clear**. *Show biome colours* tints the ground
+- **Undo / Redo** by stroke (`Ctrl+Z`, `Ctrl+Y`), **Fill** the whole square, **Clear**. *Show biome colours* tints the terrain
   by biome (and by inventory stand) while the brush is out. The bar lists the area painted in each biome (all of them in
   its tooltip).
 - **How it works** (`paint.js`): a painted biome is a stand in the same land model the GIS layers fill — a land class (the
-  ground surface), a species composition, a crown closure and a height — plus how wet the ground is and the biome's own
+  ground surface), a species composition, a crown closure and a height — plus how wet the terrain is and the biome's own
   palette of shrubs and ground plants. Paint lies over what the layers say: erasing gives the mapped stand back, reloading
   the layers keeps the paint, and Identify reads it. Under a canopy height model the paint decides what stands on painted
   ground, not the LiDAR. It works on the demonstration terrain too.
@@ -143,7 +143,7 @@ biomes, the forest, Identify or any mapped or modelled land cover.
 
 | Grass | Height | What it looks like |
 |---|---|---|
-| Lawn, mown turf | 6–12 cm | Short, even, deep green (bluegrass, red fescue); drawn to ~16 m, the ground's colour beyond |
+| Lawn, mown turf | 6–12 cm | Short, even, deep green (bluegrass, red fescue); drawn to ~16 m, the terrain's colour beyond |
 | Meadow, hay field | 35–90 cm | Timothy, redtop, orchard grass and fescue: mixed heights, seed heads, some blades drying |
 | Wet sedge and rush meadow | 45–100 cm | Upright, blue-green, brown-tipped; dark spikes |
 | Wavy hair-grass, dry barren | 20–45 cm | Fine, wiry, curling, bronze-green; airy silvery-purple heads |
@@ -160,15 +160,15 @@ biomes, the forest, Identify or any mapped or modelled land cover.
   losing it; **Amount** (0–150 %) and **Height** (40–200 %) scale all of it; **Detail** (low, medium, high) sets how far and
   how finely the blades are drawn. The season (Vegetation tab) dries all but the lawn toward straw in autumn; the wind switch
   stills it.
-- **How it is drawn** (`grass.js`): no grass geometry is stored. Each frame, three rings of cells fixed to the ground round the
+- **How it is drawn** (`grass.js`): no grass geometry is stored. Each frame, three rings of cells fixed to the terrain round the
   viewer — at medium detail about 0.18 m cells to 11 m, 0.45 m to 30 m and 1 m to 64 m — are tested in 16 × 16-cell tiles
   against the view and the painted density, and each tile in view with grass in it is one instanced draw of a clump of
   tapered blades (10, 6 or 5 blades of a few triangles). The vertex shader makes each blade from its cell and a hash —
   whether the clump is there (the density, from a texture), the blades' roots, heights, lean and curl, colour, drying blades
   and seed heads — so the same seed always gives the same sward. The rings cross-fade, far blades are fewer and wider, and
-  beyond the blades the ground itself takes the grass's colour (darker near, where it is the shade between blades), so the far
+  beyond the blades the terrain itself takes the grass's colour (darker near, where it is the shade between blades), so the far
   field still reads as grass. Blades sway with the trees' gust plus waves running across the field; stiffer grasses move less.
-- **On the ground, out of the water**: blades stand on the terrain mesh's own heights (read from its vertices into a float
+- **On the terrain, out of the water**: blades stand on the terrain mesh's own heights (read from its vertices into a float
   texture and interpolated over its triangles, re-read when the surface is rebuilt and row by row while earthworks sculpts it),
   so they follow earthworks, painted ponds and vertical exaggeration. Grass is kept out of still water (each blade against the
   water level: ponds, lakes, a flood), the hydrology's water, the channels' water and bars, and the demonstration stream.

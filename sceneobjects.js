@@ -400,7 +400,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const R = resolveAsset(asset); if (!R) { toast('That asset cannot be placed in Studio yet' + (String(asset).startsWith('imp:') ? ': its model is still being read' : '')); return null; }
     if (R.route === 'placed') { SC.armed = null; const v = modelValue(R.item, R.scale), sel = $o('modelItem'); if (v != null && sel && sel.querySelector('[value="' + CSS.escape(v) + '"]')) { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); } else SC.armed = R; }
     else SC.armed = R;
-    setPlaceTool(true); fire('arm'); toast('Click the ground to place ' + R.label + (SC.armed ? ' · Esc puts it away' : '')); return R;
+    setPlaceTool(true); fire('arm'); toast('Click the terrain to place ' + R.label + (SC.armed ? ' · Esc puts it away' : '')); return R;
   }
   const disarm = () => { if (SC.armed) { SC.armed = null; fire('arm'); } };
   $o('modelItem') && $o('modelItem').addEventListener('change', (e) => { if (e.isTrusted) disarm(); });
@@ -473,7 +473,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   const locked = () => document.pointerLockElement === canvas;
   const onView = () => document.body.dataset.env === 'studio' || document.body.dataset.env === 'scene'; // Studio, or the Scene Editor over it (sceneeditor.js)
   const studioFront = () => onView() && !playing() && !(window.IslandFlight && IslandFlight.active);
-  function toolSet(t) { t = t === 'select' ? 'select' : null; if (SC.tool === t) return; SC.tool = t; SC.press = SC.drag = null; if (t) { SC.mode = 'select'; document.exitPointerLock?.(); toast('Select: click an object, drag one to move it, drag empty ground for a box · right-drag turns the view' + (SC.sel.size ? '' : ' · G move, R turn, K resize once something is selected')); } canvas.classList.toggle('ozs-selecting', !!t); fire('tool'); selSync(); }
+  function toolSet(t) { t = t === 'select' ? 'select' : null; if (SC.tool === t) return; SC.tool = t; SC.press = SC.drag = null; if (t) { SC.mode = 'select'; document.exitPointerLock?.(); toast('Select: click an object, drag one to move it, drag empty terrain for a box · right-drag turns the view' + (SC.sel.size ? '' : ' · G move, R turn, K resize once something is selected')); } canvas.classList.toggle('ozs-selecting', !!t); fire('tool'); selSync(); }
   function setMode(m) { if (!MODES[m]) m = 'select'; SC.mode = m; if (SC.tool !== 'select' && window.TerrainExplorer && TerrainExplorer.setTool) TerrainExplorer.setTool('select'); fire('mode'); }
   Object.assign(API, { tool: () => SC.tool, toolSet, mode: () => SC.mode, setMode, snap: (on, grid) => { if (on != null) SC.snap = !!on; if (grid > 0) SC.grid = +grid; fire('mode'); return { on: SC.snap, grid: SC.grid }; } });
 
@@ -644,7 +644,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     <div class="ozs-acts"><button type="button" class="stu-btn" id="ozsDup" title="A copy 2 m to the east (Ctrl+D)">${svg('copy', 14)}<span>Duplicate</span></button><button type="button" class="stu-btn" id="ozsFrame" title="Bring the view round it (F)">${svg('frame', 14)}<span>Frame</span></button><button type="button" class="stu-btn ozs-danger" id="ozsDel" title="Remove from the scene (Delete)">${svg('trash', 14)}<span>Delete</span></button></div>
     <div class="ozs-snap"><label class="ozs-check"><input id="ozsSnap" type="checkbox" /> Snap moves to a grid of</label><input id="ozsGrid" type="number" min="0.1" max="100" step="0.1" value="1" aria-label="Grid, metres" /> m <small>(and turns to 15°; Shift does that for one drag)</small></div>
     <div class="ozs-acts"><button type="button" class="stu-btn" id="ozsUndo" title="Undo (Ctrl+Z)">${svg('undo', 14)}<span>Undo</span></button><button type="button" class="stu-btn" id="ozsRedo" title="Redo (Ctrl+Shift+Z)">${svg('redo', 14)}<span>Redo</span></button></div>
-    <small class="ozs-note">A placed object has a place on the ground, a turn about the vertical and one size: the forest draws its instances that way, so there is no tilt and no stretching along one axis.</small>`;
+    <small class="ozs-note">A placed object has a place on the terrain, a turn about the vertical and one size: the forest draws its instances that way, so there is no tilt and no stretching along one axis.</small>`;
   for (const ev of ['pointerdown', 'wheel', 'dblclick', 'click', 'touchstart']) pane.addEventListener(ev, (e) => e.stopPropagation(), ev === 'wheel' || ev === 'touchstart' ? { passive: true } : undefined);
   let paneAdded = false, paneShown = false;
   function paneMount() { const s = ST(); if (paneAdded || !s || !s.addPane) return !!paneAdded; s.addPane('scene', 'Selection', pane, () => ({ title: SC.sel.size > 1 ? SC.sel.size + ' objects' : (AD.get(SC.primary) || { label: 'Selection' }).label, sub: 'Scene object', icon: 'cube' })); paneAdded = true; return true; }
@@ -716,7 +716,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const sig = JSON.stringify([treeShut, T.q, [...T.shut], [...T.page], [...SC.sel], SC.primary, groups.map((g) => [g.key, g.label, g.hidden, g.items.length, T.shut.has(g.key) && !T.q ? 0 : C.pageOf(g.items, T.page.get(g.key) || 0, C.PER_PAGE).rows.map((i) => [i.id, i.name, i.hidden, Math.round(i.x), Math.round(i.z), +i.scale.toFixed(2)])])]);
     if (sig === T.sig && !force) return; T.sig = sig; const keep = tree.parentNode ? tree.parentNode.scrollTop : 0; tree.classList.toggle('shut', treeShut && !T.q);
     let h = `<div class="stu-row head${list.length && hid === list.length ? ' off' : ''}" role="treeitem" tabindex="0" data-head="1" aria-expanded="${!treeShut}"><button type="button" class="stu-caret" tabindex="-1" data-fold="all" aria-label="${treeShut ? 'Expand' : 'Collapse'} Scene objects">${svg('chev', 14)}</button><span class="stu-ri">${svg('cube', 16)}</span><span class="stu-rl"><b>Scene objects</b><small>${list.length ? list.length.toLocaleString() + ' placed' + (hid ? ' · ' + hid + ' hidden' : '') : 'nothing placed yet'}</small></span><span></span>${list.length ? eyeBtn(hid === list.length ? 'all' : hid ? 'some' : 'none', 'every placed object', 'all') : '<span></span>'}</div><div class="stu-kids" role="group">`;
-    if (!list.length) h += '<div class="stu-none">Pick an asset in the asset browser and click the ground, or scatter with the brush. Each object is listed here.</div>';
+    if (!list.length) h += '<div class="stu-none">Pick an asset in the asset browser and click the terrain, or scatter with the brush. Each object is listed here.</div>';
     else if (!groups.length) h += '<div class="stu-none">No placed object matches.</div>';
     for (const g of groups) {
       const shut = T.shut.has(g.key) && !T.q, pg = C.pageOf(g.items, T.page.get(g.key) || 0, C.PER_PAGE), selIn = g.items.filter((i) => SC.sel.has(i.id)).length;

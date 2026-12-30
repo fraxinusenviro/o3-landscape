@@ -1536,7 +1536,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     const sec = out.closest('details'); if (!force && sec && !sec.open) return; const d = hover || marker || pickAt(cv.clientWidth / 2, cv.clientHeight / 2) || unit(cam.pos), a = world.env.sample(d), ll = PL.latLon(d);
     out.textContent = `${marker && !hover ? 'Marked spot · ' : ''}${fmt(ll[0], 4)}°, ${fmt(ll[1], 4)}° · ${fmt(a.e)} m${a.e <= 0 ? ' (under water: the bed)' : ''} · slope ${fmt(a.slope)}°\n${a.provinceName} · ${a.lithology}${isFinite(a.dip) && a.dip > 0 ? ` · dip ${fmt(a.dip, 0)}° toward ${fmt(a.dipDir, 0)}°` : ''}\n` +
       `fracture ${fmt(a.fracture, 2)} · erodibility ${fmt(a.erodibility, 2)} · permeability ${fmt(a.permeability, 2)}\nregolith ${fmt(a.regolith)} m (proxy) · ${a.surficialName} · exposure ${fmt(a.exposure, 2)}\n` +
-      (a.lake >= 0 ? `lake basin: holds ${fmt(a.lakeHeld / 1e3, 0)} of ${fmt(a.lakeCapacity / 1e3, 0)} thousand m³ (nominal runoff)${a.lakeSpillsTo >= 0 ? ', spills to another lake' : ''}\n` : '') + (a.hydro ? `drained ${fmt(a.area / 1e4, 1)} ha · above drainage ${fmt(a.hand)} m · wetness ${fmt(a.twi)}\ndepth to water ${fmt(a.dtw)} m (proxy) · wetland ${fmt(a.wetland, 2)} (proxy)\n${a.soilName} (proxy)` : 'drainage fields: being worked out') + `\nproxies from the planet's own ground, climate and drainage; not measured or calibrated`;
+      (a.lake >= 0 ? `lake basin: holds ${fmt(a.lakeHeld / 1e3, 0)} of ${fmt(a.lakeCapacity / 1e3, 0)} thousand m³ (nominal runoff)${a.lakeSpillsTo >= 0 ? ', spills to another lake' : ''}\n` : '') + (a.hydro ? `drained ${fmt(a.area / 1e4, 1)} ha · above drainage ${fmt(a.hand)} m · wetness ${fmt(a.twi)}\ndepth to water ${fmt(a.dtw)} m (proxy) · wetland ${fmt(a.wetland, 2)} (proxy)\n${a.soilName} (proxy)` : 'drainage fields: being worked out') + `\nproxies from the planet's own terrain, climate and drainage; not measured or calibrated`;
   }
   function envSet(o) {
     if ('layer' in o) { ENV.layer = o.layer; lsSet('ozone.planetEnvLayer', ENV.layer); }
@@ -1764,7 +1764,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
     el.dataset.tool = tool; $p('gvBiomeRow').hidden = tool !== 'paint'; $p('gvBrushRow').hidden = tool === 'look' || tool === 'turbine'; const n = world ? world.edits.length : 0, groups = world ? new Set(world.edits.map((s) => s.g || 0)).size : 0, nt = THG.list.length;
     $p('gvUndo').disabled = tool === 'turbine' ? !nt : !n; $p('gvUndo').title = tool === 'turbine' ? 'Take away the last turbine placed' : 'Take back the last stroke'; $p('gvClear').disabled = !(n + nt); $p('gvClear').textContent = 'CLEAR ALL'; clearAt = 0; $p('gvBrushValue').textContent = km(brushR);
     const things = nt ? `${nt} wind turbine${nt === 1 ? '' : 's'}` : '';
-    $p('gvEdits').textContent = tool === 'turbine' ? (things ? things + ' on this planet, kept in this browser. Click the land for another.' : 'Click the land to stand a wind turbine there. Right-drag or Shift-drag still turns the view.') : n ? `${groups} stroke${groups === 1 ? '' : 's'}${things ? ' and ' + things : ''} on this planet, kept in this browser.` : things ? things + ' on this planet, kept in this browser.' : tool === 'look' ? 'Paint biomes or shape the ground, here on the planet.' : tool === 'paint' ? 'Drag on the land to paint. Right-drag or Shift-drag still turns the view.' : 'Drag on the ground to shape it. Right-drag or Shift-drag still turns the view.';
+    $p('gvEdits').textContent = tool === 'turbine' ? (things ? things + ' on this planet, kept in this browser. Click the land for another.' : 'Click the land to stand a wind turbine there. Right-drag or Shift-drag still turns the view.') : n ? `${groups} stroke${groups === 1 ? '' : 's'}${things ? ' and ' + things : ''} on this planet, kept in this browser.` : things ? things + ' on this planet, kept in this browser.' : tool === 'look' ? 'Paint biomes or shape the terrain, here on the planet.' : tool === 'paint' ? 'Drag on the land to paint. Right-drag or Shift-drag still turns the view.' : 'Drag on the terrain to shape it. Right-drag or Shift-drag still turns the view.';
     cv.style.cursor = tool === 'look' ? '' : 'crosshair';
   }
   /** The brush's outline on the ground under the pointer. */
@@ -2167,7 +2167,7 @@ void main(){vec3 c=dec(texture(uTex,vUV).rgb);if(uAOK>0.)c*=mix(1.,texture(uAO,v
       if (near) { DRV.spawn = null; flyTo(c.up, c.alt + 3, -0.16, 'drive', 0.6); }
       else { const nr = nearRoad(at, was === 'orbit' ? 300 : 30); DRV.car = null; DRV.spawn = nr || { dir: at, f: basis().h };
         flyTo(DRV.spawn.dir, elevAt(DRV.spawn.dir, 0.6) + 3, -0.16, 'drive', low ? 0.6 : agl > 2000 ? 3.2 : 2); }
-      driveModel(DRV.id); say(world.roads ? '' : 'This planet has no roads (tick Roads on the start screen when making one): drive across its ground.'); }
+      driveModel(DRV.id); say(world.roads ? '' : 'This planet has no roads (tick Roads on the start screen when making one): drive across its terrain.'); }
     else { const alt = Math.max(len(cam.pos) - R, gAt + 400, R * 0.15); flyTo(at, Math.min(alt, R * 0.6), -PI / 2, 'orbit', 2); }
     syncModes();
   }

@@ -91,7 +91,7 @@
         const remote = (await r.json()).scene, local = await Project.get(ask.scene);
         if (pure.takeRemote(local, remote)) {
           const others = (await Project.list()).filter((x) => x.key === remote.terrain_key && x.id !== ask.scene);
-          if (others.length && !root.confirm(`“${others[0].name}” is already on this device for the same ground. Replace it with “${remote.name}” from OZONE GIS?`)) return;
+          if (others.length && !root.confirm(`“${others[0].name}” is already on this device for the same terrain. Replace it with “${remote.name}” from OZONE GIS?`)) return;
           const fr = await fetch(url('/' + encodeURIComponent(ask.scene) + '/file', ask.project), { credentials: 'same-origin', redirect: 'manual' });
           if (!fr.ok) { toast('The scene could not be fetched from OZONE GIS'); return; }
           const text = await fr.text(), f = Project.model.unpack(text);

@@ -2241,7 +2241,7 @@ function fillModelList(){$('modelItem').innerHTML=LIBRARY.map(([g,items],gi)=>`<
 fillModelList();
 bindRange('modelSize','modelSizeValue',v=>v.toFixed(2)+'×',()=>{});
 bindRange('rockSlider','rockValue','%',v=>{S.rocks=v;clearTimeout(forestDebounce);forestDebounce=setTimeout(buildForest,160);});
-$('placeToggle').addEventListener('change',e=>{S.placing=e.target.checked;if(S.placing){document.exitPointerLock?.();showToast('Click the ground to place · turn off to look around by click');}});
+$('placeToggle').addEventListener('change',e=>{S.placing=e.target.checked;if(S.placing){document.exitPointerLock?.();showToast('Click the terrain to place · turn off to look around by click');}});
 $('scatterButton').addEventListener('click',()=>{const SC=window.OzoneScene&&OzoneScene.begin?OzoneScene:null;if(SC)SC.begin();const c=groundAt(0,0)||[S.camera.x,S.camera.z];const n=clamp(Math.round(Number($('scatterCount').value)||20),1,500),R=clamp(25*Math.sqrt(n/20),8,120);$('scatterCount').value=n;for(let k=0;k<n;k++){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*R,x=clamp(c[0]+Math.cos(a)*r,-S.width*.48,S.width*.48),z=clamp(c[1]+Math.sin(a)*r,-S.depth*.48,S.depth*.48);placeItem(x,z,true);}afterPlacing();if(SC)SC.commit('Scatter');showToast(n+' scattered within '+Math.round(R)+' m of the view centre');});
 // Undo and Clear go through the Scene Designer's history where it is there (sceneobjects.js), so they can be undone and redone.
 $('undoPlace').addEventListener('click',()=>{if(window.OzoneScene&&OzoneScene.undo){OzoneScene.undo();return;}S.placed.pop();afterPlacing();});

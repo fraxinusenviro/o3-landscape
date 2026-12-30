@@ -5,7 +5,7 @@ a side, with what is placed on it. It is an ordinary project on an empty site, s
 
 ## Starting from a template
 
-*Open a scene* offers ten templates. Each card's picture is the template's own ground, drawn as a small block.
+*Open a scene* offers ten templates. Each card's picture is the template's own terrain, drawn as a small block.
 
 | Template | Ground | Water | Surface | Light |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ a side, with what is placed on it. It is an ordinary project on an empty site, s
 
 A template sets nothing that cannot be changed afterwards:
 
-- **Ground ▸ Landform** picks another landform, takes it away (*None*), or shuffles it (another of the same kind).
+- **Terrain ▸ Landform** picks another landform, takes it away (*None*), or shuffles it (another of the same kind).
   The landform lies under the relief (*The lie of the land*) and under everything sculpted, so sculpting and placed
   objects stay when it changes.
 - **Water**: the level is the scene's groundwater, measured from the site's own level; every hollow below it fills.
@@ -34,7 +34,7 @@ No plants are placed by a template; the palette, Place and Scatter are how a sce
 
 ## The block model
 
-The cube in the view's corner draws the scene as a **block cut out of the ground**: its sides show humus, subsoil and
+The cube in the view's corner draws the scene as a **block cut out of the terrain**: its sides show humus, subsoil and
 bedded rock, water that reaches the edge is cut in section, the sky and the country round the square give way to a plain
 backdrop, the block throws a soft shadow, and there is no haze. It is on for a scene made from a template and is kept
 with the scene.

@@ -196,7 +196,7 @@
   const stateText = (l, R) => (!l.visible && !R.state ? 'off' : R.state === 'loading' ? 'reading…' : R.state === 'error' ? 'unavailable' : R.state === 'ok' ? (l.kind === 'raster' ? R.note || 'picture' : `${(R.count || 0).toLocaleString()} feature${R.count === 1 ? '' : 's'}`) : '');
   function renderList() {
     if (!listEl) return; const ls = layers(); listEl.textContent = '';
-    if (!ls.length) { listEl.append(el('p', { class: 'gis-note', text: 'No data layers yet. Add a provincial layer, any ArcGIS REST or WMS service, map tiles, a file (GeoJSON, KML, GPX, CSV, zipped shapefile) or a layer from Fraxinus OZONE. They are drawn on the plan view and draped on the 3D ground.' })); return; }
+    if (!ls.length) { listEl.append(el('p', { class: 'gis-note', text: 'No data layers yet. Add a provincial layer, any ArcGIS REST or WMS service, map tiles, a file (GeoJSON, KML, GPX, CSV, zipped shapefile) or a layer from Fraxinus OZONE. They are drawn on the plan view and draped on the 3D terrain.' })); return; }
     for (const l of [...ls].reverse()) { // top of the drawing first, as a layer list reads
       const R = rt(l.id), open = D.sel === l.id, sw = el('i', { class: 'gis-swatch dl-sw ' + l.kind + (R.parts && R.parts[0] ? ' ' + R.parts[0].t : '') }); sw.style.background = l.kind === 'raster' ? '' : l.style.color;
       const row = el('div', { class: 'dl-row' + (open ? ' open' : '') + (R.state === 'error' ? ' bad' : '') },
@@ -211,7 +211,7 @@
     if (R.state === 'error') box.append(el('p', { class: 'dl-err', text: R.msg }));
     box.append(el('label', { class: 'dl-f' }, el('span', { text: 'Name' }), el('input', { type: 'text', value: l.name, onchange: (e) => patch(l.id, (x) => { x.name = e.target.value.trim().slice(0, 120) || x.name; }, false) })));
     box.append(range('Opacity', l.opacity, 0, 1, 0.05, pct, (v) => patch(l.id, (x) => { x.opacity = v; })));
-    box.append(el('label', { class: 'dl-sw-row' }, el('span', { text: 'Drape on the 3D ground', title: 'Off: the layer is drawn on the plan view and in layouts only' }), el('input', { type: 'checkbox', role: 'switch', checked: l.drape, onchange: (e) => patch(l.id, (x) => { x.drape = e.target.checked; }) })));
+    box.append(el('label', { class: 'dl-sw-row' }, el('span', { text: 'Drape on the 3D terrain', title: 'Off: the layer is drawn on the plan view and in layouts only' }), el('input', { type: 'checkbox', role: 'switch', checked: l.drape, onchange: (e) => patch(l.id, (x) => { x.drape = e.target.checked; }) })));
     if (l.kind === 'vector') {
       const st = l.style, names = (R.fields && R.fields.names) || [], opt = (sel, none) => [el('option', { value: '', text: none }), ...names.map((n) => el('option', { value: n, text: n, selected: n === sel }))];
       box.append(el('label', { class: 'dl-f' }, el('span', { text: 'Colour' }), el('input', { type: 'color', value: st.color, oninput: (e) => patch(l.id, (x) => { x.style.color = x.style.fill = e.target.value; }) })));
@@ -230,7 +230,7 @@
   }
   { const sec = document.querySelector('section[data-tab="map"]'), sub = sec && [...sec.querySelectorAll('.tab-sub')].find((s) => /GIS LAYERS/.test(s.textContent));
     if (sub) { listEl = el('div', { id: 'dlList', class: 'dl-list' }); const addB = el('button', { class: 'outlined-button', id: 'dlAdd', type: 'button', title: 'Add a GIS layer to this project: a catalogue layer, a service, tiles, a file or a layer from Fraxinus OZONE', onclick: () => openAdd() }, el('span', { text: '＋' }), ' ADD DATA LAYER');
-      sub.before(el('div', { class: 'tab-sub', title: 'GIS data added to this project. Drawn on the plan view and in layouts, and draped on the 3D ground; they do not change the vegetation', text: 'DATA LAYERS' }), listEl, addB);
+      sub.before(el('div', { class: 'tab-sub', title: 'GIS data added to this project. Drawn on the plan view and in layouts, and draped on the 3D terrain; they do not change the vegetation', text: 'DATA LAYERS' }), listEl, addB);
       sub.textContent = 'SITE MODEL LAYERS'; sub.title = 'Read with the terrain and burnt into the land model: they steer where vegetation grows, which species, and which ground textures apply'; } }
 
   /* ---------------------------------------------------------------- the Add data dialog */

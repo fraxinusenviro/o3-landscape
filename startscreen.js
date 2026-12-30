@@ -177,7 +177,7 @@
   /* ---------------------------------------------------------------- Settings */
   // Each is the switch elsewhere in the app, where there is one, so both stay the same.
   const SETTINGS = [
-    { key: 'ozone.terrainlod', ctl: 'lodToggle', name: 'Terrain detail by distance', note: 'The ground is drawn finer near you and coarser far off. Off: one level everywhere (slower on large squares).', on: (v) => v !== '0', val: (on) => (on ? '1' : '0') },
+    { key: 'ozone.terrainlod', ctl: 'lodToggle', name: 'Terrain detail by distance', note: 'The terrain is drawn finer near you and coarser far off. Off: one level everywhere (slower on large squares).', on: (v) => v !== '0', val: (on) => (on ? '1' : '0') },
     { key: 'ozone.surround', ctl: 'surroundToggle', name: 'Surrounding country', note: 'The land beyond the square, out to the horizon.', on: (v) => v !== '0', val: (on) => (on ? '1' : '0') },
     { key: 'ozone.planetPlants', ctl: 'gvPlants', name: 'Detailed plants on planets', note: 'Trees and plants grown in full around you on a planet. Off: simpler ones, faster on small devices.', on: (v) => v !== 'simple', val: (on) => (on ? 'detailed' : 'simple') },
     { key: 'ozone.planetQuality', ctl: null, name: 'High-quality planet drawing', note: 'Finer ground and longer views on a planet. For a fast graphics card.', on: (v) => v === '1', val: (on) => (on ? '1' : '0') },

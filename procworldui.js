@@ -35,7 +35,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     $p('pwWaterRow').style.visibility = F.water == null ? 'hidden' : ''; $p('pwWaterValue').textContent = (pick.water > 0 ? '+' : '') + (pick.water * F.span).toFixed(1) + ' m';
     if (typeof setRangeBackground === 'function') { setRangeBackground(r); setRangeBackground(w); }
     const c = PW.cellFor(pick.size), a = pick.size / 256;
-    $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m ground cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (vegFor(pick.size) === 'communities' ? ' · plants grown around you as you move, the forest beyond drawn as canopy' : pick.size > STREAM_OVER ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here` : '');
+    $p('pwSizeNote').textContent = `${c < 1 ? c.toFixed(2) : +c.toFixed(1)} m terrain cells · ${a < 10 ? a.toFixed(1) : Math.round(a)} m biome and hydrology cells` + (vegFor(pick.size) === 'communities' ? ' · plants grown around you as you move, the forest beyond drawn as canopy' : pick.size > STREAM_OVER ? ` · the forest's 24,000 trees are spread over the whole square: about ${Math.round(24000 / (pick.size * pick.size / 1e4) / 5) * 5} to the hectare here` : '');
     $p('pwVeg').value = plant; $p('pwVeg').options[0].textContent = 'Auto · ' + (pick.size > STREAM_OVER ? 'around you' : 'whole square');
     window.IslandUI?.sync(pick); lsSet(STORE, JSON.stringify(pick)); clearTimeout(drawTimer); drawTimer = setTimeout(draw, 90);
   }
@@ -84,11 +84,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
    *  takes the progress messages instead of this pane). planetview.js lands its squares through here. */
   async function build(world, size, info, fresh) {
     const T = TE(), N = T.N, L = world.level, status = info.say || say; info = { ...info }; delete info.say;
-    status('Shaping the ground…', 'busy'); await tick();
+    status('Shaping the terrain…', 'busy'); await tick();
     const heights = PW.grid(world.height, N, size);
     // The drawn surface, in slices so the page stays alive.
     const w = PW.nodesFor(size), dv = new Float32Array(w * w), c = size / (w - 1);
-    for (let j = 0; j < w; j++) { const z = j * c - size / 2; for (let i = 0; i < w; i++) dv[j * w + i] = world.height(i * c - size / 2, z); if (j % 100 === 99) { status(`Shaping the ground… ${Math.round(j / w * 100)}%`, 'busy'); await tick(); } }
+    for (let j = 0; j < w; j++) { const z = j * c - size / 2; for (let i = 0; i < w; i++) dv[j * w + i] = world.height(i * c - size / 2, z); if (j % 100 === 99) { status(`Shaping the terrain… ${Math.round(j / w * 100)}%`, 'busy'); await tick(); } }
     // The hydrology's window: the square and a halo, the water lying flat on it and marked as water.
     status('Filling the lakes and tracing the drainage…', 'busy'); await tick();
     const cell = size / (N - 1), hc = Math.round(Math.min(600, Math.max(150, size * 0.6)) / cell), NH = N + 2 * hc, hz = new Float32Array(NH * NH), W = world.waters || null, mask = L == null && !W ? null : new Uint8Array(NH * NH); let any = 0;
@@ -154,7 +154,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       const SE = window.OzoneSceneEditor, WL = window.OzoneWetland, wetland = !!(WL && WL.wanted()), editor = wetland || !!(SE && (SE.wanted() || SE.active()));
       status(''); box.hidden = true; const SH = window.OzoneShell; if (SH) { if (SH.closeHome) SH.closeHome(); if (SH.setDesignEnvironment && !editor) SH.setDesignEnvironment('objects', { quiet: true }); }
       await bound.wait(15000); // its record has opened (and been read back) before anything is put down on it: see projectsave.js
-      if (!wetland) T.showToast(`${a.name} · an empty ${PW.SITES[p.landform] && PW.SITES[p.landform].swell ? 'rolling' : 'flat'} scene, ${km(p.size)} a side · ` + (editor ? 'pick an asset in the palette and click the ground' : 'pick an asset below and click the ground'));
+      if (!wetland) T.showToast(`${a.name} · an empty ${PW.SITES[p.landform] && PW.SITES[p.landform].swell ? 'rolling' : 'flat'} scene, ${km(p.size)} a side · ` + (editor ? 'pick an asset in the palette and click the terrain' : 'pick an asset below and click the terrain'));
       return a;
     } catch (e) { console.error(e); status('The empty scene could not be made: ' + (e.message || e), 'error'); if (TE() && TE().showToast) TE().showToast('The empty scene could not be made: ' + (e.message || e)); return null; }
     finally { busy = false; box.classList.remove('busy'); }
@@ -165,7 +165,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const c = document.createElement('div'); c.id = 'ozEmptyScene'; c.className = 'oz-chooser ozs-empty'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'New empty scene');
     c.innerHTML = `<div class="oz-chooser-card"><div class="oz-chooser-head"><div><div class="eyebrow">STUDIO / SCENE DESIGNER</div><h2>Start from an empty scene</h2><p>A flat site with nothing on it. Pick plants, stones, structures and your own models from the asset browser and click or brush them in; select, move, turn, resize, duplicate, hide and delete them from the Contents list.</p></div><button class="modal-close" type="button" aria-label="Close">×</button></div>
       <label class="ozs-empty-name">Name <input type="text" maxlength="60" placeholder="Empty scene" /></label>
-      <div class="oz-chooser-grid">${PW.SIZES.map((s) => `<button type="button" class="oz-chooser-item" data-size="${s}"><span class="oz-chooser-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l9 4 9-4-9-4z"/><path d="M12 13V5M9 8l3-3 3 3"/></svg></span><b>${km(s)} × ${km(s)}</b><small>${+PW.cellFor(s).toFixed(2)} m ground cells${s > 1000 ? ' · a large site: far ground is coarser' : ''}</small></button>`).join('')}</div></div>`;
+      <div class="oz-chooser-grid">${PW.SIZES.map((s) => `<button type="button" class="oz-chooser-item" data-size="${s}"><span class="oz-chooser-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l9 4 9-4-9-4z"/><path d="M12 13V5M9 8l3-3 3 3"/></svg></span><b>${km(s)} × ${km(s)}</b><small>${+PW.cellFor(s).toFixed(2)} m ground cells${s > 1000 ? ' · a large site: far terrain is coarser' : ''}</small></button>`).join('')}</div></div>`;
     const shut = () => c.remove();
     c.addEventListener('click', (e) => { if (e.target === c || e.target.closest('.modal-close')) return shut(); const b = e.target.closest('[data-size]'); if (!b) return; const name = c.querySelector('input').value; shut(); emptyScene({ size: +b.dataset.size, name }); });
     c.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); }); c.addEventListener('keyup', (e) => e.stopPropagation());

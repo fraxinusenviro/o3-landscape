@@ -57,8 +57,8 @@
       const cl = add('road_centrelines', 'Road centrelines', 'LineString', 'Civil works', 'Access road alignments. The third coordinate is the finished grade.', { stroke: '#f4ecd6', width: 3 });
       const sf = add('road_surface', 'Road formation', 'Polygon', 'Civil works', 'Running surface and shoulders, widened on curves.', { stroke: '#b9b09a', fill: '#d8cfb8', width: 1 });
       const sp = add('road_stations', 'Road stations', 'Point', 'Civil works', 'Every 50 m along each road: ground, finished grade, cut or fill at the centreline, grade and widening.', { marker: 'tick', fill: '#f4ecd6', size: 5 });
-      const lim = add('earthworks_limits', 'Limits of earthworks', 'Polygon', 'Civil works', 'The ground disturbed by each road and pad: out to the daylight lines.', { stroke: '#e0a23a', fill: '#e0a23a33', width: 1 });
-      const day = add('daylight_lines', 'Daylight lines', 'LineString', 'Civil works', 'Where the side slopes meet the ground: the top of each cut and the toe of each fill.', { stroke: '#dc5438', width: 1.5, by: 'slope', values: { cut: '#dc5438', fill: '#3f7fea' } });
+      const lim = add('earthworks_limits', 'Limits of earthworks', 'Polygon', 'Civil works', 'The terrain disturbed by each road and pad: out to the daylight lines.', { stroke: '#e0a23a', fill: '#e0a23a33', width: 1 });
+      const day = add('daylight_lines', 'Daylight lines', 'LineString', 'Civil works', 'Where the side slopes meet the terrain: the top of each cut and the toe of each fill.', { stroke: '#dc5438', width: 1.5, by: 'slope', values: { cut: '#dc5438', fill: '#3f7fea' } });
       const pd = add('crane_pads', 'Crane pads and yard', 'Polygon', 'Civil works', 'Level hardstands, at their finished elevation.', { stroke: '#8d8674', fill: '#b8ad99', width: 1 });
       const xs = add('watercourse_crossings', 'Watercourse crossings', 'Point', 'Civil works', 'Where a road crosses a watercourse: a culvert or bridge, and usually a permit.', { marker: 'square', fill: '#338ced', size: 8 });
       const cb = add('collector_cable', 'Collector cable trench', 'LineString', 'Civil works', 'The cable trench, beside each road on its left.', { stroke: '#f5d53d', width: 1.5, dash: [6, 4] });
@@ -123,7 +123,7 @@
     files.unshift({ name: 'manifest.json', text: JSON.stringify(man, null, 1) });
     files.push({ name: 'README.txt', text: [`${d.name}: wind farm design layers`, `${man.by}, ${man.made.slice(0, 10)}`, '', 'Each file under layers/ is one GIS layer: GeoJSON, WGS 84 longitude and latitude, one geometry type, single-part',
       'geometries, flat attributes. In OZONE GIS, add them to a project as layers (import GeoJSON); manifest.json lists every', 'layer with its group, geometry, fields and the colours the simulator drew it in.', '',
-      d.real ? 'The site is real ground: coordinates are true positions.' : `THE SITE IS GENERATED TERRAIN. Its coordinates are the site laid on a nominal origin (${d.lat}, ${d.lon}) and do not\ndescribe a real place.`, '',
+      d.real ? 'The site is real terrain: coordinates are true positions.' : `THE SITE IS GENERATED TERRAIN. Its coordinates are the site laid on a nominal origin (${d.lat}, ${d.lon}) and do not\ndescribe a real place.`, '',
       'Preliminary design, for comparing layouts. Not for financing, permitting or construction.', '', ...L.map((l) => `${('layers/' + l.file).padEnd(46)} ${l.geometry.padEnd(11)} ${String(l.features.length).padStart(6)}  ${l.name}: ${l.description}`)].join('\n') + '\n' });
     return files;
   }

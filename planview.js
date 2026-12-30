@@ -71,8 +71,8 @@
       ['roads', 'pvRoads', 'Roads', 'Roads at their carriageway width (NS road network): paved grey, unpaved tan']]],
     ['veg', 'Vegetation', [
       ['canopy', 'pvCanopy', 'Canopy plan', 'Every tree and shrub as a crown seen from above, sized by its height and coloured by species', alpha('pvCanopyAlpha', 'Canopy plan'), true],
-      ['shot', 'pvShot', 'Rendered view', 'The 3D scene drawn straight down, as the renderer draws it: trees, shrubs, buildings and (optionally) the ground',
-        alpha('pvShotAlpha', 'Rendered view') + '<label class="pv-sub" title="Draw the ground under the plants; off, the plants alone over the other layers"><input type="checkbox" id="pvShotGround" /> ground</label><button type="button" class="pv-btn pv-mini" id="pvShotBtn" title="Draw the view from above again">RENDER</button><small class="pv-note" id="pvShotNote"></small>'],
+      ['shot', 'pvShot', 'Rendered view', 'The 3D scene drawn straight down, as the renderer draws it: trees, shrubs, buildings and (optionally) the terrain',
+        alpha('pvShotAlpha', 'Rendered view') + '<label class="pv-sub" title="Draw the terrain under the plants; off, the plants alone over the other layers"><input type="checkbox" id="pvShotGround" /> ground</label><button type="button" class="pv-btn pv-mini" id="pvShotBtn" title="Draw the view from above again">RENDER</button><small class="pv-note" id="pvShotNote"></small>'],
       ['grass', 'pvGrass', 'Grass', 'Grass painted with the grass brush'],
       ['paint', 'pvPaint', 'Biomes', 'The painted biomes', alpha('pvPaintAlpha', 'Biome'), true]]],
     ['gis', 'GIS layers', [
@@ -83,7 +83,7 @@
       ['water', 'pvWater', 'Water', 'Lakes, ponds, flooding and streams']]],
     ['base', 'Base', [
       ['imagery', 'pvImg', 'Imagery', 'Aerial imagery of the place (Esri World Imagery)', alpha('pvImgAlpha', 'Imagery')],
-      ['hill', 'pvHill', 'Terrain', 'The ground: shaded relief over an elevation tint, the tint alone, a grey hillshade, or slope',
+      ['hill', 'pvHill', 'Terrain', 'The terrain: shaded relief over an elevation tint, the tint alone, a grey hillshade, or slope',
         '<select id="pvTerrain" aria-label="Terrain style" title="Terrain style"><option value="relief">shaded relief</option><option value="tint">elevation tint</option><option value="grey">grey hillshade</option><option value="slope">slope</option></select>', true]]]];
   function tocHTML() {
     return `<div class="pv-toc-head"><b>LAYERS</b><small>top draws over bottom</small><button type="button" class="pv-btn pv-mini" id="pvTocHide" title="Hide the layer list" aria-label="Hide the layer list">${svg('close', 13)}</button></div><div class="pv-toc-list">` +
@@ -347,7 +347,7 @@
     }
     if (k === 'canopy') { canopyCanvas(); if (!canopyStats.length) return '<em>No trees or shrubs in the scene.</em>'; const tot = canopyStats.reduce((a, s) => a + s.n, 0); return canopyStats.slice(0, 16).map((s) => li(s.col, s.label, s.n.toLocaleString() + (tot ? ' · ' + pct(s.n / tot) : ''))).join('') + '<p class="pv-legn">Crowns sized from each plant’s height; conifers show their leader.</p>'; }
     if (k === 'stands') { standCanvas(); if (!standStats.length) return '<em>No forest or land-cover layer for this square. Real places load it with the map (Layers tab).</em>'; return standStats.slice(0, 16).map((s) => li(s.col, s.label, pct(s.share))).join(''); }
-    if (k === 'chm') { chmCanvas(); if (!chmC) return '<em>No canopy height model: it comes with LiDAR terrain (DSM and DTM).</em>'; return rampBar(CHM_STOPS, '1 m', Math.round(Math.max(chmMax, 1)) + ' m') + '<p class="pv-legn">Height of the vegetation above the ground.</p>'; }
+    if (k === 'chm') { chmCanvas(); if (!chmC) return '<em>No canopy height model: it comes with LiDAR terrain (DSM and DTM).</em>'; return rampBar(CHM_STOPS, '1 m', Math.round(Math.max(chmMax, 1)) + ' m') + '<p class="pv-legn">Height of the vegetation above the terrain.</p>'; }
     if (k === 'hill') {
       if (Lr.terrain === 'slope') return rampBar(SLOPE_STOPS, '0°', '45°+');
       if (Lr.terrain === 'grey') return '<p class="pv-legn">Lit from the north-west, 45° up.</p>';

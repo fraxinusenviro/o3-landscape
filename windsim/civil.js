@@ -220,8 +220,8 @@
     }
     if (assist > 0) issues.push({ type: 'grade', text: `${Math.round(assist)} m steeper than ${C.maxGradePct} % (to ${Math.min(maxG, C.assistGradePct).toFixed(1)} %): a tow or push vehicle is needed for loaded transports` });
     if (over > 0) issues.push({ type: 'grade', severe: true, text: `${Math.round(over)} m steeper than ${C.assistGradePct} % (${maxG.toFixed(1)} %): not passable for turbine transport; reroute or regrade` });
-    if (open) issues.push({ type: 'slope', text: `At ${open} of ${n} sections a side slope does not meet the ground within ${C.maxDaylight || 60} m: a retaining structure, a steeper slope in rock, or another line` });
-    for (const p of pins) { const d = ground[p.i] - p.z; if (Math.abs(d) > 8) issues.push({ s: p.s, x: S.x[p.i], z: S.z[p.i], type: 'pin', text: `The elevation held at ${Math.round(p.s)} m is ${Math.abs(d).toFixed(1)} m ${d > 0 ? 'below' : 'above'} the ground: a deep ${d > 0 ? 'cut' : 'fill'}` }); }
+    if (open) issues.push({ type: 'slope', text: `At ${open} of ${n} sections a side slope does not meet the terrain within ${C.maxDaylight || 60} m: a retaining structure, a steeper slope in rock, or another line` });
+    for (const p of pins) { const d = ground[p.i] - p.z; if (Math.abs(d) > 8) issues.push({ s: p.s, x: S.x[p.i], z: S.z[p.i], type: 'pin', text: `The elevation held at ${Math.round(p.s)} m is ${Math.abs(d).toFixed(1)} m ${d > 0 ? 'below' : 'above'} the terrain: a deep ${d > 0 ? 'cut' : 'fill'}` }); }
     if (minCrest < C.crestRadius * 0.9) issues.push({ type: 'crest', text: `A crest curve of ${Math.round(minCrest)} m radius (K ${(minCrest / 100).toFixed(1)}), sharper than ${C.crestRadius} m: a low trailer may ground` });
     if (minSag < C.sagRadius * 0.9) issues.push({ type: 'sag', text: `A sag curve of ${Math.round(minSag)} m radius (K ${(minSag / 100).toFixed(1)}), sharper than ${C.sagRadius} m: a blade or its tail may strike` });
     let minR = Infinity; for (const c of curves) { if (c.radius < minR) minR = c.radius; c.widening = Math.min(9, C.trailer * C.trailer / (2 * c.radius)); c.tailSwing = Math.sqrt(c.radius * c.radius + C.overhang * C.overhang) - c.radius;

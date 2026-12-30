@@ -135,12 +135,12 @@
   }
   /** What each tool does, in a line. */
   const TOOL_HINT = {
-    select: 'Select: click an object, drag it to move, drag empty ground for a box · right-drag turns the view',
+    select: 'Select: click an object, drag it to move, drag empty terrain for a box · right-drag turns the view',
     move: 'Move: drag the red arrow along X, the blue along Z, or the square or the object freely (G)', rotate: 'Turn: drag sideways to turn the selection (R)', scale: 'Resize: drag up or down (K)',
-    place: 'Place: click the ground to put down the asset in hand · Esc puts it away', scatter: 'Scatter: drag over the ground to brush the asset in hand · Shift + wheel sizes the brush',
-    erase: 'Erase: drag over the ground to take placed objects away',
-    sculpt: 'Terrain: drag over the ground to shape it · placed objects stay on it · Esc puts the brush down',
-    grass: 'Grass: drag over the ground to paint the grass type in hand · its options are beside the rail · Esc puts the brush down',
+    place: 'Place: click the terrain to put down the asset in hand · Esc puts it away', scatter: 'Scatter: drag over the terrain to brush the asset in hand · Shift + wheel sizes the brush',
+    erase: 'Erase: drag over the terrain to take placed objects away',
+    sculpt: 'Terrain: drag over the terrain to shape it · placed objects stay on it · Esc puts the brush down',
+    grass: 'Grass: drag over the terrain to paint the grass type in hand · its options are beside the rail · Esc puts the brush down',
     water: 'Water: dig a pond, or click along a stream’s course · the groundwater fills hollows below it · Esc puts it down',
   };
 
@@ -199,9 +199,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Edit' },
         tb('undo', 'undo', 'Undo', 'Undo (Ctrl+Z)'), tb('redo', 'redo', 'Redo', 'Redo (Ctrl+Shift+Z)'), tb('dup', 'copy', 'Duplicate', 'A copy of the selection 2 m aside (Ctrl+D)'), tb('del', 'trash', 'Delete', 'Delete the selection (Delete)', { cls: 'danger' }), tb('frame', 'frame', 'Frame', 'Bring the view round the selection, or the whole scene (F)')),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'View' },
-        tb('orbit', 'orbit', 'Orbit', 'Orbit round the scene (3)'), tb('fly', 'fly', 'Fly', 'Fly (2)'), tb('walk', 'walk', 'Walk', 'Walk on the ground (1)')),
+        tb('orbit', 'orbit', 'Orbit', 'Orbit round the scene (3)'), tb('fly', 'fly', 'Fly', 'Fly (2)'), tb('walk', 'walk', 'Walk', 'Walk on the terrain (1)')),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Site' },
-        tb('surface', 'surface', 'Surface', 'The ground’s surface: grass, moss, gravel, sand… or Grid only, and Show grid', { cls: 'menu' }), tb('ground', 'ground', 'Ground', 'The lie of the land: flat, rolling or hilly, and Shuffle', { cls: 'menu' }), tb('light', 'sun', 'Light', 'Time of day and lighting', { cls: 'menu' })),
+        tb('surface', 'surface', 'Surface', 'The terrain’s surface: grass, moss, gravel, sand… or Grid only, and Show grid', { cls: 'menu' }), tb('ground', 'ground', 'Terrain', 'The lie of the land: flat, rolling or hilly, and Shuffle', { cls: 'menu' }), tb('light', 'sun', 'Light', 'Time of day and lighting', { cls: 'menu' })),
       el('div', { class: 'ozse-grp', role: 'group', 'aria-label': 'Scene' },
         tb('save', 'save', 'Save', 'Save the scene now (it is also saved as it changes) · Ctrl+S'), tb('saveas', 'saveas', 'Save as', 'A copy of the scene under another name'), tb('open', 'open', 'Open', 'Open another scene, or start a new one'), tb('export', 'export', 'Export', 'Export the scene', { cls: 'menu' }),
         tb('studio', 'studio', 'Open in Studio', 'Hand this scene to Studio, with every tool (the project, camera, selection and undo are kept)', { cls: 'accent' }))),
@@ -213,10 +213,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       tb('select', 'cursor', 'Select', 'Select: tap or box-select objects (V)', { kbd: 'V' }), tb('move', 'move', 'Move', 'Move: drag an arrow along X or Z, or the square or the object freely (G) · tap again to put it down', { kbd: 'G' }),
       tb('rotate', 'turn', 'Turn', 'Turn the selection: drag sideways (R) · tap again to put it down', { kbd: 'R' }), tb('scale', 'size', 'Resize', 'Resize the selection: drag up or down (K) · tap again to put it down', { kbd: 'K' })),
     el('div', { class: 'ozse-rgrp', role: 'group', 'aria-label': 'Put down' },
-      tb('place', 'place', 'Place', 'Place: tap the ground to put down the asset in hand (P)', { kbd: 'P' }), tb('scatter', 'brush', 'Scatter', 'Scatter brush: drag to brush many of the asset in hand (B)', { kbd: 'B' }), tb('erase', 'eraser', 'Erase', 'Erase brush: drag to take placed objects away (N)', { kbd: 'N' }),
+      tb('place', 'place', 'Place', 'Place: tap the terrain to put down the asset in hand (P)', { kbd: 'P' }), tb('scatter', 'brush', 'Scatter', 'Scatter brush: drag to brush many of the asset in hand (B)', { kbd: 'B' }), tb('erase', 'eraser', 'Erase', 'Erase brush: drag to take placed objects away (N)', { kbd: 'N' }),
       tb('grass', 'grass', 'Grass', 'Grass brush: drag to paint grass, choosing its type, density and height (T) · tap again to put it down', { kbd: 'T' })),
-    el('div', { class: 'ozse-rgrp', role: 'group', 'aria-label': 'Shape the ground' },
-      tb('sculpt', 'sculpt', 'Terrain', 'Terrain: raise, lower, smooth, flatten, level or roughen the ground with a brush'), tb('water', 'water', 'Water', 'Water: dig ponds, draw streams, and set the groundwater')));
+    el('div', { class: 'ozse-rgrp', role: 'group', 'aria-label': 'Shape the terrain' },
+      tb('sculpt', 'sculpt', 'Terrain', 'Terrain: raise, lower, smooth, flatten, level or roughen the terrain with a brush'), tb('water', 'water', 'Water', 'Water: dig ponds, draw streams, and set the groundwater')));
 
   // The asset shelf along the bottom of the view (TreeGen's Asset Library panel): categories, search, big pictures.
   const shelf = el('section', { class: 'ozse-shelf', 'aria-label': 'Assets' },
@@ -255,7 +255,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       el('button', { type: 'button', class: 'ozse-vb', 'data-view': 'top', title: 'Look straight down on the scene', text: 'Top' }),
       el('button', { type: 'button', class: 'ozse-vb', 'data-view': 'persp', title: 'A three-quarter view from above', text: '3D' }),
       el('button', { type: 'button', class: 'ozse-vb', 'data-view': 'grid', title: 'Show grid: lines every 1 m and 10 m over the surface', 'aria-pressed': 'false', html: I('<path d="M4 9h16M4 15h16M9 4v16M15 4v16"/>', 15) }),
-      el('button', { type: 'button', class: 'ozse-vb', 'data-view': 'block', title: 'Block model: the scene as a block cut out of the ground, on a plain backdrop', 'aria-pressed': 'false', html: I('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', 15) })));
+      el('button', { type: 'button', class: 'ozse-vb', 'data-view': 'block', title: 'Block model: the scene as a block cut out of the terrain, on a plain backdrop', 'aria-pressed': 'false', html: I('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>', 15) })));
 
   const opts = el('div', { id: 'ozseOpts', class: 'ozse-opts', hidden: true, role: 'group', 'aria-label': 'Brush' });
   const status = el('footer', { class: 'ozse-status', role: 'status' }, el('span', { id: 'ozseStatus' }), el('span', { id: 'ozseHint', class: 'ozse-hint' }));
@@ -378,7 +378,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     setTimeout(() => { const Ld = LAND(); if (!Ld || !SE.on) return; const plan = Ld.applyTemplate(t.id, t.seed); if (!plan) return;
       const P = PJ(), p = P && P.current(); if (p) { p.meta = { ...(p.meta || {}), ground: plan.ground, block: true, template: plan.id }; P.touch(); }
       applyGround(); setLight(plan.light); renderAll(); renderView(); frameBlock();
-      toast((Ld.core.templateOf(plan.id) || { name: 'Template' }).name + ' · a start to build on: Ground, Water, Surface and Light change any of it');
+      toast((Ld.core.templateOf(plan.id) || { name: 'Template' }).name + ' · a start to build on: Terrain, Water, Surface and Light change any of it');
       setTimeout(() => { save(true); }, 1500);
     }, 500);
   }
@@ -393,7 +393,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Lay the same objects on flat or gently rolling ground (a site of its own: a project is its terrain's). */
   async function setRelief(r) {
     const site = siteOf(), now = site && site.landform === 'gentle' ? 'gentle' : 'flat'; if (r === now) return;
-    if (!site) { toast('The ground of this project is not an empty site: open it in Studio to shape it'); return; }
+    if (!site) { toast('The terrain of this project is not an empty site: open it in Studio to shape it'); return; }
     const P = PJ(), cur = P && P.current(); await save(true); SE.carry = capture();
     return newScene({ name: (cur && cur.name ? cur.name : 'Scene') + (r === 'gentle' ? ' (rolling)' : ' (flat)'), size: Math.round(S.width), relief: r });
   }
@@ -415,8 +415,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Block model: the scene drawn as a block cut out of the ground on a plain backdrop (blockmodel.js), kept with the scene (project.meta.block). */
   const blockOn = () => { const p = PJ() && PJ().current(); return !!(p && p.meta && p.meta.block); };
   function setBlock(on, quiet) { const P = PJ(), p = P && P.current(); if (!p) return; on = on == null ? !blockOn() : !!on; p.meta = { ...(p.meta || {}) }; if (on) p.meta.block = true; else delete p.meta.block; P.touch(); applyGround(); renderView(); later();
-    if (!quiet) toast(on ? 'Block model · the scene as a block cut out of the ground' : 'The scene in its country, under its sky'); }
-  function setGround(id) { const P = PJ(), p = P && P.current(); if (!p) return; p.meta = { ...(p.meta || {}), ground: id }; P.touch(); applyGround(); later(); toast('Ground: ' + (C.GROUNDS.find((g) => g.id === id) || { name: id }).name); }
+    if (!quiet) toast(on ? 'Block model · the scene as a block cut out of the terrain' : 'The scene in its country, under its sky'); }
+  function setGround(id) { const P = PJ(), p = P && P.current(); if (!p) return; p.meta = { ...(p.meta || {}), ground: id }; P.touch(); applyGround(); later(); toast('Terrain: ' + (C.GROUNDS.find((g) => g.id === id) || { name: id }).name); }
   // A project that is not a scene gets the engine's own ground back.
   window.addEventListener('ozone-project', (e) => { if (!e.detail || e.detail.reason !== 'open') return; setTimeout(() => { const p = PJ() && PJ().current(); if (typeof S !== 'undefined' && !(p && p.meta && p.meta.grid)) S.gridLines = false; if (!(p && p.meta && p.meta.ground) && groundNow !== 'grass' && typeof setGroundLayer === 'function') { groundNow = 'grass'; if (typeof S !== 'undefined') { S.groundGrid = false; S.gridLines = false; } try { setGroundLayer(GROUND_LAYER, null); } catch (err) { /* */ } } }, 50); });
 
@@ -441,7 +441,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Take a tool up: select, move, rotate, scale, place, scatter, erase. */
   function useTool(t) {
     const so = SO(), E = T(); if (!so || !E.setTool) return;
-    if (landTool(t)) { if (!LAND()) { toast('Shaping the ground did not load'); return; } if (so.disarm) so.disarm(); if (so.setErase) so.setErase(false); if (E.activeTool() !== 'select') E.setTool('select'); if (so.setMode) so.setMode('select');
+    if (landTool(t)) { if (!LAND()) { toast('Shaping the terrain did not load'); return; } if (so.disarm) so.disarm(); if (so.setErase) so.setErase(false); if (E.activeTool() !== 'select') E.setTool('select'); if (so.setMode) so.setMode('select');
       if (!LAND().begin(t)) return; SE.tool = t; renderTools(); renderOpts(); hint(); return; }
     if (LAND() && LAND().tool()) LAND().end();
     const want = t === 'erase' ? 'scatter' : t === 'move' || t === 'rotate' || t === 'scale' ? 'select' : t;
@@ -451,7 +451,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (t === 'select' || t === 'move' || t === 'rotate' || t === 'scale') { if (so.setMode) so.setMode(t); }
     if (t === 'place' && SE.asset && so.armed && so.armed() !== SE.asset) so.arm(SE.asset);
     if (t === 'scatter') brushApply(true);
-    if (t === 'grass') { if (!window.GrassPaint) { toast('The grass brush did not load'); return useTool('select'); } if (typeof S !== 'undefined' && (S.groundGrid || S.bare)) toast('Grass is not drawn on this ground surface: pick a ground under Surface to see it'); }
+    if (t === 'grass') { if (!window.GrassPaint) { toast('The grass brush did not load'); return useTool('select'); } if (typeof S !== 'undefined' && (S.groundGrid || S.bare)) toast('Grass is not drawn on this ground surface: pick one under Surface to see it'); }
     SE.tool = t; renderTools(); renderOpts(); hint();
   }
   /** Take an asset in hand: Place it, or (with the scatter brush in hand) brush it; `add` puts it in the brush's mix. */
@@ -731,7 +731,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /** Put an asset down at a point of the screen (client pixels). → its id, or null off the ground. */
   function dropAt(id, cx, cy) {
     const so = SO(); if (!so || typeof groundAt !== 'function') return null; const r = world.getBoundingClientRect(), g = groundAt((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2);
-    if (!g) { toast('Drop it on the ground'); return null; } SE.asset = id; keep(); const made = so.place(id, g[0], g[1], { jitter: true }); renderPalSel(); return made;
+    if (!g) { toast('Drop it on the terrain'); return null; } SE.asset = id; keep(); const made = so.place(id, g[0], g[1], { jitter: true }); renderPalSel(); return made;
   }
 
   /* ---------------------------------------------------------------- the brush's options, over the view */
@@ -746,7 +746,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function renderOpts() {
     if (SE.tool === 'grass' && SE.on && brushBox()) { lendBrush(true); opts.hidden = false; opts.classList.add('grass'); opts.classList.remove('land');
       for (const n of [...opts.children]) if (n !== brushBox()) n.remove();
-      opts.prepend(el('div', { class: 'ozse-opts-h' }, el('b', { text: 'GRASS BRUSH' }), el('small', { text: 'drag over the ground · Ctrl+Z undoes a stroke' })));
+      opts.prepend(el('div', { class: 'ozse-opts-h' }, el('b', { text: 'GRASS BRUSH' }), el('small', { text: 'drag over the terrain · Ctrl+Z undoes a stroke' })));
       return; }
     lendBrush(false); opts.classList.remove('grass');
     if (landTool(SE.tool) && SE.on && LAND()) { opts.hidden = false; opts.classList.add('land'); LAND().render(opts); return; } opts.classList.remove('land');
@@ -768,7 +768,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   function renderTree() {
     const so = SO(), core = window.OzoneSceneCore; if (!so || !core) return; const list = so.list(), sel = new Set(so.selection()), groups = core.groupsOf(list, SE.outQ), tree = q('ozseTree');
     q('ozseOutN').textContent = list.length ? list.length.toLocaleString() : '';
-    if (!list.length) { tree.innerHTML = '<p class="ozse-none">Nothing placed yet. Tap an asset on the shelf under the view and tap the ground, drag one onto the view, or brush many with Scatter.</p>'; return; }
+    if (!list.length) { tree.innerHTML = '<p class="ozse-none">Nothing placed yet. Tap an asset on the shelf under the view and tap the terrain, drag one onto the view, or brush many with Scatter.</p>'; return; }
     if (!groups.length) { tree.innerHTML = '<p class="ozse-none">Nothing placed matches.</p>'; return; }
     const eye = (hid, what, k) => `<button type="button" class="ozse-eye${hid === 'some' ? ' mixed' : ''}" data-eye="${k}" aria-pressed="${hid === 'all' ? 'false' : 'true'}" title="${hid === 'all' ? 'Show' : 'Hide'} ${esc(what)}" aria-label="${hid === 'all' ? 'Show' : 'Hide'} ${esc(what)}">${icon(hid === 'all' ? 'eyeOff' : 'eye', 15)}</button>`;
     let h = '';
@@ -841,7 +841,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       <label class="ozse-fld">Surface <select data-s="ground" aria-label="Ground surface">${C.GROUNDS.map((g) => opt(g.id, g.name, g.id === f.ground)).join('')}</select></label>
       <label class="ozse-chk"><input type="checkbox" data-s="grid"${f.grid ? ' checked' : ''} /> Show grid <small>lines every 1 m and 10 m over the surface</small></label>`;
     const gwOn = f.gw != null, GR = f.land ? LAND().core.GW_RANGE : null;
-    const water = !f.land ? '<p class="ozse-none">Water needs the ground tools, which did not load.</p>'
+    const water = !f.land ? '<p class="ozse-none">Water needs the terrain tools, which did not load.</p>'
       : `<label class="ozse-chk"><input type="checkbox" data-s="gwon"${gwOn ? ' checked' : ''} /> Groundwater <small>${gwOn ? 'every hollow below the level fills' : 'off: only dug ponds and streams hold water'}</small></label>
       ${gwOn ? `<label class="ozse-opt"><span>Level</span><input type="range" data-s="gw" min="${GR.min}" max="${GR.max}" step="${GR.step}" value="${f.gw}" /><output>${(+f.gw).toFixed(1)} m</output></label>` : ''}
       <div class="ozse-kv"><span>Ponds</span><b>${f.ponds || 'none'}</b></div><div class="ozse-kv"><span>Streams</span><b>${f.streams || 'none'}</b></div>
@@ -849,7 +849,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const light = `<label class="ozse-opt"><span>Hour</span><input type="range" data-s="hour" min="0" max="24" step="0.5" value="${f.hour}" /><output>${C.hourText(f.hour)}</output></label>
       <div class="ozse-seg">${C.LIGHTS.map((L) => `<button type="button" data-light="${L.id}" class="${f.sky === L.sky && (L.hour == null || Math.abs(f.hour - L.hour) < 0.3) ? 'on' : ''}" title="${esc(L.name + (L.hour != null ? ' · ' + C.hourText(L.hour) : ''))}">${esc(L.name)}</button>`).join('')}</div>`;
     box.innerHTML = `<div class="ozse-sec-head"><h3>Inspector</h3><small>the scene · nothing selected</small><button type="button" class="ozse-fold" data-fold="insp" title="Fold the inspector away" aria-label="Fold the inspector away">${icon('chev', 15)}</button></div>
-      <p class="ozse-none">Tap an object in the view or the outliner to inspect it; drag empty ground for a box; Ctrl+A takes them all.</p>
+      <p class="ozse-none">Tap an object in the view or the outliner to inspect it; drag empty terrain for a box; Ctrl+A takes them all.</p>
       ${sec('terrain', 'Terrain', reliefTxt, terrain)}${sec('water', 'Water', gwOn ? 'groundwater ' + (+f.gw).toFixed(1) + ' m' : f.ponds + f.streams ? f.ponds + ' ponds · ' + f.streams + ' streams' : 'none yet', water)}${sec('light', 'Light', C.hourText(f.hour), light)}
       <div class="ozse-scene-acts"><button type="button" class="ozh-btn ghost" data-do="studio">Open in Studio</button></div>`;
   }

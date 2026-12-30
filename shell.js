@@ -17,9 +17,9 @@
   'use strict';
   /** The three primary environments, in the order the Home screen shows them. */
   const ENVIRONMENTS = [
-    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated ground, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
+    { id: 'studio', name: 'Studio', tag: 'Design and create', about: 'Landscape editing and simulation on real LiDAR terrain, generated terrain, or a place brought in from an island or a planet.', actions: [['new', 'New Project'], ['open', 'Open Project']] },
     { id: 'island', name: 'Island', tag: 'Generate and explore', about: 'Islands and archipelagos made from a seed: coasts, rivers, forests and settlements to walk, drive and fly.', actions: [['new', 'New Island'], ['resume', 'Resume']], },
-    { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the ground underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
+    { id: 'planet', name: 'Planet', tag: 'Discover entire worlds', about: 'Procedural planets, from orbit down to the terrain underfoot — then land anywhere and open that place in Studio.', actions: [['new', 'New Planet'], ['resume', 'Resume']] },
   ];
   /** The second tier of Home: the tools that make and arrange what the three environments draw. Each is a resource that
    *  registers itself (register(), below: assetlib.js, sceneeditor.js, wetlandscene.js); this is how Home shows it — a picture of the tool
@@ -27,7 +27,7 @@
   const HOME_TOOLS = [
     { id: 'veglab', name: 'Vegetation Lab', tag: 'Grow and tune plants', about: 'Trees, shrubs and ferns: architecture, foliage, growth stage and levels of detail — saved to the library.', action: 'Open Lab', pic: 'brand/home/lab.webp' },
     { id: 'terrainlab', name: 'Terrain Lab', tag: 'Erosion-based landscapes', about: 'Noise worn down by rivers, rain and slumping: previewed in 3D, exported as heightmaps or opened in Studio.', action: 'Open Lab', pic: 'brand/home/terrainlab.webp' },
-    { id: 'city', name: 'City Creator', tag: 'Streets, periods and land use', about: 'A city on its own ground: six starting cities, street plans, architecture periods and land use — then walk, drive or fly it.', action: 'Open City Creator', act: 'island:city', pic: 'brand/home/city.webp' },
+    { id: 'city', name: 'City Creator', tag: 'Streets, periods and land use', about: 'A city on its own terrain: six starting cities, street plans, architecture periods and land use — then walk, drive or fly it.', action: 'Open City Creator', act: 'island:city', pic: 'brand/home/city.webp' },
     { id: 'assets', name: 'Asset Library', tag: 'Everything the engine draws', about: 'Plants, stones, structures, vehicles, skies and your own models, with previews and details.', action: 'Browse', pic: 'brand/home/assets.webp' },
     { id: 'scene', name: 'Scene Editor', tag: 'Arrange a scene by hand', about: 'An empty site and every asset in a palette: place, brush, move, turn, resize, light and save.', action: 'Open Scene Editor', more: 'New scene', pic: 'brand/home/scene.webp' },
     { id: 'wetland', name: 'Wetland Scene', tag: 'Shape a marsh, a bog or a pond', about: 'A finished wetland to play with: raise the water and the plants follow, from neat to wild and dense to open.', action: 'Open Wetland Scene', more: 'New wetland', pic: 'brand/home/wetland.webp' },
@@ -46,7 +46,7 @@
   /* ---------------------------------------------------------------------------------------- recents and worlds */
   /** What a project's terrain is, from its source id: 'demo', 'island', 'generated', 'planet', 'real' or 'file'. */
   const kindOfSource = (s) => (!s ? 'file' : s === 'demo' ? 'demo' : /^proc:island:/.test(s) ? 'island' : /^proc:/.test(s) ? 'generated' : /^planet:/.test(s) ? 'planet' : /^hrdem|^nrcan|^real|^auto|^dtm|^dsm/i.test(s) ? 'real' : 'file');
-  const KIND_LABEL = { demo: 'Demonstration terrain', island: 'Square of an island', generated: 'Generated ground', planet: 'Square of a planet', real: 'LiDAR terrain', file: 'Imported terrain' };
+  const KIND_LABEL = { demo: 'Demonstration terrain', island: 'Square of an island', generated: 'Generated terrain', planet: 'Square of a planet', real: 'LiDAR terrain', file: 'Imported terrain' };
   const km = (m) => (m >= 1000 ? +(m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
   const stable = (o) => JSON.stringify(o, Object.keys(o || {}).sort());
   /** An island without the Studio square placed on it: two squares of one island are the same world. */
@@ -113,10 +113,10 @@
   const ALWAYS = ['home', 'project'];
   const DESIGN_ENVS = [
     { id: 'explore', name: 'Explore', about: 'The landscape alone: walk, drive, fly and look, with the tools put away.', tabs: [], icon: 'compass' },
-    { id: 'terrain', name: 'Terrain', about: 'Sculpting, grading and earthworks, relief display, the ground’s surface and materials.', tabs: ['terrain', 'design:earthworks'], icon: 'terrain' },
+    { id: 'terrain', name: 'Terrain', about: 'Sculpting, grading and earthworks, relief display, the terrain’s surface and materials.', tabs: ['terrain', 'design:earthworks'], icon: 'terrain' },
     { id: 'hydrology', name: 'Hydrology', about: 'Drainage, watercourses, lakes and ponds, wet areas, flooding and the Water Lab.', tabs: ['water', 'design:watercourse', 'design:waterbody'], icon: 'water' },
     { id: 'vegetation', name: 'Vegetation', about: 'Forests, plant communities, biomes, grass and ground cover.', tabs: ['vegetation', 'design:biomes'], icon: 'fern' },
-    { id: 'geology', name: 'Geology', about: 'Outcrops, cliffs, boulders and formations, placed and shaped on the ground.', tabs: ['design:geology'], icon: 'rock' },
+    { id: 'geology', name: 'Geology', about: 'Outcrops, cliffs, boulders and formations, placed and shaped on the terrain.', tabs: ['design:geology'], icon: 'rock' },
     { id: 'atmosphere', name: 'Atmosphere', about: 'Skies, light, weather, clouds, haze and the time of day.', tabs: ['atmosphere'], icon: 'sun' },
     { id: 'infrastructure', name: 'Infrastructure', about: 'Roads and trails, with their cut and fill, and mapped buildings.', tabs: ['design:road'], icon: 'road' },
     { id: 'objects', name: 'Objects', about: 'Placing, scattering and arranging individual models from the asset browser.', tabs: ['vegetation'], icon: 'cube', dock: 'bottom', tab: 'home' },
@@ -187,7 +187,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const m = $('mapPicker'); if (!m || !ML()) return; m.dataset.env = env; hideHome(); if (env === 'studio') chooserDue = true;
     await ML().open({ start: true, ...(opts || {}) }); if (window.OzoneProcUI) OzoneProcUI.show(src);
     const t = $('mpTitle'), e = $('mpEyebrow');
-    if (e) e.textContent = 'OZONE / ' + env.toUpperCase(); if (t) t.textContent = env === 'island' ? 'Generate an island or coastal city' : env === 'planet' ? 'Make a planet, then explore it' : 'New project: choose the ground';
+    if (e) e.textContent = 'OZONE / ' + env.toUpperCase(); if (t) t.textContent = env === 'island' ? 'Generate an island or coastal city' : env === 'planet' ? 'Make a planet, then explore it' : 'New project: choose the terrain';
   }
   const ACT = {
     'studio:new': () => studioStart(),
@@ -232,7 +232,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
       });
       startBox = el('div', { id: 'ozStudioStart', class: 'oz-ss', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ozSsTitle', hidden: true },
         el('div', { class: 'oz-ss-card' },
-          el('div', { class: 'oz-ss-head' }, el('div', {}, el('div', { class: 'oz-ss-eyebrow', text: 'OZONE / STUDIO · NEW PROJECT' }), el('h2', { id: 'ozSsTitle', text: 'Where does the ground come from?' })),
+          el('div', { class: 'oz-ss-head' }, el('div', {}, el('div', { class: 'oz-ss-eyebrow', text: 'OZONE / STUDIO · NEW PROJECT' }), el('h2', { id: 'ozSsTitle', text: 'Where does the terrain come from?' })),
             el('button', { type: 'button', class: 'oz-ss-x', 'aria-label': 'Back to Home', title: 'Back to Home', text: '×', onclick: () => { shut(); showHome(); } })),
           el('div', { class: 'oz-ss-size' }, el('span', { text: 'Area of interest' }), sizeRow, el('small', { text: 'A square this many metres a side, for either kind of ground.' })),
           el('div', { class: 'oz-ss-choices' },

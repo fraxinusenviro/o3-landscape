@@ -30,7 +30,7 @@
     { id: 'infrastructure', name: 'Infrastructure', about: 'Built things at their real size' },
     { id: 'vehicles', name: 'Vehicles', about: 'Trucks, ATVs and other vehicles' },
     { id: 'characters', name: 'Characters and fauna', about: 'Animated characters and wildlife' },
-    { id: 'materials', name: 'Ground materials', about: 'The photographs the ground and the roads are surfaced with' },
+    { id: 'materials', name: 'Ground materials', about: 'The photographs the terrain and the roads are surfaced with' },
     { id: 'environment', name: 'Environmental presets', about: 'Atmospheres, weather and lighting' },
     { id: 'assemblies', name: 'Landscape assemblies', about: 'Plant communities and other reusable combinations' },
   ];
@@ -429,7 +429,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     }
     row('Source', e.source); row('Licence', e.licence); row('File', e.file); if (e.imported) { row('File size', A.fmtBytes(e.bytes)); row('Brought in', e.imported.added ? new Date(e.imported.added).toLocaleDateString() : ''); row('In Studio', SESSION.has(e.imported.id) ? 'in the Models list (Imported models)' : engine() ? 'not read this session' : ''); }
     if (e.species && Array.isArray(e.species)) row('Species', e.species.length + ' in its canopy, understorey and ground layer');
-    if (window.OzoneScene && OzoneScene.placeFromLibrary && OzoneScene.placeable(e.id)) acts.append(el('button', { type: 'button', class: 'ozh-btn', title: 'Close the library and click the ground in Studio to place this (sceneobjects.js)', onclick: () => OzoneScene.placeFromLibrary(e.id), text: 'Place in Studio' }));
+    if (window.OzoneScene && OzoneScene.placeFromLibrary && OzoneScene.placeable(e.id)) acts.append(el('button', { type: 'button', class: 'ozh-btn', title: 'Close the library and click the terrain in Studio to place this (sceneobjects.js)', onclick: () => OzoneScene.placeFromLibrary(e.id), text: 'Place in Studio' }));
     if (e.lab === 'veglab' && window.VegApp) acts.append(el('button', { type: 'button', class: 'ozh-btn', onclick: () => editInLab(e), text: 'Edit in Lab' }));
     if (e.type === 'procedural') acts.append(el('button', { type: 'button', class: 'ozh-btn ghost', title: 'Keep a copy of this species as a definition of your own, to change in the Lab', onclick: () => { const d = saveDefinition({ name: e.name + ' (mine)', latin: e.latin, lab: 'veglab', preset: { kind: e.kind, species: e.species, stage: 'mature', form: e.kind === 'tree' ? 'forest' : undefined, seed: 7, overrides: {} } }); F.sel = 'def:' + d.id; refresh(); toast(`“${d.name}” added to your definitions`); }, text: 'Duplicate' }));
     let extra = null;

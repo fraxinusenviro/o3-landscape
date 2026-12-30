@@ -145,9 +145,9 @@ void main(){vec2 p=vWorld.xz;
     const el = document.getElementById('surroundNote'); if (!el) return; const now = performance.now(); if (now - noteAt < 700) return; noteAt = now;
     let s;
     if (!SURROUND.on) s = 'Off: the terrain ends at the edge of the square.';
-    else if (!P) s = S.source === 'demo' ? '' : 'Not available: an imported file says nothing about the ground round it.';
+    else if (!P) s = S.source === 'demo' ? '' : 'Not available: an imported file says nothing about the terrain round it.';
     else { const n = SURROUND.want.length, km = (R.reach(S.width, S.depth, levels()) / 1000).toFixed(1);
-      s = (SURROUND.ready + SURROUND.empty < n ? `Loading the ground round the square from ${P.name}: ${SURROUND.ready + SURROUND.empty} of ${n} tiles` : `Ground out to about ${km} km from ${P.name} (${SURROUND.ready} tiles)`)
+      s = (SURROUND.ready + SURROUND.empty < n ? `Loading the terrain round the square from ${P.name}: ${SURROUND.ready + SURROUND.empty} of ${n} tiles` : `Ground out to about ${km} km from ${P.name} (${SURROUND.ready} tiles)`)
         + (SURROUND.empty ? ` · ${SURROUND.empty} with no coverage, left out` : '') + (SURROUND.failed ? ` · ${SURROUND.failed} could not be read` : '') + '. To look at only: nothing grows or is analysed there.'; }
     if (s !== SURROUND.note) { SURROUND.note = s; el.textContent = s; }
   }

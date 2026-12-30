@@ -21,11 +21,11 @@
   <header id="bar">
     <a class="brand" href="./" title="Back to OZONE"><b>OZONE</b><span>Wind Farm Simulator</span></a>
     <span id="siteName"></span>
-    <label class="pick">Map <select id="overlay" title="What is drawn on the ground">
+    <label class="pick">Map <select id="overlay" title="What is drawn on the terrain">
       <option value="plan">Constraints and buildable land</option><option value="resource">Wind resource</option><option value="wakes">Wakes, prevailing wind</option>
       <option value="noise">Noise</option><option value="vis">Visibility</option><option value="slope">Slope</option><option value="none">Ground only</option></select></label>
     <div class="seg" role="group" aria-label="View"><button id="vHome" type="button">3D</button><button id="vPlan" type="button">Plan</button></div>
-    <button id="vExplore" type="button" title="Walk, drive or fly through the site with its machines, tracks and pads, in the renderer the islands and cities are explored in">Explore on the ground</button>
+    <button id="vExplore" type="button" title="Walk, drive or fly through the site with its machines, tracks and pads, in the renderer the islands and cities are explored in">Explore the site</button>
     <label class="chk"><input id="tTrees" type="checkbox" checked /> Forest</label>
     <label class="chk"><input id="tLabels" type="checkbox" checked /> Labels</label>
     <label class="chk"><input id="tContours" type="checkbox" checked /> Contours</label>
@@ -183,7 +183,7 @@
       <div id="npB" hidden>
         <dl id="npFacts" class="tot"></dl>
         <label>Vertical exaggeration <input id="npExag" type="range" min="1" max="5" step="0.5" value="1" /> <b id="npExagV">1×</b></label>
-        <p class="hint">Drag the terrain to turn it, wheel to zoom. Exaggeration only changes how the ground is drawn.</p>
+        <p class="hint">Drag the terrain to turn it, wheel to zoom. Exaggeration only changes how the terrain is drawn.</p>
         <footer><button id="npBack" type="button">Choose another area</button><span class="grow"></span><button id="npNext" class="primary" type="button">Continue</button></footer>
       </div>
 

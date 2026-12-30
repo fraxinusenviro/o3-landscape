@@ -5,7 +5,7 @@
  * operations, kept per terrain in this browser and in the project file (project.js LEGACY earthworks), replayed from the site the
  * same way every time, and the mesh, walking and placement read it as they read any design. The brushes are sculpt.js's (raise,
  * lower, smooth, flatten; level is flatten to a typed height; roughen is its `noise` dab). A stream is its `channel` operation.
- * The relief (Ground ▸ Shuffle) is its `relief` operation, kept FIRST in the list, so the swells change under the sculpting,
+ * The relief (Terrain ▸ Shuffle) is its `relief` operation, kept FIRST in the list, so the swells change under the sculpting,
  * which stays layered on top. Water is water.js's surface: this file gives it levels (window.sceneWaterLevels) — the groundwater,
  * the ponds and the streams — and water.js draws them, keeps vegetation out of them and answers waterDepthAt for the scatter brush.
  *
@@ -26,12 +26,12 @@
 
   /* ------------------------------------------------------------------------------------------------ the sculpting brushes */
   const SCULPT = [
-    { id: 'raise', name: 'Raise', about: 'Build the ground up where you drag', mode: 'raise' },
-    { id: 'lower', name: 'Lower', about: 'Take the ground down where you drag', mode: 'lower' },
+    { id: 'raise', name: 'Raise', about: 'Build the terrain up where you drag', mode: 'raise' },
+    { id: 'lower', name: 'Lower', about: 'Take the terrain down where you drag', mode: 'lower' },
     { id: 'smooth', name: 'Smooth', about: 'Soften bumps and steps', mode: 'smooth' },
     { id: 'flatten', name: 'Flatten', about: 'Level to the height under the brush where the stroke starts', mode: 'flatten' },
     { id: 'level', name: 'Level', about: 'Level to the height typed below', mode: 'flatten' },
-    { id: 'noise', name: 'Roughen', about: 'Break the ground up into small lumps and hollows', mode: 'noise' },
+    { id: 'noise', name: 'Roughen', about: 'Break the terrain up into small lumps and hollows', mode: 'noise' },
   ];
   const SCULPT_DEF = { brush: 'raise', radius: 6, strength: 40, falloff: 60, level: 20 };
   function normSculpt(o) {
@@ -308,7 +308,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   /* ---------------------------------------------------------------- the tools: Terrain (sculpt) and Water */
   const usable = () => { const E = EW(); return !!(E && E.state && SC() && typeof S !== 'undefined'); };
   function begin(tool) {
-    if (!usable()) { toast('Shaping the ground needs Studio’s earthworks, which did not load'); return false; }
+    if (!usable()) { toast('Shaping the terrain needs Studio’s earthworks, which did not load'); return false; }
     L.tool = tool; const E = EW(); L.draft = [];
     if (tool === 'water' && L.water.mode === 'stream') { if (E.state.open) E.show(false); }
     else { if (!(E.state.open && E.state.free)) E.freeSculpt(true); if (E.isClean && !E.isClean()) E.clean(true); applyBrush(); }
@@ -367,7 +367,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   function removeWater(kind, id) { const pre = snap(), Ld = land(); Ld[kind] = Ld[kind].filter((x) => x.id !== id); setLand(Ld); record(pre, kind === 'ponds' ? 'Remove a pond' : 'Remove a stream'); changed(false); }
 
-  /* ---------------------------------------------------------------- the relief: Ground ▸ Shuffle */
+  /* ---------------------------------------------------------------- the relief: Terrain ▸ Shuffle */
   function relief() { return C.reliefOf(opsNow()) || { amp: 0, size: 120, seed: 1 }; }
   function setRelief(r, label) {
     if (!usable()) { toast('The relief needs Studio’s earthworks, which did not load'); return false; } const E = EW(); if (E.bind) E.bind(); const pre = snap(), R = C.normRelief({ ...relief(), ...r });
@@ -387,7 +387,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     if (JSON.stringify(next.map((o) => [o.type, o.params])) === JSON.stringify(opsNow().map((o) => [o.type, o.params]))) return false;
     E.setOps(next); E.state.undo.pop(); record(pre, label || 'Landform'); changed(true); return true;
   }
-  /** Another seed for the landform there is (Ground ▸ Shuffle the landform). */
+  /** Another seed for the landform there is (Terrain ▸ Shuffle the landform). */
   const shuffleForm = () => { const F = form(); return F ? setForm({ seed: C.reseed(F.seed) }, 'Shuffle the landform') : false; };
   /** Lay a template (C.TEMPLATES) on the site that is open: its landform, relief and water, in one undo step. What was sculpted
    *  stays, layered on top. → the plan (C.templatePlan), whose ground and light sceneeditor.js then sets, or null. */
@@ -404,10 +404,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     L.box = box; if (!L.tool) return;
     if (L.tool === 'sculpt') {
       const B = L.sculpt;
-      box.innerHTML = `<div class="ozse-opts-h"><b>TERRAIN</b><small>drag on the ground · one undo step a stroke · objects stay on the ground</small></div>
+      box.innerHTML = `<div class="ozse-opts-h"><b>TERRAIN</b><small>drag on the terrain · one undo step a stroke · objects stay on the terrain</small></div>
         <div class="ozse-seg" role="radiogroup" aria-label="Brush">${C.SCULPT.map((s) => `<button type="button" role="radio" aria-checked="${s.id === B.brush}" class="${s.id === B.brush ? 'on' : ''}" data-lb="${s.id}" title="${esc(s.about)}">${esc(s.name)}</button>`).join('')}</div>`
-        + rng('Radius', 'radius', 1, 60, 0.5, B.radius, ' m', 'The brush’s radius') + rng('Strength', 'strength', 1, 100, 1, B.strength, ' %', 'How much a pass changes the ground') + rng('Falloff', 'falloff', 0, 100, 5, B.falloff, ' %', 'How softly the brush’s edge blends')
-        + (B.brush === 'level' ? `<label class="ozse-opt two"><span>Level to</span><input type="number" data-l="level" step="0.1" value="${B.level}" /><em>m</em><button type="button" class="ozse-mini" data-la="here" title="The height of the ground at the middle of the view">Here</button></label>` : '');
+        + rng('Radius', 'radius', 1, 60, 0.5, B.radius, ' m', 'The brush’s radius') + rng('Strength', 'strength', 1, 100, 1, B.strength, ' %', 'How much a pass changes the terrain') + rng('Falloff', 'falloff', 0, 100, 5, B.falloff, ' %', 'How softly the brush’s edge blends')
+        + (B.brush === 'level' ? `<label class="ozse-opt two"><span>Level to</span><input type="number" data-l="level" step="0.1" value="${B.level}" /><em>m</em><button type="button" class="ozse-mini" data-la="here" title="The height of the terrain at the middle of the view">Here</button></label>` : '');
       return;
     }
     const W = L.water, Ld = land(), info = L.info, gwOn = Ld.gw != null;

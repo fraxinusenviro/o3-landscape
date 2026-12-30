@@ -22,8 +22,8 @@ still opens with its own settings.
 | **Forest** | Which way the forest leans where the site does not decide it: the Acadian mix, more conifer, or more hardwood |
 | **Plants** | How the world is planted: *over the whole square* (the procedural forest), *around you, as you move* (plant communities, streamed), or *Auto* — the whole square up to 1.2 km, around you beyond |
 
-**What the extent can be.** The world itself has no edge: its ground is one function of position, so any square can be cut
-from it and the ground carries on beyond the square to the horizon (`surround.js`), lakes and sea included. Features are
+**What the extent can be.** The world itself has no edge: its terrain is one function of position, so any square can be cut
+from it and the terrain carries on beyond the square to the horizon (`surround.js`), lakes and sea included. Features are
 sized in metres, so a larger square shows more country rather than the same hills stretched. What bounds the *worked*
 square is the engine, exactly as for real terrain:
 
@@ -50,13 +50,13 @@ far off** — mottled crowns, darker where the stand is conifer — coming in ov
 sedges and other small ground plants are still scattered over the whole square from their own budgets, so they are thinner
 on a large world. *Plants* in the pane overrides the choice either way, and the Vegetation tab changes it afterwards.
 
-**How it is made.** *The ground* is seeded gradient noise: broad swells, hills, ridges and incised valleys, with a metre of
+**How it is made.** *The terrain* is seeded gradient noise: broad swells, hills, ridges and incised valleys, with a metre of
 pit-and-mound on top. *Standing water* has one level: ground below it is lake or sea bed, shelving from a gently graded
 shore; the hydrology is given the surface flattened at that level and a mask of the water (as hydro-flattened LiDAR and a
 mapped waterbody would give it), so lakes are drawn, kept clear of trees and used as water by depth-to-water and the wet
 areas. The river valley's stream is handed over as a mapped watercourse and cut by the channel engine. Modelled channels,
 wet areas, contours, earthworks and the studios then work as on any terrain. *The biomes* are laid out cell by cell from
-the site — height above the water and distance from it, slope and aspect, how hollow or exposed the ground is, how much
+the site — height above the water and distance from it, slope and aspect, how hollow or exposed the terrain is, how much
 ground drains through it — and from smooth fields for soil, stand history and disturbance: salt marsh, mudflat, beaches,
 dunes and krummholz on a salt shore; marsh, fen, sedge meadow and alder round a lake; bog, fen and treed swamp in wet
 flats; alder and floodplain forest along drains; meadow and pasture on a valley floor; heath, lichen, jack pine and

@@ -247,7 +247,7 @@
   }
   function createHtml() {
     const paint = WS.paint === 'design';
-    return `<div class="wc-create"><button type="button" class="ew-btn${paint ? ' pri' : ''}" data-act="paint" title="Drag along the ground in 3D or on the plan to paint the centreline">${paint ? 'Painting… (drag)' : 'Paint'}</button><button type="button" class="ew-btn" data-act="points" title="Click the centreline point by point in either view; double-click or Enter to finish">Points</button>
+    return `<div class="wc-create"><button type="button" class="ew-btn${paint ? ' pri' : ''}" data-act="paint" title="Drag along the terrain in 3D or on the plan to paint the centreline">${paint ? 'Painting… (drag)' : 'Paint'}</button><button type="button" class="ew-btn" data-act="points" title="Click the centreline point by point in either view; double-click or Enter to finish">Points</button>
       <button type="button" class="ew-btn" data-act="import" title="A LineString from GeoJSON (WGS 84, or local metres)">Import line</button><button type="button" class="ew-btn${WS.placing === 'enhance' ? ' pri' : ''}" data-act="enhance" title="Click a mapped or modelled watercourse to take it up, keeping its existing bed">Existing…</button><input type="file" id="wcImport" accept=".geojson,.json,application/geo+json,application/json" hidden /></div>
       ${row('Start from', sel('id="wcPreset"', '', [['', 'Current settings'], ...WC.PRESETS.map((p) => [p.id, p.label])]), 'A starting point for the next watercourse (or the one in hand). Not a design standard.')}`;
   }
@@ -273,8 +273,8 @@
       ${P.profile === 'depth' || P.profile === 'existing' ? chk('data-k="fall"', P.fall !== false, 'Hold a continuous fall (pools and steps may still dip)') : ''}
       ${row('Minimum grade', numIn('data-k="minGradePct"', P.minGradePct, { step: 0.05, unit: '%', blank: 'none' }))}${row('Maximum grade', numIn('data-k="maxGradePct"', P.maxGradePct, { step: 0.05, unit: '%', blank: 'none' }))}
       <h4>Tie-in above bankfull</h4>
-      ${row('Banks above bankfull', sel('data-k="tie"', P.tie, [['slope', 'Cut back to the ground'], ['none', 'Leave a step (no tie-in)']]))}
-      ${P.tie !== 'none' ? row('Tie-in slope (H : V)', numIn('data-k="tieHV"', P.tieHV, { ...HV, blank: 'as the bank' })) + row('Tie-in limit', numIn('data-k="tieLimit"', P.tieLimit, M(1, 300, 1))) + row('Blend at daylight', numIn('data-k="blend"', P.blend, M(0, 10, 0.25)), 'Rounds the crease where the cut meets the ground') : ''}`;
+      ${row('Banks above bankfull', sel('data-k="tie"', P.tie, [['slope', 'Cut back to the terrain'], ['none', 'Leave a step (no tie-in)']]))}
+      ${P.tie !== 'none' ? row('Tie-in slope (H : V)', numIn('data-k="tieHV"', P.tieHV, { ...HV, blank: 'as the bank' })) + row('Tie-in limit', numIn('data-k="tieLimit"', P.tieLimit, M(1, 300, 1))) + row('Blend at daylight', numIn('data-k="blend"', P.blend, M(0, 10, 0.25)), 'Rounds the crease where the cut meets the terrain') : ''}`;
     if (c.res) { const A = c.res.A; h += `<table class="ew-stats"><tr><th>Length</th><td>${fmt(A.L, 1)} m · ${A.n} stations every ${fmt(A.ds, 2)} m</td></tr><tr><th>Thalweg</th><td>${fmt(A.bed[0], 2)} → ${fmt(A.bed[A.n - 1], 2)} m</td></tr><tr><th>Base grade</th><td>${fmt((A.base[0] - A.base[A.n - 1]) / A.L * 100, 2)} %</td></tr>${H ? `<tr><th>Bankfull capacity</th><td>${fmt(H.Qbf, 2)} m³/s (indicative)</td></tr>` : ''}</table>`; }
     return h;
   }
@@ -348,7 +348,7 @@
   }
   function sketchHtml() {
     const P = WS.skP, k = WS.sk[WS.skSel], T = k || P, tag = k ? 'data-ske' : 'data-skp', paint = WS.paint === 'sketch';
-    return `<p class="ew-limit"><b>Visual only.</b> A sketch is drawn as a stream — bed, banks, water, stones, wood and bankside planting — for how it looks. It is not volumed, not routed by the drainage and not read by the hydrology; the ground under it is carved for display only. Use <b>Design</b> for a channel the analysis follows.</p>
+    return `<p class="ew-limit"><b>Visual only.</b> A sketch is drawn as a stream — bed, banks, water, stones, wood and bankside planting — for how it looks. It is not volumed, not routed by the drainage and not read by the hydrology; the terrain under it is carved for display only. Use <b>Design</b> for a channel the analysis follows.</p>
       <div class="wc-create"><button type="button" class="ew-btn${paint ? ' pri' : ''}" data-act="skpaint">${paint ? 'Sketching… (drag)' : 'Sketch a stream'}</button><button type="button" class="ew-ic" data-act="skundo"${WS.skUndo.length ? '' : ' disabled'} title="Undo" aria-label="Undo">${svg('undo')}</button><button type="button" class="ew-ic" data-act="skredo"${WS.skRedo.length ? '' : ' disabled'} title="Redo" aria-label="Redo">${svg('redo')}</button><button type="button" class="ew-btn danger" data-act="skclear"${WS.sk.length ? '' : ' disabled'}>Clear all</button></div>
       <h4>${k ? esc(k.name) : 'Next sketch'}</h4>
       ${row('Width', `<input type="range" ${tag}="width" min="0.4" max="25" step="0.1" value="${T.width}" aria-label="Width" /><output>${fmt(T.width, 1)} m</output>`)}${row('Depth', `<input type="range" ${tag}="depth" min="0.1" max="3" step="0.05" value="${T.depth}" aria-label="Depth" /><output>${fmt(T.depth, 2)} m</output>`)}
@@ -440,7 +440,7 @@
       case 'skpromote': promote(+d.i); break;
     }
   });
-  function setPaint(kind) { WS.paint = kind; WS.placing = null; if (kind === 'design') { EW.host(true); EW.setTool('watercourse'); showToast('Drag along the ground in 3D or on the plan to paint the centreline'); } else if (kind === 'sketch') showToast('Drag along the ground in 3D or on the plan to sketch a stream'); render(); planRedraw(); }
+  function setPaint(kind) { WS.paint = kind; WS.placing = null; if (kind === 'design') { EW.host(true); EW.setTool('watercourse'); showToast('Drag along the terrain in 3D or on the plan to paint the centreline'); } else if (kind === 'sketch') showToast('Drag along the terrain in 3D or on the plan to sketch a stream'); render(); planRedraw(); }
   function promote(i) {
     const k = WS.sk[i]; if (!k) return; WS.mode = 'design'; WS.paint = null; Object.assign(E.P.watercourse, clone(WC.DEFAULTS), { name: k.name.replace(/^Sketch/, 'Watercourse'), bankfullWidth: +k.width.toFixed(2), bankfullDepth: +k.depth.toFixed(2), template: 'u', id: null });
     EW.beginLine('watercourse', k.pts); showToast('The sketch, as a design: preview with volumes and checks, then Apply. The sketch stays until you delete it.'); render();

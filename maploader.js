@@ -256,7 +256,7 @@ async function loadSquare(opts,status,signal){
 /* An AOI is a named square and how it is vegetated, remembered in this browser: {id, name, lat, lon, size, source, dsm,
  * mapped, veg, created, opened}. Opening one loads its terrain and applies its vegetation; the list is newest-opened first. */
 const AOI_STORE='ozone.aois',AOI_MAX=40;
-const VEG_LABEL={communities:'Ecological',ecoforest:'Ecological',forest:'Procedural forest',canopy:'Procedural · DSM canopy',open:'Procedural · open woodland',ground:'Procedural · ground only',none:'Blank',blank:'Blank'};
+const VEG_LABEL={communities:'Ecological',ecoforest:'Ecological',forest:'Procedural forest',canopy:'Procedural · DSM canopy',open:'Procedural · open woodland',ground:'Procedural · terrain only',none:'Blank',blank:'Blank'};
 // The project mode a stored area opens in (areas saved before modes existed carry only their vegetation).
 const modeOf=a=>a.mode||(a.veg==='communities'||a.veg==='ecoforest'?'ecological':a.veg==='none'||a.veg==='blank'?'blank':'procedural');
 const vegOf=(mode,veg)=>mode==='ecological'?'ecoforest':mode==='blank'?'blank':(['forest','canopy','open','ground'].includes(veg)?veg:'forest');
@@ -397,7 +397,7 @@ async function doLoad(){
     if(pick.refine&&cellFor(pick.size,pick.cell)<1&&window.LidarGroundUI&&typeof loadPointCloud==='function')(async()=>{
       const sel=$('canopySelect'),was=sel&&sel.value;try{await loadPointCloud();}catch(e){console.warn('[ground] point cloud',e);}
       if(typeof S!=='undefined'&&S.cloud){await LidarGroundUI.refine(cellFor(pick.size,pick.cell));if(sel&&was&&was!=='cloud'){sel.value=was;sel.dispatchEvent(new Event('change'));}}
-      else window.TerrainExplorer.showToast('No LiDAR returns are indexed for this square: the ground stays interpolated from HRDEM 1 m');})();
+      else window.TerrainExplorer.showToast('No LiDAR returns are indexed for this square: the terrain stays interpolated from HRDEM 1 m');})();
   }catch(e){
     const cancelled=busy?.signal.aborted&&!(busy.signal.reason instanceof Error);
     console.error(e);setStatus(cancelled?'Load cancelled.':'Could not load: '+e.message,cancelled?'':'error');

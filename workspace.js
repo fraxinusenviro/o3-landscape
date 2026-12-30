@@ -58,7 +58,7 @@
     }],
     ['layers', 'Data layers', 'layers', (p) => (p.layers.length ? p.layers.length + ' layer' + (p.layers.length === 1 ? '' : 's') : ''), (p) => {
       const DL = window.DataLayers, site = typeof LAYERS !== 'undefined' ? Object.entries(LAYERS.status) : [];
-      return [el('p', { class: 'ws-note', text: 'GIS sources added to this project. They are drawn on the plan view and in layouts, draped on the 3D ground, read by Identify, and can hand a feature to a design tool.' }),
+      return [el('p', { class: 'ws-note', text: 'GIS sources added to this project. They are drawn on the plan view and in layouts, draped on the 3D terrain, read by Identify, and can hand a feature to a design tool.' }),
         el('div', { class: 'ws-actions' }, btn('plus', 'Add a data layer…', () => DL.openAdd(), null, 'primary'), btn('edit', 'Styles and order', () => { VT.show('scene'); OzoneStudio.select('gis', 'dlList'); })),
         p.layers.length ? el('table', { class: 'ws-table' }, el('thead', {}, el('tr', {}, ['', 'Layer', 'Kind', 'Source', 'On this square', ''].map((h) => el('th', { text: h })))), el('tbody', {}, [...p.layers].reverse().map((l) => { const R = DL.runtime.get(l.id) || {};
             return el('tr', { class: R.state === 'error' ? 'bad' : '' }, el('td', {}, el('input', { type: 'checkbox', checked: l.visible, 'aria-label': 'Draw ' + l.name, onchange: (e) => DL.setVisible(l.id, e.target.checked) })), el('td', {}, el('b', { text: l.name })), el('td', { text: l.kind === 'raster' ? 'picture' : 'features' }),

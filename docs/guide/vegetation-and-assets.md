@@ -52,7 +52,7 @@ others. The Lab's LOD1 is the near level (simplified where it was heavy) and its
 | sphagnum (15 %) | Sphagnum hummock, *S. flavicomans* (rust-gold, compact) | 17,092 / 6,788 | as above |
 | sphagnum (15 %) | Haircap moss hummock (*Polytrichum strictum*) | 17,845 / 6,827 | as above |
 | sphagnum (15 %) | Peat-moss hummock with a wet hollow (*S. pulchrum*-inspired hollow; its optional water surface is not used) | 16,230 / 5,161 | as above |
-| cladonia | Reindeer lichen mound (*Cladonia*, mixed), 9–18 cm tall, set on the ground rather than into it | 13,798 / 4,090 | painted lichen and heath barrens, outcrop, jack pine, krummholz; a bog's drier hummocks |
+| cladonia | Reindeer lichen mound (*Cladonia*, mixed), 9–18 cm tall, set on the terrain rather than into it | 13,798 / 4,090 | painted lichen and heath barrens, outcrop, jack pine, krummholz; a bog's drier hummocks |
 | cottongrass | Tussock cottongrass (*Eriophorum vaginatum*) | 16,490 / 4,360 | open bog and fen |
 | crowberry | Black crowberry mat (*Empetrum nigrum*) | 16,440 / 4,743 | open bog; the heath and lichen barrens and krummholz painted with it |
 | tussock | Tussock sedge (*Carex stricta*) | 14,078 / 4,334 | fen, sedge meadow, marsh, shallows; wet edges of water |
@@ -79,7 +79,7 @@ They are drawn **wherever the explorer draws a rock**: the scattered stones (*Ro
 (cobble beach, rock outcrop, lichen barren, gravel beach), the channels' cobbles and boulders, and placed or scattered rocks from the
 Stones group. Each stone takes a scan whose size range holds its diameter, picked by share and by its place (so the rest of the
 scene does not move when the scans arrive); its scale is its diameter, it is turned at random, stretched a little differently along
-each axis, sunk a fifth of its height into the ground, shaded darker toward the ground and greened on top like the generated rocks.
+each axis, sunk a fifth of its height into the terrain, shaded darker toward the terrain and greened on top like the generated rocks.
 They are opaque and drawn with their own photograph and normal map in the vegetation shader (part 7), lit, shadowed and hazed like
 everything else. Each keeps its full scan out to 28 m for a 1 m stone (7 m for a 25 cm cobble, 110 m for a 4 m boulder), a
 ~300-triangle level beyond, and is drawn to 160 m — about what the 320-triangle generated rocks cost. The Stones group of the picker
@@ -170,7 +170,7 @@ ostrich and New York fern and stands you among them.
   *Mid* and *Far* show the levels of detail; the statistics give height, DBH, crown, branch and spray counts and triangles.
 - Every geometric parameter is a slider (trunk, crown, branching, foliage; fronds and pinnae for ferns). Identical
   parameters and seed always give an identical plant.
-- *Add to terrain* (the studio folds to its title bar while you click the ground), *Export .glb* (binary glTF in metres, Y up,
+- *Add to terrain* (the studio folds to its title bar while you click the terrain), *Export .glb* (binary glTF in metres, Y up,
   origin at the base, the foliage texture embedded with the season's colour, species and parameters in the metadata),
   *Preset JSON* and *Load JSON*.
 

@@ -60,7 +60,7 @@
           const ok = (L) => {
             for (let i = 1; i < L.length; i++) {
               const [x, z] = L[i], [x0, z0] = was[i], o = Math.hypot(x - x0, z - z0), step = Math.hypot(x - L[i - 1][0], z - L[i - 1][1]); if (i < L.length - 1 && bend(L, i) > Math.max(.3, bend(was, i) + .06)) return no('it would bend too sharply');
-              if (Math.abs(height(x, z) - height(...L[i - 1])) / step > Math.max(.16, Math.abs(height(x0, z0) - height(was[i - 1][0], was[i - 1][1])) / step + .02)) return no('the ground is too steep');
+              if (Math.abs(height(x, z) - height(...L[i - 1])) / step > Math.max(.16, Math.abs(height(x0, z0) - height(was[i - 1][0], was[i - 1][1])) / step + .02)) return no('the terrain is too steep');
               for (const [u, v] of [[x, z], [(x + L[i - 1][0]) / 2, (z + L[i - 1][1]) / 2]]) {
                 for (const b of q.walls) if (toWall(u, v, b) < r.half + ROOM && toWall(u, v, b) < toWall(x0, z0, b)) return no('a building is in the way');
                 for (const k of q.keep) { const d = Math.hypot(u - k.x, v - k.z); if (d < k.r + r.half + 2 && d < Math.hypot(x0 - k.x, z0 - k.z)) return no('something is kept there'); }

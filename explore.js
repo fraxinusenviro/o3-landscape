@@ -186,14 +186,14 @@
   /** The Studio terrain that is open, moved through in the Island renderer, from where the Studio camera is. */
   async function openStudio() {
     if (busy) return false; const sq = studioSquare(); if (!sq) { toast('Open a terrain first'); return false; }
-    busy = true; toast('Opening the ground to explore…');
+    busy = true; toast('Opening the terrain to explore…');
     try {
       await new Promise((r) => setTimeout(r, 30));
       const made = C.region(sq), cam = typeof S !== 'undefined' && S.camera ? S.camera : { x: 0, z: 0 }, hx = sq.width / 2 - 2, hz = sq.depth / 2 - 2;
       const mode = S.mode === 'drive' ? 'drive' : S.mode === 'fly' ? 'fly' : 'walk'; // from Orbit: on foot, where the orbit was centred
       open(made, { x: clamp(cam.x, -hx, hx), z: clamp(cam.z, -hz, hz), yaw: cam.yaw || 0, go: mode });
       return true;
-    } catch (e) { console.error('[explore]', e); toast('This ground could not be opened to explore: ' + (e.message || e)); return false; } finally { busy = false; }
+    } catch (e) { console.error('[explore]', e); toast('This terrain could not be opened to explore: ' + (e.message || e)); return false; } finally { busy = false; }
   }
 
   /** The turbine's model, read once (structures.js): what stands and what turns, as plain triangles. */
@@ -226,8 +226,8 @@
   // The button, beside Studio's own modes, and E (not while typing, and not where a game or an editor has the keys).
   function button() {
     const row = document.querySelector('.mode-row'); if (!row || document.getElementById('exploreGo')) return;
-    const b = document.createElement('button'); b.id = 'exploreGo'; b.type = 'button'; b.className = 'outlined-button explore-go'; b.title = 'Move through this ground on foot, at the wheel or in the air, as the islands and cities are explored (E, from Orbit)';
-    b.innerHTML = '<span>➜</span> EXPLORE THIS GROUND'; b.onclick = () => openStudio(); row.insertAdjacentElement('afterend', b);
+    const b = document.createElement('button'); b.id = 'exploreGo'; b.type = 'button'; b.className = 'outlined-button explore-go'; b.title = 'Move through this terrain on foot, at the wheel or in the air, as the islands and cities are explored (E, from Orbit)';
+    b.innerHTML = '<span>➜</span> EXPLORE THIS TERRAIN'; b.onclick = () => openStudio(); row.insertAdjacentElement('afterend', b);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', button); else button();
   window.addEventListener('keydown', (e) => {

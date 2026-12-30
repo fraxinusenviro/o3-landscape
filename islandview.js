@@ -44,7 +44,7 @@
     const s=I.labPreset(I.settings(o),p.seed,p.relief);$('mapPicker').hidden=true;TL.open({settings:s,back:()=>{$('mapPicker').hidden=false;}});});
   function syncTerrain(o){
     const box=$('isTerrain');if(!box||!$('isTerrainOpts'))return;const v2=o.g===2&&!o.lab;box.hidden=!!o.city||!!o.lab;
-    $('isTerrainOpts').hidden=!v2;$('isTerrainOld').hidden=v2;$('isTerrainSub').textContent=v2?'— the Terrain Lab settings this island is made from':'— this island keeps its own ground';
+    $('isTerrainOpts').hidden=!v2;$('isTerrainOld').hidden=v2;$('isTerrainSub').textContent=v2?'— the Terrain Lab settings this island is made from':'— this island keeps its own terrain';
     if(v2){const P={...I.PRESETS[o.type],...(o.tune||{})},G=TG();
       for(const el of tuneEls()){if(el.tagName==='SELECT'&&!el.options.length&&G)for(const c of G.COVERS)el.add(new Option(G.COVER_LABEL[c]||c,c));el.value=P[el.dataset.tune];}}
   }
@@ -67,7 +67,7 @@
     $('isGenerator').value=city?'city':'island';
     // A Terrain Lab landscape as the ground (island.js `lab`): said, and undone with one button.
     { const G=window.OzoneTerrainGen,ls=o.lab&&G?G.decode(o.lab):null;$('isLab').hidden=$('isLabOff').hidden=!ls;
-      if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Ground: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
+      if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Terrain: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
     for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
     syncTerrain(o);
     $('cityControls').hidden=!city;vibeDial?.sync(city);
@@ -241,7 +241,7 @@
     biomes:Object.keys(PW.BIOMES).map(id=>({id,name:PW.LABELS[id]||id,rgb:PW.BIOMES[id][0],group:window.PaintBiomes?.BIOMES[id]?.group||''})).sort((a,b)=>{const G=['Forest','Water and wetland','Shore','Open and barren','Agriculture','Desert','Disturbed'];return (G.indexOf(a.group)+1||99)-(G.indexOf(b.group)+1||99);}),
     natural:()=>natural,mix:()=>UI.state().island?.mix||null,
     apply:m=>change({mix:m}),
-    note:'Shares are of the land. Each biome keeps to the ground that suits it (farmland on gentle dry ground, wetland in hollows, desert where it is driest), and the site\'s own biome is kept wherever it can be.'}):null;
+    note:'Shares are of the land. Each biome keeps to the terrain that suits it (farmland on gentle dry ground, wetland in hollows, desert where it is driest), and the site\'s own biome is kept wherever it can be.'}):null;
   $('isHome').onclick=()=>change({auto:true,x:0,z:0});
   $('isRoll').onclick=()=>change({townSeed:1+Math.floor(Math.random()*999999),auto:true,x:0,z:0});
   const zone={residential:'#829583',park:'#39694c',centre:'#996344',port:'#596f82',market:'#a34234',civic:'#6a5577',industrial:'#5d5f6e',vacant:'#9b9468'};

@@ -24,12 +24,12 @@
   const TOOLS = [['select', 'Select', 'tools', 'Select an exposure in the 3D view or on the plan'], ['point', 'Point', 'pin', 'Place a boulder, an erratic or a small outcrop at a click'],
     ['line', 'Line', 'path', 'Draw a cliff, escarpment or ridge along its crest; double-click or Enter to finish'], ['polygon', 'Polygon', 'cover', 'Draw the outline of an outcrop or a pavement; double-click or Enter to close'],
     ['move', 'Move', 'full', 'Drag the selected exposure (arrows: 0.5 m, Shift: 5 m)'], ['rotate', 'Rotate', 'circle', 'Drag to turn the selected exposure (Q / E: 5°, Shift: 45°)']];
-  const HINTS = { select: 'Click an exposure to select it.', point: 'Click the ground to place one.', line: 'Click along the crest. Double-click or press Enter to finish.', polygon: 'Click round the outline. Double-click or press Enter to close it.',
+  const HINTS = { select: 'Click an exposure to select it.', point: 'Click the terrain to place one.', line: 'Click along the crest. Double-click or press Enter to finish.', polygon: 'Click round the outline. Double-click or press Enter to close it.',
     move: 'Drag the selected exposure, or use the arrow keys.', rotate: 'Drag sideways to turn the selected exposure, or press Q / E.' };
   const SECTIONS = [['form', 'Form', 'formFields'], ['material', 'Material', 'materialFields'], ['structure', 'Structure', 'structureFields'], ['strata', 'Stratigraphy and faulting', 'strataFields'],
     ['weather', 'Process and weathering', 'weatherFields'], ['terrain', 'Terrain', 'terrainFields'], ['pbr', 'Surface material', 'pbrFields'], ['mesh', 'Mesh', 'sceneFields']];
   const SKIP = new Set(['sun', 'exposure', 'terrainExtent', 'terrainSlope', 'terrainRelief']); // LITHOS's own scene: OZONE's sun, camera and ground stand in
-  const POINT_RECIPES = [['boulder', 'Boulder', 'A single rounded block, half buried.'], ['erratic', 'Glacial erratic', 'A large ice-carried block, lichen-covered, standing proud of the ground.']];
+  const POINT_RECIPES = [['boulder', 'Boulder', 'A single rounded block, half buried.'], ['erratic', 'Glacial erratic', 'A large ice-carried block, lichen-covered, standing proud of the terrain.']];
   const rgb = (c) => `rgb(${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(',')})`;
   const fmt = (v, step, unit = '') => { const d = step >= 1 ? 0 : step >= .1 ? 1 : 2; return (+v).toFixed(d) + unit; };
   let icon = (name) => `<span class="geo-glyph" data-i="${name}"></span>`;
@@ -134,7 +134,7 @@
   }
   function listUI() {
     const g = GEO(); if (!g) return; const box = Q('#geoList');
-    if (!g.exposures.length) { box.innerHTML = '<p class="geo-note">None yet. Choose Point, Line or Polygon and draw on the ground or on the plan.</p>'; return; }
+    if (!g.exposures.length) { box.innerHTML = '<p class="geo-note">None yet. Choose Point, Line or Polygon and draw on the terrain or on the plan.</p>'; return; }
     box.innerHTML = g.exposures.map((e) => { const s = G0().stateOf(e.id) || { state: 'none' }, info = L.PRESET_INFO.find((p) => p.id === e.preset), st = s.state === 'making' ? 'making…' : s.state === 'error' ? 'failed' : s.triangles ? (s.triangles / 1000).toFixed(0) + 'k tri' : '';
       return `<div class="geo-item${e.id === g.sel ? ' on' : ''}" data-id="${e.id}" role="button" tabindex="0" title="${esc(s.error || '')}">${icon(KIND_ICON[e.kind])}<span class="geo-iname">${esc(e.name || (info ? info.name : e.preset))}</span><small class="geo-ist ${s.state}">${esc(st)}</small>
         <button type="button" class="geo-ic" data-eye="${e.id}" aria-label="${e.visible ? 'Hide' : 'Show'}" title="${e.visible ? 'Hide' : 'Show'}">${icon(e.visible ? 'eye' : 'eyeOff')}</button></div>`; }).join('');

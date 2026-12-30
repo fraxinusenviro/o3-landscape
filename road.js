@@ -237,8 +237,8 @@
     let flat = 0, flatS = null; if (P.ditch !== false) for (let i = 0; i < A.n; i++) if ((res.cutL[i] || res.cutR[i]) && Math.abs(A.grade[i]) < 0.005) { flat += A.ds; if (flatS == null) flatS = A.s[i]; }
     if (flat > 10) add('advisory', 'ditch-flat', `About ${flat.toFixed(0)} m of ditched road is flatter than 0.5 % (first at ${fmtSta(flatS)}): the ditches will hold water there unless graded separately or given outlets.`, flatS);
     let hi = 0, hiS = 0, deep = 0, deepS = 0; for (let i = 0; i < A.n; i++) { const f = A.zc[i] - A.gnd[i]; if (f > hi) { hi = f; hiS = A.s[i]; } if (-f > deep) { deep = -f; deepS = A.s[i]; } }
-    if (hi > 3) add('advisory', 'high-fill', `The road stands up to ${hi.toFixed(1)} m above the ground (at ${fmtSta(hiS)}). Barrier warrants and fill stability are not assessed here.`, hiS);
-    if (deep > 5) add('advisory', 'deep-cut', `The road is cut up to ${deep.toFixed(1)} m into the ground (at ${fmtSta(deepS)}).`, deepS);
+    if (hi > 3) add('advisory', 'high-fill', `The road stands up to ${hi.toFixed(1)} m above the terrain (at ${fmtSta(hiS)}). Barrier warrants and fill stability are not assessed here.`, hiS);
+    if (deep > 5) add('advisory', 'deep-cut', `The road is cut up to ${deep.toFixed(1)} m into the terrain (at ${fmtSta(deepS)}).`, deepS);
     if (P.surface === 'paved' && P.crossfallPct < 1.5) add('advisory', 'crossfall', 'Paved crossfall under 1.5 % sheds water slowly.'); if (P.surface !== 'paved' && P.crossfallPct < 3) add('advisory', 'crossfall', 'Gravel crossfall under 3 % tends to pond and rut.');
     add('info', 'culverts', 'Where the road crosses a drainage path a culvert is needed; culverts are not modelled — check the drainage comparison after applying.');
   }

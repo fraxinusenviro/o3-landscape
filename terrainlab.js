@@ -21,7 +21,7 @@
   const GROUPS = [
     ['Area', [['grid', 'Grid (nodes a side)'], ['extent', 'Extent (km)'], ['relief', 'Relief (m)'], ['shape', 'Shape'], ['sea', 'Sea level (% of relief, 0 = none)']]],
     ['Base noise (the bedrock)', [['scale', 'Feature scale'], ['octaves', 'Octaves'], ['ridge', 'Ridged mix'], ['warp', 'Domain warp'], ['valley', 'Valley exponent']]],
-    ['Glacial till', [['till', 'Thickness (m, 0 = none)'], ['cover', 'Where it lies'], ['patch', 'Patches: share of the ground'], ['psize', 'Patches: size (m)'], ['soft', 'Wears faster than rock (×)'], ['ttalus', 'Repose angle (°)']],
+    ['Glacial till', [['till', 'Thickness (m, 0 = none)'], ['cover', 'Where it lies'], ['patch', 'Patches: share of the terrain'], ['psize', 'Patches: size (m)'], ['soft', 'Wears faster than rock (×)'], ['ttalus', 'Repose angle (°)']],
       'Till laid over the bedrock before the erosion: the rivers and rain strip it faster than rock, down to rock in places, and it stands at a lower angle.'],
     ['Stream power', [['stream', 'Strength'], ['steps', 'Iterations']], 'Rivers cut their valleys, routed to the sea or the edge through any hollow.'],
     ['Particles', [['drops', 'Droplets a cell'], ['erode', 'Erosion rate'], ['brush', 'Brush radius (cells)']], 'Rain carves gullies and lays sediment in the valley floors.'],

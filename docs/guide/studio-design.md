@@ -19,7 +19,7 @@ that daylight), restated for this engine and extended to a family of operations 
   Made per run, never drawn as terrain, its method and parameters recorded.
 
 **Working.** *Terrain ▸ Earthworks* opens the panel (it is a sheet along the bottom on a narrow viewport, and folds to its tool
-row). Take up a tool, then draw: click corners or points on the ground in 3D or on the plan view (the panel's map button opens
+row). Take up a tool, then draw: click corners or points on the terrain in 3D or on the plan view (the panel's map button opens
 it), or drag a freehand outline or line on the plan; double-click, Enter or the first corner finishes a shape. The operation is
 then **previewed** in both views — affected area, deepest cut and fill, cut, fill and net volume, and everything it could not do
 as asked — and follows the settings as you change them and the corners as you drag them on the plan. **Apply** commits it;
@@ -31,13 +31,13 @@ source* removes them all and can itself be undone). Editing or deleting an opera
 | Tool | What it does | Settings |
 |---|---|---|
 | Brush | Raise · lower · smooth · flatten, dragged in either view. One stroke is one operation. | diameter, depth per pass, strength, edge falloff, smoothing, target elevation |
-| Grade | An area to an elevation, or by an offset from the ground | cut and fill / cut only / fill only, tie-in slope, tie-in limit |
+| Grade | An area to an elevation, or by an offset from the terrain | cut and fill / cut only / fill only, tie-in slope, tie-in limit |
 | Slope | An area to a plane along a grade line (two points, or the outline's first edge) | a slope and direction, or start and end elevations; tie-in |
 | Platform | A level or cross-falling pad | elevation (or *Balance cut and fill*), crossfall and bearing, separate cut and fill slopes |
 | Channel | A channel or trench along a centreline | trapezoid · V · parabolic · rectangular; bed width at start and end; depth, a constant grade, or between two elevations; continuous fall; left and right bank slopes |
 | Berm | A berm or ridge along a centreline | crest height or elevation, crest width, left and right slopes, tapered · rounded · blunt ends |
 | Pond | A basin that is real terrain | floor and overflow elevations, inside slopes, a rim embankment with freeboard and an outer slope, a spillway (placed, or at the lowest ground) |
-| Breakline | A line the surface is held to | divide · crest (only raise), drain (only lowers), channel edge · road edge · generic; follow the ground or run between two elevations; blend width; protected from smoothing |
+| Breakline | A line the surface is held to | divide · crest (only raise), drain (only lowers), channel edge · road edge · generic; follow the terrain or run between two elevations; blend width; protected from smoothing |
 | Smooth | Smooth an area · **blend** it (interpolated from its edges and any protected breakline inside it) · restore the source | radius, strength, feather |
 | Section | A line across the terrain: source and design, with cut, fill and the display layers | — |
 | Catchment | A point: what drains to it on the source and on the design | — |
@@ -47,15 +47,15 @@ Side slopes are **horizontal : vertical** (2 = 2 m across per 1 m up). Left and 
 the start of the line to its end. A line feature shows its profile and a cross-section at any station.
 
 **Nothing is clipped quietly.** A result says, in plain words, where a side slope does not meet existing grade inside the tie-in
-limit or the terrain's edge; where a basin's slopes meet above its floor or its ground stands above its rim; where a channel bed
-is at or above the ground or rises in the direction of flow; where a bed is narrower than a terrain cell; where an edit lies on
+limit or the terrain's edge; where a basin's slopes meet above its floor or its terrain stands above its rim; where a channel bed
+is at or above the terrain or rises in the direction of flow; where a bed is narrower than a terrain cell; where an edit lies on
 NoData that was filled at a level; where it would leave a closed depression that did not exist; where a berm or fill crosses a
 drainage path. A self-crossing outline, geometry outside the square and a slope of zero or less are refused.
 
 **Layers.** Cut and fill are coloured on the terrain and the plan (warm cut, cool fill, darker with depth), with a line every
 **lift** — a display band thickness you set. **Conceptual material layers** (a name, a thickness, a colour) are counted down
 from the finished surface within fill, are drawn in the sections, and get a volume each; fill and cut are also summed by lift
-from the existing ground. These are a way to read the earthwork in slices — **not a geotechnical or construction
+from the existing terrain. These are a way to read the earthwork in slices — **not a geotechnical or construction
 specification**: nothing here knows the soil, how it bulks, shrinks or compacts, or how the work is built.
 
 **Volumes** are the prism method on the surface grid: Σ |design − source| × cell area (1 m² for a 500 m HRDEM square). Elevations
@@ -132,8 +132,8 @@ The line moves fully where it is grabbed and less and less along it, so its ends
 press off a line paints (if painting is armed) or does nothing to the view. On touch, one finger never turns the view
 while painting is armed, a line is being moved, or the view is locked.
 
-**Replace, not accumulate.** Inside bankfull the ground is *set* to the section (cut or fill); benches and the banks above
-bankfull only cut, back to the ground at the tie-in slope, inside a limit, with a rounded crease where they meet it.
+**Replace, not accumulate.** Inside bankfull the terrain is *set* to the section (cut or fill); benches and the banks above
+bankfull only cut, back to the terrain at the tie-in slope, inside a limit, with a rounded crease where they meet it.
 Applying the same design to its own result changes nothing.
 
 **Hydraulics are Level 2 and indicative.** Normal depth by Manning's equation at each station on the section the
@@ -144,7 +144,7 @@ given with every assumption listed. There is no step-backwater, structure or uns
 this estimate, not a simulation.
 
 **Checks** are split into **geometry** (what the surface or the routing cannot do as drawn: a bed rising downstream outside
-a pool or step, a blocked outlet, a closed depression outside a pool, banks that do not meet the ground within the limit,
+a pool or step, a blocked outlet, a closed depression outside a pool, banks that do not meet the terrain within the limit,
 excavation mostly in the banks above bankfull, features narrower than a cell, bends tighter than the channel) and
 **advisory** (gradient against the morphology placed, riffle spacing, width : depth, steep banks, flow above bankfull,
 supercritical flow, a mobile bed). Tick **Deliberate** for an intended exception: it stays, marked accepted.
@@ -186,11 +186,11 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   other's curb line (or shoulder edge) and widens into **curb returns** — quarter circles tangent to its own edge and to the
   other road's (6 m on a local street, 7.5 m on a collector, 9 m on an arterial or ramp, 4 m unpaved, 3 m on a driveway; the
   radii are in its template and can be changed). The bigger road is laid last and sets the junction; its curb, gutter, grass
-  strip, sidewalk, ditches and side slopes are left out across the side road's mouth, in the ground and as drawn (each road
+  strip, sidewalk, ditches and side slopes are left out across the side road's mouth, in the terrain and as drawn (each road
   records its carriageway, and a later road keeps everything but its own travelled way off it). Edge lines break at the
   mouth and round the returns; the side road's centre line stops before them.
-- **Fitted to the road already in the ground** (on by default). Most mapped roads are built, and LiDAR shows their prism,
-  so the design never exceeds it. Every 10 m along the line the ground is read across it, ±20 m: the **top** is the flat
+- **Fitted to the road already in the terrain** (on by default). Most mapped roads are built, and LiDAR shows their prism,
+  so the design never exceeds it. Every 10 m along the line the terrain is read across it, ±20 m: the **top** is the flat
   band nearest the line (cross-slope within 8 %, a crown or crossfall rather than the hillside it is cut into), so a road
   across a slope reads as wide as it is; a **ditch** is a low beyond an edge that rises again on its far side (a fill slope
   does not), measured below its lower rim. Medians over the stations, so junctions, bridges, driveways and culverts do not
@@ -198,7 +198,7 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   it** (a running median of the offsets, at most 5 m, and only where they agree). The design is then held within it: travelled
   way and shoulders **no wider than the measured top** (a narrower template is not widened; values rounded down), a ditch only
   where one shows and **no deeper**, side slopes tied off just beyond the ditches, and the grade line on the existing surface
-  (follow the ground, no raise, light smoothing, no maximum grade imposed). Where no prism shows (flat ground, a road at
+  (follow the terrain, no raise, light smoothing, no maximum grade imposed). Where no prism shows (flat ground, a road at
   grade), the width stands but **no ditch is dug**. The reading is as fine as the surface grid (about 1.4 m on a 1 km
   square) and errs narrow: a top can read up to a cell short at each edge, never wider. Untick it to lay the templates as
   they are.
@@ -208,10 +208,10 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
   none), both at a slope toward the road, then side slopes from the back of the walk; a street drains by its gutters, so
   no ditches. Each part is laid exactly, and drawn at its designed height, sharper than the terrain grid. Curb returns at
   junctions are in the template too (radius at the start and at the end). Beyond the shoulder edge, on each side and at each station: in **cut**, a ditch (depth below the shoulder
-  edge, foreslope, flat bottom) and a backslope up to the ground; in **fill**, a fill slope down to the ground. Which applies
-  is read from the ground just past where a ditch would end, so the same answer comes back when a road is applied again.
+  edge, foreslope, flat bottom) and a backslope up to the terrain; in **fill**, a fill slope down to the terrain. Which applies
+  is read from the terrain just past where a ditch would end, so the same answer comes back when a road is applied again.
   The roadway is set exactly; ditches and cut slopes only cut; fill slopes only fill.
-- **Vertical alignment.** Follow the ground (smoothed, raised, held within a maximum grade), a constant grade, or **PVIs**
+- **Vertical alignment.** Follow the terrain (smoothed, raised, held within a maximum grade), a constant grade, or **PVIs**
   joined by grades with symmetric **parabolic vertical curves** of length K × |A|. In the dock's **Profile**, PVIs are
   dragged, added (double-click) and removed (right-click); grades and each curve's K and length are labelled.
   *Edit as PVIs* turns the present grade line into PVIs.
@@ -221,7 +221,7 @@ replayed, kept with the terrain, and the drainage is routed again on Apply.
 - **Checks.** Grade above the maximum set, or above what is often used for the surface; curves tighter than an indicative
   minimum radius for the design speed (R = V²/127(e + f), no superelevation, a simple side-friction value — said so);
   curves tighter than the roadway itself; vertical curves too short for their K; flat ditches; high fills and deep cuts;
-  side slopes that do not meet the ground; closed depressions behind the road. A road crossing a drainage path needs a
+  side slopes that do not meet the terrain; closed depressions behind the road. A road crossing a drainage path needs a
   culvert, which is **not modelled**.
 - **Drawn.** Each part in a photograph laid along the road at its real size (asphalt, chip seal, gravel, earth; concrete curb
   and gutter with joints every 3 m; broom-finished sidewalk slabs every 1.5 m; grass; Poly Haven, CC0 — `textures/README.md`),
@@ -237,17 +237,17 @@ culvert sizing and barrier warrants are not assessed.
 
 ## Waterbody Studio (Design ▸ Waterbody)
 
-Water held at a level **the ground can hold** (`waterbody.js`, `design-studios.js`). Painted water takes the median ground it
-covers as its level, so on a slope it can stand above the ground at its upper edge. A designed waterbody cannot:
+Water held at a level **the terrain can hold** (`waterbody.js`, `design-studios.js`). Painted water takes the median ground it
+covers as its level, so on a slope it can stand above the terrain at its upper edge. A designed waterbody cannot:
 
 - **Spill.** The surface (after any digging) is filled by Priority-Flood over the whole square; the lowest point inside the
   outline fills to its depression's **spill elevation** and no higher. A level asked for above it is held at the spill, and
   the **pour point** where the water would leave is marked on the plan.
 - **Shore.** The water is every cell connected to that lowest point that lies below the level: the shoreline is the level's
-  contour on the ground, not the outline drawn. Water reaching beyond the outline is reported with its area.
+  contour on the terrain, not the outline drawn. Water reaching beyond the outline is reported with its area.
 - **Natural or excavated.** *Fill the hollow as it is* digs nothing. *Excavate a basin* digs inside the outline: a bank from
   the rim (the water level plus a freeboard) down to a **littoral shelf**, the shelf, an inside slope to the floor; outside
-  the outline the bank keeps rising at its slope until it meets the ground, so a basin on a slope has no vertical wall. The
+  the outline the bank keeps rising at its slope until it meets the terrain, so a basin on a slope has no vertical wall. The
   level then is checked against the spill of the dug surface like any other. How much of the dig is above the water is
   reported.
 - **Storage.** Water area, storage to the level, deepest and mean depth, the shallow (under 0.5 m) share, the area draining
@@ -327,25 +327,25 @@ colours, and moves the hour, over a second and a half (at once with reduced moti
 
 - *Day* — **Clear day** (13:00; the classic daylight, with the sun's colour and the sky's light following the hour);
   **Hazy summer** (a pale milky sky, a wide glow round the sun, softer light, a short view); **Broken cumulus** (fair-weather
-  clouds drifting on the wind, whose shadows cross the ground beneath them); **Overcast** (an unbroken low deck: no sun, flat
+  clouds drifting on the wind, whose shadows cross the terrain beneath them); **Overcast** (an unbroken low deck: no sun, flat
   grey light, almost no shadow); **Golden hour** (19:30: low warm sun, glowing horizon, blue shade); **Winter clear** (08:00:
   dry cold air, a deep blue sky, pale low light, the longest view).
 - *Weather* — **Storm front** (a dark deck with a layered shelf cloud low on the side the wind comes from, bright sky under
-  it, cool dim light, and distant lightning that lights the clouds and, briefly, the ground); **Fundy fog bank** (sea fog:
+  it, cool dim light, and distant lightning that lights the clouds and, briefly, the terrain); **Fundy fog bank** (sea fog:
   the sun a pale silver disc, the view closed to about 110 m at the default view distance); **Wildfire smoke** (a sepia sky, a small red sun, orange light
   and haze, about a third of the usual view).
 - *Twilight and night* — **Blue hour** (the sun 5° down: deep blue overhead, a last warm band in the west, cool shadowless
   light); **Starry night** (stars hashed from the view direction, twinkling, the Milky Way with its dust lane, and the moon
   drawn with its phase; the moon is the key light, so a new moon leaves only the sky's faint light); **Aurora borealis**
   (curtains of green rising to violet in the northern sky, as seen from Atlantic Canada on an active night; they tint the
-  ground); **Noctilucent clouds** (rippled electric-blue ice clouds low on the sun's side, deep in a summer twilight).
+  terrain); **Noctilucent clouds** (rippled electric-blue ice clouds low on the sun's side, deep in a summer twilight).
 - *Imagined* — **Aurora and meteors** (a moonless aurora with a meteor shower streaking through it); **Total eclipse**
   (the moon's black disc in a streaming corona with prominences, stars by day, a sunset glow round the whole horizon and
-  twilight light on the ground); **Twin suns** (another world: a second, orange sun, a ringed gas giant lit by the first and
+  twilight light on the terrain); **Twin suns** (another world: a second, orange sun, a ringed gas giant lit by the first and
   a violet sky); **Impressionist** (the sky in brush strokes and soft pastel bands, soft painted light on the land);
   **Synthwave** (a striped neon sun sinking into a magenta haze, a glowing grid laid over the terrain, violet light);
   **Flooded world** (the land under clear sea: the surface overhead with Snell's window, sun shafts, drifting motes,
-  teal haze, and caustics rippling over the ground and the plants).
+  teal haze, and caustics rippling over the terrain and the plants).
 
 **Parameters.** Every studio sky has **cloud cover**, **cloud height**, **cloud drift** (m/s) and the **wind direction** it
 comes from, **haze density** (0.3 is the classic view distance; it scales *View distance*) and a **haze tint**, and
@@ -353,15 +353,15 @@ comes from, **haze density** (0.3 is the classic view distance; it scales *View 
 **stars**, **moon phase** (with *Tonight*, the real phase), **aurora** strength and its low and high colours, **noctilucent**
 strength, **meteors** per minute and **lightning** per minute. *Reset* puts the sky's own values and hour back.
 
-**Light on the ground.** The key light is the sun, or the moon once the sun is down and the moon up, with its colour and a
+**Light on the terrain.** The key light is the sun, or the moon once the sun is down and the moon up, with its colour and a
 strength relative to the classic noon light; the sky's light in the shade has its own colour (blue at twilight, grey under
 cloud, green under aurora, teal under water). Clouds are one layer of fbm noise at the cloud height, moving with the wind:
-the same field is drawn in the sky and cast on the ground along the sun's direction, so a shadow lies under its cloud.
+the same field is drawn in the sky and cast on the terrain along the sun's direction, so a shadow lies under its cloud.
 With **Volume** on (the Atmosphere Studio's header; on by default with a mouse, off on a touch screen) the deck is marched
 through from its base to its top as a volume and lit from the sun or moon, so clouds have lit sides, shaded bases and
 bright rims; off, it is drawn as three flat sections, which is lighter. The footprint and the shadows are the same either
 way.
-Haze is brighter toward the sun and along the horizon on the sun's side, in the sky and on the ground alike, so the two meet
+Haze is brighter toward the sun and along the horizon on the sun's side, in the sky and on the terrain alike, so the two meet
 without a seam. Library thumbnails keep a neutral afternoon light whatever the sky.
 
 **Motion.** Drifting clouds and their shadows, moving aurora, twinkling stars, meteors, caustics and lightning run while
@@ -373,7 +373,7 @@ in a minute) with the clouds racing; moving the hour stops it.
 (`ozone.atmosphere`). With nothing kept, the sky is Broken cumulus at its own hour (14:00).
 
 **Cost.** The sky is one full-screen pass with a few fbm octaves (five for the clouds, sixteen cheap layers for an aurora),
-no ray marching. Cloud shadows add three noise octaves to each lit pixel of the ground and plants while there are clouds;
+no ray marching. Cloud shadows add three noise octaves to each lit pixel of the terrain and plants while there are clouds;
 under water the caustics take their place.
 
 ## Geological Studio (Design ▸ Geology)
@@ -402,8 +402,8 @@ strike, folds, joints, veins), stratigraphy and faulting, process and weathering
 soil cover), surface material and mesh resolution. A changed value is marked, and its dot puts it back to the preset's.
 Each slider is one step of Undo when it is released.
 
-**On the ground.** Rock is sunk into the true elevation (never the exaggerated display) and its top can follow the
-ground; talus lies on it. The walker stands on outcrops and cannot step up a cliff; the vehicle drives round rock; new
+**On the terrain.** Rock is sunk into the true elevation (never the exaggerated display) and its top can follow the
+terrain; talus lies on it. The walker stands on outcrops and cannot step up a cliff; the vehicle drives round rock; new
 trees avoid rock when the forest is next grown. Rock casts and takes the sun's shadows and fades into the haze. Up close
 it carries the full procedural material — beds, folds, joints, veins, crystals, weathering, lichen and a photographic
 rock face — and three levels of detail switch by distance; on a phone, coarser meshes and a shorter distance for the

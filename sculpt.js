@@ -257,7 +257,7 @@
     if (!R) return { box: null, warnings }; const { box, out, ring } = R;
     if (minHalf && maxW < 2 * minHalf - 1e-6) warnings.push({ code: 'narrow', text: `The bed (${maxW.toFixed(2)} m) is narrower than a terrain cell (${(2 * minHalf).toFixed(2)} m): it is cut one cell wide, the finest this surface can hold. Volumes are for that width.` });
     if (shape !== 'rect') daylightCheck(G, box, cur, out, lim, ring, warnings, 'The channel bank'); else if (maxCut > 0.3) warnings.push({ code: 'vertical', text: `A rectangular trench has vertical walls, here up to ${maxCut.toFixed(2)} m high.` });
-    if (perched > 2 * St.ds) warnings.push({ code: 'perched', text: `Along ${perched.toFixed(0)} m of the line the bed is at or above the existing ground, so nothing is cut there. Lower the bed or shorten the line.` });
+    if (perched > 2 * St.ds) warnings.push({ code: 'perched', text: `Along ${perched.toFixed(0)} m of the line the bed is at or above the existing terrain, so nothing is cut there. Lower the bed or shorten the line.` });
     if (adverse > 0) warnings.push({ code: 'adverse', text: `The bed rises in the direction of flow along about ${adverse.toFixed(0)} m: water will stand there. Turn on "hold a continuous fall" or set a grade.` });
     if (p.profile === 'grade' && p.gradePct < 0) warnings.push({ code: 'uphill', text: 'The grade is negative: the bed rises from the start of the line to its end.' });
     for (const [k, v] of [['left', p.leftHV], ['right', p.rightHV]]) if (shape !== 'rect' && num(v) && v < 1) warnings.push({ code: 'steep', text: `The ${k} bank ${v}:1 is steeper than 1:1. It is drawn as asked; bank stability is not assessed here.` });
@@ -285,8 +285,8 @@
     return { box, out, ring }; });
     if (!R) return { box: null, warnings }; const { box, out, ring } = R;
     daylightCheck(G, box, cur, out, lim, ring, warnings, 'The berm slope');
-    if (p.ends === 'blunt' && maxH > 0.3) warnings.push({ code: 'vertical', text: `Blunt ends stop the berm square: each end is a vertical face up to ${maxH.toFixed(2)} m high. Tapered or rounded ends meet the ground.` });
-    if (low > 2 * St.ds) warnings.push({ code: 'low', text: `Along ${low.toFixed(0)} m of the line the ground is already at or above the crest elevation, so nothing is built there.` });
+    if (p.ends === 'blunt' && maxH > 0.3) warnings.push({ code: 'vertical', text: `Blunt ends stop the berm square: each end is a vertical face up to ${maxH.toFixed(2)} m high. Tapered or rounded ends meet the terrain.` });
+    if (low > 2 * St.ds) warnings.push({ code: 'low', text: `Along ${low.toFixed(0)} m of the line the terrain is already at or above the crest elevation, so nothing is built there.` });
     for (const [k, v] of [['left', p.leftHV], ['right', p.rightHV]]) if (v < 1) warnings.push({ code: 'steep', text: `The ${k} slope ${v}:1 is steeper than 1:1. It is drawn as asked; slope stability is not assessed here.` });
     return { box, out, warnings, meta: { lengthM: L, maxHeightM: maxH, baseWidthM: 2 * half + maxH * (p.leftHV + p.rightHV) } };
   }
@@ -312,7 +312,7 @@
     }
     return { box, out, ring }; });
     if (!R) return { box: null, warnings }; const { box, out, ring } = R, [i0, j0, i1, j1] = box, bw = i1 - i0 + 1;
-    if (maxBank > 1) warnings.push({ code: 'bank', text: `The ground on the outline stands up to ${maxBank.toFixed(1)} m above the rim: the basin is cut into the slope, with a cut bank at ${outerHV}:1 behind it. Raise the overflow, or move the basin to flatter ground, if that is not intended.` });
+    if (maxBank > 1) warnings.push({ code: 'bank', text: `The terrain on the outline stands up to ${maxBank.toFixed(1)} m above the rim: the basin is cut into the slope, with a cut bank at ${outerHV}:1 behind it. Raise the overflow, or move the basin to flatter ground, if that is not intended.` });
     // The spillway: a notch through the rim at the overflow elevation, falling 2 % outward until it meets the ground.
     let spill = null;
     if (embank) {
@@ -395,7 +395,7 @@
   function valueNoise(x, z, seed) { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
     const a = hash2(i, j, seed), b = hash2(i + 1, j, seed), c = hash2(i, j + 1, seed), d = hash2(i + 1, j + 1, seed); return lerp(lerp(a, b, u), lerp(c, d, u), w); }
   function fbm2(x, z, seed, oct) { let s = 0, a = 0.5, f = 1, n = 0; for (let o = 0; o < (oct || 4); o++) { s += a * (valueNoise(x * f, z * f, seed + o * 101) - 0.5) * 2; n += a; a *= 0.5; f *= 2.03; } return s / n; }
-  /** The RELIEF operation (the Scene Editor's Ground ▸ Shuffle): low hills and hollows over the whole square, `amp` metres either
+  /** The RELIEF operation (the Scene Editor's Terrain ▸ Shuffle): low hills and hollows over the whole square, `amp` metres either
    *  way at most, of about `size` metres across, from `seed`. It ADDS to the surface it is given, so it sits under (before) the
    *  sculpting that follows it in the list and a shuffle changes only the swells. params: { seed, amp, size }. */
   function reliefAt(x, z, p) { const s = Math.max(5, num(p.size) ? p.size : 120); return (num(p.amp) ? p.amp : 0) * (fbm2(x / s + 17.3, z / s - 4.1, (p.seed >>> 0) || 1, 4) * 0.85 + 0.15 * fbm2(x / (s * 0.31), z / (s * 0.31), ((p.seed >>> 0) || 1) + 7, 2)); }
@@ -504,7 +504,7 @@
     // Guard: an operation may not produce a height that is not a number.
     for (let o = 0; o < r.out.length; o++) if (!Number.isFinite(r.out[o])) { r.errors.push('The operation produced an invalid elevation; nothing was changed.'); r.box = null; r.out = null; return r; }
     if (ctx && ctx.nodata && r.stats.areaM2 > 0) { const [i0, j0, i1, j1] = r.box, bw = i1 - i0 + 1; let nd = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.abs(r.out[(j - j0) * bw + i - i0] - cur[j * G.w + i]) > EPS && ctx.nodata(xOf(G, i), zOf(G, j))) nd++;
-      if (nd) r.warnings.push({ code: 'nodata', text: `${Math.round(nd * G.cx * G.cz).toLocaleString()} m² of this edit lies where the source has no measured elevation (water or NoData, filled at a level). Volumes there are against that fill, not against real ground.` }); }
+      if (nd) r.warnings.push({ code: 'nodata', text: `${Math.round(nd * G.cx * G.cz).toLocaleString()} m² of this edit lies where the source has no measured elevation (water or NoData, filled at a level). Volumes there are against that fill, not against real terrain.` }); }
     if (op.type !== 'pond' && op.type !== 'brush' && op.type !== 'relief' && op.type !== 'form' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
     return r;
   }

@@ -233,9 +233,9 @@
     document.querySelectorAll('[data-veg-mode]').forEach((b) => b.classList.toggle('active', b.dataset.vegMode === V.mode));
     studio.querySelector('.veg-head-add').textContent = V.mode === 'place' ? 'STOP ADDING' : 'ADD TO TERRAIN';
     if (!studio.hidden) minimiseStudio(V.mode === 'place');
-    if (V.mode === 'place') showToast('Click the ground to add the specimen · click the Plant Studio bar or the button again to stop');
+    if (V.mode === 'place') showToast('Click the terrain to add the specimen · click the Plant Studio bar or the button again to stop');
     if (V.mode === 'select') showToast('Click a plant to inspect and edit it');
-    if (V.mode === 'move') showToast('Click the ground where the plant should stand');
+    if (V.mode === 'move') showToast('Click the terrain where the plant should stand');
   }
   function specimenEntry(x, z) {
     const sp = V.spec, p = sp.plant;

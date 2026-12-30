@@ -65,7 +65,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     // Water. Painting it digs the ground into a basin (water.js) and fills it: open water about 1.8 m deep in the middle,
     // shallow water about 0.4 m, both shelving to the shore. Shallow water grows emergent plants; open water nothing.
     openwater: { group: 'Water and wetland', label: 'Open water', color: [0.12, 0.34, 0.62], cls: 'water', trees: 0, shrubs: 0, ground: 0, water: 1.8, tex: { sand: 0.45, mud: 0.55 }, plants: { _: 0 },
-      note: 'A pond or lake: the ground is dug into a basin about 1.8 m deep and filled.' },
+      note: 'A pond or lake: the terrain is dug into a basin about 1.8 m deep and filled.' },
     shallows: { group: 'Water and wetland', label: 'Shallow vegetated water', color: [0.25, 0.55, 0.55], cls: 'bog', trees: 0, shrubs: 0.1, ground: 1.8, water: 0.4, wet: true, wetness: 1, tex: { mud: 0.7, peat: 0.3 },
       plants: { cattail: 5, sedge: 2.4, rush: 3, grass: 0.4, tussock: 0.8, _: 0 }, note: 'Shallow water, about 0.4 m, thick with cattails, sedges and rushes.' },
     saltmarsh: { group: 'Water and wetland', label: 'Salt marsh', color: [0.62, 0.66, 0.40], cls: 'meadow', trees: 0, shrubs: 0, ground: 1.6, wet: true, wetness: 0.8, tex: { saltmarsh: 0.8, mud: 0.2 },
@@ -91,7 +91,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     // Added in 1.23: dune, fen, krummholz, blueberry field, floodplain forest, sedge meadow.
     dune: { group: 'Shore', label: 'Sand dune', color: [0.96, 0.88, 0.62], cls: 'coastal', height: 3, trees: 0.01, comp: { wspruce: 0.6, jpine: 0.4 }, shrubs: 0.35, ground: 1.6, dune: 1.6,
       tex: { sand: 1 }, plants: { grass: 3.4, forb: 0.3, shrub: 0.35, heath: 0.2, _: 0.4 },
-      note: 'Drifted sand heaped by the wind into ridges and blowouts (the ground is raised up to about 1.6 m), bound by dune grass (marram), with beach pea, rugosa rose and bayberry.' },
+      note: 'Drifted sand heaped by the wind into ridges and blowouts (the terrain is raised up to about 1.6 m), bound by dune grass (marram), with beach pea, rugosa rose and bayberry.' },
     fen: { group: 'Water and wetland', label: 'Fen', color: [0.46, 0.66, 0.50], cls: 'bog', height: 7, trees: 0.07, comp: { tamarack: 0.88, bspruce: 0.12 }, wet: true, wetness: 1, shrubs: 0.35, ground: 2.2, water: 0.15,
       tex: { peat: 0.5, saltmarsh: 0.3, mud: 0.2 }, plants: { sedge: 2.4, rush: 1.6, grass: 0.8, cattail: 0.25, heath: 0.25, alder: 0.35, forb: 0.3, tussock: 2.2, cottongrass: 1.2, sphagnum: 0.7, _: 0 },
       note: 'Groundwater-fed peatland: shallow water (about 0.15 m) among sedges, rushes and grasses, with scattered tamarack (larch) on the drier hummocks.' },
@@ -135,7 +135,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
       plants: { grass: 1, _: 0 }, note: 'Grapevines trained along wires in rows 2.6 m apart, grass alleys between.' },
     // Added in 1.88: more desert.
     erg: { group: 'Desert', label: 'Sand sea (erg)', color: [0.96, 0.80, 0.50], cls: 'coastal', trees: 0, shrubs: 0, ground: 0, dune: 3, tex: { sand: 1 }, plants: { _: 0 },
-      note: 'Bare drifting sand heaped into dunes (the ground is raised up to about 3 m); nothing grows.' },
+      note: 'Bare drifting sand heaped into dunes (the terrain is raised up to about 3 m); nothing grows.' },
     reg: { group: 'Desert', label: 'Stony desert (reg)', color: [0.62, 0.50, 0.38], cls: 'coastal', trees: 0, shrubs: 0.02, ground: 0.02, tex: { gravel: 0.55, sand: 0.3, rock: 0.15 },
       rocks: { density: 0.3, size: [0.05, 0.45] }, plants: { shrub: 0.3, _: 0 }, note: 'Desert pavement: wind-sorted gravel and stones packed over sand, almost bare.' },
     desertscrub: { group: 'Desert', label: 'Desert scrub (sagebrush, creosote)', color: [0.68, 0.64, 0.46], cls: 'coastal', height: 2, trees: 0, shrubs: 1, ground: 0.6, tex: { sand: 0.6, field: 0.15, rock: 0.25 },
@@ -353,14 +353,14 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
   holder.innerHTML = `<div class="bb-bar" id="brushBar" role="group" aria-label="Brush">
       <label class="bb-f" title="How wide the brush is: its radius, 2 to 80 m (Shift + wheel, or the [ and ] keys)"><span>SIZE</span><input id="bpSize" class="range" type="range" min="2" max="80" step="1" /><output id="bpSizeValue"></output></label>
       <label class="bb-f" title="100%: the whole shape is covered. Lower: the outer part of the brush thins out toward its edge, so a biome feathers into its surroundings and scattered models grow sparse"><span>HARDNESS</span><input id="bpHard" class="range" type="range" min="0" max="100" step="5" /><output id="bpHardValue"></output></label>
-      <div class="bb-f" title="The shape of the brush on the ground"><span>SHAPE</span><div class="bb-shapes" id="bpShapes" role="radiogroup" aria-label="Brush shape">${SHAPES.map((k) => `<button type="button" class="bb-shape" data-shape="${k}" role="radio" title="${k[0].toUpperCase() + k.slice(1)}" aria-label="${k} brush"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="none" aria-hidden="true">${SHAPE_ICON[k]}</svg></button>`).join('')}</div></div>
+      <div class="bb-f" title="The shape of the brush on the terrain"><span>SHAPE</span><div class="bb-shapes" id="bpShapes" role="radiogroup" aria-label="Brush shape">${SHAPES.map((k) => `<button type="button" class="bb-shape" data-shape="${k}" role="radio" title="${k[0].toUpperCase() + k.slice(1)}" aria-label="${k} brush"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="none" aria-hidden="true">${SHAPE_ICON[k]}</svg></button>`).join('')}</div></div>
     </div>
     <div class="bb-bar" id="biomePalette" role="group" aria-label="Biome">
       <div class="bb-f bb-biome"><span>BIOME</span><div class="bb-pick"><i id="bpSwatch"></i><select id="bpBiome" aria-label="Biome to paint">${GROUPS.map((g) => `<optgroup label="${g}">${Object.entries(BIOMES).filter(([, B]) => B.group === g).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}</optgroup>`).join('')}${Object.entries(BIOMES).filter(([, B]) => !GROUPS.includes(B.group)).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}<option value="${ERASE}">Eraser (remove paint)</option></select></div></div>
       <label class="bb-f" title="Crown closure of a forest biome; how much cover the others carry"><span>DENSITY</span><input id="bpDensity" class="range" type="range" min="10" max="100" step="5" /><output id="bpDensityValue"></output></label>
       <label class="bb-f bb-age" id="bpAgeRow" title="A forest biome's stand height: regenerating, young, mature or old"><span>STAND AGE</span><select id="bpAge">${Object.entries(AGES).map(([k, a]) => `<option value="${k}">${a[0]}</option>`).join('')}</select></label>
       <label class="bb-f" title="Which cells a stroke or fill may change: everything, only unpainted ground, only painted ground, or one biome (so Erase can lift one biome and leave the rest)"><span>PAINT OVER</span><select id="bpOver"><option value="all">Everything</option><option value="empty">Unpainted only</option><option value="painted">Painted only</option><optgroup label="Only this biome">${Object.entries(BIOMES).map(([id, B]) => `<option value="${id}">${B.label}</option>`).join('')}</optgroup></select></label>
-      <div class="bb-f bb-checks"><label title="Roughens the brush outline and lets neighbouring biomes interfinger"><input id="bpNatural" type="checkbox" checked /> Natural edges</label><label title="Tints the ground by biome and stand while the brush is out"><input id="bpOverlay" type="checkbox" checked /> Biome colours</label></div>
+      <div class="bb-f bb-checks"><label title="Roughens the brush outline and lets neighbouring biomes interfinger"><input id="bpNatural" type="checkbox" checked /> Natural edges</label><label title="Tints the terrain by biome and stand while the brush is out"><input id="bpOverlay" type="checkbox" checked /> Biome colours</label></div>
       <div class="bb-acts"><button type="button" class="hstyle-button" id="bpUndo" title="Undo the last stroke (Ctrl+Z)">UNDO</button><button type="button" class="hstyle-button" id="bpRedo" title="Redo (Ctrl+Y)">REDO</button><button type="button" class="hstyle-button" id="bpFill" title="Paint the whole square with this biome">FILL</button><button type="button" class="hstyle-button" id="bpClear" title="Remove all paint: the land goes back to what the layers and the site say">CLEAR</button></div>
       <small class="bb-stats" id="bpStats"></small>
     </div>`;
@@ -409,7 +409,7 @@ const PAINT = { active: false, tool: 'biome', biome: 'sprucefir', radius: 14, sh
     on = !!on; tool = tool === 'scatter' || tool === 'grass' ? tool : 'biome'; if (PAINT.active === on && (!on || PAINT.tool === tool)) return;
     if (PAINT.stroke) endStroke(); PAINT.active = on; if (on) PAINT.tool = tool; else PAINT.cursor = null;
     holder.hidden = !on; pal.hidden = !on || PAINT.tool !== 'biome'; canvas.classList.toggle('painting', on);
-    if (on) { document.exitPointerLock?.(); syncButtons(); renderStats(); showToast((PAINT.tool === 'scatter' ? 'Scatter models: drag on the ground' : PAINT.tool === 'grass' ? 'Paint grass: drag on the ground or the plan view' : 'Paint biomes: drag on the ground') + ' · right-drag looks around' + (S.mode === 'walk' ? ' · Fly (2) or Orbit (3) gives a better view' : '')); }
+    if (on) { document.exitPointerLock?.(); syncButtons(); renderStats(); showToast((PAINT.tool === 'scatter' ? 'Scatter models: drag on the terrain' : PAINT.tool === 'grass' ? 'Paint grass: drag on the terrain or the plan view' : 'Paint biomes: drag on the terrain') + ' · right-drag looks around' + (S.mode === 'walk' ? ' · Fly (2) or Orbit (3) gives a better view' : '')); }
     window.dispatchEvent(new Event('ozone-brush'));
   };
   document.addEventListener('keydown', (e) => {

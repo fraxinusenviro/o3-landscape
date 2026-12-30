@@ -177,7 +177,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     status = status || (() => {}); let L = input;
     if (input instanceof ArrayBuffer || input instanceof Uint8Array) L = await readBytes(input);
     L = LV.validate(L); const T = L.terrain, terrain = LV.terrainOf(L), pid = 'lvl-' + L.id;
-    status('Laying out the ground…');
+    status('Laying out the terrain…');
     if (L.project && window.Project && Project.importPacked) { try { await Project.importPacked(L.project, terrain, pid, L.name); } catch (e) { console.warn('[level] design not read', e); } }
     const hg = T.hgrid ? { n: T.hgrid.n, hc: T.hgrid.hc, haloM: T.hgrid.haloM, z: LV.decodeGrid(T.hgrid.z), nodata: LV.decodeBytes(T.hgrid.nodata), mappedLine: LV.decodeBytes(T.hgrid.mappedLine), mappedWater: LV.decodeBytes(T.hgrid.mappedWater) } : null;
     const chm = T.chm ? { width: T.chm.width, height: T.chm.height, validPct: T.chm.validPct, max: T.chm.max, values: LV.decodeGrid(T.chm.values) } : null;

@@ -19,7 +19,7 @@ litter under conifers (dark, red-brown, mossy where damp) and leaf litter under 
 (from its species, or its softwood/mixedwood/hardwood cover type when none are listed); **agriculture, meadows, old fields,
 corridors** are field grass and lawn; **brush** shrubby regrowth; **barrens** red-brown heath over rock; **harvests** slash;
 **bogs** peat and sphagnum; **urban land** cool grey hardstanding with lawn patches; **unpaved roads, shores and beaches**
-gravel; **paved roads** asphalt. Building footprints keep trees off but are not painted (with buildings hidden, the ground
+gravel; **paved roads** asphalt. Building footprints keep trees off but are not painted (with buildings hidden, the terrain
 shows). The six land-class photographs are listed and replaceable in *Terrain ▸ Ground textures* like the rest.
 
 Land classes from the forest inventory, and what they do to vegetation (trees · shrubs · ground plants, relative to forest) and
@@ -45,7 +45,7 @@ about 420 m² and 12 m; *complex* outlines (L, T and the like) a hipped roof ove
 low gable, with a ventilator) for long, narrow footprints to 1600 m²; and *blocks* — anything larger or taller — a flat roof
 with a parapet and rooftop units. Walls are clapboard, shakes, brick, stucco or metal siding, with windows by storey, white
 trim on houses and a lit window here and there after dusk; roofs are asphalt shingle, standing-seam metal or (flat) membrane.
-A concrete foundation shows where the ground falls away. The panel lists how many of each form were made.
+A concrete foundation shows where the terrain falls away. The panel lists how many of each form were made.
 *Extrude in 3D* off lays the footprints flat; *Height scale* multiplies every height.
 
 **Pins**: turn on *Drop pins*, click the terrain. A pin shows its **latitude/longitude** (decimal and DMS), **UTM** (zone, easting,
@@ -64,7 +64,7 @@ at 1000 nodes a side, so 0.25 m goes up to 250 m and 0.5 m up to 500 m). HRDEM i
 for the square is fetched after the terrain and its ground returns (class 2) are gridded at the finer cell (`lidarground.js`):
 each return's difference from the resampled surface is spread to its four nearest nodes, the median offset removed, gaps filled
 from coarser levels, and the result lightly smoothed where the returns are sparse. The panel reports the returns used, the share
-of nodes they reached and the RMS change. Once a point cloud is loaded (Vegetation tab, under the LiDAR point cloud), **Refine the ground** does the same for the square
+of nodes they reached and the RMS change. Once a point cloud is loaded (Vegetation tab, under the LiDAR point cloud), **Refine the terrain** does the same for the square
 already loaded, at a cell you choose, and *Restore* puts the HRDEM surface back.
 
 The bare-earth DTM is fetched directly from NRCan, in the same order the Fraxinus OZONE app uses:
@@ -100,14 +100,14 @@ stand in for them).
 - **The substrate field.** A raster over the square (about 0.6 m cells, at most 1,400 a side) of what the floor is made of at each
   point: **needle litter, leaf litter, damp fern ground and moss**, as shares adding to one. It also records how much the point is
   forest floor at all, how close it is to a trail or road edge, how close it is to wood, and how wet it is. It is worked out from what is
-  in the scene. Every tree's crown shades the ground round its stem and drops its litter there (a conifer needles, a broadleaf
+  in the scene. Every tree's crown shades the terrain round its stem and drops its litter there (a conifer needles, a broadleaf
   leaves), so a spruce stand has a floor of needles and a mixed stand has both, in patches under the trees that made them.
   Moss gathers round stems, along fallen logs and round stumps and stones. Moisture comes from the wetness model (WEI), mapped
   wet ground and the channels' banks; hollows collect water and slopes drain it. At trail and road edges the floor wears to grit. The
   weights are the Lab's (`substrateField`): dry litter where it is dry, and the more so under conifers; ferns in a band of moist
   ground away from wood; moss with wetness, wood and shade. With plant communities or the LiDAR cloud (no trees given), the canopy
   model and the stand composition stand in for the crowns.
-- **On the ground** (*Forest floor from the trees*, Vegetation tab ▸ Forest floor and site): the terrain shader tints the floor by the
+- **On the terrain** (*Forest floor from the trees*, Vegetation tab ▸ Forest floor and site): the terrain shader tints the floor by the
   field with the ground photographs. Needle litter is drawn from the needle photo, leaf litter from the leaf photo (warmer in autumn), damp fern ground as dark
   duff with moss, and moss as moss. Grit is drawn at trail and road edges.
 - **Ground plants follow the floor**: ferns gather in the damp pockets and grow in **colonies** (a fern that takes there
@@ -117,11 +117,11 @@ stand in for them).
 - **Forest floor detail** (3D, close to you): curled fallen leaves (old litter browns, with fresh orange, red and yellow in autumn),
   drifts of needles, mats of feather moss, twigs, and grit at trail edges. Each is a ~30 cm patch of a few dozen triangles, made
   in code as the Lab's floor meshes were, so no geometry is stored and nothing is downloaded. As the painted grass, each frame draws
-  rings of cells fixed to the ground round the viewer, at medium reach about 0.3 m cells to 9 m and 0.6 m cells to 23 m (scaled
+  rings of cells fixed to the terrain round the viewer, at medium reach about 0.3 m cells to 9 m and 0.6 m cells to 23 m (scaled
   by *Floor detail reach* and the performance preset's detail distance). The vertex shader decides from a hash of the cell
   and the substrate field whether a patch of each kind lies there. It stands the patch on the terrain mesh's own heights and keeps it out of
   still water. Patches receive the sun's shadows and the haze, and cast no shadows of their own (the Lab's choice as well). *Floor detail
-  amount* (0–150 %) scales it. Above about 45 m over the ground it is not drawn.
+  amount* (0–150 %) scales it. Above about 45 m over the terrain it is not drawn.
 - **Understorey plants near you** (from the Lab 1.8, *Visual study*): the low plants of an Acadian forest floor, drawn the same way
   as the floor detail, in rings round the viewer at Lab density (tens of plants a square metre where they suit). There are five:
   **bunchberry** (*Cornus canadensis*: whorls of four or six leaves, with the four white bracts of its flower or a bunch of red
@@ -129,7 +129,7 @@ stand in for them).
   (*Thelypteris noveboracensis*: single fronds along a creeping rhizome, the blade tapering at both ends), a **wood fern**
   (*Dryopteris*: a vase of eight to ten fronds) and **sedge** tufts (*Carex*). Each one is made in code, as the Lab made them: a
   patch of several plants of 200–500 triangles, no stored geometry. Each grows where the Lab's moisture niche puts it, along the
-  field's wetness, and on the ground it likes. Bunchberry grows on drier conifer and mixed litter and moss, and wood sorrel on
+  field's wetness, and on the terrain it likes. Bunchberry grows on drier conifer and mixed litter and moss, and wood sorrel on
   moist ground under conifers. New York fern takes damp hardwood and mixed floor, the wood fern moist fern ground, and sedge wet
   hollows and seeps. A noise of each one's own gathers them into clonal mats (bunchberry, sorrel) and colonies (New York fern).
   None grows on the tread of a trail or on a log. The niches are written twice, in `understorey()` and in the shader, and
@@ -139,7 +139,7 @@ stand in for them).
   flowers in summer. New York fern yellows in autumn and lies flat, brown, in winter, and sedge goes to straw. *Understorey amount*
   (0–150 %) scales it. The Lab's photographic plants (scanned ferns and grasses, leaf cut-outs) were not brought over: the
   library's scans already cover the ferns and grasses, and the Lab's own notes call the cut-outs' species unverified.
-- **Show the substrate field** draws the field over the ground: amber needle litter, tan leaf litter, blue damp fern ground,
+- **Show the substrate field** draws the field over the terrain: amber needle litter, tan leaf litter, blue damp fern ground,
   green moss, darker green round wood. The panel lists the forest-floor area and its make-up.
 - **Cost.** On a 1 km square the field takes about 2 s of computation. It runs a row at a time, in 8 ms slices, in the background after
   the forest is grown, and the ground plants read only the cells they ask about while the forest grows. A script that cannot wait
@@ -152,7 +152,7 @@ stand in for them).
 
 On any real terrain, `hydrology.js` models drainage and the **Wetland Evidence Index (WEI)**.
 
-**Analysis halo.** The map loader fetches the DTM for the square plus a margin (60% of the square's side, between 150 and 600 m — 300 m for a 500 m square) and the model runs on that whole window, so contributing area, channels and depth to water at the square's edge come from the ground that actually drains into it. Only the square is displayed. A file import has no halo, and the panel says so.
+**Analysis halo.** The map loader fetches the DTM for the square plus a margin (60% of the square's side, between 150 and 600 m — 300 m for a 500 m square) and the model runs on that whole window, so contributing area, channels and depth to water at the square's edge come from the terrain that actually drains into it. Only the square is displayed. A file import has no halo, and the panel says so.
 
 **Mapped water (Nova Scotia).** With *NS mapped water* ticked in the loader, watercourses and waterbodies are read from the NS Topographic Database hydrography (the NSHN service at `nsgiwa.novascotia.ca`, the same layers and feature-code rules Fraxinus OZONE uses; swamp, marsh and bog polygons are left out because those are wetlands, which are modelled here). They are drawn on the terrain and used by the model: mapped watercourses are burned 2 m into the routing surface so modelled flow follows them, and both are water sources for depth to water and height above drainage. Outside Nova Scotia the query returns nothing and the panel says so.
 
@@ -177,7 +177,7 @@ The *Hydrology* panel has Natural / Classified symbology (Classified paints OZON
 ### Watercourse channels
 
 Every watercourse — mapped (NSTDB), modelled from the DEM, or the demonstration stream — is **cut into the terrain as a
-channel** (`channel.js`, Water tab ▸ *Watercourse channels*) instead of being a uniform ribbon laid on the ground. Five
+channel** (`channel.js`, Water tab ▸ *Watercourse channels*) instead of being a uniform ribbon laid on the terrain. Five
 connected systems:
 
 1. **Channel geometry.** Where the DEM shows a channel (a trough at least 0.25 m deep between two bank tops), its bank tops,
@@ -194,7 +194,7 @@ connected systems:
 3. **Bed and bank materials.** Bed substrate by reach type and unit (silt and organic deposits in lowland glides and pools,
    gravel on pool–riffle reaches, cobble on riffles, boulders on step–pool and cascade reaches), drawn as stones sized by
    the grain; banks of exposed mineral soil in bands with roots where they are cut, wet gravel at the toe, sod at the top,
-   and an apron that fades into the ground. Cobbles, boulders (lines of them at step lips), large wood across and along the
+   and an apron that fades into the terrain. Cobbles, boulders (lines of them at step lips), large wood across and along the
    channel, and root wads at undercut banks are placed as instances.
 4. **Hydraulic morphology.** By bed slope: lowland glide (< 0.5 %), pool–riffle (0.5–3 %: pools at bend apexes and below
    wood, riffles at inflections, ~6 widths apart), step–pool (3–8 %: boulder steps every 2–3 widths, the bed a staircase),
@@ -232,7 +232,7 @@ on a small grid) and each chunk at up to five **levels**: every vertex, every se
 the chunks in view are drawn, each at the coarsest level whose **error on the screen** is under about a pixel and a half —
 a chunk's error at a level being the largest height difference between the surface and that level's coarser one — and whose
 triangles stay small enough to carry the shading. Flat ground far away becomes a handful of triangles; broken ground, and
-the ground at your feet, keeps every LiDAR cell. Neighbouring chunks never differ by more than one level, and the finer one
+the terrain at your feet, keeps every LiDAR cell. Neighbouring chunks never differ by more than one level, and the finer one
 draws its edge in a stitched form that uses only the vertices its neighbour has there, so there are no cracks.
 *Terrain ▸ Terrain level of detail* switches it off (every cell of the chunks in view is drawn).
 
@@ -242,12 +242,12 @@ draws its edge in a stitched form that uses only the vertices its neighbour has 
 - The shadow maps use fixed levels (full detail in the maps that follow you, one level down in the map of the whole square),
   because a map is kept for many frames and must not change with the view.
 - Limits: a level changes at once as you move (no blending between levels), so a far ridge can shift by up to the tolerance;
-  contours, water's shoreline and what lies on the ground follow the drawn surface and can shift by the same amount far away.
-  This is level of detail **within the square**, which is still loaded whole; the ground beyond it is separate (below).
+  contours, water's shoreline and what lies on the terrain follow the drawn surface and can shift by the same amount far away.
+  This is level of detail **within the square**, which is still loaded whole; the terrain beyond it is separate (below).
 
-### The ground beyond the square, streamed (`rings.js`, `surround.js`)
+### The terrain beyond the square, streamed (`rings.js`, `surround.js`)
 
-The square no longer ends in the sky. Round it the ground carries on to the horizon as coarse tiles in **nested rings**: tiles
+The square no longer ends in the sky. Round it the terrain carries on to the horizon as coarse tiles in **nested rings**: tiles
 the size of the square in the first ring, three times that in the next, nine in the last (65 × 65 heights each; about 8 m,
 23 m and 70 m cells round a 500 m square, out to some 7 km; a 1–2 km square gets two rings). The rings are centred on the
 **viewer**: each frame the tiles wanted for where you are are looked up, the missing ones are asked for — a ring's missing
@@ -259,7 +259,7 @@ at its default (750 m; it was 360 m) the first ring is clear and the far ones fa
 - **Where the heights come from.** On the demonstration terrain, the same function the square is made from. For a square
   loaded from the map, NRCan HRDEM asked for at each ring's own resolution, from the same sources in the same order as the
   square (WCS, then the STAC mosaic); a tile with no LiDAR coverage is left out, and NoData inside one is filled at its lowest
-  elevation. A generated world (`procworld.js`) has no edge: its own function is asked, and its lakes and sea carry on as water. An imported file has no surroundings: a file says nothing about the ground round it.
+  elevation. A generated world (`procworld.js`) has no edge: its own function is asked, and its lakes and sea carry on as water. An imported file has no surroundings: a file says nothing about the terrain round it.
 - **Joins.** A coarser ring is cut away under a finer one once all of the finer one has arrived (the two overlap by a cell and
   a half), and under the square. Every tile, and the square itself, has a skirt hanging from its rim, so where two do not
   agree to the centimetre along an edge, what shows is ground and not sky. The square's 1 m edge and the first ring's ~8 m
@@ -272,7 +272,7 @@ at its default (750 m; it was 360 m) the first ring is clear and the far ones fa
 
 ### Shadows, bare earth and vertical exaggeration
 
-- **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the ground and on each other, from depth maps drawn from the sun's direction. They are **cascades**: one map covers the whole square, and up to three finer ones follow you (about 30 m, 130 m and, on a large terrain, 500 m round a point a little ahead of the eye), so a shadow near you is drawn at a few centimetres a texel — a leaf's outline, a log lying on its own shadow — and fades into the coarser map further off. A map is redrawn only when the sun, the terrain or the vegetation changes or you leave the middle of it, and one map a frame at most, so swaying leaves keep still shadows. *Detailed shadows near you* switches the following maps off (one 2048² map of the square).
+- **Shadows** (*Atmosphere ▸ Shadows*, on by default): the terrain and vegetation cast sun shadows on the terrain and on each other, from depth maps drawn from the sun's direction. They are **cascades**: one map covers the whole square, and up to three finer ones follow you (about 30 m, 130 m and, on a large terrain, 500 m round a point a little ahead of the eye), so a shadow near you is drawn at a few centimetres a texel — a leaf's outline, a log lying on its own shadow — and fades into the coarser map further off. A map is redrawn only when the sun, the terrain or the vegetation changes or you leave the middle of it, and one map a frame at most, so swaying leaves keep still shadows. *Detailed shadows near you* switches the following maps off (one 2048² map of the square).
 - **Bare-earth view** (*Terrain source*): hides vegetation and ground cover and shows the LiDAR surface as a neutral shaded relief lit from three directions. Wetland classes, water, contours and the wetland boundary still draw on it.
 - **Ambient occlusion**: ground below its ~5 m trend (hollows, ruts, channels) is darkened and ground above it lightened, always on, strongest in the bare-earth view.
 - **Vertical exaggeration** (1–6×): stretches elevations for display. Contours, the elevation readout and hydrology keep true elevations; vegetation keeps its true height.
@@ -301,7 +301,7 @@ Settings are kept in this browser (`ozone.perf`).
 ### High dynamic range, tone curve, bloom and ambient occlusion (`post.js`)
 
 The scene is drawn into an off-screen half-float target (multisampled) instead of straight to the screen, and a short chain of
-full-screen passes makes the picture: **ambient occlusion** from the scene's depth (creases, the foot of a stem, the ground
+full-screen passes makes the picture: **ambient occlusion** from the scene's depth (creases, the foot of a stem, the terrain
 under a crown; within about 140 m), **bloom** of whatever is brighter than white, **exposure**, a **tone curve** and a light
 vignette. Brightness above white is kept rather than clipped, and the sun's disc and its glint on water are written well above
 white, so they glow and roll off instead of ending in a flat patch. *Atmosphere ▸ Rendering* has the switch, the tone curve —
@@ -312,7 +312,7 @@ white, so they glow and roll off instead of ending in a flat patch. *Atmosphere 
 - **The surfaces' own lighting is unchanged.** Each shader still writes the colour it always did; the pipeline changes what
   happens to it afterwards. This is not physically based shading.
 - **Views read against a legend are left alone**: hillshade, bare earth, elevation colours, depth to water, classified wet
-  areas, Stands and x-ray reach the screen as drawn — no tone curve, bloom, occlusion or vignette — so a colour on the ground
+  areas, Stands and x-ray reach the screen as drawn — no tone curve, bloom, occlusion or vignette — so a colour on the terrain
   is the colour in its legend.
 - **Sun glints on water are held in.** A glint is far above white only near the viewer; with distance, where it is smaller than
   a pixel, it falls back to an ordinary highlight, and bloom takes a brightness-weighted average of what it gathers and caps
@@ -349,11 +349,11 @@ panel lists the resulting mix.
 
 ### Ground by land cover
 
-The ground texture is chosen from **land cover combined with wetness**: leaf litter and moss under tree canopy, grass and low growth in the open, stony soil where the ground is bare, a plain hard surface on buildings and roads; wet and open reads as bog (sphagnum, pools), wet under canopy as swamp floor. Land cover comes from the canopy height model when that is all there is. Loading the point cloud refines it from the LiDAR classes: canopy and low vegetation as the share of returns at those heights, buildings and road surface from their classes, and bare ground from the brightness of the ground returns. *Terrain source ▸ Ground by land cover* turns it off.
+The ground texture is chosen from **land cover combined with wetness**: leaf litter and moss under tree canopy, grass and low growth in the open, stony soil where the terrain is bare, a plain hard surface on buildings and roads; wet and open reads as bog (sphagnum, pools), wet under canopy as swamp floor. Land cover comes from the canopy height model when that is all there is. Loading the point cloud refines it from the LiDAR classes: canopy and low vegetation as the share of returns at those heights, buildings and road surface from their classes, and bare ground from the brightness of the ground returns. *Terrain source ▸ Ground by land cover* turns it off.
 
 ### Model library and imported models
 
-*Models* holds a library of natural items — small rocks to large boulders (scanned stones, with generated ones as the fallback), stumps, logs of three sizes, standing dead trees, grass tufts, sedges, rushes, cattails, ferns, shrubs of three sizes and all nine trees. Pick one, set its size, and either turn on **Place on click** and click the ground, or **Scatter 20** around the view centre; **Undo** and **Clear** remove them. A *Rocks and boulders* slider also scatters stones automatically, thickest on steep ground.
+*Models* holds a library of natural items — small rocks to large boulders (scanned stones, with generated ones as the fallback), stumps, logs of three sizes, standing dead trees, grass tufts, sedges, rushes, cattails, ferns, shrubs of three sizes and all nine trees. Pick one, set its size, and either turn on **Place on click** and click the terrain, or **Scatter 20** around the view centre; **Undo** and **Clear** remove them. A *Rocks and boulders* slider also scatters stones automatically, thickest on steep ground.
 
 **Import 3D model (.glb)** adds your own model to the list: single-file glTF binary, metres, Y up, triangle meshes with base colour and texture. Meshopt-compressed files (`gltfpack -c` / `-cc`, with quantised attributes) are read; the decoder loads on demand from jsDelivr. Draco and KTX2 compression are not decoded and are refused with a message. Imported models are lit by the scene's sun, cast and receive shadows, and are placed like library items. Placed items last for the session only.
 
@@ -361,7 +361,7 @@ The ground texture is chosen from **land cover combined with wetness**: leaf lit
 
 Each species is grown in several **growth forms** by the vegetation engine (the same forms the Plant Studio offers), and a tree's form is chosen from where it stands (with a DSM: how open the canopy is 6 m around it, and whether taller neighbours overtop it):
 
-- Conifers: stand-grown, narrow spire (dense stands, wet ground), open-grown (stout, long branches, crown to the ground), suppressed (thin, sparse, crown high on a wandering stem).
+- Conifers: stand-grown, narrow spire (dense stands, wet ground), open-grown (stout, long branches, crown to the terrain), suppressed (thin, sparse, crown high on a wandering stem).
 - Broadleaves: stand-grown, open-grown (short stout bole, wide crown), slender pole, low fork (co-dominant stems), crooked.
 
 On top of the form, every tree gets its own **stem diameter** (0.7–1.55× the model's) and its own **lean and sweep** off vertical: most stand nearly plumb, a few lean noticeably, more of them on wet or steep ground. Standing dead trees lean more.
@@ -372,9 +372,9 @@ On top of the form, every tree gets its own **stem diameter** (0.7–1.55× the 
 
 ### Photographic textures
 
-Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. **Rock faces** have a photograph of their own (`ground_rockface.jpg`): where the ground is steep, a picture laid flat from above smears down the slope, so the face is textured from the side — from the two horizontal directions, weighted by which way it looks — and its cracks and ledges keep their shape. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
+Bark and ground use photographic textures from [Poly Haven](https://polyhaven.com) (**CC0**), shipped in `textures/` (eight 512 px JPEGs, about 0.7 MB; sources listed in `textures/README.md`). Bark is wrapped round the stem and repeated along it in metres, with relief taken from the image's brightness — the way ez-tree maps its bark, and two of the three are the same Poly Haven images ez-tree ships. Ground blends forest litter, moss, grass, lichen rock and forest mud by slope, wetness, land cover and the GIS land model. **Rock faces** have a photograph of their own (`ground_rockface.jpg`): where the terrain is steep, a picture laid flat from above smears down the slope, so the face is textured from the side — from the two horizontal directions, weighted by which way it looks — and its cracks and ledges keep their shape. Each photo is sampled with a different offset in different regions (blended across the region edges) and at two scales, and fades to its own average colour with distance, so its light and dark patches never line up into rows.
 
-*Terrain ▸ Ground textures* shows the five ground photographs and where each is used, opens each full size, and lets you **replace** one with your own image (drawn into the same 512² layer; kept in this browser) or reset it. *Texture size* sets the metres one photo covers, *Texture contrast* how strongly its own patches show, *Hollow shading* how much hollows below the local trend darken. They load after start-up; until then, or offline on a first visit, the generated bark and procedural ground are used. *Terrain source ▸ Photo ground textures* switches the ground back to procedural.
+*Terrain ▸ Ground textures* shows the five ground photographs and where each is used, opens each full size, and lets you **replace** one with your own image (drawn into the same 512² layer; kept in this browser) or reset it. *Texture size* sets the metres one photo covers, *Texture contrast* how strongly its own patches show, *Hollow shading* how much hollows below the local trend darken. They load after start-up; until then, or offline on a first visit, the generated bark and procedural ground are used. *Terrain source ▸ Photo ground textures* switches the terrain back to procedural.
 
 ### Surfaces and atmosphere
 

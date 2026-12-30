@@ -48,7 +48,7 @@
     }
     S.view = v; S.xray = v === 'xray'; setInput('bareToggle', v === 'relief');
     renderLegend(); sync();
-    showToast({ natural: 'Natural view', xray: 'X-ray: foliage thinned, every plant in its species colour', stands: 'Stands: the forest inventory on the ground — click with Identify to read a stand', relief: 'Relief: bare earth, no vegetation' }[v]);
+    showToast({ natural: 'Natural view', xray: 'X-ray: foliage thinned, every plant in its species colour', stands: 'Stands: the forest inventory on the terrain — click with Identify to read a stand', relief: 'Relief: bare earth, no vegetation' }[v]);
   }
   /* ---------------------------------------------------------------- click tools */
   const TOOL_INPUT = { pin: 'pinToggle', place: 'placeToggle' };
@@ -56,7 +56,7 @@
     const cur = activeTool(), next = cur === t ? null : t;
     S.identify = next === 'identify'; if (typeof paintSetActive === 'function') paintSetActive(next === 'paint' || next === 'scatter' || next === 'grass', next === 'scatter' || next === 'grass' ? next : 'biome'); for (const [k, id] of Object.entries(TOOL_INPUT)) setInput(id, next === k);
     if (window.OzoneScene && OzoneScene.toolSet) OzoneScene.toolSet(next === 'select' ? 'select' : null); // the Scene Designer's Select tool (sceneobjects.js)
-    if (next === 'identify') { document.exitPointerLock?.(); showToast('Identify: click the ground to read what is there'); }
+    if (next === 'identify') { document.exitPointerLock?.(); showToast('Identify: click the terrain to read what is there'); }
     if (!S.identify) hideProbe(); sync();
   }
   function activeTool() { return typeof PAINT !== 'undefined' && PAINT.active ? (PAINT.tool === 'scatter' || PAINT.tool === 'grass' ? PAINT.tool : 'paint') : S.identify ? 'identify' : input('pinToggle')?.checked ? 'pin' : input('placeToggle')?.checked ? 'place' : window.OzoneScene && OzoneScene.tool && OzoneScene.tool() === 'select' ? 'select' : null; }
@@ -105,8 +105,8 @@
   const GROUPS = [
     { label: 'MOVE', items: [['walk', 'Walk (1)', () => navigateStudio('walk'), () => S.mode === 'walk'], ['fly', 'Fly (2)', () => navigateStudio('fly'), () => S.mode === 'fly'], ['orbit', 'Orbit (3)', () => navigateStudio('orbit'), () => S.mode === 'orbit'], ['drive', 'Drive the field truck (4)', () => navigateStudio('drive'), () => S.mode === 'drive']] },
     { label: 'VIEW', cls: 'tb-view', items: [['natural', 'Natural view (5)', () => setView('natural'), () => S.view === 'natural'], ['xray', 'X-ray: see through the foliage, plants coloured by species (6 or X)', () => setView(S.view === 'xray' ? 'natural' : 'xray'), () => S.view === 'xray'],
-      ['stands', 'Stands: the forest inventory draped on the ground (7)', () => setView(S.view === 'stands' ? 'natural' : 'stands'), () => S.view === 'stands'], ['relief', 'Relief: bare earth (8)', () => setView(S.view === 'relief' ? 'natural' : 'relief'), () => S.view === 'relief']] },
-    { label: 'TOOLS', items: [['identify', 'Identify: click the ground to read what is there (I)', () => setTool('identify'), () => activeTool() === 'identify'], ['pin', 'Drop pins: lat/long, UTM, elevation (P)', () => setTool('pin'), () => activeTool() === 'pin'], ['place', 'Place a model from the library', () => setTool('place'), () => activeTool() === 'place'], ['paint', 'Paint biomes: brush vegetation types onto the land (B)', () => setTool('paint'), () => activeTool() === 'paint']] },
+      ['stands', 'Stands: the forest inventory draped on the terrain (7)', () => setView(S.view === 'stands' ? 'natural' : 'stands'), () => S.view === 'stands'], ['relief', 'Relief: bare earth (8)', () => setView(S.view === 'relief' ? 'natural' : 'relief'), () => S.view === 'relief']] },
+    { label: 'TOOLS', items: [['identify', 'Identify: click the terrain to read what is there (I)', () => setTool('identify'), () => activeTool() === 'identify'], ['pin', 'Drop pins: lat/long, UTM, elevation (P)', () => setTool('pin'), () => activeTool() === 'pin'], ['place', 'Place a model from the library', () => setTool('place'), () => activeTool() === 'place'], ['paint', 'Paint biomes: brush vegetation types onto the land (B)', () => setTool('paint'), () => activeTool() === 'paint']] },
     { label: 'SHOW', items: [['buildings', 'Buildings', () => setInput('buildingToggle', !input('buildingToggle').checked), () => input('buildingToggle')?.checked && LAYERS.bmesh], ['contours', 'Elevation contours', () => setInput('contourToggle', !input('contourToggle').checked), () => input('contourToggle')?.checked],
       ['shadows', 'Sun shadows', () => setInput('shadowToggle', !input('shadowToggle').checked), () => input('shadowToggle')?.checked], ['haze', 'Atmospheric haze', () => setInput('hazeToggle', !input('hazeToggle').checked), () => input('hazeToggle')?.checked]] },
     { label: '', items: [['map', 'Load an area (the map)', () => input('mapLoadButton')?.click()], ['studio', 'Plant Studio', () => input('vegStudioOpen')?.click()], ['capture', 'Capture view', () => input('captureButton')?.click()],

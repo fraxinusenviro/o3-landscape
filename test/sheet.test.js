@@ -64,9 +64,9 @@ test('water in a section runs from shore to shore at its level', () => {
 test('cross-sections carry their key, with the water level only where there is water', () => {
   const sec = (wet) => ({ name: 'Pond', sections: [0, 10, 20].map((s) => ({ s, pts: Array.from({ length: 21 }, (_, i) => { const o = i - 10, design = 20 + Math.abs(o) * 0.5; return { o, ground: 25, design, water: wet && design < 22 ? 22 : NaN }; }) })) });
   const f = S.normFrame({ type: 'sections', id: 'x', x: 0, y: 0, w: 220, h: 120 }), dry = S.buildFrames([f], { measure, sections: { x: sec(false) } }, 220, 120), wet = S.buildFrames([f], { measure, sections: { x: sec(true) } }, 220, 120);
-  for (const t of ['Existing ground', 'Design surface', 'Cut', 'Fill']) assert.ok(dry.includes(`>${t}<`), t); assert.ok(!dry.includes('>Water level<')); assert.ok(wet.includes('>Water level<')); assert.ok(wet.includes(S.KEY.water.color) && !dry.includes(S.KEY.water.color));
+  for (const t of ['Existing terrain', 'Design surface', 'Cut', 'Fill']) assert.ok(dry.includes(`>${t}<`), t); assert.ok(!dry.includes('>Water level<')); assert.ok(wet.includes('>Water level<')); assert.ok(wet.includes(S.KEY.water.color) && !dry.includes(S.KEY.water.color));
   const ys = [...wet.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => +m[2]); assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= 120, 'sections stay in the frame below the key');
-  assert.deepEqual(S.terrainKey('#000', true).map((q) => q.label), ['Existing ground', 'Design surface', 'Cut', 'Fill', 'Water level']);
+  assert.deepEqual(S.terrainKey('#000', true).map((q) => q.label), ['Existing terrain', 'Design surface', 'Cut', 'Fill', 'Water level']);
 });
 test('a profile series with gaps is drawn as separate runs, not joined across them', () => {
   const rows = []; for (let s = 0; s <= 200; s += 10) rows.push({ s, ground: 100, design: 99, water: s < 50 || s > 150 ? 99.5 : NaN });

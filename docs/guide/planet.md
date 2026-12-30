@@ -23,9 +23,9 @@ Ecology tab shows a ring of the land's cover, the share of the land in each biom
 | **Forest** | **On**; **Off** (forests become the open country of their climate: boreal forest becomes **boreal heath**, temperate and tropical forest become grassland, cloud forest becomes alpine meadow; the biome beneath, and with it the climate and the map, stays; the scattered trees of savanna and steppe stay); or **No trees** (not one tree anywhere; shrubs and grass stay). |
 | **Roads** | A road network, made with the rivers when the planet opens (see *Roads* below). Off: no roads, and the planet is exactly what it was. |
 
-**How large can it be?** Nothing in the drawing limits the radius: the ground is made in tiles as you approach and
+**How large can it be?** Nothing in the drawing limits the radius: the terrain is made in tiles as you approach and
 everything is drawn relative to the eye, so a walker is as steady on a 100 km planet as on a 2 km one. The bounds are
-where it stays a *small* planet. On a 2 km world the horizon is 82 m from a walker's eye and the ground visibly curves
+where it stays a *small* planet. On a 2 km world the horizon is 82 m from a walker's eye and the terrain visibly curves
 away; on a 10 km world it is 184 m and a run round the equator takes three hours; a 100 km world has 126,000 km² of
 surface and its horizon is 583 m off.
 
@@ -33,13 +33,13 @@ surface and its horizon is 583 m off.
 
 | | Mouse / touch | Keys |
 | --- | --- | --- |
-| **Orbit** — hang over a point | drag turns the globe under you; wheel or pinch comes down and goes up; right-drag or Shift-drag (two fingers) tilts and turns the view; double-click goes to a spot | W A S D move over the ground, E / Q up and down, ← → turn |
+| **Orbit** — hang over a point | drag turns the globe under you; wheel or pinch comes down and goes up; right-drag or Shift-drag (two fingers) tilts and turns the view; double-click goes to a spot | W A S D move over the terrain, E / Q up and down, ← → turn |
 | **Fly** — free flight, "up" always away from the planet | drag looks; wheel or pinch moves forward and back | W A S D, E / Q climb and sink, Shift for speed (speed grows with height) |
-| **Walk** — on the ground, eye at 1.7 m | drag looks; the ▲ button walks on a touch screen | W A S D, Shift runs |
-| **Drive** — a vehicle on the ground and the roads | drag looks round (the view swings back behind the vehicle as it goes); on a touch screen, ▲ throttle, ▼ brake and reverse, ◀ ▶ steer | W / ↑ throttle, S / ↓ brake then reverse, A D / ← → steer, Space handbrake, V cab or behind, R back onto the nearest road |
+| **Walk** — on the terrain, eye at 1.7 m | drag looks; the ▲ button walks on a touch screen | W A S D, Shift runs |
+| **Drive** — a vehicle on the terrain and the roads | drag looks round (the view swings back behind the vehicle as it goes); on a touch screen, ▲ throttle, ▼ brake and reverse, ◀ ▶ steer | W / ↑ throttle, S / ↓ brake then reverse, A D / ← → steer, Space handbrake, V cab or behind, R back onto the nearest road |
 
-**Changing the way of travelling carries on from where you are.** On the ground or in the air, "where you are" is the
-point under the eye (in Drive, the vehicle), and your heading is kept: Walk comes down to the ground there, Fly lifts
+**Changing the way of travelling carries on from where you are.** On the terrain or in the air, "where you are" is the
+point under the eye (in Drive, the vehicle), and your heading is kept: Walk comes down to the terrain there, Fly lifts
 off from it (to at least 12 m), Drive puts a vehicle there facing your way (on a road only if one is within 30 m), and
 Orbit climbs straight up over it. From orbit, where you are is the marked spot, or else the middle of the view (Drive then
 looks for a road within 300 m). A vehicle left more than 25 m away is not gone back to: a new one is put where you are. Walking from Drive steps out beside
@@ -57,12 +57,12 @@ vehicle (the way you travel now, to begin with); a double tap goes at once. The 
 
 **The menus and the quick bar.** The globe's settings are in a **ribbon**, not a side panel: a row of menus under the
 top bar — **LIGHT & WEATHER** (sun, sky, night light and filmic light), **EDIT** (the tools, the biome and brush, undo),
-**PLANTS & GROUND** (trees and forest, land cover, rocks, the ground's quality and debug), **GEOLOGY** (the experimental
+**PLANTS & GROUND** (trees and forest, land cover, rocks, the terrain's quality and debug), **GEOLOGY** (the experimental
 diagnostics and the planet's geology and water settings), **TRAVEL & TRACK** (the figure and vehicle, the track log and the mini map) and **LAND HERE** (the working square).
 A menu opens a band across the view with its controls in captioned groups; one is open at a time, and its menu again,
 the ✕, Esc or P closes it (P, or **MENU** in the bar, opens the last one again; which is kept in this browser). On a
 narrow screen the menus scroll sideways and the band stacks its groups. The bar down the left holds the map, the tools
-that work on the ground (Look, Paint, Raise, Lower, Level; taking up Paint opens EDIT, where its biome and brush are)
+that work on the terrain (Look, Paint, Raise, Lower, Level; taking up Paint opens EDIT, where its biome and brush are)
 and Undo; while driving it shows only the map, Look and the menu. **UPDATE AVAILABLE** shows in the globe's top bar,
 on the start screen and in a project's top bar as soon as a newer build is published.
 
@@ -71,7 +71,7 @@ says where it is (latitude, longitude, what grows there, how far), with the way 
 DRIVE**, the last kept) and **GO**; ✕ or Esc takes the pin away. A tap on the sky does nothing.
 
 **The mini map** (TRAVEL & TRACK ▸ Mini map, or ▴ at the top right when it is folded) is a small north-up map of the
-ground round you, drawn from the planet itself with the track over it, at four scales (− and +). ▾ folds it to a
+terrain round you, drawn from the planet itself with the track over it, at four scales (− and +). ▾ folds it to a
 button; a tap on it opens the full map with a pin where you tapped. Whether it is shown and its scale are kept.
 
 **The track log** (`planettrack.js`). While **Log my track** is ticked, where you go is recorded — a point every few
@@ -84,9 +84,9 @@ with its length by way of travel; **SAVE GEOJSON** writes it as a file of lines,
 **Driving** (`planetdrive.js`). The **Vehicle** (TRAVEL & TRACK) is the Raptor 4×4, the ATV, the **AT-ST walker** or the classic pickup, from the
 engine's own model files, coloured as the Studio's driving colours them (a part coloured by a picture in the file
 takes the picture's colour: the tyres, the trim and the bumpers; the glass and lamps their finish's), with their own sizes, power, grip and climbing. Choosing Drive puts it where you are (see above), on a road if
-one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the ground under it (a bridge's deck over the
+one is close, facing along it; it stays parked where it was left. It drives on the sphere itself: each wheel finds the terrain under it (a bridge's deck over the
 water), the body pitches and rolls to them, the slope pulls it back or on, and over a crest faster than it falls it
-leaves the ground and lands. The going depends on the ground: a road grips and is fast (to about 135 km/h); grass and soil
+leaves the terrain and lands. The going depends on the terrain: a road grips and is fast (to about 135 km/h); grass and soil
 less; rock and tundra, sand, and wet forest floor slower and looser; ice slides. Water drags it, and water deeper than its
 wheels stops it (R puts it back on a road). **Drive view** is from behind it or from the driver's seat (V); the speed is
 shown at the top. The **ATV** is ridden by the figure chosen under **Figure** (the Trail rider when that is None), seated
@@ -98,11 +98,11 @@ sure-footed, it wades water to 4 m where a car stalls.
 towns stand on flat, dry ground above the sea, more often by water and where the land is green, one to about every 45 km²
 of land (2 to 70); the shortest links that join them all are paved **main roads** (7 m wide, a dashed line down the
 middle and a line at each edge), and a few short links more are gravel **lanes** (4.5 m, with two ruts). Each road is the
-cheapest way over the ground: dearer the steeper the slope (and barred past 30 %), round lakes rather than through them,
+cheapest way over the terrain: dearer the steeper the slope (and barred past 30 %), round lakes rather than through them,
 along a river rather than across it, crossing where it is narrow; the sea is barred; roads share their corridors and meet
-in junctions. The route is smoothed, and given a height: the ground's own, averaged along the way, lifted over rivers,
+in junctions. The route is smoothed, and given a height: the terrain's own, averaged along the way, lifted over rivers,
 lakes and arms of the sea onto **bridges** (a deck on piers, ramps no steeper than 8 %), and onto viaducts where it would
-stand more than 6 m over the ground. The ground is graded to the road — level across it and its shoulders, cut or filled
+stand more than 6 m over the terrain. The terrain is graded to the road — level across it and its shoulders, cut or filled
 beside it no steeper than 0.75 — so it runs in cuttings and on embankments, and nothing grows on it. From orbit the roads
 are fine lines across the land.
 
@@ -113,7 +113,7 @@ the bed. Under the water there is no sky: the world is seen through the water's 
 sea, greener in a lake, browner and closer in a river, fading with depth; the surface overhead is the sky in a bright
 window straight up (Snell's window) and the water's dark reflection round it. The readout says how far down you are.
 
-**The air.** One scattering model draws the sky from the ground, the blue limb from space, the haze over distant
+**The air.** One scattering model draws the sky from the terrain, the blue limb from space, the haze over distant
 country and the colour of sunlight where it lands: a shell of thinning air, Rayleigh and Mie scattering marched along each
 view ray, with the sun's own path through the air — or the planet's shadow — marched toward the sun. The **Sun** slider
 moves the day round the planet; **Let the day pass** turns it once in eight minutes. Noon is blue, the terminator is
@@ -131,7 +131,7 @@ the studio's own and are not drawn on the globe. **Weather** still adds its clou
 
 **The light.** As in the explorer, the globe is drawn into a high-dynamic-range target and finished with a filmic
 tone curve, bloom round what is brighter than white (the sun, its glint on water), ambient occlusion in the creases
-near the eye (the foot of a stem, the ground under a crown) and a slight vignette. The shaders' own soft curve is
+near the eye (the foot of a stem, the terrain under a crown) and a slight vignette. The shaders' own soft curve is
 undone exactly first, so nothing is lost. **Filmic light** in the panel turns it off; where the browser cannot draw to
 a half-float target the picture is drawn as before, and the finished picture is given a little more colour (saturation
 × 1.12).
@@ -154,7 +154,7 @@ a few metres across, and scattered small dark pebbles; each fades as it grows to
 not shimmer. **Stones in dry country** (desert, badlands, gold, chaparral, savanna, steppe) are warm, weathered rock,
 not grey, with a dark **desert varnish** in patches on their tops; they carry no moss. The desert grows more than
 grass: **dry tussocks** (straw-coloured), low scrub and a few **saltbush-like shrubs**, dusty olive; badlands a few
-tussocks and scrub. **The figure casts its shadow** on the ground, as stones and plants do. **Clouds** have finer
+tussocks and scrub. **The figure casts its shadow** on the terrain, as stones and plants do. **Clouds** have finer
 billows and sharper edges: heaps with outlines, not smears.
 
 **Snow and ice.** **Snow does not lie on steep rock:** faces steeper than about 35°, cliffs and the wind-scoured crests
@@ -166,7 +166,7 @@ drifts of snow, a river's ice rougher and pressed into ridges across its flow. *
 deeper, with a **cap of snow** on their tops and the snow drifted up round their feet. The **sun's shadows** keep
 further off a surface the sun only grazes, so a low sun no longer draws stripes of false shadow over flat ground.
 
-**Tundra and heath.** Near the eye the ground of the tundra and the heath is a **mosaic** of what grows a hand high,
+**Tundra and heath.** Near the eye the terrain of the tundra and the heath is a **mosaic** of what grows a hand high,
 in patches a metre or two across: russet dwarf shrubs, dark green crowberry, golden sedge and pale grey **lichen**,
 over low **hummocks**, with **frost boils** (round patches of bare gravel a metre or so across) here and there. Its
 **dwarf shrubs** are russet or dark green, not bright green, and denser and lower; its sedge and grass are golden.
@@ -179,7 +179,7 @@ on it. It is now a **mosaic of ground cover**, a few metres across: drifts of dr
 low shrubs each with a shaded edge, russet patches of heath and pale ones of lichen and dead sedge, over tussocks and
 tufts, in the shares of what grows there (grass, heath, lichen, forest floor; rock, sand and snow are left alone). Its
 grain is that of real growth: the grass and heath photographs laid on 8 and 20 times their size. Every layer is filtered
-by the ground a pixel covers and fades to its own mean, so the country is the same colour near and far. Beyond the
+by the terrain a pixel covers and fades to its own mean, so the country is the same colour near and far. Beyond the
 photographs the patches of soil and gravel have soft edges and are no longer bare: thin growth over the soil, plants
 between the stones. **The studio draws the same mosaic from the same shader chunk** (`app.js` takes it from
 `midground.js`, with shares from the land model: fields, brush and marsh are herb, barrens and bog shrub, lichen, and
@@ -190,31 +190,31 @@ glassy there. Trees near the eye already shade the water (the sun's shadows reac
 reflects the sky alone, as before. **The studio's water reflects in the same way** (`water.js` follows the same ray,
 `mgMirror` in `midground.js`, across the picture `post.js` copies for it mid-frame), so a flooded valley or a landed lake
 mirrors its shore. **Slopes are shaded by their gullies** (`mgGully`, shared by both views; the gullies are `gullies.js`'s, carried on the
-ground's vertices): darker beds between lighter ribs, running down the slope; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
+terrain's vertices): darker beds between lighter ribs, running down the slope; on the planet snow lies in the beds below the snow line and is blown off the ribs above it,
 and far rock faces keep their relief with fainter banding. **Trees beyond the near ones** (the simple shapes, out to
 1.5 km) have rounder crowns with lighter and darker clumps, each tree its own shade and hue, and darker undersides.
 **Their shadows reach past 140 m**: beyond the sun's shadow map each simple tree is laid flat at its foot along the sun
-and darkens the ground or shallow water just under it, once a pixel (it needs Filmic light, for the picture's depth).
-The grass drifts are a darker olive than they were. Not measured: the frame rate on a tablet. The ground's developer
+and darkens the terrain or shallow water just under it, once a pixel (it needs Filmic light, for the picture's depth).
+The grass drifts are a darker olive than they were. Not measured: the frame rate on a tablet. The terrain's developer
 switches leave out the mid-ground cover (512), the reflections (1024), and the gullies and far shadows (2048). `tools/check-midground.js` is the headless check of both views; `test/midground.test.js` the unit tests.
 
 **The weather.** **Weather** (LIGHT & WEATHER) sets the conditions over the whole planet: Clear, Fair, Cloudy, Overcast, Hazy,
 Fog, Rain or Snow. Clouds are five drifting shells round the planet, one over the other, each with less cloud in it
 than the one below, so they have flat bases and heaped tops, and move against each other as you fly past; they shade
-the ground and the plants beneath them. Their noise is bent by a slower noise, and a slower one still gathers them into
+the terrain and the plants beneath them. Their noise is bent by a slower noise, and a slower one still gathers them into
 fields of cloud with clearer sky between, so they are not one even pattern of like blobs; the shells over the lowest rise
 and fall a little, each a little offset from the one under it and with its own uneven top, so a heap's sides lean and
 its tops are not all at one height. Seen from above they have form: their edges billow, the side of each heap away
 from the sun is in its own shade (more so as the sun gets low), and their thin sunward edges are lit through. They are still shells, not a volume: inside the layer you see sheets. Haze and
 fog are the same air with more dust and damp in it, lit from every side the thicker it is, so the sky, the distance,
-the colour of sunlight and the plants all change together. Fog lies on the ground where you are, at any height, and
-you can fly up out of it. Plants are hazed with distance as the ground is. Rain darkens the ground and falls as
+the colour of sunlight and the plants all change together. Fog lies on the terrain where you are, at any height, and
+you can fly up out of it. Plants are hazed with distance as the terrain is. Rain darkens the terrain and falls as
 streaks over the picture; snow whitens ground that is not steep and the tops of plants, and falls as flakes. Both are
 drawn on the screen, not in the world: nothing lands, pools or drifts, and they fall everywhere under the cloud at once.
 
-**Rivers and lakes.** A planet drains: its rivers and lakes are worked out from the ground itself, as hydrology
+**Rivers and lakes.** A planet drains: its rivers and lakes are worked out from the terrain itself, as hydrology
 programs do it, on a grid of cells about 60 m across over the whole sphere (a worker, `planetworker.js`, does it in a
-second or so when the planet opens; the ground is drawn without them until then). The pits are filled from the sea
+second or so when the planet opens; the terrain is drawn without them until then). The pits are filled from the sea
 inward (priority flood), each cell drains to its lowest neighbour, and the area flowing through each cell is summed
 downstream. Where it passes about a third of a square kilometre, a stream begins; its **width grows with the root of
 the area it drains** (0.6 m plus 2.2 m per square kilometre's root, so a stream of a few km² is about 4 m wide and a
@@ -223,13 +223,13 @@ river draining 100 km² about 22 m) and its depth with its width. Its course is 
 steeply, tributaries join their river, and the river runs into a lake or widens into an **estuary** at the sea. Each
 river knows which way it flows and how fast (Manning's formula, from its depth and the fall of its bed: a lazy lowland
 river under 1 m/s, a mountain stream several), and where it falls steeply it runs in **rapids and falls** of white water. **Lakes** fill the basins: wherever the
-filled level stands more than 15 cm over the ground, the water lies at the basin's spill level, out to its rim; a pit of
+filled level stands more than 15 cm over the terrain, the water lies at the basin's spill level, out to its rim; a pit of
 a few cells is not a lake (the river runs through it), and how full a lake stands depends on its water (below). Rivers are cut
-into the ground (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
+into the terrain (their bed under the water, their banks a hand above it, the valley sides no steeper than 0.3 down to
 them) and a lake's rim is kept above its water. **A lake's outline** is a smooth curve over its cells (a quadratic
 B-spline of which cells are lake: not the cells' stair, nor a step that falls between a tile's points), and its bed
 shelves down from that line, gently and then steeper, so the water deepens from nothing at the shore; outside the line
-the rim rises from the water's level to a hand above it over a few metres. Shaping the ground (Raise, Lower, Level, Undo, Clear all) drains it again.
+the rim rises from the water's level to a hand above it over a few metres. Shaping the terrain (Raise, Lower, Level, Undo, Clear all) drains it again.
 **Where a river meets standing water** it comes down to that water's level: over the last 0.6 m of ground above the sea
 (or above the lake it runs into) the river's own level is eased down to the sea's, so it arrives at the shore level with
 it and is the sea from there on, its bed's cut dying out as the water deepens over the next metre and a half; its low
@@ -240,22 +240,22 @@ meet. Near the eye the shore of a river is found from the distance to its bank a
 (so the edge of a lowland river, whose banks are nearly level with it, does not follow the mesh in steps), the bed is
 lit as level ground (not by the few facets that cross it), and a river's vertices next to dry land take much of that
 land's colour and ground (darkened, as wet ground is), so the bank is mostly the land's own down to the water.
-**Valleys worn by the water.** The ground is not only drained but **eroded** along its drainage, as water and time
+**Valleys worn by the water.** The terrain is not only drained but **eroded** along its drainage, as water and time
 would have worn it. Wherever more than a fiftieth of a square kilometre drains through a cell (gullies, well before a
-stream begins), the ground is cut down by **stream-power incision**: deeper the more area drains there (to its 0.4
-power) and the steeper the fall, at most 60 m, and never deeper than the ground round it stands, so a plain gets
+stream begins), the terrain is cut down by **stream-power incision**: deeper the more area drains there (to its 0.4
+power) and the steeper the fall, at most 60 m, and never deeper than the terrain round it stands, so a plain gets
 shallow swales and the mountains deep valleys. The floors are worked out downstream first, so **a valley's floor never
 rises downstream**: it runs down to the sea or its lake without a pit. Each valley has a **floor**, wider where a large
 river wanders over gentle ground (a **floodplain**: on level ground about eight times the river's width, so it grows
-with the river; up to half a cell), and **sides** up to the ground, steep and
+with the river; up to half a cell), and **sides** up to the terrain, steep and
 V-shaped in the hills, gentle in the lowlands. Rivers run on these floors. Where a stream's floor runs out to the
 sea within half a metre of its level, its last stretch is **drowned**: cut below the sea (by up to a metre or more at
 the coast, less upstream, none past four to ten cells inland or within a few cells of a lake's outlet), so the sea comes
 in over the floor as an estuary as wide as the floor. A lake whose bed dips below the sea's level keeps its own water
-there (the sea is only where the ground is below 0 m and no lake stands over it). Where a steep stream or gully comes out on
+there (the sea is only where the terrain is below 0 m and no lake stands over it). Where a steep stream or gully comes out on
 gentle ground (falling more than 12 % above, under 4 % below), it lays down an **alluvial fan**: a low cone up to 6 m
 high. The valleys show from closer than about six cells (fading out beyond, as the rivers' cuts do), and everything
-that sits on the ground (plants, stones, roads, the vehicle) follows them.
+that sits on the terrain (plants, stones, roads, the vehicle) follows them.
 
 Each cell's area is its true area on the sphere (a cube face's cells near its corners are smaller than those at its
 middle, by up to a factor of about five), so a stream starts at the same drained area anywhere. A basin in a dry climate is a
@@ -272,7 +272,7 @@ is worked out in is kept downstream-first however the basins change. Each lake's
 what is held, what is lost to the sun, what goes on) is in the planet's water; the Geology and environment panel names a
 lake's kind. A wet planet has almost no closed lakes; a dry one has many, and salt pans.
 
-**The rivers' finished profiles.** After the valleys and fans are made, every river is checked against the ground it
+**The rivers' finished profiles.** After the valleys and fans are made, every river is checked against the terrain it
 ends up on: **no water climbs** (each piece's level falls or holds downstream, a tributary meets its river at or above
 the river's level), no valley is cut below a lake's water beside it, and no lake's rim is built across a river passing
 well below the lake. A fan or flat is raised at most 6 m. Inside a lake the bed is held below the water at every level of
@@ -280,19 +280,19 @@ detail, so the same islands show near and far.
 
 **Reach character (1.71).** Each river's reach is classed by its fall and its wetness: **bedrock** where it falls
 steeply (over 4 %: steps and rapids, large stones in its bed), **gravel** on moderate falls, **meandering** on gentle
-ones (a wider valley floor, small stones), and **wetland** where it is gentle and the ground wet and its drained area
+ones (a wider valley floor, small stones), and **wetland** where it is gentle and the terrain wet and its drained area
 small (reedy, nearly stoneless). The River Rock Lab's bed and bank stones follow it. Streams begin by **slope and area
 together**: on steep ground a smaller drained area makes a channel (up to half the area on flat ground), so steep
 hillsides carry their heads higher.
 
-**The ground beside the water (1.71).** On gentle ground beside a meandering or gravel river, within a few of its widths
+**The terrain beside the water (1.71).** On gentle ground beside a meandering or gravel river, within a few of its widths
 and a couple of metres above its water, the land is **floodplain** (grass and scattered floodplain trees); along a
 wetland channel, and on the wet low shores of a lake, it is **marsh**. Both are new biomes of their own, laid out as such
 in a landed square.
 
 **Mountain surfaces.** High ground is bedded: where a mountain rises, its slopes break into **terraces** of harder
 strata (steps a few metres to tens of metres high, by the planet's relief, level and a little wavy), with steep risers
-between flatter treads, so ridges stand in tiers. Each point of the ground knows how steep it is, and the globe draws it
+between flatter treads, so ridges stand in tiers. Each point of the terrain knows how steep it is, and the globe draws it
 so: past about 40° a **cliff** of bare rock, banded by its beds, cut by joints and broken into blocks (lit by its own
 bumps; near, the rock photograph laid over it from all three sides); between about 25° and 35° on high or bare ground a
 **scree slope** of grey stones lying at their angle; and in patches across the rocky high ground, below the cliffs,
@@ -316,13 +316,13 @@ as tall as the water is deep (to 15 m) and swaying, and **eelgrass beds** on she
 ribbons in meadows; both are drawn as the grass is, near you. **Mangroves** stand on hot, wet, flat coasts, from about a
 metre under the sea to a couple of metres above it (a red mangrove, *Rhizophora mangle*, many-stemmed on stilt roots,
 in `veg/trees.js`); they can be painted, and they grow in the streamed forest as well. Lakes, rivers, kelp and eelgrass
-come from the ground and cannot be painted.
+come from the terrain and cannot be painted.
 
-**The plants** are grown round the viewer and nowhere else: below about 500 m, the ground within 300 m is planted in
+**The plants** are grown round the viewer and nowhere else: below about 500 m, the terrain within 300 m is planted in
 tiles about 48 m across from the biome there, a few thousand to twenty thousand plants at a time, and the tiles left
 behind are dropped. There is no budget for the planet, only for what is near. Within 130 m they are the engine's own
 plants: the trees and shrubs of `veg/trees.js` with the foliage atlas, at three levels of detail by distance, and
-within 42 m the ground between them carries grass, sedge, forbs, heath and stones. Each biome has its list (boreal:
+within 42 m the terrain between them carries grass, sedge, forbs, heath and stones. Each biome has its list (boreal:
 red and black spruce, balsam fir, tamarack, white birch; temperate: sugar and red maple, yellow birch, hemlock, white
 pine; tundra and steppe: stunted spruce or jack pine over heath shrubs; and so on). One model of each kind is grown
 when a planet is first opened, over a second or two; every plant of that kind is a copy of it, turned, sized and
@@ -344,7 +344,7 @@ own, made in small tiles round the eye in three rings (every blade to 8 m, thinn
 the wind, drying where the climate is dry, and absent from steep ground. It is drawn below 45 m and only with
 **Detailed plants near you** on. **Close to**, the shrubs are the engine's species models at their finest two levels
 (the round stand-in bushes are gone), the understory of a streamed forest is planted from the same lists, trunks
-carry the engine's bark photographs with their relief, and the ground, leaf and bark pictures are filtered so they
+carry the engine's bark photographs with their relief, and the terrain, leaf and bark pictures are filtered so they
 stay sharp at a low angle.
 
 **The biomes.** Beside the northern ones (ice, tundra, boreal and temperate forest, steppe, grassland, desert,
@@ -373,14 +373,14 @@ place; the land is shared out by niche (wet, dry, high, steep, coastal, warm), i
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden log with a beater: 19 joints, about 36,000 triangles, drawn 2.2 m
 tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m),
-**K-2SO** (`figures/k2so.glb`, 2.16 m) or the **Hooded character** (`figures/hooded.glb`, 1.8 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the ground behind
-it; where you are — the ground loaded, the grass, the working square — is where the figure stands. It turns to face the
+**K-2SO** (`figures/k2so.glb`, 2.16 m) or the **Hooded character** (`figures/hooded.glb`, 1.8 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the terrain behind
+it; where you are — the terrain loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
 of its texture), as in the explorer. **None** is the view from your own eyes. **Figure view** chooses how far
-behind it the view stands: **Far** shows the figure whole with the ground round it, **Near** brings it into the
+behind it the view stands: **Far** shows the figure whole with the terrain round it, **Near** brings it into the
 foreground, seen over its shoulder. The explorer's Move tab has the same choice for its walking figure.
 
-**The ground** near the eye is photographed. There are ten materials: the biome's own (grass, heath, leaf litter,
+**The terrain** near the eye is photographed. There are ten materials: the biome's own (grass, heath, leaf litter,
 needles, rock, sand, lichen) and three the land itself calls for: **soil** (wet hollows, stream banks, the sediment
 along rivers), **gravel and scree** (below cliffs) and **bedrock** (steep and convex rock, with its strata). Each has its own
 scale in metres, a height map and a normal and roughness map, all made from its photograph when the globe opens (its
@@ -388,25 +388,25 @@ lighting taken out first, so a photograph's shadows do not lie across the sun's)
 stand out of sand, grass grows through litter), with a ragged edge. The biome's colour tints the organic materials
 and hardly touches rock or sand, so stone looks like stone in any biome. The photographs fade out where a pixel
 covers more than about a third of a metre of ground (see *Materials across distance*, below), into their own average
-colour, so the ground's colour does not change as it goes.
+colour, so the terrain's colour does not change as it goes.
 
 **The lie of the land.** Every tile vertex carries four masks, made with the tile: **convexity** (shoulders and
 hollows, measured at a fixed 16 m, so it does not change as the tiles do), **wetness** (hollows, stream banks, rainfall),
 **talus** (rock fallen from a cliff, carried downhill from it and gathering at the foot of the slope) and **sediment**
 (along rivers). They choose the materials, darken and gloss wet ground, and take roughness from the material under
-them. Under forest the ground is in the canopy's shade, with sun flecks, by how closed the canopy is.
+them. Under forest the terrain is in the canopy's shade, with sun flecks, by how closed the canopy is.
 
 **Land cover.** One query, `world.cover(direction, biome)`, answers for every layer: the trees grown near you, the
 streamed forest, the colour of the canopy from orbit, the forest floor, its shade and the grass. Openness, Forest
 density and Forest (above) change it, and can be changed in the globe's **PLANTS & GROUND** menu without remaking
-the planet: the ground, the rivers and the roads stay; only the cover is drawn again. Far away, a forest's colour
+the planet: the terrain, the rivers and the roads stay; only the cover is drawn again. Far away, a forest's colour
 darkens with how dense it is. **Trees and forest**, in the globe's **PLANTS & GROUND** menu, is a
 master switch: off, not a tree anywhere (Forest at *No trees*; shrubs, cacti and grass stay); on again, the forest
 comes back as it was set (*On* or *Off*).
 
-**Detail, near and far.** The ground's detail is continuous: each finer octave of its noise fades in as you come
+**Detail, near and far.** The terrain's detail is continuous: each finer octave of its noise fades in as you come
 down, rather than switching on at a height; a tile that replaces its parent starts at the parent's shape and eases into
-its own (geomorphing), so the ground does not jump; a tile once split stays split a little further out (hysteresis), so
+its own (geomorphing), so the terrain does not jump; a tile once split stays split a little further out (hysteresis), so
 it does not flicker between levels as you hover; the level of detail allows for the size of the screen. River beds and
 road grading fade in with the detail instead of appearing at once.
 
@@ -418,11 +418,11 @@ road grading fade in with the detail instead of appearing at once.
 | Intermediate | 2–20 m | beds, slabs, joints, pockets of soil, the breakup of the edges between materials |
 | Macro | 30–200 m | formations, weathered zones, broad changes of colour |
 
-Each piece of detail fades by its **footprint**, the ground one pixel covers (from the screen-space change of the position,
+Each piece of detail fades by its **footprint**, the terrain one pixel covers (from the screen-space change of the position,
 so a slope seen edge-on counts as far): a feature of size λ is drawn in full where λ / footprint is over 6 and not at all
 under 2. A faded feature becomes its own average, not black or white: noise goes to its mean, a threshold to the share of
 ground it would have covered, a crack to the darkening it would have made on the whole, and its bumps go with it, so far
-ground is the average of near ground, and nothing shimmers as it moves. The photographs fade between 0.25 and 0.42 m a
+terrain is the average of near ground, and nothing shimmers as it moves. The photographs fade between 0.25 and 0.42 m a
 pixel, into their linear averages; the material shares, the biome's tint and the colour's large changes do not depend on
 distance at all. The tiles' rock shares allow for the steep ground finer than their mesh (`subSteep` in `planet.js`,
 fitted to three planets), so far mountains are as rocky as they are close to; the share bytes are blurred once over 3 × 3
@@ -440,14 +440,14 @@ patches whose area is the share (so the average is kept), sharp where they can b
 they cannot; then renormalised, and blended by the photographs' height maps near the eye. Water, roads and paint still
 decide. The tiles' detail does not change any of it.
 
-**Sun shadows near the eye.** Within about 140 m of a point ahead of you, the ground, the trees and the engine's plants
+**Sun shadows near the eye.** Within about 140 m of a point ahead of you, the terrain, the trees and the engine's plants
 cast shadows from the sun (a depth map from the sun's direction, 1536 pixels square, 2048 at Enhanced quality, about
 18 cm a pixel, moved in whole pixels with the eye, softened with four filtered samples). They fade out toward the map's
-edge, from 150 m above the ground to 250 m, and at sunrise and sunset. Under the trees' shadows the ground's own
+edge, from 150 m above the terrain to 250 m, and at sunrise and sunset. Under the trees' shadows the terrain's own
 painted canopy shade gives way to them.
 
 **Quality.** *Standard* (the default, for the iPad) draws all of the above. *Enhanced* also samples the photographs with
-random rotation and offset across the ground (three samples blended), so they do not repeat, and draws a larger shadow map.
+random rotation and offset across the terrain (three samples blended), so they do not repeat, and draws a larger shadow map.
 
 **Ground debug** (in the panel, folded): a view of the **albedo** alone, the **normals**, the material **shares** in false
 colour, the **tile levels** or the **sun shadows** (white lit, black in shadow, blue-tinted where the map reaches); and switches to turn off the photographs, the normal detail, the strata and joints, the
@@ -474,26 +474,26 @@ land (lava fields are volcanic, red badlands red sandstone, glass barrens quartz
 more in bare country (rock, badlands, lava, alpine, tundra, desert) than under forest, and never in water, on a beach,
 on ice or on a road. Each is one of the Geological Studio's LITHOS recipes chosen for its province and its place — a
 columnar basalt escarpment, ledged or faulted sandstone, a jointed granite tor or a roche moutonnée, a limestone
-pavement, frost-shattered slate, folded gneiss — sized to what the ground shows (a crag stands 2–6 m out of the slope,
+pavement, frost-shattered slate, folded gneiss — sized to what the terrain shows (a crag stands 2–6 m out of the slope,
 a tor 1.5–5 m), with its own seed. A crag is made in a frame tilted toward the slope's normal, so it breaks out of the
 hillside rather than standing on it as an upright block; it is set into the planet's true ground (a heightfield sampled
 along that frame's up, the sphere's fall included). They are made within about 650 m of the eye (420 m on a phone) by a
 worker (`lithos-worker.js`), drawn in three levels of detail in their own colours (toned to the planet's ground), lit
 and shadowed with the rest; walking, a low ledge is stepped onto and stood on and a face higher than a step stops you.
 **Rock formations** in the panel switches them off. Not modelled: a vehicle drives through them, trees are not kept off
-them, and the ground's own colour does not yet follow the province's rock.
+them, and the terrain's own colour does not yet follow the province's rock.
 
 **Geology and environment (experimental, `planetenv.js`; Panel ▸ Geology and environment).** Off by default; with it off
-the planet is exactly as it was. A **Diagnostic** colours the ground by one attribute (province, bedrock lithology, bedding
+the planet is exactly as it was. A **Diagnostic** colours the terrain by one attribute (province, bedrock lithology, bedding
 dip, fracture, erodibility, regolith, surficial material, exposure, drained area, height above drainage, depth to water,
 wetland potential, soil drainage), with a legend and a **point inspector** for the middle of the view. **Structural
 geology** makes the rock formations follow a structural framework (provinces from the relief, not the biome; each formation
 the bed it stands in). **Hybrid D∞ routing** splits hillslope flow between two neighbours on the sphere's own cells. **Geology shapes the valleys** cuts weak rock deeper and resistant rock less; **Landscape evolution** wears the
-ground down for a few steps (stream power by rock, hillslope creep, a prescribed ice proxy, sediment into basins, with a
+terrain down for a few steps (stream power by rock, hillslope creep, a prescribed ice proxy, sediment into basins, with a
 volume ledger); **Biomes follow the geology** keeps lava fields to volcanic ground. The point inspector follows a marked
 spot; the map draws the chosen diagnostic and saves it as a PNG; a square landed with the environment on carries it, so a
 new rock exposure there is the planet's bed. The
-water and soil attributes are proxies from the planet's own ground, climate and drainage, not measurements. Adapted from
+water and soil attributes are proxies from the planet's own terrain, climate and drainage, not measurements. Adapted from
 STRATA v4; see `docs/STRATA-INTEGRATION.md`.
 
 **Geology and water on the start screen.** The planet chooser's **Geology**, **Climate** and **Hydrology** tabs hold
@@ -525,17 +525,17 @@ tributaries. On a 10 km planet with streams from 1 ha, about a fifth fewer strea
 own, and each has half again as many tributaries. Roads still bridge only the streams as made.
 
 **Clouds from orbit.** Seen from high orbit the cloud cover fades away (between two and four cloud heights above the
-ground), so the whole planet shows; **Clouds seen from orbit** in the weather settings keeps them.
+terrain), so the whole planet shows; **Clouds seen from orbit** in the weather settings keeps them.
 
-**Stones and boulders (`rockgen.js`).** Within 110 m of the eye the ground carries real stones, each a mesh made by
+**Stones and boulders (`rockgen.js`).** Within 110 m of the eye the terrain carries real stones, each a mesh made by
 `OzoneRockGen` (the technique follows the MIT-licensed Rock Generator, bamyazi.github.io/RockGenerator; its notice is in
 the file's header). A stone starts as a superellipsoid on an icosphere, is cut by fracture planes and chips (a soft
 minimum, so the edges are rounded by the kind's roundness), then given lumps, ridged cracks, pits and, for layered
 kinds, bedding grooves. Each comes at three levels of detail (1280, 320 and 80 triangles), one unit across, set partly
-into the ground, with ambient occlusion in its hollows and underside. Kinds: **boulder**, **block**, **slab**,
+into the terrain, with ambient occlusion in its hollows and underside. Kinds: **boulder**, **block**, **slab**,
 **rubble**, **cobble** (water-worn, no cuts), **shelf** (a bedded ledge) and **spire**.
 
-Where they lie is decided by `site()`, from the ground tile's own masks (cliff, scree, talus, boulder field), slope,
+Where they lie is decided by `site()`, from the terrain tile's own masks (cliff, scree, talus, boulder field), slope,
 convexity, the height above the nearest water and the depth under it:
 
 | Site | Where | Kinds | Size |
@@ -564,14 +564,14 @@ fields' stones are larger too). Open biomes carry far more than forests:
 | forests and the rest | 1 | a few boulders, mossed |
 
 No two stones are the same: each is stretched, squashed or flattened along its own axes, tipped a little, and the large
-ones are **set into the ground** (up to a third of their height in grassland, less in the desert). Many lie in
+ones are **set into the terrain** (up to a third of their height in grassland, less in the desert). Many lie in
 **clusters**: a large stone with two to seven smaller ones of the same rock round it, its fragments or its pile. Their
 tint follows a slow **lithology** field (one district's rock is paler or redder than the next), and moss varies from
 stone to stone. **Rocks and boulders**, in the **PLANTS & GROUND** menu, turns them all off
-(none drawn, none stood on; kept between visits). Stones are laid again wherever the ground changes (when the rivers and valleys arrive after the planet opens, or where you reshape it), so none is left in the air.
+(none drawn, none stood on; kept between visits). Stones are laid again wherever the terrain changes (when the rivers and valleys arrive after the planet opens, or where you reshape it), so none is left in the air.
 
 None lie on cliff faces (over 50°, or cliff mask over 0.75) or deeper than 6 m. Stones are drawn instanced (four
-variants of each kind, in tiles of about 64 m), with the ground's rock photographs projected three ways, moss on
+variants of each kind, in tiles of about 64 m), with the terrain's rock photographs projected three ways, moss on
 their tops in damp biomes, algae and a wet sheen at the water line, snow, and the sun's shadows (they cast them too).
 Near the ring's edge they sink away rather than pop. In Walk you can stand on any stone over half a metre. The old
 small rocks in the plant cover of badlands, glass and rock biomes are replaced by them. **Ground debug ▸ stones**
@@ -585,59 +585,59 @@ The Studio's own *Rock* species now uses the same generator (boulder, block, rub
 
 | Tool | What a drag does |
 | --- | --- |
-| **Paint** | Lays the chosen biome on the land under the brush: its ground, its plants, its colour from orbit. The brush's edge is ragged, like the planet's own. |
-| **Raise / Lower** | Lifts or sinks the ground under the brush, most at its middle. Ground sunk below the sea floods. |
-| **Level** | Draws the ground toward the height where the stroke began. |
+| **Paint** | Lays the chosen biome on the land under the brush: its terrain, its plants, its colour from orbit. The brush's edge is ragged, like the planet's own. |
+| **Raise / Lower** | Lifts or sinks the terrain under the brush, most at its middle. Ground sunk below the sea floods. |
+| **Level** | Draws the terrain toward the height where the stroke began. |
 
-The brush is 3 m to 3 km across (no more than a quarter of the radius); its outline follows the pointer on the ground.
-While a tool is chosen a drag works the ground, and right-drag or Shift-drag turns the view. **Undo** takes back the
+The brush is 3 m to 3 km across (no more than a quarter of the radius); its outline follows the pointer on the terrain.
+While a tool is chosen a drag works the terrain, and right-drag or Shift-drag turns the view. **Undo** takes back the
 last stroke, **Clear all** everything. The strokes are kept in this browser, by planet (seed and settings), up to
-6,000 of them; the planet opened again is as it was left, and a square landed on worked ground has the new ground and
+6,000 of them; the planet opened again is as it was left, and a square landed on worked ground has the new terrain and
 biomes.
 
 **Streamed forest (experimental, off by default)** — `forestlayer.js`, `forestworker.js`. Tick **Streamed forest** in
 the planet's panel (or open the page with `?forest=1`) and the plants above are replaced by a forest built the way
-large open worlds do it, so that a tree is the same tree from the ground to orbit:
+large open worlds do it, so that a tree is the same tree from the terrain to orbit:
 
 - **Forest tiles** describe patches of ground, not trees: four linear bytes a texel (R density as the chance a candidate
   is kept; G and B together the two kinds of tree, five bits each, and the chance of the second kind in six; A a size factor, where a tree's height
   is its kind's nominal height × (0.35 + 0.9 × A/255) × (1 ± 0.14)), with a separate byte saying whether there is data
   at all. Species pairs are read exactly, never filtered or averaged. Coarser tiles are sampled at their own scale.
-- **Seed cells** are fixed on the ground (about 192 m; 245 m on a 10 km planet, whose cube faces divide by powers of
+- **Seed cells** are fixed on the terrain (about 192 m; 245 m on a 10 km planet, whose cube faces divide by powers of
   two), each 64 × 64 candidate *lanes*. A lane's whole-number address and the planet's seed are hashed, separately,
   for its place in the lane, whether it is kept, its kind, height, turn and tint. Tile level, eye position and loading
-  order never enter, so zooming, reloading or revisiting cannot move a tree. Density is corrected for the ground a
+  order never enter, so zooming, reloading or revisiting cannot move a tree. Density is corrected for the terrain a
   lane covers, so the cube's stretch does not thin the forest. Trunks stand along the planet's "up".
 - **Tiers** are chosen by a tree's height on the screen in canvas pixels, `height / (2 · distance · tan(fov/2)) ×
   canvas height`: 500 px and over the full model, 200–500 the light model, 3–200 one picture on a quad, under 3 the
-  ground's colour only. Each kind has three views, taken here from its light model: from the side, from 45° up and
+  terrain's colour only. Each kind has three views, taken here from its light model: from the side, from 45° up and
   from overhead (each tree changing over at a slightly different angle). Each view is kept as colour and as facing, so
   a far tree is lit by the planet's sun at its hour and under its weather, as a near one is. One side view serves
   every compass direction: a far tree does not show a different side as you go round it.
 - **Where it runs.** WebGL 2 has no compute shaders, so cells are made in a worker (on the page if a worker cannot
   start) and drawn instanced, 32 bytes a tree, a far cell in one draw (each tree kept or left out by its own size on
   the screen, in the shader), under fixed caps (cells in reach, trees drawn, cells being made, uploads a
-  frame). Past a cap the ground's canopy colour stays. Cells left behind are freed; nothing is kept for the planet.
+  frame). Past a cap the terrain's canopy colour stays. Cells left behind are freed; nothing is kept for the planet.
 - **DEBUG** beside the tick shows seed-cell outlines, the texel under the eye, counts by tier, and colours by tier or
   by placement. `OzonePlanetView.route()` in the console flies a fixed ground-to-orbit journey and returns frame times.
 
 The trees are **modelled placements, not surveyed trees**. On the planet their density and kinds come from its biomes
-(painted ones included), which is also what colours the ground, so the three views agree. `forestlayer.js` also holds an
+(painted ones included), which is also what colours the terrain, so the three views agree. `forestlayer.js` also holds an
 offline, formula-made Acadian fixture (stands in tenths, a lake, an open bog, a treed bog, a brook swamp, a cut, a
 strip with no data) used by `test/forestlayer.test.js` to hold the rules for water, wetlands and missing data. The
 planet is invented, so its forest is not meant to match any real place: it reuses the engine's existing species as
 stand-ins. Grass, forbs, heath, shrubs and stones grow between the trees near you, as without it. With the streamed
-forest on, the ground's canopy colour follows the same stands the trees come from (darker where conifers lead, lighter
+forest on, the terrain's canopy colour follows the same stands the trees come from (darker where conifers lead, lighter
 under hardwoods), so the forest too far to draw as trees shows the stands it would have.
 
-**Landing.** The outline on the ground is the **working square**: where the view is centred in orbit, where you are
+**Landing.** The outline on the terrain is the **working square**: where the view is centred in orbit, where you are
 when flying or walking, or the spot you marked by clicking the globe (Esc clears the mark). **LAND HERE** cuts that
 square (250 m to 4 km a side, and no more than 0.8 of the radius) out of the planet, laid out flat with distances and
 bearings from its centre kept true, and opens it as an ordinary project: hydrology and channels are modelled on it, the
 sea (where the square or its surroundings reach it) is water at 0 m, and its biomes are the globe's own, laid out to
 be repainted: every cell of the square's paint is the planet's biome at that spot — the climate's, or what was painted
 there on the globe — as the land cover has it (`planet.js`: `patch().layout()`, with `LANDED` saying which of the
-engine's biomes each of the planet's is laid out as). The ground beyond the square is the planet's own, drawn to the horizon. The square is
+engine's biomes each of the planet's is laid out as). The terrain beyond the square is the planet's own, drawn to the horizon. The square is
 listed in the recent areas as *Square of a planet*; a project keeps only the planet's settings and the point, and the
 square is generated again when it is opened. The **◍ GLOBE** button in the top bar goes back to the planet, over the
 square.
@@ -666,14 +666,14 @@ the tropics' and the desert's as well: a tropical forest here is tall maple and 
 globe are per tile vertex, so biome edges are soft from orbit and sharpen as you come down.
 
 **From orbit**, a far tile's colour at each point is the mean of five places round it, so a biome's edge is a gradient,
-not a staircase of cells; and the ground carries detail at every scale down to what a pixel covers (kilometre mottling,
+not a staircase of cells; and the terrain carries detail at every scale down to what a pixel covers (kilometre mottling,
 drier and greener country, bare rock on steep slopes, then fields and stands, then grain), each scale fading to its mean
 as it gets finer than a pixel, so nothing sparkles. High up, the land is lit per pixel by relief finer than its mesh
 (made of the same noise as its mottling, so ridges and their colour agree, and stronger in mountains), and its biomes'
 colours are a little stronger. The sea's waves are too small to see from there, but they still roughen it: the sun's glint
 spreads into a broad soft sheen, as on photographs of the Earth from space (lakes and rivers stay smoother). Seen from
 space, the air round the planet's edge glows: blue on the day side, warm along the terminator, nothing at night, tinted by
-the chosen atmosphere, fading in as you climb and gone near the ground. Behind it are two layers of stars, each star with
+the chosen atmosphere, fading in as you climb and gone near the terrain. Behind it are two layers of stars, each star with
 its own colour, and a faint nebula of two colours lying along a band of the sky, with dark lanes of dust in it; its colours
 and the band's direction come from the planet's seed, so each planet has its own sky.
 

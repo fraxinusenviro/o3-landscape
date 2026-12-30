@@ -55,7 +55,7 @@
     // The hydrology's window: the square and a halo of 150–600 m round it (procworld.js build).
     const halo = Math.round(clamp(extent * 0.6, 150, 600) / engineCell), hydroN = ENGINE_N + 2 * halo;
     return { extent, nodes: n, cell, engineNodes: ENGINE_N, engineCell, hydroNodes: hydroN, haloM: halo * engineCell, paintNodes: PAINT_N, fixed: true,
-      why: `Fixed by the builder: the ground is sampled at ${n} × ${n} points (${fmtCell(cell)} cells), the analyses on ${ENGINE_N} × ${ENGINE_N} (${fmtCell(engineCell)}). A smaller square is finer; over 1 km it is coarser.` };
+      why: `Fixed by the builder: the terrain is sampled at ${n} × ${n} points (${fmtCell(cell)} cells), the analyses on ${ENGINE_N} × ${ENGINE_N} (${fmtCell(engineCell)}). A smaller square is finer; over 1 km it is coarser.` };
   }
   const fmtCell = (c) => (c < 1 ? c.toFixed(2) : +c.toFixed(1)) + ' m';
 
@@ -63,9 +63,9 @@
   /** What can come with a square. `fixed` always comes; `kinds` are the sources that have it; `needs` a fact of the source. */
   const COMPONENTS = [
     { id: 'terrain', name: 'Terrain', fixed: true, kinds: ['island', 'planet'], about: 'Heights, the sea at its level and the lakes lying flat. Always comes: it is the square.' },
-    { id: 'rivers', name: 'Rivers and upstream inflow', kinds: ['island', 'planet'], about: 'The source’s watercourses as mapped ones, with the water that reaches them from beyond the square. Without them Studio models the drainage from the ground alone.' },
+    { id: 'rivers', name: 'Rivers and upstream inflow', kinds: ['island', 'planet'], about: 'The source’s watercourses as mapped ones, with the water that reaches them from beyond the square. Without them Studio models the drainage from the terrain alone.' },
     { id: 'biomes', name: 'Biomes and vegetation', kinds: ['island', 'planet'], about: 'The source’s biomes laid out as land-cover paint, which the plants are grown from. Without them the square takes Studio’s default forest.' },
-    { id: 'settlement', name: 'Roads and buildings', kinds: ['island'], about: 'The island’s roads and building footprints as map layers. The ground stays graded where they ran.' },
+    { id: 'settlement', name: 'Roads and buildings', kinds: ['island'], about: 'The island’s roads and building footprints as map layers. The terrain stays graded where they ran.' },
     { id: 'geology', name: 'Bedrock', kinds: ['planet'], needs: 'env', about: 'The planet’s lithology under the square: new rock exposures take the planet’s bed where they are placed.' },
     { id: 'sky', name: 'Sky and time of day', kinds: ['island', 'planet'], needs: 'sky', about: 'Studio opens under the sky and the hour you are looking at now.' },
   ];
@@ -314,7 +314,7 @@
       const p = mk(); st.extent = p.extent || st.extent; if (p.at) st.at = kind === 'island' ? { x: p.at.x, z: p.at.z } : { lat: p.at.lat, lon: p.at.lon };
       sizeRow.replaceChildren(...sizes.map((s) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(s === st.extent), class: s === st.extent ? 'on' : '', text: X.km(s), onclick: () => { st.extent = s; refresh(true); } })));
       if (custom && document.activeElement !== custom) custom.value = String(st.extent);
-      if (p.resolution) { const g = p.resolution; resOut.textContent = `${X.fmtCell(g.cell)} ground cells · ${g.nodes} × ${g.nodes} points · analyses at ${X.fmtCell(g.engineCell)}`; resWhy.textContent = g.why; }
+      if (p.resolution) { const g = p.resolution; resOut.textContent = `${X.fmtCell(g.cell)} terrain cells · ${g.nodes} × ${g.nodes} points · analyses at ${X.fmtCell(g.engineCell)}`; resWhy.textContent = g.why; }
       const e = p.estimate;
       est.replaceChildren(...(e ? [['Terrain memory', '≈ ' + X.fmtBytes(e.bytes) + ' (ground, mesh and hydrology; plants and textures not counted)'], ['Build time', e.timeLabel + (e.waits.length ? ' — ' + e.waits.join('; ') : '')],
         ['Plants', e.vegetation === 'communities' ? 'grown round you as you move, the forest beyond drawn as canopy' : 'the whole square planted at once'],

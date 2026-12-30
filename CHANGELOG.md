@@ -15,8 +15,14 @@ has changed.
 - **Five layers in place of "Studio and the engine".** Worlds, Simulation, Exchange, Presentation, Experiences
   (`docs/ARCHITECTURE.md`). Studio, Island, Planet, the labs and the games are peers on the same lower layers.
 - **The layers are a file, and a test holds the code to it.** `architecture.json` gives every script one layer;
-  `test/architecture.test.js` fails on a script with no layer and on a script that requires a higher one. Three places
+  `test/architecture.test.js` fails on a script with no layer and on a script that requires a higher one. Three requires
   reach up today, each named with its reason.
+- **What reaches up a layer is read off the code.** Scripts here use each other's globals without declaring it, so the
+  tool reads which global each script publishes and which globals of a higher layer each names: 48 today, recorded in
+  `architecture.json` and listed in `docs/MODULES.md`. A new one fails the test until it is recorded on purpose. What
+  each game uses is recorded the same way.
+- **Worlds and Simulation no longer know the application.** The Island Creator's pane, the second half of
+  `procworld.js`, is `procworldui.js`; the world generator is numbers only, as the worker and the games use it.
 - **One stage and one nursery for the games.** `games/stage.js` and `games/nursery.js` replace the copy Deadfall and
   Pigeon City each had; the trees' promise is `window.OzoneNursery`.
 - **The documents, rewritten.** The README is one page. `docs/VISION.md` (a draft for the owner to correct) says what

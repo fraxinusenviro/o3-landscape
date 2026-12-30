@@ -57,7 +57,7 @@ test('scene bind: an early model removed before the record opens is not brought 
 });
 
 test('scene bind: the empty scene waits for its record, and the Scene Editor survives switches', () => {
-  const pw = read('procworld.js');
+  const pw = (read('procworld.js') + read('procworldui.js'));
   assert.match(pw, /function boundSoon\(\)/);
   assert.match(pw, /const bound = boundSoon\(\); await generate\(p, nm, false\)/);
   assert.match(pw, /await bound.wait\(/);

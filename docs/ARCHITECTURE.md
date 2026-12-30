@@ -30,26 +30,37 @@ flowchart TD
 
 | Rank | Layer | The question it answers | Examples |
 |---|---|---|---|
-| 1 | **Worlds** | What is this place? | `procworld.js` `island.js` `planet.js` `city.js` `lithos.js` `places.js` `interiors.js` `sculpt.js` `road.js` |
+| 1 | **Worlds** | What is this place? | `procworld.js` `island.js` `planet.js` `city.js` `lithos.js` `places.js` `interiors.js` `cityworks.js` `sculpt.js` `road.js` |
 | 2 | **Simulation** | What happens here? | `hydrology.js` `veg/` `roadnet.js` `cityactivity.js` `cityphysics.js` `islandtravel.js` `marine.js` `atmosphere.js` `controls.js` |
-| 2 | **Exchange** | How does a world come in or go out? | `lidarsources.js` `gis.js` `geodata.js` `osm.js` `project.js` `games/levelkit.js` `extract.js` `sheet.js` |
-| 3 | **Presentation** | How is it drawn, heard and moved through? | `app.js` `islandflight.js` `planetview.js` `naturekit.js` `post.js` `audio.js` `cityworks.js` |
+| 2 | **Exchange** | How does a world come in or go out? | `lidarsources.js` `gis.js` `geodata.js` `osm.js` `project.js` `sheet.js` `veg/glb.js` |
+| 3 | **Presentation** | How is it drawn, heard and moved through? | `app.js` `islandflight.js` `planetview.js` `naturekit.js` `post.js` `audio.js` `drive.js` |
 | 4 | **Experiences** | What is a person doing with it? | `shell.js`, Studio's panes and studios, `vegapp.js`, `games/*/`, `windsim/` |
 
 **The rule: a script uses only its own layer or a lower one.** Worlds know nothing of how they are drawn. Simulation
 knows nothing of a screen. Nothing below Experiences knows which experience it is in.
 
-`architecture.json` is the list, script by script. `test/architecture.test.js` fails when a script has no layer, when a
-name in the list is not a script, or when a script `require`s a higher layer. Three places still reach up; each is
-named in the file with its reason, and the test fails if one appears that is not named or one that is named is fixed
-and not removed:
+`architecture.json` is the list, script by script, and `test/architecture.test.js` holds the code to it in two ways.
+
+**What a script requires.** A script's Node half says what it needs (`require('./x')`). Three of those reach up, each
+named in the file with its reason:
 
 - `island.js` runs `hydrology.js` and `roadgrade.js` while it makes itself: a generated world is the result of running
   some of the simulation once.
-- `indoors.js` furnishes rooms with `cityworks.js`, the street furniture's maker.
+- `cityworks.js` knows the sizes of the animals of `citybeasts.js` that stand among the street furniture.
 
-The rule is checked on what a script declares (`require('./x')` in its Node half). A classic script that "shares the
-explorer's globals" declares nothing, so the test cannot see what it reaches for. See "What is not yet true" below.
+**What a script names.** Most of the application is classic scripts that use each other's globals without declaring
+it, so `require` shows almost nothing. The tool therefore reads which global each script publishes
+(`root.OzoneX = …`) and which globals of a higher layer each script names. There are 48 today, recorded in
+`architecture.json` under `reaches` and listed in [MODULES.md](MODULES.md). The test fails on one that is not recorded,
+and on one that is recorded and no longer true, so the list can be read in a diff and can only shrink without somebody
+deciding otherwise (`node tools/build-architecture.mjs --accept`).
+
+Two things the test holds outright:
+
+- **Worlds and Simulation name nothing of Experiences.** They are what a game, a worker or another page takes without
+  the application. (Until 4.0 the Island Creator's pane was the second half of `procworld.js`; it is `procworldui.js`
+  now.)
+- **No game names anything of Studio.**
 
 ### Worlds
 
@@ -60,15 +71,16 @@ the same world, which is why a saved game or a shared island is a few numbers.
 
 Also here: what stands in a world as data and shapes made from a number, such as the rules of geology (`lithos.js`),
 rocks (`rockgen.js`, `boulders.js`), the landmarks and the doors that open (`places.js`), what is behind them
-(`interiors.js`, `underworld.js`), and what a town is made of (`buildings.js`, `cityart.js`, `citywear.js`).
+(`interiors.js`, `underworld.js`), and what a town is made of and puts out on its streets (`buildings.js`, `cityart.js`, `citywear.js`, `cityworks.js`,
+`freewaykit.js`).
 
 ### Simulation
 
 What happens in a world, still as numbers: where water runs and stands (`hydrology.js`), what grows where and what it
 looks like as a plant (`veg/`, the Procedural Vegetation Engine), where the roads go and what is on them (`roadnet.js`
 and the road family, below), who is on the streets and what they do when struck (`cityactivity.js`, `citypeople.js`,
-`citybeasts.js`, `cityphysics.js`), how a vehicle and a walker move (`drive.js`, `islandtravel.js`, `planetdrive.js`,
-`controls.js`), the sea (`marine.js`) and the sky (`atmosphere.js`).
+`citybeasts.js`, `cityphysics.js`), how a vehicle and a walker move (`islandtravel.js`, `planetdrive.js`,
+`controls.js`; Studio's `drive.js` draws as well, and is Presentation), the sea (`marine.js`) and the sky (`atmosphere.js`).
 
 **Roads** are spread over three layers on purpose:
 
@@ -76,7 +88,8 @@ and the road family, below), who is on the streets and what they do when struck 
 |---|---|---|
 | A road designed on real ground, as an Earthworks operation | `road.js` | Worlds |
 | Where the roads go, whatever made them; the ground under them; curves; junctions and corners; re-laying | `roadnet.js` `roadgrade.js` `roadfair.js` `roaddetail.js` `roadworks.js` `streetmarks.js` `tiretracks.js` | Simulation |
-| What a street looks like | `cityworks.js` `freewaykit.js` `studiocity.js` | Presentation |
+| The shapes of what stands on a street and of the freeway | `cityworks.js` `freewaykit.js` | Worlds |
+| Streets drawn in Studio's square | `studiocity.js` | Presentation |
 | The tools a person designs a road with | `design-studios.js` | Experiences (Studio) |
 
 `roadnet.js` is the one thing every user of roads asks, over a city, an island, a game's raceway, a planet or Studio's
@@ -86,15 +99,19 @@ authored alignments. Treat it as the stable interface.
 
 How a world comes in and how results go out. In: elevation from national services (`lidarsources.js`), LiDAR returns (`pointcloud.js`, `lidarground.js`), provincial GIS layers burnt into a land model (`gis.js`),
 any ArcGIS, WMS, XYZ or OGC API Features source or a file (`geodata.js`), buildings (`osm.js`). Out: the project record
-(`project.js`), a level a game is played on (`games/levelkit.js`), a place cut out of an island or planet as a Studio
-project (`extract.js`), layout sheets (`sheet.js`), plant models (`veg/glb.js`), and a design as GIS layers for OZONE
+(`project.js`), layout sheets (`sheet.js`), plant models (`veg/glb.js`), and a design as GIS layers for OZONE
 GIS (`windsim/gisout.js`).
 
-**OZONE GIS.** `geodata.js` already reads an OGC API Features collection for a project's square, and OZONE GIS serves
-its field data and project layers that way. The Wind Farm Simulator already writes a zip of GeoJSON layers in the form
-an OZONE GIS layer takes. Those two are the link: OZONE GIS layers read live into a project, and designs handed back
-as layers. What is not built is a catalogue entry for OZONE GIS with sign-in, and the same export from the design
-studios.
+**OZONE GIS.** Both directions exist in part.
+
+- *In.* Studio's data layers already have a **Fraxinus OZONE** source (`datalayers.js`): the site's address with
+  `/ogc/v1` and a personal access token, then any of its collections (collected field data, editable project layers)
+  read for the project's square. It works wherever the browser is allowed to ask. From another site it is not: OZONE
+  GIS answers cross-origin requests for one configured origin only (`ALLOWED_ORIGIN` on its Worker, unset today), so a
+  browser on this application's own address is refused before the token is looked at. That setting, on the OZONE GIS
+  side, is what is missing.
+- *Out.* The Wind Farm Simulator writes a design as a zip of GeoJSON layers in the form an OZONE GIS layer takes
+  (`windsim/gisout.js`). The design studios do not yet.
 
 ### Presentation
 
@@ -109,7 +126,7 @@ How a world is drawn, heard and moved through. There are **three renderers in th
 
 They are not being merged: a sphere and a plane keep their own meshes and streaming. What they share is modules:
 plants, grass, ground photographs and sun shadows (`naturekit.js`), the atmosphere's GLSL (`atmosglsl.js`), open ground
-at a distance (`midground.js`), street furniture (`cityworks.js`), figures and animals (`figure.js`, `beastmodels.js`),
+at a distance (`midground.js`), figures (`figure.js`),
 model reading (`glbread.js`), level of detail and streaming helpers (`stream.js`), adaptive quality (`quality.js`), the
 HUD (`hud.js`), sound (`audio.js`), gamepad and orbit navigation (`gamepad.js`, `nav.js`).
 
@@ -142,22 +159,35 @@ A game is an experience with a page of its own. There are two ways one is built 
 
 | Script | What it gives a game |
 |---|---|
-| `stage.js` | the few globals the shared scripts expect of a page without Studio; the game's id is on the tag: `<script src="games/stage.js" data-game="deadfall">` |
-| `nursery.js` | the trees' pictures and models, as `window.OzoneNursery` (a promise) |
-| `levelkit.js` | the level format and its loader |
-| `pause.js` `stick.js` `touch.js` `update.js` | pause and the way out, the touch stick, double-tap handling, "Update available" |
+| `games/stage.js` | the few globals the shared scripts expect of a page without Studio; the game's id is on the tag: `<script src="games/stage.js" data-game="deadfall">` |
+| `games/nursery.js` | the trees' pictures and models, as `window.OzoneNursery` (a promise) |
+| `games/levelkit.js` | the level format, its loader and its menu |
+| `games/pause.js` `touch.js` `update.js` | pause and the way out, double-tap handling, "Update available" |
+| `games/stick.js` | the touch stick. Studio uses it too, so it is filed under Presentation |
 
 Until 4.0 `stage.js` and `nursery.js` were a copy in each game on a stage. They are one file each now.
 
-**What a game may use of the lower layers** is, for a game on a stage, the `play` hooks of `islandflight.js` (`cast`, `vehicle`, `sky`, `at`, `lane`, `on`, `tick`, `frame`, `chart`, `map`, `key`, `near`, `tips`,
-`menu`, `paused`) and what it is handed through them (`render.movers`, `render.view`, `render.hands`, `render.strike`,
-`render.onHits`, `city.sights`, `life.settle`), plus the public globals of the Worlds and Simulation scripts it loads.
-A game reaches into nothing else.
+**What a game uses of the lower layers** is read off its code and recorded (`games` in `architecture.json`, listed at
+the foot of [MODULES.md](MODULES.md)). Today:
+
+- Botany Blast and Acorn Alley name four or five globals: sound, the launcher, pause and the stick. The rest reaches
+  them through the level.
+- Deadfall names eleven and Pigeon City twenty: the island and city, the street's people, animals and physics, the
+  street furniture's maker, roads, hands, and `IslandFlight`, whose `play` hooks (`cast`, `vehicle`, `sky`, `at`,
+  `lane`, `on`, `tick`, `frame`, `chart`, `map`, `key`, `near`, `tips`, `menu`, `paused`) are how a game is put into
+  an island.
+
+A new global in a game shows in the diff of `architecture.json`. That list, and what those scripts need in turn, is
+what a game in a repository of its own would pin.
 
 ## What is not yet true
 
 Stated so that nobody reads the layers as finished.
 
+- **The renderers know the application.** 41 of the 48 recorded reaches are a Presentation script naming something of
+  Experiences: which environment is in front (`OzoneShell`), the project (`Project`), bookmarks, the sky's panel, the
+  plan view. `app.js`, `islandflight.js` and `planetview.js` account for most. Each is a question the renderer asks
+  upward; the cure is for the application to tell the renderer instead (an event or a value handed in).
 - **Studio's renderer is also Studio's start.** `app.js` draws the scene and boots the application, and many scripts
   are written "after app.js; shares the explorer's globals" (`post.js`, `perf.js`, `display.js`, `drive.js`,
   `figure.js`, `audio.js`, `water.js`, `grass.js` and most of Studio's panes). `games/stage.js` exists to stand in for
@@ -166,8 +196,8 @@ Stated so that nobody reads the layers as finished.
 - **Games on a level load the whole application.** Their page is generated from `index.html`. They need a list of
   their own, as the games on a stage have.
 - **Some scripts are two layers in one file.** `islandflight.js` and `planetview.js` are renderer and panes together;
-  `roaddetail.js` is junction geometry (Simulation) and street props (Presentation); `indoors.js` is rooms and how
-  they are lit. Each is filed under what most of it is.
+  `roaddetail.js` is junction geometry and street props; `indoors.js` is rooms and how
+  they are lit; `planetdrive.js` is a car as numbers and its picture; `games/levelkit.js` is a format and a menu. Each is filed under what most of it is.
 - **Shared in name only.** Recorded by the 1.79 to 1.87 audit and not re-measured for 4.0: three vehicle models
   (`drive.js`, `islandtravel.js`, `planetdrive.js`), two copies of the flight step, the planet's own post-processing,
   no shared terrain-streaming policy, the quality governor's feature tiers unused.
@@ -184,9 +214,24 @@ Not done, and not needed until a game wants its own releases. When it is:
    reach only into the `play` hooks and public globals (to be checked game by game).
 3. `games/index.json` lists it by address instead of by folder.
 
+## Why the scripts are not in a folder per layer
+
+Considered for 4.0 and left alone, for three reasons.
+
+1. **The layers are new.** They were drawn up at 4.0 from what the scripts say and do, and eight scripts changed
+   layer within a day once their globals were read. Moving a script between layers is one line of `architecture.json`
+   today. In folders it would be a renamed file, a changed page, a changed offline cache and changed tests each time.
+2. **A script's name is how everything refers to it.** Pages, workers (`importScripts`, relative to the worker), the
+   offline cache, about 120 test files and several hundred comments say `roadnet.js`. A flat root keeps every one of
+   those true.
+3. **Folders are not what a game needs in order to leave.** It needs the list of what it uses, which is now recorded.
+
+Revisit when the list of reaches is short and the layers have stopped moving.
+
 ## Adding a script
 
 1. Open it with a comment whose first sentence says what it is. `docs/MODULES.md` is made from that sentence.
 2. Add its name to one layer in `architecture.json`.
-3. `node tools/build-architecture.mjs`, then `node --test test/architecture.test.js`.
+3. `node tools/build-architecture.mjs --accept`, read the diff of `architecture.json`, then
+   `node --test test/architecture.test.js`.
 4. If the page loads it, add it to `index.html` and to the list in `sw.js`, so it is there offline.

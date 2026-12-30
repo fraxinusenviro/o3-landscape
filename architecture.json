@@ -1,5 +1,5 @@
 {
-  "about": "OZONE Landscape, layer by layer: which layer every script belongs to. docs/ARCHITECTURE.md explains the layers; test/architecture.test.js holds this file to the scripts on disk and to the rule that a script requires only its own layer or a lower one. A name is a path without .js.",
+  "about": "OZONE Landscape, layer by layer: which layer every script belongs to. docs/ARCHITECTURE.md explains the layers; test/architecture.test.js holds this file to the scripts on disk and to the rule that a script uses only its own layer or a lower one. \"exceptions\" are the requires that break it, \"reaches\" the globals of a higher layer a script names, \"games\" what each game uses; the last two are recorded by tools/build-architecture.mjs --accept. A name is a path without .js.",
   "layers": {
     "worlds": {
       "rank": 1,
@@ -14,8 +14,10 @@
         "city",
         "cityart",
         "citywear",
+        "cityworks",
         "erosion",
         "freeway",
+        "freewaykit",
         "gullies",
         "indoors",
         "interiors",
@@ -54,7 +56,6 @@
         "citypeople",
         "cityphysics",
         "controls",
-        "drive",
         "forestlayer",
         "forestworker",
         "herotrees",
@@ -78,7 +79,8 @@
         "veg/species-city",
         "veg/species-world",
         "veg/trees",
-        "veg/worker"
+        "veg/worker",
+        "vehiclelooks"
       ]
     },
     "exchange": {
@@ -87,8 +89,6 @@
       "about": "How worlds come in and go out: elevation services, GIS layers, OZONE GIS, project records, levels, sheets and exports.",
       "modules": [
         "canopy",
-        "extract",
-        "games/levelkit",
         "geodata",
         "gis",
         "lidarground",
@@ -108,15 +108,16 @@
       "modules": [
         "app",
         "atmosglsl",
+        "atmosphere-studio",
         "audio",
         "bench",
         "cityfx",
         "cityportrait",
-        "cityworks",
         "display",
+        "drive",
         "figure",
-        "freewaykit",
         "gamepad",
+        "games/stick",
         "geology",
         "glbread",
         "grass",
@@ -140,7 +141,6 @@
         "surround",
         "terrainlod",
         "veg/preview",
-        "vehiclelooks",
         "wacky",
         "water"
       ]
@@ -169,12 +169,12 @@
           "title": "Studio",
           "about": "Where landscapes are authored.",
           "modules": [
-            "atmosphere-studio",
             "bookmarks",
             "builder",
             "datalayers",
             "design-studios",
             "earthworks",
+            "extract",
             "geology-studio",
             "layers",
             "layout-studio",
@@ -202,7 +202,8 @@
           "about": "Where regional landscapes are explored.",
           "modules": [
             "islandview",
-            "mixeditor"
+            "mixeditor",
+            "procworldui"
           ]
         },
         "planet": {
@@ -225,13 +226,13 @@
         },
         "play": {
           "title": "Game kit",
-          "about": "What every game shares: the stage and nursery that a game page stands on, pause, the touch stick, the update notice, the background of the game browser.",
+          "about": "What every game shares: the stage and nursery that a game page stands on, the level format, pause, the update notice, the background of the game browser.",
           "modules": [
+            "games/levelkit",
             "games/nursery",
             "games/pause",
             "games/relief",
             "games/stage",
-            "games/stick",
             "games/touch",
             "games/update"
           ]
@@ -245,8 +246,8 @@
   },
   "exceptions": {
     "island -> hydrology": "A generated island is made by running the water over it once.",
-    "indoors -> cityworks": "Rooms are furnished with the street furniture, by its maker.",
-    "island -> roadgrade": "A generated island grades the ground under its own roads as it is made."
+    "island -> roadgrade": "A generated island grades the ground under its own roads as it is made.",
+    "cityworks -> citybeasts": "The street furniture knows the sizes of the animals that stand among it."
   },
   "notes": {
     "gullies": "Gullies cut down the slopes of a planet, an island or a city by running water (MPL 2.0)",
@@ -259,5 +260,105 @@
     "drive": "Driving in Studio: a vehicle on the terrain, its physics and its picture",
     "islandtravel": "Travel on an island or in a city: the surface under foot and wheel, walking, driving and flight as numbers",
     "audio": "Sound: recordings, and what is heard of them from the place, the hour and the motion"
+  },
+  "reaches": [
+    "app -> HRDEMMapLoader (maploader)",
+    "app -> IslandUI (islandview)",
+    "app -> OzoneBookmarks (bookmarks)",
+    "app -> OzoneLaunchUI (launch)",
+    "app -> OzoneScene (sceneobjects)",
+    "app -> OzoneSceneEditor (sceneeditor)",
+    "app -> OzoneShell (shell)",
+    "app -> Project (projectstore)",
+    "app -> VegApp (vegapp)",
+    "atmosphere-studio -> OzoneStudio (studio)",
+    "atmosphere-studio -> TerrainStudioSync (studio)",
+    "audio -> OzoneShell (shell)",
+    "audio -> VegApp (vegapp)",
+    "bench -> OzoneShell (shell)",
+    "cityworks -> OzoneCityBeasts (citybeasts)",
+    "display -> TerrainStudioSync (studio)",
+    "geology -> Earthworks (earthworks)",
+    "geology -> GeologyStudio (geology-studio)",
+    "geology -> OzUI (ozui)",
+    "geology -> PlanView (earthworks)",
+    "geology -> Project (projectstore)",
+    "grass -> PlanView (earthworks)",
+    "grass -> VegApp (vegapp)",
+    "groundcover -> PlanView (earthworks)",
+    "groundcover -> VegApp (vegapp)",
+    "hud -> OzoneBookmarks (bookmarks)",
+    "hud -> OzoneLaunchUI (launch)",
+    "island -> HRDEMHydro (hydrology)",
+    "island -> OzoneRoadGrade (roadgrade)",
+    "islandflight -> IslandUI (islandview)",
+    "islandflight -> OzoneBookmarks (bookmarks)",
+    "islandflight -> OzoneExtract (extract)",
+    "islandflight -> OzoneShell (shell)",
+    "islandworker -> OzoneRoadWorks (roadworks)",
+    "night -> PlanView (earthworks)",
+    "planetdrive -> OzoneFigure (figure)",
+    "planetview -> HRDEMMapLoader (maploader)",
+    "planetview -> OzoneBookmarks (bookmarks)",
+    "planetview -> OzoneExtract (extract)",
+    "planetview -> OzoneMixEditor (mixeditor)",
+    "planetview -> OzonePlanetTrack (planettrack)",
+    "planetview -> OzoneProcUI (procworldui)",
+    "planetview -> OzoneShell (shell)",
+    "planetview -> Project (projectstore)",
+    "post -> TerrainStudioSync (studio)",
+    "surround -> HRDEMMapLoader (maploader)",
+    "vehiclelooks -> Display (display)",
+    "windsim/gisout -> Project (projectstore)"
+  ],
+  "games": {
+    "acornalley": [
+      "OzoneAudio (audio)",
+      "OzoneLaunchUI (launch)",
+      "OzonePause (games/pause)",
+      "OzoneStick (games/stick)"
+    ],
+    "botanyblast": [
+      "OzoneAudio (audio)",
+      "OzoneLaunchUI (launch)",
+      "OzonePause (games/pause)",
+      "OzoneStick (games/stick)",
+      "VegTrees (veg/trees)"
+    ],
+    "deadfall": [
+      "IslandFlight (islandflight)",
+      "OzoneBuildings (buildings)",
+      "OzoneCitizens (citizens)",
+      "OzoneCity (city)",
+      "OzoneCityPhysics (cityphysics)",
+      "OzoneCityWorks (cityworks)",
+      "OzoneGameUpdate (games/update)",
+      "OzoneHands (hands)",
+      "OzoneIsland (island)",
+      "OzoneNursery (games/nursery)",
+      "OzoneQuality (quality)"
+    ],
+    "pigeoncity": [
+      "IslandFlight (islandflight)",
+      "OzoneAtmosphere (atmosphere)",
+      "OzoneAudio (audio)",
+      "OzoneBeastModels (beastmodels)",
+      "OzoneBuildings (buildings)",
+      "OzoneCitizens (citizens)",
+      "OzoneCity (city)",
+      "OzoneCityActivity (cityactivity)",
+      "OzoneCityBeasts (citybeasts)",
+      "OzoneCityPhysics (cityphysics)",
+      "OzoneCityWorks (cityworks)",
+      "OzoneFreeway (freeway)",
+      "OzoneGameUpdate (games/update)",
+      "OzoneHands (hands)",
+      "OzoneIsland (island)",
+      "OzoneNursery (games/nursery)",
+      "OzonePlaces (places)",
+      "OzonePlanetDrive (planetdrive)",
+      "OzoneRoadNet (roadnet)",
+      "OzoneRoadWorks (roadworks)"
+    ]
   }
 }

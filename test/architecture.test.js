@@ -24,18 +24,30 @@ test('every script is in exactly one layer, and every name in the file is a scri
   for (const m of Object.keys(A.notes || {})) assert.ok(layerOf.has(m), 'a note for ' + m);
 });
 
-test('a script requires only its own layer or a lower one; the exceptions are named and still true', () => {
-  const up = [], rank = (m) => A.layers[layerOf.get(m)].rank;
-  for (const m of layerOf.keys()) {
-    const dir = m.includes('/') ? m.slice(0, m.lastIndexOf('/') + 1) : '', src = fs.readFileSync(path.join(ROOT, m + '.js'), 'utf8');
-    for (const x of new Set([...src.matchAll(/require\('\.\/([^']+?)(?:\.js)?'\)/g)].map((q) => dir + q[1]))) if (layerOf.has(x) && rank(x) > rank(m)) up.push(m + ' -> ' + x);
-  }
-  assert.deepEqual(up.sort(), Object.keys(A.exceptions).sort());
+test('a script requires only its own layer or a lower one; the exceptions are named and still true', async () => {
+  const { analyse } = await import('../tools/build-architecture.mjs'), now = analyse(ROOT);
+  assert.deepEqual(now.requiresUp, Object.keys(A.exceptions).sort());
   for (const why of Object.values(A.exceptions)) assert.ok(why.length > 20, 'an exception says why');
 });
 
-test('no game is named in a layer below Experiences: what a game needs of the lower layers, it is lent', () => {
-  for (const [m, id] of layerOf) if (id !== 'experiences' && m !== 'games/levelkit') assert.ok(!m.startsWith('games/'), m);
+test('what reaches up a layer by a global is recorded: nothing new unrecorded, nothing fixed left on the list', async () => {
+  const { analyse } = await import('../tools/build-architecture.mjs'), now = analyse(ROOT), had = new Set(A.reaches);
+  assert.deepEqual(now.reaches.filter((r) => !had.has(r)), [], 'a script names a global of a higher layer: move the script, lend it what it needs, or record it (node tools/build-architecture.mjs --accept)');
+  assert.deepEqual(A.reaches.filter((r) => !now.reaches.includes(r)), [], 'no longer true: run node tools/build-architecture.mjs --accept');
+  // Worlds and Simulation are what a game or another page takes without the application: they name nothing of Experiences but
+  // what is listed here, and this list is not to grow
+  const low = now.reaches.filter((r) => ['worlds', 'simulation'].includes(now.layerOf.get(r.split(' -> ')[0])) && now.layerOf.get(/\((.*)\)$/.exec(r)[1]) === 'experiences').map((r) => r.split(' -> ')[0]);
+  assert.deepEqual([...new Set(low)], [], 'nothing below Presentation knows the application');
+});
+
+test('what each game uses is recorded, and a game names nothing of Studio', async () => {
+  const { analyse } = await import('../tools/build-architecture.mjs'), now = analyse(ROOT);
+  assert.deepEqual(now.games, A.games, 'run node tools/build-architecture.mjs --accept and read the diff');
+  const studio = new Set(A.layers.experiences.groups.studio.modules);
+  for (const [g, uses] of Object.entries(now.games)) for (const u of uses) assert.ok(!studio.has(/\((.*)\)$/.exec(u)[1]), g + ' uses ' + u);
+});
+
+test('no game\'s own file is named in a layer: a game belongs to Experiences whole', () => {
   for (const g of fs.readdirSync(path.join(ROOT, 'games'), { withFileTypes: true }).filter((d) => d.isDirectory())) for (const m of layerOf.keys()) assert.ok(!m.startsWith('games/' + g.name + '/'), m + ' is a game\'s own file');
 });
 

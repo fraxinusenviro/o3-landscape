@@ -70,7 +70,7 @@ test('wiring: a tool on Home, a project of its own, cached, core only in a game 
   const at = (f) => html.indexOf('src="' + f + '"'); assert.ok(at('wetlandscene.js') > at('sceneland.js') && at('sceneland.js') > at('sculpt.js')); assert.ok(html.includes('href="wetlandscene.css"'));
   for (const f of ['wetlandscene.js', 'wetlandscene.css', 'brand/home/wetland.webp', ...IDS.map((t) => 'brand/home/wetland-' + t + '.webp')]) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f); }
   assert.ok(src.includes('!document.documentElement.dataset.kiosk && !window.OZONE_GAME') && !src.includes('S.placed.push') && !/getContext\(['"]webgl/.test(src));
-  assert.ok(read('app.js').includes('window.wetlandLayer') && read('paint.js').includes('window.wetlandLand') && read('procworld.js').includes('WL.wanted()') && read('sceneeditor.js').includes('p.meta.wetland'));
+  assert.ok(read('app.js').includes('window.wetlandLayer') && read('paint.js').includes('window.wetlandLand') && (read('procworld.js') + read('procworldui.js')).includes('WL.wanted()') && read('sceneeditor.js').includes('p.meta.wetland'));
   for (const g of ['botanyblast', 'acornalley']) assert.ok(read('games/' + g + '/index.html').includes('src="wetlandscene.js"'));
 });
 

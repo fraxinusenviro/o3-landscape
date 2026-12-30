@@ -3,7 +3,7 @@
  * the globe is sampled in planet space so cube faces share the same phase.
  * Bed elevations, navigation and hydrology stay at mean sea level.
  *
- * The trains are TROCHOIDAL (Gerstner) since 4.1: as well as lifting the
+ * The trains are TROCHOIDAL (Gerstner) since 4.2: as well as lifting the
  * surface, each carries it a little along its travel, forward on the crest
  * and back in the trough, so crests gather and sharpen and troughs open
  * out, as a real sea's do. `steepness` is how much of the full trochoid is

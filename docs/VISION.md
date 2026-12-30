@@ -71,10 +71,13 @@ In rough order of how settled each is:
 - **Games that can leave home.** A game should be able to live in a repository of its own, pinned to a version of
   OZONE Landscape, and take only the layers it needs. 4.0 writes down what the lower layers are and takes the first
   shared pieces out of the games; ARCHITECTURE.md lists what is left to do.
-- **OZONE GIS as a neighbour.** OZONE GIS (Fraxinus OZONE) holds the field data and the map of record; OZONE Landscape
-  shows what a place is like and what a design would do to it. Data should pass between them without a person carrying
-  files: OZONE GIS layers read live for a project's square, and designs handed back as layers. The Exchange layer is
-  where that lives.
+- **OZONE GIS as its home for project work.** OZONE GIS (Fraxinus OZONE) holds the field data and the map of record;
+  OZONE Landscape shows what a place is like and what a design would do to it. The two stay separate programs, and
+  OZONE GIS serves OZONE Landscape beside itself, behind the same sign-in: a place on the map opens in 3D, the
+  project's layers are read live for its square, and the 3D project is kept with the mapping project it belongs to.
+  Still owed: designs handed back as layers from every studio. The Exchange layer is where that lives.
+- **A public site that is the games.** What this repository publishes itself is for playing. A level made from a
+  real job carries none of the job's details, and nothing is on the public site that nobody listed.
 - **More of the world.** Elevation worldwide since 1.98; vegetation, land cover and roads that are as true outside
   Atlantic Canada as inside it are the work still owed.
 

@@ -31,3 +31,13 @@ test('wiring: loaded before the renderer, kept offline, asked once the splash is
   assert.ok(read('sw.js').includes("'./deeplink.js'")); assert.match(read('app.js'), /OzoneDeepLink\.parse\(location\.search\).*HRDEMMapLoader\.openAt\(at\.lat,at\.lon,at\.size,at\.name\)/);
   assert.ok(read('datalayers.js').includes('OzoneDeepLink.gisBase(location)'));
 });
+
+test('the OZONE GIS a copy is served by, and the mapping project and scene a link names', () => {
+  assert.equal(D.gisRoot({ origin: 'https://gis.example', pathname: '/landscape/' }), 'https://gis.example');
+  assert.equal(D.gisRoot({ origin: 'https://gis.example', pathname: '/team/landscape/index.html' }), 'https://gis.example/team');
+  assert.equal(D.gisRoot({ origin: 'https://pages.example', pathname: '/o3-landscape/' }), '');
+  assert.deepEqual(D.gis('?scene=prm1abc23&project=proj-7'), { project: 'proj-7', scene: 'prm1abc23' });
+  assert.deepEqual(D.gis('?project=../secrets&scene=a/b'), { project: '', scene: '' });
+  assert.deepEqual(D.gis(''), { project: '', scene: '' });
+  assert.match(D.link('https://gis.example/landscape/', { lat: 44.6, lon: -63.5, project: 'proj-7' }), /[?&]project=proj-7$/);
+});

@@ -146,7 +146,7 @@ void main(){
  if(uClouds.x>0.&&d.y>.005){
    float growth=uShape.x,mu=max(dot(d,uKey),0.),deck=smoothstep(.88,.98,uClouds.x);
    if(uVol>.5){
-     // VOLUME (4.1). The same sheared cloud, marched through from its base to its top instead of cut in three sections: uVol
+     // VOLUME (4.2). The same sheared cloud, marched through from its base to its top instead of cut in three sections: uVol
      // steps along the view, each lit by three more toward the sun or moon. Its footprint at the base is the field the ground's
      // shadows are cast from (atCloud), so a shadow still lies under its cloud. Front to back; a ray stops once nothing shows through.
      float thick=uCloudB.x*(.055+.48*growth),inv=1./max(d.y,.015),t0=max(H*inv,0.),t1=min((H+thick)*inv,uCloudB.x*45.);

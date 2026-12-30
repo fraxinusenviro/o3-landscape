@@ -165,7 +165,7 @@ void main(){
   vec3 deep=vKind>1.5&&vKind<2.5?vec3(.07,.07,.035):vec3(.025,.085,.11),shallow=vKind>1.5&&vKind<2.5?vec3(.20,.19,.10):vec3(.11,.25,.24);
   if(vKind>2.5){deep=vec3(.06,.08,.07);shallow=vec3(.24,.24,.18);} // flood water: silty
   float dk=1.-exp(-depth*1.6);vec3 body=mix(shallow,deep,dk);
-  // Clear water (4.1) takes the planet's rule (planetview.js wExt): the light going down to the bed and back up loses each of its
+  // Clear water (4.2) takes the planet's rule (planetview.js wExt): the light going down to the bed and back up loses each of its
   // colours at its own rate, red first. Shallows are then the bed seen through turquoise and the deep is blue, where one rate
   // for all three had every pond black beyond two metres.
   if(vKind<1.5){vec3 T=exp(-vec3(.30,.065,.04)*depth*2.);body=mix(vec3(.035,.17,.25),vec3(.47,.44,.33),T);}

@@ -98,3 +98,37 @@ test('wiring: the editor’s Terrain and Water tools, one Undo, the Ground menu,
   assert.ok(ew.includes("document.body.classList.contains('oz-scene')"), 'the editor’s Undo and Esc, not earthworks’ own, while its brush is up');
   assert.ok(sl.includes("type: 'channel'") && sl.includes('E.freeSculpt(true)'), 'Studio’s earthworks do the shaping');
 });
+
+test('the landform: one operation under the relief and the sculpting, the same from the same seed, none takes it away', () => {
+  assert.deepStrictEqual(Object.keys(SC.FORMS), L.FORM_KINDS, 'sceneland.js lists the forms sculpt.js makes');
+  const brush = { type: 'brush', pts: [[0, 0]], params: { mode: 'raise', radius: 5, depth: 1 }, visual: true };
+  const f = L.formOp({ kind: 'island', amp: 20, depth: 6, seed: 4 }, 200, 200, 2); assert.strictEqual(f.type, 'form'); assert.strictEqual(f.params.half, 100); assert.ok(f.visual);
+  assert.strictEqual(L.formOp({ kind: 'nothing' }, 200, 200, 2), null);
+  const rel = L.reliefOp({ amp: 2, size: 80, seed: 3 }, 200, 200, 2);
+  assert.deepStrictEqual(L.withRelief(L.withForm([brush], f), rel).map((o) => o.type), ['form', 'relief', 'brush']);
+  assert.deepStrictEqual(L.withForm(L.withRelief([brush], rel), f).map((o) => o.type), ['form', 'relief', 'brush']);
+  assert.deepStrictEqual(L.withForm([f, rel, brush], null).map((o) => o.type), ['relief', 'brush']);
+  assert.deepStrictEqual(L.formOf([f, brush]), { kind: 'island', amp: 20, depth: 6, seed: 4 }); assert.strictEqual(L.formOf([brush]), null);
+  const n = 65, src = new Float32Array(n * n).fill(20), G = SC.makeGrid(Float32Array.from(src), n, n, 200, 200);
+  assert.strictEqual(SC.KIND.form, 'polygon'); assert.deepStrictEqual(SC.validate(G, f), []);
+  const a = SC.replay(G, src, [f]).values, b = SC.replay(G, src, [f]).values; assert.deepStrictEqual(Array.from(a), Array.from(b));
+  const mid = a[((n - 1) / 2) * n + (n - 1) / 2], corner = a[0]; assert.ok(mid > 20 + 8, 'an island is high in the middle: ' + mid); assert.ok(corner < 20 - 4, 'and low at its edge: ' + corner);
+  assert.notDeepStrictEqual(Array.from(SC.replay(G, src, [L.formOp({ kind: 'island', amp: 20, depth: 6, seed: 5 }, 200, 200, 2)]).values), Array.from(a), 'another seed, another island');
+  for (const k of L.FORM_KINDS) for (const [x, z] of [[0, 0], [-99, 40], [63, -77]]) { const h = SC.formAt(x, z, { kind: k, amp: 20, depth: 6, seed: 9, half: 100 }); assert.ok(Number.isFinite(h) && h >= -6 - 12 && h <= 20 * 1.6, k + ' ' + h); }
+  assert.strictEqual(SC.formAt(0, 0, { kind: 'nothing', amp: 20 }), 0);
+});
+
+test('the templates: each a plan for the site chosen, whose picture is its own ground', () => {
+  const ids = L.TEMPLATES.map((t) => t.id); assert.strictEqual(new Set(ids).size, ids.length); assert.strictEqual(ids[0], 'blank');
+  for (const t of L.TEMPLATES) { assert.ok(t.name && t.about); if (t.form) assert.ok(L.FORM_KINDS.includes(t.form.kind), t.id); assert.ok(L.SURFACE_RGB[t.ground], t.id + ' ground'); assert.ok(t.gw == null || (t.gw >= L.GW_RANGE.min && t.gw <= L.GW_RANGE.max)); }
+  assert.strictEqual(L.templatePlan('nothing', 250, 1), null);
+  const small = L.templatePlan('island', 100, 3), big = L.templatePlan('island', 1000, 3);
+  assert.ok(Math.abs(big.form.amp / small.form.amp - 10) < 0.01, 'a landform grows with its site'); assert.strictEqual(small.form.seed, 3); assert.strictEqual(L.templatePlan('blank', 250, 1).form, null);
+  const plan = L.templatePlan('cove', 250, 7), g = L.templateGrid(plan, 250, 32, SC); assert.strictEqual(g.ground.length, 32 * 32); assert.strictEqual(g.water, -1); assert.ok(g.min < g.water && g.max > 10);
+  let wet = 0; for (const h of g.ground) if (h < g.water) wet++; assert.ok(wet > 32 * 32 * 0.08 && wet < 32 * 32 * 0.6, 'a cove holds a bay, not a sea: ' + wet);
+  const pic = L.blockPicture(g, 320, 210, plan.ground); assert.ok(pic.polys.length > 32 * 32);
+  for (const q of pic.polys) { assert.ok(q.p.length >= 6 && q.p.every(Number.isFinite)); assert.ok(q.c.every((v) => v >= 0 && v <= 255)); assert.ok(q.a > 0 && q.a <= 1); }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const q of pic.polys) for (let i = 0; i < q.p.length; i += 2) { x0 = Math.min(x0, q.p[i]); x1 = Math.max(x1, q.p[i]); y0 = Math.min(y0, q.p[i + 1]); y1 = Math.max(y1, q.p[i + 1]); }
+  assert.ok(x0 >= 0 && x1 <= 320 && y0 >= -1 && y1 <= 211, 'the block fits its card: ' + [x0, x1, y0, y1].map(Math.round));
+  for (const t of L.TEMPLATES) { const p = L.templatePlan(t.id, 250, 7), gg = L.templateGrid(p, 250, 24, SC), pc = L.blockPicture(gg, 320, 210, p.ground); let lo = Infinity, hi = -Infinity; for (const q of pc.polys) for (let i = 1; i < q.p.length; i += 2) { lo = Math.min(lo, q.p[i]); hi = Math.max(hi, q.p[i]); } assert.ok(lo >= -8 && hi <= 218, t.id + ' fits: ' + Math.round(lo) + ' ' + Math.round(hi)); }
+});

@@ -115,6 +115,7 @@ How a world is drawn, heard and moved through: the three renderers and what they
 | `atmosphere-studio.js` | the Atmosphere Studio (classic script after app.js, before studio.js; shares the explorer's globals |
 | `audio.js` | Sound: recordings, and what is heard of them from the place, the hour and the motion |
 | `bench.js` | the benchmark and telemetry harness (OzoneBench) |
+| `blockmodel.js` | the block model (blockmodel.js) |
 | `cityfx.js` | WATER, FIRE, SMOKE AND WINGS IN THE CITY (2.4) |
 | `cityportrait.js` | A FACE FOR THE CONVERSATION CARD (2.4) |
 | `display.js` | how the terrain is DISPLAYED |

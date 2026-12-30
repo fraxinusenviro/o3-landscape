@@ -247,3 +247,12 @@ body[data-play] .ozse,html[data-kiosk] .ozse{display:none!important}
 .ozse[data-layout=phone] .ozse-opts.grass{max-height:46vh}
 .ozse-opts.grass[hidden]{display:none}
 .ozse-opts.grass .bb-checks{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+
+/* The templates a new scene starts from: a card each, its picture the landform itself drawn as a small block model. */
+.ozse-tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ozse-tpl{display:flex;flex-direction:column;gap:3px;padding:0 0 8px;border-radius:10px;border:1px solid #ffffff1f;background:#0b1917;color:#dfeee6;font-family:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.ozse-tpl:hover{border-color:#ffffff4d}.ozse-tpl.on{border-color:var(--se-lime,#c9ee9d);box-shadow:0 0 0 1px var(--se-lime,#c9ee9d)}
+.ozse-tpl:focus-visible{outline:2px solid var(--se-lime,#c9ee9d);outline-offset:2px}
+.ozse-tpl-pic{display:block;width:100%;aspect-ratio:320/210;background:linear-gradient(#e4e6e8,#aab0b6)}
+.ozse-tpl b{padding:5px 9px 0;font:600 12.5px/1.2 'Space Grotesk',system-ui,sans-serif}.ozse-tpl small{padding:0 9px;font-size:11px;line-height:1.3;color:#9fb4ab}
+.ozse-new-row[hidden]{display:none}

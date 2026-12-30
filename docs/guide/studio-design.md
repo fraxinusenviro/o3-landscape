@@ -357,6 +357,10 @@ strength, **meteors** per minute and **lightning** per minute. *Reset* puts the 
 strength relative to the classic noon light; the sky's light in the shade has its own colour (blue at twilight, grey under
 cloud, green under aurora, teal under water). Clouds are one layer of fbm noise at the cloud height, moving with the wind:
 the same field is drawn in the sky and cast on the ground along the sun's direction, so a shadow lies under its cloud.
+With **Volume** on (the Atmosphere Studio's header; on by default with a mouse, off on a touch screen) the deck is marched
+through from its base to its top as a volume and lit from the sun or moon, so clouds have lit sides, shaded bases and
+bright rims; off, it is drawn as three flat sections, which is lighter. The footprint and the shadows are the same either
+way.
 Haze is brighter toward the sun and along the horizon on the sun's side, in the sky and on the ground alike, so the two meet
 without a seam. Library thumbnails keep a neutral afternoon light whatever the sky.
 

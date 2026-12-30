@@ -358,8 +358,9 @@ void main(){vec3 rel=aPos.xyz+uOff;
   if(uPass>1.5&&vDepth<0.)rel-=normalize(uCam+rel)*min(-vDepth,40.);
   // Displace the actual sea surface, never the bed, dry banks or ice.
   if(vKind==1.&&vDepth>0.&&(uPass<.5||uPass>1.5)&&length(rel)<420.){
-    vec3 up=normalize(uCam+rel);float foam;
-    rel+=up*oceanWave(up*uR,up,vDepth,1.,foam).x*(1.-smoothstep(160.,420.,length(rel)));
+    vec3 up=normalize(uCam+rel),drift;float foam;
+    float lift=oceanSurface(up*uR,up,vDepth,1.,foam,drift).x;
+    rel+=(up*lift+drift)*(1.-smoothstep(160.,420.,length(rel)));
   }
   vWaterKind=vKind;vWaterShare=step(.5,vKind);
   vRel=rel;vN=aNrm.xyz;vCol=aCol;vGa=aGa;vGb=aGb;vFl=aFl;vRk=aRk;vEnv=aEnv;vGul=aGul;vLoc=aPos.xyz;vTex=(aPos.xyz+uTexOff)/3.2;gl_Position=uVP*vec4(rel,1.);float d=length(rel);vIn=inscatter(uCam,rel/max(d,1e-4),d,vTr);vSun=sunTrans(uCam+rel);}`;

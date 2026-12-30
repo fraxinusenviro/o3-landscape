@@ -24,7 +24,7 @@
 
   /* ================================================================ state */
   const AT = {
-    preset: 'cumulus', lastStudio: 'cumulus', params: {}, open: false, animate: !reduced.matches, flashes: true, timelapse: false, tlRate: 0.4,
+    preset: 'cumulus', lastStudio: 'cumulus', params: {}, open: false, animate: !reduced.matches, volume: !matchMedia('(pointer: coarse)').matches, steps: 26, small: false, flashes: true, timelapse: false, tlRate: 0.4,
     cur: null, from: null, fade: null, clock: 0, last: 0, wind: [0, 0], flash: { v: 0, next: 0, pulses: [], dir: [0, -1], seed: 0, bolt: 0 },
     prog: null, failed: false, loc: new Map(), thumbs: new Map(),
   };
@@ -42,7 +42,7 @@ in vec2 vUV;out vec4 frag;
 uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uCam;uniform float uGround;
 uniform vec3 uSun;uniform vec3 uMoon;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uGlow;uniform vec3 uSunCol;uniform vec3 uCloudLit;uniform vec3 uCloudShade;uniform vec3 uAurA;uniform vec3 uAurB;
 uniform float uMoonK;uniform float uPhase;uniform float uStars;uniform float uMilky;uniform float uAurora;uniform float uNlc;uniform float uMeteors;uniform float uShelf;
-uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uHdr;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom,uShape;uniform vec3 uKey;uniform vec4 uFlash;uniform int uMode;
+uniform float uHorPow;uniform float uSkyHaze;uniform float uExposure;uniform float uHdr;uniform float uTime;uniform float uMotion;uniform vec2 uWindFrom,uShape;uniform float uVol;uniform vec3 uKey;uniform vec4 uFlash;uniform int uMode;
 ${ATMOS_GLSL}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
@@ -145,7 +145,36 @@ void main(){
  // The up-light density sample shades thick cores and backlights the thin rims.
  if(uClouds.x>0.&&d.y>.005){
    float growth=uShape.x,mu=max(dot(d,uKey),0.),deck=smoothstep(.88,.98,uClouds.x);
-   for(int i=2;i>=0;i--){
+   if(uVol>.5){
+     // VOLUME (4.1). The same sheared cloud, marched through from its base to its top instead of cut in three sections: uVol
+     // steps along the view, each lit by three more toward the sun or moon. Its footprint at the base is the field the ground's
+     // shadows are cast from (atCloud), so a shadow still lies under its cloud. Front to back; a ray stops once nothing shows through.
+     float thick=uCloudB.x*(.055+.48*growth),inv=1./max(d.y,.015),t0=max(H*inv,0.),t1=min((H+thick)*inv,uCloudB.x*45.);
+     if(t1>t0){
+       int N=int(uVol);float dt=(t1-t0)/float(N),jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+       float T=1.,cut0=mix(.75,.17,uClouds.x),cm=dot(d,uKey),g=.74;vec3 acc=vec3(0.);
+       float ph=mix((1.-g*g)/pow(1.+g*g-2.*g*cm,1.5),.9/pow(1.1+.6*cm,1.5),.45)*.16; // light thrown forward through thin cloud, a little back
+       for(int i=0;i<40;i++){if(i>=N||T<.03)break;
+         float t=t0+(float(i)+jit)*dt;vec3 P=uCam+d*t;float h=clamp((P.y-uClouds.y)/thick,0.,1.);
+         vec2 q=(P.xz+uClouds.zw)/uCloudB.x-uWindFrom*h*.12;
+         float cut=cut0+h*h*(.19-.09*growth),body=atMass(q,4)-cut;
+         if(body<-.13&&deck<.01)continue; // clear air: the fine billows cannot reach it
+         vec2 curl=q+.15*vec2(atNoise(q*3.3),atNoise(q*3.3+13.));
+         body+=.18*(atFbm(curl*8.4+3.,3)-.5);
+         float dens=mix(smoothstep(-.018,.135,body),1.,deck*(1.-h));
+         if(dens<.01)continue;
+         float od=0.;
+         for(int k=1;k<=3;k++){vec3 Q=P+uKey*(float(k)*thick*.2);float hh=(Q.y-uClouds.y)/thick;if(hh>1.||hh<0.)break;
+           vec2 qq=(Q.xz+uClouds.zw)/uCloudB.x-uWindFrom*hh*.12;od+=smoothstep(-.03,.2,atMass(qq,3)-cut0-hh*hh*(.19-.09*growth));}
+         float sun=exp(-od*1.05),lit=clamp(.16+.72*sun+.22*h-.17*deck,0.,1.);
+         vec3 cc=mix(uCloudShade,uCloudLit,lit)+uCloudLit*ph*sun*(1.-smoothstep(0.,.7,dens));
+         float a=(1.-exp(-dens*dt*7./thick))*exp(-t/(uCloudB.x*14.))*smoothstep(0.,60.,t);
+         acc+=T*a*cc;T*=1.-a;}
+       float A=(1.-T)*smoothstep(.012,.17,d.y);
+       if(A>.003){vec3 cc=acc/max(1.-T,1e-4);if(uHdr<.5){vec3 peak=max(vec3(0.),cc-.74);cc=cc-peak+peak/(1.+peak*4.);}
+         sky=mix(sky,cc,A);cloudA+=A*(1.-cloudA);}
+     }
+   }else for(int i=2;i>=0;i--){
      float h=float(i)*.5,t=(H+uCloudB.x*h*(.055+.48*growth))/max(d.y,.015);
      if(t<=0.)continue;
      vec2 q=(uCam.xz+d.xz*t+uClouds.zw)/uCloudB.x-uWindFrom*h*.12;
@@ -208,6 +237,7 @@ void main(){
       const on = A.caustics ? 1 : A.cover;
       u4(p, 'uClouds', [on > 0.004 ? on : 0, travel ? A.cloudAlt : cloudBase(A), wind[0], wind[1]]);
       u4(p, 'uCloudB', [A.cloudSize, A.cloudOpacity, A.caustics, time]);
+      u1(p, 'uVol', AT.volume && !AT.small ? AT.steps : 0); // a thumbnail keeps the three sections: it is drawn once, small
     };
   }
   const skyUniforms = skyBinder(gl, AT.loc, false);
@@ -316,17 +346,21 @@ void main(){
   function setParam(k, v) { const id = AT.preset; if (!AM.isStudio(id)) return; (AT.params[id] = AT.params[id] || {})[k] = v; save(); paramsUI(); thumbLater(id); }
   function resetParams() { const id = AT.preset; delete AT.params[id]; const s = sky(); if (s && s.hour != null) setHour(s.hour); save(); render(); thumbLater(id); }
   function setTimelapse(on) { AT.timelapse = on == null ? !AT.timelapse : !!on; if (AT.timelapse) { if (!studioSky()) set(AT.lastStudio); if (!AT.animate) setAnimate(true); } else syncHourUI(); headUI(); ribbon(); }
+  /** Volumetric clouds: the cloud marched through as a volume (the sky shader's uVol), or the three flat sections it was.
+   *  On by default with a mouse, off on a touch screen (a tablet's GPU pays for every pixel of sky); kept in this browser. */
+  function setVolume(on) { AT.volume = on == null ? !AT.volume : !!on; save(); headUI(); ribbon(); if (typeof showToast === 'function') showToast(AT.volume ? 'Volumetric clouds · marched through as a volume, lit from the sun' : 'Layered clouds · three sections, lighter to draw'); }
   function setAnimate(on) { AT.animate = on == null ? !AT.animate : !!on; if (!AT.animate && AT.timelapse) AT.timelapse = false; save(); headUI(); paramsUI(); ribbon(); }
   const ribbon = () => { if (window.TerrainStudioSync) TerrainStudioSync(); };
 
   /* ================================================================ kept in this browser */
   let saveT = 0;
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, preset: AT.preset, last: AT.lastStudio, params: AT.params, animate: AT.animate, flashes: AT.flashes, hour: S.hour })); } catch (e) { /* not kept */ } }, 300); }
+  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, preset: AT.preset, last: AT.lastStudio, params: AT.params, animate: AT.animate, volume: AT.volume, flashes: AT.flashes, hour: S.hour })); } catch (e) { /* not kept */ } }, 300); }
   function restore() {
     let k = null; try { k = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { k = null; }
     if (!k || typeof k !== 'object') { set('cumulus', { instant: true }); return; }
     if (k.params && typeof k.params === 'object') for (const [id, o] of Object.entries(k.params)) if (AM.isStudio(id) && o && typeof o === 'object') AT.params[id] = o;
     if (typeof k.animate === 'boolean' && !(reduced.matches && k.animate)) AT.animate = k.animate;
+    if (typeof k.volume === 'boolean') AT.volume = k.volume;
     if (typeof k.flashes === 'boolean') AT.flashes = k.flashes;
     if (AM.isStudio(k.last)) AT.lastStudio = k.last;
     // the default is Broken cumulus; a sky this build no longer has (the old Simple and Simulated engine skies) becomes it
@@ -341,6 +375,7 @@ void main(){
   const GROUPS = [['day', 'Day'], ['weather', 'Weather'], ['night', 'Twilight and night'], ['imagined', 'Imagined']];
   panel.innerHTML = `<div class="at-head"><b class="at-title">${svg('sky')}<span>ATMOSPHERE</span></b>
       <button type="button" class="at-tog" id="atAnimate" aria-pressed="false" title="Animate: drifting clouds, moving aurora, twinkling stars, lightning and the time-lapse. Off when your system asks for reduced motion">${svg('wave', 15)}<span>Animate</span></button>
+      <button type="button" class="at-tog" id="atVolume" aria-pressed="false" title="Volumetric clouds: the clouds marched through as a volume and lit from the sun, rather than drawn as three flat sections. Heavier to draw: off by default on a touch screen">${svg('wave', 15)}<span>Volume</span></button>
       <button type="button" class="at-tog" id="atTimelapse" aria-pressed="false" title="Time-lapse: the hour runs on (a day in a minute) and the clouds race; the sky and the light on the ground follow">${svg('play', 15)}<span>Time-lapse</span></button>
       <button type="button" class="at-ic" id="atReset" title="Put this sky's settings and hour back" aria-label="Reset this sky">${svg('reset')}</button>
       <button type="button" class="at-ic" id="atClose" title="Close the Atmosphere Studio" aria-label="Close the Atmosphere Studio">${svg('close')}</button></div>
@@ -379,6 +414,7 @@ void main(){
   function headUI() {
     const a = Q('#atAnimate'), t = Q('#atTimelapse');
     a.classList.toggle('on', AT.animate); a.setAttribute('aria-pressed', AT.animate);
+    { const v = Q('#atVolume'); if (v) { v.classList.toggle('on', AT.volume); v.setAttribute('aria-pressed', AT.volume); } }
     t.classList.toggle('on', AT.timelapse); t.setAttribute('aria-pressed', AT.timelapse); t.innerHTML = svg(AT.timelapse ? 'pause' : 'play', 15) + '<span>Time-lapse</span>';
     t.disabled = sky().engine === 'atmosphere';
   }
@@ -420,6 +456,7 @@ void main(){
     e.preventDefault(); const n = cards[clamp(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1), 0, cards.length - 1)]; n.focus(); set(n.dataset.sky);
   });
   Q('#atAnimate').addEventListener('click', () => setAnimate());
+  Q('#atVolume')?.addEventListener('click', () => setVolume());
   Q('#atTimelapse').addEventListener('click', () => setTimelapse());
   Q('#atReset').addEventListener('click', resetParams);
   Q('#atClose').addEventListener('click', () => show(false));
@@ -460,7 +497,7 @@ void main(){
       AT.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, AT.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, AT.ftex, 0); }
     const L = lookFor(s, A), fov = 1.25, tan = [Math.tan(fov / 2) * TW / TH, Math.tan(fov / 2)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, AT.fbo); gl.viewport(0, 0, TW, TH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(prog);
-    skyUniforms(prog, A, [0, (S.min || 0) + 30, 0], L.view, tan, 20, false); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    AT.small = true; try { skyUniforms(prog, A, [0, (S.min || 0) + 30, 0], L.view, tan, 20, false); } finally { AT.small = false; } gl.drawArrays(gl.TRIANGLES, 0, 3);
     const raw = new Uint8Array(TW * TH * 4); gl.readPixels(0, 0, TW, TH, gl.RGBA, gl.UNSIGNED_BYTE, raw); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     const im = x.createImageData(TW, TH); for (let y = 0; y < TH; y++) im.data.set(raw.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4); x.putImageData(im, 0, 0);
     hills(x, A, L.pitch);
@@ -510,7 +547,7 @@ void main(){
   }
 
   /* ================================================================ wiring */
-  window.AtmosphereStudio = { travelSky, state: AT, set, show, toggle: () => show(!AT.open), animate: (on) => setAnimate(on), timelapse: (on) => setTimelapse(on), setParam, params: () => (studioSky() ? paramsOf(AT.preset) : null),
+  window.AtmosphereStudio = { travelSky, state: AT, set, show, toggle: () => show(!AT.open), animate: (on) => setAnimate(on), volume: (on) => setVolume(on), timelapse: (on) => setTimelapse(on), setParam, params: () => (studioSky() ? paramsOf(AT.preset) : null),
     current: () => AT.cur, skies: () => AM.SKIES.map((s) => ({ id: s.id, name: s.name, group: s.group })), renderThumbs: () => { thumbsDone = false; thumbsLater(); } };
   doc.addEventListener('DOMContentLoaded', () => {
     OS = window.OzoneStudio && window.OzoneStudio.addPane ? window.OzoneStudio : null;

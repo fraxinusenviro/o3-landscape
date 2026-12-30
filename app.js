@@ -654,7 +654,7 @@ let lightNow=null,lightAt=-1;
 function lightUniforms(p){if(!lightNow||lightAt!==S.frame||S.frame<2){lightNow=studioLight();lightAt=S.frame;}uniform3(p,'uKSun',lightNow.sun);uniform3(p,'uKAmb',lightNow.amb);uniform3(p,'uKNight',lightNow.night);}
 function commonUniforms(p,projection,view,time){gl.useProgram(p);lightUniforms(p);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D_ARRAY,SHADOW.pass||!shadowsOn()?SHADOW.dummy:SHADOW.tex);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),4);gl.activeTexture(gl.TEXTURE0);
-  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.bright()?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
+  uniform1(p,'uShadowOn',SHADOW.pass||!shadowsOn()?0:1);{const lm=gl.getUniformLocation(p,'uShadowMat'),lb=gl.getUniformLocation(p,'uShadowBias');if(lm)gl.uniformMatrix4fv(lm,false,SHADOW.mats);if(lb)gl.uniform4fv(lb,SHADOW.bias);}uniform1(p,'uHdr',!SHADOW.pass&&typeof POST!=='undefined'&&POST.bright()?1:0);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,projection);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uView'),false,view);uniform3(p,'uCamera',[S.camera.x,S.camera.y,S.camera.z]);uniform3(p,'uSunDir',getSunDir());uniform1(p,'uFog',S.haze&&!(typeof blockOn==='function'&&blockOn())?fogDistance():1e9);uniform3(p,'uFogColor',getFogColor());uniform1(p,'uHour',S.hour);uniform1(p,'uSunPower',sunPower());uniform1(p,'uTime',time);
   if(typeof atmosUniforms==='function')atmosUniforms(p);
   uniform1(p,'uSnow',window.wetlandLook?window.wetlandLook.snow:0);uniform3(p,'uOwnBog',window.wetlandBog||[0,0,0]);} // a Wetland Scene's winter (wetlandscene.js): 0 everywhere else // the atmosphere's light colours, clouds and haze glow (atmosphere-studio.js)
 /* Simulated sky (optional): @takustaqu/atmosphere (MIT), loaded on demand from jsDelivr. Its sky for the place, date,
@@ -1753,6 +1753,7 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
     uniform3(skyProgram,'uRight',[view[0],view[4],view[8]]);uniform3(skyProgram,'uUp',[view[1],view[5],view[9]]);uniform3(skyProgram,'uFwd',[-view[2],-view[6],-view[10]]);
     gl.uniform2f(gl.getUniformLocation(skyProgram,'uTan'),Math.tan(fovY/2)*aspect,Math.tan(fovY/2));}
   gl.drawArrays(gl.TRIANGLES,0,3);}
+  if(!shot&&typeof blockBackdrop==='function')blockBackdrop(); // a scene drawn as a block model stands on a plain backdrop, not under a sky (blockmodel.js)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   let proj=shot?shot.proj:projection(fovY,aspect,.15,Math.max(2000,Math.max(S.width,S.depth)*4,typeof surroundReach==='function'?surroundReach()*2.2:0)); // far enough for the rings round the square (surround.js)
   // The buildings and a city's streets go in first: the ground's shading, the dearest of all, is then not worked out where they hide it.
@@ -1779,7 +1780,8 @@ function draw(time,shot){if(!shot){resize();updateLOD(false);}if(shadowsOn())ren
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
     drawMesh(trailMesh,2);if(S.showWater)drawMesh(waterMesh,1);gl.disable(gl.POLYGON_OFFSET_FILL);}
   if(ground&&typeof earthDraw==='function')earthDraw(proj,view,time);
-  if(!shot&&typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
+  if(!shot&&typeof blockOn==='function'&&blockOn())drawBlock(proj,view,time); // the square as a block: its cut sides and its shadow (blockmodel.js)
+  else if(!shot&&typeof drawSurround==='function')drawSurround(proj,view,time); // the ground beyond the square, to the horizon (surround.js)
   if(ground&&!S.bare&&!S.hillshade)drawChannels(proj,view,time);
   if(ground&&!S.bare&&!S.hillshade&&typeof drawTracks==='function')drawTracks(proj,view); // the tyre tracks (drive.js)
   if(!S.bare&&!S.hillshade)drawForest(proj,view,time);

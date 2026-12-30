@@ -28,6 +28,14 @@ test('swell follows the wind, has bounded amplitude and disperses with wavelengt
   for (const t of M.trains) assert.ok(Math.abs(t.omega*t.omega-9.81*t.k) < 1e-8);
 });
 
+test('the trochoidal sea gathers its crests and can never fold over itself', () => {
+  assert.ok(M.steepness > 0 && M.steepness <= 1);
+  // The largest amplitude the shader allows: the strongest sea, shoaled by at most 1.8 (marine.js `incident`).
+  const most = M.state(0, 80)[2]*1.8, pinch = M.trains.reduce((a, t) => a+M.steepness*t.k*t.weight*most, 0);
+  assert.ok(pinch > .15 && pinch < .6, 'pinch ' + pinch);
+  for (const word of ['oceanSurface', 'out vec3 drift', 'oceanWave']) assert.ok(M.GLSL.includes(word), word);
+});
+
 test('exposed rocky island cells produce ledges, lake cells have no marine energy', () => {
   const p = {seed:4211, size:1000, relief:1, forest:'mixed',
     island:I.settings({diameter:5000, type:'granite', settlement:0})};

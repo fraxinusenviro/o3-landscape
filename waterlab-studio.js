@@ -77,8 +77,8 @@ ${OzoneMarine.GLSL}
 uniform float motion;uniform mat4 vp;out vec3 P,N,C,M;
 void main(){P=p;N=n;C=c;M=m;
  if(m.x>6.5&&abs(motion-2.)<.5){
-   float foam;
-   P.y+=oceanWave(vec3(p.x,0.,p.z),vec3(0.,1.,0.),m.z,1.,foam).x;
+   float foam;vec3 drift;
+   P.y+=oceanSurface(vec3(p.x,0.,p.z),vec3(0.,1.,0.),m.z,1.,foam,drift).x;P+=drift;
  }
  gl_Position=vp*vec4(P,1.);}`;
   // M.x: 0..4 a rock's finish (water-worn, coarse grain, stratified, moss and lichen, tide-stained), 6 ground, 7 water.

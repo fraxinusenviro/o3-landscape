@@ -4,6 +4,46 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.1.0: scenes from templates, drawn as block models; a trochoidal sea; clouds with depth
+
+After a review of procedural-terrains.com's Terrain Studio against the three renderers here. Its terrain, planet and
+lighting are simpler than ours; what it does better is the way a small scene is presented, its clouds and its sea. Those
+three are taken up, in this engine's own terms. Nothing of that product's code is used.
+
+- **A new scene starts from a template.** *Open a scene* shows ten cards: Blank site, Rolling meadow, Island, Mountain
+  range, Terraced rock, Dunes, Cliff cove, Wooded islet, Mountain lake, Valley. A template is a landform, the relief over
+  it, the water, the ground's surface and the light (`sceneland.js` TEMPLATES); every one of those is an ordinary setting
+  of the scene, changed afterwards from Ground, Water, Surface and Light, and the whole template is one step of Undo.
+  Each card's picture is the template's own ground drawn as a small block (`blockPicture`), so there is no artwork to
+  keep in step with the landform.
+- **Landforms.** `sculpt.js` has a `form` operation: island, islet, cove, lake basin, mountain range, terraces, dunes,
+  valley. It is laid over the whole square from a seed, under the relief and under everything sculpted, and replays like
+  any operation. Ground ▸ Landform picks one, takes it away, or shuffles it. Heights are shares of the site's side, so a
+  100 m island and a 1 km one are the same shape.
+- **The block model.** A scene can be drawn as a block cut out of the ground (`blockmodel.js`, the cube in the view's
+  corner; on for a scene made from a template, kept with the scene): cut sides showing humus, subsoil and bedded rock,
+  the scene's water cut in section where it reaches the edge, a plain backdrop in place of the sky and the surrounding
+  country, the block's shadow under it, and no haze. It is a way of drawing the edge of the square in the Scene Editor
+  only: the terrain, the tools and the project are unchanged, and Open in Studio shows the same scene in its country.
+- **The sea is trochoidal.** The three wave trains shared by Studio, Island and Planet (`marine.js`) now carry the
+  surface forward on a crest and back in a trough as well as lifting it (Gerstner), so crests gather and sharpen and
+  troughs open out. Shading everywhere uses the gathered crest's slope. The steepness is bounded so the surface cannot
+  fold over itself at the strongest sea.
+- **Volumetric clouds** in the Atmosphere Studio's skies, in Studio and Island Travel. The cloud deck is marched through
+  from its base to its top (26 steps, three more toward the sun at each) instead of drawn as three flat sections, so a
+  cloud has a lit side, a shaded base and a bright rim against the sun. Its footprint is the same field the ground's
+  shadows are cast from. **Volume** in the Atmosphere Studio's header turns it off; it starts off on a touch screen,
+  where every pixel of sky is paid for. Thumbnails keep the three sections. The planet's cloud shells are unchanged.
+
+- **Clear still water in Studio has the planet's depth colour.** A pond, a lake or a scene's sea loses red first and blue
+  last on the way to its bed and back (the planet's own rates), so shallows are the bed seen through turquoise and deep
+  water is blue. One rate for all three colours had every pond black beyond two metres. Vegetated and flood water are
+  as they were.
+
+Not done in this version, from the same review: the planet's scattering atmosphere, caustics and river flow are still
+the planet's alone, Island water still reflects only the sky, and generated ground is still shaded from its mesh rather
+than from a baked height texture.
+
 ## 4.0.0: OZONE Landscape: worlds to author, explore and play in
 
 The product is renamed and described as it is. Nothing a person does in Studio, on an island, on a planet or in a game

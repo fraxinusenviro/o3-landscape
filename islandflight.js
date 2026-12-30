@@ -48,9 +48,9 @@
     if(kind==0&&morph.y>0.)world.y+=tree.w*smoothstep(morph.x,morph.y,length(pos.xz-eye.xz));
     colour=tint;data=params;if(kind==14)weights=mat;
     if(marine>0.&&params.x>0.){
-      float foam;
-      vec4 swell=oceanWave(vec3(pos.x,0.,pos.z),vec3(0.,1.,0.),params.x,marine,foam);
-      world.y+=swell.x*(1.-smoothstep(115.,320.,length(world-eye)));
+      float foam;vec3 drift;
+      vec4 swell=oceanSurface(vec3(pos.x,0.,pos.z),vec3(0.,1.,0.),params.x,marine,foam,drift);
+      world+=(vec3(0.,swell.x,0.)+drift)*(1.-smoothstep(115.,320.,length(world-eye)));
     }
     if(kind==1){vec3 look=mat.xyz;if(moved.w>0.){world=tilt*(pos*moved.w)+moved.xyz;look=tilt*look;}weights=vec4(look,buildingPart);}
     if(kind==13){

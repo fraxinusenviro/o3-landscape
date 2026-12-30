@@ -100,8 +100,8 @@
   function densify(pts, ds) { const o = [pts[0].slice(0, 2)]; for (let q = 1; q < pts.length; q++) { const a = pts[q - 1], b = pts[q], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / ds)); for (let s = 1; s <= n; s++) o.push([lerp(a[0], b[0], s / n), lerp(a[1], b[1], s / n)]); } return o; }
 
   /* ------------------------------------------------------------------ validation */
-  const KIND = { relief: 'polygon', brush: 'path', grade: 'polygon', slope: 'polygon', platform: 'polygon', pond: 'polygon', smooth: 'polygon', channel: 'line', berm: 'line', breakline: 'line' };
-  const LABEL = { relief: 'Relief', brush: 'Brush', grade: 'Grade to elevation', slope: 'Grade to slope', platform: 'Platform', channel: 'Channel', berm: 'Berm', pond: 'Pond', breakline: 'Breakline', smooth: 'Smooth / blend' };
+  const KIND = { form: 'polygon', relief: 'polygon', brush: 'path', grade: 'polygon', slope: 'polygon', platform: 'polygon', pond: 'polygon', smooth: 'polygon', channel: 'line', berm: 'line', breakline: 'line' };
+  const LABEL = { form: 'Landform', relief: 'Relief', brush: 'Brush', grade: 'Grade to elevation', slope: 'Grade to slope', platform: 'Platform', channel: 'Channel', berm: 'Berm', pond: 'Pond', breakline: 'Breakline', smooth: 'Smooth / blend' };
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const hvOk = (v) => v === null || v === undefined || (num(v) && v > 0);
   /** Errors that stop an operation outright. Warnings come from evaluating it. */
@@ -405,6 +405,53 @@
     return { box, out, warnings: [], meta: { amp: p.amp, size: p.size, seed: p.seed } };
   }
 
+  /* ------------------------------------------------------------------ form: a whole landform under the scene */
+  /* The Scene Editor's templates (sceneland.js TEMPLATES) start a scene on a LANDFORM rather than a level site: an island in
+   * its sea, a cove under cliffs, a lake in a ring of hills, a ridge, dunes, terraces. Each is one operation over the whole
+   * square, pure arithmetic on the coordinates and a seed like the relief, and it ADDS to the surface it is given, so it sits
+   * under the relief and the sculpting. params: { kind, seed, amp (m, the high ground above the site's level), depth (m, the
+   * low ground below it: what the scene's water then fills), half (m, half the square's side: the form is laid out on it) }.
+   * u, v run -1 … 1 across the square; `d` is the distance from the middle with the outline pushed in and out by noise. */
+  const FORMS = {
+    island: { name: 'Island', about: 'High ground in the middle, falling to a shore all round' },
+    islet: { name: 'Islet', about: 'A small round rise in a wide shallow' },
+    cove: { name: 'Cove', about: 'A cliffed headland wrapped round a sheltered bay' },
+    lake: { name: 'Lake basin', about: 'A hollow in the middle, ringed by hills' },
+    range: { name: 'Mountain range', about: 'Sharp ridges and the valleys between them' },
+    terraces: { name: 'Terraces', about: 'Stepped benches of weathered rock' },
+    dunes: { name: 'Dunes', about: 'Long wind-laid ridges and dry hollows' },
+    valley: { name: 'Valley', about: 'A flat floor winding between two sides' },
+  };
+  const sm = (a, b, v) => sstep(clamp((v - a) / (b - a), 0, 1));
+  function formAt(x, z, p) {
+    const half = Math.max(10, num(p.half) ? p.half : 125), A = num(p.amp) ? p.amp : 0, D = num(p.depth) ? p.depth : 0, seed = (p.seed >>> 0) || 1;
+    const u = x / half, v = z / half, n1 = fbm2(u * 1.3 + 9.1, v * 1.3 - 3.7, seed, 4), n2 = fbm2(u * 3.1 - 5.3, v * 3.1 + 8.9, seed + 31, 3), d = Math.hypot(u, v) * (1 + 0.22 * n1) + 0.05 * n2;
+    switch (p.kind) {
+      case 'island': { const t = 1 - sm(0.4, 1.02, d); return -D + (D + A * (0.72 + 0.5 * n2)) * Math.pow(t, 1.25); }
+      case 'islet': { const t = 1 - sm(0.12, 0.42, d), shelf = 1 - sm(0.3, 0.95, d); return -D + D * 0.55 * shelf + (D * 0.45 + A) * t * t; }
+      case 'cove': { // a plateau over the far side and both arms; a round bay bitten out of the near side, behind a narrow mouth
+        const bay = Math.hypot(u * 1.05, v - 0.32) * (1 + 0.16 * n1), back = sm(-0.05, 0.12, 0.5 - v + 0.2 * n1) , land = Math.min(sm(0.5, 0.6, bay), Math.max(back, sm(0.34, 0.44, Math.abs(u) + 0.1 * n2)));
+        return -D + (D + A * (0.82 + 0.3 * n2)) * land + D * 0.5 * (1 - land) * sm(0.5, 0.1, bay); }
+      case 'lake': { const bowl = sm(0.3, 0.72, d), far = sm(1.25, 0.8, d); return -D * (1 - bowl) + A * bowl * (0.55 + 0.45 * far) * (0.7 + 0.6 * Math.abs(n2)); }
+      case 'range': { let r = 0, a = 0.5, f = 1.1, w = 0; for (let o = 0; o < 4; o++) { const q = 1 - Math.abs(fbm2(u * f + o * 13.1, v * f - o * 7.7, seed + o * 17, 2) * 2); r += a * q * q; w += a; a *= 0.5; f *= 2.1; }
+        r /= w; return -D * 0.4 + (A + D * 0.4) * Math.pow(clamp(r * 1.25 - 0.08, 0, 1), 1.6) * (0.75 + 0.5 * (n1 * 0.5 + 0.5)); }
+      case 'terraces': { const h = clamp(0.5 + 0.62 * n1 + 0.16 * n2, 0, 1), steps = 5, k = h * steps, fl = Math.floor(k), fr = k - fl; return -D * 0.3 + (A + D * 0.3) * (fl + sm(0.62, 0.96, fr)) / steps; }
+      case 'dunes': { const ang = 0.55 + ((seed % 7) - 3) * 0.08, s = u * Math.cos(ang) + v * Math.sin(ang), c = -u * Math.sin(ang) + v * Math.cos(ang), ph = s * 9 + 1.6 * Math.sin(c * 2.3 + n1 * 3) + n1 * 2.2, saw = ph / (2 * Math.PI) - Math.floor(ph / (2 * Math.PI));
+        const ridge = saw < 0.72 ? sm(0, 0.72, saw) : 1 - sm(0.72, 1, saw); return A * (ridge * (0.55 + 0.45 * (n2 * 0.5 + 0.5)) - 0.35) + A * 0.5 * n1; }
+      case 'valley': { const axis = 0.34 * Math.sin(v * 2.4 + seed % 5) + 0.12 * n1, off = Math.abs(u - axis), side = sm(0.1, 0.62, off); return -D * (1 - sm(0, 0.16, off)) * 0.35 + A * side * (0.7 + 0.5 * (n2 * 0.5 + 0.5)) - D * 0.3 * (1 - side); }
+      default: return 0;
+    }
+  }
+  let formKept = null;
+  function evalForm(G, cur, op) {
+    const p = op.params || {}, box = [0, 0, G.w - 1, G.h - 1], out = new Float32Array(G.w * G.h); if (!FORMS[p.kind]) { out.set(cur); return { box, out, warnings: [], meta: {} }; }
+    // Every stroke replays the list from the source, and the landform is the same each time: its field is kept (one, the last).
+    const key = [G.w, G.h, xOf(G, 0), zOf(G, 0), xOf(G, G.w - 1), zOf(G, G.h - 1), p.kind, p.seed, p.amp, p.depth, p.half].join('|');
+    if (!formKept || formKept.key !== key) { const f = new Float32Array(G.w * G.h); for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) f[j * G.w + i] = formAt(xOf(G, i), zOf(G, j), p); formKept = { key, f }; }
+    const f = formKept.f; for (let k = 0; k < out.length; k++) out[k] = cur[k] + f[k];
+    return { box, out, warnings: [], meta: { kind: p.kind, amp: p.amp, depth: p.depth, seed: p.seed } };
+  }
+
   /* ------------------------------------------------------------------ the brush */
   const dabSpacing = (G, r) => Math.max(0.25 * r, Math.min(G.cx, G.cz) * 0.5);
   const dabFalloff = (d, r, hard) => d >= r ? 0 : d <= hard * r ? 1 : 1 - sstep((d - hard * r) / Math.max(1e-6, r - hard * r));
@@ -436,7 +483,7 @@
   }
 
   /* ------------------------------------------------------------------ evaluate · apply · replay */
-  const EVAL = { relief: evalRelief, brush: evalBrush, grade: evalPad, slope: evalPad, platform: evalPad, channel: evalChannel, berm: evalBerm, pond: evalPond, breakline: evalBreakline, smooth: evalSmooth };
+  const EVAL = { form: evalForm, relief: evalRelief, brush: evalBrush, grade: evalPad, slope: evalPad, platform: evalPad, channel: evalChannel, berm: evalBerm, pond: evalPond, breakline: evalBreakline, smooth: evalSmooth };
   /**
    * Operations defined by other modules (watercourse.js): { kind: 'line'|'polygon'|'path', label, validate(G, op) → [errors],
    * evaluate(G, cur, op, ctx) → { box, out, warnings, meta, protect }, ownSinks (true when the module classifies the closed
@@ -458,7 +505,7 @@
     for (let o = 0; o < r.out.length; o++) if (!Number.isFinite(r.out[o])) { r.errors.push('The operation produced an invalid elevation; nothing was changed.'); r.box = null; r.out = null; return r; }
     if (ctx && ctx.nodata && r.stats.areaM2 > 0) { const [i0, j0, i1, j1] = r.box, bw = i1 - i0 + 1; let nd = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.abs(r.out[(j - j0) * bw + i - i0] - cur[j * G.w + i]) > EPS && ctx.nodata(xOf(G, i), zOf(G, j))) nd++;
       if (nd) r.warnings.push({ code: 'nodata', text: `${Math.round(nd * G.cx * G.cz).toLocaleString()} m² of this edit lies where the source has no measured elevation (water or NoData, filled at a level). Volumes there are against that fill, not against real ground.` }); }
-    if (op.type !== 'pond' && op.type !== 'brush' && op.type !== 'relief' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
+    if (op.type !== 'pond' && op.type !== 'brush' && op.type !== 'relief' && op.type !== 'form' && !(EXT[op.type] && EXT[op.type].ownSinks)) { const s = newSinks(G, cur, r.out, r.box); r.meta.sinks = s; if (s.cells) r.warnings.push({ code: 'sink', text: `This creates ${s.count} closed depression${s.count === 1 ? '' : 's'} that did not exist (${Math.round(s.areaM2).toLocaleString()} m², up to ${s.maxDepthM.toFixed(2)} m deep, about ${Math.round(s.storageM3).toLocaleString()} m³ to spill): water reaching it has no way out by gravity. If that is not intended, give it an outlet.` }); }
     return r;
   }
   /** Area, depths and volumes of a change: before → after over a box. Prism method (see the header). */
@@ -614,6 +661,6 @@
   }
 
   return { VERSION, KIND, LABEL, BREAK_KINDS, EPS, TOUCH, register, makeGrid, sample, xOf, zOf, boxOf, copyBox, writeBox, bounds, lineIndex, nearLine, nearRing, pointAt, ringArea, selfIntersects, simplify, densify,
-    validate, evaluate, replay, stats, balancedElevation, applyDab, valueNoise, reliefAt, dabSpacing, newSinks, layerVolumes, profile, crossSection, designProfile,
+    validate, evaluate, replay, stats, balancedElevation, applyDab, valueNoise, reliefAt, FORMS, formAt, dabSpacing, newSinks, layerVolumes, profile, crossSection, designProfile,
     routeRaw, d8, depressions, catchment, basins, divides, flowPaths, pathFrom, deltaToAnalysis, grow, daylightCheck, floodWindow };
 });

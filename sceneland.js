@@ -61,10 +61,88 @@
     return { type: 'relief', pts: [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]], params: { seed: R.seed, amp: R.amp, size: R.size }, visual: true };
   }
   const reliefOf = (ops) => { const o = (ops || []).find((x) => x && x.type === 'relief'); return o ? normRelief(o.params) : null; };
-  /** The operations with this relief first (replacing any other); a flat one is dropped altogether. */
-  function withRelief(ops, op) { const rest = (ops || []).filter((x) => x && x.type !== 'relief'); return op && op.params && op.params.amp > 0 ? [op, ...rest] : rest; }
+  /** The operations with this relief first (replacing any other), after the landform if there is one; a flat one is dropped altogether. */
+  function withRelief(ops, op) { const rest = (ops || []).filter((x) => x && x.type !== 'relief'), forms = rest.filter((x) => x.type === 'form'), others = rest.filter((x) => x.type !== 'form'); return op && op.params && op.params.amp > 0 ? [...forms, op, ...others] : [...forms, ...others]; }
   /** A new seed, not the one given. */
   const reseed = (seed, rand) => { let s; do s = 1 + Math.floor((rand ? rand() : Math.random()) * 999983); while (s === seed); return s; };
+
+  /* ------------------------------------------------------------------------------------------------ the landform, and the templates */
+  /* A LANDFORM is sculpt.js's `form` operation over the whole square, kept FIRST in the list, under the relief: an island, a
+   * cove, a lake basin, a range, terraces, dunes, a valley. Its heights are metres, so a template gives them as shares of the
+   * site's side and they are worked out for the site chosen. The low ground it makes is what the scene's water fills: the
+   * groundwater level is measured from the site's own level, which the landform is not part of. */
+  const FORM_KINDS = ['island', 'islet', 'cove', 'lake', 'range', 'terraces', 'dunes', 'valley'];
+  function normForm(o) { o = o || {}; return FORM_KINDS.includes(o.kind) ? { kind: o.kind, amp: clamp(num(o.amp, 10), 0, 400), depth: clamp(num(o.depth, 0), 0, 120), seed: (num(o.seed, 1) >>> 0) || 1 } : null; }
+  function formOp(f, width, depth, cell) {
+    const F = normForm(f); if (!F) return null; const hx = width / 2 - (cell || 1), hz = depth / 2 - (cell || 1);
+    return { type: 'form', pts: [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]], params: { kind: F.kind, seed: F.seed, amp: F.amp, depth: F.depth, half: Math.max(width, depth) / 2 }, visual: true };
+  }
+  const formOf = (ops) => { const o = (ops || []).find((x) => x && x.type === 'form'); return o ? normForm(o.params) : null; };
+  /** The operations with this landform first (replacing any other); none (null) takes it away. */
+  function withForm(ops, op) { const rest = (ops || []).filter((x) => x && x.type !== 'form'); return op ? [op, ...rest] : rest; }
+  /**
+   * THE TEMPLATES a new scene starts from: each a landform (or none), the relief laid over it, the water, the ground's surface
+   * and the light. Everything a template sets is an ordinary setting of the scene, changed afterwards like any other
+   * (Ground, Water, Surface, Light), and undone like any other. form.amp and form.depth are shares of the site's side.
+   *   gw     the water level, metres from the site's own level (null: dry)
+   *   block  drawn as a block model (blockmodel.js): the square cut out of the ground, on a plain backdrop
+   */
+  const TEMPLATES = [
+    { id: 'blank', name: 'Blank site', about: 'Level ground: a clean canvas.', form: null, relief: { amp: 0, size: 140 }, gw: null, ground: 'grass', light: 'noon' },
+    { id: 'meadow', name: 'Rolling meadow', about: 'Low grassy swells and hollows.', form: null, relief: { amp: 4, size: 120 }, gw: null, ground: 'grass', light: 'afternoon' },
+    { id: 'island', name: 'Island', about: 'Sea, beaches and a high core.', form: { kind: 'island', amp: 0.09, depth: 0.03 }, relief: { amp: 1.2, size: 60 }, gw: -1, ground: 'grass', light: 'noon' },
+    { id: 'range', name: 'Mountain range', about: 'Sharp ridges, bare rock and valleys.', form: { kind: 'range', amp: 0.13, depth: 0.03 }, relief: { amp: 1.5, size: 40 }, gw: null, ground: 'rock', light: 'morning' },
+    { id: 'terraces', name: 'Terraced rock', about: 'Weathered benches, stepped like quarry faces.', form: { kind: 'terraces', amp: 0.1, depth: 0.02 }, relief: { amp: 0.8, size: 50 }, gw: null, ground: 'heath', light: 'golden' },
+    { id: 'dunes', name: 'Dunes', about: 'Wind-laid sand ridges and dry hollows.', form: { kind: 'dunes', amp: 0.035, depth: 0 }, relief: { amp: 0.6, size: 80 }, gw: null, ground: 'sand', light: 'golden' },
+    { id: 'cove', name: 'Cliff cove', about: 'A sheltered bay under a cliffed headland.', form: { kind: 'cove', amp: 0.1, depth: 0.035 }, relief: { amp: 1, size: 70 }, gw: -1, ground: 'grass', light: 'afternoon' },
+    { id: 'islet', name: 'Wooded islet', about: 'A small rise in a wide shallow.', form: { kind: 'islet', amp: 0.04, depth: 0.025 }, relief: { amp: 0.5, size: 50 }, gw: -0.8, ground: 'moss', light: 'morning' },
+    { id: 'lake', name: 'Mountain lake', about: 'Still water in a ring of hills.', form: { kind: 'lake', amp: 0.09, depth: 0.035 }, relief: { amp: 1.2, size: 60 }, gw: -1, ground: 'heath', light: 'blue' },
+    { id: 'valley', name: 'Valley', about: 'A flat floor winding between two sides.', form: { kind: 'valley', amp: 0.1, depth: 0.02 }, relief: { amp: 1, size: 70 }, gw: null, ground: 'grass', light: 'afternoon' },
+  ];
+  const templateOf = (id) => TEMPLATES.find((t) => t.id === id) || null;
+  /** A template worked out for a site `size` metres a side and a seed: { form (normForm, metres) or null, relief, gw, ground, light }. */
+  function templatePlan(id, size, seed) {
+    const t = templateOf(id); if (!t) return null; size = clamp(num(size, 250), 50, 4000); seed = (num(seed, 1) >>> 0) || 1;
+    return { id: t.id, form: t.form ? normForm({ kind: t.form.kind, amp: +(t.form.amp * size).toFixed(2), depth: +(t.form.depth * size).toFixed(2), seed }) : null,
+      relief: normRelief({ amp: t.relief.amp * Math.min(2, Math.max(0.6, size / 250)), size: t.relief.size, seed: seed + 3 }), gw: t.gw, ground: t.ground, light: t.light };
+  }
+  /** The ground a plan makes, on an n × n grid over the square, from sculpt.js's own functions (given, so this stays pure):
+   *  { n, size, ground: Float32Array (metres from the site's level), water: the level (m) or null, min, max }. */
+  function templateGrid(plan, size, n, fns) {
+    const g = new Float32Array(n * n), half = size / 2, fp = plan.form ? { ...plan.form, half } : null; let lo = Infinity, hi = -Infinity;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * size, z = (j / (n - 1) - 0.5) * size;
+      const h = (fp ? fns.formAt(x, z, fp) : 0) + (plan.relief.amp > 0 ? fns.reliefAt(x, z, plan.relief) : 0); g[j * n + i] = h; if (h < lo) lo = h; if (h > hi) hi = h; }
+    return { n, size, ground: g, water: plan.gw, min: lo, max: hi };
+  }
+
+  /* A template's PICTURE: its own ground (templateGrid) drawn as a small block model, seen from the south-east and above, as
+   * flat polygons a canvas fills in order (the far ones first): the top a cell at a time, shaded by its slope, the water lying
+   * on it, then the two near sides with their soil and beds, and the water cut in section. → { shadow: { x, y, rx, ry },
+   * polys: [{ p: [x, y, …], c: [r, g, b], a }] } in a w × h picture. Pure, so the picture IS the landform: no artwork to keep in step. */
+  const SURFACE_RGB = { grass: [104, 138, 66], lawn: [112, 150, 70], moss: [88, 124, 62], litter: [122, 100, 70], needles: [128, 96, 62], heath: [134, 128, 88], gravel: [150, 146, 138], sand: [216, 194, 146], mud: [96, 82, 64], lichen: [164, 168, 150], rock: [146, 142, 134], grid: [150, 156, 160] };
+  function blockPicture(grid, w, h, ground) {
+    const n = grid.n, G = grid.ground, size = grid.size, W = grid.water, wet = W != null, top = SURFACE_RGB[ground] || SURFACE_RGB.grass, polys = [];
+    const sx = w * 0.42 / (n - 1), sy = sx * 0.52, sz = w * 0.84 / (size * 1.414) * 1.15, thick = clamp(size * 0.11, 5, 60), base = Math.min(grid.min, wet ? W : Infinity) - thick, cell = size / (n - 1);
+    const yTop = -Math.max(grid.max, wet ? W : -Infinity) * sz, yBot = 2 * (n - 1) * sy - base * sz, y0 = (h - (yBot - yTop)) / 2 - yTop, cx = w / 2;
+    const X = (i, j) => cx + (i - j) * sx, Y = (i, j, e) => y0 + (i + j) * sy - e * sz, at = (i, j) => G[j * n + i];
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], lit = (c, k) => [clamp(c[0] * k, 0, 255) | 0, clamp(c[1] * k, 0, 255) | 0, clamp(c[2] * k, 0, 255) | 0];
+    const ROCK = [138, 134, 126], SAND = [214, 196, 152], BED = [92, 110, 104], WATER = [58, 132, 150], DEEP = [24, 78, 104];
+    for (let d = 0; d <= 2 * (n - 2); d++) for (let i = Math.max(0, d - (n - 2)); i <= Math.min(n - 2, d); i++) { const j = d - i;
+      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), e = at(i, j + 1), m = (a + b + c + e) / 4, gx = (b + c - a - e) / (2 * cell), gz = (e + c - a - b) / (2 * cell), slope = Math.hypot(gx, gz);
+      let col = mix(top, ROCK, clamp((slope - 0.55) / 0.5, 0, 1)); if (wet) col = mix(SAND, col, clamp((m - W - 0.15) / Math.max(0.8, size * 0.006), 0, 1));
+      const under = wet && m < W; if (under) col = mix(col, BED, 0.7);
+      polys.push({ p: [X(i, j), Y(i, j, a), X(i + 1, j), Y(i + 1, j, b), X(i + 1, j + 1), Y(i + 1, j + 1, c), X(i, j + 1), Y(i, j + 1, e)], c: lit(col, clamp(0.92 - gx * 0.55 - gz * 0.3, 0.5, 1.22)), a: 1 });
+      if (wet && Math.min(a, b, c, e) < W) { const dep = clamp((W - m) / Math.max(2, size * 0.02), 0, 1);
+        polys.push({ p: [X(i, j), Y(i, j, Math.max(a, W)), X(i + 1, j), Y(i + 1, j, Math.max(b, W)), X(i + 1, j + 1), Y(i + 1, j + 1, Math.max(c, W)), X(i, j + 1), Y(i, j + 1, Math.max(e, W))], c: lit(mix(WATER, DEEP, dep), 1), a: under ? 0.62 + 0.3 * dep : 0.35 }); } }
+    // the near sides: the south (j = n − 1), seen on the left, and the east (i = n − 1), on the right and in less light
+    const beds = [[66, 52, 38], [140, 110, 76], [128, 122, 112], [156, 148, 134], [116, 110, 102], [146, 138, 122]], hum = clamp(size * 0.004, 0.4, 3), sub = hum + clamp(size * 0.012, 1.2, 9), bedT = clamp(size * 0.014, 1.6, 12);
+    const column = (ia, ja, ib, jb, k) => { const ea = at(ia, ja), eb = at(ib, jb), quad = (ua, ub, la, lb, c, al) => { if (ua - la < 1e-3 && ub - lb < 1e-3) return; polys.push({ p: [X(ia, ja), Y(ia, ja, ua), X(ib, jb), Y(ib, jb, ub), X(ib, jb), Y(ib, jb, lb), X(ia, ja), Y(ia, ja, la)], c: lit(c, k), a: al == null ? 1 : al }); };
+      quad(ea, eb, Math.max(base, ea - hum), Math.max(base, eb - hum), beds[0]); quad(Math.max(base, ea - hum), Math.max(base, eb - hum), Math.max(base, ea - sub), Math.max(base, eb - sub), beds[1]);
+      const rockTop = Math.max(ea, eb) - sub; for (let q = Math.floor(base / bedT); q * bedT < rockTop; q++) { const lo = Math.max(base, q * bedT), hi = (q + 1) * bedT; quad(Math.max(lo, Math.min(hi, ea - sub)), Math.max(lo, Math.min(hi, eb - sub)), Math.min(lo, Math.max(base, ea - sub)), Math.min(lo, Math.max(base, eb - sub)), beds[2 + (((q % 4) + 4) % 4)]); }
+      if (wet && (ea < W || eb < W)) quad(Math.max(ea, W), Math.max(eb, W), ea, eb, DEEP, 0.72); };
+    for (let i = 0; i < n - 1; i++) column(i, n - 1, i + 1, n - 1, 0.86); for (let j = n - 2; j >= 0; j--) column(n - 1, j + 1, n - 1, j, 0.66);
+    return { shadow: { x: cx, y: y0 + (n - 1) * sy - base * sz + sy * 2, rx: (n - 1) * sx * 1.02, ry: (n - 1) * sy * 1.05 }, polys };
+  }
 
   /* ------------------------------------------------------------------------------------------------ the scene's water */
   const GW_RANGE = { min: -6, max: 2, step: 0.1 };
@@ -167,7 +245,7 @@
     return { level: out, pond, gwCells };
   }
 
-  return { SCULPT, SCULPT_DEF, normSculpt, toEarth, RELIEFS, normRelief, reliefName, reliefOp, reliefOf, withRelief, reseed, GW_RANGE, normLand, isEmpty, newId, bottom, spillLevel, floodFrom, smoothCourse, waterGrid };
+  return { SCULPT, SCULPT_DEF, normSculpt, toEarth, RELIEFS, normRelief, reliefName, reliefOp, reliefOf, withRelief, reseed, FORM_KINDS, normForm, formOp, formOf, withForm, TEMPLATES, templateOf, templatePlan, templateGrid, SURFACE_RGB, blockPicture, GW_RANGE, normLand, isEmpty, newId, bottom, spillLevel, floodFrom, smoothCourse, waterGrid };
 });
 
 /* ========================================================================================================== the page */
@@ -299,6 +377,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   }
   const shuffle = () => { const R = relief(); return setRelief({ seed: C.reseed(R.seed), amp: R.amp > 0 ? R.amp : 1.6, size: R.amp > 0 ? R.size : 160 }, 'Shuffle the relief'); };
 
+  /* ---------------------------------------------------------------- the landform, and a template laid on the site */
+  const form = () => C.formOf(opsNow());
+  const cellNow = () => { const E = EW(); return E && E.state && E.state.G ? Math.max(E.state.G.cx, E.state.G.cz) : 1; };
+  /** The landform under the scene: { kind, amp, depth, seed } (metres), or null for none. One undo step. */
+  function setForm(f, label) {
+    if (!usable()) { toast('The landform needs Studio’s earthworks, which did not load'); return false; } const E = EW(); if (E.bind) E.bind(); const pre = snap();
+    const next = C.withForm(opsNow(), f ? C.formOp({ ...(form() || {}), ...f }, S.width, S.depth, cellNow()) : null);
+    if (JSON.stringify(next.map((o) => [o.type, o.params])) === JSON.stringify(opsNow().map((o) => [o.type, o.params]))) return false;
+    E.setOps(next); E.state.undo.pop(); record(pre, label || 'Landform'); changed(true); return true;
+  }
+  /** Another seed for the landform there is (Ground ▸ Shuffle the landform). */
+  const shuffleForm = () => { const F = form(); return F ? setForm({ seed: C.reseed(F.seed) }, 'Shuffle the landform') : false; };
+  /** Lay a template (C.TEMPLATES) on the site that is open: its landform, relief and water, in one undo step. What was sculpted
+   *  stays, layered on top. → the plan (C.templatePlan), whose ground and light sceneeditor.js then sets, or null. */
+  function applyTemplate(id, seed) {
+    if (!usable()) { toast('A template needs Studio’s earthworks, which did not load'); return null; } const t = C.templateOf(id); if (!t) return null;
+    const E = EW(); if (E.bind) E.bind(); const pre = snap(), plan = C.templatePlan(id, Math.max(S.width, S.depth), seed || C.reseed(0)), cell = cellNow();
+    const next = C.withRelief(C.withForm(opsNow(), plan.form ? C.formOp(plan.form, S.width, S.depth, cell) : null), C.reliefOp(plan.relief, S.width, S.depth, cell));
+    E.setOps(next); E.state.undo.pop(); const Ld = land(); Ld.gw = plan.gw; setLand(Ld); record(pre, 'Template: ' + t.name); changed(true); return plan;
+  }
+
   /* ---------------------------------------------------------------- the panel (sceneeditor.js #ozseOpts) */
   const rng = (label, key, min, max, step, val, unit, title) => `<label class="ozse-opt" title="${esc(title || '')}"><span>${label}</span><input type="range" data-l="${key}" min="${min}" max="${max}" step="${step}" value="${val}" /><output>${val}${unit || ''}</output></label>`;
   function render(box) {
@@ -345,7 +444,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   window.addEventListener('ozone-project', (e) => { if (e.detail && e.detail.reason === 'open') { L.hist.length = 0; L.redo.length = 0; L.baseRev = -1; setTimeout(refreshWater, 900); } });
 
   window.OzoneSceneLand = { core: C, begin, end, tool: () => L.tool, render: (box) => { wire(box); render(box); }, undo, redo, canUndo: () => L.hist.length > 0, canRedo: () => L.redo.length > 0, peek: () => (L.hist.length ? L.hist[L.hist.length - 1].label : ''),
-    setRelief, relief, shuffle, setGroundwater: (v) => setGroundwater(v), setPondLevel: (id, v) => setPondLevel(id, v), finishStream, addStreamPoint: (x, z) => { L.draft.push([x, z]); if (L.box) render(L.box); },
+    setRelief, relief, shuffle, form, setForm, shuffleForm, applyTemplate, setGroundwater: (v) => setGroundwater(v), setPondLevel: (id, v) => setPondLevel(id, v), finishStream, addStreamPoint: (x, z) => { L.draft.push([x, z]); if (L.box) render(L.box); },
     setSculpt: (o) => { L.sculpt = C.normSculpt({ ...L.sculpt, ...o }); keep(); applyBrush(); if (L.box) render(L.box); return { ...L.sculpt }; }, setWater: (o) => { Object.assign(L.water, o || {}); keep(); if (L.tool === 'water') begin('water'); if (L.box) render(L.box); return { ...L.water }; },
     land, refreshWater, state: L };
 })();

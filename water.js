@@ -133,8 +133,9 @@ out vec3 vWorld;out vec3 vNorm;out float vLevel;out float vKind;out float vMask;
 void main(){
  vWorld=aPos;vNorm=vec3(0.,1.,0.);vLevel=aLevel;vKind=aKind;vMask=aMask;vSea=aSea.x;
  if(aSea.x>0.&&aSea.y>0.){
-   float foam;vec2 p=aPos.xz+uSeaOrigin;
-   vWorld.y+=oceanWave(vec3(p.x,0.,p.y),vNorm,aSea.y,aSea.x,foam).x*(1.-smoothstep(180.,440.,length(uCamera-aPos)));
+   float foam;vec3 drift;vec2 p=aPos.xz+uSeaOrigin;
+   float lift=oceanSurface(vec3(p.x,0.,p.y),vNorm,aSea.y,aSea.x,foam,drift).x,near=1.-smoothstep(180.,440.,length(uCamera-aPos));
+   vWorld+=(vec3(0.,lift,0.)+drift)*near;
  }
  gl_Position=uProjection*uView*vec4(vWorld,1.);}`;
   const waterF = `#version 300 es
@@ -164,6 +165,10 @@ void main(){
   vec3 deep=vKind>1.5&&vKind<2.5?vec3(.07,.07,.035):vec3(.025,.085,.11),shallow=vKind>1.5&&vKind<2.5?vec3(.20,.19,.10):vec3(.11,.25,.24);
   if(vKind>2.5){deep=vec3(.06,.08,.07);shallow=vec3(.24,.24,.18);} // flood water: silty
   float dk=1.-exp(-depth*1.6);vec3 body=mix(shallow,deep,dk);
+  // Clear water (4.1) takes the planet's rule (planetview.js wExt): the light going down to the bed and back up loses each of its
+  // colours at its own rate, red first. Shallows are then the bed seen through turquoise and the deep is blue, where one rate
+  // for all three had every pond black beyond two metres.
+  if(vKind<1.5){vec3 T=exp(-vec3(.30,.065,.04)*depth*2.);body=mix(vec3(.035,.17,.25),vec3(.47,.44,.33),T);}
   float sh=sunShadow(vWorld,.0012),d=max(dot(n,L),0.);vec3 c=body*(.55+.45*d*uSunPower*mix(.3,1.,sh));
   // The wind touches still water in patches (cat's paws): ruffled here, glassy there. And what stands over the water is
   // reflected in it, in place of the sky: the reflected ray followed across the picture drawn so far (as on the planet).

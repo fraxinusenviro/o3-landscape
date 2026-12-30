@@ -60,6 +60,7 @@ Five layers, each a set of scripts, each allowed to use only its own layer and t
 | [docs/guide/studio-design.md](docs/guide/studio-design.md) | Studio's design studios: earthworks, watercourse, road, waterbody, water, atmosphere, geology |
 | [docs/guide/studio-ground.md](docs/guide/studio-ground.md) | Studio: ground, standing water, painting, night, ways of looking |
 | [docs/guide/vegetation-and-assets.md](docs/guide/vegetation-and-assets.md) | Vegetation, the plant library, structures |
+| [docs/guide/scenes.md](docs/guide/scenes.md) | Scenes: templates and the block model |
 | [docs/guide/island.md](docs/guide/island.md) | The Island Creator |
 | [docs/guide/planet.md](docs/guide/planet.md) | A small planet |
 | [docs/guide/games.md](docs/guide/games.md) and [games/README.md](games/README.md) | The games, their pages and their levels |

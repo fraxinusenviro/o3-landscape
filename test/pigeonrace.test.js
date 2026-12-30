@@ -30,7 +30,7 @@ test('a goal says how near is near enough, and the puzzle agrees', () => {
 });
 test('the ring is as wide as what counts, and lies on the ground', () => {
   const m = SH.ring(3, [1, 1, 1], (x) => x * .1), V = m.verts, n = WK.STRIDE; let far = 0, low = 9, high = -9; for (let i = 0; i < V.length; i += n) { far = Math.max(far, Math.hypot(V[i], V[i + 2])); low = Math.min(low, V[i + 1]); high = Math.max(high, V[i + 1]); } assert.ok(Math.abs(far - 3) < .01); assert.ok(low < -.4 && high > .4);
-  const f = read('islandflight.js'); assert.match(f, /play\?\.steady\?\.\(\)/); assert.match(f, /play\?\.fine&&s\.mode==='walk'/); assert.match(read('games/pigeoncity/play.js'), /fine: true, steady:/);
+  const f = read('islandflight.js'); assert.match(f, /play\?\.steady\?\.\(\)/); assert.match(f, /\(play\?play\.fine:true\)&&s\.mode==='walk'/); assert.match(read('games/pigeoncity/play.js'), /fine: true, steady:/);
 });
 
 /* ---- the raceway */

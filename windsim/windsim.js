@@ -30,6 +30,20 @@
 
   /* ------------------------------------------------------------------------------------------------ status */
   const status = (text) => { $('status').hidden = !text; $('status').textContent = text || ''; };
+  /** The site handed to the Island renderer (explore.js): its ground and canopy, the machines, the tracks and the pads, left in
+   *  the handover cache for the application's own page, which opens it to be walked, driven and flown through. */
+  async function exploreSite() {
+    const X = self.OzoneExploreCore, d = st.dem, civ = st.civil; if (!d) { toast('Make or read a site first'); return; } if (!X || !self.caches) { toast('This browser cannot hand the site over'); return; }
+    const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+    const site = { name: d.name || 'Wind farm site', n: d.n, cell: d.cell, H: d.H, canopy: d.canopy, seed: d.seed | 0, windFrom: st.rose ? st.rose.prevailing : 270,
+      machine: st.machine ? { hub: st.machine.hub, d: st.machine.d } : null, turbines: st.turbines.map((t, i) => ({ id: t.id || 'T' + (i + 1), x: t.x, z: t.z })),
+      roads: civ ? civ.roads.map((r) => ({ line: Array.from(r.x, (x, i) => [x, r.z[i]]), half: mean(Array.from(r.half)) })) : [],
+      pads: civ ? [...civ.pads, civ.yard].filter((p) => p && p.corners).map((p) => ({ corners: p.corners.map((c) => [c[0], c[1]]) })) : [] };
+    // In a tab of its own, opened now (while the press still counts): this page keeps the design, which is not saved anywhere else.
+    const tab = window.open('about:blank', 'ozone-explore');
+    try { const cache = await caches.open(X.HANDOVER); await cache.put(new URL('../' + X.KEY, location.href).href, new Response(X.pack(site))); const to = new URL('../index.html#explore=site', location.href).href; if (tab) tab.location.href = to; else toast('Allow this page to open a tab, then press Explore again'); }
+    catch (e) { console.error(e); if (tab) tab.close(); toast('The site could not be handed over: ' + (e.message || e)); }
+  }
   let toastT = 0; const toast = (text) => { $('toast').hidden = false; $('toast').textContent = text; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 7000); };
   const tick = () => new Promise((r) => setTimeout(r, 30));
   async function step(text, fn) { status(text); await tick(); try { return await fn(); } finally { status(''); } }
@@ -648,6 +662,7 @@
     for (const id of ['maxSlope', 'spA', 'spC', 'avoid', 'noiseLimit']) $(id).addEventListener('change', () => { if (!st.dem) return; st.build = Layout.buildable(st.dem, cfg(), st.machine); evaluate(); });
     $('overlay').onchange = (e) => { st.overlay = e.target.value; drawOverlay(); if ((st.overlay === 'noise' || st.overlay === 'vis') && !st.impact) toast('Run the assessment (step 7) to see this map.'); };
     $('vHome').onclick = () => view.home(); $('vPlan').onclick = () => view.plan();
+    $('vExplore').onclick = () => exploreSite();
     $('tTrees').onchange = (e) => { view.state.showTrees = e.target.checked; }; $('tLabels').onchange = (e) => { view.state.showLabels = e.target.checked; }; $('tContours').onchange = (e) => { view.state.contour = e.target.checked && !st.looking ? 1 : 0; }; $('tHull').onchange = (e) => { view.state.showHull = e.target.checked; };
     $('vHome').addEventListener('click', () => look(false)); $('vPlan').addEventListener('click', () => look(false));
     $('clearGrades').onclick = () => { if (!Object.keys(st.over.pads).length && !Object.keys(st.over.roads).length) return toast('No elevation is set by hand.'); st.over = { pads: {}, roads: {} }; regrade(); };

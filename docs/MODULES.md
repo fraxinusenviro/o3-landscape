@@ -209,6 +209,7 @@ Where regional landscapes are explored.
 
 | Script | What it is |
 |---|---|
+| `explore.js` | explore (explore.js): any ground, moved through in the Island renderer. There are three renderers (docs/ARCHITECTURE.md). The Island's (islandflight.js) is the one made for MOVING THROUGH a place: gro |
 | `islandview.js` | Launch pane and island-wide relief viewer |
 | `mixeditor.js` | the biome mix editor (mixeditor.js, 1.88), shared by the Island Creator (islandview.js) and the planet's Ecology tab (planetview.js) |
 | `procworldui.js` | the Island Creator's pane (procworldui.js; classic script, straight after procworld.js) |

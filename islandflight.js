@@ -1107,6 +1107,17 @@
     })():null;
     const {decks,rails}=bridgeMeshes(surface);
     const bridgeDeck=make(decks,grid),bridgeRails=make(rails,grid);
+    // THINGS (4.3, explore.js): solid models set down in a region handed over (a wind farm's machines and pads): the fixed parts once,
+    // the turning ones (a rotor) written again each picture. Drawn as the bridge rails are: their own colours, matte.
+    const TH=g.things&&g.things.fixed?g.things:null,thingsFixed=TH&&TH.fixed.length?make(TH.fixed,grid):null; // { fixed, count, turn(seconds, out) }, in the prop layout: handed in ready
+    const thingsTurn=TH&&TH.count?{data:new Float32Array(TH.count*T.PROP_STRIDE),mesh:null,at:-1}:null;
+    if(thingsTurn){TH.turn(0,thingsTurn.data);thingsTurn.mesh=make(thingsTurn.data,grid);}
+    function drawThings(time){
+      if(!TH)return;gl.uniform1i(U.kind,9);
+      if(thingsFixed){gl.bindVertexArray(thingsFixed.vao);gl.drawArrays(gl.TRIANGLES,0,TH.fixed.length/T.PROP_STRIDE);}
+      if(thingsTurn){if(thingsTurn.at!==time){thingsTurn.at=time;TH.turn(time/1000,thingsTurn.data);gl.bindBuffer(gl.ARRAY_BUFFER,thingsTurn.mesh.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,thingsTurn.data);}
+        gl.bindVertexArray(thingsTurn.mesh.vao);gl.drawArrays(gl.TRIANGLES,0,thingsTurn.data.length/T.PROP_STRIDE);}
+    }
     const floor=root.OzoneGroundcover&&surface.floorBlock?[
       ['grit',.51,.48,.43],['leaves',.45,.32,.16],['needles',.38,.28,.16],['twigs',.32,.23,.15]
     ].map(([name,r,g,b])=>{
@@ -1951,6 +1962,7 @@
         gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
         gl.uniform1i(U.kind,9);gl.bindVertexArray(bridgeRails.vao);
         gl.drawArrays(gl.TRIANGLES,0,rails.length/T.PROP_STRIDE);
+        drawThings(time);
         if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
         if(showWalker)drawWalker(s,time);
         if(render.fighters&&RIG&&CZ)for(const f of render.fighters)if(!f.hidden)drawCitizen(f.k,RIG.islandAxes(f.yaw,0,0),[f.x,f.y,f.z],f.phase??-1,0,f.hold||null); // people a game poses, one by one (as s.fist does the player)
@@ -2237,7 +2249,8 @@
     if(start){
       ctl.place(start.x,start.z,start.agl);
       s.yaw=start.yaw;s.pitch=start.pitch;
-      $('.close').textContent='Back to Studio';
+      if(start.go&&start.go!==s.mode){ctl.mode(start.go);setTimeout(()=>sync(),0);} // how to arrive (explore.js): on foot, at the wheel
+      $('.close').textContent=start.back||'Back to Studio';
     }else{
       s.yaw=Math.atan2(-s.x,s.z);s.pitch=-.67;
     }
@@ -2369,8 +2382,8 @@
       syncFlight();
       $('.fast').hidden=s.mode==='drive'; // Boost has no part in driving; the brake is a pedal of its own
       $('.brake').hidden=s.mode!=='drive'||layout()==='split'&&!!root.matchMedia?.('(pointer:coarse)').matches;$('.pedals').hidden=s.mode!=='drive'||!$('.brake').hidden;
-      $('.jump').hidden=!play?.jump||s.mode!=='walk';
-      $('.sprint').hidden=!play?.sprint||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
+      $('.jump').hidden=!!(play&&!play.jump)||s.mode!=='walk'; // outside a game too (4.3): one way of getting about, everywhere
+      $('.sprint').hidden=!!(play&&!play.sprint)||s.mode!=='walk'; // Shift for a thumb, in a game that asks for it (play.sprint)
       d.classList.toggle('driving',s.mode==='drive');
       $('.fast').setAttribute('aria-pressed',String(fast));
       read=0;
@@ -2676,7 +2689,7 @@
         const k=distance?Math.min(1,distance/radius)/distance:0,q=NAV.driveStick(x*k,how==='split'?0:y*k);
         side=q.steer;forward=q.push;$('.pad i').style.transform='translate('+x*k*radius+'px,'+(how==='split'?0:y*k*radius)+'px)';return;
       }
-      let magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));if(play?.fine&&s.mode==='walk')magnitude*=.35+.65*magnitude; // on foot, a gentle push is a small step
+      let magnitude=Math.max(0,Math.min(1,(distance/radius-.12)/.88));if((play?play.fine:true)&&s.mode==='walk')magnitude*=.35+.65*magnitude; // on foot, a gentle push is a small step
       side=distance?x/distance*magnitude:0;
       forward=distance?-y/distance*magnitude:0;
       $('.pad i').style.transform='translate('+side*radius+'px,'+(-forward*radius)+'px)';

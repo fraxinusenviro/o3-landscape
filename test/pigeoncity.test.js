@@ -60,7 +60,7 @@ test('the page: what a module is made from is loaded before it', () => {
 test('the only setting is how one moves', () => { const f = read('islandflight.js'); assert.match(f, /put-away/); assert.match(f, /const store=play\?/); assert.equal((page.match(/type="range"/g) || []).length, 1); });
 test('on a touch screen a held button does what Shift does, on foot only', () => {
   const f = read('islandflight.js'); assert.match(read('games/pigeoncity/play.js'), /sprint: true/);
-  assert.match(f, /\$\('\.sprint'\)\.hidden=!play\?\.sprint\|\|s\.mode!=='walk'/); assert.match(f, /down\('ShiftRight'\)\|\|s\.mode==='walk'&&sprinting/); assert.match(f, /@media\(pointer:coarse\)\{\.is-trip \.sprint:not\(\[hidden\]\)\{display:block\}/);
+  assert.match(f, /\$\('\.sprint'\)\.hidden=!!\(play&&!play\.sprint\)\|\|s\.mode!=='walk'/); assert.match(f, /down\('ShiftRight'\)\|\|s\.mode==='walk'&&sprinting/); assert.match(f, /@media\(pointer:coarse\)\{\.is-trip \.sprint:not\(\[hidden\]\)\{display:block\}/);
 });
 test('Pigeon City: what is on the screen keeps its names, stands in one column on the left, and leaves the middle clear', () => {
   const j = read('games/pigeoncity/pigeon.js'), c = read('games/pigeoncity/pigeon.css'), p = read('games/pigeoncity/play.js'), pict = j.slice(j.indexOf('const PICT'), j.indexOf('pict = (k)'));

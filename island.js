@@ -519,7 +519,8 @@
     const RG=g.city&&g.city.v===2?Grade():null;
     function height(x,z,res){const h=natural(x,z,res),G=RG&&RG.of(g,ground);return G?G.at(x+ox,z+oz,h):h;}
     function natural(x,z,res){
-      const X=x+ox,Z=z+oz,h=ground(X,Z);
+      const X=x+ox,Z=z+oz;if(g.exact)return g.exact.height(X,Z); // ground handed over as it is (explore.js): its own heights, none of this roughness
+      const h=ground(X,Z);
       const rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
       if(!rough)return h;
       let y=h+rough*Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);

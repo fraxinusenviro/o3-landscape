@@ -4,6 +4,32 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.3.0: one renderer to move through any ground: Studio terrains and wind farm sites explored as the islands and cities are
+
+Pigeon City has no renderer of its own: it is played in the Island's (`islandflight.js`), which was made for moving through
+a place. Until now only a generated island or city could be handed to it. Any ground can be.
+
+- **Explore this ground** (Studio, under the Walk · Fly · Orbit · Drive buttons, and the key E from Orbit). The terrain that
+  is open (real elevations or generated, with its earthworks) is opened in the Island renderer where the Studio camera is:
+  on foot from Walk or Orbit, at the wheel from Drive, in the air from Fly. **Back to Studio** returns. The ground walked on
+  is the ground designed: inside the square the heights are the source's own, to the centimetre, with none of the Island's
+  added roughness (`g.exact`, honoured by `island.js`). Standing water is there as lakes at its level; forest stands where
+  the canopy is 2 m or more. Beyond the square the country is invented, carried on from the edge, as Studio's surround is.
+- **Explore on the ground** (Wind Farm Simulator, beside 3D · Plan). The site opens in a tab of its own in the same
+  renderer, with the machines (scaled to the chosen hub height and rotor, facing the prevailing wind, turning), the access
+  tracks as roads and the crane pads and yard as slabs. The design stays open in the simulator's tab.
+- **One way of getting about.** Jump and Run on a touch screen, and the gentle step from a light push of the stick, were a
+  game's to ask for. They are the Island renderer's own now, in every use of it.
+- **For whoever adds the next ground** (`explore.js`): `OzoneExploreCore.region({ width, depth, height, water, canopy, sea })`
+  writes a region the Island renderer opens; `things` are solid models set down in it (the renderer takes them ready-made,
+  `g.things`, and draws them with the bridge rails' shading); `pack` / `unpack` carry a site between pages through the
+  cache store. `start.go` says how to arrive (walk, drive, fly).
+
+Not carried over yet, and said in the module: a Studio terrain's own placed plants and models (the Island renderer plants
+by cover, so the trees are of the same kind of ground but not the same trees), its painted ground and its layers; a wind
+farm's cut and fill (the tracks and pads lie on the natural ground). Studio's own Walk, Fly and Drive are unchanged: the
+tools work in them. The Planet keeps its renderer: a sphere needs its own.
+
 ## 4.2.0: scenes from templates, drawn as block models; a trochoidal sea; clouds with depth
 
 After a review of procedural-terrains.com's Terrain Studio against the three renderers here. Its terrain, planet and

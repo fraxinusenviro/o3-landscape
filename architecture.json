@@ -204,6 +204,7 @@
           "title": "Island",
           "about": "Where regional landscapes are explored.",
           "modules": [
+            "explore",
             "islandview",
             "mixeditor",
             "procworldui"

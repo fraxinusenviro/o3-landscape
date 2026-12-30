@@ -138,7 +138,9 @@ How a world is drawn, heard and moved through. There are **three renderers in th
 | Cities | drawn in the square (`studiocity.js`) | the City Explorer: streets, traffic, people, interiors | none |
 | A game can be put into it | by a level (`games/levelkit.js`) | by `play` hooks (`IslandFlight.open(…, play)`) | no |
 
-They are not being merged: a sphere and a plane keep their own meshes and streaming. What they share is modules:
+They are not being merged: a sphere and a plane keep their own meshes and streaming. But since 4.3 the Island's is
+the one renderer for MOVING THROUGH flat ground of any origin: `explore.js` writes a Studio terrain or a wind farm site as a
+region it opens (docs/guide/explore.md). Studio's stays the one for working on a place. What they share is modules:
 plants, grass, ground photographs and sun shadows (`naturekit.js`), the atmosphere's GLSL (`atmosglsl.js`), open ground
 at a distance (`midground.js`), figures (`figure.js`),
 model reading (`glbread.js`), level of detail and streaming helpers (`stream.js`), adaptive quality (`quality.js`), the

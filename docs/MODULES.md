@@ -181,6 +181,7 @@ Where landscapes are authored.
 | `earthworks.js` | earthworks: sculpting the terrain in the 3D view and on the plan view, and the drainage that follows from it. The arithmetic is sculpt |
 | `extract.js` | extraction: a place on an island or a planet, cut out as a Studio project (phase 6). Island Travel's "Open in Studio" and the planet's "LAND HERE" open a dialog here: the area of interest on a small m |
 | `geology-studio.js` | the Geological Studio |
+| `gisstore.js` | projects kept with an OZONE GIS mapping project (gisstore.js; classic script after projectsave.js) |
 | `layers.js` | GIS layers, buildings and pins in the explorer |
 | `layout-studio.js` | the LAYOUT STUDIO: branded sheets drawn from the project. The sheet itself — its pages, templates, frames and the SVG it is drawn as — is sheet.js's; this mo |
 | `paint.js` | painting biomes |
@@ -260,12 +261,12 @@ Each with its reason:
 
 ## Where a script names a global of a higher layer
 
-48 today. Most are a renderer asking the application something (which environment is in front, the project, the
+49 today. Most are a renderer asking the application something (which environment is in front, the project, the
 sky panel). The list may shrink; a new line is added only by `--accept`, on purpose.
 
 | Script | Reaches up to |
 |---|---|
-| `app.js` | `HRDEMMapLoader` of `maploader.js`, `IslandUI` of `islandview.js`, `OzoneBookmarks` of `bookmarks.js`, `OzoneLaunchUI` of `launch.js`, `OzoneScene` of `sceneobjects.js`, `OzoneSceneEditor` of `sceneeditor.js`, `OzoneShell` of `shell.js`, `Project` of `projectstore.js`, `VegApp` of `vegapp.js` |
+| `app.js` | `HRDEMMapLoader` of `maploader.js`, `IslandUI` of `islandview.js`, `OzoneBookmarks` of `bookmarks.js`, `OzoneGisStore` of `gisstore.js`, `OzoneLaunchUI` of `launch.js`, `OzoneScene` of `sceneobjects.js`, `OzoneSceneEditor` of `sceneeditor.js`, `OzoneShell` of `shell.js`, `Project` of `projectstore.js`, `VegApp` of `vegapp.js` |
 | `atmosphere-studio.js` | `OzoneStudio` of `studio.js`, `TerrainStudioSync` of `studio.js` |
 | `audio.js` | `OzoneShell` of `shell.js`, `VegApp` of `vegapp.js` |
 | `bench.js` | `OzoneShell` of `shell.js` |

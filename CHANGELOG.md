@@ -4,6 +4,31 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.1.0: Kept with OZONE GIS: projects saved to a mapping project, levels fit to publish
+
+For the copy of the application that OZONE GIS serves beside itself, and for what the public site holds.
+
+- **A project is kept with its mapping project.** In the copy served by OZONE GIS, a project made in a tab opened from
+  a mapping project is saved to that project as well as to the device, a few seconds after each save (`gisstore.js`).
+  What is sent is the project file Export writes. The mapping project's own access rules decide who may open and change
+  it. A project already on the device is linked only after asking.
+- **Opened from OZONE GIS's Workspace.** `?scene=<id>&project=<id>` fetches the scene when OZONE GIS holds a newer
+  copy than the device and opens it. A save names the copy it was made on top of: when someone else saved meanwhile it is refused, and nothing is merged.
+- **Changes the record does not see are sent too.** Paint, earthworks and the other per-terrain values are compared
+  once a minute, so they reach OZONE GIS without a save of the record.
+- **Where the project is kept reads true.** The save message and the Workspace say "This device and OZONE GIS" for a
+  linked project.
+- **A level never carries the job.** The level export leaves out the project's client, number, location, author and
+  notes, its named area, its OZONE GIS link and any credential. The project's own data layers are left out unless a
+  box is ticked, and the level's line then says `"ownData": true`.
+- **Published levels are checked.** `tools/check-levels.mjs` refuses a level nobody listed and a level carrying any of
+  the above, in the tests and before the site is built.
+- **The public site can be the games alone.** `tools/build-public-site.mjs --games-only` replaces the pages that open
+  the application with a way to the games. The Pages workflow does this when the repository variable `PUBLIC_SITE` is
+  `games`; unset, the whole application is published as before.
+- **Not changed:** nothing outside a copy served by OZONE GIS saves anywhere but the device. Deleting a project in the
+  application does not delete its copy in OZONE GIS.
+
 ## 4.0.0: OZONE Landscape: worlds to author, explore and play in
 
 The product is renamed and described as it is. Nothing a person does in Studio, on an island, on a planet or in a game

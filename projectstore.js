@@ -107,12 +107,17 @@
   /* ---------------------------------------------------------------- the project file */
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const aoiOf = (p) => { try { return (JSON.parse(lsGet('ozone.aois') || '[]') || []).find((a) => a.id === p.aoi) || null; } catch (e) { return null; } };
-  async function exportFile(id) {
-    await flush(); const p = id && (!ST.cur || id !== ST.cur.id) ? await get(id) : ST.cur; if (!p) return;
+  /** A project as its file's contents: the record, the per-terrain values, the named area and the layers' stored text. */
+  async function packFile(id) {
+    await flush(); const p = id && (!ST.cur || id !== ST.cur.id) ? await get(id) : ST.cur; if (!p) return null;
     const legacy = {}; for (const [k, key] of Object.entries(PM.legacyKeys(p.key))) { const v = lsGet(key); if (v != null) legacy[k] = v; }
     const a = aoiOf(p); if (a) legacy.aoi = JSON.stringify(a);
     const blobs = {}; for (const k of (await blobKeys(p.id)).filter(fileBlob)) { const v = await blobGet(k, p.id); if (typeof v === 'string') blobs[k] = v; }
-    const text = JSON.stringify(PM.pack(p, legacy, blobs)), el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); el.download = PM.fileStem(p.name) + '.ozone.json'; el.click(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
+    return PM.pack(p, legacy, blobs);
+  }
+  async function exportFile(id) {
+    const f = await packFile(id); if (!f) return; const p = f.project;
+    const text = JSON.stringify(f), el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); el.download = PM.fileStem(p.name) + '.ozone.json'; el.click(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
     showToast(`Project file saved · ${(text.length / 1048576).toFixed(text.length > 1048576 ? 1 : 2)} MB`);
   }
   /** The current project as a file's contents (no download): for a game level (games/levelkit.js). */
@@ -131,18 +136,21 @@
     for (const [k, v] of Object.entries(f.blobs)) await blobPut(k, v, id);
     p.updated = Date.now(); await put(p); return p;
   }
-  /** Bring a project file in. The terrain itself is not in the file: it is loaded again from where it came from. */
-  async function importFile(file) {
-    const f = PM.unpack(await file.text()), p = f.project, old = await byKey(p.key);
-    if (old && !confirm(`“${old.name}” is already here for this terrain. Replace it with the file's project?`)) return null;
-    if (old) { p.id = old.id; p.versions = old.versions || []; for (const k of (await blobKeys(old.id)).filter(fileBlob)) await blobDel(k, old.id); }
+  /** Bring a project file in. The terrain itself is not in the file: it is loaded again from where it came from.
+   *  opts.quiet (a copy fetched from OZONE GIS, gisstore.js): replace what is here without asking and say nothing;
+   *  opts.keep: fields of the record to set on the way in (its `updated`, so a fetched copy is not made newer than its source). */
+  async function importFile(file, opts = {}) {
+    const f = PM.unpack(typeof file === 'string' ? file : await file.text()), p = f.project, old = await byKey(p.key);
+    if (old && !opts.quiet && !confirm(`“${old.name}” is already here for this terrain. Replace it with the file's project?`)) return null;
+    if (old && opts.quiet && old.id !== p.id) { for (const k of await blobKeys(old.id)) await blobDel(k, old.id); await ST.ad.del(old.id); } // another record on this ground: the caller asked first (its versions go with it)
+    else if (old) { p.id = old.id; p.versions = old.versions || []; for (const k of (await blobKeys(old.id)).filter(fileBlob)) await blobDel(k, old.id); }
     const keys = PM.legacyKeys(p.key), failed = [];
     for (const [k, v] of Object.entries(f.legacy)) { if (k === 'aoi' || !keys[k]) continue; try { localStorage.setItem(keys[k], v); } catch (e) { failed.push(k); } }
     if (f.legacy.aoi) { try { const a = JSON.parse(f.legacy.aoi), all = JSON.parse(lsGet('ozone.aois') || '[]') || []; if (a && a.id && !all.some((x) => x.id === a.id)) { all.unshift(a); localStorage.setItem('ozone.aois', JSON.stringify(all)); } } catch (e) { failed.push('area'); } }
     for (const [k, v] of Object.entries(f.blobs)) await blobPut(k, v, p.id);
-    p.updated = Date.now(); await put(p);
+    p.updated = Date.now(); Object.assign(p, opts.keep || {}); await put(p);
     if (ST.cur && ST.cur.key === p.key) { ST.cur = p; fire('open'); } else fire('list');
-    showToast(`“${p.name}” imported` + (failed.length ? ` — ${failed.join(', ')} did not fit in this browser's storage` : '') + (ST.cur && ST.cur.key === p.key ? '' : ' · open it from the Workspace'));
+    if (!opts.quiet) showToast(`“${p.name}” imported` + (failed.length ? ` — ${failed.join(', ')} did not fit in this browser's storage` : '') + (ST.cur && ST.cur.key === p.key ? '' : ' · open it from the Workspace'));
     return p;
   }
   /** Open a project that is not the current one: its terrain is loaded again from the map loader's area. */
@@ -169,7 +177,7 @@
 
   // Follow the terrain. layersNewTerrain is called by rebuildWorld for every new terrain.
   if (typeof layersNewTerrain === 'function') { const f = layersNewTerrain; layersNewTerrain = function () { const r = f.apply(this, arguments); bind(); return r; }; }
-  window.Project = { packCurrent, importPacked, useAdapter, adapters: { local: LOCAL }, storage: () => ({ id: ST.ad.id, label: ST.ad.label || ST.ad.id, note: ST.ad.note || '' }), lastSaved: () => ST.saved,
+  window.Project = { packCurrent, packFile, importPacked, useAdapter, adapters: { local: LOCAL }, storage: () => ({ id: ST.ad.id, label: ST.ad.label || ST.ad.id, note: ST.ad.note || '' }), lastSaved: () => ST.saved,
     terrainKey: () => PM.terrainKey(terrain()), blobKeys, fileBlob, writeLegacy, replace, model: PM, current: () => ST.cur, ready: () => (ST.cur ? Promise.resolve(ST.cur) : bind()), bind, adopt, touch, flush, list, get, remove, open: openProject, exportFile, importFile, blobPut, blobGet, blobDel, snapshot, refreshThumb,
     rename: (name) => { if (ST.cur && name && name.trim()) { ST.cur.name = name.trim().slice(0, 120); if (window.TerrainExplorer && TerrainExplorer.setProject) TerrainExplorer.setProject(ST.cur.name); touch(); fire('list'); } } };
   if (typeof S !== 'undefined' && S.source) bind();

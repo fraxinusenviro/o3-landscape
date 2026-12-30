@@ -104,19 +104,26 @@ GIS (`windsim/gisout.js`).
 
 **OZONE GIS.** Both directions exist in part.
 
-- *In.* Studio's data layers already have a **Fraxinus OZONE** source (`datalayers.js`): the site's address with
-  `/ogc/v1` and a personal access token, then any of its collections (collected field data, editable project layers)
-  read for the project's square. It works wherever the browser is allowed to ask. From another site it is not: OZONE
-  GIS answers cross-origin requests for one configured origin only (`ALLOWED_ORIGIN` on its Worker, unset today), so a
-  browser on this application's own address is refused before the token is looked at. That setting, on the OZONE GIS
-  side, is what is missing.
-- *Opened from OZONE GIS.* `deeplink.js` reads `?at=lat,lon` (with `size` and `name`) and opens the picker on that
-  square. OZONE GIS stages a pinned copy of this application under `landscape/` of its own address and links to it
-  from its map; there the sign-in is the site's, and the Fraxinus OZONE source defaults to the site's own `/ogc/v1`.
-- *Projects in the OZONE GIS cloud: not built.* `projectstore.js` already takes another store
-  (`Project.useAdapter`: `byKey`, `put`, `list`, `get`, `del` and four blob methods). A project record is small (616
-  bytes for an untouched demonstration project; the terrain is fetched or generated again from its source, not
-  stored) and its heavy parts are blobs, so a cloud store is an adapter here and a small store on the OZONE GIS side.
+- *Where it runs.* OZONE GIS serves a pinned copy of this application under `landscape/` of its own address, behind
+  its sign-in. That copy is where project work is done; the address this repository publishes itself (GitHub Pages)
+  is the games' public site (below, "The published site").
+- *In.* Studio's data layers have a **Fraxinus OZONE** source (`datalayers.js`): the site's `/ogc/v1`, then any of its
+  collections (collected field data, editable project layers) read for the project's square. In the copy OZONE GIS
+  serves, the address is filled in and the sign-in is the site's own, so no token is needed. From any other address a
+  personal access token is asked for, and OZONE GIS refuses a browser on another site unless that site is the one
+  origin it is set to allow (`ALLOWED_ORIGIN` on its Worker).
+- *Opened from OZONE GIS.* `deeplink.js` reads `?at=lat,lon` (with `size`, `name` and `project`) and opens the picker
+  on that square; `project` is the mapping project the work in that tab is for.
+- *Projects kept with a mapping project.* `gisstore.js`, in the copy OZONE GIS serves and nowhere else. A project
+  whose record carries `gis: { project }` is still kept on the device and is ALSO sent to OZONE GIS as its project
+  file (the same `.ozone.json` Export writes: record, per-terrain values, named area, the layers' stored text), to
+  that site's `/scenes` store, where the mapping project's own access rules decide who may read and change it. A
+  project made in a tab opened from a mapping project is linked; one already on the device is linked only after
+  asking. It is sent a few seconds after a save and checked once a minute for the changes the record does not see
+  (paint, earthworks); every save names the stored copy it was made on top of, and one made on an older copy is refused, never merged. `?scene=<id>&project=<id>`
+  (what OZONE GIS's Workspace links to) fetches a scene when OZONE GIS holds the newer copy and opens it. The terrain
+  is not in the file: it is fetched or generated again from its source. Not done: deleting here does not delete the
+  copy there; versions stay on the device.
 - *Out.* The Wind Farm Simulator writes a design as a zip of GeoJSON layers in the form an OZONE GIS layer takes
   (`windsim/gisout.js`). The design studios do not yet.
 
@@ -186,6 +193,19 @@ the foot of [MODULES.md](MODULES.md)). Today:
 
 A new global in a game shows in the diff of `architecture.json`. That list, and what those scripts need in turn, is
 what a game in a repository of its own would pin.
+
+## The published site
+
+The address this repository publishes itself (GitHub Pages, `.github/workflows/pages.yml`) is built by
+`tools/build-public-site.mjs`. With the repository variable `PUBLIC_SITE` set to `games` it is the games' site: every
+file a game may load is there, the pages that open the application (`index.html`, `windsim/index.html`) are replaced
+by a page that goes to the games, and the games' menu has no link to the editor. With the variable unset it is the
+whole application, as it was before OZONE GIS served a copy. Set it once the copy under OZONE GIS is live: until then
+the public address is the only place the application runs.
+
+A level in `games/<game>/levels/` is public. `tools/check-levels.mjs` runs in the tests and before the site is built
+and refuses a level file no `index.json` lists, a level carrying a job's details, and a level carrying the author's
+own data layers without `"ownData": true` on its line (`games/levelkit.js`, WHAT IS PUBLIC).
 
 ## What is not yet true
 

@@ -11,6 +11,12 @@
  *                  coarser where it does not, with the step written beside them; masks as bytes. A plain .json is read too.
  * PUBLISHING       Put the file in games/<game>/levels/ and add a line for it to that folder's index.json; it is then offered
  *                  in Play. A file can also be opened in Play from the device without publishing it.
+ * WHAT IS PUBLIC   A published level is on the games' public site, so a level never carries what belongs to a client's
+ *                  job: the project's own details (client, number, location, author, notes), its named area, its link to
+ *                  an OZONE GIS project and any credential are left out of every level (publicProject). The project's OWN
+ *                  data layers (an imported file, an OZONE GIS layer) are left out too unless the export dialog's box is
+ *                  ticked, and the level's line in index.json then says `"ownData": true`. tools/check-levels.mjs holds the
+ *                  published files to this (privateFindings), in the tests and before the site is built.
  *
  * The first part is a pure core (no DOM), tested in test/levelkit.test.js. */
 (function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.OzoneLevel = M; })(typeof self !== 'undefined' ? self : this, function () {
@@ -46,8 +52,35 @@
   }
   /** The terrain key a level's ground is stored under (project.js's terrainKey with the level's own source). */
   const terrainOf = (L) => ({ source: 'level:' + L.id, origin: L.terrain.origin.slice(0, 2), width: L.terrain.width, depth: L.terrain.depth || L.terrain.width, georef: true });
-  /** The line a game's levels/index.json needs for a level file. */
-  const indexEntry = (L, file) => ({ id: L.id, name: L.name, file, size: Math.round(L.terrain.width), place: str(L.place), about: str(L.about) });
+  /* ---- what a level may carry of the project it was made from (WHAT IS PUBLIC, above) */
+  const OWN_SOURCES = ['file', 'ogc'], PRIVATE_INFO = ['client', 'number', 'location', 'author', 'notes'];
+  const ownLayers = (pack) => ((pack && pack.project && Array.isArray(pack.project.layers) ? pack.project.layers : []).filter((l) => l && l.src && OWN_SOURCES.includes(l.src.type)));
+  /** A project file as a level may hold it: a copy with the job's details, its named area, its OZONE GIS link and every
+   *  credential gone, and (unless o.ownData) its own data layers and their stored text gone. Returns { pack, left } where
+   *  left = { info: [fields that held something], layers: [names left out], kept: [names kept at the author's word] }. */
+  function publicProject(pack, o) {
+    if (!pack || typeof pack !== 'object' || !pack.project) return { pack: pack || null, left: { info: [], layers: [], kept: [] } };
+    const keep = !!(o && o.ownData), P = pack.project, own = ownLayers(pack), drop = new Set(keep ? [] : own.map((l) => l.id));
+    const info = { ...(P.info || {}) }, had = PRIVATE_INFO.filter((k) => str(info[k]).trim()); for (const k of PRIVATE_INFO) info[k] = '';
+    const layers = (P.layers || []).filter((l) => !drop.has(l.id)).map((l) => { const src = { ...l.src }; delete src.token; return { ...l, src, note: '' }; });
+    const project = { ...P, info, layers, aoi: '' }; delete project.gis; delete project.versions;
+    const legacy = { ...(pack.legacy || {}) }; delete legacy.aoi;
+    const blobs = {}; for (const [k, v] of Object.entries(pack.blobs || {})) { const m = /^layer\/(.+)\.geojson$/.exec(k); if (!(m && drop.has(m[1]))) blobs[k] = v; }
+    return { pack: { ...pack, project, legacy, blobs }, left: { info: had, layers: keep ? [] : own.map((l) => l.name), kept: keep ? own.map((l) => l.name) : [] } };
+  }
+  /** What a level holds that a public file must not, as plain sentences (none = fit to publish). Own data layers are named
+   *  apart, in `own`: they are allowed where the level's index line says "ownData": true. */
+  function privateFindings(L) {
+    const pack = L && L.project, P = pack && pack.project, out = { never: [], own: [] }; if (!P) return out;
+    for (const k of PRIVATE_INFO) if (str(P.info && P.info[k]).trim()) out.never.push(`the project's ${k}`);
+    if (P.gis) out.never.push('a link to an OZONE GIS project');
+    if (str(P.aoi) || (pack.legacy && pack.legacy.aoi)) out.never.push("the project's named area");
+    for (const l of P.layers || []) { if (l && l.src && l.src.token) out.never.push(`a credential on the layer "${l.name}"`); if (l && str(l.note).trim()) out.never.push(`a note on the layer "${l.name}"`); }
+    out.own = ownLayers(pack).map((l) => l.name);
+    return out;
+  }
+  /** The line a game's levels/index.json needs for a level file. `ownData: true` only when the level carries the author's own data layers. */
+  const indexEntry = (L, file) => ({ id: L.id, name: L.name, file, size: Math.round(L.terrain.width), place: str(L.place), about: str(L.about), ...(privateFindings(L).own.length ? { ownData: true } : {}) });
   /** Rough size of a level's grids in bytes before compression (for the export dialog). */
   const rawSize = (L) => JSON.stringify(L).length;
   /* ---- shapes trimmed to the ground a level uses: the services answer with whole features that only touch the square — a
@@ -86,7 +119,7 @@
     if (!m) return m; const b = [-half, -half, half, half], r = round(1);
     return { ...m, lines: (m.lines || []).flatMap((l) => clipLine(l, b)).map((l) => l.map(r)), polys: (m.polys || []).map((pg) => (clipRing(pg[0], b) ? pg.map((x) => clipRing(x, b)).filter(Boolean).map((x) => x.map(r)) : null)).filter(Boolean) };
   }
-  return { KIND, VERSION, clipRing, clipLine, trimFeatures, trimMapped, encodeGrid, decodeGrid, encodeBytes, decodeBytes, validate, normSettings, slug, terrainOf, indexEntry, rawSize, toB64, fromB64 };
+  return { KIND, VERSION, clipRing, clipLine, trimFeatures, trimMapped, encodeGrid, decodeGrid, encodeBytes, decodeBytes, validate, normSettings, slug, terrainOf, indexEntry, rawSize, toB64, fromB64, publicProject, privateFindings, ownLayers };
 });
 
 /* ---------------------------------------------------------------------------------------------------- in the explorer */
@@ -124,7 +157,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         mapped: LV.trimMapped(I.mapped || null, Math.max(D.metersX, D.metersZ) / 2 + ((I.hgrid && I.hgrid.haloM) || 0) + 20) },
       gis: typeof LAYERS !== 'undefined' && LAYERS.raw ? trimGis(LAYERS.raw) : null,
       placed: S.placed.filter((p) => p && typeof p.item === 'string' && !/^(glb|imp):/.test(p.item) && !p.hidden).map((p) => ({ ...p })), // imported models (session `glb:`, kept `imp:`) and hidden items stay out of a level
-      project: pack,
+      project: LV.publicProject(pack, { ownData: !!o.ownData }).pack, // never the job's details; its own data layers only when asked (WHAT IS PUBLIC)
     };
   }
   // the GIS layers trimmed to the square and a margin (OSM buildings are already in metres and clipped to the square)
@@ -179,12 +212,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
         <label for="lvxSeed">Placements</label><select id="lvxSeed"><option value="new">New each game</option><option value="fixed">The same every game</option></select>
         <label for="lvxStart">Start</label><select id="lvxStart"><option value="here">Where I am now, facing this way</option><option value="default">The square's usual start</option></select>
       </div>
+      <label class="lvx-own" id="lvxOwnRow" hidden><input type="checkbox" id="lvxOwn" /> <span id="lvxOwnText"></span></label>
+      <p class="subtle-note" id="lvxPublic">A level is made to be published with a game, so the project's own details (client, number, location, author, notes) and its link to OZONE GIS are never put in it.</p>
       <p class="subtle-note" id="lvxNote"></p>
       <div class="launch-row"><button type="button" class="launch-card" id="lvxExport"><b>Export level</b><small>Download the level file</small></button><button type="button" class="launch-card" id="lvxPlay"><b>Play it now</b><small>Try it as it would be played</small></button></div>
       <div id="lvxDone" hidden><p class="subtle-note">To publish it: put <b id="lvxFile"></b> in <code id="lvxDir"></code> and add this line to that folder's <code>index.json</code> (in its <code>levels</code> list):</p><pre class="lvx-entry" id="lvxEntry"></pre><button type="button" class="outlined-button" id="lvxCopy">Copy the line</button></div>
     </div>`;
     (($g('stuView') && document.getElementById('app')) || document.body).append(d);
-    const read = () => ({ game: $g('lvxGame').value, name: $g('lvxName').value.trim() || 'Level', place: $g('lvxPlace').value.trim(), about: $g('lvxAbout').value.trim(), start: $g('lvxStart').value,
+    const read = () => ({ game: $g('lvxGame').value, name: $g('lvxName').value.trim() || 'Level', place: $g('lvxPlace').value.trim(), about: $g('lvxAbout').value.trim(), start: $g('lvxStart').value, ownData: $g('lvxOwn').checked,
       settings: { mode: $g('lvxMode').value, minutes: +$g('lvxMinutes').value, count: $g('lvxCount').value ? +$g('lvxCount').value : null, seed: $g('lvxSeed').value === 'fixed' ? (Math.random() * 1e9) >>> 0 : null } });
     $g('lvxClose').addEventListener('click', () => { d.hidden = true; });
     $g('lvxExport').addEventListener('click', async () => {
@@ -203,6 +238,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   async function openExport() {
     const d = dialog(), gs = await games(); $g('lvxGame').innerHTML = gs.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
     if (!$g('lvxName').value) $g('lvxName').value = (window.Project && Project.current() && Project.current().name) || '';
+    // The project's own data layers: left out unless asked for, and named so the choice is an informed one.
+    const cur = window.Project && Project.current(), own = cur ? LV.ownLayers({ project: cur }).map((l) => l.name) : [];
+    $g('lvxOwn').checked = false; $g('lvxOwnRow').hidden = !own.length; $g('lvxOwnText').textContent = own.length ? `Include my own data ${own.length === 1 ? 'layer' : 'layers'} (${own.slice(0, 4).join(', ')}${own.length > 4 ? ', …' : ''}). Left out unless ticked: in a published level ${own.length === 1 ? 'it becomes' : 'they become'} public.` : '';
     $g('lvxDone').hidden = true; $g('lvxNote').textContent = S.georef ? `This square: ${Math.round(S.width)} m · ${S.placed.length} models placed · the design of “${(window.Project && Project.current() && Project.current().name) || 'this project'}”.` : 'Load an HRDEM square first: the demonstration terrain cannot be a level.';
     $g('lvxExport').disabled = $g('lvxPlay').disabled = !S.georef; d.hidden = false;
   }

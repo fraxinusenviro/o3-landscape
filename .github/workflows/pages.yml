@@ -17,10 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # A published level is public: refuse one that carries a job's details, or a file nobody listed (games/levelkit.js).
+      - run: node tools/check-levels.mjs
       # The app is static files served as they are: publish the repository, less what the site never loads.
-      - run: |
-          mkdir _site
-          tar -c --exclude=./_site --exclude=./.git --exclude=./.github --exclude=./tools --exclude='*.md' . | tar -x -C _site
+      # With the repository variable PUBLIC_SITE set to `games`, the pages that open the application are replaced by a
+      # way to the games (the application is then served from OZONE GIS, behind its sign-in). Unset: the whole application.
+      - run: node tools/build-public-site.mjs _site ${{ vars.PUBLIC_SITE == 'games' && '--games-only' || '' }}
       # Stamp the build into the published version.js: the app shows it, names its cache after it, and offers
       # "Update available" to anyone running an older build.
       - run: |

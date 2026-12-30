@@ -109,6 +109,13 @@ tries it at once.
 { "id": "level-2", "name": "Level 2", "file": "level-2.o3level", "size": 1000, "place": "Halifax, Nova Scotia", "about": "…" }
 ```
 
+**A published level is public.** The export never puts the project's own details (client, number, location, author,
+notes), its named area or its link to an OZONE GIS project in a level. The project's own data layers (an imported file,
+an OZONE GIS layer) are left out as well unless the dialog's box is ticked; the line it shows then carries
+`"ownData": true`, which is the author saying those layers may be public. `node tools/check-levels.mjs` (run by the
+tests and before the site is built) refuses a level file in a `levels/` folder that no `index.json` lists, a level
+carrying any of the above, and own data without that word on its line.
+
 A game's own page offers only its published levels. The editor's game menu also offers a **Random square** and
 **Open a level file**, which plays a level without publishing it.
 

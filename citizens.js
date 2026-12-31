@@ -13,7 +13,7 @@
  *                                             now (uTalk): a sway that never stops, and hands that talk; cue(actor, topic) → an answer to it
  *   OzoneCitizens.shot(who, band)           → where the eye goes so that they fill the picture above the card
  *   OzoneCitizens.dress(person, picture)    → one more of them, GUEST, for a game's own player (3.5)
- *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, face(canvas, k) */
+ *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, palm(person) → where its hand is, face(canvas, k) */
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCitizens = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
   const VERTEX = 13, PART = 30, GUEST = 70; // the guest (3.5): after everybody in the file, one more whom a game has dressed itself (dress()); nobody on the street is given it
@@ -69,6 +69,12 @@
   /** What the shader is told of one: its joints (hip, knee; ankle, neck; shoulder, elbow), how far out the shoulder is, height, bearing. */
   const body = (p, k) => new Float32Array([...p.hip, ...p.knee, ...p.ankle, ...p.neck, ...p.shoulder, ...p.elbow, .102 * p.height, p.height, p.style || (CAST[k] && CAST[k].odd && CAST[k].odd.style) || 0, 0].map((v, i) => (i === 12 && p.wide ? p.wide : v)));
 
+  /** Where the palm of the right hand is as the figure stands (4.8.1): the end of the forearm's own points, a palm short of the finger tips. → [x, y, z] */
+  function palm(p) {
+    const v = p.lods && p.lods[0] && p.lods[0].verts; if (!v || !v.length) return null; const own = (o) => (v[o + 11] > .5 ? v[o + 10] % 16 : Math.floor(v[o + 10] / 16)) === 3; let lo = 9, x = 0, z = 0, n = 0;
+    for (let o = 0; o < v.length; o += VERTEX) if (own(o) && v[o + 1] < lo) lo = v[o + 1]; for (let o = 0; o < v.length; o += VERTEX) if (own(o) && v[o + 1] < lo + .1) { x += v[o]; z += v[o + 2]; n++; } return n ? [x / n, lo + .06, z / n] : null;
+  }
+
   let bytes = null, turn = 0; const pics = {};
   const image = (src) => (pics[src] = pics[src] || new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { delete pics[src]; rej(new Error('no picture ' + src)); }; im.src = src; }));
   const read = () => { if (!bytes) { bytes = fetch('library/people.bin').then((r) => { if (!r.ok) throw new Error('people.bin ' + r.status); return r.arrayBuffer(); }).then(decode); bytes.catch(() => { bytes = null; }); } return bytes; };
@@ -111,7 +117,7 @@
         }
         it.at = ++turn; return close;
       };
-      P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); if (G) P.people[GUEST] = { body: body(G.person, GUEST), height: G.person.height, lods: G.person.lods.map((l) => make(l.verts, l.index)) }; P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
+      P.people = H.people.map((p, k) => ({ body: body(p, k), palm: palm(p), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); if (G) P.people[GUEST] = { body: body(G.person, GUEST), palm: palm(G.person), height: G.person.height, lods: G.person.lods.map((l) => make(l.verts, l.index)) }; P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
     }).catch((e) => { P.failed = true; console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)); });
     return P;
   }
@@ -171,12 +177,14 @@
   const GLSL = `
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uHold[3]; // the player's own, over whatever the legs are doing (3.0): foot (ahead, up, toe), on: 1 the arms and trunk, 2 the feet as well | other foot, lean | drop, spread, —, —
+  uniform vec4 uBend[4]; // (4.8.1) what a held one does besides, where uHold's fourth is 3 (skate.js): the waist (fold, to the side, turned), the hips back | the right foot (out from under its hip, the knee out, the toes out, rolled over) | the left | the hips to the right, —, —, —
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
   uniform vec4 uGait; // how whoever a game walks is going (4.4), 0 for anyone else: 1 + how much of a stride (0–1) + of a run (0–1) + of a sprint (0–1) | in the air (0–1) | rising 1 … falling −1 | gone down on landing (0–1)
   float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
   float gStance=0.; // how one who is armed holds what they carry (a game's; islandflight.js sets it): 1 low and ready, 2 aimed, 3 raised to strike
   float gDead=0.; // 1: one of the dead (games/deadfall/; islandflight.js sets it from the instance): arms out, the head gone to one side
   vec2 gKnee[2],gFoot[2];
+  float gWide=0.;vec2 gOver[2]; // 1: the legs stand where they are put, in all three directions (uBend); gOver: how a leg is swung out, its cosine and sine
   vec2 turnBy(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
   float hang(vec2 v){return atan(v.x,-v.y);}
   void leg(int s,vec2 foot,float toe){
@@ -186,8 +194,14 @@
     vec2 k=h+a*vec2(sin(up),-cos(up)),f=h+l*normalize(d);
     gKnee[s]=k;gFoot[s]=f;gThigh[s]=up-hang(knee-hip);gShin[s]=hang(f-k)-hang(ankle-knee);gToe[s]=toe;
   }
+  /** A leg whose foot is put anywhere (4.8.1): solved in its own plane, which is then swung out about the hip (bone). */
+  void legTo(int s,vec3 foot,float toe){
+    float H=uBody[3].y,side=s==0?1.:-1.;vec2 hip=uBody[0].xy-vec2(uBend[0].w,0.);
+    float dy=foot.y-hip.y+gDrop,dz=foot.z-side*.052*H-uBend[3].x,l=max(.05,length(vec2(dy,dz)));
+    leg(s,vec2(foot.x+uBend[0].w,hip.y-gDrop-l),toe);gOver[s]=vec2(-dy,dz)/l;
+  }
   void pose(float state,float v,float now){
-    float H=uBody[3].y,style=uBody[3].z;vec2 hip=uBody[0].xy,ankle=uBody[1].xy;
+    gWide=0.;float H=uBody[3].y,style=uBody[3].z;vec2 hip=uBody[0].xy,ankle=uBody[1].xy;
     float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4,ride=state<-1.5&&state>-1.7;gApart=0.;
     gOut[0]=gOut[1]=style==2.?.16:0.;gIn[0]=gIn[1]=0.;gTilt=gTwist=gRoll=gSway=0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
     if(state>=0.){
@@ -275,7 +289,8 @@
     if(uHold[0].w>.5){ // fists up, a blow, a kick: the trunk and the arms are held over the walk; the legs too, once they are planted
       for(int k=0;k<2;k++){gArm[k]=uTalk[k].x;gFore[k]=uTalk[k].y;gIn[k]=uTalk[k].z;gOut[k]=uTalk[k].w;}
       gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;gLean=uHold[1].w;
-      if(uHold[0].w>1.5){gDrop=uHold[2].x;gApart=uHold[2].y;gRoll=gSway=0.;leg(0,ankle+uHold[0].xy,uHold[0].z);leg(1,ankle+uHold[1].xy,uHold[1].z);}
+      if(uHold[0].w>1.5){gDrop=uHold[2].x;gApart=uHold[2].y;gRoll=gSway=0.;if(uHold[0].w>2.5){gWide=1.;gApart=0.;legTo(0,vec3(ankle+uHold[0].xy,uBend[1].x),uHold[0].z);legTo(1,vec3(ankle+uHold[1].xy,uBend[2].x),uHold[1].z);}
+        else{leg(0,ankle+uHold[0].xy,uHold[0].z);leg(1,ankle+uHold[1].xy,uHold[1].z);}}
     }
     if(uGait.w>.001&&state>-1.2&&uHold[0].w<1.5){ // come down: the knees take it, the trunk goes forward and the arms out before them
       float c=uGait.w;vec2 a=gFoot[0],b=gFoot[1];gDrop+=.3*c;gLean-=.3*c;gNod+=.16*c;gApart=max(gApart,.05*c);
@@ -295,7 +310,20 @@
     if(k>5){
       int s=(k-6)/3,j=(k-6)%3;float a=j==0?gThigh[s]:j==1?gShin[s]:gToe[s];
       vec2 from=j==0?uBody[0].xy:j==1?uBody[0].zw:uBody[1].xy,to=j==0?uBody[0].xy-vec2(0.,gDrop):j==1?gKnee[s]:gFoot[s];
-      q.xy=to+turnBy(q.xy-from,a);n.xy=turnBy(n.xy,a);q.z+=gApart*(s==0?1.:-1.)*smoothstep(.62,.2,q.y);return;
+      q.xy=to+turnBy(q.xy-from,a);n.xy=turnBy(n.xy,a);
+      if(gWide>.5){ // the knee turned out about the line from hip to ankle, the whole swung out at the hip; the foot lies as it is told to
+        float side=s==0?1.:-1.;vec4 b=uBend[1+s];vec2 h=uBody[0].xy-vec2(0.,gDrop),w=gOver[s];vec3 o=vec3(h,side*.052*uBody[3].y);
+        if(j<2){
+          vec3 x=normalize(vec3(gFoot[s]-h,0.)),r=q-o;float c=cos(b.y*side),t=sin(b.y*side);
+          r=r*c+cross(x,r)*t+x*dot(x,r)*(1.-c);n=n*c+cross(x,n)*t+x*dot(x,n)*(1.-c);
+          r.yz=vec2(r.y*w.x+r.z*w.y,r.z*w.x-r.y*w.y);n.yz=vec2(n.y*w.x+n.z*w.y,n.z*w.x-n.y*w.y);q=o+r;
+        }else{
+          vec3 r=q-vec3(to,o.z);r.yz=turnBy(r.yz,b.w);n.yz=turnBy(n.yz,b.w);r.xz=turnBy(r.xz,b.z*side);n.xz=turnBy(n.xz,b.z*side);
+          vec2 f=gFoot[s]-h;q=o+vec3(f.x,f.y*w.x,-f.y*w.y)+r;
+        }
+        q.x-=uBend[0].w;q.z+=uBend[3].x;return;
+      }
+      q.z+=gApart*(s==0?1.:-1.)*smoothstep(.62,.2,q.y);return;
     }
     if(k==1){
       vec2 o=uBody[1].zw;q.xy=o+turnBy(q.xy-o,gNod);n.xy=turnBy(n.xy,gNod);
@@ -309,8 +337,13 @@
       vec2 w=vec2(o.y,side*uBody[3].x);float g=-gOut[s]*side;
       q.yz=w+turnBy(q.yz-w,g);n.yz=turnBy(n.yz,g);
     }
+    if(gWide>.5){ // the waist: the pelvis stays with the legs, what is over it folds, leans and turns, more the higher it is
+      float H=uBody[3].y,t=k==0?smoothstep(-.005,.17,q.y/H-uBody[0].y/H):1.;vec3 o=vec3(uBody[0].x,uBody[0].y+.055*H,0.),b=uBend[0].xyz*t;vec3 r=q-o;
+      r.xy=turnBy(r.xy,b.x);n.xy=turnBy(n.xy,b.x);r.yz=turnBy(r.yz,b.y);n.yz=turnBy(n.yz,b.y);r.xz=turnBy(r.xz,b.z);n.xz=turnBy(n.xz,b.z);q=o+r;
+    }
     vec2 h=uBody[0].xy;q.xy=h-vec2(0.,gDrop)+turnBy(q.xy-h,gLean);n.xy=turnBy(n.xy,gLean);
     vec2 m=vec2(h.x,0.),u=vec2(h.y-gDrop,0.);q.xz=m+turnBy(q.xz-m,gTwist);n.xz=turnBy(n.xz,gTwist);q.yz=u+turnBy(q.yz-u,gRoll);n.yz=turnBy(n.yz,gRoll);
+    if(gWide>.5){q.x-=uBend[0].w;q.z+=uBend[3].x;}
   }
   void citizen(inout vec3 q,inout vec3 n,vec2 tie,float state,float v,float now){
     pose(state,v,now);int k=int(tie.x+.5);vec3 q2=q,n2=n;
@@ -318,5 +351,5 @@
     if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
     q.z+=gSway*smoothstep(0.,uBody[0].y,q.y);
   }`;
-  return { GUEST, dress, sharpen, CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
+  return { GUEST, dress, sharpen, CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, palm, load, face, figure, GLSL };
 });

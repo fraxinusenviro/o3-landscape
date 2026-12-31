@@ -382,7 +382,7 @@
       frame(dt, st, r) {
         s = st; render = r; clock += dt; if (!UI) return; if (!spawned && r.life && r.life.settle) settle(r.life); r.movers = movers; if (dt <= 0) return;
         if (doors && doors.place) { // under a roof (explore.js): the street waits
-          doors.tick(dt); push = null; if (elements) elements.tick(dt, true); held(); compassTick(dt); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift(); { const up2 = s.fall && s.fall.hop; if (up2) { s.fist = leapt; root.PigeonMayhem.hold(leapt, 'land', 'leap', clamp((s.fall.v + 5) / 10, 0, 1), true); } else if (s.fist === leapt) s.fist = null; }
+          doors.tick(dt); push = null; if (elements) elements.tick(dt, true); held(); compassTick(dt); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift(); { const up2 = s.fall && s.fall.hop && !s.board; /* on a board the rider is skate.js's to hold */ if (up2) { s.fist = leapt; root.PigeonMayhem.hold(leapt, 'land', 'leap', clamp((s.fall.v + 5) / 10, 0, 1), true); } else if (s.fist === leapt) s.fist = null; }
           slow += dt; if (slow > .15) { slow = 0; doing = quiet || over ? null : doors.near(); const t = doing ? doing.label : ''; UI.act.hidden = !doing; if (doing && UI.act.dataset.t !== t) { UI.act.dataset.t = t; UI.act.textContent = t; } if (clock - saved > 20) save(); UI.w = d.clientWidth; UI.h = d.clientHeight; } marks(); return;
         }
         if (push) { push.t -= dt; const v = 9 * dt, x = s.x + push.x * v, z = s.z + push.z * v; if (free(x, z)) { s.x = x; s.z = z; } if (push.t <= 0) push = null; }

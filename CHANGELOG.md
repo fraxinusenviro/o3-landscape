@@ -4,6 +4,21 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.8.1: the skateboard, ridden properly
+
+- **The tricks are seen.** In the game an ollie, a flip, a grab or a grind was drawn in the pose of one who jumps on foot, facing ahead, with the
+  board loose beneath. The rider is now the board's to hold for as long as they are on it.
+- **The rig bends where a skateboarder does** (`citizens.js` uBend): at the waist, and with each leg, knee and foot put where it is wanted. It is the
+  same twelve bones, so all seventy citizens and a dressed player ride with it, and nobody else is drawn otherwise than before.
+- **Twenty-four poses** (`skate.js` POSES), mixed by what is going on, where there were a few: standing with a foot down, a tuck at speed, toe-side and heel-side
+  turns, a push that reaches and follows through, a foot dragged, the pop, the tuck and the reach of an ollie, each grind, and each of the five
+  grabs with its own hand on its own part of the board. The feet are worked out from the deck, so they stay on it as it tips.
+- **New:** hold Space for a higher ollie. Pull back and to a side at speed for a powerslide. A manual (W/S) and a grind (A/D) are balanced, with a
+  gauge; a manual let go too far back throws one.
+- **Mended:** switch riders looked backwards, and snapped half round on landing; a boardslide lay along the rail; let go of the stick near to square,
+  or coming off a rail sideways, one now squares up instead of falling.
+- `tools/check-skate.js` draws every pose as a sheet, and measures shoes and hands against the deck.
+
 ## 4.8.0: buildings with more shape, and a Building Lab
 
 After Metropolygonia's generator: geometry from explicit rules, settings that can be edited and a seed that repeats. One new file

@@ -1059,7 +1059,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uGait','ruin','blast'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uBend','uGait','ruin','blast'];
     NAMES.push('uYardBox','uWx','uFire'); // the weather on the ground, and the fires' light (4.7)
     NAMES.push('uDent','uDentP','uGlassH','uHarm'); // (4.7) a hit car's dents and glass (cardamage.js)
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
@@ -1814,20 +1814,20 @@
     function drawCitizen(k,B,foot,state,stance=0,fist=null,going=null){
       const who=crowd&&crowd.on&&crowd.people[k];
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
-      gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
+      gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(fist.length>=44)gl.uniform4fv(U.uBend,fist.subarray(28,44));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
       if(going)gl.uniform4fv(U.uGait,going); // and how they are going (uGait)
       if(!who){ // this device cannot read them: the drawn person stands in. While they are still being read nobody is drawn (4.6): one is not first seen as somebody else
         if(root.OzoneCityActivity&&(!crowd||crowd.failed)){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,Math.abs(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
-        gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);if(going)gl.uniform4fv(U.uGait,NOGAIT);return;
+        gl.uniformMatrix3fv(U.tilt,false,I3);if(fist){gl.uniform4fv(U.uHold,NOHOLD);if(fist.length>=44)gl.uniform4fv(U.uBend,NOBEND);}if(going)gl.uniform4fv(U.uGait,NOGAIT);return;
       }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
       if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
-      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);if(going)gl.uniform4fv(U.uGait,NOGAIT);
+      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);if(fist){gl.uniform4fv(U.uHold,NOHOLD);if(fist.length>=44)gl.uniform4fv(U.uBend,NOBEND);}if(going)gl.uniform4fv(U.uGait,NOGAIT);
     }
     /* How the one who is played goes (4.4; citizens.js uGait). Their pace is read off the ground they cover: a walk, a run from 1.6 m/s
      * and a sprint from 4, each with a longer stride, so that the foot on the ground stays where it was put. They lean into a turn and
      * into a start, bring a knee up when they jump, reach for the ground as they fall and go down on their knees where they land. */
-    const stride={},NOHOLD=new Float32Array(12),NOGAIT=new Float32Array(4),ease=(dt,rate)=>1-Math.exp(-rate*dt),unit=x=>Math.min(1,Math.max(0,x));
+    const stride={},NOHOLD=new Float32Array(12),NOBEND=new Float32Array(16),NOGAIT=new Float32Array(4),ease=(dt,rate)=>1-Math.exp(-rate*dt),unit=x=>Math.min(1,Math.max(0,x));
     /** One frame of somebody's going, kept in S: where they are now, the way they face if it is theirs to say (else the way they go),
      *  what they fall with (s.fall) and whether something else has their limbs. → S: h, p (the step), g (uGait), bank, lean. */
     function pace(S,x,z,yaw,faces,time,fall,held){
@@ -2409,7 +2409,7 @@
    *  moves, the dead among them), render.emitters (its fires and smoke), render.hands (what is held before the eye: hands.js) and
    *  render.blast (the light of a shot, 0 to 1); s.shoulder sets the eye to one side of the player.
    *  Pigeon City's (3.0): render.strike (a blow or a blast), render.take(ref) (a piece of the furniture is gone), render.air.g (another
-   *  gravity), s.fist (28 numbers: how the player's arms, trunk and feet are held; citizens.js uTalk, uHold), adopt(o) → whether that animal can be asked along.
+   *  gravity), s.fist (28 numbers: how the player's arms, trunk and feet are held; citizens.js uTalk, uHold; or 44, with uBend), adopt(o) → whether that animal can be asked along.
    *  And (3.1): s.down (thrown by a vehicle, until up again; on('struck', { kind, speed }) says so, and kind 'up'), render.throw(v, by), render.fighters
    *  (people a game poses: { k, x, y, z, yaw, phase, hold }), render.solid(x, z, r) (more that one cannot walk into, as cityactivity.js near), render.keepOff
    *  (where the traffic waits), s.cam { x, y, z, yaw, pitch, k } (its own camera), s.ask (what the hands ask for), s.still. */

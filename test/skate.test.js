@@ -81,13 +81,31 @@ test('what can be ground along, and the rail one comes down onto', () => {
   const B = SK.run(); SK.pop(B); SK.flip(B); up(B, .5); const r = SK.land(B, { onto: true }); assert.equal(r.tricks[0][0], 'Kickflip'); assert.ok(B.air && B.air.flip === 0 && B.air.from === 'grind', 'still off the ground, and the flip is done with');
 });
 test('how it looks: the rider held as a fighter is, turned across the board; the board turned over under them', () => {
-  const B = SK.run(), out = new Float32Array(28); B.v = 5; SK.pose(B, {}, out); assert.ok(out.every(Number.isFinite)); assert.equal(out[19], 2, 'the feet are the game\'s too (citizens.js uHold)'); assert.ok(out[17] > .05 && out[21] > .05, 'both feet on the deck'); assert.ok(out[10] < -.5, 'looking over the leading shoulder'); assert.ok(out[25] > .1, 'feet apart');
-  B.pushing = 1; B.push = .2; SK.pose(B, {}, out); assert.ok(out[17] < .05, 'a foot on the ground to push'); const cruise = out[24]; B.pushing = 0; B.crouch = 1; SK.pose(B, {}, out); assert.ok(out[24] > cruise + .1, 'the knees take a landing');
+  const B = SK.run(), out = new Float32Array(SK.POSE); B.v = 5; SK.pose(B, {}, out); assert.ok(out.every(Number.isFinite)); assert.equal(out[19], 3, 'the legs stand where they are put (citizens.js uBend)'); assert.ok(out[17] > .05 && out[21] > .05, 'both feet on the deck'); assert.ok(out[10] < -.5, 'looking over the leading shoulder'); assert.ok(out[32] - out[36] > .35, 'feet apart, over the trucks');
+  B.pushing = 1; B.push = .2; SK.pose(B, {}, out); assert.ok(out[17] < .01 && out[21] > .05, 'the back foot on the ground to push, the front one on the deck'); const cruise = out[24]; B.pushing = 0; B.crouch = 1; SK.pose(B, {}, out); assert.ok(out[24] > cruise + .1, 'the knees take a landing');
   const orth = (m, rows) => { const v = (k) => (rows ? [m[k * 3], m[k * 3 + 1], m[k * 3 + 2]] : [m[k], m[k + 3], m[k + 6]]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) assert.ok(near(dot(v(i), v(j)), i === j ? 1 : 0, 1e-9)); };
   const fr = SK.frame(.7, .5, .2), A = SK.figureAxes(fr, SK.STANCE, []), M = SK.boardAxes(fr, .3, .2, 1.1, []); orth(A, true); orth(M, true); assert.ok(fr.F[1] > .4, 'tipped with the slope');
   const flat = SK.frame(0, 0, 0); assert.deepEqual(SK.figureAxes(flat, 0, []).map((v) => Math.round(v) + 0), [1, 0, 0, 0, 1, 0, 0, 0, -1], 'as planetdrive.js islandAxes at no turn'); assert.deepEqual(SK.boardAxes(flat, 0, 0, 0, []).map((v) => Math.round(v) + 0), [-1, 0, 0, 0, 1, 0, 0, 0, -1], 'as a mover at no turn');
   assert.ok(near(SK.boardAxes(flat, 0, 0, Math.PI, [])[4], -1, 1e-9), 'half a flip: wheels up'); assert.ok(near(SK.boardAxes(flat, Math.PI, 0, 0, [])[8], 1, 1e-9), 'a shove-it: nose to the back');
   const b = SK.board(WK, BK.SKIN); assert.ok(b.verts.length % WK.STRIDE === 0 && b.indices.length / 3 < 120 && b.verts.every(Number.isFinite)); let lo = 0, hi = 0; for (let i = 0; i < b.verts.length; i += WK.STRIDE) { lo = Math.min(lo, b.verts[i + 2]); hi = Math.max(hi, b.verts[i + 2]); } assert.ok(hi - lo > .75 && hi - lo < .9, 'a board is 80 cm long');
+});
+
+test('every pose is whole, and every grab has its own; switch is the same with left for right', () => {
+  for (const k in SK.POSES) assert.ok(SK.POSES[k].length === SK.KEYS.length && SK.POSES[k].every(Number.isFinite), k);
+  const of = (id, sw) => { const B = SK.run(), o = new Float32Array(SK.POSE); B.v = 5; B.sw = !!sw; SK.pop(B); B.air.t = .4; B.air.grab = { id, t: .3 }; SK.pose(B, {}, o); assert.ok(o.every(Number.isFinite), id); return o; }, seen = new Set();
+  for (const id of ['indy', 'melon', 'stalefish', 'nosegrab', 'tailgrab']) seen.add(Array.from(of(id), (v) => v.toFixed(2)).join()); assert.equal(seen.size, 5, 'five grabs, five poses');
+  const a = of('indy'), b = of('indy', true); for (let i = 0; i < 4; i++) { assert.ok(near(a[i], b[4 + i], 1e-5) && near(a[4 + i], b[i], 1e-5), 'the arms change over'); } assert.ok(near(a[32], -b[36], 1e-5) && near(a[10], -b[10], 1e-5), 'and the feet and the eyes');
+});
+test('balance: steady at first, lost if nothing is done, kept if it is seen to; what was held as it began does not count', () => {
+  const m = {}; let t = 0; while (!SK.balance(m, 1 / 60, 0, 7) && t < 20) t += 1 / 60; assert.ok(t > 2 && t < 8, 'left alone it goes in ' + t.toFixed(1) + ' s');
+  const k = {}; for (let i = 0; i < 1200; i++) assert.equal(SK.balance(k, 1 / 60, Math.abs(k.bal || 0) < .12 ? 0 : -Math.sign(k.bal), 7), 0, 'seen to, it is kept');
+  const h = {}; for (let i = 0; i < 40; i++) assert.equal(SK.balance(h, 1 / 60, 1, 7), 0); assert.ok(Math.abs(h.bal) < .3);
+});
+test('a powerslide stops one sooner than a foot; let go near to square one squares up; off a rail sideways too', () => {
+  const D = SK.run(), S = SK.run(); D.v = S.v = 10; coast(D, { forward: -1 }, .6); coast(S, { forward: -1, steer: 1 }, .6); assert.ok(S.slide === 1 && S.v < D.v - .5, S.v + ' ' + D.v); coast(S, {}, .1); assert.equal(S.slide, 0);
+  const slow = SK.run(); slow.v = 3; coast(slow, { forward: -1, steer: 1 }, .1); assert.equal(slow.slide, 0, 'not at a crawl');
+  let B = SK.run(); SK.pop(B); up(B, (Math.PI - .7) / 5.4, { steer: 1 }); up(B, .3); assert.equal(SK.land(B, { v: 4 }).bail, ''); assert.equal(B.sw, true);
+  B = SK.run(); B.air = SK.air('grind'); B.air.spin = Math.PI / 2 - .01; B.air.across = true; up(B, .4); assert.equal(SK.land(B, { v: 3 }).bail, '');
 });
 
 /* the rider, on a square of the traveller's own: flat, paved, with a quarter pipe, a rail and a wall */
@@ -100,12 +118,17 @@ function rider(x, z) {
   return { c, s, k, paid, thrown, go(input, n, dt = 1 / 60) { for (let i = 0; i < n; i++) { c.tick(input, dt); k.tick(dt); } } };
 }
 test('on the board: it rolls on after the push, an ollie and a kickflip are paid, and one steps off', () => {
-  const { s, k, paid, go } = rider(-300, 0); assert.equal(k.on, false); go({ forward: 1, fast: true }, 60); const walked = -s.z; assert.ok(k.mount() && k.on && s.board === k.B && s.seeWalker); go({ forward: 1 }, 240); assert.ok(k.B.v > 6 && near(s.speed, k.B.v, 1e-9)); const z = s.z; go({}, 120); assert.ok(z - s.z > 9, 'it rolls on'); assert.ok(s.fist && s.fist[19] === 2 && s.figureAxes, 'held, and turned, by the board');
+  const { s, k, paid, go } = rider(-300, 0); assert.equal(k.on, false); go({ forward: 1, fast: true }, 60); const walked = -s.z; assert.ok(k.mount() && k.on && s.board === k.B && s.seeWalker); go({ forward: 1 }, 240); assert.ok(k.B.v > 6 && near(s.speed, k.B.v, 1e-9)); const z = s.z; go({}, 120); assert.ok(z - s.z > 9, 'it rolls on'); assert.ok(s.fist && s.fist[19] === 3 && s.fist.length === SK.POSE && s.figureAxes, 'held, and turned, by the board');
   go({ side: 1 }, 30); assert.ok(s.yaw > .3, 'the stick carves: there is no stepping sideways on a board'); const x0 = s.x; go({}, 1); assert.ok(s.x > x0);
   go({ jump: true }, 1); assert.ok(s.fall && s.fall.hop && k.B.air); k.keys.flip = 1; let peak = 0; for (let i = 0; i < 90 && s.fall; i++) { go({}, 1); peak = Math.max(peak, s.fall ? s.fall.h - 10 : 0); } assert.ok(peak > .8 && peak < 1.1, 'an ollie: ' + peak); assert.equal(k.shown, 'Kickflip'); assert.ok(k.mover.y > 10 && !k.mover.hidden === !!k.mover.mesh);
   go({}, 90); assert.deepEqual(paid, [[250, 'Kickflip', 'mayhem']]); assert.match(k.shown, /^\+250/);
   assert.ok(k.off() && !s.ride && !s.board && !s.figureAxes && !s.fist); go({ forward: 1 }, 30); assert.ok(walked > 1 && near(Math.abs(s.speed), 4, .01), 'on foot again, at a walk');
   assert.equal(k.key({ code: 'KeyB' }), true); assert.ok(k.on); assert.equal(k.key({ code: 'KeyZ' }), true); assert.equal(k.key({ code: 'KeyB' }), true); assert.ok(!k.on); assert.equal(k.key({ code: 'KeyZ' }), false, 'off the board the keys are whoever else\'s');
+});
+test('held, an ollie goes higher; half a turn landed is ridden switch without the rider or the board snapping round', () => {
+  const high = (h) => { const r = rider(-300, 0); r.k.mount(); r.k.B.v = r.s.speed = 6; r.go({}, 30); r.k.keys.high = h; r.go({ jump: true }, 1); let p = 0; for (let i = 0; i < 120 && r.s.fall; i++) { r.go({}, 1); p = Math.max(p, r.s.fall ? r.s.fall.h - 10 : 0); } return p; }; assert.ok(high(true) > high(false) + .25, high(true) + ' ' + high(false));
+  const r = rider(-300, 0); r.k.mount(); r.k.B.v = r.s.speed = 6; r.go({}, 30); r.go({ jump: true }, 1); let was = null, most = 0, n = 0; for (let i = 0; i < 110; i++) { r.go({ side: n++ < 32 ? 1 : 0 }, 1); const X = r.s.figureAxes, a = Math.atan2(X[2], -X[8]); if (was != null) most = Math.max(most, Math.abs(Math.atan2(Math.sin(a - was), Math.cos(a - was)))); was = a; }
+  assert.equal(r.k.B.sw, true); assert.ok(most < .22, 'no frame turns them further than ' + most.toFixed(2)); assert.ok(r.s.fist[10] > .4, 'looking the way they go, over the other shoulder');
 });
 test('up a quarter pipe and off its lip, and back down it the way one came', () => {
   const { s, k, paid, go } = rider(0, -8); k.mount(); let high = 0, launched = false, back = false; for (let i = 0; i < 420; i++) { go({ forward: s.z > -19.5 && !launched ? 1 : 0 }, 1); high = Math.max(high, s.y - 11.7); if (k.B.air && k.B.air.from === 'launch') launched = true; if (launched && !s.fall && k.B.v < -2) back = true; }
@@ -137,6 +160,9 @@ test('on foot a ride is a slope and not a wall; to a car it is still a wall', ()
   assert.ok(S.rampHit(...at(13.2, 0), .42, base, ...at(14, 0)), 'the back of a quarter pipe is a wall'); assert.equal(S.rampHit(...at(13.2, 0), .42, base + up + 1.6, ...at(14, 0)), null, 'unless one comes at it from as high'); assert.equal(S.rampHit(...at(0, 8.2), .42, base, ...at(0, 9)), null, 'its skirt is walked up'); assert.equal(S.rampHit(...at(12.5, 0), .42, base, ...at(12, 0)), null, 'and from on it nothing of it is in the way');
   const [x0, z0] = at(0, 11), ctl = T.controller(S, x0, z0); ctl.mode('walk'); const s = ctl.s; s.yaw = Math.atan2(q.x - x0, -(q.z - z0)); let high = -Infinity; for (let i = 0; i < 260; i++) { ctl.tick({ forward: 1 }, .05); high = Math.max(high, s.y - 1.7); }
   assert.ok(high > base + up + 1.1, 'walked up onto the funbox: ' + (high - base).toFixed(2));
+});
+test('the game leaves the rider to the board, and the renderer is told of the waist and the legs', () => {
+  assert.match(rd('games/pigeoncity/play.js'), /s\.fall\.hop && !s\.board/, 'one who jumps on foot is held otherwise than one who ollies'); const f = rd('islandflight.js'); assert.match(f, /'uHold','uBend'/); assert.equal(f.split('U.uBend,NOBEND').length, 3, 'and it is put back for whoever is drawn next'); assert.match(rd('citizens.js'), /uniform vec4 uBend\[4\]/);
 });
 test('it is read by the pages that read the furniture, kept for offline, and asked by the traveller', () => {
   for (const f of ['index.html', 'games/pigeoncity/index.html', 'games/deadfall/index.html', 'games/acornalley/index.html', 'games/botanyblast/index.html']) { const h = rd(f); assert.ok(h.indexOf('src="skate.js"') > 0 && h.indexOf('src="skate.js"') < h.indexOf('src="cityworks.js"'), f); }

@@ -66,3 +66,12 @@ test('the eye goes where they fill the picture above the card', () => {
   }
   assert.ok(Zc.shot({ top: 1.8, bottom: 0.8, eye: 1.58 }, { a: 0.055, b: 0.7 }).d < 1.4, 'an arm’s length off');
 });
+test('whoever a game walks: a pace, the air and a landing for the shader, and a picture made crisper', () => {
+  const Zc = require('../citizens.js'), G = Zc.GLSL, f = require('fs').readFileSync(require('path').join(__dirname, '../islandflight.js'), 'utf8');
+  for (const w of ['uniform vec4 uGait', 'uGait.x<.5?1.', 'uGait.y>.001', 'uGait.w>.001']) assert.ok(G.includes(w), w);
+  for (const [a, b] of [['(', ')'], ['{', '}']]) assert.equal(G.split(a).length, G.split(b).length);
+  assert.ok(f.includes("'uGait'") && f.includes('gl.uniform4fv(U.uGait,NOGAIT)'), 'set for the one who is played, and taken back for the rest');
+  const flat = new Uint8ClampedArray(4 * 25).fill(90), edge = new Uint8ClampedArray(4 * 25).fill(90); for (let i = 0; i < 25; i++) if (i % 5 > 2) edge[i * 4] = 180;
+  Zc.sharpen(flat, 5, 5, .85); assert.ok(flat.every((v) => v === 90), 'what is even stays as it was');
+  Zc.sharpen(edge, 5, 5, .85); assert.ok(edge[(2 * 5 + 2) * 4] < 90 && edge[(2 * 5 + 3) * 4] > 180, 'an edge is steeper'); assert.equal(edge[(2 * 5 + 2) * 4 + 3], 90, 'alpha is left');
+});

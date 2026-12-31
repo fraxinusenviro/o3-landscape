@@ -4,6 +4,17 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.4.0: Pigeon City, whoever one plays moves like somebody
+
+- **Three paces.** On foot the one who is played walks, runs from 1.6 m/s and sprints from 4, each with a longer stride and less of it on the ground, so that the foot that is down
+  stays where it was put; before, one walk did for every speed and the feet slid under a run. In a run the knees come up, the heels kick back, the elbows bend and the trunk goes forward.
+- **A jump, a fall and a landing.** A knee comes up on the way up, the arms go out and the feet reach down on the way down, and the knees take the landing, the more the further one fell.
+- **Weight.** They lean into a turn and into a start, and sit back as they stop. Shoulders turn against the hips, the hips go over the foot that carries, and the head stays level.
+- **Everybody on the street** has the new walk too, and shifts from one foot to the other while standing.
+- **What they look like, close.** Whoever is played, and whoever is talked to, is drawn from a picture twice the size and sharpened (not on phones); what people wear has a weave within
+  twenty metres; and the sky lights the edge of a shoulder or a cheek turned from the eye.
+- `uGait` and `sharpen()` in `citizens.js`; `walkCitizen()` in `islandflight.js`.
+
 ## 4.3.0: one renderer to move through any terrain: Studio terrains and wind farm sites explored as the islands and cities are
 
 Pigeon City has no renderer of its own: it is played in the Island's (`islandflight.js`), which was made for moving through

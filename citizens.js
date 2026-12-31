@@ -73,6 +73,12 @@
   const image = (src) => (pics[src] = pics[src] || new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { delete pics[src]; rej(new Error('no picture ' + src)); }; im.src = src; }));
   const read = () => { if (!bytes) { bytes = fetch('library/people.bin').then((r) => { if (!r.ok) throw new Error('people.bin ' + r.status); return r.arrayBuffer(); }).then(decode); bytes.catch(() => { bytes = null; }); } return bytes; };
   let guest = null;
+  /** A picture made crisper where it stands (rgba, w × h): each pixel pushed away from the mean of those round it, by `much`. */
+  function sharpen(px, w, h, much) {
+    const src = new Uint8ClampedArray(px), W = w * 4;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = (y * w + x) * 4; for (let j = 0; j < 3; j++) { const i = o + j, blur = (src[i - 4] + src[i + 4] + src[i - W] + src[i + W]) * .125 + (src[i - W - 4] + src[i - W + 4] + src[i + W - 4] + src[i + W + 4]) * .0625 + src[i] * .25; px[i] = src[i] + (src[i] - blur) * much; } }
+    return px;
+  }
   /** Somebody of a game's own, as one more of them, from the next load() on: a person as decode() gives them, and their picture, a square canvas. null: nobody. */
   const dress = (person, picture) => { guest = person ? { person, picture } : null; };
   /** → { on, people: [{ body, lods: [make's] }], tex }: make(verts, index) builds a level's buffers. */
@@ -96,7 +102,10 @@
         let it = seen.find((q) => q.k === k), close = it && it.close;
         if (!it) {
           it = seen.length < 3 ? null : seen.sort((a, b) => a.at - b.at).shift(); close = it && it.close;
-          const C = H.cell, im = sheets[Math.floor(k / H.sheet)], q = k % H.sheet, c = document.createElement('canvas'); c.width = c.height = C; if (k === GUEST && G) c.getContext('2d').drawImage(G.picture, 0, 0, C, C); else c.getContext('2d').drawImage(im, (q % H.across) * C, Math.floor(q / H.across) * C, C, C, 0, 0, C, C);
+          // (4.4) Twice the size of the file's, and sharpened, where there is the memory for it: one is seen from a metre off for a whole game.
+          const B = H.cell, C = small ? B : 2 * B, im = sheets[Math.floor(k / H.sheet)], q = k % H.sheet, c = document.createElement('canvas'), cg = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = C; cg.imageSmoothingQuality = 'high';
+          if (k === GUEST && G) cg.drawImage(G.picture, 0, 0, C, C); else cg.drawImage(im, (q % H.across) * B, Math.floor(q / H.across) * B, B, B, 0, 0, C, C);
+          if (C > B) { const d = cg.getImageData(0, 0, C, C); sharpen(d.data, C, C, .85); cg.putImageData(d, 0, 0); }
           kept(() => { if (!close) { close = gl.createTexture(); gl.bindTexture(T, close); gl.texStorage3D(T, Math.floor(Math.log2(C)) + 1, gl.RGBA8, C, C, 1); for (const [p, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(T, p, v); } gl.bindTexture(T, close);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, 0, C, C, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); }); it = { k, close }; seen.push(it);
         }
@@ -163,6 +172,7 @@
   uniform vec4 uTalk[4]; // who is talked to: right arm (raise, elbow, turned in, out) | left | nod, tilt, look, twist | drop, sway, roll, light
   uniform vec4 uHold[3]; // the player's own, over whatever the legs are doing (3.0): foot (ahead, up, toe), on: 1 the arms and trunk, 2 the feet as well | other foot, lean | drop, spread, —, —
   uniform vec4 uBody[4]; // hip, knee | ankle, neck | shoulder, elbow | the shoulder's z, height, bearing
+  uniform vec4 uGait; // how whoever a game walks is going (4.4), 0 for anyone else: 1 + how much of a stride (0–1) + of a run (0–1) + of a sprint (0–1) | in the air (0–1) | rising 1 … falling −1 | gone down on landing (0–1)
   float gArm[2],gFore[2],gOut[2],gThigh[2],gShin[2],gToe[2],gIn[2],gDrop,gLean,gNod,gLook,gTilt,gTwist,gRoll,gSway,gApart;
   float gStance=0.; // how one who is armed holds what they carry (a game's; islandflight.js sets it): 1 low and ready, 2 aimed, 3 raised to strike
   float gDead=0.; // 1: one of the dead (games/deadfall/; islandflight.js sets it from the instance): arms out, the head gone to one side
@@ -181,17 +191,27 @@
     float talk=state<-90.?state+100.:state;bool sit=state<-90.||state<-1.2&&state>-1.4,ride=state<-1.5&&state>-1.7;gApart=0.;
     gOut[0]=gOut[1]=style==2.?.16:0.;gIn[0]=gIn[1]=0.;gTilt=gTwist=gRoll=gSway=0.;gLean=0.;gNod=0.;gLook=0.;gDrop=.004;
     if(state>=0.){
-      gDrop=.034+.028*cos(2.*state);gLean=-.045;
+      // A stride (4.4). Whoever a game walks (uGait) goes at three paces, each fading into the next: a walk, a run in which both feet
+      // leave the ground, and a sprint. The foot on the ground goes back at the speed of the ground, for as much of a stride as it is down.
+      float going=uGait.x<.5?1.:clamp(uGait.x-1.,0.,1.),run=clamp(uGait.x-2.,0.,1.),dash=clamp(uGait.x-3.,0.,1.);
+      float down=.5-.16*run-.08*dash,R=.5*down*(1.46+1.24*run+1.6*dash)*going,mid=3.14159265*down;
+      gDrop=mix(.004,mix(.034+.028*cos(2.*state),.07+.045*cos(2.*(state-mid))+.025*dash,run),going);
+      gLean=-(.045+.1*run+.1*dash)*going;gNod=-.55*gLean-.02;
       for(int s=0;s<2;s++){
-        float f=fract(state/6.2831853+.5*float(s)),reach=f<.5?1.-4.*f:2.*smoothstep(.5,1.,f)-1.;
-        float toe=f<.5?.26*(1.-smoothstep(0.,.09,f))-.55*smoothstep(.34,.5,f):mix(-.55,.26,smoothstep(.5,.92,f));
-        leg(s,ankle+vec2(.365*reach,.15*max(0.,-toe)+(f>.5?.055*sin((f-.5)*6.2831853):0.)),toe);
-        float a=-.4*cos(state)*(s==0?1.:-1.);gArm[s]=a;gFore[s]=.24+.45*max(0.,a);
+        float f=fract(state/6.2831853+.5*float(s)),side=s==0?1.:-1.,reach,toe,lift=0.;
+        if(f<down){float u=f/down;reach=1.-2.*u;toe=.26*(1.-.75*run)*(1.-smoothstep(0.,.18,u))-.55*smoothstep(.68,1.,u);}
+        else{float u=(f-down)/(1.-down);reach=2.*smoothstep(0.,1.,u)-1.;toe=mix(-.55-.45*run,.26*(1.-.75*run),smoothstep(0.,.86,u));
+          lift=.055*sin(u*3.14159265)+run*(.17+.1*dash)*sin(3.14159265*pow(u,.72));}
+        leg(s,ankle+vec2(R*(reach-.2*run),going*(.15*max(0.,-toe)+lift)),toe*going);
+        float a=-(.4+.3*run+.25*dash)*going*cos(state-.5*run)*side;
+        gArm[s]=a+.12*run*going;gFore[s]=mix(.24+.45*max(0.,a),1.3+.45*a,run*going);gIn[s]=.22*run*going;gOut[s]=max(gOut[s],.05*run*going);
       }
-      gLook=.12*sin(now*.5+v*3.);
+      gTwist=(.075+.085*run)*going*cos(state);gRoll=(.022+.02*run)*going*sin(state);gSway=(.016-.006*run)*going*sin(state);
+      gLook=.12*sin(now*.5+v*3.)*(1.-run)-.8*gTwist;
     }else{
       bool chat=talk<-1.9;float still=state>-1.2?1.:0.;
-      gDrop=chat?uTalk[3].x:.007+.006*sin(now*2.2+v)*still;gRoll=chat?uTalk[3].z:.02*sin(now*1.1+v)*still;gSway=chat?uTalk[3].y:.014*sin(now*1.1+v+.4)*still;
+      float shift=(2.*smoothstep(-.35,.35,sin(now*.37+v*1.7))-1.)*still; // one who stands goes from one foot to the other now and then (4.4)
+      gDrop=chat?uTalk[3].x:.007+.006*sin(now*2.2+v)*still;gRoll=chat?uTalk[3].z:.02*sin(now*1.1+v)*still-.03*shift;gSway=chat?uTalk[3].y:.014*sin(now*1.1+v+.4)*still+.03*shift;
       if(sit){gDrop=hip.y-.072*H;leg(0,vec2((.25+.12*fract(v*.31))*H,ankle.y),0.);leg(1,vec2((.27+.12*fract(v*.77))*H,ankle.y),0.);gLean=-.16;}
       else{leg(0,ankle,0.);leg(1,ankle,0.);}
       for(int s=0;s<2;s++){float w=sin(now*1.1+v+float(s));gArm[s]=sit?1.02+.02*w:.02*w;gFore[s]=sit?.42:.14+.03*w;if(sit)gOut[s]=.05;}
@@ -226,6 +246,19 @@
       gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;gLean=uHold[1].w;
       if(uHold[0].w>1.5){gDrop=uHold[2].x;gApart=uHold[2].y;gRoll=gSway=0.;leg(0,ankle+uHold[0].xy,uHold[0].z);leg(1,ankle+uHold[1].xy,uHold[1].z);}
     }
+    if(uGait.w>.001&&state>-1.2&&uHold[0].w<1.5){ // come down: the knees take it, the trunk goes forward and the arms out before them
+      float c=uGait.w;vec2 a=gFoot[0],b=gFoot[1];gDrop+=.3*c;gLean-=.3*c;gNod+=.16*c;gApart=max(gApart,.05*c);
+      for(int k=0;k<2;k++){gArm[k]=mix(gArm[k],.5,c);gFore[k]=mix(gFore[k],.6,c);gOut[k]=max(gOut[k],.3*c);}
+      leg(0,a,gToe[0]*(1.-c));leg(1,b,gToe[1]*(1.-c));
+    }
+    if(uGait.y>.001&&state>-1.2&&uHold[0].w<1.5){ // in the air: one knee up while rising, the arms out and the feet reaching down for the ground while falling
+      float air=uGait.y,up=uGait.z*.5+.5,w=now*9.;vec2 a=gFoot[0],b=gFoot[1];
+      gDrop=mix(gDrop,.004,air);gLean=mix(gLean,mix(.05,-.12,up),air);gNod=mix(gNod,mix(-.1,.06,up),air);gRoll*=1.-air;gSway*=1.-air;gTwist=mix(gTwist,.1*up,air);
+      leg(0,mix(a,ankle+mix(vec2(.14,.07),vec2(.24,.4),up),air),mix(gToe[0],mix(-.3,-.15,up),air));
+      leg(1,mix(b,ankle+mix(vec2(-.1,.1),vec2(-.24,.2),up),air),mix(gToe[1],mix(-.45,-.8,up),air));
+      gArm[0]=mix(gArm[0],mix(.25+.12*sin(w),-.45,up),air);gArm[1]=mix(gArm[1],mix(.2+.12*sin(w+2.),.95,up),air);
+      for(int k=0;k<2;k++){gFore[k]=mix(gFore[k],mix(.45,1.05,up),air);gOut[k]=mix(gOut[k],mix(.62+.08*sin(w*.7+float(k)),.3,up),air);gIn[k]*=1.-air;}
+    }
   }
   void bone(int k,inout vec3 q,inout vec3 n){
     if(k>5){
@@ -254,5 +287,5 @@
     if(tie.y>.002){bone(k%16,q2,n2);q=mix(q,q2,tie.y);n=normalize(mix(n,n2,tie.y)+vec3(0.,1e-5,0.));}
     q.z+=gSway*smoothstep(0.,uBody[0].y,q.y);
   }`;
-  return { GUEST, dress, CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
+  return { GUEST, dress, sharpen, CAST, ODD, VERTEX, PART, cast, share, persona, actor, act, cue, shot, HANDS, code, of, decode, body, load, face, figure, GLSL };
 });

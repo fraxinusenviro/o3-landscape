@@ -622,6 +622,9 @@
       // Street paint, glass and rims use a single gloss channel.
       float g=weights.y;
       if(kind==12&&relief.x>29.5){c=pow(texture(uPeopleT,vec3(weights.zw,relief.y)).rgb,vec3(.86));
+        // Near to, what they wear has a weave and their skin a grain (4.4): finer than their picture, and gone by twenty metres.
+        float near=1.-smoothstep(5.,20.,length(p-eye));
+        if(near>0.){vec2 w=weights.zw*vec2(textureSize(uPeopleT,0).xy);float weave=noise(w*vec2(.9,2.6))*.6+noise(w.yx*vec2(.9,2.6)+11.)*.4;c*=1.+.17*near*(weave-.5);g+=.05*near*(1.-weave);}
         if(relief.w<-1.5){float l=dot(c,vec3(.3,.59,.11)),gore=smoothstep(.66,.8,noise(weights.zw*46.+relief.y*7.3));c=mix(vec3(l),c,.38)*vec3(.82,.92,.78);c=mix(c,vec3(.22,.04,.03),gore*.7);}} // one of the dead (games/deadfall/): grey-green, and stained
       else if(kind==12&&relief.x>19.5){
         vec4 t=texture(uCarT,vec3(weights.zw,relief.y));float metal=smoothstep(.5,.85,min(t.r,min(t.g,t.b)))*(1.-t.a);
@@ -650,7 +653,9 @@
         float shade=nature>.5?shadowAt(delta,n).x:1.;
         // Whoever is talked to has a light on them from the visitor's side, the less the more sun they are in already.
         float fill=kind==12&&relief.x>29.5?relief.z*(.25+.75*nv)*(1.-.75*nl*shade):0.;
-        vec3 base=nature>.5?enc(pow(max(c,0.),vec3(2.2))*(lit(n,nl,shade,1.)+.42*fill*lit(sun,1.,1.,1.))):c*sceneLight*(.47+.15*n.y+.63*nl+.4*fill);
+        // And the sky finds their edges (4.4): a rim of its light on a shoulder or a cheek that is turned away from the eye.
+        float rim=kind==12&&relief.x>29.5?pow(1.-nv,3.)*(.3+.7*max(n.y,0.))*(.45+.55*shade):0.;
+        vec3 base=nature>.5?enc(pow(max(c,0.),vec3(2.2))*(lit(n,nl,shade,1.)+(.42*fill+.3*rim)*lit(sun,1.,1.,1.))):c*sceneLight*(.47+.15*n.y+.63*nl+.4*fill+.3*rim);
         env*=mix(.72,1.,shade);direct*=shade;
         // Sample the same pools that light the road. Project the reflected
         // ray to lamp height for a moving warm highlight across glossy panels.
@@ -939,7 +944,7 @@
     gl.useProgram(prog);
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
-      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','ruin','blast'];
+      'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uGait','ruin','blast'];
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1565,30 +1570,46 @@
       car.d=car.d==null||car.far!==far?d:d<car.d?car.d+(d-car.d)*(1-Math.exp(-14*dt)):car.d+(d-car.d)*(1-Math.exp(-2.2*dt));car.far=far;return car.d;
     }
     /** One of the city's people as the player: B the way they face, foot where their soles are, state as citizens.js pose(). */
-    function drawCitizen(k,B,foot,state,stance=0,fist=null){
+    function drawCitizen(k,B,foot,state,stance=0,fist=null,going=null){
       const who=crowd&&crowd.on&&crowd.people[k];
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
       gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
+      if(going)gl.uniform4fv(U.uGait,going); // and how they are going (uGait)
       if(!who){ // not read yet, or this device cannot: the drawn person stands in, so that the player is never missing
         if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,Math.abs(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
-        gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);return;
+        gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);if(going)gl.uniform4fv(U.uGait,NOGAIT);return;
       }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);
       if(U===main){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,crowd.closeup(k)||crowd.tex);gl.activeTexture(gl.TEXTURE0);}
-      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);
+      crowdLevel(who,0,crowdOne,0,1);gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);if(going)gl.uniform4fv(U.uGait,NOGAIT);
     }
-    const stride={},NOHOLD=new Float32Array(12);
+    /* How the one who is played goes (4.4; citizens.js uGait). Their pace is read off the ground they cover: a walk, a run from 1.6 m/s
+     * and a sprint from 4, each with a longer stride, so that the foot on the ground stays where it was put. They lean into a turn and
+     * into a start, bring a knee up when they jump, reach for the ground as they fall and go down on their knees where they land. */
+    const stride={},NOHOLD=new Float32Array(12),NOGAIT=new Float32Array(4),ease=(dt,rate)=>1-Math.exp(-rate*dt),unit=x=>Math.min(1,Math.max(0,x));
     function walkCitizen(s,time){
       if(stride.t!==time){
-        const dt=stride.t==null?0:(time-stride.t)/1000,dx=s.x-stride.x,dz=s.z-stride.z,moved=dt>0?Math.hypot(dx,dz):0;
-        if(!dt||dt>.25||stride.h==null)stride.h=s.yaw;
-        else if(s.stance||s.fist){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-16*dt));} // one who is armed faces where they aim
-        else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-12*dt));}
-        const v=dt>0&&dt<.25?moved/dt:0;stride.v=(stride.v||0)+(v-(stride.v||0))*Math.min(1,dt*10);
-        if(stride.v>.25){const fast=Math.min(1,Math.max(0,(stride.v-2)/6));stride.p=((stride.p||0)+moved*6.2831853/(1.46+2.2*fast))%6.2831853;}else stride.p=0;
+        const dt=stride.t==null?0:(time-stride.t)/1000,ok=dt>0&&dt<.25,dx=s.x-stride.x,dz=s.z-stride.z,moved=ok?Math.hypot(dx,dz):0,was=stride.h;
+        if(!ok||stride.h==null){stride.h=s.yaw;stride.v=stride.p=stride.air=stride.up=stride.land=stride.bank=stride.lean=stride.aloft=0;stride.g=new Float32Array(4);}
+        else if(s.stance||s.fist){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,16);} // one who is armed faces where they aim
+        else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,12);}
+        const v=ok?moved/dt:0,before=stride.v;stride.v+=(v-stride.v)*Math.min(1,dt*10);
+        const go=unit((stride.v-.1)/1.3),run=unit((stride.v-1.6)/2.4),dash=unit((stride.v-4)/6),fall=s.fall,held=!!(s.fist||s.still);
+        if(stride.v<=.25)stride.p=0;else if(!fall)stride.p=(stride.p+moved*6.2831853/((1.46+1.24*run+1.6*dash)*Math.max(.5,go)))%6.2831853;
+        // In the air: at once on a jump, after a moment on a drop (a kerb is not a fall).
+        stride.aloft=fall?stride.aloft+dt:0;const air=fall&&(fall.hop||stride.aloft>.12)?1:0;
+        if(ok){
+          if(!fall&&stride.fell!=null&&stride.air>.3)stride.land=Math.max(stride.land,unit(.3+Math.abs(stride.fell)*.085));
+          stride.air+=(air-stride.air)*ease(dt,air?18:11);stride.up+=(unit(((fall?fall.v:0)+3.5)/7)*2-1-stride.up)*ease(dt,9);stride.land*=Math.exp(-5.5*dt);
+          const turn=Math.atan2(Math.sin(stride.h-was),Math.cos(stride.h-was))/dt,push=(stride.v-before)/dt;
+          stride.bank+=((held?0:Math.max(-.26,Math.min(.26,-turn*stride.v*.022)))-stride.bank)*ease(dt,7);
+          stride.lean+=((held||fall?0:Math.max(-.14,Math.min(.1,-push*.011)))-stride.lean)*ease(dt,6);
+        }
+        stride.fell=fall?fall.v:null;
+        const g=stride.g;g[0]=1+go+run+dash;g[1]=stride.air;g[2]=stride.up;g[3]=stride.land<.004?0:stride.land;
         stride.x=s.x;stride.z=s.z;stride.t=time;
       }
-      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,0,0),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist);
+      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,stride.lean,stride.bank),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist,stride.g);
     }
     // A game's own figure (play.figure: a figure.js entry, with `over`, the clips it lays on the gait, and `slots`, the joints
     // whose places it wants): posed before the game's frame, so what it puts in a hand is drawn where the hand is this frame.

@@ -70,3 +70,10 @@ test('parking (3.5): bays let into the kerb where there is room, a car to a plac
   const sim = CA.create(g, { height: () => 5 }, { seed: 5 }), b = D.bays.find((q) => q.cars > 3), [x, z] = b.p; for (let i = 0; i < 90; i++) sim.update(1 / 15, x, z, 13); const O = sim.update(1 / 15, x, z, 13) || sim.out || {}, S6 = CA.STRIDE, R8 = CA.RIDE, out = O.people ? O : sim; assert.ok(out.parked.length > 0 && out.people.length > 0); for (let i = 0; i < out.parked.length; i += R8) assert.equal(out.parked[i + 5], 100); for (let i = 0; i < out.cars.length; i += R8) assert.notEqual(out.cars[i + 5], 100);
   let n = 0; for (let i = 0; i < out.people.length; i += S6) for (const q of D.bays) if (DT.bay(q, out.people[i], out.people[i + 2]) < -1.4) n++; assert.ok(n <= out.people.length / S6 * .03, n + ' in the bays');
 });
+
+test('(4.7.2) a tree that stands in paving stands in a bed of its own: soil and a stone kerb, on the ground', () => {
+  const S = TW.surface(g, params), T = {}; let pits = 0, trees = 0, got = 0;
+  for (let i = -90; i < 90; i++) for (let j = -90; j < 90; j++) { const t = S.tree(i, j); if (!t || t.shrub) continue; trees++; if (!S.pitAt(t)) continue; pits++; if (got > 12) continue; got++;
+    const P = S.streetChunk(Math.floor(t.x / 64), Math.floor(t.z / 64), 64).pits; let near = 0; for (let k = 0; k < P.length; k += TW.PROP_STRIDE) { const d = Math.hypot(P[k] - t.x, P[k + 2] - t.z); if (d > 1.6) continue; near++; const y = S.sample(P[k], P[k + 2], T).renderY; assert.ok(P[k + 1] - y > -.25 && P[k + 1] - y < .3, 'on the ground: ' + (P[k + 1] - y)); } assert.ok(near >= 4 * 4 * 6, 'a bed round the tree at ' + t.x.toFixed(0) + ', ' + t.z.toFixed(0)); }
+  assert.ok(pits > 20 && pits < trees, pits + ' of ' + trees);
+});

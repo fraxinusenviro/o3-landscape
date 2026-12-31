@@ -4,6 +4,19 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.7.2: a stream goes under the street, not through it
+
+- A stream's water lay a hand below its bank all the way, so where it met a street the pipe and its headwall stood above the road. It is now cut
+  down over the last thirty metres towards a street, far enough for the crown of the pipe and a cover over it to lie under the road: between 1.2 and
+  2.4 m below it, where it was 0.2 to 1.1. Below a street it stays in its cut until the land falls to meet it.
+- **No stream ends at nothing.** Every stream already ran downhill all the way to the sea, in the open or in a pipe, through whatever ponds lie on
+  its way; but where it went under a house or a paved district, and not under a street, the open water simply stopped. There is now a headwall and
+  a pipe's mouth at every such place, where it goes in and where it comes out again. Tests hold all three: never uphill, every reach to the sea,
+  a mouth at every end of open water.
+- **On the map** the stretches under the town are drawn as a broken line, from where a stream goes in to where it comes out.
+- **Tree pits.** A tree that stands in paving (a sidewalk, a square, a paved district) stands in a bed of its own: open soil or mulch with a stone
+  kerb round it, round on a sidewalk and square in the middle of town. None grows straight out of the concrete.
+
 ## 4.7.1: the day goes by
 
 - **A clock.** Time passes in Pigeon City: an hour in a minute, so a day and a night in twenty-four. The sky, the lamps, the lit windows, who is

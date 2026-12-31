@@ -2116,7 +2116,7 @@
       let made=0;
       for(const [,i,j] of want){
         const id='k/'+i+'/'+j;let m=cache.get(id);
-        if(!m){if(made>=2)continue;made++;const r=surface.streetChunk(i,j,S),parts=[];
+        if(!m){if(made>=2)continue;made++;const r=surface.streetChunk(i,j,S),parts=[];if(r.pits&&r.pits.length){const all=new Float32Array(r.paint.length+r.pits.length);all.set(r.paint);all.set(r.pits,r.paint.length);r.paint=all;} // (4.7.2) the beds of the trees that stand in paving
           const slab=r.slab.length?make(r.slab,grid,false,false,true):null,paint=r.paint.length?make(r.paint,grid):null,marks=r.marks&&r.marks.length?make(r.marks,grid):null;
           if(slab)parts.push(slab);if(paint)parts.push(paint);if(marks)parts.push(marks);gl.bindVertexArray(null);
           m={parts,slab,paint,marks,nm:marks?r.marks.length/T.PROP_STRIDE:0,ns:r.slab.length/T.STRIDE,np:r.paint.length/T.PROP_STRIDE};cache.set(id,m);}

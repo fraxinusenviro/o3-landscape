@@ -118,7 +118,7 @@ test('the ground is cut for a stream and filled for a pond as they were worked o
 
 test('where a stream goes under a street there is a headwall at each end of the pipe', () => {
   const { g, hy } = city(), WK = require('../cityworks.js'), G = W.ground(g), Q = HY.culverts(hy, (x, z) => { const s = G.street(x, z); return s ? s.gap : 45; }); assert.ok(Q.length >= 8, Q.length + ' ends');
-  for (const q of Q) { const R = hy.reaches[q.reach]; assert.ok(Math.abs(Math.hypot(q.dx, q.dz) - 1) < 1e-6); const s = G.street(q.x, q.z); assert.ok(Math.abs(s.gap - 3.5) < .6, 'at the back of the sidewalk: ' + s.gap); assert.ok(G.street(q.x + q.dx * 3, q.z + q.dz * 3).gap > s.gap, 'its mouth looks away from the street'); assert.ok(R.open[q.i] > .5); }
+  for (const q of Q) { const R = hy.reaches[q.reach]; assert.ok(Math.abs(Math.hypot(q.dx, q.dz) - 1) < 1e-6); if (q.portal) continue; const s = G.street(q.x, q.z); assert.ok(Math.abs(s.gap - 3.5) < .6, 'at the back of the sidewalk: ' + s.gap); assert.ok(G.street(q.x + q.dx * 3, q.z + q.dz * 3).gap > s.gap, 'its mouth looks away from the street'); assert.ok(R.open[q.i] > .5); }
   const M = WK.maker().on((x, z) => 9); HY.headwall(M, hy, Q[0]); assert.ok(M.mesh() && M.V.length > 13 * 40, 'a shape: ' + M.V.length); assert.ok(M.I.length / 3 < 200, 'a small one');
   for (let i = 0; i < M.V.length; i += 13) { assert.ok(Math.hypot(M.V[i] - Q[0].x, M.V[i + 2] - Q[0].z) < 6); assert.ok(Number.isFinite(M.V[i + 1])); }
 });
@@ -127,4 +127,19 @@ test('the game lays the water last, keeps it out of old saved games, and the pag
   const play = read('games/pigeoncity/play.js'), page = read('games/pigeoncity/index.html'), sw = read('sw.js');
   assert.ok(/infra\(place\); waters\(place, !game \|\| !!game\.water\)/.test(play)); assert.ok(/water: !!g\.hydro/.test(play)); assert.ok(page.indexOf('cityhydro.js') > 0 && page.indexOf('cityhydro.js') < page.indexOf('islandtravel.js')); assert.ok(sw.includes("'./cityhydro.js'"));
   assert.ok(/g\.hydro/.test(read('games/pigeoncity/atlas.js')), 'the map shows it'); assert.ok(/flowK/.test(read('islandflight.js')), 'and it is drawn running');
+});
+
+test('(4.7.2) a stream is cut down to go under a street: the crown of its pipe lies under the road, and the water still never climbs', () => {
+  const { g, p, hy } = city(), s = T.surface(g, p), G = W.ground(g), Q = HY.culverts(hy, (x, z) => { const t = G.street(x, z); return t ? t.gap : 45; }); assert.ok(Q.length >= 8);
+  for (const q of Q) { if (q.portal) continue; const R = hy.reaches[q.reach], f = (A) => A[q.i - 1] + (A[q.i] - A[q.i - 1]) * q.t, r = Math.min(.85, Math.max(.42, .3 + .42 * f(R.half))), road = s.height(q.x - q.dx * 2.5, q.z - q.dz * 2.5);
+    assert.ok(road - f(R.lev) > 2 * r - f(R.fill) + .1, 'the road ' + (road - f(R.lev)).toFixed(2) + ' m over the water, the pipe ' + (2 * r).toFixed(2)); }
+  for (const R of hy.reaches) for (let i = 1; i < R.lev.length; i++) assert.ok(R.lev[i] <= R.lev[i - 1] + 1e-4);
+  assert.ok(HY.ENTRENCH(.6) > 1 && HY.ENTRENCH(3) < 2); assert.ok(read('islandtravel.js').includes('HY.profile(g.hydro,world.height,gapTo)'));
+});
+
+test('(4.7.2) no stream ends at nothing: every reach comes to the sea, open or in a pipe, and wherever the open water stops or starts there is a mouth', () => {
+  const { g, hy } = city(), G = W.ground(g), Q = HY.culverts(hy, (x, z) => { const t = G.street(x, z); return t ? t.gap : 45; }), out = new Map(); for (const R of hy.reaches) if (R.from.lake) out.set(R.from.lake, R);
+  for (const R of hy.reaches) { let c = R, n = 0; while (c && n++ < 200 && !(c.to.sea || c.to.water)) c = c.to.reach !== undefined ? hy.reaches[c.to.reach] : c.to.lake ? out.get(c.to.lake) : null; assert.ok(c && n < 200, 'reach ' + R.id + ' is lost'); }
+  let ends = 0; for (const R of hy.reaches) for (let i = 1; i < R.x.length; i++) { if ((R.open[i] > .5) === (R.open[i - 1] > .5)) continue; ends++; assert.ok(Q.some((q) => Math.hypot(q.x - R.x[i], q.z - R.z[i]) < 12), 'a mouth where reach ' + R.id + ' goes under at ' + i); }
+  assert.ok(ends > 10 && Q.some((q) => q.portal)); const A = read('games/pigeoncity/atlas.js'); assert.ok(A.includes('c.stroke(Q.pipe)'), 'the map shows where it runs under the town');
 });

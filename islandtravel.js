@@ -187,7 +187,13 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     }
     // (4.7) A city's streams (cityhydro.js): reaches with a level of their own, pools and riffles, from the ground as it is drawn here. A stretch in a pipe is not there at all.
     const HY=typeof OzoneCityHydro!=='undefined'?OzoneCityHydro:typeof module==='object'&&typeof require==='function'?require('./cityhydro'):null;
-    if(g.hydro&&HY){HY.profile(g.hydro,world.height);
+    if(g.hydro&&HY){
+      // (4.7.2) how far to a street's edge, so that a stream is cut down to go under it (cityhydro.js profile)
+      const near=new Map(),C=64,put=(k,s)=>{let L=near.get(k);if(!L)near.set(k,L=[]);L.push(s);};
+      for(const road of g.roads){if(road.bridge||road.rail)continue;for(let i=1;i<road.line.length;i++){const a=road.line[i-1],b=road.line[i],s=[a[0],a[1],b[0]-a[0],b[1]-a[1],road.half||3],p=HY.APPROACH+s[4];
+        for(let cx=Math.floor((Math.min(a[0],b[0])-p)/C);cx<=Math.floor((Math.max(a[0],b[0])+p)/C);cx++)for(let cz=Math.floor((Math.min(a[1],b[1])-p)/C);cz<=Math.floor((Math.max(a[1],b[1])+p)/C);cz++)put(cx+'/'+cz,s);}}
+      const gapTo=(x,z)=>{let d=99;for(const s of near.get(Math.floor(x/C)+'/'+Math.floor(z/C))||[]){const t=clamp(((x-s[0])*s[2]+(z-s[1])*s[3])/(s[2]*s[2]+s[3]*s[3]||1),0,1);d=Math.min(d,Math.hypot(x-s[0]-s[2]*t,z-s[1]-s[3]*t)-s[4]);}return d;};
+      HY.profile(g.hydro,world.height,gapTo);
       for(const R of g.hydro.reaches)for(let i=1;i<R.x.length;i++){if(!(R.open[i-1]>0||R.open[i]>0))continue;
         const x=R.x[i-1],z=R.z[i-1],u=R.x[i],v=R.z[i],dx=u-x,dz=v-z,half=(R.half[i-1]+R.half[i])/2,pad=half+8,l=Math.hypot(dx,dz)||1;
         streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK?RK.section(half*2,R.lev[i]<.6):null,ux:dx/l,uz:dz/l,
@@ -405,10 +411,10 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /** What lies on a street of the city, by its link: for whoever splashes through it. */
     const marksOn=link=>{const q=streetRoads.find(q=>q.link===link);return q&&SM?marksOf(q):[];};
     function streetChunk(ci,cj,size){
-      const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[],marks=[];
+      const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[],marks=[],pits=[];
       const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
-      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27],blue:[.1,.27,.56]};
+      const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27],blue:[.1,.27,.56],soil:[.17,.125,.085],mulch:[.27,.17,.1],stone:[.6,.585,.55],stoneSide:[.43,.42,.4]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
       // A painted rectangle along the street: from s0 to s1 along it, from o0 to o1 across it (right +).
       const stripe=(q,s0,s1,o0,o1,col)=>{
@@ -473,7 +479,17 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           if(prev){const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}prev=cur;
         }
       }
-      return {slab:new Float32Array(slab),paint:new Float32Array(paint),marks:new Float32Array(marks)};
+      // (4.7.2) TREE PITS. A tree that stands in paving stands in a bed of its own: open soil with a stone kerb round it,
+      // round on a sidewalk, square in the middle of town. No tree grows straight out of the concrete.
+      for(let i=Math.floor(X0/6)-1;i<=Math.floor(X1/6);i++)for(let j=Math.floor(Z0/6)-1;j<=Math.floor(Z1/6);j++){
+        const t=tree(i,j);if(!t||t.shrub||!(t.x>=X0&&t.x<X1&&t.z>=Z0&&t.z<Z1)||!pitAt(t))continue;
+        const sq=/centre|market|civic/.test(district(t.x,t.z)),n=sq?4:10,r=sq?1.25:1.05,w=.16,up=.07,spin=sq?Math.PI/4+Math.round(mix(i,j,71)*3)*.26:mix(i,j,71),y=sample(t.x,t.z,a0).renderY+.03;
+        const at=(k,rad,h)=>{const an=spin+k/n*Math.PI*2,px=t.x+Math.sin(an)*rad,pz=t.z+Math.cos(an)*rad;return [px,sample(px,pz,a0).renderY+.03+h,pz];},soil=mix(i,j,72)<.3?'mulch':'soil';
+        const road=paint.length;for(let k=0;k<n;k++){dab([[t.x,y+.025,t.z],at(k,r,.012),at(k+1,r,.012),[t.x,y+.025,t.z]],soil);
+          dab([at(k,r,up),at(k+1,r,up),at(k+1,r+w,up),at(k,r+w,up)],'stone');dab([at(k,r+w,up),at(k+1,r+w,up),at(k+1,r+w,-.03),at(k,r+w,-.03)],'stoneSide');dab([at(k,r,.012),at(k+1,r,.012),at(k+1,r,up),at(k,r,up)],'stoneSide');}
+        for(let k=road;k<paint.length;k++)pits.push(paint[k]);paint.length=road; // kept apart from the paint of the road: drawn with it
+      }
+      return {slab:new Float32Array(slab),paint:new Float32Array(paint),marks:new Float32Array(marks),pits:new Float32Array(pits)};
     }
     /** The paint of a street by the rules of its junctions (roaddetail.js): its lines up to where it is crossed, in one beat from street to street; the zebra;
      *  a bar where one stops, teeth where one gives way, nothing where one has the way; arrows on the wide ones; and the marks of its age. */
@@ -553,6 +569,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     // Paved ground between the buildings: islandflight.js urbanOverlay's.
     const paved2=new Set(['centre','market','port','industrial','civic']),paved1=(g.city?.blocks||[]).filter(b=>b.district!=='park'&&b.district!=='residential'),lots=g.city?.activity?.lots||[];
     const hardscape=(x,z)=>!!g.city&&(paved2.has(district(x,z))||paved1.some(b=>x>b.west-5&&x<b.east+5&&z>b.north-5&&z<b.south+5)||lots.some(l=>Math.abs(x-l.x)<l.side/2&&Math.abs(z-l.z)<l.side/2));
+    /** (4.7.2) Whether a tree stands in paving, and so in a pit of its own (streetChunk): in a paved district, or in the sidewalk. */
+    const pitAt=t=>!!g.city&&(hardscape(t.x,t.z)||!!t.street&&edge(roads,t.x,t.z)<WALK_BACK+.7);
     /** A sapling or a shrub between the trees, or null: a lattice of its own, half a cell off the trees'. */
     function sapling(i,j){
       const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
@@ -830,7 +848,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const S={get freeway(){return place?null:g.freeway||null;},get inside(){return place;},
       /** Into a place under a roof, or under the ground: from here on that is all there is to stand on and to walk into. null: out again. */
       enter(P){if(kept){Object.assign(S,kept);kept=null;}place=P||null;if(place){kept={};for(const k in INDOORS){kept[k]=S[k];S[k]=INDOORS[k];}}return place;},
-      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,ramp,rampHit,blocksNear:(x,z)=>homes.get(x,z)||[],tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2,hydro:g.hydro||null};
+      relay,marksOn,streetChunk,pitAt,streets:streetRoads.length,sample,blocked,wallHit,touch,ramp,rampHit,blocksNear:(x,z)=>homes.get(x,z)||[],tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2,hydro:g.hydro||null};
     return S;
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a

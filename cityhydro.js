@@ -27,7 +27,7 @@
  *       through), g.next, g.streams (the cells of open channel), g.biome (marsh at the margins, wet meadow and thicket by a stream)
  *       a reach: { x, z, half, area, open, s (m along), lev, fill, riffle, speed (after profile), from, to: { sea | lake: id | reach: id }, order }
  *       a lake:  { id, level, cells, area (m²), x, z, depth (deepest, m), pond (dug) | natural, outlet: { x, z, area } | null }
- *   OzoneCityHydro.profile(hy, height(x, z))   the levels, from the ground as drawn; lay() does it once from the grid, the explorer again
+ *   OzoneCityHydro.profile(hy, height(x, z), gap?(x, z))   the levels (cut down towards a street where gap gives the metres to one), from the ground as drawn; lay() does it once from the grid, the explorer again
  *   OzoneCityHydro.flood(S, n, outlet) → { filled, parent, order }       route(filled, parent, order, n, cell, outlet) → { next, area }
  *   OzoneCityHydro.culverts(hy, gap(x, z)) → where a stream goes under a street, both ends      headwall(M, hy, q)   one of them, as a shape (cityworks.js maker)
  *   OzoneCityHydro.calm(hy, x, z) → 0..1      how much of the country's roughness the ground keeps here (none at a lake's edge)
@@ -37,6 +37,8 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
   const hash = (a, b, c) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x846ca68b); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
   const THRESHOLD = 60000, OUTLET = 5000, STEP = 2.5, WET = .12; // m² draining to where a stream begins; the same below a lake; a reach's points; the least water that is a lake, m
+  /** How far under a street's level the water of a stream half as wide as `half` lies where it goes under: its pipe (headwall) and .3 m over it. */
+  const ENTRENCH = (half) => 2 * clamp(.3 + .42 * half, .42, .85) + .2, APPROACH = 30;
   const halfOf = (area) => .55 + 1.1 * Math.sqrt(area / 1e6); // as island.js: half a stream's bed, m
   const NB = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
@@ -217,12 +219,14 @@
   }
 
   /** The water's level along every reach, from the ground as height(x, z) gives it: never rising downstream, level in the pools, falling at the riffles. */
-  function profile(hy, height) {
+  function profile(hy, height, gap) {
     const { reaches, lakes } = hy, lakeOf = new Map(lakes.map((L) => [L.id, L])), into = reaches.map(() => Infinity), sorted = reaches.slice().sort((a, b) => a.order - b.order);
     for (const R of sorted) {
       const m = R.x.length, lev = R.lev, base = R.to.lake ? lakeOf.get(R.to.lake).level : R.to.water ? R.to.level : R.to.sea ? 0 : -Infinity, nat = new Float32Array(m);
       for (let i = 0; i < m; i++) { const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1), dx = R.x[b] - R.x[a], dz = R.z[b] - R.z[a], l = Math.hypot(dx, dz) || 1, w = R.half[i], px = -dz / l * w, pz = dx / l * w;
-        const bank = Math.min(height(R.x[i], R.z[i]), height(R.x[i] + px, R.z[i] + pz), height(R.x[i] - px, R.z[i] - pz)); R.bank[i] = bank; nat[i] = bank - (.26 + .1 * w); } // the water lies this far below the lower bank
+        const bank = Math.min(height(R.x[i], R.z[i]), height(R.x[i] + px, R.z[i] + pz), height(R.x[i] - px, R.z[i] - pz)); R.bank[i] = bank; let low = .26 + .1 * w; // the water lies this far below the lower bank
+        // (4.7.2) Towards a street it is cut down, to go under it: the crown of the pipe, and a cover over it, below the road. gap(x, z): metres to a street's edge.
+        if (gap) { const gp = gap(R.x[i], R.z[i]); if (gp < APPROACH) low += (ENTRENCH(w) - low) * (1 - sstep(2, APPROACH, gp)); if (R.open[i] < 1) low = Math.max(low, low + (ENTRENCH(w) - low) * (1 - R.open[i])); } nat[i] = bank - low; } // and so it is at any other mouth of a pipe
       let top = R.from.lake ? lakeOf.get(R.from.lake).level : Math.min(nat[0], into[R.id]);
       // Out of a lake the water stands at the lake's level as far as its rim: the crest of the first riffle is what holds the lake.
       for (let i = 0; i < m; i++) { if (!(R.from.lake && R.s[i] < hy.cell * 1.7 && (R.bank[i] > top - .13 || hy.lakeAt(R.x[i], R.z[i])))) top = Math.min(top, nat[i]); lev[i] = Math.max(top, base); }
@@ -247,6 +251,10 @@
   function culverts(hy, gap, at = 3.5) {
     const out = []; for (const R of hy.reaches) { let last = -1e9, g0 = gap(R.x[0], R.z[0]); for (let i = 1; i < R.x.length; i++) { const g1 = gap(R.x[i], R.z[i]), a = g0; g0 = g1; if (!(R.open[i] > .5 && R.open[i - 1] > .5) || (a - at) * (g1 - at) >= 0 || Math.abs(g1 - a) < .8 || R.s[i] - last < 5) continue;
       const t = (at - a) / (g1 - a), e = g1 > a ? 1 : -1, dx = R.x[i] - R.x[i - 1], dz = R.z[i] - R.z[i - 1], l = Math.hypot(dx, dz) || 1; last = R.s[i]; out.push({ x: R.x[i - 1] + dx * t, z: R.z[i - 1] + dz * t, dx: e * dx / l, dz: e * dz / l, reach: R.id, i, t }); } }
+    // (4.7.2) And wherever else the open water stops or starts (under a house, at the edge of a paved district): no stream ends at nothing. portal: true.
+    for (const R of hy.reaches) for (let i = 1; i < R.x.length; i++) { const a = R.open[i - 1], b = R.open[i]; if ((a > .5) === (b > .5)) continue;
+      const t = clamp((.5 - a) / (b - a), 0, 1), dx = R.x[i] - R.x[i - 1], dz = R.z[i] - R.z[i - 1], l = Math.hypot(dx, dz) || 1, e = b > a ? 1 : -1, x = R.x[i - 1] + dx * t, z = R.z[i - 1] + dz * t;
+      if (!out.some((q) => Math.hypot(q.x - x, q.z - z) < 7)) out.push({ x, z, dx: e * dx / l, dz: e * dz / l, reach: R.id, i, t, portal: true }); }
     return out;
   }
   /** A culvert's end, into a maker of cityworks.js: a concrete headwall across the stream with the pipe's mouth in it, two wing walls and an apron under the water.
@@ -260,5 +268,5 @@
   }
   /** How rough the country's ground may be at (x, z): 0 at a lake and its shore, 1 from 34 m off. */
   function calm(hy, x, z) { const { n, span, cell, calm: C } = hy, i = clamp((x + span / 2) / cell, 0, n - 1.0001), j = clamp((z + span / 2) / cell, 0, n - 1.0001), a = Math.floor(i), b = Math.floor(j), u = i - a, v = j - b, k = b * n + a; return ((C[k] * (1 - u) + C[k + 1] * u) * (1 - v) + (C[k + n] * (1 - u) + C[k + n + 1] * u) * v) / 255; }
-  return { THRESHOLD, OUTLET, STEP, halfOf, flood, route, lay, profile, calm, culverts, headwall };
+  return { THRESHOLD, OUTLET, STEP, halfOf, flood, route, lay, profile, calm, culverts, headwall, ENTRENCH, APPROACH };
 });

@@ -3074,7 +3074,7 @@
       s.lod=root.OzoneStream?Math.max(.75,Math.min(1.25,root.OzoneStream.scaleDistance(1,FOV_Y,canvas.clientHeight||1000,FOV_Y,1000))):1;
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       // The hour, for the street life's daily rhythm: the chosen look's, else the Studio's (app.js S.hour).
-      {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
+      {const look=skySelect.value&&AM?AM.byId(skySelect.value):null;s.hour=s.sky&&Number.isFinite(s.sky.hour)?s.sky.hour:look&&Number.isFinite(look.hour)?look.hour:typeof S!=='undefined'&&Number.isFinite(S.hour)?S.hour:12;}
       orbitTick(Math.min(dt,.1));
       if(render.collide)render.collide(ctl,dt);
       if(play?.figure&&s.mode==='walk')render.poseWalker?.(s,time);
@@ -3113,7 +3113,7 @@
             Math.hypot(s.x-soundPos.x,s.z-soundPos.z)*1000/Math.max(1,time-soundPos.time):Math.abs(s.speed);
           soundPos={x:s.x,z:s.z,time};
           const sky=skySelect.value&&AM?AM.byId(skySelect.value):null,F=s.felt?.cmd,on=sound.state.started&&sound.state.on&&!sound.state.muted;
-          sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:sky?.hour,sky:sky?.id,cover:sky?.params?.cover,wind:Math.min(1,.15+(sky?.params?.cloudSpeed??6)/26),
+          sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:Number.isFinite(s.hour)?s.hour:sky?.hour,sky:sky?.id,cover:sky?.params?.cover,wind:Math.min(1,.15+(sky?.params?.cloudSpeed??6)/26),
             biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
             hard:!!s.aloft||a.kerb>0||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
             slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!(s.fall||s.board),

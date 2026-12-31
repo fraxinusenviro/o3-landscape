@@ -364,3 +364,12 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 :is(.talking,.racing,.pc-paused,.indoors) :is(.pc-sk,.pc-skate){visibility:hidden}.fighting :is(.pc-sk,.pc-skate){visibility:hidden!important}
 @media(pointer:fine){.is-trip .pc-sk{width:54px;height:54px;font-size:12px}.is-trip .pc-sk-board{right:var(--r);bottom:112px;width:54px;height:54px}.is-trip .pc-sk-grab{right:calc(var(--r) + 84px);bottom:30px}.is-trip .pc-sk-flip{right:calc(var(--r) + 146px);bottom:30px}.is-trip .pc-sk-shove{right:calc(var(--r) + 208px);bottom:30px}}
 @media(max-height:510px){.pc-skate{bottom:96px}.pc-skate b{font-size:20px}.is-trip .pc-sk{width:56px;height:56px}.is-trip .pc-sk-board{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 104px)}.is-trip .pc-sk-flip{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:18px}.is-trip .pc-sk-shove{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:84px}.is-trip .pc-sk-grab{bottom:18px}}
+
+/* (4.7.1) The hour and the weather, side by side under the score: the clock is pressed for night or day; the line under it is how far through the day, or the night, it is. */
+.is-trip .pc-sky{position:absolute;z-index:3;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+.is-trip .pc-sky .pc-wx{position:relative;left:auto;top:auto;transform:none}
+.pc-clock{overflow:hidden;font-variant-numeric:tabular-nums}.pc-clock i{display:none;line-height:0}.pc-clock:is([data-k=day],[data-k=dawn],[data-k=dusk]) .sun,.pc-clock[data-k=night] .moon{display:block}
+.pc-clock[data-k=day]{color:#ffe9a8}.pc-clock:is([data-k=dawn],[data-k=dusk]){color:#ffb37a}.pc-clock[data-k=night]{color:#b9c6ff}
+.pc-clock b{position:absolute;left:0;bottom:0;height:2px;background:currentColor;opacity:.7}
+:is(.talking,.racing,.pc-paused) .pc-sky{visibility:hidden}
+@media(max-height:510px){.is-trip .pc-sky{top:50px}}

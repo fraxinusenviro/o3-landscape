@@ -4,7 +4,7 @@
  * dry grass, a ground-floor window), and a car after a hard enough crash;
  * it spreads to what stands near and down the wind, the rain holds it down, a broken hydrant puts it out, and so does the engine that comes.
  *   const E = PigeonElements.create(o)   o: what play.js lends it: { g, seed, movers, rnd, el, y, note, pay, saved, s, render, surface, busy, push }
- *   E.tick(dt, inside) · E.key(e) → taken (T: set light to what is before you; Y: hold another weather, for a look at it) · E.attach(d) ·
+ *   E.tick(dt, inside) · E.key(e) → taken (T: set light to what is before you; Y: hold another weather, for a look at it; U: night, or day) · E.attach(d) ·
  *   E.light() · E.next() · E.hits(list, by) · E.pack() → what is saved · E.reset() · E.w (the weather now), E.G (the ground), E.fire
  *   PigeonElements.approach(roads, x, z) → the way an engine comes to a place along the nearest street; price(kind, how); CYCLE: pure, tested */
 (function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(root, node ? require('../../weather.js') : root.OzoneWeather, node ? require('../../fire.js') : root.OzoneFire, node ? require('../../weatherfx.js') : root.OzoneWeatherFx, node ? require('../../cityworks.js') : root.OzoneCityWorks, node ? require('../../buildings.js') : root.OzoneBuildings); if (node) module.exports = api; else root.PigeonElements = api; })(typeof self === 'object' ? self : this, function (root, WX, FR, WF, WK, BK) {
@@ -12,6 +12,20 @@
   const TAU = Math.PI * 2, K = BK.SKIN, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
   /** What a debug key holds the weather at, in turn; null: as it comes. */
   const CYCLE = [null, 'rain', 'storm', 'fog', 'snow', 'overcast', 'clear'];
+  /* THE CLOCK (4.7.1). The day goes by: an hour of it in a minute, so a day and a night in twenty-four. It can be stopped, and turned at once to
+   * night or to day, which it does by running the hours through in a few seconds. c: { h (0–24), run, to (the hour it is being turned to, or null) }. */
+  const DAY = 1 / 60, SWEEP = 2.4, DAWN = 6, DUSK = 19.5;
+  const sunUp = (h) => h >= DAWN && h < DUSK;
+  /** c after dt seconds → whether it is still being turned. */
+  function advance(c, dt) {
+    if (c.to != null) { const left = ((c.to - c.h) % 24 + 24) % 24, d = SWEEP * dt; if (d >= left) { c.h = c.to; c.to = null; } else c.h = (c.h + d) % 24; return c.to != null; }
+    if (c.run) c.h = (c.h + DAY * dt) % 24; return false;
+  }
+  /** What the clock's face says at h: { text '14:05', k: 'dawn' | 'day' | 'dusk' | 'night', part: how far through the day or the night 0–1 }. */
+  function face(h) {
+    h = ((h % 24) + 24) % 24; const m = Math.floor(h * 60 + 1e-6), text = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), d = sunUp(h);
+    return { text, k: h >= DAWN - 1 && h < DAWN + 1.5 ? 'dawn' : h >= DUSK - 1.5 && h < DUSK + 1 ? 'dusk' : d ? 'day' : 'night', part: d ? (h - DAWN) / (DUSK - DAWN) : ((h - DUSK + 24) % 24) / (24 - DUSK + DAWN) };
+  }
   /** What setting light to a thing pays (score.js: mayhem), and what its catching from another pays: half. */
   const PRICE = { grass: 10, litter: 10, bags: 20, planter: 20, bin: 30, wheelie: 30, newsbox: 30, crate: 30, fence: 30, bench: 40, picnic: 40, pallets: 40, drum: 40, lumber: 50, junk: 50, tyres: 60, tree: 60, dumpster: 70, shed: 90, window: 100, car: 150 };
   const NAME = { grass: 'Dry grass', litter: 'Litter', bags: 'Garbage', planter: 'Planter', bin: 'Litter bin', wheelie: 'Wheelie bin', newsbox: 'News box', crate: 'Crate', fence: 'Fence', bench: 'Bench', picnic: 'Picnic table', pallets: 'Pallets', drum: 'Drum', lumber: 'Lumber', junk: 'Junk', tyres: 'Tyres', tree: 'Tree', dumpster: 'Dumpster', shed: 'Shed', window: 'Window', car: 'Car' };
@@ -54,11 +68,11 @@
   function create(o) {
     const { g, movers, rnd, note, pay } = o, seed = o.seed || 1, A = () => root.OzoneAudio, sound = (n, q) => { const a = A(); if (a && a.effect) a.effect(n, q); }, calm = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion:reduce)').matches);
     const add = (m) => { movers.push(m); return m; }, drop = (m) => { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); };
-    const fire = FR.create({ rnd }), G = WX.ground(), E = { t: o.saved && o.saved.t || 0, hold: o.saved && CYCLE.includes(o.saved.hold) ? o.saved.hold : null, w: WX.at(seed, 0), G, fire, tick, key, attach, reset, pack, hits, light, next, CYCLE };
+    const fire = FR.create({ rnd }), G = WX.ground(), E = { clock: { h: o.saved && Number.isFinite(o.saved.hour) ? o.saved.hour : null, run: !(o.saved && o.saved.run === false), to: null }, flip, pause, t: o.saved && o.saved.t || 0, hold: o.saved && CYCLE.includes(o.saved.hold) ? o.saved.hold : null, w: WX.at(seed, 0), G, fire, tick, key, attach, reset, pack, hits, light, next, CYCLE };
     // What the picture is given of it (islandflight.js render.weather; weatherfx.js draws the rest): kept, and changed each frame.
     const R = { amount: 0, snow: false, fall: [0, -8, 0], vel: [0, 0, 0], centre: [0, 0, 0] }, V = { wet: 0, puddle: 0, snow: 0, raining: 0, blow: 1.1, lights: new Float32Array(12), sound: { rain: 0, wind: .3 }, rain: null, fires: fire.fires, scars: fire.scars, wind: [0, 0], hose: null, rainbow: null, bolt: null };
     const HOSE = { from: [0, 0, 0], to: [0, 0, 0] }, BOW = { k: 0, sun: [0, 1, 0] }, BOLT = { x: 0, y: 0, z: 0, k: 0, seed: 0, high: 900 }, jets = [], env = { wind: V.wind, rain: 0, wet: 0, fuels: null, jets, base: null };
-    let U = null, hk = E.hold ? 1 : 0, held = E.hold, struck = -1, skyOn = false, skyAsk = null, wrapped = null, wrapOf = null, eye = null, thin = 1, hot = 0, pop = 0, lit = 0, told = 0, cars = 0, crash = 0, tried = -9, mine = null, keep = null, grass = 0, hour0 = null, flee = 0, coverAt = null, pending = null, row = 0, under = false;
+    let skyH = null, U = null, hk = E.hold ? 1 : 0, held = E.hold, struck = -1, skyOn = false, skyAsk = null, wrapped = null, wrapOf = null, eye = null, thin = 1, hot = 0, pop = 0, lit = 0, told = 0, cars = 0, crash = 0, tried = -9, mine = null, keep = null, grass = 0, hour0 = null, flee = 0, coverAt = null, pending = null, row = 0, under = false;
     const N = 44, SIZE = 55, map = new Float32Array(N * N), next_ = new Float32Array(N * N), probe = {};
     const remains = [], brollies = MESH.umbrella.map((m, i) => []), luck = new WeakMap(), ids = new WeakMap(), near_ = new WeakMap(); let idn = 0, truck = null, path = null;
     const idOf = (q) => { let k = ids.get(q); if (!k) ids.set(q, k = ++idn); return k; };
@@ -68,8 +82,8 @@
       const s = o.s, AM = root.OzoneAtmosphere; if (!s || !AM || !s.skyAt) return;
       // A game may ask for the same sky at another hour (strange.js); the weather is laid over whatever hour that is.
       if (wrapOf !== s) { wrapOf = s; const own = s.skyAt; wrapped = own; s.skyAt = (h) => { skyAsk = h; own(h); }; }
-      const base = () => { if (s.sky !== mine) keep = s.sky; s.sky = null; wrapped(skyAsk); if (!s.sky) s.sky = keep; return s.sky; };
-      const L = WX.sky(w); if (!L.length && fl <= 0) { if (skyOn) { skyOn = false; base(); } if (s.sky) { s.sky.windDir = w.wind.dir; s.sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); } return; }
+      const ask = skyAsk != null ? skyAsk : E.clock.h, base = () => { if (s.sky !== mine) keep = s.sky; s.sky = null; wrapped(ask); if (!s.sky) s.sky = keep; skyH = ask; return s.sky; }; // a game's own hour first (strange.js), else the clock's
+      const L = WX.sky(w); if (!L.length && fl <= 0) { if (skyOn) { skyOn = false; base(); } else if (ask != null && (skyH == null || Math.abs(ask - skyH) > .012)) base(); /* the plain sky, as the hours go */ if (s.sky) { s.sky.windDir = w.wind.dir; s.sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); } return; }
       skyOn = true; let sky = base(); if (!sky) return; const moon = root.nightMoon && root.nightMoon(.5), x = { flash: fl, glow: moon ? moon.glow ?? .55 : .55, moonOff: !!(moon && moon.off), moonGain: moon ? moon.gain ?? 1 : 1 };
       for (const [id, k, p] of L) { const to = AM.compute(id, p, sky.hour, x); if (to) sky = AM.blend(sky, to, k); }
       sky.windDir = w.wind.dir; sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); sky.lightning = 0; if (fl > 0) sky.flash = fl; s.sky = mine = sky;
@@ -180,6 +194,7 @@
       // A weather that is held comes on over a few seconds and lets go as slowly.
       if (E.hold) held = E.hold; hk = clamp(hk + (E.hold ? dt : -dt) / 5, 0, 1); if (!E.hold && hk <= 0) held = null;
       if (hour0 == null) hour0 = Number.isFinite(s.hour) ? s.hour : 12; // fog is a thing of the morning the city began in
+      if (E.clock.h == null) E.clock.h = hour0; advance(E.clock, dt); // (4.7.1) the day goes by
       const w = E.w = WX.at(seed, E.t, { hour: hour0, hold: held, k: hk }), sky = s.sky; WX.soak(G, w, dt, sky && sky.day != null ? sky.day : 1);
       // Lightning: the sky is lit at once; the thunder comes when the sound has had the time, the nearer the louder.
       let fl = 0; const st = WX.strike(seed, E.t, w.storm); if (st && st.n !== struck && E.t - st.t < 1) { struck = st.n; sound('thunder', { delay: st.delay, gain: clamp(1.15 - st.dist / 4800, .25, 1) * (inside ? .5 : 1) }); if (eye && !calm() && st.dist < 3200) { BOLT.x = eye[0] + Math.sin(st.bearing) * st.dist * .7; BOLT.z = eye[2] - Math.cos(st.bearing) * st.dist * .7; BOLT.y = o.y(BOLT.x, BOLT.z); BOLT.seed = st.n % 97; BOLT.t = .22; } }
@@ -197,21 +212,28 @@
       if (!inside) { fireTick(dt, w); folkTick(dt, w); if (crash > 0) { crash -= dt; if (crash <= 0) crashed(); } }
       if (eye) fire.lights(eye[0], eye[2], 3, V.lights); rd.weather = V; paint(w);
     }
-    function next() { E.hold = CYCLE[(CYCLE.indexOf(E.hold) + 1) % CYCLE.length]; note(E.hold ? 'The weather is held: ' + WX.KINDS[E.hold].label.toLowerCase() + '. (Y for the next; it comes on in a few seconds.)' : 'The weather is its own again.'); return true; }
-    function key(e) { if (o.busy) return false; if (e.code === 'KeyT') return light(); if (e.code === 'KeyY') return next(); return false; }
-    function paint(w) { if (!U) return; const t = w.label + (E.hold ? ' · held' : ''); if (U.t !== t) { U.t = t; U.label.textContent = t; U.wx.dataset.k = w.storm > .4 ? 'storm' : w.snow > .15 ? 'snow' : w.rain > .04 ? 'rain' : w.fog > .45 ? 'fog' : w.cover > .55 ? 'cloud' : 'clear'; } const on = !!(o.s && o.s.mode === 'walk' && !E.inside); if (U.fire.hidden === on) U.fire.hidden = !on; }
+    function next(to) { E.hold = to !== undefined ? to : CYCLE[(CYCLE.indexOf(E.hold) + 1) % CYCLE.length]; note(E.hold ? 'The weather is held: ' + WX.KINDS[E.hold].label.toLowerCase() + '. (Y for the next; it comes on in a few seconds.)' : 'The weather is the game’s to decide again.'); return true; }
+    /** To night, or to day: the hours run through in a few seconds. */
+    function flip() { const c = E.clock; if (c.h == null) return false; const day = sunUp(c.to != null ? c.to : c.h); c.to = day ? 22 : 10; note(day ? 'Night falls.' : 'Day breaks.'); return true; }
+    /** The clock stopped, or going again. */
+    function pause(on) { E.clock.run = on === undefined ? !E.clock.run : !on; return !E.clock.run; }
+    function key(e) { if (o.busy) return false; if (e.code === 'KeyT') return light(); if (e.code === 'KeyY') return next(); if (e.code === 'KeyU') return flip(); return false; }
+    function paint(w) { if (!U) return; const F = face(E.clock.h == null ? 12 : E.clock.h), ft = F.text + (E.clock.run || E.clock.to != null ? '' : ' · stopped'); if (U.ft !== ft) { U.ft = ft; U.time.textContent = ft; } if (U.fk !== F.k) { U.fk = F.k; U.clock.dataset.k = F.k; U.clock.title = (F.k === 'night' ? 'Night' : F.k === 'dawn' ? 'Dawn' : F.k === 'dusk' ? 'Dusk' : 'Day') + '. Press for ' + (F.k === 'night' ? 'day' : 'night') + ' (U)'; } const pt = Math.round(F.part * 100); if (U.pt !== pt) { U.pt = pt; U.bar.style.width = pt + '%'; }
+      const t = w.label + (E.hold ? ' · held' : ' · auto'); if (U.t !== t) { U.t = t; U.label.textContent = t; U.wx.dataset.k = w.storm > .4 ? 'storm' : w.snow > .15 ? 'snow' : w.rain > .04 ? 'rain' : w.fog > .45 ? 'fog' : w.cover > .55 ? 'cloud' : 'clear'; } const on = !!(o.s && o.s.mode === 'walk' && !E.inside); if (U.fire.hidden === on) U.fire.hidden = !on; }
     function attach(d) {
       const el = o.el, icon = (p) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + p + '"/></svg>'; U = { t: '' };
       const b = U.wx = el('button', 'pc-wx'); b.type = 'button'; b.title = 'The weather. Press to hold another, for a look at it (Y)'; b.innerHTML = icon('M7 18a4.500 4.500 0 0 1-.500-8.970A6 6 0 0 1 18 10.500a3.800 3.800 0 0 1-.500 7.500zM9 21l1-2M13 21l1-2'); U.label = el('span', '', ''); b.append(U.label); b.onclick = () => { next(); d.querySelector('.scene')?.focus({ preventScroll: true }); };
       const f = U.fire = el('button', 'pc-fire'); f.type = 'button'; f.title = 'Set light to what is in front of you (T)'; f.innerHTML = icon('M12 3c1 3.500 4.500 5 4.500 9.500a4.500 4.500 0 0 1-9 0c0-2 1-3 1.500-4.500 1 1 1.500 2 1.500 3 1-1.500 1.500-4.500 1.500-8z'); f.append(el('span', '', 'Light')); f.addEventListener('pointerdown', (e) => { e.preventDefault(); light(); }); f.onclick = (e) => { if (!e.detail) light(); };
-      d.append(b, f);
+      const SUN = 'M12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M19.100 4.900l-1.800 1.800M6.700 17.300l-1.800 1.800', MOON = 'M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z';
+      const c = U.clock = el('button', 'pc-wx pc-clock'); c.type = 'button'; c.innerHTML = '<i class="sun">' + icon(SUN) + '</i><i class="moon">' + icon(MOON) + '</i>'; U.time = el('span', '', ''); U.bar = el('b', '', ''); c.append(U.time, U.bar); c.onclick = () => { flip(); d.querySelector('.scene')?.focus({ preventScroll: true }); };
+      const row = el('div', 'pc-sky'); row.append(c, b); d.append(row, f); // (4.7.1) the hour, and the weather beside it
     }
-    function pack() { return { t: Math.round(E.t), hold: E.hold }; }
+    function pack() { return { t: Math.round(E.t), hold: E.hold, hour: E.clock.h == null ? undefined : +(E.clock.to != null ? E.clock.to : E.clock.h).toFixed(2), run: E.clock.run }; }
     function reset() {
       fire.clear(); for (const m of remains) drop(m); remains.length = 0; for (const L of brollies) { for (const m of L) drop(m); L.length = 0; } if (truck) { drop(truck); truck = null; } path = null;
       const s = o.s, rd = o.render; if (s) { s.gripK = 1; if (skyOn && wrapped) { skyOn = false; if (s.sky === mine) { s.sky = null; wrapped(skyAsk); if (!s.sky) s.sky = keep; } } } if (rd) { if (rd.life && rd.life.update) rd.life.update.thin = 1; rd.weather = null; }
     }
     return E;
   }
-  return { create, approach, price, PRICE, NAME, CYCLE, MESH };
+  return { create, approach, price, PRICE, NAME, CYCLE, MESH, advance, face, DAY };
 });

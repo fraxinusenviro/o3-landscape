@@ -393,7 +393,7 @@
     const skate = root.OzoneSkate ? root.OzoneSkate.create({ el, pay, note, movers, audio: A, get s() { return s; }, get render() { return render; }, get surface() { return surface; }, get busy() { return !!(over || quiet || atlas.isOpen || racing && racing.on || titled || d && d.classList.contains('talking') || brawl && brawl.on || doors && doors.place); } }) : null;
     if (skate) { const frame = hooks.frame, key = hooks.key, tips = hooks.tips; let put = false; hooks.skate = skate;
       hooks.frame = (dt, st, r) => { frame(dt, st, r); if (!UI) return; if (!put) { put = true; skate.attach(d); } if (dt > 0) skate.tick(dt); };
-      hooks.key = (e) => (skate.on && skate.key(e)) || key(e) || skate.key(e); hooks.tips = (m) => (m === 'walk' && skate.on ? skate.tips : tips(m) + (m === 'walk' ? ' · B skateboard' : '')); }
+      hooks.key = (e) => (skate.on && skate.key(e)) || key(e) || skate.key(e); hooks.tips = (m) => (m === 'walk' && skate.on ? skate.tips : tips(m) + (m === 'walk' ? ' · B skateboard · U night or day' : '')); }
     /** Cars that somebody drives here (a chase, the freeway's traffic), among all that is on the road (cityactivity.js sent). One that is struck is no longer theirs. */
     const riders = new Map(); function share(list) { const sent = render.life.sent, was = riders.get(list) || new Set(); for (let i = list.length; i--;) if (was.has(list[i]) && !sent.includes(list[i])) list.splice(i, 1); return () => { for (let i = sent.length; i--;) if (was.has(sent[i]) && !list.includes(sent[i])) sent.splice(i, 1); for (const c of list) if (!sent.includes(c)) sent.push(c); riders.set(list, new Set(list)); }; }
     function traffic(dt) {

@@ -4,6 +4,15 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.7.1: the day goes by
+
+- **A clock.** Time passes in Pigeon City: an hour in a minute, so a day and a night in twenty-four. The sky, the lamps, the lit windows, who is
+  about, the wild things, the sounds and the music all go by it. It is kept in a saved game.
+- **On the screen**, beside the weather: the hour, a sun or a moon, and a line that fills as the day (or the night) wears on. Press it, or U, for
+  night or for day: the hours run through to it in a few seconds.
+- **The weather says whose it is**: "auto" while the game decides it, "held" while one is kept. In the menu: Weather: the game decides / held, and
+  Time: passes / stands still.
+
 ## 4.7.0: Pigeon City gets weather, water, wild things, a skateboard, a soundtrack and a great deal to look at
 
 - **A soundtrack** (`music.js`). There was none. Music is now written as it is played, with no files: each city has its own key and chords, and what is

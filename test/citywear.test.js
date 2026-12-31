@@ -10,8 +10,8 @@ const at = { y: () => 0, foot: () => 0 }, count = (P, k) => P.props.filter((q) =
 
 test('the setting: none of it at 0, more the higher; it rides in the city’s id, and a city from before it opens', () => {
   const none = make('industrial', 0), some = make('industrial', 35), most = make('industrial', 100);
-  for (const k of W.WORN) if (k !== 'roofboard') assert.equal(count(none.P, k), 0, k);
-  assert.ok(none.g.buildings.every((b) => !b.derelict)); assert.equal(none.P.residents.length + none.P.camps.length, 0);
+  for (const k of W.WORN) if (k !== 'roofboard' && !require('../citywear.js').EVERYDAY.includes(k)) assert.equal(count(none.P, k), 0, k);
+  assert.ok(none.g.buildings.every((b) => !b.derelict)); assert.equal(none.P.residents.filter((q) => q.role).length + none.P.camps.length, 0); assert.ok(none.P.residents.every((q) => q.pose !== 'beg' && q.pose !== 'out'));
   for (const k of ['litter', 'graffiti', 'bags', 'dump']) assert.ok(count(some.P, k) > 5 && count(most.P, k) > count(some.P, k) * 1.4, k);
   const empty = (c) => c.g.buildings.filter((b) => b.derelict).length / c.g.buildings.length; assert.ok(empty(some) > .01 && empty(some) < .12 && empty(most) > empty(some)); assert.ok(some.g.buildings.some((b) => b.derelict === 2));
   assert.ok(some.P.camps.length && some.P.residents.some((r) => r.role === 'camp') && some.P.residents.some((r) => r.role === 'street'));
@@ -54,7 +54,7 @@ test('pigeons go up together when someone comes too close, and come down again s
   assert.ok(Math.hypot(g.at[0] - eye[0], g.at[1] - eye[2]) > 12); assert.ok(g.birds.filter((b) => b.state === 'ground').length > g.birds.length * .7); assert.ok(F.birds.every((b) => b.p.every(Number.isFinite))); assert.ok(FX.birdMesh().every(Number.isFinite));
 });
 test('those who live outdoors stay where they are, can be met and, seated, are told apart', () => {
-  const { g, p, P } = make('industrial', 100), s = T.surface(g, p), r = P.residents.find((q) => q.pose === 'sit'), life = A.create(g, { height: s.height, sampleY: (x, z) => s.sample(x, z).y, footY: (x, z) => s.sample(x, z).y });
+  const { g, p, P } = make('industrial', 100), s = T.surface(g, p), r = P.residents.find((q) => q.pose === 'sit' && q.role), life = A.create(g, { height: s.height, sampleY: (x, z) => s.sample(x, z).y, footY: (x, z) => s.sample(x, z).y });
   for (let i = 0; i < 5; i++) life.update(.1, r.x, r.z, { hour: 12, day: 1 }); const me = life.near(r.x, r.z, 2).find((q) => q.ref.o.role); assert.ok(me && me.sit); assert.ok(life.agents.stay.includes(me.ref.o));
 });
 test('about a third of people say one thing and go; the homeless have their own conversation; distances are found in a line', () => {

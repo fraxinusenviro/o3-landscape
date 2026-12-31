@@ -21,6 +21,13 @@
     const bag = (M, x, z, s, c, k) => { const y = M.drop(x, z), a = s * (.9 + .25 * hash(k, 1)); M.turned(x, z, [[a * .55, y], [a, y + s * .35], [a * .86, y + s * .8], [a * .3, y + s * 1.12], [a * .12, y + s * 1.2], [a * .24, y + s * 1.38]], 7, c, K.paint, [0, .8, 1]); };
     const flat = (M, x, z, w, d, a, c, y = .012, curl = .02) => { const g = M.drop(x, z), C = Math.cos(a), S = Math.sin(a), q = (u, v, up) => [x + u * C - v * S, g + y + up, z + u * S + v * C]; M.face([q(-w, -d, 0), q(w, -d, curl), q(w, d, 0), q(-w, d, curl * .6)], c, K.paint, [0, .05, 1], [0, 1, 0]); };
     const cushion = (M, x0, x1, y0, y1, z0, z1, c) => M.box(x0, x1, y0, y1, z0, z1, c, K.paint, [0, .04, 1], true);
+    const PLASTIC = [[.9, .9, .88], [.16, .42, .3], [.7, .16, .12], [.2, .3, .6], [.86, .72, .2]], RUST = [.36, .19, .1];
+    const tyre = (M, x, z, y) => { M.turned(x, z, [[.2, y], [.32, y + .03], [.32, y + .17], [.2, y + .2]], 8, [.05, .05, .055], K.paint, [0, .1, 1], false); M.turned(x, z, [[.2, y + .2], [.2, y]], 8, [.03, .03, .03], K.paint, [0, 0, 1], false); };
+    /** A quarter pipe as wide as 2 × half (along x), its foot at z0 and rising toward −dir·z, of radius R, with a deck behind it. */
+    const quarter = (M, half, z0, dir, R, g) => { const n = 7, top = 1.2, at = (i) => { const a = i / n * top; return [z0 - dir * R * Math.sin(a), g + R * (1 - Math.cos(a))]; }, [ze, ye] = at(n), zb = ze - dir * .7, dark = WOOD.map((v) => v * .68);
+      for (let i = 0; i < n; i++) { const [za, ya] = at(i), [zc, yc] = at(i + 1), a = (i + .5) / n * top, P = [[-half, ya, za], [half, ya, za], [half, yc, zc], [-half, yc, zc]]; M.face(dir > 0 ? P : P.reverse(), WOOD.map((v) => v * (.9 + .15 * hash(i, half))), K.wood, [0, .15, 1], [0, Math.cos(a), dir * Math.sin(a)]);
+        for (const x of [-half, half]) { const S = [[x, g, za], [x, ya, za], [x, yc, zc], [x, g, zc]]; M.face((x < 0) === (dir > 0) ? S : S.reverse(), dark, K.wood, [0, .1, 1], [Math.sign(x), 0, 0]); } }
+      M.box(-half, half, g, ye, Math.min(ze, zb), Math.max(ze, zb), dark, K.wood); M.box(-half, half, ye, ye + .03, Math.min(ze, zb), Math.max(ze, zb), WOOD, K.wood, [0, .15, 1]); M.bar([-half, ye + .015, ze], [half, ye + .015, ze], .03, GALV); };
     return {
       /** What has blown along the kerb: papers, a flattened carton, cups, cans and a bottle. */
       litter(M, h) {
@@ -74,6 +81,58 @@
         for (const x of [-W * .8, 0, W * .8]) { M.bar([x, y - .8, 0], [x, y + 4.6, 0], .16, A, K.steel); M.bar([x, y - .8, -2], [x, y + 3.4, 0], .1, A, K.steel); } for (const q of [1.2, 4.4]) M.bar([-W, y + q, -.02], [W, y + q, -.02], .1, A, K.steel); M.box(-W - .1, W + .1, y + 1.1, y + 4.8, .04, .14, [.2, .21, .22], K.paint, undefined, true); M.poster(2, Math.floor(h * ADS), 0, y + 2.95, .155, W * 2, W);
         for (const x of [-2.2, 0, 2.2]) { M.bar([x, y + 1.05, .1], [x, y + .85, 1], .05, IRON, K.paint); M.box(x - .2, x + .2, y + .86, y + .94, .9, 1.1, [1, .93, .8], K.lamp, [1.2, 0, 0]); }
       },
+
+      /* YARDS AND WHAT IS LEFT IN THEM (4.6): each kind is several things, by h. */
+      lawn(M, h) { const g = M.drop(0, 0), c = pick(PLASTIC, hash(h, 2)), t = Math.floor(h * 5), P = [0, .3, 1];
+        if (t === 0) { M.box(-.24, .24, g + .4, g + .44, -.22, .22, c, K.paint, P); M.box(-.24, .24, g + .44, g + .86, -.24, -.2, c, K.paint, P); for (const x of [-.21, .21]) { for (const z of [-.19, .19]) M.bar([x, g, z * 1.15], [x, g + .42, z], .022, c, K.paint); M.bar([x * 1.2, g + .62, -.2], [x * 1.2, g + .62, .2], .02, c, K.paint); } } // a plastic chair
+        else if (t === 1) { M.box(-.3, .3, g + .28, g + .33, -.2, .9, c, K.paint, P); M.face([[-.3, g + .33, -.2], [.3, g + .33, -.2], [.3, g + .78, -.72], [-.3, g + .78, -.72]], c, K.paint, P, [0, .75, .65]); M.face([[.3, g + .33, -.2], [-.3, g + .33, -.2], [-.3, g + .78, -.72], [.3, g + .78, -.72]], c.map((v) => v * .7), K.paint, P, [0, -.75, -.65]); for (const x of [-.27, .27]) for (const z of [-.1, .8]) M.bar([x, g, z], [x, g + .3, z], .02, GALV); M.bar([0, g, -.7], [0, g + .74, -.68], .02, GALV); } // a lounger
+        else if (t === 2) { const u = pick(PLASTIC.slice(1), hash(h, 3)); M.turned(0, 0, [[.52, g + .7], [.52, g + .735]], 10, [.88, .88, .86], K.paint, P); M.bar([0, g, 0], [0, g + 2.15, 0], .022, GALV); M.turned(0, 0, [[1.15, g + 1.86], [.6, g + 2.06], [.03, g + 2.2]], 8, u, K.paint, [0, .05, 1], false); M.turned(0, 0, [[.03, g + 2.19], [.6, g + 2.05], [1.15, g + 1.85]], 8, u.map((v) => v * .6), K.paint, [0, .05, 1], false); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; M.bar([Math.cos(a) * .4, g, Math.sin(a) * .4], [Math.cos(a) * .1, g + .7, Math.sin(a) * .1], .018, GALV); } } // a table under an umbrella
+        else if (t === 3) { M.turned(0, 0, [[.05, g + .62], [.26, g + .7], [.3, g + .84], [.26, g + .98], [.06, g + 1.06]], 10, [.06, .06, .065], K.paint, [0, .5, 1]); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; M.bar([Math.cos(a) * .26, g, Math.sin(a) * .26], [Math.cos(a) * .16, g + .68, Math.sin(a) * .16], .014, GALV); } } // a kettle barbecue
+        else { M.turned(0, 0, [[.82, g], [.87, g + .12], [.82, g + .25], [.76, g + .25], [.76, g + .17]], 10, c, K.paint, P, false); M.turned(0, 0, [[.76, g + .168], [.01, g + .172]], 10, [.3, .52, .62], K.water, [0, .8, 1]); } // a paddling pool, with what rained into it
+      },
+      yardtools(M, h) { const g = M.drop(0, 0), t = Math.floor(h * 3), P = [0, .3, 1];
+        if (t === 0) { const c = hash(h, 2) < .5 ? [.2, .36, .22] : RUST; M.box(-.3, .3, g + .34, g + .38, -.38, .34, c, K.paint, P); for (const [x0, x1, z0, z1] of [[-.32, -.28, -.4, .36], [.28, .32, -.4, .36], [-.32, .32, .32, .36], [-.32, .32, -.42, -.38]]) M.box(x0, x1, g + .36, g + .58, z0, z1, c, K.paint, P); M.box(-.035, .035, g, g + .34, .36, .7, BLACK, K.paint); for (const x of [-.26, .26]) { M.bar([x, g + .42, -.36], [x * 1.1, g + .56, -1.08], .02, WOOD, K.wood); M.bar([x, g, -.3], [x, g + .36, -.3], .018, GALV); } } // a wheelbarrow
+        else if (t === 1) { M.box(-.27, .27, g + .09, g + .23, -.36, .36, [.6, .1, .08], K.paint, [0, .4, 1]); M.box(-.13, .13, g + .23, g + .42, -.16, .12, BLACK, K.paint, P); for (const x of [-.29, .29]) { for (const z of [-.3, .3]) M.box(x - .025, x + .025, g, g + .18, z - .09, z + .09, BLACK, K.paint); M.bar([x * .78, g + .2, -.34], [x * .78, g + .96, -.98], .014, GALV); } M.bar([-.23, g + .96, -.98], [.23, g + .96, -.98], .016, BLACK, K.paint); } // a mower
+        else { M.bar([0, g, 0], [.08, g + 1.32, -.22], .016, WOOD, K.wood); M.box(-.1, .1, g, g + .26, -.01, .01, GALV, K.steel); M.bar([.4, g, .1], [.42, g + 1.4, -.2], .015, WOOD, K.wood); M.box(.22, .62, g, g + .05, .08, .12, RUST, K.steel); M.turned(-.45, .2, [[.12, g], [.15, g + .28]], 9, [.2, .3, .5], K.paint, P, false); M.wire([-.6, g + .1, .5], [.9, g + .12, .7], -.02, .022, 6, [.16, .4, .2]); } // a spade, a rake, a bucket and a hose
+      },
+      appliance(M, h) { const g = M.drop(0, 0), t = Math.floor(h * 4), r = hash(h, 4), c = [.82 - .3 * r, .82 - .42 * r, .8 - .5 * r], P = [0, .35 * (1 - r), 1], disc = (y, z, R, col, skin = K.paint) => M.face(Array.from({ length: 10 }, (_, i) => [R * Math.cos(i / 10 * TAU), y + R * Math.sin(i / 10 * TAU), z]), col, skin, [0, .6, 1], [0, 0, 1]);
+        if (t === 0) { M.box(-.3, .3, g, g + .86, -.3, .3, c, K.paint, P); disc(g + .42, .305, .2, [.72, .73, .74], K.steel); disc(g + .42, .31, .15, [.05, .06, .07], K.glass); M.box(-.3, .3, g + .86, g + .98, -.3, -.2, c, K.paint, P); } // a washing machine
+        else if (t === 1) { M.box(-.34, .34, g, g + 1.68, -.32, .32, c, K.paint, P); M.box(-.345, .345, g + 1.12, g + 1.135, -.325, .33, BLACK, K.paint); M.box(.26, .29, g + .5, g + 1.05, .32, .35, GALV, K.steel); M.box(.26, .29, g + 1.2, g + 1.55, .32, .35, GALV, K.steel); } // a refrigerator
+        else if (t === 2) { M.box(-.34, .34, g, g + .64, -.85, .83, c, K.paint, P); M.box(-.345, .345, g + .2, g + .215, -.3, .84, BLACK, K.paint); } // one on its back
+        else { M.box(-.3, .3, g, g + .9, -.3, .3, c, K.paint, P); M.box(-.3, .3, g + .9, g + 1.06, -.3, -.24, c, K.paint, P); for (const x of [-.14, .14]) for (const z of [-.12, .14]) M.turned(x, z, [[.09, g + .9], [.09, g + .915]], 8, BLACK, K.paint); disc(g + .45, .305, .01, BLACK); M.box(-.24, .24, g + .2, g + .68, .3, .31, [.07, .07, .08], K.glass, [0, .6, 1]); } // a cooker
+      },
+      junkpile(M, h) { const g = M.drop(0, 0), n = 6 + Math.floor(h * 5), COL = [[.55, .1, .1], [.1, .25, .5], [.6, .47, .31], [.2, .22, .22], [.75, .74, .7], [.34, .3, .2], RUST];
+        M.turned(0, 0, [[1.25, g - .04], [.95, g + .16], [.5, g + .3], [.05, g + .34]], 9, [.3, .27, .22], K.gravel, [0, 0, 1]); // what it has all sunk into
+        for (let i = 0; i < n; i++) { const a = hash(h, i, 1) * TAU, d = .95 * Math.sqrt(hash(h, i, 2)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = M.drop(x, z) + .3 * (1 - d) + .04, w = .14 + .3 * hash(h, i, 3), e = .1 + .28 * hash(h, i, 4), u = .12 + .3 * hash(h, i, 5), k = hash(h, i, 6);
+          if (k < .14) bag(M, x, z, .32, pick([BLACK, [.1, .14, .1], [.86, .85, .8]], hash(h, i, 7)), i); else if (k < .24) tyre(M, x, z, y); else if (k < .32) { M.box(x - .3, x + .3, y, y + .42, z - .06, z + .2, [.09, .09, .1], K.paint, [0, .3, 1]); M.face([[x - .26, y + .05, z + .201], [x + .26, y + .05, z + .201], [x + .26, y + .38, z + .201], [x - .26, y + .38, z + .201]], [.04, .06, .07], K.glass, [0, .7, 1], [0, 0, 1]); }
+          else if (k < .42) M.face([[x - .5, y, z - .9], [x + .5, y, z - .9], [x + .5, y + .5, z + .8], [x - .5, y + .5, z + .8]], [.74, .7, .6], K.paint, [0, .03, 1], [0, .95, -.3]); // a mattress
+          else M.box(x - w, x + w, y - .1, y + e * 1.6, z - u, z + u, pick(COL, hash(h, i, 8)), hash(h, i, 9) < .3 ? K.wood : K.paint, [0, .2, 1]); }
+        for (let i = 0; i < 4; i++) { const a = hash(h, i, 11) * TAU; M.bar([Math.cos(a) * .2, g + .2, Math.sin(a) * .2], [Math.cos(a) * 1.1, g + .5 + .7 * hash(h, i, 12), Math.sin(a) * 1.1], .018, i % 2 ? RUST : WOOD, i % 2 ? K.steel : K.wood); }
+      },
+      tires(M, h) { const g = M.drop(0, 0), n = 2 + Math.floor(h * 6), up = Math.min(n, 2 + Math.floor(hash(h, 2) * 3)); for (let i = 0; i < n; i++) { if (i < up) tyre(M, (hash(h, i) - .5) * .06, (hash(h, i, 1) - .5) * .06, g + i * .2); else { const a = hash(h, i, 3) * TAU, d = .62 + .5 * hash(h, i, 4); tyre(M, Math.cos(a) * d, Math.sin(a) * d, M.drop(Math.cos(a) * d, Math.sin(a) * d)); } } },
+      lumber(M, h) { const g = M.drop(0, 0), rows = 2 + Math.floor(h * 5), grey = hash(h, 2); for (const x of [-.8, .8]) M.box(x - .05, x + .05, g, g + .09, -.5, .5, WOOD.map((v) => v * .6), K.wood);
+        const tone = (r, i) => WOOD.map((v) => (v * (1 - .5 * grey) + .5 * grey * .5) * (.8 + .4 * hash(h, r, i + 9))); // whole rows below, and the boards of the top one each where it was thrown
+        for (let r = 0; r < rows - 1; r++) { const e = (hash(h, r, 3) - .5) * .16; M.box(-1.2 + e, 1.2 + e, g + .09 + r * .05, g + .135 + r * .05, -.47, .47, tone(r, 0), K.wood); }
+        for (let i = 0; i < 6; i++) { if (hash(h, rows, i) < .4) continue; const z = -.47 + i * .16, y = g + .09 + (rows - 1) * .05, e = (hash(h, i, 3) - .5) * .3; M.box(-1.2 + e, 1.2 + e, y, y + .045, z, z + .14, tone(rows, i), K.wood); }
+        if (h > .5) M.bar([-.9, g, .62], [.9, g + .09 + rows * .05, .56], .05, WOOD, K.wood); },
+      dirtpile(M, h) { const g = M.drop(0, 0), s = .7 + .6 * h, c = hash(h, 2) < .6 ? [.33, .26, .18] : [.42, .4, .37], lump = (x, z, k) => M.turned(x, z, [[1.3 * k, M.drop(x, z) - .06], [1.05 * k, g + .3 * k], [.7 * k, g + .62 * k], [.3 * k, g + .82 * k], [.02, g + .88 * k]], 9, c, K.gravel, [0, 0, 1]); lump(0, 0, s); lump(.9 * s, .4 * s, s * .55); if (h > .4) M.bar([-.3, g + .5 * s, .2], [-.5, g + 1.2 * s + .3, .5], .016, WOOD, K.wood); },
+      /* A length of fence or wall (extra: [which, how long]): 0 chain link, 1 boards, 2 boards with some gone and some going, 3 a concrete wall coming down. */
+      fence(M, h, extra) { const t = extra ? extra[0] : 1, L = extra && extra[1] || 2.4, a = -L / 2, G = (x) => M.drop(x, 0);
+        if (t === 0) { const H = 1.8, sag = h > .7 ? .35 * (h - .7) / .3 : 0; for (const x of [a, -a]) M.bar([x, G(x), 0], [x, G(x) + H, 0], .028, GALV); M.bar([a, G(a) + H, 0], [-a, G(-a) + H, 0], .02, GALV); const P = [[a, G(a) + .04, 0], [-a, G(-a) + .04, 0], [-a, G(-a) + H, 0], [0, G(0) + H - sag, 0], [a, G(a) + H, 0]], rust = GALV.map((v, j) => v * (1 - .45 * h) + [.36, .19, .1][j] * .45 * h); M.face(P, rust, K.mesh, [0, 0, 1], [0, 0, 1]); M.face(P.slice().reverse(), rust, K.mesh, [0, 0, 1], [0, 0, -1]); }
+        else if (t === 3) { const n = Math.max(2, Math.round(L / .4)), w = L / n, c0 = CONC.map((v) => v * (.8 + .25 * h)); for (let i = 0; i < n; i++) { const x = a + i * w, g = G(x + w / 2), k = hash(h, i, 3), top = k < .16 ? .12 + .3 * hash(h, i, 4) : 1.25 * (.5 + .5 * Math.max(hash(h, i, 5), hash(h, i + 1, 5))), c = c0.map((v) => v * (.9 + .2 * hash(h, i, 6))); M.box(x, x + w + .002, g - .1, g + top, -.1, .1, c, K.concrete);
+            if (k < .4) for (let j = 0; j < 2; j++) { const rx = x + w * hash(h, i, 7 + j), rz = (j ? -1 : 1) * (.2 + .5 * hash(h, i, 9 + j)), e = .07 + .1 * hash(h, i, 11 + j); M.box(rx - e, rx + e, g - .03, g + e * 1.2, rz - e, rz + e, c, K.concrete); }
+            if (top > .9 && hash(h, i, 13) < .3) M.bar([x + w / 2, g + top - .05, 0], [x + w / 2 + .1, g + top + .3, .06], .008, RUST); } }
+        else { const n = Math.round(L / .24), w = L / n, slat = (x0, x1, y0, y1, c) => { const P = [[x0, y0, .02], [x1, y0, .02], [x1, y1, .02], [x0, y1, .02]]; M.face(P, c, K.wood, [0, 0, 1], [0, 0, 1]); M.face(P.slice().reverse(), c.map((v) => v * .8), K.wood, [0, 0, 1], [0, 0, -1]); }, old = t === 2 ? 1 : hash(h, 2) * .6, tone = pick([[.5, .34, .2], [.62, .6, .55], [.3, .22, .15], [.75, .74, .7], [.36, .2, .15]], hash(h, 3)), wood = tone.map((v) => v * (1 - .5 * old) + .42 * .5 * old), H = 1.5;
+          for (const y of [.35, 1.15]) M.bar([a, G(a) + y, -.03], [-a, G(-a) + y, -.03], .03, wood.map((v) => v * .8), K.wood); for (const x of [a, -a]) M.bar([x, G(x), -.05], [x, G(x) + H - .08, -.05], .045, wood.map((v) => v * .8), K.wood);
+          for (let i = 0; i < n; i++) { const x = a + i * w, g = G(x + w / 2), k = hash(h, i, 4), c = wood.map((v) => v * (.85 + .3 * hash(h, i, 5))); if (t === 2 && k < .22) continue;
+            if (t === 2 && k < .36) M.bar([x + w / 2, g, .02], [x + w / 2 + (k - .29) * 5, g + H * .9, .1], w * .42, c, K.wood); else if (t === 2 && k < .5) slat(x + .012, x + w - .012, g, g + H * (.3 + .5 * hash(h, i, 6)), c); else slat(x + .012, x + w - .012, g + .03, g + H + (i % 2 ? 0 : .02), c); } }
+      },
+      /* Something to skate: a kicker, or a quarter pipe with a deck behind it. halfpipe: two that face each other. */
+      ramp(M, h) { const g = M.drop(0, 0); if (h < .4) { const P = [0, .1, 1]; M.face([[-.6, g, .9], [.6, g, .9], [.6, g + .46, -.9], [-.6, g + .46, -.9]], WOOD, K.wood, P, [0, .97, .25]); M.box(-.6, .6, g, g + .46, -.94, -.9, WOOD.map((v) => v * .7), K.wood); for (const x of [-.6, .6]) M.face(x < 0 ? [[x, g, .9], [x, g + .46, -.9], [x, g, -.9]] : [[x, g, .9], [x, g, -.9], [x, g + .46, -.9]], WOOD.map((v) => v * .7), K.wood, P, [Math.sign(x), 0, 0]); } else quarter(M, 1.3, 0, 1, 1.5, g); },
+      halfpipe(M) { const g = M.drop(0, 0); quarter(M, 1.9, -1.3, 1, 1.9, g); quarter(M, 1.9, 1.3, -1, 1.9, g); M.box(-1.9, 1.9, g, g + .03, -1.3, 1.3, WOOD, K.wood, [0, .1, 1]); },
+      boombox(M) { const g = M.drop(0, 0); M.box(-.28, .28, g, g + .3, -.09, .09, [.08, .08, .09], K.paint, [0, .4, 1]); for (const x of [-.16, .16]) M.face(Array.from({ length: 8 }, (_, i) => [x + .09 * Math.cos(i / 8 * TAU), g + .14 + .09 * Math.sin(i / 8 * TAU), .092]), [.5, .5, .52], K.steel, [0, .5, 1], [0, 0, 1]); M.bar([-.2, g + .36, 0], [.2, g + .36, 0], .012, GALV); for (const x of [-.2, .2]) M.bar([x, g + .3, 0], [x, g + .36, 0], .012, GALV); },
+      chess(M, h) { const g = M.drop(0, 0), c = pick([[.55, .1, .1], [.1, .25, .5], [.3, .22, .15]], h); M.box(-.2, .2, g, g + .36, -.2, .2, c, K.paint, [0, .3, 1]); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = -.18 + i * .09, z = -.18 + j * .09, y = g + .362; M.face([[x, y, z], [x, y, z + .09], [x + .09, y, z + .09], [x + .09, y, z]], (i + j) % 2 ? [.1, .09, .08] : [.86, .82, .7], K.paint, [0, .3, 1], [0, 1, 0]); }
+        for (let i = 0; i < 7; i++) { const x = -.15 + .3 * hash(h, i, 1), z = -.15 + .3 * hash(h, i, 2); M.turned(x, z, [[.018, g + .363], [.012, g + .4], [.018, g + .42 + .02 * hash(h, i, 3)]], 5, i % 2 ? [.07, .07, .07] : [.9, .88, .8], K.paint); } },
     };
     function bagIn(M, x, z, y, c) { M.turned(x, z, [[.17, y], [.21, y + .2], [.17, y + .42], [.05, y + .52]], 7, c, K.paint, [0, .3, 1]); }
   }
@@ -84,6 +143,7 @@
     dump: (h) => [[{ x: 0, z: 0, he: [.95, .43, .42], m: 45, hold: 0 }], [{ x: 0, z: -.1, he: [.95, .65, .2], m: 20, hold: 0, soft: 1 }], [{ x: 0, z: 0, he: [.34, .4, .34], m: 30, hold: 0 }, { x: .72, z: .12, he: [.34, .11, .34], m: 9, hold: 0 }], [{ x: 0, z: -.05, he: [.36, .31, .25], m: 28, hold: 0 }, { x: .65, z: 0, he: [.2, .2, .2], m: 4, hold: 0 }]][Math.floor(h * 4)],
     cart: () => one([.46, .5, .29], 22), tent: () => one([1.1, .56, 1.05], 8, 0, { soft: 1 }), barrel: () => one([.3, .46, .3], 24), crate: () => one([.22, .25, .22], 4),
     bedroll: () => null, card: () => one([.24, .17, .1], 1),
+    lawn: (h) => one(h >= .8 ? [.84, .13, .84] : h >= .4 && h < .6 ? [.5, 1.1, .5] : [.3, .44, .4], h >= .8 ? 30 : 5), yardtools: () => one([.34, .4, .6], 14), appliance: (h) => one(h >= .5 && h < .75 ? [.34, .32, .84] : [.32, h >= .25 && h < .5 ? .84 : .46, .32], 60), tires: () => one([.34, .3, .34], 18, 0, { round: 1 }), boombox: () => one([.28, .16, .1], 3), chess: () => one([.2, .2, .2], 5),
   };
 
   /* ---------------------------------------------------------------------------------------------------- where it is */
@@ -116,6 +176,46 @@
       n++; if (!b.w || b.derelict || b.part || b.minHeight || (parcels.get(b.parcel ?? b.id) || []).length > 1 || !['centre', 'market', 'industrial'].includes(b.district) || b.height < 7 || b.height > 32 || !(b.district === 'market' || b.w * b.depth >= 440 && b.height > 12.5) || b.w < 11 || b.depth < 6 || b.rings[0].length !== 5 || hash(n, 31) > .13 * amount * (b.district === 'market' ? .6 : 1)) continue;
       const A = b.angle || 0, ux = Math.cos(A), uz = Math.sin(A), f = roadGap(b.x - uz * (b.depth / 2 + 5), b.z + ux * (b.depth / 2 + 5)) <= roadGap(b.x + uz * (b.depth / 2 + 5), b.z - ux * (b.depth / 2 + 5)) ? 1 : -1, d = b.depth / 2 - 1.5; raw('roofboard', b.x - uz * d * f, b.z + ux * d * f, A + (f > 0 ? 0 : Math.PI), hash(n, 32), { ring: b.rings[0].slice(0, -1), height: b.height });
     }
+    const person = (x, z, h, pose, role, u) => out.residents.push({ x, z, h, pose, role, u, variant: Math.floor(hash(u, 61) * 64) });
+
+    /* YARDS (4.6). Behind a house, and round a shed or a works, what its people have put there and not taken in: chairs and a barbecue where it is
+     * looked after, a dead washing machine, tyres and a heap where it is not; and along the back of it a fence, of wire or of boards, whole or going,
+     * or a wall that is coming down. The less the upkeep (wear), the more of it is junk. */
+    const TIDY = ['lawn', 'lawn', 'lawn', 'yardtools', 'lawn', 'lumber', 'lawn'], LEFT = ['junkpile', 'tires', 'appliance', 'yardtools', 'lumber', 'dirtpile', 'appliance', 'tires', 'junkpile'], ROOM = { lawn: .9, yardtools: .85, tires: .8, appliance: .6, junkpile: 1.45, lumber: 1.5, dirtpile: 1.6 };
+    n = 0; for (const b of buildings) {
+      n++; if (!b.w || b.part || b.minHeight || (b.height || 0) > 12 || b.w < 5 || b.depth < 5 || !['residential', 'industrial', 'port', 'market'].includes(b.district)) continue;
+      const home = b.district === 'residential'; if (hash(n, seed % 71, 81) > (home ? .62 : .3 + .4 * w) * Math.min(1.4, amount)) continue;
+      const A = b.angle || 0, ux = Math.cos(A), uz = Math.sin(A), f = roadGap(b.x - uz * (b.depth / 2 + 5), b.z + ux * (b.depth / 2 + 5)) <= roadGap(b.x + uz * (b.depth / 2 + 5), b.z - ux * (b.depth / 2 + 5)) ? -1 : 1; // f: the side away from the street
+      const at = (u, v) => [b.x + ux * u - uz * (b.depth / 2 + v) * f, b.z + uz * u + ux * (b.depth / 2 + v) * f], rough = !w ? 0 : b.derelict ? 1 : Math.min(1, hash(n, 82) * (.3 + .9 * w) + (home ? 0 : .35)), many = 1 + Math.floor(hash(n, 83) * 2.6 + rough * 2.4);
+      for (let k = 0; k < many; k++) { const [x, z] = at((hash(n, k, 84) - .5) * Math.max(1, b.w - 1.6), 1.5 + 4.2 * hash(n, k, 85)), kind = pick(hash(n, k, 86) < rough ? LEFT : TIDY, hash(n, k, 87)); if (roadGap(x, z) < 4.6) continue; put(kind, x, z, A + (hash(n, k, 88) - .5) * (kind === 'lumber' ? .3 : 6), ROOM[kind], hash(n, k, 89)); }
+      if (hash(n, 90) < (home ? .55 : .4)) { const t = !w ? (home ? 1 : 0) : b.derelict || rough > .7 ? (hash(n, 91) < .55 ? 2 : 3) : home ? pick([1, 1, 0, 1, 2], hash(n, 91)) : pick([0, 0, 3, 2], hash(n, 91)), m = Math.max(1, Math.floor((b.w + 3) / 2.4)), d = 7.2 + 1.5 * hash(n, 92);
+        for (let i = 0; i < m; i++) { if (t >= 2 && hash(n, i, 93) < .14) continue; const [x, z] = at((i - (m - 1) / 2) * 2.4, d); if (roadGap(x, z) < 2.6 || !dry(x, z) || nearB(x, z, .4) || near(x, z, .3)) continue; take(x, z, .25); list.push({ kind: 'fence', x, z, yaw: A + (f > 0 ? 0 : Math.PI), h: hash(n, i, 94), extra: [t, 2.4] }); } }
+    }
+    // Somewhere to skate, on open ground a little way off a street: a ramp or two, or a half pipe.
+    roads.forEach((r, ri) => { if (r.bridge) return; let next = 120 + 700 * hash(ri, 95), k = 0; along(r, (a, dx, dz, l, s) => { while (next < s + l) {
+      const t = next - s, side = hash(ri, k, 96) < .5 ? 1 : -1, o = r.half + 8.5, x = a[0] + dx * t - dz * o * side, z = a[1] + dz * t + dx * o * side, h = hash(ri, k++, 97); next += 520 + 700 * h;
+      if (!['park', 'residential', 'civic', 'market'].includes(zone(x, z)) || roadGap(x, z) < 6.5 || nearB(x, z, 4.2) || near(x, z, 4)) continue; const yaw = Math.atan2(dz, dx);
+      if (h < .45) put('halfpipe', x, z, yaw, 3.4, h); else { put('ramp', x, z, yaw, 2, .5 + h * .5); put('ramp', x + dx * 4.2, z + dz * 4.2, yaw + Math.PI, 1.6, h * .39); }
+    } }); });
+
+    /* WHAT PEOPLE DO IN THE STREET (4.6; citizens.js pose, cityactivity.js POSES). On the pavements, every so often, a few of them who are going
+     * nowhere: stood talking, sat along a wall, dancing round a radio, at chess on a crate, three making a fourth one's day worse; and, the
+     * less the upkeep, somebody with a hand out, and somebody flat on their back. They are talked to as anybody is. */
+    const life = Math.min(1.6, Math.max(.5, (S.pop || 3000) / 3000)) * (.7 + .6 * w);
+    roads.forEach((r, ri) => { if (r.bridge) return; let next = 25 + 120 * hash(ri, 101), k = 0; along(r, (a, dx, dz, l, s) => { while (next < s + l) {
+      const t = next - s, side = hash(ri, k, 102) < .5 ? 1 : -1, x = a[0] + dx * t, z = a[1] + dz * t, h = hash(ri, k++, 103), o = r.half + 2.5, px = x - dz * o * side, pz = z + dx * o * side, d = zone(px, pz); next += (d === 'industrial' || d === 'port' ? 190 : 105) / life * (.45 + h);
+      if (roadGap(px, pz) < 2 || nearB(px, pz, .7) || near(px, pz, 1.7) || !dry(px, pz)) continue; take(px, pz, 1.7);
+      const yaw = Math.atan2(dz, dx) + (side > 0 ? Math.PI : 0), face = yaw + Math.PI / 2, U = (i) => hash(ri, k, 110 + i), e = hash(ri, k, 104), ring = (m, R, pose, from = 0) => { for (let i = from; i < m; i++) { const q = U(20) * TAU + i / m * TAU; person(px + Math.cos(q) * R, pz + Math.sin(q) * R, q + Math.PI + (U(30 + i) - .5) * .3, typeof pose === 'function' ? pose(i) : pose, null, U(i)); } };
+      const hard = w > 0 && e > 1 - .2 * w - .04;
+      if (hard && e > 1 - .09 * w - .02) { person(px, pz, face + (U(1) - .5), 'out', 'street', U(0)); raw('litter', px + Math.cos(yaw) * .7, pz + Math.sin(yaw) * .7, yaw, U(2)); } // passed out
+      else if (hard) { person(px, pz, face, 'beg', 'street', U(0)); raw('card', px + Math.cos(face) * .7 + Math.cos(yaw) * .4, pz + Math.sin(face) * .7 + Math.sin(yaw) * .4, yaw, U(2)); } // a hand out
+      else if (e < .34) ring(3 + Math.floor(U(9) * 3), .75 + .12 * U(8), (i) => (U(40 + i) < .82 ? 'gab' : 'stand')); // stood talking
+      else if (e < .5) { const m = 2 + Math.floor(U(9) * 2.5); for (let i = 0; i < m; i++) { const u = (i - (m - 1) / 2) * .95; person(px + Math.cos(yaw) * u, pz + Math.sin(yaw) * u, face + (U(30 + i) - .5) * .5, U(40 + i) < .7 ? 'lounge' : 'sit', null, U(i)); } } // sat along the wall
+      else if (e < .63) { raw('boombox', px - Math.cos(face) * .5, pz - Math.sin(face) * .5, face - Math.PI / 2, U(2)); ring(2 + Math.floor(U(9) * 3), 1.15, (i) => (i < 3 ? 'dance' : 'gab')); } // dancing
+      else if (e < .76) { raw('chess', px, pz, yaw, U(2)); for (const q of [-1, 1]) person(px + Math.cos(yaw) * .78 * q, pz + Math.sin(yaw) * .78 * q, yaw + (q > 0 ? Math.PI : 0), 'chess', null, U(q + 2)); if (U(9) < .7) person(px - Math.cos(face) * 1.05, pz - Math.sin(face) * 1.05, face, U(8) < .5 ? 'gab' : 'stand', null, U(5)); } // chess, and one who knows better
+      else if (e < .87) { person(px, pz, face + Math.PI, 'stand', null, U(0)); const m = 2 + Math.floor(U(9) * 2); for (let i = 0; i < m; i++) { const q = face + (i - (m - 1) / 2) * .8; person(px + Math.cos(q) * 1.35, pz + Math.sin(q) * 1.35, q + Math.PI, 'jeer', null, U(i + 1)); } } // three on one
+      else ring(2, .6, 'gab');
+    } }); });
     if (!w) return out;
 
     // LITTER along the gutters, bags where they are put out, and what is dumped where few would see it done.
@@ -130,7 +230,6 @@
     for (const p of list.slice()) if ((p.kind === 'bin' || p.kind === 'wheelies' || p.kind === 'dumpster') && hash(p.h, 51, p.x % 7) < w * (p.kind === 'bin' ? .8 : .5)) { const o = p.kind === 'bin' ? .85 : 1.75, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + c * o, z = p.z + s * o; if (roadGap(x, z) > .25 && !near(x, z, .3) && !nearB(x, z, .3)) { take(x, z, .4); raw(hash(p.h, 52) < .5 ? 'bags' : 'litter', x, z, p.yaw, hash(p.h, 53, p.z % 5) * (p.kind === 'bin' ? .4 : 1)); } }
 
     // PEOPLE WITH NOWHERE TO GO: alone along the centre's walls; and camps, on open ground where they are let be for a while.
-    const person = (x, z, h, pose, role, u) => out.residents.push({ x, z, h, pose, role, u, variant: Math.floor(hash(u, 61) * 64) });
     roads.forEach((r, ri) => { if (r.bridge) return; let next = 60 + 200 * hash(ri, 62), k = 0; along(r, (a, dx, dz, l, s) => { while (next < s + l) {
       const t = next - s, side = hash(ri, k, 63) < .5 ? 1 : -1, x = a[0] + dx * t, z = a[1] + dz * t, h = hash(ri, k++, 64); next += 210 / w * (.5 + h); const o = r.half + 2.35, px = x - dz * o * side, pz = z + dx * o * side; if (!['centre', 'market', 'civic', 'port'].includes(zone(px, pz)) || roadGap(px, pz) < 1.9 || nearB(px, pz, .55) || near(px, pz, 1.2)) continue;
       take(px, pz, 1.3); const yaw = Math.atan2(dz, dx) + (side > 0 ? Math.PI : 0), face = yaw + Math.PI / 2; raw('bedroll', px, pz, yaw, h); if (h <= .5) { person(px + Math.cos(yaw) * .15, pz + Math.sin(yaw) * .15, face, 'sit', 'street', hash(ri, k, 65)); raw('card', px + Math.cos(face) * .72 + Math.cos(yaw) * .35, pz + Math.sin(face) * .72 + Math.sin(yaw) * .35, yaw, h); }
@@ -152,5 +251,7 @@
     }
     return out;
   }
-  return { props, BODIES, place, GRAFFITI, ADS, hash };
+  /** What is in a yard or on a pavement however well the city is kept: not wear. */
+  const EVERYDAY = ['lawn', 'yardtools', 'lumber', 'fence', 'ramp', 'halfpipe', 'boombox', 'chess'];
+  return { props, BODIES, place, GRAFFITI, ADS, EVERYDAY, hash };
 });

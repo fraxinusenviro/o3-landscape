@@ -293,16 +293,32 @@
   const WIDE={car:.92,parked:.92,bus:1.27,tram:1.3},ROOF={car:1.5,parked:1.5,bus:3.1,tram:3.4},THROW=2.6;
   /** → {nx, nz (away from it), depth, vx, vz (its own), closing (m/s, at the walker standing still), m, kind, t} or null. things: as near() gives
    *  them (a vehicle may bring its own `wide` and `tall`); bodies: what is loose. y: where the walker's soles are. */
+  /* A CAR CAN BE STOOD ON (4.6). How high its top is along it, as a share of its roof's height: u from −1 (the back) to 1 (the front):
+   * a boot, a rear window, a roof, a windscreen, a bonnet. A bus, a tram and a wreck are as high all the way along. */
+  const ramp=(u,a,b,from,to)=>from+(to-from)*clamp((u-a)/(b-a),0,1),STEP_ONTO=.45;
+  const profile=(kind,u)=>kind==='car'||kind==='parked'?(u<-.42?ramp(u,-.74,-.42,.66,1):ramp(u,.08,.5,1,.62)):1;
   function standing(x,z,y,r,things,bodies){
     let best=null;
     const box=(cx,cz,h,long,wide,low,high,vx,vz,m,kind,t)=>{
       if(y>high-.15||y+1.7<low)return;const c=Math.cos(h),s=Math.sin(h),dx=x-cx,dz=z-cz,a=dx*c+dz*s,b=dz*c-dx*s;if(Math.abs(a)>long+r||Math.abs(b)>wide+r)return;
+      if(y>low+(high-low)*profile(kind,clamp(a/long,-1,1))-STEP_ONTO)return; // one who is as high as it is here is on it, or stepping up it, and not against it
       const ex=clamp(a,-long,long),ez=clamp(b,-wide,wide);let na=a-ex,nb=b-ez,l=Math.hypot(na,nb),depth;
       if(l>1e-6){depth=r-l;na/=l;nb/=l;if(depth<=0)return;}else{const pa=long-Math.abs(a),pb=wide-Math.abs(b);if(pa<pb){na=Math.sign(a)||1;nb=0;depth=pa+r;}else{na=0;nb=Math.sign(b)||1;depth=pb+r;}}
       const nx=na*c-nb*s,nz=na*s+nb*c,closing=vx*nx+vz*nz;if(!best||closing>best.closing+.5||closing>best.closing-.5&&depth>best.depth)best={nx,nz,depth,vx,vz,closing,m,kind,t};
     };
     for(const t of things)if(WIDE[t.kind])box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,MASS[t.kind]===Infinity?14000:MASS[t.kind]||1350,t.kind,t);
     for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8)continue;const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],b.m,'wreck',b);}
+    return best;
+  }
+  /** What there is to stand on at (x, z) for feet at y (they step up STEP_ONTO, no more): { y, vx, vz } the top of it and how it moves, or null. */
+  function perch(x,z,y,things,bodies){
+    let best=null;
+    const box=(cx,cz,h,long,wide,low,high,vx,vz,kind)=>{
+      const c=Math.cos(h),s=Math.sin(h),dx=x-cx,dz=z-cz,a=dx*c+dz*s,b=dz*c-dx*s;if(Math.abs(a)>long||Math.abs(b)>wide)return;
+      const top=low+(high-low)*profile(kind,a/long)*(1-.1*clamp((Math.abs(b)/wide-.6)/.4,0,1));if(y<top-STEP_ONTO-.06||best&&best.y>=top)return;best={y:top,vx,vz};
+    };
+    for(const t of things)if(WIDE[t.kind])box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,t.kind);
+    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8)continue;const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],'wreck');}
     return best;
   }
   /** Somebody of 75 kg on foot, struck so: the body they become, thrown as any other (collide). c: from standing(); v: their own velocity. */
@@ -384,5 +400,5 @@
     }
     return {bodies,add,update,clear:()=>bodies.length=0};
   }
-  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,standing,thrown,THROW,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
+  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,standing,perch,profile,thrown,THROW,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
 });

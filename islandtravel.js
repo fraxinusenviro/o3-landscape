@@ -282,9 +282,9 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       return hit;
     }
     /** The deepest thing a walker's circle touches, what is loose (furniture) too: {nx, nz, depth, small} or null; small: a post, a stem, what one steps round. */
-    function touch(x,z,radius,from){ // from: the feet of one who jumps, who is over a boulder lower than that
+    function touch(x,z,radius,from,over){ // from: the feet of one who jumps, who is over a boulder lower than that; over: how far they are above the ground (4.6), and so over a rail, a bench, a fence or a barrier lower than that
       let hit=null;const take=(c,small)=>{if(c&&(!hit||c.depth>hit.depth)){hit=c;c.small=small;}};
-      for(const b of homes.get(x,z)||[])if(!b.off)take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
+      for(const b of homes.get(x,z)||[])if(!b.off&&!(over!==undefined&&b.height<=1.35&&over>b.height-.1))take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
       const t=trunkHit(x,z,radius-.05);if(t){const d=Math.hypot(x-t.x,z-t.z)||1;take({nx:(x-t.x)/d,nz:(z-t.z)/d,depth:radius-.05-d},true);}
       if(rock&&!(from!==undefined&&rock.boulderTop(x,z,radius-.12)<from+.05))take(rock.boulderHit(x,z,radius-.12),true);
       return hit;
@@ -1111,7 +1111,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const F=surface.freeway,g_=look(nx,nz),up=F&&!!g_.free,hop=s.fall?.hop;if(s.fall&&!(hop&&stands()-g_.y<3))return [nx,nz]; // a jump clears a rail if it is high enough, not a wall
       const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
       for(let k=0;k<2;k++){
-        const c=F&&F.rail(nx,nz,.34,stands(),!!hop)||!up&&surface.touch(nx,nz,.42,hop?stands():undefined)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
+        const c=F&&F.rail(nx,nz,.34,stands(),!!hop)||!up&&surface.touch(nx,nz,.42,hop?stands():undefined,hop?stands()-g_.y:undefined)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
         nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
         // Met square on, a post is stepped round, to the side it is already the less on.
         if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
@@ -1258,7 +1258,13 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
           if(drive){roll(Math.sign(s.speed)*distance/steps);const up=at().y-was;if(Math.abs(up)>.06){s.vPitch+=up*Math.sign(s.speed)*1.6;s.shake=Math.min(1,s.shake+Math.abs(up)*.8);}}
         }
       }
-      const under_=at(),floor=under_.y,eye_=drive?s.vehicle.eye[1]:EYE;
+      const under_=at(),eye_=drive?s.vehicle.eye[1]:EYE;let floor=under_.y;
+      // (4.6) On foot a car is somewhere to stand: jumped onto, walked along from bonnet to roof to boot, ridden while it moves, and fallen off at its edge.
+      if(!drive&&surface.perch){
+        const on=surface.perch(s.x,s.z,s.fall?s.fall.h:s.y-EYE);
+        if(on&&on.y>floor){floor=on.y;if(!s.fall){const cx=s.x+on.vx*dt,cz=s.z+on.vz*dt;if(!surface.blocked(cx,cz,.3)){s.x=cx;s.z=cz;}}s.perched=true;}
+        else if(s.perched){s.perched=false;if(!s.fall&&s.y-EYE-floor>.4){const h=s.y-EYE;s.fall={h,v:0,from:h,hop:true};}}
+      }
       if(surface.freeway){ // off the edge of the freeway: down, as anything falls
         if(!s.fall&&s.aloft&&s.y-eye_-floor>.6)s.fall={h:s.y-eye_,v:0,from:s.y-eye_};
         s.aloft=!!under_.free;

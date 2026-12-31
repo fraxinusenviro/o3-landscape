@@ -76,3 +76,14 @@ test('whoever a game walks: a pace, the air and a landing for the shader, and a 
   Zc.sharpen(flat, 5, 5, .85); assert.ok(flat.every((v) => v === 90), 'what is even stays as it was');
   Zc.sharpen(edge, 5, 5, .85); assert.ok(edge[(2 * 5 + 2) * 4] < 90 && edge[(2 * 5 + 3) * 4] > 180, 'an edge is steeper'); assert.equal(edge[(2 * 5 + 2) * 4 + 3], 90, 'alpha is left');
 });
+test('4.6: a car is stood on, a street has people doing things in it, and a yard has things in it', () => {
+  const PH = require('../cityphysics.js'), WR = require('../citywear.js'), Zc = require('../citizens.js'), car = [{ kind: 'parked', x: 0, y: 0, z: 0, h: 0 }], rd = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  assert.ok(PH.standing(0, 1.2, 0, .42, car, []) && PH.standing(2.5, 0, 0, .42, car, []), 'from the ground it is in the way'); assert.equal(PH.perch(1.8, 0, 0, car, []), null, 'and too high to step onto');
+  const bonnet = PH.perch(1.8, 0, 1.2, car, []), roof = PH.perch(0, 0, 2, car, []), boot = PH.perch(-2, 0, 2, car, []); assert.ok(bonnet.y > .8 && bonnet.y < 1.05 && roof.y > 1.4 && boot.y < roof.y && boot.y > bonnet.y - .2);
+  for (let x = 1.9, y = bonnet.y; x > -2.1; x -= .3) { const on = PH.perch(x, 0, y, car, []); assert.ok(on && Math.abs(on.y - y) < .45, 'a step at a time, at ' + x.toFixed(1)); y = on.y; assert.equal(PH.standing(x - .3, 0, y, .42, car, []), null, 'and nothing of it in the way'); }
+  assert.equal(PH.perch(0, 3, 2, car, []), null); assert.equal(PH.profile('bus', .9), 1);
+  for (const w of ['int act=int(floor((-1.7-state)/.025+.5))', 'act==7']) assert.ok(Zc.GLSL.includes(w), w);
+  const A = rd('cityactivity.js'), m = /POSES=\{([^}]+)\}/.exec(A)[1].split(',').map((q) => +q.split(':')[1]); assert.equal(m.length, 8); for (const v of m.slice(1)) assert.ok(v < -1.71 && v > -1.9 && Math.abs((-1.7 - v) / .025 - Math.round((-1.7 - v) / .025)) < 1e-6, String(v));
+  for (const k of ['lawn', 'yardtools', 'appliance', 'junkpile', 'tires', 'lumber', 'dirtpile', 'fence', 'ramp', 'halfpipe', 'boombox', 'chess']) assert.ok(rd('citywear.js').includes('      ' + k + '(M'), k);
+  assert.ok(WR.EVERYDAY.includes('fence') && !WR.EVERYDAY.includes('junkpile')); assert.match(rd('islandtravel.js'), /over!==undefined&&b\.height<=1\.35/); assert.match(rd('islandflight.js'), /!crowd\|\|crowd\.failed/);
+});

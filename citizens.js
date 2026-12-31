@@ -83,7 +83,7 @@
   const dress = (person, picture) => { guest = person ? { person, picture } : null; };
   /** → { on, people: [{ body, lods: [make's] }], tex }: make(verts, index) builds a level's buffers. */
   function load(gl, make, low) {
-    const P = { on: false, people: [], tex: null }; if (typeof fetch === 'undefined' || typeof Image === 'undefined') return P;
+    const P = { on: false, failed: false, people: [], tex: null }; if (typeof fetch === 'undefined' || typeof Image === 'undefined') { P.failed = true; return P; }
     read().then(async (H) => {
       const n = H.people.length, sheets = await Promise.all(Array.from({ length: Math.ceil(n / H.sheet) }, (_, i) => image('library/people_' + i + '.jpg'))); if (gl.isContextLost()) return;
       const small = low || root.matchMedia && root.matchMedia('(pointer:coarse)').matches, S = small ? 256 : 384, T = gl.TEXTURE_2D_ARRAY, cv = document.createElement('canvas'); cv.width = cv.height = S;
@@ -112,7 +112,7 @@
         it.at = ++turn; return close;
       };
       P.people = H.people.map((p, k) => ({ body: body(p, k), height: p.height, lods: p.lods.map((l) => make(l.verts, l.index)) })); if (G) P.people[GUEST] = { body: body(G.person, GUEST), height: G.person.height, lods: G.person.lods.map((l) => make(l.verts, l.index)) }; P.tex = tex; P.on = true; image('library/people_f.jpg').catch(() => {});
-    }).catch((e) => console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)));
+    }).catch((e) => { P.failed = true; console.warn('[citizens] the streets keep their drawn people: ' + (e.message || e)); });
     return P;
   }
   /** One of them to paint without GL (games/pigeoncity/photo.js). → a promise of { person, image, x, y, cell }: their picture's place in the sheet. */
@@ -225,6 +225,37 @@
         gDrop=hip.y-.58;gLean=-.24;gNod=.12;gLook=0.;gApart=.2;leg(0,ankle+vec2(.26,0.),0.);leg(1,ankle+vec2(.26,0.),0.);
         for(int s=0;s<2;s++){gArm[s]=.86;gFore[s]=.42;gOut[s]=.12;}
       }
+      if(state<-1.71&&state>-1.9){ // WHAT PEOPLE DO IN THE STREET (4.6; cityactivity.js POSES): 1 dancing, 2 talking it over, 3 jeering, 4 begging, 5 at chess, 6 passed out, 7 lounging
+        int act=int(floor((-1.7-state)/.025+.5));float t=now+v*1.7,own=fract(v*.61);gLook=0.;
+        if(act==4||act==5||act==7){gDrop=hip.y-.072*H;gLean=-.16;gNod=.08;leg(0,vec2((.25+.12*fract(v*.31))*H,ankle.y),0.);leg(1,vec2((.27+.12*fract(v*.77))*H,ankle.y),0.);}
+        if(act==1){ // dancing, each to a way of their own: hands in the air, elbows going, or arms wide
+          float b=t*(4.6+1.4*own),k=fract(v*.37);gDrop=.05+.04*cos(b);gSway=.05*sin(b*.5);gRoll=.06*sin(b*.5);gTwist=.24*sin(b*.5+1.);gNod=.06*sin(b);gLook=.2*sin(b*.25);
+          leg(0,ankle+vec2(.07*sin(b*.5),.06*max(0.,sin(b*.5))),0.);leg(1,ankle+vec2(-.07*sin(b*.5),.06*max(0.,-sin(b*.5))),0.);
+          for(int s=0;s<2;s++){float e=float(s)*3.14159;
+            if(k<.34){gArm[s]=1.9+.5*sin(b*.5+e);gFore[s]=.6+.4*sin(b+e);gOut[s]=.35;}
+            else if(k<.67){gArm[s]=.5+.5*sin(b+e);gFore[s]=1.3;gIn[s]=.3;gOut[s]=.15;}
+            else{gArm[s]=.3*sin(b*.5+e);gFore[s]=.9+.4*sin(b+e);gOut[s]=.55+.3*sin(b*.5);}}
+        }else if(act==2){ // talking it over: a hand that goes with the words, when it is their turn
+          float on=smoothstep(-.2,.5,sin(t*.5+v*2.3)),a=sin(t*1.9+own*6.),two=step(.5,own);
+          gArm[0]=mix(.03,.45+.15*sin(t*4.2),on);gFore[0]=mix(.2,1.25+.2*a,on);gIn[0]=-.2*on*a;gOut[0]=.1*on;gArm[1]=mix(.03,.32,on*two);gFore[1]=mix(.2,1.1,on*two);
+          gNod=.05*sin(t*3.1)*on;gLook=.3*sin(t*.4+v);gSway=.02*sin(t*.9);gRoll=.015*sin(t*.9);
+        }else if(act==3){ // jeering: one arm pointing, the other up and down, and laughing
+          float b=t*6.;gDrop=.02+.015*abs(sin(b*.5));gLean=-.14+.03*sin(b);gNod=.05+.1*sin(b*.5);gTilt=.12*sin(t*1.1+v);gRoll=.03*sin(b*.5);
+          leg(0,ankle+vec2(.14,0.),0.);leg(1,ankle+vec2(-.1,0.),0.);
+          gArm[0]=1.35+.08*sin(b);gFore[0]=.1;gOut[0]=.05;gArm[1]=mix(.2,2.5,smoothstep(-.3,.3,sin(t*1.3+v)))+.2*sin(b);gFore[1]=1.1;gOut[1]=.25;
+        }else if(act==4){ // begging: sat, a hand held out
+          gArm[0]=.95+.04*sin(t*1.4);gFore[0]=.25;gOut[0]=.1;gIn[0]=-.1;gArm[1]=1.02;gFore[1]=.42;gOut[1]=.05;gNod=-.1+.04*sin(t*.6+v);gLook=.35*sin(t*.33+v);gRoll=.03*sin(t*.8);
+        }else if(act==5){ // at chess: bent over it, chin in hand, and now and then a move
+          float move=smoothstep(.8,1.,sin(t*.42+v*3.));gLean=-.36;gNod=-.1;gLook=.06*sin(t*.3);
+          gArm[0]=mix(.72,1.2,move);gFore[0]=mix(2.25,.35,move);gIn[0]=mix(.5,0.,move);gOut[0]=.06;gArm[1]=.75;gFore[1]=.9;gIn[1]=.5;gOut[1]=.1;
+        }else if(act==6){ // passed out: on their back, one knee up, an arm flung out
+          gDrop=hip.y-.17;gLean=1.42+.012*sin(t*1.5);gNod=.12;gLook=own-.5;gRoll=gSway=0.;leg(0,vec2(.8,.16),-.5);leg(1,vec2(.5,.12),-.1);
+          gArm[0]=.12;gFore[0]=.2;gOut[0]=1.15;gArm[1]=.5;gFore[1]=1.4;gIn[1]=.8;gOut[1]=.1;
+        }else if(act==7){ // lounging: leant back on their hands, legs out
+          gLean=.3;gNod=-.2;gLook=.4*sin(t*.2+v);leg(0,vec2(.44*H,ankle.y),.25);leg(1,vec2(.38*H,ankle.y),.25);
+          for(int s=0;s<2;s++){gArm[s]=-.6;gFore[s]=.1;gOut[s]=.62;}
+        }
+      }
       if(chat){ // how they hold themselves comes from act()
         for(int k=0;k<2;k++){gArm[k]=uTalk[k].x;gFore[k]=uTalk[k].y;gIn[k]=uTalk[k].z;gOut[k]=max(gOut[k],uTalk[k].w);}
         gNod=uTalk[2].x;gTilt=uTalk[2].y;gLook=uTalk[2].z;gTwist=uTalk[2].w;
@@ -251,13 +282,13 @@
       for(int k=0;k<2;k++){gArm[k]=mix(gArm[k],.5,c);gFore[k]=mix(gFore[k],.6,c);gOut[k]=max(gOut[k],.3*c);}
       leg(0,a,gToe[0]*(1.-c));leg(1,b,gToe[1]*(1.-c));
     }
-    if(uGait.y>.001&&state>-1.2&&uHold[0].w<1.5){ // in the air: one knee up while rising, the arms out and the feet reaching down for the ground while falling
-      float air=uGait.y,up=uGait.z*.5+.5,w=now*9.;vec2 a=gFoot[0],b=gFoot[1];
-      gDrop=mix(gDrop,.004,air);gLean=mix(gLean,mix(.05,-.12,up),air);gNod=mix(gNod,mix(-.1,.06,up),air);gRoll*=1.-air;gSway*=1.-air;gTwist=mix(gTwist,.1*up,air);
-      leg(0,mix(a,ankle+mix(vec2(.14,.07),vec2(.24,.4),up),air),mix(gToe[0],mix(-.3,-.15,up),air));
-      leg(1,mix(b,ankle+mix(vec2(-.1,.1),vec2(-.24,.2),up),air),mix(gToe[1],mix(-.45,-.8,up),air));
-      gArm[0]=mix(gArm[0],mix(.25+.12*sin(w),-.45,up),air);gArm[1]=mix(gArm[1],mix(.2+.12*sin(w+2.),.95,up),air);
-      for(int k=0;k<2;k++){gFore[k]=mix(gFore[k],mix(.45,1.05,up),air);gOut[k]=mix(gOut[k],mix(.62+.08*sin(w*.7+float(k)),.3,up),air);gIn[k]*=1.-air;}
+    if(uGait.y>.001&&state>-1.2&&uHold[0].w<1.5){ // in the air: one knee up while rising, the feet reaching down for the ground while falling, and all the way the arms going round and the legs treading air (4.6)
+      float air=uGait.y,up=uGait.z*.5+.5,w=now*10.5;vec2 a=gFoot[0],b=gFoot[1];
+      gDrop=mix(gDrop,.004,air);gLean=mix(gLean,mix(.05,-.12,up)+.05*sin(w*.6),air);gNod=mix(gNod,mix(-.1,.06,up),air);gRoll=mix(gRoll,.07*sin(w*.5),air);gSway*=1.-air;gTwist=mix(gTwist,.1*up+.12*sin(w*.55),air);
+      leg(0,mix(a,ankle+mix(vec2(.14,.09),vec2(.24,.4),up)+.13*vec2(sin(w),.6*cos(w)),air),mix(gToe[0],mix(-.3,-.15,up),air));
+      leg(1,mix(b,ankle+mix(vec2(-.1,.11),vec2(-.24,.22),up)-.13*vec2(sin(w),.6*cos(w)),air),mix(gToe[1],mix(-.45,-.8,up),air));
+      gArm[0]=mix(gArm[0],mix(.3,-.3,up)+.65*sin(w*1.1),air);gArm[1]=mix(gArm[1],mix(.25,.9,up)+.65*sin(w*1.1+2.6),air);
+      for(int k=0;k<2;k++){float e=float(k)*2.;gFore[k]=mix(gFore[k],mix(.5,.95,up)+.3*sin(w*1.3+e),air);gOut[k]=mix(gOut[k],mix(.7,.45,up)+.28*sin(w*.8+e),air);gIn[k]*=1.-air;}
     }
   }
   void bone(int k,inout vec3 q,inout vec3 n){

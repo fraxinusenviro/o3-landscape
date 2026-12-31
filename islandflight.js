@@ -272,7 +272,7 @@
         // A light on the roof: flashing, one side and then the other, on a police car, an ambulance or a fire engine on call, slowly on a
         // tow or road truck at work; a taxi's sign is lit after dark.
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
-        relief=vec4(part,tint.z,call,-1.);weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
+        relief=vec4(part,tint.z,call,clamp(pos.y,0.,3.9)+4.*floor(mod(v,8.)));weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy); // w: how high on the car, and which of eight ages it is (4.6: its patina)colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
       } // a photographed car: (u, v), the picture's layer, its paint
       if(part<29.5&&species.y>99.5&&species.y<100.5){weights.x=0.;relief.z=0.;} // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w)*step(tree.w,200.));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
@@ -477,9 +477,11 @@
           // Each sidewalk flag its own shade, a few stained (2.0).
           float flag=fract(sin(dot(floor(p.xz/1.65),vec2(41.3,17.9)))*4375.85);
           float stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
+          float drip=smoothstep(.66,.86,noise(p.xz*vec2(.5,2.6)+31.))*smoothstep(.5,.7,noise(p.xz*.11+5.)),gum=step(.955,hash(floor(p.xz*9.)))*smoothstep(.45,.6,noise(p.xz*.3+2.)); // (4.6) rust run out from under something of iron, and old gum
           vec3 walk=vec3(.62,.61,.57),wn=vec3(0.,1.,0.);
           if(nature>.5&&bkOn>.5&&apron>0.)walk=skin(walk,4.,p.xz*vec2(1.7,-1.7)+17.*floor(p.xz/1.65),vec3(1.,0.,0.),vec3(0.,0.,-1.),wn,.4); // poured concrete, each flag its own pour
           if(apron>0.&&d<30.)nearWalk(walk,wn,p,floor(p.xz/1.65),fp,1.);
+          walk=mix(walk,walk*vec3(.86,.62,.42),.5*drip*mgVis(.4,fp));walk*=1.-.3*gum*mgVis(.11,fp);
           c=mix(c,walk*(.94+.1*macro-.3*seams+.19*curb)*(.92+.13*flag-stain),apron);walkN=(wn-vec3(0.,1.,0.))*apron;
         }
         float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
@@ -514,7 +516,8 @@
             float patchy=step(.9,fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453))*smoothstep(.55,.7,noise(p.xz*.03));
             float tyres=exp(-pow((edge+1.05)/.35,2.))+exp(-pow((edge+2.75)/.35,2.));
             float oil=exp(-pow((edge+1.9)/.25,2.))*noise(p.xz*.6);
-            lane*=(1.-.38*crack)*(1.-.07*tyres*paved)*(1.-.12*oil*paved);
+            float spill=smoothstep(.7,.82,noise(p.xz*.55+19.))*smoothstep(.55,.75,noise(p.xz*.08+3.))*mgVis(1.2,fp); // (4.6) where something stood and dripped for a year
+            lane*=(1.-.38*crack)*(1.-.07*tyres*paved)*(1.-.12*oil*paved)*(1.-.3*spill*paved);
             lane=mix(lane,lane*.7,patchy*paved);
             if(kind==0&&d<30.&&paved*road>.3){vec3 rn=vec3(0.,1.,0.);nearRoad(lane,rn,p,fp,paved*road);if(nature>.5)n=normalize(n+(rn-vec3(0.,1.,0.))*shoulder);}
           }
@@ -546,7 +549,7 @@
             // Paved ground up close: slabs, each its own shade, their joints, grit and stains.
             vec2 e=abs(fract(p.xz/2.4)-.5)*2.4;
             float gap=(1.-smoothstep(.008,.022+fp,1.2-max(e.x,e.y)))*mgVis(.3,fp),slabs=mgVis(2.4,fp);
-            float own=hash(floor(p.xz/2.4)+3.)-.5,spot=smoothstep(.6,.85,noise(p.xz*.7+11.))*.13,grit=1.;
+            float own=hash(floor(p.xz/2.4)+3.)-.5,spot=smoothstep(.6,.85,noise(p.xz*.7+11.))*.13+smoothstep(.72,.9,noise(p.xz*.33+41.))*.16,grit=1.;
             if(loaded>.5)grit=mix(1.,dot(textureGrad(photos,vec3(p.xz*.31,5.),dx*.31,dy*.31).rgb,vec3(.8)),.35*(1.-smoothstep(.01,.12,fp)));
             paving=vec3(.53,.52,.48)*(.94+.1*macro)*(1.+.12*own*slabs)*(1.-spot)*(1.-.3*gap)*grit;
             if(bkOn>.5&&urban.g*(1.-road)>.01){vec3 pn=vec3(0.,1.,0.);paving=skin(vec3(.54,.52,.48),11.,p.xz*vec2(1.,-1.),vec3(1.,0.,0.),vec3(0.,0.,-1.),pn,.5)*(.94+.1*macro)*(1.-spot);n=normalize(mix(n,flatN+pn-vec3(0.,1.,0.),urban.g*(1.-road)));}
@@ -630,6 +633,18 @@
         vec4 t=texture(uCarT,vec3(weights.zw,relief.y));float metal=smoothstep(.5,.85,min(t.r,min(t.g,t.b)))*(1.-t.a);
         if(relief.x>23.5&&relief.x<24.5){if(t.a<.45)discard;t.a=0.;metal=0.;} // lettering: only its letters
         c=mix(t.rgb,colour*t.r*1.12,t.a);g=relief.x<20.5?mix(mix(.12,.8,metal),.62,t.a):relief.x<21.5?mix(.06,.7,metal):g;
+        // PATINA (4.6): no two cars are as old. Road film along the sills and up behind the wheels, rust come through the paint where water sits
+        // and run down from it, and a roof the sun has taken the colour out of. A few are nearly new; one in eight has had a hard life.
+        if(relief.w>=0.&&relief.x<24.5){
+          float high=mod(relief.w,4.),age=fract(floor(relief.w/4.)*.375+relief.y*.61);age=.12+.88*age*age;vec2 w=weights.zw;
+          float film=(1.-smoothstep(.12,.8,high))*(.3+.7*noise(w*38.+relief.y))*(.3+.7*age);
+          float blot=noise(w*24.+relief.y*3.)*.6+noise(w*67.+5.)*.4,run=noise(vec2(w.x*90.,w.y*9.)+relief.y);
+          float rust=smoothstep(.74-.2*age,.9-.16*age,blot+.22*(1.-smoothstep(.15,.7,high)))*smoothstep(.35,.8,age)*t.a;
+          rust=max(rust,.55*smoothstep(.62,.8,blot+.1*(1.-smoothstep(.15,.7,high)))*smoothstep(.7,.9,run)*smoothstep(.5,.9,age)*t.a);
+          float fade=.3*age*smoothstep(.95,1.4,high)*t.a,l=dot(c,vec3(.3,.59,.11));
+          c=mix(c,vec3(l)*1.06+.02,fade);c=mix(c,vec3(.34,.31,.27)*(.75+.5*noise(w*110.)),film*.6);
+          c=mix(c,vec3(.36,.17,.07)*(.6+.8*noise(w*150.+2.)),rust*.85);g*=1.-.8*max(max(film,rust),fade);metal*=1.-rust;
+        }
         if(ruin>0.){float r=noise(p.xz*1.9+p.y*2.7)*.62+noise(p.xz*9.+p.y*6.)*.38,k=ruin*smoothstep(.3,.62,r);c=mix(c*(1.-.35*ruin),vec3(.31,.15,.07)*(.65+.7*noise(p.xz*23.+p.y*17.)),k*.9);g*=1.-ruin*.85;} // RUIN: rust, and no shine left
       }
       vec4 finish=kind==7?weights:vec4(g,18.+110.*g,g*g*.82,0.);
@@ -1256,6 +1271,7 @@
      * driver does, a moment late: step out in front of one and it may not stop in time. */
     let round=[],seenAt=[];const VEHICLE=new Set(['car','parked','bus','tram']),SEES=.85,RISE=.75;
     const soles=s=>s.y-NAV.EYE;
+    if(PH)surface.perch=(x,z,y)=>round.length||loose.bodies.length?PH.perch(x,z,y,round,loose.bodies):null; // (4.6) what one on foot can stand on: the cars
     if(PH)surface.solids=(x,z,r,y)=>{const c=round.length||loose.bodies.length?PH.standing(x,z,y??surface.sample(x,z).y,r,round,loose.bodies):null;return c&&{nx:c.nx,nz:c.nz,depth:c.depth};};
     const HOLD0=[.03,.16,0,.03,.03,.16,0,.03,0,0,0,0,.03,0,0,0,0,0,0,2,0,0,0,0,.01,0,0,0],HOLD1=[1.05,.25,.1,.1,1.05,.25,.1,.1,.35,0,0,0,.03,0,0,0,-.42,.03,-.95,2,.34,.02,0,-.95,.46,.05,0,0],rise=new Float32Array(28); // on one's feet; and on hands and one knee
     const clear=(x,z,y)=>FW()?.deck(x,z,y)?!FW().rail(x,z,.4,y)&&!surface.solids(x,z,.42,y):!surface.blocked(x,z,.45)&&!surface.trunk(x,z,.4)&&(surface.sample(x,z).wadeDepth||0)<.5&&!surface.solids(x,z,.42)&&!FW()?.rail(x,z,.4,surface.sample(x,z).y);
@@ -1575,8 +1591,8 @@
       const f=RIG.apply3(B,[0,0,1]),u=RIG.apply3(B,[0,1,0]),r=RIG.apply3(B,[1,0,0]);
       gl.uniformMatrix3fv(U.tilt,false,[...f,...u,...r]);gl.uniform1i(U.kind,12);if(fist){gl.uniform4fv(U.uTalk,fist.subarray(0,16));gl.uniform4fv(U.uHold,fist.subarray(16,28));if(!who)state=-2;} // how a game holds them (citizens.js: the arms as act() has them, then uHold)
       if(going)gl.uniform4fv(U.uGait,going); // and how they are going (uGait)
-      if(!who){ // not read yet, or this device cannot: the drawn person stands in, so that the player is never missing
-        if(root.OzoneCityActivity){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,Math.abs(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
+      if(!who){ // this device cannot read them: the drawn person stands in. While they are still being read nobody is drawn (4.6): one is not first seen as somebody else
+        if(root.OzoneCityActivity&&(!crowd||crowd.failed)){const m=wreckMesh('person');gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],0,Math.abs(k*7)%64,state]),gl.DYNAMIC_DRAW);gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.vertices,1);}
         gl.uniformMatrix3fv(U.tilt,false,I3);if(fist)gl.uniform4fv(U.uHold,NOHOLD);if(going)gl.uniform4fv(U.uGait,NOGAIT);return;
       }
       crowdOne=crowdOne||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crowdOne);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([foot[0],foot[1],foot[2],stance*251.3274123,CZ.code(3,k),state]),gl.DYNAMIC_DRAW);

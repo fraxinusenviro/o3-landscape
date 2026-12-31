@@ -106,6 +106,8 @@
     // THOSE WHO STAY (2.4, citywear.js): at a camp, or by a wall. They do not walk; they are talked to as the others are.
     const settled=((g.city.works&&g.city.works.residents)||[]).map(q=>seen({...q,stay:true,pause:1})),stay=[];
     const SPEED=[13.5,11,8],STUB=16;
+    // What one who stays is doing (4.6), as the state citizens.js pose() reads; and which of them are down on the ground.
+    const POSES={sit:-1.3,dance:-1.725,gab:-1.75,jeer:-1.775,beg:-1.8,chess:-1.825,out:-1.85,lounge:-1.875},SAT=new Set(['sit','beg','chess','out','lounge']);
     function newCar(){const i=pickCar(),r=R[i];const edge=Math.min(16,r.len*.45);let s=edge+rnd()*(r.len-2*edge);if(r.shut)for(const [a,b] of r.shut)if(s>a&&s<b)s=a>r.len-b?Math.max(0,a-1):Math.min(r.len,b+1);return {i,s,dir:rnd()<.5?1:-1,spin:0,v:SPEED[r.cls]*(.6+.3*rnd()),variant:Math.floor(rnd()*8),model:carModel(rnd()),get len(){return CARS[this.model][0];}};}
     function newPerson(){const i=pickFoot(),r=R[i];return seen({i,s:rnd()*r.len,dir:rnd()<.5?1:-1,side:rnd()<.5?1:-1,v:1.05+.55*rnd(),phase:rnd(),variant:Math.floor(rnd()*64),pause:0,u:rnd()});}
     // Transit runs the length of its route and back, stopping at each stop.
@@ -273,7 +275,7 @@
       out.people=write(people,(p,a,j)=>{const r=R[p.i],[px,pz,dx,dz]=point(r,p.s),o=walkOff(r,p),X=px-dz*o,Z=pz+dx*o;
         a.set([X,r.bridge?deckY(X,Z):footY(X,Z),Z,p.talk?p.talk.h:Math.atan2(dz*p.dir,dx*p.dir),p.look,p.talk?-2-(p.talk.t||0):p.pause>0?-1:p.phase*2*Math.PI],j);});
       if(sent.length){const a=new Float32Array(out.cars.length+sent.length*RIDE);a.set(out.cars);sent.forEach((c,k)=>{const j=out.cars.length+k*RIDE;a.set([c.x,0,c.z,c.h,c.variant+8*c.model,c.spin||0],j);if(c.y==null)seat(a,j,deckY,1.39,.9);else{a[j+1]=c.y;a[j+6]=c.tip||0;a[j+7]=0;}});out.cars=a;} // y: one that knows how high it goes (the freeway's)
-      if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=p.pose==='sit';a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.look,p.talk?(sit?-102:-2)-(p.talk.t||0):sit?-1.3:-1],out.people.length+k*STRIDE);});out.people=a;}
+      if(stay.length){const a=new Float32Array(out.people.length+stay.length*STRIDE);a.set(out.people);stay.forEach((p,k)=>{const sit=SAT.has(p.pose);a.set([p.x,footY(p.x,p.z),p.z,p.talk?p.talk.h:p.h,p.look,p.talk?(sit?-102:-2)-(p.talk.t||0):POSES[p.pose]??-1],out.people.length+k*STRIDE);});out.people=a;}
       out.transit=write(transit,(b,a,j)=>{const route=A.routes[b.k],[X,Z,hx,hz]=transitAt(b);
         a.set([X,0,Z,Math.atan2(hz,hx),b.k+(route.kind==='tram'?16:0),0],j);seat(a,j,height,route.kind==='tram'?8:3.8,1.05);},RIDE);
       counts.cars=cars.length;counts.people=people.length;
@@ -287,7 +289,7 @@
       for(const c of sent){if(!in_(c.x,c.z))continue;const q=[c.x,c.y??0,c.z,c.h,0,0,c.tip||0,0];if(c.y==null)seat(q,0,deckY,1.39,.9);list.push({kind:'car',x:c.x,y:q[1],z:c.z,h:c.h,slope:[q[6],q[7]],vx:Math.cos(c.h)*c.v,vz:Math.sin(c.h)*c.v,len:CARS[c.model][0]/2,variant:c.variant+8*c.model,ref:{list:sent,o:c}});}
       if(!moving)for(const p of people){const rr=R[p.i],[px,pz,dx,dz]=point(rr,p.s),o=walkOff(rr,p),X=px-dz*o,Z=pz+dx*o;
         if(in_(X,Z))list.push({kind:'person',x:X,y:rr.bridge?deckY(X,Z):footY(X,Z),z:Z,h:Math.atan2(dz*p.dir,dx*p.dir),vx:p.pause>0?0:dx*p.dir*p.v,vz:p.pause>0?0:dz*p.dir*p.v,variant:p.look,ref:{list:people,o:p}});}
-      if(!moving)for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.look,sit:p.pose==='sit',ref:{list:stay,o:p}});
+      if(!moving)for(const p of stay)if(in_(p.x,p.z))list.push({kind:'person',x:p.x,y:footY(p.x,p.z),z:p.z,h:p.h,vx:0,vz:0,variant:p.look,sit:SAT.has(p.pose),ref:{list:stay,o:p}});
       for(let j=0;j<out.transit.length;j+=RIDE){const X=out.transit[j],Z=out.transit[j+2];if(!in_(X,Z))continue;const b=transit[j/RIDE],v=b.wait>0?0:b.v||0,h=out.transit[j+3];list.push({kind:out.transit[j+4]>15.5?'tram':'bus',x:X,y:out.transit[j+1],z:Z,h,vx:Math.cos(h)*v,vz:Math.sin(h)*v,len:out.transit[j+4]>15.5?13:6,who:b});}
       if(moving)return list;
       for(let k=0;k<A.lamps.length;k+=3){const X=A.lamps[k],Z=A.lamps[k+1];if(!gone.lamps.has(k)&&in_(X,Z))list.push({kind:'lamp',x:X,y:footY(X,Z),z:Z,h:A.lamps[k+2],ref:{set:gone.lamps,k}});}

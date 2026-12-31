@@ -4,6 +4,22 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.6.0: Pigeon City, over the cars, into the yards, and a street with people doing things in it
+
+- **A jump is a flail.** In the air the arms go round and the legs tread it, a knee up on the way up and the feet reaching down on the way down.
+- **Onto a car, and over it.** A jump lands on a bonnet or a boot; from there one walks up the windscreen, along the roof and down the back, rides it if it drives off, and
+  falls off its edge. Buses and wrecks are as high all the way along. `perch()` and `profile()` in `cityphysics.js`, `surface.perch` in `islandflight.js`.
+- **Over the rail.** A jump clears what is lower than the feet are high: the street's rails, barriers, benches, hydrants and low fences, as it already did the freeway's guardrail.
+- **Yards.** Behind houses, sheds and works: chairs, loungers, a table under an umbrella, a barbecue, a paddling pool, a wheelbarrow, a mower, a spade and a hose; and, the less
+  the upkeep, washing machines, refrigerators and cookers put out to die, tyres, heaps of what nobody wanted, lumber and spoil. Along the back a fence of wire or of boards, whole
+  or with boards gone, or a concrete wall coming down. Off some streets a kicker, a quarter pipe or a half pipe (to look at: they are not skated or walked up yet).
+- **People doing things.** Along the pavements, groups that are going nowhere: stood talking, sat back along a wall, dancing round a radio, two at chess on a crate with one who
+  knows better, three jeering at a fourth; and, with wear, somebody with a hand out and somebody flat on their back. Seven new ways to hold oneself in `citizens.js`; they are
+  talked to as anybody is. A city kept perfectly (wear 0) has no junk, nobody begging and nobody passed out.
+- **Patina.** No two cars are as old: road film along the sills, rust through the paint and run down from it, a roof the sun has faded, a few nearly new and one in eight with a
+  hard life behind it. Rust runs and old gum on the pavements, and dark spills on the asphalt and the paving.
+- **Nobody else first.** The one who is played is not drawn as the simple stand-in while their own figure is read: they are there when they are themselves.
+
 ## 4.5.0: Pigeon City, the rest of the city moves like that too
 
 - **Those who come at you run.** Whoever a fight or a dare brings toward the one who is played goes at their own pace now, as the player does: a walk, a run or a sprint by the ground

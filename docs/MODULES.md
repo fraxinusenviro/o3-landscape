@@ -154,6 +154,7 @@ How a world is drawn, heard and moved through: the three renderers and what they
 | `wacky.js` | the wacky library |
 | `water.js` | standing water |
 | `weatherfx.js` | WHAT WEATHER AND FIRE LOOK LIKE (4.7) |
+| `wildlife.js` | WILD THINGS, AND WHAT GROWS ON BARK AND STONE (4.7) |
 
 ## Experiences
 

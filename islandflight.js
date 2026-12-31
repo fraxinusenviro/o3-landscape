@@ -6,6 +6,8 @@
   const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
   // How the planet draws plants, grass, ground and shadows (naturekit.js). Without it Travel draws its own simple crowns.
   const NK=root.OzoneNature,BK=root.OzoneBuildings,CZ=root.OzoneCitizens;
+  // The small wild animals, and the lichens and mosses on roofs, walls and kerbs (4.7, wildlife.js).
+  const WL=root.OzoneWildlife||null;
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -367,6 +369,7 @@
     return base+mix(vec3(.38,.48,.65),vec3(1.,.87,.65),daylight)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
   }
   ${BK?BK.GLSL:'const float bkOn=0.;vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
+  ${WL?WL.GLSL:'vec3 epiphyte(vec3 c,vec3 p,vec3 n,float part,vec3 info,float d){return c;}vec3 kerbMoss(vec3 c,vec3 p,float edge,float d){return c;}'}
   void main(){
     vec3 haze=horizon;
     glow=vec3(0.);
@@ -557,6 +560,7 @@
             c=mix(c,g*det,pan*paved);
             c*=1.-.35*joint*paved;
           }
+          if(city&&kind==0&&edge<.1&&edge>-.62)c=mix(c,kerbMoss(c,p,edge,d),paved); // moss in the gutter (4.7)
         }
         if(city&&kind==0&&max(abs(p.x-cityBox.x),abs(p.z-cityBox.y))<cityBox.z){
           float side=2.*cityBox.z;
@@ -619,6 +623,7 @@
           c=mix(c,moss*.8,ivy*ruin*.9);c=mix(c,mix(moss,vec3(lum)*.8,.3),ruin*.8*max(n.y,0.)*smoothstep(.5,.7,noise(p.xz*.45+2.)*.55+noise(p.xz*.07+8.)*.45));
         }
       }
+      c=epiphyte(c,p,n,weights.w,data,d); // lichens and mosses (4.7)
 
     }else if(kind==10){
       vec3 w=pow(abs(n),vec3(4.));w/=max(.001,w.x+w.y+w.z);
@@ -1377,8 +1382,21 @@
         },
       });
     }
+    // WILD THINGS (4.7, wildlife.js): the small animals near the eye, and where the air is foulest, for the lichens.
+    let wild=null,wildFx=null;
+    if(WL)try{
+      const A=WL.air(g);gl.useProgram(prog);gl.uniform4fv(gl.getUniformLocation(prog,'uEpi'),A.uniform);gl.uniform4fv(gl.getUniformLocation(prog,'uEpi2'),A.uniform2);kit?.air?.(A.uniform,A.uniform2);
+      wildFx=WL.create(gl);wild=WL.life(WL.world(g,surface,{get byChunk(){return works?.byChunk;}},root.OzoneIsland?.names));
+    }catch(e){console.warn('The wild animals are not drawn',e);wild=null;}
+    function wildStep(s,dt){
+      if(!wild||surface.inside)return;
+      if(s.agl>160){if(wild.groups.length)for(const q of wild.groups.slice())wild.drop(q);return;}
+      const wd=((s.sky?.windDir??240))*Math.PI/180;
+      wild.update(dt,[s.x,s.y,s.z],{hour:Number.isFinite(s.hour)?s.hour:12,noise:Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30),rain:render.rain||0,wind:render.wind,gust:[-Math.sin(wd),Math.cos(wd)]});
+    }
     /** What moves in the air near the eye: once a frame, the fires and plumes looked up twice a second. */
     function air(s,dt){
+      wildStep(s,dt);
       if(!fx)return;
       fx.update(dt);startle=Math.max(0,startle-dt*14);
       if(s.agl<140)flock.update(dt,[s.x,s.y,s.z],Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30));else if(flock.birds.length&&s.agl>300){flock.birds.length=0;flock.groups.length=0;}
@@ -2169,6 +2187,7 @@
         if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
       }
       if(wfx&&full&&render.weather){render.wfx=wfx;if(wfx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,px:1/h,sky,W:render.weather}))gl.useProgram(prog);} // rain, snow and fire (4.7, weatherfx.js)
+      if(wild&&wildFx&&full&&s.agl<300&&!surface.inside&&wildFx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,sky,life:wild}))gl.useProgram(prog); // the wild animals (4.7)
       if(render.hands?.length&&s.mode==='walk'&&!s.seeWalker&&nature&&root.OzoneHands){ // what a game holds up before the eye (hands.js)
         hands||=root.OzoneHands.create(gl);const L=NK.light(sky);
         hands.draw(render.hands,{cy,sy,cp,sp,asp,light:L,sky,expo:hdr?L.expo:-L.expo,shadow:kit.shadow,blast:render.blast});gl.useProgram(prog);
@@ -2180,6 +2199,7 @@
     }
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
+    render.wild=wild;
     render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
@@ -2394,6 +2414,7 @@
       document.getElementById('pwStatus').textContent='Could not open Island Travel. '+e.message;
       return false;
     }
+    d.travel.wild=render.wild;
     // Choose a look for the trip without changing the saved editing square.
     const AM=root.OzoneAtmosphere,skySelect=$('.sky-select');
     if(AM){
@@ -2593,7 +2614,7 @@
       }
       heard.park+=((grass?1:.2)-heard.park)*.12;
       const cars=L&&s.agl<70?L.near(s.x,s.z,75,true).map(q=>({key:nameOf(q.ref?.o||q.who||q),kind:q.kind,x:q.x,z:q.z,vx:q.vx,vz:q.vz,...HEARD_CAR(q)})):[],v=s.mode==='walk'?0:s.speed;
-      return {me:{x:s.x,z:s.z,yaw:s.yaw,vx:Math.sin(s.yaw)*v,vz:-Math.cos(s.yaw)*v},cars,flocks:s.agl<140?(render.flock?.groups||[]).map(q=>({key:'f'+nameOf(q),kind:q.kind,x:q.at[0],z:q.at[1],up:q.up})):[],...heard,
+      return {me:{x:s.x,z:s.z,yaw:s.yaw,vx:Math.sin(s.yaw)*v,vz:-Math.cos(s.yaw)*v},cars,flocks:s.agl<140?(render.flock?.groups||[]).map(q=>({key:'f'+nameOf(q),kind:q.kind,x:q.at[0],z:q.at[1],up:q.up})).concat(render.wild?.heard(nameOf)||[]):[],...heard,
         onFreeway:!!s.aloft,under:!!F&&s.mode!=='fly'&&F.over(s.x,s.z,y)<y+12,inRoad:s.mode==='walk'&&!s.aloft&&a.road<0&&!!a.paved&&!(a.kerb>0)};
     }
     if(root.OzoneHud?.mount){

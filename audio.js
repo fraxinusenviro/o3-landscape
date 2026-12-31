@@ -317,6 +317,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   /** The birds of the town where they are: cooing on the ground, going up all at once, gulls over the water, crows on the wires. */
   function wings(q, v) {
     for (const f of q.birds || []) {
+      if (f.kind === 'wild') { const was = seen.get(f.key), up = f.up > 0; seen.set(f.key, { up, t: ctx.currentTime }); if (was && up && !was.up && f.d < 60) shot('call/wings', (f.loud || 0.4) * v, { pan: f.pan, d: f.d, near: 6, rate: f.rate || 1.3 }); if (f.drum && f.d < 70 && every('drum', 3, 9)) shot('call/woodpecker', 0.4 * v, { pan: f.pan, d: f.d, near: 8, far: 90 }); continue; } // the small wild birds (4.7, wildlife.js): their wings as they go up, a woodpecker at its trunk
       const was = seen.get(f.key), up = f.up > 0; seen.set(f.key, { up, t: ctx.currentTime }); if (f.kind === 'pigeon') { if (was && up && !was.up && f.d < 70) shot('call/wings', 0.85 * v, { pan: f.pan, d: f.d, near: 7 }); else if (!up && f.d < 40 && every('coo', 2.2, 6.5)) shot('call/coo', 0.34 * v, { pan: f.pan, d: f.d, near: 6, far: 60 }); }
       else if (f.kind === 'crow') { if (was && up && !was.up && f.d < 45) shot('call/wings', 0.35 * v, { pan: f.pan, d: f.d, near: 6, rate: 0.8 }); if (every('crow', 9, 26)) shot('call/crow', 0.5 * v, { pan: f.pan, d: f.d, near: 14 }); } else if (every('gull', 5, 16)) shot('call/gull', 0.5 * v, { pan: f.pan, d: f.d, near: 28, far: 320 });
     }

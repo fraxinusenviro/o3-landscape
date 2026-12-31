@@ -35,7 +35,12 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
   makes postcards, the Evening Coo (a paper that reports what one has just done), and nine cats in hats to find.
 - The freeway keeps off a site's banks as well as its fence (a lagoon's bank had lain across the carriageway). A note in the buildings' shader had cut
   off the sun on their walls: restored.
-- Not yet in: standing properly on each model of car, and dents and broken glass.
+- **On a car, properly** (`cardamage.js`). One waded through cars because every one was stood on as the same small saloon; each is now stood on where
+  its own body is: bonnet, windscreen, roof, boot, a pickup's bed with the cab as a wall, a van's or a bus's roof. Past its side is a fall, and what
+  drives off takes one with it.
+- **Dents and glass.** A car that is hit keeps it: a dent where it was struck, as deep as the knock was hard, the paint scraped to the metal; windows
+  craze and then go, with glass in the air; a lamp in a dent is out, a deep one in the nose steams, and a parked car's alarm flashes. The vehicle one
+  drives is dented too, pulls to the side that was hit and loses a little speed.
 
 ## 4.6.1: the cars have their paint back
 

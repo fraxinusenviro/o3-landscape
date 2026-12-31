@@ -407,6 +407,18 @@
           vec4 swell=oceanWave(vec3(q.x,0.,q.y),vec3(0.,1.,0.),data.x,marine,surf);
           wn=normalize(wn-swell.yzw*mgVis(18.,fp));
         }
+        // (4.7) RUNNING WATER (cityhydro.js; marks: which way and how fast in xy, and in z -1 to -2, the more the more it breaks). Its ripples are
+        // carried down the current and drawn out along it; where a riffle breaks it is white. Still water has none of this.
+        float flowK=clamp(-marks.z,0.,1.)*(1.-min(1.,marine*4.))*(1.-smoothstep(.7,1.7,fp)),rush=0.,white=0.;
+        if(flowK>.02){
+          vec2 fd=normalize(marks.xy+vec2(1e-5,0.));float sp=clamp(length(marks.xy)/max(clamp(-marks.z,0.,1.),.05),0.,1.2),rf=clamp(-marks.z-1.,0.,1.);
+          float t0=fract(clock*.42),t1=fract(clock*.42+.5),w0=1.-abs(1.-2.*t0);vec2 run=fd*(.5+2.1*sp)*2.4,u0=(q-run*t0)*2.6,u1=(q-run*t1)*2.6+vec2(3.7,1.9),e=fd*.9;
+          float n0=(noise(u0)+noise(u0+e)+noise(u0-e))/3.,n1=(noise(u1)+noise(u1+e)+noise(u1-e))/3.;rush=(mix(n1,n0,w0)-.5)*flowK;
+          vec2 v0=u0*1.7+7.,v1=u1*1.7+7.,e2=fd*1.25;float f0=(noise(v0)+noise(v0+e2)+noise(v0-e2))/3.,f1=(noise(v1)+noise(v1+e2)+noise(v1-e2))/3.;
+          white=rf*flowK*smoothstep(.57-.07*rf,.7,mix(f1,f0,w0)+.1*(noise(q*.8)-.5))*.85;
+          wn=normalize(mix(wn,vec3(0.,1.,0.),.7*flowK)+vec3(-fd.y,0.,fd.x)*rush*.5+vec3(fd.x,0.,fd.y)*rush*.22);
+          wave*=1.-.85*flowK;chop*=1.-.7*flowK;
+        }
         vec3 v=normalize(delta),r=reflect(v,wn);
         float fresnel=.045+.77*pow(1.-abs(dot(v,wn)),4.);
         vec3 bed=mix(vec3(.11,.47,.45),vec3(.025,.16,.23),smoothstep(0.,10.,data.x));
@@ -427,6 +439,7 @@
         foam*=.4+.6*mgVis(2.,fp);
         foam=max(foam,surf*(.55+.45*wash)*mgVis(12.,fp));
         c=mix(c,vec3(.86,.94,.9),foam*.76);
+        c+=rush*.15;c=mix(c,vec3(.9,.95,.93),white*.8);
         light=1.;water=true;
       }else{
         float grass=max(0.,1.-dot(weights,vec4(1.)));
@@ -461,8 +474,8 @@
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,nature>.5?near*.35:near,nature>.5?mix(1.,det,.35):det);
         if(kind==0){ // as on a planet and in the Studio (midground.js): the gullies' darker beds, heath, sand and open peat near the eye
           float rg=0.,stony=clamp(weights.z+1.-smoothstep(.62,.84,n.y),0.,1.);vec3 U=vec3(0.,1.,0.),lean=U;
-          c*=1.-mgGully(marks.x,1.-flatN.y)*(1.-marks.z)*mix(.35,1.1,stony);
-          float hk=weights.y*(1.-marks.z)*(1.-steepK(n.y));
+          c*=1.-mgGully(marks.x,1.-flatN.y)*step(0.,marks.z)*(1.-max(marks.z,0.))*mix(.35,1.1,stony); // marks.z under 0: by running water (4.7), no gully
+          float hk=weights.y*(1.-max(marks.z,0.))*(1.-steepK(n.y));
           if(nature>.5&&weights.w>.04)mgSand(c,lean,vec3(p.x,0.,p.z),U,fp,weights.w,1.);
           if(nature>.5&&hk>.05)mgHeath(c,lean,rg,mgFray(vec3(p.x,0.,p.z),fp),U,fp,hk*.75,0.,1.,vec3(.5,.47,.42));
           if(marks.z>.01){float pl=mgPeat(c,vec3(p.x,0.,p.z),fp,marks.y,marks.z,1.);n=normalize(mix(n,U,pl*.85));

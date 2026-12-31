@@ -38,14 +38,22 @@
     const wander = (x, z, half, o) => { const a = Math.min(1.5, .35 + .4 * half), b = Math.min(.5, .16 + .1 * half); o[0] = offset(x / 19 + 7, z / 19) * a + offset(x / 5.3, z / 5.3 + 3) * b; o[1] = offset(x / 19 - 5, z / 19 + 11) * a + offset(x / 5.3 + 9, z / 5.3) * b; return o; }, W = [0, 0];
     /** The stream whose bed or bank a point is on: { s (its segment), r (m from the bed's edge, < 0 in the bed) }, or null. */
     function bank(x, z) {
-      let best = null, br = Infinity; for (const s of streams.get(x, z) || []) { if (!s.section) continue; wander(x, z, s.half, W); const a = x + W[0] - s.x, b = z + W[1] - s.z, t = clamp((a * s.dx + b * s.dz) / s.len2, 0, 1), r = Math.hypot(a - s.dx * t, b - s.dz * t) - s.half; if (r < s.section.band && r < br) { br = r; best = s; } }
-      return best && { s: best, r: br };
+      let best = null, br = Infinity, bt = 0; for (const s of streams.get(x, z) || []) { if (!s.section) continue; wander(x, z, s.half, W); const a = x + W[0] - s.x, b = z + W[1] - s.z, t = clamp((a * s.dx + b * s.dz) / s.len2, 0, 1), r = Math.hypot(a - s.dx * t, b - s.dz * t) - s.half; if (r < s.section.band && r < br) { br = r; best = s; bt = t; } }
+      return best && { s: best, r: br, t: bt };
     }
     /** The ground cut away at a point of height h: { ground, level (of the water, over the bed and the foot of the bank) }, or null.
      *  open: 0..1, how much of the cut there is here (none beside a road, where the stream is in a pipe). */
     function dig(x, z, h, open) {
-      if (!(open > 0) || h < .05) return null; const q = bank(x, z); if (!q) return null; const S = q.s.section, k = open * sstep(.05, 1.4, h), D = S.depth * k;
+      if (!(open > 0) || h < .05) return null; const q = bank(x, z); if (!q) return null; if (q.s.lev) return digLevel(q, h, open);
+      const S = q.s.section, k = open * sstep(.05, 1.4, h), D = S.depth * k;
       return { r: q.r, section: S, ground: h - D * (q.r <= 0 ? 1 : 1 - S.rise(q.r / S.band)), level: h - D + S.fill * k };
+    }
+    /** (4.7) The cut of a stream that has a water level of its own along it (cityhydro.js: s.lev, s.fill, s.open, each [at its start, at its end]):
+     *  the bed lies under that level, not under the ground's, so the water never climbs with the land. flow: the segment, t: how far along it. */
+    function digLevel(q, h, open) {
+      const s = q.s, S = s.section, t = q.t, o = open * (s.open[0] + (s.open[1] - s.open[0]) * t) * sstep(.05, 1.2, h); if (!(o > .01)) return null;
+      const lev = Math.min(s.lev[0] + (s.lev[1] - s.lev[0]) * t, h - .18), bed = Math.min(lev - (s.fill[0] + (s.fill[1] - s.fill[0]) * t), h - .3), up = q.r <= 0 ? 0 : S.rise(q.r / S.band);
+      return { r: q.r, section: S, ground: h - (h - bed) * (1 - up) * o, level: h - (h - lev) * o, flow: s, t };
     }
     /* ----------------------------------------------------------------------------------------- the stones by water */
     const laid = new Map(), a = {};

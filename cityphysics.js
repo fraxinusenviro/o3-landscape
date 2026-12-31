@@ -11,11 +11,14 @@
  *  FRAMES  x east, y up, z south (islandtravel.js). A body's rotation R (row-major 3 × 3) takes its own axes (x forward,
  *          y up, z right: cityactivity.js meshes) to the world's; heading h is R = [[cos h, 0, −sin h], [0, 1, 0],
  *          [sin h, 0, cos h]], so its forward is (cos h, sin h) in x and z, as the street life's heading.
+ *  SHAPES  (4.7) Given the streets' cars' own shapes (shapes(), cardamage.js field), a walker stands on a car's real top (perch) and is kept
+ *          out of what of it is too high to step onto (standing), a wreck is the size of the car it was (rigid), and what is stood on is
+ *          found again a frame later (where). collide(), burst() and cascade() say where each thing was hit and how hard, for its dents.
  */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory();
-  else root.OzoneCityPhysics=factory();
-})(typeof self==='object'?self:this,function(){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./cardamage'));
+  else root.OzoneCityPhysics=factory(root.OzoneCarDamage);
+})(typeof self==='object'?self:this,function(CD){
   'use strict';
   const G=9.81,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   /* -------------------------------------------------------------------------------------------- 3 × 3 rotations */
@@ -53,10 +56,15 @@
     prop:{L:2.6,m:18}, // street furniture (cityworks.js near): its own half sizes and mass come with it
     tree:{L:10,m:900},
   };
-  let next=1;
+  let next=1,SHAPES=null;
+  /** (4.7) The shapes of the streets' cars, in their models' order (cardamage.js field): what perch() and standing() go by, and a wreck's size. */
+  const shapes=list=>{SHAPES=CD&&list&&list.length?list:null;return SHAPES;};
+  const shapeOf=t=>!SHAPES||t.wide||t.tall?null:t.kind==='car'||t.kind==='parked'?SHAPES[Math.min(SHAPES.length-1,Math.floor((t.variant||0)/8))]:t.kind==='bus'?SHAPES[18]||null:null;
+  const frameOf=t=>t.slope&&(t.slope[0]||t.slope[1])?mul(yawR(t.h),lieR(t.slope[0],t.slope[1])):yawR(t.h);
   /** A rigid box at (x, y foot, z) turned to heading h, from the street life (variant and phase as cityactivity.js). */
   function rigid(kind,x,y,z,h,o={}){
-    const K=kind==='prop'?{he:o.he.map(v=>Math.max(v,.06)),m:o.m,e:o.soft?.05:.14,mu:o.round?.36:o.soft?.95:.72}:KINDS[kind],he=K.he,m=K.m;
+    const K=kind==='prop'?{he:o.he.map(v=>Math.max(v,.06)),m:o.m,e:o.soft?.05:.14,mu:o.round?.36:o.soft?.95:.72}:KINDS[kind],S=kind==='car'&&SHAPES?SHAPES[Math.min(SHAPES.length-1,Math.floor((o.variant||0)/8))]:null,m=K.m;
+    const he=S?[S.len,S.tall/2,S.wide]:K.he; // (4.7) a car is the size of the car it is: a van lies as a van, not as a saloon
     return {id:next++,kind,mode:'rigid',he,m,e:K.e,mu:K.mu,variant:o.variant||0,phase:o.phase??-1,
       c:[x,y+he[1],z],v:[0,0,0],w:[0,0,0],R:o.slope?mul(yawR(h),lieR(o.slope[0],o.slope[1])):yawR(h),age:0,still:0,asleep:false,
       invI:[3/(m*(he[1]*he[1]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[2]*he[2])),3/(m*(he[0]*he[0]+he[1]*he[1]))]};
@@ -95,6 +103,7 @@
       const vp=[b.v[0]+W[1]*r[2]-W[2]*r[1],b.v[1]+W[2]*r[0]-W[0]*r[2],b.v[2]+W[0]*r[1]-W[1]*r[0]];
       const n=[0,1,0],vn=vp[1];
       if(vn<0){
+        if(b.bumps&&vn<-2.2&&b.bumps.length<24)b.bumps.push(s[0],s[1],s[2],-vn); // (4.7) what it came down on, for its dents (islandflight.js)
         const rn=cross(r,n),k=1/b.m+dot(cross(Iinv(rn),r),n),j=-(1+b.e)*vn/k;
         for(let i=0;i<3;i++)b.v[i]+=j*n[i]/b.m;
         const dw=Iinv(cross(r,[0,j,0]));for(let i=0;i<3;i++)W[i]+=dw[i];
@@ -116,7 +125,7 @@
     }
     // Walls: out of them, and the velocity into them turned back.
     if(env.wall){const n=env.wall(b.c[0],b.c[2],Math.max(b.he[0],b.he[2])*.8,b.c[1]-b.he[1]);if(n&&n.depth>0){
-      b.c[0]+=n.nx*n.depth;b.c[2]+=n.nz*n.depth;const vn=b.v[0]*n.nx+b.v[2]*n.nz;if(vn<0){b.v[0]-=1.3*vn*n.nx;b.v[2]-=1.3*vn*n.nz;W[1]*=.6;}}}
+      b.c[0]+=n.nx*n.depth;b.c[2]+=n.nz*n.depth;const vn=b.v[0]*n.nx+b.v[2]*n.nz;if(vn<0){if(b.bumps&&vn<-1.5&&b.bumps.length<24)b.bumps.push(9,n.nx,n.nz,-vn);b.v[0]-=1.3*vn*n.nx;b.v[2]-=1.3*vn*n.nz;W[1]*=.6;}}}
     // At rest: slow and touching the ground for a while.
     const slack=b.kind==='prop'?1+b.age*.12:1,moving=Math.hypot(b.v[0],b.held?0:b.v[1],b.v[2])>.3*slack||Math.hypot(...W)>.6*slack; // a light thing may rock for ever: less so the longer it has
     b.still=(contacts>=2||b.held)&&!moving?b.still+dt:0;
@@ -172,14 +181,14 @@
     // Loose bodies first (wrecks are shoved again), then the street.
     for(const b of bodies){
       if(b.mode!=='rigid'||b.c[1]-b.he[1]>P.y+2.5)continue;
-      const f=apply(b.R,[1,0,0]),h=Math.atan2(f[2],f[0]),c=touch(circles(b.c[0],b.c[2],h,b.kind==='person'||b.kind==='prop'?b.kind:b.kind==='bus'?'bus':'car',0,b.he));
+      const f=apply(b.R,[1,0,0]),h=Math.atan2(f[2],f[0]),c=touch(circles(b.c[0],b.c[2],h,b.kind==='person'||b.kind==='prop'?b.kind:b.kind==='bus'?'bus':'car',b.kind==='car'?b.he[0]:0,b.he));
       if(!c)continue;
       const rel=(b.v[0]-vx)*c.nx+(b.v[2]-vz)*c.nz;if(rel>=0)continue;
       const j=-(1+.25)*rel/(1/P.mass+1/b.m);
       b.v[0]+=j*c.nx/b.m;b.v[2]+=j*c.nz/b.m;b.v[1]+=Math.min(3,j/b.m*.15);b.asleep=false;b.still=0;
       b.w[1]+=(rnd()-.5)*j/b.m*.4;b.age=0;
       if(b.kind==='prop'){knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,Math.min(.15,b.m/2000));continue;}
-      knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,.15);out.hits.push({kind:'wreck',speed:-rel});
+      knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,.15);out.hits.push({kind:'wreck',speed:-rel,body:b,at:[c.x,c.z],n:[c.nx,c.nz],dv:j/b.m,back:j/P.mass});
     }
     for(const t of things){
       if(loose&&(t.done||P.low>t.y+(TALL[t.kind]||t.he&&t.he[1]*2||2)||P.high<t.y-.3||slow&&t.kind==='person'))continue;
@@ -193,14 +202,14 @@
       if(loose&&m!==Infinity&&(closing<1.2||1.22*closing/(1+M/P.mass)<(t.kind==='person'?.8:.7)||t.kind==='lamp'&&P.mass<400)){knock(rel*c.nx,rel*c.nz,c.along,0);continue;}
       if(m===Infinity){ // a bus or a tram: the vehicle comes off it
         knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.35);
-        out.hits.push({kind:t.kind,speed:closing});continue;
+        out.hits.push({kind:t.kind,speed:closing,at:[c.x,c.z],n:[c.nx,c.nz],back:1.2*closing});continue;
       }
       if(t.kind==='prop'){
         // Street furniture. Bolted down, it stands to a slow knock; else it goes the way it was struck, up and over if light.
-        if(closing<t.hold||closing<.4&&t.m>P.mass*.1){knock((1+.15)*rel*c.nx,(1+.15)*rel*c.nz,c.along,.12);out.hits.push({kind:'prop',name:t.name,speed:closing,stood:true});continue;}
+        if(closing<t.hold||closing<.4&&t.m>P.mass*.1){knock((1+.15)*rel*c.nx,(1+.15)*rel*c.nz,c.along,.12);out.hits.push({kind:'prop',name:t.name,speed:closing,stood:true,at:[c.x,c.z],n:[c.nx,c.nz],back:1.15*closing});continue;}
         const e=.2,j=(1+e)*closing/(1/P.mass+1/t.m),dv=Math.min(j/t.m,closing*.78),hold=Math.min(closing*.3,t.hold*.14);
         knock(-(j/P.mass+hold)*c.nx,-(j/P.mass+hold)*c.nz,c.along,Math.min(.3,.03+t.m/1500+t.hold*.02));
-        out.remove.push(t.ref);out.hits.push({kind:'prop',name:t.name,speed:closing,x:t.x,y:t.y,z:t.z,ref:t.ref,m:t.m});
+        out.remove.push(t.ref);out.hits.push({kind:'prop',name:t.name,speed:closing,x:t.x,y:t.y,z:t.z,ref:t.ref,m:t.m,at:[c.x,c.z],n:[c.nx,c.nz],back:j/P.mass+hold});
         if(t.hinge){const f=hinge('prop',t.x,t.y,t.z,t.h,vx||c.nx,vz||c.nz,clamp(closing/t.hinge*.8,.4,6),{L:t.hinge});f.prop=t.ref;f.m=t.m;out.spawn.push(f);continue;}
         const b=rigid('prop',t.x,t.y,t.z,t.h,{he:t.he,m:t.m,round:t.round,soft:t.soft}),light=clamp(1-t.m/400,0,1),up=t.soft?.5:1;
         b.prop=t.ref;b.v=[dv*c.nx+(rnd()-.5)*dv*.18,Math.min(6.5,dv*(.05+.2*light*up)),dv*c.nz+(rnd()-.5)*dv*.18];
@@ -208,12 +217,12 @@
         out.spawn.push(b);continue;
       }
       if(t.kind==='lamp'&&closing<LAMP_SNAP){ // too slow to snap it: the post stands, the vehicle comes off it
-        knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.2);out.hits.push({kind:'lamp',speed:closing,stood:true});continue;
+        knock((1+.2)*rel*c.nx,(1+.2)*rel*c.nz,c.along,.2);out.hits.push({kind:'lamp',speed:closing,stood:true,at:[c.x,c.z],n:[c.nx,c.nz],back:1.2*closing});continue;
       }
       // The knock between the two (a little bounce), and what it does to the thing hit.
       const e=t.kind==='person'?.1:.22,j=(1+e)*closing/(1/P.mass+1/m),dv=j/m;
       knock(-j*c.nx/P.mass,-j*c.nz/P.mass,c.along,t.kind==='person'?.08:.3);
-      out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:closing,variant:t.variant});
+      out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:closing,variant:t.variant,at:[c.x,c.z],n:[c.nx,c.nz],dv,back:j/P.mass}); // (4.7) at, n: where and which way; dv, back: what it did to the speed of the thing hit and of what hit it
       if(t.kind==='lamp'){
         // Snapped at the foot, falling the way the vehicle was going.
         const fall=hinge('lamp',t.x,t.y,t.z,t.h,vx||c.nx,vz||c.nz,clamp(closing/6.4*.9,.4,2.6),{variant:t.variant});
@@ -240,7 +249,7 @@
         b.v[1]+=Math.min(6,(dv-3)*.45*(.4+side));
         if(side<.5){const pk=apply(b.R,[0,0,1]);for(let i=0;i<3;i++)b.w[i]+=pk[i]*(dv-4)*.25*(rnd()<.5?1:-1);}
       }
-      out.spawn.push(b);
+      out.spawn.push(b);out.hits[out.hits.length-1].body=b;if(t.kind==='parked')b.parked=true;
     }
     if(loose)for(const t of things)if(out.remove.includes(t.ref)&&t.ref)t.done=true;
     // Mayhem (P.zest, 0..1): what is struck goes further, higher and turns over more than it would.
@@ -284,7 +293,7 @@
       if(hard<(t.kind==='person'?1:.8))continue;
       if(t.kind==='person'&&P.spare&&P.spare(t,q)){out.hits.push({kind:'person',speed:hard,variant:t.variant,spared:true});continue;} // staggered, not thrown: a game has them now (games/pigeoncity/brawl.js)
       const person=t.kind==='person',b=rigid(person?'person':'car',t.x,t.y,t.z,t.h,person?{variant:t.variant,phase:-1.45}:{variant:t.variant,slope:t.slope});
-      b.v=[(t.vx||0)*.4+q.nx*q.v,q.up,(t.vz||0)*.4+q.nz*q.v];turn(b,q);out.remove.push(t.ref);out.hits.push({kind:t.kind,speed:hard,variant:t.variant});out.spawn.push(b);
+      b.v=[(t.vx||0)*.4+q.nx*q.v,q.up,(t.vz||0)*.4+q.nz*q.v];turn(b,q);out.remove.push(t.ref);out.hits.push(person?{kind:t.kind,speed:hard,variant:t.variant}:{kind:t.kind,speed:hard,variant:t.variant,body:b,at:[t.x-q.nx*1.2,t.z-q.nz*1.2],n:[q.nx,q.nz],dv:q.v});out.spawn.push(b);if(t.kind==='parked')b.parked=true;
     }
     return out;
   }
@@ -301,25 +310,67 @@
     let best=null;
     const box=(cx,cz,h,long,wide,low,high,vx,vz,m,kind,t)=>{
       if(y>high-.15||y+1.7<low)return;const c=Math.cos(h),s=Math.sin(h),dx=x-cx,dz=z-cz,a=dx*c+dz*s,b=dz*c-dx*s;if(Math.abs(a)>long+r||Math.abs(b)>wide+r)return;
-      if(y>low+(high-low)*profile(kind,clamp(a/long,-1,1))-STEP_ONTO)return; // one who is as high as it is here is on it, or stepping up it, and not against it
+      if(kind!=='shape'&&y>low+(high-low)*profile(kind,clamp(a/long,-1,1))-STEP_ONTO)return; // one who is as high as it is here is on it, or stepping up it, and not against it
       const ex=clamp(a,-long,long),ez=clamp(b,-wide,wide);let na=a-ex,nb=b-ez,l=Math.hypot(na,nb),depth;
       if(l>1e-6){depth=r-l;na/=l;nb/=l;if(depth<=0)return;}else{const pa=long-Math.abs(a),pb=wide-Math.abs(b);if(pa<pb){na=Math.sign(a)||1;nb=0;depth=pa+r;}else{na=0;nb=Math.sign(b)||1;depth=pb+r;}}
-      const nx=na*c-nb*s,nz=na*s+nb*c,closing=vx*nx+vz*nz;if(!best||closing>best.closing+.5||closing>best.closing-.5&&depth>best.depth)best={nx,nz,depth,vx,vz,closing,m,kind,t};
+      const nx=na*c-nb*s,nz=na*s+nb*c,closing=vx*nx+vz*nz;if(!best||closing>best.closing+.5||closing>best.closing-.5&&depth>best.depth)best={nx,nz,depth,vx,vz,closing,m,kind:kind==='shape'?t.mode?'wreck':t.kind:kind,t};
     };
-    for(const t of things)if(WIDE[t.kind])box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,MASS[t.kind]===Infinity?14000:MASS[t.kind]||1350,t.kind,t);
-    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8)continue;const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],b.m,'wreck',b);}
+    /* (4.7) A car whose shape is known (cardamage.js). From the ground it is its whole plan, as it was; to one who is up on it, or beside it in the
+     * air, only what of it is more than a step higher than their soles: a cab behind a pickup's bed, a van's back from a car's roof. */
+    const shaped=(S,o,R,h,vx,vz,m,kind,t)=>{
+      if(y>o[1]+S.tall+.4||y+1.7<o[1]-.4)return;const dx=x-o[0],dz=z-o[2];if(dx*dx+dz*dz>(S.len+r+.2)*(S.len+r+.2))return;
+      if(y<o[1]+GROUND+R[3]*(R[0]*dx+R[6]*dz)+R[5]*(R[2]*dx+R[8]*dz)){box(o[0],o[2],h,S.len,S.wide,o[1]-1,o[1]+S.tall*4,vx,vz,m,'shape',t);return;}
+      const lim=y+STEP_ONTO,here=CD.rest(S,o,R,x,z);
+      if(here!=null&&here>lim){box(o[0],o[2],h,S.len,S.wide,o[1]-1,o[1]+S.tall*4,vx,vz,m,'shape',t);return;} // in the middle of it: out by its nearest side
+      let sx=0,sz=0,depth=0;
+      for(let k=0;k<8;k++){
+        const ux=RING[k*2],uz=RING[k*2+1],e=CD.rest(S,o,R,x+ux*r,z+uz*r);if(e==null||e<=lim)continue;
+        let lo=0,hi=r;for(let i=0;i<3;i++){const mid=(lo+hi)/2,q=CD.rest(S,o,R,x+ux*mid,z+uz*mid);if(q!=null&&q>lim)hi=mid;else lo=mid;}
+        sx+=ux*(r-hi);sz+=uz*(r-hi);depth=Math.max(depth,r-hi);
+      }
+      const l=Math.hypot(sx,sz);if(l<1e-6||depth<=0)return;
+      const nx=-sx/l,nz=-sz/l,closing=here!=null?0:vx*nx+vz*nz; // one who is on it goes with it
+      if(!best||closing>best.closing+.5||closing>best.closing-.5&&depth>best.depth)best={nx,nz,depth,vx,vz,closing,m,kind,t};
+    };
+    for(const t of things)if(WIDE[t.kind]){const S=shapeOf(t),m=MASS[t.kind]===Infinity?14000:MASS[t.kind]||1350;
+      if(S)shaped(S,[t.x,t.y,t.z],frameOf(t),t.h,t.vx||0,t.vz||0,m,t.kind,t);
+      else box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,m,t.kind,t);}
+    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8+b.he[0])continue;
+      const S=b.R[4]>.5&&b.kind==='car'&&SHAPES?shapeOf(b):null;
+      if(S){const q=pose(b);shaped(S,q.origin,b.R,Math.atan2(b.R[6],b.R[0]),b.v[0],b.v[2],b.m,'wreck',b);continue;}
+      const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],b.m,'wreck',b);}
     return best;
   }
+  const GROUND=.3,RING=[1,0,.7071,.7071,0,1,-.7071,.7071,-1,0,-.7071,-.7071,0,-1,.7071,-.7071];
   /** What there is to stand on at (x, z) for feet at y (they step up STEP_ONTO, no more): { y, vx, vz } the top of it and how it moves, or null. */
   function perch(x,z,y,things,bodies){
     let best=null;
-    const box=(cx,cz,h,long,wide,low,high,vx,vz,kind)=>{
+    const box=(cx,cz,h,long,wide,low,high,vx,vz,kind,key)=>{
       const c=Math.cos(h),s=Math.sin(h),dx=x-cx,dz=z-cz,a=dx*c+dz*s,b=dz*c-dx*s;if(Math.abs(a)>long||Math.abs(b)>wide)return;
-      const top=low+(high-low)*profile(kind,a/long)*(1-.1*clamp((Math.abs(b)/wide-.6)/.4,0,1));if(y<top-STEP_ONTO-.06||best&&best.y>=top)return;best={y:top,vx,vz};
+      const top=low+(high-low)*profile(kind,a/long)*(1-.1*clamp((Math.abs(b)/wide-.6)/.4,0,1));if(y<top-STEP_ONTO-.06||best&&best.y>=top)return;best={y:top,vx,vz,key,x:cx,z:cz,h};
     };
-    for(const t of things)if(WIDE[t.kind])box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,t.kind);
-    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8)continue;const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],'wreck');}
+    // (4.7) Its own top, where its shape is known: bonnet, windscreen, roof, boot, a bed, a deck; and nothing past its edge.
+    const shaped=(S,o,R,h,vx,vz,key)=>{
+      const dx=x-o[0],dz=z-o[2];if(dx*dx+dz*dz>(S.len+.3)*(S.len+.3)||y<o[1]+GROUND+R[3]*(R[0]*dx+R[6]*dz)+R[5]*(R[2]*dx+R[8]*dz))return; // on the street it stands on, kerb and all, one is not on it
+      const top=CD.rest(S,o,R,x,z);if(top==null||y<top-STEP_ONTO-.06||best&&best.y>=top)return;best={y:top,vx,vz,key,x:o[0],z:o[2],h};
+    };
+    for(const t of things)if(WIDE[t.kind]){const S=shapeOf(t),k=keyOf(t);
+      if(S)shaped(S,[t.x,t.y,t.z],frameOf(t),t.h,t.vx||0,t.vz||0,k);
+      else box(t.x,t.z,t.h,t.len||(t.kind==='bus'?6:t.kind==='tram'?13:2.2),t.wide||WIDE[t.kind],t.y,t.y+(t.tall||ROOF[t.kind]),t.vx||0,t.vz||0,t.kind,k);}
+    for(const b of bodies||[]){if(b.mode!=='rigid'||b.kind!=='car'&&b.kind!=='bus')continue;if(Math.hypot(b.c[0]-x,b.c[2]-z)>8+b.he[0])continue;
+      const S=b.R[4]>.5&&b.kind==='car'&&SHAPES?shapeOf(b):null;
+      if(S){shaped(S,pose(b).origin,b.R,Math.atan2(b.R[6],b.R[0]),b.v[0],b.v[2],b);continue;}
+      const f=foot(b);box(b.c[0],b.c[2],f.h,f.long,f.wide,f.low,f.high,b.v[0],b.v[2],'wreck',b.asleep?null:b);}
     return best;
+  }
+  /* RIDDEN (4.7). What is stood on is known by a key (what drives: the car itself; a wreck: its body; what is parked does not move and has none),
+   * and where(key) is where it is now { x, z, h }: islandflight.js carries whoever stands on it by how that changed, round a corner too. */
+  const keyOf=t=>t.ref&&t.ref.o||t.who||null;
+  function where(key,things,bodies){
+    if(!key)return null;
+    if(key.mode==='rigid')return bodies&&bodies.includes(key)?{x:key.c[0],z:key.c[2],h:Math.atan2(key.R[6],key.R[0])}:null;
+    for(const t of things)if(keyOf(t)===key)return {x:t.x,z:t.z,h:t.h};
+    return null;
   }
   /** Somebody of 75 kg on foot, struck so: the body they become, thrown as any other (collide). c: from standing(); v: their own velocity. */
   function thrown(x,y,z,h,c,o={},rnd=Math.random){
@@ -377,6 +428,7 @@
         b.v[0]+=k.dv[0];b.v[2]+=k.dv[1];if(Math.hypot(...k.dv)>.3){b.asleep=false;b.still=0;}
         b.w[1]=clamp(b.w[1]+(c*k.dv[1]-s*k.dv[0])*-k.along*.3,-9,9); // struck ahead of its middle, it swings
       }
+      for(const h of k.hits)h.by=b;
       out.spawn.push(...k.spawn);out.remove.push(...k.remove);out.hits.push(...k.hits);out.jolt=Math.max(out.jolt,k.jolt);
     }
     return out;
@@ -395,10 +447,10 @@
       let hard=0;
       for(let i=1;i<bodies.length;i++){const a=bodies[i];if(a.mode!=='rigid')continue;const ra=reach(a);
         for(let j=0;j<i;j++){const b=bodies[j];if(b.mode!=='rigid'||a.asleep&&b.asleep||a.m<60&&b.m<60)continue;
-          const d=ra+reach(b);if(Math.abs(a.c[0]-b.c[0])<d&&Math.abs(a.c[2]-b.c[2])<d&&Math.abs(a.c[1]-b.c[1])<d)hard=Math.max(hard,clash(a,b,o.rnd));}}
+          const d=ra+reach(b);if(Math.abs(a.c[0]-b.c[0])<d&&Math.abs(a.c[2]-b.c[2])<d&&Math.abs(a.c[1]-b.c[1])<d){const v=clash(a,b,o.rnd);if(v>hard)hard=v;if(v>1.5&&o.clashed)o.clashed(a,b,v);}}}
       return hard;
     }
-    return {bodies,add,update,clear:()=>bodies.length=0};
+    return {bodies,add,update,clear:()=>bodies.length=0,o};
   }
-  return {KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,standing,perch,profile,thrown,THROW,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
+  return {shapes,shapeOf,where,KINDS,MASS,LAMP_SNAP,rigid,hinge,pose,step,collide,burst,standing,perch,profile,thrown,THROW,clash,cascade,foot,world,circles,yawR,axisR,mul,apply,upOf,orthonormal};
 });

@@ -108,6 +108,8 @@ void main(){
     float L=(5.+3.*r.w)*sqrt(uSize),t=mod(uT*1.+r.z*L,L),f=t/L;float rise=(1.15-.35*f)*sqrt(uSize)*1.2;p=vec3(dir.x*.12*uSize,rise*t,dir.y*.12*uSize)+vec3(uWind.x,0.,uWind.y)*t*(.35+.5*f)+vec3(sin(t*1.1+ang),0.,cos(t*.9+ang))*.16*t*sqrt(uSize)*.5;size=(.16+.95*f)*uSize;vC.a=smoothstep(0.,.12,f)*(1.-f)*(1.-f);
   }else if(uWhat==2){
     float L=.35+.4*r.w,t=mod(uT+r.z*L,L),f=t/L;p=vec3(dir.x*.17*(1.-f*.8)*r.y,.05+1.25*t*(.7+.6*r.w),dir.y*.17*(1.-f*.8)*r.y);p.x+=.05*sin(uT*9.+ang);size=mix(.17,.03,f);vC=vec4(mix(vec3(1.5,.95,.35),vec3(1.2,.25,.05),f),.85*(1.-f));
+  }else if(uWhat==6){
+    float t=uAge-r.z*.14;if(t<0.||t>3.6){gl_Position=vec4(0.,0.,2.,1.);return;}vec3 u=vec3(dir*(.35+2.3*r.y),.4+2.5*fract(r.w*5.)).xzy;float tl=(u.y+sqrt(u.y*u.y+19.62*uSize))/9.81,tt=min(t,tl);p=u*tt-vec3(0.,4.905*tt*tt-.012,0.);size=.011+.017*fract(r.w*9.);vC=vec4(vec3(.62,.74,.76)*(.55+.9*fract(r.x*31.+tt*7.)),1.-smoothstep(2.6,3.6,t));
   }else{
     float L=.5+.7*r.w,t=uAge-r.z*2.6;if(t<0.||t>L||fract(sin(r.z*91.)*7.)>1.-uAge*.25){gl_Position=vec4(0.,0.,2.,1.);return;}vec3 u=vec3(dir*(1.+3.2*r.y),1.+4.*fract(r.w*5.)).xzy;v=u-vec3(0.,9.81*t,0.);p=u*t-vec3(0.,4.905*t*t,0.);size=.018;vC=vec4(mix(vec3(2.,1.9,1.6),vec3(2.,.8,.2),t/L),1.-t/L);
   }
@@ -129,6 +131,7 @@ void main(){
   float r=length(vQ);if(r>1.)discard;
   if(uWhat==0){float a=vC.a*(1.-r)*(1.-r)*2.1;o=vec4(vC.rgb*uLight*(.86+.35*max(uSun.y,0.)),a);return;}
   if(uWhat==1){float a=(1.-r)*(1.-r)*vC.a;o=vec4(uTint*uLight*(.8+.25*vQ.y*.5)+uGlow*(1.-vC.a),clamp(a*uAge,0.,1.));return;}
+  if(uWhat==6){o=vec4(vC.rgb*uLight*1.25,vC.a*step(r,.8));return;}
   o=vec4(vC.rgb*(uWhat==2?1.:1.2),vC.a*(1.-r*r));
 }`;
   function create(gl) {
@@ -139,7 +142,7 @@ void main(){
     const DROPS = 2600, seeds = new Float32Array(DROPS * 4); let k = 7; for (let i = 0; i < seeds.length; i++) { k = (Math.imul(k, 1664525) + 1013904223) >>> 0; seeds[i] = k / 4294967296; }
     const drops = vao(); buf(seeds); at(0, 4, 4, 0, 1);
     const body = birdMesh(), wings = vao(); buf(body); at(2, 3, 8, 0); at(3, 4, 8, 3); at(6, 1, 8, 7); const flockB = buf(new Float32Array(15), gl.DYNAMIC_DRAW); at(0, 4, 15, 0, 1); at(1, 4, 15, 4, 1); at(4, 3, 15, 8, 1); at(5, 4, 15, 11, 1); gl.bindVertexArray(null);
-    const jets = [], arcs = []; let fixed = [];
+    const jets = [], arcs = []; let fixed = [], extra = [];
     function pool(x, y, z, ground) { const V = [], I = [], N = 24, R = 6; for (let r = 0; r <= 4; r++) for (let i = 0; i < N; i++) { const a = i / N * TAU, q = r / 4, px = x + Math.cos(a) * q * R, pz = z + Math.sin(a) * q * R; V.push(px, (ground ? ground(px, pz) : y) + .025, pz, 0, Math.cos(a) * q, Math.sin(a) * q, 1, 0); } for (let r = 0; r < 4; r++) for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = r * N + i, b = r * N + j; I.push(a, b, a + N, b, b + N, a + N); }
       const v = vao(), b = buf(new Float32Array(V)); at(0, 4, 8, 0); at(1, 4, 8, 4); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW); gl.bindVertexArray(null); return { v, b, ib, n: I.length }; }
     const free = (q) => { gl.deleteVertexArray(q.pool.v); gl.deleteBuffer(q.pool.b); gl.deleteBuffer(q.pool.ib); };
@@ -148,12 +151,16 @@ void main(){
       /** A main broken open at (x, y, z). It runs until the water is shut off, some minutes on; at most five at once. */
       jet(x, y, z, ground) { if (gl.isContextLost()) return; jets.push({ x, y, z, t: 0, pool: pool(x, y, z, ground) }); while (jets.length > 5) free(jets.shift()); },
       sparks(x, y, z) { arcs.push({ x, y, z, t: 0 }); if (arcs.length > 6) arcs.shift(); },
+      /** (4.7) A window broken at (x, y, z), `high` above the ground: its glass flies, falls and lies a moment. */
+      glass(x, y, z, high) { arcs.push({ x, y, z, t: 0, glass: Math.max(.05, high || 1) }); if (arcs.length > 8) arcs.shift(); },
+      /** (4.7) More to draw than the emitters the street has: smoke and steam from what has been hit (islandflight.js). */
+      also(list) { extra = list; },
       /** Fires, steam and plumes to draw now: [{ kind: fire | steam | plume | cloud, x, y, z, size }]. */
       emitters(list) { fixed = list; },
       update(dt) { for (const L of [jets, arcs]) for (let i = L.length - 1; i >= 0; i--) { L[i].t += dt; if (L[i].t > (L === jets ? 420 : 4)) { if (L === jets) free(L[i]); L.splice(i, 1); } } },
       /** V: { VP (takes places less the eye to the screen), eye, time, aspect, light, sun, haze, night, wind, birds } */
       draw(V) {
-        const birds = V.birds || []; if (!jets.length && !arcs.length && !fixed.length && !birds.length) return false;
+        const birds = V.birds || []; if (!jets.length && !arcs.length && !fixed.length && !extra.length && !birds.length) return false;
         gl.useProgram(p); gl.uniformMatrix4fv(U.uVP, false, V.VP); gl.uniform3fv(U.uEye, V.eye); gl.uniform1f(U.uT, V.time % 3600); gl.uniform1f(U.uAspect, V.aspect); gl.uniform3fv(U.uLight, V.light); gl.uniform3fv(U.uSun, V.sun); gl.uniform3fv(U.uHaze, V.haze); gl.uniform2fv(U.uWind, V.wind || [.5, .25]);
         const cull = gl.isEnabled(gl.CULL_FACE); gl.disable(gl.CULL_FACE); let drawn = 0;
         if (birds.length) {
@@ -165,10 +172,10 @@ void main(){
         for (const q of jets) if (far(q) < 260) { gl.uniform1i(U.uWhat, 4); gl.uniform1f(U.uAge, q.t); gl.bindVertexArray(q.pool.v); gl.drawElements(gl.TRIANGLES, q.pool.n, gl.UNSIGNED_SHORT, 0); }
         gl.bindVertexArray(drops); const puff = (q, what, age, size, n) => { gl.uniform1i(U.uWhat, what); gl.uniform3f(U.uAt, q.x, q.y, q.z); gl.uniform1f(U.uAge, age); gl.uniform1f(U.uSize, size); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n); drawn += n; };
         const tint = (r, g, b, k = 0) => { gl.uniform3f(U.uTint, r, g, b); gl.uniform3f(U.uGlow, k, k * .45, k * .12); };
-        for (const q of fixed.map((e) => [far(e), e]).sort((a, b) => b[0] - a[0])) { const e = q[1], d = q[0];
-          if (e.kind === 'plume') { tint(.72, .72, .74); puff(e, 1, .5, 7, 70); } else if (e.kind === 'cloud') { tint(.97, .98, 1); puff(e, 1, .55, 11, 80); } else if (e.kind === 'steam') { if (d < 150) { tint(.95, .97, 1); puff(e, 1, .3, .8, 26); } } else if (d < 170) { tint(.3, .29, .28, .1 * V.night); puff({ x: e.x, y: e.y + .5, z: e.z }, 1, .5, .8, 34); puff(e, 2, 1, 1, 60); } }
+        for (const q of (extra.length ? fixed.concat(extra) : fixed).map((e) => [far(e), e]).sort((a, b) => b[0] - a[0])) { const e = q[1], d = q[0];
+          if (e.kind === 'wreck') { if (d < 150) { const k = e.k || 1; tint(.9, .92, .95); puff(e, 1, .34 * k, .75, 22); if (e.oil) { tint(.2, .2, .21); puff(e, 1, .4 * k, .9, 18); } } } else if (e.kind === 'plume') { tint(.72, .72, .74); puff(e, 1, .5, 7, 70); } else if (e.kind === 'cloud') { tint(.97, .98, 1); puff(e, 1, .55, 11, 80); } else if (e.kind === 'steam') { if (d < 150) { tint(.95, .97, 1); puff(e, 1, .3, .8, 26); } } else if (d < 170) { tint(.3, .29, .28, .1 * V.night); puff({ x: e.x, y: e.y + .5, z: e.z }, 1, .5, .8, 34); puff(e, 2, 1, 1, 60); } }
         for (const q of jets) { const d = far(q); if (d < 260) puff(q, 0, q.t, Math.min(1, .35 + q.t * .9) * clamp((420 - q.t) / 60, .12, 1), d < 70 ? DROPS : 700); tint(.9, .95, 1); if (q.t > 1.2) { puff({ x: q.x, y: q.y + 4.4, z: q.z }, 1, .2 * Math.min(1, q.t - 1.2), 1.7, 22); puff({ x: q.x, y: q.y + .1, z: q.z }, 1, .16 * Math.min(1, q.t - 1.2), 1.5, 16); } }
-        for (const q of arcs) puff(q, 3, q.t, 1, 160);
+        for (const q of arcs) if (q.glass) puff(q, 6, q.t, q.glass, 220); else puff(q, 3, q.t, 1, 160);
         gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true); if (cull) gl.enable(gl.CULL_FACE); gl.bindVertexArray(null); api.drawn = drawn; return true;
       },
     };

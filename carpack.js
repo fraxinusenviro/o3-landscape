@@ -42,7 +42,7 @@
         if (l % 4 === 3) { await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(tex)) return; }
       }
       kept(() => { gl.bindTexture(T, tex); gl.generateMipmap(T); });
-      P.cars = H.cars.map((c) => ({ name: c.name, length: c.length, lods: c.lods.map((l) => make(l.verts, l.index)) })); P.tex = tex; P.on = true;
+      P.cars = H.cars.map((c) => ({ name: c.name, length: c.length, lods: c.lods.map((l) => make(l.verts, l.index)) })); if (root.OzoneCarDamage) P.shapes = H.cars.map((c) => root.OzoneCarDamage.field(c.lods[0].verts, c.lods[0].index)); /* (4.7) what each is to stand on, and to dent */ P.tex = tex; P.on = true;
     }).catch((e) => console.warn('[cars] the streets keep their drawn cars: ' + (e.message || e)));
     return P;
   }

@@ -71,6 +71,7 @@ What happens in a world: water, plants, roads, traffic, people, animals, vehicle
 | Script | What it is |
 |---|---|
 | `atmosphere.js` | the atmosphere model (OzoneAtmosphere) |
+| `cardamage.js` | THE SHAPE OF A CAR, AND WHAT A KNOCK DOES TO IT (4.7) |
 | `carpack.js` | THE STREETS' CARS (2.3) |
 | `citizens.js` | THE CITY'S CITIZENS (2.6) |
 | `cityactivity.js` | City activity for Travel |

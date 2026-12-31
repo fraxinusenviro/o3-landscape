@@ -6,6 +6,8 @@
   const NAV=root.OzoneControls||(typeof require==='function'?require('./controls'):null),ISLAND_MODES=['walk','fly','drive'];
   // How the planet draws plants, grass, ground and shadows (naturekit.js). Without it Travel draws its own simple crowns.
   const NK=root.OzoneNature,BK=root.OzoneBuildings,CZ=root.OzoneCitizens;
+  // Dents and broken glass (4.7, cardamage.js): what the vertex shader does to a car that has been hit.
+  const DMG=root.OzoneCarDamage||null,HARM=DMG?DMG.GLSL.uniforms+DMG.GLSL.dent:'uniform vec4 uDent[4],uDentP[4],uGlassH,uHarm;float dentIn(inout vec3 q,inout vec3 data,vec3 at){return 0.;}';
   const vertex=`#version 300 es
   layout(location=0) in vec3 pos;
   layout(location=1) in vec3 tint;
@@ -35,8 +37,10 @@
   uniform vec2 morph; // where this tile eases onto the next coarser one (m from the eye)
   out vec4 relief; // the ground's normal (x, z) and the crowns' shade on it
   out vec3 delta, colour, data;
+  out vec4 harm; // (4.7) a car that has been hit: how dented here, its glass (1 crazed, 2 gone), and where on it (two of its own axes)
+  ${HARM}
   void main(){
-    weights=mat;
+    weights=mat;harm=vec4(0.);
     marine=kind==0?buildingPart:0.;marks=kind==0?slope:vec3(0.);
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
@@ -81,8 +85,10 @@
     }
     if(kind==7){
       // A part of the vehicle (or its rider): its own axes and place, the body's pose and the part's rig in one (planetdrive.js rig).
-      world=vehicleOrigin+vehicleAxes*pos;
-      data=vehicleAxes*params;
+      vec3 q7=pos,n7=params;
+      if(uHarm.x>0.){vec3 a7=pos.zyx;q7=q7.zyx;n7=n7.zyx;harm.x=dentIn(q7,n7,a7);q7=q7.zyx;n7=n7.zyx;harm.y=max(uGlassH.x,uGlassH.y);harm.zw=pos.xy+pos.z*vec2(.7,.3);} // (4.7) the driven one's dents: in a car's axes (ahead, up, right), which are its own turned round
+      world=vehicleOrigin+vehicleAxes*q7;
+      data=vehicleAxes*n7;
     }
     if(kind==5){
       // Two tapered sections per blade give the bend a continuous shape.
@@ -238,6 +244,11 @@
         q.x-=roof*.56*(1.-smoothstep(-1.,0.,pos.x));
         q.y+=.17*roof;
       }
+      if(uHarm.x>0.&&part<29.5&&(part>19.5||part==1.)){
+        // DENTS (4.7, cardamage.js): pushed in where it was struck, and its windows by the way they face.
+        harm.x=dentIn(q,data,pos);
+        if(part==1.){vec3 a=abs(params);bool flank=a.z>.6;harm.y=flank?(params.z<0.?uGlassH.z:uGlassH.w):((a.x>.25?params.x:pos.x)>0.?uGlassH.x:uGlassH.y);harm.zw=(flank?pos.xy:pos.zy)+uHarm.z*.37;}
+      }
       if(slope.xy!=vec2(0.)){
         // On a hill a vehicle lies along the street: its axes from the slope along it and across it.
         vec3 ahead=normalize(vec3(1.,slope.x,0.)),right=vec3(0.,slope.y,1.);
@@ -274,6 +285,7 @@
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
         relief=vec4(part,tint.z,call,clamp(pos.y,0.,3.9)+4.*floor(mod(v,8.)));weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.))); // w: how high on the car, and which of eight ages it is (4.6: its patina)
       } // a photographed car: (u, v), the picture's layer, its paint
+      if(uHarm.x>0.&&part>21.5&&part<23.5){if(harm.x>.3)weights.x=0.;else if(uHarm.y>.5){weights.x=1.;harm.y=-1.;}} // (4.7) a lamp in a dent is out; the others flash while its alarm goes
       if(part<29.5&&species.y>99.5&&species.y<100.5){weights.x=0.;relief.z=0.;} // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w)*step(tree.w,200.));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures
     }
@@ -301,6 +313,7 @@
   in float marine;
   in vec3 marks;
   in vec4 weights,relief;
+  in vec4 harm; // (4.7) a car that has been hit (cardamage.js)
   uniform float nature; // 1: drawn with the nature kit's light, ground and shadows
   uniform vec3 uSunDir;
   ${natureGLSL}
@@ -645,9 +658,26 @@
           c=mix(c,vec3(l)*1.06+.02,fade);c=mix(c,vec3(.34,.31,.27)*(.75+.5*noise(w*110.)),film*.6);
           c=mix(c,vec3(.36,.17,.07)*(.6+.8*noise(w*150.+2.)),rust*.85);g*=1.-.8*max(max(film,rust),fade);metal*=1.-rust;
         }
+        // DENTED (4.7): where it was pushed in the paint is dulled and scored, and at the worst of it scraped to the metal.
+        if(harm.x>.002){
+          vec2 w=weights.zw;float h=harm.x,rub=noise(vec2(w.x*240.,w.y*26.)+relief.y)*.6+noise(w*90.)*.4,scuff=smoothstep(.04,.5,h),bare=smoothstep(.5,.8,h*.78+rub*.5)*t.a;
+          c=mix(c,c*.6+.03,scuff*.55*t.a);c=mix(c,vec3(.5,.51,.53)*(.65+.55*noise(w*210.)),bare*.85);c=mix(c,vec3(.12,.115,.11),smoothstep(.7,.88,rub)*scuff*.6);
+          g=mix(g,.18+.5*bare,scuff*.8);
+        }
         if(ruin>0.){float r=noise(p.xz*1.9+p.y*2.7)*.62+noise(p.xz*9.+p.y*6.)*.38,k=ruin*smoothstep(.3,.62,r);c=mix(c*(1.-.35*ruin),vec3(.31,.15,.07)*(.65+.7*noise(p.xz*23.+p.y*17.)),k*.9);g*=1.-ruin*.85;} // RUIN: rust, and no shine left
       }
+      // BROKEN GLASS (4.7): crazed all over, as toughened glass goes; then out of its frame, a few teeth of it left.
+      if(kind==12&&harm.y>.99&&relief.x<19.5){
+        vec2 u=harm.zw*8.;float l1=1.-smoothstep(0.,.05,abs(noise(u)-.5)),l2=1.-smoothstep(0.,.07,abs(noise(u*2.9+7.)-.5)),l3=1.-smoothstep(0.,.1,abs(noise(u*8.+3.)-.5)),crazed=clamp(max(l1,max(l2*.8,l3*.55)),0.,1.);
+        if(harm.y>1.99&&noise(u*.42+3.)<.66){c=vec3(.016,.017,.019);g=.03;}
+        else{c=mix(c+.05,vec3(.74,.8,.8),crazed*.8);g*=1.-.65*crazed;}
+      }
       vec4 finish=kind==7?weights:vec4(g,18.+110.*g,g*g*.82,0.);
+      if(kind==7&&harm.x>.002){ // (4.7) the driven vehicle's dents: dulled, scored, and bare at the worst
+        float h=harm.x,rub=noise(vec2(harm.z*60.,harm.w*9.))*.6+noise(harm.zw*33.)*.4,scuff=smoothstep(.04,.5,h),bare=smoothstep(.5,.8,h*.78+rub*.5);
+        c=mix(c,c*.6+.03,scuff*.55);c=mix(c,vec3(.5,.51,.53)*(.65+.55*noise(harm.zw*80.)),bare*.85);c=mix(c,vec3(.12,.115,.11),smoothstep(.7,.88,rub)*scuff*.6);
+        finish.x*=1.-.7*scuff;finish.z*=1.-.75*scuff;finish.y=mix(finish.y,24.,scuff);
+      }
       float e=kind==12?weights.x:0.;if(ruin>0.&&kind==12)e=0.;
       if(finish.x+finish.z>0.){
         if(dot(n,view)<0.)n=-n;
@@ -696,6 +726,7 @@
         float q=relief.z,b=q<.5?0.:q<1.5?.7*night:q<3.5?step(.5,fract(clock*1.7+(q>2.5?.5:0.)))*step(.35,fract(clock*8.5)):smoothstep(.55,1.,sin(clock*5.));
         glow=(c*1.6+.06)*b*(q<1.5?1.:1.5+1.5*night);
       }else if(e>.5)glow=e<1.5?vec3(1.,.94,.82)*2.4*night:e<2.5?vec3(1.,.09,.05)*(.25+1.1*night):e<3.5?vec3(1.,.83,.56)*3.2*night*step(.01,cityLighting):vec3(1.,.9,.72)*.85*night;
+      if(kind==12&&harm.y<-.5)glow=vec3(1.,.5,.08)*1.7*step(.5,fract(clock*1.35)); // (4.7) its alarm: all four lamps, amber
     }else if(kind==11){
       vec3 leaf=normalize(data);
       light=.58+.53*abs(dot(leaf,sun))+.28*pow(max(0.,dot(-view,sun)),3.);
@@ -960,6 +991,7 @@
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uGait','ruin','blast'];
+    NAMES.push('uDent','uDentP','uGlassH','uHarm'); // (4.7) a hit car's dents and glass (cardamage.js)
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1271,7 +1303,8 @@
      * driver does, a moment late: step out in front of one and it may not stop in time. */
     let round=[],seenAt=[];const VEHICLE=new Set(['car','parked','bus','tram']),SEES=.85,RISE=.75;
     const soles=s=>s.y-NAV.EYE;
-    if(PH)surface.perch=(x,z,y)=>round.length||loose.bodies.length?PH.perch(x,z,y,round,loose.bodies):null; // (4.6) what one on foot can stand on: the cars
+    let stoodOn=null,rode=null; // (4.7) what was last stood on, and where it was when they were last carried by it
+    if(PH)surface.perch=(x,z,y)=>{const on=round.length||loose.bodies.length?PH.perch(x,z,y,round,loose.bodies):null;if(on&&on.key){on.vx=0;on.vz=0;}stoodOn=on;return on;}; // (4.6) what one on foot can stand on: the cars. (4.7) What moves carries them by where it has got to (onFoot), not by its speed
     if(PH)surface.solids=(x,z,r,y)=>{const c=round.length||loose.bodies.length?PH.standing(x,z,y??surface.sample(x,z).y,r,round,loose.bodies):null;return c&&{nx:c.nx,nz:c.nz,depth:c.depth};};
     const HOLD0=[.03,.16,0,.03,.03,.16,0,.03,0,0,0,0,.03,0,0,0,0,0,0,2,0,0,0,0,.01,0,0,0],HOLD1=[1.05,.25,.1,.1,1.05,.25,.1,.1,.35,0,0,0,.03,0,0,0,-.42,.03,-.95,2,.34,.02,0,-.95,.46,.05,0,0],rise=new Float32Array(28); // on one's feet; and on hands and one knee
     const clear=(x,z,y)=>FW()?.deck(x,z,y)?!FW().rail(x,z,.4,y)&&!surface.solids(x,z,.42,y):!surface.blocked(x,z,.45)&&!surface.trunk(x,z,.4)&&(surface.sample(x,z).wadeDepth||0)<.5&&!surface.solids(x,z,.42)&&!FW()?.rail(x,z,.4,surface.sample(x,z).y);
@@ -1281,10 +1314,110 @@
       const b=body||PH.rigid('person',s.x,soles(s),s.z,s.yaw-Math.PI/2,{variant:CZ&&s.citizen>=0?CZ.code(3,s.citizen):3,phase:-1.45});if(v){b.v=v;const k=Math.hypot(...v);b.w=[(Math.random()-.5)*k,(Math.random()-.5)*k*.6,(Math.random()-.5)*k-(k>4?4:1)];}
       loose.add([b]);s.down={b,t:0,rest:0,up:0,see:s.seeWalker};s.still=true;s.seeWalker=true;s.speed=0;s.fist=null;startle=Math.max(startle,14);root.OzoneAudio?.impact?.(true,.3,[{kind:'person',speed:8}]);render.onStruck?.(by||{kind:'blow',speed:Math.hypot(b.v[0],b.v[2])});return true;
     }
+    /* DENTS, BROKEN GLASS AND STEAM (4.7, cardamage.js). A car that is struck keeps what it got: each loose car has its own damage (b.harm), and
+     * so has each vehicle the visitor has driven (owned, by its id). harmed() reads what collide(), cascade() and burst() say was hit, where and
+     * how hard; a wreck that comes down on its roof or goes into a wall says so itself (b.bumps), and two wrecks that meet (loose.o.clashed).
+     * The shader is given a car's dents only while that car is drawn: a car that was never hit costs nothing. */
+    const harmU=DMG?DMG.uniforms():null,owned=new Map(),steam=[];let shapesIn=false;
+    const shapeFor=b=>pack&&pack.shapes?pack.shapes[Math.min(pack.shapes.length-1,Math.floor((b.variant||0)/8))]:null;
+    function showHarm(D,seed,own){
+      if(!D||!D.hits||!DMG.pack(D,harmU,seed))return false;
+      if(own)gl.uniform4f(U.uGlassH,0,0,0,0);else gl.uniform4fv(U.uGlassH,harmU.glass);
+      gl.uniform4fv(U.uDent,harmU.dent);gl.uniform4fv(U.uDentP,harmU.push);gl.uniform4fv(U.uHarm,harmU.state);return true;
+    }
+    const hideHarm=()=>gl.uniform4f(U.uHarm,0,0,0,0);
+    /** What a knock let loose, in the world: glass in the air, and the noise of it. at: a place in the car's own axes → the world's. */
+    function harmFx(ev,place){
+      for(const e of ev){
+        if(e.type!=='shatter')continue;const q=place(e.at);
+        if(fx&&fx.glass)fx.glass(q[0],q[1],q[2],q[1]-groundY(q[0],q[2]));root.OzoneAudio?.impact?.(false,.16,[{kind:'prop',name:'shelter',speed:9}]);
+      }
+    }
+    /** A loose car is struck at a place of the world ([x, y or null: at its bumpers' height, z]) the way n ([x, y, z]), which changed its speed by dv. */
+    function dent(b,at,n,dv,o){
+      if(!DMG||b.kind!=='car'||b.mode!=='rigid'||!(dv>DMG.FELT))return;
+      const q=PH.pose(b),p=DMG.into(q.origin,b.R,[at[0],at[1]??q.origin[1],at[2]]);if(at[1]==null)p[1]=null;
+      b.harm=b.harm||DMG.fresh();const ev=DMG.hit(b.harm,shapeFor(b),p,DMG.turned(b.R,n),dv,o);
+      if(b.parked&&b.harm.hits===1)b.harm.alarm=16; // somebody's car: its alarm goes
+      if(ev.length)harmFx(ev,a=>{const w=PH.apply(b.R,a);return [q.origin[0]+w[0],q.origin[1]+w[1],q.origin[2]+w[2]];});
+    }
+    /** The same for the vehicle that is driven: struck at (x, z) the way (nx, nz). Its shape is the box it drives as. */
+    function dentOwn(s,x,z,nx,nz,dv){
+      if(!DMG||s.vehicle.walker||!(dv>DMG.FELT))return;
+      let D=owned.get(s.vehicleId);if(!D)owned.set(s.vehicleId,D=DMG.fresh());
+      const fx_=Math.sin(s.yaw),fz_=-Math.cos(s.yaw),rx=Math.cos(s.yaw),rz=Math.sin(s.yaw),dx=x-s.x,dz=z-s.z,V=s.vehicle,S={len:V.half[1],wide:V.half[0],tall:Math.max(1.1,V.eye[1]+.2)};
+      DMG.hit(D,S,[dx*fx_+dz*fz_,null,dx*rx+dz*rz],[nx*fx_+nz*fz_,0,nx*rx+nz*rz],dv);
+    }
+    /** What was hit, as cityphysics.js tells it: each thing struck and whatever struck it. s: the visitor, if it was their vehicle that did. */
+    function harmed(hits,s){
+      if(!DMG)return;
+      for(const h of hits){
+        if(!h.at)continue;
+        if(h.body)dent(h.body,[h.at[0],null,h.at[1]],[h.n[0],0,h.n[1]],h.dv||h.speed);
+        if(h.by)dent(h.by,[h.at[0],null,h.at[1]],[-h.n[0],0,-h.n[1]],h.back||0);
+        else if(s&&s.mode==='drive')dentOwn(s,h.at[0],h.at[1],-h.n[0],-h.n[1],h.back||0);
+      }
+    }
+    if(loose&&DMG)loose.o.clashed=(a,b,v)=>{ // two wrecks meet: each is dented where the other is
+      const dx=b.c[0]-a.c[0],dy=b.c[1]-a.c[1],dz=b.c[2]-a.c[2],l=Math.hypot(dx,dy,dz)||1,n=[dx/l,dy/l,dz/l],at=[(a.c[0]+b.c[0])/2,(a.c[1]+b.c[1])/2,(a.c[2]+b.c[2])/2];
+      dent(b,at,n,Math.max(v*1.2*a.m/(a.m+b.m),a.kind==='person'?v*.35:0));dent(a,at,[-n[0],-n[1],-n[2]],Math.max(v*1.2*b.m/(a.m+b.m),b.kind==='person'?v*.35:0));
+    };
+    /** Once a frame: the cars' shapes when they have come; what the wrecks ran into; the driven vehicle's walls and trees, and what its dents do
+     *  to how it goes; and the steam of those whose radiators are open. */
+    function harmStep(s,dt){
+      if(!DMG||!PH)return;dt=Math.min(dt,.1);
+      if(!shapesIn&&pack&&pack.shapes){shapesIn=true;PH.shapes(pack.shapes);}
+      steam.length=0;
+      for(const b of loose.bodies){
+        if(b.kind!=='car'||b.mode!=='rigid')continue;
+        if(!b.bumps)b.bumps=[];
+        else if(b.bumps.length){
+          const B=b.bumps,q=PH.pose(b),S=shapeFor(b)||DMG.BOX;
+          for(let i=0;i<B.length;i+=4){
+            if(B[i]===9){dent(b,[b.c[0]-B[i+1]*b.he[2],null,b.c[2]-B[i+2]*b.he[2]],[B[i+1],0,B[i+2]],B[i+3]*1.3);continue;} // a wall
+            if(B[i+1]<0)continue; // it came down on its wheels
+            const w=PH.apply(b.R,[B[i]*S.len*.7,S.tall,B[i+2]*S.wide*.8]),d=PH.apply(b.R,[-B[i]*.2,-1,-B[i+2]*.2]);
+            dent(b,[q.origin[0]+w[0],q.origin[1]+w[1],q.origin[2]+w[2]],d,B[i+3]*.75,{roof:true});
+          }
+          B.length=0;
+        }
+        const D=b.harm;if(!D)continue;DMG.tick(D,dt);
+        const k=DMG.steaming(D);if(k>0){const S=shapeFor(b)||DMG.BOX,q=PH.pose(b),w=PH.apply(b.R,[S.len*.72,Math.min(S.tall,1.05),0]);steam.push({kind:'wreck',x:q.origin[0]+w[0],y:q.origin[1]+w[1],z:q.origin[2]+w[2],k,oil:D.wear>.55});}
+      }
+      if(s.mode==='drive'&&!s.vehicle.walker){
+        const fx_=Math.sin(s.yaw),fz_=-Math.cos(s.yaw),A=s.vehicle.half[1];
+        for(const e of s.events||[]){
+          if(e.type==='tree'&&e.tree){const a=Math.sign((e.vx||0)*fx_+(e.vz||0)*fz_)||1;dentOwn(s,s.x+fx_*A*a,s.z+fz_*A*a,-fx_*a,-fz_*a,e.speed*.55);continue;}
+          if(!(e.speed>0)||e.type!=='wall'&&e.type!=='rock'&&e.type!=='tree'&&e.type!=='pier'&&e.type!=='median'&&e.type!=='guardrail'||e.x==null)continue;
+          // Where along it (its front, its middle or its back, as islandtravel.js knock() tries them), and the side it was sliding or turning to.
+          const along=(e.x-s.x)*fx_+(e.z-s.z)*fz_,side=Math.sign(s.slip||0)||Math.sign(s.yawRate||0)||1,end=Math.abs(along)>A*.3?Math.sign(along):0,b=end?side*.45:side;
+          const x=s.x+fx_*A*end+Math.cos(s.yaw)*s.vehicle.half[0]*b,z=s.z+fz_*A*end+Math.sin(s.yaw)*s.vehicle.half[0]*b;
+          dentOwn(s,x,z,-fx_*end-Math.cos(s.yaw)*b*(end?.3:1),-fz_*end-Math.sin(s.yaw)*b*(end?.3:1),e.speed*(e.type==='guardrail'?.7:1.2));
+        }
+        const D=owned.get(s.vehicleId);
+        if(D&&D.hits){
+          DMG.tick(D,dt);const E=DMG.drive(D),v=Math.abs(s.speed),cap=(s.felt?.top||60)*E.top;
+          if(!s.fall&&v>1)s.yaw+=E.pull*s.speed*dt; // it pulls to the side that was hit
+          if(v>cap)s.speed-=Math.sign(s.speed)*Math.min(v-cap,7*dt); // and has less to give
+          const k=DMG.steaming(D);if(k>0)steam.push({kind:'wreck',x:s.x+fx_*A*.7,y:s.y-s.vehicle.eye[1]+Math.min(1.1,s.vehicle.eye[1]*.75),z:s.z+fz_*A*.7,k,oil:D.wear>.55});
+        }
+      }
+      if(fx&&fx.also)fx.also(steam);
+    }
+    /** (4.7) Whoever stands on something that moves goes with it: by how far it has gone and how far it has turned since they were last looked at. */
+    function carried(s){
+      const on=s.perched&&!s.fall&&!s.down?stoodOn:null,q=on&&on.key?PH.where(on.key,round,loose.bodies):null;
+      if(q&&rode&&rode.key===on.key){
+        const dh=Math.atan2(Math.sin(q.h-rode.h),Math.cos(q.h-rode.h)),c=Math.cos(dh),n=Math.sin(dh),dx=s.x-rode.x,dz=s.z-rode.z,x=q.x+dx*c-dz*n,z=q.z+dx*n+dz*c;
+        if(Math.hypot(x-s.x,z-s.z)<4&&!surface.blocked(x,z,.3)){s.x=x;s.z=z;s.yaw+=dh;}
+      }
+      rode=q?{key:on.key,x:q.x,z:q.z,h:q.h}:null;
+    }
     function onFoot(s,dt,time){dt=Math.min(dt,.1);
       if(!PH)return;
       if(s.mode!=='walk'){round=[];seenAt=[];if(s.down){const i=loose.bodies.indexOf(s.down.b);if(i>=0)loose.bodies.splice(i,1);s.seeWalker=s.down.see;s.down=null;s.still=false;}return;}
       round=life?life.near(s.x,s.z,17).filter(q=>VEHICLE.has(q.kind)&&(!FW()||Math.abs(q.y-soles(s))<3.4)):[];if(render.solid)round.push(...render.solid(s.x,s.z,17));
+      carried(s);
       const D=s.down;
       if(!D){
         const c=PH.standing(s.x,s.z,soles(s),.4,round,loose.bodies);
@@ -1381,7 +1514,7 @@
     /** A blow or a blast of a game's (cityphysics.js burst): q as there, and by (what onHits is told it was), quiet (it makes no noise). → what was struck. */
     function strike(q){
       if(!loose)return [];const y=q.y??groundY(q.x,q.z),things=life?life.near(q.x,q.z,q.r+7):[];if(works)things.push(...WK.near(g,q.x,q.z,q.r+3,groundY));
-      const r=PH.burst({...q,y},things,loose.bodies);for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);loose.add(r.spawn);
+      const r=PH.burst({...q,y},things,loose.bodies);harmed(r.hits,null);for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);loose.add(r.spawn);
       if(r.hits.length){startle=Math.max(startle,q.quiet?8:18+q.r);if(!q.quiet)root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),Math.min(.35,.06+(q.v||0)*.012),r.hits);render.onHits?.(r.hits,q.by||'power');}
       return r.hits;
     }
@@ -1407,6 +1540,7 @@
         const r=PH.collide({x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,slip:s.slip||0,half:s.vehicle.half,mass:s.vehicle.mass||2200,zest:(g.city?.settings?.mayhem||0)/100},things,FW()?loose.bodies.filter(b=>b.c[1]>feet(s)-1.5):loose.bodies);
         if(r.hits.length){
           render.onHits?.(r.hits,'drive');
+          harmed(r.hits,s);
           root.OzoneAudio?.impact?.(r.hits.some(h=>h.kind==='person'),r.jolt,r.hits);
           ctl.impulse(r.dv[0],r.dv[1],r.along,r.jolt);
           for(const ref of r.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
@@ -1418,10 +1552,12 @@
         }
       }
       if(s.mode==='walk'&&!s.down){kick(s);if(render.onHits)barge(s);}
+      harmStep(s,dt);
       onFoot(s,dt,walked);
       const hard=loose.update(dt,s.x,s.z);if(hard>3)root.OzoneAudio?.impact?.(false,Math.min(.3,hard*.025),[{kind:'landed',speed:hard}]);
       pileUp(s,dt);
       obstacles=s.aloft?[]:s.mode==='drive'?[[s.x,s.z,3]]:s.mode==='walk'&&PH?s.down?[[s.x,s.z,1]]:seenAt.length?[[seenAt[0][1],seenAt[0][2],.35]]:[]:[];
+      if(rode&&s.mode==='walk'&&s.perched&&!s.down)obstacles.length=0; // (4.7) what they are riding on does not wait for them
       if(render.keepOff)obstacles.push(...render.keepOff); // where a game has something going on in the road: [x, z, r]
       for(const b of loose.bodies)if(b.mode==='rigid'&&b.kind!=='person'&&!(b.kind==='prop'&&b.m<60)||b.mode==='hinge'&&b.th>1)if(!(FW()&&b.mode==='rigid'&&b.c[1]-groundY(b.c[0],b.c[2])>3))obstacles.push(b.mode==='rigid'?[b.c[0],b.c[2],2.4]:[b.c[0],b.c[2],b.L*.45]);
       if(life?.sent)for(const c of life.sent)if(!c.deck)obstacles.push([c.x,c.z,2.6]); /* traffic waits for those a game drives */
@@ -1439,6 +1575,7 @@
       const x=(x0+x1)/2,z=(z0+z1)/2,r=Math.max(x1-x0,z1-z0)/2+16,things=life?life.near(x,z,r,!quick.length):[];if(works&&quick.length)things.push(...WK.near(g,x,z,Math.min(r,70),groundY));
       const k=PH.cascade(quick.length?all:L,things,{zest:(g.city?.settings?.mayhem||0)/100});if(!k.hits.length)return;
       render.onHits?.(k.hits,'chain');
+      harmed(k.hits,null);
       for(const ref of k.remove)if(ref.prop)broken(ref);else life&&life.remove(ref);
       loose.add(k.spawn);
       const top=k.hits.reduce((a,h)=>h.speed>a.speed?h:a),cars=k.spawn.filter(b=>b.kind==='car').length;startle=Math.max(startle,8+top.speed*2);
@@ -1478,7 +1615,8 @@
           const m=pack.cars[Math.min(pack.cars.length-1,Math.floor(b.variant/8))].lods[0];gl.uniform1i(U.kind,12);
           if(U===main){gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,pack.tex);gl.activeTexture(gl.TEXTURE0);}
           gl.bindBuffer(gl.ARRAY_BUFFER,m.instances);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([origin[0],origin[1],origin[2],0,b.variant,b.phase,0,0]),gl.DYNAMIC_DRAW);
-          gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,1);continue;
+          const hurt=b.harm&&showHarm(b.harm,b.id%97); // (4.7) its dents and its glass, while it is drawn
+          gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,1);if(hurt)hideHarm();continue;
         }
         const who=b.kind==='person'&&CZ?CZ.of(b.variant):-1;
         if(who>=0&&crowd&&crowd.on&&crowd.people[who]){ // whoever it was
@@ -1555,7 +1693,8 @@
         F.skin(W,[[C.idle,0,1-G.amp],[C.walk,G.phase*C.walk.dur,G.amp]]);
         drawSkinned(W,B,origin,RIG.walkerPlace(W));
       }else{
-        partAt(B,origin,SOLID);gl.bindVertexArray(vehicle.body.vao);gl.drawArrays(gl.TRIANGLES,0,vehicle.body.vertices);
+        const hurt=showHarm(owned.get(s.vehicleId),7,true); // (4.7) what it has run into shows on it
+        partAt(B,origin,SOLID);gl.bindVertexArray(vehicle.body.vao);gl.drawArrays(gl.TRIANGLES,0,vehicle.body.vertices);if(hurt)hideHarm();
         vehicle.wheels.forEach((w,i)=>{
           if(!w.vertices)return;
           partAt(B,origin,{axes:RIG.wheelAxes(i<2?s.steer||0:0,s.spin||0),at:w.c});
@@ -2141,7 +2280,7 @@
     }
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
-    render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
+    render.harm={owned,dent,dentOwn};render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
   let activeDialog=null;

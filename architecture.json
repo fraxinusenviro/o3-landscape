@@ -54,6 +54,7 @@
       "about": "What happens in a world: water, plants, roads, traffic, people, animals, vehicles, sea and sky, as rules and numbers.",
       "modules": [
         "atmosphere",
+        "cardamage",
         "carpack",
         "citizens",
         "cityactivity",
